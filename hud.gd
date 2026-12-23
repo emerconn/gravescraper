@@ -1,0 +1,74 @@
+extends CanvasLayer
+
+var health := label(34, HORIZONTAL_ALIGNMENT_LEFT, VERTICAL_ALIGNMENT_BOTTOM)
+var ammo := label(34, HORIZONTAL_ALIGNMENT_RIGHT, VERTICAL_ALIGNMENT_BOTTOM)
+var score := label(26, HORIZONTAL_ALIGNMENT_LEFT, VERTICAL_ALIGNMENT_TOP)
+var wave := label(26, HORIZONTAL_ALIGNMENT_RIGHT, VERTICAL_ALIGNMENT_TOP)
+var cross := label(26, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_CENTER)
+var marker := label(44, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_CENTER)
+var banner := label(56, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_TOP)
+var menu := label(34, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_CENTER)
+var red := ColorRect.new()
+var dim := ColorRect.new()
+var arrow := Polygon2D.new() # points at whatever just hit you
+
+func label(size: int, h: HorizontalAlignment, v: VerticalAlignment) -> Label:
+	var l := Label.new()
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_constant_override("outline_size", 6)
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
+	l.horizontal_alignment = h
+	l.vertical_alignment = v
+	return l
+
+func _ready() -> void:
+	red.color = Color(1, 0, 0.1)
+	dim.color = Color(0.02, 0.03, 0.08, 0.7)
+	for c: Control in [red, health, ammo, score, wave, cross, marker, banner, dim, menu]:
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(c)
+		var margin := 0 if c is ColorRect or c == cross or c == marker else 24
+		c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, margin)
+	arrow.polygon = [Vector2(-28, -110), Vector2(0, -140), Vector2(28, -110), Vector2(0, -120)]
+	arrow.color = Color("ff3040")
+	arrow.modulate.a = 0
+	add_child(arrow)
+	banner.offset_top = 110
+	cross.text = "+"
+	marker.text = "×"
+	red.modulate.a = 0
+	marker.modulate.a = 0
+	banner.modulate.a = 0
+
+func refresh(arena: Node3D, paused: bool) -> void:
+	var p = arena.player
+	health.text = "HP %d" % p.health
+	health.modulate = Color("ff5566") if p.health <= 30 else Color.WHITE
+	ammo.text = "RELOADING" if p.reloading > 0 else "%d / %d" % [p.ammo, p.MAG]
+	score.text = "SCORE %d\nBEST %d" % [arena.score, arena.best]
+	wave.text = "WAVE %d\nENEMIES %d" % [arena.wave, arena.alive + arena.to_spawn]
+	dim.visible = paused or arena.over
+	menu.visible = dim.visible
+	cross.visible = not dim.visible
+	if arena.over:
+		menu.text = "YOU DIED\nWave %d   Score %d   Best %d\n\nClick to play again" % [arena.wave, arena.score, arena.best]
+	else:
+		menu.text = "CLICK TO PLAY\n\nWASD move   Mouse aim   Left click shoot\nSpace jump   R reload   Esc pause\n\nHeadshots do extra damage"
+
+func fade(c: CanvasItem, from: float, hold: float, time: float) -> void:
+	c.modulate.a = from
+	create_tween().tween_property(c, "modulate:a", 0.0, time).set_delay(hold)
+
+func hit_marker(head: bool) -> void:
+	marker.modulate = Color("ffcf40") if head else Color.WHITE
+	fade(marker, 1, 0.04, 0.12)
+
+func hurt_flash(angle: float) -> void:
+	arrow.position = red.size / 2
+	arrow.rotation = angle
+	fade(arrow, 1, 0.4, 0.4)
+	fade(red, 0.35, 0, 0.35)
+
+func announce(text: String) -> void:
+	banner.text = text
+	fade(banner, 1, 1.2, 0.6)
