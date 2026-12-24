@@ -365,10 +365,27 @@ func guns() -> void:
 			Input.action_press("aim")
 			await frames(40)
 			var seen: Vector3 = p.camera.to_local(p.hands[0].to_global(p.hands[0].get_meta("sight")))
-			check(p.aim == 1 and Vector2(seen.x, seen.y).length() < 0.004 and seen.z < -0.05, "%s %d looks through its %s (%.4f off)" % [id, level, p.optic(), Vector2(seen.x, seen.y).length()])
+			check(p.aim == 1 and Vector2(seen.x, seen.y).length() < 0.012 and seen.z < -0.05, "%s %d looks through its %s (%.4f off)" % [id, level, p.optic(), Vector2(seen.x, seen.y).length()])
 			Input.action_release("aim")
 			await frames(20)
 			check(p.aim == 0 and absf(p.camera.fov - p.FOV) < 0.01, "and lowers it")
+
+	# The dot moves with the gun, and shots follow it.
+	p.guns.assign([a.Guns.make("smg", 1)])
+	p.equip(0)
+	Input.action_press("aim")
+	await frames(60)
+	var still: Vector2 = p.aim_spot()
+	p.shoot(p.weapon())
+	var far := 0.0
+	for i in 12:
+		await frames(1)
+		far = maxf(far, (p.aim_spot() - still).length())
+	var glass: Vector3 = p.camera.to_local(p.hands[0].to_global(p.hands[0].get_meta("sight")))
+	check(far > 0.025 and still.length() < 0.12, "the dot jumps with the recoil (%.3f), and rests near the middle (%.3f)" % [far, still.length()])
+	check((p.aim_spot() - Vector2(glass.x, -glass.y) / -glass.z / tan(deg_to_rad(p.camera.fov) / 2)).length() < 0.2, "and stays in its glass")
+	Input.action_release("aim")
+	await frames(30)
 
 	# Trails stay on the barrel while you move.
 	clear(a)

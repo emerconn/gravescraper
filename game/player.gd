@@ -196,6 +196,16 @@ func unsteady() -> Vector3:
 	var much := aim * (0.55 + pace * 0.9 + (1 - float(health) / max_health) * 0.8) * lerpf(1, zoom(), 0.4)
 	return Vector3(sin(breath * 0.83) * 0.0062 + sin(breath * 2.1 + 1) * 0.0024, sin(breath * 0.47 + 2) * 0.0072 + sin(breath * 1.7) * 0.0022, sin(breath * 0.6) * 0.006) * much
 
+# Where a shot goes: from the hip where you look, down the sights where the barrel points at that moment.
+func aim_way() -> Vector3:
+	var ahead := -camera.global_basis.z
+	return ahead.lerp(-gun.global_basis.z.normalized(), smoothstep(0, 1, aim)).normalized() if optic() else ahead
+
+# The same place on the screen, from -1 to 1 across the height.
+func aim_spot() -> Vector2:
+	var way := camera.global_basis.inverse() * aim_way()
+	return Vector2(way.x, -way.y) / -way.z / tan(deg_to_rad(camera.fov) / 2)
+
 # Which sight you're looking through, or "" for a weapon without one.
 func optic() -> String:
 	return hands[0].get_meta("optic", "") if hands else ""
@@ -244,7 +254,7 @@ func move_head(delta: float, run: float) -> void:
 	neck.step(Vector3(clampf(here.z * -0.0016 + gained.z * 0.00035, -0.03, 0.03), 0, clampf(-here.x * 0.0036 - spin.x * 0.0045, -0.06, 0.06)), delta)
 	body.step(Vector3(clampf(-gained.x * 0.0006, -0.03, 0.03), 0, clampf(-gained.z * 0.0006, -0.03, 0.03)), delta)
 	head.position = Vector3(lean * LEAN.x, EYES + absf(lean) * LEAN.y, 0) + body.at + Vector3(cos(bob) * 0.022, -absf(cos(bob)) * 0.03 + 0.015, 0) * pace + Vector3(0, sin(breath) * 0.004, 0)
-	head.rotation = neck.at + Vector3(sin(bob * 2) * 0.0035, cos(bob) * 0.003, cos(bob) * 0.006) * pace + Vector3(sin(breath * 0.7) * 0.0012, 0, 0) + kick.at * Vector3(0.22, 0.2, 0.1) + unsteady() + Vector3(0, 0, lean * LEAN.z)
+	head.rotation = neck.at + Vector3(sin(bob * 2) * 0.0035, cos(bob) * 0.003, cos(bob) * 0.006) * pace + Vector3(sin(breath * 0.7) * 0.0012, 0, 0) + kick.at * Vector3(0.22, 0.2, 0.1) + unsteady() * 0.3 + Vector3(0, 0, lean * LEAN.z)
 	# The weapon trails behind a turn, hangs back when you set off, and floats when you fall.
 	wrist.step(Vector3(clampf(spin.y * 0.03, -0.16, 0.16) + clampf(velocity.y * -0.012, -0.09, 0.13) * float(in_air > 0), clampf(spin.x * 0.035, -0.22, 0.22), clampf(spin.x * 0.03 - here.x * 0.009, -0.2, 0.2)), delta)
 	arms.step(Vector3(clampf(-spin.x * 0.006 - here.x * 0.0022, -0.05, 0.05), clampf(-spin.y * -0.005, -0.03, 0.03) + clampf(velocity.y * -0.007, -0.05, 0.075) * float(in_air > 0), clampf(-gained.z * 0.0006, -0.04, 0.04)), delta)
@@ -269,8 +279,10 @@ func move_weapon(delta: float) -> void:
 	var raised := smoothstep(0, 1, aim)
 	if optic(): # the sight goes where you look, with a little of all that movement left
 		var sight: Vector3 = hands[0].get_meta("sight") * 0.65
-		var up := Transform3D(Basis.from_euler((wrist.at * 0.3 + sway * 0.35 + kick.at * Vector3(0.35, 0.3, 0.6))),
-			(stride + arms.at) * 0.3 + shove.at * 0.7 - Vector3(0, 0, Guns.SIGHTS[optic()].eye))
+		var off := wrist.at * Vector3(0.7, 0.8, 0.6) + sway * 0.8 + kick.at * Vector3(1.3, 1.5, 1.0) + unsteady() * 3.0
+		# It turns around your shoulder, so the sight itself drifts off your eye as well.
+		var up := Transform3D(Basis.from_euler(off),
+			(stride + arms.at) * 0.5 + shove.at * 0.7 + Vector3(-off.y, off.x, 0) * 0.055 - Vector3(0, 0, Guns.SIGHTS[optic()].eye))
 		up.origin -= up.basis * sight
 		hip = hip.interpolate_with(up, raised)
 		hip.origin.y -= sin(raised * PI) * 0.02
@@ -581,7 +593,7 @@ func bullets(s: Dictionary) -> void:
 	var headshot := false
 	for i: int in s.get("pellets", 1):
 		var off: float = s.get("spread", 0.0) * (1 - aim * 0.65)
-		var dir := (-camera.global_basis.z + camera.global_basis.x * randf_range(-off, off) + camera.global_basis.y * randf_range(-off, off)).normalized()
+		var dir := (aim_way() + camera.global_basis.x * randf_range(-off, off) + camera.global_basis.y * randf_range(-off, off)).normalized()
 		var shot := trace(dir, s.get("pierce", 0))
 		for hit: Dictionary in shot.hits:
 			var e = hit.collider
@@ -642,7 +654,7 @@ func nearest(to: Vector3, reach: float, skip: Array):
 	return best
 
 func lightning(s: Dictionary) -> void:
-	var shot := trace(-camera.global_basis.z, 0)
+	var shot := trace(aim_way(), 0)
 	var from := flash_mesh.global_position
 	var done := []
 	# Doesn't have to be a clean hit.
@@ -664,7 +676,7 @@ func lightning(s: Dictionary) -> void:
 		arena.hud.hit_marker(false)
 
 func beam(s: Dictionary) -> void:
-	var shot := trace(-camera.global_basis.z, s.pierce)
+	var shot := trace(aim_way(), s.pierce)
 	for hit: Dictionary in shot.hits:
 		if hit.collider.frozen > 0 and held_for < 0.1: # let go and click again to shatter it
 			hit.collider.hurt(1)
@@ -675,9 +687,9 @@ func beam(s: Dictionary) -> void:
 
 func grab(s: Dictionary) -> void:
 	var from := camera.global_position
-	var shot := trace(-camera.global_basis.z, 0)
+	var shot := trace(aim_way(), 0)
 	var reach := minf(from.distance_to(shot.end), 22)
-	var at := from - camera.global_basis.z * maxf(reach - 1.6, 1.5) # clear of the wall it hit
+	var at := from + aim_way() * maxf(reach - 1.6, 1.5) # clear of the wall it hit
 	at.y = position.y + 2.2
 	caught = arena.near(at, s.radius)
 	for e in caught:

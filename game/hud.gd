@@ -470,6 +470,8 @@ func paint_cross() -> void:
 	var s: Dictionary = p.weapon().stats
 	var at := ink.size / 2
 	var kick: float = maxf(p.recoil[0], p.recoil[1])
+	if p.aim > 0.02:
+		at += p.aim_spot() * ink.size.y / 2
 	if p.aim > 0.75:
 		paint_reticle(at, p.optic())
 	var gap: float = 5 + s.get("spread", 0.0) * 260 + kick * 9 + Vector2(p.velocity.x, p.velocity.z).length() * 0.45
@@ -485,7 +487,7 @@ func paint_cross() -> void:
 		for way: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
 			ink.draw_line(at + way * far, at + way * (far + (11 if marker_head else 7)), Color(color, marker), 4 if marker_head else 3)
 
-# What glows in the glass of an optic. It sits exactly where shots go, however the gun sways, like a real one.
+# What glows in the glass of an optic: it shows where the barrel points, so it rides the recoil and every sway, and shots go exactly there.
 func paint_reticle(at: Vector2, kind: String) -> void:
 	var red := Color("ff2a1c")
 	match kind:
