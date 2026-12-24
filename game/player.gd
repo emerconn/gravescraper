@@ -11,6 +11,7 @@ const GRAVITY := 18.0
 const SENSITIVITY := 0.0022
 const BASE_HEALTH := 100
 const HEADSHOT := 2.5
+const LIMB := 0.6 # arms and legs come off before they kill
 const GUN_POS := Vector3(0.2, -0.17, -0.42)
 const HURT_DELAY := 0.35 # so a crowd can't kill you instantly
 const SLOTS := 2
@@ -264,15 +265,14 @@ func trace(dir: Vector3, pierce: int) -> Dictionary:
 		skip.append(hit.rid)
 		if hit.collider.has_meta("zombie"): # part of a ragdoll
 			var e = hit.collider.get_meta("zombie")
-			hit.head = hit.collider == e.parts[1]
 			hit.collider = e
 			if found.hits.any(func(h: Dictionary) -> bool: return h.collider == e):
 				continue
-		elif hit.collider.has_method("hurt"):
-			hit.head = hit.collider.is_head(hit.position)
-		else:
+		elif not hit.collider.has_method("hurt"):
 			found.wall = true
 			return found
+		hit.merge(hit.collider.struck(camera.global_position, dir), true)
+		hit.head = hit.piece == 1 if hit.has("piece") else hit.collider.is_head(hit.position)
 		found.hits.append(hit)
 		if found.hits.size() > pierce:
 			return found
@@ -292,7 +292,9 @@ func bullets(s: Dictionary) -> void:
 			headshot = headshot or head
 			struck[e] = struck.get(e, 0) + 1
 			var was_alive: bool = e.health > 0
-			e.hurt(int(s.damage * (HEADSHOT if head else 1.0)), head)
+			if hit.has("piece"):
+				e.wound(hit.piece, hit.on_piece, s.damage)
+			e.hurt(int(s.damage * (HEADSHOT if head else LIMB if hit.get("piece", 0) > 1 else 1.0)), head)
 			if s.has("pop") and head and was_alive and e.health <= 0:
 				arena.blast(hit.position, s.pop, int(s.damage * 0.75))
 			if s.has("nail"):
@@ -391,7 +393,10 @@ func swing_at(damage: int, reach: float) -> int:
 		if Vector3(to.x, 0, to.z).normalized().dot(ahead) > 0.3 or to.length() < 1:
 			e.hurt(damage)
 			arena.hud.hit_marker(false)
-			kills += int(e.health <= 0)
+			if e.health <= 0:
+				kills += 1
+				if damage > BASH.damage: # the scythe
+					e.sever(1, ahead * 3 + Vector3.UP * 5)
 	return kills
 
 func hurt(damage: int, from: Vector3) -> void:

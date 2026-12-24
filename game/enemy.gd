@@ -1,10 +1,12 @@
 extends CharacterBody3D
 # Zombies. Walkers and runners come for you; spitters keep their distance and spit slow acid you can dodge.
 # Grabbed, thrown and dead ones go limp: their body parts become a ragdoll until they get back up.
+# Shots take chunks out of them (gore.gd). Losing a leg makes them crawl.
 # Bosses are big, charge at you, and shrug off anything that would throw or freeze them.
 
 const Arena := preload("res://game/arena.gd")
 const Orb := preload("res://game/orb.gd")
+const Gore := preload("res://game/gore.gd")
 const KINDS := {
 	walker = {health = 80, speed = 2.8, points = 100, skin = "6f8a58", shirt = "3a3f52"},
 	runner = {health = 40, speed = 5.2, points = 120, skin = "8c8468", shirt = "5e2020"},
@@ -20,6 +22,8 @@ const BOSS_SIZE := 1.6
 const CHARGE_EVERY := 6.0
 const FREEZE_TIME := 5.0
 const HELD_TIME := 4.0
+const LOSE := [0.0, 0.6, 0.75, 0.6, 0.75, 0.6] # a part is lost below this share of itself; same order as pieces
+const BOSS_LEAST := 0.6 # bosses don't lose parts
 const TOSS_TIME := 0.5 # a throw keeps pushing this long, so it gets over the edge
 const GET_UP := 0.4
 const BODY_TIME := 6.0 # how long the dead lie around
@@ -61,6 +65,7 @@ var orbit := Vector3.ZERO
 var orbit_axis := Vector3.UP
 var orbit_speed := 0.0
 var speed := 0.0
+var crawling := false
 var skin: StandardMaterial3D
 var body := Node3D.new() # sways and falls over; the collision shape doesn't
 var limbs: Array[Node3D] = [] # left leg, left arm, right leg, right arm
@@ -106,11 +111,11 @@ func _ready() -> void:
 	var torso := Arena.mesh_box(Vector3(0.62, 0.65, 0.34), shirt, Vector3(0, 0.92, 0))
 	torso.add_child(Arena.mesh_box(Vector3(0.22, 0.25, 0.36), arena.blood, Vector3(0.12, -0.07, 0)))
 	body.add_child(torso)
-	pieces.append({node = torso, size = Vector3(0.62, 0.65, 0.34), offset = Vector3.ZERO, mass = 30.0})
+	pieces.append({node = torso, mesh = torso, size = Vector3(0.62, 0.65, 0.34), root = Vector3.ZERO, mass = 30.0})
 	var head := Arena.mesh_box(Vector3(0.4, 0.42, 0.4), skin, Vector3(0, 1.48, -0.05))
 	head.rotation.z = randf_range(-0.35, 0.35)
 	body.add_child(head)
-	pieces.append({node = head, size = Vector3(0.4, 0.42, 0.4), offset = Vector3.ZERO, joint = Vector3(0, -0.22, 0), bend = 0.6, mass = 5.0})
+	pieces.append({node = head, mesh = head, size = Vector3(0.4, 0.42, 0.4), root = Vector3(0, -0.21, 0), joint = Vector3(0, -0.22, 0), bend = 0.6, mass = 5.0})
 	var eyes := Arena.glow(Color("ffd23a"), 3)
 	head.add_child(Arena.mesh_box(Vector3(0.24, 0.09, 0.03), arena.blood, Vector3(0, -0.12, -0.2)))
 	for side: float in [-1.0, 1.0]:
@@ -125,14 +130,25 @@ static func toughness(floor_number: int) -> float:
 func limb(joint: Vector3, dimensions: Vector3, mat: Material, offset: Vector3) -> void:
 	var pivot := Node3D.new()
 	pivot.position = joint
-	pivot.add_child(Arena.mesh_box(dimensions, mat, offset))
+	var mesh := Arena.mesh_box(dimensions, mat, offset)
+	pivot.add_child(mesh)
 	body.add_child(pivot)
 	limbs.append(pivot)
-	pieces.append({node = pivot, size = dimensions, offset = offset, joint = Vector3.ZERO, bend = 1.3, mass = 6.0})
+	pieces.append({node = pivot, mesh = mesh, size = dimensions, root = -offset, joint = Vector3.ZERO, bend = 1.3, mass = 6.0})
 
 func shamble(moved: float) -> void:
 	stride += moved * 3
 	var swing := sin(stride)
+	if crawling: # drags itself along by its arms
+		limbs[1].rotation.x = 1.3 + swing * 0.5
+		limbs[3].rotation.x = 1.3 - swing * 0.5
+		limbs[0].rotation.x = swing * 0.1
+		limbs[2].rotation.x = -swing * 0.1
+		body.rotation.x = lerpf(body.rotation.x, -1.42, 0.15)
+		body.rotation.z = swing * 0.12
+		pieces[1].node.rotation.x = lerpf(pieces[1].node.rotation.x, 1.2, 0.15) # looks up at you
+		body.position = body.position.lerp(Vector3(0, 0.22, 0.85), 0.15)
+		return
 	limbs[0].rotation.x = swing * 0.6
 	limbs[2].rotation.x = -swing * 0.6
 	limbs[1].rotation.x = 0.1 + swing * 0.2
@@ -141,7 +157,7 @@ func shamble(moved: float) -> void:
 	body.rotation.x = -0.12 # leans towards you
 
 func is_head(at: Vector3) -> bool:
-	return at.y - global_position.y > HEAD_Y * size
+	return not crawling and at.y - global_position.y > HEAD_Y * size
 
 func _physics_process(delta: float) -> void:
 	if position.y < ground - FALL and rising <= 0:
@@ -225,7 +241,7 @@ func _physics_process(delta: float) -> void:
 		away.y = 0
 		if other != self and away.length() < 1.2:
 			dir += away.normalized() * (1.2 - away.length())
-	var pace := speed * (0.4 if slow > 0 else 1.0)
+	var pace := speed * (0.4 if slow > 0 else 1.0) * (0.5 if crawling else 1.0)
 	if kind == "boss":
 		pace *= rush(delta, dist)
 	var want := dir * pace
@@ -246,12 +262,12 @@ func _physics_process(delta: float) -> void:
 			spit()
 	elif kind != "spitter" and sees and dist < MELEE_RANGE * size and absf(to.y) < 2 and attack <= 0:
 		attack = 0.8
-		arena.player.hurt(damage, position)
+		arena.player.hurt(maxi(damage * (1 - 0.3 * int(is_lost(3)) - 0.3 * int(is_lost(5))), 1), position)
 
 func spit() -> void:
 	var orb := Orb.new()
 	orb.arena = arena
-	orb.position = position + Vector3.UP * 1.4
+	orb.position = position + Vector3.UP * (0.6 if crawling else 1.4)
 	orb.velocity = (arena.player.position + Vector3.UP * 1.2 - orb.position).normalized() * 13
 	arena.game.add_child(orb)
 	arena.play("orb", orb.position)
@@ -291,7 +307,7 @@ func hurt(amount: int, head := false) -> void:
 		arena.blast(position + Vector3.UP, 3, shatter, false)
 	else:
 		health -= amount
-	arena.burst(position + Vector3.UP * 1.2, Color("7a0c0c"), 6)
+	arena.burst(position + Vector3.UP * 1.2, Color("6a0808"), 6, 0.055)
 	if health <= 0:
 		if head:
 			arena.earn(50)
@@ -302,7 +318,7 @@ func hurt(amount: int, head := false) -> void:
 
 func die() -> void:
 	health = 0
-	arena.burst(position + Vector3.UP, Color("7a0c0c"), 30)
+	arena.burst(position + Vector3.UP, Color("6a0808"), 30, 0.055)
 	arena.play("kill", position)
 	remove_from_group("enemies")
 	collision_layer = 0
@@ -321,6 +337,96 @@ func die() -> void:
 			kick = (position - arena.player.position).normalized() * 3.5 + Vector3.UP * 1.5
 		shove(kick)
 	arena.enemy_died(self)
+
+# --- Losing pieces ---
+
+# Which body part a shot meets: the piece and where on it. Empty if it slips past them all.
+func struck(from: Vector3, dir: Vector3) -> Dictionary:
+	var found := {}
+	var nearest := INF
+	for i in pieces.size():
+		if pieces[i].has("gone"):
+			continue
+		var at: Variant = Gore.meet(pieces[i], from, dir)
+		if at == null:
+			continue
+		var where: Vector3 = pieces[i].mesh.global_transform * at
+		if where.distance_to(from) < nearest:
+			nearest = where.distance_to(from)
+			found = {piece = i, on_piece = at, position = where}
+	return found
+
+func wound(i: int, at: Vector3, power: int) -> void:
+	var piece := pieces[i]
+	if piece.has("gone") or kind == "boss" and piece.get("left", 1.0) < BOSS_LEAST:
+		return
+	var radius := clampf(0.08 + power * 0.0009, 0.08, 0.15) * (1.1 if i > 1 else 1.0)
+	var chunks := Gore.carve(piece, at, radius)
+	arena.burst(piece.mesh.global_transform * at, Color("6a0808"), clampi(chunks / 2, 3, 14), 0.07)
+	if not piece.has("dirty"): # several pellets, one rebuild
+		piece.dirty = true
+		settle.call_deferred(i)
+
+func is_lost(i: int) -> bool:
+	return pieces[i].get("left", 1.0) < LOSE[i]
+
+# Drops what came loose and redraws the rest.
+func settle(i: int) -> void:
+	var piece := pieces[i]
+	piece.erase("dirty")
+	if piece.has("gone"):
+		return
+	var was_lost := is_lost(i)
+	var fell := Gore.loose(piece)
+	if fell.count(1) > 3:
+		arena.add_gib(piece, fell, (piece.mesh.global_position - arena.player.position).normalized() * 3 + Vector3.UP * 2)
+	piece.mesh.material_override = null
+	piece.mesh.mesh = Gore.build(piece, piece.cells, arena.flesh, arena.bone)
+	if piece.left == 0:
+		remove_piece(piece)
+	if is_lost(i) and not was_lost:
+		if i > 1 and fell.count(1) <= 3 and piece.left > 0: # hanging by a thread
+			sever(i, Vector3.UP * 2)
+		lose(i)
+
+func lose(i: int) -> void:
+	arena.play("crack", position)
+	if i == 1:
+		hurt(health, true)
+	elif i in [2, 4] and kind != "boss":
+		crawling = true
+		if not parts:
+			set_hull()
+
+# Takes a whole part off.
+func sever(i: int, speed_now: Vector3) -> void:
+	var piece := pieces[i]
+	if piece.has("gone"):
+		return
+	Gore.split(piece)
+	arena.add_gib(piece, piece.cells, speed_now)
+	piece.left = 0.0
+	remove_piece(piece)
+
+func remove_piece(piece: Dictionary) -> void:
+	piece.gone = true
+	piece.mesh.hide()
+	if piece.has("part"):
+		if piece.has("link"):
+			joints.erase(piece.link)
+			piece.link.queue_free()
+		parts.erase(piece.part)
+		piece.part.queue_free()
+		piece.erase("part")
+		piece.erase("link")
+
+# Crawlers lie flat.
+func set_hull() -> void:
+	if crawling:
+		hull.shape.radius = 0.35
+		hull.shape.height = 1.7
+		hull.rotation.x = PI / 2
+		hull.position.y = 0.36
 
 # --- What special guns do to it ---
 
@@ -343,6 +449,8 @@ func limp(joined := true) -> void:
 	getting_up = 0
 	pinned = 0
 	for piece in pieces:
+		if piece.has("gone"):
+			continue
 		var node: Node3D = piece.node
 		piece.rest = node.transform
 		var b := RigidBody3D.new()
@@ -358,18 +466,20 @@ func limp(joined := true) -> void:
 		b.set_meta("zombie", self)
 		var shape := CollisionShape3D.new()
 		shape.shape = BoxShape3D.new()
-		shape.shape.size = piece.size * size
+		var box := Gore.bounds(piece)
+		shape.shape.size = box.size * size
 		b.add_child(shape)
 		add_child(b)
-		b.global_transform = Transform3D(node.global_basis.orthonormalized(), node.global_transform * piece.offset)
+		b.global_transform = Transform3D(node.global_basis.orthonormalized(), piece.mesh.global_transform * box.get_center())
 		b.linear_velocity = velocity
 		b.angular_velocity = Vector3(randf_range(-2, 2), randf_range(-2, 2), randf_range(-2, 2))
 		if joined and parts:
-			join(b, node.global_transform * piece.joint, piece.bend)
+			piece.link = join(b, node.global_transform * piece.joint, piece.bend)
 		node.reparent(b)
 		parts.append(b)
+		piece.part = b
 
-func join(b: RigidBody3D, at: Vector3, bend: float) -> void:
+func join(b: RigidBody3D, at: Vector3, bend: float) -> Joint3D:
 	var j := ConeTwistJoint3D.new()
 	j.top_level = true
 	j.swing_span = bend
@@ -382,6 +492,7 @@ func join(b: RigidBody3D, at: Vector3, bend: float) -> void:
 	j.node_a = j.get_path_to(parts[0])
 	j.node_b = j.get_path_to(b)
 	joints.append(j)
+	return j
 
 func shove(speed_now: Vector3) -> void:
 	for b in parts:
@@ -416,7 +527,7 @@ func grab(at: Vector3) -> void:
 	resting = 0
 	held_at = at
 	spin = random_direction() * randf_range(1.5, 8)
-	orbit = random_direction() * randf_range(0.3, 1.5)
+	orbit = random_direction() * randf_range(0.6, 2.2)
 	orbit_axis = random_direction()
 	orbit_speed = randf_range(0.6, 3) * [-1, 1].pick_random()
 	shove(Vector3.UP * randf_range(2, 5)) # not all at once
@@ -433,7 +544,7 @@ func tumble(delta: float) -> void:
 		orbit = orbit.rotated(orbit_axis, orbit_speed * delta)
 		var pull := ((held_at + orbit - torso.position) * 5).limit_length(16)
 		torso.linear_velocity = torso.linear_velocity.lerp(pull, 1 - exp(-6 * delta))
-		torso.angular_velocity = torso.angular_velocity.lerp(spin, 1 - exp(-3 * delta))
+		torso.angular_velocity = torso.angular_velocity.lerp(spin, 1 - exp(-8 * delta))
 		return
 	if toss_time > 0:
 		toss_time -= delta
@@ -467,12 +578,19 @@ func stand() -> void:
 		return
 	position = floor_hit.position
 	velocity = Vector3.ZERO
-	body.rotation = Vector3.ZERO
+	body.rotation = Vector3(-1.42, 0, 0) if crawling else Vector3.ZERO
+	body.position = Vector3(0, 0.22, 0.85) if crawling else Vector3.ZERO
+	set_hull()
 	var rise := create_tween().set_parallel()
-	for i in pieces.size():
-		pieces[i].node.reparent(body)
-		rise.tween_property(pieces[i].node, "transform", pieces[i].rest, GET_UP)
-		parts[i].queue_free()
+	for piece in pieces:
+		if piece.has("gone"):
+			continue
+		piece.node.reparent(body)
+		rise.tween_property(piece.node, "transform", piece.rest, GET_UP)
+		piece.erase("part")
+		piece.erase("link")
+	for b in parts:
+		b.queue_free()
 	for j in joints:
 		j.queue_free()
 	parts.clear()

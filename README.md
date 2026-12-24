@@ -9,6 +9,7 @@ A zombie shooter in the browser. Fight your way up an endless tower with no ceil
 - To try things out, press \` for a console (type `help`), or put commands in the address: `?cmd=god;give grav 2`.
 - You start with a pistol. Kills earn money for wall guns, perks, the mystery box and its wonder weapons, and two rounds of Pack-a-Punch.
 - Every fifth floor has a boss. Zombies get tougher as you climb, but some guns can throw them off the roof.
+- Shots take off chunks, limbs and heads. Zombies that lose a leg crawl.
 - Headshots do extra damage and pay more. Red crosses heal you.
 
 ## Run it locally

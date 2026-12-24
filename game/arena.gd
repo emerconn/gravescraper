@@ -8,6 +8,7 @@ const Sfx := preload("res://game/sfx.gd")
 const Floors := preload("res://game/floors.gd")
 const Shop := preload("res://game/shop.gd")
 const Guns := preload("res://game/guns.gd")
+const Gore := preload("res://game/gore.gd")
 
 const COLS := 18
 const ROWS := 16
@@ -29,6 +30,8 @@ const HEAL := 35
 const BOSS_EVERY := 5 # floors. Pack-a-Punch comes with them.
 const CROWD := 24 # most zombies at once
 const BODIES := 12 # most dead ones lying around
+const GIBS := 30 # most loose body parts
+const GIB_TIME := 6.0
 const DROP_CHANCE := 0.06
 const DROP_LIFE := 20.0
 const POWER_TIME := 20.0
@@ -78,6 +81,8 @@ var brick := grid_material(Color("4a443f"), Color("26221f"))
 var wood := grid_material(Color("4d3521"), Color("24170d"))
 var dirt := matte(Color("2a1d12"))
 var blood := matte(Color("3d0808"))
+var flesh := matte(Color("8a1616"))
+var bone := matte(Color("d8cdb0"))
 var amber := glow(Color("ffb040"))
 var need_mouse := true # the test turns this off
 
@@ -659,6 +664,10 @@ func blast(at: Vector3, reach: float, damage: int, loud := true) -> void:
 	for e: Enemy in near(at + Vector3.DOWN * 0.9, reach):
 		e.kick = (e.position + Vector3.UP - at).normalized() * 9 + Vector3.UP * 4
 		e.hurt(damage)
+		if e.health <= 0 and e.parts: # blown apart
+			for i in range(1, 6):
+				if randf() < 0.5:
+					e.sever(i, e.kick + Vector3(randf_range(-4, 4), randf_range(0, 4), randf_range(-4, 4)))
 		e.kick = Vector3.ZERO
 	for e: Enemy in get_tree().get_nodes_in_group("bodies"):
 		for b in e.parts:
@@ -681,11 +690,41 @@ func play(sound: String, at = null, pitch := 1.0) -> void:
 	out.finished.connect(out.queue_free)
 	out.play()
 
-func burst(at: Vector3, color: Color, amount: int) -> void:
+# A loose lump of zombie, made from some of a piece's blocks.
+func add_gib(piece: Dictionary, cells: PackedByteArray, speed: Vector3) -> void:
+	var old := get_tree().get_nodes_in_group("gibs")
+	if old.size() >= GIBS:
+		old[0].remove_from_group("gibs")
+		old[0].queue_free()
+	var from: Transform3D = piece.mesh.global_transform
+	var m := MeshInstance3D.new()
+	m.mesh = Gore.build(piece, cells, flesh, bone)
+	var box: AABB = m.mesh.get_aabb()
+	var size := from.basis.get_scale()
+	m.scale = size
+	m.position = -box.get_center() * size
+	var b := RigidBody3D.new()
+	b.collision_layer = 0
+	b.collision_mask = WORLD
+	b.mass = 3
+	b.continuous_cd = true
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = box.size * size
+	b.add_child(shape)
+	b.add_child(m)
+	b.transform = Transform3D(from.basis.orthonormalized(), from * box.get_center())
+	b.linear_velocity = speed
+	b.angular_velocity = Vector3(randf_range(-9, 9), randf_range(-9, 9), randf_range(-9, 9))
+	b.add_to_group("gibs")
+	game.add_child(b)
+	b.create_tween().tween_callback(b.queue_free).set_delay(GIB_TIME)
+
+func burst(at: Vector3, color: Color, amount: int, size := 0.045) -> void:
 	var p := CPUParticles3D.new()
 	p.mesh = BoxMesh.new()
-	p.mesh.size = Vector3.ONE * 0.045
-	p.mesh.material = glow(color)
+	p.mesh.size = Vector3.ONE * size
+	p.mesh.material = glow(color) if size < 0.05 else matte(color)
 	p.amount = amount
 	p.one_shot = true
 	p.explosiveness = 1.0
