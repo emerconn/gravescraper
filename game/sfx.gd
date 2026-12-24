@@ -47,7 +47,7 @@ static func recipes() -> Dictionary:
 		step = many(5, func() -> Dictionary: return {rate = 22050, drive = 1.2, loud = 0.8, n = [[0, 0.05, 0.9, vary(1700), 350, 90, 0.002, 60], [vary(0.05), 0.08, 0.5, vary(3800), 1500, 700, 0.012, 45]], t = [[0, 0.07, 0.7, vary(105), 58, 0.002, 45]]}),
 		shuffle = many(4, func() -> Dictionary: return {rate = 16000, drive = 1.2, loud = 0.8, n = [[0, vary(0.28), 0.8, vary(2300), 900, 350, 0.09, 9], [vary(0.2), 0.08, 0.8, 900, 250, 60, 0.003, 40]]}),
 		thud = many(3, func() -> Dictionary: return {rate = 16000, drive = 1.8, loud = 0.9, n = [[0, 0.16, 0.9, vary(900), 160, 40, 0.003, 24], [vary(0.09), 0.1, 0.4, 1500, 300, 100, 0.004, 35]], t = [[0, 0.22, 1.0, vary(95), 36, 0.002, 17]]}),
-		casing = many(4, func() -> Dictionary: return {rate = 32000, drive = 1.0, loud = 0.7, m = [[0, 0.14, 1.0, vary(4300), 38], [vary(0.11), 0.12, 0.6, vary(4600), 45], [vary(0.19), 0.1, 0.35, vary(4400), 55], [vary(0.24), 0.08, 0.2, vary(4500), 60]]}),
+		casing = many(8, casing),
 		impact = many(4, func() -> Dictionary: return {rate = 32000, drive = 1.8, loud = 0.8, n = [[0, 0.025, 1.0, 11000, 3500, 700, 0.0005, 130], [0.01, 0.22, 0.5, vary(3200), 700, 300, 0.006, 20]], t = [[0, 0.05, 0.5, vary(300), 110, 0.001, 60]]}),
 		reload = {rate = 32000, drive = 1.6, loud = 0.8, n = [[0, 0.02, 0.8, 7000, 2500, 500, 0.001, 150], [0.05, 0.16, 0.2, 4200, 2200, 900, 0.04, 14], [0.42, 0.05, 1.0, 3800, 700, 150, 0.001, 75], [0.66, 0.1, 0.45, 5200, 3000, 1000, 0.03, 20], [0.76, 0.04, 1.0, 8000, 2000, 300, 0.0006, 95]], m = [[0, 0.07, 0.25, 2100, 60], [0.42, 0.09, 0.3, 1300, 45], [0.76, 0.12, 0.4, 1750, 38]], t = [[0.42, 0.07, 0.7, 170, 80, 0.001, 45], [0.76, 0.06, 0.6, 210, 100, 0.001, 50]]},
 		buy = {rate = 32000, drive = 1.5, loud = 0.8, n = [[0, 0.03, 0.8, 6000, 1500, 300, 0.001, 100], [0.13, 0.05, 1.0, 4200, 800, 120, 0.001, 65]], m = [[0, 0.12, 0.3, 1500, 32], [0.13, 0.35, 0.45, 920, 13]], t = [[0.13, 0.14, 0.8, 130, 62, 0.001, 24]]},
@@ -129,6 +129,22 @@ static func chest() -> Dictionary:
 	r.t.append([0, 0.35, 1.3, vary(150), 45, 0.001, 11])
 	r.drive = 4.0
 	r.loud = 1.0
+	return r
+
+# Brass on concrete: dry clicks with hardly any ring (more and it's a wind chime), bouncing faster and faster.
+static func casing() -> Dictionary:
+	var r := {rate = 44100, drive = 1.6, loud = 0.7, n = [], m = []}
+	var at := 0.0
+	var gap := randf_range(0.08, 0.14)
+	var hard := 1.0
+	var ping := randf_range(4800, 6800)
+	for i in randi_range(3, 6):
+		r.n.append([at, 0.012, hard, vary(12000), 5000, 2200, 0.0002, 420]) # click
+		r.n.append([at, 0.018, hard * 0.45, vary(2400), 900, 500, 0.0004, 230]) # the floor under it
+		r.m.append([at, 0.035, hard * 0.3, ping * randf_range(0.93, 1.07), 150])
+		at += gap * randf_range(0.85, 1.15)
+		gap *= 0.62
+		hard *= randf_range(0.45, 0.7)
 	return r
 
 static func vary(x: float) -> float:
