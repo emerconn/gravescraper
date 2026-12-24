@@ -61,7 +61,7 @@ vec4 ring(vec3 from, vec3 d, float far) {
 	float smoke = smoothstep(-0.9, 0.0, heat) * step(0.35, noise(vec2(cell.x * 0.2, cell.y * 0.13 - clock * 0.5))) * fire;
 	vec3 hot = heat > 0.8 ? vec3(3.2, 2.1, 0.8) : heat > 0.5 ? vec3(2.8, 1.05, 0.18) : heat > 0.22 ? vec3(1.8, 0.4, 0.05) : vec3(0.75, 0.1, 0.03);
 	vec3 paint = heat > 0.0 ? hot : vec3(0.05, 0.022, 0.018);
-	return vec4(mix(paint, haze + blaze(d), 1.0 - exp(-t * thick * 0.45)), heat > 0.0 ? 1.0 : smoke * 0.75);
+	return vec4(mix(paint, haze + blaze(d), 1.0 - exp(-t * thick * 0.2)), heat > 0.0 ? 1.0 : smoke * 0.75);
 }
 // The wave: a round wall of dust with the fire behind it, a few layers deep. Alpha is how much you see through it.
 vec4 wall(vec3 from, vec3 d, float far) {
