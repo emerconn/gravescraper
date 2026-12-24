@@ -1,0 +1,539 @@
+extends "res://game/enemy.gd"
+# Whatever weighs 300 kilos: the brute, and the walk, the turns and the blows it shares with the hurler.
+# It gets going slowly, and can't stop or turn at once. Dodge a charge and it goes on into the wall, or hangs over the edge, where
+# a push sends it down. A blow that misses takes it along. Once badly hurt it goes down on one knee, beats its chest, and from then
+# on it comes at you on its knuckles.
+
+const WALKS := {push = 3.4, brake = 3.8, turn = 1.8} # metres a second it gains and loses in a second, and radians it turns
+const RUNS := {push = 5.0, brake = 3.6, turn = 1.5}
+const CYCLE := [1.95, 3.2] # metres that two steps take it, walking and on its knuckles
+const SWING := [0.42, 0.7] # share of that a foot is in the air
+const CRASH := 2.8 # running into a wall faster than this knocks it silly
+const DAZED := 1.3
+const TEETER := 1.5 # seconds it hangs over the edge
+const MISSED := 0.9 # seconds to find its balance after a blow that hits nothing
+const AHEAD := 0.65 # it only hits what's in front of it: the cosine of how far to the side you can be
+const KNEEL := 0.6 # losing its temper: down on one knee, up again, and beating its chest
+const RISEN := 0.85
+const TANTRUM := 1.9
+const GUARD := {time = 1.6, rest = 2.2} # an arm in front of its head, and how long until the next time
+
+var going := Vector3.ZERO # how fast it means to go; every step adds and takes some
+var off := 0.0 # how far it still has to turn. The head is there already
+var gait := randf() * TAU # like stride, but goes on until both feet are down
+var stride_was := 0.0
+var wild := 0.0 # 1 when it runs on its knuckles
+var charging := false
+var kneeling := 0.0
+var teeter := 0.0
+var over := Vector3.ZERO # which way the edge is
+var guard := -9.0 # seconds left of holding an arm up; below 0, since it did
+var guarding := 0 # with which
+var lifting := false # the hurler has its hands full
+var clock := randf() * 9
+var here_was := Vector3.ZERO
+var torso := Arena.Player.Spring.new(90, 9) # pitch, twist and roll of the chest, which follows late
+var sag := Arena.Player.Spring.new(130, 12) # the knees give
+var swings := [Arena.Player.Spring.new(26, 2.8), Arena.Player.Spring.new(26, 2.8)] # the arms: forwards, and out to the side
+var dust := Color.WHITE
+var outline := AnimatableBody3D.new() # what shots meet first, because it leans and swings far out of its hull
+
+func _ready() -> void:
+	super()
+	outline.sync_to_physics = false
+	outline.collision_layer = 0
+	outline.collision_mask = 0
+	outline.set_meta("zombie", self)
+	outline.set_meta("outline", true)
+	var room := CollisionShape3D.new()
+	room.shape = BoxShape3D.new()
+	room.shape.size = Vector3(1.3, 1.95, 1.6) * size
+	room.position.y = room.shape.size.y / 2
+	outline.add_child(room)
+	add_child(outline)
+	dust = Color(arena.Floors.theme(arena.tower_seed, maxi(arena.wave, 1)).ground).lightened(0.3)
+
+func _physics_process(delta: float) -> void:
+	super(delta)
+	if reeling > 0 and push.length() > CRASH and is_on_wall(): # it was still going
+		var into := push
+		push = push.slide((get_wall_normal() * Vector3(1, 0, 1)).normalized())
+		charging = rage > 0
+		bump(into)
+	var there := health > 0 and parts.is_empty()
+	var layer := Arena.ENEMY if there else 0
+	if outline.collision_layer != layer:
+		outline.collision_layer = layer
+	layer = 0 if wild > 0.5 else Arena.ENEMY # on its knuckles most of the hull is empty
+	if there and collision_layer != layer:
+		collision_layer = layer
+
+func heavy(what: String) -> float:
+	return lerpf(WALKS[what], RUNS[what], wild)
+
+# --- Where it goes ---
+
+# Straight at you when nothing is in between. It looks where it walks, not at you round a corner.
+func find_way(target: Vector3) -> void:
+	super(target)
+	if sees and not crawling and is_open(target):
+		route.clear()
+
+func is_open(target: Vector3) -> bool:
+	var aside := (target - position).cross(Vector3.UP).normalized() * 0.5
+	for side: float in [-1, 1]:
+		var from := position + aside * side + Vector3.UP * 0.7
+		var to := target + aside * side + Vector3.UP * 0.7
+		var hit: Dictionary = arena.ray(from, to, Arena.WORLD | Arena.FENCE)
+		for k in 6: # it goes through crates once it's furious
+			if hit and rage > TANTRUM and crate_at(hit.position - hit.normal * 0.1):
+				from = hit.position - hit.normal * 0.1
+				hit = arena.ray(from, to, Arena.WORLD | Arena.FENCE)
+		if hit:
+			return false
+	return true
+
+func crate_at(at: Vector3) -> bool:
+	return arena.map.get(arena.cell_of(at)) == "c"
+
+func facing() -> Vector3:
+	return arena.cell_center(route[1].x, route[1].y) if route.size() > 2 and not crawling else super()
+
+func face(way: Vector3, delta: float) -> void:
+	if crawling:
+		super(way, delta)
+		return
+	off = angle_difference(rotation.y, atan2(-way.x, -way.z))
+	var most := heavy("turn") * (0.35 if strike < wind_up + STRIKE else 1.0) * (1.0 if going.length() > 2.5 or wild < 0.5 else 1.6)
+	turning = move_toward(turning, clampf(off * 4, -most, most), 8 * delta)
+	rotation.y += turning * delta
+
+func drive(want: Vector3, delta: float) -> void:
+	if crawling:
+		super(want, delta)
+		return
+	charging = rage > TANTRUM and route.is_empty() and sees and going.length() > CRASH
+	want *= clampf(0.3 + 0.7 * want.normalized().dot(-basis.z), 0.05, 1) # it can't walk sideways
+	if strike < wind_up + STRIKE:
+		want *= 0.1 if not charging else 1.0 # plants its feet, or runs into the blow
+	going = going.move_toward(want, (heavy("push") if want.length() > going.length() else heavy("brake")) * delta)
+	var was := going
+	velocity = Vector3(0, velocity.y - 18 * delta, 0) + going * surge()
+	move_and_slide()
+	if is_on_wall():
+		bump(was)
+	run_over()
+	shoulder()
+
+# Falls forward onto each step, and nearly stops as it takes the weight.
+func surge() -> float:
+	return lerpf((0.5 + cos(gait - 0.2) ** 2) / 0.866, 1.0, wild)
+
+# Into something solid.
+func bump(was: Vector3) -> void:
+	var out := get_wall_normal()
+	out = Vector3(out.x, 0, out.z).normalized()
+	var hard := -was.dot(out)
+	var solid := position - out * 0.8
+	if rage > TANTRUM and hard > 0.3 and crate_at(solid):
+		arena.smash(arena.cell_of(solid), -out)
+		going = was * 0.75
+		torso.speed += Vector3(-5, 0, randf_range(-3, 3))
+		arena.player.shake = maxf(arena.player.shake, 1.1 * clampf(1.3 - position.distance_to(arena.player.position) / 10, 0, 1))
+		return
+	going = going.slide(out)
+	if hard < (1.5 if wild > 0.5 else 2.4):
+		return
+	var at := position - out * 0.5 * size
+	arena.player.shake = maxf(arena.player.shake, 1.2 * clampf(1.3 - position.distance_to(arena.player.position) / 10, 0, 1))
+	torso.speed += Vector3(-6, 0, randf_range(-4, 4))
+	for arm in swings:
+		arm.speed.x += 7
+	if not charging or hard < CRASH: # only a shoulder
+		arena.play("thud", at, 0.7)
+		puff(at + Vector3.UP * 1.2, 0.7)
+		return
+	attack = maxf(attack, 1.0)
+	strike = 9.0
+	charging = false
+	going = Vector3.ZERO
+	if arena.map.get(arena.cell_of(position - out), " ") == " ":
+		teeter = TEETER
+		over = -out
+		reeling = 0
+		arena.play("thud", at, 0.6)
+		return
+	arena.play("slam", at, 0.8)
+	for high: float in [0.4, 1.3, 2.0]:
+		puff(at + Vector3.UP * high, 1.6)
+	var chips: Arena.Bits.Burst = arena.burst(at + Vector3.UP * 1.3, dust.darkened(0.2), 40, 0.11)
+	chips.direction = out + Vector3.UP * 0.5
+	chips.spread = 65
+	chips.fastest = 7
+	chips.life = 1.0
+	stumble(out * 3.0, DAZED)
+
+func stumble(way: Vector3, secs: float) -> void:
+	push = way
+	reeling = secs
+	strike = 9.0
+	going = Vector3.ZERO
+	turning = 0
+
+# It never walks through you. The blow is what hurts; this only carries you along.
+func run_over() -> void:
+	var me = arena.player
+	var to: Vector3 = (me.position - position) * Vector3(1, 0, 1)
+	var into := going.dot(to.normalized())
+	if to.length() > 0.95 * size or into <= 0 or absf(me.position.y - position.y) > 2:
+		return
+	going -= to.normalized() * into
+	if into < CRASH or me.dodged < me.DODGE.safe:
+		return
+	me.velocity += to.normalized() * into * 1.6 + Vector3.UP * 2.2
+	me.shake = maxf(me.shake, 1.2)
+	torso.speed.x -= 4
+	arena.play("collision", position, 0.8)
+
+# Whoever is in its way.
+func shoulder() -> void:
+	if going.length() < 0.8 or Engine.get_physics_frames() % 5:
+		return
+	var way := going.normalized()
+	for e in arena.near(position + way * 0.7 * size, 1.25 * size):
+		if e == self or e.slams or e.boss or e.rising > 0 or e.parts or e.reeling > 0 or e.getting_up > 0 or e.frozen > 0:
+			continue
+		var side := 1.0 if (e.position - position).dot(basis.x) > 0 else -1.0
+		torso.speed.y += side * 4
+		swings[int(side > 0)].speed += Vector3(9, 0, side * 3)
+		arena.play("thud", e.position, 0.9)
+		if wild > 0.5 and going.length() > CRASH:
+			e.launch(way + basis.x * side * 0.8, 9)
+			return # one at a time: a body that goes limp is a lot of work
+		else:
+			e.stagger(way * 0.4 + basis.x * side, 6)
+
+# Hanging over the edge, any push is enough.
+func launch(dir: Vector3, power: float) -> void:
+	if teeter <= 0 or boss:
+		super(dir, power)
+		return
+	teeter = 0
+	super(over, 20)
+	var chest_high := position + Vector3.UP * 0.9
+	var walled: bool = not arena.ray(chest_high, chest_high + over * 1.8, Arena.WORLD).is_empty()
+	toss = over * (6.5 if walled else 3.5) # over the parapet, or down a gap and not across it
+	shove(toss + Vector3.UP * (6.8 if walled else 3.0))
+	for b in parts: # it's leaning into the parapet, which would hold it back
+		b.collision_mask = 0
+	create_tween().tween_callback(func() -> void:
+		for b in parts:
+			b.collision_mask = Arena.WORLD).set_delay(0.35)
+
+func stagger(way: Vector3, power: float) -> void:
+	if teeter > 0:
+		launch(way, power)
+		return
+	super(way, power)
+	if reeling > 0:
+		push *= 0.5
+		going = Vector3.ZERO
+
+func hurt(amount: int, head := false) -> void:
+	super(amount, head)
+	if head and health > 0 and kind == "brute" and rage <= 0 and guard < -GUARD.rest and not crawling:
+		guarding = 1 if armless(3) else randi() % 2 if not armless(5) else 0
+		guard = GUARD.time
+
+# --- Losing its temper ---
+
+# Not at what's beside or behind it.
+func fights() -> bool:
+	return super() and (crawling or absf(off) < 1.0)
+
+func reach_out() -> float:
+	return super() + (going.length() * wind_up * 0.4 if charging else 0.0)
+
+# Whether it's too busy to do anything else: hanging over the edge, or down on one knee and then beating its chest.
+func temper(delta: float) -> bool:
+	guard -= delta
+	if kind != "brute" or crawling:
+		return false
+	if teeter > 0:
+		teeter -= delta
+		velocity = Vector3(0, velocity.y - 18 * delta, 0)
+		move_and_slide()
+		walk()
+		if teeter <= 0:
+			stumble(-over * 2.2, 0.8)
+		return true
+	var before := rage
+	if rage <= 0:
+		kneeling = 0
+		if health > max_health * BRUTE.rage and not armless(3) and not armless(5):
+			return false
+		skin.emission_energy_multiplier = 0
+		wind_up = BRUTE.wind_up * 0.65
+		strike = 9.0
+		guard = 0
+		usual_eyes()
+	rage += delta
+	if rage > TANTRUM:
+		return false
+	kneeling = move_toward(kneeling, float(rage < KNEEL), delta * (6 if rage < KNEEL else 5))
+	going = going.move_toward(Vector3.ZERO, 6 * delta)
+	velocity = Vector3(going.x, velocity.y - 18 * delta, going.z)
+	move_and_slide()
+	if before < 0.17 and rage >= 0.17: # the knee comes down
+		arena.play("stomp", position, 0.8)
+		puff(position, 1.4)
+		sag.speed.y -= 1.5
+	if before < KNEEL and rage >= KNEEL:
+		arena.play("roar", position, 1.25)
+	stride += delta
+	walk()
+	if rage < RISEN:
+		return true
+	for k in 2: # one fist, then the other
+		var side := 1.0 if k else -1.0
+		var beat := (rage - RISEN) * 19 + k * PI
+		var hit := maxf(sin(beat), 0)
+		turn(3 + k * 2, 0.9, 0, side * lerpf(1.0, -0.1, hit), 0.5)
+		turn(8 + k * 2, 1.9, 0, 0, 0.5)
+		if not armless(3 + k * 2) and hit > 0.97 and sin(beat - delta * 19) <= 0.97:
+			arena.play("pound", position, 0.89 if k else 1.04)
+			torso.speed += Vector3(1.6, side * -2.5, 0)
+	return true
+
+# A blow that shakes the floor and sends you flying, if you're still there. If not, it goes after its own fist.
+func slam(dist: float) -> void:
+	var me = arena.player
+	var ahead := position - basis.z * 1.3
+	var strong := strength()
+	arena.play("slam", ahead, 0.88 if blow == 2 else 1.0)
+	puff(ahead, 1.8)
+	if blow == 2:
+		arena.dig(ahead, 0.7)
+	me.shake = maxf(me.shake, 1.1 * clampf(1.3 - dist / 7, 0, 1))
+	rattle(ahead, 3.5, 1.6)
+	if dist > MELEE_RANGE * size * 1.2 or absf(me.position.y - position.y) > 2 or (position - me.position).normalized().dot(basis.z) < (0.2 if boss else AHEAD) \
+			or me.dodged < me.DODGE.safe: # stepped aside
+		if not boss:
+			stumble(going - basis.z * 3.0, MISSED)
+		return
+	going = Vector3.ZERO # that stopped it
+	me.hurt(maxi(int(damage * strong), 1), position)
+	me.velocity += ((me.position - position) * Vector3(1, 0, 1)).normalized() * 10 * strong + Vector3.UP * 3.6
+
+# --- How it moves ---
+
+func shamble(moved: float) -> void:
+	if crawling:
+		super(moved)
+		return
+	stride += maxf(moved * TAU / (lerpf(CYCLE[0], lerpf(1.6, CYCLE[1], clampf(going.length() / 4, 0, 1)), wild) * size / BRUTE.size), absf(turning) * 0.05)
+	jolt = jolt.lerp(Vector3.ZERO, 0.1)
+	walk()
+
+# Its weight goes over one leg, the other swings ahead and comes down, and everything above follows late. The feet stay where they
+# are, so the hips go where the legs let them. Every angle is as seen from the feet; hips, chest and head share them out at the end.
+func walk() -> void:
+	var delta := get_physics_process_delta_time()
+	clock += delta
+	var flat := Vector3(velocity.x, 0, velocity.z)
+	var here := basis.inverse() * flat
+	var gained := ((here - here_was) / delta).limit_length(25)
+	here_was = here
+	var reel := clampf(reeling * 2.2, 0, 1)
+	var armed := not (armless(3) and armless(5))
+	wild = move_toward(wild, float(rage > TANTRUM and armed and strike > wind_up + STRIKE and reeling <= 0 and teeter <= 0 and scorched <= 0), delta * 4.5)
+	if scorched > 0: # a KABOOM (burn), which moves everything above the hips itself
+		going = Vector3.ZERO
+	# Unless both feet are down and under it, it takes another step.
+	var ahead := absf(stride - stride_was)
+	stride_was = stride
+	if aloft[0] or aloft[1] or flat.length() < 0.6 and [0, 1].any(func(k: int) -> bool: return spots[k].distance_to(position + basis.x * (k * 2 - 1) * 0.23 * size) > 0.34 * size):
+		ahead = maxf(ahead, delta * (5.5 if reeling <= 0 and rage <= 0 else 9.0))
+	gait = fposmod(gait + minf(ahead, 0.35), TAU)
+	flow = flow.lerp(flat, 0.12)
+	cadence = lerpf(cadence, minf(ahead, 0.35) / delta, 0.12)
+
+	var phi := gait / TAU
+	var go := clampf(flow.length() / 1.3, 0.25, 1)
+	var s := sin(gait)
+	var onto := cos(gait + 0.55) # the leg that carries it: 1 right, -1 left
+	var swing := lerpf(SWING[0], SWING[1], wild)
+	var ankles: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+	var into := body.global_transform.affine_inverse()
+	for k in 2:
+		var side := k * 2 - 1.0
+		var at := tread(k, phi + lerpf(swing / 2 + k * 0.5, 0.2 + k * 0.92, wild), swing, Vector3(side * 0.23, 0, lerpf(0.0, 0.3, wild)), lerpf(0.42, 0.5, wild), lerpf(0.17, 0.24, wild))
+		ankles[k] = on_sole(k, into * at)
+	if kneeling > 0:
+		ankles[0] = ankles[0].lerp(Vector3(-0.2, 0.1, 0.44), smoothstep(0, 1, kneeling))
+		ankles[1] = ankles[1].lerp(Vector3(0.26, 0, -0.26), smoothstep(0, 1, kneeling))
+
+	# Where the hips and the chest want to be.
+	var breath := sin(clock * 2.1)
+	var seat := Vector3(onto * 0.11 * go, 0.69 - 0.025 * go + breath * 0.006, 0.05 * go).lerp(Vector3(0, 0.5 + 0.06 * cos(TAU * (phi - 0.2)), 0.32), wild)
+	var lean := Vector3(-0.2 - hunch * 0.35 - 0.12 * go + breath * 0.025, s * 0.3 * go + clampf(off, -0.8, 0.8) * 0.35, -onto * 0.17 * go).lerp(Vector3(-1.28 + 0.18 * cos(TAU * (phi - 0.75)), clampf(off, -0.5, 0.5) * 0.4, -turning * 0.12), wild)
+	if not armed and rage > TANTRUM:
+		lean.x -= 0.5
+	if kneeling > 0:
+		seat = seat.lerp(Vector3(-0.03, 0.37, 0.05), kneeling)
+		lean = lean.lerp(Vector3(-0.75 + breath * 0.05, 0.25, 0.12), kneeling)
+	elif rage > 0 and rage < TANTRUM: # chest out
+		lean = Vector3(0.3, 0, 0)
+	if guard > 0 and wild < 0.5: # that shoulder comes forwards, and the head goes behind it
+		lean += Vector3(-0.15, (guarding * 2 - 1) * 0.6, 0)
+	if reeling > 0:
+		var tip := basis.inverse() * push.normalized()
+		var dizzy := sin(clock * 9) * 0.12 * reel
+		lean += Vector3(tip.z * (0.55 if tip.z > 0 else 0.75) * reel, dizzy, -tip.x * 0.4 * reel + dizzy)
+		seat.y -= 0.1 * reel
+	if teeter > 0:
+		var t := 1 - teeter / TEETER
+		lean = Vector3(-1.1 + sin(clock * 8) * 0.2 - 0.1 * t, sin(clock * 6) * 0.25, sin(clock * 5) * 0.2)
+		seat += Vector3(sin(clock * 7) * 0.06, 0.03, -0.27)
+	var hits := strike < wind_up + STRIKE
+	if hits:
+		lean = heave(lean)
+		seat += Vector3(0, -0.17, -0.06) * down() + Vector3(0, -0.03, 0.09) * smoothstep(0, wind_up * 0.6, strike) * (1 - down())
+
+	torso.stiff = lerpf(90, 420, wild)
+	torso.damp = lerpf(9, 32, wild)
+	if hits and down() > 0: # thrown into it
+		torso.at = torso.at.lerp(lean, 0.45)
+		torso.speed = Vector3.ZERO
+	torso.step(lean, delta)
+	sag.step(Vector3.ZERO, delta)
+	seat.y += clampf(sag.at.y, -0.16, 0.04)
+	for k in 2: # no higher than a planted leg is long
+		var far := Vector2(ankles[k].x - (k * 2 - 1) * 0.16 - seat.x, ankles[k].z - seat.z)
+		seat.y = minf(seat.y, ankles[k].y + 0.05 + sqrt(maxf(0.4 - far.length_squared(), 0.03)))
+	var pelvis: Node3D = pieces[HIPS].node
+	pelvis.position = pelvis.position.lerp(seat, 0.5)
+	var chest := Quaternion.from_euler(torso.at + jolt * 0.6)
+	var hips := Quaternion.from_euler(Vector3(torso.at.x * lerpf(0.3, 0.55, wild), -s * 0.18 * go * (1 - wild), torso.at.z * 0.3 + cos(gait) * 0.07 * go * (1 - wild)))
+	pelvis.quaternion = pelvis.quaternion.slerp(hips, 0.6)
+	for k in 2:
+		reach(2 + k * 2, ankles[k], Vector3((k * 2 - 1) * 0.4, 0, -1), firm)
+	firm = minf(firm + 0.07, 1)
+	if lifting or scorched > 0:
+		return
+	pose(0, pelvis.quaternion.inverse() * chest, 0.6)
+	var sight := Quaternion.from_euler(Vector3(minf(torso.at.x * 0.25, 0) - kneeling * 0.5 + (0.45 if rage > KNEEL and rage < TANTRUM else 0.0), clampf(off, -1.1, 1.1) + sin(clock * 0.7) * 0.1 * (1 - go), tilt * 0.5 + torso.at.z * 0.4 - (guarding * 2 - 1) * 0.35 * float(guard > 0)))
+	pose(1, chest.inverse() * sight, 0.2)
+
+	for k in 2:
+		carry_arm(k, chest, s * go, gained, delta, into, phi)
+
+func pose(i: int, to: Quaternion, speed_of: float) -> void:
+	var node: Node3D = pieces[i].node
+	node.quaternion = node.quaternion.slerp(to, speed_of)
+
+# Dead weight on a rope, unless it does something with it.
+func carry_arm(k: int, chest: Quaternion, s: float, gained: Vector3, delta: float, into: Transform3D, phi: float) -> void:
+	var side := k * 2 - 1.0
+	var i := 3 + k * 2
+	var arm: Object = swings[k]
+	arm.speed += Vector3(gained.z * 0.75, 0, gained.x * 0.5) * delta
+	arm.step(Vector3(side * s * 0.42 - 0.08, 0, side * 0.3), delta)
+	arm.at = arm.at.clamp(Vector3(-1.5, 0, -0.9), Vector3(1.9, 0, 0.9))
+	if strike < wind_up + STRIKE and (blow == 2 or blow == k):
+		strike_with(k, chest)
+	elif wild > 0.4 and not (rage > 0 and rage < TANTRUM):
+		var at := into * tread(2 + k, phi + 0.68 - k * 0.09, 0.68, Vector3(side * 0.4, 0, -0.3), 0.5, 0.3)
+		reach(i, at + Vector3.UP * 0.13, Vector3(side * 0.9, 0.2, 0.7), 0.7)
+	elif teeter > 0: # round and round
+		pose(i, chest.inverse() * Quaternion.from_euler(Vector3(clock * 13 + k * 2.2, 0, side * 0.7)), 0.6)
+		turn(i + LOWER, 0.2, 0, 0, 0.4)
+	elif guard > 0 and k == guarding:
+		reach(i, in_body(pieces[1].node).origin + Vector3(-side * 0.1, 0.24, -0.34), Vector3(side, -0.8, -0.3), 0.3)
+	elif kneeling > 0.3 and k == 0: # props itself up
+		reach(i, Vector3(-0.34, 0.13, -0.5), Vector3(-1, 0.3, 0.5), 0.35)
+	else:
+		hang(k, chest, arm)
+
+func hang(k: int, chest: Quaternion, arm: Object) -> void:
+	pose(3 + k * 2, chest.inverse() * Quaternion.from_euler(Vector3(arm.at.x, 0, arm.at.z)), 0.45)
+	turn(8 + k * 2, clampf(0.4 - arm.speed.x * 0.09, 0.06, 1.3), 0, 0, 0.3)
+
+# --- Blows: the fist drags back and goes up, hangs there, and brings everything down with it ---
+
+func down() -> float: # 0 while it draws back, 1 when the fist is on the floor
+	var t := clampf((strike - wind_up + 0.12) / 0.18, 0, 1)
+	return t * t
+
+func heave(lean: Vector3) -> Vector3:
+	if strike < 0.03 and blow != 2 and armless(3 + blow * 2): # not with a stump
+		blow = 1 - blow
+	var twist := 0.0 if blow == 2 else 0.75 if blow else -0.75 # the side it hits with goes back, then all the way round
+	var back := smoothstep(0, wind_up * 0.8, strike)
+	var up := smoothstep(wind_up + 0.32, wind_up + STRIKE, strike) # hauls itself up again
+	return lean.lerp(Vector3(0.36, -twist, twist * 0.25), back).lerp(Vector3(-1.12, twist * 0.8, 0), down()).lerp(lean, up * 0.8)
+
+func strike_with(k: int, chest: Quaternion) -> void:
+	var side := k * 2 - 1.0
+	var i := 3 + k * 2
+	if down() > 0:
+		reach(i, Vector3(side * (0.2 if blow == 2 else 0.02), 0.13, -0.95), Vector3(side, 0.5, 0.2), 0.35 + down() * 0.5)
+		return
+	var t := smoothstep(0, wind_up * 0.85, strike)
+	var round := lerpf(0.1, 2.9, t) if blow == 2 else lerpf(0.0, -3.3, t) # both to the front, one behind its back and over the top
+	pose(i, chest.inverse() * Quaternion.from_euler(Vector3(round, 0, side * lerpf(0.3, 0.12, t))), 0.35)
+	turn(i + LOWER, 0.25 + 0.7 * t, 0, 0, 0.25)
+
+# --- What it does to the floor ---
+
+func lands(n: int) -> void:
+	var hard := lerpf(clampf(0.5 + flow.length() * 0.4, 0.5, 1.1), 1.4, wild)
+	var side := n % 2 * 2 - 1.0
+	sag.speed.y -= 1.7 * hard * (1 - wild * 0.7)
+	torso.speed += Vector3(-1.3, 0, side * 0.7) * hard
+	for arm in swings:
+		arm.speed += Vector3(0.9, 0, 0) * hard
+	var far := position.distance_to(arena.player.position)
+	if rising > 0 or far > 14 or is_limb_gone(n):
+		return
+	if n % 2 == 0 or n < 2 and wild < 0.5: # on its knuckles two come down almost at once
+		arena.play("stomp", spots[n], (0.82 if boss else 1.0) * (1.1 if n > 1 else 1.0), minf(hard - 1, 0) * 8)
+	arena.player.shake = maxf(arena.player.shake, 0.72 * hard * clampf(1.15 - far / 12, 0, 1))
+	puff(spots[n], hard)
+	rattle(spots[n], 2.4, hard)
+
+func is_limb_gone(n: int) -> bool:
+	return n > 1 and armless(3 + (n - 2) * 2)
+
+func puff(at: Vector3, much: float) -> void:
+	var p: Arena.Bits.Burst = arena.burst(at + Vector3.UP * 0.08, dust, int(16 * much), 0.13)
+	p.direction = Vector3.UP
+	p.spread = 88
+	p.slowest = 0.7
+	p.fastest = 2.6 * much
+	p.damping = 3.0
+	p.gravity = -0.6
+	p.smallest = 0.4
+	p.life = 0.8
+	p.shrinks = true
+	var grit: Arena.Bits.Burst = arena.burst(at + Vector3.UP * 0.05, dust.darkened(0.35), int(7 * much), 0.06)
+	grit.direction = Vector3.UP
+	grit.spread = 50
+	grit.slowest = 1.2
+	grit.fastest = 3.4 * much
+
+# Its own body, when it falls.
+func drops(at: Vector3) -> void:
+	arena.play("slam", at, 0.75)
+	puff(at, 2.5)
+	rattle(at, 4, 1.5)
+	arena.player.shake = maxf(arena.player.shake, 1.0 * clampf(1.2 - at.distance_to(arena.player.position) / 12, 0, 1))
+
+# Whatever lies about jumps.
+func rattle(at: Vector3, reach_of: float, hard: float) -> void:
+	for g: RigidBody3D in get_tree().get_nodes_in_group("gibs"):
+		if g.position.distance_to(at) < reach_of:
+			g.apply_impulse(Vector3(randfn(0, 0.3), randf_range(0.8, 1.7), randfn(0, 0.3)) * hard * g.mass, Vector3(randf_range(-0.1, 0.1), 0, randf_range(-0.1, 0.1)))
+	for e in arena.near(at, reach_of, "bodies"):
+		for b: RigidBody3D in e.parts:
+			b.apply_central_impulse(Vector3.UP * randf_range(0.3, 1.0) * hard * b.mass)

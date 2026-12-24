@@ -1,4 +1,4 @@
-extends "res://game/enemy.gd"
+extends "res://game/brute.gd"
 # The boss of floor 10: it picks up the nearest zombie, holds it over its head and throws it at you.
 # With nobody in reach it takes a body, or pulls a new one out of the floor.
 # Shoot what it's holding and it drops it and staggers. Take both its arms and it can't throw at all.
@@ -198,6 +198,7 @@ func die() -> void:
 	super()
 
 func walk() -> void:
+	lifting = hoisting >= 0
 	super()
 	if hoisting < 0:
 		return

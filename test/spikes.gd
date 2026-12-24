@@ -91,6 +91,16 @@ for k in 9:
 await watch.call("nearly off", 0.3)
 player.grip = 2.0
 await watch.call("torn off", 0.8)
+await crowd.call(8)
+var b2 := put("brute", 0.0, 12.0)
+b2.speed = 1.8
+b2.health = b2.max_health / 4
+await watch.call("a brute loses its temper and runs through a crowd", 4.0)
+for at: Vector2i in map:
+	if map[at] == "c":
+		smash(at, Vector3.BACK)
+		break
+await watch.call("a crate breaks", 0.8)
 await crowd.call(5)
 for e in get_tree().get_nodes_in_group("enemies"):
 	e.hurt(e.health)

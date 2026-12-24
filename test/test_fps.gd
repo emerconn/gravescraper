@@ -402,16 +402,81 @@ func brute(a, p) -> void:
 			check(p.health == 100, "you can dodge it")
 		else:
 			check(p.health < 80 and p.position.z < 2.6, "and it sends you flying (%d health, %.1f m)" % [p.health, 3 - p.position.z])
+	# Its weight
 	stand_at(a, p, Vector3(18, 0, 3))
-	b = dummy(a, Vector3(18, 0, 14), "brute")
+	b = dummy(a, Vector3(18, 0, 20), "brute")
+	b.speed = 1.6
+	b.rotation.y = 0
+	await frames(8)
+	check(b.going.length() < 0.8, "it needs time to get going (%.1f m/s)" % b.going.length())
+	await frames(80)
+	var feet: Array = await footing(b, 150)
+	check(feet[0] < 0.045 and feet[1] < 0.09, "its feet stay where it puts them (usually within %.0f mm, 95%% within %.0f)" % [feet[0] * 1000, feet[1] * 1000])
+	p.position = b.position + Vector3(0, 0, 6) # behind it
+	await frames(15)
+	check(angle(b, p) > 1.6 and absf(b.off) > 1.6, "it can't turn at once (%.1f radians to go)" % angle(b, p))
+	await frames(150)
+	check(angle(b, p) < 0.5, "but it does turn (%.1f)" % angle(b, p))
+	stand_at(a, p, Vector3(18, 0, 3))
+	b = dummy(a, Vector3(18, 0, 24), "brute")
 	b.speed = 1.35
+	b.rotation.y = 0
+	await frames(90)
+	var slowly: float = b.position.z
 	await frames(60)
-	var slowly: float = 14 - b.position.z
+	slowly -= b.position.z
 	b.health = 30000
-	await frames(75)
+	await frames(30)
+	check(b.pieces[b.HIPS].node.position.y < 0.45, "badly hurt, it goes down on one knee (hips at %.2f)" % b.pieces[b.HIPS].node.position.y)
+	await frames(int(b.TANTRUM * 60) + 30)
 	var from_here: float = b.position.z
 	await frames(60)
-	check(b.rage > 0 and from_here - b.position.z > slowly * 1.8, "badly hurt, it charges (%.1f m a second, then %.1f)" % [slowly, from_here - b.position.z])
+	check(b.rage > 0 and from_here - b.position.z > slowly * 1.8, "and then it charges (%.1f m a second, then %.1f)" % [slowly, from_here - b.position.z])
+	feet = await footing(b, 40)
+	check(feet[0] < 0.1, "on its knuckles too the feet stay put (within %.0f mm)" % [feet[0] * 1000])
+	p.position = b.position + Vector3(-5, 0, -0.6) # its head sticks out of its hull
+	await physics_frame
+	var side: Vector3 = p.camera.global_position
+	var seen: Dictionary = p.trace((b.pieces[1].mesh.global_position - side).normalized(), 0)
+	check(seen.hits.size() == 1 and seen.hits[0].has("piece"), "and from the side you can hit what sticks out of its hull")
+	check(p.trace((b.position + Vector3.UP * 2.1 - side).normalized(), 0).hits.is_empty(), "but not the air above its back")
+	# Step aside at the last moment
+	stand_at(a, p, Vector3(18, 0, 8))
+	b = furious(a, Vector3(18, 0, 18), Vector3.FORWARD)
+	b.attack = 0.0
+	for i in 200:
+		await physics_frame
+		if b.strike < 9 and b.strike > 0.2:
+			break
+	p.position.x += 2.2
+	p.dodged = 0.0
+	var stumbled := false
+	for i in 80:
+		await physics_frame
+		stumbled = stumbled or b.reeling > 0
+	check(p.health == 100 and stumbled and b.position.z < 8, "step aside and it goes on past you, and stumbles (%.1f m)" % (8 - b.position.z))
+	stand_at(a, p, Vector3(18, 0, 3))
+	b = dummy(a, Vector3(18, 0, 12), "brute")
+	b.speed = 1.8
+	b.rage = 9.0
+	b.rotation.y = 0
+	var others := [dummy(a, Vector3(17.5, 0, 8)), dummy(a, Vector3(18.6, 0, 7))]
+	await frames(110)
+	check(others.all(func(e): return e.parts or e.position.distance_to(Vector3(18, 0, 7.5)) > 1.4), "and it knocks other zombies aside")
+	# An arm up
+	stand_at(a, p, Vector3(18, 0, 3))
+	b = dummy(a, Vector3(18, 0, 9), "brute")
+	b.rotation.y = 0
+	await frames(20)
+	var eye: Vector3 = p.camera.global_position
+	var at_head := func() -> Dictionary: return b.struck(eye, (b.pieces[1].mesh.global_position + Vector3.UP * 0.04 - eye).normalized())
+	check(at_head.call().get("piece") == 1, "you can shoot its head")
+	b.hurt(10, true)
+	await frames(30)
+	check(at_head.call().get("piece") in [3, 5, 8, 10], "until it holds an arm in front of it")
+	await frames(110)
+	check(at_head.call().get("piece") == 1, "but not for long")
+	await charges(a, p)
 	clear(a)
 	var was_wave: int = a.wave
 	for n: int in [3, 6, 12]:
@@ -440,6 +505,97 @@ func brute(a, p) -> void:
 	a.to_spawn = 0
 	a.timer = INF
 	stand_at(a, p, Vector3(18, 0, 3))
+
+# What stops a charge, on a floor with walls. Leaves an empty first floor.
+func charges(a, p) -> void:
+	a.go_to_floor(2)
+	a.timer = 999.0
+	await frames(3)
+	var wall := lane(a, "#")
+	stand_at(a, p, wall[0] - wall[1] * 9)
+	var b = furious(a, wall[0] - wall[1] * 7, wall[1])
+	b.think = 9.0
+	b.sees = true
+	b.going = wall[1] * 4.5
+	var dazed := false
+	for i in 90:
+		p.position = wall[0] + wall[1] * 2 # it thinks it can get to you
+		p.velocity = Vector3.ZERO
+		await physics_frame
+		dazed = dazed or b.reeling > 0.8
+	check(dazed, "a charge into a wall knocks it silly")
+	var edge := lane(a, " ")
+	stand_at(a, p, edge[0] - edge[1] * 7)
+	b = furious(a, edge[0] - edge[1] * 4, edge[1])
+	b.think = 9.0
+	b.sees = true
+	b.going = edge[1] * 5
+	b.route.clear()
+	for i in 60:
+		b.charging = true
+		await physics_frame
+		if b.teeter > 0:
+			break
+		b.going = edge[1] * 5
+	check(b.teeter > 0, "at an edge it hangs over it")
+	b.stagger(edge[1], 5)
+	await frames(170)
+	check(not is_instance_valid(b), "and a push sends it down")
+	# What stands in its way
+	var crate := lane(a, "c")
+	stand_at(a, p, crate[0] + crate[1] * 3.4)
+	b = furious(a, crate[0] - crate[1] * 4.5, crate[1])
+	var cell: Vector2i = a.cell_of(crate[0])
+	for i in 150:
+		await physics_frame
+		if a.map[cell] == ".":
+			break
+	check(a.map[cell] == "." and not a.grid.is_point_solid(cell) and a.ray(crate[0] + Vector3.UP * 3, crate[0] + Vector3.UP * 0.1, a.WORLD).is_empty(), "it goes straight through a crate, and leaves the way open")
+	strip(a)
+	a.go_to_floor(1)
+	a.timer = 999.0
+	await frames(5)
+	a.to_spawn = 0
+	clear(a)
+
+# How far off a zombie's planted feet are from where they landed: usually, and nearly always.
+func footing(b, n: int) -> Array:
+	var all := []
+	for i in n:
+		await physics_frame
+		for k in 2:
+			if b.aloft[k]:
+				continue
+			var shin: Node3D = b.pieces[7 + k * 2].node
+			var at: Vector3 = shin.global_transform * Vector3(0, -b.SHIN, b.sole(k))
+			var to: Vector3 = b.spots[k] + (shin.global_basis.z * Vector3(1, 0, 1)).normalized() * b.sole(k) * b.size
+			all.append(Vector2(at.x - to.x, at.z - to.z).length())
+	all.sort()
+	return [all[all.size() / 2], all[int(all.size() * 0.95)]]
+
+func angle(b, p) -> float:
+	var to: Vector3 = p.position - b.position
+	return absf(angle_difference(b.rotation.y, atan2(-to.x, -to.z)))
+
+# A wall, a crate or the edge with nothing in front of it: its middle, and the way there.
+func lane(a, what: String) -> Array:
+	for at: Vector2i in a.map:
+		if a.map[at] != what:
+			continue
+		for way: Vector2i in a.Floors.WAYS:
+			if range(1, 6).all(func(k: int) -> bool: return a.map.get(at - way * k) == "." and a.map.get(at + way * k, " ") == " " or what != " " and a.map.get(at - way * k) == ".") and (what != "c" or a.map.get(at + way) == "."):
+				return [a.cell_center(at.x, at.y) + Vector3.UP * a.level.position.y, Vector3(way.x, 0, way.y)]
+	return []
+
+func furious(a, at: Vector3, way: Vector3):
+	var b = dummy(a, at, "brute")
+	b.speed = 1.8
+	b.rage = 9.0
+	b.wind_up = 0.47
+	b.rotation.y = atan2(-way.x, -way.z)
+	b.attack = 99.0
+	b.ground = at.y
+	return b
 
 func rites(a, p) -> void:
 	# The summoner

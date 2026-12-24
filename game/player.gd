@@ -938,16 +938,18 @@ func trace(dir: Vector3, pierce: int, from := camera.global_position, reach := 1
 				hit.merge(who.struck(from, dir), true)
 			found.dead.append(hit)
 			continue
-		found.end = hit.position
-		if who != hit.collider: # part of a ragdoll
-			var e = who
-			hit.collider = e
-			if found.hits.any(func(h: Dictionary) -> bool: return h.collider == e):
+		if hit.collider.has_meta("outline"): # roomier than what's in it
+			var met: Dictionary = who.struck(from, dir)
+			if not met or arena.ray(from, met.position, Arena.WORLD):
 				continue
-		elif not hit.collider.has_method("hurt"):
+		found.end = hit.position
+		if not who.has_method("hurt"):
 			found.wall = true
 			found.normal = hit.normal
 			return found
+		hit.collider = who
+		if found.hits.any(func(h: Dictionary) -> bool: return h.collider == who): # another part of a ragdoll
+			continue
 		hit.merge(hit.collider.struck(from, dir), true)
 		hit.head = hit.piece == 1 if hit.has("piece") else hit.collider.is_head(hit.position)
 		found.hits.append(hit)

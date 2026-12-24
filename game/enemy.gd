@@ -4,7 +4,7 @@ extends CharacterBody3D
 # Grabbed, thrown and dead ones go limp: their body parts become a ragdoll until they get back up.
 # Shots take chunks out of them (gore.gd). Losing a leg makes them crawl.
 # Hosts carry a parasite (leech.gd), which gets out when they die. Blow them up or shatter them and it dies with them.
-# Brutes are huge and slow. Shots to the body hardly bother them, and once badly hurt or short of an arm they're furious.
+# Brutes (brute.gd) are huge and slow. Shots to the body hardly bother them, and once badly hurt or short of an arm they're furious.
 # Summoners and necromancers are in rites.gd.
 # Bosses are big, charge at you, and shrug off anything that would throw or freeze them.
 
@@ -137,6 +137,15 @@ var dying := 0.0 # seconds left of its last moments, before it goes limp
 var death := "knees"
 var spun: float = [-1.0, 1.0].pick_random()
 var jolt := Vector3.ZERO # twists the spine when shot
+# Feet (0 and 1) and fists (2 and 3) that stay where they're put (tread)
+var spots: Array[Vector3] = [Vector3.INF, Vector3.INF, Vector3.INF, Vector3.INF] # where each stands, or left the floor
+var aims := spots.duplicate() # where it comes down
+var aloft: Array[bool] = [false, false, false, false]
+var left_at: Array[float] = [0.0, 0.0, 0.0, 0.0] # how far into its step it was then
+var flow := Vector3.ZERO # how fast it has been going lately
+var cadence := 0.0 # and how fast it steps, in radians a second
+var turning := 0.0
+var firm := 0.0 # 1 when the legs go exactly there
 var lame: int = [-1, -1, 0, 1].pick_random() # a leg that drags
 var hunch := randf_range(0.05, 0.4)
 var tilt := randf_range(-0.45, 0.45) # of the head
@@ -284,14 +293,51 @@ func reach(i: int, to: Vector3, bend: Vector3, speed_of := 0.4) -> void:
 	node = pieces[i + LOWER].node
 	node.quaternion = node.quaternion.slerp((one.inverse() * two).get_rotation_quaternion(), speed_of)
 
+# Where a foot or fist is. It stands still on the floor for part of a step (from "swing" to 1), then swings to where it will be
+# needed, which is further ahead the faster it goes. "lead": how much of the way past it is still to come when it lands.
+# "home": where it belongs when standing still, as seen from the feet.
+func tread(n: int, beat: float, swing: float, home: Vector3, lead: float, high: float) -> Vector3:
+	var under := position + basis * home * size
+	if not spots[n].distance_to(under) < 1.5 * size: # it was thrown, or came out of a grave
+		spots[n] = under
+		aloft[n] = false
+		firm = 0.1
+	spots[n].y = position.y
+	var u := fposmod(beat, 1.0) / swing
+	if u >= 1:
+		if aloft[n]:
+			aloft[n] = false
+			spots[n] = Vector3(aims[n].x, position.y, aims[n].z)
+			lands(n)
+		return spots[n]
+	if not aloft[n]:
+		aloft[n] = true
+		left_at[n] = u
+	var secs := TAU / maxf(cadence, 1.5) * ((1 - u) * swing + (1 - swing) * lead)
+	aims[n] = position + (flow * secs).limit_length(0.62 * size) + (basis * home * size).rotated(Vector3.UP, clampf(turning * secs, -0.6, 0.6))
+	u = clampf((u - left_at[n]) / (1 - left_at[n]), 0, 1)
+	return spots[n].lerp(aims[n], smoothstep(0, 0.92, u)) + Vector3.UP * sin(PI * pow(u, 1.5)) * high * size # peels off, comes down hard
+
+# The ankle, when the toes or the heel, whichever is lower, are on that spot. Both as seen from the feet.
+func on_sole(k: int, spot: Vector3) -> Vector3:
+	var along := in_body(pieces[7 + k * 2].node).basis.z.normalized()
+	return spot + ((along * Vector3(1, 0, 1)).normalized() - along) * sole(k) + Vector3.UP * 0.01
+
+# How far behind the ankle its heel is, or its toes if those are lower.
+func sole(k: int) -> float:
+	var long: float = pieces[7 + k * 2].size.z / 2
+	return -0.064 - long if pieces[7 + k * 2].node.global_basis.z.y > 0 else long - 0.064
+
+func lands(_n: int) -> void:
+	pass
+
+func drops(_at: Vector3) -> void:
+	pass
+
 func shamble(moved: float) -> void:
 	var ahead := moved * (TAU / 1.75 if crawling else 3.4 if kind != "runner" else 2.6) / size # crawlers get 1.75 m out of two pulls
 	if sin(stride) * sin(stride + ahead) < 0 and rising <= 0 and position.distance_to(arena.player.position) < 14:
-		if slams and not crawling: # you feel it coming
-			arena.play("stomp", position, 0.82 if boss else 1.0)
-			arena.player.shake = maxf(arena.player.shake, 0.42 * clampf(1.15 - position.distance_to(arena.player.position) / 12, 0, 1))
-		else:
-			arena.play("shuffle", position)
+		arena.play("shuffle", position)
 	stride += ahead
 	flinch = move_toward(flinch, 0, 0.07)
 	jolt = jolt.lerp(Vector3.ZERO, 0.1)
@@ -311,8 +357,7 @@ func walk() -> void:
 	var c := cos(stride)
 	var runs := kind == "runner"
 	var stepping := clampf(Vector2(velocity.x, velocity.z).length() / 1.5, 0.12, 1)
-	var heavy := slams
-	var most := (0.8 if runs or rage > 0 else 0.48) * stepping
+	var most := (0.8 if runs else 0.48) * stepping
 	var lowest := 0.0
 	for k in 2: # the leg that swings forward lifts its knee
 		var side := 1.0 if k else -1.0
@@ -325,7 +370,7 @@ func walk() -> void:
 	var limp := (s * 0.12 * (1 if lame else -1)) if lame >= 0 else 0.0
 	var pelvis: Node3D = pieces[HIPS].node
 	pelvis.position = pelvis.position.lerp(Vector3(c * 0.03, lowest + 0.05, 0), 0.4)
-	var lean := (0.55 if runs else 0.5 if rage > 0 else 0.1 + hunch) - flinch * (0.55 if not heavy else 0.12)
+	var lean := (0.55 if runs else 0.1 + hunch) - flinch * 0.55
 	turn(HIPS, -lean * 0.25, s * 0.14 * stepping, c * 0.05 + limp)
 	turn(0, -lean * 0.75 + jolt.x, -s * 0.24 * stepping + jolt.y, -c * 0.05 - limp + jolt.z)
 	turn(1, lean * 0.85, jolt.y * -0.5 + sin(stride * 0.37) * 0.2, tilt + c * 0.06)
@@ -334,11 +379,7 @@ func walk() -> void:
 		var up := 0.15 + side * s * 0.4
 		var bend := 0.5
 		var out := side * 0.12
-		if heavy: # hanging out to the sides, swinging with its weight
-			up = 0.2 + lean * 0.5 + side * s * (0.95 if rage > 0 else 0.42)
-			bend = 0.45 + (0.35 if rage > 0 else 0.0)
-			out = side * 0.42
-		elif runs: # flailing
+		if runs: # flailing
 			up = 0.5 + side * s * 1.15
 			bend = 1.3 - side * s * 0.4
 			out = side * 0.3
@@ -348,16 +389,13 @@ func walk() -> void:
 			out = side * -0.06
 		turn(3 + k * 2, up, 0, out, 0.25)
 		turn(8 + k * 2, bend, 0, 0, 0.25)
-	if heavy: # rolls from side to side
-		pieces[HIPS].node.rotation.z += c * 0.07
-		pelvis.position.x += c * 0.04
 	if strike < wind_up + STRIKE:
 		hit_out()
 
 # Draws back, then throws its whole upper body into the blow.
 func hit_out() -> void:
 	var back := strike < wind_up
-	var fast := 0.6 if not back else 0.3 if not slams else 0.16
+	var fast := 0.6 if not back else 0.3
 	for k in 2:
 		if blow != 2 and blow != k:
 			continue
@@ -541,7 +579,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if reeling > 0 and rising <= 0:
 		reeling -= delta
-		push = push.lerp(Vector3.ZERO, 1 - exp(-7 * delta))
+		push = push.lerp(Vector3.ZERO, 1 - exp(-(7.0 if not slams else 3.5) * delta)) # so much weight goes on for longer
 		velocity = Vector3(push.x, velocity.y - 18 * delta, push.z)
 		move_and_slide()
 		stride -= push.length() * delta * 2.2 # stumbling backwards
@@ -554,8 +592,7 @@ func _physics_process(delta: float) -> void:
 	var flat := Vector3(to.x, 0, to.z)
 	var dist := flat.length()
 	if dist > 0.1:
-		var turned := facing() - position
-		rotation.y = lerp_angle(rotation.y, atan2(-turned.x, -turned.z), 10 * delta)
+		face(facing() - position, delta)
 	groan -= delta
 	if groan <= 0:
 		groan = randf_range(3.5, 9)
@@ -567,8 +604,7 @@ func _physics_process(delta: float) -> void:
 	think -= delta
 	if think <= 0:
 		think = 0.25
-		route = arena.path(position, target)
-		sees = arena.ray(position + Vector3.UP * 1.5, target + Vector3.UP * 1.4, Arena.WORLD).is_empty()
+		find_way(target)
 		if randf() < 0.1:
 			strafe = -strafe
 
@@ -586,7 +622,7 @@ func _physics_process(delta: float) -> void:
 		position = arena.pick_grave() + Vector3.DOWN * DEPTH * size
 		return
 
-	if kind == "brute" and not crawling and temper(delta):
+	if temper(delta):
 		return
 	var dir := Vector3.ZERO
 	var business: Variant = errand(delta) if not arena.over else null
@@ -621,13 +657,7 @@ func _physics_process(delta: float) -> void:
 		pace *= rush(delta, dist)
 	elif rage > 0:
 		pace *= BRUTE.fast
-	if strike < wind_up and slams: # plants its feet
-		pace *= 0.15
-	var want := dir * pace * keen
-	velocity.x = move_toward(velocity.x, want.x, 30 * delta)
-	velocity.z = move_toward(velocity.z, want.z, 30 * delta)
-	velocity.y -= 18 * delta
-	move_and_slide()
+	drive(dir * pace * keen, delta)
 	shamble(Vector2(velocity.x, velocity.z).length() * delta)
 	if casting >= 0 and not crawling:
 		cast_pose()
@@ -645,7 +675,7 @@ func _physics_process(delta: float) -> void:
 	if holding:
 		if attack <= 0:
 			begin_cast()
-	elif business == null and fights() and sees and dist < MELEE_RANGE * size and absf(to.y) < 2 and attack <= 0:
+	elif business == null and fights() and sees and dist < reach_out() and absf(to.y) < 2 and attack <= 0:
 		attack = 1.4 if not slams else 1.6 if rage > 0 else 2.2
 		strike = 0.0
 		blow = 2 if boss else randi() % 3
@@ -657,6 +687,23 @@ func _physics_process(delta: float) -> void:
 			slam(dist)
 		elif landing and strike >= wind_up + 0.06 and dist < MELEE_RANGE * size * 1.25 and absf(to.y) < 2:
 			arena.player.hurt(maxi(int(damage * strength()), 1), position)
+
+func find_way(target: Vector3) -> void:
+	route = arena.path(position, target)
+	sees = arena.ray(position + Vector3.UP * 1.5, target + Vector3.UP * 1.4, Arena.WORLD).is_empty()
+
+func face(way: Vector3, delta: float) -> void:
+	rotation.y = lerp_angle(rotation.y, atan2(-way.x, -way.z), 10 * delta)
+
+func drive(want: Vector3, delta: float) -> void:
+	velocity.x = move_toward(velocity.x, want.x, 30 * delta)
+	velocity.z = move_toward(velocity.z, want.z, 30 * delta)
+	velocity.y -= 18 * delta
+	move_and_slide()
+
+# How close it gets before it strikes.
+func reach_out() -> float:
+	return MELEE_RANGE * size
 
 func strength() -> float:
 	return (1 - 0.3 * int(armless(3)) - 0.3 * int(armless(5))) * (1 + frenzy * 0.5)
@@ -688,51 +735,12 @@ func usual_eyes() -> void:
 	else:
 		glare(Color("ff3a2a") if boss else Color("4dff72") if raised else Color("ffd23a"), 1.3 if raised else 1.0)
 
-# Whether it's too busy being furious to do anything else: it stops, beats its chest and roars, and from then on it runs.
-func temper(delta: float) -> bool:
-	if rage <= 0:
-		if health > max_health * BRUTE.rage and not armless(3) and not armless(5):
-			return false
-		arena.play("roar", position, 1.25)
-		skin.emission_energy_multiplier = 0
-		wind_up = BRUTE.wind_up * 0.65
-		strike = 9.0
-		rage = delta
-		usual_eyes()
-	rage += delta
-	if rage > 1.1:
-		return false
-	velocity = Vector3(0, velocity.y - 18 * delta, 0)
-	move_and_slide()
-	stride += delta
-	flinch = 0
-	walk()
-	turn(0, 0.35, 0, 0, 0.3)
-	turn(1, 0.6, sin(rage * 40) * 0.12, 0, 0.4)
-	for k in 2: # one fist, then the other
-		var side := 1.0 if k else -1.0
-		var hit := maxf(sin(rage * 19 + k * PI), 0)
-		turn(3 + k * 2, 0.9, 0, side * lerpf(0.9, -0.1, hit), 0.5)
-		turn(8 + k * 2, 1.9, 0, 0, 0.5)
-		if not armless(3 + k * 2) and hit > 0.97 and sin((rage - delta) * 19 + k * PI) <= 0.97:
-			arena.play("pound", position, 0.89 if k else 1.04)
-	return true
+# brute.gd: whether it's too busy to do anything else.
+func temper(_delta: float) -> bool:
+	return false
 
-# A blow that shakes the floor and sends you flying, if you're still there.
-func slam(dist: float) -> void:
-	var me = arena.player
-	var ahead := position - basis.z * 1.3
-	var strong := strength()
-	arena.play("slam", ahead, 0.88 if blow == 2 else 1.0)
-	if blow == 2:
-		arena.dig(ahead, 0.7)
-	me.shake = maxf(me.shake, 1.1 * clampf(1.3 - dist / 7, 0, 1))
-	if dist > MELEE_RANGE * size * 1.2 or absf(me.position.y - position.y) > 2 or not is_ahead(me.position, basis.z):
-		return
-	if me.dodged < me.DODGE.safe: # stepped aside
-		return
-	me.hurt(maxi(int(damage * strong), 1), position)
-	me.velocity += ((me.position - position) * Vector3(1, 0, 1)).normalized() * 10 * strong + Vector3.UP * 3.6
+func slam(_dist: float) -> void:
+	pass
 
 func armless(i: int) -> bool:
 	return is_lost(i) or is_lost(i + LOWER)
@@ -1823,6 +1831,8 @@ func tumble(delta: float) -> void:
 			crash(speed_before.normalized())
 			return
 		arena.play("collision" if hurled else "thud", position)
+		if slams and speed_before.length() > 3:
+			drops(torso.position)
 	if stopped:
 		hurled = 0
 	speed_before = torso.linear_velocity

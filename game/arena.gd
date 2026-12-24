@@ -14,6 +14,7 @@ const Dressing := preload("res://game/dressing.gd")
 const City := preload("res://game/city.gd")
 const Bodies := preload("res://game/bodies.gd")
 const Orb := preload("res://game/orb.gd")
+const Brute := preload("res://game/brute.gd")
 const Hurler := preload("res://game/hurler.gd")
 const Leech := preload("res://game/leech.gd")
 const Crow := preload("res://game/crow.gd")
@@ -314,7 +315,7 @@ func cell_of(p: Vector3) -> Vector2i:
 
 # Points pathfinding and spawning at a floor.
 func use_map(floor_number: int) -> void:
-	map = Floors.generate(tower_seed, floor_number)
+	map = Floors.generate(tower_seed, floor_number).duplicate() # crates can break
 	area = Floors.area(tower_seed, floor_number)
 	grid.region = area
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
@@ -395,7 +396,7 @@ func build_floor(floor_number: int) -> Node3D:
 	# dress() makes these look like something.
 	for r in pieces(plan, "#", 99):
 		box(root, Vector3(r.position.x + r.size.x / 2.0, WALL_H / 2 / CELL, r.position.y + r.size.y / 2.0) * CELL, Vector3(r.size.x * CELL, WALL_H, r.size.y * CELL), null)
-	for r in pieces(plan, "c", 99):
+	for r in pieces(plan, "c", 1): # each by itself, because they can break
 		box(root, Vector3(r.position.x + r.size.x / 2.0, CRATE_H / 2 / CELL, r.position.y + r.size.y / 2.0) * CELL, Vector3(r.size.x * CELL, CRATE_H, r.size.y * CELL), null)
 	for at: Vector2i in plan:
 		if plan[at] == "P" and floor_number == 1:
@@ -492,6 +493,46 @@ func add_lamps(root: Node3D, plan: Dictionary, look: Dictionary, lamps: Array[Ve
 			at.y += 1.1
 		root.add_child(mesh_box(Vector3(0.24, 0.36, 0.24), glow(Color(look.lamp), 2.6), at))
 		add_light(root, at - out * 0.5 + Vector3.UP * 0.2, look)
+
+# A crate breaks into what it was made of, and leaves the way open.
+func smash(at: Vector2i, way: Vector3) -> void:
+	if map.get(at) != "c":
+		return
+	map[at] = "."
+	grid.set_point_solid(at, false)
+	var middle := cell_center(at.x, at.y)
+	for shape: CollisionShape3D in level.get_node("solid%d" % WORLD).get_children():
+		if shape.position.is_equal_approx(middle + Vector3.UP * CRATE_H / 2):
+			shape.disabled = true
+	var broken := []
+	for copies in level.get_children():
+		if copies is MultiMeshInstance3D and copies.get_aabb().has_point(middle + Vector3.UP * 0.5):
+			for i in copies.multimesh.instance_count:
+				var t: Transform3D = copies.multimesh.get_instance_transform(i)
+				if absf(t.origin.x - middle.x) < CELL / 2 and absf(t.origin.z - middle.z) < CELL / 2 and t.origin.y > 0.05 and t.origin.y < CRATE_H + 0.3:
+					broken.append([t, copies.material_override, copies.multimesh.get_instance_color(i)])
+					copies.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), middle))
+	broken.sort_custom(func(a: Array, b: Array) -> bool: return a[0].basis.determinant() > b[0].basis.determinant())
+	middle.y += level.position.y
+	for k in mini(broken.size() * 3, 10): # lumps of the biggest parts, and splinters of all of them
+		var b: Array = broken[k % mini(broken.size(), 6)]
+		var size: Vector3 = (b[0].basis.get_scale() * randf_range(0.5, 0.9)).clamp(Vector3.ONE * 0.05, Vector3(randf_range(0.2, 0.55), randf_range(0.14, 0.34), randf_range(0.2, 0.55)))
+		var shade: Color = b[2] * [0.65, 0.8, 0.95, 1.1].pick_random()
+		var from: Vector3 = b[0] * Vector3(randf_range(-0.4, 0.4), 0, randf_range(-0.4, 0.4)) + Vector3.UP * level.position.y
+		var look: Material = matte(shade.clamp()) if b[1] in shared.values() else b[1]
+		gib_body(mesh_box(size, look), Transform3D(b[0].basis.orthonormalized(), from), AABB(-size / 2, size),
+			way * randf_range(2, 9) + (from - middle) * randf_range(1, 4) + Vector3.UP * randf_range(1.5, 5), look)
+	for k in mini(broken.size(), 3):
+		for big: bool in [false, true]:
+			var chips := burst(middle + Vector3.UP * (0.3 + k * 0.3), broken[k][2], 16 if big else 30, 0.2 if big else 0.07)
+			chips.direction = way + Vector3.UP * 0.6
+			chips.spread = 75
+			chips.slowest = 1.5
+			chips.fastest = 9
+			chips.life = 1.1
+			chips.smallest = 0.35
+	play("collision", middle, 0.8, 3)
+	play("crack", middle, 0.6, 3)
 
 # Everything that makes a floor look like its theme, a few cells each frame so the game never stops for it.
 func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, taken: Dictionary) -> void:
@@ -1197,7 +1238,7 @@ func pick_grave() -> Vector3:
 	return far.slice(0, 6).pick_random() + Vector3(randf_range(-0.12, 0.12), 0, randf_range(-0.2, 0.2))
 
 func make_enemy(kind: String) -> Enemy:
-	var e: Enemy = Crow.new() if kind == "crow" else Rites.new() if kind in Rites.RITES else Hurler.new() if kind == "hurler" else Enemy.new()
+	var e: Enemy = Crow.new() if kind == "crow" else Rites.new() if kind in Rites.RITES else Hurler.new() if kind == "hurler" else Brute.new() if kind == "brute" else Enemy.new()
 	e.arena = self
 	e.kind = kind
 	return e
@@ -1525,13 +1566,13 @@ func gib_look() -> Material:
 	return burnt if city.kaboom.since > 1.3 and city.kaboom.since < City.Kaboom.ARRIVES + 3 else coat
 
 # m is drawn as if it were still at from; box is what it takes up there.
-func gib_body(m: MeshInstance3D, from: Transform3D, box: AABB, speed: Vector3) -> RigidBody3D:
+func gib_body(m: MeshInstance3D, from: Transform3D, box: AABB, speed: Vector3, look: Material = null) -> RigidBody3D:
 	var old := get_tree().get_nodes_in_group("gibs")
 	if old.size() >= GIBS:
 		old[0].remove_from_group("gibs")
 		old[0].queue_free()
 	var size := from.basis.get_scale()
-	m.material_override = gib_look()
+	m.material_override = look if look else gib_look()
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	m.scale = size
 	m.position = -box.get_center() * size
@@ -1539,7 +1580,8 @@ func gib_body(m: MeshInstance3D, from: Transform3D, box: AABB, speed: Vector3) -
 	b.collision_layer = DEAD
 	b.collision_mask = WORLD
 	b.mass = 3
-	b.set_meta("flesh", true)
+	if not look:
+		b.set_meta("flesh", true)
 	b.continuous_cd = true
 	var shape := CollisionShape3D.new()
 	shape.shape = BoxShape3D.new()
@@ -1553,6 +1595,8 @@ func gib_body(m: MeshInstance3D, from: Transform3D, box: AABB, speed: Vector3) -
 	game.add_child(b)
 	var life := b.create_tween()
 	life.tween_callback(func() -> void:
+		if look:
+			return
 		drip(b.position, 0.25)
 		play("plop", b.position)).set_delay(randf_range(0.5, 0.9))
 	life.tween_callback(b.queue_free).set_delay(GIB_TIME)
