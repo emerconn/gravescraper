@@ -296,6 +296,8 @@ func guns() -> void:
 	a.double = 0
 	check(p.health > 50 and get_node_count_in_group("playing_heal") == 1 and get_node_count_in_group("playing_power") == 1, "health packs and power-ups make their sounds")
 
+	for n in get_nodes_in_group("playing"): # the test runs faster than sounds play, so they pile up
+		n.free()
 	var bleeder = dummy(a, Vector3(18, 0, 9))
 	bleeder.wound(0, Vector3(0, 0, -0.17), 35)
 	await frames(8)
@@ -497,6 +499,12 @@ func guns() -> void:
 		check(cut.pieces.size() > 8, "and the dead can be cut again (%d pieces)" % cut.pieces.size())
 		await frames(30)
 		check(cut.parts.all(func(b): return b.position.is_finite() and b.position.y > -0.3), "and nothing falls through the floor")
+	clear(a)
+	var low = dummy(a, Vector3(18, 0, 14), "spitter")
+	low.start_legless()
+	low.attack = 0.0
+	await frames(60)
+	check(get_nodes_in_group("playing_orb").is_empty() and a.game.find_children("*", "", false, false).all(func(n): return n.get_script() != a.Orb), "a spitter that crawls doesn't spit")
 	clear(a)
 	var clinger = dummy(a, Vector3(18, 0, 14))
 	check(clinger.clings_on(200000, 1.0, Plane(Vector3.UP, clinger.pieces[0].mesh.global_position)) and clinger.crawling and clinger.health > 0 and clinger.pieces[2].has("gone") and clinger.pieces[4].has("gone"), "cut off at the waist, some crawl on")

@@ -74,6 +74,7 @@ var ambience := AudioStreamPlayer.new()
 var heart := AudioStreamPlayer.new()
 var faint := 0.0 # how muffled things sound, 0-1
 var air: Environment
+var heard := {} # sound: when it last started
 var beat := 0.0 # until the next heartbeat
 var far_time := 15.0 # until the next sound from the city
 var wave := 0
@@ -813,15 +814,30 @@ func blast(at: Vector3, reach: float, damage: int, loud := true) -> void:
 func play(sound: String, at = null, pitch := 1.0) -> void:
 	if sound not in Sfx.all: # still being made
 		return
-	var playing := "playing_" + sound
-	if sound in Sfx.MOST and get_tree().get_node_count_in_group(playing) >= Sfx.MOST[sound]:
+	var now := Time.get_ticks_msec()
+	if now - heard.get(sound, -99) < 30: # the same thing twice at once is only a smear
 		return
+	heard[sound] = now
+	var playing := "playing_" + sound
+	# Old ones make way for new ones. Piled up, they'd push each other over the limit and all turn to mud.
+	var others := get_tree().get_nodes_in_group(playing)
+	if others.size() >= Sfx.MOST.get(sound, 2 if sound.begins_with("gun_") else 99):
+		hush(others[0])
+	elif get_tree().get_node_count_in_group("playing") >= Sfx.VOICES:
+		var small := get_tree().get_nodes_in_group("playing_small")
+		if small:
+			hush(small[0])
+		elif sound in Sfx.SMALL:
+			return
 	var out: Node = AudioStreamPlayer.new() if at == null else AudioStreamPlayer3D.new()
 	out.stream = Sfx.pick(sound)
 	out.pitch_scale = pitch * randf_range(0.95, 1.05)
 	out.volume_db = Sfx.LEVELS.get(sound, 0.0)
-	out.bus = Sfx.bus_of(sound)
+	out.bus = "World"
 	out.add_to_group(playing)
+	out.add_to_group("playing")
+	if sound in Sfx.SMALL:
+		out.add_to_group("playing_small")
 	game.add_child(out)
 	if at != null:
 		out.position = at
@@ -830,6 +846,13 @@ func play(sound: String, at = null, pitch := 1.0) -> void:
 		out.attenuation_filter_cutoff_hz = 6000 # duller with distance
 	out.finished.connect(out.queue_free)
 	out.play()
+
+func hush(playing: Node) -> void:
+	for group in playing.get_groups():
+		playing.remove_from_group(group)
+	var fade := playing.create_tween()
+	fade.tween_property(playing, "volume_db", -50.0, 0.06)
+	fade.tween_callback(playing.queue_free)
 
 # Wind, the city, and what being nearly dead sounds like.
 func listen(delta: float) -> void:
@@ -975,7 +998,7 @@ func bleed(on: Node3D, at: Vector3, dir: Vector3, time: float) -> void:
 
 # Fireball, flash, sparks, smoke, a scorch mark and a shake.
 func explode(at: Vector3, reach: float) -> void:
-	play("boom", at)
+	play("boom" if reach > 3 else "blast", at)
 	var big := clampf(reach / 3, 0.6, 1.8)
 	var fire := burst(at, Color("ff4a08"), 34, 0.62 * big)
 	fire.material_override = glow(Color("ff4a08"), 2.2)

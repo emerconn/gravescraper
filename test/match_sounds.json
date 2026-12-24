@@ -36,6 +36,7 @@
 	"die": [["5-hit-sounds-dying/die1.mp3", 0, 2.0, true]],
 	"orb": [["8-wet-squish-slurp-impacts/impactsplat07", 0, 0.45], ["squish-sounds-effects/squish_02", 0, 0.4]],
 	"boom": [["explosions-4/explosion1", 0, 2.6], ["explosions-4/explosion3", 0, 1.6]],
+	"blast": [["explosions-4/explosion1", 0, 0.5], ["explosions-4/explosion3", 0, 0.45], ["dynamite-sound-effect/", 0, 0.5]],
 	"shatter": [["glass-break/glass_breaking", 0, 0.9], ["75-cc0-breaking-falling-hit-sfx/bfh1_glass_breaking_06", 0, 0.7]],
 	"swing": [["swishes-sound-pack/swish-7", 0, 0.19], ["swishes-sound-pack/swish-9", 0, 0.2], ["swishes-sound-pack/swish-3", 0, 0.15]],
 	"heart": [["heartbeat-single-sound/heartbeat", 0, 0.7]],
