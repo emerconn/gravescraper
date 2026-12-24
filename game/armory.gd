@@ -274,22 +274,14 @@ static func model(id: String, glow: Color, level: int, hands := true) -> Node3D:
 		g.set_meta("rest", g.position)
 	return root
 
-# A fist around a grip, with the arm going back and down.
+# Hands are plain blocks. Separate fingers only looked like a U.
 static func hold(on: Node3D, side: int, glow: Color) -> void:
-	for i in 4:
-		box(on, "glove" if i < 3 else "skin", Vector3(0.066 - i * 0.003, 0.025, 0.034), Vector3(0, 0.036 - i * 0.027, -0.044 + i * 0.007), Vector3.ZERO, glow, 0)
-		box(on, "glove", Vector3(0.02, 0.0245, 0.064), Vector3(side * 0.034, 0.036 - i * 0.027, -0.012 + i * 0.007), Vector3.ZERO, glow, 0)
-	box(on, "glove", Vector3(0.07, 0.115, 0.03), Vector3(side * 0.004, -0.005, 0.046), Vector3(-0.2, 0, 0), glow, 0)
-	box(on, "skin", Vector3(0.02, 0.022, 0.07), Vector3(-side * 0.034, 0.045, -0.004), Vector3(0.15, 0, 0), glow, 0)
-	arm(on, side, Vector3(side * 0.014, -0.03, 0.09), glow)
+	box(on, "glove", Vector3(0.076, 0.1, 0.092), Vector3(side * 0.003, -0.004, 0.003), Vector3(-0.2, 0, 0), glow, 0)
+	arm(on, side, Vector3(side * 0.014, -0.03, 0.07), glow)
 
-# An open hand holding something up from below.
 static func cup(on: Node3D, glow: Color) -> void:
-	box(on, "glove", Vector3(0.078, 0.026, 0.1), Vector3(0, -0.012, 0), Vector3.ZERO, glow, 0)
-	for i in 4:
-		box(on, "glove" if i else "skin", Vector3(0.02, 0.056 - i * 0.003, 0.0215), Vector3(0.044, 0.01, -0.036 + i * 0.024), Vector3(0, 0, 0.15), glow, 0)
-	box(on, "skin", Vector3(0.022, 0.05, 0.026), Vector3(-0.045, 0.01, -0.018), Vector3(0, 0, -0.15), glow, 0)
-	arm(on, -1, Vector3(-0.02, -0.035, 0.07), glow)
+	box(on, "glove", Vector3(0.084, 0.068, 0.092), Vector3(0, -0.006, 0), Vector3.ZERO, glow, 0)
+	arm(on, -1, Vector3(-0.02, -0.03, 0.06), glow)
 
 static func arm(on: Node3D, side: int, wrist: Vector3, glow: Color) -> void:
 	var turn := Vector3(0.42, side * 0.4, 0)
