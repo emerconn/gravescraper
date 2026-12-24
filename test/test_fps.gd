@@ -304,6 +304,7 @@ func brute(a, p) -> void:
 		clear(a)
 	a.wave = was_wave
 	a.boss_due = false
+	a.drop_due = false # or max ammo falls into a later test
 	stand_at(a, p, Vector3(18, 0, 3))
 
 func rites(a, p) -> void:
