@@ -35,7 +35,7 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 
 ## How it works
 
-- **Floor loop:** `start_wave` → zombies die → `floor_cleared` builds `next` overhead and grows the stairs → `reached_next` → `enter_next` seals the hole, frees the old floor and starts the next wave. `next` is only set while climbing.
+- **Floor loop:** `start_wave` → zombies die → `floor_cleared` builds `next` overhead and grows the stairs → `reached_next` → `enter_next` starts the next wave while `seal_hole` raises the steps into the hole and then frees the old floor. `next` is only set while climbing.
 - **Maps** are 18x16 text grids of 2 m cells. Floor `n` sits at `(n - 1) * FLOOR_H`. Stairs alternate between the two `STAIRS` areas; those and the cells around them must stay clear on every floor, because one floor's stairs are the next floor's hole.
 - **Pathfinding** uses one grid, for the current floor only (`use_map`). Anything solid that isn't in the map is invisible to it, so zombies will walk into it.
 - **Seeds:** in `floors.gd` use only the passed-in `rng`, never `randf()`, `pick_random()` or `shuffle()`. Any change to generation changes every tower people have shared.

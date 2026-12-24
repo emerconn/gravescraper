@@ -20,7 +20,9 @@ const PARAPET_W := 0.6
 const FLOOR_H := 6.0
 const SLAB_H := 0.5
 const STEPS := 20
+const STEP_H := 0.12
 const BUILD_TIME := 1.4 # for the next floor to drop in
+const SEAL_TIME := 1.8 # for the stairs to rise and close the hole behind you
 const HEAL := 35
 
 # Physics layers
@@ -40,6 +42,7 @@ var grid := AStarGrid2D.new()
 var spawns: Array[Vector3] = []
 var level: Node3D # the floor being fought on
 var next: Node3D # the floor above, only once this one is cleared
+var steps: Array[MeshInstance3D] = [] # of the stairs up to it, bottom first
 var sounds := Sfx.make_all()
 var wave := 0
 var score := 0
@@ -215,16 +218,18 @@ func build_stairs() -> void:
 	var foot := area.position.y if up > 0 else area.end.y
 	var run := area.size.y / STEPS
 	var build := level.create_tween()
+	steps.clear()
 	for i in STEPS:
 		var top := (i + 0.5) * FLOOR_H / STEPS
-		var step := mesh_box(Vector3(area.size.x, top, run), stone, Vector3(area.get_center().x, top / 2, foot + up * (i + 0.5) * run))
-		step.add_child(mesh_box(Vector3(area.size.x, 0.05, 0.06), amber, Vector3(0, top / 2, -up * run / 2)))
+		var step := mesh_box(Vector3(area.size.x, STEP_H, run), stone, Vector3(area.get_center().x, top - STEP_H / 2, foot + up * (i + 0.5) * run))
+		step.add_child(mesh_box(Vector3(area.size.x, 0.05, 0.06), amber, Vector3(0, STEP_H / 2, -up * run / 2)))
 		step.visible = false
 		level.add_child(step)
+		steps.append(step)
 		build.tween_callback(step.show).set_delay(BUILD_TIME / STEPS)
 	build.tween_callback(open_stairs)
 
-# You walk on a smooth ramp; the steps are only for show.
+# You walk on a smooth, thin ramp; the steps are only for show.
 func open_stairs() -> void:
 	var up: int = stairs_of(wave).up
 	var area := stairwell(wave)
@@ -232,7 +237,8 @@ func open_stairs() -> void:
 	var head := area.end.y if up > 0 else area.position.y
 	var points := PackedVector3Array()
 	for x: float in [area.position.x, area.end.x]:
-		points.append_array([Vector3(x, 0, foot), Vector3(x, 0, head), Vector3(x, FLOOR_H, head)])
+		for y: float in [0, -STEP_H]:
+			points.append_array([Vector3(x, y, foot), Vector3(x, FLOOR_H + y, head)])
 	var ramp := ConvexPolygonShape3D.new()
 	ramp.points = points
 	var body := StaticBody3D.new()
@@ -241,10 +247,11 @@ func open_stairs() -> void:
 	shape.shape = ramp
 	body.add_child(shape)
 	level.add_child(body)
-	# Anyone standing where the stairs grew ends up on top of them.
+	# Anyone the stairs grew through ends up on top of them. Under the high end there's room to stand.
 	var p := player.position
-	if area.has_point(Vector2(p.x, p.z)):
-		player.position.y = maxf(p.y, level.position.y + absf(p.z - foot) / area.size.y * FLOOR_H + 0.3)
+	var surface := level.position.y + absf(p.z - foot) / area.size.y * FLOOR_H
+	if area.has_point(Vector2(p.x, p.z)) and surface < p.y + 2.3:
+		player.position.y = maxf(p.y, surface + 0.3)
 
 static func mesh_box(size: Vector3, mat: Material, at := Vector3.ZERO) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
@@ -423,13 +430,33 @@ func reached_next() -> bool:
 	return clear and player.is_on_floor() and player.position.y > floor_y(wave + 1) - 0.1
 
 func enter_next() -> void:
-	slab(next, stairwell(wave), ground_of(wave + 1))
-	get_tree().call_group("over_hole", "show")
-	level.queue_free()
+	seal_hole()
 	level = next
 	next = null
 	use_map(wave + 1)
 	start_wave()
+
+# The stairs rise together to become the floor: the top step locks in first, the bottom one last.
+func seal_hole() -> void:
+	var hole := stairwell(wave)
+	var ground := ground_of(wave + 1)
+	slab(next, hole, null) # solid at once, so nobody falls in while the steps rise
+	var cover := mesh_box(Vector3(hole.size.x, SLAB_H, hole.size.y), ground, Vector3(hole.get_center().x, -SLAB_H / 2, hole.get_center().y))
+	cover.visible = false
+	cover.add_to_group("over_hole")
+	next.add_child(cover)
+	var rise := next.create_tween().set_parallel()
+	for step in steps:
+		var top := FLOOR_H - STEP_H / 2
+		var time := (top - step.position.y) / FLOOR_H * SEAL_TIME # all at the same speed
+		rise.tween_property(step, "position:y", top, time)
+		rise.tween_callback(func() -> void:
+			step.material_override = ground
+			step.get_child(0).hide() # its glowing edge
+		).set_delay(time)
+	rise.chain().tween_callback(level.queue_free)
+	rise.tween_callback(get_tree().call_group.bind("over_hole", "show"))
+	play("rumble")
 
 func pick_grave() -> Vector3:
 	var far := spawns.filter(func(s: Vector3) -> bool: return s.distance_to(player.position) > 8)

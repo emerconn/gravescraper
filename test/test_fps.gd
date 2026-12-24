@@ -74,6 +74,26 @@ func rules() -> void:
 		above.free()
 	check(floating == 0, "nothing floats over the open stairs (%d things)" % floating)
 
+	# A separate game, so the stairs don't get in the way of the rest.
+	var b: Node3D = await new_game()
+	b.wave = 1
+	b.floor_cleared()
+	var well: Rect2 = b.stairwell(1)
+	var under: Vector3 = Vector3(well.get_center().x, 0, well.position.y + 1) # below the high end
+	b.player.position = under
+	await frames(100)
+	check(b.player.position.y < 0.1, "there's room to stand under the stairs")
+	var old: Node3D = b.level
+	b.player.position = Vector3(well.get_center().x, b.FLOOR_H, well.position.y - 1.5)
+	await frames(5)
+	check(b.wave == 2 and is_instance_valid(old), "the old floor stays while the hole closes")
+	b.player.position = Vector3(well.get_center().x, b.FLOOR_H + 0.1, well.get_center().y)
+	await frames(20)
+	check(b.player.position.y > b.FLOOR_H - 0.1, "the closing hole already holds you up")
+	await frames(100)
+	check(not is_instance_valid(old), "the old floor goes once the hole is shut")
+	b.free()
+
 	var lost = get_first_node_in_group("enemies")
 	lost.position.y = -100
 	lost.sees = false
@@ -146,6 +166,7 @@ func bot() -> void:
 			Input.action_release("shoot")
 			var foot := stairs_foot(a, a.wave)
 			var up: int = a.stairs_of(a.wave).up
+			a.grid.fill_solid_region(a.stairs_of(a.wave).cells) # go around the stairs, not under them
 			on_stairs = on_stairs or Vector2(p.position.x - foot.x, p.position.z - foot.z).length() < 0.6
 			var goal := foot
 			if on_stairs:
