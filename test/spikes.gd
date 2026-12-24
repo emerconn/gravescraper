@@ -1,0 +1,86 @@
+# Sets off everything big that happens in the game, and says how long its slowest frame took.
+#   SIZE=1728x1080x2 node test/film.mjs test/spikes.gd
+# Nothing here should take over 8.3 ms, except going to another floor, which only the console does.
+player.god = true
+var from := Vector3(8, 0, 22)
+var crowd := func(n: int) -> void:
+	for e in get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("bodies"):
+		e.free()
+	player.position = from
+	player.velocity = Vector3.ZERO
+	player.rotation.y = 0
+	for k in n:
+		put(["walker", "runner", "spitter", "walker", "host"][k % 5], -4.5 + k % 8 * 1.2, 5.0 + k / 8 * 1.6)
+	await get_tree().create_timer(0.6).timeout
+var watch := func(what: String, secs: float) -> void:
+	var all: Array[float] = []
+	var t := 0.0
+	while t < secs:
+		var before := Time.get_ticks_usec()
+		await get_tree().process_frame
+		all.append((Time.get_ticks_usec() - before) / 1000.0)
+		t += all[-1] / 1000
+	all.sort()
+	print("FILM %s %s: slowest %.1f ms, then %.1f and %.1f" % ["SLOW" if all[-1] > 8.3 else "ok  ", what, all[-1], all[-2], all[-3]])
+await get_tree().create_timer(3.0).timeout
+await crowd.call(16)
+await watch.call("sixteen zombies", 1.0)
+power_up("nuke")
+await watch.call("kaboom", 1.2)
+city.lightning()
+await watch.call("lightning", 0.8)
+for id: String in ["insta", "double", "ammo"]:
+	power_up(id)
+await watch.call("the other power-ups", 0.6)
+for id: String in ["pistol", "sawed_off", "smg", "revolver", "rifle", "nail_gun", "minigun", "crossbow", "bow", "tesla", "gravity", "scythe", "freeze"]:
+	insta = 0
+	await crowd.call(6)
+	player.guns.assign([Guns.make(id, 1), Guns.make("pistol")])
+	player.equip(0)
+	player.drawn = 9.0
+	for k in 3:
+		player.shoot(player.weapon())
+		await get_tree().create_timer(0.12).timeout
+	await watch.call("firing the " + id, 0.7)
+await crowd.call(6)
+player.equip(1)
+await watch.call("swapping", 0.4)
+explode(from + Vector3(0, 1, -5), 4)
+blast(from + Vector3(0, 1, -5), 5, 400)
+await watch.call("a big blast", 1.0)
+player.melee()
+await watch.call("melee", 0.6)
+for kind: String in ["brute", "summoner", "necromancer", "hurler", "boss", "host"]:
+	await crowd.call(0)
+	spawn_enemy(kind)
+	await watch.call("a %s climbs out" % kind, 0.6)
+	var e: Enemy = get_tree().get_nodes_in_group("enemies")[-1]
+	e.unearth()
+	e.position = from + Vector3(0, 0, -5)
+	await get_tree().create_timer(0.2).timeout
+	e.hurt(e.health)
+	await watch.call("and dies", 1.4)
+await crowd.call(5)
+for e in get_tree().get_nodes_in_group("enemies"):
+	e.hurt(e.health)
+await get_tree().create_timer(1.0).timeout
+var n := put("necromancer", 0.0, 9.0)
+n.attack = 0.0
+await watch.call("raising the dead", 4.5)
+await crowd.call(0)
+var m := stand("pap", "", from + Vector3(0, 0, -3), 0.0, 0.0)
+cash = 99999
+await get_tree().create_timer(1.2).timeout
+m.use()
+await watch.call("Pack-a-Punch", 5.4)
+m.use()
+await watch.call("and taking it back", 0.5)
+var b := stand("box", "", from + Vector3(2, 0, -3), 0.0, 0.0)
+await get_tree().create_timer(1.2).timeout
+b.use()
+await watch.call("the mystery box", 2.5)
+alive = 0
+to_spawn = 0
+wave = 4
+floor_cleared()
+await watch.call("clearing a floor", 3.0)

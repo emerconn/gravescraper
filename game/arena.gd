@@ -54,6 +54,8 @@ const BLOOD := Color("a00a0a")
 const TILE := 8 # cells; decoration is drawn in squares this big
 const LAMP_REACH := 13.0
 const MOST_LAMPS := 18
+const MOONLIGHT := 0.8
+const STAINS := 10 # that land in one physics step
 const MAX_LINES := 1200.0 # the 3D view is drawn at most this tall, then stretched; the text stays sharp
 const DROP_CHANCE := 0.04 # per kill, until the floor has had its one power-up
 const DROP_LIFE := 20.0
@@ -144,6 +146,10 @@ var splat_count := 0
 var playing := false # not paused
 var had_mouse := false
 var paused_at := 0
+var moonlight: DirectionalLight3D # and lightning. A second sun would mean compiling every shader again, in the middle of a fight
+var moonlit: Material # what the moon is made of
+var later: Array[Array] = [] # heavy work that can wait a frame or two: [whose, function, what with]
+var stains: Array[Array] = [] # drops still in the air: [from, how far they go, power]
 var bits := Bits.new() # blood, sparks and the like
 var need_mouse := true # the test turns this off
 
@@ -191,6 +197,7 @@ func from_address(key: String) -> String:
 	return str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('%s') || ''" % key, true))
 
 func _exit_tree() -> void:
+	Gore.finish()
 	for gun: Node3D in Guns.built.values(): # they're in no scene, so nothing else would
 		gun.free()
 	Guns.built.clear()
@@ -214,6 +221,10 @@ func warm_up() -> void:
 		e.remove_from_group("enemies")
 		e.hull.disabled = true
 		e.position = Vector3.ZERO
+		if e is Rites: # with all the light around it
+			for part: Node3D in [e.circle, e.beam, e.threads] + e.skulls:
+				part.show()
+			e.threads.multimesh.visible_instance_count = 1
 		if kind == "walker": # with holes in it
 			for i in e.pieces.size():
 				Gore.carve(e.pieces[i], Vector3.ZERO, 0.1)
@@ -235,8 +246,11 @@ func warm_up() -> void:
 		smoke.process_mode = PROCESS_MODE_ALWAYS
 		all.add_child(smoke)
 		smoke.emitting = true
-	var heat := mesh_box(Vector3.ONE, Vents.heat(), Vector3.LEFT)
-	all.add_child(heat)
+	for look: Material in [Vents.heat(), moonlit]:
+		all.add_child(mesh_box(Vector3.ONE, look, Vector3.LEFT))
+	var sign := Label3D.new() # flat on a wall
+	sign.text = "."
+	all.add_child(sign)
 	for kind: String in DROPS:
 		all.add_child(drop_sign(kind))
 	for id: String in ["kin", "skull"]:
@@ -643,13 +657,12 @@ static func batch(root: Node3D, all: Array) -> void:
 
 # One of a few materials that take their colour from each copy, and the colour that makes it look like this one.
 static func ink(mat: StandardMaterial3D) -> Array:
-	if mat.emission_enabled or mat.albedo_texture and mat.albedo_texture != Guns.Armory.grain: # these can't share
+	if mat.emission_enabled and mat.emission != Color.BLACK or mat.albedo_texture and mat.albedo_texture != Guns.Armory.grain: # these can't share
 		return [mat, Color.WHITE]
 	var shine := snappedf(mat.metallic, 0.2)
 	if shine not in shared:
 		shared[shine] = Dressing.new({}, 0).paint("ffffff", shine / 0.7).duplicate()
 		shared[shine].albedo_color = Color.WHITE
-		shared[shine].vertex_color_use_as_albedo = true
 	return [shared[shine], mat.albedo_color] # as it is: this renderer turns it into light by itself
 
 # Turns everything under a node into one mesh, because each separate thing takes time to draw.
@@ -788,19 +801,26 @@ static func mesh_box(size: Vector3, mat: Material, at := Vector3.ZERO) -> MeshIn
 	m.position = at
 	return m
 
-static func painted() -> StandardMaterial3D:
+# Everything without a texture starts from this. Each combination of a material's features is a shader of its own, which the
+# browser needs 50 ms to compile, so they all have the same ones switched on, used or not.
+static func plain() -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
 	m.vertex_color_is_srgb = true
+	m.emission_enabled = true
+	m.emission = Color.BLACK
+	return m
+
+static func painted() -> StandardMaterial3D:
+	var m := plain()
 	m.roughness = 0.85
 	return m
 
 static func glow(color: Color, energy := 2.0) -> StandardMaterial3D:
 	var key := [color, energy]
 	if key not in glows:
-		var m := StandardMaterial3D.new()
+		var m := plain()
 		m.albedo_color = color
-		m.emission_enabled = true
 		m.emission = color
 		m.emission_energy_multiplier = energy
 		glows[key] = m
@@ -808,7 +828,7 @@ static func glow(color: Color, energy := 2.0) -> StandardMaterial3D:
 
 static func matte(color: Color) -> StandardMaterial3D:
 	if color not in mattes:
-		mattes[color] = StandardMaterial3D.new()
+		mattes[color] = plain()
 		mattes[color].albedo_color = color
 	return mattes[color]
 
@@ -847,10 +867,10 @@ func build_lighting() -> void:
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
-	var moonlight := DirectionalLight3D.new()
+	moonlight = DirectionalLight3D.new()
 	moonlight.rotation_degrees = Vector3(-40, 25, 0)
 	moonlight.light_color = Color("c4dccb")
-	moonlight.light_energy = 0.8
+	moonlight.light_energy = MOONLIGHT
 	moonlight.shadow_enabled = true
 	moonlight.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL # one pass; the default is four
 	moonlight.directional_shadow_max_distance = 45
@@ -863,6 +883,7 @@ func build_lighting() -> void:
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.disable_fog = true
 	moon.material_override = mat
+	moonlit = mat
 	moon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	moon_way = moonlight.basis.z
 	moon.position = moon_way * 1250
@@ -914,6 +935,7 @@ func _notification(what: int) -> void:
 		playing = false
 
 func _process(delta: float) -> void:
+	Gore.deliver(1200)
 	if had_mouse and not has_mouse(): # Esc, or switching to something else
 		playing = false
 		paused_at = Time.get_ticks_msec()
@@ -938,6 +960,8 @@ func _physics_process(delta: float) -> void:
 			p.queue_free()
 			player.health = mini(player.health + HEAL, player.max_health)
 			play("heal")
+	stain()
+	catch_up()
 	insta -= delta
 	double -= delta
 	listen(delta)
@@ -993,7 +1017,7 @@ func floor_cleared() -> void:
 	earn(bonus)
 	for g in player.guns: # later floors may not sell this gun
 		g.reserve = mini(g.reserve + g.stats.reserve / 2, g.stats.reserve)
-	open_market()
+	get_tree().create_timer(0.08, false).timeout.connect(open_market) # the floor above was work enough for one frame
 	hud.announce("FLOOR CLEARED +%d\n%s" % [bonus, "Take two coffins, then climb" if picks > 1 else "Take a coffin, then climb"])
 	play("rumble")
 	# The weight settles overhead after the last gunshot dies away.
@@ -1246,8 +1270,15 @@ func power_up(kind: String) -> void:
 			player.shake = 2.0
 			player.body.speed.y -= 1.5
 			city.flash = 1.0
-			for e: Enemy in get_tree().get_nodes_in_group("enemies"):
-				e.hurt(e.max_health / 3 if e.boss else e.health)
+			# It rolls outwards from you. Everyone dying at once would also be too much for one frame.
+			var all := get_tree().get_nodes_in_group("enemies")
+			all.sort_custom(func(a: Enemy, b: Enemy) -> bool: return a.position.distance_squared_to(player.position) < b.position.distance_squared_to(player.position))
+			for i in all.size():
+				var id: int = all[i].get_instance_id()
+				get_tree().create_timer(maxf(i * 0.025, all[i].position.distance_to(player.position) / 60), false).timeout.connect(func() -> void:
+					var e: Enemy = instance_from_id(id)
+					if e and e.health > 0:
+						e.hurt(e.max_health / 3 if e.boss else e.health))
 
 func game_over() -> void:
 	over = true
@@ -1264,25 +1295,19 @@ func near(at: Vector3, reach: float, group := "enemies") -> Array:
 
 # Only hurts zombies.
 func blast(at: Vector3, reach: float, damage: int, loud := true) -> void:
-	for e: Enemy in near(at + Vector3.DOWN * 0.9, reach):
-		e.kick = (e.position + Vector3.UP - at).normalized() * 9 + Vector3.UP * 4
-		if e.clings_on(damage, 0.35):
-			e.kick = Vector3.ZERO
-			continue
-		e.hurt(damage)
-		if e.health <= 0 and e.rising <= 0: # blown apart
-			e.blow_apart(0.6)
-		elif e.health > 0 and damage > e.max_health / 4 and randf() < 0.35: # lives, but not in one piece
-			var i := randi_range(2, 5)
-			e.sever(i, e.kick)
-			e.lose(i)
-		e.kick = Vector3.ZERO
+	var hit := near(at + Vector3.DOWN * 0.9, reach)
+	hit.sort_custom(func(a: Enemy, b: Enemy) -> bool: return a.position.distance_squared_to(at) < b.position.distance_squared_to(at))
+	for e: Enemy in hit: # the nearest at once, the rest as soon as there's time for it
+		if e == hit[0]:
+			e.blasted(at, damage)
+		else:
+			later.append([e.get_instance_id(), "blasted", [at, damage]])
 	for g: RigidBody3D in get_tree().get_nodes_in_group("gibs"):
 		if g.position.distance_to(at) < reach:
 			g.apply_central_impulse(((g.position - at).normalized() * 6 + Vector3.UP * 4) * g.mass)
 	for e: Enemy in get_tree().get_nodes_in_group("bodies"):
 		if e.position.distance_to(at + Vector3.DOWN * 0.9) < reach * 0.75 and damage >= 50 and e.rising <= 0 and not e.burst:
-			e.blow_apart(0.5)
+			later.append([e.get_instance_id(), "blow_apart", [0.5]])
 		for b in e.parts:
 			if b.position.distance_to(at) < reach:
 				b.apply_central_impulse(((b.position - at).normalized() * 5 + Vector3.UP * 3) * b.mass)
@@ -1397,22 +1422,15 @@ func toss(what: MeshInstance3D, speed: Vector3) -> void:
 
 # A loose lump of zombie, made from some of a piece's blocks (null for the whole piece), with other pieces still hanging from it.
 func add_gib(piece: Dictionary, cells: Variant, speed: Vector3, with := []) -> RigidBody3D:
-	var old := get_tree().get_nodes_in_group("gibs")
-	if old.size() >= GIBS:
-		old[0].remove_from_group("gibs")
-		old[0].queue_free()
+	var box: AABB = Gore.extent(piece, cells) if cells != null else Gore.bounds(piece)
+	if box.size == Vector3.ZERO:
+		return null
 	var from: Transform3D = piece.mesh.global_transform
 	var m := MeshInstance3D.new()
-	m.mesh = Gore.build(piece, cells) if cells != null else piece.mesh.mesh
-	m.material_override = coat
-	if m.mesh.get_surface_count() == 0:
-		m.free()
-		return null
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var box: AABB = m.mesh.get_aabb()
-	var size := from.basis.get_scale()
-	m.scale = size
-	m.position = -box.get_center() * size
+	if cells == null: # until its own is ready, if it was hit just now
+		m.mesh = piece.mesh.mesh
+	if cells != null or piece.get("stale", 0):
+		Gore.dress(m, piece, cells if cells != null else piece.cells)
 	for extra in piece.mesh.get_children(): # its eyes go with it
 		if extra is MeshInstance3D and extra.visible and (cells == null or cells[Gore.index(piece.dims, Gore.cell_at(piece, extra.position))]) and not Gore.is_cut(piece, extra.position):
 			m.add_child(extra.duplicate())
@@ -1421,7 +1439,22 @@ func add_gib(piece: Dictionary, cells: Variant, speed: Vector3, with := []) -> R
 		o.mesh = other.mesh.mesh
 		o.material_override = coat
 		o.transform = from.affine_inverse() * other.mesh.global_transform
+		if other.get("stale", 0):
+			Gore.dress(o, other, other.cells)
 		m.add_child(o)
+	return gib_body(m, from, box, speed)
+
+# m is drawn as if it were still at from; box is what it takes up there.
+func gib_body(m: MeshInstance3D, from: Transform3D, box: AABB, speed: Vector3) -> RigidBody3D:
+	var old := get_tree().get_nodes_in_group("gibs")
+	if old.size() >= GIBS:
+		old[0].remove_from_group("gibs")
+		old[0].queue_free()
+	var size := from.basis.get_scale()
+	m.material_override = coat
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.scale = size
+	m.position = -box.get_center() * size
 	var b := RigidBody3D.new()
 	b.collision_layer = DEAD
 	b.collision_mask = WORLD
@@ -1454,8 +1487,7 @@ func build_splats() -> void:
 	m.instance_count = SPLATS
 	m.visible_instance_count = 0
 	splats.multimesh = m
-	var wet := StandardMaterial3D.new()
-	wet.vertex_color_use_as_albedo = true
+	var wet := plain()
 	wet.roughness = 0.25
 	splats.material_override = wet
 	splats.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1495,13 +1527,26 @@ func spray(at: Vector3, dir: Vector3, power: float) -> void:
 		p.life = 0.9
 		p.smallest = 0.4
 	for i in int(clampf(power * 5, 2, 12)):
-		var way := (dir + Vector3(randfn(0, 0.3), randfn(-0.1, 0.25), randfn(0, 0.3))).normalized()
-		var reach := randf_range(1, 2.5 + power * 1.5)
-		var hit := ray(at, at + way * reach, WORLD)
+		stains.append([at, (dir + Vector3(randfn(0, 0.3), randfn(-0.1, 0.25), randfn(0, 0.3))).normalized() * randf_range(1, 2.5 + power * 1.5), power])
+
+# At least one thing each step, and more while there's time. Several bodies coming apart at once are too much for one frame.
+func catch_up() -> void:
+	var from := Time.get_ticks_usec()
+	while later and Time.get_ticks_usec() - from < 1200:
+		var job: Array = later.pop_front()
+		var who := instance_from_id(job[0])
+		if who and not who.is_queued_for_deletion():
+			who.callv(job[1], job[2])
+
+# Where the blood of a few sprays lands. A body blown apart throws a hundred drops at once, so they take turns.
+func stain() -> void:
+	for s: Array in stains.slice(0, STAINS):
+		var hit := ray(s[0], s[0] + s[1], WORLD)
 		if hit:
-			splat(hit.position, hit.normal, randf_range(0.12, 0.3) * (0.8 + power * 0.4))
+			splat(hit.position, hit.normal, randf_range(0.12, 0.3) * (0.8 + s[2] * 0.4))
 		else:
-			drip(at + way * reach, 0.16 + power * 0.08)
+			drip(s[0] + s[1], 0.16 + s[2] * 0.08)
+	stains = stains.slice(STAINS)
 
 # A shot meets something loose: a head, an arm, an empty magazine.
 func knock_about(what: RigidBody3D, at: Vector3, dir: Vector3, force: float) -> void:
@@ -1517,19 +1562,20 @@ func knock_about(what: RigidBody3D, at: Vector3, dir: Vector3, force: float) -> 
 
 # Blood pumping out where a part came off.
 func bleed(on: Node3D, at: Vector3, dir: Vector3, time: float) -> void:
-	var life := on.create_tween()
-	for i in int(time / 0.08):
-		life.tween_callback(func() -> void:
-			var from := on.global_transform * at
-			if on.is_visible_in_tree():
-				var b := burst(from, BLOOD, 5, 0.06)
-				b.direction = on.global_basis * dir
-				b.spread = 14
-				b.slowest = 2.5
-				b.fastest = 4.5
-				b.smallest = 0.5
-			if i % 3 == 2:
-				drip(from + Vector3(randfn(0, 0.35), 0, randfn(0, 0.35)), 0.3)).set_delay(0.08)
+	var life := on.create_tween().set_loops(int(time / 0.08))
+	var i := [0] # in a list, so the function can change it
+	life.tween_callback(func() -> void:
+		var from := on.global_transform * at
+		if on.is_visible_in_tree():
+			var b := burst(from, BLOOD, 5, 0.06)
+			b.direction = on.global_basis * dir
+			b.spread = 14
+			b.slowest = 2.5
+			b.fastest = 4.5
+			b.smallest = 0.5
+		i[0] += 1
+		if i[0] % 3 == 0:
+			drip(from + Vector3(randfn(0, 0.35), 0, randfn(0, 0.35)), 0.3)).set_delay(0.08)
 
 # Fireball, flash, sparks, smoke, a scorch mark and a shake.
 func explode(at: Vector3, reach: float) -> void:

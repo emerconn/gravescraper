@@ -26,6 +26,7 @@ func paint(color: String, shine := 0.0) -> Material:
 		m.metallic = shine * 0.7
 		m.roughness = 0.95 - shine * 0.55
 		m.uv1_world_triplanar = true
+		m.vertex_color_use_as_albedo = true # so it's the same shader as the ones that are drawn as copies
 		m.uv1_scale = Vector3.ONE * 0.45
 		made[key] = m
 	return made[key]

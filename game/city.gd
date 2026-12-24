@@ -185,7 +185,6 @@ var want: Dictionary = WEATHER.clear
 var flash := 0.0
 var strike := 6.0 # until the next lightning
 var env: Environment
-var bolt := DirectionalLight3D.new()
 var towers := MultiMeshInstance3D.new()
 var shaft := MultiMeshInstance3D.new() # our own
 var sky := MeshInstance3D.new()
@@ -233,11 +232,6 @@ func setup(from: Node3D, moon: Vector3) -> void:
 	drops.multimesh = boxes(streaks, quad)
 	drops.material_override = shaded(DROPS, {})
 	add(drops)
-	bolt.light_color = Color("c8d4ff")
-	bolt.light_energy = 0
-	bolt.rotation_degrees = Vector3(-55, 160, 0)
-	bolt.visible = false
-	add_child(bolt)
 	apply()
 
 # Fills the list with every tower but ours.
@@ -388,8 +382,8 @@ func apply() -> void:
 	env.background_color = now.haze
 	env.ambient_light_color = now.light
 	env.ambient_light_energy = 0.6 + flash * 0.5
-	bolt.visible = flash > 0.02
-	bolt.light_energy = flash * 1.6
+	arena.moonlight.light_energy = arena.MOONLIGHT + flash * 2.4
+	arena.moonlight.light_color = Color("c4dccb").lerp(Color("c8d4ff"), flash)
 	var s: ShaderMaterial = sky.material_override
 	s.set_shader_parameter("cover", now.clouds)
 	s.set_shader_parameter("flash", flash)

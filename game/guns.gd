@@ -165,8 +165,13 @@ static var built := {} # one of each, for copying. Making one from its parts tak
 
 static func model(id: String, level := 0, hands := true) -> Node3D:
 	var key := [id, level, hands]
-	if key not in built:
-		built[key] = assemble(id, level, hands)
+	if key not in built and hands:
+		built[key] = assemble(id, level, true)
+	elif key not in built: # the same one, let go of
+		built[key] = model(id, level)
+		for hand: String in ["left", "right", "fresh"]:
+			if built[key].has_node(hand):
+				built[key].get_node(hand).free()
 	return built[key].duplicate()
 
 static func assemble(id: String, level: int, hands: bool) -> Node3D:

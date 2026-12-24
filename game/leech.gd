@@ -70,7 +70,7 @@ func show_mesh(at: Node3D, name: String) -> void:
 
 static func make_meshes() -> void:
 	var wet := func(color: String) -> StandardMaterial3D:
-		var m := StandardMaterial3D.new()
+		var m := Arena.plain()
 		m.albedo_color = Color(color)
 		m.roughness = 0.22
 		m.metallic_specular = 0.8

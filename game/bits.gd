@@ -129,7 +129,7 @@ func _process(delta: float) -> void:
 func throw(b: Burst) -> void:
 	var left := b.amount
 	var way := b.direction.normalized() * maxf(b.fastest, 0.001)
-	var paint := b.color.srgb_to_linear()
+	var paint := b.color # as it is: this renderer turns it into light by itself
 	paint.a = b.shine
 	while left > 0:
 		multimesh.set_instance_transform(next, Transform3D(way, Vector3(clock, b.life, b.size), Vector3(randi() % 100000, left, b.gravity), b.at))

@@ -183,7 +183,6 @@ func _ready() -> void:
 	add_child(hull)
 
 	skin = Arena.coat.duplicate() # it flashes when hit
-	skin.emission_enabled = true
 	skin.emission = Color("ff5040")
 	skin.emission_energy_multiplier = 0
 	add_child(body)
@@ -915,6 +914,21 @@ func die() -> void:
 		shove(kick)
 	arena.enemy_died(self)
 
+# An explosion reached it.
+func blasted(at: Vector3, amount: int) -> void:
+	if health <= 0: # something else was faster
+		return
+	kick = (position + Vector3.UP - at).normalized() * 9 + Vector3.UP * 4
+	if not clings_on(amount, 0.35):
+		hurt(amount)
+		if health <= 0 and rising <= 0:
+			blow_apart(0.6)
+		elif health > 0 and amount > max_health / 4 and randf() < 0.35: # lives, but not in one piece
+			var i := randi_range(2, 5)
+			sever(i, kick)
+			lose(i)
+	kick = Vector3.ZERO
+
 # Dead on its feet.
 func last_moments(delta: float) -> void:
 	dying -= delta
@@ -1016,7 +1030,7 @@ func blow_apart(chance: float) -> void:
 			else:
 				sever(i, kick + away() * 3 + random_direction() * 4 + Vector3.UP * 3)
 	if chance < 1 and parts and randf() < 0.5: # the body tears in two as well
-		slice(Plane(random_direction(), pieces[0].mesh.global_position), away())
+		arena.later.append([get_instance_id(), "tear", []])
 	var torso := pieces[0]
 	Gore.carve(torso, Vector3(randf_range(-0.2, 0.2), randf_range(-0.2, 0.2), randf_range(-0.15, 0.15)), 0.24)
 	if not torso.has("dirty"):
@@ -1024,6 +1038,10 @@ func blow_apart(chance: float) -> void:
 		settle.call_deferred(0)
 	arena.spray(torso.mesh.global_position, (away() + Vector3.UP * 0.6).normalized(), 2.5)
 	arena.play("chest", position)
+
+func tear() -> void:
+	if parts and health <= 0 and not raised:
+		slice(Plane(random_direction(), pieces[0].mesh.global_position), away())
 
 # A deadly headshot. Small guns mostly leave a hole or take a slab off; the more overkill, the more likely it's all gone.
 func ruin_head(force: float) -> void:
@@ -1055,28 +1073,18 @@ func ruin_head(force: float) -> void:
 		head.dirty = true
 		settle.call_deferred(1)
 
-# Throws a piece as a few uneven lumps, never the same ones twice.
+# Throws a piece as a few uneven lumps. They're worked out on another thread, and fly a frame or two later.
 func shatter_piece(piece: Dictionary, lumps: int) -> void:
-	var d: Vector3i = piece.dims
-	var seeds: Array[Vector3] = []
-	var bits: Array[PackedByteArray] = []
-	for n in lumps:
-		seeds.append(Vector3(randf() * d.x, randf() * d.y, randf() * d.z))
-		var bit := PackedByteArray()
-		bit.resize(piece.cells.size())
-		bits.append(bit)
-	for n in piece.cells.size():
-		if piece.cells[n]:
-			var c := Vector3(n % d.x, n / d.x % d.y, n / (d.x * d.y))
-			var best := 0
-			for k in lumps:
-				if c.distance_squared_to(seeds[k]) < c.distance_squared_to(seeds[best]):
-					best = k
-			bits[best][n] = 1
-	for n in lumps:
-		if bits[n].count(1):
-			var out := seeds[n] / Vector3(d) - Vector3.ONE / 2 if lumps > 1 else Vector3.ZERO
-			arena.add_gib(piece, bits[n], piece.mesh.global_basis.orthonormalized() * out * randf_range(5, 14) + away() * randf_range(1, 5) + Vector3.UP * randf_range(1.5, 5))
+	var from: Transform3D = piece.mesh.global_transform
+	var turned := from.basis.orthonormalized()
+	var off := away()
+	var here := arena.get_instance_id() # this one may be gone by then
+	Gore.later(Gore.shatter.bind(Gore.snapshot(piece, piece.get("cells", piece.solid)), lumps), func(all: Array) -> void:
+		var place := instance_from_id(here)
+		for lump: Array in all if place else []:
+			var m := MeshInstance3D.new()
+			m.mesh = Gore.mesh_of(lump[0])
+			place.gib_body(m, from, lump[1], turned * lump[2] * randf_range(5, 14) + off * randf_range(1, 5) + Vector3.UP * randf_range(1.5, 5)))
 
 # Bursts a part into bits.
 func pop(i: int) -> void:
@@ -1173,6 +1181,7 @@ func slice(plane: Plane, way: Vector3) -> void:
 		body.add_child(joint)
 		joint.global_transform = torso.node.global_transform
 		var m := MeshInstance3D.new()
+		m.mesh = torso.mesh.mesh # both halves look whole until theirs are ready
 		m.material_override = skin
 		joint.add_child(m)
 		m.global_transform = torso.mesh.global_transform
@@ -1316,7 +1325,13 @@ func settle(i: int) -> void:
 
 func redraw(i: int) -> void:
 	var piece := pieces[i]
-	piece.mesh.mesh = Gore.build(piece, piece.cells)
+	piece.stale = piece.get("stale", 0) + 1 # its mesh is behind until all of them are in
+	var id: int = piece.mesh.get_instance_id()
+	Gore.later(Gore.arrays.bind(Gore.snapshot(piece, piece.cells)), func(made: Array) -> void:
+		piece.stale -= 1
+		var m: MeshInstance3D = instance_from_id(id)
+		if m and piece.stale == 0: # or a newer one is coming
+			m.mesh = Gore.mesh_of(made))
 	for extra in piece.mesh.get_children(): # eyes, mouth
 		if extra is MeshInstance3D and Gore.is_cut(piece, extra.position):
 			extra.hide()

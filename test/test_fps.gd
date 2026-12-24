@@ -1479,6 +1479,7 @@ func guns() -> void:
 	var far_off = dummy(a, Vector3(22.5, 0, 8))
 	block.chill(1.0, 1, 100)
 	block.hurt(1)
+	await frames(5)
 	check(far_off.health < 100000 and far_off.cold > 0.3, "Shards: a frozen one bursts wide and chills the rest")
 	fresh.call(["deep"])
 	check(p.weapon().stats.mag == 9, "Deep Pockets: bigger magazines")
