@@ -242,7 +242,7 @@ func click() -> void:
 
 # A zombie standing still, on open ground in front of the player.
 # Picks up this many zombies, aims at a point and throws them. "off": how far from where the shot would go each came down,
-# or -1 if it went off the roof. "sunk": how often a body part was in the floor.
+# or -1 if it went off the roof. "sunk": how often a body part was in the floor once they lay still.
 func hurl_at(a, p, many: int, level: int, at: Vector3, sights := false, from := Vector3(18, 0, 3), dead := false) -> Dictionary:
 	stand_at(a, p, from)
 	for e in get_nodes_in_group("bodies"):
@@ -277,11 +277,13 @@ func hurl_at(a, p, many: int, level: int, at: Vector3, sights := false, from := 
 	var sunk := 0
 	for k in 200:
 		for e in held:
-			if not is_instance_valid(e) or e in off or e.parts.is_empty():
+			if not is_instance_valid(e) or e.parts.is_empty():
 				continue
 			for part in e.parts:
-				if part.position.y < -0.06 and a.is_roof(part.position):
+				if k > 120 and part.position.y < -0.06 and a.is_roof(part.position): # a hand may dip in as they land
 					sunk += 1
+			if e in off:
+				continue
 			if e in flying and e.impact == 0: # it hit something
 				off[e] = snappedf(e.parts[0].position.distance_to(target), 0.1)
 			elif e.impact:
