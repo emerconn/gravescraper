@@ -75,7 +75,7 @@ static func layout(rng: RandomNumberGenerator, chunks: Array, floor_number: int)
 		for y: int in [1, Arena.ROWS - 3]:
 			put(rng, map, "S", Rect2i(x, y, 3, 2))
 	for i in mini(floor_number / 3, 4):
-		put(rng, map, "S", Rect2i(1, 1, Arena.COLS - 2, Arena.ROWS - 2))
+		put(rng, map, "S", Rect2i(1, 2, Arena.COLS - 2, Arena.ROWS - 4)) # shops stand along the first and last rows
 	put(rng, map, "H", MIDDLE)
 	return map
 

@@ -43,6 +43,7 @@ const OVERKILL := 1.2 # this many times its full health in a quarter second blow
 const WIND_UP := 0.24 # seconds a zombie draws back before it strikes
 const STRIKE := 0.7 # the whole blow
 const DEATHS := {knees = 0.75, back = 0.55, spin = 0.45, headless = 1.3} # how long each lasts before it drops
+const TOPPLE := 1.25 # seconds from losing a leg to crawling
 const PULL := 0.6 # share of a crawler's stroke that the hand is on the ground
 const CLING := 0.25 # a body shot that would kill has this chance to take the legs instead
 const LOST := 20.0 # seconds without seeing the player before it tries another grave
@@ -92,6 +93,8 @@ var skin: StandardMaterial3D
 var look := randi() % Bodies.LOOKS
 var strike := 9.0 # seconds since it began a blow
 var blow := 0 # with the left hand, the right, or both
+var toppling := 0.0 # seconds left of falling over
+var lame_side := 1.0 # the side it falls to
 var dying := 0.0 # seconds left of its last moments, before it goes limp
 var death := "knees"
 var spun: float = [-1.0, 1.0].pick_random()
@@ -287,6 +290,45 @@ func hit_out() -> void:
 		turn(0, 0.25 if back else -0.75, twist * (-1.0 if back else 1.0), 0, fast)
 		turn(1, -0.1 if back else 0.4, 0, tilt, fast)
 
+# A leg is gone: it lurches onto the stump, grabs at the air, goes down on its hands, lies there, and then looks up.
+func topple(delta: float) -> void:
+	var before := 1 - toppling / TOPPLE
+	toppling -= delta
+	var t := 1 - maxf(toppling, 0) / TOPPLE
+	var sink := smoothstep(0.0, 0.3, t)
+	var over := pow(clampf((t - 0.2) / 0.27, 0, 1), 2) # falls faster and faster
+	var up := smoothstep(0.76, 0.98, t)
+	var twitch := sin(t * 70) * 0.09 * float(t > 0.52 and t < 0.7)
+	velocity = Vector3(0, velocity.y - 18 * delta, 0) - basis.z * (1.5 if t < 0.47 else 0.0) * size
+	move_and_slide()
+	flinch = 0
+	jolt = jolt.lerp(Vector3.ZERO, 0.1)
+	var pelvis: Node3D = pieces[HIPS].node
+	var bounce := sin(clampf((t - 0.47) / 0.12, 0, 1) * PI) * 0.07
+	pelvis.position = Vector3(lame_side * 0.12 * sink * (1 - over), lerpf(lerpf(0.69, 0.42, sink), 0.16, over) + bounce, 0.4 * over)
+	turn(HIPS, lerpf(-0.2 * sink, -1.35, over), 0, -lame_side * (0.42 * sink * (1 - over) + 0.1), 0.6)
+	turn(0, lerpf(0.25 * sink, lerpf(-0.12, 0.35, up), over) + jolt.x + bounce, lame_side * -0.4 * sink * (1 - over) + twitch, -lame_side * 0.25 * sink * (1 - over), 0.5)
+	turn(1, lerpf(0.4, lerpf(-0.25, 1.05, up), over), twitch * 3 + (sin(t * 60) * 0.25 * up), tilt, 0.35)
+	for k in 2:
+		var side := 1.0 if k else -1.0
+		var i := 3 + k * 2
+		if over < 0.35: # grabs at nothing
+			turn(i, 1.5 + sin(t * 30 + k * 2) * 0.7, 0, side * (1.1 if side == lame_side else 0.5), 0.35)
+			turn(i + LOWER, 0.5, 0, 0, 0.3)
+		else: # catches itself, then the arms give way
+			reach(i, Vector3(side * (0.34 + 0.12 * float(t > 0.5)), 0.03, -0.62 - 0.1 * k), Vector3(side, 0.8, 0.5), 0.55)
+		turn(2 + k * 2, lerpf(0.5 if side != lame_side else 0.15, -0.25, over), 0, side * 0.12, 0.35)
+		turn(i - 1 + LOWER, lerpf(-1.1 if side != lame_side else -0.3, -0.12, over), 0, 0, 0.35)
+	if before < 0.47 and t >= 0.47:
+		set_hull()
+		arena.play("thud", position)
+		arena.play("crack", position)
+		arena.spray(position + Vector3.UP * 0.25, (basis.x * lame_side + Vector3.UP * 0.7).normalized(), 1.6)
+		for n in 3:
+			arena.drip(position + Vector3(randfn(0, 0.3), 0.3, randfn(0, 0.3)), 0.6)
+	if before < 0.78 and t >= 0.78:
+		arena.play("snarl", position, 0.8)
+
 # Hauls itself along on its arms, chest up: a hand slams down ahead and stays put while the body drags past it,
 # then the other one. The hips and whatever is left of the legs scrape along behind.
 func crawl() -> void:
@@ -388,6 +430,9 @@ func _physics_process(delta: float) -> void:
 		return
 	if dying > 0:
 		last_moments(delta)
+		return
+	if toppling > 0:
+		topple(delta)
 		return
 	if getting_up > 0:
 		getting_up -= delta
@@ -974,9 +1019,12 @@ func lose(i: int) -> void:
 			if i == 0:
 				blow_apart(1)
 	elif i in [2, 4, HIPS, 7, 9]:
-		crawling = true
-		if not parts:
+		if not crawling and not parts and health > 0 and rising <= 0:
+			toppling = TOPPLE
+			lame_side = 1.0 if i in [4, 9] else -1.0 if i != HIPS else [-1.0, 1.0].pick_random()
+		elif not parts:
 			set_hull()
+		crawling = true
 
 # Takes a whole part off.
 func sever(i: int, speed_now: Vector3) -> void:
@@ -1048,6 +1096,7 @@ func limp(joined := true) -> void:
 		return
 	hull.disabled = true
 	dying = 0
+	toppling = 0
 	getting_up = 0
 	pinned = 0
 	for piece in pieces:

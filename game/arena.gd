@@ -297,7 +297,9 @@ func build_floor(floor_number: int) -> Node3D:
 				"P":
 					if floor_number == 1:
 						player.position = at
-				"S": add_grave(root, at)
+				"S":
+					var tight := func(dx: int, dy: int) -> bool: return map[y + dy][x + dx] in "#c" or map[y - dy][x - dx] in "#c"
+					add_grave(root, at, tight.call(1, 0), tight.call(0, 1))
 				"H": add_pickup(root, at)
 				".":
 					if randf() < 0.05:
@@ -357,12 +359,16 @@ func box(root: Node3D, at: Vector3, size: Vector3, mat: Material, layer := WORLD
 
 # A pit in a mound of dug-up earth, with whatever is left of the grave around it. No two are alike.
 # The floor can't really have a hole, but black among the clods looks like one.
-func add_grave(root: Node3D, at: Vector3) -> void:
+# Next to something solid it lies along it, and is smaller, so nothing pokes into a wall.
+func add_grave(root: Node3D, at: Vector3, tight_x := false, tight_z := false) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([tower_seed, root.position.y, at])
 	var g := Node3D.new()
 	g.position = at
 	g.rotation.y = rng.randf() * TAU
+	if tight_x or tight_z:
+		g.rotation.y = (PI / 2 if tight_z and not tight_x else 0.0) + PI * (rng.randi() % 2) + rng.randf_range(-0.12, 0.12)
+		g.scale = Vector3.ONE * 0.76
 	root.add_child(g)
 	var wide := rng.randf_range(0.82, 1.05)
 	var long := rng.randf_range(1.3, 1.65)

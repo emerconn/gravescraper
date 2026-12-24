@@ -183,6 +183,11 @@ func _physics_process(delta: float) -> void:
 	camera.h_offset = randf_range(-1, 1) * shake * shake * 0.07
 	camera.v_offset = randf_range(-1, 1) * shake * shake * 0.07
 
+# Nobody holds a gun still. Your aim wanders with your breath, and more when you walk or you're hurt.
+func unsteady() -> Vector3:
+	var much := aim * (0.55 + pace * 0.9 + (1 - float(health) / max_health) * 0.8) * lerpf(1, zoom(), 0.4)
+	return Vector3(sin(breath * 0.83) * 0.0062 + sin(breath * 2.1 + 1) * 0.0024, sin(breath * 0.47 + 2) * 0.0072 + sin(breath * 1.7) * 0.0022, sin(breath * 0.6) * 0.006) * much
+
 # Which sight you're looking through, or "" for a weapon without one.
 func optic() -> String:
 	return hands[0].get_meta("optic", "") if hands else ""
@@ -221,7 +226,7 @@ func move_head(delta: float, run: float) -> void:
 	neck.step(Vector3(clampf(here.z * -0.0016 + gained.z * 0.00035, -0.03, 0.03), 0, clampf(-here.x * 0.0036 - spin.x * 0.0045, -0.06, 0.06)), delta)
 	body.step(Vector3(clampf(-gained.x * 0.0006, -0.03, 0.03), 0, clampf(-gained.z * 0.0006, -0.03, 0.03)), delta)
 	head.position = Vector3(0, EYES, 0) + body.at + Vector3(cos(bob) * 0.022, -absf(cos(bob)) * 0.03 + 0.015, 0) * pace + Vector3(0, sin(breath) * 0.004, 0)
-	head.rotation = neck.at + Vector3(sin(bob * 2) * 0.0035, cos(bob) * 0.003, cos(bob) * 0.006) * pace + Vector3(sin(breath * 0.7) * 0.0012, 0, 0) + kick.at * Vector3(0.22, 0.2, 0.1)
+	head.rotation = neck.at + Vector3(sin(bob * 2) * 0.0035, cos(bob) * 0.003, cos(bob) * 0.006) * pace + Vector3(sin(breath * 0.7) * 0.0012, 0, 0) + kick.at * Vector3(0.22, 0.2, 0.1) + unsteady()
 	# The weapon trails behind a turn, hangs back when you set off, and floats when you fall.
 	wrist.step(Vector3(clampf(spin.y * 0.03, -0.16, 0.16) + clampf(velocity.y * -0.012, -0.09, 0.13) * float(in_air > 0), clampf(spin.x * 0.035, -0.22, 0.22), clampf(spin.x * 0.03 - here.x * 0.009, -0.2, 0.2)), delta)
 	arms.step(Vector3(clampf(-spin.x * 0.006 - here.x * 0.0022, -0.05, 0.05), clampf(-spin.y * -0.005, -0.03, 0.03) + clampf(velocity.y * -0.007, -0.05, 0.075) * float(in_air > 0), clampf(-gained.z * 0.0006, -0.04, 0.04)), delta)
@@ -245,8 +250,8 @@ func move_weapon(delta: float) -> void:
 	var t := smoothstep(0, 1, aim)
 	if optic(): # the sight goes where you look, with a little of all that movement left
 		var sight: Vector3 = hands[0].get_meta("sight") * 0.65
-		var up := Transform3D(Basis.from_euler((wrist.at * 0.12 + sway * 0.1 + kick.at * Vector3(0.35, 0.3, 0.6))),
-			(stride + arms.at) * 0.12 + shove.at * 0.7 - Vector3(0, 0, Guns.SIGHTS[optic()].eye))
+		var up := Transform3D(Basis.from_euler((wrist.at * 0.3 + sway * 0.35 + kick.at * Vector3(0.35, 0.3, 0.6))),
+			(stride + arms.at) * 0.3 + shove.at * 0.7 - Vector3(0, 0, Guns.SIGHTS[optic()].eye))
 		up.origin -= up.basis * sight
 		hip = hip.interpolate_with(up, t)
 		hip.origin.y -= sin(t * PI) * 0.02

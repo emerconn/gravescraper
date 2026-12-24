@@ -18,7 +18,7 @@ const PUNCH := {gun_pistol = {size = 0.3, snap = 1.0, tail = 0.7}, gun_sawed_off
 const SMACK := {hit = {size = 0.35, bones = 0}, headshot = {size = 0.4, bones = 3}, gore = {size = 0.15, bones = 1}, slice = {size = 0.6, bones = 3, blade = true},
 	head = {size = 0.8, bones = 6}, chest = {size = 1.0, bones = 5}, rip = {size = 0.5, bones = 4}}
 const LEVELS := {
-	gun_revolver = 0.5, gun_sawed_off = 0.5, gun_pistol = 0.5, step = -5.5, shuffle = -10.0, casing = -6.0, impact = 7.0, thud = 3.0, groan = -1.5, hit = -0.5,
+	gun_revolver = 0.5, gun_sawed_off = 0.5, gun_pistol = 0.5, step = -5.5, shuffle = -10.0, casing = -6.0, impact = 8.5, thud = 3.0, groan = -1.5, hit = -0.5,
 	headshot = -0.5, snarl = -8.0, scream = -1.5, slice = -1.0, kill = 0.5, gore = 6.5, chunk = -2.5, plop = -14.5, rip = 5.0, head = 8.5, chest = 8.0, crack = 8.5,
 	roar = 0.0, boom = 13.0, blast = 6.5, dig = 4.0, hurt = -6.5, gun_minigun = -7.0, gun_smg = -1.5, gun_rifle = -1.5, gun_nail_gun = 2.5, gun_freeze = -9.0,
 	buy = -4.5, deny = -6.5, wind = -9.0, heart = 0.5, far = -6.5, wonder = -9.5, heal = -8.5, power = -7.5, swing = -8.0, orb = 3.0, die = -7.0, reload_pistol = -11.0,
@@ -67,6 +67,8 @@ static func recipes() -> Dictionary:
 					r[n][-1].body = gunshot(PUNCH[n])
 				elif n in ["boom", "blast"]:
 					r[n][-1].body = bang(1.0 if n == "boom" else 0.3)
+				elif n == "impact":
+					r[n][-1].body = chip()
 				elif n == "step":
 					r[n][-1].body = boot()
 				elif n in SMACK:
@@ -124,6 +126,17 @@ static func bang(big: float) -> Dictionary:
 			[0.06, 0.4 + big * 0.7, 0.22, 5000, 1400, 900, 0.03, 7 - big * 3]], # debris
 		t = [[0, 0.35 + big * 0.4, 1.2, vary(115), 33, 0.001, 9 - big * 4], [0, 0.22, 0.55, vary(280), 85, 0.001, 15]],
 		echo = [[vary(0.17), 0.2], [vary(0.36), 0.12]] if big > 0.5 else []}
+
+# A bullet into stone: one hard crack, a knock and a few dry crumbs. Over at once, because rubble that goes on sounds wet.
+static func chip() -> Dictionary:
+	var r := {rate = 44100, drive = 2.4, loud = 0.9,
+		n = [[0, 0.006, 1.2, 15000, 7000, 2500, 0.0001, 500], [0, 0.022, 0.7, vary(4200), 1500, 700, 0.0003, 190]],
+		t = [[0, 0.03, 0.6, vary(520), 240, 0.0002, 130]], m = [[0, 0.03, 0.12, vary(2600), 140]]}
+	var at := 0.03
+	for i in randi_range(2, 4):
+		r.n.append([at, 0.005, randf_range(0.08, 0.2), vary(9000), 5000, 2500, 0.0001, 600])
+		at += randf_range(0.02, 0.06)
+	return r
 
 # size: how heavy, 0-1. bones: how many cracks.
 static func smack(s: Dictionary) -> Dictionary:
