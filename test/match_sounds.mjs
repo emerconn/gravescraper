@@ -171,7 +171,7 @@ function match([part, start = 0, secs = 1, voice = false]) {
 		fix(s.bass, want.bass, got.bass);
 	}
 	// A single noise draw overcorrects narrow bands and makes outdoor reflections flutter.
-	if (only[1].startsWith('gun_')) s.bands = s.bands.map((row, b) => row.map((v, i) => {
+	if (only[1].startsWith('gun_') && !['gun_freeze', 'gun_nail_gun'].includes(only[1])) s.bands = s.bands.map((row, b) => row.map((v, i) => {
 		if (ts[i] < 0.018) return v;
 		const window = want.bands[b].slice(i - 2, i + 3);
 		return Math.hypot(...window) / Math.sqrt(window.length) * 0.7;

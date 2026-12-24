@@ -24,7 +24,7 @@ const LEVELS := {
 	coins = -0.5, nuke = 6.5, mag_out = 0.0, mag_in = -0.5, rack = 3.0, clack = 2.5, shell_in = 1.5, lock = -1.5, click = -0.5, spin = -1.0, rain = -16.0, thunder = -2.5,
 	gun_revolver = 10.0, gun_sawed_off = 10.0, gun_pistol = 9.0, step = -5.5, shuffle = -10.0, casing = -6.0, impact = 7.0, thud = 9.0, groan = -1.5, hit = 1.0,
 	headshot = 1.5, snarl = -8.0, scream = -1.5, slice = 2.5, kill = 2.5, gore = 6.5, chunk = -3.0, plop = -14.5, rip = 6.5, head = 7.5, chest = 6.0, crack = -3.0,
-	roar = 0.0, boom = 7.0, blast = -1.0, dig = 4.0, hurt = -6.5, gun_minigun = 5.5, gun_smg = 7.5, gun_rifle = 8.5, gun_nail_gun = 2.5, gun_freeze = -9.0,
+	roar = 0.0, boom = 7.0, blast = -1.0, dig = 4.0, hurt = -6.5, gun_minigun = 5.5, gun_smg = 7.5, gun_rifle = 8.5, gun_nail_gun = 6.5, gun_freeze = 0.0,
 	buy = -4.5, deny = -6.5, wind = -9.0, heart = 0.5, far = -3.0, wonder = -9.5, heal = -0.5, power = -2.5, swing = -8.0, orb = 3.0, die = -7.0, reload_minigun = -13.5,
 	gun_scythe = -1.0, gun_gravity = 4.5, gun_tesla = -0.5, shatter = 3.5, freeze = 2.5, wave = 0.5, rumble = -2.5} # dB
 const EASE := 0.25 # the last share of every layer slides to silence; stopping short clicks
@@ -71,6 +71,12 @@ static func recipes() -> Dictionary:
 				r[n].append({shape = shape, drive = DRIVE.get(n, 1.6), loud = 0.95})
 				if n in REPORT:
 					r[n][-1].body = gunshot(REPORT[n])
+				elif n == "gun_nail_gun":
+					r[n][-1].body = {drive = 2.4,
+						n = [[0.012, 0.045, 1.1, 2400, 750, 160, 0.0002, 92], [0.022, 0.09, 0.35, 9000, 2800, 1500, 0.002, 41]],
+						m = [[0.014, 0.075, 0.65, vary(1450), 59]], t = [[0.012, 0.05, 0.9, 320, 105, 0.0003, 75]]}
+				elif n == "gun_freeze":
+					r[n][-1].body = {gun = true, drive = 1.5, n = [[0, 0.19, 1.0, 850, 3100, 130, 0.025, 9], [0, 0.17, 0.6, 10000, 6300, 2600, 0.02, 9]]}
 				elif n in ["boom", "blast"]:
 					r[n][-1].body = bang(1.0 if n == "boom" else 0.0)
 				elif n == "nuke":

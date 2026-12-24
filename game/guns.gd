@@ -45,7 +45,7 @@ const ALL := {
 	},
 	nail_gun = {
 		name = "NAIL GUN", floor = 6, price = 1750, damage = 65, delay = 0.17, auto = true, mag = 24, reserve = 168, reload = 2.2, nail = true, glow = "d8d8e0",
-		sound = {rate = 32000, drive = 2.0, loud = 0.8, n = [[0, 0.02, 1.0, 9000, 3500, 800, 0.0005, 160], [0.01, 0.13, 0.6, 8000, 2500, 1800, 0.004, 26]], m = [[0, 0.1, 0.3, 1900, 40]], t = [[0, 0.07, 0.9, 240, 90, 0.001, 45]]}, muzzle = -0.36,
+		muzzle = -0.36,
 		pap = {name = "COFFIN MAKER", damage = 110, mag = 40, reserve = 280, fuse = 3.0},
 	},
 	minigun = {
@@ -71,7 +71,7 @@ const ALL := {
 	},
 	freeze = {
 		name = "FREEZE RAY", wonder = true, mode = "frost", damage = 6, chill = 0.2, pierce = 1, delay = 0.08, auto = true, mag = 60, reserve = 300, reload = 2.3, glow = "a8f0ff", shatter = 150,
-		sound = {rate = 32000, drive = 1.2, loud = 0.45, n = [[0, 0.14, 1.0, 9000, 6000, 2500, 0.01, 18]], t = [[0, 0.12, 0.3, 95, 85, 0.005, 20]]}, muzzle = -0.5,
+		muzzle = -0.5,
 		pap = {name = "ABSOLUTE ZERO", damage = 14, chill = 0.4, pierce = 5, mag = 100, reserve = 500, shatter = 500},
 	},
 }

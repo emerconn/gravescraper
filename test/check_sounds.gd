@@ -23,7 +23,7 @@ func _initialize() -> void:
 	var stress := "--stress" in OS.get_cmdline_user_args()
 	var tape := AudioEffectRecord.new()
 	AudioServer.add_bus_effect(0, tape)
-	for g: String in ["pistol", "pistol II", "sawed_off", "revolver", "minigun", "rifle", "smg"]:
+	for g: String in ["nail_gun", "freeze", "pistol", "pistol II", "minigun", "sawed_off", "revolver", "rifle", "smg", "tesla", "gravity", "scythe"]:
 		p.guns.assign([a.Guns.make(g.trim_suffix(" II"), 2 if "II" in g else 0)])
 		p.equip(0)
 		var peaks: Array[float] = []
