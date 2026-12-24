@@ -510,7 +510,7 @@ func shoot(g: Dictionary) -> void:
 		caught = caught.filter(func(e) -> bool: return is_instance_valid(e) and e.health > 0 and e.held > 0)
 	var flinging := mode == "well" and not caught.is_empty()
 	cooldown = s.delay * (lerpf(1.0, 0.4, minf(held_for / 2.5, 1)) if s.has("ramp") else 1.0)
-	arena.play("gun_" + g.id, null, [1.0, 1.25, 0.8][g.level], -5.0 if s.has("blast") else 0.0) # leaves room for the explosion
+	arena.play("gun_" + g.id, null, [1.0, 0.93, 0.86][g.level], -5.0 if s.has("blast") else 0.0) # leaves room for the explosion
 	if mode == "swing":
 		combo = (combo + 1) % SLASHES.size() if slash < COMBO else 0
 		slash = 0

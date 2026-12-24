@@ -10,13 +10,13 @@ import {join} from 'node:path';
 const root = join(import.meta.dirname, '..'), dir = join(root, 'reference/.heard');
 mkdirSync(dir, {recursive: true});
 writeFileSync(join(root, 'reference/.gdignore'), '');
-const PISTOL = 'gun_pistol/0/1/0', RIFLE = 'gun_rifle/0/1/0', SHOTGUN = 'gun_sawed_off/0/1/0', PAIR = 'gun_pistol/0/1.25/-5', SCYTHE = 'gun_scythe/0/1/0', STEP = 'step/0/1/0', WIND = 'wind/0/1/0', HIT = 'hit/0/1/0';
+const PISTOL = 'gun_pistol/0/1/0', RIFLE = 'gun_rifle/0/1/0', SHOTGUN = 'gun_sawed_off/0/1/0', PAIR = 'gun_pistol/0/0.93/-5', SCYTHE = 'gun_scythe/0/1/0', STEP = 'step/0/1/0', WIND = 'wind/0/1/0', HIT = 'hit/0/1/0';
 // sound: [metres away, what covers it, how many ms after that it starts]
 const USUAL = {
 	hit: [0, PISTOL, 35], headshot: [0, PISTOL, 35], gore: [6, PISTOL, 60], crack: [6, PISTOL, 60], kill: [6, PISTOL, 0], rip: [6, SHOTGUN, 30], head: [6, PISTOL, 10], chest: [6, SHOTGUN, 30],
 	chunk: [6, PISTOL, 60], impact: [8, PISTOL, 70], casing: [0, PISTOL, 450], thud: [6, PISTOL, 600], blast: [7, PAIR, 50], boom: [7, SHOTGUN, 0], slice: [0, SCYTHE, 100], shatter: [5, 'gun_freeze/0/1/0', 0],
 	groan: [8, STEP, 0], shuffle: [6, WIND, 0], snarl: [2, STEP, 0], scream: [9, STEP, 0], dig: [9, STEP, 0], plop: [5, WIND, 0], orb: [9, STEP, 0], freeze: [5, 'gun_freeze/0/1/0', 0],
-	step: [0, WIND, 0], swing: [0, WIND, 0], roar: [0, STEP, 0], hurt: [0, HIT, 0], heal: [0, STEP, 0], power: [0, STEP, 0], buy: [0, WIND, 0], deny: [0, WIND, 0], wonder: [0, WIND, 0], wave: [0, STEP, 0], rumble: [0, STEP, 0],
+	step: [0, WIND, 0], swing: [0, WIND, 0], roar: [0, STEP, 0], hurt: [0, HIT, 0], heal: [0, PISTOL, 60], nuke: [0, SHOTGUN, 0], power: [0, STEP, 0], buy: [0, WIND, 0], deny: [0, WIND, 0], wonder: [0, WIND, 0], wave: [0, STEP, 0], rumble: [0, STEP, 0],
 	heart: [0, STEP, 60], die: [0, HIT, 0], far: [9, WIND, 0], thunder: [0, WIND, 0], wind: [0, null, 0],
 mag_out: [0, STEP, 0], mag_in: [0, STEP, 0], rack: [0, STEP, 0], clack: [0, STEP, 0], shell_in: [0, STEP, 0], click: [0, STEP, 0], spin: [0, STEP, 0], lock: [0, PISTOL, 90],
 	...Object.fromEntries(['pistol', 'sawed_off', 'smg', 'revolver', 'rifle', 'nail_gun', 'minigun', 'tesla', 'gravity', 'scythe', 'freeze'].map(g => ['gun_' + g, [0, STEP, 0]])),
@@ -25,7 +25,7 @@ mag_out: [0, STEP, 0], mag_in: [0, STEP, 0], rack: [0, STEP, 0], clack: [0, STEP
 const WANT = {
 	blast: -3, boom: 0, hit: -6, headshot: -5, head: -7, chest: -7, rip: -10, gore: -11, crack: -13, chunk: -15, kill: -8, slice: -1, gun_scythe: -3, thud: -14, impact: -21, casing: -26, plop: -23,
 	groan: -13, snarl: -8, scream: -8, shuffle: -21, dig: -11, orb: -12, roar: -5, shatter: -8, freeze: -11, step: -20, swing: -11, heart: -12, thunder: -8, hurt: -7, die: -6,
-	mag_out: -9, mag_in: -7, rack: -6, clack: -6, shell_in: -9, lock: -8, click: -12, spin: -11, buy: -11, deny: -13, heal: -8, power: -5, wonder: -8, wave: -9, rumble: -10,
+	mag_out: -9, mag_in: -7, rack: -6, clack: -6, shell_in: -9, lock: -8, click: -12, spin: -11, buy: -11, deny: -13, heal: -4, nuke: 2, power: -5, wonder: -8, wave: -9, rumble: -10,
 };
 const fix = process.argv.includes('--fix'), asked = process.argv.slice(2).filter(a => a !== '--fix');
 const names = asked.length ? asked : Object.keys(USUAL);

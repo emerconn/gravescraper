@@ -952,7 +952,10 @@ func power_up(kind: String) -> void:
 			for g in player.guns:
 				player.fill(g)
 		"nuke":
-			play("boom")
+			play("nuke")
+			player.shake = 2.0
+			player.body.speed.y -= 1.5
+			city.flash = 1.0
 			for e: Enemy in get_tree().get_nodes_in_group("enemies"):
 				e.hurt(e.max_health / 3 if e.kind == "boss" else e.health)
 

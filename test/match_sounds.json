@@ -38,6 +38,7 @@
 	"dig": [["different-steps-on-wood-stone-leaves-gravel-and-mud/gravel", 0, 0.5], ["75-cc0-breaking-falling-hit-sfx/bfh1_rock_falling_02", 0, 0.7], ["75-cc0-breaking-falling-hit-sfx/bfh1_rock_falling_07", 0, 0.7]],
 	"thunder": [["rain-long-thunder/rain-thunder", 4, 5.0]],
 	"rain": [["rain-long-thunder/rain-thunder", 14, 9.0]],
+	"nuke": [["rain-long-thunder/rain-thunder", 4, 6.0]],
 	"shatter": [["glass-break/glass_breaking", 0, 0.9], ["75-cc0-breaking-falling-hit-sfx/bfh1_glass_breaking_06", 0, 0.7]],
 	"swing": [["swishes-sound-pack/swish-7", 0, 0.19], ["swishes-sound-pack/swish-9", 0, 0.2], ["swishes-sound-pack/swish-3", 0, 0.15]],
 	"heart": [["heartbeat-single-sound/heartbeat", 0, 0.7]],
