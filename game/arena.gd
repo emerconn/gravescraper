@@ -1087,7 +1087,9 @@ func power_up(kind: String) -> void:
 			play("roar", null, 1.35, 2)
 		"double":
 			double = POWER_TIME
-			play("coins")
+			# Two spills of change after the heavy release.
+			get_tree().create_timer(0.11, false).timeout.connect(play.bind("coins", null, 0.85))
+			get_tree().create_timer(0.24, false).timeout.connect(play.bind("coins", null, 1.1, -2))
 		"ammo":
 			play("mag_in", null, 0.8, 3)
 			get_tree().create_timer(0.28, false).timeout.connect(play.bind("rack", null, 0.8, 3))

@@ -42,6 +42,11 @@ func _initialize() -> void:
 		tape.set_recording_active(true)
 		Input.action_press("shoot")
 		for k in 50:
+			if k == 29:
+				if g == "smg":
+					a.power_up("double")
+				elif g == "rifle":
+					a.play("heal")
 			if get_node_count_in_group("enemies") < 6:
 				a.spawn_enemy("walker")
 				var e = get_nodes_in_group("enemies")[-1]

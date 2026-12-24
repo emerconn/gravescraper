@@ -21,11 +21,11 @@ const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in
 const SMACK := {hit = [0.36, 0], headshot = [0.22, 2], slice = [0.7, 2],
 	head = [0.64, 4], chest = [1.0, 3], rip = [0.42, 2]}
 const LEVELS := {
-	coins = -0.5, nuke = 6.5, mag_out = -5.0, mag_in = -3.0, rack = -2.5, clack = -3.0, shell_in = -3.5, lock = -3.0, click = -3.5, spin = -1.0, rain = -18.0, thunder = 0.5,
+	coins = -1.0, nuke = 6.5, mag_out = -5.0, mag_in = -3.0, rack = -2.5, clack = -3.0, shell_in = -3.5, lock = -3.0, click = -3.5, spin = -1.0, rain = -18.0, thunder = 0.5,
 	gun_revolver = 10.0, gun_sawed_off = 10.0, gun_pistol = 9.0, step = -3.5, shuffle = -1.0, casing = -10.0, impact = 5.5, thud = 0.0, groan = -1.5, hit = 0.0,
 	headshot = 1.0, snarl = -3.5, scream = -1.5, slice = 2.5, kill = -0.5, gore = -3.5, chunk = -6.0, plop = -14.5, rip = 2.5, head = 3.5, chest = 3.5, crack = -4.0,
 	roar = 3.5, boom = 7.0, blast = -1.0, dig = 4.0, hurt = -6.5, gun_minigun = 5.5, gun_smg = 7.5, gun_rifle = 8.5, gun_nail_gun = 6.5, gun_freeze = 0.0,
-	buy = -4.5, deny = -6.5, wind = -12.0, strain = 0.5, heart = 0.5, far = 0.5, wonder = -9.5, heal = -0.5, power = -2.5, swing = -8.0, orb = 3.0, die = -7.0, reload_minigun = -13.5,
+	buy = -2.5, deny = -2.0, wind = -12.0, strain = 0.5, heart = 0.5, far = 0.5, wonder = 0.0, heal = -1.5, power = 0.5, swing = -8.0, orb = 3.0, die = -7.0, reload_minigun = -13.5,
 	gun_scythe = -1.0, gun_gravity = 4.5, gun_tesla = -0.5, shatter = 3.5, freeze = 2.5, wave = 0.5, rumble = -2.5} # dB
 const EASE := 0.25 # the last share of every layer slides to silence; stopping short clicks
 const VOICES := 18 # sounds at once; beyond that the small ones make way
@@ -40,20 +40,7 @@ static var last := {} # name: the variant played most recently
 # What each sound is made of. A list has variants, so repeats don't sound the same.
 static func recipes() -> Dictionary:
 	var r := {
-		heal = {rate = 32000, drive = 1.6, loud = 0.8, # a sharp breath in, then warmth that melts away
-			n = [[0, 0.32, 0.8, 1200, 5200, 700, 0.2, 3]],
-			t = [[0.16, 1.9, 0.7, 330, 392, 0.03, 3.2], [0.24, 1.9, 0.6, 494, 587, 0.03, 3.2], [0.32, 1.9, 0.5, 659, 784, 0.03, 3]],
-			m = [[0.32, 1.7, 0.12, 1568, 4]]},
-		power = {rate = 32000, drive = 2.2, loud = 0.95, # rushes in, then hits
-			n = [[0, 0.34, 0.9, 500, 7000, 300, 0.3, 1], [0.34, 0.5, 0.9, 6000, 400, 150, 0.001, 9]],
-			t = [[0.34, 0.5, 0.8, 210, 62, 0.001, 9]],
-			v = [[0.34, 1.5, 0.7, 220, 220, 0.2, 0.7, 1.0], [0.34, 1.5, 0.6, 330, 330, 0.2, 0.6, 1.0]],
-			m = [[0.34, 1.5, 0.5, 659, 2.6], [0.34, 1.3, 0.35, 988, 3.2]]},
-		coins = many(3, till),
 		spin = many(3, ratchet),
-		buy = {rate = 32000, drive = 1.5, loud = 0.8, n = [[0, 0.03, 0.8, 6000, 1500, 300, 0.001, 100], [0.13, 0.05, 1.0, 4200, 800, 120, 0.001, 65]], m = [[0, 0.12, 0.3, 1500, 32], [0.13, 0.35, 0.45, 920, 13]], t = [[0.13, 0.14, 0.8, 130, 62, 0.001, 24]]},
-		deny = {rate = 22050, drive = 1.5, loud = 0.7, n = [[0, 0.03, 0.8, 3500, 900, 200, 0.001, 90], [0.1, 0.035, 0.9, 2600, 700, 150, 0.001, 85]], m = [[0.1, 0.08, 0.2, 700, 45]]},
-		wonder = {rate = 32000, drive = 1.8, loud = 0.85, v = [[0, 1.9, 0.6, 220, 220, 0.25, 0.5, 0.9], [0.02, 1.9, 0.6, 262, 261, 0.25, 0.5, 0.8], [0.05, 1.9, 0.6, 330, 329, 0.25, 0.6, 0.8]], t = [[0, 1.9, 0.3, 110, 110, 0.05, 1.8]], m = [[0, 1.8, 0.45, 784, 2.4], [0.18, 1.6, 0.3, 1175, 2.8]]},
 		wave = {rate = 16000, drive = 2.0, loud = 0.95, t = [[0, 1.6, 1.0, 88, 34, 0.003, 3.2], [0.42, 1.8, 0.9, 80, 31, 0.003, 2.8]], n = [[0, 0.5, 0.5, 1200, 140, 40, 0.003, 9], [0.42, 1.6, 0.4, 900, 100, 40, 0.003, 3]], v = [[0.42, 2.0, 0.35, 41, 39, 0.3, 0.1, 0.5]], echo = [[0.26, 0.25]]},
 		rumble = {rate = 11025, drive = 2.0, loud = 0.85, n = [[0, 2.0, 1.0, 260, 120, 25, 0.25, 1.1], [0.2, 1.6, 0.35, 1400, 500, 200, 0.3, 1.8]], t = [[0, 1.9, 0.6, 38, 52, 0.3, 1]]},
 		freeze = {rate = 32000, drive = 1.3, loud = 0.7, n = [[0, 0.7, 0.5, 3000, 9000, 2200, 0.15, 5], [0.12, 0.02, 0.8, 12000, 7000, 2500, 0.0005, 200], [0.21, 0.02, 0.9, 12000, 6000, 2000, 0.0005, 180], [0.33, 0.03, 1.0, 11000, 5000, 1800, 0.0005, 140]], m = [[0.2, 0.4, 0.2, 3300, 12]]},
@@ -67,7 +54,15 @@ static func recipes() -> Dictionary:
 		for take in takes:
 			for shape: String in Shapes.ALL[n]:
 				r[n].append({shape = shape, drive = DRIVE.get(n, 1.6), loud = 0.95})
-				if n in ["wind", "rain", "thunder", "far"]:
+				if n == "heal": # strap pulled tight, then a breath out
+					r[n][-1].body = {drive = 1.4, under = 0.52,
+						n = [[0.23, 0.52, 0.48, 2400, 680, 360, 0.09, 4]],
+						t = [[0.24, 0.12, 0.45, 170, 66, 0.002, 33]]}
+				elif n in ["power", "wonder"]:
+					r[n][-1].body = {drive = 2.3, under = 0.8,
+						n = [[0, 0.58, 0.6, 1700, 160, 80, 0.006, 7]],
+						t = [[0, 0.36, 0.95, 185, 44, 0.001, 11]]}
+				elif n in ["wind", "rain", "thunder", "far"]:
 					r[n][-1].rumble = true
 				elif n == "roar":
 					r[n][-1].bass = 0.72
@@ -148,20 +143,6 @@ static func latch(heavy: float) -> Dictionary:
 	return {drive = 1.8, under = 0.28 + heavy * 0.26,
 		n = [[0.002, 0.045, 1.0, vary(1900 - heavy * 800), 470, 180, 0.0004, 92]],
 		t = [[0.002, 0.042, heavy, vary(360 - heavy * 120), 145, 0.0003, 85]]}
-
-# An old cash register: the drawer, the bell, and a spill of coins.
-static func till() -> Dictionary:
-	var r := {rate = 32000, drive = 2.4, loud = 0.95,
-		n = [[0, 0.006, 1.0, 12000, 6000, 1500, 0.0001, 400], [0, 0.07, 0.9, 3200, 700, 200, 0.0005, 55], [0.13, 0.006, 0.8, 13000, 7000, 2500, 0.0001, 400]],
-		t = [[0, 0.09, 0.8, 210, 90, 0.0005, 35]],
-		m = [[0.13, 1.3, 0.9, vary(2090), 3.6], [0.13, 1.1, 0.5, vary(3130), 4.6]]}
-	var at := 0.24
-	for i in 11:
-		var hz := randf_range(3600, 6200)
-		r.n.append([at, 0.004, randf_range(0.25, 0.6), 14000, 7000, 3000, 0.0001, 600])
-		r.m.append([at, 0.14, randf_range(0.15, 0.4), hz, 26])
-		at += randf_range(0.02, 0.085)
-	return r
 
 # A drum spinning: ticks that slow down.
 static func ratchet() -> Dictionary:

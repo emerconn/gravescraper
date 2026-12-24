@@ -12,7 +12,7 @@ const USUAL = {
 	hit: [0, PISTOL, 48], headshot: [0, PISTOL, 48], gore: [6, PISTOL, 50], crack: [6, PISTOL, 60], kill: [6, PISTOL, 0], rip: [6, SHOTGUN, 30], head: [6, PISTOL, 10], chest: [6, SHOTGUN, 30],
 	chunk: [6, PISTOL, 60], impact: [8, PISTOL, 85], casing: [0, PISTOL, 450], thud: [6, PISTOL, 600], blast: [7, PAIR, 50], boom: [7, SHOTGUN, 0], slice: [0, SCYTHE, 100], shatter: [5, 'gun_freeze/0/1/0', 0],
 	groan: [8, STEP, 0], shuffle: [6, WIND, 0], snarl: [2, STEP, 0], scream: [9, STEP, 0], dig: [9, STEP, 0], plop: [5, WIND, 0], orb: [9, STEP, 0], freeze: [5, 'gun_freeze/0/1/0', 0],
-	step: [0, WIND, 0], swing: [0, WIND, 0], roar: [0, STEP, 0], hurt: [0, HIT, 0], heal: [0, PISTOL, 60], nuke: [0, SHOTGUN, 0], power: [0, PISTOL, 60], coins: [0, PISTOL, 60], buy: [0, WIND, 0], deny: [0, WIND, 0], wonder: [0, WIND, 0], wave: [0, STEP, 0], rumble: [0, STEP, 0],
+	step: [0, WIND, 0], swing: [0, WIND, 0], roar: [0, STEP, 0], hurt: [0, HIT, 0], heal: [0, PISTOL, 60], nuke: [0, SHOTGUN, 0], power: [0, PISTOL, 60], coins: [0, 'power/0/1/0', 110], buy: [0, WIND, 0], deny: [0, WIND, 0], wonder: [0, WIND, 0], wave: [0, STEP, 0], rumble: [0, STEP, 0],
 	heart: [0, STEP, 60], die: [0, HIT, 0], strain: [6, WIND, 0], rain: [0, WIND, 0], far: [9, WIND, 0], thunder: [0, WIND, 0], wind: [0, null, 0],
 	mag_out: [0, STEP, 0], mag_in: [0, STEP, 0], rack: [0, STEP, 0], clack: [0, STEP, 0], shell_in: [0, STEP, 0], click: [0, STEP, 0], spin: [0, STEP, 0], lock: [0, PISTOL, 90],
 	...Object.fromEntries(['pistol', 'sawed_off', 'smg', 'revolver', 'rifle', 'nail_gun', 'minigun', 'tesla', 'gravity', 'scythe', 'freeze'].map(g => ['gun_' + g, [0, STEP, 0]])),
