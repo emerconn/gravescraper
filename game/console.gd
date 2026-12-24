@@ -180,7 +180,11 @@ func run(line: String) -> String:
 			if arg not in Sfx.all:
 				return "Which sound? " + ", ".join(Sfx.all.keys())
 			var out := AudioStreamPlayer.new()
-			out.stream = Sfx.pick(arg)
+			var sample := Sfx.pick(arg)
+			if sample.loop_mode != AudioStreamWAV.LOOP_DISABLED:
+				sample = sample.duplicate()
+				sample.loop_mode = AudioStreamWAV.LOOP_DISABLED
+			out.stream = sample
 			out.volume_db = Sfx.LEVELS.get(arg, 0.0)
 			out.bus = Sfx.bus(arg)
 			add_child(out)

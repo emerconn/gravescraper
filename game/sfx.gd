@@ -21,11 +21,11 @@ const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in
 const SMACK := {hit = [0.36, 0], headshot = [0.22, 2], slice = [0.7, 2],
 	head = [0.64, 4], chest = [1.0, 3], rip = [0.42, 2]}
 const LEVELS := {
-	coins = -0.5, nuke = 6.5, mag_out = -5.0, mag_in = -3.0, rack = -2.5, clack = -3.0, shell_in = -3.5, lock = -3.0, click = -3.5, spin = -1.0, rain = -16.0, thunder = -2.5,
+	coins = -0.5, nuke = 6.5, mag_out = -5.0, mag_in = -3.0, rack = -2.5, clack = -3.0, shell_in = -3.5, lock = -3.0, click = -3.5, spin = -1.0, rain = -18.0, thunder = 0.5,
 	gun_revolver = 10.0, gun_sawed_off = 10.0, gun_pistol = 9.0, step = -3.5, shuffle = -1.0, casing = -10.0, impact = 5.5, thud = 0.0, groan = -1.5, hit = 0.0,
 	headshot = 1.0, snarl = -3.5, scream = -1.5, slice = 2.5, kill = -0.5, gore = -3.5, chunk = -6.0, plop = -14.5, rip = 2.5, head = 3.5, chest = 3.5, crack = -4.0,
 	roar = 3.5, boom = 7.0, blast = -1.0, dig = 4.0, hurt = -6.5, gun_minigun = 5.5, gun_smg = 7.5, gun_rifle = 8.5, gun_nail_gun = 6.5, gun_freeze = 0.0,
-	buy = -4.5, deny = -6.5, wind = -9.0, heart = 0.5, far = -3.0, wonder = -9.5, heal = -0.5, power = -2.5, swing = -8.0, orb = 3.0, die = -7.0, reload_minigun = -13.5,
+	buy = -4.5, deny = -6.5, wind = -12.0, strain = 0.5, heart = 0.5, far = 0.5, wonder = -9.5, heal = -0.5, power = -2.5, swing = -8.0, orb = 3.0, die = -7.0, reload_minigun = -13.5,
 	gun_scythe = -1.0, gun_gravity = 4.5, gun_tesla = -0.5, shatter = 3.5, freeze = 2.5, wave = 0.5, rumble = -2.5} # dB
 const EASE := 0.25 # the last share of every layer slides to silence; stopping short clicks
 const VOICES := 18 # sounds at once; beyond that the small ones make way
@@ -67,7 +67,9 @@ static func recipes() -> Dictionary:
 		for take in takes:
 			for shape: String in Shapes.ALL[n]:
 				r[n].append({shape = shape, drive = DRIVE.get(n, 1.6), loud = 0.95})
-				if n == "roar":
+				if n in ["wind", "rain", "thunder", "far"]:
+					r[n][-1].rumble = true
+				elif n == "roar":
 					r[n][-1].bass = 0.72
 				elif n in REPORT:
 					r[n][-1].body = gunshot(REPORT[n])
@@ -501,6 +503,10 @@ static func rebuild(r: Dictionary, loops := false) -> AudioStreamWAV:
 		buzz.resize(out.size())
 	var phase := 0.0
 	var tune := randf_range(0.93, 1.08)
+	# Air and rolling thunder have no steady bass note.
+	var rolling := r.has("rumble")
+	var air := 0.0
+	var low := 0.0
 	for k in moments - 1:
 		var from := k * ROW + BANDS
 		var hz := tune / rate
@@ -518,7 +524,12 @@ static func rebuild(r: Dictionary, loops := false) -> AudioStreamWAV:
 			phase += hz
 			hz += hz_step
 			bass += bass_step
-			out[i] = sin(phase * TAU) * bass
+			if rolling:
+				air += 0.026 * (randf_range(-1.0, 1.0) - air)
+				low += 0.026 * (air - low)
+				out[i] = low * 14.0 * bass
+			else:
+				out[i] = sin(phase * TAU) * bass
 			if voiced:
 				var turn := phase - floorf(phase)
 				buzz[i] = lerpf((randf() * 2 - 1) * 1.7, 2.6 * (1 - turn / 0.06) if turn < 0.12 else -0.02, voice)

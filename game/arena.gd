@@ -931,6 +931,9 @@ func floor_cleared() -> void:
 		g.reserve = mini(g.reserve + g.stats.reserve / 2, g.stats.reserve)
 	hud.announce("FLOOR CLEARED +%d\nClimb the stairs" % bonus)
 	play("rumble")
+	# The weight settles overhead after the last gunshot dies away.
+	var above := player.position + Vector3.UP * FLOOR_H + player.basis.x * randf_range(-3, 3)
+	next.create_tween().tween_callback(play.bind("strain", above, randf_range(0.72, 0.9))).set_delay(BUILD_TIME)
 
 func reached_next() -> bool:
 	# Clear of the hole, so it can be sealed without catching you.
