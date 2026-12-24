@@ -19,10 +19,10 @@ const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in
 const SMACK := {hit = {size = 0.35, bones = 0}, headshot = {size = 0.4, bones = 3}, gore = {size = 0.15, bones = 1}, slice = {size = 0.8, bones = 4, blade = true},
 	head = {size = 0.8, bones = 6}, chest = {size = 1.0, bones = 5}, rip = {size = 0.5, bones = 4}}
 const LEVELS := {
-	nuke = 5.0, mag_out = -3.5, mag_in = 0.0, rack = 0.0, clack = -1.0, shell_in = -1.5, lock = -4.0, click = -0.5, spin = -1.0, rain = -16.0, thunder = -2.5,
-	gun_revolver = 0.5, gun_sawed_off = 0.5, gun_pistol = 0.5, step = -5.5, shuffle = -10.0, casing = -6.0, impact = 8.5, thud = -0.5, groan = -1.5, hit = 0.0,
-	headshot = -0.5, snarl = -8.0, scream = -1.5, slice = 2.5, kill = -1.5, gore = 5.0, chunk = 0.5, plop = -14.5, rip = 3.0, head = 6.5, chest = 4.5, crack = 4.5,
-	roar = 0.0, boom = 11.5, blast = 9.0, dig = 4.0, hurt = -6.5, gun_minigun = -7.0, gun_smg = -1.5, gun_rifle = -1.5, gun_nail_gun = 2.5, gun_freeze = -9.0,
+	nuke = 6.5, mag_out = 0.0, mag_in = -0.5, rack = 3.0, clack = 2.5, shell_in = 1.5, lock = -1.5, click = -0.5, spin = -1.0, rain = -16.0, thunder = -2.5,
+	gun_revolver = 4.0, gun_sawed_off = 3.5, gun_pistol = 4.5, step = -5.5, shuffle = -10.0, casing = -6.0, impact = 14.5, thud = 9.0, groan = -1.5, hit = 1.0,
+	headshot = 1.5, snarl = -8.0, scream = -1.5, slice = 2.5, kill = 2.5, gore = 6.5, chunk = -3.0, plop = -14.5, rip = 6.5, head = 7.5, chest = 6.0, crack = -3.0,
+	roar = 0.0, boom = 12.0, blast = 6.5, dig = 4.0, hurt = -6.5, gun_minigun = -0.5, gun_smg = 2.5, gun_rifle = 2.5, gun_nail_gun = 2.5, gun_freeze = -9.0,
 	buy = -4.5, deny = -6.5, wind = -9.0, heart = 0.5, far = -3.0, wonder = -9.5, heal = -0.5, power = -7.5, swing = -8.0, orb = 3.0, die = -7.0, reload_minigun = -13.5,
 	gun_scythe = -1.0, gun_gravity = 4.5, gun_tesla = -0.5, shatter = 3.5, freeze = 2.5, wave = 0.5, rumble = -2.5} # dB
 const EASE := 0.25 # the last share of every layer slides to silence; stopping short clicks
@@ -91,17 +91,18 @@ static func many(count: int, make_one: Callable) -> Array:
 static func gunshot(s: Dictionary) -> Dictionary:
 	var big: float = s.size
 	var tail: float = s.tail
-	return {gun = true, rate = 32000, drive = 5.0 + big * 3.0, loud = 0.95,
+	return {gun = true, rate = 32000, drive = 3.4 + big * 1.6, loud = 0.97, punch = [0.016 + big * 0.012, 0.26 + big * 0.1, 46 - big * 18],
 		n = [
-			[0, 0.004, s.snap * 0.7, 9000, 4500, 900, 0.0001, 0], # the crack
-			[0, 0.05 + big * 0.035, 1.7, vary(2300 - big * 500), 380, 110, 0.0002, 58 - big * 24], # the blast
-			[0, 0.18 + big * 0.16, 1.0, vary(430), 90, 35, 0.001, 19 - big * 9], # air being shoved
-			[0.06, tail, 0.17 + big * 0.12, vary(1250), 280, 200, 0.05, 4.0 / tail], # the echo coming back
-			[0.17, tail, 0.1 + big * 0.09, vary(700), 170, 110, 0.1, 3.4 / tail]], # and rolling away
+			[0, 0.003, s.snap, 14000, 6000, 1500, 0.00005, 0], # the crack
+			[0, 0.03 + big * 0.025, 1.5, vary(3400 - big * 900), 500, 150, 0.0001, 62 - big * 22], # the blast
+			[0.004, 0.11 + big * 0.12, 0.8, vary(900 - big * 200), 160, 80, 0.001, 30 - big * 12], # air being shoved
+			[0.07, tail, 0.2 + big * 0.14, vary(1500), 320, 220, 0.045, 5.0 / tail], # the echo coming back
+			[0.2, tail, 0.1 + big * 0.1, vary(750), 190, 120, 0.1, 3.8 / tail]], # and rolling away
 		t = [
-			[0, 0.2 + big * 0.2, 1.35, vary(165 - big * 40), 50, 0.0005, 18 - big * 8], # the thump
-			[0, 0.07, 0.9, vary(290 - big * 70), 95, 0.0002, 42]], # a fist on a door
-		echo = [[vary(0.085), 0.13], [vary(0.15), 0.1], [vary(0.24), 0.05 + big * 0.06], [vary(0.38), big * 0.08]]}
+			[0, 0.009, 2.6, vary(1500 - big * 350), 260, 0.00002, 190], # one solid spike: noise alone has no front edge
+			[0, 0.032, 2.0, vary(520 - big * 130), 130, 0.00005, 85 - big * 20], # the fist
+			[0, 0.12 + big * 0.1, 1.5, vary(215 - big * 50), 62, 0.0002, 30 - big * 11]], # the weight behind it
+		echo = [[vary(0.095), 0.1], [vary(0.17), 0.08], [vary(0.27), 0.03 + big * 0.06], [vary(0.41), big * 0.07]]}
 
 # A hard sole on concrete: heel, then toe, and over at once. Anything that lingers sounds wet.
 static func boot() -> Dictionary:
@@ -276,6 +277,14 @@ static func layers(r: Dictionary) -> PackedFloat32Array:
 	var drive: float = r.drive / most
 	for i in dry:
 		out[i] = tanh(out[i] * drive)
+	if r.has("punch"): # [seconds at full force, how much is left after, how fast it drops]
+		var hold: float = r.punch[0]
+		var rest: float = r.punch[1]
+		var fall: float = r.punch[2]
+		for i in dry:
+			var t := float(i) / rate - hold
+			if t > 0:
+				out[i] *= rest + (1 - rest) * exp(-t * fall)
 	if echoes:
 		var clean := out.slice(0, dry)
 		var cut := 2600.0
@@ -544,9 +553,9 @@ static func rebuild(r: Dictionary, loops := false) -> AudioStreamWAV:
 	for i in out.size():
 		out[i] = tanh(out[i] * drive)
 	if r.has("body"):
-		var body := layers(r.body)
+		var body := layers(r.body.merged({rate = rate}, true)) # both at one speed, or the body plays too slow or too fast
 		for i in mini(out.size(), body.size()):
-			body[i] += out[i] * (0.3 if r.body.has("gun") else 0.4)
+			body[i] += out[i] * (0.18 if r.body.has("gun") else 0.4)
 		out = body
 	var wav := finish(out, rate, r.loud)
 	if loops:
