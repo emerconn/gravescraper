@@ -63,6 +63,17 @@ func rules() -> void:
 	check(absf(a.hud.arrow.rotation - PI / 2) < 0.01, "damage arrow points right for a hit from the right")
 	check(p.health == p.MAX_HEALTH - 10, "two hits at once only count once")
 
+	# Several floors, because what lands over the hole is random.
+	var floating := 0
+	for n in range(2, 12):
+		var above: Node3D = a.build_floor(n)
+		var hole: Rect2 = a.stairwell(n - 1)
+		for thing in above.get_children():
+			if thing is MeshInstance3D and thing.visible and hole.has_point(Vector2(thing.position.x, thing.position.z)):
+				floating += 1
+		above.free()
+	check(floating == 0, "nothing floats over the open stairs (%d things)" % floating)
+
 	var lost = get_first_node_in_group("enemies")
 	lost.position.y = -100
 	lost.sees = false

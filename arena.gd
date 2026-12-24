@@ -175,7 +175,12 @@ func build_floor(floor_number: int) -> Node3D:
 				"H": add_pickup(root, at)
 				".":
 					if randf() < 0.05:
-						root.add_child(mesh_box(Vector3(randf_range(0.5, 1.6), 0.02, randf_range(0.5, 1.6)), blood, at))
+						var stain := mesh_box(Vector3(randf_range(0.5, 1.6), 0.02, randf_range(0.5, 1.6)), blood, at)
+						if floor_number > 1 and stairwell(floor_number - 1).has_point(Vector2(at.x, at.z)):
+							# There's no floor under it until the hole is sealed.
+							stain.visible = false
+							stain.add_to_group("over_hole")
+						root.add_child(stain)
 			x += 1
 	return root
 
@@ -419,6 +424,7 @@ func reached_next() -> bool:
 
 func enter_next() -> void:
 	slab(next, stairwell(wave), ground_of(wave + 1))
+	get_tree().call_group("over_hole", "show")
 	level.queue_free()
 	level = next
 	next = null
