@@ -292,6 +292,14 @@ static func arm(on: Node3D, side: int, wrist: Vector3, glow: Color) -> void:
 	box(on, "sleeve", Vector3(0.088, 0.084, 0.04), wrist + way * 0.09, turn, glow, 0)
 	box(on, "sleeve", Vector3(0.082, 0.078, 0.95), wrist + way * 0.575, turn, glow, 0) # long, so you never see where it ends
 
+# The end you'd hit somebody with: the middle of whatever sticks out furthest at the back.
+static func butt(id: String) -> Vector3:
+	var end := Vector3.ZERO
+	for part: Array in MODELS[id].parts:
+		if part[2].z + part[1].z / 2 > end.z:
+			end = Vector3(0, part[2].y, part[2].z + part[1].z / 2)
+	return end
+
 # Where something is along its track: [moved by, turned by].
 static func along(track: Array, t: float) -> Array:
 	for i in range(1, track.size()):

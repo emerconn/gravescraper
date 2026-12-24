@@ -856,6 +856,27 @@ func guns() -> void:
 	check(100000 - down.health >= 170, "a crawler gets stamped on (%d)" % (100000 - down.health))
 	p.rotation.y = 0
 
+	# Pistols hit one-handed, long guns butt first
+	var wrong_blows := []
+	for id in a.Guns.ALL:
+		if id == "scythe":
+			continue
+		p.guns.assign([a.Guns.make(id)])
+		p.equip(0)
+		p.blow = 0.12
+		await frames(2)
+		var g: Node3D = p.hands[0]
+		var letting_go: float = g.to_global(g.get_node("left").get_meta("rest")).distance_to(g.get_node("left").global_position)
+		var butt_ahead: float = p.camera.to_local(g.global_position).z - p.camera.to_local(g.to_global(a.Guns.Armory.butt(id))).z
+		if (letting_go < 0.1 or butt_ahead > 0) if id in p.WHIPS else (letting_go > 0.01 or butt_ahead < 0.02):
+			wrong_blows.append([id, letting_go, butt_ahead])
+	check(wrong_blows.is_empty(), "pistols hit one-handed and long guns with the butt %s" % [wrong_blows])
+	p.blow = 9.0
+	await frames(2)
+	check(p.hands[0].get_node("left").position.distance_to(p.hands[0].get_node("left").get_meta("rest")) < 0.01, "and the hands go back")
+	p.guns.assign([a.Guns.make("pistol")])
+	p.equip(0)
+
 	# Iron sights stand on the gun, and not all guns have the same
 	var floating_sights := []
 	for id in a.Guns.ALL:

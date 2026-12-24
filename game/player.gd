@@ -44,13 +44,12 @@ const LEAN := Vector3(0.46, -0.09, -0.24) # how far the head goes sideways and d
 const AIM_TIME := 0.24 # seconds to bring the sights up
 const DRAW := 0.5 # seconds to bring a weapon up
 const MELEE := {damage = 60, reach = 2.5, delay = 0.62, lands = 0.13, cost = 0.12} # lands: seconds until it hits
-# How each gun hits: where it is and how it's turned, at each moment of the blow.
-const BLOWS := {
-	whip = [[0, Vector3.ZERO, Vector3.ZERO], [0.08, Vector3(0.07, 0.14, 0.1), Vector3(1.15, -0.25, -0.5)], [0.15, Vector3(-0.15, -0.02, -0.28), Vector3(-0.1, 0.4, 0.1)], [0.24, Vector3(-0.22, -0.1, -0.2), Vector3(-0.14, 0.55, 0.16)], [0.55, Vector3.ZERO, Vector3.ZERO]],
-	butt = [[0, Vector3.ZERO, Vector3.ZERO], [0.08, Vector3(0.16, 0.02, 0.14), Vector3(0.1, -0.35, -0.3)], [0.15, Vector3(-0.2, 0.06, -0.26), Vector3(0.35, 1.85, 0.35)], [0.24, Vector3(-0.27, 0.03, -0.2), Vector3(0.3, 2.15, 0.4)], [0.55, Vector3.ZERO, Vector3.ZERO]],
-	ram = [[0, Vector3.ZERO, Vector3.ZERO], [0.09, Vector3(0.02, -0.03, 0.2), Vector3(-0.12, 0.05, 0.1)], [0.15, Vector3(-0.12, 0.05, -0.36), Vector3(0.12, 0.12, -0.12)], [0.24, Vector3(-0.12, 0.03, -0.3), Vector3(0.16, 0.14, -0.14)], [0.58, Vector3.ZERO, Vector3.ZERO]],
-}
-const BLOW_OF := {sawed_off = "butt", smg = "butt", rifle = "butt", nail_gun = "whip", minigun = "ram", tesla = "ram", gravity = "ram", freeze = "ram"} # the rest whip
+# How a pistol hits, held in the right hand alone: where it is and how it's turned, at each moment of the blow.
+const WHIP := [[0, Vector3.ZERO, Vector3.ZERO], [0.08, Vector3(0.1, 0.2, 0.1), Vector3(1.2, -0.35, -0.6)], [0.15, Vector3(-0.17, 0.05, -0.2), Vector3(-0.2, 0.55, 0.5)], [0.24, Vector3(-0.28, -0.06, -0.12), Vector3(-0.4, 0.85, 0.7)], [0.58, Vector3.ZERO, Vector3.ZERO]]
+# Everything longer hits with its butt: where that is as seen by the camera, where the barrel points, and which way its top faces.
+const BUTT := [[0.09, Vector3(0.3, -0.34, -0.2), Vector3(-0.35, 0.8, -0.5), Vector3(0.1, 0.5, 0.85)], [0.15, Vector3(0.05, -0.07, -0.64), Vector3(-0.62, 0.12, 0.72), Vector3(-0.2, 0.95, -0.3)], [0.25, Vector3(-0.1, -0.02, -0.62), Vector3(-0.55, 0.1, 0.8), Vector3(-0.35, 0.9, -0.3)]]
+const BLOW_TIME := 0.6
+const WHIPS := ["pistol", "revolver"]
 
 const KEYS := {forward = KEY_W, back = KEY_S, left = KEY_A, right = KEY_D, jump = KEY_SPACE, reload = KEY_R, dodge = KEY_C, melee = KEY_V,
 	sprint = KEY_SHIFT, use = KEY_F, lean_left = KEY_Q, lean_right = KEY_E, slot1 = KEY_1, slot2 = KEY_2}
@@ -350,13 +349,11 @@ func move_weapon(delta: float) -> void:
 	drawn += delta
 	for i in hands.size():
 		recoil[i] = move_toward(recoil[i], 0, delta * 8)
-		hands[i].position.z = recoil[i] * 0.05 / 0.65
-		hands[i].rotation.x = recoil[i] * 0.06
+		hands[i].transform = Transform3D(Basis(Vector3.RIGHT, recoil[i] * 0.06), Vector3(-2 * i * GUN_POS.x / 0.65, 0, recoil[i] * 0.05 / 0.65))
 	swing = move_toward(swing, 0, delta * 2)
 	blow += delta
 	var t := 1 - reloading / reload_time if reloading > 0 else -1.0
 	var moved := work_parts(delta, t)
-	var hitting := blow_pose()
 	var out := pow(1 - clampf(drawn / DRAW, 0, 1), 2) # still coming up from the hip
 	var stride := Vector3(cos(bob) * 0.016, -absf(cos(bob)) * 0.014, sin(bob * 2) * 0.004) * pace + Vector3(0, sin(breath - 0.6) * 0.0035, 0)
 	var sway := Vector3(sin(bob * 2) * 0.012, cos(bob) * 0.02, cos(bob) * 0.03) * pace
@@ -366,8 +363,8 @@ func move_weapon(delta: float) -> void:
 	if hands.size() > 1:
 		for i in 2: # one forwards, one back
 			hands[i].position.y = sin(bob + i * PI) * 0.1 * dash
-	var hip := Transform3D(Basis.from_euler(wrist.at + sway + kick.at + Vector3(-out * 0.9, out * 0.3, out * 0.4) + moved[1]) * Basis.from_euler(hitting[1]),
-		GUN_POS + stride + arms.at + shove.at + Vector3(0, -out * 0.34, 0) + moved[0] + hitting[0])
+	var hip := Transform3D(Basis.from_euler(wrist.at + sway + kick.at + Vector3(-out * 0.9, out * 0.3, out * 0.4) + moved[1]),
+		GUN_POS + stride + arms.at + shove.at + Vector3(0, -out * 0.34, 0) + moved[0])
 	var raised := smoothstep(0, 1, aim)
 	if optic(): # the sight goes where you look, with a little of all that movement left
 		var sight: Vector3 = hands[0].get_meta("sight") * 0.65
@@ -384,6 +381,8 @@ func move_weapon(delta: float) -> void:
 		var away := smoothstep(0, 1, dash)
 		var turn := Vector3(0.3, 0.85, 0.5) if hands.size() == 1 else Vector3(-0.6, 0, 0)
 		hip = Transform3D(hip.basis * Basis.from_euler(turn * away), hip.origin + (Vector3(-0.07, -0.06, 0.05) if hands.size() == 1 else Vector3(0, -0.07, 0.06)) * away)
+	if blow < BLOW_TIME:
+		hip = strike(hip)
 	# Zooming in would make the gun bigger too; this cancels that.
 	var small := Vector3(zoom(), zoom(), 1)
 	gun.transform = Transform3D(Basis.from_scale(small) * hip.basis.scaled_local(Vector3.ONE * 0.65), hip.origin * small)
@@ -919,17 +918,39 @@ func melee() -> void:
 	arena.play("swing", null, 0.9, 2)
 	get_tree().create_timer(MELEE.lands, false).timeout.connect(blow_lands)
 
-# How the gun is moved by the blow: [position, turn].
-func blow_pose() -> Array:
-	var keys: Array = BLOWS[BLOW_OF.get(weapon().id, "whip")]
-	if blow >= keys[-1][0]:
-		return [Vector3.ZERO, Vector3.ZERO]
-	var i := 1
-	while blow > keys[i][0]:
-		i += 1
-	var t := inverse_lerp(keys[i - 1][0], keys[i][0], blow)
-	t = t * t if i == 2 else smoothstep(0, 1, t) # it speeds up into the hit
-	return [keys[i - 1][1].lerp(keys[i][1], t), keys[i - 1][2].lerp(keys[i][2], t)]
+# Moves the gun, and the hands on it, through a blow. Takes where it would be and returns where it goes.
+func strike(hip: Transform3D) -> Transform3D:
+	var left: Node3D = hands[0].get_node("left")
+	if weapon().id in WHIPS: # the left hand lets go and stays behind, or keeps its own pistol
+		var i := 1
+		while i < WHIP.size() - 1 and blow > WHIP[i][0]:
+			i += 1
+		var t := ease_blow(inverse_lerp(WHIP[i - 1][0], WHIP[i][0], blow), i)
+		var off := smoothstep(0, 0.07, blow) * (1 - smoothstep(0.36, BLOW_TIME, blow))
+		var stays := left.transform
+		hands[0].transform = Transform3D(Basis.from_euler(WHIP[i - 1][2].lerp(WHIP[i][2], t)), WHIP[i - 1][1].lerp(WHIP[i][1], t) / 0.65)
+		var right: Node3D = hands[0].get_node("right")
+		right.quaternion = Quaternion.IDENTITY.slerp(hands[0].quaternion.inverse(), 0.6) * right.quaternion # the arm still comes from you
+		left.transform = hands[0].transform.affine_inverse() * Transform3D(Basis.from_euler(Vector3(0.3, 0.35, 0.5) * off) * stays.basis, stays.origin + Vector3(-0.24, -0.16, 0.02) * off)
+		return hip
+	var butt: Vector3 = Armory.butt(weapon().id) * 0.65
+	var poses := [hip]
+	for key: Array in BUTT:
+		var turned := Basis.looking_at(key[2], key[3])
+		poses.append(Transform3D(turned, key[1] - turned * butt))
+	poses.append(hip)
+	var times: Array = [0.0] + BUTT.map(func(key: Array) -> float: return key[0]) + [BLOW_TIME]
+	var n := 1
+	while n < times.size() - 1 and blow > times[n]:
+		n += 1
+	var now: Transform3D = poses[n - 1].interpolate_with(poses[n], ease_blow(inverse_lerp(times[n - 1], times[n], blow), n))
+	for arm: Node3D in [left, hands[0].get_node("right")]: # they hold on, but your arms still come from you
+		arm.basis = now.basis.inverse() * hip.basis * arm.basis
+	return now
+
+# It speeds up into the hit.
+func ease_blow(t: float, part: int) -> float:
+	return t * t if part == 2 else smoothstep(0, 1, t)
 
 func blow_lands() -> void:
 	if arena.over:
