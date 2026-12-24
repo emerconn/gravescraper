@@ -9,6 +9,7 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 - **Keep web threads on** (`variant/thread_support=true`). The game is expected to get heavier. Fix hosting problems another way.
 - **Stay on WebGL 2** (Compatibility renderer). Official Godot 4.8 has no WebGPU export; as of December 2026 only experimental forks do.
 - Keep it small: everything is built in code, with no art, sound files or addons.
+- Godot's version is set only in `Dockerfile`. The publish workflow caches Godot from that image and runs it without Docker (`GODOT=` in `build.sh`).
 - Pin GitHub Actions to their latest release.
 - This repo is public. Keep private details out of code, docs and commits.
 
