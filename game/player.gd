@@ -328,12 +328,16 @@ func work_parts(delta: float, t: float) -> Array:
 		for e: Array in Armory.MODELS[id].get("events", []):
 			if t >= e[0] and e not in posed:
 				posed[e] = true
-				reload_event(e[1], id)
+				reload_event(e, id)
 	elif posed:
 		posed.clear()
 	return moved
 
-func reload_event(what: String, id: String) -> void:
+# e: [when, what happens to your hands, sound, pitch, louder by]
+func reload_event(e: Array, id: String) -> void:
+	var what: String = e[1]
+	if e.size() > 2:
+		arena.play(e[2], null, e[3] if e.size() > 3 else 1.0, e[4] if e.size() > 4 else 0.0)
 	match what:
 		"seat": # shoved home
 			kick.speed += Vector3(1.1, randf_range(-0.3, 0.3), randf_range(-0.6, 0.6))
@@ -489,21 +493,15 @@ func update_gun(delta: float) -> void:
 	if g.ammo < s.mag and g.reserve > 0 and (Input.is_action_just_pressed("reload") or g.ammo == 0):
 		reload_time = s.reload * (0.5 if "hands" in perks else 1.0)
 		reloading = reload_time
-		play_reload(g.id)
 	elif cooldown <= 0 and (click > 0 or trigger and s.has("auto")):
 		click = 0
 		if g.ammo == 0 and s.get("mode") != "swing":
 			cooldown = BASH.delay
 			swing_at(BASH.damage, BASH.reach)
+			arena.play("click")
 			arena.play("swing")
 		else:
 			shoot(g)
-
-# Each gun has its own, sped up or slowed down a little to last as long as the reload does.
-func play_reload(id: String) -> void:
-	var sound := "reload_" + (id if "reload_" + id in Sfx.all else "energy")
-	if sound in Sfx.all:
-		arena.play(sound, null, clampf(Sfx.all[sound][0].get_length() / reload_time, 0.8, 1.5))
 
 func shoot(g: Dictionary) -> void:
 	var s: Dictionary = g.stats
@@ -529,6 +527,8 @@ func shoot(g: Dictionary) -> void:
 	flash_mesh.position.x = hands[hand].position.x
 	if not flinging and not endless:
 		g.ammo -= 1
+		if g.ammo == 0: # nothing left: the slide stays open
+			get_tree().create_timer(0.09, false).timeout.connect(arena.play.bind("lock", null, 1.0 if g.id == "pistol" else 0.8))
 	if s.has("heat"):
 		heat += s.heat
 		if heat >= 1:

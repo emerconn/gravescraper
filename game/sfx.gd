@@ -14,16 +14,17 @@ const DRIVE := {gun_pistol = 5.0, gun_sawed_off = 7.0, gun_smg = 4.0, gun_revolv
 	hit = 3.0, headshot = 3.0, gore = 2.5, slice = 3.0, chunk = 2.0, groan = 2.6, snarl = 3.2, kill = 3.2, scream = 3.0, roar = 2.5} # recorded bangs are nearly all peak; this brings up the rest
 const PUNCH := {gun_pistol = {size = 0.3, snap = 1.0, tail = 0.7}, gun_sawed_off = {size = 1.0, snap = 0.8, tail = 1.6}, gun_smg = {size = 0.12, snap = 0.9, tail = 0.35},
 	gun_revolver = {size = 0.85, snap = 1.2, tail = 1.5}, gun_rifle = {size = 0.45, snap = 1.3, tail = 0.6}, gun_minigun = {size = 0.4, snap = 0.8, tail = 0.3}}
+const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in = 0.4, lock = 0.9} # how heavy the metal under each is
 # Flesh on its own sounds like mush. What makes a hit hurt is the smack and thump under it, and bones breaking.
 const SMACK := {hit = {size = 0.35, bones = 0}, headshot = {size = 0.4, bones = 3}, gore = {size = 0.15, bones = 1}, slice = {size = 0.8, bones = 4, blade = true},
 	head = {size = 0.8, bones = 6}, chest = {size = 1.0, bones = 5}, rip = {size = 0.5, bones = 4}}
 const LEVELS := {
-	rain = -16.0, thunder = -2.5, gun_revolver = 0.5, gun_sawed_off = 0.5, gun_pistol = 0.5, step = -5.5, shuffle = -10.0, casing = -6.0, impact = 8.5, thud = 3.0,
-	groan = -1.5, hit = -0.5, headshot = -0.5, snarl = -8.0, scream = -1.5, slice = 2.5, kill = 0.5, gore = 6.5, chunk = -2.5, plop = -14.5, rip = 5.0, head = 8.5,
-	chest = 8.0, crack = 8.5, roar = 0.0, boom = 13.0, blast = 6.5, dig = 4.0, hurt = -6.5, gun_minigun = -7.0, gun_smg = -1.5, gun_rifle = -1.5, gun_nail_gun = 2.5,
-	gun_freeze = -9.0, buy = -4.5, deny = -6.5, wind = -9.0, heart = 0.5, far = -3.0, wonder = -9.5, heal = -8.5, power = -7.5, swing = -8.0, orb = 3.0, die = -7.0,
-	reload_pistol = -11.0, reload_sawed_off = -11.0, reload_smg = -10.0, reload_revolver = -9.5, reload_rifle = -12.0, reload_nail_gun = 1.5, reload_minigun = -13.5,
-	reload_energy = -15.0, gun_scythe = -1.0, gun_gravity = 4.5, gun_tesla = -0.5, shatter = 3.5, freeze = 2.5, wave = 0.5, rumble = -2.5} # dB
+	mag_out = -3.5, mag_in = 0.0, rack = 0.0, clack = -1.0, shell_in = -1.5, lock = -1.5, click = -0.5, spin = -1.0, rain = -16.0, thunder = -2.5, gun_revolver = 0.5,
+	gun_sawed_off = 0.5, gun_pistol = 0.5, step = -5.5, shuffle = -10.0, casing = -6.0, impact = 8.5, thud = 3.0, groan = -1.5, hit = -0.5, headshot = -0.5,
+	snarl = -8.0, scream = -1.5, slice = 2.5, kill = 0.5, gore = 6.5, chunk = -2.5, plop = -14.5, rip = 5.0, head = 8.5, chest = 8.0, crack = 8.5, roar = 0.0,
+	boom = 13.0, blast = 6.5, dig = 4.0, hurt = -6.5, gun_minigun = -7.0, gun_smg = -1.5, gun_rifle = -1.5, gun_nail_gun = 2.5, gun_freeze = -9.0, buy = -4.5,
+	deny = -6.5, wind = -9.0, heart = 0.5, far = -3.0, wonder = -9.5, heal = -8.5, power = -7.5, swing = -8.0, orb = 3.0, die = -7.0, reload_minigun = -13.5,
+	gun_scythe = -1.0, gun_gravity = 4.5, gun_tesla = -0.5, shatter = 3.5, freeze = 2.5, wave = 0.5, rumble = -2.5} # dB
 const EASE := 0.25 # the last share of every layer slides to silence; stopping short clicks
 const VOICES := 18 # sounds at once; beyond that the small ones make way
 const SMALL := ["shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
@@ -47,6 +48,8 @@ static func recipes() -> Dictionary:
 			v = [[0.34, 1.5, 0.7, 220, 220, 0.2, 0.7, 1.0], [0.34, 1.5, 0.6, 330, 330, 0.2, 0.6, 1.0]],
 			m = [[0.34, 1.5, 0.5, 659, 2.6], [0.34, 1.3, 0.35, 988, 3.2]]},
 		casing = many(8, casing),
+		click = many(3, latch.bind(0.15)),
+		spin = many(3, ratchet),
 		buy = {rate = 32000, drive = 1.5, loud = 0.8, n = [[0, 0.03, 0.8, 6000, 1500, 300, 0.001, 100], [0.13, 0.05, 1.0, 4200, 800, 120, 0.001, 65]], m = [[0, 0.12, 0.3, 1500, 32], [0.13, 0.35, 0.45, 920, 13]], t = [[0.13, 0.14, 0.8, 130, 62, 0.001, 24]]},
 		deny = {rate = 22050, drive = 1.5, loud = 0.7, n = [[0, 0.03, 0.8, 3500, 900, 200, 0.001, 90], [0.1, 0.035, 0.9, 2600, 700, 150, 0.001, 85]], m = [[0.1, 0.08, 0.2, 700, 45]]},
 		wonder = {rate = 32000, drive = 1.8, loud = 0.85, v = [[0, 1.9, 0.6, 220, 220, 0.25, 0.5, 0.9], [0.02, 1.9, 0.6, 262, 261, 0.25, 0.5, 0.8], [0.05, 1.9, 0.6, 330, 329, 0.25, 0.6, 0.8]], t = [[0, 1.9, 0.3, 110, 110, 0.05, 1.8]], m = [[0, 1.8, 0.45, 784, 2.4], [0.18, 1.6, 0.3, 1175, 2.8]]},
@@ -67,6 +70,8 @@ static func recipes() -> Dictionary:
 					r[n][-1].body = gunshot(PUNCH[n])
 				elif n in ["boom", "blast"]:
 					r[n][-1].body = bang(1.0 if n == "boom" else 0.3)
+				elif n in LATCH:
+					r[n][-1].body = latch(LATCH[n])
 				elif n == "impact":
 					r[n][-1].body = chip()
 				elif n == "step":
@@ -127,6 +132,27 @@ static func bang(big: float) -> Dictionary:
 		t = [[0, 0.35 + big * 0.4, 1.2, vary(115), 33, 0.001, 9 - big * 4], [0, 0.22, 0.55, vary(280), 85, 0.001, 15]],
 		echo = [[vary(0.17), 0.2], [vary(0.36), 0.12]] if big > 0.5 else []}
 
+# Metal closing on metal: a snap, the clunk behind it, and the spring. Dry, and a second tick just after.
+static func latch(heavy: float) -> Dictionary:
+	var second := randf_range(0.014, 0.03)
+	return {rate = 44100, drive = 2.2 + heavy, loud = 0.95,
+		n = [[0, 0.005, 1.0, 15000, 7000, 2500, 0.0001, 500], [0, 0.03 + heavy * 0.03, 0.9, vary(5200 - heavy * 1800), 1300, 500, 0.0003, 120 - heavy * 45],
+			[second, 0.005, 0.6, 13000, 6000, 2200, 0.0001, 500], [second, 0.03, 0.45, vary(3600), 1100, 500, 0.0003, 130]],
+		t = [[0, 0.05 + heavy * 0.03, 0.35 + heavy * 0.5, vary(420 - heavy * 170), 120, 0.0003, 70 - heavy * 25]],
+		m = [[0, 0.09, 0.2, vary(1900 - heavy * 500), 55], [second, 0.06, 0.12, vary(3100), 80]]}
+
+# A drum spinning: ticks that slow down.
+static func ratchet() -> Dictionary:
+	var r := {rate = 44100, drive = 1.8, loud = 0.8, n = [], m = []}
+	var at := 0.0
+	var gap := 0.017
+	for i in 16:
+		r.n.append([at, 0.008, randf_range(0.6, 1.0), vary(9000), 3500, 1600, 0.0001, 380])
+		r.m.append([at, 0.02, 0.16, vary(2600), 160])
+		at += gap
+		gap *= 1.08
+	return r
+
 # A bullet into stone: one hard crack, a knock and a few dry crumbs. Over at once, because rubble that goes on sounds wet.
 static func chip() -> Dictionary:
 	var r := {rate = 44100, drive = 2.4, loud = 0.9,
@@ -172,7 +198,7 @@ static func start() -> void:
 
 static func make_all() -> void:
 	var list := recipes()
-	var first := ["gun_pistol", "step", "gore", "groan", "hit", "headshot", "head", "impact", "casing", "reload_pistol", "rip", "wave", "kill"]
+	var first := ["gun_pistol", "step", "gore", "groan", "hit", "headshot", "head", "impact", "casing", "rip", "wave", "kill"]
 	for n: String in first + list.keys().filter(func(n: String) -> bool: return n not in first):
 		for one: Dictionary in (list[n] if list[n] is Array else [list[n]]):
 			WorkerThreadPool.add_task(func() -> void: add.call_deferred(n, rebuild(one, n in ["wind", "rain"]) if one.has("shape") else make(one)))

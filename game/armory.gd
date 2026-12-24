@@ -4,7 +4,8 @@ extends RefCounted
 # parts: [material, size, middle, group, turn]. Groups move on their own (slide, mag, drum ...); "" doesn't. The muzzle is towards -z.
 # pivots: what a group turns around. grip and fore: where the right and left hand hold it.
 # reload: for each group, "gun" for the whole thing and "left" for that hand: [when 0-1, moved by, turned by] ...
-# events: [when, what]: "drop" throws the old magazine away, "shells" throws out empties, "seat" and "rack" are jolts.
+# events: [when, what, sound, pitch, louder by]: "drop" throws the old magazine away, "shells" throws out empties, "seat" and "rack" jolt
+# your hands, "" is only a sound. Every sound belongs to something you see move at that moment.
 
 const Arena := preload("res://game/arena.gd")
 const LOOKS := { # colour, how metallic, how rough
@@ -30,7 +31,7 @@ const MODELS := {
 			left = [[0, Vector3.ZERO, Vector3.ZERO], [0.2, Vector3(-0.08, -0.4, 0.2), Vector3(0.3, 0, 0)], [0.4, Vector3(-0.03, -0.34, 0.14), Vector3(0.3, 0, 0)], [0.53, Vector3(0, -0.09, 0.02), Vector3.ZERO], [0.6, Vector3(0, -0.09, 0.02), Vector3.ZERO], [0.72, Vector3(0, 0.18, 0.02), Vector3(0, 0, -0.4)], [0.8, Vector3(0, 0.18, 0.09), Vector3(0, 0, -0.4)], [0.86, Vector3(-0.05, 0.14, 0.12), Vector3(0, 0, -0.4)], [1, Vector3.ZERO, Vector3.ZERO]],
 			mag = [[0, Vector3.ZERO, Vector3.ZERO], [0.13, Vector3.ZERO, Vector3.ZERO], [0.14, Vector3(-0.03, -0.5, 0.2), Vector3.ZERO], [0.4, Vector3(-0.03, -0.26, 0.1), Vector3(0.3, 0, 0)], [0.53, Vector3.ZERO, Vector3.ZERO]],
 			slide = [[0, Vector3(0, 0, 0.06), Vector3.ZERO], [0.74, Vector3(0, 0, 0.06), Vector3.ZERO], [0.8, Vector3(0, 0, 0.085), Vector3.ZERO], [0.83, Vector3.ZERO, Vector3.ZERO]]},
-		events = [[0.13, "drop"], [0.54, "seat"], [0.83, "rack"]],
+		events = [[0.13, "drop", "mag_out", 1.1], [0.54, "seat", "mag_in", 1.1], [0.83, "rack", "rack", 1.15]],
 	},
 	sawed_off = {
 		pivots = {barrels = Vector3(0, -0.03, -0.02), hammer = Vector3(0, 0.02, 0.04)}, grip = Vector3(0, -0.085, 0.1), fore = Vector3(0, -0.055, -0.24),
@@ -49,7 +50,7 @@ const MODELS := {
 			barrels = [[0, Vector3.ZERO, Vector3.ZERO], [0.1, Vector3.ZERO, Vector3.ZERO], [0.17, Vector3.ZERO, Vector3(-1.05, 0, 0)], [0.22, Vector3.ZERO, Vector3(-0.9, 0, 0)], [0.8, Vector3.ZERO, Vector3(-0.9, 0, 0)], [0.86, Vector3.ZERO, Vector3.ZERO]],
 			mag = [[0, Vector3.ZERO, Vector3.ZERO], [0.17, Vector3(0, -0.02, 0.02), Vector3(-0.9, 0, 0)], [0.18, Vector3(-0.1, -0.5, 0.3), Vector3(-0.9, 0, 0)], [0.42, Vector3(-0.06, 0.0, 0.16), Vector3(-0.9, 0, 0)], [0.56, Vector3(0, 0.0, 0.05), Vector3(-0.9, 0, 0)], [0.62, Vector3(0, -0.03, -0.01), Vector3(-0.9, 0, 0)], [0.8, Vector3(0, -0.03, -0.01), Vector3(-0.9, 0, 0)], [0.86, Vector3.ZERO, Vector3.ZERO]],
 			left = [[0, Vector3.ZERO, Vector3.ZERO], [0.16, Vector3(0, -0.12, 0.06), Vector3(-0.6, 0, 0)], [0.28, Vector3(-0.15, -0.35, 0.3), Vector3.ZERO], [0.42, Vector3(-0.07, 0.03, 0.36), Vector3(-0.4, 0, 0)], [0.56, Vector3(-0.01, 0.03, 0.27), Vector3(-0.6, 0, 0)], [0.64, Vector3(-0.02, 0.05, 0.25), Vector3(-0.6, 0, 0)], [0.78, Vector3(-0.02, -0.13, 0.08), Vector3(-0.5, 0, 0)], [0.86, Vector3.ZERO, Vector3.ZERO]]},
-		events = [[0.16, "shells"], [0.61, "seat"], [0.86, "rack"]],
+		events = [[0.1, "seat", "clack", 1.1, -2], [0.16, "shells", "mag_out", 1.3, -4], [0.55, "", "shell_in", 1.0], [0.61, "seat", "shell_in", 0.9], [0.86, "rack", "clack", 0.8, 1]],
 	},
 	smg = {
 		grip = Vector3(0, -0.1, 0.075), fore = Vector3(0, -0.05, -0.24),
@@ -69,7 +70,7 @@ const MODELS := {
 			mag = [[0, Vector3.ZERO, Vector3.ZERO], [0.12, Vector3.ZERO, Vector3.ZERO], [0.16, Vector3(-0.02, -0.1, 0.0), Vector3(0, 0, -0.2)], [0.17, Vector3(-0.1, -0.6, 0.1), Vector3.ZERO], [0.36, Vector3(-0.06, -0.3, 0.05), Vector3(0.2, 0, 0.2)], [0.5, Vector3.ZERO, Vector3.ZERO]],
 			left = [[0, Vector3.ZERO, Vector3.ZERO], [0.11, Vector3(0, -0.13, 0.13), Vector3(0.3, 0, 0)], [0.17, Vector3(-0.16, -0.24, 0.12), Vector3(0.3, 0, -0.5)], [0.27, Vector3(-0.2, -0.6, 0.2), Vector3.ZERO], [0.36, Vector3(-0.06, -0.46, 0.18), Vector3(0.2, 0, 0)], [0.5, Vector3(0, -0.24, 0.13), Vector3(0.2, 0, 0)], [0.57, Vector3(0, -0.27, 0.13), Vector3(0.2, 0, 0)], [0.7, Vector3(0.05, 0.08, 0.17), Vector3(0, 0, -0.9)], [0.77, Vector3(0.05, 0.08, 0.27), Vector3(0, 0, -0.9)], [0.83, Vector3(-0.02, 0.05, 0.3), Vector3(0, 0, -0.6)], [1, Vector3.ZERO, Vector3.ZERO]],
 			bolt = [[0, Vector3.ZERO, Vector3.ZERO], [0.7, Vector3.ZERO, Vector3.ZERO], [0.77, Vector3(0, 0, 0.09), Vector3.ZERO], [0.8, Vector3.ZERO, Vector3.ZERO]]},
-		events = [[0.16, "drop"], [0.51, "seat"], [0.8, "rack"]],
+		events = [[0.12, "", "mag_out", 1.0], [0.16, "drop"], [0.51, "seat", "mag_in", 1.0], [0.76, "rack", "rack", 1.05]],
 	},
 	revolver = {
 		pivots = {drum = Vector3(0, -0.002, -0.045), hammer = Vector3(0, 0.01, 0.05)}, grip = Vector3(0, -0.1, 0.09), fore = Vector3(-0.004, -0.13, 0.075),
@@ -89,7 +90,7 @@ const MODELS := {
 			mag = [[0, Vector3.ZERO, Vector3.ZERO], [0.1, Vector3.ZERO, Vector3.ZERO], [0.16, Vector3(-0.085, -0.02, 0), Vector3.ZERO], [0.24, Vector3(-0.085, -0.02, 0.05), Vector3.ZERO], [0.25, Vector3(-0.1, -0.5, 0.3), Vector3.ZERO], [0.44, Vector3(-0.09, 0.02, 0.2), Vector3.ZERO], [0.54, Vector3(-0.085, -0.02, 0.09), Vector3.ZERO], [0.6, Vector3(-0.085, -0.02, 0), Vector3.ZERO], [0.82, Vector3(-0.085, -0.02, 0), Vector3.ZERO], [0.88, Vector3.ZERO, Vector3.ZERO]],
 			left = [[0, Vector3.ZERO, Vector3.ZERO], [0.14, Vector3(-0.09, 0.05, -0.1), Vector3(0, 0, 0.4)], [0.24, Vector3(-0.1, 0.09, -0.19), Vector3(0, 0, 0.4)], [0.34, Vector3(-0.2, -0.4, 0.1), Vector3.ZERO], [0.44, Vector3(-0.1, 0.09, 0.14), Vector3(-0.3, 0, 0)], [0.58, Vector3(-0.09, 0.07, -0.02), Vector3(-0.3, 0, 0)], [0.66, Vector3(-0.13, 0.03, -0.1), Vector3(0, 0, 0.6)], [0.72, Vector3(-0.13, 0.17, -0.1), Vector3(0, 0, 0.2)], [0.86, Vector3(-0.09, 0.0, 0), Vector3.ZERO], [1, Vector3.ZERO, Vector3.ZERO]],
 			hammer = [[0, Vector3.ZERO, Vector3.ZERO], [0.9, Vector3.ZERO, Vector3.ZERO], [0.95, Vector3.ZERO, Vector3(0.7, 0, 0)], [1, Vector3.ZERO, Vector3.ZERO]]},
-		events = [[0.23, "shells"], [0.59, "seat"], [0.88, "rack"]],
+		events = [[0.13, "", "clack", 1.35, -3], [0.23, "shells", "casing", 0.9, 14], [0.45, "", "shell_in", 1.2, -3], [0.59, "seat", "shell_in", 1.05], [0.66, "", "spin"], [0.88, "rack", "clack", 1.1, 1], [0.95, "", "click", 0.8]],
 	},
 	rifle = {
 		grip = Vector3(0, -0.115, 0.11), fore = Vector3(0, -0.05, -0.29),
@@ -109,7 +110,7 @@ const MODELS := {
 			mag = [[0, Vector3.ZERO, Vector3.ZERO], [0.28, Vector3.ZERO, Vector3.ZERO], [0.29, Vector3(-0.05, -0.4, -0.1), Vector3.ZERO], [0.38, Vector3(-0.03, -0.2, -0.06), Vector3(-0.4, 0, 0)], [0.46, Vector3(0, -0.03, -0.03), Vector3(-0.3, 0, 0)], [0.52, Vector3.ZERO, Vector3.ZERO]],
 			left = [[0, Vector3.ZERO, Vector3.ZERO], [0.14, Vector3(-0.12, -0.5, 0.2), Vector3.ZERO], [0.22, Vector3(-0.04, -0.3, 0.05), Vector3(0.2, 0, 0)], [0.29, Vector3(0.0, -0.13, 0.2), Vector3(0.2, 0, 0)], [0.38, Vector3(-0.03, -0.32, 0.14), Vector3(0.2, 0, 0)], [0.52, Vector3(0, -0.14, 0.2), Vector3(0.2, 0, 0)], [0.58, Vector3(0, -0.15, 0.2), Vector3(0.2, 0, 0)], [0.7, Vector3(0.04, 0.12, 0.32), Vector3(0, 0, -1.2)], [0.78, Vector3(0.04, 0.12, 0.42), Vector3(0, 0, -1.2)], [0.84, Vector3(0, 0.12, 0.42), Vector3(0, 0, -0.8)], [1, Vector3.ZERO, Vector3.ZERO]],
 			bolt = [[0, Vector3.ZERO, Vector3.ZERO], [0.7, Vector3.ZERO, Vector3.ZERO], [0.78, Vector3(0, 0, 0.085), Vector3.ZERO], [0.81, Vector3.ZERO, Vector3.ZERO]]},
-		events = [[0.285, "drop"], [0.52, "seat"], [0.81, "rack"]],
+		events = [[0.285, "drop", "mag_out", 0.85, 1], [0.52, "seat", "mag_in", 0.85, 1], [0.76, "rack", "rack", 0.85, 1]],
 	},
 	nail_gun = {
 		pivots = {drum = Vector3(0, -0.105, -0.15)}, grip = Vector3(0, -0.11, 0.1), fore = Vector3(0, -0.03, -0.32),
@@ -124,7 +125,7 @@ const MODELS := {
 			gun = [[0, Vector3.ZERO, Vector3.ZERO], [0.12, Vector3(-0.06, 0.06, 0.04), Vector3(0.45, 0.3, -0.7)], [0.25, Vector3(-0.06, 0.08, 0.04), Vector3(0.5, 0.3, -0.5)], [0.46, Vector3(-0.06, 0.05, 0.04), Vector3(0.4, 0.3, -0.7)], [0.56, Vector3(-0.06, 0.1, 0.03), Vector3(0.55, 0.3, -0.65)], [0.7, Vector3(-0.05, 0.05, 0.04), Vector3(0.35, 0.3, -0.4)], [0.82, Vector3(0, 0.07, 0.02), Vector3(0.5, 0, 0.1)], [1, Vector3.ZERO, Vector3.ZERO]],
 			drum = [[0, Vector3.ZERO, Vector3.ZERO], [0.1, Vector3.ZERO, Vector3.ZERO], [0.21, Vector3(0, -0.02, 0), Vector3(-1.57, 0, 0)], [0.22, Vector3(-0.1, -0.6, 0.1), Vector3.ZERO], [0.42, Vector3(-0.04, -0.22, 0.03), Vector3(1.57, 0, 0)], [0.55, Vector3(0, -0.02, 0), Vector3(1.57, 0, 0)], [0.7, Vector3.ZERO, Vector3.ZERO]],
 			left = [[0, Vector3.ZERO, Vector3.ZERO], [0.1, Vector3(0, -0.12, 0.17), Vector3.ZERO], [0.21, Vector3(0, -0.14, 0.17), Vector3(0.6, 0, 0.6)], [0.31, Vector3(-0.2, -0.6, 0.3), Vector3.ZERO], [0.42, Vector3(-0.04, -0.36, 0.2), Vector3(0.3, 0, 0)], [0.55, Vector3(0, -0.15, 0.17), Vector3(0.6, 0, 0.5)], [0.7, Vector3(0, -0.13, 0.17), Vector3(-0.2, 0, -0.3)], [0.82, Vector3(-0.05, -0.1, 0.05), Vector3.ZERO], [1, Vector3.ZERO, Vector3.ZERO]]},
-		events = [[0.21, "drop"], [0.56, "seat"], [0.7, "rack"]],
+		events = [[0.12, "", "spin", 1.2, -2], [0.21, "drop", "mag_out", 0.8], [0.56, "seat", "mag_in", 0.8], [0.62, "", "spin", 1.1, -2], [0.7, "rack", "clack", 0.85]],
 	},
 	minigun = {
 		pivots = {barrels = Vector3(0, -0.01, -0.3)}, grip = Vector3(0, -0.13, 0.17), fore = Vector3(-0.02, 0.085, -0.02),
@@ -143,7 +144,7 @@ const MODELS := {
 			belt = [[0, Vector3(0, -5, 0), Vector3.ZERO], [0.52, Vector3(0, -5, 0), Vector3.ZERO], [0.521, Vector3(0.05, -0.04, 0), Vector3(0, 0, -0.5)], [0.65, Vector3.ZERO, Vector3.ZERO]],
 			barrels = [[0, Vector3.ZERO, Vector3.ZERO], [0.7, Vector3.ZERO, Vector3.ZERO], [1, Vector3.ZERO, Vector3(0, 0, 25.13)]],
 			left = [[0, Vector3.ZERO, Vector3.ZERO], [0.12, Vector3(0.12, -0.05, 0.08), Vector3(0, 0, -0.6)], [0.2, Vector3(0.3, -0.2, 0.08), Vector3(0, 0, -1.0)], [0.28, Vector3(0.2, -0.7, 0.1), Vector3.ZERO], [0.46, Vector3(0.17, -0.25, 0.08), Vector3(0, 0, -0.5)], [0.54, Vector3(0.15, -0.03, 0.08), Vector3(0, 0, -0.9)], [0.65, Vector3(0.09, -0.04, 0.08), Vector3(0, 0, -0.9)], [0.74, Vector3(0.05, 0.0, 0.1), Vector3.ZERO], [0.85, Vector3.ZERO, Vector3.ZERO]]},
-		events = [[0.19, "drop"], [0.46, "seat"], [0.66, "rack"]],
+		events = [[0.12, "", "clack", 0.7], [0.19, "drop", "mag_out", 0.6, 2], [0.46, "seat", "mag_in", 0.55, 3], [0.6, "", "shell_in", 0.8], [0.66, "rack", "clack", 0.7, 1], [0.74, "", "spin", 0.7, 2], [0.86, "", "spin", 1.1, 2]],
 	},
 	tesla = {
 		pivots = {orb = Vector3(0, 0, -0.5)}, grip = Vector3(0, -0.12, 0.13), fore = Vector3(0, -0.045, -0.12),
@@ -158,7 +159,7 @@ const MODELS := {
 			mag = [[0, Vector3.ZERO, Vector3.ZERO], [0.14, Vector3.ZERO, Vector3.ZERO], [0.21, Vector3(-0.09, 0.0, 0), Vector3.ZERO], [0.22, Vector3(-0.2, -0.6, 0.1), Vector3.ZERO], [0.44, Vector3(-0.14, -0.05, 0.06), Vector3(0, 0.5, 0)], [0.56, Vector3.ZERO, Vector3.ZERO]],
 			orb = [[0, Vector3.ZERO, Vector3.ZERO], [0.6, Vector3.ZERO, Vector3.ZERO], [1, Vector3.ZERO, Vector3(0, 12.57, 0)]],
 			left = [[0, Vector3.ZERO, Vector3.ZERO], [0.14, Vector3(-0.08, 0.06, 0.14), Vector3(0, 0, -0.8)], [0.22, Vector3(-0.2, 0.06, 0.14), Vector3(0, 0, -1.0)], [0.33, Vector3(-0.3, -0.5, 0.3), Vector3.ZERO], [0.44, Vector3(-0.22, 0.02, 0.2), Vector3(0, 0, -0.8)], [0.57, Vector3(-0.08, 0.06, 0.14), Vector3(0, 0, -0.8)], [0.66, Vector3(-0.1, 0.05, 0.12), Vector3(0, 0, -0.6)], [0.85, Vector3.ZERO, Vector3.ZERO]]},
-		events = [[0.21, "drop"], [0.56, "seat"], [0.7, "rack"]],
+		events = [[0.14, "", "clack", 1.3, -3], [0.21, "drop", "mag_out", 1.2], [0.56, "seat", "mag_in", 1.2], [0.7, "rack", "gun_tesla", 1.6, -9]],
 	},
 	gravity = {
 		pivots = {core = Vector3(0, 0, -0.22), prong0 = Vector3(-0.06, 0.035, -0.08), prong1 = Vector3(0.06, 0.035, -0.08), prong2 = Vector3(0, -0.065, -0.08)}, grip = Vector3(0, -0.13, 0.13), fore = Vector3(0, -0.075, -0.02),
@@ -176,7 +177,7 @@ const MODELS := {
 			prong2 = [[0, Vector3.ZERO, Vector3.ZERO], [0.18, Vector3.ZERO, Vector3(-0.6, 0, 0)], [0.56, Vector3.ZERO, Vector3(-0.65, 0, 0)], [0.64, Vector3.ZERO, Vector3(0.12, 0, 0)], [0.72, Vector3.ZERO, Vector3.ZERO]],
 			core = [[0, Vector3.ZERO, Vector3.ZERO], [0.1, Vector3(0, 0, 0.12), Vector3(2, 1, 0)], [0.28, Vector3(-0.2, -0.5, -0.1), Vector3.ZERO], [0.45, Vector3(-0.08, -0.04, -0.2), Vector3(1, 2, 0)], [0.56, Vector3.ZERO, Vector3(3, 4, 0)], [1, Vector3.ZERO, Vector3(6.28, 12.57, 0)]],
 			left = [[0, Vector3.ZERO, Vector3.ZERO], [0.2, Vector3(-0.2, -0.45, 0), Vector3.ZERO], [0.3, Vector3(-0.2, -0.4, -0.2), Vector3.ZERO], [0.45, Vector3(-0.08, -0.02, -0.4), Vector3(0, 0.3, 0)], [0.56, Vector3(-0.02, 0.01, -0.22), Vector3(0, 0.3, 0)], [0.62, Vector3(-0.14, -0.08, -0.3), Vector3.ZERO], [0.85, Vector3.ZERO, Vector3.ZERO]]},
-		events = [[0.57, "seat"], [0.65, "rack"]],
+		events = [[0.1, "", "clack", 0.7, -2], [0.45, "", "orb", 0.6, -4], [0.57, "seat", "mag_in", 0.7], [0.65, "rack", "clack", 0.65, 1]],
 	},
 	scythe = {
 		grip = Vector3(0, 0, 0.32), fore = Vector3(0, 0, -0.12),
@@ -202,7 +203,7 @@ const MODELS := {
 			gun = [[0, Vector3.ZERO, Vector3.ZERO], [0.12, Vector3(-0.05, 0.05, 0.05), Vector3(0.3, 0.3, -0.6)], [0.3, Vector3(-0.05, 0.05, 0.05), Vector3(0.4, 0.3, -0.7)], [0.5, Vector3(-0.05, 0.03, 0.05), Vector3(0.3, 0.3, -0.6)], [0.75, Vector3(-0.05, 0.05, 0.04), Vector3(0.35, 0.3, -0.5)], [0.85, Vector3(0.0, 0.05, 0.02), Vector3(0.35, 0.0, 0.15)], [1, Vector3.ZERO, Vector3.ZERO]],
 			mag = [[0, Vector3.ZERO, Vector3.ZERO], [0.1, Vector3.ZERO, Vector3.ZERO], [0.26, Vector3(0, 0, -0.07), Vector3(0, 0, 4.7)], [0.27, Vector3(-0.1, -0.6, -0.1), Vector3.ZERO], [0.44, Vector3(-0.03, -0.12, -0.14), Vector3(0, 0, -4.7)], [0.54, Vector3(0, 0, -0.07), Vector3(0, 0, -4.7)], [0.74, Vector3.ZERO, Vector3.ZERO]],
 			left = [[0, Vector3.ZERO, Vector3.ZERO], [0.1, Vector3(0, -0.08, 0.13), Vector3.ZERO], [0.17, Vector3(0, -0.08, 0.1), Vector3(0, 0, 0.9)], [0.21, Vector3(0, -0.08, 0.08), Vector3(0, 0, -0.5)], [0.27, Vector3(0, -0.09, 0.06), Vector3(0, 0, 0.8)], [0.36, Vector3(-0.2, -0.5, 0.2), Vector3.ZERO], [0.44, Vector3(-0.03, -0.24, 0.02), Vector3.ZERO], [0.54, Vector3(0, -0.09, 0.06), Vector3(0, 0, -0.6)], [0.62, Vector3(0, -0.08, 0.09), Vector3(0, 0, 0.8)], [0.65, Vector3(0, -0.08, 0.1), Vector3(0, 0, -0.5)], [0.74, Vector3(0, -0.08, 0.13), Vector3(0, 0, 0.8)], [0.88, Vector3.ZERO, Vector3.ZERO]]},
-		events = [[0.265, "drop"], [0.55, "seat"], [0.75, "rack"]],
+		events = [[0.11, "", "spin", 0.9, -2], [0.2, "", "spin", 1.0, -2], [0.265, "drop", "freeze", 1.5, -9], [0.55, "seat", "mag_in", 0.9], [0.6, "", "spin", 1.0, -2], [0.75, "rack", "clack", 0.95]],
 	},
 }
 
