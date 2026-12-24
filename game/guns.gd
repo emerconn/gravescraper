@@ -23,7 +23,7 @@ const ALL := {
 	sawed_off = {
 		name = "SAWED-OFF", floor = 2, price = 500, damage = 24, pellets = 10, spread = 0.08, delay = 0.3, mag = 2, reserve = 48, reload = 1.2, knock = 15.0, glow = "ff9a40",
 		sound = [[180, 40, 0.28, 0.5, 0.9]], muzzle = -0.5,
-		parts = [["m", Vector3(0.05, 0.05, 0.5), Vector3(-0.028, 0.02, -0.25)], ["m", Vector3(0.05, 0.05, 0.5), Vector3(0.028, 0.02, -0.25)], ["w", Vector3(0.09, 0.07, 0.2), Vector3(0, -0.03, -0.2)], ["w", Vector3(0.06, 0.12, 0.24), Vector3(0, -0.06, 0.1)], ["g", Vector3(0.11, 0.015, 0.03), Vector3(0, 0.05, -0.47)]],
+		parts = [["m", Vector3(0.05, 0.05, 0.5), Vector3(-0.028, 0.02, -0.25)], ["m", Vector3(0.05, 0.05, 0.5), Vector3(0.028, 0.02, -0.25)], ["w", Vector3(0.09, 0.07, 0.2), Vector3(0, -0.03, -0.2)], ["w", Vector3(0.06, 0.12, 0.24), Vector3(0, -0.06, 0.1)], ["g", Vector3(0.12, 0.015, 0.03), Vector3(0, 0.05, -0.47)]],
 		pap = {name = "EVICTION NOTICE", damage = 50, pellets = 14, mag = 4, reserve = 80, knock = 24.0, shove = 4.0},
 	},
 	smg = {
@@ -53,7 +53,7 @@ const ALL := {
 	minigun = {
 		name = "MINIGUN", floor = 8, price = 3000, damage = 45, spread = 0.03, delay = 0.045, auto = true, mag = 150, reserve = 600, reload = 3.0, walk = 0.45, glow = "ff5a4a",
 		sound = [[240, 70, 0.06, 0.26, 0.8]], muzzle = -0.7,
-		parts = [["m", Vector3(0.16, 0.16, 0.3), Vector3(0, -0.02, 0.05)], ["m", Vector3(0.035, 0.035, 0.55), Vector3(-0.04, 0.02, -0.38)], ["m", Vector3(0.035, 0.035, 0.55), Vector3(0.04, 0.02, -0.38)], ["m", Vector3(0.035, 0.035, 0.55), Vector3(0, -0.055, -0.38)], ["m", Vector3(0.13, 0.12, 0.03), Vector3(0, 0, -0.55)], ["g", Vector3(0.165, 0.02, 0.2), Vector3(0, 0.05, 0.05)]],
+		parts = [["m", Vector3(0.16, 0.16, 0.3), Vector3(0, -0.02, 0.05)], ["m", Vector3(0.035, 0.035, 0.55), Vector3(-0.04, 0.02, -0.38)], ["m", Vector3(0.035, 0.035, 0.55), Vector3(0.04, 0.02, -0.38)], ["m", Vector3(0.035, 0.035, 0.55), Vector3(0, -0.055, -0.38)], ["m", Vector3(0.13, 0.12, 0.03), Vector3(0, 0, -0.55)], ["g", Vector3(0.17, 0.02, 0.2), Vector3(0, 0.06, 0.05)]],
 		pap = {name = "GRAVEDIGGER", damage = 80, mag = 999, reserve = 0, heat = 0.011},
 	},
 	# Wonder weapons: mystery box only.

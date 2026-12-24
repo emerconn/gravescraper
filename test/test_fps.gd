@@ -151,6 +151,24 @@ func clear(a) -> void:
 		e.free()
 	a.alive = 1 # so the floor never counts as cleared
 
+# Pairs of parts with faces in the same place, which flicker as you move.
+func flickers(parts: Array) -> Array:
+	var bad := []
+	for i in parts.size():
+		for j in i:
+			var a := AABB(parts[i][2] - parts[i][1] / 2, parts[i][1])
+			var b := AABB(parts[j][2] - parts[j][1] / 2, parts[j][1])
+			if parts[i][0] == parts[j][0]:
+				continue # same material, so it can't be seen
+			for axis in 3:
+				var u := (axis + 1) % 3
+				var v := (axis + 2) % 3
+				var overlap: bool = minf(a.end[u], b.end[u]) - maxf(a.position[u], b.position[u]) > 0.001 \
+					and minf(a.end[v], b.end[v]) - maxf(a.position[v], b.position[v]) > 0.001
+				if overlap and (absf(a.end[axis] - b.end[axis]) < 0.002 or absf(a.position[axis] - b.position[axis]) < 0.002):
+					bad.append([j, i, "xyz"[axis]])
+	return bad
+
 func guns() -> void:
 	var a: Node3D = await new_game()
 	var p = a.player
@@ -164,6 +182,13 @@ func guns() -> void:
 		if thing is StaticBody3D and thing.position.y > 0.3 and Rect2(3, 3, 30, 26).has_point(Vector2(thing.position.x, thing.position.z)):
 			thing.free()
 	await frames(3)
+
+	var flicker := {}
+	for id in a.Guns.ALL:
+		var bad := flickers(a.Guns.ALL[id].parts)
+		if bad:
+			flicker[id] = bad
+	check(flicker.is_empty(), "no gun has flickering surfaces %s" % flicker)
 
 	for id in a.Guns.ALL:
 		var before := 0
