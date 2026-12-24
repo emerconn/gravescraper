@@ -227,6 +227,75 @@ func click() -> void:
 	Input.action_release("shoot")
 
 # A zombie standing still, on open ground in front of the player.
+# Puts you somewhere with nothing going on.
+func stand_at(a, p, at: Vector3) -> void:
+	clear(a)
+	p.position = at
+	p.velocity = Vector3.ZERO
+	p.rotation.y = PI
+	p.camera.rotation = Vector3.ZERO
+	p.health = 100
+	p.safe = 0
+	p.dodged = 9.0
+	p.god = false
+
+func brute(a, p) -> void:
+	stand_at(a, p, Vector3(18, 0, 3))
+	var b = dummy(a, Vector3(18, 0, 12), "brute")
+	b.hurt(100)
+	var body_shot: int = 100000 - b.health
+	b.hurt(100, true)
+	check(body_shot < 70 and 100000 - b.health - body_shot == 100, "a brute shrugs off body shots, not headshots (%d of 100)" % body_shot)
+	b.launch(Vector3.BACK, 15)
+	check(b.parts.is_empty(), "a shotgun doesn't throw it")
+	b.launch(Vector3.BACK, 30)
+	check(not b.parts.is_empty(), "the gravity gun does")
+	for dodges in [false, true]:
+		stand_at(a, p, Vector3(18, 0, 3))
+		b = dummy(a, Vector3(18, 0, 4.6), "brute")
+		b.sees = true
+		b.think = 9.0
+		b.attack = 0.0
+		b.rotation.y = 0
+		await frames(38)
+		check(p.health == 100 and p.position.z > 2.9, "it takes its time to hit")
+		p.dodged = 0.0 if dodges else 9.0
+		await frames(14)
+		if dodges:
+			check(p.health == 100, "you can dodge it")
+		else:
+			check(p.health < 80 and p.position.z < 2.6, "and it sends you flying (%d health, %.1f m)" % [p.health, 3 - p.position.z])
+	stand_at(a, p, Vector3(18, 0, 3))
+	b = dummy(a, Vector3(18, 0, 14), "brute")
+	b.speed = 1.35
+	await frames(60)
+	var slowly: float = 14 - b.position.z
+	b.health = 30000
+	await frames(75)
+	var from_here: float = b.position.z
+	await frames(60)
+	check(b.rage > 0 and from_here - b.position.z > slowly * 1.8, "badly hurt, it charges (%.1f m a second, then %.1f)" % [slowly, from_here - b.position.z])
+	clear(a)
+	var was_wave: int = a.wave
+	for n: int in [3, 6, 12]:
+		a.wave = n - 1
+		a.start_wave()
+		var due := {}
+		for kind in a.RARE:
+			due[kind] = a.rare.count(kind)
+		while a.to_spawn > 0:
+			a.boss_due = false
+			a.spawn_enemy()
+			a.to_spawn -= 1
+		var came := {}
+		for e in get_nodes_in_group("enemies"):
+			came[e.kind] = came.get(e.kind, 0) + 1
+		check(due.keys().all(func(kind): return came.get(kind, 0) == due[kind]) and (due.brute > 0) == (n >= 6), "floor %d brings every rare zombie it should %s" % [n, due])
+		clear(a)
+	a.wave = was_wave
+	a.boss_due = false
+	stand_at(a, p, Vector3(18, 0, 3))
+
 func parasite(a, p) -> void:
 	var parasites := func() -> Array: return get_nodes_in_group("enemies").filter(func(e): return e.kind == "leech")
 	clear(a)
@@ -905,6 +974,7 @@ func guns() -> void:
 	vents.free()
 
 	await parasite(a, p)
+	await brute(a, p)
 
 	# Spitters show what they're doing
 	clear(a)

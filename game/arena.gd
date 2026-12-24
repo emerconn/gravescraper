@@ -41,6 +41,9 @@ const BODIES := 12 # most dead ones lying around
 const GIBS := 45 # most loose body parts
 const GIB_TIME := 10.0
 const LEGLESS := 0.08 # zombies that crawl from the start
+const RARE := { # from this floor on there is one of these, and one more every so many floors
+	brute = {floor = 6, every = 3, most = 4},
+}
 const SPLATS := 500 # most blood stains from fighting; the oldest go first
 const BLOOD := Color("a00a0a")
 const TILE := 8 # cells; decoration is drawn in squares this big
@@ -109,6 +112,7 @@ var picks := 0 # coffins you may still take
 var deals := 0 # how often this floor's were dealt
 var to_spawn := 0
 var alive := 0
+var rare: Array[String] = [] # still to come on this floor
 var timer := 2.0 # until the next spawn or wave
 var over := false
 var over_time := 0.0
@@ -966,6 +970,11 @@ func start_wave() -> void:
 	boss_due = wave % BOSS_EVERY == 0
 	city.turn_to(Floors.weather(tower_seed, wave))
 	drop_due = not boss_due # the boss brings its own
+	rare.clear()
+	for kind: String in RARE:
+		for i in clampi((wave - RARE[kind].floor) / RARE[kind].every + 1, 0, RARE[kind].most) if wave >= RARE[kind].floor else 0:
+			rare.append(kind)
+	rare.shuffle()
 	Floors.generate(tower_seed, wave + 1) # now, so it's ready when it's needed
 	hud.announce("FLOOR %d\n%s" % [wave, Floors.theme(tower_seed, wave).boss if boss_due else Floors.theme(tower_seed, wave).name])
 	play("roar" if boss_due else "wave")
@@ -1118,6 +1127,8 @@ func spawn_enemy(kind := "") -> void:
 	var spitters := minf(0.1 + wave * 0.03, 0.35) if wave > 2 else 0.0
 	var runners := minf(0.2 + wave * 0.03, 0.45) if wave > 1 else 0.0
 	var hosts := minf(0.05 + wave * 0.01, 0.14) if wave > 3 else 0.0
+	if kind == "" and not boss_due and randf() < float(rare.size()) / maxi(to_spawn, 1): # spread over the whole floor, and none left out
+		kind = rare.pop_back()
 	if kind:
 		e.kind = kind
 		if kind == "boss":

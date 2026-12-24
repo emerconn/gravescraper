@@ -17,8 +17,11 @@ const SHAPES := { # size, and how many blocks
 	hand = [Vector3(0.17, 0.44, 0.17), Vector3i(3, 7, 3)], # with the forearm
 }
 const CHESTS := {runner = [Vector3(0.5, 0.5, 0.28), Vector3i(7, 7, 4)], spitter = [Vector3(0.66, 0.5, 0.46), Vector3i(8, 7, 6)], host = [Vector3(0.7, 0.52, 0.5), Vector3i(9, 7, 6)]}
-const SKINS := {walker = "7a9462", runner = "a39a7c", spitter = "93b548", host = "9a8f98", boss = "8a5252"}
-const SHIRTS := {walker = ["3f4a68", "5c5346", "6e6a60", "2f4a3c"], runner = ["6e2626", "7a4a22", "38383e", "8a8478"], spitter = ["55552f", "4a3a52", "3a4a4a", "5c4a30"], host = ["4c4450", "5a4640", "3c464c", "50503e"], boss = ["1a1418"]}
+# Kinds with a build of their own.
+const BUILDS := {brute = {chest = [Vector3(0.92, 0.62, 0.54), Vector3i(11, 7, 7)], head = [Vector3(0.3, 0.32, 0.31), Vector3i(7, 7, 7)], hips = [Vector3(0.54, 0.26, 0.38), Vector3i(6, 3, 4)],
+	thigh = [Vector3(0.27, 0.38, 0.29), Vector3i(4, 5, 4)], shin = [Vector3(0.23, 0.35, 0.37), Vector3i(3, 6, 5)], arm = [Vector3(0.31, 0.4, 0.32), Vector3i(4, 5, 4)], hand = [Vector3(0.29, 0.52, 0.3), Vector3i(4, 7, 4)]}}
+const SKINS := {walker = "7a9462", runner = "a39a7c", spitter = "93b548", host = "9a8f98", brute = "6d8a58", boss = "8a5252"}
+const SHIRTS := {walker = ["3f4a68", "5c5346", "6e6a60", "2f4a3c"], runner = ["6e2626", "7a4a22", "38383e", "8a8478"], spitter = ["55552f", "4a3a52", "3a4a4a", "5c4a30"], host = ["4c4450", "5a4640", "3c464c", "50503e"], brute = ["33302c", "4a2c22", "2c3440", "3c3a2a"], boss = ["1a1418"]}
 const TROUSERS := ["26282e", "3a3226", "2a3040", "1f1e1c"]
 const HAIR := ["1c1612", "4a3420", "6a665e", "2a2220"]
 
@@ -37,6 +40,8 @@ static func brood() -> Node3D:
 	return root
 
 static func shape(kind: String, part: String) -> Array:
+	if kind in BUILDS:
+		return BUILDS[kind][part]
 	return CHESTS[kind] if part == "chest" and kind in CHESTS else SHAPES[part]
 
 static func model(kind: String, look: int, part: String) -> Dictionary:
@@ -111,6 +116,17 @@ static func chest(c: Vector3i, d: Vector3i, s: Dictionary, rng: RandomNumberGene
 	var end := c.z == 0 or c.z == d.z - 1
 	if side and end or c.y < 2 and side and s.kind not in ["spitter", "host"] or c.y == 6 and end and side:
 		return null
+	if s.kind == "brute": # muscle, with what's left of a shirt over one shoulder
+		var from_middle := absf(c.x - 5)
+		if c.y < 2 and from_middle > 3.5 or c.y == 2 and from_middle > 4.5 or c.y == 6 and c.z == 0 and from_middle > 3:
+			return null # narrow at the waist
+		if (Vector3(c) - s.stain).length() < 1.9:
+			return Color("4a0b0b")
+		if s.side == 0 and c.x + c.y * 0.6 + rng.randf() < (5.2 if s.ribs else 3.4) or c.y == 0 and rng.randf() < 0.6:
+			return s.shirt
+		if c.z == 0 and (c.x == 5 and c.y < 6 or c.y in [1, 3] and from_middle < 3 or c.y == 4 and from_middle < 4): # chest and belly
+			return s.skin * 0.62
+		return Color("6a1a16") if rng.randf() < 0.05 else s.skin * (1.12 if c.z == 0 and c.y == 5 else 0.95)
 	if s.kind == "boss" and c.y > 4 and (c.x < 2 or c.x > d.x - 3): # iron shoulders
 		return Color("4a4a52")
 	if s.kind == "host" and c.z < 2 and c.y < 6 and absf(c.x - 4.5) < 3.4 - absf(c.y - 3) * 0.6: # torn open from inside
@@ -147,9 +163,15 @@ static func shin(c: Vector3i, _d: Vector3i, s: Dictionary, rng: RandomNumberGene
 	return Color("6a1010") if rng.randf() < 0.18 else s.skin
 
 static func arm(c: Vector3i, _d: Vector3i, s: Dictionary, rng: RandomNumberGenerator) -> Variant:
+	if s.kind == "brute": # bare, and thick with veins
+		return Color("3c5638") if (c.x + c.y * 2 + c.z) % 7 == 0 else s.skin * (1.1 if c.y in [2, 3] else 0.92)
 	return s.shirt if c.y >= s.sleeves else Color("6a1010") if rng.randf() < 0.12 else s.skin
 
 static func hand(c: Vector3i, _d: Vector3i, s: Dictionary, rng: RandomNumberGenerator) -> Variant:
+	if s.kind == "brute": # fists like hammers
+		if c.y > 2 and (c.x == 0 or c.x == 3) and (c.z == 0 or c.z == 3) or c.y == 2 and (c.x in [0, 3] or c.z in [0, 3]):
+			return null
+		return Color("7a1414") if c.y < 2 and rng.randf() < 0.35 else s.skin * (0.72 if c.y == 1 and c.z == 0 and c.x % 2 else 1.0) if c.y < 2 or (c.x + c.y * 2) % 6 else Color("3c5638")
 	if c.y == 0: # claws
 		return Color("2a2018") if c.x != 1 and c.z == 0 or c.x == 1 and c.z == 1 else null
 	if c.y == 1: # fingers

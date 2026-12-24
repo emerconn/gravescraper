@@ -4,6 +4,7 @@ extends CharacterBody3D
 # Grabbed, thrown and dead ones go limp: their body parts become a ragdoll until they get back up.
 # Shots take chunks out of them (gore.gd). Losing a leg makes them crawl.
 # Hosts carry a parasite (leech.gd), which gets out when they die. Blow them up or shatter them and it dies with them.
+# Brutes are huge and slow. Shots to the body hardly bother them, and once badly hurt or short of an arm they're furious.
 # Bosses are big, charge at you, and shrug off anything that would throw or freeze them.
 
 const Arena := preload("res://game/arena.gd")
@@ -24,6 +25,7 @@ const KINDS := {
 	runner = {health = 40, speed = 4.0, points = 120},
 	spitter = {health = 60, speed = 1.7, points = 150},
 	host = {health = 110, speed = 1.5, points = 130},
+	brute = {health = 420, speed = 1.35, points = 400},
 	boss = {health = 3000, speed = 1.7, points = 1500},
 }
 const HEAD_Y := 1.25
@@ -32,6 +34,7 @@ const SHOOT_RANGE := 16.0
 const RISE := 2.6 # seconds to climb out of the grave
 const DEPTH := 2.0
 const BOSS_SIZE := 1.6
+const BRUTE := {size = 1.32, wind_up = 0.72, tough = 0.55, rage = 0.4, fast = 2.5} # tough: share of a body shot it feels. rage: share of health left when it loses its temper
 const CHARGE_EVERY := 6.0
 const FREEZE_TIME := 5.0
 const HELD_TIME := 4.0
@@ -46,7 +49,7 @@ const SPIT := 6.5 # how fast acid flies: slow enough to see coming and step asid
 const CAST := {gone = 0.8, over = 1.35} # seconds a spitter needs: when it leaves its mouth or hand, and when it's done
 const THROWS := 0.3 # how often it throws a piece of itself instead
 const WIND_UP := 0.38 # seconds a zombie draws back before it strikes
-const STRIKE := 0.95 # the whole blow
+const STRIKE := 0.57 # and what comes after it
 const DEATHS := {knees = 0.75, back = 0.55, spin = 0.45, headless = 1.3} # how long each lasts before it drops
 const TOPPLE := 1.25 # seconds from losing a leg to crawling
 const PULL := 0.54 # share of a crawler's stroke that the hand is on the ground
@@ -105,6 +108,9 @@ var casting := -1.0 # seconds since it began to spit or throw
 var throwing := -1 # which arm it throws with, or -1 to spit
 var lump: MeshInstance3D # what it tore out
 var strike := 9.0 # seconds since it began a blow
+var wind_up := WIND_UP
+var eyes: Array[MeshInstance3D] = []
+var rage := 0.0 # above 0 it has lost its temper; seconds since
 var blow := 0 # with the left hand, the right, or both
 var toppling := 0.0 # seconds left of falling over
 var lame_side := 1.0 # the side it falls to
@@ -133,7 +139,7 @@ var throat := 1.0
 func _ready() -> void:
 	add_to_group("enemies")
 	var stats: Dictionary = KINDS[kind]
-	throat = {"walker": 0.88, "runner": 1.08, "spitter": 1.2, "host": 0.76, "boss": 0.64}[kind] * randf_range(0.94, 1.06)
+	throat = {"walker": 0.88, "runner": 1.08, "spitter": 1.2, "host": 0.76, "brute": 0.6, "boss": 0.64}[kind] * randf_range(0.94, 1.06)
 	max_health = int(stats.health * toughness(arena.wave))
 	health = max_health
 	points = stats.points
@@ -141,6 +147,12 @@ func _ready() -> void:
 	if kind == "boss":
 		size = BOSS_SIZE
 		damage = 35
+	elif kind == "brute":
+		size = BRUTE.size
+		wind_up = BRUTE.wind_up
+		damage = damage * 9 / 5
+		carry = 3
+		lame = -1
 	body.scale = Vector3.ONE * size
 	speed = stats.speed + minf(arena.wave * 0.07, 1.1)
 	ground = position.y
@@ -159,17 +171,20 @@ func _ready() -> void:
 	skin.emission_energy_multiplier = 0
 	add_child(body)
 	pieces.resize(11)
-	var wide: float = Bodies.shape(kind, "chest")[0].x / 2 + 0.07
+	var chest: Vector3 = Bodies.shape(kind, "chest")[0]
+	var skull: float = Bodies.shape(kind, "head")[0].x / 0.4
+	var wide := chest.x / 2 + (0.07 if kind != "brute" else 0.1)
+	var stance := 0.125 if kind != "brute" else 0.16
 	var pelvis := part(HIPS, "hips", body, Vector3(0, 0.69, 0), Vector3.ZERO, Vector3(0, 0.12, 0), 12, 0.35)
-	var spine := part(0, "chest", pelvis, Vector3(0, 0.1, 0), Vector3(0, 0.24, 0), Vector3(0, -0.24, 0), 22, 0)
-	var neck := part(1, "head", spine, Vector3(0, 0.5, -0.03), Vector3(0, 0.19, -0.03), Vector3(0, -0.2, 0), 5, 0.6)
-	var eyes := Arena.glow(Color("ffd23a") if kind != "boss" else Color("ff3a2a"), 3)
+	var spine := part(0, "chest", pelvis, Vector3(0, 0.1, 0), Vector3(0, chest.y / 2 - 0.01, 0), Vector3(0, 0.01 - chest.y / 2, 0), 22, 0)
+	var neck := part(1, "head", spine, Vector3(0, chest.y, -0.03 - (chest.z - 0.34) * 0.4), Vector3(0, 0.19 * skull, -0.03), Vector3(0, -0.2 * skull, 0), 5, 0.6)
+	var shine := Arena.glow(Color("ffd23a") if kind != "boss" else Color("ff3a2a"), 3)
 	for i in 2:
 		var side := i * 2 - 1.0
-		detail(neck.get_child(0), Vector3(0.075, 0.05, 0.03), eyes, Vector3(side * 0.088, 0.06, -0.197)) # in front of the sockets, or they flicker
-		var thigh := part(2 + i * 2, "thigh%d" % i, pelvis, Vector3(side * 0.125, -0.05, 0), Vector3(0, -0.15, 0), Vector3(0, 0.15, 0), 6, 1.0)
+		eyes.append(detail(neck.get_child(0), Vector3(0.075, 0.05, 0.03) * skull, shine, Vector3(side * 0.088, 0.06, -0.197) * skull)) # in front of the sockets, or they flicker
+		var thigh := part(2 + i * 2, "thigh%d" % i, pelvis, Vector3(side * stance, -0.05, 0), Vector3(0, -0.15, 0), Vector3(0, 0.15, 0), 6, 1.0)
 		part(7 + i * 2, "shin%d" % i, thigh, Vector3(0, -THIGH, 0), Vector3(0, -0.15, -0.064), Vector3(0, 0.15, 0.064), 4, 0.9)
-		var arm := part(3 + i * 2, "arm%d" % i, spine, Vector3(side * wide, 0.42, 0), Vector3(0, -0.14, 0), Vector3(0, 0.14, 0), 3, 1.3)
+		var arm := part(3 + i * 2, "arm%d" % i, spine, Vector3(side * wide, chest.y - 0.08, 0), Vector3(0, -0.14, 0), Vector3(0, 0.14, 0), 3, 1.3)
 		part(8 + i * 2, "hand%d" % i, arm, Vector3(0, -ARM, 0), Vector3(0, -0.19, 0), Vector3(0, 0.19, 0), 3, 1.1)
 
 	if kind == "host":
@@ -197,10 +212,16 @@ static func is_limb(i: int) -> bool:
 	return i > 1 and i != HIPS and i < ON.size()
 
 # Too small for its shadow to be worth drawing.
-func detail(on: Node3D, dimensions: Vector3, mat: Material, at: Vector3) -> void:
+func detail(on: Node3D, dimensions: Vector3, mat: Material, at: Vector3) -> MeshInstance3D:
 	var m := Arena.mesh_box(dimensions, mat, at)
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	on.add_child(m)
+	return m
+
+func glare(color: Color, wider := 1.0) -> void:
+	for e in eyes:
+		e.material_override = Arena.glow(color, 3)
+		e.scale = Vector3.ONE * wider
 
 # How much more health zombies have on each floor.
 static func toughness(floor_number: int) -> float:
@@ -242,7 +263,11 @@ func reach(i: int, to: Vector3, bend: Vector3, speed_of := 0.4) -> void:
 func shamble(moved: float) -> void:
 	var ahead := moved * (TAU / 1.75 if crawling else 3.4 if kind != "runner" else 2.6) / size # crawlers get 1.75 m out of two pulls
 	if sin(stride) * sin(stride + ahead) < 0 and rising <= 0 and position.distance_to(arena.player.position) < 14:
-		arena.play("shuffle", position)
+		if kind == "brute" and not crawling: # you feel it coming
+			arena.play("thud", position, 0.7, 2)
+			arena.player.shake = maxf(arena.player.shake, 0.42 * clampf(1.15 - position.distance_to(arena.player.position) / 12, 0, 1))
+		else:
+			arena.play("shuffle", position)
 	stride += ahead
 	flinch = move_toward(flinch, 0, 0.07)
 	jolt = jolt.lerp(Vector3.ZERO, 0.1)
@@ -260,7 +285,8 @@ func walk() -> void:
 	var c := cos(stride)
 	var runs := kind == "runner"
 	var stepping := clampf(Vector2(velocity.x, velocity.z).length() / 1.5, 0.12, 1)
-	var most := (0.8 if runs else 0.48) * stepping
+	var heavy := kind == "brute"
+	var most := (0.8 if runs or rage > 0 else 0.48) * stepping
 	var lowest := 0.0
 	for k in 2: # the leg that swings forward lifts its knee
 		var side := 1.0 if k else -1.0
@@ -273,7 +299,7 @@ func walk() -> void:
 	var limp := (s * 0.12 * (1 if lame else -1)) if lame >= 0 else 0.0
 	var pelvis: Node3D = pieces[HIPS].node
 	pelvis.position = pelvis.position.lerp(Vector3(c * 0.03, lowest + 0.05, 0), 0.4)
-	var lean := (0.55 if runs else 0.1 + hunch) - flinch * 0.55
+	var lean := (0.55 if runs else 0.5 if rage > 0 else 0.1 + hunch) - flinch * (0.55 if not heavy else 0.12)
 	turn(HIPS, -lean * 0.25, s * 0.14 * stepping, c * 0.05 + limp)
 	turn(0, -lean * 0.75 + jolt.x, -s * 0.24 * stepping + jolt.y, -c * 0.05 - limp + jolt.z)
 	turn(1, lean * 0.85, jolt.y * -0.5 + sin(stride * 0.37) * 0.2, tilt + c * 0.06)
@@ -282,7 +308,11 @@ func walk() -> void:
 		var up := 0.15 + side * s * 0.4
 		var bend := 0.5
 		var out := side * 0.12
-		if runs: # flailing
+		if heavy: # hanging out to the sides, swinging with its weight
+			up = 0.2 + lean * 0.5 + side * s * (0.95 if rage > 0 else 0.42)
+			bend = 0.45 + (0.35 if rage > 0 else 0.0)
+			out = side * 0.42
+		elif runs: # flailing
 			up = 0.5 + side * s * 1.15
 			bend = 1.3 - side * s * 0.4
 			out = side * 0.3
@@ -292,13 +322,16 @@ func walk() -> void:
 			out = side * -0.06
 		turn(3 + k * 2, up, 0, out, 0.25)
 		turn(8 + k * 2, bend, 0, 0, 0.25)
-	if strike < STRIKE:
+	if heavy: # rolls from side to side
+		pieces[HIPS].node.rotation.z += c * 0.07
+		pelvis.position.x += c * 0.04
+	if strike < wind_up + STRIKE:
 		hit_out()
 
 # Draws back, then throws its whole upper body into the blow.
 func hit_out() -> void:
-	var back := strike < WIND_UP
-	var fast := 0.3 if back else 0.6
+	var back := strike < wind_up
+	var fast := 0.6 if not back else 0.3 if kind != "brute" else 0.16
 	for k in 2:
 		if blow != 2 and blow != k:
 			continue
@@ -306,10 +339,10 @@ func hit_out() -> void:
 		if back:
 			turn(3 + k * 2, 2.7, 0, side * 0.45, fast)
 			turn(8 + k * 2, 0.9, 0, 0, fast)
-		elif strike < WIND_UP + 0.2:
+		elif strike < wind_up + 0.2:
 			turn(3 + k * 2, 0.75, 0, side * -0.5, fast)
 			turn(8 + k * 2, 0.15, 0, 0, fast)
-	if strike < WIND_UP + 0.2:
+	if strike < wind_up + 0.2:
 		var twist := 0.0 if blow == 2 else 0.6 if blow else -0.6
 		turn(0, 0.25 if back else -0.75, twist * (-1.0 if back else 1.0), 0, fast)
 		turn(1, -0.1 if back else 0.4, 0, tilt, fast)
@@ -356,7 +389,7 @@ func topple(delta: float) -> void:
 # Hauls itself along on its arms, chest up: a hand slams down ahead and stays put while the body drags past it,
 # then the other one. The hips and whatever is left of the legs scrape along behind.
 func crawl() -> void:
-	var rear := clampf(1 - absf(strike - WIND_UP) / 0.25, 0, 1) if strike < STRIKE else 0.0 # up, to strike
+	var rear := clampf(1 - absf(strike - wind_up) / 0.25, 0, 1) if strike < wind_up + STRIKE else 0.0 # up, to strike
 	var heave := absf(sin(stride))
 	var sway := cos(stride) # which side is pulling
 	var pelvis: Node3D = pieces[HIPS].node
@@ -523,6 +556,8 @@ func _physics_process(delta: float) -> void:
 		position = arena.pick_grave() + Vector3.DOWN * DEPTH * size
 		return
 
+	if kind == "brute" and not crawling and temper(delta):
+		return
 	var dir := Vector3.ZERO
 	var holding := kind == "spitter" and not crawling and sees and dist < SHOOT_RANGE
 	if arena.over:
@@ -545,11 +580,15 @@ func _physics_process(delta: float) -> void:
 	for other in get_tree().get_nodes_in_group("enemies"):
 		var away: Vector3 = position - other.position
 		away.y = 0
-		if other != self and away.length() < 1.2:
+		if other != self and away.length() < 1.2 and (kind != "brute" or other.kind == "brute"): # the rest get out of its way
 			dir += away.normalized() * (1.2 - away.length())
 	var pace := speed * (0.4 if slow > 0 else 1.0) * (0.55 * lurch() if crawling else 1.0)
 	if kind == "boss":
 		pace *= rush(delta, dist)
+	elif rage > 0:
+		pace *= BRUTE.fast
+	if strike < wind_up and kind == "brute": # plants its feet
+		pace *= 0.15
 	var want := dir * pace
 	velocity.x = move_toward(velocity.x, want.x, 30 * delta)
 	velocity.z = move_toward(velocity.z, want.z, 30 * delta)
@@ -577,15 +616,63 @@ func _physics_process(delta: float) -> void:
 			throwing = arms.pick_random() if arms and randf() < THROWS else -1
 			arena.play("snarl", position, throat * 1.15)
 	elif (kind != "spitter" or crawling) and sees and dist < MELEE_RANGE * size and absf(to.y) < 2 and attack <= 0:
-		attack = 1.4
+		attack = 1.4 if kind != "brute" else 1.6 if rage > 0 else 2.2
 		strike = 0.0
 		blow = 2 if kind == "boss" else randi() % 3
 		arena.play("snarl", position, throat)
-	if strike < STRIKE:
-		var landing := strike < WIND_UP + 0.06
+	if strike < wind_up + STRIKE:
+		var landing := strike < wind_up + 0.06
 		strike += delta
-		if landing and strike >= WIND_UP + 0.06 and dist < MELEE_RANGE * size * 1.25 and absf(to.y) < 2:
+		if landing and strike >= wind_up + 0.06 and kind == "brute":
+			slam(dist)
+		elif landing and strike >= wind_up + 0.06 and dist < MELEE_RANGE * size * 1.25 and absf(to.y) < 2:
 			arena.player.hurt(maxi(damage * (1 - 0.3 * int(armless(3)) - 0.3 * int(armless(5))), 1), position)
+
+# Whether it's too busy being furious to do anything else: it stops, beats its chest and roars, and from then on it runs.
+func temper(delta: float) -> bool:
+	if rage <= 0:
+		if health > max_health * BRUTE.rage and not armless(3) and not armless(5):
+			return false
+		arena.play("roar", position, 1.25)
+		glare(Color("ff2a14"), 1.35)
+		skin.emission_energy_multiplier = 0
+		wind_up = BRUTE.wind_up * 0.65
+		strike = 9.0
+	rage += delta
+	if rage > 1.1:
+		return false
+	velocity = Vector3(0, velocity.y - 18 * delta, 0)
+	move_and_slide()
+	stride += delta
+	flinch = 0
+	walk()
+	turn(0, 0.35, 0, 0, 0.3)
+	turn(1, 0.6, sin(rage * 40) * 0.12, 0, 0.4)
+	for k in 2: # one fist, then the other
+		var side := 1.0 if k else -1.0
+		var hit := maxf(sin(rage * 19 + k * PI), 0)
+		turn(3 + k * 2, 0.9, 0, side * lerpf(0.9, -0.1, hit), 0.5)
+		turn(8 + k * 2, 1.9, 0, 0, 0.5)
+		if not armless(3 + k * 2) and hit > 0.97:
+			arena.play("thud", position, 0.8, 2)
+	return true
+
+# A blow that shakes the floor and sends you flying, if you're still there.
+func slam(dist: float) -> void:
+	var me = arena.player
+	var ahead := position - basis.z * 1.3
+	var strong := 1 - 0.3 * int(armless(3)) - 0.3 * int(armless(5))
+	arena.play("boom", ahead, 1.5, -6)
+	arena.play("thud", ahead, 0.6, 4)
+	if blow == 2:
+		arena.dig(ahead, 0.7)
+	me.shake = maxf(me.shake, 1.1 * clampf(1.3 - dist / 7, 0, 1))
+	if dist > MELEE_RANGE * size * 1.2 or absf(me.position.y - position.y) > 2 or not is_ahead(me.position, basis.z):
+		return
+	if me.dodged < me.DODGE.safe: # stepped aside
+		return
+	me.hurt(maxi(int(damage * strong), 1), position)
+	me.velocity += ((me.position - position) * Vector3(1, 0, 1)).normalized() * 10 * strong + Vector3.UP * 3.6
 
 func armless(i: int) -> bool:
 	return is_lost(i) or is_lost(i + LOWER)
@@ -694,6 +781,8 @@ func hurt(amount: int, head := false) -> void:
 		return
 	if arena.insta > 0:
 		amount = amount * 3 if kind == "boss" else health
+	elif kind == "brute" and not head:
+		amount = maxi(int(amount * BRUTE.tough), 1)
 	if frozen > 0:
 		frozen = 0
 		tint()
@@ -958,7 +1047,7 @@ func wound(i: int, at: Vector3, power: int) -> void:
 	var piece := pieces[i]
 	if piece.has("gone") or kind == "boss" and not is_limb(i) and piece.get("left", 1.0) < BOSS_LEAST:
 		return
-	var radius := clampf(0.14 + power * 0.0011, 0.15, 0.2 if i == 1 else 0.3) * (0.75 if is_limb(i) else 1.0) * (0.6 if kind == "boss" else 1.0)
+	var radius := clampf(0.14 + power * 0.0011, 0.15, 0.2 if i == 1 else 0.3) * (0.75 if is_limb(i) else 1.0) * (0.6 if kind == "boss" else 0.8 if kind == "brute" else 1.0)
 	var chunks := Gore.carve(piece, at, radius)
 	jolt += Vector3(0.1, clampf(at.x * -2 if i == 0 else [-0.5, 0.5][int(i in [5, 10])] if i in [3, 5, 8, 10] else 0.0, -0.5, 0.5), randf_range(-0.15, 0.15)) * clampf(power / 50.0, 0.4, 1.4)
 	jolt = jolt.limit_length(0.9)
@@ -1324,6 +1413,9 @@ func random_direction() -> Vector3:
 func launch(dir: Vector3, power: float) -> void:
 	if kind == "boss" or health <= 0 and rising > 0:
 		return
+	if kind == "brute" and health > 0 and power < 20 and not parts: # it takes more than that
+		stagger(dir, power)
+		return
 	unearth()
 	limp()
 	held = 0
@@ -1453,11 +1545,12 @@ func stagger(way: Vector3, power: float) -> void:
 	if rising > 0 or parts or health <= 0 or frozen > 0 or pinned > 0:
 		return
 	way.y = 0
-	strike = 9.0
+	if kind != "brute" or power >= 12:
+		strike = 9.0
+		attack = maxf(attack, 0.9)
 	if casting >= 0:
 		stop_casting()
-	attack = maxf(attack, 0.9)
-	if kind == "boss":
+	if kind == "boss" or kind == "brute" and power < 12:
 		jolt += Vector3(0.25, randf_range(-0.2, 0.2), 0)
 		return
 	push = way.normalized() * power / size
