@@ -375,7 +375,7 @@ func paint_tower() -> void:
 	var rows := ceili(float(most) / across)
 	var wide := across * 15.0 + 12
 	var roof := Vector2(ink.size.x - 26 - wide, 78)
-	var high := rows * 13.0 + 14
+	var high := maxf(rows * 13.0 + 14, 72 if arena.next else 0) # room for three arrows
 	ink.draw_rect(Rect2(roof + Vector2(3, 3), Vector2(wide, high)), Color(0, 0, 0, 0.5))
 	ink.draw_rect(Rect2(roof, Vector2(wide, high)), Color("1a201e"))
 	ink.draw_rect(Rect2(roof + Vector2(-5, -5), Vector2(wide + 10, 7)), STONE)
@@ -383,9 +383,11 @@ func paint_tower() -> void:
 	var size := text(roof + Vector2(wide, -9), number, 64, BONE, 1)
 	text(roof + Vector2(wide - size - 7, -12), "FLOOR", 20, DIM_BONE, 1)
 	if arena.next: # everyone's dead: this way up
+		var way := high - 18 # how far they travel
 		for k in 3:
-			var at := roof + Vector2(wide / 2, high - 12 - fmod(time * 26 + k * high / 3, high - 16))
-			ink.draw_polyline([at + Vector2(-13, 6), at + Vector2(0, -5), at + Vector2(13, 6)], AMBER, 4)
+			var up := fposmod(time * 0.55 + k / 3.0, 1)
+			var at := roof + Vector2(wide / 2, high - 11 - up * way)
+			ink.draw_polyline([at + Vector2(-13, 5), at + Vector2(0, -4), at + Vector2(13, 5)], Color(AMBER, minf(1, sin(up * PI) * 2.2)), 4)
 		text(roof + Vector2(wide, high + 27), "CLIMB", 24, AMBER, 1)
 		return
 	for k in most:

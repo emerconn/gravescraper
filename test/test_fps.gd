@@ -272,6 +272,16 @@ func guns() -> void:
 				missing.append(m.get_string(1))
 	check(missing.is_empty() and sfx.all.size() > 35, "%d sounds, none missing %s" % [sfx.all.size(), missing])
 
+	# Layers have to fade, also with whole numbers. They once droned on until they were cut off.
+	for layer: Dictionary in [{t = [[0, 0.2, 1, 100, 100, 0, 40]]}, {n = [[0, 0.2, 1, 3000, 3000, 100, 0, 40]]}, {m = [[0, 0.2, 1, 900, 40]]}]:
+		var x: PackedFloat32Array = sfx.layers(layer.merged({rate = 22050, drive = 0.1}))
+		var ends := []
+		for part: PackedFloat32Array in [x.slice(0, 1000), x.slice(-1100, -100)]:
+			var top := 0.0
+			for v in part:
+				top = maxf(top, absf(v))
+			ends.append(top)
+		check(ends[1] < ends[0] * 0.05, "%s sounds fade away (%.4f to %.4f)" % [layer.keys()[0], ends[0], ends[1]])
 	p.health = 50
 	var pack: Node3D = get_first_node_in_group("pickups")
 	pack.global_position = p.position + Vector3.UP * 0.8

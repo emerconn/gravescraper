@@ -14,12 +14,12 @@ const DRIVE := {gun_pistol = 5.0, gun_sawed_off = 7.0, gun_smg = 4.0, gun_revolv
 const PUNCH := {gun_pistol = {size = 0.3, snap = 1.0, tail = 0.7}, gun_sawed_off = {size = 1.0, snap = 0.8, tail = 1.6}, gun_smg = {size = 0.12, snap = 0.9, tail = 0.35},
 	gun_revolver = {size = 0.85, snap = 1.2, tail = 1.5}, gun_rifle = {size = 0.45, snap = 1.3, tail = 0.6}, gun_minigun = {size = 0.4, snap = 0.8, tail = 0.3}}
 const LEVELS := {
-	step = -7.0, shuffle = -18.0, casing = -15.0, impact = -11.0, thud = -7.0, groan = -12.0, hit = -7.0, headshot = -5.0, snarl = -9.0,
+	step = -5.0, shuffle = -18.0, casing = -10.0, impact = -11.0, thud = -7.0, groan = -12.0, hit = -7.0, headshot = -5.0, snarl = -9.0,
 	kill = -9.0, gore = -6.0, chunk = -7.0, plop = -15.0, rip = -6.0, head = -3.0, chest = -3.0, crack = -9.0, roar = 0.0,
-	boom = -2.0, hurt = -7.0, gun_minigun = -6.0, gun_smg = -4.0, gun_rifle = -3.0, gun_nail_gun = -4.0, gun_freeze = -9.0, buy = -3.0, deny = -6.0,
+	boom = -2.0, hurt = -7.0, gun_minigun = -6.0, gun_smg = -4.0, gun_rifle = -3.0, gun_nail_gun = -1.0, gun_freeze = -9.0, buy = -3.0, deny = -3.0,
 	wind = -8.0, heart = -3.0, far = -6.0, wonder = -5.0, heal = -3.0, power = -4.0, swing = -2.0, orb = -5.0, die = -7.0,
 	reload_pistol = -8.0, reload_sawed_off = -11.0, reload_smg = -10.0, reload_revolver = -9.0, reload_rifle = -9.0, reload_nail_gun = -10.0, reload_minigun = -12.0, reload_energy = -13.0, gun_scythe = -6.0,
-	gun_gravity = -3.0, gun_tesla = -2.0, shatter = -5.0, freeze = -6.0} # dB
+	gun_gravity = 1.0, gun_tesla = -2.0, shatter = -3.0, freeze = -1.0} # dB
 const MOST := {groan = 4, shuffle = 4, impact = 3, casing = 4, thud = 4, gore = 6, chunk = 3, plop = 4, rip = 3, head = 4, chest = 3, hit = 3, snarl = 3, kill = 3, crack = 3} # at once
 
 static var all := {} # name: its variants. Fills up in the background, because making them takes a while.
@@ -57,6 +57,8 @@ static func recipes() -> Dictionary:
 				r[n].append({shape = shape, drive = DRIVE.get(n, 1.6), loud = 0.95})
 				if n in PUNCH: # a recorded gun alone sounds thin
 					r[n][-1].body = gunshot(PUNCH[n])
+				elif n == "step":
+					r[n][-1].body = boot()
 	return r
 
 static func many(count: int, make_one: Callable) -> Array:
@@ -68,13 +70,21 @@ static func gunshot(s: Dictionary) -> Dictionary:
 	var tail: float = s.tail
 	return {rate = 32000, drive = 3 + big * 2.5, loud = 0.75 + big * 0.25,
 		n = [
-			[0, 0.02, s.snap, 14000, 6000, 1400, 0.0003, 230], # the crack
+			[0, 0.02, s.snap, 14000, 6000, 1400, 0.0003, 0], # the crack
 			[0, 0.14 + big * 0.24, 1.3, vary(8500 - big * 2500), 600, 130, 0.0008, 30 - big * 18], # the blast
 			[0.015, tail, 0.16 + big * 0.14, vary(1500), 170, 50, 0.02, 4.2 / tail], # rolling away
-			[0.05, 0.03, 0.14, 7000, 3000, 1500, 0.001, 110]], # the action
+			[0.05, 0.03, 0.14, 7000, 3000, 1500, 0.001, 0]], # the action
 		t = [[0, 0.16 + big * 0.25, 0.75, vary(190 - big * 70), 45, 0.0008, 26 - big * 15]], # the punch in the chest
 		m = [[0.045, 0.08, 0.05, vary(2300), 55]],
 		echo = [[vary(0.13), 0.1 + big * 0.14], [vary(0.27), 0.05 + big * 0.1], [vary(0.46), big * 0.08]] if tail > 0.4 else []}
+
+# A hard sole on concrete: heel, then toe, and over at once. Anything that lingers sounds wet.
+static func boot() -> Dictionary:
+	var toe := randf_range(0.045, 0.075)
+	return {rate = 32000, drive = 1.8, loud = 0.9,
+		n = [[0, 0.012, 0.9, vary(6500), 2500, 500, 0.0004, 260], [0, 0.05, 0.6, vary(1400), 500, 120, 0.001, 75],
+			[toe, 0.01, 0.45, vary(5000), 2000, 500, 0.0004, 280], [toe, 0.035, 0.3, vary(1100), 400, 120, 0.001, 95]],
+		t = [[0, 0.08, 1.0, vary(150), 62, 0.001, 48]]}
 
 # Brass on concrete: dry clicks with hardly any ring (more and it's a wind chime), bouncing faster and faster.
 static func casing() -> Dictionary:
@@ -208,7 +218,7 @@ static func noise(out: PackedFloat32Array, rate: int, l: Array) -> void:
 	var count := int(l[1] * rate)
 	var vol: float = l[2]
 	var attack: float = maxf(l[6] * rate, 1)
-	var fall := exp(-l[7] / rate)
+	var fall := exp(-float(l[7]) / rate) # float, or whole numbers divide to 0 and it never fades
 	var env := vol
 	var b := 1 - exp(-TAU * float(l[5]) / rate)
 	var sweep := pow(float(l[4]) / l[3], 1.0 / count)
@@ -234,7 +244,7 @@ static func tone(out: PackedFloat32Array, rate: int, l: Array) -> void:
 	var count := int(l[1] * rate)
 	var env: float = l[2]
 	var attack: float = maxf(l[5] * rate, 1)
-	var fall := exp(-l[6] / rate)
+	var fall := exp(-float(l[6]) / rate)
 	var phase := 0.0
 	var low: float = l[4]
 	var over: float = l[3] - low
