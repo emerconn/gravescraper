@@ -1,5 +1,5 @@
 extends SceneTree
-# "rules" checks the rules, "bot" has a bot fight through three floors. ./test.sh runs both at once:
+# "rules" checks the rules, "floors" checks generated floors, "bot" has a bot fight through three floors. ./test.sh runs them all at once:
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test_fps.gd -- rules
 
 var failed := false
@@ -8,7 +8,8 @@ func _initialize() -> void:
 	match Array(OS.get_cmdline_user_args()):
 		["rules"]: await rules()
 		["bot"]: await bot()
-		_: check(false, "pass rules or bot after --")
+		["floors"]: await floors()
+		_: check(false, "pass rules, bot or floors after --")
 	quit(1 if failed else 0)
 
 func check(ok: bool, what: String) -> void:
@@ -22,6 +23,7 @@ func frames(n: int) -> void:
 func new_game() -> Node3D:
 	var a: Node3D = load("res://arena.tscn").instantiate()
 	a.need_mouse = false
+	a.tower_seed = 1
 	root.add_child(a)
 	await frames(5)
 	return a
@@ -39,20 +41,6 @@ func stairs_foot(a, n: int) -> Vector3:
 func rules() -> void:
 	var a: Node3D = await new_game()
 	var p = a.player
-	check(a.MAPS.all(func(m): return m.size() == a.ROWS and m.all(func(r): return r.length() == a.COLS)), "maps are all the same size")
-	var reachable := true
-	for n in range(1, a.MAPS.size() * 2 + 1):
-		a.use_map(n)
-		var goals := [stairs_foot(a, n), stairs_foot(a, n + 1)] # floors swap stairs, so check both sides
-		for s in a.spawns:
-			reachable = reachable and goals.all(func(g): return a.path(s, g)[-1] == a.cell_of(g))
-		for st in a.STAIRS:
-			for x in st.cells.size.x:
-				for y in st.cells.size.y:
-					reachable = reachable and not a.grid.is_point_solid(st.cells.position + Vector2i(x, y))
-	a.use_map(1)
-	check(reachable, "every grave can reach the stairs, and no stairs are blocked")
-
 	var z: float = p.position.z
 	Input.action_press("forward")
 	await frames(30)
@@ -94,6 +82,41 @@ func rules() -> void:
 
 	a = await new_game()
 	check(a.hud.sensitivity.value == 2, "mouse sensitivity is remembered")
+	a.free()
+
+func floors() -> void:
+	var a: Node3D = await new_game()
+	var bad := []
+	var seen := {}
+	var themes := {}
+	var count := 0
+	for tower in range(1, 401):
+		a.tower_seed = tower * 2477
+		for n in range(1, 7):
+			count += 1
+			var map: Array = a.Floors.generate(a.tower_seed, n)
+			seen["".join(map)] = true
+			themes[a.Floors.theme(a.tower_seed, n).name] = true
+			a.use_map(n)
+			var ok: bool = map.size() == a.ROWS and map.all(func(r): return r.length() == a.COLS)
+			ok = ok and map == a.Floors.generate(a.tower_seed, n) and "H" in "".join(map)
+			ok = ok and a.Floors.theme(a.tower_seed, n) != a.Floors.theme(a.tower_seed, n + 1)
+			for st in a.STAIRS:
+				for x in st.cells.size.x + 2:
+					for y in st.cells.size.y + 2:
+						ok = ok and not a.grid.is_point_solid(st.cells.position + Vector2i(x - 1, y - 1))
+			for s in a.spawns:
+				for g in [stairs_foot(a, n), stairs_foot(a, n + 1)]: # up, and back to where you came in
+					ok = ok and a.path(s, g)[-1] == a.cell_of(g)
+			for x in a.COLS:
+				for y in a.ROWS:
+					var here: Vector3 = a.cell_center(x, y) + Vector3.UP * a.floor_y(n)
+					ok = ok and a.spawns.any(func(s): return s.distance_to(here) > 10)
+			if not ok:
+				bad.append([a.tower_seed, n])
+	check(bad.is_empty(), "%d generated floors are all fair and climbable %s" % [count, bad.slice(0, 5)])
+	check(seen.size() > count * 0.99, "floors are different (%d of %d unique)" % [seen.size(), count])
+	check(themes.size() == a.Floors.THEMES.size(), "every theme turns up")
 	a.free()
 
 func bot() -> void:

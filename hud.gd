@@ -77,7 +77,7 @@ func refresh(arena: Node3D, paused: bool) -> void:
 	options.visible = paused # needs a free cursor
 	cross.visible = not dim.visible
 	if arena.over:
-		menu.text = "YOU DIED\nFloor %d   Score %d   Best %d\n\nClick to play again" % [arena.wave, arena.score, arena.best]
+		menu.text = "YOU DIED\nFloor %d   Score %d   Best %d\n\nClick to play again\n\nThis was tower %d\nAdd ?seed=%d to the address to replay it" % [arena.wave, arena.score, arena.best, arena.tower_seed, arena.tower_seed]
 	else:
 		menu.text = "GRAVESCRAPER\nClick to play\n\nWASD move   Mouse aim   Left click shoot\nSpace jump   R reload   Esc pause\n\nClear each floor to climb the tower\nHeadshots do extra damage"
 

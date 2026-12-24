@@ -5,84 +5,8 @@ const Player := preload("res://player.gd")
 const Enemy := preload("res://enemy.gd")
 const Hud := preload("res://hud.gd")
 const Sfx := preload("res://sfx.gd")
+const Floors := preload("res://floors.gd")
 
-# One map per floor, repeating as you climb. The outer '#' ring is the parapet.
-# '#' wall  'c' crate (jumpable cover)  'P' player  'S' grave zombies rise from  'H' health pickup
-# Keep the STAIRS cells, and the cells around them, clear on every map.
-const MAPS := [
-	[
-		"##################",
-		"#S......H.......S#",
-		"#................#",
-		"#......c..c......#",
-		"#.....##..##.....#",
-		"#.....#....#.....#",
-		"#................#",
-		"#S......cc......S#",
-		"#................#",
-		"#.....#....#.....#",
-		"#.....##..##.....#",
-		"#......c..c......#",
-		"#................#",
-		"#................#",
-		"#S......P.......S#",
-		"##################",
-	],
-	[
-		"##################",
-		"#S......SS......S#",
-		"#................#",
-		"#....c......c....#",
-		"#......####......#",
-		"#................#",
-		"#.....c....c.....#",
-		"#....##.H..##....#",
-		"#....##....##....#",
-		"#.....c....c.....#",
-		"#................#",
-		"#......####......#",
-		"#....c......c....#",
-		"#................#",
-		"#S......SS......S#",
-		"##################",
-	],
-	[
-		"##################",
-		"#S..............S#",
-		"#......cccc......#",
-		"#................#",
-		"#.....#.##.#.....#",
-		"#.....#....#.....#",
-		"#........H.......#",
-		"#....#..cc..#....#",
-		"#....#..cc..#....#",
-		"#................#",
-		"#.....#....#.....#",
-		"#.....#.##.#.....#",
-		"#................#",
-		"#......cccc......#",
-		"#S......SS......S#",
-		"##################",
-	],
-	[
-		"##################",
-		"#S......SS......S#",
-		"#................#",
-		"#.....#....#.....#",
-		"#................#",
-		"#......c..c......#",
-		"#....#......#....#",
-		"#.......cc.......#",
-		"#.......cc.......#",
-		"#....#......#....#",
-		"#......c..c......#",
-		"#................#",
-		"#.....#....#.....#",
-		"#.......H........#",
-		"#S..............S#",
-		"##################",
-	],
-]
 const COLS := 18
 const ROWS := 16
 # Floors take turns between these, so the stairs you leave by are never the ones you came up.
@@ -107,6 +31,8 @@ const FENCE := 8 # invisible: keeps everyone on the tower but lets shots out
 
 static var best := 0
 
+var tower_seed := 0 # which tower this is; 0 picks one
+
 var game := Node3D.new() # everything that stops when paused
 var player: Player
 var hud: Hud
@@ -123,6 +49,7 @@ var timer := 2.0 # until the next spawn or wave
 var over := false
 var over_time := 0.0
 var stone := grid_material(Color("3b4039"), Color("23271f"))
+var grounds := {} # floor material for each theme
 var brick := grid_material(Color("4a443f"), Color("26221f"))
 var wood := grid_material(Color("4d3521"), Color("24170d"))
 var dirt := matte(Color("2a1d12"))
@@ -132,11 +59,15 @@ var need_mouse := true # the test turns this off
 
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
+	if tower_seed == 0:
+		tower_seed = pick_seed()
 	game.process_mode = PROCESS_MODE_PAUSABLE
 	add_child(game)
 	build_lighting()
 	player = Player.new()
 	player.arena = self
+	for theme: Dictionary in Floors.THEMES:
+		grounds[theme.name] = grid_material(Color(theme.ground), Color("23271f"))
 	build_skyline()
 	level = build_floor(1)
 	use_map(1)
@@ -144,10 +75,15 @@ func _ready() -> void:
 	hud = Hud.new()
 	add_child(hud)
 
-# --- Level ---
+# From the page address (?seed=123456) if it has one, so towers can be shared as links.
+func pick_seed() -> int:
+	if OS.has_feature("web"):
+		var wanted := str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('seed') || ''", true))
+		if wanted.is_valid_int() and int(wanted) > 0:
+			return int(wanted)
+	return randi_range(1, 999999)
 
-static func map_of(floor_number: int) -> Array:
-	return MAPS[(floor_number - 1) % MAPS.size()]
+# --- Level ---
 
 # The stairs leading up from a floor.
 static func stairs_of(floor_number: int) -> Dictionary:
@@ -168,7 +104,7 @@ func cell_of(p: Vector3) -> Vector2i:
 
 # Points pathfinding and spawning at a floor.
 func use_map(floor_number: int) -> void:
-	var map := map_of(floor_number)
+	var map := Floors.generate(tower_seed, floor_number)
 	grid.region = Rect2i(0, 0, COLS, ROWS)
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.update()
@@ -185,16 +121,17 @@ func build_floor(floor_number: int) -> Node3D:
 	var root := Node3D.new()
 	root.position.y = floor_y(floor_number)
 	game.add_child(root)
+	var ground := ground_of(floor_number)
 	var edge := Rect2(0, 0, COLS * CELL, ROWS * CELL).grow(PARAPET_W - CELL)
 	if floor_number == 1:
-		slab(root, edge)
+		slab(root, edge, ground)
 	else:
 		# Leave a hole for the stairs coming up.
 		var hole := stairwell(floor_number - 1)
-		slab(root, Rect2(edge.position, Vector2(edge.size.x, hole.position.y - edge.position.y)))
-		slab(root, Rect2(edge.position.x, hole.end.y, edge.size.x, edge.end.y - hole.end.y))
-		slab(root, Rect2(edge.position.x, hole.position.y, hole.position.x - edge.position.x, hole.size.y))
-		slab(root, Rect2(hole.end.x, hole.position.y, edge.end.x - hole.end.x, hole.size.y))
+		slab(root, Rect2(edge.position, Vector2(edge.size.x, hole.position.y - edge.position.y)), ground)
+		slab(root, Rect2(edge.position.x, hole.end.y, edge.size.x, edge.end.y - hole.end.y), ground)
+		slab(root, Rect2(edge.position.x, hole.position.y, hole.position.x - edge.position.x, hole.size.y), ground)
+		slab(root, Rect2(hole.end.x, hole.position.y, edge.end.x - hole.end.x, hole.size.y), ground)
 
 	var mid := edge.get_center()
 	for side: int in [-1, 1]:
@@ -216,7 +153,7 @@ func build_floor(floor_number: int) -> Node3D:
 			lamp.omni_range = 13
 			root.add_child(lamp)
 
-	var map := map_of(floor_number)
+	var map := Floors.generate(tower_seed, floor_number)
 	for y in range(1, ROWS - 1):
 		var x := 1
 		while x < COLS - 1:
@@ -242,9 +179,12 @@ func build_floor(floor_number: int) -> Node3D:
 			x += 1
 	return root
 
-func slab(root: Node3D, area: Rect2) -> void:
+func ground_of(floor_number: int) -> Material:
+	return grounds[Floors.theme(tower_seed, floor_number).name]
+
+func slab(root: Node3D, area: Rect2, mat: Material) -> void:
 	var c := area.get_center()
-	box(root, Vector3(c.x, -SLAB_H / 2, c.y), Vector3(area.size.x, SLAB_H, area.size.y), stone)
+	box(root, Vector3(c.x, -SLAB_H / 2, c.y), Vector3(area.size.x, SLAB_H, area.size.y), mat)
 
 # No material makes it invisible.
 func box(root: Node3D, at: Vector3, size: Vector3, mat: Material, layer := WORLD) -> void:
@@ -460,7 +400,7 @@ func start_wave() -> void:
 	wave += 1
 	to_spawn = 4 + wave * 3
 	timer = 1.5
-	hud.announce("FLOOR %d" % wave)
+	hud.announce("FLOOR %d\n%s" % [wave, Floors.theme(tower_seed, wave).name])
 	play("wave")
 
 func floor_cleared() -> void:
@@ -478,7 +418,7 @@ func reached_next() -> bool:
 	return clear and player.is_on_floor() and player.position.y > floor_y(wave + 1) - 0.1
 
 func enter_next() -> void:
-	slab(next, stairwell(wave))
+	slab(next, stairwell(wave), ground_of(wave + 1))
 	level.queue_free()
 	level = next
 	next = null
@@ -493,9 +433,12 @@ func spawn_enemy() -> void:
 	var e := Enemy.new()
 	e.arena = self
 	var roll := randf()
-	if wave > 2 and roll < 0.2:
+	# Nastier mixes higher up, but always some walkers.
+	var spitters := minf(0.1 + wave * 0.03, 0.35) if wave > 2 else 0.0
+	var runners := minf(0.2 + wave * 0.03, 0.45) if wave > 1 else 0.0
+	if roll < spitters:
 		e.kind = "spitter"
-	elif wave > 1 and roll < 0.5:
+	elif roll < spitters + runners:
 		e.kind = "runner"
 	e.position = pick_grave()
 	game.add_child(e)
