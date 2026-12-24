@@ -279,9 +279,12 @@ func strip(area: Rect2, color := INK, torn := 7.0) -> void:
 	points.append(area.position + Vector2(-torn, area.size.y * 0.6))
 	ink.draw_colored_polygon(points, color)
 
+func key_width(what: String, size: int) -> float:
+	return maxf(plain.get_string_size(what, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + 14, size + 10)
+
 # A keyboard key. Returns its width.
 func key(at: Vector2, what: String, size := 17) -> float:
-	var width := maxf(plain.get_string_size(what, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + 14, size + 10)
+	var width := key_width(what, size)
 	var high := size + 9.0
 	ink.draw_rect(Rect2(at + Vector2(0, 3), Vector2(width, high)), Color("6b1512"))
 	ink.draw_rect(Rect2(at, Vector2(width, high)), BONE)
@@ -526,9 +529,9 @@ func paint_cross() -> void:
 	gap += p.dash * 22
 	gap *= 1 - p.aim * 0.4
 	for way: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
-		ink.draw_line(at + way * (gap - 1), at + way * (gap + 10), Color(0, 0, 0, 0.6 * shown), 4)
-		ink.draw_line(at + way * gap, at + way * (gap + 9), Color(BONE, shown), 2)
-	ink.draw_circle(at, 1.6, Color(BONE, shown))
+		ink.draw_line(at + way * (gap - 1), at + way * (gap + 9), Color(0, 0, 0, 0.55 * shown), 2.6)
+		ink.draw_line(at + way * gap, at + way * (gap + 8), Color(BONE, shown), 1.2)
+	ink.draw_circle(at, 1.1, Color(BONE, shown))
 	if marker > 0:
 		var color := Color("ff3222") if marker_head else BONE
 		var far := 9 + (1 - marker) * (12 if marker_head else 7)
@@ -655,21 +658,38 @@ func paint_menu() -> void:
 			text(Vector2(x + each / 2, roof - 13), TITLE[k], 84, glow, 0, heavy, 8)
 	var again: bool = arena.wave > 0
 	var middle := size.x / 2
-	strip(Rect2(middle - 330, 262, 660, 232), Color(0.03, 0.035, 0.035, 0.9), 12)
+	# As wide as what's on it.
+	var hint := "FLOOR %d     SCORE %s     BEST %s" % [arena.wave, thousands(arena.score), thousands(arena.best)] if again \
+		else "After each floor, take an upgrade from a coffin by the stairs"
+	var wide := plain.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 20 if again else 17).x
+	var rows := [KEYS.slice(0, 5), KEYS.slice(5)]
+	var widths := rows.map(func(row: Array) -> float: return row.reduce(func(sum: float, k: Array) -> float:
+		return sum + key_width(k[0], 14) + 8 + plain.get_string_size(k[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 30, -30.0))
+	wide = maxf(580, maxf(wide, widths.max())) + 90
+	strip(Rect2(middle - wide / 2, 262, wide, 232), Color(0.03, 0.035, 0.035, 0.9), 12)
 	text(Vector2(middle, 312), "PAUSED" if again else "CLICK TO CLIMB", 48, BONE, 0)
 	text(Vector2(middle, 339), "click or press Esc to go on" if again else "clear each floor, take the stairs, don't look down", 17, Color(AMBER, 0.75 + 0.25 * sin(time * 3)), 0, plain, 0)
 	ink.draw_rect(Rect2(middle - 290, 354, 580, 2), BLOOD)
-	for k in KEYS.size():
-		var at := Vector2(middle - 372 + k % 5 * 152, 372 + k / 5 * 38)
-		var width := key(at, KEYS[k][0], 14)
-		text(at + Vector2(width + 8, 17), KEYS[k][1], 17, BONE, -1, plain, 0)
+	for r in rows.size():
+		var at := Vector2(middle - widths[r] / 2, 372 + r * 38)
+		for k: Array in rows[r]:
+			at.x += key(at, k[0], 14) + 8
+			at.x += text(at + Vector2(0, 17), k[1], 17, BONE, -1, plain, 0) + 30
+	text(Vector2(middle, 474), hint, 20 if again else 17, DIM_BONE, 0, plain, 0)
 	if again:
-		text(Vector2(middle, 474), "FLOOR %d     SCORE %s     BEST %s" % [arena.wave, thousands(arena.score), thousands(arena.best)], 20, DIM_BONE, 0, plain, 0)
-		for k in arena.player.perks.size():
-			var perk: Dictionary = Shop.PERKS[arena.player.perks[k]]
-			text(Vector2(28, 300 + k * minf(24, 330.0 / arena.player.perks.size())), perk.name + "  " + perk.what, 17, Color(perk.color), -1, plain, 5)
-	else:
-		text(Vector2(middle, 474), "After each floor, a coffin by the stairs makes you stronger. Pick a way to kill.", 17, DIM_BONE, 0, plain, 0)
+		paint_build(middle - wide / 2 - 14)
+
+# Your upgrades, half in the space left of the menu and half right of it.
+func paint_build(room: float) -> void:
+	var all: Array = arena.player.perks
+	var left := ceili(all.size() / 2.0)
+	for k in all.size():
+		var perk: Dictionary = Shop.PERKS[all[k]]
+		var step := clampf(390.0 / left, 24, 58)
+		var at := Vector2(28 if k < left else ink.size.x - room + 4, 252 + (k if k < left else k - left) * step)
+		text(at, perk.name, 17, Color(perk.color), -1, plain, 5)
+		if step > 50: # or there's no room to say what they do
+			ink.draw_multiline_string(plain, at + Vector2(0, 17), perk.what, HORIZONTAL_ALIGNMENT_LEFT, room - 32, 14, 2, DIM_BONE)
 
 func paint_death() -> void:
 	var size := ink.size
