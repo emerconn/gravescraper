@@ -531,6 +531,53 @@ func hurler(a, p) -> void:
 	a.wave = 1
 	stand_at(a, p, Vector3(18, 0, 3))
 
+# Its mouth up close: opens when it leaps, comes off lip by lip, and leaves you in the dark when it bites.
+func mouth(a, p) -> void:
+	clear(a)
+	p.god = true
+	var l = a.Leech.new()
+	l.arena = a
+	l.position = p.position + p.basis.z * 3 # behind you
+	a.game.add_child(l)
+	await frames(90)
+	l.dazed = 0
+	l.leap()
+	l.velocity = p.basis.z * 3 + Vector3.UP * 5 # a miss
+	await frames(15)
+	check(l.maw != null and l.bloom > 0.8 and l.links[0].get_child(0).mesh == l.meshes.bare, "its head opens when it leaps")
+	var smooth: Array = l.maw.find_children("*", "GeometryInstance3D", true, false).filter(func(m) -> bool: return not (m is MultiMeshInstance3D and m.multimesh.mesh is BoxMesh))
+	check(smooth.is_empty() and l.maw.get_child_count() > 20, "its mouth is all blocks")
+	await frames(75)
+	check(l.maw == null and l.links[0].get_child(0).mesh == l.meshes.link0, "and closes after a miss")
+	l.dazed = 0
+	l.latch()
+	var darkest := 9.0
+	var lightest := 0.0
+	for i in 60:
+		await physics_frame
+		darkest = minf(darkest, a.air.adjustment_brightness)
+		lightest = maxf(lightest, a.air.adjustment_brightness)
+	check(darkest < 0.15 and lightest > 0.95, "it goes dark when it bites (%.2f to %.2f)" % [darkest, lightest])
+	var off := []
+	for pull: float in [0.0, 0.5, 0.95]:
+		p.grip = pull
+		await frames(2)
+		off.append(l.maw.off)
+	check(off[0] == 0 and off[1] > 1 and off[1] < 7 and off[2] == 9, "its lips come off one by one %s" % [off])
+	for side: float in [-1, 1]:
+		check(l.handle(side).x * side > 0.1 and l.handle(side).z < -0.2, "you have hold of it on both sides %s" % l.handle(side))
+	a.over = true # you died: it eats on
+	await frames(60)
+	check(p.leech == l and l.bite > 0, "it goes on eating when you're dead")
+	a.over = false
+	p.grip = 2.0
+	await frames(3)
+	check(p.leech == null and a.air.adjustment_brightness == 1 and is_instance_valid(l.stains), "torn off, it's light again, with blood in your eyes")
+	await frames(200)
+	check(not is_instance_valid(l) or not is_instance_valid(l.stains), "which dries up")
+	p.god = false
+	clear(a)
+
 func parasite(a, p) -> void:
 	var parasites := func() -> Array: return get_nodes_in_group("enemies").filter(func(e): return e.kind == "leech")
 	clear(a)
@@ -626,6 +673,7 @@ func parasite(a, p) -> void:
 			l.free()
 		await frames(3)
 		check(p.leech == null and p.grabbing.is_empty() and p.camera.get_children().filter(func(n): return n.get_child_count() >= 6 and n != p.gun).is_empty(), "%s there, it lets go" % how)
+	await mouth(a, p)
 	# A whole nest: they take turns, with time in between to shoot some.
 	clear(a)
 	p.position = Vector3(18, 0, 9)

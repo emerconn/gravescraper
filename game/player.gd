@@ -88,6 +88,7 @@ var swing_grip := 0.0 # the left hand slides up the handle in a slash
 var leech: Node3D # what sits on your face
 var bare := 99.0 # seconds since one did
 var grip := 0.0 # how close you are to ripping it off, 0-1
+var slid := [0.0, 0.0] # how far each hand has slipped off it, 0-1
 var grabbing: Array[Node3D] = [] # your hands, on it
 var stowed := 0.0 # 1 with your gun out of the way
 var safe := 0.0
@@ -601,6 +602,7 @@ func struggle(delta: float) -> void:
 	grip = maxf(grip - SLIPS * delta, 0)
 	if Input.is_action_just_pressed("use"):
 		grip += RIP
+		slid[int(slid[1] > slid[0])] = 0.0 # the hand that slipped most takes hold again
 		neck.speed += Vector3(randf_range(-1.6, -0.6), randf_range(-1.5, 1.5), randf_range(-1.5, 1.5))
 		shake = maxf(shake, 0.35)
 		arena.play("squirm", null, 1.2)
@@ -627,9 +629,10 @@ func move_grip(delta: float) -> void:
 		grabbing.clear()
 	for i in grabbing.size():
 		var side := 1.0 - i * 2
-		var to := Vector3(side * (0.17 - grip * 0.02) - 0.05, -0.12 + grip * 0.03 + randfn(0, 0.008) * grip, -0.44 - grip * 0.14)
-		grabbing[i].position = grabbing[i].position.lerp(to, 1 - exp(-14 * delta))
-		grabbing[i].rotation = Vector3(0.35, side * -0.5, side * (0.5 + grip * 0.3))
+		slid[i] = minf(slid[i] + delta * 1.7, 1) # it's slippery
+		var to: Vector3 = leech.handle(side) + Vector3(side * 0.03, -0.08, 0.02) * slid[i] * slid[i] + Vector3(0, randfn(0, 0.007), 0) * grip
+		grabbing[i].position = grabbing[i].position.lerp(to, 1 - exp(-20 * delta))
+		grabbing[i].rotation = Vector3(0.5 - slid[i] * 0.4, side * (0.15 - grip * 0.3), side * (0.6 - slid[i] * 0.5))
 
 # --- Carrying guns ---
 

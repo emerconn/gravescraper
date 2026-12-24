@@ -60,6 +60,25 @@ for kind: String in ["brute", "summoner", "necromancer", "hurler", "boss", "host
 	await get_tree().create_timer(0.2).timeout
 	e.hurt(e.health)
 	await watch.call("and dies", 1.4)
+await crowd.call(6)
+var bug := Leech.new()
+bug.arena = self
+bug.position = from + Vector3(0, 0.3, -2.5)
+game.add_child(bug)
+await watch.call("a parasite hatches", 1.8)
+bug.dazed = 0.0
+player.bare = 99.0
+bug.leap()
+await watch.call("and leaps", 0.6)
+if not bug.on:
+	bug.latch()
+await watch.call("on your face", 1.5)
+for k in 9:
+	player.grip = 0.1 + k * 0.1
+	await get_tree().create_timer(0.05).timeout
+await watch.call("nearly off", 0.3)
+player.grip = 2.0
+await watch.call("torn off", 0.8)
 await crowd.call(5)
 for e in get_tree().get_nodes_in_group("enemies"):
 	e.hurt(e.health)

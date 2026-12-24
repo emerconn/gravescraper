@@ -23,7 +23,9 @@ var winding := 0.0 # seconds left before it leaps
 var dazed := 0.0
 var born := false # has landed once
 var bite := 0.0
-var maw: Node3D # its mouth up close, while it's on you
+var maw: Maw # its mouth up close, from the leap until it's thrown away
+var bloom := 0.0 # how far its head has folded open into that, 0-1
+var stains: Node3D # what sticks to your eyes
 var links: Array[Node3D] = []
 var legs: Array[Node3D] = []
 var lunge := 0.0 # how far along its ripple is
@@ -73,16 +75,10 @@ func show_mesh(at: Node3D, name: String) -> void:
 	at.add_child(m)
 
 static func make_meshes() -> void:
-	var wet := func(color: String) -> StandardMaterial3D:
-		var m := Arena.plain()
-		m.albedo_color = Color(color)
-		m.roughness = 0.22
-		m.metallic_specular = 0.8
-		return m
-	var flesh: Material = wet.call("6e2432")
-	var plate: Material = wet.call("2a0c16")
-	var pale: Material = wet.call("a87c6c")
-	var gum: Material = wet.call("8a2838")
+	var flesh := Arena.matte(Color("6e2432"))
+	var plate := Arena.matte(Color("2a0c16"))
+	var pale := Arena.matte(Color("a87c6c"))
+	var gum := Arena.matte(Color("8a2838"))
 	var tooth := Arena.matte(Color("b9a878"))
 	var old := Arena.matte(Color("7d6a40"))
 	var pit := Arena.matte(Color("120204"))
@@ -145,6 +141,7 @@ func _physics_process(delta: float) -> void:
 	if rising > 0:
 		hatch(delta)
 		return
+	unfold(delta)
 	if on:
 		suck(delta)
 		return
@@ -170,7 +167,7 @@ func _physics_process(delta: float) -> void:
 		wriggle(34, 1.0)
 		if leaping:
 			var up := clampf(velocity.y * 0.12, -0.7, 0.7)
-			body.rotation = Vector3(lerp_angle(body.rotation.x, up + 0.5, 0.3), 0, 0)
+			body.rotation = Vector3(lerp_angle(body.rotation.x, up + 0.15, 0.3), 0, 0) # mouth first
 			if can_latch() and (position + Vector3.UP * 0.2).distance_to(arena.player.camera.global_position) < LEAP.reach:
 				latch()
 				return
@@ -321,6 +318,25 @@ func hatch(delta: float) -> void:
 
 # --- On your face ---
 
+# Its whole head opens into the mouth in maw.gd when it leaps, and closes again when it missed or was thrown.
+func unfold(delta: float) -> void:
+	var wide := on or leaping and flying
+	if wide and not maw:
+		maw = Maw.new()
+		links[0].add_child(maw)
+		links[0].get_child(0).mesh = meshes.bare
+	if not maw:
+		return
+	bloom = move_toward(bloom, float(wide), delta * (4.5 if wide else 2.5))
+	maw.scale = Vector3.ONE * lerpf(0.35, 1, bloom)
+	maw.position.z = lerpf(-0.09, -0.34, bloom) - (minf(arena.player.grip, 1) * Maw.STRETCH if on else 0.0)
+	if not on:
+		maw.chew(0.4, stride, 0.0 if wide else 0.6)
+	if bloom <= 0:
+		maw.queue_free()
+		maw = null
+		links[0].get_child(0).mesh = meshes.link0
+
 func latch() -> void:
 	on = true
 	flying = false
@@ -330,11 +346,10 @@ func latch() -> void:
 	velocity = Vector3.ZERO
 	arena.player.seize(self)
 	body.reparent(arena.player.camera, false)
-	links[0].get_child(0).mesh = meshes.bare
-	maw = Maw.new()
-	maw.position = Vector3(0, 0, -0.2)
-	maw.scale = Vector3.ONE * 1.12
-	links[0].add_child(maw)
+	for link in links:
+		link.rotation = Vector3.ZERO # or its mouth is off to one side
+	bloom = maxf(bloom, 0.7)
+	unfold(0)
 	hold_on(1.0)
 	arena.play("clamp")
 
@@ -342,39 +357,66 @@ func suck(delta: float) -> void:
 	position = arena.player.position + Vector3.UP * 0.9
 	stride += delta
 	bite -= delta
-	if bite <= 0 and not arena.over:
+	if bite <= 0:
 		bite = SUCK.every
-		arena.player.hurt(SUCK.damage, position - arena.player.basis.z)
-		arena.play("snap")
-		arena.play("grind", null, 0.8 + arena.player.grip * 0.5)
-		var p = arena.player # it shakes what it has hold of
-		p.neck.speed += Vector3(randf_range(0.8, 1.6), randf_range(-1.4, 1.4), randf_range(-1.8, 1.8))
-		p.body.speed += Vector3(0, -0.15, -0.35)
-		var b = arena.burst(p.camera.global_position - p.camera.global_basis.z * 0.24 - p.camera.global_basis.y * 0.05, Arena.BLOOD, 16, 0.009)
-		b.direction = p.camera.global_basis.z * 0.3 + p.camera.global_basis.y
-		b.spread = 80
-		b.slowest = 0.3
-		b.fastest = 1.5
-		b.smallest = 0.3
-	hold_on(0.35)
+		if not arena.over: # or it eats on in silence
+			tear()
+	hold_on(0.5)
 
-# Mouth first against your face, its body hanging off it and its legs round your head. Pulling brings it away a little.
+# A bite takes a piece out of you: it flies past and sticks to your eyes, and your head is jerked about.
+func tear() -> void:
+	var p = arena.player
+	p.hurt(SUCK.damage, position - p.basis.z)
+	arena.play("snap")
+	arena.play("grind", null, 0.8 + p.grip * 0.5)
+	p.neck.speed += Vector3(randf_range(1.4, 2.6), randf_range(-2.2, 2.2), randf_range(-3, 3))
+	p.body.speed += Vector3(0, -0.25, -0.6)
+	p.shake = maxf(p.shake, 0.6)
+	gush(26, Arena.BLOOD, 0.011)
+	gush(9, Color("b8746a"), 0.02) # and flesh
+	stain(randi_range(3, 5))
+
+# Out of its mouth and past your eyes.
+func gush(many: int, color: Color, size: float) -> void:
+	var c: Camera3D = arena.player.camera
+	var b = arena.burst(c.global_position - c.global_basis.z * 0.3 - c.global_basis.y * 0.03, color, many, size)
+	b.shine = 0
+	b.direction = c.global_basis.z + c.global_basis.y * 0.7
+	b.spread = 65
+	b.slowest = 0.5
+	b.fastest = 2.2
+	b.smallest = 0.35
+
+func stain(many: int) -> void:
+	if not is_instance_valid(stains):
+		stains = Maw.Stains.new()
+		arena.player.camera.add_child(stains)
+	stains.add(many)
+
+# Mouth first against your face, its body behind it and its legs round your head. It comes at your eyes when it bites, and
+# shuts out the light. Pulling brings it away, though its lips hold on.
 func hold_on(much: float) -> void:
-	var pulled: float = arena.player.grip
-	var gulp := pow(maxf(sin(bite / SUCK.every * TAU), 0), 2)
-	var to := Transform3D(Basis.from_euler(Vector3(-0.25 + pulled * 0.35 + sin(stride * 9) * 0.03, PI + sin(stride * 7) * 0.05, 0.25 + sin(stride * 5) * 0.05 + pulled * randfn(0, 0.12))),
-		Vector3(-0.06 + randfn(0, 0.006) * pulled, -0.07 + gulp * 0.01, -0.74 - pulled * 0.16 + (0.07 if bite < 0.05 or bite > SUCK.every - 0.06 else gulp * 0.03)))
-	body.transform = to if much >= 1 else body.transform.interpolate_with(to, much)
+	var pulled: float = minf(arena.player.grip, 1)
+	var had := maw.off
+	maw.chew(clampf(bite / SUCK.every, 0, 1), stride, pulled)
+	if maw.off > had: # one more lip comes off
+		arena.player.neck.speed += Vector3(-1.2, randf_range(-1, 1), randf_range(-1.5, 1.5))
+		gush(8, Arena.BLOOD, 0.012)
+		stain(1)
+	var black := smoothstep(SUCK.every - 0.16, SUCK.every - 0.04, bite) # right after a bite
+	arena.air.adjustment_brightness = lerpf(0.36, 1, sqrt(maw.open)) * (1 - black * 0.8)
 	for k in links.size(): # what it drinks runs down its body
 		var full := pow(maxf(sin(stride * 7 - k * 1.1), 0), 3)
 		links[k].scale = Vector3(1 + full * 0.22, 1 + full * 0.22, 1) if k else Vector3.ONE
-		links[k].position = Vector3(sin(stride * 4 - k * 0.8) * 0.012 * k, 0.15 + k * k * 0.006, (k - 1.5) * LINK)
-	if maw:
-		maw.chew(clampf(bite / SUCK.every, 0, 1), stride, pulled)
-	for i in legs.size():
-		var side := -1.0 if i % 2 == 0 else 1.0
-		var grip := 0.62 - (i / 2) * 0.22 - pulled * 0.3 + sin(stride * 11 + i * 1.7) * 0.12
-		legs[i].rotation = Vector3(0, (PI if side < 0 else 0.0) + side * grip, 0.45 + sin(stride * 13 + i) * 0.1)
+		links[k].position = Vector3(sin(stride * 4 - k * 0.8) * 0.02 * k, 0.15 + k * k * 0.006, (k - 1.5) * LINK)
+	var face := Transform3D(Basis.from_euler(Vector3(sin(stride * 9) * 0.04 - 0.04 + pulled * randfn(0, 0.03), PI + sin(stride * 7) * 0.05, sin(stride * 5) * 0.07 + pulled * randfn(0, 0.08))),
+		Vector3(sin(stride * 6) * 0.008 + randfn(0, 0.006) * pulled, -0.01, -maw.far))
+	var to := face * Transform3D(Basis.IDENTITY, -links[0].position - maw.position)
+	body.transform = to if much >= 1 else body.transform.interpolate_with(to, much)
+
+# Where your hand holds on to it, beside its lips, as the camera sees it. side: 1 for the right.
+func handle(side: float) -> Vector3:
+	return body.transform * links[0].transform * maw.transform * Vector3(-side * lerpf(0.19, 0.31, maw.open), -0.08, -0.06)
 
 func let_go() -> void:
 	on = false
@@ -382,11 +424,8 @@ func let_go() -> void:
 	body.transform = Transform3D.IDENTITY
 	for link in links:
 		link.scale = Vector3.ONE
-	if maw:
-		maw.queue_free()
-		maw = null
-		links[0].get_child(0).mesh = meshes.link0
 	collision_layer = Arena.ENEMY
+	arena.air.adjustment_brightness = 1
 	if arena.player.leech == self:
 		arena.player.leech = null
 
@@ -395,16 +434,21 @@ func torn_off(way: Vector3) -> void:
 	arena.play("tear_free")
 	let_go()
 	position = arena.player.camera.global_position + way * 0.35 + Vector3.DOWN * 0.4
-	rotation.y = arena.player.rotation.y
+	rotation.y = arena.player.rotation.y + PI # still snapping at you
+	body.position = Vector3(0, 0.25, 0.5) # from where it was, but never through a wall
+	body.create_tween().tween_property(body, "position", Vector3.ZERO, 0.25)
 	velocity = way * 13 + Vector3.UP * 2
 	flying = true
 	collision_mask = Arena.WORLD
 	impact = max_health / 3
 	arena.spray(position, way, 1.6)
+	gush(24, Arena.BLOOD, 0.014)
+	stain(6)
 
 func _exit_tree() -> void:
 	if on and is_instance_valid(body): # it's on the camera, so it wouldn't go with the rest
 		body.queue_free()
+		arena.air.adjustment_brightness = 1
 		if is_instance_valid(arena.player):
 			arena.player.leech = null
 
@@ -442,6 +486,7 @@ func die() -> void:
 	arena.burst(position + Vector3.UP * 0.2, Color("a8c040"), 30, 0.07)
 	arena.play("plop", position, 1.2, 3)
 	arena.play("head", position, 1.4)
+	links[0].get_child(0).mesh = meshes.link0
 	for link in links:
 		arena.toss(link.get_child(0), (kick if kick else away() * 2) + random_direction() * 2.5 + Vector3.UP * randf_range(1.5, 4))
 	hide()
@@ -467,6 +512,7 @@ func grab(at: Vector3) -> void:
 	if rising > 0 or on:
 		return
 	flying = false
+	leaping = false
 	winding = 0
 	held = HELD_TIME
 	held_at = at + random_direction() * 0.6
