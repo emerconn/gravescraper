@@ -40,7 +40,9 @@ const GET_UP := 0.4
 const BODY_TIME := 16.0 # how long the dead lie around
 const FALL := 6.0 # this far below the floor counts as thrown off the roof
 const OVERKILL := 1.2 # this many times its full health in a quarter second blows it apart
-const SPIT := 6.0 # how fast acid flies: slow enough to see coming and step aside
+const SPIT := 6.5 # how fast acid flies: slow enough to see coming and step aside
+const CAST := {gone = 0.8, over = 1.35} # seconds a spitter needs: when it leaves its mouth or hand, and when it's done
+const THROWS := 0.3 # how often it throws a piece of itself instead
 const WIND_UP := 0.38 # seconds a zombie draws back before it strikes
 const STRIKE := 0.95 # the whole blow
 const DEATHS := {knees = 0.75, back = 0.55, spin = 0.45, headless = 1.3} # how long each lasts before it drops
@@ -95,6 +97,9 @@ var speed := 0.0
 var crawling := false
 var skin: StandardMaterial3D
 var look := randi() % Bodies.LOOKS
+var casting := -1.0 # seconds since it began to spit or throw
+var throwing := -1 # which arm it throws with, or -1 to spit
+var lump: MeshInstance3D # what it tore out
 var strike := 9.0 # seconds since it began a blow
 var blow := 0 # with the left hand, the right, or both
 var toppling := 0.0 # seconds left of falling over
@@ -509,6 +514,8 @@ func _physics_process(delta: float) -> void:
 	var holding := kind == "spitter" and not crawling and sees and dist < SHOOT_RANGE
 	if arena.over:
 		pass
+	elif casting >= 0: # stands still for it
+		cast(delta)
 	elif holding:
 		dir = flat.normalized().cross(Vector3.UP) * strafe
 		if dist < 6:
@@ -536,6 +543,8 @@ func _physics_process(delta: float) -> void:
 	velocity.y -= 18 * delta
 	move_and_slide()
 	shamble(Vector2(velocity.x, velocity.z).length() * delta)
+	if casting >= 0 and not crawling:
+		cast_pose()
 	if crawling:
 		drip_time -= delta
 		if drip_time <= 0:
@@ -549,8 +558,11 @@ func _physics_process(delta: float) -> void:
 	attack -= delta
 	if holding:
 		if attack <= 0:
-			attack = randf_range(2.2, 3.6)
-			spit()
+			attack = randf_range(2.8, 4.2)
+			casting = 0.0
+			var arms := [0, 1].filter(func(k: int) -> bool: return not armless(3 + k * 2))
+			throwing = arms.pick_random() if arms and randf() < THROWS else -1
+			arena.play("snarl", position, throat * 1.15)
 	elif (kind != "spitter" or crawling) and sees and dist < MELEE_RANGE * size and absf(to.y) < 2 and attack <= 0:
 		attack = 1.4
 		strike = 0.0
@@ -565,13 +577,81 @@ func _physics_process(delta: float) -> void:
 func armless(i: int) -> bool:
 	return is_lost(i) or is_lost(i + LOWER)
 
+# Getting ready to spit or throw, and doing it.
+func cast(delta: float) -> void:
+	var before := casting
+	casting += delta
+	if crawling:
+		stop_casting()
+		return
+	if throwing >= 0 and before < 0.32 and casting >= 0.32: # digs into its own belly
+		Gore.carve(pieces[0], Vector3(randf_range(-0.12, 0.12), -0.08, -0.2), 0.13)
+		settle(0)
+		arena.spray(mouth() + Vector3.DOWN * 0.6, -basis.z, 0.9)
+		arena.play("gore", position, 0.9)
+		if casting < 0 or health <= 0: # that did it in
+			return
+		lump = Arena.mesh_box(Vector3(0.22, 0.2, 0.22), Arena.matte(Color("7a1414")), Vector3(0, -0.26, -0.04))
+		lump.add_child(Arena.mesh_box(Vector3(0.13, 0.12, 0.13), Arena.glow(Orb.ACID, 2.5), Vector3(0.07, 0.05, -0.05)))
+		pieces[8 + throwing * 2].mesh.add_child(lump)
+	elif throwing < 0 and casting < CAST.gone and int(before * 14) != int(casting * 14): # it runs over
+		arena.burst(mouth(), Orb.ACID, 1, 0.045)
+	if before < CAST.gone and casting >= CAST.gone:
+		spit()
+	if casting >= CAST.over:
+		stop_casting()
+
+func stop_casting() -> void:
+	casting = -1.0
+	pieces[0].mesh.scale = Vector3.ONE
+	if is_instance_valid(lump):
+		lump.queue_free()
+	lump = null
+
+# Leans back while its belly swells, then snaps forwards. Or reaches into itself, winds up and throws.
+func cast_pose() -> void:
+	var t: float = casting / CAST.gone
+	if throwing < 0:
+		var full := smoothstep(0, 0.95, t) if t < 1 else 0.0
+		pieces[0].mesh.scale = Vector3(1 + full * 0.16, 1 + full * 0.05, 1 + full * 0.42 + sin(casting * 30) * 0.03 * full)
+		if t < 1:
+			turn(0, 0.62 * full, 0, sin(casting * 24) * 0.04, 0.35)
+			turn(1, 0.45 * full + sin(casting * 21) * 0.1, 0, 0, 0.35)
+		elif casting < CAST.gone + 0.24:
+			turn(0, -0.85, 0, 0, 0.75)
+			turn(1, 0.62, 0, 0, 0.75)
+		for k in 2: # arms back, then flung behind it
+			turn(3 + k * 2, -0.5 * full if t < 1 else -1.0, 0, (k * 2 - 1) * (0.35 + 0.4 * full), 0.3)
+		return
+	var i := 3 + throwing * 2
+	var side := throwing * 2 - 1.0
+	if casting < 0.36: # into the belly
+		reach(i, Vector3(0, 0.95, -0.3), Vector3(side, -0.4, 0.3), 0.5)
+		turn(0, -0.35, side * 0.3, 0, 0.3)
+		turn(1, -0.4, 0, 0, 0.3)
+	elif t < 1: # back and up
+		turn(i, 2.9, 0, side * 0.4, 0.3)
+		turn(i + LOWER, 1.1, 0, 0, 0.3)
+		turn(0, 0.35, side * -0.7, 0, 0.3)
+		turn(1, 0.1, side * 0.5, 0, 0.3)
+	elif casting < CAST.gone + 0.26: # and over the top
+		turn(i, 0.6, 0, side * -0.3, 0.7)
+		turn(i + LOWER, 0.1, 0, 0, 0.7)
+		turn(0, -0.75, side * 0.7, 0, 0.7)
+
+func mouth() -> Vector3:
+	return pieces[1].mesh.global_transform * Vector3(0, -0.12, -0.24)
+
 func spit() -> void:
 	var orb := Orb.new()
 	orb.arena = arena
-	orb.position = position + Vector3.UP * (0.6 if crawling else 1.4)
-	orb.velocity = (arena.player.position + Vector3.UP * 1.2 - orb.position).normalized() * SPIT
+	orb.flesh = throwing >= 0
+	orb.position = lump.global_position if is_instance_valid(lump) else mouth()
+	if is_instance_valid(lump):
+		lump.queue_free()
+	orb.aim(arena.player.position + Vector3.UP * 1.25, SPIT * (1.35 if orb.flesh else 1.0))
 	arena.game.add_child(orb)
-	arena.play("orb", orb.position)
+	arena.play("orb", orb.position, 0.8 if orb.flesh else 1.0)
 
 # Bosses stop, glow, then run at you.
 func rush(delta: float, dist: float) -> float:
@@ -617,6 +697,10 @@ func hurt(amount: int, head := false) -> void:
 		health -= amount
 	arena.burst(middle(), Color("6a0808"), 6, 0.055)
 	flinch = 1.0
+	if casting >= 0 and casting < CAST.gone: # it goes down the wrong way
+		arena.burst(mouth(), Orb.ACID, 14, 0.05)
+		stop_casting()
+		attack = maxf(attack, 1.6)
 	if health <= 0:
 		if head:
 			arena.earn(50)
@@ -1156,6 +1240,8 @@ func unearth() -> void:
 func limp(joined := true) -> void:
 	if parts:
 		return
+	if casting >= 0:
+		stop_casting()
 	hull.disabled = true
 	dying = 0
 	toppling = 0
@@ -1351,6 +1437,8 @@ func stagger(way: Vector3, power: float) -> void:
 		return
 	way.y = 0
 	strike = 9.0
+	if casting >= 0:
+		stop_casting()
 	attack = maxf(attack, 0.9)
 	if kind == "boss":
 		jolt += Vector3(0.25, randf_range(-0.2, 0.2), 0)

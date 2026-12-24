@@ -771,6 +771,35 @@ func guns() -> void:
 	a.wave = 1
 	a.next = null
 
+	# Spitters show what they're doing
+	clear(a)
+	p.position = Vector3(18, 0, 3)
+	p.health = 100
+	for arm: int in [-1, 1]:
+		var spitter = dummy(a, Vector3(18, 0, 11), "spitter")
+		spitter.sees = true
+		spitter.casting = 0.0
+		spitter.throwing = arm
+		var orbs := func() -> Array: return a.game.get_children().filter(func(n): return n.get_script() == a.Orb)
+		await frames(40)
+		check(orbs.call().is_empty() and spitter.casting > 0, "a spitter takes its time to %s" % ("throw" if arm >= 0 else "spit"))
+		check(arm < 0 or is_instance_valid(spitter.lump), "with something in its hand" if arm >= 0 else "with its belly full")
+		await frames(14)
+		check(orbs.call().size() == 1 and orbs.call()[0].flesh == (arm >= 0), "and then out it comes")
+		for i in 60 * 3:
+			await physics_frame
+			p.safe = 0
+			if orbs.call().is_empty():
+				break
+		check(p.health < 100, "it reaches you if you stand still (%d health)" % p.health)
+		p.health = 100
+		spitter.casting = 0.2
+		spitter.throwing = arm
+		spitter.hurt(5)
+		await frames(60)
+		check(orbs.call().is_empty() and spitter.pieces[0].mesh.scale == Vector3.ONE, "a hit spoils it")
+		clear(a)
+
 	# Hitting with the gun
 	clear(a)
 	p.guns.assign([a.Guns.make("rifle")])
