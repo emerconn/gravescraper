@@ -715,7 +715,7 @@ func update_drops(delta: float) -> void:
 
 func power_up(kind: String) -> void:
 	hud.announce(DROPS[kind].name)
-	play("wonder")
+	play("power")
 	match kind:
 		"insta": insta = POWER_TIME
 		"double": double = POWER_TIME

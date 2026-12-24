@@ -240,6 +240,14 @@ func guns() -> void:
 				missing.append(m.get_string(1))
 	check(missing.is_empty() and sfx.all.size() > 35, "%d sounds, none missing %s" % [sfx.all.size(), missing])
 
+	p.health = 50
+	var pack: Node3D = get_first_node_in_group("pickups")
+	pack.global_position = p.position + Vector3.UP * 0.8
+	a.power_up("double")
+	await frames(3)
+	a.double = 0
+	check(p.health > 50 and get_node_count_in_group("playing_heal") == 1 and get_node_count_in_group("playing_power") == 1, "health packs and power-ups make their sounds")
+
 	# A pair of pistols takes turns, and only the one that fired kicks.
 	p.guns.assign([a.Guns.make("pistol", 1)])
 	p.equip(0)
