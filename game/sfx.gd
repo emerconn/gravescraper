@@ -25,7 +25,7 @@ const LEVELS := {
 	gun_revolver = 10.0, gun_sawed_off = 10.0, gun_pistol = 9.0, step = -3.5, shuffle = -1.0, casing = -10.0, impact = 5.5, thud = 0.0, groan = -1.5, hit = 0.0,
 	headshot = 1.0, snarl = -3.5, scream = -1.5, slice = 2.5, kill = -0.5, gore = -3.5, chunk = -6.0, plop = -14.5, rip = 2.5, head = 3.5, chest = 3.5, crack = -4.0,
 	roar = 3.5, boom = 7.0, blast = 8.5, dig = 4.0, hurt = -6.5, gun_minigun = 5.5, gun_smg = 7.5, gun_rifle = 8.5, gun_nail_gun = 6.5, gun_freeze = 0.0,
-	buy = -2.5, deny = -2.0, wind = -12.0, strain = 0.5, heart = 0.5, far = 0.5, wonder = 0.0, heal = -1.5, power = 0.5, swing = -8.0, orb = 3.0, die = -7.0, reload_minigun = -13.5,
+	buy = -2.5, deny = -2.0, wind = -12.0, strain = 0.5, heart = 0.5, far = 0.5, wonder = 0.0, heal = -0.5, power = 0.5, swing = -8.0, orb = 3.0, die = -7.0, reload_minigun = -13.5,
 	gun_scythe = -1.0, gun_gravity = 4.5, gun_tesla = -0.5, shatter = 3.5, freeze = 2.5, wave = 0.5, rumble = -2.5} # dB
 const EASE := 0.25 # the last share of every layer slides to silence; stopping short clicks
 const VOICES := 18 # sounds at once; beyond that the small ones make way
@@ -41,6 +41,10 @@ static var last := {} # name: the variant played most recently
 # What each sound is made of. A list has variants, so repeats don't sound the same.
 static func recipes() -> Dictionary:
 	var r := {
+		heal = {rate = 32000, drive = 1.6, loud = 0.8, # a sharp breath in, then warmth that melts away
+			n = [[0, 0.32, 0.8, 1200, 5200, 700, 0.2, 3]],
+			t = [[0.16, 1.9, 0.7, 330, 392, 0.03, 3.2], [0.24, 1.9, 0.6, 494, 587, 0.03, 3.2], [0.32, 1.9, 0.5, 659, 784, 0.03, 3]],
+			m = [[0.32, 1.7, 0.12, 1568, 4]]},
 		spin = many(3, ratchet),
 		wave = {rate = 16000, drive = 2.0, loud = 0.95, t = [[0, 1.6, 1.0, 88, 34, 0.003, 3.2], [0.42, 1.8, 0.9, 80, 31, 0.003, 2.8]], n = [[0, 0.5, 0.5, 1200, 140, 40, 0.003, 9], [0.42, 1.6, 0.4, 900, 100, 40, 0.003, 3]], v = [[0.42, 2.0, 0.35, 41, 39, 0.3, 0.1, 0.5]], echo = [[0.26, 0.25]]},
 		rumble = {rate = 11025, drive = 2.0, loud = 0.85, n = [[0, 2.0, 1.0, 260, 120, 25, 0.25, 1.1], [0.2, 1.6, 0.35, 1400, 500, 200, 0.3, 1.8]], t = [[0, 1.9, 0.6, 38, 52, 0.3, 1]]},
@@ -55,11 +59,7 @@ static func recipes() -> Dictionary:
 		for take in takes:
 			for shape: String in Shapes.ALL[n]:
 				r[n].append({shape = shape, drive = DRIVE.get(n, 1.6), loud = 0.95})
-				if n == "heal": # strap pulled tight, then a breath out
-					r[n][-1].body = {drive = 1.4, under = 0.52,
-						n = [[0.23, 0.52, 0.48, 2400, 680, 360, 0.09, 4]],
-						t = [[0.24, 0.12, 0.45, 170, 66, 0.002, 33]]}
-				elif n in ["power", "wonder"]:
+				if n in ["power", "wonder"]:
 					r[n][-1].body = {drive = 2.3, under = 0.8,
 						n = [[0, 0.58, 0.6, 1700, 160, 80, 0.006, 7]],
 						t = [[0, 0.36, 0.95, 185, 44, 0.001, 11]]}

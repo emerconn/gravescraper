@@ -48,7 +48,6 @@
 	"buy": [["100-cc0-sfx/key_open_01", 0, 0.42], ["100-cc0-sfx/key_open_02", 0, 0.33]],
 	"deny": [["100-cc0-sfx/wooded_box_open", 0, 0.36]],
 	"wonder": [["100-cc0-sfx/metal_12", 0, 1.05]],
-	"heal": [["freesound/536231.", 0, 0.7], ["freesound/536230.", 0.22, 0.72]],
 	"power": [["100-cc0-sfx/metal_08", 0, 0.82]],
 	"coins": [["freesound/788073.", 0, 0.32], ["freesound/684167.", 0, 0.35]],
 	"heart": [["heartbeat-single-sound/heartbeat", 0, 0.7]],

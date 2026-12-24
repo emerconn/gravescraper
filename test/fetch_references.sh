@@ -19,7 +19,7 @@ mkdir -p reference/freesound
 for source in mnslugger20/244138 Kobrakon47/569309 klangfabrik/232750 MrGungus/773863 MrGungus/773864 MrGungus/773865 MrGungus/773867 MrGungus/773868 \
 	NinjaSharkStudios/712890 ecfike/177216 ecfike/177213 \
 	MrGungus/773857 MrGungus/773859 MrGungus/773872 egomassive/536805 hinchinbrook/496836 \
-	Rudmer_Rotteveel/536231 Rudmer_Rotteveel/536230 Mediasaur/788073 AKkingStudio/684167; do
+	Mediasaur/788073 AKkingStudio/684167; do
 	id=${source##*/}
 	file="reference/freesound/$id.mp3"
 	[ -s "$file" ] && continue
