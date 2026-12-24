@@ -23,8 +23,8 @@ const USUAL = {
 };
 // How clearly each should come through: 0 is a pistol shot, -10 half as loud, under -26 nobody notices.
 const WANT = {
-	blast: -5, boom: -3, hit: -6, headshot: -5, head: -7, chest: -7, rip: -10, gore: -11, crack: -13, chunk: -15, kill: -8, slice: -6, thud: -14, impact: -14, casing: -18, plop: -23,
-	groan: -13, snarl: -8, scream: -8, shuffle: -21, dig: -11, orb: -12, roar: -5, shatter: -8, freeze: -11, step: -16, swing: -11, heart: -12, far: -19, hurt: -7, die: -6,
+	blast: -3, boom: 0, hit: -6, headshot: -5, head: -7, chest: -7, rip: -10, gore: -11, crack: -13, chunk: -15, kill: -8, slice: -6, thud: -14, impact: -14, casing: -26, plop: -23,
+	groan: -13, snarl: -8, scream: -8, shuffle: -21, dig: -11, orb: -12, roar: -5, shatter: -8, freeze: -11, step: -20, swing: -11, heart: -12, far: -19, hurt: -7, die: -6,
 	reload_pistol: -12, reload_sawed_off: -12, reload_smg: -12, reload_revolver: -12, reload_rifle: -12, reload_nail_gun: -13, reload_minigun: -12, reload_energy: -14, buy: -11, deny: -13, heal: -8, power: -5, wonder: -8, wave: -9, rumble: -10,
 };
 const fix = process.argv.includes('--fix'), asked = process.argv.slice(2).filter(a => a !== '--fix');
