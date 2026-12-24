@@ -1320,8 +1320,9 @@ func swept(way: Vector3) -> void:
 		b.life = 1.1
 		b.gravity = -5.0 if rubble else -0.6
 		b.shrinks = true
-	var all := get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("bodies")
+	var all := get_tree().get_nodes_in_group("enemies")
 	all.sort_custom(func(a: Enemy, b: Enemy) -> bool: return a.position.dot(way) > b.position.dot(way))
+	all += get_tree().get_nodes_in_group("bodies")
 	for i in all.size():
 		var id: int = all[i].get_instance_id()
 		get_tree().create_timer(0.02 + i * 0.03, false).timeout.connect(func() -> void: later.append([id, "swept", [-way]]))
@@ -1486,12 +1487,15 @@ func add_gib(piece: Dictionary, cells: Variant, speed: Vector3, with := []) -> R
 	for other: Dictionary in with:
 		var o := MeshInstance3D.new()
 		o.mesh = other.mesh.mesh
-		o.material_override = coat
+		o.material_override = gib_look()
 		o.transform = from.affine_inverse() * other.mesh.global_transform
 		if other.get("stale", 0):
 			Gore.dress(o, other, other.cells)
 		m.add_child(o)
 	return gib_body(m, from, box, speed)
+
+func gib_look() -> Material:
+	return burnt if city.kaboom.since > 1.3 and city.kaboom.since < City.Kaboom.ARRIVES + 3 else coat
 
 # m is drawn as if it were still at from; box is what it takes up there.
 func gib_body(m: MeshInstance3D, from: Transform3D, box: AABB, speed: Vector3) -> RigidBody3D:
@@ -1500,7 +1504,7 @@ func gib_body(m: MeshInstance3D, from: Transform3D, box: AABB, speed: Vector3) -
 		old[0].remove_from_group("gibs")
 		old[0].queue_free()
 	var size := from.basis.get_scale()
-	m.material_override = burnt if city.kaboom.since < City.Kaboom.ARRIVES + 3 else coat
+	m.material_override = gib_look()
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	m.scale = size
 	m.position = -box.get_center() * size

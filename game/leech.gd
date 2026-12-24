@@ -143,8 +143,8 @@ func _physics_process(delta: float) -> void:
 		return
 	unfold(delta)
 	if arena.doomed(): # it holds on, or lies there and burns
-		bite = maxf(bite, 0.3)
-		dazed = maxf(dazed, 0.5)
+		bite = 1.3
+		dazed = 1.3
 		if not on and randf() < delta * 14:
 			ember(position + Vector3.UP * 0.25, 0.09, 4)
 	if on:

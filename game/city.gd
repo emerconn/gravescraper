@@ -461,7 +461,8 @@ func apply() -> void:
 	var burning: bool = kaboom.since < MOON_BACK
 	moon.basis = Basis.looking_at(-(kaboom.way + Vector3.UP * 0.24)) if burning else moon_home
 	if burning:
-		moon.light_energy = fire * 1.5 * (1 - smoothstep(MOON_BACK - 6, MOON_BACK, kaboom.since)) + glare * 7
+		moon.light_energy = fire * 1.5 * (1 - smoothstep(MOON_BACK - 6, MOON_BACK, kaboom.since)) + glare * 7 \
+			+ arena.MOONLIGHT * (1 - smoothstep(0, kaboom.SWELL, kaboom.since)) # or it gets darker first
 		moon.light_color = Color("ff7a30").lerp(Color("ffd29a"), glare)
 	else:
 		moon.light_energy = arena.MOONLIGHT * smoothstep(MOON_BACK, MOON_BACK + 5, kaboom.since) + flash * 2.4
@@ -482,7 +483,7 @@ func apply() -> void:
 	var falling := maxf(now.rain, now.snow * 0.8)
 	var hot := 0.35 if want == WEATHER.ember else 0.0
 	var ash := smoothstep(kaboom.ARRIVES, kaboom.ARRIVES + 2, kaboom.since) * fire * 0.3
-	drops.visible = falling > 0.02 or hot > 0 or ash > 0.01
+	drops.visible = falling > 0.02 or hot > 0 or ash > 0.01 or not arena.loaded # behind the menu, or the first drop takes 50 ms
 	var d: ShaderMaterial = drops.material_override
 	d.set_shader_parameter("amount", maxf(falling, hot))
 	d.set_shader_parameter("snow", float(now.snow > now.rain))

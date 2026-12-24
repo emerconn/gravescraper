@@ -26,7 +26,9 @@ await get_tree().create_timer(3.0).timeout
 await crowd.call(16)
 await watch.call("sixteen zombies", 1.0)
 power_up("nuke")
-await watch.call("kaboom", 1.2)
+await watch.call("kaboom, everyone burning", 2.7)
+await watch.call("the wave gets here", 1.5)
+await watch.call("the city burning", 1.0)
 city.lightning()
 await watch.call("lightning", 0.8)
 for id: String in ["insta", "double", "ammo"]:

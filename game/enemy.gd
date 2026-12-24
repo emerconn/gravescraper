@@ -1051,9 +1051,9 @@ func burn(delta: float) -> void:
 	if rising > 0: # as far as it had come
 		return
 	rotation.y = lerp_angle(rotation.y, atan2(-k.way.x, -k.way.z), 1 - exp(-6 * delta))
-	velocity = Vector3(0, velocity.y - 18 * delta, 0)
+	velocity = -k.way * 11 * maxf(scorched - 0.9, 0) * float(t >= 1) + Vector3.UP * (velocity.y - 18 * delta)
 	move_and_slide()
-	stride += delta * 0.6
+	stride += delta * (0.6 if t < 1 else -5.0 * scorched)
 	flinch = 0
 	if crawling:
 		crawl()
@@ -1111,7 +1111,16 @@ func swept(way: Vector3) -> void:
 		stagger(way, 12)
 		return
 	kick = way * randf_range(9, 15) + Vector3.UP * randf_range(3, 7) # as an explosion does: nothing gets out of a host alive
+	shattered = true # comes apart at every joint. Bursting each of them would be too much, so only the head of those near you does
+	sliced = true
+	burst = true
 	hurt(max_health * 4)
+	for b in parts:
+		b.linear_velocity += random_direction() * 4
+		b.angular_velocity = random_direction() * 12
+	arena.spray(middle(), way, 2.5)
+	if parts and position.distance_to(arena.player.position) < 8:
+		pop(1)
 
 # --- Losing pieces ---
 
