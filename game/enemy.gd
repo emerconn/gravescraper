@@ -1705,9 +1705,9 @@ func run_over(at: Vector3, reach: float, way: Vector3) -> void:
 		if arena.has("dominoes"):
 			after = arena.player.nearest(e.position, 9, [e] + get_tree().get_nodes_in_group("enemies").filter(func(o) -> bool: return o.thrown or o.rising > 0))
 		if after:
-			e.throw_to([after.position + Vector3.UP * (0.5 if after.crawling else 1.1)], (ram if ram else 60) * 2, false)
+			arena.later.push_front([e.get_instance_id(), "throw_to", [[after.position + Vector3.UP * (0.5 if after.crawling else 1.1)], (ram if ram else 60) * 2, false]])
 		else:
-			e.launch(way + random_direction() * 0.5 * way.length(), 7)
+			arena.later.push_front([e.get_instance_id(), "launch", [way + random_direction() * 0.5, 7]])
 
 # The end of a throw: it stops dead, and whatever it hit gives way.
 func crash(way: Vector3) -> void:
@@ -1720,17 +1720,26 @@ func crash(way: Vector3) -> void:
 	goals = []
 	toss_time = 0
 	run_over(torso.position + Vector3.DOWN * 0.9, 2.1, way)
-	var hurts := impact
+	arena.later.append([get_instance_id(), "smash", [impact]])
 	impact = 0
 	ram = 0
-	hurt(hurts)
-	if health <= 0 and not burst and hurts >= max_health * OVERKILL: # was dead already
-		arena.later.append([get_instance_id(), "blow_apart", [0.65]])
 	for b in parts:
 		b.linear_velocity = out * randf_range(1.5, 4) + random_direction() * 1.5
 	torso.collision_layer |= Arena.BODY
 	torso.collision_mask |= Arena.BODY
 	speed_before = torso.linear_velocity
+
+# What that does to it. It bursts a moment later, because it's rarely the only one.
+func smash(hurts: int) -> void:
+	var was_alive := health > 0
+	hurt(hurts)
+	recent = 0 # or it would burst right now
+	if health > 0:
+		return
+	if was_alive:
+		shove(Vector3.UP * 2)
+	if not burst and hurts >= max_health * OVERKILL:
+		arena.later.append([get_instance_id(), "blow_apart", [0.65]])
 
 # Thrown at you by another one.
 func hurl(speed_now: Vector3, hurts: int) -> void:
