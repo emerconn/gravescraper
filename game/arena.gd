@@ -9,6 +9,7 @@ const Floors := preload("res://game/floors.gd")
 const Shop := preload("res://game/shop.gd")
 const Guns := preload("res://game/guns.gd")
 const Gore := preload("res://game/gore.gd")
+const Orb := preload("res://game/orb.gd")
 
 const COLS := 18
 const ROWS := 16
@@ -32,6 +33,7 @@ const CROWD := 24 # most zombies at once
 const BODIES := 12 # most dead ones lying around
 const GIBS := 30 # most loose body parts
 const GIB_TIME := 6.0
+const MAX_LINES := 1200.0 # the 3D view is drawn at most this tall, then stretched; the text stays sharp
 const DROP_CHANCE := 0.06
 const DROP_LIFE := 20.0
 const POWER_TIME := 20.0
@@ -50,6 +52,10 @@ const BODY := 16 # ragdoll torsos, so they bump into each other
 const FENCE := 8 # invisible: keeps everyone on the tower but lets shots out
 
 static var best := 0
+# Making these anew for every zombie and shot caused stutters. Don't change one: duplicate() it first.
+static var boxes := {}
+static var mattes := {}
+static var glows := {}
 
 var tower_seed := 0 # which tower this is; 0 picks one
 
@@ -104,6 +110,9 @@ func _ready() -> void:
 	hud = Hud.new()
 	hud.console.arena = self
 	add_child(hud)
+	get_window().size_changed.connect(fit_view)
+	fit_view()
+	warm_up()
 	for line in from_address("cmd").split(";"):
 		if line:
 			print(hud.console.run(line))
@@ -117,6 +126,47 @@ func from_address(key: String) -> String:
 	if not OS.has_feature("web"):
 		return ""
 	return str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('%s') || ''" % key, true))
+
+func fit_view() -> void:
+	get_window().scaling_3d_scale = minf(1, MAX_LINES / get_window().size.y)
+
+# Browsers stall the first time they draw something new. So draw it all once, tiny, behind the menu.
+func warm_up() -> void:
+	var all := Node3D.new()
+	all.position.z = -1
+	all.scale = Vector3.ONE * 0.005
+	player.camera.add_child(all)
+	for id: String in Guns.ALL:
+		all.add_child(Guns.model(id))
+	for kind: String in Enemy.KINDS:
+		var e := Enemy.new()
+		e.arena = self
+		e.kind = kind
+		e.process_mode = PROCESS_MODE_DISABLED
+		all.add_child(e)
+		e.remove_from_group("enemies")
+		e.hull.disabled = true
+		e.position = Vector3.ZERO
+		if kind == "walker": # with holes in it
+			for piece in e.pieces:
+				Gore.carve(piece, Vector3.ZERO, 0.1)
+				piece.mesh.material_override = null
+				piece.mesh.mesh = Gore.build(piece, piece.cells, flesh, bone)
+	var orb := Orb.new()
+	orb.process_mode = PROCESS_MODE_DISABLED
+	all.add_child(orb)
+	for kind: String in DROPS:
+		all.add_child(drop_sign(kind))
+	for size: float in [0.045, 0.07]:
+		burst(player.camera.global_position - player.camera.global_basis.z * 2, Color("6a0808"), 1, size).process_mode = PROCESS_MODE_ALWAYS
+	var letters := hud.letters()
+	hud.add_child(letters)
+	for lit: bool in [true, false]: # lamps change how things are drawn
+		player.flash_mesh.visible = lit
+		for i in 2:
+			await get_tree().process_frame
+	all.queue_free()
+	letters.queue_free()
 
 # --- Level ---
 
@@ -210,7 +260,7 @@ func build_floor(floor_number: int) -> Node3D:
 				"H": add_pickup(root, at)
 				".":
 					if randf() < 0.05:
-						var stain := mesh_box(Vector3(randf_range(0.5, 1.6), 0.02, randf_range(0.5, 1.6)), blood, at)
+						var stain := mesh_box(Vector3(snappedf(randf_range(0.5, 1.6), 0.1), 0.02, snappedf(randf_range(0.5, 1.6), 0.1)), blood, at)
 						if floor_number > 1 and stairwell(floor_number - 1).has_point(Vector2(at.x, at.z)):
 							# There's no floor under it until the hole is sealed.
 							stain.visible = false
@@ -310,26 +360,35 @@ func open_stairs() -> void:
 	if area.has_point(Vector2(p.x, p.z)) and surface < p.y + 2.3:
 		player.position.y = maxf(p.y, surface + 0.3)
 
+static func box_mesh(size: Vector3) -> BoxMesh:
+	if size not in boxes:
+		boxes[size] = BoxMesh.new()
+		boxes[size].size = size
+	return boxes[size]
+
 static func mesh_box(size: Vector3, mat: Material, at := Vector3.ZERO) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
-	m.mesh = BoxMesh.new()
-	m.mesh.size = size
+	m.mesh = box_mesh(size)
 	m.material_override = mat
 	m.position = at
 	return m
 
 static func glow(color: Color, energy := 2.0) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = color
-	m.emission_enabled = true
-	m.emission = color
-	m.emission_energy_multiplier = energy
-	return m
+	var key := [color, energy]
+	if key not in glows:
+		var m := StandardMaterial3D.new()
+		m.albedo_color = color
+		m.emission_enabled = true
+		m.emission = color
+		m.emission_energy_multiplier = energy
+		glows[key] = m
+	return glows[key]
 
 static func matte(color: Color) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = color
-	return m
+	if color not in mattes:
+		mattes[color] = StandardMaterial3D.new()
+		mattes[color].albedo_color = color
+	return mattes[color]
 
 static func grid_material(base: Color, line: Color) -> StandardMaterial3D:
 	var img := Image.create(128, 128, true, Image.FORMAT_RGB8)
@@ -368,12 +427,14 @@ func build_lighting() -> void:
 	moonlight.light_color = Color("c4dccb")
 	moonlight.light_energy = 0.8
 	moonlight.shadow_enabled = true
+	moonlight.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL # one pass; the default is four
+	moonlight.directional_shadow_max_distance = 45
 	add_child(moonlight)
 	var moon := MeshInstance3D.new()
 	moon.mesh = SphereMesh.new()
 	moon.mesh.radius = 45
 	moon.mesh.height = 90
-	var mat := matte(Color("d9e6c4"))
+	var mat: StandardMaterial3D = matte(Color("d9e6c4")).duplicate()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.disable_fog = true
 	moon.material_override = mat
@@ -608,6 +669,11 @@ func add_drop(kind: String, at: Vector3) -> void:
 	d.set_meta("kind", kind)
 	d.set_meta("life", DROP_LIFE)
 	d.add_child(mesh_box(Vector3.ONE * 0.45, glow(Color(DROPS[kind].color), 2.5)))
+	d.add_child(drop_sign(kind))
+	d.add_to_group("drops")
+	game.add_child(d)
+
+func drop_sign(kind: String) -> Label3D:
 	var sign := Label3D.new()
 	sign.text = DROPS[kind].name
 	sign.modulate = Color(DROPS[kind].color)
@@ -615,9 +681,7 @@ func add_drop(kind: String, at: Vector3) -> void:
 	sign.outline_size = 10
 	sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	sign.position.y = 0.6
-	d.add_child(sign)
-	d.add_to_group("drops")
-	game.add_child(d)
+	return sign
 
 func update_drops(delta: float) -> void:
 	for d in get_tree().get_nodes_in_group("drops"):
@@ -699,6 +763,7 @@ func add_gib(piece: Dictionary, cells: PackedByteArray, speed: Vector3) -> void:
 	var from: Transform3D = piece.mesh.global_transform
 	var m := MeshInstance3D.new()
 	m.mesh = Gore.build(piece, cells, flesh, bone)
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var box: AABB = m.mesh.get_aabb()
 	var size := from.basis.get_scale()
 	m.scale = size
@@ -720,11 +785,10 @@ func add_gib(piece: Dictionary, cells: PackedByteArray, speed: Vector3) -> void:
 	game.add_child(b)
 	b.create_tween().tween_callback(b.queue_free).set_delay(GIB_TIME)
 
-func burst(at: Vector3, color: Color, amount: int, size := 0.045) -> void:
+func burst(at: Vector3, color: Color, amount: int, size := 0.045) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
-	p.mesh = BoxMesh.new()
-	p.mesh.size = Vector3.ONE * size
-	p.mesh.material = glow(color) if size < 0.05 else matte(color)
+	p.mesh = box_mesh(Vector3.ONE * size)
+	p.material_override = glow(color) if size < 0.05 else matte(color)
 	p.amount = amount
 	p.one_shot = true
 	p.explosiveness = 1.0
@@ -736,6 +800,7 @@ func burst(at: Vector3, color: Color, amount: int, size := 0.045) -> void:
 	game.add_child(p)
 	p.finished.connect(p.queue_free)
 	p.emitting = true
+	return p
 
 # Give it a muzzle and its near end stays there while you move.
 func tracer(from: Vector3, to: Vector3, color := Color("ffe08a"), width := 0.02, time := 0.05, muzzle: Node3D = null) -> void:

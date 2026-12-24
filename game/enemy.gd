@@ -101,7 +101,7 @@ func _ready() -> void:
 	hull.position.y = 0.9 * size
 	add_child(hull)
 
-	skin = Arena.matte(Color(stats.skin))
+	skin = Arena.matte(Color(stats.skin)).duplicate() # it flashes when hit
 	skin.emission_enabled = true
 	skin.emission = Color("ff5040")
 	skin.emission_energy_multiplier = 0
@@ -109,7 +109,7 @@ func _ready() -> void:
 	var trousers := Arena.matte(Color("1f1e1c"))
 	add_child(body)
 	var torso := Arena.mesh_box(Vector3(0.62, 0.65, 0.34), shirt, Vector3(0, 0.92, 0))
-	torso.add_child(Arena.mesh_box(Vector3(0.22, 0.25, 0.36), arena.blood, Vector3(0.12, -0.07, 0)))
+	detail(torso, Vector3(0.22, 0.25, 0.36), arena.blood, Vector3(0.12, -0.07, 0))
 	body.add_child(torso)
 	pieces.append({node = torso, mesh = torso, size = Vector3(0.62, 0.65, 0.34), root = Vector3.ZERO, mass = 30.0})
 	var head := Arena.mesh_box(Vector3(0.4, 0.42, 0.4), skin, Vector3(0, 1.48, -0.05))
@@ -117,11 +117,17 @@ func _ready() -> void:
 	body.add_child(head)
 	pieces.append({node = head, mesh = head, size = Vector3(0.4, 0.42, 0.4), root = Vector3(0, -0.21, 0), joint = Vector3(0, -0.22, 0), bend = 0.6, mass = 5.0})
 	var eyes := Arena.glow(Color("ffd23a"), 3)
-	head.add_child(Arena.mesh_box(Vector3(0.24, 0.09, 0.03), arena.blood, Vector3(0, -0.12, -0.2)))
+	detail(head, Vector3(0.24, 0.09, 0.03), arena.blood, Vector3(0, -0.12, -0.2))
 	for side: float in [-1.0, 1.0]:
-		head.add_child(Arena.mesh_box(Vector3(0.09, 0.07, 0.03), eyes, Vector3(side * 0.1, 0.05, -0.2)))
+		detail(head, Vector3(0.09, 0.07, 0.03), eyes, Vector3(side * 0.1, 0.05, -0.2))
 		limb(Vector3(side * 0.17, 0.62, 0), Vector3(0.22, 0.62, 0.24), trousers, Vector3(0, -0.31, 0))
 		limb(Vector3(side * 0.4, 1.15, 0), Vector3(0.16, 0.16, 0.72), skin, Vector3(0, 0, -0.34))
+
+# Too small for its shadow to be worth drawing.
+func detail(on: Node3D, dimensions: Vector3, mat: Material, at: Vector3) -> void:
+	var m := Arena.mesh_box(dimensions, mat, at)
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	on.add_child(m)
 
 # How much more health zombies have on each floor.
 static func toughness(floor_number: int) -> float:

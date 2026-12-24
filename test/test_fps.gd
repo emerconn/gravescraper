@@ -63,6 +63,12 @@ func rules() -> void:
 	await frames(70)
 	check(p.weapon().ammo == mag, "reload fills the magazine")
 
+	a.hud.show_fps.button_pressed = true
+	await frames(40)
+	check(a.hud.fps.visible and "FPS" in a.hud.fps.text, "the FPS counter can be turned on (%s)" % a.hud.fps.text)
+	a.hud.show_fps.button_pressed = false
+	check(not a.hud.fps.visible, "and off")
+
 	p.hurt(10, p.to_global(Vector3.RIGHT))
 	p.hurt(10, p.position)
 	check(absf(a.hud.arrow.rotation - PI / 2) < 0.01, "damage arrow points right for a hit from the right")

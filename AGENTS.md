@@ -51,6 +51,7 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 - **Shots** hit the zombie's capsule first, then `struck` finds the body part and the block. Arms and legs take less damage but come off (`LOSE`); one lost leg means crawling, a lost head means dead. Bosses keep their parts. A thrown zombie ignores `FENCE`, so it can leave the roof. Bosses can't be thrown, held or frozen.
 - **Money:** `earn` adds to both `cash` (spent) and `score` (kept). Clearing a floor also gives back half of each gun's spare ammo, because later floors may not sell that gun.
 - **Every fifth floor** (`BOSS_EVERY`) has a boss and Pack-a-Punch. Guns can be Pack-a-Punched twice (`MAX_LEVEL`).
+- **Speed:** `mesh_box`, `matte` and `glow` in `arena.gd` hand out shared meshes and materials, so `duplicate()` one before changing it. `warm_up` draws everything once behind the menu, because browsers stall the first time they draw something; add new kinds of effects, materials or text sizes there. `fit_view` limits the 3D resolution (`MAX_LINES`) on sharp screens. The menu has an FPS counter; its slowest frame shows stutters that the average hides.
 - **Difficulty** is in `start_wave` (count), `spawn_enemy` (mix), `KINDS` and `toughness` (stats) and `floors.gd` (graves, pickups). No person had tuned it as of December 2026.
 
 ## Hosting

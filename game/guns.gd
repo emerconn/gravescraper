@@ -118,7 +118,7 @@ static func for_floor(n: int, rng: RandomNumberGenerator) -> String:
 static func model(id: String, level := 0) -> Node3D:
 	var root := Node3D.new()
 	var stats: Dictionary = make(id, level).stats
-	var metal := Arena.matte(Color("3a4258"))
+	var metal: StandardMaterial3D = Arena.matte(Color("3a4258")).duplicate()
 	metal.metallic = 0.3
 	metal.roughness = 0.4
 	var mats := {m = metal, w = Arena.matte(Color("5a3a20")), y = Arena.matte(Color("c79a1e")), g = Arena.glow(Color(stats.glow))}

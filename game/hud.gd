@@ -14,6 +14,11 @@ var banner := label(56, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_TOP)
 var menu := label(34, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_CENTER)
 var prompt := label(28, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_BOTTOM)
 var power := label(26, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_BOTTOM)
+var fps := label(20, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_TOP)
+var slowest := 0.0 # longest frame since the counter last changed
+var fps_time := 0.0
+var fps_frames := 0
+var show_fps := Button.new()
 var boss := ProgressBar.new()
 var console := Console.new()
 var options := VBoxContainer.new()
@@ -34,7 +39,7 @@ func label(size: int, h: HorizontalAlignment, v: VerticalAlignment) -> Label:
 func _ready() -> void:
 	red.color = Color(1, 0, 0.1)
 	dim.color = Color(0.02, 0.03, 0.08, 0.7)
-	for c: Control in [red, health, ammo, score, wave, cross, marker, banner, prompt, power, boss, dim, menu]:
+	for c: Control in [red, health, ammo, score, wave, cross, marker, banner, prompt, power, boss, dim, menu, fps]:
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(c)
 		var margin := 0 if c is ColorRect or c == cross or c == marker else 24
@@ -44,8 +49,10 @@ func _ready() -> void:
 	arrow.modulate.a = 0
 	add_child(arrow)
 	banner.offset_top = 110
+	menu.offset_bottom = -110 # room for the options
 	prompt.offset_bottom = -170
 	power.modulate = Color("ffd84a")
+	fps.offset_top = 2
 	boss.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	boss.offset_left = -260
 	boss.offset_right = 260
@@ -81,8 +88,45 @@ func build_options() -> void:
 	options.mouse_filter = Control.MOUSE_FILTER_STOP # a near miss shouldn't start the game
 	options.add_child(title)
 	options.add_child(sensitivity)
+	show_fps.toggle_mode = true
+	show_fps.add_theme_font_size_override("font_size", 22)
+	show_fps.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	show_fps.focus_mode = Control.FOCUS_NONE # or Space would flip it while playing
+	fps.visible = config.get_value("video", "fps", false)
+	show_fps.button_pressed = fps.visible
+	show_fps.text = "FPS counter: " + ("on" if fps.visible else "off")
+	show_fps.toggled.connect(func(on: bool) -> void:
+		fps.visible = on
+		show_fps.text = "FPS counter: " + ("on" if on else "off")
+		config.set_value("video", "fps", on)
+		config.save(SETTINGS))
+	options.add_child(show_fps)
+	options.move_child(show_fps, 0)
 	add_child(options)
 	options.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 24)
+
+# Twice a second. The slowest frame shows hitches that the average hides.
+func _process(delta: float) -> void:
+	fps_frames += 1
+	fps_time += delta
+	slowest = maxf(slowest, delta)
+	if fps_time >= 0.5:
+		fps.text = "%d FPS   slowest frame %d ms" % [roundi(fps_frames / fps_time), roundi(slowest * 1000)]
+		fps_frames = 0
+		fps_time = 0.0
+		slowest = 0.0
+
+# Every letter in every size, for the arena's warm_up.
+func letters() -> Control:
+	var all := Control.new()
+	all.modulate.a = 0.01
+	for size: int in [20, 26, 28, 34, 44, 56]:
+		var l := label(size, HORIZONTAL_ALIGNMENT_LEFT, VERTICAL_ALIGNMENT_TOP)
+		l.text = "×"
+		for i in range(33, 127):
+			l.text += char(i)
+		all.add_child(l)
+	return all
 
 func refresh(arena: Node3D, paused: bool) -> void:
 	var p = arena.player
