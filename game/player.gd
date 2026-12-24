@@ -86,6 +86,7 @@ var slash_from := Transform3D() # how it was held when that began
 var blade_was := Vector3.ZERO
 var swing_grip := 0.0 # the left hand slides up the handle in a slash
 var leech: Node3D # what sits on your face
+var bare := 99.0 # seconds since one did
 var grip := 0.0 # how close you are to ripping it off, 0-1
 var grabbing: Array[Node3D] = [] # your hands, on it
 var stowed := 0.0 # 1 with your gun out of the way
@@ -195,6 +196,7 @@ func _physics_process(delta: float) -> void:
 			speed *= SPRINT
 			move.x *= 0.45
 		dodged += delta
+		bare = 0.0 if leech else bare + delta
 		if leech:
 			speed *= 0.55
 		else:

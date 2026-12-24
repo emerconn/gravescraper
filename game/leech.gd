@@ -8,6 +8,7 @@ const HEALTH := 34
 const HATCH := 0.6 # seconds it squirms inside the body first
 const LEAP := {near = 3.4, wind_up = 0.4, reach = 0.8} # reach: from its middle to your eyes
 const SUCK := {damage = 5, every = 0.7}
+const REST := 7.0 # seconds your face is left alone after one came off it, so a nest of them can be fought off
 const DAZED := {born = 0.35, missed = 0.7, thrown = 2.2} # seconds on its back
 const LINKS := [0.25, 0.29, 0.31, 0.27, 0.2, 0.12] # how wide each piece of it is, head first
 const LINK := 0.13 # and how long
@@ -36,6 +37,7 @@ func _ready() -> void:
 	health = max_health
 	speed = 4.6 + minf(arena.wave * 0.05, 0.8)
 	ground = position.y
+	orbit_speed = randf_range(0.6, 3) * [-1, 1].pick_random()
 	rising = HATCH
 	collision_layer = 0
 	collision_mask = Arena.WORLD | Arena.FENCE
@@ -201,7 +203,8 @@ func _physics_process(delta: float) -> void:
 		position = arena.pick_grave() + Vector3.UP * 0.3
 		arena.dig(position, 0.8)
 		return
-	if winding > 0: # rears up and shows you its teeth
+	var waiting := waits()
+	if winding > 0 and not waiting: # rears up and shows you its teeth
 		winding -= delta
 		velocity = Vector3(0, velocity.y, 0)
 		move_and_slide()
@@ -218,9 +221,15 @@ func _physics_process(delta: float) -> void:
 		if way.length() < 0.5:
 			route.remove_at(0)
 	way = way.normalized()
-	var taken: bool = is_instance_valid(arena.player.leech)
-	if arena.over or taken and dist < 2.5: # waits its turn
+	if arena.over:
 		way = Vector3.ZERO
+	elif waiting and dist < 6: # goes round you, out of reach
+		if is_on_wall():
+			orbit_speed = -orbit_speed
+		winding = 0
+		attack = 0.3 + absf(sin(orbit_speed * 9)) * 1.6 # never all at once afterwards
+		way = flat.normalized()
+		way = (way.rotated(Vector3.UP, PI / 2 * signf(orbit_speed)) + way * (dist - 4.5)).normalized()
 	elif dist > 3.5: # never quite straight at you
 		way = way.rotated(Vector3.UP, sin(stride * 2.6 + orbit_speed) * 0.55)
 	var pace := speed * (1 + frenzy * 0.4) * (0.4 if slow > 0 else 1.0) * (0.25 if fmod(stride + orbit_speed, 1.5) > 1.25 else 1.15) # in bursts
@@ -234,13 +243,16 @@ func _physics_process(delta: float) -> void:
 		groan = randf_range(0.16, 0.3)
 		arena.play("shuffle", position, randf_range(1.7, 2.2))
 	attack -= delta
-	if sees and dist < LEAP.near and attack <= 0 and not taken and not arena.over and is_on_floor():
+	if sees and dist < LEAP.near and attack <= 0 and not waiting and not arena.over and is_on_floor():
 		winding = LEAP.wind_up
 		arena.play("snarl", position, 1.9)
 
+# One of them is on you, or was a moment ago.
+func waits() -> bool:
+	return is_instance_valid(arena.player.leech) or arena.player.bare < REST
+
 func can_latch() -> bool:
-	var p = arena.player
-	return not arena.over and not is_instance_valid(p.leech) and p.dodged > p.DODGE.safe
+	return not arena.over and not waits() and arena.player.dodged > arena.player.DODGE.safe
 
 # A little ahead of where you're going, so it takes a real change of direction to make it miss.
 func leap() -> void:

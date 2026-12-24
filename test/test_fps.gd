@@ -626,6 +626,35 @@ func parasite(a, p) -> void:
 			l.free()
 		await frames(3)
 		check(p.leech == null and p.grabbing.is_empty() and p.camera.get_children().filter(func(n): return n.get_child_count() >= 6 and n != p.gun).is_empty(), "%s there, it lets go" % how)
+	# A whole nest: they take turns, with time in between to shoot some.
+	clear(a)
+	p.position = Vector3(18, 0, 9)
+	p.health = 100000
+	p.max_health = 100000
+	for i in 6:
+		var l = a.Leech.new()
+		l.arena = a
+		l.position = p.position + Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 6) * 3
+		a.game.add_child(l)
+	var gaps := []
+	var near_you := 0.0
+	var since := -1
+	a.drop_due = false
+	for i in 60 * 30:
+		await physics_frame
+		if p.leech:
+			if since > 0:
+				gaps.append(since / 60.0)
+			since = 0
+			p.grip = 2.0 # torn off right away
+		elif since >= 0:
+			since += 1
+			if since > 90 and since < 60 * 6 and parasites.call().any(func(l): return l.dazed <= 0 and l.position.distance_to(p.position) < 2):
+				near_you += 1 / 60.0
+	check(gaps.size() >= 2 and gaps.min() > 6.5 and gaps.max() < 16, "a nest of parasites leaves you time between two of them %s" % [gaps])
+	check(near_you < 3, "and keeps its distance until then (%.1f s too close)" % near_you)
+	p.max_health = 100
+	p.health = 100
 	clear(a)
 	var bombed = dummy(a, Vector3(18, 0, 9), "host")
 	bombed.max_health = 100
