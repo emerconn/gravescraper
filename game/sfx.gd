@@ -20,6 +20,7 @@ const LEVELS := {
 	wind = -8.0, heart = -3.0, far = -6.0, wonder = -5.0, heal = -3.0, power = -4.0, swing = -2.0, orb = -5.0, die = -7.0,
 	reload_pistol = -8.0, reload_sawed_off = -11.0, reload_smg = -10.0, reload_revolver = -9.0, reload_rifle = -9.0, reload_nail_gun = -10.0, reload_minigun = -12.0, reload_energy = -13.0, gun_scythe = -6.0,
 	gun_gravity = 1.0, gun_tesla = -2.0, shatter = -3.0, freeze = -1.0} # dB
+const EASE := 0.25 # the last share of every layer slides to silence; stopping short clicks
 const MOST := {groan = 4, shuffle = 4, impact = 3, casing = 4, thud = 4, gore = 6, chunk = 3, plop = 4, rip = 3, head = 4, chest = 3, hit = 3, snarl = 3, kill = 3, crack = 3} # at once
 
 static var all := {} # name: its variants. Fills up in the background, because making them takes a while.
@@ -29,10 +30,10 @@ static var last := {} # name: the variant played most recently
 # What each sound is made of. A list has variants, so repeats don't sound the same.
 static func recipes() -> Dictionary:
 	var r := {
-		heal = {rate = 32000, drive = 1.6, loud = 0.8, # a sharp breath in, then warmth
+		heal = {rate = 32000, drive = 1.6, loud = 0.8, # a sharp breath in, then warmth that melts away
 			n = [[0, 0.32, 0.8, 1200, 5200, 700, 0.2, 3]],
-			t = [[0.16, 1.0, 0.7, 330, 392, 0.03, 4], [0.24, 1.0, 0.6, 494, 587, 0.03, 4], [0.32, 1.1, 0.5, 659, 784, 0.03, 3.5]],
-			m = [[0.32, 0.9, 0.12, 1568, 5]]},
+			t = [[0.16, 1.9, 0.7, 330, 392, 0.03, 3.2], [0.24, 1.9, 0.6, 494, 587, 0.03, 3.2], [0.32, 1.9, 0.5, 659, 784, 0.03, 3]],
+			m = [[0.32, 1.7, 0.12, 1568, 4]]},
 		power = {rate = 32000, drive = 2.2, loud = 0.95, # rushes in, then hits
 			n = [[0, 0.34, 0.9, 500, 7000, 300, 0.3, 1], [0.34, 0.5, 0.9, 6000, 400, 150, 0.001, 9]],
 			t = [[0.34, 0.5, 0.8, 210, 62, 0.001, 9]],
@@ -216,6 +217,7 @@ static func finish(out: PackedFloat32Array, rate: int, loud: float) -> AudioStre
 static func noise(out: PackedFloat32Array, rate: int, l: Array) -> void:
 	var from := int(l[0] * rate)
 	var count := int(l[1] * rate)
+	var ease := count * EASE
 	var vol: float = l[2]
 	var attack: float = maxf(l[6] * rate, 1)
 	var fall := exp(-float(l[7]) / rate) # float, or whole numbers divide to 0 and it never fades
@@ -237,11 +239,12 @@ static func noise(out: PackedFloat32Array, rate: int, l: Array) -> void:
 		two += a * (one - two)
 		under += b * (two - under)
 		env *= fall
-		out[from + i] += (two - under) * env * vol * minf(1, i / attack)
+		out[from + i] += (two - under) * env * vol * minf(1, i / attack) * minf(1, (count - i) / ease)
 
 static func tone(out: PackedFloat32Array, rate: int, l: Array) -> void:
 	var from := int(l[0] * rate)
 	var count := int(l[1] * rate)
+	var ease := count * EASE
 	var env: float = l[2]
 	var attack: float = maxf(l[5] * rate, 1)
 	var fall := exp(-float(l[6]) / rate)
@@ -253,11 +256,12 @@ static func tone(out: PackedFloat32Array, rate: int, l: Array) -> void:
 		phase += TAU * (low + over) / rate
 		over *= drop
 		env *= fall
-		out[from + i] += sin(phase) * env * minf(1, i / attack)
+		out[from + i] += sin(phase) * env * minf(1, i / attack) * minf(1, (count - i) / ease)
 
 static func metal(out: PackedFloat32Array, rate: int, l: Array) -> void:
 	var from := int(l[0] * rate)
 	var count := int(l[1] * rate)
+	var ease := count * EASE
 	for part: Array in [[1.0, 0.4, 1.0], [1.51, 0.3, 1.3], [2.33, 0.25, 1.7], [3.07, 0.15, 2.2]]:
 		var step: float = TAU * l[3] * part[0] / rate
 		if step > PI * 0.9:
@@ -268,7 +272,7 @@ static func metal(out: PackedFloat32Array, rate: int, l: Array) -> void:
 		for i in count:
 			phase += step
 			env *= fall
-			out[from + i] += sin(phase) * env
+			out[from + i] += sin(phase) * env * minf(1, (count - i) / ease)
 
 # A buzzing throat through three resonances of a mouth. Shaky pitch and a rattle keep it from sounding like a synth.
 static func voice(out: PackedFloat32Array, rate: int, l: Array) -> void:

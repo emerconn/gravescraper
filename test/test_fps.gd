@@ -282,6 +282,12 @@ func guns() -> void:
 				top = maxf(top, absf(v))
 			ends.append(top)
 		check(ends[1] < ends[0] * 0.05, "%s sounds fade away (%.4f to %.4f)" % [layer.keys()[0], ends[0], ends[1]])
+	# And nothing stops short, which clicks. This one hardly fades by itself.
+	var held: PackedFloat32Array = sfx.layers({rate = 22050, drive = 0.1, t = [[0, 0.2, 1, 300, 300, 0, 1]]})
+	var last := 0.0
+	for v in held.slice(-30, -1):
+		last = maxf(last, absf(v))
+	check(last < 0.005, "layers end in silence (%.4f)" % last)
 	p.health = 50
 	var pack: Node3D = get_first_node_in_group("pickups")
 	pack.global_position = p.position + Vector3.UP * 0.8
