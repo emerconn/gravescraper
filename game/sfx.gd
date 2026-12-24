@@ -73,7 +73,7 @@ static func recipes() -> Dictionary:
 			r["gun_" + id] = Guns.ALL[id].sound
 	for n: String in Shapes.ALL:
 		# Distinct recordings already give us variation. Spend the extra pass on short single takes.
-		var twice := Shapes.ALL[n].size() == 1 and Shapes.ALL[n][0].length() < 2000
+		var twice: bool = Shapes.ALL[n].size() == 1 and Shapes.ALL[n][0].length() < 2000
 		var takes := 2 if twice or n.begins_with("gun_") else 1
 		r[n] = []
 		for take in takes:
