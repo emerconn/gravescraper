@@ -19,10 +19,21 @@ func _initialize() -> void:
 	a.alive = 1000
 	var p = a.player
 	p.god = true
-	p.endless = true
 	var stress := "--stress" in OS.get_cmdline_user_args()
 	var tape := AudioEffectRecord.new()
 	AudioServer.add_bus_effect(0, tape)
+	for gun: String in ["pistol", "sawed_off", "revolver"]:
+		p.guns.assign([a.Guns.make(gun)])
+		p.equip(0)
+		p.weapon().ammo = 1
+		await create_timer(0.5).timeout
+		tape.set_recording_active(true)
+		p.click = 0.08
+		await create_timer(p.weapon().stats.reload + 0.7).timeout
+		tape.set_recording_active(false)
+		tape.get_recording().save_to_wav("res://reference/reload_%s.wav" % gun)
+		assert(p.weapon().ammo == p.weapon().stats.mag)
+	p.endless = true
 	for g: String in ["nail_gun", "freeze", "pistol", "pistol II", "minigun", "sawed_off", "revolver", "rifle", "smg", "tesla", "gravity", "scythe"]:
 		p.guns.assign([a.Guns.make(g.trim_suffix(" II"), 2 if "II" in g else 0)])
 		p.equip(0)

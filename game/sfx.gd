@@ -21,8 +21,8 @@ const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in
 const SMACK := {hit = [0.36, 0], headshot = [0.22, 2], slice = [0.7, 2],
 	head = [0.64, 4], chest = [1.0, 3], rip = [0.42, 2]}
 const LEVELS := {
-	coins = -0.5, nuke = 6.5, mag_out = 0.0, mag_in = -0.5, rack = 3.0, clack = 2.5, shell_in = 1.5, lock = -1.5, click = -0.5, spin = -1.0, rain = -16.0, thunder = -2.5,
-	gun_revolver = 10.0, gun_sawed_off = 10.0, gun_pistol = 9.0, step = -5.5, shuffle = -10.0, casing = -6.0, impact = 7.0, thud = -1.0, groan = -1.5, hit = 0.0,
+	coins = -0.5, nuke = 6.5, mag_out = -5.0, mag_in = -3.0, rack = -2.5, clack = -3.0, shell_in = -3.5, lock = -3.0, click = -3.5, spin = -1.0, rain = -16.0, thunder = -2.5,
+	gun_revolver = 10.0, gun_sawed_off = 10.0, gun_pistol = 9.0, step = -5.5, shuffle = -10.0, casing = -10.0, impact = 7.0, thud = -1.0, groan = -1.5, hit = 0.0,
 	headshot = 1.0, snarl = -3.5, scream = -1.5, slice = 2.5, kill = -0.5, gore = -3.5, chunk = -6.0, plop = -14.5, rip = 2.5, head = 3.5, chest = 3.5, crack = -4.0,
 	roar = 3.5, boom = 7.0, blast = -1.0, dig = 4.0, hurt = -6.5, gun_minigun = 5.5, gun_smg = 7.5, gun_rifle = 8.5, gun_nail_gun = 6.5, gun_freeze = 0.0,
 	buy = -4.5, deny = -6.5, wind = -9.0, heart = 0.5, far = -3.0, wonder = -9.5, heal = -0.5, power = -2.5, swing = -8.0, orb = 3.0, die = -7.0, reload_minigun = -13.5,
@@ -30,7 +30,7 @@ const LEVELS := {
 const EASE := 0.25 # the last share of every layer slides to silence; stopping short clicks
 const VOICES := 18 # sounds at once; beyond that the small ones make way
 const SMALL := ["shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
-const MOST := {groan = 3, scream = 2, snarl = 2, kill = 2, shuffle = 4, casing = 4, plop = 3, thud = 3, chunk = 2, impact = 3, crack = 2, gore = 1, rip = 2, slice = 3,
+const MOST := {groan = 3, scream = 2, snarl = 2, kill = 2, shuffle = 4, casing = 2, plop = 3, thud = 3, chunk = 2, impact = 3, crack = 2, gore = 1, rip = 2, slice = 3,
 	head = 2, chest = 2, hit = 1, headshot = 1, boom = 2, blast = 2, dig = 3} # at once; one more and the oldest makes way. Guns get two.
 
 static var all := {} # name: its variants. Fills up in the background, because making them takes a while.
@@ -49,9 +49,7 @@ static func recipes() -> Dictionary:
 			t = [[0.34, 0.5, 0.8, 210, 62, 0.001, 9]],
 			v = [[0.34, 1.5, 0.7, 220, 220, 0.2, 0.7, 1.0], [0.34, 1.5, 0.6, 330, 330, 0.2, 0.6, 1.0]],
 			m = [[0.34, 1.5, 0.5, 659, 2.6], [0.34, 1.3, 0.35, 988, 3.2]]},
-		casing = many(8, casing),
 		coins = many(3, till),
-		click = many(3, latch.bind(0.15)),
 		spin = many(3, ratchet),
 		buy = {rate = 32000, drive = 1.5, loud = 0.8, n = [[0, 0.03, 0.8, 6000, 1500, 300, 0.001, 100], [0.13, 0.05, 1.0, 4200, 800, 120, 0.001, 65]], m = [[0, 0.12, 0.3, 1500, 32], [0.13, 0.35, 0.45, 920, 13]], t = [[0.13, 0.14, 0.8, 130, 62, 0.001, 24]]},
 		deny = {rate = 22050, drive = 1.5, loud = 0.7, n = [[0, 0.03, 0.8, 3500, 900, 200, 0.001, 90], [0.1, 0.035, 0.9, 2600, 700, 150, 0.001, 85]], m = [[0.1, 0.08, 0.2, 700, 45]]},
@@ -78,7 +76,7 @@ static func recipes() -> Dictionary:
 						n = [[0.012, 0.045, 1.1, 2400, 750, 160, 0.0002, 92], [0.022, 0.09, 0.35, 9000, 2800, 1500, 0.002, 41]],
 						m = [[0.014, 0.075, 0.65, vary(1450), 59]], t = [[0.012, 0.05, 0.9, 320, 105, 0.0003, 75]]}
 				elif n == "gun_freeze":
-					r[n][-1].body = {gun = true, drive = 1.5, n = [[0, 0.19, 1.0, 850, 3100, 130, 0.025, 9], [0, 0.17, 0.6, 10000, 6300, 2600, 0.02, 9]]}
+					r[n][-1].body = {under = 0.68, drive = 1.5, n = [[0, 0.19, 1.0, 850, 3100, 130, 0.025, 9], [0, 0.17, 0.6, 10000, 6300, 2600, 0.02, 9]]}
 				elif n in ["boom", "blast"]:
 					r[n][-1].body = bang(1.0 if n == "boom" else 0.0)
 				elif n == "nuke":
@@ -102,7 +100,7 @@ static func gunshot(spec: Array) -> Dictionary:
 	var hz := vary(spec[0])
 	var decay: float = spec[1]
 	var bolt: float = spec[2]
-	var r := {gun = true, drive = 2.6,
+	var r := {under = 0.68, drive = 2.6,
 		n = [[0, 0.009, 0.9, 12000, 3500, 1200, 0.00008, 320],
 			[0.001, 0.085, 1.7, hz, 380, 160, 0.0003, decay]],
 		t = [[0.001, 0.105, 1.2, 185, 72, 0.0007, decay * 0.8]]}
@@ -118,22 +116,6 @@ static func boot() -> Dictionary:
 		n = [[0, 0.012, 0.9, vary(6500), 2500, 500, 0.0004, 260], [0, 0.05, 0.6, vary(1400), 500, 120, 0.001, 75],
 			[toe, 0.01, 0.45, vary(5000), 2000, 500, 0.0004, 280], [toe, 0.035, 0.3, vary(1100), 400, 120, 0.001, 95]],
 		t = [[0, 0.08, 1.0, vary(150), 62, 0.001, 48]]}
-
-# Brass on concrete: dry clicks with hardly any ring (more and it's a wind chime), bouncing faster and faster.
-static func casing() -> Dictionary:
-	var r := {rate = 44100, drive = 1.6, loud = 0.7, n = [], m = []}
-	var at := 0.0
-	var gap := randf_range(0.08, 0.14)
-	var hard := 1.0
-	var ping := randf_range(4800, 6800)
-	for i in randi_range(3, 6):
-		r.n.append([at, 0.012, hard, vary(12000), 5000, 2200, 0.0002, 420]) # click
-		r.n.append([at, 0.018, hard * 0.45, vary(2400), 900, 500, 0.0004, 230]) # the floor under it
-		r.m.append([at, 0.035, hard * 0.3, ping * randf_range(0.93, 1.07), 150])
-		at += gap * randf_range(0.85, 1.15)
-		gap *= 0.62
-		hard *= randf_range(0.45, 0.7)
-	return r
 
 # The whole floor going up at once: a crack, a wall of sound, and then the city handing it back, further away each time.
 static func cataclysm() -> Dictionary:
@@ -159,14 +141,11 @@ static func bang(big: float) -> Dictionary:
 		t = [[0, 0.35 + big * 0.4, 1.2, vary(115), 33, 0.001, 32 - big * 27], [0, 0.22, 0.55, vary(280), 85, 0.001, 15]],
 		echo = [[vary(0.17), 0.2], [vary(0.36), 0.12]] if big > 0.5 else []}
 
-# Metal closing on metal: a snap, the clunk behind it, and the spring. Dry, and a second tick just after.
+# The recording supplies the slide, spring and metal. Only the seat needs more weight.
 static func latch(heavy: float) -> Dictionary:
-	var second := randf_range(0.014, 0.03)
-	return {rate = 44100, drive = 2.2 + heavy, loud = 0.95,
-		n = [[0, 0.005, 1.0, 15000, 7000, 2500, 0.0001, 500], [0, 0.03 + heavy * 0.03, 0.9, vary(5200 - heavy * 1800), 1300, 500, 0.0003, 120 - heavy * 45],
-			[second, 0.005, 0.6, 13000, 6000, 2200, 0.0001, 500], [second, 0.03, 0.45, vary(3600), 1100, 500, 0.0003, 130]],
-		t = [[0, 0.05 + heavy * 0.03, 0.35 + heavy * 0.5, vary(420 - heavy * 170), 120, 0.0003, 70 - heavy * 25]],
-		m = [[0, 0.09, 0.2, vary(1900 - heavy * 500), 55], [second, 0.06, 0.12, vary(3100), 80]]}
+	return {drive = 1.8, under = 0.28 + heavy * 0.26,
+		n = [[0.002, 0.045, 1.0, vary(1900 - heavy * 800), 470, 180, 0.0004, 92]],
+		t = [[0.002, 0.042, heavy, vary(360 - heavy * 120), 145, 0.0003, 85]]}
 
 # An old cash register: the drawer, the bell, and a spill of coins.
 static func till() -> Dictionary:
@@ -565,9 +544,10 @@ static func rebuild(r: Dictionary, loops := false) -> AudioStreamWAV:
 		out[i] = tanh(out[i] * drive)
 	if r.has("body"):
 		var body := layers(r.body.merged({rate = rate}, true)) # both at one speed, or the body plays too slow or too fast
-		if r.body.has("gun"):
+		if r.body.has("under"):
+			var under: float = r.body.under
 			for i in mini(out.size(), body.size()):
-				out[i] += body[i] * 0.68
+				out[i] += body[i] * under
 		else:
 			var detail: float = r.get("detail", 0.4)
 			for i in mini(out.size(), body.size()):

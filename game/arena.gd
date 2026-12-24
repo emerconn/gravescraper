@@ -1104,7 +1104,7 @@ func toss(what: MeshInstance3D, speed: Vector3) -> void:
 	b.add_to_group("gibs")
 	game.add_child(b)
 	var life := b.create_tween()
-	life.tween_callback(func() -> void: play("casing", b.position, 0.55, 8)).set_delay(0.42)
+	life.tween_callback(func() -> void: play("casing", b.position, 0.65, 1)).set_delay(0.42)
 	life.tween_callback(b.queue_free).set_delay(GIB_TIME)
 
 # A loose lump of zombie, made from some of a piece's blocks (null for the whole piece), with other pieces still hanging from it.
