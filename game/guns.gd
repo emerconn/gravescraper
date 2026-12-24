@@ -66,7 +66,7 @@ const ALL := {
 	},
 	scythe = {
 		name = "SOUL SCYTHE", wonder = true, mode = "swing", damage = 350, reach = 3.8, heal = 8, delay = 0.5, auto = true, mag = 0, reserve = 0, reload = 1.0, run = 1.1, glow = "6bffd0",
-		sound = {rate = 32000, drive = 1.3, loud = 0.8, n = [[0, 0.34, 1.0, 900, 5200, 400, 0.12, 12]], m = [[0.1, 0.6, 0.22, 1650, 7]]}, muzzle = -0.6,
+		sound = {rate = 32000, drive = 2.6, loud = 0.95, n = [[0, 0.3, 1.1, 320, 1900, 70, 0.1, 9], [0.02, 0.3, 0.9, 1100, 6500, 500, 0.1, 11], [0.09, 0.1, 0.5, 9000, 3000, 2500, 0.01, 30]], t = [[0.05, 0.22, 0.5, 150, 70, 0.05, 12]], m = [[0.1, 0.7, 0.2, 1650, 6]]}, muzzle = -0.6,
 		pap = {name = "THE HARVEST", damage = 900, reach = 5.5, heal = 15},
 	},
 	freeze = {

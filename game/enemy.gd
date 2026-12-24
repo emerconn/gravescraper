@@ -903,7 +903,7 @@ func slice(plane: Plane, way: Vector3) -> void:
 		else:
 			b.linear_velocity -= plane.normal * 1.2
 	arena.spray(pieces[0].mesh.global_position, (way + Vector3.UP * 0.3).normalized(), 2.5)
-	arena.play("slice", position)
+	arena.play("rip", position)
 	arena.play("crack", position)
 
 # Takes off what's over the plane. Returns whether there was anything.
@@ -927,7 +927,6 @@ func bleed_from_cut(piece: Dictionary) -> void:
 
 # A slash it survives: deep wounds along the blade, and perhaps an arm or a leg.
 func gash(plane: Plane, way: Vector3) -> void:
-	arena.play("slice", position, 0.9)
 	var from: Vector3 = arena.player.camera.global_position
 	for k: float in [-0.25, 0.0, 0.25]:
 		var hit := struck(from, (plane.project(pieces[0].mesh.global_position) + way * k * size - from).normalized())

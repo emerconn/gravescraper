@@ -732,9 +732,13 @@ func cut_down(e, s: Dictionary, normal: Vector3, way: Vector3) -> void:
 	var plane := Plane(normal, blade_through(e))
 	if e.health <= 0:
 		if e.rising <= 0 and e.pieces.size() < 17 and e.is_in_group("bodies"):
+			arena.play("slice", null, 0.85, -5)
 			e.slice(plane, way)
 		return
 	arena.hud.hit_marker(false)
+	arena.play("slice", null, randf_range(0.9, 1.1)) # in your hands, not over there
+	body.speed.z -= 0.12
+	kick.speed += Vector3(0.5, 0, randf_range(-0.7, 0.7))
 	if absf(normal.y) > 0.8 and e.clings_on(s.damage, e.CLING, true, way):
 		return
 	e.hurt(s.damage)
