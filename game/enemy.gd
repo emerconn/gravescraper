@@ -147,7 +147,7 @@ func _ready() -> void:
 	var eyes := Arena.glow(Color("ffd23a") if kind != "boss" else Color("ff3a2a"), 3)
 	for i in 2:
 		var side := i * 2 - 1.0
-		detail(neck.get_child(0), Vector3(0.075, 0.05, 0.03), eyes, Vector3(side * 0.088, 0.06, -0.185))
+		detail(neck.get_child(0), Vector3(0.075, 0.05, 0.03), eyes, Vector3(side * 0.088, 0.06, -0.197)) # in front of the sockets, or they flicker
 		var thigh := part(2 + i * 2, "thigh%d" % i, pelvis, Vector3(side * 0.125, -0.05, 0), Vector3(0, -0.15, 0), Vector3(0, 0.15, 0), 6, 1.0)
 		part(7 + i * 2, "shin%d" % i, thigh, Vector3(0, -THIGH, 0), Vector3(0, -0.15, -0.064), Vector3(0, 0.15, 0.064), 4, 0.9)
 		var arm := part(3 + i * 2, "arm%d" % i, spine, Vector3(side * wide, 0.42, 0), Vector3(0, -0.14, 0), Vector3(0, 0.14, 0), 3, 1.3)
@@ -572,12 +572,13 @@ func die() -> void:
 	collision_layer = 0
 	held = 0
 	add_to_group("bodies")
-	if rising > 0 and not torn_out(): # still in the ground
+	var buried := rising > 0
+	if buried and not torn_out(): # still in the ground
 		set_physics_process(false)
 		var sink := create_tween()
 		sink.tween_property(self, "position:y", position.y - DEPTH, 0.6)
 		sink.tween_callback(queue_free)
-	elif not kick and not parts and not crawling and not shattered and getting_up <= 0 and randf() < 0.75:
+	elif not buried and not kick and not parts and not crawling and not shattered and getting_up <= 0 and randf() < 0.75:
 		death = ["knees", "knees", "back", "spin"].pick_random()
 		dying = DEATHS[death]
 	else:

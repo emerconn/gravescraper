@@ -483,6 +483,9 @@ func guns() -> void:
 			check(riser.position.y > -1.2, "and stays above ground (%.1f)" % riser.position.y)
 		else:
 			check(riser.parts.is_empty() and get_nodes_in_group("gibs").size() > 3, "killed with only its head out, that bursts (%d bits)" % get_nodes_in_group("gibs").size())
+	clear(a)
+	var face: Dictionary = dummy(a, Vector3(18, 0, 14)).pieces[1]
+	check(face.mesh.get_children().all(func(eye): return eye.position.z - eye.mesh.size.z / 2 < -face.size.z / 2 - 0.008), "eyes don't flicker with their sockets")
 	# Blades
 	clear(a)
 	for way: Vector3 in [Vector3.UP, Vector3.RIGHT, Vector3(1, 1, 0).normalized()]:
