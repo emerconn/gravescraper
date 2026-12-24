@@ -13,7 +13,7 @@ const OFFER_TIME := 10.0
 const PERKS := {
 	skull = {name = "THICK SKULL", what = "+75 health", price = 2500, color = "ff4a4a"},
 	hands = {name = "QUICK HANDS", what = "reload twice as fast", price = 2000, color = "5dff8f"},
-	feet = {name = "FAST FEET", what = "run 20% faster", price = 1500, color = "ffd84a"},
+	feet = {name = "FAST FEET", what = "20% faster, sprint for longer", price = 1500, color = "ffd84a"},
 	wind = {name = "SECOND WIND", what = "get back up once", price = 3000, color = "4ac8ff"},
 }
 const COLORS := {gun = "e8e0c8", box = "ffb040", pap = "c04dff"}

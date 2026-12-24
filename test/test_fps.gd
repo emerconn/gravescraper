@@ -55,6 +55,49 @@ func rules() -> void:
 	await frames(30)
 	Input.action_release("forward")
 	check(p.position.z < z - 2, "W moves forward")
+	var from: Vector3 = p.position
+	a.timer = 999.0 # no zombies yet
+	p.position = Vector3(6, 0, 22) # where the stairs go, so nothing is in the way
+	p.rotation.y = 0
+	Input.action_press("forward")
+	await frames(20)
+	var walking: float = p.velocity.length()
+	Input.action_press("sprint")
+	await frames(40)
+	check(p.velocity.length() > walking * 1.4 and p.dash == 1, "sprinting is faster and lowers the gun (%.1f to %.1f m/s)" % [walking, p.velocity.length()])
+	var loaded: int = p.weapon().ammo
+	Input.action_press("shoot")
+	await frames(2)
+	check(not p.sprinting and p.weapon().ammo == loaded, "shooting ends the sprint, but the gun has to come up first")
+	await frames(14)
+	check(p.weapon().ammo == loaded - 1, "and then it fires")
+	Input.action_release("shoot")
+	for i in 60 * 8:
+		await physics_frame
+		p.position.z = 22
+		if p.winded:
+			break
+	check(p.winded and p.stamina <= 0, "you run out of breath")
+	await frames(2)
+	check(not p.sprinting, "and then you can only walk")
+	Input.action_release("forward")
+	Input.action_release("sprint")
+	await frames(60 * 6)
+	check(p.stamina == 1 and not p.winded, "resting gives it back")
+	p.fill(p.weapon())
+	p.weapon().ammo = 1
+	await click()
+	Input.action_press("forward")
+	Input.action_press("sprint")
+	await frames(4)
+	check(p.sprinting and p.reloading <= 0, "you can drop a reload to run")
+	Input.action_release("forward")
+	Input.action_release("sprint")
+	p.fill(p.weapon())
+	p.reloading = 0
+	p.position = from
+	a.timer = 2.0
+	await frames(40)
 	Input.action_press("jump")
 	await frames(20)
 	Input.action_release("jump")

@@ -13,7 +13,7 @@ const INK := Color(0.035, 0.04, 0.04, 0.82)
 const STONE := Color("4b5350")
 const SIZES := [14, 17, 20, 24, 30, 38, 48, 64, 84] # text only comes in these, so warm_up can prepare them
 const TITLE := "GRAVESCRAPER"
-const KEYS := [["WASD", "move"], ["CLICK", "shoot"], ["RIGHT", "aim"], ["R", "reload"], ["SPACE", "jump"], ["Q E", "lean"], ["1 2", "guns"], ["F", "buy"]]
+const KEYS := [["WASD", "move"], ["SHIFT", "sprint"], ["CLICK", "shoot"], ["RIGHT", "aim"], ["R", "reload"], ["SPACE", "jump"], ["Q E", "lean"], ["1 2", "guns"], ["F", "buy"]]
 const CRACKS := [ # on the gravestone, from -1 to 1 across and 0 to 1 down; one more for each quarter of health lost
 	[[Vector2(0.9, 0.3), Vector2(0.55, 0.38), Vector2(0.62, 0.52), Vector2(0.3, 0.6)]],
 	[[Vector2(-0.35, 0.02), Vector2(-0.2, 0.2), Vector2(-0.45, 0.33), Vector2(-0.25, 0.5), Vector2(-0.5, 0.68)], [Vector2(-0.45, 0.33), Vector2(-0.95, 0.42)]],
@@ -68,6 +68,7 @@ var floor_shown := 0
 var pops: Array[Array] = [] # money just earned: [how much, seconds ago]
 var score_was := 0
 var marker := 0.0
+var tired := 0.0 # how much of the bone shows
 var marker_head := false
 var banner := ""
 var banner_time := 9.0
@@ -356,6 +357,7 @@ func paint_health() -> void:
 		dirt.append(foot + Vector2(-72 + k * 12, -6 - sin(k / 12.0 * PI) * 7 + hash(k) % 5))
 	dirt.append(foot + Vector2(78, 14))
 	ink.draw_colored_polygon(dirt, Color("241a12"))
+	paint_breath(foot + Vector2(74, -12), tall * 0.8)
 	# A candle for each perk.
 	for k in p.perks.size():
 		var at := foot + Vector2(92 + k * 27, 6)
@@ -368,6 +370,26 @@ func paint_health() -> void:
 		ink.draw_circle(flame + Vector2(0, -8), 15 + sin(time * 11 + k) * 1.5, Color(color, 0.16))
 		ink.draw_colored_polygon([flame + Vector2(-5, -5), flame + Vector2(lean, -20 - sin(time * 9 + k) * 3), flame + Vector2(5, -5), flame + Vector2(0, 1)], color)
 		ink.draw_colored_polygon([flame + Vector2(-2, -4), flame + Vector2(lean / 2, -11), flame + Vector2(2, -4), flame], Color("fff6dc"))
+
+# What you have left to run with: a bone, white from the bottom up. It isn't there until you need it.
+func paint_breath(foot: Vector2, tall: float) -> void:
+	var p = arena.player
+	tired = move_toward(tired, float(p.stamina < 0.999), get_process_delta_time() * 3)
+	if tired <= 0:
+		return
+	if p.winded:
+		foot.x += sin(time * 38) * 1.2
+	var bone := func(grow: float, share: float, color: Color) -> void:
+		var top := foot.y - tall * share
+		ink.draw_rect(Rect2(foot.x - 3.5 - grow, top, 7 + grow * 2, foot.y - top), color)
+		for side: int in [-1, 1]:
+			ink.draw_circle(foot + Vector2(side * 4.5, 0), 5.5 + grow, color)
+			if share > 0.97:
+				ink.draw_circle(foot + Vector2(side * 4.5, -tall), 5.5 + grow, color)
+	bone.call(3.0, 1.0, Color(0, 0, 0, 0.55 * tired))
+	bone.call(0.0, 1.0, Color(Color("4a4640"), tired))
+	var color := Color("e0342a").lerp(Color("ff8a70"), 0.5 + 0.5 * sin(time * 12)) if p.winded else BONE.lerp(AMBER, clampf(1.4 - p.stamina * 3, 0, 1))
+	bone.call(0.0, maxf(p.stamina, 0.02), Color(color, tired))
 
 # The floor you're on: a tower with a light on for every zombie left.
 func paint_tower() -> void:
@@ -500,7 +522,8 @@ func paint_cross() -> void:
 	if p.aim > 0.75:
 		paint_reticle(at, p.optic())
 	var gap: float = 5 + s.get("spread", 0.0) * 260 + kick * 9 + Vector2(p.velocity.x, p.velocity.z).length() * 0.45
-	var shown: float = 1 - clampf(p.aim * 2, 0, 1) if p.optic() else 1.0
+	var shown: float = (1 - clampf(p.aim * 2, 0, 1) if p.optic() else 1.0) * (1 - p.dash)
+	gap += p.dash * 22
 	gap *= 1 - p.aim * 0.4
 	for way: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
 		ink.draw_line(at + way * (gap - 1), at + way * (gap + 10), Color(0, 0, 0, 0.6 * shown), 4)
@@ -637,7 +660,7 @@ func paint_menu() -> void:
 	text(Vector2(middle, 339), "click or press Esc to go on" if again else "clear each floor, take the stairs, don't look down", 17, Color(AMBER, 0.75 + 0.25 * sin(time * 3)), 0, plain, 0)
 	ink.draw_rect(Rect2(middle - 290, 354, 580, 2), BLOOD)
 	for k in KEYS.size():
-		var at := Vector2(middle - 292 + k % 4 * 150, 372 + k / 4 * 38)
+		var at := Vector2(middle - 372 + k % 5 * 152, 372 + k / 5 * 38)
 		var width := key(at, KEYS[k][0], 14)
 		text(at + Vector2(width + 8, 17), KEYS[k][1], 17, BONE, -1, plain, 0)
 	if again:

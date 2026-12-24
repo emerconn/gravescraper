@@ -6,6 +6,11 @@ const Guns := preload("res://game/guns.gd")
 const Armory := preload("res://game/armory.gd")
 const Sfx := preload("res://game/sfx.gd")
 const SPEED := 5.0
+const SPRINT := 1.5 # times as fast
+const SPRINT_TIME := 4.5 # seconds until you're out of breath
+const REST_TIME := 5.0 # seconds to get it all back
+const REST_DELAY := 0.8
+const WINDED := 0.35 # once it's gone, you need this much back before you can run again
 const ACCEL := 30.0
 const AIR_ACCEL := 9.0
 const JUMP := 7.1
@@ -40,7 +45,7 @@ const DRAW := 0.5 # seconds to bring a weapon up
 const BASH := {damage = 60, reach = 2.4, delay = 0.5} # for when you're out of ammo
 
 const KEYS := {forward = KEY_W, back = KEY_S, left = KEY_A, right = KEY_D, jump = KEY_SPACE, reload = KEY_R,
-	use = KEY_F, lean_left = KEY_Q, lean_right = KEY_E, slot1 = KEY_1, slot2 = KEY_2}
+	sprint = KEY_SHIFT, use = KEY_F, lean_left = KEY_Q, lean_right = KEY_E, slot1 = KEY_1, slot2 = KEY_2}
 
 var arena: Node3D
 var max_health := BASE_HEALTH
@@ -71,6 +76,11 @@ var safe := 0.0
 var bob := 0.0
 var shake := 0.0 # 0-2, from explosions
 var in_air := 0.0
+var sprinting := false
+var stamina := 1.0
+var winded := false
+var rested := 0.0 # seconds since you last ran
+var dash := 0.0 # 0 gun ready, 1 swinging along as you run
 var god := false # console cheats
 var endless := false
 var camera := Camera3D.new()
@@ -161,8 +171,13 @@ func _physics_process(delta: float) -> void:
 	var speed: float = SPEED * weapon().stats.get("run", 1.0) * (1.2 if "feet" in perks else 1.0)
 	if not arena.over:
 		move = Input.get_vector("left", "right", "forward", "back")
+		sprint(delta, move)
+		if sprinting:
+			speed *= SPRINT
+			move.x *= 0.45
 		if Input.is_action_pressed("jump") and is_on_floor():
 			velocity.y = JUMP
+			stamina -= 0.06 * float(sprinting)
 			body.speed.y -= 0.9 # knees bend first
 			arms.speed.y -= 1.1
 			wrist.speed.x -= 1.6
@@ -171,7 +186,7 @@ func _physics_process(delta: float) -> void:
 			speed *= weapon().stats.get("walk", 1.0)
 		speed *= 1 - aim * 0.4
 	var want := basis * Vector3(move.x, 0, move.y) * speed
-	var flat := Vector3(velocity.x, 0, velocity.z).move_toward(want, (ACCEL if is_on_floor() else AIR_ACCEL) * delta)
+	var flat := Vector3(velocity.x, 0, velocity.z).move_toward(want, (AIR_ACCEL if not is_on_floor() else ACCEL / 2 if sprinting else ACCEL) * delta)
 	velocity = Vector3(flat.x, velocity.y - GRAVITY * delta, flat.z)
 	var falling := velocity.y
 	move_and_slide()
@@ -191,9 +206,30 @@ func _physics_process(delta: float) -> void:
 	camera.h_offset = randf_range(-1, 1) * shake * shake * 0.07
 	camera.v_offset = randf_range(-1, 1) * shake * shake * 0.07
 
-# Nobody holds a gun still. Your aim wanders with your breath, and more when you walk or you're hurt.
+# While you hold the key, go forwards and have breath left. Shooting, aiming and reloading take both hands, so they end it.
+func sprint(delta: float, move: Vector2) -> void:
+	var wants := Input.is_action_pressed("sprint") and move.y < -0.4 and not winded and swing <= 0 \
+		and not Input.is_action_pressed("shoot") and not Input.is_action_pressed("aim") and not Input.is_action_just_pressed("reload")
+	if wants and reloading > 0 and heat < 1 and Input.is_action_just_pressed("sprint"): # run now, reload later
+		reloading = 0
+	var was := sprinting
+	sprinting = wants and reloading <= 0
+	if sprinting and not was: # push off
+		body.speed += Vector3(0, -0.5, -0.5)
+		neck.speed.x -= 0.5
+		arms.speed += Vector3(-0.3, -0.7, 0.4)
+	rested = 0.0 if sprinting else rested + delta
+	if sprinting:
+		stamina -= delta / SPRINT_TIME / (1.5 if "feet" in perks else 1.0)
+	elif rested > REST_DELAY:
+		stamina += delta / REST_TIME * (1.5 if velocity.length() < 1 else 1.0)
+	stamina = 1.0 if god else clampf(stamina, 0, 1)
+	winded = stamina <= 0 or winded and stamina < WINDED
+	dash = move_toward(dash, float(sprinting), delta / (0.26 if sprinting else 0.17))
+
+# Nobody holds a gun still. Your aim wanders with your breath, and more when you walk, you're hurt or out of breath.
 func unsteady() -> Vector3:
-	var much := aim * (0.55 + pace * 0.9 + (1 - float(health) / max_health) * 0.8) * lerpf(1, zoom(), 0.4)
+	var much := aim * (0.55 + pace * 0.9 + (1 - float(health) / max_health) * 0.8 + (1 - stamina) * 1.1) * lerpf(1, zoom(), 0.4)
 	return Vector3(sin(breath * 0.83) * 0.0062 + sin(breath * 2.1 + 1) * 0.0024, sin(breath * 0.47 + 2) * 0.0072 + sin(breath * 1.7) * 0.0022, sin(breath * 0.6) * 0.006) * much
 
 # Where a shot goes: from the hip where you look, down the sights where the barrel points at that moment.
@@ -219,11 +255,11 @@ func take_aim(delta: float) -> void:
 	var wants: bool = Input.is_action_pressed("aim") and not arena.over and reloading <= 0 and drawn > DRAW * 0.7 and swing < 0.3 and mode != "swing"
 	aim = move_toward(aim, float(wants), delta / AIM_TIME)
 	var to: float = Guns.SIGHTS[optic()].fov if optic() else 66.0 # a pair of pistols only pulls in close
-	camera.fov = lerpf(FOV, to, smoothstep(0, 1, aim))
+	camera.fov = lerpf(FOV + smoothstep(0, 1, dash) * 8, to, smoothstep(0, 1, aim))
 
 # Around a corner, but never into a wall.
 func lean_out(delta: float) -> void:
-	var to := 0.0 if arena.over else Input.get_axis("lean_left", "lean_right")
+	var to := 0.0 if arena.over or sprinting else Input.get_axis("lean_left", "lean_right")
 	if to:
 		var from := global_position + Vector3.UP * EYES
 		var hit: Dictionary = arena.ray(from, from + basis.x * signf(to) * (LEAN.x + 0.25), Arena.WORLD)
@@ -234,13 +270,14 @@ func lean_out(delta: float) -> void:
 # Steps, leaning, landing and breathing. Small on purpose: you should feel it, not see it.
 func move_head(delta: float, run: float) -> void:
 	pace = lerpf(pace, run if is_on_floor() else 0.25, 1 - exp(-delta * (9 if is_on_floor() else 5)))
-	breath += delta * (1.4 + (1 - float(health) / max_health) * 2.2 + pace)
+	breath += delta * (1.4 + (1 - float(health) / max_health) * 2.2 + pace + (1 - stamina) * 3.5)
 	if is_on_floor():
 		var before := int(bob / PI)
-		bob += run * SPEED * delta * 1.75
+		bob += run * SPEED * delta * lerpf(1.75, 1.35, dash) # longer strides when you run
 		if int(bob / PI) != before or in_air > 0.25: # a foot comes down
-			arena.play("step", null, 0.8 if in_air > 0.25 else 1.0)
-			body.speed.y -= 0.16 * pace
+			arena.play("step", null, 0.8 if in_air > 0.25 else lerpf(1.0, 0.88, dash), 4 * dash)
+			body.speed.y -= 0.16 * pace + 0.3 * dash
+			neck.speed += Vector3(-0.22, 0, 0.3 * (1 if int(bob / PI) % 2 else -1)) * dash
 			arms.speed.y -= 0.22 * pace
 		in_air = 0
 	else:
@@ -253,7 +290,8 @@ func move_head(delta: float, run: float) -> void:
 	turned = Vector2.ZERO
 	neck.step(Vector3(clampf(here.z * -0.0016 + gained.z * 0.00035, -0.03, 0.03), 0, clampf(-here.x * 0.0036 - spin.x * 0.0045, -0.06, 0.06)), delta)
 	body.step(Vector3(clampf(-gained.x * 0.0006, -0.03, 0.03), 0, clampf(-gained.z * 0.0006, -0.03, 0.03)), delta)
-	head.position = Vector3(lean * LEAN.x, EYES + absf(lean) * LEAN.y, 0) + body.at + Vector3(cos(bob) * 0.022, -absf(cos(bob)) * 0.03 + 0.015, 0) * pace + Vector3(0, sin(breath) * 0.004, 0)
+	head.position = Vector3(lean * LEAN.x, EYES + absf(lean) * LEAN.y, 0) + body.at + Vector3(cos(bob) * 0.022, -absf(cos(bob)) * 0.03 + 0.015, 0) * pace + Vector3(0, sin(breath) * 0.004 * (1 + (1 - stamina) * 2.5), 0) \
+		+ Vector3(cos(bob) * 0.03, -0.06 - absf(cos(bob)) * 0.03, -0.09) * dash # bent forwards
 	head.rotation = neck.at + Vector3(sin(bob * 2) * 0.0035, cos(bob) * 0.003, cos(bob) * 0.006) * pace + Vector3(sin(breath * 0.7) * 0.0012, 0, 0) + kick.at * Vector3(0.22, 0.2, 0.1) + unsteady() * 0.3 + Vector3(0, 0, lean * LEAN.z)
 	# The weapon trails behind a turn, hangs back when you set off, and floats when you fall.
 	wrist.step(Vector3(clampf(spin.y * 0.03, -0.16, 0.16) + clampf(velocity.y * -0.012, -0.09, 0.13) * float(in_air > 0), clampf(spin.x * 0.035, -0.22, 0.22), clampf(spin.x * 0.03 - here.x * 0.009, -0.2, 0.2)), delta)
@@ -274,6 +312,12 @@ func move_weapon(delta: float) -> void:
 	var out := pow(1 - clampf(drawn / DRAW, 0, 1), 2) # still coming up from the hip
 	var stride := Vector3(cos(bob) * 0.016, -absf(cos(bob)) * 0.014, sin(bob * 2) * 0.004) * pace + Vector3(0, sin(breath - 0.6) * 0.0035, 0)
 	var sway := Vector3(sin(bob * 2) * 0.012, cos(bob) * 0.02, cos(bob) * 0.03) * pace
+	if dash > 0: # both hands pump with your stride
+		stride += Vector3(cos(bob) * 0.05, -absf(cos(bob)) * 0.045 + 0.01, sin(bob) * 0.045) * dash
+		sway += Vector3(sin(bob * 2) * 0.07, sin(bob) * 0.13, cos(bob) * 0.16) * dash
+	if hands.size() > 1:
+		for i in 2: # one forwards, one back
+			hands[i].position.y = sin(bob + i * PI) * 0.1 * dash
 	var hip := Transform3D(Basis.from_euler(wrist.at + sway + kick.at + Vector3(-out * 0.9, arc * 1.2 + out * 0.3, out * 0.4) + moved[1]),
 		GUN_POS + stride + arms.at + shove.at + Vector3(-arc * 0.25, -out * 0.34, -arc * 0.15) + moved[0])
 	var raised := smoothstep(0, 1, aim)
@@ -288,6 +332,10 @@ func move_weapon(delta: float) -> void:
 		hip.origin.y -= sin(raised * PI) * 0.02
 	else:
 		hip.origin += Vector3(-0.06 if hands.size() == 1 else 0.0, 0.035, 0.05) * raised
+	if dash > 0: # across your chest, muzzle up and away; a pair just hangs low
+		var away := smoothstep(0, 1, dash)
+		var turn := Vector3(0.3, 0.85, 0.5) if hands.size() == 1 else Vector3(-0.6, 0, 0)
+		hip = Transform3D(hip.basis * Basis.from_euler(turn * away), hip.origin + (Vector3(-0.07, -0.06, 0.05) if hands.size() == 1 else Vector3(0, -0.07, 0.06)) * away)
 	# Zooming in would make the gun bigger too; this cancels that.
 	var small := Vector3(zoom(), zoom(), 1)
 	gun.transform = Transform3D(Basis.from_scale(small) * hip.basis.scaled_local(Vector3.ONE * 0.65), hip.origin * small)
@@ -386,6 +434,7 @@ func hold_scythe(delta: float) -> void:
 	var carry := held(CARRY)
 	carry.origin += Vector3(sin(bob) * 0.08, absf(cos(bob)) * 0.08 - 0.03, sin(bob * 2) * 0.04) * run + Vector3(0, sin(Time.get_ticks_msec() / 900.0) * 0.008, 0)
 	carry.basis = Basis.from_euler(Vector3(sin(bob * 2) * 0.09 - 0.16, sin(bob) * 0.2, sin(bob) * 0.17) * run) * carry.basis
+	carry = Transform3D(Basis.from_euler(Vector3(0.45, 0.3, 0.5) * dash) * carry.basis, carry.origin + Vector3(-0.06, -0.02, 0.06) * dash)
 	var pose := carry
 	if slash < SLASH_TIMES[-1]:
 		var poses: Array = [slash_from] + SLASHES[combo].map(held)
@@ -502,10 +551,10 @@ func update_gun(delta: float) -> void:
 	held_for = held_for + delta if trigger else 0.0
 	if not trigger:
 		heat = maxf(heat - delta * 0.4, 0)
-	if g.ammo < s.mag and g.reserve > 0 and (Input.is_action_just_pressed("reload") or g.ammo == 0):
+	if g.ammo < s.mag and g.reserve > 0 and (Input.is_action_just_pressed("reload") or g.ammo == 0) and not sprinting:
 		reload_time = s.reload * (0.5 if "hands" in perks else 1.0)
 		reloading = reload_time
-	elif cooldown <= 0 and (click > 0 or trigger and s.has("auto")):
+	elif cooldown <= 0 and dash < 0.3 and (click > 0 or trigger and s.has("auto")):
 		click = 0
 		if g.ammo == 0 and s.get("mode") != "swing":
 			cooldown = BASH.delay
