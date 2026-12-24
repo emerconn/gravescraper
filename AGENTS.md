@@ -6,7 +6,11 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 
 - **No Godot editor.** Edit scripts and scenes as text, build with `./build.sh` (headless Godot in Docker), play in a browser.
 - **Ship every thing as soon as it works.** The user playtests the live game while you work and sends feedback as they go. Treat each piece of feedback as one thing: fix it, test it, publish it, say in a line or two what to look for, and start on the next. Split big jobs into stages that each make the game better, and publish each stage. Never save several up for one release, and don't stop to ask about small choices.
-- **Work lands on `main`.** No long-lived branches or PRs. Every push to `main` publishes the live game, so run `./test.sh` first.
+- **Work in your own worktree.** Several agents work here at once, so never edit the main checkout. Start each job from a fresh `origin/main`: Claude Code uses `EnterWorktree`. Codex, unless it was started with `--worktree`, runs `git fetch origin`, then `git worktree add .worktrees/<job> -b <job> origin/main`, and works in that folder.
+- **Work lands on `main`.** No long-lived branches or PRs. Every push to `main` publishes the live game. Do all of this yourself without asking, and never leave the push to the user:
+  1. Commit, `git fetch origin`, `git rebase origin/main`, `./build.sh`, `./test.sh`.
+  2. `git push origin HEAD:main`, as a command of its own. If it's refused, another agent was faster: do step 1 again. Never force it.
+  3. When the job is over, leave the worktree, remove it and its branch, and run `git pull --ff-only` in the main checkout. Sessions start there and read these rules from it.
 - **Keep web threads on** (`variant/thread_support=true`). The game is expected to get heavier. Fix hosting problems another way.
 - **Stay on WebGL 2** (Compatibility renderer). Official Godot 4.8 has no WebGPU export; as of December 2026 only experimental forks do.
 - **No backwards compatibility.** This is a brand new game. Break shared seeds, saves and old layouts freely, and never design around keeping them.
@@ -14,12 +18,20 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 - Godot's version is set only in `Dockerfile`. The publish workflow caches Godot from that image and runs it without Docker (`GODOT=` in `build.sh`).
 - Pin GitHub Actions to their latest release.
 - This repo is public. Keep private details out of code, docs and commits.
+- This is a personal project. Use only the tools set up in this repo and the user's personal accounts, never anything connected to work.
+- Screenshots the user mentions are the newest `Screenshot*.png` in `~/Desktop`.
+- One bug report usually means a whole class of bug: check every gun, every zombie, every surface.
+- Effects should be intense, dramatic and varied: big gore, big explosions. Subtle reads as missing.
+- Waiting for the user's verdict as of 2026-12-24: the gunshots (third rebuild) and the difficulty. They plan much bigger, more varied maps. Delete what gets settled.
 
 ## Build and test
 
 - `./build.sh`, then `./test.sh`. The web test uses whatever is in `build/`, so a stale build gives stale results.
 - `test.sh` runs these at once: `test/test_fps.gd` as `rules`, `guns` (every gun at every level, shops, power-ups, the boss), `bot` (clears and climbs three floors) and `floors` (2,400 generated floors), plus `test/test_web.mjs` (menu and hard refresh in headless Chrome).
 - One suite: `docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_fps.gd -- rules`
+- Codex's sandbox blocks Docker, Chrome, the network, local ports and `.git`. `.codex/rules/` lets the build, test, film, sound, `wrangler dev` and git commands named here out of it without asking, but only when run plainly, with the worktree as the working directory: redirects, variables and wildcards make it ask.
+- A new worktree has no `reference/`. To match sounds, copy it from the main checkout with `cp -Rc`, which takes no extra space.
+- Tests and `film.mjs` pick their own ports, so several worktrees can run them at once. Give `wrangler dev` a `--port` if 8000 is taken. Measure frame rates only while no other agent is testing.
 - "ObjectDB instances were leaked at exit" warnings are normal in these runs. A script `ERROR` is not.
 - After changing effects or anything that happens in a fight, compare the frame rate before and after with `test/film.mjs`. It should stay in the hundreds with a crowd on screen, and no frame should take over about 20 ms.
 - A steady 30 FPS for a player is their computer saving power (Chrome's Energy Saver, macOS Low Power Mode), not the game.
@@ -91,11 +103,11 @@ One Cloudflare Worker (`web/wrangler.jsonc`) serves `build/` at `emerconn.com/gr
 - `web/_headers` sends the COOP/COEP headers threads need.
 - Cloudflare takes at most 25 MiB per file and `index.wasm` is 30, so only `index.wasm.br` is uploaded, and `web/worker.js` serves it as `index.wasm`. It's compressed in the `Dockerfile`, because that is slow and the file only changes with Godot's version.
 - Browsers check every file for changes on each visit, so a new version shows up right away.
-- Local play and the web test run the same Worker with `wrangler dev`. Wrangler's version is in `publish.yml`, `test_web.mjs` and the docs; change them together.
+- Local play and the web test run the same Worker with `wrangler dev`. Wrangler's version is in `publish.yml`, `build.sh`, `wrangler.jsonc`, `test_web.mjs`, `film.mjs`, `.codex/rules/` and the docs; change them together.
 
 ## Driving it in a browser (Playwright, CDP)
 
-- `.mcp.json` sets up the Playwright MCP server. It loads when a session starts.
+- The Playwright MCP server is set up in `.mcp.json` for Claude Code and `.codex/config.toml` for Codex. It loads when a session starts.
 - Build, run `npx wrangler@4.177.0 dev -c web/wrangler.jsonc` in the background, open `http://localhost:8000/gravescraper/?seed=1` so the tower is the same each time.
 - The whole game is one `<canvas>`. Accessibility snapshots and selectors see nothing: use screenshots, coordinates and console messages.
 - It has loaded when `document.getElementById('status')` is gone.

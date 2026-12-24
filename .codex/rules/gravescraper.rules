@@ -1,0 +1,26 @@
+# Commands Codex may run outside its sandbox without asking. They need Docker, Chrome, local ports, .git or GitHub.
+prefix_rule(pattern = ["./build.sh"])
+prefix_rule(pattern = ["./test.sh"])
+prefix_rule(pattern = ["node", ["test/film.mjs", "test/hear.mjs", "test/check_sounds.mjs", "test/match_sounds.mjs", "test/test_web.mjs"]])
+prefix_rule(pattern = ["npx", "wrangler@4.177.0", "dev"])
+
+# Its own worktree, and publishing from it. Overwriting history or throwing work away still asks. The strictest matching rule wins.
+prefix_rule(pattern = ["git", ["add", "commit", "fetch"]])
+prefix_rule(pattern = ["git", "rebase", ["origin/main", "--continue", "--abort"]])
+prefix_rule(pattern = ["git", "pull", "--ff-only"])
+prefix_rule(pattern = ["git", "worktree", ["add", "remove"]])
+prefix_rule(pattern = ["git", "branch", "-d"])
+prefix_rule(
+    pattern = ["git", "push", "origin", "HEAD:main"],
+    match = ["git push origin HEAD:main"],
+    not_match = ["git push --force origin HEAD:main", "git push origin other"],
+)
+prefix_rule(
+    pattern = ["git", "push", "origin", "HEAD:main", ["--force", "-f", "--force-with-lease"]],
+    decision = "prompt",
+    match = ["git push origin HEAD:main --force"],
+)
+prefix_rule(
+    pattern = ["git", "worktree", "remove", ["--force", "-f"]],
+    decision = "prompt",
+)
