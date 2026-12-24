@@ -181,7 +181,8 @@ func add_pickup(at: Vector3) -> void:
 
 # --- Game loop ---
 
-func _input(event: InputEvent) -> void:
+# Unhandled, so clicks on the menu's slider don't start the game.
+func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
 		if over and over_time > 1.0:
 			get_tree().reload_current_scene()

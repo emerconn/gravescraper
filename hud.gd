@@ -1,5 +1,7 @@
 extends CanvasLayer
 
+const SETTINGS := "user://settings.cfg"
+
 var health := label(34, HORIZONTAL_ALIGNMENT_LEFT, VERTICAL_ALIGNMENT_BOTTOM)
 var ammo := label(34, HORIZONTAL_ALIGNMENT_RIGHT, VERTICAL_ALIGNMENT_BOTTOM)
 var score := label(26, HORIZONTAL_ALIGNMENT_LEFT, VERTICAL_ALIGNMENT_TOP)
@@ -8,6 +10,8 @@ var cross := label(26, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_CENTER)
 var marker := label(44, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_CENTER)
 var banner := label(56, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_TOP)
 var menu := label(34, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_CENTER)
+var options := VBoxContainer.new()
+var sensitivity := HSlider.new() # multiplies the player's base sensitivity
 var red := ColorRect.new()
 var dim := ColorRect.new()
 var arrow := Polygon2D.new() # points at whatever just hit you
@@ -39,6 +43,27 @@ func _ready() -> void:
 	red.modulate.a = 0
 	marker.modulate.a = 0
 	banner.modulate.a = 0
+	build_options()
+
+func build_options() -> void:
+	var title := label(26, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_CENTER)
+	sensitivity.min_value = 0.1
+	sensitivity.max_value = 3
+	sensitivity.step = 0.1
+	sensitivity.custom_minimum_size = Vector2(360, 32)
+	sensitivity.value_changed.connect(func(v: float) -> void: title.text = "Mouse sensitivity %.1f" % v)
+	var config := ConfigFile.new()
+	config.load(SETTINGS) # missing on the first run, which leaves the default
+	sensitivity.value = config.get_value("mouse", "sensitivity", 1.0)
+	sensitivity.value_changed.emit(sensitivity.value) # sets the title even if the value is unchanged
+	sensitivity.value_changed.connect(func(v: float) -> void:
+		config.set_value("mouse", "sensitivity", v)
+		config.save(SETTINGS))
+	options.mouse_filter = Control.MOUSE_FILTER_STOP # a near miss shouldn't start the game
+	options.add_child(title)
+	options.add_child(sensitivity)
+	add_child(options)
+	options.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 24)
 
 func refresh(arena: Node3D, paused: bool) -> void:
 	var p = arena.player
@@ -49,6 +74,7 @@ func refresh(arena: Node3D, paused: bool) -> void:
 	wave.text = "WAVE %d\nENEMIES %d" % [arena.wave, arena.alive + arena.to_spawn]
 	dim.visible = paused or arena.over
 	menu.visible = dim.visible
+	options.visible = paused # needs a free cursor
 	cross.visible = not dim.visible
 	if arena.over:
 		menu.text = "YOU DIED\nWave %d   Score %d   Best %d\n\nClick to play again" % [arena.wave, arena.score, arena.best]
