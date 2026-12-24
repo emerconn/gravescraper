@@ -15,32 +15,32 @@ const LEVEL_COLORS := ["", "c04dff", "ff4d2e"]
 
 const ALL := {
 	pistol = {
-		name = "PISTOL", floor = 0, price = 200, damage = 35, delay = 0.15, mag = 8, reserve = 96, reload = 0.9, glow = "38d6ff",
-		sound = {size = 0.3, snap = 1.0, tail = 0.7}, muzzle = -0.36,
+		shells = true, name = "PISTOL", floor = 0, price = 200, damage = 35, delay = 0.15, mag = 8, reserve = 96, reload = 0.9, glow = "38d6ff",
+		muzzle = -0.36,
 		parts = [["m", Vector3(0.06, 0.08, 0.32), Vector3(0, 0, -0.1)], ["m", Vector3(0.05, 0.17, 0.08), Vector3(0, -0.11, 0.03)], ["g", Vector3(0.065, 0.012, 0.2), Vector3(0, 0.03, -0.1)]],
 		pap = {name = "LAST RITES", damage = 70, delay = 0.1, mag = 20, reserve = 200, blast = 2.2, dual = true},
 	},
 	sawed_off = {
 		name = "SAWED-OFF", floor = 2, price = 500, damage = 24, pellets = 10, spread = 0.08, delay = 0.3, mag = 2, reserve = 48, reload = 1.2, knock = 15.0, glow = "ff9a40",
-		sound = {size = 1.0, snap = 0.8, tail = 1.6}, muzzle = -0.5,
+		muzzle = -0.5,
 		parts = [["m", Vector3(0.05, 0.05, 0.5), Vector3(-0.028, 0.02, -0.25)], ["m", Vector3(0.05, 0.05, 0.5), Vector3(0.028, 0.02, -0.25)], ["w", Vector3(0.09, 0.07, 0.2), Vector3(0, -0.03, -0.2)], ["w", Vector3(0.06, 0.12, 0.24), Vector3(0, -0.06, 0.1)], ["g", Vector3(0.12, 0.015, 0.03), Vector3(0, 0.05, -0.47)]],
 		pap = {name = "EVICTION NOTICE", damage = 50, pellets = 14, mag = 4, reserve = 80, knock = 24.0, shove = 4.0},
 	},
 	smg = {
-		name = "SMG", floor = 3, price = 1000, damage = 22, spread = 0.02, delay = 0.07, auto = true, mag = 32, reserve = 224, reload = 1.1, run = 1.15, glow = "5dff8f",
-		sound = {size = 0.12, snap = 0.9, tail = 0.35}, muzzle = -0.42,
+		shells = true, name = "SMG", floor = 3, price = 1000, damage = 22, spread = 0.02, delay = 0.07, auto = true, mag = 32, reserve = 224, reload = 1.1, run = 1.15, glow = "5dff8f",
+		muzzle = -0.42,
 		parts = [["m", Vector3(0.07, 0.09, 0.32), Vector3(0, 0, -0.05)], ["m", Vector3(0.03, 0.03, 0.2), Vector3(0, 0.01, -0.3)], ["m", Vector3(0.04, 0.24, 0.05), Vector3(0, -0.15, -0.12)], ["m", Vector3(0.05, 0.14, 0.06), Vector3(0, -0.1, 0.08)], ["g", Vector3(0.075, 0.015, 0.2), Vector3(0, 0.03, -0.05)]],
 		pap = {name = "BUZZKILL", damage = 44, mag = 50, reserve = 350, ricochet = 1},
 	},
 	revolver = {
 		name = "REVOLVER", floor = 4, price = 1200, damage = 130, pierce = 3, delay = 0.45, mag = 6, reserve = 60, reload = 1.6, glow = "ffd84a",
-		sound = {size = 0.85, snap = 1.2, tail = 1.5}, muzzle = -0.5,
+		muzzle = -0.5,
 		parts = [["m", Vector3(0.045, 0.06, 0.45), Vector3(0, 0.02, -0.25)], ["m", Vector3(0.1, 0.1, 0.12), Vector3(0, 0, -0.02)], ["w", Vector3(0.05, 0.18, 0.08), Vector3(0, -0.13, 0.08)], ["g", Vector3(0.105, 0.02, 0.05), Vector3(0, 0.02, -0.02)]],
 		pap = {name = "JUDGE & JURY", damage = 260, pierce = 6, mag = 8, reserve = 96, pop = 3.5},
 	},
 	rifle = {
-		name = "ASSAULT RIFLE", floor = 5, price = 1500, damage = 40, spread = 0.008, delay = 0.11, auto = true, mag = 30, reserve = 210, reload = 1.3, glow = "38d6ff",
-		sound = {size = 0.45, snap = 1.3, tail = 0.6}, muzzle = -0.55,
+		shells = true, name = "ASSAULT RIFLE", floor = 5, price = 1500, damage = 40, spread = 0.008, delay = 0.11, auto = true, mag = 30, reserve = 210, reload = 1.3, glow = "38d6ff",
+		muzzle = -0.55,
 		parts = [["m", Vector3(0.07, 0.1, 0.4), Vector3.ZERO], ["m", Vector3(0.035, 0.035, 0.32), Vector3(0, 0.02, -0.35)], ["m", Vector3(0.045, 0.2, 0.08), Vector3(0, -0.13, -0.08)], ["m", Vector3(0.05, 0.16, 0.07), Vector3(0, -0.12, 0.12)], ["g", Vector3(0.075, 0.015, 0.3), Vector3(0, 0.03, 0)]],
 		pap = {name = "OVERTIME", damage = 75, mag = 50, reserve = 350, ramp = true},
 	},
@@ -51,8 +51,8 @@ const ALL := {
 		pap = {name = "COFFIN MAKER", damage = 110, mag = 40, reserve = 280, fuse = 3.0},
 	},
 	minigun = {
-		name = "MINIGUN", floor = 8, price = 3000, damage = 45, spread = 0.03, delay = 0.045, auto = true, mag = 150, reserve = 600, reload = 3.0, walk = 0.45, glow = "ff5a4a",
-		sound = {size = 0.4, snap = 0.8, tail = 0.3}, muzzle = -0.7,
+		shells = true, name = "MINIGUN", floor = 8, price = 3000, damage = 45, spread = 0.03, delay = 0.045, auto = true, mag = 150, reserve = 600, reload = 3.0, walk = 0.45, glow = "ff5a4a",
+		muzzle = -0.7,
 		parts = [["m", Vector3(0.16, 0.16, 0.3), Vector3(0, -0.02, 0.05)], ["m", Vector3(0.035, 0.035, 0.55), Vector3(-0.04, 0.02, -0.38)], ["m", Vector3(0.035, 0.035, 0.55), Vector3(0.04, 0.02, -0.38)], ["m", Vector3(0.035, 0.035, 0.55), Vector3(0, -0.055, -0.38)], ["m", Vector3(0.13, 0.12, 0.03), Vector3(0, 0, -0.55)], ["g", Vector3(0.17, 0.02, 0.2), Vector3(0, 0.06, 0.05)]],
 		pap = {name = "GRAVEDIGGER", damage = 80, mag = 999, reserve = 0, heat = 0.011},
 	},

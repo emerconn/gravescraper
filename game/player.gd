@@ -3,6 +3,7 @@ extends CharacterBody3D
 
 const Arena := preload("res://game/arena.gd")
 const Guns := preload("res://game/guns.gd")
+const Sfx := preload("res://game/sfx.gd")
 const SPEED := 7.5
 const ACCEL := 60.0
 const AIR_ACCEL := 15.0
@@ -230,7 +231,7 @@ func update_gun(delta: float) -> void:
 	if g.ammo < s.mag and g.reserve > 0 and (Input.is_action_just_pressed("reload") or g.ammo == 0):
 		reload_time = s.reload * (0.5 if "hands" in perks else 1.0)
 		reloading = reload_time
-		arena.play("reload")
+		play_reload(g.id)
 	elif cooldown <= 0 and (click > 0 or trigger and s.has("auto")):
 		click = 0
 		if g.ammo == 0 and s.get("mode") != "swing":
@@ -239,6 +240,12 @@ func update_gun(delta: float) -> void:
 			arena.play("swing")
 		else:
 			shoot(g)
+
+# Each gun has its own, sped up or slowed down a little to last as long as the reload does.
+func play_reload(id: String) -> void:
+	var sound := "reload_" + (id if "reload_" + id in Sfx.all else "energy")
+	if sound in Sfx.all:
+		arena.play(sound, null, clampf(Sfx.all[sound][0].get_length() / reload_time, 0.8, 1.5))
 
 func shoot(g: Dictionary) -> void:
 	var s: Dictionary = g.stats
@@ -255,7 +262,7 @@ func shoot(g: Dictionary) -> void:
 	hand = (hand + 1) % hands.size() # left, right, left
 	recoil[hand] = 1.0
 	flash_time = 0.04
-	if s.has("auto") and s.sound.has("size") or g.id == "pistol": # the empty shell hits the floor
+	if s.has("shells"): # the empty one hits the floor
 		get_tree().create_timer(randf_range(0.35, 0.6), false).timeout.connect(arena.play.bind("casing"))
 	flash_mesh.position.x = hands[hand].position.x
 	if not flinging and not endless:

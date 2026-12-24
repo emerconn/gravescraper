@@ -1,0 +1,45 @@
+extends SceneTree
+# Run by check_sounds.mjs. Saves every sound the game makes, then measures how loud a fight gets.
+
+func _initialize() -> void:
+	var sfx = load("res://game/sfx.gd")
+	var a: Node3D = load("res://game/arena.tscn").instantiate()
+	a.need_mouse = false
+	a.tower_seed = 1
+	root.add_child(a)
+	a.timer = 1e9
+	var began := Time.get_ticks_msec()
+	while sfx.all.size() < sfx.recipes().size():
+		await create_timer(0.05).timeout
+	print("SOUND %d sounds ready after %d ms" % [sfx.all.size(), Time.get_ticks_msec() - began])
+	for n: String in sfx.all:
+		for i in sfx.all[n].size():
+			sfx.all[n][i].save_to_wav("res://reference/.game/%s.%d.wav" % [n, i])
+	await create_timer(1).timeout
+	a.alive = 1000
+	var p = a.player
+	p.god = true
+	p.endless = true
+	for g: String in ["pistol", "sawed_off", "revolver", "minigun"]:
+		p.take(g)
+		var peaks: Array[float] = []
+		Input.action_press("shoot")
+		for k in 50:
+			if get_node_count_in_group("enemies") < 6:
+				a.spawn_enemy("walker")
+				var e = get_nodes_in_group("enemies")[-1]
+				e.rising = 0.0
+				e.position = p.position + Vector3(randf_range(-1.5, 1.5), 0, -4)
+			var to: Vector3 = get_first_node_in_group("enemies").position + Vector3.UP * [0.9, 1.45][k % 2] - p.camera.global_position
+			p.rotation.y = atan2(-to.x, -to.z)
+			p.camera.rotation.x = atan2(to.y, Vector2(to.x, to.z).length())
+			if k % 6 == 0 and g != "minigun":
+				p.reloading = 0
+				p.shoot(p.weapon())
+			await create_timer(0.05).timeout
+			peaks.append(AudioServer.get_bus_peak_volume_left_db(1, 0))
+		Input.action_release("shoot")
+		peaks.sort()
+		print("SOUND fight with %-9s usually %3.0f dB, at most %3.0f dB" % [g, peaks[25], peaks[-1]])
+		await create_timer(1).timeout
+	quit()

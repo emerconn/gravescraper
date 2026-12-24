@@ -11,6 +11,14 @@ func _initialize() -> void:
 		["guns"]: await guns()
 		["floors"]: await floors()
 		_: check(false, "pass rules, guns, bot or floors after --")
+	# Quitting while other threads are still making sounds hangs.
+	var sfx = load("res://game/sfx.gd")
+	while sfx.started and sfx.all.size() < sfx.recipes().size():
+		OS.delay_msec(20)
+		await process_frame
+	for i in 200: # and the last variants
+		OS.delay_msec(5)
+		await process_frame
 	quit(1 if failed else 0)
 
 func check(ok: bool, what: String) -> void:
@@ -246,7 +254,7 @@ func guns() -> void:
 	# Every sound the code asks for exists.
 	var sfx = load("res://game/sfx.gd")
 	for i in 600:
-		if sfx.all.size() == sfx.recipes().size() + 1:
+		if sfx.all.size() == sfx.recipes().size():
 			break
 		await process_frame
 		OS.delay_msec(10)

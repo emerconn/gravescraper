@@ -36,7 +36,8 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 | `game/guns.gd` | Table of every gun: numbers, specials, looks, sound, Pack-a-Punch changes. Add guns here. |
 | `game/shop.gd` | Wall guns, perks, mystery box, Pack-a-Punch, and their prices. |
 | `game/hud.gd` | HUD, menu, sensitivity slider. |
-| `game/sfx.gd` | Generates every sound from layers of noise, tones, metal and voices, on other threads. Volumes, effects and how many can play at once. |
+| `game/sfx.gd` | Makes every sound on other threads: rebuilt from `shapes.gd`, or layered by hand. Volumes, effects and how many can play at once. |
+| `game/shapes.gd` | Measured shapes of real recordings. Written by `test/match_sounds.mjs`; never edit it. |
 | `web/worker.js` | Serves the compressed `index.wasm`, see below. |
 
 ## How it works
@@ -52,7 +53,7 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 - **Money:** `earn` adds to both `cash` (spent) and `score` (kept). Clearing a floor also gives back half of each gun's spare ammo, because later floors may not sell that gun.
 - **Every fifth floor** (`BOSS_EVERY`) has a boss and Pack-a-Punch. Guns can be Pack-a-Punched twice (`MAX_LEVEL`).
 - **Speed:** `mesh_box`, `matte` and `glow` in `arena.gd` hand out shared meshes and materials, so `duplicate()` one before changing it. `warm_up` draws everything once behind the menu, because browsers stall the first time they draw something; add new kinds of effects, materials or text sizes there. `fit_view` limits the 3D resolution (`MAX_LINES`) on sharp screens. The menu has an FPS counter; its slowest frame shows stutters that the average hides.
-- **Sound** should be intense and immersive, not arcade beeps. Everything goes through the `World` bus (reverb, and a low-pass for low health), then a limiter. Effects need `default_playback_type.web=0`. To check the mix without ears: record a bus with `AudioEffectRecord` in a headless run and look at peaks and frequencies. Laptop speakers play almost nothing below 200 Hz, so a sound made only of bass is as good as missing. `sound <name>` in the console plays one.
+- **Sound** should be intense and immersive, never arcade beeps, and **always matched to real recordings**. To add or change one: put a CC0 source in `test/fetch_references.sh` and run it (it fills `reference/`, which git ignores), name the recording in `test/match_sounds.json`, run `node test/match_sounds.mjs <name>` (macOS), and compare real and rebuilt in `reference/<name>.png`. Only make something by hand in `sfx.gd` if nothing real sounds like it. Then set its volume in `LEVELS`: laptop speakers play almost nothing below 200 Hz, and a recorded bang needs some `DRIVE`. Everything goes through the `World` bus (reverb, and a low-pass for low health), then a limiter, which needs `default_playback_type.web=0`. `node test/check_sounds.mjs [name]` measures how loud every sound and a fight are, and draws what the game makes. `sound <name>` in the console plays one.
 - **Difficulty** is in `start_wave` (count), `spawn_enemy` (mix), `KINDS` and `toughness` (stats) and `floors.gd` (graves, pickups). No person had tuned it as of December 2026.
 
 ## Hosting
