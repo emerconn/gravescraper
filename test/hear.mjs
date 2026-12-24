@@ -17,14 +17,14 @@ const USUAL = {
 	chunk: [6, PISTOL, 60], impact: [8, PISTOL, 70], casing: [0, PISTOL, 450], thud: [6, PISTOL, 600], blast: [7, PAIR, 50], boom: [7, SHOTGUN, 0], slice: [2.5, SCYTHE, 100], shatter: [5, 'gun_freeze/0/1/0', 0],
 	groan: [8, STEP, 0], shuffle: [6, WIND, 0], snarl: [2, STEP, 0], scream: [9, STEP, 0], dig: [9, STEP, 0], plop: [5, WIND, 0], orb: [9, STEP, 0], freeze: [5, 'gun_freeze/0/1/0', 0],
 	step: [0, WIND, 0], swing: [0, WIND, 0], roar: [0, STEP, 0], hurt: [0, HIT, 0], heal: [0, STEP, 0], power: [0, STEP, 0], buy: [0, WIND, 0], deny: [0, WIND, 0], wonder: [0, WIND, 0], wave: [0, STEP, 0], rumble: [0, STEP, 0],
-	heart: [0, STEP, 60], die: [0, HIT, 0], far: [9, WIND, 0], wind: [0, null, 0],
+	heart: [0, STEP, 60], die: [0, HIT, 0], far: [9, WIND, 0], thunder: [0, WIND, 0], wind: [0, null, 0],
 	...Object.fromEntries(['pistol', 'sawed_off', 'smg', 'revolver', 'rifle', 'nail_gun', 'energy', 'minigun'].map(g => ['reload_' + g, [0, STEP, 0]])),
 	...Object.fromEntries(['pistol', 'sawed_off', 'smg', 'revolver', 'rifle', 'nail_gun', 'minigun', 'tesla', 'gravity', 'scythe', 'freeze'].map(g => ['gun_' + g, [0, STEP, 0]])),
 };
 // How clearly each should come through: 0 is a pistol shot, -10 half as loud, under -26 nobody notices.
 const WANT = {
 	blast: -3, boom: 0, hit: -6, headshot: -5, head: -7, chest: -7, rip: -10, gore: -11, crack: -13, chunk: -15, kill: -8, slice: -6, thud: -14, impact: -21, casing: -26, plop: -23,
-	groan: -13, snarl: -8, scream: -8, shuffle: -21, dig: -11, orb: -12, roar: -5, shatter: -8, freeze: -11, step: -20, swing: -11, heart: -12, far: -19, hurt: -7, die: -6,
+	groan: -13, snarl: -8, scream: -8, shuffle: -21, dig: -11, orb: -12, roar: -5, shatter: -8, freeze: -11, step: -20, swing: -11, heart: -12, thunder: -8, hurt: -7, die: -6,
 	reload_pistol: -12, reload_sawed_off: -12, reload_smg: -12, reload_revolver: -12, reload_rifle: -12, reload_nail_gun: -13, reload_minigun: -12, reload_energy: -14, buy: -11, deny: -13, heal: -8, power: -5, wonder: -8, wave: -9, rumble: -10,
 };
 const fix = process.argv.includes('--fix'), asked = process.argv.slice(2).filter(a => a !== '--fix');

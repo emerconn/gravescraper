@@ -18,12 +18,12 @@ const PUNCH := {gun_pistol = {size = 0.3, snap = 1.0, tail = 0.7}, gun_sawed_off
 const SMACK := {hit = {size = 0.35, bones = 0}, headshot = {size = 0.4, bones = 3}, gore = {size = 0.15, bones = 1}, slice = {size = 0.6, bones = 3, blade = true},
 	head = {size = 0.8, bones = 6}, chest = {size = 1.0, bones = 5}, rip = {size = 0.5, bones = 4}}
 const LEVELS := {
-	gun_revolver = 0.5, gun_sawed_off = 0.5, gun_pistol = 0.5, step = -5.5, shuffle = -10.0, casing = -6.0, impact = 8.5, thud = 3.0, groan = -1.5, hit = -0.5,
-	headshot = -0.5, snarl = -8.0, scream = -1.5, slice = -1.0, kill = 0.5, gore = 6.5, chunk = -2.5, plop = -14.5, rip = 5.0, head = 8.5, chest = 8.0, crack = 8.5,
-	roar = 0.0, boom = 13.0, blast = 6.5, dig = 4.0, hurt = -6.5, gun_minigun = -7.0, gun_smg = -1.5, gun_rifle = -1.5, gun_nail_gun = 2.5, gun_freeze = -9.0,
-	buy = -4.5, deny = -6.5, wind = -9.0, heart = 0.5, far = -6.5, wonder = -9.5, heal = -8.5, power = -7.5, swing = -8.0, orb = 3.0, die = -7.0, reload_pistol = -11.0,
-	reload_sawed_off = -11.0, reload_smg = -10.0, reload_revolver = -9.5, reload_rifle = -12.0, reload_nail_gun = 1.5, reload_minigun = -13.5, reload_energy = -15.0,
-	gun_scythe = -6.0, gun_gravity = 4.5, gun_tesla = -0.5, shatter = 3.5, freeze = 2.5, wave = 0.5, rumble = -2.5} # dB
+	rain = -16.0, thunder = -2.5, gun_revolver = 0.5, gun_sawed_off = 0.5, gun_pistol = 0.5, step = -5.5, shuffle = -10.0, casing = -6.0, impact = 8.5, thud = 3.0,
+	groan = -1.5, hit = -0.5, headshot = -0.5, snarl = -8.0, scream = -1.5, slice = -1.0, kill = 0.5, gore = 6.5, chunk = -2.5, plop = -14.5, rip = 5.0, head = 8.5,
+	chest = 8.0, crack = 8.5, roar = 0.0, boom = 13.0, blast = 6.5, dig = 4.0, hurt = -6.5, gun_minigun = -7.0, gun_smg = -1.5, gun_rifle = -1.5, gun_nail_gun = 2.5,
+	gun_freeze = -9.0, buy = -4.5, deny = -6.5, wind = -9.0, heart = 0.5, far = -3.0, wonder = -9.5, heal = -8.5, power = -7.5, swing = -8.0, orb = 3.0, die = -7.0,
+	reload_pistol = -11.0, reload_sawed_off = -11.0, reload_smg = -10.0, reload_revolver = -9.5, reload_rifle = -12.0, reload_nail_gun = 1.5, reload_minigun = -13.5,
+	reload_energy = -15.0, gun_scythe = -6.0, gun_gravity = 4.5, gun_tesla = -0.5, shatter = 3.5, freeze = 2.5, wave = 0.5, rumble = -2.5} # dB
 const EASE := 0.25 # the last share of every layer slides to silence; stopping short clicks
 const VOICES := 18 # sounds at once; beyond that the small ones make way
 const SMALL := ["shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
@@ -175,7 +175,7 @@ static func make_all() -> void:
 	var first := ["gun_pistol", "step", "gore", "groan", "hit", "headshot", "head", "impact", "casing", "reload_pistol", "rip", "wave", "kill"]
 	for n: String in first + list.keys().filter(func(n: String) -> bool: return n not in first):
 		for one: Dictionary in (list[n] if list[n] is Array else [list[n]]):
-			WorkerThreadPool.add_task(func() -> void: add.call_deferred(n, rebuild(one, n == "wind") if one.has("shape") else make(one)))
+			WorkerThreadPool.add_task(func() -> void: add.call_deferred(n, rebuild(one, n in ["wind", "rain"]) if one.has("shape") else make(one)))
 
 static func pick(n: String) -> AudioStreamWAV:
 	var fresh: Array = all[n].filter(func(w: AudioStreamWAV) -> bool: return w != last.get(n))

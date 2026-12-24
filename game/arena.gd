@@ -9,6 +9,7 @@ const Floors := preload("res://game/floors.gd")
 const Shop := preload("res://game/shop.gd")
 const Guns := preload("res://game/guns.gd")
 const Gore := preload("res://game/gore.gd")
+const City := preload("res://game/city.gd")
 const Bodies := preload("res://game/bodies.gd")
 const Orb := preload("res://game/orb.gd")
 
@@ -75,6 +76,9 @@ var ambience := AudioStreamPlayer.new()
 var heart := AudioStreamPlayer.new()
 var faint := 0.0 # how muffled things sound, 0-1
 var air: Environment
+var city := City.new()
+var moon_way := Vector3.UP # towards it
+var rain := AudioStreamPlayer.new()
 var heard := {} # sound: when it last started
 var beat := 0.0 # until the next heartbeat
 var far_time := 15.0 # until the next sound from the city
@@ -129,7 +133,8 @@ func _ready() -> void:
 	player.arena = self
 	for theme: Dictionary in Floors.THEMES:
 		grounds[theme.name] = grid_material(Color(theme.ground), Color("23271f"))
-	build_skyline()
+	city.setup(self, moon_way)
+	add_child(city)
 	shrink.add_point(Vector2(0, 1))
 	shrink.add_point(Vector2(0.55, 0.8))
 	shrink.add_point(Vector2(1, 0))
@@ -137,6 +142,7 @@ func _ready() -> void:
 	Sfx.start()
 	game.add_child(ambience)
 	game.add_child(heart)
+	game.add_child(rain)
 	level = build_floor(1)
 	use_map(1)
 	game.add_child(player)
@@ -605,46 +611,16 @@ func build_lighting() -> void:
 	add_child(moonlight)
 	var moon := MeshInstance3D.new()
 	moon.mesh = SphereMesh.new()
-	moon.mesh.radius = 45
-	moon.mesh.height = 90
+	moon.mesh.radius = 58
+	moon.mesh.height = 116
 	var mat: StandardMaterial3D = matte(Color("d9e6c4")).duplicate()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.disable_fog = true
 	moon.material_override = mat
 	moon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	moon.position = moonlight.basis.z * 900
+	moon_way = moonlight.basis.z
+	moon.position = moon_way * 1250
 	add_child(moon)
-
-# A dead city around the tower. You climb past its rooftops.
-func build_skyline() -> void:
-	var img := Image.create(32, 32, false, Image.FORMAT_RGB8)
-	img.fill(Color("0d1210"))
-	for x in range(1, 32, 4):
-		for y in range(1, 32, 4):
-			if randf() < 0.12:
-				img.fill_rect(Rect2i(x, y, 2, 2), Color("8a6a2c"))
-	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = ImageTexture.create_from_image(img)
-	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.uv1_triplanar = true
-	mat.uv1_world_triplanar = true
-	mat.uv1_scale = Vector3.ONE / 16
-	var city := MultiMesh.new()
-	city.transform_format = MultiMesh.TRANSFORM_3D
-	city.mesh = BoxMesh.new()
-	city.instance_count = 160
-	var middle := Vector3(COLS, 0, ROWS) * CELL / 2
-	for i in city.instance_count:
-		var size := Vector3(randf_range(10, 22), randf_range(6, 42), randf_range(10, 22))
-		var at := middle + Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * randf_range(65, 210)
-		city.set_instance_transform(i, Transform3D(Basis.from_scale(size), at + Vector3.UP * (size.y / 2 - 1)))
-	var m := MultiMeshInstance3D.new()
-	m.multimesh = city
-	m.material_override = mat
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(m)
-	add_child(mesh_box(Vector3(800, 0.1, 800), matte(Color("0a0f0c")), middle + Vector3.DOWN))
 
 func add_pickup(root: Node3D, at: Vector3) -> void:
 	var p := Node3D.new()
@@ -747,6 +723,7 @@ func start_wave() -> void:
 	to_spawn = 4 + wave * 3
 	timer = 1.5
 	boss_due = wave % BOSS_EVERY == 0
+	city.turn_to(City.weather_of(tower_seed, wave))
 	drop_due = not boss_due # the boss brings its own
 	hud.announce("FLOOR %d\n%s" % [wave, "THE GRAVEKEEPER" if boss_due else Floors.theme(tower_seed, wave).name])
 	play("roar" if boss_due else "wave")
@@ -796,6 +773,7 @@ func seal_hole() -> void:
 			step.get_child(0).hide() # its glowing edge
 		).set_delay(time)
 	rise.chain().tween_callback(level.queue_free)
+	rise.tween_callback(city.raise_to.bind(floor_y(wave + 1)))
 	rise.tween_callback(get_tree().call_group.bind("over_hole", "show"))
 	play("rumble")
 
@@ -811,6 +789,7 @@ func go_to_floor(floor_number: int) -> void:
 		next.free()
 	next = null
 	level = build_floor(floor_number)
+	city.raise_to(floor_y(floor_number))
 	use_map(floor_number)
 	var stairs: Rect2i = stairs_of(floor_number).cells
 	player.position = cell_center(stairs.position.x, stairs.position.y - 1) + Vector3.UP * floor_y(floor_number)
@@ -1004,6 +983,13 @@ func listen(delta: float) -> void:
 		ambience.volume_db = Sfx.LEVELS.wind
 		ambience.bus = "World"
 		ambience.play()
+	if not rain.playing and "rain" in Sfx.all:
+		rain.stream = Sfx.all.rain[0]
+		rain.bus = "World"
+		rain.volume_db = -60
+		rain.play()
+	rain.volume_db = linear_to_db(maxf(city.now.rain, 0.001)) + Sfx.LEVELS.rain
+	ambience.volume_db = Sfx.LEVELS.wind + city.now.wind * 5
 	far_time -= delta
 	if far_time <= 0:
 		far_time = randf_range(12, 35)

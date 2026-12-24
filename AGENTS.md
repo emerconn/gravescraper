@@ -30,6 +30,7 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 | File | What it does |
 |---|---|
 | `game/arena.gd` | Main script: builds floors and stairs, runs waves, pausing, effects. Root of `arena.tscn`. |
+| `game/city.gd` | Everything outside: skyscrapers, streets, sky, weather. Shaders do nearly all of it. |
 | `game/floors.gd` | Generates each floor's map from tower seed + floor number. Themes and chunks live here. |
 | `game/enemy.gd` | Zombies. `KINDS` has health, speed and points. |
 | `game/console.gd` | Cheat console for testing: `` ` `` in the game, or `?cmd=god;give grav 2` in the address. |
@@ -52,6 +53,7 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 - **Floor loop:** `start_wave` → zombies die → `floor_cleared` builds `next` overhead and grows the stairs → `reached_next` → `enter_next` starts the next wave while `seal_hole` raises the steps into the hole and then frees the old floor. `next` is only set while climbing.
 - **Maps** are 18x16 text grids of 2 m cells. Floor `n` sits at `(n - 1) * FLOOR_H`. Stairs alternate between the two `STAIRS` areas; those and the cells around them must stay clear on every floor, because one floor's stairs are the next floor's hole.
 - **Pathfinding** uses one grid, for the current floor only (`use_map`). Anything solid that isn't in the map is invisible to it, so zombies will walk into it.
+- **The city** should be New York or Dubai: tall, detailed, far down. Towers are boxes in one multimesh (`building` has the shapes) and `TOWERS` paints their windows, so more of them cost nothing. `WEATHER` lists the kinds; `weather_of` picks one for a floor and `now` slides towards it. Our own tower's `shaft` grows as you climb.
 - **Seeds:** in `floors.gd` use only the passed-in `rng`, never `randf()`, `pick_random()` or `shuffle()`.
 - **Collision layers:** `FENCE` is an invisible wall that keeps everyone on the tower but lets bullets through.
 - **One stuck zombie blocks the next floor forever.** That is why a zombie that hasn't seen the player for `LOST` seconds comes back out of a grave. Keep that.
