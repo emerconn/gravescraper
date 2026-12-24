@@ -1,6 +1,6 @@
 FROM debian:stable-slim
 ARG V=4.8
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates brotli curl unzip libfontconfig1 \
+RUN export DEBIAN_FRONTEND=noninteractive; apt-get update && apt-get install -y --no-install-recommends ca-certificates brotli curl unzip libfontconfig1 \
  && rm -rf /var/lib/apt/lists/*
 RUN set -e; mkdir /tmp/g; cd /tmp/g; \
     B=https://github.com/godotengine/godot/releases/download/$V-stable; \
