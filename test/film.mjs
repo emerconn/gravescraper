@@ -71,7 +71,7 @@ async function run() {
 	const url = `http://localhost:${PORT}/gravescraper/?seed=1`, profile = join(work, 'profile');
 	while (!await fetch(url).then(r => r.ok, () => false)) await sleep(200);
 	children.push(spawn(CHROME, ['--headless=new', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--disable-frame-rate-limit',
-		'--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--window-size=1280,720', url], {stdio: 'ignore'}));
+		'--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--window-size=1280,720', 'about:blank'], {stdio: 'ignore'}));
 	const file = join(profile, 'DevToolsActivePort');
 	while (!existsSync(file)) await sleep(100);
 	await sleep(300);
@@ -97,7 +97,9 @@ async function run() {
 				ws.send(JSON.stringify({id, method: 'Page.captureScreenshot'}));
 			}
 		};
-		ws.send(JSON.stringify({id: 1, method: 'Runtime.enable'}));
+		for (const [method, params] of [['Runtime.enable'], ['Page.enable'],
+			['Page.addScriptToEvaluateOnNewDocument', {source: readFileSync(join(import.meta.dirname, 'pretend_mouse.js'), 'utf8')}], ['Page.navigate', {url}]])
+			ws.send(JSON.stringify({id: ++id, method, params}));
 	});
 }
 let failed = false;

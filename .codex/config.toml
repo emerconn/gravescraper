@@ -1,4 +1,4 @@
 # The same server as in .mcp.json, which Codex doesn't read. Change them together.
 [mcp_servers.playwright]
 command = "npx"
-args = ["-y", "@playwright/mcp@0.0.88"]
+args = ["-y", "@playwright/mcp@0.0.88", "--headless", "--isolated", "--init-script", "test/pretend_mouse.js"]

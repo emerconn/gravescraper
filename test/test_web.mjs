@@ -27,9 +27,8 @@ async function run() {
 	children.push(spawn('npx', ['-y', 'wrangler@4.177.0', 'dev', '-c', join(root, '../web/wrangler.jsonc'), '--port', PORT, '--inspector-port', '0'], {stdio: 'ignore'}));
 	const url = `http://localhost:${PORT}/gravescraper/`;
 	await until('server is up', () => fetch(url).then(r => r.ok, () => false));
-	// Open the game directly: navigating from about:blank leaves the page without the focus mouse capture needs.
 	children.push(spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
-		'--no-first-run', '--enable-unsafe-swiftshader', '--window-size=1152,648', url], {stdio: 'ignore'}));
+		'--no-first-run', '--enable-unsafe-swiftshader', '--window-size=1152,648', 'about:blank'], {stdio: 'ignore'}));
 	const portFile = join(profile, 'DevToolsActivePort');
 	const port = await until('Chrome is up', () => existsSync(portFile) && readFileSync(portFile, 'utf8').split('\n')[0]);
 	const tab = await until('tab is open', async () => (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t => t.type === 'page'));
@@ -57,6 +56,9 @@ async function run() {
 	const locked = () => js('!!document.pointerLockElement');
 
 	await cmd('Runtime.enable');
+	await cmd('Page.enable'); // or the script below never runs
+	await cmd('Page.addScriptToEvaluateOnNewDocument', {source: readFileSync(join(root, 'pretend_mouse.js'), 'utf8')});
+	await cmd('Page.navigate', {url});
 	await cmd('Emulation.setDeviceMetricsOverride', {width: 1152, height: 648, deviceScaleFactor: 1, mobile: false});
 	await until('game loads', () => js("location.port && document.readyState === 'complete' && !document.getElementById('status')"));
 	await js('new Promise(r => { let n = 30; const f = () => n-- ? requestAnimationFrame(f) : r(); f(); })');
@@ -110,14 +112,14 @@ async function run() {
 	await press('`', 'Backquote', '`');
 	// Esc pauses (the browser lets go of the mouse), and Esc again resumes; the next key takes the mouse back.
 	await js('document.exitPointerLock()');
-	await sleep(1500); // Chrome won't give it back sooner
+	await sleep(300);
 	const esc = () => press('Escape', 'Escape');
 	await esc();
 	if (await locked()) throw Error('Esc alone took the mouse');
 	await press('w', 'KeyW', 'w');
 	await until('Esc resumes the game', locked);
 	await js('document.exitPointerLock()');
-	await sleep(1500);
+	await sleep(300);
 	await press('w', 'KeyW', 'w');
 	await sleep(200);
 	if (await locked()) throw Error('a key other than Esc resumed the game');
