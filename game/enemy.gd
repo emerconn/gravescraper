@@ -24,7 +24,7 @@ const KINDS := {
 	runner = {health = 40, speed = 4.0, points = 120},
 	spitter = {health = 60, speed = 1.7, points = 150},
 	host = {health = 110, speed = 1.5, points = 130},
-	boss = {health = 1200, speed = 1.7, points = 1500},
+	boss = {health = 3000, speed = 1.7, points = 1500},
 }
 const HEAD_Y := 1.25
 const MELEE_RANGE := 1.9
