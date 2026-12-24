@@ -20,11 +20,15 @@ func _initialize() -> void:
 	var p = a.player
 	p.god = true
 	p.endless = true
-	for g: String in ["pistol", "pistol II", "sawed_off", "revolver", "minigun"]:
+	var stress := "--stress" in OS.get_cmdline_user_args()
+	var tape := AudioEffectRecord.new()
+	AudioServer.add_bus_effect(0, tape)
+	for g: String in ["pistol", "pistol II", "sawed_off", "revolver", "minigun", "rifle", "smg"]:
 		p.guns.assign([a.Guns.make(g.trim_suffix(" II"), 2 if "II" in g else 0)])
 		p.equip(0)
 		var peaks: Array[float] = []
 		var most := 0
+		tape.set_recording_active(true)
 		Input.action_press("shoot")
 		for k in 50:
 			if get_node_count_in_group("enemies") < 6:
@@ -35,17 +39,23 @@ func _initialize() -> void:
 			var to: Vector3 = get_first_node_in_group("enemies").position + Vector3.UP * [0.9, 1.45][k % 2] - p.camera.global_position
 			p.rotation.y = atan2(-to.x, -to.z)
 			p.camera.rotation.x = atan2(to.y, Vector2(to.x, to.z).length())
-			if k % (2 if "II" in g else 6) == 0 and g != "minigun":
+			if not p.weapon().stats.has("auto") and not stress:
+				p.click = 0.08
+			elif stress and k % (2 if "II" in g else 6) == 0 and not p.weapon().stats.has("auto"):
 				p.reloading = 0
 				p.shoot(p.weapon())
 			await create_timer(0.05).timeout
 			most = maxi(most, a.game.find_children("*", "AudioStreamPlayer", false, false).size() + a.game.find_children("*", "AudioStreamPlayer3D", false, false).size())
-			peaks.append(AudioServer.get_bus_peak_volume_left_db(1, 0))
+			peaks.append(maxf(AudioServer.get_bus_peak_volume_left_db(1, 0), AudioServer.get_bus_peak_volume_right_db(1, 0)))
 		Input.action_release("shoot")
+		p.click = 0
+		await create_timer(0.7).timeout
+		tape.set_recording_active(false)
+		tape.get_recording().save_to_wav("res://reference/fight_%s.wav" % g.replace(" ", "_"))
 		peaks.sort()
 		var squashed := 0.0
 		for v in peaks:
-			squashed += maxf(v + 1, 0) / peaks.size()
-		print("SOUND fight with %-9s usually %3.0f dB, at most %3.0f dB, squashed by %.1f dB on average, %d sounds at once" % [g, peaks[25], peaks[-1], squashed, most])
-		await create_timer(1).timeout
+			squashed += maxf(v + 0.5, 0) / peaks.size()
+		print("SOUND fight with %-9s usually %3.0f dB, at most %3.0f dB, estimated reduction %.1f dB on average, %d sounds at once" % [g, peaks[25], peaks[-1], squashed, most])
+		await create_timer(0.3).timeout
 	quit()

@@ -170,6 +170,12 @@ function match([part, start = 0, secs = 1, voice = false]) {
 		s.bands.forEach((row, b) => fix(row, want.bands[b], got.bands[b]));
 		fix(s.bass, want.bass, got.bass);
 	}
+	// A single noise draw overcorrects narrow bands and makes outdoor reflections flutter.
+	if (only[1].startsWith('gun_')) s.bands = s.bands.map((row, b) => row.map((v, i) => {
+		if (ts[i] < 0.018) return v;
+		const window = want.bands[b].slice(i - 2, i + 3);
+		return Math.hypot(...window) / Math.sqrt(window.length) * 0.7;
+	}));
 	const text = ts.map((_, k) => s.bands.map(r => level(r[k])).join('') + level(s.bass[k]) + note(s.hz[k]) + (voice ? level(Math.max(s.voice[k] ** 2, 0.0013)) : '0')).join('');
 	const got = measure(rebuild(s, ts), ts);
 	let off = 0, n = 0;
@@ -193,7 +199,7 @@ await Promise.all(Array.from({length: Math.max(1, cpus().length - 4)}, async () 
 		const p = spawn(process.execPath, [import.meta.filename, '--one', name], {stdio: ['ignore', 'pipe', 'inherit']});
 		let text = '';
 		for await (const part of p.stdout) text += part;
-		if (!text) { console.log('FAILED', name); continue; }
+		if (!text) throw Error('Failed to match ' + name);
 		const [shapes, off, rough] = JSON.parse(text);
 		all[name] = shapes;
 		console.log(name.padEnd(17), off.map(o => o.toFixed(1)).join(' '), 'dB off on average; roughness real/rebuilt', rough.map(r => r.map(v => v.toFixed(2)).join('/')).join(' '));

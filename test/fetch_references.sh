@@ -1,6 +1,6 @@
 #!/bin/sh
-# Downloads the real recordings our generated sounds are matched to (test/compare_sound.mjs) into reference/.
-# All are CC0 from opengameart.org. They're only for comparing: never commit or ship them.
+# Downloads the real recordings our generated sounds are matched to (test/match_sounds.mjs) into reference/.
+# CC0 from OpenGameArt and Freesound. They're only for comparing: never commit or ship them.
 cd "$(dirname "$0")/.." || exit 1
 mkdir -p reference && touch reference/.gdignore
 get() {
@@ -14,7 +14,18 @@ get() {
 	done
 	echo "$1: $(find "reference/$1" -type f \( -iname '*.wav' -o -iname '*.ogg' -o -iname '*.flac' -o -iname '*.mp3' \) | wc -l) sounds"
 }
-for name in the-free-firearm-sound-library gunshots gunshot-sounds impactsgunsfx \
+# Public high-quality previews. Check the license on each sound page.
+mkdir -p reference/freesound
+for source in mnslugger20/244138 Kobrakon47/569309 klangfabrik/232750 MrGungus/773863 MrGungus/773864 MrGungus/773865 MrGungus/773867 MrGungus/773868; do
+	id=${source##*/}
+	file="reference/freesound/$id.mp3"
+	[ -s "$file" ] && continue
+	page=$(curl -fsSL "https://freesound.org/people/${source%/*}/sounds/$id/") || exit 1
+	echo "$page" | grep -q 'creativecommons.org/publicdomain/zero/' || { echo "NOT CC0 $source"; exit 1; }
+	url=$(echo "$page" | grep -oE "https://cdn.freesound.org/previews/[0-9]+/${id}_[0-9]+-hq.mp3" | head -1)
+	curl -fsSL "$url" -o "$file.tmp" && mv "$file.tmp" "$file" || exit 1
+done
+for name in gunshots \
 	2-gun-reloads gun-reload-sounds handgun-reload-sound-effect shotgun-reload-sound-effects \
 	8-wet-squish-slurp-impacts 2-wooden-squish-splatter-sequences fly-swatter-squish-sound squish-sounds-effects ripping-into-meat monster-ripping-into-fish \
 	fleshy-bone-breaksnap-sfx deep-bone-crackbreak-sfx 75-cc0-breaking-falling-hit-sfx \

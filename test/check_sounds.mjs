@@ -11,9 +11,10 @@ const root = join(import.meta.dirname, '..'), dir = join(root, 'reference/.game'
 rmSync(dir, {recursive: true, force: true});
 mkdirSync(dir, {recursive: true});
 writeFileSync(join(root, 'reference/.gdignore'), '');
-const run = spawnSync('docker', ['run', '--rm', '-v', `${root}:/game`, 'godot-arm', '--script', 'test/check_sounds.gd'], {encoding: 'utf8'});
+const stress = process.argv.includes('--stress');
+const run = spawnSync('docker', ['run', '--rm', '-v', `${root}:/game`, 'godot-arm', '--script', 'test/check_sounds.gd', '--', ...(stress ? ['--stress'] : [])], {encoding: 'utf8'});
 const said = run.stdout + run.stderr;
-if (/SCRIPT ERROR/.test(said)) console.log(said);
+if (run.status || /SCRIPT ERROR/.test(said)) throw Error(said);
 const lines = said.split('\n').filter(l => l.startsWith('SOUND')).map(l => l.slice(6));
 
 function read(file) {
@@ -52,8 +53,8 @@ const loud = names.map(n => [n, loudest(read(`${n}.0.wav`)) + (volume[n] ?? 0)])
 const pistol = loud.find(l => l[0] === 'gun_pistol')[1];
 console.log('How loud on laptop speakers, compared to a pistol shot (below about -15 dB you hardly notice it in a fight):');
 for (const [n, v] of loud) console.log(`${(v - pistol).toFixed(0).padStart(4)} dB  ${n}`);
-console.log(`\n${lines.join('\n')}\n(over about +3 dB the limiter squashes everything flat)`);
-for (const n of process.argv.slice(2)) {
+console.log(`\n${lines.join('\n')}\n(keep average estimated reduction under 1 dB, listen to reference/fight_*.wav)`);
+for (const n of process.argv.slice(2).filter(n => n !== '--stress')) {
 	const all = files.filter(f => f.split('.')[0] === n).map(read);
 	if (!all.length) { console.log('no sound called', n); continue; }
 	picture(join(root, `reference/game_${n}.png`), all.map(s => s.x), all[0].rate, 1);
