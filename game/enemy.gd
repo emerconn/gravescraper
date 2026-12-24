@@ -116,10 +116,12 @@ var unseen := 0.0
 var ground := 0.0
 var stride := randf() * TAU
 var groan := randf_range(0, 6)
+var throat := 1.0
 
 func _ready() -> void:
 	add_to_group("enemies")
 	var stats: Dictionary = KINDS[kind]
+	throat = {"walker": 0.88, "runner": 1.08, "spitter": 1.2, "boss": 0.64}[kind] * randf_range(0.94, 1.06)
 	max_health = int(stats.health * toughness(arena.wave))
 	health = max_health
 	damage = mini(12 + arena.wave / 2, 25)
@@ -328,7 +330,7 @@ func topple(delta: float) -> void:
 		for n in 3:
 			arena.drip(position + Vector3(randfn(0, 0.3), 0.3, randfn(0, 0.3)), 0.6)
 	if before < 0.78 and t >= 0.78:
-		arena.play("snarl", position, 0.8)
+		arena.play("snarl", position, throat * 0.8)
 
 # Hauls itself along on its arms, chest up: a hand slams down ahead and stays put while the body drags past it,
 # then the other one. The hips and whatever is left of the legs scrape along behind.
@@ -460,7 +462,7 @@ func _physics_process(delta: float) -> void:
 	groan -= delta
 	if groan <= 0:
 		groan = randf_range(3.5, 9)
-		arena.play("groan", position, randf_range(0.78, 1.0))
+		arena.play("groan", position, throat)
 	if rising > 0:
 		climb(delta)
 		return
@@ -476,7 +478,7 @@ func _physics_process(delta: float) -> void:
 	if sees and not screamed and dist < 12: # it has seen you
 		screamed = true
 		if kind == "runner" or randf() < 0.25:
-			arena.play("scream", position, 0.85 if crawling else 1.0)
+			arena.play("scream", position, throat * (0.85 if crawling else 1.0))
 
 	# One stuck zombie would keep the next floor from ever appearing.
 	unseen = 0.0 if sees else unseen + delta
@@ -537,7 +539,7 @@ func _physics_process(delta: float) -> void:
 		attack = 1.4
 		strike = 0.0
 		blow = 2 if kind == "boss" else randi() % 3
-		arena.play("snarl", position)
+		arena.play("snarl", position, throat)
 	if strike < STRIKE:
 		var landing := strike < WIND_UP + 0.06
 		strike += delta
@@ -613,7 +615,7 @@ func hurt(amount: int, head := false) -> void:
 func die() -> void:
 	health = 0
 	arena.spray(middle(), away(), 1.2)
-	arena.play("kill", position, randf_range(0.8, 1.05))
+	arena.play("kill", position, throat)
 	remove_from_group("enemies")
 	collision_layer = 0
 	held = 0

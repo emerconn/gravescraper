@@ -11,7 +11,7 @@ const Shapes := preload("res://game/shapes.gd")
 const Guns := preload("res://game/guns.gd")
 const DRIVE := {gun_pistol = 1.6, gun_sawed_off = 1.8, gun_smg = 1.5, gun_revolver = 1.8, gun_rifle = 1.6, gun_minigun = 1.5, boom = 4.0,
 	impact = 2.5, head = 2.5, dig = 2.5, chest = 3.0, rip = 2.5, crack = 2.5, thud = 2.5,
-	hit = 2.0, headshot = 2.1, gore = 1.5, slice = 3.0, chunk = 2.0, groan = 2.6, snarl = 3.2, kill = 3.2, scream = 3.0, roar = 2.5} # recorded bangs are nearly all peak; this brings up the rest
+	hit = 2.0, headshot = 2.1, gore = 1.5, slice = 3.0, chunk = 2.0, groan = 1.45, snarl = 1.8, kill = 1.6, scream = 1.5, roar = 2.1} # recorded bangs are nearly all peak; this brings up the rest
 # Centre of the pressure wave, decay per second, and when the action slams home.
 const REPORT := {
 	gun_pistol = [1150, 58, 0.056], gun_smg = [1850, 95, 0.029], gun_rifle = [2600, 67, 0.043],
@@ -23,14 +23,14 @@ const SMACK := {hit = [0.36, 0], headshot = [0.22, 2], slice = [0.7, 2],
 const LEVELS := {
 	coins = -0.5, nuke = 6.5, mag_out = 0.0, mag_in = -0.5, rack = 3.0, clack = 2.5, shell_in = 1.5, lock = -1.5, click = -0.5, spin = -1.0, rain = -16.0, thunder = -2.5,
 	gun_revolver = 10.0, gun_sawed_off = 10.0, gun_pistol = 9.0, step = -5.5, shuffle = -10.0, casing = -6.0, impact = 7.0, thud = -1.0, groan = -1.5, hit = 0.0,
-	headshot = 1.0, snarl = -8.0, scream = -1.5, slice = 2.5, kill = 2.5, gore = -3.5, chunk = -6.0, plop = -14.5, rip = 2.5, head = 3.5, chest = 3.5, crack = -4.0,
-	roar = 0.0, boom = 7.0, blast = -1.0, dig = 4.0, hurt = -6.5, gun_minigun = 5.5, gun_smg = 7.5, gun_rifle = 8.5, gun_nail_gun = 6.5, gun_freeze = 0.0,
+	headshot = 1.0, snarl = -3.5, scream = -1.5, slice = 2.5, kill = -0.5, gore = -3.5, chunk = -6.0, plop = -14.5, rip = 2.5, head = 3.5, chest = 3.5, crack = -4.0,
+	roar = 3.5, boom = 7.0, blast = -1.0, dig = 4.0, hurt = -6.5, gun_minigun = 5.5, gun_smg = 7.5, gun_rifle = 8.5, gun_nail_gun = 6.5, gun_freeze = 0.0,
 	buy = -4.5, deny = -6.5, wind = -9.0, heart = 0.5, far = -3.0, wonder = -9.5, heal = -0.5, power = -2.5, swing = -8.0, orb = 3.0, die = -7.0, reload_minigun = -13.5,
 	gun_scythe = -1.0, gun_gravity = 4.5, gun_tesla = -0.5, shatter = 3.5, freeze = 2.5, wave = 0.5, rumble = -2.5} # dB
 const EASE := 0.25 # the last share of every layer slides to silence; stopping short clicks
 const VOICES := 18 # sounds at once; beyond that the small ones make way
 const SMALL := ["shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
-const MOST := {groan = 4, scream = 2, snarl = 3, kill = 3, shuffle = 4, casing = 4, plop = 3, thud = 3, chunk = 2, impact = 3, crack = 2, gore = 1, rip = 2, slice = 3,
+const MOST := {groan = 3, scream = 2, snarl = 2, kill = 2, shuffle = 4, casing = 4, plop = 3, thud = 3, chunk = 2, impact = 3, crack = 2, gore = 1, rip = 2, slice = 3,
 	head = 2, chest = 2, hit = 1, headshot = 1, boom = 2, blast = 2, dig = 3} # at once; one more and the oldest makes way. Guns get two.
 
 static var all := {} # name: its variants. Fills up in the background, because making them takes a while.
@@ -69,7 +69,9 @@ static func recipes() -> Dictionary:
 		for take in takes:
 			for shape: String in Shapes.ALL[n]:
 				r[n].append({shape = shape, drive = DRIVE.get(n, 1.6), loud = 0.95})
-				if n in REPORT:
+				if n == "roar":
+					r[n][-1].bass = 0.72
+				elif n in REPORT:
 					r[n][-1].body = gunshot(REPORT[n])
 				elif n == "gun_nail_gun":
 					r[n][-1].body = {drive = 2.4,
@@ -514,7 +516,7 @@ static func rebuild(r: Dictionary, loops := false) -> AudioStreamWAV:
 			hz *= 30 * pow(2, (shape.unicode_at(from + 1) - 48) / 8.0)
 		else: # following the measured pitch of a bang makes it go "boing"; bangs only slide down
 			hz *= 48 + 80 * exp(-float(when[k]) / rate * 22)
-		var strength := 0.0 if r.has("body") else 1.41 if voiced else 0.9
+		var strength: float = 0.0 if r.has("body") else r.get("bass", 1.41) if voiced else 0.9
 		var bass := level(shape, from) * strength
 		var bass_step := (level(shape, from + ROW) * strength - bass) / (when[k + 1] - when[k])
 		var voice := sqrt(level(shape, from + 2))

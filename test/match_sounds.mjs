@@ -159,9 +159,9 @@ function match([part, start = 0, secs = 1, voice = false]) {
 	const ts = moments(x.length / RATE, voice), want = measure(x, ts), low = lowpass(x, voice ? 500 : 150);
 	const s = {bands: want.bands.map(r => [...r]), bass: [...want.bass], hz: [], voice: voice ? [] : null};
 	for (const t of ts) {
-		const [f, sure] = pitch(low, t, voice ? 55 : 32, voice ? 400 : 150);
+		const [f, sure] = only[1] === "roar" ? pitch(low, t, 32, 65) : pitch(low, t, voice ? 45 : 32, voice ? 400 : 150);
 		s.hz.push(f);
-		if (voice) s.voice.push(Math.max(0, Math.min(1, (sure - 0.35) * 1.8)) * Math.max(0, Math.min(1, (f - 90) / 60))); // the pulses of a deep growl are in the loudness already
+		if (voice) s.voice.push(Math.max(0, Math.min(0.96, (sure - 0.23) * 1.7)));
 	}
 	for (let i = 1; i < ts.length - 1; i++) s.hz[i] = [s.hz[i - 1], s.hz[i], s.hz[i + 1]].sort((a, b) => a - b)[1]; // no jumps
 	for (let round = 0; round < 3; round++) { // neighbouring ranges overlap; correct for that
@@ -170,10 +170,10 @@ function match([part, start = 0, secs = 1, voice = false]) {
 		s.bands.forEach((row, b) => fix(row, want.bands[b], got.bands[b]));
 		fix(s.bass, want.bass, got.bass);
 	}
-	// A single noise draw overcorrects narrow bands and makes outdoor reflections flutter.
-	if (only[1].startsWith('gun_') && !['gun_freeze', 'gun_nail_gun'].includes(only[1])) s.bands = s.bands.map((row, b) => row.map((v, i) => {
-		if (ts[i] < 0.018) return v;
-		const window = want.bands[b].slice(i - 2, i + 3);
+	// A single noise draw overcorrects narrow bands and makes voices and outdoor reflections flutter.
+	if (voice || only[1].startsWith('gun_') && !['gun_freeze', 'gun_nail_gun'].includes(only[1])) s.bands = s.bands.map((row, b) => row.map((v, i) => {
+		if (!voice && ts[i] < 0.018) return v;
+		const window = want.bands[b].slice(Math.max(0, i - 2), i + 3);
 		return Math.hypot(...window) / Math.sqrt(window.length) * 0.7;
 	}));
 	const text = ts.map((_, k) => s.bands.map(r => level(r[k])).join('') + level(s.bass[k]) + note(s.hz[k]) + (voice ? level(Math.max(s.voice[k] ** 2, 0.0013)) : '0')).join('');
