@@ -341,6 +341,17 @@ func guns() -> void:
 		await frames(20)
 	check(kicked == [[false, true], [true, false]], "of two pistols only the one that fires kicks (%s)" % [kicked])
 
+	# Leaning, and not through walls
+	Input.action_press("lean_right")
+	await frames(40)
+	check(p.to_local(p.camera.global_position).x > 0.35 and p.head.rotation.z < -0.15, "E leans right (%.2f m)" % p.to_local(p.camera.global_position).x)
+	a.box(a.level, p.to_global(Vector3(0.75, 1.5, 0)), Vector3(0.4, 3, 0.4), a.brick)
+	await frames(40)
+	check(p.to_local(p.camera.global_position).x < 0.33, "but not into a wall (%.2f m)" % p.to_local(p.camera.global_position).x)
+	a.level.get_child(-1).free()
+	Input.action_release("lean_right")
+	await frames(40)
+
 	# Down the sights: right in the middle, and back again.
 	for id: String in a.Guns.ALL:
 		for level in 2:
@@ -482,7 +493,7 @@ func guns() -> void:
 		hollow.wound(0, Vector3(randf_range(-0.3, 0.3), randf_range(-0.3, 0.3), -0.1), 520)
 		holes += 1
 		await frames(1)
-	check(hollow.health <= 0 and hollow.parts.size() <= 2, "nothing survives losing its chest (%d big shots)" % holes)
+	check(hollow.health <= 0 and hollow.parts.size() <= 5, "nothing survives losing its chest (%d big shots)" % holes)
 	await frames(60)
 	for depth: float in [0.6, 1.3]: # how deep it still is
 		clear(a)

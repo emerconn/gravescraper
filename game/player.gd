@@ -33,12 +33,13 @@ const CUT_TIME := 0.1 # when the blade is in front of you
 const COMBO := 1.1 # seconds before the slashes start over
 const KICK := {pistol = 0.8, sawed_off = 2.6, smg = 0.42, revolver = 2.0, rifle = 0.6, nail_gun = 0.55, minigun = 0.3, tesla = 1.5, gravity = 1.4, freeze = 0.05} # how hard each gun jumps
 const FOV := 80.0
+const LEAN := Vector3(0.46, -0.09, -0.24) # how far the head goes sideways and down, and how much it tilts
 const AIM_TIME := 0.16 # seconds to bring the sights up
 const DRAW := 0.32 # seconds to bring a weapon up
 const BASH := {damage = 60, reach = 2.4, delay = 0.5} # for when you're out of ammo
 
 const KEYS := {forward = KEY_W, back = KEY_S, left = KEY_A, right = KEY_D, jump = KEY_SPACE, reload = KEY_R,
-	use = KEY_E, swap = KEY_Q, slot1 = KEY_1, slot2 = KEY_2}
+	use = KEY_F, lean_left = KEY_Q, lean_right = KEY_E, slot1 = KEY_1, slot2 = KEY_2}
 
 var arena: Node3D
 var max_health := BASE_HEALTH
@@ -80,6 +81,7 @@ var turned := Vector2.ZERO # how far the mouse moved since the last step
 var speed_was := Vector3.ZERO
 var drawn := 0.0 # seconds since this weapon came out
 var breath := 0.0
+var lean := 0.0 # -1 left, 1 right
 var aim := 0.0 # 0 from the hip, 1 looking down the sights
 var gun := Node3D.new()
 var flash := OmniLight3D.new()
@@ -175,6 +177,7 @@ func _physics_process(delta: float) -> void:
 		arms.speed.y -= 2.4 * hard
 		wrist.speed += Vector3(-3.2, randf_range(-0.8, 0.8), randf_range(-1.2, 1.2)) * hard
 	take_aim(delta)
+	lean_out(delta)
 	move_head(delta, flat.length() / SPEED)
 	move_weapon(delta)
 	flash_mesh.position.z = weapon().stats.muzzle + hands[hand].position.z
@@ -203,6 +206,16 @@ func take_aim(delta: float) -> void:
 	var to: float = Guns.SIGHTS[optic()].fov if optic() else 66.0 # a pair of pistols only pulls in close
 	camera.fov = lerpf(FOV, to, smoothstep(0, 1, aim))
 
+# Around a corner, but never into a wall.
+func lean_out(delta: float) -> void:
+	var to := 0.0 if arena.over else Input.get_axis("lean_left", "lean_right")
+	if to:
+		var from := global_position + Vector3.UP * EYES
+		var hit: Dictionary = arena.ray(from, from + basis.x * signf(to) * (LEAN.x + 0.25), Arena.WORLD)
+		if hit:
+			to *= clampf((from.distance_to(hit.position) - 0.25) / LEAN.x, 0, 1)
+	lean = lerpf(lean, to, 1 - exp(-delta * 11))
+
 # Steps, leaning, landing and breathing. Small on purpose: you should feel it, not see it.
 func move_head(delta: float, run: float) -> void:
 	pace = lerpf(pace, run if is_on_floor() else 0.25, 1 - exp(-delta * (9 if is_on_floor() else 5)))
@@ -225,8 +238,8 @@ func move_head(delta: float, run: float) -> void:
 	turned = Vector2.ZERO
 	neck.step(Vector3(clampf(here.z * -0.0016 + gained.z * 0.00035, -0.03, 0.03), 0, clampf(-here.x * 0.0036 - spin.x * 0.0045, -0.06, 0.06)), delta)
 	body.step(Vector3(clampf(-gained.x * 0.0006, -0.03, 0.03), 0, clampf(-gained.z * 0.0006, -0.03, 0.03)), delta)
-	head.position = Vector3(0, EYES, 0) + body.at + Vector3(cos(bob) * 0.022, -absf(cos(bob)) * 0.03 + 0.015, 0) * pace + Vector3(0, sin(breath) * 0.004, 0)
-	head.rotation = neck.at + Vector3(sin(bob * 2) * 0.0035, cos(bob) * 0.003, cos(bob) * 0.006) * pace + Vector3(sin(breath * 0.7) * 0.0012, 0, 0) + kick.at * Vector3(0.22, 0.2, 0.1) + unsteady()
+	head.position = Vector3(lean * LEAN.x, EYES + absf(lean) * LEAN.y, 0) + body.at + Vector3(cos(bob) * 0.022, -absf(cos(bob)) * 0.03 + 0.015, 0) * pace + Vector3(0, sin(breath) * 0.004, 0)
+	head.rotation = neck.at + Vector3(sin(bob * 2) * 0.0035, cos(bob) * 0.003, cos(bob) * 0.006) * pace + Vector3(sin(breath * 0.7) * 0.0012, 0, 0) + kick.at * Vector3(0.22, 0.2, 0.1) + unsteady() + Vector3(0, 0, lean * LEAN.z)
 	# The weapon trails behind a turn, hangs back when you set off, and floats when you fall.
 	wrist.step(Vector3(clampf(spin.y * 0.03, -0.16, 0.16) + clampf(velocity.y * -0.012, -0.09, 0.13) * float(in_air > 0), clampf(spin.x * 0.035, -0.22, 0.22), clampf(spin.x * 0.03 - here.x * 0.009, -0.2, 0.2)), delta)
 	arms.step(Vector3(clampf(-spin.x * 0.006 - here.x * 0.0022, -0.05, 0.05), clampf(-spin.y * -0.005, -0.03, 0.03) + clampf(velocity.y * -0.007, -0.05, 0.075) * float(in_air > 0), clampf(-gained.z * 0.0006, -0.04, 0.04)), delta)

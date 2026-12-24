@@ -13,7 +13,7 @@ const INK := Color(0.035, 0.04, 0.04, 0.82)
 const STONE := Color("4b5350")
 const SIZES := [14, 17, 20, 24, 30, 38, 48, 64, 84] # text only comes in these, so warm_up can prepare them
 const TITLE := "GRAVESCRAPER"
-const KEYS := [["WASD", "move"], ["MOUSE", "aim"], ["CLICK", "shoot"], ["RIGHT", "aim down sights"], ["SPACE", "jump"], ["R", "reload"], ["Q", "swap guns"], ["E", "buy"], ["`", "console"]]
+const KEYS := [["WASD", "move"], ["CLICK", "shoot"], ["RIGHT", "aim"], ["R", "reload"], ["SPACE", "jump"], ["Q E", "lean"], ["1 2", "guns"], ["F", "buy"]]
 const CRACKS := [ # on the gravestone, from -1 to 1 across and 0 to 1 down; one more for each quarter of health lost
 	[[Vector2(0.9, 0.3), Vector2(0.55, 0.38), Vector2(0.62, 0.52), Vector2(0.3, 0.6)]],
 	[[Vector2(-0.35, 0.02), Vector2(-0.2, 0.2), Vector2(-0.45, 0.33), Vector2(-0.25, 0.5), Vector2(-0.5, 0.68)], [Vector2(-0.45, 0.33), Vector2(-0.95, 0.42)]],
@@ -463,7 +463,7 @@ func paint_ammo() -> void:
 	if p.guns.size() > 1:
 		var other: String = p.guns[1 - p.slot].stats.name
 		var width := text(corner - Vector2(0, up + 37), other, 17, DIM_BONE, 1, plain, 5)
-		key(corner - Vector2(width + 32, up + 55), "Q", 14)
+		key(corner - Vector2(width + 32, up + 55), str(2 - p.slot), 14)
 
 func paint_cross() -> void:
 	var p = arena.player
@@ -545,13 +545,13 @@ func paint_prompt() -> void:
 	var what: String = arena.shop.prompt() if arena.shop else ""
 	if what == "":
 		return
-	var usable := what.begins_with("[E] ")
-	what = what.trim_prefix("[E] ")
+	var usable := what.begins_with("[F] ")
+	what = what.trim_prefix("[F] ")
 	var width := plain.get_string_size(what, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + (40 if usable else 0)
 	var at := Vector2(ink.size.x / 2 - width / 2, ink.size.y * 0.72)
 	strip(Rect2(at.x - 20, at.y - 28, width + 40, 42))
 	if usable:
-		key(at + Vector2(0, -23), "E", 20)
+		key(at + Vector2(0, -23), "F", 20)
 		at.x += 40
 	text(at, what, 24, BONE if not usable or arena.cash >= arena.shop.price() else Color("ff6a55"), -1, plain, 0)
 

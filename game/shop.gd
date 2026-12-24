@@ -122,7 +122,7 @@ func prompt() -> String:
 		"gun":
 			var owned: Dictionary = arena.player.owned(item)
 			what = "%s ammo" % owned.stats.name if owned else Guns.ALL[item].name
-	return "[E] " + what + ("  $%d" % price() if price() else "")
+	return "[F] " + what + ("  $%d" % price() if price() else "")
 
 func use() -> void:
 	var cost := price()
