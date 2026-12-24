@@ -83,6 +83,14 @@ async function run() {
 	if (await locked()) throw Error('using the slider started the game');
 	console.log('PASS web: using the slider does not start the game');
 
+	// Does the browser get to act on a key, or does Godot swallow it?
+	const reaches = keys => js(`document.getElementById('canvas').dispatchEvent(
+		new KeyboardEvent('keydown', {key: 'r', code: 'KeyR', bubbles: true, cancelable: true, ...${JSON.stringify(keys)}}))`);
+	if (await reaches({})) throw Error('Godot is not getting plain keys');
+	for (const keys of [{metaKey: true}, {metaKey: true, shiftKey: true}, {ctrlKey: true}])
+		if (!await reaches(keys)) throw Error('Godot swallows the reload shortcut ' + JSON.stringify(keys));
+	console.log('PASS web: reload shortcuts work while paused');
+
 	await mouse('mouseMoved', 576, 200);
 	await mouse('mousePressed', 576, 200, true);
 	await mouse('mouseReleased', 576, 200, false);
