@@ -837,7 +837,7 @@ func wound(i: int, at: Vector3, power: int) -> void:
 	if not piece.has("dirty"): # several pellets, one rebuild
 		piece.dirty = true
 		# Just after the bang, or you wouldn't hear it. Big guns sound deeper.
-		get_tree().create_timer(randf_range(0.03, 0.07), false).timeout.connect(arena.play.bind("gore", global_position + Vector3.UP, clampf(1.15 - power * 0.0025, 0.7, 1.15) * randf_range(0.9, 1.1)))
+		get_tree().create_timer(0.05, false).timeout.connect(arena.play.bind("gore", global_position + Vector3.UP, clampf(1.15 - power * 0.0025, 0.7, 1.15) * randf_range(0.9, 1.1)))
 		if i > 0 and randf() < 0.35: # bone
 			arena.play("crack", position, randf_range(1.0, 1.4))
 		settle.call_deferred(i)

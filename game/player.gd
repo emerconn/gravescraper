@@ -632,7 +632,7 @@ func bullets(s: Dictionary) -> void:
 				other.launch(push, s.knock * clampf(struck.get(other, 4) / 5.0, 0.3, 1.0) * clampf(1.6 - other.position.distance_to(position) / 12, 0.2, 1))
 
 func land(sound: String, damage: int) -> void:
-	get_tree().create_timer(0.035, false).timeout.connect(arena.play.bind(sound, null, clampf(1.12 - damage * 0.0016, 0.72, 1.12)))
+	get_tree().create_timer(0.048, false).timeout.connect(arena.play.bind(sound, null, clampf(1.12 - damage * 0.0016, 0.72, 1.12)))
 
 func ricochet(from, s: Dictionary, color: Color) -> void:
 	var at = from

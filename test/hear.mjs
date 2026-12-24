@@ -1,8 +1,4 @@
-// Can you hear each sound through everything that plays with it?   node test/hear.mjs [--fix] [sound ...]
-// Wind is left out: it comes and goes, so one recording says little. So are wall hits: up close they must stay well under the gun.
-// --fix changes LEVELS in game/sfx.gd until each comes through as clearly as WANT says. Run it again until nothing moves.
-// Records every sound out of the real game, then works out how much of it is left under what usually covers it, the way an ear
-// works: a louder sound at the same pitch hides a softer one, and goes on hiding it for a moment after. On laptop speakers.
+// Estimates masking on laptop speakers. Use with the fight captures.   node test/hear.mjs [sound ...]
 import {spawn} from 'node:child_process';
 import {mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
@@ -10,24 +6,18 @@ import {join} from 'node:path';
 const root = join(import.meta.dirname, '..'), dir = join(root, 'reference/.heard');
 mkdirSync(dir, {recursive: true});
 writeFileSync(join(root, 'reference/.gdignore'), '');
-const PISTOL = 'gun_pistol/0/1/0', RIFLE = 'gun_rifle/0/1/0', SHOTGUN = 'gun_sawed_off/0/1/0', PAIR = 'gun_pistol/0/0.93/-5', SCYTHE = 'gun_scythe/0/1/0', STEP = 'step/0/1/0', WIND = 'wind/0/1/0', HIT = 'hit/0/1/0';
+const PISTOL = 'gun_pistol/0/1/0', RIFLE = 'gun_rifle/0/1/0', SHOTGUN = 'gun_sawed_off/0/1/0', PAIR = 'gun_pistol/0/0.93/-1.5', SCYTHE = 'gun_scythe/0/1/0', STEP = 'step/0/1/0', WIND = 'wind/0/1/0', HIT = 'hit/0/1/0';
 // sound: [metres away, what covers it, how many ms after that it starts]
 const USUAL = {
-	hit: [0, PISTOL, 35], headshot: [0, PISTOL, 35], gore: [6, PISTOL, 60], crack: [6, PISTOL, 60], kill: [6, PISTOL, 0], rip: [6, SHOTGUN, 30], head: [6, PISTOL, 10], chest: [6, SHOTGUN, 30],
+	hit: [0, PISTOL, 48], headshot: [0, PISTOL, 48], gore: [6, PISTOL, 50], crack: [6, PISTOL, 60], kill: [6, PISTOL, 0], rip: [6, SHOTGUN, 30], head: [6, PISTOL, 10], chest: [6, SHOTGUN, 30],
 	chunk: [6, PISTOL, 60], impact: [8, PISTOL, 70], casing: [0, PISTOL, 450], thud: [6, PISTOL, 600], blast: [7, PAIR, 50], boom: [7, SHOTGUN, 0], slice: [0, SCYTHE, 100], shatter: [5, 'gun_freeze/0/1/0', 0],
 	groan: [8, STEP, 0], shuffle: [6, WIND, 0], snarl: [2, STEP, 0], scream: [9, STEP, 0], dig: [9, STEP, 0], plop: [5, WIND, 0], orb: [9, STEP, 0], freeze: [5, 'gun_freeze/0/1/0', 0],
 	step: [0, WIND, 0], swing: [0, WIND, 0], roar: [0, STEP, 0], hurt: [0, HIT, 0], heal: [0, PISTOL, 60], nuke: [0, SHOTGUN, 0], power: [0, PISTOL, 60], coins: [0, PISTOL, 60], buy: [0, WIND, 0], deny: [0, WIND, 0], wonder: [0, WIND, 0], wave: [0, STEP, 0], rumble: [0, STEP, 0],
 	heart: [0, STEP, 60], die: [0, HIT, 0], far: [9, WIND, 0], thunder: [0, WIND, 0], wind: [0, null, 0],
-mag_out: [0, STEP, 0], mag_in: [0, STEP, 0], rack: [0, STEP, 0], clack: [0, STEP, 0], shell_in: [0, STEP, 0], click: [0, STEP, 0], spin: [0, STEP, 0], lock: [0, PISTOL, 90],
+	mag_out: [0, STEP, 0], mag_in: [0, STEP, 0], rack: [0, STEP, 0], clack: [0, STEP, 0], shell_in: [0, STEP, 0], click: [0, STEP, 0], spin: [0, STEP, 0], lock: [0, PISTOL, 90],
 	...Object.fromEntries(['pistol', 'sawed_off', 'smg', 'revolver', 'rifle', 'nail_gun', 'minigun', 'tesla', 'gravity', 'scythe', 'freeze'].map(g => ['gun_' + g, [0, STEP, 0]])),
 };
-// How clearly each should come through: 0 is a pistol shot, -10 half as loud, under -26 nobody notices.
-const WANT = {
-	blast: -3, boom: 0, hit: -6, headshot: -5, head: -7, chest: -7, rip: -10, gore: -11, crack: -13, chunk: -15, kill: -8, slice: -1, gun_scythe: -3, thud: -14, casing: -26, plop: -23,
-	groan: -13, snarl: -8, scream: -8, shuffle: -21, dig: -11, orb: -12, roar: -5, shatter: -8, freeze: -11, step: -20, swing: -11, heart: -12, thunder: -8, hurt: -7, die: -6,
-	mag_out: -9, mag_in: -7, rack: -6, clack: -6, shell_in: -9, lock: -8, click: -12, spin: -11, buy: -11, deny: -13, heal: -4, nuke: 2, power: -1, coins: -2, wonder: -8, wave: -9, rumble: -10,
-};
-const fix = process.argv.includes('--fix'), asked = process.argv.slice(2).filter(a => a !== '--fix');
+const asked = process.argv.slice(2);
 const names = asked.length ? asked : Object.keys(USUAL);
 const key = n => `${n}/${USUAL[n][0]}/1/0`;
 const todo = [...new Set([PISTOL, ...names.flatMap(n => [key(n), USUAL[n][1]])])].filter(Boolean), JOBS = Math.min(6, todo.length);
@@ -86,22 +76,4 @@ const rows = names.map(n => {
 	return [n, dB(Math.max(...s.map(sum)) / top), dB(best / top), ms];
 }).sort((a, b) => a[2] - b[2]);
 console.log('sound              loudest   heard   for      covered by      (dB compared to a pistol shot; "heard" is the clearest 50 ms of what gets through)');
-for (const [n, peak, heard, ms] of rows) console.log(`${n.padEnd(18)} ${peak.toFixed(0).padStart(5)} ${heard.toFixed(0).padStart(8)}  ${String(ms).padStart(5)} ms  ${(USUAL[n][1] ?? '-').split('/')[0].padEnd(15)} ${heard < -26 || ms < 40 ? 'NOT HEARD' : heard < -20 ? 'faint' : ''}`);
-if (fix) {
-	const file = join(root, 'game/sfx.gd');
-	let text = readFileSync(file, 'utf8');
-	const block = text.match(/const LEVELS := \{[\s\S]*?\}/)[0], levels = Object.fromEntries([...block.matchAll(/(\w+) = (-?[\d.]+)/g)].map(m => [m[1], +m[2]]));
-	let moved = 0;
-	for (const [n, , heard] of rows) if (n in WANT && Math.abs(WANT[n] - heard) > 1.5) {
-		const by = Math.max(-8, Math.min(8, WANT[n] - heard));
-		levels[n] = Math.max(-30, Math.min(18, Math.round(((levels[n] ?? 0) + by) * 2) / 2));
-		moved++;
-	}
-	const lines = [[]];
-	for (const [n, v] of Object.entries(levels)) {
-		if (lines.at(-1).join(', ').length > 150) lines.push([]);
-		lines.at(-1).push(`${n} = ${v.toFixed(1)}`);
-	}
-	writeFileSync(file, text.replace(block, `const LEVELS := {\n\t${lines.map(l => l.join(', ')).join(',\n\t')}}`));
-	console.log(`changed ${moved} levels`);
-}
+for (const [n, peak, heard, ms] of rows) console.log(`${n.padEnd(18)} ${peak.toFixed(0).padStart(5)} ${heard.toFixed(0).padStart(8)}  ${String(ms).padStart(5)} ms  ${(USUAL[n][1] ?? '-').split('/')[0].padEnd(15)} ${heard < -26 ? 'masked' : ms < 40 ? 'brief' : heard < -20 ? 'faint' : ''}`);

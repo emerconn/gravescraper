@@ -11,27 +11,27 @@ const Shapes := preload("res://game/shapes.gd")
 const Guns := preload("res://game/guns.gd")
 const DRIVE := {gun_pistol = 1.6, gun_sawed_off = 1.8, gun_smg = 1.5, gun_revolver = 1.8, gun_rifle = 1.6, gun_minigun = 1.5, boom = 4.0,
 	impact = 2.5, head = 2.5, dig = 2.5, chest = 3.0, rip = 2.5, crack = 2.5, thud = 2.5,
-	hit = 3.0, headshot = 3.0, gore = 2.5, slice = 3.0, chunk = 2.0, groan = 2.6, snarl = 3.2, kill = 3.2, scream = 3.0, roar = 2.5} # recorded bangs are nearly all peak; this brings up the rest
+	hit = 2.0, headshot = 2.1, gore = 1.5, slice = 3.0, chunk = 2.0, groan = 2.6, snarl = 3.2, kill = 3.2, scream = 3.0, roar = 2.5} # recorded bangs are nearly all peak; this brings up the rest
 # Centre of the pressure wave, decay per second, and when the action slams home.
 const REPORT := {
 	gun_pistol = [1150, 58, 0.056], gun_smg = [1850, 95, 0.029], gun_rifle = [2600, 67, 0.043],
 	gun_sawed_off = [780, 32, 0.0], gun_revolver = [1450, 43, 0.0], gun_minigun = [940, 86, 0.018]}
 const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in = 0.4, lock = 0.9} # how heavy the metal under each is
-# Flesh on its own sounds like mush. What makes a hit hurt is the smack and thump under it, and bones breaking.
-const SMACK := {hit = {size = 0.35, bones = 0}, headshot = {size = 0.4, bones = 3}, gore = {size = 0.15, bones = 1}, slice = {size = 0.8, bones = 4, blade = true},
-	head = {size = 0.8, bones = 6}, chest = {size = 1.0, bones = 5}, rip = {size = 0.5, bones = 4}}
+# A short impact at the player, then the break out in the world.
+const SMACK := {hit = [0.36, 0], headshot = [0.22, 2], slice = [0.7, 2],
+	head = [0.64, 4], chest = [1.0, 3], rip = [0.42, 2]}
 const LEVELS := {
 	coins = -0.5, nuke = 6.5, mag_out = 0.0, mag_in = -0.5, rack = 3.0, clack = 2.5, shell_in = 1.5, lock = -1.5, click = -0.5, spin = -1.0, rain = -16.0, thunder = -2.5,
-	gun_revolver = 10.0, gun_sawed_off = 10.0, gun_pistol = 9.0, step = -5.5, shuffle = -10.0, casing = -6.0, impact = 7.0, thud = 9.0, groan = -1.5, hit = 1.0,
-	headshot = 1.5, snarl = -8.0, scream = -1.5, slice = 2.5, kill = 2.5, gore = 6.5, chunk = -3.0, plop = -14.5, rip = 6.5, head = 7.5, chest = 6.0, crack = -3.0,
+	gun_revolver = 10.0, gun_sawed_off = 10.0, gun_pistol = 9.0, step = -5.5, shuffle = -10.0, casing = -6.0, impact = 7.0, thud = -1.0, groan = -1.5, hit = 0.0,
+	headshot = 1.0, snarl = -8.0, scream = -1.5, slice = 2.5, kill = 2.5, gore = -3.5, chunk = -6.0, plop = -14.5, rip = 2.5, head = 3.5, chest = 3.5, crack = -4.0,
 	roar = 0.0, boom = 7.0, blast = -1.0, dig = 4.0, hurt = -6.5, gun_minigun = 5.5, gun_smg = 7.5, gun_rifle = 8.5, gun_nail_gun = 6.5, gun_freeze = 0.0,
 	buy = -4.5, deny = -6.5, wind = -9.0, heart = 0.5, far = -3.0, wonder = -9.5, heal = -0.5, power = -2.5, swing = -8.0, orb = 3.0, die = -7.0, reload_minigun = -13.5,
 	gun_scythe = -1.0, gun_gravity = 4.5, gun_tesla = -0.5, shatter = 3.5, freeze = 2.5, wave = 0.5, rumble = -2.5} # dB
 const EASE := 0.25 # the last share of every layer slides to silence; stopping short clicks
 const VOICES := 18 # sounds at once; beyond that the small ones make way
 const SMALL := ["shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
-const MOST := {groan = 4, scream = 2, snarl = 3, kill = 3, shuffle = 4, casing = 4, plop = 3, thud = 3, chunk = 2, impact = 3, crack = 2, gore = 3, rip = 2, slice = 3,
-	head = 2, chest = 2, hit = 3, headshot = 2, boom = 2, blast = 2, dig = 3} # at once; one more and the oldest makes way. Guns get two.
+const MOST := {groan = 4, scream = 2, snarl = 3, kill = 3, shuffle = 4, casing = 4, plop = 3, thud = 3, chunk = 2, impact = 3, crack = 2, gore = 1, rip = 2, slice = 3,
+	head = 2, chest = 2, hit = 1, headshot = 1, boom = 2, blast = 2, dig = 3} # at once; one more and the oldest makes way. Guns get two.
 
 static var all := {} # name: its variants. Fills up in the background, because making them takes a while.
 static var started := false
@@ -88,7 +88,8 @@ static func recipes() -> Dictionary:
 				elif n == "step":
 					r[n][-1].body = boot()
 				elif n in SMACK:
-					r[n][-1].body = smack(SMACK[n])
+					r[n][-1].body = smack(SMACK[n], n == "slice")
+					r[n][-1].detail = 0.8 if n == "headshot" else 0.58
 	return r
 
 static func many(count: int, make_one: Callable) -> Array:
@@ -202,23 +203,21 @@ static func chip() -> Dictionary:
 		at += randf_range(0.02, 0.06)
 	return r
 
-# size: how heavy, 0-1. bones: how many cracks.
-static func smack(s: Dictionary) -> Dictionary:
-	var big: float = s.size
-	var r := {rate = 32000, drive = 3.5 + big * 1.5, loud = 0.95,
-		n = [
-			[0, 0.012, 1.0, vary(12000), 4500, 1800, 0.0002, 280], # the slap
-			[0, 0.08 + big * 0.08, 1.2, vary(3400 - big * 900), 450, 160, 0.0006, 50 - big * 22], # the smack
-			[0.01, 0.12 + big * 0.12, 0.3, vary(1300), 280, 100, 0.004, 34 - big * 14]], # meat
-		t = [[0, 0.14 + big * 0.16, 1.1, vary(200 - big * 50), 54, 0.0006, 26 - big * 12]]} # the thump
-	var at := 0.004
-	for i: int in s.bones:
-		r.n.append([at, 0.014, randf_range(0.5, 1.1), vary(9500), 3200, 1300, 0.0002, 250])
-		r.t.append([at, 0.03, randf_range(0.25, 0.5), vary(950), 420, 0.0003, 120])
-		at += randf_range(0.008, 0.05)
-	if s.has("blade"):
-		r.n.append([0, 0.16, 0.5, 6000, 14000, 4500, 0.05, 16])
-		r.m = [[0.01, 0.35, 0.1, vary(2900), 14]]
+static func smack(spec: Array, blade: bool) -> Dictionary:
+	var big: float = spec[0]
+	var r := {drive = 2.15,
+		n = [[0, 0.007, 1.1, 11500, 3800, 1200, 0.0001, 350],
+			[0, 0.045 + big * 0.045, 1.5, vary(2400 - big * 1200), 400, 160, 0.0003, 83 - big * 37]],
+		t = [[0.001, 0.052 + big * 0.04, 0.68, vary(210), 96, 0.0005, 62 - big * 24]]}
+	var at := 0.007
+	for i: int in spec[1]:
+		r.n.append([at, 0.012, 1.6 / sqrt(i + 1), vary(8700), 2800, 900, 0.0001, 260])
+		at += randf_range(0.019, 0.038)
+	if spec[1] and not blade:
+		r.n.append([at, 0.039, 0.72, vary(4400), 1300, 650, 0.0004, 100])
+	if blade:
+		r.n.append([0, 0.13, 0.75, 5400, 13000, 4300, 0.015, 24])
+		r.m = [[0.004, 0.16, 0.14, vary(2600), 27]]
 	return r
 
 static func vary(x: float) -> float:
@@ -568,8 +567,9 @@ static func rebuild(r: Dictionary, loops := false) -> AudioStreamWAV:
 			for i in mini(out.size(), body.size()):
 				out[i] += body[i] * 0.68
 		else:
+			var detail: float = r.get("detail", 0.4)
 			for i in mini(out.size(), body.size()):
-				body[i] += out[i] * 0.4
+				body[i] += out[i] * detail
 			out = body
 	var wav := finish(out, rate, r.loud)
 	if loops:
