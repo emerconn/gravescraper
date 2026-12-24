@@ -280,7 +280,7 @@ func shamble(moved: float) -> void:
 	var ahead := moved * (TAU / 1.75 if crawling else 3.4 if kind != "runner" else 2.6) / size # crawlers get 1.75 m out of two pulls
 	if sin(stride) * sin(stride + ahead) < 0 and rising <= 0 and position.distance_to(arena.player.position) < 14:
 		if slams and not crawling: # you feel it coming
-			arena.play("thud", position, 0.7, 2)
+			arena.play("stomp", position, 0.82 if boss else 1.0)
 			arena.player.shake = maxf(arena.player.shake, 0.42 * clampf(1.15 - position.distance_to(arena.player.position) / 12, 0, 1))
 		else:
 			arena.play("shuffle", position)
@@ -701,8 +701,8 @@ func temper(delta: float) -> bool:
 		var hit := maxf(sin(rage * 19 + k * PI), 0)
 		turn(3 + k * 2, 0.9, 0, side * lerpf(0.9, -0.1, hit), 0.5)
 		turn(8 + k * 2, 1.9, 0, 0, 0.5)
-		if not armless(3 + k * 2) and hit > 0.97:
-			arena.play("thud", position, 0.8, 2)
+		if not armless(3 + k * 2) and hit > 0.97 and sin((rage - delta) * 19 + k * PI) <= 0.97:
+			arena.play("pound", position, 0.89 if k else 1.04)
 	return true
 
 # A blow that shakes the floor and sends you flying, if you're still there.
@@ -710,8 +710,7 @@ func slam(dist: float) -> void:
 	var me = arena.player
 	var ahead := position - basis.z * 1.3
 	var strong := strength()
-	arena.play("boom", ahead, 1.5, -6)
-	arena.play("thud", ahead, 0.6, 4)
+	arena.play("slam", ahead, 0.88 if blow == 2 else 1.0)
 	if blow == 2:
 		arena.dig(ahead, 0.7)
 	me.shake = maxf(me.shake, 1.1 * clampf(1.3 - dist / 7, 0, 1))

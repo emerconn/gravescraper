@@ -1,4 +1,7 @@
 {
+	"stomp": [["80-cc0-creture-sfx-2/stomp_01", 0, 0.33], ["freesound/272301.", 4.19, 0.23]],
+	"pound": [["12-wet-towel-hittingfallingpunching-floor-sounds/wet_towel_on_floor-04", 0, 0.13], ["40-wet-towel-clubpoundhitattack-sounds/wet_towel_on_body-22", 0, 0.14]],
+	"slam": [["100-cc0-sfx/slam_03", 0, 0.51]],
 	"grasp": [["40-wet-towel-clubpoundhitattack-sounds/wet_towel_on_body-22", 0, 0.22]],
 	"hoist": [["80-cc0-creature-sfx/grunt_01", 0, 0.69, true]],
 	"hurl": [["swishes-sound-pack/swish-4.", 0, 0.29]],

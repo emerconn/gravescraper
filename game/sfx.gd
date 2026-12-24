@@ -20,8 +20,9 @@ const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in
 # A short impact at the player, then the break out in the world.
 const SMACK := {hit = [0.36, 0], headshot = [0.22, 2], slice = [0.7, 2],
 	head = [0.64, 4], chest = [1.0, 3], rip = [0.42, 2]}
-const RANGE := {blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
+const RANGE := {stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	stomp = 3.5, pound = 4.0, slam = 6.0,
 	grasp = 3.0, hoist = 3.5, hurl = 4.0, collision = 5.0,
 	run = 2.5, pant = -3.0,
 	coins = -1.0, nuke = 6.5, mag_out = -5.0, mag_in = -3.0, rack = -2.5, clack = -3.0, shell_in = -3.5, lock = -3.0, click = -3.5, spin = -1.0, rain = -18.0, thunder = 0.5,
@@ -33,7 +34,7 @@ const LEVELS := {
 const EASE := 0.25 # the last share of every layer slides to silence; stopping short clicks
 const VOICES := 18 # sounds at once; beyond that the small ones make way
 const SMALL := ["shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
-const MOST := {groan = 3, scream = 2, snarl = 2, kill = 2, shuffle = 4, casing = 2, plop = 3, thud = 3, chunk = 2, impact = 3, crack = 2, gore = 1, rip = 2, slice = 3,
+const MOST := {stomp = 2, pound = 2, slam = 2, groan = 3, scream = 2, snarl = 2, kill = 2, shuffle = 4, casing = 2, plop = 3, thud = 3, chunk = 2, impact = 3, crack = 2, gore = 1, rip = 2, slice = 3,
 	head = 2, chest = 2, hit = 1, headshot = 1, boom = 2, blast = 2, dig = 3} # at once; one more and the oldest makes way. Guns get two.
 
 static var all := {} # name: its variants. Fills up in the background, because making them takes a while.
@@ -89,6 +90,19 @@ static func recipes() -> Dictionary:
 					r[n][-1].body = latch(LATCH[n])
 				elif n == "impact":
 					r[n][-1].body = chip()
+				elif n == "stomp":
+					r[n][-1].body = {drive = 2.6,
+						t = [[0, 0.21, 1.3, vary(133), 41, 0.002, 20]],
+						n = [[0, 0.17, 1.1, 870, 280, 70, 0.003, 26], [0.052, 0.09, 0.45, 3800, 820, 330, 0.003, 35]]}
+				elif n == "pound":
+					r[n][-1].body = {drive = 2.2, under = 1.35,
+						n = [[0, 0.09, 0.8, 900, 400, 140, 0.002, 48]],
+						t = [[0, 0.14, 1.0, 210, 98, 0.001, 29]]}
+				elif n == "slam":
+					r[n][-1].body = {drive = 2.7,
+						n = [[0, 0.23, 1.1, 1550, 350, 80, 0.001, 20],
+							[0.04, 0.52, 0.82, 750, 120, 40, 0.035, 7], [0.11, 0.26, 0.25, 4600, 670, 400, 0.018, 11]],
+						t = [[0, 0.43, 1.35, 126, 30, 0.002, 10]]}
 				elif n == "grasp":
 					r[n][-1].body = {drive = 2.0, under = 0.85,
 						n = [[0, 0.09, 1.3, 1040, 300, 75, 0.002, 41]],

@@ -143,5 +143,14 @@ func encounter(a, which: String) -> bool:
 			p.rotation.y = 0.6
 			p.click = 0.08
 			await create_timer(2.5).timeout
+		"brute":
+			var b = put.call("brute", 0, 5)
+			b.speed = 1.35
+			await create_timer(1.65).timeout
+			b.health = b.max_health / 4
+			await create_timer(1.2).timeout
+			assert(b.rage > 0 and a.heard.has("pound"))
+			b.slam(2)
+			await create_timer(1.1).timeout
 		_: return false
 	return true
