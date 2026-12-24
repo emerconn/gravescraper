@@ -1,4 +1,6 @@
 {
+	"run": [["freesound/272301.", 0.35, 0.195], ["freesound/272301.", 0.75, 0.195], ["freesound/272301.", 1.15, 0.195], ["freesound/272301.", 1.49, 0.195], ["freesound/272301.", 2.64, 0.195], ["freesound/272301.", 3.39, 0.195]],
+	"pant": [["freesound/543243.", 1.54, 0.76], ["freesound/543243.", 2.6, 0.76], ["freesound/543243.", 3.66, 0.76]],
 	"gun_pistol": [["freesound/244138.", 0, 0.48]],
 	"gun_sawed_off": [["freesound/569309.", 0, 1.15]],
 	"gun_smg": [["gunshots/22%20Pistol", 0, 0.3], ["gunshots/22%20Pistol", 0.48, 0.3], ["gunshots/22%20Pistol", 0.88, 0.3]],

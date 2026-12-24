@@ -146,6 +146,12 @@ const note = f => String.fromCharCode(48 + Math.max(0, Math.min(40, Math.round(8
 
 function match([part, start = 0, secs = 1, voice = false]) {
 	let x = load(part);
+	if (only[1] === "pant") { // The runner's breath hits the mic. Filter wind before finding each onset.
+		for (let pass = 0; pass < 3; pass++) {
+			let low = 0;
+			x = x.map(v => v - (low += 0.045 * (v - low)));
+		}
+	}
 	x = x.subarray(Math.round(start * RATE));
 	if (x.length < 100) throw Error(`${part} is shorter than ${start} s`);
 	const seen = start ? x.subarray(0, Math.round((secs + 0.6) * RATE)) : x;
@@ -171,7 +177,7 @@ function match([part, start = 0, secs = 1, voice = false]) {
 		fix(s.bass, want.bass, got.bass);
 	}
 	// A single noise draw overcorrects narrow bands and makes voices and outdoor reflections flutter.
-	if (voice || ['rain', 'wind', 'thunder', 'strain', 'far', 'nuke'].includes(only[1]) || only[1].startsWith('gun_') && !['gun_freeze', 'gun_nail_gun'].includes(only[1])) s.bands = s.bands.map((row, b) => row.map((v, i) => {
+	if (voice || ['pant', 'rain', 'wind', 'thunder', 'strain', 'far', 'nuke'].includes(only[1]) || only[1].startsWith('gun_') && !['gun_freeze', 'gun_nail_gun'].includes(only[1])) s.bands = s.bands.map((row, b) => row.map((v, i) => {
 		if (!voice && ts[i] < 0.018) return v;
 		const window = want.bands[b].slice(Math.max(0, i - 2), i + 3);
 		return Math.hypot(...window) / Math.sqrt(window.length) * 0.7;

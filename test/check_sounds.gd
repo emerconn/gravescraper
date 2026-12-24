@@ -85,6 +85,20 @@ func _initialize() -> void:
 			squashed += maxf(v + 0.5, 0) / peaks.size()
 		print("SOUND fight with %-9s usually %3.0f dB, at most %3.0f dB, estimated reduction %.1f dB on average, %d sounds at once" % [g, peaks[25], peaks[-1], squashed, most])
 		await create_timer(0.3).timeout
+	if only == "sprint":
+		tape.set_recording_active(true)
+		p.god = false
+		p.stamina = 0.45
+		Input.action_press("forward")
+		Input.action_press("sprint")
+		await create_timer(2.2).timeout
+		Input.action_release("sprint")
+		Input.action_release("forward")
+		p.click = 0.08
+		await create_timer(3.8).timeout
+		tape.set_recording_active(false)
+		tape.get_recording().save_to_wav("res://reference/fight_sprint.wav")
+		captured = true
 	if only and only != "stairs":
 		if not captured:
 			push_error("Unknown encounter " + only)

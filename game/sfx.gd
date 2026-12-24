@@ -21,6 +21,7 @@ const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in
 const SMACK := {hit = [0.36, 0], headshot = [0.22, 2], slice = [0.7, 2],
 	head = [0.64, 4], chest = [1.0, 3], rip = [0.42, 2]}
 const LEVELS := {
+	run = 2.5, pant = -3.0,
 	coins = -1.0, nuke = 6.5, mag_out = -5.0, mag_in = -3.0, rack = -2.5, clack = -3.0, shell_in = -3.5, lock = -3.0, click = -3.5, spin = -1.0, rain = -18.0, thunder = 0.5,
 	gun_revolver = 10.0, gun_sawed_off = 10.0, gun_pistol = 9.0, step = -3.5, shuffle = -1.0, casing = -10.0, impact = 5.5, thud = 0.0, groan = -1.5, hit = 0.0,
 	headshot = 1.0, snarl = -3.5, scream = -1.5, slice = 2.5, kill = -0.5, gore = -3.5, chunk = -6.0, plop = -14.5, rip = 2.5, head = 3.5, chest = 3.5, crack = -4.0,
@@ -86,6 +87,18 @@ static func recipes() -> Dictionary:
 					r[n][-1].body = latch(LATCH[n])
 				elif n == "impact":
 					r[n][-1].body = chip()
+				elif n == "pant":
+					# Mic wind is loud in the original. Keep the mouth and the air, lose the pitched bass.
+					r[n][-1].onset = 0.085
+					r[n][-1].body = {drive = 1.15, under = 0.6,
+						v = [[0, 0.4, 0.82, 126, 81, 0.88, 0.5, 0.14]],
+						n = [[0, 0.36, 0.9, 1350, 680, 360, 0.06, 5],
+							[0.38, 0.32, 0.42, 1700, 3400, 510, 0.16, 3]]}
+				elif n == "run":
+					r[n][-1].body = {drive = 2.25, under = 0.86,
+						n = [[0, 0.11, 1.1, vary(1050), 280, 120, 0.001, 41],
+							[0.055, 0.09, 0.33, 4500, 850, 370, 0.008, 29]],
+						t = [[0.001, 0.12, 1.15, vary(170), 61, 0.001, 32]]}
 				elif n == "step":
 					r[n][-1].body = boot()
 				elif n in SMACK:
@@ -576,6 +589,10 @@ static func rebuild(r: Dictionary, loops := false) -> AudioStreamWAV:
 			for i in mini(out.size(), body.size()):
 				body[i] += out[i] * detail
 			out = body
+	if r.has("onset"):
+		var fade := mini(int(r.onset * rate), out.size())
+		for i in fade:
+			out[i] *= smoothstep(0, fade, i)
 	var wav := finish(out, rate, r.loud)
 	if loops:
 		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD

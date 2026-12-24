@@ -97,6 +97,7 @@ var hits := 0 # for every fifth one
 var sprinting := false
 var stamina := 1.0
 var winded := false
+var next_breath := 0.0
 var rested := 0.0 # seconds since you last ran
 var dash := 0.0 # 0 gun ready, 1 swinging along as you run
 var god := false # console cheats
@@ -284,6 +285,11 @@ func sprint(delta: float, move: Vector2) -> void:
 		stamina += delta / REST_TIME * (1.5 if velocity.length() < 1 else 1.0)
 	stamina = 1.0 if god else clampf(stamina, 0, 1)
 	winded = stamina <= 0 or winded and stamina < WINDED
+	next_breath -= delta
+	if next_breath <= 0 and (winded or stamina < 0.58):
+		var strain := 1.0 if winded else 1.0 - stamina / 0.58
+		arena.play("pant", null, lerpf(0.86, 1.07, strain), lerpf(-12, 2, strain))
+		next_breath = lerpf(1.36, 0.83, strain)
 	dash = move_toward(dash, float(sprinting), delta / (0.26 if sprinting else 0.17))
 
 # Nobody holds a gun still. Your aim wanders with your breath, and more when you walk, you're hurt or out of breath.
@@ -334,7 +340,10 @@ func move_head(delta: float, run: float) -> void:
 		var before := int(bob / PI)
 		bob += run * SPEED * delta * lerpf(1.75, 1.35, dash) # longer strides when you run
 		if int(bob / PI) != before or in_air > 0.25: # a foot comes down
-			arena.play("step", null, 0.8 if in_air > 0.25 else lerpf(1.0, 0.88, dash), 4 * dash)
+			if sprinting:
+				arena.play("run", null, 0.94 if int(bob / PI) % 2 else 1.02)
+			else:
+				arena.play("step", null, 0.8 if in_air > 0.25 else 1.0)
 			body.speed.y -= 0.16 * pace + 0.3 * dash
 			neck.speed += Vector3(-0.22, 0, 0.3 * (1 if int(bob / PI) % 2 else -1)) * dash
 			arms.speed.y -= 0.22 * pace
