@@ -820,7 +820,7 @@ func play(sound: String, at = null, pitch := 1.0) -> void:
 	out.stream = Sfx.pick(sound)
 	out.pitch_scale = pitch * randf_range(0.95, 1.05)
 	out.volume_db = Sfx.LEVELS.get(sound, 0.0)
-	out.bus = "World"
+	out.bus = Sfx.bus_of(sound)
 	out.add_to_group(playing)
 	game.add_child(out)
 	if at != null:

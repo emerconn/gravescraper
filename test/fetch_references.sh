@@ -21,6 +21,8 @@ for name in the-free-firearm-sound-library gunshots gunshot-sounds impactsgunsfx
 	zombie-moans zombie-pain zombies-sound-pack undead-moans zombie-noises-and-moans monster-snarls cc0-deep-monster-roar \
 	different-steps-on-wood-stone-leaves-gravel-and-mud 100-cc0-sfx 100-cc0-sfx-2 \
 	explosions-4 dynamite-sound-effect muffled-distant-explosion rain-long-thunder electricity-game-sound-pack \
+	37-hitspunches punch 40-wet-towel-clubpoundhitattack-sounds 12-wet-towel-hittingfallingpunching-floor-sounds impact \
+	80-cc0-creature-sfx 80-cc0-creture-sfx-2 16-monster-growls horror-scream1 evil-creature zombie-skeleton-monster-voice-effects hungry-ghoul monster-sound-pack-volume-1 silent-beast-growls4 monster-or-beast-sounds \
 	heartbeat-single-sound 5-hit-sounds-dying metal-footsteps-on-concrete mild-wind-background-noise storm-arwen-2022 swishes-sound-pack glass-break; do
 	get "$name" &
 done

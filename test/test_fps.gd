@@ -456,7 +456,7 @@ func guns() -> void:
 		await frames(1)
 	check(tough.crawling and tough.health > 0, "a boss that loses a leg crawls, and doesn't die of head wounds")
 	await frames(60)
-	check(tough.body.rotation.x < -1.2 and tough.body.position.y < 0.6, "and lies down instead of floating")
+	check(tough.body.rotation.x < -0.7 and tough.pieces[0].mesh.global_position.y < 0.7 * tough.size, "and lies down instead of floating")
 	var hollow = dummy(a, Vector3(14, 0, 9))
 	hollow.health = 100000
 	var holes := 0

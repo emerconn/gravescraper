@@ -74,7 +74,7 @@ func _physics_process(delta: float) -> void:
 			arena.play("wonder" if Guns.ALL[item].has("wonder") else "buy")
 		elif int(rolling * 8) != before:
 			show_gun(Guns.ALL.keys().pick_random())
-			arena.play("hit")
+			arena.play("deny")
 	elif offer > 0:
 		offer -= delta
 		if offer <= 0:

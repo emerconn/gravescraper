@@ -10,18 +10,22 @@ extends RefCounted
 const Shapes := preload("res://game/shapes.gd")
 const Guns := preload("res://game/guns.gd")
 const DRIVE := {gun_pistol = 5.0, gun_sawed_off = 7.0, gun_smg = 4.0, gun_revolver = 7.0, gun_rifle = 5.0, gun_minigun = 4.0, boom = 4.0,
-	impact = 2.5, head = 2.5, chest = 3.0, rip = 2.5, crack = 2.5, thud = 2.5} # recorded bangs are nearly all peak; this brings up the rest
+	impact = 2.5, head = 2.5, chest = 3.0, rip = 2.5, crack = 2.5, thud = 2.5,
+	hit = 3.0, headshot = 3.0, gore = 2.5, slice = 3.0, chunk = 2.0, groan = 2.6, snarl = 3.2, kill = 3.2, scream = 3.0, roar = 2.5} # recorded bangs are nearly all peak; this brings up the rest
 const PUNCH := {gun_pistol = {size = 0.3, snap = 1.0, tail = 0.7}, gun_sawed_off = {size = 1.0, snap = 0.8, tail = 1.6}, gun_smg = {size = 0.12, snap = 0.9, tail = 0.35},
 	gun_revolver = {size = 0.85, snap = 1.2, tail = 1.5}, gun_rifle = {size = 0.45, snap = 1.3, tail = 0.6}, gun_minigun = {size = 0.4, snap = 0.8, tail = 0.3}}
+# Flesh on its own sounds like mush. What makes a hit hurt is the smack and thump under it, and bones breaking.
+const SMACK := {hit = {size = 0.35, bones = 0}, headshot = {size = 0.4, bones = 3}, gore = {size = 0.15, bones = 1}, slice = {size = 0.6, bones = 3, blade = true},
+	head = {size = 0.8, bones = 6}, chest = {size = 1.0, bones = 5}, rip = {size = 0.5, bones = 4}}
 const LEVELS := {
-	step = -5.0, shuffle = -18.0, casing = -10.0, impact = -11.0, thud = -7.0, groan = -12.0, hit = -7.0, headshot = -5.0, snarl = -9.0,
-	kill = -9.0, gore = -6.0, chunk = -7.0, plop = -15.0, rip = -6.0, head = -3.0, chest = -3.0, crack = -9.0, roar = 0.0,
-	boom = -2.0, hurt = -7.0, gun_minigun = -6.0, gun_smg = -4.0, gun_rifle = -3.0, gun_nail_gun = -1.0, gun_freeze = -9.0, buy = -3.0, deny = -3.0,
+	step = -5.0, shuffle = -18.0, casing = -10.0, impact = -11.0, thud = -7.0, groan = -8.0, hit = -2.0, headshot = -1.0, snarl = -5.0, scream = -5.0, slice = -1.0,
+	kill = -5.0, gore = -7.0, chunk = -11.0, plop = -20.0, rip = -6.0, head = -3.0, chest = -3.0, crack = -9.0, roar = 0.0,
+	boom = -2.0, hurt = -7.0, gun_minigun = -7.5, gun_smg = -4.0, gun_rifle = -3.0, gun_nail_gun = -1.0, gun_freeze = -9.0, buy = -3.0, deny = -3.0,
 	wind = -8.0, heart = -3.0, far = -6.0, wonder = -5.0, heal = -3.0, power = -4.0, swing = -2.0, orb = -5.0, die = -7.0,
 	reload_pistol = -8.0, reload_sawed_off = -11.0, reload_smg = -10.0, reload_revolver = -9.0, reload_rifle = -9.0, reload_nail_gun = -10.0, reload_minigun = -12.0, reload_energy = -13.0, gun_scythe = -6.0,
 	gun_gravity = 1.0, gun_tesla = -2.0, shatter = -3.0, freeze = -1.0} # dB
 const EASE := 0.25 # the last share of every layer slides to silence; stopping short clicks
-const MOST := {groan = 4, shuffle = 4, impact = 3, casing = 4, thud = 4, gore = 6, chunk = 3, plop = 4, rip = 3, head = 4, chest = 3, hit = 3, snarl = 3, kill = 3, crack = 3} # at once
+const MOST := {groan = 4, shuffle = 4, impact = 3, casing = 4, thud = 4, gore = 6, chunk = 3, plop = 4, rip = 3, head = 4, chest = 3, hit = 5, headshot = 3, slice = 4, scream = 2, snarl = 3, kill = 3, crack = 3} # at once
 
 static var all := {} # name: its variants. Fills up in the background, because making them takes a while.
 static var started := false
@@ -60,6 +64,8 @@ static func recipes() -> Dictionary:
 					r[n][-1].body = gunshot(PUNCH[n])
 				elif n == "step":
 					r[n][-1].body = boot()
+				elif n in SMACK:
+					r[n][-1].body = smack(SMACK[n])
 	return r
 
 static func many(count: int, make_one: Callable) -> Array:
@@ -103,6 +109,25 @@ static func casing() -> Dictionary:
 		hard *= randf_range(0.45, 0.7)
 	return r
 
+# size: how heavy, 0-1. bones: how many cracks.
+static func smack(s: Dictionary) -> Dictionary:
+	var big: float = s.size
+	var r := {rate = 32000, drive = 3.5 + big * 1.5, loud = 0.95,
+		n = [
+			[0, 0.012, 1.0, vary(12000), 4500, 1800, 0.0002, 280], # the slap
+			[0, 0.08 + big * 0.08, 1.2, vary(3400 - big * 900), 450, 160, 0.0006, 50 - big * 22], # the smack
+			[0.01, 0.12 + big * 0.12, 0.3, vary(1300), 280, 100, 0.004, 34 - big * 14]], # meat
+		t = [[0, 0.14 + big * 0.16, 1.1, vary(200 - big * 50), 54, 0.0006, 26 - big * 12]]} # the thump
+	var at := 0.004
+	for i: int in s.bones:
+		r.n.append([at, 0.014, randf_range(0.5, 1.1), vary(9500), 3200, 1300, 0.0002, 250])
+		r.t.append([at, 0.03, randf_range(0.25, 0.5), vary(950), 420, 0.0003, 120])
+		at += randf_range(0.008, 0.05)
+	if s.has("blade"):
+		r.n.append([0, 0.16, 0.5, 6000, 14000, 4500, 0.05, 16])
+		r.m = [[0.01, 0.35, 0.1, vary(2900), 14]]
+	return r
+
 static func vary(x: float) -> float:
 	return x * randf_range(0.86, 1.16)
 
@@ -118,7 +143,7 @@ static func start() -> void:
 
 static func make_all() -> void:
 	var list := recipes()
-	var first := ["gun_pistol", "step", "gore", "groan", "head", "hit", "impact", "casing", "reload_pistol", "rip", "wave", "kill"]
+	var first := ["gun_pistol", "step", "gore", "groan", "hit", "headshot", "head", "impact", "casing", "reload_pistol", "rip", "wave", "kill"]
 	for n: String in first + list.keys().filter(func(n: String) -> bool: return n not in first):
 		for one: Dictionary in (list[n] if list[n] is Array else [list[n]]):
 			WorkerThreadPool.add_task(func() -> void: add.call_deferred(n, rebuild(one, n == "wind") if one.has("shape") else make(one)))
@@ -145,9 +170,24 @@ static func setup_buses() -> void:
 	var ears := AudioEffectLowPassFilter.new()
 	ears.cutoff_hz = 20000
 	AudioServer.add_bus_effect(1, ears)
+	# Guns drop for an instant whenever something gets hit, or you'd never hear it land.
+	for i: int in [2, 3]:
+		AudioServer.add_bus()
+		AudioServer.set_bus_name(i, ["Hits", "Guns"][i - 2])
+		AudioServer.set_bus_send(i, "World")
+	var duck := AudioEffectCompressor.new()
+	duck.sidechain = "Hits"
+	duck.threshold = -26
+	duck.ratio = 5
+	duck.attack_us = 500
+	duck.release_ms = 110
+	AudioServer.add_bus_effect(3, duck)
 	var limit := AudioEffectHardLimiter.new()
 	limit.ceiling_db = -1
 	AudioServer.add_bus_effect(0, limit)
+
+static func bus_of(n: String) -> String:
+	return "Guns" if n.begins_with("gun_") else "Hits" if n in SMACK else "World"
 
 # 0 is clear, 1 is nearly passed out.
 static func muffle(amount: float) -> void:
@@ -378,7 +418,7 @@ static func rebuild(r: Dictionary, loops := false) -> AudioStreamWAV:
 	var t := 0.0
 	for k in moments:
 		when.append(int(t * stretch * rate))
-		t += 0.001 if t < 0.008 else 0.003 if t < 0.04 else 0.007 if t < 0.2 else 0.012 if t < 1 else 0.03 if t < 4 else 0.1
+		t += 0.001 if t < 0.008 else 0.003 if t < 0.04 else 0.005 if voiced else 0.007 if t < 0.2 else 0.012 if t < 1 else 0.03 if t < 4 else 0.1
 	var out := PackedFloat32Array()
 	out.resize(when[-1])
 	# The bass, and the buzz of a voice, which share their pitch.

@@ -34,12 +34,13 @@ function load(part) {
 	return Float64Array.from({length: d.length >> 1}, (_, i) => d.readInt16LE(i * 2) / 32768);
 }
 
-// The moments that get measured: close together at the start, where sounds change fastest. Same as in sfx.gd.
-export function moments(secs) {
+// The moments that get measured: close together at the start, where sounds change fastest. Voices stay close together,
+// because what makes a growl rough happens dozens of times a second. Same as in sfx.gd.
+export function moments(secs, voice) {
 	const all = [0];
 	while (all.at(-1) < secs) {
 		const t = all.at(-1);
-		all.push(t + (t < 0.008 ? 0.001 : t < 0.04 ? 0.003 : t < 0.2 ? 0.007 : t < 1 ? 0.012 : t < 4 ? 0.03 : 0.1));
+		all.push(t + (t < 0.008 ? 0.001 : t < 0.04 ? 0.003 : voice ? 0.005 : t < 0.2 ? 0.007 : t < 1 ? 0.012 : t < 4 ? 0.03 : 0.1));
 	}
 	return all;
 }
@@ -132,6 +133,13 @@ function rebuild(s, ts) {
 	return out;
 }
 
+// How much the loudness jumps about from one 5 ms to the next: about 0.1 is a hum, 0.4 a growl.
+function roughness(x) {
+	const all = [];
+	for (let i = 0; i + 160 < x.length; i += 160) all.push(Math.sqrt(x.subarray(i, i + 160).reduce((s, v) => s + v * v, 0) / 160));
+	return all.slice(1).reduce((s, v, i) => s + Math.abs(v - all[i]), 0) / all.reduce((s, v) => s + v, 0);
+}
+
 const level = v => String.fromCharCode(48 + Math.max(0, Math.min(40, Math.round(40 + 20 * Math.log10(v + 1e-9) / 1.5))));
 const unlevel = c => c === 48 ? 0 : 10 ** ((c - 88) * 1.5 / 20);
 const note = f => String.fromCharCode(48 + Math.max(0, Math.min(40, Math.round(8 * Math.log2(f / 30)))));
@@ -147,12 +155,13 @@ function match([part, start = 0, secs = 1, voice = false]) {
 	top = x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
 	if (top < 0.01) throw Error(`${part} is silent at ${start} s`);
 	x = x.map((v, i) => v / top * Math.min(1, (x.length - i) / (0.04 * RATE)));
-	const ts = moments(x.length / RATE), want = measure(x, ts), low = lowpass(x, voice ? 500 : 150);
+	// (a voice is never marked 0, which is how sfx.gd can tell)
+	const ts = moments(x.length / RATE, voice), want = measure(x, ts), low = lowpass(x, voice ? 500 : 150);
 	const s = {bands: want.bands.map(r => [...r]), bass: [...want.bass], hz: [], voice: voice ? [] : null};
 	for (const t of ts) {
 		const [f, sure] = pitch(low, t, voice ? 55 : 32, voice ? 400 : 150);
 		s.hz.push(f);
-		if (voice) s.voice.push(Math.max(0, Math.min(1, (sure - 0.35) * 1.8)));
+		if (voice) s.voice.push(Math.max(0, Math.min(1, (sure - 0.35) * 1.8)) * Math.max(0, Math.min(1, (f - 90) / 60))); // the pulses of a deep growl are in the loudness already
 	}
 	for (let i = 1; i < ts.length - 1; i++) s.hz[i] = [s.hz[i - 1], s.hz[i], s.hz[i + 1]].sort((a, b) => a - b)[1]; // no jumps
 	for (let round = 0; round < 3; round++) { // neighbouring ranges overlap; correct for that
@@ -161,11 +170,11 @@ function match([part, start = 0, secs = 1, voice = false]) {
 		s.bands.forEach((row, b) => fix(row, want.bands[b], got.bands[b]));
 		fix(s.bass, want.bass, got.bass);
 	}
-	const text = ts.map((_, k) => s.bands.map(r => level(r[k])).join('') + level(s.bass[k]) + note(s.hz[k]) + (voice ? level(s.voice[k] ** 2) : '0')).join('');
+	const text = ts.map((_, k) => s.bands.map(r => level(r[k])).join('') + level(s.bass[k]) + note(s.hz[k]) + (voice ? level(Math.max(s.voice[k] ** 2, 0.0013)) : '0')).join('');
 	const got = measure(rebuild(s, ts), ts);
 	let off = 0, n = 0;
 	want.bands.forEach((r, b) => r.forEach((v, k) => { if (v > 0.003) { off += Math.abs(20 * Math.log10((got.bands[b][k] + 1e-4) / (v + 1e-4))); n++; } }));
-	return {text, x, y: rebuild(s, ts), off: off / n};
+	return {text, x, y: rebuild(s, ts), off: off / n, rough: [x, rebuild(s, ts)].map(roughness)};
 }
 
 const only = process.argv.slice(2);
@@ -173,7 +182,7 @@ const old = existsSync(OUT) ? Object.fromEntries([...readFileSync(OUT, 'utf8').m
 if (only[0] === '--one') { // one sound, for the process that started this one
 	const done = MAP[only[1]].map(match);
 	picture(join(ROOT, only[1] + '.png'), done.slice(0, 4).flatMap(d => [d.x, d.y]), RATE);
-	process.stdout.write(JSON.stringify([done.map(d => d.text), done.map(d => d.off)]), () => process.exit());
+	process.stdout.write(JSON.stringify([done.map(d => d.text), done.map(d => d.off), done.map(d => d.rough)]), () => process.exit());
 	await new Promise(() => {});
 }
 const all = {};
@@ -185,9 +194,9 @@ await Promise.all(Array.from({length: Math.max(1, cpus().length - 4)}, async () 
 		let text = '';
 		for await (const part of p.stdout) text += part;
 		if (!text) { console.log('FAILED', name); continue; }
-		const [shapes, off] = JSON.parse(text);
+		const [shapes, off, rough] = JSON.parse(text);
 		all[name] = shapes;
-		console.log(name.padEnd(17), off.map(o => o.toFixed(1)).join(' '), 'dB off on average');
+		console.log(name.padEnd(17), off.map(o => o.toFixed(1)).join(' '), 'dB off on average; roughness real/rebuilt', rough.map(r => r.map(v => v.toFixed(2)).join('/')).join(' '));
 	}
 }));
 for (const name in all) if (!all[name]) delete all[name];

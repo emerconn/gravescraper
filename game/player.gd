@@ -401,12 +401,17 @@ func bullets(s: Dictionary) -> void:
 			trail(shot.end, color)
 	if struck:
 		arena.hud.hit_marker(headshot)
-		arena.play("headshot" if headshot else "hit")
+		# A moment after the bang. The more it hurts, the deeper.
+		var most: int = struck.values().max()
+		land("headshot" if headshot else "hit", s.damage * most)
 	if s.has("knock"):
 		var push := -camera.global_basis.z
 		for e in struck.keys():
 			for other in (arena.near(e.position, s.shove) if s.has("shove") else [e]):
 				other.launch(push, s.knock * clampf(struck.get(other, 4) / 5.0, 0.3, 1.0) * clampf(1.6 - other.position.distance_to(position) / 12, 0.2, 1))
+
+func land(sound: String, damage: int) -> void:
+	get_tree().create_timer(0.035, false).timeout.connect(arena.play.bind(sound, null, clampf(1.12 - damage * 0.0016, 0.72, 1.12)))
 
 func ricochet(from, s: Dictionary, color: Color) -> void:
 	var at = from
@@ -487,6 +492,7 @@ func in_front(group: String, reach: float) -> Array:
 func swing_at(damage: int, reach: float) -> void:
 	swing = 1.0
 	for e in in_front("enemies", reach):
+		land("hit", 200)
 		e.hurt(damage)
 		arena.hud.hit_marker(false)
 
@@ -551,6 +557,7 @@ func hurt(damage: int, from: Vector3) -> void:
 	shake = maxf(shake, 0.75 + damage * 0.015)
 	camera.rotation.z = clampf(side.x, -1, 1) * -0.06
 	arena.play("hurt")
+	arena.play("hit", null, 0.75)
 	if health > 0:
 		return
 	if "wind" in perks:

@@ -29,6 +29,7 @@ const GET_UP := 0.4
 const BODY_TIME := 6.0 # how long the dead lie around
 const FALL := 6.0 # this far below the floor counts as thrown off the roof
 const OVERKILL := 1.2 # this many times its full health in a quarter second blows it apart
+const PULL := 0.6 # share of a crawler's stroke that the hand is on the ground
 const CLING := 0.25 # a body shot that would kill has this chance to take the legs instead
 const LOST := 20.0 # seconds without seeing the player before it tries another grave
 
@@ -73,6 +74,7 @@ var orbit_axis := Vector3.UP
 var orbit_speed := 0.0
 var speed := 0.0
 var crawling := false
+var claw := 0.0 # a crawler rearing up to strike
 var skin: StandardMaterial3D
 var body := Node3D.new() # sways and falls over; the collision shape doesn't
 var limbs: Array[Node3D] = [] # left leg, left arm, right leg, right arm
@@ -81,6 +83,7 @@ var think := randf() * 0.2
 var attack := 1.0
 var strafe: float = [-1.0, 1.0].pick_random()
 var sees := false
+var screamed := false
 var rising := RISE
 var unseen := 0.0
 var ground := 0.0
@@ -150,20 +153,14 @@ func limb(joint: Vector3, dimensions: Vector3, mat: Material, offset: Vector3) -
 	pieces.append({node = pivot, mesh = mesh, size = dimensions, root = -offset, joint = Vector3.ZERO, bend = 1.3, mass = 6.0})
 
 func shamble(moved: float) -> void:
-	if sin(stride) * sin(stride + moved * 3) < 0 and rising <= 0 and position.distance_to(arena.player.position) < 14:
+	var ahead := moved * (TAU / 1.3 / size if crawling else 3.0) # crawlers get 1.3 m out of two pulls
+	if sin(stride) * sin(stride + ahead) < 0 and rising <= 0 and position.distance_to(arena.player.position) < 14:
 		arena.play("shuffle", position)
-	stride += moved * 3
+	stride += ahead
 	flinch = move_toward(flinch, 0, 0.09)
 	var swing := sin(stride)
-	if crawling: # drags itself along by its arms
-		limbs[1].rotation.x = 1.3 + swing * 0.5
-		limbs[3].rotation.x = 1.3 - swing * 0.5
-		limbs[0].rotation.x = swing * 0.1
-		limbs[2].rotation.x = -swing * 0.1
-		body.rotation.x = lerpf(body.rotation.x, -1.42, 0.15)
-		body.rotation.z = swing * 0.12
-		pieces[1].node.rotation.x = lerpf(pieces[1].node.rotation.x, 1.2, 0.15) # looks up at you
-		body.position = body.position.lerp(Vector3(0, 0.22, 0.85) * size, 0.15)
+	if crawling:
+		crawl()
 		return
 	limbs[0].rotation.x = swing * 0.6
 	limbs[2].rotation.x = -swing * 0.6
@@ -171,6 +168,42 @@ func shamble(moved: float) -> void:
 	limbs[3].rotation.x = 0.1 - swing * 0.2
 	body.rotation.z = swing * 0.09
 	body.rotation.x = -0.12 + flinch * 0.45 # leans towards you
+
+# Hauls itself along on its arms, chest up: a hand slams down ahead and stays put while the body drags past it,
+# then the other one. The hips and whatever is left of the legs scrape along behind.
+func crawl() -> void:
+	claw = move_toward(claw, 0, 0.05)
+	var heave := absf(sin(stride))
+	var turn := cos(stride) # which side is pulling
+	body.rotation = body.rotation.lerp(Vector3(-0.98 + heave * 0.2 + claw * 0.3, turn * 0.2, turn * 0.22), 0.3)
+	var flat := body.basis.orthonormalized()
+	body.position = body.position.lerp((Vector3(turn * 0.05, 0.17, 0.4) - flat * Vector3(0, 0.62, 0)) * size, 0.4)
+	var level := flat.inverse()
+	var neck: Node3D = pieces[1].node # glares up at you, jerking about
+	neck.rotation = neck.rotation.lerp(Vector3(1.2 - heave * 0.3, -turn * 0.3 + randfn(0, 0.12), turn * 0.3), 0.3)
+	for i: int in [1, 3]:
+		var step := fposmod(stride / TAU + (0.5 if i == 3 else 0.0), 1.0)
+		var reach: float # how far ahead of the shoulder the hand is
+		var lift := 0.0
+		if step < PULL: # planted
+			reach = lerpf(0.5, -0.28, step / PULL)
+		else: # up, over and down hard
+			var t := (step - PULL) / (1 - PULL)
+			reach = lerpf(-0.28, 0.5, smoothstep(0, 0.8, t))
+			lift = sin(PI * pow(t, 1.6)) * 0.45
+		reach = lerpf(reach, 0.65, claw)
+		lift = lerpf(lift, 0.5, claw)
+		var drop := (body.transform * limbs[i].position).y / size - 0.07
+		var aside := sqrt(maxf(0.49 - reach * reach - drop * drop, 0.004))
+		var way := Basis.looking_at(Vector3(-aside if i == 1 else aside, lift - drop, -reach))
+		limbs[i].quaternion = limbs[i].quaternion.slerp((level * way).get_rotation_quaternion(), 0.5)
+	for i: int in [0, 2]: # dead weight, trailing from side to side
+		var way := Vector3((-0.15 if i == 0 else 0.15) - turn * 0.2, -0.05, 1).normalized()
+		limbs[i].quaternion = limbs[i].quaternion.slerp((level * Basis(Quaternion(Vector3.DOWN, way))).get_rotation_quaternion(), 0.25)
+
+# Lurches forward with each pull and nearly stops in between.
+func lurch() -> float:
+	return 0.3 + 1.4 * sin(stride) * sin(stride)
 
 func is_head(at: Vector3) -> bool:
 	return not crawling and at.y - global_position.y > HEAD_Y * size
@@ -210,8 +243,8 @@ func _physics_process(delta: float) -> void:
 		rotation.y = lerp_angle(rotation.y, atan2(-to.x, -to.z), 10 * delta)
 	groan -= delta
 	if groan <= 0:
-		groan = randf_range(5, 12)
-		arena.play("groan", position)
+		groan = randf_range(3.5, 9)
+		arena.play("groan", position, randf_range(0.78, 1.0))
 	if rising > 0:
 		rising -= delta
 		position.y = ground - DEPTH * size * maxf(rising, 0) / RISE
@@ -225,6 +258,11 @@ func _physics_process(delta: float) -> void:
 		sees = arena.ray(position + Vector3.UP * 1.5, target + Vector3.UP * 1.4, Arena.WORLD).is_empty()
 		if randf() < 0.1:
 			strafe = -strafe
+
+	if sees and not screamed and dist < 12: # it has seen you
+		screamed = true
+		if kind == "runner" or randf() < 0.25:
+			arena.play("scream", position, 0.85 if crawling else 1.0)
 
 	# One stuck zombie would keep the next floor from ever appearing.
 	unseen = 0.0 if sees else unseen + delta
@@ -257,7 +295,7 @@ func _physics_process(delta: float) -> void:
 		away.y = 0
 		if other != self and away.length() < 1.2:
 			dir += away.normalized() * (1.2 - away.length())
-	var pace := speed * (0.4 if slow > 0 else 1.0) * (0.5 if crawling else 1.0)
+	var pace := speed * (0.4 if slow > 0 else 1.0) * (0.55 * lurch() if crawling else 1.0)
 	if kind == "boss":
 		pace *= rush(delta, dist)
 	var want := dir * pace
@@ -283,6 +321,7 @@ func _physics_process(delta: float) -> void:
 			spit()
 	elif kind != "spitter" and sees and dist < MELEE_RANGE * size and absf(to.y) < 2 and attack <= 0:
 		attack = 0.8
+		claw = 1.0
 		arena.play("snarl", position)
 		arena.player.hurt(maxi(damage * (1 - 0.3 * int(is_lost(3)) - 0.3 * int(is_lost(5))), 1), position)
 
@@ -349,7 +388,7 @@ func hurt(amount: int, head := false) -> void:
 func die() -> void:
 	health = 0
 	arena.spray(middle(), away(), 1.2)
-	arena.play("kill", position)
+	arena.play("kill", position, randf_range(0.8, 1.05))
 	remove_from_group("enemies")
 	collision_layer = 0
 	held = 0
@@ -562,8 +601,8 @@ func slice(plane: Plane, way: Vector3) -> void:
 		else:
 			b.linear_velocity -= plane.normal * 1.2
 	arena.spray(pieces[0].mesh.global_position, (way + Vector3.UP * 0.3).normalized(), 2.5)
-	arena.play("rip", position)
-	arena.play("chest", position)
+	arena.play("slice", position)
+	arena.play("crack", position)
 
 # Takes off what's over the plane. Returns whether there was anything.
 func cut_limb(i: int, plane: Plane, way: Vector3) -> bool:
@@ -583,6 +622,7 @@ func bleed_from_cut(piece: Dictionary) -> void:
 
 # A slash it survives: deep wounds along the blade, and perhaps an arm or a leg.
 func gash(plane: Plane, way: Vector3) -> void:
+	arena.play("slice", position, 0.9)
 	var from: Vector3 = arena.player.camera.global_position
 	for k: float in [-0.25, 0.0, 0.25]:
 		var hit := struck(from, (plane.project(pieces[0].mesh.global_position) + way * k * size - from).normalized())
@@ -701,13 +741,13 @@ func remove_piece(piece: Dictionary) -> void:
 		piece.erase("part")
 		piece.erase("link")
 
-# Crawlers lie flat.
+# Crawlers are low and long.
 func set_hull() -> void:
 	if crawling:
-		hull.shape.radius = 0.35 * size
+		hull.shape.radius = 0.48 * size # their heads are up
 		hull.shape.height = 1.7 * size
 		hull.rotation.x = PI / 2
-		hull.position.y = 0.36 * size
+		hull.position.y = 0.49 * size
 
 # --- What special guns do to it ---
 
@@ -882,8 +922,8 @@ func stand() -> void:
 	if not floor_hit:
 		return
 	position = floor_hit.position
-	body.rotation = Vector3(-1.42, 0, 0) if crawling else Vector3.ZERO
-	body.position = Vector3(0, 0.22, 0.85) if crawling else Vector3.ZERO
+	body.rotation = Vector3(-0.98, 0, 0) if crawling else Vector3.ZERO
+	body.position = (Vector3(0, 0.17, 0.4) - body.basis.orthonormalized() * Vector3(0, 0.62, 0)) * size if crawling else Vector3.ZERO
 	set_hull()
 	gather() # after moving, so the parts stay where they lie
 	velocity = Vector3.ZERO
