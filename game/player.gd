@@ -32,6 +32,8 @@ const SLASH_TIMES := [0.07, 0.15, 0.24, 0.32, 0.6] # wound up, in front, followe
 const CUT_TIME := 0.1 # when the blade is in front of you
 const COMBO := 1.1 # seconds before the slashes start over
 const KICK := {pistol = 0.8, sawed_off = 2.6, smg = 0.42, revolver = 2.0, rifle = 0.6, nail_gun = 0.55, minigun = 0.3, tesla = 1.5, gravity = 1.4, freeze = 0.05} # how hard each gun jumps
+const FOV := 80.0
+const AIM_TIME := 0.16 # seconds to bring the sights up
 const DRAW := 0.32 # seconds to bring a weapon up
 const BASH := {damage = 60, reach = 2.4, delay = 0.5} # for when you're out of ammo
 
@@ -78,6 +80,7 @@ var turned := Vector2.ZERO # how far the mouse moved since the last step
 var speed_was := Vector3.ZERO
 var drawn := 0.0 # seconds since this weapon came out
 var breath := 0.0
+var aim := 0.0 # 0 from the hip, 1 looking down the sights
 var gun := Node3D.new()
 var flash := OmniLight3D.new()
 var flash_mesh := Arena.mesh_box(Vector3(0.09, 0.09, 0.09), Arena.glow(Color("ffd070"), 6))
@@ -103,7 +106,7 @@ func _init() -> void:
 		var e := InputEventKey.new()
 		e.physical_keycode = KEYS[a]
 		bind(a, e)
-	for a: Array in [["shoot", MOUSE_BUTTON_LEFT], ["swap", MOUSE_BUTTON_WHEEL_UP], ["swap", MOUSE_BUTTON_WHEEL_DOWN]]:
+	for a: Array in [["shoot", MOUSE_BUTTON_LEFT], ["aim", MOUSE_BUTTON_RIGHT], ["swap", MOUSE_BUTTON_WHEEL_UP], ["swap", MOUSE_BUTTON_WHEEL_DOWN]]:
 		var e := InputEventMouseButton.new()
 		e.button_index = a[1]
 		bind(a[0], e)
@@ -125,7 +128,7 @@ func _ready() -> void:
 	add_child(shape)
 	head.position.y = EYES
 	add_child(head)
-	camera.fov = 80
+	camera.fov = FOV
 	camera.near = 0.03
 	head.add_child(camera)
 	gun.position = GUN_POS
@@ -139,7 +142,7 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and arena.playing and not arena.over:
-		var turn: Vector2 = event.screen_relative * SENSITIVITY * arena.hud.sensitivity.value
+		var turn: Vector2 = event.screen_relative * SENSITIVITY * arena.hud.sensitivity.value * zoom() # slower the further you zoom
 		turned += turn
 		rotate_y(-turn.x)
 		camera.rotation.x = clampf(camera.rotation.x - turn.y, -1.5, 1.5)
@@ -159,6 +162,7 @@ func _physics_process(delta: float) -> void:
 		update_gun(delta)
 		if held_for > 0:
 			speed *= weapon().stats.get("walk", 1.0)
+		speed *= 1 - aim * 0.4
 	var want := basis * Vector3(move.x, 0, move.y) * speed
 	var flat := Vector3(velocity.x, 0, velocity.z).move_toward(want, (ACCEL if is_on_floor() else AIR_ACCEL) * delta)
 	velocity = Vector3(flat.x, velocity.y - GRAVITY * delta, flat.z)
@@ -170,6 +174,7 @@ func _physics_process(delta: float) -> void:
 		neck.speed.x -= 1.1 * hard
 		arms.speed.y -= 2.4 * hard
 		wrist.speed += Vector3(-3.2, randf_range(-0.8, 0.8), randf_range(-1.2, 1.2)) * hard
+	take_aim(delta)
 	move_head(delta, flat.length() / SPEED)
 	move_weapon(delta)
 	flash_mesh.position.z = weapon().stats.muzzle + hands[hand].position.z
@@ -177,6 +182,21 @@ func _physics_process(delta: float) -> void:
 	shake = move_toward(shake, 0, delta * 3.5)
 	camera.h_offset = randf_range(-1, 1) * shake * shake * 0.07
 	camera.v_offset = randf_range(-1, 1) * shake * shake * 0.07
+
+# Which sight you're looking through, or "" for a weapon without one.
+func optic() -> String:
+	return hands[0].get_meta("optic", "") if hands else ""
+
+# How much smaller the view is than from the hip.
+func zoom() -> float:
+	return tan(deg_to_rad(camera.fov) / 2) / tan(deg_to_rad(FOV) / 2)
+
+func take_aim(delta: float) -> void:
+	var mode: String = weapon().stats.get("mode", "")
+	var wants: bool = Input.is_action_pressed("aim") and not arena.over and reloading <= 0 and drawn > DRAW * 0.7 and swing < 0.3 and mode != "swing"
+	aim = move_toward(aim, float(wants), delta / AIM_TIME)
+	var to: float = Guns.SIGHTS[optic()].fov if optic() else 66.0 # a pair of pistols only pulls in close
+	camera.fov = lerpf(FOV, to, smoothstep(0, 1, aim))
 
 # Steps, leaning, landing and breathing. Small on purpose: you should feel it, not see it.
 func move_head(delta: float, run: float) -> void:
@@ -212,7 +232,7 @@ func move_weapon(delta: float) -> void:
 	drawn += delta
 	for i in hands.size():
 		recoil[i] = move_toward(recoil[i], 0, delta * 8)
-		hands[i].position.z = recoil[i] * 0.05 / gun.scale.z
+		hands[i].position.z = recoil[i] * 0.05 / 0.65
 		hands[i].rotation.x = recoil[i] * 0.06
 	swing = move_toward(swing, 0, delta * 3)
 	var dip := sin(clampf(reloading / reload_time, 0, 1) * PI)
@@ -220,8 +240,21 @@ func move_weapon(delta: float) -> void:
 	var out := pow(1 - clampf(drawn / DRAW, 0, 1), 2) # still coming up from the hip
 	var stride := Vector3(cos(bob) * 0.016, -absf(cos(bob)) * 0.014, sin(bob * 2) * 0.004) * pace + Vector3(0, sin(breath - 0.6) * 0.0035, 0)
 	var sway := Vector3(sin(bob * 2) * 0.012, cos(bob) * 0.02, cos(bob) * 0.03) * pace
-	gun.position = GUN_POS + stride + arms.at + shove.at + Vector3(-arc * 0.25, -dip * 0.15 - out * 0.34, -arc * 0.15)
-	gun.rotation = wrist.at + sway + kick.at + Vector3(-dip * 0.7 - out * 0.9, arc * 1.2 + out * 0.3, out * 0.4)
+	var hip := Transform3D(Basis.from_euler(wrist.at + sway + kick.at + Vector3(-dip * 0.7 - out * 0.9, arc * 1.2 + out * 0.3, out * 0.4)),
+		GUN_POS + stride + arms.at + shove.at + Vector3(-arc * 0.25, -dip * 0.15 - out * 0.34, -arc * 0.15))
+	var t := smoothstep(0, 1, aim)
+	if optic(): # the sight goes where you look, with a little of all that movement left
+		var sight: Vector3 = hands[0].get_meta("sight") * 0.65
+		var up := Transform3D(Basis.from_euler((wrist.at * 0.12 + sway * 0.1 + kick.at * Vector3(0.35, 0.3, 0.6))),
+			(stride + arms.at) * 0.12 + shove.at * 0.7 - Vector3(0, 0, Guns.SIGHTS[optic()].eye))
+		up.origin -= up.basis * sight
+		hip = hip.interpolate_with(up, t)
+		hip.origin.y -= sin(t * PI) * 0.02
+	else:
+		hip.origin += Vector3(-0.06 if hands.size() == 1 else 0.0, 0.035, 0.05) * t
+	# Zooming in would make the gun bigger too; this cancels that.
+	var small := Vector3(zoom(), zoom(), 1)
+	gun.transform = Transform3D(Basis.from_scale(small) * hip.basis.scaled_local(Vector3.ONE * 0.65), hip.origin * small)
 	camera.rotation.z = move_toward(camera.rotation.z, 0, delta * 0.6)
 	if weapon().stats.get("mode") == "swing":
 		hold_scythe(delta)
@@ -306,6 +339,7 @@ func equip(to: int) -> void:
 	held_for = 0
 	cooldown = 0.25
 	drawn = 0
+	aim = 0
 	draw_gun()
 
 func draw_gun() -> void:
@@ -317,7 +351,7 @@ func draw_gun() -> void:
 	hand = 0
 	for i in 2 if g.stats.has("dual") else 1:
 		hands.append(Guns.model(g.id, g.level))
-		hands[i].position.x = -2 * i * GUN_POS.x / gun.scale.x
+		hands[i].position.x = -2 * i * GUN_POS.x / 0.65
 		gun.add_child(hands[i])
 	flash_mesh.position = Vector3(0, 0.02, g.stats.muzzle)
 	flash.light_color = Color(g.stats.glow).lerp(Color("ffc060"), 0.5)
@@ -449,7 +483,7 @@ func bullets(s: Dictionary) -> void:
 	var struck := {} # zombie: how many pellets
 	var headshot := false
 	for i: int in s.get("pellets", 1):
-		var off: float = s.get("spread", 0.0)
+		var off: float = s.get("spread", 0.0) * (1 - aim * 0.65)
 		var dir := (-camera.global_basis.z + camera.global_basis.x * randf_range(-off, off) + camera.global_basis.y * randf_range(-off, off)).normalized()
 		var shot := trace(dir, s.get("pierce", 0))
 		for hit: Dictionary in shot.hits:

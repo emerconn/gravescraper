@@ -11,6 +11,9 @@ extends RefCounted
 
 const Arena := preload("res://game/arena.gd")
 const MAX_LEVEL := 2
+# What you look through once a gun is Pack-a-Punched. fov: how far it zooms. eye: how close you hold it.
+const OPTICS := {smg = "holo", rifle = "acog", revolver = "acog", nail_gun = "dot", tesla = "holo", freeze = "dot"}
+const SIGHTS := {iron = {fov = 60.0, eye = 0.3}, dot = {fov = 54.0, eye = 0.2}, holo = {fov = 52.0, eye = 0.19}, acog = {fov = 27.0, eye = 0.105}}
 const LEVEL_COLORS := ["", "c04dff", "ff4d2e"]
 
 const ALL := {
@@ -132,4 +135,67 @@ static func model(id: String, level := 0) -> Node3D:
 		var m := Arena.mesh_box(part[1], mats[part[0]], part[2])
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(m)
+	if stats.get("mode") != "swing" and not stats.has("dual"):
+		add_sight(root, stats, OPTICS.get(id, "iron") if level else "iron", mats)
 	return root
+
+# How high the gun is at some point along it.
+static func top_at(stats: Dictionary, z: float) -> float:
+	var top := -1.0
+	for part: Array in stats.parts:
+		if absf(part[2].z - z) <= part[1].z / 2 + 0.01 and absf(part[2].x) < 0.05:
+			top = maxf(top, part[2].y + part[1].y / 2)
+	return top
+
+# Leaves "sight" on the model: the point you look through, and "optic": what kind it is.
+static func add_sight(root: Node3D, stats: Dictionary, kind: String, mats: Dictionary) -> void:
+	var add := func(size: Vector3, at: Vector3, mat: Material) -> void:
+		var m := Arena.mesh_box(size, mat, at)
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(m)
+	var front: float = stats.muzzle + 0.03
+	var back := 0.02
+	var line := -1.0
+	for i in 12: # clear of everything between the sights
+		line = maxf(line, top_at(stats, lerpf(front, back, i / 11.0)))
+	var deck := maxf(top_at(stats, back), 0)
+	var black := Arena.matte(Color("14161a"))
+	if kind == "iron":
+		line += 0.022
+		var foot := maxf(top_at(stats, front), -0.02)
+		add.call(Vector3(0.007, line - foot + 0.004, 0.012), Vector3(0, (line + foot) / 2 + 0.002, front), black)
+		add.call(Vector3(0.005, 0.005, 0.013), Vector3(0, line + 0.002, front), mats.g) # a dot of light on the post
+		for side: float in [-1, 1]:
+			add.call(Vector3(0.013, line - deck + 0.008, 0.014), Vector3(side * 0.0165, (line + deck) / 2 + 0.002, back), black)
+		add.call(Vector3(0.046, maxf(line - deck - 0.012, 0.004), 0.014), Vector3(0, (line - 0.012 + deck) / 2, back), black)
+	else:
+		var half: float = {dot = 0.034, holo = 0.042, acog = 0.05}[kind]
+		var long: float = {dot = 0.03, holo = 0.07, acog = 0.075}[kind]
+		var rim := 0.01 if kind == "acog" else 0.007
+		back = -0.06
+		line = maxf(line, deck) + half + 0.02
+		add.call(Vector3(0.036, line - half - deck, minf(long, 0.09)), Vector3(0, (line - half + deck) / 2, back), black)
+		for side: float in [-1, 1]:
+			add.call(Vector3(rim, half * 2, long), Vector3(side * (half + rim / 2), line, back), black)
+			add.call(Vector3(half * 2 + rim * 2, rim, long), Vector3(0, line + side * (half + rim / 2), back), black)
+			if kind == "acog": # corners, so it looks round
+				for up: float in [-1, 1]:
+					add.call(Vector3(half * 0.3, half * 0.3, long), Vector3(side * half * 0.86, line + up * half * 0.86, back), black)
+		if kind == "acog":
+			add.call(Vector3(0.022, 0.03, 0.03), Vector3(0, line + half + rim + 0.012, back), black)
+			add.call(Vector3(0.012, 0.004, 0.12), Vector3(0, line + half + rim + 0.002, back - 0.01), mats.g)
+		elif kind == "holo":
+			add.call(Vector3(0.05, 0.022, 0.1), Vector3(0, line - half - 0.012, back + 0.01), black)
+		if kind != "acog":
+			add.call(Vector3(half * 2, half * 2, 0.001), Vector3(0, line, back - long / 2 + 0.002), glass())
+	root.set_meta("sight", Vector3(0, line, back))
+	root.set_meta("optic", kind)
+
+static var pane: StandardMaterial3D
+static func glass() -> StandardMaterial3D:
+	if not pane:
+		pane = StandardMaterial3D.new()
+		pane.albedo_color = Color(0.45, 0.75, 0.85, 0.1)
+		pane.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		pane.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	return pane

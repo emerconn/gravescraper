@@ -341,6 +341,22 @@ func guns() -> void:
 		await frames(20)
 	check(kicked == [[false, true], [true, false]], "of two pistols only the one that fires kicks (%s)" % [kicked])
 
+	# Down the sights: right in the middle, and back again.
+	for id: String in a.Guns.ALL:
+		for level in 2:
+			p.guns.assign([a.Guns.make(id, level)])
+			p.equip(0)
+			if not p.optic():
+				continue
+			await frames(40)
+			Input.action_press("aim")
+			await frames(40)
+			var seen: Vector3 = p.camera.to_local(p.hands[0].to_global(p.hands[0].get_meta("sight")))
+			check(p.aim == 1 and Vector2(seen.x, seen.y).length() < 0.004 and seen.z < -0.05, "%s %d looks through its %s (%.4f off)" % [id, level, p.optic(), Vector2(seen.x, seen.y).length()])
+			Input.action_release("aim")
+			await frames(20)
+			check(p.aim == 0 and absf(p.camera.fov - p.FOV) < 0.01, "and lowers it")
+
 	# Trails stay on the barrel while you move.
 	clear(a)
 	p.guns.assign([a.Guns.make("rifle")])

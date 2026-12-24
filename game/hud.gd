@@ -13,7 +13,7 @@ const INK := Color(0.035, 0.04, 0.04, 0.82)
 const STONE := Color("4b5350")
 const SIZES := [14, 17, 20, 24, 30, 38, 48, 64, 84] # text only comes in these, so warm_up can prepare them
 const TITLE := "GRAVESCRAPER"
-const KEYS := [["WASD", "move"], ["MOUSE", "aim"], ["CLICK", "shoot"], ["SPACE", "jump"], ["R", "reload"], ["Q", "swap guns"], ["E", "buy"], ["`", "console"]]
+const KEYS := [["WASD", "move"], ["MOUSE", "aim"], ["CLICK", "shoot"], ["RIGHT", "aim down sights"], ["SPACE", "jump"], ["R", "reload"], ["Q", "swap guns"], ["E", "buy"], ["`", "console"]]
 const CRACKS := [ # on the gravestone, from -1 to 1 across and 0 to 1 down; one more for each quarter of health lost
 	[[Vector2(0.9, 0.3), Vector2(0.55, 0.38), Vector2(0.62, 0.52), Vector2(0.3, 0.6)]],
 	[[Vector2(-0.35, 0.02), Vector2(-0.2, 0.2), Vector2(-0.45, 0.33), Vector2(-0.25, 0.5), Vector2(-0.5, 0.68)], [Vector2(-0.45, 0.33), Vector2(-0.95, 0.42)]],
@@ -470,16 +470,38 @@ func paint_cross() -> void:
 	var s: Dictionary = p.weapon().stats
 	var at := ink.size / 2
 	var kick: float = maxf(p.recoil[0], p.recoil[1])
+	if p.aim > 0.75:
+		paint_reticle(at, p.optic())
 	var gap: float = 5 + s.get("spread", 0.0) * 260 + kick * 9 + Vector2(p.velocity.x, p.velocity.z).length() * 0.45
+	var shown: float = 1 - clampf(p.aim * 2, 0, 1) if p.optic() else 1.0
+	gap *= 1 - p.aim * 0.4
 	for way: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
-		ink.draw_line(at + way * (gap - 1), at + way * (gap + 10), Color(0, 0, 0, 0.6), 4)
-		ink.draw_line(at + way * gap, at + way * (gap + 9), BONE, 2)
-	ink.draw_circle(at, 1.6, BONE)
+		ink.draw_line(at + way * (gap - 1), at + way * (gap + 10), Color(0, 0, 0, 0.6 * shown), 4)
+		ink.draw_line(at + way * gap, at + way * (gap + 9), Color(BONE, shown), 2)
+	ink.draw_circle(at, 1.6, Color(BONE, shown))
 	if marker > 0:
 		var color := Color("ff3222") if marker_head else BONE
 		var far := 9 + (1 - marker) * (12 if marker_head else 7)
 		for way: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
 			ink.draw_line(at + way * far, at + way * (far + (11 if marker_head else 7)), Color(color, marker), 4 if marker_head else 3)
+
+# What glows in the glass of an optic. It sits exactly where shots go, however the gun sways, like a real one.
+func paint_reticle(at: Vector2, kind: String) -> void:
+	var red := Color("ff2a1c")
+	match kind:
+		"dot":
+			ink.draw_circle(at, 7, Color(red, 0.25))
+			ink.draw_circle(at, 3.2, red)
+		"holo":
+			ink.draw_arc(at, 21, 0, TAU, 40, Color(red, 0.9), 2.2, true)
+			for way: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+				ink.draw_line(at + way * 21, at + way * 28, red, 2.5)
+			ink.draw_circle(at, 2.2, red)
+		"acog":
+			ink.draw_polyline([at + Vector2(-13, 15), at, at + Vector2(13, 15)], red, 4, true)
+			for i in 3: # for further away
+				ink.draw_line(at + Vector2(-9 + i * 2, 32 + i * 15), at + Vector2(9 - i * 2, 32 + i * 15), Color(0.05, 0.05, 0.05, 0.9), 2)
+			ink.draw_line(at + Vector2(0, 18), at + Vector2(0, 74), Color(0.05, 0.05, 0.05, 0.9), 2)
 
 # A coffin, seen from the side, that empties.
 func paint_boss() -> void:

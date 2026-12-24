@@ -171,6 +171,7 @@ func warm_up() -> void:
 	player.camera.add_child(all)
 	for id: String in Guns.ALL:
 		all.add_child(Guns.model(id))
+		all.add_child(Guns.model(id, 1))
 	for kind: String in Enemy.KINDS:
 		var e := Enemy.new()
 		e.arena = self

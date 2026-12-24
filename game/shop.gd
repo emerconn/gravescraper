@@ -55,9 +55,10 @@ func show_gun(id: String) -> void:
 	if id == "":
 		return
 	shown = Guns.model(id)
-	var size := AABB(Guns.ALL[id].parts[0][2], Vector3.ZERO)
-	for part: Array in Guns.ALL[id].parts:
-		size = size.merge(AABB(part[2] - part[1] / 2, part[1]))
+	var size := AABB()
+	for m: MeshInstance3D in shown.find_children("*", "MeshInstance3D", true, false):
+		var at: AABB = m.transform * m.get_aabb()
+		size = size.merge(at) if size else at
 	var big := minf(1.8, 1.5 / size.size.z) # fits between the lights
 	shown.basis = Basis(Vector3.UP, PI / 2).scaled(Vector3.ONE * big)
 	# In the middle of the wall, not hung by its grip, and just clear of it.
