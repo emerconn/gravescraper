@@ -44,7 +44,7 @@ const WIND_UP := 0.24 # seconds a zombie draws back before it strikes
 const STRIKE := 0.7 # the whole blow
 const DEATHS := {knees = 0.75, back = 0.55, spin = 0.45, headless = 1.3} # how long each lasts before it drops
 const TOPPLE := 1.25 # seconds from losing a leg to crawling
-const PULL := 0.6 # share of a crawler's stroke that the hand is on the ground
+const PULL := 0.54 # share of a crawler's stroke that the hand is on the ground
 const CLING := 0.25 # a body shot that would kill has this chance to take the legs instead
 const LOST := 20.0 # seconds without seeing the player before it tries another grave
 
@@ -209,18 +209,18 @@ func reach(i: int, to: Vector3, bend: Vector3, speed_of := 0.4) -> void:
 	var c := clampf((upper * upper + far * far - lower * lower) / (2 * upper * far), -1, 1)
 	var first := way * c + out * sqrt(1 - c * c)
 	var second := (way * far - first * upper).normalized()
+	var node: Node3D = pieces[i].node
 	var axis := way.cross(out)
-	if axis.x < 0:
+	if axis.dot((home.basis * node.basis).x) < 0: # whichever way it's turned already, or the arm flips over
 		axis = -axis
 	var one := Basis(axis, -first, axis.cross(-first))
 	var two := Basis(axis, -second, axis.cross(-second))
-	var node: Node3D = pieces[i].node
 	node.quaternion = node.quaternion.slerp((home.basis.orthonormalized().inverse() * one).get_rotation_quaternion(), speed_of)
 	node = pieces[i + LOWER].node
 	node.quaternion = node.quaternion.slerp((one.inverse() * two).get_rotation_quaternion(), speed_of)
 
 func shamble(moved: float) -> void:
-	var ahead := moved * (TAU / 1.3 if crawling else 3.4 if kind != "runner" else 2.6) / size # crawlers get 1.3 m out of two pulls
+	var ahead := moved * (TAU / 1.75 if crawling else 3.4 if kind != "runner" else 2.6) / size # crawlers get 1.75 m out of two pulls
 	if sin(stride) * sin(stride + ahead) < 0 and rising <= 0 and position.distance_to(arena.player.position) < 14:
 		arena.play("shuffle", position)
 	stride += ahead
@@ -347,16 +347,16 @@ func crawl() -> void:
 		var ahead: float # how far in front of the shoulder the hand is
 		var lift := 0.0
 		if step < PULL: # planted
-			ahead = lerpf(0.52, -0.2, step / PULL)
-		else: # up, over and down hard
+			ahead = lerpf(0.55, -0.24, step / PULL)
+		else: # lifts off, swings round and settles; no snatching at either end
 			var t := (step - PULL) / (1 - PULL)
-			ahead = lerpf(-0.2, 0.52, smoothstep(0, 0.8, t))
-			lift = sin(PI * pow(t, 1.6)) * 0.4
+			ahead = lerpf(-0.24, 0.55, smoothstep(0, 1, t))
+			lift = pow(sin(PI * t), 2) * 0.3
 		if blow == 2 or blow == k:
 			ahead = lerpf(ahead, 0.7, rear)
 			lift = lerpf(lift, 0.75, rear)
 		var shoulder: Vector3 = in_body(pieces[i].home) * pieces[i].node.position
-		reach(i, Vector3(shoulder.x + side * 0.12, 0.03 + lift, shoulder.z - ahead), Vector3(side, 0.7, 0.5), 0.5)
+		reach(i, Vector3(shoulder.x + side * 0.12, 0.03 + lift, shoulder.z - ahead), Vector3(side, 0.7, 0.5), 0.28)
 	for k in 2: # dead weight, trailing from side to side
 		var side := 1.0 if k else -1.0
 		turn(2 + k * 2, -0.25 + sway * side * 0.12, 0, side * 0.12 - sway * 0.2, 0.15)
@@ -412,7 +412,7 @@ func climb(delta: float) -> void:
 
 # Lurches forward with each pull and nearly stops in between.
 func lurch() -> float:
-	return 0.3 + 1.4 * sin(stride) * sin(stride)
+	return 0.6 + 0.8 * sin(stride) * sin(stride)
 
 func is_head(at: Vector3) -> bool:
 	return not crawling and at.y - global_position.y > HEAD_Y * size

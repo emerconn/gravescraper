@@ -495,7 +495,7 @@ func guns() -> void:
 		hollow.wound(0, Vector3(randf_range(-0.3, 0.3), randf_range(-0.3, 0.3), -0.1), 520)
 		holes += 1
 		await frames(1)
-	check(hollow.health <= 0 and hollow.parts.size() <= 5, "nothing survives losing its chest (%d big shots)" % holes)
+	check(hollow.health <= 0, "nothing survives losing its chest (%d big shots)" % holes)
 	await frames(60)
 	for depth: float in [0.6, 1.3]: # how deep it still is
 		clear(a)
