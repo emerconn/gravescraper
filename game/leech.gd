@@ -509,13 +509,9 @@ func launch(dir: Vector3, power: float) -> void:
 	leaping = false
 	collision_mask = Arena.WORLD
 
-func throw_to(points: Array, power: int, _solid := true) -> void:
-	if rising > 0 or on:
-		return
-	var time := maxf(position.distance_to(points[0]) / FLUNG, 0.05)
-	launch(Vector3.FORWARD, 0)
-	velocity = (points[0] - position) / time + Vector3.UP * 9 * time
-	impact = power
+func throw_to(points: Array, power: int, solid := true) -> void:
+	if rising <= 0 and not on:
+		super(points, power, solid)
 
 func stagger(way: Vector3, power: float) -> void:
 	if not leaping:

@@ -1602,8 +1602,8 @@ func crater(at: Vector3, normal: Vector3, way: Vector3, solid: bool) -> void:
 		dust.direction = side.rotated(normal, i * TAU / 8) + normal * 0.22 if i else normal
 		dust.spread = 14 if i else 40
 		dust.slowest = 5
-		dust.fastest = 17 if i else 10
-		dust.damping = 5
+		dust.fastest = 17 if i else 14
+		dust.damping = 34 # it stops well before your face
 		dust.gravity = 0.6
 		dust.smallest = 0.3
 		dust.shrinks = true

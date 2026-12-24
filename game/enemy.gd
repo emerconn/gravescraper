@@ -1640,6 +1640,12 @@ func launch(dir: Vector3, power: float) -> void:
 func throw_to(points: Array, power: int, solid := true) -> void:
 	unearth()
 	limp()
+	if not parts: # a parasite or a crow, all in one piece
+		var time := maxf(position.distance_to(points[0]) / FLUNG, 0.05)
+		launch(Vector3.FORWARD, 0)
+		velocity = (points[0] - position) / time + Vector3.UP * 9 * time # makes up for falling
+		impact = power
+		return
 	held = 0
 	resting = 0
 	thrown = health > 0

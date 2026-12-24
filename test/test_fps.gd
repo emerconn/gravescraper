@@ -287,7 +287,7 @@ func hurl_at(a, p, many: int, level: int, at: Vector3, sights := false, from := 
 			elif e.impact:
 				flying[e] = true
 		await physics_frame
-	return {got = got, sunk = sunk, off = held.map(func(e) -> float: return -1.0 if not is_instance_valid(e) else off.get(e, 99.0))}
+	return {got = got, sunk = sunk, off = held.map(func(e) -> float: return off.get(e, 99.0 if is_instance_valid(e) else -1.0))}
 
 # The gravity gun throws them exactly where you aim.
 func throws(a, p) -> void:
@@ -345,6 +345,22 @@ func throws(a, p) -> void:
 	pulp.throw_to([Vector3(18, 0.3, 10)], 250)
 	await frames(30)
 	check(is_instance_valid(pulp) and pulp.burst, "an ordinary one bursts")
+	for kind: String in ["leech", "crow"]:
+		stand_at(a, p, Vector3(18, 0, 3))
+		var small = a.Leech.new() if kind == "leech" else a.make_enemy(kind)
+		small.arena = a
+		a.game.add_child(small)
+		a.alive += 1
+		small.rising = 0
+		small.position = Vector3(17, 2, 8)
+		small.health = 100000
+		await frames(3)
+		small.throw_to([Vector3(18, 0.1, 5)], 250)
+		var closest := 9.0
+		for k in 12:
+			await physics_frame
+			closest = minf(closest, small.position.distance_to(Vector3(18, 0.1, 5)))
+		check(closest < 0.7 and 100000 - small.health >= 250, "a %s flies there too (%.1f m)" % [kind, closest])
 
 # Puts you somewhere with nothing going on.
 func stand_at(a, p, at: Vector3) -> void:
