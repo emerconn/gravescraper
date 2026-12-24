@@ -3,6 +3,7 @@ extends CharacterBody3D
 # Anyone who crawls only crawls: no spitting.
 # Grabbed, thrown and dead ones go limp: their body parts become a ragdoll until they get back up.
 # Shots take chunks out of them (gore.gd). Losing a leg makes them crawl.
+# Hosts carry a parasite (leech.gd), which gets out when they die. Blow them up or shatter them and it dies with them.
 # Bosses are big, charge at you, and shrug off anything that would throw or freeze them.
 
 const Arena := preload("res://game/arena.gd")
@@ -22,6 +23,7 @@ const KINDS := {
 	walker = {health = 80, speed = 1.9, points = 100},
 	runner = {health = 40, speed = 4.0, points = 120},
 	spitter = {health = 60, speed = 1.7, points = 150},
+	host = {health = 110, speed = 1.5, points = 130},
 	boss = {health = 1200, speed = 1.7, points = 1500},
 }
 const HEAD_Y := 1.25
@@ -59,6 +61,8 @@ var health := 0
 var max_health := 0
 var size := 1.0
 var damage := 12
+var points := 100
+var brood: Node3D # what moves about inside a host
 var charge := CHARGE_EVERY
 var slow := 0.0 # seconds left of each of these
 var pinned := 0.0
@@ -129,9 +133,10 @@ var throat := 1.0
 func _ready() -> void:
 	add_to_group("enemies")
 	var stats: Dictionary = KINDS[kind]
-	throat = {"walker": 0.88, "runner": 1.08, "spitter": 1.2, "boss": 0.64}[kind] * randf_range(0.94, 1.06)
+	throat = {"walker": 0.88, "runner": 1.08, "spitter": 1.2, "host": 0.76, "boss": 0.64}[kind] * randf_range(0.94, 1.06)
 	max_health = int(stats.health * toughness(arena.wave))
 	health = max_health
+	points = stats.points
 	damage = mini(12 + arena.wave / 2, 25)
 	if kind == "boss":
 		size = BOSS_SIZE
@@ -166,6 +171,10 @@ func _ready() -> void:
 		part(7 + i * 2, "shin%d" % i, thigh, Vector3(0, -THIGH, 0), Vector3(0, -0.15, -0.064), Vector3(0, 0.15, 0.064), 4, 0.9)
 		var arm := part(3 + i * 2, "arm%d" % i, spine, Vector3(side * wide, 0.42, 0), Vector3(0, -0.14, 0), Vector3(0, 0.14, 0), 3, 1.3)
 		part(8 + i * 2, "hand%d" % i, arm, Vector3(0, -ARM, 0), Vector3(0, -0.19, 0), Vector3(0, 0.19, 0), 3, 1.1)
+
+	if kind == "host":
+		brood = Bodies.brood()
+		pieces[0].mesh.add_child(brood)
 
 # Hangs a piece on a joint. Returns the new joint it turns on.
 func part(i: int, name: String, home: Node3D, at: Vector3, offset: Vector3, hinge: Vector3, mass: float, bend: float) -> Node3D:
@@ -237,6 +246,10 @@ func shamble(moved: float) -> void:
 	stride += ahead
 	flinch = move_toward(flinch, 0, 0.07)
 	jolt = jolt.lerp(Vector3.ZERO, 0.1)
+	if brood: # it turns over in there
+		var turning := pow(maxf(sin(stride * 0.9 + groan), 0), 3)
+		brood.scale = Vector3.ONE * (0.9 + turning * 0.35)
+		brood.rotation = Vector3(sin(stride * 1.7) * 0.25, sin(stride * 1.1) * 0.3, sin(stride * 2.3) * 0.3)
 	if crawling:
 		crawl()
 	else:
@@ -725,6 +738,10 @@ func die() -> void:
 	for b in parts:
 		b.collision_layer = b.collision_layer & ~Arena.ENEMY | Arena.DEAD
 	held = 0
+	if brood:
+		brood.queue_free()
+		if not kick and not shattered and position.y > ground - FALL:
+			arena.hatch(self)
 	add_to_group("bodies")
 	if crawling and arena.has("splash"):
 		arena.blast.call_deferred(position + Vector3.UP * 0.4, 3.4, 90)
@@ -736,7 +753,7 @@ func die() -> void:
 		sink.tween_property(self, "position:y", position.y - DEPTH, 0.6)
 		sink.tween_callback(queue_free)
 	elif not buried and not kick and not parts and not crawling and not shattered and getting_up <= 0 and randf() < 0.75:
-		death = ["knees", "knees", "back", "spin"].pick_random()
+		death = ["knees", "knees", "back", "spin"].pick_random() if kind != "host" else "knees"
 		dying = DEATHS[death]
 	else:
 		limp(not shattered)

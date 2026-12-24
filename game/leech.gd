@@ -1,0 +1,455 @@
+extends "res://game/enemy.gd"
+# The parasite that bursts out of a dead host. It scuttles at you, rears up, leaps for your face and sucks you dry until
+# you rip it off (player.gd, struggle) and throw it. Step aside or dodge and the leap misses.
+# It counts as a zombie, so everything that hurts those hurts this. It has no body parts though, so anything about those does nothing.
+
+const HEALTH := 34
+const HATCH := 0.6 # seconds it squirms inside the body first
+const LEAP := {near = 3.4, wind_up = 0.4, reach = 0.8} # reach: from its middle to your eyes
+const SUCK := {damage = 5, every = 0.7}
+const DAZED := {born = 0.35, missed = 0.7, thrown = 2.2} # seconds on its back
+const LINKS := [0.25, 0.29, 0.31, 0.27, 0.2, 0.12] # how wide each piece of it is, head first
+const LINK := 0.13 # and how long
+
+static var meshes := {} # built once
+
+var host: Node3D # what it's still inside of
+var on := false # your face
+var flying := false
+var leaping := false
+var winding := 0.0 # seconds left before it leaps
+var dazed := 0.0
+var born := false # has landed once
+var bite := 0.0
+var links: Array[Node3D] = []
+var legs: Array[Node3D] = []
+var lunge := 0.0 # how far along its ripple is
+
+func _ready() -> void:
+	add_to_group("enemies")
+	kind = "leech"
+	points = 60
+	crawling = true # it's as low as they are, so blows stamp on it
+	max_health = int(HEALTH * toughness(arena.wave))
+	health = max_health
+	speed = 4.6 + minf(arena.wave * 0.05, 0.8)
+	ground = position.y
+	rising = HATCH
+	collision_layer = 0
+	collision_mask = Arena.WORLD | Arena.FENCE
+	hull.shape = SphereShape3D.new()
+	hull.shape.radius = 0.32 # easier to hit than it looks
+	hull.position.y = 0.32
+	add_child(hull)
+	add_child(body)
+	build()
+	pieces = [{mesh = links[1]}] # where a blade meets it
+
+func build() -> void:
+	if meshes.is_empty():
+		make_meshes()
+	for k in LINKS.size():
+		var link := Node3D.new()
+		link.position = Vector3(0, 0.15, (k - 1.5) * LINK)
+		body.add_child(link)
+		links.append(link)
+		show_mesh(link, "link%d" % k)
+		if k > 0 and k < 5:
+			for side: float in [-1, 1]:
+				var leg := Node3D.new()
+				leg.position = Vector3(side * LINKS[k] * 0.42, 0, 0)
+				leg.rotation.y = PI if side < 0 else 0.0
+				link.add_child(leg)
+				legs.append(leg)
+				show_mesh(leg, "leg")
+
+func show_mesh(at: Node3D, name: String) -> void:
+	var m := MeshInstance3D.new()
+	m.mesh = meshes[name]
+	at.add_child(m)
+
+static func make_meshes() -> void:
+	var wet := func(color: String) -> StandardMaterial3D:
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(color)
+		m.roughness = 0.22
+		m.metallic_specular = 0.8
+		return m
+	var flesh: Material = wet.call("6e2432")
+	var plate: Material = wet.call("2a0c16")
+	var pale: Material = wet.call("a87c6c")
+	var gum: Material = wet.call("8a2838")
+	var tooth := Arena.matte(Color("b9a878"))
+	var old := Arena.matte(Color("7d6a40"))
+	var pit := Arena.matte(Color("120204"))
+	var gullet := Arena.glow(Color("5a0410"), 0.6)
+	var eye := Arena.glow(Color("ffd23a"), 3)
+	for k in LINKS.size():
+		var w: float = LINKS[k]
+		var root := Node3D.new()
+		root.add_child(Arena.mesh_box(Vector3(w, w * 0.62, LINK * 1.15), flesh))
+		root.add_child(Arena.mesh_box(Vector3(w * 0.8, w * 0.2, LINK * 0.95), pale, Vector3(0, -w * 0.3, 0)))
+		root.add_child(Arena.mesh_box(Vector3(w * 0.74, w * 0.24, LINK * 0.8), plate, Vector3(0, w * 0.32, 0.01)))
+		root.add_child(Arena.mesh_box(Vector3(w * 0.16, w * 0.3, LINK * 0.4), tooth, Vector3(0, w * 0.5, 0.02))) # spines
+		if k == 0: # a round mouth: a ragged lip, a pit, and rings of crooked teeth going down it
+			var front := -LINK * 0.575
+			var rng := RandomNumberGenerator.new()
+			rng.seed = 5
+			for i in 14:
+				var a := i * TAU / 14
+				var out := Vector3(cos(a) * 0.118, sin(a) * 0.09, 0)
+				var lip := Arena.mesh_box(Vector3(0.034, 0.05, 0.05) * rng.randf_range(0.85, 1.25), [gum, plate, flesh][i % 3], out + Vector3(0, 0, front - 0.014 - rng.randf() * 0.012))
+				lip.rotation = Vector3(rng.randf_range(-0.3, 0.3), 0, a)
+				root.add_child(lip)
+			for ring in 3:
+				var many: int = [11, 8, 6][ring]
+				for i in many:
+					var a := (i + rng.randf_range(-0.2, 0.2) + ring * 0.5) * TAU / many
+					var long: float = [0.052, 0.038, 0.026][ring] * rng.randf_range(0.7, 1.25)
+					var out: Vector3 = Vector3(cos(a) * 0.1, sin(a) * 0.075, 0) * [0.84, 0.56, 0.3][ring]
+					var fang := Arena.mesh_box(Vector3(long, 0.013, 0.013), [tooth, old][rng.randi() % 2], out + Vector3(0, 0, front - 0.034 + ring * 0.011))
+					fang.rotation = Vector3(0, 0.45, a + rng.randf_range(-0.25, 0.25))
+					root.add_child(fang)
+			root.add_child(Arena.mesh_box(Vector3(0.2, 0.15, 0.02), pit, Vector3(0, 0, front - 0.004)))
+			root.add_child(Arena.mesh_box(Vector3(0.05, 0.04, 0.02), gullet, Vector3(0, 0, front - 0.007)))
+			for side: float in [-1, 1]:
+				for i in 2:
+					root.add_child(Arena.mesh_box(Vector3.ONE * (0.034 - i * 0.01), eye, Vector3(side * (0.07 + i * 0.045), 0.088 - i * 0.02, front + 0.03 + i * 0.03)))
+		keep("link%d" % k, root)
+	var leg := Node3D.new() # pointing to +x
+	var up := Arena.mesh_box(Vector3(0.17, 0.036, 0.04), plate, Vector3(0.075, 0.045, 0))
+	up.rotation.z = 0.55
+	var down := Arena.mesh_box(Vector3(0.24, 0.026, 0.028), flesh, Vector3(0.2, -0.02, 0))
+	down.rotation.z = -1.05
+	var claw := Arena.mesh_box(Vector3(0.07, 0.016, 0.018), tooth, Vector3(0.268, -0.132, 0))
+	claw.rotation.z = -1.3
+	for part: Node3D in [up, down, claw]:
+		leg.add_child(part)
+	keep("leg", leg)
+
+static func keep(name: String, root: Node3D) -> void:
+	meshes[name] = Arena.merge(root).mesh
+	root.free()
+
+func _physics_process(delta: float) -> void:
+	if rising > 0:
+		hatch(delta)
+		return
+	if on:
+		suck(delta)
+		return
+	if position.y < ground - FALL:
+		hurt(health)
+		return
+	stride += delta
+	slow -= delta
+	if held > 0: # by the gravity gun
+		held -= delta
+		velocity = velocity.lerp(((held_at - position) * 5).limit_length(14), 1 - exp(-6 * delta))
+		move_and_slide()
+		body.rotation += Vector3(3, 5, 2) * delta
+		wriggle(30, 1.0)
+		return
+	velocity.y -= 18 * delta
+	var me: Vector3 = arena.player.position
+	var flat := (me - position) * Vector3(1, 0, 1)
+	var dist := flat.length()
+	if flying:
+		var before := velocity
+		move_and_slide()
+		wriggle(34, 1.0)
+		if leaping:
+			var up := clampf(velocity.y * 0.12, -0.7, 0.7)
+			body.rotation = Vector3(lerp_angle(body.rotation.x, up + 0.5, 0.3), 0, 0)
+			if can_latch() and (position + Vector3.UP * 0.2).distance_to(arena.player.camera.global_position) < LEAP.reach:
+				latch()
+				return
+		else:
+			body.rotation += Vector3(11, 2, 7) * delta
+		if is_on_floor() or not leaping and get_slide_collision_count():
+			land(before)
+		return
+	if dazed > 0: # on its back, legs in the air
+		dazed -= delta
+		velocity.x = move_toward(velocity.x, 0, 12 * delta)
+		velocity.z = move_toward(velocity.z, 0, 12 * delta)
+		move_and_slide()
+		var over := PI if dazed > 0.25 else 0.0
+		body.rotation = Vector3(0, body.rotation.y, lerp_angle(body.rotation.z, over, 0.25))
+		body.position.y = lerpf(body.position.y, 0.3 if over else 0.0, 0.25)
+		wriggle(26, 1.4)
+		return
+	body.position.y = lerpf(body.position.y, 0, 0.3)
+	body.rotation = Vector3(body.rotation.x, 0, 0)
+	rotation.y = lerp_angle(rotation.y, atan2(-flat.x, -flat.z), 12 * delta)
+	think -= delta
+	if think <= 0:
+		think = 0.2
+		route = arena.path(position, me)
+		sees = arena.ray(position + Vector3.UP * 0.5, me + Vector3.UP, Arena.WORLD).is_empty()
+	unseen = 0.0 if sees else unseen + delta
+	if unseen > LOST and not arena.over: # or it could hold up the next floor forever
+		unseen = 0
+		position = arena.pick_grave() + Vector3.UP * 0.3
+		arena.dig(position, 0.8)
+		return
+	if winding > 0: # rears up and shows you its teeth
+		winding -= delta
+		velocity = Vector3(0, velocity.y, 0)
+		move_and_slide()
+		body.rotation.x = lerp_angle(body.rotation.x, 0.95, 0.22)
+		wriggle(40, 0.5)
+		if winding <= 0:
+			leap()
+		return
+	body.rotation.x = lerp_angle(body.rotation.x, 0, 0.3)
+	var way := flat
+	if not sees and route.size() > 2:
+		way = arena.cell_center(route[1].x, route[1].y) - position
+		way.y = 0
+		if way.length() < 0.5:
+			route.remove_at(0)
+	way = way.normalized()
+	var taken: bool = is_instance_valid(arena.player.leech)
+	if arena.over or taken and dist < 2.5: # waits its turn
+		way = Vector3.ZERO
+	elif dist > 3.5: # never quite straight at you
+		way = way.rotated(Vector3.UP, sin(stride * 2.6 + orbit_speed) * 0.55)
+	var pace := speed * (0.4 if slow > 0 else 1.0) * (0.25 if fmod(stride + orbit_speed, 1.5) > 1.25 else 1.15) # in bursts
+	velocity.x = move_toward(velocity.x, way.x * pace, 40 * delta)
+	velocity.z = move_toward(velocity.z, way.z * pace, 40 * delta)
+	move_and_slide()
+	var moving := Vector2(velocity.x, velocity.z).length()
+	wriggle(8 + moving * 6, 0.35 + moving * 0.14)
+	groan -= delta
+	if groan <= 0 and moving > 1:
+		groan = randf_range(0.16, 0.3)
+		arena.play("shuffle", position, randf_range(1.7, 2.2))
+	attack -= delta
+	if sees and dist < LEAP.near and attack <= 0 and not taken and not arena.over and is_on_floor():
+		winding = LEAP.wind_up
+		arena.play("snarl", position, 1.9)
+
+func can_latch() -> bool:
+	var p = arena.player
+	return not arena.over and not is_instance_valid(p.leech) and p.dodged > p.DODGE.safe
+
+# A little ahead of where you're going, so it takes a real change of direction to make it miss.
+func leap() -> void:
+	var p = arena.player
+	var to: Vector3 = p.camera.global_position - Vector3.UP * 0.25 - position
+	var time := clampf(Vector2(to.x, to.z).length() / 8, 0.3, 0.5)
+	to += Vector3(p.velocity.x, 0, p.velocity.z) * time * 0.7
+	velocity = Vector3(to.x, to.y + 9 * time * time, to.z) / time
+	flying = true
+	leaping = true
+	arena.play("scream", position, 1.8, -4)
+
+func land(before: Vector3) -> void:
+	dazed = DAZED.missed if leaping else DAZED.thrown if born else DAZED.born
+	born = true
+	attack = dazed + 0.4
+	flying = false
+	leaping = false
+	collision_mask = Arena.WORLD | Arena.FENCE
+	velocity *= 0.4
+	arena.play("plop", position, 0.9)
+	if before.length() > 9:
+		arena.spray(position + Vector3.UP * 0.2, Vector3.UP, 0.7)
+	if impact:
+		var landed := impact
+		impact = 0
+		hurt(landed)
+
+# --- Inside and out ---
+
+# It thrashes about in the chest, and then it's through.
+func hatch(delta: float) -> void:
+	hide()
+	rising -= delta
+	if is_instance_valid(host) and not host.pieces[0].has("gone"):
+		position = host.pieces[0].mesh.global_position
+		var hard := 1 - rising / HATCH
+		host.jolt = Vector3(0.7 * hard + randfn(0, 0.25), randfn(0, 0.5), randfn(0, 0.4)) * hard
+		if host.parts:
+			host.parts[0].apply_central_impulse(Vector3(randfn(0, 1), randf_range(0.5, 2), randfn(0, 1)) * hard * 0.5 * host.parts[0].mass)
+		if randf() < 0.15:
+			arena.spray(position, -host.basis.z, 0.3)
+			arena.play("gore", position, randf_range(1.2, 1.5))
+	if rising > 0:
+		return
+	show()
+	var out: Vector3 = (arena.player.position - position) * Vector3(1, 0, 1)
+	if is_instance_valid(host) and not host.pieces[0].has("gone"):
+		var chest: Dictionary = host.pieces[0]
+		Gore.carve(chest, Vector3(0, 0.04, -0.12), 0.21)
+		host.settle(0)
+		arena.bleed(chest.mesh, Vector3(0, 0, -0.1), Vector3.FORWARD, 2.0)
+	arena.spray(position, (out.normalized() + Vector3.UP).normalized(), 3.0)
+	arena.spray(position, Vector3.UP, 1.6)
+	arena.burst(position, Color("a8c040"), 26, 0.06)
+	arena.play("chest", position)
+	arena.play("rip", position, 1.2)
+	host = null
+	position.y = maxf(position.y - 0.2, ground + 0.05)
+	collision_layer = Arena.ENEMY
+	rotation.y = atan2(-out.x, -out.z)
+	velocity = out.normalized() * 2.2 + Vector3.UP * 4.5
+	flying = true
+	leaping = false
+	impact = 0
+	body.rotation = Vector3(1.2, 0, 0)
+
+# --- On your face ---
+
+func latch() -> void:
+	on = true
+	flying = false
+	leaping = false
+	bite = 0.25
+	collision_layer = 0
+	velocity = Vector3.ZERO
+	arena.player.seize(self)
+	body.reparent(arena.player.camera, false)
+	hold_on(1.0)
+	arena.play("plop", null, 0.7, 4)
+	arena.play("gore", null, 0.8, 3)
+
+func suck(delta: float) -> void:
+	position = arena.player.position + Vector3.UP * 0.9
+	stride += delta
+	bite -= delta
+	if bite <= 0 and not arena.over:
+		bite = SUCK.every
+		arena.player.hurt(SUCK.damage, position - arena.player.basis.z)
+		arena.play("gore", null, 0.7)
+	hold_on(0.35)
+
+# Mouth first against your face, its body hanging off it and its legs round your head. Pulling brings it away a little.
+func hold_on(much: float) -> void:
+	var pulled: float = arena.player.grip
+	var gulp := pow(maxf(sin(bite / SUCK.every * TAU), 0), 2)
+	var to := Transform3D(Basis.from_euler(Vector3(-0.25 + pulled * 0.35 + sin(stride * 9) * 0.03, PI + sin(stride * 7) * 0.05, 0.25 + sin(stride * 5) * 0.05 + pulled * randfn(0, 0.12))),
+		Vector3(-0.07 + randfn(0, 0.006) * pulled, -0.13 + gulp * 0.01, -0.5 - pulled * 0.16 + gulp * 0.03))
+	body.transform = to if much >= 1 else body.transform.interpolate_with(to, much)
+	for k in links.size(): # what it drinks runs down its body
+		var full := pow(maxf(sin(stride * 7 - k * 1.1), 0), 3)
+		links[k].scale = Vector3(1 + full * 0.22, 1 + full * 0.22, 1)
+		links[k].position = Vector3(sin(stride * 4 - k * 0.8) * 0.012 * k, 0.15 + k * k * 0.006, (k - 1.5) * LINK)
+	for i in legs.size():
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var grip := 0.62 - (i / 2) * 0.22 - pulled * 0.3 + sin(stride * 11 + i * 1.7) * 0.12
+		legs[i].rotation = Vector3(0, (PI if side < 0 else 0.0) + side * grip, 0.45 + sin(stride * 13 + i) * 0.1)
+
+func let_go() -> void:
+	on = false
+	body.reparent(self, false)
+	body.transform = Transform3D.IDENTITY
+	for link in links:
+		link.scale = Vector3.ONE
+	collision_layer = Arena.ENEMY
+	if arena.player.leech == self:
+		arena.player.leech = null
+
+# You throw it where you look, over the edge if you like.
+func torn_off(way: Vector3) -> void:
+	let_go()
+	position = arena.player.camera.global_position + way * 0.35 + Vector3.DOWN * 0.4
+	rotation.y = arena.player.rotation.y
+	velocity = way * 13 + Vector3.UP * 2
+	flying = true
+	collision_mask = Arena.WORLD
+	impact = max_health / 3
+	arena.spray(position, way, 1.6)
+
+func _exit_tree() -> void:
+	if on and is_instance_valid(body): # it's on the camera, so it wouldn't go with the rest
+		body.queue_free()
+		if is_instance_valid(arena.player):
+			arena.player.leech = null
+
+# A wave runs down its body and its legs ripple. fast: how quickly, much: how far they reach.
+func wriggle(fast: float, much: float) -> void:
+	lunge += fast * get_physics_process_delta_time()
+	for k in links.size():
+		var t := lunge * 0.55 - k * 0.9
+		links[k].position = Vector3(sin(t) * 0.03 * minf(much, 1), 0.15 + maxf(cos(t * 0.8), 0) * 0.05 * minf(much, 1), (k - 1.5) * LINK)
+		links[k].rotation = Vector3(0, cos(t) * 0.3 * minf(much, 1), 0)
+	for i in legs.size():
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var t := lunge + (i / 2) * 1.3 + (PI if side > 0 else 0.0)
+		legs[i].rotation = Vector3(0, (PI if side < 0 else 0.0) + sin(t) * 0.55 * minf(much, 1), maxf(cos(t), 0) * 0.5 * minf(much, 1.2))
+
+# --- What you do to it ---
+
+func hurt(amount: int, _head := false) -> void:
+	if health <= 0 or rising > 0:
+		return
+	health -= health if arena.insta > 0 else amount
+	arena.burst(position + Vector3.UP * 0.2, Color("a8c040"), 8, 0.05)
+	arena.burst(position + Vector3.UP * 0.2, Color("6a0808"), 6, 0.055)
+	if health <= 0:
+		die()
+
+func die() -> void:
+	health = 0
+	if on:
+		let_go()
+		position += -arena.player.basis.z * 0.5
+	remove_from_group("enemies")
+	collision_layer = 0
+	arena.spray(position + Vector3.UP * 0.2, Vector3.UP, 1.4)
+	arena.burst(position + Vector3.UP * 0.2, Color("a8c040"), 30, 0.07)
+	arena.play("plop", position, 1.2, 3)
+	arena.play("head", position, 1.4)
+	for link in links:
+		arena.toss(link.get_child(0), (kick if kick else away() * 2) + random_direction() * 2.5 + Vector3.UP * randf_range(1.5, 4))
+	hide()
+	queue_free()
+	arena.enemy_died(self)
+
+func launch(dir: Vector3, power: float) -> void:
+	if rising > 0 or on:
+		return
+	held = 0
+	winding = 0
+	dir.y = 0
+	velocity = dir.normalized() * power + Vector3.UP * minf(power * 0.5, 7)
+	flying = true
+	leaping = false
+	collision_mask = Arena.WORLD
+
+func stagger(way: Vector3, power: float) -> void:
+	if not leaping:
+		launch(way, power * 0.7)
+
+func grab(at: Vector3) -> void:
+	if rising > 0 or on:
+		return
+	flying = false
+	winding = 0
+	held = HELD_TIME
+	held_at = at + random_direction() * 0.6
+
+func chill(_amount: float, hit: int, _power: int) -> void:
+	slow = 1.0
+	hurt(maxi(hit, 1))
+
+func nail(_dir: Vector3, fuse: float, power: int) -> void:
+	slow = 2.5
+	if fuse:
+		var at := position + Vector3.UP * 0.4
+		get_tree().create_timer(1.0, false).timeout.connect(arena.blast.bind(at, fuse, power))
+
+func struck(_from: Vector3, _dir: Vector3) -> Dictionary: return {}
+func is_head(_at: Vector3) -> bool: return false
+func clings_on(_amount: int, _chance := CLING, _waist := false, _way := Vector3.ZERO) -> bool: return false
+func wound(_i: int, _at: Vector3, _power: int) -> void: pass
+func maul(_hit: Dictionary, _s: Dictionary, _dir: Vector3, _force: float) -> void: pass
+func slice(_plane: Plane, _way: Vector3) -> void: pass
+func gash(_plane: Plane, _way: Vector3) -> void: pass
+func blow_apart(_chance: float) -> void: pass
+func sever(_i: int, _speed_now: Vector3) -> void: pass
+func lose(_i: int) -> void: pass
+func limp(_joined := true) -> void: pass
+func shove(_speed_now: Vector3) -> void: pass

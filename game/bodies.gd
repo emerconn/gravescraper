@@ -3,6 +3,7 @@ extends RefCounted
 # A model is what gore.gd needs to know about a part: size, dims, solid (1 for each block), paint (its colour),
 # full (how many blocks) and mesh. The front is -z. Arms and legs hang down.
 
+const Arena := preload("res://game/arena.gd")
 const Gore := preload("res://game/gore.gd")
 const LOOKS := 4
 const PARTS := ["chest", "head", "hips", "thigh0", "thigh1", "shin0", "shin1", "arm0", "arm1", "hand0", "hand1"]
@@ -15,13 +16,25 @@ const SHAPES := { # size, and how many blocks
 	arm = [Vector3(0.16, 0.34, 0.17), Vector3i(3, 5, 3)],
 	hand = [Vector3(0.17, 0.44, 0.17), Vector3i(3, 7, 3)], # with the forearm
 }
-const CHESTS := {runner = [Vector3(0.5, 0.5, 0.28), Vector3i(7, 7, 4)], spitter = [Vector3(0.66, 0.5, 0.46), Vector3i(8, 7, 6)]}
-const SKINS := {walker = "7a9462", runner = "a39a7c", spitter = "93b548", boss = "8a5252"}
-const SHIRTS := {walker = ["3f4a68", "5c5346", "6e6a60", "2f4a3c"], runner = ["6e2626", "7a4a22", "38383e", "8a8478"], spitter = ["55552f", "4a3a52", "3a4a4a", "5c4a30"], boss = ["1a1418"]}
+const CHESTS := {runner = [Vector3(0.5, 0.5, 0.28), Vector3i(7, 7, 4)], spitter = [Vector3(0.66, 0.5, 0.46), Vector3i(8, 7, 6)], host = [Vector3(0.7, 0.52, 0.5), Vector3i(9, 7, 6)]}
+const SKINS := {walker = "7a9462", runner = "a39a7c", spitter = "93b548", host = "9a8f98", boss = "8a5252"}
+const SHIRTS := {walker = ["3f4a68", "5c5346", "6e6a60", "2f4a3c"], runner = ["6e2626", "7a4a22", "38383e", "8a8478"], spitter = ["55552f", "4a3a52", "3a4a4a", "5c4a30"], host = ["4c4450", "5a4640", "3c464c", "50503e"], boss = ["1a1418"]}
 const TROUSERS := ["26282e", "3a3226", "2a3040", "1f1e1c"]
 const HAIR := ["1c1612", "4a3420", "6a665e", "2a2220"]
 
 static var made := {}
+
+# The hump a parasite makes on its host's chest, about to split.
+static func brood() -> Node3D:
+	var root := Node3D.new()
+	root.position = Vector3(0.04, -0.03, -0.2)
+	for b: Array in [["8c3040", Vector3(0.3, 0.26, 0.2), Vector3.ZERO], ["b8384a", Vector3(0.2, 0.32, 0.17), Vector3(0.03, 0, -0.02)], ["b8384a", Vector3(0.36, 0.14, 0.17), Vector3(0, -0.03, -0.01)],
+			["d0a590", Vector3(0.1, 0.1, 0.05), Vector3(-0.06, 0.05, -0.1)], ["3c1220", Vector3(0.03, 0.3, 0.03), Vector3(0.05, 0, -0.105)], ["3c1220", Vector3(0.24, 0.03, 0.03), Vector3(0, -0.05, -0.1)]]:
+		var m := Arena.mesh_box(b[1], Arena.matte(Color(b[0])), b[2])
+		m.rotation.z = b[2].x * 4
+		root.add_child(m)
+	root.add_child(Arena.mesh_box(Vector3(0.05, 0.07, 0.03), Arena.glow(Color("ffd23a"), 2.0), Vector3(-0.03, -0.005, -0.11))) # it looks back at you
+	return root
 
 static func shape(kind: String, part: String) -> Array:
 	return CHESTS[kind] if part == "chest" and kind in CHESTS else SHAPES[part]
@@ -96,10 +109,12 @@ static func head(c: Vector3i, d: Vector3i, s: Dictionary, rng: RandomNumberGener
 static func chest(c: Vector3i, d: Vector3i, s: Dictionary, rng: RandomNumberGenerator) -> Variant:
 	var side := c.x == 0 or c.x == d.x - 1
 	var end := c.z == 0 or c.z == d.z - 1
-	if side and end or c.y < 2 and side and s.kind != "spitter" or c.y == 6 and end and side:
+	if side and end or c.y < 2 and side and s.kind not in ["spitter", "host"] or c.y == 6 and end and side:
 		return null
 	if s.kind == "boss" and c.y > 4 and (c.x < 2 or c.x > d.x - 3): # iron shoulders
 		return Color("4a4a52")
+	if s.kind == "host" and c.z < 2 and c.y < 6 and absf(c.x - 4.5) < 3.4 - absf(c.y - 3) * 0.6: # torn open from inside
+		return Color("5e0e14") if rng.randf() < 0.7 else Color("d2c6a2")
 	if s.kind == "spitter" and c.z == 0 and c.y < 5 and rng.randf() < 0.22: # full of acid
 		return Color("c8ff4a")
 	if s.ribs < 2 and c.z == 0 and c.y > 0 and c.y < 5 and (c.x > d.x / 2 if s.ribs else c.x < d.x / 2 - 1):

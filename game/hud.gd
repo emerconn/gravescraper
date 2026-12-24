@@ -596,7 +596,21 @@ func paint_powers() -> void:
 		text(at + Vector2(0, 9), str(ceili(on[k][1])), 24, BONE, 0, heavy, 0)
 		text(at + Vector2(0, 45), on[k][0], 17, on[k][2], 0, plain, 5)
 
+# Which key to smash, and how far along you are.
+func paint_leech() -> void:
+	var grip: float = arena.player.grip
+	var down := fmod(time, 0.24) < 0.12
+	var at := Vector2(ink.size.x / 2 + randf_range(-2, 2) * grip, ink.size.y * 0.76)
+	strip(Rect2(at.x - 190, at.y - 40, 380, 92))
+	key(at + Vector2(-166, -26 + (4 if down else 0)), "F", 38)
+	text(at + Vector2(-100, 8), "RIP IT OFF", 38, BONE if down else Color("ff6a55"), -1, heavy, 0)
+	ink.draw_rect(Rect2(at.x - 166, at.y + 30, 332, 12), Color("3a0d0b"))
+	ink.draw_rect(Rect2(at.x - 166, at.y + 30, 332 * clampf(grip, 0, 1), 12), BLOOD.lerp(Color("ff5a3a"), grip))
+
 func paint_prompt() -> void:
+	if arena.player.leech:
+		paint_leech()
+		return
 	var what: String = arena.shop.prompt() if arena.shop else ""
 	if what == "":
 		return

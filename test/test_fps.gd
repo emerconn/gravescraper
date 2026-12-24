@@ -227,6 +227,112 @@ func click() -> void:
 	Input.action_release("shoot")
 
 # A zombie standing still, on open ground in front of the player.
+func parasite(a, p) -> void:
+	var parasites := func() -> Array: return get_nodes_in_group("enemies").filter(func(e): return e.kind == "leech")
+	clear(a)
+	p.god = false
+	p.guns.assign([a.Guns.make("pistol")])
+	p.equip(0)
+	p.position = Vector3(18, 0, 3)
+	p.rotation.y = PI
+	p.camera.rotation = Vector3.ZERO
+	p.health = 100
+	p.dodged = 9.0
+	var carrier = dummy(a, Vector3(18, 0, 9), "host")
+	carrier.max_health = 100
+	carrier.health = 10
+	var living: int = a.alive
+	carrier.hurt(10)
+	check(a.alive == living and not a.next, "a host's death leaves one more to kill")
+	await frames(20)
+	check(parasites.call().size() == 1 and not parasites.call()[0].visible, "it squirms in there first")
+	await frames(25)
+	check(parasites.call()[0].visible, "then it's out")
+	var waits := 0
+	while not p.leech and waits < 600:
+		waits += 1
+		await physics_frame
+	check(p.leech != null, "it gets you if you stand still (%.1f s)" % (waits / 60.0))
+	var had: int = p.health
+	var loaded: int = p.weapon().ammo
+	Input.action_press("shoot")
+	await frames(70)
+	Input.action_release("shoot")
+	check(p.health < had and p.weapon().ammo == loaded, "it drains you, and you can't shoot (%d)" % (had - p.health))
+	var presses := 0
+	while p.leech and presses < 40:
+		presses += 1
+		Input.action_press("use")
+		await frames(4)
+		Input.action_release("use")
+		await frames(5)
+	check(presses > 5 and presses < 14, "smashing F gets it off (%d presses)" % presses)
+	await frames(6)
+	var thrown_one = parasites.call()[0]
+	check(p.grabbing.is_empty() and thrown_one.position.z > 3.5 and thrown_one.body.get_parent() == thrown_one, "and you throw it (%.1f m)" % (thrown_one.position.z - 3))
+	await frames(60)
+	check(thrown_one.dazed > 0 or not is_instance_valid(thrown_one), "it lies there for a moment")
+	var kill_with := func(id: String) -> int: # how many shots
+		clear(a)
+		a.alive = 5
+		p.guns.assign([a.Guns.make(id)])
+		p.equip(0)
+		p.position = Vector3(18, 0, 3)
+		var l = a.Leech.new()
+		l.arena = a
+		l.position = Vector3(18, 0, 5.2)
+		a.game.add_child(l)
+		l.ground = 0
+		await frames(50)
+		var fired := 0
+		while is_instance_valid(l) and l.health > 0 and fired < 60:
+			l.position = Vector3(18, 0.05, 5.2) if l.held <= 0 and not l.impact else l.position
+			l.velocity = Vector3.ZERO if not l.impact else l.velocity
+			l.attack = 9.0
+			aim(p, l.position + Vector3.UP * 0.3)
+			p.shoot(p.weapon())
+			fired += 1
+			await frames(12)
+			while is_instance_valid(l) and l.flying and l.impact:
+				await physics_frame
+		return fired
+	var unkillable := []
+	for id in a.Guns.ALL:
+		var fired: int = await kill_with.call(id)
+		if fired > 12:
+			unkillable.append([id, fired])
+	check(unkillable.is_empty(), "every gun kills it %s" % [unkillable])
+	clear(a)
+	p.guns.assign([a.Guns.make("pistol")])
+	p.equip(0)
+	p.rotation.y = PI
+	p.camera.rotation = Vector3.ZERO
+	for how in ["killed", "removed"]:
+		var l = a.Leech.new()
+		l.arena = a
+		l.position = p.position
+		a.game.add_child(l)
+		await frames(40)
+		l.flying = false
+		l.latch()
+		check(p.leech == l and l.body.get_parent() == p.camera, "on your face")
+		if how == "killed":
+			l.hurt(1000)
+		else:
+			l.free()
+		await frames(3)
+		check(p.leech == null and p.grabbing.is_empty() and p.camera.get_children().filter(func(n): return n.get_child_count() >= 6 and n != p.gun).is_empty(), "%s there, it lets go" % how)
+	clear(a)
+	var bombed = dummy(a, Vector3(18, 0, 9), "host")
+	bombed.max_health = 100
+	bombed.health = 100
+	bombed.crawling = true # or it might only lose its legs
+	a.blast(bombed.position + Vector3.UP * 0.5, 4, 500)
+	await frames(45)
+	check(parasites.call().is_empty(), "blow the host up and nothing gets out")
+	clear(a)
+	p.health = 100
+
 func dummy(a, at: Vector3, kind := "walker"):
 	var e = a.Enemy.new()
 	e.arena = a
@@ -797,6 +903,8 @@ func guns() -> void:
 	await frames(130)
 	check(vents.going.is_empty() and vents.fires.is_empty(), "then it's over, and cleaned up")
 	vents.free()
+
+	await parasite(a, p)
 
 	# Spitters show what they're doing
 	clear(a)

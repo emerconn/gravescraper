@@ -14,6 +14,7 @@ const Dressing := preload("res://game/dressing.gd")
 const City := preload("res://game/city.gd")
 const Bodies := preload("res://game/bodies.gd")
 const Orb := preload("res://game/orb.gd")
+const Leech := preload("res://game/leech.gd")
 const Vents := preload("res://game/vents.gd")
 
 const COLS := 18 # that every floor has, around the stairs. Floors.area has the real size.
@@ -208,6 +209,13 @@ func warm_up() -> void:
 				Gore.carve(e.pieces[i], Vector3.ZERO, 0.1)
 				e.redraw(i)
 			e.pieces[1].mesh.material_override = coat
+	var leech := Leech.new()
+	leech.arena = self
+	leech.process_mode = PROCESS_MODE_DISABLED
+	all.add_child(leech)
+	leech.remove_from_group("enemies")
+	leech.hull.disabled = true
+	leech.position = Vector3.ZERO
 	for flesh: bool in [false, true]:
 		var orb := Orb.new()
 		orb.flesh = flesh
@@ -933,7 +941,7 @@ func _physics_process(delta: float) -> void:
 		if far < nearest:
 			nearest = far
 			shop = s
-	if shop and Input.is_action_just_pressed("use"):
+	if shop and Input.is_action_just_pressed("use") and not player.leech:
 		shop.use()
 	if next:
 		if reached_next():
@@ -1109,6 +1117,7 @@ func spawn_enemy(kind := "") -> void:
 	# Nastier mixes higher up, but always some walkers.
 	var spitters := minf(0.1 + wave * 0.03, 0.35) if wave > 2 else 0.0
 	var runners := minf(0.2 + wave * 0.03, 0.45) if wave > 1 else 0.0
+	var hosts := minf(0.05 + wave * 0.01, 0.14) if wave > 3 else 0.0
 	if kind:
 		e.kind = kind
 		if kind == "boss":
@@ -1121,10 +1130,22 @@ func spawn_enemy(kind := "") -> void:
 		e.kind = "spitter"
 	elif roll < spitters + runners:
 		e.kind = "runner"
+	elif roll < spitters + runners + hosts:
+		e.kind = "host"
 	e.position = pick_grave()
 	game.add_child(e)
 	if not kind and e.kind != "boss" and wave > 1 and randf() < LEGLESS:
 		e.start_legless()
+	alive += 1
+
+# Something was living in this one. It counts as alive from now on, so the floor isn't cleared without it.
+func hatch(host: Enemy) -> void:
+	var l := Leech.new()
+	l.arena = self
+	l.host = host
+	l.position = host.position + Vector3.UP
+	game.add_child(l)
+	l.ground = host.ground
 	alive += 1
 
 func earn(points: int) -> void:
@@ -1139,7 +1160,7 @@ func enemy_died(e: Enemy) -> void:
 	var bodies := get_tree().get_nodes_in_group("bodies")
 	if bodies.size() > BODIES and bodies[0].parts:
 		bodies[0].rot_away()
-	earn(Enemy.KINDS[e.kind].points)
+	earn(e.points)
 	if e.position.y > e.ground - 1 and (e.kind == "boss" or drop_due and randf() < DROP_CHANCE):
 		drop_due = false
 		add_drop("ammo" if e.kind == "boss" else DROPS.keys().pick_random(), e.position)

@@ -83,6 +83,10 @@ var combo := -1
 var slash_from := Transform3D() # how it was held when that began
 var blade_was := Vector3.ZERO
 var swing_grip := 0.0 # the left hand slides up the handle in a slash
+var leech: Node3D # what sits on your face
+var grip := 0.0 # how close you are to ripping it off, 0-1
+var grabbing: Array[Node3D] = [] # your hands, on it
+var stowed := 0.0 # 1 with your gun out of the way
 var safe := 0.0
 var bob := 0.0
 var shake := 0.0 # 0-2, from explosions
@@ -188,17 +192,23 @@ func _physics_process(delta: float) -> void:
 			speed *= SPRINT
 			move.x *= 0.45
 		dodged += delta
-		if Input.is_action_just_pressed("dodge"):
-			dodge(move)
-		if Input.is_action_just_pressed("melee"):
-			melee()
+		if leech:
+			speed *= 0.55
+		else:
+			if Input.is_action_just_pressed("dodge"):
+				dodge(move)
+			if Input.is_action_just_pressed("melee"):
+				melee()
 		if Input.is_action_pressed("jump") and is_on_floor():
 			velocity.y = JUMP
 			stamina -= 0.06 * float(sprinting)
 			body.speed.y -= 0.9 # knees bend first
 			arms.speed.y -= 1.1
 			wrist.speed.x -= 1.6
-		update_gun(delta)
+		if leech:
+			struggle(delta)
+		else:
+			update_gun(delta)
 		if held_for > 0:
 			speed *= weapon().stats.get("walk", 1.0)
 		speed *= 1 - aim * 0.4
@@ -225,6 +235,7 @@ func _physics_process(delta: float) -> void:
 	lean_out(delta)
 	move_head(delta, flat.length() / SPEED)
 	move_weapon(delta)
+	move_grip(delta)
 	flash_mesh.position.z = weapon().stats.muzzle + hands[hand].position.z
 	flash_mesh.visible = flash_time > 0
 	shake = move_toward(shake, 0, delta * 3.5)
@@ -254,7 +265,7 @@ func dodge(move: Vector2) -> void:
 
 # While you hold the key, go forwards and have breath left. Shooting, aiming and reloading take both hands, so they end it.
 func sprint(delta: float, move: Vector2) -> void:
-	var wants := Input.is_action_pressed("sprint") and move.y < -0.4 and not winded and swing <= 0 and dodging <= 0 \
+	var wants := Input.is_action_pressed("sprint") and move.y < -0.4 and not winded and not leech and swing <= 0 and dodging <= 0 \
 		and not Input.is_action_pressed("shoot") and not Input.is_action_pressed("aim") and not Input.is_action_just_pressed("reload")
 	if wants and reloading > 0 and heat < 1 and Input.is_action_just_pressed("sprint"): # run now, reload later
 		reloading = 0
@@ -298,7 +309,7 @@ func zoom() -> float:
 
 func take_aim(delta: float) -> void:
 	var mode: String = weapon().stats.get("mode", "")
-	var wants: bool = Input.is_action_pressed("aim") and not arena.over and reloading <= 0 and drawn > DRAW * 0.7 and swing < 0.3 and mode != "swing"
+	var wants: bool = Input.is_action_pressed("aim") and not arena.over and reloading <= 0 and drawn > DRAW * 0.7 and swing < 0.3 and mode != "swing" and not leech
 	aim = move_toward(aim, float(wants), delta / AIM_TIME)
 	var to: float = Guns.SIGHTS[optic()].fov if optic() else 66.0 # a pair of pistols only pulls in close
 	camera.fov = lerpf(FOV + smoothstep(0, 1, dash) * 8, to, smoothstep(0, 1, aim))
@@ -500,6 +511,64 @@ func hold_scythe(delta: float) -> void:
 	if slash > SLASH_TIMES[0] and slash < SLASH_TIMES[2] + 0.02: # a streak behind the blade
 		arena.tracer(blade_was, blade, Color(weapon().stats.glow), 0.03, 0.12, null, 0.02)
 	blade_was = blade
+
+# --- Something on your face ---
+
+const RIP := 0.17 # of the way, each time you press
+const SLIPS := 0.28 # a second
+
+func seize(by: Node3D) -> void:
+	leech = by
+	grip = 0
+	reloading = 0
+	held_for = 0
+	neck.speed += Vector3(4, randf_range(-1, 1), 2)
+	body.speed += Vector3(0, 0.3, 1.2)
+	shake = maxf(shake, 0.9)
+	for side: int in [1, -1]:
+		var h := Node3D.new()
+		Armory.hold(h, side, Color.WHITE)
+		h.position = Vector3(side * 0.4, -0.7, -0.3)
+		camera.add_child(h)
+		grabbing.append(h)
+
+# You can't do anything else until it's off, and it slips back when you rest.
+func struggle(delta: float) -> void:
+	held_for = 0
+	grip = maxf(grip - SLIPS * delta, 0)
+	if Input.is_action_just_pressed("use"):
+		grip += RIP
+		neck.speed += Vector3(randf_range(-1.6, -0.6), randf_range(-1.5, 1.5), randf_range(-1.5, 1.5))
+		shake = maxf(shake, 0.35)
+		arena.play("chunk", null, randf_range(0.9, 1.3), 2)
+	if grip >= 1:
+		var it := leech
+		leech = null
+		it.torn_off(-camera.global_basis.z)
+		neck.speed += Vector3(-3, 0, 1)
+		body.speed.z -= 1.2
+		arena.play("rip", null, 0.9, 3)
+		arena.play("swing", null, 0.8, 2)
+		drawn = 0
+		for h in grabbing: # they go with it, and then back to the gun
+			var fling := h.create_tween()
+			fling.tween_property(h, "position", Vector3(h.position.x * 1.3, 0.1, -0.8), 0.09)
+			fling.tween_property(h, "position", Vector3(h.position.x * 2, -0.9, -0.3), 0.22)
+			fling.tween_callback(h.queue_free)
+		grabbing.clear()
+
+func move_grip(delta: float) -> void:
+	stowed = move_toward(stowed, float(leech != null), delta * (9 if leech else 5))
+	gun.position.y -= smoothstep(0, 1, stowed) * 0.7
+	if not leech:
+		for h in grabbing: # it died on you
+			h.queue_free()
+		grabbing.clear()
+	for i in grabbing.size():
+		var side := 1.0 - i * 2
+		var to := Vector3(side * (0.17 - grip * 0.02) - 0.05, -0.12 + grip * 0.03 + randfn(0, 0.008) * grip, -0.44 - grip * 0.14)
+		grabbing[i].position = grabbing[i].position.lerp(to, 1 - exp(-14 * delta))
+		grabbing[i].rotation = Vector3(0.35, side * -0.5, side * (0.5 + grip * 0.3))
 
 # --- Carrying guns ---
 
