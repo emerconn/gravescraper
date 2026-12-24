@@ -985,6 +985,25 @@ func guns() -> void:
 	p.guns.assign([a.Guns.make("pistol")])
 	p.equip(0)
 
+	# A pair throws its magazines out to either side
+	p.guns.assign([a.Guns.make("pistol", 1)])
+	p.equip(0)
+	p.weapon().ammo = 3
+	get_nodes_in_group("gibs").map(func(g): g.free())
+	p.reload_time = p.weapon().stats.reload
+	p.reloading = p.reload_time
+	var flung := {} # magazine: which way it goes, to the right of you
+	while p.reloading > 0:
+		await physics_frame
+		for g in get_nodes_in_group("gibs"):
+			if g not in flung:
+				flung[g] = g.linear_velocity.dot(p.basis.x)
+	check(flung.size() == 2 and flung.values()[0] < -1.5 and flung.values()[1] > 1.5, "a pair flings one magazine left, then one right %s" % [flung.values()])
+	await frames(3)
+	check(p.weapon().ammo == 20 and p.hands.all(func(h): return h.get_node("mag").visible and h.get_node("mag").position.distance_to(h.get_node("mag").get_meta("rest")) < 0.001 and absf(h.rotation.z) < 0.01), "and has two fresh ones in")
+	p.guns.assign([a.Guns.make("pistol")])
+	p.equip(0)
+
 	# Iron sights stand on the gun, and not all guns have the same
 	var floating_sights := []
 	for id in a.Guns.ALL:

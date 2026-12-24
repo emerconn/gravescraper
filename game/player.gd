@@ -373,7 +373,7 @@ func move_weapon(delta: float) -> void:
 		sway += Vector3(sin(bob * 2) * 0.07, sin(bob) * 0.13, cos(bob) * 0.16) * dash
 	if hands.size() > 1:
 		for i in 2: # one forwards, one back
-			hands[i].position.y = sin(bob + i * PI) * 0.1 * dash
+			hands[i].position.y += sin(bob + i * PI) * 0.1 * dash
 	var hip := Transform3D(Basis.from_euler(wrist.at + sway + kick.at + Vector3(-out * 0.9, out * 0.3, out * 0.4) + moved[1]),
 		GUN_POS + stride + arms.at + shove.at + Vector3(0, -out * 0.34, 0) + moved[0])
 	var raised := smoothstep(0, 1, aim)
@@ -411,8 +411,14 @@ func work_parts(delta: float, t: float) -> Array:
 	var firing := held_for > 0 and reloading <= 0
 	spinning = move_toward(spinning, 1.0 if firing else 0.0, delta * (4.0 if firing else 0.9))
 	spun += delta * spinning * 30 if id == "minigun" else 0.0
+	var pair := hands.size() > 1
 	for i in hands.size():
-		moved = Armory.pose(hands[i], id, t)
+		moved = Armory.pose(hands[i], id, t if not pair else -1.0)
+		if pair:
+			if t >= 0:
+				Armory.pose_pair(hands[i], i, t)
+			else:
+				hands[i].get_node("mag").show()
 		var back: float = recoil[i]
 		var part := func(n: String) -> Node3D: return hands[i].get_node_or_null(n)
 		if id == "sawed_off" and part.call("sights"): # the front one is on the barrels, which swing down
@@ -443,7 +449,7 @@ func work_parts(delta: float, t: float) -> Array:
 		if id == "scythe":
 			part.call("left").position.z = -0.12 - swing_grip * 0.22
 	if t >= 0:
-		for e: Array in Armory.MODELS[id].get("events", []):
+		for e: Array in Armory.PAIR_EVENTS if pair else Armory.MODELS[id].get("events", []):
 			if t >= e[0] and e not in posed:
 				posed[e] = true
 				reload_event(e, id)
@@ -465,6 +471,14 @@ func reload_event(e: Array, id: String) -> void:
 			kick.speed += Vector3(-0.8, 0.4, randf_range(0.4, 1.0))
 			shove.speed.z += 0.5
 			body.speed.y -= 0.12
+		"fling_left", "fling_right":
+			var i := int(what == "fling_left")
+			var side := 1.0 - i * 2
+			kick.speed += Vector3(-0.5, -side * 0.7, -side * 1.3)
+			body.speed.x += side * 0.12
+			var old: Node3D = hands[i].get_node("mag")
+			old.position = old.get_meta("rest")
+			arena.toss(old.get_child(0), basis * Vector3(side * 2.9, 1.5, -1.7) + velocity * 0.8) # out and ahead, or you'd never see it
 		"drop", "shells":
 			kick.speed += Vector3(0.4, 0, -0.7)
 			for i in hands.size():

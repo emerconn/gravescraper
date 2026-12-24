@@ -320,3 +320,35 @@ static func pose(gun: Node3D, id: String, t: float) -> Array:
 		g.position = g.get_meta("rest") + by[0]
 		g.rotation = by[1]
 	return along(tracks.gun, t) if t >= 0 and "gun" in tracks else [Vector3.ZERO, Vector3.ZERO]
+
+# --- A pistol in each hand ---
+
+# No hand is free, so each gun is flicked outwards to throw its magazine out, the left one first, and then both are
+# pushed down onto fresh ones at your belt.
+const FLICK := [0.36, 0.2] # when the right gun does it, and the left one
+const SEAT := [0.7, 0.64] # and when its new magazine is in
+const PAIR_EVENTS := [[0.2, "fling_left", "mag_out", 1.15], [0.36, "fling_right", "mag_out", 1.05], [0.64, "seat", "mag_in", 1.15], [0.7, "seat", "mag_in", 1.05], [0.86, "rack", "rack", 1.15]]
+
+static func pose_pair(gun: Node3D, i: int, t: float) -> void:
+	var out: float = FLICK[i]
+	var home: float = SEAT[i]
+	var side := Vector3(-1, 1, 1) if i else Vector3.ONE # drawn for the right hand, and mirrored
+	var by := along([
+		[0, Vector3.ZERO, Vector3.ZERO],
+		[0.1, Vector3(-0.02, 0.13, 0.02), Vector3(0.28, 0, -0.12)], # both come up
+		[out - 0.07, Vector3(-0.1, 0.2, 0.0), Vector3(0.4, 0.1, -0.5)], # winds up inwards
+		[out, Vector3(0.06, 0.06, -0.1), Vector3(0.25, -0.3, 1.2)], # down and out
+		[out + 0.06, Vector3(0.12, 0.0, -0.08), Vector3(0.12, -0.35, 1.4)],
+		[0.54, Vector3(-0.05, 0.07, 0.0), Vector3(0.3, 0.1, -0.62)], # over the belt, grips to the middle
+		[home, Vector3(-0.09, -0.12, 0.03), Vector3(0.2, 0.1, -0.5)], # and down on it
+		[home + 0.05, Vector3(-0.07, -0.05, 0.03), Vector3(0.32, 0.1, -0.45)],
+		[0.84, Vector3(0, 0.02, 0.02), Vector3(0.14, 0, -0.05)],
+		[0.89, Vector3(0, 0.0, 0.05), Vector3(-0.06, 0, 0.03)],
+		[1, Vector3.ZERO, Vector3.ZERO]], t)
+	gun.position += by[0] * side
+	gun.basis = Basis.from_euler(by[1] * Vector3(1, side.x, side.x)) * gun.basis
+	var mag: Node3D = gun.get_node("mag")
+	mag.visible = t < out or t > 0.46
+	# The fresh one stands still at your belt while the gun comes down over it.
+	mag.position = mag.get_meta("rest") + along([[0.46, Vector3(0, -0.5, 0.1), Vector3.ZERO], [0.56, Vector3(0, -0.22, 0.045), Vector3.ZERO], [home, Vector3.ZERO, Vector3.ZERO]], maxf(t, 0.461))[0] * float(t > 0.46)
+	gun.get_node("slide").position.z += 0.06 * (1 - smoothstep(0.84, 0.87, t))
