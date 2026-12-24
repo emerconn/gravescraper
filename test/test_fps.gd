@@ -64,7 +64,7 @@ func rules() -> void:
 	var p = a.player
 	var z: float = p.position.z
 	Input.action_press("forward")
-	await frames(30)
+	await frames(40)
 	Input.action_release("forward")
 	check(p.position.z < z - 2, "W moves forward")
 	var from: Vector3 = p.position
@@ -481,6 +481,103 @@ func arrows(a, p) -> void:
 	p.guns.assign([a.Guns.make("pistol")])
 	p.equip(0)
 	stand_at(a, p, Vector3(18, 0, 3))
+
+# How you move, and how the gun moves with you.
+func weight(a, p) -> void:
+	clear(a)
+	var fresh := func(id: String) -> void:
+		p.guns.assign([a.Guns.make(id)])
+		p.equip(0)
+		p.position = Vector3(18, 0, 26)
+		p.velocity = Vector3.ZERO
+		p.rotation.y = 0
+		p.camera.rotation = Vector3.ZERO
+		await frames(150)
+	var speeds := {}
+	for way: String in ["forward", "right", "back"]:
+		await fresh.call("pistol")
+		p.position.z = 16
+		Input.action_press(way)
+		await frames(50)
+		speeds[way] = p.velocity.length()
+		Input.action_release(way)
+	check(absf(speeds.forward - 5) < 0.1 and speeds.right < 4.5 and speeds.back < 3.8, "you walk fastest forwards (%s)" % [speeds])
+	var slow := []
+	var late := []
+	for id: String in ["pistol", "minigun"]:
+		await fresh.call(id)
+		Input.action_press("forward")
+		var n := 0
+		while p.velocity.length() < 4.5 and n < 200:
+			await frames(1)
+			n += 1
+		await frames(30)
+		Input.action_release("forward")
+		while p.velocity.length() > 0.1 and n < 200:
+			await frames(1)
+			n += 1
+		slow.append(n)
+		await frames(40)
+		check(fmod(p.bob, PI) < 0.05, "you don't stop with a foot in the air (%.2f)" % fmod(p.bob, PI))
+		# A fast look aside: the gun comes after, swings past and settles.
+		await fresh.call(id)
+		var looked: Vector3 = p.camera.rotation
+		var far := 0.0
+		var past := 0.0
+		var rest := 0
+		for i in 150:
+			if i < 8:
+				p.turned.x += 0.15
+				p.rotate_y(-0.15)
+			await frames(1)
+			var yaw: float = p.gun.basis.get_euler().y
+			far = maxf(far, yaw)
+			past = minf(past, yaw)
+			rest = i if absf(yaw) > 0.03 else rest
+		late.append([snappedf(far, 0.01), snappedf(past, 0.01), rest])
+		check(p.camera.rotation == looked and is_equal_approx(wrapf(p.rotation.y + 1.2, -PI, PI), 0), "you look where you point it, whatever the gun does")
+	check(slow[0] > 25 and slow[1] > slow[0] * 1.5, "it takes a moment to get going and to stop, and longer with a minigun (%s steps)" % [slow])
+	check(late[0][0] > 0.15 and late[0][1] < -0.03 and late[1][0] > late[0][0] * 1.3 and late[1][2] > late[0][2] * 1.3, "the gun trails a turn, swings past and settles: %s with a pistol, %s with a minigun" % late)
+	# Standing still, your feet follow when you've turned far enough, but not when you only aim.
+	await fresh.call("pistol")
+	var stood: float = p.bob
+	p.rotate_y(0.3)
+	await frames(30)
+	var aimed: bool = p.bob == stood
+	p.rotate_y(0.9)
+	await frames(60)
+	check(aimed and p.bob > stood + 3, "your feet follow when you turn, not when you aim")
+	# Every step is another one.
+	var dips := [[], []]
+	Input.action_press("forward")
+	for i in 60 * 6:
+		var before := int(p.bob / PI)
+		p.position.z = 20
+		await frames(1)
+		if int(p.bob / PI) != before:
+			dips[before % 2].append(-p.body.speed.y)
+	Input.action_release("forward")
+	var sum := func(all: Array) -> float: return all.reduce(func(x: float, y: float) -> float: return x + y) / all.size()
+	check(dips[0].size() > 5 and dips[0].max() > dips[0].min() * 1.15 and absf(sum.call(dips[0]) / sum.call(dips[1]) - 1) > 0.15, "no two steps are the same, and left isn't right (%.2f, %.2f)" % [sum.call(dips[0]), sum.call(dips[1])])
+	# What you see through the sights is where it goes, also in the middle of a turn.
+	p.guns.assign([a.Guns.make("smg", 1)])
+	p.equip(0)
+	Input.action_press("aim")
+	await frames(60)
+	var off := 0.0
+	var swung := 0.0
+	for i in 30:
+		if i < 8:
+			p.turned.x += 0.05
+			p.rotate_y(-0.05)
+		await frames(1)
+		var lens: MeshInstance3D = p.hands[0].find_child("lens", true, false)
+		var lit: Vector2 = lens.material_override.get_shader_parameter("aim") / tan(deg_to_rad(p.camera.fov) / 2)
+		off = maxf(off, (Vector2(lit.x, -lit.y) - p.aim_spot()).length())
+		swung = maxf(swung, p.aim_spot().length())
+	Input.action_release("aim")
+	check(off < 0.001 and swung > 0.02 and swung < 0.15, "shots follow the sights through a turn (%.4f off, %.3f from the middle)" % [off, swung])
+	await fresh.call("pistol")
 
 func hurler(a, p) -> void:
 	for moves in [false, true]:
@@ -1066,6 +1163,8 @@ func guns() -> void:
 		await frames(20)
 	check(kicked == [[false, true], [true, false]], "of two pistols only the one that fires kicks (%s)" % [kicked])
 
+	await weight(a, p)
+
 	# Leaning, and not through walls
 	Input.action_press("lean_right")
 	await frames(40)
@@ -1548,7 +1647,7 @@ func guns() -> void:
 		p.guns.assign([a.Guns.make(id)])
 		p.equip(0)
 		p.blow = 0.12
-		await frames(2)
+		await frames(3)
 		var g: Node3D = p.hands[0]
 		var other: Node3D = g.get_node("left" if id != "bow" else "right")
 		var letting_go: float = g.to_global(other.get_meta("rest")).distance_to(other.global_position)

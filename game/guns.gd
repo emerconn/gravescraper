@@ -8,6 +8,7 @@ extends RefCounted
 #       shove (radius that gets knocked too), ricochet, blast (radius of explosive bullets), pop (radius of
 #       exploding heads), nail (slows, and pins to walls), fuse (nails explode), ramp (fires faster when held),
 #       fade (full damage up to here, from here on only this share of it), heat (per shot, instead of reloading), walk and run (speed while shooting and always)
+# weight: in kilos. How far it lags and swings in your hands, and how long you take to get going with it.
 
 const Arena := preload("res://game/arena.gd")
 const Armory := preload("res://game/armory.gd")
@@ -22,68 +23,68 @@ const LEVEL_COLORS := ["", "c04dff", "ff4d2e"]
 
 const ALL := {
 	pistol = {
-		shells = true, name = "PISTOL", floor = 0, price = 200, damage = 35, delay = 0.2, mag = 8, reserve = 96, reload = 1.4, glow = "38d6ff",
+		shells = true, weight = 1.0, name = "PISTOL", floor = 0, price = 200, damage = 35, delay = 0.2, mag = 8, reserve = 96, reload = 1.4, glow = "38d6ff",
 		muzzle = -0.36,
-		pap = {name = "LAST RITES", what = "a pair, and bullets explode", damage = 70, delay = 0.14, mag = 20, reserve = 200, blast = 2.2, dual = true},
+		pap = {name = "LAST RITES", what = "a pair, and bullets explode", damage = 70, delay = 0.14, mag = 20, reserve = 200, blast = 2.2, dual = true, weight = 2.2},
 	},
 	sawed_off = {
-		name = "SAWED-OFF", what = "strong up close, weak far away", floor = 2, price = 500, damage = 24, pellets = 10, spread = 0.08, delay = 0.45, mag = 2, reserve = 48, reload = 2.2, knock = 15.0, fade = [6.0, 20.0, 0.2], glow = "ff9a40",
+		weight = 2.6, name = "SAWED-OFF", what = "strong up close, weak far away", floor = 2, price = 500, damage = 24, pellets = 10, spread = 0.08, delay = 0.45, mag = 2, reserve = 48, reload = 2.2, knock = 15.0, fade = [6.0, 20.0, 0.2], glow = "ff9a40",
 		muzzle = -0.5,
 		pap = {name = "EVICTION NOTICE", what = "throws everyone near them too", damage = 50, pellets = 14, mag = 4, reserve = 80, knock = 24.0, shove = 4.0},
 	},
 	smg = {
-		shells = true, name = "SMG", what = "light, so you run faster", floor = 3, price = 1000, damage = 22, spread = 0.02, delay = 0.07, auto = true, mag = 32, reserve = 224, reload = 1.8, run = 1.15, glow = "5dff8f",
+		shells = true, weight = 2.4, name = "SMG", what = "light, so you run faster", floor = 3, price = 1000, damage = 22, spread = 0.02, delay = 0.07, auto = true, mag = 32, reserve = 224, reload = 1.8, run = 1.15, glow = "5dff8f",
 		muzzle = -0.42,
 		pap = {name = "BUZZKILL", what = "bullets bounce to another zombie", damage = 44, mag = 50, reserve = 350, ricochet = 1},
 	},
 	revolver = {
-		name = "REVOLVER", what = "goes through four zombies", floor = 4, price = 1200, damage = 130, pierce = 3, delay = 0.62, mag = 6, reserve = 60, reload = 2.7, glow = "ffd84a",
+		weight = 1.4, name = "REVOLVER", what = "goes through four zombies", floor = 4, price = 1200, damage = 130, pierce = 3, delay = 0.62, mag = 6, reserve = 60, reload = 2.7, glow = "ffd84a",
 		muzzle = -0.5,
 		pap = {name = "JUDGE & JURY", what = "pierces seven, and heads explode", damage = 260, pierce = 6, mag = 8, reserve = 96, pop = 3.5},
 	},
 	rifle = {
-		shells = true, name = "ASSAULT RIFLE", floor = 5, price = 1500, damage = 40, spread = 0.008, delay = 0.12, auto = true, mag = 30, reserve = 210, reload = 2.1, glow = "38d6ff",
+		shells = true, weight = 4.0, name = "ASSAULT RIFLE", floor = 5, price = 1500, damage = 40, spread = 0.008, delay = 0.12, auto = true, mag = 30, reserve = 210, reload = 2.1, glow = "38d6ff",
 		muzzle = -0.55,
 		pap = {name = "OVERTIME", what = "fires faster the longer you hold it", damage = 75, mag = 50, reserve = 350, ramp = true},
 	},
 	nail_gun = {
-		name = "NAIL GUN", what = "slows them and pins them to walls", floor = 6, price = 1750, damage = 65, delay = 0.17, auto = true, mag = 24, reserve = 168, reload = 2.2, nail = true, glow = "d8d8e0",
+		weight = 3.4, name = "NAIL GUN", what = "slows them and pins them to walls", floor = 6, price = 1750, damage = 65, delay = 0.17, auto = true, mag = 24, reserve = 168, reload = 2.2, nail = true, glow = "d8d8e0",
 		muzzle = -0.36,
 		pap = {name = "COFFIN MAKER", what = "nails explode a second later", damage = 110, mag = 40, reserve = 280, fuse = 3.0},
 	},
 	minigun = {
-		shells = true, name = "MINIGUN", what = "you barely walk while firing", floor = 8, price = 3000, damage = 45, spread = 0.03, delay = 0.045, auto = true, mag = 150, reserve = 600, reload = 4.2, walk = 0.45, glow = "ff5a4a",
+		shells = true, weight = 18.0, name = "MINIGUN", what = "you barely walk while firing", floor = 8, price = 3000, damage = 45, spread = 0.03, delay = 0.045, auto = true, mag = 150, reserve = 600, reload = 4.2, walk = 0.45, glow = "ff5a4a",
 		muzzle = -0.7,
 		pap = {name = "GRAVEDIGGER", what = "never reloads, but it can overheat", damage = 80, mag = 999, reserve = 0, heat = 0.011},
 	},
 	# Wonder weapons: mystery box only.
 	crossbow = { # flies: how fast its bolts go, in m/s. borrow: sounds of others, until it has its own
-		name = "CROSSBOW", what = "bolts pin them to walls", floor = 7, price = 2000, mode = "arrow", bolt = true, flies = 62.0, damage = 330, nail = true, delay = 0.4, mag = 1, reserve = 24, reload = 2.0, glow = "ff6a3a",
+		weight = 4.5, name = "CROSSBOW", what = "bolts pin them to walls", floor = 7, price = 2000, mode = "arrow", bolt = true, flies = 62.0, damage = 330, nail = true, delay = 0.4, mag = 1, reserve = 24, reload = 2.0, glow = "ff6a3a",
 		borrow = [["clack", 0.75, 4], ["swing", 1.3, 5]], muzzle = -0.55,
 		pap = {name = "HEARTSTOPPER", what = "three bolts at once, through two", damage = 420, pellets = 3, spread = 0.045, pierce = 1, reserve = 36},
 	},
 	bow = { # draw: seconds to draw it all the way
-		name = "GRAVE BOW", what = "hold to draw, let go to shoot", floor = 9, price = 2500, mode = "draw", flies = 54.0, damage = 300, draw = 0.85, delay = 0.15, mag = 1, reserve = 30, reload = 0.6, walk = 0.75, glow = "9dff6a",
+		weight = 1.3, name = "GRAVE BOW", what = "hold to draw, let go to shoot", floor = 9, price = 2500, mode = "draw", flies = 54.0, damage = 300, draw = 0.85, delay = 0.15, mag = 1, reserve = 30, reload = 0.6, walk = 0.75, glow = "9dff6a",
 		borrow = [["swing", 1.7, 6], ["clack", 1.6, -2]], muzzle = -0.4,
 		pap = {name = "LONG GOODBYE", what = "quick to draw, goes through six", damage = 650, draw = 0.45, pierce = 5, flies = 80.0, reserve = 48},
 	},
 	tesla = {
-		name = "TESLA COIL", what = "lightning that jumps to 8 zombies", wonder = true, mode = "arc", damage = 260, chain = 8, delay = 0.6, mag = 10, reserve = 60, reload = 2.4, glow = "7ab8ff",
+		weight = 9.0, name = "TESLA COIL", what = "lightning that jumps to 8 zombies", wonder = true, mode = "arc", damage = 260, chain = 8, delay = 0.6, mag = 10, reserve = 60, reload = 2.4, glow = "7ab8ff",
 		sound = {rate = 32000, drive = 4.0, loud = 0.95, n = [[0, 0.02, 1.0, 14000, 8000, 1500, 0.0003, 170], [0.03, 0.02, 0.9, 13000, 6000, 1800, 0.0003, 190], [0.07, 0.02, 0.8, 13000, 6000, 1800, 0.0003, 190], [0.12, 0.03, 0.7, 12000, 5000, 1500, 0.0003, 150], [0, 0.8, 0.6, 3000, 200, 60, 0.002, 6]], t = [[0, 0.4, 0.9, 120, 50, 0.001, 9], [0, 0.35, 0.35, 118, 122, 0.001, 9]], echo = [[0.15, 0.25], [0.33, 0.14]]}, muzzle = -0.5,
 		pap = {name = "THE LAST VOLT", what = "lightning jumps to 14 zombies", damage = 600, chain = 14, mag = 16, reserve = 96},
 	},
 	gravity = {
-		name = "GRAVITY GUN", what = "pulls them in, then hurls them", wonder = true, mode = "well", damage = 250, radius = 7.0, delay = 0.35, mag = 4, reserve = 24, reload = 2.4, glow = "b06bff",
+		weight = 7.5, name = "GRAVITY GUN", what = "pulls them in, then hurls them", wonder = true, mode = "well", damage = 250, radius = 7.0, delay = 0.35, mag = 4, reserve = 24, reload = 2.4, glow = "b06bff",
 		sound = {rate = 22050, drive = 2.5, loud = 0.95, n = [[0, 0.6, 0.6, 200, 1800, 60, 0.3, 4]], t = [[0, 0.9, 1.0, 34, 72, 0.12, 3.5], [0.02, 0.8, 0.5, 51, 110, 0.15, 4]]}, muzzle = -0.45,
 		pap = {name = "EVENT HORIZON", what = "pulls from much further away", damage = 800, radius = 11.0, mag = 8, reserve = 40},
 	},
 	scythe = {
-		name = "SOUL SCYTHE", what = "cuts all in front of you, and heals", wonder = true, mode = "swing", damage = 350, reach = 3.8, heal = 8, delay = 0.62, auto = true, mag = 0, reserve = 0, reload = 1.0, run = 1.1, glow = "6bffd0",
+		weight = 5.0, name = "SOUL SCYTHE", what = "cuts all in front of you, and heals", wonder = true, mode = "swing", damage = 350, reach = 3.8, heal = 8, delay = 0.62, auto = true, mag = 0, reserve = 0, reload = 1.0, run = 1.1, glow = "6bffd0",
 		sound = {rate = 32000, drive = 2.6, loud = 0.95, n = [[0, 0.3, 1.1, 320, 1900, 70, 0.1, 9], [0.02, 0.3, 0.9, 1100, 6500, 500, 0.1, 11], [0.09, 0.1, 0.5, 9000, 3000, 2500, 0.01, 30]], t = [[0.05, 0.22, 0.5, 150, 70, 0.05, 12]], m = [[0.1, 0.7, 0.2, 1650, 6]]}, muzzle = -0.6,
 		pap = {name = "THE HARVEST", what = "longer reach, twice the healing", damage = 900, reach = 5.5, heal = 15},
 	},
 	freeze = {
-		name = "FREEZE RAY", what = "freezes them, then they shatter", wonder = true, mode = "frost", damage = 6, chill = 0.2, pierce = 1, delay = 0.08, auto = true, mag = 60, reserve = 300, reload = 2.3, glow = "a8f0ff", shatter = 150,
+		weight = 6.0, name = "FREEZE RAY", what = "freezes them, then they shatter", wonder = true, mode = "frost", damage = 6, chill = 0.2, pierce = 1, delay = 0.08, auto = true, mag = 60, reserve = 300, reload = 2.3, glow = "a8f0ff", shatter = 150,
 		muzzle = -0.5,
 		pap = {name = "ABSOLUTE ZERO", what = "freezes twice as fast, through six", damage = 14, chill = 0.4, pierce = 5, mag = 100, reserve = 500, shatter = 500},
 	},
