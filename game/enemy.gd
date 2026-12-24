@@ -331,7 +331,7 @@ func hurt(amount: int, head := false) -> void:
 		arena.blast(position + Vector3.UP, 3, shatter, false)
 	else:
 		health -= amount
-	arena.burst(position + Vector3.UP * 1.2, Color("6a0808"), 6, 0.055)
+	arena.burst(middle(), Color("6a0808"), 6, 0.055)
 	flinch = 1.0
 	if health <= 0:
 		if head:
@@ -346,13 +346,13 @@ func hurt(amount: int, head := false) -> void:
 
 func die() -> void:
 	health = 0
-	arena.spray(position + Vector3.UP * 1.1, away(), 1.2)
+	arena.spray(middle(), away(), 1.2)
 	arena.play("kill", position)
 	remove_from_group("enemies")
 	collision_layer = 0
 	held = 0
 	add_to_group("bodies")
-	if rising > 0: # still in the ground
+	if rising > 0 and not torn_out(): # still in the ground
 		set_physics_process(false)
 		var sink := create_tween()
 		sink.tween_property(self, "position:y", position.y - DEPTH, 0.6)
@@ -365,6 +365,30 @@ func die() -> void:
 			kick = (position - arena.player.position).normalized() * 3.5 + Vector3.UP * 1.5
 		shove(kick)
 	arena.enemy_died(self)
+
+# Where to bleed from: the chest, or just above the grave if that's still in it.
+func middle() -> Vector3:
+	var at := position + Vector3.UP * 1.1
+	if rising > 0:
+		at.y = maxf(at.y, ground + 0.3)
+	return at
+
+# Killed halfway out of its grave: what's still in the ground stays there, and the rest is a body like any other.
+# Returns false if the chest isn't out yet; then whatever does stick out bursts.
+func torn_out() -> bool:
+	var chest_out: bool = pieces[0].mesh.global_position.y > ground + 0.1
+	for i in range(1, 6):
+		var piece := pieces[i]
+		if piece.has("gone"):
+			continue
+		if piece.mesh.global_position.y < ground:
+			piece.left = 0.0
+			remove_piece(piece)
+		elif not chest_out:
+			pop(i)
+	if chest_out:
+		rising = 0
+	return chest_out
 
 func away() -> Vector3:
 	return (global_position + Vector3.UP - arena.player.camera.global_position).normalized()

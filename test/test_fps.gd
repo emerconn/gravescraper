@@ -379,6 +379,21 @@ func guns() -> void:
 		await frames(1)
 	check(hollow.health <= 0 and hollow.parts.size() == 1, "nothing survives losing its chest (%d big shots)" % holes)
 	await frames(60)
+	for depth: float in [0.6, 1.3]: # how deep it still is
+		clear(a)
+		for g in get_nodes_in_group("gibs"):
+			g.free()
+		var riser = dummy(a, Vector3(18, 0, 14))
+		riser.rising = riser.RISE * depth / riser.DEPTH
+		await frames(1)
+		riser.hurt(riser.health)
+		await frames(2)
+		if depth < 1:
+			check(riser.parts.size() > 1 and riser.pieces[2].has("gone"), "killed halfway out of the grave, the top half is a ragdoll (%d parts)" % riser.parts.size())
+			await frames(60)
+			check(riser.position.y > -1.2, "and stays above ground (%.1f)" % riser.position.y)
+		else:
+			check(riser.parts.is_empty() and get_nodes_in_group("gibs").size() > 3, "killed with only its head out, that bursts (%d bits)" % get_nodes_in_group("gibs").size())
 	var loser = dummy(a, Vector3(18, 0, 14))
 	loser.launch(Vector3.FORWARD, 4)
 	await frames(5)
