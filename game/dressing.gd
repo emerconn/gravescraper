@@ -6,7 +6,7 @@ const Arena := preload("res://game/arena.gd")
 const H := 4.0 # walls
 const LOW := 1.2 # crates
 
-var on: Node3D
+var boxes := [] # what has been added: [where, size, material] of each, for Arena.batch
 var rng := RandomNumberGenerator.new()
 var look: Dictionary
 
@@ -33,9 +33,7 @@ func lit(color: String, power := 2.0) -> Material:
 	return Arena.glow(Color(color), power)
 
 func add(size: Vector3, at: Vector3, mat: Material, turn := Vector3.ZERO) -> void:
-	var m := Arena.mesh_box(size, mat, at)
-	m.rotation = turn
-	on.add_child(m)
+	boxes.append([Transform3D(Basis.from_euler(turn), at), size, mat])
 
 func some(low: float, high: float) -> float:
 	return rng.randf_range(low, high)

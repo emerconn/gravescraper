@@ -730,9 +730,9 @@ func floors() -> void:
 			seen["".join(map.values())] = true
 			themes[a.Floors.theme(a.tower_seed, n).name] = true
 			a.use_map(n)
-			var all: Rect2i = a.Floors.area(n)
+			var all: Rect2i = a.Floors.area(a.tower_seed, n)
 			var ok: bool = map.size() == all.get_area()
-			ok = ok and map == a.Floors.generate(a.tower_seed, n) and "H" in map.values()
+			ok = ok and map == a.Floors.make(a.tower_seed, n) and "H" in map.values()
 			ok = ok and (a.Floors.theme(a.tower_seed, n) == a.Floors.theme(a.tower_seed, n + 1)) == (n % 5 != 0)
 			for st in a.STAIRS:
 				for x in st.cells.size.x + 2:
@@ -751,7 +751,7 @@ func floors() -> void:
 	check(seen.size() > count * 0.99, "floors are different (%d of %d unique)" % [seen.size(), count])
 	check(themes.size() == a.Floors.THEMES.size(), "every theme turns up")
 
-	var ours := corners(Transform2D(0, a.edge_of(999).get_center()), a.edge_of(999).size + Vector2.ONE * 2)
+	var ours := corners(Transform2D(0, Vector2(a.COLS, a.ROWS) * a.CELL / 2), Vector2.ONE * (a.Floors.REACH * a.CELL + 2) * 2)
 	var inside := []
 	for tower in range(1, 201):
 		a.city.list.clear()

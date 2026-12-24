@@ -311,6 +311,7 @@ func paint() -> void:
 	else:
 		paint_health()
 		paint_tower()
+		paint_way()
 		paint_money()
 		paint_ammo()
 		paint_cross()
@@ -398,6 +399,30 @@ func paint_tower() -> void:
 		ink.draw_rect(Rect2(at, Vector2(10, 8)), glow if lit else Color("0c0f0e"))
 	if left <= 3 and left > 0:
 		text(roof + Vector2(wide, high + 25), "%d LEFT" % left, 20, BONE, 1)
+
+# Where the stairs are, however far away: over them if they're in view, at the edge of the screen if not.
+func paint_way() -> void:
+	if not arena.next:
+		return
+	var camera: Camera3D = arena.player.camera
+	var goal: Vector3 = arena.stairs_foot()
+	var middle := ink.size / 2
+	var seen := camera.to_local(goal)
+	var at := middle + Vector2(seen.x, -seen.y) / maxf(-seen.z, 0.01) * middle.y / tan(deg_to_rad(camera.fov / 2))
+	var room := Rect2(Vector2(150, 150), ink.size - Vector2(300, 330))
+	if seen.z > -0.5 or not room.has_point(at): # slide along to the edge
+		var way := Vector2(seen.x, -seen.y if seen.z < 0 else absf(seen.z)).normalized()
+		var reach := (room.size / 2 / way.abs().max(Vector2.ONE * 0.001))
+		at = room.get_center() + way * minf(reach.x, reach.y)
+	var far := goal.distance_to(arena.player.position)
+	if far < 4:
+		return
+	var bounce := sin(time * 5) * 4
+	for k in 2:
+		var tip := at + Vector2(0, bounce - k * 11)
+		ink.draw_polyline([tip + Vector2(-15, -9), tip, tip + Vector2(15, -9)], Color(0, 0, 0, 0.6), 9)
+		ink.draw_polyline([tip + Vector2(-15, -9), tip, tip + Vector2(15, -9)], AMBER, 5)
+	text(at + Vector2(0, 28 + bounce), "STAIRS %d m" % far, 17, AMBER, 0)
 
 func paint_money() -> void:
 	var cash := "$" + thousands(arena.cash)

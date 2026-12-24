@@ -4,6 +4,7 @@ extends Node3D
 
 const STREET := -120.0 # how far down it is from the first floor
 const BLOCK := 54.0 # from one street to the next
+const ROOM := 22.0 # how much further away everything is, so our tower can be wide
 const RAIN := 3000 # drops around you
 # clouds: how much of the sky. fog: how thick. rain, snow, storm and wind: 0-1. The colours are the haze and the light from the sky.
 const WEATHER := {
@@ -78,6 +79,7 @@ shader_type spatial;
 render_mode unshaded;
 uniform float block = 54.0;
 uniform vec2 middle;
+uniform float room;
 varying vec3 at;
 """ + NOISE + """
 void vertex() { at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
@@ -90,7 +92,8 @@ vec3 cars(float along, float across, float seed) {
 	return (side > 0.0 ? vec3(1.0, 0.9, 0.65) : vec3(1.0, 0.1, 0.05)) * here * spot * 2.2;
 }
 void fragment() {
-	vec2 p = (at.xz - middle) / block;
+	vec2 p = at.xz - middle;
+	p = sign(p) * max(abs(p) - room, 0.0) / block;
 	vec2 off = (fract(p) - 0.5) * block; // streets run between the blocks
 	vec2 id = floor(p);
 	vec3 color = vec3(0.02, 0.022, 0.025);
@@ -178,6 +181,7 @@ var strike := 6.0 # until the next lightning
 var env: Environment
 var bolt := DirectionalLight3D.new()
 var towers := MultiMeshInstance3D.new()
+var shaft := MultiMeshInstance3D.new() # our own
 var sky := MeshInstance3D.new()
 var drops := MultiMeshInstance3D.new()
 var list := [] # every box: [size, middle, turn, look]
@@ -205,15 +209,11 @@ func setup(from: Node3D, moon: Vector3) -> void:
 	ground.mesh = PlaneMesh.new()
 	ground.mesh.size = Vector2.ONE * 1500
 	ground.position = middle + Vector3.UP * STREET
-	ground.material_override = shaded(STREETS, {block = BLOCK, middle = Vector2(middle.x, middle.z)}) # a block is centred on the tower
+	ground.material_override = shaded(STREETS, {block = BLOCK, room = ROOM, middle = Vector2(middle.x, middle.z)}) # a block is centred on the tower
 	add(ground)
-	var own := boxes([[Vector3.ONE, Vector3.ZERO, 0.0, Color(0.37, 0.05, 0.1, 9999)]], BoxMesh.new())
-	var mine := MultiMeshInstance3D.new()
-	mine.multimesh = own
-	mine.material_override = towers.material_override
-	mine.name = "shaft"
-	add(mine)
-	raise_to(0, arena.edge_of(1))
+	shaft.material_override = towers.material_override
+	add(shaft)
+	raise_to(0, arena.ground_plan(arena.tower_seed, 1, 99))
 	sky.mesh = SphereMesh.new()
 	sky.mesh.radius = 1400
 	sky.mesh.height = 2800
@@ -240,7 +240,7 @@ func skyline(rng: RandomNumberGenerator) -> void:
 			var far := maxi(absi(x), absi(z))
 			if far == 0 or far > 5 and rng.randf() < 0.3:
 				continue
-			fill_block(middle + Vector3(x, 0, z) * BLOCK, far, rng)
+			fill_block(middle + Vector3(x, 0, z) * BLOCK + Vector3(signi(x), 0, signi(z)) * ROOM, far, rng)
 
 func add(m: GeometryInstance3D) -> void:
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -344,11 +344,10 @@ func building(at: Vector3, wide: float, deep: float, tall: float, rng: RandomNum
 			tips.append([Vector3.ONE * 1.5, Vector3(at.x, STREET + tall + 1, at.z), 0.0, Color(rng.randf(), 0, 0, 0)])
 
 # Our own tower reaches up to just under the floor you're on.
-func raise_to(y: float, edge: Rect2) -> void:
-	var mine: Node3D = get_node("shaft")
+func raise_to(y: float, plan: Array) -> void:
 	var top: float = y - arena.SLAB_H - 0.02
-	mine.scale = Vector3(edge.size.x - 0.1, top - STREET, edge.size.y - 0.1)
-	mine.position = Vector3(edge.get_center().x, (top + STREET) / 2, edge.get_center().y)
+	shaft.multimesh = boxes(plan.map(func(r: Rect2) -> Array:
+		return [Vector3(r.size.x, top - STREET, r.size.y), Vector3(r.get_center().x, (top + STREET) / 2, r.get_center().y), 0.0, Color(0.37, 0.05, 0.1, 9999)]), BoxMesh.new())
 
 func turn_to(name: String) -> void:
 	want = WEATHER[name]

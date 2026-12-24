@@ -10,7 +10,7 @@ permissions:
 
 concurrency:
   group: publish
-  cancel-in-progress: true # the newest push goes live soonest
+  cancel-in-progress: false # or agents that push often would keep stopping each other; only the newest waits in line
 
 env: # git warns about its default branch name otherwise
   GIT_CONFIG_COUNT: 1

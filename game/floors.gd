@@ -1,15 +1,16 @@
 extends RefCounted
 # Generates floor layouts. The same tower seed and floor number always give the same map.
-# '#' wall  'c' crate (jumpable cover)  'P' player  'S' grave zombies rise from  'H' health pickup
+# ' ' no floor at all  '#' wall  'c' crate (jumpable cover)  'P' player  'S' grave zombies rise from  'H' health pickup
 #
-# Five floors make a block: one theme (how it looks), its own weather, and a boss at the end. Within a block every
-# floor is laid out in another way, and each block is bigger than the last.
+# Five floors make a block: one theme (how it looks), its own weather, and a boss at the end. Every floor follows a plan,
+# and no plan comes back until the others have been used. Each block is bigger than the last.
 
 const Arena := preload("res://game/arena.gd")
 const CHUNK := 4
-const MIN_COVER := 6
-const GROW := 2 # cells added on every side for each block
-const MOST_GROWTH := 6
+const GROW := 3 # cells wider and deeper for each block
+const MOST_GROWTH := 12
+const REACH := 25 # cells a floor may stretch from the tower's middle, or it runs into the neighbours
+const GRAVES := 60 # one for every so many open cells
 
 # How a theme looks is up to dressing.gd; "wall" and "crate" say which of its builders to use.
 const THEMES := [
@@ -22,122 +23,369 @@ const THEMES := [
 	{name = "THE CATHEDRAL", boss = "THE BISHOP", wall = "arch", crate = "pew", ground = "46413f", line = "2a2626", stone = "5d5753", lamp = "ffb45a", weather = ["snow", "clear"]},
 	{name = "THE NIGHTCLUB", boss = "THE BOUNCER", wall = "neon", crate = "slot", ground = "1f1a2b", line = "4a2a6a", stone = "2f2a3c", lamp = "ff4ad0", weather = ["storm", "rain"]},
 ]
-const LAYOUTS := {
-	yard = [["....", ".cc.", "....", "...."], ["#...", "....", "....", "...#"], ["....", "..c.", ".c..", "...."], [".##.", ".#..", "....", "...."], ["....", "...#", "...#", "...."]],
-	halls = [["####", "....", "....", "...."], ["#...", "#...", "#...", "#..."], ["##..", "....", "....", "..##"], ["....", "....", "##.#", "...."], ["#..#", "....", "....", "#..c"]],
-	columns = [["#..#", "....", "....", "#..#"], ["....", ".#..", "....", "...#"], ["#...", "..c.", "....", "..#."], ["....", ".#.#", "....", ".#.#"]],
-	maze = [["##.#", "#...", "..#.", "#.##"], ["####", "....", ".###", "...."], ["#..#", "#..#", "#..#", "...."], [".##.", "....", ".##.", "...."], ["#.##", "#...", "###.", "...."], ["..#.", "###.", "....", ".###"]],
-	market = [["cc..", "....", "..cc", "...."], ["c..c", "....", ".cc.", "...."], ["....", "c.c.", "....", ".c.c"], ["#c..", "....", "....", "..c#"]],
-	arena = [["....", "....", "....", "...."], ["....", ".#..", "....", "...."], ["....", "....", "..c.", "...."], ["c...", "....", "....", "...."]],
+# How big each plan is in the first block, in cells. The functions further down draw them.
+const PLANS := {
+	yard = Vector2i(28, 26), # patches of scattered cover, and open ground
+	streets = Vector2i(32, 30), # solid blocks with streets between them
+	rooms = Vector2i(30, 26), # rooms with doors
+	aisles = Vector2i(24, 34), # long rows to look down
+	maze = Vector2i(28, 26),
+	rings = Vector2i(30, 30), # walls inside walls, with gates
+	nave = Vector2i(24, 36), # a long hall of columns, with chapels off it
+	arena = Vector2i(30, 28), # for bosses
 }
+const PATCHES := [
+	[["....", ".cc.", "....", "...."], ["#...", "....", "....", "...#"], ["....", "..c.", ".c..", "...."], [".##.", ".#..", "....", "...."], ["....", "...#", "...#", "...."]],
+	[["#..#", "....", "....", "#..#"], ["....", ".#..", "....", "...#"], ["#...", "..c.", "....", "..#."], ["....", ".#.#", "....", ".#.#"]],
+	[["cc..", "....", "..cc", "...."], ["c..c", "....", ".cc.", "...."], ["....", "c.c.", "....", ".c.c"], ["#c..", "....", "....", "..c#"]],
+	[["####", "....", "....", "...."], ["#...", "#...", "#...", "#..."], ["##..", "....", "....", "..##"], ["....", "....", "##.#", "...."]],
+	[["....", "....", "....", "...."], ["....", "....", "..c.", "...."]],
+]
+const WAYS: Array[Vector2i] = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
+
+static var made := {} # the last few maps, because each takes a moment
 
 static func block_of(floor_number: int) -> int:
 	return (floor_number - 1) / Arena.BOSS_EVERY
 
+# The same list in another order, always the same one for the same key.
+static func shuffled(list: Array, key: String) -> Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(key)
+	for i in range(list.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var kept: Variant = list[i]
+		list[i] = list[j]
+		list[j] = kept
+	return list
+
 static func theme(tower: int, floor_number: int) -> Dictionary:
 	# A different order in every tower, but always out of the graveyard.
-	var order := range(1, THEMES.size())
-	var rng := RandomNumberGenerator.new()
-	var round := block_of(floor_number) / THEMES.size()
-	rng.seed = hash("%d themes %d" % [tower, round])
-	for i in range(order.size() - 1, 0, -1):
-		var j := rng.randi_range(0, i)
-		var kept: int = order[i]
-		order[i] = order[j]
-		order[j] = kept
-	return THEMES[([0] + order)[block_of(floor_number) % THEMES.size()]]
+	var order := [0] + shuffled(range(1, THEMES.size()), "%d themes %d" % [tower, block_of(floor_number) / THEMES.size()])
+	return THEMES[order[block_of(floor_number) % THEMES.size()]]
 
-static func layout_of(tower: int, floor_number: int) -> String:
+static func plan_of(tower: int, floor_number: int) -> String:
 	if floor_number % Arena.BOSS_EVERY == 0:
 		return "arena"
-	var kinds := ["yard", "halls", "columns", "maze", "market"]
-	return kinds[(tower + block_of(floor_number) * 2 + floor_number * 2) % kinds.size()]
+	if floor_number == 1: # easy to read, for a start
+		return "yard"
+	var kinds := PLANS.keys().filter(func(k: String) -> bool: return k != "arena")
+	var turn := floor_number - 2 - block_of(floor_number) # bosses don't use one up
+	return shuffled(kinds, "%d plans %d" % [tower, turn / kinds.size()])[turn % kinds.size()]
 
 static func weather(tower: int, floor_number: int) -> String:
 	if floor_number < 3:
 		return "clear"
 	return theme(tower, floor_number).weather[((floor_number - 1) % Arena.BOSS_EVERY) / 2 % 2]
 
-# Which cells a floor covers. Bigger ones reach out on every side, so stairs stay where they are.
-static func area(floor_number: int) -> Rect2i:
-	return Rect2i(0, 0, Arena.COLS, Arena.ROWS).grow(mini(block_of(floor_number) * GROW, MOST_GROWTH))
+# Which cells a floor covers, with a ring of nothing around it. The stairs never move, but the floor reaches out from them
+# in another direction each time.
+static func area(tower: int, floor_number: int) -> Rect2i:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%d/%d/size" % [tower, floor_number])
+	var size: Vector2i = PLANS[plan_of(tower, floor_number)] + Vector2i.ONE * mini(block_of(floor_number) * GROW, MOST_GROWTH)
+	if size.x != size.y and rng.randf() < 0.4:
+		size = Vector2i(size.y, size.x)
+	var least := Vector2i(Arena.COLS, Arena.ROWS)
+	var from := Vector2i.ZERO
+	for i in 2:
+		from[i] = rng.randi_range(maxi(least[i] - size[i], least[i] / 2 - REACH), mini(0, least[i] / 2 + REACH - size[i]))
+	return Rect2i(from, size)
 
 # A map is a dictionary from cell to character, so cells can be below zero.
 static func generate(tower: int, floor_number: int) -> Dictionary:
+	var key := Vector2i(tower, floor_number)
+	if key not in made:
+		if made.size() > 3:
+			made.clear()
+		made[key] = make(tower, floor_number)
+	return made[key]
+
+static func make(tower: int, floor_number: int) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%d/%d" % [tower, floor_number]) # nearby raw seeds give similar numbers
-	while true: # nearly every try is good
-		var map := layout(rng, LAYOUTS[layout_of(tower, floor_number)], floor_number)
-		if is_good(map, area(floor_number)):
-			return map
-	return {}
-
-static func layout(rng: RandomNumberGenerator, chunks: Array, floor_number: int) -> Dictionary:
-	var all := area(floor_number)
+	var all := area(tower, floor_number)
 	var inside := all.grow(-1)
 	var map := {}
 	for y in range(all.position.y, all.end.y):
 		for x in range(all.position.x, all.end.x):
-			map[Vector2i(x, y)] = "." if inside.has_point(Vector2i(x, y)) else "#"
-
-	var mirrored := rng.randf() < 0.5
-	var room := all.grow(-2)
-	for y in range(2 - CHUNK * 3, all.end.y, CHUNK):
-		if y < room.position.y or y + CHUNK > room.end.y:
-			continue
-		var row := {}
-		for x in range(5 - CHUNK * 3, all.end.x, CHUNK):
-			if x < room.position.x or x + CHUNK > room.end.x:
-				continue
-			var opposite := 14 - x # of the tower's middle, which is between 8 and 9
-			var pick := [chunks[rng.randi_range(0, chunks.size() - 1)], rng.randf() < 0.5, rng.randf() < 0.5]
-			if mirrored and opposite in row:
-				pick = [row[opposite][0], not row[opposite][1], row[opposite][2]]
-			row[x] = pick
-			for i in CHUNK:
-				for j in CHUNK:
-					var what: String = pick[0][CHUNK - 1 - j if pick[2] else j][CHUNK - 1 - i if pick[1] else i]
-					if not near_stairs(Vector2i(x + i, y + j)):
-						map[Vector2i(x + i, y + j)] = what
-
+			map[Vector2i(x, y)] = "." if inside.has_point(Vector2i(x, y)) else " "
+	match plan_of(tower, floor_number):
+		"yard": yard(rng, map, inside)
+		"streets": streets(rng, map, inside)
+		"rooms": rooms(rng, map, inside)
+		"aisles": aisles(rng, map, inside)
+		"maze": maze(rng, map, inside)
+		"rings": rings(rng, map, inside)
+		"nave": nave(rng, map, inside)
+		"arena": arena(rng, map, inside)
+	if rng.randf() < 0.4: # the same on both sides
+		for at: Vector2i in map:
+			var other := Vector2i(all.position.x + all.end.x - 1 - at.x, at.y)
+			if at.x < other.x:
+				map[other] = map[at]
+	for s: Dictionary in Arena.STAIRS:
+		fill(map, s.cells.grow(1), ".")
 	if floor_number == 1:
+		fill(map, Rect2i(7, Arena.ROWS - 4, 3, 3), ".")
 		map[Vector2i(8, Arena.ROWS - 2)] = "P"
-	# A grave in every corner, so there is always one well away from the player. More as you climb.
-	for x: int in [inside.position.x, inside.end.x - 3]:
-		for y: int in [inside.position.y, inside.end.y - 2]:
-			put(rng, map, "S", Rect2i(x, y, 3, 2))
-	for i in mini(floor_number / 3, 4) + block_of(floor_number) / 2:
-		put(rng, map, "S", Rect2i(inside.position.x, inside.position.y + 1, inside.size.x, inside.size.y - 2)) # shops stand along the first and last rows
-	put(rng, map, "H", Rect2i(5, 2, 8, 12))
+	join(map, inside)
+	bury(rng, map, inside)
 	return map
+
+static func fill(map: Dictionary, where: Rect2i, what: String) -> void:
+	for y in range(where.position.y, where.end.y):
+		for x in range(where.position.x, where.end.x):
+			if map.get(Vector2i(x, y), " ") != " ":
+				map[Vector2i(x, y)] = what
 
 static func near_stairs(at: Vector2i) -> bool:
 	return Arena.STAIRS.any(func(s: Dictionary) -> bool: return s.cells.grow(1).has_point(at))
 
-# Puts something on a random empty cell, away from the stairs.
-static func put(rng: RandomNumberGenerator, map: Dictionary, what: String, where: Rect2i) -> void:
-	var free: Array[Vector2i] = []
-	for y in range(where.position.y, where.end.y):
-		for x in range(where.position.x, where.end.x):
-			var at := Vector2i(x, y)
-			if map[at] == "." and not near_stairs(at):
-				free.append(at)
-	map[free[rng.randi_range(0, free.size() - 1)]] = what
+# Opens a way to every place that is walled off. Over a gap that makes a bridge.
+static func join(map: Dictionary, inside: Rect2i) -> void:
+	var reached := {}
+	flood(map, reached, Arena.STAIRS[0].cells.position)
+	for start: Vector2i in map:
+		if map[start] in "#c " or start in reached:
+			continue
+		var from := {start: start}
+		var queue: Array[Vector2i] = [start]
+		var i := 0
+		while i < queue.size():
+			var at := queue[i]
+			i += 1
+			if at in reached:
+				while at != start:
+					at = from[at]
+					if map[at] in "#c ":
+						map[at] = "."
+				break
+			for way in WAYS:
+				if at + way not in from and inside.has_point(at + way):
+					from[at + way] = at
+					queue.append(at + way)
+		flood(map, reached, start)
 
-# Enough cover, and no walled-off pockets: anywhere open can be reached from anywhere else.
-static func is_good(map: Dictionary, all: Rect2i) -> bool:
-	var open := {}
-	var inside := all.grow(-1)
-	for at: Vector2i in map:
-		if inside.has_point(at) and map[at] not in "#c":
-			open[at] = true
-	if inside.get_area() - open.size() < MIN_COVER:
-		return false
-	var queue: Array[Vector2i] = [open.keys()[0]]
-	open.erase(queue[0])
+static func flood(map: Dictionary, reached: Dictionary, start: Vector2i) -> void:
+	var queue: Array[Vector2i] = [start]
+	reached[start] = true
 	while queue:
 		var at: Vector2i = queue.pop_back()
-		for step: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
-			if open.erase(at + step):
-				queue.append(at + step)
-	return open.is_empty()
+		for way in WAYS:
+			if at + way not in reached and map[at + way] not in "#c ":
+				reached[at + way] = true
+				queue.append(at + way)
+
+# Graves all over, so there's always one near the player but not too near, and somewhere the one medkit.
+static func bury(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i) -> void:
+	var free: Array[Vector2i] = []
+	for at: Vector2i in map:
+		if map[at] == "." and not near_stairs(at):
+			free.append(at)
+	var graves: Array[Vector2i] = []
+	var want := clampi(free.size() / GRAVES, 8, 20)
+	for apart: int in [6, 4, 2]:
+		for tries in want * 6:
+			var at := free[rng.randi_range(0, free.size() - 1)]
+			if graves.size() < want and graves.all(func(g: Vector2i) -> bool: return (g - at).length_squared() >= apart * apart):
+				graves.append(at)
+				map[at] = "S"
+	while true:
+		var at := free[rng.randi_range(0, free.size() - 1)]
+		if map[at] == ".":
+			map[at] = "H"
+			return
+
+# --- Plans ---
+
+static func yard(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i) -> void:
+	var kinds := {}
+	for y in range(inside.position.y + 1, inside.end.y - CHUNK, CHUNK):
+		for x in range(inside.position.x + 1, inside.end.x - CHUNK, CHUNK):
+			var patch := (Vector2i(x, y) - inside.position) / (CHUNK * 2)
+			if patch not in kinds:
+				kinds[patch] = PATCHES[rng.randi_range(0, PATCHES.size() - 1)]
+			var pick: Array = kinds[patch][rng.randi_range(0, kinds[patch].size() - 1)]
+			var flip := [rng.randf() < 0.5, rng.randf() < 0.5]
+			for i in CHUNK:
+				for j in CHUNK:
+					map[Vector2i(x + i, y + j)] = pick[CHUNK - 1 - j if flip[0] else j][CHUNK - 1 - i if flip[1] else i]
+
+# Where things of random lengths go along a line, with gaps between them: [start, length] of each.
+static func cuts(rng: RandomNumberGenerator, from: int, to: int, short: int, long: int, gap: int) -> Array:
+	var all := []
+	while from + 2 <= to:
+		var size := mini(rng.randi_range(short, long), to - from)
+		all.append([from, size])
+		from += size + gap + rng.randi() % 2
+	return all
+
+static func streets(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i) -> void:
+	var rows := cuts(rng, inside.position.y + 2, inside.end.y - 2, 3, 6, 2)
+	for across: Array in cuts(rng, inside.position.x + 2, inside.end.x - 2, 3, 6, 2):
+		for down: Array in rows:
+			var block := Rect2i(across[0], down[0], across[1], down[1])
+			var kind := rng.randi() % 8
+			if kind == 0: # a square with something in the middle
+				map[block.get_center()] = "#"
+			elif kind == 1: # goods, stacked up
+				for i in block.get_area() / 3:
+					map[block.position + Vector2i(rng.randi_range(0, block.size.x - 1), rng.randi_range(0, block.size.y - 1))] = "c"
+			else:
+				fill(map, block, "#")
+				if mini(block.size.x, block.size.y) > 3: # you can go in, and out the other side
+					fill(map, block.grow(-1), ".")
+					if rng.randf() < 0.5:
+						fill(map, Rect2i(block.position.x, block.get_center().y, block.size.x, 1), ".")
+					else:
+						fill(map, Rect2i(block.get_center().x, block.position.y, 1, block.size.y), ".")
+	for i in inside.get_area() / 60:
+		map[Vector2i(rng.randi_range(inside.position.x, inside.end.x - 1), rng.randi_range(inside.position.y, inside.end.y - 1))] = "c"
+
+static func rooms(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i) -> void:
+	var todo: Array[Rect2i] = [inside]
+	while todo:
+		var room: Rect2i = todo.pop_back()
+		var way := 0 if room.size.x > room.size.y or room.size.x == room.size.y and rng.randf() < 0.5 else 1 # across the long side
+		var long := room.size[way]
+		if long < 11 or long < 15 and rng.randf() < 0.3:
+			furnish(rng, map, room)
+			continue
+		var at := rng.randi_range(5, long - 6)
+		var wall := room
+		wall.position[way] += at
+		wall.size[way] = 1
+		fill(map, wall, "#")
+		var width := wall.size[1 - way]
+		for i in 1 + width / 11:
+			var door := wall
+			door.position[1 - way] += rng.randi_range(width * i / (1 + width / 11) + 1, width * (i + 1) / (1 + width / 11) - 3)
+			door.size[1 - way] = 2
+			fill(map, door, ".")
+		var first := room
+		first.size[way] = at
+		var second := room
+		second.position[way] += at + 1
+		second.size[way] = long - at - 1
+		todo.append_array([first, second])
+
+static func furnish(rng: RandomNumberGenerator, map: Dictionary, room: Rect2i) -> void:
+	var middle := room.get_center()
+	var inner := room.grow(-2)
+	match rng.randi() % 6:
+		0: # columns
+			for x: int in [inner.position.x, inner.end.x - 1]:
+				for y: int in [inner.position.y, inner.end.y - 1]:
+					map[Vector2i(x, y)] = "#"
+		1: fill(map, Rect2i(inner.position.x, middle.y, inner.size.x, 1), "c")
+		2: fill(map, Rect2i(middle - Vector2i.ONE, Vector2i(2, 2)), "#")
+		3: # a wall to hide behind
+			fill(map, Rect2i(middle.x, inner.position.y, 1, maxi(1, inner.size.y / 2)), "#")
+			fill(map, Rect2i(middle.x - 1, inner.position.y, 1, 1), "c")
+		4:
+			for i in 4:
+				map[inner.position + Vector2i(rng.randi_range(0, maxi(0, inner.size.x - 1)), rng.randi_range(0, maxi(0, inner.size.y - 1)))] = "c"
+
+static func aisles(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i) -> void:
+	var way := 0 if inside.size.x < inside.size.y else 1 # rows run across the short side
+	var y := inside.position[1 - way] + 2
+	while y < inside.end[1 - way] - 2:
+		var what := "c" if rng.randf() < 0.25 else "#"
+		for piece: Array in cuts(rng, inside.position[way] + rng.randi_range(0, 3), inside.end[way], 3, 9, 2):
+			var row := Rect2i(0, 0, 1, 1)
+			row.position[way] = piece[0]
+			row.position[1 - way] = y
+			row.size[way] = piece[1]
+			fill(map, row, what)
+			if what == "#" and rng.randf() < 0.3: # something left at the end of it
+				row.size[way] = 1
+				fill(map, row, "c")
+		y += rng.randi_range(3, 4)
+
+# Passages two cells wide, with enough ways round that you're rarely stuck in a dead end.
+static func maze(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i) -> void:
+	var rooms := (inside.size + Vector2i.ONE) / 3
+	for x in rooms.x * 3 - 1:
+		for y in rooms.y * 3 - 1:
+			if x % 3 == 2 or y % 3 == 2:
+				map[inside.position + Vector2i(x, y)] = "#"
+	var been := {Vector2i.ZERO: true}
+	var trail: Array[Vector2i] = [Vector2i.ZERO]
+	while trail:
+		var at: Vector2i = trail.back()
+		var ways := WAYS.filter(func(w: Vector2i) -> bool: return Rect2i(Vector2i.ZERO, rooms).has_point(at + w) and at + w not in been)
+		if not ways:
+			trail.pop_back()
+			continue
+		var way: Vector2i = ways[rng.randi_range(0, ways.size() - 1)]
+		been[at + way] = true
+		trail.append(at + way)
+		open(map, inside, at, way)
+	for x in rooms.x - 1:
+		for y in rooms.y - 1:
+			if rng.randf() < 0.55:
+				open(map, inside, Vector2i(x, y), [Vector2i.RIGHT, Vector2i.DOWN][rng.randi() % 2])
+
+static func open(map: Dictionary, inside: Rect2i, at: Vector2i, way: Vector2i) -> void:
+	fill(map, Rect2i(inside.position + at * 3 + way.maxi(0) * 2 + way.mini(0), Vector2i.ONE + Vector2i(absi(way.y), absi(way.x))), ".")
+
+static func rings(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i) -> void:
+	var ring := inside.grow(-3)
+	while mini(ring.size.x, ring.size.y) > 4:
+		fill(map, ring, "#")
+		fill(map, ring.grow(-1), ".")
+		for side in WAYS: # gates
+			var way := 0 if side.x == 0 else 1
+			for i in 1 + ring.size[way] / 14:
+				var gate := ring
+				gate.size[1 - way] = 1
+				if side.x + side.y > 0:
+					gate.position[1 - way] = ring.end[1 - way] - 1
+				gate.size[way] = 3
+				gate.position[way] += rng.randi_range(1, maxi(1, ring.size[way] - 4))
+				fill(map, gate, ".")
+				if rng.randf() < 0.5: # half blocked
+					gate.position[1 - way] += -2 if side.x + side.y > 0 else 2
+					gate.size[way] = 2
+					fill(map, gate, "c")
+		ring = ring.grow(-rng.randi_range(4, 5))
+
+static func nave(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i) -> void:
+	var way := 1 if inside.size.x < inside.size.y else 0 # it runs along the long side
+	var middle := inside.get_center()[1 - way]
+	var side := inside.size[1 - way] / 2 # from the middle to the edge
+	var columns := [3, 7] if side > 14 else [3]
+	var set_at := func(along: int, out: int, what: String) -> void:
+		for o: int in [middle + out, middle - 1 - out]: # both sides
+			var at := Vector2i.ZERO
+			at[way] = along
+			at[1 - way] = o
+			if inside.has_point(at):
+				map[at] = what
+	for y in range(inside.position[way] + 2, inside.end[way] - 2):
+		var step := y - inside.position[way] - 2
+		if step % 4 == 0:
+			for out: int in columns:
+				set_at.call(y, out, "#")
+		elif step % 4 == 2 and rng.randf() < 0.6: # pews
+			for out in [1, 2]:
+				set_at.call(y, out, "c")
+		if step % 7 == 3: # between the chapels
+			for out in range(maxi(columns.back() + 3, side - 4), side):
+				set_at.call(y, out, "#")
+		elif step % 7 == 6 and rng.randf() < 0.5:
+			set_at.call(y, side - 2, "c")
+
+# Room to run, with things to run around.
+static func arena(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i) -> void:
+	var middle := inside.get_center()
+	var many := rng.randi_range(6, 10)
+	var from := rng.randf() * TAU
+	for i in many:
+		for far: float in [0.34, 0.68]:
+			var at := middle + Vector2i(Vector2.from_angle(from + TAU * (i + (0.5 if far > 0.5 else 0.0)) / many) * Vector2(inside.size) / 2 * far)
+			var big := far > 0.5
+			fill(map, Rect2i(at, Vector2i(2, 2) if big else Vector2i(1, 1)), "#" if big or i % 2 else "c")
+	for corner: Vector2i in [Vector2i(3, 3), Vector2i(inside.size.x - 5, 3), Vector2i(3, inside.size.y - 5), inside.size - Vector2i(5, 5)]:
+		fill(map, Rect2i(inside.position + corner, Vector2i(2, 2)), "c")
