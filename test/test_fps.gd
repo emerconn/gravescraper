@@ -579,7 +579,7 @@ func guns() -> void:
 		wall.show_gun(id)
 		var span := AABB()
 		for m in wall.shown.find_children("*", "MeshInstance3D", true, false):
-			var part: AABB = wall.shown.transform * (m.get_parent().transform * m.get_aabb())
+			var part: AABB = wall.global_transform.affine_inverse() * m.global_transform * m.get_aabb()
 			span = span.merge(part) if span else part
 		if absf(span.get_center().x) > 0.01 or span.size.x > 1.6 or span.position.z < 0.26:
 			crooked.append("%s %s" % [id, span])
@@ -986,9 +986,36 @@ func guns() -> void:
 			a.cash = 100000
 			stands.gun[0].use()
 			check(p.guns.size() == 2 and p.weapon().id == stands.gun[0].item, "the stand sells a gun")
-			for i in 3:
-				stands.pap[0].use()
-			check(p.weapon().level == 2, "Pack-a-Punch works exactly twice")
+			var machine = stands.pap[0]
+			var other: String = p.guns[0].id
+			for i in 2:
+				p.equip(1)
+				p.weapon().ammo = 0
+				machine.use()
+				check(p.weapon().id == other and p.guns[1].has("away"), "the machine takes your gun, and you still have the other")
+				p.equip(1)
+				machine.use()
+				check(p.weapon().id == other and p.guns[1].level == i, "you can't have it back early")
+				await frames(270)
+				check(not machine.press.offering, "it isn't done yet")
+				await frames(40)
+				machine.use()
+				check(p.weapon().level == i + 1 and p.weapon().ammo == p.weapon().stats.mag and not p.weapon().has("away"), "after 5 seconds you take it back, better")
+			machine.use()
+			check(p.weapon().level == 2 and machine.press.at < 0, "Pack-a-Punch works exactly twice")
+			p.guns.assign([a.Guns.make("rifle")])
+			p.equip(0)
+			machine.use()
+			check(not p.gun.visible, "with one gun your hands are empty")
+			Input.action_press("shoot")
+			await frames(20)
+			Input.action_release("shoot")
+			check(p.guns[0].ammo == 30, "and you can't shoot")
+			p.take("smg")
+			check(p.guns.size() == 2 and p.gun.visible, "but you can take another")
+			machine.free()
+			check(p.guns[0].level == 1 and not p.guns[0].has("away") and p.gun.visible, "if you leave without it, it comes along")
+			stands.erase("pap")
 			stands.redeal[0].use()
 			check(a.deals == 1, "nothing to dig for once you've chosen")
 	p.perks.clear()

@@ -110,6 +110,21 @@ static func for_floor(n: int, rng: RandomNumberGenerator) -> String:
 			open.append(id)
 	return open[rng.randi_range(0, open.size() - 1)]
 
+# A gun lying on its side, this long and centred, for showing off.
+static func displayed(id: String, level: int, long: float, most := 1.8) -> Node3D:
+	var gun := model(id, level, false)
+	var size := AABB()
+	for m: MeshInstance3D in gun.find_children("*", "MeshInstance3D", true, false):
+		var at: AABB = m.get_parent().transform * m.get_aabb()
+		size = size.merge(at) if size else at
+	var big := minf(most, long / size.size.z)
+	gun.basis = Basis(Vector3.UP, PI / 2).scaled(Vector3.ONE * big)
+	gun.position = -(gun.basis * size.get_center())
+	var root := Node3D.new()
+	root.add_child(gun)
+	root.set_meta("thick", size.size.x * big)
+	return root
+
 # What a gun does, for the pause menu and before you buy: what's special about it, then its numbers.
 static func about(id: String, level: int) -> Array[String]:
 	var stats: Dictionary = make(id, level).stats

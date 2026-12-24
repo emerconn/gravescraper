@@ -474,6 +474,9 @@ func paint_ammo() -> void:
 	var s: Dictionary = g.stats
 	var glow := Color(s.glow).lerp(BONE, 0.35)
 	var corner := ink.size - Vector2(30, 28)
+	if g.has("away"):
+		text(corner, "IN THE MACHINE", 24, Color("c04dff").lerp(BONE, 0.35 + 0.2 * sin(time * 5)), 1, heavy)
+		return
 	var title := heavy.get_string_size(s.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
 	var up := 0.0
 	if s.get("mode") != "swing":

@@ -6,6 +6,7 @@ const Arena := preload("res://game/arena.gd")
 const Guns := preload("res://game/guns.gd")
 const Perks := preload("res://game/perks.gd")
 const Dressing := preload("res://game/dressing.gd")
+const Press := preload("res://game/press.gd")
 const REACH := 2.6
 const BOX_PRICE := 950
 const PAP_PRICES := [5000, 10000]
@@ -25,6 +26,7 @@ var kind := "" # gun, ammo, heal, box, pap, redeal or coffin
 var item := "" # which gun or upgrade
 var shown: Node3D # the gun on display, or what floats in the coffin
 var lid: Node3D
+var press: Press # Pack-a-Punch
 var rolling := 0.0
 var offer := 0.0 # seconds left to take what the box rolled
 
@@ -34,6 +36,9 @@ func _ready() -> void:
 		build_coffin()
 		return
 	var color := Color(COLORS[kind])
+	if kind == "pap":
+		build_press(color)
+		return
 	var low := kind in ["box", "ammo"]
 	var tall := 1.1 if low else 2.4
 	arena.box(self, Vector3(0, tall / 2, 0), Vector3(1.8, tall, 0.5), arena.wood if low or kind == "gun" else arena.stone)
@@ -56,6 +61,28 @@ func _ready() -> void:
 			"redeal": # a shovel
 				parts = [[Vector3(0, 1.3, 0.3), Vector3(0.06, 1.1, 0.06), "6a4a2a"], [Vector3(0, 1.86, 0.3), Vector3(0.26, 0.06, 0.06), "6a4a2a"], [Vector3(0, 0.66, 0.3), Vector3(0.3, 0.4, 0.05), "8a9096"]]
 		show_boxes(parts, self)
+
+func build_press(color: Color) -> void:
+	arena.box(self, Vector3(0, 1.25, 0), Vector3(1.96, 2.5, 0.74), null)
+	var parts := [[Vector3(0, 0.25, 0), Vector3(1.96, 0.5, 0.78), "474d4a"], [Vector3(0, 2.16, 0), Vector3(1.96, 0.42, 0.78), "474d4a"], [Vector3(0, 1.22, -0.29), Vector3(1.4, 1.5, 0.12), "1c1a22"],
+		[Vector3(0, 2.46, -0.04), Vector3(1.0, 0.22, 0.5), "565d58"], [Vector3(0, 2.63, -0.04), Vector3(0.72, 0.14, 0.46), "565d58"], [Vector3(0, 0.56, 0.04), Vector3(1.1, 0.13, 0.6), "2c3036"], [Vector3(0, 0.76, 0.04), Vector3(0.6, 0.3, 0.34), "3a4046"], [Vector3(0, 0.94, 0.04), Vector3(0.84, 0.1, 0.42), "4d5358"]]
+	for side: float in [-1, 1]:
+		parts.append([Vector3(side * 0.84, 1.22, 0), Vector3(0.28, 1.46, 0.7), "3f4542"])
+		for y: float in [0.62, 1.82]:
+			parts.append([Vector3(side * 0.84, y, 0), Vector3(0.32, 0.08, 0.74), "b8892f"])
+		add_child(Arena.mesh_box(Vector3(0.045, 0.95, 0.02), Arena.glow(color), Vector3(side * 0.84, 1.22, 0.355)))
+		for k in 3:
+			add_child(Arena.mesh_box(Vector3(0.15, 0.035, 0.02), Arena.glow(color), Vector3(side * 0.84, 0.95 + k * 0.27, 0.354)))
+	show_boxes(parts, self)
+	label(TITLES.pap, color, Vector3(0, 2.16, 0.41))
+	press = Press.new()
+	press.arena = arena
+	add_child(press)
+
+# You left without it. It's yours, so it comes along.
+func _exit_tree() -> void:
+	if press and press.at >= 0 and is_instance_valid(arena.player) and arena.player.is_inside_tree():
+		arena.player.take_back()
 
 func label(text: String, color: Color, at: Vector3, small := false) -> Label3D:
 	var s := Label3D.new()
@@ -146,15 +173,9 @@ func show_gun(id: String) -> void:
 	shown = null
 	if id == "":
 		return
-	shown = Guns.model(id, 0, false)
-	var size := AABB()
-	for m: MeshInstance3D in shown.find_children("*", "MeshInstance3D", true, false):
-		var at: AABB = m.get_parent().transform * m.get_aabb()
-		size = size.merge(at) if size else at
-	var big := minf(1.8, 1.5 / size.size.z) # fits between the lights
-	shown.basis = Basis(Vector3.UP, PI / 2).scaled(Vector3.ONE * big)
+	shown = Guns.displayed(id, 0, 1.5) # fits between the lights
 	# In the middle of the wall, not hung by its grip, and just clear of it.
-	shown.position = Vector3(0, 1.35 if kind == "gun" else 1.5, 0.28 + size.size.x * big / 2 if kind == "gun" else 0.0) - shown.basis * size.get_center()
+	shown.position = Vector3(0, 1.35, 0.28 + shown.get_meta("thick") / 2) if kind == "gun" else Vector3(0, 1.5, 0)
 	add_child(shown)
 
 func _physics_process(delta: float) -> void:
@@ -180,7 +201,7 @@ func price() -> int:
 	match kind:
 		"coffin": return 0
 		"box": return 0 if offer > 0 else BOX_PRICE
-		"pap": return PAP_PRICES[mini(arena.player.weapon().level, 1)]
+		"pap": return 0 if press.at >= 0 else PAP_PRICES[mini(arena.player.weapon().level, 1)]
 		"ammo": return 200 + 50 * arena.wave
 		"heal": return 300 + 50 * arena.wave
 		"redeal": return 250 << mini(arena.deals - 1, 6) # twice as much each time
@@ -194,6 +215,10 @@ func blocked() -> String:
 			if rolling > 0:
 				return "..."
 		"pap":
+			if press.offering:
+				return ""
+			if press.at >= 0:
+				return "It's working on it"
 			if p.weapon().level >= Guns.MAX_LEVEL:
 				return "%s can't be upgraded any more" % p.weapon().stats.name
 		"ammo":
@@ -218,7 +243,7 @@ func prompt() -> String:
 	match kind:
 		"coffin": what = "%s: %s" % [PERKS[item].name, PERKS[item].what]
 		"box": what = "Take %s" % Guns.ALL[item].name if offer > 0 else "Mystery box"
-		"pap": what = "Pack-a-Punch your %s (%d of %d)" % [arena.player.weapon().stats.name, arena.player.weapon().level + 1, Guns.MAX_LEVEL]
+		"pap": what = "Take %s" % Guns.make(press.id, press.level + 1).stats.name if press.offering else "Pack-a-Punch your %s (%d of %d)" % [arena.player.weapon().stats.name, arena.player.weapon().level + 1, Guns.MAX_LEVEL]
 		"ammo": what = "Ammo for all your guns"
 		"heal": what = "Back to full health"
 		"redeal": what = "Three other coffins"
@@ -228,7 +253,7 @@ func prompt() -> String:
 # More about it, under the prompt.
 func details() -> Array[String]:
 	var g: Dictionary = arena.player.weapon()
-	if kind == "pap" and g.level < Guns.MAX_LEVEL:
+	if kind == "pap" and press.at < 0 and g.level < Guns.MAX_LEVEL:
 		return Guns.upgrade(g.id, g.level)
 	if kind == "gun" and not blocked() or kind == "box" and offer > 0:
 		return Guns.about(item, 0)
@@ -267,10 +292,16 @@ func use() -> void:
 				item = roll()
 				rolling = ROLL_TIME
 		"pap":
-			p.upgrade()
-			arena.play("wonder")
-			arena.burst(global_position + Vector3.UP * 1.5, Color(p.weapon().stats.glow), 40)
-			arena.hud.announce(p.weapon().stats.name)
+			if press.offering:
+				p.take_back()
+				press.give_back()
+				arena.play("rack", null, 0.8, 3)
+				arena.burst(global_position + Vector3.UP * 1.5, Color(p.weapon().stats.glow), 40)
+				arena.hud.announce(p.weapon().stats.name)
+			else:
+				var g: Dictionary = p.weapon()
+				press.take(g.id, g.level, p.gun.global_transform)
+				p.hand_over()
 		"gun":
 			p.take(item)
 			arena.play("buy")

@@ -309,7 +309,7 @@ func zoom() -> float:
 
 func take_aim(delta: float) -> void:
 	var mode: String = weapon().stats.get("mode", "")
-	var wants: bool = Input.is_action_pressed("aim") and not arena.over and reloading <= 0 and drawn > DRAW * 0.7 and swing < 0.3 and mode != "swing" and not leech
+	var wants: bool = Input.is_action_pressed("aim") and not arena.over and reloading <= 0 and drawn > DRAW * 0.7 and swing < 0.3 and mode != "swing" and not leech and not weapon().has("away")
 	aim = move_toward(aim, float(wants), delta / AIM_TIME)
 	var to: float = Guns.SIGHTS[optic()].fov if optic() else 66.0 # a pair of pistols only pulls in close
 	camera.fov = lerpf(FOV + smoothstep(0, 1, dash) * 8, to, smoothstep(0, 1, aim))
@@ -614,6 +614,8 @@ func fill(g: Dictionary) -> void:
 
 # Goes in an empty slot, or replaces the gun in your hands.
 func take(id: String, level := 0) -> void:
+	if weapon().has("away") and guns.size() == SLOTS: # that one's still yours
+		slot = 1 - slot
 	if guns.size() < SLOTS:
 		guns.append(Guns.make(id, level))
 		equip(guns.size() - 1)
@@ -623,14 +625,24 @@ func take(id: String, level := 0) -> void:
 	stock(weapon())
 	fill(weapon())
 
-func upgrade() -> void:
-	guns[slot] = Guns.make(weapon().id, weapon().level + 1)
-	equip(slot)
-	stock(weapon())
-	fill(weapon())
+# Into the Pack-a-Punch machine it goes. Until you take it back, that hand is empty.
+func hand_over() -> void:
+	weapon().away = true
+	if guns.size() > 1:
+		equip(1 - slot)
+	else:
+		equip(slot)
+
+func take_back() -> void:
+	for i in guns.size():
+		if guns[i].has("away"):
+			guns[i] = Guns.make(guns[i].id, guns[i].level + 1)
+			equip(i)
+			stock(weapon())
+			fill(weapon())
 
 func equip(to: int) -> void:
-	if to >= guns.size():
+	if to >= guns.size() or guns[to].has("away") and to != slot:
 		return
 	slot = to
 	reloading = 0
@@ -646,6 +658,7 @@ func draw_gun() -> void:
 		if old != flash_mesh:
 			old.queue_free()
 	var g := weapon()
+	gun.visible = not g.has("away")
 	hands.clear()
 	posed.clear()
 	hand = 0
@@ -692,6 +705,8 @@ func update_gun(delta: float) -> void:
 			equip(i)
 	var g := weapon()
 	var s: Dictionary = g.stats
+	if g.has("away"):
+		return
 	if reloading > 0:
 		reloading -= delta
 		held_for = 0
@@ -994,6 +1009,8 @@ func in_front(group: String, reach: float) -> Array:
 
 # Hits with whatever is in your hands. Drops a reload to do it.
 func melee() -> void:
+	if weapon().has("away"):
+		return
 	if weapon().stats.get("mode") == "swing": # the scythe is one already
 		click = CLICK
 		return
