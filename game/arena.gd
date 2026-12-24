@@ -54,6 +54,7 @@ const RARE := { # from this floor on there is one of these, and one more every s
 }
 const SPLATS := 500 # most blood stains from fighting; the oldest go first
 const BLOOD := Color("a00a0a")
+const CHAR := Color("2a2220") # what's left of the colours of someone burnt black
 const TILE := 8 # cells; decoration is drawn in squares this big
 const LAMP_REACH := 13.0
 const MOST_LAMPS := 18
@@ -143,6 +144,7 @@ var steel := matte(Color("7d8488"))
 var blood := matte(Color("3d0808"))
 var pit := matte(Color("0a0705"))
 static var coat := painted() # for anything made of painted blocks
+static var burnt := charred()
 var amber := glow(Color("ffb040"))
 var splats := MultiMeshInstance3D.new() # all of them at once, because each separate one costs time
 var splat_count := 0
@@ -826,6 +828,11 @@ static func painted() -> StandardMaterial3D:
 	m.roughness = 0.85
 	return m
 
+static func charred() -> StandardMaterial3D:
+	var m := painted()
+	m.albedo_color = CHAR
+	return m
+
 static func glow(color: Color, energy := 2.0) -> StandardMaterial3D:
 	var key := [color, energy]
 	if key not in glows:
@@ -1286,19 +1293,38 @@ func power_up(kind: String) -> void:
 			for g in player.guns:
 				player.fill(g)
 		"nuke":
-			play("nuke")
-			player.shake = 2.0
-			player.body.speed.y -= 1.5
-			city.flash = 1.0
-			# It rolls outwards from you. Everyone dying at once would also be too much for one frame.
-			var all := get_tree().get_nodes_in_group("enemies")
-			all.sort_custom(func(a: Enemy, b: Enemy) -> bool: return a.position.distance_squared_to(player.position) < b.position.distance_squared_to(player.position))
-			for i in all.size():
-				var id: int = all[i].get_instance_id()
-				get_tree().create_timer(maxf(i * 0.025, all[i].position.distance_to(player.position) / 60), false).timeout.connect(func() -> void:
-					var e: Enemy = instance_from_id(id)
-					if e and e.health > 0:
-						e.hurt(e.max_health / 3 if e.boss else e.health))
+			city.kaboom.begin(-player.basis.z)
+			timer = maxf(timer, City.Kaboom.ARRIVES + 1.5) # nobody new until it's over
+			get_tree().create_timer(City.Kaboom.SETS_OFF, false).timeout.connect(play.bind("rumble", null, 0.7, 4)) # after a moment of quiet
+
+# The light of a KABOOM has everyone standing still and burning, until the wave gets here.
+func doomed() -> bool:
+	return city.kaboom.since < City.Kaboom.ARRIVES
+
+# And now it's here (city.gd). It goes over the roof from one side to the other, and tears apart one after another, because all
+# at once would be too much for one frame.
+func swept(way: Vector3) -> void:
+	play("nuke")
+	player.shake = 2.0
+	player.body.speed += player.basis.inverse() * -way * 2.5 + Vector3.DOWN * 1.5
+	player.neck.speed += Vector3(-1.5, 0, 1.0)
+	for k in 9: # dust, earth and rubble from that side
+		var at := player.position + way * randf_range(7, 13) + way.cross(Vector3.UP) * (k - 4) * 3.2 + Vector3.UP * randf_range(0.2, 2.5)
+		var rubble := k % 3 == 0
+		var b := burst(at, Color(["3a2f28", "6b4a34", "241c18"][k % 3]), 24 if rubble else 70, 0.1 if rubble else 0.2)
+		b.direction = Vector3.UP * 0.12 - way
+		b.spread = 16
+		b.slowest = 9
+		b.fastest = 34
+		b.smallest = 0.25
+		b.life = 1.1
+		b.gravity = -5.0 if rubble else -0.6
+		b.shrinks = true
+	var all := get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("bodies")
+	all.sort_custom(func(a: Enemy, b: Enemy) -> bool: return a.position.dot(way) > b.position.dot(way))
+	for i in all.size():
+		var id: int = all[i].get_instance_id()
+		get_tree().create_timer(0.02 + i * 0.03, false).timeout.connect(func() -> void: later.append([id, "swept", [-way]]))
 
 func game_over() -> void:
 	over = true
@@ -1474,7 +1500,7 @@ func gib_body(m: MeshInstance3D, from: Transform3D, box: AABB, speed: Vector3) -
 		old[0].remove_from_group("gibs")
 		old[0].queue_free()
 	var size := from.basis.get_scale()
-	m.material_override = coat
+	m.material_override = burnt if city.kaboom.since < City.Kaboom.ARRIVES + 3 else coat
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	m.scale = size
 	m.position = -box.get_center() * size

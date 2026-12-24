@@ -1,0 +1,166 @@
+extends RefCounted
+# The KABOOM power-up: a nuke at the edge of the city. This keeps its clock, and has the shader code that paints it over
+# everything outside. Nothing more is drawn for it: the ring of fire and the wall of dust are only worked out where you look
+# past them, in the shaders of the sky, the towers and the streets (city.gd).
+# Seconds from picking it up: 0.12 the flash is at its brightest, 0.45 it begins to fade, 0.35 the wave sets off at the
+# edge of the city, 2.6 the horizon burns all round, 2.8 the wave is here, 7 it's gone on the other side, 9 to 29 the
+# lights come back on, 9 to 32 the sky fades.
+
+const SWELL := 0.12
+const FADES := 0.45
+const SETS_OFF := 0.35
+const ARRIVES := 2.8
+const LEAVES := 7.0
+const OVER := 32.0
+const FAR := 640.0 # metres to where it went off
+const NEAR_IT := 110.0 # the wave starts this far from there
+const SCARRED := 0.12 # share of the furthest towers that each one leaves burnt out
+const LOOK := """
+uniform vec2 middle; // of our tower
+uniform float street = -120.0;
+uniform vec3 haze : source_color = vec3(0.1, 0.14, 0.17);
+uniform float thick = 0.002; // the fog
+uniform vec2 zero = vec2(0.0, -640.0); // where it went off
+uniform float glare = 0.0; // the flash
+uniform float clock = 0.0;
+uniform float fire = 0.0; // how much of the horizon burns
+uniform float dust = 0.0; // what the wave leaves lying in the streets
+uniform float front = 0.0; // how far the wave has come from there; 0 before it sets off
+uniform float high = 160.0; // up to where it reaches
+uniform float power = 1.0; // share of the blocks with their lights on, behind the wave
+uniform float power_was = 1.0; // and in front of it
+uniform float scars = 0.0; // share of the furthest towers that burnt out
+const float EDGE = 430.0; // how far away the ring of fire is
+
+// What the fire and the flash add to the sky and the haze that way.
+vec3 blaze(vec3 d) {
+	if (fire + glare < 0.001) { return vec3(0.0); }
+	vec2 to = normalize(zero - middle);
+	float side = dot(normalize(d.xz + vec2(0.0001)), to) * 0.5 + 0.5;
+	float low = exp(-(sqrt(d.y * d.y + 0.015) - 0.12) * (d.y > 0.0 ? 3.6 : 1.8)); // without a sharp line at the horizon
+	vec3 burning = mix(vec3(0.75, 0.09, 0.02), vec3(2.1, 0.62, 0.11), low * side * side) * low * (0.42 + 0.75 * side * side);
+	float at_it = max(dot(d, normalize(vec3(to.x, 0.06, to.y))), 0.0);
+	vec3 white = vec3(5.0, 3.6, 2.0) * pow(at_it, 9.0) + vec3(1.5, 0.85, 0.42) * low * (0.35 + 0.65 * side);
+	return burning * fire + white * glare;
+}
+// How far along a line of sight a round wall is, or less than 0. From outside its near side, from inside the far one.
+float crosses(vec2 from, vec2 d, float r) {
+	float a = dot(d, d), b = dot(from, d), c = dot(from, from) - r * r;
+	float h = b * b - a * c;
+	return h < 0.0 ? -1.0 : (-b + (c > 0.0 ? -sqrt(h) : sqrt(h))) / a;
+}
+// The ring of fire around the city, in blocks. Alpha is how much it hides.
+vec4 ring(vec3 from, vec3 d, float far) {
+	float t = crosses(from.xz - middle, d.xz, EDGE);
+	if (t < 0.0 || t > far) { return vec4(0.0); }
+	vec3 p = from + d * t;
+	float side = dot(normalize(p.xz - middle), normalize(zero - middle)) * 0.5 + 0.5;
+	vec2 cell = floor(vec2(atan(p.x - middle.x, p.z - middle.y) * EDGE, p.y - street) / 6.5);
+	float tall = (7.0 + 40.0 * pow(noise(vec2(cell.x * 0.14, clock * 0.25)), 1.6)) * (0.55 + 0.75 * side * side) * fire;
+	float heat = 1.0 - cell.y / max(tall, 0.1) + (noise(vec2(cell.x * 0.37, cell.y * 0.21 - clock * 1.5)) - 0.5) * 1.1;
+	float smoke = smoothstep(-0.9, 0.0, heat) * step(0.35, noise(vec2(cell.x * 0.2, cell.y * 0.13 - clock * 0.5))) * fire;
+	vec3 hot = heat > 0.8 ? vec3(3.2, 2.1, 0.8) : heat > 0.5 ? vec3(2.8, 1.05, 0.18) : heat > 0.22 ? vec3(1.8, 0.4, 0.05) : vec3(0.75, 0.1, 0.03);
+	vec3 paint = heat > 0.0 ? hot : vec3(0.05, 0.022, 0.018);
+	return vec4(mix(paint, haze + blaze(d), 1.0 - exp(-t * thick * 0.45)), heat > 0.0 ? 1.0 : smoke * 0.75);
+}
+// The wave: a round wall of dust with the fire behind it, a few layers deep. Alpha is how much you see through it.
+vec4 wall(vec3 from, vec3 d, float far) {
+	vec3 seen = vec3(0.0);
+	float left = 1.0; // of what's behind it
+	for (int i = 0; i < 3; i++) {
+		float k = float(i);
+		float t = crosses(from.xz - zero, d.xz, front - k * 10.0);
+		if (t > 0.0 && t < min(far, 900.0) && left > 0.03) {
+			vec3 p = from + d * t;
+			float grain = exp2(clamp(floor(log2(t / 26.0)), -2.0, 2.0)) * 1.6; // finer when it's close
+			vec2 q = (floor(vec2(atan(p.x - zero.x, p.z - zero.y) * 640.0, p.y - street) / grain + k * 0.5) + 0.5) * grain;
+			float boil = noise(q * vec2(0.03, 0.036) + vec2(k * 7.0, -clock * 1.7)) * 0.5 + noise(q * 0.1 + vec2(k * 3.0, -clock * 2.9)) * 0.3 + noise(q * 0.33 + vec2(k, -clock * 5.0)) * 0.2;
+			float body = 0.72 + 0.42 * noise(vec2(q.x * 0.016 + k * 5.0, clock * 0.6)) - q.y / high + (boil - 0.5) * 0.9;
+			if (body > 0.0) {
+				vec3 paint = mix(vec3(0.03, 0.016, 0.012), vec3(0.36, 0.17, 0.09), floor(smoothstep(0.2, 0.8, boil) * 7.0) / 6.0) * (0.45 + 0.75 * q.y / high);
+				paint += vec3(1.5, 0.46, 0.08) * smoothstep(0.16, 0.0, body); // the light comes from behind
+				paint += vec3(1.7, 0.5, 0.09) * smoothstep(0.66, 0.76, boil);
+				paint = mix(paint, haze + blaze(d), 1.0 - exp(-t * thick * 0.7));
+				float a = 0.88 * smoothstep(0.0, 8.0, t);
+				seen += paint * a * left;
+				left *= 1.0 - a;
+			}
+		}
+	}
+	return vec4(seen, left);
+}
+// Everything between you and what's there.
+vec3 through_air(vec3 color, vec3 from, vec3 d, float far) {
+	if (far < 1e5) { // not the sky
+		color = mix(color, haze + blaze(d), (1.0 - exp(-far * thick)) * (1.0 - glare * 0.8));
+	}
+	if (fire > 0.01) {
+		vec4 r = ring(from, d, far);
+		color = mix(color, r.rgb, r.a);
+	}
+	if (front > 0.0 && front < 1500.0) {
+		vec4 w = wall(from, d, far);
+		color = color * w.a + w.rgb;
+	}
+	return color;
+}
+float passed(vec2 p) { return step(distance(p, zero), front); } // whether the wave has been there
+// Whether the lights are on there. They go out all at once and come back block by block.
+float lit(vec2 p) {
+	vec2 q = p - middle;
+	q = floor(sign(q) * max(abs(q) - 22.0, 0.0) / 54.0 + 0.5);
+	return step(0.02 + 0.96 * hash(q * 1.31 + 3.7), mix(power_was, power, passed(p)));
+}
+"""
+
+var since := 999.0 # seconds since the last one
+var way := Vector3.FORWARD # from here to where it went off
+var middle := Vector3.ZERO
+var clock := 0.0 # for what moves in the fire
+var had := 0.0 # how much was still burning when it did
+var glare := 0.0
+var fire := 0.0
+var dust := 0.0
+var power := 1.0
+var power_was := 1.0
+var front := 0.0
+var scars := 0.0
+var murk := 0.0 # dust around you
+
+# Another one goes on from where the last one was.
+func begin(looking: Vector3) -> void:
+	if since < ARRIVES: # the same wave brings both
+		return
+	if fire < 0.02:
+		clock = 0
+		way = (looking * Vector3(1, 0, 1)).normalized().rotated(Vector3.UP, randf_range(-0.5, 0.5)) # where you can see it
+	had = fire
+	since = 0
+
+# Returns whether the wave gets to you in this one.
+func step(delta: float) -> bool:
+	var before := since
+	since += delta
+	clock += delta
+	if before < SWELL and since >= SWELL: # what would jump does so in the brightest light
+		power_was = power
+		power = 0
+	glare = smoothstep(0, SWELL, since) * minf(exp((FADES - since) * 2.1), 1) if since < 4 else 0.0
+	fire = maxf(smoothstep(SETS_OFF, 2.6, since), had) * (1 - smoothstep(9, OVER, since))
+	murk = smoothstep(ARRIVES - 0.12, ARRIVES + 0.05, since) * exp(minf(ARRIVES - since, 0) * 2.3) if since < ARRIVES + 5 else 0.0
+	if since >= SWELL:
+		power = smoothstep(9, 29, since)
+		dust = 1 - smoothstep(8, 27, since)
+		var u := (since - SETS_OFF) / (ARRIVES - SETS_OFF) # slower and slower, but it still seems to come faster and faster
+		front = NEAR_IT if u < 0 else lerpf(NEAR_IT, FAR, u * (1.35 - 0.35 * u)) if u < 1 else FAR + (u - 1) * 0.65 * (FAR - NEAR_IT)
+		if since > LEAVES:
+			front = 9999.0
+	if before >= ARRIVES or since < ARRIVES:
+		return false
+	scars = minf(scars + SCARRED, 0.8)
+	return true
+
+# For the shaders.
+func look() -> Dictionary:
+	var zero := middle + way * FAR
+	return {zero = Vector2(zero.x, zero.z), glare = glare, fire = fire, dust = dust, front = front, power = power, power_was = power_was, scars = scars, clock = clock}

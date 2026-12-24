@@ -185,6 +185,10 @@ func drop() -> void:
 	hoisting = -1
 	prey = null
 
+func burn(delta: float) -> void:
+	drop()
+	super(delta)
+
 func limp(joined := true) -> void:
 	drop()
 	super(joined)

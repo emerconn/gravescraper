@@ -10,6 +10,10 @@ func _initialize() -> void:
 		["bot"]: await bot()
 		["guns"]: await guns()
 		["floors"]: await floors()
+		["kaboom"]:
+			var a: Node3D = await new_game(true)
+			clear(a)
+			await kaboom(a, a.player)
 		_: check(false, "pass rules, guns, bot or floors after --")
 	# Quitting while other threads are still making sounds hangs.
 	var sfx = load("res://game/sfx.gd")
@@ -971,6 +975,78 @@ func crows() -> void:
 		check(c.sees and c.position.distance_to(p.position) < 16 and c.position.y > 3, "a crow lost at %s comes back" % at)
 	a.free()
 	await crows_among_walls()
+# A nuke at the edge of the city: everyone burns in its light, and dies when the wave gets here.
+func kaboom(a, p) -> void:
+	var k = a.city.kaboom
+	stand_at(a, p, Vector3(18, 0, 3))
+	p.god = false
+	var moon: Array = [a.moonlight.basis, a.moonlight.light_energy, a.air.ambient_light_energy]
+	var doomed := []
+	for kind in ["walker", "runner", "spitter", "host", "brute", "summoner", "necromancer"]:
+		doomed.append(dummy(a, Vector3(18 + randf_range(-2, 2), 0, 6 + doomed.size()), kind))
+	for e in doomed.slice(0, 2):
+		e.position = p.position + Vector3(1.2, 0, 0.6) # close enough to hit
+	doomed[5].begin_cast()
+	doomed.append(dummy(a, Vector3(16, 0, 5)))
+	doomed[-1].start_legless()
+	doomed.append(dummy(a, Vector3(20, 0, 5)))
+	doomed[-1].launch(Vector3.RIGHT, 4)
+	doomed.append(dummy(a, Vector3(21, 0, 5)))
+	doomed[-1].cold = 0.9
+	doomed[-1].chill(0.5, 0, 50)
+	doomed.append(dummy(a, Vector3(22, 0, 5)))
+	doomed[-1].rising = 1.3 # halfway out of its grave
+	var l = a.Leech.new()
+	l.arena = a
+	l.position = p.position
+	a.game.add_child(l)
+	a.alive += 1
+	await frames(40)
+	l.latch()
+	doomed.append(l)
+	var chief = dummy(a, Vector3(18, 0, 15), "boss")
+	var strong: int = chief.health
+	var health: int = p.health
+	var where: Array = doomed.map(func(e): return e.position)
+	a.to_spawn = 5
+	a.timer = 0.0
+	var before := get_node_count_in_group("enemies")
+	a.power_up("nuke")
+	var turned := []
+	var steady := true
+	var was := [k.glare, k.fire]
+	for i in int(k.ARRIVES * 60) - 4:
+		await physics_frame
+		steady = steady and absf(k.fire - was[1]) < 0.05
+		was = [k.glare, k.fire]
+	check(get_node_count_in_group("enemies") == before and doomed.all(func(e): return is_instance_valid(e) and e.health > 0), "in the light of a KABOOM nobody dies yet, and nobody new comes")
+	check(p.health == health, "but nobody can hurt you")
+	check(range(5).all(func(i): return doomed[i].position.distance_to(where[i]) < 0.3) and doomed[5].casting < 0, "they stop where they are, whatever they were doing")
+	check(doomed.slice(0, 5).all(func(e): return (-e.basis.z).dot(k.way) > 0.9 and e.skin.albedo_color.get_luminance() < 0.3), "turn to the light, and burn black")
+	await frames(70)
+	var left := get_nodes_in_group("enemies")
+	check(left == [chief] and not p.leech, "the wave kills them all, also the one on your face, and nothing gets out of a host %s" % [left.map(func(e): return e.kind)])
+	check(chief.health == strong - strong / 3, "a boss loses a third (%d of %d)" % [strong - chief.health, strong])
+	check(k.fire == 1 and k.power == 0 and a.moonlight.basis != moon[0], "the horizon burns, and the city is dark")
+	await frames(60 * 11)
+	check(k.fire < 0.9 and k.power > 0, "the lights come back while it fades")
+	var worst := 0.0
+	var values := func() -> Array: return [k.fire, k.power, k.dust, k.murk, a.air.fog_density, a.air.ambient_light_energy]
+	var now: Array = values.call()
+	a.power_up("nuke") # in the middle of that
+	check(k.since == 0, "another one starts again")
+	for i in 60 * 3:
+		await process_frame
+		if k.since > k.SWELL or k.since < k.SWELL - 0.05: # what jumps does it when you can't see it
+			for n in [0, 5]:
+				worst = maxf(worst, absf(values.call()[n] - now[n]))
+		now = values.call()
+	check(worst < 0.13, "without a jump (%.2f)" % worst)
+	await frames(60 * 34)
+	check(a.moonlight.basis.is_equal_approx(moon[0]) and is_equal_approx(a.moonlight.light_energy, moon[1]) and is_equal_approx(a.air.ambient_light_energy, moon[2]) and k.power == 1 and k.glare == 0 and k.fire == 0, "and half a minute later it's night again")
+	check(is_equal_approx(k.scars, k.SCARRED * 2), "with a few more burnt-out towers")
+	a.to_spawn = 0
+	clear(a)
 
 func dummy(a, at: Vector3, kind := "walker"):
 	var e = a.make_enemy(kind)
@@ -1584,6 +1660,7 @@ func guns() -> void:
 	await rites(a, p)
 	await arrows(a, p)
 	await hurler(a, p)
+	await kaboom(a, p)
 
 	# Spitters show what they're doing
 	clear(a)
