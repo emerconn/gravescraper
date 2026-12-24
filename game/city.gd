@@ -182,6 +182,7 @@ var sky := MeshInstance3D.new()
 var drops := MultiMeshInstance3D.new()
 var list := [] # every box: [size, middle, turn, look]
 var tips := [] # where the red lights go
+var middle := Vector3.ZERO # of our tower
 
 func setup(from: Node3D, moon: Vector3) -> void:
 	arena = from
@@ -191,13 +192,8 @@ func setup(from: Node3D, moon: Vector3) -> void:
 		now[key] = Color(want[key])
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(["city", arena.tower_seed])
-	var middle: Vector3 = Vector3(arena.COLS, 0, arena.ROWS) * arena.CELL / 2
-	for x in range(-9, 10):
-		for z in range(-9, 10):
-			var far := maxi(absi(x), absi(z))
-			if far == 0 or far > 5 and rng.randf() < 0.3:
-				continue
-			fill_block(middle + Vector3(x, 0, z) * BLOCK, far, rng)
+	middle = Vector3(arena.COLS, 0, arena.ROWS) * arena.CELL / 2
+	skyline(rng)
 	towers.multimesh = boxes(list, BoxMesh.new())
 	towers.material_override = shaded(TOWERS, {street = STREET, moon = moon})
 	add(towers)
@@ -236,6 +232,15 @@ func setup(from: Node3D, moon: Vector3) -> void:
 	bolt.visible = false
 	add_child(bolt)
 	apply()
+
+# Fills the list with every tower but ours.
+func skyline(rng: RandomNumberGenerator) -> void:
+	for x in range(-9, 10):
+		for z in range(-9, 10):
+			var far := maxi(absi(x), absi(z))
+			if far == 0 or far > 5 and rng.randf() < 0.3:
+				continue
+			fill_block(middle + Vector3(x, 0, z) * BLOCK, far, rng)
 
 func add(m: GeometryInstance3D) -> void:
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -315,10 +320,12 @@ func building(at: Vector3, wide: float, deep: float, tall: float, rng: RandomNum
 			for i in 6:
 				tier(at, wide * 0.96, deep * 0.96, tall * (0.8 + i * 0.033), tall * (0.8 + i * 0.033) + 0.8, Color(look.r, 0.1, 0, 9999))
 			tier(at, wide * 0.3, deep * 0.3, tall * 0.8, tall, Color(look.r, 0.1, 0, 9999))
-			var turn := rng.randf() * TAU
-			tier(at + Vector3(wide * 0.4, 0, 0), 1.6, 1.6, tall * 0.7, tall + 26, Color(look.r, 0.1, 0, 9999))
-			tier(at + Vector3(wide * 0.4, 0, 0) + Vector3(sin(turn), 0, cos(turn)) * 14, 1.3, 46, tall + 22, tall + 23.6, Color(look.r, 0.1, 0, 9999), turn)
-			tips.append([Vector3.ONE * 1.5, Vector3(at.x + wide * 0.4, STREET + tall + 27, at.z), 0.0, Color(rng.randf(), 0, 0, 0)])
+			# On the side away from us, with its long arm swung out past us or away. It would reach right across our floor.
+			var out := at + Vector3(wide * 0.4 * (1 if at.x > middle.x else -1), 0, 0)
+			var turn := atan2(at.x - middle.x, at.z - middle.z) + rng.randf_range(0.4, 1.4) * (1 if rng.randf() < 0.5 else -1)
+			tier(out, 1.6, 1.6, tall * 0.7, tall + 26, Color(look.r, 0.1, 0, 9999))
+			tier(out + Vector3(sin(turn), 0, cos(turn)) * 14, 1.3, 46, tall + 22, tall + 23.6, Color(look.r, 0.1, 0, 9999), turn)
+			tips.append([Vector3.ONE * 1.5, Vector3(out.x, STREET + tall + 27, out.z), 0.0, Color(rng.randf(), 0, 0, 0)])
 		5: # twisting as it rises
 			for i in 14:
 				tier(at, wide * (0.86 - i * 0.022), deep * (0.86 - i * 0.022), tall * i / 14, tall * (i + 1) / 14, look, i * 0.075)

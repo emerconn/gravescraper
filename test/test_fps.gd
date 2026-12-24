@@ -750,7 +750,23 @@ func floors() -> void:
 	check(bad.is_empty(), "%d generated floors are all fair and climbable %s" % [count, bad.slice(0, 5)])
 	check(seen.size() > count * 0.99, "floors are different (%d of %d unique)" % [seen.size(), count])
 	check(themes.size() == a.Floors.THEMES.size(), "every theme turns up")
+
+	var ours := corners(Transform2D(0, a.edge_of(999).get_center()), a.edge_of(999).size + Vector2.ONE * 2)
+	var inside := []
+	for tower in range(1, 201):
+		a.city.list.clear()
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash(["city", tower])
+		a.city.skyline(rng)
+		for it: Array in a.city.list:
+			if absf(it[1].x - a.city.middle.x) < 120 and absf(it[1].z - a.city.middle.z) < 120 \
+				and Geometry2D.intersect_polygons(ours, corners(Transform2D(-it[2], Vector2(it[1].x, it[1].z)), Vector2(it[0].x, it[0].z))):
+				inside.append([tower, it[0]])
+	check(inside.is_empty(), "no neighbour reaches into our tower (%d do) %s" % [inside.size(), inside.slice(0, 3)])
 	a.free()
+
+func corners(at: Transform2D, size: Vector2) -> PackedVector2Array:
+	return at * PackedVector2Array([-size / 2, Vector2(size.x, -size.y) / 2, size / 2, Vector2(-size.x, size.y) / 2])
 
 func bot() -> void:
 	var a: Node3D = await new_game()
