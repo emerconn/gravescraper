@@ -944,11 +944,18 @@ func update_drops(delta: float) -> void:
 
 func power_up(kind: String) -> void:
 	hud.announce(DROPS[kind].name)
-	play("power")
-	match kind:
-		"insta": insta = POWER_TIME
-		"double": double = POWER_TIME
+	if kind != "nuke":
+		play("power")
+	match kind: # each also has a sound of its own, so you know what you got
+		"insta":
+			insta = POWER_TIME
+			play("roar", null, 1.35, 2)
+		"double":
+			double = POWER_TIME
+			play("coins")
 		"ammo":
+			play("mag_in", null, 0.8, 3)
+			get_tree().create_timer(0.28, false).timeout.connect(play.bind("rack", null, 0.8, 3))
 			for g in player.guns:
 				player.fill(g)
 		"nuke":

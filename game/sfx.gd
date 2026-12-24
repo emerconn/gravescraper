@@ -19,11 +19,11 @@ const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in
 const SMACK := {hit = {size = 0.35, bones = 0}, headshot = {size = 0.4, bones = 3}, gore = {size = 0.15, bones = 1}, slice = {size = 0.8, bones = 4, blade = true},
 	head = {size = 0.8, bones = 6}, chest = {size = 1.0, bones = 5}, rip = {size = 0.5, bones = 4}}
 const LEVELS := {
-	nuke = 6.5, mag_out = 0.0, mag_in = -0.5, rack = 3.0, clack = 2.5, shell_in = 1.5, lock = -1.5, click = -0.5, spin = -1.0, rain = -16.0, thunder = -2.5,
+	coins = -0.5, nuke = 6.5, mag_out = 0.0, mag_in = -0.5, rack = 3.0, clack = 2.5, shell_in = 1.5, lock = -1.5, click = -0.5, spin = -1.0, rain = -16.0, thunder = -2.5,
 	gun_revolver = 4.0, gun_sawed_off = 3.5, gun_pistol = 4.5, step = -5.5, shuffle = -10.0, casing = -6.0, impact = 7.0, thud = 9.0, groan = -1.5, hit = 1.0,
 	headshot = 1.5, snarl = -8.0, scream = -1.5, slice = 2.5, kill = 2.5, gore = 6.5, chunk = -3.0, plop = -14.5, rip = 6.5, head = 7.5, chest = 6.0, crack = -3.0,
 	roar = 0.0, boom = 12.0, blast = 3.0, dig = 4.0, hurt = -6.5, gun_minigun = -2.5, gun_smg = 2.5, gun_rifle = 2.5, gun_nail_gun = 2.5, gun_freeze = -9.0,
-	buy = -4.5, deny = -6.5, wind = -9.0, heart = 0.5, far = -3.0, wonder = -9.5, heal = -0.5, power = -7.5, swing = -8.0, orb = 3.0, die = -7.0, reload_minigun = -13.5,
+	buy = -4.5, deny = -6.5, wind = -9.0, heart = 0.5, far = -3.0, wonder = -9.5, heal = -0.5, power = -2.5, swing = -8.0, orb = 3.0, die = -7.0, reload_minigun = -13.5,
 	gun_scythe = -1.0, gun_gravity = 4.5, gun_tesla = -0.5, shatter = 3.5, freeze = 2.5, wave = 0.5, rumble = -2.5} # dB
 const EASE := 0.25 # the last share of every layer slides to silence; stopping short clicks
 const VOICES := 18 # sounds at once; beyond that the small ones make way
@@ -48,6 +48,7 @@ static func recipes() -> Dictionary:
 			v = [[0.34, 1.5, 0.7, 220, 220, 0.2, 0.7, 1.0], [0.34, 1.5, 0.6, 330, 330, 0.2, 0.6, 1.0]],
 			m = [[0.34, 1.5, 0.5, 659, 2.6], [0.34, 1.3, 0.35, 988, 3.2]]},
 		casing = many(8, casing),
+		coins = many(3, till),
 		click = many(3, latch.bind(0.15)),
 		spin = many(3, ratchet),
 		buy = {rate = 32000, drive = 1.5, loud = 0.8, n = [[0, 0.03, 0.8, 6000, 1500, 300, 0.001, 100], [0.13, 0.05, 1.0, 4200, 800, 120, 0.001, 65]], m = [[0, 0.12, 0.3, 1500, 32], [0.13, 0.35, 0.45, 920, 13]], t = [[0.13, 0.14, 0.8, 130, 62, 0.001, 24]]},
@@ -160,6 +161,20 @@ static func latch(heavy: float) -> Dictionary:
 			[second, 0.005, 0.6, 13000, 6000, 2200, 0.0001, 500], [second, 0.03, 0.45, vary(3600), 1100, 500, 0.0003, 130]],
 		t = [[0, 0.05 + heavy * 0.03, 0.35 + heavy * 0.5, vary(420 - heavy * 170), 120, 0.0003, 70 - heavy * 25]],
 		m = [[0, 0.09, 0.2, vary(1900 - heavy * 500), 55], [second, 0.06, 0.12, vary(3100), 80]]}
+
+# An old cash register: the drawer, the bell, and a spill of coins.
+static func till() -> Dictionary:
+	var r := {rate = 32000, drive = 2.4, loud = 0.95,
+		n = [[0, 0.006, 1.0, 12000, 6000, 1500, 0.0001, 400], [0, 0.07, 0.9, 3200, 700, 200, 0.0005, 55], [0.13, 0.006, 0.8, 13000, 7000, 2500, 0.0001, 400]],
+		t = [[0, 0.09, 0.8, 210, 90, 0.0005, 35]],
+		m = [[0.13, 1.3, 0.9, vary(2090), 3.6], [0.13, 1.1, 0.5, vary(3130), 4.6]]}
+	var at := 0.24
+	for i in 11:
+		var hz := randf_range(3600, 6200)
+		r.n.append([at, 0.004, randf_range(0.25, 0.6), 14000, 7000, 3000, 0.0001, 600])
+		r.m.append([at, 0.14, randf_range(0.15, 0.4), hz, 26])
+		at += randf_range(0.02, 0.085)
+	return r
 
 # A drum spinning: ticks that slow down.
 static func ratchet() -> Dictionary:
