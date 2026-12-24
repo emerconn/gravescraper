@@ -20,11 +20,13 @@ const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in
 # A short impact at the player, then the break out in the world.
 const SMACK := {hit = [0.36, 0], headshot = [0.22, 2], slice = [0.7, 2],
 	head = [0.64, 4], chest = [1.0, 3], rip = [0.42, 2]}
-const RANGE := {gurgle = 8.0, spit = 8.0, lob = 8.0, acid = 5.0,
+const RANGE := {hiss = 6.0, steam = 4.0, flame = 7.0,
+	gurgle = 8.0, spit = 8.0, lob = 8.0, acid = 5.0,
 	spiral = 7.0, join_bone = 7.0, stitch = 7.0, skull = 7.0, reborn = 8.0,
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	hiss = -1.0, steam = -6.0, flame = 3.0,
 	gurgle = 1.0, spit = 3.0, lob = 3.0, acid = 0.5,
 	squirm = -3.0, hatch = 4.0, scuttle = -3.5, shriek = -1.5, clamp = 2.0, snap = 0.0, grind = -5.5, tear_free = 2.5,
 	spiral = 0.0, join_bone = 2.0, stitch = 3.5, skull = 4.0, reborn = 4.0,
@@ -41,7 +43,8 @@ const LEVELS := {
 const EASE := 0.25 # the last share of every layer slides to silence; stopping short clicks
 const VOICES := 18 # sounds at once; beyond that the small ones make way
 const SMALL := ["scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
-const MOST := {gurgle = 2, spit = 2, lob = 2, acid = 2,
+const MOST := {hiss = 3, steam = 2, flame = 3,
+	gurgle = 2, spit = 2, lob = 2, acid = 2,
 	squirm = 2, scuttle = 3, hatch = 2, shriek = 2,
 	spiral = 2, join_bone = 2, stitch = 2, skull = 2, reborn = 2,
 	chant = 2, invoke = 2, beam = 2, sever_rite = 2,
@@ -69,7 +72,9 @@ static func recipes() -> Dictionary:
 		if Guns.ALL[id].has("sound"):
 			r["gun_" + id] = Guns.ALL[id].sound
 	for n: String in Shapes.ALL:
-		var takes := 2 if Shapes.ALL[n].size() < 5 and Shapes.ALL[n][0].length() < 3000 else 1
+		# Distinct recordings already give us variation. Spend the extra pass on short single takes.
+		var twice := Shapes.ALL[n].size() == 1 and Shapes.ALL[n][0].length() < 2000
+		var takes := 2 if twice or n.begins_with("gun_") else 1
 		r[n] = []
 		for take in takes:
 			for shape: String in Shapes.ALL[n]:
@@ -108,6 +113,13 @@ static func recipes() -> Dictionary:
 					r[n][-1].body = {drive = 2.25,
 						n = [[0, 0.14, 0.72, 2800, 9700, 450, 0.065, 6], [0.071, 0.16, 1.3, 3200, 270, 170, 0.001, 26]],
 						t = [[0.07, 0.24, 1.23, 198, 56, 0.002, 18]]}
+				elif n == "hiss":
+					r[n][-1].onset = 0.67
+				elif n == "flame":
+					r[n][-1].body = {drive = 2.22, under = 1.08,
+						n = [[0, 0.28, 1.34, 1650, 340, 65, 0.008, 12],
+							[0.05, 1.25, 0.68, 730, 290, 42, 0.07, 0.88]],
+						t = [[0, 0.35, 1.05, 130, 42, 0.004, 13]]}
 				elif n == "gurgle":
 					r[n][-1].body = {drive = 1.5, under = 0.88,
 						v = [[0, 0.68, 0.8, 74, 150, 0.56, 0.14, 0.85]]}

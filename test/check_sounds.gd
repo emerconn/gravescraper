@@ -189,5 +189,14 @@ func encounter(a, which: String) -> bool:
 				s.begin_cast()
 				s.throwing = arm
 				await create_timer(2.4).timeout
+		"vents":
+			var v = a.Vents.new()
+			v.arena = a
+			v.add(p.position + Vector3(0, 0, -3))
+			a.level.add_child(v)
+			v.due[0] = 0.65
+			await create_timer(2.1).timeout
+			p.click = 0.08
+			await create_timer(1.8).timeout
 		_: return false
 	return true

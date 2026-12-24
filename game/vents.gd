@@ -172,7 +172,7 @@ func _physics_process(delta: float) -> void:
 			due[i] -= delta
 			if due[i] <= 0:
 				going[i] = 0.0
-				arena.play("orb", global_position + grates[i], 0.45, 6)
+				arena.play("hiss", global_position + grates[i])
 	bite -= delta
 
 # Moves the steam to the nearest grates.
@@ -212,7 +212,8 @@ func burn(i: int, delta: float, me: Vector3) -> void:
 		parts.fire.restart()
 		parts.sparks.emitting = true
 		parts.sparks.restart()
-		arena.play("blast", global_position + grates[i], 0.6, -6.5)
+		arena.play("steam", global_position + grates[i])
+		arena.play("flame", global_position + grates[i])
 		arena.player.shake = maxf(arena.player.shake, 0.7 * clampf(1.2 - grates[i].distance_to(me) / 9, 0, 1))
 	if t < WARNING + BURNS:
 		parts.lamp.light_energy = 6 + sin(t * 47) * 1.6 + sin(t * 31) * 1.2
