@@ -499,6 +499,8 @@ func hurt(damage: int, from: Vector3) -> void:
 	health = maxi(health - damage, 0)
 	var side := to_local(from)
 	arena.hud.hurt_flash(atan2(side.x, -side.z))
+	shake = maxf(shake, 0.75 + damage * 0.015)
+	camera.rotation.z = clampf(side.x, -1, 1) * -0.06
 	arena.play("hurt")
 	if health > 0:
 		return

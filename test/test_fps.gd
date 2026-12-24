@@ -81,6 +81,12 @@ func rules() -> void:
 	p.hurt(10, p.position)
 	check(absf(a.hud.arrow.rotation - PI / 2) < 0.01, "damage arrow points right for a hit from the right")
 	check(p.health == p.max_health - 10, "two hits at once only count once")
+	var looks := []
+	for h: int in [100, 60, 30, 10]:
+		p.health = h
+		looks.append(a.hud.damage())
+	check(looks[0] == 0 and looks[1] < 0.2 and looks[3] > 0.7 and looks[3] - looks[2] > looks[2] - looks[1], "the less health, the faster the blood closes in (%s)" % [looks])
+	p.health = p.max_health - 10
 
 	# Several floors, because what lands over the hole is random.
 	var floating := 0

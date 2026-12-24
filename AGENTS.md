@@ -39,7 +39,7 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 | `game/shop.gd` | Wall guns, perks, mystery box, Pack-a-Punch, and their prices. |
 | `test/film.mjs` | Stages a moment and photographs it on the real graphics chip. |
 | `test/match_sounds.mjs`, `test/check_sounds.mjs` | Match sounds to real recordings, and check what the game makes. |
-| `game/hud.gd` | HUD, menu, sensitivity slider. |
+| `game/hud.gd` | Everything on top of the 3D view, hand-drawn in `paint`: gravestone health, tower of zombies left, cartridges, menus, blood at the screen edges. Its theme is graveyard meets skyscraper; never fall back to plain text. Text sizes must be in `SIZES`. |
 | `game/sfx.gd` | Makes every sound on other threads: rebuilt from `shapes.gd`, or layered by hand. Volumes, effects and how many can play at once. |
 | `game/shapes.gd` | Measured shapes of real recordings. Written by `test/match_sounds.mjs`; never edit it. |
 | `web/worker.js` | Serves the compressed `index.wasm`, see below. |

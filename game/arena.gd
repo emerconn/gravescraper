@@ -72,6 +72,7 @@ var steps: Array[MeshInstance3D] = [] # of the stairs up to it, bottom first
 var ambience := AudioStreamPlayer.new()
 var heart := AudioStreamPlayer.new()
 var faint := 0.0 # how muffled things sound, 0-1
+var air: Environment
 var beat := 0.0 # until the next heartbeat
 var far_time := 15.0 # until the next sound from the city
 var wave := 0
@@ -442,6 +443,8 @@ func build_lighting() -> void:
 	env.fog_light_color = Color("1a2a22")
 	env.fog_density = 0.008
 	env.glow_enabled = true
+	env.adjustment_enabled = true # colour drains away when you're badly hurt
+	air = env
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -828,9 +831,12 @@ func listen(delta: float) -> void:
 	var hurt := clampf(1 - (player.health - 10) / 35.0, 0, 1)
 	faint = move_toward(faint, hurt, delta * 1.5)
 	Sfx.muffle(faint * 0.75)
+	air.adjustment_saturation = 1 - faint * 0.7
+	air.adjustment_contrast = 1 + faint * 0.15
 	beat -= delta
 	if hurt > 0.2 and beat <= 0 and "heart" in Sfx.all:
 		beat = 1.05 - hurt * 0.45
+		hud.pulse = 1
 		heart.stream = Sfx.all.heart[0]
 		heart.volume_db = Sfx.LEVELS.heart - 12 * (1 - hurt)
 		heart.pitch_scale = 0.9 + hurt * 0.3

@@ -13,6 +13,7 @@ const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/M
 const root = join(import.meta.dirname, '..'), work = mkdtempSync(join(tmpdir(), 'film-')), PORT = 7000 + process.pid % 900;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 for (const f of ['game', 'web', 'project.godot', 'export_presets.cfg', 'Dockerfile', 'build.sh']) cpSync(join(root, f), join(work, f), {recursive: true});
+rmSync(join(root, 'reference/film.png'), {force: true}); // or a failed run shows the last one
 const arena = join(work, 'game/arena.gd');
 const scene = readFileSync(resolve(process.argv[2]), 'utf8').trimEnd().split('\n').map(l => '\t' + l).join('\n');
 writeFileSync(arena, readFileSync(arena, 'utf8')
