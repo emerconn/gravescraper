@@ -15,9 +15,10 @@ drop <power-up>
 spawn <zombie> [how many]
 floor <number>      go straight to a floor
 kill                kills every zombie
+clear               finishes this floor, so you can see the coffins
 sound <name>        plays a sound
 Names can be shortened: give grav. Tab fills them in."""
-const COMMANDS := ["god", "give", "pap", "money", "ammo", "perk", "drop", "spawn", "floor", "kill", "sound", "help"]
+const COMMANDS := ["god", "give", "pap", "money", "ammo", "perk", "drop", "spawn", "floor", "kill", "clear", "sound", "help"]
 
 var arena: Node3D
 var out := Label.new()
@@ -196,6 +197,16 @@ func run(line: String) -> String:
 			for e in get_tree().get_nodes_in_group("enemies"):
 				e.hurt(1000000)
 			return "Done"
+		"clear":
+			if arena.next:
+				return "It's clear already"
+			arena.to_spawn = 0
+			arena.wave = maxi(arena.wave, 1)
+			for e in get_tree().get_nodes_in_group("enemies"):
+				e.hurt(1000000)
+			if not arena.next: # there was nobody left to die
+				arena.floor_cleared()
+			return "Cleared. Go to the stairs"
 	return "No such command. Type help."
 
 # The first name that starts with, or else contains, what was typed.

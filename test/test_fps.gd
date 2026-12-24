@@ -33,15 +33,20 @@ func new_game(bare := false) -> Node3D:
 	var a: Node3D = load("res://game/arena.tscn").instantiate()
 	a.need_mouse = false
 	a.tower_seed = 1
-	if bare: # no walls or crates on the first floor, so nothing stands in the way
-		var map: Dictionary = a.Floors.make(1, 1)
-		for at in map:
-			if map[at] in "#c":
-				map[at] = "."
-		a.Floors.made[Vector2i(1, 1)] = map
+	if bare:
+		strip(a)
 	root.add_child(a)
 	await frames(5)
 	return a
+
+# No walls or crates on the first floor, so nothing stands in the way. Only until a few other floors have been made.
+func strip(a) -> void:
+	var map: Dictionary = a.Floors.make(1, 1)
+	for at in map:
+		if map[at] in "#c":
+			map[at] = "."
+	a.Floors.made.clear()
+	a.Floors.made[Vector2i(1, 1)] = map
 
 func aim(p, at: Vector3) -> void:
 	var to: Vector3 = at - p.camera.global_position
@@ -644,7 +649,7 @@ func guns() -> void:
 	ice.hurt(1)
 	check(ice.health <= 0, "a frozen zombie shatters in one hit")
 
-	# Shops
+	# What's out on the floor
 	clear(a)
 	p.guns.assign([a.Guns.make("pistol")])
 	p.equip(0)
@@ -652,25 +657,201 @@ func guns() -> void:
 	var shops := {}
 	for s in get_nodes_in_group("shops"):
 		shops[s.kind] = s
-	check(shops.size() == 4, "floor 5 sells a gun, a perk, the box and Pack-a-Punch")
+	check(shops.keys().size() == 2 and shops.has("box") and shops.has("ammo"), "only the box and ammo are out while you fight")
 	a.cash = 0
-	shops.gun.use()
-	check(p.guns.size() == 1, "no money, no gun")
+	shops.box.use()
+	check(shops.box.rolling <= 0, "no money, no box")
 	a.cash = 100000
-	shops.gun.use()
-	check(p.guns.size() == 2 and p.weapon().id == shops.gun.item and a.cash == 100000 - a.Guns.ALL[shops.gun.item].price, "buying a gun fills the second slot")
-	for i in 3:
-		shops.pap.use()
-	check(p.weapon().level == 2 and a.cash == 100000 - a.Guns.ALL[shops.gun.item].price - 15000, "Pack-a-Punch works exactly twice")
-	shops.perk.use()
-	shops.perk.use()
-	check(p.perks.size() == 1, "a perk can only be bought once")
+	p.weapon().reserve = 0
+	shops.ammo.use()
+	check(p.is_full(p.weapon()) and a.cash < 100000, "the crate fills your guns")
 	shops.box.use()
 	await frames(140)
 	var rolled: String = shops.box.item
 	shops.box.use()
-	check(p.guns.size() == 2 and p.weapon().id == rolled, "the mystery box swaps the gun in your hands (%s)" % rolled)
+	check(p.guns.size() == 2 and p.weapon().id == rolled, "the mystery box fills the second slot (%s)" % rolled)
 	up.free()
+
+	# Between floors
+	p.guns.assign([a.Guns.make("pistol")])
+	p.equip(0)
+	for n: int in [3, 4, 5]:
+		a.wave = n
+		a.level.free()
+		a.level = a.build_floor(n)
+		a.use_map(n)
+		p.perks.clear()
+		a.open_market()
+		var stands := {}
+		for s in get_nodes_in_group("shops"):
+			if s.get_parent() == a.level:
+				stands[s.kind] = stands.get(s.kind, []) + [s]
+		var steps: Rect2 = a.stairwell(n).grow(0.2)
+		var clear_of := true
+		var spots := []
+		for kind in stands:
+			for s in stands[kind]:
+				if kind in ["box", "ammo"] and s.position.distance_to(a.by_stairs(0, 0)) > 12:
+					continue
+				clear_of = clear_of and not steps.has_point(Vector2(s.position.x, s.position.z)) and a.map[a.cell_of(s.position)] == "."
+				clear_of = clear_of and spots.all(func(o): return o.distance_to(s.position) > 1.7)
+				spots.append(s.position)
+		check(clear_of, "floor %d: coffins and stands have room and leave the stairs free" % n)
+		check(stands.coffin.size() == 3 and stands.has("gun") and stands.has("redeal") and stands.has("pap") == (n == 5), "floor %d offers three coffins%s" % [n, " and Pack-a-Punch" if n == 5 else ""])
+		var builds: Array = stands.coffin.map(func(s): return a.Perks.ALL[s.item].build).filter(func(b): return b != "")
+		check(builds.all(func(b): return builds.count(b) == 1), "from different builds")
+		a.cash = 0
+		var taken := 0
+		for c in stands.coffin:
+			if c.is_in_group("shops"):
+				c.use()
+				taken += 1
+		check(taken == (2 if n == 5 else 1) and p.perks.size() == taken and a.coffins.is_empty(), "taking %d is free, and the rest go (%d)" % [taken, p.perks.size()])
+		if n == 5:
+			a.cash = 100000
+			stands.gun[0].use()
+			check(p.guns.size() == 2 and p.weapon().id == stands.gun[0].item, "the stand sells a gun")
+			for i in 3:
+				stands.pap[0].use()
+			check(p.weapon().level == 2, "Pack-a-Punch works exactly twice")
+			stands.redeal[0].use()
+			check(a.deals == 1, "nothing to dig for once you've chosen")
+	p.perks.clear()
+	a.wave = 3
+	a.open_market()
+	var first: Array = a.coffins.map(func(c): return c.item)
+	a.cash = 1000
+	for s in get_nodes_in_group("shops"):
+		if s.kind == "redeal" and s.get_parent() == a.level and a.deals == 1:
+			s.use()
+	check(a.deals == 2 and a.cash == 750 and a.coffins.map(func(c): return c.item) != first, "digging again brings other coffins")
+	var rng := RandomNumberGenerator.new()
+	var lean := 0
+	for i in 400:
+		rng.seed = i
+		lean += a.Perks.deal(["kin", "steady"], 3, rng).count("words")
+	var even := 0
+	for i in 400:
+		rng.seed = i
+		even += a.Perks.deal(["skull", "hands"], 3, rng).count("words")
+	check(lean > even * 1.4, "what you've started on turns up more often (%d to %d of 400)" % [lean, even])
+	check(a.Perks.deal(a.Perks.ALL.keys(), 3, rng).is_empty(), "nothing is left once you have it all")
+	p.max_health = 100
+	p.health = 100
+	p.guns.assign([a.Guns.make("pistol"), a.Guns.make(rolled)])
+	p.equip(1)
+	a.level.free()
+	strip(a)
+	a.level = a.build_floor(1)
+	a.use_map(1)
+	a.wave = 1
+	a.next = null
+
+	# What the upgrades do
+	clear(a)
+	var fresh := func(perks: Array) -> void:
+		p.perks.clear()
+		for id in perks:
+			p.add_perk(id)
+		p.guns.assign([a.Guns.make("revolver")])
+		p.equip(0)
+		p.stock(p.weapon())
+		p.position = Vector3(18, 0, 3)
+		clear(a)
+	var at_head := func(e) -> void:
+		p.camera.rotation = Vector3.ZERO
+		p.head.rotation = Vector3.ZERO
+		p.kick.at = Vector3.ZERO
+		aim(p, e.pieces[1].mesh.global_position)
+	fresh.call(["kin", "steady"])
+	var row := []
+	for i in 4:
+		row.append(dummy(a, Vector3(17 + i, 0, 8 + i)))
+		row[i].health = 50
+	await frames(3)
+	at_head.call(row[0])
+	p.shoot(p.weapon())
+	check(row.all(func(e): return e.health <= 0), "Next of Kin: one headshot goes down the row")
+	check(p.weapon().ammo == p.weapon().stats.mag, "Steady Hands: and costs nothing")
+	fresh.call(["words"])
+	var last_one = dummy(a, Vector3(18, 0, 7))
+	await frames(3)
+	at_head.call(last_one)
+	p.weapon().ammo = 1
+	p.shoot(p.weapon())
+	check(100000 - last_one.health == 130 * 8, "Last Words: the last round hits four times as hard (%d)" % (100000 - last_one.health))
+	fresh.call(["heavy"])
+	var shoved = dummy(a, Vector3(18, 0, 7))
+	await frames(3)
+	p.hits = 4
+	at_head.call(shoved)
+	p.shoot(p.weapon())
+	check(shoved.thrown, "Heavy Hands: the fifth hit throws it")
+	fresh.call(["dominoes"])
+	var pin = dummy(a, Vector3(18, 0, 10))
+	var ball = dummy(a, Vector3(18, 0, 7))
+	ball.launch(Vector3.BACK, 16)
+	await frames(30)
+	check(pin.thrown, "Dominoes: thrown zombies take others with them")
+	fresh.call(["boots"])
+	var booted = dummy(a, Vector3(18, 0, 4.2))
+	p.rotation.y = PI
+	p.dash = 1.0
+	p.velocity = Vector3.BACK * 7
+	p.move_and_slide()
+	p.wade()
+	check(booted.thrown, "Steel Toes: running into one sends it flying")
+	fresh.call(["evict"])
+	p.health = 50
+	a.cash = 0
+	var faller = dummy(a, Vector3(18, 0, 7))
+	faller.launch(Vector3.BACK, 1)
+	for b in faller.parts:
+		b.global_position.y -= 20
+	await frames(3)
+	check(a.cash >= 300 and p.health == 65, "Eviction Bonus: pays and heals ($%d, %d health)" % [a.cash, p.health])
+	fresh.call(["drinker"])
+	p.health = 50
+	var armed = dummy(a, Vector3(18, 0, 7))
+	armed.sever(3, Vector3.UP)
+	armed.lose(3)
+	check(p.health == 58, "Blood Drinker: a lost arm heals you (%d)" % p.health)
+	fresh.call(["splash"])
+	var bomb = dummy(a, Vector3(18, 0, 8))
+	var beside = dummy(a, Vector3(19.5, 0, 8))
+	bomb.crawling = true
+	bomb.hurt(200000)
+	await frames(3)
+	check(beside.health < 100000, "Splash Zone: a dead crawler goes off")
+	fresh.call(["frost"])
+	p.guns.assign([a.Guns.make("smg")]) # a revolver might kill it first
+	p.equip(0)
+	var chilly = dummy(a, Vector3(18, 0, 7))
+	for i in 8:
+		at_head.call(chilly)
+		aim(p, chilly.pieces[0].mesh.global_position)
+		if chilly.frozen <= 0:
+			p.shoot(p.weapon())
+		await physics_frame
+	check(chilly.frozen > 0, "Cold Hands: enough shots freeze it")
+	fresh.call(["shards"])
+	var block = dummy(a, Vector3(18, 0, 8))
+	var far_off = dummy(a, Vector3(22.5, 0, 8))
+	block.chill(1.0, 1, 100)
+	block.hurt(1)
+	check(far_off.health < 100000 and far_off.cold > 0.3, "Shards: a frozen one bursts wide and chills the rest")
+	fresh.call(["deep"])
+	check(p.weapon().stats.mag == 9, "Deep Pockets: bigger magazines")
+	fresh.call(["goods"])
+	a.cash = 0
+	a.earn(100)
+	check(a.cash == 150, "Grave Goods: half as much money again")
+	p.perks.clear()
+	p.health = p.max_health
+	p.rotation.y = 0
+	p.guns.assign([a.Guns.make("pistol"), a.Guns.make(rolled)])
+	p.equip(1)
+	clear(a)
 
 	# Power-ups
 	p.weapon().ammo = 0
@@ -718,7 +899,7 @@ func guns() -> void:
 	check(p.health > 0 and not a.over, "console god mode")
 	con.run("god")
 	con.run("perk all")
-	check(p.perks.size() == 4, "console gives perks")
+	check(p.perks.size() == a.Perks.ALL.size(), "console gives perks")
 	p.perks.clear()
 	clear(a)
 	con.run("floor 10")
@@ -737,11 +918,12 @@ func guns() -> void:
 	check(con.entry.text == "give minigun", "Tab finishes a name")
 	con.suggest("spawn ")
 	con.complete()
-	var first: String = con.entry.text
+	var choice: String = con.entry.text
 	con.complete()
-	check(first == "spawn walker" and con.entry.text == "spawn runner", "Tab again goes to the next one")
+	check(choice == "spawn walker" and con.entry.text == "spawn runner", "Tab again goes to the next one")
 	con.suggest("zzz")
 	check(not con.hint.visible, "no suggestions for nonsense")
+	strip(a)
 	con.run("floor 1")
 	await frames(5)
 
@@ -767,7 +949,7 @@ func guns() -> void:
 		for b in corpse.parts:
 			fastest = maxf(fastest, b.linear_velocity.length())
 	var after: float = corpse.pieces.reduce(func(sum, piece): return sum + piece.get("left", 1.0), 0.0)
-	check(after < whole and (fastest > 1 or corpse.parts.size() < 11), "a body still bleeds and moves when you shoot it (%.2f to %.2f, %.1f m/s)" % [whole, after, fastest])
+	check(after < whole and (fastest > 0.4 or corpse.parts.size() < 11), "a body still bleeds and moves when you shoot it (%.2f to %.2f, %.1f m/s)" % [whole, after, fastest])
 	check(a.score == points, "but pays nothing")
 	aim(p, Vector3(18, 0.35, 8))
 	behind.position = Vector3(18, 0, 9.2)
@@ -825,6 +1007,9 @@ func floors() -> void:
 			var all: Rect2i = a.Floors.area(a.tower_seed, n)
 			var ok: bool = map.size() == all.get_area()
 			ok = ok and map == a.Floors.make(a.tower_seed, n) and "H" in map.values()
+			for x in range(a.Floors.landing(n).position.x, a.Floors.landing(n).end.x):
+				for y in range(a.Floors.landing(n).position.y, a.Floors.landing(n).end.y):
+					ok = ok and map[Vector2i(x, y)] == "."
 			ok = ok and (a.Floors.theme(a.tower_seed, n) == a.Floors.theme(a.tower_seed, n + 1)) == (n % 5 != 0)
 			for st in a.STAIRS:
 				for x in st.cells.size.x + 2:

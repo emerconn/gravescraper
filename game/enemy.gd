@@ -425,8 +425,11 @@ func is_head(at: Vector3) -> bool:
 func _physics_process(delta: float) -> void:
 	if position.y < ground - FALL and rising <= 0:
 		if health > 0:
-			arena.hud.announce("OFF THE ROOF +50")
-			arena.earn(50)
+			var pays := 300 if arena.has("evict") else 50
+			arena.hud.announce("OFF THE ROOF +%d" % pays)
+			arena.earn(pays)
+			if arena.has("evict"):
+				arena.player.mend(15)
 			die()
 		queue_free()
 		return
@@ -595,7 +598,10 @@ func hurt(amount: int, head := false) -> void:
 		shattered = true
 		amount = maxi(amount, max_health / 8 if kind == "boss" else health)
 		health -= amount
-		arena.blast(position + Vector3.UP, 3, shatter, false)
+		arena.blast(position + Vector3.UP, 6.0 if arena.has("shards") else 3.0, shatter, false)
+		if arena.has("shards"):
+			for e in arena.near(position, 6):
+				e.chill(0.5, 0, shatter)
 	else:
 		health -= amount
 	arena.burst(middle(), Color("6a0808"), 6, 0.055)
@@ -625,6 +631,8 @@ func die() -> void:
 		b.collision_layer = b.collision_layer & ~Arena.ENEMY | Arena.DEAD
 	held = 0
 	add_to_group("bodies")
+	if crawling and arena.has("splash"):
+		arena.blast.call_deferred(position + Vector3.UP * 0.4, 3.4, 90)
 	var buried := rising > 0
 	if buried and not torn_out(): # still in the ground
 		collision_layer = 0
@@ -1050,6 +1058,8 @@ func redraw(i: int) -> void:
 
 func lose(i: int) -> void:
 	arena.play("crack", position)
+	if i > 1 and health > 0 and arena.has("drinker"):
+		arena.player.mend(8)
 	if i < 2:
 		if kind != "boss" and health > 0:
 			hurt(health, i == 1)
@@ -1230,6 +1240,12 @@ func grab(at: Vector3) -> void:
 func tumble(delta: float) -> void:
 	var torso := parts[0]
 	position = torso.position + Vector3.DOWN * 0.9 * size
+	if thrown and held <= 0 and torso.linear_velocity.length() > 6 and arena.has("dominoes"):
+		for e in arena.near(position, 1.9):
+			if e != self and e.rising <= 0 and not e.thrown and e.kind != "boss":
+				e.hurt(60)
+				e.launch(torso.linear_velocity, 13)
+				arena.play("thud", e.position)
 	if health <= 0:
 		left -= delta
 		drip_time -= delta

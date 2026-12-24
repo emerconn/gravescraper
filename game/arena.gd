@@ -7,6 +7,7 @@ const Hud := preload("res://game/hud.gd")
 const Sfx := preload("res://game/sfx.gd")
 const Floors := preload("res://game/floors.gd")
 const Shop := preload("res://game/shop.gd")
+const Perks := preload("res://game/perks.gd")
 const Guns := preload("res://game/guns.gd")
 const Gore := preload("res://game/gore.gd")
 const Dressing := preload("res://game/dressing.gd")
@@ -101,6 +102,9 @@ var boss: Enemy
 var boss_due := false
 var drop_due := false # whether this floor can still give a power-up
 var shop: Shop # the one you're standing at
+var coffins: Array[Shop] = []
+var picks := 0 # coffins you may still take
+var deals := 0 # how often this floor's were dealt
 var to_spawn := 0
 var alive := 0
 var timer := 2.0 # until the next spawn or wave
@@ -208,6 +212,14 @@ func warm_up() -> void:
 	all.add_child(orb)
 	for kind: String in DROPS:
 		all.add_child(drop_sign(kind))
+	for id: String in ["kin", "skull"]:
+		var c := Shop.new()
+		c.arena = self
+		c.kind = "coffin"
+		c.item = id
+		c.process_mode = PROCESS_MODE_DISABLED
+		all.add_child(c)
+		c.remove_from_group("shops")
 	for size: float in [0.045, 0.07]:
 		burst(player.camera.global_position - player.camera.global_basis.z * 2, Color("6a0808"), 1, size).process_mode = PROCESS_MODE_ALWAYS
 	splat(player.position + Vector3.FORWARD * 3, Vector3.UP, 0.02)
@@ -436,7 +448,7 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 						return plan[at + way] != "#" and taken.get(at + way) != -way)) # nothing behind a shop
 				elif plan[at] == "c":
 					d.crate(middle)
-				elif Floors.near_stairs(at) or at in taken:
+				elif Floors.kept_clear(at, floor_number) or at in taken:
 					continue
 				elif sideways and marks < 12 and d.rng.randf() < 0.16:
 					marks += 1
@@ -461,31 +473,30 @@ static func rock_of(look: Dictionary) -> Material:
 		rocks[look.name] = grid_material(Color(look.stone), Color(look.line), PARAPET_H)
 	return rocks[look.name]
 
-# Against walls and parapets, far apart, never in a passage. Returns the cells they stand in and which way their backs are.
+# What's out on the floor while you fight: ammo, and the mystery box as far from the stairs as it gets. The rest comes up by the
+# stairs afterwards (open_market). Against walls and parapets, never in a passage. Returns the cells they stand in and which
+# way their backs are.
 func add_shops(root: Node3D, plan: Dictionary, floor_number: int) -> Dictionary:
 	var taken := {}
 	if floor_number < 2:
 		return taken
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%d/%d/shops" % [tower_seed, floor_number])
-	var perks := Shop.PERKS.keys()
-	var stock := [["gun", Guns.for_floor(floor_number, rng)], ["box", ""], ["perk", perks[(tower_seed + floor_number) % perks.size()]]]
-	if floor_number % BOSS_EVERY == 0:
-		stock.append(["pap", ""])
+	var stock := ["box", "ammo"]
 	var spots := []
 	for at: Vector2i in plan:
 		for way in Floors.WAYS:
 			var side := Vector2i(way.y, way.x)
-			if plan[at] == "." and plan[at + way] in "# " and not Floors.near_stairs(at) and plan[at + way + side] in "# " and plan[at + way - side] in "# " \
+			if plan[at] == "." and plan[at + way] in "# " and not Floors.kept_clear(at, floor_number) and plan[at + way + side] in "# " and plan[at + way - side] in "# " \
 				and [at + side, at - side, at - way, at - way + side, at - way - side].all(func(c: Vector2i) -> bool: return plan[c] == "."):
 				spots.append([at, way])
-	for s: Array in stock:
+	for what: String in stock:
 		var best_spot := []
 		var most := -1.0
-		for i in 12:
+		for i in 20:
 			var spot: Array = spots[rng.randi_range(0, spots.size() - 1)]
 			var room := 99.0
-			for other: Vector2i in taken:
+			for other: Vector2i in taken.keys() + STAIRS.map(func(st: Dictionary) -> Vector2i: return st.cells.get_center()):
 				room = minf(room, Vector2(other - spot[0]).length())
 			if room > most:
 				most = room
@@ -494,8 +505,7 @@ func add_shops(root: Node3D, plan: Dictionary, floor_number: int) -> Dictionary:
 		taken[best_spot[0]] = way
 		var it := Shop.new()
 		it.arena = self
-		it.kind = s[0]
-		it.item = s[1]
+		it.kind = what
 		it.position = cell_center(best_spot[0].x, best_spot[0].y) + Vector3(way.x, 0, way.y) * 0.75
 		it.rotation.y = atan2(-way.x, -way.y)
 		root.add_child(it)
@@ -902,8 +912,11 @@ func _physics_process(delta: float) -> void:
 	listen(delta)
 	update_drops(delta)
 	shop = null
+	var nearest := Shop.REACH
 	for s: Shop in get_tree().get_nodes_in_group("shops"):
-		if s.global_position.distance_to(player.position) < Shop.REACH:
+		var far := s.global_position.distance_to(player.position)
+		if far < nearest:
+			nearest = far
 			shop = s
 	if shop and Input.is_action_just_pressed("use"):
 		shop.use()
@@ -944,11 +957,72 @@ func floor_cleared() -> void:
 	earn(bonus)
 	for g in player.guns: # later floors may not sell this gun
 		g.reserve = mini(g.reserve + g.stats.reserve / 2, g.stats.reserve)
-	hud.announce("FLOOR CLEARED +%d\nClimb the stairs" % bonus)
+	open_market()
+	hud.announce("FLOOR CLEARED +%d\n%s" % [bonus, "Take two coffins, then climb" if picks > 1 else "Take a coffin, then climb"])
 	play("rumble")
 	# The weight settles overhead after the last gunshot dies away.
 	var above := player.position + Vector3.UP * FLOOR_H + player.basis.x * randf_range(-3, 3)
 	next.create_tween().tween_callback(play.bind("strain", above, randf_range(0.72, 0.9))).set_delay(BUILD_TIME)
+
+# --- Between floors ---
+
+# A place by the stairs you leave by: this far towards the middle of the floor, and this far out from the first step.
+func by_stairs(aside: float, out: float) -> Vector3:
+	var s := stairs_of(wave)
+	var middle: float = s.cells.get_center().x * CELL
+	return Vector3(middle + aside * signf(COLS * CELL / 2 - middle), 0, (s.cells.position.y if s.up > 0 else s.cells.end.y) * CELL - s.up * out)
+
+# The coffins stand in a row in front of the stairs, looking at them, and the stands along their side.
+func open_market() -> void:
+	picks = 2 if wave % BOSS_EVERY == 0 else 1
+	deals = 0
+	coffins.clear()
+	deal_coffins()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%d/%d/market" % [tower_seed, wave])
+	var stands := ["gun", "ammo", "heal"]
+	if wave % BOSS_EVERY == 0:
+		stands.append("pap")
+	for i in stands.size():
+		stand(stands[i], Guns.for_floor(wave + 1, rng) if stands[i] == "gun" else "", by_stairs(2.3, -1.5 - i * 2.2), PI / 2 * signf(by_stairs(1, 0).x - by_stairs(0, 0).x), 1.0 + i * 0.15)
+	stand("redeal", "", by_stairs(6.5, 4.9), PI if stairs_of(wave).up < 0 else 0.0, 1.2)
+
+func stand(kind: String, item: String, at: Vector3, turn: float, delay: float) -> Shop:
+	var it := Shop.new()
+	it.arena = self
+	it.kind = kind
+	it.item = item
+	it.position = at
+	it.rotation.y = turn
+	level.add_child(it)
+	it.rise(delay)
+	return it
+
+func deal_coffins() -> void:
+	for c in coffins:
+		if is_instance_valid(c):
+			c.sink()
+	coffins.clear()
+	deals += 1
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%d/%d/coffins %d" % [tower_seed, wave, deals])
+	var dealt := Perks.deal(player.perks, 3, rng)
+	for i in dealt.size():
+		var at := by_stairs(-1.5 + i * 2.6, 4.9)
+		coffins.append(stand("coffin", dealt[i], at, PI if stairs_of(wave).up < 0 else 0.0, 0.5 + i * 0.3 if deals == 1 else 0.9 + i * 0.15))
+		grid.set_point_solid(cell_of(at))
+
+func coffin_taken(c: Shop) -> void:
+	picks -= 1
+	coffins.erase(c)
+	c.sink(0.6)
+	if picks == 0:
+		for other in coffins:
+			other.sink(0.2)
+		coffins.clear()
+
+func has(perk: String) -> bool:
+	return perk in player.perks
 
 func reached_next() -> bool:
 	# Clear of the hole, so it can be sealed without catching you.
@@ -1041,7 +1115,7 @@ func spawn_enemy(kind := "") -> void:
 func earn(points: int) -> void:
 	if double > 0:
 		points *= 2
-	cash += points
+	cash += points * 3 / 2 if has("goods") else points
 	score += points
 	best = maxi(best, score)
 

@@ -360,7 +360,7 @@ func paint_health() -> void:
 	paint_breath(foot + Vector2(74, -12), tall * 0.8)
 	# A candle for each perk.
 	for k in p.perks.size():
-		var at := foot + Vector2(92 + k * 27, 6)
+		var at := foot + Vector2(92 + k * minf(27, 380.0 / p.perks.size()), 6)
 		var color := Color(Shop.PERKS[p.perks[k]].color)
 		var high := 26.0 + hash(k * 3) % 12
 		ink.draw_rect(Rect2(at + Vector2(-6, -high), Vector2(13, high)), Color("cfc4a6").lerp(color, 0.35))
@@ -667,9 +667,9 @@ func paint_menu() -> void:
 		text(Vector2(middle, 474), "FLOOR %d     SCORE %s     BEST %s" % [arena.wave, thousands(arena.score), thousands(arena.best)], 20, DIM_BONE, 0, plain, 0)
 		for k in arena.player.perks.size():
 			var perk: Dictionary = Shop.PERKS[arena.player.perks[k]]
-			text(Vector2(28, 300 + k * 24), perk.name + "  " + perk.what, 17, Color(perk.color), -1, plain, 5)
+			text(Vector2(28, 300 + k * minf(24, 330.0 / arena.player.perks.size())), perk.name + "  " + perk.what, 17, Color(perk.color), -1, plain, 5)
 	else:
-		text(Vector2(middle, 474), "Kills earn money for guns, perks and Pack-a-Punch", 17, DIM_BONE, 0, plain, 0)
+		text(Vector2(middle, 474), "After each floor, a coffin by the stairs makes you stronger. Pick a way to kill.", 17, DIM_BONE, 0, plain, 0)
 
 func paint_death() -> void:
 	var size := ink.size

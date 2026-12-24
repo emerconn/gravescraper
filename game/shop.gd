@@ -1,8 +1,11 @@
 extends Node3D
-# Things you walk up to and pay for: wall guns, perks, the mystery box and Pack-a-Punch.
+# Things you walk up to and use. Coffins, each with an upgrade, and the stands beside them come up by the stairs when a floor is
+# cleared. The mystery box and a crate of ammo are out on the floor while you fight.
 
 const Arena := preload("res://game/arena.gd")
 const Guns := preload("res://game/guns.gd")
+const Perks := preload("res://game/perks.gd")
+const Dressing := preload("res://game/dressing.gd")
 const REACH := 2.6
 const BOX_PRICE := 950
 const PAP_PRICES := [5000, 10000]
@@ -10,43 +13,132 @@ const WONDER_CHANCE := 0.25
 const ROLL_TIME := 2.0
 const OFFER_TIME := 10.0
 
-const PERKS := {
-	skull = {name = "THICK SKULL", what = "+75 health", price = 2500, color = "ff4a4a"},
-	hands = {name = "QUICK HANDS", what = "reload twice as fast", price = 2000, color = "5dff8f"},
-	feet = {name = "FAST FEET", what = "20% faster, sprint for longer", price = 1500, color = "ffd84a"},
-	wind = {name = "SECOND WIND", what = "get back up once", price = 3000, color = "4ac8ff"},
-}
-const COLORS := {gun = "e8e0c8", box = "ffb040", pap = "c04dff"}
+const PERKS := Perks.ALL
+const COLORS := {gun = "e8e0c8", ammo = "5dff8f", heal = "ff4a5a", box = "ffb040", pap = "c04dff", redeal = "ffd84a"}
+const TITLES := {ammo = "AMMO", heal = "PATCH UP", box = "MYSTERY BOX", pap = "PACK-A-PUNCH", redeal = "DIG AGAIN"}
+const DEPTH := 2.8 # how far under the floor they start
+# A coffin's outline from the feet up: [height of each part, how wide it is].
+const COFFIN := [[0.3, 0.6], [0.35, 0.72], [0.4, 0.86], [0.42, 0.98], [0.3, 0.84], [0.28, 0.64]]
 
 var arena: Node3D
-var kind := "" # gun, perk, box or pap
-var item := "" # which gun or perk
-var shown: Node3D # the gun on display
+var kind := "" # gun, ammo, heal, box, pap, redeal or coffin
+var item := "" # which gun or upgrade
+var shown: Node3D # the gun on display, or what floats in the coffin
+var lid: Node3D
 var rolling := 0.0
 var offer := 0.0 # seconds left to take what the box rolled
 
 func _ready() -> void:
 	add_to_group("shops")
-	var color := Color(PERKS[item].color if kind == "perk" else COLORS[kind])
-	var tall := 1.1 if kind == "box" else 2.4
-	arena.box(self, Vector3(0, tall / 2, 0), Vector3(1.8, tall, 0.5), arena.wood if kind in ["box", "gun"] else arena.stone)
+	if kind == "coffin":
+		build_coffin()
+		return
+	var color := Color(COLORS[kind])
+	var low := kind in ["box", "ammo"]
+	var tall := 1.1 if low else 2.4
+	arena.box(self, Vector3(0, tall / 2, 0), Vector3(1.8, tall, 0.5), arena.wood if low or kind == "gun" else arena.stone)
 	for x: float in [-0.92, 0.92]:
 		add_child(Arena.mesh_box(Vector3(0.05, tall, 0.54), Arena.glow(color), Vector3(x, tall / 2, 0)))
 	add_child(Arena.mesh_box(Vector3(1.8, 0.05, 0.54), Arena.glow(color), Vector3(0, tall, 0)))
-	var sign := Label3D.new()
-	sign.text = {gun = Guns.ALL[item].name if kind == "gun" else "", perk = PERKS[item].name if kind == "perk" else "", box = "MYSTERY BOX", pap = "PACK-A-PUNCH"}[kind]
-	sign.font_size = 40
-	sign.outline_size = 10
-	sign.modulate = color
-	sign.position = Vector3(0, tall - 0.3, 0.28)
-	add_child(sign)
+	label(Guns.ALL[item].name if kind == "gun" else TITLES[kind], color, Vector3(0, tall - 0.3, 0.28))
+	light(color, Vector3(0, 1.6, 1.2))
+	if kind == "gun":
+		show_gun(item)
+	elif kind in ["ammo", "heal", "redeal"]:
+		var parts := []
+		match kind:
+			"ammo":
+				for k in 6:
+					parts.append([Vector3(-0.5 + k * 0.2, 1.24, 0), Vector3(0.09, 0.22, 0.09), "c89a3c"])
+					parts.append([Vector3(-0.5 + k * 0.2, 1.38, 0), Vector3(0.06, 0.08, 0.06), "a85a32"])
+			"heal":
+				parts = [[Vector3(0, 1.25, 0.28), Vector3(0.6, 0.6, 0.1), "e8e0c8"], [Vector3(0, 1.25, 0.34), Vector3(0.12, 0.42, 0.04), "c01824"], [Vector3(0, 1.25, 0.34), Vector3(0.42, 0.12, 0.05), "c01824"]]
+			"redeal": # a shovel
+				parts = [[Vector3(0, 1.3, 0.3), Vector3(0.06, 1.1, 0.06), "6a4a2a"], [Vector3(0, 1.86, 0.3), Vector3(0.26, 0.06, 0.06), "6a4a2a"], [Vector3(0, 0.66, 0.3), Vector3(0.3, 0.4, 0.05), "8a9096"]]
+		show_boxes(parts, self)
+
+func label(text: String, color: Color, at: Vector3, small := false) -> Label3D:
+	var s := Label3D.new()
+	s.text = text
+	s.font_size = 40
+	s.outline_size = 10
+	s.modulate = color
+	s.position = at
+	if small: # the same letters, only smaller, because each new size stalls the browser
+		s.pixel_size = 0.0042
+		s.autowrap_mode = TextServer.AUTOWRAP_WORD
+		s.width = 540
+	add_child(s)
+	return s
+
+func light(color: Color, at: Vector3) -> void:
 	var lamp := OmniLight3D.new()
 	lamp.light_color = color
 	lamp.omni_range = 5
-	lamp.position = Vector3(0, 1.6, 1.2)
+	lamp.position = at
 	add_child(lamp)
-	if kind == "gun":
-		show_gun(item)
+
+# parts: [where, size, colour, turn around z]
+func show_boxes(parts: Array, on: Node3D) -> void:
+	var paint := Dressing.new({}, 0)
+	for p: Array in parts:
+		paint.add(p[1], p[0], paint.paint(p[2]), Vector3(0, 0, p[3] if p.size() > 3 else 0.0))
+	Arena.batch(on, paint.boxes)
+
+# Standing up, open, lit from inside, with a sign of its build floating in it.
+func build_coffin() -> void:
+	var color := Color(PERKS[item].color)
+	arena.box(self, Vector3(0, 1.02, 0), Vector3(0.95, 2.05, 0.5), null)
+	lid = Node3D.new()
+	lid.position = Vector3(-0.49, 0, 0.24)
+	add_child(lid)
+	var shell := []
+	var cover := []
+	var y := 0.0
+	for row: Array in COFFIN:
+		var high: float = row[0]
+		var wide: float = row[1]
+		shell.append([Vector3(0, y + high / 2, -0.21), Vector3(wide, high, 0.07), "4a2c18"])
+		for side: float in [-1, 1]:
+			shell.append([Vector3(side * (wide / 2 - 0.035), y + high / 2, 0.01), Vector3(0.07, high, 0.44), "5e3a20"])
+		cover.append([Vector3(0.49, y + high / 2, 0), Vector3(wide + 0.04, high, 0.07), "5e3a20"])
+		add_child(Arena.mesh_box(Vector3(wide - 0.14, high, 0.02), Arena.glow(color.darkened(0.45), 0.7), Vector3(0, y + high / 2, -0.165)))
+		y += high
+	shell.append([Vector3(0, 0.03, 0.01), Vector3(0.56, 0.06, 0.44), "4a2c18"])
+	shell.append([Vector3(0, y - 0.03, 0.01), Vector3(0.62, 0.06, 0.44), "4a2c18"])
+	cover.append([Vector3(0.49, 1.25, 0.045), Vector3(0.09, 0.8, 0.03), "a88642"])
+	cover.append([Vector3(0.49, 1.42, 0.045), Vector3(0.42, 0.09, 0.03), "a88642"])
+	show_boxes(shell, self)
+	show_boxes(cover, lid)
+	shown = Node3D.new()
+	shown.position = Vector3(0, 1.28, 0.04)
+	add_child(shown)
+	show_boxes(Perks.SIGNS[PERKS[item].build], shown)
+	light(color, Vector3(0, 1.4, 0.9))
+	for text: Label3D in [label(PERKS[item].name, color, Vector3(0, 2.86, 0.1)), label(PERKS[item].what, Color("e8e0c8"), Vector3(0, 2.48, 0.1), true)]:
+		text.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y # so you can read it from anywhere
+		if text.pixel_size > 0.0045:
+			text.pixel_size = 0.0075
+
+# Comes up out of the floor, throwing earth about.
+func rise(delay: float) -> void:
+	var to := position.y
+	position.y = to - DEPTH
+	var up := create_tween()
+	up.tween_interval(delay)
+	up.tween_callback(func() -> void: arena.dig(global_position + Vector3.UP * (DEPTH + 0.1), 0.8))
+	up.tween_property(self, "position:y", to, 0.9).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if lid:
+		up.tween_property(lid, "rotation:y", -1.95, 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+func sink(delay := 0.0) -> void:
+	remove_from_group("shops")
+	var down := create_tween()
+	if lid:
+		down.tween_property(lid, "rotation:y", 0.0, 0.3).set_delay(delay)
+	down.tween_callback(func() -> void: arena.dig(global_position + Vector3.UP * 0.1, 0.5))
+	down.tween_property(self, "position:y", position.y - DEPTH, 0.7).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	down.tween_callback(queue_free)
 
 func show_gun(id: String) -> void:
 	if shown:
@@ -66,6 +158,9 @@ func show_gun(id: String) -> void:
 	add_child(shown)
 
 func _physics_process(delta: float) -> void:
+	if kind == "coffin":
+		shown.rotation.y += delta * 1.4
+		shown.position.y = 1.28 + sin(Time.get_ticks_msec() / 500.0) * 0.04
 	if rolling > 0:
 		var before := int(rolling * 8)
 		rolling -= delta
@@ -83,31 +178,36 @@ func _physics_process(delta: float) -> void:
 
 func price() -> int:
 	match kind:
-		"perk": return PERKS[item].price
+		"coffin": return 0
 		"box": return 0 if offer > 0 else BOX_PRICE
 		"pap": return PAP_PRICES[mini(arena.player.weapon().level, 1)]
-	var owned: Dictionary = arena.player.owned(item)
-	if owned:
-		return Guns.ALL[item].price * (3 if owned.level else 1) / 2
+		"ammo": return 200 + 50 * arena.wave
+		"heal": return 300 + 50 * arena.wave
+		"redeal": return 250 << mini(arena.deals - 1, 6) # twice as much each time
 	return Guns.ALL[item].price
 
 # Why it can't be used right now, or "" if it can.
 func blocked() -> String:
 	var p = arena.player
 	match kind:
-		"perk":
-			if item in p.perks:
-				return "%s: you have it" % PERKS[item].name
 		"box":
 			if rolling > 0:
 				return "..."
 		"pap":
 			if p.weapon().level >= Guns.MAX_LEVEL:
 				return "%s can't be upgraded any more" % p.weapon().stats.name
+		"ammo":
+			if p.guns.all(p.is_full):
+				return "Your guns are full"
+		"heal":
+			if p.health >= p.max_health:
+				return "You're not hurt"
+		"redeal":
+			if arena.picks == 0:
+				return "You took what was yours"
 		"gun":
-			var owned: Dictionary = p.owned(item)
-			if owned and p.is_full(owned):
-				return "%s: ammo full" % owned.stats.name
+			if p.owned(item):
+				return "You have the %s" % p.owned(item).stats.name
 	return ""
 
 func prompt() -> String:
@@ -116,12 +216,13 @@ func prompt() -> String:
 		return why
 	var what := ""
 	match kind:
-		"perk": what = "%s, %s" % [PERKS[item].name, PERKS[item].what]
+		"coffin": what = "%s: %s" % [PERKS[item].name, PERKS[item].what]
 		"box": what = "Take %s" % Guns.ALL[item].name if offer > 0 else "Mystery box"
 		"pap": what = "Pack-a-Punch your %s (%d of %d)" % [arena.player.weapon().stats.name, arena.player.weapon().level + 1, Guns.MAX_LEVEL]
-		"gun":
-			var owned: Dictionary = arena.player.owned(item)
-			what = "%s ammo" % owned.stats.name if owned else Guns.ALL[item].name
+		"ammo": what = "Ammo for all your guns"
+		"heal": what = "Back to full health"
+		"redeal": what = "Three other coffins"
+		"gun": what = Guns.ALL[item].name
 	return "[F] " + what + ("  $%d" % price() if price() else "")
 
 func use() -> void:
@@ -132,9 +233,21 @@ func use() -> void:
 	arena.cash -= cost
 	var p = arena.player
 	match kind:
-		"perk":
+		"coffin":
 			p.add_perk(item)
+			arena.burst(global_position + Vector3.UP * 1.3, Color(PERKS[item].color), 50)
+			arena.hud.announce(PERKS[item].name)
 			arena.play("wonder")
+			arena.coffin_taken(self)
+		"redeal":
+			arena.deal_coffins()
+			arena.play("buy")
+		"ammo":
+			p.guns.map(p.fill)
+			arena.play("mag_in", null, 0.8, 3)
+		"heal":
+			p.health = p.max_health
+			arena.play("heal")
 		"box":
 			if offer > 0:
 				p.take(item)
@@ -150,11 +263,7 @@ func use() -> void:
 			arena.burst(global_position + Vector3.UP * 1.5, Color(p.weapon().stats.glow), 40)
 			arena.hud.announce(p.weapon().stats.name)
 		"gun":
-			var owned: Dictionary = p.owned(item)
-			if owned:
-				p.fill(owned)
-			else:
-				p.take(item)
+			p.take(item)
 			arena.play("buy")
 
 func roll() -> String:

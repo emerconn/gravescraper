@@ -96,7 +96,9 @@ static func area(tower: int, floor_number: int) -> Rect2i:
 	var from := Vector2i.ZERO
 	for i in 2:
 		var ends := [maxi(least[i] - size[i], least[i] / 2 - REACH), mini(0, least[i] / 2 + REACH - size[i])]
-		from[i] = ends[rng.randi() % 2] if plan == "islands" else rng.randi_range(ends[0], ends[1]) # those need all the room on one side
+		from[i] = rng.randi_range(ends[0], ends[1])
+		if plan == "islands": # needs all the room on one side, and not on the side of the landing
+			from[i] = ends[rng.randi() % 2 if i == 0 else 1 - floor_number % 2]
 	return Rect2i(from, size)
 
 # A map is a dictionary from cell to character, so cells can be below zero.
@@ -125,7 +127,7 @@ static func make(tower: int, floor_number: int) -> Dictionary:
 		"maze": maze(rng, map, inside)
 		"rings": rings(rng, map, inside)
 		"nave": nave(rng, map, inside)
-		"islands": islands(rng, map, inside)
+		"islands": islands(rng, map, inside, floor_number)
 		"arena": arena(rng, map, inside)
 	var plan := plan_of(tower, floor_number)
 	if plan != "islands" and rng.randf() < 0.4: # the same on both sides
@@ -135,13 +137,14 @@ static func make(tower: int, floor_number: int) -> Dictionary:
 				map[other] = map[at]
 	for s: Dictionary in Arena.STAIRS:
 		fill(map, s.cells.grow(1), ".")
+	fill(map, landing(floor_number), ".")
 	if floor_number > 1 and plan != "islands" and rng.randf() < 0.7:
-		cut_away(rng, map, inside)
+		cut_away(rng, map, inside, floor_number)
 	if floor_number == 1:
 		fill(map, Rect2i(7, Arena.ROWS - 4, 3, 3), ".")
 		map[Vector2i(8, Arena.ROWS - 2)] = "P"
 	join(map, inside)
-	bury(rng, map, inside)
+	bury(rng, map, floor_number)
 	return map
 
 static func fill(map: Dictionary, where: Rect2i, what: String) -> void:
@@ -152,6 +155,13 @@ static func fill(map: Dictionary, where: Rect2i, what: String) -> void:
 
 static func near_stairs(at: Vector2i) -> bool:
 	return Arena.STAIRS.any(func(s: Dictionary) -> bool: return s.cells.grow(1).has_point(at))
+
+# Where the coffins come up in front of the stairs once this floor is cleared.
+static func landing(floor_number: int) -> Rect2i:
+	return Rect2i(1, 11, 7, 3) if floor_number % 2 else Rect2i(10, 2, 7, 3)
+
+static func kept_clear(at: Vector2i, floor_number: int) -> bool:
+	return near_stairs(at) or landing(floor_number).has_point(at)
 
 # Opens a way to every place that is walled off. Over a gap that makes a bridge.
 static func join(map: Dictionary, inside: Rect2i) -> void:
@@ -189,10 +199,10 @@ static func flood(map: Dictionary, reached: Dictionary, start: Vector2i) -> void
 				queue.append(at + way)
 
 # Graves all over, so there's always one near the player but not too near, and somewhere the one medkit.
-static func bury(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i) -> void:
+static func bury(rng: RandomNumberGenerator, map: Dictionary, floor_number: int) -> void:
 	var free: Array[Vector2i] = []
 	for at: Vector2i in map:
-		if map[at] == "." and not near_stairs(at):
+		if map[at] == "." and not kept_clear(at, floor_number):
 			free.append(at)
 	var graves: Array[Vector2i] = []
 	var want := clampi(free.size() / GRAVES, 8, 20)
@@ -209,7 +219,7 @@ static func bury(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i) ->
 			return
 
 # Takes pieces out of the floor, so you look down the side of the tower: corners, bays, and shafts in the middle.
-static func cut_away(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i) -> void:
+static func cut_away(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i, floor_number: int) -> void:
 	for tries in 8:
 		var gap := Rect2i(Vector2i.ZERO, Vector2i(rng.randi_range(4, inside.size.x / 3), rng.randi_range(4, inside.size.y / 3)))
 		var most := inside.size - gap.size
@@ -218,7 +228,7 @@ static func cut_away(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i
 			gap.position[i] = inside.position[i] + rng.randi_range(3, most[i] - 3)
 			if kind == 0 or kind == 1 and i == tries % 2: # against one side, or two
 				gap.position[i] = inside.position[i] + most[i] * (rng.randi() % 2)
-		if Arena.STAIRS.any(func(s: Dictionary) -> bool: return s.cells.grow(3).intersects(gap)):
+		if Arena.STAIRS.any(func(s: Dictionary) -> bool: return s.cells.grow(3).intersects(gap)) or landing(floor_number).grow(1).intersects(gap):
 			continue
 		fill(map, gap.grow(1), ".") # so you can walk around it
 		fill(map, gap, " ")
@@ -415,9 +425,9 @@ static func strips(rng: RandomNumberGenerator, from: int, to: int, before: int, 
 	all.sort()
 	return all
 
-static func islands(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i) -> void:
+static func islands(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i, floor_number: int) -> void:
 	yard(rng, map, inside)
-	var gaps := [strips(rng, inside.position.x, inside.end.x, 1, 17), strips(rng, inside.position.y, inside.end.y, 4, 12)]
+	var gaps := [strips(rng, inside.position.x, inside.end.x, 1, 17), strips(rng, inside.position.y, inside.end.y, mini(4, landing(floor_number).position.y - 1), maxi(12, landing(floor_number).end.y))]
 	for i in 2:
 		for at: int in gaps[i]:
 			var gap := inside

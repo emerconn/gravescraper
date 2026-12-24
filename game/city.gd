@@ -224,6 +224,7 @@ func setup(from: Node3D, moon: Vector3) -> void:
 	sky.mesh.radius = 1400
 	sky.mesh.height = 2800
 	sky.material_override = shaded(SKY, {moon = moon})
+	sky.material_override.render_priority = -128 # behind everything, or it paints over signs in the air
 	add(sky)
 	var streaks := []
 	for i in RAIN:

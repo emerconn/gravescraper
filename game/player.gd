@@ -76,6 +76,7 @@ var safe := 0.0
 var bob := 0.0
 var shake := 0.0 # 0-2, from explosions
 var in_air := 0.0
+var hits := 0 # for every fifth one
 var sprinting := false
 var stamina := 1.0
 var winded := false
@@ -482,10 +483,14 @@ func take(id: String, level := 0) -> void:
 	else:
 		guns[slot] = Guns.make(id, level)
 		equip(slot)
+	stock(weapon())
+	fill(weapon())
 
 func upgrade() -> void:
 	guns[slot] = Guns.make(weapon().id, weapon().level + 1)
 	equip(slot)
+	stock(weapon())
+	fill(weapon())
 
 func equip(to: int) -> void:
 	if to >= guns.size():
@@ -521,9 +526,20 @@ func draw_gun() -> void:
 
 func add_perk(id: String) -> void:
 	perks.append(id)
+	guns.map(stock)
 	if id == "skull":
 		max_health = BASE_HEALTH + 75
 		health = max_health
+
+func mend(amount: int) -> void:
+	if health > 0:
+		health = mini(health + amount, max_health)
+
+# What your upgrades do to a gun you carry.
+func stock(g: Dictionary) -> void:
+	if "deep" in perks and not g.has("deep"):
+		g.deep = true
+		g.stats.mag = int(g.stats.mag * 1.5)
 
 # --- Shooting ---
 
@@ -650,6 +666,11 @@ func bullets(s: Dictionary) -> void:
 	var color := Color(s.glow).lerp(Color("ffe08a"), 0.5)
 	var struck := {} # zombie: how many pellets
 	var headshot := false
+	var saved := false
+	if "words" in perks and weapon().ammo == 0: # that was the last one
+		s = s.duplicate()
+		s.damage *= 4
+		shake = maxf(shake, 0.5)
 	for i: int in s.get("pellets", 1):
 		var off: float = s.get("spread", 0.0) * (1 - aim * 0.65)
 		var dir := (aim_way() + camera.global_basis.x * randf_range(-off, off) + camera.global_basis.y * randf_range(-off, off)).normalized()
@@ -664,8 +685,13 @@ func bullets(s: Dictionary) -> void:
 			if not head and e.clings_on(s.damage):
 				continue
 			if hit.has("piece"):
-				e.wound(hit.piece, hit.on_piece, s.damage)
-			e.hurt(int(s.damage * (HEADSHOT if head else LIMB if hit.has("piece") and e.is_limb(hit.piece) else 1.0)), head)
+				e.wound(hit.piece, hit.on_piece, s.damage * (2 if "saw" in perks and e.is_limb(hit.piece) else 1))
+			e.hurt(int(s.damage * (HEADSHOT if head else LIMB if hit.has("piece") and e.is_limb(hit.piece) and "saw" not in perks else 1.0)), head)
+			saved = saved or head and was_alive and "steady" in perks
+			if head and was_alive and e.health <= 0 and "kin" in perks:
+				next_of_kin(e, s)
+			if "frost" in perks and e.health > 0:
+				e.chill(0.16 / sqrt(s.get("pellets", 1)), 0, 120)
 			if s.has("pop") and head and was_alive and e.health <= 0:
 				arena.blast(hit.position, s.pop, int(s.damage * 0.75))
 			if s.has("nail"):
@@ -680,6 +706,14 @@ func bullets(s: Dictionary) -> void:
 			arena.blast(shot.end, s.blast, s.damage)
 		if i < 4: # enough to see the spread
 			trail(shot.end, color)
+	if saved:
+		weapon().ammo = mini(weapon().ammo + 1, s.mag)
+	if "heavy" in perks:
+		for e in struck:
+			hits += 1
+			if hits % 5 == 0 and e.rising <= 0:
+				e.launch(-camera.global_basis.z, 15)
+				shake = maxf(shake, 0.4)
 	if struck:
 		arena.hud.hit_marker(headshot)
 		# A moment after the bang. The more it hurts, the deeper.
@@ -690,6 +724,20 @@ func bullets(s: Dictionary) -> void:
 		for e in struck.keys():
 			for other in (arena.near(e.position, s.shove) if s.has("shove") else [e]):
 				other.launch(push, s.knock * clampf(struck.get(other, 4) / 5.0, 0.3, 1.0) * clampf(1.6 - other.position.distance_to(position) / 12, 0.2, 1))
+
+# A deadly headshot goes on to the nearest other head, for as long as each one dies.
+func next_of_kin(from, s: Dictionary) -> void:
+	var done := [from]
+	while done.size() < 6:
+		var last = done[-1]
+		var e = nearest(last.position, 12, done)
+		if not e:
+			return
+		done.append(e)
+		arena.tracer(last.position + Vector3.UP * 1.5, e.position + Vector3.UP * (0.4 if e.crawling else 1.5), Color("b06bff"), 0.05, 0.18)
+		e.hurt(int(s.damage * HEADSHOT), true)
+		if e.health > 0:
+			return
 
 # What a shot does to the dead and to what's left of them.
 func maul(dead: Array, s: Dictionary, dir: Vector3) -> void:
@@ -705,6 +753,14 @@ func wade() -> void:
 	var flat := Vector3(velocity.x, 0, velocity.z)
 	if flat.length() < 2 or not is_on_floor():
 		return
+	if "boots" in perks and dash > 0.8:
+		for e in arena.near(position - basis.z * 0.7, 1.3):
+			if e.rising <= 0 and not e.thrown and e.kind != "boss":
+				e.hurt(40)
+				e.launch(-basis.z, 15)
+				stamina -= 0.08
+				shake = maxf(shake, 0.6)
+				land("hit", 200)
 	var loose: Array = [] + get_tree().get_nodes_in_group("gibs")
 	for e in arena.near(position, 3, "bodies"):
 		loose += e.parts
