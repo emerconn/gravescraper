@@ -1,4 +1,4 @@
-name: Publish to GitHub Pages
+name: Publish to Cloudflare
 
 on:
   push:
@@ -7,28 +7,25 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages
+  group: publish
+  cancel-in-progress: true # the newest push goes live soonest
 
 jobs:
   publish:
     runs-on: ubuntu-24.04-arm # the Dockerfile installs arm64 Godot
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7.0.1
-      # Building the image takes 20 seconds, so keep what's needed from it until the Dockerfile changes.
+      # Building the image takes over a minute, so keep what's needed from it, and wrangler, until this file or the Dockerfile changes.
       - id: godot
         uses: actions/cache@v6.1.0
         with:
           path: |
             ~/godot
             ~/.local/share/godot/export_templates
-          key: godot-${{ hashFiles('Dockerfile') }}
+            ~/.npm
+          key: godot-${{ hashFiles('Dockerfile', '.github/workflows/publish.yml') }}
       - if: steps.godot.outputs.cache-hit != 'true'
         run: |
           docker build -t godot-arm - < Dockerfile
@@ -37,9 +34,7 @@ jobs:
           docker cp "$id":/usr/local/bin/godot ~/godot
           docker cp "$id":/root/.local/share/godot/export_templates ~/.local/share/godot/
       - run: GODOT=~/godot ./build.sh
-      - uses: actions/configure-pages@v6.0.0
-      - uses: actions/upload-pages-artifact@v5.0.1
-        with:
-          path: build
-      - id: deploy
-        uses: actions/deploy-pages@v5.0.1
+      - run: npx -y wrangler@4.177.0 deploy -c web/wrangler.jsonc
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

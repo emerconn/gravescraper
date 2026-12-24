@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const PORT = 8000 + process.pid % 1000; // so it can run next to a normal serve.py
+const PORT = 8000 + process.pid % 1000; // so it can run next to a normal wrangler dev
 const root = import.meta.dirname;
 const profile = mkdtempSync(join(tmpdir(), 'godot-web-'));
 const children = [];
@@ -24,8 +24,8 @@ async function until(what, fn, ms = 30000) {
 }
 
 async function run() {
-	children.push(spawn('python3', [join(root, '../web/serve.py'), PORT], {stdio: 'ignore'}));
-	const url = `http://localhost:${PORT}`;
+	children.push(spawn('npx', ['-y', 'wrangler@4.177.0', 'dev', '-c', join(root, '../web/wrangler.jsonc'), '--port', PORT, '--inspector-port', '0'], {stdio: 'ignore'}));
+	const url = `http://localhost:${PORT}/gravescraper/`;
 	await until('server is up', () => fetch(url).then(r => r.ok, () => false));
 	// Open the game directly: navigating from about:blank leaves the page without the focus mouse capture needs.
 	children.push(spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
@@ -108,6 +108,9 @@ async function run() {
 	await press('Enter', 'Enter', '\r');
 	await until('the console takes typed commands', () => logs.includes('hi'));
 	await press('`', 'Backquote', '`');
+	await cmd('Page.reload', {ignoreCache: true});
+	await sleep(300);
+	await until('a hard refresh starts the game too', () => js("crossOriginIsolated && document.readyState === 'complete' && !document.getElementById('status')"));
 	if (process.env.SHOT) writeFileSync(process.env.SHOT, Buffer.from((await cmd('Page.captureScreenshot')).data, 'base64'));
 	if (errors.length) throw Error('browser errors:\n' + errors.join('\n'));
 }

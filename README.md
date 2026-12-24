@@ -14,15 +14,15 @@ A zombie shooter in the browser. Fight your way up an endless tower with no ceil
 
 ## Run it locally
 
-Needs Docker and Python 3. Docker builds an ARM64 image, so it is made for Apple Silicon or ARM Linux.
+Needs Docker and Node 22+. Docker builds an ARM64 image, so it is made for Apple Silicon or ARM Linux.
 
 ```sh
-./build.sh              # export the game to build/
-python3 web/serve.py    # then open http://localhost:8000
+./build.sh                                            # export the game to build/
+npx wrangler@4.177.0 dev -c web/wrangler.jsonc        # then open http://localhost:8000/gravescraper/
 ```
 
-`./test.sh` runs every test against a fresh build. It also needs Node 22+ and Chrome.
+`./test.sh` runs every test against a fresh build. It also needs Chrome.
 
-Built with [Godot](https://godotengine.org) 4.8. Every push to `main` is published to GitHub Pages.
+Built with [Godot](https://godotengine.org) 4.8. Every push to `main` is published to Cloudflare.
 
 Working on the code? Read [AGENTS.md](AGENTS.md).

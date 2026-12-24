@@ -1,6 +1,6 @@
 FROM debian:stable-slim
 ARG V=4.8
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl unzip libfontconfig1 \
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates brotli curl unzip libfontconfig1 \
  && rm -rf /var/lib/apt/lists/*
 RUN set -e; mkdir /tmp/g; cd /tmp/g; \
     B=https://github.com/godotengine/godot/releases/download/$V-stable; \
@@ -10,6 +10,7 @@ RUN set -e; mkdir /tmp/g; cd /tmp/g; \
     unzip $G.zip; mv $G /usr/local/bin/godot; \
     D=/root/.local/share/godot/export_templates/$V.stable; mkdir -p $D; \
     unzip -j $T templates/web_release.zip templates/version.txt -d $D; \
+    unzip -p $D/web_release.zip godot.wasm | brotli -q 11 -w 24 -o $D/index.wasm.br; \
     rm -rf /tmp/g
 WORKDIR /game
 ENTRYPOINT ["godot", "--headless"]

@@ -17,7 +17,7 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 ## Build and test
 
 - `./build.sh`, then `./test.sh`. The web test uses whatever is in `build/`, so a stale build gives stale results.
-- `test.sh` runs these at once: `test/test_fps.gd` as `rules`, `guns` (every gun at every level, shops, power-ups, the boss), `bot` (clears and climbs three floors) and `floors` (2,400 generated floors), plus `test/test_web.mjs` (menu smoke test in headless Chrome).
+- `test.sh` runs these at once: `test/test_fps.gd` as `rules`, `guns` (every gun at every level, shops, power-ups, the boss), `bot` (clears and climbs three floors) and `floors` (2,400 generated floors), plus `test/test_web.mjs` (menu and hard refresh in headless Chrome).
 - One suite: `docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_fps.gd -- rules`
 - "ObjectDB instances were leaked at exit" warnings are normal in these runs. A script `ERROR` is not.
 - Zombies are random even though the floors are seeded, so one bot pass proves little. After changing combat or movement, run the bot several times.
@@ -37,7 +37,7 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 | `game/shop.gd` | Wall guns, perks, mystery box, Pack-a-Punch, and their prices. |
 | `game/hud.gd` | HUD, menu, sensitivity slider. |
 | `game/sfx.gd` | Generates every sound. |
-| `web/isolate.js` | Service worker for the live site, see below. |
+| `web/worker.js` | Serves the compressed `index.wasm`, see below. |
 
 ## How it works
 
@@ -55,14 +55,17 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 
 ## Hosting
 
-Threads need COOP/COEP headers, which GitHub Pages can't send. `isolate.js` adds them, and `html/head_include` in `export_presets.cfg` registers it and reloads the page once on a first visit. That first load logs one "features are missing" error, which is expected. Godot's own PWA option was tried and rejected: it reloads too early and gets stuck on first visits, and it caches old versions.
+One Cloudflare Worker (`web/wrangler.jsonc`) serves `build/` at `emerconn.com/gravescraper`, and `.github/workflows/publish.yml` deploys it. The rest of emerconn.com is a separate site. The API token and account ID are GitHub secrets.
 
-`serve.py` sends the real headers, so it does not test `isolate.js`. To check that, serve `build/` without them (`python3 -m http.server -d build`). Pages caches files for 10 minutes.
+- `web/_headers` sends the COOP/COEP headers threads need.
+- Cloudflare takes at most 25 MiB per file and `index.wasm` is 30, so only `index.wasm.br` is uploaded, and `web/worker.js` serves it as `index.wasm`. It's compressed in the `Dockerfile`, because that is slow and the file only changes with Godot's version.
+- Browsers check every file for changes on each visit, so a new version shows up right away.
+- Local play and the web test run the same Worker with `wrangler dev`. Wrangler's version is in `publish.yml`, `test_web.mjs` and the docs; change them together.
 
 ## Driving it in a browser (Playwright, CDP)
 
 - `.mcp.json` sets up the Playwright MCP server. It loads when a session starts.
-- Build, run `python3 web/serve.py` in the background, open `http://localhost:8000/?seed=1` so the tower is the same each time.
+- Build, run `npx wrangler@4.177.0 dev -c web/wrangler.jsonc` in the background, open `http://localhost:8000/gravescraper/?seed=1` so the tower is the same each time.
 - The whole game is one `<canvas>`. Accessibility snapshots and selectors see nothing: use screenshots, coordinates and console messages.
 - It has loaded when `document.getElementById('status')` is gone.
 - The game is paused unless the canvas has pointer lock, and a fresh Playwright page is refused it until you call `bringToFront()`. This works with `browser_run_code_unsafe`:
