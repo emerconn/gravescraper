@@ -182,7 +182,7 @@ func run(line: String) -> String:
 			var out := AudioStreamPlayer.new()
 			out.stream = Sfx.pick(arg)
 			out.volume_db = Sfx.LEVELS.get(arg, 0.0)
-			out.bus = "World"
+			out.bus = Sfx.bus(arg)
 			add_child(out)
 			out.process_mode = PROCESS_MODE_ALWAYS
 			out.finished.connect(out.queue_free)

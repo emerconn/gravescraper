@@ -22,7 +22,7 @@ const SMACK := {hit = [0.36, 0], headshot = [0.22, 2], slice = [0.7, 2],
 	head = [0.64, 4], chest = [1.0, 3], rip = [0.42, 2]}
 const LEVELS := {
 	coins = -0.5, nuke = 6.5, mag_out = -5.0, mag_in = -3.0, rack = -2.5, clack = -3.0, shell_in = -3.5, lock = -3.0, click = -3.5, spin = -1.0, rain = -16.0, thunder = -2.5,
-	gun_revolver = 10.0, gun_sawed_off = 10.0, gun_pistol = 9.0, step = -5.5, shuffle = -10.0, casing = -10.0, impact = 7.0, thud = -1.0, groan = -1.5, hit = 0.0,
+	gun_revolver = 10.0, gun_sawed_off = 10.0, gun_pistol = 9.0, step = -3.5, shuffle = -1.0, casing = -10.0, impact = 5.5, thud = 0.0, groan = -1.5, hit = 0.0,
 	headshot = 1.0, snarl = -3.5, scream = -1.5, slice = 2.5, kill = -0.5, gore = -3.5, chunk = -6.0, plop = -14.5, rip = 2.5, head = 3.5, chest = 3.5, crack = -4.0,
 	roar = 3.5, boom = 7.0, blast = -1.0, dig = 4.0, hurt = -6.5, gun_minigun = 5.5, gun_smg = 7.5, gun_rifle = 8.5, gun_nail_gun = 6.5, gun_freeze = 0.0,
 	buy = -4.5, deny = -6.5, wind = -9.0, heart = 0.5, far = -3.0, wonder = -9.5, heal = -0.5, power = -2.5, swing = -8.0, orb = 3.0, die = -7.0, reload_minigun = -13.5,
@@ -112,7 +112,7 @@ static func gunshot(spec: Array) -> Dictionary:
 # A hard sole on concrete: heel, then toe, and over at once. Anything that lingers sounds wet.
 static func boot() -> Dictionary:
 	var toe := randf_range(0.045, 0.075)
-	return {rate = 32000, drive = 1.8, loud = 0.9,
+	return {under = 0.85, drive = 1.8,
 		n = [[0, 0.012, 0.9, vary(6500), 2500, 500, 0.0004, 260], [0, 0.05, 0.6, vary(1400), 500, 120, 0.001, 75],
 			[toe, 0.01, 0.45, vary(5000), 2000, 500, 0.0004, 280], [toe, 0.035, 0.3, vary(1100), 400, 120, 0.001, 95]],
 		t = [[0, 0.08, 1.0, vary(150), 62, 0.001, 48]]}
@@ -175,12 +175,12 @@ static func ratchet() -> Dictionary:
 
 # A bullet into stone: one hard crack, a knock and a few dry crumbs. Over at once, because rubble that goes on sounds wet.
 static func chip() -> Dictionary:
-	var r := {rate = 44100, drive = 2.4, loud = 0.9,
+	var r := {drive = 2.4,
 		n = [[0, 0.006, 1.2, 15000, 7000, 2500, 0.0001, 500], [0, 0.022, 0.7, vary(4200), 1500, 700, 0.0003, 190]],
 		t = [[0, 0.03, 0.6, vary(520), 240, 0.0002, 130]], m = [[0, 0.03, 0.12, vary(2600), 140]]}
 	var at := 0.03
 	for i in randi_range(2, 4):
-		r.n.append([at, 0.005, randf_range(0.08, 0.2), vary(9000), 5000, 2500, 0.0001, 600])
+		r.n.append([at, 0.005, randf_range(0.23, 0.38), vary(9000), 5000, 2500, 0.0001, 600])
 		at += randf_range(0.02, 0.06)
 	return r
 
@@ -235,18 +235,33 @@ static func setup_buses() -> void:
 	AudioServer.set_bus_name(1, "World")
 	AudioServer.set_bus_volume_db(1, -13) # headroom: whatever goes over the limit pushes everything else down with it
 	var room := AudioEffectReverb.new()
-	room.room_size = 0.55
+	room.room_size = 0.68
 	room.damping = 0.65
-	room.wet = 0.13
-	room.predelay_msec = 45
+	room.wet = 0.055
+	room.predelay_msec = 74
 	AudioServer.add_bus_effect(1, room)
 	var ears := AudioEffectLowPassFilter.new()
 	ears.cutoff_hz = 20000
 	AudioServer.add_bus_effect(1, ears)
+	# Two different paths across the street. Short sounds in your hands stay dry.
+	AudioServer.add_bus()
+	AudioServer.set_bus_name(2, "Rooftop")
+	AudioServer.set_bus_send(2, "World")
+	var skyline := AudioEffectDelay.new()
+	skyline.tap1_delay_ms = 117
+	skyline.tap1_level_db = -19
+	skyline.tap1_pan = -0.72
+	skyline.tap2_delay_ms = 263
+	skyline.tap2_level_db = -23
+	skyline.tap2_pan = 0.6
+	AudioServer.add_bus_effect(2, skyline)
 	var limit := AudioEffectHardLimiter.new()
 	limit.ceiling_db = -0.5
 	limit.release = 0.04 # let go quickly, or one bang muffles what follows
 	AudioServer.add_bus_effect(0, limit)
+
+static func bus(sound: String) -> String:
+	return "Rooftop" if sound in REPORT or sound in ["boom", "gun_tesla", "roar"] else "World"
 
 # 0 is clear, 1 is nearly passed out.
 static func muffle(amount: float) -> void:

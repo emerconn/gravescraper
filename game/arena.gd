@@ -1027,7 +1027,7 @@ func play(sound: String, at = null, pitch := 1.0, louder := 0.0) -> void:
 	out.stream = Sfx.pick(sound)
 	out.pitch_scale = pitch * randf_range(0.95, 1.05)
 	out.volume_db = Sfx.LEVELS.get(sound, 0.0) + louder
-	out.bus = "World"
+	out.bus = Sfx.bus(sound)
 	out.add_to_group(playing)
 	out.add_to_group("playing")
 	if sound in Sfx.SMALL:
@@ -1035,9 +1035,9 @@ func play(sound: String, at = null, pitch := 1.0, louder := 0.0) -> void:
 	game.add_child(out)
 	if at != null:
 		out.position = at
-		out.unit_size = 4 # full volume up to here
+		out.unit_size = 6.0 if sound == "impact" else 3.5
 		out.max_db = out.volume_db
-		out.attenuation_filter_cutoff_hz = 6000 # duller with distance
+		out.attenuation_filter_cutoff_hz = 9500 # keep nearby threats crisp
 	out.finished.connect(out.queue_free)
 	out.play()
 

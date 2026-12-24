@@ -69,4 +69,16 @@ func _initialize() -> void:
 			squashed += maxf(v + 0.5, 0) / peaks.size()
 		print("SOUND fight with %-9s usually %3.0f dB, at most %3.0f dB, estimated reduction %.1f dB on average, %d sounds at once" % [g, peaks[25], peaks[-1], squashed, most])
 		await create_timer(0.3).timeout
+	a.go_to_floor(1)
+	a.timer = 1e9
+	await create_timer(2.8).timeout
+	tape.set_recording_active(true)
+	a.floor_cleared()
+	await create_timer(3.2).timeout
+	Input.action_press("forward")
+	await create_timer(1.2).timeout
+	Input.action_release("forward")
+	await create_timer(1.0).timeout
+	tape.set_recording_active(false)
+	tape.get_recording().save_to_wav("res://reference/stairs.wav")
 	quit()
