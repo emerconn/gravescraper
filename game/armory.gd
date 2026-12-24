@@ -34,7 +34,7 @@ const MODELS := {
 		events = [[0.13, "drop", "mag_out", 1.1], [0.54, "seat", "mag_in", 1.1], [0.83, "rack", "rack", 1.15]],
 	},
 	sawed_off = {
-		pivots = {barrels = Vector3(0, -0.03, -0.02), hammer = Vector3(0, 0.02, 0.04)}, grip = Vector3(0, -0.085, 0.1), fore = Vector3(0, -0.055, -0.24),
+		pivots = {barrels = Vector3(0, -0.03, -0.02), mag = Vector3(0, -0.03, -0.02), hammer = Vector3(0, 0.02, 0.04)}, grip = Vector3(0, -0.085, 0.1), fore = Vector3(0, -0.055, -0.24),
 		parts = [
 			["d", Vector3(0.05, 0.05, 0.46), Vector3(-0.0265, 0.022, -0.27), "barrels"], ["d", Vector3(0.05, 0.05, 0.46), Vector3(0.0265, 0.022, -0.27), "barrels"], ["k", Vector3(0.032, 0.032, 0.012), Vector3(-0.0265, 0.022, -0.498), "barrels"], ["k", Vector3(0.032, 0.032, 0.012), Vector3(0.0265, 0.022, -0.498), "barrels"],
 			["s", Vector3(0.012, 0.012, 0.44), Vector3(0, 0.05, -0.27), "barrels"], ["b", Vector3(0.112, 0.056, 0.018), Vector3(0, 0.022, -0.46), "barrels"], ["b", Vector3(0.112, 0.056, 0.014), Vector3(0, 0.022, -0.32), "barrels"],
@@ -48,8 +48,9 @@ const MODELS := {
 		reload = { # breaks open, throws both out, thumbs two in, flicks shut
 			gun = [[0, Vector3.ZERO, Vector3.ZERO], [0.1, Vector3(-0.04, 0.04, 0.0), Vector3(0.35, 0.2, 0.25)], [0.18, Vector3(-0.05, 0.08, 0.06), Vector3(0.75, 0.25, 0.3)], [0.3, Vector3(-0.05, 0.05, 0.03), Vector3(0.55, 0.3, 0.2)], [0.74, Vector3(-0.05, 0.04, 0.03), Vector3(0.5, 0.3, 0.15)], [0.82, Vector3(-0.02, -0.04, 0.0), Vector3(0.1, 0.1, -0.3)], [0.87, Vector3(0, 0.06, 0.02), Vector3(0.45, 0, 0.1)], [1, Vector3.ZERO, Vector3.ZERO]],
 			barrels = [[0, Vector3.ZERO, Vector3.ZERO], [0.1, Vector3.ZERO, Vector3.ZERO], [0.17, Vector3.ZERO, Vector3(-1.05, 0, 0)], [0.22, Vector3.ZERO, Vector3(-0.9, 0, 0)], [0.8, Vector3.ZERO, Vector3(-0.9, 0, 0)], [0.86, Vector3.ZERO, Vector3.ZERO]],
-			mag = [[0, Vector3.ZERO, Vector3.ZERO], [0.17, Vector3(0, -0.02, 0.02), Vector3(-0.9, 0, 0)], [0.18, Vector3(-0.1, -0.5, 0.3), Vector3(-0.9, 0, 0)], [0.42, Vector3(-0.06, 0.0, 0.16), Vector3(-0.9, 0, 0)], [0.56, Vector3(0, 0.0, 0.05), Vector3(-0.9, 0, 0)], [0.62, Vector3(0, -0.03, -0.01), Vector3(-0.9, 0, 0)], [0.8, Vector3(0, -0.03, -0.01), Vector3(-0.9, 0, 0)], [0.86, Vector3.ZERO, Vector3.ZERO]],
-			left = [[0, Vector3.ZERO, Vector3.ZERO], [0.16, Vector3(0, -0.12, 0.06), Vector3(-0.6, 0, 0)], [0.28, Vector3(-0.15, -0.35, 0.3), Vector3.ZERO], [0.42, Vector3(-0.07, 0.03, 0.36), Vector3(-0.4, 0, 0)], [0.56, Vector3(-0.01, 0.03, 0.27), Vector3(-0.6, 0, 0)], [0.64, Vector3(-0.02, 0.05, 0.25), Vector3(-0.6, 0, 0)], [0.78, Vector3(-0.02, -0.13, 0.08), Vector3(-0.5, 0, 0)], [0.86, Vector3.ZERO, Vector3.ZERO]]},
+			# the shells share the barrels' hinge, so (0, 0.78, 0.62) is straight out of the open breech
+			mag = [[0, Vector3.ZERO, Vector3.ZERO], [0.1, Vector3.ZERO, Vector3.ZERO], [0.17, Vector3.ZERO, Vector3(-1.05, 0, 0)], [0.18, Vector3(-0.2, -0.5, 0.5), Vector3(-0.9, 0, 0)], [0.36, Vector3(-0.12, -0.02, 0.3), Vector3(-0.9, 0.3, 0)], [0.48, Vector3(0, 0.102, 0.081), Vector3(-0.9, 0, 0)], [0.6, Vector3.ZERO, Vector3(-0.9, 0, 0)], [0.8, Vector3.ZERO, Vector3(-0.9, 0, 0)], [0.86, Vector3.ZERO, Vector3.ZERO]],
+			left = [[0, Vector3.ZERO, Vector3.ZERO], [0.1, Vector3.ZERO, Vector3.ZERO], [0.17, Vector3(0, -0.17, 0.11), Vector3(-1.0, 0, 0)], [0.27, Vector3(-0.22, -0.35, 0.4), Vector3(0, 0, -0.8)], [0.36, Vector3(-0.19, 0.07, 0.5), Vector3(0.1, 0, -0.9)], [0.48, Vector3(-0.06, 0.16, 0.28), Vector3(0.1, 0, -1.0)], [0.6, Vector3(-0.06, 0.06, 0.2), Vector3(0.1, 0, -1.0)], [0.67, Vector3(-0.15, 0.06, 0.22), Vector3(0.1, 0, -0.8)], [0.77, Vector3(0, -0.17, 0.1), Vector3(-0.9, 0, 0)], [0.86, Vector3.ZERO, Vector3.ZERO]]},
 		events = [[0.1, "seat", "clack", 1.1, -2], [0.16, "shells", "mag_out", 1.3, -4], [0.55, "", "shell_in", 1.0], [0.61, "seat", "shell_in", 0.9], [0.86, "rack", "clack", 0.8, 1]],
 	},
 	smg = {
@@ -158,7 +159,7 @@ const MODELS := {
 			gun = [[0, Vector3.ZERO, Vector3.ZERO], [0.12, Vector3(-0.02, 0.03, 0.04), Vector3(0.25, 0.1, -0.75)], [0.26, Vector3(-0.02, 0.05, 0.04), Vector3(0.3, 0.05, -0.65)], [0.5, Vector3(-0.02, 0.03, 0.04), Vector3(0.25, 0.1, -0.75)], [0.6, Vector3(0.01, 0.03, 0.03), Vector3(0.2, 0.0, -0.55)], [0.7, Vector3(-0.02, 0.03, 0.05), Vector3(0.35, 0.05, -0.2)], [0.74, Vector3(0.01, 0.02, 0.05), Vector3(0.3, -0.08, 0.05)], [0.78, Vector3(-0.015, 0.03, 0.05), Vector3(0.33, 0.06, -0.1)], [0.82, Vector3(0.01, 0.02, 0.04), Vector3(0.25, -0.05, 0.05)], [1, Vector3.ZERO, Vector3.ZERO]],
 			mag = [[0, Vector3.ZERO, Vector3.ZERO], [0.14, Vector3.ZERO, Vector3.ZERO], [0.21, Vector3(-0.09, 0.0, 0), Vector3.ZERO], [0.22, Vector3(-0.2, -0.6, 0.1), Vector3.ZERO], [0.44, Vector3(-0.14, -0.05, 0.06), Vector3(0, 0.5, 0)], [0.56, Vector3.ZERO, Vector3.ZERO]],
 			orb = [[0, Vector3.ZERO, Vector3.ZERO], [0.6, Vector3.ZERO, Vector3.ZERO], [1, Vector3.ZERO, Vector3(0, 12.57, 0)]],
-			left = [[0, Vector3.ZERO, Vector3.ZERO], [0.14, Vector3(-0.08, 0.06, 0.14), Vector3(0, 0, -0.8)], [0.22, Vector3(-0.2, 0.06, 0.14), Vector3(0, 0, -1.0)], [0.33, Vector3(-0.3, -0.5, 0.3), Vector3.ZERO], [0.44, Vector3(-0.22, 0.02, 0.2), Vector3(0, 0, -0.8)], [0.57, Vector3(-0.08, 0.06, 0.14), Vector3(0, 0, -0.8)], [0.66, Vector3(-0.1, 0.05, 0.12), Vector3(0, 0, -0.6)], [0.85, Vector3.ZERO, Vector3.ZERO]]},
+			left = [[0, Vector3.ZERO, Vector3.ZERO], [0.14, Vector3(-0.07, 0.02, 0.15), Vector3(0, 0, 0.35)], [0.22, Vector3(-0.17, 0.02, 0.15), Vector3(0, 0, 0.5)], [0.33, Vector3(-0.3, -0.5, 0.3), Vector3.ZERO], [0.44, Vector3(-0.21, -0.03, 0.21), Vector3(0, 0, 0.4)], [0.57, Vector3(-0.07, 0.02, 0.15), Vector3(0, 0, 0.35)], [0.66, Vector3(-0.08, 0.0, 0.12), Vector3(0, 0, 0.3)], [0.85, Vector3.ZERO, Vector3.ZERO]]},
 		events = [[0.14, "", "clack", 1.3, -3], [0.21, "drop", "mag_out", 1.2], [0.56, "seat", "mag_in", 1.2], [0.7, "rack", "gun_tesla", 1.6, -9]],
 	},
 	gravity = {
