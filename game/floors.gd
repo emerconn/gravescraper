@@ -3,12 +3,13 @@ extends RefCounted
 # ' ' no floor at all  '#' wall  'c' crate (jumpable cover)  'P' player  'S' grave zombies rise from  'H' health pickup
 #
 # Five floors make a block: one theme (how it looks), its own weather, and a boss at the end. Every floor follows a plan,
-# and no plan comes back until the others have been used. Each block is bigger than the last.
+# and no plan comes back until the others have been used. Floors slowly get bigger.
 
 const Arena := preload("res://game/arena.gd")
 const CHUNK := 4
-const GROW := 3 # cells wider and deeper for each block
-const MOST_GROWTH := 12
+const START := 270 # cells on the first floor, and how many more on each after it. The user found twice that much too big, and
+const GROW := 10 # growing by a quarter each floor too fast (2026-12-24).
+const MOST := 700
 const REACH := 25 # cells a floor may stretch from the tower's middle, or it runs into the neighbours
 const GRAVES := 60 # one for every so many open cells
 
@@ -23,16 +24,17 @@ const THEMES := [
 	{name = "THE CATHEDRAL", boss = "THE BISHOP", wall = "arch", crate = "pew", ground = "46413f", line = "2a2626", stone = "5d5753", lamp = "ffb45a", weather = ["snow", "clear"]},
 	{name = "THE NIGHTCLUB", boss = "THE BOUNCER", wall = "neon", crate = "slot", ground = "1f1a2b", line = "4a2a6a", stone = "2f2a3c", lamp = "ff4ad0", weather = ["storm", "rain"]},
 ]
-# How big each plan is in the first block, in cells. The functions further down draw them.
+# How wide each plan is for its depth. The functions further down draw them.
 const PLANS := {
-	yard = Vector2i(28, 26), # patches of scattered cover, and open ground
-	streets = Vector2i(32, 30), # solid blocks with streets between them
-	rooms = Vector2i(30, 26), # rooms with doors
-	aisles = Vector2i(24, 34), # long rows to look down
-	maze = Vector2i(28, 26),
-	rings = Vector2i(30, 30), # walls inside walls, with gates
-	nave = Vector2i(24, 36), # a long hall of columns, with chapels off it
-	arena = Vector2i(30, 28), # for bosses
+	yard = 1.15, # patches of scattered cover, and open ground
+	streets = 1.2, # solid blocks with streets between them
+	rooms = 1.15, # rooms with doors
+	aisles = 0.7, # long rows to look down
+	maze = 1.1,
+	rings = 1.0, # walls inside walls, with gates
+	nave = 0.62, # a long hall of columns, with chapels off it
+	islands = 1.05, # platforms with bridges between them
+	arena = 1.1, # for bosses
 }
 const PATCHES := [
 	[["....", ".cc.", "....", "...."], ["#...", "....", "....", "...#"], ["....", "..c.", ".c..", "...."], [".##.", ".#..", "....", "...."], ["....", "...#", "...#", "...."]],
@@ -83,13 +85,18 @@ static func weather(tower: int, floor_number: int) -> String:
 static func area(tower: int, floor_number: int) -> Rect2i:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%d/%d/size" % [tower, floor_number])
-	var size: Vector2i = PLANS[plan_of(tower, floor_number)] + Vector2i.ONE * mini(block_of(floor_number) * GROW, MOST_GROWTH)
-	if size.x != size.y and rng.randf() < 0.4:
-		size = Vector2i(size.y, size.x)
-	var least := Vector2i(Arena.COLS, Arena.ROWS)
+	var plan := plan_of(tower, floor_number)
+	var cells := mini(START + (floor_number - 1) * GROW, MOST)
+	var shape: float = PLANS[plan] if rng.randf() < 0.6 else 1 / PLANS[plan]
+	var least := Vector2i(Arena.COLS, Arena.ROWS) # with that ring
+	var size := Vector2i(maxi(roundi(sqrt(cells * shape)), least.x - 2), 0)
+	size.y = maxi(roundi(float(cells) / size.x), least.y - 2)
+	size.x = roundi(float(cells) / size.y) # in case that was too little
+	size = (size + Vector2i(2, 2)).max(least)
 	var from := Vector2i.ZERO
 	for i in 2:
-		from[i] = rng.randi_range(maxi(least[i] - size[i], least[i] / 2 - REACH), mini(0, least[i] / 2 + REACH - size[i]))
+		var ends := [maxi(least[i] - size[i], least[i] / 2 - REACH), mini(0, least[i] / 2 + REACH - size[i])]
+		from[i] = ends[rng.randi() % 2] if plan == "islands" else rng.randi_range(ends[0], ends[1]) # those need all the room on one side
 	return Rect2i(from, size)
 
 # A map is a dictionary from cell to character, so cells can be below zero.
@@ -118,14 +125,18 @@ static func make(tower: int, floor_number: int) -> Dictionary:
 		"maze": maze(rng, map, inside)
 		"rings": rings(rng, map, inside)
 		"nave": nave(rng, map, inside)
+		"islands": islands(rng, map, inside)
 		"arena": arena(rng, map, inside)
-	if rng.randf() < 0.4: # the same on both sides
+	var plan := plan_of(tower, floor_number)
+	if plan != "islands" and rng.randf() < 0.4: # the same on both sides
 		for at: Vector2i in map:
 			var other := Vector2i(all.position.x + all.end.x - 1 - at.x, at.y)
 			if at.x < other.x:
 				map[other] = map[at]
 	for s: Dictionary in Arena.STAIRS:
 		fill(map, s.cells.grow(1), ".")
+	if floor_number > 1 and plan != "islands" and rng.randf() < 0.7:
+		cut_away(rng, map, inside)
 	if floor_number == 1:
 		fill(map, Rect2i(7, Arena.ROWS - 4, 3, 3), ".")
 		map[Vector2i(8, Arena.ROWS - 2)] = "P"
@@ -196,6 +207,21 @@ static func bury(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i) ->
 		if map[at] == ".":
 			map[at] = "H"
 			return
+
+# Takes pieces out of the floor, so you look down the side of the tower: corners, bays, and shafts in the middle.
+static func cut_away(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i) -> void:
+	for tries in 8:
+		var gap := Rect2i(Vector2i.ZERO, Vector2i(rng.randi_range(4, inside.size.x / 3), rng.randi_range(4, inside.size.y / 3)))
+		var most := inside.size - gap.size
+		var kind := rng.randi() % 3
+		for i in 2:
+			gap.position[i] = inside.position[i] + rng.randi_range(3, most[i] - 3)
+			if kind == 0 or kind == 1 and i == tries % 2: # against one side, or two
+				gap.position[i] = inside.position[i] + most[i] * (rng.randi() % 2)
+		if Arena.STAIRS.any(func(s: Dictionary) -> bool: return s.cells.grow(3).intersects(gap)):
+			continue
+		fill(map, gap.grow(1), ".") # so you can walk around it
+		fill(map, gap, " ")
 
 # --- Plans ---
 
@@ -376,6 +402,46 @@ static func nave(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i) ->
 				set_at.call(y, out, "#")
 		elif step % 7 == 6 and rng.randf() < 0.5:
 			set_at.call(y, side - 2, "c")
+
+# Where gaps run between platforms, on both sides of the stairs.
+static func strips(rng: RandomNumberGenerator, from: int, to: int, before: int, after: int) -> Array[int]:
+	var all: Array[int] = []
+	while to - after >= 6:
+		all.append(after)
+		after = all[-1] + 3 + rng.randi_range(7, 9)
+	while before - from >= 6:
+		all.append(before - 3)
+		before = all[-1] - rng.randi_range(7, 9)
+	all.sort()
+	return all
+
+static func islands(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i) -> void:
+	yard(rng, map, inside)
+	var gaps := [strips(rng, inside.position.x, inside.end.x, 1, 17), strips(rng, inside.position.y, inside.end.y, 4, 12)]
+	for i in 2:
+		for at: int in gaps[i]:
+			var gap := inside
+			gap.position[i] = at
+			gap.size[i] = 3
+			fill(map, gap, " ")
+	for i in 2: # a bridge from each platform to the next
+		for at: int in gaps[i]:
+			var from := inside.position[1 - i]
+			for to: int in gaps[1 - i] + [inside.end[1 - i]]:
+				if to - from > 3:
+					var along := rng.randi_range(from + 1, to - 3)
+					for k in 6:
+						var cell := Vector2i.ZERO
+						cell[i] = at + k / 2
+						cell[1 - i] = along + k % 2
+						map[cell] = "."
+					var landing := Rect2i(0, 0, 1, 1)
+					landing.position[i] = at - 1
+					landing.position[1 - i] = along
+					landing.size[i] = 5
+					landing.size[1 - i] = 2
+					fill(map, landing, ".")
+				from = to + 3
 
 # Room to run, with things to run around.
 static func arena(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i) -> void:

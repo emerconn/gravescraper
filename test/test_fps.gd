@@ -29,10 +29,16 @@ func frames(n: int) -> void:
 	for i in n:
 		await physics_frame
 
-func new_game() -> Node3D:
+func new_game(bare := false) -> Node3D:
 	var a: Node3D = load("res://game/arena.tscn").instantiate()
 	a.need_mouse = false
 	a.tower_seed = 1
+	if bare: # no walls or crates on the first floor, so nothing stands in the way
+		var map: Dictionary = a.Floors.make(1, 1)
+		for at in map:
+			if map[at] in "#c":
+				map[at] = "."
+		a.Floors.made[Vector2i(1, 1)] = map
 	root.add_child(a)
 	await frames(5)
 	return a
@@ -235,7 +241,7 @@ func flickers(parts: Array) -> Array:
 	return bad
 
 func guns() -> void:
-	var a: Node3D = await new_game()
+	var a: Node3D = await new_game(true)
 	var p = a.player
 	a.timer = INF
 	a.wave = 1

@@ -24,6 +24,7 @@ const WALL_H := 4.0
 const CRATE_H := 1.2
 const PARAPET_H := 1.2
 const PARAPET_W := 0.6
+const KERB_H := 0.35
 const FLOOR_H := 6.0
 const SLAB_H := 0.5
 const STEPS := 20
@@ -117,6 +118,7 @@ var bone := matte(Color("c9bd9a"))
 var wax := matte(Color("d8cfb4"))
 var pale := grid_material(Color("6a6d66"), Color("3a3d38"))
 var slate := grid_material(Color("2e3338"), Color("16191c"))
+var steel := matte(Color("7d8488"))
 var blood := matte(Color("3d0808"))
 var pit := matte(Color("0a0705"))
 static var coat := painted() # for anything made of painted blocks
@@ -318,10 +320,13 @@ func build_floor(floor_number: int) -> Node3D:
 	dress(root, plan, look, floor_number, taken)
 	return root
 
-# A parapet wherever the floor ends, and a lamp on every corner that sticks out. Returns where the lamps are.
+# A parapet around the floor, a railing you can see down through at gaps in it, and a lamp on every corner that sticks out.
+# Returns where the lamps are.
 func add_edges(root: Node3D, plan: Dictionary, look: Dictionary) -> Array[Vector3]:
 	var rock := rock_of(look)
 	var corners := []
+	var rails := []
+	var outside := func(at: Vector2i) -> bool: return Floors.WAYS.any(func(way: Vector2i) -> bool: return at + way not in plan)
 	var none := func(at: Vector2i) -> bool: return plan.get(at, " ") == " "
 	for way in Floors.WAYS:
 		var along := Vector2i(absi(way.y), absi(way.x))
@@ -345,8 +350,17 @@ func add_edges(root: Node3D, plan: Dictionary, look: Dictionary) -> Array[Vector
 					if axis == 0:
 						corners.append([Vector2(last.x + (side + 1) / 2, last.y + (way.y + 1) / 2) * CELL, Vector2(side, way.y)])
 			var c := r.get_center()
-			box(root, Vector3(c.x, (PARAPET_H - SLAB_H) / 2, c.y), Vector3(r.size.x, PARAPET_H + SLAB_H, r.size.y), rock)
+			var tall := PARAPET_H if outside.call(at + way) else KERB_H
+			box(root, Vector3(c.x, (tall - SLAB_H) / 2, c.y), Vector3(r.size.x, tall + SLAB_H, r.size.y), rock)
+			if tall == KERB_H:
+				var long := r.size[axis]
+				for high: float in [0.75, 1.1]:
+					rails.append([Transform3D(Basis(), Vector3(c.x, high, c.y)), Vector3(long, 0.06, 0.06) if axis == 0 else Vector3(0.06, 0.06, long), steel])
+				for i in ceili(long / CELL) + 1:
+					var by := minf(i * CELL, long - 0.1) - long / 2 + 0.05
+					rails.append([Transform3D(Basis(), Vector3(c.x + (by if axis == 0 else 0.0), 0.72, c.y + (by if axis == 1 else 0.0))), Vector3(0.07, 0.76, 0.07), steel])
 			box(root, Vector3(c.x, FLOOR_H / 2, c.y), Vector3(r.size.x, FLOOR_H, r.size.y), null, FENCE)
+	batch(root, rails)
 	var lamps: Array[Vector3] = []
 	for corner: Array in corners:
 		# Flush with the parapet's inside, so zombies in the corner graves don't rise into it.
