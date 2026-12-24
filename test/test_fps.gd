@@ -281,6 +281,30 @@ func guns() -> void:
 	check(get_node_count_in_group("playing_gore") == 1 and range(19).all(func(i) -> bool: return picks[i] != picks[i + 1]), "hits sound wet, and never the same twice in a row")
 	clear(a)
 
+	# The scythe goes through different slashes, and starts over after a pause.
+	p.guns.assign([a.Guns.make("scythe")])
+	p.equip(0)
+	await frames(30)
+	var slashes := []
+	var ways := []
+	for i in 5:
+		p.shoot(p.weapon())
+		slashes.append(p.combo)
+		await frames(5)
+		var tip: Vector3 = p.gun.position - p.gun.basis.z
+		await frames(9)
+		ways.append((p.gun.position - p.gun.basis.z - tip).normalized())
+		await frames(16)
+	await frames(80)
+	p.shoot(p.weapon())
+	slashes.append(p.combo)
+	var alike := 0
+	for i in 4:
+		for j in i:
+			alike += int(ways[i].dot(ways[j]) > 0.9)
+	check(slashes == [0, 1, 2, 3, 0, 0] and alike == 0, "scythe slashes differ and combine (%s)" % [slashes])
+	await frames(60)
+
 	# A pair of pistols takes turns, and only the one that fired kicks.
 	p.guns.assign([a.Guns.make("pistol", 1)])
 	p.equip(0)

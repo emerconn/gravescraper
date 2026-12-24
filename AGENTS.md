@@ -20,6 +20,8 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 - `test.sh` runs these at once: `test/test_fps.gd` as `rules`, `guns` (every gun at every level, shops, power-ups, the boss), `bot` (clears and climbs three floors) and `floors` (2,400 generated floors), plus `test/test_web.mjs` (menu and hard refresh in headless Chrome).
 - One suite: `docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_fps.gd -- rules`
 - "ObjectDB instances were leaked at exit" warnings are normal in these runs. A script `ERROR` is not.
+- After changing effects or anything that happens in a fight, compare the frame rate before and after with `test/film.mjs`. It should stay in the hundreds with a crowd on screen, and no frame should take over about 20 ms.
+- A steady 30 FPS for a player is their computer saving power (Chrome's Energy Saver, macOS Low Power Mode), not the game.
 - Zombies are random even though the floors are seeded, so one bot pass proves little. After changing combat or movement, run the bot several times.
 
 ## Code map
@@ -35,6 +37,8 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 | `game/player.gd` | Movement, health, perks, carrying and firing guns, key bindings. |
 | `game/guns.gd` | Table of every gun: numbers, specials, looks, sound, Pack-a-Punch changes. Add guns here. |
 | `game/shop.gd` | Wall guns, perks, mystery box, Pack-a-Punch, and their prices. |
+| `test/film.mjs` | Stages a moment and photographs it on the real graphics chip. |
+| `test/match_sounds.mjs`, `test/check_sounds.mjs` | Match sounds to real recordings, and check what the game makes. |
 | `game/hud.gd` | HUD, menu, sensitivity slider. |
 | `game/sfx.gd` | Makes every sound on other threads: rebuilt from `shapes.gd`, or layered by hand. Volumes, effects and how many can play at once. |
 | `game/shapes.gd` | Measured shapes of real recordings. Written by `test/match_sounds.mjs`; never edit it. |
@@ -55,6 +59,14 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 - **Speed:** `mesh_box`, `matte` and `glow` in `arena.gd` hand out shared meshes and materials, so `duplicate()` one before changing it. `warm_up` draws everything once behind the menu, because browsers stall the first time they draw something; add new kinds of effects, materials or text sizes there. `fit_view` limits the 3D resolution (`MAX_LINES`) on sharp screens. The menu has an FPS counter; its slowest frame shows stutters that the average hides.
 - **Sound** should be intense and immersive, never arcade beeps, and **always matched to real recordings**. To add or change one: put a CC0 source in `test/fetch_references.sh` and run it (it fills `reference/`, which git ignores), name the recording in `test/match_sounds.json`, run `node test/match_sounds.mjs <name>` (macOS), and compare real and rebuilt in `reference/<name>.png`. Only make something by hand in `sfx.gd` if nothing real sounds like it. Then set its volume in `LEVELS`: laptop speakers play almost nothing below 200 Hz, and a recorded bang needs some `DRIVE`. Everything goes through the `World` bus (reverb, and a low-pass for low health), then a limiter, which needs `default_playback_type.web=0`. `node test/check_sounds.mjs [name]` measures how loud every sound and a fight are, and draws what the game makes. `sound <name>` in the console plays one.
 - **Difficulty** is in `start_wave` (count), `spawn_enemy` (mix), `KINDS` and `toughness` (stats) and `floors.gd` (graves, pickups). No person had tuned it as of December 2026.
+
+## Traps
+
+- **A script error that the debug engine only prints can crash the web build**, which freezes with no message. The usual one is using something already freed. To see the error, run the same code in the debug engine: `docker run --rm -v "$PWD":/game godot-arm --max-fps 120`.
+- **Particles** start with the settings they have when `emitting` is set. After changing what `burst` returns, call `restart()`.
+- **Body parts** can come off at any time: in the air, half out of a grave, or on a boss. Anything that touches `pieces`, `parts` or `limbs` has to cope with missing ones. A zombie must die, fall or crawl when it loses what it stands on or lives by.
+- **Quitting while other threads work** hangs the engine. The tests wait for the sounds first.
+- **Browsers don't give the mouse back on Esc**, only on a click or another key. See `_unhandled_input` in `arena.gd`.
 
 ## Hosting
 
@@ -89,5 +101,5 @@ One Cloudflare Worker (`web/wrangler.jsonc`) serves `build/` at `emerconn.com/gr
 
 - Once locked, `page.mouse.move` turns the camera, `page.mouse.down` shoots and `page.keyboard.down('w')` walks.
 - Leave about 80 ms between mouse events so Godot sees each one in its own frame, and hold keys down instead of tapping them.
-- Fighting by remote control is slow and unreliable. To look at a certain moment, copy the project to a temporary folder and stage it there: set `need_mouse = false` in `arena.gd`, move the player or call `hurt(999)` on zombies from a coroutine started in `_ready`, and `print()` a marker when it's time for a screenshot. Never commit staging code.
-- Software-rendered headless Chrome is slow. It is fine for checking looks, not for judging frame rate.
+- Fighting by remote control is slow and unreliable. To look at a certain moment, or measure the frame rate, write a few lines of GDScript that stage it and run `node test/film.mjs scene.gd`. The file explains how. Look at `reference/film.png` after every visual change; tests don't see ugly.
+- Chrome without `--use-angle=metal` (as in `test_web.mjs`) draws in software. Never judge the frame rate from that.

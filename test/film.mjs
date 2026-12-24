@@ -1,0 +1,121 @@
+// Stages a moment of the game and photographs it, on the real graphics chip. The project itself isn't touched.
+//   node test/film.mjs scene.gd        writes reference/film.png, all shots on one page
+// scene.gd is the inside of a function that runs in a copy of arena.gd, unpaused, with no zombies coming. In it:
+//   await shot("name")                 takes a picture with everything frozen
+//   await measure("what", 4.0)         prints the frame rate and the slowest frame over 4 seconds
+//   var e = put("walker", 0.0, 4.0)    a zombie standing 0 m to the right and 4 m ahead of the player
+import {spawn, spawnSync} from 'node:child_process';
+import {cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join, resolve} from 'node:path';
+
+const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const root = join(import.meta.dirname, '..'), work = mkdtempSync(join(tmpdir(), 'film-')), PORT = 7000 + process.pid % 900;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+for (const f of ['game', 'web', 'project.godot', 'export_presets.cfg', 'Dockerfile', 'build.sh']) cpSync(join(root, f), join(work, f), {recursive: true});
+const arena = join(work, 'game/arena.gd');
+const scene = readFileSync(resolve(process.argv[2]), 'utf8').trimEnd().split('\n').map(l => '\t' + l).join('\n');
+writeFileSync(arena, readFileSync(arena, 'utf8')
+	.replace('var need_mouse := true', 'var need_mouse := false')
+	.replace('\tfor line in from_address("cmd")', '\tfilm()\n\tfor line in from_address("cmd")') + `
+func shot(what: String) -> void:
+	get_tree().paused = true
+	set_process(false)
+	await get_tree().process_frame
+	print("SHOT " + what)
+	await get_tree().create_timer(0.35).timeout
+	set_process(true)
+	get_tree().paused = false
+
+func measure(what: String, secs: float) -> void:
+	var t := 0.0
+	var frames := 0
+	var worst := 0.0
+	while t < secs:
+		var before := Time.get_ticks_usec()
+		await get_tree().process_frame
+		var d := (Time.get_ticks_usec() - before) / 1e6
+		t += d
+		frames += 1
+		worst = maxf(worst, d)
+	print("FILM %s: %d FPS, slowest frame %d ms, %d draw calls" % [what, frames / t, worst * 1000, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)])
+
+func put(kind: String, right: float, ahead: float) -> Enemy:
+	spawn_enemy(kind)
+	var e: Enemy = get_tree().get_nodes_in_group("enemies")[-1]
+	e.position = player.position + player.basis * Vector3(right, 0, -ahead)
+	e.rising = 0.0
+	e.ground = player.position.y
+	e.speed = 0.0
+	e.attack = 999.0
+	return e
+
+func film() -> void:
+	seed(3)
+	player.god = true
+	await get_tree().create_timer(1.5).timeout
+	timer = 1e9
+	alive = 1000
+	player.position = cell_center(9, 14)
+	player.rotation.y = 0
+${scene}
+	print("FILM done")
+`);
+const built = spawnSync('./build.sh', {cwd: work, encoding: 'utf8'});
+const wrong = (built.stdout + built.stderr).match(/SCRIPT ERROR.*\n.*/g);
+const children = [], shots = [];
+async function run() {
+	if (wrong) throw Error(wrong.join('\n'));
+	children.push(spawn('npx', ['-y', 'wrangler@4.177.0', 'dev', '-c', join(work, 'web/wrangler.jsonc'), '--port', PORT, '--inspector-port', '0'], {stdio: 'ignore'}));
+	const url = `http://localhost:${PORT}/gravescraper/?seed=1`, profile = join(work, 'profile');
+	while (!await fetch(url).then(r => r.ok, () => false)) await sleep(200);
+	children.push(spawn(CHROME, ['--headless=new', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--disable-frame-rate-limit',
+		'--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--window-size=1280,720', url], {stdio: 'ignore'}));
+	const file = join(profile, 'DevToolsActivePort');
+	while (!existsSync(file)) await sleep(100);
+	await sleep(300);
+	const port = readFileSync(file, 'utf8').split('\n')[0];
+	let tab;
+	while (!(tab = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t => t.type === 'page'))) await sleep(100);
+	const ws = new WebSocket(tab.webSocketDebuggerUrl);
+	await new Promise(r => ws.onopen = r);
+	let id = 1;
+	const waiting = {};
+	await new Promise((done, fail) => {
+		setTimeout(() => fail(Error('took over 90 seconds')), 90000);
+		ws.onmessage = m => {
+			const d = JSON.parse(m.data);
+			waiting[d.id]?.(d.result);
+			if (d.method === 'Runtime.exceptionThrown') fail(Error('the game crashed. Run the scene in the debug engine to see why (AGENTS.md).'));
+			if (d.method !== 'Runtime.consoleAPICalled') return;
+			const text = d.params.args.map(a => a.value).join(' ').trim();
+			if (text === 'FILM done') setTimeout(done, 500);
+			else if (/^FILM|ERROR/.test(text)) console.log(text.replace(/^FILM /, ''));
+			else if (text.startsWith('SHOT ')) {
+				waiting[++id] = r => shots.push([text.slice(5), r.data]);
+				ws.send(JSON.stringify({id, method: 'Page.captureScreenshot'}));
+			}
+		};
+		ws.send(JSON.stringify({id: 1, method: 'Runtime.enable'}));
+	});
+}
+let failed = false;
+try {
+	await run();
+} catch (e) {
+	failed = true;
+	console.log('FAILED:', e.message);
+}
+children.forEach(c => c.kill());
+if (shots.length) {
+	const across = shots.length > 4 ? 3 : Math.min(2, shots.length), wide = Math.floor(1900 / across);
+	writeFileSync(join(work, 'page.html'), `<body style="margin:0;background:#000;color:#fff;font:14px sans-serif;display:grid;grid-template-columns:repeat(${across},${wide}px)">` +
+		shots.map(([n, d]) => `<div>${n}<br><img style="width:${wide}px" src="data:image/png;base64,${d}"></div>`).join(''));
+	mkdirSync(join(root, 'reference'), {recursive: true});
+	writeFileSync(join(root, 'reference/.gdignore'), '');
+	spawnSync(CHROME, ['--headless=new', `--user-data-dir=${join(work, 'page')}`, `--window-size=1900,${Math.ceil(shots.length / across) * Math.ceil(wide * 0.5 + 22) + 90}`, `--screenshot=${join(root, 'reference/film.png')}`, 'file://' + join(work, 'page.html')]);
+	console.log(`${shots.length} shots in reference/film.png`);
+}
+await sleep(500);
+rmSync(work, {recursive: true, force: true, maxRetries: 5, retryDelay: 200});
+process.exit(failed ? 1 : 0);

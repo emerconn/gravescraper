@@ -72,7 +72,9 @@ const ALL := {
 	scythe = {
 		name = "SOUL SCYTHE", wonder = true, mode = "swing", damage = 350, reach = 3.8, heal = 8, delay = 0.5, auto = true, mag = 0, reserve = 0, reload = 1.0, run = 1.1, glow = "6bffd0",
 		sound = {rate = 32000, drive = 1.3, loud = 0.8, n = [[0, 0.34, 1.0, 900, 5200, 400, 0.12, 12]], m = [[0.1, 0.6, 0.22, 1650, 7]]}, muzzle = -0.6,
-		parts = [["w", Vector3(0.035, 0.035, 1.0), Vector3(0, 0, -0.25)], ["m", Vector3(0.45, 0.02, 0.1), Vector3(-0.2, 0, -0.72)], ["g", Vector3(0.45, 0.025, 0.02), Vector3(-0.2, 0, -0.66)]],
+		parts = [["w", Vector3(0.035, 0.035, 1.5), Vector3(0, 0, -0.3)], ["w", Vector3(0.12, 0.03, 0.03), Vector3(0.06, 0, 0.1)], ["m", Vector3(0.06, 0.05, 0.12), Vector3(0, 0, -1.02)],
+			["m", Vector3(0.2, 0.02, 0.13), Vector3(-0.12, 0, -1.03)], ["m", Vector3(0.18, 0.018, 0.105), Vector3(-0.3, 0, -1.0)], ["m", Vector3(0.16, 0.016, 0.08), Vector3(-0.46, 0, -0.95)], ["m", Vector3(0.13, 0.014, 0.05), Vector3(-0.59, 0, -0.885)],
+			["g", Vector3(0.19, 0.026, 0.02), Vector3(-0.121, 0, -0.96)], ["g", Vector3(0.17, 0.024, 0.02), Vector3(-0.3, 0, -0.94)], ["g", Vector3(0.15, 0.022, 0.02), Vector3(-0.46, 0, -0.905)], ["g", Vector3(0.13, 0.02, 0.016), Vector3(-0.595, 0, -0.855)]],
 		pap = {name = "THE HARVEST", damage = 900, reach = 5.5, heal = 15},
 	},
 	freeze = {

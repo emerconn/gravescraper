@@ -1017,12 +1017,12 @@ func burst(at: Vector3, color: Color, amount: int, size := 0.045) -> CPUParticle
 	return p
 
 # Give it a muzzle and its near end stays there while you move.
-func tracer(from: Vector3, to: Vector3, color := Color("ffe08a"), width := 0.02, time := 0.05, muzzle: Node3D = null) -> void:
+func tracer(from: Vector3, to: Vector3, color := Color("ffe08a"), width := 0.02, time := 0.05, muzzle: Node3D = null, shortest := 0.5) -> void:
 	var m := mesh_box(Vector3(width, width, 1), glow(color, 3))
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	m.add_to_group("tracers")
 	game.add_child(m)
-	stretch(m, from, to)
+	stretch(m, from, to, shortest)
 	var life := m.create_tween()
 	if muzzle:
 		life.tween_method(func(_t: float) -> void: stretch(m, muzzle.global_position, to), 0.0, 1.0, time)
@@ -1030,9 +1030,9 @@ func tracer(from: Vector3, to: Vector3, color := Color("ffe08a"), width := 0.02,
 		life.tween_interval(time)
 	life.tween_callback(m.queue_free)
 
-func stretch(m: Node3D, from: Vector3, to: Vector3) -> void:
+func stretch(m: Node3D, from: Vector3, to: Vector3, shortest := 0.5) -> void:
 	var length := from.distance_to(to)
-	m.visible = length > 0.5
+	m.visible = length > shortest
 	if m.visible:
 		m.look_at_from_position((from + to) / 2, to, Vector3.UP if absf((to - from).normalized().y) < 0.99 else Vector3.RIGHT)
 		m.scale = Vector3(1, 1, length)

@@ -18,6 +18,17 @@ const HURT_DELAY := 0.35 # so a crowd can't kill you instantly
 const SLOTS := 2
 const CLICK := 0.2 # a click this early still counts
 const OVERHEAT := 2.5
+# The scythe: where the hands are, which way the handle points and which way the blade does, as seen by the camera.
+# Each slash winds up, passes in front of you and follows through. Slashes in a row go through all of them.
+const CARRY := [Vector3(0.44, -0.46, -0.66), Vector3(-0.2, 0.93, -0.3), Vector3(-0.9, -0.2, -0.4)]
+const SLASHES := [
+	[[Vector3(0.45, -0.12, -0.35), Vector3(0.85, 0.35, -0.4), Vector3(-0.4, 0, -0.9)], [Vector3(0.05, -0.22, -0.85), Vector3(0.05, 0.05, -1), Vector3(-1, 0, 0)], [Vector3(-0.45, -0.3, -0.4), Vector3(-0.9, -0.15, -0.4), Vector3(-0.4, 0, 0.9)]],
+	[[Vector3(-0.45, -0.1, -0.35), Vector3(-0.85, 0.3, -0.4), Vector3(0.4, 0, -0.9)], [Vector3(0, -0.2, -0.85), Vector3(0, 0.1, -1), Vector3(1, -0.1, 0)], [Vector3(0.5, -0.25, -0.4), Vector3(0.9, -0.1, -0.4), Vector3(0.4, 0, 0.9)]],
+	[[Vector3(0.15, 0.2, -0.3), Vector3(0.1, 0.85, 0.5), Vector3(0, 0.5, -0.85)], [Vector3(0.05, 0, -0.8), Vector3(0, 0.35, -0.95), Vector3(0, -0.95, -0.35)], [Vector3(-0.05, -0.4, -0.65), Vector3(-0.05, -0.55, -0.85), Vector3(0, -0.85, 0.55)]],
+	[[Vector3(0.45, -0.5, -0.35), Vector3(0.7, -0.6, -0.4), Vector3(-0.3, 0.5, -0.8)], [Vector3(0.05, -0.1, -0.9), Vector3(0, 0.05, -1), Vector3(-0.75, 0.65, 0)], [Vector3(-0.35, 0.15, -0.4), Vector3(-0.7, 0.65, -0.3), Vector3(-0.1, 0.3, 0.95)]],
+]
+const SLASH_TIMES := [0.07, 0.15, 0.24, 0.32, 0.6] # wound up, in front, followed through, let go, back to carrying
+const COMBO := 1.1 # seconds before the slashes start over
 const BASH := {damage = 60, reach = 2.4, delay = 0.5} # for when you're out of ammo
 
 const KEYS := {forward = KEY_W, back = KEY_S, left = KEY_A, right = KEY_D, jump = KEY_SPACE, reload = KEY_R,
@@ -40,6 +51,10 @@ var recoil := [0.0, 0.0] # right hand, left hand
 var hands: Array[Node3D] = [] # one gun, or two if it's a pair
 var hand := 0 # which one fires
 var swing := 0.0
+var slash := 9.0 # seconds since the scythe's last slash
+var combo := -1
+var slash_from := Transform3D() # how it was held when that began
+var blade_was := Vector3.ZERO
 var safe := 0.0
 var bob := 0.0
 var shake := 0.0 # 0-2, from explosions
@@ -133,11 +148,45 @@ func _physics_process(delta: float) -> void:
 	var arc := sin(swing * PI)
 	gun.position = GUN_POS + Vector3(sin(bob) * 0.008 - arc * 0.25, absf(cos(bob)) * 0.008 - dip * 0.15, -arc * 0.15)
 	gun.rotation = Vector3(-dip * 0.7, arc * 1.2, 0)
+	camera.rotation.z = move_toward(camera.rotation.z, 0, delta * 0.6)
+	if weapon().stats.get("mode") == "swing":
+		hold_scythe(delta, flat.length())
 	flash_mesh.position.z = weapon().stats.muzzle + hands[hand].position.z
 	flash_mesh.visible = flash_time > 0
 	shake = move_toward(shake, 0, delta * 3.5)
 	camera.h_offset = randf_range(-1, 1) * shake * shake * 0.07
 	camera.v_offset = randf_range(-1, 1) * shake * shake * 0.07
+
+# From hands, handle and blade directions to where the model goes.
+func held(pose: Array) -> Transform3D:
+	var back: Vector3 = -pose[1].normalized()
+	var right: Vector3 = (-pose[2] - back * back.dot(-pose[2])).normalized()
+	return Transform3D(Basis(right, back.cross(right), back), pose[0])
+
+func hold_scythe(delta: float, pace: float) -> void:
+	slash += delta
+	# Carried upright at a slant, and swinging with every stride.
+	var run := pace / SPEED
+	var carry := held(CARRY)
+	carry.origin += Vector3(sin(bob) * 0.08, absf(cos(bob)) * 0.08 - 0.03, sin(bob * 2) * 0.04) * run + Vector3(0, sin(Time.get_ticks_msec() / 900.0) * 0.008, 0)
+	carry.basis = Basis.from_euler(Vector3(sin(bob * 2) * 0.09 - 0.16, sin(bob) * 0.2, sin(bob) * 0.17) * run) * carry.basis
+	var pose := carry
+	if slash < SLASH_TIMES[-1]:
+		var poses: Array = [slash_from] + SLASHES[combo].map(held)
+		poses += [poses[-1], carry]
+		var i := 0
+		while slash > SLASH_TIMES[i]:
+			i += 1
+		var began: float = SLASH_TIMES[i - 1] if i else 0.0
+		var t: float = (slash - began) / (SLASH_TIMES[i] - began)
+		if i == 0 or i == 4: # smooth to wind up and recover; the cut itself is all speed
+			t = smoothstep(0, 1, t)
+		pose = poses[i].interpolate_with(poses[i + 1], t)
+	gun.transform = Transform3D(pose.basis.scaled(Vector3.ONE * 0.65), pose.origin)
+	var blade := gun.global_transform * Vector3(-0.5, 0, -0.95)
+	if slash > SLASH_TIMES[0] and slash < SLASH_TIMES[2] + 0.02: # a streak behind the blade
+		arena.tracer(blade_was, blade, Color(weapon().stats.glow), 0.03, 0.12, null, 0.02)
+	blade_was = blade
 
 # --- Carrying guns ---
 
@@ -256,6 +305,10 @@ func shoot(g: Dictionary) -> void:
 	cooldown = s.delay * (lerpf(1.0, 0.4, minf(held_for / 2.5, 1)) if s.has("ramp") else 1.0)
 	arena.play("gun_" + g.id, null, [1.0, 1.25, 0.8][g.level])
 	if mode == "swing":
+		combo = (combo + 1) % SLASHES.size() if slash < COMBO else 0
+		slash = 0
+		slash_from = Transform3D(gun.basis.orthonormalized(), gun.position)
+		camera.rotation.z = [0.03, -0.03, 0.0, 0.045][combo]
 		for i in swing_at(s.damage, s.reach):
 			health = mini(health + s.heal, max_health)
 		return
