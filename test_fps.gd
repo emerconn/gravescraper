@@ -1,11 +1,15 @@
 extends SceneTree
-# Checks the rules, then has a bot fight through three waves.
-# docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test_fps.gd
+# "rules" checks the rules, "bot" has a bot fight through three waves. ./test.sh runs both at once:
+# docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test_fps.gd -- rules
 
 var failed := false
 
 func _initialize() -> void:
-	run()
+	match Array(OS.get_cmdline_user_args()):
+		["rules"]: await rules()
+		["bot"]: await bot()
+		_: check(false, "pass rules or bot after --")
+	quit(1 if failed else 0)
 
 func check(ok: bool, what: String) -> void:
 	print("PASS " if ok else "FAIL ", what)
@@ -27,7 +31,7 @@ func aim(p, at: Vector3) -> void:
 	p.rotation.y = atan2(-to.x, -to.z)
 	p.camera.rotation.x = atan2(to.y, Vector2(to.x, to.z).length())
 
-func run() -> void:
+func rules() -> void:
 	var a: Node3D = await new_game()
 	var p = a.player
 	var w: int = a.MAP[0].length()
@@ -67,8 +71,11 @@ func run() -> void:
 
 	a = await new_game()
 	check(a.hud.sensitivity.value == 2, "mouse sensitivity is remembered")
-	p = a.player
-	Input.action_release("shoot")
+	a.free()
+
+func bot() -> void:
+	var a: Node3D = await new_game()
+	var p = a.player
 	var low := 100
 	for i in 60 * 150:
 		await physics_frame
@@ -90,4 +97,3 @@ func run() -> void:
 	check(a.wave > 3 and not a.over, "bot clears three waves (wave %d, score %d, lowest health %d, enemies left %d)" % [a.wave, a.score, low, a.alive])
 	check(a.score >= 2100, "kills score points")
 	a.free()
-	quit(1 if failed else 0)

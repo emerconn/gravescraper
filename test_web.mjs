@@ -1,0 +1,103 @@
+// Smoke test: plays with the menu of the real web build in headless Chrome.
+// Usage: node test_web.mjs   (CHROME=/path/to/chrome if it isn't in the usual macOS place)
+import {spawn} from 'node:child_process';
+import {existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+
+const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const PORT = 8000 + process.pid % 1000; // so it can run next to a normal serve.py
+const root = import.meta.dirname;
+const profile = mkdtempSync(join(tmpdir(), 'godot-web-'));
+const children = [];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function until(what, fn, ms = 30000) {
+	for (const end = Date.now() + ms; Date.now() < end; await sleep(100)) {
+		const v = await fn();
+		if (v) {
+			console.log('PASS web:', what);
+			return v;
+		}
+	}
+	throw Error('timed out: ' + what);
+}
+
+async function run() {
+	children.push(spawn('python3', [join(root, 'serve.py'), PORT], {stdio: 'ignore'}));
+	const url = `http://localhost:${PORT}`;
+	await until('server is up', () => fetch(url).then(r => r.ok, () => false));
+	// Open the game directly: navigating from about:blank leaves the page without the focus mouse capture needs.
+	children.push(spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
+		'--no-first-run', '--enable-unsafe-swiftshader', '--window-size=1152,648', url], {stdio: 'ignore'}));
+	const portFile = join(profile, 'DevToolsActivePort');
+	const port = await until('Chrome is up', () => existsSync(portFile) && readFileSync(portFile, 'utf8').split('\n')[0]);
+	const tab = await until('tab is open', async () => (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t => t.type === 'page'));
+
+	const ws = new WebSocket(tab.webSocketDebuggerUrl);
+	await new Promise(r => ws.onopen = r);
+	const waiting = {}, errors = [];
+	let id = 0;
+	ws.onmessage = m => {
+		const d = JSON.parse(m.data);
+		if (d.id) waiting[d.id](d.result);
+		else if (d.method === 'Runtime.exceptionThrown') errors.push(d.params.exceptionDetails.text);
+		else if (d.method === 'Runtime.consoleAPICalled' && d.params.type === 'error') errors.push(d.params.args.map(a => a.value).join(' '));
+	};
+	const cmd = (method, params = {}) => new Promise(r => {
+		waiting[++id] = r;
+		ws.send(JSON.stringify({id, method, params}));
+	});
+	const js = async expression => (await cmd('Runtime.evaluate', {expression, awaitPromise: true, returnByValue: true})).result.value;
+	const mouse = async (type, x, y, down) => {
+		await cmd('Input.dispatchMouseEvent', {type, x, y, button: down === undefined ? 'none' : 'left', buttons: down ? 1 : 0, clickCount: 1});
+		await sleep(80); // let Godot see each step in its own frame
+	};
+	const locked = () => js('!!document.pointerLockElement');
+
+	await cmd('Runtime.enable');
+	await cmd('Emulation.setDeviceMetricsOverride', {width: 1152, height: 648, deviceScaleFactor: 1, mobile: false});
+	await until('game loads', () => js("location.port && document.readyState === 'complete' && !document.getElementById('status')"));
+	await js('new Promise(r => { let n = 30; const f = () => n-- ? requestAnimationFrame(f) : r(); f(); })');
+
+	// Drag the sensitivity slider all the way left.
+	await mouse('mouseMoved', 576, 608);
+	await mouse('mousePressed', 576, 608, true);
+	for (let x = 540; x >= 380; x -= 40) await mouse('mouseMoved', x, 608, true);
+	await mouse('mouseReleased', 380, 608, false);
+	// Godot keeps user:// in IndexedDB, where it survives a page reload.
+	await until('sensitivity is saved in the browser', () => js(`new Promise(done => {
+		const open = indexedDB.open('/userfs');
+		open.onerror = () => done(false);
+		open.onsuccess = () => {
+			const db = open.result;
+			if (!db.objectStoreNames.contains('FILE_DATA')) { db.close(); return done(false); }
+			const all = db.transaction('FILE_DATA').objectStore('FILE_DATA').getAll();
+			all.onerror = () => { db.close(); done(false); };
+			all.onsuccess = () => {
+				db.close();
+				done(all.result.some(f => f.contents && new TextDecoder().decode(f.contents).includes('sensitivity=0.1')));
+			};
+		};
+	})`));
+	if (await locked()) throw Error('using the slider started the game');
+	console.log('PASS web: using the slider does not start the game');
+
+	await mouse('mouseMoved', 576, 200);
+	await mouse('mousePressed', 576, 200, true);
+	await mouse('mouseReleased', 576, 200, false);
+	await until('clicking elsewhere starts the game', locked);
+	if (process.env.SHOT) writeFileSync(process.env.SHOT, Buffer.from((await cmd('Page.captureScreenshot')).data, 'base64'));
+	if (errors.length) throw Error('browser errors:\n' + errors.join('\n'));
+}
+
+let failed = false;
+try {
+	await run();
+} catch (e) {
+	failed = true;
+	console.log('FAIL web:', e.message);
+}
+await Promise.all(children.map(c => c.exitCode !== null || new Promise(r => { c.on('exit', r); c.on('error', r); c.kill(); })));
+rmSync(profile, {recursive: true, force: true, maxRetries: 5, retryDelay: 200});
+process.exit(failed ? 1 : 0);
