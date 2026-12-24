@@ -289,6 +289,8 @@ func shamble(moved: float) -> void:
 	jolt = jolt.lerp(Vector3.ZERO, 0.1)
 	if brood: # it turns over in there
 		var turning := pow(maxf(sin(stride * 0.9 + groan), 0), 3)
+		if turning > 0.9 and brood.scale.x <= 1.215:
+			arena.play("squirm", position + Vector3.UP, 0.74)
 		brood.scale = Vector3.ONE * (0.9 + turning * 0.35)
 		brood.rotation = Vector3(sin(stride * 1.7) * 0.25, sin(stride * 1.1) * 0.3, sin(stride * 2.3) * 0.3)
 	if crawling:

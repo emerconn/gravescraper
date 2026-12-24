@@ -241,11 +241,11 @@ func _physics_process(delta: float) -> void:
 	groan -= delta
 	if groan <= 0 and moving > 1:
 		groan = randf_range(0.16, 0.3)
-		arena.play("shuffle", position, randf_range(1.7, 2.2))
+		arena.play("scuttle", position)
 	attack -= delta
 	if sees and dist < LEAP.near and attack <= 0 and not waiting and not arena.over and is_on_floor():
 		winding = LEAP.wind_up
-		arena.play("snarl", position, 1.9)
+		arena.play("grind", position, 1.35, 3)
 
 # One of them is on you, or was a moment ago.
 func waits() -> bool:
@@ -263,7 +263,7 @@ func leap() -> void:
 	velocity = Vector3(to.x, to.y + 9 * time * time, to.z) / time
 	flying = true
 	leaping = true
-	arena.play("scream", position, 1.8, -4)
+	arena.play("shriek", position, 1.42)
 
 func land(before: Vector3) -> void:
 	dazed = DAZED.missed if leaping else DAZED.thrown if born else DAZED.born
@@ -273,7 +273,7 @@ func land(before: Vector3) -> void:
 	leaping = false
 	collision_mask = Arena.WORLD | Arena.FENCE
 	velocity *= 0.4
-	arena.play("plop", position, 0.9)
+	arena.play("scuttle", position, 0.66, 2)
 	if before.length() > 9:
 		arena.spray(position + Vector3.UP * 0.2, Vector3.UP, 0.7)
 	if impact:
@@ -295,7 +295,7 @@ func hatch(delta: float) -> void:
 			host.parts[0].apply_central_impulse(Vector3(randfn(0, 1), randf_range(0.5, 2), randfn(0, 1)) * hard * 0.5 * host.parts[0].mass)
 		if randf() < 0.15:
 			arena.spray(position, -host.basis.z, 0.3)
-			arena.play("gore", position, randf_range(1.2, 1.5))
+			arena.play("squirm", position, 0.84 + hard * 0.4, 3)
 	if rising > 0:
 		return
 	show()
@@ -308,8 +308,7 @@ func hatch(delta: float) -> void:
 	arena.spray(position, (out.normalized() + Vector3.UP).normalized(), 3.0)
 	arena.spray(position, Vector3.UP, 1.6)
 	arena.burst(position, Color("a8c040"), 26, 0.06)
-	arena.play("chest", position)
-	arena.play("rip", position, 1.2)
+	arena.play("hatch", position)
 	host = null
 	position.y = maxf(position.y - 0.2, ground + 0.05)
 	collision_layer = Arena.ENEMY
@@ -337,8 +336,7 @@ func latch() -> void:
 	maw.scale = Vector3.ONE * 1.12
 	links[0].add_child(maw)
 	hold_on(1.0)
-	arena.play("plop", null, 0.7, 4)
-	arena.play("gore", null, 0.8, 3)
+	arena.play("clamp")
 
 func suck(delta: float) -> void:
 	position = arena.player.position + Vector3.UP * 0.9
@@ -347,7 +345,8 @@ func suck(delta: float) -> void:
 	if bite <= 0 and not arena.over:
 		bite = SUCK.every
 		arena.player.hurt(SUCK.damage, position - arena.player.basis.z)
-		arena.play("gore", null, 0.7)
+		arena.play("snap")
+		arena.play("grind", null, 0.8 + arena.player.grip * 0.5)
 		var p = arena.player # it shakes what it has hold of
 		p.neck.speed += Vector3(randf_range(0.8, 1.6), randf_range(-1.4, 1.4), randf_range(-1.8, 1.8))
 		p.body.speed += Vector3(0, -0.15, -0.35)
@@ -393,6 +392,7 @@ func let_go() -> void:
 
 # You throw it where you look, over the edge if you like.
 func torn_off(way: Vector3) -> void:
+	arena.play("tear_free")
 	let_go()
 	position = arena.player.camera.global_position + way * 0.35 + Vector3.DOWN * 0.4
 	rotation.y = arena.player.rotation.y

@@ -24,6 +24,7 @@ const RANGE := {spiral = 7.0, join_bone = 7.0, stitch = 7.0, skull = 7.0, reborn
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	squirm = -3.0, hatch = 4.0, scuttle = -3.5, shriek = -1.5, clamp = 2.0, snap = 0.0, grind = -5.5, tear_free = 2.5,
 	spiral = 0.0, join_bone = 2.0, stitch = 3.5, skull = 4.0, reborn = 4.0,
 	chant = 0.0, invoke = 1.0, beam = -7.0, sever_rite = 3.0,
 	stomp = 3.5, pound = 4.0, slam = 6.0,
@@ -37,8 +38,9 @@ const LEVELS := {
 	gun_scythe = -1.0, gun_gravity = 4.5, gun_tesla = -0.5, shatter = 3.5, freeze = 2.5, wave = 0.5, rumble = -2.5} # dB
 const EASE := 0.25 # the last share of every layer slides to silence; stopping short clicks
 const VOICES := 18 # sounds at once; beyond that the small ones make way
-const SMALL := ["shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
-const MOST := {spiral = 2, join_bone = 2, stitch = 2, skull = 2, reborn = 2,
+const SMALL := ["scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
+const MOST := {squirm = 2, scuttle = 3, hatch = 2, shriek = 2,
+	spiral = 2, join_bone = 2, stitch = 2, skull = 2, reborn = 2,
 	chant = 2, invoke = 2, beam = 2, sever_rite = 2,
 	stomp = 2, pound = 2, slam = 2, groan = 3, scream = 2, snarl = 2, kill = 2, shuffle = 4, casing = 2, plop = 3, thud = 3, chunk = 2, impact = 3, crack = 2, gore = 1, rip = 2, slice = 3,
 	head = 2, chest = 2, hit = 1, headshot = 1, boom = 2, blast = 2, dig = 3} # at once; one more and the oldest makes way. Guns get two.
@@ -103,6 +105,25 @@ static func recipes() -> Dictionary:
 					r[n][-1].body = {drive = 2.25,
 						n = [[0, 0.14, 0.72, 2800, 9700, 450, 0.065, 6], [0.071, 0.16, 1.3, 3200, 270, 170, 0.001, 26]],
 						t = [[0.07, 0.24, 1.23, 198, 56, 0.002, 18]]}
+				elif n == "hatch":
+					r[n][-1].body = smack([1.0, 5], false)
+					r[n][-1].detail = 0.88
+				elif n == "tear_free":
+					r[n][-1].body = {drive = 2.4, under = 0.78,
+						n = [[0.04, 0.29, 0.92, 4800, 470, 220, 0.095, 7]],
+						v = [[0.06, 0.31, 0.37, 330, 155, 0.73, 0.85, 0.21]]}
+				elif n == "scuttle":
+					r[n][-1].body = {drive = 1.7, n = []}
+					for leg in 5:
+						r[n][-1].body.n.append([leg * 0.028, 0.023, vary(0.8), vary(5300), 800, 580, 0.0004, 130])
+				elif n in ["clamp", "snap"]:
+					r[n][-1].body = smack([0.5, 2] if n == "clamp" else [0.12, 1], false)
+					r[n][-1].detail = 1.0
+				elif n == "grind":
+					r[n][-1].delay = 0.062
+					r[n][-1].body = {drive = 1.65, under = 0.57, n = [[0, 0.23, 0.29, 1550, 3700, 620, 0.07, 5]]}
+					for tooth in 10:
+						r[n][-1].body.n.append([0.013 * tooth + 0.0007 * tooth * tooth, 0.024, vary(0.45), vary(4150), 1100, 900, 0.0006, 114])
 				elif n == "spiral":
 					r[n][-1].body = {drive = 1.35, under = 0.74, n = [
 						[0, 0.72, 1.0, 380, 2100, 100, 0.35, 2.5],
@@ -273,13 +294,13 @@ static func start() -> void:
 		return
 	started = true
 	setup_buses()
-	WorkerThreadPool.add_task(func() -> void:
-		make_bank()
-		make_all.call_deferred())
+	bank.resize(BANDS)
+	for b in BANDS:
+		WorkerThreadPool.add_task(func() -> void: add_band.call_deferred(b, make_band(b)))
 
 static func make_all() -> void:
 	var list := recipes()
-	var first := ["gun_pistol", "step", "gore", "groan", "hit", "headshot", "head", "impact", "casing", "rip", "wave", "kill"]
+	var first := ["gun_pistol", "step", "gore", "groan", "hit", "headshot", "head", "impact", "casing", "rip", "wave", "kill", "wind", "rain", "nuke", "thunder"]
 	for n: String in first + list.keys().filter(func(n: String) -> bool: return n not in first):
 		for one: Dictionary in (list[n] if list[n] is Array else [list[n]]):
 			pending += 1
@@ -507,13 +528,21 @@ static var bank: Array[PackedFloat32Array] = [] # endless noise for each pitch r
 static func band_hz(b: int) -> float:
 	return LOW * pow(HIGH / LOW, float(b) / (BANDS - 1))
 
-static func make_bank() -> void:
-	for b in BANDS:
-		var x := PackedFloat32Array()
-		x.resize(RATE + b * 977)
-		for i in x.size():
-			x[i] = randf() * 2 - 1
-		bank.append(even(bandpass(x, band_hz(b), RATE)))
+# Filter independent noise bands in parallel too. Only the main thread publishes them.
+static var bands_ready := 0
+
+static func make_band(b: int) -> PackedFloat32Array:
+	var x := PackedFloat32Array()
+	x.resize(RATE + b * 977)
+	for i in x.size():
+		x[i] = randf() * 2 - 1
+	return even(bandpass(x, band_hz(b), RATE))
+
+static func add_band(b: int, x: PackedFloat32Array) -> void:
+	bank[b] = x
+	bands_ready += 1
+	if bands_ready == BANDS:
+		make_all()
 
 # Twice, for steeper sides.
 static func bandpass(x: PackedFloat32Array, hz: float, rate: int) -> PackedFloat32Array:

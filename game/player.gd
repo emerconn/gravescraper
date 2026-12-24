@@ -603,15 +603,13 @@ func struggle(delta: float) -> void:
 		grip += RIP
 		neck.speed += Vector3(randf_range(-1.6, -0.6), randf_range(-1.5, 1.5), randf_range(-1.5, 1.5))
 		shake = maxf(shake, 0.35)
-		arena.play("chunk", null, randf_range(0.9, 1.3), 2)
+		arena.play("squirm", null, 1.2)
 	if grip >= 1:
 		var it := leech
 		leech = null
 		it.torn_off(-camera.global_basis.z)
 		neck.speed += Vector3(-3, 0, 1)
 		body.speed.z -= 1.2
-		arena.play("rip", null, 0.9, 3)
-		arena.play("swing", null, 0.8, 2)
 		drawn = 0
 		for h in grabbing: # they go with it, and then back to the gun
 			var fling := h.create_tween()

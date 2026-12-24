@@ -1,4 +1,12 @@
 {
+	"squirm": [["80-cc0-creture-sfx-2/slime_05", 0, 0.21]],
+	"hatch": [["fleshy-bone-breaksnap-sfx/wet break 4.", 0, 0.38]],
+	"scuttle": [["80-cc0-creature-sfx/bug_02", 0, 0.13], ["80-cc0-creature-sfx/bug_03", 0, 0.11]],
+	"shriek": [["horror-scream1/scream_horror1", 1.2, 0.6, true]],
+	"clamp": [["80-cc0-creature-sfx/eat_01", 0, 0.26]],
+	"snap": [["80-cc0-creature-sfx/bug_01", 0, 0.1], ["80-cc0-creture-sfx-2/attack_05", 0, 0.11]],
+	"grind": [["deep-bone-crackbreak-sfx/deep break 5.", 0, 0.24]],
+	"tear_free": [["fleshy-bone-breaksnap-sfx/wet break 5.", 0, 0.43]],
 	"spiral": [["freesound/108265.", 0.82, 1.34]],
 	"join_bone": [["deep-bone-crackbreak-sfx/deep break 3.", 0, 0.13], ["deep-bone-crackbreak-sfx/deep break 5.", 0, 0.14]],
 	"stitch": [["fleshy-bone-breaksnap-sfx/wet break 5.", 0, 0.078]],

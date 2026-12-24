@@ -168,5 +168,20 @@ func encounter(a, which: String) -> bool:
 			priest.attack = 0
 			priest.begin_cast()
 			await create_timer(4.7).timeout
+		"leech":
+			var host = put.call("host", 0, 5)
+			host.hurt(host.health)
+			await create_timer(1.9).timeout
+			var bug = get_first_node_in_group("enemies")
+			if not bug.on:
+				bug.position = p.position + Vector3(0, 0.2, -2.5)
+				bug.dazed = 0
+				bug.leap()
+			await create_timer(0.65).timeout
+			if not bug.on:
+				bug.latch()
+			await create_timer(1.65).timeout
+			p.grip = 1.1
+			await create_timer(1.0).timeout
 		_: return false
 	return true
