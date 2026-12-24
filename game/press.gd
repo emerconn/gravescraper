@@ -26,6 +26,7 @@ var gears: Array[Node3D] = []
 var steam: Array[CPUParticles3D] = []
 var lamp := OmniLight3D.new()
 var flare := Arena.mesh_box(Vector3.ONE, Arena.glow(Color("e9c4ff"), 4))
+var motor: Node
 var hum := 0.0
 
 func _ready() -> void:
@@ -75,14 +76,20 @@ func take(gun_id: String, gun_level: int, where: Transform3D) -> void:
 	show_gun(level)
 	for s in steam:
 		s.emitting = true
-	arena.play("clack", global_position + BED, 0.7, 4)
+	motor = arena.play("gears", global_position, 0.68)
+	arena.play("steam", global_position + BED, 0.78)
 
 func show_gun(which: int) -> void:
 	for old in held.get_children():
 		old.queue_free()
 	held.add_child(Guns.displayed(id, which, LONG))
 
+func _exit_tree() -> void:
+	if is_instance_valid(motor) and is_instance_valid(arena):
+		arena.hush(motor)
+
 func give_back() -> void:
+	arena.hush(motor)
 	at = -1
 	offering = false
 	for old in held.get_children():
@@ -102,22 +109,24 @@ func _physics_process(delta: float) -> void:
 	var before := at
 	at += delta
 	pose(at)
+	if is_instance_valid(motor):
+		motor.pitch_scale = 0.68 + minf(at, DONE) * 0.18
 	if before < IN and at >= IN:
 		arena.play("lock", global_position + BED, 0.6, 5)
-		arena.play("strain", global_position, 1.5, 2)
 	for hit: float in SIDES + TOP:
 		if before < hit and at >= hit:
 			strike(hit in TOP)
 	if before < DONE and at >= DONE:
 		show_gun(level + 1)
 		arena.burst(global_transform * BED, COLOR, 60, 0.048)
-		arena.play("boom", global_position + BED, 1.2, 2)
+		arena.hush(motor)
+		arena.play("flare", global_position + BED)
 		arena.player.shake = maxf(arena.player.shake, 0.9 * closeness())
 	if at >= TIME:
 		offering = true
 		for s in steam:
 			s.emitting = false
-		arena.play("wonder", global_position + BED, 1.0, 3)
+		arena.play("steam", global_position + BED, 1.26, 1)
 
 func closeness() -> float:
 	return clampf(1.3 - global_position.distance_to(arena.player.position) / 8, 0, 1)
@@ -130,8 +139,7 @@ func strike(above: bool) -> void:
 		p.direction = global_basis.z + Vector3.UP * 0.5
 		p.spread = 60
 		p.fastest = 5
-	arena.play("thud", spot, 0.55 if above else 0.7, 6)
-	arena.play("clack", spot, randf_range(0.5, 0.62) if above else randf_range(0.7, 0.85), 5)
+	arena.play("hammer", spot, 0.74 if above else 1.06, 1 if above else 0)
 	arena.player.shake = maxf(arena.player.shake, 0.5 * closeness())
 	held.rotation += Vector3(randfn(0, 0.12), randfn(0, 0.05), randfn(0, 0.07))
 

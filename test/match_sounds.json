@@ -1,4 +1,7 @@
 {
+	"gears": [["100-cc0-sfx-2/sfx100v2_loop_machine_04", 0, 1.25]],
+	"hammer": [["75-cc0-breaking-falling-hit-sfx/bfh1_metal_hit_06", 0, 0.36], ["75-cc0-breaking-falling-hit-sfx/bfh1_metal_hit_03", 0, 0.34]],
+	"flare": [["freesound/244229.", 0.55, 0.83]],
 	"hiss": [["freesound/211096.", 0, 1.08]],
 	"steam": [["freesound/442671.", 0, 1.24]],
 	"flame": [["freesound/244230.", 0, 1.34]],

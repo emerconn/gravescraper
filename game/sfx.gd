@@ -26,6 +26,7 @@ const RANGE := {hiss = 6.0, steam = 4.0, flame = 7.0,
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	gears = -7.0, hammer = 4.0, flare = 5.0,
 	hiss = -1.0, steam = -6.0, flame = 3.0,
 	gurgle = 1.0, spit = 3.0, lob = 3.0, acid = 0.5,
 	squirm = -3.0, hatch = 4.0, scuttle = -3.5, shriek = -1.5, clamp = 2.0, snap = 0.0, grind = -5.5, tear_free = 2.5,
@@ -43,7 +44,8 @@ const LEVELS := {
 const EASE := 0.25 # the last share of every layer slides to silence; stopping short clicks
 const VOICES := 18 # sounds at once; beyond that the small ones make way
 const SMALL := ["scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
-const MOST := {hiss = 3, steam = 2, flame = 3,
+const MOST := {hammer = 3, gears = 1,
+	hiss = 3, steam = 2, flame = 3,
 	gurgle = 2, spit = 2, lob = 2, acid = 2,
 	squirm = 2, scuttle = 3, hatch = 2, shriek = 2,
 	spiral = 2, join_bone = 2, stitch = 2, skull = 2, reborn = 2,
@@ -113,6 +115,16 @@ static func recipes() -> Dictionary:
 					r[n][-1].body = {drive = 2.25,
 						n = [[0, 0.14, 0.72, 2800, 9700, 450, 0.065, 6], [0.071, 0.16, 1.3, 3200, 270, 170, 0.001, 26]],
 						t = [[0.07, 0.24, 1.23, 198, 56, 0.002, 18]]}
+				elif n == "hammer":
+					r[n][-1].body = {drive = 2.8, under = 1.18,
+						n = [[0, 0.115, 1.1, 1730, 320, 100, 0.0005, 35]],
+						t = [[0, 0.16, 1.22, 174, 58, 0.001, 25]],
+						m = [[0, 0.23, 0.56, vary(695), 19]]}
+				elif n == "flare":
+					r[n][-1].body = {drive = 2.4,
+						n = [[0, 0.56, 1.2, 2900, 210, 80, 0.006, 7], [0.09, 0.7, 0.39, 7700, 1600, 940, 0.06, 5]],
+						m = [[0.015, 0.73, 0.34, 1070, 4]],
+						t = [[0, 0.64, 1.1, 169, 38, 0.004, 7]]}
 				elif n == "hiss":
 					r[n][-1].onset = 0.67
 				elif n == "flame":
@@ -330,7 +342,7 @@ static func make_all() -> void:
 	for n: String in first + list.keys().filter(func(n: String) -> bool: return n not in first):
 		for one: Dictionary in (list[n] if list[n] is Array else [list[n]]):
 			pending += 1
-			WorkerThreadPool.add_task(func() -> void: add.call_deferred(n, rebuild(one, n in ["wind", "rain", "beam"]) if one.has("shape") else make(one)))
+			WorkerThreadPool.add_task(func() -> void: add.call_deferred(n, rebuild(one, n in ["wind", "rain", "beam", "gears"]) if one.has("shape") else make(one)))
 
 static func pick(n: String) -> AudioStreamWAV:
 	var fresh: Array = all[n].filter(func(w: AudioStreamWAV) -> bool: return w != last.get(n))
