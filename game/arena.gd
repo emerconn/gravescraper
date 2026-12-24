@@ -238,6 +238,7 @@ func warm_up() -> void:
 	all.add_child(leech)
 	leech.remove_from_group("enemies")
 	leech.hull.disabled = true
+	all.add_child(Leech.Maw.new())
 	leech.position = Vector3.ZERO
 	for flesh: bool in [false, true]:
 		var orb := Orb.new()

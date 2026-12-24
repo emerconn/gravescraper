@@ -3,6 +3,7 @@ extends "res://game/enemy.gd"
 # you rip it off (player.gd, struggle) and throw it. Step aside or dodge and the leap misses.
 # It counts as a zombie, so everything that hurts those hurts this. It has no body parts though, so anything about those does nothing.
 
+const Maw := preload("res://game/maw.gd")
 const HEALTH := 34
 const HATCH := 0.6 # seconds it squirms inside the body first
 const LEAP := {near = 3.4, wind_up = 0.4, reach = 0.8} # reach: from its middle to your eyes
@@ -21,6 +22,7 @@ var winding := 0.0 # seconds left before it leaps
 var dazed := 0.0
 var born := false # has landed once
 var bite := 0.0
+var maw: Node3D # its mouth up close, while it's on you
 var links: Array[Node3D] = []
 var legs: Array[Node3D] = []
 var lunge := 0.0 # how far along its ripple is
@@ -91,6 +93,12 @@ static func make_meshes() -> void:
 		root.add_child(Arena.mesh_box(Vector3(w * 0.8, w * 0.2, LINK * 0.95), pale, Vector3(0, -w * 0.3, 0)))
 		root.add_child(Arena.mesh_box(Vector3(w * 0.74, w * 0.24, LINK * 0.8), plate, Vector3(0, w * 0.32, 0.01)))
 		root.add_child(Arena.mesh_box(Vector3(w * 0.16, w * 0.3, LINK * 0.4), tooth, Vector3(0, w * 0.5, 0.02))) # spines
+		if k == 0: # without a mouth, for behind the one in maw.gd
+			var bare := root.duplicate()
+			for side: float in [-1, 1]:
+				for i in 3:
+					bare.add_child(Arena.mesh_box(Vector3.ONE * (0.036 - i * 0.008), eye, Vector3(side * (0.06 + i * 0.05), 0.12 - i * 0.02, -0.07 + i * 0.03)))
+			keep("bare", bare)
 		if k == 0: # a round mouth: a ragged lip, a pit, and rings of crooked teeth going down it
 			var front := -LINK * 0.575
 			var rng := RandomNumberGenerator.new()
@@ -311,6 +319,11 @@ func latch() -> void:
 	velocity = Vector3.ZERO
 	arena.player.seize(self)
 	body.reparent(arena.player.camera, false)
+	links[0].get_child(0).mesh = meshes.bare
+	maw = Maw.new()
+	maw.position = Vector3(0, 0, -0.2)
+	maw.scale = Vector3.ONE * 1.12
+	links[0].add_child(maw)
 	hold_on(1.0)
 	arena.play("plop", null, 0.7, 4)
 	arena.play("gore", null, 0.8, 3)
@@ -323,6 +336,15 @@ func suck(delta: float) -> void:
 		bite = SUCK.every
 		arena.player.hurt(SUCK.damage, position - arena.player.basis.z)
 		arena.play("gore", null, 0.7)
+		var p = arena.player # it shakes what it has hold of
+		p.neck.speed += Vector3(randf_range(0.8, 1.6), randf_range(-1.4, 1.4), randf_range(-1.8, 1.8))
+		p.body.speed += Vector3(0, -0.15, -0.35)
+		var b = arena.burst(p.camera.global_position - p.camera.global_basis.z * 0.24 - p.camera.global_basis.y * 0.05, Arena.BLOOD, 16, 0.009)
+		b.direction = p.camera.global_basis.z * 0.3 + p.camera.global_basis.y
+		b.spread = 80
+		b.slowest = 0.3
+		b.fastest = 1.5
+		b.smallest = 0.3
 	hold_on(0.35)
 
 # Mouth first against your face, its body hanging off it and its legs round your head. Pulling brings it away a little.
@@ -330,12 +352,14 @@ func hold_on(much: float) -> void:
 	var pulled: float = arena.player.grip
 	var gulp := pow(maxf(sin(bite / SUCK.every * TAU), 0), 2)
 	var to := Transform3D(Basis.from_euler(Vector3(-0.25 + pulled * 0.35 + sin(stride * 9) * 0.03, PI + sin(stride * 7) * 0.05, 0.25 + sin(stride * 5) * 0.05 + pulled * randfn(0, 0.12))),
-		Vector3(-0.07 + randfn(0, 0.006) * pulled, -0.13 + gulp * 0.01, -0.5 - pulled * 0.16 + gulp * 0.03))
+		Vector3(-0.06 + randfn(0, 0.006) * pulled, -0.07 + gulp * 0.01, -0.74 - pulled * 0.16 + (0.07 if bite < 0.05 or bite > SUCK.every - 0.06 else gulp * 0.03)))
 	body.transform = to if much >= 1 else body.transform.interpolate_with(to, much)
 	for k in links.size(): # what it drinks runs down its body
 		var full := pow(maxf(sin(stride * 7 - k * 1.1), 0), 3)
-		links[k].scale = Vector3(1 + full * 0.22, 1 + full * 0.22, 1)
+		links[k].scale = Vector3(1 + full * 0.22, 1 + full * 0.22, 1) if k else Vector3.ONE
 		links[k].position = Vector3(sin(stride * 4 - k * 0.8) * 0.012 * k, 0.15 + k * k * 0.006, (k - 1.5) * LINK)
+	if maw:
+		maw.chew(clampf(bite / SUCK.every, 0, 1), stride, pulled)
 	for i in legs.size():
 		var side := -1.0 if i % 2 == 0 else 1.0
 		var grip := 0.62 - (i / 2) * 0.22 - pulled * 0.3 + sin(stride * 11 + i * 1.7) * 0.12
@@ -347,6 +371,10 @@ func let_go() -> void:
 	body.transform = Transform3D.IDENTITY
 	for link in links:
 		link.scale = Vector3.ONE
+	if maw:
+		maw.queue_free()
+		maw = null
+		links[0].get_child(0).mesh = meshes.link0
 	collision_layer = Arena.ENEMY
 	if arena.player.leech == self:
 		arena.player.leech = null

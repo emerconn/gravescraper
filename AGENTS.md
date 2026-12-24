@@ -55,6 +55,7 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 | `game/gore.gd` | Body parts as grids of blocks: carving holes, slicing along planes, dropping what comes loose, redrawing. |
 | `game/arrow.gd` | Arrows and bolts: flying, dropping, sticking in things, being picked up again. |
 | `game/hurler.gd` | The boss that throws zombies at you. |
+| `game/maw.gd` | The parasite's mouth up close: fangs, grinding teeth, throat and tongue. Smooth on purpose, unlike everything else, because it fills the view. |
 | `game/leech.gd` | The parasite that gets out of a dead host, and sits on your face. |
 | `game/orb.gd` | Spitter acid. |
 | `game/press.gd` | The Pack-a-Punch machine: what it looks like and its 5 seconds of work. |
