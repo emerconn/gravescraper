@@ -857,7 +857,7 @@ func blast(at: Vector3, reach: float, damage: int, loud := true) -> void:
 
 # --- Effects ---
 
-func play(sound: String, at = null, pitch := 1.0) -> void:
+func play(sound: String, at = null, pitch := 1.0, louder := 0.0) -> void:
 	if sound not in Sfx.all: # still being made
 		return
 	var now := Time.get_ticks_msec()
@@ -878,7 +878,7 @@ func play(sound: String, at = null, pitch := 1.0) -> void:
 	var out: Node = AudioStreamPlayer.new() if at == null else AudioStreamPlayer3D.new()
 	out.stream = Sfx.pick(sound)
 	out.pitch_scale = pitch * randf_range(0.95, 1.05)
-	out.volume_db = Sfx.LEVELS.get(sound, 0.0)
+	out.volume_db = Sfx.LEVELS.get(sound, 0.0) + louder
 	out.bus = "World"
 	out.add_to_group(playing)
 	out.add_to_group("playing")
@@ -1054,7 +1054,10 @@ func bleed(on: Node3D, at: Vector3, dir: Vector3, time: float) -> void:
 
 # Fireball, flash, sparks, smoke, a scorch mark and a shake.
 func explode(at: Vector3, reach: float) -> void:
-	play("boom" if reach > 3 else "blast", at)
+	if reach > 3:
+		play("boom", at)
+	else: # just after the gun that fired it, or that drowns it out
+		get_tree().create_timer(0.05, false).timeout.connect(play.bind("blast", at))
 	var big := clampf(reach / 3, 0.6, 1.8)
 	var fire := burst(at, Color("ff4a08"), 34, 0.62 * big)
 	fire.material_override = glow(Color("ff4a08"), 2.2)

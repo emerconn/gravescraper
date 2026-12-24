@@ -13,18 +13,17 @@ const DRIVE := {gun_pistol = 5.0, gun_sawed_off = 7.0, gun_smg = 4.0, gun_revolv
 	impact = 2.5, head = 2.5, dig = 2.5, chest = 3.0, rip = 2.5, crack = 2.5, thud = 2.5,
 	hit = 3.0, headshot = 3.0, gore = 2.5, slice = 3.0, chunk = 2.0, groan = 2.6, snarl = 3.2, kill = 3.2, scream = 3.0, roar = 2.5} # recorded bangs are nearly all peak; this brings up the rest
 const PUNCH := {gun_pistol = {size = 0.3, snap = 1.0, tail = 0.7}, gun_sawed_off = {size = 1.0, snap = 0.8, tail = 1.6}, gun_smg = {size = 0.12, snap = 0.9, tail = 0.35},
-	gun_revolver = {size = 0.85, snap = 1.2, tail = 1.5}, gun_rifle = {size = 0.45, snap = 1.3, tail = 0.6}, gun_minigun = {size = 0.4, snap = 0.8, tail = 0.3},
-	blast = {size = 0.9, snap = 0.6, tail = 0.5}}
+	gun_revolver = {size = 0.85, snap = 1.2, tail = 1.5}, gun_rifle = {size = 0.45, snap = 1.3, tail = 0.6}, gun_minigun = {size = 0.4, snap = 0.8, tail = 0.3}}
 # Flesh on its own sounds like mush. What makes a hit hurt is the smack and thump under it, and bones breaking.
 const SMACK := {hit = {size = 0.35, bones = 0}, headshot = {size = 0.4, bones = 3}, gore = {size = 0.15, bones = 1}, slice = {size = 0.6, bones = 3, blade = true},
 	head = {size = 0.8, bones = 6}, chest = {size = 1.0, bones = 5}, rip = {size = 0.5, bones = 4}}
 const LEVELS := {
-	step = -5.0, shuffle = -18.0, casing = -10.0, impact = -11.0, thud = -7.0, groan = -8.0, hit = -2.0, headshot = -1.0, snarl = -5.0, scream = -5.0, slice = -1.0,
-	kill = -5.0, gore = -7.0, chunk = -11.0, plop = -20.0, rip = -6.0, head = -3.0, chest = -3.0, crack = -9.0, roar = 0.0,
-	boom = -2.0, blast = -5.0, dig = -5.0, hurt = -7.0, gun_minigun = -7.5, gun_smg = -4.0, gun_rifle = -3.0, gun_nail_gun = -1.0, gun_freeze = -9.0, buy = -3.0, deny = -3.0,
-	wind = -8.0, heart = -3.0, far = -6.0, wonder = -5.0, heal = -3.0, power = -4.0, swing = -2.0, orb = -5.0, die = -7.0,
-	reload_pistol = -8.0, reload_sawed_off = -11.0, reload_smg = -10.0, reload_revolver = -9.0, reload_rifle = -9.0, reload_nail_gun = -10.0, reload_minigun = -12.0, reload_energy = -13.0, gun_scythe = -6.0,
-	gun_gravity = 1.0, gun_tesla = -2.0, shatter = -3.0, freeze = -1.0} # dB
+	gun_revolver = -3.0, gun_sawed_off = -3.0, gun_pistol = -3.0, step = -5.0, shuffle = 6.0, casing = -6.0, impact = 7.5, thud = -3.0, groan = -5.0, hit = -4.0,
+	headshot = -0.5, snarl = -8.0, scream = -1.5, slice = -1.0, kill = -5.0, gore = 1.0, chunk = -5.0, plop = -2.0, rip = 5.0, head = 4.0, chest = 3.0, crack = 4.5,
+	roar = 0.0, boom = 6.0, blast = 3.0, dig = 4.0, hurt = -6.5, gun_minigun = -7.5, gun_smg = -5.0, gun_rifle = -5.0, gun_nail_gun = -1.0, gun_freeze = -9.0,
+	buy = -2.5, deny = -6.5, wind = -2.5, heart = 0.5, far = -2.0, wonder = -9.5, heal = -8.5, power = -7.5, swing = -1.0, orb = 3.0, die = -7.0, reload_pistol = -11.0,
+	reload_sawed_off = -11.0, reload_smg = -10.0, reload_revolver = -9.5, reload_rifle = -12.0, reload_nail_gun = -2.5, reload_minigun = -13.5, reload_energy = -15.0,
+	gun_scythe = -6.0, gun_gravity = 1.0, gun_tesla = -4.0, shatter = 3.5, freeze = 2.5, wave = 0.5, rumble = -2.5} # dB
 const EASE := 0.25 # the last share of every layer slides to silence; stopping short clicks
 const VOICES := 18 # sounds at once; beyond that the small ones make way
 const SMALL := ["shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
@@ -66,6 +65,8 @@ static func recipes() -> Dictionary:
 				r[n].append({shape = shape, drive = DRIVE.get(n, 1.6), loud = 0.95})
 				if n in PUNCH: # a recorded gun alone sounds thin
 					r[n][-1].body = gunshot(PUNCH[n])
+				elif n in ["boom", "blast"]:
+					r[n][-1].body = bang(1.0 if n == "boom" else 0.3)
 				elif n == "step":
 					r[n][-1].body = boot()
 				elif n in SMACK:
@@ -112,6 +113,17 @@ static func casing() -> Dictionary:
 		gap *= 0.62
 		hard *= randf_range(0.45, 0.7)
 	return r
+
+# An explosion: slower and lower than a gun, so it's heard under one, then debris coming down.
+static func bang(big: float) -> Dictionary:
+	return {rate = 32000, drive = 4.0, loud = 0.95,
+		n = [
+			[0, 0.03, 0.7, 7000, 2500, 500, 0.0006, 80], # the crack
+			[0, 0.3 + big * 0.5, 1.3, vary(2400), 240, 70, 0.003, 10 - big * 5], # the roar
+			[0.03, 0.45 + big * 1.1, 0.6, vary(850), 150, 60, 0.03, 5.5 - big * 3], # rolling
+			[0.06, 0.4 + big * 0.7, 0.22, 5000, 1400, 900, 0.03, 7 - big * 3]], # debris
+		t = [[0, 0.35 + big * 0.4, 1.2, vary(115), 33, 0.001, 9 - big * 4], [0, 0.22, 0.55, vary(280), 85, 0.001, 15]],
+		echo = [[vary(0.17), 0.2], [vary(0.36), 0.12]] if big > 0.5 else []}
 
 # size: how heavy, 0-1. bones: how many cracks.
 static func smack(s: Dictionary) -> Dictionary:
@@ -164,7 +176,7 @@ static func add(n: String, sound: AudioStreamWAV) -> void:
 static func setup_buses() -> void:
 	AudioServer.add_bus()
 	AudioServer.set_bus_name(1, "World")
-	AudioServer.set_bus_volume_db(1, -4) # headroom: whatever goes over the limit pushes everything else down with it
+	AudioServer.set_bus_volume_db(1, -8) # headroom: whatever goes over the limit pushes everything else down with it
 	var room := AudioEffectReverb.new()
 	room.room_size = 0.55
 	room.damping = 0.65
