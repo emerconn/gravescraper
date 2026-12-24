@@ -1,11 +1,11 @@
 extends RefCounted
 # All sounds are generated. Each note is [start Hz, end Hz, seconds, volume, noise 0-1].
 
+const Guns := preload("res://game/guns.gd")
 const RATE := 22050
 
 static func make_all() -> Dictionary:
-	return {
-		shoot = make([[320, 60, 0.13, 0.3, 0.7]]),
+	var all := {
 		reload = make([[900, 700, 0.03, 0.2, 0.6], [0, 0, 0.5, 0.0, 0.0], [600, 900, 0.05, 0.25, 0.6]]),
 		hit = make([[1100, 900, 0.04, 0.2, 0.0]]),
 		headshot = make([[1600, 1600, 0.04, 0.22, 0.0], [2100, 2100, 0.07, 0.22, 0.0]]),
@@ -17,7 +17,18 @@ static func make_all() -> Dictionary:
 		groan = make([[70, 105, 0.3, 0.22, 0.35], [105, 55, 0.6, 0.22, 0.45]]),
 		rumble = make([[45, 70, 1.4, 0.5, 0.6]]),
 		die = make([[400, 40, 0.9, 0.4, 0.2]]),
+		buy = make([[660, 660, 0.06, 0.25, 0.0], [990, 990, 0.14, 0.25, 0.0]]),
+		deny = make([[160, 150, 0.1, 0.3, 0.1], [110, 100, 0.18, 0.3, 0.1]]),
+		wonder = make([[392, 392, 0.08, 0.22, 0.0], [523, 523, 0.08, 0.22, 0.0], [659, 659, 0.08, 0.22, 0.0], [1047, 1047, 0.35, 0.22, 0.0]]),
+		boom = make([[120, 25, 0.5, 0.55, 0.85]]),
+		freeze = make([[900, 2600, 0.2, 0.2, 0.1]]),
+		shatter = make([[3000, 700, 0.2, 0.3, 0.7]]),
+		swing = make([[500, 150, 0.15, 0.25, 0.9]]),
+		roar = make([[60, 130, 0.4, 0.5, 0.4], [130, 40, 0.9, 0.5, 0.5]]),
 	}
+	for id: String in Guns.ALL:
+		all["gun_" + id] = make(Guns.ALL[id].sound)
+	return all
 
 static func make(notes: Array) -> AudioStreamWAV:
 	var data := PackedByteArray()

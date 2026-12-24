@@ -1,5 +1,6 @@
 extends CanvasLayer
 
+const Shop := preload("res://game/shop.gd")
 const SETTINGS := "user://settings.cfg"
 
 var health := label(34, HORIZONTAL_ALIGNMENT_LEFT, VERTICAL_ALIGNMENT_BOTTOM)
@@ -10,6 +11,9 @@ var cross := label(26, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_CENTER)
 var marker := label(44, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_CENTER)
 var banner := label(56, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_TOP)
 var menu := label(34, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_CENTER)
+var prompt := label(28, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_BOTTOM)
+var power := label(26, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_BOTTOM)
+var boss := ProgressBar.new()
 var options := VBoxContainer.new()
 var sensitivity := HSlider.new() # multiplies the player's base sensitivity
 var red := ColorRect.new()
@@ -28,7 +32,7 @@ func label(size: int, h: HorizontalAlignment, v: VerticalAlignment) -> Label:
 func _ready() -> void:
 	red.color = Color(1, 0, 0.1)
 	dim.color = Color(0.02, 0.03, 0.08, 0.7)
-	for c: Control in [red, health, ammo, score, wave, cross, marker, banner, dim, menu]:
+	for c: Control in [red, health, ammo, score, wave, cross, marker, banner, prompt, power, boss, dim, menu]:
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(c)
 		var margin := 0 if c is ColorRect or c == cross or c == marker else 24
@@ -38,6 +42,17 @@ func _ready() -> void:
 	arrow.modulate.a = 0
 	add_child(arrow)
 	banner.offset_top = 110
+	prompt.offset_bottom = -170
+	power.modulate = Color("ffd84a")
+	boss.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	boss.offset_left = -260
+	boss.offset_right = 260
+	boss.offset_top = 28
+	boss.offset_bottom = 48
+	boss.show_percentage = false
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color("c02020")
+	boss.add_theme_stylebox_override("fill", fill)
 	cross.text = "+"
 	marker.text = "×"
 	red.modulate.a = 0
@@ -67,10 +82,31 @@ func build_options() -> void:
 
 func refresh(arena: Node3D, paused: bool) -> void:
 	var p = arena.player
-	health.text = "HP %d" % p.health
+	var perks := ""
+	for id: String in p.perks:
+		perks += Shop.PERKS[id].name + "\n"
+	health.text = perks + "HP %d" % p.health
 	health.modulate = Color("ff5566") if p.health <= 30 else Color.WHITE
-	ammo.text = "RELOADING" if p.reloading > 0 else "%d / %d" % [p.ammo, p.MAG]
-	score.text = "SCORE %d\nBEST %d" % [arena.score, arena.best]
+	var g: Dictionary = p.weapon()
+	var count := "%d / %d" % [g.ammo, g.reserve]
+	if g.stats.get("mode") == "swing":
+		count = ""
+	elif p.reloading > 0:
+		count = "OVERHEATED" if g.stats.has("heat") else "RELOADING"
+	elif g.stats.has("heat"):
+		count = "%d   HEAT %d%%" % [g.ammo, p.heat * 100]
+	var other := ""
+	if p.guns.size() > 1:
+		other = "[Q] %s\n" % p.guns[1 - p.slot].stats.name
+	ammo.text = "%s%s\n%s" % [other, g.stats.name, count]
+	score.text = "$%d\nSCORE %d\nBEST %d" % [arena.cash, arena.score, arena.best]
+	prompt.text = arena.shop.prompt() if arena.shop and not arena.over else ""
+	prompt.modulate = Color.WHITE if arena.shop and arena.cash >= arena.shop.price() else Color("ff7766")
+	power.text = ("INSTA-KILL %d   " % ceili(arena.insta) if arena.insta > 0 else "") + ("DOUBLE POINTS %d" % ceili(arena.double) if arena.double > 0 else "")
+	boss.visible = is_instance_valid(arena.boss) and arena.boss.health > 0
+	if boss.visible:
+		boss.max_value = arena.boss.max_health
+		boss.value = arena.boss.health
 	wave.text = "FLOOR %d\n%s" % [maxi(arena.wave, 1), "CLIMB" if arena.next else "ZOMBIES %d" % (arena.alive + arena.to_spawn)]
 	dim.visible = paused or arena.over
 	menu.visible = dim.visible
@@ -79,7 +115,7 @@ func refresh(arena: Node3D, paused: bool) -> void:
 	if arena.over:
 		menu.text = "YOU DIED\nFloor %d   Score %d   Best %d\n\nClick to play again\n\nThis was tower %d\nAdd ?seed=%d to the address to replay it" % [arena.wave, arena.score, arena.best, arena.tower_seed, arena.tower_seed]
 	else:
-		menu.text = "GRAVESCRAPER\nClick to play\n\nWASD move   Mouse aim   Left click shoot\nSpace jump   R reload   Esc pause\n\nClear each floor to climb the tower\nHeadshots do extra damage"
+		menu.text = "GRAVESCRAPER\nClick to play\n\nWASD move   Mouse aim   Left click shoot\nSpace jump   R reload   Q swap guns   E buy   Esc pause\n\nClear each floor to climb the tower\nKills earn money for guns, perks and Pack-a-Punch"
 
 func fade(c: CanvasItem, from: float, hold: float, time: float) -> void:
 	c.modulate.a = from

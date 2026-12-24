@@ -1,5 +1,6 @@
 extends CharacterBody3D
 # Zombies. Walkers and runners come for you; spitters keep their distance and spit slow acid you can dodge.
+# Bosses are big, charge at you, and shrug off anything that would throw or freeze them.
 
 const Arena := preload("res://game/arena.gd")
 const Orb := preload("res://game/orb.gd")
@@ -7,17 +8,38 @@ const KINDS := {
 	walker = {health = 80, speed = 2.8, points = 100, skin = "6f8a58", shirt = "3a3f52"},
 	runner = {health = 40, speed = 5.2, points = 120, skin = "8c8468", shirt = "5e2020"},
 	spitter = {health = 60, speed = 2.6, points = 150, skin = "86a83c", shirt = "4a4a2a"},
+	boss = {health = 1200, speed = 2.2, points = 1500, skin = "7a4a4a", shirt = "1a1418"},
 }
 const HEAD_Y := 1.25
 const MELEE_RANGE := 1.9
 const SHOOT_RANGE := 16.0
 const RISE := 1.2 # seconds to climb out of the grave
 const DEPTH := 2.0
+const BOSS_SIZE := 1.6
+const CHARGE_EVERY := 6.0
+const FREEZE_TIME := 5.0
+const HELD_TIME := 4.0
+const FALL := 6.0 # this far below the floor counts as thrown off the roof
 const LOST := 20.0 # seconds without seeing the player before it tries another grave
 
 var arena: Node3D
 var kind := "walker"
 var health := 0
+var max_health := 0
+var size := 1.0
+var damage := 12
+var charge := CHARGE_EVERY
+var slow := 0.0 # seconds left of each of these
+var pinned := 0.0
+var frozen := 0.0
+var held := 0.0
+var held_at := Vector3.ZERO
+var push := Vector3.ZERO # which way it's pinned
+var cold := 0.0 # freezes at 1
+var shatter := 0
+var thrown := false
+var toss := Vector3.ZERO # sideways speed of a throw
+var impact := 0 # damage when a throw ends
 var speed := 0.0
 var skin: StandardMaterial3D
 var body := Node3D.new() # sways and falls over; the collision shape doesn't
@@ -36,17 +58,23 @@ var groan := randf_range(0, 6)
 func _ready() -> void:
 	add_to_group("enemies")
 	var stats: Dictionary = KINDS[kind]
-	health = stats.health
+	max_health = int(stats.health * toughness(arena.wave))
+	health = max_health
+	damage = mini(12 + arena.wave / 2, 25)
+	if kind == "boss":
+		size = BOSS_SIZE
+		damage = 35
+	body.scale = Vector3.ONE * size
 	speed = stats.speed + minf(arena.wave * 0.12, 1.8)
 	ground = position.y
-	position.y -= DEPTH
+	position.y -= DEPTH * size
 	collision_layer = Arena.ENEMY
 	collision_mask = Arena.WORLD | Arena.FENCE
 	var shape := CollisionShape3D.new()
 	shape.shape = CapsuleShape3D.new()
 	shape.shape.radius = 0.45
-	shape.shape.height = 1.8
-	shape.position.y = 0.9
+	shape.shape.height = 1.8 * size
+	shape.position.y = 0.9 * size
 	add_child(shape)
 
 	skin = Arena.matte(Color(stats.skin))
@@ -68,6 +96,10 @@ func _ready() -> void:
 		limb(Vector3(side * 0.17, 0.62, 0), Vector3(0.22, 0.62, 0.24), trousers, Vector3(0, -0.31, 0))
 		limb(Vector3(side * 0.4, 1.15, 0), Vector3(0.16, 0.16, 0.72), skin, Vector3(0, 0, -0.34))
 
+# How much more health zombies have on each floor.
+static func toughness(floor_number: int) -> float:
+	return (1 + 0.18 * (mini(floor_number, 10) - 1)) * pow(1.1, maxi(floor_number - 10, 0))
+
 func limb(joint: Vector3, size: Vector3, mat: Material, offset: Vector3) -> void:
 	var pivot := Node3D.new()
 	pivot.position = joint
@@ -86,9 +118,40 @@ func shamble(moved: float) -> void:
 	body.rotation.x = -0.12 # leans towards you
 
 func is_head(at: Vector3) -> bool:
-	return at.y - global_position.y > HEAD_Y
+	return at.y - global_position.y > HEAD_Y * size
 
 func _physics_process(delta: float) -> void:
+	if position.y < ground - FALL and rising <= 0:
+		if health > 0:
+			arena.hud.announce("OFF THE ROOF +50")
+			arena.earn(50)
+			die()
+		queue_free()
+		return
+	if health <= 0 or thrown:
+		tumble(delta)
+		return
+	if frozen > 0:
+		frozen -= delta
+		if frozen <= 0:
+			tint()
+		elif position.distance_to(arena.player.position) < 1.5:
+			hurt(1) # walk into them to break them
+		return
+	if held > 0:
+		held -= delta
+		velocity = (held_at - position) * 6
+		move_and_slide()
+		body.rotation.z += delta * 6
+		if held <= 0:
+			launch(Vector3.ZERO, 0)
+		return
+	slow -= delta
+	if pinned > 0:
+		pinned -= delta
+		velocity = push * 15
+		move_and_slide()
+		return
 	var target: Vector3 = arena.player.position
 	var to := target - position
 	var flat := Vector3(to.x, 0, to.z)
@@ -101,7 +164,7 @@ func _physics_process(delta: float) -> void:
 		arena.play("groan", position)
 	if rising > 0:
 		rising -= delta
-		position.y = ground - DEPTH * maxf(rising, 0) / RISE
+		position.y = ground - DEPTH * size * maxf(rising, 0) / RISE
 		shamble(delta * 4)
 		return
 
@@ -119,7 +182,7 @@ func _physics_process(delta: float) -> void:
 		unseen = 0
 		rising = RISE
 		velocity = Vector3.ZERO
-		position = arena.pick_grave() + Vector3.DOWN * DEPTH
+		position = arena.pick_grave() + Vector3.DOWN * DEPTH * size
 		return
 
 	var dir := Vector3.ZERO
@@ -144,7 +207,10 @@ func _physics_process(delta: float) -> void:
 		away.y = 0
 		if other != self and away.length() < 1.2:
 			dir += away.normalized() * (1.2 - away.length())
-	var want := dir * speed
+	var pace := speed * (0.4 if slow > 0 else 1.0)
+	if kind == "boss":
+		pace *= rush(delta, dist)
+	var want := dir * pace
 	velocity.x = move_toward(velocity.x, want.x, 30 * delta)
 	velocity.z = move_toward(velocity.z, want.z, 30 * delta)
 	velocity.y -= 18 * delta
@@ -160,9 +226,9 @@ func _physics_process(delta: float) -> void:
 		if attack <= 0:
 			attack = randf_range(1.4, 2.2)
 			spit()
-	elif kind != "spitter" and sees and dist < MELEE_RANGE and absf(to.y) < 2 and attack <= 0:
+	elif kind != "spitter" and sees and dist < MELEE_RANGE * size and absf(to.y) < 2 and attack <= 0:
 		attack = 0.8
-		arena.player.hurt(12, position)
+		arena.player.hurt(damage, position)
 
 func spit() -> void:
 	var orb := Orb.new()
@@ -172,22 +238,147 @@ func spit() -> void:
 	arena.game.add_child(orb)
 	arena.play("orb", orb.position)
 
-func hurt(damage: int) -> void:
+# Bosses stop, glow, then run at you.
+func rush(delta: float, dist: float) -> float:
+	var before := charge
+	charge -= delta
+	if charge > 2.1:
+		return 1.0
+	if before > 2.1:
+		if not sees or dist < 5:
+			charge = 2.5
+			return 1.0
+		arena.play("roar", position)
+		skin.emission_energy_multiplier = 2
+	if charge > 1.4:
+		return 0.0
+	if charge <= 0:
+		charge = CHARGE_EVERY
+		skin.emission_energy_multiplier = 0
+	return 4.0
+
+func hurt(amount: int, head := false) -> void:
 	if health <= 0:
 		return
-	health -= damage
+	if arena.insta > 0:
+		amount = amount * 3 if kind == "boss" else health
+	if frozen > 0:
+		frozen = 0
+		tint()
+		arena.play("shatter", position)
+		arena.burst(position + Vector3.UP, Color("a8f0ff"), 40)
+		amount = maxi(amount, max_health / 8 if kind == "boss" else health)
+		health -= amount
+		arena.blast(position + Vector3.UP, 3, shatter, false)
+	else:
+		health -= amount
 	arena.burst(position + Vector3.UP * 1.2, Color("7a0c0c"), 6)
-	if health > 0:
+	if health <= 0:
+		if head:
+			arena.earn(50)
+		die()
+	elif cold < 1:
 		skin.emission_energy_multiplier = 1.5
 		create_tween().tween_property(skin, "emission_energy_multiplier", 0.0, 0.15)
-		return
+
+func die() -> void:
+	health = 0
 	arena.burst(position + Vector3.UP, Color("7a0c0c"), 30)
 	arena.play("kill", position)
 	remove_from_group("enemies")
 	collision_layer = 0
-	set_physics_process(false)
+	collision_mask = Arena.WORLD # so bodies can fly off the roof too
+	if rising > 0:
+		set_physics_process(false)
 	var fall := create_tween()
 	fall.tween_property(body, "rotation:x", PI / 2, 0.35).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	fall.tween_property(body, "position:y", -0.6, 0.8).set_delay(0.6)
 	fall.tween_callback(queue_free)
-	arena.enemy_died(KINDS[kind].points)
+	arena.enemy_died(self)
+
+# --- What special guns do to it ---
+
+func tint() -> void:
+	cold = 0.0
+	skin.emission = Color("ff5040")
+	skin.emission_energy_multiplier = 0
+
+# Out of the ground right away, so it can be moved.
+func unearth() -> void:
+	if rising > 0:
+		rising = 0
+		position.y = ground
+
+func launch(dir: Vector3, power: float) -> void:
+	if kind == "boss":
+		return
+	if health <= 0 and rising > 0:
+		return
+	unearth()
+	pinned = 0
+	thrown = true
+	collision_mask = Arena.WORLD # over the edge is fine
+	dir.y = 0
+	toss = dir.normalized() * power
+	velocity = toss + Vector3.UP * minf(power * 0.6, 9)
+
+func tumble(delta: float) -> void:
+	velocity.y -= 18 * delta
+	if toss and not is_on_floor(): # keeps going once it's above whatever it hit
+		velocity = Vector3(toss.x, velocity.y, toss.z)
+	move_and_slide()
+	if health > 0:
+		body.rotation.x += delta * 5
+	if not is_on_floor():
+		return
+	toss = Vector3.ZERO
+	velocity = velocity.move_toward(Vector3.ZERO, 60 * delta)
+	if health <= 0:
+		return
+	if impact:
+		var landed := impact
+		impact = 0
+		hurt(landed)
+		return
+	# Landed on the edge: over it goes.
+	var out := position - position.clamp(Vector3(2, -INF, 2), Vector3((Arena.COLS - 1) * Arena.CELL, INF, (Arena.ROWS - 1) * Arena.CELL))
+	if out:
+		velocity = out.normalized() * 5
+		return
+	thrown = false
+	collision_mask = Arena.WORLD | Arena.FENCE
+	body.rotation = Vector3.ZERO
+	think = 0
+
+func grab(at: Vector3) -> void:
+	if kind == "boss":
+		slow = HELD_TIME
+		return
+	unearth()
+	held = HELD_TIME
+	held_at = at + Vector3(randf_range(-0.6, 0.6), randf_range(-0.6, 0.6), randf_range(-0.6, 0.6))
+	collision_mask = Arena.WORLD
+
+func nail(dir: Vector3, fuse: float, power: int) -> void:
+	slow = 2.5
+	dir.y = 0
+	push = dir.normalized()
+	if health > 0 and rising <= 0 and kind != "boss" and arena.ray(position + Vector3.UP * 0.9, position + Vector3.UP * 0.9 + push * 3, Arena.WORLD):
+		pinned = 2.0
+	if fuse:
+		create_tween().tween_callback(func() -> void: arena.blast(position + Vector3.UP, fuse, power)).set_delay(1.0)
+
+func chill(amount: float, hit: int, power: int) -> void:
+	if frozen > 0 or health <= 0:
+		return
+	hurt(hit)
+	if health <= 0:
+		return
+	shatter = power
+	slow = 1.0
+	cold += amount * (0.15 if kind == "boss" else 1.0)
+	skin.emission = Color("7adfff")
+	skin.emission_energy_multiplier = minf(cold, 1)
+	if cold >= 1 and rising <= 0:
+		frozen = FREEZE_TIME
+		arena.play("freeze", position)

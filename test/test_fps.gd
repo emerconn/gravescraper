@@ -1,5 +1,5 @@
 extends SceneTree
-# "rules" checks the rules, "floors" checks generated floors, "bot" has a bot fight through three floors. ./test.sh runs them all at once:
+# "rules" checks the rules, "guns" checks guns, shops and bosses, "floors" checks generated floors, "bot" has a bot fight through three floors. ./test.sh runs them all at once:
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_fps.gd -- rules
 
 var failed := false
@@ -8,8 +8,9 @@ func _initialize() -> void:
 	match Array(OS.get_cmdline_user_args()):
 		["rules"]: await rules()
 		["bot"]: await bot()
+		["guns"]: await guns()
 		["floors"]: await floors()
-		_: check(false, "pass rules, bot or floors after --")
+		_: check(false, "pass rules, guns, bot or floors after --")
 	quit(1 if failed else 0)
 
 func check(ok: bool, what: String) -> void:
@@ -51,17 +52,21 @@ func rules() -> void:
 	Input.action_release("jump")
 	check(p.position.y > a.CRATE_H, "jump clears a crate (%.2fm)" % p.position.y)
 
+	var mag: int = p.weapon().stats.mag
 	Input.action_press("shoot")
-	await frames(60 * 4)
-	check(p.reloading > 0 and p.ammo == 0, "empty magazine reloads by itself")
-	Input.action_release("shoot")
+	await frames(60)
+	check(p.weapon().ammo == mag - 1, "the pistol fires once per click")
+	for i in mag - 1:
+		await click()
+	await frames(5)
+	check(p.reloading > 0 and p.weapon().ammo == 0, "empty magazine reloads by itself")
 	await frames(70)
-	check(p.ammo == p.MAG, "reload fills the magazine")
+	check(p.weapon().ammo == mag, "reload fills the magazine")
 
 	p.hurt(10, p.to_global(Vector3.RIGHT))
 	p.hurt(10, p.position)
 	check(absf(a.hud.arrow.rotation - PI / 2) < 0.01, "damage arrow points right for a hit from the right")
-	check(p.health == p.MAX_HEALTH - 10, "two hits at once only count once")
+	check(p.health == p.max_health - 10, "two hits at once only count once")
 
 	# Several floors, because what lands over the hole is random.
 	var floating := 0
@@ -95,12 +100,15 @@ func rules() -> void:
 	b.free()
 
 	var lost = get_first_node_in_group("enemies")
-	lost.position.y = -100
+	lost.rising = 0
+	lost.position.y = 0
 	lost.sees = false
 	lost.think = 1
 	lost.unseen = lost.LOST
+	await frames(2)
+	var buried: bool = lost.position.y < -1
 	await frames(120)
-	check(lost.position.y > -0.1, "a lost zombie comes back out of a grave")
+	check(buried and lost.position.y > -0.1, "a lost zombie comes back out of a grave")
 
 	# Left alone, the player should get killed: proves enemies find and hurt you.
 	for i in 60 * 60:
@@ -113,6 +121,159 @@ func rules() -> void:
 
 	a = await new_game()
 	check(a.hud.sensitivity.value == 2, "mouse sensitivity is remembered")
+	a.free()
+
+func click() -> void:
+	Input.action_release("shoot")
+	await frames(2)
+	Input.action_press("shoot")
+	await frames(11)
+	Input.action_release("shoot")
+
+# A zombie standing still, on open ground in front of the player.
+func dummy(a, at: Vector3, kind := "walker"):
+	var e = a.Enemy.new()
+	e.arena = a
+	e.kind = kind
+	e.position = at
+	a.game.add_child(e)
+	a.alive += 1
+	e.rising = 0
+	e.position = at
+	e.speed = 0
+	e.health = 100000
+	e.max_health = 100000
+	return e
+
+func clear(a) -> void:
+	for e in get_nodes_in_group("enemies"):
+		e.remove_from_group("enemies")
+		e.free()
+	a.alive = 1 # so the floor never counts as cleared
+
+func guns() -> void:
+	var a: Node3D = await new_game()
+	var p = a.player
+	a.timer = INF
+	a.wave = 1
+	a.alive = 1
+	p.position = Vector3(18, 0, 3)
+	var ahead := Vector3(18, 0, 7)
+	# Clear the floor in between.
+	for thing in a.level.get_children():
+		if thing is StaticBody3D and thing.position.y > 0.3 and Rect2(3, 3, 30, 26).has_point(Vector2(thing.position.x, thing.position.z)):
+			thing.free()
+	await frames(3)
+
+	for id in a.Guns.ALL:
+		var before := 0
+		for level in 3:
+			clear(a)
+			p.guns.assign([a.Guns.make(id, level)])
+			p.equip(0)
+			p.position = Vector3(18, 0, 3)
+			p.velocity = Vector3.ZERO
+			p.health = 50
+			var near = dummy(a, ahead if id != "scythe" else Vector3(18, 0, 5))
+			var by = dummy(a, near.position + Vector3(1.3, 0, 0.6))
+			aim(p, near.position + Vector3.UP * (1.45 if id == "revolver" else 1.0))
+			await frames(20)
+			for i in 12: # enough to freeze, nail and grab
+				await click()
+			await frames(80)
+			var dealt := 0
+			for e in [near, by]:
+				dealt += 100000 - (e.health if is_instance_valid(e) else 0)
+			var ok: bool = dealt > before or id == "gravity" and dealt == 200000 # both thrown off the roof
+			if not ok:
+				print("  ", id, " level ", level, " dealt ", dealt, " after ", before)
+			check(ok, "%s does more damage than before (%d)" % [p.weapon().stats.name, dealt])
+			before = dealt
+
+	# Off the roof
+	clear(a)
+	var cash: int = a.cash
+	var flier = dummy(a, Vector3(18, 0, 28))
+	await frames(2)
+	flier.launch(Vector3.BACK, 24)
+	await frames(150)
+	check(not is_instance_valid(flier) and a.cash == cash + 150, "a zombie thrown off the roof dies and pays extra")
+	var stayer = dummy(a, Vector3(18, 0, 10))
+	stayer.launch(Vector3.BACK, 6)
+	await frames(100)
+	check(is_instance_valid(stayer) and not stayer.thrown and absf(stayer.position.y) < 0.1, "a short throw lands it back on its feet")
+
+	# Frozen zombies shatter
+	clear(a)
+	var ice = dummy(a, Vector3(18, 0, 12))
+	ice.chill(1.0, 1, 100)
+	ice.hurt(1)
+	check(ice.health <= 0, "a frozen zombie shatters in one hit")
+
+	# Shops
+	clear(a)
+	p.guns.assign([a.Guns.make("pistol")])
+	p.equip(0)
+	var up: Node3D = a.build_floor(5)
+	var shops := {}
+	for s in get_nodes_in_group("shops"):
+		shops[s.kind] = s
+	check(shops.size() == 4, "floor 5 sells a gun, a perk, the box and Pack-a-Punch")
+	a.cash = 0
+	shops.gun.use()
+	check(p.guns.size() == 1, "no money, no gun")
+	a.cash = 100000
+	shops.gun.use()
+	check(p.guns.size() == 2 and p.weapon().id == shops.gun.item and a.cash == 100000 - a.Guns.ALL[shops.gun.item].price, "buying a gun fills the second slot")
+	for i in 3:
+		shops.pap.use()
+	check(p.weapon().level == 2 and a.cash == 100000 - a.Guns.ALL[shops.gun.item].price - 15000, "Pack-a-Punch works exactly twice")
+	shops.perk.use()
+	shops.perk.use()
+	check(p.perks.size() == 1, "a perk can only be bought once")
+	shops.box.use()
+	await frames(140)
+	var rolled: String = shops.box.item
+	shops.box.use()
+	check(p.guns.size() == 2 and p.weapon().id == rolled, "the mystery box swaps the gun in your hands (%s)" % rolled)
+	up.free()
+
+	# Power-ups
+	p.weapon().ammo = 0
+	p.weapon().reserve = 0
+	a.add_drop("ammo", p.position)
+	await frames(3)
+	check(p.is_full(p.weapon()), "walking over Max Ammo fills your guns")
+	var weak = dummy(a, Vector3(18, 0, 12))
+	a.power_up("insta")
+	weak.hurt(1)
+	check(weak.health <= 0, "Insta-Kill kills in one hit")
+	a.insta = 0
+
+	# Perks
+	p.perks.assign(["wind"])
+	p.safe = 0
+	p.hurt(1000, p.position)
+	check(not a.over and p.health > 0 and p.perks.is_empty(), "Second Wind saves you once")
+
+	# Boss
+	clear(a)
+	a.wave = 4
+	a.start_wave()
+	a.to_spawn = 0
+	a.spawn_enemy()
+	var boss = a.boss
+	check(boss.kind == "boss" and boss.health > 1500, "floor 5 has a boss (%d health)" % boss.health)
+	boss.launch(Vector3.BACK, 30)
+	check(not boss.thrown, "bosses can't be thrown")
+	p.position = Vector3(18, 0, 16)
+	p.health = 100
+	p.safe = 0
+	for i in 60 * 40:
+		await physics_frame
+		if p.health < 100:
+			break
+	check(p.health == 65, "the boss reaches you and hits hard (%d left)" % p.health)
 	a.free()
 
 func floors() -> void:
@@ -188,7 +349,11 @@ func bot() -> void:
 				target = e
 		if target:
 			aim(p, target.position + Vector3.UP * 1.45) # the head, which shows over crates
-			Input.action_press("shoot")
+			# Clicks, because the pistol needs it.
+			if i % 12 < 6:
+				Input.action_press("shoot")
+			else:
+				Input.action_release("shoot")
 		else:
 			Input.action_release("shoot")
 	Input.action_release("shoot")

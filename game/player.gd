@@ -1,48 +1,63 @@
 extends CharacterBody3D
+# Movement, health, perks, and the guns you carry.
 
 const Arena := preload("res://game/arena.gd")
+const Guns := preload("res://game/guns.gd")
 const SPEED := 7.5
 const ACCEL := 60.0
 const AIR_ACCEL := 15.0
 const JUMP := 7.5
 const GRAVITY := 18.0
 const SENSITIVITY := 0.0022
-const MAX_HEALTH := 100
-const MAG := 30
-const FIRE_DELAY := 0.11
-const RELOAD := 1.1
-const DAMAGE := 20
+const BASE_HEALTH := 100
 const HEADSHOT := 2.5
 const GUN_POS := Vector3(0.2, -0.17, -0.42)
 const HURT_DELAY := 0.35 # so a crowd can't kill you instantly
+const SLOTS := 2
+const CLICK := 0.2 # a click this early still counts
+const OVERHEAT := 2.5
+const BASH := {damage = 60, reach = 2.4, delay = 0.5} # for when you're out of ammo
 
-const KEYS := {forward = KEY_W, back = KEY_S, left = KEY_A, right = KEY_D, jump = KEY_SPACE, reload = KEY_R}
+const KEYS := {forward = KEY_W, back = KEY_S, left = KEY_A, right = KEY_D, jump = KEY_SPACE, reload = KEY_R,
+	use = KEY_E, swap = KEY_Q, slot1 = KEY_1, slot2 = KEY_2}
 
 var arena: Node3D
-var health := MAX_HEALTH
-var ammo := MAG
+var max_health := BASE_HEALTH
+var health := BASE_HEALTH
+var perks: Array[String] = []
+var guns: Array[Dictionary] = [Guns.make("pistol")]
+var slot := 0
+var click := 0.0
+var held_for := 0.0 # seconds the trigger has been down
+var heat := 0.0
+var caught: Array = [] # zombies in the gravity gun's grip
 var cooldown := 0.0
 var reloading := 0.0
+var reload_time := 1.0
 var recoil := 0.0
+var swing := 0.0
 var safe := 0.0
 var bob := 0.0
 var camera := Camera3D.new()
 var gun := Node3D.new()
 var flash := OmniLight3D.new()
-var flash_mesh: MeshInstance3D
+var flash_mesh := Arena.mesh_box(Vector3(0.09, 0.09, 0.09), Arena.glow(Color("ffd070"), 6))
+var flash_time := 0.0
 
 func _init() -> void:
 	for a in KEYS:
 		var e := InputEventKey.new()
 		e.physical_keycode = KEYS[a]
 		bind(a, e)
-	var click := InputEventMouseButton.new()
-	click.button_index = MOUSE_BUTTON_LEFT
-	bind("shoot", click)
+	for a: Array in [["shoot", MOUSE_BUTTON_LEFT], ["swap", MOUSE_BUTTON_WHEEL_UP], ["swap", MOUSE_BUTTON_WHEEL_DOWN]]:
+		var e := InputEventMouseButton.new()
+		e.button_index = a[1]
+		bind(a[0], e)
 
 func bind(action: String, event: InputEvent) -> void:
-	if not InputMap.has_action(action): # already there after a restart
+	if not InputMap.has_action(action):
 		InputMap.add_action(action)
+	if not InputMap.action_has_event(action, event): # already there after a restart
 		InputMap.action_add_event(action, event)
 
 func _ready() -> void:
@@ -58,27 +73,14 @@ func _ready() -> void:
 	camera.fov = 80
 	camera.near = 0.03
 	add_child(camera)
-
-	var metal := StandardMaterial3D.new()
-	metal.albedo_color = Color("3a4258")
-	metal.metallic = 0.3
-	metal.roughness = 0.4
 	gun.position = GUN_POS
 	gun.scale = Vector3.ONE * 0.65
-	gun.add_child(Arena.mesh_box(Vector3(0.07, 0.1, 0.4), metal))
-	gun.add_child(Arena.mesh_box(Vector3(0.035, 0.035, 0.25), metal, Vector3(0, 0.02, -0.3)))
-	gun.add_child(Arena.mesh_box(Vector3(0.05, 0.16, 0.07), metal, Vector3(0, -0.12, 0.1)))
-	gun.add_child(Arena.mesh_box(Vector3(0.075, 0.015, 0.3), Arena.glow(Color("38d6ff")), Vector3(0, 0.03, 0)))
-	flash_mesh = Arena.mesh_box(Vector3(0.09, 0.09, 0.09), Arena.glow(Color("ffd070"), 6), Vector3(0, 0.02, -0.46))
-	gun.add_child(flash_mesh)
-	flash.light_color = Color("ffc060")
+	flash_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	flash.omni_range = 7
-	flash.position = flash_mesh.position
-	gun.add_child(flash)
-	for part in gun.get_children():
-		if part is MeshInstance3D:
-			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	flash_mesh.add_child(flash)
+	gun.add_child(flash_mesh)
 	camera.add_child(gun)
+	draw_gun()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not arena.over:
@@ -88,58 +90,298 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _physics_process(delta: float) -> void:
 	safe -= delta
+	flash_time -= delta
 	var move := Vector2.ZERO
+	var speed: float = SPEED * weapon().stats.get("run", 1.0) * (1.2 if "feet" in perks else 1.0)
 	if not arena.over:
 		move = Input.get_vector("left", "right", "forward", "back")
 		if Input.is_action_pressed("jump") and is_on_floor():
 			velocity.y = JUMP
 		update_gun(delta)
-	var want := basis * Vector3(move.x, 0, move.y) * SPEED
+		if held_for > 0:
+			speed *= weapon().stats.get("walk", 1.0)
+	var want := basis * Vector3(move.x, 0, move.y) * speed
 	var flat := Vector3(velocity.x, 0, velocity.z).move_toward(want, (ACCEL if is_on_floor() else AIR_ACCEL) * delta)
 	velocity = Vector3(flat.x, velocity.y - GRAVITY * delta, flat.z)
 	move_and_slide()
 
-	# Gun kick, walking sway and the reload dip.
+	# Gun kick, walking sway, melee swings and the reload dip.
 	recoil = move_toward(recoil, 0, delta * 8)
+	swing = move_toward(swing, 0, delta * 3)
 	if is_on_floor():
 		bob += flat.length() * delta * 1.4
-	var dip := sin(clampf(reloading / RELOAD, 0, 1) * PI)
-	gun.position = GUN_POS + Vector3(sin(bob) * 0.008, absf(cos(bob)) * 0.008 - dip * 0.15, recoil * 0.05)
-	gun.rotation.x = recoil * 0.06 - dip * 0.7
-	flash.visible = cooldown > FIRE_DELAY - 0.04
-	flash_mesh.visible = flash.visible
+	var dip := sin(clampf(reloading / reload_time, 0, 1) * PI)
+	var arc := sin(swing * PI)
+	gun.position = GUN_POS + Vector3(sin(bob) * 0.008 - arc * 0.25, absf(cos(bob)) * 0.008 - dip * 0.15, recoil * 0.05 - arc * 0.15)
+	gun.rotation = Vector3(recoil * 0.06 - dip * 0.7, arc * 1.2, 0)
+	flash_mesh.visible = flash_time > 0
+
+# --- Carrying guns ---
+
+func weapon() -> Dictionary:
+	return guns[slot]
+
+# The gun of this kind you carry, or an empty dictionary.
+func owned(id: String) -> Dictionary:
+	for g in guns:
+		if g.id == id:
+			return g
+	return {}
+
+func is_full(g: Dictionary) -> bool:
+	return g.ammo >= g.stats.mag and g.reserve >= g.stats.reserve
+
+func fill(g: Dictionary) -> void:
+	g.ammo = g.stats.mag
+	g.reserve = g.stats.reserve
+
+# Goes in an empty slot, or replaces the gun in your hands.
+func take(id: String) -> void:
+	if guns.size() < SLOTS:
+		guns.append(Guns.make(id))
+		equip(guns.size() - 1)
+	else:
+		guns[slot] = Guns.make(id)
+		equip(slot)
+
+func upgrade() -> void:
+	guns[slot] = Guns.make(weapon().id, weapon().level + 1)
+	equip(slot)
+
+func equip(to: int) -> void:
+	if to >= guns.size():
+		return
+	slot = to
+	reloading = 0
+	heat = 0
+	held_for = 0
+	cooldown = 0.25
+	draw_gun()
+
+func draw_gun() -> void:
+	for old in gun.get_children():
+		if old != flash_mesh:
+			old.queue_free()
+	var g := weapon()
+	gun.add_child(Guns.model(g.id, g.level))
+	if g.stats.has("dual"):
+		var other := Guns.model(g.id, g.level)
+		other.position.x = -2 * GUN_POS.x / gun.scale.x
+		gun.add_child(other)
+	flash_mesh.position = Vector3(0, 0.02, g.stats.muzzle)
+	flash.light_color = Color(g.stats.glow).lerp(Color("ffc060"), 0.5)
+
+func add_perk(id: String) -> void:
+	perks.append(id)
+	if id == "skull":
+		max_health = BASE_HEALTH + 75
+		health = max_health
+
+# --- Shooting ---
 
 func update_gun(delta: float) -> void:
 	cooldown -= delta
+	click -= delta
+	if Input.is_action_just_pressed("shoot"):
+		click = CLICK
+	if Input.is_action_just_pressed("swap"):
+		equip((slot + 1) % guns.size())
+	for i in SLOTS:
+		if Input.is_action_just_pressed("slot%d" % (i + 1)) and i != slot:
+			equip(i)
+	var g := weapon()
+	var s: Dictionary = g.stats
 	if reloading > 0:
 		reloading -= delta
+		held_for = 0
 		if reloading <= 0:
-			ammo = MAG
+			heat = 0
+			var moved := mini(s.mag - g.ammo, g.reserve)
+			g.ammo += moved
+			g.reserve -= moved
 		return
-	if ammo < MAG and (Input.is_action_just_pressed("reload") or ammo == 0):
-		reloading = RELOAD
+	var trigger := Input.is_action_pressed("shoot")
+	held_for = held_for + delta if trigger else 0.0
+	if not trigger:
+		heat = maxf(heat - delta * 0.4, 0)
+	if g.ammo < s.mag and g.reserve > 0 and (Input.is_action_just_pressed("reload") or g.ammo == 0):
+		reload_time = s.reload * (0.5 if "hands" in perks else 1.0)
+		reloading = reload_time
 		arena.play("reload")
-	elif Input.is_action_pressed("shoot") and cooldown <= 0:
-		shoot()
-
-func shoot() -> void:
-	cooldown = FIRE_DELAY
-	ammo -= 1
-	recoil = 1.0
-	arena.play("shoot")
-	var from := camera.global_position
-	var to := from - camera.global_basis.z * 100
-	var hit: Dictionary = arena.ray(from, to, Arena.WORLD | Arena.ENEMY)
-	if hit:
-		to = hit.position
-		if hit.collider.has_method("hurt"):
-			var head: bool = hit.collider.is_head(hit.position)
-			hit.collider.hurt(int(DAMAGE * (HEADSHOT if head else 1.0)))
-			arena.hud.hit_marker(head)
-			arena.play("headshot" if head else "hit")
+	elif cooldown <= 0 and (click > 0 or trigger and s.has("auto")):
+		click = 0
+		if g.ammo == 0 and s.get("mode") != "swing":
+			cooldown = BASH.delay
+			swing_at(BASH.damage, BASH.reach)
+			arena.play("swing")
 		else:
-			arena.burst(to, Color("ffc060"), 5)
-	arena.tracer(flash_mesh.global_position, to)
+			shoot(g)
+
+func shoot(g: Dictionary) -> void:
+	var s: Dictionary = g.stats
+	var mode: String = s.get("mode", "bullet")
+	if mode == "well":
+		caught = caught.filter(func(e) -> bool: return is_instance_valid(e) and e.health > 0 and e.held > 0)
+	var flinging := mode == "well" and not caught.is_empty()
+	cooldown = s.delay * (lerpf(1.0, 0.4, minf(held_for / 2.5, 1)) if s.has("ramp") else 1.0)
+	arena.play("gun_" + g.id, null, [1.0, 1.25, 0.8][g.level])
+	if mode == "swing":
+		for i in swing_at(s.damage, s.reach):
+			health = mini(health + s.heal, max_health)
+		return
+	recoil = 1.0
+	flash_time = 0.04
+	if not flinging:
+		g.ammo -= 1
+	if s.has("heat"):
+		heat += s.heat
+		if heat >= 1:
+			reload_time = OVERHEAT
+			reloading = OVERHEAT
+			arena.play("deny")
+	match mode:
+		"bullet": bullets(s)
+		"frost": beam(s)
+		"arc": lightning(s)
+		"well":
+			if flinging:
+				fling(s)
+			else:
+				grab(s)
+
+# Everything along a line of fire: zombies it goes through, then where it stops.
+func trace(dir: Vector3, pierce: int) -> Dictionary:
+	var from := camera.global_position
+	var found := {hits = [], end = from + dir * 100, wall = false}
+	var skip: Array[RID] = []
+	while true:
+		var hit: Dictionary = arena.ray(from, from + dir * 100, Arena.WORLD | Arena.ENEMY, skip)
+		if not hit:
+			return found
+		found.end = hit.position
+		if not hit.collider.has_method("hurt"):
+			found.wall = true
+			return found
+		found.hits.append(hit)
+		if found.hits.size() > pierce:
+			return found
+		skip.append(hit.rid)
+	return found
+
+func bullets(s: Dictionary) -> void:
+	var color := Color(s.glow).lerp(Color("ffe08a"), 0.5)
+	var struck := {} # zombie: how many pellets
+	var headshot := false
+	for i: int in s.get("pellets", 1):
+		var off: float = s.get("spread", 0.0)
+		var dir := (-camera.global_basis.z + camera.global_basis.x * randf_range(-off, off) + camera.global_basis.y * randf_range(-off, off)).normalized()
+		var shot := trace(dir, s.get("pierce", 0))
+		for hit: Dictionary in shot.hits:
+			var e = hit.collider
+			var head: bool = e.is_head(hit.position)
+			headshot = headshot or head
+			struck[e] = struck.get(e, 0) + 1
+			var was_alive: bool = e.health > 0
+			e.hurt(int(s.damage * (HEADSHOT if head else 1.0)), head)
+			if s.has("pop") and head and was_alive and e.health <= 0:
+				arena.blast(hit.position, s.pop, int(s.damage * 0.75))
+			if s.has("nail"):
+				e.nail(dir, s.get("fuse", 0.0), s.damage)
+			if s.has("ricochet"):
+				ricochet(e, s, color)
+		if shot.wall:
+			arena.burst(shot.end, Color("ffc060"), 5)
+		if s.has("blast"):
+			arena.blast(shot.end, s.blast, s.damage)
+		if i < 4: # enough to see the spread
+			arena.tracer(flash_mesh.global_position, shot.end, color)
+	if struck:
+		arena.hud.hit_marker(headshot)
+		arena.play("headshot" if headshot else "hit")
+	if s.has("knock"):
+		var push := -camera.global_basis.z
+		for e in struck.keys():
+			for other in (arena.near(e.position, s.shove) if s.has("shove") else [e]):
+				other.launch(push, s.knock * clampf(struck.get(other, 4) / 5.0, 0.3, 1.0) * clampf(1.6 - other.position.distance_to(position) / 12, 0.2, 1))
+
+func ricochet(from, s: Dictionary, color: Color) -> void:
+	var at = from
+	var done := [from]
+	for i: int in s.ricochet:
+		at = nearest(at.position, 8, done)
+		if not at:
+			return
+		arena.tracer(done[-1].position + Vector3.UP * 1.2, at.position + Vector3.UP * 1.2, color)
+		at.hurt(s.damage)
+		done.append(at)
+
+func nearest(to: Vector3, reach: float, skip: Array):
+	var best = null
+	for e in arena.near(to, reach):
+		if e not in skip and (best == null or e.position.distance_to(to) < best.position.distance_to(to)):
+			if arena.ray(to + Vector3.UP * 1.3, e.position + Vector3.UP * 1.3, Arena.WORLD).is_empty():
+				best = e
+	return best
+
+func lightning(s: Dictionary) -> void:
+	var shot := trace(-camera.global_basis.z, 0)
+	var from := flash_mesh.global_position
+	var done := []
+	# Doesn't have to be a clean hit.
+	var at = shot.hits[0].collider if shot.hits else nearest(shot.end - Vector3.UP * 1.0, 4, done)
+	if not at:
+		arena.tracer(from, shot.end, Color(s.glow))
+	while at and done.size() < s.chain:
+		var to: Vector3 = at.position + Vector3.UP * 1.2
+		arena.tracer(from, to, Color(s.glow), 0.07, 0.15)
+		at.slow = 1.0
+		at.hurt(s.damage)
+		done.append(at)
+		from = to
+		at = nearest(at.position, 7, done)
+	if done:
+		arena.hud.hit_marker(false)
+
+func beam(s: Dictionary) -> void:
+	var shot := trace(-camera.global_basis.z, s.pierce)
+	for hit: Dictionary in shot.hits:
+		if hit.collider.frozen > 0 and held_for < 0.1: # let go and click again to shatter it
+			hit.collider.hurt(1)
+			continue
+		hit.collider.chill(s.chill, s.damage, s.shatter)
+	arena.tracer(flash_mesh.global_position, shot.end, Color(s.glow), 0.04)
+	arena.burst(shot.end, Color(s.glow), 4)
+
+func grab(s: Dictionary) -> void:
+	var from := camera.global_position
+	var shot := trace(-camera.global_basis.z, 0)
+	var at: Vector3 = from + (shot.end - from).limit_length(22)
+	at.y = position.y + 2.2
+	caught = arena.near(at, s.radius)
+	for e in caught:
+		e.grab(at)
+	arena.burst(at, Color(s.glow), 40)
+
+func fling(s: Dictionary) -> void:
+	for e in caught:
+		e.held = 0
+		e.impact = s.damage
+		e.launch(-camera.global_basis.z, 30)
+	caught = []
+	arena.play("boom")
+
+# Hits everything in front of you. Returns how many died.
+func swing_at(damage: int, reach: float) -> int:
+	swing = 1.0
+	var kills := 0
+	var ahead := -basis.z
+	for e in arena.near(position, reach):
+		var to: Vector3 = e.position - position
+		if Vector3(to.x, 0, to.z).normalized().dot(ahead) > 0.3 or to.length() < 1:
+			e.hurt(damage)
+			arena.hud.hit_marker(false)
+			kills += int(e.health <= 0)
+	return kills
 
 func hurt(damage: int, from: Vector3) -> void:
 	if arena.over or safe > 0:
@@ -149,6 +391,16 @@ func hurt(damage: int, from: Vector3) -> void:
 	var side := to_local(from)
 	arena.hud.hurt_flash(atan2(side.x, -side.z))
 	arena.play("hurt")
-	if health == 0:
-		arena.game_over()
-		create_tween().tween_property(camera, "position:y", 0.3, 0.5)
+	if health > 0:
+		return
+	if "wind" in perks:
+		perks.erase("wind")
+		health = max_health / 2
+		safe = 3
+		for e in arena.near(position, 7):
+			e.launch(e.position - position, 14)
+		arena.play("boom")
+		arena.hud.announce("SECOND WIND")
+		return
+	arena.game_over()
+	create_tween().tween_property(camera, "position:y", 0.3, 0.5)

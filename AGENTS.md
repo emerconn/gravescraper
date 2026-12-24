@@ -8,6 +8,7 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 - **Work lands on `main`.** No long-lived branches or PRs. Every push to `main` publishes the live game, so run `./test.sh` first.
 - **Keep web threads on** (`variant/thread_support=true`). The game is expected to get heavier. Fix hosting problems another way.
 - **Stay on WebGL 2** (Compatibility renderer). Official Godot 4.8 has no WebGPU export; as of December 2026 only experimental forks do.
+- **No backwards compatibility.** This is a brand new game. Break shared seeds, saves and old layouts freely, and never design around keeping them.
 - Keep it small: everything is built in code, with no art, sound files or addons.
 - Godot's version is set only in `Dockerfile`. The publish workflow caches Godot from that image and runs it without Docker (`GODOT=` in `build.sh`).
 - Pin GitHub Actions to their latest release.
@@ -16,7 +17,7 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 ## Build and test
 
 - `./build.sh`, then `./test.sh`. The web test uses whatever is in `build/`, so a stale build gives stale results.
-- `test.sh` runs these at once: `test/test_fps.gd` as `rules`, `bot` (clears and climbs three floors) and `floors` (2,400 generated floors), plus `test/test_web.mjs` (menu smoke test in headless Chrome).
+- `test.sh` runs these at once: `test/test_fps.gd` as `rules`, `guns` (every gun at every level, shops, power-ups, the boss), `bot` (clears and climbs three floors) and `floors` (2,400 generated floors), plus `test/test_web.mjs` (menu smoke test in headless Chrome).
 - One suite: `docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_fps.gd -- rules`
 - "ObjectDB instances were leaked at exit" warnings are normal in these runs. A script `ERROR` is not.
 - Zombies are random even though the floors are seeded, so one bot pass proves little. After changing combat or movement, run the bot several times.
@@ -29,7 +30,9 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 | `game/floors.gd` | Generates each floor's map from tower seed + floor number. Themes and chunks live here. |
 | `game/enemy.gd` | Zombies. `KINDS` has health, speed and points. |
 | `game/orb.gd` | Spitter acid. |
-| `game/player.gd` | Movement, gun, health, key bindings. |
+| `game/player.gd` | Movement, health, perks, carrying and firing guns, key bindings. |
+| `game/guns.gd` | Table of every gun: numbers, specials, looks, sound, Pack-a-Punch changes. Add guns here. |
+| `game/shop.gd` | Wall guns, perks, mystery box, Pack-a-Punch, and their prices. |
 | `game/hud.gd` | HUD, menu, sensitivity slider. |
 | `game/sfx.gd` | Generates every sound. |
 | `web/isolate.js` | Service worker for the live site, see below. |
@@ -39,10 +42,13 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 - **Floor loop:** `start_wave` → zombies die → `floor_cleared` builds `next` overhead and grows the stairs → `reached_next` → `enter_next` starts the next wave while `seal_hole` raises the steps into the hole and then frees the old floor. `next` is only set while climbing.
 - **Maps** are 18x16 text grids of 2 m cells. Floor `n` sits at `(n - 1) * FLOOR_H`. Stairs alternate between the two `STAIRS` areas; those and the cells around them must stay clear on every floor, because one floor's stairs are the next floor's hole.
 - **Pathfinding** uses one grid, for the current floor only (`use_map`). Anything solid that isn't in the map is invisible to it, so zombies will walk into it.
-- **Seeds:** in `floors.gd` use only the passed-in `rng`, never `randf()`, `pick_random()` or `shuffle()`. Any change to generation changes every tower people have shared.
+- **Seeds:** in `floors.gd` use only the passed-in `rng`, never `randf()`, `pick_random()` or `shuffle()`.
 - **Collision layers:** `FENCE` is an invisible wall that keeps everyone on the tower but lets bullets through.
 - **One stuck zombie blocks the next floor forever.** That is why a zombie that hasn't seen the player for `LOST` seconds comes back out of a grave. Keep that.
-- **Difficulty** is in `start_wave` (count), `spawn_enemy` (mix), `KINDS` (stats) and `floors.gd` (graves, pickups). No person had tuned it as of December 2026.
+- **Zombie states** in `enemy.gd`: rising, frozen, held, pinned, thrown. A thrown zombie ignores `FENCE`, so it can leave the roof. Bosses can't be thrown, held or frozen.
+- **Money:** `earn` adds to both `cash` (spent) and `score` (kept). Clearing a floor also gives back half of each gun's spare ammo, because later floors may not sell that gun.
+- **Every fifth floor** (`BOSS_EVERY`) has a boss and Pack-a-Punch. Guns can be Pack-a-Punched twice (`MAX_LEVEL`).
+- **Difficulty** is in `start_wave` (count), `spawn_enemy` (mix), `KINDS` and `toughness` (stats) and `floors.gd` (graves, pickups). No person had tuned it as of December 2026.
 
 ## Hosting
 

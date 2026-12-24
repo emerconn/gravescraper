@@ -6,6 +6,8 @@ const Enemy := preload("res://game/enemy.gd")
 const Hud := preload("res://game/hud.gd")
 const Sfx := preload("res://game/sfx.gd")
 const Floors := preload("res://game/floors.gd")
+const Shop := preload("res://game/shop.gd")
+const Guns := preload("res://game/guns.gd")
 
 const COLS := 18
 const ROWS := 16
@@ -24,6 +26,17 @@ const STEP_H := 0.12
 const BUILD_TIME := 1.4 # for the next floor to drop in
 const SEAL_TIME := 1.8 # for the stairs to rise and close the hole behind you
 const HEAL := 35
+const BOSS_EVERY := 5 # floors. Pack-a-Punch comes with them.
+const CROWD := 24 # most zombies at once
+const DROP_CHANCE := 0.06
+const DROP_LIFE := 20.0
+const POWER_TIME := 20.0
+const DROPS := {
+	insta = {name = "INSTA-KILL", color = "ff4a4a"},
+	double = {name = "DOUBLE POINTS", color = "ffd84a"},
+	ammo = {name = "MAX AMMO", color = "5dff8f"},
+	nuke = {name = "KABOOM", color = "ff9a40"},
+}
 
 # Physics layers
 const WORLD := 1
@@ -45,7 +58,13 @@ var next: Node3D # the floor above, only once this one is cleared
 var steps: Array[MeshInstance3D] = [] # of the stairs up to it, bottom first
 var sounds := Sfx.make_all()
 var wave := 0
-var score := 0
+var score := 0 # only goes up
+var cash := 0 # the same points, to spend
+var insta := 0.0 # seconds left of these power-ups
+var double := 0.0
+var boss: Enemy
+var boss_due := false
+var shop: Shop # the one you're standing at
 var to_spawn := 0
 var alive := 0
 var timer := 2.0 # until the next spawn or wave
@@ -185,7 +204,32 @@ func build_floor(floor_number: int) -> Node3D:
 							stain.add_to_group("over_hole")
 						root.add_child(stain)
 			x += 1
+	add_shops(root, floor_number)
 	return root
+
+# Along the north and south edges, where they can't block a path.
+func add_shops(root: Node3D, floor_number: int) -> void:
+	if floor_number < 2:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%d/%d/shops" % [tower_seed, floor_number])
+	var perks := Shop.PERKS.keys()
+	var stock := [["gun", Guns.for_floor(floor_number, rng)], ["box", ""], ["perk", perks[(tower_seed + floor_number) % perks.size()]]]
+	if floor_number % BOSS_EVERY == 0:
+		stock.append(["pap", ""])
+	var spots := []
+	for x: int in [5, 7, 10, 12]:
+		spots.append([Vector3((x + 0.5) * CELL, 0, CELL + 0.25), 0.0])
+		spots.append([Vector3((x + 0.5) * CELL, 0, (ROWS - 1) * CELL - 0.25), PI])
+	for s: Array in stock:
+		var spot: Array = spots.pop_at(rng.randi_range(0, spots.size() - 1))
+		var it := Shop.new()
+		it.arena = self
+		it.kind = s[0]
+		it.item = s[1]
+		it.position = spot[0]
+		it.rotation.y = spot[1]
+		root.add_child(it)
 
 func ground_of(floor_number: int) -> Material:
 	return grounds[Floors.theme(tower_seed, floor_number).name]
@@ -390,10 +434,19 @@ func _physics_process(delta: float) -> void:
 		return
 	for p in get_tree().get_nodes_in_group("pickups"):
 		p.rotate_y(delta * 2)
-		if player.health < player.MAX_HEALTH and p.global_position.distance_to(player.position + Vector3.UP * 0.8) < 1.3:
+		if player.health < player.max_health and p.global_position.distance_to(player.position + Vector3.UP * 0.8) < 1.3:
 			p.queue_free()
-			player.health = mini(player.health + HEAL, player.MAX_HEALTH)
+			player.health = mini(player.health + HEAL, player.max_health)
 			play("heal")
+	insta -= delta
+	double -= delta
+	update_drops(delta)
+	shop = null
+	for s: Shop in get_tree().get_nodes_in_group("shops"):
+		if s.global_position.distance_to(player.position) < Shop.REACH:
+			shop = s
+	if shop and Input.is_action_just_pressed("use"):
+		shop.use()
 	if next:
 		if reached_next():
 			enter_next()
@@ -402,6 +455,8 @@ func _physics_process(delta: float) -> void:
 	if timer > 0:
 		return
 	if to_spawn > 0:
+		if alive >= CROWD:
+			return
 		spawn_enemy()
 		to_spawn -= 1
 		timer = 0.6
@@ -412,8 +467,9 @@ func start_wave() -> void:
 	wave += 1
 	to_spawn = 4 + wave * 3
 	timer = 1.5
-	hud.announce("FLOOR %d\n%s" % [wave, Floors.theme(tower_seed, wave).name])
-	play("wave")
+	boss_due = wave % BOSS_EVERY == 0
+	hud.announce("FLOOR %d\n%s" % [wave, "THE GRAVEKEEPER" if boss_due else Floors.theme(tower_seed, wave).name])
+	play("roar" if boss_due else "wave")
 
 func floor_cleared() -> void:
 	next = build_floor(wave + 1)
@@ -421,7 +477,11 @@ func floor_cleared() -> void:
 	next.position.y += 30
 	next.create_tween().tween_property(next, "position:y", rest, BUILD_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	build_stairs()
-	hud.announce("FLOOR CLEARED\nClimb the stairs")
+	var bonus := 200 + wave * 50
+	earn(bonus)
+	for g in player.guns: # later floors may not sell this gun
+		g.reserve = mini(g.reserve + g.stats.reserve / 2, g.stats.reserve)
+	hud.announce("FLOOR CLEARED +%d\nClimb the stairs" % bonus)
 	play("rumble")
 
 func reached_next() -> bool:
@@ -469,7 +529,11 @@ func spawn_enemy() -> void:
 	# Nastier mixes higher up, but always some walkers.
 	var spitters := minf(0.1 + wave * 0.03, 0.35) if wave > 2 else 0.0
 	var runners := minf(0.2 + wave * 0.03, 0.45) if wave > 1 else 0.0
-	if roll < spitters:
+	if boss_due:
+		e.kind = "boss"
+		boss_due = false
+		boss = e
+	elif roll < spitters:
 		e.kind = "spitter"
 	elif roll < spitters + runners:
 		e.kind = "runner"
@@ -477,12 +541,66 @@ func spawn_enemy() -> void:
 	game.add_child(e)
 	alive += 1
 
-func enemy_died(points: int) -> void:
-	alive -= 1
+func earn(points: int) -> void:
+	if double > 0:
+		points *= 2
+	cash += points
 	score += points
 	best = maxi(best, score)
+
+func enemy_died(e: Enemy) -> void:
+	alive -= 1
+	earn(Enemy.KINDS[e.kind].points)
+	if e.position.y > e.ground - 1 and (e.kind == "boss" or randf() < DROP_CHANCE):
+		add_drop("ammo" if e.kind == "boss" else DROPS.keys().pick_random(), e.position)
 	if alive == 0 and to_spawn == 0 and not over:
 		floor_cleared()
+
+# --- Power-ups ---
+
+func add_drop(kind: String, at: Vector3) -> void:
+	var d := Node3D.new()
+	d.position = at + Vector3.UP
+	d.set_meta("kind", kind)
+	d.set_meta("life", DROP_LIFE)
+	d.add_child(mesh_box(Vector3.ONE * 0.45, glow(Color(DROPS[kind].color), 2.5)))
+	var sign := Label3D.new()
+	sign.text = DROPS[kind].name
+	sign.modulate = Color(DROPS[kind].color)
+	sign.font_size = 48
+	sign.outline_size = 10
+	sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sign.position.y = 0.6
+	d.add_child(sign)
+	d.add_to_group("drops")
+	game.add_child(d)
+
+func update_drops(delta: float) -> void:
+	for d in get_tree().get_nodes_in_group("drops"):
+		var life: float = d.get_meta("life") - delta
+		d.set_meta("life", life)
+		d.get_child(0).rotation += Vector3(delta, delta * 2, 0)
+		d.visible = life > 5 or fmod(life, 0.4) > 0.15 # blinks before it goes
+		if life <= 0:
+			d.queue_free()
+		elif d.position.distance_to(player.position + Vector3.UP) < 1.6:
+			d.remove_from_group("drops")
+			d.queue_free()
+			power_up(d.get_meta("kind"))
+
+func power_up(kind: String) -> void:
+	hud.announce(DROPS[kind].name)
+	play("wonder")
+	match kind:
+		"insta": insta = POWER_TIME
+		"double": double = POWER_TIME
+		"ammo":
+			for g in player.guns:
+				player.fill(g)
+		"nuke":
+			play("boom")
+			for e: Enemy in get_tree().get_nodes_in_group("enemies"):
+				e.hurt(e.max_health / 3 if e.kind == "boss" else e.health)
 
 func game_over() -> void:
 	over = true
@@ -491,14 +609,26 @@ func game_over() -> void:
 func path(from: Vector3, to: Vector3) -> Array[Vector2i]:
 	return grid.get_id_path(cell_of(from), cell_of(to), true)
 
-func ray(from: Vector3, to: Vector3, mask: int) -> Dictionary:
-	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, mask))
+func ray(from: Vector3, to: Vector3, mask: int, skip: Array[RID] = []) -> Dictionary:
+	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, mask, skip))
+
+func near(at: Vector3, reach: float) -> Array:
+	return get_tree().get_nodes_in_group("enemies").filter(func(e: Enemy) -> bool: return e.position.distance_to(at) < reach)
+
+# Only hurts zombies.
+func blast(at: Vector3, reach: float, damage: int, loud := true) -> void:
+	for e: Enemy in near(at + Vector3.DOWN * 0.9, reach):
+		e.hurt(damage)
+	burst(at, Color("ff9a40"), 25)
+	if loud:
+		play("boom", at)
 
 # --- Effects ---
 
-func play(sound: String, at = null) -> void:
+func play(sound: String, at = null, pitch := 1.0) -> void:
 	var out: Node = AudioStreamPlayer.new() if at == null else AudioStreamPlayer3D.new()
 	out.stream = sounds[sound]
+	out.pitch_scale = pitch
 	game.add_child(out)
 	if at != null:
 		out.position = at
@@ -523,11 +653,11 @@ func burst(at: Vector3, color: Color, amount: int) -> void:
 	p.finished.connect(p.queue_free)
 	p.emitting = true
 
-func tracer(from: Vector3, to: Vector3) -> void:
+func tracer(from: Vector3, to: Vector3, color := Color("ffe08a"), width := 0.02, time := 0.05) -> void:
 	if from.distance_to(to) < 0.5:
 		return
-	var m := mesh_box(Vector3(0.02, 0.02, from.distance_to(to)), glow(Color("ffe08a"), 3))
+	var m := mesh_box(Vector3(width, width, from.distance_to(to)), glow(color, 3))
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	game.add_child(m)
 	m.look_at_from_position((from + to) / 2, to, Vector3.UP if absf((to - from).normalized().y) < 0.99 else Vector3.RIGHT)
-	m.create_tween().tween_callback(m.queue_free).set_delay(0.05)
+	m.create_tween().tween_callback(m.queue_free).set_delay(time)

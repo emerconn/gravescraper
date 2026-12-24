@@ -1,7 +1,6 @@
 extends RefCounted
 # Generates floor layouts. The same tower seed and floor number always give the same map.
 # '#' wall  'c' crate (jumpable cover)  'P' player  'S' grave zombies rise from  'H' health pickup
-# Changing anything here changes what every existing seed builds.
 
 const Arena := preload("res://game/arena.gd")
 const CHUNK := 4
