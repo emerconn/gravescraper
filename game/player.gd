@@ -994,7 +994,7 @@ func wade() -> void:
 		return
 	if "boots" in perks and dash > 0.8:
 		for e in arena.near(position - basis.z * 0.7, 1.3):
-			if e.rising <= 0 and not e.thrown and e.kind != "boss":
+			if e.rising <= 0 and not e.thrown and not e.boss:
 				e.hurt(40)
 				e.launch(-basis.z, 15)
 				stamina -= 0.08

@@ -460,6 +460,60 @@ func arrows(a, p) -> void:
 	p.equip(0)
 	stand_at(a, p, Vector3(18, 0, 3))
 
+func hurler(a, p) -> void:
+	for moves in [false, true]:
+		stand_at(a, p, Vector3(18, 0, 3))
+		var h = dummy(a, Vector3(18, 0, 12), "hurler")
+		var w = dummy(a, Vector3(20.5, 0, 12))
+		h.speed = 1.6
+		h.charge = 0.0
+		var waited := 0
+		while h.hoisting < 0 and waited < 300:
+			waited += 1
+			await physics_frame
+		check(h.prey == w, "it goes for the nearest zombie (%.1f s)" % (waited / 60.0))
+		await frames(70)
+		check(w.parts.size() > 0 and w.parts[0].position.y > 2.6, "and lifts it over its head (%.1f m)" % (w.parts[0].position.y if w.parts else 0.0))
+		while h.hoisting >= 0 and h.hoisting < h.THROW:
+			await physics_frame
+		if moves:
+			p.position.x += 3
+		var worst := 100
+		for i in 70:
+			await physics_frame
+			worst = mini(worst, p.health)
+		check(worst == 100 if moves else worst < 80, "you can get out of the way" if moves else "and it hits you if you stay (%d health)" % worst)
+		await frames(120)
+		check(w.health > 0 and w.parts.is_empty() and w.is_in_group("enemies"), "the thrown one gets up again")
+	stand_at(a, p, Vector3(18, 0, 3))
+	var h = dummy(a, Vector3(18, 0, 12), "hurler")
+	var living: int = a.alive
+	h.charge = 0.0
+	while h.hoisting < 0.5:
+		await physics_frame
+	check(a.alive == living + 1 and h.prey.points == 20, "with nobody near, it pulls one out of the floor")
+	var held = h.prey
+	held.hurt(100000)
+	await frames(3)
+	check(h.hoisting < 0 and h.reeling > 0 and h.charge > 3, "shoot that, and it drops it and staggers")
+	h.prey = null
+	h.charge = 0.0
+	h.reeling = 0.0
+	while h.hoisting < 0.5:
+		await physics_frame
+	held = h.prey
+	h.hurt(10000000)
+	await frames(3)
+	check(held.held <= 0, "and it lets go when it dies")
+	for n in [5, 10, 15, 20]:
+		clear(a)
+		a.wave = n
+		a.boss_due = true
+		a.spawn_enemy()
+		check(a.boss.kind == ("boss" if n % 10 else "hurler") and a.boss.boss, "floor %d has the %s" % [n, a.boss.kind])
+	a.wave = 1
+	stand_at(a, p, Vector3(18, 0, 3))
+
 func parasite(a, p) -> void:
 	var parasites := func() -> Array: return get_nodes_in_group("enemies").filter(func(e): return e.kind == "leech")
 	clear(a)
@@ -1171,6 +1225,7 @@ func guns() -> void:
 	await brute(a, p)
 	await rites(a, p)
 	await arrows(a, p)
+	await hurler(a, p)
 
 	# Spitters show what they're doing
 	clear(a)

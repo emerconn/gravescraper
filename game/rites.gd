@@ -12,8 +12,6 @@ const RITES := { # full: seconds until it's complete. first and again: seconds b
 const FAR := 18.0 # how far away bodies can be
 const FLOAT := 0.32
 
-static var props := {} # made once
-
 var rite: Dictionary
 var glow_of: StandardMaterial3D
 var circle: MeshInstance3D # on the floor
@@ -35,7 +33,7 @@ func _ready() -> void:
 	add_to_group(kind + "s")
 	dress()
 	glow_of = Arena.glow(Color(rite.color), 1.1) # brighter and it only looks white
-	circle = prop("circle" + kind, ring())
+	circle = Bodies.prop("circle" + kind, ring())
 	beam = Arena.mesh_box(Vector3(0.12, 60, 0.12), glow_of, Vector3(0, 32, 0))
 	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	threads.multimesh = MultiMesh.new()
@@ -244,21 +242,6 @@ func cast_pose() -> void:
 
 # --- What it looks like ---
 
-# Boxes: [colour or material, size, middle, turn]
-static func prop(name: String, boxes: Array) -> MeshInstance3D:
-	if name not in props:
-		var root := Node3D.new()
-		for b: Array in boxes:
-			var part := Arena.mesh_box(b[1], b[0] if b[0] is Material else Arena.matte(Color(b[0])), b[2])
-			if b.size() > 3:
-				part.rotation = b[3]
-			root.add_child(part)
-		props[name] = Arena.merge(root).mesh
-		root.free()
-	var m := MeshInstance3D.new()
-	m.mesh = props[name]
-	return m
-
 # A circle of runes with a star in it.
 func ring() -> Array:
 	var all := []
@@ -286,19 +269,19 @@ func dress() -> void:
 		var a := k * TAU / 10
 		var long := 0.56 + 0.12 * (k * 7 % 5) / 5.0
 		skirt.append([cloth if k % 2 else dark, Vector3(0.17, long, 0.03), Vector3(cos(a) * 0.23, -long / 2 + 0.05, sin(a) * 0.17), Vector3(0, PI / 2 - a, 0)])
-	pieces[HIPS].mesh.add_child(prop("skirt" + kind, skirt))
+	pieces[HIPS].mesh.add_child(Bodies.prop("skirt" + kind, skirt))
 	if kind == "summoner": # a stag's skull for a face
 		var skull := [[BONE, Vector3(0.17, 0.13, 0.2), Vector3(0, -0.07, -0.27)], [BONE, Vector3(0.12, 0.09, 0.1), Vector3(0, -0.09, -0.4)], [BONE, Vector3(0.36, 0.08, 0.1), Vector3(0, 0.13, -0.19)],
 			[BONE, Vector3(0.3, 0.16, 0.24), Vector3(0, 0.19, -0.04)], ["1a070c", Vector3(0.03, 0.03, 0.02), Vector3(-0.03, -0.08, -0.45)], ["1a070c", Vector3(0.03, 0.03, 0.02), Vector3(0.03, -0.08, -0.45)]]
 		for side: float in [-1, 1]:
 			for b: Array in [[0.3, 0.16, 0.36, 0.6], [0.34, 0.3, 0.6, 0.15], [0.2, 0.2, 0.52, -0.5], [0.22, 0.42, 0.66, 0.9], [0.18, 0.27, 0.82, -0.35], [0.15, 0.38, 0.5, 1.2]]: # long, out, up, slant
 				skull.append([BONE, Vector3(0.035, b[0], 0.035), Vector3(side * b[1], b[2], 0.02), Vector3(0.12, 0, -side * b[3])])
-		pieces[1].mesh.add_child(prop("stag", skull))
-		pieces[0].mesh.add_child(prop("mantle", [[dark, Vector3(0.64, 0.12, 0.4), Vector3(0, 0.22, 0.01)], [cloth, Vector3(0.5, 0.75, 0.05), Vector3(0, -0.14, 0.18)], [BONE, Vector3(0.05, 0.1, 0.03), Vector3(-0.1, 0.13, -0.19)], [BONE, Vector3(0.05, 0.12, 0.03), Vector3(0, 0.11, -0.19)], [BONE, Vector3(0.05, 0.1, 0.03), Vector3(0.1, 0.13, -0.19)]]))
+		pieces[1].mesh.add_child(Bodies.prop("stag", skull))
+		pieces[0].mesh.add_child(Bodies.prop("mantle", [[dark, Vector3(0.64, 0.12, 0.4), Vector3(0, 0.22, 0.01)], [cloth, Vector3(0.5, 0.75, 0.05), Vector3(0, -0.14, 0.18)], [BONE, Vector3(0.05, 0.1, 0.03), Vector3(-0.1, 0.13, -0.19)], [BONE, Vector3(0.05, 0.12, 0.03), Vector3(0, 0.11, -0.19)], [BONE, Vector3(0.05, 0.1, 0.03), Vector3(0.1, 0.13, -0.19)]]))
 	else: # a hood, a cloak and a staff with a light in a ribcage
-		pieces[1].mesh.add_child(prop("hood", [[cloth, Vector3(0.48, 0.09, 0.46), Vector3(0, 0.235, 0.0)], [cloth, Vector3(0.48, 0.5, 0.08), Vector3(0, -0.01, 0.235)], [cloth, Vector3(0.05, 0.46, 0.44), Vector3(-0.225, 0.0, 0.01)], [cloth, Vector3(0.05, 0.46, 0.44), Vector3(0.225, 0.0, 0.01)],
+		pieces[1].mesh.add_child(Bodies.prop("hood", [[cloth, Vector3(0.48, 0.09, 0.46), Vector3(0, 0.235, 0.0)], [cloth, Vector3(0.48, 0.5, 0.08), Vector3(0, -0.01, 0.235)], [cloth, Vector3(0.05, 0.46, 0.44), Vector3(-0.225, 0.0, 0.01)], [cloth, Vector3(0.05, 0.46, 0.44), Vector3(0.225, 0.0, 0.01)],
 			[dark, Vector3(0.3, 0.1, 0.3), Vector3(0, 0.31, 0.07)], [dark, Vector3(0.15, 0.1, 0.2), Vector3(0, 0.36, 0.17), Vector3(-0.4, 0, 0)]]))
-		pieces[0].mesh.add_child(prop("cloak", [[cloth, Vector3(0.72, 0.13, 0.46), Vector3(0, 0.22, 0.02)], [dark, Vector3(0.7, 0.95, 0.05), Vector3(0, -0.24, 0.23), Vector3(-0.08, 0, 0)]]))
+		pieces[0].mesh.add_child(Bodies.prop("cloak", [[cloth, Vector3(0.72, 0.13, 0.46), Vector3(0, 0.22, 0.02)], [dark, Vector3(0.7, 0.95, 0.05), Vector3(0, -0.24, 0.23), Vector3(-0.08, 0, 0)]]))
 		var lit := Arena.glow(Color(RITES.necromancer.color), 3)
 		var staff := [["2a1d12", Vector3(0.04, 0.04, 1.55), Vector3(0, -0.17, -0.2)], [lit, Vector3(0.1, 0.1, 0.13), Vector3(0, -0.17, -1.06)]]
 		for side: float in [-1, 1]:
@@ -307,4 +290,4 @@ func dress() -> void:
 			staff.append([BONE, Vector3(0.09, 0.025, 0.025), Vector3(side * 0.05, -0.08, -0.98)])
 			staff.append([BONE, Vector3(0.09, 0.025, 0.025), Vector3(side * 0.05, -0.26, -0.98)])
 		staff.append([BONE, Vector3(0.05, 0.05, 0.16), Vector3(0, -0.17, -1.2)])
-		pieces[10].mesh.add_child(prop("staff", staff))
+		pieces[10].mesh.add_child(Bodies.prop("staff", staff))

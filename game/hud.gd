@@ -5,6 +5,7 @@ extends CanvasLayer
 const Console := preload("res://game/console.gd")
 const Shop := preload("res://game/shop.gd")
 const Guns := preload("res://game/guns.gd")
+const Floors := preload("res://game/floors.gd")
 const BESIDE := 240.0 # how wide the text beside the menu may be; the tests check that everything fits
 const SETTINGS := "user://settings.cfg"
 const BONE := Color("e9e0c9")
@@ -572,7 +573,7 @@ func paint_boss() -> void:
 	coffin(at, 540, 22, share, BLOOD)
 	for k in range(1, 8):
 		ink.draw_line(at + Vector2(k * 67.5, 0), at + Vector2(k * 67.5, 22), Color(0, 0, 0, 0.45), 2)
-	text(Vector2(ink.size.x / 2, 103), "THE GRAVEKEEPER", 24, BONE, 0)
+	text(Vector2(ink.size.x / 2, 103), Floors.theme(arena.tower_seed, arena.wave).boss, 24, BONE, 0)
 
 func coffin(at: Vector2, long: float, high: float, share: float, color: Color) -> void:
 	var points := PackedVector2Array([at + Vector2(0, high * 0.22)])

@@ -14,6 +14,7 @@ const Dressing := preload("res://game/dressing.gd")
 const City := preload("res://game/city.gd")
 const Bodies := preload("res://game/bodies.gd")
 const Orb := preload("res://game/orb.gd")
+const Hurler := preload("res://game/hurler.gd")
 const Leech := preload("res://game/leech.gd")
 const Rites := preload("res://game/rites.gd")
 const Vents := preload("res://game/vents.gd")
@@ -1121,7 +1122,7 @@ func pick_grave() -> Vector3:
 	return far.slice(0, 6).pick_random() + Vector3(randf_range(-0.12, 0.12), 0, randf_range(-0.2, 0.2))
 
 func make_enemy(kind: String) -> Enemy:
-	var e: Enemy = Rites.new() if kind in Rites.RITES else Enemy.new()
+	var e: Enemy = Rites.new() if kind in Rites.RITES else Hurler.new() if kind == "hurler" else Enemy.new()
 	e.arena = self
 	e.kind = kind
 	return e
@@ -1135,7 +1136,7 @@ func spawn_enemy(kind := "") -> void:
 		var runners := minf(0.2 + wave * 0.03, 0.45) if wave > 1 else 0.0
 		var hosts := minf(0.05 + wave * 0.01, 0.14) if wave > 3 else 0.0
 		if boss_due:
-			kind = "boss"
+			kind = Enemy.BOSSES[(wave / BOSS_EVERY - 1) % Enemy.BOSSES.size()]
 			boss_due = false
 		elif randf() < float(rare.size()) / maxi(to_spawn, 1): # spread over the whole floor, and none left out
 			kind = rare.pop_back()
@@ -1148,11 +1149,11 @@ func spawn_enemy(kind := "") -> void:
 		else:
 			kind = "walker"
 	var e := make_enemy(kind)
-	if kind == "boss":
+	if kind in Enemy.BOSSES:
 		boss = e
 	e.position = pick_grave()
 	game.add_child(e)
-	if not legs and kind != "boss" and kind not in RARE:
+	if not legs and not e.boss and kind not in RARE:
 		e.start_legless()
 	alive += 1
 
@@ -1179,9 +1180,9 @@ func enemy_died(e: Enemy) -> void:
 	if bodies.size() > BODIES and bodies[0].parts:
 		bodies[0].rot_away()
 	earn(e.points)
-	if e.position.y > e.ground - 1 and (e.kind == "boss" or drop_due and randf() < DROP_CHANCE):
+	if e.position.y > e.ground - 1 and (e.boss or drop_due and randf() < DROP_CHANCE):
 		drop_due = false
-		add_drop("ammo" if e.kind == "boss" else DROPS.keys().pick_random(), e.position)
+		add_drop("ammo" if e.boss else DROPS.keys().pick_random(), e.position)
 	if alive == 0 and to_spawn == 0 and not over:
 		floor_cleared()
 
@@ -1244,7 +1245,7 @@ func power_up(kind: String) -> void:
 			player.body.speed.y -= 1.5
 			city.flash = 1.0
 			for e: Enemy in get_tree().get_nodes_in_group("enemies"):
-				e.hurt(e.max_health / 3 if e.kind == "boss" else e.health)
+				e.hurt(e.max_health / 3 if e.boss else e.health)
 
 func game_over() -> void:
 	over = true
