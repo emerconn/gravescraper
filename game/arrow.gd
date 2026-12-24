@@ -72,6 +72,8 @@ func _physics_process(delta: float) -> void:
 			continue
 		done.append(hit.collider)
 		arena.player.arrow_hits(hit, gun, stats, dir)
+		if hit.collider.kind == "crow": # not enough of it to stop one
+			continue
 		if pierce <= 0:
 			stick(hit, dir)
 			return

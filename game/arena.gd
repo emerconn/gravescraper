@@ -16,6 +16,8 @@ const Bodies := preload("res://game/bodies.gd")
 const Orb := preload("res://game/orb.gd")
 const Hurler := preload("res://game/hurler.gd")
 const Leech := preload("res://game/leech.gd")
+const Crow := preload("res://game/crow.gd")
+const Flock := preload("res://game/flock.gd")
 const Bits := preload("res://game/bits.gd")
 const Rites := preload("res://game/rites.gd")
 const Vents := preload("res://game/vents.gd")
@@ -45,6 +47,7 @@ const GIBS := 45 # most loose body parts
 const GIB_TIME := 10.0
 const LEGLESS := 0.08 # zombies that crawl from the start
 const RARE := { # from this floor on there is one of these, and one more every so many floors
+	crow = {floor = 3, every = 4, most = 3}, # a flock of them, but not on boss floors
 	brute = {floor = 6, every = 3, most = 4},
 	summoner = {floor = 7, every = 5, most = 2},
 	necromancer = {floor = 8, every = 5, most = 2},
@@ -152,6 +155,7 @@ var moonlit: Material # what the moon is made of
 var later: Array[Array] = [] # heavy work that can wait a frame or two: [whose, function, what with]
 var stains: Array[Array] = [] # drops still in the air: [from, how far they go, power]
 var bits := Bits.new() # blood, sparks and the like
+var flock := Flock.new() # every crow
 var need_mouse := true # the test turns this off
 
 func _ready() -> void:
@@ -169,6 +173,8 @@ func _ready() -> void:
 	city.setup(self, moon_way)
 	add_child(city)
 	game.add_child(bits)
+	flock.arena = self
+	game.add_child(flock)
 	build_splats()
 	Sfx.start()
 	game.add_child(ambience)
@@ -240,6 +246,10 @@ func warm_up() -> void:
 	leech.hull.disabled = true
 	all.add_child(Leech.Maw.new())
 	leech.position = Vector3.ZERO
+	var crows := Flock.new()
+	crows.process_mode = PROCESS_MODE_DISABLED
+	all.add_child(crows)
+	crows.sample()
 	for flesh: bool in [false, true]:
 		var orb := Orb.new()
 		orb.flesh = flesh
@@ -1003,7 +1013,7 @@ func start_wave() -> void:
 	drop_due = not boss_due # the boss brings its own
 	rare.clear()
 	for kind: String in RARE:
-		for i in clampi((wave - RARE[kind].floor) / RARE[kind].every + 1, 0, RARE[kind].most) if wave >= RARE[kind].floor else 0:
+		for i in clampi((wave - RARE[kind].floor) / RARE[kind].every + 1, 0, RARE[kind].most) if wave >= RARE[kind].floor and not (boss_due and kind == "crow") else 0:
 			rare.append(kind)
 	rare.shuffle()
 	Floors.generate(tower_seed, wave + 1) # now, so it's ready when it's needed
@@ -1155,7 +1165,7 @@ func pick_grave() -> Vector3:
 	return far.slice(0, 6).pick_random() + Vector3(randf_range(-0.12, 0.12), 0, randf_range(-0.2, 0.2))
 
 func make_enemy(kind: String) -> Enemy:
-	var e: Enemy = Rites.new() if kind in Rites.RITES else Hurler.new() if kind == "hurler" else Enemy.new()
+	var e: Enemy = Crow.new() if kind == "crow" else Rites.new() if kind in Rites.RITES else Hurler.new() if kind == "hurler" else Enemy.new()
 	e.arena = self
 	e.kind = kind
 	return e
@@ -1173,6 +1183,9 @@ func spawn_enemy(kind := "") -> void:
 			boss_due = false
 		elif randf() < float(rare.size()) / maxi(to_spawn, 1): # spread over the whole floor, and none left out
 			kind = rare.pop_back()
+			if kind == "crow":
+				for i in Crow.many(wave) - 1:
+					spawn_enemy(kind)
 		elif roll < spitters:
 			kind = "spitter"
 		elif roll < spitters + runners:
@@ -1213,7 +1226,7 @@ func enemy_died(e: Enemy) -> void:
 	if bodies.size() > BODIES and bodies[0].parts:
 		bodies[0].rot_away()
 	earn(e.points)
-	if e.position.y > e.ground - 1 and (e.boss or drop_due and randf() < DROP_CHANCE):
+	if absf(e.position.y - e.ground) < 1 and (e.boss or drop_due and randf() < DROP_CHANCE):
 		drop_due = false
 		add_drop("ammo" if e.boss else DROPS.keys().pick_random(), e.position)
 	if alive == 0 and to_spawn == 0 and not over:

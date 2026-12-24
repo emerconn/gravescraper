@@ -81,7 +81,7 @@ func names(command: String) -> Array:
 		"give": return Guns.ALL.keys()
 		"perk": return ["all"] + Shop.PERKS.keys()
 		"drop": return arena.DROPS.keys()
-		"spawn": return Enemy.KINDS.keys()
+		"spawn": return Enemy.KINDS.keys() + Enemy.FLIERS.keys()
 		"sound": return Sfx.all.keys()
 	return []
 
@@ -168,9 +168,9 @@ func run(line: String) -> String:
 			arena.add_drop(id, p.position)
 			return arena.DROPS[id].name
 		"spawn":
-			var id := find(arg, Enemy.KINDS)
+			var id := find(arg, Enemy.KINDS.merged(Enemy.FLIERS))
 			if not id:
-				return "Which zombie? " + ", ".join(Enemy.KINDS.keys())
+				return "Which zombie? " + ", ".join(names("spawn"))
 			if arena.next:
 				return "Not while the stairs are open"
 			var count := clampi(number, 1, 50)

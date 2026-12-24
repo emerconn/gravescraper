@@ -1089,7 +1089,8 @@ func grab(s: Dictionary) -> void:
 	var reach := minf(from.distance_to(shot.end), 22)
 	var at := from + aim_way() * maxf(reach - 1.6, 1.5) # clear of the wall it hit
 	at.y = position.y + 2.2
-	caught = arena.near(at, s.radius) + arena.near(at, s.radius, "bodies").filter(func(e) -> bool: return e.rising <= 0)
+	var aimed: Vector3 = from + aim_way() * reach + Vector3.DOWN # those overhead come down to it
+	caught = get_tree().get_nodes_in_group("enemies").filter(func(e) -> bool: return minf(e.position.distance_to(at), e.position.distance_to(aimed)) < s.radius) + arena.near(at, s.radius, "bodies").filter(func(e) -> bool: return e.rising <= 0)
 	for e in caught:
 		e.grab(at)
 	arena.burst(at, Color(s.glow), 40)

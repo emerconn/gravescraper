@@ -98,6 +98,20 @@ var b := stand("box", "", from + Vector3(2, 0, -3), 0.0, 0.0)
 await get_tree().create_timer(1.2).timeout
 b.use()
 await watch.call("the mystery box", 2.5)
+for how: String in ["shot down", "blown up"]:
+	await crowd.call(0)
+	for i in 12:
+		spawn_enemy("crow")
+	await watch.call("twelve crows", 4.5)
+	var birds := get_tree().get_nodes_in_group("crows")
+	for e in birds:
+		e.recent = 30
+		if how == "blown up":
+			e.blasted(e.position, 100)
+		else:
+			e.hurt(30)
+			await get_tree().create_timer(0.1).timeout
+	await watch.call("all of them " + how, 1.0)
 alive = 0
 to_spawn = 0
 wave = 4

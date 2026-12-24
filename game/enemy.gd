@@ -32,6 +32,7 @@ const KINDS := {
 	boss = {health = 3000, speed = 1.7, points = 1500},
 	hurler = {health = 3400, speed = 1.6, points = 2500},
 }
+const FLIERS := {crow = {health = 5, speed = 7.5, points = 40}} # crow.gd
 const HEAD_Y := 1.25
 const MELEE_RANGE := 1.9
 const SHOOT_RANGE := 16.0

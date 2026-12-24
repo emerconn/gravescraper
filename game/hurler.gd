@@ -83,7 +83,7 @@ func errand(delta: float) -> Variant:
 	return to.normalized() * 1.5
 
 func suits(e: Node3D) -> bool:
-	return is_instance_valid(e) and not e.is_queued_for_deletion() and e.rising <= 0 and e.kind not in ["leech", "brute"] and not e.boss and e.held <= 0 and e.toss_time <= 0 and (e.health > 0 or e.parts) and absf(e.position.y - position.y) < 1.5
+	return is_instance_valid(e) and not e.is_queued_for_deletion() and e.rising <= 0 and e.kind not in ["leech", "brute", "crow"] and not e.boss and e.held <= 0 and e.toss_time <= 0 and (e.health > 0 or e.parts) and absf(e.position.y - position.y) < 1.5
 
 func find() -> Node3D:
 	for group: String in ["enemies", "bodies"]:

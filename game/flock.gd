@@ -1,0 +1,73 @@
+extends Node3D
+# Draws every crow (crow.gd) with one call for each kind of part, however many there are, and sends them at you.
+
+const Arena := preload("res://game/arena.gd")
+const Crow := preload("res://game/crow.gd")
+const MOST := 60
+
+var arena: Node3D
+var middle := Vector3.ZERO # of their circle. It follows you, but not at once.
+var turn := 1.0 # which way round
+var gap := 2.0 # seconds until another may dive
+var parts := {}
+
+func _ready() -> void:
+	process_physics_priority = 1 # after they've moved
+	Crow.make_models()
+	for name: String in Crow.models:
+		var it := MultiMeshInstance3D.new()
+		it.multimesh = MultiMesh.new()
+		it.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		it.multimesh.use_colors = true
+		it.multimesh.mesh = Crow.models[name].mesh
+		it.multimesh.instance_count = MOST
+		it.multimesh.visible_instance_count = 0
+		if name not in ["eyes", "gut"]:
+			it.material_override = Arena.coat
+		if name in ["eyes", "gut", "legs"]:
+			it.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		it.custom_aabb = AABB(Vector3.ONE * -1e4, Vector3.ONE * 2e4)
+		it.hide()
+		add_child(it)
+		parts[name] = it
+
+func _physics_process(delta: float) -> void:
+	var all := get_tree().get_nodes_in_group("crows")
+	draw(all)
+	if all.is_empty():
+		middle = arena.player.position
+		return
+	middle = middle.lerp(arena.player.position, 1 - exp(-delta * 0.9))
+	gap -= delta
+	if gap > 0 or arena.over or arena.player.leech:
+		return
+	gap = 0.2
+	if all.filter(func(c: Node3D) -> bool: return c.mood in ["hover", "dive", "claw"]).size() >= (2 if arena.wave < 9 else 3):
+		return
+	all.shuffle()
+	for c: Node3D in all:
+		if c.may_dive():
+			c.warn()
+			gap = randf_range(1.0, 3.0)
+			return
+
+func draw(all: Array) -> void:
+	var count := {}
+	for c: Node3D in all.slice(0, MOST):
+		var lit: float = c.tone * lerpf(1.0, 1.9, clampf((c.position.distance_to(arena.player.position) - 2.5) / 4, 0, 1)) # or they'd be black on black up there
+		for name: String in c.placed:
+			var n: int = count.get(name, 0)
+			count[name] = n + 1
+			parts[name].multimesh.set_instance_transform(n, c.placed[name])
+			parts[name].multimesh.set_instance_color(n, Color(lit, lit, lit))
+	for name: String in parts:
+		parts[name].multimesh.visible_instance_count = count.get(name, 0)
+		parts[name].visible = count.has(name)
+
+# For the arena's warm_up: one of everything.
+func sample() -> void:
+	for name: String in parts:
+		parts[name].multimesh.set_instance_transform(0, Transform3D.IDENTITY)
+		parts[name].multimesh.set_instance_color(0, Color.WHITE)
+		parts[name].multimesh.visible_instance_count = 1
+		parts[name].show()
