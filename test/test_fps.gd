@@ -698,6 +698,8 @@ func guns() -> void:
 				spots.append(s.position)
 		check(clear_of, "floor %d: coffins and stands have room and leave the stairs free" % n)
 		check(stands.coffin.size() == 3 and stands.has("gun") and stands.has("redeal") and stands.has("pap") == (n == 5), "floor %d offers three coffins%s" % [n, " and Pack-a-Punch" if n == 5 else ""])
+		var middle: float = stands.coffin.reduce(func(sum, s): return sum + s.position.x, 0.0) / 3
+		check(absf(middle - a.stairwell(n).get_center().x) < 0.01, "centred on the stairs")
 		var builds: Array = stands.coffin.map(func(s): return a.Perks.ALL[s.item].build).filter(func(b): return b != "")
 		check(builds.all(func(b): return builds.count(b) == 1), "from different builds")
 		a.cash = 0

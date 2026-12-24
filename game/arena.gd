@@ -985,7 +985,7 @@ func open_market() -> void:
 		stands.append("pap")
 	for i in stands.size():
 		stand(stands[i], Guns.for_floor(wave + 1, rng) if stands[i] == "gun" else "", by_stairs(2.3, -1.5 - i * 2.2), PI / 2 * signf(by_stairs(1, 0).x - by_stairs(0, 0).x), 1.0 + i * 0.15)
-	stand("redeal", "", by_stairs(6.5, 4.9), PI if stairs_of(wave).up < 0 else 0.0, 1.2)
+	stand("redeal", "", by_stairs(5.8, 4.9), PI if stairs_of(wave).up < 0 else 0.0, 1.2)
 
 func stand(kind: String, item: String, at: Vector3, turn: float, delay: float) -> Shop:
 	var it := Shop.new()
@@ -1008,7 +1008,7 @@ func deal_coffins() -> void:
 	rng.seed = hash("%d/%d/coffins %d" % [tower_seed, wave, deals])
 	var dealt := Perks.deal(player.perks, 3, rng)
 	for i in dealt.size():
-		var at := by_stairs(-1.5 + i * 2.6, 4.9)
+		var at := by_stairs((i - (dealt.size() - 1) / 2.0) * 2.6, 4.9) # the middle one right in front of the steps
 		coffins.append(stand("coffin", dealt[i], at, PI if stairs_of(wave).up < 0 else 0.0, 0.5 + i * 0.3 if deals == 1 else 0.9 + i * 0.15))
 		grid.set_point_solid(cell_of(at))
 

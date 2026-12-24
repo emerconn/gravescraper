@@ -442,7 +442,7 @@ func paint_way() -> void:
 		var reach := (room.size / 2 / way.abs().max(Vector2.ONE * 0.001))
 		at = room.get_center() + way * minf(reach.x, reach.y)
 	var far := goal.distance_to(arena.player.position)
-	if far < 4:
+	if far < (16.0 if arena.coffins else 4.0): # it would cover their signs
 		return
 	var bounce := sin(time * 5) * 4
 	for k in 2:
