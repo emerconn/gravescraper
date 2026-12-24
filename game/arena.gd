@@ -19,7 +19,7 @@ const STAIRS := [{cells = Rect2i(2, 5, 2, 6), up = -1}, {cells = Rect2i(14, 5, 2
 const CELL := 2.0
 const WALL_H := 4.0
 const CRATE_H := 1.2
-const PARAPET_H := 1.1
+const PARAPET_H := 1.2
 const PARAPET_W := 0.6
 const FLOOR_H := 6.0
 const SLAB_H := 0.5
@@ -90,7 +90,8 @@ var over_time := 0.0
 var stone := grid_material(Color("3b4039"), Color("23271f"))
 var grounds := {} # floor material for each theme
 var brick := grid_material(Color("4a443f"), Color("26221f"))
-var wood := grid_material(Color("4d3521"), Color("24170d"))
+var wood := grid_material(Color("4d3521"), Color("24170d"), CRATE_H)
+var low_brick := grid_material(Color("4a443f"), Color("26221f"), PARAPET_H)
 var dirt := matte(Color("2a1d12"))
 var blood := matte(Color("3d0808"))
 var flesh := matte(Color("a81616"))
@@ -236,7 +237,7 @@ func build_floor(floor_number: int) -> Node3D:
 		var x := mid.x + side * (edge.size.x - PARAPET_W) / 2
 		var z := mid.y + side * (edge.size.y - PARAPET_W) / 2
 		for wall: Array in [[Vector3(x, 0, mid.y), Vector3(PARAPET_W, 0, edge.size.y)], [Vector3(mid.x, 0, z), Vector3(edge.size.x, 0, PARAPET_W)]]:
-			box(root, wall[0] + Vector3.UP * PARAPET_H / 2, wall[1] + Vector3.UP * PARAPET_H, brick)
+			box(root, wall[0] + Vector3.UP * PARAPET_H / 2, wall[1] + Vector3.UP * PARAPET_H, low_brick)
 			box(root, wall[0] + Vector3.UP * FLOOR_H / 2, wall[1] + Vector3.UP * FLOOR_H, null, FENCE)
 		for corner: float in [edge.position.y, edge.end.y]:
 			# Flush with the parapet's inside, so zombies in the corner graves don't rise into it.
@@ -403,13 +404,14 @@ static func matte(color: Color) -> StandardMaterial3D:
 		mattes[color].albedo_color = color
 	return mattes[color]
 
-static func grid_material(base: Color, line: Color) -> StandardMaterial3D:
+# Lines are a cell apart, and "tall" apart going up; it has to divide FLOOR_H.
+static func grid_material(base: Color, line: Color, tall := CELL) -> StandardMaterial3D:
 	var img := Image.create(128, 128, true, Image.FORMAT_RGB8)
 	for i in 128:
 		for j in 128:
 			img.set_pixel(i, j, base * randf_range(0.8, 1.1))
 	for i in 128:
-		for j in 3:
+		for j: int in [126, 127, 0, 1]: # half on each side of a block's edge, so lines wrap around corners
 			img.set_pixel(i, j, line)
 			img.set_pixel(j, i, line)
 	img.generate_mipmaps()
@@ -417,7 +419,7 @@ static func grid_material(base: Color, line: Color) -> StandardMaterial3D:
 	m.albedo_texture = ImageTexture.create_from_image(img)
 	m.uv1_triplanar = true
 	m.uv1_world_triplanar = true
-	m.uv1_scale = Vector3.ONE / CELL
+	m.uv1_scale = Vector3(1 / CELL, 1 / tall, 1 / CELL)
 	m.roughness = 0.95
 	return m
 
