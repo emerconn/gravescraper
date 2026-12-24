@@ -30,6 +30,7 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 - `test.sh` runs these at once: `test/test_fps.gd` as `rules`, `guns` (every gun at every level, shops, power-ups, the boss), `bot` (clears and climbs three floors) and `floors` (2,400 generated floors), plus `test/test_web.mjs` (menu and hard refresh in headless Chrome).
 - One suite: `docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_fps.gd -- rules`
 - Codex's sandbox blocks Docker, Chrome, the network, local ports and `.git`. `.codex/rules/` lets the build, test, film, sound, `wrangler dev` and git commands named here out of it without asking, but only when run plainly, with the worktree as the working directory: redirects, variables and wildcards make it ask.
+- For ffmpeg, ffprobe and sox use `test/audio.sh sox reference/a.wav -n stat`, which runs them in Docker. Installed copies may not start. It only sees files inside the worktree.
 - A new worktree has no `reference/`. To match sounds, copy it from the main checkout with `cp -Rc`, which takes no extra space.
 - Tests and `film.mjs` pick their own ports, so several worktrees can run them at once. Give `wrangler dev` a `--port` if 8000 is taken. Measure frame rates only while no other agent is testing.
 - "ObjectDB instances were leaked at exit" warnings are normal in these runs. A script `ERROR` is not.
