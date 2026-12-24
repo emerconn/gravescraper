@@ -9,18 +9,24 @@ extends RefCounted
 
 const Guns := preload("res://game/guns.gd")
 const LEVELS := {step = -12.0, shuffle = -20.0, casing = -16.0, impact = -11.0, thud = -7.0, groan = -6.0, hit = -7.0, headshot = -5.0,
-	snarl = -8.0, kill = -4.0, splat = -9.0, crack = -9.0, roar = -4.0, boom = -2.0, hurt = -6.0, gun_minigun = -6.0, gun_smg = -4.0, gun_rifle = -3.0, gun_nail_gun = -4.0, gun_freeze = -9.0, buy = -3.0, deny = -6.0, reload = -5.0, wind = -13.0, heart = -7.0, far = -12.0, wonder = -3.0, heal = -3.0, power = -2.0, swing = -7.0, orb = -5.0} # dB
-const MOST := {groan = 4, shuffle = 4, impact = 3, casing = 4, thud = 4, splat = 3, hit = 3, snarl = 3, kill = 3, crack = 3} # at once
+	snarl = -8.0, kill = -4.0, gore = -7.0, chunk = -7.0, plop = -15.0, rip = -6.0, head = -3.0, chest = -3.0, crack = -9.0, roar = -4.0, boom = -2.0, hurt = -6.0, gun_minigun = -6.0, gun_smg = -4.0, gun_rifle = -3.0, gun_nail_gun = -4.0, gun_freeze = -9.0, buy = -3.0, deny = -6.0, reload = -5.0, wind = -13.0, heart = -7.0, far = -12.0, wonder = -3.0, heal = -3.0, power = -2.0, swing = -7.0, orb = -5.0} # dB
+const MOST := {groan = 4, shuffle = 4, impact = 3, casing = 4, thud = 4, gore = 6, chunk = 3, plop = 4, rip = 3, head = 4, chest = 3, hit = 3, snarl = 3, kill = 3, crack = 3} # at once
 
 static var all := {} # name: its variants. Fills up in the background, because making them takes a while.
 static var started := false
+static var last := {} # name: the variant played most recently
 
 # What each sound is made of. A list has variants, so repeats don't sound the same.
 static func recipes() -> Dictionary:
 	var r := {
 		hit = many(3, func() -> Dictionary: return {rate = 22050, drive = 2.0, loud = 0.8, n = [[0, 0.03, 0.8, 5000, 900, 200, 0.001, 90], [0.008, 0.14, 0.9, vary(1300), 260, 60, 0.004, 30]], t = [[0, 0.1, 0.8, vary(170), 60, 0.001, 35]]}),
 		headshot = many(3, func() -> Dictionary: return {rate = 32000, drive = 2.5, loud = 0.9, n = [[0, 0.02, 1.0, 12000, 5000, 1800, 0.0005, 180], [0.012, 0.03, 0.8, 7000, 2500, 900, 0.001, 110], [0.03, 0.22, 0.9, vary(1500), 300, 80, 0.006, 20]], t = [[0, 0.12, 0.8, vary(210), 55, 0.001, 28]]}),
-		splat = many(3, func() -> Dictionary: return {rate = 22050, drive = 2.5, loud = 0.9, n = [[0, 0.06, 1.0, 6000, 1200, 150, 0.002, 45], [0.04, 0.4, 0.9, vary(1100), 200, 60, 0.02, 11], [0.13, 0.12, 0.5, 2600, 700, 300, 0.01, 30], [vary(0.24), 0.1, 0.35, 2000, 600, 250, 0.01, 35]], t = [[0, 0.2, 0.9, 120, 38, 0.002, 18]]}),
+		gore = many(10, squelch.bind(0.0)),
+		chunk = many(6, squelch.bind(0.45)),
+		plop = many(6, squelch.bind(0.0)),
+		rip = many(6, rip),
+		head = many(6, head),
+		chest = many(5, chest),
 		crack = many(2, func() -> Dictionary: return {rate = 32000, drive = 2.5, loud = 0.85, n = [[0, 0.012, 1.0, 13000, 6000, 1500, 0.0004, 260], [vary(0.03), 0.014, 0.9, 10000, 4000, 1200, 0.0004, 220], [vary(0.055), 0.02, 0.7, 8000, 2500, 800, 0.0005, 160], [0.05, 0.16, 0.5, 1200, 300, 80, 0.01, 22]], t = [[0, 0.07, 0.6, 260, 90, 0.001, 50]]}),
 		kill = many(3, func() -> Dictionary: return {rate = 16000, drive = 1.8, loud = 0.75, v = [[0, vary(0.65), 1.0, vary(125), 52, 0.45, 0.8, 0.1]], n = [[0.1, 0.5, 0.25, 900, 250, 80, 0.05, 7]]}),
 		groan = many(6, func() -> Dictionary: return {rate = 16000, drive = 1.7, loud = 0.8, v = [[0, vary(1.5), 1.0, vary(78), vary(62), randf_range(0.2, 0.5), randf_range(0.0, 0.4), randf_range(0.3, 0.9)]]}),
@@ -69,6 +75,62 @@ static func recipes() -> Dictionary:
 static func many(count: int, make_one: Callable) -> Array:
 	return range(count).map(func(_i: int) -> Dictionary: return make_one.call())
 
+# Flesh being hit: a slap, then random squelches and bubbles. big: 0 for a bullet, 1 for something bursting.
+static func squelch(big: float) -> Dictionary:
+	var long := lerpf(0.2, 0.5, big)
+	var n := [[0, 0.03, 1.0, vary(6500), 1500, 350, 0.0008, 95], [0.005, long, 0.55 + big * 0.3, vary(1500), 350, 160, 0.01, lerpf(17, 8, big)]]
+	var t := [[0, 0.1 + big * 0.12, 0.6 + big * 0.3, vary(200), 62, 0.001, 30 - big * 12]]
+	for i in randi_range(3, 5) + int(big * 5): # wet bits
+		var top := randf_range(900, 3400)
+		n.append([randf_range(0.015, long), randf_range(0.03, 0.09), randf_range(0.4, 1.0), top, top * randf_range(0.3, 1.6), 400, randf_range(0.004, 0.02), randf_range(28, 60)])
+	for i in randi_range(2, 4) + int(big * 4): # bubbles, which rise in pitch
+		var hz := randf_range(260, 800)
+		t.append([randf_range(0.02, long), randf_range(0.02, 0.05), randf_range(0.2, 0.45), hz, hz * randf_range(1.5, 2.6), 0.004, 45])
+	for i in int(big * 7): # drops landing
+		n.append([randf_range(0.35, 0.85), 0.02, randf_range(0.12, 0.3), randf_range(2500, 6000), 1500, 700, 0.001, 150])
+	return {rate = 32000, drive = 2.2 + big, loud = 0.9, n = n, t = t}
+
+# Bones breaking: this many sharp snaps within a time.
+static func snaps(count: int, within: float) -> Array:
+	return range(count).map(func(i: int) -> Array: return [0.0 if i == 0 else randf_range(0.01, within), randf_range(0.012, 0.03), randf_range(0.7, 1.3), vary(11000), 3500, randf_range(900, 1700), 0.0004, randf_range(140, 230)])
+
+# The skull cracks, it pops, and the bits come down.
+static func head() -> Dictionary:
+	var r := squelch(0.75)
+	r.n += snaps(3, 0.05)
+	r.t.append([0.012, 0.09, 1.3, vary(430), 95, 0.001, 34]) # hollow
+	r.drive = 3.4
+	r.loud = 1.0
+	return r
+
+# Flesh tears faster and faster until the bone gives.
+static func rip() -> Dictionary:
+	var r := squelch(0.4)
+	var gives := randf_range(0.12, 0.2)
+	for l: Array in r.n + r.t:
+		l[0] += gives
+	var at := 0.0
+	var gap := 0.024
+	while at < gives:
+		r.n.append([at, 0.018, 0.4 + at * 3, vary(3600), 1400, 600, 0.002, 130])
+		at += gap * randf_range(0.6, 1.3)
+		gap *= 0.9
+	for l: Array in snaps(2, 0.03):
+		l[0] += gives
+		r.n.append(l)
+	r.drive = 3.0
+	return r
+
+# A deep burst, ribs going, and a lot of wet.
+static func chest() -> Dictionary:
+	var r := squelch(1.0)
+	r.n += snaps(6, 0.16)
+	r.n.append([0, 0.4, 1.4, vary(2800), 250, 90, 0.002, 11])
+	r.t.append([0, 0.35, 1.3, vary(150), 45, 0.001, 11])
+	r.drive = 4.0
+	r.loud = 1.0
+	return r
+
 static func vary(x: float) -> float:
 	return x * randf_range(0.86, 1.16)
 
@@ -93,12 +155,17 @@ static func start() -> void:
 	started = true
 	setup_buses()
 	var list := recipes()
-	var first := ["gun_pistol", "step", "hit", "headshot", "groan", "wave", "impact", "casing", "reload", "splat", "crack", "kill"]
+	var first := ["gun_pistol", "step", "hit", "headshot", "groan", "wave", "impact", "casing", "reload", "gore", "head", "rip", "chest", "crack", "kill"]
 	var names := first + list.keys().filter(func(n: String) -> bool: return n not in first)
 	for n: String in names:
 		for one: Dictionary in (list[n] if list[n] is Array else [list[n]]):
 			WorkerThreadPool.add_task(func() -> void: add.call_deferred(n, make(one)))
 	WorkerThreadPool.add_task(func() -> void: add.call_deferred("wind", wind()))
+
+static func pick(n: String) -> AudioStreamWAV:
+	var fresh: Array = all[n].filter(func(w: AudioStreamWAV) -> bool: return w != last.get(n))
+	last[n] = fresh.pick_random() if fresh else all[n][0]
+	return last[n]
 
 static func add(n: String, sound: AudioStreamWAV) -> void:
 	all.get_or_add(n, []).append(sound)
@@ -107,6 +174,7 @@ static func add(n: String, sound: AudioStreamWAV) -> void:
 static func setup_buses() -> void:
 	AudioServer.add_bus()
 	AudioServer.set_bus_name(1, "World")
+	AudioServer.set_bus_volume_db(1, -5) # headroom, so a gory fight isn't squashed flat
 	var room := AudioEffectReverb.new()
 	room.room_size = 0.55
 	room.damping = 0.65

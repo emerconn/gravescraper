@@ -415,7 +415,7 @@ func blow_apart(chance: float) -> void:
 		torso.dirty = true
 		settle.call_deferred(0)
 	arena.spray(torso.mesh.global_position, (away() + Vector3.UP * 0.6).normalized(), 2.5)
-	arena.play("splat", position)
+	arena.play("chest", position)
 
 # Bursts a part into bits.
 func pop(i: int) -> void:
@@ -435,7 +435,7 @@ func pop(i: int) -> void:
 			var out := Vector3(corner % 2, corner / 2 % 2, corner / 4) - Vector3.ONE / 2
 			arena.add_gib(piece, bit, piece.mesh.global_basis.orthonormalized() * out * randf_range(4, 8) + away() * 3 + Vector3.UP * randf_range(2, 5))
 	arena.spray(piece.mesh.global_position, (away() + Vector3.UP).normalized(), 1.8)
-	arena.play("splat", position)
+	arena.play("head" if i == 1 else "rip", position)
 	piece.left = 0.0
 	remove_piece(piece)
 
@@ -464,6 +464,10 @@ func wound(i: int, at: Vector3, power: int) -> void:
 	arena.spray(piece.mesh.global_transform * at, away(), clampf(0.25 + power * 0.008, 0.3, 1.5) if chunks else 0.3)
 	if not piece.has("dirty"): # several pellets, one rebuild
 		piece.dirty = true
+		# Just after the bang, or you wouldn't hear it. Big guns sound deeper.
+		get_tree().create_timer(randf_range(0.03, 0.07), false).timeout.connect(arena.play.bind("gore", global_position + Vector3.UP, clampf(1.15 - power * 0.0025, 0.7, 1.15) * randf_range(0.9, 1.1)))
+		if i > 0 and randf() < 0.35: # bone
+			arena.play("crack", position, randf_range(1.0, 1.4))
 		settle.call_deferred(i)
 
 func is_lost(i: int) -> bool:
@@ -478,6 +482,7 @@ func settle(i: int) -> void:
 	var was_lost := is_lost(i)
 	var fell := Gore.loose(piece)
 	if fell.count(1) > 3:
+		arena.play("chunk", position)
 		arena.add_gib(piece, fell, (piece.mesh.global_position - arena.player.position).normalized() * 3 + Vector3.UP * 2)
 	piece.mesh.material_override = null
 	piece.mesh.mesh = Gore.build(piece, piece.cells, arena.flesh, arena.bone)
@@ -507,6 +512,7 @@ func sever(i: int, speed_now: Vector3) -> void:
 		return
 	Gore.split(piece)
 	arena.add_gib(piece, piece.cells, speed_now)
+	arena.play("rip", position)
 	piece.left = 0.0
 	remove_piece(piece)
 

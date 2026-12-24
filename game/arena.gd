@@ -765,7 +765,7 @@ func play(sound: String, at = null, pitch := 1.0) -> void:
 	if sound in Sfx.MOST and get_tree().get_node_count_in_group(playing) >= Sfx.MOST[sound]:
 		return
 	var out: Node = AudioStreamPlayer.new() if at == null else AudioStreamPlayer3D.new()
-	out.stream = Sfx.all[sound].pick_random()
+	out.stream = Sfx.pick(sound)
 	out.pitch_scale = pitch * randf_range(0.95, 1.05)
 	out.volume_db = Sfx.LEVELS.get(sound, 0.0)
 	out.bus = "World"
@@ -831,7 +831,9 @@ func add_gib(piece: Dictionary, cells: PackedByteArray, speed: Vector3) -> void:
 	b.add_to_group("gibs")
 	game.add_child(b)
 	var life := b.create_tween()
-	life.tween_callback(func() -> void: drip(b.position, 0.25)).set_delay(randf_range(0.5, 0.9))
+	life.tween_callback(func() -> void:
+		drip(b.position, 0.25)
+		play("plop", b.position)).set_delay(randf_range(0.5, 0.9))
 	life.tween_callback(b.queue_free).set_delay(GIB_TIME)
 
 func build_splats() -> void:

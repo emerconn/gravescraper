@@ -248,6 +248,13 @@ func guns() -> void:
 	a.double = 0
 	check(p.health > 50 and get_node_count_in_group("playing_heal") == 1 and get_node_count_in_group("playing_power") == 1, "health packs and power-ups make their sounds")
 
+	var bleeder = dummy(a, Vector3(18, 0, 9))
+	bleeder.wound(0, Vector3(0, 0, -0.17), 35)
+	await frames(8)
+	var picks := range(20).map(func(_i) -> AudioStreamWAV: return sfx.pick("gore"))
+	check(get_node_count_in_group("playing_gore") == 1 and range(19).all(func(i) -> bool: return picks[i] != picks[i + 1]), "hits sound wet, and never the same twice in a row")
+	clear(a)
+
 	# A pair of pistols takes turns, and only the one that fired kicks.
 	p.guns.assign([a.Guns.make("pistol", 1)])
 	p.equip(0)
