@@ -11,6 +11,8 @@ const Shapes := preload("res://game/shapes.gd")
 const Guns := preload("res://game/guns.gd")
 const DRIVE := {gun_pistol = 5.0, gun_sawed_off = 7.0, gun_smg = 4.0, gun_revolver = 7.0, gun_rifle = 5.0, gun_minigun = 4.0, boom = 4.0,
 	impact = 2.5, head = 2.5, chest = 3.0, rip = 2.5, crack = 2.5, thud = 2.5} # recorded bangs are nearly all peak; this brings up the rest
+const PUNCH := {gun_pistol = {size = 0.3, snap = 1.0, tail = 0.7}, gun_sawed_off = {size = 1.0, snap = 0.8, tail = 1.6}, gun_smg = {size = 0.12, snap = 0.9, tail = 0.35},
+	gun_revolver = {size = 0.85, snap = 1.2, tail = 1.5}, gun_rifle = {size = 0.45, snap = 1.3, tail = 0.6}, gun_minigun = {size = 0.4, snap = 0.8, tail = 0.3}}
 const LEVELS := {
 	step = -7.0, shuffle = -18.0, casing = -15.0, impact = -11.0, thud = -7.0, groan = -12.0, hit = -7.0, headshot = -5.0, snarl = -9.0,
 	kill = -9.0, gore = -6.0, chunk = -7.0, plop = -15.0, rip = -6.0, head = -3.0, chest = -3.0, crack = -9.0, roar = 0.0,
@@ -53,10 +55,26 @@ static func recipes() -> Dictionary:
 		for take in takes:
 			for shape: String in Shapes.ALL[n]:
 				r[n].append({shape = shape, drive = DRIVE.get(n, 1.6), loud = 0.95})
+				if n in PUNCH: # a recorded gun alone sounds thin
+					r[n][-1].body = gunshot(PUNCH[n])
 	return r
 
 static func many(count: int, make_one: Callable) -> Array:
 	return range(count).map(func(_i: int) -> Dictionary: return make_one.call())
+
+# size: how big the bang is, 0-1. snap: how sharp. tail: seconds it rolls on for.
+static func gunshot(s: Dictionary) -> Dictionary:
+	var big: float = s.size
+	var tail: float = s.tail
+	return {rate = 32000, drive = 3 + big * 2.5, loud = 0.75 + big * 0.25,
+		n = [
+			[0, 0.02, s.snap, 14000, 6000, 1400, 0.0003, 230], # the crack
+			[0, 0.14 + big * 0.24, 1.3, vary(8500 - big * 2500), 600, 130, 0.0008, 30 - big * 18], # the blast
+			[0.015, tail, 0.16 + big * 0.14, vary(1500), 170, 50, 0.02, 4.2 / tail], # rolling away
+			[0.05, 0.03, 0.14, 7000, 3000, 1500, 0.001, 110]], # the action
+		t = [[0, 0.16 + big * 0.25, 0.75, vary(190 - big * 70), 45, 0.0008, 26 - big * 15]], # the punch in the chest
+		m = [[0.045, 0.08, 0.05, vary(2300), 55]],
+		echo = [[vary(0.13), 0.1 + big * 0.14], [vary(0.27), 0.05 + big * 0.1], [vary(0.46), big * 0.08]] if tail > 0.4 else []}
 
 # Brass on concrete: dry clicks with hardly any ring (more and it's a wind chime), bouncing faster and faster.
 static func casing() -> Dictionary:
@@ -125,6 +143,9 @@ static func muffle(amount: float) -> void:
 	AudioServer.get_bus_effect(1, 1).cutoff_hz = 20000 * pow(0.045, amount)
 
 static func make(r: Dictionary) -> AudioStreamWAV:
+	return finish(layers(r), r.rate, r.loud)
+
+static func layers(r: Dictionary) -> PackedFloat32Array:
 	var rate: int = r.rate
 	var length := 0.0
 	for kind: String in ["n", "t", "m", "v"]:
@@ -164,7 +185,7 @@ static func make(r: Dictionary) -> AudioStreamWAV:
 			low += a * (out[i] - low)
 			lower += a * (low - lower)
 			out[i] = lower
-	return finish(out, rate, r.loud)
+	return out
 
 static func finish(out: PackedFloat32Array, rate: int, loud: float) -> AudioStreamWAV:
 	var peak := 0.001
@@ -354,10 +375,16 @@ static func rebuild(r: Dictionary, loops := false) -> AudioStreamWAV:
 	var tune := randf_range(0.93, 1.08)
 	for k in moments - 1:
 		var from := k * ROW + BANDS
-		var hz := 30 * pow(2, (shape.unicode_at(from + 1) - 48) / 8.0) * tune / rate
-		var hz_step := (30 * pow(2, (shape.unicode_at(from + ROW + 1) - 48) / 8.0) * tune / rate - hz) / (when[k + 1] - when[k])
-		var bass := level(shape, from) * 1.41
-		var bass_step := (level(shape, from + ROW) * 1.41 - bass) / (when[k + 1] - when[k])
+		var hz := tune / rate
+		var hz_step := 0.0
+		if voiced:
+			hz_step = (30 * pow(2, (shape.unicode_at(from + ROW + 1) - 48) / 8.0) * hz - 30 * pow(2, (shape.unicode_at(from + 1) - 48) / 8.0) * hz) / (when[k + 1] - when[k])
+			hz *= 30 * pow(2, (shape.unicode_at(from + 1) - 48) / 8.0)
+		else: # following the measured pitch of a bang makes it go "boing"; bangs only slide down
+			hz *= 48 + 80 * exp(-float(when[k]) / rate * 22)
+		var strength := 0.0 if r.has("body") else 1.41 if voiced else 0.9
+		var bass := level(shape, from) * strength
+		var bass_step := (level(shape, from + ROW) * strength - bass) / (when[k + 1] - when[k])
 		var voice := sqrt(level(shape, from + 2))
 		for i in range(when[k], when[k + 1]):
 			phase += hz
@@ -402,6 +429,11 @@ static func rebuild(r: Dictionary, loops := false) -> AudioStreamWAV:
 	var drive: float = r.drive / most
 	for i in out.size():
 		out[i] = tanh(out[i] * drive)
+	if r.has("body"):
+		var body := layers(r.body)
+		for i in mini(out.size(), body.size()):
+			body[i] += out[i] * 0.4
+		out = body
 	var wav := finish(out, rate, r.loud)
 	if loops:
 		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
