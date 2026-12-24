@@ -747,6 +747,49 @@ func guns() -> void:
 
 	# Boss
 	clear(a)
+	p.position = Vector3(18, 0, 3)
+	p.take("rifle")
+	var corpse = dummy(a, Vector3(18, 0, 8))
+	corpse.health = 1
+	corpse.max_health = 80
+	corpse.hurt(5)
+	await frames(100)
+	var behind = dummy(a, Vector3(18, 0, 14))
+	var chest: RigidBody3D = corpse.parts[0]
+	aim(p, chest.global_position)
+	var whole: float = corpse.pieces.reduce(func(sum, piece): return sum + piece.get("left", 1.0), 0.0)
+	var points: int = a.score
+	p.aim = 0.0 # down the sights it goes where the barrel points, which takes a frame
+	p.shoot(p.weapon())
+	var fastest := 0.0
+	for i in 4:
+		await physics_frame
+		for b in corpse.parts:
+			fastest = maxf(fastest, b.linear_velocity.length())
+	var after: float = corpse.pieces.reduce(func(sum, piece): return sum + piece.get("left", 1.0), 0.0)
+	check(after < whole and (fastest > 1 or corpse.parts.size() < 11), "a body still bleeds and moves when you shoot it (%.2f to %.2f, %.1f m/s)" % [whole, after, fastest])
+	check(a.score == points, "but pays nothing")
+	aim(p, Vector3(18, 0.35, 8))
+	behind.position = Vector3(18, 0, 9.2)
+	var unhurt: int = behind.health
+	for i in 6:
+		p.cooldown = 0
+		aim(p, behind.position + Vector3.UP * 0.9)
+		p.shoot(p.weapon())
+	await frames(3)
+	check(behind.health < unhurt, "and doesn't shield the living")
+	behind.position = Vector3(8, 0, 26) # it would shield the dead
+	for i in 12:
+		if is_instance_valid(corpse) and corpse.parts:
+			var dir: Vector3 = (corpse.parts[i % corpse.parts.size()].global_position - p.camera.global_position).normalized()
+			p.maul(p.trace(dir, 0).dead, p.weapon().stats, dir) # not shoot(), whose recoil spoils the aim
+			await physics_frame
+	await frames(3)
+	check(corpse.burst or corpse.parts.size() < 8, "enough shots tear it apart (%d parts left)" % corpse.parts.size())
+	a.blast(corpse.position + Vector3.UP, 4, 200)
+	await frames(30)
+	check(is_instance_valid(p), "blowing up what's left is fine")
+	clear(a)
 	a.wave = 4
 	a.start_wave()
 	a.to_spawn = 0

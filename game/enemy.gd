@@ -37,7 +37,7 @@ const LOSE := [0.35, 0.45, 0.65, 0.6, 0.65, 0.6, 0.4, 0.6, 0.5, 0.6, 0.5] # a pa
 const BOSS_LEAST := 0.6 # bosses keep this much of their head and torso, but can lose arms and legs
 const TOSS_TIME := 0.5 # a throw keeps pushing this long, so it gets over the edge
 const GET_UP := 0.4
-const BODY_TIME := 6.0 # how long the dead lie around
+const BODY_TIME := 16.0 # how long the dead lie around
 const FALL := 6.0 # this far below the floor counts as thrown off the roof
 const OVERKILL := 1.2 # this many times its full health in a quarter second blows it apart
 const SPIT := 6.0 # how fast acid flies: slow enough to see coming and step aside
@@ -50,6 +50,8 @@ const CLING := 0.25 # a body shot that would kill has this chance to take the le
 const LOST := 20.0 # seconds without seeing the player before it tries another grave
 
 var arena: Node3D
+var died := 0 # the physics frame it did
+var burst := false # blown apart already
 var kind := "walker"
 var health := 0
 var max_health := 0
@@ -617,11 +619,15 @@ func die() -> void:
 	arena.spray(middle(), away(), 1.2)
 	arena.play("kill", position, throat)
 	remove_from_group("enemies")
-	collision_layer = 0
+	died = Engine.get_physics_frames()
+	collision_layer = Arena.DEAD
+	for b in parts:
+		b.collision_layer = b.collision_layer & ~Arena.ENEMY | Arena.DEAD
 	held = 0
 	add_to_group("bodies")
 	var buried := rising > 0
 	if buried and not torn_out(): # still in the ground
+		collision_layer = 0
 		set_physics_process(false)
 		var sink := create_tween()
 		sink.tween_property(self, "position:y", position.y - DEPTH, 0.6)
@@ -728,6 +734,7 @@ func blow_up() -> void:
 func blow_apart(chance: float) -> void:
 	if kind == "boss":
 		return
+	burst = true
 	limp(not shattered)
 	for i: int in [7, 8, 9, 10, 1, 2, 3, 4, 5]:
 		if randf() < (chance if i < HIPS else chance * 0.4):
@@ -843,6 +850,34 @@ func wound(i: int, at: Vector3, power: int) -> void:
 		if i > 0 and randf() < 0.35: # bone
 			arena.play("crack", position, randf_range(1.0, 1.4))
 		settle.call_deferred(i)
+
+# The dead aren't done: shots go on tearing them up and throwing them about. force is the speed it gives what it hits.
+func maul(hit: Dictionary, s: Dictionary, dir: Vector3, force: float) -> void:
+	if not hit.has("piece") or rising > 0 or pieces[hit.piece].has("gone"):
+		return
+	var volley := Engine.get_physics_frames() - died < 8 # pellets of the shot that killed it
+	wound(hit.piece, hit.on_piece, s.damage)
+	if not volley:
+		hurt(s.damage) # only counts how much it takes at once
+		if recent >= max_health * OVERKILL * 2 and not burst: # mostly they come apart bit by bit
+			blow_apart.call_deferred(0.5)
+		if dying > 0: # still on its feet, until now
+			limp()
+			shove(dir * force * 0.7 + Vector3.UP * 1.5)
+	if s.has("nail"):
+		nail(dir, s.get("fuse", 0.0), s.damage)
+	var b: RigidBody3D = pieces[hit.piece].get("part")
+	if not b or b.freeze:
+		return
+	b.sleeping = false
+	b.apply_impulse((dir * force + Vector3.UP * force * 0.35) * b.mass, hit.position - b.global_position)
+	if s.has("nail"): # and what hangs from it hangs there
+		var wall: Dictionary = arena.ray(hit.position, hit.position + dir * 3.5, Arena.WORLD)
+		if wall and absf(wall.normal.y) < 0.5:
+			b.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+			b.freeze = true
+			b.create_tween().tween_property(b, "global_position", wall.position + wall.normal * 0.14 + b.global_position - hit.position, 0.06)
+			arena.play("thud", wall.position)
 
 # --- Blades ---
 
@@ -1020,6 +1055,10 @@ func lose(i: int) -> void:
 			hurt(health, i == 1)
 			if i == 0:
 				blow_apart(1)
+		elif health <= 0 and i == 1:
+			pop(1)
+		elif health <= 0 and not burst:
+			blow_apart(1)
 	elif i in [2, 4, HIPS, 7, 9]:
 		if not crawling and not parts and health > 0 and rising <= 0:
 			toppling = TOPPLE
@@ -1111,7 +1150,7 @@ func limp(joined := true) -> void:
 		b.mass = piece.mass
 		b.continuous_cd = true # or fast ones go through walls
 		b.angular_damp = 0.6
-		b.collision_layer = Arena.ENEMY if health > 0 else 0 # shots go through the dead
+		b.collision_layer = Arena.ENEMY if health > 0 else Arena.DEAD
 		b.collision_mask = Arena.WORLD
 		if parts.is_empty(): # only torsos bump into each other, which is enough and much cheaper
 			b.collision_layer |= Arena.BODY
@@ -1274,6 +1313,7 @@ func rot_away() -> void:
 	set_physics_process(false)
 	var sink := create_tween().set_parallel()
 	for b in parts:
+		b.collision_layer = 0
 		b.freeze = true
 		sink.tween_property(b, "position:y", b.position.y - 0.8, 1.0)
 	sink.chain().tween_callback(queue_free)

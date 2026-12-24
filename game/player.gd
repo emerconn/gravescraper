@@ -196,6 +196,7 @@ func _physics_process(delta: float) -> void:
 		neck.speed.x -= 1.1 * hard
 		arms.speed.y -= 2.4 * hard
 		wrist.speed += Vector3(-3.2, randf_range(-0.8, 0.8), randf_range(-1.2, 1.2)) * hard
+	wade()
 	take_aim(delta)
 	lean_out(delta)
 	move_head(delta, flat.length() / SPEED)
@@ -568,7 +569,7 @@ func shoot(g: Dictionary) -> void:
 	var s: Dictionary = g.stats
 	var mode: String = s.get("mode", "bullet")
 	if mode == "well":
-		caught = caught.filter(func(e) -> bool: return is_instance_valid(e) and e.health > 0 and e.held > 0)
+		caught = caught.filter(func(e) -> bool: return is_instance_valid(e) and e.held > 0)
 	var flinging := mode == "well" and not caught.is_empty()
 	cooldown = s.delay * (lerpf(1.0, 0.4, minf(held_for / 2.5, 1)) if s.has("ramp") else 1.0)
 	arena.play("gun_" + g.id, null, [1.0, 0.93, 0.86][g.level], -1.5 if s.has("blast") else 0.0) # leaves room for the explosion
@@ -613,16 +614,25 @@ func trail(to: Vector3, color: Color, width := 0.02, time := 0.05) -> void:
 # Everything along a line of fire: zombies it goes through, then where it stops.
 func trace(dir: Vector3, pierce: int) -> Dictionary:
 	var from := camera.global_position
-	var found := {hits = [], end = from + dir * 100, wall = false}
+	var found := {hits = [], dead = [], end = from + dir * 100, wall = false}
 	var skip: Array[RID] = []
 	while true:
-		var hit: Dictionary = arena.ray(from, from + dir * 100, Arena.WORLD | Arena.ENEMY, skip)
+		var hit: Dictionary = arena.ray(from, from + dir * 100, Arena.WORLD | Arena.ENEMY | Arena.DEAD, skip)
 		if not hit:
 			return found
-		found.end = hit.position
 		skip.append(hit.rid)
-		if hit.collider.has_meta("zombie"): # part of a ragdoll
-			var e = hit.collider.get_meta("zombie")
+		var who = hit.collider.get_meta("zombie") if hit.collider.has_meta("zombie") else hit.collider
+		if hit.collider.collision_layer & Arena.DEAD: # these never stop a shot
+			hit.collider = who
+			if who is Arena.Enemy:
+				for b in who.parts:
+					skip.append(b.get_rid())
+				hit.merge(who.struck(from, dir), true)
+			found.dead.append(hit)
+			continue
+		found.end = hit.position
+		if who != hit.collider: # part of a ragdoll
+			var e = who
 			hit.collider = e
 			if found.hits.any(func(h: Dictionary) -> bool: return h.collider == e):
 				continue
@@ -644,6 +654,7 @@ func bullets(s: Dictionary) -> void:
 		var off: float = s.get("spread", 0.0) * (1 - aim * 0.65)
 		var dir := (aim_way() + camera.global_basis.x * randf_range(-off, off) + camera.global_basis.y * randf_range(-off, off)).normalized()
 		var shot := trace(dir, s.get("pierce", 0))
+		maul(shot.dead, s, dir)
 		for hit: Dictionary in shot.hits:
 			var e = hit.collider
 			var head: bool = hit.head
@@ -679,6 +690,28 @@ func bullets(s: Dictionary) -> void:
 		for e in struck.keys():
 			for other in (arena.near(e.position, s.shove) if s.has("shove") else [e]):
 				other.launch(push, s.knock * clampf(struck.get(other, 4) / 5.0, 0.3, 1.0) * clampf(1.6 - other.position.distance_to(position) / 12, 0.2, 1))
+
+# What a shot does to the dead and to what's left of them.
+func maul(dead: Array, s: Dictionary, dir: Vector3) -> void:
+	var force: float = clampf(5 + s.damage * 0.07, 6, 18) / pow(s.get("pellets", 1), 0.7) * (1.4 if s.has("knock") else 1.0)
+	for hit: Dictionary in dead:
+		if hit.collider is RigidBody3D:
+			arena.knock_about(hit.collider, hit.position, dir, force)
+		else:
+			hit.collider.maul(hit, s, dir, force)
+
+# Bodies and bits don't lie still when you run through them.
+func wade() -> void:
+	var flat := Vector3(velocity.x, 0, velocity.z)
+	if flat.length() < 2 or not is_on_floor():
+		return
+	var loose: Array = [] + get_tree().get_nodes_in_group("gibs")
+	for e in arena.near(position, 3, "bodies"):
+		loose += e.parts
+	for b: RigidBody3D in loose:
+		var off := b.global_position - position
+		if absf(off.x) < 0.5 and absf(off.z) < 0.5 and off.y < 1 and b.linear_velocity.length() < flat.length() * 0.6:
+			b.apply_central_impulse((flat * 0.35 + Vector3.UP * 0.7) * b.mass)
 
 func land(sound: String, damage: int) -> void:
 	get_tree().create_timer(0.048, false).timeout.connect(arena.play.bind(sound, null, clampf(1.12 - damage * 0.0016, 0.72, 1.12)))
@@ -723,6 +756,9 @@ func lightning(s: Dictionary) -> void:
 		at = nearest(at.position, 7, done)
 	if done:
 		arena.hud.hit_marker(false)
+	for e in arena.near(shot.end, 5, "bodies"): # the dead twitch
+		for b: RigidBody3D in e.parts:
+			b.apply_central_impulse((e.random_direction() + Vector3.UP) * randf_range(1, 3.5) * b.mass)
 
 func beam(s: Dictionary) -> void:
 	var shot := trace(aim_way(), s.pierce)
@@ -740,7 +776,7 @@ func grab(s: Dictionary) -> void:
 	var reach := minf(from.distance_to(shot.end), 22)
 	var at := from + aim_way() * maxf(reach - 1.6, 1.5) # clear of the wall it hit
 	at.y = position.y + 2.2
-	caught = arena.near(at, s.radius)
+	caught = arena.near(at, s.radius) + arena.near(at, s.radius, "bodies").filter(func(e) -> bool: return e.rising <= 0)
 	for e in caught:
 		e.grab(at)
 	arena.burst(at, Color(s.glow), 40)
@@ -765,6 +801,11 @@ func swing_at(damage: int, reach: float) -> void:
 		land("hit", 200)
 		e.hurt(damage)
 		arena.hud.hit_marker(false)
+	for e in in_front("bodies", reach):
+		if e.rising <= 0:
+			e.limp()
+			e.shove(-basis.z * 5 + Vector3.UP * 2.5)
+			land("hit", 200)
 
 # Which way the blade's tip moves across the screen in a slash.
 static func sweep(cut: int) -> Vector3:

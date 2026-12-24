@@ -59,6 +59,7 @@ const WORLD := 1
 const PLAYER := 2
 const ENEMY := 4
 const BODY := 16 # ragdoll torsos, so they bump into each other
+const DEAD := 32 # bodies and loose parts: shots tear them up and go on
 const FENCE := 8 # invisible: keeps everyone on the tower but lets shots out
 
 static var best := 0
@@ -1127,8 +1128,8 @@ func path(from: Vector3, to: Vector3) -> Array[Vector2i]:
 func ray(from: Vector3, to: Vector3, mask: int, skip: Array[RID] = []) -> Dictionary:
 	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, mask, skip))
 
-func near(at: Vector3, reach: float) -> Array:
-	return get_tree().get_nodes_in_group("enemies").filter(func(e: Enemy) -> bool: return e.position.distance_to(at) < reach)
+func near(at: Vector3, reach: float, group := "enemies") -> Array:
+	return get_tree().get_nodes_in_group(group).filter(func(e: Enemy) -> bool: return e.position.distance_to(at) < reach)
 
 # Only hurts zombies.
 func blast(at: Vector3, reach: float, damage: int, loud := true) -> void:
@@ -1145,7 +1146,12 @@ func blast(at: Vector3, reach: float, damage: int, loud := true) -> void:
 			e.sever(i, e.kick)
 			e.lose(i)
 		e.kick = Vector3.ZERO
+	for g: RigidBody3D in get_tree().get_nodes_in_group("gibs"):
+		if g.position.distance_to(at) < reach:
+			g.apply_central_impulse(((g.position - at).normalized() * 6 + Vector3.UP * 4) * g.mass)
 	for e: Enemy in get_tree().get_nodes_in_group("bodies"):
+		if e.position.distance_to(at + Vector3.DOWN * 0.9) < reach * 0.75 and damage >= 50 and e.rising <= 0 and not e.burst:
+			e.blow_apart(0.5)
 		for b in e.parts:
 			if b.position.distance_to(at) < reach:
 				b.apply_central_impulse(((b.position - at).normalized() * 5 + Vector3.UP * 3) * b.mass)
@@ -1234,7 +1240,7 @@ func listen(delta: float) -> void:
 # Something thrown away in a reload: it falls, clatters and lies there for a while.
 func toss(what: MeshInstance3D, speed: Vector3) -> void:
 	var b := RigidBody3D.new()
-	b.collision_layer = 0
+	b.collision_layer = DEAD
 	b.collision_mask = WORLD
 	b.continuous_cd = true
 	var box: AABB = what.get_aabb()
@@ -1286,9 +1292,10 @@ func add_gib(piece: Dictionary, cells: Variant, speed: Vector3, with := []) -> v
 		o.transform = from.affine_inverse() * other.mesh.global_transform
 		m.add_child(o)
 	var b := RigidBody3D.new()
-	b.collision_layer = 0
+	b.collision_layer = DEAD
 	b.collision_mask = WORLD
 	b.mass = 3
+	b.set_meta("flesh", true)
 	b.continuous_cd = true
 	var shape := CollisionShape3D.new()
 	shape.shape = BoxShape3D.new()
@@ -1364,6 +1371,18 @@ func spray(at: Vector3, dir: Vector3, power: float) -> void:
 			splat(hit.position, hit.normal, randf_range(0.12, 0.3) * (0.8 + power * 0.4))
 		else:
 			drip(at + way * reach, 0.16 + power * 0.08)
+
+# A shot meets something loose: a head, an arm, an empty magazine.
+func knock_about(what: RigidBody3D, at: Vector3, dir: Vector3, force: float) -> void:
+	what.apply_impulse((dir * force * 1.6 + Vector3.UP * 2) * what.mass, (at - what.global_position) * 0.5)
+	if not what.has_meta("flesh"):
+		return
+	spray(at, dir, 0.5)
+	if randf() < 0.3: # that was the end of it
+		spray(what.global_position, dir, 1.4)
+		play("plop", at)
+		what.remove_from_group("gibs")
+		what.queue_free()
 
 # Blood pumping out where a part came off.
 func bleed(on: Node3D, at: Vector3, dir: Vector3, time: float) -> void:
