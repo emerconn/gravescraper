@@ -1463,11 +1463,12 @@ func limp(joined := true) -> void:
 		var box := Gore.bounds(piece)
 		shape.shape.size = box.size * size
 		b.add_child(shape)
-		add_child(b)
-		b.global_transform = Transform3D(node.global_basis.orthonormalized(), piece.mesh.global_transform * box.get_center())
+		var at: Transform3D = piece.mesh.global_transform
+		b.transform = Transform3D(at.basis.orthonormalized(), at * box.get_center()) # everything before it's in the world, or each change costs again
 		b.linear_velocity = velocity
 		b.angular_velocity = Vector3(randf_range(-2, 2), randf_range(-2, 2), randf_range(-2, 2))
-		piece.pivot = piece.mesh.global_transform * piece.hinge
+		piece.pivot = at * piece.hinge
+		add_child(b)
 		node.reparent(b)
 		parts.append(b)
 		piece.part = b
@@ -1481,13 +1482,13 @@ func join(b: RigidBody3D, to: RigidBody3D, at: Vector3, bend: float) -> Joint3D:
 	j.top_level = true
 	j.swing_span = bend
 	j.twist_span = 0.4
-	add_child(j)
 	# The joint's x axis runs down the limb.
 	var along := (b.global_position - at).normalized()
 	var side := along.cross(Vector3.UP if absf(along.y) < 0.9 else Vector3.RIGHT).normalized()
-	j.global_transform = Transform3D(Basis(along, side, along.cross(side)), at)
-	j.node_a = j.get_path_to(to)
-	j.node_b = j.get_path_to(b)
+	j.transform = Transform3D(Basis(along, side, along.cross(side)), at)
+	j.node_a = NodePath("../" + to.name) # they all hang on this zombie
+	j.node_b = NodePath("../" + b.name)
+	add_child(j)
 	joints.append(j)
 	return j
 
