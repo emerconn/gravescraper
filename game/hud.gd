@@ -4,6 +4,8 @@ extends CanvasLayer
 
 const Console := preload("res://game/console.gd")
 const Shop := preload("res://game/shop.gd")
+const Guns := preload("res://game/guns.gd")
+const BESIDE := 240.0 # how wide the text beside the menu may be; the tests check that everything fits
 const SETTINGS := "user://settings.cfg"
 const BONE := Color("e9e0c9")
 const DIM_BONE := Color("9c947f")
@@ -602,7 +604,13 @@ func paint_prompt() -> void:
 	what = what.trim_prefix("[F] ")
 	var width := plain.get_string_size(what, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + (40 if usable else 0)
 	var at := Vector2(ink.size.x / 2 - width / 2, ink.size.y * 0.72)
-	strip(Rect2(at.x - 20, at.y - 28, width + 40, 42))
+	var more: Array[String] = arena.shop.details()
+	var wide := width
+	for line in more:
+		wide = maxf(wide, plain.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x)
+	strip(Rect2(ink.size.x / 2 - wide / 2 - 20, at.y - 28, wide + 40, 42 + more.size() * 22))
+	for i in more.size():
+		text(Vector2(ink.size.x / 2, at.y + 25 + i * 22), more[i], 17, AMBER if i == 0 and more.size() > 1 else DIM_BONE, 0, plain, 0)
 	if usable:
 		key(at + Vector2(0, -23), "F", 20)
 		at.x += 40
@@ -679,17 +687,26 @@ func paint_menu() -> void:
 	if again:
 		paint_build(middle - wide / 2 - 14)
 
-# Your upgrades, half in the space left of the menu and half right of it.
+# What you've made of yourself, beside the menu: your guns on the left, and your upgrades from the right on.
 func paint_build(room: float) -> void:
-	var all: Array = arena.player.perks
-	var left := ceili(all.size() / 2.0)
-	for k in all.size():
-		var perk: Dictionary = Shop.PERKS[all[k]]
-		var step := clampf(390.0 / left, 24, 58)
-		var at := Vector2(28 if k < left else ink.size.x - room + 4, 252 + (k if k < left else k - left) * step)
-		text(at, perk.name, 17, Color(perk.color), -1, plain, 5)
-		if step > 50: # or there's no room to say what they do
-			ink.draw_multiline_string(plain, at + Vector2(0, 17), perk.what, HORIZONTAL_ALIGNMENT_LEFT, room - 32, 14, 2, DIM_BONE)
+	var p = arena.player
+	var y := 232.0
+	for g: Dictionary in p.guns:
+		y = entry(Vector2(28, y), g.stats.name, Guns.about(g.id, g.level), Color(g.stats.glow), 20) + 6
+	var at := Vector2(ink.size.x - room + 4, 232)
+	for k in p.perks.size():
+		var perk: Dictionary = Shop.PERKS[p.perks[k]]
+		if at.x > 28 and at.y > ink.size.y - 40: # go on under the guns
+			at = Vector2(28, y + 14)
+		at.y = entry(at, perk.name, [perk.what], Color(perk.color), 17)
+
+# A name with a few lines under it. Returns where the next one goes.
+func entry(at: Vector2, name: String, lines: Array, color: Color, size: int) -> float:
+	text(at, name, size, color, -1, plain, 5)
+	for line: String in lines:
+		at.y += 16
+		text(at, line, 14, BONE.darkened(0.12), -1, plain, 4)
+	return at.y + 21
 
 func paint_death() -> void:
 	var size := ink.size

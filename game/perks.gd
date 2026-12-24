@@ -5,26 +5,26 @@ extends RefCounted
 const ALL := {
 	skull = {name = "THICK SKULL", what = "75 more health", build = "", color = "e8e0c8"},
 	hands = {name = "QUICK HANDS", what = "reload twice as fast", build = "", color = "e8e0c8"},
-	feet = {name = "FAST FEET", what = "20% faster, and sprint for longer", build = "", color = "e8e0c8"},
+	feet = {name = "FAST FEET", what = "20% faster, and longer sprints", build = "", color = "e8e0c8"},
 	wind = {name = "SECOND WIND", what = "get back up once", build = "", color = "e8e0c8"},
-	deep = {name = "DEEP POCKETS", what = "magazines hold half as much again", build = "", color = "e8e0c8"},
-	goods = {name = "GRAVE GOODS", what = "half as much money again", build = "", color = "e8e0c8"},
+	deep = {name = "DEEP POCKETS", what = "50% bigger magazines", build = "", color = "e8e0c8"},
+	goods = {name = "GRAVE GOODS", what = "50% more money", build = "", color = "e8e0c8"},
 	# The Evictor: get them off your roof.
 	heavy = {name = "HEAVY HANDS", what = "every fifth hit throws a zombie", build = "evictor", color = "ffb040"},
-	dominoes = {name = "DOMINOES", what = "thrown zombies take others with them", build = "evictor", color = "ffb040"},
-	evict = {name = "EVICTION BONUS", what = "$300 and 15 health for each one off the roof", build = "evictor", color = "ffb040"},
-	boots = {name = "STEEL TOES", what = "sprint into zombies to send them flying", build = "evictor", color = "ffb040"},
+	dominoes = {name = "DOMINOES", what = "thrown zombies topple others", build = "evictor", color = "ffb040"},
+	evict = {name = "EVICTION BONUS", what = "off the roof: $300 and 15 health", build = "evictor", color = "ffb040"},
+	boots = {name = "STEEL TOES", what = "sprint to send zombies flying", build = "evictor", color = "ffb040"},
 	# The Butcher: in pieces, please.
-	saw = {name = "BONE SAW", what = "arms and legs come off twice as easily, and it kills", build = "butcher", color = "ff4a4a"},
-	drinker = {name = "BLOOD DRINKER", what = "every limb they lose heals you", build = "butcher", color = "ff4a4a"},
+	saw = {name = "BONE SAW", what = "limbs come off twice as easily", build = "butcher", color = "ff4a4a"},
+	drinker = {name = "BLOOD DRINKER", what = "heals you for every limb they lose", build = "butcher", color = "ff4a4a"},
 	splash = {name = "SPLASH ZONE", what = "crawlers explode when they die", build = "butcher", color = "ff4a4a"},
 	# The Undertaker: one shot each.
-	kin = {name = "NEXT OF KIN", what = "a deadly headshot jumps to the nearest zombie", build = "undertaker", color = "b06bff"},
+	kin = {name = "NEXT OF KIN", what = "headshot kills jump to another", build = "undertaker", color = "b06bff"},
 	steady = {name = "STEADY HANDS", what = "headshots cost no ammo", build = "undertaker", color = "b06bff"},
-	words = {name = "LAST WORDS", what = "the last round in a magazine hits four times as hard", build = "undertaker", color = "b06bff"},
+	words = {name = "LAST WORDS", what = "the last round does 4x the damage", build = "undertaker", color = "b06bff"},
 	# Cold Storage: keep them on ice.
-	frost = {name = "COLD HANDS", what = "your shots slowly freeze them solid", build = "cold", color = "7adfff"},
-	shards = {name = "SHARDS", what = "frozen zombies burst twice as wide and chill the rest", build = "cold", color = "7adfff"},
+	frost = {name = "COLD HANDS", what = "your shots slowly freeze them", build = "cold", color = "7adfff"},
+	shards = {name = "SHARDS", what = "frozen ones burst wide and chill", build = "cold", color = "7adfff"},
 }
 const LEANING := 1.3 # how much likelier each upgrade of a build makes the others
 

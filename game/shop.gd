@@ -225,6 +225,15 @@ func prompt() -> String:
 		"gun": what = Guns.ALL[item].name
 	return "[F] " + what + ("  $%d" % price() if price() else "")
 
+# More about it, under the prompt.
+func details() -> Array[String]:
+	var g: Dictionary = arena.player.weapon()
+	if kind == "pap" and g.level < Guns.MAX_LEVEL:
+		return Guns.upgrade(g.id, g.level)
+	if kind == "gun" and not blocked() or kind == "box" and offer > 0:
+		return Guns.about(item, 0)
+	return []
+
 func use() -> void:
 	var cost := price()
 	if blocked() or arena.cash < cost:

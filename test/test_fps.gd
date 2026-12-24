@@ -747,6 +747,20 @@ func guns() -> void:
 	a.wave = 1
 	a.next = null
 
+	# Everything says what it does, and fits beside the menu
+	var long := []
+	var say: Array[String] = []
+	for id in a.Perks.ALL:
+		say.append(a.Perks.ALL[id].what)
+	for id in a.Guns.ALL:
+		for level in 3:
+			say.append_array(a.Guns.about(id, level))
+			check(level == 2 or a.Guns.upgrade(id, level)[1] != "", "Pack-a-Punch says what it does to %s %s" % [a.Guns.make(id, level).stats.name, a.Guns.upgrade(id, level) if level < 2 else ""])
+	for line in say:
+		if a.hud.plain.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x > a.hud.BESIDE:
+			long.append(line)
+	check(long.is_empty(), "all of it fits beside the menu %s" % [long])
+
 	# What the upgrades do
 	clear(a)
 	var fresh := func(perks: Array) -> void:
