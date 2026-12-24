@@ -1320,6 +1320,8 @@ func swept(way: Vector3) -> void:
 		b.life = 1.1
 		b.gravity = -5.0 if rubble else -0.6
 		b.shrinks = true
+	if player.leech: # you're the first to get rid of yours
+		player.leech.swept(-way)
 	var all := get_tree().get_nodes_in_group("enemies")
 	all.sort_custom(func(a: Enemy, b: Enemy) -> bool: return a.position.dot(way) > b.position.dot(way))
 	all += get_tree().get_nodes_in_group("bodies")

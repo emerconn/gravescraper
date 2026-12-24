@@ -238,6 +238,7 @@ var arena: Node3D
 var now := {} # the weather at the moment, sliding towards what it should be
 var want: Dictionary = WEATHER.clear
 var flash := 0.0
+var dim := 1.0 # less with something on your face
 var strike := 6.0 # until the next lightning
 var env: Environment
 var towers := MultiMeshInstance3D.new()
@@ -455,7 +456,7 @@ func apply() -> void:
 	env.background_color = now.haze
 	env.ambient_light_color = now.light.lerp(Color("ff8a4a"), fire * 0.55).lerp(Color("ffd9a8"), glare)
 	env.ambient_light_energy = 0.6 + flash * 0.5 + fire * 0.12 + glare * 0.5
-	env.adjustment_brightness = 1 + glare * 0.6
+	env.adjustment_brightness = dim * (1 + glare * 0.6)
 	# There's only one light for all of the outside. The fire has it first, low and long, and then the moon gets it back.
 	var moon: DirectionalLight3D = arena.moonlight
 	var burning: bool = kaboom.since < MOON_BACK

@@ -143,7 +143,7 @@ func _physics_process(delta: float) -> void:
 		return
 	unfold(delta)
 	if arena.doomed(): # it holds on, or lies there and burns
-		bite = 1.3
+		bite = 0.3
 		dazed = 1.3
 		if not on and randf() < delta * 14:
 			ember(position + Vector3.UP * 0.25, 0.09, 4)
@@ -409,7 +409,7 @@ func hold_on(much: float) -> void:
 		gush(8, Arena.BLOOD, 0.012)
 		stain(1)
 	var black := smoothstep(SUCK.every - 0.16, SUCK.every - 0.04, bite) # right after a bite
-	arena.air.adjustment_brightness = lerpf(0.36, 1, sqrt(maw.open)) * (1 - black * 0.8)
+	arena.city.dim = lerpf(0.36, 1, sqrt(maw.open)) * (1 - black * 0.8)
 	for k in links.size(): # what it drinks runs down its body
 		var full := pow(maxf(sin(stride * 7 - k * 1.1), 0), 3)
 		links[k].scale = Vector3(1 + full * 0.22, 1 + full * 0.22, 1) if k else Vector3.ONE
@@ -430,7 +430,7 @@ func let_go() -> void:
 	for link in links:
 		link.scale = Vector3.ONE
 	collision_layer = Arena.ENEMY
-	arena.air.adjustment_brightness = 1
+	arena.city.dim = 1
 	if arena.player.leech == self:
 		arena.player.leech = null
 
@@ -453,7 +453,7 @@ func torn_off(way: Vector3) -> void:
 func _exit_tree() -> void:
 	if on and is_instance_valid(body): # it's on the camera, so it wouldn't go with the rest
 		body.queue_free()
-		arena.air.adjustment_brightness = 1
+		arena.city.dim = 1
 		if is_instance_valid(arena.player):
 			arena.player.leech = null
 
