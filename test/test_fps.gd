@@ -1434,6 +1434,8 @@ func guns() -> void:
 	await frames(240)
 	check(is_instance_valid(stayer) and not stayer.thrown and absf(stayer.position.y) < 0.1, "a short throw lands it back on its feet")
 
+	await throws(a, p)
+
 	# The gravity gun next to a wall: nobody goes through it, and nobody moves in step.
 	clear(a)
 	a.box(a.level, Vector3(18, 2, 22), Vector3(8, 4, 1), a.brick)
@@ -1467,8 +1469,6 @@ func guns() -> void:
 	check(inside == 0, "thrown zombies don't go through walls (%d)" % inside)
 	await frames(200)
 	check(crowd.all(func(e): return is_instance_valid(e) == false or e.parts.is_empty()), "zombies that land get back up")
-
-	await throws(a, p)
 
 	# Gore
 	clear(a)
