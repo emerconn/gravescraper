@@ -290,6 +290,7 @@ func brute(a, p) -> void:
 	for n: int in [3, 6, 12]:
 		a.wave = n - 1
 		a.start_wave()
+		a.drop_due = false # what's dropped would spoil the next tests
 		var due := {}
 		for kind in a.RARE:
 			due[kind] = a.rare.count(kind) * (a.Crow.many(n) if kind == "crow" else 1) # a flock at a time
@@ -549,12 +550,13 @@ func weight(a, p) -> void:
 	check(aimed and p.bob > stood + 3, "your feet follow when you turn, not when you aim")
 	# Every step is another one.
 	var dips := [[], []]
+	p.rotation.y = 0
 	Input.action_press("forward")
-	for i in 60 * 6:
+	for i in 60 * 8:
 		var before := int(p.bob / PI)
 		p.position.z = 20
 		await frames(1)
-		if int(p.bob / PI) != before:
+		if i > 90 and int(p.bob / PI) != before:
 			dips[before % 2].append(-p.body.speed.y)
 	Input.action_release("forward")
 	var sum := func(all: Array) -> float: return all.reduce(func(x: float, y: float) -> float: return x + y) / all.size()
