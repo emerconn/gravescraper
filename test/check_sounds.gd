@@ -9,7 +9,7 @@ func _initialize() -> void:
 	root.add_child(a)
 	a.timer = 1e9
 	var began := Time.get_ticks_msec()
-	while sfx.all.size() < sfx.recipes().size():
+	while not sfx.all or sfx.pending:
 		await create_timer(0.05).timeout
 	print("SOUND %d sounds ready after %d ms" % [sfx.all.size(), Time.get_ticks_msec() - began])
 	for n: String in sfx.all:
@@ -22,7 +22,14 @@ func _initialize() -> void:
 	var stress := "--stress" in OS.get_cmdline_user_args()
 	var tape := AudioEffectRecord.new()
 	AudioServer.add_bus_effect(0, tape)
+	var only := ""
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--fight="):
+			only = arg.trim_prefix("--fight=").replace("_I", " I")
+	var captured := false
 	for gun: String in ["pistol", "sawed_off", "revolver"]:
+		if only and only != "reload_" + gun:
+			continue
 		p.guns.assign([a.Guns.make(gun)])
 		p.equip(0)
 		p.weapon().ammo = 1
@@ -32,10 +39,13 @@ func _initialize() -> void:
 		await create_timer(p.weapon().stats.reload + 0.7).timeout
 		tape.set_recording_active(false)
 		tape.get_recording().save_to_wav("res://reference/reload_%s.wav" % gun)
+		captured = true
 		assert(p.weapon().ammo == p.weapon().stats.mag)
 	p.endless = true
-	for g: String in ["nail_gun", "freeze", "pistol", "pistol II", "minigun", "sawed_off", "revolver", "rifle", "smg", "tesla", "gravity", "scythe"]:
-		p.guns.assign([a.Guns.make(g.trim_suffix(" II"), 2 if "II" in g else 0)])
+	for g: String in ["nail_gun", "freeze", "pistol", "pistol I", "pistol II", "minigun", "sawed_off", "revolver", "rifle", "smg", "tesla", "gravity", "scythe"]:
+		if only and only != g:
+			continue
+		p.guns.assign([a.Guns.make(g.get_slice(" ", 0), 2 if "II" in g else 1 if " I" in g else 0)])
 		p.equip(0)
 		var peaks: Array[float] = []
 		var most := 0
@@ -57,7 +67,7 @@ func _initialize() -> void:
 			p.camera.rotation.x = atan2(to.y, Vector2(to.x, to.z).length())
 			if not p.weapon().stats.has("auto") and not stress:
 				p.click = 0.08
-			elif stress and k % (2 if "II" in g else 6) == 0 and not p.weapon().stats.has("auto"):
+			elif stress and k % (2 if " I" in g else 6) == 0 and not p.weapon().stats.has("auto"):
 				p.reloading = 0
 				p.shoot(p.weapon())
 			await create_timer(0.05).timeout
@@ -68,12 +78,18 @@ func _initialize() -> void:
 		await create_timer(0.7).timeout
 		tape.set_recording_active(false)
 		tape.get_recording().save_to_wav("res://reference/fight_%s.wav" % g.replace(" ", "_"))
+		captured = true
 		peaks.sort()
 		var squashed := 0.0
 		for v in peaks:
 			squashed += maxf(v + 0.5, 0) / peaks.size()
 		print("SOUND fight with %-9s usually %3.0f dB, at most %3.0f dB, estimated reduction %.1f dB on average, %d sounds at once" % [g, peaks[25], peaks[-1], squashed, most])
 		await create_timer(0.3).timeout
+	if only and only != "stairs":
+		if not captured:
+			push_error("Unknown encounter " + only)
+		quit(0 if captured else 1)
+		return
 	a.go_to_floor(1)
 	a.timer = 1e9
 	await create_timer(2.8).timeout

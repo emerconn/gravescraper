@@ -1,5 +1,6 @@
 // Opens the game like a visitor and says when each step of loading is over, in ms since the page was asked for.
 //   ./build.sh && node test/load.mjs        SIZE=1728x1080x2 is the default
+// UNTIL="sounds ready" node test/load.mjs   waits for the last sound variant too.
 // Anything the game prints that starts with "LOAD" is shown as a step too, so put those where you want to look, and take them out again.
 import {spawn} from 'node:child_process';
 import {existsSync, mkdtempSync, readFileSync, rmSync} from 'node:fs';
@@ -11,7 +12,7 @@ const root = join(import.meta.dirname, '..'), work = mkdtempSync(join(tmpdir(), 
 const [wide, high, sharp] = (process.env.SIZE ?? '1728x1080x2').split('x');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const children = [spawn('npx', ['-y', 'wrangler@4.177.0', 'dev', '-c', join(root, 'web/wrangler.jsonc'), '--port', PORT, '--inspector-port', '0'], {stdio: 'ignore'})];
-const url = process.env.URL ?? `http://localhost:${PORT}/gravescraper/?seed=1`;
+const url = process.env.URL ?? `http://localhost:${PORT}/gravescraper/?seed=1&load_sounds`;
 while (!await fetch(url).then(r => r.ok, () => false)) await sleep(200);
 children.push(spawn(CHROME, ['--headless=new', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--remote-debugging-port=0', `--user-data-dir=${join(work, 'profile')}`,
 	'--no-first-run', `--window-size=${wide},${high}`, `--force-device-scale-factor=${sharp}`, 'about:blank'], {stdio: 'ignore'}));

@@ -24,7 +24,7 @@ const LEVELS := {
 	coins = -1.0, nuke = 6.5, mag_out = -5.0, mag_in = -3.0, rack = -2.5, clack = -3.0, shell_in = -3.5, lock = -3.0, click = -3.5, spin = -1.0, rain = -18.0, thunder = 0.5,
 	gun_revolver = 10.0, gun_sawed_off = 10.0, gun_pistol = 9.0, step = -3.5, shuffle = -1.0, casing = -10.0, impact = 5.5, thud = 0.0, groan = -1.5, hit = 0.0,
 	headshot = 1.0, snarl = -3.5, scream = -1.5, slice = 2.5, kill = -0.5, gore = -3.5, chunk = -6.0, plop = -14.5, rip = 2.5, head = 3.5, chest = 3.5, crack = -4.0,
-	roar = 3.5, boom = 7.0, blast = -1.0, dig = 4.0, hurt = -6.5, gun_minigun = 5.5, gun_smg = 7.5, gun_rifle = 8.5, gun_nail_gun = 6.5, gun_freeze = 0.0,
+	roar = 3.5, boom = 7.0, blast = 8.5, dig = 4.0, hurt = -6.5, gun_minigun = 5.5, gun_smg = 7.5, gun_rifle = 8.5, gun_nail_gun = 6.5, gun_freeze = 0.0,
 	buy = -2.5, deny = -2.0, wind = -12.0, strain = 0.5, heart = 0.5, far = 0.5, wonder = 0.0, heal = -1.5, power = 0.5, swing = -8.0, orb = 3.0, die = -7.0, reload_minigun = -13.5,
 	gun_scythe = -1.0, gun_gravity = 4.5, gun_tesla = -0.5, shatter = 3.5, freeze = 2.5, wave = 0.5, rumble = -2.5} # dB
 const EASE := 0.25 # the last share of every layer slides to silence; stopping short clicks
@@ -34,6 +34,7 @@ const MOST := {groan = 3, scream = 2, snarl = 2, kill = 2, shuffle = 4, casing =
 	head = 2, chest = 2, hit = 1, headshot = 1, boom = 2, blast = 2, dig = 3} # at once; one more and the oldest makes way. Guns get two.
 
 static var all := {} # name: its variants. Fills up in the background, because making them takes a while.
+static var pending := 0
 static var started := false
 static var last := {} # name: the variant played most recently
 
@@ -74,8 +75,11 @@ static func recipes() -> Dictionary:
 						m = [[0.014, 0.075, 0.65, vary(1450), 59]], t = [[0.012, 0.05, 0.9, 320, 105, 0.0003, 75]]}
 				elif n == "gun_freeze":
 					r[n][-1].body = {under = 0.68, drive = 1.5, n = [[0, 0.19, 1.0, 850, 3100, 130, 0.025, 9], [0, 0.17, 0.6, 10000, 6300, 2600, 0.02, 9]]}
-				elif n in ["boom", "blast"]:
-					r[n][-1].body = bang(1.0 if n == "boom" else 0.0)
+				elif n == "blast":
+					r[n][-1].body = detonation()
+					r[n][-1].detail = 0.5
+				elif n == "boom":
+					r[n][-1].body = bang()
 				elif n == "nuke":
 					r[n][-1].body = cataclysm()
 				elif n in LATCH:
@@ -128,15 +132,23 @@ static func cataclysm() -> Dictionary:
 	return r
 
 # An explosion: slower and lower than a gun, so it's heard under one, then debris coming down.
-static func bang(big: float) -> Dictionary:
+static func detonation() -> Dictionary:
+	# The pistol has the leading edge. The expanding gas peaks between shots, then drops fast.
+	return {drive = 2.5,
+		n = [[0, 0.14, 1.4, vary(910), 210, 70, 0.008, 25],
+			[0.012, 0.18, 0.55, 2400, 480, 390, 0.009, 21],
+			[0.045, 0.24, 0.26, 880, 240, 80, 0.018, 16]],
+		t = [[0, 0.15, 1.85, vary(150), 52, 0.004, 20]]}
+
+static func bang() -> Dictionary:
 	return {rate = 32000, drive = 4.0, loud = 0.95,
 		n = [
 			[0, 0.03, 0.7, 7000, 2500, 500, 0.0006, 80], # the crack
-			[0, 0.3 + big * 0.5, 1.3, vary(2400), 240, 70, 0.003, 26 - big * 21], # the roar
-			[0.03, 0.45 + big * 1.1, 0.6, vary(850), 150, 60, 0.03, 20 - big * 17.5], # rolling
-			[0.06, 0.4 + big * 0.7, 0.22, 5000, 1400, 900, 0.03, 7 - big * 3]], # debris
-		t = [[0, 0.35 + big * 0.4, 1.2, vary(115), 33, 0.001, 32 - big * 27], [0, 0.22, 0.55, vary(280), 85, 0.001, 15]],
-		echo = [[vary(0.17), 0.2], [vary(0.36), 0.12]] if big > 0.5 else []}
+			[0, 0.8, 1.3, vary(2400), 240, 70, 0.003, 5], # the roar
+			[0.03, 1.55, 0.6, vary(850), 150, 60, 0.03, 2.5], # rolling
+			[0.06, 1.1, 0.22, 5000, 1400, 900, 0.03, 4]], # debris
+		t = [[0, 0.75, 1.2, vary(115), 33, 0.001, 5], [0, 0.22, 0.55, vary(280), 85, 0.001, 15]],
+		echo = [[vary(0.17), 0.2], [vary(0.36), 0.12]]}
 
 # The recording supplies the slide, spring and metal. Only the seat needs more weight.
 static func latch(heavy: float) -> Dictionary:
@@ -202,6 +214,7 @@ static func make_all() -> void:
 	var first := ["gun_pistol", "step", "gore", "groan", "hit", "headshot", "head", "impact", "casing", "rip", "wave", "kill"]
 	for n: String in first + list.keys().filter(func(n: String) -> bool: return n not in first):
 		for one: Dictionary in (list[n] if list[n] is Array else [list[n]]):
+			pending += 1
 			WorkerThreadPool.add_task(func() -> void: add.call_deferred(n, rebuild(one, n in ["wind", "rain"]) if one.has("shape") else make(one)))
 
 static func pick(n: String) -> AudioStreamWAV:
@@ -211,6 +224,9 @@ static func pick(n: String) -> AudioStreamWAV:
 
 static func add(n: String, sound: AudioStreamWAV) -> void:
 	all.get_or_add(n, []).append(sound)
+	pending -= 1
+	if pending == 0 and OS.has_feature("web") and JavaScriptBridge.eval("location.search.includes('load_sounds')", true):
+		print("LOAD sounds ready")
 
 # World gets some echo and can be muffled; the limiter keeps big fights from distorting.
 static func setup_buses() -> void:

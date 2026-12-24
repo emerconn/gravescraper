@@ -1,4 +1,4 @@
-// Ears for someone who can't hear: checks the sounds the game really makes.
+// Record the real mix, or just one encounter with --fight=pistol_II.
 //   node test/check_sounds.mjs              how loud each one is, and how loud a fight gets
 //   node test/check_sounds.mjs step head    also draws all variants of these: reference/game_<name>.png
 //                                           (time across, pitch up from 50 Hz to 15 kHz, brighter is louder)
@@ -11,8 +11,8 @@ const root = join(import.meta.dirname, '..'), dir = join(root, 'reference/.game'
 rmSync(dir, {recursive: true, force: true});
 mkdirSync(dir, {recursive: true});
 writeFileSync(join(root, 'reference/.gdignore'), '');
-const stress = process.argv.includes('--stress');
-const run = spawnSync('docker', ['run', '--rm', '-v', `${root}:/game`, 'godot-arm', '--script', 'test/check_sounds.gd', '--', ...(stress ? ['--stress'] : [])], {encoding: 'utf8'});
+const flags = process.argv.slice(2).filter(s => s.startsWith('--'));
+const run = spawnSync('docker', ['run', '--rm', '-v', `${root}:/game`, 'godot-arm', '--script', 'test/check_sounds.gd', '--', ...flags], {encoding: 'utf8'});
 const said = run.stdout + run.stderr;
 if (run.status || /SCRIPT ERROR/.test(said)) throw Error(said);
 const lines = said.split('\n').filter(l => l.startsWith('SOUND')).map(l => l.slice(6));
@@ -49,12 +49,14 @@ const sfx = readFileSync(join(root, 'game/sfx.gd'), 'utf8').match(/const LEVELS 
 const volume = Object.fromEntries([...sfx.matchAll(/(\w+) = (-?[\d.]+)/g)].map(m => [m[1], +m[2]]));
 const files = readdirSync(dir).filter(f => f.endsWith('.wav')).sort();
 const names = [...new Set(files.map(f => f.split('.')[0]))];
-const loud = names.map(n => [n, loudest(read(`${n}.0.wav`)) + (volume[n] ?? 0)]).sort((a, b) => a[1] - b[1]);
+const requested = process.argv.slice(2).filter(s => !s.startsWith('--'));
+const focused = flags.some(s => s.startsWith('--fight='));
+const loud = names.filter(n => !focused || n === 'gun_pistol' || requested.includes(n)).map(n => [n, loudest(read(`${n}.0.wav`)) + (volume[n] ?? 0)]).sort((a, b) => a[1] - b[1]);
 const pistol = loud.find(l => l[0] === 'gun_pistol')[1];
 console.log('How loud on laptop speakers, compared to a pistol shot (below about -15 dB you hardly notice it in a fight):');
 for (const [n, v] of loud) console.log(`${(v - pistol).toFixed(0).padStart(4)} dB  ${n}`);
 console.log(`\n${lines.join('\n')}\n(keep average estimated reduction under 1 dB, listen to reference/fight_*.wav)`);
-for (const n of process.argv.slice(2).filter(n => n !== '--stress')) {
+for (const n of requested) {
 	const all = files.filter(f => f.split('.')[0] === n).map(read);
 	if (!all.length) { console.log('no sound called', n); continue; }
 	picture(join(root, `reference/game_${n}.png`), all.map(s => s.x), all[0].rate, 1);

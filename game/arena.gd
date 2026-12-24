@@ -1355,7 +1355,7 @@ func play(sound: String, at = null, pitch := 1.0, louder := 0.0) -> void:
 	game.add_child(out)
 	if at != null:
 		out.position = at
-		out.unit_size = 6.0 if sound == "impact" else 3.5
+		out.unit_size = 9.0 if sound == "blast" else 6.0 if sound == "impact" else 3.5
 		out.max_db = out.volume_db
 		out.attenuation_filter_cutoff_hz = 9500 # keep nearby threats crisp
 	out.finished.connect(out.queue_free)
