@@ -160,5 +160,13 @@ func encounter(a, which: String) -> bool:
 			await create_timer(3.2).timeout
 			priest.hurt(1)
 			await create_timer(1.5).timeout
+		"revival":
+			var body = put.call("walker", 0, 4)
+			body.hurt(body.health)
+			await create_timer(1.4).timeout
+			var priest = put.call("necromancer", 1, 6)
+			priest.attack = 0
+			priest.begin_cast()
+			await create_timer(4.7).timeout
 		_: return false
 	return true

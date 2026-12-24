@@ -1,4 +1,9 @@
 {
+	"spiral": [["freesound/108265.", 0.82, 1.34]],
+	"join_bone": [["deep-bone-crackbreak-sfx/deep break 3.", 0, 0.13], ["deep-bone-crackbreak-sfx/deep break 5.", 0, 0.14]],
+	"stitch": [["fleshy-bone-breaksnap-sfx/wet break 5.", 0, 0.078]],
+	"skull": [["fleshy-bone-breaksnap-sfx/wet break 4.", 0, 0.21]],
+	"reborn": [["100-cc0-sfx/slam_01", 0, 0.47]],
 	"chant": [["freesound/438989.", 0, 0.86], ["freesound/438989.", 0.95, 0.91], ["freesound/438989.", 2.1, 0.82]],
 	"invoke": [["freesound/232145.", 4.08, 0.98], ["freesound/232145.", 5.57, 0.96]],
 	"beam": [["freesound/740198.", 0.1, 1.15]],

@@ -20,6 +20,7 @@ var facing := 0.0
 var from := {} # piece: where it was lying
 var on := {} # pieces that are in place
 var clock := 0.0
+var whirl: Node
 var mark: MeshInstance3D # the circle under it
 var lumps: Array[MeshInstance3D] = [] # what its new head is made from
 var head_lost := false
@@ -30,6 +31,7 @@ func _init(body: Node3D) -> void:
 	var at: Vector3 = e.parts[0].position
 	var under: Dictionary = arena.ray(at, at + Vector3.DOWN * 4, Arena.WORLD)
 	base = under.position if under else at + Vector3.DOWN * 0.3
+	whirl = arena.play("spiral", base + Vector3.UP, 0.82)
 	var to: Vector3 = arena.player.position - base
 	facing = atan2(-to.x, -to.z)
 	for joint in e.joints:
@@ -135,11 +137,11 @@ func snap(i: int, n: int) -> void:
 	b.fastest = 4.5
 	b.life = 0.4
 	arena.spray(at, Vector3.UP, 0.3)
-	arena.play("crack", at, 0.75 + n * 0.06, 3)
-	arena.play("chunk", at, 0.8 + n * 0.04)
+	arena.play("skull" if i == 1 else "join_bone", at, 0.84 if i in [0, 1, 6] else 1.08)
 	arena.player.shake = maxf(arena.player.shake, 0.3 * clampf(1.3 - at.distance_to(arena.player.position) / 9, 0, 1))
 	if not piece.has("on"):
 		return
+	arena.play("stitch", at, 0.95 + n * 0.018)
 	# Stitches round the joint. They stay.
 	var width: float = minf(piece.size.x, piece.size.z) * 0.5 + 0.012
 	for k in 5:
@@ -168,6 +170,7 @@ func scraps(t: float) -> void:
 		g.linear_velocity = g.linear_velocity.lerp((to.normalized() + to.cross(Vector3.UP).normalized() * 0.9) * 6.5, 0.12)
 
 func clean() -> void:
+	arena.hush(whirl)
 	mark.queue_free()
 	for lump in lumps:
 		lump.queue_free()
@@ -197,5 +200,4 @@ func finish() -> void:
 	ring.fastest = 9
 	ring.damping = 9
 	ring.gravity = -1
-	arena.play("boom", base, 1.5, -5)
-	arena.play("snarl", base, 0.7, 4)
+	arena.play("reborn", base)

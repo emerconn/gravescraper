@@ -20,9 +20,11 @@ const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in
 # A short impact at the player, then the break out in the world.
 const SMACK := {hit = [0.36, 0], headshot = [0.22, 2], slice = [0.7, 2],
 	head = [0.64, 4], chest = [1.0, 3], rip = [0.42, 2]}
-const RANGE := {chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
+const RANGE := {spiral = 7.0, join_bone = 7.0, stitch = 7.0, skull = 7.0, reborn = 8.0,
+	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	spiral = 0.0, join_bone = 2.0, stitch = 3.5, skull = 4.0, reborn = 4.0,
 	chant = 0.0, invoke = 1.0, beam = -7.0, sever_rite = 3.0,
 	stomp = 3.5, pound = 4.0, slam = 6.0,
 	grasp = 3.0, hoist = 3.5, hurl = 4.0, collision = 5.0,
@@ -36,7 +38,8 @@ const LEVELS := {
 const EASE := 0.25 # the last share of every layer slides to silence; stopping short clicks
 const VOICES := 18 # sounds at once; beyond that the small ones make way
 const SMALL := ["shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
-const MOST := {chant = 2, invoke = 2, beam = 2, sever_rite = 2,
+const MOST := {spiral = 2, join_bone = 2, stitch = 2, skull = 2, reborn = 2,
+	chant = 2, invoke = 2, beam = 2, sever_rite = 2,
 	stomp = 2, pound = 2, slam = 2, groan = 3, scream = 2, snarl = 2, kill = 2, shuffle = 4, casing = 2, plop = 3, thud = 3, chunk = 2, impact = 3, crack = 2, gore = 1, rip = 2, slice = 3,
 	head = 2, chest = 2, hit = 1, headshot = 1, boom = 2, blast = 2, dig = 3} # at once; one more and the oldest makes way. Guns get two.
 
@@ -100,6 +103,20 @@ static func recipes() -> Dictionary:
 					r[n][-1].body = {drive = 2.25,
 						n = [[0, 0.14, 0.72, 2800, 9700, 450, 0.065, 6], [0.071, 0.16, 1.3, 3200, 270, 170, 0.001, 26]],
 						t = [[0.07, 0.24, 1.23, 198, 56, 0.002, 18]]}
+				elif n == "spiral":
+					r[n][-1].body = {drive = 1.35, under = 0.74, n = [
+						[0, 0.72, 1.0, 380, 2100, 100, 0.35, 2.5],
+						[0.43, 0.55, 0.96, 480, 2400, 120, 0.29, 3],
+						[0.83, 0.44, 0.95, 550, 3200, 150, 0.25, 3.5]]}
+				elif n in ["join_bone", "skull"]:
+					r[n][-1].body = smack([0.78, 2] if n == "skull" else [0.38, 0], false)
+					r[n][-1].detail = 0.83
+				elif n == "stitch":
+					r[n][-1].delay = 0.066
+				elif n == "reborn":
+					r[n][-1].body = {drive = 2.4,
+						n = [[0, 0.18, 1.16, 1250, 330, 75, 0.001, 24], [0.067, 0.16, 0.85, 820, 220, 80, 0.003, 22]],
+						t = [[0, 0.33, 1.42, 141, 48, 0.003, 13]]}
 				elif n == "stomp":
 					r[n][-1].body = {drive = 2.6,
 						t = [[0, 0.21, 1.3, vary(133), 41, 0.002, 20]],
@@ -627,6 +644,10 @@ static func rebuild(r: Dictionary, loops := false) -> AudioStreamWAV:
 			for i in mini(out.size(), body.size()):
 				body[i] += out[i] * detail
 			out = body
+	if r.has("delay"):
+		var lead := PackedFloat32Array()
+		lead.resize(int(r.delay * rate))
+		out = lead + out
 	if r.has("onset"):
 		var fade := mini(int(r.onset * rate), out.size())
 		for i in fade:
