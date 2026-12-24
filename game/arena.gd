@@ -14,6 +14,7 @@ const Dressing := preload("res://game/dressing.gd")
 const City := preload("res://game/city.gd")
 const Bodies := preload("res://game/bodies.gd")
 const Orb := preload("res://game/orb.gd")
+const Vents := preload("res://game/vents.gd")
 
 const COLS := 18 # that every floor has, around the stairs. Floors.area has the real size.
 const ROWS := 16
@@ -207,9 +208,17 @@ func warm_up() -> void:
 				Gore.carve(e.pieces[i], Vector3.ZERO, 0.1)
 				e.redraw(i)
 			e.pieces[1].mesh.material_override = coat
-	var orb := Orb.new()
-	orb.process_mode = PROCESS_MODE_DISABLED
-	all.add_child(orb)
+	for flesh: bool in [false, true]:
+		var orb := Orb.new()
+		orb.flesh = flesh
+		orb.process_mode = PROCESS_MODE_DISABLED
+		all.add_child(orb)
+	for smoke: CPUParticles3D in [Vents.puff(), Vents.flames()]:
+		smoke.process_mode = PROCESS_MODE_ALWAYS
+		all.add_child(smoke)
+		smoke.emitting = true
+	var heat := mesh_box(Vector3.ONE, Vents.heat(), Vector3.LEFT)
+	all.add_child(heat)
 	for kind: String in DROPS:
 		all.add_child(drop_sign(kind))
 	for id: String in ["kin", "skull"]:
@@ -466,6 +475,12 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 					if not is_instance_valid(root):
 						return
 		batch(root, d.boxes)
+	if d.grates:
+		var vents := Vents.new()
+		vents.name = "vents"
+		vents.arena = self
+		d.grates.map(vents.add)
+		root.add_child(vents)
 
 static var rocks := {}
 static func rock_of(look: Dictionary) -> Material:

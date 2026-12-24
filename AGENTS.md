@@ -53,6 +53,7 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 | `game/bodies.gd` | Sculpts every zombie from small painted blocks: shapes, clothes, wounds, a few looks for each kind. |
 | `game/gore.gd` | Body parts as grids of blocks: carving holes, slicing along planes, dropping what comes loose, redrawing. |
 | `game/orb.gd` | Spitter acid. |
+| `game/vents.gd` | The glowing grates of the boilers: steam, shimmering air, and fire that burns anyone standing there. |
 | `game/player.gd` | Movement, health, perks, carrying and firing guns, key bindings. |
 | `game/armory.gd` | What guns look like: parts, moving groups, hands, and each gun's own reload as keyframes. |
 | `game/guns.gd` | Table of every gun: numbers, specials, looks, sound, Pack-a-Punch changes. Add guns here. |
@@ -72,6 +73,7 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 - **A new plan** is a shape in `PLANS` and a function that puts walls and crates in the map. It doesn't need to care about the stairs or closed-off places: `make` clears the first and `join` opens the second. Parapets, lamps, shops and graves find their own places. To look at one, print the map or film it from above.
 - **A new theme** is a line in `THEMES` plus a `wall_`, a `crate_`, clutter and a landmark in `dressing.gd`. Those are only for show; `build_floor` makes the collision. `dress` works a few cells each frame, because clearing a floor must not stutter.
 - **Pathfinding** uses one grid, for the current floor only (`use_map`). Anything solid that isn't in the map is invisible to it, so zombies will walk into it.
+- **Grates:** `dressing.gd` notes where the glowing ones are and `dress` hands them to one `vents.gd` per floor. Each hisses and flickers for a second before it blows, so you can get off it, or lure zombies onto it. Anything see-through that should show in the shimmer must draw after it (`render_priority`).
 - **The city** should be New York or Dubai: tall, detailed, far down. Towers are boxes in one multimesh (`building` has the shapes) and `TOWERS` paints their windows, so more of them cost nothing. `WEATHER` lists the kinds; `weather_of` picks one for a floor and `now` slides towards it. Our own tower's `shaft` grows as you climb.
 - **Seeds:** in `floors.gd` use only the passed-in `rng`, never `randf()`, `pick_random()` or `shuffle()`.
 - **Collision layers:** `FENCE` is an invisible wall that keeps everyone on the tower but lets bullets through.

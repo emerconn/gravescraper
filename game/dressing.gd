@@ -6,6 +6,7 @@ const Arena := preload("res://game/arena.gd")
 const H := 4.0 # walls
 const LOW := 1.2 # crates
 
+var grates: Array[Vector3] = [] # glowing ones, which are more than decoration (vents.gd)
 var boxes := [] # what has been added: [where, size, material] of each, for Arena.batch
 var rng := RandomNumberGenerator.new()
 var look: Dictionary
@@ -384,6 +385,7 @@ func clutter(at: Vector3) -> void:
 				add(Vector3(1.5, 0.03, 0.06), at + Vector3(0, 0.022, -0.65 + k * 0.26), paint("6a5a4a", 0.7))
 			if rng.randf() < 0.5:
 				add(Vector3(1.2, 0.012, 1.2), at + Vector3.UP * 0.02, lit("ff4a10", 0.9))
+				grates.append(at)
 		"arch":
 			add(Vector3(1.5, 0.014, 2.0), at + Vector3.UP * 0.01, paint("5a1018"))
 			for x: float in [-0.68, 0.68]:

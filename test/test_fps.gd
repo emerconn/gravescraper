@@ -771,6 +771,33 @@ func guns() -> void:
 	a.wave = 1
 	a.next = null
 
+	# Fire out of the grates
+	clear(a)
+	p.position = Vector3(18, 0, 3)
+	p.health = 100
+	var vents = a.Vents.new()
+	vents.arena = a
+	vents.add(Vector3(18, 0, 3))
+	vents.add(Vector3(18, 0, 12))
+	a.level.add_child(vents)
+	vents.due.assign([0.05, 99.0])
+	p.safe = 0
+	await frames(50)
+	check(p.health == 100 and 0 in vents.going, "a grate warns you before it blows")
+	await frames(60)
+	check(p.health < 100, "and burns you if you stay (%d)" % p.health)
+	p.position = Vector3(20.5, 0, 3)
+	p.health = 100
+	await frames(30)
+	check(p.health == 100, "but not from beside it")
+	var burned = dummy(a, Vector3(18, 0, 12))
+	vents.due[1] = 0.05
+	await frames(110)
+	check(burned.health < 100000, "zombies burn too (%d)" % (100000 - burned.health))
+	await frames(130)
+	check(vents.going.is_empty() and vents.fires.is_empty(), "then it's over, and cleaned up")
+	vents.free()
+
 	# Spitters show what they're doing
 	clear(a)
 	p.position = Vector3(18, 0, 3)
