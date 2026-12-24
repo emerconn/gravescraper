@@ -9,6 +9,7 @@ writeFileSync(join(root, 'reference/.gdignore'), '');
 const PISTOL = 'gun_pistol/0/1/0', RIFLE = 'gun_rifle/0/1/0', SHOTGUN = 'gun_sawed_off/0/1/0', PAIR = 'gun_pistol/0/0.93/-1.5', SCYTHE = 'gun_scythe/0/1/0', STEP = 'step/0/1/0', WIND = 'wind/0/1/0', HIT = 'hit/0/1/0';
 // sound: [metres away, what covers it, how many ms after that it starts]
 const USUAL = {
+	gurgle: [8, STEP, 0], spit: [8, STEP, 0], lob: [8, STEP, 0], acid: [1, HIT, 0],
 	squirm: [3, STEP, 0], hatch: [5, STEP, 0], scuttle: [4, WIND, 0], shriek: [3, STEP, 0], clamp: [0, STEP, 0], snap: [0, HIT, 0], grind: [0, HIT, 70], tear_free: [0, STEP, 0],
 	spiral: [6, STEP, 0], join_bone: [5, STEP, 0], stitch: [6, 'join_bone/6/1/0', 65], skull: [5, STEP, 0], reborn: [5, STEP, 0],
 	chant: [8, STEP, 0], invoke: [8, STEP, 0], beam: [8, STEP, 0], sever_rite: [6, PISTOL, 0],

@@ -110,6 +110,7 @@ var speed := 0.0
 var crawling := false
 var skin: StandardMaterial3D
 var look := randi() % Bodies.LOOKS
+var acid_breath: Node
 var casting := -1.0 # seconds since it began to spit or throw
 var throwing := -1 # which arm it throws with, or -1 to spit
 var lump: MeshInstance3D # what it tore out
@@ -731,7 +732,7 @@ func begin_cast() -> void:
 	casting = 0.0
 	var arms := [0, 1].filter(func(k: int) -> bool: return not armless(3 + k * 2))
 	throwing = arms.pick_random() if arms and randf() < THROWS else -1
-	arena.play("snarl", position, throat * 1.15)
+	acid_breath = arena.play("gurgle", mouth(), 0.92)
 
 # It was hit while doing that.
 func spoil() -> void:
@@ -765,6 +766,8 @@ func cast(delta: float) -> void:
 		stop_casting()
 
 func stop_casting() -> void:
+	if is_instance_valid(acid_breath):
+		arena.hush(acid_breath)
 	casting = -1.0
 	pieces[0].mesh.scale = Vector3.ONE
 	if is_instance_valid(lump):
@@ -814,7 +817,7 @@ func spit() -> void:
 		lump.queue_free()
 	orb.aim(arena.player.position + Vector3.UP * 1.25, SPIT * (1.35 if orb.flesh else 1.0))
 	arena.game.add_child(orb)
-	arena.play("orb", orb.position, 0.8 if orb.flesh else 1.0)
+	arena.play("lob" if orb.flesh else "spit", orb.position)
 
 # Bosses stop, glow, then run at you.
 func rush(delta: float, dist: float) -> float:

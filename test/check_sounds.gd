@@ -183,5 +183,11 @@ func encounter(a, which: String) -> bool:
 			await create_timer(1.65).timeout
 			p.grip = 1.1
 			await create_timer(1.0).timeout
+		"spitter":
+			var s = put.call("spitter", 0, 6)
+			for arm in [-1, 0]:
+				s.begin_cast()
+				s.throwing = arm
+				await create_timer(2.4).timeout
 		_: return false
 	return true

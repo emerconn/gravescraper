@@ -1,4 +1,8 @@
 {
+	"gurgle": [["80-cc0-creature-sfx/burble_02", 0, 0.73]],
+	"spit": [["80-cc0-creature-sfx/spit_01", 0, 0.36]],
+	"lob": [["80-cc0-creature-sfx/spit_02", 0, 0.34]],
+	"acid": [["100-cc0-sfx/splash_01", 0, 0.81], ["100-cc0-sfx/splash_02", 0, 0.74]],
 	"squirm": [["80-cc0-creture-sfx-2/slime_05", 0, 0.21]],
 	"hatch": [["fleshy-bone-breaksnap-sfx/wet break 4.", 0, 0.38]],
 	"scuttle": [["80-cc0-creature-sfx/bug_02", 0, 0.13], ["80-cc0-creature-sfx/bug_03", 0, 0.11]],

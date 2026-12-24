@@ -20,10 +20,12 @@ const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in
 # A short impact at the player, then the break out in the world.
 const SMACK := {hit = [0.36, 0], headshot = [0.22, 2], slice = [0.7, 2],
 	head = [0.64, 4], chest = [1.0, 3], rip = [0.42, 2]}
-const RANGE := {spiral = 7.0, join_bone = 7.0, stitch = 7.0, skull = 7.0, reborn = 8.0,
+const RANGE := {gurgle = 8.0, spit = 8.0, lob = 8.0, acid = 5.0,
+	spiral = 7.0, join_bone = 7.0, stitch = 7.0, skull = 7.0, reborn = 8.0,
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	gurgle = 1.0, spit = 3.0, lob = 3.0, acid = 0.5,
 	squirm = -3.0, hatch = 4.0, scuttle = -3.5, shriek = -1.5, clamp = 2.0, snap = 0.0, grind = -5.5, tear_free = 2.5,
 	spiral = 0.0, join_bone = 2.0, stitch = 3.5, skull = 4.0, reborn = 4.0,
 	chant = 0.0, invoke = 1.0, beam = -7.0, sever_rite = 3.0,
@@ -39,7 +41,8 @@ const LEVELS := {
 const EASE := 0.25 # the last share of every layer slides to silence; stopping short clicks
 const VOICES := 18 # sounds at once; beyond that the small ones make way
 const SMALL := ["scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
-const MOST := {squirm = 2, scuttle = 3, hatch = 2, shriek = 2,
+const MOST := {gurgle = 2, spit = 2, lob = 2, acid = 2,
+	squirm = 2, scuttle = 3, hatch = 2, shriek = 2,
 	spiral = 2, join_bone = 2, stitch = 2, skull = 2, reborn = 2,
 	chant = 2, invoke = 2, beam = 2, sever_rite = 2,
 	stomp = 2, pound = 2, slam = 2, groan = 3, scream = 2, snarl = 2, kill = 2, shuffle = 4, casing = 2, plop = 3, thud = 3, chunk = 2, impact = 3, crack = 2, gore = 1, rip = 2, slice = 3,
@@ -105,6 +108,17 @@ static func recipes() -> Dictionary:
 					r[n][-1].body = {drive = 2.25,
 						n = [[0, 0.14, 0.72, 2800, 9700, 450, 0.065, 6], [0.071, 0.16, 1.3, 3200, 270, 170, 0.001, 26]],
 						t = [[0.07, 0.24, 1.23, 198, 56, 0.002, 18]]}
+				elif n == "gurgle":
+					r[n][-1].body = {drive = 1.5, under = 0.88,
+						v = [[0, 0.68, 0.8, 74, 150, 0.56, 0.14, 0.85]]}
+				elif n in ["spit", "lob"]:
+					r[n][-1].body = {drive = 2.2, under = 1.1,
+						n = [[0, 0.19, 1.13, 4200, 590, 360, 0.005, 16]] if n == "spit" else
+							[[0, 0.24, 1.3, 1450, 260, 130, 0.057, 9], [0.059, 0.115, 0.73, 3200, 500, 270, 0.001, 27]]}
+				elif n == "acid":
+					r[n][-1].body = {drive = 1.43,
+						n = [[0, 0.12, 1.0, 2150, 820, 170, 0.002, 34], [0.032, 0.79, 0.63, 8900, 3700, 2150, 0.055, 3.8]]}
+					r[n][-1].detail = 0.95
 				elif n == "hatch":
 					r[n][-1].body = smack([1.0, 5], false)
 					r[n][-1].detail = 0.88
