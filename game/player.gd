@@ -394,7 +394,7 @@ func bullets(s: Dictionary) -> void:
 		if shot.wall:
 			arena.burst(shot.end, Color("ffc060"), 5)
 			if i == 0:
-				arena.play("impact", shot.end)
+				get_tree().create_timer(0.07, false).timeout.connect(arena.play.bind("impact", shot.end)) # any sooner and the gun hides it
 		if s.has("blast"):
 			arena.blast(shot.end, s.blast, s.damage)
 		if i < 4: # enough to see the spread

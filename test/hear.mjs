@@ -1,4 +1,5 @@
 // Can you hear each sound through everything that plays with it?   node test/hear.mjs [--fix] [sound ...]
+// Wind is left out: it comes and goes, so one recording says little.
 // --fix changes LEVELS in game/sfx.gd until each comes through as clearly as WANT says. Run it again until nothing moves.
 // Records every sound out of the real game, then works out how much of it is left under what usually covers it, the way an ear
 // works: a louder sound at the same pitch hides a softer one, and goes on hiding it for a moment after. On laptop speakers.
@@ -13,7 +14,7 @@ const PISTOL = 'gun_pistol/0/1/0', RIFLE = 'gun_rifle/0/1/0', SHOTGUN = 'gun_saw
 // sound: [metres away, what covers it, how many ms after that it starts]
 const USUAL = {
 	hit: [0, PISTOL, 35], headshot: [0, PISTOL, 35], gore: [6, PISTOL, 60], crack: [6, PISTOL, 60], kill: [6, PISTOL, 0], rip: [6, SHOTGUN, 30], head: [6, PISTOL, 10], chest: [6, SHOTGUN, 30],
-	chunk: [6, PISTOL, 60], impact: [8, PISTOL, 0], casing: [0, PISTOL, 450], thud: [6, PISTOL, 600], blast: [7, PAIR, 50], boom: [7, SHOTGUN, 0], slice: [2.5, SCYTHE, 100], shatter: [5, 'gun_freeze/0/1/0', 0],
+	chunk: [6, PISTOL, 60], impact: [8, PISTOL, 70], casing: [0, PISTOL, 450], thud: [6, PISTOL, 600], blast: [7, PAIR, 50], boom: [7, SHOTGUN, 0], slice: [2.5, SCYTHE, 100], shatter: [5, 'gun_freeze/0/1/0', 0],
 	groan: [8, STEP, 0], shuffle: [6, WIND, 0], snarl: [2, STEP, 0], scream: [9, STEP, 0], dig: [9, STEP, 0], plop: [5, WIND, 0], orb: [9, STEP, 0], freeze: [5, 'gun_freeze/0/1/0', 0],
 	step: [0, WIND, 0], swing: [0, WIND, 0], roar: [0, STEP, 0], hurt: [0, HIT, 0], heal: [0, STEP, 0], power: [0, STEP, 0], buy: [0, WIND, 0], deny: [0, WIND, 0], wonder: [0, WIND, 0], wave: [0, STEP, 0], rumble: [0, STEP, 0],
 	heart: [0, STEP, 60], die: [0, HIT, 0], far: [9, WIND, 0], wind: [0, null, 0],
@@ -23,7 +24,7 @@ const USUAL = {
 // How clearly each should come through: 0 is a pistol shot, -10 half as loud, under -26 nobody notices.
 const WANT = {
 	blast: -5, boom: -3, hit: -6, headshot: -5, head: -7, chest: -7, rip: -10, gore: -11, crack: -13, chunk: -15, kill: -8, slice: -6, thud: -14, impact: -14, casing: -18, plop: -23,
-	groan: -13, snarl: -8, scream: -8, shuffle: -21, dig: -11, orb: -12, roar: -5, shatter: -8, freeze: -11, step: -16, swing: -11, heart: -12, far: -19, wind: -22, hurt: -7, die: -6,
+	groan: -13, snarl: -8, scream: -8, shuffle: -21, dig: -11, orb: -12, roar: -5, shatter: -8, freeze: -11, step: -16, swing: -11, heart: -12, far: -19, hurt: -7, die: -6,
 	reload_pistol: -12, reload_sawed_off: -12, reload_smg: -12, reload_revolver: -12, reload_rifle: -12, reload_nail_gun: -13, reload_minigun: -12, reload_energy: -14, buy: -11, deny: -13, heal: -8, power: -5, wonder: -8, wave: -9, rumble: -10,
 };
 const fix = process.argv.includes('--fix'), asked = process.argv.slice(2).filter(a => a !== '--fix');
