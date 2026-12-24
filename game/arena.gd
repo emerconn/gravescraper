@@ -332,6 +332,31 @@ func off_edge(p: Vector3) -> Vector3:
 	var at := cell_of(p)
 	return Vector3.ZERO if map[at] != " " else (cell_center(at.x, at.y) - p) * Vector3(1, 0, 1)
 
+func is_roof(p: Vector3) -> bool:
+	return map.get(Vector2i(floori(p.x / CELL), floori(p.z / CELL)), " ") != " "
+
+# The upper part of a parapet: whoever aims there means over it.
+func is_low_edge(p: Vector3) -> bool:
+	return not is_roof(p) and p.y > floor_y(wave) + PARAPET_H / 2 and p.y < floor_y(wave) + PARAPET_H + 0.1
+
+# The points something thrown along this line flies through to get off the roof: over the edge, down past it, and on.
+func way_out(from: Vector3, dir: Vector3) -> Array:
+	var ground := floor_y(wave)
+	var edge := from
+	for i in 160:
+		var p := from + dir * i * 0.5
+		if p.y < ground:
+			break
+		if is_roof(p):
+			edge = p
+	edge.y = maxf(edge.y, ground + PARAPET_H + 0.9)
+	var goals := [edge]
+	var down := (from.y - ground + 1) / maxf(-dir.y, 0.001)
+	if down < 60:
+		goals.append(from + dir * down)
+	goals.append(goals[-1] + dir * 20)
+	return goals
+
 # The cells that hold one of these characters, as a few rectangles that don't overlap.
 static func pieces(map: Dictionary, what: String, most: int, but := Rect2i()) -> Array[Rect2i]:
 	var left := {}
@@ -1549,15 +1574,51 @@ func build_splats() -> void:
 	splats.custom_aabb = AABB(Vector3.ONE * -1e5, Vector3.ONE * 2e5)
 	game.add_child(splats)
 
-func splat(at: Vector3, normal: Vector3, size: float, color := Color("6e0606")) -> void:
+# thin: how wide it is for its length.
+func splat(at: Vector3, normal: Vector3, size: float, color := Color("6e0606"), thin := randf_range(0.5, 1)) -> void:
 	var flat := Basis(Quaternion(Vector3.UP, normal)) if normal.y > -0.99 else Basis(Vector3.RIGHT, PI)
-	flat = flat * Basis(Vector3.UP, randf() * TAU) * Basis.from_scale(Vector3(size, 1, size * randf_range(0.5, 1)))
+	flat = flat * Basis(Vector3.UP, randf() * TAU) * Basis.from_scale(Vector3(size, 1, size * thin))
 	var i := splat_count % SPLATS
 	# Slightly different heights, or overlapping ones flicker.
 	splats.multimesh.set_instance_transform(i, Transform3D(flat, at + normal * randf_range(0.012, 0.03)))
 	splats.multimesh.set_instance_color(i, color.darkened(randf() * 0.5))
 	splat_count += 1
 	splats.multimesh.visible_instance_count = mini(splat_count, SPLATS)
+
+# Where a body hits something at full speed: dust, bits of the floor, and a lot of blood. solid: whether it was more than another body.
+func crater(at: Vector3, normal: Vector3, way: Vector3, solid: bool) -> void:
+	var back := (way.bounce(normal) + normal).normalized()
+	spray(at + normal * 0.2, back, 3.0)
+	spray(at + normal * 0.2, normal, 2.0)
+	play("collision", at, 0.75, 5)
+	player.shake = maxf(player.shake, clampf(1.5 - at.distance_to(player.position) / 14, 0, 1.1))
+	if not solid:
+		return
+	var side := normal.cross(Vector3.RIGHT if absf(normal.x) < 0.9 else Vector3.UP).normalized()
+	var big := clampf(at.distance_to(player.camera.global_position) / 6, 0.3, 1.2) # at your feet it would hide everything
+	for i in 9: # a ring of it that runs out along the floor, and some straight up
+		var dust := burst(at + normal * 0.2, Color("5a5249").darkened(randf() * 0.4), 14 if i else 24, (0.28 if i else 0.4) * big)
+		dust.life = 0.9
+		dust.direction = side.rotated(normal, i * TAU / 8) + normal * 0.22 if i else normal
+		dust.spread = 14 if i else 40
+		dust.slowest = 5
+		dust.fastest = 17 if i else 10
+		dust.damping = 5
+		dust.gravity = 0.6
+		dust.smallest = 0.3
+		dust.shrinks = true
+	var chips := burst(at + normal * 0.1, Color("2a2723"), 40, 0.13)
+	chips.life = 1.0
+	chips.direction = back
+	chips.spread = 60
+	chips.slowest = 3
+	chips.fastest = 10
+	chips.smallest = 0.3
+	for i in 11: # blood, and cracks that all go through the middle
+		if i < 5:
+			splat(at + side.rotated(normal, randf() * TAU) * randf_range(0, 0.9), normal, randf_range(0.7, 1.5))
+		else:
+			splat(at + side.rotated(normal, randf() * TAU) * 0.2, normal, randf_range(1.6, 3.4), Color("0b0a09"), 0.035)
 
 # Blood falling on whatever is below.
 func drip(from: Vector3, size: float) -> void:

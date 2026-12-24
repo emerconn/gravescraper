@@ -47,6 +47,7 @@ const HELD_TIME := 4.0
 const LOSE := [0.35, 0.45, 0.65, 0.6, 0.65, 0.6, 0.4, 0.6, 0.5, 0.6, 0.5] # a part is lost below this share of itself; same order as pieces
 const BOSS_LEAST := 0.6 # bosses keep this much of their head and torso, but can lose arms and legs
 const TOSS_TIME := 0.5 # a throw keeps pushing this long, so it gets over the edge
+const FLUNG := 38.0 # how fast the gravity gun throws them, in m/s
 const GET_UP := 0.4
 const BODY_TIME := 16.0 # how long the dead lie around
 const FALL := 6.0 # this far below the floor counts as thrown off the roof
@@ -89,6 +90,10 @@ var thrown := false
 var toss := Vector3.ZERO # sideways speed of a throw
 var toss_time := 0.0
 var impact := 0 # damage when it hits something
+var ram := 0 # and what it does to whoever it flies into
+var met := [] # who that was
+var goals := [] # the points it flies through
+var lands := false # and whether the last one is where it stops
 var hurled := 0 # and what it does to you if it hits you
 var kick := Vector3.ZERO # which way an explosion throws the body
 var getting_up := 0.0
@@ -1622,15 +1627,115 @@ func launch(dir: Vector3, power: float) -> void:
 	held = 0
 	thrown = health > 0
 	resting = 0
+	goals = []
+	met = [self]
 	dir.y = 0
 	toss = dir.normalized() * power
 	toss_time = TOSS_TIME if power > 0 else 0.0
 	shove(toss + Vector3.UP * minf(power * 0.6, 9))
 	parts[0].angular_velocity = random_direction() * randf_range(2, 9)
 
+# By the gravity gun: straight to each of these points in turn, and it doesn't stop for anyone on the way.
+# solid: the last one is on a floor or a wall. Otherwise it goes on if there's nobody there.
+func throw_to(points: Array, power: int, solid := true) -> void:
+	unearth()
+	limp()
+	held = 0
+	resting = 0
+	thrown = health > 0
+	impact = power
+	ram = maxi(power / 2, 1)
+	met = [self]
+	goals = points.duplicate()
+	lands = solid
+	toss = parts[0].position.direction_to(goals[0]) * FLUNG
+	toss_time = 0.3 # and that's more than it needs
+	var from := parts[0].position
+	for at: Vector3 in goals:
+		toss_time += from.distance_to(at) / FLUNG
+		from = at
+	for b in parts:
+		b.freeze = false # nailed to something
+		b.collision_layer &= ~Arena.BODY # those behind it would get stuck on it
+		b.collision_mask &= ~Arena.BODY
+		b.linear_velocity = toss
+		b.sleeping = false
+	parts[0].angular_velocity = random_direction() * randf_range(4, 12)
+
+func fly(delta: float) -> void:
+	var torso := parts[0]
+	var way := toss.normalized()
+	toss_time -= delta
+	if toss_time <= 0 or torso.linear_velocity.dot(way) < toss.length() * 0.25 or arena.ray(torso.position, torso.position + way * 0.6, Arena.WORLD): # something is in the way
+		crash(way)
+		return
+	var to: Vector3 = goals[0] - torso.position
+	if to.length() < 0.25:
+		if goals.size() == 1:
+			goals = []
+			toss_time = 0
+			if lands or arena.near(position, 1.7).any(func(e) -> bool: return e != self and e in met):
+				crash(way)
+			else: # nothing there, so it goes on
+				shove(way * FLUNG)
+				speed_before = way * FLUNG
+			return
+		goals.pop_front()
+		to = goals[0] - torso.position
+	toss = to.limit_length(FLUNG * delta) / delta
+	torso.linear_velocity = toss
+	if randf() < 0.4:
+		arena.burst(torso.position, Arena.BLOOD, 8, 0.08).fastest = 3
+
+# Knocks down everyone a thrown one meets, once each. With Dominoes they fly on, into the next one.
+func run_over(at: Vector3, reach: float, way: Vector3) -> void:
+	for e in arena.near(at, reach):
+		if e in met or e.rising > RISE * 0.6 or e.thrown:
+			continue
+		met.append(e)
+		arena.play("collision", e.position, 1.1)
+		arena.spray(e.middle(), (way + Vector3.UP * 0.4).normalized(), 2.0)
+		e.hurt(ram if ram else 60)
+		if e.rising > 0: # still halfway in its grave
+			continue
+		if e.boss or e.kind == "brute":
+			e.stagger(way, 12)
+			continue
+		var after = null
+		if arena.has("dominoes"):
+			after = arena.player.nearest(e.position, 9, [e] + get_tree().get_nodes_in_group("enemies").filter(func(o) -> bool: return o.thrown or o.rising > 0))
+		if after:
+			e.throw_to([after.position + Vector3.UP * (0.5 if after.crawling else 1.1)], (ram if ram else 60) * 2, false)
+		else:
+			e.launch(way + random_direction() * 0.5 * way.length(), 7)
+
+# The end of a throw: it stops dead, and whatever it hit gives way.
+func crash(way: Vector3) -> void:
+	var torso := parts[0]
+	var hit: Dictionary = arena.ray(torso.position - way * 0.5, torso.position + way * 1.5, Arena.WORLD)
+	if not hit: # skimming the floor
+		hit = arena.ray(torso.position, torso.position + Vector3.DOWN * 0.9, Arena.WORLD)
+	var out: Vector3 = hit.normal if hit else Vector3.UP
+	arena.crater(hit.get("position", torso.position), out, way, not hit.is_empty())
+	goals = []
+	toss_time = 0
+	run_over(torso.position + Vector3.DOWN * 0.9, 2.1, way)
+	var hurts := impact
+	impact = 0
+	ram = 0
+	hurt(hurts)
+	if health <= 0 and not burst and hurts >= max_health * OVERKILL: # was dead already
+		arena.later.append([get_instance_id(), "blow_apart", [0.65]])
+	for b in parts:
+		b.linear_velocity = out * randf_range(1.5, 4) + random_direction() * 1.5
+	torso.collision_layer |= Arena.BODY
+	torso.collision_mask |= Arena.BODY
+	speed_before = torso.linear_velocity
+
 # Thrown at you by another one.
 func hurl(speed_now: Vector3, hurts: int) -> void:
 	held = 0
+	goals = []
 	toss_time = 0
 	resting = 0
 	thrown = health > 0
@@ -1650,6 +1755,8 @@ func grab(at: Vector3) -> void:
 	limp()
 	held = HELD_TIME
 	thrown = true
+	goals = []
+	ram = 0
 	resting = 0
 	held_at = at
 	spin = random_direction() * randf_range(1.5, 8)
@@ -1661,12 +1768,11 @@ func grab(at: Vector3) -> void:
 func tumble(delta: float) -> void:
 	var torso := parts[0]
 	position = torso.position + Vector3.DOWN * 0.9 * size
-	if thrown and held <= 0 and torso.linear_velocity.length() > 6 and arena.has("dominoes"):
-		for e in arena.near(position, 1.9):
-			if e != self and e.rising <= 0 and not e.thrown and not e.boss:
-				e.hurt(60)
-				e.launch(torso.linear_velocity, 13)
-				arena.play("thud", e.position)
+	if held <= 0 and torso.linear_velocity.length() > 6 and (ram or thrown and arena.has("dominoes")):
+		run_over(position, 1.5 if ram else 1.9, torso.linear_velocity.normalized())
+	if goals:
+		fly(delta)
+		return
 	if health <= 0:
 		left -= delta * (0.4 if get_tree().get_node_count_in_group("necromancers") else 1.0) # something to work with
 		drip_time -= delta
@@ -1698,6 +1804,9 @@ func tumble(delta: float) -> void:
 			shove(speed_before * 0.25 + Vector3.UP * 2)
 	var stopped := (speed_before - torso.linear_velocity).length() > 7
 	if stopped or speed_before.y < -2.5 and torso.linear_velocity.y > -0.5:
+		if ram:
+			crash(speed_before.normalized())
+			return
 		arena.play("collision" if hurled else "thud", position)
 	if stopped:
 		hurled = 0
@@ -1752,6 +1861,7 @@ func stand(time := GET_UP) -> void:
 		rise.tween_property(piece.node, "transform", piece.get("rest", piece.node.transform), time)
 	hull.disabled = false
 	thrown = false
+	ram = 0
 	getting_up = time
 	think = 0
 

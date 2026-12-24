@@ -241,6 +241,111 @@ func click() -> void:
 	Input.action_release("shoot")
 
 # A zombie standing still, on open ground in front of the player.
+# Picks up this many zombies, aims at a point and throws them. "off": how far from where the shot would go each came down,
+# or -1 if it went off the roof. "sunk": how often a body part was in the floor.
+func hurl_at(a, p, many: int, level: int, at: Vector3, sights := false, from := Vector3(18, 0, 3), dead := false) -> Dictionary:
+	stand_at(a, p, from)
+	for e in get_nodes_in_group("bodies"):
+		e.free()
+	p.guns.assign([a.Guns.make("gravity", level)])
+	p.equip(0)
+	var held := []
+	for i in many:
+		held.append(dummy(a, from + Vector3(i % 4 * 1.3 - 2, 0, 4 + i / 4 * 1.3)))
+	await frames(35)
+	if dead:
+		for e in held:
+			e.max_health = 80
+			e.health = 80
+			e.hurt(80)
+		await frames(60)
+	aim(p, held[many / 2].position + Vector3.UP * (0.3 if dead else 1.0))
+	await click()
+	await frames(50)
+	aim(p, at)
+	if sights:
+		Input.action_press("aim")
+		await frames(30)
+	var got: int = p.caught.size()
+	var way: Vector3 = p.aim_way()
+	var eye: Vector3 = p.camera.global_position
+	var target: Vector3 = Plane(Vector3.UP, at).intersects_ray(eye, way) if way.y < -0.02 else at
+	p.shoot(p.weapon())
+	Input.action_release("aim")
+	var off := {}
+	var flying := {}
+	var sunk := 0
+	for k in 200:
+		for e in held:
+			if not is_instance_valid(e) or e in off or e.parts.is_empty():
+				continue
+			for part in e.parts:
+				if part.position.y < -0.06 and a.is_roof(part.position):
+					sunk += 1
+			if e in flying and e.impact == 0: # it hit something
+				off[e] = snappedf(e.parts[0].position.distance_to(target), 0.1)
+			elif e.impact:
+				flying[e] = true
+		await physics_frame
+	return {got = got, sunk = sunk, off = held.map(func(e) -> float: return -1.0 if not is_instance_valid(e) else off.get(e, 99.0))}
+
+# The gravity gun throws them exactly where you aim.
+func throws(a, p) -> void:
+	var there := func(r: Dictionary) -> bool: return r.sunk == 0 and r.off.all(func(d: float) -> bool: return d >= 0 and d < 1)
+	for many: int in [1, 3, 14]:
+		var level: int = {1: 0, 3: 1, 14: 2}[many]
+		for spot: Array in [["your own feet", Vector3(18, 0, 3.8)], ["the floor 6 m away", Vector3(17.5, 0, 9)], ["the far side", Vector3(12, 0, 26)]]:
+			var r := await hurl_at(a, p, many, level, spot[1], many == 3)
+			check(r.got == many and there.call(r), "%d thrown at %s land there %s, sunk %d" % [r.got, spot[0], r.off, r.sunk])
+	a.box(a.level, Vector3(18, 0.6, 14), Vector3(2, 1.2, 2), a.wood)
+	var crate: Array = a.level.get_node("solid1").get_children().slice(-1)
+	var r := await hurl_at(a, p, 3, 0, Vector3(18, 1.2, 13.7))
+	check(r.off.all(func(d: float) -> bool: return d >= 0 and d < 1.4), "three thrown at the top of a crate land there %s" % [r.off])
+	crate[0].free()
+	r = await hurl_at(a, p, 3, 0, Vector3(17.5, 0, 9), false, Vector3(18, 0, 3), true)
+	check(there.call(r), "the dead fly just as well %s, %d caught" % [r.off, r.got])
+	r = await hurl_at(a, p, 3, 0, Vector3(18, 1.6, 40), false, Vector3(18, 0, 14))
+	check(r.off == [-1.0, -1.0, -1.0], "straight ahead they go over the edge %s" % [r.off])
+	r = await hurl_at(a, p, 3, 0, Vector3(18, 1.1, 32.1), true, Vector3(18, 0, 24))
+	check(r.off == [-1.0, -1.0, -1.0], "and over the parapet, if you aim at the top of it %s" % [r.off])
+
+	# Up the stairs
+	a.open_stairs()
+	var ramp: Node = a.level.get_children()[-1]
+	var well: Rect2 = a.stairwell(1)
+	var step := Vector3(well.get_center().x, a.FLOOR_H / 2, well.get_center().y)
+	r = await hurl_at(a, p, 3, 0, step, false, Vector3(step.x, 0, well.end.y + 5))
+	check(there.call(r), "thrown at the middle of the stairs they land there %s" % [r.off])
+	ramp.free()
+
+	# Those they meet
+	for perk: String in ["", "dominoes"]:
+		stand_at(a, p, Vector3(18, 0, 3))
+		p.perks.assign([perk] if perk else [])
+		var ball = dummy(a, Vector3(18, 0, 6))
+		var line := []
+		for spot: Vector3 in [Vector3(18, 0, 10), Vector3(20.5, 0, 14), Vector3(17, 0, 17.5)]:
+			line.append(dummy(a, spot))
+		var ogre = dummy(a, Vector3(19, 0, 11.5) if perk == "" else Vector3(18, 0, 28), "brute")
+		await frames(3)
+		ball.throw_to([Vector3(18, 0.3, 10.5)], 250)
+		await frames(40)
+		var hurts: Array = line.map(func(e) -> int: return 100000 - e.health)
+		if perk:
+			check(hurts.all(func(h: int) -> bool: return h >= 125), "Dominoes: they fly on into the next one, and so on %s" % [hurts])
+		else:
+			check(line[0].thrown and hurts == [125, 0, 0], "whoever a thrown one lands on is hurt once and knocked over %s" % [hurts])
+			check(100000 - ogre.health == int(125 * ogre.BRUTE.tough) and not ogre.thrown, "a brute only feels it")
+		check(100000 - ball.health == 250, "and it hurts itself")
+	p.perks.clear()
+	stand_at(a, p, Vector3(18, 0, 3))
+	var pulp = dummy(a, Vector3(18, 0, 6))
+	pulp.health = 80
+	pulp.max_health = 80
+	pulp.throw_to([Vector3(18, 0.3, 10)], 250)
+	await frames(30)
+	check(is_instance_valid(pulp) and pulp.burst, "an ordinary one bursts")
+
 # Puts you somewhere with nothing going on.
 func stand_at(a, p, at: Vector3) -> void:
 	clear(a)
@@ -1362,6 +1467,8 @@ func guns() -> void:
 	check(inside == 0, "thrown zombies don't go through walls (%d)" % inside)
 	await frames(200)
 	check(crowd.all(func(e): return is_instance_valid(e) == false or e.parts.is_empty()), "zombies that land get back up")
+
+	await throws(a, p)
 
 	# Gore
 	clear(a)

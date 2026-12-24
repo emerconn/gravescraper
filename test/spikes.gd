@@ -44,6 +44,16 @@ for id: String in ["pistol", "sawed_off", "smg", "revolver", "rifle", "nail_gun"
 		player.shoot(player.weapon())
 		await get_tree().create_timer(0.12).timeout
 	await watch.call("firing the " + id, 0.7)
+player.guns.assign([Guns.make("gravity", 2), Guns.make("pistol")])
+player.equip(0)
+await crowd.call(16)
+player.shoot(player.weapon())
+await get_tree().create_timer(1.0).timeout
+player.camera.rotation.x = -0.25
+await get_tree().process_frame
+player.shoot(player.weapon())
+await watch.call("%d thrown at the floor" % get_tree().get_nodes_in_group("enemies").size(), 1.5)
+player.camera.rotation.x = 0
 await crowd.call(6)
 player.equip(1)
 await watch.call("swapping", 0.4)
