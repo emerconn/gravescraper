@@ -308,7 +308,7 @@ func tread(n: int, beat: float, swing: float, home: Vector3, lead: float, high: 
 		if aloft[n]:
 			aloft[n] = false
 			spots[n] = Vector3(aims[n].x, position.y, aims[n].z)
-			lands(n)
+			foot_down(n)
 		return spots[n]
 	if not aloft[n]:
 		aloft[n] = true
@@ -328,7 +328,7 @@ func sole(k: int) -> float:
 	var long: float = pieces[7 + k * 2].size.z / 2
 	return -0.064 - long if pieces[7 + k * 2].node.global_basis.z.y > 0 else long - 0.064
 
-func lands(_n: int) -> void:
+func foot_down(_n: int) -> void:
 	pass
 
 func drops(_at: Vector3) -> void:

@@ -122,7 +122,7 @@ func drive(want: Vector3, delta: float) -> void:
 	move_and_slide()
 	if is_on_wall():
 		bump(was)
-	run_over()
+	carry_off()
 	shoulder()
 
 # Falls forward onto each step, and nearly stops as it takes the weight.
@@ -181,7 +181,7 @@ func stumble(way: Vector3, secs: float) -> void:
 	turning = 0
 
 # It never walks through you. The blow is what hurts; this only carries you along.
-func run_over() -> void:
+func carry_off() -> void:
 	var me = arena.player
 	var to: Vector3 = (me.position - position) * Vector3(1, 0, 1)
 	var into := going.dot(to.normalized())
@@ -486,7 +486,7 @@ func strike_with(k: int, chest: Quaternion) -> void:
 
 # --- What it does to the floor ---
 
-func lands(n: int) -> void:
+func foot_down(n: int) -> void:
 	var hard := lerpf(clampf(0.5 + flow.length() * 0.4, 0.5, 1.1), 1.4, wild)
 	var side := n % 2 * 2 - 1.0
 	sag.speed.y -= 1.7 * hard * (1 - wild * 0.7)
