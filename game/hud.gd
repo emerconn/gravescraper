@@ -752,7 +752,7 @@ func paint_menu() -> void:
 	var again: bool = arena.wave > 0
 	var middle := size.x / 2
 	# As wide as what's on it.
-	var hint := "FLOOR %d     SCORE %s     BEST %s" % [arena.wave, thousands(arena.score), thousands(arena.best)] if again \
+	var hint := "FLOOR %d     SCORE %s     BEST %s     SEED %d" % [arena.wave, thousands(arena.score), thousands(arena.best), arena.tower_seed] if again \
 		else "After each floor, take an upgrade from a coffin by the stairs"
 	var wide := plain.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 20 if again else 17).x
 	var rows := [KEYS.slice(0, 5), KEYS.slice(5)] # two rows

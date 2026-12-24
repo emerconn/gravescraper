@@ -196,6 +196,15 @@ func rules() -> void:
 	check(not is_instance_valid(old), "the old floor goes once the hole is shut")
 	b.free()
 
+	b = await new_game()
+	b.wave = 2
+	b.spawn_enemy("walker")
+	b.timer = 0
+	b.later.append([get_nodes_in_group("enemies")[-1].get_instance_id(), "hurt", [100000]]) # as a blast does it
+	await frames(3)
+	check(b.alive == 0 and b.wave == 2 and b.next, "a blast that kills the last one clears the floor, and doesn't skip to the next (floor %d)" % b.wave)
+	b.free()
+
 	var lost = get_first_node_in_group("enemies")
 	lost.rising = 0
 	lost.position.y = 0
@@ -1542,6 +1551,11 @@ func guns() -> void:
 	a.cash = 0
 	con.run("money 1234")
 	check(a.cash == 1234, "console gives money")
+	con.run("health 5000")
+	var much: int = p.health
+	p.health = 10
+	con.run("health")
+	check(much > 5000 and p.health == much, "console gives health, and heals")
 	con.run("god")
 	p.safe = 0
 	p.hurt(1000, p.position)

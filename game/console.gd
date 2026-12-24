@@ -9,6 +9,7 @@ const HELP := """god                 can't die (again to turn off)
 give <gun> [0-2]    replaces the gun in your hands; number is Pack-a-Punch level
 pap [0-2]           Pack-a-Punch the gun in your hands
 money [amount]      10000 if you don't say
+health [amount]     heals you, or adds this much, even past your most
 ammo                endless ammo (again to turn off)
 perk <name|all>
 drop <power-up>
@@ -18,7 +19,7 @@ kill                kills every zombie
 clear               finishes this floor, so you can see the coffins
 sound <name>        plays a sound
 Names can be shortened: give grav. Tab fills them in."""
-const COMMANDS := ["god", "give", "pap", "money", "ammo", "perk", "drop", "spawn", "floor", "kill", "clear", "sound", "help"]
+const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "drop", "spawn", "floor", "kill", "clear", "sound", "help"]
 
 var arena: Node3D
 var out := Label.new()
@@ -138,6 +139,10 @@ func run(line: String) -> String:
 		"money":
 			arena.cash += number if number >= 0 else 10000
 			return "You have $%d" % arena.cash
+		"health":
+			p.health = p.health + number if number > 0 else p.max_health
+			p.max_health = maxi(p.max_health, p.health)
+			return "You have %d health" % p.health
 		"give":
 			var id := find(arg, Guns.ALL)
 			if not id:

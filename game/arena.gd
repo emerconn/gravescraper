@@ -989,7 +989,10 @@ func _physics_process(delta: float) -> void:
 		to_spawn -= 1
 		timer = randf_range(0.8, 1.9) # never in step
 	elif alive == 0:
-		start_wave() # only the first; the rest start when you reach their floor
+		if wave == 0:
+			start_wave() # only the first; the rest start when you reach their floor
+		else:
+			floor_cleared() # the last one died in this very step
 
 func start_wave() -> void:
 	wave += 1
