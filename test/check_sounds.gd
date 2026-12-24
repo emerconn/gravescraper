@@ -152,5 +152,13 @@ func encounter(a, which: String) -> bool:
 			assert(b.rage > 0 and a.heard.has("pound"))
 			b.slam(2)
 			await create_timer(1.1).timeout
+		"rites":
+			put.call("walker", 1.0, 5)
+			var priest = put.call("summoner", 0, 6)
+			priest.attack = 0
+			priest.begin_cast()
+			await create_timer(3.2).timeout
+			priest.hurt(1)
+			await create_timer(1.5).timeout
 		_: return false
 	return true

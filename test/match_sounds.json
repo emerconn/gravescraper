@@ -1,4 +1,8 @@
 {
+	"chant": [["freesound/438989.", 0, 0.86], ["freesound/438989.", 0.95, 0.91], ["freesound/438989.", 2.1, 0.82]],
+	"invoke": [["freesound/232145.", 4.08, 0.98], ["freesound/232145.", 5.57, 0.96]],
+	"beam": [["freesound/740198.", 0.1, 1.15]],
+	"sever_rite": [["75-cc0-breaking-falling-hit-sfx/bfh1_glass_breaking_03", 0, 0.36]],
 	"stomp": [["80-cc0-creture-sfx-2/stomp_01", 0, 0.33], ["freesound/272301.", 4.19, 0.23]],
 	"pound": [["12-wet-towel-hittingfallingpunching-floor-sounds/wet_towel_on_floor-04", 0, 0.13], ["40-wet-towel-clubpoundhitattack-sounds/wet_towel_on_body-22", 0, 0.14]],
 	"slam": [["100-cc0-sfx/slam_03", 0, 0.51]],

@@ -24,6 +24,8 @@ var working_on: Array = []
 var revivals := {} # body: how it's being put together
 var look_again := 0.0
 var chant := 0.0
+var incantation: Node
+var current: Node
 
 func _ready() -> void:
 	super()
@@ -101,8 +103,7 @@ func begin_cast() -> void:
 	working_on = subjects()
 	for part: Node3D in [circle, beam, threads, lamp] + skulls:
 		part.show()
-	arena.play("roar", position, 1.5 if kind == "necromancer" else 1.7, -3)
-	arena.play("strain", position, 1.3)
+	current = arena.play("beam", mouth(), 0.7)
 
 func cast(delta: float) -> void:
 	casting += delta
@@ -112,10 +113,12 @@ func cast(delta: float) -> void:
 		return
 	var t := clampf(casting / rite.full, 0, 1)
 	look_again -= delta
+	if is_instance_valid(current):
+		current.pitch_scale = 0.68 + 0.55 * t
 	chant -= delta
 	if chant <= 0:
 		chant = 1.15
-		arena.play("groan", position, 0.55 if kind == "summoner" else 0.75, 3)
+		incantation = arena.play("chant" if kind == "summoner" else "invoke", mouth(), 0.86 + t * 0.14)
 	circle.global_position = Vector3(position.x, position.y + 0.04, position.z)
 	circle.rotation.y += delta * (0.6 + t * 2.4)
 	circle.scale = Vector3.ONE * smoothstep(0, 0.5, casting) * (1 + sin(casting * 5) * 0.03)
@@ -162,14 +165,14 @@ func reassemble(delta: float, t: float) -> void:
 		for e in working_on:
 			revivals[e].finish()
 		revivals.clear()
-		arena.play("roar", position, 1.3)
+		arena.play("invoke", mouth(), 0.74, 3)
 		stop_casting()
 		attack = rite.again + 1.5
 
 # Anything that hurts it.
 func spoil() -> void:
 	arena.burst(mouth(), Color(rite.color), 36, 0.048)
-	arena.play("shatter", position, 0.7)
+	arena.play("sever_rite", mouth())
 	stop_casting()
 	attack = rite.again
 	reeling = maxf(reeling, 0.5)
@@ -178,6 +181,9 @@ func spoil() -> void:
 func stop_casting() -> void:
 	if casting < 0:
 		return
+	if is_instance_valid(arena):
+		arena.hush(current)
+		arena.hush(incantation)
 	super()
 	for part: Node3D in [circle, beam, threads, lamp] + skulls:
 		part.hide()

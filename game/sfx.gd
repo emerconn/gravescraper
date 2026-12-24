@@ -20,8 +20,10 @@ const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in
 # A short impact at the player, then the break out in the world.
 const SMACK := {hit = [0.36, 0], headshot = [0.22, 2], slice = [0.7, 2],
 	head = [0.64, 4], chest = [1.0, 3], rip = [0.42, 2]}
-const RANGE := {stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
+const RANGE := {chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
+	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	chant = 0.0, invoke = 1.0, beam = -7.0, sever_rite = 3.0,
 	stomp = 3.5, pound = 4.0, slam = 6.0,
 	grasp = 3.0, hoist = 3.5, hurl = 4.0, collision = 5.0,
 	run = 2.5, pant = -3.0,
@@ -34,7 +36,8 @@ const LEVELS := {
 const EASE := 0.25 # the last share of every layer slides to silence; stopping short clicks
 const VOICES := 18 # sounds at once; beyond that the small ones make way
 const SMALL := ["shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
-const MOST := {stomp = 2, pound = 2, slam = 2, groan = 3, scream = 2, snarl = 2, kill = 2, shuffle = 4, casing = 2, plop = 3, thud = 3, chunk = 2, impact = 3, crack = 2, gore = 1, rip = 2, slice = 3,
+const MOST := {chant = 2, invoke = 2, beam = 2, sever_rite = 2,
+	stomp = 2, pound = 2, slam = 2, groan = 3, scream = 2, snarl = 2, kill = 2, shuffle = 4, casing = 2, plop = 3, thud = 3, chunk = 2, impact = 3, crack = 2, gore = 1, rip = 2, slice = 3,
 	head = 2, chest = 2, hit = 1, headshot = 1, boom = 2, blast = 2, dig = 3} # at once; one more and the oldest makes way. Guns get two.
 
 static var all := {} # name: its variants. Fills up in the background, because making them takes a while.
@@ -90,6 +93,13 @@ static func recipes() -> Dictionary:
 					r[n][-1].body = latch(LATCH[n])
 				elif n == "impact":
 					r[n][-1].body = chip()
+				elif n in ["chant", "invoke"]:
+					r[n][-1].body = {drive = 1.35, under = 0.47,
+						v = [[0.04, 0.72, 0.76, 85, 63, 0.49, 0.18, 0.57], [0.21, 0.52, 0.44, 57, 44, 0.74, 0.5, 0.08]]}
+				elif n == "sever_rite":
+					r[n][-1].body = {drive = 2.25,
+						n = [[0, 0.14, 0.72, 2800, 9700, 450, 0.065, 6], [0.071, 0.16, 1.3, 3200, 270, 170, 0.001, 26]],
+						t = [[0.07, 0.24, 1.23, 198, 56, 0.002, 18]]}
 				elif n == "stomp":
 					r[n][-1].body = {drive = 2.6,
 						t = [[0, 0.21, 1.3, vary(133), 41, 0.002, 20]],
@@ -256,7 +266,7 @@ static func make_all() -> void:
 	for n: String in first + list.keys().filter(func(n: String) -> bool: return n not in first):
 		for one: Dictionary in (list[n] if list[n] is Array else [list[n]]):
 			pending += 1
-			WorkerThreadPool.add_task(func() -> void: add.call_deferred(n, rebuild(one, n in ["wind", "rain"]) if one.has("shape") else make(one)))
+			WorkerThreadPool.add_task(func() -> void: add.call_deferred(n, rebuild(one, n in ["wind", "rain", "beam"]) if one.has("shape") else make(one)))
 
 static func pick(n: String) -> AudioStreamWAV:
 	var fresh: Array = all[n].filter(func(w: AudioStreamWAV) -> bool: return w != last.get(n))
@@ -594,7 +604,7 @@ static func rebuild(r: Dictionary, loops := false) -> AudioStreamWAV:
 				if j == size:
 					j = 0
 	if loops: # fade the end into the start
-		var over := rate * 2
+		var over := mini(rate * 2, out.size() / 3)
 		var count := out.size() - over
 		for i in over:
 			var u := float(i) / over

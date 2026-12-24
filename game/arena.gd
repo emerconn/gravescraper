@@ -1325,12 +1325,12 @@ func blast(at: Vector3, reach: float, damage: int, loud := true) -> void:
 
 # --- Effects ---
 
-func play(sound: String, at = null, pitch := 1.0, louder := 0.0) -> void:
+func play(sound: String, at = null, pitch := 1.0, louder := 0.0) -> Node:
 	if sound not in Sfx.all: # still being made
-		return
+		return null
 	var now := Time.get_ticks_msec()
 	if now - heard.get(sound, -99) < 30: # the same thing twice at once is only a smear
-		return
+		return null
 	heard[sound] = now
 	var playing := "playing_" + sound
 	# Old ones make way for new ones. Piled up, they'd push each other over the limit and all turn to mud.
@@ -1342,7 +1342,7 @@ func play(sound: String, at = null, pitch := 1.0, louder := 0.0) -> void:
 		if small:
 			hush(small[0])
 		elif sound in Sfx.SMALL:
-			return
+			return null
 	var out: Node = AudioStreamPlayer.new() if at == null else AudioStreamPlayer3D.new()
 	out.stream = Sfx.pick(sound)
 	out.pitch_scale = pitch * randf_range(0.95, 1.05)
@@ -1360,11 +1360,14 @@ func play(sound: String, at = null, pitch := 1.0, louder := 0.0) -> void:
 		out.attenuation_filter_cutoff_hz = 9500 # keep nearby threats crisp
 	out.finished.connect(out.queue_free)
 	out.play()
+	return out
 
-func hush(playing: Node) -> void:
+func hush(playing) -> void:
+	if not is_instance_valid(playing) or not playing.is_in_group("playing") or not playing.is_inside_tree():
+		return
 	for group in playing.get_groups():
 		playing.remove_from_group(group)
-	var fade := playing.create_tween()
+	var fade: Tween = playing.create_tween()
 	fade.tween_property(playing, "volume_db", -50.0, 0.06)
 	fade.tween_callback(playing.queue_free)
 
