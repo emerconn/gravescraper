@@ -2,7 +2,7 @@ config_version=5
 
 [application]
 
-config/name="Godot Game"
+config/name="Gravescraper"
 run/main_scene="res://arena.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 
