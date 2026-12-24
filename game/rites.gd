@@ -5,9 +5,10 @@ extends "res://game/enemy.gd"
 # The necromancer pulls bodies back together, with whatever limbs still lie around, and they get up again as they are.
 # With nobody left to do it for, they come for you like any other.
 
+const Revival := preload("res://game/revival.gd")
 const RITES := { # full: seconds until it's complete. first and again: seconds before it starts, and after it was broken off
 	summoner = {color = "ff1020", full = 6.0, first = 1.5, again = 5.0},
-	necromancer = {color = "18ff4a", full = 2.8, first = 2.5, again = 6.0},
+	necromancer = {color = "18ff4a", full = 3.6, first = 2.5, again = 6.0},
 }
 const FAR := 18.0 # how far away bodies can be
 const FLOAT := 0.32
@@ -20,6 +21,7 @@ var threads := MultiMeshInstance3D.new() # to everyone it works on
 var skulls: Array[MeshInstance3D] = []
 var lamp := OmniLight3D.new()
 var working_on: Array = []
+var revivals := {} # body: how it's being put together
 var look_again := 0.0
 var chant := 0.0
 
@@ -140,24 +142,26 @@ func inspire(t: float) -> void:
 	for e in working_on:
 		e.excite(0.4 + 0.6 * t)
 
-# The bodies come off the floor and their limbs come flying.
+# See revival.gd.
 func reassemble(delta: float, t: float) -> void:
-	working_on = working_on.filter(func(e) -> bool: return is_instance_valid(e) and e.can_rise())
+	for e in working_on.duplicate():
+		if is_instance_valid(e) and e.can_rise():
+			if e not in revivals:
+				revivals[e] = Revival.new(e)
+			revivals[e].step(t, delta)
+		else: # blown up, or gone
+			working_on.erase(e)
+			if e in revivals:
+				revivals[e].drop()
+				revivals.erase(e)
 	if working_on.is_empty():
 		stop_casting()
 		attack = 1.0
 		return
-	for e in working_on:
-		e.pull_together(t)
-	if look_again <= 0:
-		look_again = 0.35
-		var e = working_on.pick_random()
-		arena.burst(e.position + Vector3.UP * 0.9, Color(rite.color), 8, 0.045)
-		arena.play("crack", e.position, randf_range(0.7, 1.1))
 	if t >= 1:
 		for e in working_on:
-			e.rise_again()
-			arena.burst(e.position + Vector3.UP, Color(rite.color), 30, 0.048)
+			revivals[e].finish()
+		revivals.clear()
 		arena.play("roar", position, 1.3)
 		stop_casting()
 		attack = rite.again + 1.5
@@ -180,6 +184,9 @@ func stop_casting() -> void:
 	for e in working_on:
 		if is_instance_valid(e) and kind == "summoner":
 			e.excite(0)
+	for revival in revivals.values(): # it wasn't done
+		revival.drop()
+	revivals.clear()
 	working_on.clear()
 
 func die() -> void:

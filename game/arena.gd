@@ -1008,7 +1008,11 @@ func start_wave() -> void:
 	play("roar" if boss_due else "wave")
 
 func floor_cleared() -> void:
+	if next:
+		return
 	next = build_floor(wave + 1)
+	next.hide() # it still has to get to the graphics chip, which can be the next frame's work
+	later.append([next.get_instance_id(), "show", []])
 	var rest := next.position.y
 	next.position.y += 30
 	next.create_tween().tween_property(next, "position:y", rest, BUILD_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -1210,7 +1214,7 @@ func enemy_died(e: Enemy) -> void:
 		drop_due = false
 		add_drop("ammo" if e.boss else DROPS.keys().pick_random(), e.position)
 	if alive == 0 and to_spawn == 0 and not over:
-		floor_cleared()
+		later.push_front([get_instance_id(), "floor_cleared", []]) # the last one dying was work enough for this frame
 
 # --- Power-ups ---
 
@@ -1532,7 +1536,9 @@ func spray(at: Vector3, dir: Vector3, power: float) -> void:
 # At least one thing each step, and more while there's time. Several bodies coming apart at once are too much for one frame.
 func catch_up() -> void:
 	var from := Time.get_ticks_usec()
-	while later and Time.get_ticks_usec() - from < 1200:
+	for i in later.size(): # not what these themselves put off
+		if Time.get_ticks_usec() - from > 1200 and not Gore.at_once:
+			return
 		var job: Array = later.pop_front()
 		var who := instance_from_id(job[0])
 		if who and not who.is_queued_for_deletion():

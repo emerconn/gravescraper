@@ -218,7 +218,7 @@ func part(i: int, name: String, home: Node3D, at: Vector3, offset: Vector3, hing
 	m.material_override = skin
 	m.position = offset
 	joint.add_child(m)
-	piece.merge({node = joint, mesh = m, home = home, hinge = hinge, mass = mass, bend = bend}, true)
+	piece.merge({node = joint, mesh = m, home = home, at = at, hinge = hinge, mass = mass, bend = bend}, true)
 	if ON[i] >= 0:
 		piece.on = ON[i]
 	pieces[i] = piece
@@ -1654,22 +1654,7 @@ func can_rise() -> bool:
 func own_limbs() -> Array:
 	return get_tree().get_nodes_in_group("gibs").filter(func(g: Node) -> bool: return g.has_meta("of") and is_instance_valid(g.get_meta("of")) and g.get_meta("of") == self)
 
-# It comes up off the floor, twitching, and its limbs come after it. t goes from 0 to 1.
-func pull_together(t: float) -> void:
-	left = maxf(left, 3)
-	var under: Dictionary = arena.ray(parts[0].position, parts[0].position + Vector3.DOWN * 4, Arena.WORLD)
-	var up: float = under.position.y + 0.25 + t * 0.75 if under else parts[0].position.y
-	for b in parts:
-		b.sleeping = false
-		b.angular_velocity += random_direction() * 1.4 * t
-	parts[0].linear_velocity = parts[0].linear_velocity.lerp(Vector3(0, clampf((up - parts[0].position.y) * 5, -2, 3), 0), 0.25)
-	for g: RigidBody3D in own_limbs():
-		var piece: Dictionary = pieces[g.get_meta("pieces")[0]]
-		var to: Vector3 = pieces[piece.on].mesh.global_position - g.position
-		g.sleeping = false
-		g.linear_velocity = g.linear_velocity.lerp(to.normalized() * minf(to.length() * 5, 9) + Vector3.UP * 0.6 * (1 - t), 0.2 * smoothstep(0.1, 0.4, t))
-
-# Up again, with every hole you put in it. Without its legs it crawls, and without its head it doesn't mind.
+# Up again, with every hole you put in it. Without its legs it crawls. revival.gd has put everything in its place.
 func rise_again() -> void:
 	raised = true
 	for g: Node in own_limbs():
@@ -1680,9 +1665,11 @@ func rise_again() -> void:
 				piece.erase("gone")
 				piece.left = maxf(piece.was, LOSE[i] + 0.05)
 				piece.mesh.show()
-			detail(pieces[glued[0]].mesh, Vector3.ONE * 0.09, Arena.glow(Color("4dff72"), 2), pieces[glued[0]].hinge)
 			g.remove_from_group("gibs")
 			g.queue_free()
+	patch_head()
+	for piece in pieces: # standing straight, whatever it died like
+		piece.rest = Transform3D(Basis.IDENTITY, piece.at)
 	remove_from_group("bodies")
 	add_to_group("enemies")
 	collision_layer = Arena.ENEMY
@@ -1709,7 +1696,43 @@ func rise_again() -> void:
 	left = BODY_TIME
 	arena.alive += 1
 	usual_eyes()
-	stand(0.9)
+	stand(0.3)
+
+# Everyone gets a head again, so there's something to aim at: what's left of it with some of the holes filled in, or a new one
+# from scraps. Never a whole one.
+func patch_head() -> void:
+	var head := pieces[1]
+	var lost := head.has("gone")
+	head.erase("gone")
+	head.erase("torn")
+	Gore.split(head)
+	head.cuts = []
+	if lost:
+		head.cells = head.solid.duplicate()
+		for k in 3:
+			Gore.carve(head, Vector3(randf_range(-0.2, 0.2), randf_range(0.0, 0.2), randf_range(-0.12, 0.2)), 0.085)
+		head.erase("torn")
+		Gore.loose(head)
+	else:
+		var i: int = head.solid.find(1)
+		while i >= 0: # from the neck up, where most of it is still there
+			if not head.cells[i] and randf() < 0.55:
+				head.cells[i] = 1
+			i = head.solid.find(1, i + 1)
+		Gore.loose(head)
+	if head.left > 0.95: # it was only torn off, but it can't come back like new
+		Gore.carve(head, Vector3(0.14 * spun, 0.13, randf_range(-0.1, 0.1)), 0.1)
+		head.erase("torn")
+		Gore.loose(head)
+	if is_lost(1) or head.left < 0.6: # too many holes
+		head.cells = head.solid.duplicate()
+		Gore.carve(head, Vector3(0.12 * spun, 0.12, -0.05), 0.12)
+		head.erase("torn")
+		Gore.loose(head)
+	head.mesh.show()
+	for eye in eyes:
+		eye.show()
+	redraw(1)
 
 # The dead sink into the floor.
 func rot_away() -> void:

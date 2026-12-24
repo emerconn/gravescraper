@@ -37,8 +37,13 @@ static func grid(d: Vector3i) -> Dictionary:
 static func snapshot(piece: Dictionary, cells: PackedByteArray) -> Dictionary:
 	return {dims = piece.dims, size = piece.size, solid = piece.solid, paint = piece.paint, root = piece.root, brain = piece.has("brain"), cuts = piece.get("cuts", []).duplicate(), cells = cells.duplicate(), grid = grid(piece.dims)}
 
+static var at_once := false # for the tests, which count frames, and would depend on how fast the computer is
+
 static func later(work: Callable, then: Callable) -> void:
 	var answer := []
+	if at_once:
+		jobs.append([-1, [work.call()], then])
+		return
 	jobs.append([WorkerThreadPool.add_task(func() -> void: answer.append(work.call()), true), answer, then])
 
 # Hands over what's finished, for as long as there's time. The arena calls this every frame.
@@ -47,19 +52,21 @@ static func deliver(most: int) -> void:
 	var i := 0
 	while i < jobs.size():
 		var job := jobs[i]
-		if not WorkerThreadPool.is_task_completed(job[0]):
-			i += 1
-			continue
-		WorkerThreadPool.wait_for_task_completion(job[0])
+		if job[0] >= 0:
+			if not WorkerThreadPool.is_task_completed(job[0]):
+				i += 1
+				continue
+			WorkerThreadPool.wait_for_task_completion(job[0])
 		jobs.remove_at(i)
 		job[2].call(job[1][0])
-		if Time.get_ticks_usec() - from > most:
+		if Time.get_ticks_usec() - from > most and not at_once:
 			return
 
 # Leaving while they're busy would hang.
 static func finish() -> void:
 	for job in jobs:
-		WorkerThreadPool.wait_for_task_completion(job[0])
+		if job[0] >= 0:
+			WorkerThreadPool.wait_for_task_completion(job[0])
 	jobs.clear()
 
 static func mesh_of(arrays: Array) -> ArrayMesh:

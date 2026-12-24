@@ -33,6 +33,7 @@ func new_game(bare := false) -> Node3D:
 	var a: Node3D = load("res://game/arena.tscn").instantiate()
 	a.need_mouse = false
 	a.tower_seed = 1
+	a.Gore.at_once = true
 	if bare:
 		strip(a)
 	root.add_child(a)
@@ -342,7 +343,7 @@ func rites(a, p) -> void:
 		if e.dying > 0:
 			e.limp()
 	fallen[0].sever(3, Vector3(1, 2, 0)) # an arm, which lies about
-	a.Gore.carve(fallen[0].pieces[0], Vector3(0.1, 0, -0.1), 0.1)
+	a.Gore.carve(fallen[0].pieces[0], Vector3(0.1, 0, -0.1), 0.16)
 	fallen[0].settle(0)
 	fallen[1].sever(2, Vector3(1, 2, 0))
 	for g in get_nodes_in_group("gibs"):
@@ -350,6 +351,9 @@ func rites(a, p) -> void:
 			g.free()
 	fallen[2].blow_apart(0.6)
 	await frames(60)
+	fallen[0].pop(1) # one head in bits, and one that's only torn off
+	fallen[1].sever(1, Vector3(0, 2, 1))
+	await frames(20)
 	var holes: float = fallen[0].pieces[0].left
 	check(not fallen[2].can_rise(), "what you blow apart stays down")
 	var n = dummy(a, Vector3(18, 0, 15), "necromancer")
@@ -361,9 +365,13 @@ func rites(a, p) -> void:
 	check(fallen[0].health <= 0 and fallen[1].health <= 0, "a hit breaks it off")
 	n.attack = 0
 	var counted: int = a.alive
-	await frames(190)
+	await frames(120)
+	check(fallen[0].joints.is_empty() and fallen[0].parts.any(func(b): return b.position.y > 1.4), "the parts let go of each other and rise")
+	await frames(120)
 	check(fallen[0].health > 0 and fallen[1].health > 0 and fallen[2].health <= 0 and a.alive == counted + 3, "then the dead get up, and count (%d)" % (a.alive - counted))
-	check(not fallen[0].pieces[3].has("gone") and absf(fallen[0].pieces[0].left - holes) < 0.01 and holes < 1, "with their arms back on, and the holes you made")
+	check(not fallen[0].pieces[3].has("gone") and absf(fallen[0].pieces[0].left - holes) < 0.01 and holes < 1, "with their arms back on, and the holes you made (%s, %.3f to %.3f)" % [not fallen[0].pieces[3].has("gone"), holes, fallen[0].pieces[0].left])
+	for e in [fallen[0], fallen[1]]:
+		check(not e.pieces[1].has("gone") and not e.is_lost(1) and e.pieces[1].left < 1 and e.pieces[1].mesh.visible, "everyone has a head to aim at again, but not a whole one (%.2f)" % e.pieces[1].left)
 	check(fallen[1].crawling and fallen[1].pieces[2].has("gone") and not fallen[0].crawling, "without a leg they crawl")
 	await frames(60)
 	check(fallen[0].parts.is_empty() and fallen[0].is_in_group("enemies") and absf(fallen[0].position.y) < 0.3, "and it's on its feet")
@@ -397,7 +405,7 @@ func arrows(a, p) -> void:
 	for bolt in stuck.call(): # wherever it fell
 		p.position = Vector3(bolt.global_position.x, 0, bolt.global_position.z)
 	await frames(30)
-	check(p.weapon().reserve + p.weapon().ammo > spare and stuck.call().is_empty(), "then you can")
+	check(p.weapon().reserve + p.weapon().ammo > spare and stuck.call().is_empty(), "then you can %s" % [stuck.call().map(func(n): return [n.global_position, p.position, n.stuck_in == e, e.health])])
 	stand_at(a, p, Vector3(18, 0, 3))
 	for times in 2: # through none, then a wall
 		p.weapon().ammo = 1
