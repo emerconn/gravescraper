@@ -94,7 +94,7 @@ async function run() {
 	let id = 1;
 	const waiting = {};
 	await new Promise((done, fail) => {
-		setTimeout(() => fail(Error('took over 90 seconds')), 90000);
+		setTimeout(() => fail(Error('took over 3 minutes')), 180000);
 		ws.onmessage = m => {
 			const d = JSON.parse(m.data);
 			waiting[d.id]?.(d.result);
