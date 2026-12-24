@@ -53,15 +53,15 @@ void fragment() {
 		vec2 edge = style == 1 ? vec2(0.12, 0.05) : style == 3 ? vec2(0.03, 0.3) : style == 4 ? vec2(0.28, 0.12) : vec2(0.2, 0.22);
 		float glass = step(edge.x, f.x) * step(f.x, 1.0 - edge.x) * step(edge.y, f.y) * step(f.y, 1.0 - edge.y);
 		float late = step(0.955, hash(vec2(cell.y, seed))); // a whole floor working late
-		// Most lights stay as they are all night. In one window out of five somebody is up, and now and then turns theirs on or
-		// off, each at their own times. The number of times an hour is whole, because TIME starts over after one.
-		float awake = step(0.8, hash(cell * 2.3 + seed));
-		float often = floor(mix(9.0, 40.0, hash(cell * 4.7 + seed)));
+		// Most lights stay as they are all night. In one window out of three somebody is up, and every minute or two turns theirs
+		// on or off, each at their own times. Fewer or slower and nobody notices; much more and the city twinkles. The number of times an hour is whole, because TIME starts over after one.
+		float awake = step(0.65, hash(cell * 2.3 + seed));
+		float often = floor(mix(20.0, 80.0, hash(cell * 4.7 + seed)));
 		float moment = (TIME / 3600.0 + hash(cell * 5.9 + seed)) * often * awake;
 		vec2 dice = cell + seed + vec2(17.3, 5.1) * mod(floor(moment), often);
 		vec2 dice_before = cell + seed + vec2(17.3, 5.1) * mod(floor(moment) - awake, often);
 		float dark = 1.0 - look.z - late * 0.6;
-		float on = mix(step(dark, hash(dice_before)), step(dark, hash(dice)), smoothstep(0.0, often / 3600.0, fract(moment)));
+		float on = mix(step(dark, hash(dice_before)), step(dark, hash(dice)), smoothstep(0.0, 0.3 * often / 3600.0, fract(moment)));
 		vec3 lamp = mix(vec3(1.0, 0.66, 0.3), vec3(0.72, 0.88, 1.0), step(0.72, hash(cell * 1.7 + seed)));
 		lamp *= 0.35 + 0.9 * hash(cell * 3.1 + seed);
 		vec3 pane = vec3(0.022, 0.034, 0.042) * (0.6 + 1.4 * smoothstep(street, street + 260.0, at.y)) * (1.0 + flash * 5.0) + stone * 0.15 * face;
