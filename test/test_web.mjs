@@ -105,6 +105,7 @@ async function run() {
 		await cmd('Input.dispatchKeyEvent', {type: 'keyUp', key, code});
 		await sleep(60);
 	};
+	await sleep(4000); // the sounds are still being made, on every core, next to four other suites
 	await press('`', 'Backquote', '`');
 	for (const c of 'echo hi') await press(c, c === ' ' ? 'Space' : 'Key' + c.toUpperCase(), c);
 	await press('Enter', 'Enter', '\r');

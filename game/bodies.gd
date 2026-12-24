@@ -66,7 +66,21 @@ static func model(kind: String, look: int, part: String) -> Dictionary:
 	var key := [kind, look, part]
 	if key not in made:
 		made[key] = sculpt(kind, look, part)
+		made[key].mesh = Gore.mesh_of(made[key].arrays)
 	return made[key]
+
+# All of them, on other threads, so none has to be made in the middle of a fight.
+static func make_all(kinds: Array) -> void:
+	for kind: String in kinds:
+		for part: String in PARTS:
+			Gore.grid(shape(kind, part.rstrip("01"))[1]) # here, because the threads share them
+			for look in LOOKS:
+				var key := [kind, look, part]
+				if key not in made:
+					Gore.later(sculpt.bind(kind, look, part), func(m: Dictionary) -> void:
+						if key not in made:
+							m.mesh = Gore.mesh_of(m.arrays)
+							made[key] = m)
 
 static func sculpt(kind: String, look: int, part: String) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
@@ -98,7 +112,7 @@ static func sculpt(kind: String, look: int, part: String) -> Dictionary:
 			var shade := rng.randf_range(0.8, 1.14)
 			m.paint[i] = Color(color.r * shade, color.g * shade, color.b * shade)
 	m.full = m.solid.count(1)
-	m.mesh = Gore.build(m, m.solid)
+	m.arrays = Gore.arrays(Gore.snapshot(m, m.solid))
 	return m
 
 # Each of these gives the colour of a block, or null for no block.

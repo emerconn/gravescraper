@@ -61,6 +61,7 @@ var sheet := SubViewport.new() # most of it is painted on this, only every REPAI
 var slate := Control.new() # what lies on the sheet
 var glass := Control.new() # what can't wait, straight on the screen: anything that moves with the view
 var ink := slate # whichever of the two is being painted
+var lettered := 0.0 # how sharp the letters were made
 var painted := 0.0 # when it was last painted
 var step_was := 0
 var blood := ColorRect.new()
@@ -148,6 +149,7 @@ func fit_sheet() -> void:
 	sheet.size = get_window().size.max(Vector2i.ONE * 2) # as sharp as the screen
 	sheet.size_2d_override = Vector2i(get_viewport().get_visible_rect().size.max(Vector2.ONE * 2))
 	painted = -9.0
+	make_letters()
 
 func build_options() -> void:
 	var title := Label.new()
@@ -222,16 +224,32 @@ func _process(delta: float) -> void:
 		pop[1] += delta
 	pops = pops.filter(func(pop: Array) -> bool: return pop[1] < 1.1)
 
-# Every letter in every size, for the arena's warm_up.
+# Makes every letter in every size it's used in. Drawing them without this sends the whole sheet of letters to the graphics
+# chip again for each new one, which took four seconds of loading.
+func make_letters() -> void:
+	var writer := TextServerManager.get_primary_interface()
+	var over := get_viewport().get_oversampling()
+	if is_equal_approx(over, lettered):
+		return
+	lettered = over
+	for f: Font in [heavy, plain]:
+		var rid: RID = f.get_rids()[0]
+		writer.font_set_oversampling(rid, over)
+		for size: int in SIZES:
+			for outline: int in ([0, 6] if f == heavy else [0, 4, 5] if size < 30 else []) + ([8, 18] if f == heavy and size == 84 else []):
+				writer.font_render_range(rid, Vector2i(roundi(size * over), roundi(outline * over)), 33, 126)
+
+# All of those, for the arena's warm_up.
 func letters() -> Control:
 	var all := Control.new()
-	var text := "×"
+	var text := ""
 	for i in range(33, 127):
 		text += char(i)
 	all.draw.connect(func() -> void:
-		for size: int in SIZES:
-			for f: Font in [heavy, plain]:
-				all.draw_string_outline(f, Vector2(0, 90), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 6, Color(0, 0, 0, 0.01))
+		for f: Font in [heavy, plain]:
+			for size: int in SIZES if f == heavy else SIZES.filter(func(size: int) -> bool: return size < 30):
+				for outline: int in [6] if f == heavy else [4, 5]:
+					all.draw_string_outline(f, Vector2(0, 90), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, outline, Color(0, 0, 0, 0.01))
 				all.draw_string(f, Vector2(0, 90), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(1, 1, 1, 0.01)))
 	blood.visible = true
 	return all

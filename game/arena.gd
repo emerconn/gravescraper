@@ -147,6 +147,7 @@ var playing := false # not paused
 var had_mouse := false
 var paused_at := 0
 var moonlight: DirectionalLight3D # and lightning. A second sun would mean compiling every shader again, in the middle of a fight
+var loaded := false # the first picture is there
 var moonlit: Material # what the moon is made of
 var later: Array[Array] = [] # heavy work that can wait a frame or two: [whose, function, what with]
 var stains: Array[Array] = [] # drops still in the air: [from, how far they go, power]
@@ -181,6 +182,7 @@ func _ready() -> void:
 	add_child(hud)
 	get_window().size_changed.connect(fit_view)
 	fit_view()
+	Bodies.make_all(Enemy.KINDS.keys())
 	warm_up()
 	for line in from_address("cmd").split(";"):
 		if line:
@@ -271,12 +273,7 @@ func warm_up() -> void:
 			await get_tree().process_frame
 	all.queue_free()
 	letters.queue_free()
-	for kind: String in Enemy.KINDS: # sculpt the rest a bit at a time
-		for look in Bodies.LOOKS:
-			for part: String in Bodies.PARTS:
-				if [kind, look, part] not in Bodies.made:
-					Bodies.model(kind, look, part)
-					await get_tree().process_frame
+	loaded = true
 
 # --- Level ---
 
@@ -502,6 +499,8 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 				work += 1
 				if work > 6:
 					work = 0
+					if not loaded: # nobody is looking yet
+						continue
 					await get_tree().process_frame
 					if not is_instance_valid(root):
 						return
