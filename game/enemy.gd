@@ -95,6 +95,7 @@ var ram := 0 # and what it does to whoever it flies into
 var met := [] # who that was
 var goals := [] # the points it flies through
 var lands := false # and whether the last one is where it stops
+var stuck := 0 # physics steps it has hardly moved
 var hurled := 0 # and what it does to you if it hits you
 var kick := Vector3.ZERO # which way an explosion throws the body
 var getting_up := 0.0
@@ -1640,7 +1641,7 @@ func launch(dir: Vector3, power: float) -> void:
 	held = 0
 	thrown = health > 0
 	resting = 0
-	goals = []
+	end_flight()
 	met = [self]
 	dir.y = 0
 	toss = dir.normalized() * power
@@ -1649,8 +1650,9 @@ func launch(dir: Vector3, power: float) -> void:
 	parts[0].angular_velocity = random_direction() * randf_range(2, 9)
 
 # By the gravity gun: straight to each of these points in turn, and it doesn't stop for anyone on the way.
-# solid: the last one is on a floor or a wall. Otherwise it goes on if there's nobody there.
-func throw_to(points: Array, power: int, solid := true) -> void:
+# solid: the last one is on a floor or a wall. Otherwise it goes on if there's nobody there. eye: where you're aiming from, to
+# find a way around what it floats behind.
+func throw_to(points: Array, power: int, solid := true, eye: Variant = null) -> void:
 	unearth()
 	limp()
 	if not parts: # a parasite or a crow, all in one piece
@@ -1665,33 +1667,49 @@ func throw_to(points: Array, power: int, solid := true) -> void:
 	impact = power
 	ram = maxi(power / 2, 1)
 	met = [self]
-	goals = points.duplicate()
 	lands = solid
+	head_for(arena.way_past(parts[0].position, points, solid, eye) if eye != null else points.duplicate())
+	for b in parts:
+		b.freeze = false # nailed to something
+		b.collision_layer &= ~Arena.BODY # those behind it would get stuck on it
+		b.collision_mask &= ~Arena.BODY
+		if not solid and b != parts[0]: # off the roof: an arm that catches on a corner would hold it back
+			b.collision_mask = 0
+		b.linear_velocity = toss
+		b.sleeping = false
+	parts[0].angular_velocity = random_direction() * randf_range(4, 12)
+
+func head_for(points: Array) -> void:
+	goals = points
+	stuck = 0
 	toss = parts[0].position.direction_to(goals[0]) * FLUNG
 	toss_time = 0.3 # and that's more than it needs
 	var from := parts[0].position
 	for at: Vector3 in goals:
 		toss_time += from.distance_to(at) / FLUNG
 		from = at
-	for b in parts:
-		b.freeze = false # nailed to something
-		b.collision_layer &= ~Arena.BODY # those behind it would get stuck on it
-		b.collision_mask &= ~Arena.BODY
-		b.linear_velocity = toss
-		b.sleeping = false
-	parts[0].angular_velocity = random_direction() * randf_range(4, 12)
+
+func end_flight() -> void:
+	if goals:
+		goals = []
+		for b in parts:
+			b.collision_mask |= Arena.WORLD
 
 func fly(delta: float) -> void:
 	var torso := parts[0]
 	var way := toss.normalized()
 	toss_time -= delta
-	if toss_time <= 0 or torso.linear_velocity.dot(way) < toss.length() * 0.25 or arena.ray(torso.position, torso.position + way * 0.6, Arena.WORLD): # something is in the way
-		crash(way)
-		return
+	stuck = stuck + 1 if torso.linear_velocity.dot(way) < toss.length() * 0.25 else 0 # its own limbs can hold it back for a moment
+	if toss_time <= 0 or stuck > 2 or arena.ray(torso.position, torso.position + way * 0.6, Arena.WORLD): # something is in the way
+		if not lands and (goals.size() > 1 or not arena.is_roof(goals[0])) and way.y < 0.9 and toss_time > 0: # leaving, and not going up already
+			head_for(arena.over_top(torso.position, goals))
+		else:
+			crash(way)
+			return
 	var to: Vector3 = goals[0] - torso.position
 	if to.length() < 0.25:
 		if goals.size() == 1:
-			goals = []
+			end_flight()
 			toss_time = 0
 			if lands or arena.near(position, 1.7).any(func(e) -> bool: return e != self and e in met):
 				crash(way)
@@ -1736,7 +1754,7 @@ func crash(way: Vector3) -> void:
 		hit = arena.ray(torso.position, torso.position + Vector3.DOWN * 0.9, Arena.WORLD)
 	var out: Vector3 = hit.normal if hit else Vector3.UP
 	arena.crater(hit.get("position", torso.position), out, way, not hit.is_empty())
-	goals = []
+	end_flight()
 	toss_time = 0
 	run_over(torso.position + Vector3.DOWN * 0.9, 2.1, way)
 	arena.later.append([get_instance_id(), "smash", [impact]])
@@ -1763,7 +1781,7 @@ func smash(hurts: int) -> void:
 # Thrown at you by another one.
 func hurl(speed_now: Vector3, hurts: int) -> void:
 	held = 0
-	goals = []
+	end_flight()
 	toss_time = 0
 	resting = 0
 	thrown = health > 0
@@ -1783,7 +1801,7 @@ func grab(at: Vector3) -> void:
 	limp()
 	held = HELD_TIME
 	thrown = true
-	goals = []
+	end_flight()
 	ram = 0
 	resting = 0
 	held_at = at

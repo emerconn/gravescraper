@@ -364,6 +364,41 @@ func way_out(from: Vector3, dir: Vector3) -> Array:
 	goals.append(goals[-1] + dir * 20)
 	return goals
 
+# Whether a body fits through between these points. It may touch whatever is at the last one.
+func fits(points: Array) -> bool:
+	var ball := PhysicsShapeQueryParameters3D.new()
+	ball.shape = SphereShape3D.new()
+	ball.shape.radius = 0.4
+	ball.collision_mask = WORLD
+	for i in points.size() - 1:
+		var way: Vector3 = points[i + 1] - points[i]
+		ball.transform.origin = points[i]
+		ball.motion = way
+		var gap := (1 - get_world_3d().direct_space_state.cast_motion(ball)[0]) * way.length()
+		if gap > (0.8 if i == points.size() - 2 else 0.05) or ray(points[i], points[i + 1], WORLD): # the ball doesn't feel what it starts in
+			return false
+	return true
+
+# How something floating there gets to these points: straight, or by way of your line of sight, because what's between it and them
+# isn't between you and them, or over the top of everything.
+func way_past(at: Vector3, goals: Array, solid: bool, eye: Vector3) -> Array:
+	at.y = maxf(at.y, floor_y(wave) + 0.45)
+	var first: Vector3 = goals[0] + Vector3.UP * 0.15
+	var by := Geometry3D.get_closest_point_to_segment(at, eye, goals[0])
+	if fits([at, first]):
+		return goals.duplicate()
+	if fits([at, by, first]):
+		return [by] + goals
+	var over := over_top(at, goals)
+	if not solid:
+		return over
+	return [over[0]] + goals if fits([at, over[0], first]) else goals.duplicate()
+
+# Straight up, and then above everything on the roof.
+func over_top(at: Vector3, goals: Array) -> Array:
+	var top := floor_y(wave) + WALL_H + 0.7
+	return ([at] + goals).map(func(p: Vector3) -> Vector3: return Vector3(p.x, maxf(p.y, top), p.z) if is_roof(p) else p)
+
 # The cells that hold one of these characters, as a few rectangles that don't overlap.
 static func pieces(map: Dictionary, what: String, most: int, but := Rect2i()) -> Array[Rect2i]:
 	var left := {}

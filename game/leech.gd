@@ -509,9 +509,9 @@ func launch(dir: Vector3, power: float) -> void:
 	leaping = false
 	collision_mask = Arena.WORLD
 
-func throw_to(points: Array, power: int, solid := true) -> void:
+func throw_to(points: Array, power: int, solid := true, eye: Variant = null) -> void:
 	if rising <= 0 and not on:
-		super(points, power, solid)
+		super(points, power, solid, eye)
 
 func stagger(way: Vector3, power: float) -> void:
 	if not leaping:

@@ -1278,11 +1278,7 @@ func fling(s: Dictionary) -> void:
 		shot.wall = false
 	caught.sort_custom(func(a, b) -> bool: return a.position.distance_squared_to(goals[0]) < b.position.distance_squared_to(goals[0]))
 	for i in caught.size():
-		var e = caught[i]
-		var at: Vector3 = e.parts[0].position if e.parts else e.position
-		var by := Geometry3D.get_closest_point_to_segment(at, from, goals[0]) # what's between it and there isn't between you and there
-		var around: bool = arena.ray(at + Vector3.DOWN * 0.4, goals[0], Arena.WORLD) and not arena.ray(at, by, Arena.WORLD)
-		get_tree().create_timer(i * 0.045, false).timeout.connect(e.throw_to.bind([by] + goals if around else goals, s.damage, shot.wall))
+		get_tree().create_timer(i * 0.045, false).timeout.connect(caught[i].throw_to.bind(goals, s.damage, shot.wall, from))
 	caught = []
 	arena.play("boom")
 

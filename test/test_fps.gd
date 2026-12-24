@@ -292,7 +292,7 @@ func hurl_at(a, p, many: int, level: int, at: Vector3, sights := false, from := 
 			elif e.impact:
 				flying[e] = true
 		await physics_frame
-	return {got = got, sunk = sunk, off = held.map(func(e) -> float: return off.get(e, 99.0 if is_instance_valid(e) else -1.0))}
+	return {got = got, sunk = sunk, off = held.map(func(e) -> float: return off.get(e, 99.0 if is_instance_valid(e) and a.is_roof(e.position) else -1.0))}
 
 # The gravity gun throws them exactly where you aim.
 func throws(a, p) -> void:
@@ -311,6 +311,15 @@ func throws(a, p) -> void:
 	check(there.call(r), "the dead fly just as well %s, %d caught" % [r.off, r.got])
 	r = await hurl_at(a, p, 3, 0, Vector3(18, 1.6, 40), false, Vector3(18, 0, 14))
 	check(r.off == [-1.0, -1.0, -1.0], "straight ahead they go over the edge %s" % [r.off])
+	for block: Array in [["a corner sticks out into their way", Vector3(18.95, 1.5, 24), Vector3(1.2, 3, 1.2), Vector3(18, 1.6, 40)], ["they float behind a wall", Vector3(18, 2, 22), Vector3(8, 4, 1), Vector3(18, 12, 40)]]:
+		a.box(a.level, block[1], block[2], a.brick)
+		var thing: Node = a.level.get_node("solid1").get_children()[-1]
+		var off := []
+		for go in 4:
+			r = await hurl_at(a, p, 3, 0, block[3], false, Vector3(18, 0, 14))
+			off += r.off
+		check(off.all(func(d: float) -> bool: return d == -1), "also when %s %s" % [block[0], off])
+		thing.free()
 	r = await hurl_at(a, p, 3, 0, Vector3(18, 1.1, 32.1), true, Vector3(18, 0, 24))
 	check(r.off == [-1.0, -1.0, -1.0], "and over the parapet, if you aim at the top of it %s" % [r.off])
 
