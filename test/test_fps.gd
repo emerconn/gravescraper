@@ -219,6 +219,26 @@ func guns() -> void:
 			check(dealt > 0 and p.weapon().stats.damage > before, "%s works and hits harder than before (%d)" % [p.weapon().stats.name, dealt])
 			before = p.weapon().stats.damage
 
+	# Trails stay on the barrel while you move.
+	clear(a)
+	p.guns.assign([a.Guns.make("rifle")])
+	p.equip(0)
+	await frames(20)
+	Input.action_press("right")
+	Input.action_press("shoot")
+	var gap_seen := 0.0
+	var trails := 0
+	for i in 40:
+		await process_frame
+		await process_frame
+		for t in get_nodes_in_group("tracers"):
+			if not t.is_queued_for_deletion() and t.visible:
+				trails += 1
+				gap_seen = maxf(gap_seen, (t.global_transform * Vector3(0, 0, 0.5)).distance_to(p.flash_mesh.global_position))
+	Input.action_release("right")
+	Input.action_release("shoot")
+	check(trails > 5 and gap_seen < 0.15, "bullet trails stay on the barrel while moving (%.2fm off, %d seen)" % [gap_seen, trails])
+
 	# Off the roof
 	clear(a)
 	var cash: int = a.cash

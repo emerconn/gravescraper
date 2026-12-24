@@ -234,6 +234,8 @@ func shoot(g: Dictionary) -> void:
 		return
 	recoil = 1.0
 	flash_time = 0.04
+	if s.has("dual"): # left, right, left
+		flash_mesh.position.x = 0.0 if flash_mesh.position.x else -2 * GUN_POS.x / gun.scale.x
 	if not flinging and not endless:
 		g.ammo -= 1
 	if s.has("heat"):
@@ -251,6 +253,10 @@ func shoot(g: Dictionary) -> void:
 				fling(s)
 			else:
 				grab(s)
+
+# A streak from the barrel, wherever the barrel goes.
+func trail(to: Vector3, color: Color, width := 0.02, time := 0.05) -> void:
+	arena.tracer(flash_mesh.global_position, to, color, width, time, flash_mesh)
 
 # Everything along a line of fire: zombies it goes through, then where it stops.
 func trace(dir: Vector3, pierce: int) -> Dictionary:
@@ -306,7 +312,7 @@ func bullets(s: Dictionary) -> void:
 		if s.has("blast"):
 			arena.blast(shot.end, s.blast, s.damage)
 		if i < 4: # enough to see the spread
-			arena.tracer(flash_mesh.global_position, shot.end, color)
+			trail(shot.end, color)
 	if struck:
 		arena.hud.hit_marker(headshot)
 		arena.play("headshot" if headshot else "hit")
@@ -342,10 +348,13 @@ func lightning(s: Dictionary) -> void:
 	# Doesn't have to be a clean hit.
 	var at = shot.hits[0].collider if shot.hits else nearest(shot.end - Vector3.UP * 1.0, 4, done)
 	if not at:
-		arena.tracer(from, shot.end, Color(s.glow))
+		trail(shot.end, Color(s.glow))
 	while at and done.size() < s.chain:
 		var to: Vector3 = at.position + Vector3.UP * 1.2
-		arena.tracer(from, to, Color(s.glow), 0.07, 0.15)
+		if done:
+			arena.tracer(from, to, Color(s.glow), 0.07, 0.15)
+		else:
+			trail(to, Color(s.glow), 0.07, 0.15)
 		at.slow = 1.0
 		at.hurt(s.damage)
 		done.append(at)
@@ -361,7 +370,7 @@ func beam(s: Dictionary) -> void:
 			hit.collider.hurt(1)
 			continue
 		hit.collider.chill(s.chill, s.damage, s.shatter)
-	arena.tracer(flash_mesh.global_position, shot.end, Color(s.glow), 0.04)
+	trail(shot.end, Color(s.glow), 0.04)
 	arena.burst(shot.end, Color(s.glow), 4)
 
 func grab(s: Dictionary) -> void:
