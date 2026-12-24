@@ -1106,10 +1106,10 @@ func maul(hit: Dictionary, s: Dictionary, dir: Vector3, force: float) -> void:
 	if not hit.has("piece") or rising > 0 or pieces[hit.piece].has("gone"):
 		return
 	var volley := Engine.get_physics_frames() - died < 8 # pellets of the shot that killed it
-	wound(hit.piece, hit.on_piece, s.damage)
+	wound(hit.piece, hit.on_piece, s.damage if not s.has("flies") else 10)
 	if not volley:
 		hurt(s.damage) # only counts how much it takes at once
-		if recent >= max_health * OVERKILL * 2 and not burst: # mostly they come apart bit by bit
+		if recent >= max_health * OVERKILL * 2 and not burst and not s.has("flies"): # mostly they come apart bit by bit
 			blow_apart.call_deferred(0.5)
 		if dying > 0: # still on its feet, until now
 			limp()

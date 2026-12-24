@@ -151,6 +151,39 @@ const MODELS := {
 			left = [[0, Vector3.ZERO, Vector3.ZERO], [0.12, Vector3(0.12, -0.05, 0.08), Vector3(0, 0, -0.6)], [0.2, Vector3(0.3, -0.2, 0.08), Vector3(0, 0, -1.0)], [0.28, Vector3(0.2, -0.7, 0.1), Vector3.ZERO], [0.46, Vector3(0.17, -0.25, 0.08), Vector3(0, 0, -0.5)], [0.54, Vector3(0.15, -0.03, 0.08), Vector3(0, 0, -0.9)], [0.65, Vector3(0.09, -0.04, 0.08), Vector3(0, 0, -0.9)], [0.74, Vector3(0.05, 0.0, 0.1), Vector3.ZERO], [0.85, Vector3.ZERO, Vector3.ZERO]]},
 		events = [[0.12, "", "clack", 0.7], [0.19, "drop", "mag_out", 0.6, 2], [0.46, "seat", "mag_in", 0.55, 3], [0.6, "", "shell_in", 0.8], [0.66, "rack", "clack", 0.7, 1], [0.74, "", "spin", 0.7, 2], [0.86, "", "spin", 1.1, 2]],
 	},
+	crossbow = { # coffin wood, girder steel limbs, and a stirrup to put your foot in
+		pivots = {limb0 = Vector3(-0.03, 0.0, -0.44), limb1 = Vector3(0.03, 0.0, -0.44)}, grip = Vector3(0, -0.12, 0.1), fore = Vector3(0, -0.075, -0.24),
+		string = {tips = [Vector3(-0.3, 0.012, -0.335), Vector3(0.3, 0.012, -0.335)], rest = Vector3(0, 0.03, -0.32), back = Vector3(0, 0.03, -0.07), bend = Vector3(0, 0.3, 0), limbs = [-1, 1]},
+		parts = [
+			["w", Vector3(0.056, 0.05, 0.5), Vector3(0, -0.008, -0.2)], ["w", Vector3(0.05, 0.05, 0.22), Vector3(0, -0.02, 0.15)], ["w", Vector3(0.046, 0.13, 0.12), Vector3(0, -0.05, 0.28)], ["k", Vector3(0.052, 0.15, 0.02), Vector3(0, -0.052, 0.348)], ["b", Vector3(0.05, 0.02, 0.1), Vector3(0, -0.125, 0.28)],
+			["s", Vector3(0.012, 0.01, 0.39), Vector3(-0.014, 0.021, -0.25)], ["s", Vector3(0.012, 0.01, 0.39), Vector3(0.014, 0.021, -0.25)], ["d", Vector3(0.062, 0.06, 0.07), Vector3(0, 0.0, -0.045)], ["b", Vector3(0.026, 0.024, 0.024), Vector3(0, 0.034, -0.052)],
+			["b", Vector3(0.06, 0.054, 0.016), Vector3(0, -0.008, -0.16)], ["b", Vector3(0.06, 0.054, 0.016), Vector3(0, -0.008, -0.33)], ["d", Vector3(0.1, 0.056, 0.05), Vector3(0, -0.004, -0.455)],
+			["d", Vector3(0.012, 0.012, 0.1), Vector3(-0.05, -0.006, -0.52)], ["d", Vector3(0.012, 0.012, 0.1), Vector3(0.05, -0.006, -0.52)], ["d", Vector3(0.112, 0.012, 0.012), Vector3(0, -0.006, -0.57)],
+			["s", Vector3(0.15, 0.034, 0.024), Vector3(-0.1, 0.004, -0.435), "limb0", Vector3(0, 0.22, 0)], ["s", Vector3(0.15, 0.026, 0.018), Vector3(-0.236, 0.008, -0.385), "limb0", Vector3(0, 0.5, 0)], ["r", Vector3(0.05, 0.038, 0.026), Vector3(-0.155, 0.006, -0.42), "limb0", Vector3(0, 0.3, 0)],
+			["s", Vector3(0.15, 0.034, 0.024), Vector3(0.1, 0.004, -0.435), "limb1", Vector3(0, -0.22, 0)], ["s", Vector3(0.15, 0.026, 0.018), Vector3(0.236, 0.008, -0.385), "limb1", Vector3(0, -0.5, 0)], ["r", Vector3(0.05, 0.038, 0.026), Vector3(0.155, 0.006, -0.42), "limb1", Vector3(0, -0.3, 0)],
+			["w", Vector3(0.016, 0.016, 0.4), Vector3(0, 0.036, -0.28), "mag"], ["s", Vector3(0.03, 0.03, 0.05), Vector3(0, 0.036, -0.49), "mag"], ["g", Vector3(0.05, 0.004, 0.07), Vector3(0, 0.036, -0.12), "mag"], ["g", Vector3(0.004, 0.03, 0.07), Vector3(0, 0.05, -0.12), "mag"],
+			["k", Vector3(0.042, 0.13, 0.06), Vector3(0, -0.115, 0.1), "", Vector3(-0.3, 0, 0)], ["o", Vector3(0.048, 0.04, 0.064), Vector3(0, -0.125, 0.104), "", Vector3(-0.3, 0, 0)], ["d", Vector3(0.012, 0.008, 0.1), Vector3(0, -0.085, 0.03)], ["g", Vector3(0.0585, 0.008, 0.14), Vector3(0, 0.004, -0.245)]],
+		reload = { # nose down, the string hauled back in two pulls until it locks, then a fresh bolt laid in the groove
+			gun = [[0, Vector3.ZERO, Vector3.ZERO], [0.13, Vector3(-0.09, 0.0, 0.05), Vector3(-0.62, 0.25, 0.12)], [0.28, Vector3(-0.09, -0.01, 0.02), Vector3(-0.74, 0.25, 0.14)], [0.34, Vector3(-0.09, -0.01, 0.03), Vector3(-0.68, 0.25, 0.12)], [0.46, Vector3(-0.09, -0.04, 0.04), Vector3(-0.82, 0.24, 0.16)], [0.5, Vector3(-0.09, 0.02, 0.05), Vector3(-0.55, 0.25, 0.1)], [0.66, Vector3(-0.07, 0.03, 0.06), Vector3(0.12, 0.32, 0.4)], [0.82, Vector3(-0.07, 0.02, 0.06), Vector3(0.14, 0.32, 0.4)], [0.86, Vector3(-0.05, 0.01, 0.07), Vector3(0.05, 0.2, 0.3)], [1, Vector3.ZERO, Vector3.ZERO]],
+			mag = [[0, Vector3(-0.1, -0.6, 0.3), Vector3.ZERO], [0.56, Vector3(-0.1, -0.6, 0.3), Vector3.ZERO], [0.68, Vector3(-0.05, 0.09, -0.03), Vector3(0.25, 0.2, 0)], [0.76, Vector3(0, 0.022, -0.05), Vector3(0.06, 0, 0)], [0.84, Vector3.ZERO, Vector3.ZERO]],
+			left = [[0, Vector3.ZERO, Vector3.ZERO], [0.13, Vector3(0.0, 0.135, -0.075), Vector3(0.4, 0, 0)], [0.29, Vector3(0, 0.135, 0.06), Vector3(0.4, 0, 0)], [0.34, Vector3(0, 0.135, 0.055), Vector3(0.4, 0, 0)], [0.47, Vector3(0, 0.135, 0.175), Vector3(0.4, 0, 0)], [0.56, Vector3(-0.12, -0.45, 0.3), Vector3.ZERO], [0.68, Vector3(-0.05, 0.19, 0.07), Vector3(0.2, 0.2, 0)], [0.76, Vector3(0, 0.122, 0.05), Vector3(0.1, 0, 0)], [0.84, Vector3(0, 0.1, 0.1), Vector3(0.1, 0, 0)], [0.91, Vector3(-0.1, 0.05, 0.05), Vector3(0, 0, 0.3)], [1, Vector3.ZERO, Vector3.ZERO]],
+			pull = [[0, Vector3.ZERO, Vector3.ZERO], [0.13, Vector3.ZERO, Vector3.ZERO], [0.29, Vector3(0.54, 0, 0), Vector3.ZERO], [0.34, Vector3(0.52, 0, 0), Vector3.ZERO], [0.47, Vector3(1.0, 0, 0), Vector3.ZERO]]},
+		events = [[0.17, "", "strain", 2.0, -2], [0.29, "", "click", 0.7, 2], [0.47, "rack", "lock", 0.7, 4], [0.68, "", "shell_in", 0.7, -2], [0.84, "seat", "mag_in", 1.3]],
+	},
+	bow = { # bone, bound with leather. The left hand holds it, the right one draws
+		pivots = {limb0 = Vector3(0, 0.09, -0.4), limb1 = Vector3(0, -0.09, -0.4)}, grip = Vector3(0.022, -0.036, -0.222), fore = Vector3(0, -0.02, -0.4),
+		string = {tips = [Vector3(0, 0.55, -0.245), Vector3(0, -0.55, -0.245)], rest = Vector3(0, 0.0, -0.245), back = Vector3(0, 0.0, 0.2), bend = Vector3(0.3, 0, 0), limbs = [1, -1]},
+		parts = [
+			["k", Vector3(0.036, 0.13, 0.044), Vector3(0, 0, -0.4)], ["w", Vector3(0.034, 0.05, 0.05), Vector3(0, 0.085, -0.402)], ["w", Vector3(0.034, 0.05, 0.05), Vector3(0, -0.085, -0.402)], ["b", Vector3(0.042, 0.012, 0.05), Vector3(0, 0.062, -0.4)], ["b", Vector3(0.042, 0.012, 0.05), Vector3(0, -0.062, -0.4)],
+			["o", Vector3(0.034, 0.2, 0.034), Vector3(0, 0.2, -0.415), "limb0", Vector3(-0.06, 0, 0)], ["o", Vector3(0.03, 0.18, 0.028), Vector3(0, 0.37, -0.38), "limb0", Vector3(0.42, 0, 0)], ["o", Vector3(0.024, 0.14, 0.022), Vector3(0, 0.497, -0.292), "limb0", Vector3(0.8, 0, 0)], ["r", Vector3(0.036, 0.03, 0.036), Vector3(0, 0.29, -0.411), "limb0", Vector3(0.2, 0, 0)], ["g", Vector3(0.0365, 0.05, 0.008), Vector3(0, 0.16, -0.4), "limb0"],
+			["o", Vector3(0.034, 0.2, 0.034), Vector3(0, -0.2, -0.415), "limb1", Vector3(0.06, 0, 0)], ["o", Vector3(0.03, 0.18, 0.028), Vector3(0, -0.37, -0.38), "limb1", Vector3(-0.42, 0, 0)], ["o", Vector3(0.024, 0.14, 0.022), Vector3(0, -0.497, -0.292), "limb1", Vector3(-0.8, 0, 0)], ["r", Vector3(0.036, 0.03, 0.036), Vector3(0, -0.29, -0.411), "limb1", Vector3(-0.2, 0, 0)], ["g", Vector3(0.0365, 0.05, 0.008), Vector3(0, -0.16, -0.4), "limb1"],
+			["o", Vector3(0.015, 0.015, 0.66), Vector3(-0.026, 0.022, -0.57), "mag"], ["s", Vector3(0.036, 0.024, 0.07), Vector3(-0.026, 0.022, -0.92), "mag"], ["g", Vector3(0.003, 0.05, 0.08), Vector3(-0.026, 0.046, -0.31), "mag"], ["g", Vector3(0.05, 0.003, 0.08), Vector3(-0.046, 0.022, -0.31), "mag"]],
+		reload = { # over the shoulder for another arrow, and onto the string
+			gun = [[0, Vector3.ZERO, Vector3.ZERO], [0.3, Vector3(0.02, -0.03, 0.02), Vector3(-0.1, 0.12, 0.12)], [0.75, Vector3(0.0, 0.01, 0.02), Vector3(0.05, 0.06, 0.06)], [1, Vector3.ZERO, Vector3.ZERO]],
+			mag = [[0, Vector3(0.3, -0.5, 0.7), Vector3.ZERO], [0.3, Vector3(0.3, -0.45, 0.7), Vector3(0.5, 0, 0)], [0.62, Vector3(0.05, 0.05, 0.2), Vector3(0.25, 0.1, 0)], [0.85, Vector3.ZERO, Vector3.ZERO]],
+			right = [[0, Vector3.ZERO, Vector3.ZERO], [0.3, Vector3(0.24, -0.4, 0.4), Vector3(0.4, 0, 0)], [0.62, Vector3(0.05, 0.05, 0.17), Vector3(0.3, 0, 0)], [0.85, Vector3.ZERO, Vector3.ZERO]]},
+		events = [[0.32, "", "shuffle", 1.6, 2], [0.84, "", "click", 1.3, 1]],
+	},
 	tesla = {
 		pivots = {orb = Vector3(0, 0, -0.5)}, grip = Vector3(0, -0.12, 0.13), fore = Vector3(0, -0.045, -0.12),
 		parts = [
@@ -276,6 +309,13 @@ static func model(id: String, glow: Color, level: int, hands := true) -> Node3D:
 	for g in root.get_children():
 		Arena.merge(g).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		g.set_meta("rest", g.position)
+	if look.has("string"):
+		for i in 2:
+			var half := Node3D.new()
+			half.name = "string%d" % i
+			half.add_child(Arena.mesh_box(Vector3(0.006, 0.006, 1), Arena.matte(Color("d8d0b4")), Vector3(0, 0, -0.5)))
+			root.add_child(half)
+		pull(root, id, 0.0 if id == "bow" else 1.0)
 	if hands and look.has("swap"): # the new magazine, in your hand
 		var fresh: Node3D = groups.mag.duplicate()
 		fresh.name = "fresh"
@@ -318,6 +358,17 @@ static func along(track: Array, t: float) -> Array:
 			var u := smoothstep(0, 1, (t - a[0]) / maxf(b[0] - a[0], 0.0001))
 			return [a[1].lerp(b[1], u), a[2].lerp(b[2], u)]
 	return [track[-1][1], track[-1][2]]
+
+# How far a string is drawn, 0-1: the limbs bend, and the string runs from their tips to whatever holds it.
+static func pull(gun: Node3D, id: String, much: float) -> void:
+	var string: Dictionary = MODELS[id].string
+	var nock: Vector3 = string.rest.lerp(string.back, much)
+	for i in 2:
+		var limb: Node3D = gun.get_node("limb%d" % i)
+		limb.rotation = string.bend * string.limbs[i] * much
+		var tip: Vector3 = limb.position + limb.basis * (string.tips[i] - limb.position)
+		var half: Node3D = gun.get_node("string%d" % i)
+		half.transform = Transform3D(Basis.looking_at(nock - tip, Vector3.UP if id == "crossbow" else Vector3.RIGHT) * Basis.from_scale(Vector3(1, 1, tip.distance_to(nock))), tip)
 
 # Moves a gun's parts to a moment of its reload (0-1, or below 0 when it isn't reloading). Returns how the whole gun moves.
 static func pose(gun: Node3D, id: String, t: float) -> Array:

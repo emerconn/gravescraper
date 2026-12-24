@@ -1,0 +1,120 @@
+extends Node3D
+# An arrow or a bolt: it flies, drops, goes through as many as it can and stays stuck in whatever stops it.
+# Walk over one to have it back, once what it's stuck in is dead.
+
+const Arena := preload("res://game/arena.gd")
+const MOST := 40 # lying about at once
+const DEEP := 0.24 # how far it goes in
+const DROP := 7.0
+
+static var looks := {} # made once
+
+var arena: Node3D
+var gun: Dictionary # what shot it
+var stats: Dictionary # what it does, at the strength it was shot with
+var velocity := Vector3.ZERO
+var bolt := false
+var pierce := 0
+var done: Array = [] # who it went through
+var life := 5.0
+var stuck := false
+var stuck_in: Node3D # a zombie, or null for a wall
+var look_again := 0.4
+
+static func looking(is_bolt: bool, tail: Color) -> Mesh:
+	var key := [is_bolt, tail]
+	if key not in looks:
+		var root := Node3D.new()
+		var long := 0.46 if is_bolt else 0.8
+		var thick := 0.022 if is_bolt else 0.014
+		root.add_child(Arena.mesh_box(Vector3(thick, thick, long), Arena.matte(Color("6b4a2a")), Vector3(0, 0, long / 2)))
+		root.add_child(Arena.mesh_box(Vector3(thick * 1.9, thick * 1.9, 0.05), Arena.matte(Color("b9c0c8")), Vector3(0, 0, 0.01)))
+		var tip := Arena.mesh_box(Vector3(thick * 1.7, thick * 1.7, thick * 1.7), Arena.matte(Color("dfe5ea")), Vector3(0, 0, -0.018))
+		tip.rotation = Vector3(0.7, 0.7, 0)
+		root.add_child(tip)
+		for k in 3: # feathers
+			var fin := Arena.mesh_box(Vector3(0.003, 0.04, 0.09), Arena.glow(tail, 0.6), Vector3(0, 0, long - 0.07) + Vector3(0, 0.022, 0).rotated(Vector3.BACK, k * TAU / 3))
+			fin.rotation.z = k * TAU / 3
+			root.add_child(fin)
+		looks[key] = Arena.merge(root).mesh
+		root.free()
+	return looks[key]
+
+func _ready() -> void:
+	var m := MeshInstance3D.new()
+	m.mesh = looking(bolt, Color(stats.glow))
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(m)
+	pierce = stats.get("pierce", 0)
+
+func _physics_process(delta: float) -> void:
+	if stuck:
+		wait(delta)
+		return
+	life -= delta
+	if life <= 0:
+		queue_free()
+		return
+	velocity.y -= DROP * delta
+	var step := velocity.length() * delta
+	var dir := velocity.normalized()
+	var found: Dictionary = arena.player.trace(dir, 99, position, step)
+	for hit: Dictionary in found.dead:
+		if hit.collider not in done:
+			done.append(hit.collider)
+			arena.player.maul([hit], stats, dir)
+			# A body lying against something stops it. One that's in the way doesn't.
+			if hit.has("piece") and arena.ray(hit.position, hit.position + dir * 0.9, Arena.WORLD):
+				stick(hit, dir)
+				return
+	for hit: Dictionary in found.hits:
+		if hit.collider in done:
+			continue
+		done.append(hit.collider)
+		arena.player.arrow_hits(hit, gun, stats, dir)
+		if pierce <= 0:
+			stick(hit, dir)
+			return
+		pierce -= 1
+	if found.wall:
+		arena.play("thud", found.end, 1.5, 2)
+		arena.burst(found.end, Color("c9b48a"), 6)
+		stick({position = found.end}, dir)
+		return
+	arena.tracer(position, position + dir * step, Color(stats.glow), 0.008, 0.09, null, 0.01)
+	position += dir * step
+	look_at(position + dir, Vector3.UP if absf(dir.y) < 0.98 else Vector3.RIGHT)
+
+func stick(hit: Dictionary, dir: Vector3) -> void:
+	stuck = true
+	position = hit.position + dir * DEEP * randf_range(0.7, 1.1)
+	look_at(position + dir, Vector3.UP if absf(dir.y) < 0.98 else Vector3.RIGHT)
+	add_to_group("arrows")
+	var all := get_tree().get_nodes_in_group("arrows")
+	if all.size() > MOST:
+		all[0].queue_free()
+	if not hit.has("collider"):
+		reparent.call_deferred(arena.level)
+		return
+	stuck_in = hit.collider
+	if not hit.has("piece") or stuck_in.is_queued_for_deletion() or stuck_in.pieces[hit.piece].has("gone"): # nothing left to stick in
+		queue_free()
+	else: # and it goes where that goes
+		reparent.call_deferred(stuck_in.pieces[hit.piece].mesh)
+
+# Yours again when you walk over it.
+func wait(delta: float) -> void:
+	look_again -= delta
+	if look_again > 0:
+		return
+	look_again = 0.15
+	if stuck_in and is_instance_valid(stuck_in) and stuck_in.health > 0:
+		return
+	var me = arena.player
+	if (global_position - me.position - Vector3.UP * 0.7).length() > 2:
+		return
+	var mine: Dictionary = me.owned(gun.id)
+	if mine and not mine.has("away") and mine.reserve < mine.stats.reserve:
+		mine.reserve += 1
+		arena.play("casing", null, 0.7, 2)
+		queue_free()

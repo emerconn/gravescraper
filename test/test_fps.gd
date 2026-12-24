@@ -374,6 +374,92 @@ func rites(a, p) -> void:
 	n.free()
 	stand_at(a, p, Vector3(18, 0, 3))
 
+func arrows(a, p) -> void:
+	var stuck := func() -> Array: return get_nodes_in_group("arrows")
+	stand_at(a, p, Vector3(18, 0, 3))
+	p.guns.assign([a.Guns.make("crossbow")])
+	p.equip(0)
+	var e = dummy(a, Vector3(18, 0, 12))
+	aim(p, Vector3(18, 1.1, 12))
+	await frames(30)
+	await click()
+	check(e.health < 100000 and p.weapon().ammo == 0, "a bolt gets there (%d)" % (100000 - e.health))
+	await frames(6)
+	check(stuck.call().size() == 1 and stuck.call()[0].get_parent() is MeshInstance3D and stuck.call()[0].stuck_in == e, "and stays stuck in it")
+	var spare: int = p.weapon().reserve
+	p.position = e.position + Vector3(0, 0, -1.2)
+	await frames(30)
+	check(stuck.call().size() == 1, "you can't have it back while it lives")
+	e.max_health = 100
+	e.health = 1
+	e.hurt(1)
+	await frames(90)
+	for bolt in stuck.call(): # wherever it fell
+		p.position = Vector3(bolt.global_position.x, 0, bolt.global_position.z)
+	await frames(30)
+	check(p.weapon().reserve + p.weapon().ammo > spare and stuck.call().is_empty(), "then you can")
+	stand_at(a, p, Vector3(18, 0, 3))
+	for times in 2: # through none, then a wall
+		p.weapon().ammo = 1
+		p.reloading = 0
+		p.cooldown = 0
+		if times:
+			var wall := StaticBody3D.new()
+			wall.collision_layer = a.WORLD
+			var shape := CollisionShape3D.new()
+			shape.shape = BoxShape3D.new()
+			shape.shape.size = Vector3(4, 4, 0.4)
+			wall.add_child(shape)
+			wall.position = Vector3(18, 2, 9)
+			a.level.add_child(wall)
+			await frames(3)
+			aim(p, Vector3(18, 1.5, 9))
+			await click()
+			await frames(10)
+			check(stuck.call().size() == 1 and absf(stuck.call()[0].global_position.z - 9) < 0.4, "it sticks in walls")
+			var hung := false
+			for tries in 5: # now and then one only loses its legs
+				var victim = dummy(a, Vector3(18, 0, 7.4))
+				victim.health = 50
+				victim.max_health = 100
+				p.weapon().ammo = 1
+				p.reloading = 0
+				p.cooldown = 0
+				aim(p, Vector3(18, 1.0, 7.4))
+				await click()
+				await frames(40)
+				hung = hung or victim.health <= 0 and not victim.burst and victim.parts.any(func(b): return b.freeze)
+				victim.free()
+			check(hung, "and pins the dead to them")
+			wall.free()
+	get_nodes_in_group("arrows").map(func(n): n.free())
+	# The bow
+	stand_at(a, p, Vector3(18, 0, 3))
+	p.guns.assign([a.Guns.make("bow")])
+	p.equip(0)
+	var did := []
+	for held: int in [14, 70]:
+		var target = dummy(a, Vector3(18, 0, 9))
+		aim(p, Vector3(18, 0.85, 9)) # well below the head
+		await frames(50)
+		Input.action_press("shoot")
+		await frames(held)
+		check(p.weapon().ammo == 1 and p.draw > 0.1, "a bow waits until you let go (%.2f)" % p.draw)
+		Input.action_release("shoot")
+		await frames(30)
+		did.append(100000 - target.health)
+		target.free()
+	check(did[0] > 0 and did[1] > did[0] * 2, "the longer you draw, the harder it hits %s" % [did])
+	Input.action_press("shoot")
+	await frames(3)
+	Input.action_release("shoot")
+	await frames(20)
+	check(p.weapon().ammo == 1 and p.draw == 0, "barely drawing it doesn't waste an arrow")
+	get_nodes_in_group("arrows").map(func(n): n.free())
+	p.guns.assign([a.Guns.make("pistol")])
+	p.equip(0)
+	stand_at(a, p, Vector3(18, 0, 3))
+
 func parasite(a, p) -> void:
 	var parasites := func() -> Array: return get_nodes_in_group("enemies").filter(func(e): return e.kind == "leech")
 	clear(a)
@@ -558,8 +644,13 @@ func guns() -> void:
 				await click()
 				await frames(160)
 			else:
-				for i in 12: # enough to freeze and nail
+				for i in 12 if id != "bow" else 3: # enough to freeze and nail
 					await click()
+					if id == "bow": # hold it, then let go
+						Input.action_press("shoot")
+						await frames(60)
+						Input.action_release("shoot")
+						await frames(45)
 				await frames(80)
 			var dealt := 0
 			for e in [near, by]:
@@ -1079,6 +1170,7 @@ func guns() -> void:
 	await parasite(a, p)
 	await brute(a, p)
 	await rites(a, p)
+	await arrows(a, p)
 
 	# Spitters show what they're doing
 	clear(a)
@@ -1148,7 +1240,8 @@ func guns() -> void:
 		p.blow = 0.12
 		await frames(2)
 		var g: Node3D = p.hands[0]
-		var letting_go: float = g.to_global(g.get_node("left").get_meta("rest")).distance_to(g.get_node("left").global_position)
+		var other: Node3D = g.get_node("left" if id != "bow" else "right")
+		var letting_go: float = g.to_global(other.get_meta("rest")).distance_to(other.global_position)
 		var butt_ahead: float = p.camera.to_local(g.global_position).z - p.camera.to_local(g.to_global(a.Guns.Armory.butt(id))).z
 		if (letting_go < 0.1 or butt_ahead > 0) if id in p.WHIPS else (letting_go > 0.01 or butt_ahead < 0.02):
 			wrong_blows.append([id, letting_go, butt_ahead])

@@ -13,10 +13,10 @@ const Arena := preload("res://game/arena.gd")
 const Armory := preload("res://game/armory.gd")
 const MAX_LEVEL := 2
 # What you look through once a gun is Pack-a-Punched. fov: how far it zooms. eye: how close you hold it.
-const OPTICS := {smg = "holo", rifle = "acog", revolver = "acog", nail_gun = "dot", tesla = "holo", freeze = "dot"}
+const OPTICS := {smg = "holo", rifle = "acog", revolver = "acog", nail_gun = "dot", crossbow = "dot", tesla = "holo", freeze = "dot"}
 const SIGHTS := {iron = {fov = 68.0, eye = 0.3}, dot = {fov = 66.0, eye = 0.24}, holo = {fov = 65.0, eye = 0.23}, acog = {fov = 54.0, eye = 0.19}} # little, so you still see what comes from the sides
 # Before that, irons that suit the gun (add_irons). The rest have a post and a notch.
-const IRONS := {sawed_off = "bead", smg = "hood", revolver = "ramp", rifle = "ring", nail_gun = "frame", minigun = "web", tesla = "loop", gravity = "claws", freeze = "fangs"}
+const IRONS := {sawed_off = "bead", smg = "hood", revolver = "ramp", rifle = "ring", nail_gun = "frame", crossbow = "bead", minigun = "web", tesla = "loop", gravity = "claws", freeze = "fangs"}
 const LEVEL_COLORS := ["", "c04dff", "ff4d2e"]
 
 const ALL := {
@@ -56,6 +56,16 @@ const ALL := {
 		pap = {name = "GRAVEDIGGER", what = "never reloads, but it can overheat", damage = 80, mag = 999, reserve = 0, heat = 0.011},
 	},
 	# Wonder weapons: mystery box only.
+	crossbow = { # flies: how fast its bolts go, in m/s. borrow: sounds of others, until it has its own
+		name = "CROSSBOW", what = "bolts pin them to walls", floor = 7, price = 2000, mode = "arrow", bolt = true, flies = 62.0, damage = 330, nail = true, delay = 0.4, mag = 1, reserve = 24, reload = 2.0, glow = "ff6a3a",
+		borrow = [["clack", 0.75, 4], ["swing", 1.3, 5]], muzzle = -0.55,
+		pap = {name = "HEARTSTOPPER", what = "three bolts at once, through two", damage = 420, pellets = 3, spread = 0.045, pierce = 1, reserve = 36},
+	},
+	bow = { # draw: seconds to draw it all the way
+		name = "GRAVE BOW", what = "hold to draw, let go to shoot", floor = 9, price = 2500, mode = "draw", flies = 54.0, damage = 300, draw = 0.85, delay = 0.15, mag = 1, reserve = 30, reload = 0.6, walk = 0.75, glow = "9dff6a",
+		borrow = [["swing", 1.7, 6], ["clack", 1.6, -2]], muzzle = -0.4,
+		pap = {name = "LONG GOODBYE", what = "quick to draw, goes through six", damage = 650, draw = 0.45, pierce = 5, flies = 80.0, reserve = 48},
+	},
 	tesla = {
 		name = "TESLA COIL", what = "lightning that jumps to 8 zombies", wonder = true, mode = "arc", damage = 260, chain = 8, delay = 0.6, mag = 10, reserve = 60, reload = 2.4, glow = "7ab8ff",
 		sound = {rate = 32000, drive = 4.0, loud = 0.95, n = [[0, 0.02, 1.0, 14000, 8000, 1500, 0.0003, 170], [0.03, 0.02, 0.9, 13000, 6000, 1800, 0.0003, 190], [0.07, 0.02, 0.8, 13000, 6000, 1800, 0.0003, 190], [0.12, 0.03, 0.7, 12000, 5000, 1500, 0.0003, 150], [0, 0.8, 0.6, 3000, 200, 60, 0.002, 6]], t = [[0, 0.4, 0.9, 120, 50, 0.001, 9], [0, 0.35, 0.35, 118, 122, 0.001, 9]], echo = [[0.15, 0.25], [0.33, 0.14]]}, muzzle = -0.5,
@@ -115,7 +125,7 @@ static func displayed(id: String, level: int, long: float, most := 1.8) -> Node3
 	var gun := model(id, level, false)
 	var size := AABB()
 	for m: MeshInstance3D in gun.find_children("*", "MeshInstance3D", true, false):
-		var at: AABB = m.get_parent().transform * m.get_aabb()
+		var at: AABB = m.get_parent().transform * m.transform * m.get_aabb()
 		size = size.merge(at) if size else at
 	var big := minf(most, long / size.size.z)
 	gun.basis = Basis(Vector3.UP, PI / 2).scaled(Vector3.ONE * big)
@@ -145,7 +155,7 @@ static func upgrade(id: String, level: int) -> Array[String]:
 	var changes: Array[String] = []
 	for key: String in ["damage", "pellets", "mag", "reserve", "reach", "heal"]:
 		if then.get(key, 0) and then[key] != now.get(key, 0) and (key != "mag" or then[key] < 900): # 999 is one that never runs out
-			changes.append("%s %s to %s" % [{mag = "magazine", reserve = "spare ammo"}.get(key, key), str(now[key]), str(then[key])])
+			changes.append("%s %s to %s" % [{mag = "magazine", reserve = "spare ammo"}.get(key, key), str(now.get(key, 1)), str(then[key])])
 	lines.append(", ".join(changes))
 	return lines
 
@@ -153,7 +163,7 @@ static func model(id: String, level := 0, hands := true) -> Node3D:
 	var stats: Dictionary = make(id, level).stats
 	var glow := Color(stats.glow)
 	var root := Armory.model(id, glow, level, hands)
-	if stats.get("mode") != "swing" and not stats.has("dual"):
+	if stats.get("mode") not in ["swing", "draw"] and not stats.has("dual"):
 		var sights := Node3D.new()
 		sights.name = "sights"
 		root.add_child(sights)
