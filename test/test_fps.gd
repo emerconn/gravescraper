@@ -68,7 +68,7 @@ func rules() -> void:
 		await click()
 	await frames(5)
 	check(p.reloading > 0 and p.weapon().ammo == 0, "empty magazine reloads by itself")
-	await frames(70)
+	await frames(int(p.weapon().stats.reload * 60) + 10)
 	check(p.weapon().ammo == mag, "reload fills the magazine")
 
 	a.hud.show_fps.button_pressed = true
@@ -127,7 +127,7 @@ func rules() -> void:
 	lost.unseen = lost.LOST
 	await frames(2)
 	var buried: bool = lost.position.y < -1
-	await frames(120)
+	await frames(int(lost.RISE * 60) + 15)
 	check(buried and lost.position.y > -0.1, "a lost zombie comes back out of a grave")
 
 	# Left alone, the player should get killed: proves enemies find and hurt you.

@@ -5,10 +5,10 @@ const Arena := preload("res://game/arena.gd")
 const Guns := preload("res://game/guns.gd")
 const Armory := preload("res://game/armory.gd")
 const Sfx := preload("res://game/sfx.gd")
-const SPEED := 7.5
-const ACCEL := 45.0
-const AIR_ACCEL := 15.0
-const JUMP := 7.5
+const SPEED := 5.0
+const ACCEL := 30.0
+const AIR_ACCEL := 9.0
+const JUMP := 7.1
 const GRAVITY := 18.0
 const SENSITIVITY := 0.0022
 const BASE_HEALTH := 100
@@ -31,12 +31,12 @@ const SLASHES := [
 ]
 const SLASH_TIMES := [0.07, 0.15, 0.24, 0.32, 0.6] # wound up, in front, followed through, let go, back to carrying
 const CUT_TIME := 0.1 # when the blade is in front of you
-const COMBO := 1.1 # seconds before the slashes start over
+const COMBO := 1.4 # seconds before the slashes start over
 const KICK := {pistol = 0.8, sawed_off = 2.6, smg = 0.42, revolver = 2.0, rifle = 0.6, nail_gun = 0.55, minigun = 0.3, tesla = 1.5, gravity = 1.4, freeze = 0.05} # how hard each gun jumps
 const FOV := 80.0
 const LEAN := Vector3(0.46, -0.09, -0.24) # how far the head goes sideways and down, and how much it tilts
-const AIM_TIME := 0.16 # seconds to bring the sights up
-const DRAW := 0.32 # seconds to bring a weapon up
+const AIM_TIME := 0.24 # seconds to bring the sights up
+const DRAW := 0.5 # seconds to bring a weapon up
 const BASH := {damage = 60, reach = 2.4, delay = 0.5} # for when you're out of ammo
 
 const KEYS := {forward = KEY_W, back = KEY_S, left = KEY_A, right = KEY_D, jump = KEY_SPACE, reload = KEY_R,
@@ -237,7 +237,7 @@ func move_head(delta: float, run: float) -> void:
 	breath += delta * (1.4 + (1 - float(health) / max_health) * 2.2 + pace)
 	if is_on_floor():
 		var before := int(bob / PI)
-		bob += run * SPEED * delta * 1.4
+		bob += run * SPEED * delta * 1.75
 		if int(bob / PI) != before or in_air > 0.25: # a foot comes down
 			arena.play("step", null, 0.8 if in_air > 0.25 else 1.0)
 			body.speed.y -= 0.16 * pace
@@ -444,7 +444,7 @@ func equip(to: int) -> void:
 	reloading = 0
 	heat = 0
 	held_for = 0
-	cooldown = 0.25
+	cooldown = 0.4
 	drawn = 0
 	aim = 0
 	draw_gun()

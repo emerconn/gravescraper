@@ -19,58 +19,58 @@ const LEVEL_COLORS := ["", "c04dff", "ff4d2e"]
 
 const ALL := {
 	pistol = {
-		shells = true, name = "PISTOL", floor = 0, price = 200, damage = 35, delay = 0.15, mag = 8, reserve = 96, reload = 0.9, glow = "38d6ff",
+		shells = true, name = "PISTOL", floor = 0, price = 200, damage = 35, delay = 0.2, mag = 8, reserve = 96, reload = 1.4, glow = "38d6ff",
 		muzzle = -0.36,
-		pap = {name = "LAST RITES", damage = 70, delay = 0.1, mag = 20, reserve = 200, blast = 2.2, dual = true},
+		pap = {name = "LAST RITES", damage = 70, delay = 0.14, mag = 20, reserve = 200, blast = 2.2, dual = true},
 	},
 	sawed_off = {
-		name = "SAWED-OFF", floor = 2, price = 500, damage = 24, pellets = 10, spread = 0.08, delay = 0.3, mag = 2, reserve = 48, reload = 1.2, knock = 15.0, glow = "ff9a40",
+		name = "SAWED-OFF", floor = 2, price = 500, damage = 24, pellets = 10, spread = 0.08, delay = 0.45, mag = 2, reserve = 48, reload = 2.2, knock = 15.0, glow = "ff9a40",
 		muzzle = -0.5,
 		pap = {name = "EVICTION NOTICE", damage = 50, pellets = 14, mag = 4, reserve = 80, knock = 24.0, shove = 4.0},
 	},
 	smg = {
-		shells = true, name = "SMG", floor = 3, price = 1000, damage = 22, spread = 0.02, delay = 0.07, auto = true, mag = 32, reserve = 224, reload = 1.1, run = 1.15, glow = "5dff8f",
+		shells = true, name = "SMG", floor = 3, price = 1000, damage = 22, spread = 0.02, delay = 0.07, auto = true, mag = 32, reserve = 224, reload = 1.8, run = 1.15, glow = "5dff8f",
 		muzzle = -0.42,
 		pap = {name = "BUZZKILL", damage = 44, mag = 50, reserve = 350, ricochet = 1},
 	},
 	revolver = {
-		name = "REVOLVER", floor = 4, price = 1200, damage = 130, pierce = 3, delay = 0.45, mag = 6, reserve = 60, reload = 1.6, glow = "ffd84a",
+		name = "REVOLVER", floor = 4, price = 1200, damage = 130, pierce = 3, delay = 0.62, mag = 6, reserve = 60, reload = 2.7, glow = "ffd84a",
 		muzzle = -0.5,
 		pap = {name = "JUDGE & JURY", damage = 260, pierce = 6, mag = 8, reserve = 96, pop = 3.5},
 	},
 	rifle = {
-		shells = true, name = "ASSAULT RIFLE", floor = 5, price = 1500, damage = 40, spread = 0.008, delay = 0.11, auto = true, mag = 30, reserve = 210, reload = 1.3, glow = "38d6ff",
+		shells = true, name = "ASSAULT RIFLE", floor = 5, price = 1500, damage = 40, spread = 0.008, delay = 0.12, auto = true, mag = 30, reserve = 210, reload = 2.1, glow = "38d6ff",
 		muzzle = -0.55,
 		pap = {name = "OVERTIME", damage = 75, mag = 50, reserve = 350, ramp = true},
 	},
 	nail_gun = {
-		name = "NAIL GUN", floor = 6, price = 1750, damage = 65, delay = 0.17, auto = true, mag = 24, reserve = 168, reload = 1.4, nail = true, glow = "d8d8e0",
+		name = "NAIL GUN", floor = 6, price = 1750, damage = 65, delay = 0.17, auto = true, mag = 24, reserve = 168, reload = 2.2, nail = true, glow = "d8d8e0",
 		sound = {rate = 32000, drive = 2.0, loud = 0.8, n = [[0, 0.02, 1.0, 9000, 3500, 800, 0.0005, 160], [0.01, 0.13, 0.6, 8000, 2500, 1800, 0.004, 26]], m = [[0, 0.1, 0.3, 1900, 40]], t = [[0, 0.07, 0.9, 240, 90, 0.001, 45]]}, muzzle = -0.36,
 		pap = {name = "COFFIN MAKER", damage = 110, mag = 40, reserve = 280, fuse = 3.0},
 	},
 	minigun = {
-		shells = true, name = "MINIGUN", floor = 8, price = 3000, damage = 45, spread = 0.03, delay = 0.045, auto = true, mag = 150, reserve = 600, reload = 3.0, walk = 0.45, glow = "ff5a4a",
+		shells = true, name = "MINIGUN", floor = 8, price = 3000, damage = 45, spread = 0.03, delay = 0.045, auto = true, mag = 150, reserve = 600, reload = 4.2, walk = 0.45, glow = "ff5a4a",
 		muzzle = -0.7,
 		pap = {name = "GRAVEDIGGER", damage = 80, mag = 999, reserve = 0, heat = 0.011},
 	},
 	# Wonder weapons: mystery box only.
 	tesla = {
-		name = "TESLA COIL", wonder = true, mode = "arc", damage = 260, chain = 8, delay = 0.6, mag = 10, reserve = 60, reload = 1.6, glow = "7ab8ff",
+		name = "TESLA COIL", wonder = true, mode = "arc", damage = 260, chain = 8, delay = 0.6, mag = 10, reserve = 60, reload = 2.4, glow = "7ab8ff",
 		sound = {rate = 32000, drive = 4.0, loud = 0.95, n = [[0, 0.02, 1.0, 14000, 8000, 1500, 0.0003, 170], [0.03, 0.02, 0.9, 13000, 6000, 1800, 0.0003, 190], [0.07, 0.02, 0.8, 13000, 6000, 1800, 0.0003, 190], [0.12, 0.03, 0.7, 12000, 5000, 1500, 0.0003, 150], [0, 0.8, 0.6, 3000, 200, 60, 0.002, 6]], t = [[0, 0.4, 0.9, 120, 50, 0.001, 9], [0, 0.35, 0.35, 118, 122, 0.001, 9]], echo = [[0.15, 0.25], [0.33, 0.14]]}, muzzle = -0.5,
 		pap = {name = "THE LAST VOLT", damage = 600, chain = 14, mag = 16, reserve = 96},
 	},
 	gravity = {
-		name = "GRAVITY GUN", wonder = true, mode = "well", damage = 250, radius = 7.0, delay = 0.35, mag = 4, reserve = 24, reload = 1.6, glow = "b06bff",
+		name = "GRAVITY GUN", wonder = true, mode = "well", damage = 250, radius = 7.0, delay = 0.35, mag = 4, reserve = 24, reload = 2.4, glow = "b06bff",
 		sound = {rate = 22050, drive = 2.5, loud = 0.95, n = [[0, 0.6, 0.6, 200, 1800, 60, 0.3, 4]], t = [[0, 0.9, 1.0, 34, 72, 0.12, 3.5], [0.02, 0.8, 0.5, 51, 110, 0.15, 4]]}, muzzle = -0.45,
 		pap = {name = "EVENT HORIZON", damage = 800, radius = 11.0, mag = 8, reserve = 40},
 	},
 	scythe = {
-		name = "SOUL SCYTHE", wonder = true, mode = "swing", damage = 350, reach = 3.8, heal = 8, delay = 0.5, auto = true, mag = 0, reserve = 0, reload = 1.0, run = 1.1, glow = "6bffd0",
+		name = "SOUL SCYTHE", wonder = true, mode = "swing", damage = 350, reach = 3.8, heal = 8, delay = 0.62, auto = true, mag = 0, reserve = 0, reload = 1.0, run = 1.1, glow = "6bffd0",
 		sound = {rate = 32000, drive = 2.6, loud = 0.95, n = [[0, 0.3, 1.1, 320, 1900, 70, 0.1, 9], [0.02, 0.3, 0.9, 1100, 6500, 500, 0.1, 11], [0.09, 0.1, 0.5, 9000, 3000, 2500, 0.01, 30]], t = [[0.05, 0.22, 0.5, 150, 70, 0.05, 12]], m = [[0.1, 0.7, 0.2, 1650, 6]]}, muzzle = -0.6,
 		pap = {name = "THE HARVEST", damage = 900, reach = 5.5, heal = 15},
 	},
 	freeze = {
-		name = "FREEZE RAY", wonder = true, mode = "frost", damage = 6, chill = 0.2, pierce = 1, delay = 0.08, auto = true, mag = 60, reserve = 300, reload = 1.5, glow = "a8f0ff", shatter = 150,
+		name = "FREEZE RAY", wonder = true, mode = "frost", damage = 6, chill = 0.2, pierce = 1, delay = 0.08, auto = true, mag = 60, reserve = 300, reload = 2.3, glow = "a8f0ff", shatter = 150,
 		sound = {rate = 32000, drive = 1.2, loud = 0.45, n = [[0, 0.14, 1.0, 9000, 6000, 2500, 0.01, 18]], t = [[0, 0.12, 0.3, 95, 85, 0.005, 20]]}, muzzle = -0.5,
 		pap = {name = "ABSOLUTE ZERO", damage = 14, chill = 0.4, pierce = 5, mag = 100, reserve = 500, shatter = 500},
 	},

@@ -19,15 +19,15 @@ const SHIN := 0.32
 const ARM := 0.31
 const HAND := 0.38
 const KINDS := {
-	walker = {health = 80, speed = 2.8, points = 100},
-	runner = {health = 40, speed = 5.2, points = 120},
-	spitter = {health = 60, speed = 2.6, points = 150},
-	boss = {health = 1200, speed = 2.2, points = 1500},
+	walker = {health = 80, speed = 1.9, points = 100},
+	runner = {health = 40, speed = 4.0, points = 120},
+	spitter = {health = 60, speed = 1.7, points = 150},
+	boss = {health = 1200, speed = 1.7, points = 1500},
 }
 const HEAD_Y := 1.25
 const MELEE_RANGE := 1.9
 const SHOOT_RANGE := 16.0
-const RISE := 2.0 # seconds to climb out of the grave
+const RISE := 2.6 # seconds to climb out of the grave
 const DEPTH := 2.0
 const BOSS_SIZE := 1.6
 const CHARGE_EVERY := 6.0
@@ -40,8 +40,9 @@ const GET_UP := 0.4
 const BODY_TIME := 6.0 # how long the dead lie around
 const FALL := 6.0 # this far below the floor counts as thrown off the roof
 const OVERKILL := 1.2 # this many times its full health in a quarter second blows it apart
-const WIND_UP := 0.24 # seconds a zombie draws back before it strikes
-const STRIKE := 0.7 # the whole blow
+const SPIT := 6.0 # how fast acid flies: slow enough to see coming and step aside
+const WIND_UP := 0.38 # seconds a zombie draws back before it strikes
+const STRIKE := 0.95 # the whole blow
 const DEATHS := {knees = 0.75, back = 0.55, spin = 0.45, headless = 1.3} # how long each lasts before it drops
 const TOPPLE := 1.25 # seconds from losing a leg to crawling
 const PULL := 0.54 # share of a crawler's stroke that the hand is on the ground
@@ -126,7 +127,7 @@ func _ready() -> void:
 		size = BOSS_SIZE
 		damage = 35
 	body.scale = Vector3.ONE * size
-	speed = stats.speed + minf(arena.wave * 0.12, 1.8)
+	speed = stats.speed + minf(arena.wave * 0.07, 1.1)
 	ground = position.y
 	position.y -= DEPTH * size
 	collision_layer = Arena.ENEMY
@@ -282,10 +283,10 @@ func hit_out() -> void:
 		if back:
 			turn(3 + k * 2, 2.7, 0, side * 0.45, fast)
 			turn(8 + k * 2, 0.9, 0, 0, fast)
-		elif strike < 0.42:
+		elif strike < WIND_UP + 0.2:
 			turn(3 + k * 2, 0.75, 0, side * -0.5, fast)
 			turn(8 + k * 2, 0.15, 0, 0, fast)
-	if strike < 0.42:
+	if strike < WIND_UP + 0.2:
 		var twist := 0.0 if blow == 2 else 0.6 if blow else -0.6
 		turn(0, 0.25 if back else -0.75, twist * (-1.0 if back else 1.0), 0, fast)
 		turn(1, -0.1 if back else 0.4, 0, tilt, fast)
@@ -530,10 +531,10 @@ func _physics_process(delta: float) -> void:
 	attack -= delta
 	if holding:
 		if attack <= 0:
-			attack = randf_range(1.4, 2.2)
+			attack = randf_range(2.2, 3.6)
 			spit()
 	elif (kind != "spitter" or crawling) and sees and dist < MELEE_RANGE * size and absf(to.y) < 2 and attack <= 0:
-		attack = 1.0
+		attack = 1.4
 		strike = 0.0
 		blow = 2 if kind == "boss" else randi() % 3
 		arena.play("snarl", position)
@@ -550,7 +551,7 @@ func spit() -> void:
 	var orb := Orb.new()
 	orb.arena = arena
 	orb.position = position + Vector3.UP * (0.6 if crawling else 1.4)
-	orb.velocity = (arena.player.position + Vector3.UP * 1.2 - orb.position).normalized() * 13
+	orb.velocity = (arena.player.position + Vector3.UP * 1.2 - orb.position).normalized() * SPIT
 	arena.game.add_child(orb)
 	arena.play("orb", orb.position)
 

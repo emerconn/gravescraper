@@ -5,13 +5,13 @@ const Arena := preload("res://game/arena.gd")
 
 var arena: Node3D
 var velocity := Vector3.ZERO
-var life := 4.0
+var life := 7.0
 
 func _ready() -> void:
 	var m := MeshInstance3D.new()
 	m.mesh = SphereMesh.new()
-	m.mesh.radius = 0.18
-	m.mesh.height = 0.36
+	m.mesh.radius = 0.23
+	m.mesh.height = 0.46
 	m.material_override = Arena.glow(Color("a6ff3a"), 4)
 	add_child(m)
 

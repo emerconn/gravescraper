@@ -32,7 +32,7 @@ const BUILD_TIME := 1.4 # for the next floor to drop in
 const SEAL_TIME := 1.8 # for the stairs to rise and close the hole behind you
 const HEAL := 35
 const BOSS_EVERY := 5 # floors. Pack-a-Punch comes with them.
-const CROWD := 24 # most zombies at once
+const CROWD := 20 # most zombies at once
 const BODIES := 12 # most dead ones lying around
 const GIBS := 45 # most loose body parts
 const GIB_TIME := 10.0
@@ -776,14 +776,14 @@ func _physics_process(delta: float) -> void:
 			return
 		spawn_enemy()
 		to_spawn -= 1
-		timer = 0.6
+		timer = randf_range(0.8, 1.9) # never in step
 	elif alive == 0:
 		start_wave() # only the first; the rest start when you reach their floor
 
 func start_wave() -> void:
 	wave += 1
 	to_spawn = 4 + wave * 3
-	timer = 1.5
+	timer = 3.0 # a breath before it starts
 	boss_due = wave % BOSS_EVERY == 0
 	city.turn_to(Floors.weather(tower_seed, wave))
 	drop_due = not boss_due # the boss brings its own
