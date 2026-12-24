@@ -225,6 +225,21 @@ func guns() -> void:
 			check(dealt > 0 and p.weapon().stats.damage > before, "%s works and hits harder than before (%d)" % [p.weapon().stats.name, dealt])
 			before = p.weapon().stats.damage
 
+	# Every sound the code asks for exists.
+	var sfx = load("res://game/sfx.gd")
+	for i in 600:
+		if sfx.all.size() == sfx.recipes().size() + 1:
+			break
+		await process_frame
+		OS.delay_msec(10)
+	var missing := []
+	var asks := RegEx.create_from_string('play\\("(\\w+)"')
+	for file in ["arena", "enemy", "player", "shop"]:
+		for m in asks.search_all(FileAccess.get_file_as_string("res://game/%s.gd" % file)):
+			if m.get_string(1) != "gun_" and m.get_string(1) not in sfx.all:
+				missing.append(m.get_string(1))
+	check(missing.is_empty() and sfx.all.size() > 35, "%d sounds, none missing %s" % [sfx.all.size(), missing])
+
 	# A pair of pistols takes turns, and only the one that fired kicks.
 	p.guns.assign([a.Guns.make("pistol", 1)])
 	p.equip(0)
@@ -355,6 +370,15 @@ func guns() -> void:
 	check(tough.crawling and tough.health > 0, "a boss that loses a leg crawls, and doesn't die of head wounds")
 	await frames(60)
 	check(tough.body.rotation.x < -1.2 and tough.body.position.y < 0.6, "and lies down instead of floating")
+	var hollow = dummy(a, Vector3(14, 0, 9))
+	hollow.health = 100000
+	var holes := 0
+	while hollow.health > 0 and holes < 30:
+		hollow.wound(0, Vector3(randf_range(-0.3, 0.3), randf_range(-0.3, 0.3), -0.1), 520)
+		holes += 1
+		await frames(1)
+	check(hollow.health <= 0 and hollow.parts.size() == 1, "nothing survives losing its chest (%d big shots)" % holes)
+	await frames(60)
 	var loser = dummy(a, Vector3(18, 0, 14))
 	loser.launch(Vector3.FORWARD, 4)
 	await frames(5)

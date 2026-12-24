@@ -22,7 +22,7 @@ const BOSS_SIZE := 1.6
 const CHARGE_EVERY := 6.0
 const FREEZE_TIME := 5.0
 const HELD_TIME := 4.0
-const LOSE := [0.0, 0.6, 0.75, 0.6, 0.75, 0.6] # a part is lost below this share of itself; same order as pieces
+const LOSE := [0.45, 0.6, 0.75, 0.6, 0.75, 0.6] # a part is lost below this share of itself; same order as pieces
 const BOSS_LEAST := 0.6 # bosses keep this much of their head and torso, but can lose arms and legs
 const TOSS_TIME := 0.5 # a throw keeps pushing this long, so it gets over the edge
 const GET_UP := 0.4
@@ -148,6 +148,8 @@ func limb(joint: Vector3, dimensions: Vector3, mat: Material, offset: Vector3) -
 	pieces.append({node = pivot, mesh = mesh, size = dimensions, root = -offset, joint = Vector3.ZERO, bend = 1.3, mass = 6.0})
 
 func shamble(moved: float) -> void:
+	if sin(stride) * sin(stride + moved * 3) < 0 and rising <= 0 and position.distance_to(arena.player.position) < 14:
+		arena.play("shuffle", position)
 	stride += moved * 3
 	flinch = move_toward(flinch, 0, 0.09)
 	var swing := sin(stride)
@@ -279,6 +281,7 @@ func _physics_process(delta: float) -> void:
 			spit()
 	elif kind != "spitter" and sees and dist < MELEE_RANGE * size and absf(to.y) < 2 and attack <= 0:
 		attack = 0.8
+		arena.play("snarl", position)
 		arena.player.hurt(maxi(damage * (1 - 0.3 * int(is_lost(3)) - 0.3 * int(is_lost(5))), 1), position)
 
 func spit() -> void:
@@ -454,7 +457,7 @@ func settle(i: int) -> void:
 		arena.add_gib(piece, fell, (piece.mesh.global_position - arena.player.position).normalized() * 3 + Vector3.UP * 2)
 	piece.mesh.material_override = null
 	piece.mesh.mesh = Gore.build(piece, piece.cells, arena.flesh, arena.bone)
-	if piece.left == 0:
+	if piece.left == 0 and i > 0: # the rest of the ragdoll hangs on the torso
 		remove_piece(piece)
 	if is_lost(i) and not was_lost:
 		if i > 1 and fell.count(1) <= 3 and piece.left > 0: # hanging by a thread
@@ -463,9 +466,11 @@ func settle(i: int) -> void:
 
 func lose(i: int) -> void:
 	arena.play("crack", position)
-	if i == 1:
-		if kind != "boss":
-			hurt(health, true)
+	if i < 2:
+		if kind != "boss" and health > 0:
+			hurt(health, i == 1)
+			if i == 0:
+				blow_apart(1)
 	elif i in [2, 4]:
 		crawling = true
 		if not parts:
@@ -633,6 +638,8 @@ func tumble(delta: float) -> void:
 		speed_before = toss
 		return
 	var stopped := (speed_before - torso.linear_velocity).length() > 7
+	if stopped or speed_before.y < -2.5 and torso.linear_velocity.y > -0.5:
+		arena.play("thud", position)
 	speed_before = torso.linear_velocity
 	if health <= 0:
 		return

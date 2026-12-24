@@ -4,6 +4,7 @@ extends VBoxContainer
 const Guns := preload("res://game/guns.gd")
 const Shop := preload("res://game/shop.gd")
 const Enemy := preload("res://game/enemy.gd")
+const Sfx := preload("res://game/sfx.gd")
 const HELP := """god                 can't die (again to turn off)
 give <gun> [0-2]    replaces the gun in your hands; number is Pack-a-Punch level
 pap [0-2]           Pack-a-Punch the gun in your hands
@@ -14,8 +15,9 @@ drop <power-up>
 spawn <zombie> [how many]
 floor <number>      go straight to a floor
 kill                kills every zombie
+sound <name>        plays a sound
 Names can be shortened: give grav. Tab fills them in."""
-const COMMANDS := ["god", "give", "pap", "money", "ammo", "perk", "drop", "spawn", "floor", "kill", "help"]
+const COMMANDS := ["god", "give", "pap", "money", "ammo", "perk", "drop", "spawn", "floor", "kill", "sound", "help"]
 
 var arena: Node3D
 var out := Label.new()
@@ -78,6 +80,7 @@ func names(command: String) -> Array:
 		"perk": return ["all"] + Shop.PERKS.keys()
 		"drop": return arena.DROPS.keys()
 		"spawn": return Enemy.KINDS.keys()
+		"sound": return Sfx.all.keys()
 	return []
 
 # Shows what the last word could be, best matches first.
@@ -173,6 +176,17 @@ func run(line: String) -> String:
 				return "Which floor?"
 			arena.go_to_floor(number)
 			return "Floor %d" % number
+		"sound":
+			if arg not in Sfx.all:
+				return "Which sound? " + ", ".join(Sfx.all.keys())
+			var out := AudioStreamPlayer.new()
+			out.stream = Sfx.all[arg].pick_random()
+			out.bus = "World"
+			add_child(out)
+			out.process_mode = PROCESS_MODE_ALWAYS
+			out.finished.connect(out.queue_free)
+			out.play()
+			return arg
 		"kill":
 			for e in get_tree().get_nodes_in_group("enemies"):
 				e.hurt(1000000)

@@ -41,6 +41,8 @@ var hand := 0 # which one fires
 var swing := 0.0
 var safe := 0.0
 var bob := 0.0
+var walked := 0.0 # since the last footstep
+var in_air := 0.0
 var god := false # console cheats
 var endless := false
 var camera := Camera3D.new()
@@ -118,6 +120,13 @@ func _physics_process(delta: float) -> void:
 	swing = move_toward(swing, 0, delta * 3)
 	if is_on_floor():
 		bob += flat.length() * delta * 1.4
+		walked += flat.length() * delta
+		if walked > 2.3 or in_air > 0.25:
+			walked = 0
+			arena.play("step", null, 0.8 if in_air > 0.25 else 1.0)
+		in_air = 0
+	else:
+		in_air += delta
 	var dip := sin(clampf(reloading / reload_time, 0, 1) * PI)
 	var arc := sin(swing * PI)
 	gun.position = GUN_POS + Vector3(sin(bob) * 0.008 - arc * 0.25, absf(cos(bob)) * 0.008 - dip * 0.15, -arc * 0.15)
@@ -242,6 +251,8 @@ func shoot(g: Dictionary) -> void:
 	hand = (hand + 1) % hands.size() # left, right, left
 	recoil[hand] = 1.0
 	flash_time = 0.04
+	if s.has("auto") and s.sound.has("size") or g.id == "pistol": # the empty shell hits the floor
+		get_tree().create_timer(randf_range(0.35, 0.6), false).timeout.connect(arena.play.bind("casing"))
 	flash_mesh.position.x = hands[hand].position.x
 	if not flinging and not endless:
 		g.ammo -= 1
@@ -316,6 +327,8 @@ func bullets(s: Dictionary) -> void:
 				ricochet(e, s, color)
 		if shot.wall:
 			arena.burst(shot.end, Color("ffc060"), 5)
+			if i == 0:
+				arena.play("impact", shot.end)
 		if s.has("blast"):
 			arena.blast(shot.end, s.blast, s.damage)
 		if i < 4: # enough to see the spread

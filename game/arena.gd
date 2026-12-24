@@ -69,7 +69,11 @@ var spawns: Array[Vector3] = []
 var level: Node3D # the floor being fought on
 var next: Node3D # the floor above, only once this one is cleared
 var steps: Array[MeshInstance3D] = [] # of the stairs up to it, bottom first
-var sounds := Sfx.make_all()
+var ambience := AudioStreamPlayer.new()
+var heart := AudioStreamPlayer.new()
+var faint := 0.0 # how muffled things sound, 0-1
+var beat := 0.0 # until the next heartbeat
+var far_time := 15.0 # until the next sound from the city
 var wave := 0
 var score := 0 # only goes up
 var cash := 0 # the same points, to spend
@@ -109,6 +113,9 @@ func _ready() -> void:
 		grounds[theme.name] = grid_material(Color(theme.ground), Color("23271f"))
 	build_skyline()
 	build_splats()
+	Sfx.start()
+	game.add_child(ambience)
+	game.add_child(heart)
 	level = build_floor(1)
 	use_map(1)
 	game.add_child(player)
@@ -527,6 +534,7 @@ func _physics_process(delta: float) -> void:
 			play("heal")
 	insta -= delta
 	double -= delta
+	listen(delta)
 	update_drops(delta)
 	shop = null
 	for s: Shop in get_tree().get_nodes_in_group("shops"):
@@ -751,15 +759,47 @@ func blast(at: Vector3, reach: float, damage: int, loud := true) -> void:
 # --- Effects ---
 
 func play(sound: String, at = null, pitch := 1.0) -> void:
+	if sound not in Sfx.all: # still being made
+		return
+	var playing := "playing_" + sound
+	if sound in Sfx.MOST and get_tree().get_node_count_in_group(playing) >= Sfx.MOST[sound]:
+		return
 	var out: Node = AudioStreamPlayer.new() if at == null else AudioStreamPlayer3D.new()
-	out.stream = sounds[sound]
-	out.pitch_scale = pitch
+	out.stream = Sfx.all[sound].pick_random()
+	out.pitch_scale = pitch * randf_range(0.95, 1.05)
+	out.volume_db = Sfx.LEVELS.get(sound, 0.0)
+	out.bus = "World"
+	out.add_to_group(playing)
 	game.add_child(out)
 	if at != null:
 		out.position = at
-		out.unit_size = 12
+		out.unit_size = 4 # full volume up to here
+		out.max_db = out.volume_db
+		out.attenuation_filter_cutoff_hz = 6000 # duller with distance
 	out.finished.connect(out.queue_free)
 	out.play()
+
+# Wind, the city, and what being nearly dead sounds like.
+func listen(delta: float) -> void:
+	if not ambience.playing and "wind" in Sfx.all:
+		ambience.stream = Sfx.all.wind[0]
+		ambience.volume_db = Sfx.LEVELS.wind
+		ambience.bus = "World"
+		ambience.play()
+	far_time -= delta
+	if far_time <= 0:
+		far_time = randf_range(12, 35)
+		play("far", player.position + Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * 9)
+	var hurt := clampf(1 - (player.health - 10) / 35.0, 0, 1)
+	faint = move_toward(faint, hurt, delta * 1.5)
+	Sfx.muffle(faint * 0.75)
+	beat -= delta
+	if hurt > 0.2 and beat <= 0 and "heart" in Sfx.all:
+		beat = 1.05 - hurt * 0.45
+		heart.stream = Sfx.all.heart[0]
+		heart.volume_db = Sfx.LEVELS.heart - 12 * (1 - hurt)
+		heart.pitch_scale = 0.9 + hurt * 0.3
+		heart.play()
 
 # A loose lump of zombie, made from some of a piece's blocks.
 func add_gib(piece: Dictionary, cells: PackedByteArray, speed: Vector3) -> void:

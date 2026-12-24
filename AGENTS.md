@@ -36,7 +36,7 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 | `game/guns.gd` | Table of every gun: numbers, specials, looks, sound, Pack-a-Punch changes. Add guns here. |
 | `game/shop.gd` | Wall guns, perks, mystery box, Pack-a-Punch, and their prices. |
 | `game/hud.gd` | HUD, menu, sensitivity slider. |
-| `game/sfx.gd` | Generates every sound. |
+| `game/sfx.gd` | Generates every sound from layers of noise, tones, metal and voices, on other threads. Volumes, effects and how many can play at once. |
 | `web/worker.js` | Serves the compressed `index.wasm`, see below. |
 
 ## How it works
@@ -48,10 +48,11 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 - **Collision layers:** `FENCE` is an invisible wall that keeps everyone on the tower but lets bullets through.
 - **One stuck zombie blocks the next floor forever.** That is why a zombie that hasn't seen the player for `LOST` seconds comes back out of a grave. Keep that.
 - **Zombie states** in `enemy.gd`: rising, frozen, held, pinned, thrown. Held, thrown and dead ones are ragdolls (`limp`): each body part is its own `RigidBody3D`, marked with a `zombie` meta, and `position` follows the torso. `stand` puts them back together. Physics is Jolt.
-- **Shots** hit the zombie's capsule first, then `struck` finds the body part and the block. Arms and legs take less damage but come off (`LOSE`); one lost leg means crawling, a lost head means dead. Bosses can lose arms and legs (and then crawl) but keep their head and torso. Headshot kills burst the head (`pop`); `OVERKILL` damage within a quarter second blows the body apart. Blood stains are one MultiMesh (`splat`). A thrown zombie ignores `FENCE`, so it can leave the roof. Bosses can't be thrown, held or frozen.
+- **Shots** hit the zombie's capsule first, then `struck` finds the body part and the block. Arms and legs take less damage but come off (`LOSE`); one lost leg means crawling, a lost head or chest means dead. Bosses can lose arms and legs (and then crawl) but keep their head and torso. Headshot kills burst the head (`pop`); `OVERKILL` damage within a quarter second blows the body apart. Blood stains are one MultiMesh (`splat`). A thrown zombie ignores `FENCE`, so it can leave the roof. Bosses can't be thrown, held or frozen.
 - **Money:** `earn` adds to both `cash` (spent) and `score` (kept). Clearing a floor also gives back half of each gun's spare ammo, because later floors may not sell that gun.
 - **Every fifth floor** (`BOSS_EVERY`) has a boss and Pack-a-Punch. Guns can be Pack-a-Punched twice (`MAX_LEVEL`).
 - **Speed:** `mesh_box`, `matte` and `glow` in `arena.gd` hand out shared meshes and materials, so `duplicate()` one before changing it. `warm_up` draws everything once behind the menu, because browsers stall the first time they draw something; add new kinds of effects, materials or text sizes there. `fit_view` limits the 3D resolution (`MAX_LINES`) on sharp screens. The menu has an FPS counter; its slowest frame shows stutters that the average hides.
+- **Sound** should be intense and immersive, not arcade beeps. Everything goes through the `World` bus (reverb, and a low-pass for low health), then a limiter. Effects need `default_playback_type.web=0`. To check the mix without ears: record a bus with `AudioEffectRecord` in a headless run and look at peaks and frequencies. `sound <name>` in the console plays one.
 - **Difficulty** is in `start_wave` (count), `spawn_enemy` (mix), `KINDS` and `toughness` (stats) and `floors.gd` (graves, pickups). No person had tuned it as of December 2026.
 
 ## Hosting
