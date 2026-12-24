@@ -215,7 +215,7 @@ func _physics_process(delta: float) -> void:
 		way = Vector3.ZERO
 	elif dist > 3.5: # never quite straight at you
 		way = way.rotated(Vector3.UP, sin(stride * 2.6 + orbit_speed) * 0.55)
-	var pace := speed * (0.4 if slow > 0 else 1.0) * (0.25 if fmod(stride + orbit_speed, 1.5) > 1.25 else 1.15) # in bursts
+	var pace := speed * (1 + frenzy * 0.4) * (0.4 if slow > 0 else 1.0) * (0.25 if fmod(stride + orbit_speed, 1.5) > 1.25 else 1.15) # in bursts
 	velocity.x = move_toward(velocity.x, way.x * pace, 40 * delta)
 	velocity.z = move_toward(velocity.z, way.z * pace, 40 * delta)
 	move_and_slide()

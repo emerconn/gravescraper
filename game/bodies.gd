@@ -16,12 +16,12 @@ const SHAPES := { # size, and how many blocks
 	arm = [Vector3(0.16, 0.34, 0.17), Vector3i(3, 5, 3)],
 	hand = [Vector3(0.17, 0.44, 0.17), Vector3i(3, 7, 3)], # with the forearm
 }
-const CHESTS := {runner = [Vector3(0.5, 0.5, 0.28), Vector3i(7, 7, 4)], spitter = [Vector3(0.66, 0.5, 0.46), Vector3i(8, 7, 6)], host = [Vector3(0.7, 0.52, 0.5), Vector3i(9, 7, 6)]}
+const CHESTS := {runner = [Vector3(0.5, 0.5, 0.28), Vector3i(7, 7, 4)], spitter = [Vector3(0.66, 0.5, 0.46), Vector3i(8, 7, 6)], host = [Vector3(0.7, 0.52, 0.5), Vector3i(9, 7, 6)], summoner = [Vector3(0.5, 0.54, 0.3), Vector3i(7, 7, 4)], necromancer = [Vector3(0.56, 0.5, 0.36), Vector3i(7, 7, 5)]}
 # Kinds with a build of their own.
 const BUILDS := {brute = {chest = [Vector3(0.92, 0.62, 0.54), Vector3i(11, 7, 7)], head = [Vector3(0.3, 0.32, 0.31), Vector3i(7, 7, 7)], hips = [Vector3(0.54, 0.26, 0.38), Vector3i(6, 3, 4)],
 	thigh = [Vector3(0.27, 0.38, 0.29), Vector3i(4, 5, 4)], shin = [Vector3(0.23, 0.35, 0.37), Vector3i(3, 6, 5)], arm = [Vector3(0.31, 0.4, 0.32), Vector3i(4, 5, 4)], hand = [Vector3(0.29, 0.52, 0.3), Vector3i(4, 7, 4)]}}
-const SKINS := {walker = "7a9462", runner = "a39a7c", spitter = "93b548", host = "9a8f98", brute = "6d8a58", boss = "8a5252"}
-const SHIRTS := {walker = ["3f4a68", "5c5346", "6e6a60", "2f4a3c"], runner = ["6e2626", "7a4a22", "38383e", "8a8478"], spitter = ["55552f", "4a3a52", "3a4a4a", "5c4a30"], host = ["4c4450", "5a4640", "3c464c", "50503e"], brute = ["33302c", "4a2c22", "2c3440", "3c3a2a"], boss = ["1a1418"]}
+const SKINS := {walker = "7a9462", runner = "a39a7c", spitter = "93b548", host = "9a8f98", brute = "6d8a58", summoner = "b8a498", necromancer = "8aa694", boss = "8a5252"}
+const SHIRTS := {walker = ["3f4a68", "5c5346", "6e6a60", "2f4a3c"], runner = ["6e2626", "7a4a22", "38383e", "8a8478"], spitter = ["55552f", "4a3a52", "3a4a4a", "5c4a30"], host = ["4c4450", "5a4640", "3c464c", "50503e"], brute = ["33302c", "4a2c22", "2c3440", "3c3a2a"], summoner = ["30101a", "3a1218"], necromancer = ["16281f", "1c2a20"], boss = ["1a1418"]}
 const TROUSERS := ["26282e", "3a3226", "2a3040", "1f1e1c"]
 const HAIR := ["1c1612", "4a3420", "6a665e", "2a2220"]
 
@@ -58,7 +58,9 @@ static func sculpt(kind: String, look: int, part: String) -> Dictionary:
 		skin = Color(SKINS[kind]).lerp(Color("8a8a78"), rng.randf() * 0.35), shirt = Color(SHIRTS[kind][look % SHIRTS[kind].size()]), trousers = Color(TROUSERS[rng.randi() % 4]),
 		hair = Color(HAIR[rng.randi() % 4]), bald = kind != "boss" and rng.randf() < 0.35, skull = rng.randi() % 3, # which side of the skull shows, or neither
 		ribs = rng.randi() % 3, sleeves = rng.randi_range(0, 4), cuff = [rng.randi_range(1, 5), rng.randi_range(1, 5)], bare = rng.randi() % 3, bones = rng.randi() % 4,
-		stain = Vector3(rng.randi_range(1, 6), rng.randi_range(1, 5), 0)}
+		robed = kind in ["summoner", "necromancer"], stain = Vector3(rng.randi_range(1, 6), rng.randi_range(1, 5), 0)}
+	if style.robed:
+		style.merge({trousers = style.shirt, sleeves = 0, bald = true, bones = 9, skull = 2, cuff = [0, 0]}, true)
 	rng.seed = hash([kind, look, part])
 	var name := part.rstrip("01")
 	var form := shape(kind, name)

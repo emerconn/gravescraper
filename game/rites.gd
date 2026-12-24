@@ -1,0 +1,310 @@
+extends "res://game/enemy.gd"
+# The two that fight by ritual. Both keep away from you, then stop, float and raise their arms, under a beam you can see from
+# anywhere on the floor. Any hit breaks it off for a while, and so does their death.
+# The summoner makes every other zombie faster, tougher and stronger, more and more for as long as it goes on.
+# The necromancer pulls bodies back together, with whatever limbs still lie around, and they get up again as they are.
+# With nobody left to do it for, they come for you like any other.
+
+const RITES := { # full: seconds until it's complete. first and again: seconds before it starts, and after it was broken off
+	summoner = {color = "ff1020", full = 6.0, first = 1.5, again = 5.0},
+	necromancer = {color = "18ff4a", full = 2.8, first = 2.5, again = 6.0},
+}
+const FAR := 18.0 # how far away bodies can be
+const FLOAT := 0.32
+
+static var props := {} # made once
+
+var rite: Dictionary
+var glow_of: StandardMaterial3D
+var circle: MeshInstance3D # on the floor
+var beam: MeshInstance3D
+var threads := MultiMeshInstance3D.new() # to everyone it works on
+var skulls: Array[MeshInstance3D] = []
+var lamp := OmniLight3D.new()
+var working_on: Array = []
+var look_again := 0.0
+var chant := 0.0
+
+func _ready() -> void:
+	super()
+	rite = RITES[kind]
+	attack = rite.first
+	shy = 9.0
+	lame = -1
+	hunch = 0.42 if kind == "necromancer" else 0.08
+	add_to_group(kind + "s")
+	dress()
+	glow_of = Arena.glow(Color(rite.color), 1.1) # brighter and it only looks white
+	circle = prop("circle" + kind, ring())
+	beam = Arena.mesh_box(Vector3(0.12, 60, 0.12), glow_of, Vector3(0, 32, 0))
+	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	threads.multimesh = MultiMesh.new()
+	threads.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	threads.multimesh.mesh = Arena.box_mesh(Vector3.ONE)
+	threads.multimesh.instance_count = 90
+	threads.multimesh.visible_instance_count = 0
+	threads.material_override = glow_of
+	threads.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	threads.custom_aabb = AABB(Vector3(-200, -200, -200), Vector3(400, 2000, 400))
+	threads.top_level = true
+	lamp.light_color = Color(rite.color)
+	lamp.omni_range = 9
+	lamp.position.y = 2.2
+	for k in 3:
+		var skull := MeshInstance3D.new()
+		skull.mesh = Bodies.model("walker", k, "head").mesh
+		skull.material_override = Arena.coat
+		skull.scale = Vector3.ONE * 0.5
+		skull.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		skulls.append(skull)
+	for part: Node3D in [circle, beam, threads, lamp] + skulls:
+		part.hide()
+		add_child(part)
+
+# --- What it does ---
+
+func keeps_back(dist: float) -> bool:
+	return dist < SHOOT_RANGE and not alone()
+
+func fights() -> bool:
+	return crawling or casting < 0 and alone()
+
+# Nobody left to help.
+func alone() -> bool:
+	return subjects().is_empty()
+
+# Everyone it could work on now.
+func subjects() -> Array:
+	if kind == "summoner":
+		return get_tree().get_nodes_in_group("enemies").filter(func(e) -> bool: return e != self and e.kind != "summoner" and e.rising <= 0)
+	var all: Array = arena.near(position, FAR, "bodies").filter(func(e) -> bool: return e.can_rise())
+	all.sort_custom(func(a, b) -> bool: return a.position.distance_squared_to(position) < b.position.distance_squared_to(position))
+	return all.slice(0, 3 + maxi(arena.wave - 8, 0) / 4)
+
+func _physics_process(delta: float) -> void:
+	super(delta)
+	if parts or health <= 0 or rising > 0 or is_queued_for_deletion():
+		return
+	body.position.y = move_toward(body.position.y, FLOAT if casting >= 0 else 0.0, delta * 0.7)
+	if not crawling:
+		hull.position.y = 0.9 * size + body.position.y
+		if casting < 0 and attack <= 0 and frozen <= 0 and reeling <= 0 and getting_up <= 0 and not arena.over and not alone():
+			begin_cast()
+
+func begin_cast() -> void:
+	if casting >= 0 or attack > 0 or crawling:
+		return
+	casting = 0
+	look_again = 0
+	chant = 0
+	strike = 9.0
+	working_on = subjects()
+	for part: Node3D in [circle, beam, threads, lamp] + skulls:
+		part.show()
+	arena.play("roar", position, 1.5 if kind == "necromancer" else 1.7, -3)
+	arena.play("strain", position, 1.3)
+
+func cast(delta: float) -> void:
+	casting += delta
+	unseen = 0
+	if crawling:
+		stop_casting()
+		return
+	var t := clampf(casting / rite.full, 0, 1)
+	look_again -= delta
+	chant -= delta
+	if chant <= 0:
+		chant = 1.15
+		arena.play("groan", position, 0.55 if kind == "summoner" else 0.75, 3)
+	circle.global_position = Vector3(position.x, position.y + 0.04, position.z)
+	circle.rotation.y += delta * (0.6 + t * 2.4)
+	circle.scale = Vector3.ONE * smoothstep(0, 0.5, casting) * (1 + sin(casting * 5) * 0.03)
+	beam.scale = Vector3(1, 1, 1) * Vector3(0.5 + t + sin(casting * 23) * 0.2, 1, 0.5 + t + sin(casting * 19) * 0.2)
+	lamp.light_energy = 1.5 + t * 2.5 + sin(casting * 17) * 0.4
+	for k in skulls.size():
+		var a := casting * (1.6 + t) + k * TAU / 3
+		skulls[k].position = Vector3(cos(a) * 0.95, 1.5 + sin(casting * 2.2 + k * 2) * 0.22, sin(a) * 0.95)
+		skulls[k].rotation = Vector3(0, -a - PI / 2, 0)
+	if kind == "summoner":
+		inspire(t)
+	else:
+		reassemble(delta, t)
+	if casting >= 0:
+		draw_threads(t)
+
+func inspire(t: float) -> void:
+	if look_again > 0:
+		return
+	look_again = 0.2
+	working_on = subjects()
+	if working_on.is_empty():
+		stop_casting()
+	for e in working_on:
+		e.excite(0.4 + 0.6 * t)
+
+# The bodies come off the floor and their limbs come flying.
+func reassemble(delta: float, t: float) -> void:
+	working_on = working_on.filter(func(e) -> bool: return is_instance_valid(e) and e.can_rise())
+	if working_on.is_empty():
+		stop_casting()
+		attack = 1.0
+		return
+	for e in working_on:
+		e.pull_together(t)
+	if look_again <= 0:
+		look_again = 0.35
+		var e = working_on.pick_random()
+		arena.burst(e.position + Vector3.UP * 0.9, Color(rite.color), 8, 0.045)
+		arena.play("crack", e.position, randf_range(0.7, 1.1))
+	if t >= 1:
+		for e in working_on:
+			e.rise_again()
+			arena.burst(e.position + Vector3.UP, Color(rite.color), 30, 0.048)
+		arena.play("roar", position, 1.3)
+		stop_casting()
+		attack = rite.again + 1.5
+
+# Anything that hurts it.
+func spoil() -> void:
+	arena.burst(mouth(), Color(rite.color), 36, 0.048)
+	arena.play("shatter", position, 0.7)
+	stop_casting()
+	attack = rite.again
+	reeling = maxf(reeling, 0.5)
+	jolt += Vector3(0.5, 0, 0)
+
+func stop_casting() -> void:
+	if casting < 0:
+		return
+	super()
+	for part: Node3D in [circle, beam, threads, lamp] + skulls:
+		part.hide()
+	for e in working_on:
+		if is_instance_valid(e) and kind == "summoner":
+			e.excite(0)
+	working_on.clear()
+
+func die() -> void:
+	stop_casting()
+	remove_from_group(kind + "s")
+	super()
+
+func _exit_tree() -> void:
+	stop_casting()
+
+# Crooked, trembling lines of light.
+func draw_threads(t: float) -> void:
+	var from := mouth() + Vector3.UP * 0.5
+	var n := 0
+	for e in working_on:
+		if n + 4 > threads.multimesh.instance_count or not is_instance_valid(e):
+			break
+		var to: Vector3 = e.pieces[0].mesh.global_position if e.pieces[0].has("mesh") else e.position
+		var last := from
+		for k in 4:
+			var u := (k + 1) / 4.0
+			var at := from.lerp(to, u) + (Vector3(sin(casting * 9 + k * 2 + n), sin(casting * 7 + k * 3) + 1.2, cos(casting * 8 + k + n)) * 0.3 * sin(u * PI) if k < 3 else Vector3.ZERO)
+			var long := maxf(last.distance_to(at), 0.01)
+			var wide := (0.018 + 0.022 * t) * (1 + sin(casting * 31 + k + n) * 0.4)
+			var way := (at - last) / long
+			var turned := Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.98 else Vector3.RIGHT)
+			threads.multimesh.set_instance_transform(n, Transform3D(turned * Basis.from_scale(Vector3(wide, wide, long)), (last + at) / 2))
+			last = at
+			n += 1
+	threads.global_transform = Transform3D.IDENTITY
+	threads.multimesh.visible_instance_count = n
+
+# --- How it moves ---
+
+func walk() -> void:
+	super()
+	if kind == "necromancer" and casting < 0 and strike > 2: # leans on its staff
+		turn(5, 0.35 + sin(stride) * 0.12, 0, 0.12, 0.4)
+		turn(10, 1.2, 0, 0, 0.4)
+
+func cast_pose() -> void:
+	var up := smoothstep(0, 0.7, casting)
+	var shake := sin(casting * 26) * 0.05 * up
+	turn(HIPS, 0, sin(casting * 1.3) * 0.12, 0, 0.2)
+	turn(0, 0.28 * up + shake, 0, shake, 0.2)
+	turn(1, 0.6 * up, sin(casting * 2.1) * 0.35, sin(casting * 1.7) * 0.2, 0.2)
+	for k in 2:
+		var side := 1.0 if k else -1.0
+		if kind == "summoner": # both arms high and wide
+			turn(3 + k * 2, 2.5 * up + shake, 0, side * (0.75 + sin(casting * 2 + k) * 0.12), 0.2)
+			turn(8 + k * 2, 0.35, 0, 0, 0.2)
+		elif k: # the staff up, the other hand hauling at something heavy
+			turn(5, 1.7 * up, 0, 0.3, 0.2)
+			turn(10, 0.9 + shake, 0, 0, 0.2)
+		else:
+			turn(3, 1.2 + casting / rite.full * 0.9, 0, -0.35 + shake * 2, 0.2)
+			turn(8, 0.5 + sin(casting * 5) * 0.3, 0, 0, 0.2)
+		turn(2 + k * 2, 0.15 + sin(casting * 1.9 + k * 2) * 0.12, 0, side * 0.06, 0.15) # feet off the floor
+		turn(7 + k * 2, -0.45 - sin(casting * 1.6 + k) * 0.15, 0, 0, 0.15)
+
+# --- What it looks like ---
+
+# Boxes: [colour or material, size, middle, turn]
+static func prop(name: String, boxes: Array) -> MeshInstance3D:
+	if name not in props:
+		var root := Node3D.new()
+		for b: Array in boxes:
+			var part := Arena.mesh_box(b[1], b[0] if b[0] is Material else Arena.matte(Color(b[0])), b[2])
+			if b.size() > 3:
+				part.rotation = b[3]
+			root.add_child(part)
+		props[name] = Arena.merge(root).mesh
+		root.free()
+	var m := MeshInstance3D.new()
+	m.mesh = props[name]
+	return m
+
+# A circle of runes with a star in it.
+func ring() -> Array:
+	var all := []
+	var lit := Arena.glow(Color(RITES[kind].color), 1.1)
+	for k in 24:
+		var a := k * TAU / 24
+		all.append([lit, Vector3(0.36, 0.015, 0.035), Vector3(cos(a), 0, sin(a)) * 1.45, Vector3(0, -a - PI / 2, 0)])
+		if k % 2:
+			all.append([lit, Vector3([0.05, 0.14, 0.09][k % 3], 0.015, 0.2), Vector3(cos(a), 0, sin(a)) * 1.22, Vector3(0, -a + k * 0.7, 0)])
+	var points := 5 if kind == "summoner" else 3
+	for k in points:
+		var a := k * TAU / points
+		var b := a + (TAU * 2 / 5 if points == 5 else TAU / 3)
+		var from := Vector3(cos(a), 0, sin(a)) * 1.05
+		var to := Vector3(cos(b), 0, sin(b)) * 1.05
+		all.append([lit, Vector3(from.distance_to(to), 0.015, 0.03), (from + to) / 2, Vector3(0, -atan2(to.z - from.z, to.x - from.x), 0)])
+	return all
+
+func dress() -> void:
+	var cloth: String = {summoner = "2c0b12", necromancer = "10211a"}[kind]
+	var dark: String = {summoner = "1a070c", necromancer = "0a1511"}[kind]
+	const BONE := "c9bd98"
+	var skirt := []
+	for k in 10: # long rags all the way round
+		var a := k * TAU / 10
+		var long := 0.56 + 0.12 * (k * 7 % 5) / 5.0
+		skirt.append([cloth if k % 2 else dark, Vector3(0.17, long, 0.03), Vector3(cos(a) * 0.23, -long / 2 + 0.05, sin(a) * 0.17), Vector3(0, PI / 2 - a, 0)])
+	pieces[HIPS].mesh.add_child(prop("skirt" + kind, skirt))
+	if kind == "summoner": # a stag's skull for a face
+		var skull := [[BONE, Vector3(0.17, 0.13, 0.2), Vector3(0, -0.07, -0.27)], [BONE, Vector3(0.12, 0.09, 0.1), Vector3(0, -0.09, -0.4)], [BONE, Vector3(0.36, 0.08, 0.1), Vector3(0, 0.13, -0.19)],
+			[BONE, Vector3(0.3, 0.16, 0.24), Vector3(0, 0.19, -0.04)], ["1a070c", Vector3(0.03, 0.03, 0.02), Vector3(-0.03, -0.08, -0.45)], ["1a070c", Vector3(0.03, 0.03, 0.02), Vector3(0.03, -0.08, -0.45)]]
+		for side: float in [-1, 1]:
+			for b: Array in [[0.3, 0.16, 0.36, 0.6], [0.34, 0.3, 0.6, 0.15], [0.2, 0.2, 0.52, -0.5], [0.22, 0.42, 0.66, 0.9], [0.18, 0.27, 0.82, -0.35], [0.15, 0.38, 0.5, 1.2]]: # long, out, up, slant
+				skull.append([BONE, Vector3(0.035, b[0], 0.035), Vector3(side * b[1], b[2], 0.02), Vector3(0.12, 0, -side * b[3])])
+		pieces[1].mesh.add_child(prop("stag", skull))
+		pieces[0].mesh.add_child(prop("mantle", [[dark, Vector3(0.64, 0.12, 0.4), Vector3(0, 0.22, 0.01)], [cloth, Vector3(0.5, 0.75, 0.05), Vector3(0, -0.14, 0.18)], [BONE, Vector3(0.05, 0.1, 0.03), Vector3(-0.1, 0.13, -0.19)], [BONE, Vector3(0.05, 0.12, 0.03), Vector3(0, 0.11, -0.19)], [BONE, Vector3(0.05, 0.1, 0.03), Vector3(0.1, 0.13, -0.19)]]))
+	else: # a hood, a cloak and a staff with a light in a ribcage
+		pieces[1].mesh.add_child(prop("hood", [[cloth, Vector3(0.48, 0.09, 0.46), Vector3(0, 0.235, 0.0)], [cloth, Vector3(0.48, 0.5, 0.08), Vector3(0, -0.01, 0.235)], [cloth, Vector3(0.05, 0.46, 0.44), Vector3(-0.225, 0.0, 0.01)], [cloth, Vector3(0.05, 0.46, 0.44), Vector3(0.225, 0.0, 0.01)],
+			[dark, Vector3(0.3, 0.1, 0.3), Vector3(0, 0.31, 0.07)], [dark, Vector3(0.15, 0.1, 0.2), Vector3(0, 0.36, 0.17), Vector3(-0.4, 0, 0)]]))
+		pieces[0].mesh.add_child(prop("cloak", [[cloth, Vector3(0.72, 0.13, 0.46), Vector3(0, 0.22, 0.02)], [dark, Vector3(0.7, 0.95, 0.05), Vector3(0, -0.24, 0.23), Vector3(-0.08, 0, 0)]]))
+		var lit := Arena.glow(Color(RITES.necromancer.color), 3)
+		var staff := [["2a1d12", Vector3(0.04, 0.04, 1.55), Vector3(0, -0.17, -0.2)], [lit, Vector3(0.1, 0.1, 0.13), Vector3(0, -0.17, -1.06)]]
+		for side: float in [-1, 1]:
+			for k in 3:
+				staff.append([BONE, Vector3(0.025, 0.2 - k * 0.03, 0.025), Vector3(side * (0.1 - k * 0.012), -0.17, -0.98 - k * 0.07)])
+			staff.append([BONE, Vector3(0.09, 0.025, 0.025), Vector3(side * 0.05, -0.08, -0.98)])
+			staff.append([BONE, Vector3(0.09, 0.025, 0.025), Vector3(side * 0.05, -0.26, -0.98)])
+		staff.append([BONE, Vector3(0.05, 0.05, 0.16), Vector3(0, -0.17, -1.2)])
+		pieces[10].mesh.add_child(prop("staff", staff))

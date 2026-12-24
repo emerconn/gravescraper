@@ -15,6 +15,7 @@ const City := preload("res://game/city.gd")
 const Bodies := preload("res://game/bodies.gd")
 const Orb := preload("res://game/orb.gd")
 const Leech := preload("res://game/leech.gd")
+const Rites := preload("res://game/rites.gd")
 const Vents := preload("res://game/vents.gd")
 
 const COLS := 18 # that every floor has, around the stairs. Floors.area has the real size.
@@ -43,6 +44,8 @@ const GIB_TIME := 10.0
 const LEGLESS := 0.08 # zombies that crawl from the start
 const RARE := { # from this floor on there is one of these, and one more every so many floors
 	brute = {floor = 6, every = 3, most = 4},
+	summoner = {floor = 7, every = 5, most = 2},
+	necromancer = {floor = 8, every = 5, most = 2},
 }
 const SPLATS := 500 # most blood stains from fighting; the oldest go first
 const BLOOD := Color("a00a0a")
@@ -200,9 +203,7 @@ func warm_up() -> void:
 		all.add_child(Guns.model(id))
 		all.add_child(Guns.model(id, 1))
 	for kind: String in Enemy.KINDS:
-		var e := Enemy.new()
-		e.arena = self
-		e.kind = kind
+		var e := make_enemy(kind)
 		e.process_mode = PROCESS_MODE_DISABLED
 		all.add_child(e)
 		e.remove_from_group("enemies")
@@ -1119,33 +1120,39 @@ func pick_grave() -> Vector3:
 	far.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_to(player.position) < b.distance_to(player.position))
 	return far.slice(0, 6).pick_random() + Vector3(randf_range(-0.12, 0.12), 0, randf_range(-0.2, 0.2))
 
-func spawn_enemy(kind := "") -> void:
-	var e := Enemy.new()
+func make_enemy(kind: String) -> Enemy:
+	var e: Enemy = Rites.new() if kind in Rites.RITES else Enemy.new()
 	e.arena = self
-	var roll := randf()
-	# Nastier mixes higher up, but always some walkers.
-	var spitters := minf(0.1 + wave * 0.03, 0.35) if wave > 2 else 0.0
-	var runners := minf(0.2 + wave * 0.03, 0.45) if wave > 1 else 0.0
-	var hosts := minf(0.05 + wave * 0.01, 0.14) if wave > 3 else 0.0
-	if kind == "" and not boss_due and randf() < float(rare.size()) / maxi(to_spawn, 1): # spread over the whole floor, and none left out
-		kind = rare.pop_back()
-	if kind:
-		e.kind = kind
-		if kind == "boss":
-			boss = e
-	elif boss_due:
-		e.kind = "boss"
-		boss_due = false
+	e.kind = kind
+	return e
+
+func spawn_enemy(kind := "") -> void:
+	var legs := kind != "" or randf() >= LEGLESS or wave < 2
+	if kind == "":
+		var roll := randf()
+		# Nastier mixes higher up, but always some walkers.
+		var spitters := minf(0.1 + wave * 0.03, 0.35) if wave > 2 else 0.0
+		var runners := minf(0.2 + wave * 0.03, 0.45) if wave > 1 else 0.0
+		var hosts := minf(0.05 + wave * 0.01, 0.14) if wave > 3 else 0.0
+		if boss_due:
+			kind = "boss"
+			boss_due = false
+		elif randf() < float(rare.size()) / maxi(to_spawn, 1): # spread over the whole floor, and none left out
+			kind = rare.pop_back()
+		elif roll < spitters:
+			kind = "spitter"
+		elif roll < spitters + runners:
+			kind = "runner"
+		elif roll < spitters + runners + hosts:
+			kind = "host"
+		else:
+			kind = "walker"
+	var e := make_enemy(kind)
+	if kind == "boss":
 		boss = e
-	elif roll < spitters:
-		e.kind = "spitter"
-	elif roll < spitters + runners:
-		e.kind = "runner"
-	elif roll < spitters + runners + hosts:
-		e.kind = "host"
 	e.position = pick_grave()
 	game.add_child(e)
-	if not kind and e.kind != "boss" and wave > 1 and randf() < LEGLESS:
+	if not legs and kind != "boss" and kind not in RARE:
 		e.start_legless()
 	alive += 1
 
@@ -1386,7 +1393,7 @@ func toss(what: MeshInstance3D, speed: Vector3) -> void:
 	life.tween_callback(b.queue_free).set_delay(GIB_TIME)
 
 # A loose lump of zombie, made from some of a piece's blocks (null for the whole piece), with other pieces still hanging from it.
-func add_gib(piece: Dictionary, cells: Variant, speed: Vector3, with := []) -> void:
+func add_gib(piece: Dictionary, cells: Variant, speed: Vector3, with := []) -> RigidBody3D:
 	var old := get_tree().get_nodes_in_group("gibs")
 	if old.size() >= GIBS:
 		old[0].remove_from_group("gibs")
@@ -1397,7 +1404,7 @@ func add_gib(piece: Dictionary, cells: Variant, speed: Vector3, with := []) -> v
 	m.material_override = coat
 	if m.mesh.get_surface_count() == 0:
 		m.free()
-		return
+		return null
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var box: AABB = m.mesh.get_aabb()
 	var size := from.basis.get_scale()
@@ -1433,6 +1440,7 @@ func add_gib(piece: Dictionary, cells: Variant, speed: Vector3, with := []) -> v
 		drip(b.position, 0.25)
 		play("plop", b.position)).set_delay(randf_range(0.5, 0.9))
 	life.tween_callback(b.queue_free).set_delay(GIB_TIME)
+	return b
 
 func build_splats() -> void:
 	var m := MultiMesh.new()

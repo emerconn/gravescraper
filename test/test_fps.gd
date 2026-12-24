@@ -296,6 +296,84 @@ func brute(a, p) -> void:
 	a.boss_due = false
 	stand_at(a, p, Vector3(18, 0, 3))
 
+func rites(a, p) -> void:
+	# The summoner
+	stand_at(a, p, Vector3(18, 0, 3))
+	var s = dummy(a, Vector3(18, 0, 14), "summoner")
+	var w = dummy(a, Vector3(14, 0, 12))
+	var threat: float = w.strength()
+	s.attack = 0.2
+	await frames(200)
+	check(s.casting > 2 and w.frenzy > 0.5 and w.strength() > threat, "a summoner makes the others stronger (%.2f)" % w.frenzy)
+	w.hurt(100)
+	check(100000 - w.health < 85, "and tougher (%d of 100)" % (100000 - w.health))
+	var early_on: float = w.frenzy
+	await frames(60)
+	check(w.frenzy > early_on, "more and more")
+	s.hurt(1)
+	await frames(2)
+	check(s.casting < 0 and w.frenzy == 0, "any hit breaks it off")
+	await frames(120)
+	check(s.casting < 0, "for a while")
+	s.attack = 0
+	await frames(30)
+	check(w.frenzy > 0, "then it starts again")
+	s.hurt(1000000)
+	await frames(2)
+	check(w.frenzy == 0, "its death ends it")
+	stand_at(a, p, Vector3(18, 0, 3))
+	s = dummy(a, Vector3(18, 0, 14), "summoner")
+	s.attack = 0
+	s.speed = 2.0
+	await frames(120)
+	check(s.casting < 0 and s.position.z < 12.5, "on its own it comes for you")
+	# The necromancer
+	stand_at(a, p, Vector3(18, 0, 3))
+	get_nodes_in_group("bodies").map(func(e): e.free())
+	get_nodes_in_group("gibs").map(func(g): g.free())
+	var fallen := []
+	for k in 4:
+		var e = dummy(a, Vector3(13 + k * 3, 0, 12))
+		e.max_health = 100
+		e.health = 1
+		e.crawling = k == 3 # goes limp at once, like the rest below
+		fallen.append(e)
+		e.hurt(1)
+		if e.dying > 0:
+			e.limp()
+	fallen[0].sever(3, Vector3(1, 2, 0)) # an arm, which lies about
+	a.Gore.carve(fallen[0].pieces[0], Vector3(0.1, 0, -0.1), 0.1)
+	fallen[0].settle(0)
+	fallen[1].sever(2, Vector3(1, 2, 0))
+	for g in get_nodes_in_group("gibs"):
+		if g.has_meta("of") and g.get_meta("of") == fallen[1]: # and a leg that's gone
+			g.free()
+	fallen[2].blow_apart(0.6)
+	await frames(60)
+	var holes: float = fallen[0].pieces[0].left
+	check(not fallen[2].can_rise(), "what you blow apart stays down")
+	var n = dummy(a, Vector3(18, 0, 15), "necromancer")
+	n.attack = 0
+	await frames(100)
+	check(n.casting > 1 and fallen[0].health <= 0, "a necromancer takes its time")
+	n.hurt(1)
+	await frames(100)
+	check(fallen[0].health <= 0 and fallen[1].health <= 0, "a hit breaks it off")
+	n.attack = 0
+	var counted: int = a.alive
+	await frames(190)
+	check(fallen[0].health > 0 and fallen[1].health > 0 and fallen[2].health <= 0 and a.alive == counted + 3, "then the dead get up, and count (%d)" % (a.alive - counted))
+	check(not fallen[0].pieces[3].has("gone") and absf(fallen[0].pieces[0].left - holes) < 0.01 and holes < 1, "with their arms back on, and the holes you made")
+	check(fallen[1].crawling and fallen[1].pieces[2].has("gone") and not fallen[0].crawling, "without a leg they crawl")
+	await frames(60)
+	check(fallen[0].parts.is_empty() and fallen[0].is_in_group("enemies") and absf(fallen[0].position.y) < 0.3, "and it's on its feet")
+	var was: int = a.score
+	fallen[0].hurt(1000)
+	await frames(100)
+	check(a.score - was <= 10 and not fallen[0].can_rise(), "raised ones pay next to nothing, and only get up once")
+	n.free()
+	stand_at(a, p, Vector3(18, 0, 3))
+
 func parasite(a, p) -> void:
 	var parasites := func() -> Array: return get_nodes_in_group("enemies").filter(func(e): return e.kind == "leech")
 	clear(a)
@@ -403,9 +481,7 @@ func parasite(a, p) -> void:
 	p.health = 100
 
 func dummy(a, at: Vector3, kind := "walker"):
-	var e = a.Enemy.new()
-	e.arena = a
-	e.kind = kind
+	var e = a.make_enemy(kind)
 	e.position = at
 	a.game.add_child(e)
 	a.alive += 1
@@ -975,6 +1051,7 @@ func guns() -> void:
 
 	await parasite(a, p)
 	await brute(a, p)
+	await rites(a, p)
 
 	# Spitters show what they're doing
 	clear(a)
