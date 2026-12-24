@@ -14,12 +14,16 @@ drop <power-up>
 spawn <zombie> [how many]
 floor <number>      go straight to a floor
 kill                kills every zombie
-Names can be shortened: give grav"""
+Names can be shortened: give grav. Tab fills them in."""
+const COMMANDS := ["god", "give", "pap", "money", "ammo", "perk", "drop", "spawn", "floor", "kill", "help"]
 
 var arena: Node3D
 var out := Label.new()
 var entry := LineEdit.new()
 var past: Array[String] = []
+var hint := Label.new() # what you could be typing
+var cycle: Array[String] = [] # whole lines Tab goes through
+var turn := 0
 
 func _ready() -> void:
 	visible = false
@@ -32,26 +36,76 @@ func _ready() -> void:
 	entry.add_theme_font_size_override("font_size", 22)
 	entry.keep_editing_on_text_submit = true
 	entry.text_submitted.connect(submit)
+	entry.text_changed.connect(suggest)
+	hint.add_theme_stylebox_override("normal", back)
+	hint.add_theme_font_size_override("font_size", 18)
+	hint.modulate = Color("ffd84a")
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(out)
 	add_child(entry)
+	add_child(hint)
 
 func toggle() -> void:
 	visible = not visible
 	if visible:
 		entry.clear()
+		suggest("")
 		entry.grab_focus()
 		entry.edit()
 	else:
 		entry.release_focus()
 
 func _input(event: InputEvent) -> void:
-	if visible and event is InputEventKey and event.pressed and event.keycode == KEY_UP and past:
-		entry.text = past[-1]
-		entry.caret_column = entry.text.length()
-		get_viewport().set_input_as_handled()
+	if not visible or event is not InputEventKey or not event.pressed:
+		return
+	if event.keycode == KEY_UP and past:
+		put(past[-1])
+		suggest(entry.text)
+	elif event.keycode == KEY_TAB:
+		complete()
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+func put(line: String) -> void:
+	entry.text = line
+	entry.caret_column = line.length()
+
+# The names a command takes.
+func names(command: String) -> Array:
+	match command:
+		"give": return Guns.ALL.keys()
+		"perk": return ["all"] + Shop.PERKS.keys()
+		"drop": return arena.DROPS.keys()
+		"spawn": return Enemy.KINDS.keys()
+	return []
+
+# Shows what the last word could be, best matches first.
+func suggest(line: String) -> void:
+	var words := line.to_lower().split(" ")
+	var typed := words[-1]
+	var pool: Array = COMMANDS if words.size() == 1 else names(words[0]) if words.size() == 2 else []
+	var found := pool.filter(func(n: String) -> bool: return n.begins_with(typed))
+	found += pool.filter(func(n: String) -> bool: return typed in n and n not in found)
+	hint.text = "   ".join(found)
+	hint.visible = not found.is_empty()
+	cycle.clear()
+	turn = 0
+	for n: String in found:
+		cycle.append(line.left(line.length() - typed.length()) + n)
+
+func complete() -> void:
+	if cycle.is_empty():
+		return
+	put(cycle[turn % cycle.size()])
+	turn += 1
+	if cycle.size() == 1 and names(entry.text): # go on to its names
+		put(entry.text + " ")
+		suggest(entry.text)
 
 func submit(line: String) -> void:
 	entry.clear()
+	suggest("")
 	if line.strip_edges():
 		past.append(line)
 		out.text = "> %s\n%s" % [line, run(line)]

@@ -428,6 +428,20 @@ func guns() -> void:
 	check(get_nodes_in_group("enemies").size() >= 3, "console spawns zombies")
 	con.run("kill")
 	check(con.run("nonsense").begins_with("No such"), "console explains itself")
+	con.suggest("gi")
+	con.entry.text = "gi"
+	con.complete()
+	check(con.entry.text == "give " and "minigun" in con.hint.text, "Tab finishes a command and lists its names")
+	con.suggest("give mini")
+	con.complete()
+	check(con.entry.text == "give minigun", "Tab finishes a name")
+	con.suggest("spawn ")
+	con.complete()
+	var first: String = con.entry.text
+	con.complete()
+	check(first == "spawn walker" and con.entry.text == "spawn runner", "Tab again goes to the next one")
+	con.suggest("zzz")
+	check(not con.hint.visible, "no suggestions for nonsense")
 	con.run("floor 1")
 	await frames(5)
 
