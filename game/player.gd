@@ -607,14 +607,55 @@ func reload_event(e: Array, id: String) -> void:
 			var old: Node3D = hands[i].get_node("mag")
 			old.position = old.get_meta("rest")
 			arena.toss(old.get_child(0), basis * Vector3(side * 2.9, 1.5, -1.7) + velocity * 0.8) # out and ahead, or you'd never see it
-		"drop", "shells":
+		"shells":
+			kick.speed += Vector3(0.4, 0, -0.7)
+			empty_out(id)
+		"drop":
 			kick.speed += Vector3(0.4, 0, -0.7)
 			for i in hands.size():
 				for n: String in ["mag", "drum"]:
 					var old: Node3D = hands[i].get_node_or_null(n)
 					if old and old.get_child_count() and not (id == "revolver" and n == "drum"):
-						var fly := -basis.z * 0.5 + (basis.z * 1.8 + Vector3.UP * 2.2 if what == "shells" and id == "sawed_off" else Vector3.DOWN * 0.4) + basis.x * randf_range(-0.9, -0.2)
-						arena.toss(old.get_child(0), fly + velocity * 0.6)
+						arena.toss(old.get_child(0), -basis.z * 0.5 + Vector3.DOWN * 0.4 + basis.x * randf_range(-0.9, -0.2) + velocity * 0.6)
+
+# Each empty by itself. They come along with you and stay in view until they fall: a shotgun's pop up out of the breech and
+# turn over in front of you, smoking, and a revolver's pour down.
+func empty_out(id: String) -> void:
+	var mag: Node3D = hands[0].get_node("mag")
+	var pop := id == "sawed_off"
+	if pop: # what's left in the barrels
+		puff(mag.global_position, 6, 0.028)
+	for mesh: Mesh in Armory.empties(id, Color(weapon().stats.glow), weapon().level):
+		var one := MeshInstance3D.new()
+		one.mesh = mesh
+		mag.add_child(one)
+		var side := signf(mesh.get_aabb().get_center().x)
+		var fly := Vector3(side * 0.22 - 0.12, randf_range(1.35, 1.65), -0.2) if pop else Vector3(randf_range(-0.3, 0.1), randf_range(-0.3, 0.3), randf_range(-0.4, 0))
+		var b: RigidBody3D = arena.toss(one, basis * fly + velocity, 0)
+		one.free()
+		b.remove_from_group("gibs") # or they'd take the place of arms and legs
+		b.gravity_scale = 0.75
+		b.angular_velocity = basis * Vector3(randf_range(7, 11), randf_range(-3, 3), side * randf_range(1, 4))
+		b.physics_material_override = PhysicsMaterial.new()
+		b.physics_material_override.bounce = 0.4
+		b.contact_monitor = true
+		b.max_contacts_reported = 1
+		b.body_entered.connect(func(_on: Node) -> void: arena.play("casing", b.position, randf_range(0.5, 0.6) if pop else randf_range(0.8, 1.0), 2), CONNECT_ONE_SHOT)
+		if pop:
+			var trail := b.create_tween().set_loops(9)
+			trail.tween_callback(func() -> void: puff(b.position, 1, 0.016)).set_delay(0.06)
+
+func puff(at: Vector3, many: int, size: float) -> void:
+	var smoke = arena.burst(at, Color("8d8a84"), many, size)
+	smoke.shine = 0
+	smoke.direction = Vector3.UP
+	smoke.spread = 25
+	smoke.slowest = 0.1
+	smoke.fastest = 0.45
+	smoke.gravity = 0.5
+	smoke.life = 0.7
+	smoke.smallest = 0.4
+	smoke.shrinks = true
 
 func jump_back(id: String) -> void:
 	var k: float = KICK.get(id, 0.5)

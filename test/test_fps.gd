@@ -2202,6 +2202,28 @@ func guns() -> void:
 		check(orbs.call().is_empty() and spitter.pieces[0].mesh.scale == Vector3.ONE, "a hit spoils it")
 		clear(a)
 
+	# Empties, each by itself, and in view although you're walking
+	clear(a)
+	for id: String in ["sawed_off", "revolver"]:
+		stand_at(a, p, Vector3(18, 0, 3))
+		p.guns.assign([a.Guns.make(id)])
+		p.equip(0)
+		await frames(40)
+		var loose := func() -> Array: return a.game.get_children().filter(func(n): return n is RigidBody3D and not n.has_meta("zombie") and not n.is_in_group("gibs"))
+		var had: Array = loose.call()
+		p.weapon().ammo = 0
+		Input.action_press("forward")
+		var out := []
+		for i in 120:
+			await physics_frame
+			out = loose.call().filter(func(b): return b not in had)
+			if out:
+				break
+		await frames(24)
+		Input.action_release("forward")
+		var seen: int = out.filter(func(b): return p.camera.is_position_in_frustum(b.global_position)).size()
+		check(out.size() == (2 if id == "sawed_off" else 6) and (seen == 2 or id != "sawed_off"), "a %s throws its empties out one by one (%d, %d still in view)" % [id, out.size(), seen])
+
 	# Hitting with the gun
 	clear(a)
 	p.guns.assign([a.Guns.make("rifle")])

@@ -6,7 +6,7 @@ extends RefCounted
 # swap: for a gun whose new magazine is out before the old one is gone. from: in your hand. out: the old one leaves. home: the new one
 # is in. by: where you hold it.
 # reload: for each group, "gun" for the whole thing and "left" for that hand: [when 0-1, moved by, turned by] ...
-# events: [when, what, sound, pitch, louder by]: "drop" throws the old magazine away, "shells" throws out empties, "seat" and "rack" jolt
+# events: [when, what, sound, pitch, louder by]: "drop" throws the old magazine away, "shells" throws out empties one by one, "seat" and "rack" jolt
 # your hands, "" is only a sound. Every sound belongs to something you see move at that moment.
 
 const Arena := preload("res://game/arena.gd")
@@ -322,6 +322,24 @@ static func model(id: String, glow: Color, level: int, hands := true) -> Node3D:
 		fresh.hide()
 		root.add_child(fresh)
 	return root
+
+# The empty shells or cartridges in a gun, each one by itself, as they lie in its "mag".
+static var spent := {}
+static func empties(id: String, glow: Color, level: int) -> Array:
+	var key := [id, level]
+	if key not in spent:
+		var roots := {}
+		for part: Array in MODELS[id].parts:
+			if part.size() > 3 and part[3] == "mag": # what lies in one line is one of them
+				var line := Vector2(part[2].x, part[2].y).snappedf(0.01)
+				if line not in roots:
+					roots[line] = Node3D.new()
+				box(roots[line], part[0], part[1], part[2] - MODELS[id].pivots.get("mag", Vector3.ZERO), part[4] if part.size() > 4 else Vector3.ZERO, glow, level)
+		spent[key] = []
+		for root: Node3D in roots.values():
+			spent[key].append(Arena.merge(root).mesh)
+			root.free()
+	return spent[key]
 
 # Hands are plain blocks. Separate fingers only looked like a U.
 static func hold(on: Node3D, side: int, glow: Color) -> void:

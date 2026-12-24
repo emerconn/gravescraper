@@ -1521,7 +1521,8 @@ func listen(delta: float) -> void:
 		heart.play()
 
 # Something thrown away in a reload: it falls, clatters and lies there for a while.
-func toss(what: MeshInstance3D, speed: Vector3) -> void:
+# clinks: when it hits the floor.
+func toss(what: MeshInstance3D, speed: Vector3, clinks := 0.42) -> RigidBody3D:
 	var b := RigidBody3D.new()
 	b.collision_layer = DEAD
 	b.collision_mask = WORLD
@@ -1544,8 +1545,10 @@ func toss(what: MeshInstance3D, speed: Vector3) -> void:
 	b.add_to_group("gibs")
 	game.add_child(b)
 	var life := b.create_tween()
-	life.tween_callback(func() -> void: play("casing", b.position, 0.65, 1)).set_delay(0.42)
+	if clinks:
+		life.tween_callback(func() -> void: play("casing", b.position, 0.65, 1)).set_delay(clinks)
 	life.tween_callback(b.queue_free).set_delay(GIB_TIME)
+	return b
 
 # A loose lump of zombie, made from some of a piece's blocks (null for the whole piece), with other pieces still hanging from it.
 func add_gib(piece: Dictionary, cells: Variant, speed: Vector3, with := []) -> RigidBody3D:
