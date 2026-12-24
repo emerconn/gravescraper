@@ -43,6 +43,9 @@ jobs:
           npx -y wrangler@4.177.0 --version &
           GODOT=~/godot ./build.sh
           wait
+      # Several agents push here, so what they made together is tested before it goes live.
+      # Not the bot, which fights at random and can lose, nor the web test, which needs Chrome.
+      - run: SUITES="rules guns floors" GODOT=~/godot ./test.sh
       - run: npx -y wrangler@4.177.0 deploy -c web/wrangler.jsonc
         env:
           WRANGLER_LOG: error # it wrongly warns about the route, because it ignores base_path there

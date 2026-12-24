@@ -9,7 +9,7 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 - **Work in your own worktree.** Several agents work here at once, so never edit the main checkout. Start each job from a fresh `origin/main`: Claude Code uses `EnterWorktree`. Codex, unless it was started with `--worktree`, runs `git fetch origin`, then `git worktree add .worktrees/<job> -b <job> origin/main`, and works in that folder.
 - **Work lands on `main`.** No long-lived branches or PRs. Every push to `main` publishes the live game. Do all of this yourself without asking, and never leave the push to the user:
   1. Commit, `git fetch origin`, `git rebase origin/main`, `./build.sh`, `./test.sh`.
-  2. `git push origin HEAD:main`, as a command of its own. If it's refused, another agent was faster: do step 1 again. Never force it.
+  2. `git push origin HEAD:main`, as a command of its own. If it's refused, another agent was faster: do step 1 again. Never force it. The workflow tests it once more and only publishes if that passes, so check that it did (`gh run list`), and if not, fix it at once.
   3. When the job is over, leave the worktree, remove it and its branch, and run `git pull --ff-only` in the main checkout. Sessions start there and read these rules from it.
 - **Keep web threads on** (`variant/thread_support=true`). The game is expected to get heavier. Fix hosting problems another way.
 - **Stay on WebGL 2** (Compatibility renderer). Official Godot 4.8 has no WebGPU export; as of December 2026 only experimental forks do.
