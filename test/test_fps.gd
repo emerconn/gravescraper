@@ -1,6 +1,6 @@
 extends SceneTree
 # "rules" checks the rules, "floors" checks generated floors, "bot" has a bot fight through three floors. ./test.sh runs them all at once:
-# docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test_fps.gd -- rules
+# docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_fps.gd -- rules
 
 var failed := false
 
@@ -21,7 +21,7 @@ func frames(n: int) -> void:
 		await physics_frame
 
 func new_game() -> Node3D:
-	var a: Node3D = load("res://arena.tscn").instantiate()
+	var a: Node3D = load("res://game/arena.tscn").instantiate()
 	a.need_mouse = false
 	a.tower_seed = 1
 	root.add_child(a)

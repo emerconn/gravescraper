@@ -1,11 +1,11 @@
 extends Node3D
 # Builds the tower floor by floor, runs the waves, and owns pausing, effects and sound.
 
-const Player := preload("res://player.gd")
-const Enemy := preload("res://enemy.gd")
-const Hud := preload("res://hud.gd")
-const Sfx := preload("res://sfx.gd")
-const Floors := preload("res://floors.gd")
+const Player := preload("res://game/player.gd")
+const Enemy := preload("res://game/enemy.gd")
+const Hud := preload("res://game/hud.gd")
+const Sfx := preload("res://game/sfx.gd")
+const Floors := preload("res://game/floors.gd")
 
 const COLS := 18
 const ROWS := 16

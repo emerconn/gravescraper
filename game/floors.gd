@@ -3,7 +3,7 @@ extends RefCounted
 # '#' wall  'c' crate (jumpable cover)  'P' player  'S' grave zombies rise from  'H' health pickup
 # Changing anything here changes what every existing seed builds.
 
-const Arena := preload("res://arena.gd")
+const Arena := preload("res://game/arena.gd")
 const CHUNK := 4
 const MIDDLE := Rect2i(5, 2, 8, 12) # filled with chunks; the sides are kept for the stairs
 const MIN_COVER := 6

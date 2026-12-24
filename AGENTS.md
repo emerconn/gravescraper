@@ -15,8 +15,8 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 ## Build and test
 
 - `./build.sh`, then `./test.sh`. The web test uses whatever is in `build/`, so a stale build gives stale results.
-- `test.sh` runs these at once: `test_fps.gd` as `rules`, `bot` (clears and climbs three floors) and `floors` (2,400 generated floors), plus `test_web.mjs` (menu smoke test in headless Chrome).
-- One suite: `docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test_fps.gd -- rules`
+- `test.sh` runs these at once: `test/test_fps.gd` as `rules`, `bot` (clears and climbs three floors) and `floors` (2,400 generated floors), plus `test/test_web.mjs` (menu smoke test in headless Chrome).
+- One suite: `docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_fps.gd -- rules`
 - "ObjectDB instances were leaked at exit" warnings are normal in these runs. A script `ERROR` is not.
 - Zombies are random even though the floors are seeded, so one bot pass proves little. After changing combat or movement, run the bot several times.
 
@@ -24,14 +24,14 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 
 | File | What it does |
 |---|---|
-| `arena.gd` | Main script: builds floors and stairs, runs waves, pausing, effects. Root of `arena.tscn`. |
-| `floors.gd` | Generates each floor's map from tower seed + floor number. Themes and chunks live here. |
-| `enemy.gd` | Zombies. `KINDS` has health, speed and points. |
-| `orb.gd` | Spitter acid. |
-| `player.gd` | Movement, gun, health, key bindings. |
-| `hud.gd` | HUD, menu, sensitivity slider. |
-| `sfx.gd` | Generates every sound. |
-| `isolate.js` | Service worker for the live site, see below. |
+| `game/arena.gd` | Main script: builds floors and stairs, runs waves, pausing, effects. Root of `arena.tscn`. |
+| `game/floors.gd` | Generates each floor's map from tower seed + floor number. Themes and chunks live here. |
+| `game/enemy.gd` | Zombies. `KINDS` has health, speed and points. |
+| `game/orb.gd` | Spitter acid. |
+| `game/player.gd` | Movement, gun, health, key bindings. |
+| `game/hud.gd` | HUD, menu, sensitivity slider. |
+| `game/sfx.gd` | Generates every sound. |
+| `web/isolate.js` | Service worker for the live site, see below. |
 
 ## How it works
 
@@ -51,7 +51,7 @@ Threads need COOP/COEP headers, which GitHub Pages can't send. `isolate.js` adds
 
 ## Driving it in a browser (Playwright, CDP)
 
-- Build, run `python3 serve.py` in the background, open `http://localhost:8000/?seed=1` so the tower is the same each time.
+- Build, run `python3 web/serve.py` in the background, open `http://localhost:8000/?seed=1` so the tower is the same each time.
 - The whole game is one `<canvas>`. Accessibility snapshots and selectors see nothing: use screenshots, coordinates and console messages.
 - It has loaded when `document.getElementById('status')` is gone.
 - The game is paused unless the canvas has pointer lock, and a fresh Playwright page is refused it until you call `bringToFront()`. This works with `browser_run_code_unsafe`:

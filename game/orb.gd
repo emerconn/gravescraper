@@ -1,7 +1,7 @@
 extends Node3D
 # A slow glob of acid.
 
-const Arena := preload("res://arena.gd")
+const Arena := preload("res://game/arena.gd")
 
 var arena: Node3D
 var velocity := Vector3.ZERO

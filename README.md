@@ -13,8 +13,8 @@ A zombie shooter in the browser. Fight your way up an endless tower with no ceil
 Needs Docker and Python 3. Docker builds an ARM64 image, so it is made for Apple Silicon or ARM Linux.
 
 ```sh
-./build.sh          # export the game to build/
-python3 serve.py    # then open http://localhost:8000
+./build.sh               export the game to build/
+python3 web/serve.py    # then open http://localhost:8000
 ```
 
 `./test.sh` runs every test against a fresh build. It also needs Node 22+ and Chrome.

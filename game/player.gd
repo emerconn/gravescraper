@@ -1,6 +1,6 @@
 extends CharacterBody3D
 
-const Arena := preload("res://arena.gd")
+const Arena := preload("res://game/arena.gd")
 const SPEED := 7.5
 const ACCEL := 60.0
 const AIR_ACCEL := 15.0

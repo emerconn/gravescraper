@@ -1,8 +1,8 @@
 extends CharacterBody3D
 # Zombies. Walkers and runners come for you; spitters keep their distance and spit slow acid you can dodge.
 
-const Arena := preload("res://arena.gd")
-const Orb := preload("res://orb.gd")
+const Arena := preload("res://game/arena.gd")
+const Orb := preload("res://game/orb.gd")
 const KINDS := {
 	walker = {health = 80, speed = 2.8, points = 100, skin = "6f8a58", shirt = "3a3f52"},
 	runner = {health = 40, speed = 5.2, points = 120, skin = "8c8468", shirt = "5e2020"},

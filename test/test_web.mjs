@@ -1,5 +1,5 @@
 // Smoke test: plays with the menu of the real web build in headless Chrome.
-// Usage: node test_web.mjs   (CHROME=/path/to/chrome if it isn't in the usual macOS place)
+// Usage: node test/test_web.mjs   (CHROME=/path/to/chrome if it isn't in the usual macOS place)
 import {spawn} from 'node:child_process';
 import {existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -24,7 +24,7 @@ async function until(what, fn, ms = 30000) {
 }
 
 async function run() {
-	children.push(spawn('python3', [join(root, 'serve.py'), PORT], {stdio: 'ignore'}));
+	children.push(spawn('python3', [join(root, '../web/serve.py'), PORT], {stdio: 'ignore'}));
 	const url = `http://localhost:${PORT}`;
 	await until('server is up', () => fetch(url).then(r => r.ok, () => false));
 	// Open the game directly: navigating from about:blank leaves the page without the focus mouse capture needs.
