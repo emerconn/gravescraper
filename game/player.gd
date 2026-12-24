@@ -399,6 +399,12 @@ func move_weapon(delta: float) -> void:
 	# Zooming in would make the gun bigger too; this cancels that.
 	var small := Vector3(zoom(), zoom(), 1)
 	gun.transform = Transform3D(Basis.from_scale(small) * hip.basis.scaled_local(Vector3.ONE * 0.65), hip.origin * small)
+	var lens: MeshInstance3D = hands[0].find_child("lens", true, false)
+	if lens:
+		var way := camera.global_basis.inverse() * aim_way()
+		var look := Guns.Lens.look(optic(), aim > 0.02 or optic() != "acog")
+		look.set_shader_parameter("aim", Vector2(way.x, way.y) / -way.z if aim > 0.02 else Vector2.ONE * 9)
+		lens.material_override = look
 	camera.rotation.z = move_toward(camera.rotation.z, 0, delta * 0.6)
 	if weapon().stats.get("mode") == "swing":
 		hold_scythe(delta)

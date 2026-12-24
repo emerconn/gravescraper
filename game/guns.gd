@@ -11,10 +11,11 @@ extends RefCounted
 
 const Arena := preload("res://game/arena.gd")
 const Armory := preload("res://game/armory.gd")
+const Lens := preload("res://game/lens.gd")
 const MAX_LEVEL := 2
 # What you look through once a gun is Pack-a-Punched. fov: how far it zooms. eye: how close you hold it.
 const OPTICS := {smg = "holo", rifle = "acog", revolver = "acog", nail_gun = "dot", crossbow = "dot", tesla = "holo", freeze = "dot"}
-const SIGHTS := {iron = {fov = 68.0, eye = 0.3}, dot = {fov = 66.0, eye = 0.24}, holo = {fov = 65.0, eye = 0.23}, acog = {fov = 54.0, eye = 0.19}} # little, so you still see what comes from the sides
+const SIGHTS := {iron = {fov = 68.0, eye = 0.3}, dot = {fov = 66.0, eye = 0.24}, holo = {fov = 65.0, eye = 0.23}, acog = {fov = 62.0, eye = 0.2}} # little, so you still see what comes from the sides
 # Before that, irons that suit the gun (add_irons). The rest have a post and a notch.
 const IRONS := {sawed_off = "bead", smg = "hood", revolver = "ramp", rifle = "ring", nail_gun = "frame", crossbow = "bead", minigun = "web", tesla = "loop", gravity = "claws", freeze = "fangs"}
 const LEVEL_COLORS := ["", "c04dff", "ff4d2e"]
@@ -184,6 +185,9 @@ static func assemble(id: String, level: int, hands: bool) -> Node3D:
 		root.add_child(sights)
 		add_sight(root, sights, id, stats, OPTICS.get(id, "iron") if level else "iron", glow, level)
 		Arena.merge(sights).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if sights.has_meta("lens"):
+			sights.add_child(sights.get_meta("lens"))
+			sights.remove_meta("lens")
 	return root
 
 # How much of its damage is left this far away. It drops quickly at first.
@@ -221,31 +225,8 @@ static func add_sight(root: Node3D, on: Node3D, id: String, stats: Dictionary, k
 		line = add_irons(add, IRONS.get(id, "post"), line, front, back, top_at(id, front), deck, glow, level)
 		root.set_meta("front", front)
 	else:
-		var half: float = {dot = 0.034, holo = 0.042, acog = 0.05}[kind]
-		var long: float = {dot = 0.03, holo = 0.07, acog = 0.075}[kind]
-		var rim := 0.01 if kind == "acog" else 0.007
 		back = -0.06
-		line = maxf(line, deck) + half + 0.02
-		add.call(Vector3(0.036, line - half - deck, minf(long, 0.09)), Vector3(0, (line - half + deck) / 2, back), black)
-		for side: float in [-1, 1]:
-			add.call(Vector3(rim, half * 2, long), Vector3(side * (half + rim / 2), line, back), black)
-			add.call(Vector3(half * 2 + rim * 2, rim, long), Vector3(0, line + side * (half + rim / 2), back), black)
-			if kind == "acog": # corners, so it looks round
-				add.call(Vector3(0.012, 0.022, 0.026), Vector3(side * (half + rim + 0.004), line, back + 0.01), steel)
-				for up: float in [-1, 1]:
-					add.call(Vector3(half * 0.3, half * 0.3, long), Vector3(side * half * 0.86, line + up * half * 0.86, back), black)
-		if kind == "acog":
-			add.call(Vector3(0.024, 0.02, 0.026), Vector3(0, line + half + rim + 0.008, back + 0.01), steel)
-			for end: float in [-1, 1]:
-				add.call(Vector3(half * 2 + 0.03, 0.018, 0.008), Vector3(0, line + half + rim, back + end * long / 2), steel)
-				add.call(Vector3(half * 2 + 0.03, 0.018, 0.008), Vector3(0, line - half - rim, back + end * long / 2), steel)
-				for side: float in [-1, 1]:
-					add.call(Vector3(0.018, half * 2, 0.008), Vector3(side * (half + rim), line, back + end * long / 2), steel)
-			add.call(Vector3(0.012, 0.004, 0.12), Vector3(0, line + half + rim + 0.002, back - 0.01), lit)
-		elif kind == "holo":
-			add.call(Vector3(0.05, 0.022, 0.1), Vector3(0, line - half - 0.012, back + 0.01), black)
-		if kind != "acog":
-			add.call(Vector3(half * 2, half * 2, 0.001), Vector3(0, line, back - long / 2 + 0.002), glass())
+		line = add_optic(add, on, kind, maxf(line, deck), deck, back, glow, level)
 	root.set_meta("sight", Vector3(0, line, back))
 	root.set_meta("optic", kind)
 
@@ -353,11 +334,70 @@ static func add_irons(add: Callable, kind: String, line: float, front: float, ba
 			notch.call(line, 0.0165, black)
 	return line
 
-static var pane: StandardMaterial3D
-static func glass() -> StandardMaterial3D:
-	if not pane:
-		pane = StandardMaterial3D.new()
-		pane.albedo_color = Color(0.45, 0.75, 0.85, 0.1)
-		pane.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		pane.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	return pane
+# What an optic is built of, with its glass (lens.gd) apart so that can glow. line: how high the gun is there, back: where you look
+# through. Returns the height of the middle.
+static func add_optic(add: Callable, on: Node3D, kind: String, line: float, deck: float, back: float, glow: Color, level: int) -> float:
+	var black := Armory.material("k", glow, 0)
+	var steel := Armory.material("d", glow, 0)
+	var lit := Armory.material("g", glow, level)
+	var tube := func(y: float, radius: float, thick: float, long: float, z: float, mat: Material) -> void: # round, or nearly
+		for k in 12:
+			var way := Vector2.from_angle(TAU * k / 12)
+			add.call(Vector3(thick, (radius + thick) * 0.537, long), Vector3(way.x * (radius + thick / 2), y + way.y * (radius + thick / 2), z), mat, TAU * k / 12)
+	var foot := func(top: float, wide: float, long: float) -> void: # clamped to the gun, with a screw on each side
+		add.call(Vector3(wide, maxf(top - deck, 0.004), long), Vector3(0, (top + deck) / 2, back), black)
+		add.call(Vector3(wide + 0.014, 0.009, long * 0.8), Vector3(0, deck + 0.005, back), steel)
+		for side: float in [-1, 1]:
+			add.call(Vector3(0.008, 0.012, 0.012), Vector3(side * (wide / 2 + 0.01), deck + 0.007, back - long * 0.2), steel)
+	var size := Vector2(0.034, 0.034)
+	var at := back
+	match kind:
+		"dot": # a short tube
+			line += 0.062
+			tube.call(line, 0.034, 0.005, 0.056, back, black)
+			tube.call(line, 0.035, 0.0075, 0.01, back - 0.026, steel)
+			tube.call(line, 0.035, 0.0075, 0.01, back + 0.026, steel)
+			add.call(Vector3(0.018, 0.026, 0.026), Vector3(0.05, line, back), black) # the battery, and what you turn to set it
+			add.call(Vector3(0.008, 0.02, 0.02), Vector3(0.062, line, back), steel)
+			add.call(Vector3(0.022, 0.012, 0.022), Vector3(0, line + 0.045, back), steel)
+			foot.call(line - 0.036, 0.036, 0.044)
+			at = back - 0.022
+		"holo": # a window under a hood, on a box of electronics
+			size = Vector2(0.046, 0.036)
+			line += 0.076
+			for side: float in [-1, 1]:
+				add.call(Vector3(0.008, 0.062, 0.062), Vector3(side * 0.05, line - 0.005, back - 0.012), black)
+				add.call(Vector3(0.008, 0.02, 0.062), Vector3(side * 0.046, line + 0.0325, back - 0.012), black, side * 0.7)
+				add.call(Vector3(0.004, 0.05, 0.03), Vector3(side * 0.0555, line - 0.008, back - 0.012), steel)
+				add.call(Vector3(0.018, 0.008, 0.006), Vector3(side * 0.02, line - 0.053, back + 0.046), steel) # buttons
+				add.call(Vector3(0.003, 0.004, 0.07), Vector3(side * 0.0485, line - 0.052, back), lit)
+			add.call(Vector3(0.084, 0.008, 0.062), Vector3(0, line + 0.0395, back - 0.012), black)
+			add.call(Vector3(0.06, 0.005, 0.044), Vector3(0, line + 0.045, back - 0.012), steel)
+			add.call(Vector3(0.096, 0.03, 0.09), Vector3(0, line - 0.051, back), black)
+			add.call(Vector3(0.07, 0.006, 0.02), Vector3(0, line - 0.038, back + 0.032), steel)
+			foot.call(line - 0.064, 0.06, 0.07)
+			at = back - 0.036
+		"acog": # a stubby scope, wider at both ends, with a rod along the top that gathers light
+			size = Vector2(0.046, 0.046)
+			line += 0.074
+			tube.call(line, 0.046, 0.009, 0.02, back + 0.034, black)
+			tube.call(line, 0.046, 0.0055, 0.012, back + 0.018, steel)
+			tube.call(line, 0.038, 0.008, 0.07, back - 0.02, black)
+			tube.call(line, 0.041, 0.009, 0.026, back - 0.062, steel)
+			tube.call(line, 0.041, 0.0105, 0.006, back - 0.076, black)
+			for way: Vector2 in [Vector2.UP, Vector2.LEFT]: # caps over the screws that set it
+				add.call(Vector3(0.024, 0.024, 0.024), Vector3(-way.x * 0.053, line - way.y * 0.053, back - 0.012), black)
+				add.call(Vector3(0.018, 0.018, 0.018), Vector3(-way.x * 0.062, line - way.y * 0.062, back - 0.012), steel)
+			add.call(Vector3(0.007, 0.005, 0.03), Vector3(0, line + 0.054, back - 0.042), lit)
+			add.call(Vector3(0.007, 0.005, 0.016), Vector3(0, line + 0.054, back + 0.012), lit)
+			foot.call(line - 0.04, 0.034, 0.07)
+			at = back + 0.036
+	var glass := MeshInstance3D.new()
+	glass.name = "lens"
+	glass.mesh = QuadMesh.new()
+	glass.mesh.size = size * 2
+	glass.material_override = Lens.look(kind, false)
+	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	glass.position = Vector3(0, line, at)
+	on.set_meta("lens", glass)
+	return line

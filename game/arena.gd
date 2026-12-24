@@ -249,7 +249,7 @@ func warm_up() -> void:
 		smoke.process_mode = PROCESS_MODE_ALWAYS
 		all.add_child(smoke)
 		smoke.emitting = true
-	for look: Material in [Vents.heat(), moonlit]:
+	for look: Material in [Vents.heat(), moonlit, Guns.Lens.look("acog", true)]:
 		all.add_child(mesh_box(Vector3.ONE, look, Vector3.LEFT))
 	var sign := Label3D.new() # flat on a wall
 	sign.text = "."

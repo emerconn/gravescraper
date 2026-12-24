@@ -855,6 +855,10 @@ func guns() -> void:
 			await frames(40)
 			var seen: Vector3 = p.camera.to_local(p.hands[0].to_global(p.hands[0].get_meta("sight")))
 			check(p.aim == 1 and Vector2(seen.x, seen.y).length() < 0.012 and seen.z < -0.05, "%s %d looks through its %s (%.4f off)" % [id, level, p.optic(), Vector2(seen.x, seen.y).length()])
+			if p.optic() != "iron":
+				var lens: MeshInstance3D = p.hands[0].find_child("lens", true, false)
+				var lit: Vector2 = lens.material_override.get_shader_parameter("aim") / tan(deg_to_rad(p.camera.fov) / 2)
+				check((Vector2(lit.x, -lit.y) - p.aim_spot()).length() < 0.001, "and what glows in its glass is where shots go")
 			Input.action_release("aim")
 			await frames(20)
 			check(p.aim == 0 and absf(p.camera.fov - p.FOV) < 0.01, "and lowers it")
