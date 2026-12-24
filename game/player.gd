@@ -522,7 +522,7 @@ func reap(s: Dictionary, cut: int) -> void:
 func cut_down(e, s: Dictionary, normal: Vector3, way: Vector3) -> void:
 	var plane := Plane(normal, blade_through(e))
 	if e.health <= 0:
-		if e.parts and e.pieces.size() < 10 and e.is_in_group("bodies"):
+		if e.rising <= 0 and e.pieces.size() < 17 and e.is_in_group("bodies"):
 			e.slice(plane, way)
 		return
 	arena.hud.hit_marker(false)
@@ -533,7 +533,7 @@ func cut_down(e, s: Dictionary, normal: Vector3, way: Vector3) -> void:
 		e.gash(plane, way)
 		return
 	health = mini(health + s.heal, max_health)
-	if e.parts:
+	if e.rising <= 0:
 		e.slice(plane, way)
 	else: # still in its grave
 		e.sever(1, way * 3 + Vector3.UP * 5)

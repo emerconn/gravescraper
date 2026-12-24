@@ -839,7 +839,7 @@ func blast(at: Vector3, reach: float, damage: int, loud := true) -> void:
 			e.kick = Vector3.ZERO
 			continue
 		e.hurt(damage)
-		if e.health <= 0 and e.parts: # blown apart
+		if e.health <= 0 and e.rising <= 0: # blown apart
 			e.blow_apart(0.6)
 		elif e.health > 0 and damage > e.max_health / 4 and randf() < 0.35: # lives, but not in one piece
 			var i := randi_range(2, 5)

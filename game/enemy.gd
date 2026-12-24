@@ -42,6 +42,7 @@ const FALL := 6.0 # this far below the floor counts as thrown off the roof
 const OVERKILL := 1.2 # this many times its full health in a quarter second blows it apart
 const WIND_UP := 0.24 # seconds a zombie draws back before it strikes
 const STRIKE := 0.7 # the whole blow
+const DEATHS := {knees = 0.75, back = 0.55, spin = 0.45, headless = 1.3} # how long each lasts before it drops
 const PULL := 0.6 # share of a crawler's stroke that the hand is on the ground
 const CLING := 0.25 # a body shot that would kill has this chance to take the legs instead
 const LOST := 20.0 # seconds without seeing the player before it tries another grave
@@ -91,6 +92,9 @@ var skin: StandardMaterial3D
 var look := randi() % Bodies.LOOKS
 var strike := 9.0 # seconds since it began a blow
 var blow := 0 # with the left hand, the right, or both
+var dying := 0.0 # seconds left of its last moments, before it goes limp
+var death := "knees"
+var spun: float = [-1.0, 1.0].pick_random()
 var jolt := Vector3.ZERO # twists the spine when shot
 var lame: int = [-1, -1, 0, 1].pick_random() # a leg that drags
 var hunch := randf_range(0.05, 0.4)
@@ -382,6 +386,9 @@ func _physics_process(delta: float) -> void:
 	if parts:
 		tumble(delta)
 		return
+	if dying > 0:
+		last_moments(delta)
+		return
 	if getting_up > 0:
 		getting_up -= delta
 		return
@@ -549,6 +556,9 @@ func hurt(amount: int, head := false) -> void:
 		die()
 		if head and kind != "boss":
 			ruin_head(float(recent) / max_health)
+			if dying > 0 and pieces[1].has("gone"): # the rest hasn't noticed yet
+				death = "headless"
+				dying = DEATHS.headless
 		blow_up.call_deferred() # once every pellet has landed
 	elif cold < 1:
 		skin.emission_energy_multiplier = 0.5
@@ -567,12 +577,71 @@ func die() -> void:
 		var sink := create_tween()
 		sink.tween_property(self, "position:y", position.y - DEPTH, 0.6)
 		sink.tween_callback(queue_free)
+	elif not kick and not parts and not crawling and not shattered and getting_up <= 0 and randf() < 0.75:
+		death = ["knees", "knees", "back", "spin"].pick_random()
+		dying = DEATHS[death]
 	else:
 		limp(not shattered)
 		if not kick:
 			kick = (position - arena.player.position).normalized() * 3.5 + Vector3.UP * 1.5
 		shove(kick)
 	arena.enemy_died(self)
+
+# Dead on its feet.
+func last_moments(delta: float) -> void:
+	dying -= delta
+	var t: float = 1 - maxf(dying, 0) / DEATHS[death]
+	var off: Vector3 = position - arena.player.position
+	off.y = 0
+	off = off.normalized()
+	velocity = Vector3(0, velocity.y - 18 * delta, 0)
+	jolt = jolt.lerp(Vector3.ZERO, 0.08)
+	drip_time -= delta
+	if drip_time <= 0:
+		drip_time = 0.1
+		arena.drip(position + Vector3(randfn(0, 0.15), 0.3, randfn(0, 0.15)), 0.4)
+	match death:
+		"knees":
+			var down := smoothstep(0.05, 0.5, t)
+			var bend := 1.65 * down
+			var pelvis: Node3D = pieces[HIPS].node
+			pelvis.position = pelvis.position.lerp(Vector3(0, 0.05 + THIGH + SHIN * maxf(cos(bend), 0.12), 0), 0.5)
+			turn(HIPS, -0.15 * down, 0, 0.05)
+			turn(0, jolt.x - 0.2 - 0.75 * smoothstep(0.6, 1, t), jolt.y, jolt.z + 0.1)
+			turn(1, 0.35 - 1.0 * smoothstep(0.4, 0.9, t), 0, tilt)
+			for k in 2:
+				turn(2 + k * 2, 0.12, 0, (k * 2 - 1) * 0.12)
+				turn(7 + k * 2, -bend, 0, 0, 0.5)
+				turn(3 + k * 2, 0.15 + (0.9 if carry == k else 0.0) * (1 - t), 0, (k * 2 - 1) * 0.15, 0.15)
+				turn(8 + k * 2, 0.3 + (1.3 if carry == k else 0.0) * (1 - t), 0, 0, 0.15) # clutches its chest
+		"back": # stumbles away from the shot
+			velocity += off * 2.6 * (1 - t * 0.6)
+			stride -= delta * 11
+			walk()
+			turn(0, 0.45 + jolt.x, jolt.y, jolt.z, 0.3)
+			for k in 2:
+				turn(3 + k * 2, 1.9 - k * 0.4, 0, (k * 2 - 1) * 0.7, 0.25)
+				turn(8 + k * 2, 0.5, 0, 0, 0.25)
+		"spin":
+			rotation.y += spun * 9 * delta * (1 - t * 0.5)
+			velocity += off * 1.2
+			stride += delta * 7
+			walk()
+			turn(0, -0.3, spun * 0.6, spun * 0.35, 0.3)
+			for k in 2:
+				turn(3 + k * 2, 0.5, 0, (k * 2 - 1) * 1.1, 0.25)
+		"headless": # a few more steps, grabbing at nothing
+			velocity -= basis.z * 1.5 * (1 - t)
+			stride += delta * 6
+			walk()
+			for k in 2:
+				turn(3 + k * 2, 1.6 + sin(stride * 1.7 + k * 2) * 0.6, 0, (k * 2 - 1) * 0.3, 0.2)
+			if randf() < 0.3:
+				arena.drip(position + Vector3(randfn(0, 0.4), 1, randfn(0, 0.4)), 0.35)
+	move_and_slide()
+	if dying <= 0:
+		limp()
+		shove(velocity + (off * 1.8 if death == "back" else -basis.z * 1.4))
 
 # Where to bleed from: the chest, or just above the grave if that's still in it.
 func middle() -> Vector3:
@@ -610,6 +679,7 @@ func blow_up() -> void:
 func blow_apart(chance: float) -> void:
 	if kind == "boss":
 		return
+	limp(not shattered)
 	for i: int in [7, 8, 9, 10, 1, 2, 3, 4, 5]:
 		if randf() < (chance if i < HIPS else chance * 0.4):
 			if randf() < 0.5:
@@ -976,6 +1046,7 @@ func limp(joined := true) -> void:
 	if parts:
 		return
 	hull.disabled = true
+	dying = 0
 	getting_up = 0
 	pinned = 0
 	for piece in pieces:
