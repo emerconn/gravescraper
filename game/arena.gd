@@ -100,6 +100,11 @@ var low_brick := grid_material(Color("4a443f"), Color("26221f"), PARAPET_H)
 var dirt := matte(Color("3a2818"))
 var mud := matte(Color("261a10"))
 var planks := matte(Color("3d2a1a"))
+var moss := matte(Color("33401f"))
+var bone := matte(Color("c9bd9a"))
+var wax := matte(Color("d8cfb4"))
+var pale := grid_material(Color("6a6d66"), Color("3a3d38"))
+var slate := grid_material(Color("2e3338"), Color("16191c"))
 var blood := matte(Color("3d0808"))
 var pit := matte(Color("0a0705"))
 static var coat := painted() # for anything made of painted blocks
@@ -349,27 +354,112 @@ func box(root: Node3D, at: Vector3, size: Vector3, mat: Material, layer := WORLD
 		body.add_child(mesh_box(size, mat))
 	root.add_child(body)
 
-# A pit in a mound of dug-up earth. The floor can't really have a hole, but black among the clods looks like one.
+# A pit in a mound of dug-up earth, with whatever is left of the grave around it. No two are alike.
+# The floor can't really have a hole, but black among the clods looks like one.
 func add_grave(root: Node3D, at: Vector3) -> void:
-	root.add_child(mesh_box(Vector3(0.95, 0.05, 1.5), pit, at))
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(at)
+	rng.seed = hash([tower_seed, root.position.y, at])
+	var g := Node3D.new()
+	g.position = at
+	g.rotation.y = rng.randf() * TAU
+	root.add_child(g)
+	var wide := rng.randf_range(0.82, 1.05)
+	var long := rng.randf_range(1.3, 1.65)
+	g.add_child(mesh_box(Vector3(wide, 0.05, long), pit))
+	var heap := rng.randf_range(0.8, 1.5) # some are freshly dug, some have sunk
+	var most: float = rng.randf() * TAU # the side most of the earth was thrown to
 	for i in 22:
 		var way := TAU * i / 22
-		var size := Vector3(rng.randf_range(0.2, 0.42), rng.randf_range(0.12, 0.34), rng.randf_range(0.2, 0.42))
-		var clod := mesh_box(size.snappedf(0.06), dirt if i % 3 else mud, at + Vector3(cos(way) * rng.randf_range(0.55, 0.68), 0.05, sin(way) * rng.randf_range(0.82, 0.95)))
-		clod.rotation = Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, rng.randf_range(-0.3, 0.3))
-		root.add_child(clod)
-	for i in 3: # what's left of the lid
-		var plank := mesh_box(Vector3(0.16, 0.04, rng.randf_range(0.5, 0.9)), planks, at + Vector3([-0.75, 0.8, 0.6][i], 0.1 + i * 0.03, [0.3, -0.2, 0.7][i]))
-		plank.rotation = Vector3(rng.randf_range(-0.2, 0.2), rng.randf() * TAU, rng.randf_range(-0.3, 0.3))
-		root.add_child(plank)
-	var stones := Node3D.new()
-	stones.position = at + Vector3(0, 0, -1.0)
-	stones.rotation = Vector3(rng.randf_range(-0.12, 0.05), 0, rng.randf_range(-0.12, 0.12))
-	stones.add_child(mesh_box(Vector3(0.8, 0.9, 0.18), stone, Vector3(0, 0.45, 0)))
-	stones.add_child(mesh_box(Vector3(0.5, 0.2, 0.18), stone, Vector3(0, 1.0, 0)))
-	root.add_child(stones)
+		var more := heap * (1 + 0.6 * cos(way - most))
+		var size := Vector3(rng.randf_range(0.2, 0.42), rng.randf_range(0.12, 0.3) * more, rng.randf_range(0.2, 0.42))
+		clod(g, size, [dirt, mud, dirt, moss][rng.randi() % (4 if heap < 1.1 else 3)], Vector3(cos(way) * (wide / 2 + rng.randf_range(0.08, 0.2)), 0.05, sin(way) * (long / 2 + rng.randf_range(0.08, 0.2))), rng, 0.3)
+	for i in rng.randi_range(2, 6): # thrown further
+		clod(g, Vector3.ONE * rng.randf_range(0.08, 0.2), dirt, Vector3(rng.randf_range(-1, 1), 0.04, rng.randf_range(-1.1, 1.1)), rng, 1.0)
+	for i in rng.randi_range(0, 4): # what's left of the lid
+		clod(g, Vector3(0.16, 0.04, rng.randf_range(0.4, 0.95)), planks, Vector3([-0.75, 0.75][i % 2] + rng.randf_range(-0.1, 0.1), 0.1 + i * 0.03, rng.randf_range(-0.7, 0.7)), rng, 0.3)
+	for i in rng.randi_range(0, 3): # someone else's bones
+		clod(g, Vector3(0.05, 0.05, rng.randf_range(0.2, 0.36)), bone, Vector3(rng.randf_range(-0.9, 0.9), 0.07, rng.randf_range(-0.9, 0.9)), rng, 0.2)
+	var head := Node3D.new()
+	head.position = Vector3(rng.randf_range(-0.08, 0.08), 0, -long / 2 - 0.25)
+	head.rotation = Vector3(rng.randf_range(-0.3, 0.12), rng.randf_range(-0.2, 0.2), rng.randf_range(-0.25, 0.25))
+	g.add_child(head)
+	headstone(head, rng)
+	if rng.randf() < 0.4: # still burning
+		for i in rng.randi_range(1, 3):
+			var spot := Vector3(rng.randf_range(-0.45, 0.45), 0, -long / 2 - 0.02 + rng.randf_range(-0.05, 0.08))
+			var tall := rng.randf_range(0.1, 0.22)
+			g.add_child(mesh_box(Vector3(0.07, tall, 0.07), wax, spot + Vector3.UP * (tall / 2 + 0.05)))
+			g.add_child(mesh_box(Vector3(0.035, 0.06, 0.035), amber, spot + Vector3.UP * (tall + 0.09)))
+	merge(g)
+
+# Turns everything under a node into one mesh, because each separate thing takes time to draw.
+static func merge(root: Node3D) -> MeshInstance3D:
+	var tools := {}
+	for m: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		var at := Transform3D.IDENTITY
+		var up: Node = m
+		while up != root:
+			at = up.transform * at
+			up = up.get_parent()
+		if m.material_override not in tools:
+			tools[m.material_override] = SurfaceTool.new()
+			tools[m.material_override].begin(Mesh.PRIMITIVE_TRIANGLES)
+		tools[m.material_override].append_from(m.mesh, 0, at)
+	for child in root.get_children():
+		child.free()
+	var whole := MeshInstance3D.new()
+	whole.mesh = ArrayMesh.new()
+	for mat: Material in tools:
+		tools[mat].commit(whole.mesh)
+		whole.mesh.surface_set_material(whole.mesh.get_surface_count() - 1, mat)
+	root.add_child(whole)
+	return whole
+
+func clod(on: Node3D, size: Vector3, mat: Material, at: Vector3, rng: RandomNumberGenerator, tilt: float) -> void:
+	var c := mesh_box(size.snappedf(0.04).max(Vector3.ONE * 0.04), mat, at)
+	c.rotation = Vector3(rng.randf_range(-tilt, tilt), rng.randf() * TAU, rng.randf_range(-tilt, tilt))
+	on.add_child(c)
+
+func headstone(on: Node3D, rng: RandomNumberGenerator) -> void:
+	var rock: Material = [stone, pale, slate][rng.randi() % 3]
+	var add := func(size: Vector3, at: Vector3, mat: Material = rock) -> MeshInstance3D:
+		var m := mesh_box(size, mat, at)
+		on.add_child(m)
+		return m
+	match rng.randi() % 7:
+		0: # rounded
+			add.call(Vector3(0.8, 0.75, 0.18), Vector3(0, 0.37, 0))
+			add.call(Vector3(0.6, 0.16, 0.18), Vector3(0, 0.83, 0))
+			add.call(Vector3(0.34, 0.1, 0.18), Vector3(0, 0.96, 0))
+			add.call(Vector3(0.4, 0.04, 0.02), Vector3(0, 0.62, 0.095), pit)
+			add.call(Vector3(0.28, 0.04, 0.02), Vector3(0, 0.5, 0.095), pit)
+		1: # a stone cross
+			add.call(Vector3(0.2, 1.25, 0.18), Vector3(0, 0.62, 0))
+			add.call(Vector3(0.72, 0.2, 0.16), Vector3(0, 0.88, 0))
+			add.call(Vector3(0.5, 0.14, 0.34), Vector3(0, 0.07, 0))
+		2: # two planks nailed together
+			add.call(Vector3(0.12, 1.05, 0.06), Vector3(0, 0.52, 0), planks)
+			add.call(Vector3(0.6, 0.12, 0.05), Vector3(0, 0.78, 0.05), planks).rotation.z = rng.randf_range(-0.3, 0.3)
+		3: # snapped off, with the rest lying in front
+			add.call(Vector3(0.74, 0.34, 0.18), Vector3(0, 0.17, 0))
+			add.call(Vector3(0.3, 0.2, 0.18), Vector3(-0.2, 0.42, 0))
+			var top: MeshInstance3D = add.call(Vector3(0.66, 0.4, 0.16), Vector3(0.62, 0.1, 0.25))
+			top.rotation = Vector3(1.4, rng.randf_range(-0.6, 0.6), 0.1)
+		4: # an obelisk
+			add.call(Vector3(0.56, 0.2, 0.56), Vector3(0, 0.1, 0))
+			add.call(Vector3(0.36, 0.8, 0.36), Vector3(0, 0.6, 0))
+			add.call(Vector3(0.26, 0.4, 0.26), Vector3(0, 1.2, 0))
+			add.call(Vector3(0.14, 0.14, 0.14), Vector3(0, 1.45, 0))
+		5: # a slab with a skull on it
+			add.call(Vector3(0.95, 0.5, 0.22), Vector3(0, 0.25, 0))
+			add.call(Vector3(1.05, 0.1, 0.3), Vector3(0, 0.55, 0))
+			add.call(Vector3(0.2, 0.17, 0.2), Vector3(0.1, 0.69, 0), bone)
+			add.call(Vector3(0.05, 0.05, 0.02), Vector3(0.055, 0.7, 0.105), pit)
+			add.call(Vector3(0.05, 0.05, 0.02), Vector3(0.145, 0.7, 0.105), pit)
+		6: # nothing but a shovel left standing
+			add.call(Vector3(0.05, 1.1, 0.05), Vector3(0.3, 0.6, 0.2), planks).rotation.z = 0.15
+			add.call(Vector3(0.2, 0.05, 0.05), Vector3(0.215, 1.15, 0.2), planks).rotation.z = 0.15
+			add.call(Vector3(0.22, 0.3, 0.03), Vector3(0.39, 0.1, 0.2), slate).rotation.z = 0.15
 
 # Earth thrown up by something underneath.
 func dig(at: Vector3, power: float) -> void:
