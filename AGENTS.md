@@ -45,6 +45,7 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 | File | What it does |
 |---|---|
 | `game/arena.gd` | Main script: builds floors and stairs, runs waves, pausing, effects. Root of `arena.tscn`. |
+| `game/bits.gd` | Blood, sparks, earth, fire and smoke: every burst in one mesh, moved by a shader. |
 | `game/city.gd` | Everything outside: skyscrapers, streets, sky, weather. Shaders do nearly all of it. |
 | `game/floors.gd` | Generates each floor's map from tower seed + floor number. Themes, plans and sizes live here. |
 | `game/dressing.gd` | Makes each theme look like somewhere: walls, crates, clutter, landmarks. |
@@ -113,7 +114,7 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 ## Traps
 
 - **A script error that the debug engine only prints can crash the web build**, which freezes with no message. The usual one is using something already freed. To see the error, run the same code in the debug engine: `docker run --rm -v "$PWD":/game godot-arm --max-fps 120`.
-- **Particles** start with the settings they have when `emitting` is set. After changing what `burst` returns, call `restart()`.
+- **Bursts** (`burst`, `spray`) are all drawn in one go by `bits.gd`, and only fly by their own rules: they don't touch anything. Change what `burst` returns right away, because it's thrown at the end of the frame. Never give a hit its own particle node, there are dozens at once.
 - **Body parts** can come off at any time: in the air, half out of a grave, or on a boss. Anything that touches `pieces`, `parts` or `limbs` has to cope with missing ones. A zombie must die, fall or crawl when it loses what it stands on or lives by.
 - **Quitting while other threads work** hangs the engine. The tests wait for the sounds first. To check that scripts parse, use `--check-only --script game/arena.gd`, never `--quit-after`.
 - **Browsers don't give the mouse back on Esc**, only on a click or another key. See `_unhandled_input` in `arena.gd`.

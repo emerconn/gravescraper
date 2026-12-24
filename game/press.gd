@@ -126,11 +126,10 @@ func strike(above: bool) -> void:
 	lamp.light_energy = 7
 	var spot := global_transform * BED
 	for k in 1 if above else 2:
-		var p: CPUParticles3D = arena.burst(spot + (Vector3.UP * 0.15 if above else global_basis.x * (k * 2 - 1.0) * LONG / 2), Color("ffb040"), 22, 0.03)
+		var p = arena.burst(spot + (Vector3.UP * 0.15 if above else global_basis.x * (k * 2 - 1.0) * LONG / 2), Color("ffb040"), 22, 0.03)
 		p.direction = global_basis.z + Vector3.UP * 0.5
 		p.spread = 60
-		p.initial_velocity_max = 5
-		p.restart()
+		p.fastest = 5
 	arena.play("thud", spot, 0.55 if above else 0.7, 6)
 	arena.play("clack", spot, randf_range(0.5, 0.62) if above else randf_range(0.7, 0.85), 5)
 	arena.player.shake = maxf(arena.player.shake, 0.5 * closeness())

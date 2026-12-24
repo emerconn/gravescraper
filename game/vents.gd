@@ -26,9 +26,9 @@ void vertex() {
 void fragment() {
 	vec2 edge = smoothstep(vec2(0.0), vec2(0.3, 0.12), UV) * smoothstep(vec2(0.0), vec2(0.3, 0.5), 1.0 - UV);
 	float much = edge.x * edge.y;
-	float a = sin(UV.y * 34.0 + TIME * 7.0 + seed) + sin(UV.y * 19.0 + UV.x * 9.0 + TIME * 4.6);
-	float b = sin(UV.x * 25.0 + TIME * 5.3 + seed) + sin(UV.y * 27.0 + TIME * 6.1);
-	ALBEDO = texture(screen, SCREEN_UV + vec2(a, b) * 0.0032 * much).rgb + vec3(0.05, 0.015, 0.0) * much;
+	float a = sin(UV.y * 18.0 + TIME * 7.0 + seed) + sin(UV.y * 10.0 + UV.x * 9.0 + TIME * 4.6);
+	float b = sin(UV.x * 25.0 + TIME * 5.3 + seed) + sin(UV.y * 14.0 + TIME * 6.1);
+	ALBEDO = texture(screen, SCREEN_UV + vec2(a, b) * 0.0015 * much).rgb + vec3(0.05, 0.015, 0.0) * much;
 	ALPHA = smoothstep(0.0, 0.25, much);
 }
 """
@@ -58,8 +58,8 @@ func _ready() -> void:
 		add_child(s)
 		var h := MeshInstance3D.new()
 		h.mesh = QuadMesh.new()
-		h.mesh.size = Vector2(1.7, 2.1)
-		h.mesh.center_offset = Vector3(0, 1.05, 0)
+		h.mesh.size = Vector2(1.6, 1.05)
+		h.mesh.center_offset = Vector3(0, 0.52, 0)
 		h.material_override = heat()
 		h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		h.extra_cull_margin = 2

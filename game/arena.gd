@@ -16,6 +16,7 @@ const Bodies := preload("res://game/bodies.gd")
 const Orb := preload("res://game/orb.gd")
 const Hurler := preload("res://game/hurler.gd")
 const Leech := preload("res://game/leech.gd")
+const Bits := preload("res://game/bits.gd")
 const Rites := preload("res://game/rites.gd")
 const Vents := preload("res://game/vents.gd")
 
@@ -143,7 +144,7 @@ var splat_count := 0
 var playing := false # not paused
 var had_mouse := false
 var paused_at := 0
-var shrink := Curve.new() # for things that burn away
+var bits := Bits.new() # blood, sparks and the like
 var need_mouse := true # the test turns this off
 
 func _ready() -> void:
@@ -160,9 +161,7 @@ func _ready() -> void:
 		grounds[theme.name] = grid_material(Color(theme.ground), Color(theme.line))
 	city.setup(self, moon_way)
 	add_child(city)
-	shrink.add_point(Vector2(0, 1))
-	shrink.add_point(Vector2(0.55, 0.8))
-	shrink.add_point(Vector2(1, 0))
+	game.add_child(bits)
 	build_splats()
 	Sfx.start()
 	game.add_child(ambience)
@@ -190,6 +189,11 @@ func from_address(key: String) -> String:
 	if not OS.has_feature("web"):
 		return ""
 	return str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('%s') || ''" % key, true))
+
+func _exit_tree() -> void:
+	for gun: Node3D in Guns.built.values(): # they're in no scene, so nothing else would
+		gun.free()
+	Guns.built.clear()
 
 func fit_view() -> void:
 	get_window().scaling_3d_scale = minf(1, MAX_LINES / get_window().size.y)
@@ -243,8 +247,7 @@ func warm_up() -> void:
 		c.process_mode = PROCESS_MODE_DISABLED
 		all.add_child(c)
 		c.remove_from_group("shops")
-	for size: float in [0.045, 0.07]:
-		burst(player.camera.global_position - player.camera.global_basis.z * 2, Color("6a0808"), 1, size).process_mode = PROCESS_MODE_ALWAYS
+	burst(player.camera.global_position - player.camera.global_basis.z * 2, Color("6a0808"), 1)
 	splat(player.position + Vector3.FORWARD * 3, Vector3.UP, 0.02)
 	var letters := hud.letters()
 	hud.add_child(letters)
@@ -724,11 +727,10 @@ func dig(at: Vector3, power: float) -> void:
 		var p := burst(at, Color("2f2015"), int(power * (10 if big else 26)), 0.11 if big else 0.056)
 		p.direction = Vector3.UP
 		p.spread = 48
-		p.initial_velocity_min = 1.5
-		p.initial_velocity_max = 2.5 + power * 2.5
-		p.scale_amount_min = 0.4
-		p.lifetime = 0.9
-		p.restart()
+		p.slowest = 1.5
+		p.fastest = 2.5 + power * 2.5
+		p.smallest = 0.4
+		p.life = 0.9
 	play("dig", at, randf_range(0.85, 1.1))
 
 
@@ -1488,11 +1490,10 @@ func spray(at: Vector3, dir: Vector3, power: float) -> void:
 		var p := burst(at, BLOOD, int(clampf(power * (9 if big else 22), 4, 70)), 0.1 if big else 0.055)
 		p.direction = dir
 		p.spread = 38
-		p.initial_velocity_min = 1.5
-		p.initial_velocity_max = 5 + power * 3
-		p.lifetime = 0.9
-		p.scale_amount_min = 0.4
-		p.restart() # it had already started, with the usual settings
+		p.slowest = 1.5
+		p.fastest = 5 + power * 3
+		p.life = 0.9
+		p.smallest = 0.4
 	for i in int(clampf(power * 5, 2, 12)):
 		var way := (dir + Vector3(randfn(0, 0.3), randfn(-0.1, 0.25), randfn(0, 0.3))).normalized()
 		var reach := randf_range(1, 2.5 + power * 1.5)
@@ -1516,23 +1517,19 @@ func knock_about(what: RigidBody3D, at: Vector3, dir: Vector3, force: float) -> 
 
 # Blood pumping out where a part came off.
 func bleed(on: Node3D, at: Vector3, dir: Vector3, time: float) -> void:
-	var p := CPUParticles3D.new()
-	p.mesh = box_mesh(Vector3.ONE * 0.06)
-	p.material_override = matte(BLOOD)
-	p.amount = 36
-	p.lifetime = 0.6
-	p.direction = dir
-	p.spread = 14
-	p.initial_velocity_min = 2.5
-	p.initial_velocity_max = 4.5
-	p.scale_amount_min = 0.5
-	p.position = at
-	on.add_child(p)
-	var life := p.create_tween()
-	for i in int(time / 0.25):
-		life.tween_callback(func() -> void: drip(p.global_position + Vector3(randfn(0, 0.35), 0, randfn(0, 0.35)), 0.3)).set_delay(0.25)
-	life.tween_callback(p.set_emitting.bind(false))
-	life.tween_callback(p.queue_free).set_delay(0.7)
+	var life := on.create_tween()
+	for i in int(time / 0.08):
+		life.tween_callback(func() -> void:
+			var from := on.global_transform * at
+			if on.is_visible_in_tree():
+				var b := burst(from, BLOOD, 5, 0.06)
+				b.direction = on.global_basis * dir
+				b.spread = 14
+				b.slowest = 2.5
+				b.fastest = 4.5
+				b.smallest = 0.5
+			if i % 3 == 2:
+				drip(from + Vector3(randfn(0, 0.35), 0, randfn(0, 0.35)), 0.3)).set_delay(0.08)
 
 # Fireball, flash, sparks, smoke, a scorch mark and a shake.
 func explode(at: Vector3, reach: float) -> void:
@@ -1542,33 +1539,29 @@ func explode(at: Vector3, reach: float) -> void:
 		get_tree().create_timer(0.05, false).timeout.connect(play.bind("blast", at))
 	var big := clampf(reach / 3, 0.6, 1.8)
 	var fire := burst(at, Color("ff4a08"), 34, 0.62 * big)
-	fire.material_override = glow(Color("ff4a08"), 2.2)
-	fire.lifetime = 0.55
-	fire.initial_velocity_min = 0.8 * reach
-	fire.initial_velocity_max = 2.6 * reach
-	fire.damping_min = 3 * reach
-	fire.damping_max = 4 * reach
+	fire.shine = 2.2
+	fire.life = 0.55
+	fire.slowest = 0.8 * reach
+	fire.fastest = 2.6 * reach
+	fire.damping = 3.5 * reach
 	var core := burst(at, Color("ffc040"), 10, 0.8 * big)
-	core.material_override = glow(Color("ffc040"), 4)
-	core.lifetime = 0.26
-	core.initial_velocity_max = 4
+	core.shine = 4
+	core.life = 0.26
+	core.fastest = 4
 	var smoke := burst(at, Color("35312e"), 22, 0.6 * big)
-	smoke.lifetime = 2.0
+	smoke.life = 2.0
 	smoke.direction = Vector3.UP
 	smoke.spread = 70
-	smoke.initial_velocity_min = 0.4 * reach
-	smoke.initial_velocity_max = 1.4 * reach
-	smoke.damping_min = 1.5
-	smoke.damping_max = 3
-	for p: CPUParticles3D in [fire, core, smoke]:
-		p.gravity = Vector3.UP * (1.5 if p == smoke else 0.0)
-		p.scale_amount_min = 0.5
-		p.scale_amount_curve = shrink
+	smoke.slowest = 0.4 * reach
+	smoke.fastest = 1.4 * reach
+	smoke.damping = 2.2
+	for p: Bits.Burst in [fire, core, smoke]:
+		p.gravity = 1.5 if p == smoke else 0.0
+		p.smallest = 0.5
+		p.shrinks = true
 	var sparks := burst(at, Color("ffc060"), 45)
-	sparks.initial_velocity_min = 4 * big
-	sparks.initial_velocity_max = 13 * big
-	for p: CPUParticles3D in [fire, core, smoke, sparks]:
-		p.restart() # they had already started, with the usual settings
+	sparks.slowest = 4 * big
+	sparks.fastest = 13 * big
 	if get_tree().get_node_count_in_group("flashes") < 4: # lights cost a lot
 		var light := OmniLight3D.new()
 		light.position = at + Vector3.UP * 0.4
@@ -1586,22 +1579,15 @@ func explode(at: Vector3, reach: float) -> void:
 			splat(ground.position + Vector3(randfn(0, 0.25), 0, randfn(0, 0.25)) * big, ground.normal, 0.9 * big, Color("0b0a09"))
 	player.shake = maxf(player.shake, big * clampf(1.3 - at.distance_to(player.position) / 14, 0, 1))
 
-func burst(at: Vector3, color: Color, amount: int, size := 0.045) -> CPUParticles3D:
-	var p := CPUParticles3D.new()
-	p.mesh = box_mesh(Vector3.ONE * size)
-	p.material_override = glow(color) if size < 0.05 else matte(color)
-	p.amount = amount
-	p.one_shot = true
-	p.explosiveness = 1.0
-	p.lifetime = 0.6
-	p.spread = 180
-	p.initial_velocity_min = 2
-	p.initial_velocity_max = 6
-	p.position = at
-	game.add_child(p)
-	p.finished.connect(p.queue_free)
-	p.emitting = true
-	return p
+func burst(at: Vector3, color: Color, amount: int, size := 0.045) -> Bits.Burst:
+	var b := Bits.Burst.new()
+	b.at = at
+	b.color = color
+	b.amount = amount
+	b.size = size
+	b.shine = 2.0 if size < 0.05 else 0.0
+	bits.waiting.append(b)
+	return b
 
 # Give it a muzzle and its near end stays there while you move.
 func tracer(from: Vector3, to: Vector3, color := Color("ffe08a"), width := 0.02, time := 0.05, muzzle: Node3D = null, shortest := 0.5) -> void:
