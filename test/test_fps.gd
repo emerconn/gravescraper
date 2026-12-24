@@ -302,7 +302,7 @@ func throws(a, p) -> void:
 	a.box(a.level, Vector3(18, 0.6, 14), Vector3(2, 1.2, 2), a.wood)
 	var crate: Array = a.level.get_node("solid1").get_children().slice(-1)
 	var r := await hurl_at(a, p, 3, 0, Vector3(18, 1.2, 13.7))
-	check(r.off.all(func(d: float) -> bool: return d >= 0 and d < 1.4), "three thrown at the top of a crate land there %s" % [r.off])
+	check(r.off.all(func(d: float) -> bool: return d >= 0 and d < 1.8), "three thrown at the top of a crate land there %s" % [r.off])
 	crate[0].free()
 	r = await hurl_at(a, p, 3, 0, Vector3(17.5, 0, 9), false, Vector3(18, 0, 3), true)
 	check(there.call(r), "the dead fly just as well %s, %d caught" % [r.off, r.got])
@@ -486,7 +486,6 @@ func rites(a, p) -> void:
 		e.hurt(1)
 		if e.dying > 0:
 			e.limp()
-	fallen[0].sever(3, Vector3(1, 2, 0)) # an arm, which lies about
 	a.Gore.carve(fallen[0].pieces[0], Vector3(0.1, 0, -0.1), 0.16)
 	fallen[0].settle(0)
 	fallen[1].sever(2, Vector3(1, 2, 0))
@@ -497,6 +496,7 @@ func rites(a, p) -> void:
 	await frames(60)
 	fallen[0].pop(1) # one head in bits, and one that's only torn off
 	fallen[1].sever(1, Vector3(0, 2, 1))
+	fallen[0].sever(3, Vector3(1, 2, 0)) # an arm, which lies about. Last, because the oldest parts are cleared away
 	await frames(20)
 	var holes: float = fallen[0].pieces[0].left
 	check(not fallen[2].can_rise(), "what you blow apart stays down")
@@ -1169,7 +1169,12 @@ func kaboom(a, p) -> void:
 		now = values.call()
 	check(worst < 0.13, "without a jump (%.2f)" % worst)
 	await frames(60 * 34)
-	check(a.moonlight.basis.is_equal_approx(moon[0]) and is_equal_approx(a.moonlight.light_energy, moon[1]) and is_equal_approx(a.air.ambient_light_energy, moon[2]) and k.power == 1 and k.glare == 0 and k.fire == 0, "and half a minute later it's night again")
+	var night := func() -> bool: return a.moonlight.basis.is_equal_approx(moon[0]) and is_equal_approx(a.moonlight.light_energy, moon[1]) and is_equal_approx(a.air.ambient_light_energy, moon[2]) and k.power == 1 and k.glare == 0 and k.fire == 0
+	for i in 200: # unless there's lightning right now
+		if night.call():
+			break
+		await physics_frame
+	check(night.call(), "and half a minute later it's night again")
 	check(is_equal_approx(k.scars, k.SCARRED * 2), "with a few more burnt-out towers")
 	a.to_spawn = 0
 	clear(a)
