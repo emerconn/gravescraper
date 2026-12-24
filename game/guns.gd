@@ -14,7 +14,7 @@ const Armory := preload("res://game/armory.gd")
 const MAX_LEVEL := 2
 # What you look through once a gun is Pack-a-Punched. fov: how far it zooms. eye: how close you hold it.
 const OPTICS := {smg = "holo", rifle = "acog", revolver = "acog", nail_gun = "dot", tesla = "holo", freeze = "dot"}
-const SIGHTS := {iron = {fov = 60.0, eye = 0.3}, dot = {fov = 54.0, eye = 0.2}, holo = {fov = 52.0, eye = 0.19}, acog = {fov = 27.0, eye = 0.105}}
+const SIGHTS := {iron = {fov = 68.0, eye = 0.3}, dot = {fov = 66.0, eye = 0.24}, holo = {fov = 65.0, eye = 0.23}, acog = {fov = 54.0, eye = 0.19}} # little, so you still see what comes from the sides
 # Before that, irons that suit the gun (add_irons). The rest have a post and a notch.
 const IRONS := {sawed_off = "bead", smg = "hood", revolver = "ramp", rifle = "ring", nail_gun = "frame", minigun = "web", tesla = "loop", gravity = "claws", freeze = "fangs"}
 const LEVEL_COLORS := ["", "c04dff", "ff4d2e"]

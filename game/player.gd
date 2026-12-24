@@ -467,6 +467,15 @@ func reload_event(e: Array, id: String) -> void:
 			kick.speed += Vector3(1.1, randf_range(-0.3, 0.3), randf_range(-0.6, 0.6))
 			shove.speed.y += 0.45
 			body.speed.y += 0.1
+		"strike": # one magazine against the other
+			kick.speed += Vector3(1.3, 0.5, -0.8)
+			shove.speed.z -= 0.6
+		"knock": # and out it goes, end over end
+			var old: Node3D = hands[0].get_node("mag")
+			arena.toss(old.get_child(0), -basis.z * 2.7 - basis.x * 0.7 + Vector3.UP * 0.5 + velocity * 0.7)
+		"slap":
+			kick.speed += Vector3(1.7, randf_range(-0.3, 0.3), 0.5)
+			shove.speed.y += 0.6
 		"rack":
 			kick.speed += Vector3(-0.8, 0.4, randf_range(0.4, 1.0))
 			shove.speed.z += 0.5

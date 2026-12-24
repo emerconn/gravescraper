@@ -1071,6 +1071,25 @@ func guns() -> void:
 	check(flung.size() == 2 and flung.values()[0] < -1.5 and flung.values()[1] > 1.5, "a pair flings one magazine left, then one right %s" % [flung.values()])
 	await frames(3)
 	check(p.weapon().ammo == 20 and p.hands.all(func(h): return h.get_node("mag").visible and h.get_node("mag").position.distance_to(h.get_node("mag").get_meta("rest")) < 0.001 and absf(h.rotation.z) < 0.01), "and has two fresh ones in")
+	# The rifle's new magazine knocks out the old one
+	p.guns.assign([a.Guns.make("rifle")])
+	p.equip(0)
+	p.weapon().ammo = 0
+	get_nodes_in_group("gibs").map(func(g): g.free())
+	p.reload_time = p.weapon().stats.reload
+	p.reloading = p.reload_time
+	var both_there := false
+	var knocked := 0.0
+	while p.reloading > 0:
+		await physics_frame
+		var rifle: Node3D = p.hands[0]
+		both_there = both_there or rifle.get_node("mag").visible and rifle.get_node("fresh").visible
+		for g in get_nodes_in_group("gibs"):
+			knocked = maxf(knocked, -g.linear_velocity.dot(p.basis.z))
+	await frames(3)
+	check(both_there and knocked > 2, "the rifle's new magazine knocks the old one out (%.1f m/s)" % knocked)
+	check(p.hands[0].get_node("mag").visible and not p.hands[0].get_node("fresh").visible and p.weapon().ammo == 30, "and is in")
+	check(a.Guns.SIGHTS.values().all(func(s): return s.fov >= 50), "no sight takes away what's beside you")
 	p.guns.assign([a.Guns.make("pistol")])
 	p.equip(0)
 

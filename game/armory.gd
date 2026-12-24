@@ -3,6 +3,8 @@ extends RefCounted
 #
 # parts: [material, size, middle, group, turn]. Groups move on their own (slide, mag, drum ...); "" doesn't. The muzzle is towards -z.
 # pivots: what a group turns around. grip and fore: where the right and left hand hold it.
+# swap: for a gun whose new magazine is out before the old one is gone. from: in your hand. out: the old one leaves. home: the new one
+# is in. by: where you hold it.
 # reload: for each group, "gun" for the whole thing and "left" for that hand: [when 0-1, moved by, turned by] ...
 # events: [when, what, sound, pitch, louder by]: "drop" throws the old magazine away, "shells" throws out empties, "seat" and "rack" jolt
 # your hands, "" is only a sound. Every sound belongs to something you see move at that moment.
@@ -94,7 +96,8 @@ const MODELS := {
 		events = [[0.13, "", "clack", 1.35, -3], [0.23, "shells", "casing", 0.9, 3], [0.45, "", "shell_in", 1.2, -3], [0.59, "seat", "shell_in", 1.05], [0.66, "", "spin"], [0.88, "rack", "clack", 1.1, 1], [0.95, "", "click", 0.8]],
 	},
 	rifle = {
-		grip = Vector3(0, -0.115, 0.11), fore = Vector3(0, -0.05, -0.29),
+		pivots = {mag = Vector3(0, -0.05, -0.115)}, grip = Vector3(0, -0.115, 0.11), fore = Vector3(0, -0.05, -0.29),
+		swap = {from = 0.1, out = 0.335, home = 0.53, by = Vector3(0, -0.13, 0.012)},
 		parts = [
 			["d", Vector3(0.062, 0.05, 0.3), Vector3(0, 0.018, -0.02)], ["s", Vector3(0.056, 0.046, 0.255), Vector3(0, -0.028, 0.0)], ["k", Vector3(0.034, 0.012, 0.42), Vector3(0, 0.048, -0.09)],
 			["s", Vector3(0.04, 0.008, 0.012), Vector3(0, 0.057, 0.09)], ["s", Vector3(0.04, 0.008, 0.012), Vector3(0, 0.057, 0.05)], ["s", Vector3(0.04, 0.008, 0.012), Vector3(0, 0.057, 0.01)], ["s", Vector3(0.04, 0.008, 0.012), Vector3(0, 0.057, -0.03)], ["s", Vector3(0.04, 0.008, 0.012), Vector3(0, 0.057, -0.07)], ["s", Vector3(0.04, 0.008, 0.012), Vector3(0, 0.057, -0.11)], ["s", Vector3(0.04, 0.008, 0.012), Vector3(0, 0.057, -0.15)], ["s", Vector3(0.04, 0.008, 0.012), Vector3(0, 0.057, -0.19)], ["s", Vector3(0.04, 0.008, 0.012), Vector3(0, 0.057, -0.23)], ["s", Vector3(0.04, 0.008, 0.012), Vector3(0, 0.057, -0.27)],
@@ -106,12 +109,13 @@ const MODELS := {
 			["d", Vector3(0.014, 0.008, 0.09), Vector3(0, -0.092, 0.04)], ["b", Vector3(0.009, 0.032, 0.009), Vector3(0, -0.065, 0.045)],
 			["w", Vector3(0.046, 0.08, 0.16), Vector3(0, -0.012, 0.22)], ["w", Vector3(0.044, 0.05, 0.12), Vector3(0, -0.055, 0.25), "", Vector3(-0.3, 0, 0)], ["k", Vector3(0.05, 0.13, 0.02), Vector3(0, -0.03, 0.31)], ["b", Vector3(0.05, 0.084, 0.012), Vector3(0, -0.012, 0.155)],
 			["s", Vector3(0.052, 0.016, 0.022), Vector3(-0.05, 0.026, -0.08), "bolt"], ["r", Vector3(0.028, 0.03, 0.05), Vector3(-0.085, 0.026, -0.076), "bolt"], ["s", Vector3(0.012, 0.022, 0.032), Vector3(-0.067, 0.026, -0.08), "bolt"], ["k", Vector3(0.0635, 0.02, 0.18), Vector3(0, 0.026, -0.03)], ["g", Vector3(0.0645, 0.007, 0.1), Vector3(0, 0.003, -0.02)]],
-		reload = { # knocks the old one flying with the new one, then hauls back the handle
-			gun = [[0, Vector3.ZERO, Vector3.ZERO], [0.12, Vector3(-0.05, 0.03, 0.04), Vector3(0.25, 0.3, -0.45)], [0.27, Vector3(-0.06, 0.02, 0.04), Vector3(0.2, 0.35, -0.55)], [0.32, Vector3(-0.03, 0.04, 0.03), Vector3(0.3, 0.2, -0.35)], [0.45, Vector3(-0.05, 0.02, 0.04), Vector3(0.25, 0.3, -0.5)], [0.53, Vector3(-0.05, 0.07, 0.03), Vector3(0.38, 0.3, -0.45)], [0.7, Vector3(-0.02, 0.0, 0.04), Vector3(0.15, 0.28, -0.45)], [0.78, Vector3(-0.02, 0.01, 0.09), Vector3(0.12, 0.22, -0.5)], [0.83, Vector3(-0.02, 0.03, -0.01), Vector3(-0.02, 0.15, -0.35)], [1, Vector3.ZERO, Vector3.ZERO]],
-			mag = [[0, Vector3.ZERO, Vector3.ZERO], [0.28, Vector3.ZERO, Vector3.ZERO], [0.29, Vector3(-0.05, -0.4, -0.1), Vector3.ZERO], [0.38, Vector3(-0.03, -0.2, -0.06), Vector3(-0.4, 0, 0)], [0.46, Vector3(0, -0.03, -0.03), Vector3(-0.3, 0, 0)], [0.52, Vector3.ZERO, Vector3.ZERO]],
-			left = [[0, Vector3.ZERO, Vector3.ZERO], [0.14, Vector3(-0.12, -0.5, 0.2), Vector3.ZERO], [0.22, Vector3(-0.04, -0.3, 0.05), Vector3(0.2, 0, 0)], [0.29, Vector3(0.0, -0.13, 0.2), Vector3(0.2, 0, 0)], [0.38, Vector3(-0.03, -0.32, 0.14), Vector3(0.2, 0, 0)], [0.52, Vector3(0, -0.14, 0.2), Vector3(0.2, 0, 0)], [0.58, Vector3(0, -0.15, 0.2), Vector3(0.2, 0, 0)], [0.67, Vector3(-0.105, 0.02, 0.2), Vector3(0, 0, 0.3)], [0.7, Vector3(-0.092, 0.054, 0.21), Vector3(0, 0, 0.3)], [0.78, Vector3(-0.092, 0.054, 0.325), Vector3(0, 0, 0.3)], [0.84, Vector3(-0.15, -0.02, 0.31), Vector3(0, 0, 0.2)], [1, Vector3.ZERO, Vector3.ZERO]],
-			bolt = [[0, Vector3.ZERO, Vector3.ZERO], [0.7, Vector3.ZERO, Vector3.ZERO], [0.78, Vector3(0, 0, 0.115), Vector3.ZERO], [0.805, Vector3.ZERO, Vector3.ZERO]]},
-		events = [[0.285, "drop", "mag_out", 0.85, 1], [0.52, "seat", "mag_in", 0.85, 1], [0.76, "rack", "rack", 0.85, 1]],
+		reload = { # like an AK: the new magazine knocks the catch forward, the old one flies out, the new one hooks in at the front, rocks home and gets a slap
+			gun = [[0, Vector3.ZERO, Vector3.ZERO], [0.13, Vector3(-0.07, 0.07, 0.03), Vector3(0.38, 0.5, -0.62)], [0.27, Vector3(-0.07, 0.07, 0.05), Vector3(0.34, 0.55, -0.7)], [0.31, Vector3(-0.07, 0.085, -0.01), Vector3(0.46, 0.45, -0.6)], [0.42, Vector3(-0.07, 0.07, 0.03), Vector3(0.36, 0.52, -0.68)], [0.53, Vector3(-0.07, 0.09, 0.04), Vector3(0.46, 0.5, -0.62)], [0.59, Vector3(-0.07, 0.06, 0.03), Vector3(0.36, 0.5, -0.64)], [0.63, Vector3(-0.07, 0.11, 0.02), Vector3(0.46, 0.47, -0.58)], [0.74, Vector3(-0.03, 0.02, 0.04), Vector3(0.15, 0.28, -0.45)], [0.82, Vector3(-0.02, 0.01, 0.09), Vector3(0.12, 0.22, -0.5)], [0.86, Vector3(-0.02, 0.03, -0.01), Vector3(-0.02, 0.15, -0.35)], [1, Vector3.ZERO, Vector3.ZERO]],
+			mag = [[0, Vector3.ZERO, Vector3.ZERO], [0.3, Vector3.ZERO, Vector3.ZERO], [0.335, Vector3(0, -0.02, -0.03), Vector3(0.6, 0, 0)], [0.36, Vector3.ZERO, Vector3.ZERO]],
+			fresh = [[0.1, Vector3(-0.12, -0.5, 0.25), Vector3(0.3, 0, 0.3)], [0.24, Vector3(-0.01, -0.1, 0.21), Vector3(-0.12, 0, 0.05)], [0.27, Vector3(-0.01, -0.095, 0.22), Vector3(-0.15, 0, 0.05)], [0.302, Vector3(0, -0.075, 0.08), Vector3(0.05, 0, 0)], [0.335, Vector3(0, -0.08, 0.03), Vector3(0.15, 0, 0)], [0.41, Vector3(0, -0.12, -0.035), Vector3(0.6, 0, 0)], [0.47, Vector3(0, -0.008, -0.006), Vector3(0.6, 0, 0)], [0.53, Vector3.ZERO, Vector3.ZERO]],
+			left = [[0, Vector3.ZERO, Vector3.ZERO], [0.1, Vector3(-0.12, -0.64, 0.45), Vector3.ZERO], [0.53, Vector3(0, -0.13, 0.187), Vector3.ZERO], [0.585, Vector3(-0.01, -0.27, 0.2), Vector3(0.3, 0, 0)], [0.62, Vector3(0, -0.145, 0.187), Vector3(0.1, 0, 0)], [0.65, Vector3(0, -0.16, 0.19), Vector3(0.1, 0, 0)], [0.71, Vector3(-0.105, 0.02, 0.2), Vector3(0, 0, 0.3)], [0.74, Vector3(-0.092, 0.054, 0.21), Vector3(0, 0, 0.3)], [0.82, Vector3(-0.092, 0.054, 0.325), Vector3(0, 0, 0.3)], [0.87, Vector3(-0.15, -0.02, 0.31), Vector3(0, 0, 0.2)], [1, Vector3.ZERO, Vector3.ZERO]],
+			bolt = [[0, Vector3.ZERO, Vector3.ZERO], [0.74, Vector3.ZERO, Vector3.ZERO], [0.82, Vector3(0, 0, 0.115), Vector3.ZERO], [0.845, Vector3.ZERO, Vector3.ZERO]]},
+		events = [[0.302, "strike", "clack", 1.0, 2], [0.334, "knock", "mag_out", 0.85, 1], [0.53, "seat", "mag_in", 0.85, 1], [0.62, "slap", "mag_in", 1.25], [0.8, "rack", "rack", 0.85, 1]],
 	},
 	nail_gun = {
 		pivots = {drum = Vector3(0, -0.105, -0.15)}, grip = Vector3(0, -0.11, 0.1), fore = Vector3(0, -0.03, -0.32),
@@ -272,6 +276,11 @@ static func model(id: String, glow: Color, level: int, hands := true) -> Node3D:
 	for g in root.get_children():
 		Arena.merge(g).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		g.set_meta("rest", g.position)
+	if hands and look.has("swap"): # the new magazine, in your hand
+		var fresh: Node3D = groups.mag.duplicate()
+		fresh.name = "fresh"
+		fresh.hide()
+		root.add_child(fresh)
 	return root
 
 # Hands are plain blocks. Separate fingers only looked like a U.
@@ -319,6 +328,13 @@ static func pose(gun: Node3D, id: String, t: float) -> Array:
 		var by: Array = along(tracks[String(g.name)], t) if t >= 0 and String(g.name) in tracks else [Vector3.ZERO, Vector3.ZERO]
 		g.position = g.get_meta("rest") + by[0]
 		g.rotation = by[1]
+	if "swap" in MODELS[id] and gun.has_node("fresh"):
+		var swap: Dictionary = MODELS[id].swap
+		var fresh: Node3D = gun.get_node("fresh")
+		fresh.visible = t > swap.from and t < swap.home
+		gun.get_node("mag").visible = t < swap.out or t >= swap.home
+		if fresh.visible: # the hand goes wherever the magazine does
+			gun.get_node("left").transform = fresh.transform * Transform3D(Basis.IDENTITY, swap.by)
 	return along(tracks.gun, t) if t >= 0 and "gun" in tracks else [Vector3.ZERO, Vector3.ZERO]
 
 # --- A pistol in each hand ---
