@@ -1517,6 +1517,167 @@ func kaboom(a, p) -> void:
 	a.city.strike = 6.0
 	a.to_spawn = 0
 	clear(a)
+	await thrown_down(a, p)
+
+# What the wave does to you: it depends on what's between it and you.
+func thrown_down(a, p) -> void:
+	var k = a.city.kaboom
+	var at := Vector3(18, 0, 14)
+	p.guns.assign([a.Guns.make("pistol")])
+	p.equip(0)
+	var wave := func(way: Vector3, what := "", far := 2.0) -> void: # it's about to get here, and this stands in its way
+		stand_at(a, p, at)
+		p.god = false
+		p.safe = 0
+		p.fall.how = ""
+		a.drop_due = false
+		if what:
+			a.box(what_stands(a), p.position + way * far + Vector3.UP * (2.0 if what == "wall" else 0.6), Vector3(3, 4 if what == "wall" else 1.2, 3), null)
+		k.since = 999.0
+		k.fire = 0
+		await frames(20)
+		a.power_up("nuke")
+		k.way = way
+		k.since = k.ARRIVES - 0.05
+		while p.fall.how == "":
+			await physics_frame
+	var north := Vector3.FORWARD
+	await wave.call(north, "wall")
+	Input.action_press("dodge")
+	await frames(8)
+	Input.action_release("dodge")
+	check(p.fall.how == "stand" and not p.fall.helpless() and p.head.position.y > 1.2, "behind a wall you stay on your feet (%.2f m)" % p.head.position.y)
+	what_stands(a).free()
+	await wave.call(north, "crate")
+	await frames(20)
+	var lowest: float = p.head.position.y
+	check(p.fall.how == "stagger" and lowest < 1.15 and lowest > 0.7, "behind a crate it brings you to your knees (%.2f m)" % lowest)
+	await frames(60)
+	check(p.fall.how == "" or p.head.position.y > 1.5, "and you're up again a second later")
+	what_stands(a).free()
+	await wave.call(north, "wall", 13.0)
+	check(p.fall.how == "stagger", "a wall far away only covers half of you")
+	what_stands(a).free()
+	p.guns.assign([a.Guns.make("smg")]) # goes on firing
+	p.equip(0)
+
+	# In the open. A dodge doesn't help, and nobody can hurt you on the ground.
+	for side: float in [0.0, 1.5, 3.1, -1.5]:
+		await wave.call(north.rotated(Vector3.UP, side))
+		p.dodge(Vector2.RIGHT)
+		var was: Vector3 = p.position
+		var boss = dummy(a, p.position + Vector3(1.5, 0, 1.5), "hurler")
+		var biter = a.Leech.new()
+		biter.arena = a
+		biter.position = p.position + Vector3(-1, 0, 1)
+		a.game.add_child(biter)
+		biter.rising = 0.0
+		biter.dazed = 0.0
+		var lowest_eyes := 9.0
+		var health: int = p.health
+		var still := true
+		var looked := false
+		Input.action_press("forward")
+		Input.action_press("shoot")
+		p.fill(p.weapon())
+		var ammo: int = p.weapon().ammo
+		var fired := 0.0
+		var up := 0.0
+		while p.fall.how == "down":
+			await physics_frame
+			p.hurt(500, p.position + Vector3.BACK)
+			boss.scorched = 0.0
+			boss.attack = 0.0
+			lowest_eyes = minf(lowest_eyes, p.head.position.y)
+			still = still and (not p.fall.helpless() or p.position.distance_to(was) < 3.0)
+			if p.fall.t > 0.5 and not looked:
+				looked = true
+				p.rotation.y += 1.0
+				p.camera.rotation.x = 1.4
+				await frames(2)
+				check(p.camera.global_basis.y.y > 0, "you can look up without going over")
+				p.camera.rotation.x = 0.0
+			if fired == 0 and p.weapon().ammo < ammo:
+				fired = p.fall.t
+			if p.head.position.y > 1.5 and p.fall.t > 1:
+				up = p.fall.t if up == 0 else up
+		Input.action_release("forward")
+		Input.action_release("shoot")
+		check(p.health == health and not a.over and p.leech == null, "nothing hurts you while you're down (from %.1f)" % side)
+		check(lowest_eyes < 0.45 and still, "it throws you on your back (eyes at %.2f m)" % lowest_eyes)
+		check(fired > 1.3 and fired < 1.9 and up > 2.2 and up < 2.9, "you can shoot after %.1f s and stand after %.1f" % [fired, up])
+		clear(a)
+		await frames(30)
+		check(absf(p.head.position.y - 1.6) < 0.1 and p.fall.arm == null and p.hands[0].get_node("left").visible, "then you stand as before, with both hands on the gun")
+
+	# Every weapon, and whatever it was doing
+	for id in a.Guns.ALL:
+		await wave.call(north)
+		p.fall.how = ""
+		k.since = 999.0
+		p.guns.assign([a.Guns.make(id), a.Guns.make("pistol")])
+		p.equip(0)
+		p.weapon().ammo = 1
+		await frames(40)
+		Input.action_press("shoot")
+		await frames(20)
+		k.since = k.ARRIVES - 0.5
+		await frames(60)
+		Input.action_release("shoot")
+		await frames(200)
+		var hands_on: Array = ["left", "right"].filter(func(h: String) -> bool: return p.hands[0].has_node(h) and not p.hands[0].get_node(h).visible)
+		check(p.fall.how == "" and p.fall.arm == null and hands_on.is_empty(), "%s: down and up again" % id)
+
+	# On real floors it never throws you into, over or through anything, and rubble doesn't fly through walls.
+	var bad := []
+	var through := 0
+	var flew := 0
+	var hidden := [0, 0]
+	p.god = true
+	for n in [2, 3, 5, 7, 8, 9, 11, 13]:
+		a.go_to_floor(n)
+		a.timer = INF
+		a.alive = 1
+		await frames(3)
+		var open: Array = a.map.keys().filter(func(c: Vector2i) -> bool: return a.map[c] in ".SPH")
+		for i in 14:
+			var c: Vector2i = open.pick_random()
+			p.position = a.cell_center(c.x, c.y) + Vector3(randf_range(-0.5, 0.5), a.floor_y(n) + 0.02, randf_range(-0.5, 0.5))
+			p.velocity = Vector3.ZERO
+			p.rotation.y = randf() * TAU
+			k.since = 999.0
+			k.fire = 0
+			await frames(3)
+			k.begin()
+			hidden[int(a.within(p.position, 9.0).any(func(s: Array) -> bool: return not a.shelter(s[1], k.way, false).is_empty()))] += 1
+			a.bits.waiting.clear()
+			k.gale()
+			for b in a.bits.waiting:
+				if b.gravity == 0: # what flies, not what's knocked out of a wall
+					flew += 1
+					var wall: Dictionary = a.ray(b.at, b.at + b.direction * b.fastest * b.life * 0.97, a.WORLD)
+					through += int(not wall.is_empty())
+			p.fall.how = ""
+			p.fall.struck(k.way)
+			k.since = 999.0
+			var from: Vector3 = p.position
+			await frames(45)
+			var cell: Vector2i = a.cell_of(p.position)
+			if a.map[cell] in "#c " or absf(p.position.y - from.y) > 0.15 or p.position.distance_to(from) > 3.2 or p.fall.far > 0.5 and p.position.distance_to(from) < p.fall.far - 0.6:
+				bad.append([n, from, p.position, p.fall.how])
+	check(bad.is_empty(), "it never throws you into or over anything %s" % [bad])
+	check(through == 0 and flew > 900, "rubble flies past walls, not through them (%d of %d)" % [through, flew])
+	check(hidden[1] > hidden[0] * 9, "there's nearly always a wall to run to (%d of %d times)" % [hidden[1], hidden[0] + hidden[1]])
+	p.god = false
+	p.fall.how = ""
+
+# Something to hide behind, that can be taken away again.
+func what_stands(a) -> Node3D:
+	if not a.game.has_node("stands"):
+		var it := Node3D.new()
+		it.name = "stands"
+		a.game.add_child(it)
+	return a.game.get_node("stands")
 
 func floaters() -> void:
 	var a: Node3D = await new_game(true)

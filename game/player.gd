@@ -7,6 +7,7 @@ const Armory := preload("res://game/armory.gd")
 const Sfx := preload("res://game/sfx.gd")
 const Arrow := preload("res://game/arrow.gd")
 const Limbs := preload("res://game/limbs.gd")
+const Fall := preload("res://game/fall.gd")
 const SPEED := 5.0
 const SPRINT := 1.5 # times as fast
 const SPRINT_TIME := 4.5 # seconds until you're out of breath
@@ -141,6 +142,7 @@ var limbs: Limbs
 var flash := OmniLight3D.new()
 var flash_mesh := Arena.mesh_box(Vector3(0.09, 0.09, 0.09), Arena.glow(Color("ffd070"), 6))
 var flash_time := 0.0
+var fall := Fall.new(self) # thrown off your feet
 
 # Something with weight on something springy: it lags, overshoots a little and settles.
 class Spring:
@@ -210,9 +212,13 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	safe -= delta
 	flash_time -= delta
+	fall.step(delta)
 	var move := Vector2.ZERO
 	var speed: float = SPEED * weapon().stats.get("run", 1.0) * (1.2 if "feet" in perks else 1.0)
-	if not arena.over:
+	if fall.helpless():
+		if fall.armed():
+			update_gun(delta)
+	elif not arena.over:
 		move = Input.get_vector("left", "right", "forward", "back") * Vector2(ASIDE, 1)
 		sprint(delta, move)
 		if sprinting:
@@ -245,6 +251,8 @@ func _physics_process(delta: float) -> void:
 	var flat := walk(basis * Vector3(move.x, 0, move.y) * speed, delta)
 	if dodging > 0:
 		flat = lunge(delta)
+	if fall.helpless():
+		flat = fall.push()
 	velocity = Vector3(flat.x, velocity.y - GRAVITY * delta, flat.z)
 	var falling := velocity.y
 	move_and_slide()
@@ -263,6 +271,7 @@ func _physics_process(delta: float) -> void:
 	move_head(delta, flat.length() / SPEED * (0.5 if dodging > 0 else 1.0)) # one long stride
 	move_weapon(delta)
 	move_grip(delta)
+	fall.pose(delta)
 	shown_was = shown
 	shown = [position, head.position, head.rotation, gun.transform]
 	limbs.step(delta)
@@ -456,14 +465,14 @@ func zoom() -> float:
 
 func take_aim(delta: float) -> void:
 	var mode: String = weapon().stats.get("mode", "")
-	var wants: bool = Input.is_action_pressed("aim") and not arena.over and reloading <= 0 and drawn > DRAW * 0.7 and swing < 0.3 and mode != "swing" and not leech and not weapon().has("away")
+	var wants: bool = Input.is_action_pressed("aim") and not arena.over and reloading <= 0 and drawn > DRAW * 0.7 and swing < 0.3 and mode != "swing" and not leech and not weapon().has("away") and fall.armed()
 	aim = move_toward(aim, float(wants), delta / AIM_TIME)
 	var to: float = Guns.SIGHTS[optic()].fov if optic() else 66.0 # a pair of pistols only pulls in close
 	camera.fov = lerpf(FOV + smoothstep(0, 1, dash) * 8 * arena.hud.movement.value, to, smoothstep(0, 1, aim))
 
 # Around a corner, but never into a wall.
 func lean_out(delta: float) -> void:
-	var to := 0.0 if arena.over or sprinting else Input.get_axis("lean_left", "lean_right")
+	var to := 0.0 if arena.over or sprinting or fall.helpless() else Input.get_axis("lean_left", "lean_right")
 	if to:
 		var from := global_position + Vector3.UP * EYES
 		var hit: Dictionary = arena.ray(from, from + basis.x * signf(to) * (LEAN.x + 0.25), Arena.WORLD)

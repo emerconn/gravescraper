@@ -268,7 +268,7 @@ func warm_up() -> void:
 		smoke.process_mode = PROCESS_MODE_ALWAYS
 		all.add_child(smoke)
 		smoke.emitting = true
-	for look: Material in [Vents.heat(), moonlit, Guns.Lens.look("acog", true)]:
+	for look: Material in [Vents.heat(), moonlit, Guns.Lens.look("acog", true), City.Kaboom.bent("air"), City.Kaboom.bent("daze")]:
 		all.add_child(mesh_box(Vector3.ONE, look, Vector3.LEFT))
 	var sign := Label3D.new() # flat on a wall
 	sign.text = "."
@@ -1403,7 +1403,7 @@ func power_up(kind: String) -> void:
 			for g in player.guns:
 				player.fill(g)
 		"nuke":
-			city.kaboom.begin(-player.basis.z)
+			city.kaboom.begin()
 			timer = maxf(timer, City.Kaboom.ARRIVES + 1.5) # nobody new until it's over
 			get_tree().create_timer(City.Kaboom.SETS_OFF, false).timeout.connect(play.bind("rumble", null, 0.7, 4)) # after a moment of quiet
 
@@ -1415,29 +1415,48 @@ func doomed() -> bool:
 # at once would be too much for one frame.
 func swept(way: Vector3) -> void:
 	play("nuke")
-	player.shake = 2.0
-	player.body.speed += player.basis.inverse() * -way * 2.5 + Vector3.DOWN * 1.5
-	player.neck.speed += Vector3(-1.5, 0, 1.0)
-	for k in 9: # dust, earth and rubble from that side
-		var at := player.position + way * randf_range(7, 13) + way.cross(Vector3.UP) * (k - 4) * 3.2 + Vector3.UP * randf_range(0.2, 2.5)
-		var rubble := k % 3 == 0
-		var b := burst(at, Color(["3a2f28", "6b4a34", "241c18"][k % 3]), 24 if rubble else 70, 0.1 if rubble else 0.2)
-		b.direction = Vector3.UP * 0.12 - way
-		b.spread = 16
-		b.slowest = 9
-		b.fastest = 34
-		b.smallest = 0.25
-		b.life = 1.1
-		b.gravity = -5.0 if rubble else -0.6
-		b.shrinks = true
 	if player.leech: # you're the first to get rid of yours
 		player.leech.swept(-way)
+	player.fall.struck(way)
 	var all := get_tree().get_nodes_in_group("enemies")
 	all.sort_custom(func(a: Enemy, b: Enemy) -> bool: return a.position.dot(way) > b.position.dot(way))
 	all += get_tree().get_nodes_in_group("bodies")
 	for i in all.size():
 		var id: int = all[i].get_instance_id()
 		get_tree().create_timer(0.02 + i * 0.03, false).timeout.connect(func() -> void: later.append([id, "swept", [-way]]))
+
+# What's between someone standing here and the wave. A wall covers all of you ("whole"), a crate or the parapet only your legs.
+# It's the same as standing in the shadow of the blast, so you can see where you're safe.
+func shelter(at: Vector3, way: Vector3, low_too := true) -> Dictionary:
+	var to := (way + Vector3.UP * City.Kaboom.LIGHT) * 14
+	for aside: float in [0.0, -0.3, 0.3]: # the edge of a wall will do
+		var from := at + Vector3.UP * 1.3 + way.cross(Vector3.UP) * aside
+		var hit := ray(from, from + to, WORLD)
+		if hit:
+			return {whole = true, position = hit.position}
+	var low := ray(at + Vector3.UP * 0.5, at + Vector3.UP * 0.5 + to, WORLD) if low_too else {}
+	return {whole = false, position = low.position} if low else {}
+
+# Everywhere you can walk to from here in so many metres: [how far, where], nearest first.
+func within(from: Vector3, most: float) -> Array:
+	var start := cell_of(from)
+	var far := {start: 0.0}
+	var found := [[0.0, from]]
+	var queue: Array[Vector2i] = [start]
+	while queue:
+		var at: Vector2i = queue.pop_front()
+		for way in Floors.WAYS + [Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]:
+			var to: Vector2i = at + way
+			var d: float = far[at] + way.length() * CELL
+			if d > most or far.get(to, INF) <= d or map.get(to, " ") in "#c " or map.get(at + Vector2i(way.x, 0), " ") in "#c " or map.get(at + Vector2i(0, way.y), " ") in "#c ":
+				continue
+			far[to] = d
+			queue.append(to)
+	for at: Vector2i in far:
+		if at != start:
+			found.append([far[at], cell_center(at.x, at.y) + Vector3.UP * from.y])
+	found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	return found
 
 func game_over() -> void:
 	over = true

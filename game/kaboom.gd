@@ -14,7 +14,64 @@ const LEAVES := 7.0
 const OVER := 32.0
 const FAR := 640.0 # metres to where it went off
 const NEAR_IT := 110.0 # the wave starts this far from there
+const LIGHT := 0.24 # how high the light stands: what it throws a shadow on is out of the wind
+const GUSTS := [ARRIVES - 0.06, ARRIVES + 0.85, 0.09] # seconds in which rubble flies over the roof, and how often
 const SCARRED := 0.12 # share of the furthest towers that each one leaves burnt out
+# The front of the wave: bent air that comes over the roof just ahead of the dust, in blocks like glass bricks.
+const AIR := """
+shader_type spatial;
+render_mode unshaded, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_linear;
+uniform vec2 middle;
+uniform vec2 zero;
+uniform float front;
+uniform float street;
+uniform float high;
+varying vec3 at;
+varying vec2 on;
+vec2 hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(vec2(p.x * p.y, p.x + p.y)); }
+void vertex() {
+	float a = VERTEX.x * 0.5, r = front + 14.0; // a piece of a circle around where it went off
+	vec2 to = normalize(middle - zero);
+	vec2 way = vec2(to.x * cos(a) - to.y * sin(a), to.x * sin(a) + to.y * cos(a));
+	at = vec3(zero.x + way.x * r, street + (VERTEX.y + 0.5) * high, zero.y + way.y * r);
+	on = vec2(a * r, at.y);
+	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(at, 1.0);
+}
+void fragment() {
+	float far = distance(at, CAMERA_POSITION_WORLD);
+	vec2 q = on + vec2(sin(at.y * 0.7 + front * 0.4), sin(on.x * 0.5 + front * 0.3)) * 0.5; // it ripples
+	float grain = far > 60.0 ? 2.4 : far > 25.0 ? 1.2 : 0.6;
+	vec2 brick = hash(floor(q / grain)) - 0.5;
+	vec2 inside = fract(q / grain) - 0.5;
+	float much = smoothstep(230.0, 60.0, far) * smoothstep(1.0, 0.8, (at.y - street) / high + brick.x * 0.2);
+	vec2 bend = (brick * 0.055 + inside * 0.03) * much;
+	vec3 seen = texture(screen, SCREEN_UV + bend).rgb;
+	float edge = step(0.42, max(abs(inside.x), abs(inside.y)));
+	ALBEDO = seen * (1.0 + 0.25 * much + brick.y * 0.5 * much) + vec3(0.5, 0.24, 0.1) * much * (0.12 + 0.2 * edge * step(0.2, brick.x));
+	ALPHA = smoothstep(0.0, 0.15, much);
+}
+"""
+# What you see lying on your back: everything twice, and blurred.
+const DAZE := """
+shader_type spatial;
+render_mode unshaded, depth_draw_never, depth_test_disabled, cull_disabled, shadows_disabled, fog_disabled;
+uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_linear;
+uniform float much = 0.0;
+uniform float clock = 0.0;
+void vertex() { POSITION = vec4(VERTEX.xy * 2.0, 1.0, 1.0); }
+void fragment() {
+	vec2 wide = vec2(VIEWPORT_SIZE.y / VIEWPORT_SIZE.x, 1.0) * much;
+	vec2 swim = vec2(sin(clock * 2.3), cos(clock * 1.9)) * 0.022 * wide;
+	vec3 sum = vec3(0.0);
+	for (int i = 0; i < 8; i++) {
+		float a = float(i) * 0.785;
+		sum += texture(screen, SCREEN_UV + vec2(cos(a), sin(a)) * wide * (i % 2 == 0 ? 0.005 : 0.011) + (i < 4 ? swim : -swim)).rgb;
+	}
+	ALBEDO = sum / 8.0 * (1.0 - 0.75 * much * smoothstep(0.25, 0.75, distance(SCREEN_UV, vec2(0.5))));
+	ALPHA = smoothstep(0.0, 0.1, much);
+}
+"""
 const LOOK := """
 uniform vec2 middle; // of our tower
 uniform float street = -120.0;
@@ -113,6 +170,9 @@ float lit(vec2 p) {
 }
 """
 
+static var looks := {} # built once
+
+var arena: Node3D
 var since := 999.0 # seconds since the last one
 var way := Vector3.FORWARD # from here to where it went off
 var middle := Vector3.ZERO
@@ -127,13 +187,21 @@ var front := 0.0
 var scars := 0.0
 var murk := 0.0 # dust around you
 
+static func bent(what: String) -> ShaderMaterial:
+	if what not in looks:
+		looks[what] = ShaderMaterial.new()
+		looks[what].shader = Shader.new()
+		looks[what].shader.code = {air = AIR, daze = DAZE}[what]
+		looks[what].render_priority = -1 if what == "air" else 100 # it draws what's behind it again, so what you see through comes after
+	return looks[what]
+
 # Another one goes on from where the last one was.
-func begin(looking: Vector3) -> void:
+func begin() -> void:
 	if since < ARRIVES: # the same wave brings both
 		return
 	if fire < 0.02:
 		clock = 0
-		way = (looking * Vector3(1, 0, 1)).normalized().rotated(Vector3.UP, randf_range(-0.5, 0.5)) # where you can see it
+		way = somewhere()
 	had = fire
 	since = 0
 
@@ -155,6 +223,8 @@ func step(delta: float) -> bool:
 		front = NEAR_IT if u < 0 else lerpf(NEAR_IT, FAR, u * (1.35 - 0.35 * u)) if u < 1 else FAR + (u - 1) * 0.65 * (FAR - NEAR_IT)
 		if since > LEAVES:
 			front = 9999.0
+	if since > GUSTS[0] and since < GUSTS[1] and int(before / GUSTS[2]) != int(since / GUSTS[2]):
+		gale()
 	if before >= ARRIVES or since < ARRIVES:
 		return false
 	scars = minf(scars + SCARRED, 0.8)
@@ -164,3 +234,81 @@ func step(delta: float) -> bool:
 func look() -> Dictionary:
 	var zero := middle + way * FAR
 	return {zero = Vector2(zero.x, zero.z), glare = glare, fire = fire, dust = dust, front = front, power = power, power_was = power_was, scars = scars, clock = clock}
+
+# Somewhere you can see it coming, and from where there's a wall to hide behind that you can get to in time.
+func somewhere() -> Vector3:
+	var ahead: Vector3 = (-arena.player.basis.z * Vector3(1, 0, 1)).normalized().rotated(Vector3.UP, randf_range(-0.5, 0.5))
+	var from := Time.get_ticks_usec()
+	var spots: Array = arena.within(arena.player.position, 10.0)
+	var best := ahead
+	var least := INF
+	for k in 9: # a little to the left, a little to the right, and further
+		var try := ahead.rotated(Vector3.UP, (k + 1) / 2 * 0.2 * (1 if k % 2 else -1))
+		if try.dot(-arena.player.basis.z) < 0.6: # hardly in view
+			continue
+		for spot: Array in spots:
+			if spot[0] >= least:
+				break
+			if arena.shelter(spot[1], try, false):
+				least = spot[0]
+				best = try
+				break
+		if least <= 6 or Time.get_ticks_usec() - from > 2500:
+			break
+	return best
+
+# Rubble and dust shoot over the roof. They fly past walls and over them, but never through one: there they burst.
+func gale() -> void:
+	var me: Vector3 = arena.player.position
+	var across := way.cross(Vector3.UP)
+	for k in 20:
+		var high: float = [0.25, 0.8, 1.5, 2.4, 4.6][k % 5] + randf_range(-0.2, 0.4)
+		var from := me + across * (k - 9.5 + randf_range(-0.5, 0.5)) * 1.3 + way * randf_range(6, 15) + Vector3.UP * high
+		if high < arena.WALL_H and arena.map.get(arena.cell_of(from), " ") == "#": # in the middle of one
+			continue
+		var hit: Dictionary = arena.ray(from, from - way * 34, arena.WORLD)
+		var free: float = from.distance_to(hit.position) if hit else 34.0
+		if free < 1:
+			continue
+		var cloud := k % 4 == 0
+		var b = arena.burst(from, Color(["7a5a42", "3a2f28", "241c18", "55402f"][k % 4]), 14 if cloud else 11, 0.42 if cloud else randf_range(0.08, 0.2))
+		b.direction = -way
+		b.spread = 2.5 if hit else 9.0 if high < 2 else 6.0
+		b.slowest = 11 if cloud else 18
+		b.fastest = 24 if cloud else 40
+		b.smallest = 0.25
+		b.gravity = 0.0
+		b.life = free / b.fastest
+		if hit and k % 2:
+			puff(hit.position, hit.normal, 12)
+
+func puff(at: Vector3, out: Vector3, many: int) -> void:
+	var b = arena.burst(at + out * 0.1, Color("7a6552"), many, 0.13)
+	b.direction = out + Vector3.UP * 0.5
+	b.spread = 70
+	b.slowest = 1.5
+	b.fastest = 7
+	b.damping = 6
+	b.gravity = -3
+	b.smallest = 0.3
+	b.life = 0.8
+
+# The wall you're behind shakes, bits of it come down on you and dust is knocked out of it.
+func shed(at: Vector3) -> void:
+	var across := way.cross(Vector3.UP)
+	var top: float = arena.WALL_H if at.y - arena.player.position.y > 1.6 or arena.player.position.distance_to(at) > 2 else at.y - arena.player.position.y
+	for k in 6:
+		await arena.get_tree().create_timer(0.03 + k * 0.1, false).timeout
+		arena.player.shake = maxf(arena.player.shake, 1.25 - k * 0.15)
+		for n in 5:
+			var spot := at + across * randf_range(-2.2, 2.2) - way * 0.1
+			spot.y = arena.player.position.y + randf_range(0.5, 1.0) * top
+			var b = arena.burst(spot, Color(["a08a70", "6a6258", "7a6552", "3a342c", "a08a70"][n]), 12, [0.07, 0.13, 0.1, 0.12, 0.09][n])
+			b.direction = Vector3.UP * 0.3 - way
+			b.spread = 65
+			b.slowest = 0.5
+			b.fastest = 3.4
+			b.smallest = 0.3
+			b.life = 1.0
+			b.gravity = -11.0 if n % 2 else -4.0
+			b.shrinks = n % 2 == 0

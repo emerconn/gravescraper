@@ -244,6 +244,8 @@ var env: Environment
 var towers := MultiMeshInstance3D.new()
 var shaft := MultiMeshInstance3D.new() # our own
 var sky := MeshInstance3D.new()
+var air := MeshInstance3D.new() # the front of a KABOOM's wave
+var daze := MeshInstance3D.new() # and what it does to your eyes
 var drops := MultiMeshInstance3D.new()
 var list := [] # every box: [size, middle, turn, look]
 var tips := [] # where the red lights go
@@ -263,6 +265,7 @@ func setup(from: Node3D, moon: Vector3) -> void:
 	rng.seed = hash(["city", arena.tower_seed])
 	middle = Vector3(arena.COLS, 0, arena.ROWS) * arena.CELL / 2
 	kaboom.middle = middle
+	kaboom.arena = arena
 	moon_home = arena.moonlight.basis
 	skyline(rng)
 	towers.multimesh = boxes(list, BoxMesh.new())
@@ -294,7 +297,13 @@ func setup(from: Node3D, moon: Vector3) -> void:
 	drops.multimesh = boxes(streaks, quad)
 	drops.material_override = shaded(DROPS, {})
 	add(drops)
-	inks = [towers.material_override, lights.material_override, ground.material_override, sky.material_override]
+	inks = [towers.material_override, lights.material_override, ground.material_override, sky.material_override, Kaboom.bent("air")]
+	for it: MeshInstance3D in [air, daze]:
+		it.mesh = QuadMesh.new()
+		it.material_override = Kaboom.bent("air" if it == air else "daze")
+		it.hide()
+		add(it)
+	air.mesh.subdivide_width = 40
 	for ink in inks:
 		ink.set_shader_parameter("middle", Vector2(middle.x, middle.z))
 		ink.set_shader_parameter("street", STREET)
@@ -460,7 +469,7 @@ func apply() -> void:
 	# There's only one light for all of the outside. The fire has it first, low and long, and then the moon gets it back.
 	var moon: DirectionalLight3D = arena.moonlight
 	var burning: bool = kaboom.since < MOON_BACK
-	moon.basis = Basis.looking_at(-(kaboom.way + Vector3.UP * 0.24)) if burning else moon_home
+	moon.basis = Basis.looking_at(-(kaboom.way + Vector3.UP * kaboom.LIGHT)) if burning else moon_home
 	if burning:
 		moon.light_energy = fire * 1.5 * (1 - smoothstep(MOON_BACK - 6, MOON_BACK, kaboom.since)) + glare * 7 \
 			+ arena.MOONLIGHT * (1 - smoothstep(0, kaboom.SWELL, kaboom.since)) # or it gets darker first
@@ -476,6 +485,11 @@ func apply() -> void:
 	for ink in inks:
 		for key: String in paint:
 			ink.set_shader_parameter(key, paint[key])
+	air.visible = kaboom.since > 1.5 and kaboom.since < kaboom.ARRIVES + 0.5
+	var dazed: float = arena.player.fall.daze
+	daze.visible = dazed > 0.01
+	daze.material_override.set_shader_parameter("much", dazed)
+	daze.material_override.set_shader_parameter("clock", kaboom.clock)
 	var s: ShaderMaterial = sky.material_override
 	s.set_shader_parameter("cover", now.clouds)
 	s.set_shader_parameter("flash", flash)
