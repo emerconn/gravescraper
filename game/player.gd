@@ -35,7 +35,9 @@ var caught: Array = [] # zombies in the gravity gun's grip
 var cooldown := 0.0
 var reloading := 0.0
 var reload_time := 1.0
-var recoil := 0.0
+var recoil := [0.0, 0.0] # right hand, left hand
+var hands: Array[Node3D] = [] # one gun, or two if it's a pair
+var hand := 0 # which one fires
 var swing := 0.0
 var safe := 0.0
 var bob := 0.0
@@ -109,14 +111,18 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 
 	# Gun kick, walking sway, melee swings and the reload dip.
-	recoil = move_toward(recoil, 0, delta * 8)
+	for i in hands.size():
+		recoil[i] = move_toward(recoil[i], 0, delta * 8)
+		hands[i].position.z = recoil[i] * 0.05 / gun.scale.z
+		hands[i].rotation.x = recoil[i] * 0.06
 	swing = move_toward(swing, 0, delta * 3)
 	if is_on_floor():
 		bob += flat.length() * delta * 1.4
 	var dip := sin(clampf(reloading / reload_time, 0, 1) * PI)
 	var arc := sin(swing * PI)
-	gun.position = GUN_POS + Vector3(sin(bob) * 0.008 - arc * 0.25, absf(cos(bob)) * 0.008 - dip * 0.15, recoil * 0.05 - arc * 0.15)
-	gun.rotation = Vector3(recoil * 0.06 - dip * 0.7, arc * 1.2, 0)
+	gun.position = GUN_POS + Vector3(sin(bob) * 0.008 - arc * 0.25, absf(cos(bob)) * 0.008 - dip * 0.15, -arc * 0.15)
+	gun.rotation = Vector3(-dip * 0.7, arc * 1.2, 0)
+	flash_mesh.position.z = weapon().stats.muzzle + hands[hand].position.z
 	flash_mesh.visible = flash_time > 0
 
 # --- Carrying guns ---
@@ -166,11 +172,12 @@ func draw_gun() -> void:
 		if old != flash_mesh:
 			old.queue_free()
 	var g := weapon()
-	gun.add_child(Guns.model(g.id, g.level))
-	if g.stats.has("dual"):
-		var other := Guns.model(g.id, g.level)
-		other.position.x = -2 * GUN_POS.x / gun.scale.x
-		gun.add_child(other)
+	hands.clear()
+	hand = 0
+	for i in 2 if g.stats.has("dual") else 1:
+		hands.append(Guns.model(g.id, g.level))
+		hands[i].position.x = -2 * i * GUN_POS.x / gun.scale.x
+		gun.add_child(hands[i])
 	flash_mesh.position = Vector3(0, 0.02, g.stats.muzzle)
 	flash.light_color = Color(g.stats.glow).lerp(Color("ffc060"), 0.5)
 
@@ -232,10 +239,10 @@ func shoot(g: Dictionary) -> void:
 		for i in swing_at(s.damage, s.reach):
 			health = mini(health + s.heal, max_health)
 		return
-	recoil = 1.0
+	hand = (hand + 1) % hands.size() # left, right, left
+	recoil[hand] = 1.0
 	flash_time = 0.04
-	if s.has("dual"): # left, right, left
-		flash_mesh.position.x = 0.0 if flash_mesh.position.x else -2 * GUN_POS.x / gun.scale.x
+	flash_mesh.position.x = hands[hand].position.x
 	if not flinging and not endless:
 		g.ammo -= 1
 	if s.has("heat"):

@@ -31,8 +31,10 @@ const HEAL := 35
 const BOSS_EVERY := 5 # floors. Pack-a-Punch comes with them.
 const CROWD := 24 # most zombies at once
 const BODIES := 12 # most dead ones lying around
-const GIBS := 30 # most loose body parts
-const GIB_TIME := 6.0
+const GIBS := 45 # most loose body parts
+const GIB_TIME := 10.0
+const SPLATS := 500 # most blood stains from fighting; the oldest go first
+const BLOOD := Color("a00a0a")
 const MAX_LINES := 1200.0 # the 3D view is drawn at most this tall, then stretched; the text stays sharp
 const DROP_CHANCE := 0.06
 const DROP_LIFE := 20.0
@@ -87,9 +89,11 @@ var brick := grid_material(Color("4a443f"), Color("26221f"))
 var wood := grid_material(Color("4d3521"), Color("24170d"))
 var dirt := matte(Color("2a1d12"))
 var blood := matte(Color("3d0808"))
-var flesh := matte(Color("8a1616"))
+var flesh := matte(Color("a81616"))
 var bone := matte(Color("d8cdb0"))
 var amber := glow(Color("ffb040"))
+var splats := MultiMeshInstance3D.new() # all of them at once, because each separate one costs time
+var splat_count := 0
 var need_mouse := true # the test turns this off
 
 func _ready() -> void:
@@ -104,6 +108,7 @@ func _ready() -> void:
 	for theme: Dictionary in Floors.THEMES:
 		grounds[theme.name] = grid_material(Color(theme.ground), Color("23271f"))
 	build_skyline()
+	build_splats()
 	level = build_floor(1)
 	use_map(1)
 	game.add_child(player)
@@ -159,6 +164,7 @@ func warm_up() -> void:
 		all.add_child(drop_sign(kind))
 	for size: float in [0.045, 0.07]:
 		burst(player.camera.global_position - player.camera.global_basis.z * 2, Color("6a0808"), 1, size).process_mode = PROCESS_MODE_ALWAYS
+	splat(player.position + Vector3.FORWARD * 3, Vector3.UP, 0.02)
 	var letters := hud.letters()
 	hud.add_child(letters)
 	for lit: bool in [true, false]: # lamps change how things are drawn
@@ -572,6 +578,7 @@ func reached_next() -> bool:
 
 func enter_next() -> void:
 	seal_hole()
+	clean_up()
 	level = next
 	next = null
 	use_map(wave + 1)
@@ -604,6 +611,8 @@ func go_to_floor(floor_number: int) -> void:
 	for e in get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("bodies"):
 		e.free()
 	alive = 0
+	splat_count = 0
+	splats.multimesh.visible_instance_count = 0
 	level.free()
 	if next:
 		next.free()
@@ -729,9 +738,7 @@ func blast(at: Vector3, reach: float, damage: int, loud := true) -> void:
 		e.kick = (e.position + Vector3.UP - at).normalized() * 9 + Vector3.UP * 4
 		e.hurt(damage)
 		if e.health <= 0 and e.parts: # blown apart
-			for i in range(1, 6):
-				if randf() < 0.5:
-					e.sever(i, e.kick + Vector3(randf_range(-4, 4), randf_range(0, 4), randf_range(-4, 4)))
+			e.blow_apart(0.6)
 		e.kick = Vector3.ZERO
 	for e: Enemy in get_tree().get_nodes_in_group("bodies"):
 		for b in e.parts:
@@ -783,7 +790,87 @@ func add_gib(piece: Dictionary, cells: PackedByteArray, speed: Vector3) -> void:
 	b.angular_velocity = Vector3(randf_range(-9, 9), randf_range(-9, 9), randf_range(-9, 9))
 	b.add_to_group("gibs")
 	game.add_child(b)
-	b.create_tween().tween_callback(b.queue_free).set_delay(GIB_TIME)
+	var life := b.create_tween()
+	life.tween_callback(func() -> void: drip(b.position, 0.25)).set_delay(randf_range(0.5, 0.9))
+	life.tween_callback(b.queue_free).set_delay(GIB_TIME)
+
+func build_splats() -> void:
+	var m := MultiMesh.new()
+	m.transform_format = MultiMesh.TRANSFORM_3D
+	m.use_colors = true
+	m.mesh = PlaneMesh.new()
+	m.mesh.size = Vector2.ONE
+	m.instance_count = SPLATS
+	m.visible_instance_count = 0
+	splats.multimesh = m
+	var wet := StandardMaterial3D.new()
+	wet.vertex_color_use_as_albedo = true
+	wet.roughness = 0.25
+	splats.material_override = wet
+	splats.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	splats.custom_aabb = AABB(Vector3.ONE * -1e5, Vector3.ONE * 2e5)
+	game.add_child(splats)
+
+func splat(at: Vector3, normal: Vector3, size: float) -> void:
+	var flat := Basis(Quaternion(Vector3.UP, normal)) if normal.y > -0.99 else Basis(Vector3.RIGHT, PI)
+	flat = flat * Basis(Vector3.UP, randf() * TAU) * Basis.from_scale(Vector3(size, 1, size * randf_range(0.5, 1)))
+	var i := splat_count % SPLATS
+	# Slightly different heights, or overlapping ones flicker.
+	splats.multimesh.set_instance_transform(i, Transform3D(flat, at + normal * randf_range(0.012, 0.03)))
+	splats.multimesh.set_instance_color(i, Color("6e0606").darkened(randf() * 0.5))
+	splat_count += 1
+	splats.multimesh.visible_instance_count = mini(splat_count, SPLATS)
+
+# Blood falling on whatever is below.
+func drip(from: Vector3, size: float) -> void:
+	var hit := ray(from + Vector3.UP * 0.2, from + Vector3.DOWN * 4, WORLD)
+	if hit:
+		splat(hit.position, hit.normal, size * randf_range(0.6, 1.3))
+
+# Drops the stains on the floor you left.
+func clean_up() -> void:
+	for i in mini(splat_count, SPLATS):
+		if splats.multimesh.get_instance_transform(i).origin.y < floor_y(wave + 1) - 0.1:
+			splats.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+
+# Blood thrown in a direction, which stains the walls and floor it reaches. Power is about 0.3 to 3.
+func spray(at: Vector3, dir: Vector3, power: float) -> void:
+	for big: bool in [false, true]:
+		var p := burst(at, BLOOD, int(clampf(power * (9 if big else 22), 4, 70)), 0.1 if big else 0.055)
+		p.direction = dir
+		p.spread = 38
+		p.initial_velocity_min = 1.5
+		p.initial_velocity_max = 5 + power * 3
+		p.lifetime = 0.9
+		p.scale_amount_min = 0.4
+	for i in int(clampf(power * 5, 2, 12)):
+		var way := (dir + Vector3(randfn(0, 0.3), randfn(-0.1, 0.25), randfn(0, 0.3))).normalized()
+		var reach := randf_range(1, 2.5 + power * 1.5)
+		var hit := ray(at, at + way * reach, WORLD)
+		if hit:
+			splat(hit.position, hit.normal, randf_range(0.12, 0.3) * (0.8 + power * 0.4))
+		else:
+			drip(at + way * reach, 0.16 + power * 0.08)
+
+# Blood pumping out where a part came off.
+func bleed(on: Node3D, at: Vector3, dir: Vector3, time: float) -> void:
+	var p := CPUParticles3D.new()
+	p.mesh = box_mesh(Vector3.ONE * 0.06)
+	p.material_override = matte(BLOOD)
+	p.amount = 36
+	p.lifetime = 0.6
+	p.direction = dir
+	p.spread = 14
+	p.initial_velocity_min = 2.5
+	p.initial_velocity_max = 4.5
+	p.scale_amount_min = 0.5
+	p.position = at
+	on.add_child(p)
+	var life := p.create_tween()
+	for i in int(time / 0.25):
+		life.tween_callback(func() -> void: drip(p.global_position + Vector3(randfn(0, 0.35), 0, randfn(0, 0.35)), 0.3)).set_delay(0.25)
+	life.tween_callback(p.set_emitting.bind(false))
+	life.tween_callback(p.queue_free).set_delay(0.7)
 
 func burst(at: Vector3, color: Color, amount: int, size := 0.045) -> CPUParticles3D:
 	var p := CPUParticles3D.new()

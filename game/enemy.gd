@@ -23,11 +23,12 @@ const CHARGE_EVERY := 6.0
 const FREEZE_TIME := 5.0
 const HELD_TIME := 4.0
 const LOSE := [0.0, 0.6, 0.75, 0.6, 0.75, 0.6] # a part is lost below this share of itself; same order as pieces
-const BOSS_LEAST := 0.6 # bosses don't lose parts
+const BOSS_LEAST := 0.6 # bosses keep this much of their head and torso, but can lose arms and legs
 const TOSS_TIME := 0.5 # a throw keeps pushing this long, so it gets over the edge
 const GET_UP := 0.4
 const BODY_TIME := 6.0 # how long the dead lie around
 const FALL := 6.0 # this far below the floor counts as thrown off the roof
+const OVERKILL := 1.2 # this many times its full health in a quarter second blows it apart
 const LOST := 20.0 # seconds without seeing the player before it tries another grave
 
 var arena: Node3D
@@ -55,6 +56,10 @@ var getting_up := 0.0
 var resting := 0.0
 var speed_before := Vector3.ZERO
 var left := BODY_TIME
+var flinch := 0.0 # jerks back when hit
+var recent := 0 # damage taken in a quarter second, so shotguns and miniguns count as one big hit
+var recent_frame := -99
+var drip_time := 0.0
 # Ragdoll
 var hull := CollisionShape3D.new() # used while walking
 var pieces: Array[Dictionary] = [] # what the parts are made from, torso first
@@ -144,6 +149,7 @@ func limb(joint: Vector3, dimensions: Vector3, mat: Material, offset: Vector3) -
 
 func shamble(moved: float) -> void:
 	stride += moved * 3
+	flinch = move_toward(flinch, 0, 0.09)
 	var swing := sin(stride)
 	if crawling: # drags itself along by its arms
 		limbs[1].rotation.x = 1.3 + swing * 0.5
@@ -153,14 +159,14 @@ func shamble(moved: float) -> void:
 		body.rotation.x = lerpf(body.rotation.x, -1.42, 0.15)
 		body.rotation.z = swing * 0.12
 		pieces[1].node.rotation.x = lerpf(pieces[1].node.rotation.x, 1.2, 0.15) # looks up at you
-		body.position = body.position.lerp(Vector3(0, 0.22, 0.85), 0.15)
+		body.position = body.position.lerp(Vector3(0, 0.22, 0.85) * size, 0.15)
 		return
 	limbs[0].rotation.x = swing * 0.6
 	limbs[2].rotation.x = -swing * 0.6
 	limbs[1].rotation.x = 0.1 + swing * 0.2
 	limbs[3].rotation.x = 0.1 - swing * 0.2
 	body.rotation.z = swing * 0.09
-	body.rotation.x = -0.12 # leans towards you
+	body.rotation.x = -0.12 + flinch * 0.45 # leans towards you
 
 func is_head(at: Vector3) -> bool:
 	return not crawling and at.y - global_position.y > HEAD_Y * size
@@ -256,6 +262,11 @@ func _physics_process(delta: float) -> void:
 	velocity.y -= 18 * delta
 	move_and_slide()
 	shamble(Vector2(velocity.x, velocity.z).length() * delta)
+	if crawling:
+		drip_time -= delta
+		if drip_time <= 0:
+			drip_time = 0.22
+			arena.drip(position - basis.z * -0.6, 0.35)
 	if is_on_wall() and holding:
 		strafe = -strafe
 
@@ -298,6 +309,10 @@ func rush(delta: float, dist: float) -> float:
 	return 4.0
 
 func hurt(amount: int, head := false) -> void:
+	if Engine.get_physics_frames() - recent_frame > 15:
+		recent_frame = Engine.get_physics_frames()
+		recent = 0
+	recent += amount
 	if health <= 0:
 		return
 	if arena.insta > 0:
@@ -314,17 +329,21 @@ func hurt(amount: int, head := false) -> void:
 	else:
 		health -= amount
 	arena.burst(position + Vector3.UP * 1.2, Color("6a0808"), 6, 0.055)
+	flinch = 1.0
 	if health <= 0:
 		if head:
 			arena.earn(50)
 		die()
+		if head and kind != "boss":
+			pop(1)
+		blow_up.call_deferred() # once every pellet has landed
 	elif cold < 1:
 		skin.emission_energy_multiplier = 1.5
 		create_tween().tween_property(skin, "emission_energy_multiplier", 0.0, 0.15)
 
 func die() -> void:
 	health = 0
-	arena.burst(position + Vector3.UP, Color("6a0808"), 30, 0.055)
+	arena.spray(position + Vector3.UP * 1.1, away(), 1.2)
 	arena.play("kill", position)
 	remove_from_group("enemies")
 	collision_layer = 0
@@ -344,7 +363,54 @@ func die() -> void:
 		shove(kick)
 	arena.enemy_died(self)
 
+func away() -> Vector3:
+	return (global_position + Vector3.UP - arena.player.camera.global_position).normalized()
+
 # --- Losing pieces ---
+
+func blow_up() -> void:
+	if recent >= max_health * OVERKILL and rising <= 0:
+		blow_apart(0.65)
+
+# Each part but the torso has this chance to come off, whole or in bits.
+func blow_apart(chance: float) -> void:
+	if kind == "boss":
+		return
+	for i in range(1, 6):
+		if randf() < chance:
+			if randf() < 0.5:
+				pop(i)
+			else:
+				sever(i, kick + away() * 3 + random_direction() * 4 + Vector3.UP * 3)
+	var torso := pieces[0]
+	Gore.carve(torso, Vector3(randf_range(-0.2, 0.2), randf_range(-0.2, 0.2), randf_range(-0.15, 0.15)), 0.24)
+	if not torso.has("dirty"):
+		torso.dirty = true
+		settle.call_deferred(0)
+	arena.spray(torso.mesh.global_position, (away() + Vector3.UP * 0.6).normalized(), 2.5)
+	arena.play("splat", position)
+
+# Bursts a part into bits.
+func pop(i: int) -> void:
+	var piece := pieces[i]
+	if piece.has("gone"):
+		return
+	Gore.split(piece)
+	var d: Vector3i = piece.dims
+	for corner in 8:
+		var bit := PackedByteArray()
+		bit.resize(piece.cells.size())
+		for n in bit.size():
+			var c := Vector3i(n % d.x, n / d.x % d.y, n / (d.x * d.y))
+			if int(c.x * 2 >= d.x) + 2 * int(c.y * 2 >= d.y) + 4 * int(c.z * 2 >= d.z) == corner:
+				bit[n] = piece.cells[n]
+		if bit.count(1):
+			var out := Vector3(corner % 2, corner / 2 % 2, corner / 4) - Vector3.ONE / 2
+			arena.add_gib(piece, bit, piece.mesh.global_basis.orthonormalized() * out * randf_range(4, 8) + away() * 3 + Vector3.UP * randf_range(2, 5))
+	arena.spray(piece.mesh.global_position, (away() + Vector3.UP).normalized(), 1.8)
+	arena.play("splat", position)
+	piece.left = 0.0
+	remove_piece(piece)
 
 # Which body part a shot meets: the piece and where on it. Empty if it slips past them all.
 func struck(from: Vector3, dir: Vector3) -> Dictionary:
@@ -364,11 +430,11 @@ func struck(from: Vector3, dir: Vector3) -> Dictionary:
 
 func wound(i: int, at: Vector3, power: int) -> void:
 	var piece := pieces[i]
-	if piece.has("gone") or kind == "boss" and piece.get("left", 1.0) < BOSS_LEAST:
+	if piece.has("gone") or kind == "boss" and i < 2 and piece.get("left", 1.0) < BOSS_LEAST:
 		return
-	var radius := clampf(0.08 + power * 0.0009, 0.08, 0.15) * (1.1 if i > 1 else 1.0)
+	var radius := clampf(0.1 + power * 0.0012, 0.1, 0.24) * (0.75 if i > 1 else 1.0) * (0.6 if kind == "boss" else 1.0)
 	var chunks := Gore.carve(piece, at, radius)
-	arena.burst(piece.mesh.global_transform * at, Color("6a0808"), clampi(chunks / 2, 3, 14), 0.07)
+	arena.spray(piece.mesh.global_transform * at, away(), clampf(0.25 + power * 0.008, 0.3, 1.5) if chunks else 0.3)
 	if not piece.has("dirty"): # several pellets, one rebuild
 		piece.dirty = true
 		settle.call_deferred(i)
@@ -398,8 +464,9 @@ func settle(i: int) -> void:
 func lose(i: int) -> void:
 	arena.play("crack", position)
 	if i == 1:
-		hurt(health, true)
-	elif i in [2, 4] and kind != "boss":
+		if kind != "boss":
+			hurt(health, true)
+	elif i in [2, 4]:
 		crawling = true
 		if not parts:
 			set_hull()
@@ -417,10 +484,14 @@ func sever(i: int, speed_now: Vector3) -> void:
 func remove_piece(piece: Dictionary) -> void:
 	piece.gone = true
 	piece.mesh.hide()
+	var torso: Node3D = pieces[0].mesh
+	var stump := torso.to_local(piece.mesh.global_transform * piece.root)
+	arena.bleed(torso, stump, stump.normalized(), 2.5)
 	if piece.has("part"):
 		if piece.has("link"):
 			joints.erase(piece.link)
 			piece.link.queue_free()
+		piece.node.reparent(body) # it still gets moved after standing up, so it can't go with the part
 		parts.erase(piece.part)
 		piece.part.queue_free()
 		piece.erase("part")
@@ -429,10 +500,10 @@ func remove_piece(piece: Dictionary) -> void:
 # Crawlers lie flat.
 func set_hull() -> void:
 	if crawling:
-		hull.shape.radius = 0.35
-		hull.shape.height = 1.7
+		hull.shape.radius = 0.35 * size
+		hull.shape.height = 1.7 * size
 		hull.rotation.x = PI / 2
-		hull.position.y = 0.36
+		hull.position.y = 0.36 * size
 
 # --- What special guns do to it ---
 
@@ -543,6 +614,10 @@ func tumble(delta: float) -> void:
 	position = torso.position + Vector3.DOWN * 0.9 * size
 	if health <= 0:
 		left -= delta
+		drip_time -= delta
+		if drip_time <= 0 and left > BODY_TIME - 2.5: # a trail, then a pool
+			drip_time = 0.12
+			arena.drip(torso.position + Vector3(randfn(0, 0.25), 0, randfn(0, 0.25)), 0.5)
 		if left <= 0:
 			rot_away()
 	if held > 0:

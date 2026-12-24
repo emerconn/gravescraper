@@ -225,6 +225,18 @@ func guns() -> void:
 			check(dealt > 0 and p.weapon().stats.damage > before, "%s works and hits harder than before (%d)" % [p.weapon().stats.name, dealt])
 			before = p.weapon().stats.damage
 
+	# A pair of pistols takes turns, and only the one that fired kicks.
+	p.guns.assign([a.Guns.make("pistol", 1)])
+	p.equip(0)
+	await frames(30)
+	var kicked := []
+	for i in 2:
+		p.shoot(p.weapon())
+		await frames(1)
+		kicked.append([p.hands[0].position.z > 0.01, p.hands[1].position.z > 0.01])
+		await frames(20)
+	check(kicked == [[false, true], [true, false]], "of two pistols only the one that fires kicks (%s)" % [kicked])
+
 	# Trails stay on the barrel while you move.
 	clear(a)
 	p.guns.assign([a.Guns.make("rifle")])
@@ -340,7 +352,20 @@ func guns() -> void:
 		tough.wound(2, Vector3(randf_range(-0.1, 0.1), randf_range(-0.3, 0.3), -0.1), 200)
 		tough.wound(1, Vector3(randf_range(-0.2, 0.2), randf_range(-0.2, 0.2), -0.2), 200)
 		await frames(1)
-	check(not tough.crawling and tough.health > 0, "bosses get chewed up but don't lose parts")
+	check(tough.crawling and tough.health > 0, "a boss that loses a leg crawls, and doesn't die of head wounds")
+	await frames(60)
+	check(tough.body.rotation.x < -1.2 and tough.body.position.y < 0.6, "and lies down instead of floating")
+	var loser = dummy(a, Vector3(18, 0, 14))
+	loser.launch(Vector3.FORWARD, 4)
+	await frames(5)
+	loser.sever(2, Vector3.UP)
+	loser.lose(2)
+	for i in 300:
+		await frames(1)
+		if loser.parts.is_empty() and loser.getting_up <= 0:
+			break
+	await frames(30)
+	check(loser.parts.is_empty() and loser.crawling and loser.limbs.all(func(l) -> bool: return is_instance_valid(l)), "losing a leg in the air is safe")
 	var e = dummy(a, Vector3(10, 0, 12))
 	var began := Time.get_ticks_usec()
 	for i in 20:
