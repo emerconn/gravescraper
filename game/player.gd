@@ -41,6 +41,7 @@ var hand := 0 # which one fires
 var swing := 0.0
 var safe := 0.0
 var bob := 0.0
+var shake := 0.0 # 0-2, from explosions
 var walked := 0.0 # since the last footstep
 var in_air := 0.0
 var god := false # console cheats
@@ -133,6 +134,9 @@ func _physics_process(delta: float) -> void:
 	gun.rotation = Vector3(-dip * 0.7, arc * 1.2, 0)
 	flash_mesh.position.z = weapon().stats.muzzle + hands[hand].position.z
 	flash_mesh.visible = flash_time > 0
+	shake = move_toward(shake, 0, delta * 3.5)
+	camera.h_offset = randf_range(-1, 1) * shake * shake * 0.07
+	camera.v_offset = randf_range(-1, 1) * shake * shake * 0.07
 
 # --- Carrying guns ---
 

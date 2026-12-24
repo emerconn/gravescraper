@@ -102,6 +102,7 @@ var splat_count := 0
 var playing := false # not paused
 var had_mouse := false
 var paused_at := 0
+var shrink := Curve.new() # for things that burn away
 var need_mouse := true # the test turns this off
 
 func _ready() -> void:
@@ -117,6 +118,9 @@ func _ready() -> void:
 	for theme: Dictionary in Floors.THEMES:
 		grounds[theme.name] = grid_material(Color(theme.ground), Color("23271f"))
 	build_skyline()
+	shrink.add_point(Vector2(0, 1))
+	shrink.add_point(Vector2(0.55, 0.8))
+	shrink.add_point(Vector2(1, 0))
 	build_splats()
 	Sfx.start()
 	game.add_child(ambience)
@@ -782,9 +786,10 @@ func blast(at: Vector3, reach: float, damage: int, loud := true) -> void:
 		for b in e.parts:
 			if b.position.distance_to(at) < reach:
 				b.apply_central_impulse(((b.position - at).normalized() * 5 + Vector3.UP * 3) * b.mass)
-	burst(at, Color("ff9a40"), 25)
 	if loud:
-		play("boom", at)
+		explode(at, reach)
+	else:
+		burst(at, Color("ff9a40"), 25)
 
 # --- Effects ---
 
@@ -883,13 +888,13 @@ func build_splats() -> void:
 	splats.custom_aabb = AABB(Vector3.ONE * -1e5, Vector3.ONE * 2e5)
 	game.add_child(splats)
 
-func splat(at: Vector3, normal: Vector3, size: float) -> void:
+func splat(at: Vector3, normal: Vector3, size: float, color := Color("6e0606")) -> void:
 	var flat := Basis(Quaternion(Vector3.UP, normal)) if normal.y > -0.99 else Basis(Vector3.RIGHT, PI)
 	flat = flat * Basis(Vector3.UP, randf() * TAU) * Basis.from_scale(Vector3(size, 1, size * randf_range(0.5, 1)))
 	var i := splat_count % SPLATS
 	# Slightly different heights, or overlapping ones flicker.
 	splats.multimesh.set_instance_transform(i, Transform3D(flat, at + normal * randf_range(0.012, 0.03)))
-	splats.multimesh.set_instance_color(i, Color("6e0606").darkened(randf() * 0.5))
+	splats.multimesh.set_instance_color(i, color.darkened(randf() * 0.5))
 	splat_count += 1
 	splats.multimesh.visible_instance_count = mini(splat_count, SPLATS)
 
@@ -915,6 +920,7 @@ func spray(at: Vector3, dir: Vector3, power: float) -> void:
 		p.initial_velocity_max = 5 + power * 3
 		p.lifetime = 0.9
 		p.scale_amount_min = 0.4
+		p.restart() # it had already started, with the usual settings
 	for i in int(clampf(power * 5, 2, 12)):
 		var way := (dir + Vector3(randfn(0, 0.3), randfn(-0.1, 0.25), randfn(0, 0.3))).normalized()
 		var reach := randf_range(1, 2.5 + power * 1.5)
@@ -943,6 +949,55 @@ func bleed(on: Node3D, at: Vector3, dir: Vector3, time: float) -> void:
 		life.tween_callback(func() -> void: drip(p.global_position + Vector3(randfn(0, 0.35), 0, randfn(0, 0.35)), 0.3)).set_delay(0.25)
 	life.tween_callback(p.set_emitting.bind(false))
 	life.tween_callback(p.queue_free).set_delay(0.7)
+
+# Fireball, flash, sparks, smoke, a scorch mark and a shake.
+func explode(at: Vector3, reach: float) -> void:
+	play("boom", at)
+	var big := clampf(reach / 3, 0.6, 1.8)
+	var fire := burst(at, Color("ff4a08"), 34, 0.62 * big)
+	fire.material_override = glow(Color("ff4a08"), 2.2)
+	fire.lifetime = 0.55
+	fire.initial_velocity_min = 0.8 * reach
+	fire.initial_velocity_max = 2.6 * reach
+	fire.damping_min = 3 * reach
+	fire.damping_max = 4 * reach
+	var core := burst(at, Color("ffc040"), 10, 0.8 * big)
+	core.material_override = glow(Color("ffc040"), 4)
+	core.lifetime = 0.26
+	core.initial_velocity_max = 4
+	var smoke := burst(at, Color("35312e"), 22, 0.6 * big)
+	smoke.lifetime = 2.0
+	smoke.direction = Vector3.UP
+	smoke.spread = 70
+	smoke.initial_velocity_min = 0.4 * reach
+	smoke.initial_velocity_max = 1.4 * reach
+	smoke.damping_min = 1.5
+	smoke.damping_max = 3
+	for p: CPUParticles3D in [fire, core, smoke]:
+		p.gravity = Vector3.UP * (1.5 if p == smoke else 0.0)
+		p.scale_amount_min = 0.5
+		p.scale_amount_curve = shrink
+	var sparks := burst(at, Color("ffc060"), 45)
+	sparks.initial_velocity_min = 4 * big
+	sparks.initial_velocity_max = 13 * big
+	for p: CPUParticles3D in [fire, core, smoke, sparks]:
+		p.restart() # they had already started, with the usual settings
+	if get_tree().get_node_count_in_group("flashes") < 4: # lights cost a lot
+		var light := OmniLight3D.new()
+		light.position = at + Vector3.UP * 0.4
+		light.light_color = Color("ff9a40")
+		light.light_energy = 9
+		light.omni_range = reach * 3.5
+		light.add_to_group("flashes")
+		game.add_child(light)
+		var dim := light.create_tween()
+		dim.tween_property(light, "light_energy", 0.0, 0.28)
+		dim.tween_callback(light.queue_free)
+	var ground := ray(at + Vector3.UP * 0.2, at + Vector3.DOWN * reach, WORLD)
+	if ground:
+		for i in 4:
+			splat(ground.position + Vector3(randfn(0, 0.25), 0, randfn(0, 0.25)) * big, ground.normal, 0.9 * big, Color("0b0a09"))
+	player.shake = maxf(player.shake, big * clampf(1.3 - at.distance_to(player.position) / 14, 0, 1))
 
 func burst(at: Vector3, color: Color, amount: int, size := 0.045) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
