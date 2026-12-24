@@ -62,9 +62,11 @@ func run() -> void:
 		if a.over:
 			break
 	check(a.over, "enemies kill an idle player (wave %d)" % a.wave)
+	a.hud.sensitivity.value = 2
 	a.free()
 
 	a = await new_game()
+	check(a.hud.sensitivity.value == 2, "mouse sensitivity is remembered")
 	p = a.player
 	Input.action_release("shoot")
 	var low := 100
