@@ -47,7 +47,7 @@ func bind(action: String, event: InputEvent) -> void:
 
 func _ready() -> void:
 	collision_layer = Arena.PLAYER
-	collision_mask = Arena.WORLD
+	collision_mask = Arena.WORLD | Arena.FENCE
 	var shape := CollisionShape3D.new()
 	shape.shape = CapsuleShape3D.new()
 	shape.shape.radius = 0.4

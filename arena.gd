@@ -1,40 +1,109 @@
 extends Node3D
-# Builds the level, runs the waves, and owns pausing, effects and sound.
+# Builds the tower floor by floor, runs the waves, and owns pausing, effects and sound.
 
 const Player := preload("res://player.gd")
 const Enemy := preload("res://enemy.gd")
 const Hud := preload("res://hud.gd")
 const Sfx := preload("res://sfx.gd")
 
-# '#' wall  'c' crate (jumpable cover)  'P' player  'S' enemy spawn  'H' health pickup
-const MAP := [
-	"########################",
-	"#S.........##.........S#",
-	"#..........##..........#",
-	"#...cc............cc...#",
-	"#...c...###..###...c...#",
-	"#.......#......#.......#",
-	"#..cc......H.......cc..#",
-	"#..........##..........#",
-	"#..........##..........#",
-	"#..cc..............cc..#",
-	"#.......#......#.......#",
-	"#...c...###..###...c...#",
-	"#...cc............cc...#",
-	"#..........P...........#",
-	"#..........##..........#",
-	"#S....H....##....H....S#",
-	"########################",
+# One map per floor, repeating as you climb. The outer '#' ring is the parapet.
+# '#' wall  'c' crate (jumpable cover)  'P' player  'S' grave zombies rise from  'H' health pickup
+# Keep the STAIRS cells, and the cells around them, clear on every map.
+const MAPS := [
+	[
+		"##################",
+		"#S......H.......S#",
+		"#................#",
+		"#......c..c......#",
+		"#.....##..##.....#",
+		"#.....#....#.....#",
+		"#................#",
+		"#S......cc......S#",
+		"#................#",
+		"#.....#....#.....#",
+		"#.....##..##.....#",
+		"#......c..c......#",
+		"#................#",
+		"#................#",
+		"#S......P.......S#",
+		"##################",
+	],
+	[
+		"##################",
+		"#S......SS......S#",
+		"#................#",
+		"#....c......c....#",
+		"#......####......#",
+		"#................#",
+		"#.....c....c.....#",
+		"#....##.H..##....#",
+		"#....##....##....#",
+		"#.....c....c.....#",
+		"#................#",
+		"#......####......#",
+		"#....c......c....#",
+		"#................#",
+		"#S......SS......S#",
+		"##################",
+	],
+	[
+		"##################",
+		"#S..............S#",
+		"#......cccc......#",
+		"#................#",
+		"#.....#.##.#.....#",
+		"#.....#....#.....#",
+		"#........H.......#",
+		"#....#..cc..#....#",
+		"#....#..cc..#....#",
+		"#................#",
+		"#.....#....#.....#",
+		"#.....#.##.#.....#",
+		"#................#",
+		"#......cccc......#",
+		"#S......SS......S#",
+		"##################",
+	],
+	[
+		"##################",
+		"#S......SS......S#",
+		"#................#",
+		"#.....#....#.....#",
+		"#................#",
+		"#......c..c......#",
+		"#....#......#....#",
+		"#.......cc.......#",
+		"#.......cc.......#",
+		"#....#......#....#",
+		"#......c..c......#",
+		"#................#",
+		"#.....#....#.....#",
+		"#.......H........#",
+		"#S..............S#",
+		"##################",
+	],
 ]
+const COLS := 18
+const ROWS := 16
+# Floors take turns between these, so the stairs you leave by are never the ones you came up.
+# "up" is the z direction they climb in.
+const STAIRS := [{cells = Rect2i(2, 5, 2, 6), up = -1}, {cells = Rect2i(14, 5, 2, 6), up = 1}]
 const CELL := 2.0
 const WALL_H := 4.0
 const CRATE_H := 1.2
+const PARAPET_H := 1.1
+const PARAPET_W := 0.6
+const FLOOR_H := 6.0
+const SLAB_H := 0.5
+const STEPS := 20
+const BUILD_TIME := 1.4 # for the next floor to drop in
 const HEAL := 35
 
 # Physics layers
 const WORLD := 1
 const PLAYER := 2
 const ENEMY := 4
+const FENCE := 8 # invisible: keeps everyone on the tower but lets shots out
 
 static var best := 0
 
@@ -43,7 +112,8 @@ var player: Player
 var hud: Hud
 var grid := AStarGrid2D.new()
 var spawns: Array[Vector3] = []
-var pickups: Array[Node3D] = []
+var level: Node3D # the floor being fought on
+var next: Node3D # the floor above, only once this one is cleared
 var sounds := Sfx.make_all()
 var wave := 0
 var score := 0
@@ -52,6 +122,12 @@ var alive := 0
 var timer := 2.0 # until the next spawn or wave
 var over := false
 var over_time := 0.0
+var stone := grid_material(Color("3b4039"), Color("23271f"))
+var brick := grid_material(Color("4a443f"), Color("26221f"))
+var wood := grid_material(Color("4d3521"), Color("24170d"))
+var dirt := matte(Color("2a1d12"))
+var blood := matte(Color("3d0808"))
+var amber := glow(Color("ffb040"))
 var need_mouse := true # the test turns this off
 
 func _ready() -> void:
@@ -61,62 +137,169 @@ func _ready() -> void:
 	build_lighting()
 	player = Player.new()
 	player.arena = self
-	build_level()
+	build_skyline()
+	level = build_floor(1)
+	use_map(1)
 	game.add_child(player)
 	hud = Hud.new()
 	add_child(hud)
 
 # --- Level ---
 
+static func map_of(floor_number: int) -> Array:
+	return MAPS[(floor_number - 1) % MAPS.size()]
+
+# The stairs leading up from a floor.
+static func stairs_of(floor_number: int) -> Dictionary:
+	return STAIRS[(floor_number - 1) % 2]
+
+static func floor_y(floor_number: int) -> float:
+	return (floor_number - 1) * FLOOR_H
+
+static func stairwell(floor_number: int) -> Rect2:
+	var cells: Rect2i = stairs_of(floor_number).cells
+	return Rect2(cells.position * CELL, cells.size * CELL)
+
 func cell_center(x: int, y: int) -> Vector3:
 	return Vector3((x + 0.5) * CELL, 0, (y + 0.5) * CELL)
 
 func cell_of(p: Vector3) -> Vector2i:
-	return Vector2i(clampi(int(p.x / CELL), 0, MAP[0].length() - 1), clampi(int(p.z / CELL), 0, MAP.size() - 1))
+	return Vector2i(clampi(int(p.x / CELL), 0, COLS - 1), clampi(int(p.z / CELL), 0, ROWS - 1))
 
-func build_level() -> void:
-	var w: int = MAP[0].length()
-	var h := MAP.size()
-	grid.region = Rect2i(0, 0, w, h)
+# Points pathfinding and spawning at a floor.
+func use_map(floor_number: int) -> void:
+	var map := map_of(floor_number)
+	grid.region = Rect2i(0, 0, COLS, ROWS)
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.update()
-	var size := Vector3(w * CELL, 1, h * CELL)
-	box(Vector3(size.x / 2, -0.5, size.z / 2), size, grid_material(Color("1b2233"), Color("2f6f9f")))
-	var wall := grid_material(Color("252a44"), Color("6a4fd0"))
-	var crate := grid_material(Color("5a3d1e"), Color("ff9a3c"))
-	for y in h:
-		var x := 0
-		while x < w:
-			var c: String = MAP[y][x]
+	grid.fill_solid_region(grid.region, false)
+	spawns.clear()
+	for y in ROWS:
+		for x in COLS:
+			if map[y][x] in "#c":
+				grid.set_point_solid(Vector2i(x, y))
+			elif map[y][x] == "S":
+				spawns.append(cell_center(x, y) + Vector3.UP * floor_y(floor_number))
+
+func build_floor(floor_number: int) -> Node3D:
+	var root := Node3D.new()
+	root.position.y = floor_y(floor_number)
+	game.add_child(root)
+	var edge := Rect2(0, 0, COLS * CELL, ROWS * CELL).grow(PARAPET_W - CELL)
+	if floor_number == 1:
+		slab(root, edge)
+	else:
+		# Leave a hole for the stairs coming up.
+		var hole := stairwell(floor_number - 1)
+		slab(root, Rect2(edge.position, Vector2(edge.size.x, hole.position.y - edge.position.y)))
+		slab(root, Rect2(edge.position.x, hole.end.y, edge.size.x, edge.end.y - hole.end.y))
+		slab(root, Rect2(edge.position.x, hole.position.y, hole.position.x - edge.position.x, hole.size.y))
+		slab(root, Rect2(hole.end.x, hole.position.y, edge.end.x - hole.end.x, hole.size.y))
+
+	var mid := edge.get_center()
+	for side: int in [-1, 1]:
+		var x := mid.x + side * (edge.size.x - PARAPET_W) / 2
+		var z := mid.y + side * (edge.size.y - PARAPET_W) / 2
+		for wall: Array in [[Vector3(x, 0, mid.y), Vector3(PARAPET_W, 0, edge.size.y)], [Vector3(mid.x, 0, z), Vector3(edge.size.x, 0, PARAPET_W)]]:
+			box(root, wall[0] + Vector3.UP * PARAPET_H / 2, wall[1] + Vector3.UP * PARAPET_H, brick)
+			box(root, wall[0] + Vector3.UP * FLOOR_H / 2, wall[1] + Vector3.UP * FLOOR_H, null, FENCE)
+		for corner: float in [edge.position.y, edge.end.y]:
+			# Flush with the parapet's inside, so zombies in the corner graves don't rise into it.
+			var out := signf(corner - mid.y)
+			var at := Vector3(x + side * (1.2 - PARAPET_W) / 2, 0, corner)
+			box(root, at + Vector3.UP * 1.25, Vector3(1.2, 2.5, 1.2), brick)
+			root.add_child(mesh_box(Vector3(0.4, 0.5, 0.4), amber, at + Vector3.UP * 2.75))
+			var lamp := OmniLight3D.new()
+			lamp.position = at + Vector3(-side, 3.2, -out)
+			lamp.light_color = Color("ff9a40")
+			lamp.light_energy = 2.5
+			lamp.omni_range = 13
+			root.add_child(lamp)
+
+	var map := map_of(floor_number)
+	for y in range(1, ROWS - 1):
+		var x := 1
+		while x < COLS - 1:
 			var at := cell_center(x, y)
-			match c:
+			match map[y][x]:
 				"#":
 					# One box per horizontal run of wall.
 					var end := x
-					while end < w and MAP[y][end] == "#":
-						grid.set_point_solid(Vector2i(end, y))
+					while map[y][end] == "#":
 						end += 1
-					box(Vector3((x + end) * CELL / 2, WALL_H / 2, at.z), Vector3((end - x) * CELL, WALL_H, CELL), wall)
+					box(root, Vector3((x + end) * CELL / 2, WALL_H / 2, at.z), Vector3((end - x) * CELL, WALL_H, CELL), brick)
 					x = end
 					continue
-				"c":
-					grid.set_point_solid(Vector2i(x, y))
-					box(at + Vector3.UP * CRATE_H / 2, Vector3(CELL, CRATE_H, CELL), crate)
-				"P": player.position = at
-				"S": spawns.append(at)
-				"H": add_pickup(at)
+				"c": box(root, at + Vector3.UP * CRATE_H / 2, Vector3(CELL, CRATE_H, CELL), wood)
+				"P":
+					if floor_number == 1:
+						player.position = at
+				"S": add_grave(root, at)
+				"H": add_pickup(root, at)
+				".":
+					if randf() < 0.05:
+						root.add_child(mesh_box(Vector3(randf_range(0.5, 1.6), 0.02, randf_range(0.5, 1.6)), blood, at))
 			x += 1
+	return root
 
-func box(at: Vector3, size: Vector3, mat: Material) -> void:
+func slab(root: Node3D, area: Rect2) -> void:
+	var c := area.get_center()
+	box(root, Vector3(c.x, -SLAB_H / 2, c.y), Vector3(area.size.x, SLAB_H, area.size.y), stone)
+
+# No material makes it invisible.
+func box(root: Node3D, at: Vector3, size: Vector3, mat: Material, layer := WORLD) -> void:
 	var body := StaticBody3D.new()
 	body.position = at
-	body.collision_layer = WORLD
+	body.collision_layer = layer
 	var shape := CollisionShape3D.new()
 	shape.shape = BoxShape3D.new()
 	shape.shape.size = size
 	body.add_child(shape)
-	body.add_child(mesh_box(size, mat))
-	game.add_child(body)
+	if mat:
+		body.add_child(mesh_box(size, mat))
+	root.add_child(body)
+
+func add_grave(root: Node3D, at: Vector3) -> void:
+	root.add_child(mesh_box(Vector3(1.1, 0.12, 1.8), dirt, at))
+	root.add_child(mesh_box(Vector3(0.8, 0.9, 0.18), stone, at + Vector3(0, 0.45, -0.9)))
+	root.add_child(mesh_box(Vector3(0.5, 0.2, 0.18), stone, at + Vector3(0, 1.0, -0.9)))
+
+func build_stairs() -> void:
+	var up: int = stairs_of(wave).up
+	var area := stairwell(wave)
+	var foot := area.position.y if up > 0 else area.end.y
+	var run := area.size.y / STEPS
+	var build := level.create_tween()
+	for i in STEPS:
+		var top := (i + 0.5) * FLOOR_H / STEPS
+		var step := mesh_box(Vector3(area.size.x, top, run), stone, Vector3(area.get_center().x, top / 2, foot + up * (i + 0.5) * run))
+		step.add_child(mesh_box(Vector3(area.size.x, 0.05, 0.06), amber, Vector3(0, top / 2, -up * run / 2)))
+		step.visible = false
+		level.add_child(step)
+		build.tween_callback(step.show).set_delay(BUILD_TIME / STEPS)
+	build.tween_callback(open_stairs)
+
+# You walk on a smooth ramp; the steps are only for show.
+func open_stairs() -> void:
+	var up: int = stairs_of(wave).up
+	var area := stairwell(wave)
+	var foot := area.position.y if up > 0 else area.end.y
+	var head := area.end.y if up > 0 else area.position.y
+	var points := PackedVector3Array()
+	for x: float in [area.position.x, area.end.x]:
+		points.append_array([Vector3(x, 0, foot), Vector3(x, 0, head), Vector3(x, FLOOR_H, head)])
+	var ramp := ConvexPolygonShape3D.new()
+	ramp.points = points
+	var body := StaticBody3D.new()
+	body.collision_layer = WORLD
+	var shape := CollisionShape3D.new()
+	shape.shape = ramp
+	body.add_child(shape)
+	level.add_child(body)
+	# Anyone standing where the stairs grew ends up on top of them.
+	var p := player.position
+	if area.has_point(Vector2(p.x, p.z)):
+		player.position.y = maxf(p.y, level.position.y + absf(p.z - foot) / area.size.y * FLOOR_H + 0.3)
 
 static func mesh_box(size: Vector3, mat: Material, at := Vector3.ZERO) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
@@ -134,9 +317,16 @@ static func glow(color: Color, energy := 2.0) -> StandardMaterial3D:
 	m.emission_energy_multiplier = energy
 	return m
 
-func grid_material(base: Color, line: Color) -> StandardMaterial3D:
+static func matte(color: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	return m
+
+static func grid_material(base: Color, line: Color) -> StandardMaterial3D:
 	var img := Image.create(128, 128, true, Image.FORMAT_RGB8)
-	img.fill(base)
+	for i in 128:
+		for j in 128:
+			img.set_pixel(i, j, base * randf_range(0.8, 1.1))
 	for i in 128:
 		for j in 3:
 			img.set_pixel(i, j, line)
@@ -147,37 +337,80 @@ func grid_material(base: Color, line: Color) -> StandardMaterial3D:
 	m.uv1_triplanar = true
 	m.uv1_world_triplanar = true
 	m.uv1_scale = Vector3.ONE / CELL
-	m.roughness = 0.7
+	m.roughness = 0.95
 	return m
 
 func build_lighting() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("0b1024")
+	env.background_color = Color("0c1412")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("8fa3e0")
-	env.ambient_light_energy = 0.7
+	env.ambient_light_color = Color("8fa898")
+	env.ambient_light_energy = 0.6
 	env.fog_enabled = true
-	env.fog_light_color = Color("141a3a")
-	env.fog_density = 0.012
+	env.fog_light_color = Color("1a2a22")
+	env.fog_density = 0.008
 	env.glow_enabled = true
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-55, 35, 0)
-	sun.light_color = Color("cdd8ff")
-	sun.shadow_enabled = true
-	add_child(sun)
+	var moonlight := DirectionalLight3D.new()
+	moonlight.rotation_degrees = Vector3(-40, 25, 0)
+	moonlight.light_color = Color("c4dccb")
+	moonlight.light_energy = 0.8
+	moonlight.shadow_enabled = true
+	add_child(moonlight)
+	var moon := MeshInstance3D.new()
+	moon.mesh = SphereMesh.new()
+	moon.mesh.radius = 45
+	moon.mesh.height = 90
+	var mat := matte(Color("d9e6c4"))
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.disable_fog = true
+	moon.material_override = mat
+	moon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	moon.position = moonlight.basis.z * 900
+	add_child(moon)
 
-func add_pickup(at: Vector3) -> void:
+# A dead city around the tower. You climb past its rooftops.
+func build_skyline() -> void:
+	var img := Image.create(32, 32, false, Image.FORMAT_RGB8)
+	img.fill(Color("0d1210"))
+	for x in range(1, 32, 4):
+		for y in range(1, 32, 4):
+			if randf() < 0.12:
+				img.fill_rect(Rect2i(x, y, 2, 2), Color("8a6a2c"))
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = ImageTexture.create_from_image(img)
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.uv1_triplanar = true
+	mat.uv1_world_triplanar = true
+	mat.uv1_scale = Vector3.ONE / 16
+	var city := MultiMesh.new()
+	city.transform_format = MultiMesh.TRANSFORM_3D
+	city.mesh = BoxMesh.new()
+	city.instance_count = 160
+	var middle := Vector3(COLS, 0, ROWS) * CELL / 2
+	for i in city.instance_count:
+		var size := Vector3(randf_range(10, 22), randf_range(6, 42), randf_range(10, 22))
+		var at := middle + Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * randf_range(65, 210)
+		city.set_instance_transform(i, Transform3D(Basis.from_scale(size), at + Vector3.UP * (size.y / 2 - 1)))
+	var m := MultiMeshInstance3D.new()
+	m.multimesh = city
+	m.material_override = mat
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(m)
+	add_child(mesh_box(Vector3(800, 0.1, 800), matte(Color("0a0f0c")), middle + Vector3.DOWN))
+
+func add_pickup(root: Node3D, at: Vector3) -> void:
 	var p := Node3D.new()
 	p.position = at + Vector3.UP * 0.8
-	var mat := glow(Color("35ff7a"), 1.5)
+	var mat := glow(Color("ff3848"), 1.5)
 	p.add_child(mesh_box(Vector3(0.6, 0.2, 0.2), mat))
 	p.add_child(mesh_box(Vector3(0.2, 0.6, 0.2), mat))
-	game.add_child(p)
-	pickups.append(p)
+	p.add_to_group("pickups")
+	root.add_child(p)
 
 # --- Game loop ---
 
@@ -203,37 +436,68 @@ func _process(delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	if get_tree().paused or over:
 		return
-	for p in pickups:
+	for p in get_tree().get_nodes_in_group("pickups"):
 		p.rotate_y(delta * 2)
-		if p.visible and player.health < player.MAX_HEALTH and p.position.distance_to(player.position + Vector3.UP * 0.8) < 1.3:
-			p.visible = false
+		if player.health < player.MAX_HEALTH and p.global_position.distance_to(player.position + Vector3.UP * 0.8) < 1.3:
+			p.queue_free()
 			player.health = mini(player.health + HEAL, player.MAX_HEALTH)
 			play("heal")
+	if next:
+		if reached_next():
+			enter_next()
+		return
 	timer -= delta
 	if timer > 0:
 		return
 	if to_spawn > 0:
 		spawn_enemy()
 		to_spawn -= 1
-		timer = 0.7
+		timer = 0.6
 	elif alive == 0:
-		start_wave()
+		start_wave() # only the first; the rest start when you reach their floor
 
 func start_wave() -> void:
 	wave += 1
-	to_spawn = 3 + wave * 2
+	to_spawn = 4 + wave * 3
 	timer = 1.5
-	for p in pickups:
-		p.visible = true
-	hud.announce("WAVE %d" % wave)
+	hud.announce("FLOOR %d" % wave)
 	play("wave")
 
+func floor_cleared() -> void:
+	next = build_floor(wave + 1)
+	var rest := next.position.y
+	next.position.y += 30
+	next.create_tween().tween_property(next, "position:y", rest, BUILD_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	build_stairs()
+	hud.announce("FLOOR CLEARED\nClimb the stairs")
+	play("rumble")
+
+func reached_next() -> bool:
+	# Clear of the hole, so it can be sealed without catching you.
+	var clear := not stairwell(wave).grow(0.5).has_point(Vector2(player.position.x, player.position.z))
+	return clear and player.is_on_floor() and player.position.y > floor_y(wave + 1) - 0.1
+
+func enter_next() -> void:
+	slab(next, stairwell(wave))
+	level.queue_free()
+	level = next
+	next = null
+	use_map(wave + 1)
+	start_wave()
+
+func pick_grave() -> Vector3:
+	var far := spawns.filter(func(s: Vector3) -> bool: return s.distance_to(player.position) > 8)
+	return far.pick_random() + Vector3(randf_range(-0.4, 0.4), 0, randf_range(-0.4, 0.4))
+
 func spawn_enemy() -> void:
-	var far := spawns.filter(func(s: Vector3) -> bool: return s.distance_to(player.position) > 12)
 	var e := Enemy.new()
 	e.arena = self
-	e.shooter = wave > 1 and randf() < 0.35
-	e.position = far.pick_random() + Vector3(randf_range(-0.4, 0.4), 0, randf_range(-0.4, 0.4))
+	var roll := randf()
+	if wave > 2 and roll < 0.2:
+		e.kind = "spitter"
+	elif wave > 1 and roll < 0.5:
+		e.kind = "runner"
+	e.position = pick_grave()
 	game.add_child(e)
 	alive += 1
 
@@ -241,9 +505,8 @@ func enemy_died(points: int) -> void:
 	alive -= 1
 	score += points
 	best = maxi(best, score)
-	if alive == 0 and to_spawn == 0:
-		timer = 3.0
-		hud.announce("WAVE CLEARED")
+	if alive == 0 and to_spawn == 0 and not over:
+		floor_cleared()
 
 func game_over() -> void:
 	over = true

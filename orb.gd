@@ -1,5 +1,5 @@
 extends Node3D
-# A slow enemy shot.
+# A slow glob of acid.
 
 const Arena := preload("res://arena.gd")
 
@@ -12,7 +12,7 @@ func _ready() -> void:
 	m.mesh = SphereMesh.new()
 	m.mesh.radius = 0.18
 	m.mesh.height = 0.36
-	m.material_override = Arena.glow(Color("e07bff"), 4)
+	m.material_override = Arena.glow(Color("a6ff3a"), 4)
 	add_child(m)
 
 func _physics_process(delta: float) -> void:
@@ -22,6 +22,6 @@ func _physics_process(delta: float) -> void:
 	if hit and hit.collider == arena.player:
 		arena.player.hurt(10, position - velocity)
 	if hit or life <= 0:
-		arena.burst(position, Color("e07bff"), 8)
+		arena.burst(position, Color("a6ff3a"), 8)
 		queue_free()
 	position = next

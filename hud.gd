@@ -71,15 +71,15 @@ func refresh(arena: Node3D, paused: bool) -> void:
 	health.modulate = Color("ff5566") if p.health <= 30 else Color.WHITE
 	ammo.text = "RELOADING" if p.reloading > 0 else "%d / %d" % [p.ammo, p.MAG]
 	score.text = "SCORE %d\nBEST %d" % [arena.score, arena.best]
-	wave.text = "WAVE %d\nENEMIES %d" % [arena.wave, arena.alive + arena.to_spawn]
+	wave.text = "FLOOR %d\n%s" % [maxi(arena.wave, 1), "CLIMB" if arena.next else "ZOMBIES %d" % (arena.alive + arena.to_spawn)]
 	dim.visible = paused or arena.over
 	menu.visible = dim.visible
 	options.visible = paused # needs a free cursor
 	cross.visible = not dim.visible
 	if arena.over:
-		menu.text = "YOU DIED\nWave %d   Score %d   Best %d\n\nClick to play again" % [arena.wave, arena.score, arena.best]
+		menu.text = "YOU DIED\nFloor %d   Score %d   Best %d\n\nClick to play again" % [arena.wave, arena.score, arena.best]
 	else:
-		menu.text = "CLICK TO PLAY\n\nWASD move   Mouse aim   Left click shoot\nSpace jump   R reload   Esc pause\n\nHeadshots do extra damage"
+		menu.text = "GRAVESCRAPER\nClick to play\n\nWASD move   Mouse aim   Left click shoot\nSpace jump   R reload   Esc pause\n\nClear each floor to climb the tower\nHeadshots do extra damage"
 
 func fade(c: CanvasItem, from: float, hold: float, time: float) -> void:
 	c.modulate.a = from
