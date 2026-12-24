@@ -198,5 +198,13 @@ func encounter(a, which: String) -> bool:
 			await create_timer(2.1).timeout
 			p.click = 0.08
 			await create_timer(1.8).timeout
+		"press":
+			var m = a.stand("pap", "", p.position + Vector3(0, 0, -3), 0.0, 0.0)
+			a.cash = 99999
+			await create_timer(1.1).timeout
+			m.use()
+			await create_timer(5.6).timeout
+			m.use()
+			await create_timer(0.6).timeout
 		_: return false
 	return true
