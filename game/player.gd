@@ -11,7 +11,7 @@ const JUMP := 7.5
 const GRAVITY := 18.0
 const SENSITIVITY := 0.0022
 const BASE_HEALTH := 100
-const HEADSHOT := 2.5
+const HEADSHOT := 2.0 # a pistol needs two, so you see the first one take a chunk
 const LIMB := 0.6 # arms and legs come off before they kill
 const GUN_POS := Vector3(0.2, -0.17, -0.42)
 const HURT_DELAY := 0.35 # so a crowd can't kill you instantly
@@ -28,6 +28,7 @@ const SLASHES := [
 	[[Vector3(0.45, -0.5, -0.35), Vector3(0.7, -0.6, -0.4), Vector3(-0.3, 0.5, -0.8)], [Vector3(0.05, -0.1, -0.9), Vector3(0, 0.05, -1), Vector3(-0.75, 0.65, 0)], [Vector3(-0.35, 0.15, -0.4), Vector3(-0.7, 0.65, -0.3), Vector3(-0.1, 0.3, 0.95)]],
 ]
 const SLASH_TIMES := [0.07, 0.15, 0.24, 0.32, 0.6] # wound up, in front, followed through, let go, back to carrying
+const CUT_TIME := 0.1 # when the blade is in front of you
 const COMBO := 1.1 # seconds before the slashes start over
 const BASH := {damage = 60, reach = 2.4, delay = 0.5} # for when you're out of ammo
 
@@ -309,8 +310,7 @@ func shoot(g: Dictionary) -> void:
 		slash = 0
 		slash_from = Transform3D(gun.basis.orthonormalized(), gun.position)
 		camera.rotation.z = [0.03, -0.03, 0.0, 0.045][combo]
-		for i in swing_at(s.damage, s.reach):
-			health = mini(health + s.heal, max_health)
+		get_tree().create_timer(CUT_TIME, false).timeout.connect(reap.bind(s, combo))
 		return
 	hand = (hand + 1) % hands.size() # left, right, left
 	recoil[hand] = 1.0
@@ -380,6 +380,8 @@ func bullets(s: Dictionary) -> void:
 			headshot = headshot or head
 			struck[e] = struck.get(e, 0) + 1
 			var was_alive: bool = e.health > 0
+			if not head and e.clings_on(s.damage):
+				continue
 			if hit.has("piece"):
 				e.wound(hit.piece, hit.on_piece, s.damage)
 			e.hurt(int(s.damage * (HEADSHOT if head else LIMB if hit.get("piece", 0) > 1 else 1.0)), head)
@@ -476,21 +478,68 @@ func fling(s: Dictionary) -> void:
 	caught = []
 	arena.play("boom")
 
-# Hits everything in front of you. Returns how many died.
-func swing_at(damage: int, reach: float) -> int:
-	swing = 1.0
-	var kills := 0
-	var ahead := -basis.z
-	for e in arena.near(position, reach):
+# Whoever is in front of you, alive ("enemies") or not ("bodies").
+func in_front(group: String, reach: float) -> Array:
+	return get_tree().get_nodes_in_group(group).filter(func(e) -> bool:
 		var to: Vector3 = e.position - position
-		if Vector3(to.x, 0, to.z).normalized().dot(ahead) > 0.3 or to.length() < 1:
-			e.hurt(damage)
-			arena.hud.hit_marker(false)
-			if e.health <= 0:
-				kills += 1
-				if damage > BASH.damage: # the scythe
-					e.sever(1, ahead * 3 + Vector3.UP * 5)
-	return kills
+		return to.length() < reach and (Vector3(to.x, 0, to.z).normalized().dot(-basis.z) > 0.3 or to.length() < 1))
+
+func swing_at(damage: int, reach: float) -> void:
+	swing = 1.0
+	for e in in_front("enemies", reach):
+		e.hurt(damage)
+		arena.hud.hit_marker(false)
+
+# Which way the blade's tip moves across the screen in a slash.
+static func sweep(cut: int) -> Vector3:
+	var tips: Array = [0, 2].map(func(i: int) -> Vector3:
+		var pose: Array = SLASHES[cut][i]
+		return pose[0] + pose[1].normalized() * 0.6 + pose[2].normalized() * 0.35)
+	var way: Vector3 = tips[1] - tips[0]
+	return Vector3(way.x, way.y, 0).normalized()
+
+# The scythe cuts everything in front of you, the way the blade goes and about where you look.
+# The dead still lying there get cut again.
+func reap(s: Dictionary, cut: int) -> void:
+	if arena.over:
+		return
+	var way := camera.global_basis * sweep(cut)
+	var normal := (camera.global_basis * sweep(cut).cross(Vector3.FORWARD)).normalized()
+	var targets := in_front("enemies", s.reach) + in_front("bodies", s.reach)
+	targets.sort_custom(func(a, b) -> bool: return a.position.dot(way) < b.position.dot(way))
+	for i in targets.size():
+		if i: # in the order the blade gets there, which also spreads the work out
+			await get_tree().physics_frame
+		if is_instance_valid(targets[i]) and not targets[i].is_queued_for_deletion():
+			cut_down(targets[i], s, normal, way)
+
+func cut_down(e, s: Dictionary, normal: Vector3, way: Vector3) -> void:
+	var plane := Plane(normal, blade_through(e))
+	if e.health <= 0:
+		if e.parts and e.pieces.size() < 10 and e.is_in_group("bodies"):
+			e.slice(plane, way)
+		return
+	arena.hud.hit_marker(false)
+	if absf(normal.y) > 0.8 and e.clings_on(s.damage, e.CLING, Plane(normal, e.pieces[0].mesh.global_position - Vector3.UP * randf_range(0, 0.15)), way):
+		return
+	e.hurt(s.damage)
+	if e.health > 0:
+		e.gash(plane, way)
+		return
+	health = mini(health + s.heal, max_health)
+	if e.parts:
+		e.slice(plane, way)
+	else: # still in its grave
+		e.sever(1, way * 3 + Vector3.UP * 5)
+
+# Where the blade meets a body: where you look, a little lower, but never past its edges.
+func blade_through(e) -> Vector3:
+	var chest: Vector3 = e.pieces[0].mesh.global_position
+	var eye := camera.global_position
+	var ahead := -camera.global_basis.z
+	var off := eye + ahead * maxf((chest - eye).dot(ahead), 0.5) - chest
+	var side := Vector3(off.x, 0, off.z).limit_length(0.12)
+	return chest + Vector3(side.x, clampf(off.y, -0.5, 0.5) - randf_range(0, 0.45), side.z) * e.size
 
 func hurt(damage: int, from: Vector3) -> void:
 	if arena.over or god or safe > 0:

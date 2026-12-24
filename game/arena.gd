@@ -33,6 +33,7 @@ const CROWD := 24 # most zombies at once
 const BODIES := 12 # most dead ones lying around
 const GIBS := 45 # most loose body parts
 const GIB_TIME := 10.0
+const LEGLESS := 0.08 # zombies that crawl from the start
 const SPLATS := 500 # most blood stains from fighting; the oldest go first
 const BLOOD := Color("a00a0a")
 const MAX_LINES := 1200.0 # the 3D view is drawn at most this tall, then stretched; the text stays sharp
@@ -98,6 +99,7 @@ var dirt := matte(Color("2a1d12"))
 var blood := matte(Color("3d0808"))
 var flesh := matte(Color("a81616"))
 var bone := matte(Color("d8cdb0"))
+var insides := [flesh, bone, matte(Color("d98a92"))] # and brain
 var amber := glow(Color("ffb040"))
 var splats := MultiMeshInstance3D.new() # all of them at once, because each separate one costs time
 var splat_count := 0
@@ -174,7 +176,7 @@ func warm_up() -> void:
 			for piece in e.pieces:
 				Gore.carve(piece, Vector3.ZERO, 0.1)
 				piece.mesh.material_override = null
-				piece.mesh.mesh = Gore.build(piece, piece.cells, flesh, bone)
+				piece.mesh.mesh = Gore.build(piece, piece.cells, insides)
 	var orb := Orb.new()
 	orb.process_mode = PROCESS_MODE_DISABLED
 	all.add_child(orb)
@@ -697,6 +699,8 @@ func spawn_enemy(kind := "") -> void:
 		e.kind = "runner"
 	e.position = pick_grave()
 	game.add_child(e)
+	if not kind and e.kind != "boss" and wave > 1 and randf() < LEGLESS:
+		e.start_legless()
 	alive += 1
 
 func earn(points: int) -> void:
@@ -784,9 +788,16 @@ func near(at: Vector3, reach: float) -> Array:
 func blast(at: Vector3, reach: float, damage: int, loud := true) -> void:
 	for e: Enemy in near(at + Vector3.DOWN * 0.9, reach):
 		e.kick = (e.position + Vector3.UP - at).normalized() * 9 + Vector3.UP * 4
+		if e.clings_on(damage, 0.35):
+			e.kick = Vector3.ZERO
+			continue
 		e.hurt(damage)
 		if e.health <= 0 and e.parts: # blown apart
 			e.blow_apart(0.6)
+		elif e.health > 0 and damage > e.max_health / 4 and randf() < 0.35: # lives, but not in one piece
+			var i := randi_range(2, 5)
+			e.sever(i, e.kick)
+			e.lose(i)
 		e.kick = Vector3.ZERO
 	for e: Enemy in get_tree().get_nodes_in_group("bodies"):
 		for b in e.parts:
@@ -853,12 +864,15 @@ func add_gib(piece: Dictionary, cells: PackedByteArray, speed: Vector3) -> void:
 		old[0].queue_free()
 	var from: Transform3D = piece.mesh.global_transform
 	var m := MeshInstance3D.new()
-	m.mesh = Gore.build(piece, cells, flesh, bone)
+	m.mesh = Gore.build(piece, cells, insides)
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var box: AABB = m.mesh.get_aabb()
 	var size := from.basis.get_scale()
 	m.scale = size
 	m.position = -box.get_center() * size
+	for extra in piece.mesh.get_children(): # its eyes go with it
+		if extra is MeshInstance3D and extra.visible and cells[Gore.index(piece.dims, Gore.cell_at(piece, extra.position))] and not Gore.is_cut(piece, extra.position):
+			m.add_child(extra.duplicate())
 	var b := RigidBody3D.new()
 	b.collision_layer = 0
 	b.collision_mask = WORLD

@@ -22,13 +22,14 @@ const BOSS_SIZE := 1.6
 const CHARGE_EVERY := 6.0
 const FREEZE_TIME := 5.0
 const HELD_TIME := 4.0
-const LOSE := [0.45, 0.6, 0.75, 0.6, 0.75, 0.6] # a part is lost below this share of itself; same order as pieces
+const LOSE := [0.35, 0.45, 0.75, 0.6, 0.75, 0.6] # a part is lost below this share of itself; same order as pieces
 const BOSS_LEAST := 0.6 # bosses keep this much of their head and torso, but can lose arms and legs
 const TOSS_TIME := 0.5 # a throw keeps pushing this long, so it gets over the edge
 const GET_UP := 0.4
 const BODY_TIME := 6.0 # how long the dead lie around
 const FALL := 6.0 # this far below the floor counts as thrown off the roof
 const OVERKILL := 1.2 # this many times its full health in a quarter second blows it apart
+const CLING := 0.25 # a body shot that would kill has this chance to take the legs instead
 const LOST := 20.0 # seconds without seeing the player before it tries another grave
 
 var arena: Node3D
@@ -47,6 +48,7 @@ var push := Vector3.ZERO # which way it's pinned
 var cold := 0.0 # freezes at 1
 var shatter := 0
 var shattered := false # breaks into loose pieces
+var sliced := false # by a blade, so it doesn't also blow apart
 var thrown := false
 var toss := Vector3.ZERO # sideways speed of a throw
 var toss_time := 0.0
@@ -120,7 +122,7 @@ func _ready() -> void:
 	var head := Arena.mesh_box(Vector3(0.4, 0.42, 0.4), skin, Vector3(0, 1.48, -0.05))
 	head.rotation.z = randf_range(-0.35, 0.35)
 	body.add_child(head)
-	pieces.append({node = head, mesh = head, size = Vector3(0.4, 0.42, 0.4), root = Vector3(0, -0.21, 0), joint = Vector3(0, -0.22, 0), bend = 0.6, mass = 5.0})
+	pieces.append({node = head, mesh = head, size = Vector3(0.4, 0.42, 0.4), root = Vector3(0, -0.21, 0), joint = Vector3(0, -0.22, 0), bend = 0.6, mass = 5.0, brain = true})
 	var eyes := Arena.glow(Color("ffd23a"), 3)
 	detail(head, Vector3(0.24, 0.09, 0.03), arena.blood, Vector3(0, -0.12, -0.2))
 	for side: float in [-1.0, 1.0]:
@@ -338,7 +340,7 @@ func hurt(amount: int, head := false) -> void:
 			arena.earn(50)
 		die()
 		if head and kind != "boss":
-			pop(1)
+			ruin_head(float(recent) / max_health)
 		blow_up.call_deferred() # once every pellet has landed
 	elif cold < 1:
 		skin.emission_energy_multiplier = 1.5
@@ -359,8 +361,6 @@ func die() -> void:
 		sink.tween_callback(queue_free)
 	else:
 		limp(not shattered)
-		for b in parts:
-			b.collision_layer &= ~Arena.ENEMY # shots go through the dead
 		if not kick:
 			kick = (position - arena.player.position).normalized() * 3.5 + Vector3.UP * 1.5
 		shove(kick)
@@ -396,7 +396,7 @@ func away() -> Vector3:
 # --- Losing pieces ---
 
 func blow_up() -> void:
-	if recent >= max_health * OVERKILL and rising <= 0:
+	if recent >= max_health * OVERKILL and rising <= 0 and not sliced:
 		blow_apart(0.65)
 
 # Each part but the torso has this chance to come off, whole or in bits.
@@ -409,6 +409,8 @@ func blow_apart(chance: float) -> void:
 				pop(i)
 			else:
 				sever(i, kick + away() * 3 + random_direction() * 4 + Vector3.UP * 3)
+	if chance < 1 and parts and randf() < 0.5: # the body tears in two as well
+		slice(Plane(random_direction(), pieces[0].mesh.global_position), away())
 	var torso := pieces[0]
 	Gore.carve(torso, Vector3(randf_range(-0.2, 0.2), randf_range(-0.2, 0.2), randf_range(-0.15, 0.15)), 0.24)
 	if not torso.has("dirty"):
@@ -417,23 +419,66 @@ func blow_apart(chance: float) -> void:
 	arena.spray(torso.mesh.global_position, (away() + Vector3.UP * 0.6).normalized(), 2.5)
 	arena.play("chest", position)
 
+# A deadly headshot. Small guns mostly leave a hole or take a slab off; the more overkill, the more likely it's all gone.
+func ruin_head(force: float) -> void:
+	var head := pieces[1]
+	if head.has("gone"):
+		return
+	var roll := randf() + clampf((force - 1) * 0.25, 0, 0.6)
+	if roll > 1.1:
+		pop(1)
+		return
+	if roll > 0.95: # clean off
+		sever(1, away() * 4 + Vector3.UP * 4 + random_direction())
+		return
+	if roll > 0.4: # the top, the face, a side or the back
+		var out := Vector3(randfn(0, 1), absf(randfn(0.5, 0.8)), randfn(0, 1)).normalized()
+		var at: Transform3D = head.mesh.global_transform
+		var off := Gore.cut(head, Plane((at.basis * out).normalized(), at * (out * randf_range(-0.04, 0.08))))
+		if off:
+			shatter_piece(off, randi_range(1, 3))
+			arena.spray(at.origin, ((at.basis * out).normalized() + away()).normalized(), 2.0)
+			arena.play("head", position, randf_range(1.05, 1.3))
+	else: # in one side and out the other
+		var through: Vector3 = (head.mesh.global_basis.inverse() * away()).normalized()
+		Gore.carve(head, through * 0.13, randf_range(0.14, 0.19))
+		arena.spray(head.mesh.global_transform * (through * 0.2), away(), 2.2)
+		arena.play("crack", position)
+	arena.bleed(head.mesh, Vector3.ZERO, Vector3.UP, 1.5)
+	if head.has("cells") and not head.has("dirty"):
+		head.dirty = true
+		settle.call_deferred(1)
+
+# Throws a piece as a few uneven lumps, never the same ones twice.
+func shatter_piece(piece: Dictionary, lumps: int) -> void:
+	var d: Vector3i = piece.dims
+	var seeds: Array[Vector3] = []
+	var bits: Array[PackedByteArray] = []
+	for n in lumps:
+		seeds.append(Vector3(randf() * d.x, randf() * d.y, randf() * d.z))
+		var bit := PackedByteArray()
+		bit.resize(piece.cells.size())
+		bits.append(bit)
+	for n in piece.cells.size():
+		if piece.cells[n]:
+			var c := Vector3(n % d.x, n / d.x % d.y, n / (d.x * d.y))
+			var best := 0
+			for k in lumps:
+				if c.distance_squared_to(seeds[k]) < c.distance_squared_to(seeds[best]):
+					best = k
+			bits[best][n] = 1
+	for n in lumps:
+		if bits[n].count(1):
+			var out := seeds[n] / Vector3(d) - Vector3.ONE / 2 if lumps > 1 else Vector3.ZERO
+			arena.add_gib(piece, bits[n], piece.mesh.global_basis.orthonormalized() * out * randf_range(5, 14) + away() * randf_range(1, 5) + Vector3.UP * randf_range(1.5, 5))
+
 # Bursts a part into bits.
 func pop(i: int) -> void:
 	var piece := pieces[i]
 	if piece.has("gone"):
 		return
 	Gore.split(piece)
-	var d: Vector3i = piece.dims
-	for corner in 8:
-		var bit := PackedByteArray()
-		bit.resize(piece.cells.size())
-		for n in bit.size():
-			var c := Vector3i(n % d.x, n / d.x % d.y, n / (d.x * d.y))
-			if int(c.x * 2 >= d.x) + 2 * int(c.y * 2 >= d.y) + 4 * int(c.z * 2 >= d.z) == corner:
-				bit[n] = piece.cells[n]
-		if bit.count(1):
-			var out := Vector3(corner % 2, corner / 2 % 2, corner / 4) - Vector3.ONE / 2
-			arena.add_gib(piece, bit, piece.mesh.global_basis.orthonormalized() * out * randf_range(4, 8) + away() * 3 + Vector3.UP * randf_range(2, 5))
+	shatter_piece(piece, randi_range(4, 9))
 	arena.spray(piece.mesh.global_position, (away() + Vector3.UP).normalized(), 1.8)
 	arena.play("head" if i == 1 else "rip", position)
 	piece.left = 0.0
@@ -459,7 +504,7 @@ func wound(i: int, at: Vector3, power: int) -> void:
 	var piece := pieces[i]
 	if piece.has("gone") or kind == "boss" and i < 2 and piece.get("left", 1.0) < BOSS_LEAST:
 		return
-	var radius := clampf(0.1 + power * 0.0012, 0.1, 0.24) * (0.75 if i > 1 else 1.0) * (0.6 if kind == "boss" else 1.0)
+	var radius := clampf(0.14 + power * 0.0011, 0.15, 0.2 if i == 1 else 0.3) * (0.7 if i > 1 else 1.0) * (0.6 if kind == "boss" else 1.0)
 	var chunks := Gore.carve(piece, at, radius)
 	arena.spray(piece.mesh.global_transform * at, away(), clampf(0.25 + power * 0.008, 0.3, 1.5) if chunks else 0.3)
 	if not piece.has("dirty"): # several pellets, one rebuild
@@ -469,6 +514,119 @@ func wound(i: int, at: Vector3, power: int) -> void:
 		if i > 0 and randf() < 0.35: # bone
 			arena.play("crack", position, randf_range(1.0, 1.4))
 		settle.call_deferred(i)
+
+# --- Blades ---
+
+# Cuts the whole body along a plane: chest, head and whatever limbs are in the way. For the dead, who can be cut again.
+func slice(plane: Plane, way: Vector3) -> void:
+	if parts:
+		gather()
+	sliced = true
+	if plane.normal.y < 0:
+		plane = -plane
+	for k in pieces.size():
+		var torso := pieces[k]
+		if torso.root != Vector3.ZERO:
+			continue
+		var under := Gore.cut(torso, -plane)
+		if not under:
+			continue
+		var m := MeshInstance3D.new()
+		body.add_child(m)
+		m.global_transform = torso.mesh.global_transform
+		under.mesh = m
+		under.node = m
+		torso.mass /= 2
+		under.mass = torso.mass
+		pieces.append(under)
+		for i in range(1, 6):
+			if pieces[i].get("on", 0) == k and not plane.is_point_over(pieces[i].mesh.global_transform * pieces[i].root):
+				pieces[i].on = pieces.size() - 1
+		redraw(k)
+		redraw(pieces.size() - 1)
+		bleed_from_cut(torso)
+		bleed_from_cut(under)
+	for i in range(1, 6):
+		var piece := pieces[i]
+		if piece.has("gone"):
+			continue
+		var root_over := plane.is_point_over(piece.mesh.global_transform * piece.root)
+		var on := pieces[piece.get("on", 0)]
+		cut_limb(i, -plane if root_over else plane, way)
+		if plane.is_point_over(on.mesh.global_transform * Gore.bounds(on).get_center()) != root_over: # cut right at the joint
+			sever(i, way * 3 + Vector3.UP * randf_range(2, 4.5))
+	limp(not shattered)
+	for b in parts:
+		if plane.is_point_over(b.position):
+			b.linear_velocity += plane.normal * 1.6 + way * 2.5 + Vector3.UP * 1.2
+		else:
+			b.linear_velocity -= plane.normal * 1.2
+	arena.spray(pieces[0].mesh.global_position, (way + Vector3.UP * 0.3).normalized(), 2.5)
+	arena.play("rip", position)
+	arena.play("chest", position)
+
+# Takes off what's over the plane. Returns whether there was anything.
+func cut_limb(i: int, plane: Plane, way: Vector3) -> bool:
+	if pieces[i].has("gone"):
+		return false
+	var off := Gore.cut(pieces[i], plane)
+	if not off:
+		return false
+	arena.add_gib(off, off.cells, plane.normal * 1.5 + way * randf_range(2, 4) + Vector3.UP * randf_range(1.5, 3.5))
+	redraw(i)
+	bleed_from_cut(pieces[i])
+	return true
+
+func bleed_from_cut(piece: Dictionary) -> void:
+	var plane: Plane = piece.cuts[-1]
+	arena.bleed(piece.mesh, plane.project(Gore.bounds(piece).get_center()), plane.normal, 1.5)
+
+# A slash it survives: deep wounds along the blade, and perhaps an arm or a leg.
+func gash(plane: Plane, way: Vector3) -> void:
+	var from: Vector3 = arena.player.camera.global_position
+	for k: float in [-0.25, 0.0, 0.25]:
+		var hit := struck(from, (plane.project(pieces[0].mesh.global_position) + way * k * size - from).normalized())
+		if hit:
+			wound(hit.piece, hit.on_piece, 90)
+	for i in range(2, 6):
+		var root: Vector3 = pieces[i].mesh.global_transform * pieces[i].root
+		var was_lost := is_lost(i)
+		if randf() < 0.4 and cut_limb(i, -plane if plane.is_point_over(root) else plane, way):
+			arena.play("rip", position)
+			if is_lost(i) and not was_lost:
+				lose(i)
+
+# Now and then a zombie that should have died loses its legs, or everything below the waist, and keeps coming.
+func clings_on(amount: int, chance := CLING, waist: Variant = null, way := Vector3.ZERO) -> bool:
+	if amount < health or health <= 0 or crawling or parts or rising > 0 or frozen > 0 or kind == "boss" or arena.insta > 0 or randf() > chance:
+		return false
+	if waist != null:
+		var off := Gore.cut(pieces[0], -waist if waist.normal.y > 0 else waist)
+		if not off:
+			return false
+		arena.add_gib(off, off.cells, way * 2)
+		redraw(0)
+		bleed_from_cut(pieces[0])
+	health = maxi(max_health * 2 / 5, 1)
+	var both: bool = waist != null or randf() < 0.6
+	var one: int = [2, 4].pick_random()
+	for i: int in [2, 4]:
+		if both or i == one:
+			sever(i, away() * 2 + random_direction() * 2 + Vector3.UP * 2)
+			lose(i)
+	arena.spray(middle() + Vector3.DOWN * 0.5, away(), 2.0)
+	return true
+
+# Some climb out of the grave without legs to begin with.
+func start_legless() -> void:
+	var one: int = [2, 4].pick_random()
+	for i: int in [2, 4]:
+		if i == one or randf() < 0.5:
+			pieces[i].left = 0.0
+			pieces[i].gone = true
+			pieces[i].mesh.hide()
+	crawling = true
+	set_hull()
 
 func is_lost(i: int) -> bool:
 	return pieces[i].get("left", 1.0) < LOSE[i]
@@ -480,18 +638,29 @@ func settle(i: int) -> void:
 	if piece.has("gone"):
 		return
 	var was_lost := is_lost(i)
+	if piece.has("torn"): # what the shots knocked out flies off in one lump
+		if piece.torn.count(1) > 4:
+			arena.add_gib(piece, piece.torn, away() * randf_range(2, 5) + random_direction() * 1.5 + Vector3.UP * randf_range(1, 3.5))
+		piece.erase("torn")
 	var fell := Gore.loose(piece)
 	if fell.count(1) > 3:
 		arena.play("chunk", position)
 		arena.add_gib(piece, fell, (piece.mesh.global_position - arena.player.position).normalized() * 3 + Vector3.UP * 2)
-	piece.mesh.material_override = null
-	piece.mesh.mesh = Gore.build(piece, piece.cells, arena.flesh, arena.bone)
+	redraw(i)
 	if piece.left == 0 and i > 0: # the rest of the ragdoll hangs on the torso
 		remove_piece(piece)
 	if is_lost(i) and not was_lost:
 		if i > 1 and fell.count(1) <= 3 and piece.left > 0: # hanging by a thread
 			sever(i, Vector3.UP * 2)
 		lose(i)
+
+func redraw(i: int) -> void:
+	var piece := pieces[i]
+	piece.mesh.material_override = null
+	piece.mesh.mesh = Gore.build(piece, piece.cells, arena.insides)
+	for extra in piece.mesh.get_children(): # eyes, mouth
+		if extra is MeshInstance3D and Gore.is_cut(piece, extra.position):
+			extra.hide()
 
 func lose(i: int) -> void:
 	arena.play("crack", position)
@@ -519,7 +688,7 @@ func sever(i: int, speed_now: Vector3) -> void:
 func remove_piece(piece: Dictionary) -> void:
 	piece.gone = true
 	piece.mesh.hide()
-	var torso: Node3D = pieces[0].mesh
+	var torso: Node3D = pieces[piece.get("on", 0)].mesh
 	var stump := torso.to_local(piece.mesh.global_transform * piece.root)
 	arena.bleed(torso, stump, stump.normalized(), 2.5)
 	if piece.has("part"):
@@ -570,7 +739,7 @@ func limp(joined := true) -> void:
 		b.mass = piece.mass
 		b.continuous_cd = true # or fast ones go through walls
 		b.angular_damp = 0.6
-		b.collision_layer = Arena.ENEMY
+		b.collision_layer = Arena.ENEMY if health > 0 else 0 # shots go through the dead
 		b.collision_mask = Arena.WORLD
 		if parts.is_empty(): # only torsos bump into each other, which is enough and much cheaper
 			b.collision_layer |= Arena.BODY
@@ -585,13 +754,16 @@ func limp(joined := true) -> void:
 		b.global_transform = Transform3D(node.global_basis.orthonormalized(), piece.mesh.global_transform * box.get_center())
 		b.linear_velocity = velocity
 		b.angular_velocity = Vector3(randf_range(-2, 2), randf_range(-2, 2), randf_range(-2, 2))
-		if joined and parts:
-			piece.link = join(b, node.global_transform * piece.joint, piece.bend)
+		piece.pivot = node.global_transform * piece.get("joint", Vector3.ZERO)
 		node.reparent(b)
 		parts.append(b)
 		piece.part = b
+	if joined:
+		for piece in pieces:
+			if piece.has("joint") and piece.has("part"):
+				piece.link = join(piece.part, pieces[piece.get("on", 0)].part, piece.pivot, piece.bend)
 
-func join(b: RigidBody3D, at: Vector3, bend: float) -> Joint3D:
+func join(b: RigidBody3D, to: RigidBody3D, at: Vector3, bend: float) -> Joint3D:
 	var j := ConeTwistJoint3D.new()
 	j.top_level = true
 	j.swing_span = bend
@@ -601,7 +773,7 @@ func join(b: RigidBody3D, at: Vector3, bend: float) -> Joint3D:
 	var along := (b.global_position - at).normalized()
 	var side := along.cross(Vector3.UP if absf(along.y) < 0.9 else Vector3.RIGHT).normalized()
 	j.global_transform = Transform3D(Basis(along, side, along.cross(side)), at)
-	j.node_a = j.get_path_to(parts[0])
+	j.node_a = j.get_path_to(to)
 	j.node_b = j.get_path_to(b)
 	joints.append(j)
 	return j
@@ -689,30 +861,37 @@ func tumble(delta: float) -> void:
 		return
 	stand()
 
-# Its body parts swing back into place while it gets to its feet.
-func stand() -> void:
-	var floor_hit: Dictionary = arena.ray(parts[0].position, parts[0].position + Vector3.DOWN * 3, Arena.WORLD)
-	if not floor_hit:
-		return
-	position = floor_hit.position
-	velocity = Vector3.ZERO
-	body.rotation = Vector3(-1.42, 0, 0) if crawling else Vector3.ZERO
-	body.position = Vector3(0, 0.22, 0.85) if crawling else Vector3.ZERO
-	set_hull()
-	var rise := create_tween().set_parallel()
+# The opposite of limp: the parts stop being physical objects, wherever they are.
+func gather() -> void:
+	velocity = parts[0].linear_velocity
 	for piece in pieces:
-		if piece.has("gone"):
-			continue
-		piece.node.reparent(body)
-		rise.tween_property(piece.node, "transform", piece.rest, GET_UP)
-		piece.erase("part")
-		piece.erase("link")
+		if piece.has("part"):
+			piece.node.reparent(body)
+			piece.erase("part")
+			piece.erase("link")
 	for b in parts:
 		b.queue_free()
 	for j in joints:
 		j.queue_free()
 	parts.clear()
 	joints.clear()
+
+# Its body parts swing back into place while it gets to its feet.
+func stand() -> void:
+	var floor_hit: Dictionary = arena.ray(parts[0].position, parts[0].position + Vector3.DOWN * 3, Arena.WORLD)
+	if not floor_hit:
+		return
+	position = floor_hit.position
+	body.rotation = Vector3(-1.42, 0, 0) if crawling else Vector3.ZERO
+	body.position = Vector3(0, 0.22, 0.85) if crawling else Vector3.ZERO
+	set_hull()
+	gather() # after moving, so the parts stay where they lie
+	velocity = Vector3.ZERO
+	var rise := create_tween().set_parallel()
+	for piece in pieces:
+		if piece.has("gone"):
+			continue
+		rise.tween_property(piece.node, "transform", piece.rest, GET_UP)
 	hull.disabled = false
 	thrown = false
 	getting_up = GET_UP

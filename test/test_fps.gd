@@ -481,6 +481,37 @@ func guns() -> void:
 			check(riser.position.y > -1.2, "and stays above ground (%.1f)" % riser.position.y)
 		else:
 			check(riser.parts.is_empty() and get_nodes_in_group("gibs").size() > 3, "killed with only its head out, that bursts (%d bits)" % get_nodes_in_group("gibs").size())
+	# Blades
+	clear(a)
+	for way: Vector3 in [Vector3.UP, Vector3.RIGHT, Vector3(1, 1, 0).normalized()]:
+		var cut = dummy(a, Vector3(18, 0, 14))
+		cut.hurt(cut.health)
+		cut.slice(Plane(way, cut.pieces[0].mesh.global_position), Vector3.RIGHT)
+		var halves: Array = cut.pieces.filter(func(x): return x.root == Vector3.ZERO)
+		check(halves.size() == 2 and halves[0].left + halves[1].left > 0.99 and cut.parts.size() > 3, "a slash along %s cuts a body in two (%d parts)" % [way, cut.parts.size()])
+		if way == Vector3.UP:
+			check(cut.pieces[2].on == 6 and cut.pieces[4].on == 6 and cut.pieces[1].get("on", 0) == 0, "the legs stay with the lower half, the head with the upper")
+		await frames(20)
+		cut.slice(Plane(Vector3.FORWARD, cut.pieces[0].mesh.global_position), Vector3.RIGHT)
+		cut.slice(Plane(way.cross(Vector3.FORWARD), cut.pieces[0].mesh.global_position), Vector3.RIGHT)
+		check(cut.pieces.size() > 8, "and the dead can be cut again (%d pieces)" % cut.pieces.size())
+		await frames(30)
+		check(cut.parts.all(func(b): return b.position.is_finite() and b.position.y > -0.3), "and nothing falls through the floor")
+	clear(a)
+	var clinger = dummy(a, Vector3(18, 0, 14))
+	check(clinger.clings_on(200000, 1.0, Plane(Vector3.UP, clinger.pieces[0].mesh.global_position)) and clinger.crawling and clinger.health > 0 and clinger.pieces[2].has("gone") and clinger.pieces[4].has("gone"), "cut off at the waist, some crawl on")
+	await frames(5)
+	clinger.hurt(clinger.health)
+	check(clinger.health <= 0 and not clinger.clings_on(1, 1.0), "but not twice")
+	var heads := {}
+	for i in 30:
+		var h = dummy(a, Vector3(18, 0, 14))
+		h.hurt(h.health, true)
+		await frames(1)
+		heads[h.pieces[1].left if not h.pieces[1].has("gone") else 0.0] = true
+		h.free()
+	check(heads.size() > 12, "headshots leave different wounds (%d of 30)" % heads.size())
+	clear(a)
 	var loser = dummy(a, Vector3(18, 0, 14))
 	loser.launch(Vector3.FORWARD, 4)
 	await frames(5)
