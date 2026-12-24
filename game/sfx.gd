@@ -20,7 +20,9 @@ const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in
 # A short impact at the player, then the break out in the world.
 const SMACK := {hit = [0.36, 0], headshot = [0.22, 2], slice = [0.7, 2],
 	head = [0.64, 4], chest = [1.0, 3], rip = [0.42, 2]}
+const RANGE := {blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	grasp = 3.0, hoist = 3.5, hurl = 4.0, collision = 5.0,
 	run = 2.5, pant = -3.0,
 	coins = -1.0, nuke = 6.5, mag_out = -5.0, mag_in = -3.0, rack = -2.5, clack = -3.0, shell_in = -3.5, lock = -3.0, click = -3.5, spin = -1.0, rain = -18.0, thunder = 0.5,
 	gun_revolver = 10.0, gun_sawed_off = 10.0, gun_pistol = 9.0, step = -3.5, shuffle = -1.0, casing = -10.0, impact = 5.5, thud = 0.0, groan = -1.5, hit = 0.0,
@@ -87,6 +89,18 @@ static func recipes() -> Dictionary:
 					r[n][-1].body = latch(LATCH[n])
 				elif n == "impact":
 					r[n][-1].body = chip()
+				elif n == "grasp":
+					r[n][-1].body = {drive = 2.0, under = 0.85,
+						n = [[0, 0.09, 1.3, 1040, 300, 75, 0.002, 41]],
+						m = [[0.025, 0.14, 0.29, 1650, 34], [0.076, 0.09, 0.25, 1530, 45]]}
+				elif n == "hurl":
+					r[n][-1].body = {drive = 1.7,
+						v = [[0.02, 0.27, 0.26, 87, 50, 0.78, 0.2, 0.78]],
+						n = [[0, 0.32, 1.42, 3900, 220, 100, 0.062, 9]]}
+				elif n == "collision":
+					r[n][-1].body = {drive = 2.8, under = 0.93,
+						t = [[0, 0.22, 1.4, 161, 39, 0.001, 20]],
+						n = [[0, 0.17, 1.0, 1200, 340, 80, 0.001, 25], [0.07, 0.1, 0.57, 3200, 450, 280, 0.001, 35]]}
 				elif n == "pant":
 					# Mic wind is loud in the original. Keep the mouth and the air, lose the pitched bass.
 					r[n][-1].onset = 0.085

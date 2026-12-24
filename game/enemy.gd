@@ -1582,12 +1582,12 @@ func tumble(delta: float) -> void:
 			if me.dodged > me.DODGE.safe:
 				me.hurt(hurled, position)
 				me.velocity += speed_before.normalized() * 8 + Vector3.UP * 3
-				arena.play("thud", position, 0.7, 6)
+				arena.play("collision")
 			hurled = 0
 			shove(speed_before * 0.25 + Vector3.UP * 2)
 	var stopped := (speed_before - torso.linear_velocity).length() > 7
 	if stopped or speed_before.y < -2.5 and torso.linear_velocity.y > -0.5:
-		arena.play("thud", position)
+		arena.play("collision" if hurled else "thud", position)
 	if stopped:
 		hurled = 0
 	speed_before = torso.linear_velocity

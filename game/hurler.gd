@@ -110,9 +110,9 @@ func take_hold() -> void:
 	prey.orbit = Vector3.ZERO
 	hoisting = 0
 	strike = 9.0
-	arena.play("roar", position, 1.1)
+	arena.play("grasp", prey.position, 0.8)
 	if was_alive:
-		arena.play("scream", prey.position, 1.1)
+		arena.play("scream", prey.position, 1.1, -5)
 
 func grip() -> Vector3:
 	var hands := [8, 10].filter(func(i: int) -> bool: return not is_lost(i) and not is_lost(i - LOWER))
@@ -133,6 +133,8 @@ func hoist(delta: float) -> void:
 			jolt += Vector3(0.6, 0, 0.2)
 			arena.play("snarl", position, 0.7)
 			return
+		if before < 0.16 and hoisting >= 0.16:
+			arena.play("hoist", position, 0.69)
 		prey.held = 1.0
 		prey.held_at = grip()
 		carry_it()
@@ -174,8 +176,7 @@ func throw_it() -> void:
 	var time := maxf(from.distance_to(me.position) / FAST, 0.25)
 	var to: Vector3 = me.position + Vector3.UP * 1.0 + Vector3(me.velocity.x, 0, me.velocity.z) * time * 0.5 - from
 	prey.hurl(Vector3(to.x / time, to.y / time + 4.9 * time, to.z / time), HURTS)
-	arena.play("swing", from, 0.6, 6)
-	arena.play("groan", position, 0.6, 3)
+	arena.play("hurl", from, 0.71)
 
 func drop() -> void:
 	if hoisting >= 0 and hoisting < THROW and is_instance_valid(prey):

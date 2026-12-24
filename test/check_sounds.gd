@@ -85,20 +85,12 @@ func _initialize() -> void:
 			squashed += maxf(v + 0.5, 0) / peaks.size()
 		print("SOUND fight with %-9s usually %3.0f dB, at most %3.0f dB, estimated reduction %.1f dB on average, %d sounds at once" % [g, peaks[25], peaks[-1], squashed, most])
 		await create_timer(0.3).timeout
-	if only == "sprint":
+	if only and not captured and only != "stairs":
 		tape.set_recording_active(true)
-		p.god = false
-		p.stamina = 0.45
-		Input.action_press("forward")
-		Input.action_press("sprint")
-		await create_timer(2.2).timeout
-		Input.action_release("sprint")
-		Input.action_release("forward")
-		p.click = 0.08
-		await create_timer(3.8).timeout
+		captured = await encounter(a, only)
 		tape.set_recording_active(false)
-		tape.get_recording().save_to_wav("res://reference/fight_sprint.wav")
-		captured = true
+		if captured:
+			tape.get_recording().save_to_wav("res://reference/fight_%s.wav" % only)
 	if only and only != "stairs":
 		if not captured:
 			push_error("Unknown encounter " + only)
@@ -117,3 +109,39 @@ func _initialize() -> void:
 	tape.set_recording_active(false)
 	tape.get_recording().save_to_wav("res://reference/stairs.wav")
 	quit()
+
+
+# Short, repeatable scenes with the same game and mixer as a fight. Use --fight=sprint etc.
+func encounter(a, which: String) -> bool:
+	var p = a.player
+	var put := func(kind: String, x: float, z: float):
+		var e = a.make_enemy(kind)
+		e.position = p.position + Vector3(x, 0, -z)
+		a.game.add_child(e)
+		e.unearth()
+		e.speed = 0
+		e.attack = 99.0
+		return e
+	p.rotation.y = 0
+	await create_timer(0.2).timeout
+	match which:
+		"sprint":
+			p.god = false
+			p.stamina = 0.45
+			Input.action_press("forward")
+			Input.action_press("sprint")
+			await create_timer(2.2).timeout
+			Input.action_release("sprint")
+			Input.action_release("forward")
+			p.click = 0.08
+			await create_timer(3.8).timeout
+		"hurler":
+			var h = put.call("hurler", 0, 6)
+			h.prey = put.call("walker", 0.7, 5)
+			h.take_hold()
+			await create_timer(0.92).timeout
+			p.rotation.y = 0.6
+			p.click = 0.08
+			await create_timer(2.5).timeout
+		_: return false
+	return true
