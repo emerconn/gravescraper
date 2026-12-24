@@ -749,6 +749,34 @@ func guns() -> void:
 	a.wave = 1
 	a.next = null
 
+	# Iron sights stand on the gun, and not all guns have the same
+	var floating_sights := []
+	for id in a.Guns.ALL:
+		var g: Node3D = a.Guns.model(id)
+		if g.has_meta("front") and a.Guns.top_at(id, g.get_meta("front")) < -0.5:
+			floating_sights.append(id)
+		g.free()
+	check(floating_sights.is_empty(), "no iron sight floats %s" % [floating_sights])
+
+	# The sawed-off is for up close
+	var sawn: Dictionary = a.Guns.make("sawed_off").stats
+	check(a.Guns.at_range(sawn, 5) == 1 and absf(a.Guns.at_range(sawn, 12) - 0.5) < 0.02 and absf(a.Guns.at_range(sawn, 30) - 0.2) < 0.001, "the sawed-off loses damage over distance")
+	check(a.Guns.at_range(a.Guns.make("rifle").stats, 60) == 1, "the rifle doesn't")
+	var took := []
+	for metres: float in [4.0, 16.0]:
+		clear(a)
+		p.guns.assign([a.Guns.make("sawed_off")])
+		p.equip(0)
+		p.position = Vector3(18, 0, 3)
+		var target_there = dummy(a, Vector3(18, 0, 3 + metres))
+		await frames(2)
+		p.camera.rotation = Vector3.ZERO
+		p.head.rotation = Vector3.ZERO
+		aim(p, target_there.pieces[0].mesh.global_position)
+		p.shoot(p.weapon())
+		took.append(100000 - target_there.health)
+	check(took[1] < took[0] / 3, "so a far shot does far less (%d at 4 m, %d at 16 m)" % took)
+
 	# Everything says what it does, and fits beside the menu
 	var long := []
 	var say: Array[String] = []

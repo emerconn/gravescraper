@@ -665,6 +665,7 @@ func trace(dir: Vector3, pierce: int) -> Dictionary:
 func bullets(s: Dictionary) -> void:
 	var color := Color(s.glow).lerp(Color("ffe08a"), 0.5)
 	var struck := {} # zombie: how many pellets
+	var dealt := {} # and how much they hurt
 	var headshot := false
 	var saved := false
 	if "words" in perks and weapon().ammo == 0: # that was the last one
@@ -680,13 +681,15 @@ func bullets(s: Dictionary) -> void:
 			var e = hit.collider
 			var head: bool = hit.head
 			headshot = headshot or head
+			var hurts := int(s.damage * Guns.at_range(s, camera.global_position.distance_to(hit.position)))
 			struck[e] = struck.get(e, 0) + 1
+			dealt[e] = dealt.get(e, 0) + hurts
 			var was_alive: bool = e.health > 0
-			if not head and e.clings_on(s.damage):
+			if not head and e.clings_on(hurts):
 				continue
 			if hit.has("piece"):
-				e.wound(hit.piece, hit.on_piece, s.damage * (2 if "saw" in perks and e.is_limb(hit.piece) else 1))
-			e.hurt(int(s.damage * (HEADSHOT if head else LIMB if hit.has("piece") and e.is_limb(hit.piece) and "saw" not in perks else 1.0)), head)
+				e.wound(hit.piece, hit.on_piece, hurts * (2 if "saw" in perks and e.is_limb(hit.piece) else 1))
+			e.hurt(int(hurts * (HEADSHOT if head else LIMB if hit.has("piece") and e.is_limb(hit.piece) and "saw" not in perks else 1.0)), head)
 			saved = saved or head and was_alive and "steady" in perks
 			if head and was_alive and e.health <= 0 and "kin" in perks:
 				next_of_kin(e, s)
@@ -717,8 +720,7 @@ func bullets(s: Dictionary) -> void:
 	if struck:
 		arena.hud.hit_marker(headshot)
 		# A moment after the bang. The more it hurts, the deeper.
-		var most: int = struck.values().max()
-		land("headshot" if headshot else "hit", s.damage * most)
+		land("headshot" if headshot else "hit", dealt.values().max())
 	if s.has("knock"):
 		var push := -camera.global_basis.z
 		for e in struck.keys():
@@ -746,7 +748,11 @@ func maul(dead: Array, s: Dictionary, dir: Vector3) -> void:
 		if hit.collider is RigidBody3D:
 			arena.knock_about(hit.collider, hit.position, dir, force)
 		else:
-			hit.collider.maul(hit, s, dir, force)
+			var left := s
+			if s.has("fade"):
+				left = s.duplicate()
+				left.damage = int(s.damage * Guns.at_range(s, camera.global_position.distance_to(hit.position)))
+			hit.collider.maul(hit, left, dir, force)
 
 # Bodies and bits don't lie still when you run through them.
 func wade() -> void:
