@@ -19,6 +19,8 @@ const Hurler := preload("res://game/hurler.gd")
 const Leech := preload("res://game/leech.gd")
 const Crow := preload("res://game/crow.gd")
 const Flock := preload("res://game/flock.gd")
+const Floater := preload("res://game/floater.gd")
+const Downpour := preload("res://game/downpour.gd")
 const Bits := preload("res://game/bits.gd")
 const Rites := preload("res://game/rites.gd")
 const Vents := preload("res://game/vents.gd")
@@ -52,6 +54,7 @@ const RARE := { # from this floor on there is one of these, and one more every s
 	brute = {floor = 6, every = 3, most = 4},
 	summoner = {floor = 7, every = 5, most = 2},
 	necromancer = {floor = 8, every = 5, most = 2},
+	floater = {floor = 9, every = 4, most = 3}, # two at a time, and not on boss floors
 }
 const SPLATS := 500 # most blood stains from fighting; the oldest go first
 const BLOOD := Color("a00a0a")
@@ -253,6 +256,9 @@ func warm_up() -> void:
 	crows.process_mode = PROCESS_MODE_DISABLED
 	all.add_child(crows)
 	crows.sample()
+	var pool := MeshInstance3D.new()
+	pool.mesh = Downpour.pool_mesh(0)
+	all.add_child(pool)
 	for flesh: bool in [false, true]:
 		var orb := Orb.new()
 		orb.flesh = flesh
@@ -1086,7 +1092,7 @@ func start_wave() -> void:
 	drop_due = not boss_due # the boss brings its own
 	rare.clear()
 	for kind: String in RARE:
-		for i in clampi((wave - RARE[kind].floor) / RARE[kind].every + 1, 0, RARE[kind].most) if wave >= RARE[kind].floor and not (boss_due and kind == "crow") else 0:
+		for i in clampi((wave - RARE[kind].floor) / RARE[kind].every + 1, 0, RARE[kind].most) if wave >= RARE[kind].floor and not (boss_due and kind in ["crow", "floater"]) else 0:
 			rare.append(kind)
 	rare.shuffle()
 	Floors.generate(tower_seed, wave + 1) # now, so it's ready when it's needed
@@ -1237,8 +1243,12 @@ func pick_grave() -> Vector3:
 	far.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_to(player.position) < b.distance_to(player.position))
 	return far.slice(0, 6).pick_random() + Vector3(randf_range(-0.12, 0.12), 0, randf_range(-0.2, 0.2))
 
+# How many of a rare kind come as one.
+func together(kind: String) -> int:
+	return Crow.many(wave) if kind == "crow" else 2 if kind == "floater" else 1
+
 func make_enemy(kind: String) -> Enemy:
-	var e: Enemy = Crow.new() if kind == "crow" else Rites.new() if kind in Rites.RITES else Hurler.new() if kind == "hurler" else Brute.new() if kind == "brute" else Enemy.new()
+	var e: Enemy = Crow.new() if kind == "crow" else Floater.new() if kind == "floater" else Rites.new() if kind in Rites.RITES else Hurler.new() if kind == "hurler" else Brute.new() if kind == "brute" else Enemy.new()
 	e.arena = self
 	e.kind = kind
 	return e
@@ -1256,9 +1266,8 @@ func spawn_enemy(kind := "") -> void:
 			boss_due = false
 		elif randf() < float(rare.size()) / maxi(to_spawn, 1): # spread over the whole floor, and none left out
 			kind = rare.pop_back()
-			if kind == "crow":
-				for i in Crow.many(wave) - 1:
-					spawn_enemy(kind)
+			for i in together(kind) - 1:
+				spawn_enemy(kind)
 		elif roll < spitters:
 			kind = "spitter"
 		elif roll < spitters + runners:

@@ -20,10 +20,12 @@ const CHESTS := {runner = [Vector3(0.5, 0.5, 0.28), Vector3i(7, 7, 4)], spitter 
 # Kinds with a build of their own.
 const BUILDS := {brute = {chest = [Vector3(0.92, 0.62, 0.54), Vector3i(11, 7, 7)], head = [Vector3(0.3, 0.32, 0.31), Vector3i(7, 7, 7)], hips = [Vector3(0.54, 0.26, 0.38), Vector3i(6, 3, 4)],
 	thigh = [Vector3(0.27, 0.38, 0.29), Vector3i(4, 5, 4)], shin = [Vector3(0.23, 0.35, 0.37), Vector3i(3, 6, 5)], arm = [Vector3(0.31, 0.4, 0.32), Vector3i(4, 5, 4)], hand = [Vector3(0.29, 0.52, 0.3), Vector3i(4, 7, 4)]},
+	floater = {chest = [Vector3(1.62, 1.4, 1.5), Vector3i(15, 13, 14)], head = [Vector3(0.36, 0.36, 0.36), Vector3i(7, 7, 7)], hips = [Vector3(0.6, 0.26, 0.5), Vector3i(6, 3, 4)],
+	thigh = [Vector3(0.29, 0.38, 0.3), Vector3i(3, 5, 3)], shin = [Vector3(0.23, 0.34, 0.36), Vector3i(3, 6, 5)], arm = [Vector3(0.27, 0.36, 0.28), Vector3i(3, 5, 3)], hand = [Vector3(0.21, 0.46, 0.21), Vector3i(3, 7, 3)]},
 	hurler = {chest = [Vector3(1.0, 0.64, 0.62), Vector3i(11, 7, 7)], head = [Vector3(0.36, 0.36, 0.36), Vector3i(7, 7, 7)], hips = [Vector3(0.62, 0.27, 0.44), Vector3i(6, 3, 4)],
 	thigh = [Vector3(0.28, 0.38, 0.3), Vector3i(4, 5, 4)], shin = [Vector3(0.24, 0.35, 0.38), Vector3i(3, 6, 5)], arm = [Vector3(0.36, 0.44, 0.37), Vector3i(4, 5, 4)], hand = [Vector3(0.35, 0.58, 0.36), Vector3i(4, 7, 4)]}}
-const SKINS := {walker = "7a9462", runner = "a39a7c", spitter = "93b548", host = "9a8f98", brute = "6d8a58", summoner = "b8a498", necromancer = "8aa694", hurler = "a07a6a", boss = "8a5252"}
-const SHIRTS := {walker = ["3f4a68", "5c5346", "6e6a60", "2f4a3c"], runner = ["6e2626", "7a4a22", "38383e", "8a8478"], spitter = ["55552f", "4a3a52", "3a4a4a", "5c4a30"], host = ["4c4450", "5a4640", "3c464c", "50503e"], brute = ["33302c", "4a2c22", "2c3440", "3c3a2a"], summoner = ["30101a", "3a1218"], necromancer = ["16281f", "1c2a20"], hurler = ["2e1c14"], boss = ["1a1418"]}
+const SKINS := {walker = "7a9462", runner = "a39a7c", spitter = "93b548", host = "9a8f98", brute = "6d8a58", summoner = "b8a498", necromancer = "8aa694", floater = "8f9c62", hurler = "a07a6a", boss = "8a5252"}
+const SHIRTS := {walker = ["3f4a68", "5c5346", "6e6a60", "2f4a3c"], runner = ["6e2626", "7a4a22", "38383e", "8a8478"], spitter = ["55552f", "4a3a52", "3a4a4a", "5c4a30"], host = ["4c4450", "5a4640", "3c464c", "50503e"], brute = ["33302c", "4a2c22", "2c3440", "3c3a2a"], summoner = ["30101a", "3a1218"], necromancer = ["16281f", "1c2a20"], floater = ["46546c", "7a6248", "5a3c48", "6c6a5c"], hurler = ["2e1c14"], boss = ["1a1418"]}
 const TROUSERS := ["26282e", "3a3226", "2a3040", "1f1e1c"]
 const HAIR := ["1c1612", "4a3420", "6a665e", "2a2220"]
 
@@ -146,6 +148,8 @@ static func head(c: Vector3i, d: Vector3i, s: Dictionary, rng: RandomNumberGener
 	return Color("7a1a14") if rng.randf() < 0.05 else s.skin
 
 static func chest(c: Vector3i, d: Vector3i, s: Dictionary, rng: RandomNumberGenerator) -> Variant:
+	if s.kind == "floater":
+		return bloated(c, d, s, rng)
 	var side := c.x == 0 or c.x == d.x - 1
 	var end := c.z == 0 or c.z == d.z - 1
 	if side and end or c.y < 2 and side and s.kind not in ["spitter", "host"] or c.y == 6 and end and side:
@@ -174,6 +178,23 @@ static func chest(c: Vector3i, d: Vector3i, s: Dictionary, rng: RandomNumberGene
 	if absf(c.x - (d.x - 1) / 2.0) < 1.1 and c.y > 4 and c.z == 0 or c.y == 6 and absf(c.x - (d.x - 1) / 2.0) < 1.6:
 		return s.skin
 	return s.skin * 0.8 if rng.randf() < (0.3 if c.y == 0 else 0.06) else s.shirt
+
+# A round skin with nothing but gas in it, and a shirt that gave up long ago.
+static func bloated(c: Vector3i, d: Vector3i, s: Dictionary, rng: RandomNumberGenerator) -> Variant:
+	var p := (Vector3(c) + Vector3.ONE / 2) / Vector3(d) * 2 - Vector3.ONE
+	if p.length() > 1.0 or p.length() < 0.77:
+		return null
+	if p.z < -0.6 and absf(p.x) < 0.1 and absf(p.y + 0.18) < 0.12: # the navel
+		return Color("2a1218")
+	if (absf(p.x) > 0.5 or p.z > 0.3) and p.y > -0.35 + rng.randf() * 0.35 and rng.randf() < 0.93:
+		return s.shirt
+	if p.z < 0.2 and absf(p.y + 0.15) < 0.5 - absf(p.x) * 0.3 and absf(sin(p.x * 7 + 0.8)) < 0.2 + 0.1 * rng.randf(): # the skin is tearing
+		return Color("7e1f1f") if rng.randf() < 0.75 else Color("b8463c")
+	if absf(sin(p.x * 5 + sin(p.y * 6 + s.ribs) * 1.3 + p.z * 2)) < 0.16: # veins
+		return Color("503456")
+	if sin(p.x * 4 + s.ribs * 2) * sin(p.y * 5 + 1) * sin(p.z * 4) > 0.3: # bruises
+		return Color("66405c")
+	return Color("a39a48") if p.y < -0.6 else s.skin
 
 static func hips(c: Vector3i, d: Vector3i, s: Dictionary, rng: RandomNumberGenerator) -> Variant:
 	if c.y == 0 and (c.x == 0 or c.x == d.x - 1) and (c.z == 0 or c.z == d.z - 1):

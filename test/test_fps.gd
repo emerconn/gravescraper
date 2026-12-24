@@ -485,7 +485,7 @@ func brute(a, p) -> void:
 		a.drop_due = false # what's dropped would spoil the next tests
 		var due := {}
 		for kind in a.RARE:
-			due[kind] = a.rare.count(kind) * (a.Crow.many(n) if kind == "crow" else 1) # a flock at a time
+			due[kind] = a.rare.count(kind) * a.together(kind) # a flock at a time
 		while a.to_spawn > 0:
 			a.boss_due = false
 			a.spawn_enemy()
@@ -1124,12 +1124,15 @@ func crows() -> void:
 		a.spawn_enemy("crow")
 	var far: float = them.call().map(func(c): return c.position.distance_to(p.position)).min()
 	var behind := []
+	var aside := 0.0 # of where you look, where they hang before a dive
 	var dives := 0
 	var together := 0
 	var was := {}
 	for i in 60 * 40:
 		await physics_frame
 		p.rotation.y += 0.004
+		if i > 60 * 30:
+			a.flock.gap = 0 # as eager as they get
 		var busy := 0
 		for c in them.call():
 			busy += int(c.mood in ["hover", "dive", "claw"])
@@ -1137,10 +1140,13 @@ func crows() -> void:
 				dives += 1
 				if (c.position - p.position).dot(-p.basis.z) <= 0:
 					behind.append(c.position - p.position)
+			if c.mood == "dive" and was.get(c) == "hover":
+				aside = maxf(aside, ((c.position - p.position) * Vector3(1, 0, 1)).angle_to(-p.basis.z))
 			was[c] = c.mood
 		together = maxi(together, busy)
 	check(far > 20 and dives > 8, "crows come in from far away and dive (%d m, %d dives in 40 s)" % [far, dives])
-	check(behind.is_empty() and together <= 2, "never from behind you, and never more than two at once %s" % [behind])
+	check(behind.is_empty() and together == 2, "never from behind you, and never more than two at once %s" % [behind])
+	check(aside < 1, "they hang where you're looking first (%d degrees aside at most)" % rad_to_deg(aside))
 	check(them.call().size() == 6 and them.call().all(func(c): return c.position.distance_to(p.position) < 16), "and none gets lost")
 
 	# One dive
@@ -1155,7 +1161,7 @@ func crows() -> void:
 			await physics_frame
 			waits += 1
 			if how == "dodge" and c.mood == "dive" and c.since > 0.25 and p.dodged > 1:
-				p.dodge(Vector2.RIGHT)
+				p.dodge(Vector2.UP) # right through it
 			if how == "wall" and c.mood == "dive" and not wall:
 				a.box(a.game, Vector3(18, 1.5, 5), Vector3(4, 3, 0.4), null)
 				wall = a.game.get_node("solid1")
@@ -1177,11 +1183,10 @@ func crows() -> void:
 	var hard := []
 	var slow := []
 	for id in a.Guns.ALL:
-		for at: Vector3 in [Vector3(18, 1.7, 6), Vector3(18, 7, 8)]:
-			if id == "scythe" and at.y > 3:
-				continue # it has to come to you
+		for i in 4: # near and overhead, then Pack-a-Punched once and twice
+			var at := Vector3(18, 1.7, 6) if i == 0 else Vector3(18, 3.4, 4.6) if id == "scythe" else Vector3(18, 7, 8) # a blade has to reach it
 			stand_at(a, p, Vector3(18, 0, 3))
-			p.guns.assign([a.Guns.make(id)])
+			p.guns.assign([a.Guns.make(id, maxi(i - 1, 0))])
 			p.equip(0)
 			a.alive = 5
 			var c = bird.call(at)
@@ -1195,16 +1200,16 @@ func crows() -> void:
 				p.draw = 1.0
 				p.shoot(p.weapon())
 				shots += 1
-				for i in 70 if id == "gravity" else 40 if id in ["bow", "crossbow"] else 14:
+				for k in 70 if id == "gravity" else 40 if id in ["bow", "crossbow"] else 14:
 					await physics_frame
 					if is_instance_valid(c) and c.held <= 0 and c.impact == 0:
 						c.position = at + Vector3.DOWN * c.MID
 						c.velocity = Vector3.ZERO
 			if is_instance_valid(c) and c.health > 0 or a.alive != 5:
-				hard.append([id, at.y, shots, a.alive])
+				hard.append([id, i, shots, a.alive])
 			elif shots > (2 if id in ["gravity", "freeze"] else 1):
-				slow.append([id, at.y, shots])
-	check(hard.is_empty(), "every gun kills a crow, wherever it is %s" % [hard])
+				slow.append([id, i, shots])
+	check(hard.is_empty(), "every gun kills a crow, near and overhead, Pack-a-Punched or not %s" % [hard])
 	check(slow.is_empty(), "with one shot %s" % [slow])
 	p.guns.assign([a.Guns.make("pistol")])
 	p.equip(0)
@@ -1252,6 +1257,23 @@ func crows() -> void:
 				c.position = at
 				c.velocity = Vector3.ZERO
 		check(c.sees and c.position.distance_to(p.position) < 16 and c.position.y > 3, "a crow lost at %s comes back" % at)
+
+	# Dying with claws in your face
+	stand_at(a, p, Vector3(18, 0, 3))
+	p.health = 1
+	for k in 3:
+		bird.call(Vector3(16 + k * 2, 6, 8))
+	c = bird.call(Vector3(18, 3.3, 9.2))
+	c.warn()
+	for i in 200:
+		await physics_frame
+		if a.over:
+			break
+	check(a.over and c.mood == "claw", "a crow can be the end of you")
+	await frames(20)
+	check(c.mood == "climb", "it lets go at once")
+	await frames(240)
+	check(them.call().size() == 4 and them.call().all(func(o): return o.mood == "circle" and o.position.y > 3) and a.flock.parts.body.multimesh.visible_instance_count == 4, "and they all circle over your body")
 	a.free()
 	await crows_among_walls()
 
@@ -1260,6 +1282,10 @@ func kaboom(a, p) -> void:
 	var k = a.city.kaboom
 	stand_at(a, p, Vector3(18, 0, 3))
 	p.god = false
+	a.city.strike = INF # lightning would light up the moon while it's being looked at
+	a.city.flash = 0.0
+	await process_frame
+	await process_frame
 	var moon: Array = [a.moonlight.basis, a.moonlight.light_energy, a.air.ambient_light_energy]
 	var doomed := []
 	for kind in ["walker", "runner", "spitter", "host", "brute", "summoner", "necromancer"]:
@@ -1286,6 +1312,8 @@ func kaboom(a, p) -> void:
 	doomed.append(l)
 	a.spawn_enemy("crow")
 	doomed.append(get_nodes_in_group("crows")[-1])
+	doomed.append(dummy(a, Vector3(18, 2, 3.5), "floater")) # about to burst right over you
+	doomed[-1].air = 1.0
 	var chief = dummy(a, Vector3(18, 0, 15), "boss")
 	var strong: int = chief.health
 	var health: int = p.health
@@ -1303,11 +1331,13 @@ func kaboom(a, p) -> void:
 		was = [k.glare, k.fire]
 	check(get_node_count_in_group("enemies") == before and doomed.all(func(e): return is_instance_valid(e) and e.health > 0), "in the light of a KABOOM nobody dies yet, and nobody new comes")
 	check(p.health == health, "but nobody can hurt you")
-	check(range(5).all(func(i): return doomed[i].position.distance_to(where[i]) < 0.3) and doomed[5].casting < 0, "they stop where they are, whatever they were doing")
+	check(range(5).all(func(i): return doomed[i].position.distance_to(where[i]) < 0.3) and doomed[-1].position.distance_to(where[-1]) < 0.3, "they stay where they are, in the air too")
+	check(doomed[5].casting < 0, "and drop whatever they were doing")
 	check(doomed.slice(0, 5).all(func(e): return (-e.basis.z).dot(k.way) > 0.9 and e.skin.albedo_color.get_luminance() < 0.3), "turn to the light, and burn black")
 	await frames(70)
 	var left := get_nodes_in_group("enemies")
 	check(left == [chief] and not p.leech, "the wave kills them all, also the one on your face, and nothing gets out of a host %s" % [left.map(func(e): return e.kind)])
+	check(p.health == health and not a.game.get_children().any(func(n): return n.get_script() == a.Downpour), "a floater burns up, and rains nothing on you")
 	check(chief.health == strong - strong / 3, "a boss loses a third (%d of %d)" % [strong - chief.health, strong])
 	check(k.fire == 1 and k.power == 0 and a.moonlight.basis != moon[0], "the horizon burns, and the city is dark")
 	await frames(60 * 11)
@@ -1332,8 +1362,200 @@ func kaboom(a, p) -> void:
 		await physics_frame
 	check(night.call(), "and half a minute later it's night again")
 	check(is_equal_approx(k.scars, k.SCARRED * 2), "with a few more burnt-out towers")
+	a.city.strike = 6.0
 	a.to_spawn = 0
 	clear(a)
+
+func floaters() -> void:
+	var a: Node3D = await new_game(true)
+	var p = a.player
+	a.timer = INF
+	a.wave = 9
+	a.drop_due = false
+	var rains := func() -> Array: return a.game.get_children().filter(func(n): return n.get_script() == a.Downpour)
+	var bag := func(at: Vector3): # one that's full already, with its feet there
+		var e = dummy(a, at, "floater")
+		e.air = 1.0
+		e.health = 170
+		e.max_health = 170
+		return e
+	var dry := func() -> void:
+		clear(a)
+		for r in rains.call():
+			r.free()
+		for b in get_nodes_in_group("bodies"):
+			b.free()
+
+	# By itself: out of the grave, up, over to you, and then it bursts
+	for walks in [false, true]:
+		dry.call()
+		stand_at(a, p, Vector3(18, 0, 3))
+		a.spawn_enemy("floater")
+		var e = get_nodes_in_group("enemies")[-1]
+		e.position = Vector3(18, -a.Enemy.DEPTH, 11)
+		var up := 0.0
+		var warned := 0
+		var waits := 0
+		while is_instance_valid(e) and waits < 60 * 25:
+			await physics_frame
+			waits += 1
+			if is_instance_valid(e):
+				up = maxf(up, e.position.y)
+				warned += int(e.fuse > 0)
+				if walks and warned == 30:
+					p.position = Vector3(18, 0, 9)
+		check(up > 1.6 and warned > 90 and waits < 60 * 22, "a floater rises, comes over you and bursts, with a warning (%.1f m up, %.1f s of %.1f)" % [up, warned / 60.0, waits / 60.0])
+		await frames(60)
+		check(p.health == 100 if walks else p.health < 75 and p.health > 55, "you can walk out from under it" if walks else "and that hurts (%d health)" % p.health)
+
+	# Over the others
+	dry.call()
+	stand_at(a, p, Vector3(18, 0, 3))
+	var e = bag.call(Vector3(18, 2, 14))
+	var under := []
+	for k in 3:
+		under.append(dummy(a, Vector3(17 + k, 0, 14)))
+		under[-1].health = 195
+		under[-1].max_health = 195
+	var by = dummy(a, Vector3(23, 0, 14))
+	var second = bag.call(Vector3(19.5, 2, 15))
+	var living: int = a.alive
+	e.hurt(1000)
+	check(rains.call().size() == 1 and p.health == 100, "shot, it bursts")
+	await frames(60)
+	check(under.all(func(w): return not is_instance_valid(w) or w.health <= 0) and by.health == 100000, "and the acid kills those below, nobody else")
+	check(not is_instance_valid(second) and a.alive == living - 5, "another one next to it goes too, and all of them count (%d left of %d)" % [a.alive, living])
+	by.position = Vector3(18, 0, 14)
+	await frames(60)
+	check(by.health < 100000, "the pool goes on burning")
+	await frames(60 * 7)
+	check(rains.call().is_empty(), "until it dries up")
+
+	# Holes
+	dry.call()
+	stand_at(a, p, Vector3(18, 0, 3))
+	e = bag.call(Vector3(18, 2, 9))
+	e.health = 100000
+	await frames(5)
+	aim(p, e.belly())
+	var hit: Dictionary = p.trace((e.belly() - p.camera.global_position).normalized(), 0).hits[0]
+	check(hit.piece == 0, "its belly is what you hit")
+	p.deal(hit, p.weapon().stats, -p.camera.global_basis.z, 35)
+	check(not e.holes.is_empty(), "a shot makes a hole")
+	await frames(60)
+	check(e.position.z > 9.7, "and the gas pushes it away (%.1f m)" % (e.position.z - 9))
+	for i in [2, 4]:
+		e.sever(i, Vector3.UP)
+		e.lose(i)
+	await frames(60)
+	check(e.position.y > 1.5 and not e.crawling and e.toppling <= 0, "it doesn't need its legs")
+
+	# In the head
+	dry.call()
+	e = bag.call(Vector3(18, 2, 9))
+	await frames(5)
+	living = a.alive
+	e.hurt(200, true)
+	check(rains.call().is_empty() and e.leaking and a.alive == living - 1, "a headshot lets the gas out")
+	var far := 0.0
+	for i in 60 * 4:
+		await physics_frame
+		if not is_instance_valid(e):
+			break
+		far = maxf(far, e.belly().distance_to(Vector3(18, 3.7, 9)))
+	check(far > 2 and is_instance_valid(e) and not e.parts.is_empty() and rains.call().is_empty(), "it whizzes about, and ends up as a body (%.1f m)" % far)
+	if is_instance_valid(e) and e.can_rise():
+		e.rise_again()
+		await frames(120)
+		check(e.empty and e.position.y < 0.5, "raised, it only walks")
+		e.hurt(1000)
+		check(rains.call().is_empty(), "and has nothing left to burst with")
+	else:
+		check(false, "a necromancer can raise it")
+
+	# Ice
+	dry.call()
+	e = bag.call(Vector3(18, 2, 9))
+	await frames(5)
+	e.chill(1.0, 1, 100)
+	check(e.frozen > 0, "it can be frozen")
+	await frames(60)
+	check(e.health <= 0 and rains.call().is_empty(), "and then it falls and shatters")
+
+	# Every gun
+	var hard := []
+	for id in a.Guns.ALL:
+		for level in 2:
+			dry.call()
+			stand_at(a, p, Vector3(18, 0, 3))
+			p.guns.assign([a.Guns.make(id, level)])
+			p.equip(0)
+			e = bag.call(Vector3(18, 1.6, 7) if id != "scythe" else Vector3(18, 1.6, 5))
+			await frames(3)
+			var shots := 0
+			while is_instance_valid(e) and e.health > 0 and shots < 40:
+				p.health = 100
+				p.position = Vector3(18, 0, 3)
+				aim(p, e.belly())
+				p.draw = 1.0
+				p.shoot(p.weapon())
+				p.fill(p.weapon())
+				shots += 1
+				await frames(60 if id == "gravity" else 16)
+			if is_instance_valid(e) and e.health > 0 or a.alive != 1:
+				hard.append([id, level, shots, a.alive])
+	check(hard.is_empty(), "every gun kills a floater %s" % [hard])
+	a.free()
+
+	# Straight over walls and gaps
+	var crossed := 0
+	a = await new_game()
+	p = a.player
+	for n in [9, 12, 14]:
+		a.go_to_floor(n)
+		a.timer = INF
+		a.alive = 100
+		p.god = true
+		await frames(5)
+		var start: Vector3 = a.spawns.reduce(func(best, s): return s if s.distance_to(p.position) > best.distance_to(p.position) else best, p.position)
+		a.spawn_enemy("floater")
+		e = get_nodes_in_group("enemies")[-1]
+		e.position = start
+		var inside := 0
+		var steps := 0
+		while is_instance_valid(e) and steps < 60 * 60:
+			await physics_frame
+			steps += 1
+			if is_instance_valid(e) and e.rising <= 0:
+				var at: Vector3 = e.belly()
+				if a.map.get(Vector2i(floori(at.x / a.CELL), floori(at.z / a.CELL)), " ") == "#":
+					crossed += 1
+					inside += int(at.y < e.ground + a.WALL_H)
+		check(not is_instance_valid(e) and inside == 0, "floor %d: it gets to you from %d m away, over everything (%d s, %d in a wall)" % [n, start.distance_to(p.position), steps / 60, inside])
+
+	check(crossed > 60, "right over the walls (%d steps)" % crossed)
+
+	# Stuck somewhere, it tries another grave. And it can be the end of you.
+	e = null
+	a.spawn_enemy("floater")
+	e = get_nodes_in_group("enemies")[-1]
+	e.rising = 0
+	var stuck: Vector3 = p.position + Vector3(0, -4, 0)
+	for i in 60 * 22:
+		await physics_frame
+		if e.rising > 0:
+			break
+		e.position = stuck
+	check(e.rising > 0, "a stuck floater comes out of another grave")
+	p.god = false
+	p.health = 1
+	e.rising = 0
+	e.air = 1.0
+	e.position = p.position + Vector3.UP * 2
+	for i in 60 * 5:
+		await physics_frame
+	check(a.over and not is_instance_valid(e), "it can kill you")
+	a.free()
 
 func dummy(a, at: Vector3, kind := "walker"):
 	var e = a.make_enemy(kind)
@@ -2368,6 +2590,7 @@ func guns() -> void:
 	check(p.health == 65, "the boss reaches you and hits hard (%d left)" % p.health)
 	a.free()
 	await crows()
+	await floaters()
 
 func crows_among_walls() -> void:
 	var a: Node3D = await new_game()

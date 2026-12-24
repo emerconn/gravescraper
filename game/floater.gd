@@ -1,0 +1,447 @@
+extends "res://game/enemy.gd"
+# The bloated: so full of gas that it floats. It climbs out of its grave thin, swells up and drifts after you, over walls and
+# gaps. Shoot its belly and it bursts, raining acid on everyone below, you too (downpour.gd). Above you it bursts by itself.
+# Every hole lets out a jet of gas that pushes it away, so you can steer it over the others first.
+# A deadly headshot doesn't burst it: it lets go of all its gas at once and whizzes off like a balloon.
+# One that has lost its gas and was raised again walks, like any other zombie.
+
+const Downpour := preload("res://game/downpour.gd")
+const LOW := 2.0 # how high its feet hang above the floor
+const HIGH := Arena.WALL_H + 0.4 # and over a wall
+const FILL := 1.7 # seconds to swell up
+const FUSE := {near = 1.3, time = 1.8} # this close to right above you it begins to burst, and how long that takes
+const LEAK := 1.6 # seconds of whizzing about
+const MIDDLE := 1.48 # of its belly, above its feet
+const GAS := Color("a9c84a")
+
+static var boils: Mesh
+
+var air := 0.0 # how full it is, 0-1
+var fuse := 0.0 # seconds since it began to burst
+var empty := false # for good
+var leaking := false
+var in_head := false # where the last hit was
+var burst_open := false
+var blisters := MeshInstance3D.new()
+var drift := Vector3.ZERO # where hits push it
+var holes: Array[Array] = [] # [where in the belly, seconds of gas left]
+var lean := Vector3.ZERO # of the whole body
+var rolling := 0.0
+var high := LOW
+var was := Vector3.ZERO
+var wait_drip := 0.0
+var gurgle := randf_range(1, 3)
+
+func _ready() -> void:
+	size = 1.15
+	super()
+	carry = 3
+	lame = -1
+	skin.emission = Color("4fc80a") # the light in it shines through
+	if not boils:
+		boils = make_boils()
+	blisters.mesh = boils
+	blisters.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pieces[0].mesh.add_child(blisters)
+	round_hull()
+	swell()
+
+func round_hull() -> void:
+	hull.shape.radius = 0.8 * size
+	hull.shape.height = 2.5 * size
+	hull.rotation.x = 0
+	hull.position.y = 1.25 * size
+
+# Its floating self: neither in its grave, nor limp, nor stuck to a wall.
+func floats() -> bool:
+	return not empty and rising <= 0 and not parts and getting_up <= 0 and dying <= 0
+
+func _physics_process(delta: float) -> void:
+	if floats() and frozen <= 0 and (arena.doomed() or scorched > 0):
+		burn(delta)
+		return
+	if not floats() or pinned > 0 or frozen > 0:
+		if not leaking and (rising > 0 or parts or empty):
+			air = move_toward(air, 0.0, delta * 2)
+			fuse = 0
+		if frozen > 0 and floats(): # ice doesn't float
+			velocity = Vector3(0, velocity.y - 18 * delta, 0)
+			var falling := velocity.y
+			move_and_slide()
+			if is_on_floor() and falling < -5:
+				hurt(1)
+				return
+		super(delta)
+		if is_queued_for_deletion():
+			return
+		if parts.is_empty():
+			swell()
+		return
+	collision_mask = Arena.WORLD # over the gaps
+	slow -= delta
+	reeling = 0
+	stride += delta * (1.5 + fuse * 5)
+	flinch = move_toward(flinch, 0, 0.07)
+	jolt = jolt.lerp(Vector3.ZERO, 0.06)
+	air = move_toward(air, 1, delta / FILL)
+	vent(delta)
+	var to: Vector3 = (arena.player.position - position) * Vector3(1, 0, 1)
+	look_around(to)
+	if unseen > LOST and not arena.over: # as in enemy.gd
+		unseen = 0
+		air = 0
+		rising = RISE
+		velocity = Vector3.ZERO
+		position = arena.pick_grave() + Vector3.DOWN * DEPTH * size
+		return
+	if fuse > 0 or to.length() < FUSE.near and air >= 1 and not arena.over and position.y > arena.player.position.y + 1:
+		squeeze(delta)
+		if burst_open:
+			return
+	var pace := speed * (1 + frenzy * 0.55) * (0.4 if slow > 0 or fuse > 0 else 1.0) * float(air > 0.6 and not arena.over)
+	var want := to.limit_length(1) * pace
+	velocity.x = move_toward(velocity.x, want.x + drift.x, 14 * delta)
+	velocity.z = move_toward(velocity.z, want.z + drift.z, 14 * delta)
+	var goal := ground + high * smoothstep(0.45, 1, air) + sin(stride * 0.9) * 0.14
+	velocity.y = move_toward(velocity.y, clampf((goal - position.y) * 1.6, -1.6, 2.2) + drift.y, 9 * delta)
+	drift *= exp(-1.5 * delta)
+	rolling *= exp(-1.2 * delta)
+	if to.length() > 0.5:
+		rotation.y = lerp_angle(rotation.y, atan2(-to.x, -to.z), 1.6 * delta)
+	rotation.y += rolling * delta
+	move_and_slide()
+	swell()
+	hang()
+	drip(delta)
+
+# Higher when there's a wall below or just ahead.
+func look_around(to: Vector3) -> void:
+	think -= get_physics_process_delta_time()
+	if think > 0:
+		return
+	think = 0.25
+	sees = arena.ray(belly(), arena.player.camera.global_position, Arena.WORLD).is_empty()
+	unseen = 0.0 if sees or position.distance_to(was) > 0.1 else unseen + 0.25 # it can't be stuck while it moves
+	was = position
+	high = LOW
+	var way := to.normalized()
+	for off: Vector3 in [Vector3.ZERO, way * 1.2, way * 2.6, way.cross(Vector3.UP) * 0.9, way.cross(Vector3.UP) * -0.9]:
+		var at := position + off
+		if arena.map.get(Vector2i(floori(at.x / Arena.CELL), floori(at.z / Arena.CELL)), ".") == "#":
+			high = HIGH
+
+func belly() -> Vector3:
+	return position + Vector3.UP * MIDDLE * size
+
+# Right over you: it draws in everything it has, brighter and faster, and then there's no holding it.
+func squeeze(delta: float) -> void:
+	if fuse == 0:
+		arena.play("hiss", position, 0.7, 5)
+		arena.play("gurgle", position, 0.6, 4)
+	var before := fuse
+	fuse += delta
+	for k in 3:
+		if before < FUSE.time * (0.4 + k * 0.2) and fuse >= FUSE.time * (0.4 + k * 0.2):
+			arena.play("squirm", position, 0.7 + k * 0.2, 4)
+	if fuse >= FUSE.time:
+		hurt(health * 100 + 1)
+
+# --- Holes ---
+
+func wound(i: int, at: Vector3, power: int) -> void:
+	super(i, at, power)
+	if i > 0 or health <= 0 or air < 0.3 or not floats():
+		return
+	var out: Vector3 = (pieces[0].mesh.global_basis * at).normalized()
+	holes.append([at, 1.2])
+	if holes.size() > 5:
+		holes.pop_front()
+	drift -= out * clampf(power * 0.03, 0.5, 3.5)
+	rolling += clampf(at.x * power * 0.04, -4, 4)
+	arena.play("steam", belly(), 1.5, -2)
+
+func vent(delta: float) -> void:
+	for h in holes.duplicate():
+		h[1] -= delta
+		if h[1] <= 0:
+			holes.erase(h)
+			continue
+		var from: Transform3D = pieces[0].mesh.global_transform
+		var out: Vector3 = (from.basis * h[0]).normalized()
+		drift -= out * 2.4 * h[1] * delta
+		if randf() < 0.6:
+			puff(from * h[0], out, 7, 0.6 + h[1] * 0.6)
+
+func puff(at: Vector3, way: Vector3, amount: int, power: float) -> void:
+	var b = arena.burst(at, GAS.darkened(randf() * 0.4), amount, 0.16)
+	b.direction = way
+	b.spread = 13
+	b.slowest = 2.5 * power
+	b.fastest = 7 * power
+	b.damping = 7
+	b.gravity = 1.2
+	b.life = 0.7
+	b.shine = 0.4
+	b.smallest = 0.3
+	b.shrinks = true
+
+# --- How it dies ---
+
+func hurt(amount: int, head := false) -> void:
+	if burst_open:
+		return
+	in_head = head
+	super(amount, head)
+
+func die() -> void:
+	leaking = in_head and floats() and air > 0.5 and not shattered
+	if empty or shattered or rising > 0 or leaking:
+		super()
+		empty = true
+		if dying > 0 and leaking:
+			dying = LEAK
+			drift = (away() + Vector3.UP * 0.6).normalized()
+			arena.play("steam", position, 1.25, 5)
+		else:
+			leaking = false
+		return
+	go_off()
+
+func lingers() -> bool:
+	return leaking or super()
+
+func blow_up() -> void:
+	if not leaking:
+		super()
+
+# Whizzes about, letting out its last breath.
+func last_moments(delta: float) -> void:
+	if not leaking:
+		super(delta)
+		return
+	dying -= delta
+	air = clampf(dying / LEAK, 0, 1)
+	drift = (drift + random_direction() * 9 * delta).normalized()
+	drift.y = maxf(drift.y, -0.2) if air > 0.4 else drift.y
+	velocity = velocity.lerp(drift * (4 + 9 * air), 0.16)
+	move_and_slide()
+	if get_slide_collision_count():
+		drift = drift.bounce(get_slide_collision(0).get_normal())
+		velocity = velocity.bounce(get_slide_collision(0).get_normal())
+		arena.play("thud", position, 1.3)
+	rotation.y += spun * 11 * delta
+	lean = lean.lerp(Vector3(sin(dying * 9), 0, cos(dying * 7)) * 0.9, 0.2)
+	swell()
+	hang()
+	puff(belly(), -drift, 6, 1.1)
+	if randf() < 0.3:
+		arena.spray(belly(), -drift, 0.4)
+	if dying <= 0:
+		limp()
+		shove(velocity)
+
+func limp(joined := true) -> void:
+	leaking = false
+	super(joined)
+	body.transform = Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3.ZERO) # it was leaning
+	lean = Vector3.ZERO
+
+# In the light of a KABOOM it hangs still while the gas in it gets hot, and swells.
+func burn(delta: float) -> void:
+	if not floats():
+		super(delta)
+		return
+	var t: float = arena.city.kaboom.since / arena.city.kaboom.ARRIVES
+	scorched = 1.3 if t < 1 else scorched - delta
+	fuse = FUSE.time * 0.95 * minf(t, 1)
+	unseen = 0
+	pinned = 0
+	drift = Vector3.ZERO
+	holes.clear()
+	skin.albedo_color = Color.WHITE.lerp(Arena.CHAR, smoothstep(0.05, 0.75, t))
+	skin.emission = Color("ff4a08")
+	skin.emission_energy_multiplier = 0.35 * smoothstep(0, 0.2, t)
+	if randf() < delta * 16:
+		ember(pieces.pick_random().mesh.global_position, 0.2, randi_range(4, 9))
+	velocity = velocity.lerp(Vector3.ZERO, 1 - exp(-8 * delta))
+	move_and_slide()
+	stride += delta * (1.5 + fuse * 5)
+	swell()
+	hang()
+
+# And then all of it catches fire at once. No acid: that would be your own fault for picking up a power-up.
+func swept(way: Vector3) -> void:
+	if health <= 0 or not floats():
+		super(way)
+		return
+	kick = way * 12 + Vector3.UP * 4
+	arena.explode(belly(), 2.6)
+	go_off(true)
+
+# The skin gives way: rags of it everywhere, everything that hung from it, and a shower of acid.
+func go_off(burnt := false) -> void:
+	burst_open = true
+	burst = true
+	health = 0
+	remove_from_group("enemies")
+	collision_layer = 0
+	var at: Vector3 = pieces[0].mesh.global_position
+	for i: int in [3, 5, 2, 4, 1, HIPS]:
+		if not pieces[i].has("gone"):
+			var out: Vector3 = (pieces[i].mesh.global_position - at).normalized()
+			sever(i, kick * 0.8 + out * randf_range(4, 8) + random_direction() * 2 + Vector3.UP * randf_range(2, 5))
+	shatter_piece(pieces[0], 9)
+	for piece in pieces:
+		vanish(piece)
+	for dir: Vector3 in [Vector3.UP, Vector3.DOWN, away(), -away()]:
+		arena.spray(at, dir, 2.5)
+	if burnt:
+		queue_free()
+		arena.enemy_died(self)
+		return
+	var cloud = arena.burst(at, GAS.darkened(0.45), 40, 0.6)
+	cloud.slowest = 2
+	cloud.fastest = 7
+	cloud.damping = 6
+	cloud.gravity = 0.8
+	cloud.life = 1.5
+	cloud.shine = 0.1
+	cloud.smallest = 0.4
+	cloud.shrinks = true
+	var acid = arena.burst(at, Orb.ACID, 70, 0.1)
+	acid.shine = 1.0
+	acid.slowest = 2
+	acid.fastest = 9
+	acid.life = 1.0
+	arena.play("blast", at, 0.7, 2)
+	arena.play("chest", at, 0.75, 4)
+	arena.play("hatch", at, 0.7, 3)
+	arena.player.shake = maxf(arena.player.shake, 1.3 * clampf(1.3 - at.distance_to(arena.player.position) / 12, 0, 1))
+	var rain := Downpour.new()
+	rain.arena = arena
+	rain.position = at
+	arena.game.add_child(rain)
+	queue_free()
+	arena.enemy_died(self)
+
+# --- What it shrugs off ---
+
+func lose(i: int) -> void:
+	super(i)
+	if i > 1 and not empty: # it doesn't need legs
+		toppling = 0
+		crawling = false
+		if parts.is_empty():
+			round_hull()
+
+func clings_on(amount: int, chance := CLING, waist := false, way := Vector3.ZERO) -> bool:
+	return empty and super(amount, chance, waist, way)
+
+func launch(dir: Vector3, power: float) -> void:
+	if not floats() or power >= 25:
+		super(dir, power)
+		return
+	dir.y = 0
+	drift += dir.normalized() * power * 0.75
+
+func stagger(way: Vector3, power: float) -> void:
+	if not floats():
+		super(way, power)
+		return
+	way.y = 0
+	drift += way.normalized() * power * 0.7
+	jolt += Vector3(0.2, randf_range(-0.4, 0.4), 0)
+
+func blow_apart(chance: float) -> void:
+	if not burst_open:
+		super(chance)
+
+func slice(plane: Plane, way: Vector3) -> void:
+	if not burst_open:
+		super(plane, way)
+
+func rise_again() -> void:
+	super()
+	set_hull()
+
+# --- How it looks and moves ---
+
+# The belly, the arms and the neck, as full as it is now.
+func swell() -> void:
+	var full := lerpf(0.52, 1, smoothstep(0, 1, air)) * (1 + sin(stride * 1.3) * 0.022 + sin(fuse * fuse * 9) * 0.05 * minf(fuse, 1) + 0.2 * fuse / FUSE.time)
+	var chest: Vector3 = Bodies.shape(kind, "chest")[0]
+	pieces[0].mesh.scale = Vector3(full, lerpf(0.8, 1, air) * (1 + (full - 1) * 0.5 if full > 1 else 1.0), full)
+	for k in 2:
+		var arm := pieces[3 + k * 2]
+		if not arm.has("part"):
+			arm.node.position.x = (k * 2 - 1) * (chest.x / 2 * full * 0.88 + 0.05)
+			arm.node.position.y = arm.at.y - 0.2 * air
+	if not pieces[1].has("part"):
+		pieces[1].node.position = Vector3(0, chest.y * lerpf(0.8, 0.93, air), lerpf(-0.03, -0.24, air)) # sinks into it
+	blisters.scale = Vector3.ONE * (1 + 0.14 * fuse / FUSE.time)
+	if cold <= 0 and frozen <= 0 and scorched <= 0:
+		var glow := 0.03 + 0.02 * sin(stride * 1.3) + 0.2 * flinch + 0.42 * pow(sin(fuse * fuse * 6), 2) # faster and faster
+		skin.emission_energy_multiplier = glow * smoothstep(0, 1, air)
+
+# Dangling, everything trailing behind the way it drifts. Its head lolls and looks for you.
+func hang() -> void:
+	var here := basis.inverse() * velocity
+	var to := Vector3(clampf(here.z * 0.07, -0.5, 0.5), 0, clampf(-here.x * 0.07, -0.5, 0.5))
+	lean = lean.lerp(to + Vector3(sin(stride * 0.5) * 0.06, 0, sin(stride * 0.37) * 0.08), 0.05)
+	var turned := Basis.from_euler(lean)
+	var pivot := Vector3.UP * MIDDLE * size
+	body.transform = Transform3D(turned.scaled(Vector3.ONE * size), pivot - turned * pivot)
+	var loose := smoothstep(0.4, 1, air)
+	var tight := clampf(fuse * 2, 0, 1) # its limbs stick out as it's about to go
+	turn(HIPS, 0.1 * loose - lean.x * 0.4, 0, -lean.z * 0.4, 0.08)
+	turn(0, -0.08 + sin(stride * 0.6) * 0.05 + jolt.x, jolt.y, jolt.z, 0.1)
+	var you: Vector3 = (pieces[1].node.get_parent() as Node3D).global_basis.inverse() * (arena.player.camera.global_position - pieces[1].node.global_position)
+	turn(1, clampf(atan2(you.y, Vector2(you.x, you.z).length()), -0.9, 0.5) + sin(stride * 23) * 0.12 * tight, clampf(atan2(-you.x, -you.z), -0.9, 0.9), tilt * 0.6 + sin(stride * 0.8) * 0.12, 0.08)
+	for k in 2:
+		var side := 1.0 if k else -1.0
+		var t := stride + k * 2.1
+		var shiver := sin(stride * 31 + k * 2) * 0.1 * tight
+		turn(3 + k * 2, 0.25 * loose + sin(t * 0.8) * 0.16 - here.z * 0.05, 0, side * (lerpf(0.4, 0.85, loose) + sin(t * 0.6) * 0.12 + tight * 0.6 + shiver), 0.08)
+		turn(8 + k * 2, 0.55 + sin(t * 0.9 + 1) * 0.25 - tight * 0.5, 0, 0, 0.08)
+		turn(2 + k * 2, (0.12 + sin(t * 0.7) * 0.2 - here.z * 0.16) * loose + tight * 0.4, 0, side * (0.1 + sin(t * 0.5) * 0.06 + tight * 0.4) + shiver, 0.07)
+		turn(7 + k * 2, -(0.35 + sin(t * 0.7 + 0.8) * 0.25) * loose + tight * 0.3, 0, 0, 0.07)
+
+# It runs over: drops on the floor below tell you where it hangs without looking up.
+func drip(delta: float) -> void:
+	gurgle -= delta
+	if gurgle <= 0:
+		gurgle = randf_range(3, 6)
+		arena.play("gurgle", position, 0.62, 2)
+	wait_drip -= delta * (1 + fuse * 3)
+	if wait_drip > 0 or air < 0.7:
+		return
+	wait_drip = randf_range(0.12, 0.35)
+	var from: Vector3 = belly() + Vector3(randfn(0, 0.22), -0.7, randfn(0, 0.22))
+	var b = arena.burst(from, Orb.ACID, 2, 0.05)
+	b.direction = Vector3.DOWN
+	b.spread = 10
+	b.slowest = 0.2
+	b.fastest = 1.2
+	b.life = 0.9
+	if randf() < 0.35:
+		var under: Dictionary = arena.ray(from, from + Vector3.DOWN * 8, Arena.WORLD)
+		if under:
+			arena.splat(under.position, under.normal, randf_range(0.12, 0.3), Color("6f9c20"))
+
+# Blisters full of light, and what you see glowing inside once it has a hole.
+static func make_boils() -> Mesh:
+	var root := Node3D.new()
+	var lit := Arena.glow(Orb.ACID, 0.9)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for k in 13:
+		var a := k * 2.4
+		var y := lerpf(-0.85, 0.55, k / 12.0)
+		var out := Vector3(cos(a) * sqrt(1 - y * y), y, sin(a) * sqrt(1 - y * y))
+		var boil := Arena.mesh_box(Vector3.ONE * rng.randf_range(0.08, 0.2), lit, out * Vector3(0.81, 0.7, 0.75) * 0.95)
+		boil.rotation = Vector3(rng.randf(), rng.randf(), rng.randf())
+		root.add_child(boil)
+	root.add_child(Arena.mesh_box(Vector3(0.9, 0.75, 0.85), Arena.glow(Color("7fbf20"), 0.7)))
+	var mesh := Arena.merge(root).mesh
+	root.free()
+	return mesh

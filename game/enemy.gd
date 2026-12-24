@@ -29,6 +29,7 @@ const KINDS := {
 	brute = {health = 420, speed = 1.35, points = 400},
 	summoner = {health = 130, speed = 1.7, points = 350},
 	necromancer = {health = 150, speed = 1.6, points = 400},
+	floater = {health = 70, speed = 0.9, points = 250}, # floater.gd
 	boss = {health = 3000, speed = 1.7, points = 1500},
 	hurler = {health = 3400, speed = 1.6, points = 2500},
 }
@@ -167,7 +168,7 @@ var throat := 1.0
 func _ready() -> void:
 	add_to_group("enemies")
 	var stats: Dictionary = KINDS[kind]
-	throat = {"walker": 0.88, "runner": 1.08, "spitter": 1.2, "host": 0.76, "brute": 0.6, "summoner": 0.8, "necromancer": 0.7, "boss": 0.64, "hurler": 0.55}[kind] * randf_range(0.94, 1.06)
+	throat = {"walker": 0.88, "runner": 1.08, "spitter": 1.2, "host": 0.76, "brute": 0.6, "summoner": 0.8, "necromancer": 0.7, "floater": 0.62, "boss": 0.64, "hurler": 0.55}[kind] * randf_range(0.94, 1.06)
 	max_health = int(stats.health * toughness(arena.wave))
 	health = max_health
 	points = stats.points
@@ -926,7 +927,7 @@ func die() -> void:
 		var sink := create_tween()
 		sink.tween_property(self, "position:y", position.y - DEPTH, 0.6)
 		sink.tween_callback(queue_free)
-	elif not buried and not kick and not parts and not crawling and not shattered and getting_up <= 0 and randf() < 0.75:
+	elif not buried and lingers():
 		death = ["knees", "knees", "back", "spin"].pick_random() if kind != "host" else "knees"
 		dying = DEATHS[death]
 	else:
@@ -935,6 +936,10 @@ func die() -> void:
 			kick = (position - arena.player.position).normalized() * 3.5 + Vector3.UP * 1.5
 		shove(kick)
 	arena.enemy_died(self)
+
+# Whether it stays up for a moment before it drops.
+func lingers() -> bool:
+	return not kick and not parts and not crawling and not shattered and getting_up <= 0 and randf() < 0.75
 
 # An explosion reached it.
 func blasted(at: Vector3, amount: int) -> void:
