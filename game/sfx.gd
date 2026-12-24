@@ -20,7 +20,7 @@ const SMACK := {hit = {size = 0.35, bones = 0}, headshot = {size = 0.4, bones = 
 	head = {size = 0.8, bones = 6}, chest = {size = 1.0, bones = 5}, rip = {size = 0.5, bones = 4}}
 const LEVELS := {
 	nuke = 6.5, mag_out = 0.0, mag_in = -0.5, rack = 3.0, clack = 2.5, shell_in = 1.5, lock = -1.5, click = -0.5, spin = -1.0, rain = -16.0, thunder = -2.5,
-	gun_revolver = 4.0, gun_sawed_off = 3.5, gun_pistol = 4.5, step = -5.5, shuffle = -10.0, casing = -6.0, impact = 14.5, thud = 9.0, groan = -1.5, hit = 1.0,
+	gun_revolver = 4.0, gun_sawed_off = 3.5, gun_pistol = 4.5, step = -5.5, shuffle = -10.0, casing = -6.0, impact = 7.0, thud = 9.0, groan = -1.5, hit = 1.0,
 	headshot = 1.5, snarl = -8.0, scream = -1.5, slice = 2.5, kill = 2.5, gore = 6.5, chunk = -3.0, plop = -14.5, rip = 6.5, head = 7.5, chest = 6.0, crack = -3.0,
 	roar = 0.0, boom = 12.0, blast = 3.0, dig = 4.0, hurt = -6.5, gun_minigun = -2.5, gun_smg = 2.5, gun_rifle = 2.5, gun_nail_gun = 2.5, gun_freeze = -9.0,
 	buy = -4.5, deny = -6.5, wind = -9.0, heart = 0.5, far = -3.0, wonder = -9.5, heal = -0.5, power = -7.5, swing = -8.0, orb = 3.0, die = -7.0, reload_minigun = -13.5,

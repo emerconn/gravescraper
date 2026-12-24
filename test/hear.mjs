@@ -1,5 +1,5 @@
 // Can you hear each sound through everything that plays with it?   node test/hear.mjs [--fix] [sound ...]
-// Wind is left out: it comes and goes, so one recording says little.
+// Wind is left out: it comes and goes, so one recording says little. So are wall hits: up close they must stay well under the gun.
 // --fix changes LEVELS in game/sfx.gd until each comes through as clearly as WANT says. Run it again until nothing moves.
 // Records every sound out of the real game, then works out how much of it is left under what usually covers it, the way an ear
 // works: a louder sound at the same pitch hides a softer one, and goes on hiding it for a moment after. On laptop speakers.
@@ -23,7 +23,7 @@ mag_out: [0, STEP, 0], mag_in: [0, STEP, 0], rack: [0, STEP, 0], clack: [0, STEP
 };
 // How clearly each should come through: 0 is a pistol shot, -10 half as loud, under -26 nobody notices.
 const WANT = {
-	blast: -3, boom: 0, hit: -6, headshot: -5, head: -7, chest: -7, rip: -10, gore: -11, crack: -13, chunk: -15, kill: -8, slice: -1, gun_scythe: -3, thud: -14, impact: -21, casing: -26, plop: -23,
+	blast: -3, boom: 0, hit: -6, headshot: -5, head: -7, chest: -7, rip: -10, gore: -11, crack: -13, chunk: -15, kill: -8, slice: -1, gun_scythe: -3, thud: -14, casing: -26, plop: -23,
 	groan: -13, snarl: -8, scream: -8, shuffle: -21, dig: -11, orb: -12, roar: -5, shatter: -8, freeze: -11, step: -20, swing: -11, heart: -12, thunder: -8, hurt: -7, die: -6,
 	mag_out: -9, mag_in: -7, rack: -6, clack: -6, shell_in: -9, lock: -8, click: -12, spin: -11, buy: -11, deny: -13, heal: -4, nuke: 2, power: -5, wonder: -8, wave: -9, rumble: -10,
 };
