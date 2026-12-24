@@ -1,14 +1,16 @@
 extends RefCounted
-# Body parts that can be shot to pieces. A part is a plain box until it's first hit, then a grid of small
-# blocks: hits remove blocks, and blocks no longer joined to the body fall off.
+# Body parts that can be shot to pieces. A part is a sculpture of small painted blocks (bodies.gd): hits remove
+# blocks, and blocks no longer joined to the body fall off.
 #
-# A piece is a dictionary: mesh (the MeshInstance3D), size, root (where it joins the body, in the mesh's space),
-# and once damaged: dims, cells (1 for each block still there), left (share remaining), box (bounds of what's left),
+# A piece is a dictionary: everything in its model, plus node (the joint it turns on), mesh (the MeshInstance3D),
+# home (the joint it hangs from), hinge (where it joins, in the mesh's space) and on (which piece it hangs from; the chest has none).
+# root is zero for the chest and hips, which hold together around their middle, and otherwise points to the end that's attached.
+# Once damaged it also has cells (1 for each block still there), left (share remaining), box (bounds of what's left),
 # torn (blocks the last hits knocked out) and cuts (planes, in the mesh's space, that slice the blocks; what's under them stays).
 
-const BLOCK := 0.075
-const CHEST_BLOCK := 0.105 # it's big, and redrawing it takes time
+const BLOCK := 0.055 # about how big they are
 const SIDES := [Vector3i.RIGHT, Vector3i.LEFT, Vector3i.UP, Vector3i.DOWN, Vector3i.BACK, Vector3i.FORWARD]
+const INSIDES := [Color("a81616"), Color("d8cdb0"), Color("d98a92")] # flesh, bone, brain
 
 static func bounds(piece: Dictionary) -> AABB:
 	return piece.get("box", AABB(-piece.size / 2, piece.size))
@@ -16,13 +18,18 @@ static func bounds(piece: Dictionary) -> AABB:
 static func split(piece: Dictionary) -> void:
 	if piece.has("cells"):
 		return
-	var d := Vector3i((piece.size / (CHEST_BLOCK if piece.root == Vector3.ZERO else BLOCK)).round()).max(Vector3i.ONE * 3)
-	piece.dims = d
-	piece.skin = piece.mesh.material_override
-	piece.cells = PackedByteArray()
-	piece.cells.resize(d.x * d.y * d.z)
-	piece.cells.fill(1)
+	piece.cells = piece.solid.duplicate()
 	piece.cuts = []
+
+# Whether there's anything left near a spot for another piece to hang from.
+static func holds(piece: Dictionary, at: Vector3) -> bool:
+	if not piece.has("cells"):
+		return true
+	var d: Vector3i = piece.dims
+	for i in piece.cells.size():
+		if piece.cells[i] and center(piece, Vector3i(i % d.x, i / d.x % d.y, i / (d.x * d.y))).distance_to(at) < 0.17:
+			return true
+	return false
 
 static func index(d: Vector3i, c: Vector3i) -> int:
 	return c.x + d.x * (c.y + d.y * c.z)
@@ -39,12 +46,13 @@ static func meet(piece: Dictionary, from: Vector3, dir: Vector3) -> Variant:
 	var a := back * from
 	var d := (back.basis * dir).normalized()
 	var at: Variant = AABB(-piece.size / 2, piece.size).intersects_ray(a, d)
-	if at == null or not piece.has("cells"):
+	if at == null:
 		return at
+	var cells: PackedByteArray = piece.get("cells", piece.solid)
 	var inside := AABB(-piece.size / 2, piece.size).grow(0.01)
 	at += d * 0.005
 	while inside.has_point(at):
-		if piece.cells[index(piece.dims, cell_at(piece, at))]:
+		if cells[index(piece.dims, cell_at(piece, at))]:
 			return at
 		at += d * BLOCK * 0.4
 	return null # straight through a hole
@@ -121,7 +129,7 @@ static func measure(piece: Dictionary) -> void:
 			low = low.min(c)
 			high = high.max(c)
 	var count: int = piece.cells.count(1)
-	piece.left = float(count) / piece.cells.size()
+	piece.left = float(count) / piece.full
 	if count:
 		var half: Vector3 = piece.size / Vector3(d) / 2
 		piece.box = AABB(center(piece, low) - half, center(piece, high) - center(piece, low) + half * 2)
@@ -167,26 +175,22 @@ static func loose(piece: Dictionary) -> PackedByteArray:
 
 # Down the middle of a part, where the bone is.
 static func is_core(d: Vector3i, c: Vector3i) -> bool:
-	var long := d.max_axis_index()
-	for axis in 3:
-		if (axis != long or d[axis] < 7) and absf((c[axis] + 0.5) / d[axis] - 0.5) > 0.2:
-			return false
-	return true
+	return absf((c.x + 0.5) / d.x - 0.5) < 0.2 and absf((c.z + 0.5) / d.z - 0.5) < 0.2
 
-# What a block looks like inside: 1 flesh, 2 bone, 3 brain.
+# What a block looks like inside: flesh, bone or brain.
 static func inside(piece: Dictionary, c: Vector3i) -> int:
 	var d: Vector3i = piece.dims
 	var rim := c.x == 0 or c.z == 0 or c.x == d.x - 1 or c.z == d.z - 1
 	if piece.has("brain"):
 		if c.y < d.y / 3:
-			return 1
-		return 2 if rim or c.y == d.y - 1 else 3
+			return 0
+		return 1 if rim or c.y == d.y - 1 else 2
 	if piece.root == Vector3.ZERO: # ribs and a spine
-		return 2 if rim and c.y % 2 and c.y > 1 or absf((c.x + 0.5) / d.x - 0.5) < 0.2 and c.z == d.z / 2 else 1
-	return 2 if is_core(d, c) else 1
+		return 1 if rim and c.y % 2 and c.y > 1 or absf((c.x + 0.5) / d.x - 0.5) < 0.2 and c.z == d.z / 2 else 0
+	return 1 if is_core(d, c) else 0
 
-# A block with its cut-off side missing: [points, way it faces, material] for each face.
-static func sliced(faces: Array, cuts: Array, layer: int) -> Array:
+# A block with its cut-off side missing: [points, way it faces, layer] for each face.
+static func sliced(faces: Array, cuts: Array) -> Array:
 	for plane: Plane in cuts:
 		var kept := []
 		var rim := PackedVector3Array()
@@ -213,64 +217,67 @@ static func sliced(faces: Array, cuts: Array, layer: int) -> Array:
 			var y := plane.normal.cross(x)
 			var around := Array(rim)
 			around.sort_custom(func(a: Vector3, b: Vector3) -> bool: return atan2((a - mid).dot(y), (a - mid).dot(x)) < atan2((b - mid).dot(y), (b - mid).dot(x)))
-			kept.append([PackedVector3Array(around), plane.normal, layer])
+			kept.append([PackedVector3Array(around), plane.normal, 1])
 		faces = kept
 	return faces
 
-# The outside keeps its old material; anything newly exposed is one of the insides: flesh, bone or brain.
-static func build(piece: Dictionary, cells: PackedByteArray, insides: Array) -> ArrayMesh:
+# The outside keeps its paint; anything newly exposed shows what's inside.
+static func build(piece: Dictionary, cells: PackedByteArray) -> ArrayMesh:
 	var d: Vector3i = piece.dims
+	var solid: PackedByteArray = piece.solid
 	var half: Vector3 = piece.size / Vector3(d) / 2
-	var points := [PackedVector3Array(), PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]
-	var normals := [PackedVector3Array(), PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]
-	for z in d.z:
-		for y in d.y:
-			for x in d.x:
-				var c := Vector3i(x, y, z)
-				if not cells[index(d, c)]:
-					continue
-				var mid := center(piece, c)
-				var within := inside(piece, c)
-				var cuts: Array = piece.cuts.filter(func(p: Plane) -> bool: return p.distance_to(mid) > -half.dot(p.normal.abs()))
-				var faces := []
-				for side: Vector3i in SIDES:
-					var n := c + side
-					var outside := n != n.clamp(Vector3i.ZERO, d - Vector3i.ONE)
-					var hidden: bool = not outside and cells[index(d, n)]
-					if hidden and not cuts:
-						continue
-					var layer := -1 if hidden else 0 if outside else within
-					var out := Vector3(side)
-					var u := Vector3(side.abs().z, side.abs().x, side.abs().y) * half
-					var v := Vector3(side.abs().y, side.abs().z, side.abs().x) * half
-					if side.x + side.y + side.z < 0:
-						u = -u
-					var m := mid + out * half
-					if cuts:
-						faces.append([PackedVector3Array([m - u - v, m + u - v, m + u + v, m - u + v]), out, layer])
-						continue
-					points[layer].append_array([m - u - v, m + u + v, m + u - v, m - u - v, m - u + v, m + u + v])
-					for i in 6:
-						normals[layer].append(out)
-				if not cuts:
-					continue
-				for face in sliced(faces, cuts, within):
-					if face[2] < 0:
-						continue
-					for i in range(2, face[0].size()):
-						var a: Vector3 = face[0][0]
-						var b: Vector3 = face[0][i - 1]
-						var e: Vector3 = face[0][i]
-						points[face[2]].append_array([a, b, e] if (b - a).cross(e - a).dot(face[1]) < 0 else [a, e, b])
-						for j in 3:
-							normals[face[2]].append(face[1])
+	var all_cuts: Array = piece.get("cuts", [])
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	for at in cells.size():
+		if not cells[at]:
+			continue
+		var c := Vector3i(at % d.x, at / d.x % d.y, at / (d.x * d.y))
+		var mid := center(piece, c)
+		var raw: Color = INSIDES[inside(piece, c)] * (0.82 + (at * 37 % 11) * 0.03)
+		var cuts := all_cuts.filter(func(p: Plane) -> bool: return p.distance_to(mid) > -half.dot(p.normal.abs())) if all_cuts else []
+		var faces := []
+		for side: Vector3i in SIDES:
+			var n := c + side
+			var other := index(d, n) if n == n.clamp(Vector3i.ZERO, d - Vector3i.ONE) else -1
+			var hidden: bool = other >= 0 and cells[other]
+			if hidden and not cuts:
+				continue
+			var layer := -1 if hidden else 0 if other < 0 or not solid[other] else 1 # 0 is painted
+			var out := Vector3(side)
+			var u := Vector3(side.abs().z, side.abs().x, side.abs().y) * half
+			var v := Vector3(side.abs().y, side.abs().z, side.abs().x) * half
+			if side.x + side.y + side.z < 0:
+				u = -u
+			var m := mid + out * half
+			if cuts:
+				faces.append([PackedVector3Array([m - u - v, m + u - v, m + u + v, m - u + v]), out, layer])
+				continue
+			points.append_array([m - u - v, m + u + v, m + u - v, m - u - v, m - u + v, m + u + v])
+			var color: Color = raw if layer else piece.paint[at]
+			for i in 6:
+				normals.append(out)
+				colors.append(color)
+		if not cuts:
+			continue
+		for face in sliced(faces, cuts):
+			if face[2] < 0:
+				continue
+			for i in range(2, face[0].size()):
+				var a: Vector3 = face[0][0]
+				var b: Vector3 = face[0][i - 1]
+				var e: Vector3 = face[0][i]
+				points.append_array([a, b, e] if (b - a).cross(e - a).dot(face[1]) < 0 else [a, e, b])
+				for j in 3:
+					normals.append(face[1])
+					colors.append(raw if face[2] else piece.paint[at])
 	var mesh := ArrayMesh.new()
-	for layer in 4:
-		if points[layer]:
-			var arrays := []
-			arrays.resize(Mesh.ARRAY_MAX)
-			arrays[Mesh.ARRAY_VERTEX] = points[layer]
-			arrays[Mesh.ARRAY_NORMAL] = normals[layer]
-			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-			mesh.surface_set_material(mesh.get_surface_count() - 1, piece.skin if layer == 0 else insides[layer - 1])
+	if points:
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = points
+		arrays[Mesh.ARRAY_NORMAL] = normals
+		arrays[Mesh.ARRAY_COLOR] = colors
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh

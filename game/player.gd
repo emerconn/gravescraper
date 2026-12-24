@@ -384,7 +384,7 @@ func bullets(s: Dictionary) -> void:
 				continue
 			if hit.has("piece"):
 				e.wound(hit.piece, hit.on_piece, s.damage)
-			e.hurt(int(s.damage * (HEADSHOT if head else LIMB if hit.get("piece", 0) > 1 else 1.0)), head)
+			e.hurt(int(s.damage * (HEADSHOT if head else LIMB if hit.has("piece") and e.is_limb(hit.piece) else 1.0)), head)
 			if s.has("pop") and head and was_alive and e.health <= 0:
 				arena.blast(hit.position, s.pop, int(s.damage * 0.75))
 			if s.has("nail"):
@@ -526,7 +526,7 @@ func cut_down(e, s: Dictionary, normal: Vector3, way: Vector3) -> void:
 			e.slice(plane, way)
 		return
 	arena.hud.hit_marker(false)
-	if absf(normal.y) > 0.8 and e.clings_on(s.damage, e.CLING, Plane(normal, e.pieces[0].mesh.global_position - Vector3.UP * randf_range(0, 0.15)), way):
+	if absf(normal.y) > 0.8 and e.clings_on(s.damage, e.CLING, true, way):
 		return
 	e.hurt(s.damage)
 	if e.health > 0:

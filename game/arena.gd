@@ -9,6 +9,7 @@ const Floors := preload("res://game/floors.gd")
 const Shop := preload("res://game/shop.gd")
 const Guns := preload("res://game/guns.gd")
 const Gore := preload("res://game/gore.gd")
+const Bodies := preload("res://game/bodies.gd")
 const Orb := preload("res://game/orb.gd")
 
 const COLS := 18
@@ -96,11 +97,12 @@ var grounds := {} # floor material for each theme
 var brick := grid_material(Color("4a443f"), Color("26221f"))
 var wood := grid_material(Color("4d3521"), Color("24170d"), CRATE_H)
 var low_brick := grid_material(Color("4a443f"), Color("26221f"), PARAPET_H)
-var dirt := matte(Color("2a1d12"))
+var dirt := matte(Color("3a2818"))
+var mud := matte(Color("261a10"))
+var planks := matte(Color("3d2a1a"))
 var blood := matte(Color("3d0808"))
-var flesh := matte(Color("a81616"))
-var bone := matte(Color("d8cdb0"))
-var insides := [flesh, bone, matte(Color("d98a92"))] # and brain
+var pit := matte(Color("0a0705"))
+static var coat := painted() # for anything made of painted blocks
 var amber := glow(Color("ffb040"))
 var splats := MultiMeshInstance3D.new() # all of them at once, because each separate one costs time
 var splat_count := 0
@@ -174,10 +176,10 @@ func warm_up() -> void:
 		e.hull.disabled = true
 		e.position = Vector3.ZERO
 		if kind == "walker": # with holes in it
-			for piece in e.pieces:
-				Gore.carve(piece, Vector3.ZERO, 0.1)
-				piece.mesh.material_override = null
-				piece.mesh.mesh = Gore.build(piece, piece.cells, insides)
+			for i in e.pieces.size():
+				Gore.carve(e.pieces[i], Vector3.ZERO, 0.1)
+				e.redraw(i)
+			e.pieces[1].mesh.material_override = coat
 	var orb := Orb.new()
 	orb.process_mode = PROCESS_MODE_DISABLED
 	all.add_child(orb)
@@ -194,6 +196,12 @@ func warm_up() -> void:
 			await get_tree().process_frame
 	all.queue_free()
 	letters.queue_free()
+	for kind: String in Enemy.KINDS: # sculpt the rest a bit at a time
+		for look in Bodies.LOOKS:
+			for part: String in Bodies.PARTS:
+				if [kind, look, part] not in Bodies.made:
+					Bodies.model(kind, look, part)
+					await get_tree().process_frame
 
 # --- Level ---
 
@@ -341,10 +349,41 @@ func box(root: Node3D, at: Vector3, size: Vector3, mat: Material, layer := WORLD
 		body.add_child(mesh_box(size, mat))
 	root.add_child(body)
 
+# A pit in a mound of dug-up earth. The floor can't really have a hole, but black among the clods looks like one.
 func add_grave(root: Node3D, at: Vector3) -> void:
-	root.add_child(mesh_box(Vector3(1.1, 0.12, 1.8), dirt, at))
-	root.add_child(mesh_box(Vector3(0.8, 0.9, 0.18), stone, at + Vector3(0, 0.45, -0.9)))
-	root.add_child(mesh_box(Vector3(0.5, 0.2, 0.18), stone, at + Vector3(0, 1.0, -0.9)))
+	root.add_child(mesh_box(Vector3(0.95, 0.05, 1.5), pit, at))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(at)
+	for i in 22:
+		var way := TAU * i / 22
+		var size := Vector3(rng.randf_range(0.2, 0.42), rng.randf_range(0.12, 0.34), rng.randf_range(0.2, 0.42))
+		var clod := mesh_box(size.snappedf(0.06), dirt if i % 3 else mud, at + Vector3(cos(way) * rng.randf_range(0.55, 0.68), 0.05, sin(way) * rng.randf_range(0.82, 0.95)))
+		clod.rotation = Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, rng.randf_range(-0.3, 0.3))
+		root.add_child(clod)
+	for i in 3: # what's left of the lid
+		var plank := mesh_box(Vector3(0.16, 0.04, rng.randf_range(0.5, 0.9)), planks, at + Vector3([-0.75, 0.8, 0.6][i], 0.1 + i * 0.03, [0.3, -0.2, 0.7][i]))
+		plank.rotation = Vector3(rng.randf_range(-0.2, 0.2), rng.randf() * TAU, rng.randf_range(-0.3, 0.3))
+		root.add_child(plank)
+	var stones := Node3D.new()
+	stones.position = at + Vector3(0, 0, -1.0)
+	stones.rotation = Vector3(rng.randf_range(-0.12, 0.05), 0, rng.randf_range(-0.12, 0.12))
+	stones.add_child(mesh_box(Vector3(0.8, 0.9, 0.18), stone, Vector3(0, 0.45, 0)))
+	stones.add_child(mesh_box(Vector3(0.5, 0.2, 0.18), stone, Vector3(0, 1.0, 0)))
+	root.add_child(stones)
+
+# Earth thrown up by something underneath.
+func dig(at: Vector3, power: float) -> void:
+	for big: bool in [false, true]:
+		var p := burst(at, Color("2f2015"), int(power * (10 if big else 26)), 0.11 if big else 0.056)
+		p.direction = Vector3.UP
+		p.spread = 48
+		p.initial_velocity_min = 1.5
+		p.initial_velocity_max = 2.5 + power * 2.5
+		p.scale_amount_min = 0.4
+		p.lifetime = 0.9
+		p.restart()
+	play("dig", at, randf_range(0.85, 1.1))
+
 
 func build_stairs() -> void:
 	var up: int = stairs_of(wave).up
@@ -398,6 +437,13 @@ static func mesh_box(size: Vector3, mat: Material, at := Vector3.ZERO) -> MeshIn
 	m.mesh = box_mesh(size)
 	m.material_override = mat
 	m.position = at
+	return m
+
+static func painted() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
+	m.roughness = 0.85
 	return m
 
 static func glow(color: Color, energy := 2.0) -> StandardMaterial3D:
@@ -677,7 +723,7 @@ func go_to_floor(floor_number: int) -> void:
 
 func pick_grave() -> Vector3:
 	var far := spawns.filter(func(s: Vector3) -> bool: return s.distance_to(player.position) > 8)
-	return far.pick_random() + Vector3(randf_range(-0.4, 0.4), 0, randf_range(-0.4, 0.4))
+	return far.pick_random() + Vector3(randf_range(-0.12, 0.12), 0, randf_range(-0.2, 0.2))
 
 func spawn_enemy(kind := "") -> void:
 	var e := Enemy.new()
@@ -879,23 +925,33 @@ func listen(delta: float) -> void:
 		heart.pitch_scale = 0.9 + hurt * 0.3
 		heart.play()
 
-# A loose lump of zombie, made from some of a piece's blocks.
-func add_gib(piece: Dictionary, cells: PackedByteArray, speed: Vector3) -> void:
+# A loose lump of zombie, made from some of a piece's blocks (null for the whole piece), with other pieces still hanging from it.
+func add_gib(piece: Dictionary, cells: Variant, speed: Vector3, with := []) -> void:
 	var old := get_tree().get_nodes_in_group("gibs")
 	if old.size() >= GIBS:
 		old[0].remove_from_group("gibs")
 		old[0].queue_free()
 	var from: Transform3D = piece.mesh.global_transform
 	var m := MeshInstance3D.new()
-	m.mesh = Gore.build(piece, cells, insides)
+	m.mesh = Gore.build(piece, cells) if cells != null else piece.mesh.mesh
+	m.material_override = coat
+	if m.mesh.get_surface_count() == 0:
+		m.free()
+		return
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var box: AABB = m.mesh.get_aabb()
 	var size := from.basis.get_scale()
 	m.scale = size
 	m.position = -box.get_center() * size
 	for extra in piece.mesh.get_children(): # its eyes go with it
-		if extra is MeshInstance3D and extra.visible and cells[Gore.index(piece.dims, Gore.cell_at(piece, extra.position))] and not Gore.is_cut(piece, extra.position):
+		if extra is MeshInstance3D and extra.visible and (cells == null or cells[Gore.index(piece.dims, Gore.cell_at(piece, extra.position))]) and not Gore.is_cut(piece, extra.position):
 			m.add_child(extra.duplicate())
+	for other: Dictionary in with:
+		var o := MeshInstance3D.new()
+		o.mesh = other.mesh.mesh
+		o.material_override = coat
+		o.transform = from.affine_inverse() * other.mesh.global_transform
+		m.add_child(o)
 	var b := RigidBody3D.new()
 	b.collision_layer = 0
 	b.collision_mask = WORLD

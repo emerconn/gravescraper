@@ -5,6 +5,7 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 ## Rules
 
 - **No Godot editor.** Edit scripts and scenes as text, build with `./build.sh` (headless Godot in Docker), play in a browser.
+- **Ship every thing as soon as it works.** The user playtests the live game while you work and sends feedback as they go. Treat each piece of feedback as one thing: fix it, test it, publish it, say in a line or two what to look for, and start on the next. Split big jobs into stages that each make the game better, and publish each stage. Never save several up for one release, and don't stop to ask about small choices.
 - **Work lands on `main`.** No long-lived branches or PRs. Every push to `main` publishes the live game, so run `./test.sh` first.
 - **Keep web threads on** (`variant/thread_support=true`). The game is expected to get heavier. Fix hosting problems another way.
 - **Stay on WebGL 2** (Compatibility renderer). Official Godot 4.8 has no WebGPU export; as of December 2026 only experimental forks do.
@@ -32,6 +33,7 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 | `game/floors.gd` | Generates each floor's map from tower seed + floor number. Themes and chunks live here. |
 | `game/enemy.gd` | Zombies. `KINDS` has health, speed and points. |
 | `game/console.gd` | Cheat console for testing: `` ` `` in the game, or `?cmd=god;give grav 2` in the address. |
+| `game/bodies.gd` | Sculpts every zombie from small painted blocks: shapes, clothes, wounds, a few looks for each kind. |
 | `game/gore.gd` | Body parts as grids of blocks: carving holes, slicing along planes, dropping what comes loose, redrawing. |
 | `game/orb.gd` | Spitter acid. |
 | `game/player.gd` | Movement, health, perks, carrying and firing guns, key bindings. |
@@ -53,8 +55,9 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 - **Collision layers:** `FENCE` is an invisible wall that keeps everyone on the tower but lets bullets through.
 - **One stuck zombie blocks the next floor forever.** That is why a zombie that hasn't seen the player for `LOST` seconds comes back out of a grave. Keep that.
 - **Zombie states** in `enemy.gd`: rising, frozen, held, pinned, thrown. Held, thrown and dead ones are ragdolls (`limp`): each body part is its own `RigidBody3D`, marked with a `zombie` meta, and `position` follows the torso. `stand` puts them back together. Physics is Jolt.
+- **Bodies** have 11 jointed pieces (listed at the top of `enemy.gd`; `ON` says what hangs from what). Joints are posed every frame: `turn` sets an angle, `reach` puts a hand or foot somewhere by bending the elbow or knee. `walk`, `crawl`, `climb` (out of the grave) and `hit_out` (a blow, which lands at `WIND_UP`) are the movements. Plain boxes that slide or wobble were "not doing it anymore": give things weight, hands that hold on, and something different for each zombie.
 - **Shots** hit the zombie's capsule first, then `struck` finds the body part and the block. Arms and legs take less damage but come off (`LOSE`); one lost leg means crawling, a lost head or chest means dead. Bosses can lose arms and legs (and then crawl) but keep their head and torso. Deadly headshots differ on purpose (`ruin_head`): a hole, a slab off, the whole head off, or bursting (`pop`) with enough overkill; `OVERKILL` damage within a quarter second blows the body apart. Blood stains are one MultiMesh (`splat`). A thrown zombie ignores `FENCE`, so it can leave the roof. Bosses can't be thrown, held or frozen.
-- **Blades:** the scythe cuts along the way it moves on screen (`sweep`, `reap`). `slice` halves the dead with a real plane, and each half of a chest is its own piece at the end of `pieces` (6 and up), with `on` telling limbs which half they hang from. The dead can be cut again. Those it doesn't kill get a `gash`.
+- **Blades:** the scythe cuts along the way it moves on screen (`sweep`, `reap`). `slice` halves the dead with a real plane, and each half of a chest or hips is its own piece at the end of `pieces` (11 and up), with `on` telling limbs which half they hang from. The dead can be cut again. Those it doesn't kill get a `gash`.
 - **Crawlers** (`crawl`) prop themselves up and haul: the hand stays planted while the body lurches past it. Lying flat with waving arms looks like swimming. They should be a common sight: legs shot off, some that should have died lose their legs instead (`clings_on`), and some rise without them (`LEGLESS`).
 - **Money:** `earn` adds to both `cash` (spent) and `score` (kept). Clearing a floor also gives back half of each gun's spare ammo, because later floors may not sell that gun.
 - **Every fifth floor** (`BOSS_EVERY`) has a boss and Pack-a-Punch. Guns can be Pack-a-Punched twice (`MAX_LEVEL`).

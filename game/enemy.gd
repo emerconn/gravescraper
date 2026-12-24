@@ -8,28 +8,40 @@ extends CharacterBody3D
 const Arena := preload("res://game/arena.gd")
 const Orb := preload("res://game/orb.gd")
 const Gore := preload("res://game/gore.gd")
+const Bodies := preload("res://game/bodies.gd")
+# Pieces: chest, head, then left thigh, left upper arm, right thigh, right upper arm, then the hips, then what hangs
+# from those thighs and arms in the same order: shin with foot, forearm with hand. Slicing adds halves at the end.
+const HIPS := 6
+const LOWER := 5 # from a thigh to its shin, or an arm to its hand
+const ON := [-1, 0, HIPS, 0, HIPS, 0, 0, 2, 3, 4, 5] # what each piece hangs from
+const THIGH := 0.32 # how long each bone is
+const SHIN := 0.32
+const ARM := 0.31
+const HAND := 0.38
 const KINDS := {
-	walker = {health = 80, speed = 2.8, points = 100, skin = "6f8a58", shirt = "3a3f52"},
-	runner = {health = 40, speed = 5.2, points = 120, skin = "8c8468", shirt = "5e2020"},
-	spitter = {health = 60, speed = 2.6, points = 150, skin = "86a83c", shirt = "4a4a2a"},
-	boss = {health = 1200, speed = 2.2, points = 1500, skin = "7a4a4a", shirt = "1a1418"},
+	walker = {health = 80, speed = 2.8, points = 100},
+	runner = {health = 40, speed = 5.2, points = 120},
+	spitter = {health = 60, speed = 2.6, points = 150},
+	boss = {health = 1200, speed = 2.2, points = 1500},
 }
 const HEAD_Y := 1.25
 const MELEE_RANGE := 1.9
 const SHOOT_RANGE := 16.0
-const RISE := 1.2 # seconds to climb out of the grave
+const RISE := 2.0 # seconds to climb out of the grave
 const DEPTH := 2.0
 const BOSS_SIZE := 1.6
 const CHARGE_EVERY := 6.0
 const FREEZE_TIME := 5.0
 const HELD_TIME := 4.0
-const LOSE := [0.35, 0.45, 0.75, 0.6, 0.75, 0.6] # a part is lost below this share of itself; same order as pieces
+const LOSE := [0.35, 0.45, 0.65, 0.6, 0.65, 0.6, 0.4, 0.6, 0.5, 0.6, 0.5] # a part is lost below this share of itself; same order as pieces
 const BOSS_LEAST := 0.6 # bosses keep this much of their head and torso, but can lose arms and legs
 const TOSS_TIME := 0.5 # a throw keeps pushing this long, so it gets over the edge
 const GET_UP := 0.4
 const BODY_TIME := 6.0 # how long the dead lie around
 const FALL := 6.0 # this far below the floor counts as thrown off the roof
 const OVERKILL := 1.2 # this many times its full health in a quarter second blows it apart
+const WIND_UP := 0.24 # seconds a zombie draws back before it strikes
+const STRIKE := 0.7 # the whole blow
 const PULL := 0.6 # share of a crawler's stroke that the hand is on the ground
 const CLING := 0.25 # a body shot that would kill has this chance to take the legs instead
 const LOST := 20.0 # seconds without seeing the player before it tries another grave
@@ -75,10 +87,16 @@ var orbit_axis := Vector3.UP
 var orbit_speed := 0.0
 var speed := 0.0
 var crawling := false
-var claw := 0.0 # a crawler rearing up to strike
 var skin: StandardMaterial3D
+var look := randi() % Bodies.LOOKS
+var strike := 9.0 # seconds since it began a blow
+var blow := 0 # with the left hand, the right, or both
+var jolt := Vector3.ZERO # twists the spine when shot
+var lame: int = [-1, -1, 0, 1].pick_random() # a leg that drags
+var hunch := randf_range(0.05, 0.4)
+var tilt := randf_range(-0.45, 0.45) # of the head
+var carry := randi() % 4 # how it holds its arms
 var body := Node3D.new() # sways and falls over; the collision shape doesn't
-var limbs: Array[Node3D] = [] # left leg, left arm, right leg, right arm
 var route: Array[Vector2i] = []
 var think := randf() * 0.2
 var attack := 1.0
@@ -112,27 +130,44 @@ func _ready() -> void:
 	hull.position.y = 0.9 * size
 	add_child(hull)
 
-	skin = Arena.matte(Color(stats.skin)).duplicate() # it flashes when hit
+	skin = Arena.coat.duplicate() # it flashes when hit
 	skin.emission_enabled = true
 	skin.emission = Color("ff5040")
 	skin.emission_energy_multiplier = 0
-	var shirt := Arena.matte(Color(stats.shirt))
-	var trousers := Arena.matte(Color("1f1e1c"))
 	add_child(body)
-	var torso := Arena.mesh_box(Vector3(0.62, 0.65, 0.34), shirt, Vector3(0, 0.92, 0))
-	detail(torso, Vector3(0.22, 0.25, 0.36), arena.blood, Vector3(0.12, -0.07, 0))
-	body.add_child(torso)
-	pieces.append({node = torso, mesh = torso, size = Vector3(0.62, 0.65, 0.34), root = Vector3.ZERO, mass = 30.0})
-	var head := Arena.mesh_box(Vector3(0.4, 0.42, 0.4), skin, Vector3(0, 1.48, -0.05))
-	head.rotation.z = randf_range(-0.35, 0.35)
-	body.add_child(head)
-	pieces.append({node = head, mesh = head, size = Vector3(0.4, 0.42, 0.4), root = Vector3(0, -0.21, 0), joint = Vector3(0, -0.22, 0), bend = 0.6, mass = 5.0, brain = true})
-	var eyes := Arena.glow(Color("ffd23a"), 3)
-	detail(head, Vector3(0.24, 0.09, 0.03), arena.blood, Vector3(0, -0.12, -0.2))
-	for side: float in [-1.0, 1.0]:
-		detail(head, Vector3(0.09, 0.07, 0.03), eyes, Vector3(side * 0.1, 0.05, -0.2))
-		limb(Vector3(side * 0.17, 0.62, 0), Vector3(0.22, 0.62, 0.24), trousers, Vector3(0, -0.31, 0))
-		limb(Vector3(side * 0.4, 1.15, 0), Vector3(0.16, 0.16, 0.72), skin, Vector3(0, 0, -0.34))
+	pieces.resize(11)
+	var wide: float = Bodies.shape(kind, "chest")[0].x / 2 + 0.07
+	var pelvis := part(HIPS, "hips", body, Vector3(0, 0.69, 0), Vector3.ZERO, Vector3(0, 0.12, 0), 12, 0.35)
+	var spine := part(0, "chest", pelvis, Vector3(0, 0.1, 0), Vector3(0, 0.24, 0), Vector3(0, -0.24, 0), 22, 0)
+	var neck := part(1, "head", spine, Vector3(0, 0.5, -0.03), Vector3(0, 0.19, -0.03), Vector3(0, -0.2, 0), 5, 0.6)
+	var eyes := Arena.glow(Color("ffd23a") if kind != "boss" else Color("ff3a2a"), 3)
+	for i in 2:
+		var side := i * 2 - 1.0
+		detail(neck.get_child(0), Vector3(0.075, 0.05, 0.03), eyes, Vector3(side * 0.088, 0.06, -0.185))
+		var thigh := part(2 + i * 2, "thigh%d" % i, pelvis, Vector3(side * 0.125, -0.05, 0), Vector3(0, -0.15, 0), Vector3(0, 0.15, 0), 6, 1.0)
+		part(7 + i * 2, "shin%d" % i, thigh, Vector3(0, -THIGH, 0), Vector3(0, -0.15, -0.064), Vector3(0, 0.15, 0.064), 4, 0.9)
+		var arm := part(3 + i * 2, "arm%d" % i, spine, Vector3(side * wide, 0.42, 0), Vector3(0, -0.14, 0), Vector3(0, 0.14, 0), 3, 1.3)
+		part(8 + i * 2, "hand%d" % i, arm, Vector3(0, -ARM, 0), Vector3(0, -0.19, 0), Vector3(0, 0.19, 0), 3, 1.1)
+
+# Hangs a piece on a joint. Returns the new joint it turns on.
+func part(i: int, name: String, home: Node3D, at: Vector3, offset: Vector3, hinge: Vector3, mass: float, bend: float) -> Node3D:
+	var piece: Dictionary = Bodies.model(kind, look, name).duplicate()
+	var joint := Node3D.new()
+	joint.position = at
+	home.add_child(joint)
+	var m := MeshInstance3D.new()
+	m.mesh = piece.mesh
+	m.material_override = skin
+	m.position = offset
+	joint.add_child(m)
+	piece.merge({node = joint, mesh = m, home = home, hinge = hinge, mass = mass, bend = bend}, true)
+	if ON[i] >= 0:
+		piece.on = ON[i]
+	pieces[i] = piece
+	return joint
+
+static func is_limb(i: int) -> bool:
+	return i > 1 and i != HIPS and i < ON.size()
 
 # Too small for its shadow to be worth drawing.
 func detail(on: Node3D, dimensions: Vector3, mat: Material, at: Vector3) -> void:
@@ -144,63 +179,190 @@ func detail(on: Node3D, dimensions: Vector3, mat: Material, at: Vector3) -> void
 static func toughness(floor_number: int) -> float:
 	return (1 + 0.18 * (mini(floor_number, 10) - 1)) * pow(1.1, maxi(floor_number - 10, 0))
 
-func limb(joint: Vector3, dimensions: Vector3, mat: Material, offset: Vector3) -> void:
-	var pivot := Node3D.new()
-	pivot.position = joint
-	var mesh := Arena.mesh_box(dimensions, mat, offset)
-	pivot.add_child(mesh)
-	body.add_child(pivot)
-	limbs.append(pivot)
-	pieces.append({node = pivot, mesh = mesh, size = dimensions, root = -offset, joint = Vector3.ZERO, bend = 1.3, mass = 6.0})
+# --- Moving ---
+
+# Turns a joint part of the way to where it should be.
+func turn(i: int, x: float, y := 0.0, z := 0.0, speed_of := 0.3) -> void:
+	var node: Node3D = pieces[i].node
+	node.quaternion = node.quaternion.slerp(Quaternion.from_euler(Vector3(x, y, z)), speed_of)
+
+func in_body(node: Node3D) -> Transform3D:
+	return body.global_transform.affine_inverse() * node.global_transform
+
+# Puts a hand or a foot somewhere (as seen from the feet, facing -z) by bending the elbow or knee towards "bend".
+func reach(i: int, to: Vector3, bend: Vector3, speed_of := 0.4) -> void:
+	var upper: float = THIGH if i in [2, 4] else ARM
+	var lower: float = SHIN if i in [2, 4] else HAND
+	var home := in_body(pieces[i].home)
+	var way: Vector3 = to - home * pieces[i].node.position
+	var far := clampf(way.length(), 0.12, upper + lower - 0.005)
+	way = way.normalized()
+	var out := bend - way * bend.dot(way)
+	out = out.normalized() if out.length() > 0.01 else way.cross(Vector3.RIGHT).normalized()
+	var c := clampf((upper * upper + far * far - lower * lower) / (2 * upper * far), -1, 1)
+	var first := way * c + out * sqrt(1 - c * c)
+	var second := (way * far - first * upper).normalized()
+	var axis := way.cross(out)
+	if axis.x < 0:
+		axis = -axis
+	var one := Basis(axis, -first, axis.cross(-first))
+	var two := Basis(axis, -second, axis.cross(-second))
+	var node: Node3D = pieces[i].node
+	node.quaternion = node.quaternion.slerp((home.basis.orthonormalized().inverse() * one).get_rotation_quaternion(), speed_of)
+	node = pieces[i + LOWER].node
+	node.quaternion = node.quaternion.slerp((one.inverse() * two).get_rotation_quaternion(), speed_of)
 
 func shamble(moved: float) -> void:
-	var ahead := moved * (TAU / 1.3 / size if crawling else 3.0) # crawlers get 1.3 m out of two pulls
+	var ahead := moved * (TAU / 1.3 if crawling else 3.4 if kind != "runner" else 2.6) / size # crawlers get 1.3 m out of two pulls
 	if sin(stride) * sin(stride + ahead) < 0 and rising <= 0 and position.distance_to(arena.player.position) < 14:
 		arena.play("shuffle", position)
 	stride += ahead
-	flinch = move_toward(flinch, 0, 0.09)
-	var swing := sin(stride)
+	flinch = move_toward(flinch, 0, 0.07)
+	jolt = jolt.lerp(Vector3.ZERO, 0.1)
 	if crawling:
 		crawl()
-		return
-	limbs[0].rotation.x = swing * 0.6
-	limbs[2].rotation.x = -swing * 0.6
-	limbs[1].rotation.x = 0.1 + swing * 0.2
-	limbs[3].rotation.x = 0.1 - swing * 0.2
-	body.rotation.z = swing * 0.09
-	body.rotation.x = -0.12 + flinch * 0.45 # leans towards you
+	else:
+		walk()
+
+func walk() -> void:
+	var s := sin(stride)
+	var c := cos(stride)
+	var runs := kind == "runner"
+	var stepping := clampf(Vector2(velocity.x, velocity.z).length() / 1.5, 0.12, 1)
+	var most := (0.8 if runs else 0.48) * stepping
+	var lowest := 0.0
+	for k in 2: # the leg that swings forward lifts its knee
+		var side := 1.0 if k else -1.0
+		var drag := 0.35 if lame == k and not runs else 1.0
+		var hip := -side * s * most * drag + (0.12 if runs else 0.05)
+		var knee := maxf(-side * c, 0) * most * (1.7 if runs else 1.5) * drag + (0.05 if drag < 1 else 0.14)
+		turn(2 + k * 2, hip, 0, side * (0.14 if drag < 1 else 0.03), 0.4)
+		turn(7 + k * 2, -knee, 0, 0, 0.4)
+		lowest = maxf(lowest, cos(hip) * THIGH + cos(hip - knee) * SHIN)
+	var limp := (s * 0.12 * (1 if lame else -1)) if lame >= 0 else 0.0
+	var pelvis: Node3D = pieces[HIPS].node
+	pelvis.position = pelvis.position.lerp(Vector3(c * 0.03, lowest + 0.05, 0), 0.4)
+	var lean := (0.55 if runs else 0.1 + hunch) - flinch * 0.55
+	turn(HIPS, -lean * 0.25, s * 0.14 * stepping, c * 0.05 + limp)
+	turn(0, -lean * 0.75 + jolt.x, -s * 0.24 * stepping + jolt.y, -c * 0.05 - limp + jolt.z)
+	turn(1, lean * 0.85, jolt.y * -0.5 + sin(stride * 0.37) * 0.2, tilt + c * 0.06)
+	for k in 2:
+		var side := 1.0 if k else -1.0
+		var up := 0.15 + side * s * 0.4
+		var bend := 0.5
+		var out := side * 0.12
+		if runs: # flailing
+			up = 0.5 + side * s * 1.15
+			bend = 1.3 - side * s * 0.4
+			out = side * 0.3
+		elif carry == 0 or carry == 1 + k: # reaching for you
+			up = 1.25 + lean * 0.6 + side * s * 0.13
+			bend = 0.3 + c * 0.1
+			out = side * -0.06
+		turn(3 + k * 2, up, 0, out, 0.25)
+		turn(8 + k * 2, bend, 0, 0, 0.25)
+	if strike < STRIKE:
+		hit_out()
+
+# Draws back, then throws its whole upper body into the blow.
+func hit_out() -> void:
+	var back := strike < WIND_UP
+	var fast := 0.3 if back else 0.6
+	for k in 2:
+		if blow != 2 and blow != k:
+			continue
+		var side := 1.0 if k else -1.0
+		if back:
+			turn(3 + k * 2, 2.7, 0, side * 0.45, fast)
+			turn(8 + k * 2, 0.9, 0, 0, fast)
+		elif strike < 0.42:
+			turn(3 + k * 2, 0.75, 0, side * -0.5, fast)
+			turn(8 + k * 2, 0.15, 0, 0, fast)
+	if strike < 0.42:
+		var twist := 0.0 if blow == 2 else 0.6 if blow else -0.6
+		turn(0, 0.25 if back else -0.75, twist * (-1.0 if back else 1.0), 0, fast)
+		turn(1, -0.1 if back else 0.4, 0, tilt, fast)
 
 # Hauls itself along on its arms, chest up: a hand slams down ahead and stays put while the body drags past it,
 # then the other one. The hips and whatever is left of the legs scrape along behind.
 func crawl() -> void:
-	claw = move_toward(claw, 0, 0.05)
+	var rear := clampf(1 - absf(strike - WIND_UP) / 0.25, 0, 1) if strike < STRIKE else 0.0 # up, to strike
 	var heave := absf(sin(stride))
-	var turn := cos(stride) # which side is pulling
-	body.rotation = body.rotation.lerp(Vector3(-0.98 + heave * 0.2 + claw * 0.3, turn * 0.2, turn * 0.22), 0.3)
-	var flat := body.basis.orthonormalized()
-	body.position = body.position.lerp((Vector3(turn * 0.05, 0.17, 0.4) - flat * Vector3(0, 0.62, 0)) * size, 0.4)
-	var level := flat.inverse()
-	var neck: Node3D = pieces[1].node # glares up at you, jerking about
-	neck.rotation = neck.rotation.lerp(Vector3(1.2 - heave * 0.3, -turn * 0.3 + randfn(0, 0.12), turn * 0.3), 0.3)
-	for i: int in [1, 3]:
-		var step := fposmod(stride / TAU + (0.5 if i == 3 else 0.0), 1.0)
-		var reach: float # how far ahead of the shoulder the hand is
+	var sway := cos(stride) # which side is pulling
+	var pelvis: Node3D = pieces[HIPS].node
+	pelvis.position = pelvis.position.lerp(Vector3(sway * 0.06, 0.16, 0.4), 0.3)
+	turn(HIPS, -1.3, sway * 0.2, sway * 0.15)
+	turn(0, 0.32 + heave * 0.22 + rear * 0.35 + jolt.x, sway * 0.18, sway * 0.18)
+	turn(1, 0.95 - heave * 0.3 - rear * 0.4, -sway * 0.3 + randfn(0, 0.12), tilt + sway * 0.2)
+	for k in 2:
+		var i := 3 + k * 2
+		var side := 1.0 if k else -1.0
+		var step := fposmod(stride / TAU + 0.5 * k, 1.0)
+		var ahead: float # how far in front of the shoulder the hand is
 		var lift := 0.0
 		if step < PULL: # planted
-			reach = lerpf(0.5, -0.28, step / PULL)
+			ahead = lerpf(0.52, -0.2, step / PULL)
 		else: # up, over and down hard
 			var t := (step - PULL) / (1 - PULL)
-			reach = lerpf(-0.28, 0.5, smoothstep(0, 0.8, t))
-			lift = sin(PI * pow(t, 1.6)) * 0.45
-		reach = lerpf(reach, 0.65, claw)
-		lift = lerpf(lift, 0.5, claw)
-		var drop := (body.transform * limbs[i].position).y / size - 0.07
-		var aside := sqrt(maxf(0.49 - reach * reach - drop * drop, 0.004))
-		var way := Basis.looking_at(Vector3(-aside if i == 1 else aside, lift - drop, -reach))
-		limbs[i].quaternion = limbs[i].quaternion.slerp((level * way).get_rotation_quaternion(), 0.5)
-	for i: int in [0, 2]: # dead weight, trailing from side to side
-		var way := Vector3((-0.15 if i == 0 else 0.15) - turn * 0.2, -0.05, 1).normalized()
-		limbs[i].quaternion = limbs[i].quaternion.slerp((level * Basis(Quaternion(Vector3.DOWN, way))).get_rotation_quaternion(), 0.25)
+			ahead = lerpf(-0.2, 0.52, smoothstep(0, 0.8, t))
+			lift = sin(PI * pow(t, 1.6)) * 0.4
+		if blow == 2 or blow == k:
+			ahead = lerpf(ahead, 0.7, rear)
+			lift = lerpf(lift, 0.75, rear)
+		var shoulder: Vector3 = in_body(pieces[i].home) * pieces[i].node.position
+		reach(i, Vector3(shoulder.x + side * 0.12, 0.03 + lift, shoulder.z - ahead), Vector3(side, 0.7, 0.5), 0.5)
+	for k in 2: # dead weight, trailing from side to side
+		var side := 1.0 if k else -1.0
+		turn(2 + k * 2, -0.25 + sway * side * 0.12, 0, side * 0.12 - sway * 0.2, 0.15)
+		turn(7 + k * 2, -0.12 - maxf(sway * side, 0) * 0.35, 0, 0, 0.15)
+
+# How far out of the grave it is: a hand, the head, the chest, then the rest, in heaves.
+static func height(t: float) -> float:
+	const HEAVES := [[0.0, 0.05], [0.1, 0.2], [0.26, 0.22], [0.4, 0.37], [0.5, 0.39], [0.64, 0.62], [0.72, 0.64], [0.88, 0.93], [1.0, 1.0]]
+	for i in range(1, HEAVES.size()):
+		if t <= HEAVES[i][0]:
+			return lerpf(HEAVES[i - 1][1], HEAVES[i][1], smoothstep(HEAVES[i - 1][0], HEAVES[i][0], t))
+	return 1.0
+
+# One hand bursts out of the earth, then both take hold of the edge and haul the rest up.
+func climb(delta: float) -> void:
+	var before := 1 - rising / RISE
+	rising -= delta
+	var t := 1 - maxf(rising, 0) / RISE
+	position.y = ground - DEPTH * size * (1 - height(t))
+	for k in 4: # the earth moves with every heave
+		var when: float = [0.05, 0.28, 0.52, 0.74][k]
+		if before < when and t >= when:
+			arena.dig(Vector3(position.x, ground + 0.1, position.z) - basis.z * 0.2, [1.0, 0.8, 1.3, 0.7][k] * size)
+	var top := (ground - position.y) / size # where the floor is, seen from the feet
+	stride += delta * 5
+	if crawling and t > 0.7:
+		crawl()
+		return
+	var pelvis: Node3D = pieces[HIPS].node
+	pelvis.position = pelvis.position.lerp(Vector3(0, 0.69, 0), 0.3)
+	var heave := sin(t * 40) * 0.12
+	turn(HIPS, -0.1, 0, heave * 0.5)
+	turn(0, -0.55 if t > 0.4 and t < 0.85 else -0.15, heave, heave)
+	turn(1, 0.6 if t > 0.36 else -0.5, sin(t * 23) * 0.35, tilt)
+	for k in 2:
+		var side := 1.0 if k else -1.0
+		var i := 3 + k * 2
+		var out := 0.02 if k == look % 2 else 0.24 # when this hand breaks through
+		var down := 0.26 if k == look % 2 else 0.38 # and when it slams down on the edge
+		if t < down: # clawing at the air
+			var up := top + 0.45 if t > out else top - 0.3
+			reach(i, Vector3(side * 0.18 + sin(t * 50 + k) * 0.06, up, -0.12 + cos(t * 43) * 0.06), Vector3(side, 0, 0.6), 0.6)
+		elif t < 0.86:
+			reach(i, Vector3(side * 0.46, top + 0.08, -0.34), Vector3(side, 0.8, 0.6), 0.45)
+		else:
+			turn(i, 0.6, 0, side * 0.12, 0.12)
+			turn(i + LOWER, 0.5, 0, 0, 0.12)
+		if t > 0.68 and k == 0: # gets a knee up
+			reach(2, Vector3(-0.14, minf(top + 0.02, 0.45), -0.3 * (1 - t) * 3), Vector3.FORWARD, 0.3)
+		else:
+			turn(2 + k * 2, 0.1 + sin(t * 30 + k * 3) * 0.2, 0, 0, 0.2)
+			turn(7 + k * 2, -0.25, 0, 0, 0.2)
 
 # Lurches forward with each pull and nearly stops in between.
 func lurch() -> float:
@@ -247,9 +409,7 @@ func _physics_process(delta: float) -> void:
 		groan = randf_range(3.5, 9)
 		arena.play("groan", position, randf_range(0.78, 1.0))
 	if rising > 0:
-		rising -= delta
-		position.y = ground - DEPTH * size * maxf(rising, 0) / RISE
-		shamble(delta * 4)
+		climb(delta)
 		return
 
 	think -= delta
@@ -321,10 +481,18 @@ func _physics_process(delta: float) -> void:
 			attack = randf_range(1.4, 2.2)
 			spit()
 	elif (kind != "spitter" or crawling) and sees and dist < MELEE_RANGE * size and absf(to.y) < 2 and attack <= 0:
-		attack = 0.8
-		claw = 1.0
+		attack = 1.0
+		strike = 0.0
+		blow = 2 if kind == "boss" else randi() % 3
 		arena.play("snarl", position)
-		arena.player.hurt(maxi(damage * (1 - 0.3 * int(is_lost(3)) - 0.3 * int(is_lost(5))), 1), position)
+	if strike < STRIKE:
+		var landing := strike < WIND_UP + 0.06
+		strike += delta
+		if landing and strike >= WIND_UP + 0.06 and dist < MELEE_RANGE * size * 1.25 and absf(to.y) < 2:
+			arena.player.hurt(maxi(damage * (1 - 0.3 * int(armless(3)) - 0.3 * int(armless(5))), 1), position)
+
+func armless(i: int) -> bool:
+	return is_lost(i) or is_lost(i + LOWER)
 
 func spit() -> void:
 	var orb := Orb.new()
@@ -383,7 +551,7 @@ func hurt(amount: int, head := false) -> void:
 			ruin_head(float(recent) / max_health)
 		blow_up.call_deferred() # once every pellet has landed
 	elif cold < 1:
-		skin.emission_energy_multiplier = 1.5
+		skin.emission_energy_multiplier = 0.5
 		create_tween().tween_property(skin, "emission_energy_multiplier", 0.0, 0.15)
 
 func die() -> void:
@@ -417,13 +585,12 @@ func middle() -> Vector3:
 # Returns false if the chest isn't out yet; then whatever does stick out bursts.
 func torn_out() -> bool:
 	var chest_out: bool = pieces[0].mesh.global_position.y > ground + 0.1
-	for i in range(1, 6):
+	for i: int in [1, 3, 5, 8, 10, HIPS, 2, 4, 7, 9]:
 		var piece := pieces[i]
 		if piece.has("gone"):
 			continue
 		if piece.mesh.global_position.y < ground:
-			piece.left = 0.0
-			remove_piece(piece)
+			remove_piece(i)
 		elif not chest_out:
 			pop(i)
 	if chest_out:
@@ -443,8 +610,8 @@ func blow_up() -> void:
 func blow_apart(chance: float) -> void:
 	if kind == "boss":
 		return
-	for i in range(1, 6):
-		if randf() < chance:
+	for i: int in [7, 8, 9, 10, 1, 2, 3, 4, 5]:
+		if randf() < (chance if i < HIPS else chance * 0.4):
 			if randf() < 0.5:
 				pop(i)
 			else:
@@ -518,11 +685,12 @@ func pop(i: int) -> void:
 	if piece.has("gone"):
 		return
 	Gore.split(piece)
+	for j in hanging_from(i):
+		sever(j, away() * 3 + random_direction() * 3 + Vector3.UP * 3)
 	shatter_piece(piece, randi_range(4, 9))
 	arena.spray(piece.mesh.global_position, (away() + Vector3.UP).normalized(), 1.8)
 	arena.play("head" if i == 1 else "rip", position)
-	piece.left = 0.0
-	remove_piece(piece)
+	remove_piece(i)
 
 # Which body part a shot meets: the piece and where on it. Empty if it slips past them all.
 func struck(from: Vector3, dir: Vector3) -> Dictionary:
@@ -542,10 +710,12 @@ func struck(from: Vector3, dir: Vector3) -> Dictionary:
 
 func wound(i: int, at: Vector3, power: int) -> void:
 	var piece := pieces[i]
-	if piece.has("gone") or kind == "boss" and i < 2 and piece.get("left", 1.0) < BOSS_LEAST:
+	if piece.has("gone") or kind == "boss" and not is_limb(i) and piece.get("left", 1.0) < BOSS_LEAST:
 		return
-	var radius := clampf(0.14 + power * 0.0011, 0.15, 0.2 if i == 1 else 0.3) * (0.7 if i > 1 else 1.0) * (0.6 if kind == "boss" else 1.0)
+	var radius := clampf(0.14 + power * 0.0011, 0.15, 0.2 if i == 1 else 0.3) * (0.75 if is_limb(i) else 1.0) * (0.6 if kind == "boss" else 1.0)
 	var chunks := Gore.carve(piece, at, radius)
+	jolt += Vector3(0.1, clampf(at.x * -2 if i == 0 else [-0.5, 0.5][int(i in [5, 10])] if i in [3, 5, 8, 10] else 0.0, -0.5, 0.5), randf_range(-0.15, 0.15)) * clampf(power / 50.0, 0.4, 1.4)
+	jolt = jolt.limit_length(0.9)
 	arena.spray(piece.mesh.global_transform * at, away(), clampf(0.25 + power * 0.008, 0.3, 1.5) if chunks else 0.3)
 	if not piece.has("dirty"): # several pellets, one rebuild
 		piece.dirty = true
@@ -564,37 +734,52 @@ func slice(plane: Plane, way: Vector3) -> void:
 	sliced = true
 	if plane.normal.y < 0:
 		plane = -plane
+	var halves := {} # upper: lower
 	for k in pieces.size():
 		var torso := pieces[k]
-		if torso.root != Vector3.ZERO:
+		if torso.root != Vector3.ZERO or torso.has("gone"):
 			continue
 		var under := Gore.cut(torso, -plane)
 		if not under:
 			continue
+		var joint := Node3D.new()
+		body.add_child(joint)
+		joint.global_transform = torso.node.global_transform
 		var m := MeshInstance3D.new()
-		body.add_child(m)
+		m.material_override = skin
+		joint.add_child(m)
 		m.global_transform = torso.mesh.global_transform
-		under.mesh = m
-		under.node = m
+		under.merge({mesh = m, node = joint, home = body}, true)
 		torso.mass /= 2
 		under.mass = torso.mass
+		var n := pieces.size()
+		halves[k] = n
 		pieces.append(under)
-		for i in range(1, 6):
-			if pieces[i].get("on", 0) == k and not plane.is_point_over(pieces[i].mesh.global_transform * pieces[i].root):
-				pieces[i].on = pieces.size() - 1
+		for piece in pieces: # each half keeps what hangs from it
+			if piece.get("on", -1) == k and not plane.is_point_over(piece.mesh.global_transform * piece.hinge):
+				piece.on = n
+		if torso.has("on"): # hips: each half goes with its half of the chest, or the lower one just drops
+			var over: bool = plane.is_point_over(torso.mesh.global_transform * torso.hinge)
+			if torso.on in halves or halves.values().has(torso.on):
+				var chest: int = torso.on if torso.on in halves else halves.find_key(torso.on)
+				torso.on = chest
+				under.on = halves[chest]
+			else:
+				(under if over else torso).erase("on")
 		redraw(k)
-		redraw(pieces.size() - 1)
+		redraw(n)
 		bleed_from_cut(torso)
 		bleed_from_cut(under)
-	for i in range(1, 6):
+	for i in range(1, ON.size()):
 		var piece := pieces[i]
-		if piece.has("gone"):
+		if piece.has("gone") or not is_limb(i) and i != 1:
 			continue
-		var root_over := plane.is_point_over(piece.mesh.global_transform * piece.root)
-		var on := pieces[piece.get("on", 0)]
-		cut_limb(i, -plane if root_over else plane, way)
-		if plane.is_point_over(on.mesh.global_transform * Gore.bounds(on).get_center()) != root_over: # cut right at the joint
+		var hinge_over := plane.is_point_over(piece.mesh.global_transform * piece.hinge)
+		var on := pieces[piece.on]
+		if plane.is_point_over(on.mesh.global_transform * Gore.bounds(on).get_center()) != hinge_over: # cut right at the joint
 			sever(i, way * 3 + Vector3.UP * randf_range(2, 4.5))
+		else:
+			cut_limb(i, -plane if hinge_over else plane, way)
 	limp(not shattered)
 	for b in parts:
 		if plane.is_point_over(b.position):
@@ -612,7 +797,10 @@ func cut_limb(i: int, plane: Plane, way: Vector3) -> bool:
 	var off := Gore.cut(pieces[i], plane)
 	if not off:
 		return false
-	arena.add_gib(off, off.cells, plane.normal * 1.5 + way * randf_range(2, 4) + Vector3.UP * randf_range(1.5, 3.5))
+	var with := hanging_from(i).filter(func(j: int) -> bool: return plane.is_point_over(pieces[j].mesh.global_transform * pieces[j].hinge))
+	arena.add_gib(off, off.cells, plane.normal * 1.5 + way * randf_range(2, 4) + Vector3.UP * randf_range(1.5, 3.5), with.map(func(j: int) -> Dictionary: return pieces[j]))
+	for j: int in with:
+		vanish(pieces[j])
 	redraw(i)
 	bleed_from_cut(pieces[i])
 	return true
@@ -629,32 +817,30 @@ func gash(plane: Plane, way: Vector3) -> void:
 		var hit := struck(from, (plane.project(pieces[0].mesh.global_position) + way * k * size - from).normalized())
 		if hit:
 			wound(hit.piece, hit.on_piece, 90)
-	for i in range(2, 6):
-		var root: Vector3 = pieces[i].mesh.global_transform * pieces[i].root
+	for i: int in [2, 3, 4, 5, 7, 8, 9, 10]:
+		var root: Vector3 = pieces[i].mesh.global_transform * pieces[i].hinge
 		var was_lost := is_lost(i)
-		if randf() < 0.4 and cut_limb(i, -plane if plane.is_point_over(root) else plane, way):
+		if randf() < 0.3 and cut_limb(i, -plane if plane.is_point_over(root) else plane, way):
 			arena.play("rip", position)
 			if is_lost(i) and not was_lost:
 				lose(i)
 
 # Now and then a zombie that should have died loses its legs, or everything below the waist, and keeps coming.
-func clings_on(amount: int, chance := CLING, waist: Variant = null, way := Vector3.ZERO) -> bool:
+func clings_on(amount: int, chance := CLING, waist := false, way := Vector3.ZERO) -> bool:
 	if amount < health or health <= 0 or crawling or parts or rising > 0 or frozen > 0 or kind == "boss" or arena.insta > 0 or randf() > chance:
 		return false
-	if waist != null:
-		var off := Gore.cut(pieces[0], -waist if waist.normal.y > 0 else waist)
-		if not off:
-			return false
-		arena.add_gib(off, off.cells, way * 2)
-		redraw(0)
-		bleed_from_cut(pieces[0])
 	health = maxi(max_health * 2 / 5, 1)
-	var both: bool = waist != null or randf() < 0.6
-	var one: int = [2, 4].pick_random()
-	for i: int in [2, 4]:
-		if both or i == one:
-			sever(i, away() * 2 + random_direction() * 2 + Vector3.UP * 2)
-			lose(i)
+	if waist:
+		sever(HIPS, way * 1.5 + away())
+		lose(HIPS)
+	else:
+		var both := randf() < 0.6
+		var one: int = [2, 4].pick_random()
+		for i: int in [2, 4]:
+			if both or i == one:
+				var at := i + LOWER * (randi() % 2) # at the hip or the knee
+				sever(at, away() * 2 + random_direction() * 2 + Vector3.UP * 2)
+				lose(at)
 	arena.spray(middle() + Vector3.DOWN * 0.5, away(), 2.0)
 	return true
 
@@ -663,14 +849,14 @@ func start_legless() -> void:
 	var one: int = [2, 4].pick_random()
 	for i: int in [2, 4]:
 		if i == one or randf() < 0.5:
-			pieces[i].left = 0.0
-			pieces[i].gone = true
-			pieces[i].mesh.hide()
+			if randf() < 0.6:
+				vanish(pieces[i])
+			vanish(pieces[i + LOWER])
 	crawling = true
 	set_hull()
 
 func is_lost(i: int) -> bool:
-	return pieces[i].get("left", 1.0) < LOSE[i]
+	return i < LOSE.size() and pieces[i].get("left", 1.0) < LOSE[i]
 
 # Drops what came loose and redraws the rest.
 func settle(i: int) -> void:
@@ -689,16 +875,22 @@ func settle(i: int) -> void:
 		arena.add_gib(piece, fell, (piece.mesh.global_position - arena.player.position).normalized() * 3 + Vector3.UP * 2)
 	redraw(i)
 	if piece.left == 0 and i > 0: # the rest of the ragdoll hangs on the torso
-		remove_piece(piece)
+		for j in hanging_from(i):
+			sever(j, Vector3.UP * 2)
+			lose(j)
+		remove_piece(i)
+	for j in hanging_from(i): # nothing left to hang from
+		if not Gore.holds(piece, piece.mesh.to_local(pieces[j].mesh.global_transform * pieces[j].hinge)) and not (kind == "boss" and not is_limb(j)):
+			sever(j, away() * 2 + Vector3.UP * 2)
+			lose(j)
 	if is_lost(i) and not was_lost:
-		if i > 1 and fell.count(1) <= 3 and piece.left > 0: # hanging by a thread
+		if i > 1 and fell.count(1) <= 3 and piece.left > 0 and kind != "boss": # hanging by a thread
 			sever(i, Vector3.UP * 2)
 		lose(i)
 
 func redraw(i: int) -> void:
 	var piece := pieces[i]
-	piece.mesh.material_override = null
-	piece.mesh.mesh = Gore.build(piece, piece.cells, arena.insides)
+	piece.mesh.mesh = Gore.build(piece, piece.cells)
 	for extra in piece.mesh.get_children(): # eyes, mouth
 		if extra is MeshInstance3D and Gore.is_cut(piece, extra.position):
 			extra.hide()
@@ -710,7 +902,7 @@ func lose(i: int) -> void:
 			hurt(health, i == 1)
 			if i == 0:
 				blow_apart(1)
-	elif i in [2, 4]:
+	elif i in [2, 4, HIPS, 7, 9]:
 		crawling = true
 		if not parts:
 			set_hull()
@@ -720,23 +912,39 @@ func sever(i: int, speed_now: Vector3) -> void:
 	var piece := pieces[i]
 	if piece.has("gone"):
 		return
-	Gore.split(piece)
-	arena.add_gib(piece, piece.cells, speed_now)
+	var rest := []
+	for j in hanging_from(i):
+		rest += [j] + hanging_from(j)
+	arena.add_gib(piece, null, speed_now, rest.map(func(j: int) -> Dictionary: return pieces[j]))
 	arena.play("rip", position)
-	piece.left = 0.0
-	remove_piece(piece)
+	remove_piece(i)
 
-func remove_piece(piece: Dictionary) -> void:
+# The pieces attached to this one.
+func hanging_from(i: int) -> Array:
+	return range(1, ON.size()).filter(func(j: int) -> bool: return pieces[j].get("on", -1) == i and not pieces[j].has("gone"))
+
+# Takes away a piece and everything on it, and leaves a stump.
+func remove_piece(i: int) -> void:
+	var piece := pieces[i]
+	if piece.has("on"):
+		var from: Node3D = pieces[piece.on].mesh
+		var stump := from.to_local(piece.mesh.global_transform * piece.hinge)
+		arena.bleed(from, stump, stump.normalized(), 2.5)
+	for j in hanging_from(i):
+		for k in hanging_from(j):
+			vanish(pieces[k])
+		vanish(pieces[j])
+	vanish(piece)
+
+func vanish(piece: Dictionary) -> void:
+	piece.left = 0.0
 	piece.gone = true
 	piece.mesh.hide()
-	var torso: Node3D = pieces[piece.get("on", 0)].mesh
-	var stump := torso.to_local(piece.mesh.global_transform * piece.root)
-	arena.bleed(torso, stump, stump.normalized(), 2.5)
 	if piece.has("part"):
 		if piece.has("link"):
 			joints.erase(piece.link)
 			piece.link.queue_free()
-		piece.node.reparent(body) # it still gets moved after standing up, so it can't go with the part
+		piece.node.reparent(piece.home) # it still gets moved after standing up, so it can't go with the part
 		parts.erase(piece.part)
 		piece.part.queue_free()
 		piece.erase("part")
@@ -795,14 +1003,14 @@ func limp(joined := true) -> void:
 		b.global_transform = Transform3D(node.global_basis.orthonormalized(), piece.mesh.global_transform * box.get_center())
 		b.linear_velocity = velocity
 		b.angular_velocity = Vector3(randf_range(-2, 2), randf_range(-2, 2), randf_range(-2, 2))
-		piece.pivot = node.global_transform * piece.get("joint", Vector3.ZERO)
+		piece.pivot = piece.mesh.global_transform * piece.hinge
 		node.reparent(b)
 		parts.append(b)
 		piece.part = b
 	if joined:
 		for piece in pieces:
-			if piece.has("joint") and piece.has("part"):
-				piece.link = join(piece.part, pieces[piece.get("on", 0)].part, piece.pivot, piece.bend)
+			if piece.has("on") and piece.has("part") and pieces[piece.on].has("part"):
+				piece.link = join(piece.part, pieces[piece.on].part, piece.pivot, piece.bend)
 
 func join(b: RigidBody3D, to: RigidBody3D, at: Vector3, bend: float) -> Joint3D:
 	var j := ConeTwistJoint3D.new()
@@ -905,9 +1113,10 @@ func tumble(delta: float) -> void:
 # The opposite of limp: the parts stop being physical objects, wherever they are.
 func gather() -> void:
 	velocity = parts[0].linear_velocity
-	for piece in pieces:
+	for i: int in [HIPS] + range(pieces.size()): # what others hang from comes first
+		var piece := pieces[i]
 		if piece.has("part"):
-			piece.node.reparent(body)
+			piece.node.reparent(piece.home)
 			piece.erase("part")
 			piece.erase("link")
 	for b in parts:
@@ -923,8 +1132,6 @@ func stand() -> void:
 	if not floor_hit:
 		return
 	position = floor_hit.position
-	body.rotation = Vector3(-0.98, 0, 0) if crawling else Vector3.ZERO
-	body.position = (Vector3(0, 0.17, 0.4) - body.basis.orthonormalized() * Vector3(0, 0.62, 0)) * size if crawling else Vector3.ZERO
 	set_hull()
 	gather() # after moving, so the parts stay where they lie
 	velocity = Vector3.ZERO

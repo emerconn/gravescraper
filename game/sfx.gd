@@ -10,7 +10,7 @@ extends RefCounted
 const Shapes := preload("res://game/shapes.gd")
 const Guns := preload("res://game/guns.gd")
 const DRIVE := {gun_pistol = 5.0, gun_sawed_off = 7.0, gun_smg = 4.0, gun_revolver = 7.0, gun_rifle = 5.0, gun_minigun = 4.0, boom = 4.0,
-	impact = 2.5, head = 2.5, chest = 3.0, rip = 2.5, crack = 2.5, thud = 2.5,
+	impact = 2.5, head = 2.5, dig = 2.5, chest = 3.0, rip = 2.5, crack = 2.5, thud = 2.5,
 	hit = 3.0, headshot = 3.0, gore = 2.5, slice = 3.0, chunk = 2.0, groan = 2.6, snarl = 3.2, kill = 3.2, scream = 3.0, roar = 2.5} # recorded bangs are nearly all peak; this brings up the rest
 const PUNCH := {gun_pistol = {size = 0.3, snap = 1.0, tail = 0.7}, gun_sawed_off = {size = 1.0, snap = 0.8, tail = 1.6}, gun_smg = {size = 0.12, snap = 0.9, tail = 0.35},
 	gun_revolver = {size = 0.85, snap = 1.2, tail = 1.5}, gun_rifle = {size = 0.45, snap = 1.3, tail = 0.6}, gun_minigun = {size = 0.4, snap = 0.8, tail = 0.3},
@@ -21,7 +21,7 @@ const SMACK := {hit = {size = 0.35, bones = 0}, headshot = {size = 0.4, bones = 
 const LEVELS := {
 	step = -5.0, shuffle = -18.0, casing = -10.0, impact = -11.0, thud = -7.0, groan = -8.0, hit = -2.0, headshot = -1.0, snarl = -5.0, scream = -5.0, slice = -1.0,
 	kill = -5.0, gore = -7.0, chunk = -11.0, plop = -20.0, rip = -6.0, head = -3.0, chest = -3.0, crack = -9.0, roar = 0.0,
-	boom = -2.0, blast = -5.0, hurt = -7.0, gun_minigun = -7.5, gun_smg = -4.0, gun_rifle = -3.0, gun_nail_gun = -1.0, gun_freeze = -9.0, buy = -3.0, deny = -3.0,
+	boom = -2.0, blast = -5.0, dig = -5.0, hurt = -7.0, gun_minigun = -7.5, gun_smg = -4.0, gun_rifle = -3.0, gun_nail_gun = -1.0, gun_freeze = -9.0, buy = -3.0, deny = -3.0,
 	wind = -8.0, heart = -3.0, far = -6.0, wonder = -5.0, heal = -3.0, power = -4.0, swing = -2.0, orb = -5.0, die = -7.0,
 	reload_pistol = -8.0, reload_sawed_off = -11.0, reload_smg = -10.0, reload_revolver = -9.0, reload_rifle = -9.0, reload_nail_gun = -10.0, reload_minigun = -12.0, reload_energy = -13.0, gun_scythe = -6.0,
 	gun_gravity = 1.0, gun_tesla = -2.0, shatter = -3.0, freeze = -1.0} # dB
@@ -29,7 +29,7 @@ const EASE := 0.25 # the last share of every layer slides to silence; stopping s
 const VOICES := 18 # sounds at once; beyond that the small ones make way
 const SMALL := ["shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const MOST := {groan = 4, scream = 2, snarl = 3, kill = 3, shuffle = 4, casing = 4, plop = 3, thud = 3, chunk = 2, impact = 3, crack = 2, gore = 3, rip = 2, slice = 3,
-	head = 2, chest = 2, hit = 3, headshot = 2, boom = 2, blast = 2} # at once; one more and the oldest makes way. Guns get two.
+	head = 2, chest = 2, hit = 3, headshot = 2, boom = 2, blast = 2, dig = 3} # at once; one more and the oldest makes way. Guns get two.
 
 static var all := {} # name: its variants. Fills up in the background, because making them takes a while.
 static var started := false

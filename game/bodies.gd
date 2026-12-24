@@ -1,0 +1,146 @@
+extends RefCounted
+# Sculpts zombies out of small painted blocks. Every kind has a few looks (clothes, hair, wounds), made once and shared.
+# A model is what gore.gd needs to know about a part: size, dims, solid (1 for each block), paint (its colour),
+# full (how many blocks) and mesh. The front is -z. Arms and legs hang down.
+
+const Gore := preload("res://game/gore.gd")
+const LOOKS := 4
+const PARTS := ["chest", "head", "hips", "thigh0", "thigh1", "shin0", "shin1", "arm0", "arm1", "hand0", "hand1"]
+const SHAPES := { # size, and how many blocks
+	chest = [Vector3(0.6, 0.5, 0.34), Vector3i(8, 7, 5)],
+	head = [Vector3(0.4, 0.42, 0.4), Vector3i(7, 7, 7)],
+	hips = [Vector3(0.44, 0.24, 0.3), Vector3i(6, 3, 4)],
+	thigh = [Vector3(0.2, 0.36, 0.22), Vector3i(3, 5, 3)],
+	shin = [Vector3(0.18, 0.34, 0.32), Vector3i(3, 6, 5)], # with the foot
+	arm = [Vector3(0.16, 0.34, 0.17), Vector3i(3, 5, 3)],
+	hand = [Vector3(0.17, 0.44, 0.17), Vector3i(3, 7, 3)], # with the forearm
+}
+const CHESTS := {runner = [Vector3(0.5, 0.5, 0.28), Vector3i(7, 7, 4)], spitter = [Vector3(0.66, 0.5, 0.46), Vector3i(8, 7, 6)]}
+const SKINS := {walker = "7a9462", runner = "a39a7c", spitter = "93b548", boss = "8a5252"}
+const SHIRTS := {walker = ["3f4a68", "5c5346", "6e6a60", "2f4a3c"], runner = ["6e2626", "7a4a22", "38383e", "8a8478"], spitter = ["55552f", "4a3a52", "3a4a4a", "5c4a30"], boss = ["1a1418"]}
+const TROUSERS := ["26282e", "3a3226", "2a3040", "1f1e1c"]
+const HAIR := ["1c1612", "4a3420", "6a665e", "2a2220"]
+
+static var made := {}
+
+static func shape(kind: String, part: String) -> Array:
+	return CHESTS[kind] if part == "chest" and kind in CHESTS else SHAPES[part]
+
+static func model(kind: String, look: int, part: String) -> Dictionary:
+	var key := [kind, look, part]
+	if key not in made:
+		made[key] = sculpt(kind, look, part)
+	return made[key]
+
+static func sculpt(kind: String, look: int, part: String) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([kind, look])
+	var style := {
+		kind = kind, side = int(part.right(1)) if part.right(1).is_valid_int() else 0,
+		skin = Color(SKINS[kind]).lerp(Color("8a8a78"), rng.randf() * 0.35), shirt = Color(SHIRTS[kind][look % SHIRTS[kind].size()]), trousers = Color(TROUSERS[rng.randi() % 4]),
+		hair = Color(HAIR[rng.randi() % 4]), bald = kind != "boss" and rng.randf() < 0.35, skull = rng.randi() % 3, # which side of the skull shows, or neither
+		ribs = rng.randi() % 3, sleeves = rng.randi_range(0, 4), cuff = [rng.randi_range(1, 5), rng.randi_range(1, 5)], bare = rng.randi() % 3, bones = rng.randi() % 4,
+		stain = Vector3(rng.randi_range(1, 6), rng.randi_range(1, 5), 0)}
+	rng.seed = hash([kind, look, part])
+	var name := part.rstrip("01")
+	var form := shape(kind, name)
+	var d: Vector3i = form[1]
+	var m := {size = form[0], dims = d, solid = PackedByteArray(), paint = PackedColorArray(), root = Vector3.ZERO if name in ["chest", "hips"] else Vector3.UP}
+	if name == "head":
+		m.brain = true
+		m.root = Vector3.DOWN
+	m.solid.resize(d.x * d.y * d.z)
+	m.paint.resize(m.solid.size())
+	var painters := {head = head, chest = chest, hips = hips, thigh = thigh, shin = shin, arm = arm, hand = hand}
+	for i in m.solid.size():
+		var c := Vector3i(i % d.x, i / d.x % d.y, i / (d.x * d.y))
+		var color: Variant = painters[name].call(c, d, style, rng)
+		if color != null:
+			m.solid[i] = 1
+			var shade := rng.randf_range(0.8, 1.14)
+			m.paint[i] = Color(color.r * shade, color.g * shade, color.b * shade)
+	m.full = m.solid.count(1)
+	m.mesh = Gore.build(m, m.solid)
+	return m
+
+# Each of these gives the colour of a block, or null for no block.
+
+static func head(c: Vector3i, d: Vector3i, s: Dictionary, rng: RandomNumberGenerator) -> Variant:
+	var side := c.x == 0 or c.x == 6
+	var end := c.z == 0 or c.z == 6
+	if side and end or c.y == 6 and (side or end) or c.y == 0 and (side or c.z > 4):
+		return null
+	if c.z == 0:
+		if c.y == 1 and c.x > 0 and c.x < 6:
+			return null # the mouth hangs open
+		if c.y == 4 and c.x != 3:
+			return Color("140a0a") # eye sockets
+		if c.y == 3 and c.x == 3:
+			return Color("1e1010") # what's left of the nose
+		if c.y in [0, 2] and c.x in [2, 4]:
+			return Color("cfc39a") # teeth
+		if c.y == 2 and c.x == 3 or c.y == 0:
+			return Color("4a1414")
+	if c.z == 1 and c.y == 1:
+		return Color("300606")
+	if s.kind == "boss" and (c.y > 4 or c.z > 3): # a hood
+		return Color("120e12")
+	if s.skull < 2 and c.y > 3 and (c.x > 4 if s.skull else c.x < 2) and c.z < 5:
+		return Color("cdbf9c") if rng.randf() < 0.75 else Color("7a1414")
+	if not s.bald and (c.y == 6 or c.y == 5 and c.z > 3 or c.y > 2 and c.z == 6) and rng.randf() < 0.85:
+		return s.hair
+	if c.y == 5 and c.z == 0:
+		return s.skin * 0.7
+	return Color("7a1a14") if rng.randf() < 0.05 else s.skin
+
+static func chest(c: Vector3i, d: Vector3i, s: Dictionary, rng: RandomNumberGenerator) -> Variant:
+	var side := c.x == 0 or c.x == d.x - 1
+	var end := c.z == 0 or c.z == d.z - 1
+	if side and end or c.y < 2 and side and s.kind != "spitter" or c.y == 6 and end and side:
+		return null
+	if s.kind == "boss" and c.y > 4 and (c.x < 2 or c.x > d.x - 3): # iron shoulders
+		return Color("4a4a52")
+	if s.kind == "spitter" and c.z == 0 and c.y < 5 and rng.randf() < 0.22: # full of acid
+		return Color("c8ff4a")
+	if s.ribs < 2 and c.z == 0 and c.y > 0 and c.y < 5 and (c.x > d.x / 2 if s.ribs else c.x < d.x / 2 - 1):
+		return Color("d2c6a2") if c.y % 2 else Color("5e0e0e")
+	if (Vector3(c) - s.stain).length() < 1.9:
+		return Color("4a0b0b")
+	if absf(c.x - (d.x - 1) / 2.0) < 1.1 and c.y > 4 and c.z == 0 or c.y == 6 and absf(c.x - (d.x - 1) / 2.0) < 1.6:
+		return s.skin
+	return s.skin * 0.8 if rng.randf() < (0.3 if c.y == 0 else 0.06) else s.shirt
+
+static func hips(c: Vector3i, d: Vector3i, s: Dictionary, rng: RandomNumberGenerator) -> Variant:
+	if c.y == 0 and (c.x == 0 or c.x == d.x - 1) and (c.z == 0 or c.z == d.z - 1):
+		return null
+	if c.y == d.y - 1:
+		return Color("8a7a4a") if c.z == 0 and c.x in [2, 3] else s.shirt if rng.randf() < 0.35 else Color("2e1e12")
+	return s.trousers
+
+static func thigh(c: Vector3i, _d: Vector3i, s: Dictionary, rng: RandomNumberGenerator) -> Variant:
+	if s.bones == s.side and c.z == 0 and c.y in [1, 2, 3]: # chewed
+		return Color("d2c6a2") if c.x == 1 else Color("6a1010")
+	return s.skin if rng.randf() < 0.07 else s.trousers
+
+static func shin(c: Vector3i, _d: Vector3i, s: Dictionary, rng: RandomNumberGenerator) -> Variant:
+	if c.z < 2 and c.y > (1 if c.z == 1 else 0):
+		return null
+	if c.y < 2:
+		return s.skin * (0.7 if c.z == 0 else 0.95) if s.bare == s.side else Color("1c1512")
+	if c.y >= s.cuff[s.side]:
+		return s.trousers
+	return Color("6a1010") if rng.randf() < 0.18 else s.skin
+
+static func arm(c: Vector3i, _d: Vector3i, s: Dictionary, rng: RandomNumberGenerator) -> Variant:
+	return s.shirt if c.y >= s.sleeves else Color("6a1010") if rng.randf() < 0.12 else s.skin
+
+static func hand(c: Vector3i, _d: Vector3i, s: Dictionary, rng: RandomNumberGenerator) -> Variant:
+	if c.y == 0: # claws
+		return Color("2a2018") if c.x != 1 and c.z == 0 or c.x == 1 and c.z == 1 else null
+	if c.y == 1: # fingers
+		return s.skin * 0.8 if c.z < 2 and (c.x != 1 or c.z == 1) else null
+	if s.bones - 2 == s.side and c.y in [3, 4, 5]: # down to the bone
+		return Color("d2c6a2") if c.x == 1 and c.z == 1 else Color("6a1010") if c.z == 2 else null
+	if c.y == 2 and c.z == 2:
+		return null
+	return Color("5a1010") if c.y < 3 or rng.randf() < 0.1 else s.skin
