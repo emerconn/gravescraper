@@ -36,7 +36,7 @@ const GIB_TIME := 10.0
 const SPLATS := 500 # most blood stains from fighting; the oldest go first
 const BLOOD := Color("a00a0a")
 const MAX_LINES := 1200.0 # the 3D view is drawn at most this tall, then stretched; the text stays sharp
-const DROP_CHANCE := 0.06
+const DROP_CHANCE := 0.04 # per kill, until the floor has had its one power-up
 const DROP_LIFE := 20.0
 const POWER_TIME := 20.0
 const DROPS := {
@@ -82,6 +82,7 @@ var insta := 0.0 # seconds left of these power-ups
 var double := 0.0
 var boss: Enemy
 var boss_due := false
+var drop_due := false # whether this floor can still give a power-up
 var shop: Shop # the one you're standing at
 var to_spawn := 0
 var alive := 0
@@ -600,6 +601,7 @@ func start_wave() -> void:
 	to_spawn = 4 + wave * 3
 	timer = 1.5
 	boss_due = wave % BOSS_EVERY == 0
+	drop_due = not boss_due # the boss brings its own
 	hud.announce("FLOOR %d\n%s" % [wave, "THE GRAVEKEEPER" if boss_due else Floors.theme(tower_seed, wave).name])
 	play("roar" if boss_due else "wave")
 
@@ -710,7 +712,8 @@ func enemy_died(e: Enemy) -> void:
 	if bodies.size() > BODIES and bodies[0].parts:
 		bodies[0].rot_away()
 	earn(Enemy.KINDS[e.kind].points)
-	if e.position.y > e.ground - 1 and (e.kind == "boss" or randf() < DROP_CHANCE):
+	if e.position.y > e.ground - 1 and (e.kind == "boss" or drop_due and randf() < DROP_CHANCE):
+		drop_due = false
 		add_drop("ammo" if e.kind == "boss" else DROPS.keys().pick_random(), e.position)
 	if alive == 0 and to_spawn == 0 and not over:
 		floor_cleared()

@@ -76,8 +76,7 @@ static func layout(rng: RandomNumberGenerator, chunks: Array, floor_number: int)
 			put(rng, map, "S", Rect2i(x, y, 3, 2))
 	for i in mini(floor_number / 3, 4):
 		put(rng, map, "S", Rect2i(1, 1, Arena.COLS - 2, Arena.ROWS - 2))
-	for i in 2 if floor_number <= 3 else 1:
-		put(rng, map, "H", MIDDLE)
+	put(rng, map, "H", MIDDLE)
 	return map
 
 # Puts something on a random empty cell, away from the stairs.

@@ -546,6 +546,18 @@ func guns() -> void:
 	weak.hurt(1)
 	check(weak.health <= 0, "Insta-Kill kills in one hit")
 	a.insta = 0
+	var before := get_node_count_in_group("drops")
+	var money: int = a.cash
+	var living: int = a.alive
+	a.alive = 1000
+	a.drop_due = true
+	for i in 500:
+		a.enemy_died(weak)
+	a.alive = living
+	a.cash = money
+	check(get_node_count_in_group("drops") == before + 1, "a floor gives at most one power-up")
+	for d in get_nodes_in_group("drops"):
+		d.free()
 
 	# Perks
 	p.perks.assign(["wind"])
