@@ -55,9 +55,13 @@ func show_gun(id: String) -> void:
 	if id == "":
 		return
 	shown = Guns.model(id)
-	shown.scale = Vector3.ONE * 1.8
-	shown.rotation.y = PI / 2
-	shown.position = Vector3(-0.25, 1.5, 0.4 if kind == "gun" else 0.0)
+	var size := AABB(Guns.ALL[id].parts[0][2], Vector3.ZERO)
+	for part: Array in Guns.ALL[id].parts:
+		size = size.merge(AABB(part[2] - part[1] / 2, part[1]))
+	var big := minf(1.8, 1.5 / size.size.z) # fits between the lights
+	shown.basis = Basis(Vector3.UP, PI / 2).scaled(Vector3.ONE * big)
+	# In the middle of the wall, not hung by its grip, and just clear of it.
+	shown.position = Vector3(0, 1.35 if kind == "gun" else 1.5, 0.28 + size.size.x * big / 2 if kind == "gun" else 0.0) - shown.basis * size.get_center()
 	add_child(shown)
 
 func _physics_process(delta: float) -> void:

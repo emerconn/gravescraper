@@ -99,10 +99,14 @@ var bone := matte(Color("d8cdb0"))
 var amber := glow(Color("ffb040"))
 var splats := MultiMeshInstance3D.new() # all of them at once, because each separate one costs time
 var splat_count := 0
+var playing := false # not paused
+var had_mouse := false
+var paused_at := 0
 var need_mouse := true # the test turns this off
 
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
+	playing = has_mouse() # after dying and starting again
 	if tower_seed == 0:
 		tower_seed = pick_seed()
 	game.process_mode = PROCESS_MODE_PAUSABLE
@@ -504,22 +508,46 @@ func _input(event: InputEvent) -> void:
 		hud.console.toggle()
 		get_viewport().set_input_as_handled()
 
+func has_mouse() -> bool:
+	return Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+
+# Browsers let go of the mouse on Esc and won't give it back for another Esc, only for a click or any other key.
+# So Esc resumes at once with the mouse merely hidden, and the next key or click captures it.
 # Unhandled, so clicks on the menu's slider don't start the game.
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed:
-		if over and over_time > 1.0:
+	if not event.is_pressed() or event.is_echo() or not (event is InputEventMouseButton or event is InputEventKey):
+		return
+	var esc: bool = event is InputEventKey and event.keycode == KEY_ESCAPE
+	if over:
+		if event is InputEventMouseButton and over_time > 1.0:
 			get_tree().reload_current_scene()
-		elif need_mouse and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
-			# Browsers only allow this from inside a click.
-			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	elif not need_mouse or has_mouse():
+		return
+	elif esc:
+		if playing:
+			playing = false
+		elif Time.get_ticks_msec() - paused_at > 200: # not the same press that paused it
+			playing = true
+			Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	elif playing or event is InputEventMouseButton:
+		playing = true
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		playing = false
 
 func _process(delta: float) -> void:
-	# Esc makes the browser let go of the mouse, which pauses the game.
-	if Input.is_action_just_pressed("ui_cancel"):
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	var paused := need_mouse and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED
-	if paused and Input.is_action_just_pressed("ui_cancel"):
+	if had_mouse and not has_mouse(): # Esc, or switching to something else
+		playing = false
+		paused_at = Time.get_ticks_msec()
 		hud.console.hide()
+	had_mouse = has_mouse()
+	if had_mouse and Input.is_action_just_pressed("ui_cancel"): # outside a browser it doesn't let go by itself
+		playing = false
+	var paused := need_mouse and not playing
+	if paused and Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().paused = paused or hud.console.visible
 	hud.refresh(self, paused)
 	if over:

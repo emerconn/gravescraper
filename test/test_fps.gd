@@ -225,6 +225,24 @@ func guns() -> void:
 			check(dealt > 0 and p.weapon().stats.damage > before, "%s works and hits harder than before (%d)" % [p.weapon().stats.name, dealt])
 			before = p.weapon().stats.damage
 
+	# Guns hang in the middle of their wall.
+	var wall = a.Shop.new()
+	wall.arena = a
+	wall.kind = "gun"
+	wall.item = "pistol"
+	a.level.add_child(wall)
+	var crooked := []
+	for id: String in a.Guns.ALL:
+		wall.show_gun(id)
+		var span := AABB()
+		for m in wall.shown.get_children():
+			var part: AABB = wall.shown.transform * (m.transform * m.get_aabb())
+			span = span.merge(part) if span else part
+		if absf(span.get_center().x) > 0.01 or span.size.x > 1.6 or span.position.z < 0.26:
+			crooked.append("%s %s" % [id, span])
+	check(crooked.is_empty(), "every gun hangs in the middle of its wall %s" % [crooked])
+	wall.free()
+
 	# Every sound the code asks for exists.
 	var sfx = load("res://game/sfx.gd")
 	for i in 600:

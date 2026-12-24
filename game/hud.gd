@@ -163,7 +163,7 @@ func refresh(arena: Node3D, paused: bool) -> void:
 	if arena.over:
 		menu.text = "YOU DIED\nFloor %d   Score %d   Best %d\n\nClick to play again\n\nThis was tower %d\nAdd ?seed=%d to the address to replay it" % [arena.wave, arena.score, arena.best, arena.tower_seed, arena.tower_seed]
 	else:
-		menu.text = "GRAVESCRAPER\nClick to play\n\nWASD move   Mouse aim   Left click shoot\nSpace jump   R reload   Q swap guns   E buy   Esc pause   ` console\n\nClear each floor to climb the tower\nKills earn money for guns, perks and Pack-a-Punch"
+		menu.text = "GRAVESCRAPER\nClick or press Esc to play\n\nWASD move   Mouse aim   Left click shoot\nSpace jump   R reload   Q swap guns   E buy   Esc pause   ` console\n\nClear each floor to climb the tower\nKills earn money for guns, perks and Pack-a-Punch"
 
 func fade(c: CanvasItem, from: float, hold: float, time: float) -> void:
 	c.modulate.a = from

@@ -90,7 +90,7 @@ func _ready() -> void:
 	draw_gun()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not arena.over:
+	if event is InputEventMouseMotion and arena.playing and not arena.over:
 		var turn: Vector2 = event.screen_relative * SENSITIVITY * arena.hud.sensitivity.value
 		rotate_y(-turn.x)
 		camera.rotation.x = clampf(camera.rotation.x - turn.y, -1.5, 1.5)

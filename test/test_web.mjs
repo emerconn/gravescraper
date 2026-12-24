@@ -98,7 +98,7 @@ async function run() {
 	await until('clicking elsewhere starts the game', locked);
 	// The console, typed into like a person would.
 	const press = async (key, code, text) => {
-		await cmd('Input.dispatchKeyEvent', {type: 'keyDown', key, code, text, windowsVirtualKeyCode: key.length === 1 ? key.toUpperCase().charCodeAt(0) : 13});
+		await cmd('Input.dispatchKeyEvent', {type: 'keyDown', key, code, text, windowsVirtualKeyCode: key.length === 1 ? key.toUpperCase().charCodeAt(0) : key === 'Escape' ? 27 : 13});
 		await sleep(60);
 		await cmd('Input.dispatchKeyEvent', {type: 'keyUp', key, code});
 		await sleep(60);
@@ -108,6 +108,19 @@ async function run() {
 	await press('Enter', 'Enter', '\r');
 	await until('the console takes typed commands', () => logs.includes('hi'));
 	await press('`', 'Backquote', '`');
+	// Esc pauses (the browser lets go of the mouse), and Esc again resumes; the next key takes the mouse back.
+	await js('document.exitPointerLock()');
+	await sleep(1500); // Chrome won't give it back sooner
+	const esc = () => press('Escape', 'Escape');
+	await esc();
+	if (await locked()) throw Error('Esc alone took the mouse');
+	await press('w', 'KeyW', 'w');
+	await until('Esc resumes the game', locked);
+	await js('document.exitPointerLock()');
+	await sleep(1500);
+	await press('w', 'KeyW', 'w');
+	await sleep(200);
+	if (await locked()) throw Error('a key other than Esc resumed the game');
 	await cmd('Page.reload', {ignoreCache: true});
 	await sleep(300);
 	await until('a hard refresh starts the game too', () => js("crossOriginIsolated && document.readyState === 'complete' && !document.getElementById('status')"));
