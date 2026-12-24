@@ -93,6 +93,11 @@ func _physics_process(delta: float) -> void:
 	unseen = 0.0 if sees else unseen + delta
 	if unseen > STRAY and not arena.over:
 		arrive()
+	if arena.doomed(): # on fire, and falling out of the sky
+		if randf() < delta * 14:
+			ember(middle(), 0.1, 5)
+		if mood not in ["tumble", "down"]:
+			launch(random_direction(), 3)
 	if held > 0:
 		held -= delta
 		velocity = velocity.lerp(((held_at - position) * 5).limit_length(14), 1 - exp(-6 * delta))
@@ -432,6 +437,10 @@ func chill(amount: float, hit: int, _power: int) -> void:
 	cold += amount * 4
 	slow = 1.5
 	hurt(hit)
+
+func swept(from: Vector3) -> void:
+	kick = from * 12 + Vector3.UP * 5
+	hurt(health)
 
 func nail(_dir: Vector3, _fuse: float, _power: int) -> void: pass
 func struck(_from: Vector3, _dir: Vector3) -> Dictionary: return {}

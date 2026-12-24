@@ -975,6 +975,7 @@ func crows() -> void:
 		check(c.sees and c.position.distance_to(p.position) < 16 and c.position.y > 3, "a crow lost at %s comes back" % at)
 	a.free()
 	await crows_among_walls()
+
 # A nuke at the edge of the city: everyone burns in its light, and dies when the wave gets here.
 func kaboom(a, p) -> void:
 	var k = a.city.kaboom
@@ -1004,6 +1005,8 @@ func kaboom(a, p) -> void:
 	await frames(40)
 	l.latch()
 	doomed.append(l)
+	a.spawn_enemy("crow")
+	doomed.append(get_nodes_in_group("crows")[-1])
 	var chief = dummy(a, Vector3(18, 0, 15), "boss")
 	var strong: int = chief.health
 	var health: int = p.health
