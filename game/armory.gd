@@ -359,6 +359,20 @@ static func arm(on: Node3D, side: int, wrist: Vector3, glow: Color) -> void:
 	box(on, "sleeve", Vector3(0.088, 0.084, 0.04), wrist + way * 0.09, turn, glow, 0)
 	box(on, "sleeve", Vector3(0.082, 0.078, 0.95), wrist + way * 0.575, turn, glow, 0) # long, so you never see where it ends
 
+# A hand with nothing in it: the palm down, the fingers ahead, and its arm on its own, running back from the wrist.
+static func open_hand(palm: Node3D, sleeve: Node3D) -> void:
+	for b: Array in [["glove", Vector3(0.088, 0.03, 0.086), Vector3(0, 0, 0.012), Vector3.ZERO], ["b", Vector3(0.09, 0.008, 0.05), Vector3(0, 0.017, 0.014), Vector3.ZERO],
+			["glove", Vector3(0.03, 0.028, 0.066), Vector3(0.058, -0.004, -0.004), Vector3(0, -0.6, 0)]]:
+		box(palm, b[0], b[1], b[2], b[3], Color.WHITE, 0)
+	for i in 4: # spread, and a little bent
+		var turn := Vector3(-0.16, 0.13 - i * 0.09, 0)
+		var at := Vector3(-0.033 + i * 0.022, 0, -0.03)
+		var long: float = [0.054, 0.066, 0.07, 0.06][i]
+		box(palm, "glove", Vector3(0.0195, 0.024, long * 0.6), at + Basis.from_euler(turn) * Vector3(0, 0, -long * 0.3), turn, Color.WHITE, 0)
+		box(palm, "skin", Vector3(0.017, 0.02, long * 0.5), at + Basis.from_euler(turn) * Vector3(0, 0, -long * 0.82), turn, Color.WHITE, 0)
+	for b: Array in [["glove", Vector3(0.07, 0.066, 0.06), 0.0], ["b", Vector3(0.076, 0.03, 0.02), 0.03], ["skin", Vector3(0.06, 0.056, 0.04), 0.05], ["sleeve", Vector3(0.088, 0.084, 0.04), 0.09], ["sleeve", Vector3(0.082, 0.078, 0.8), 0.5]]:
+		box(sleeve, b[0], b[1], Vector3(0, 0, b[2]), Vector3.ZERO, Color.WHITE, 0)
+
 # The end you'd hit somebody with: the middle of whatever sticks out furthest at the back.
 static func butt(id: String) -> Vector3:
 	var end := Vector3.ZERO

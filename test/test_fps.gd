@@ -227,10 +227,13 @@ func rules() -> void:
 			break
 	check(a.over, "enemies kill an idle player (floor %d)" % a.wave)
 	a.hud.sensitivity.value = 2
+	a.hud.movement.value = 0.3
 	a.free()
 
 	a = await new_game()
 	check(a.hud.sensitivity.value == 2, "mouse sensitivity is remembered")
+	check(is_equal_approx(a.hud.movement.value, 0.3), "and so is how much the view moves")
+	a.hud.movement.value = 1
 	a.free()
 
 func click() -> void:
@@ -865,6 +868,146 @@ func weight(a, p) -> void:
 	Input.action_release("aim")
 	check(off < 0.001 and swung > 0.02 and swung < 0.15, "shots follow the sights through a turn (%.4f off, %.3f from the middle)" % [off, swung])
 	await fresh.call("pistol")
+
+# Your own body: feet, wounds, breath, and the hand that isn't on the gun.
+func flesh(a, p) -> void:
+	stand_at(a, p, Vector3(18, 0, 26))
+	p.rotation.y = 0
+	p.guns.assign([a.Guns.make("pistol")])
+	p.equip(0)
+	await frames(60)
+	var l = p.limbs
+	# A foot stays where it's put until it's lifted, comes down when you hear it, and stands on the floor.
+	var slid := 0.0
+	var missed := 0
+	var steps := 0
+	var over := 0.0
+	Input.action_press("forward")
+	await frames(40)
+	for i in 100:
+		var before := int(p.bob / PI)
+		var was: Array = l.feet.map(func(f): return [f.at, f.down])
+		await frames(1)
+		for k in 2:
+			if was[k][1] and l.feet[k].down and l.feet[k].at.distance_to(was[k][0]) > 0.001:
+				slid += 1
+			if l.feet[k].down:
+				over = maxf(over, absf(l.feet[k].at.y))
+		if int(p.bob / PI) != before:
+			steps += 1
+			missed += int(not l.feet[0 if int(p.bob / PI) % 2 else 1].down)
+	Input.action_release("forward")
+	check(steps >= 4 and missed == 0 and slid == 0 and over < 0.01, "your feet land when you hear them, and don't slide (%d steps, %d missed, %d slid)" % [steps, missed, slid])
+	await frames(60)
+	var apart: float = l.feet[0].at.distance_to(l.feet[1].at)
+	check(l.feet[0].down and l.feet[1].down and apart > 0.1 and apart < 0.4, "and stand next to each other when you stop (%.2f m)" % apart)
+	# Badly hurt, you hurry off the bad leg.
+	var limp := []
+	for hp: int in [100, 12]:
+		p.health = hp
+		await frames(80)
+		var times := [[], []]
+		var since := 0
+		Input.action_press("forward")
+		for i in 330:
+			var before := int(p.bob / PI)
+			p.position.z = 20
+			await frames(1)
+			since += 1
+			if int(p.bob / PI) != before:
+				if i > 60:
+					times[before % 2].append(since)
+				since = 0
+		Input.action_release("forward")
+		var sum := func(all: Array) -> float: return all.reduce(func(x: float, y: float) -> float: return x + y) / all.size()
+		limp.append(sum.call(times[1]) / sum.call(times[0]))
+		await frames(60)
+	check(absf(limp[0] - 1) < 0.15 and limp[1] > 1.4, "badly hurt, you limp (%.2f as long on the good leg, was %.2f)" % [limp[1], limp[0]])
+	p.health = 100
+	# Out of breath, your shoulders go up and down.
+	var heaved := []
+	for left: float in [1.0, 0.0]:
+		await frames(120)
+		p.stamina = left
+		p.winded = left == 0
+		var low := 9.0
+		var high := -9.0
+		for i in 80:
+			await frames(1)
+			low = minf(low, p.gun.position.y)
+			high = maxf(high, p.gun.position.y)
+		heaved.append(high - low)
+	check(heaved[1] > 0.035 and heaved[1] > heaved[0] * 2.5, "out of breath, you heave (%.3f m, was %.3f)" % [heaved[1], heaved[0]])
+	p.stamina = 1
+	p.winded = false
+	# A blow throws you the way it was going.
+	var thrown := []
+	for side: float in [-1.0, 1.0]:
+		await frames(90)
+		p.safe = 0
+		p.health = 100
+		p.camera.rotation.x = 0
+		p.hurt(20, p.to_global(Vector3(side * 1.2, 1, 0)))
+		await frames(5)
+		thrown.append([p.head.position.x, p.gun.position.x - p.GUN_POS.x, p.camera.rotation.x])
+	check(thrown[0][0] > 0.02 and thrown[1][0] < -0.02 and thrown[0][1] > 0.02 and thrown[1][1] < -0.02 and thrown[0][2] == 0, "a blow from the left throws you to the right, and the other way round %s" % [thrown])
+	p.health = 100
+	# The free hand
+	var hands := func() -> Array: return [l.on, l.palm.visible, p.hands[0].get_node("left").visible]
+	var at := []
+	for id: String in ["pistol", "rifle"]:
+		stand_at(a, p, Vector3(18, 0, 16))
+		p.rotation.y = 0
+		p.god = true
+		p.guns.assign([a.Guns.make(id)])
+		p.equip(0)
+		var e = dummy(a, Vector3(18, 0, 14.6))
+		await frames(60)
+		at.append(hands.call())
+		if id == "pistol":
+			p.reload_time = 1.0
+			p.reloading = 1.0
+			await frames(20)
+			at.append(hands.call())
+			p.reloading = 0
+			await frames(20)
+			e.free()
+			await frames(40)
+			at.append(hands.call())
+	check(at == [["zombie", true, false], ["", false, true], ["", false, true], ["", false, true]], "a free hand keeps a zombie off you, and only one at a time is on the gun %s" % [at])
+	clear(a)
+	p.guns.assign([a.Guns.make("pistol")])
+	p.equip(0)
+	var found := []
+	for tall: float in [3.0, 1.2]:
+		var wall := StaticBody3D.new()
+		wall.collision_layer = a.WORLD
+		var shape := CollisionShape3D.new()
+		shape.shape = BoxShape3D.new()
+		shape.shape.size = Vector3(0.6, tall, 6)
+		wall.add_child(shape)
+		wall.position = Vector3(17.1, tall / 2, 15)
+		a.level.add_child(wall)
+		await frames(90)
+		found.append([l.on, snappedf(l.held.origin.x, 0.01), snappedf(l.held.origin.y, 0.1)])
+		wall.free()
+		await frames(30)
+	check(found[0][0] == "wall" and absf(found[0][1] - 17.4) < 0.05 and found[1][0] == "rail" and is_equal_approx(found[1][2], 1.2), "it leans on a wall, and lies on top of something low %s" % [found])
+	# The view can be kept still. The gun goes on moving.
+	a.hud.movement.value = 0
+	Input.action_press("forward")
+	var bobbed := 0.0
+	var swung := 0.0
+	for i in 60:
+		p.position.z = 20
+		await frames(1)
+		bobbed = maxf(bobbed, absf(p.head.position.y - p.EYES))
+		swung = maxf(swung, absf(p.gun.position.x - p.GUN_POS.x))
+	Input.action_release("forward")
+	check(bobbed < 0.02 and swung > 0.02, "the view can be kept still (%.3f m, the gun moves %.3f)" % [bobbed, swung])
+	a.hud.movement.value = 1
+	p.god = false
+	await frames(30)
 
 func hurler(a, p) -> void:
 	for moves in [false, true]:
@@ -1753,6 +1896,7 @@ func guns() -> void:
 	check(kicked == [[false, true], [true, false]], "of two pistols only the one that fires kicks (%s)" % [kicked])
 
 	await weight(a, p)
+	await flesh(a, p)
 
 	# Leaning, and not through walls
 	Input.action_press("lean_right")

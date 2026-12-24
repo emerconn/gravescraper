@@ -90,6 +90,7 @@ var show_fps := Button.new()
 var console := Console.new()
 var options := VBoxContainer.new()
 var sensitivity := HSlider.new() # multiplies the player's base sensitivity
+var movement := HSlider.new() # how much of your body's movement the view follows, 0-1
 var arrow := Polygon2D.new() # points at whatever just hit you
 
 # The built-in font, fattened and squeezed until it looks like something.
@@ -153,8 +154,10 @@ func fit_sheet() -> void:
 
 func build_options() -> void:
 	var title := Label.new()
+	var other := Label.new()
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	for c: Control in [title, show_fps]:
+	other.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	for c: Control in [title, other, show_fps]:
 		c.add_theme_font_override("font", plain)
 		c.add_theme_font_size_override("font_size", 17)
 		c.add_theme_color_override("font_color", BONE)
@@ -164,6 +167,7 @@ func build_options() -> void:
 		bar.content_margin_top = 5
 		bar.content_margin_bottom = 5
 		sensitivity.add_theme_stylebox_override(look[0], bar)
+		movement.add_theme_stylebox_override(look[0], bar)
 	for state: String in ["normal", "hover", "pressed", "hover_pressed"]:
 		var box := StyleBoxFlat.new()
 		box.bg_color = Color("2b2f2d") if state == "normal" else Color("3c423f")
@@ -177,7 +181,10 @@ func build_options() -> void:
 	sensitivity.min_value = 0.1
 	sensitivity.max_value = 3
 	sensitivity.step = 0.1
-	sensitivity.custom_minimum_size = Vector2(360, 32)
+	movement.max_value = 1
+	movement.step = 0.1
+	sensitivity.custom_minimum_size = Vector2(280, 32)
+	movement.custom_minimum_size = Vector2(280, 32)
 	sensitivity.value_changed.connect(func(v: float) -> void: title.text = "MOUSE SENSITIVITY  %.1f" % v)
 	var config := ConfigFile.new()
 	config.load(SETTINGS) # missing on the first run, which leaves the default
@@ -185,6 +192,12 @@ func build_options() -> void:
 	sensitivity.value_changed.emit(sensitivity.value) # sets the title even if the value is unchanged
 	sensitivity.value_changed.connect(func(v: float) -> void:
 		config.set_value("mouse", "sensitivity", v)
+		config.save(SETTINGS))
+	movement.value_changed.connect(func(v: float) -> void: other.text = "VIEW MOVEMENT  %d%%" % roundi(v * 100))
+	movement.value = config.get_value("view", "movement", 1.0)
+	movement.value_changed.emit(movement.value)
+	movement.value_changed.connect(func(v: float) -> void:
+		config.set_value("view", "movement", v)
 		config.save(SETTINGS))
 	options.mouse_filter = Control.MOUSE_FILTER_STOP # a near miss shouldn't start the game
 	show_fps.toggle_mode = true
@@ -199,8 +212,14 @@ func build_options() -> void:
 		config.set_value("video", "fps", on)
 		config.save(SETTINGS))
 	options.add_child(show_fps)
-	options.add_child(title)
-	options.add_child(sensitivity)
+	var sliders := HBoxContainer.new()
+	sliders.add_theme_constant_override("separation", 40)
+	for pair: Array in [[title, sensitivity], [other, movement]]:
+		var column := VBoxContainer.new()
+		column.add_child(pair[0])
+		column.add_child(pair[1])
+		sliders.add_child(column)
+	options.add_child(sliders)
 	add_child(options)
 	options.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 24)
 
