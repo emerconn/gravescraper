@@ -9,11 +9,12 @@ const Floors := preload("res://game/floors.gd")
 const Shop := preload("res://game/shop.gd")
 const Guns := preload("res://game/guns.gd")
 const Gore := preload("res://game/gore.gd")
+const Dressing := preload("res://game/dressing.gd")
 const City := preload("res://game/city.gd")
 const Bodies := preload("res://game/bodies.gd")
 const Orb := preload("res://game/orb.gd")
 
-const COLS := 18
+const COLS := 18 # of the first floors; they grow (Floors.area)
 const ROWS := 16
 # Floors take turns between these, so the stairs you leave by are never the ones you came up.
 # "up" is the z direction they climb in.
@@ -69,6 +70,7 @@ var player: Player
 var hud: Hud
 var grid := AStarGrid2D.new()
 var spawns: Array[Vector3] = []
+var area := Rect2i(0, 0, COLS, ROWS) # the cells of the floor being fought on
 var level: Node3D # the floor being fought on
 var next: Node3D # the floor above, only once this one is cleared
 var steps: Array[MeshInstance3D] = [] # of the stairs up to it, bottom first
@@ -132,7 +134,7 @@ func _ready() -> void:
 	player = Player.new()
 	player.arena = self
 	for theme: Dictionary in Floors.THEMES:
-		grounds[theme.name] = grid_material(Color(theme.ground), Color("23271f"))
+		grounds[theme.name] = grid_material(Color(theme.ground), Color(theme.line))
 	city.setup(self, moon_way)
 	add_child(city)
 	shrink.add_point(Vector2(0, 1))
@@ -232,29 +234,36 @@ func cell_center(x: int, y: int) -> Vector3:
 	return Vector3((x + 0.5) * CELL, 0, (y + 0.5) * CELL)
 
 func cell_of(p: Vector3) -> Vector2i:
-	return Vector2i(clampi(int(p.x / CELL), 0, COLS - 1), clampi(int(p.z / CELL), 0, ROWS - 1))
+	return Vector2i(floori(p.x / CELL), floori(p.z / CELL)).clamp(area.position, area.end - Vector2i.ONE)
 
 # Points pathfinding and spawning at a floor.
 func use_map(floor_number: int) -> void:
 	var map := Floors.generate(tower_seed, floor_number)
-	grid.region = Rect2i(0, 0, COLS, ROWS)
+	area = Floors.area(floor_number)
+	grid.region = area
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.update()
 	grid.fill_solid_region(grid.region, false)
 	spawns.clear()
-	for y in ROWS:
-		for x in COLS:
-			if map[y][x] in "#c":
-				grid.set_point_solid(Vector2i(x, y))
-			elif map[y][x] == "S":
-				spawns.append(cell_center(x, y) + Vector3.UP * floor_y(floor_number))
+	for at: Vector2i in map:
+		if map[at] in "#c":
+			grid.set_point_solid(at)
+		elif map[at] == "S":
+			spawns.append(cell_center(at.x, at.y) + Vector3.UP * floor_y(floor_number))
+
+# A floor with its parapet, in metres.
+static func edge_of(floor_number: int) -> Rect2:
+	var cells: Rect2i = Floors.area(floor_number)
+	return Rect2(cells.position * CELL, cells.size * CELL).grow(PARAPET_W - CELL)
 
 func build_floor(floor_number: int) -> Node3D:
 	var root := Node3D.new()
 	root.position.y = floor_y(floor_number)
 	game.add_child(root)
 	var ground := ground_of(floor_number)
-	var edge := Rect2(0, 0, COLS * CELL, ROWS * CELL).grow(PARAPET_W - CELL)
+	var look := Floors.theme(tower_seed, floor_number)
+	var rock := rock_of(look)
+	var edge := edge_of(floor_number)
 	if floor_number == 1:
 		slab(root, edge, ground)
 	else:
@@ -270,42 +279,44 @@ func build_floor(floor_number: int) -> Node3D:
 		var x := mid.x + side * (edge.size.x - PARAPET_W) / 2
 		var z := mid.y + side * (edge.size.y - PARAPET_W) / 2
 		for wall: Array in [[Vector3(x, 0, mid.y), Vector3(PARAPET_W, 0, edge.size.y)], [Vector3(mid.x, 0, z), Vector3(edge.size.x, 0, PARAPET_W)]]:
-			box(root, wall[0] + Vector3.UP * PARAPET_H / 2, wall[1] + Vector3.UP * PARAPET_H, low_brick)
+			box(root, wall[0] + Vector3.UP * PARAPET_H / 2, wall[1] + Vector3.UP * PARAPET_H, rock)
 			box(root, wall[0] + Vector3.UP * FLOOR_H / 2, wall[1] + Vector3.UP * FLOOR_H, null, FENCE)
 		for corner: float in [edge.position.y, edge.end.y]:
 			# Flush with the parapet's inside, so zombies in the corner graves don't rise into it.
 			var out := signf(corner - mid.y)
 			var at := Vector3(x + side * (1.2 - PARAPET_W) / 2, 0, corner)
-			box(root, at + Vector3.UP * 1.25, Vector3(1.2, 2.5, 1.2), brick)
-			root.add_child(mesh_box(Vector3(0.4, 0.5, 0.4), amber, at + Vector3.UP * 2.75))
+			box(root, at + Vector3.UP * 1.25, Vector3(1.2, 2.5, 1.2), rock)
+			root.add_child(mesh_box(Vector3(0.4, 0.5, 0.4), glow(Color(look.lamp), 2.6), at + Vector3.UP * 2.75))
 			var lamp := OmniLight3D.new()
 			lamp.position = at + Vector3(-side, 3.2, -out)
-			lamp.light_color = Color("ff9a40")
+			lamp.light_color = Color(look.lamp)
 			lamp.light_energy = 2.5
 			lamp.omni_range = 13
 			root.add_child(lamp)
 
 	var map := Floors.generate(tower_seed, floor_number)
-	for y in range(1, ROWS - 1):
-		var x := 1
-		while x < COLS - 1:
+	var inside := Floors.area(floor_number).grow(-1)
+	var graves := []
+	for y in range(inside.position.y, inside.end.y):
+		var x := inside.position.x
+		while x < inside.end.x:
 			var at := cell_center(x, y)
-			match map[y][x]:
+			match map[Vector2i(x, y)]:
 				"#":
-					# One box per horizontal run of wall.
+					# One box per horizontal run of wall. dress() makes it look like something.
 					var end := x
-					while map[y][end] == "#":
+					while end < inside.end.x and map[Vector2i(end, y)] == "#":
 						end += 1
-					box(root, Vector3((x + end) * CELL / 2, WALL_H / 2, at.z), Vector3((end - x) * CELL, WALL_H, CELL), brick)
+					box(root, Vector3((x + end) * CELL / 2, WALL_H / 2, at.z), Vector3((end - x) * CELL, WALL_H, CELL), null)
 					x = end
 					continue
-				"c": box(root, at + Vector3.UP * CRATE_H / 2, Vector3(CELL, CRATE_H, CELL), wood)
+				"c": box(root, at + Vector3.UP * CRATE_H / 2, Vector3(CELL, CRATE_H, CELL), null)
 				"P":
 					if floor_number == 1:
 						player.position = at
 				"S":
-					var tight := func(dx: int, dy: int) -> bool: return map[y + dy][x + dx] in "#c" or map[y - dy][x - dx] in "#c"
-					add_grave(root, at, tight.call(1, 0), tight.call(0, 1))
+					var tight := func(dx: int, dy: int) -> bool: return map[Vector2i(x + dx, y + dy)] in "#c" or map[Vector2i(x - dx, y - dy)] in "#c"
+					graves.append([at, tight.call(1, 0), tight.call(0, 1)])
 				"H": add_pickup(root, at)
 				".":
 					if randf() < 0.05:
@@ -316,8 +327,58 @@ func build_floor(floor_number: int) -> Node3D:
 							stain.add_to_group("over_hole")
 						root.add_child(stain)
 			x += 1
+	dress(root, map, look, floor_number, graves)
 	add_shops(root, floor_number)
 	return root
+
+# Everything that makes a floor look like its theme, a few cells each frame so the game never stops for it.
+func dress(root: Node3D, map: Dictionary, look: Dictionary, floor_number: int, graves: Array) -> void:
+	for g: Array in graves:
+		await get_tree().process_frame
+		if not is_instance_valid(root):
+			return
+		add_grave(root, g[0], g[1], g[2])
+	var d := Dressing.new(look, hash([tower_seed, floor_number, "dressing"]))
+	var inside := Floors.area(floor_number).grow(-1)
+	var solid := func(at: Vector2i) -> bool: return map[at] == "#" and inside.has_point(at)
+	var part := Node3D.new()
+	var count := 0
+	var marks := 0
+	for at: Vector2i in map:
+		if not inside.has_point(at) or map[at] in "PSH":
+			continue
+		d.on = part
+		var middle := cell_center(at.x, at.y)
+		var by_edge := at.x == inside.position.x or at.x == inside.end.x - 1
+		if map[at] == "#":
+			d.wall(middle, [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN].map(func(way: Vector2i) -> bool: return not solid.call(at + way)))
+		elif map[at] == "c":
+			d.crate(middle)
+		elif by_edge and marks < 5 and d.rng.randf() < 0.16 and not Floors.near_stairs(at):
+			marks += 1
+			d.landmark(middle + Vector3(-0.75 if at.x == inside.position.x else 0.75, 0, 0))
+		elif not Floors.near_stairs(at) and d.rng.randf() < 0.3:
+			d.clutter(middle)
+		else:
+			continue
+		count += 1
+		if count % 6 == 0:
+			root.add_child(part)
+			merge(part)
+			part = Node3D.new()
+			await get_tree().process_frame
+			if not is_instance_valid(root):
+				part.free()
+				return
+	root.add_child(part)
+	if part.get_child_count():
+		merge(part)
+
+static var rocks := {}
+static func rock_of(look: Dictionary) -> Material:
+	if look.name not in rocks:
+		rocks[look.name] = grid_material(Color(look.stone), Color(look.line), PARAPET_H)
+	return rocks[look.name]
 
 # Along the north and south edges, where they can't block a path.
 func add_shops(root: Node3D, floor_number: int) -> void:
@@ -329,10 +390,11 @@ func add_shops(root: Node3D, floor_number: int) -> void:
 	var stock := [["gun", Guns.for_floor(floor_number, rng)], ["box", ""], ["perk", perks[(tower_seed + floor_number) % perks.size()]]]
 	if floor_number % BOSS_EVERY == 0:
 		stock.append(["pap", ""])
+	var inside := Floors.area(floor_number).grow(-1)
 	var spots := []
 	for x: int in [5, 7, 10, 12]:
-		spots.append([Vector3((x + 0.5) * CELL, 0, CELL + 0.25), 0.0])
-		spots.append([Vector3((x + 0.5) * CELL, 0, (ROWS - 1) * CELL - 0.25), PI])
+		spots.append([Vector3((x + 0.5) * CELL, 0, inside.position.y * CELL + 0.25), 0.0])
+		spots.append([Vector3((x + 0.5) * CELL, 0, inside.end.y * CELL - 0.25), PI])
 	for s: Array in stock:
 		var spot: Array = spots.pop_at(rng.randi_range(0, spots.size() - 1))
 		var it := Shop.new()
@@ -723,9 +785,9 @@ func start_wave() -> void:
 	to_spawn = 4 + wave * 3
 	timer = 1.5
 	boss_due = wave % BOSS_EVERY == 0
-	city.turn_to(City.weather_of(tower_seed, wave))
+	city.turn_to(Floors.weather(tower_seed, wave))
 	drop_due = not boss_due # the boss brings its own
-	hud.announce("FLOOR %d\n%s" % [wave, "THE GRAVEKEEPER" if boss_due else Floors.theme(tower_seed, wave).name])
+	hud.announce("FLOOR %d\n%s" % [wave, Floors.theme(tower_seed, wave).boss if boss_due else Floors.theme(tower_seed, wave).name])
 	play("roar" if boss_due else "wave")
 
 func floor_cleared() -> void:
@@ -773,7 +835,7 @@ func seal_hole() -> void:
 			step.get_child(0).hide() # its glowing edge
 		).set_delay(time)
 	rise.chain().tween_callback(level.queue_free)
-	rise.tween_callback(city.raise_to.bind(floor_y(wave + 1)))
+	rise.tween_callback(city.raise_to.bind(floor_y(wave + 1), edge_of(wave + 1)))
 	rise.tween_callback(get_tree().call_group.bind("over_hole", "show"))
 	play("rumble")
 
@@ -789,7 +851,7 @@ func go_to_floor(floor_number: int) -> void:
 		next.free()
 	next = null
 	level = build_floor(floor_number)
-	city.raise_to(floor_y(floor_number))
+	city.raise_to(floor_y(floor_number), edge_of(floor_number))
 	use_map(floor_number)
 	var stairs: Rect2i = stairs_of(floor_number).cells
 	player.position = cell_center(stairs.position.x, stairs.position.y - 1) + Vector3.UP * floor_y(floor_number)

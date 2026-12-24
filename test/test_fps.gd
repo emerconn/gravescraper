@@ -705,17 +705,18 @@ func floors() -> void:
 	var seen := {}
 	var themes := {}
 	var count := 0
-	for tower in range(1, 401):
+	for tower in range(1, 201):
 		a.tower_seed = tower * 2477
-		for n in range(1, 7):
+		for n: int in [1, 2, 3, 4, 5, 6, 8, 11, 14, 17, 20, 43]:
 			count += 1
-			var map: Array = a.Floors.generate(a.tower_seed, n)
-			seen["".join(map)] = true
+			var map: Dictionary = a.Floors.generate(a.tower_seed, n)
+			seen["".join(map.values())] = true
 			themes[a.Floors.theme(a.tower_seed, n).name] = true
 			a.use_map(n)
-			var ok: bool = map.size() == a.ROWS and map.all(func(r): return r.length() == a.COLS)
-			ok = ok and map == a.Floors.generate(a.tower_seed, n) and "H" in "".join(map)
-			ok = ok and a.Floors.theme(a.tower_seed, n) != a.Floors.theme(a.tower_seed, n + 1)
+			var all: Rect2i = a.Floors.area(n)
+			var ok: bool = map.size() == all.get_area()
+			ok = ok and map == a.Floors.generate(a.tower_seed, n) and "H" in map.values()
+			ok = ok and (a.Floors.theme(a.tower_seed, n) == a.Floors.theme(a.tower_seed, n + 1)) == (n % 5 != 0)
 			for st in a.STAIRS:
 				for x in st.cells.size.x + 2:
 					for y in st.cells.size.y + 2:
@@ -723,8 +724,8 @@ func floors() -> void:
 			for s in a.spawns:
 				for g in [stairs_foot(a, n), stairs_foot(a, n + 1)]: # up, and back to where you came in
 					ok = ok and a.path(s, g)[-1] == a.cell_of(g)
-			for x in a.COLS:
-				for y in a.ROWS:
+			for x in range(all.position.x, all.end.x):
+				for y in range(all.position.y, all.end.y):
 					var here: Vector3 = a.cell_center(x, y) + Vector3.UP * a.floor_y(n)
 					ok = ok and a.spawns.any(func(s): return s.distance_to(here) > 10)
 			if not ok:

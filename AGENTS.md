@@ -31,7 +31,8 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 |---|---|
 | `game/arena.gd` | Main script: builds floors and stairs, runs waves, pausing, effects. Root of `arena.tscn`. |
 | `game/city.gd` | Everything outside: skyscrapers, streets, sky, weather. Shaders do nearly all of it. |
-| `game/floors.gd` | Generates each floor's map from tower seed + floor number. Themes and chunks live here. |
+| `game/floors.gd` | Generates each floor's map from tower seed + floor number. Themes, layouts and sizes live here. |
+| `game/dressing.gd` | Makes each theme look like somewhere: walls, crates, clutter, landmarks. |
 | `game/enemy.gd` | Zombies. `KINDS` has health, speed and points. |
 | `game/console.gd` | Cheat console for testing: `` ` `` in the game, or `?cmd=god;give grav 2` in the address. |
 | `game/bodies.gd` | Sculpts every zombie from small painted blocks: shapes, clothes, wounds, a few looks for each kind. |
@@ -51,7 +52,8 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 ## How it works
 
 - **Floor loop:** `start_wave` → zombies die → `floor_cleared` builds `next` overhead and grows the stairs → `reached_next` → `enter_next` starts the next wave while `seal_hole` raises the steps into the hole and then frees the old floor. `next` is only set while climbing.
-- **Maps** are 18x16 text grids of 2 m cells. Floor `n` sits at `(n - 1) * FLOOR_H`. Stairs alternate between the two `STAIRS` areas; those and the cells around them must stay clear on every floor, because one floor's stairs are the next floor's hole.
+- **Maps** are dictionaries from cell to character, 2 m a cell. Five floors make a block with one theme, its weather and its boss; each floor in it has another layout (`LAYOUTS`), and each block is bigger (`Floors.area`), growing on every side so cells go below zero. Never use `COLS`/`ROWS` for a floor's size. Floor `n` sits at `(n - 1) * FLOOR_H`. Stairs alternate between the two `STAIRS` areas; those and the cells around them must stay clear on every floor, because one floor's stairs are the next floor's hole.
+- **A new theme** is a line in `THEMES` plus a `wall_`, a `crate_`, clutter and a landmark in `dressing.gd`. Those are only for show; `build_floor` makes the collision. `dress` works a few cells each frame, because clearing a floor must not stutter.
 - **Pathfinding** uses one grid, for the current floor only (`use_map`). Anything solid that isn't in the map is invisible to it, so zombies will walk into it.
 - **The city** should be New York or Dubai: tall, detailed, far down. Towers are boxes in one multimesh (`building` has the shapes) and `TOWERS` paints their windows, so more of them cost nothing. `WEATHER` lists the kinds; `weather_of` picks one for a floor and `now` slides towards it. Our own tower's `shaft` grows as you climb.
 - **Seeds:** in `floors.gd` use only the passed-in `rng`, never `randf()`, `pick_random()` or `shuffle()`.
@@ -78,7 +80,7 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 - **A script error that the debug engine only prints can crash the web build**, which freezes with no message. The usual one is using something already freed. To see the error, run the same code in the debug engine: `docker run --rm -v "$PWD":/game godot-arm --max-fps 120`.
 - **Particles** start with the settings they have when `emitting` is set. After changing what `burst` returns, call `restart()`.
 - **Body parts** can come off at any time: in the air, half out of a grave, or on a boss. Anything that touches `pieces`, `parts` or `limbs` has to cope with missing ones. A zombie must die, fall or crawl when it loses what it stands on or lives by.
-- **Quitting while other threads work** hangs the engine. The tests wait for the sounds first.
+- **Quitting while other threads work** hangs the engine. The tests wait for the sounds first. To check that scripts parse, use `--check-only --script game/arena.gd`, never `--quit-after`.
 - **Browsers don't give the mouse back on Esc**, only on a click or another key. See `_unhandled_input` in `arena.gd`.
 
 ## Hosting

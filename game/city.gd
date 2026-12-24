@@ -14,7 +14,6 @@ const WEATHER := {
 	snow = {clouds = 0.75, fog = 0.0048, rain = 0.0, snow = 1.0, storm = 0.0, wind = 0.45, haze = "2c3843", light = "a9bccb"},
 	ember = {clouds = 0.6, fog = 0.0036, rain = 0.0, snow = 0.0, storm = 0.25, wind = 0.4, haze = "35180f", light = "b58a74"},
 }
-const ORDER := ["clear", "rain", "storm", "mist", "snow", "ember"]
 
 const NOISE := """
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -212,15 +211,13 @@ func setup(from: Node3D, moon: Vector3) -> void:
 	ground.position = middle + Vector3.UP * STREET
 	ground.material_override = shaded(STREETS, {block = BLOCK, middle = Vector2(middle.x, middle.z)}) # a block is centred on the tower
 	add(ground)
-	var area := Rect2(0, 0, arena.COLS * arena.CELL, arena.ROWS * arena.CELL).grow(arena.PARAPET_W - arena.CELL)
-	var own := boxes([[Vector3(area.size.x - 0.1, 1, area.size.y - 0.1), Vector3.ZERO, 0.0, Color(0.37, 0.05, 0.1, 9999)]], BoxMesh.new())
+	var own := boxes([[Vector3.ONE, Vector3.ZERO, 0.0, Color(0.37, 0.05, 0.1, 9999)]], BoxMesh.new())
 	var mine := MultiMeshInstance3D.new()
 	mine.multimesh = own
 	mine.material_override = towers.material_override
-	mine.position = Vector3(area.get_center().x, 0, area.get_center().y)
 	mine.name = "shaft"
 	add(mine)
-	raise_to(0)
+	raise_to(0, arena.edge_of(1))
 	sky.mesh = SphereMesh.new()
 	sky.mesh.radius = 1400
 	sky.mesh.height = 2800
@@ -340,16 +337,11 @@ func building(at: Vector3, wide: float, deep: float, tall: float, rng: RandomNum
 			tips.append([Vector3.ONE * 1.5, Vector3(at.x, STREET + tall + 1, at.z), 0.0, Color(rng.randf(), 0, 0, 0)])
 
 # Our own tower reaches up to just under the floor you're on.
-func raise_to(y: float) -> void:
+func raise_to(y: float, edge: Rect2) -> void:
 	var mine: Node3D = get_node("shaft")
 	var top: float = y - arena.SLAB_H - 0.02
-	mine.scale.y = top - STREET
-	mine.position.y = (top + STREET) / 2
-
-static func weather_of(tower: int, floor_number: int) -> String:
-	if floor_number < 2:
-		return "clear"
-	return ORDER[(tower + floor_number / 2 + floor_number / 5) % ORDER.size()]
+	mine.scale = Vector3(edge.size.x - 0.1, top - STREET, edge.size.y - 0.1)
+	mine.position = Vector3(edge.get_center().x, (top + STREET) / 2, edge.get_center().y)
 
 func turn_to(name: String) -> void:
 	want = WEATHER[name]

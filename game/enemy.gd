@@ -1223,7 +1223,7 @@ func tumble(delta: float) -> void:
 	if resting < 0.35:
 		return
 	# Landed on the edge: over it goes.
-	var out := position - position.clamp(Vector3(2, -INF, 2), Vector3((Arena.COLS - 1) * Arena.CELL, INF, (Arena.ROWS - 1) * Arena.CELL))
+	var out := position - position.clamp(Vector3(arena.area.position.x + 1, -INF, arena.area.position.y + 1) * Arena.CELL, Vector3(arena.area.end.x - 1, INF, arena.area.end.y - 1) * Arena.CELL)
 	if out:
 		shove(out.normalized() * 4 + Vector3.UP * 3)
 		resting = 0
