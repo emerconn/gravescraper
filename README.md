@@ -1,0 +1,24 @@
+# Gravescraper
+
+A zombie shooter in the browser. Fight your way up an endless tower with no ceiling: clear a floor, and the next one drops in above you.
+
+**Play: https://emerconn.com/gravescraper/** (desktop, needs a mouse and keyboard)
+
+- Every run is a new tower, generated from a seed. The death screen shows it; add `?seed=123456` to the address to replay or share one.
+- WASD to move, mouse to aim, left click to shoot, Space to jump, R to reload, Esc to pause.
+- Headshots do extra damage. Red crosses heal you.
+
+## Run it locally
+
+Needs Docker and Python 3. Docker builds an ARM64 image, so it is made for Apple Silicon or ARM Linux.
+
+```sh
+./build.sh          # export the game to build/
+python3 serve.py    # then open http://localhost:8000
+```
+
+`./test.sh` runs every test against a fresh build. It also needs Node 22+ and Chrome.
+
+Built with [Godot](https://godotengine.org) 4.8. Every push to `main` is published to GitHub Pages.
+
+Working on the code? Read [AGENTS.md](AGENTS.md).

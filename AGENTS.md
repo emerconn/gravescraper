@@ -1,0 +1,76 @@
+# Working on Gravescraper
+
+Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/. See README.md for what it is and how to run it.
+
+## Rules
+
+- **No Godot editor.** Edit scripts and scenes as text, build with `./build.sh` (headless Godot in Docker), play in a browser.
+- **Work lands on `main`.** No long-lived branches or PRs. Every push to `main` publishes the live game, so run `./test.sh` first.
+- **Keep web threads on** (`variant/thread_support=true`). The game is expected to get heavier. Fix hosting problems another way.
+- **Stay on WebGL 2** (Compatibility renderer). Official Godot 4.8 has no WebGPU export; as of December 2026 only experimental forks do.
+- Keep it small: everything is built in code, with no art, sound files or addons.
+- Pin GitHub Actions to their latest release.
+- This repo is public. Keep private details out of code, docs and commits.
+
+## Build and test
+
+- `./build.sh`, then `./test.sh`. The web test uses whatever is in `build/`, so a stale build gives stale results.
+- `test.sh` runs these at once: `test_fps.gd` as `rules`, `bot` (clears and climbs three floors) and `floors` (2,400 generated floors), plus `test_web.mjs` (menu smoke test in headless Chrome).
+- One suite: `docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test_fps.gd -- rules`
+- "ObjectDB instances were leaked at exit" warnings are normal in these runs. A script `ERROR` is not.
+- Zombies are random even though the floors are seeded, so one bot pass proves little. After changing combat or movement, run the bot several times.
+
+## Code map
+
+| File | What it does |
+|---|---|
+| `arena.gd` | Main script: builds floors and stairs, runs waves, pausing, effects. Root of `arena.tscn`. |
+| `floors.gd` | Generates each floor's map from tower seed + floor number. Themes and chunks live here. |
+| `enemy.gd` | Zombies. `KINDS` has health, speed and points. |
+| `orb.gd` | Spitter acid. |
+| `player.gd` | Movement, gun, health, key bindings. |
+| `hud.gd` | HUD, menu, sensitivity slider. |
+| `sfx.gd` | Generates every sound. |
+| `isolate.js` | Service worker for the live site, see below. |
+
+## How it works
+
+- **Floor loop:** `start_wave` → zombies die → `floor_cleared` builds `next` overhead and grows the stairs → `reached_next` → `enter_next` seals the hole, frees the old floor and starts the next wave. `next` is only set while climbing.
+- **Maps** are 18x16 text grids of 2 m cells. Floor `n` sits at `(n - 1) * FLOOR_H`. Stairs alternate between the two `STAIRS` areas; those and the cells around them must stay clear on every floor, because one floor's stairs are the next floor's hole.
+- **Pathfinding** uses one grid, for the current floor only (`use_map`). Anything solid that isn't in the map is invisible to it, so zombies will walk into it.
+- **Seeds:** in `floors.gd` use only the passed-in `rng`, never `randf()`, `pick_random()` or `shuffle()`. Any change to generation changes every tower people have shared.
+- **Collision layers:** `FENCE` is an invisible wall that keeps everyone on the tower but lets bullets through.
+- **One stuck zombie blocks the next floor forever.** That is why a zombie that hasn't seen the player for `LOST` seconds comes back out of a grave. Keep that.
+- **Difficulty** is in `start_wave` (count), `spawn_enemy` (mix), `KINDS` (stats) and `floors.gd` (graves, pickups). No person had tuned it as of December 2026.
+
+## Hosting
+
+Threads need COOP/COEP headers, which GitHub Pages can't send. `isolate.js` adds them, and `html/head_include` in `export_presets.cfg` registers it and reloads the page once on a first visit. That first load logs one "features are missing" error, which is expected. Godot's own PWA option was tried and rejected: it reloads too early and gets stuck on first visits, and it caches old versions.
+
+`serve.py` sends the real headers, so it does not test `isolate.js`. To check that, serve `build/` without them (`python3 -m http.server -d build`). Pages caches files for 10 minutes.
+
+## Driving it in a browser (Playwright, CDP)
+
+- Build, run `python3 serve.py` in the background, open `http://localhost:8000/?seed=1` so the tower is the same each time.
+- The whole game is one `<canvas>`. Accessibility snapshots and selectors see nothing: use screenshots, coordinates and console messages.
+- It has loaded when `document.getElementById('status')` is gone.
+- The game is paused unless the canvas has pointer lock, and a fresh Playwright page is refused it until you call `bringToFront()`. This works with `browser_run_code_unsafe`:
+
+  ```js
+  async (page) => {
+    await page.waitForFunction(() => !document.getElementById('status'));
+    await page.waitForTimeout(500);
+    await page.bringToFront(); // without this: "not valid for pointer lock"
+    await page.mouse.move(600, 200); // anywhere but the slider at the bottom
+    await page.waitForTimeout(80);
+    await page.mouse.down();
+    await page.waitForTimeout(80);
+    await page.mouse.up();
+    await page.waitForFunction(() => document.pointerLockElement, null, {timeout: 5000});
+  }
+  ```
+
+- Once locked, `page.mouse.move` turns the camera, `page.mouse.down` shoots and `page.keyboard.down('w')` walks.
+- Leave about 80 ms between mouse events so Godot sees each one in its own frame, and hold keys down instead of tapping them.
+- Fighting by remote control is slow and unreliable. To look at a certain moment, copy the project to a temporary folder and stage it there: set `need_mouse = false` in `arena.gd`, move the player or call `hurt(999)` on zombies from a coroutine started in `_ready`, and `print()` a marker when it's time for a screenshot. Never commit staging code.
+- Software-rendered headless Chrome is slow. It is fine for checking looks, not for judging frame rate.
