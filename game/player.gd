@@ -11,6 +11,7 @@ const SPRINT_TIME := 4.5 # seconds until you're out of breath
 const REST_TIME := 5.0 # seconds to get it all back
 const REST_DELAY := 0.8
 const WINDED := 0.35 # once it's gone, you need this much back before you can run again
+const DODGE := {speed = 12.5, time = 0.26, cost = 0.28, safe = 0.3, again = 0.55} # nothing hits you while it's safe
 const ACCEL := 30.0
 const AIR_ACCEL := 9.0
 const JUMP := 7.1
@@ -42,9 +43,16 @@ const FOV := 80.0
 const LEAN := Vector3(0.46, -0.09, -0.24) # how far the head goes sideways and down, and how much it tilts
 const AIM_TIME := 0.24 # seconds to bring the sights up
 const DRAW := 0.5 # seconds to bring a weapon up
-const BASH := {damage = 60, reach = 2.4, delay = 0.5} # for when you're out of ammo
+const MELEE := {damage = 60, reach = 2.5, delay = 0.62, lands = 0.13, cost = 0.12} # lands: seconds until it hits
+# How each gun hits: where it is and how it's turned, at each moment of the blow.
+const BLOWS := {
+	whip = [[0, Vector3.ZERO, Vector3.ZERO], [0.08, Vector3(0.07, 0.14, 0.1), Vector3(1.15, -0.25, -0.5)], [0.15, Vector3(-0.15, -0.02, -0.28), Vector3(-0.1, 0.4, 0.1)], [0.24, Vector3(-0.22, -0.1, -0.2), Vector3(-0.14, 0.55, 0.16)], [0.55, Vector3.ZERO, Vector3.ZERO]],
+	butt = [[0, Vector3.ZERO, Vector3.ZERO], [0.08, Vector3(0.16, 0.02, 0.14), Vector3(0.1, -0.35, -0.3)], [0.15, Vector3(-0.2, 0.06, -0.26), Vector3(0.35, 1.85, 0.35)], [0.24, Vector3(-0.27, 0.03, -0.2), Vector3(0.3, 2.15, 0.4)], [0.55, Vector3.ZERO, Vector3.ZERO]],
+	ram = [[0, Vector3.ZERO, Vector3.ZERO], [0.09, Vector3(0.02, -0.03, 0.2), Vector3(-0.12, 0.05, 0.1)], [0.15, Vector3(-0.12, 0.05, -0.36), Vector3(0.12, 0.12, -0.12)], [0.24, Vector3(-0.12, 0.03, -0.3), Vector3(0.16, 0.14, -0.14)], [0.58, Vector3.ZERO, Vector3.ZERO]],
+}
+const BLOW_OF := {sawed_off = "butt", smg = "butt", rifle = "butt", nail_gun = "whip", minigun = "ram", tesla = "ram", gravity = "ram", freeze = "ram"} # the rest whip
 
-const KEYS := {forward = KEY_W, back = KEY_S, left = KEY_A, right = KEY_D, jump = KEY_SPACE, reload = KEY_R,
+const KEYS := {forward = KEY_W, back = KEY_S, left = KEY_A, right = KEY_D, jump = KEY_SPACE, reload = KEY_R, dodge = KEY_C, melee = KEY_V,
 	sprint = KEY_SHIFT, use = KEY_F, lean_left = KEY_Q, lean_right = KEY_E, slot1 = KEY_1, slot2 = KEY_2}
 
 var arena: Node3D
@@ -67,6 +75,10 @@ var spinning := 0.0
 var hands: Array[Node3D] = [] # one gun, or two if it's a pair
 var hand := 0 # which one fires
 var swing := 0.0
+var blow := 9.0 # seconds since you last hit with your gun
+var dodging := 0.0 # seconds left of a dodge
+var dodge_way := Vector3.ZERO
+var dodged := 9.0 # seconds since the last one began
 var slash := 9.0 # seconds since the scythe's last slash
 var combo := -1
 var slash_from := Transform3D() # how it was held when that began
@@ -176,6 +188,11 @@ func _physics_process(delta: float) -> void:
 		if sprinting:
 			speed *= SPRINT
 			move.x *= 0.45
+		dodged += delta
+		if Input.is_action_just_pressed("dodge"):
+			dodge(move)
+		if Input.is_action_just_pressed("melee"):
+			melee()
 		if Input.is_action_pressed("jump") and is_on_floor():
 			velocity.y = JUMP
 			stamina -= 0.06 * float(sprinting)
@@ -188,6 +205,13 @@ func _physics_process(delta: float) -> void:
 		speed *= 1 - aim * 0.4
 	var want := basis * Vector3(move.x, 0, move.y) * speed
 	var flat := Vector3(velocity.x, 0, velocity.z).move_toward(want, (AIR_ACCEL if not is_on_floor() else ACCEL / 2 if sprinting else ACCEL) * delta)
+	if dodging > 0:
+		dodging -= delta
+		flat = dodge_way * lerpf(SPEED, DODGE.speed, clampf(dodging / DODGE.time, 0, 1))
+		if dodging <= 0: # the feet catch up
+			body.speed.y -= 1.3
+			arms.speed.y -= 1.2
+			arena.play("step", null, 0.8, 4)
 	velocity = Vector3(flat.x, velocity.y - GRAVITY * delta, flat.z)
 	var falling := velocity.y
 	move_and_slide()
@@ -208,9 +232,30 @@ func _physics_process(delta: float) -> void:
 	camera.h_offset = randf_range(-1, 1) * shake * shake * 0.07
 	camera.v_offset = randf_range(-1, 1) * shake * shake * 0.07
 
+# A few quick steps the way you're going, or backwards. Zombies in the way are shoved aside.
+func dodge(move: Vector2) -> void:
+	if dodged < DODGE.again or not is_on_floor() or winded or stamina < 0.05:
+		return
+	if move == Vector2.ZERO:
+		move = Vector2(0, 1)
+	move = move.normalized()
+	dodge_way = basis * Vector3(move.x, 0, move.y)
+	dodging = DODGE.time
+	dodged = 0
+	stamina -= DODGE.cost * (0.7 if "feet" in perks else 1.0)
+	rested = 0
+	safe = maxf(safe, DODGE.safe)
+	body.speed += Vector3(move.x * 0.6, -1.9, move.y * 0.5)
+	neck.speed += Vector3(move.y * 1.1, 0, -move.x * 2.6)
+	arms.speed += Vector3(-move.x * 1.0, -1.1, -move.y * 0.5)
+	wrist.speed += Vector3(-1.6, move.x * 2.2, move.x * 3.0)
+	arena.play("swing", null, 0.75, 2)
+	for e in arena.near(position + dodge_way * 1.2, 1.6):
+		e.stagger(dodge_way + (e.position - position).normalized() * 0.6, 6)
+
 # While you hold the key, go forwards and have breath left. Shooting, aiming and reloading take both hands, so they end it.
 func sprint(delta: float, move: Vector2) -> void:
-	var wants := Input.is_action_pressed("sprint") and move.y < -0.4 and not winded and swing <= 0 \
+	var wants := Input.is_action_pressed("sprint") and move.y < -0.4 and not winded and swing <= 0 and dodging <= 0 \
 		and not Input.is_action_pressed("shoot") and not Input.is_action_pressed("aim") and not Input.is_action_just_pressed("reload")
 	if wants and reloading > 0 and heat < 1 and Input.is_action_just_pressed("sprint"): # run now, reload later
 		reloading = 0
@@ -307,10 +352,11 @@ func move_weapon(delta: float) -> void:
 		recoil[i] = move_toward(recoil[i], 0, delta * 8)
 		hands[i].position.z = recoil[i] * 0.05 / 0.65
 		hands[i].rotation.x = recoil[i] * 0.06
-	swing = move_toward(swing, 0, delta * 3)
+	swing = move_toward(swing, 0, delta * 2)
+	blow += delta
 	var t := 1 - reloading / reload_time if reloading > 0 else -1.0
 	var moved := work_parts(delta, t)
-	var arc := sin(swing * PI)
+	var hitting := blow_pose()
 	var out := pow(1 - clampf(drawn / DRAW, 0, 1), 2) # still coming up from the hip
 	var stride := Vector3(cos(bob) * 0.016, -absf(cos(bob)) * 0.014, sin(bob * 2) * 0.004) * pace + Vector3(0, sin(breath - 0.6) * 0.0035, 0)
 	var sway := Vector3(sin(bob * 2) * 0.012, cos(bob) * 0.02, cos(bob) * 0.03) * pace
@@ -320,8 +366,8 @@ func move_weapon(delta: float) -> void:
 	if hands.size() > 1:
 		for i in 2: # one forwards, one back
 			hands[i].position.y = sin(bob + i * PI) * 0.1 * dash
-	var hip := Transform3D(Basis.from_euler(wrist.at + sway + kick.at + Vector3(-out * 0.9, arc * 1.2 + out * 0.3, out * 0.4) + moved[1]),
-		GUN_POS + stride + arms.at + shove.at + Vector3(-arc * 0.25, -out * 0.34, -arc * 0.15) + moved[0])
+	var hip := Transform3D(Basis.from_euler(wrist.at + sway + kick.at + Vector3(-out * 0.9, out * 0.3, out * 0.4) + moved[1]) * Basis.from_euler(hitting[1]),
+		GUN_POS + stride + arms.at + shove.at + Vector3(0, -out * 0.34, 0) + moved[0] + hitting[0])
 	var raised := smoothstep(0, 1, aim)
 	if optic(): # the sight goes where you look, with a little of all that movement left
 		var sight: Vector3 = hands[0].get_meta("sight") * 0.65
@@ -574,10 +620,8 @@ func update_gun(delta: float) -> void:
 	elif cooldown <= 0 and dash < 0.3 and (click > 0 or trigger and s.has("auto")):
 		click = 0
 		if g.ammo == 0 and s.get("mode") != "swing":
-			cooldown = BASH.delay
-			swing_at(BASH.damage, BASH.reach)
 			arena.play("click")
-			arena.play("swing")
+			melee()
 		else:
 			shoot(g)
 
@@ -857,16 +901,63 @@ func in_front(group: String, reach: float) -> Array:
 		var to: Vector3 = e.position - position
 		return to.length() < reach and (Vector3(to.x, 0, to.z).normalized().dot(-basis.z) > 0.3 or to.length() < 1))
 
-func swing_at(damage: int, reach: float) -> void:
+# Hits with whatever is in your hands. Drops a reload to do it.
+func melee() -> void:
+	if weapon().stats.get("mode") == "swing": # the scythe is one already
+		click = CLICK
+		return
+	if blow < MELEE.delay or reloading > 0 and heat >= 1:
+		return
+	reloading = 0
+	blow = 0
 	swing = 1.0
-	for e in in_front("enemies", reach):
-		land("hit", 200)
-		e.hurt(damage)
+	cooldown = maxf(cooldown, MELEE.delay * 0.8)
+	stamina -= MELEE.cost
+	rested = 0
+	body.speed += Vector3(0.2, 0.2, 0.5) # back, and then with it
+	neck.speed += Vector3(0.5, -0.4, 0.6)
+	arena.play("swing", null, 0.9, 2)
+	get_tree().create_timer(MELEE.lands, false).timeout.connect(blow_lands)
+
+# How the gun is moved by the blow: [position, turn].
+func blow_pose() -> Array:
+	var keys: Array = BLOWS[BLOW_OF.get(weapon().id, "whip")]
+	if blow >= keys[-1][0]:
+		return [Vector3.ZERO, Vector3.ZERO]
+	var i := 1
+	while blow > keys[i][0]:
+		i += 1
+	var t := inverse_lerp(keys[i - 1][0], keys[i][0], blow)
+	t = t * t if i == 2 else smoothstep(0, 1, t) # it speeds up into the hit
+	return [keys[i - 1][1].lerp(keys[i][1], t), keys[i - 1][2].lerp(keys[i][2], t)]
+
+func blow_lands() -> void:
+	if arena.over:
+		return
+	var tired := 0.5 if winded else 1.0
+	var found := false
+	body.speed.z -= 1.0
+	neck.speed += Vector3(-1.2, 0.5, -0.9)
+	for e in in_front("enemies", MELEE.reach):
+		var stomp: bool = e.crawling and e.position.distance_to(position) < 1.9
+		if e.rising <= 0 and e.is_ahead(position, -basis.z):
+			e.wound(3 if randf() < 0.3 else 0, Vector3(randf_range(-0.1, 0.1), randf_range(0, 0.15), -0.1), 45)
+		e.stagger((e.position - position).normalized(), 7.5 * tired)
+		e.hurt(int(MELEE.damage * sqrt(e.toughness(arena.wave)) * tired * (3 if stomp else 1)))
+		if stomp:
+			body.speed.y -= 2.2
 		arena.hud.hit_marker(false)
-	for e in in_front("bodies", reach):
+		found = true
+	if found:
+		land("hit", 200)
+		arena.play("crack", position - basis.z, 0.8)
+		shake = maxf(shake, 0.55)
+		kick.speed += Vector3(-1.5, 0.6, 1.2)
+	for e in in_front("bodies", MELEE.reach):
 		if e.rising <= 0:
 			e.limp()
 			e.shove(-basis.z * 5 + Vector3.UP * 2.5)
+			e.wound(0, Vector3(randf_range(-0.1, 0.1), 0.05, -0.08), 40)
 			land("hit", 200)
 
 # Which way the blade's tip moves across the screen in a slash.

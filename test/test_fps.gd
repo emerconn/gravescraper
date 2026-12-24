@@ -106,6 +106,28 @@ func rules() -> void:
 	Input.action_release("sprint")
 	p.fill(p.weapon())
 	p.reloading = 0
+	await frames(60 * 4)
+	p.position = Vector3(6, 0, 16)
+	p.velocity = Vector3.ZERO
+	await frames(2)
+	var stood: Vector3 = p.position
+	Input.action_press("right")
+	Input.action_press("dodge")
+	await frames(2)
+	Input.action_release("right")
+	Input.action_release("dodge")
+	var hp: int = p.health
+	p.hurt(50, p.position + Vector3.BACK)
+	check(p.health == hp and p.stamina < 0.8, "nothing hits you in a dodge, and it takes breath (%.2f left)" % p.stamina)
+	await frames(30)
+	check(p.position.x - stood.x > 1.6, "a dodge takes you a few steps aside (%.1f m)" % (p.position.x - stood.x))
+	await frames(60 * 4)
+	stood = p.position
+	Input.action_press("dodge")
+	await frames(20)
+	Input.action_release("dodge")
+	check(p.position.z - stood.z > 1.6, "and backwards when you stand still (%.1f m)" % (p.position.z - stood.z))
+	await frames(60 * 4)
 	p.position = from
 	a.timer = 2.0
 	await frames(40)
@@ -748,6 +770,35 @@ func guns() -> void:
 	a.use_map(1)
 	a.wave = 1
 	a.next = null
+
+	# Hitting with the gun
+	clear(a)
+	p.guns.assign([a.Guns.make("rifle")])
+	p.equip(0)
+	p.position = Vector3(18, 0, 3)
+	p.rotation.y = PI
+	p.camera.rotation = Vector3.ZERO
+	p.blow = 9.0
+	p.stamina = 1.0
+	p.winded = false
+	var hit_one = dummy(a, Vector3(18, 0, 4.8))
+	hit_one.strike = 0.1
+	p.weapon().ammo = 5
+	p.reloading = 1.0
+	p.melee()
+	check(hit_one.health == 100000 and p.reloading == 0, "a blow drops the reload, and takes a moment to land")
+	await frames(16)
+	check(hit_one.health < 100000 and hit_one.reeling > 0 and hit_one.strike > 1, "it hurts, and spoils the zombie's own blow (%d)" % (100000 - hit_one.health))
+	await frames(30)
+	check(hit_one.position.z > 5.3, "and knocks it back (%.1f m)" % (hit_one.position.z - 4.8))
+	var down = dummy(a, p.position + Vector3(0, 0, 1.3))
+	down.crawling = true
+	p.blow = 9.0
+	p.winded = false
+	p.melee()
+	await frames(16)
+	check(100000 - down.health >= 170, "a crawler gets stamped on (%d)" % (100000 - down.health))
+	p.rotation.y = 0
 
 	# Iron sights stand on the gun, and not all guns have the same
 	var floating_sights := []

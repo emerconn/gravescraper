@@ -64,6 +64,7 @@ var frozen := 0.0
 var held := 0.0
 var held_at := Vector3.ZERO
 var push := Vector3.ZERO # which way it's pinned
+var reeling := 0.0 # seconds left off balance
 var cold := 0.0 # freezes at 1
 var shatter := 0
 var shattered := false # breaks into loose pieces
@@ -457,6 +458,16 @@ func _physics_process(delta: float) -> void:
 		pinned -= delta
 		velocity = push * 15
 		move_and_slide()
+		return
+	if reeling > 0 and rising <= 0:
+		reeling -= delta
+		push = push.lerp(Vector3.ZERO, 1 - exp(-7 * delta))
+		velocity = Vector3(push.x, velocity.y - 18 * delta, push.z)
+		move_and_slide()
+		stride -= push.length() * delta * 2.2 # stumbling backwards
+		flinch = clampf(reeling * 2.2, 0, 1)
+		if not crawling:
+			walk()
 		return
 	var target: Vector3 = arena.player.position
 	var to := target - position
@@ -1333,6 +1344,23 @@ func rot_away() -> void:
 		b.freeze = true
 		sink.tween_property(b, "position:y", b.position.y - 0.8, 1.0)
 	sink.chain().tween_callback(queue_free)
+
+# Knocked off balance: back a few steps, and whatever it was about to do is off.
+func stagger(way: Vector3, power: float) -> void:
+	if rising > 0 or parts or health <= 0 or frozen > 0 or pinned > 0:
+		return
+	way.y = 0
+	strike = 9.0
+	attack = maxf(attack, 0.9)
+	if kind == "boss":
+		jolt += Vector3(0.25, randf_range(-0.2, 0.2), 0)
+		return
+	push = way.normalized() * power / size
+	reeling = 0.55
+	jolt = (jolt + Vector3(0.5, randf_range(-0.6, 0.6), randf_range(-0.3, 0.3))).limit_length(0.9)
+
+func is_ahead(from: Vector3, way: Vector3) -> bool:
+	return (position - from).normalized().dot(way) > 0.2
 
 func nail(dir: Vector3, fuse: float, power: int) -> void:
 	slow = 2.5

@@ -290,7 +290,7 @@ static func arm(on: Node3D, side: int, wrist: Vector3, glow: Color) -> void:
 	box(on, "b", Vector3(0.076, 0.03, 0.02), wrist + way * 0.03, turn, glow, 0)
 	box(on, "skin", Vector3(0.06, 0.056, 0.04), wrist + way * 0.05, turn, glow, 0)
 	box(on, "sleeve", Vector3(0.088, 0.084, 0.04), wrist + way * 0.09, turn, glow, 0)
-	box(on, "sleeve", Vector3(0.082, 0.078, 0.36), wrist + way * 0.28, turn, glow, 0)
+	box(on, "sleeve", Vector3(0.082, 0.078, 0.95), wrist + way * 0.575, turn, glow, 0) # long, so you never see where it ends
 
 # Where something is along its track: [moved by, turned by].
 static func along(track: Array, t: float) -> Array:

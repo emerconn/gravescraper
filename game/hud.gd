@@ -15,7 +15,7 @@ const INK := Color(0.035, 0.04, 0.04, 0.82)
 const STONE := Color("4b5350")
 const SIZES := [14, 17, 20, 24, 30, 38, 48, 64, 84] # text only comes in these, so warm_up can prepare them
 const TITLE := "GRAVESCRAPER"
-const KEYS := [["WASD", "move"], ["SHIFT", "sprint"], ["CLICK", "shoot"], ["RIGHT", "aim"], ["R", "reload"], ["SPACE", "jump"], ["Q E", "lean"], ["1 2", "guns"], ["F", "buy"]]
+const KEYS := [["WASD", "move"], ["SHIFT", "sprint"], ["CLICK", "shoot"], ["RIGHT", "aim"], ["R", "reload"], ["SPACE", "jump"], ["C", "dodge"], ["V", "hit"], ["Q E", "lean"], ["1 2", "guns"], ["F", "buy"]]
 const CRACKS := [ # on the gravestone, from -1 to 1 across and 0 to 1 down; one more for each quarter of health lost
 	[[Vector2(0.9, 0.3), Vector2(0.55, 0.38), Vector2(0.62, 0.52), Vector2(0.3, 0.6)]],
 	[[Vector2(-0.35, 0.02), Vector2(-0.2, 0.2), Vector2(-0.45, 0.33), Vector2(-0.25, 0.5), Vector2(-0.5, 0.68)], [Vector2(-0.45, 0.33), Vector2(-0.95, 0.42)]],
@@ -670,7 +670,7 @@ func paint_menu() -> void:
 	var hint := "FLOOR %d     SCORE %s     BEST %s" % [arena.wave, thousands(arena.score), thousands(arena.best)] if again \
 		else "After each floor, take an upgrade from a coffin by the stairs"
 	var wide := plain.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 20 if again else 17).x
-	var rows := [KEYS.slice(0, 5), KEYS.slice(5)]
+	var rows := [KEYS.slice(0, 5), KEYS.slice(5)] # two rows
 	var widths := rows.map(func(row: Array) -> float: return row.reduce(func(sum: float, k: Array) -> float:
 		return sum + key_width(k[0], 14) + 8 + plain.get_string_size(k[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 30, -30.0))
 	wide = maxf(580, maxf(wide, widths.max())) + 90

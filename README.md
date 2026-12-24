@@ -5,7 +5,7 @@ A zombie shooter in the browser. Fight your way up an endless tower with no ceil
 **Play: https://emerconn.com/gravescraper/** (desktop, needs a mouse and keyboard)
 
 - Every run is a new tower, generated from a seed. The death screen shows it; add `?seed=123456` to the address to replay or share one.
-- WASD to move, mouse to aim, left click to shoot, right click to aim down sights, Shift to sprint, Space to jump, R to reload, Q and E to lean, 1 and 2 for your guns, F to buy, Esc to pause.
+- WASD to move, mouse to aim, left click to shoot, right click to aim down sights, Shift to sprint, C to dodge, V to hit with your gun, Space to jump, R to reload, Q and E to lean, 1 and 2 for your guns, F to buy, Esc to pause.
 - To try things out, press \` for a console (type `help`, Tab completes), or put commands in the address: `?cmd=god;give grav 2`.
 - You start with a pistol. Clear a floor and three coffins rise by the stairs, each with an upgrade: take one for free and build a way to kill. Throw them off the roof, cut them up, chain headshots or freeze them solid.
 - Kills earn money for guns, ammo, healing, other coffins and two rounds of Pack-a-Punch. The mystery box, with its wonder weapons, is somewhere on each floor.
