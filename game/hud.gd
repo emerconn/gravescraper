@@ -14,6 +14,7 @@ const BLOOD := Color("b3130f")
 const AMBER := Color("ffb347")
 const INK := Color(0.035, 0.04, 0.04, 0.82)
 const STONE := Color("4b5350")
+const REPAINT := 1.0 / 32
 const SIZES := [14, 17, 20, 24, 30, 38, 48, 64, 84] # text only comes in these, so warm_up can prepare them
 const TITLE := "GRAVESCRAPER"
 const KEYS := [["WASD", "move"], ["SHIFT", "sprint"], ["CLICK", "shoot"], ["RIGHT", "aim"], ["R", "reload"], ["SPACE", "jump"], ["C", "dodge"], ["V", "hit"], ["Q E", "lean"], ["1 2", "guns"], ["F", "buy"]]
@@ -56,7 +57,12 @@ void fragment() {
 
 var heavy := font(1.15, 0.74)
 var plain := font(0.45, 0.84)
-var ink := Control.new()
+var sheet := SubViewport.new() # most of it is painted on this, only every REPAINT seconds: painting it all every frame took a quarter of the frame
+var slate := Control.new() # what lies on the sheet
+var glass := Control.new() # what can't wait, straight on the screen: anything that moves with the view
+var ink := slate # whichever of the two is being painted
+var painted := 0.0 # when it was last painted
+var step_was := 0
 var blood := ColorRect.new()
 var edges := ShaderMaterial.new()
 var pulse := 0.0 # 1 at every heartbeat
@@ -89,6 +95,11 @@ var arrow := Polygon2D.new() # points at whatever just hit you
 static func font(weight: float, width: float) -> FontVariation:
 	var f := FontVariation.new()
 	f.base_font = ThemeDB.fallback_font
+	var tags := TextServerManager.get_primary_interface()
+	var apart := {} # "ffi" as one letter leaves a hole after it, because the letters are spaced out
+	for joined: String in ["liga", "clig", "dlig", "calt"]:
+		apart[tags.name_to_tag(joined)] = 0
+	f.opentype_features = apart
 	f.variation_embolden = weight
 	f.variation_transform = Transform2D(Vector2(width, 0), Vector2(0, 1), Vector2.ZERO)
 	return f
@@ -97,11 +108,24 @@ func _ready() -> void:
 	edges.shader = Shader.new()
 	edges.shader.code = BLOOD_EDGES
 	blood.material = edges
-	for c: Control in [blood, ink, fps]:
+	var shown := TextureRect.new()
+	for c: Control in [blood, shown, glass, fps, slate]:
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(c)
+		(sheet if c == slate else self).add_child(c)
 		c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	ink.draw.connect(paint)
+	sheet.transparent_bg = true
+	sheet.disable_3d = true
+	sheet.size_2d_override_stretch = true
+	sheet.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(sheet)
+	shown.texture = sheet.get_texture()
+	shown.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shown.material = CanvasItemMaterial.new()
+	shown.material.blend_mode = CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA # what's half see-through has been darkened once already
+	slate.draw.connect(paint)
+	glass.draw.connect(paint_glass)
+	get_viewport().size_changed.connect(fit_sheet)
+	fit_sheet()
 	for k in 9: # a claw mark, thick in the middle
 		arrow.polygon += PackedVector2Array([Vector2.from_angle(lerpf(-0.42, 0.42, k / 8.0) - PI / 2) * (150 + sin(k / 8.0 * PI) * 22)])
 	for k in 9:
@@ -119,6 +143,11 @@ func _ready() -> void:
 	build_options()
 	add_child(console)
 	console.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE, Control.PRESET_MODE_MINSIZE, 24)
+
+func fit_sheet() -> void:
+	sheet.size = get_window().size.max(Vector2i.ONE * 2) # as sharp as the screen
+	sheet.size_2d_override = Vector2i(get_viewport().get_visible_rect().size.max(Vector2.ONE * 2))
+	painted = -9.0
 
 func build_options() -> void:
 	var title := Label.new()
@@ -235,7 +264,17 @@ func refresh(from: Node3D, is_paused: bool) -> void:
 		edges.set_shader_parameter("hit", hit)
 		edges.set_shader_parameter("aspect", ink.size.x / ink.size.y)
 	options.visible = paused and not arena.over # needs a free cursor
-	ink.queue_redraw()
+	if not visible:
+		return
+	glass.queue_redraw()
+	# At 120 frames a second every other one also has a physics step. The sheet goes with the ones that don't.
+	var stepped := step_was != Engine.get_physics_frames()
+	step_was = Engine.get_physics_frames()
+	var ago := time - painted
+	if paused or arena.over or ago > REPAINT * 1.6 or ago > REPAINT and not stepped or ago < 0:
+		painted = time
+		slate.queue_redraw()
+		sheet.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 func hit_marker(head: bool) -> void:
 	marker = 1
@@ -308,9 +347,17 @@ func gravestone(foot: Vector2, wide: float, tall: float, color: Color) -> void:
 	points.append(foot + Vector2(-wide, 0))
 	ink.draw_colored_polygon(points, color)
 
+func paint_glass() -> void:
+	if not arena or arena.over or paused:
+		return
+	ink = glass
+	paint_way()
+	paint_cross()
+
 func paint() -> void:
 	if not arena:
 		return
+	ink = slate
 	if arena.over:
 		paint_death()
 	elif paused:
@@ -318,10 +365,8 @@ func paint() -> void:
 	else:
 		paint_health()
 		paint_tower()
-		paint_way()
 		paint_money()
 		paint_ammo()
-		paint_cross()
 		paint_boss()
 		paint_powers()
 		paint_prompt()

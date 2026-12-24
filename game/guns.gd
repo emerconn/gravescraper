@@ -127,12 +127,14 @@ static func displayed(id: String, level: int, long: float, most := 1.8) -> Node3
 	for m: MeshInstance3D in gun.find_children("*", "MeshInstance3D", true, false):
 		var at: AABB = m.get_parent().transform * m.transform * m.get_aabb()
 		size = size.merge(at) if size else at
-	var big := minf(most, long / size.size.z)
-	gun.basis = Basis(Vector3.UP, PI / 2).scaled(Vector3.ONE * big)
+	var flat := Basis(Vector3.BACK, PI / 2) if size.size.x > size.size.y else Basis.IDENTITY # a crossbow lies with its back to the wall
+	var turned := Transform3D(flat, Vector3.ZERO) * size
+	var big := minf(minf(most, long / turned.size.z), long * 0.75 / turned.size.y)
+	gun.basis = (Basis(Vector3.UP, PI / 2) * flat).scaled(Vector3.ONE * big)
 	gun.position = -(gun.basis * size.get_center())
 	var root := Node3D.new()
 	root.add_child(gun)
-	root.set_meta("thick", size.size.x * big)
+	root.set_meta("thick", turned.size.x * big)
 	return root
 
 # What a gun does, for the pause menu and before you buy: what's special about it, then its numbers.
@@ -159,7 +161,15 @@ static func upgrade(id: String, level: int) -> Array[String]:
 	lines.append(", ".join(changes))
 	return lines
 
+static var built := {} # one of each, for copying. Making one from its parts takes as long as a whole frame
+
 static func model(id: String, level := 0, hands := true) -> Node3D:
+	var key := [id, level, hands]
+	if key not in built:
+		built[key] = assemble(id, level, hands)
+	return built[key].duplicate()
+
+static func assemble(id: String, level: int, hands: bool) -> Node3D:
 	var stats: Dictionary = make(id, level).stats
 	var glow := Color(stats.glow)
 	var root := Armory.model(id, glow, level, hands)

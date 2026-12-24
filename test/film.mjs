@@ -2,7 +2,9 @@
 //   node test/film.mjs scene.gd        writes reference/film.png, all shots on one page
 // scene.gd is the inside of a function that runs in a copy of arena.gd, unpaused, with no zombies coming. In it:
 //   await shot("name")                 takes a picture with everything frozen
-//   await measure("what", 4.0)         prints the frame rate and the slowest frame over 4 seconds
+//   await measure("what", 4.0)         prints the frame rate and more over 4 seconds. "late": how many frames took over 8.3 ms, too
+//                                      long for a 120 Hz screen. "step": how long the ones with a physics step take, half of them at 120
+// SIZE=1728x1080x2 node test/film.mjs scene.gd is a MacBook's screen. Always measure like that.
 //   var e = put("walker", 0.0, 4.0)    a zombie standing 0 m to the right and 4 m ahead of the player
 import {spawn, spawnSync} from 'node:child_process';
 import {cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
@@ -11,6 +13,7 @@ import {join, resolve} from 'node:path';
 
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const root = join(import.meta.dirname, '..'), work = mkdtempSync(join(tmpdir(), 'film-')), PORT = 7000 + process.pid % 900;
+const [wide, high, sharp] = (process.env.SIZE ?? '1280x720x1').split('x');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 for (const f of ['game', 'web', 'project.godot', 'export_presets.cfg', 'Dockerfile', 'build.sh']) cpSync(join(root, f), join(work, f), {recursive: true});
 rmSync(join(root, 'reference/film.png'), {force: true}); // or a failed run shows the last one
@@ -30,16 +33,24 @@ func shot(what: String) -> void:
 
 func measure(what: String, secs: float) -> void:
 	var t := 0.0
-	var frames := 0
-	var worst := 0.0
+	var all: Array[float] = []
+	var steps: Array[float] = []
+	var physics := 0.0
 	while t < secs:
 		var before := Time.get_ticks_usec()
+		var step := Engine.get_physics_frames()
 		await get_tree().process_frame
 		var d := (Time.get_ticks_usec() - before) / 1e6
 		t += d
-		frames += 1
-		worst = maxf(worst, d)
-	print("FILM %s: %d FPS, slowest frame %d ms, %d draw calls" % [what, frames / t, worst * 1000, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)])
+		all.append(d)
+		if Engine.get_physics_frames() != step:
+			steps.append(d)
+			physics += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)
+	all.sort()
+	steps.sort()
+	var middle: float = steps[steps.size() / 2] if steps else 0.0
+	print("FILM %s: %d FPS, %.1f%% late, step %.1f ms, 99%% under %.1f ms, slowest frame %d ms, %d draw calls, %d nodes, scripts and physics %.1f ms" % [what, all.size() / t, 100.0 * all.filter(func(d: float) -> bool: return d > 0.0083).size() / all.size(), middle * 1000,
+		all[int(all.size() * 0.99)] * 1000, all[-1] * 1000, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.OBJECT_NODE_COUNT), physics / maxi(steps.size(), 1) * 1000])
 
 func put(kind: String, right: float, ahead: float) -> Enemy:
 	spawn_enemy(kind)
@@ -71,7 +82,7 @@ async function run() {
 	const url = `http://localhost:${PORT}/gravescraper/?seed=1`, profile = join(work, 'profile');
 	while (!await fetch(url).then(r => r.ok, () => false)) await sleep(200);
 	children.push(spawn(CHROME, ['--headless=new', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--disable-frame-rate-limit',
-		'--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--window-size=1280,720', 'about:blank'], {stdio: 'ignore'}));
+		'--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', `--window-size=${wide},${high}`, `--force-device-scale-factor=${sharp}`, 'about:blank'], {stdio: 'ignore'}));
 	const file = join(profile, 'DevToolsActivePort');
 	while (!existsSync(file)) await sleep(100);
 	await sleep(300);
@@ -111,12 +122,12 @@ try {
 }
 children.forEach(c => c.kill());
 if (shots.length) {
-	const across = shots.length > 4 ? 3 : Math.min(2, shots.length), wide = Math.floor(1900 / across);
-	writeFileSync(join(work, 'page.html'), `<body style="margin:0;background:#000;color:#fff;font:14px sans-serif;display:grid;grid-template-columns:repeat(${across},${wide}px)">` +
-		shots.map(([n, d]) => `<div>${n}<br><img style="width:${wide}px" src="data:image/png;base64,${d}"></div>`).join(''));
+	const across = shots.length > 4 ? 3 : Math.min(2, shots.length), column = Math.floor(1900 / across);
+	writeFileSync(join(work, 'page.html'), `<body style="margin:0;background:#000;color:#fff;font:14px sans-serif;display:grid;grid-template-columns:repeat(${across},${column}px)">` +
+		shots.map(([n, d]) => `<div>${n}<br><img style="width:${column}px" src="data:image/png;base64,${d}"></div>`).join(''));
 	mkdirSync(join(root, 'reference'), {recursive: true});
 	writeFileSync(join(root, 'reference/.gdignore'), '');
-	spawnSync(CHROME, ['--headless=new', `--user-data-dir=${join(work, 'page')}`, `--window-size=1900,${Math.ceil(shots.length / across) * Math.ceil(wide * 0.5 + 22) + 90}`, `--screenshot=${join(root, 'reference/film.png')}`, 'file://' + join(work, 'page.html')]);
+	spawnSync(CHROME, ['--headless=new', `--user-data-dir=${join(work, 'page')}`, `--window-size=1900,${Math.ceil(shots.length / across) * Math.ceil(column * 0.5 + 22) + 90}`, `--screenshot=${join(root, 'reference/film.png')}`, 'file://' + join(work, 'page.html')]);
 	console.log(`${shots.length} shots in reference/film.png`);
 }
 await sleep(500);

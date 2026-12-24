@@ -726,9 +726,9 @@ func guns() -> void:
 		for m in wall.shown.find_children("*", "MeshInstance3D", true, false):
 			var part: AABB = wall.global_transform.affine_inverse() * m.global_transform * m.get_aabb()
 			span = span.merge(part) if span else part
-		if absf(span.get_center().x) > 0.01 or span.size.x > 1.6 or span.position.z < 0.26:
+		if absf(span.get_center().x) > 0.01 or span.size.x > 1.6 or span.position.z < 0.26 or span.end.z > 0.75 or span.size.y > 1.2:
 			crooked.append("%s %s" % [id, span])
-	check(crooked.is_empty(), "every gun hangs in the middle of its wall %s" % [crooked])
+	check(crooked.is_empty(), "every gun hangs in the middle of its wall, and flat against it %s" % [crooked])
 	wall.free()
 
 	# Every sound the code asks for exists.
