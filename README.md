@@ -6,6 +6,7 @@ A zombie shooter in the browser. Fight your way up an endless tower with no ceil
 
 - Every run is a new tower, generated from a seed. The death screen shows it; add `?seed=123456` to the address to replay or share one.
 - WASD to move, mouse to aim, left click to shoot, Space to jump, R to reload, Q to swap guns, E to buy, Esc to pause.
+- To try things out, press \` for a console (type `help`), or put commands in the address: `?cmd=god;give grav 2`.
 - You start with a pistol. Kills earn money for wall guns, perks, the mystery box and its wonder weapons, and two rounds of Pack-a-Punch.
 - Every fifth floor has a boss. Zombies get tougher as you climb, but some guns can throw them off the roof.
 - Headshots do extra damage and pay more. Red crosses heal you.

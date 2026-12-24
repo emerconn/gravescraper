@@ -38,6 +38,8 @@ var recoil := 0.0
 var swing := 0.0
 var safe := 0.0
 var bob := 0.0
+var god := false # console cheats
+var endless := false
 var camera := Camera3D.new()
 var gun := Node3D.new()
 var flash := OmniLight3D.new()
@@ -136,12 +138,12 @@ func fill(g: Dictionary) -> void:
 	g.reserve = g.stats.reserve
 
 # Goes in an empty slot, or replaces the gun in your hands.
-func take(id: String) -> void:
+func take(id: String, level := 0) -> void:
 	if guns.size() < SLOTS:
-		guns.append(Guns.make(id))
+		guns.append(Guns.make(id, level))
 		equip(guns.size() - 1)
 	else:
-		guns[slot] = Guns.make(id)
+		guns[slot] = Guns.make(id, level)
 		equip(slot)
 
 func upgrade() -> void:
@@ -231,7 +233,7 @@ func shoot(g: Dictionary) -> void:
 		return
 	recoil = 1.0
 	flash_time = 0.04
-	if not flinging:
+	if not flinging and not endless:
 		g.ammo -= 1
 	if s.has("heat"):
 		heat += s.heat
@@ -259,13 +261,21 @@ func trace(dir: Vector3, pierce: int) -> Dictionary:
 		if not hit:
 			return found
 		found.end = hit.position
-		if not hit.collider.has_method("hurt"):
+		skip.append(hit.rid)
+		if hit.collider.has_meta("zombie"): # part of a ragdoll
+			var e = hit.collider.get_meta("zombie")
+			hit.head = hit.collider == e.parts[1]
+			hit.collider = e
+			if found.hits.any(func(h: Dictionary) -> bool: return h.collider == e):
+				continue
+		elif hit.collider.has_method("hurt"):
+			hit.head = hit.collider.is_head(hit.position)
+		else:
 			found.wall = true
 			return found
 		found.hits.append(hit)
 		if found.hits.size() > pierce:
 			return found
-		skip.append(hit.rid)
 	return found
 
 func bullets(s: Dictionary) -> void:
@@ -278,7 +288,7 @@ func bullets(s: Dictionary) -> void:
 		var shot := trace(dir, s.get("pierce", 0))
 		for hit: Dictionary in shot.hits:
 			var e = hit.collider
-			var head: bool = e.is_head(hit.position)
+			var head: bool = hit.head
 			headshot = headshot or head
 			struck[e] = struck.get(e, 0) + 1
 			var was_alive: bool = e.health > 0
@@ -355,7 +365,8 @@ func beam(s: Dictionary) -> void:
 func grab(s: Dictionary) -> void:
 	var from := camera.global_position
 	var shot := trace(-camera.global_basis.z, 0)
-	var at: Vector3 = from + (shot.end - from).limit_length(22)
+	var reach := minf(from.distance_to(shot.end), 22)
+	var at := from - camera.global_basis.z * maxf(reach - 1.6, 1.5) # clear of the wall it hit
 	at.y = position.y + 2.2
 	caught = arena.near(at, s.radius)
 	for e in caught:
@@ -384,7 +395,7 @@ func swing_at(damage: int, reach: float) -> int:
 	return kills
 
 func hurt(damage: int, from: Vector3) -> void:
-	if arena.over or safe > 0:
+	if arena.over or god or safe > 0:
 		return
 	safe = HURT_DELAY
 	health = maxi(health - damage, 0)

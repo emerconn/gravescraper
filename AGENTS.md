@@ -29,6 +29,7 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 | `game/arena.gd` | Main script: builds floors and stairs, runs waves, pausing, effects. Root of `arena.tscn`. |
 | `game/floors.gd` | Generates each floor's map from tower seed + floor number. Themes and chunks live here. |
 | `game/enemy.gd` | Zombies. `KINDS` has health, speed and points. |
+| `game/console.gd` | Cheat console for testing: `` ` `` in the game, or `?cmd=god;give grav 2` in the address. |
 | `game/orb.gd` | Spitter acid. |
 | `game/player.gd` | Movement, health, perks, carrying and firing guns, key bindings. |
 | `game/guns.gd` | Table of every gun: numbers, specials, looks, sound, Pack-a-Punch changes. Add guns here. |
@@ -45,7 +46,7 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 - **Seeds:** in `floors.gd` use only the passed-in `rng`, never `randf()`, `pick_random()` or `shuffle()`.
 - **Collision layers:** `FENCE` is an invisible wall that keeps everyone on the tower but lets bullets through.
 - **One stuck zombie blocks the next floor forever.** That is why a zombie that hasn't seen the player for `LOST` seconds comes back out of a grave. Keep that.
-- **Zombie states** in `enemy.gd`: rising, frozen, held, pinned, thrown. A thrown zombie ignores `FENCE`, so it can leave the roof. Bosses can't be thrown, held or frozen.
+- **Zombie states** in `enemy.gd`: rising, frozen, held, pinned, thrown. Held, thrown and dead ones are ragdolls (`limp`): each body part is its own `RigidBody3D`, marked with a `zombie` meta, and `position` follows the torso. `stand` puts them back together. Physics is Jolt. A thrown zombie ignores `FENCE`, so it can leave the roof. Bosses can't be thrown, held or frozen.
 - **Money:** `earn` adds to both `cash` (spent) and `score` (kept). Clearing a floor also gives back half of each gun's spare ammo, because later floors may not sell that gun.
 - **Every fifth floor** (`BOSS_EVERY`) has a boss and Pack-a-Punch. Guns can be Pack-a-Punched twice (`MAX_LEVEL`).
 - **Difficulty** is in `start_wave` (count), `spawn_enemy` (mix), `KINDS` and `toughness` (stats) and `floors.gd` (graves, pickups). No person had tuned it as of December 2026.

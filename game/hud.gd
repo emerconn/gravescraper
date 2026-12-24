@@ -1,5 +1,6 @@
 extends CanvasLayer
 
+const Console := preload("res://game/console.gd")
 const Shop := preload("res://game/shop.gd")
 const SETTINGS := "user://settings.cfg"
 
@@ -14,6 +15,7 @@ var menu := label(34, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_CENTER)
 var prompt := label(28, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_BOTTOM)
 var power := label(26, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_BOTTOM)
 var boss := ProgressBar.new()
+var console := Console.new()
 var options := VBoxContainer.new()
 var sensitivity := HSlider.new() # multiplies the player's base sensitivity
 var red := ColorRect.new()
@@ -59,6 +61,8 @@ func _ready() -> void:
 	marker.modulate.a = 0
 	banner.modulate.a = 0
 	build_options()
+	add_child(console)
+	console.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE, Control.PRESET_MODE_MINSIZE, 24)
 
 func build_options() -> void:
 	var title := label(26, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_CENTER)
@@ -115,7 +119,7 @@ func refresh(arena: Node3D, paused: bool) -> void:
 	if arena.over:
 		menu.text = "YOU DIED\nFloor %d   Score %d   Best %d\n\nClick to play again\n\nThis was tower %d\nAdd ?seed=%d to the address to replay it" % [arena.wave, arena.score, arena.best, arena.tower_seed, arena.tower_seed]
 	else:
-		menu.text = "GRAVESCRAPER\nClick to play\n\nWASD move   Mouse aim   Left click shoot\nSpace jump   R reload   Q swap guns   E buy   Esc pause\n\nClear each floor to climb the tower\nKills earn money for guns, perks and Pack-a-Punch"
+		menu.text = "GRAVESCRAPER\nClick to play\n\nWASD move   Mouse aim   Left click shoot\nSpace jump   R reload   Q swap guns   E buy   Esc pause   ` console\n\nClear each floor to climb the tower\nKills earn money for guns, perks and Pack-a-Punch"
 
 func fade(c: CanvasItem, from: float, hold: float, time: float) -> void:
 	c.modulate.a = from

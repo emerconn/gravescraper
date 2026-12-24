@@ -36,19 +36,20 @@ async function run() {
 
 	const ws = new WebSocket(tab.webSocketDebuggerUrl);
 	await new Promise(r => ws.onopen = r);
-	const waiting = {}, errors = [];
+	const waiting = {}, errors = [], logs = [];
 	let id = 0;
 	ws.onmessage = m => {
 		const d = JSON.parse(m.data);
 		if (d.id) waiting[d.id](d.result);
 		else if (d.method === 'Runtime.exceptionThrown') errors.push(d.params.exceptionDetails.text);
+		else if (d.method === 'Runtime.consoleAPICalled' && d.params.type === 'log') logs.push(d.params.args.map(a => a.value).join(' ').trim());
 		else if (d.method === 'Runtime.consoleAPICalled' && d.params.type === 'error') errors.push(d.params.args.map(a => a.value).join(' '));
 	};
 	const cmd = (method, params = {}) => new Promise(r => {
 		waiting[++id] = r;
 		ws.send(JSON.stringify({id, method, params}));
 	});
-	const js = async expression => (await cmd('Runtime.evaluate', {expression, awaitPromise: true, returnByValue: true})).result.value;
+	const js = async expression => (await cmd('Runtime.evaluate', {expression, awaitPromise: true, returnByValue: true}))?.result?.value; // nothing if the page was just navigating
 	const mouse = async (type, x, y, down) => {
 		await cmd('Input.dispatchMouseEvent', {type, x, y, button: down === undefined ? 'none' : 'left', buttons: down ? 1 : 0, clickCount: 1});
 		await sleep(80); // let Godot see each step in its own frame
@@ -95,6 +96,18 @@ async function run() {
 	await mouse('mousePressed', 576, 200, true);
 	await mouse('mouseReleased', 576, 200, false);
 	await until('clicking elsewhere starts the game', locked);
+	// The console, typed into like a person would.
+	const press = async (key, code, text) => {
+		await cmd('Input.dispatchKeyEvent', {type: 'keyDown', key, code, text, windowsVirtualKeyCode: key.length === 1 ? key.toUpperCase().charCodeAt(0) : 13});
+		await sleep(60);
+		await cmd('Input.dispatchKeyEvent', {type: 'keyUp', key, code});
+		await sleep(60);
+	};
+	await press('`', 'Backquote', '`');
+	for (const c of 'echo hi') await press(c, c === ' ' ? 'Space' : 'Key' + c.toUpperCase(), c);
+	await press('Enter', 'Enter', '\r');
+	await until('the console takes typed commands', () => logs.includes('hi'));
+	await press('`', 'Backquote', '`');
 	if (process.env.SHOT) writeFileSync(process.env.SHOT, Buffer.from((await cmd('Page.captureScreenshot')).data, 'base64'));
 	if (errors.length) throw Error('browser errors:\n' + errors.join('\n'));
 }

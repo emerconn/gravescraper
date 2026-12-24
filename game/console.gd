@@ -1,0 +1,137 @@
+extends VBoxContainer
+# Cheats for testing. ` opens it. Also runs from the page address: ?cmd=god;give grav 2;money 50000
+
+const Guns := preload("res://game/guns.gd")
+const Shop := preload("res://game/shop.gd")
+const Enemy := preload("res://game/enemy.gd")
+const HELP := """god                 can't die (again to turn off)
+give <gun> [0-2]    replaces the gun in your hands; number is Pack-a-Punch level
+pap [0-2]           Pack-a-Punch the gun in your hands
+money [amount]      10000 if you don't say
+ammo                endless ammo (again to turn off)
+perk <name|all>
+drop <power-up>
+spawn <zombie> [how many]
+floor <number>      go straight to a floor
+kill                kills every zombie
+Names can be shortened: give grav"""
+
+var arena: Node3D
+var out := Label.new()
+var entry := LineEdit.new()
+var past: Array[String] = []
+
+func _ready() -> void:
+	visible = false
+	var back := StyleBoxFlat.new()
+	back.bg_color = Color(0, 0, 0, 0.8)
+	back.set_content_margin_all(12)
+	out.add_theme_stylebox_override("normal", back)
+	out.add_theme_font_size_override("font_size", 18)
+	out.text = "Type help for commands. ` closes this."
+	entry.add_theme_font_size_override("font_size", 22)
+	entry.keep_editing_on_text_submit = true
+	entry.text_submitted.connect(submit)
+	add_child(out)
+	add_child(entry)
+
+func toggle() -> void:
+	visible = not visible
+	if visible:
+		entry.clear()
+		entry.grab_focus()
+		entry.edit()
+	else:
+		entry.release_focus()
+
+func _input(event: InputEvent) -> void:
+	if visible and event is InputEventKey and event.pressed and event.keycode == KEY_UP and past:
+		entry.text = past[-1]
+		entry.caret_column = entry.text.length()
+		get_viewport().set_input_as_handled()
+
+func submit(line: String) -> void:
+	entry.clear()
+	if line.strip_edges():
+		past.append(line)
+		out.text = "> %s\n%s" % [line, run(line)]
+
+# Does what it says and returns what to show.
+func run(line: String) -> String:
+	var words := line.to_lower().split(" ", false)
+	if words.is_empty():
+		return ""
+	var p = arena.player
+	var arg := words[1] if words.size() > 1 else ""
+	var number := int(words[-1]) if words.size() > 1 and words[-1].is_valid_int() else -1
+	match words[0]:
+		"help":
+			return HELP
+		"echo": # the web test looks for this
+			print(arg)
+			return arg
+		"god":
+			p.god = not p.god
+			return "God mode " + ("on" if p.god else "off")
+		"ammo":
+			p.endless = not p.endless
+			p.fill(p.weapon())
+			return "Endless ammo " + ("on" if p.endless else "off")
+		"money":
+			arena.cash += number if number >= 0 else 10000
+			return "You have $%d" % arena.cash
+		"give":
+			var id := find(arg, Guns.ALL)
+			if not id:
+				return "Which gun? " + ", ".join(Guns.ALL.keys())
+			p.take(id, clampi(number, 0, Guns.MAX_LEVEL))
+			return "You have the " + p.weapon().stats.name
+		"pap":
+			p.guns[p.slot] = Guns.make(p.weapon().id, clampi(number, 0, Guns.MAX_LEVEL) if number >= 0 else mini(p.weapon().level + 1, Guns.MAX_LEVEL))
+			p.equip(p.slot)
+			return "You have the " + p.weapon().stats.name
+		"perk":
+			var wanted: Array = Shop.PERKS.keys() if arg == "all" else [find(arg, Shop.PERKS)]
+			if not wanted[0]:
+				return "Which perk? all, " + ", ".join(Shop.PERKS.keys())
+			for id: String in wanted:
+				if id not in p.perks:
+					p.add_perk(id)
+			return "Perks: " + ", ".join(p.perks)
+		"drop":
+			var id := find(arg, arena.DROPS)
+			if not id:
+				return "Which power-up? " + ", ".join(arena.DROPS.keys())
+			arena.add_drop(id, p.position)
+			return arena.DROPS[id].name
+		"spawn":
+			var id := find(arg, Enemy.KINDS)
+			if not id:
+				return "Which zombie? " + ", ".join(Enemy.KINDS.keys())
+			if arena.next:
+				return "Not while the stairs are open"
+			var count := clampi(number, 1, 50)
+			for i in count:
+				arena.spawn_enemy(id)
+			return "%d %s" % [count, id]
+		"floor":
+			if number < 1:
+				return "Which floor?"
+			arena.go_to_floor(number)
+			return "Floor %d" % number
+		"kill":
+			for e in get_tree().get_nodes_in_group("enemies"):
+				e.hurt(1000000)
+			return "Done"
+	return "No such command. Type help."
+
+# The first name that starts with, or else contains, what was typed.
+func find(typed: String, names: Dictionary) -> String:
+	if typed:
+		for id: String in names:
+			if id.begins_with(typed):
+				return id
+		for id: String in names:
+			if typed in id or typed in str(names[id].get("name", "")).to_lower():
+				return id
+	return ""

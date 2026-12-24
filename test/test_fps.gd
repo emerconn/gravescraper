@@ -203,13 +203,19 @@ func guns() -> void:
 			var by = dummy(a, near.position + Vector3(1.3, 0, 0.6))
 			aim(p, near.position + Vector3.UP * (1.45 if id == "revolver" else 1.0))
 			await frames(20)
-			for i in 12: # enough to freeze, nail and grab
+			if id == "gravity": # pull, fling, land
 				await click()
-			await frames(80)
+				await frames(40)
+				await click()
+				await frames(160)
+			else:
+				for i in 12: # enough to freeze and nail
+					await click()
+				await frames(80)
 			var dealt := 0
 			for e in [near, by]:
 				dealt += 100000 - (e.health if is_instance_valid(e) else 0)
-			var ok: bool = dealt > before or id == "gravity" and dealt == 200000 # both thrown off the roof
+			var ok: bool = dealt > before or dealt == 200000 # both thrown off the roof
 			if not ok:
 				print("  ", id, " level ", level, " dealt ", dealt, " after ", before)
 			check(ok, "%s does more damage than before (%d)" % [p.weapon().stats.name, dealt])
@@ -221,12 +227,46 @@ func guns() -> void:
 	var flier = dummy(a, Vector3(18, 0, 28))
 	await frames(2)
 	flier.launch(Vector3.BACK, 24)
-	await frames(150)
+	await frames(200)
 	check(not is_instance_valid(flier) and a.cash == cash + 150, "a zombie thrown off the roof dies and pays extra")
 	var stayer = dummy(a, Vector3(18, 0, 10))
 	stayer.launch(Vector3.BACK, 6)
-	await frames(100)
+	await frames(240)
 	check(is_instance_valid(stayer) and not stayer.thrown and absf(stayer.position.y) < 0.1, "a short throw lands it back on its feet")
+
+	# The gravity gun next to a wall: nobody goes through it, and nobody moves in step.
+	clear(a)
+	a.box(a.level, Vector3(18, 2, 22), Vector3(8, 4, 1), a.brick)
+	var crowd := []
+	for i in 8:
+		crowd.append(dummy(a, Vector3(15 + i % 4 * 2, 0, 17 + i / 4 * 2)))
+	await frames(3)
+	for e in crowd:
+		e.grab(Vector3(18, 2.2, 20.4))
+	var inside := 0
+	var spins := {}
+	for i in 230:
+		await physics_frame
+		for e in crowd:
+			for part in e.parts:
+				if absf(part.position.z - 22) < 0.45 and absf(part.position.x - 18) < 3.9 and part.position.y < 3.9 or part.position.y < -0.05:
+					inside += 1
+		if i == 100:
+			for e in crowd:
+				spins[e.parts[0].angular_velocity.snapped(Vector3.ONE * 0.1)] = true
+	check(inside == 0, "held zombies don't go through walls or the floor (%d)" % inside)
+	check(spins.size() == crowd.size(), "held zombies all spin differently")
+	for e in crowd:
+		e.launch(Vector3.BACK, 30) # straight into the wall
+	for i in 60:
+		await physics_frame
+		for e in crowd:
+			for part in e.parts:
+				if absf(part.position.z - 22) < 0.4 and absf(part.position.x - 18) < 3.9 and part.position.y < 3.8:
+					inside += 1
+	check(inside == 0, "thrown zombies don't go through walls (%d)" % inside)
+	await frames(200)
+	check(crowd.all(func(e): return is_instance_valid(e) == false or e.parts.is_empty()), "zombies that land get back up")
 
 	# Frozen zombies shatter
 	clear(a)
@@ -280,6 +320,35 @@ func guns() -> void:
 	p.safe = 0
 	p.hurt(1000, p.position)
 	check(not a.over and p.health > 0 and p.perks.is_empty(), "Second Wind saves you once")
+
+	# Console
+	var con = a.hud.console
+	con.run("give grav 2")
+	check(p.weapon().id == "gravity" and p.weapon().level == 2, "console gives a gun by part of its name")
+	con.run("give smg")
+	con.run("pap")
+	check(p.weapon().level == 1, "console Pack-a-Punches")
+	a.cash = 0
+	con.run("money 1234")
+	check(a.cash == 1234, "console gives money")
+	con.run("god")
+	p.safe = 0
+	p.hurt(1000, p.position)
+	check(p.health > 0 and not a.over, "console god mode")
+	con.run("god")
+	con.run("perk all")
+	check(p.perks.size() == 4, "console gives perks")
+	p.perks.clear()
+	clear(a)
+	con.run("floor 10")
+	await frames(30)
+	check(a.wave == 10 and p.position.y > a.floor_y(10) - 0.1 and p.is_on_floor(), "console goes to a floor")
+	con.run("spawn runner 3")
+	check(get_nodes_in_group("enemies").size() >= 3, "console spawns zombies")
+	con.run("kill")
+	check(con.run("nonsense").begins_with("No such"), "console explains itself")
+	con.run("floor 1")
+	await frames(5)
 
 	# Boss
 	clear(a)

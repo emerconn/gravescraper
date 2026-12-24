@@ -28,6 +28,7 @@ const SEAL_TIME := 1.8 # for the stairs to rise and close the hole behind you
 const HEAL := 35
 const BOSS_EVERY := 5 # floors. Pack-a-Punch comes with them.
 const CROWD := 24 # most zombies at once
+const BODIES := 12 # most dead ones lying around
 const DROP_CHANCE := 0.06
 const DROP_LIFE := 20.0
 const POWER_TIME := 20.0
@@ -42,6 +43,7 @@ const DROPS := {
 const WORLD := 1
 const PLAYER := 2
 const ENEMY := 4
+const BODY := 16 # ragdoll torsos, so they bump into each other
 const FENCE := 8 # invisible: keeps everyone on the tower but lets shots out
 
 static var best := 0
@@ -95,15 +97,21 @@ func _ready() -> void:
 	use_map(1)
 	game.add_child(player)
 	hud = Hud.new()
+	hud.console.arena = self
 	add_child(hud)
+	for line in from_address("cmd").split(";"):
+		if line:
+			print(hud.console.run(line))
 
 # From the page address (?seed=123456) if it has one, so towers can be shared as links.
 func pick_seed() -> int:
-	if OS.has_feature("web"):
-		var wanted := str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('seed') || ''", true))
-		if wanted.is_valid_int() and int(wanted) > 0:
-			return int(wanted)
-	return randi_range(1, 999999)
+	var wanted := from_address("seed")
+	return int(wanted) if wanted.is_valid_int() and int(wanted) > 0 else randi_range(1, 999999)
+
+func from_address(key: String) -> String:
+	if not OS.has_feature("web"):
+		return ""
+	return str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('%s') || ''" % key, true))
 
 # --- Level ---
 
@@ -410,6 +418,11 @@ func add_pickup(root: Node3D, at: Vector3) -> void:
 
 # --- Game loop ---
 
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_QUOTELEFT:
+		hud.console.toggle()
+		get_viewport().set_input_as_handled()
+
 # Unhandled, so clicks on the menu's slider don't start the game.
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
@@ -424,7 +437,9 @@ func _process(delta: float) -> void:
 	if Input.is_action_just_pressed("ui_cancel"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var paused := need_mouse and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED
-	get_tree().paused = paused
+	if paused and Input.is_action_just_pressed("ui_cancel"):
+		hud.console.hide()
+	get_tree().paused = paused or hud.console.visible
 	hud.refresh(self, paused)
 	if over:
 		over_time += delta
@@ -518,18 +533,39 @@ func seal_hole() -> void:
 	rise.tween_callback(get_tree().call_group.bind("over_hole", "show"))
 	play("rumble")
 
+# For the console.
+func go_to_floor(floor_number: int) -> void:
+	for e in get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("bodies"):
+		e.free()
+	alive = 0
+	level.free()
+	if next:
+		next.free()
+	next = null
+	level = build_floor(floor_number)
+	use_map(floor_number)
+	var stairs: Rect2i = stairs_of(floor_number).cells
+	player.position = cell_center(stairs.position.x, stairs.position.y - 1) + Vector3.UP * floor_y(floor_number)
+	player.velocity = Vector3.ZERO
+	wave = floor_number - 1
+	start_wave()
+
 func pick_grave() -> Vector3:
 	var far := spawns.filter(func(s: Vector3) -> bool: return s.distance_to(player.position) > 8)
 	return far.pick_random() + Vector3(randf_range(-0.4, 0.4), 0, randf_range(-0.4, 0.4))
 
-func spawn_enemy() -> void:
+func spawn_enemy(kind := "") -> void:
 	var e := Enemy.new()
 	e.arena = self
 	var roll := randf()
 	# Nastier mixes higher up, but always some walkers.
 	var spitters := minf(0.1 + wave * 0.03, 0.35) if wave > 2 else 0.0
 	var runners := minf(0.2 + wave * 0.03, 0.45) if wave > 1 else 0.0
-	if boss_due:
+	if kind:
+		e.kind = kind
+		if kind == "boss":
+			boss = e
+	elif boss_due:
 		e.kind = "boss"
 		boss_due = false
 		boss = e
@@ -550,6 +586,9 @@ func earn(points: int) -> void:
 
 func enemy_died(e: Enemy) -> void:
 	alive -= 1
+	var bodies := get_tree().get_nodes_in_group("bodies")
+	if bodies.size() > BODIES and bodies[0].parts:
+		bodies[0].rot_away()
 	earn(Enemy.KINDS[e.kind].points)
 	if e.position.y > e.ground - 1 and (e.kind == "boss" or randf() < DROP_CHANCE):
 		add_drop("ammo" if e.kind == "boss" else DROPS.keys().pick_random(), e.position)
@@ -618,7 +657,13 @@ func near(at: Vector3, reach: float) -> Array:
 # Only hurts zombies.
 func blast(at: Vector3, reach: float, damage: int, loud := true) -> void:
 	for e: Enemy in near(at + Vector3.DOWN * 0.9, reach):
+		e.kick = (e.position + Vector3.UP - at).normalized() * 9 + Vector3.UP * 4
 		e.hurt(damage)
+		e.kick = Vector3.ZERO
+	for e: Enemy in get_tree().get_nodes_in_group("bodies"):
+		for b in e.parts:
+			if b.position.distance_to(at) < reach:
+				b.apply_central_impulse(((b.position - at).normalized() * 5 + Vector3.UP * 3) * b.mass)
 	burst(at, Color("ff9a40"), 25)
 	if loud:
 		play("boom", at)
