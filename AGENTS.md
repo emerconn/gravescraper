@@ -37,6 +37,7 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 | `game/gore.gd` | Body parts as grids of blocks: carving holes, slicing along planes, dropping what comes loose, redrawing. |
 | `game/orb.gd` | Spitter acid. |
 | `game/player.gd` | Movement, health, perks, carrying and firing guns, key bindings. |
+| `game/armory.gd` | What guns look like: parts, moving groups, hands, and each gun's own reload as keyframes. |
 | `game/guns.gd` | Table of every gun: numbers, specials, looks, sound, Pack-a-Punch changes. Add guns here. |
 | `game/shop.gd` | Wall guns, perks, mystery box, Pack-a-Punch, and their prices. |
 | `test/film.mjs` | Stages a moment and photographs it on the real graphics chip. |
@@ -61,6 +62,7 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 - **Blades:** the scythe cuts along the way it moves on screen (`sweep`, `reap`). `slice` halves the dead with a real plane, and each half of a chest or hips is its own piece at the end of `pieces` (11 and up), with `on` telling limbs which half they hang from. The dead can be cut again. Those it doesn't kill get a `gash`.
 - **Crawlers** (`crawl`) prop themselves up and haul: the hand stays planted while the body lurches past it. Lying flat with waving arms looks like swimming. They should be a common sight: legs shot off, some that should have died lose their legs instead (`clings_on`), and some rise without them (`LEGLESS`).
 - **Movement** in `player.gd` runs on springs (`Spring`): `neck` and `body` move the head, `wrist` and `arms` the weapon, `kick` and `shove` are recoil (`KICK` per gun). To react to something, add to a spring's `speed`; never set the pose. `camera` only turns where the player points it; everything else moves `head`, which it sits on.
+- **Guns** are made of boxes in named groups (`armory.gd`). `pose` moves the groups through a reload, `work_parts` in `player.gd` moves them while firing, and `events` throw magazines away and jolt your hands. Every gun has its own reload and it should look like nothing else: coffin wood, girders, bone, gravestone. New guns need a `reload`, `grip` and `fore`.
 - **Aiming** (right click): `Guns.add_sight` puts iron sights on every gun, or an optic once Pack-a-Punched (`OPTICS`), and leaves the point to look through as `sight` on the model. `move_weapon` brings that point to the middle of the view. Reticles are drawn by the HUD, exactly where shots go. The gun is scaled to cancel the zoom.
 - **Money:** `earn` adds to both `cash` (spent) and `score` (kept). Clearing a floor also gives back half of each gun's spare ammo, because later floors may not sell that gun.
 - **Every fifth floor** (`BOSS_EVERY`) has a boss and Pack-a-Punch. Guns can be Pack-a-Punched twice (`MAX_LEVEL`).

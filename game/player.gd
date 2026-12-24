@@ -3,6 +3,7 @@ extends CharacterBody3D
 
 const Arena := preload("res://game/arena.gd")
 const Guns := preload("res://game/guns.gd")
+const Armory := preload("res://game/armory.gd")
 const Sfx := preload("res://game/sfx.gd")
 const SPEED := 7.5
 const ACCEL := 45.0
@@ -55,6 +56,9 @@ var cooldown := 0.0
 var reloading := 0.0
 var reload_time := 1.0
 var recoil := [0.0, 0.0] # right hand, left hand
+var posed := {} # events of this reload that have happened
+var spun := 0.0 # how far a minigun's barrels or a revolver's drum have turned
+var spinning := 0.0
 var hands: Array[Node3D] = [] # one gun, or two if it's a pair
 var hand := 0 # which one fires
 var swing := 0.0
@@ -62,6 +66,7 @@ var slash := 9.0 # seconds since the scythe's last slash
 var combo := -1
 var slash_from := Transform3D() # how it was held when that began
 var blade_was := Vector3.ZERO
+var swing_grip := 0.0 # the left hand slides up the handle in a slash
 var safe := 0.0
 var bob := 0.0
 var shake := 0.0 # 0-2, from explosions
@@ -253,23 +258,24 @@ func move_weapon(delta: float) -> void:
 		hands[i].position.z = recoil[i] * 0.05 / 0.65
 		hands[i].rotation.x = recoil[i] * 0.06
 	swing = move_toward(swing, 0, delta * 3)
-	var dip := sin(clampf(reloading / reload_time, 0, 1) * PI)
+	var t := 1 - reloading / reload_time if reloading > 0 else -1.0
+	var moved := work_parts(delta, t)
 	var arc := sin(swing * PI)
 	var out := pow(1 - clampf(drawn / DRAW, 0, 1), 2) # still coming up from the hip
 	var stride := Vector3(cos(bob) * 0.016, -absf(cos(bob)) * 0.014, sin(bob * 2) * 0.004) * pace + Vector3(0, sin(breath - 0.6) * 0.0035, 0)
 	var sway := Vector3(sin(bob * 2) * 0.012, cos(bob) * 0.02, cos(bob) * 0.03) * pace
-	var hip := Transform3D(Basis.from_euler(wrist.at + sway + kick.at + Vector3(-dip * 0.7 - out * 0.9, arc * 1.2 + out * 0.3, out * 0.4)),
-		GUN_POS + stride + arms.at + shove.at + Vector3(-arc * 0.25, -dip * 0.15 - out * 0.34, -arc * 0.15))
-	var t := smoothstep(0, 1, aim)
+	var hip := Transform3D(Basis.from_euler(wrist.at + sway + kick.at + Vector3(-out * 0.9, arc * 1.2 + out * 0.3, out * 0.4) + moved[1]),
+		GUN_POS + stride + arms.at + shove.at + Vector3(-arc * 0.25, -out * 0.34, -arc * 0.15) + moved[0])
+	var raised := smoothstep(0, 1, aim)
 	if optic(): # the sight goes where you look, with a little of all that movement left
 		var sight: Vector3 = hands[0].get_meta("sight") * 0.65
 		var up := Transform3D(Basis.from_euler((wrist.at * 0.3 + sway * 0.35 + kick.at * Vector3(0.35, 0.3, 0.6))),
 			(stride + arms.at) * 0.3 + shove.at * 0.7 - Vector3(0, 0, Guns.SIGHTS[optic()].eye))
 		up.origin -= up.basis * sight
-		hip = hip.interpolate_with(up, t)
-		hip.origin.y -= sin(t * PI) * 0.02
+		hip = hip.interpolate_with(up, raised)
+		hip.origin.y -= sin(raised * PI) * 0.02
 	else:
-		hip.origin += Vector3(-0.06 if hands.size() == 1 else 0.0, 0.035, 0.05) * t
+		hip.origin += Vector3(-0.06 if hands.size() == 1 else 0.0, 0.035, 0.05) * raised
 	# Zooming in would make the gun bigger too; this cancels that.
 	var small := Vector3(zoom(), zoom(), 1)
 	gun.transform = Transform3D(Basis.from_scale(small) * hip.basis.scaled_local(Vector3.ONE * 0.65), hip.origin * small)
@@ -279,6 +285,72 @@ func move_weapon(delta: float) -> void:
 		# It's long and heavy, so it lags more than a gun, and lifts off your shoulder when you fall.
 		var lag := Basis.from_euler((wrist.at + Vector3(-out * 0.8, 0, out * 0.7)) * Vector3(1.5, 1.4, 1.6))
 		gun.transform = Transform3D(lag, arms.at * 1.8 + Vector3(0, -out * 0.5, 0)) * gun.transform
+
+# Slides, drums, barrels and hammers, and the left hand. Returns how the reload moves the whole gun: [position, turn].
+func work_parts(delta: float, t: float) -> Array:
+	var id: String = weapon().id
+	var moved := [Vector3.ZERO, Vector3.ZERO]
+	var firing := held_for > 0 and reloading <= 0
+	spinning = move_toward(spinning, 1.0 if firing else 0.0, delta * (4.0 if firing else 0.9))
+	spun += delta * spinning * 30 if id == "minigun" else 0.0
+	for i in hands.size():
+		moved = Armory.pose(hands[i], id, t)
+		var back: float = recoil[i]
+		var part := func(n: String) -> Node3D: return hands[i].get_node_or_null(n)
+		if id == "sawed_off" and part.call("sights"): # the front one is on the barrels, which swing down
+			part.call("sights").visible = t < 0.09 or t > 0.86
+		if t < 0:
+			if part.call("slide"):
+				part.call("slide").position.z += back * 0.07 if weapon().ammo else 0.06 # stays open when empty
+			if part.call("bolt"):
+				part.call("bolt").position.z += back * 0.07
+			if part.call("hammer"):
+				part.call("hammer").rotation.x = -0.75 * (1 - back) if id != "pistol" else back * 0.8
+			if id == "minigun":
+				part.call("barrels").rotation.z = spun
+				part.call("belt").position.y += sin(spun * 2) * 0.006 * spinning
+			elif id == "revolver":
+				part.call("drum").rotation.z = (6 - weapon().ammo % 6 + 1 - smoothstep(0, 1, 1 - back)) * -PI / 3
+			elif id == "tesla":
+				part.call("orb").rotation.y = breath * 2 + back * 9
+				part.call("orb").scale = Vector3.ONE * (1 + sin(breath * 7) * 0.08 + back * 0.6)
+			elif id == "gravity":
+				part.call("core").rotation = Vector3(breath, breath * 1.7, 0)
+				var wide := (0.35 if caught else 0.0) + back * 0.3 + sin(breath * 1.3) * 0.02
+				part.call("prong0").rotation.y = wide
+				part.call("prong1").rotation.y = -wide
+				part.call("prong2").rotation.x = -wide
+			elif id == "freeze" and back > 0:
+				hands[i].position += Vector3(randfn(0, 0.0015), randfn(0, 0.0015), 0)
+		if id == "scythe":
+			part.call("left").position.z = -0.12 - swing_grip * 0.22
+	if t >= 0:
+		for e: Array in Armory.MODELS[id].get("events", []):
+			if t >= e[0] and e not in posed:
+				posed[e] = true
+				reload_event(e[1], id)
+	elif posed:
+		posed.clear()
+	return moved
+
+func reload_event(what: String, id: String) -> void:
+	match what:
+		"seat": # shoved home
+			kick.speed += Vector3(1.1, randf_range(-0.3, 0.3), randf_range(-0.6, 0.6))
+			shove.speed.y += 0.45
+			body.speed.y += 0.1
+		"rack":
+			kick.speed += Vector3(-0.8, 0.4, randf_range(0.4, 1.0))
+			shove.speed.z += 0.5
+			body.speed.y -= 0.12
+		"drop", "shells":
+			kick.speed += Vector3(0.4, 0, -0.7)
+			for i in hands.size():
+				for n: String in ["mag", "drum"]:
+					var old: Node3D = hands[i].get_node_or_null(n)
+					if old and old.get_child_count() and not (id == "revolver" and n == "drum"):
+						var fly := -basis.z * 0.5 + (basis.z * 1.8 + Vector3.UP * 2.2 if what == "shells" and id == "sawed_off" else Vector3.DOWN * 0.4) + basis.x * randf_range(-0.9, -0.2)
+						arena.toss(old.get_child(0), fly + velocity * 0.6)
 
 func jump_back(id: String) -> void:
 	var k: float = KICK.get(id, 0.5)
@@ -312,6 +384,7 @@ func hold_scythe(delta: float) -> void:
 		pose = poses[i].interpolate_with(poses[i + 1], t)
 	gun.transform = Transform3D(pose.basis.scaled(Vector3.ONE * 0.65), pose.origin)
 	var blade := gun.global_transform * Vector3(-0.5, 0, -0.95)
+	swing_grip = lerpf(swing_grip, 1.0 if slash < SLASH_TIMES[2] else 0.0, 0.25)
 	if slash > SLASH_TIMES[0] and slash < SLASH_TIMES[2] + 0.02: # a streak behind the blade
 		arena.tracer(blade_was, blade, Color(weapon().stats.glow), 0.03, 0.12, null, 0.02)
 	blade_was = blade
@@ -366,11 +439,17 @@ func draw_gun() -> void:
 			old.queue_free()
 	var g := weapon()
 	hands.clear()
+	posed.clear()
 	hand = 0
 	for i in 2 if g.stats.has("dual") else 1:
 		hands.append(Guns.model(g.id, g.level))
 		hands[i].position.x = -2 * i * GUN_POS.x / 0.65
 		gun.add_child(hands[i])
+		if i: # the left one is held in the left hand
+			for n: String in ["left", "right"]:
+				hands[i].get_node(n).scale.x = -1
+		if g.stats.has("dual"):
+			hands[i].get_node("left").hide()
 	flash_mesh.position = Vector3(0, 0.02, g.stats.muzzle)
 	flash.light_color = Color(g.stats.glow).lerp(Color("ffc060"), 0.5)
 

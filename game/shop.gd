@@ -54,10 +54,10 @@ func show_gun(id: String) -> void:
 	shown = null
 	if id == "":
 		return
-	shown = Guns.model(id)
+	shown = Guns.model(id, 0, false)
 	var size := AABB()
 	for m: MeshInstance3D in shown.find_children("*", "MeshInstance3D", true, false):
-		var at: AABB = m.transform * m.get_aabb()
+		var at: AABB = m.get_parent().transform * m.get_aabb()
 		size = size.merge(at) if size else at
 	var big := minf(1.8, 1.5 / size.size.z) # fits between the lights
 	shown.basis = Basis(Vector3.UP, PI / 2).scaled(Vector3.ONE * big)

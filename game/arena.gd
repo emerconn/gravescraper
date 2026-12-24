@@ -1022,6 +1022,33 @@ func listen(delta: float) -> void:
 		heart.pitch_scale = 0.9 + hurt * 0.3
 		heart.play()
 
+# Something thrown away in a reload: it falls, clatters and lies there for a while.
+func toss(what: MeshInstance3D, speed: Vector3) -> void:
+	var b := RigidBody3D.new()
+	b.collision_layer = 0
+	b.collision_mask = WORLD
+	b.continuous_cd = true
+	var box: AABB = what.get_aabb()
+	var from := what.global_transform
+	var size := from.basis.get_scale()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = (box.size * size).max(Vector3.ONE * 0.03)
+	b.add_child(shape)
+	var m := MeshInstance3D.new()
+	m.mesh = what.mesh
+	m.scale = size
+	m.position = -box.get_center() * size
+	b.add_child(m)
+	b.transform = Transform3D(from.basis.orthonormalized(), from * box.get_center())
+	b.linear_velocity = speed
+	b.angular_velocity = Vector3(randf_range(-7, 7), randf_range(-7, 7), randf_range(-7, 7))
+	b.add_to_group("gibs")
+	game.add_child(b)
+	var life := b.create_tween()
+	life.tween_callback(func() -> void: play("casing", b.position, 0.55, 8)).set_delay(0.42)
+	life.tween_callback(b.queue_free).set_delay(GIB_TIME)
+
 # A loose lump of zombie, made from some of a piece's blocks (null for the whole piece), with other pieces still hanging from it.
 func add_gib(piece: Dictionary, cells: Variant, speed: Vector3, with := []) -> void:
 	var old := get_tree().get_nodes_in_group("gibs")

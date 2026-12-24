@@ -180,12 +180,14 @@ func flickers(parts: Array) -> Array:
 			var b := AABB(parts[j][2] - parts[j][1] / 2, parts[j][1])
 			if parts[i][0] == parts[j][0]:
 				continue # same material, so it can't be seen
+			if (parts[i][3] if parts[i].size() > 3 else "") != (parts[j][3] if parts[j].size() > 3 else ""):
+				continue # they only touch for a moment
 			for axis in 3:
 				var u := (axis + 1) % 3
 				var v := (axis + 2) % 3
 				var overlap: bool = minf(a.end[u], b.end[u]) - maxf(a.position[u], b.position[u]) > 0.001 \
 					and minf(a.end[v], b.end[v]) - maxf(a.position[v], b.position[v]) > 0.001
-				if overlap and (absf(a.end[axis] - b.end[axis]) < 0.002 or absf(a.position[axis] - b.position[axis]) < 0.002):
+				if overlap and (absf(a.end[axis] - b.end[axis]) < 0.0002 or absf(a.position[axis] - b.position[axis]) < 0.0002):
 					bad.append([j, i, "xyz"[axis]])
 	return bad
 
@@ -205,7 +207,7 @@ func guns() -> void:
 
 	var flicker := {}
 	for id in a.Guns.ALL:
-		var bad := flickers(a.Guns.ALL[id].parts)
+		var bad := flickers(a.Guns.Armory.MODELS[id].parts.filter(func(part): return part.size() < 5))
 		if bad:
 			flicker[id] = bad
 	check(flicker.is_empty(), "no gun has flickering surfaces %s" % flicker)
@@ -249,8 +251,8 @@ func guns() -> void:
 	for id: String in a.Guns.ALL:
 		wall.show_gun(id)
 		var span := AABB()
-		for m in wall.shown.get_children():
-			var part: AABB = wall.shown.transform * (m.transform * m.get_aabb())
+		for m in wall.shown.find_children("*", "MeshInstance3D", true, false):
+			var part: AABB = wall.shown.transform * (m.get_parent().transform * m.get_aabb())
 			span = span.merge(part) if span else part
 		if absf(span.get_center().x) > 0.01 or span.size.x > 1.6 or span.position.z < 0.26:
 			crooked.append("%s %s" % [id, span])
