@@ -1,5 +1,6 @@
 extends CharacterBody3D
 # Zombies. Walkers and runners come for you; spitters keep their distance and spit slow acid you can dodge.
+# Anyone who crawls only crawls: no spitting.
 # Grabbed, thrown and dead ones go limp: their body parts become a ragdoll until they get back up.
 # Shots take chunks out of them (gore.gd). Losing a leg makes them crawl.
 # Bosses are big, charge at you, and shrug off anything that would throw or freeze them.
@@ -274,7 +275,7 @@ func _physics_process(delta: float) -> void:
 		return
 
 	var dir := Vector3.ZERO
-	var holding := kind == "spitter" and sees and dist < SHOOT_RANGE
+	var holding := kind == "spitter" and not crawling and sees and dist < SHOOT_RANGE
 	if arena.over:
 		pass
 	elif holding:
@@ -319,7 +320,7 @@ func _physics_process(delta: float) -> void:
 		if attack <= 0:
 			attack = randf_range(1.4, 2.2)
 			spit()
-	elif kind != "spitter" and sees and dist < MELEE_RANGE * size and absf(to.y) < 2 and attack <= 0:
+	elif (kind != "spitter" or crawling) and sees and dist < MELEE_RANGE * size and absf(to.y) < 2 and attack <= 0:
 		attack = 0.8
 		claw = 1.0
 		arena.play("snarl", position)
