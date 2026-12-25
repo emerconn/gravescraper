@@ -1342,9 +1342,9 @@ func _physics_process(delta: float) -> void:
 			p.queue_free()
 			player.health = mini(player.health + HEAL, player.max_health)
 			play("heal")
-	if wave and player.position.y < floor_y(wave) - FLOOR_H * 2 and not player.dragged: # nobody should ever get there, but it would never end
+	if player.position.y < level.position.y - FLOOR_H * 2 and not player.dragged: # nobody should ever get there, but it would never end
 		var who: Node3D = player.suit if player.suit else player
-		who.position = by_stairs(0, 1.5) + Vector3.UP * (floor_y(wave) + 0.05)
+		who.position = by_stairs(0, 1.5) + Vector3.UP * (level.position.y + 0.05)
 		who.velocity = Vector3.ZERO
 		play("strain")
 	stain()
