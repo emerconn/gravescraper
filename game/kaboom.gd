@@ -47,7 +47,6 @@ uniform float street;
 uniform float high;
 uniform float clock;
 varying vec3 at;
-varying vec2 on;
 varying vec2 out_of;
 """ + NOISE + """
 void vertex() {
@@ -55,7 +54,6 @@ void vertex() {
 	vec2 to = normalize(middle - zero);
 	vec2 way = vec2(to.x * cos(a) - to.y * sin(a), to.x * sin(a) + to.y * cos(a));
 	at = vec3(zero.x + way.x * r, street + (VERTEX.y + 0.5) * high, zero.y + way.y * r);
-	on = vec2(a * 640.0, at.y);
 	out_of = way;
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(at, 1.0);
 }
@@ -65,7 +63,7 @@ void fragment() {
 	vec4 p = INV_PROJECTION_MATRIX * vec4(vec3(SCREEN_UV, texture(depth, SCREEN_UV).x) * 2.0 - 1.0, 1.0);
 	float behind = length(p.xyz / p.w) - far; // how far beyond it is what you see through it
 	float wide = clamp(far / 26.0, 0.25, 4.0);
-	vec2 q = on / wide;
+	vec2 q = vec2(dot(to.xz, vec2(-out_of.y, out_of.x)), to.y) / wide + 90.0; // from where you are, or it would draw rings
 	vec2 ripple = vec2(noise(q * 0.9 + vec2(clock * 3.0, 0.0)), noise(q * 0.9 + vec2(9.0, -clock * 4.0))) - 0.5;
 	ripple += (vec2(noise(q * 2.7 + vec2(3.0, clock * 5.0)), noise(q * 2.7 + vec2(0.0, 40.0 + clock * 5.0))) - 0.5) * 0.4;
 	float much = smoothstep(330.0, 90.0, far) * smoothstep(1.0, 0.75, (at.y - street) / high);
