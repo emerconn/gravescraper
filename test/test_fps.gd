@@ -1,5 +1,5 @@
 extends SceneTree
-# "rules" checks the rules, "guns" guns, shops, bosses and zombies, "mech" the iron coffin, "fits" what the gunsmith puts on them, "fliers" crows, floaters and gargoyles, "bow" its chain, "kaboom" what it does to everyone,
+# "rules" checks the rules, "high" floor 102, "guns" guns, shops, bosses and zombies, "mech" the iron coffin, "fits" what the gunsmith puts on them, "fliers" crows, floaters and gargoyles, "bow" its chain, "kaboom" what it does to everyone,
 # "floors" generated floors, and "bot" has a bot fight through three of them. ./test.sh runs them all at once, so give anything long a suite of its own:
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_fps.gd -- rules
 
@@ -10,6 +10,7 @@ func _initialize() -> void:
 		["rules"]:
 			await rules()
 			await edges()
+		["high"]: await high_up()
 		["bot"]: await bot()
 		["guns"]: await guns()
 		["floors"]: await floors()
@@ -37,7 +38,7 @@ func _initialize() -> void:
 			await kaboom(a, a.player)
 			a.free()
 			await thrown_down()
-		_: check(false, "pass rules, guns, bot, floors, fliers, bow, fits, mech or kaboom after --")
+		_: check(false, "pass rules, high, guns, bot, floors, fliers, bow, fits, mech or kaboom after --")
 	await finish()
 
 func finish() -> void:
@@ -1218,7 +1219,40 @@ func weight(a, p) -> void:
 		late.append([snappedf(far, 0.01), snappedf(past, 0.01), rest])
 		check(p.camera.rotation == looked and is_equal_approx(wrapf(p.rotation.y + 1.2, -PI, PI), 0), "you look where you point it, whatever the gun does")
 	check(slow[0] > 25 and slow[1] > slow[0] * 1.5, "it takes a moment to get going and to stop, and longer with a minigun (%s steps)" % [slow])
-	check(late[0][0] > 0.15 and late[0][1] < -0.03 and late[1][0] > late[0][0] * 1.3 and late[1][2] > late[0][2] * 1.3, "the gun trails a turn, swings past and settles: %s with a pistol, %s with a minigun" % late)
+	check(late[0][0] > 0.09 and late[0][1] < -0.02 and late[1][0] > late[0][0] * 1.3 and late[1][2] > late[0][2] * 1.3, "the gun trails a turn, swings past and settles: %s with a pistol, %s with a minigun" % late)
+	# From the hip shots go where the barrel points, with every gun and in the middle of a turn, and the crosshair is there too.
+	var off_barrel := []
+	var strays := 0.0
+	var turn := func(by: float) -> void:
+		var e := InputEventMouseMotion.new()
+		e.screen_relative = Vector2(by / p.SENSITIVITY / a.hud.sensitivity.value, 0)
+		p._unhandled_input(e)
+	a.playing = true
+	for id: String in a.Guns.ALL:
+		if a.Guns.ALL[id].get("mode", "") == "swing":
+			continue
+		await fresh.call(id)
+		for i in 14:
+			turn.call(0.08)
+			await physics_frame
+			p.camera.force_update_transform()
+			var barrel: Vector3 = -p.gun.global_basis.z.normalized()
+			strays = maxf(strays, barrel.angle_to(-p.camera.global_basis.z))
+			if barrel.angle_to(p.aim_way()) > 0.03:
+				off_barrel.append([id, i, snappedf(barrel.angle_to(p.aim_way()), 0.01)])
+	check(off_barrel.is_empty() and strays > 0.12, "from the hip every gun shoots where its barrel points, up to %.2f away from where you look %s" % [strays, off_barrel.slice(0, 4)])
+	# Your view has weight too: it comes after the mouse, goes past it, and ends where you pointed it.
+	await fresh.call("pistol")
+	var behind := 0.0
+	var beyond := 0.0
+	for i in 80:
+		if i < 6:
+			turn.call(0.15)
+		await process_frame
+		behind = maxf(behind, p.carry.at.y)
+		beyond = minf(beyond, p.carry.at.y)
+	check(behind > 0.03 and beyond < -0.005 and p.carry.at.length() < 0.003, "your view swings a little past where you turn, and back (%.3f, %.3f, %.4f)" % [behind, beyond, p.carry.at.length()])
+	a.playing = false
 	# Standing still, your feet follow when you've turned far enough, but not when you only aim.
 	await fresh.call("pistol")
 	var stood: float = p.bob
@@ -5233,6 +5267,67 @@ func edges() -> void:
 					elif l.on == "wall" and a.ray(l.spot.origin, l.spot.origin + out * 0.4, a.WORLD).is_empty():
 						on_air.append([n, k, "wall"])
 	check(held[0] > 100 and on_air.is_empty(), "your free hand never holds on to thin air at an edge (%s held, %d in the air %s)" % [held, on_air.size(), on_air.slice(0, 4)])
+	a.free()
+
+# However high up, everybody can be killed with an ordinary gun, and the console's "clear" leaves nobody.
+func high_up() -> void:
+	var a: Node3D = await new_game(true)
+	var p = a.player
+	a.timer = INF
+	a.wave = 102
+	p.god = true
+	p.endless = true
+	var hard := {}
+	for kind: String in a.Enemy.KINDS.keys() + ["leech", "crow"]:
+		if kind in a.Enemy.BOSSES:
+			continue
+		for legless: bool in [false, true]:
+			if legless and kind in ["leech", "crow", "floater"]:
+				continue
+			clear(a)
+			a.alive = 100
+			p.guns.assign([a.Guns.make("rifle", 1)])
+			p.equip(0)
+			p.position = Vector3(18, 0, 26)
+			await frames(30)
+			var e = a.make_enemy(kind)
+			e.position = Vector3(18, 0, 20)
+			a.game.add_child(e)
+			if kind == "leech": # nothing can hit it before it's out
+				await frames(60)
+			e.rising = 0
+			e.position = Vector3(18, 0, 20)
+			e.speed = 0
+			if kind == "gargoyle":
+				e.be("ground")
+				e.stay = 99
+			if legless:
+				for i: int in [2, 4]:
+					e.sever(i, Vector3.UP)
+					e.lose(i)
+			var n := 0
+			Input.action_press("shoot")
+			while is_instance_valid(e) and e.health > 0 and n < 60 * 40:
+				if n % 10 == 0:
+					Input.action_release("shoot") if n % 20 else Input.action_press("shoot")
+				var at: Vector3 = e.hull.global_position if kind in ["leech", "crow"] else e.pieces[1].mesh.global_position
+				p.position = Vector3(at.x, 0, at.z + 5)
+				aim(p, at)
+				await physics_frame
+				n += 1
+			Input.action_release("shoot")
+			if n > 60 * 25:
+				hard[kind + (" without legs" if legless else "")] = n / 60
+	check(hard.is_empty(), "nobody on floor 102 is too hard to kill %s" % [hard])
+	clear(a)
+	a.alive = 0
+	for kind: String in ["walker", "host", "gargoyle", "brute", "necromancer", "floater", "crow", "hurler"]:
+		a.spawn_enemy(kind)
+	await frames(60 * 4)
+	a.hud.console.run("clear")
+	await frames(3)
+	var left := get_nodes_in_group("enemies").filter(func(e) -> bool: return e.health > 0)
+	check(left.is_empty() and a.next != null and a.alive == 0, "\"clear\" leaves nobody up there (%s, %d alive)" % [left.map(func(e) -> String: return e.kind), a.alive])
 	a.free()
 
 func crows_among_walls() -> void:
