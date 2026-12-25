@@ -44,6 +44,7 @@ const SMALL := 8
 const FRENZY := 16
 const RAGE := 32
 const RISING := 64
+const KABOOM := 64 # and how it died: in the wave
 
 var arena: Node3D
 var net: Net
@@ -235,9 +236,9 @@ func step(delta: float) -> void:
 	for f: Array in fallen:
 		var e: Enemy = f[1] if is_instance_valid(f[1]) else null
 		if e:
-			net.tell("died", [f[0], gone_of(e), int(e.burst) | int(e.shattered) << 1 | int(e.kind == "floater" and e.leaking) << 4 | int(e.kind == "leech" and e.in_hand) << 5, e.kick])
+			net.tell("died", [f[0], gone_of(e), int(e.burst) | int(e.shattered) << 1 | int(e.kind == "floater" and e.leaking) << 4 | int(e.kind == "leech" and e.in_hand) << 5 | KABOOM * int(arena.city.kaboom.sweeping()), e.kick])
 		else:
-			net.tell("died", [f[0], 0, f[2], f[3]])
+			net.tell("died", [f[0], 0, f[2] | KABOOM * int(arena.city.kaboom.sweeping()), f[3]])
 	fallen.clear()
 	for tag: int in roll.keys():
 		if not is_instance_valid(roll[tag]): # one that isn't there would keep the next floor away forever
@@ -943,7 +944,7 @@ func bury(tag: int, gone: int, how: int, kick: Vector3) -> void:
 		return
 	roll.erase(tag)
 	arena.alive = roll.size()
-	if arena.city.kaboom.sweeping(): # that one pays all of you, whoever's wave was first
+	if how & KABOOM: # that one pays all of you, whoever's wave was first
 		arena.earn(e.points)
 	arena.quiet = true
 	if not mine(e):

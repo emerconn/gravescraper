@@ -175,9 +175,9 @@ func paint_fore(c: Vector3i, d: Vector3i, out: int, side: int) -> Variant:
 # --- Where your feet go ---
 
 func step(delta: float) -> void:
-	if hips.visible == me.down: # flat on your back, your boots would be in front of your gun
+	if hips.visible == me.fall.legs_away(): # flat on your back, your boots would be in front of your gun
 		for n: Node3D in [hips] + legs[0] + legs[1]:
-			n.visible = not me.down
+			n.visible = not me.fall.legs_away()
 	touch(delta)
 	var here := me.position
 	var flat := Vector3(me.velocity.x, 0, me.velocity.z)
@@ -268,7 +268,7 @@ func floor_at(at: Vector3, here: Vector3) -> Vector3:
 # A gun you can hold in one hand leaves the other free, unless it has something to do.
 func hand_free() -> bool:
 	return me.hands.size() == 1 and me.weapon().id in LIGHT and me.gun.visible and me.reloading <= 0 and me.blow > me.BLOW_TIME and me.aim <= 0 and me.dash < 0.2 \
-		and not me.hands_full() and me.drawn > me.DRAW and not me.arena.over and me.in_air < 0.3 and me.head.position.y > 1.2
+		and not me.hands_full() and not me.fall.hand and me.drawn > me.DRAW and not me.arena.over and me.in_air < 0.3 and me.head.position.y > 1.2
 
 func touch(delta: float) -> void:
 	quiet = 0.0 if me.held_for > 0 or me.flash_time > 0 else quiet + delta
@@ -449,6 +449,8 @@ func contact() -> Transform3D:
 func hand_of(side: int) -> Node3D:
 	if me.grabbing:
 		return me.grabbing[side]
+	if me.fall.hand and side == int(me.fall.side() < 0):
+		return me.fall.hand
 	if side and palm.visible:
 		return palm
 	if not me.gun.visible:
@@ -562,6 +564,7 @@ func show_shade(middle: Vector3) -> void:
 func show_at(base: Vector3, t: float) -> void:
 	show()
 	show_hand(t)
+	me.fall.show_hand(t)
 	keep_hold()
 	show_arms()
 	var turn := Basis(Vector3.UP, lerp_angle(facing_was, facing, t))

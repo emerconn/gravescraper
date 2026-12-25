@@ -1665,6 +1665,7 @@ func hurt(damage: int, from: Vector3) -> void:
 # A friend helped you, or the fight is over.
 func get_up(with: int) -> void:
 	down = false
+	fall.helped_up()
 	health = mini(with, max_health)
 	safe = maxf(safe, 2)
 

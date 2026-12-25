@@ -491,6 +491,7 @@ func apply() -> void:
 	wash.visible = kaboom.since > 3.0 and kaboom.since < kaboom.ARRIVES + kaboom.CROSSES + 0.7
 	var dazed: float = arena.player.fall.daze
 	daze.visible = dazed > 0.01 or arena.player.fall.lids < 1
+	daze.material_override.set_shader_parameter("twice", arena.player.fall.twice)
 	daze.material_override.set_shader_parameter("lids", arena.player.fall.lids)
 	daze.material_override.set_shader_parameter("much", dazed)
 	daze.material_override.set_shader_parameter("clock", kaboom.clock)

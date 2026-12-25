@@ -84,10 +84,11 @@ uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_linear;
 uniform float much = 0.0;
 uniform float clock = 0.0;
 uniform float lids = 1.0; // how far your eyes are open
+uniform float twice = 0.0; // how far apart they see things
 void vertex() { POSITION = vec4(VERTEX.xy * 2.0, 1.0, 1.0); }
 void fragment() {
 	vec2 wide = vec2(VIEWPORT_SIZE.y / VIEWPORT_SIZE.x, 1.0) * much;
-	vec2 swim = vec2(sin(clock * 2.3), cos(clock * 1.9)) * 0.022 * wide;
+	vec2 swim = vec2(sin(clock * 2.3), cos(clock * 1.9)) * 0.022 * wide + vec2(0.021 * cos(clock * 0.9), 0.006 * sin(clock * 1.3)) * twice;
 	vec3 sum = vec3(0.0);
 	for (int i = 0; i < 8; i++) {
 		float a = float(i) * 0.785;

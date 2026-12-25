@@ -1,9 +1,12 @@
 extends RefCounted
 # What the wave of a KABOOM does to you. In the lee of a wall you stay on your feet, an arm before your face. Behind something
-# low it brings you to your knees. In the open it throws you on your back, and you've just been hit by a nuke: everything goes
-# black, you lie there, try to get up and sink back, reach for your gun, roll onto your side, get to your knees, stop to breathe,
-# and only then stand, swaying. It costs you nothing: nobody can hurt you or comes near until you stand, and it never throws you
-# into anything. All of this is laid over how you stand and move anyway (player.gd), and you can look around the whole time.
+# low it brings you to your knees. In the open it throws you on your back, and you've just been hit by a nuke: black, for a long
+# time, while you feel things come down around you. Then you see double, your heart pounds and the roof shakes under you. You try to
+# get up and your arm gives way. You reach for your gun, roll onto your side, hang there on all fours, coughing and dripping, get
+# one knee up, stop to breathe, and only then stand, and nearly go over again. It costs you nothing: nobody can hurt you or comes
+# near until you stand, and it never throws you into anything. All of this is laid over how you stand and move anyway (player.gd),
+# and you can look around the whole time.
+# Your free hand is one of your real ones, on an arm with an elbow (limbs.gd): against the light, and later on the floor.
 
 const Arena := preload("res://game/arena.gd")
 const Armory := preload("res://game/armory.gd")
@@ -11,41 +14,47 @@ const Armory := preload("res://game/armory.gd")
 const TIMES := {
 	stand = {free = 0.0, armed = 0.0, over = 1.6},
 	stagger = {free = 2.3, armed = 1.3, over = 3.1},
-	down = {free = 6.3, armed = 3.7, over = 7.0},
+	down = {free = 9.8, armed = 4.95, over = 10.5},
 }
-const LANDS := 0.55 # on your back
-const LOOKS := [1.7, 2.7] # you look at your hand from, to
-const SINKS := 3.2 # back down, after the first try
-const HAND := 4.1 # your hand finds the floor
-const LIES := 3.75 # if nobody has helped you up yet, this is as far as you get: on your back, with your gun up
-const KNEE := 5.7
+const LANDS := 0.62 # on your back
+const TRIES := 3.55 # your hand finds the floor, and you push
+const SINKS := 4.45 # it gives way, and down you go again
+const LIES := 5.0 # if you have no health left and nobody has helped you up yet, this is as far as you get: on your back, with your gun up
+const HAND := 5.45 # your hand finds the floor again
+const FOURS := [6.2, 8.2] # on hand and knees, from, to
+const COUGHS := [6.35, 6.75, 7.45] # and it shakes you
+const KNEE := 8.4
+const CATCHES := 9.72 # you nearly go over
+const SHOCKS := [3.05, 5.75, 7.95] # the roof moves under you
+const RAINS := [1.0, 1.45, 1.9, 2.5, 3.3, 4.2, 5.2, 6.6] # what was thrown up comes down
 const CARE := 0.9 # you're still safe this long after you stand
-const FAR := 2.9 # metres it throws you at most
-const DAZZLES := [0.14, 2.3] # seconds from the flash: your hand goes up to keep the light out of your eyes, and comes halfway down
-const RAISES := 1.15 # seconds before it hits, it goes up again
-const LIMPS := 6.0 # seconds you're unsteady after that
+const FAR := 4.0 # metres it throws you at most
+const SHIELDS := {from = 0.8, takes = 1.3} # seconds from the flash until your hand begins to come up, slowly, and how long it takes
+const LIMPS := {stand = 4.0, stagger = 6.0, down = 12.0} # seconds you're unsteady after that
+const QUICKER := {hurt = 1.45, helped = 1.9} # how much faster it goes when it wasn't a nuke that got you down, but them, and when a friend pulls you up
 # Where your eyes go: [when, tilted, moved]. Up is positive, and the roll is to the side you're thrown.
 const VIEW := {
 	stand = [[0, Vector3.ZERO, Vector3.ZERO], [0.1, Vector3(-0.16, 0, 0.07), Vector3(0, -0.26, 0.14)], [0.7, Vector3(-0.1, 0, 0.04), Vector3(0, -0.2, 0.08)], [1.6, Vector3.ZERO, Vector3.ZERO]],
 	stagger = [[0, Vector3.ZERO, Vector3.ZERO], [0.12, Vector3(0.3, 0, 0.08), Vector3(0, -0.1, 0.15)], [0.34, Vector3(-0.2, 0, 0.18), Vector3(0, -0.78, 0)], [0.8, Vector3(-0.32, 0, 0.12), Vector3(0, -0.72, 0)], [1.6, Vector3(-0.24, 0, 0.05), Vector3(0, -0.7, 0)], [2.2, Vector3(-0.12, 0, -0.06), Vector3(0, -0.5, 0)], [3.1, Vector3.ZERO, Vector3.ZERO]],
-	down = [[0, Vector3.ZERO, Vector3.ZERO], [0.13, Vector3(0.45, 0, 0.14), Vector3(0, 0.12, 0)], [LANDS, Vector3(0.95, 0, 0.36), Vector3(0, -1.32, 0)], [0.72, Vector3(0.7, 0, 0.22), Vector3(0, -1.14, 0)], [0.92, Vector3(0.78, 0, 0.26), Vector3(0, -1.3, 0)],
-		[1.6, Vector3(0.7, 0, 0.12), Vector3(0, -1.3, 0)], [2.4, Vector3(0.52, 0, 0.02), Vector3(0, -1.29, 0)],
-		[2.95, Vector3(0.2, 0, -0.1), Vector3(0, -1.06, 0)], [SINKS, Vector3(0.62, 0, 0.12), Vector3(0, -1.31, 0)], [3.35, Vector3(0.55, 0, 0.1), Vector3(0, -1.27, 0)], # not yet
-		[3.7, Vector3(0.36, 0, 0.24), Vector3(0, -1.28, 0)], [HAND, Vector3(0.12, 0, 0.08), Vector3(0, -1.2, 0)],
-		[4.5, Vector3(-0.2, 0, -0.34), Vector3(0, -1.0, 0)], [4.9, Vector3(-0.52, 0, -0.2), Vector3(0, -0.88, 0)], [5.2, Vector3(-0.6, 0, -0.12), Vector3(0, -0.92, 0)], [5.5, Vector3(-0.5, 0, -0.1), Vector3(0, -0.84, 0)], # head hanging
-		[KNEE, Vector3(-0.36, 0, 0.02), Vector3(0, -0.68, 0)], [6.05, Vector3(-0.3, 0, 0.12), Vector3(0, -0.56, 0)], [6.45, Vector3(-0.12, 0, 0.16), Vector3(0.05, -0.14, 0)], [6.75, Vector3(-0.08, 0, -0.1), Vector3(-0.06, -0.08, 0)], [7.2, Vector3.ZERO, Vector3.ZERO]],
+	down = [[0, Vector3.ZERO, Vector3.ZERO], [0.14, Vector3(0.55, 0, 0.2), Vector3(0, 0.26, 0)], [0.4, Vector3(1.15, 0, 0.5), Vector3(0, -0.5, 0)], [LANDS, Vector3(0.95, 0, 0.42), Vector3(0, -1.36, 0)], [0.77, Vector3(0.62, 0, 0.2), Vector3(0, -1.12, 0)], [0.98, Vector3(0.8, 0, 0.3), Vector3(0, -1.32, 0)],
+		[2.0, Vector3(0.74, 0, 0.16), Vector3(0, -1.31, 0)], [3.1, Vector3(0.55, 0, 0.05), Vector3(0, -1.29, 0)],
+		[TRIES + 0.2, Vector3(0.3, 0, -0.06), Vector3(0, -1.2, 0)], [4.12, Vector3(0.0, 0, -0.2), Vector3(0, -0.99, 0)], [4.32, Vector3(0.08, 0, -0.3), Vector3(0, -1.02, 0)], [SINKS + 0.12, Vector3(0.7, 0, 0.18), Vector3(0, -1.34, 0)], [4.75, Vector3(0.5, 0, 0.1), Vector3(0, -1.27, 0)], # not yet
+		[LIES, Vector3(0.36, 0, 0.22), Vector3(0, -1.28, 0)], [HAND, Vector3(0.12, 0, 0.08), Vector3(0, -1.2, 0)],
+		[5.85, Vector3(-0.2, 0, -0.36), Vector3(0, -1.02, -0.05)], [FOURS[0], Vector3(-0.55, 0, -0.2), Vector3(0, -0.9, -0.12)], [6.6, Vector3(-0.78, 0, -0.08), Vector3(0, -0.95, -0.13)], [7.15, Vector3(-0.62, 0, -0.15), Vector3(0, -0.89, -0.12)], [7.65, Vector3(-0.76, 0, -0.03), Vector3(0, -0.95, -0.13)], # head hanging
+		[FOURS[1], Vector3(-0.5, 0, -0.1), Vector3(0, -0.86, -0.1)], [KNEE, Vector3(-0.3, 0, 0.04), Vector3(0, -0.7, 0)], [9.05, Vector3(-0.24, 0, 0.1), Vector3(0, -0.62, 0)], # a long breath
+		[9.5, Vector3(-0.08, 0, 0.22), Vector3(0.1, -0.13, 0)], [CATCHES + 0.12, Vector3(-0.14, 0, -0.2), Vector3(-0.14, -0.12, 0)], [10.15, Vector3(0.0, 0, 0.08), Vector3(0.05, -0.02, 0)], [10.7, Vector3.ZERO, Vector3.ZERO]],
 }
 # And your gun: [when, moved, turned], as seen by the camera.
 const GUN := {
 	stand = [[0, Vector3.ZERO, Vector3.ZERO], [0.1, Vector3(0.04, -0.07, 0.07), Vector3(-0.12, 0.1, -0.18)], [0.9, Vector3(0.03, -0.05, 0.05), Vector3(-0.08, 0.06, -0.12)], [1.5, Vector3.ZERO, Vector3.ZERO]],
 	stagger = [[0, Vector3.ZERO, Vector3.ZERO], [0.13, Vector3(0.06, 0.15, 0.08), Vector3(0.8, 0.2, -0.3)], [0.36, Vector3(0.05, -0.14, 0.05), Vector3(-0.35, 0.1, -0.3)], [1.0, Vector3(0.05, -0.12, 0.05), Vector3(-0.3, 0.1, -0.25)], [1.6, Vector3.ZERO, Vector3.ZERO]],
-	down = [[0, Vector3.ZERO, Vector3.ZERO], [0.16, Vector3(0.1, 0.24, 0.04), Vector3(1.1, 0.35, -0.5)], [LANDS, Vector3(0.26, 0.06, -0.06), Vector3(0.5, -0.7, -1.2)], [0.75, Vector3(0.3, -0.16, -0.02), Vector3(0.0, -0.6, -1.4)], [0.95, Vector3(0.32, -0.24, 0), Vector3(0.05, -0.7, -1.5)], # beside you
-		[2.6, Vector3(0.32, -0.25, 0), Vector3(0.05, -0.7, -1.5)], [2.95, Vector3(0.24, -0.16, 0), Vector3(0.1, -0.4, -1.1)], [SINKS + 0.05, Vector3(0.3, -0.24, 0), Vector3(0.0, -0.6, -1.4)],
-		[TIMES.down.armed, Vector3(0.05, -0.03, 0), Vector3(0, 0.05, -0.35)], [HAND, Vector3(0.05, -0.02, 0), Vector3(0, 0.05, -0.3)], [4.9, Vector3(0.09, -0.12, 0.04), Vector3(-0.3, 0.2, -0.5)], [5.5, Vector3(0.09, -0.13, 0.04), Vector3(-0.32, 0.2, -0.5)],
-		[KNEE, Vector3(0.07, -0.08, 0.02), Vector3(-0.2, 0.1, -0.4)], [6.5, Vector3(0.08, -0.18, 0.06), Vector3(-0.35, 0.2, -0.3)], [7.2, Vector3.ZERO, Vector3.ZERO]],
+	down = [[0, Vector3.ZERO, Vector3.ZERO], [0.16, Vector3(0.1, 0.24, 0.04), Vector3(1.1, 0.35, -0.5)], [LANDS, Vector3(0.26, 0.06, -0.06), Vector3(0.5, -0.7, -1.2)], [0.8, Vector3(0.3, -0.16, -0.02), Vector3(0.0, -0.6, -1.4)], [1.0, Vector3(0.32, -0.24, 0), Vector3(0.05, -0.7, -1.5)], # beside you
+		[3.4, Vector3(0.32, -0.25, 0), Vector3(0.05, -0.7, -1.5)], [4.1, Vector3(0.24, -0.16, 0), Vector3(0.1, -0.4, -1.1)], [SINKS + 0.14, Vector3(0.3, -0.24, 0), Vector3(0.0, -0.6, -1.4)],
+		[TIMES.down.armed, Vector3(0.05, -0.03, 0), Vector3(0, 0.05, -0.35)], [HAND, Vector3(0.05, -0.02, 0), Vector3(0, 0.05, -0.3)], [FOURS[0], Vector3(0.09, -0.13, 0.04), Vector3(-0.3, 0.2, -0.5)], [FOURS[1], Vector3(0.09, -0.14, 0.04), Vector3(-0.32, 0.2, -0.5)],
+		[KNEE, Vector3(0.07, -0.08, 0.02), Vector3(-0.2, 0.1, -0.4)], [9.5, Vector3(0.08, -0.18, 0.06), Vector3(-0.35, 0.2, -0.3)], [10.6, Vector3.ZERO, Vector3.ZERO]],
 }
 # How far your eyes are open.
-const LIDS := [[0, 1], [LANDS - 0.02, 1], [LANDS, 0], [0.95, 0], [1.2, 0.4], [1.32, 0.08], [1.45, 0.1], [1.75, 0.85], [1.84, 0.35], [2.05, 1], [SINKS, 1], [SINKS + 0.1, 0.1], [SINKS + 0.35, 1]]
+const LIDS := [[0, 1], [LANDS - 0.02, 1], [LANDS, 0], [1.75, 0], [1.95, 0.3], [2.1, 0], [2.5, 0], [2.7, 0.5], [2.82, 0.06], [2.95, 0.1], [3.2, 0.85], [3.3, 0.4], [3.5, 1], [SINKS + 0.08, 1], [SINKS + 0.2, 0], [SINKS + 0.36, 0.1], [SINKS + 0.5, 1], [7.0, 1], [7.1, 0.35], [7.3, 1]]
 
 var me: CharacterBody3D
 var arena: Node3D
@@ -61,17 +70,29 @@ var lift := Transform3D()
 var daze := 0.0 # how dull and blurred everything is, 0-1
 var lids := 1.0 # how far your eyes are open
 var weak := 0.0 # still in your legs afterwards, 0-1
-var raised := 0.0 # your arm: 1 before your face
-var shields := Vector3(0, 0.05, -0.31) # where it is then, as your eyes see it
-var arm: Node3D
-var palm: Node3D # flat on the floor
-var planted: Variant # where that hand is on the floor, or null
+var stunned := 0.0 # how hard your heart pounds, how far away everything sounds and how pale it is, 0-1
+var twice := 0.0 # how far apart you see everything, 0-1
+var pace := 1.0 # how much faster all of it goes than after a nuke
+var slides := Vector3.ZERO # with the roof
+var hand: Node3D # your free hand while it isn't on your gun: null when it is
+var raised := 0.0 # how far it has come from there, 0-1
+var shields := Vector3(0, 0.05, -0.34) # where it is against the light, as your eyes see it
+var held := Transform3D() # where it goes, there or on the floor, and where that was a step ago
+var held_was := Transform3D()
+var follows := Vector3.ZERO # your arms and your wrist, without their trembling
+var bends := Vector3.ZERO
+var planted: Variant # where it is on the floor, or null
+var stoops := 0.0 # how much further down you have to be for it to reach that
 
 func _init(player: CharacterBody3D) -> void:
 	me = player
 
 func helpless() -> bool:
 	return how != "" and t < TIMES[how].free
+
+# You roll over them and get up, so they aren't before your eyes. And lying there you have a gun to look at.
+func legs_away() -> bool:
+	return me.down or how == "down" and t > SINKS + 0.15 and t < KNEE + 0.25
 
 func armed() -> bool:
 	return how == "" or t >= TIMES[how].armed
@@ -81,6 +102,11 @@ func knock_down(way: Vector3) -> void:
 	arena = me.arena
 	hit("down", (way * Vector3(1, 0, 1)).normalized() if way * Vector3(1, 0, 1) else me.basis.z)
 	far = minf(far, 0.9)
+	pace = QUICKER.hurt
+
+# A friend pulls you up, or it's over.
+func helped_up() -> void:
+	pace = QUICKER.helped
 
 # The wave is here. from: which way it comes from.
 func struck(from: Vector3) -> void:
@@ -96,6 +122,9 @@ func struck(from: Vector3) -> void:
 func hit(with: String, way: Vector3, lee := {}) -> void:
 	how = with
 	t = 0
+	pace = 1.0
+	slides = Vector3.ZERO
+	planted = null
 	away = way
 	far = room(FAR if how == "down" else 0.7) if how != "stand" else 0.0
 	var local := me.basis.inverse() * away
@@ -136,41 +165,80 @@ func room(most: float) -> float:
 # Before you move.
 func step(delta: float) -> void:
 	arena = me.arena
-	var numb := 0.55 * smoothstep(6.6, 3.4, t) if how == "down" and t > LANDS else 0.0
-	if me.down: # you wait for a friend like that, and shoot
-		numb = minf(numb, 0.12)
-	daze = move_toward(daze, numb, delta * 0.75)
-	weak = maxf(weak - delta / LIMPS, 0)
+	var lying := how == "down" and t > LANDS
+	# How dull and blurred everything is, and how double. Both come and go with your heart.
+	var numb := 0.0
+	if lying:
+		numb = 0.12 if me.down else 0.62 * smoothstep(9.5, 4.8, t) # you wait for a friend like that, and shoot
+	elif how == "":
+		numb = 0.16 * smoothstep(0.35, 0.9, weak) if stunned > 0.1 else 0.0
+	daze = move_toward(daze, numb, delta * 0.7)
+	twice = move_toward(twice, 0.0 if not lying or me.down else 0.25 + 0.75 * smoothstep(7.5, 3.0, t) * (0.65 + 0.35 * sin(t * 8.4)), delta * 2)
+	stunned = move_toward(stunned, 0.9 if lying and not me.down else 0.0, delta * (2.0 if lying else 0.12))
+	weak = maxf(weak - delta / LIMPS.get(how, LIMPS.down), 0)
+	slides = slides.lerp(Vector3.ZERO, 1 - exp(-delta * 5))
 	lids = 1.0
 	if how == "":
 		return
 	var before := t
-	t += delta
+	t += delta * pace
 	if me.down:
 		t = minf(t, LIES)
+	var now := func(when: float) -> bool: return before < when and t >= when
 	if how == "down":
 		weak = 1.0
 		for i in range(1, LIDS.size()):
 			if t <= LIDS[i][0]:
 				lids = lerpf(LIDS[i - 1][1], LIDS[i][1], smoothstep(LIDS[i - 1][0], LIDS[i][0], t))
 				break
-		if before < LANDS and t >= LANDS:
+		if now.call(LANDS):
 			land()
-		if before < SINKS and t >= SINKS: # you're not up yet
-			daze = 0.9
-			me.shake = maxf(me.shake, 0.7)
-			me.arms.speed.y += 0.6
-			arena.play("backfall", null, 1.15, -7)
-		if before < HAND and t >= HAND: # on the floor beside you, on the side of your free hand
-			planted = me.position + me.basis * Vector3(side() * 0.36, 0.025, -0.72)
+		if pace == 1: # none of this if it wasn't a nuke
+			for when: float in SHOCKS:
+				if now.call(when):
+					aftershock()
+			for when: float in RAINS:
+				if now.call(when):
+					rain(when < 3)
+			if t > 1.6 and randf() < delta * 9: # what's burning up there drifts down on you
+				var ember = arena.burst(me.position + Vector3(randfn(0, 2.2), 4.5, randfn(0, 2.2)), Color("ff8a30"), 2, 0.05)
+				ember.direction = Vector3.DOWN
+				ember.spread = 30
+				ember.slowest = 0.8
+				ember.fastest = 2.2
+				ember.gravity = -0.6
+				ember.life = 2.6
+		if now.call(TRIES) or now.call(HAND): # on the floor beside you, on the side of your free hand
+			planted = me.position + me.basis * Vector3(side() * 0.36, 0.022, -0.42 if t < HAND else -0.52)
 			arena.play("palm", planted)
-		if before < KNEE and t >= KNEE:
+		if now.call(SINKS): # you're not up yet
+			planted = null
+			daze = 1.0
+			me.shake = maxf(me.shake, 0.8)
+			me.body.speed += Vector3(side() * 0.8, -1.2, 0)
+			me.arms.speed.y += 0.6
+			arena.play("backfall", null, 1.15, -5)
+			arena.play("effort", null, 0.86)
+		for when: float in COUGHS:
+			if now.call(when):
+				me.neck.speed += Vector3(-2.6, randf_range(-0.6, 0.6), randf_range(-0.8, 0.8))
+				me.body.speed += Vector3(0, -0.9, -0.5)
+				arena.play("gasp", null, randf_range(0.72, 0.86), 2)
+				spit()
+		if t > FOURS[0] and t < FOURS[1] and randf() < delta * 5: # it runs out of your nose, onto the concrete under you
+			arena.drip(me.camera.global_position - me.basis.z * randf_range(0.02, 0.16) + me.basis.x * randfn(0, 0.05), 0.045)
+		if now.call(FOURS[1]):
+			planted = null
+		if now.call(KNEE):
 			me.body.speed.y -= 0.7
 			me.arms.speed.y -= 0.6
 			arena.play("effort")
-		if t >= KNEE + 0.15:
-			planted = null
-	elif how == "stagger" and before < 0.34 and t >= 0.34:
+		if now.call(CATCHES):
+			me.body.speed += Vector3(side() * -1.3, -1.1, 0)
+			me.neck.speed.z += side() * 1.6
+			me.arms.speed += Vector3(side() * -0.9, -1.2, 0)
+			arena.play("knee", null, 1.1, -3)
+	elif how == "stagger" and now.call(0.34):
 		me.body.speed.y -= 1.0
 		me.shake = maxf(me.shake, 0.6)
 		arena.play("knee")
@@ -182,6 +250,63 @@ func step(delta: float) -> void:
 		me.held_for = 0
 	if t >= TIMES[how].over + 0.2:
 		how = ""
+
+# The tower isn't done with it either: the roof jerks, everything on it hops, and you slide a little.
+func aftershock() -> void:
+	me.shake = maxf(me.shake, 1.0)
+	me.body.speed += Vector3(randf_range(-0.8, 0.8), 0.7, randf_range(-0.5, 0.5))
+	me.neck.speed += Vector3(randf_range(-0.8, 0.8), 0, randf_range(-1.2, 1.2))
+	if room(0.5) > 0.4:
+		slides = away * 1.7
+	arena.play("rumble", null, 1.15, -1)
+	arena.play("strain", me.position + away * 4, 0.7)
+	for b: RigidBody3D in arena.get_tree().get_nodes_in_group("gibs"):
+		if not b.freeze:
+			b.apply_central_impulse(Vector3(randfn(0, 0.5), randf_range(1.5, 3.0), randfn(0, 0.5)) * b.mass)
+	for e in arena.near(me.position, 9, "bodies"):
+		for b: RigidBody3D in e.parts:
+			b.apply_central_impulse(Vector3(randfn(0, 0.3), randf_range(1.0, 2.0), randfn(0, 0.3)) * b.mass)
+	for k in 3:
+		var dust = arena.burst(me.position + Vector3(randfn(0, 2.5), 0.05, randfn(0, 2.5)), Color("5a4636"), 14, 0.07)
+		dust.direction = Vector3.UP
+		dust.spread = 60
+		dust.fastest = 2.0
+		dust.life = 0.8
+
+# A lump of the city comes down near you, never on you. While it's black you only feel and hear it.
+func rain(blind: bool) -> void:
+	var out := Vector3.FORWARD.rotated(Vector3.UP, me.rotation.y + randf_range(0.45, 1.2) * [-1, 1].pick_random() if not blind else randf() * TAU) # beside what you look at, or it lies in front of your eyes
+	var at: Vector3 = me.position + out * randf_range(3.0, 6.0)
+	var under: Dictionary = arena.ray(at + Vector3.UP * 3, at + Vector3.DOWN * 0.6, Arena.WORLD)
+	if not under or under.position.y > me.position.y + 0.3: # on a wall, or over the edge
+		return
+	var lump: RigidBody3D
+	for k: int in [1, 0]:
+		var size := Vector3(randf_range(0.5, 1), randf_range(0.3, 0.8), randf_range(0.5, 1)) * ([0.5, 0.2][k] as float)
+		var look: Material = Arena.matte([Color("4c4a46"), Color("5e5648"), Color("3a3633")].pick_random()) if k == 0 or randf() < 0.4 else Arena.glow(Color("ff7a28"), 2.0)
+		lump = arena.gib_body(Arena.mesh_box(size, look), Transform3D(Basis.from_euler(Vector3(randf(), randf(), randf()) * TAU), under.position + Vector3(k * 0.4, 9 + k * 2, 0)), AABB(-size / 2, size), Vector3(randfn(0, 0.6), -13, randfn(0, 0.6)), look)
+	lump.create_tween().tween_callback(func() -> void: # goes with it, if the game starts again meanwhile
+		me.shake = maxf(me.shake, 0.75)
+		me.body.speed.y += 0.5
+		arena.play("topple", under.position, randf_range(0.7, 0.9), 4)
+		var dust = arena.burst(under.position + Vector3.UP * 0.1, Color("6a5a48"), 26, 0.09)
+		dust.direction = Vector3.UP
+		dust.spread = 75
+		dust.fastest = 4.5
+		dust.damping = 4
+		dust.life = 1.0).set_delay(0.55)
+
+# Blood and spit, onto the floor.
+func spit() -> void:
+	var from: Vector3 = me.camera.global_position - me.camera.global_basis.z * 0.24 - me.camera.global_basis.y * 0.07
+	var b = arena.burst(from, Arena.BLOOD, 9, 0.02)
+	b.shine = 0
+	b.direction = -me.camera.global_basis.z
+	b.spread = 25
+	b.slowest = 1.0
+	b.fastest = 3.0
+	b.life = 0.5
+	arena.drip(from, 0.09)
 
 # Flat on your back.
 func land() -> void:
@@ -204,7 +329,7 @@ func land() -> void:
 
 # How fast it moves you.
 func push() -> Vector3:
-	return away * far * 3.2 * maxf(1 - t / 0.625, 0) if how == "down" or t < 0.625 else Vector3.ZERO
+	return away * far * 3.2 * maxf(1 - t / 0.625, 0) + slides if how == "down" or t < 0.625 else Vector3.ZERO
 
 func side() -> int: # of the hand that's free: a bow is held in the left
 	return 1 if me.weapon().id == "bow" else -1
@@ -213,85 +338,99 @@ func side() -> int: # of the hand that's free: a bow is held in the left
 func pose(delta: float) -> void:
 	var to := [Vector3.ZERO, Vector3.ZERO]
 	var gun := [Vector3.ZERO, Vector3.ZERO]
+	var much: float = arena.hud.movement.value
 	if how != "":
 		to = Armory.along(VIEW[how], t)
 		gun = Armory.along(GUN[how], t)
 		var over := smoothstep(LANDS, 1.1, t) if how == "down" else 0.0 # thrown forwards, you still end up on your back
 		to[0].x *= lerpf(lerpf(0.45, 1.0 if back > 0 else -0.5, absf(back)), 1, over) if to[0].x > 0 else 1.0
 		to[0].z *= -signf(right) * (0.6 + 0.6 * absf(right))
-		if how == "down" and t > LANDS: # you breathe hard, and everything trembles
-			var gasp := sin((t - LANDS) * 5.2) * smoothstep(TIMES.down.over, 5.0, t)
-			to[0].x += gasp * 0.022
-			to[1].y += gasp * 0.016
-			gun[0].y += gasp * 0.006
-			gun[1] += Vector3(randfn(0, 0.02), randfn(0, 0.02), randfn(0, 0.02)) * smoothstep(TIMES.down.over, 3.5, t)
+		if how == "down" and t > LANDS: # you breathe hard, and hold on to what you can
+			var gasp := sin((t - LANDS) * 4.6) * smoothstep(TIMES.down.over, 5.0, t)
+			to[0].x += gasp * 0.024
+			to[1].y += gasp * 0.018
+			gun[0].y += gasp * 0.008
+			if t > TRIES + 0.3 and t < SINKS: # your arm shakes under you
+				to[1] += Vector3(randfn(0, 0.004), randfn(0, 0.006), 0) * smoothstep(TRIES + 0.3, SINKS, t)
 	var quick := 1 - exp(-26 * delta)
-	tilt = tilt.lerp(to[0], quick)
-	moved = moved.lerp(to[1], quick)
+	tilt = tilt.lerp(to[0] * Vector3(lerpf(0.4, 1, much), 1, much), quick)
+	moved = moved.lerp(to[1] + Vector3.DOWN * stoops, quick)
 	lift = lift.interpolate_with(Transform3D(Basis.from_euler(gun[1]), gun[0]), quick)
 	me.head.position += moved
 	me.head.rotation += Vector3(minf(tilt.x, maxf(1.45 - me.camera.rotation.x, 0)), 0, tilt.z)
-	var held: Transform3D = me.gun.transform
-	me.gun.transform = Transform3D(lift.basis * held.basis, held.origin + lift.origin) # it turns in your hand
+	var held_as: Transform3D = me.gun.transform
+	me.gun.transform = Transform3D(lift.basis * held_as.basis, held_as.origin + lift.origin) # it turns in your hand
 	hold_up(delta)
 
-# Your free hand: up against the light, before your face when the wave comes, and later on the floor.
+# --- Your free hand ---
+
+# It comes up against the light, slowly, once you've understood what that is, and stays there until the wave is over. It goes along
+# with how you breathe and walk and turn, as your gun does, and never shakes. After you've been thrown down it only ever goes to
+# the floor, to push you up.
 func hold_up(delta: float) -> void:
 	var bomb = arena.city.kaboom
-	var wave: float = -bomb.due(me.position)
+	var wave: float = -bomb.due(me.position) # seconds since it was here
 	var to := 0.0
-	if how == "down" and t > LOOKS[0] and t < LOOKS[1]: # is it still there?
-		to = 1.0
-	elif bomb.since > DAZZLES[0] and wave < (1.1 if how == "stand" else 0.12):
-		to = 1.0 if bomb.since < DAZZLES[1] or wave > -RAISES else 0.5 # low enough to see what's coming
-	var free: bool = me.hands.size() == 1 and me.reloading <= 0 and me.draw <= 0 and me.blow > me.BLOW_TIME and not arena.over and not me.leech
-	if not free:
-		to = 0.0
-	raised = move_toward(raised, to, delta * (4.0 if to == 0 else 0.9 if to < raised else 3.4 if bomb.since < 1 else 1.6))
-	var other: Node3D = me.hands[0].get_node_or_null("right" if side() > 0 else "left")
-	if raised <= 0 and planted == null or me.hands.size() > 1:
-		if arm:
-			arm.queue_free()
-			arm = null
-			if other:
-				other.show()
-		return
-	if not arm:
-		arm = Node3D.new()
-		Armory.hold(arm, side(), Color.WHITE)
-		me.camera.add_child(arm)
-		palm = Node3D.new()
-		palm.top_level = true
-		arm.add_child(palm)
-		Armory.box(palm, "glove", Vector3(0.13, 0.05, 0.17), Vector3(0, 0, -0.02), Vector3.ZERO, Color.WHITE, 0) # one block: no fingers
-	if other: # it's the same one
-		other.hide()
-	var s := side()
-	palm.visible = planted != null
 	if planted != null:
-		arm.top_level = true
-		var pushes := smoothstep(HAND, HAND + 0.12, t) * (1 - smoothstep(KNEE, KNEE + 0.15, t))
-		var hand: Vector3 = planted + Vector3.UP * (1 - pushes) * 0.5
-		var flat := Basis(Vector3.UP, me.rotation.y + s * -0.3)
-		arm.global_transform = reach(hand + flat * Vector3(0, 0.07, 0.12), me.camera.global_transform * Vector3(s * 0.24, -0.3, 0.05), s).scaled_local(Vector3.ONE * 1.4)
-		palm.global_transform = Transform3D(flat.scaled(Vector3.ONE * 1.35), hand)
-	else:
-		arm.top_level = false
-		var u := smoothstep(0, 1, raised)
-		var shakes := 0.012 if how == "down" else 0.004
-		var before := Vector3(s * 0.09, 0.03, -0.42)
-		if how != "down": # between your eyes and the light, wherever you look
-			var light: Vector3 = me.camera.global_basis.inverse() * (bomb.way + Vector3.UP * 0.16)
-			before = Vector3(light.x, light.y, -1) * 0.31 / maxf(-light.z, 0.25)
-			before = Vector3((clampf(before.x * s, -0.1, 0.22) if light.z < 0 else 0.22 if light.x * s > 0 else -0.1) * s, # never right across your view
-				clampf(before.y, -0.03, 0.12), -0.31)
-			shields = shields.lerp(before, 1 - exp(-delta * 9))
-			before = shields
-		arm.transform = reach(Vector3(s * 0.34, -0.5, -0.24).lerp(before + Vector3(randfn(0, shakes), randfn(0, shakes), 0), u), Vector3(s * 0.42, -0.34, -0.02), s)
-		if how == "down" and u > 0.4 and randf() < delta * 14: # the glove smokes
-			me.puff(arm.global_position, 2, 0.02)
+		to = 1.0
+	elif how in ["", "stand"] and bomb.since > SHIELDS.from and wave < (1.1 if how == "stand" else 0.0):
+		to = 1.0
+	if me.hands.size() > 1 or me.reloading > 0 or me.draw > 0 or me.blow <= me.BLOW_TIME or arena.over or me.leech or me.hands_full():
+		to = 0.0
+	raised = move_toward(raised, to, delta * (1 / SHIELDS.takes if to and planted == null else 5.0 if planted != null or how in ["down", "stagger"] else 0.8))
+	if raised <= 0:
+		if hand:
+			hand.queue_free()
+			hand = null
+			var on_gun: Node3D = me.hands[0].get_node_or_null("right" if side() > 0 else "left")
+			if on_gun and me.hands.size() == 1:
+				on_gun.show()
+		stoops = 0.0
+		return
+	var fresh := hand == null
+	if fresh:
+		hand = Node3D.new()
+		Armory.shape(hand, "open", side())
+		me.limbs.add_child(hand)
+	held_was = held
+	var s := side()
+	if planted != null: # flat, under your weight, turned out a little
+		held = me.limbs.facing_it(planted, Vector3.DOWN, Basis(Vector3.UP, me.rotation.y + s * -0.35) * Vector3.FORWARD)
+	elif to:
+		# Between your eyes and the light, wherever you look, but never right across your view.
+		var light: Vector3 = me.camera.global_basis.inverse() * (bomb.way + Vector3.UP * 0.3)
+		var before := Vector3(light.x, light.y, -1) * 0.34 / maxf(-light.z, 0.25)
+		before = Vector3((clampf(before.x * s, -0.08, 0.22) if light.z < 0 else 0.22 if light.x * s > 0 else -0.08) * s, clampf(before.y, -0.02, 0.16), -0.34)
+		shields = shields.lerp(before, 1 - exp(-delta * 5))
+		var breath: float = me.breath
+		follows = follows.lerp(me.arms.at, 1 - exp(-delta * 4.5))
+		bends = bends.lerp(me.wrist.at, 1 - exp(-delta * 4.5))
+		var goes: Vector3 = Vector3(sin(breath * 0.45) * 0.006 + cos(me.bob) * -0.016 * me.pace, sin(breath - 0.6) * 0.009 + me.heave * 0.03 + (absf(sin(me.bob)) - 0.6) * 0.016 * me.pace, me.heave * -0.012) \
+			+ Vector3(-bends.y, bends.x, 0) * 0.4 + Vector3(-me.torso.at.y * 0.16, me.torso.at.x * 0.12, 0) + follows * 1.4
+		var turns: Vector3 = bends + Vector3(sin(breath * 0.8) * 0.03, sin(breath * 0.37) * 0.04, cos(me.bob) * 0.035 * me.pace)
+		held = me.limbs.facing_it(shields + goes, Vector3(0, 0.1, -1).normalized(), Vector3(-s * 0.42, 1, 0.12).normalized())
+		held.basis = Basis.from_euler(turns) * held.basis
+	if fresh:
+		held_was = held
 
-# A hand here, on an arm that comes from there.
-func reach(hand: Vector3, shoulder: Vector3, s: int) -> Transform3D:
-	var built := Basis.from_euler(Vector3(0.42, s * 0.4, 0)) * Vector3.BACK # as Armory.arm makes it
-	return Transform3D(Basis(Quaternion(built, (shoulder - hand).normalized())), hand)
+# For every frame in between, before your arms are drawn (limbs.gd). It leaves your gun and comes back to it.
+func show_hand(between: float) -> void:
+	if not hand:
+		return
+	var on_gun: Node3D = me.hands[0].get_node_or_null("right" if side() > 0 else "left")
+	if not on_gun:
+		return
+	on_gun.hide()
+	var eyes: Transform3D = me.camera.global_transform
+	var from: Transform3D = me.gun.global_transform * me.hands[0].transform * on_gun.transform
+	var to := held_was.interpolate_with(held, between)
+	if planted == null: # where your eyes see it
+		to = eyes * to
+	var e := smoothstep(0, 1, raised)
+	var turn := from.basis.orthonormalized().get_rotation_quaternion().slerp(to.basis.orthonormalized().get_rotation_quaternion(), e)
+	var low := eyes.basis * Vector3(side() * 0.05, -0.16, 0.05) * sin(e * PI) if planted == null else Vector3.UP * sin(e * PI) * 0.12
+	hand.global_transform = Transform3D(Basis(turn).scaled(Vector3.ONE * lerpf(0.65, 0.92, e)), from.origin.lerp(to.origin, e) + low)
+	# An arm is as long as it is: against the light the hand stays nearer, and to the floor you go further down.
+	var short: Vector3 = me.limbs.short_of(side(), eyes.affine_inverse() * (hand.global_transform * me.limbs.grip_of(hand).get_meta("wrist")))
+	hand.global_position += eyes.basis * short
+	stoops = clampf(stoops + (short.length() - 0.004) * 0.3, 0, 0.35) if planted != null and raised >= 1 else move_toward(stoops, 0, 0.01)

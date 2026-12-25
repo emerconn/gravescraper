@@ -2354,20 +2354,35 @@ func thrown_down() -> void:
 		while p.fall.how == "":
 			await physics_frame
 	var north := Vector3.FORWARD
-	# Your hand goes up against the light, sinks while it's still far off, and is up again when it hits.
+	# Your hand comes up against the light, late and slowly, and stays there. It moves as you do, but it never shakes.
 	stand_at(a, p, at)
 	a.drop_due = false
 	a.power_up("nuke")
 	k.point(north)
 	var held_up := []
-	for secs: float in [0.6, 1.6, 3.4, k.due(p.position) - 0.3]:
+	for secs: float in [0.75, 1.5, 2.2, k.due(p.position) - 0.1]:
 		while k.since < secs:
 			await physics_frame
 		held_up.append(p.fall.raised)
-	check(held_up[0] == 1 and held_up[1] == 1 and held_up[2] < 0.6 and held_up[2] > 0.4 and held_up[3] > 0.95, "your hand is up against the light at once, and again when it gets here %s" % [held_up])
-	while k.since < k.LEAVES:
+		if held_up.size() == 3:
+			await frames(20)
+			var jerks := 0.0
+			var spot: Vector3 = p.fall.held.origin
+			var went := Vector3.ZERO
+			var from: Vector3 = spot
+			for i in 40:
+				await physics_frame
+				jerks = maxf(jerks, (p.fall.held.origin - spot - went).length())
+				went = p.fall.held.origin - spot
+				spot = p.fall.held.origin
+			var still: float = spot.distance_to(from)
+			p.turned += Vector2(0.25, 0)
+			await frames(5)
+			check(jerks < 0.0006 and still > 0.0005 and p.fall.held.origin.distance_to(spot) > 0.008, "it sways with your breath (%.1f mm) and trails when you turn (%.0f mm), and never shakes (%.2f mm)" % [still * 1000, p.fall.held.origin.distance_to(spot) * 1000, jerks * 1000])
+	check(held_up[0] == 0 and held_up[1] > 0.3 and held_up[1] < 0.8 and held_up[2] == 1 and held_up[3] == 1, "your hand comes up against the light, late and slowly %s" % [held_up])
+	while k.since < k.LEAVES or p.fall.how:
 		await physics_frame
-	await frames(150)
+	await frames(60)
 	await wave.call(north, "wall")
 	Input.action_press("dodge")
 	await frames(8)
@@ -2409,13 +2424,19 @@ func thrown_down() -> void:
 		var ammo: int = p.weapon().ammo
 		var fired := 0.0
 		var up := 0.0
+		var stretched := 0.0
+		var on_floor := 9.0
 		while p.fall.how == "down":
 			await physics_frame
+			var arm: Array = p.limbs.arms[int(p.fall.side() < 0)]
+			stretched = maxf(stretched, arm[0].scale.z)
+			if p.fall.planted != null and p.fall.raised == 1:
+				on_floor = minf(on_floor, p.fall.hand.global_position.distance_to(p.fall.planted))
 			p.hurt(500, p.position + Vector3.BACK)
 			boss.reeling = 0.0
 			boss.attack = 0.0
 			lowest_eyes = minf(lowest_eyes, p.head.position.y)
-			still = still and (not p.fall.helpless() or p.position.distance_to(was) < 3.0)
+			still = still and (not p.fall.helpless() or p.position.distance_to(was) < 5.0)
 			if p.fall.t > 0.5 and not looked:
 				looked = true
 				p.rotation.y += 1.0
@@ -2431,10 +2452,11 @@ func thrown_down() -> void:
 		Input.action_release("shoot")
 		check(p.health == health and not a.over and p.leech == null, "nothing hurts you while you're down (from %.1f)" % side)
 		check(lowest_eyes < 0.45 and still, "it throws you on your back (eyes at %.2f m)" % lowest_eyes)
-		check(fired > 3.5 and fired < 4.0 and up > 6.0 and up < 7.0, "you can shoot after %.1f s and stand after %.1f" % [fired, up])
+		check(fired > 4.8 and fired < 5.4 and up > 9.2 and up < 10.5, "you can shoot after %.1f s and stand after %.1f" % [fired, up])
+		check(on_floor < 0.03 and stretched < 1.06, "you push yourself up with a hand on the floor (%.3f m) and an arm no longer than an arm (%.2f)" % [on_floor, stretched])
 		clear(a)
 		await frames(30)
-		check(absf(p.head.position.y - 1.6) < 0.1 and p.fall.arm == null and p.hands[0].get_node("left").visible, "then you stand as before, with both hands on the gun")
+		check(absf(p.head.position.y - 1.6) < 0.1 and p.fall.hand == null and p.hands[0].get_node("left").visible, "then you stand as before, with both hands on the gun")
 
 	# Every weapon, and whatever it was doing
 	for id in a.Guns.ALL:
@@ -2452,9 +2474,9 @@ func thrown_down() -> void:
 		await frames(100)
 		Input.action_release("shoot")
 		var fell: String = p.fall.how
-		await frames(420)
+		await frames(620)
 		var hands_on: Array = ["left", "right"].filter(func(h: String) -> bool: return p.hands[0].has_node(h) and not p.hands[0].get_node(h).visible)
-		check(fell == "down" and p.fall.how == "" and p.fall.arm == null and hands_on.is_empty(), "%s: down and up again" % id)
+		check(fell == "down" and p.fall.how == "" and p.fall.hand == null and hands_on.is_empty(), "%s: down and up again" % id)
 
 	# On real floors it never throws you into, over or through anything, and rubble doesn't fly through walls.
 	var bad := []
@@ -2491,7 +2513,7 @@ func thrown_down() -> void:
 			var from: Vector3 = p.position
 			await frames(45)
 			var cell: Vector2i = a.cell_of(p.position)
-			if a.map[cell] in "#c " or absf(p.position.y - from.y) > 0.15 or p.position.distance_to(from) > 3.2 or p.fall.far > 0.5 and p.position.distance_to(from) < p.fall.far - 0.9:
+			if a.map[cell] in "#c " or absf(p.position.y - from.y) > 0.15 or p.position.distance_to(from) > 4.3 or p.fall.far > 0.5 and p.position.distance_to(from) < p.fall.far - 0.9:
 				bad.append([n, from, p.position, p.fall.how])
 	a.go_to_floor(3)
 	a.timer = INF

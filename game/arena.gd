@@ -1772,7 +1772,7 @@ func listen(delta: float) -> void:
 		rain.bus = "World"
 		rain.volume_db = -60
 		rain.play()
-	var hurt := clampf(1 - (player.health - 10) / 35.0, 0, 1)
+	var hurt := maxf(clampf(1 - (player.health - 10) / 35.0, 0, 1), player.fall.stunned)
 	var before := danger.beat
 	danger.listen(self, delta, hurt)
 	if hurt > 0.2 and danger.beat > before:
