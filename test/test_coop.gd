@@ -440,8 +440,8 @@ func wings() -> void:
 		await all_at(id)
 		if who == 0:
 			kit.flying[-1].queue_free()
-		await wait(0.4)
-		check(who == 0 or a.coop.mates[0].drones.is_empty(), "and goes with it")
+		check(who == 0 or await until(func() -> bool: return a.coop.mates[0].drones.is_empty(), 5), "and goes with it")
+		await all_at(id + " gone")
 	if who == 0:
 		for k in 4:
 			put("crow", Vector3(8 + k * 3, 0, 8), k % 2)

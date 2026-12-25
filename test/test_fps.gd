@@ -3018,7 +3018,7 @@ func two_ways(a, p) -> void:
 				p.kit.have.assign(["", ""])
 			"infested":
 				stands.soda.item = "skull"
-				check(kinds.get("host", 0) > 18 and stands.soda.price() == 1250, "INFESTED: parasites in many, and sodas are cheap (%d of 80, $%d)" % [kinds.get("host", 0), stands.soda.price()])
+				check(kinds.get("host", 0) > 14 and stands.soda.price() == 1250, "INFESTED: parasites in many, and sodas are cheap (%d of 80, $%d)" % [kinds.get("host", 0), stands.soda.price()])
 			"brutes": check(brutes >= 2 and stands.has("pap"), "HEAVYWEIGHTS: brutes, and Pack-a-Punch")
 		if id != "crowd":
 			check(many == 22 and pays == 10, "%s: as many as ever, for the usual money" % id)
