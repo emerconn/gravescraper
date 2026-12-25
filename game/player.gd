@@ -1238,6 +1238,10 @@ func arrow_hits(hit: Dictionary, g: Dictionary, s: Dictionary, dir: Vector3) -> 
 	arena.play("headshot" if hit.head else "hit", null, 0.8, 1)
 	arena.play("thud", hit.position, 1.3, 2)
 
+# How far from where the gun points a bullet may go, as a share of the distance.
+func scatter(s: Dictionary) -> float:
+	return s.get("spread", 0.0) * (1 - aim * s.get("choke", 0.65))
+
 func bullets(s: Dictionary) -> void:
 	var color := Color(s.glow).lerp(Color("ffe08a"), 0.5)
 	var struck := {} # zombie: how many pellets
@@ -1249,8 +1253,8 @@ func bullets(s: Dictionary) -> void:
 		s.damage *= 4
 		shake = maxf(shake, 0.5)
 	for i: int in s.get("pellets", 1):
-		var off: float = s.get("spread", 0.0) * (1 - aim * 0.65)
-		var dir := (aim_way() + camera.global_basis.x * randf_range(-off, off) + camera.global_basis.y * randf_range(-off, off)).normalized()
+		var off := Vector2.from_angle(randf() * TAU) * sqrt(randf()) * scatter(s)
+		var dir := (aim_way() + camera.global_basis.x * off.x + camera.global_basis.y * off.y).normalized()
 		var shot := trace(dir, s.get("pierce", 0))
 		maul(shot.dead, s, dir)
 		for hit: Dictionary in shot.hits:

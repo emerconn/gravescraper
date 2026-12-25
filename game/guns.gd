@@ -4,7 +4,7 @@ extends RefCounted
 #
 # mode: bullet (default), arc (lightning that jumps), well (pulls zombies in, then flings them),
 #       swing (melee), frost (freezes)
-# Specials for bullets: pellets, spread, pierce (extra zombies per shot), knock (throws zombies back),
+# Specials for bullets: pellets, spread, choke (how much of the spread aiming takes away), pierce (extra zombies per shot), knock (throws zombies back),
 #       shove (radius that gets knocked too), ricochet, blast (radius of explosive bullets), pop (radius of
 #       exploding heads), nail (slows, and pins to walls), fuse (nails explode), ramp (fires faster when held),
 #       fade (full damage up to here, from here on only this share of it), heat (per shot, instead of reloading), walk and run (speed while shooting and always),
@@ -29,9 +29,9 @@ const ALL := {
 		pap = {name = "LAST RITES", what = "a pair, and bullets explode", damage = 70, delay = 0.14, mag = 20, reserve = 200, blast = 2.2, dual = true, weight = 2.2},
 	},
 	sawed_off = {
-		weight = 2.6, name = "SAWED-OFF", what = "strong up close, weak far away", floor = 2, price = 500, damage = 24, pellets = 10, spread = 0.08, delay = 0.45, mag = 2, reserve = 48, reload = 2.2, knock = 15.0, fade = [6.0, 20.0, 0.2], glow = "ff9a40",
+		weight = 2.6, name = "SAWED-OFF", what = "strong up close, weak far away", floor = 2, price = 500, damage = 26, pellets = 10, spread = 0.11, choke = 0.3, delay = 0.45, mag = 2, reserve = 48, reload = 2.2, knock = 15.0, fade = [5.0, 16.0, 0.08], glow = "ff9a40",
 		muzzle = -0.5,
-		pap = {name = "EVICTION NOTICE", what = "throws everyone near them too", damage = 50, pellets = 14, mag = 4, reserve = 80, knock = 24.0, shove = 4.0},
+		pap = {name = "EVICTION NOTICE", what = "throws everyone near them too", damage = 54, pellets = 14, mag = 4, reserve = 80, knock = 24.0, shove = 4.0},
 	},
 	smg = {
 		shells = true, weight = 2.4, name = "SMG", what = "light, so you run faster", floor = 3, price = 1000, damage = 22, spread = 0.02, delay = 0.07, auto = true, mag = 32, reserve = 224, reload = 1.8, run = 1.15, glow = "5dff8f",
