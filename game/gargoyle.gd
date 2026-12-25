@@ -187,7 +187,8 @@ func sit(delta: float) -> void:
 		return
 	var dist := Vector2(arena.player.position.x - position.x, arena.player.position.z - position.z).length()
 	var clear := can_dive()
-	if clear and patience > 1.2 and dist < HEARS and (provoked or dist < 5.5 or unwatched > 1.8 or patience > 9):
+	var reaches := HEARS + maxf(patience - 2, 0) * 2 # further and further, or it would sit there for good when no wall is near you
+	if clear and patience > 1.2 and dist < reaches and (provoked or dist < 5.5 or unwatched > 1.8 or patience > 9):
 		wake()
 		return
 	moves_in -= delta

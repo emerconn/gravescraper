@@ -3,7 +3,8 @@ extends "res://game/enemy.gd"
 # anywhere on the floor. Any hit breaks it off for a while, and so does their death.
 # The summoner makes every other zombie faster, tougher and stronger, more and more for as long as it goes on.
 # The necromancer pulls bodies back together, with whatever limbs still lie around, and they get up again as they are.
-# With nobody left to do it for, they come for you like any other.
+# With nobody left to do it for, they come for you like any other. And if you come too near, they turn on you: a scream, and then
+# both hands, fast, until you've got away from them.
 
 const Revival := preload("res://game/revival.gd")
 const RITES := { # full: seconds until it's complete. first and again: seconds before it starts, and after it was broken off
@@ -12,8 +13,12 @@ const RITES := { # full: seconds until it's complete. first and again: seconds b
 }
 const FAR := 18.0 # how far away bodies can be
 const FLOAT := 0.32
+const CORNERED := 4.2 # this near, it stops being careful
+const FIERCE := {secs = 3.5, fast = 2.3} # it goes for you for so long after you were that near
 
 var rite: Dictionary
+var fierce := 0.0 # seconds left of that
+var usual := 0.0 # how fast it is otherwise
 var glow_of: StandardMaterial3D
 var circle: MeshInstance3D # on the floor
 var beam: MeshInstance3D
@@ -68,10 +73,33 @@ func _ready() -> void:
 # --- What it does ---
 
 func keeps_back(dist: float) -> bool:
-	return dist < SHOOT_RANGE and not alone()
+	return dist < SHOOT_RANGE and not alone() and fierce <= 0
 
 func fights() -> bool:
-	return crawling or casting < 0 and alone()
+	return crawling or fierce > 0 or casting < 0 and alone()
+
+func turn_on_you(delta: float) -> void:
+	if parts or health <= 0 or rising > 0 or crawling or frozen > 0 or arena.over:
+		return
+	var off: Vector3 = arena.player.position - position
+	var far := Vector2(off.x, off.z).length()
+	if far < CORNERED and absf(off.y) < 2 and sees and not arena.player.fall.helpless():
+		if fierce <= 0:
+			if casting >= 0:
+				stop_casting()
+			attack = 0.1
+			usual = speed
+			speed = usual * FIERCE.fast
+			glare(Color("ff2a10"), 1.5)
+			trunk.speed += Vector3(-7, randf_range(-2, 2), 0)
+			arena.play("scream", position, throat * 1.2, 2)
+		fierce = FIERCE.secs
+	elif fierce > 0:
+		fierce -= delta * (1.0 if far < 8 else 4.0)
+		if fierce <= 0:
+			speed = usual
+			usual_eyes()
+			attack = maxf(attack, 1.2)
 
 # Nobody left to help.
 func alone() -> bool:
@@ -86,13 +114,14 @@ func subjects() -> Array:
 	return all.slice(0, 3 + maxi(arena.wave - 8, 0) / 4)
 
 func _physics_process(delta: float) -> void:
+	turn_on_you(delta)
 	super(delta)
 	if parts or health <= 0 or rising > 0 or is_queued_for_deletion():
 		return
 	body.position.y = move_toward(body.position.y, FLOAT if casting >= 0 else 0.0, delta * 0.7)
 	if not crawling:
 		hull.position.y = 0.9 * size + body.position.y
-		if casting < 0 and attack <= 0 and frozen <= 0 and reeling <= 0 and getting_up <= 0 and not arena.over and not alone():
+		if casting < 0 and fierce <= 0 and attack <= 0 and frozen <= 0 and reeling <= 0 and getting_up <= 0 and not arena.over and not alone():
 			begin_cast()
 
 func begin_cast() -> void:
