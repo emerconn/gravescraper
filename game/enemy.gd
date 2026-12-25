@@ -90,6 +90,7 @@ var push := Vector3.ZERO # which way it's pinned
 var reeling := 0.0 # seconds left off balance
 var cold := 0.0 # freezes at 1
 var wave := 0 # the last KABOOM it met
+var fire_cry: AudioStreamPlayer3D
 var torch := false # goes on running while it burns
 var smashed := false # against a wall
 var shatter := 0
@@ -1179,7 +1180,8 @@ func hurt(amount: int, head := false) -> void:
 func die() -> void:
 	health = 0
 	arena.spray(middle(), away(), 1.2)
-	arena.play("kill", position, throat)
+	if not (wave and burst and arena.city.kaboom.sweeping()):
+		arena.play("kill", position, throat)
 	remove_from_group("enemies")
 	died = Engine.get_physics_frames()
 	collision_layer = Arena.DEAD
@@ -1245,6 +1247,10 @@ func last_moments(delta: float) -> void:
 		arena.drip(position + Vector3(randfn(0, 0.15), 0.3, randfn(0, 0.15)), 0.4)
 	match death:
 		"torch": # runs about blindly, beating at the flames, and then its legs give way
+			if is_instance_valid(fire_cry):
+				fire_cry.position = middle()
+			elif t >= 0.2 and t - delta / DEATHS.torch < 0.2 and arena.city.kaboom.over_you:
+				fire_cry = arena.play("burning", middle(), clampf(throat, 0.8, 1.05))
 			spun = lerpf(spun, randf_range(-1, 1), 0.06)
 			rotation.y += (spun * 7 + sin(dying * 5) * 3) * delta
 			velocity -= basis.z * 4.2 * (1 - t * t)
@@ -1392,6 +1398,8 @@ func meets_wall(way: Vector3) -> void:
 	arena.crater(hit.position, hit.normal, way, true)
 	arena.spray(torso.position, hit.normal, 2.4)
 	arena.city.kaboom.flame(torso.position, 0.24, 20)
+	if arena.city.kaboom.over_you:
+		arena.play("wall_crash", hit.position)
 	arena.later.append([get_instance_id(), "pop", [[1, 3, 5].pick_random()]])
 
 # --- Losing pieces ---
@@ -1891,6 +1899,8 @@ func unearth() -> void:
 
 # Lets go of its muscles: every body part becomes a physical object.
 func limp(joined := true) -> void:
+	if torch:
+		arena.hush(fire_cry)
 	if parts:
 		return
 	if casting >= 0:

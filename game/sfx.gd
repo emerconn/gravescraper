@@ -20,12 +20,14 @@ const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in
 # A short impact at the player, then the break out in the world.
 const SMACK := {hit = [0.36, 0], headshot = [0.22, 2], slice = [0.7, 2],
 	head = [0.64, 4], chest = [1.0, 3], rip = [0.42, 2]}
-const RANGE := {pressure = 6.0, awaken = 11.0, crow_warn = 8.0, hiss = 6.0, steam = 4.0, flame = 7.0,
+const RANGE := {ignite = 6.5, burning = 9.5, embers = 5.0, wall_crash = 7.0,
+	pressure = 6.0, awaken = 11.0, crow_warn = 8.0, hiss = 6.0, steam = 4.0, flame = 7.0,
 	gurgle = 8.0, spit = 8.0, lob = 8.0, acid = 5.0,
 	spiral = 7.0, join_bone = 7.0, stitch = 7.0, skull = 7.0, reborn = 8.0,
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	ignite = 1.5, burning = 1.5, embers = -4.0, wall_crash = 5.0,
 	firefront = 0.0,
 	pressure = 1.0,
 	awaken = 3.5,
@@ -47,8 +49,9 @@ const LEVELS := {
 	gun_scythe = -1.0, gun_gravity = 4.5, gun_tesla = -0.5, shatter = 3.5, freeze = 2.5, wave = 0.5, rumble = -2.5} # dB
 const EASE := 0.25 # the last share of every layer slides to silence; stopping short clicks
 const VOICES := 18 # sounds at once; beyond that the small ones make way
-const SMALL := ["scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
-const MOST := {pressure = 3, awaken = 3, hammer = 3, gears = 1,
+const SMALL := ["embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
+const MOST := {ignite = 3, burning = 2, embers = 2, wall_crash = 2,
+	pressure = 3, awaken = 3, hammer = 3, gears = 1,
 	hiss = 3, steam = 2, flame = 3,
 	gurgle = 2, spit = 2, lob = 2, acid = 2,
 	squirm = 2, scuttle = 3, hatch = 2, shriek = 2,
@@ -91,6 +94,15 @@ static func recipes() -> Dictionary:
 						t = [[0, 0.36, 0.95, 185, 44, 0.001, 11]]}
 				elif n in ["wind", "rain", "firefront", "thunder", "far"]:
 					r[n][-1].rumble = true
+				elif n == "burning":
+					r[n][-1].voicing = 0.56 # smoke breaks up the pitch
+				elif n == "ignite":
+					r[n][-1].body = {drive = 2.2, under = 1.2,
+						n = [[0, 0.33, 1.2, 1900, 270, 95, 0.027, 9]]}
+				elif n == "wall_crash":
+					r[n][-1].body = {drive = 2.7, under = 1.5,
+						n = [[0, 0.19, 1.15, 2300, 310, 120, 0.001, 22], [0.027, 0.23, 0.62, 5200, 600, 450, 0.003, 17]],
+						t = [[0, 0.29, 1.45, 172, 46, 0.001, 17]]}
 				elif n == "pressure":
 					r[n][-1].body = {drive = 1.65, under = 0.76,
 						n = [[0, 0.415, 1.25, 7100, 11500, 2300, 0.072, 1.9],
@@ -669,7 +681,7 @@ static func rebuild(r: Dictionary, loops := false) -> AudioStreamWAV:
 		var strength: float = 0.0 if r.has("body") else r.get("bass", 1.41) if voiced else 0.9
 		var bass := level(shape, from) * strength
 		var bass_step := (level(shape, from + ROW) * strength - bass) / (when[k + 1] - when[k])
-		var voice := sqrt(level(shape, from + 2))
+		var voice: float = sqrt(level(shape, from + 2)) * r.get("voicing", 1.0)
 		for i in range(when[k], when[k + 1]):
 			phase += hz
 			hz += hz_step

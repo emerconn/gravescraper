@@ -256,6 +256,8 @@ func encounter(a, which: String) -> bool:
 				if k.since < 5:
 					peak += maxf(0, maxf(AudioServer.get_bus_peak_volume_left_db(1, 0), AudioServer.get_bus_peak_volume_right_db(1, 0)) + 0.5)
 					frames += 1
+			if which == "kaboom":
+				assert("ignite" in a.heard and "embers" in a.heard)
 			print("SOUND fight with KABOOM, estimated reduction %.2f dB on average" % (peak / frames))
 		_: return false
 	return true

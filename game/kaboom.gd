@@ -215,6 +215,7 @@ var starts := FAR # how far from there your roof begins and ends
 var ends := FAR
 var over_you := false
 var roar: AudioStreamPlayer3D
+var next_crackle := 0.0
 var burning := [] # everyone and everything that does: [what, seconds left, for how long]
 var light := OmniLight3D.new() # one for all of them
 var had := 0.0 # how much was still burning when it did
@@ -448,12 +449,19 @@ func roll(delta: float) -> void:
 # --- Fire on whoever it met ---
 
 func kindle(what: Node3D, secs: float) -> void:
+	arena.play("ignite", what.position)
 	burning.append([what, secs, secs])
 	if burning.size() > TORCHES:
 		burning.pop_front()
 
 # They burn with a trail of fire and smoke behind them, then smoke, and then only glow. The nearest one lights up what's around it.
 func smoulder(delta: float) -> void:
+	# One bed of crackle from the closest body, even when the whole crowd catches.
+	next_crackle -= delta
+	var crackle := over_you and next_crackle <= 0
+	var close := 16.0
+	var ember := Vector3.ZERO
+	var left := 0.0
 	var nearest := INF
 	var spot := Vector3.ZERO
 	for it: Array in burning.duplicate():
@@ -466,9 +474,16 @@ func smoulder(delta: float) -> void:
 		if randf() < delta * lerpf(2, 13, hot):
 			flame(at, lerpf(0.07, 0.2, hot), randi_range(3, 4 + int(hot * 6)))
 		var far := at.distance_to(arena.player.position)
+		if crackle and far < close:
+			close = far
+			ember = at
+			left = it[1] / it[2]
 		if hot > 0 and far < nearest:
 			nearest = far
 			spot = at
+	if left > 0:
+		next_crackle = 0.42
+		arena.play("embers", ember, 0.85 + left * 0.28, linear_to_db(left))
 	light.light_energy = move_toward(light.light_energy, 3.5 if nearest < 25 else 0.0, delta * 9)
 	light.visible = light.light_energy > 0.01
 	if nearest < 25:

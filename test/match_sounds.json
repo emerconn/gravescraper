@@ -1,4 +1,8 @@
 {
+	"ignite": [["freesound/244229.", 1.12, 0.33]],
+	"burning": [["freesound/325548.", 1.18, 1.24, true], ["freesound/556976.", 0.66, 1.24, true]],
+	"embers": [["freesound/563764.", 0.43, 0.66], ["freesound/563764.", 1.71, 0.72]],
+	"wall_crash": [["75-cc0-breaking-falling-hit-sfx/bfh1_rock_breaking_02", 0, 0.64]],
 	"firefront": [["freesound/483313.", 0.45, 4.8]],
 	"pressure": [["freesound/559079.", 0, 0.42], ["freesound/559079.", 0.68, 0.42]],
 	"awaken": [["freesound/802691.", 0, 1.06]],

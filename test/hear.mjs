@@ -9,6 +9,7 @@ writeFileSync(join(root, 'reference/.gdignore'), '');
 const PISTOL = 'gun_pistol/0/1/0', RIFLE = 'gun_rifle/0/1/0', SHOTGUN = 'gun_sawed_off/0/1/0', PAIR = 'gun_pistol/0/0.93/-1.5', SCYTHE = 'gun_scythe/0/1/0', STEP = 'step/0/1/0', WIND = 'wind/0/1/0', HIT = 'hit/0/1/0';
 // sound: [metres away, what covers it, how many ms after that it starts]
 const USUAL = {
+	ignite: [6, 'firefront/3/1/0', 300], burning: [8, 'nuke/0/1/0', 470], embers: [6, WIND, 0], wall_crash: [6, 'nuke/0/1/0', 400],
 	firefront: [3, WIND, 0],
 	pressure: [4, PISTOL, 0],
 	awaken: [10, PISTOL, 0],
