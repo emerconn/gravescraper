@@ -1,4 +1,10 @@
 {
+	"backfall": [["freesound/504626.", 0.24, 0.56]],
+	"palm": [["freesound/82723.", 1.55, 0.26]],
+	"effort": [["freesound/682137.", 0, 0.65, true]],
+	"debris": [["75-cc0-breaking-falling-hit-sfx/bfh1_falling_05", 0, 0.55]],
+	"spall": [["75-cc0-breaking-falling-hit-sfx/bfh1_rock_falling_03", 0, 0.57]],
+	"knee": [["freesound/504617.", 0.29, 0.28]],
 	"ignite": [["freesound/244229.", 1.12, 0.33]],
 	"burning": [["freesound/325548.", 1.18, 1.24, true], ["freesound/556976.", 0.66, 1.24, true]],
 	"embers": [["freesound/563764.", 0.43, 0.66], ["freesound/563764.", 1.71, 0.72]],

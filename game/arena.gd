@@ -1564,7 +1564,7 @@ func listen(delta: float) -> void:
 		play("far", player.position + Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * 9)
 	var hurt := clampf(1 - (player.health - 10) / 35.0, 0, 1)
 	faint = move_toward(faint, hurt, delta * 1.5)
-	Sfx.muffle(faint * 0.75)
+	Sfx.muffle(maxf(faint * 0.75, smoothstep(0, 0.7, player.fall.daze)))
 	air.adjustment_saturation = 1 - faint * 0.7
 	air.adjustment_contrast = 1 + faint * 0.15
 	beat -= delta
@@ -1702,7 +1702,6 @@ func crater(at: Vector3, normal: Vector3, way: Vector3, solid: bool) -> void:
 	var back := (way.bounce(normal) + normal).normalized()
 	spray(at + normal * 0.2, back, 3.0)
 	spray(at + normal * 0.2, normal, 2.0)
-	play("collision", at, 0.75, 5)
 	player.shake = maxf(player.shake, clampf(1.5 - at.distance_to(player.position) / 14, 0, 1.1))
 	if not solid:
 		return

@@ -1394,6 +1394,7 @@ func meets_wall(way: Vector3) -> void:
 	var torso := parts[0]
 	var hit: Dictionary = arena.ray(torso.position - way * 0.5, torso.position + way * 1.6, Arena.WORLD)
 	if not hit:
+		arena.play("thud", position)
 		return
 	arena.crater(hit.position, hit.normal, way, true)
 	arena.spray(torso.position, hit.normal, 2.4)
@@ -2092,6 +2093,7 @@ func crash(way: Vector3) -> void:
 		hit = arena.ray(torso.position, torso.position + Vector3.DOWN * 0.9, Arena.WORLD)
 	var out: Vector3 = hit.normal if hit else Vector3.UP
 	arena.crater(hit.get("position", torso.position), out, way, not hit.is_empty())
+	arena.play("collision", hit.get("position", torso.position), 0.75, 5)
 	end_flight()
 	toss_time = 0
 	run_over(torso.position + Vector3.DOWN * 0.9, 2.1, way)
@@ -2112,6 +2114,7 @@ func slam_into(way: Vector3) -> void:
 	if Engine.get_physics_frames() - slammed > 7:
 		slammed = Engine.get_physics_frames()
 		arena.crater(hit.position, hit.normal, way, true)
+		arena.play("collision", hit.position, 0.75, 5)
 	else:
 		arena.play("collision", hit.position, 0.9)
 		arena.spray(hit.position + hit.normal * 0.2, (way.bounce(hit.normal) + hit.normal).normalized(), 2.5)
@@ -2209,13 +2212,15 @@ func tumble(delta: float) -> void:
 			hurled = 0
 			shove(speed_before * 0.25 + Vector3.UP * 2)
 	var stopped := (speed_before - torso.linear_velocity).length() > 7
-	if stopped and wave and burst and health <= 0 and not smashed and absf(speed_before.normalized().y) < 0.6:
+	var wall_hit: bool = stopped and wave and burst and health <= 0 and not smashed and absf(speed_before.normalized().y) < 0.6
+	if wall_hit:
 		meets_wall(speed_before.normalized())
 	if stopped or speed_before.y < -2.5 and torso.linear_velocity.y > -0.5:
 		if ram:
 			crash(speed_before.normalized())
 			return
-		arena.play("collision" if hurled else "thud", position)
+		if not wall_hit:
+			arena.play("collision" if hurled else "thud", position)
 		if slams and speed_before.length() > 3:
 			drops(torso.position)
 	if stopped:

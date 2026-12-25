@@ -27,6 +27,8 @@ const RANGE := {ignite = 6.5, burning = 9.5, embers = 5.0, wall_crash = 7.0,
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	ringing = -16.5,
+	backfall = 6.0, palm = 0.0, effort = -3.5, debris = 0.5, spall = 4.0, knee = 4.5,
 	ignite = 1.5, burning = 1.5, embers = -4.0, wall_crash = 5.0,
 	firefront = 0.0,
 	pressure = 1.0,
@@ -68,6 +70,9 @@ static var last := {} # name: the variant played most recently
 # What each sound is made of. A list has variants, so repeats don't sound the same.
 static func recipes() -> Dictionary:
 	var r := {
+		ringing = {rate = 11025, loud = 0.55, drive = 1.0,
+			t = [[0.04, 0.71, 0.6, 1840, 1820, 0.12, 1.6]],
+			n = [[0.02, 0.72, 0.22, 3800, 1300, 770, 0.1, 2.7]]},
 		heal = {rate = 32000, drive = 1.6, loud = 0.8, # a sharp breath in, then warmth that melts away
 			n = [[0, 0.32, 0.8, 1200, 5200, 700, 0.2, 3]],
 			t = [[0.16, 1.9, 0.7, 330, 392, 0.03, 3.2], [0.24, 1.9, 0.6, 494, 587, 0.03, 3.2], [0.32, 1.9, 0.5, 659, 784, 0.03, 3]],
@@ -94,8 +99,25 @@ static func recipes() -> Dictionary:
 						t = [[0, 0.36, 0.95, 185, 44, 0.001, 11]]}
 				elif n in ["wind", "rain", "firefront", "thunder", "far"]:
 					r[n][-1].rumble = true
-				elif n == "burning":
-					r[n][-1].voicing = 0.56 # smoke breaks up the pitch
+				elif n in ["burning", "effort"]:
+					r[n][-1].voicing = 0.56
+				elif n in ["backfall", "knee"]:
+					r[n][-1].body = {drive = 2.65, under = 1.2,
+						n = [[0, 0.13, 0.95, 1680, 400, 90, 0.001, 27]],
+						t = [[0, 0.24, 1.4, 159, 43, 0.002, 17]]}
+				elif n == "palm":
+					r[n][-1].body = {drive = 1.65, under = 1.23,
+						n = [[0, 0.087, 1.0, 3100, 640, 210, 0.0004, 36]],
+						t = [[0, 0.095, 0.8, 281, 110, 0.001, 36]]}
+				elif n == "debris":
+					r[n][-1].body = {drive = 1.8,
+						n = [[0, 0.79, 1.12, 4400, 690, 230, 0.082, 3.3]]}
+					r[n][-1].detail = 0.92
+				elif n == "spall":
+					r[n][-1].delay = 0.03
+					r[n][-1].body = {drive = 2.3, under = 1.05,
+						n = [[0, 0.17, 1.1, 3900, 360, 170, 0.001, 19],
+							[0.18, 0.12, 0.71, 5900, 850, 460, 0.001, 31], [0.325, 0.13, 0.55, 7500, 960, 720, 0.002, 38]]}
 				elif n == "ignite":
 					r[n][-1].body = {drive = 2.2, under = 1.2,
 						n = [[0, 0.33, 1.2, 1900, 270, 95, 0.027, 9]]}
@@ -417,6 +439,8 @@ static func setup_buses() -> void:
 	AudioServer.add_bus_effect(0, limit)
 
 static func bus(sound: String) -> String:
+	if sound == "ringing": # inside your ears, still clear while the roof sounds muffled
+		return "Master"
 	return "Rooftop" if sound in REPORT or sound in ["boom", "gun_tesla", "roar"] else "World"
 
 # 0 is clear, 1 is nearly passed out.

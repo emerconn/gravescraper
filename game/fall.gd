@@ -80,7 +80,9 @@ func struck(from: Vector3) -> void:
 	me.neck.speed += Vector3(1.6 * back, 0, -1.6 * right) * hard
 	me.arms.speed += (local * 1.6 + Vector3.UP * 1.2) * hard
 	me.wrist.speed += Vector3(3, -2 * right, -3 * right) * hard
+	arena.play("debris", null, 0.7 if how == "stand" else 1.0, -6 if how == "stand" else 0)
 	if how == "stand":
+		arena.play("spall", lee.position)
 		arena.city.kaboom.shed(lee.position)
 		return
 	me.reloading = 0
@@ -117,17 +119,17 @@ func step(delta: float) -> void:
 			land()
 		if before < HAND and t >= HAND: # on the floor beside you, on the side of your free hand
 			planted = me.position + me.basis * Vector3(side() * 0.36, 0.025, -0.72)
-			arena.play("step", null, 0.7)
+			arena.play("palm", planted)
 		if before < KNEE and t >= KNEE:
 			me.body.speed.y -= 0.7
 			me.arms.speed.y -= 0.6
-			arena.play("pant", null, 0.9)
+			arena.play("effort")
 		if t >= KNEE + 0.15:
 			planted = null
 	elif how == "stagger" and before < 0.34 and t >= 0.34:
 		me.body.speed.y -= 1.0
 		me.shake = maxf(me.shake, 0.6)
-		arena.play("step", null, 0.65, 4)
+		arena.play("knee")
 	me.safe = maxf(me.safe, CARE if t < TIMES[how].over else 0.0)
 	me.dodged = 0.0 if t < TIMES[how].over else 9.0 # what doesn't ask if you're safe asks this
 	if helpless():
@@ -144,8 +146,8 @@ func land() -> void:
 	me.shake = maxf(me.shake, 1.5)
 	me.arms.speed += Vector3(0.6 * right, 1.4, 0.3)
 	me.wrist.speed += Vector3(2.5, -1.5, -3)
-	arena.play("collision")
-	arena.play("hurt", null, 0.9, -3)
+	arena.play("backfall")
+	arena.play("ringing")
 	for k in 2:
 		var b = arena.burst(me.position + Vector3.UP * 0.08, Color("5a4636"), 24, 0.07)
 		b.direction = Vector3.UP * 0.4 + away

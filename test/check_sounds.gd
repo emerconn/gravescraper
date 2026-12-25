@@ -258,6 +258,13 @@ func encounter(a, which: String) -> bool:
 					frames += 1
 			if which == "kaboom":
 				assert("ignite" in a.heard and "embers" in a.heard)
+			else:
+				assert({"open": "backfall", "crate": "knee", "wall": "spall"}[which] in a.heard)
+			if which == "open":
+				assert(get_node_count_in_group("playing_firefront") == 1)
+				k.since = k.OVER - 0.05
+				await create_timer(0.2).timeout
+				assert(get_node_count_in_group("playing_firefront") == 0)
 			print("SOUND fight with KABOOM, estimated reduction %.2f dB on average" % (peak / frames))
 		_: return false
 	return true
