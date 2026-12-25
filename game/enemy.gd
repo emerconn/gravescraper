@@ -30,6 +30,7 @@ const KINDS := {
 	summoner = {health = 130, speed = 1.7, points = 350},
 	necromancer = {health = 150, speed = 1.6, points = 400},
 	floater = {health = 70, speed = 0.9, points = 250}, # floater.gd
+	gargoyle = {health = 150, speed = 2.2, points = 500}, # gargoyle.gd
 	boss = {health = 3000, speed = 1.7, points = 1500},
 	hurler = {health = 3400, speed = 1.6, points = 2500},
 }
@@ -204,7 +205,7 @@ var throat := 1.0
 func _ready() -> void:
 	add_to_group("enemies")
 	var stats: Dictionary = KINDS[kind]
-	throat = {"walker": 0.88, "runner": 1.08, "spitter": 1.2, "host": 0.76, "brute": 0.6, "summoner": 0.8, "necromancer": 0.7, "floater": 0.62, "boss": 0.64, "hurler": 0.55}[kind] * randf_range(0.94, 1.06)
+	throat = {"walker": 0.88, "runner": 1.08, "spitter": 1.2, "host": 0.76, "brute": 0.6, "summoner": 0.8, "necromancer": 0.7, "floater": 0.62, "gargoyle": 0.55, "boss": 0.64, "hurler": 0.55}[kind] * randf_range(0.94, 1.06)
 	max_health = int(stats.health * toughness(arena.wave))
 	health = max_health
 	points = stats.points

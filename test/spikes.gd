@@ -135,6 +135,15 @@ bag.position.y = 2.0
 await get_tree().create_timer(0.3).timeout
 bag.hurt(1000)
 await watch.call("a floater bursts over eight zombies", 1.6)
+await crowd.call(8)
+for i in 3:
+	var stone := put("gargoyle", i * 2.0 - 2.0, 5.0)
+	stone.be("ground")
+await get_tree().create_timer(0.5).timeout
+for e in get_tree().get_nodes_in_group("enemies"):
+	if e is Gargoyle:
+		e.shed()
+await watch.call("three gargoyles burst out of their stone", 1.5)
 await crowd.call(0)
 for i in 12:
 	spawn_enemy("crow")

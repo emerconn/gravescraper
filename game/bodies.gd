@@ -22,10 +22,14 @@ const BUILDS := {brute = {chest = [Vector3(0.92, 0.62, 0.54), Vector3i(11, 7, 7)
 	thigh = [Vector3(0.27, 0.38, 0.29), Vector3i(4, 5, 4)], shin = [Vector3(0.23, 0.35, 0.37), Vector3i(3, 6, 5)], arm = [Vector3(0.31, 0.4, 0.32), Vector3i(4, 5, 4)], hand = [Vector3(0.29, 0.52, 0.3), Vector3i(4, 7, 4)]},
 	floater = {chest = [Vector3(1.62, 1.4, 1.5), Vector3i(15, 13, 14)], head = [Vector3(0.36, 0.36, 0.36), Vector3i(7, 7, 7)], hips = [Vector3(0.6, 0.26, 0.5), Vector3i(6, 3, 4)],
 	thigh = [Vector3(0.29, 0.38, 0.3), Vector3i(3, 5, 3)], shin = [Vector3(0.23, 0.34, 0.36), Vector3i(3, 6, 5)], arm = [Vector3(0.27, 0.36, 0.28), Vector3i(3, 5, 3)], hand = [Vector3(0.21, 0.46, 0.21), Vector3i(3, 7, 3)]},
+	gargoyle = {chest = [Vector3(0.74, 0.58, 0.46), Vector3i(9, 7, 6)], head = [Vector3(0.42, 0.4, 0.44), Vector3i(7, 7, 7)], hips = [Vector3(0.46, 0.26, 0.36), Vector3i(6, 3, 4)],
+	thigh = [Vector3(0.27, 0.38, 0.3), Vector3i(3, 5, 3)], shin = [Vector3(0.2, 0.34, 0.38), Vector3i(3, 6, 5)], arm = [Vector3(0.22, 0.36, 0.23), Vector3i(3, 5, 3)], hand = [Vector3(0.24, 0.48, 0.24), Vector3i(3, 7, 3)]},
+	gargoyle_raw = {chest = [Vector3(0.74, 0.58, 0.46), Vector3i(9, 7, 6)], head = [Vector3(0.42, 0.4, 0.44), Vector3i(7, 7, 7)], hips = [Vector3(0.46, 0.26, 0.36), Vector3i(6, 3, 4)],
+	thigh = [Vector3(0.27, 0.38, 0.3), Vector3i(3, 5, 3)], shin = [Vector3(0.2, 0.34, 0.38), Vector3i(3, 6, 5)], arm = [Vector3(0.22, 0.36, 0.23), Vector3i(3, 5, 3)], hand = [Vector3(0.24, 0.48, 0.24), Vector3i(3, 7, 3)]},
 	hurler = {chest = [Vector3(1.0, 0.64, 0.62), Vector3i(11, 7, 7)], head = [Vector3(0.36, 0.36, 0.36), Vector3i(7, 7, 7)], hips = [Vector3(0.62, 0.27, 0.44), Vector3i(6, 3, 4)],
 	thigh = [Vector3(0.28, 0.38, 0.3), Vector3i(4, 5, 4)], shin = [Vector3(0.24, 0.35, 0.38), Vector3i(3, 6, 5)], arm = [Vector3(0.36, 0.44, 0.37), Vector3i(4, 5, 4)], hand = [Vector3(0.35, 0.58, 0.36), Vector3i(4, 7, 4)]}}
-const SKINS := {walker = "7a9462", runner = "a39a7c", spitter = "93b548", host = "9a8f98", brute = "6d8a58", summoner = "b8a498", necromancer = "8aa694", floater = "8f9c62", hurler = "a07a6a", boss = "8a5252"}
-const SHIRTS := {walker = ["3f4a68", "5c5346", "6e6a60", "2f4a3c"], runner = ["6e2626", "7a4a22", "38383e", "8a8478"], spitter = ["55552f", "4a3a52", "3a4a4a", "5c4a30"], host = ["4c4450", "5a4640", "3c464c", "50503e"], brute = ["33302c", "4a2c22", "2c3440", "3c3a2a"], summoner = ["30101a", "3a1218"], necromancer = ["16281f", "1c2a20"], floater = ["46546c", "7a6248", "5a3c48", "6c6a5c"], hurler = ["2e1c14"], boss = ["1a1418"]}
+const SKINS := {walker = "7a9462", runner = "a39a7c", spitter = "93b548", host = "9a8f98", brute = "6d8a58", summoner = "b8a498", necromancer = "8aa694", floater = "8f9c62", gargoyle = "9a9c95", gargoyle_raw = "9a9c95", hurler = "a07a6a", boss = "8a5252"}
+const SHIRTS := {walker = ["3f4a68", "5c5346", "6e6a60", "2f4a3c"], runner = ["6e2626", "7a4a22", "38383e", "8a8478"], spitter = ["55552f", "4a3a52", "3a4a4a", "5c4a30"], host = ["4c4450", "5a4640", "3c464c", "50503e"], brute = ["33302c", "4a2c22", "2c3440", "3c3a2a"], summoner = ["30101a", "3a1218"], necromancer = ["16281f", "1c2a20"], floater = ["46546c", "7a6248", "5a3c48", "6c6a5c"], gargoyle = ["9a9c95"], gargoyle_raw = ["9a9c95"], hurler = ["2e1c14"], boss = ["1a1418"]}
 const TROUSERS := ["26282e", "3a3226", "2a3040", "1f1e1c"]
 const HAIR := ["1c1612", "4a3420", "6a665e", "2a2220"]
 
@@ -95,6 +99,9 @@ static func sculpt(kind: String, look: int, part: String) -> Dictionary:
 		robed = kind in ["summoner", "necromancer"], stain = Vector3(rng.randi_range(1, 6), rng.randi_range(1, 5), 0)}
 	if style.robed:
 		style.merge({trousers = style.shirt, sleeves = 0, bald = true, bones = 9, skull = 2, cuff = [0, 0]}, true)
+	var carved := kind.begins_with("gargoyle")
+	if carved: # no clothes
+		style.merge({trousers = style.skin * 0.86, bald = true, skull = 2, sleeves = 0, cuff = [0, 0], bones = 9}, true)
 	rng.seed = hash([kind, look, part])
 	var name := part.rstrip("01")
 	var form := shape(kind, name)
@@ -111,11 +118,29 @@ static func sculpt(kind: String, look: int, part: String) -> Dictionary:
 		var color: Variant = painters[name].call(c, d, style, rng)
 		if color != null:
 			m.solid[i] = 1
+			if carved:
+				color = stone(color, c, d, rng) if kind == "gargoyle" else raw(color, rng)
 			var shade := rng.randf_range(0.8, 1.14)
 			m.paint[i] = Color(color.r * shade, color.g * shade, color.b * shade)
 	m.full = m.solid.count(1)
 	m.arrays = Gore.arrays(Gore.snapshot(m, m.solid))
 	return m
+
+# A statue of a zombie, with moss on it. What would be dark on a real one is only deeper.
+static func stone(color: Color, c: Vector3i, d: Vector3i, rng: RandomNumberGenerator) -> Color:
+	if c.y == d.y - 1 and rng.randf() < 0.3 or rng.randf() < 0.035:
+		return Color("56643f")
+	var light := lerpf(0.3, 1.0, smoothstep(0.03, 0.42, color.get_luminance()))
+	return Color("8d8f88") * light * (0.72 if rng.randf() < 0.1 else 1.0)
+
+# And what's under the stone.
+static func raw(color: Color, rng: RandomNumberGenerator) -> Color:
+	var light := color.get_luminance()
+	if light > 0.7:
+		return Color("d2c19a")
+	if rng.randf() < 0.07:
+		return Color("c2481e")
+	return Color("8a2a24") * lerpf(0.35, 1.0, smoothstep(0.03, 0.42, light))
 
 # Each of these gives the colour of a block, or null for no block.
 

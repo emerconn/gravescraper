@@ -1,5 +1,5 @@
 extends SceneTree
-# "rules" checks the rules, "guns" guns, shops, bosses and zombies, "fliers" crows and floaters, "bow" its chain, "kaboom" what it does to everyone,
+# "rules" checks the rules, "guns" guns, shops, bosses and zombies, "fliers" crows, floaters and gargoyles, "bow" its chain, "kaboom" what it does to everyone,
 # "floors" generated floors, and "bot" has a bot fight through three of them. ./test.sh runs them all at once, so give anything long a suite of its own:
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_fps.gd -- rules
 
@@ -14,6 +14,7 @@ func _initialize() -> void:
 		["fliers"]:
 			await crows()
 			await floaters()
+			await gargoyles()
 		["bow"]:
 			var a: Node3D = await new_game(true)
 			a.timer = INF
@@ -2057,6 +2058,162 @@ func what_stands(a) -> Node3D:
 		it.name = "stands"
 		a.game.add_child(it)
 	return a.game.get_node("stands")
+
+# A statue that only moves when you don't look.
+func gargoyles() -> void:
+	var a: Node3D = await new_game()
+	var p = a.player
+	a.go_to_floor(12)
+	a.timer = INF
+	a.drop_due = false
+	await frames(5)
+	var fresh := func(sits := true) -> Node3D:
+		clear(a)
+		for thing in get_nodes_in_group("bodies") + get_nodes_in_group("gibs"):
+			thing.free()
+		a.alive = 1 # or the floor would be over
+		p.health = 100
+		p.safe = 0
+		p.dodged = 9.0
+		p.velocity = Vector3.ZERO
+		a.spawn_enemy("gargoyle")
+		var g = get_nodes_in_group("enemies")[-1]
+		if sits:
+			g.position = g.to_at
+			g.be("perch")
+			g.since = 0.6
+		return g
+	var stare := func(g: Node3D) -> void: aim(p, g.chest())
+	var away := func(g: Node3D) -> void: aim(p, p.camera.global_position * 2 - g.chest())
+	# It comes flying, and sits down where it can see you
+	var g = await fresh.call(false)
+	check(g.mood == "fly" and g.position.distance_to(g.to_at) > 20, "a gargoyle comes from outside")
+	for i in 60 * 4:
+		await physics_frame
+		if g.mood == "perch":
+			break
+	check(g.mood == "perch" and g.position.y > g.ground + 3.9 and g.can_dive(), "and sits on a wall with you in sight")
+	# Look at it, and it's a statue
+	g = await fresh.call()
+	var turns := func(e) -> Array: return e.pieces.map(func(piece): return piece.node.transform) + [e.position, e.rotation]
+	stare.call(g)
+	await frames(3)
+	var was: Array = turns.call(g)
+	for i in 60 * 5:
+		stare.call(g)
+		await physics_frame
+	check(turns.call(g) == was, "it doesn't move while you look at it")
+	var moved := 0
+	for i in 60 * 5:
+		away.call(g)
+		await physics_frame
+		if g.mood != "perch" or turns.call(g) != was:
+			moved = i
+			break
+	check(moved > 10, "but it does when you look away (after %.1f s)" % (moved / 60.0))
+	# The dive: a warning first, whether you look or not
+	for how: String in ["stand", "dodge"]:
+		g = await fresh.call()
+		g.patience = 5
+		g.provoked = true
+		var warned := 0
+		var full: int = g.crust
+		for i in 60 * 12:
+			away.call(g)
+			await physics_frame
+			warned += int(g.mood == "wake")
+			if how == "dodge" and g.mood == "dive" and g.position.distance_to(p.position) < 4.5 and p.dodged > 1:
+				p.stamina = 1.0
+				p.dodge(Vector2.RIGHT)
+			if g.mood == "stuck":
+				break
+		check(g.mood == "stuck" and warned > 65, "it warns you for a while and dives (%.1f s)" % (warned / 60.0))
+		if how == "stand":
+			check(p.health < 75 and p.health > 40 and g.crust == full, "it hits hard if you stand there (%d health)" % p.health)
+			for i in 60 * 14:
+				p.health = 100
+				await physics_frame
+				if g.mood == "perch":
+					break
+			check(g.mood == "perch", "fights on its feet, and then flies back up")
+		else:
+			check(p.health == 100 and g.crust < full * 0.7, "dodge, and it breaks its own stone (%d of %d)" % [g.crust, full])
+	# Stone first, then flesh
+	g = await fresh.call()
+	var before: int = g.health
+	g.hurt(g.crust_full - 1)
+	check(g.health == before and g.crust == 1 and g.seams.all(func(s): return s.visible), "its stone takes everything, and cracks")
+	var stone: Mesh = g.pieces[0].mesh.mesh
+	g.hurt(500)
+	check(g.health == before and g.crust <= 0 and g.pieces[0].mesh.mesh != stone, "until it bursts off")
+	g.hurt(1)
+	check(g.health == before - 1, "then it bleeds")
+	g.hurt(9999)
+	await frames(4)
+	check(g.health <= 0 and a.alive == 1 and not g.parts.is_empty() and g.wings.is_empty(), "and falls off its wall, without its wings")
+	# Everything works on it
+	var hard := []
+	for id in a.Guns.ALL:
+		g = await fresh.call()
+		p.guns.assign([a.Guns.make(id, 2)])
+		p.equip(0)
+		p.god = true
+		var shots := 0
+		while is_instance_valid(g) and g.health > 0 and shots < 60:
+			if id == "scythe": # that takes one at your feet
+				g.be("ground")
+				g.stay = 9
+				g.position = p.position - p.basis.z * 1.6
+				g.position.y = g.ground
+			if g.parts:
+				aim(p, g.parts[0].position)
+			else:
+				aim(p, g.chest())
+			p.draw = 1.0
+			p.shoot(p.weapon())
+			p.fill(p.weapon())
+			shots += 1
+			await frames(50 if id == "gravity" else 14)
+		if a.alive != 1 or is_instance_valid(g) and g.health > 0:
+			hard.append([id, shots, a.alive, g.mood if is_instance_valid(g) else "gone", g.position if is_instance_valid(g) else Vector3.ZERO])
+		p.god = false
+	check(hard.is_empty(), "every gun kills a gargoyle %s" % [hard])
+	p.guns.assign([a.Guns.make("pistol")])
+	p.equip(0)
+	g = await fresh.call()
+	g.chill(1.0, 1, 100)
+	check(g.frozen > 0, "it can be frozen")
+	g.hurt(1)
+	check(g.health <= 0 and a.alive == 1, "and then it shatters")
+	g = await fresh.call()
+	a.insta = 5.0
+	g.hurt(1)
+	a.insta = 0
+	check(g.health <= 0, "insta-kill goes right through the stone")
+	g = await fresh.call()
+	g.swept(Vector3.RIGHT)
+	await frames(150)
+	check(a.alive == 1, "a KABOOM takes it along")
+	# It never keeps a floor from ending: it comes for you wherever you stand and look
+	for n: int in [11, 13, 14, 16]:
+		a.go_to_floor(n)
+		a.timer = INF
+		await frames(5)
+		g = await fresh.call(false)
+		p.god = true
+		var dives := 0
+		var outside := 0
+		var last := ""
+		for i in 60 * 60:
+			await physics_frame
+			if i % 240 < 120:
+				stare.call(g)
+			dives += int(g.mood == "dive" and last != "dive" or g.mood == "ground" and last != "ground")
+			last = g.mood
+			outside += int(g.mood in ["ground", "stuck"] and not a.is_roof(g.position))
+		check(dives >= 3 and outside < 30, "it keeps coming on floor %d (%d times in a minute, %d steps outside)" % [n, dives, outside])
+		p.god = false
+	a.free()
 
 func floaters() -> void:
 	var a: Node3D = await new_game(true)

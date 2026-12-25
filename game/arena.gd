@@ -20,6 +20,7 @@ const Leech := preload("res://game/leech.gd")
 const Crow := preload("res://game/crow.gd")
 const Flock := preload("res://game/flock.gd")
 const Floater := preload("res://game/floater.gd")
+const Gargoyle := preload("res://game/gargoyle.gd")
 const Downpour := preload("res://game/downpour.gd")
 const Bits := preload("res://game/bits.gd")
 const Rites := preload("res://game/rites.gd")
@@ -56,6 +57,7 @@ const RARE := { # from this floor on there is one of these, and one more every s
 	summoner = {floor = 7, every = 5, most = 2},
 	necromancer = {floor = 8, every = 5, most = 2},
 	floater = {floor = 9, every = 4, most = 3}, # two at a time, and not on boss floors
+	gargoyle = {floor = 11, every = 4, most = 3}, # and neither does it
 }
 const SPLATS := 500 # most blood stains from fighting; the oldest go first
 const BLOOD := Color("a00a0a")
@@ -195,7 +197,7 @@ func _ready() -> void:
 	add_child(hud)
 	get_window().size_changed.connect(fit_view)
 	fit_view()
-	Bodies.make_all(Enemy.KINDS.keys())
+	Bodies.make_all(Enemy.KINDS.keys() + ["gargoyle_raw"])
 	warm_up()
 	for line in from_address("cmd").split(";"):
 		if line:
@@ -253,6 +255,18 @@ func warm_up() -> void:
 	leech.hull.disabled = true
 	all.add_child(Leech.Maw.new())
 	leech.position = Vector3.ZERO
+	for part: String in Bodies.PARTS: # what's under a gargoyle's stone
+		for look in Bodies.LOOKS:
+			var flesh := MeshInstance3D.new()
+			flesh.mesh = Bodies.model("gargoyle_raw", look, part).mesh
+			flesh.material_override = coat
+			all.add_child(flesh)
+	for raw: bool in [false, true]:
+		for side: float in [-1.0, 1.0]:
+			all.add_child(Gargoyle.wing_half(1, side, raw))
+			all.add_child(Gargoyle.wing_half(3, side, raw))
+		all.add_child(Gargoyle.trim("horns", raw))
+		all.add_child(Gargoyle.trim("tail", raw))
 	var crows := Flock.new()
 	crows.process_mode = PROCESS_MODE_DISABLED
 	all.add_child(crows)
@@ -1132,7 +1146,7 @@ func start_wave() -> void:
 	drop_due = not boss_due # the boss brings its own
 	rare.clear()
 	for kind: String in RARE:
-		for i in clampi((wave - RARE[kind].floor) / RARE[kind].every + 1, 0, RARE[kind].most) if wave >= RARE[kind].floor and not (boss_due and kind in ["crow", "floater"]) else 0:
+		for i in clampi((wave - RARE[kind].floor) / RARE[kind].every + 1, 0, RARE[kind].most) if wave >= RARE[kind].floor and not (boss_due and kind in ["crow", "floater", "gargoyle"]) else 0:
 			rare.append(kind)
 	rare.shuffle()
 	Floors.generate(tower_seed, wave + 1) # now, so it's ready when it's needed
@@ -1288,7 +1302,7 @@ func together(kind: String) -> int:
 	return Crow.many(wave) if kind == "crow" else 2 if kind == "floater" else 1
 
 func make_enemy(kind: String) -> Enemy:
-	var e: Enemy = Crow.new() if kind == "crow" else Floater.new() if kind == "floater" else Rites.new() if kind in Rites.RITES else Hurler.new() if kind == "hurler" else Brute.new() if kind in ["brute", "boss"] else Enemy.new()
+	var e: Enemy = Crow.new() if kind == "crow" else Floater.new() if kind == "floater" else Gargoyle.new() if kind == "gargoyle" else Rites.new() if kind in Rites.RITES else Hurler.new() if kind == "hurler" else Brute.new() if kind in ["brute", "boss"] else Enemy.new()
 	e.arena = self
 	e.kind = kind
 	return e
