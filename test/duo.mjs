@@ -1,5 +1,5 @@
 // Two browsers play the build together, in a real room, and both are photographed: reference/duo.png, one row for each moment.
-//   node test/duo.mjs [console commands for both, like "god;give smg"]
+//   node test/duo.mjs [console commands for both, like "god;give smg"]      SITE=https://emerconn.com/gravescraper/ plays what's live
 import {spawn, spawnSync} from 'node:child_process';
 import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -46,7 +46,7 @@ async function browser(name) {
 		},
 		open: async url => {
 			await cmd('Page.navigate', {url});
-			while (!await b.js("location.port && document.readyState === 'complete' && !document.getElementById('status')")) await sleep(100);
+			while (!await b.js("location.host && document.readyState === 'complete' && !document.getElementById('status')")) await sleep(100);
 			await sleep(1500);
 		},
 	};
@@ -59,8 +59,8 @@ async function browser(name) {
 
 let failed = false;
 try {
-	children.push(spawn('npx', ['-y', 'wrangler@4.177.0', 'dev', '-c', join(root, 'web/wrangler.jsonc'), '--port', PORT, '--inspector-port', '0'], {stdio: 'ignore'}));
-	const url = `http://localhost:${PORT}/gravescraper/`, asks = process.argv[2] ? '&cmd=' + encodeURIComponent(process.argv[2]) : '';
+	if (!process.env.SITE) children.push(spawn('npx', ['-y', 'wrangler@4.177.0', 'dev', '-c', join(root, 'web/wrangler.jsonc'), '--port', PORT, '--inspector-port', '0'], {stdio: 'ignore'}));
+	const url = process.env.SITE ?? `http://localhost:${PORT}/gravescraper/`, asks = process.argv[2] ? '&cmd=' + encodeURIComponent(process.argv[2]) : '';
 	while (!await fetch(url).then(r => r.ok, () => false)) await sleep(200);
 	const [a, b] = await Promise.all([browser('ONE'), browser('TWO')]);
 	const both = async what => rows.push([what, ...await Promise.all([a, b].map(async p => (await p.cmd('Page.captureScreenshot')).data))]);

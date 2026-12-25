@@ -858,8 +858,9 @@ func paint_menu() -> void:
 		return sum + key_width(k[0], 14) + 8 + plain.get_string_size(k[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 30, -30.0))
 	wide = maxf(580, maxf(wide, widths.max())) + 90
 	strip(Rect2(middle - wide / 2, 262, wide, 232), Color(0.03, 0.035, 0.035, 0.9), 12)
-	text(Vector2(middle, 312), "PAUSED" if again else "CLICK TO CLIMB", 48, BONE, 0)
-	text(Vector2(middle, 339), "click or press Esc to go on" if again else "clear each floor, take the stairs, don't look down", 17, Color(AMBER, 0.75 + 0.25 * sin(time * 3)), 0, plain, 0)
+	var on: bool = arena.coop and not arena.get_tree().paused # for the others
+	text(Vector2(middle, 312), "CLICK TO CLIMB" if not again else "THE OTHERS PLAY ON" if on else "PAUSED", 48, BONE, 0)
+	text(Vector2(middle, 339), "nobody hunts you in here. click or press Esc to go on" if again and on else "click or press Esc to go on" if again else "clear each floor, take the stairs, don't look down", 17, Color(AMBER, 0.75 + 0.25 * sin(time * 3)), 0, plain, 0)
 	ink.draw_rect(Rect2(middle - 290, 354, 580, 2), BLOOD)
 	for r in rows.size():
 		var at := Vector2(middle - widths[r] / 2, 372 + r * 38)

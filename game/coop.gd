@@ -943,6 +943,8 @@ func bury(tag: int, gone: int, how: int, kick: Vector3) -> void:
 		return
 	roll.erase(tag)
 	arena.alive = roll.size()
+	if arena.city.kaboom.sweeping(): # that one pays all of you, whoever's wave was first
+		arena.earn(e.points)
 	arena.quiet = true
 	if not mine(e):
 		e.whose = net.me
