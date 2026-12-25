@@ -107,7 +107,7 @@ var level: Node3D # the floor being fought on
 var next: Node3D # the floor above, only once this one is cleared
 var steps: Array[MeshInstance3D] = [] # of the stairs up to it, bottom first
 var ambience := AudioStreamPlayer.new()
-var heart := AudioStreamPlayer.new()
+var danger := preload("res://game/danger.gd").new()
 var faint := 0.0 # how muffled things sound, 0-1
 var air: Environment
 var city := City.new()
@@ -116,7 +116,6 @@ var rain := AudioStreamPlayer.new()
 var heard := {} # sound: when it last started
 var breath := 0.0
 var pursuer: Enemy
-var beat := 0.0 # until the next heartbeat
 var far_time := 15.0 # until the next sound from the city
 var wave := 0
 var score := 0 # only goes up
@@ -191,7 +190,6 @@ func _ready() -> void:
 	build_splats()
 	Sfx.start()
 	game.add_child(ambience)
-	game.add_child(heart)
 	game.add_child(rain)
 	Floors.picked.clear()
 	level = build_floor(1)
@@ -1178,7 +1176,10 @@ func start_wave() -> void:
 	rare.shuffle()
 	Floors.generate(tower_seed, wave + 1) # now, so it's ready when it's needed
 	hud.announce("FLOOR %d\n%s" % [wave, Floors.theme(tower_seed, wave).boss if boss_due else Floors.TWISTS[twist()].name if twist() else Floors.theme(tower_seed, wave).name])
-	play("roar" if boss_due else "wave")
+	danger.quiet = 0
+	danger.knock = 0 if boss_due else 1.3
+	if boss_due:
+		play("roar")
 
 func floor_cleared() -> void:
 	if next:
@@ -1191,10 +1192,11 @@ func floor_cleared() -> void:
 		g.reserve = mini(g.reserve + g.stats.reserve / 2, g.stats.reserve)
 	get_tree().create_timer(0.08, false).timeout.connect(open_market) # the floor above was work enough for one frame
 	hud.announce("FLOOR CLEARED +%d\n%s" % [bonus, "Take a coffin, choose a floor, climb" if (wave + 1) % BOSS_EVERY else "Take a coffin, then climb"])
+	danger.clear(self)
 	play("rumble")
 	# The weight settles overhead after the last gunshot dies away.
 	var above := player.position + Vector3.UP * FLOOR_H + player.basis.x * randf_range(-3, 3)
-	next.create_tween().tween_callback(play.bind("strain", above, randf_range(0.72, 0.9))).set_delay(BUILD_TIME)
+	next.create_tween().tween_callback(play.bind("strain", above, randf_range(0.72, 0.9), -11)).set_delay(BUILD_TIME)
 
 # The next floor comes down out of the sky.
 func lower_next() -> void:
@@ -1618,6 +1620,10 @@ func play(sound: String, at = null, pitch := 1.0, louder := 0.0) -> Node:
 		if now - heard.get(sound, -1000) < 420:
 			louder -= 4
 		breath = maxf(breath, 0.6)
+	if sound in ["far", "thunder"]:
+		louder -= danger.hush_db
+	elif sound == "dig":
+		louder -= 7 * danger.level
 	heard[sound] = now
 	var out: Node = AudioStreamPlayer.new() if at == null else AudioStreamPlayer3D.new()
 	out.stream = Sfx.pick(sound)
@@ -1649,7 +1655,7 @@ func hush(playing) -> void:
 	fade.tween_property(playing, "volume_db", -50.0, 0.06)
 	fade.tween_callback(playing.queue_free)
 
-# Wind, the city, and what being nearly dead sounds like.
+# Wind, the city, and the sound of being hunted.
 func listen(delta: float) -> void:
 	breath -= delta
 	if is_instance_valid(pursuer):
@@ -1666,28 +1672,26 @@ func listen(delta: float) -> void:
 		rain.bus = "World"
 		rain.volume_db = -60
 		rain.play()
-	rain.volume_db = linear_to_db(maxf(city.now.rain, 0.001)) + Sfx.LEVELS.rain
-	ambience.volume_db = Sfx.LEVELS.wind + city.now.wind * 5
+	var hurt := clampf(1 - (player.health - 10) / 35.0, 0, 1)
+	var before := danger.beat
+	danger.listen(self, delta, hurt)
+	if hurt > 0.2 and danger.beat > before:
+		hud.pulse = 1
+	var returning := city.kaboom.returns()
+	var hush_db := 0.0 if city.kaboom.since < City.Kaboom.LEAVES else danger.hush_db * (1 - returning)
+	rain.volume_db = linear_to_db(maxf(city.now.rain, 0.001)) + Sfx.LEVELS.rain - hush_db
+	ambience.volume_db = Sfx.LEVELS.wind + city.now.wind * 5 - hush_db
 	if city.kaboom.since < City.Kaboom.LEAVES:
 		ambience.volume_db += 8 * (1 - smoothstep(0, 1.65, absf(city.kaboom.due(player.position))))
-	ambience.volume_db += 7 * city.kaboom.returns()
+	ambience.volume_db += 7 * returning
 	far_time -= delta
 	if far_time <= 0:
 		far_time = randf_range(12, 35)
 		play("far", player.position + Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * 9)
-	var hurt := clampf(1 - (player.health - 10) / 35.0, 0, 1)
 	faint = move_toward(faint, hurt, delta * 1.5)
 	Sfx.muffle(maxf(faint * 0.75, smoothstep(0, 0.7, player.fall.daze)))
 	air.adjustment_saturation = 1 - faint * 0.7
 	air.adjustment_contrast = 1 + faint * 0.15
-	beat -= delta
-	if hurt > 0.2 and beat <= 0 and "heart" in Sfx.all:
-		beat = 1.05 - hurt * 0.45
-		hud.pulse = 1
-		heart.stream = Sfx.all.heart[0]
-		heart.volume_db = Sfx.LEVELS.heart - 12 * (1 - hurt)
-		heart.pitch_scale = 0.9 + hurt * 0.3
-		heart.play()
 
 # Something thrown away in a reload: it falls, clatters and lies there for a while.
 # clinks: when it hits the floor.

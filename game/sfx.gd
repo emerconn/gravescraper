@@ -45,13 +45,13 @@ const LEVELS := {
 	chant = 0.0, invoke = 1.0, beam = -7.0, sever_rite = 3.0,
 	stomp = 3.5, pound = 4.0, slam = 6.0,
 	grasp = 3.0, hoist = 3.5, hurl = 4.0, collision = 5.0,
-	run = 2.5, pant = -3.0,
+	run = 2.5, pant = -3.0, gasp = -2.0, exhale = -1.0, girder = -4.0,
 	coins = -1.0, nuke = 10.5, mag_out = -5.0, mag_in = -3.0, rack = -2.5, clack = -3.0, shell_in = -3.5, lock = -3.0, click = -3.5, spin = -1.0, rain = -18.0, thunder = 0.5,
 	gun_revolver = 10.0, gun_sawed_off = 10.0, gun_pistol = 9.0, step = -3.5, shuffle = -1.0, casing = -10.0, impact = 5.5, thud = 0.0, groan = -1.5, hit = 0.0,
 	headshot = 1.0, snarl = -3.5, scream = -1.5, slice = 2.5, kill = -0.5, gore = -3.5, chunk = -6.0, plop = -14.5, rip = 2.5, head = 3.5, chest = 3.5, crack = -4.0,
 	roar = 3.5, boom = 7.0, blast = 8.5, dig = 4.0, hurt = -6.5, gun_minigun = 5.5, gun_smg = 7.5, gun_rifle = 8.5, gun_nail_gun = 6.5, gun_freeze = 0.0,
 	buy = -2.5, deny = -2.0, wind = -12.0, strain = 0.5, heart = 0.5, far = 0.5, wonder = 0.0, heal = -0.5, power = 0.5, swing = -8.0, orb = 3.0, die = -7.0, reload_minigun = -13.5,
-	gun_scythe = -1.0, gun_gravity = 4.5, gun_tesla = -0.5, shatter = 3.5, freeze = 2.5, wave = 0.5, rumble = -2.5} # dB
+	gun_scythe = -1.0, gun_gravity = 4.5, gun_tesla = -0.5, shatter = 3.5, freeze = 2.5, wave = -4.0, rumble = 3.0} # dB
 const EASE := 0.25 # the last share of every layer slides to silence; stopping short clicks
 const VOICES := 18 # sounds at once; beyond that the small ones make way
 const SMALL := ["embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
@@ -83,8 +83,26 @@ static func recipes() -> Dictionary:
 			t = [[0.16, 1.9, 0.7, 330, 392, 0.03, 3.2], [0.24, 1.9, 0.6, 494, 587, 0.03, 3.2], [0.32, 1.9, 0.5, 659, 784, 0.03, 3]],
 			m = [[0.32, 1.7, 0.12, 1568, 4]]},
 		spin = many(3, ratchet),
-		wave = {rate = 16000, drive = 2.0, loud = 0.95, t = [[0, 1.6, 1.0, 88, 34, 0.003, 3.2], [0.42, 1.8, 0.9, 80, 31, 0.003, 2.8]], n = [[0, 0.5, 0.5, 1200, 140, 40, 0.003, 9], [0.42, 1.6, 0.4, 900, 100, 40, 0.003, 3]], v = [[0.42, 2.0, 0.35, 41, 39, 0.3, 0.1, 0.5]], echo = [[0.26, 0.25]]},
-		rumble = {rate = 11025, drive = 2.0, loud = 0.85, n = [[0, 2.0, 1.0, 260, 120, 25, 0.25, 1.1], [0.2, 1.6, 0.35, 1400, 500, 200, 0.3, 1.8]], t = [[0, 1.9, 0.6, 38, 52, 0.3, 1]]},
+		# Two knocks through a split girder. The second one comes back from further down.
+		wave = {shape = Shapes.ALL.hammer[1], drive = 1.3, loud = 0.94, detail = 0.26,
+			body = {drive = 1.45,
+				m = [[0, 1.8, 0.39, 312, 3.1], [0.003, 2.2, 0.36, 319, 2.1], [0.01, 1.7, 0.18, 964, 2.6], [0.31, 1.8, 0.41, 149, 2.1]],
+				n = [[0, 0.12, 1.05, 3400, 300, 160, 0.001, 59], [0.308, 0.27, 1.2, 1250, 230, 120, 0.005, 26]],
+				echo = [[0.22, 0.17], [0.76, 0.27], [1.41, 0.11]]}},
+		girder = {shape = Shapes.ALL.strain[0], drive = 1.45, loud = 0.95, detail = 0.36, onset = 0.19,
+			body = {drive = 1.3, v = [[0.05, 1.6, 0.43, 52, 86, 0.12, 0.05, 0.54]],
+				n = [[0.15, 1.82, 0.42, 420, 1670, 230, 1.3, 0.5], [1.38, 0.47, 1.2, 1700, 90, 110, 0.002, 14]],
+				m = [[0.48, 1.11, 0.09, 867, 4], [0.83, 1.29, 0.095, 892, 3.4], [1.38, 1.29, 0.56, 150, 2.9], [1.45, 1.29, 0.48, 446, 3.4]],
+				echo = [[0.34, 0.32]]}},
+		# Let the gun speak first. A stone blow underneath it, then the same split in the steel.
+		rumble = {shape = Shapes.ALL.kneel[0], drive = 1.65, loud = 0.95, detail = 0.68, delay = 0.18,
+			body = {drive = 2.25, n = [[0, 0.32, 1.45, 1450, 125, 90, 0.004, 19], [0.1, 1.43, 0.64, 500, 110, 46, 0.08, 2.4]],
+				t = [[0, 0.49, 1.4, 174, 43, 0.001, 12]], m = [[0.075, 2.3, 0.64, 137, 1.67], [0.083, 2.2, 0.56, 139, 1.06], [0.13, 1.8, 0.23, 395, 2.5]],
+				echo = [[0.19, 0.4], [0.45, 0.25]]}},
+		exhale = {shape = Shapes.ALL.pant[1], drive = 1.2, loud = 0.94, detail = 0.24, onset = 0.13,
+			body = {drive = 1.05, v = [[0, 0.34, 0.42, 156, 96, 0.92, 0.29, 0.68], [0.26, 0.85, 0.21, 119, 74, 0.98, 0.64, 0.18]],
+				n = [[0, 1.39, 0.94, 2290, 1150, 430, 0.28, 1.45], [0.32, 0.78, 0.26, 3800, 1800, 920, 0.11, 3.4]]}},
+		gasp = [],
 		freeze = {rate = 32000, drive = 1.3, loud = 0.7, n = [[0, 0.7, 0.5, 3000, 9000, 2200, 0.15, 5], [0.12, 0.02, 0.8, 12000, 7000, 2500, 0.0005, 200], [0.21, 0.02, 0.9, 12000, 6000, 2000, 0.0005, 180], [0.33, 0.03, 1.0, 11000, 5000, 1800, 0.0005, 140]], m = [[0.2, 0.4, 0.2, 3300, 12]]},
 	}
 	for id: String in Guns.ALL:
@@ -290,7 +308,17 @@ static func recipes() -> Dictionary:
 					r[n][-1].body = {drive = 2.8, under = 0.93,
 						t = [[0, 0.22, 1.4, 161, 39, 0.001, 20]],
 						n = [[0, 0.17, 1.0, 1200, 340, 80, 0.001, 25], [0.07, 0.1, 0.57, 3200, 450, 280, 0.001, 35]]}
+				elif n == "heart":
+					r[n][-1].detail = 0.66
+					r[n][-1].body = {drive = 2.2, dull = 560,
+						n = [[0.055, 0.11, 1.1, 660, 120, 90, 0.013, 32], [0.218, 0.145, 1.0, 560, 160, 60, 0.009, 35]],
+						t = [[0.038, 0.16, 0.91, 105, 53, 0.023, 20], [0.21, 0.28, 0.91, 118, 48, 0.015, 15]],
+						m = [[0.22, 0.14, 0.19, 260, 32]]}
 				elif n == "pant":
+					# The same breath catches halfway in when something's on your heels.
+					r.gasp.append({shape = shape, drive = 1.2, loud = 0.94, detail = 0.35, onset = 0.09,
+						body = {drive = 1.2, v = [[0, 0.27, 0.42, 118, 164, 0.99, 0.17, 0.26], [0.21, 0.3, 0.34, 157, 186, 0.94, 0.28, 0.52]],
+							n = [[0.04, 0.43, 0.72, 1400, 3400, 690, 0.26, 1.35], [0.49, 0.19, 0.32, 2050, 920, 470, 0.064, 3.1]]}})
 					# Mic wind is loud in the original. Keep the mouth and the air, lose the pitched bass.
 					r[n][-1].onset = 0.085
 					r[n][-1].body = {drive = 1.15, under = 0.6,
@@ -482,7 +510,7 @@ static func setup_buses() -> void:
 	AudioServer.add_bus_effect(0, limit)
 
 static func bus(sound: String) -> String:
-	if sound == "ringing": # inside your ears, still clear while the roof sounds muffled
+	if sound in ["ringing", "heart"]: # inside your ears, still clear while the roof sounds muffled
 		return "Master"
 	return "Rooftop" if sound in REPORT or sound in ["boom", "gun_tesla", "roar"] else "World"
 

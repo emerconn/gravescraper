@@ -1,0 +1,80 @@
+extends RefCounted
+# What's close enough to matter, and what the player can't see coming.
+var level := 0.0
+var target := 0.0
+var scan := 0.0
+var beat := 0.0
+var breath := 0.0
+var steel := 0.0
+var girder: Node
+var quiet := 0.0
+var knock := 0.0
+var hush_db := 10.0
+
+func read(arena) -> float:
+	var p = arena.player
+	var nearest := 0.0
+	var crowd := 0.0
+	var enemies: Array = arena.get_tree().get_nodes_in_group("enemies")
+	for e in enemies:
+		var distance: float = e.position.distance_to(p.position)
+		if distance >= 16:
+			continue
+		var near := 1 - smoothstep(1.5, 16, distance)
+		nearest = maxf(nearest, near)
+		var unseen: bool = not e.sees or not p.camera.is_position_in_frustum(e.position + Vector3.UP * 1.2)
+		crowd += near * (0.29 if unseen else 0.09)
+	var gun: Dictionary = p.weapon()
+	var empty := 0.23 if gun.stats.mag and not gun.ammo else 0.0
+	var hurt := maxf(0, 1.0 - float(p.health) / p.max_health)
+	var pressure := minf(0.26, enemies.size() * 0.04)
+	var exposed := minf(1, nearest + pressure * 3)
+	return minf(1, pressure + crowd + nearest * 0.4 + (hurt * 0.36 + empty) * exposed)
+
+# Leave space for the last shot and the weight of the new floor.
+func clear(arena) -> void:
+	arena.hush(girder)
+	quiet = 10.0
+	level = 0
+	target = 0
+	steel = 0
+
+func listen(arena, delta: float, hurt: float) -> void:
+	var p = arena.player
+	if arena.next and arena.alive == 0:
+		# A parasite can come out of the mystery box after the floor is clear.
+		if level > 0:
+			clear(arena)
+		if quiet > 0:
+			quiet -= delta
+			if quiet <= 7.8 and quiet + delta > 7.8 and p.stamina >= 0.58:
+				arena.play("exhale", null, 0.88)
+			if quiet <= 2.6 and quiet + delta > 2.6:
+				arena.play("wave", p.position + Vector3.DOWN * 4, 0.61, -1)
+		hush_db = 10 + 28 * smoothstep(0, 3, quiet)
+		return
+	if knock > 0:
+		knock -= delta
+		if knock <= 0:
+			arena.play("wave")
+	scan -= delta
+	if scan <= 0:
+		scan = 0.1
+		target = read(arena)
+	level = move_toward(level, target, delta * (3.8 if target > level else 0.17))
+	var pulse := maxf(level, hurt)
+	beat -= delta
+	breath -= delta
+	steel -= delta
+	# Hold your breath as you shoot. Hear it again in the gap for a reload.
+	var firing: bool = p.cooldown > 0 and p.reloading <= 0
+	if pulse > 0.21 and beat <= 0:
+		beat = randf_range(0.94, 1.06) * lerpf(1.06, 0.42, pulse)
+		arena.play("heart", null, 0.86 + pulse * 0.32, lerpf(-21, -8, pulse) - (7 if firing else 0))
+	if level > 0.38 and breath <= 0 and not firing and p.stamina >= 0.58 and p.next_breath <= -0.3:
+		breath = lerpf(2.8, 1.12, level) * randf_range(0.85, 1.21)
+		arena.play("gasp", null, 0.76 + 0.31 * level, lerpf(-14, 3, level))
+	if target > 0.2 and steel <= 0:
+		steel = randf_range(8, 15)
+		girder = arena.play("girder", p.position + Vector3.DOWN * 3, randf_range(0.6, 0.77), 1 + 4 * target)
+	hush_db = 10 + level * 14

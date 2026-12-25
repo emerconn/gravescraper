@@ -94,7 +94,11 @@ func _initialize() -> void:
 		captured = await encounter(a, only)
 		tape.set_recording_active(false)
 		if captured:
-			tape.get_recording().save_to_wav("res://reference/fight_%s.wav" % only)
+			var recording := tape.get_recording()
+			if only == "roof": # the headless mixer runs a little behind the physics clock
+				assert(recording.get_length() >= 60)
+				recording.data = recording.data.slice(0, recording.mix_rate * 60 * 4) # stereo, 16-bit
+			recording.save_to_wav("res://reference/fight_%s.wav" % only)
 	if only and only != "stairs":
 		if not captured:
 			push_error("Unknown encounter " + only)
@@ -133,6 +137,58 @@ func encounter(a, which: String) -> bool:
 	p.rotation.y = 0
 	await create_timer(0.2).timeout
 	match which:
+		"roof":
+			# A minute on floor four. Stage the entrances in the open stairwell, let them hunt and fight.
+			seed(4)
+			a.go_to_floor(4)
+			a.timer = 1e9
+			p.position = a.stairs_foot() + Vector3(0, -1.6, 5)
+			p.guns.assign([a.Guns.make("revolver")])
+			p.equip(0)
+			p.endless = false
+			var entrances := [6, 11, 13, 14, 17, 18, 18, 20, 24, 27, 28, 29, 30, 32, 35, 44]
+			assert(a.to_spawn == entrances.size())
+			var cleared := false
+			for frame in 64 * 60:
+				await physics_frame
+				var second := frame / 60
+				p.god = p.health <= 40
+				while a.to_spawn and entrances[-a.to_spawn] == second:
+					a.to_spawn -= 1
+					var e = a.make_enemy("runner" if a.to_spawn in [3, 5, 7, 10] else "walker")
+					e.position = a.stairs_foot() + Vector3(1.6 * (a.to_spawn % 3 - 1), -1.6, 11 if a.to_spawn % 2 else -1)
+					a.game.add_child(e)
+					a.alive += 1
+					if second == entrances[0]:
+						e.unearth()
+				if frame == 5 * 60:
+					assert(a.danger.level == 0 and "wave" in a.heard and "heart" not in a.heard)
+				if frame == 9 * 60:
+					assert(a.danger.level > 0.5 and "girder" in a.heard and "gasp" in a.heard)
+					var behind: float = a.danger.read(a)
+					p.rotation.y = PI
+					var facing: float = a.danger.read(a)
+					var rounds: int = p.weapon().ammo
+					p.weapon().ammo = 0
+					assert(behind > facing and a.danger.read(a) > facing)
+					p.weapon().ammo = rounds
+					p.rotation.y = 0
+				if a.next and not cleared:
+					print("SOUND last kill at %.2f s, health %d" % [frame / 60.0, p.health])
+					cleared = true
+				if frame % 9 or second < 10 or (second >= 43 and second < 49):
+					continue
+				var target = null
+				for e in get_nodes_in_group("enemies"):
+					if e.rising <= 0 and (target == null or e.position.distance_to(p.position) < target.position.distance_to(p.position)):
+						target = e
+				if target:
+					var to: Vector3 = target.position + Vector3.UP * (0.4 if target.crawling else 1.3) - p.camera.global_position
+					p.rotation.y = atan2(-to.x, -to.z)
+					p.camera.rotation.x = atan2(to.y, Vector2(to.x, to.z).length())
+					p.click = 0.08
+			assert(cleared and "rasp" in a.heard and "gun_revolver" in a.heard)
+			assert(a.danger.level == 0 and a.heard.heart < a.heard.exhale and a.heard.exhale < a.heard.wave)
 		"behind", "surrounded":
 			p.position = a.cell_center(9, 14)
 			p.rotation.y = PI

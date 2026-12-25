@@ -16,7 +16,7 @@ The player should be afraid before anything attacks, feel their heart race, feel
 
 Silence is the strongest sound you have. Something loud only frightens after something quiet.
 
-**Sound knows how much danger you're in**, from 0 to 1: how near they are, how many, how many out of sight, your health, an empty magazine. That drives your heartbeat, your breath, the groaning of the building, and how much of the rest of the world you still hear. It rises fast and falls slowly. Nothing did this yet as of 2026-12-25: there was one loop of wind, and a heartbeat only when badly hurt. It belongs in a small script of its own that reads the game and changes nothing in it.
+**Sound knows how much danger you're in**, from 0 to 1. `game/danger.gd` reads how near they are, how many, how many out of sight, your health and an empty magazine. That drives your heartbeat, your breath, the groaning of the building, and how much of the rest of the world you still hear. It rises fast and falls slowly until the last kill. Keep the script out of gameplay.
 
 **Power.** Everything else steps back for a moment before the biggest hits, and then they land with full force: a crack, a punch in the chest, and the answer from the towers. A kill is a reward, and a kill with a big gun is a bigger one.
 
@@ -49,6 +49,8 @@ It has to work on laptop speakers as well, where there's no deep bass and hardly
 - Keep the approach audible in lulls. `strain` plays as the next floor settles.
 
 ## Listening
+
+- `node test/check_sounds.mjs --fight=roof` records a minute on floor 4 to `reference/fight_roof.wav`. The test stages the entrances and turns to shoot. In play the same sounds follow whoever comes for you, whenever they get there.
 
 - **Codex can hear (Astra models), so listen, don't only measure.** There is no playback, but the exec tool's `audio()` passes a file straight to the model. Make a small clip with `test/audio.sh ffmpeg -v error -y -i reference/a.wav -t 8 -ac 1 reference/clip.mp3`. Then, in one exec call, read it with `base64 -i reference/clip.mp3` (set `max_output_tokens` high enough that nothing is cut off) and call `audio("data:audio/mpeg;base64," + text)`. Use `-ac 2` to judge where something comes from. Claude Code can't hear and must say so.
 - For ffmpeg, ffprobe and sox use `test/audio.sh sox reference/a.wav -n stat`, which runs them in Docker. Installed copies may not start. It only sees files inside the worktree.
