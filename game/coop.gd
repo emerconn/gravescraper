@@ -796,7 +796,7 @@ func raise(v: Array) -> void:
 	if e.raised and e.kind == "floater":
 		e.empty = true
 	e.speed = clampf(v[13], 0, 12)
-	for i in range(1, mini(e.pieces.size(), 11)):
+	for i in range(1, mini(e.pieces.size(), e.own)):
 		if v[9] >> i & 1:
 			e.vanish(e.pieces[i])
 	if e.kind == "gargoyle" and v[14] < e.crust:
@@ -820,7 +820,7 @@ func raise(v: Array) -> void:
 
 func gone_of(e: Enemy) -> int:
 	var all := 0
-	for i in mini(e.pieces.size(), 11):
+	for i in mini(e.pieces.size(), e.own):
 		all |= int(e.pieces[i].has("gone")) << i
 	return all
 
@@ -948,7 +948,7 @@ func feel(e: Enemy, much: int) -> void:
 func lose(e: Enemy, gone: int, crawls: bool) -> void:
 	report(e)
 	arena.quiet = true
-	for i in range(1, mini(e.pieces.size(), 11)):
+	for i in range(1, mini(e.pieces.size(), e.own)):
 		if gone >> i & 1 and not e.pieces[i].has("gone"):
 			e.sever(i, e.random_direction() * 2 + Vector3.UP * 3)
 			if mine(e) and i > 1 and e.health > 0:
@@ -980,7 +980,7 @@ func bury(tag: int, gone: int, how: int, kick: Vector3) -> void:
 		e.die()
 		e.queue_free()
 	else:
-		for i in range(1, mini(e.pieces.size(), 11)):
+		for i in range(1, mini(e.pieces.size(), e.own)):
 			if gone >> i & 1 and not e.pieces[i].has("gone") and not e.pieces[e.pieces[i].on].has("gone"):
 				e.sever(i, kick + e.random_direction() * 2 + Vector3.UP * 3)
 		e.shattered = how & 2

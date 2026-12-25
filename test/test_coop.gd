@@ -535,6 +535,10 @@ func wings() -> void:
 		h.charge = 0.0
 	await wait(7)
 	check(of_kind("hurler").size() == 1, "it's there")
+	if who == 0:
+		for h in of_kind("hurler"):
+			h.sever(11, Vector3.UP)
+	check(await until(func() -> bool: return of_kind("hurler").all(func(h) -> bool: return h.pieces[11].has("gone") and h.pieces[13].has("gone")), 5), "an arm of its second pair comes off for everybody")
 	await same("thrown about")
 	if who == 1: # it's gone with whoever it was after
 		a.coop.net.socket.close()

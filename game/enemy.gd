@@ -16,7 +16,7 @@ const Bodies := preload("res://game/bodies.gd")
 # from those thighs and arms in the same order: shin with foot, forearm with hand. Slicing adds halves at the end.
 const HIPS := 6
 const LOWER := 5 # from a thigh to its shin, or an arm to its hand
-const ON := [-1, 0, HIPS, 0, HIPS, 0, 0, 2, 3, 4, 5] # what each piece hangs from
+const ON := [-1, 0, HIPS, 0, HIPS, 0, 0, 2, 3, 4, 5, 0, 0, 11, 12] # what each piece hangs from. The last four are the second pair of arms (hurler.gd)
 const THIGH := 0.32 # how long each bone is
 const SHIN := 0.32
 const ARM := 0.31
@@ -32,7 +32,7 @@ const KINDS := {
 	floater = {health = 70, speed = 0.9, points = 250}, # floater.gd
 	gargoyle = {health = 150, speed = 2.2, points = 500}, # gargoyle.gd
 	boss = {health = 3000, speed = 1.7, points = 1500},
-	hurler = {health = 3400, speed = 1.6, points = 2500},
+	hurler = {health = 9000, speed = 1.7, points = 2500},
 }
 const FLIERS := {crow = {health = 5, speed = 7.5, points = 40}} # crow.gd
 const HEAD_Y := 1.25
@@ -50,7 +50,7 @@ const BRUTE := {size = 1.32, wind_up = 0.72, tough = 0.55, rage = 0.4, fast = 2.
 const CHARGE_EVERY := 6.0
 const FREEZE_TIME := 5.0
 const HELD_TIME := 4.0
-const LOSE := [0.35, 0.45, 0.65, 0.6, 0.65, 0.6, 0.4, 0.6, 0.5, 0.6, 0.5] # a part is lost below this share of itself; same order as pieces
+const LOSE := [0.35, 0.45, 0.65, 0.6, 0.65, 0.6, 0.4, 0.6, 0.5, 0.6, 0.5, 0.6, 0.6, 0.5, 0.5] # a part is lost below this share of itself; same order as pieces
 const BOSS_LEAST := 0.6 # bosses keep this much of their head and torso, but can lose arms and legs
 const TOSS_TIME := 0.5 # a throw keeps pushing this long, so it gets over the edge
 const FLUNG := 38.0 # how fast the gravity gun throws them, in m/s
@@ -190,6 +190,7 @@ var clock := randf() * 20
 var off := 0.0 # how far it still has to turn
 var gaze := 0.0 # and its head, which is there already
 var trunk := Arena.Player.Spring.new(170, 15) # pitch, twist and roll of the chest, which follows late
+var own := 11 # pieces it was made with. What comes after them are halves
 var loose := PackedFloat32Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]) # 1 for a part that was just hit and hangs in its joint
 var loosened := 0.0 # seconds until they're all right again
 var give: Array[float] = [0.0, 0.0] # a leg that was hit buckles
@@ -232,9 +233,11 @@ func _ready() -> void:
 	var stats: Dictionary = KINDS[kind]
 	throat = {"walker": 0.88, "runner": 1.08, "spitter": 1.2, "host": 0.76, "brute": 0.6, "summoner": 0.8, "necromancer": 0.7, "floater": 0.62, "gargoyle": 0.55, "boss": 0.64, "hurler": 0.55}[kind] * randf_range(0.94, 1.06)
 	max_health = int(stats.health * toughness(arena.wave))
+	boss = kind in BOSSES
+	if boss and arena.coop: # as many more as come with it
+		max_health = arena.coop.more(max_health)
 	health = max_health
 	points = stats.points
-	boss = kind in BOSSES
 	slams = kind in ["brute", "hurler"]
 	damage = mini(12 + arena.wave / 2, 25)
 	if kind == "boss":
@@ -311,8 +314,12 @@ func part(i: int, name: String, home: Node3D, at: Vector3, offset: Vector3, hing
 	pieces[i] = piece
 	return joint
 
-static func is_limb(i: int) -> bool:
-	return i > 1 and i != HIPS and i < ON.size()
+func is_limb(i: int) -> bool:
+	return i > 1 and i != HIPS and i < own
+
+# What hangs from an arm or a thigh.
+static func lower_of(i: int) -> int:
+	return i + (LOWER if i < 11 else 2)
 
 # Too small for its shadow to be worth drawing.
 func detail(on: Node3D, dimensions: Vector3, mat: Material, at: Vector3) -> MeshInstance3D:
@@ -1109,7 +1116,7 @@ func slam(dist: float) -> void:
 		arena.player.hurt(maxi(int(damage * strength()), 1), position)
 
 func armless(i: int) -> bool:
-	return is_lost(i) or is_lost(i + LOWER)
+	return is_lost(i) or is_lost(lower_of(i))
 
 func begin_cast() -> void:
 	attack = randf_range(2.8, 4.2)
@@ -1627,7 +1634,7 @@ func wound(i: int, at: Vector3, power: int) -> void:
 
 # The part that was hit goes with the shot, hangs in its joint for a moment, and takes the rest along.
 func knock(i: int, at: Vector3, power: int) -> void:
-	if parts or i >= ON.size():
+	if parts or i >= own:
 		return
 	var way := basis.inverse() * away()
 	var much := clampf(power / 45.0, 0.45, 1.6) / (size * size)
@@ -1721,7 +1728,7 @@ func slice(plane: Plane, way: Vector3) -> void:
 		redraw(n)
 		bleed_from_cut(torso)
 		bleed_from_cut(under)
-	for i in range(1, ON.size()):
+	for i in range(1, own):
 		var piece := pieces[i]
 		if piece.has("gone") or not is_limb(i) and i != 1:
 			continue
@@ -1858,7 +1865,7 @@ func start_legless() -> void:
 	set_hull()
 
 func is_lost(i: int) -> bool:
-	return i < LOSE.size() and pieces[i].get("left", 1.0) < LOSE[i]
+	return i < own and pieces[i].get("left", 1.0) < LOSE[i]
 
 # Drops what came loose and redraws the rest.
 func settle(i: int) -> void:
@@ -1942,7 +1949,7 @@ func sever(i: int, speed_now: Vector3) -> void:
 
 # The pieces attached to this one.
 func hanging_from(i: int) -> Array:
-	return range(1, ON.size()).filter(func(j: int) -> bool: return pieces[j].get("on", -1) == i and not pieces[j].has("gone"))
+	return range(1, own).filter(func(j: int) -> bool: return pieces[j].get("on", -1) == i and not pieces[j].has("gone"))
 
 # Takes away a piece and everything on it, and leaves a stump.
 func remove_piece(i: int) -> void:
@@ -2392,7 +2399,7 @@ func stand(time := GET_UP) -> void:
 
 # Once each, and only if there's enough left: shoot, blow or cut them up and they stay down.
 func can_rise() -> bool:
-	return health <= 0 and not parts.is_empty() and not raised and not burst and pieces.size() == ON.size() and not boss and kind not in ["summoner", "necromancer"] \
+	return health <= 0 and not parts.is_empty() and not raised and not burst and pieces.size() == own and not boss and kind not in ["summoner", "necromancer"] \
 		and is_in_group("bodies") and not is_lost(0) and not is_lost(HIPS)
 
 # Limbs lying about that belong to it.
