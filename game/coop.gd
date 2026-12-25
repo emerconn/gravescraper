@@ -1072,7 +1072,7 @@ func hear_state(from: int, s: Dictionary, forced: bool) -> void:
 	arena.alive = roll.size()
 	if new: # something to catch up with
 		arena.cash += s.score * 2 / 5
-		var aside: Vector3 = arena.player.basis.x * 1.2 * net.me # not inside each other
+		var aside: Vector3 = arena.player.basis.x * 1.9 * net.me # not on top of each other
 		if not arena.ray(arena.player.position + Vector3.UP, arena.player.position + Vector3.UP + aside * 1.3, Arena.WORLD):
 			arena.player.position += aside
 	if arena.player.health <= 0:

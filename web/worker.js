@@ -16,6 +16,8 @@ export default {
 			if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return new Response('Expected a WebSocket', {status: 426});
 			// Browsers always say which page is asking, and only ours may.
 			if (request.headers.get('Origin') !== url.origin) return new Response('Not from here', {status: 403});
+			const {success} = await env.KNOCKS.limit({key: request.headers.get('CF-Connecting-IP') ?? ''}); // or one script uses up the free plan for everybody
+			if (!success) return new Response('Too often', {status: 429});
 			return env.ROOMS.getByName(room[1]).fetch(request);
 		}
 		if (url.pathname !== '/gravescraper/index.wasm') return new Response('Not found', {status: 404});

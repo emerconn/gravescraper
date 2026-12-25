@@ -79,6 +79,8 @@ try {
 	await both('the one behind and the one in front');
 	await sleep(4500);
 	await both('the first zombies');
+	await a.key('Digit3', 80); // what's in the pocket, if anything
+	await sleep(1500);
 	for (let k = 0; k < 6; k++) { await a.click(700, 200); await sleep(250); }
 	await both('one shoots');
 	await sleep(6000);
