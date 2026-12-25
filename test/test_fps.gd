@@ -2221,7 +2221,7 @@ func crows() -> void:
 						c.velocity = Vector3.ZERO
 			if is_instance_valid(c) and c.health > 0 or a.alive != 5:
 				hard.append([id, i, shots, a.alive])
-			elif shots > (2 if id in ["gravity", "freeze"] else 1):
+			elif shots > (2 if id in ["gravity", "freeze", "sawed_off"] else 1): # buckshot can go past it
 				slow.append([id, i, shots])
 	check(hard.is_empty(), "every gun kills a crow, near and overhead, Pack-a-Punched or not %s" % [hard])
 	check(slow.is_empty(), "with one shot %s" % [slow])
@@ -4499,6 +4499,8 @@ func guns() -> void:
 # With this gun in your hands and nobody there, looking ahead over an empty roof.
 func with(a, p, fit: String, level := 0) -> void:
 	clear(a)
+	for e in get_nodes_in_group("bodies"):
+		e.free()
 	Input.action_release("shoot")
 	Input.action_release("aim")
 	p.guns.assign([a.Guns.make(a.Guns.FITS[fit].gun, level, fit)])
@@ -4669,7 +4671,8 @@ func fire_and_ropes(a, p) -> void:
 	var at_once: int = 100000 - burnt.health
 	await frames(200)
 	check(at_once > 0 and 100000 - burnt.health > at_once + 100, "dragon's breath burns on (%d, then %d)" % [at_once, 100000 - burnt.health])
-	var next_to = dummy(a, burnt.position + Vector3(0.9, 0, 0.3))
+	burnt = dummy(a, Vector3(18, 0, 8)) # a whole one
+	var next_to = dummy(a, Vector3(18.8, 0, 8.2))
 	p.smith.light(burnt, 5.0, 20)
 	await frames(300)
 	check(next_to.health < 100000 and away.health == 100000, "and catches on whoever stands beside it")
