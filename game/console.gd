@@ -40,7 +40,7 @@ func before_you() -> Vector3:
 			var at: Vector3 = p.position + way * far
 			var from: Vector3 = p.position + Vector3.UP * 0.6
 			if arena.map.get(arena.cell_of(at), " ") not in "# c" and not arena.ray(from, from + way * (far + 0.4), arena.WORLD) \
-					and get_tree().get_nodes_in_group("drops").all(func(d: Node3D) -> bool: return d.position.distance_to(at + Vector3.UP) > 1.2):
+					and get_tree().get_nodes_in_group("drops").all(func(d: Node3D) -> bool: return d.position.distance_to(at + Vector3.UP) > 2.2):
 				return at
 	return p.position
 

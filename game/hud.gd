@@ -620,15 +620,25 @@ func paint_kit(at: Vector2) -> void:
 			var width := text(at, thing.name, 17, Color(thing.color).lerp(BONE, 0.4), 1, plain, 5)
 			key(at - Vector2(width + 32, 18), str(i + 3), 14)
 			at.y -= 32
-	for d: Variant in kit.flying:
+	for it: Array in lasting():
+		var d: Node3D = it[0]
+		var id: String = d.name.rstrip("0123456789")
+		var share := clampf(d.left / d.LASTS, 0, 1)
+		var low := share < 0.2 and fmod(time, 0.4) < 0.2
+		var width := text(at, Shop.Kit.ALL[id].name, 14, Color(DIM_BONE, it[1]), 1, plain, 4)
+		ink.draw_rect(Rect2(at.x - width - 92, at.y - 10, 82, 9), Color(INK, INK.a * it[1]))
+		ink.draw_rect(Rect2(at.x - width - 91, at.y - 9, 80 * share, 7), Color(Color("ff4a38") if low else Color(Shop.Kit.ALL[id].color), it[1]))
+		at.y -= 26 * it[1]
+
+# What's still up there for you, and how clearly it says so: a second after it's done, its bar fades away.
+func lasting() -> Array:
+	var all := []
+	for d: Variant in arena.player.kit.flying:
 		if is_instance_valid(d) and not d.is_queued_for_deletion():
-			var id: String = d.name.rstrip("0123456789")
-			var share := clampf(d.left / d.LASTS, 0, 1)
-			var low := share < 0.2 and fmod(time, 0.4) < 0.2
-			var width := text(at, Shop.Kit.ALL[id].name, 14, DIM_BONE, 1, plain, 4)
-			ink.draw_rect(Rect2(at.x - width - 92, at.y - 10, 82, 9), INK)
-			ink.draw_rect(Rect2(at.x - width - 91, at.y - 9, 80 * share, 7), Color("ff4a38") if low else Color(Shop.Kit.ALL[id].color))
-			at.y -= 26
+			var seen: float = clampf((1.4 - d.since) / 0.4, 0, 1) if d.get("mood") in ["leave", "fall", "dive"] else 1.0
+			if seen > 0:
+				all.append([d, seen])
+	return all
 
 func paint_cross() -> void:
 	var p = arena.player

@@ -1972,9 +1972,13 @@ func drones() -> void:
 		else:
 			h.swept(Vector3.BACK)
 		var gone := 0.0
+		var bars := []
 		while is_instance_valid(h) and gone < 25:
 			await physics_frame
 			gone += 1 / 60.0
+			if is_instance_valid(h) and absf(gone - (0.9 if bars.is_empty() else 1.6)) < 0.01:
+				bars.append(a.hud.lasting().size())
+		check(bars == [1, 0], "a second later its bar is gone too %s" % [bars])
 		check(gone < 22, "%s, and it's gone (%.1f s)" % [how, gone])
 	a.free()
 
@@ -4033,6 +4037,7 @@ func guns() -> void:
 	fresh.call(["frost"])
 	p.guns.assign([a.Guns.make("smg")]) # a revolver might kill it first
 	p.equip(0)
+	p.weapon().stats.damage = 1 # or it has no chest left before it's cold
 	var chilly = dummy(a, Vector3(18, 0, 7))
 	for i in 60: # it moves when it's hit, so some miss
 		at_head.call(chilly)
@@ -4124,8 +4129,9 @@ func guns() -> void:
 	p.position = put[0].position - Vector3.UP
 	await frames(3)
 	check(not is_instance_valid(put[0]) and is_instance_valid(put[1]), "and take the one you reach")
-	put[1].free()
-	put[2].free()
+	for d in put:
+		if is_instance_valid(d):
+			d.free()
 	con.run("perk all")
 	check(p.perks.size() == a.Perks.ALL.size(), "console gives perks")
 	p.perks.clear()
