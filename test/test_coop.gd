@@ -773,6 +773,53 @@ func down() -> void:
 	await wait(4)
 	check(absf(p.camera.global_position.y - 1.6) < 0.15, "and stand (%.2f m)" % p.camera.global_position.y)
 	await all_at("up again")
+	# You can't walk through a friend, and sprinting into one knocks them over
+	p.god = false
+	p.health = 100
+	p.safe = 0
+	for sprints in [false, true]:
+		p.position = Vector3(12, 0, 14) if who == 0 else Vector3(12, 0, 20)
+		p.velocity = Vector3.ZERO
+		p.rotation.y = 0 # TWO looks at ONE
+		p.camera.rotation = Vector3.ZERO
+		p.stamina = 1.0
+		await wait(0.7)
+		await all_at("ready, %s" % sprints)
+		if who == 1:
+			Input.action_press("forward")
+			if sprints:
+				Input.action_press("sprint")
+		var nearest := INF
+		var fell := false
+		var fired: int = p.weapon().ammo
+		var low := INF
+		for i in 60 * 3:
+			await physics_frame
+			if who == 1:
+				nearest = minf(nearest, p.position.distance_to(c.mates[0].global_position))
+				low = minf(low, c.mates[0].parts[-1].global_position.y)
+				if c.ran_into:
+					Input.action_release("forward")
+					Input.action_release("sprint")
+			else:
+				fell = fell or p.fall.how == "knocked"
+				if p.fall.how == "knocked" and p.fall.t < 1.8:
+					Input.action_press("shoot")
+				else:
+					Input.action_release("shoot")
+		Input.action_release("forward")
+		Input.action_release("sprint")
+		Input.action_release("shoot")
+		if who == 1 and sprints:
+			check(low < 0.7, "TWO sees ONE on the floor (%.2f m)" % low)
+		elif who == 1:
+			check(nearest > 0.5 and nearest < 1.2 and low > 1.2, "TWO walks into ONE and gets no further (%.2f m)" % nearest)
+		else:
+			check(fell == sprints, "ONE is knocked over" if sprints else "that doesn't knock ONE over")
+			check(p.weapon().ammo == fired and p.health == 100 and not p.down, "can't shoot meanwhile, and isn't hurt")
+		await wait(1.0)
+		check(p.fall.how == "" and absf(p.camera.global_position.y - 1.6) < 0.15, "and both stand (%.2f m)" % p.camera.global_position.y)
+		await all_at("bumped, %s" % sprints)
 	# With the other one in the menu, who gets some time to come back
 	if who == 1:
 		a.need_mouse = true

@@ -15,7 +15,11 @@ const TIMES := {
 	stand = {free = 0.0, armed = 0.0, over = 1.6},
 	stagger = {free = 2.3, armed = 1.3, over = 3.1},
 	down = {free = 9.8, armed = 4.95, over = 10.5},
+	knocked = {free = 2.15, armed = 2.2, over = 2.5}, # a friend ran into you
 }
+const BACK := {down = LANDS, knocked = 0.46} # when you're on your back
+const PUSHES := [1.05, 1.8] # then: your hand is on the floor, from, to
+const UPRIGHT := 3.0 # seconds before anybody can knock you over again
 const LANDS := 0.62 # on your back
 const TRIES := 3.55 # your hand finds the floor, and you push
 const SINKS := 4.45 # it gives way, and down you go again
@@ -36,6 +40,8 @@ const QUICKER := {hurt = 1.45, helped = 1.9} # how much faster it goes when it w
 const VIEW := {
 	stand = [[0, Vector3.ZERO, Vector3.ZERO], [0.1, Vector3(-0.16, 0, 0.07), Vector3(0, -0.26, 0.14)], [0.7, Vector3(-0.1, 0, 0.04), Vector3(0, -0.2, 0.08)], [1.6, Vector3.ZERO, Vector3.ZERO]],
 	stagger = [[0, Vector3.ZERO, Vector3.ZERO], [0.12, Vector3(0.3, 0, 0.08), Vector3(0, -0.1, 0.15)], [0.34, Vector3(-0.2, 0, 0.18), Vector3(0, -0.78, 0)], [0.8, Vector3(-0.32, 0, 0.12), Vector3(0, -0.72, 0)], [1.6, Vector3(-0.24, 0, 0.05), Vector3(0, -0.7, 0)], [2.2, Vector3(-0.12, 0, -0.06), Vector3(0, -0.5, 0)], [3.1, Vector3.ZERO, Vector3.ZERO]],
+	knocked = [[0, Vector3.ZERO, Vector3.ZERO], [0.12, Vector3(0.4, 0, 0.22), Vector3(0, 0.1, 0)], [0.3, Vector3(1.0, 0, 0.42), Vector3(0, -0.55, 0)], [0.46, Vector3(0.85, 0, 0.36), Vector3(0, -1.34, 0)], [0.58, Vector3(0.55, 0, 0.16), Vector3(0, -1.14, 0)], [0.74, Vector3(0.7, 0, 0.26), Vector3(0, -1.31, 0)],
+		[1.05, Vector3(0.4, 0, 0.1), Vector3(0, -1.27, 0)], [1.4, Vector3(-0.1, 0, -0.32), Vector3(0, -1.02, -0.05)], [1.75, Vector3(-0.34, 0, 0.02), Vector3(0, -0.68, 0)], [2.1, Vector3(-0.14, 0, 0.16), Vector3(0.05, -0.18, 0)], [2.45, Vector3.ZERO, Vector3.ZERO]],
 	down = [[0, Vector3.ZERO, Vector3.ZERO], [0.14, Vector3(0.55, 0, 0.2), Vector3(0, 0.26, 0)], [0.4, Vector3(1.15, 0, 0.5), Vector3(0, -0.5, 0)], [LANDS, Vector3(0.95, 0, 0.42), Vector3(0, -1.36, 0)], [0.77, Vector3(0.62, 0, 0.2), Vector3(0, -1.12, 0)], [0.98, Vector3(0.8, 0, 0.3), Vector3(0, -1.32, 0)],
 		[2.0, Vector3(0.74, 0, 0.16), Vector3(0, -1.31, 0)], [3.1, Vector3(0.55, 0, 0.05), Vector3(0, -1.29, 0)],
 		[TRIES + 0.2, Vector3(0.3, 0, -0.06), Vector3(0, -1.2, 0)], [4.12, Vector3(0.0, 0, -0.2), Vector3(0, -0.99, 0)], [4.32, Vector3(0.08, 0, -0.3), Vector3(0, -1.02, 0)], [SINKS + 0.12, Vector3(0.7, 0, 0.18), Vector3(0, -1.34, 0)], [4.75, Vector3(0.5, 0, 0.1), Vector3(0, -1.27, 0)], # not yet
@@ -48,6 +54,7 @@ const VIEW := {
 const GUN := {
 	stand = [[0, Vector3.ZERO, Vector3.ZERO], [0.1, Vector3(0.04, -0.07, 0.07), Vector3(-0.12, 0.1, -0.18)], [0.9, Vector3(0.03, -0.05, 0.05), Vector3(-0.08, 0.06, -0.12)], [1.5, Vector3.ZERO, Vector3.ZERO]],
 	stagger = [[0, Vector3.ZERO, Vector3.ZERO], [0.13, Vector3(0.06, 0.15, 0.08), Vector3(0.8, 0.2, -0.3)], [0.36, Vector3(0.05, -0.14, 0.05), Vector3(-0.35, 0.1, -0.3)], [1.0, Vector3(0.05, -0.12, 0.05), Vector3(-0.3, 0.1, -0.25)], [1.6, Vector3.ZERO, Vector3.ZERO]],
+	knocked = [[0, Vector3.ZERO, Vector3.ZERO], [0.14, Vector3(0.1, 0.22, 0.04), Vector3(1.0, 0.35, -0.5)], [0.46, Vector3(0.26, 0.02, -0.06), Vector3(0.4, -0.7, -1.2)], [0.62, Vector3(0.3, -0.2, -0.02), Vector3(0.0, -0.6, -1.4)], [1.1, Vector3(0.3, -0.22, 0), Vector3(0.05, -0.65, -1.4)], [1.75, Vector3(0.12, -0.16, 0.04), Vector3(-0.3, 0.1, -0.6)], [2.4, Vector3.ZERO, Vector3.ZERO]],
 	down = [[0, Vector3.ZERO, Vector3.ZERO], [0.16, Vector3(0.1, 0.24, 0.04), Vector3(1.1, 0.35, -0.5)], [LANDS, Vector3(0.26, 0.06, -0.06), Vector3(0.5, -0.7, -1.2)], [0.8, Vector3(0.3, -0.16, -0.02), Vector3(0.0, -0.6, -1.4)], [1.0, Vector3(0.32, -0.24, 0), Vector3(0.05, -0.7, -1.5)], # beside you
 		[3.4, Vector3(0.32, -0.25, 0), Vector3(0.05, -0.7, -1.5)], [4.1, Vector3(0.24, -0.16, 0), Vector3(0.1, -0.4, -1.1)], [SINKS + 0.14, Vector3(0.3, -0.24, 0), Vector3(0.0, -0.6, -1.4)],
 		[TIMES.down.armed, Vector3(0.05, -0.03, 0), Vector3(0, 0.05, -0.35)], [HAND, Vector3(0.05, -0.02, 0), Vector3(0, 0.05, -0.3)], [FOURS[0], Vector3(0.09, -0.13, 0.04), Vector3(-0.3, 0.2, -0.5)], [FOURS[1], Vector3(0.09, -0.14, 0.04), Vector3(-0.32, 0.2, -0.5)],
@@ -74,6 +81,7 @@ var stunned := 0.0 # how hard your heart pounds, how far away everything sounds 
 var twice := 0.0 # how far apart you see everything, 0-1
 var pace := 1.0 # how much faster all of it goes than after a nuke
 var slides := Vector3.ZERO # with the roof
+var steady := 0.0 # seconds until a friend can knock you over again
 var hand: Node3D # your free hand while it isn't on your gun: null when it is
 var raised := 0.0 # how far it has come from there, 0-1
 var shields := Vector3(0, 0.05, -0.34) # where it is against the light, as your eyes see it
@@ -92,7 +100,7 @@ func helpless() -> bool:
 
 # You roll over them and get up, so they aren't before your eyes. And lying there you have a gun to look at.
 func legs_away() -> bool:
-	return me.down or how == "down" and t > SINKS + 0.15 and t < KNEE + 0.25
+	return me.down or how == "down" and t > SINKS + 0.15 and t < KNEE + 0.25 or how == "knocked" and t > 1.15 and t < 2.0
 
 func armed() -> bool:
 	return how == "" or t >= TIMES[how].armed
@@ -103,6 +111,17 @@ func knock_down(way: Vector3) -> void:
 	hit("down", (way * Vector3(1, 0, 1)).normalized() if way * Vector3(1, 0, 1) else me.basis.z)
 	far = minf(far, 0.9)
 	pace = QUICKER.hurt
+
+# A friend has run into you. way: which way they were going.
+func knocked(way: Vector3) -> void:
+	arena = me.arena
+	if how != "" or steady > 0 or me.down or me.wrestles() or arena.over or arena.coop and arena.coop.busy:
+		return
+	steady = UPRIGHT
+	me.kit.cancel()
+	var flat := (way * Vector3(1, 0, 1)).normalized()
+	hit("knocked" if me.is_on_floor() and me.get_floor_normal().y > 0.98 else "stagger", flat if flat else me.basis.z) # on the stairs you hold on
+	arena.play("shoulder", null, 1.1, 4)
 
 # A friend pulls you up, or it's over.
 func helped_up() -> void:
@@ -126,17 +145,18 @@ func hit(with: String, way: Vector3, lee := {}) -> void:
 	slides = Vector3.ZERO
 	planted = null
 	away = way
-	far = room(FAR if how == "down" else 0.7) if how != "stand" else 0.0
+	far = room({down = FAR, knocked = 1.5}.get(how, 0.7)) if how != "stand" else 0.0
 	var local := me.basis.inverse() * away
 	back = local.z
 	right = local.x if absf(local.x) > 0.15 else 0.15 * [-1, 1].pick_random()
-	me.shake = {stand = 1.3, stagger = 1.7, down = 2.0}[how]
-	var hard: float = {stand = 0.5, stagger = 0.9, down = 1.0}[how]
+	me.shake = {stand = 1.3, stagger = 1.7, down = 2.0, knocked = 1.0}[how]
+	var hard: float = {stand = 0.5, stagger = 0.9, down = 1.0, knocked = 1.0}[how]
 	me.body.speed += (local * 2.2 + Vector3.DOWN * 0.8) * hard
 	me.neck.speed += Vector3(1.6 * back, 0, -1.6 * right) * hard
 	me.arms.speed += (local * 1.6 + Vector3.UP * 1.2) * hard
 	me.wrist.speed += Vector3(3, -2 * right, -3 * right) * hard
-	arena.play("debris", null, 0.7 if how == "stand" else 1.0, -6 if how == "stand" else 0)
+	if how != "knocked":
+		arena.play("debris", null, 0.7 if how == "stand" else 1.0, -6 if how == "stand" else 0)
 	if how == "stand":
 		arena.play("spall", lee.position)
 		arena.city.kaboom.shed(lee.position)
@@ -177,6 +197,7 @@ func step(delta: float) -> void:
 	stunned = move_toward(stunned, 0.9 if lying and not me.down else 0.0, delta * (2.0 if lying else 0.12))
 	weak = maxf(weak - delta / LIMPS.get(how, LIMPS.down), 0)
 	slides = slides.lerp(Vector3.ZERO, 1 - exp(-delta * 5))
+	steady -= delta
 	lids = 1.0
 	if how == "":
 		return
@@ -238,6 +259,19 @@ func step(delta: float) -> void:
 			me.neck.speed.z += side() * 1.6
 			me.arms.speed += Vector3(side() * -0.9, -1.2, 0)
 			arena.play("knee", null, 1.1, -3)
+	elif how == "knocked":
+		if now.call(BACK.knocked):
+			me.shake = maxf(me.shake, 1.1)
+			me.arms.speed += Vector3(0.5 * right, 1.2, 0.3)
+			me.wrist.speed += Vector3(2, -1.2, -2.4)
+			arena.play("backfall", null, 1.12, -3)
+			me.scuff(away, 20)
+		if now.call(PUSHES[0]):
+			planted = me.position + me.basis * Vector3(side() * 0.36, 0.022, -0.45)
+			arena.play("palm", planted)
+			arena.play("effort", null, 1.05)
+		if now.call(PUSHES[1]):
+			planted = null
 	elif how == "stagger" and now.call(0.34):
 		me.body.speed.y -= 1.0
 		me.shake = maxf(me.shake, 0.6)
@@ -342,7 +376,7 @@ func pose(delta: float) -> void:
 	if how != "":
 		to = Armory.along(VIEW[how], t)
 		gun = Armory.along(GUN[how], t)
-		var over := smoothstep(LANDS, 1.1, t) if how == "down" else 0.0 # thrown forwards, you still end up on your back
+		var over := smoothstep(BACK[how], BACK[how] + 0.48, t) if how in BACK else 0.0 # thrown forwards, you still end up on your back
 		to[0].x *= lerpf(lerpf(0.45, 1.0 if back > 0 else -0.5, absf(back)), 1, over) if to[0].x > 0 else 1.0
 		to[0].z *= -signf(right) * (0.6 + 0.6 * absf(right))
 		if how == "down" and t > LANDS: # you breathe hard, and hold on to what you can
@@ -378,7 +412,7 @@ func hold_up(delta: float) -> void:
 	var busy: bool = me.hands.size() > 1 or me.reloading > 0 or me.draw > 0 or me.blow <= me.BLOW_TIME or arena.over or me.hands_full()
 	if busy:
 		to = 0.0
-	raised = move_toward(raised, to, delta * (1 / SHIELDS.takes if to and planted == null else 5.0 if busy or planted != null or how in ["down", "stagger"] else 0.8))
+	raised = move_toward(raised, to, delta * (1 / SHIELDS.takes if to and planted == null else 5.0 if busy or planted != null or how in ["down", "stagger", "knocked"] else 0.8))
 	if raised <= 0:
 		if hand:
 			hand.queue_free()

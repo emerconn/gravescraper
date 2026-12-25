@@ -286,6 +286,8 @@ func _physics_process(delta: float) -> void:
 	if fall.helpless():
 		flat = fall.push()
 	velocity = Vector3(flat.x, velocity.y - GRAVITY * delta, flat.z)
+	if arena.coop:
+		velocity = arena.coop.elbow(velocity)
 	var falling := velocity.y
 	move_and_slide()
 	climb = lerpf(climb, get_real_velocity().y if is_on_floor() and in_air == 0 else 0.0, 1 - exp(-delta * 12))
@@ -331,6 +333,17 @@ func _process(_delta: float) -> void:
 		var look := Guns.Lens.look(optic(), aim > 0.02 or optic() != "acog")
 		look.set_shader_parameter("aim", Vector2(way.x, way.y) / -way.z if aim > 0.02 else Vector2.ONE * 9)
 		lens.material_override = look
+
+# You ran into a friend. They go down, and you're thrown back a little. out: away from them.
+func bump(out: Vector3) -> void:
+	var by := basis.inverse() * out
+	dodging = 0
+	shake = maxf(shake, 0.6)
+	body.speed += by * 2.4 + Vector3.DOWN * 0.8
+	neck.speed += Vector3(-by.z * 1.6, 0, by.x * 1.4)
+	arms.speed += by * 1.8 + Vector3.UP * 0.6
+	wrist.speed += Vector3(2.0, by.x * 2, by.x * 2)
+	arena.play("shoulder", null, 1.0, 3)
 
 # It takes a moment to get your weight going, and a step to stop it. Longer with something heavy in your hands.
 func walk(want: Vector3, delta: float) -> Vector3:

@@ -32,6 +32,8 @@ const SPAT := 40 # and lumps of acid in the air
 const SPOKEN := ["groan", "scream", "snarl", "roar", "stomp", "knuckle", "pound", "pressure", "kneel", "ram", "shoulder", "crow_warn", "awaken", "strain", "hoist", "grasp"] # what a zombie does by itself, which everybody should hear
 const NEARER := 3.0 # metres, before a zombie turns to somebody else
 const GRUDGE := 3.0 # seconds it stays on you after you hurt it
+const ROOM := 0.8 # metres between the middles of two players
+const KNOCKS := 5.0 # metres a second that knock a friend over: more than walking
 const HELP := 3.0 # seconds next to someone who's down, and they're up again
 const BY := 2.0 # metres that is
 const WAITS := 45.0 # seconds after the first one is upstairs, before the others are fetched
@@ -69,6 +71,7 @@ var helped := 0.0 # how close you are to being up again, 0-1
 var helping := 0.0 # and someone you help
 var waited := 0.0 # seconds you've been waiting
 var asking := {} # who else is
+var ran_into := {} # and whom you ran into, and when
 var streaks := [] # of your shots, since the last message
 var finished := false # everybody starts again
 
@@ -96,6 +99,31 @@ func standing() -> Dictionary:
 		if mates[id].stands() and mates[id].visible and not net.silent(id):
 			all[id] = mates[id].global_position
 	return all
+
+# Friends have a body too: you can't walk through them, and whoever sprints or dashes into one knocks them over (the user). Each
+# keeps themselves out of the others, because everybody only moves themselves.
+func elbow(speed: Vector3) -> Vector3:
+	var p = arena.player
+	if p.down:
+		return speed
+	for id: int in mates:
+		var m: Mate = mates[id]
+		if not m.visible or not m.stands() or net.silent(id) or absf(m.global_position.y - p.position.y) > 1.4 or m.parts[-1].global_position.y - m.global_position.y < 0.95: # or lies on the floor
+			continue
+		var off: Vector3 = (p.position - m.global_position) * Vector3(1, 0, 1)
+		var far := off.length()
+		if far > ROOM:
+			continue
+		var out: Vector3 = off / far if far > 0.05 else Vector3.RIGHT.rotated(Vector3.UP, net.me * 2.0)
+		var into := -speed.dot(out)
+		if into > KNOCKS and (p.sprinting or p.dodging > 0) and clock - ran_into.get(id, -9.0) > 1.0:
+			ran_into[id] = clock
+			net.tell("knock", [id, -out])
+			p.bump(out)
+			speed *= Vector3(0.3, 1, 0.3)
+			into *= 0.3
+		speed += out * (maxf(into, 0) + (ROOM - far) * 6)
+	return speed
 
 # Nobody else is playing right now, so you may stop the game.
 func alone() -> bool:
@@ -691,6 +719,9 @@ func hear(from: int, what: String, v: Array) -> void:
 				arena.quiet = true
 				arena.smash(v[0], v[1])
 				arena.quiet = false
+		"knock": # they ran into somebody, maybe you
+			if fits(v, [TYPE_INT, TYPE_VECTOR3]) and v[0] == net.me and mates.has(from) and mates[from].global_position.distance_to(arena.player.position) < 4:
+				arena.player.fall.knocked(v[1])
 		"shot": # what arena.tracer needs, for each streak
 			if v.size() <= 40 and mates.has(from):
 				arena.quiet = true
