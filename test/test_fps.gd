@@ -5886,7 +5886,7 @@ func floors() -> void:
 	a.Floors.picked.clear()
 	check(bad.is_empty() and others == 900, "%d generated floors are all fair and climbable, %d of them the other way %s" % [count, others, bad.slice(0, 5)])
 	check(seen.size() > count * 0.99, "floors are different (%d of %d unique)" % [seen.size(), count])
-	check(themes.size() == a.Floors.THEMES.size() and shells.inside > count / 3, "every theme turns up, and no floor looks like the next one (%s)" % [shells])
+	check(themes.size() == a.Floors.THEMES.size() and shells.size() == 3 and shells.rig > count / 7, "every theme turns up, and no floor looks like the next one (%s)" % [shells])
 
 	var ours := corners(Transform2D(0, Vector2(a.COLS, a.ROWS) * a.CELL / 2), Vector2.ONE * (a.Floors.REACH * a.CELL + 2) * 2)
 	var inside := []
