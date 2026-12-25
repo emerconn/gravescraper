@@ -180,7 +180,7 @@ func break_pane(i: int, way: Vector3, told := true) -> void:
 		return
 	p.broken = true
 	if arena.coop and told and not arena.quiet:
-		arena.coop.net.tell("shell", ["pane", Vector2i(i, 0), way])
+		arena.coop.net.tell("shell", [number, "pane", Vector2i(i, 0), way])
 	arena.by_itself(smash_pane.bind(p, way))
 
 func smash_pane(p: Dictionary, way: Vector3) -> void:
@@ -237,7 +237,7 @@ func drop(cell: Vector2i, way: Vector3, told := true) -> void:
 	if cell not in covered or plan[cell] == "#" and way == Vector3.DOWN: # what lies on a wall stays there
 		return
 	if arena.coop and told and not arena.quiet:
-		arena.coop.net.tell("shell", ["panel", cell, way])
+		arena.coop.net.tell("shell", [number, "panel", cell, way])
 	arena.by_itself(bring_down.bind(cell, way))
 
 func take_off(cell: Vector2i) -> Array:
@@ -246,6 +246,8 @@ func take_off(cell: Vector2i) -> Array:
 	shade_at(cell, false)
 	var all: Array = get_parent().get_meta("panels", {}).get(cell, [])
 	for lamp: Dictionary in lamps:
+		if lamp.cell == cell:
+			lamp.off.hide()
 		if lamp.cell == cell and lamp.mood != "dead":
 			lamp.mood = "dead"
 			lamp.on.hide()
@@ -269,11 +271,11 @@ func bring_down(cell: Vector2i, way: Vector3) -> void:
 		dust.gravity = 0.5
 		dust.life = 1.7
 		dust.shrinks = true
-	arena.wipe(AABB(to_global(middle) - Vector3(1, THICK / 2 + 0.02, 1), Vector3(2, THICK + 0.04, 2)))
+	arena.let_fall(AABB(to_global(middle) - Vector3(1, THICK / 2 + 0.02, 1), Vector3(2, THICK + 0.04, 2)), Vector3.DOWN)
 	arena.play("splinter", at, 0.7)
 	arena.play("thud", at + Vector3.DOWN * 3, 0.7)
 	for e in arena.near(at + Vector3.DOWN * 4, 1.3): # on somebody's head
-		if e.rising <= 0 and not e.parts:
+		if arena.is_ours(e) and e.rising <= 0 and not e.parts:
 			e.stagger(Vector3(randfn(0, 1), 0, randfn(0, 1)).normalized(), 3)
 
 # A KABOOM goes over it: everything it reaches is torn off and carried away. due: how long until it's there, in seconds.
@@ -421,10 +423,17 @@ func break_door(at: Vector2i, way: Vector3, told := true) -> void:
 		return
 	d.broken = true
 	if arena.coop and told and not arena.quiet:
-		arena.coop.net.tell("shell", ["door", at, way])
+		arena.coop.net.tell("shell", [number, "door", at, way])
 	arena.by_itself(burst_door.bind(d, way))
 
+# What stuck to it or in it while it was shut.
+func bare_door(d: Dictionary) -> void:
+	var size: Vector3 = d.along.abs() * 0.5 + d.along.cross(Vector3.UP).abs() * 2.0 + Vector3.UP * DOOR.y
+	arena.let_fall(AABB(d.node.global_position - size * Vector3(0.5, 0, 0.5), size), d.along * 0.2, d.broken) # who lies there isn't kicked about each time it swings
+
 func burst_door(d: Dictionary, way: Vector3) -> void:
+	if d.shut:
+		bare_door(d)
 	d.shape.set_deferred("disabled", true)
 	var push: Vector3 = d.along * (signf(way.dot(d.along)) if absf(way.dot(d.along)) > 0.01 else 1.0)
 	var middle: Vector3 = d.node.global_position + Vector3.UP * 1.3
@@ -497,7 +506,7 @@ func work_door(at: Vector2i, d: Dictionary, delta: float) -> void:
 			return
 		if e.parts or not e.route.any(func(c: Vector2i) -> bool: return c == at) and e.lives_here():
 			continue
-		d.strain += delta * (1.7 if e.kind == "runner" else 0.6 if e.crawling else 1.0)
+		d.strain += delta * (1.7 if e.kind == "runner" else 0.6 if e.crawling else 1.0) * float(e.lives_here()) # only its owner knows whether it wants through
 		if d.knock <= 0: # a blow
 			d.knock = randf_range(0.3, 0.55)
 			d.speed -= signf(far) * randf_range(1.2, 2.2)
@@ -527,6 +536,7 @@ func work_door(at: Vector2i, d: Dictionary, delta: float) -> void:
 	if d.shut and d.goal:
 		d.shut = false
 		d.shape.disabled = true
+		bare_door(d)
 	for i in 2:
 		d.leaves[i].rotation.y = d.angle * (1 - i * 2) * (1.0 if d.along == Vector3.BACK else 1.0)
 
@@ -580,10 +590,10 @@ func get_or_add_panels(root: Node3D, at: Vector2i) -> Array:
 func cut_power(cut: bool) -> void:
 	for l: Dictionary in lamps:
 		l.cut = cut
-		if cut and l.mood != "dead":
-			l.on.hide()
-			l.off.show()
-			l.light.light_energy = 0
+		if l.mood != "dead":
+			l.on.visible = not cut
+			l.off.visible = cut
+			l.light.light_energy = 0.0 if cut else 2.1
 
 # One of these runs, and those nearest to it come back one by one.
 func restore(from: Vector3, which: int, all: Array) -> void:
@@ -651,7 +661,11 @@ func let_in(e: Node3D, how: Dictionary) -> void:
 	e.rising = 0.0
 	e.position = how.at + Vector3.DOWN * 0.9
 	e.velocity = how.speed
-	if arena.is_ours(e):
+	if not arena.is_ours(e): # whoever it hunts only hears where it is, so it has to be inside already
+		if how.how == "window":
+			e.position = to_global(how.pane.at - how.pane.out * 1.3)
+			e.position.y = e.ground
+	else:
 		e.limp()
 		e.shove(how.speed)
 	arena.play("scream", how.at, e.throat)

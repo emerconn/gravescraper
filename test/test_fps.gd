@@ -5609,6 +5609,16 @@ func indoors() -> void:
 	var bang: Vector2i = s.covered.keys().filter(func(c: Vector2i) -> bool: return s.plan[c] == "." and c.distance_to(above) > 5)[0]
 	a.blast(a.cell_center(bang.x, bang.y) + Vector3.UP * (ground + 2.5), 5.0, 100)
 	check(s.covered.size() < many, "and explosions tear it open (%d)" % (many - s.covered.size()))
+	# One that ends up on top of the ceiling comes down with it
+	var on_top: Vector2i = s.covered.keys().filter(func(c: Vector2i) -> bool: return s.plan[c] == "." and s.covered.has(c + Vector2i.RIGHT) and s.covered.has(c + Vector2i.DOWN))[3]
+	var high = dummy(a, a.cell_center(on_top.x, on_top.y) + Vector3.UP * (ground + 4.4))
+	await frames(2)
+	high.limp()
+	high.thrown = true
+	await frames(60 * 6)
+	check(is_instance_valid(high) and high.parts.is_empty() and high.position.y < ground + 0.5, "nobody stays on top of the ceiling, where you'd never find them (%.1f m up)" % (high.position.y - ground))
+	clear(a)
+	a.alive = 100
 	# Windows: whoever flies goes through them, and that's the way off the tower.
 	var pane: Dictionary = s.panes.filter(func(w: Dictionary) -> bool: return not w.broken and a.map.get(a.cell_of(w.at - w.out * 3), " ") in ".S" and a.map.get(a.cell_of(w.at - w.out * 5), " ") in ".S")[0]
 	var here: Vector3 = s.to_global(pane.at)

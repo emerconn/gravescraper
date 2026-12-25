@@ -797,6 +797,9 @@ func hear(from: int, what: String, v: Array) -> void:
 		"marked":
 			if fits(v, [TYPE_INT]) and arena.goal and arena.goal.kind == "marked" and arena.goal.marks.size() < 3:
 				arena.goal.wear(v[0])
+				if roll.has(v[0]): # if it hunts you, it's your machine that has to know
+					roll[v[0]].speed *= 1.25
+					roll[v[0]].excite(0.5)
 		"pit": # one of theirs opened
 			if fits(v, [TYPE_VECTOR3]):
 				var hole := Kit.Pit.new()
@@ -805,9 +808,9 @@ func hear(from: int, what: String, v: Array) -> void:
 				arena.game.add_child(hole)
 				hole.position = v[0]
 		"shell":
-			if fits(v, [TYPE_STRING, TYPE_VECTOR2I, TYPE_VECTOR3]) and arena.shell:
+			if fits(v, [TYPE_INT, TYPE_STRING, TYPE_VECTOR2I, TYPE_VECTOR3]) and arena.shell and arena.shell.number == v[0]: # not one that you've left
 				arena.quiet = true
-				arena.shell.hear(v[0], v[1], v[2].limit_length(1))
+				arena.shell.hear(v[1], v[2], v[3].limit_length(1))
 				arena.quiet = false
 		"smash":
 			if fits(v, [TYPE_VECTOR2I, TYPE_VECTOR3]):
@@ -1400,7 +1403,7 @@ func state() -> Dictionary:
 	var machine = arena.press_stand()
 	return {press = [machine.press.whose if machine.press.whose >= 0 else net.me, machine.press.id, machine.press.level, machine.press.at] if machine and machine.press.at >= 0 else [],
 		again = net.again, tower = arena.tower_seed, wave = arena.wave, picked = Floors.picked.duplicate(true), to_spawn = arena.to_spawn, cleared = arena.next != null, over = arena.over,
-		broken = broken, wrecks = Wreck.list(arena).slice(0, 60), shell = arena.shell.broken() if arena.shell else [], drops = drops, them = roll.values().map(about), dead = dead.keys(), score = arena.score}
+		broken = broken, wrecks = Wreck.list(arena).slice(0, 60), shell = arena.shell.broken() if arena.shell else [], marks = arena.goal.marks.keys() if arena.goal else [], drops = drops, them = roll.values().map(about), dead = dead.keys(), score = arena.score}
 
 static func is_state(s: Dictionary) -> bool:
 	return s.get("again") is int and s.get("tower") is int and s.get("wave") is int and s.get("picked") is Dictionary and s.get("to_spawn") is int and s.get("cleared") is bool and s.get("over") is bool \
@@ -1451,6 +1454,10 @@ func hear_state(from: int, s: Dictionary, forced: bool) -> void:
 	for v: Variant in s.them:
 		if v is Array:
 			raise(v)
+	if arena.goal and s.get("marks") is Array:
+		for tag: Variant in s.marks.slice(0, 3):
+			if tag is int:
+				arena.goal.wear(tag)
 	var gun: Variant = s.get("press") # somebody's, in the Pack-a-Punch
 	var machine = arena.press_stand()
 	if machine and machine.press.at < 0 and gun is Array and fits(gun, [TYPE_INT, TYPE_STRING, TYPE_INT, TYPE_FLOAT]) and gun[0] != net.me and gun[0] in range(4) and Arena.Guns.ALL.has(gun[1]) and gun[2] in range(Arena.Guns.MAX_LEVEL):

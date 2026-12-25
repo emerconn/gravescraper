@@ -90,7 +90,7 @@ func setup(from: Node3D, floor_number: int, plan: Dictionary, taken: Dictionary)
 func places(plan: Dictionary, taken: Dictionary, rng: RandomNumberGenerator, many: int) -> Array[Vector2i]:
 	var free := plan.keys().filter(func(at: Vector2i) -> bool:
 		return plan[at] == "." and at not in taken and not Floors.kept_clear(at, number) \
-			and Floors.WAYS.any(func(w: Vector2i) -> bool: return plan.get(at + w, " ") == "#") and Floors.WAYS.filter(func(w: Vector2i) -> bool: return plan.get(at + w, " ") == ".").size() >= 2)
+			and Floors.WAYS.any(func(w: Vector2i) -> bool: return plan.get(at + w, " ") == "#") and Floors.WAYS.filter(func(w: Vector2i) -> bool: return plan.get(at + w, " ") == ".").size() >= 3) # never in a passage
 	var found: Array[Vector2i] = []
 	for i in many:
 		var best: Vector2i = free[rng.randi() % free.size()]
@@ -163,6 +163,14 @@ func ring(at: Vector3) -> void:
 	light(at + Vector3.UP * 2.4, Color("ffb040"), 9)
 
 # --- Playing it ---
+
+# What stands there is in the way of whoever walks.
+func block() -> void:
+	for s in spots:
+		var at := Vector2i(floori(s.x / Arena.CELL), floori(s.z / Arena.CELL))
+		arena.grid.set_point_solid(at)
+		if arena.rig:
+			arena.rig.close(at)
 
 func begin() -> void:
 	if kind == "power" and arena.shell:
@@ -244,11 +252,7 @@ func play_power(delta: float) -> void:
 			if many and fmod(clock, lerpf(0.55, 0.13, shares[i])) < delta: # it coughs, faster and faster
 				arena.play("thud", here, lerpf(0.6, 1.1, shares[i]), 2)
 				arena.play("spin", here, 0.5 + shares[i], -4)
-				var smoke = arena.burst(it.to_global(Vector3(-0.62, 1.9, 0.2)), Color("2a2622"), 6, 0.2)
-				smoke.direction = Vector3.UP
-				smoke.fastest = 2.5
-				smoke.gravity = 1.0
-				smoke.life = 1.2
+				arena.by_itself(cough.bind(it.to_global(Vector3(-0.62, 1.9, 0.2))))
 		it.get_node("wheel").rotation.x += delta * (22.0 if on else 14 * shares[i] * float(shares[i] > 0))
 		var shiver := 0.012 * (1.0 if on else shares[i])
 		it.position = spots[i] + Vector3(randfn(0, shiver), 0, randfn(0, shiver))
@@ -290,17 +294,42 @@ func play_drill(delta: float) -> void:
 			arena.play("grind", here, 0.5 + 0.2 * shares[0], 8)
 			arena.play("gears", here, 0.7, 6)
 			var hole: Vector3 = drill_head()
-			var mud = arena.burst(hole, Color("3a2418").lerp(Color("7a0c0c"), shares[0]), 12, 0.18)
-			mud.direction = Vector3.UP
-			mud.spread = 40
-			mud.slowest = 3
-			mud.fastest = 6 + 6 * shares[0]
+			arena.by_itself(spit.bind(hole))
+
+# Everybody's machine shows these by itself.
+func cough(at: Vector3) -> void:
+	var smoke = arena.burst(at, Color("2a2622"), 6, 0.2)
+	smoke.direction = Vector3.UP
+	smoke.fastest = 2.5
+	smoke.gravity = 1.0
+	smoke.life = 1.2
+
+func spit(at: Vector3) -> void:
+	var mud = arena.burst(at, Color("3a2418").lerp(Color("7a0c0c"), shares[0]), 12, 0.18)
+	mud.direction = Vector3.UP
+	mud.spread = 40
+	mud.slowest = 3
+	mud.fastest = 6 + 6 * shares[0]
+
+func gush(head: Vector3) -> void:
+	if Engine.get_physics_frames() % 2 == 0: # as high as the derrick, and it comes down again on everything
+		var high := randi() % 3
+		var jet = arena.burst(head + Vector3.UP * (1 + high * 6), Color(["8a0a0a", "5a0606", "b01410"][high]), 26, 0.6)
+		jet.direction = Vector3.UP
+		jet.spread = 6 + high * 9
+		jet.slowest = 14
+		jet.fastest = 27
+		jet.life = 2.0
+		jet.smallest = 0.4
+	if Engine.get_physics_frames() % 3 == 0:
+		arena.spray(head + Vector3(randfn(0, 6), 12, randfn(0, 6)), Vector3.DOWN, 2.5)
 
 func drill_head() -> Vector3:
 	var hole: Rect2i = arena.rig.rig.holes[0]
 	return Vector3((hole.position.x + hole.size.x / 2.0) * Arena.CELL, global_position.y - 2.5, (hole.position.y + hole.size.y / 2.0) * Arena.CELL)
 
 func play_marked(_delta: float) -> void:
+	sent = maxi(sent, gone + marks.size()) # whoever leads next knows how many have come
 	if leads() and sent < MARKS and clock > 4 + sent * 9:
 		sent += 1
 		var what: String = ["runner", "spitter", "walker", "host"][randi() % 4] if number < 7 or sent != MARKS else "brute"
@@ -338,6 +367,8 @@ func mark(e: Node3D) -> void:
 
 # The light one wears: a thin beam into the sky, and a glow around it.
 func wear(tag: int) -> void:
+	if tag in marks:
+		return
 	var it := Node3D.new()
 	it.top_level = true
 	it.add_child(Arena.mesh_box(Vector3(0.1, 70, 0.1), Arena.glow(Color("fff0b0"), 2.0), Vector3(0, 36, 0)))
@@ -359,6 +390,9 @@ func finish(quietly := false) -> void:
 	arena.to_spawn = 0
 	arena.waking = 0
 	shares.fill(1.0)
+	if not quietly and arena.coop and leads(): # or it would end without a reason for the others
+		gone = MARKS if kind == "marked" else gone
+		arena.coop.net.tell("goal", [number, shares, gone])
 	show_line()
 	for it: Node3D in marks.values():
 		if is_instance_valid(it):
@@ -367,6 +401,8 @@ func finish(quietly := false) -> void:
 	if arena.rig:
 		arena.rig.speed = 1.0
 	if quietly:
+		if kind == "power" and arena.shell:
+			arena.shell.cut_power(false)
 		return
 	arena.hud.announce({power = "THE CURRENT IS BACK", drill = "IT STRUCK BLOOD", marked = "THE REST FALL WITH THEM"}[kind])
 	arena.play("nuke", null, 1.5, -8)
@@ -377,17 +413,7 @@ func finish(quietly := false) -> void:
 func finish_off(delta: float) -> void:
 	ends += delta
 	if kind == "drill" and ends < 6 and arena.rig:
-		var head := drill_head()
-		if Engine.get_physics_frames() % 2 == 0: # as high as the derrick, and it comes down again on everything
-			var high := randi() % 3
-			var jet = arena.burst(head + Vector3.UP * (1 + high * 6), Color(["8a0a0a", "5a0606", "b01410"][high]), 26, 0.6)
-			jet.direction = Vector3.UP
-			jet.spread = 6 + high * 9
-			jet.slowest = 14
-			jet.fastest = 27
-			jet.life = 2.0
-			jet.smallest = 0.4
-		arena.spray(head + Vector3(randfn(0, 6), 12, randfn(0, 6)), Vector3.DOWN, 2.5)
+		arena.by_itself(gush.bind(drill_head()))
 		arena.player.shake = maxf(arena.player.shake, 0.35)
 	if arena.next or not leads():
 		return

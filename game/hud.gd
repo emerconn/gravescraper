@@ -574,7 +574,7 @@ func paint_watchers() -> void:
 		if w.falls >= 0:
 			w.falls += ago
 	ink.draw_set_transform(Vector2.ZERO)
-	if left > 0 and (left <= 5 or killed_for < 1.6):
+	if left > 0 and goal_text == "" and (left <= 5 or killed_for < 1.6): # where they never stop coming it would only mislead you
 		var seen := 1.0 if left <= 5 else clampf((1.6 - killed_for) * 2, 0, 1)
 		text(Vector2(middle + reach + 34 * big, 32), "%d LEFT" % left, 24, Color(BONE, seen * 0.95), -1)
 

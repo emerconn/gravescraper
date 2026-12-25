@@ -235,11 +235,14 @@ func walls() -> void:
 	check(await until(func() -> bool: return a.wave == 4 and a.goal != null, 10), "both are on a floor with a goal")
 	a.timer = INF
 	await wait(1)
+	check(a.shell.lamps.all(func(l) -> bool: return l.light.light_energy == 0), "in the dark, both of them")
 	if who == 0:
 		for i in 3:
 			a.goal.shares[i] = 1.0
 			a.goal.runs(i)
 	check(await until(func() -> bool: return a.goal == null or a.goal.done, 8), "and when it's done, it's done for both")
+	await wait(2)
+	check(a.shell.lamps.filter(func(l) -> bool: return l.light.light_energy > 0).size() > a.shell.lamps.size() / 2, "and there's light")
 	await wait(2)
 
 func let_go() -> void:

@@ -93,6 +93,8 @@ func fly(delta: float, me: Vector3) -> void:
 	var want: Vector3 = me + away * NEAR + Vector3.UP * (HIGH + 0.25 * sin(since * 1.3))
 	if arena.map.get(arena.cell_of(position), " ") == "#" or arena.ray(me + Vector3.UP * 1.7, want, Arena.WORLD):
 		want.y = me.y + OVER
+		if arena.shell and arena.shell.is_covered(want): # not through the ceiling
+			want = me + Vector3.UP * 2.7
 	if arena.next and me.y > arena.floor_y(arena.wave) + 0.5: # up the stairs with you, through the hole
 		want = me + Vector3.UP * 2.3
 	if left < LOW:
@@ -134,7 +136,7 @@ func pick() -> Node3D:
 			far *= 0.6
 		if get_tree().get_nodes_in_group("drones").any(func(d: Node3D) -> bool: return d != self and d.get("foe") == e and d.get("gun")): # somebody's on that one already
 			far = far * 2 + 6
-		if far < least and arena.ray(from, chest(e), Arena.WORLD).is_empty():
+		if far < least and arena.ray(from, chest(e), Arena.WORLD | Arena.ROOF).is_empty():
 			least = far
 			best = e
 	return best

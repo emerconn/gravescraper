@@ -754,14 +754,14 @@ func wipe(thing: AABB) -> void:
 			splats.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 
 # What was on a crate that's gone: the stains go with it, and whatever lay on it, leant on it or stuck in it comes down.
-func let_fall(crate: AABB, way: Vector3) -> void:
+func let_fall(crate: AABB, way: Vector3, bodies := true) -> void:
 	wipe(crate)
 	var about := PhysicsShapeQueryParameters3D.new()
 	about.shape = BoxShape3D.new()
 	about.shape.size = crate.size + Vector3.ONE * 0.4
 	about.transform.origin = crate.get_center()
 	about.collision_mask = BODY | DEAD
-	for hit in get_world_3d().direct_space_state.intersect_shape(about, 200):
+	for hit in get_world_3d().direct_space_state.intersect_shape(about, 200) if bodies else []:
 		var b := hit.collider as RigidBody3D
 		if not b: # someone who's dying on their feet
 			continue
@@ -1371,7 +1371,7 @@ func _physics_process(delta: float) -> void:
 		if chief_first: # and it gets the roof to itself for a moment
 			timer = 7.0
 		waking -= 1
-	elif alive == 0:
+	elif alive == 0 and (not goal or goal.done):
 		if wave == 0:
 			start_wave() # only the first; the rest start when you reach their floor
 		elif not get_tree().get_node_count_in_group("bowing"): # a boss takes its time to die
@@ -1564,6 +1564,8 @@ func settle_in() -> void:
 	shell = level.get_node_or_null("shell")
 	rig = level.get_node_or_null("rig")
 	goal = level.get_node_or_null("goal")
+	if goal:
+		goal.block()
 	city.shelter(shell)
 
 # The stairs rise together to become the floor: the top step locks in first, the bottom one last.
@@ -1613,6 +1615,8 @@ func go_to_floor(floor_number: int, starts := true) -> void:
 	player.velocity = Vector3.ZERO
 	if not starts: # you've come to where the others are
 		wave = floor_number
+		if goal:
+			goal.begin()
 		city.turn_to(Floors.weather(tower_seed, wave) if twist() != "blackout" else "mist")
 		return
 	wave = floor_number - 1
@@ -1783,7 +1787,7 @@ func enemy_died(e: Enemy) -> void:
 		add_drop(kind, e.position)
 		if coop:
 			coop.net.tell("drop", [kind, e.position])
-	if alive == 0 and to_spawn == 0 and not over and not get_tree().get_node_count_in_group("bowing"):
+	if alive == 0 and to_spawn == 0 and not over and (not goal or goal.done) and not get_tree().get_node_count_in_group("bowing"):
 		later.push_front([get_instance_id(), "floor_cleared", []]) # the last one dying was work enough for this frame
 
 # --- Power-ups ---

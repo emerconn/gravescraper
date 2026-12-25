@@ -225,6 +225,11 @@ func join(at: Vector3i) -> void:
 			if to != at and to in ids and (x == 0 or y == 0 or at + Vector3i(x, 0, 0) in ids and at + Vector3i(0, 0, y) in ids):
 				nav.connect_points(ids[at], ids[to])
 
+# Something stands there.
+func close(at: Vector2i) -> void:
+	if Vector3i(at.x, 0, at.y) in ids:
+		nav.set_point_disabled(ids[Vector3i(at.x, 0, at.y)])
+
 # A crate broke.
 func open(at: Vector2i) -> void:
 	var it := Vector3i(at.x, 0, at.y)

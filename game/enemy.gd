@@ -2502,8 +2502,12 @@ func gather() -> void:
 
 # Its body parts swing back into place while it gets to its feet.
 func stand(time := GET_UP) -> void:
-	var floor_hit: Dictionary = arena.ray(parts[0].position, parts[0].position + Vector3.DOWN * 3, Arena.SOLID)
+	var floor_hit: Dictionary = arena.ray(parts[0].position, parts[0].position + Vector3.DOWN * 3, Arena.SOLID | Arena.ROOF)
 	if not floor_hit:
+		return
+	if arena.shell and floor_hit.collider == arena.shell.roof: # it lies on top of the ceiling, where nobody would ever find it
+		arena.shell.drop(arena.cell_of(floor_hit.position), Vector3(0.01, -1, 0))
+		resting = 0
 		return
 	position = floor_hit.position
 	set_hull()
