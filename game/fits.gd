@@ -50,7 +50,7 @@ const ALL := {
 			mag = [[0, Vector3.ZERO, Vector3.ZERO], [0.14, Vector3.ZERO, Vector3.ZERO], [0.3, Vector3(-0.02, -0.17, 0.0), Vector3(0, 0, -0.5)], [0.52, Vector3(-0.01, -0.18, 0.0), Vector3(0, 0, -PI)], [0.68, Vector3.ZERO, Vector3(0, 0, -PI)]],
 			left = [[0, Vector3.ZERO, Vector3.ZERO], [0.14, Vector3(-0.04, -0.18, 0.13), Vector3.ZERO], [0.3, Vector3(-0.06, -0.33, 0.13), Vector3(0, 0, -0.5)], [0.52, Vector3(-0.05, -0.36, 0.13), Vector3(0, 0, -1.5)], [0.68, Vector3(-0.02, -0.25, 0.13), Vector3(0, 0, -0.6)], [0.78, Vector3(-0.09, 0.05, 0.165), Vector3(0, 0, 0.3)], [0.85, Vector3(-0.09, 0.05, 0.28), Vector3(0, 0, 0.3)], [1, Vector3.ZERO, Vector3.ZERO]],
 			bolt = [[0, Vector3.ZERO, Vector3.ZERO], [0.78, Vector3.ZERO, Vector3.ZERO], [0.85, Vector3(0, 0, 0.115), Vector3.ZERO], [0.875, Vector3.ZERO, Vector3.ZERO]]},
-		events = [[0.14, "", "mag_out", 1.2], [0.36, "", "swing", 1.7, -3], [0.68, "seat", "mag_in", 1.15, 1], [0.84, "rack", "rack", 1.2]]},
+		events = [[0.14, "", "mag_out", 1.2], [0.36, "", "flip", 1.12, -1], [0.68, "seat", "mag_in", 1.15, 1], [0.84, "rack", "rack", 1.2]]},
 	pillow = {gun = "smg", name = "DEAD MAN'S PILLOW", tag = "PILLOW", what = "whoever it hits loses track of you", price = 1300,
 		times = {damage = 0.9}, sets = {smothers = 2.4, hushed = -9.0}, pivots = {pillow = Vector3(0, 0.0, -0.42)},
 		parts = [

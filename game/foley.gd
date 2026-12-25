@@ -191,3 +191,38 @@ static func movement(r: Dictionary) -> void:
 	r.struggle = take("effort", mix([sweep(0, 0.33, 0.63, 760, 3500),
 		{v = [[0.11, 0.43, 0.44, 118, 73, 0.76, 0.15, 0.47]]}, ticks(0.32, 0.11, 0.54, 1960, 3)]))
 	r.ally_step = take("step", mix([blow(0, 0.095, 1.14, 1250, 87), ring(0.039, 0.073, 0.41, 1330)]))
+
+static func handling(r: Dictionary) -> void:
+	# A thrown magazine passes the ear before the fresh one slams home.
+	r.fling_mag = take("mag_out", mix([ticks(0, 0.042, 0.76, 1970, 3), sweep(0.016, 0.17, 1.14, 3350, 490)]))
+	r.seat_pair = take("mag_in", mix([blow(0, 0.098, 1.27, 2040, 88), ring(0.021, 0.094, 0.43, 1060)]))
+	r.mag_drop = take("clack", mix([blow(0, 0.089, 1.1, 1560, 117), blow(0.077, 0.057, 0.74, 2760, 150), ticks(0.119, 0.14, 0.54, 1210, 4)]))
+	r.mag_strike = take("clack", mix([ring(0, 0.098, 1.03, 1300), ticks(0.006, 0.064, 0.92, 2180, 3, 0.17)]))
+	r.mag_slap = take("palm", mix([blow(0, 0.097, 1.25, 1360, 85), ticks(0.017, 0.06, 0.65, 1960, 3)]))
+	r.flip = take("mag_out", mix([sweep(0, 0.213, 1.32, 2700, 480), ring(0.085, 0.095, 0.24, 855), ticks(0.115, 0.064, 0.44, 1910, 2)]), 0.41)
+	r.hinge = take("clack", mix([blow(0, 0.065, 1.0, 2500, 136), sweep(0.024, 0.127, 0.71, 1300, 4860), ring(0.11, 0.098, 0.42, 773)]))
+	r.shell = take("casing", mix([blow(0, 0.052, 1.22, 2870, 315), ring(0.005, 0.11, 0.49, 2280),
+		blow(0.093, 0.054, 0.63, 3410, 358), blow(0.147, 0.042, 0.38, 3150, 380)]), 0.33)
+	r.brass = take("casing", mix([ring(0, 0.18, 0.93, 2620), ticks(0.071, 0.118, 0.58, 3210, 3)]), 1.14)
+	r.feed = take("shell_in", mix([ticks(0, 0.116, 0.92, 1600, 7, 0.12), blow(0.104, 0.11, 1.21, 1950, 95)]))
+	r.cell = take("lock", mix([blow(0, 0.09, 1.07, 2620, 92), ticks(0.052, 0.133, 0.71, 2940, 6),
+		{t = [[0.011, 0.33, 0.33, 94, 319, 0.09, 5]]}]))
+	r.purge = take("steam", mix([blow(0, 0.075, 1.12, 4810, 149), sweep(0.008, 0.32, 1.47, 7400, 1550, 0.09)]))
+	r.whip = take("swing", mix([sweep(0, 0.166, 1.36, 510, 7200, 0.61), ticks(0, 0.049, 0.38, 1450, 2)]))
+	r.butt = take("swing", mix([sweep(0, 0.214, 1.22, 870, 2800, 0.42), blow(0.044, 0.071, 0.56, 1430, 101)]))
+	r.pistol_whip = take("crack", mix([blow(0, 0.093, 1.6, 5410, 116), ring(0.007, 0.124, 0.77, 1030), ticks(0.03, 0.069, 0.7, 940, 4)]))
+	r.buttstroke = take("shoulder", mix([blow(0, 0.176, 1.44, 1390, 67), blow(0.016, 0.086, 1.12, 5810, 154), ring(0.014, 0.154, 0.68, 371)]))
+	r.punt = take("gore", mix([blow(0, 0.167, 1.26, 980, 54), sweep(0, 0.18, 1.0, 4700, 740, 0.09)]))
+	r.dead_hit = take("chunk", mix([blow(0, 0.09, 1.23, 2630, 98), ticks(0.026, 0.1, 0.71, 725, 5)]))
+	r.dead_hit.delay = 0.061
+	r.spike = take("impact", mix([blow(0, 0.15, 1.3, 2280, 95), ring(0.026, 0.23, 0.77, 1270), ticks(0.091, 0.11, 0.31, 1810, 4)]))
+	r.plough = take("shoulder", mix([blow(0, 0.13, 1.14, 1270, 66), blow(0.026, 0.074, 0.89, 4160, 113)]))
+	r.crater = take("chest", mix([blow(0, 0.28, 1.6, 1230, 49), blow(0.013, 0.098, 1.22, 6300, 135),
+		sweep(0.028, 0.29, 0.97, 2610, 430, 0.1), ticks(0.09, 0.33, 0.54, 1370, 11, 1.0)]))
+	r.down = take("hurt", mix([blow(0.16, 0.26, 1.23, 1080, 48), ticks(0.17, 0.21, 0.45, 1620, 6),
+		{v = [[0, 0.61, 0.67, 178, 59, 0.65, 0.83, 0.04]]}]))
+	r.help_up = take("effort", mix([sweep(0, 0.39, 1.04, 620, 3120, 0.72), blow(0.33, 0.122, 0.93, 2190, 116), ticks(0.365, 0.094, 0.36, 1380, 3)]))
+	r.eject = take("lock", mix([sweep(0, 0.101, 0.94, 540, 6900, 0.13), ring(0, 0.066, 0.44, 1370), ring(0.047, 0.085, 0.55, 1840)]))
+	r.cylinder = take("gears", mix([ticks(0, 0.31, 0.9, 2300, 12, 0.11), sweep(0, 0.31, 0.73, 4950, 1200, 0.13)]), 0.43)
+	r.drum = take("gears", mix([ticks(0, 0.154, 0.87, 1070, 4, 0.21), blow(0.103, 0.107, 1.12, 3040, 87), ring(0, 0.25, 0.51, 654)]))
+	r.valve = take("hiss", mix([ticks(0, 0.152, 0.61, 1340, 5, 0.11), sweep(0, 0.177, 0.99, 1710, 5480, 0.55)]))

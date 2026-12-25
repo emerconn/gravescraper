@@ -2081,7 +2081,7 @@ func drain() -> void:
 
 # Something thrown away in a reload: it falls, clatters and lies there for a while.
 # clinks: when it hits the floor.
-func toss(what: MeshInstance3D, speed: Vector3, clinks := 0.42) -> RigidBody3D:
+func toss(what: MeshInstance3D, speed: Vector3, landing := "mag_drop") -> RigidBody3D:
 	var b := RigidBody3D.new()
 	b.collision_layer = DEAD
 	b.collision_mask = SOLID
@@ -2104,8 +2104,10 @@ func toss(what: MeshInstance3D, speed: Vector3, clinks := 0.42) -> RigidBody3D:
 	b.add_to_group("gibs")
 	game.add_child(b)
 	var life := b.create_tween()
-	if clinks:
-		life.tween_callback(func() -> void: play("casing", b.position, 0.65, 1)).set_delay(clinks)
+	if landing: # An empty may bounce off a wall or sail right over the edge.
+		b.contact_monitor = true
+		b.max_contacts_reported = 1
+		b.body_entered.connect(func(_on: Node) -> void: play(landing, b.position, randf_range(0.86, 1.12)), CONNECT_ONE_SHOT)
 	life.tween_callback(b.queue_free).set_delay(GIB_TIME)
 	return b
 

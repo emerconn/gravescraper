@@ -34,10 +34,10 @@ func _initialize() -> void:
 		if arg.begins_with("--fight="):
 			only = arg.trim_prefix("--fight=").replace("_I", " I")
 	var captured := false
-	for gun: String in ["pistol", "sawed_off", "revolver"]:
+	for gun: String in ["pistol", "sawed_off", "revolver", "rifle", "pair"]:
 		if only and only != "reload_" + gun:
 			continue
-		p.guns.assign([a.Guns.make(gun)])
+		p.guns.assign([a.Guns.make("pistol", 1) if gun == "pair" else a.Guns.make(gun)])
 		p.equip(0)
 		p.weapon().ammo = 1
 		await create_timer(0.5).timeout

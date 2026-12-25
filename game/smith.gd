@@ -882,7 +882,7 @@ static func rubble(arena: Node3D, at: Vector3, out: Vector3) -> void:
 		var piece := Arena.mesh_box(Vector3(randf_range(0.14, 0.4), randf_range(0.12, 0.34), 0.2), arena.stone)
 		arena.game.add_child(piece)
 		piece.global_position = at + Vector3(randfn(0, 0.2), randfn(0, 0.2), randfn(0, 0.2))
-		arena.toss(piece, (out.limit_length(1) + Vector3(randfn(0, 0.5), randf_range(0.3, 1), randfn(0, 0.5))) * randf_range(2.5, 6), 0.0)
+		arena.toss(piece, (out.limit_length(1) + Vector3(randfn(0, 0.5), randf_range(0.3, 1), randfn(0, 0.5))) * randf_range(2.5, 6), "")
 		piece.queue_free()
 
 # --- The scythe on its chain ---

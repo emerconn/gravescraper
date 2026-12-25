@@ -216,7 +216,7 @@ func snap() -> void:
 	half.mesh = bolt.get_child(0).mesh
 	arena.game.add_child(half)
 	half.global_transform = Transform3D(Basis.looking_at(way).scaled_local(Vector3(1, 1, 0.8)), at)
-	arena.toss(half, out * 0.9 + who.global_basis.x * (-2.4 if hand == 3 else 2.4) + Vector3.UP * 1.8) # flung aside, not at you
+	arena.toss(half, out * 0.9 + who.global_basis.x * (-2.4 if hand == 3 else 2.4) + Vector3.UP * 1.8, "splinter") # flung aside, not at you
 	half.queue_free()
 	bolt.remove_from_group("arrows") # that one's done for
 	bolt.set_physics_process(false)

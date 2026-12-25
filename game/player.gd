@@ -796,7 +796,10 @@ func fan_out(g: Node3D, t: float) -> void:
 func reload_event(e: Array, id: String) -> void:
 	var what: String = e[1]
 	if e.size() > 2:
-		arena.play(e[2], null, e[3] if e.size() > 3 else 1.0, e[4] if e.size() > 4 else 0.0)
+		var at = null
+		if what in ["fling_left", "fling_right"]:
+			at = camera.global_position - basis.z * 0.6 + basis.x * (-0.65 if what == "fling_left" else 0.65)
+		arena.play(e[2], at, e[3] if e.size() > 3 else 1.0, e[4] if e.size() > 4 else 0.0)
 	match what:
 		"seat": # shoved home
 			kick.speed += Vector3(1.1, randf_range(-0.3, 0.3), randf_range(-0.6, 0.6))
@@ -855,16 +858,13 @@ func empty_out(id: String) -> void:
 		mag.add_child(one)
 		var side := signf(mesh.get_aabb().get_center().x)
 		var fly := Vector3(side * 0.22 - 0.12, randf_range(1.35, 1.65), -0.2) if pop else Vector3(randf_range(-0.3, 0.1), randf_range(-0.3, 0.3), randf_range(-0.4, 0))
-		var b: RigidBody3D = arena.toss(one, basis * fly + velocity, 0)
+		var b: RigidBody3D = arena.toss(one, basis * fly + velocity, "shell" if pop else "brass")
 		one.free()
 		b.remove_from_group("gibs") # or they'd take the place of arms and legs
 		b.gravity_scale = 0.75
 		b.angular_velocity = basis * Vector3(randf_range(7, 11), randf_range(-3, 3), side * randf_range(1, 4))
 		b.physics_material_override = PhysicsMaterial.new()
 		b.physics_material_override.bounce = 0.4
-		b.contact_monitor = true
-		b.max_contacts_reported = 1
-		b.body_entered.connect(func(_on: Node) -> void: arena.play("casing", b.position, randf_range(0.5, 0.6) if pop else randf_range(0.8, 1.0), 2), CONNECT_ONE_SHOT)
 		if pop:
 			var trail := b.create_tween().set_loops(9)
 			trail.tween_callback(func() -> void: puff(b.position, 1, 0.016)).set_delay(0.06)
@@ -1215,7 +1215,7 @@ func shoot(g: Dictionary) -> void:
 		if heat >= 1:
 			reload_time = OVERHEAT
 			reloading = OVERHEAT
-			arena.play("deny")
+			arena.play("purge", null, 0.74, 3)
 	s = smith.loads(g, s)
 	match mode:
 		"bullet": bullets(s)
@@ -1624,7 +1624,7 @@ func melee() -> void:
 	rested = 0
 	body.speed += Vector3(0.2, 0.2, 0.5) # back, and then with it
 	neck.speed += Vector3(0.5, -0.4, 0.6)
-	arena.play("swing", null, 0.9, 2)
+	arena.play("whip" if weapon().id in WHIPS else "butt")
 	get_tree().create_timer(MELEE.lands, false).timeout.connect(blow_lands)
 
 # Moves the gun, and the hands on it, through a blow. Takes where it would be and returns where it goes.
@@ -1680,6 +1680,7 @@ func blow_lands() -> void:
 		if e.crawling and e.rising <= 0 and not e.boss and "punt" in perks: # with your boot
 			e.hurt(60)
 			e.launch(-basis.z, 26)
+			arena.play("punt")
 			body.speed += Vector3(0, -0.6, -1.2)
 			arena.hud.hit_marker(false)
 			found = true
@@ -1695,8 +1696,7 @@ func blow_lands() -> void:
 		arena.hud.hit_marker(false)
 		found = true
 	if found:
-		land("hit", 200)
-		arena.play("crack", position - basis.z, 0.8)
+		arena.play("pistol_whip" if weapon().id in WHIPS else "buttstroke")
 		shake = maxf(shake, 0.55)
 		kick.speed += Vector3(-1.5, 0.6, 1.2)
 	for e in in_front("bodies", MELEE.reach):
@@ -1704,7 +1704,7 @@ func blow_lands() -> void:
 			e.limp()
 			e.shove(-basis.z * 5 + Vector3.UP * 2.5)
 			e.wound(0, Vector3(randf_range(-0.1, 0.1), 0.05, -0.08), 40)
-			land("hit", 200)
+			arena.play("dead_hit", e.position, 0.8, 2)
 
 # Which way the blade's tip moves across the screen in a slash.
 static func sweep(cut: int) -> Vector3:
@@ -1814,7 +1814,7 @@ func hurt(damage: int, from: Vector3, bite := false) -> void:
 		if leech:
 			leech.slip()
 		fall.knock_down(position - from)
-		arena.play("die")
+		arena.play("down")
 		return
 	arena.game_over()
 	var drops := create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN) # onto your side
@@ -1830,6 +1830,8 @@ func lose_sodas() -> void:
 
 # A friend helped you, or the fight is over.
 func get_up(with: int) -> void:
+	if down:
+		arena.play("help_up")
 	down = false
 	fall.helped_up()
 	health = mini(with, max_health)

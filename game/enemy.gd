@@ -1776,6 +1776,7 @@ func maul(hit: Dictionary, s: Dictionary, dir: Vector3, force: float) -> void:
 	var volley := Engine.get_physics_frames() - died < 8 # pellets of the shot that killed it
 	wound(hit.piece, hit.on_piece, s.damage if not s.has("flies") else 10)
 	if not volley:
+		arena.play("dead_hit", hit.position, 1.19 if hit.piece == 1 else 0.89)
 		hurt(s.damage) # only counts how much it takes at once
 		if recent >= max_health * OVERKILL * 2 and not burst and not s.has("flies"): # mostly they come apart bit by bit
 			blow_apart.call_deferred(0.5)
@@ -1795,7 +1796,7 @@ func maul(hit: Dictionary, s: Dictionary, dir: Vector3, force: float) -> void:
 			b.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
 			b.freeze = true
 			b.create_tween().tween_property(b, "global_position", wall.position + wall.normal * 0.14 + b.global_position - hit.position, 0.06)
-			arena.play("thud", wall.position)
+			arena.play("spike", wall.position)
 
 # --- Blades ---
 
@@ -2299,7 +2300,7 @@ func run_over(at: Vector3, reach: float, way: Vector3) -> void:
 		if e in met or e.rising > RISE * 0.6 or e.thrown:
 			continue
 		met.append(e)
-		arena.play("collision", e.position, 1.1)
+		arena.play("plough", e.position, 1.1)
 		arena.spray(e.middle(), (way + Vector3.UP * 0.4).normalized(), 2.0)
 		e.hurt(ram if ram else 60)
 		if e.rising > 0: # still halfway in its grave
@@ -2323,7 +2324,7 @@ func crash(way: Vector3) -> void:
 		hit = arena.ray(torso.position, torso.position + Vector3.DOWN * 0.9, Arena.SOLID)
 	var out: Vector3 = hit.normal if hit else Vector3.UP
 	arena.crater(hit.get("position", torso.position), out, way, not hit.is_empty())
-	arena.play("collision", hit.get("position", torso.position), 0.75, 5)
+	arena.play("crater", hit.get("position", torso.position), 0.91)
 	end_flight()
 	toss_time = 0
 	run_over(torso.position + Vector3.DOWN * 0.9, 2.1, way)
@@ -2344,7 +2345,7 @@ func slam_into(way: Vector3) -> void:
 	if Engine.get_physics_frames() - slammed > 7:
 		slammed = Engine.get_physics_frames()
 		arena.crater(hit.position, hit.normal, way, true)
-		arena.play("collision", hit.position, 0.75, 5)
+		arena.play("crater", hit.position, 0.84)
 	else:
 		arena.play("collision", hit.position, 0.9)
 		arena.spray(hit.position + hit.normal * 0.2, (way.bounce(hit.normal) + hit.normal).normalized(), 2.5)

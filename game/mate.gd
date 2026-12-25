@@ -246,6 +246,8 @@ func take(b: PackedByteArray, at: float, floor_here: int, hands := PackedByteArr
 		return false
 	wave = floor_here + (b[4] - floor_here + 128 & 255) - 128
 	health = b[2] / 255.0
+	if track and is_inside_tree() and arena and down != bool(b[3] & 8):
+		arena.play("help_up" if down else "down", global_position)
 	down = b[3] & 8
 	away = b[3] & 16
 	up = b[3] & 32
@@ -340,9 +342,9 @@ func take_drones(b: PackedByteArray, at: float) -> void:
 		if not there.has(id):
 			if drones[id][1] == "drone": # it has come down
 				for m: Node in drones[id][0].find_children("*", "MeshInstance3D", true, false).slice(0, 8):
-					arena.toss(m, Vector3(randf_range(-1.5, 1.5), randf_range(0.5, 2.5), randf_range(-1.5, 1.5)))
+					arena.toss(m, Vector3(randf_range(-1.5, 1.5), randf_range(0.5, 2.5), randf_range(-1.5, 1.5)), "clack")
 			elif drones[id][1].begins_with("mech_") and drones[id][1] != "mech_eye": # it blew up
-				arena.toss(drones[id][0], Vector3(randfn(0, 5), randf_range(5, 12), randfn(0, 5)), 0.9)
+				arena.toss(drones[id][0], Vector3(randfn(0, 5), randf_range(5, 12), randfn(0, 5)), "clack")
 			drones[id][0].queue_free()
 			drones.erase(id)
 
@@ -455,20 +457,20 @@ func lets_fall(what: String, i: int, speed: Vector3) -> void:
 			var one := MeshInstance3D.new()
 			one.mesh = mesh
 			mag.add_child(one)
-			arena.toss(one, speed + Vector3(randfn(0, 0.2), randfn(0, 0.2), randfn(0, 0.2)), 0.6).remove_from_group("gibs")
+			arena.toss(one, speed + Vector3(randfn(0, 0.2), randfn(0, 0.2), randfn(0, 0.2)), "shell" if id == "sawed_off" else "brass").remove_from_group("gibs")
 			one.free()
 	elif what == "flare":
 		var stick := Kit.Gunship.flare_model()
 		add_child(stick)
 		stick.global_position = parts[-1].global_position
-		arena.toss(stick, speed, 0.6)
+		arena.toss(stick, speed, "clack")
 		stick.free()
 	elif what.begins_with("can "):
 		if what.substr(4) in Soda.sold():
 			var can := Soda.can(what.substr(4))
 			add_child(can)
 			can.global_position = parts[-1].global_position - global_basis.y * 0.2
-			arena.toss(can, speed)
+			arena.toss(can, speed, "clack")
 			can.free()
 	elif gun:
 		var part: Node3D = gun.get_node_or_null(what)

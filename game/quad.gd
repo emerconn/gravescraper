@@ -196,7 +196,7 @@ func swept(way: Vector3) -> void:
 func crash(push: Vector3) -> void:
 	for m: MeshInstance3D in look.find_children("*", "MeshInstance3D", true, false):
 		if m.name != "light":
-			arena.toss(m, velocity + push + Vector3(randf_range(-1.5, 1.5), randf_range(0, 2), randf_range(-1.5, 1.5)), 0.7 if m.name == "body" else 0.0)
+			arena.toss(m, velocity + push + Vector3(randf_range(-1.5, 1.5), randf_range(0, 2), randf_range(-1.5, 1.5)), "clack" if m.name == "body" else "")
 	var sparks = arena.burst(position, Color("ffc060"), 26)
 	sparks.fastest = 6
 	var smoke = arena.burst(position, Color("35312e"), 9, 0.2)

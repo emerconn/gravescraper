@@ -756,7 +756,7 @@ func string_up(which: Array, speed_now: Vector3, side := 0.0) -> Array[RigidBody
 			what = MeshInstance3D.new()
 			what.mesh = meshes["half%d%d" % [k, side]]
 			link.add_child(what)
-		var b: RigidBody3D = arena.toss(what, speed_now, 0)
+		var b: RigidBody3D = arena.toss(what, speed_now, "")
 		b.angular_velocity = random_direction() * 2.5
 		b.mass = 2.0
 		b.set_meta("flesh", true)
@@ -849,7 +849,7 @@ func die() -> void:
 	arena.play("head", position, 1.4)
 	links[0].get_child(0).mesh = meshes.link0
 	for link in links:
-		arena.toss(link.get_child(0), (kick if kick else away() * 2) + random_direction() * 2.5 + Vector3.UP * randf_range(1.5, 4))
+		arena.toss(link.get_child(0), (kick if kick else away() * 2) + random_direction() * 2.5 + Vector3.UP * randf_range(1.5, 4), "dead_hit")
 	hide()
 	queue_free()
 	arena.enemy_died(self)

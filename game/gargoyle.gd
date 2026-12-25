@@ -524,7 +524,7 @@ func shed() -> void:
 			var slab := Arena.mesh_box([Vector3(0.24, 0.16, 0.07), Vector3(0.15, 0.22, 0.08), Vector3(0.19, 0.19, 0.06)][i / 2 % 3], Arena.matte(STONE.darkened(0.15)))
 			add_child(slab)
 			slab.global_position = at
-			arena.toss(slab, random_direction() * 3 + Vector3.UP * 3, 0.5)
+			arena.toss(slab, random_direction() * 3 + Vector3.UP * 3, "spall")
 			slab.queue_free()
 	for wing in wings:
 		for k: int in [1, 3]:
@@ -615,7 +615,7 @@ func limp(joined := true) -> void:
 func die() -> void:
 	for wing in wings: # they come off and tumble down by themselves
 		for k: int in [1, 3]:
-			arena.toss(wing[k], velocity * 0.4 + random_direction() * 3 + Vector3.UP * 2.5, 0.6)
+			arena.toss(wing[k], velocity * 0.4 + random_direction() * 3 + Vector3.UP * 2.5, "spall")
 		wing[0].queue_free()
 	wings.clear()
 	super()
