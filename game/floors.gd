@@ -184,6 +184,7 @@ static func make(tower: int, floor_number: int) -> Dictionary:
 	for s: Dictionary in Arena.STAIRS:
 		fill(map, s.cells.grow(1), ".")
 	fill(map, landing(floor_number), ".")
+	fill(map, lane(floor_number), ".")
 	if floor_number > 1 and plan != "islands" and rng.randf() < 0.7:
 		cut_away(rng, map, inside, floor_number)
 	if floor_number == 1:
@@ -202,12 +203,16 @@ static func fill(map: Dictionary, where: Rect2i, what: String) -> void:
 static func near_stairs(at: Vector2i) -> bool:
 	return Arena.STAIRS.any(func(s: Dictionary) -> bool: return s.cells.grow(1).has_point(at))
 
-# Where the coffins come up in front of the stairs once this floor is cleared.
+# Where the coffins come up in front of the stairs once this floor is cleared, with room to walk around behind them.
 static func landing(floor_number: int) -> Rect2i:
-	return Rect2i(1, 11, 9, 3) if floor_number % 2 else Rect2i(8, 2, 9, 3)
+	return Rect2i(1, 11, 10, 5) if floor_number % 2 else Rect2i(7, 0, 10, 5)
+
+# And in front of the stands beside the stairs, so you can step back and see what's there (the user stood with a wall in the back).
+static func lane(floor_number: int) -> Rect2i:
+	return Rect2i(5, 4, 3, 8) if floor_number % 2 else Rect2i(10, 4, 3, 8)
 
 static func kept_clear(at: Vector2i, floor_number: int) -> bool:
-	return near_stairs(at) or landing(floor_number).has_point(at)
+	return near_stairs(at) or landing(floor_number).has_point(at) or lane(floor_number).has_point(at)
 
 # Opens a way to every place that is walled off. Over a gap that makes a bridge.
 static func join(map: Dictionary, inside: Rect2i) -> void:
@@ -274,7 +279,7 @@ static func cut_away(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i
 			gap.position[i] = inside.position[i] + rng.randi_range(3, most[i] - 3)
 			if kind == 0 or kind == 1 and i == tries % 2: # against one side, or two
 				gap.position[i] = inside.position[i] + most[i] * (rng.randi() % 2)
-		if Arena.STAIRS.any(func(s: Dictionary) -> bool: return s.cells.grow(3).intersects(gap)) or landing(floor_number).grow(1).intersects(gap):
+		if Arena.STAIRS.any(func(s: Dictionary) -> bool: return s.cells.grow(3).intersects(gap)) or landing(floor_number).grow(1).intersects(gap) or lane(floor_number).grow(1).intersects(gap):
 			continue
 		fill(map, gap.grow(1), ".") # so you can walk around it
 		fill(map, gap, " ")

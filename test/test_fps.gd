@@ -5378,7 +5378,12 @@ func floors() -> void:
 			ok = ok and map == a.Floors.make(a.tower_seed, n) and "H" in map.values()
 			for x in range(a.Floors.landing(n).position.x, a.Floors.landing(n).end.x):
 				for y in range(a.Floors.landing(n).position.y, a.Floors.landing(n).end.y):
+					ok = ok and map.get(Vector2i(x, y), " ") in ". P" # the edge may be right behind them
+			for x in range(a.Floors.lane(n).position.x, a.Floors.lane(n).end.x):
+				for y in range(a.Floors.lane(n).position.y, a.Floors.lane(n).end.y):
 					ok = ok and map[Vector2i(x, y)] == "."
+			for c in 9: # and always room for the coffins themselves
+				ok = ok and map[Vector2i(1 + c, 13) if n % 2 else Vector2i(8 + c, 2)] == "."
 			ok = ok and (a.Floors.theme(a.tower_seed, n) == a.Floors.theme(a.tower_seed, n + 1)) == (n % 5 != 0)
 			for st in a.STAIRS:
 				for x in st.cells.size.x + 2:
