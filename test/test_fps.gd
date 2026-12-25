@@ -1755,6 +1755,9 @@ func kaboom(a, p) -> void:
 	var k = a.city.kaboom
 	stand_at(a, p, Vector3(18, 0, 3))
 	p.god = false
+	a.city.flash = 0.0 # no lightning in between
+	a.city.strike = INF
+	await frames(3)
 	var moon: Array = [a.moonlight.basis, a.moonlight.light_energy, a.air.ambient_light_energy]
 	var them := []
 	for kind in ["walker", "runner", "spitter", "host", "brute", "summoner", "necromancer"]:
@@ -1843,7 +1846,7 @@ func kaboom(a, p) -> void:
 		if night.call():
 			break
 		await physics_frame
-	check(night.call(), "and half a minute later it's night again")
+	check(night.call(), "and half a minute later it's night again %s" % [[a.moonlight.light_energy, moon[1], a.air.ambient_light_energy, moon[2], k.power, k.glare, k.fire]])
 	check(is_equal_approx(k.scars, k.SCARRED * 2), "with a few more burnt-out towers")
 	p.health = 100
 
