@@ -410,7 +410,14 @@ func uses_arm(k: int, chest: Quaternion, _into: Transform3D) -> bool:
 		"paw", "ram":
 			if wild > 0.4:
 				return false
-			if k == 1: # the stone in front
+			if k == 1 and pieces[STONE].has("gone"): # nothing left to hide behind (the user saw it hold up an empty arm): drawn back, and then it claws at you as it comes
+				if act == "paw":
+					bring(i, chest.inverse() * Quaternion.from_euler(Vector3(-1.1, 0, 0.6)), 0.25)
+					turn(i + LOWER, 1.3, 0, 0, 0.3)
+				else:
+					bring(i, chest.inverse() * Quaternion.from_euler(Vector3(1.55 + sin(gait) * 0.65, -0.25, 0.4)), 0.35)
+					turn(i + LOWER, 0.35 - cos(gait) * 0.3, 0, 0, 0.35)
+			elif k == 1: # the stone in front
 				bring(i, chest.inverse() * Quaternion.from_euler(Vector3(1.25, 0, -0.45)), 0.3)
 				turn(i + LOWER, 1.5, 0, 0, 0.3)
 			else:
