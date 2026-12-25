@@ -1780,10 +1780,24 @@ func crows() -> void:
 				aside = maxf(aside, ((c.position - p.position) * Vector3(1, 0, 1)).angle_to(-p.basis.z))
 			was[c] = c.mood
 		together = maxi(together, busy)
-	check(far > 20 and dives > 8, "crows come in from far away and dive (%d m, %d dives in 40 s)" % [far, dives])
-	check(behind.is_empty() and together == 2, "never from behind you, and never more than two at once %s" % [behind])
+	check(far > 20 and dives > 7, "crows come in from far away and dive (%d m, %d dives in 40 s)" % [far, dives])
+	check(behind.is_empty() and together == 1, "never from behind you, and one at a time on low floors %s" % [behind])
 	check(aside < 1, "they hang where you're looking first (%d degrees aside at most)" % rad_to_deg(aside))
 	check(them.call().size() == 6 and them.call().all(func(c): return c.position.distance_to(p.position) < 16), "and none gets lost")
+
+	var waited := 0 # until the next one comes, when you've just killed one
+	a.flock.gap = 0
+	for c in them.call():
+		c.turn_to("circle")
+	them.call()[0].hurt(100)
+	while them.call().all(func(c): return c.mood not in ["hover", "dive"]) and waited < 900:
+		waited += 1
+		await physics_frame
+	check(waited > 60 * 3 and waited < 900, "kill one and the next takes its time (%.1f s)" % (waited / 60.0))
+	var crowd := []
+	for n in [3, 7, 9, 11, 21]:
+		crowd.append(a.Crow.many(n) * clampi((n - a.RARE.crow.floor) / a.RARE.crow.every + 1, 0, a.RARE.crow.most))
+	check(crowd[0] >= 3 and crowd[1] <= 8 and crowd[-1] <= 18, "a few crows on low floors, and never a swarm %s" % [crowd])
 
 	# One dive
 	for how in ["stand", "dodge", "wall"]:

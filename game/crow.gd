@@ -37,9 +37,9 @@ var placed := {} # part: where it is now
 var ablaze := false # by a KABOOM
 var screech := randf_range(0.5, 5)
 
-# How many come at once.
+# How many come at once. Floor 7 had 14 of them, which was too many (the user).
 static func many(floor_number: int) -> int:
-	return mini(4 + floor_number / 2, 12)
+	return mini(3 + floor_number / 6, 6)
 
 func _ready() -> void:
 	add_to_group("enemies")
@@ -334,6 +334,7 @@ func die() -> void:
 	health = 0
 	remove_from_group("enemies")
 	remove_from_group("crows")
+	arena.flock.rest() # you get a moment before the next one
 	collision_layer = 0
 	hide()
 	if not placed:

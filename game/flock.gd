@@ -4,6 +4,7 @@ extends Node3D
 const Arena := preload("res://game/arena.gd")
 const Crow := preload("res://game/crow.gd")
 const MOST := 60
+const GAP := [3.5, 6.5] # seconds between two dives, and after you've killed one. A second or two was no time at all
 
 var arena: Node3D
 var middle := Vector3.ZERO # of their circle. It follows you, but not at once.
@@ -42,14 +43,17 @@ func _physics_process(delta: float) -> void:
 	if gap > 0 or arena.over or arena.player.leech:
 		return
 	gap = 0.2
-	if all.filter(func(c: Node3D) -> bool: return c.mood in ["hover", "dive", "claw"]).size() >= (2 if arena.wave < 9 else 3):
+	if all.filter(func(c: Node3D) -> bool: return c.mood in ["hover", "dive", "claw"]).size() >= (1 if arena.wave < 9 else 2):
 		return
 	all.shuffle()
 	for c: Node3D in all:
 		if c.may_dive():
 			c.warn()
-			gap = randf_range(1.0, 3.0)
+			rest()
 			return
+
+func rest() -> void:
+	gap = maxf(gap, randf_range(GAP[0], GAP[1]))
 
 func draw(all: Array) -> void:
 	var count := {}
