@@ -465,8 +465,7 @@ func chiefs() -> void:
 		var b = of_kind(kind)[0]
 		b.charge = 9e9
 		b.attack = 9e9
-		if "idle" in b:
-			b.idle = 9e9
+		calm_down(b)
 		b.speed = 0.0
 		await wait(1.0)
 		check(b.whose == 1 and b.position.distance_to(Vector3(17, b.position.y, 8)) < 30, "it's after TWO")
@@ -474,11 +473,10 @@ func chiefs() -> void:
 		if who == 0: # and ONE hurts it
 			b.hurt(b.max_health * 2)
 		check(await until(func() -> bool: return b.chief.phase == 1, 3), "everybody sees it change (%d of %d)" % [b.health, b.max_health])
-		await wait(3.2)
+		await wait(3.2 if kind != "climber" else 9.0) # that one falls, and has to climb up again
 		await all_at(kind + " changed")
 		b.charge = 9e9
-		if "idle" in b:
-			b.idle = 9e9
+		calm_down(b)
 		p.fall.how = ""
 		p.god = false
 		p.safe = -1.0
@@ -495,10 +493,9 @@ func chiefs() -> void:
 		if who == 0:
 			b.hurt(b.max_health * 2)
 		check(await until(func() -> bool: return b.chief.phase == 2, 3), "and again")
-		await wait(3.2)
+		await wait(3.2 if kind != "climber" else 9.0)
 		b.charge = 9e9
-		if "idle" in b:
-			b.idle = 9e9
+		calm_down(b)
 		await same(kind + " again")
 		b.chief.sure = true
 		if who == 0:
@@ -509,6 +506,14 @@ func chiefs() -> void:
 		for e in get_nodes_in_group("bodies"):
 			e.queue_free()
 		await wait(0.5)
+
+# A boss that does nothing but what it's told.
+func calm_down(b) -> void:
+	for key: String in ["charge", "idle", "rest"]:
+		if key in b:
+			b.set(key, 9e9)
+	if "here_for" in b:
+		b.here_for = -9e9
 
 func of_kind(kind: String) -> Array:
 	return a.coop.roll.values().filter(func(e) -> bool: return e.kind == kind)

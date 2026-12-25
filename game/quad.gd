@@ -140,7 +140,7 @@ func pick() -> Node3D:
 	return best
 
 func chest(e: Node3D) -> Vector3:
-	return e.pieces[0].mesh.global_position if e.pieces and is_instance_valid(e.pieces[0].get("mesh")) else e.position + Vector3.UP * (1.1 if e.kind == "crow" else 0.3)
+	return e.middle() if e.giant else e.pieces[0].mesh.global_position if e.pieces and is_instance_valid(e.pieces[0].get("mesh")) else e.position + Vector3.UP * (1.1 if e.kind == "crow" else 0.3)
 
 # The gun turns to it first, and only then it shoots.
 func aim(delta: float) -> void:

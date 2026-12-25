@@ -3,6 +3,7 @@ extends RefCounted
 # anyone else, so they need more blocks, or you'd be looking at a few big cubes.
 
 const Arena := preload("res://game/arena.gd")
+const Gore := preload("res://game/gore.gd")
 const BUILDS := {
 	boss = {chest = [Vector3(1.14, 0.8, 0.78), Vector3i(16, 11, 11)], head = [Vector3(0.42, 0.44, 0.44), Vector3i(10, 11, 10)], hips = [Vector3(0.7, 0.32, 0.54), Vector3i(10, 5, 8)],
 		thigh = [Vector3(0.36, 0.42, 0.4), Vector3i(6, 7, 6)], shin = [Vector3(0.32, 0.38, 0.48), Vector3i(5, 7, 8)], arm = [Vector3(0.4, 0.46, 0.42), Vector3i(6, 7, 6)], hand = [Vector3(0.38, 0.62, 0.4), Vector3i(6, 10, 6)]},
@@ -122,25 +123,41 @@ static func gravestone() -> Dictionary:
 # A part of its own that isn't in bodies.gd, made once.
 static var made := {}
 static func sculpt(name: String, size: Vector3, d: Vector3i, painter: Callable, more := {}) -> Dictionary:
-	const Gore := preload("res://game/gore.gd")
 	if name not in made:
-		var rng := RandomNumberGenerator.new()
-		rng.seed = hash(name)
-		var m := {size = size, dims = d, solid = PackedByteArray(), paint = PackedColorArray(), root = Vector3.ZERO}
-		m.merge(more, true)
-		m.solid.resize(d.x * d.y * d.z)
-		m.paint.resize(m.solid.size())
-		for i in m.solid.size():
-			var c := Vector3i(i % d.x, i / d.x % d.y, i / (d.x * d.y))
-			var paint: Variant = painter.call((Vector3(c) + Vector3.ONE / 2) / Vector3(d) * 2 - Vector3.ONE, c, rng)
-			if paint != null:
-				m.solid[i] = 1
-				var shade := rng.randf_range(0.82, 1.12)
-				m.paint[i] = Color(paint.r * shade, paint.g * shade, paint.b * shade)
-		m.full = m.solid.count(1)
-		m.mesh = Gore.mesh_of(Gore.arrays(Gore.snapshot(m, m.solid)))
-		made[name] = m
+		keep(name, work_out(name, size, d, painter, more))
 	return made[name]
+
+static func keep(name: String, m: Dictionary) -> void:
+	if name not in made:
+		m.mesh = Gore.mesh_of(m.arrays)
+		m.erase("arrays")
+		made[name] = m
+
+# Works on any thread, as long as the grid is there already.
+static func work_out(name: String, size: Vector3, d: Vector3i, painter: Callable, more: Dictionary) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(name)
+	var m := {size = size, dims = d, solid = PackedByteArray(), paint = PackedColorArray(), root = Vector3.ZERO}
+	m.merge(more, true)
+	m.solid.resize(d.x * d.y * d.z)
+	m.paint.resize(m.solid.size())
+	for i in m.solid.size():
+		var c := Vector3i(i % d.x, i / d.x % d.y, i / (d.x * d.y))
+		var paint: Variant = painter.call((Vector3(c) + Vector3.ONE / 2) / Vector3(d) * 2 - Vector3.ONE, c, rng)
+		if paint != null:
+			m.solid[i] = 1
+			var shade := rng.randf_range(0.82, 1.12)
+			m.paint[i] = Color(paint.r * shade, paint.g * shade, paint.b * shade)
+	m.full = m.solid.count(1)
+	m.arrays = Gore.arrays(Gore.snapshot(m, m.solid))
+	return m
+
+# The biggest ones, on other threads while the game loads, because each takes too long for the moment it's needed.
+static func make_all() -> void:
+	for part: String in ["chest", "head", "jaw", "palm", "finger", "tip", "fore0", "fore1", "upper0", "upper1", "thigh0", "thigh1", "shin0", "shin1", "hips"]:
+		var form: Array = TITAN[part.rstrip("01")]
+		Gore.grid(form[1])
+		Gore.later(work_out.bind("titan_" + part, form[0], form[1], titan_block.bind(part.rstrip("01")), titan_root(part)), func(m: Dictionary) -> void: keep("titan_" + part, m))
 
 # --- The one that throws: a butcher with somebody else's arms, and a sack over what's left of its face ---
 
@@ -289,4 +306,143 @@ static func shackles() -> Array:
 			all.append(["565b60", Vector3(0.05, 0.07, 0.62), Vector3(side * 0.225, y, 0.06)])
 		all.append(["565b60", Vector3(0.5, 0.07, 0.05), Vector3(0, y, -0.225)])
 		all.append(["6a7076", Vector3(0.5, 0.07, 0.05), Vector3(0, y, 0.385)])
+	return all
+
+# --- The one that climbs the tower: teeth like gravestones, nails like coffin lids, and as big as a house ---
+# Everything of it is made in its own small units and drawn SCALE times as big, so shots tear into it as they do into anyone.
+
+const SCALE := 4.0
+const TITAN := { # size, and how many blocks
+	chest = [Vector3(1.55, 1.25, 0.9), Vector3i(24, 19, 14)], head = [Vector3(0.9, 0.98, 0.96), Vector3i(18, 20, 19)], jaw = [Vector3(0.78, 0.36, 0.76), Vector3i(16, 7, 15)],
+	palm = [Vector3(0.62, 0.2, 0.6), Vector3i(12, 4, 12)], finger = [Vector3(0.125, 0.135, 0.46), Vector3i(3, 3, 10)], tip = [Vector3(0.11, 0.115, 0.44), Vector3i(3, 3, 10)],
+	fore = [Vector3(0.4, 0.4, 1.3), Vector3i(8, 8, 26)], upper = [Vector3(0.44, 0.44, 1.2), Vector3i(8, 8, 22)], thigh = [Vector3(0.5, 0.5, 1.2), Vector3i(8, 8, 18)], shin = [Vector3(0.42, 0.5, 1.3), Vector3i(7, 8, 20)], hips = [Vector3(1.1, 0.6, 0.8), Vector3i(15, 8, 11)],
+}
+const PALE := Color("3f423b")
+
+static func titan(part: String) -> Dictionary:
+	var form: Array = TITAN[part.rstrip("01")]
+	return sculpt("titan_" + part, form[0], form[1], titan_block.bind(part.rstrip("01")), titan_root(part))
+
+static func titan_root(part: String) -> Dictionary:
+	return {root = Vector3.ZERO if part in ["chest", "hips"] else Vector3.DOWN if part == "head" else Vector3.BACK, stuff = 0}
+
+# Its skin: drowned grey, darker in the hollows, with old seams.
+static func hide(p: Vector3, seed_of: float, rng: RandomNumberGenerator) -> Color:
+	var skin := PALE.lerp(Color("565346"), 0.5 + 0.5 * lump(p * 0.8, seed_of + 3))
+	var l := lump(p * 1.5, seed_of)
+	if l > 0.3:
+		skin = skin.lerp(Color("2b2a30"), 0.55)
+	elif l < -0.45:
+		skin = skin.lerp(Color("35160f"), 0.6)
+	elif absf(sin(p.x * 4 + sin(p.z * 5 + seed_of) * 1.5 + p.y * 3)) < 0.07:
+		skin = skin.lerp(Color("201f26"), 0.6)
+	return skin * rng.randf_range(0.93, 1.05)
+
+static func titan_block(p: Vector3, c: Vector3i, rng: RandomNumberGenerator, part: String) -> Variant:
+	var x := absf(p.x)
+	match part:
+		"head": # a skull with a little skin left on it. Nothing covers its teeth
+			var narrow := lerpf(0.74, 1.0, smoothstep(-0.45, 0.1, p.y))
+			var round_of := pow(x / narrow, 2.6) + pow(absf(p.z), 2.8) + pow(maxf(p.y, 0), 2.6)
+			if round_of > 1.1:
+				return null
+			if p.y < -0.42 and p.z < 0.25: # its upper teeth: a row of gravestones
+				if p.z < -0.66 and x < 0.72 or x > 0.5 and x < 0.76:
+					var at := (p.x + 0.72) / 0.36 if p.z < -0.66 else p.z * 3.4
+					var off := absf(fposmod(at, 1.0) - 0.5)
+					var long := -0.98 + 0.12 * sin(floorf(at) * 5.0)
+					if p.y < -0.5:
+						return null if off > 0.36 or p.y < long or p.y < long + 0.1 and off > 0.18 else Color("7f7c69") * (0.62 + 0.2 * sin(floorf(at) * 7.0) + 0.25 * (p.y + 1))
+					return Color("2e0b0a")
+				return Color("150304") if p.y > -0.6 else null
+			if p.z < -0.35:
+				var hole := Vector2((x - 0.4) * 1.0, (p.y - 0.14) * 1.12).length()
+				if hole < 0.31: # the sockets, deep enough to climb into
+					return null if p.z < -0.55 else Color("060304")
+				if hole < 0.38:
+					return Color("1d1512")
+			if p.z < -0.6:
+				if x < 0.17 - (p.y + 0.35) * 0.18 and p.y > -0.36 and p.y < 0.04: # no nose
+					return null if p.z < -0.74 else Color("0b0506")
+				if p.y < -0.26: # gums
+					return Color("3a0f0d")
+				if p.y > 0.42 and p.y < 0.56 and x > 0.1 and x < 0.8: # a brow
+					return hide(p, 2.0, rng) * 1.15
+			if round_of < 0.42 and p.y > -0.5: # nothing in there but what a brain needs
+				return Color("7a3a40") if round_of > 0.2 else null
+			if x > 0.6 and p.y < -0.02 and p.z < 0.1 and p.z > -0.8: # hollow cheeks, down to the sinew
+				return Color("2a0c0b") if int((p.y + 1) * 9 + p.z * 3) % 2 else hide(p, 2.0, rng) * 0.7
+			if p.y > 0.5 and lump(p * 2.0, 1.1) > 0.1: # the bone shows
+				return BONE * 0.42
+			return hide(p, 2.0, rng)
+		"jaw": # hinged at the back
+			if pow(x, 3.5) + pow(absf(p.z), 3.5) > 1.15:
+				return null
+			var front := p.z < -0.6 and x < 0.86
+			var teeth := front or x > 0.62 and x < 0.94 and p.z < 0.35
+			if p.y > -0.1:
+				if not teeth:
+					return null
+				var at := (p.x + 0.86) / 0.43 if front else p.z * 3.2 + 0.5
+				var off := absf(fposmod(at, 1.0) - 0.5)
+				var high := 0.86 + 0.14 * sin(floorf(at) * 4.0 + 1)
+				return null if off > 0.35 or p.y > high or p.y > high - 0.3 and off > 0.17 else Color("7f7c69") * (0.55 + 0.2 * sin(floorf(at) * 7.0) + 0.2 * p.y)
+			if p.y > -0.42:
+				return Color("2e0b0a") if teeth else Color("3d1013") if x < 0.4 and p.z < 0.6 else Color("150304") # and a tongue
+			return hide(p, 4.0, rng) * 0.85
+		"chest":
+			var wide := lerpf(0.7, 1.0, smoothstep(-0.8, 0.4, p.y))
+			var round_of := pow(x / wide, 3) + pow(absf(p.z) / lerpf(0.7, 1.0, smoothstep(-0.8, 0.3, p.y)), 3) + pow(maxf(p.y, 0), 7) * 0.4
+			if round_of > 1.05 or round_of < 0.35 and absf(p.y) < 0.75 and (x > 0.2 or p.z < 0):
+				return null
+			if p.z < 0 and p.y < 0.35 and p.y > -0.6 and x > 0.16 and x < 0.78: # ribs you could climb
+				return BONE * 0.42 if int((p.y + 1) * 6.5) % 2 else Color("1c0606")
+			return hide(p, 6.0, rng)
+		"palm": # the back of it is up, the fingers go forwards
+			if x > 0.85 and absf(p.z) > 0.8 or p.z > 0.7 and x > 0.7:
+				return null
+			if p.y < -0.5:
+				return Color("332822") if lump(p * 2, 3) > -0.1 else Color("2b110e")
+			if p.y > 0.4 and p.z < 0.3 and absf(fposmod(p.x * 2, 1.0) - 0.5) < 0.17: # sinews
+				return hide(p, 8.0, rng) * 1.3
+			return hide(p, 8.0, rng)
+		"finger":
+			if absf(p.z) < 0.55 and x > 0.5 and absf(p.y) > 0.5: # bones with skin on them, thick at the joints
+				return null
+			return hide(p, 9.0, rng) * (1.2 if absf(p.z) > 0.75 else 0.95) if p.y > -0.5 else Color("332822")
+		"tip":
+			if p.z < -0.25 and p.y > 0.2: # its nail, like the lid of a coffin
+				return null if p.z < -0.85 and x > 0.5 else Color("1a100a") if x < 0.5 or int((p.z + 1) * 5) % 2 else Color("2c1c10")
+			if p.z < -0.5 or absf(p.z) < 0.4 and x > 0.5 and p.y < -0.5:
+				return null
+			return hide(p, 9.5, rng) * (1.15 if p.z > 0.75 else 0.95) if p.y > -0.5 else Color("2b1a16")
+		"fore", "upper", "thigh", "shin":
+			var thick := lerpf(0.78, 1.0, 0.5 + 0.5 * sin((p.z + 0.4) * 2.4))
+			if Vector2(p.x, p.y).length() > 1.18 * thick:
+				return null
+			if part == "fore" and p.y > 0.2 and x < 0.5 and p.z > -0.5 and p.z < 0.35: # flayed along the bone
+				return BONE * 0.45 if x < 0.2 else Color("2e0c0a")
+			return hide(p * Vector3(1, 1, 2), 10.0 + part.length(), rng)
+		"hips":
+			if x > 0.85 and absf(p.z) > 0.7:
+				return null
+			return Color("26231e") if rng.randf() < 0.8 else Color("1c1a16")
+	return null
+
+# What the city leaves in it when it falls: girders after the first time, a mast with its light still on after the second.
+static func girders() -> Array:
+	var all := []
+	for s: Array in [[Vector3(0.5, 0.45, 0.1), Vector3(0.7, 0.3, -0.5), 1.5], [Vector3(-0.35, 0.2, -0.1), Vector3(-0.5, 0.2, 0.8), 1.3], [Vector3(0.15, -0.2, 0.0), Vector3(1.2, 0.5, 0.2), 1.1]]:
+		var turn := Basis.from_euler(s[1])
+		for y: float in [-0.045, 0.045]:
+			all.append(["5a2c1c", Vector3(0.1, 0.016, s[2]), s[0] + turn * Vector3(0, y, 0), turn.get_euler()])
+		all.append(["46220f", Vector3(0.018, 0.08, s[2]), s[0], turn.get_euler()])
+	return all
+
+static func spike() -> Array:
+	var turn := Basis.from_euler(Vector3(1.15, 0.5, 0))
+	var all := [["4a4e52", Vector3(0.05, 0.05, 1.7), Vector3(0.12, 0.2, 0.0), turn.get_euler()]]
+	for k in 5:
+		all.append(["4a4e52", Vector3(0.2 - k * 0.02, 0.018, 0.018), Vector3(0.12, 0.2, 0) + turn * Vector3(0, 0, -0.4 - k * 0.1), turn.get_euler() + Vector3(0, 0, k * 0.6)])
+	all.append([Arena.glow(Color("ff1408"), 4), Vector3(0.09, 0.09, 0.09), Vector3(0.12, 0.2, 0) + turn * Vector3(0, 0, -0.88)])
 	return all

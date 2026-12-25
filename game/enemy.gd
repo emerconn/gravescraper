@@ -35,6 +35,7 @@ const KINDS := {
 	boss = {health = 0, speed = 1.7, points = 1500}, # Boss.health says how strong they are
 	hurler = {health = 0, speed = 1.7, points = 2500},
 }
+const GIANTS := {climber = {points = 3000}} # too big for anything in this file: climber.gd
 const FLIERS := {crow = {health = 5, speed = 7.5, points = 40}} # crow.gd
 const HEAD_Y := 1.25
 const MELEE_RANGE := 1.9
@@ -166,6 +167,7 @@ var frenzy := 0.0 # what a summoner does to it, 0-1
 var raised := false # has been dead before
 var boss := false
 var chief: Boss # what bosses share
+var giant := false # its own script says how it moves, and what the line carries
 var slams := false # blows that shake the floor, and heavy steps
 var rage := 0.0 # above 0 it has lost its temper; seconds since
 var blow := 0 # with the left hand, the right, or both

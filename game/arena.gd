@@ -17,6 +17,7 @@ const Orb := preload("res://game/orb.gd")
 const Brute := preload("res://game/brute.gd")
 const Boss := preload("res://game/boss.gd")
 const Ram := preload("res://game/ram.gd")
+const Climber := preload("res://game/climber.gd")
 const Hurler := preload("res://game/hurler.gd")
 const Leech := preload("res://game/leech.gd")
 const Crow := preload("res://game/crow.gd")
@@ -248,6 +249,7 @@ func _ready() -> void:
 	get_window().size_changed.connect(fit_view)
 	fit_view()
 	Bodies.make_all(Enemy.KINDS.keys() + ["gargoyle_raw"])
+	Bodies.Giants.make_all()
 	warm_up()
 	if not Net.us and Net.is_code(from_address("room")):
 		Net.join(from_address("room"))
@@ -301,6 +303,11 @@ func warm_up() -> void:
 				Gore.carve(e.pieces[i], Vector3.ZERO, 0.1)
 				e.redraw(i)
 			e.pieces[1].mesh.material_override = coat
+	for part: String in Bodies.Giants.TITAN: # they're big, so getting them to the graphics chip takes a moment
+		var m := MeshInstance3D.new()
+		m.mesh = Bodies.Giants.titan(part if part in ["chest", "head", "jaw", "palm", "finger", "tip", "hips"] else part + "0").mesh
+		m.material_override = coat
+		all.add_child(m)
 	var leech := Leech.new()
 	leech.arena = self
 	leech.process_mode = PROCESS_MODE_DISABLED
@@ -1640,7 +1647,7 @@ func together(kind: String) -> int:
 	return Crow.many(wave) if kind == "crow" else 2 if kind == "floater" else 1
 
 func make_enemy(kind: String) -> Enemy:
-	var e: Enemy = Leech.new() if kind == "leech" else Crow.new() if kind == "crow" else Floater.new() if kind == "floater" else Gargoyle.new() if kind == "gargoyle" else Rites.new() if kind in Rites.RITES else Hurler.new() if kind == "hurler" else Ram.new() if kind == "boss" else Brute.new() if kind == "brute" else Enemy.new()
+	var e: Enemy = Leech.new() if kind == "leech" else Crow.new() if kind == "crow" else Floater.new() if kind == "floater" else Gargoyle.new() if kind == "gargoyle" else Rites.new() if kind in Rites.RITES else Climber.new() if kind == "climber" else Hurler.new() if kind == "hurler" else Ram.new() if kind == "boss" else Brute.new() if kind == "brute" else Enemy.new()
 	e.arena = self
 	e.kind = kind
 	return e

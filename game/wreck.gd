@@ -92,6 +92,8 @@ static func gap(arena: Node3D, at: Vector3, wide: float, flies := true) -> bool:
 		var n := int((ends[2] - ends[1]) / 0.28)
 		for k in n: # and of the piece itself
 			var u := (k + 0.5) / n
+			if wide > 4 and absf(u * 2 - 1) < 0.75: # wide enough to look down through
+				continue
 			var high := maxf(0.62 * absf(u * 2 - 1) - 0.12, 0.02) + randf() * 0.12
 			var spot := from
 			spot[axis] += lerpf(ends[1], ends[2], u)

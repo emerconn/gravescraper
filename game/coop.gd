@@ -543,6 +543,8 @@ func pack(out: PackedByteArray, at: int, e: Enemy) -> void:
 	out[at + 89] = more[1]
 	if e.kind == "leech":
 		e.pack_links(out, at + 16)
+	elif e.giant:
+		e.tell_pose(out, at + 16)
 	if not has_body(e):
 		return
 	var limp := not e.parts.is_empty()
@@ -596,11 +598,11 @@ func take_looks(from: int, b: PackedByteArray) -> void:
 		if e.parts: # it has just been thrown here
 			continue
 		wear(e, b.decode_u16(i + 6))
-		var turns: Array = e.links_of(b, i + 16) if e.kind == "leech" else range(11 if has_body(e) else 0).map(func(k: int) -> Quaternion: return Mate.turn_of(b, i + 22 + k * 6))
+		var turns: Array = e.links_of(b, i + 16) if e.kind == "leech" else e.pose_of(b, i + 16) if e.giant else range(11 if has_body(e) else 0).map(func(k: int) -> Quaternion: return Mate.turn_of(b, i + 22 + k * 6))
 		var where := Mate.place(b, i + 8) + Vector3.UP * Arena.floor_y(m.wave)
 		if not e.track: # it was somebody else's, so it starts from where it is
 			e.track.append([at - 0.1, e.position, e.rotation.y, e.body.transform * e.pieces[Enemy.HIPS].node.position if has_body(e) else Vector3.ZERO,
-				e.pieces.slice(0, 11).map(func(p: Dictionary) -> Quaternion: return p.node.quaternion) if has_body(e) else turns, b[i + 88], b[i + 89]])
+				e.pieces.slice(0, 11).map(func(p: Dictionary) -> Quaternion: return p.node.quaternion) if has_body(e) else e.pose_now() if e.giant else turns, b[i + 88], b[i + 89]])
 		e.track.append([at, where, b.decode_s16(i + 14) / 32767.0 * PI, Mate.small(b, i + 16), turns, b[i + 88], b[i + 89]])
 
 # What you can see on it, or your guns ask about.
@@ -632,7 +634,7 @@ func wear(e: Enemy, flags: int) -> void:
 
 # Crows and parasites aren't made of pieces.
 static func has_body(e: Enemy) -> bool:
-	return e.pieces.size() >= 11
+	return e.pieces.size() >= 11 and not e.giant
 
 func show_puppet(e: Enemy, at: float, delta: float) -> void:
 	var now := Mate.between(e.track, at)
@@ -649,7 +651,9 @@ func show_puppet(e: Enemy, at: float, delta: float) -> void:
 	e.position = b[1] if a[1].distance_to(b[1]) > 3 else a[1].lerp(b[1], t)
 	e.rotation.y = lerp_angle(a[2], b[2], t)
 	if not has_body(e):
-		if e.kind == "leech" and b[5] > 0: # out of its host
+		if e.giant:
+			e.show_pose(a[4], b[4], t)
+		elif e.kind == "leech" and b[5] > 0: # out of its host
 			e.show_links(a[4], b[4], t)
 		e.show_as(b[5], b[6], delta)
 		return
@@ -1116,7 +1120,7 @@ func about(e: Enemy) -> Array:
 
 func is_whole(v: Array) -> bool:
 	return fits(v, [TYPE_INT, TYPE_STRING, TYPE_INT, TYPE_INT, TYPE_INT, TYPE_INT, TYPE_INT, TYPE_VECTOR3, TYPE_FLOAT, TYPE_INT, TYPE_BOOL, TYPE_BOOL, TYPE_FLOAT, TYPE_FLOAT, TYPE_INT]) \
-		and (Enemy.KINDS.has(v[1]) or v[1] in ["crow", "leech"]) and v[4] in range(4)
+		and (Enemy.KINDS.has(v[1]) or Enemy.GIANTS.has(v[1]) or v[1] in ["crow", "leech"]) and v[4] in range(4)
 
 func raise(v: Array) -> void:
 	if not is_whole(v) or roll.has(v[0]) or dead.has(v[0]) or roll.size() > AT_ONCE:

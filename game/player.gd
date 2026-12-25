@@ -1684,7 +1684,9 @@ func blow_lands() -> void:
 			arena.hud.hit_marker(false)
 			found = true
 			continue
-		if e.rising <= 0 and e.is_ahead(position, -basis.z):
+		if e.giant:
+			e.bash(position)
+		elif e.rising <= 0 and e.is_ahead(position, -basis.z):
 			e.wound(3 if randf() < 0.3 else 0, Vector3(randf_range(-0.1, 0.1), randf_range(0, 0.15), -0.1), 45)
 		e.stagger((e.position - position).normalized(), 7.5 * tired)
 		e.hurt(int(MELEE.damage * sqrt(e.toughness(arena.wave)) * tired * (3 if stomp else 1)))

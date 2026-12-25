@@ -96,7 +96,7 @@ func names(command: String) -> Array:
 		"give": return Guns.ALL.keys() + Shop.Kit.ALL.keys() + Guns.FITS.keys()
 		"perk": return ["all"] + Shop.PERKS.keys()
 		"drop": return arena.DROPS.keys()
-		"spawn": return Enemy.KINDS.keys() + Enemy.FLIERS.keys()
+		"spawn": return Enemy.KINDS.keys() + Enemy.FLIERS.keys() + Enemy.GIANTS.keys()
 		"sound": return Sfx.all.keys()
 	return []
 
@@ -194,7 +194,7 @@ func run(line: String) -> String:
 			get_tree().get_nodes_in_group("drops")[-1].set_meta("life", 9999.0)
 			return arena.DROPS[id].name + ", in front of you"
 		"spawn":
-			var id := find(arg, Enemy.KINDS.merged(Enemy.FLIERS))
+			var id := find(arg, Enemy.KINDS.merged(Enemy.FLIERS).merged(Enemy.GIANTS))
 			if not id:
 				return "Which zombie? " + ", ".join(names("spawn"))
 			if arena.next:

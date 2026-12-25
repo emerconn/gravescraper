@@ -771,10 +771,10 @@ class Hook extends Node3D:
 				position = next if not hit else hit.position
 				var chest: Vector3 = me.position + Vector3.UP * 1.0
 				if chest.distance_to(position) < 0.95 and me.dodged > me.DODGE.safe and not me.down and not me.fall.helpless() and not arena.over:
-					mood = "has"
+					mood = "has" if not me.suit else "back" # nobody reels that in
 					t = 0
 					had = who.health
-					me.hurt(8, position)
+					me.hurt(8 if not me.suit else 30, position)
 					arena.play("clamp", null, 0.8, 5)
 				elif hit or from.distance_to(position) > LONG:
 					if hit:
