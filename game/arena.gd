@@ -1424,7 +1424,6 @@ func power_up(kind: String) -> void:
 		"nuke":
 			city.kaboom.begin()
 			timer = maxf(timer, City.Kaboom.ARRIVES + 2) # nobody new until it's over
-			get_tree().create_timer(City.Kaboom.SETS_OFF, false).timeout.connect(play.bind("rumble", null, 0.7, 4)) # after a moment of quiet
 
 # What's between someone standing here and the wave. A wall covers all of you ("whole"), a crate or the parapet only your legs.
 # It's the same as standing in the shadow of the blast, so you can see where you're safe.
@@ -1557,6 +1556,8 @@ func listen(delta: float) -> void:
 		rain.play()
 	rain.volume_db = linear_to_db(maxf(city.now.rain, 0.001)) + Sfx.LEVELS.rain
 	ambience.volume_db = Sfx.LEVELS.wind + city.now.wind * 5
+	if city.kaboom.since < City.Kaboom.LEAVES:
+		ambience.volume_db += 8 * (1 - smoothstep(0, 1.65, absf(city.kaboom.due(player.position))))
 	far_time -= delta
 	if far_time <= 0:
 		far_time = randf_range(12, 35)

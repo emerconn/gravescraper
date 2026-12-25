@@ -214,6 +214,7 @@ var count := 0 # of them, so far
 var starts := FAR # how far from there your roof begins and ends
 var ends := FAR
 var over_you := false
+var roar: AudioStreamPlayer3D
 var burning := [] # everyone and everything that does: [what, seconds left, for how long]
 var light := OmniLight3D.new() # one for all of them
 var had := 0.0 # how much was still burning when it did
@@ -284,6 +285,20 @@ func step(delta: float) -> void:
 	glare = smoothstep(0, SWELL, since) * minf(exp((FADES - since) * 2.1), 1) if since < 4 else 0.0
 	fire = maxf(smoothstep(SETS_OFF, 2.6, since), had) * (1 - smoothstep(9, OVER, since))
 	var past := -due(arena.player.position)
+	if before < SETS_OFF and since >= SETS_OFF:
+		arena.play("rumble", null, 0.7)
+		if not is_instance_valid(roar):
+			roar = arena.play("firefront", arena.player.position)
+	if is_instance_valid(roar):
+		if since >= OVER:
+			arena.hush(roar)
+			roar = null
+		else:
+			# Follow the front past a moving listener. The fires beyond the roof die with the city glow.
+			var swell := smoothstep(-2.45, 0, past) * (1 - smoothstep(0, 3.4, past)) if since < LEAVES else 0.0
+			roar.position = arena.player.camera.global_position + way * clampf(-past * 13, -3, 3)
+			roar.volume_db = roar.max_db + linear_to_db(maxf(0.001, 0.83 * swell * swell + 0.17 * fire))
+			roar.pitch_scale = 0.61 + 0.49 * swell
 	murk = smoothstep(-0.12, 0.05, past) * exp(-maxf(past, 0) * 2.3) if past < 5 else 0.0
 	if since >= SWELL:
 		power = smoothstep(9, 29, since)
@@ -297,7 +312,7 @@ func step(delta: float) -> void:
 		gale()
 	if before < ARRIVES and since >= ARRIVES:
 		scars = minf(scars + SCARRED, 0.8)
-		arena.play("rumble", null, 1.0, 7) # through the building, which is faster than the air
+		arena.play("rumble", null, 1.0, 1) # through the building, which is faster than the air
 
 # For the shaders.
 func look() -> Dictionary:

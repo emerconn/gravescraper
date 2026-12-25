@@ -26,6 +26,7 @@ const RANGE := {pressure = 6.0, awaken = 11.0, crow_warn = 8.0, hiss = 6.0, stea
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	firefront = 0.0,
 	pressure = 1.0,
 	awaken = 3.5,
 	crow_warn = 3.5,
@@ -38,7 +39,7 @@ const LEVELS := {
 	stomp = 3.5, pound = 4.0, slam = 6.0,
 	grasp = 3.0, hoist = 3.5, hurl = 4.0, collision = 5.0,
 	run = 2.5, pant = -3.0,
-	coins = -1.0, nuke = 6.5, mag_out = -5.0, mag_in = -3.0, rack = -2.5, clack = -3.0, shell_in = -3.5, lock = -3.0, click = -3.5, spin = -1.0, rain = -18.0, thunder = 0.5,
+	coins = -1.0, nuke = 10.5, mag_out = -5.0, mag_in = -3.0, rack = -2.5, clack = -3.0, shell_in = -3.5, lock = -3.0, click = -3.5, spin = -1.0, rain = -18.0, thunder = 0.5,
 	gun_revolver = 10.0, gun_sawed_off = 10.0, gun_pistol = 9.0, step = -3.5, shuffle = -1.0, casing = -10.0, impact = 5.5, thud = 0.0, groan = -1.5, hit = 0.0,
 	headshot = 1.0, snarl = -3.5, scream = -1.5, slice = 2.5, kill = -0.5, gore = -3.5, chunk = -6.0, plop = -14.5, rip = 2.5, head = 3.5, chest = 3.5, crack = -4.0,
 	roar = 3.5, boom = 7.0, blast = 8.5, dig = 4.0, hurt = -6.5, gun_minigun = 5.5, gun_smg = 7.5, gun_rifle = 8.5, gun_nail_gun = 6.5, gun_freeze = 0.0,
@@ -88,7 +89,7 @@ static func recipes() -> Dictionary:
 					r[n][-1].body = {drive = 2.3, under = 0.8,
 						n = [[0, 0.58, 0.6, 1700, 160, 80, 0.006, 7]],
 						t = [[0, 0.36, 0.95, 185, 44, 0.001, 11]]}
-				elif n in ["wind", "rain", "thunder", "far"]:
+				elif n in ["wind", "rain", "firefront", "thunder", "far"]:
 					r[n][-1].rumble = true
 				elif n == "pressure":
 					r[n][-1].body = {drive = 1.65, under = 0.76,
@@ -120,6 +121,7 @@ static func recipes() -> Dictionary:
 					r[n][-1].body = bang()
 				elif n == "nuke":
 					r[n][-1].body = cataclysm()
+					r[n][-1].shock = true
 				elif n in LATCH:
 					r[n][-1].body = latch(LATCH[n])
 				elif n == "impact":
@@ -264,10 +266,10 @@ static func boot() -> Dictionary:
 # The whole floor going up at once: a crack, a wall of sound, and then the city handing it back, further away each time.
 static func cataclysm() -> Dictionary:
 	var r := {rate = 22050, drive = 4.5, loud = 0.95,
-		n = [[0, 0.05, 1.0, 8000, 2500, 400, 0.0006, 50], [0, 1.5, 1.5, 2200, 160, 50, 0.004, 3.2], [0.1, 4.6, 0.55, 600, 90, 35, 0.25, 0.75], [0.25, 2.6, 0.2, 4500, 900, 700, 0.12, 1.8]],
+		n = [[0, 0.08, 1.52, 9000, 1150, 310, 0.0001, 48], [0, 1.5, 1.5, 2200, 160, 50, 0.0003, 3.2], [0.1, 4.6, 0.55, 600, 90, 35, 0.25, 0.75], [0.25, 2.6, 0.2, 4500, 900, 700, 0.12, 1.8]],
 		t = [[0, 1.5, 1.6, 95, 26, 0.001, 2.6], [0, 0.4, 0.8, 260, 60, 0.001, 9]], echo = []}
 	var at := 0.38
-	var loud := 0.5
+	var loud := 0.29
 	for i in 7:
 		r.echo.append([at, loud])
 		at += randf_range(0.34, 0.62) + i * 0.05
@@ -358,7 +360,7 @@ static func make_all() -> void:
 	for n: String in first + list.keys().filter(func(n: String) -> bool: return n not in first):
 		for one: Dictionary in (list[n] if list[n] is Array else [list[n]]):
 			pending += 1
-			WorkerThreadPool.add_task(func() -> void: add.call_deferred(n, rebuild(one, n in ["wind", "rain", "beam", "gears"]) if one.has("shape") else make(one)))
+			WorkerThreadPool.add_task(func() -> void: add.call_deferred(n, rebuild(one, n in ["wind", "rain", "firefront", "beam", "gears"]) if one.has("shape") else make(one)))
 
 static func pick(n: String) -> AudioStreamWAV:
 	var fresh: Array = all[n].filter(func(w: AudioStreamWAV) -> bool: return w != last.get(n))
@@ -727,6 +729,10 @@ static func rebuild(r: Dictionary, loops := false) -> AudioStreamWAV:
 			for i in mini(out.size(), body.size()):
 				body[i] += out[i] * detail
 			out = body
+	if r.has("shock"):
+		# The wave has already arrived. Put the peak ahead of the thunder and reflections.
+		for i in mini(out.size(), rate / 16):
+			out[i] *= 1.0 + 1.2 * exp(-260.0 * i / rate)
 	if r.has("rise"):
 		# Sweep from slow to fast without changing the duration of the warning.
 		for i in range(out.size() - 1, 0, -1):

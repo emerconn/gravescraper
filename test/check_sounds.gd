@@ -235,5 +235,27 @@ func encounter(a, which: String) -> bool:
 			await create_timer(0.64).timeout
 			p.click = 0.08
 			await create_timer(2.0).timeout
+		"kaboom", "open", "crate", "wall":
+			if which == "kaboom":
+				for i in 12:
+					put.call("walker", i % 6 * 1.4 - 3.4, 4 + i / 6 * 1.8)
+				p.click = 0.08
+			elif which != "open":
+				var height := 4.0 if which == "wall" else 1.2
+				a.box(a.game, p.position + Vector3(0, height / 2, -2), Vector3(3, height, 3), null)
+			await create_timer(0.5).timeout
+			a.power_up("nuke")
+			var k = a.city.kaboom
+			k.point(Vector3.FORWARD)
+			var peak := 0.0
+			var frames := 0
+			while k.since < 9:
+				await physics_frame
+				if frames == 90:
+					assert(get_node_count_in_group("playing_firefront") == 1 and "nuke" not in a.heard)
+				if k.since < 5:
+					peak += maxf(0, maxf(AudioServer.get_bus_peak_volume_left_db(1, 0), AudioServer.get_bus_peak_volume_right_db(1, 0)) + 0.5)
+					frames += 1
+			print("SOUND fight with KABOOM, estimated reduction %.2f dB on average" % (peak / frames))
 		_: return false
 	return true

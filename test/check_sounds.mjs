@@ -48,6 +48,12 @@ function loudest({rate, x}) {
 const sfx = readFileSync(join(root, 'game/sfx.gd'), 'utf8').match(/const LEVELS := \{([\s\S]*?)\}/)[1];
 const volume = Object.fromEntries([...sfx.matchAll(/(\w+) = (-?[\d.]+)/g)].map(m => [m[1], +m[2]]));
 const files = readdirSync(dir).filter(f => f.endsWith('.wav')).sort();
+// The bang is the wave arriving. A later echo must never be the peak.
+for (const f of files.filter(f => f.startsWith('nuke.'))) {
+	const {x, rate} = read(f);
+	const peak = x.reduce((best, v, i) => Math.abs(v) > Math.abs(x[best]) ? i : best, 0);
+	if (peak >= rate * 0.01) throw Error('Late shockwave in ' + f + ' at ' + peak / rate + ' s');
+}
 const names = [...new Set(files.map(f => f.split('.')[0]))];
 const requested = process.argv.slice(2).filter(s => !s.startsWith('--'));
 const focused = flags.some(s => s.startsWith('--fight='));
