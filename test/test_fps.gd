@@ -4861,6 +4861,14 @@ func guns() -> void:
 	p.safe = 0
 	p.hurt(1000, p.position)
 	check(not a.over and p.health > 0 and p.perks.is_empty(), "Second Wind saves you once")
+	# It takes the other sodas with it, but not what's from a coffin.
+	p.perks.clear()
+	for id: String in ["skull", "hands", "feet", "wind", "deep"]:
+		p.add_perk(id)
+	var strong: int = p.max_health
+	p.safe = 0
+	p.hurt(1000, p.position)
+	check(strong == 175 and p.max_health == 100 and p.health == 50 and p.perks == ["deep"], "and takes every soda you had with it, but nothing from the coffins (%s, %d health)" % [p.perks, p.health])
 
 	# Console
 	var con = a.hud.console

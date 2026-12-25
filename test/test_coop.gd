@@ -1115,8 +1115,10 @@ func down() -> void:
 	p.position = Vector3(12 + who * 8, 0, 14)
 	await wait(0.5)
 	if who == 0:
+		p.add_perk("feet")
+		p.add_perk("deep")
 		p.hurt(500, p.position + Vector3.FORWARD)
-		check(p.down and not a.over, "without health you're down, and it isn't over")
+		check(p.down and not a.over and p.perks == ["deep"], "without health you're down, and it isn't over, but your sodas are gone %s" % [p.perks])
 		await wait(4)
 		check(p.fall.armed() and p.camera.global_position.y < 0.6, "you lie on your back, with your gun up (%.2f m)" % p.camera.global_position.y)
 		p.hurt(50, p.position)

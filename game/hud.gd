@@ -39,6 +39,7 @@ var painted := 0.0 # when it was last painted
 var step_was := 0
 var eyes := Eyes.new()
 var chest := Chest.new()
+var cans := {} # soda: seconds since you drank it, or below 0 since you lost it
 var tag: Tag
 var grave: Grave # the menu
 var bare := false # inside something with gauges of its own: no health, no ammo, no crosshair
@@ -461,6 +462,7 @@ func paint() -> void:
 			paint_levers()
 		elif not bare:
 			paint_health()
+			paint_sodas()
 			paint_side()
 		paint_watchers()
 		paint_money()
@@ -489,6 +491,47 @@ func paint_health() -> void:
 				ink.draw_line(at + Vector2(-32, -2), at + Vector2(3, -17), color, 3)
 			else:
 				ink.draw_line(at + Vector2(hash(k) % 3 - 1, 0), at + Vector2(hash(k * 3) % 3 - 1, -17), color, 3)
+
+# The cans you've drunk, in a row over your heart for as long as they work. A new one says what it is, and lost ones drop away.
+func paint_sodas() -> void:
+	var at := Vector2(26, ink.size.y - 216)
+	var newest: float = cans.values().filter(func(t: float) -> bool: return t >= 0).min() if cans.values().any(func(t: float) -> bool: return t >= 0) else 0.0
+	for id: String in Shop.Soda.sold():
+		var had: bool = cans.has(id) and cans[id] >= 0
+		if id in arena.player.perks:
+			if not had:
+				cans[id] = 0.0
+			cans[id] += ago
+			var new: float = clampf(1 - (cans[id] - 3.5) / 0.6, 0, 1)
+			var grown := 1 + 0.7 * maxf(1 - cans[id] * 3, 0)
+			paint_can(at, id, grown, 1.0)
+			if new > 0 and cans[id] - ago <= newest + 0.01:
+				text(at + Vector2(0, -12), Shop.PERKS[id].name, 17, Color(Color(Shop.PERKS[id].color).lerp(BONE, 0.3), new), -1, plain, 5)
+			at.x += 34
+		elif cans.has(id):
+			if had:
+				cans[id] = -0.001
+			cans[id] -= ago
+			if cans[id] < -0.9:
+				cans.erase(id)
+				continue
+			paint_can(at + Vector2(hash(id) % 9 * cans[id], 420 * cans[id] * cans[id]), id, 1.0, 1 + cans[id] / 0.9)
+			at.x += 34
+
+func paint_can(at: Vector2, id: String, big: float, seen: float) -> void:
+	var size := Vector2(26, 36) * big
+	var from := at + (Vector2(26, 36) - size) / 2
+	var color := Color(Shop.PERKS[id].color).darkened(0.3)
+	ink.draw_rect(Rect2(from - Vector2.ONE * 2, size + Vector2.ONE * 4), Color(0.04, 0.03, 0.03, 0.75 * seen))
+	ink.draw_rect(Rect2(from + Vector2(0, size.y * 0.09), Vector2(size.x, size.y * 0.82)), Color(color, seen))
+	ink.draw_rect(Rect2(from + Vector2(size.x * 0.1, size.y * 0.09), Vector2(size.x * 0.12, size.y * 0.82)), Color(color.lightened(0.35), seen))
+	for y: float in [0.0, 0.91]:
+		ink.draw_rect(Rect2(from + Vector2(size.x * 0.08, size.y * y), Vector2(size.x * 0.84, size.y * 0.09)), Color(Color("b8bcc0"), seen))
+	var dot := size.x * 0.145
+	for y in 5:
+		for x in 5:
+			if Shop.Soda.ART[id][y][x] == "#":
+				ink.draw_rect(Rect2(from + Vector2(size.x * 0.14 + x * dot, size.y * 0.25 + y * dot), Vector2(dot, dot)), Color(Color("fff4dc"), seen))
 
 # --- Those that are left ---
 

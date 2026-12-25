@@ -1798,16 +1798,17 @@ func hurt(damage: int, from: Vector3, bite := false) -> void:
 	if health > 0:
 		return
 	if "wind" in perks:
-		perks.erase("wind")
+		lose_sodas()
 		health = max_health / 2
 		safe = 3
 		for e in arena.near(position, 7):
 			e.launch(e.position - position, 14)
 		arena.play("boom")
-		arena.hud.announce("SECOND WIND")
+		arena.hud.announce("SECOND WIND\nit took every soda you had")
 		return
 	if arena.coop and arena.coop.net.others():
 		down = true
+		lose_sodas()
 		if leech:
 			leech.slip()
 		fall.knock_down(position - from)
@@ -1817,6 +1818,13 @@ func hurt(damage: int, from: Vector3, bite := false) -> void:
 	var drops := create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN) # onto your side
 	drops.tween_property(camera, "position:y", 0.3 - EYES, 0.5)
 	drops.tween_property(camera, "rotation:z", 1.1 * (1.0 if side.x > 0 else -1.0), 0.5)
+
+# Whatever you drank is gone when you die, also if you get up again (the user). What the coffins gave you stays.
+func lose_sodas() -> void:
+	for id: String in Kit.Soda.sold():
+		perks.erase(id)
+	max_health = BASE_HEALTH
+	guns.map(stock)
 
 # A friend helped you, or the fight is over.
 func get_up(with: int) -> void:
