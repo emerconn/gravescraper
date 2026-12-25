@@ -335,7 +335,9 @@ static func model(id: String, glow: Color, level: int, hands := true) -> Node3D:
 	for g in root.get_children():
 		if g.name in ["right", "left"]:
 			continue
-		Arena.merge(g).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var whole := Arena.merge(g)
+		if not hands: # on a stand. In your hands it's part of your shadow
+			whole.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		g.set_meta("rest", g.position)
 	if look.has("string"):
 		for i in 2:
@@ -408,7 +410,7 @@ static func shape(on: Node3D, kind: String, side: int, round := Vector2(0.026, 0
 	box(root, "glove", s[0], s[1] * Vector3(side, 1, 1), s[2] * Vector3(1, side, side), Color.WHITE, 0)
 	if kind == "open": # its strap
 		box(root, "b", Vector3(0.094, 0.008, 0.03), Vector3(0, 0.019, 0.026), Vector3.ZERO, Color.WHITE, 0)
-	Arena.merge(root).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Arena.merge(root)
 	root.set_meta("wrist", wrist * Vector3(side, 1, 1))
 	root.set_meta("way", (way * Vector3(side, 1, 1)).normalized())
 	on.add_child(root)

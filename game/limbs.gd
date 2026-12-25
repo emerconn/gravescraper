@@ -42,7 +42,8 @@ var facing_was := 0.0
 var bob_was := 0.0
 var hips: MeshInstance3D
 var legs: Array[Array] = [[], []] # thigh, shin and boot of each
-var shade := MeshInstance3D.new() # what throws your shadow: the rest of you, never seen itself
+const SHADE := {chest = Vector3(0.36, 0.5, 0.24), shoulders = Vector3(0.48, 0.2, 0.26), head = Vector3(0.21, 0.27, 0.25)}
+var shade := {} # what throws the rest of your shadow, never seen itself: your chest, neck and head
 
 var palm := Node3D.new() # your left hand while it isn't on the gun. Its face is down, and it points ahead
 var arms: Array[Array] = [[], []] # right and left: the upper arm and the forearm
@@ -72,16 +73,11 @@ func _init(player: CharacterBody3D) -> void:
 			legs[i].append(part(n, i))
 		for n: String in ["upper", "fore"]:
 			arms[i].append(part(n, i))
-			arms[i][-1].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		feet.append({at = Vector3.ZERO, was = Vector3.ZERO, down = false, t = 1.0, from = Vector3.ZERO, yaw = 0.0, tip = 0.0, phase = 0.0})
-	var rest := Node3D.new()
-	for b: Array in [[Vector3(0.44, 0.42, 0.26), Vector3(0, 0.36, 0)], [Vector3(0.25, 0.27, 0.27), Vector3(0, 0.72, -0.05)], [Vector3(0.1, 0.1, 0.55), Vector3(0.2, 0.44, -0.3)],
-			[Vector3(0.42, 0.1, 0.1), Vector3(0, 0.42, -0.5)], [Vector3(0.07, 0.1, 0.75), Vector3(0.17, 0.46, -0.7)]]:
-		rest.add_child(Arena.mesh_box(b[0], Arena.matte(Color.BLACK), b[1]))
-	shade.mesh = Arena.merge(rest).mesh
-	rest.free()
-	shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-	add_child(shade)
+	for n: String in SHADE:
+		shade[n] = Arena.mesh_box(SHADE[n], Arena.matte(Color.BLACK))
+		shade[n].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		add_child(shade[n])
 	Armory.shape(palm, "open", -1)
 	Armory.shape(palm, "fist", -1, Vector2(0.026, 0), "fist").hide()
 	palm.hide()
@@ -541,6 +537,22 @@ func along(from: Vector3, to: Vector3, up: Vector3, long: float) -> Transform3D:
 	x = x.normalized() if x.length() > 0.05 else me.basis.x
 	return Transform3D(Basis(x, way.cross(x), way), from + way * long / 2)
 
+# --- Your shadow ---
+
+# Your legs, arms and gun throw it themselves, where they really are. This is what's between them: a chest that leans, rocks with
+# each step and turns after your hips, and a head that looks where you look.
+func show_shade(middle: Vector3) -> void:
+	var eyes: Transform3D = me.camera.global_transform
+	var neck: Vector3 = eyes * Vector3(0, -0.2, 0.12)
+	var spine := neck - middle
+	var up := spine.normalized()
+	var turned: Basis = me.basis * Basis(Vector3.UP, clampf(me.torso.at.y, -0.6, 0.6))
+	var back := (turned.z - up * up.dot(turned.z)).normalized()
+	var trunk := Basis(up.cross(back), up, back) * Basis(Vector3.BACK, sin(me.bob) * 0.09 * minf(me.pace, 1.3))
+	shade.chest.transform = Transform3D(trunk.scaled_local(Vector3(1, spine.length() / SHADE.chest.y, 1)), middle + spine * 0.5)
+	shade.shoulders.transform = Transform3D(trunk, neck - up * 0.15)
+	shade.head.transform = Transform3D(eyes.basis.orthonormalized(), eyes * Vector3(0, -0.02, 0.07))
+
 # --- What you see ---
 
 # base: where you are at this moment. t: how far between the last two steps.
@@ -553,7 +565,7 @@ func show_at(base: Vector3, t: float) -> void:
 	var high := clampf(minf(me.EYES + me.swayed.y, me.head.position.y + 0.1) + me.camera.position.y - 0.68, 0.14, HIPS + 0.04) # you sit down if your head goes that low
 	var middle: Vector3 = base + me.basis.z * (BEHIND + 0.1 * me.dash + (HIPS - high) * 0.35) + me.basis.x * (me.swayed.x * 0.7 + me.lean * 0.14) + Vector3.UP * high
 	hips.transform = Transform3D(turn * Basis(Vector3.RIGHT, -0.14 * me.dash), middle + Vector3.UP * 0.05)
-	shade.transform = Transform3D(me.basis * Basis(Vector3.RIGHT, -0.2 * me.dash), middle)
+	show_shade(middle)
 	for i in 2:
 		var f := feet[i]
 		var stand := Basis(Vector3.UP, f.yaw)

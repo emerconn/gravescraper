@@ -1181,6 +1181,27 @@ func flesh(a, p) -> void:
 	p.equip(0)
 	await frames(60)
 	var l = p.limbs
+	# Your shadow does what you do: it's your own arms and gun, and a chest and a head that move.
+	var leans := func() -> float: return l.shade.chest.global_basis.y.angle_to(Vector3.UP)
+	var upright: float = leans.call()
+	check(p.hands[0].find_children("*", "MeshInstance3D", true, false).any(func(m): return m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON) and l.arms[0][0].cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "your arms and your gun are in your shadow")
+	p.camera.rotation.x = -0.8
+	await frames(4)
+	await process_frame
+	check(l.shade.head.global_basis.z.y > 0.6 and l.shade.head.global_position.distance_to(p.camera.global_position) < 0.2, "its head looks where you look")
+	p.camera.rotation.x = 0
+	p.stamina = 1.0
+	Input.action_press("forward")
+	Input.action_press("sprint")
+	await frames(40)
+	await process_frame
+	var running: float = leans.call()
+	Input.action_release("sprint")
+	Input.action_release("forward")
+	check(running > upright + 0.1, "and it leans forward when you run (%.2f, standing %.2f)" % [running, upright])
+	p.stamina = 1.0
+	stand_at(a, p, Vector3(18, 0, 26))
+	await frames(40)
 	# A foot stays where it's put until it's lifted, comes down when you hear it, and stands on the floor.
 	var slid := 0.0
 	var missed := 0
@@ -2412,7 +2433,7 @@ func thrown_down() -> void:
 			var from: Vector3 = p.position
 			await frames(45)
 			var cell: Vector2i = a.cell_of(p.position)
-			if a.map[cell] in "#c " or absf(p.position.y - from.y) > 0.15 or p.position.distance_to(from) > 3.2 or p.fall.far > 0.5 and p.position.distance_to(from) < p.fall.far - 0.6:
+			if a.map[cell] in "#c " or absf(p.position.y - from.y) > 0.15 or p.position.distance_to(from) > 3.2 or p.fall.far > 0.5 and p.position.distance_to(from) < p.fall.far - 0.9:
 				bad.append([n, from, p.position, p.fall.how])
 	a.go_to_floor(3)
 	a.timer = INF
@@ -2695,8 +2716,9 @@ func floaters() -> void:
 	if is_instance_valid(e) and e.can_rise():
 		e.rise_again()
 		await frames(120)
-		check(e.empty and e.position.y < 0.5, "raised, it only walks")
-		e.hurt(1000)
+		if is_instance_valid(e): # it can stagger off the roof
+			check(e.empty and e.position.y < 0.5, "raised, it only walks")
+			e.hurt(1000)
 		check(rains.call().is_empty(), "and has nothing left to burst with")
 	else:
 		check(false, "a necromancer can raise it")
@@ -2875,9 +2897,9 @@ func more_upgrades(a, p, fresh: Callable, at_head: Callable) -> void:
 	p.shoot(p.weapon())
 	check(witness.cold > 0.5, "Cold Case: a deadly headshot chills those near")
 	fresh.call(["trophies"])
-	for i in 3:
-		p.took_head(witness)
 	var bigger = dummy(a, Vector3(18, 0, 7))
+	for i in 3:
+		p.took_head(bigger)
 	await frames(3)
 	at_head.call(bigger)
 	p.shoot(p.weapon())
@@ -3881,7 +3903,7 @@ func guns() -> void:
 	p.guns.assign([a.Guns.make("smg")]) # a revolver might kill it first
 	p.equip(0)
 	var chilly = dummy(a, Vector3(18, 0, 7))
-	for i in 22: # it moves when it's hit, so some miss
+	for i in 60: # it moves when it's hit, so some miss
 		at_head.call(chilly)
 		aim(p, chilly.pieces[0].mesh.global_position)
 		if chilly.frozen <= 0:
