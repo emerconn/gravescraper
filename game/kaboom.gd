@@ -297,7 +297,7 @@ func step(delta: float) -> void:
 		gale()
 	if before < ARRIVES and since >= ARRIVES:
 		scars = minf(scars + SCARRED, 0.8)
-		arena.play("nuke")
+		arena.play("rumble", null, 1.0, 7) # through the building, which is faster than the air
 
 # For the shaders.
 func look() -> Dictionary:
@@ -390,6 +390,7 @@ func roll(delta: float) -> void:
 	var you: CharacterBody3D = arena.player
 	if not over_you and due(you.position) <= 0:
 		over_you = true
+		arena.play("nuke") # the bang is the shockwave, so you hear it when it hits you and never before
 		if you.leech: # off your face first
 			you.leech.wave = count
 			you.leech.swept(-way)

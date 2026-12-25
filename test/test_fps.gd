@@ -1759,6 +1759,10 @@ func crows() -> void:
 
 # A nuke at the edge of the city. Nobody minds the light, but the wave takes everyone along.
 func kaboom(a, p) -> void:
+	var sfx = load("res://game/sfx.gd")
+	while sfx.started and "nuke" not in sfx.all: # sounds are still being made
+		OS.delay_msec(10)
+		await process_frame
 	var k = a.city.kaboom
 	stand_at(a, p, Vector3(18, 0, 3))
 	p.god = false
@@ -1818,11 +1822,15 @@ func kaboom(a, p) -> void:
 	for e in them:
 		from[e] = e.position
 	var chief_was: Vector3 = chief.position
+	var banged := [] # when, and how far the wave still was from you
 	for i in 60 * 3:
 		await physics_frame
+		if banged.is_empty() and get_node_count_in_group("playing_nuke"):
+			banged = [k.since, k.due(p.position)]
 		for e in from.keys():
 			if e not in gone and (not is_instance_valid(e) or e.health <= 0):
 				gone[e] = k.since
+	check(banged and absf(banged[1]) < 0.06, "the bang comes with the shockwave, not before %s" % [banged])
 	var left := get_nodes_in_group("enemies")
 	check(left == [chief] and p.leech == null, "the wave kills them all, also the one on your face, and nothing gets out of a host %s" % [left.map(func(e): return e.kind)])
 	var late := []
