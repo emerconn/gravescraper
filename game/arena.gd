@@ -26,6 +26,8 @@ const Bits := preload("res://game/bits.gd")
 const Rites := preload("res://game/rites.gd")
 const Vents := preload("res://game/vents.gd")
 const Chain := preload("res://game/chain.gd")
+const Net := preload("res://game/net.gd")
+const Coop := preload("res://game/coop.gd")
 
 const COLS := 18 # that every floor has, around the stairs. Floors.area has the real size.
 const ROWS := 16
@@ -97,6 +99,8 @@ static var inks := {} # material: which of those, and in what colour
 var tower_seed := 0 # which tower this is; 0 picks one
 
 var game := Node3D.new() # everything that stops when paused
+var coop: Coop # the others, if you don't play alone
+var quiet := false # what's happening now is somebody else's doing: you've seen it before, and it pays you nothing
 var player: Player
 var hud: Hud
 var grid := AStarGrid2D.new()
@@ -173,6 +177,8 @@ var need_mouse := true # the test turns this off
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
 	playing = has_mouse() # after dying and starting again
+	if Net.us and Net.us.tower: # everybody started again
+		tower_seed = Net.us.tower
 	if tower_seed == 0:
 		tower_seed = pick_seed()
 	game.process_mode = PROCESS_MODE_PAUSABLE
@@ -202,6 +208,10 @@ func _ready() -> void:
 	fit_view()
 	Bodies.make_all(Enemy.KINDS.keys() + ["gargoyle_raw"])
 	warm_up()
+	if not Net.us and Net.is_code(from_address("room")):
+		Net.join(from_address("room"))
+	if Net.us:
+		coop = Coop.new(self, Net.us)
 	for line in from_address("cmd").split(";"):
 		if line:
 			print(hud.console.run(line))
@@ -580,6 +590,8 @@ func add_lamps(root: Node3D, plan: Dictionary, look: Dictionary, lamps: Array[Ve
 func smash(at: Vector2i, way: Vector3) -> void:
 	if map.get(at) != "c":
 		return
+	if coop and not quiet:
+		coop.net.tell("smash", [at, way])
 	map[at] = "."
 	grid.set_point_solid(at, false)
 	var middle := cell_center(at.x, at.y)
@@ -1081,7 +1093,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	var esc: bool = event is InputEventKey and event.keycode == KEY_ESCAPE
 	if over:
 		if event is InputEventMouseButton and over_time > 1.0:
-			get_tree().reload_current_scene()
+			if not coop:
+				start_over()
+			elif coop.leads():
+				coop.start_again()
+			else:
+				coop.net.tell("want_again")
 	elif not need_mouse or has_mouse():
 		return
 	elif esc:
@@ -1093,6 +1110,16 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif playing or event is InputEventMouseButton:
 		playing = true
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func start_over() -> void:
+	get_tree().reload_current_scene()
+
+# Playing with friends: a room of your own, and the link to it. From here on it's in your address bar too.
+func invite() -> void:
+	if not coop:
+		Net.join(Net.new_code())
+		coop = Coop.new(self, Net.us)
+	DisplayServer.clipboard_set(coop.net.link(tower_seed))
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
@@ -1110,7 +1137,11 @@ func _process(delta: float) -> void:
 	var paused := need_mouse and not playing
 	if paused and Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	get_tree().paused = paused or hud.console.visible
+	var busy: bool = paused or hud.console.visible
+	if coop:
+		coop.run(delta, busy)
+	player.listen(not busy)
+	get_tree().paused = busy if not coop else busy and coop.alone() or coop.frozen() # nobody stops the game for the others
 	hud.refresh(self, paused)
 	if over:
 		over_time += delta
@@ -1118,6 +1149,8 @@ func _process(delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	if get_tree().paused or over:
 		return
+	if coop:
+		coop.step(delta)
 	for p in get_tree().get_nodes_in_group("pickups"):
 		p.rotate_y(delta * 2)
 		if player.health < player.max_health and p.global_position.distance_to(player.position + Vector3.UP * 0.8) < 1.3:
@@ -1140,8 +1173,12 @@ func _physics_process(delta: float) -> void:
 	if shop and Input.is_action_just_pressed("use") and not player.hands_full():
 		shop.use()
 	if next:
-		if reached_next():
+		if coop:
+			coop.up = reached_next() # you go on when everybody is there
+		elif reached_next():
 			enter_next()
+		return
+	if coop and not coop.leads():
 		return
 	timer -= delta
 	if timer > 0:
@@ -1162,6 +1199,8 @@ func _physics_process(delta: float) -> void:
 func start_wave() -> void:
 	wave += 1
 	to_spawn = (4 + wave * 3) * (3 if twist() == "crowd" else 2) / 2
+	if coop:
+		to_spawn = coop.more(to_spawn)
 	waking = 0
 	timer = 3.0 # a breath before it starts
 	boss_due = wave % BOSS_EVERY == 0
@@ -1175,6 +1214,8 @@ func start_wave() -> void:
 		rare.append_array(["brute", "brute"])
 	rare.shuffle()
 	Floors.generate(tower_seed, wave + 1) # now, so it's ready when it's needed
+	if coop and coop.leads():
+		coop.net.tell("wave", [wave, to_spawn])
 	hud.announce("FLOOR %d\n%s" % [wave, Floors.theme(tower_seed, wave).boss if boss_due else Floors.TWISTS[twist()].name if twist() else Floors.theme(tower_seed, wave).name])
 	danger.quiet = 0
 	danger.knock = 0 if boss_due else 1.3
@@ -1184,6 +1225,10 @@ func start_wave() -> void:
 func floor_cleared() -> void:
 	if next:
 		return
+	if coop and coop.leads():
+		coop.net.tell("clear", [wave])
+	if player.down:
+		player.get_up(player.max_health / 2)
 	lower_next()
 	build_stairs()
 	var bonus := 200 + wave * 50
@@ -1213,9 +1258,14 @@ func twist() -> String:
 	return Floors.twist_of(wave)
 
 # The one that hangs over you flies off again, and the other one comes down.
-func choose_way(way: Dictionary) -> void:
+func choose_way(way: Dictionary, told := false) -> void:
 	if not next or way.get("twist", "") == Floors.twist_of(wave + 1):
 		return
+	if coop and not told: # everybody needs the same tower, so only one says which
+		if not coop.leads():
+			coop.net.tell("want_way", [way])
+			return
+		coop.net.tell("way", [wave, way])
 	var old := next
 	if way:
 		Floors.picked[wave + 1] = way
@@ -1293,7 +1343,7 @@ func coffin_taken(c: Shop) -> void:
 		coffins.clear()
 
 func has(perk: String) -> bool:
-	return perk in player.perks
+	return perk in player.perks and not quiet
 
 func reached_next() -> bool:
 	# Clear of the hole, so it can be sealed without catching you.
@@ -1332,7 +1382,9 @@ func seal_hole() -> void:
 	play("rumble")
 
 # For the console.
-func go_to_floor(floor_number: int) -> void:
+func go_to_floor(floor_number: int, starts := true) -> void:
+	if coop and starts and not coop.leads():
+		return
 	for e in get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("bodies"):
 		e.free()
 	alive = 0
@@ -1350,12 +1402,22 @@ func go_to_floor(floor_number: int) -> void:
 	var stairs: Rect2i = stairs_of(floor_number).cells
 	player.position = cell_center(stairs.position.x, stairs.position.y - 1) + Vector3.UP * floor_y(floor_number)
 	player.velocity = Vector3.ZERO
+	if not starts: # you've come to where the others are
+		wave = floor_number
+		city.turn_to(Floors.weather(tower_seed, wave) if twist() != "blackout" else "mist")
+		return
 	wave = floor_number - 1
+	if coop:
+		coop.roll.clear()
 	start_wave()
+	if coop:
+		coop.net.tell("state", [coop.state(), true])
 
-func pick_grave() -> Vector3:
-	var far := spawns.filter(func(s: Vector3) -> bool: return s.distance_to(player.position) > 8)
-	far.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_to(player.position) < b.distance_to(player.position))
+func pick_grave(near_to := player.position) -> Vector3:
+	var far := spawns.filter(func(s: Vector3) -> bool: return s.distance_to(player.position) > 8 and s.distance_to(near_to) > 8)
+	if not far:
+		far = spawns.duplicate()
+	far.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_to(near_to) < b.distance_to(near_to))
 	return far.slice(0, 6).pick_random() + Vector3(randf_range(-0.12, 0.12), 0, randf_range(-0.2, 0.2))
 
 # How many of a rare kind come as one.
@@ -1395,23 +1457,33 @@ func spawn_enemy(kind := "") -> void:
 			kind = "host"
 		else:
 			kind = "walker"
+	if coop and not coop.ready_for(kind):
+		kind = "boss" if kind in Enemy.BOSSES else "walker"
 	var e := make_enemy(kind)
 	if kind in Enemy.BOSSES:
 		boss = e
-	e.position = pick_grave()
+	var prey: int = coop.next_prey() if coop else 0
+	e.position = pick_grave(coop.place_of(prey) if coop else player.position)
 	game.add_child(e)
 	if not legs and not e.boss and kind not in RARE:
 		e.start_legless()
 	alive += 1
+	if coop:
+		coop.born(e, prey)
 
 # More of them than the floor would have had.
 func wake(many: int) -> void:
+	if coop and not coop.leads():
+		coop.net.tell("want_more", [many])
+		return
 	to_spawn += many
 	waking += many
 	timer = minf(timer, 0.4)
 
 # Something was living in this one, or in the mystery box. It counts as alive from now on, so the floor isn't cleared without it.
 func hatch(host: Node3D) -> void:
+	if coop and not coop.ready_for("leech"): # they can't be shared yet
+		return
 	var l := Leech.new()
 	l.arena = self
 	l.host = host if host is Enemy else null
@@ -1421,6 +1493,8 @@ func hatch(host: Node3D) -> void:
 	alive += 1
 
 func earn(points: int) -> void:
+	if quiet:
+		return
 	if double > 0:
 		points *= 2
 	if twist() == "crowd" and not next:
@@ -1431,15 +1505,23 @@ func earn(points: int) -> void:
 
 func enemy_died(e: Enemy) -> void:
 	alive -= 1
+	if coop:
+		coop.gone(e)
 	if has("rob"):
 		player.rob()
 	var bodies := get_tree().get_nodes_in_group("bodies")
 	if bodies.size() > BODIES and bodies[0].parts and not city.kaboom.sweeping(): # those are still flying
 		bodies[0].rot_away()
 	earn(e.points)
+	if coop and not coop.leads():
+		return
 	if absf(e.position.y - e.ground) < 1 and (e.boss or drop_due and randf() < DROP_CHANCE):
 		drop_due = false
-		add_drop("ammo" if e.boss else DROPS.keys().pick_random(), e.position)
+		var kinds := DROPS.keys().filter(func(k: String) -> bool: return k != "nuke" or not coop or not coop.net.others())
+		var kind: String = "ammo" if e.boss else kinds.pick_random()
+		add_drop(kind, e.position)
+		if coop:
+			coop.net.tell("drop", [kind, e.position])
 	if alive == 0 and to_spawn == 0 and not over:
 		later.push_front([get_instance_id(), "floor_cleared", []]) # the last one dying was work enough for this frame
 
@@ -1925,6 +2007,8 @@ func bleed(on: Node3D, at: Vector3, dir: Vector3, time: float) -> void:
 
 # Fireball, flash, sparks, smoke, a scorch mark and a shake.
 func explode(at: Vector3, reach: float) -> void:
+	if coop and not quiet:
+		coop.net.tell("boom", [at, reach])
 	if reach > 3:
 		play("boom", at)
 	else: # just after the gun that fired it, or that drowns it out
@@ -1983,6 +2067,8 @@ func burst(at: Vector3, color: Color, amount: int, size := 0.045) -> Bits.Burst:
 
 # Give it a muzzle and its near end stays there while you move.
 func tracer(from: Vector3, to: Vector3, color := Color("ffe08a"), width := 0.02, time := 0.05, muzzle: Node3D = null, shortest := 0.5) -> void:
+	if coop and not quiet:
+		coop.streak([from, to, color, width, time, shortest])
 	var m := mesh_box(Vector3(width, width, 1), glow(color, 3))
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	m.add_to_group("tracers")

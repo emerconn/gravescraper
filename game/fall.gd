@@ -17,6 +17,7 @@ const LANDS := 0.55 # on your back
 const LOOKS := [1.7, 2.7] # you look at your hand from, to
 const SINKS := 3.2 # back down, after the first try
 const HAND := 4.1 # your hand finds the floor
+const LIES := 3.75 # if nobody has helped you up yet, this is as far as you get: on your back, with your gun up
 const KNEE := 5.7
 const CARE := 0.9 # you're still safe this long after you stand
 const FAR := 2.9 # metres it throws you at most
@@ -75,6 +76,12 @@ func helpless() -> bool:
 func armed() -> bool:
 	return how == "" or t >= TIMES[how].armed
 
+# You have no health left, and lie there until someone helps you up.
+func knock_down(way: Vector3) -> void:
+	arena = me.arena
+	hit("down", (way * Vector3(1, 0, 1)).normalized() if way * Vector3(1, 0, 1) else me.basis.z)
+	far = minf(far, 0.9)
+
 # The wave is here. from: which way it comes from.
 func struck(from: Vector3) -> void:
 	arena = me.arena
@@ -84,8 +91,12 @@ func struck(from: Vector3) -> void:
 	how = "down" if not lee else "stand" if lee.whole else "stagger"
 	if how == "down" and me.is_on_floor() and me.get_floor_normal().y < 0.98: # you hold on to the stairs
 		how = "stagger"
+	hit(how, -from, lee)
+
+func hit(with: String, way: Vector3, lee := {}) -> void:
+	how = with
 	t = 0
-	away = -from
+	away = way
 	far = room(FAR if how == "down" else 0.7) if how != "stand" else 0.0
 	var local := me.basis.inverse() * away
 	back = local.z
@@ -133,6 +144,8 @@ func step(delta: float) -> void:
 		return
 	var before := t
 	t += delta
+	if me.down:
+		t = minf(t, LIES)
 	if how == "down":
 		weak = 1.0
 		for i in range(1, LIDS.size()):

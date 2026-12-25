@@ -87,6 +87,8 @@ var slowest := 0.0 # longest frame since the counter last changed
 var fps_time := 0.0
 var fps_frames := 0
 var show_fps := Button.new()
+var invite := Button.new() # brings a friend into your tower
+var invited := 0.0 # seconds since you copied the link
 var console := Console.new()
 var options := VBoxContainer.new()
 var sensitivity := HSlider.new() # multiplies the player's base sensitivity
@@ -157,7 +159,7 @@ func build_options() -> void:
 	var other := Label.new()
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	other.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	for c: Control in [title, other, show_fps]:
+	for c: Control in [title, other, show_fps, invite]:
 		c.add_theme_font_override("font", plain)
 		c.add_theme_font_size_override("font_size", 17)
 		c.add_theme_color_override("font_color", BONE)
@@ -176,8 +178,9 @@ func build_options() -> void:
 		box.set_content_margin_all(4)
 		box.content_margin_left = 14
 		box.content_margin_right = 14
-		show_fps.add_theme_stylebox_override(state, box)
-		show_fps.add_theme_color_override("font_%s_color" % state, BONE)
+		for b: Button in [show_fps, invite]:
+			b.add_theme_stylebox_override(state, box)
+			b.add_theme_color_override("font_%s_color" % state, BONE)
 	sensitivity.min_value = 0.1
 	sensitivity.max_value = 3
 	sensitivity.step = 0.1
@@ -201,7 +204,6 @@ func build_options() -> void:
 		config.save(SETTINGS))
 	options.mouse_filter = Control.MOUSE_FILTER_STOP # a near miss shouldn't start the game
 	show_fps.toggle_mode = true
-	show_fps.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	show_fps.focus_mode = Control.FOCUS_NONE # or Space would flip it while playing
 	fps.visible = config.get_value("video", "fps", false)
 	show_fps.button_pressed = fps.visible
@@ -211,7 +213,17 @@ func build_options() -> void:
 		show_fps.text = "FPS COUNTER: " + ("ON" if on else "OFF")
 		config.set_value("video", "fps", on)
 		config.save(SETTINGS))
-	options.add_child(show_fps)
+	invite.focus_mode = Control.FOCUS_NONE
+	invite.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS # browsers only let you copy something in the middle of a click
+	invite.pressed.connect(func() -> void:
+		arena.invite()
+		invited = 6.0)
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 20)
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	buttons.add_child(invite)
+	buttons.add_child(show_fps)
+	options.add_child(buttons)
 	var sliders := HBoxContainer.new()
 	sliders.add_theme_constant_override("separation", 40)
 	for pair: Array in [[title, sensitivity], [other, movement]]:
@@ -225,6 +237,7 @@ func build_options() -> void:
 
 # The FPS counter changes twice a second. The slowest frame shows hitches that the average hides.
 func _process(delta: float) -> void:
+	invited -= delta
 	fps_frames += 1
 	fps_time += delta
 	slowest = maxf(slowest, delta)
@@ -305,6 +318,8 @@ func refresh(from: Node3D, is_paused: bool) -> void:
 		edges.set_shader_parameter("hit", hit)
 		edges.set_shader_parameter("aspect", ink.size.x / ink.size.y)
 	options.visible = paused and not arena.over # needs a free cursor
+	if options.visible:
+		invite.text = friends()
 	if not visible:
 		return
 	glass.queue_redraw()
@@ -316,6 +331,19 @@ func refresh(from: Node3D, is_paused: bool) -> void:
 		painted = time
 		slate.queue_redraw()
 		sheet.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+# Who's in the room with you, on the button that brings in more.
+func friends() -> String:
+	if not arena.coop:
+		return "PLAY WITH FRIENDS"
+	if invited > 0:
+		return "LINK COPIED. SEND IT TO A FRIEND"
+	var c = arena.coop
+	if not c.net.is_in():
+		return "CONNECTING"
+	if not c.net.others():
+		return "NOBODY HERE YET. COPY THE LINK AGAIN"
+	return "%s (YOU), %s" % [c.name_of(c.net.me), ", ".join(c.net.others().map(c.name_of))]
 
 func hit_marker(head: bool) -> void:
 	marker = 1
@@ -393,6 +421,11 @@ func paint_glass() -> void:
 		return
 	ink = glass
 	paint_way()
+	if arena.coop:
+		for id: int in arena.coop.mates:
+			var m: Node3D = arena.coop.mates[id]
+			if m.down:
+				point_at(m.global_position + Vector3.UP, 2.5, "%s IS DOWN" % m.look().name, Color("ff5a3a"))
 	if arena.player.fall.armed():
 		paint_cross()
 
@@ -411,7 +444,10 @@ func paint() -> void:
 		paint_ammo()
 		paint_boss()
 		paint_powers()
-		paint_prompt()
+		if arena.coop and arena.coop.words():
+			paint_friends()
+		else:
+			paint_prompt()
 		paint_banner()
 
 func paint_health() -> void:
@@ -519,10 +555,12 @@ func paint_tower() -> void:
 
 # Where the stairs are, however far away: over them if they're in view, at the edge of the screen if not.
 func paint_way() -> void:
-	if not arena.next:
-		return
+	if arena.next:
+		point_at(arena.stairs_foot(), 16.0 if arena.coffins else 4.0, "STAIRS", AMBER) # closer than that it would cover their signs
+
+# Which way something is, and how far.
+func point_at(goal: Vector3, near: float, what: String, color: Color) -> void:
 	var camera: Camera3D = arena.player.camera
-	var goal: Vector3 = arena.stairs_foot()
 	var middle := ink.size / 2
 	var seen := camera.to_local(goal)
 	var at := middle + Vector2(seen.x, -seen.y) / maxf(-seen.z, 0.01) * middle.y / tan(deg_to_rad(camera.fov / 2))
@@ -532,14 +570,14 @@ func paint_way() -> void:
 		var reach := (room.size / 2 / way.abs().max(Vector2.ONE * 0.001))
 		at = room.get_center() + way * minf(reach.x, reach.y)
 	var far := goal.distance_to(arena.player.position)
-	if far < (16.0 if arena.coffins else 4.0): # it would cover their signs
+	if far < near:
 		return
 	var bounce := sin(time * 5) * 4
 	for k in 2:
 		var tip := at + Vector2(0, bounce - k * 11)
 		ink.draw_polyline([tip + Vector2(-15, -9), tip, tip + Vector2(15, -9)], Color(0, 0, 0, 0.6), 9)
-		ink.draw_polyline([tip + Vector2(-15, -9), tip, tip + Vector2(15, -9)], AMBER, 5)
-	text(at + Vector2(0, 28 + bounce), "STAIRS %d m" % far, 17, AMBER, 0)
+		ink.draw_polyline([tip + Vector2(-15, -9), tip, tip + Vector2(15, -9)], color, 5)
+	text(at + Vector2(0, 28 + bounce), "%s %d m" % [what, far], 17, color, 0)
 
 func paint_money() -> void:
 	var cash := "$" + thousands(arena.cash)
@@ -749,6 +787,18 @@ func paint_prompt() -> void:
 		at.x += 40
 	text(at, what, 24, BONE if not usable or arena.cash >= arena.shop.price() else Color("ff6a55"), -1, plain, 0)
 
+# When you're down, when you help someone, and when the others aren't there yet.
+func paint_friends() -> void:
+	var said: Array = arena.coop.words()
+	var at := Vector2(ink.size.x / 2, ink.size.y * 0.72)
+	var wide := maxf(heavy.get_string_size(said[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x, 332)
+	strip(Rect2(at.x - wide / 2 - 30, at.y - 40, wide + 60, 104))
+	text(at, said[0], 38, Color("ff6a55") if arena.player.down else BONE, 0, heavy, 0)
+	text(at + Vector2(0, 26), said[1], 17, DIM_BONE, 0, plain, 0)
+	if said[2] >= 0:
+		ink.draw_rect(Rect2(at.x - 166, at.y + 40, 332, 12), Color("3a0d0b"))
+		ink.draw_rect(Rect2(at.x - 166, at.y + 40, 332 * said[2], 12), AMBER)
+
 # Slams in, holds, and tears away.
 func paint_banner() -> void:
 	if banner_time > 2.2 or banner == "":
@@ -863,4 +913,4 @@ func paint_death() -> void:
 	carved(foot + Vector2(0, -164), "Buried in tower %d" % arena.tower_seed, 17)
 	carved(foot + Vector2(0, -144), "add ?seed=%d to the address to dig it up" % arena.tower_seed, 14)
 	if arena.over_time > 1:
-		text(Vector2(size.x / 2, size.y - 60), "CLICK TO CLIMB AGAIN", 38, Color(BONE, 0.7 + 0.3 * sin(time * 4)), 0)
+		text(Vector2(size.x / 2, size.y - 60), "CLICK TO CLIMB AGAIN" if not arena.coop else "CLICK TO CLIMB AGAIN TOGETHER", 38, Color(BONE, 0.7 + 0.3 * sin(time * 4)), 0)

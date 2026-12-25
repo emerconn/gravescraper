@@ -31,6 +31,9 @@ func _initialize() -> void:
 			a.free()
 			await thrown_down()
 		_: check(false, "pass rules, guns, bot, floors, fliers, bow or kaboom after --")
+	await finish()
+
+func finish() -> void:
 	await frames(3)
 	var forgotten := Node.get_orphan_node_ids().map(func(id): return instance_from_id(id)).filter(func(n): return n and n != root and not n.get_parent()).map(func(n): return n.get_class() + " " + n.name)
 	check(forgotten.is_empty(), "nothing is left behind in memory %s" % [forgotten.slice(0, 6)])
@@ -4353,46 +4356,13 @@ func bot() -> void:
 	var p = a.player
 	var low := 100
 	var early := false
-	var on_stairs := false
 	for i in 60 * 240:
 		await physics_frame
 		low = mini(low, p.health)
 		early = early or (a.next != null and a.alive + a.to_spawn > 0)
 		if a.over or a.wave > 3:
 			break
-		if a.next:
-			Input.action_release("shoot")
-			var foot := stairs_foot(a, a.wave)
-			var up: int = a.stairs_of(a.wave).up
-			a.grid.fill_solid_region(a.stairs_of(a.wave).cells) # go around the stairs, not under them
-			on_stairs = on_stairs or Vector2(p.position.x - foot.x, p.position.z - foot.z).length() < 0.6
-			var goal := foot
-			if on_stairs:
-				goal = foot + Vector3(0, 0, up * a.CELL * 8)
-			else:
-				var route: Array = a.path(p.position, foot)
-				if route.size() > 1:
-					goal = a.cell_center(route[1].x, route[1].y)
-			aim(p, Vector3(goal.x, p.camera.global_position.y, goal.z))
-			Input.action_press("forward")
-			continue
-		on_stairs = false
-		Input.action_release("forward")
-		var target = null
-		for e in get_nodes_in_group("enemies"):
-			var eye: Vector3 = p.camera.global_position
-			if a.ray(eye, e.position + Vector3.UP * (0.4 if e.crawling else 1.45), a.WORLD).is_empty() \
-				and (target == null or e.position.distance_to(p.position) < target.position.distance_to(p.position)):
-				target = e
-		if target:
-			aim(p, target.position + Vector3.UP * (0.4 if target.crawling else 1.45)) # the head, which shows over crates
-			# Clicks, because the pistol needs it.
-			if i % 12 < 6:
-				Input.action_press("shoot")
-			else:
-				Input.action_release("shoot")
-		else:
-			Input.action_release("shoot")
+		play(a, i)
 	Input.action_release("shoot")
 	Input.action_release("forward")
 	check(a.wave > 3 and not a.over, "bot clears and climbs three floors (floor %d, score %d, lowest health %d, zombies left %d)" % [a.wave, a.score, low, a.alive])
@@ -4400,3 +4370,42 @@ func bot() -> void:
 	check(not early, "the next floor only appears once the wave is cleared")
 	check(a.score >= 3000, "kills score points")
 	a.free()
+
+var on_stairs := false
+
+# One step of someone who shoots the nearest zombie they can see in the head, and goes up when the stairs are there.
+func play(a, i: int) -> void:
+	var p = a.player
+	if a.next:
+		Input.action_release("shoot")
+		var foot := stairs_foot(a, a.wave)
+		var up: int = a.stairs_of(a.wave).up
+		a.grid.fill_solid_region(a.stairs_of(a.wave).cells) # go around the stairs, not under them
+		on_stairs = on_stairs or Vector2(p.position.x - foot.x, p.position.z - foot.z).length() < 0.6
+		var goal := foot
+		if on_stairs:
+			goal = foot + Vector3(0, 0, up * a.CELL * 8)
+		else:
+			var route: Array = a.path(p.position, foot)
+			if route.size() > 1:
+				goal = a.cell_center(route[1].x, route[1].y)
+		aim(p, Vector3(goal.x, p.camera.global_position.y, goal.z))
+		Input.action_press("forward")
+		return
+	on_stairs = false
+	Input.action_release("forward")
+	var target = null
+	for e in get_nodes_in_group("enemies"):
+		var eye: Vector3 = p.camera.global_position
+		if a.ray(eye, e.position + Vector3.UP * (0.4 if e.crawling else 1.45), a.WORLD).is_empty() \
+			and (target == null or e.position.distance_to(p.position) < target.position.distance_to(p.position)):
+			target = e
+	if target:
+		aim(p, target.position + Vector3.UP * (0.4 if target.crawling else 1.45)) # the head, which shows over crates
+		# Clicks, because the pistol needs it.
+		if i % 12 < 6:
+			Input.action_press("shoot")
+		else:
+			Input.action_release("shoot")
+	else:
+		Input.action_release("shoot")

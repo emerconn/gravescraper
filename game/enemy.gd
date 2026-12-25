@@ -75,6 +75,17 @@ const LOST := 20.0 # seconds without seeing the player before it tries another g
 static var slammed := -99 # the physics frame the last one was dragged into a wall
 
 var arena: Node3D
+# When several play together (coop.gd)
+var tag := randi() # which one it is, on everybody's machine
+var whose := -1 # the player it hunts, whose machine moves it; -1 if you're alone
+var turns := 0 # how often somebody else took it over
+var unheard := 0.0 # seconds since its owner said anything about it
+var told := 0 # the health the others know about
+var told_gone := 0 # and the lost pieces
+var sore := 0.0 # seconds it stays on you because you hurt it
+var flags := 0
+var track := [] # its last poses, if somebody else moves it
+var standing: Tween # getting to its feet
 var died := 0 # the physics frame it did
 var burst := false # blown apart already
 var kind := "walker"
@@ -1153,6 +1164,8 @@ func spit() -> void:
 		lump.queue_free()
 	orb.aim(arena.player.position + Vector3.UP * 1.25, SPIT * (1.35 if orb.flesh else 1.0))
 	arena.game.add_child(orb)
+	if arena.coop:
+		arena.coop.net.tell("spit", [orb.position, orb.velocity, orb.flesh])
 	arena.play("lob" if orb.flesh else "spit", orb.position)
 
 # Bosses stop, glow, then run at you.
@@ -2322,11 +2335,11 @@ func stand(time := GET_UP) -> void:
 	set_hull()
 	gather() # after moving, so the parts stay where they lie
 	velocity = Vector3.ZERO
-	var rise := create_tween().set_parallel()
+	standing = create_tween().set_parallel()
 	for piece in pieces:
 		if piece.has("gone"):
 			continue
-		rise.tween_property(piece.node, "transform", piece.get("rest", piece.node.transform), time)
+		standing.tween_property(piece.node, "transform", piece.get("rest", piece.node.transform), time)
 	hull.disabled = false
 	thrown = false
 	ram = 0

@@ -1,0 +1,912 @@
+extends RefCounted
+# Playing together, up to four in one tower. arena.coop is null when you play alone, and then nothing here runs.
+#
+# Every living zombie belongs to the player it hunts (`whose`), and only their machine lets it think, walk and strike, with the
+# same code as when you play alone. For everybody else it's a puppet: its own step is off, and it shows the pose that comes
+# over the line (`looks`), a tenth of a second late. What you do to a zombie happens on your machine at once, whoever it belongs
+# to: `step` compares each one with what the others know about it and tells them what it has lost. So no gun has to know about
+# any of this. If what you did needs its own step (it was thrown, frozen, or lost a leg), it's yours from then on.
+#
+# What keeps all machines in agreement, in whatever order messages come:
+# - A list of who's alive (`roll`), never a count. Dead is final (`dead`), and whoever is raised comes back as somebody new.
+# - Whoever took a zombie over most often (`turns`) has it, and with as many turns the player with the higher number.
+# - Every owner names all of theirs in every message, and what nobody has named for UNHEARD seconds goes to whoever leads.
+# - Health only ever changes by what's added or taken away, never by what it is.
+# Whoever has been in the room longest leads: the waves, what falls out of zombies, and when everybody goes up. The rest, like
+# money, coffins, guns and shops, is everybody's own.
+
+const Net := preload("res://game/net.gd")
+const Mate := preload("res://game/mate.gd")
+const Arena := preload("res://game/arena.gd")
+const Enemy := preload("res://game/enemy.gd")
+const Floors := preload("res://game/floors.gd")
+const Orb := preload("res://game/orb.gd")
+const READY := ["walker", "runner", "spitter", "brute", "boss"] # the others come as walkers until they can be shared
+const MORE := 0.6 # as many zombies again for each player after the first
+const UNHEARD := 1.5
+const BYTES := 88 # of a zombie in a message
+const NEARER := 3.0 # metres, before a zombie turns to somebody else
+const GRUDGE := 3.0 # seconds it stays on you after you hurt it
+const HELP := 3.0 # seconds next to someone who's down, and they're up again
+const BY := 2.0 # metres that is
+const WAITS := 45.0 # seconds after the first one is upstairs, before the others are fetched
+# What a puppet has to know besides its pose.
+const LIMP := 1
+const FROZEN := 2
+const CRAWLS := 4
+const CASTS := 8
+const FRENZY := 16
+const RAGE := 32
+const RISING := 64
+
+var arena: Node3D
+var net: Net
+var mates := {} # number: Mate
+var roll := {} # everyone alive, by their tag
+var dead := {}
+var waiting := false # for the game the others are playing
+var kept: Array[Array] = [] # what happened in the meantime
+var busy := false # you're in the menu, so nobody hunts you
+var up := false # you're at the top of the stairs
+var clock := 0.0
+var think := 0.0
+var fallen := [] # who died in this step: [tag, zombie]
+var all_down := 0.0 # seconds since everybody is
+var all_up := 0.0 # and since the first one is upstairs
+var helped := 0.0 # how close you are to being up again, 0-1
+var helping := 0.0 # and someone you help
+var waited := 0.0 # seconds you've been waiting
+var streaks := [] # of your shots, since the last message
+var finished := false # everybody starts again
+
+func _init(from: Node3D, line: Net) -> void:
+	arena = from
+	net = line
+	waiting = net.others().size() > 0 and net.again == 0 or not net.is_in()
+	if net.is_in() and not waiting: # everybody started again together
+		meet_all()
+
+# --- Who's here ---
+
+func leads() -> bool:
+	return net.runs_it() == net.me and not waiting
+
+func mine(e: Enemy) -> bool:
+	return e.whose == net.me
+
+# With nobody else in the room it's the whole game.
+func ready_for(kind: String) -> bool:
+	return kind in READY or net.others().is_empty()
+
+# Everybody who can fight, you too: number and place.
+func standing() -> Dictionary:
+	var all := {}
+	if not arena.player.down and not busy:
+		all[net.me] = arena.player.position
+	for id: int in mates:
+		if mates[id].stands() and mates[id].visible and not net.silent(id):
+			all[id] = mates[id].global_position
+	return all
+
+# Nobody else is playing right now, so you may stop the game.
+func alone() -> bool:
+	for id: int in net.others():
+		if not net.silent(id) and not (mates.has(id) and mates[id].away):
+			return false
+	return true
+
+func name_of(id: int) -> String:
+	return Mate.LOOKS[id & 3].name
+
+func more(many: int) -> int:
+	return roundi(many * (1 + MORE * (net.here.size() - 1)))
+
+# --- Every frame, also when the game stands still ---
+
+func run(delta: float, in_menu: bool) -> void:
+	if finished:
+		return
+	clock += delta
+	busy = in_menu
+	net.poll(delta)
+	while true:
+		var m := net.next()
+		for n in net.news:
+			note(n)
+		net.news.clear()
+		if not m:
+			break
+		if m[0] >= 0:
+			take_in(m)
+		if finished:
+			return # the rest is for the next one
+	if net.refused:
+		arena.hud.announce("THE ROOM IS FULL\nYou're on your own" if net.refused == "full" else "THE GAME WAS UPDATED\nReload the page, all of you")
+		end()
+		return
+	if net.lost > Net.PATIENCE:
+		arena.hud.announce("THE LINE BROKE\nYou're on your own now")
+		end()
+		return
+	for id: int in mates:
+		mates[id].run(delta)
+		if net.silent(id):
+			mates[id].hide()
+	for e: Enemy in roll.values():
+		if not mine(e) and not e.parts and mates.has(e.whose):
+			show_puppet(e, mates[e.whose].clock, delta)
+	if waiting:
+		wait(delta)
+	elif net.is_due():
+		if streaks:
+			net.tell("shot", streaks)
+			streaks = []
+		net.speak(looks())
+
+# For whoever leads to say what's going on. If all of them are asleep, you begin without them.
+func wait(delta: float) -> void:
+	if not net.is_in():
+		return
+	var before := waited
+	waited += delta
+	if int(waited / 2) != int(before / 2):
+		ask()
+	if waited > 7 and net.others().all(net.silent):
+		waiting = false
+		meet_all()
+
+func ask() -> void:
+	net.tell("hello", [arena.wave, arena.over])
+	net.speak(PackedByteArray())
+
+# Nothing may move while you don't know what's true.
+func frozen() -> bool:
+	return net.lost >= 0 or waiting and arena.wave > 0
+
+# The game goes on for you alone.
+func end() -> void:
+	for id: int in mates:
+		mates[id].queue_free()
+	for e: Enemy in roll.values():
+		if not mine(e):
+			go_live(e)
+		e.whose = -1
+	arena.coop = null
+	if arena.player.down:
+		arena.player.get_up(arena.player.max_health / 2)
+	Net.leave()
+
+func note(n: Array) -> void:
+	match n[0]:
+		"in":
+			for id: int in mates.keys():
+				drop_mate(id)
+			waiting = not net.others().is_empty()
+			waited = 0
+			kept.clear()
+			if waiting:
+				ask()
+			else:
+				meet_all()
+		"left":
+			arena.hud.announce("%s IS GONE" % name_of(n[1]))
+			drop_mate(n[1])
+			if waiting and net.others().is_empty(): # it was theirs, and nobody has told you about it
+				waiting = false
+				meet_all()
+			elif leads():
+				for e: Enemy in roll.values():
+					if e.whose == n[1]:
+						take(e)
+
+func drop_mate(id: int) -> void:
+	if mates.has(id):
+		mates[id].queue_free()
+		mates.erase(id)
+
+# There's nobody else here, so every zombie is yours.
+func meet_all() -> void:
+	for e: Enemy in arena.get_tree().get_nodes_in_group("enemies"):
+		if not e.is_physics_processing():
+			go_live(e)
+		enlist(e, net.me)
+
+func enlist(e: Enemy, whose: int) -> void:
+	roll[e.tag] = e
+	e.whose = whose
+	e.told = e.health
+	e.told_gone = gone_of(e)
+	arena.alive = roll.size()
+
+# --- Every step ---
+
+func step(delta: float) -> void:
+	for f: Array in fallen:
+		var e: Enemy = f[1] if is_instance_valid(f[1]) else null
+		if e:
+			net.tell("died", [f[0], gone_of(e), int(e.burst) | int(e.shattered) << 1 | int(e.torch) << 2, e.kick])
+		else: # over the edge
+			net.tell("died", [f[0], 0, 8, Vector3.ZERO])
+	fallen.clear()
+	for tag: int in roll.keys():
+		if not is_instance_valid(roll[tag]): # one that isn't there would keep the next floor away forever
+			roll.erase(tag)
+			continue
+		var e: Enemy = roll[tag]
+		e.sore -= delta
+		if e.health != e.told:
+			net.tell("hurt", [e.tag, e.health - e.told])
+			e.told = e.health
+			e.sore = GRUDGE
+			var gone := gone_of(e)
+			if gone & ~e.told_gone:
+				net.tell("lost", [e.tag, gone, e.crawling])
+				e.told_gone = gone
+		if mine(e):
+			continue
+		e.unheard += delta
+		e.groan -= delta
+		if e.groan <= 0:
+			e.groan = randf_range(3.5, 9)
+			arena.play("groan", e.position, e.throat)
+		if e.parts or e.held > 0 or e.pinned > 0 or e.reeling > 0 or e.toppling > 0 or e.frozen > 0 and not e.flags & FROZEN:
+			take(e)
+		elif e.unheard > UNHEARD and leads():
+			take(e)
+	arena.alive = roll.size()
+	think -= delta
+	if think <= 0:
+		think = 0.5
+		hand_over()
+	help(delta)
+	if leads():
+		watch_over(delta)
+
+# A zombie turns to whoever is clearly nearer, unless you've just hurt it, and leaves alone who can't fight.
+func hand_over() -> void:
+	var there := standing()
+	if not there or there.size() == 1 and there.has(net.me):
+		return
+	for e: Enemy in roll.values():
+		if not mine(e) or not is_calm(e):
+			continue
+		var best := -1
+		var near: float = e.position.distance_to(arena.player.position) - NEARER if there.has(net.me) else INF
+		if there.has(net.me) and e.sore > 0:
+			continue
+		for id: int in there:
+			var far: float = e.position.distance_to(there[id])
+			if id != net.me and far < near:
+				best = id
+				near = far
+		if best >= 0:
+			e.turns += 1
+			net.tell("yours", [e.tag, e.turns, best])
+			give_up(e, best)
+
+# Nothing it's in the middle of, so somebody else can go on with it.
+func is_calm(e: Enemy) -> bool:
+	return not e.parts and e.frozen <= 0 and e.reeling <= 0 and e.toppling <= 0 and e.getting_up <= 0 and e.pinned <= 0 and e.casting < 0 and e.rising <= 0 and e.kept <= 0 \
+		and e.strike > e.wind_up + Enemy.STRIKE and (e.kind != "boss" or e.charge > 2.1)
+
+# Someone who's down gets up again when somebody stands by them for a while.
+func help(delta: float) -> void:
+	var by := false
+	var other := false
+	for id: int in mates:
+		var m: Mate = mates[id]
+		if net.silent(id) or m.away or m.global_position.distance_to(arena.player.position) > BY:
+			continue
+		by = by or not m.down
+		other = other or m.down
+	helped = move_toward(helped, 1.0 if by else 0.0, delta / HELP) if arena.player.down else 0.0
+	helping = move_toward(helping, 1.0, delta / HELP) if other and not arena.player.down else 0.0
+	if helped >= 1:
+		helped = 0
+		arena.player.get_up(40)
+
+# Only whoever leads: when it's over, and when everybody can go on.
+func watch_over(delta: float) -> void:
+	var anyone := false
+	var fighting := false
+	var first := false
+	var missing := false
+	for id: int in net.here:
+		var m: Mate = mates.get(id)
+		if id != net.me and (not m or net.silent(id)):
+			continue
+		var is_away: bool = m.away if m else busy
+		var is_down: bool = m.down if m else arena.player.down
+		var is_up: bool = m.up if m else up
+		anyone = anyone or is_down
+		fighting = fighting or not is_down # also in the menu: they may come back and help
+		first = first or is_up
+		missing = missing or not is_up and not is_away
+	all_down = all_down + delta if anyone and not fighting else 0.0
+	if all_down > 1 and not arena.over:
+		net.tell("over", [arena.wave])
+		arena.game_over()
+	all_up = all_up + delta if first and arena.next else 0.0
+	if arena.next and first and (not missing or all_up > WAITS):
+		net.tell("enter", [arena.wave + 1])
+		enter(arena.wave + 1)
+
+# What the display says about it: a line, a smaller one, and how far something has got (or -1). Empty if there's nothing to say.
+func words() -> Array:
+	if net.lost >= 0:
+		return ["THE LINE BROKE", "trying again", net.lost / Net.PATIENCE]
+	if waiting and net.others():
+		return ["JOINING", "waiting for the others to tell you what's going on", -1]
+	if arena.player.down:
+		return ["YOU'RE DOWN", "you get up when a friend stands next to you, or when the floor is cleared", helped]
+	if helping > 0:
+		return ["HELPING", "stay close", helping]
+	if arena.next and up:
+		var late := net.others().filter(func(id: int) -> bool: return mates.has(id) and not mates[id].up and not mates[id].away and not net.silent(id)).map(name_of)
+		if late:
+			return ["WAITING FOR " + " AND ".join(late), "the next floor begins when everybody is up here", -1]
+	return []
+
+# --- Whose it is ---
+
+# From now on it hunts you.
+func take(e: Enemy) -> void:
+	e.turns += 1
+	e.whose = net.me
+	go_live(e)
+
+func go_live(e: Enemy) -> void:
+	e.unheard = 0
+	e.track.clear()
+	e.set_physics_process(true)
+	e.velocity = Vector3.ZERO
+	e.spots.fill(Vector3.INF)
+	e.think = 0
+	e.unseen = 0
+	e.strike = 9
+	e.attack = maxf(e.attack, 0.4)
+	if e.casting >= 0:
+		e.stop_casting()
+	if e.parts or e.toppling > 0: # that's your doing
+		return
+	if e.flags & RISING:
+		e.rising = clampf((e.ground - e.position.y) / (Enemy.DEPTH * e.size), 0, 1) * Enemy.RISE
+	if e.flags & LIMP:
+		e.limp()
+		e.thrown = true
+
+# Somebody else has it now. Whatever it was doing here ends.
+func give_up(e: Enemy, to: int) -> void:
+	e.whose = to
+	e.unheard = 0
+	e.track.clear()
+	e.flags = 0
+	e.set_physics_process(false)
+	if e.standing:
+		e.standing.kill()
+	if e.parts:
+		e.gather()
+		for piece in e.pieces:
+			piece.node.position = piece.at
+	e.end_flight()
+	e.hull.disabled = false
+	e.held = 0
+	e.thrown = false
+	e.impact = 0
+	e.ram = 0
+	e.getting_up = 0
+	e.toppling = 0
+	e.reeling = 0
+	e.pinned = 0
+	e.kept = 0
+	e.rising = 0
+	if e.frozen > 0:
+		e.frozen = 0
+		e.tint()
+	if e.casting >= 0:
+		e.stop_casting()
+
+# What a message from them says about one zombie. Whoever took it over last is right.
+func claim(e: Enemy, by: int, turns: int) -> bool:
+	if turns < e.turns or turns == e.turns and by < e.whose:
+		return false
+	if turns > e.turns or by != e.whose:
+		e.turns = turns
+		if by == net.me:
+			e.whose = by
+			go_live(e)
+		else:
+			give_up(e, by)
+	return true
+
+# --- How everything looks ---
+
+func looks() -> PackedByteArray:
+	var out := PackedByteArray([0, 0, 0, 0])
+	out.encode_u32(0, int(clock * 1000))
+	out.append_array(Mate.snap(arena.player, arena.wave, busy, up))
+	var at := out.size()
+	var own := roll.values().filter(func(e: Enemy) -> bool: return mine(e) and e.kind in READY)
+	out.resize(at + own.size() * BYTES)
+	for e: Enemy in own:
+		pack(out, at, e)
+		at += BYTES
+	return out
+
+func pack(out: PackedByteArray, at: int, e: Enemy) -> void:
+	out.encode_u32(at, e.tag)
+	out.encode_u16(at + 4, e.turns)
+	out.encode_u16(at + 6, LIMP * int(not e.parts.is_empty()) | FROZEN * int(e.frozen > 0) | CRAWLS * int(e.crawling) | CASTS * int(e.casting >= 0) | FRENZY * int(e.frenzy > 0) | RAGE * int(e.rage > 0) | RISING * int(e.rising > 0))
+	Mate.put_place(out, at + 8, e.position - Vector3.UP * Arena.floor_y(arena.wave))
+	out.encode_s16(at + 14, roundi(wrapf(e.rotation.y, -PI, PI) / PI * 32767))
+	var limp := not e.parts.is_empty()
+	var pelvis: Dictionary = e.pieces[Enemy.HIPS]
+	var hips: Transform3D = e.body.transform * pelvis.node.transform
+	if limp:
+		var from: Dictionary = pelvis if pelvis.has("part") else e.pieces[0] # cut in half: it hangs from the chest then
+		hips = e.global_transform.affine_inverse() * from.node.global_transform
+		if from != pelvis:
+			hips = hips.translated_local(-from.at)
+	Mate.put_small(out, at + 16, hips.origin)
+	for i in 11:
+		var piece: Dictionary = e.pieces[i]
+		var way: Basis = hips.basis if i == Enemy.HIPS else piece.node.basis
+		if limp and i != Enemy.HIPS:
+			way = Basis() if piece.has("gone") else (e.global_basis * hips.basis if i == 0 or piece.on == Enemy.HIPS else e.pieces[piece.on].node.global_basis).inverse() * piece.node.global_basis
+		Mate.put_turn(out, at + 22 + i * 6, way.get_rotation_quaternion())
+
+func take_looks(from: int, b: PackedByteArray) -> void:
+	if b.size() < 4 + Mate.BYTES or (b.size() - 4 - Mate.BYTES) % BYTES:
+		return
+	var at := b.decode_u32(0) / 1000.0
+	if not mates.has(from):
+		mates[from] = Mate.new(from)
+		arena.game.add_child(mates[from])
+	var m: Mate = mates[from]
+	if not m.take(b.slice(4, 4 + Mate.BYTES), at, arena.wave):
+		return
+	for i in range(4 + Mate.BYTES, b.size(), BYTES):
+		var e: Enemy = roll.get(b.decode_u32(i))
+		if not e or not claim(e, from, b.decode_u16(i + 4)):
+			continue
+		e.unheard = 0
+		if e.parts: # it has just been thrown here
+			continue
+		wear(e, b.decode_u16(i + 6))
+		var turns: Array[Quaternion] = []
+		for k in 11:
+			turns.append(Mate.turn_of(b, i + 22 + k * 6))
+		var where := Mate.place(b, i + 8) + Vector3.UP * Arena.floor_y(m.wave)
+		if not e.track: # it was somebody else's, so it starts from where it is
+			e.track.append([at - 0.1, e.position, e.rotation.y, e.body.transform * e.pieces[Enemy.HIPS].node.position, e.pieces.slice(0, 11).map(func(p: Dictionary) -> Quaternion: return p.node.quaternion)])
+		e.track.append([at, where, b.decode_s16(i + 14) / 32767.0 * PI, Mate.small(b, i + 16), turns])
+
+# What you can see on it, or your guns ask about.
+func wear(e: Enemy, flags: int) -> void:
+	if flags == e.flags:
+		return
+	var new := flags ^ e.flags
+	e.flags = flags
+	if new & FROZEN:
+		if flags & FROZEN:
+			e.frozen = Enemy.FREEZE_TIME
+			e.skin.emission = Color("2f9ae0")
+			e.skin.emission_energy_multiplier = 0.5
+			arena.play("freeze", e.position)
+		else:
+			e.frozen = 0
+			e.tint()
+	if new & CRAWLS and flags & CRAWLS and not e.crawling:
+		e.crawling = true
+		e.set_hull()
+	if new & FRENZY:
+		e.excite(1.0 if flags & FRENZY else 0.0)
+	if new & RAGE:
+		e.rage = 0.01 if flags & RAGE else 0.0
+		e.usual_eyes()
+	if new & CASTS:
+		e.casting = 0.0 if flags & CASTS else -1.0
+	e.rising = 0.5 if flags & RISING else 0.0
+
+func show_puppet(e: Enemy, at: float, delta: float) -> void:
+	var now := Mate.between(e.track, at)
+	if not now:
+		return
+	var a: Array = now[0]
+	var b: Array = now[1]
+	var t: float = now[2]
+	e.position = b[1] if a[1].distance_to(b[1]) > 3 else a[1].lerp(b[1], t)
+	e.rotation.y = lerp_angle(a[2], b[2], t)
+	e.body.transform = Transform3D(Basis.from_scale(Vector3.ONE * e.size), Vector3.ZERO)
+	e.pieces[Enemy.HIPS].node.position = a[3].lerp(b[3], t) / e.size
+	e.flinch = move_toward(e.flinch, 0, delta * 4)
+	for i in 11:
+		if not e.pieces[i].has("gone") or i == Enemy.HIPS:
+			e.pieces[i].node.quaternion = a[4][i].slerp(b[4][i], t)
+	if e.flinch > 0: # what you did to it shows at once
+		e.pieces[0].node.rotate_object_local(Vector3.RIGHT, 0.4 * e.flinch)
+
+# --- What happens ---
+
+func take_in(m: Array) -> void: # [from, how often they started again, what happened, how things look]
+	for it: Array in m[2]:
+		if it[0] in ["hello", "state", "again"]:
+			hear(m[0], it[0], it[1])
+		elif m[1] != net.again & 255:
+			continue
+		elif waiting:
+			kept.append([m[0], it])
+		else:
+			hear(m[0], it[0], it[1])
+		if finished:
+			return
+	if not waiting and m[1] == net.again & 255 and m[3]:
+		take_looks(m[0], m[3])
+
+# Whether these values are what they should be. They come from other people's computers.
+static func fits(v: Array, kinds: Array) -> bool:
+	return v.size() == kinds.size() and range(v.size()).all(func(i: int) -> bool: return typeof(v[i]) == kinds[i])
+
+func hear(from: int, what: String, v: Array) -> void:
+	match what:
+		"hello": # someone new, who needs to know everything
+			if fits(v, [TYPE_INT, TYPE_BOOL]):
+				arena.hud.announce("%s IS HERE" % name_of(from))
+				if leads():
+					simplify()
+					net.tell("state", [state(), false])
+		"state":
+			if v.size() == 2 and v[0] is Dictionary and v[1] is bool and is_state(v[0]):
+				hear_state(from, v[0], v[1])
+		"born":
+			if v.size() == 2 and v[0] is Array and v[1] is int:
+				arena.to_spawn = v[1]
+				raise(v[0])
+		"hurt":
+			if fits(v, [TYPE_INT, TYPE_INT]) and roll.has(v[0]):
+				feel(roll[v[0]], v[1])
+		"lost":
+			if fits(v, [TYPE_INT, TYPE_INT, TYPE_BOOL]) and roll.has(v[0]):
+				lose(roll[v[0]], v[1], v[2])
+		"died":
+			if fits(v, [TYPE_INT, TYPE_INT, TYPE_INT, TYPE_VECTOR3]):
+				bury(v[0], v[1], v[2], v[3])
+		"yours":
+			if fits(v, [TYPE_INT, TYPE_INT, TYPE_INT]) and roll.has(v[0]):
+				claim(roll[v[0]], v[2], v[1])
+		"wave":
+			if fits(v, [TYPE_INT, TYPE_INT]):
+				if v[0] == 1 and arena.wave == 0:
+					arena.start_wave()
+				if v[0] == arena.wave:
+					arena.to_spawn = v[1]
+		"clear":
+			if fits(v, [TYPE_INT]) and v[0] == arena.wave and not arena.next:
+				arena.to_spawn = 0
+				for e: Enemy in roll.values(): # nobody should be left
+					bury(e.tag, 0, 8, Vector3.ZERO)
+				arena.floor_cleared()
+		"enter":
+			if fits(v, [TYPE_INT]):
+				enter(v[0])
+		"want_way":
+			if v.size() == 1 and v[0] is Dictionary and is_way(v[0]) and leads():
+				arena.choose_way(v[0])
+		"way":
+			if v.size() == 2 and v[0] is int and v[1] is Dictionary and is_way(v[1]) and v[0] == arena.wave:
+				arena.choose_way(v[1], true)
+		"want_more":
+			if fits(v, [TYPE_INT]) and leads():
+				arena.wake(clampi(v[0], 0, 12))
+		"drop":
+			if fits(v, [TYPE_STRING, TYPE_VECTOR3]) and Arena.DROPS.has(v[0]):
+				arena.drop_due = false
+				arena.add_drop(v[0], v[1])
+		"smash":
+			if fits(v, [TYPE_VECTOR2I, TYPE_VECTOR3]):
+				arena.quiet = true
+				arena.smash(v[0], v[1])
+				arena.quiet = false
+		"shot": # what arena.tracer needs, for each streak
+			if v.size() <= 40 and mates.has(from):
+				arena.quiet = true
+				for s: Variant in v:
+					if s is Array and fits(s, [TYPE_VECTOR3, TYPE_VECTOR3, TYPE_COLOR, TYPE_FLOAT, TYPE_FLOAT, TYPE_FLOAT]):
+						arena.tracer(s[0], s[1], s[2], s[3], s[4], null, s[5])
+				arena.quiet = false
+		"noise":
+			if fits(v, [TYPE_STRING, TYPE_FLOAT, TYPE_FLOAT]) and mates.has(from):
+				mates[from].flash()
+				arena.play(v[0], mates[from].global_position + Vector3.UP * 1.3, v[1], v[2])
+		"boom":
+			if fits(v, [TYPE_VECTOR3, TYPE_FLOAT]):
+				arena.quiet = true
+				arena.explode(v[0], v[1])
+				arena.quiet = false
+		"spit":
+			if fits(v, [TYPE_VECTOR3, TYPE_VECTOR3, TYPE_BOOL]):
+				var orb := Orb.new()
+				orb.arena = arena
+				orb.position = v[0]
+				orb.velocity = v[1]
+				orb.flesh = v[2]
+				arena.game.add_child(orb)
+				arena.play("lob" if orb.flesh else "spit", orb.position)
+		"over":
+			if fits(v, [TYPE_INT]) and v[0] == arena.wave and not arena.over:
+				arena.game_over()
+		"want_again":
+			if arena.over and leads():
+				start_again()
+		"again":
+			if fits(v, [TYPE_INT, TYPE_INT]) and (waiting or v[1] > net.again):
+				begin_again(v[0], v[1])
+
+# Someone comes in while you were alone: whatever they couldn't see is a walker from now on.
+func simplify() -> void:
+	for e: Enemy in roll.values():
+		if e.kind in READY or e == arena.player.leech or arena.player.hands_full():
+			continue
+		var v := about(e)
+		v[0] = randi()
+		v[1] = "boss" if e.boss else "walker"
+		v[2] = 0
+		v[6] = int(Enemy.KINDS[v[1]].health * Enemy.toughness(arena.wave))
+		v[5] = v[6]
+		v[7] = Vector3(e.position.x, e.ground if e.rising <= 0 else e.position.y, e.position.z)
+		v[9] = 0
+		v[10] = false
+		roll.erase(e.tag)
+		e.remove_from_group("enemies")
+		e.queue_free()
+		raise(v)
+
+# Everything others have to know about one zombie to make it themselves.
+func about(e: Enemy) -> Array:
+	return [e.tag, e.kind, e.look, e.turns, e.whose, e.health, e.max_health, e.position, e.rotation.y, gone_of(e), e.crawling, e.raised, e.ground, e.speed]
+
+func raise(v: Array) -> void:
+	if not fits(v, [TYPE_INT, TYPE_STRING, TYPE_INT, TYPE_INT, TYPE_INT, TYPE_INT, TYPE_INT, TYPE_VECTOR3, TYPE_FLOAT, TYPE_INT, TYPE_BOOL, TYPE_BOOL, TYPE_FLOAT, TYPE_FLOAT]):
+		return
+	if roll.has(v[0]) or dead.has(v[0]) or v[1] not in READY or v[4] not in range(4):
+		return
+	var e: Enemy = arena.make_enemy(v[1])
+	e.tag = v[0]
+	e.look = clampi(v[2], 0, Enemy.Bodies.LOOKS - 1)
+	e.position = Vector3(v[7].x, v[12], v[7].z)
+	arena.game.add_child(e)
+	e.position = v[7]
+	e.rotation.y = v[8]
+	e.max_health = maxi(v[6], 1)
+	e.health = clampi(v[5], 1, e.max_health)
+	e.raised = v[11]
+	e.speed = v[13]
+	for i in range(1, 11):
+		if v[9] >> i & 1:
+			e.vanish(e.pieces[i])
+	if v[10]:
+		e.crawling = true
+		e.set_hull()
+	if e.boss:
+		arena.boss = e
+		arena.boss_due = false
+	enlist(e, v[4])
+	e.turns = v[3]
+	if e.position.y > e.ground - 0.05:
+		e.rising = 0
+	if not mine(e):
+		give_up(e, v[4])
+
+func gone_of(e: Enemy) -> int:
+	var all := 0
+	for i in mini(e.pieces.size(), 11):
+		all |= int(e.pieces[i].has("gone")) << i
+	return all
+
+# A new one has come out of its grave here. Whoever leads says whom it hunts.
+func born(e: Enemy, whom: int) -> void:
+	enlist(e, net.me)
+	if whom != net.me:
+		e.turns = 1
+	e.whose = whom
+	net.tell("born", [about(e), maxi(arena.to_spawn - 1, 0)])
+	if whom != net.me:
+		give_up(e, whom)
+
+func streak(all: Array) -> void:
+	if streaks.size() < 40:
+		streaks.append(all)
+
+# Whom the next one hunts: whoever has the fewest.
+func next_prey() -> int:
+	var there := standing()
+	if not there:
+		return net.me
+	var many := {}
+	for id: int in there:
+		many[id] = randf()
+	for e: Enemy in roll.values():
+		if many.has(e.whose):
+			many[e.whose] += 1
+	var best: int = many.keys()[0]
+	for id: int in many:
+		if many[id] < many[best]:
+			best = id
+	return best
+
+func place_of(id: int) -> Vector3:
+	return mates[id].global_position if mates.has(id) else arena.player.position
+
+# Somebody else has hurt it, or it got some back.
+func feel(e: Enemy, much: int) -> void:
+	e.health += much
+	e.told = e.health
+	if much < 0:
+		arena.burst(e.middle(), Color("6a0808"), 6, 0.055)
+		e.flinch = 1.0
+		if mine(e):
+			e.sore = 0
+			if e.casting >= 0:
+				e.spoil()
+	if e.health > 0:
+		return
+	if not mine(e): # its owner decides, and will say so
+		e.health = 1
+		e.told = 1
+		return
+	arena.quiet = true
+	e.die()
+	arena.quiet = false
+
+func lose(e: Enemy, gone: int, crawls: bool) -> void:
+	arena.quiet = true
+	for i in range(1, 11):
+		if gone >> i & 1 and not e.pieces[i].has("gone"):
+			e.sever(i, e.random_direction() * 2 + Vector3.UP * 3)
+			if mine(e) and i > 1 and e.health > 0:
+				e.lose(i)
+	arena.quiet = false
+	if crawls and not e.crawling:
+		e.crawling = true
+		e.set_hull()
+	e.told_gone = gone_of(e)
+	e.told = e.health
+
+# It died on somebody else's screen, so it dies here.
+func bury(tag: int, gone: int, how: int, kick: Vector3) -> void:
+	if dead.has(tag):
+		return
+	dead[tag] = true
+	var e: Enemy = roll.get(tag)
+	if not e:
+		return
+	roll.erase(tag)
+	arena.alive = roll.size()
+	arena.quiet = true
+	if not mine(e):
+		e.whose = net.me
+		go_live(e)
+	if how & 8:
+		e.die()
+		e.queue_free()
+	else:
+		for i in range(1, 11):
+			if gone >> i & 1 and not e.pieces[i].has("gone") and not e.pieces[e.pieces[i].on].has("gone"):
+				e.sever(i, kick + e.random_direction() * 2 + Vector3.UP * 3)
+		e.shattered = how & 2
+		e.kick = kick
+		e.die()
+		if how & 1:
+			e.blow_apart(1)
+	arena.quiet = false
+
+# Called for everyone who dies here, whatever killed them.
+func gone(e: Enemy) -> void:
+	if not dead.has(e.tag):
+		dead[e.tag] = true
+		fallen.append([e.tag, e])
+	roll.erase(e.tag)
+	arena.alive = roll.size()
+
+# --- Going on together ---
+
+func enter(n: int) -> void:
+	if n != arena.wave + 1 or not arena.next:
+		return
+	if not arena.reached_next(): # everybody comes along
+		var s: Dictionary = Arena.stairs_of(arena.wave)
+		arena.player.position = arena.cell_center(s.cells.position.x + net.me % 2, s.cells.position.y - 1 if s.up < 0 else s.cells.end.y) + Vector3.UP * (Arena.floor_y(n) + 0.05)
+		arena.player.velocity = Vector3.ZERO
+	up = false
+	all_up = 0
+	arena.enter_next()
+
+func start_again() -> void:
+	var tower := randi_range(1, 999999)
+	net.tell("again", [tower, net.again + 1])
+	net.speak(PackedByteArray())
+	begin_again(tower, net.again + 1)
+
+func begin_again(tower: int, again: int) -> void:
+	net.tower = tower
+	net.again = again
+	net.said.clear()
+	finished = true
+	arena.start_over.call_deferred() # not in the middle of a frame
+
+static func is_way(way: Dictionary) -> bool:
+	return not way or way.size() == 2 and Floors.NAMES.has(way.get("plan")) and Floors.TWISTS.has(way.get("twist"))
+
+# --- Coming in while others are playing ---
+
+func state() -> Dictionary:
+	var broken := []
+	var whole := Floors.generate(arena.tower_seed, maxi(arena.wave, 1))
+	for at: Vector2i in whole:
+		if whole[at] == "c" and arena.map.get(at) == ".":
+			broken.append(at)
+	var drops := []
+	for d: Node3D in arena.get_tree().get_nodes_in_group("drops"):
+		drops.append([d.get_meta("kind"), d.position - Vector3.UP])
+	return {again = net.again, tower = arena.tower_seed, wave = arena.wave, picked = Floors.picked.duplicate(true), to_spawn = arena.to_spawn, cleared = arena.next != null, over = arena.over,
+		broken = broken, drops = drops, them = roll.values().map(about), dead = dead.keys(), score = arena.score}
+
+static func is_state(s: Dictionary) -> bool:
+	return s.get("again") is int and s.get("tower") is int and s.get("wave") is int and s.get("picked") is Dictionary and s.get("to_spawn") is int and s.get("cleared") is bool and s.get("over") is bool \
+		and s.get("broken") is Array and s.get("drops") is Array and s.get("them") is Array and s.get("dead") is Array and s.get("score") is int and s.wave in range(0, 1000) and s.them.size() < 100 \
+		and s.picked.keys().all(func(n: Variant) -> bool: return n is int and s.picked[n] is Dictionary and is_way(s.picked[n]))
+
+func hear_state(from: int, s: Dictionary, forced: bool) -> void:
+	if not forced and s.wave < arena.wave and not arena.over: # you were further already, so they come to you
+		if waiting:
+			waiting = false
+			kept.clear()
+			net.tell("state", [state(), true])
+		return
+	if not waiting and not forced and s.wave <= arena.wave:
+		return
+	if s.over:
+		return # they'll start again soon, and say so
+	var new: bool = arena.wave == 0 or arena.over
+	net.again = s.again
+	net.tower = s.tower
+	arena.over = false
+	for e: Enemy in arena.get_tree().get_nodes_in_group("enemies"):
+		e.remove_from_group("enemies")
+		e.queue_free()
+	roll.clear()
+	dead.clear()
+	for tag: Variant in s.dead:
+		dead[tag] = true
+	if s.tower != arena.tower_seed or maxi(s.wave, 1) != maxi(arena.wave, 1) or arena.next or Floors.picked != s.picked:
+		arena.tower_seed = s.tower
+		Floors.picked = s.picked
+		arena.go_to_floor(maxi(s.wave, 1), false)
+	arena.wave = s.wave
+	arena.to_spawn = s.to_spawn
+	for at: Variant in s.broken:
+		if at is Vector2i:
+			arena.smash(at, Vector3.UP)
+	for d: Variant in s.drops:
+		if d is Array and fits(d, [TYPE_STRING, TYPE_VECTOR3]) and Arena.DROPS.has(d[0]):
+			arena.add_drop(d[0], d[1])
+	for v: Variant in s.them:
+		if v is Array:
+			raise(v)
+	arena.alive = roll.size()
+	if new: # something to catch up with
+		arena.cash += s.score * 2 / 5
+		var aside: Vector3 = arena.player.basis.x * 1.2 * net.me # not inside each other
+		if not arena.ray(arena.player.position + Vector3.UP, arena.player.position + Vector3.UP + aside * 1.3, Arena.WORLD):
+			arena.player.position += aside
+	if arena.player.health <= 0:
+		arena.player.get_up(arena.player.max_health)
+	waiting = false
+	if s.cleared and not arena.next:
+		arena.quiet = true
+		arena.floor_cleared()
+		arena.quiet = false
+	var then := kept.filter(func(k: Array) -> bool: return k[0] != from) # what they said before that is in it
+	kept = []
+	for k: Array in then:
+		hear(k[0], k[1][0], k[1][1])

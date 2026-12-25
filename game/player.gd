@@ -152,6 +152,8 @@ var flash := OmniLight3D.new()
 var flash_mesh := Arena.mesh_box(Vector3(0.09, 0.09, 0.09), Arena.glow(Color("ffd070"), 6))
 var flash_time := 0.0
 var fall := Fall.new(self) # thrown off your feet
+var down := false # with no health left, and friends who can help you up
+var deaf := false # in the menu, while the game goes on for the others
 var stab := Stab.new(self) # what sat on your face, at the end of your arm
 var kit := Kit.new(self) # what you have on 3 and 4
 
@@ -172,6 +174,9 @@ class Spring:
 		return at
 
 func _init() -> void:
+	bind_all()
+
+func bind_all() -> void:
 	for a in KEYS:
 		var e := InputEventKey.new()
 		e.physical_keycode = KEYS[a]
@@ -180,6 +185,18 @@ func _init() -> void:
 		var e := InputEventMouseButton.new()
 		e.button_index = a[1]
 		bind(a[0], e)
+
+# While you're in the menu or the console, and the game goes on, none of your keys do anything in it.
+func listen(on: bool) -> void:
+	if on != deaf:
+		return
+	deaf = not on
+	if on:
+		bind_all()
+		return
+	for a: String in KEYS.keys() + ["shoot", "aim", "swap"]:
+		Input.action_release(a)
+		InputMap.action_erase_events(a)
 
 func bind(action: String, event: InputEvent) -> void:
 	if not InputMap.has_action(action):
@@ -990,6 +1007,8 @@ func add_perk(id: String) -> void:
 		health = max_health
 
 func mend(amount: int) -> void:
+	if down:
+		return
 	if health > 0:
 		health = mini(health + amount, max_health)
 
@@ -1061,6 +1080,8 @@ func shoot(g: Dictionary) -> void:
 			arena.play(b[0], null, b[1], b[2])
 	else:
 		arena.play("gun_" + g.id, null, [1.0, 0.93, 0.86][g.level], -1.5 if s.has("blast") else 0.0) # leaves room for the explosion
+	if arena.coop:
+		arena.coop.net.tell("noise", ["gun_" + g.id, [1.0, 0.93, 0.86][g.level], 0.0] if not s.has("borrow") else [s.borrow[0][0], float(s.borrow[0][1]), float(s.borrow[0][2])])
 	if mode == "swing":
 		combo = (combo + 1) % SLASHES.size() if slash < COMBO else 0
 		slash = 0
@@ -1600,7 +1621,7 @@ func blade_through(e) -> Vector3:
 	return chest + Vector3(side.x, clampf(off.y, -0.5, 0.5) - randf_range(0, 0.45), side.z) * e.size
 
 func hurt(damage: int, from: Vector3) -> void:
-	if arena.over or god or safe > 0:
+	if arena.over or god or safe > 0 or down or arena.coop and arena.coop.busy:
 		return
 	safe = HURT_DELAY
 	trophies = 0
@@ -1630,5 +1651,17 @@ func hurt(damage: int, from: Vector3) -> void:
 		arena.play("boom")
 		arena.hud.announce("SECOND WIND")
 		return
+	if arena.coop:
+		down = true
+		fall.knock_down(position - from)
+		arena.play("die")
+		return
 	arena.game_over()
 	create_tween().tween_property(camera, "position:y", 0.3 - EYES, 0.5)
+
+# A friend helped you, or the fight is over.
+func get_up(with: int) -> void:
+	down = false
+	health = mini(with, max_health)
+	safe = maxf(safe, 2)
+
