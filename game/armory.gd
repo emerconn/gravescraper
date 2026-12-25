@@ -258,6 +258,8 @@ static var grain: ImageTexture
 static func material(code: String, glow: Color, level: int) -> Material:
 	if code == "g":
 		return Arena.glow(glow, 2.0 + level * 0.6)
+	if code[0] == "!": # a light of its own colour
+		return Arena.glow(Color(code.substr(1)), 2.2)
 	var stained := level > 0 and code not in ["glove", "sleeve", "skin", "o"]
 	var key := [code, glow if stained else Color.BLACK]
 	if key not in mats:
@@ -285,17 +287,18 @@ static func box(on: Node3D, code: String, size: Vector3, at: Vector3, turn: Vect
 	m.rotation = turn
 	on.add_child(m)
 
-# The whole gun. Children named after the groups move; "right" and "left" are hands.
-static func model(id: String, glow: Color, level: int, hands := true) -> Node3D:
+# The whole gun. Children named after the groups move; "right" and "left" are hands. fitted: what's on it, from fits.gd.
+static func model(id: String, glow: Color, level: int, hands := true, fitted := {}) -> Node3D:
 	var look: Dictionary = MODELS[id]
 	var root := Node3D.new()
 	var groups := {}
-	for part: Array in look.parts + (look.get("second", []) if level > 1 else []):
+	var pivots: Dictionary = look.get("pivots", {}).merged(fitted.get("pivots", {}), true)
+	for part: Array in look.parts + (look.get("second", []) if level > 1 else []) + fitted.get("parts", []):
 		var n: String = part[3] if part.size() > 3 and part[3] else "body"
 		if n not in groups:
 			groups[n] = Node3D.new()
 			groups[n].name = n
-			groups[n].position = look.get("pivots", {}).get(n, Vector3.ZERO)
+			groups[n].position = pivots.get(n, Vector3.ZERO)
 			root.add_child(groups[n])
 		box(groups[n], part[0], part[1], part[2] - groups[n].position, part[4] if part.size() > 4 else Vector3.ZERO, glow, level)
 	if id == "bow" and level > 1: # two more arrows, and a chain that hangs from their heads: from here to a metre to the right
@@ -474,8 +477,8 @@ static func fan_out(gun: Node3D, wide: float, up: Vector3, swings := 0.0) -> voi
 		gun.get_node("links").transform = Transform3D(Basis.looking_at(up.cross(across), up) * Basis.from_scale(Vector3(across.length(), 1, 1)), heads[0])
 
 # Moves a gun's parts to a moment of its reload (0-1, or below 0 when it isn't reloading). Returns how the whole gun moves.
-static func pose(gun: Node3D, id: String, t: float) -> Array:
-	var tracks: Dictionary = MODELS[id].get("reload", {})
+# tracks: if it's reloaded in another way than usual.
+static func pose(gun: Node3D, id: String, t: float, tracks: Dictionary = MODELS[id].get("reload", {})) -> Array:
 	for g: Node3D in gun.get_children():
 		if not g.has_meta("rest"):
 			continue

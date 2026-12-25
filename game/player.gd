@@ -9,6 +9,7 @@ const Arrow := preload("res://game/arrow.gd")
 const Limbs := preload("res://game/limbs.gd")
 const Stab := preload("res://game/stab.gd")
 const Kit := preload("res://game/kit.gd")
+const Smith := preload("res://game/smith.gd")
 const Fall := preload("res://game/fall.gd")
 const Chain := preload("res://game/chain.gd")
 const SPEED := 5.0
@@ -158,6 +159,7 @@ var down := false # with no health left, and friends who can help you up
 var deaf := false # in the menu, while the game goes on for the others
 var stab := Stab.new(self) # what sat on your face, at the end of your arm
 var kit := Kit.new(self) # what you have on 3 and 4
+var smith := Smith.new(self) # what's fitted to your guns
 
 # Something with weight on something springy: it lags, overshoots a little and settles.
 class Spring:
@@ -277,6 +279,7 @@ func _physics_process(delta: float) -> void:
 			struggle(delta)
 		else:
 			update_gun(delta)
+		smith.step(delta)
 		if held_for > 0:
 			speed *= weapon().stats.get("walk", 1.0)
 		speed *= (1 - aim * 0.4) * (0.85 if climb > 0.5 else 1.0)
@@ -694,6 +697,7 @@ func work_parts(delta: float, t: float) -> Array:
 				reload_event(e, id)
 	elif posed:
 		posed.clear()
+	smith.pose(delta, t)
 	return moved
 
 # The string of a crossbow or a bow, and what lies on it.
@@ -825,7 +829,8 @@ func puff(at: Vector3, many: int, size: float) -> void:
 	smoke.shrinks = true
 
 func jump_back(id: String) -> void:
-	var k: float = KICK.get(id, 0.5) * (lerpf(2.0, 1.0, aim) if Guns.ALL[id].has("bloom") else 1.0)
+	var s: Dictionary = weapon().stats
+	var k: float = KICK.get(id, 0.5) * (lerpf(2.0, 1.0, aim) if s.has("bloom") else 0.55 if smith.fanning() else 1.0) * s.get("kick", 1.0)
 	kick.speed += Vector3(randf_range(1.9, 2.5), randf_range(-0.9, 0.9), randf_range(-1.6, 1.6)) * k
 	shove.speed += Vector3(0, 0.25, randf_range(1.1, 1.4)) * minf(k, 1.8)
 
@@ -956,9 +961,9 @@ func fit(what: String) -> void:
 		var g := guns[i]
 		if g.id == Guns.FITS[what].gun and not g.has("away"):
 			guns[i] = Guns.make(g.id, g.level, what)
-			guns[i].ammo = g.ammo
-			guns[i].reserve = g.reserve
 			stock(guns[i])
+			guns[i].ammo = mini(g.ammo, guns[i].stats.mag)
+			guns[i].reserve = g.reserve + g.ammo - guns[i].ammo
 			equip(i)
 
 # Goes in an empty slot, or replaces the gun in your hands.
@@ -1099,7 +1104,7 @@ func update_gun(delta: float) -> void:
 			shoot(g)
 		else: # not worth it
 			draw = move_toward(draw, 0, delta * 5)
-	elif cooldown <= 0 and dash < 0.3 and (click > 0 or trigger and s.has("auto")):
+	elif cooldown <= 0 and dash < 0.3 and (click > 0 or trigger and (s.has("auto") or smith.fanning())):
 		click = 0
 		if g.ammo == 0 and s.get("mode") != "swing":
 			arena.play("click")
@@ -1113,7 +1118,7 @@ func shoot(g: Dictionary) -> void:
 	if mode == "well":
 		caught = caught.filter(func(e) -> bool: return is_instance_valid(e) and e.held > 0)
 	var flinging := mode == "well" and not caught.is_empty()
-	cooldown = s.delay * (lerpf(1.0, 0.4, minf(held_for / 2.5, 1)) if s.has("ramp") else 1.0)
+	cooldown = s.delay * (lerpf(1.0, 0.4, minf(held_for / 2.5, 1)) if s.has("ramp") else 1.0) if not smith.fanning() else s.fan
 	if s.has("borrow"):
 		for b: Array in s.borrow:
 			arena.play(b[0], null, b[1], b[2])
@@ -1146,6 +1151,7 @@ func shoot(g: Dictionary) -> void:
 			reload_time = OVERHEAT
 			reloading = OVERHEAT
 			arena.play("deny")
+	s = smith.loads(g, s)
 	match mode:
 		"bullet": bullets(s)
 		"frost": beam(s)
@@ -1312,7 +1318,7 @@ func bullets(s: Dictionary) -> void:
 		if s.has("blast"):
 			arena.blast(shot.end, s.blast, s.damage)
 		if i < 4: # enough to see the spread
-			trail(shot.end, color)
+			trail(shot.end, color, s.get("wide", 0.02), 0.05 if not s.has("wide") else 0.16)
 	if saved and randf() < luck:
 		weapon().ammo = mini(weapon().ammo + 1, s.mag)
 	if "heavy" in perks:

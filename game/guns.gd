@@ -14,6 +14,7 @@ extends RefCounted
 const Arena := preload("res://game/arena.gd")
 const Armory := preload("res://game/armory.gd")
 const Lens := preload("res://game/lens.gd")
+const Fits := preload("res://game/fits.gd")
 const MAX_LEVEL := 2
 # What you look through once a gun is Pack-a-Punched. fov: how far it zooms. eye: how close you hold it.
 const OPTICS := {smg = "holo", rifle = "acog", revolver = "acog", nail_gun = "dot", crossbow = "dot", tesla = "holo", freeze = "dot"}
@@ -92,19 +93,9 @@ const ALL := {
 	},
 }
 
-# A gun you can hold. "stats" is what it can do at its Pack-a-Punch level.
-# What the gunsmith can fit to a gun, one at a time. It stays on through Pack-a-Punch. parts: what you see of it, as [moving
-# group, material, size, where].
-const FITS := {
-	slug = {gun = "sawed_off", name = "SLUGS", tag = "SLUG", what = "one heavy slug, straight and far", price = 1500, parts = [
-		["barrels", "s", Vector3(0.118, 0.064, 0.05), Vector3(0, 0.022, -0.455)], ["barrels", "g", Vector3(0.012, 0.007, 0.32), Vector3(0, 0.059, -0.27)], # a sleeve that spins it, and spare ones on the side
-		["body", "k", Vector3(0.012, 0.05, 0.098), Vector3(-0.057, 0.002, 0.034)], ["body", "r", Vector3(0.024, 0.05, 0.024), Vector3(-0.071, 0.008, 0.002)], ["body", "r", Vector3(0.024, 0.05, 0.024), Vector3(-0.071, 0.008, 0.034)], ["body", "r", Vector3(0.024, 0.05, 0.024), Vector3(-0.071, 0.008, 0.066)],
-		["body", "b", Vector3(0.026, 0.014, 0.026), Vector3(-0.071, -0.022, 0.002)], ["body", "b", Vector3(0.026, 0.014, 0.026), Vector3(-0.071, -0.022, 0.034)], ["body", "b", Vector3(0.026, 0.014, 0.026), Vector3(-0.071, -0.022, 0.066)]]},
-	choke = {gun = "sawed_off", name = "CHOKE", tag = "CHOKE", what = "buckshot stays together for longer", price = 1200, parts = [
-		["barrels", "s", Vector3(0.118, 0.066, 0.12), Vector3(0, 0.022, -0.545)], ["barrels", "k", Vector3(0.122, 0.07, 0.016), Vector3(0, 0.022, -0.515)], ["barrels", "k", Vector3(0.122, 0.07, 0.016), Vector3(0, 0.022, -0.56)], ["barrels", "g", Vector3(0.124, 0.02, 0.01), Vector3(0, 0.022, -0.538)],
-		["barrels", "k", Vector3(0.026, 0.026, 0.012), Vector3(-0.0265, 0.022, -0.603)], ["barrels", "k", Vector3(0.026, 0.026, 0.012), Vector3(0.0265, 0.022, -0.603)]]},
-}
+const FITS := Fits.ALL # what the gunsmith can put on them
 
+# A gun you can hold. "stats" is what it can do at its Pack-a-Punch level.
 static func make(id: String, level := 0, fit := "") -> Dictionary:
 	var stats: Dictionary = ALL[id].duplicate()
 	if level > 0:
@@ -125,15 +116,8 @@ static func make(id: String, level := 0, fit := "") -> Dictionary:
 			if stats.has(key):
 				stats[key] *= 2
 		stats.merge(ALL[id].get("again", {}), true)
-	match fit:
-		"slug":
-			stats.damage = int(stats.damage * stats.pellets * 0.7)
-			stats.erase("pellets")
-			stats.merge({spread = 0.012, choke = 0.65, pierce = 1, heavy = true, fade = [22.0, 50.0, 0.4]}, true)
-		"choke":
-			stats.merge({spread = 0.055, choke = 0.35, fade = [8.0, 24.0, 0.12], muzzle = stats.muzzle - 0.1}, true)
 	if fit:
-		stats.what = FITS[fit].what
+		Fits.alter(stats, fit)
 	return {id = id, level = level, stats = stats, ammo = stats.mag, reserve = stats.reserve, fit = fit}
 
 # The wall gun for a floor: each new one as it unlocks, then a random one.
@@ -147,7 +131,7 @@ static func for_floor(n: int, rng: RandomNumberGenerator) -> String:
 	return open[rng.randi_range(0, open.size() - 1)]
 
 # A gun lying on its side, this long and centred, for showing off.
-static func displayed(id: String, level: int, long: float, most := 1.8, fit := "") -> Node3D:
+static func displayed(id: String, level: int, long: float, most := 1.8, fit := "", high := 9.0) -> Node3D:
 	var gun := model(id, level, false, fit)
 	var size := AABB()
 	for m: MeshInstance3D in gun.find_children("*", "MeshInstance3D", true, false):
@@ -155,7 +139,7 @@ static func displayed(id: String, level: int, long: float, most := 1.8, fit := "
 		size = size.merge(at) if size else at
 	var flat := Basis(Vector3.BACK, PI / 2) if size.size.x > size.size.y else Basis.IDENTITY # a crossbow lies with its back to the wall
 	var turned := Transform3D(flat, Vector3.ZERO) * size
-	var big := minf(minf(most, long / turned.size.z), long * 0.75 / turned.size.y)
+	var big := minf(minf(most, long / turned.size.z), minf(long * 0.75, high) / turned.size.y)
 	gun.basis = (Basis(Vector3.UP, PI / 2) * flat).scaled(Vector3.ONE * big)
 	gun.position = -(gun.basis * size.get_center())
 	var root := Node3D.new()
@@ -169,6 +153,8 @@ static func about(id: String, level: int, fit := "") -> Array[String]:
 	var lines: Array[String] = []
 	if stats.has("what"):
 		lines.append(stats.what)
+	if fit and stats.get("what") != FITS[fit].what:
+		lines.append(FITS[fit].what)
 	var numbers: Array[String] = ["damage %d%s" % [stats.damage, " x %d" % stats.get("pellets", stats.get("volley")) if stats.has("pellets") or stats.has("volley") else ""]]
 	if stats.mag:
 		numbers.append("magazine %d" % stats.mag)
@@ -203,10 +189,7 @@ static func model(id: String, level := 0, hands := true, fit := "") -> Node3D:
 static func assemble(id: String, level: int, hands: bool, fit := "") -> Node3D:
 	var stats: Dictionary = make(id, level).stats
 	var glow := Color(stats.glow)
-	var root := Armory.model(id, glow, level, hands)
-	for b: Array in FITS[fit].parts if fit else []:
-		var on: Node3D = root.get_node(b[0])
-		on.add_child(Arena.mesh_box(b[2], Armory.material(b[1], glow, level), b[3] - on.position))
+	var root := Armory.model(id, glow, level, hands, FITS[fit] if fit else {})
 	if stats.get("mode") not in ["swing", "draw"] and not stats.has("dual"):
 		var sights := Node3D.new()
 		sights.name = "sights"

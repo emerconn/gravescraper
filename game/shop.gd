@@ -24,12 +24,13 @@ const OFFER_TIME := 10.0
 const PERKS := Perks.ALL
 const COLORS := {gun = "e8e0c8", ammo = "5dff8f", heal = "ff4a5a", box = "ffb040", pap = "c04dff", redeal = "ffd84a", kit = "7adfff", soda = "ff8a5a", way = "e8e0c8", fit = "9fd0e8"}
 const TITLES := {ammo = "AMMO", heal = "PATCH UP", box = "MYSTERY BOX", pap = "PACK-A-PUNCH", redeal = "DIG AGAIN", fit = "GUNSMITH"}
+const RACK := 2.1 # how wide the gunsmith's wall is
 const DEPTH := 2.8 # how far under the floor they start
 # A coffin's outline from the feet up: [height of each part, how wide it is].
 const COFFIN := [[0.3, 0.6], [0.35, 0.72], [0.4, 0.86], [0.42, 0.98], [0.3, 0.84], [0.28, 0.64]]
 
 var arena: Node3D
-var kind := "" # gun, ammo, heal, box, pap, redeal, kit, soda, way or coffin
+var kind := "" # gun, ammo, heal, box, pap, redeal, kit, soda, way, fit or coffin
 var item := "" # which gun, upgrade or thing for your pockets
 var shown: Node3D # the gun on display, or what floats in the coffin
 var lid: Node3D
@@ -40,6 +41,9 @@ var lamps: Array[MeshInstance3D] = []
 var rolling := 0.0
 var offer := 0.0 # seconds left to take what the box rolled
 var gifted := false # one of them is free after a blackout
+var racks: Array[Dictionary] = [] # at the gunsmith's, each with what it is, where it hangs, the gun it's on, and its light
+var racked := [] # the guns those are for
+var to_rack: Array[Dictionary] = [] # still to come, one after another, because each is a gun to build
 var fate := "" # of the box: a gun, "jackpot" or "bite"
 
 func _ready() -> void:
@@ -59,10 +63,11 @@ func _ready() -> void:
 		return
 	var low := kind in ["box", "ammo"]
 	var tall := 1.1 if low else 2.4
-	arena.box(self, Vector3(0, tall / 2, 0), Vector3(1.8, tall, 0.5), arena.wood if low or kind == "gun" else arena.stone)
-	for x: float in [-0.92, 0.92]:
-		add_child(Arena.mesh_box(Vector3(0.05, tall, 0.54), Arena.glow(color), Vector3(x, tall / 2, 0)))
-	add_child(Arena.mesh_box(Vector3(1.8, 0.05, 0.54), Arena.glow(color), Vector3(0, tall, 0)))
+	var wide := 1.8 if kind != "fit" else RACK
+	arena.box(self, Vector3(0, tall / 2, 0), Vector3(wide, tall, 0.5), arena.wood if low or kind in ["gun", "fit"] else arena.stone)
+	for x: float in [-0.5, 0.5]:
+		add_child(Arena.mesh_box(Vector3(0.05, tall, 0.54), Arena.glow(color), Vector3(x * (wide + 0.04), tall / 2, 0)))
+	add_child(Arena.mesh_box(Vector3(wide, 0.05, 0.54), Arena.glow(color), Vector3(0, tall, 0)))
 	label(Guns.ALL[item].name if kind == "gun" else Kit.ALL[item].name if kind == "kit" else TITLES[kind], color, Vector3(0, tall - 0.3, 0.28))
 	light(color, Vector3(0, 1.6, 1.2))
 	if kind == "gun":
@@ -79,18 +84,6 @@ func _ready() -> void:
 		shown.rotation = Vector3(0.5, 0.5, 0)
 		shown.position = Vector3(0, 1.3, 0.62)
 		add_child(shown)
-	elif kind == "fit": # what goes on the left, and what on the right. You look at one of them
-		var all := []
-		for k in 3: # slugs, standing in a row
-			all.append_array([[Vector3(-0.62 + k * 0.17, 1.22, 0.32), Vector3(0.11, 0.24, 0.11), "a3221b"], [Vector3(-0.62 + k * 0.17, 1.09, 0.32), Vector3(0.12, 0.07, 0.12), "c99a3c"], [Vector3(-0.62 + k * 0.17, 1.37, 0.32), Vector3(0.075, 0.07, 0.075), "8d949c"]])
-		all.append_array([[Vector3(0.45, 1.2, 0.34), Vector3(0.3, 0.17, 0.3), "6d757b"], [Vector3(0.45, 1.2, 0.42), Vector3(0.32, 0.19, 0.04), "23262b"], [Vector3(0.45, 1.2, 0.28), Vector3(0.32, 0.19, 0.04), "23262b"],
-			[Vector3(0.38, 1.2, 0.495), Vector3(0.075, 0.075, 0.02), "08090a"], [Vector3(0.52, 1.2, 0.495), Vector3(0.075, 0.075, 0.02), "08090a"], [Vector3(0, 1.0, 0.36), Vector3(1.6, 0.05, 0.34), "4a3420"]])
-		show_boxes(all, self)
-		for k in 2:
-			var one: Dictionary = Guns.FITS.values()[k]
-			label(one.name, color, Vector3(k * 0.9 - 0.45, 1.62, 0.28), true)
-			lamps.append(Arena.mesh_box(Vector3(0.7, 0.04, 0.05), Arena.glow(color), Vector3(k * 0.9 - 0.45, 0.93, 0.5)))
-			add_child(lamps[k])
 	elif kind in ["ammo", "heal", "redeal"]:
 		var parts := []
 		match kind:
@@ -193,14 +186,63 @@ func build_way() -> void:
 
 # Which can you're looking at.
 func choose() -> void:
-	item = Soda.sold()[clampi(floori(looked_at() / (Soda.WIDE + 0.03) + 2), 0, 3)]
+	item = Soda.sold()[clampi(floori(looked_at().x / (Soda.WIDE + 0.03) + 2), 0, 3)]
 
-# How far to the side of its middle you're looking.
-func looked_at() -> float:
+# Where on it you're looking: how far to the side of its middle, and how high.
+func looked_at() -> Vector2:
 	var eyes: Camera3D = arena.player.camera
 	var from := to_local(eyes.global_position)
 	var way := global_basis.inverse() * -eyes.global_basis.z
-	return from.x + (way.x / way.z * (0.42 - from.z) if way.z < -0.2 else 0.0)
+	return Vector2(from.x, from.y) + (Vector2(way.x, way.y) / way.z * (0.42 - from.z) if way.z < -0.2 else Vector2.ZERO)
+
+# --- The gunsmith ---
+
+# What fits the guns you carry now hangs there, on guns like yours, one row for each. Comes back when you've swapped one.
+func restock(delta: float) -> void:
+	var p = arena.player
+	var mine: Array = p.guns.map(func(g: Dictionary) -> Array: return [g.id, g.level])
+	if mine != racked:
+		racked = mine
+		for r in racks:
+			for part: Node in r.parts:
+				part.queue_free()
+		racks.clear()
+		to_rack.clear()
+		for row in p.guns.size():
+			var ids: Array = Guns.FITS.keys().filter(func(f: String) -> bool: return Guns.FITS[f].gun == p.guns[row].id)
+			for k in ids.size():
+				var room := RACK / ids.size()
+				to_rack.append({id = ids[k], gun = p.guns[row], room = room, at = Vector2((k + 0.5) * room - RACK / 2, 1.38 if p.guns.size() == 1 else 1.62 - row * 0.76)})
+	elif to_rack and Engine.get_physics_frames() % 5 == 0:
+		hang(to_rack.pop_front())
+	var look := looked_at()
+	item = ""
+	var best := INF
+	for r in racks:
+		var off := ((r.at - look) as Vector2) * Vector2(1, 1.2)
+		if off.length() < best:
+			best = off.length()
+			item = r.id
+	for r in racks:
+		var chosen: bool = arena.shop == self and r.id == item
+		r.lamp.visible = chosen
+		r.gun.scale = r.gun.scale.lerp(Vector3.ONE * (1.14 if chosen else 1.0), 1 - exp(-delta * 12))
+		r.gun.position.z = lerpf(r.gun.position.z, r.out + 0.1 * float(chosen), 1 - exp(-delta * 12))
+
+func hang(r: Dictionary) -> void:
+	var one: Dictionary = Guns.FITS[r.id]
+	r.gun = Guns.displayed(r.gun.id, r.gun.level, r.room * 0.86, 1.4, r.id, 0.36)
+	r.out = 0.28 + r.gun.get_meta("thick") / 2
+	r.gun.position = Vector3(r.at.x, r.at.y, r.out)
+	add_child(r.gun)
+	var name_tag := label(one.name, Color("e8e0c8"), Vector3(r.at.x, r.at.y - 0.27, 0.28), true)
+	name_tag.pixel_size = 0.0025
+	var price_tag := label("$%d" % one.price, Color("ffc860"), Vector3(r.at.x, r.at.y - 0.37, 0.28), true)
+	price_tag.pixel_size = 0.0025
+	r.lamp = Arena.mesh_box(Vector3(r.room * 0.86, 0.025, 0.03), Arena.glow(Color(COLORS.fit)), Vector3(r.at.x, r.at.y - 0.43, 0.27))
+	add_child(r.lamp)
+	r.parts = [r.gun, name_tag, price_tag, r.lamp]
+	racks.append(r)
 
 # You left without it. It's yours, so it comes along.
 func _exit_tree() -> void:
@@ -340,9 +382,7 @@ func _physics_process(delta: float) -> void:
 			cans[k].visible = sold[k] not in arena.player.perks
 			lamps[k].visible = cans[k].visible and (mine or randf() > 0.015)
 	if kind == "fit":
-		item = Guns.FITS.keys()[int(looked_at() > 0)]
-		for k in 2:
-			lamps[k].visible = arena.shop == self and Guns.FITS.keys()[k] == item
+		restock(delta)
 	if kind == "coffin":
 		shown.rotation.y += delta * 1.4
 		shown.position.y = 1.28 + sin(Time.get_ticks_msec() / 500.0) * 0.04
@@ -424,7 +464,7 @@ func blocked() -> String:
 		"fit":
 			var mine: Dictionary = p.owned(Guns.FITS[item].gun) if item else {}
 			if not mine:
-				return "That's for a %s" % Guns.ALL.sawed_off.name
+				return "..."
 			if mine.has("away"):
 				return "Your gun is in the machine"
 			if mine.get("fit", "") == item:
@@ -470,7 +510,8 @@ func details() -> Array[String]:
 	if kind == "soda" and not blocked():
 		return [PERKS[item].what]
 	if kind == "fit" and not blocked():
-		return [Guns.FITS[item].what]
+		var on: String = arena.player.owned(Guns.FITS[item].gun).get("fit", "")
+		return [Guns.FITS[item].what] + (["the %s comes off for it" % Guns.FITS[on].name] if on else [])
 	if kind == "kit" and not blocked():
 		return [Kit.ALL[item].what, "press %s to set it off" % ("3" if p_has_room(0) else "4")]
 	return []

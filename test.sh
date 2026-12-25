@@ -12,7 +12,7 @@ suite() {
 		docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_fps.gd -- "$1"
 	fi
 }
-[ "$SUITES" ] || SUITES="rules bot floors guns fliers bow kaboom web climb fight join down kinds wings faces alone bang"
+[ "$SUITES" ] || SUITES="rules bot floors guns fits fliers bow kaboom web climb fight join down kinds wings faces alone bang"
 # Zombies are random, so once in a while a test fails by chance. Only what fails twice in a row counts.
 run() {
 	for try in 1 2; do

@@ -1,5 +1,5 @@
 extends SceneTree
-# "rules" checks the rules, "guns" guns, shops, bosses and zombies, "fliers" crows, floaters and gargoyles, "bow" its chain, "kaboom" what it does to everyone,
+# "rules" checks the rules, "guns" guns, shops, bosses and zombies, "fits" what the gunsmith puts on them, "fliers" crows, floaters and gargoyles, "bow" its chain, "kaboom" what it does to everyone,
 # "floors" generated floors, and "bot" has a bot fight through three of them. ./test.sh runs them all at once, so give anything long a suite of its own:
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_fps.gd -- rules
 
@@ -24,13 +24,19 @@ func _initialize() -> void:
 			clear(a)
 			await long_goodbye(a, a.player)
 			a.free()
+		["fits"]:
+			var a: Node3D = await new_game(true)
+			a.timer = INF
+			clear(a)
+			await attachments(a, a.player)
+			a.free()
 		["kaboom"]:
 			var a: Node3D = await new_game(true)
 			clear(a)
 			await kaboom(a, a.player)
 			a.free()
 			await thrown_down()
-		_: check(false, "pass rules, guns, bot, floors, fliers, bow or kaboom after --")
+		_: check(false, "pass rules, guns, bot, floors, fliers, bow, fits or kaboom after --")
 	await finish()
 
 func finish() -> void:
@@ -3725,7 +3731,7 @@ func guns() -> void:
 		a.level = a.build_floor(n)
 		a.use_map(n)
 		p.perks.clear()
-		p.guns.assign([a.Guns.make("pistol")] + ([a.Guns.make("sawed_off")] if n == 4 else [])) # then the gunsmith comes as well
+		p.guns.assign([a.Guns.make("pistol")])
 		p.equip(0)
 		a.open_market()
 		var stands := {}
@@ -3743,7 +3749,7 @@ func guns() -> void:
 				clear_of = clear_of and spots.all(func(o): return o.distance_to(s.position) > 1.7)
 				spots.append(s.position)
 		check(clear_of, "floor %d: coffins and stands have room and leave the stairs free" % n)
-		check(stands.coffin.size() == 3 and stands.has("gun") and stands.has("redeal") and stands.has("soda") and stands.has("pap") == (n == 4) and stands.has("fit") == (n == 4), "floor %d offers three coffins%s" % [n, ", and Pack-a-Punch is out there before the boss" if n == 4 else ""])
+		check(stands.coffin.size() == 3 and stands.has("gun") and stands.has("redeal") and stands.has("soda") and stands.has("pap") == (n == 4) and stands.has("fit"), "floor %d offers three coffins%s" % [n, ", and Pack-a-Punch is out there before the boss" if n == 4 else ""])
 		var middle: float = stands.coffin.reduce(func(sum, s): return sum + s.position.x, 0.0) / 3
 		check(absf(middle - a.stairwell(n).get_center().x) < 0.01, "centred on the stairs")
 		var builds: Array = stands.coffin.map(func(s): return a.Perks.ALL[s.item].build).filter(func(b): return b != "")
@@ -4155,13 +4161,17 @@ func guns() -> void:
 	p.guns[0].reserve = 7
 	var smith = a.stand("fit", "", p.position + Vector3(0, 0, 2.2), PI, 0.0)
 	a.cash = 5000
+	await frames(40)
+	check(smith.racks.size() == a.Guns.FITS.values().filter(func(f): return f.gun in ["sawed_off", "pistol"]).size(), "the gunsmith has what fits your guns (%d)" % smith.racks.size())
 	p.rotation.y = PI
 	var offered := []
-	for side: float in [0.35, -0.35]:
-		p.camera.rotation = Vector3(0, side, 0)
+	for want: String in ["slug", "bell", "choke"]:
+		aim(p, smith.to_global(Vector3(smith.racks.filter(func(r): return r.id == want)[0].at.x, smith.racks.filter(func(r): return r.id == want)[0].at.y, 0.42)))
 		await frames(3)
 		offered.append(smith.item)
-	check(offered == ["slug", "choke"], "you look at what you want %s" % [offered])
+	check(offered == ["slug", "bell", "choke"], "you look at what you want %s" % [offered])
+	p.rotation.y = PI
+	p.camera.rotation = Vector3.ZERO
 	smith.use()
 	check(p.guns[0].fit == "choke" and p.guns[0].ammo == 1 and p.guns[0].reserve == 7 and a.cash == 3800 and smith.blocked() != "", "and it's on your gun, with what was in it")
 	p.hand_over()
@@ -4481,6 +4491,95 @@ func guns() -> void:
 	a.free()
 
 # At every edge of real floors your free hand finds the parapet or the railing, but never the invisible fence above it.
+# --- What the gunsmith fits ---
+
+# With this gun in your hands and nobody there, looking ahead over an empty roof.
+func with(a, p, fit: String, level := 0) -> void:
+	clear(a)
+	Input.action_release("shoot")
+	Input.action_release("aim")
+	p.guns.assign([a.Guns.make(a.Guns.FITS[fit].gun, level, fit)])
+	p.equip(0)
+	p.drawn = 9.0
+	p.cooldown = 0
+	p.position = Vector3(18, 0, 3)
+	p.velocity = Vector3.ZERO
+	p.rotation.y = PI
+	p.camera.rotation = Vector3.ZERO
+	p.health = p.max_health
+	p.stamina = 1.0
+	await frames(3)
+
+func attachments(a, p) -> void:
+	for id: String in a.Guns.ALL:
+		check(a.Guns.FITS.values().any(func(f): return f.gun == id) or id not in ["pistol", "sawed_off", "revolver"], "there's something for the %s" % id)
+	for fit: String in a.Guns.FITS: # one of each on every gun it's for, at every level
+		for level in 3:
+			var g: Dictionary = a.Guns.make(a.Guns.FITS[fit].gun, level, fit)
+			var model: Node3D = a.Guns.model(g.id, level, true, fit)
+			check(model.get_child_count() > 2 and g.stats.damage > 0, "%s goes on the %s" % [fit, g.stats.name])
+			model.free()
+
+	# The switch
+	await with(a, p, "switch")
+	var before: int = p.weapon().ammo
+	Input.action_press("shoot")
+	await frames(60)
+	Input.action_release("shoot")
+	check(before - p.weapon().ammo >= 8, "the switch makes a pistol fire for as long as you hold it (%d in a second)" % (before - p.weapon().ammo))
+
+	# The bell
+	await with(a, p, "bell")
+	var near_one = dummy(a, Vector3(18, 0, 9))
+	near_one.speed = 2.0
+	near_one.attack = 0.0
+	await frames(30)
+	p.weapon().ammo = 2
+	p.shoot(p.weapon())
+	await frames(3)
+	check(near_one.harks <= 0, "the bell waits for the last round")
+	p.shoot(p.weapon())
+	await frames(25)
+	var stood: Vector3 = near_one.position
+	await frames(60)
+	check(near_one.harks > 0 and near_one.position.distance_to(stood) < 0.1, "and then it stops them where they are (%.2f m)" % near_one.position.distance_to(stood))
+	await frames(150)
+	check(near_one.harks <= 0 and near_one.position.distance_to(stood) > 0.3, "for a while")
+
+	# Fanning the hammer
+	await with(a, p, "fanning")
+	p.weapon().ammo = 6
+	Input.action_press("shoot")
+	await frames(40)
+	Input.action_release("shoot")
+	check(p.weapon().ammo <= 1, "you empty a revolver in no time from the hip (%d left)" % p.weapon().ammo)
+	check(p.smith.busy(), "with your left hand on the hammer")
+	await with(a, p, "fanning")
+	Input.action_press("aim")
+	await frames(30)
+	Input.action_press("shoot")
+	await frames(40)
+	Input.action_release("shoot")
+	Input.action_release("aim")
+	check(p.weapon().ammo == 5 and p.scatter(p.weapon().stats) < 0.001, "but down the sights it's one careful shot (%d left)" % p.weapon().ammo)
+
+	# The devil's chamber
+	await with(a, p, "cursed")
+	check(p.weapon().black in range(1, 7), "one round in the drum is cursed (%d)" % p.weapon().black)
+	p.weapon().black = 5
+	var hurts := []
+	for k in 3:
+		clear(a)
+		var there = dummy(a, Vector3(18, 0, 8))
+		await frames(2)
+		aim(p, there.pieces[0].mesh.global_position)
+		p.shoot(p.weapon())
+		hurts.append(100000 - there.health)
+	check(hurts[1] > hurts[0] * 5 and hurts[2] < hurts[0] * 2, "and hits six times as hard, once %s" % [hurts])
+	p.weapon().ammo = 0
+	await frames(60 * 3)
+	check(p.weapon().ammo == 6 and p.weapon().black > 0, "the next drum has another (%d)" % p.weapon().black)
+
 func edges() -> void:
 	var a: Node3D = await new_game()
 	var p = a.player

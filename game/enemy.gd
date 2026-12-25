@@ -209,6 +209,7 @@ var sway := randf_range(0.6, 1.8) # how far it rolls from one leg to the other
 var pacing := 1.0 # hurries, dawdles, or stops to listen at 0
 var pacing_left := randf_range(1, 6)
 var zest := 1.0 # and how fast that makes it now
+var harks := 0.0 # seconds left of standing still, because it hears something
 var lame: int = [-1, -1, 0, 1].pick_random() # a leg that drags
 var hunch := randf_range(0.05, 0.4)
 var tilt := randf_range(-0.45, 0.45) # of the head
@@ -915,6 +916,9 @@ func _physics_process(delta: float) -> void:
 		jostle()
 	dir += crowding
 	be_moody(delta, dist)
+	if harks > 0:
+		harks -= delta
+		dir = Vector3.ZERO
 	var pace := speed * (1 + frenzy * 0.55) * (0.4 if slow > 0 else 1.0) * (0.55 * lurch() if crawling else 1.0)
 	if kind == "boss":
 		pace *= rush(delta, dist)
@@ -1024,6 +1028,8 @@ func jostle() -> void:
 
 # They hurry, dawdle, and now and then stand still and listen.
 func be_moody(delta: float, dist: float) -> void:
+	if harks > 0:
+		return
 	if boss or slams or kind in ["summoner", "necromancer"]:
 		return
 	pacing_left -= delta
@@ -1039,6 +1045,20 @@ func be_moody(delta: float, dist: float) -> void:
 			pacing = [0.8, 1.0, 1.1, 1.3].pick_random() if kind != "runner" else [0.9, 1.0, 1.1, 1.25].pick_random()
 			pacing_left = randf_range(2, 6)
 	zest = move_toward(zest, maxf(pacing, 1.0) if dist < 5 else pacing, delta * 3)
+
+# A bell. It stops halfway through whatever it was doing.
+func hark(secs: float) -> void:
+	if boss or rising > 0 or parts or health <= 0 or frozen > 0:
+		return
+	harks = secs * (0.6 if slams else 1.0)
+	pacing = 0.0
+	pacing_left = 0.0
+	zest = 0.0
+	attack = maxf(attack, harks)
+	strike = 9.0
+	if casting >= 0:
+		stop_casting()
+	trunk.speed += Vector3(4, randf_range(-3, 3), 0)
 
 # Whether it does what it does on this machine. If not, somebody else moves it (coop.gd) and it only shows it.
 func lives_here() -> bool:

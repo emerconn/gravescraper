@@ -706,6 +706,10 @@ func hear(from: int, what: String, v: Array) -> void:
 					arena.cash += machine.PAP_PRICES[machine.press.level]
 					arena.hud.announce("%s WAS FASTER" % name_of(from))
 				machine.press.take(v[1], v[2], mates[from].guns[0].global_transform, from)
+		"toll":
+			if fits(v, [TYPE_VECTOR3, TYPE_FLOAT]):
+				arena.play("hammer", v[0], 1.9, 5)
+				arena.player.smith.hush(v[0], clampf(v[1], 0, 5))
 		"unpress":
 			var machine = arena.press_stand()
 			if fits(v, [TYPE_INT]) and v[0] == arena.wave and machine and machine.press.whose == from:

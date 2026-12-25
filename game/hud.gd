@@ -626,11 +626,18 @@ func paint_ammo() -> void:
 			ink.draw_rect(Rect2(bar.position, Vector2(230 * p.heat, 9)), AMBER.lerp(Color("ff2a1c"), p.heat))
 			text(corner + Vector2(-238, -57), "OVERHEATED" if p.reloading > 0 else "HEAT", 14, DIM_BONE, 1, plain, 4)
 		else:
+			var black: int = p.smith.black() if shown == s.mag else 0
 			for k in shown:
 				var at := corner + Vector2(-(k + 1) * (fat + 2), -60)
 				var gone := k >= full
-				var shell: bool = s.has("pellets") or g.get("fit", "") != ""
+				var shell: bool = s.has("pellets") or s.has("heavy")
 				var brass := Color(0, 0, 0, 0.45) if gone else Color("a3221b") if shell else Color("c99a3c")
+				if k + 1 == black: # the devil's own
+					var next: bool = black == g.ammo
+					ink.draw_rect(Rect2(at + Vector2(-3, -25), Vector2(fat + 6, 28)), Color(Color("ff2412"), 0.35 + 0.35 * sin(time * (14 if next else 4))))
+					ink.draw_rect(Rect2(at + Vector2(0, -12), Vector2(fat, 12)), Color("120c0c"))
+					ink.draw_colored_polygon([at + Vector2(0, -12), at + Vector2(fat * 0.2, -17), at + Vector2(fat * 0.5, -22), at + Vector2(fat * 0.8, -17), at + Vector2(fat, -12)], Color("ff3a22"))
+					continue
 				ink.draw_rect(Rect2(at + Vector2(0, -12), Vector2(fat, 12)), brass)
 				if shell or gone:
 					ink.draw_rect(Rect2(at + Vector2(0, -4), Vector2(fat, 4)), Color("c99a3c") if not gone else brass)

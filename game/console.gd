@@ -175,7 +175,7 @@ func run(line: String) -> String:
 			p.take(id, clampi(number, 0, Guns.MAX_LEVEL))
 			return "You have the " + p.weapon().stats.name
 		"pap":
-			p.guns[p.slot] = Guns.make(p.weapon().id, clampi(number, 0, Guns.MAX_LEVEL) if number >= 0 else mini(p.weapon().level + 1, Guns.MAX_LEVEL))
+			p.guns[p.slot] = Guns.make(p.weapon().id, clampi(number, 0, Guns.MAX_LEVEL) if number >= 0 else mini(p.weapon().level + 1, Guns.MAX_LEVEL), p.weapon().get("fit", ""))
 			p.equip(p.slot)
 			return "You have the " + p.weapon().stats.name
 		"perk":
