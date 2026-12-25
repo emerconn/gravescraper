@@ -4802,6 +4802,126 @@ func current_and_saws(a, p) -> void:
 	await with(a, p, "harness")
 	check(p.weapon().stats.walk > 0.8 and p.heft < 0.8, "the harness carries the minigun for you")
 
+	await wonders(a, p)
+
+func wonders(a, p) -> void:
+	# The weather vane
+	await with(a, p, "vane")
+	var losses := []
+	for k in 4:
+		clear(a)
+		var under = dummy(a, Vector3(18, 0, 10))
+		await frames(2)
+		aim(p, under.pieces[0].mesh.global_position)
+		p.shoot(p.weapon())
+		await frames(20)
+		losses.append(100000 - under.health)
+	check(losses[3] > losses[0] * 2.5 and losses[2] == losses[0], "every fourth shot of the tesla comes out of the sky %s" % [losses])
+
+	# The jar
+	await with(a, p, "jar")
+	var target = dummy(a, Vector3(18, 0, 10))
+	await frames(2)
+	aim(p, target.pieces[0].mesh.global_position)
+	await click()
+	await frames(10)
+	var one: int = 100000 - target.health
+	check(p.weapon().ammo == 9 and one > 200, "a click is one shot from the jar (%d, %d left)" % [one, p.weapon().ammo])
+	await frames(50)
+	Input.action_press("shoot")
+	await frames(100)
+	check(p.weapon().ammo == 9 and p.smith.jar == 4, "holding on fills it")
+	Input.action_release("shoot")
+	await frames(6)
+	check(p.weapon().ammo == 5 and 100000 - target.health - one > one * 5, "and four go off as one (%d)" % (100000 - target.health - one))
+
+	# The mill
+	await with(a, p, "teeth")
+	var floats := range(3).map(func(k): return dummy(a, Vector3(17 + k, 0, 9)))
+	await frames(2)
+	aim(p, Vector3(18, 1, 9))
+	p.shoot(p.weapon())
+	await frames(100)
+	check(p.caught.size() >= 2 and floats.all(func(e): return e.health < 100000 - 200), "what floats is ground up %s" % [floats.map(func(e): return 100000 - e.health)])
+	p.caught.clear()
+
+	# The gravestone
+	await with(a, p, "stone")
+	aim(p, Vector3(18, 1, 11))
+	p.shoot(p.weapon())
+	await frames(40)
+	check(p.smith.stone != null and p.smith.stone.position.distance_to(p.camera.global_position) < 4.5, "with nobody there, the gravity gun has a gravestone")
+	var in_line := range(3).map(func(k): return dummy(a, Vector3(18, 0, 9 + k * 2)))
+	await frames(2)
+	var spent: int = p.weapon().ammo
+	p.cooldown = 0
+	p.shoot(p.weapon())
+	await frames(40)
+	check(in_line.all(func(e): return e.health <= 100000 - 500) and p.weapon().ammo == spent, "which goes through all of them %s" % [in_line.map(func(e): return 100000 - e.health)])
+	await frames(120)
+	check(p.smith.stone == null and p.smith.flying.is_empty(), "and breaks")
+	p.shoot(p.weapon())
+	await frames(10)
+	p.guns.append(a.Guns.make("pistol"))
+	p.equip(1)
+	await frames(3)
+	check(p.smith.stone == null, "it drops when you take another gun")
+
+	# The scythe on a chain
+	await with(a, p, "tether")
+	var reached := range(3).map(func(k): return dummy(a, Vector3(17.6 + k * 0.5, 0, 8 + k * 2.5)))
+	await frames(40)
+	p.drawn = 9.0
+	Input.action_press("aim")
+	await frames(2)
+	Input.action_release("aim")
+	check(p.smith.sickle != null, "right click throws the scythe")
+	Input.action_press("shoot")
+	await frames(10)
+	check(p.slash > 1, "and you can't cut with it until it's back")
+	Input.action_release("shoot")
+	await frames(110)
+	check(p.smith.sickle == null and reached.all(func(e): return e.health < 100000 - 300), "it cuts everyone on its way and comes back %s" % [reached.map(func(e): return 100000 - e.health)])
+
+	# Incense
+	await with(a, p, "censer")
+	p.cooldown = 0
+	p.shoot(p.weapon())
+	await frames(20)
+	var coughs = dummy(a, Vector3(18, 0, 5.2))
+	await frames(90)
+	check(p.smith.clouds.size() == 1 and coughs.health < 100000 and coughs.lost > 0, "the smoke it leaves chokes them (%d)" % (100000 - coughs.health))
+	await frames(60 * 5)
+	check(p.smith.clouds.is_empty(), "and blows away")
+
+	# Snow
+	await with(a, p, "snow")
+	var cold_ones := range(4).map(func(k): return dummy(a, Vector3(16.5 + k, 0, 7)))
+	var too_far = dummy(a, Vector3(18, 0, 15))
+	Input.action_press("shoot")
+	await frames(100)
+	Input.action_release("shoot")
+	check(cold_ones.all(func(e): return e.frozen > 0 or e.health < 99000) and too_far.cold <= 0, "a blizzard freezes everyone in front of you, close up %s" % [cold_ones.map(func(e): return snappedf(e.frozen, 0.1))])
+
+	# Ice
+	await with(a, p, "ice")
+	Input.action_press("shoot")
+	for k in 60:
+		aim(p, Vector3(18 + sin(k * 0.35) * 1.1, 0, 6.5 + k * 0.03))
+		await physics_frame
+	Input.action_release("shoot")
+	check(p.smith.glazed.size() > 0, "the freeze ray leaves ice on the floor (%d)" % p.smith.glazed.size())
+	var skater = dummy(a, Vector3(18, 0, 10.5))
+	skater.speed = 3.0
+	var fell := false
+	for k in 150:
+		await physics_frame
+		fell = fell or not skater.parts.is_empty()
+	check(fell and skater.health > 0, "and they slip on it")
+	clear(a)
+	await frames(60 * 15)
+	check(p.smith.glazed.is_empty(), "until it melts")
+
 func edges() -> void:
 	var a: Node3D = await new_game()
 	var p = a.player

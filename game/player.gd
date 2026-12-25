@@ -355,7 +355,7 @@ func walk(want: Vector3, delta: float) -> Vector3:
 	var flat := Vector3(velocity.x, 0, velocity.z)
 	if not is_on_floor():
 		return flat.move_toward(want, AIR_ACCEL * delta)
-	var slippery: float = maxf(arena.city.now.rain, arena.city.now.snow)
+	var slippery: float = maxf(maxf(arena.city.now.rain, arena.city.now.snow), 1.6 * float(smith.on_ice(position)))
 	return flat.move_toward(want, minf(flat.distance_to(want) * lerpf(6, 2.3, heft) * (0.6 if sprinting else 1.0) + 3, GRIP * (1 - slippery * 0.5)) * delta)
 
 # What speeds you up or stops you leaves your head and your gun behind for a moment.
@@ -1110,6 +1110,14 @@ func update_gun(delta: float) -> void:
 			shoot(g)
 		else: # not worth it
 			draw = move_toward(draw, 0, delta * 5)
+	elif s.has("jar") and g.ammo > 0:
+		if trigger and cooldown <= 0 and dash < 0.3:
+			smith.charge_up(mini(s.jar, g.ammo), delta)
+			click = 0
+		elif smith.jar > 0:
+			shoot(g)
+	elif smith.sickle: # it isn't back yet
+		pass
 	elif cooldown <= 0 and dash < 0.3 and (click > 0 or trigger and (s.has("auto") or smith.fanning())):
 		click = 0
 		if g.ammo == 0 and s.get("mode") != "swing":
@@ -1123,7 +1131,7 @@ func shoot(g: Dictionary) -> void:
 	var mode: String = s.get("mode", "bullet")
 	if mode == "well":
 		caught = caught.filter(func(e) -> bool: return is_instance_valid(e) and e.held > 0)
-	var flinging := mode == "well" and not caught.is_empty()
+	var flinging := mode == "well" and (not caught.is_empty() or smith.stone != null)
 	cooldown = s.delay * (lerpf(1.0, 0.4, minf(held_for / 2.5, 1)) if s.has("ramp") else 1.0) if not smith.fanning() else s.fan
 	if s.has("borrow"):
 		for b: Array in s.borrow:
@@ -1138,6 +1146,7 @@ func shoot(g: Dictionary) -> void:
 		slash_from = Transform3D(gun.basis.orthonormalized(), gun.position)
 		camera.rotation.z = [0.03, -0.03, 0.0, 0.045][combo] * arena.hud.movement.value
 		get_tree().create_timer(CUT_TIME, false).timeout.connect(reap.bind(s, combo))
+		smith.swung(s)
 		return
 	hand = (hand + 1) % hands.size() # left, right, left
 	recoil[hand] = 1.0
@@ -1168,7 +1177,9 @@ func shoot(g: Dictionary) -> void:
 			loosed = draw
 			draw = 0
 		"well":
-			if flinging:
+			if smith.stone:
+				smith.hurl_stone(s)
+			elif flinging:
 				fling(s)
 			else:
 				grab(s)
@@ -1455,9 +1466,9 @@ func lightning(s: Dictionary) -> void:
 	while at and done.size() < s.chain:
 		var to: Vector3 = at.position + Vector3.UP * 1.2
 		if done:
-			arena.tracer(from, to, Color(s.glow), 0.07, 0.15)
+			arena.tracer(from, to, Color(s.glow), s.get("wide", 0.07), 0.15)
 		else:
-			trail(to, Color(s.glow), 0.07, 0.15)
+			trail(to, Color(s.glow), s.get("wide", 0.07), 0.15)
 		at.slow = 1.0
 		at.hurt(s.damage)
 		done.append(at)
@@ -1465,11 +1476,16 @@ func lightning(s: Dictionary) -> void:
 		at = nearest(at.position, 7, done)
 	if done:
 		arena.hud.hit_marker(false)
+	if s.has("sky"):
+		smith.strike_down(done[0].position if done else shot.end, s)
 	for e in arena.near(shot.end, 5, "bodies"): # the dead twitch
 		for b: RigidBody3D in e.parts:
 			b.apply_central_impulse((e.random_direction() + Vector3.UP) * randf_range(1, 3.5) * b.mass)
 
 func beam(s: Dictionary) -> void:
+	if s.has("cone"):
+		smith.blizzard(s)
+		return
 	var shot := trace(aim_way(), s.pierce)
 	for hit: Dictionary in shot.hits:
 		if hit.collider.frozen > 0 and held_for < 0.1: # let go and click again to shatter it
@@ -1478,6 +1494,8 @@ func beam(s: Dictionary) -> void:
 		hit.collider.chill(s.chill, s.damage, s.shatter)
 	trail(shot.end, Color(s.glow), 0.04)
 	arena.burst(shot.end, Color(s.glow), 4)
+	if s.has("glazes") and shot.wall and shot.normal.y > 0.7:
+		smith.glaze(shot.end, s)
 
 func grab(s: Dictionary) -> void:
 	var from := camera.global_position
@@ -1490,6 +1508,8 @@ func grab(s: Dictionary) -> void:
 	for e in caught:
 		e.grab(at)
 	arena.burst(at, Color(s.glow), 40)
+	if not caught and s.has("stone"):
+		smith.tear_out(aimed)
 
 # Each flies from where it floats to the point you're aiming at. The nearest goes first and they come down one after another.
 func fling(s: Dictionary) -> void:

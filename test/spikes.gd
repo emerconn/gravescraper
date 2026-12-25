@@ -44,6 +44,24 @@ for id: String in ["pistol", "sawed_off", "smg", "revolver", "rifle", "nail_gun"
 		player.shoot(player.weapon())
 		await get_tree().create_timer(0.12).timeout
 	await watch.call("firing the " + id, 0.7)
+for fit: String in Guns.FITS: # and with everything the gunsmith has
+	await crowd.call(12)
+	player.guns.assign([Guns.make(Guns.FITS[fit].gun, 0, fit), Guns.make("pistol")])
+	player.equip(0)
+	player.drawn = 9.0
+	player.weapon().ash = 8
+	player.weapon().volts = 3
+	player.weapon().black = player.weapon().ammo
+	player.smith.jar = 4.0 if fit == "jar" else 0.0
+	Input.action_press("shoot")
+	Input.action_press("gadget")
+	if fit == "tether":
+		Input.action_press("aim")
+	await watch.call("the " + fit, 0.8)
+	for key: String in ["shoot", "gadget", "aim"]:
+		Input.action_release(key)
+	await get_tree().create_timer(0.1).timeout
+player.camera.rotation.x = 0
 player.guns.assign([Guns.make("bow", 2), Guns.make("pistol")])
 player.equip(0)
 await crowd.call(20)
