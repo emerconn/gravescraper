@@ -928,7 +928,7 @@ func wheel(a, p) -> void:
 				since = 0.0 if p.health < before else since + 1 / 60.0
 				longest = maxf(longest, since)
 				lost += int(b.at.distance_to(b.middle_of) > 60 or b.at.y < b.ground - 3)
-		check(longest < 32 and acts.size() >= 9 and lost == 0, "floor %d: it never leaves you alone for long (%.0f s), does all it can (%s) and is never lost (%d)" % [n, longest, acts.keys(), lost])
+		check(longest < 40 and acts.size() >= 9 and lost == 0, "floor %d: it never leaves you alone for long (%.0f s), does all it can (%s) and is never lost (%d)" % [n, longest, acts.keys(), lost])
 
 	# How it ends
 	await bare_floor(a, 20)

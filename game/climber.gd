@@ -1186,7 +1186,7 @@ func deed(what: String, at: Vector3, way: Vector3, much: float) -> void:
 			chief.quake(at, 1.5 + much)
 			chief.dim_lamps(0.7 * much)
 			if much > 0.8:
-				arena.hud.announce(arena.Floors.theme(arena.tower_seed, arena.wave).boss)
+				arena.hud.announce(Boss.NAMES[kind])
 			me.velocity += way * 6 * much
 			for k in 5: # its breath, and what's in it
 				var wind = arena.burst(at + way * 2 + Vector3.DOWN, Color(["5a5a48", "3a3a30", "6a1a14"][k % 3]), 26, 0.2)

@@ -1304,7 +1304,7 @@ func deed(what: String, where: Vector3, to: Vector3, much: float) -> void:
 			if much > 0.9:
 				chief.dim_lamps(1.0)
 				if act == "comes":
-					arena.hud.announce(arena.Floors.theme(arena.tower_seed, arena.wave).boss)
+					arena.hud.announce(Boss.NAMES[kind])
 		"gust": # from its wings
 			arena.play("swing", where, 0.4, 9)
 			for k in 10:

@@ -659,7 +659,7 @@ func deed(what: String, at: Vector3, to: Vector3, much: float) -> void:
 			Wreck.pit(arena, at, 2.4)
 			Wreck.dust(arena, at + Vector3.UP * 0.2, 2.2)
 			bellow()
-			arena.hud.announce(arena.Floors.theme(arena.tower_seed, arena.wave).boss)
+			arena.hud.announce(Boss.NAMES[kind])
 		"snorts":
 			arena.play("heave", position + Vector3.UP * 3, 0.75, 6)
 		"whirls":

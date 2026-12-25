@@ -844,7 +844,7 @@ func paint_boss() -> void:
 	gash(at, 286 * was, 9.5, Color("f2c08a"))
 	gash(at, 286 * share, 9.5 + pulse * 1.2, BLOOD)
 	gash(at, 280 * share, 4.5 + sin(time * 5) * 0.8, Color("ff4a30"))
-	text(at + Vector2(0, 42), Floors.theme(arena.tower_seed, arena.wave).boss, 30, BONE, 0)
+	text(at + Vector2(0, 42), arena.Boss.NAMES[arena.boss.kind], 30, BONE, 0)
 
 # A cut with ragged lips, this far to both sides.
 func gash(at: Vector2, long: float, high: float, color: Color) -> void:

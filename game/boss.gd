@@ -10,6 +10,7 @@ extends RefCounted
 const Arena := preload("res://game/arena.gd")
 const Wreck := preload("res://game/wreck.gd")
 const KINDS := ["boss", "hurler", "climber", "wheel"]
+const NAMES := {boss = "THE GRAVEKEEPER", hurler = "THE BUTCHER", climber = "THE CLIMBER", wheel = "THE CHOIR"}
 const THICK := 0.05 # share of its health
 const CHANGES := 2.8 # seconds
 const FINAL := 1000000 # nothing in the game hurts this much. It's what the console uses, and it always ends it

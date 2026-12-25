@@ -684,7 +684,7 @@ func deed(what: String, at: Vector3, to: Vector3, much: float) -> void:
 			puff(at, 1.5)
 		"roars":
 			bellow()
-			arena.hud.announce(arena.Floors.theme(arena.tower_seed, arena.wave).boss)
+			arena.hud.announce(Boss.NAMES[kind])
 		"snorts":
 			arena.play("snarl", position + Vector3.UP * 3, 0.55, 7)
 			for side: float in [-1, 1]:

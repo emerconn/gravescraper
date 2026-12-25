@@ -1399,7 +1399,7 @@ func start_wave() -> void:
 		coop.net.tell("wave", [wave, to_spawn])
 	if goal:
 		goal.begin()
-	hud.announce("FLOOR %d\n%s" % [wave, goal.title() if goal else Floors.theme(tower_seed, wave).boss if boss_due else Floors.TWISTS[twist()].name if twist() else "PACK-A-PUNCH IS OUT THERE" if Floors.has_press(wave) else Floors.theme(tower_seed, wave).name])
+	hud.announce("FLOOR %d\n%s" % [wave, goal.title() if goal else Floors.TWISTS[twist()].name if twist() else "PACK-A-PUNCH IS OUT THERE" if Floors.has_press(wave) else Floors.theme(tower_seed, wave).name])
 	danger.quiet = 0
 	danger.knock = 0 if boss_due else 1.3
 
