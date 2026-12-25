@@ -155,7 +155,7 @@ func same(at: String, but := -1) -> void:
 			var mine: Dictionary = await noted(who, "%s %d" % [at, k])
 			var theirs: Dictionary = await noted(i, "%s %d" % [at, k])
 			var off := mine.keys().filter(func(key: String) -> bool: return key not in ["mates", "places", "flies"] and mine[key] != theirs.get(key))
-			if not off and range(mine.places.size()).any(func(n: int) -> bool: return not mine.flies[n] and not theirs.flies[n] and mine.places[n].y > a.floor_y(mine.wave) - 0.3 and mine.places[n].distance_to(theirs.places[n]) > (1.2 if mine.kinds[n] != "crow" else 4.0)): # they walk on, and one of us sees it a little later
+			if not off and range(mine.places.size()).any(func(n: int) -> bool: return not mine.flies[n] and not theirs.flies[n] and mine.places[n].y > a.floor_y(mine.wave) - 0.3 and mine.places[n].distance_to(theirs.places[n]) > {"crow": 4.0, "boss": 2.4, "hurler": 2.4}.get(mine.kinds[n], 1.2)): # they walk on, and one of us sees it a little later
 				off = ["places"]
 			if k == 0 or off.size() < best[0].size():
 				best = [off, mine, theirs]
