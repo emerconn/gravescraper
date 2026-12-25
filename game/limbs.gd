@@ -1,6 +1,6 @@
 extends Node3D
-# Your own body: legs that walk under you when you look down, the shadow you cast, and a left hand that lets go of a light
-# gun to hold a railing, lean on a wall or keep a zombie off you.
+# Your own body: arms from your shoulders to whatever your hands hold, legs that walk under you when you look down, the shadow
+# you cast, and a left hand that lets go of a light gun to hold a railing, lean on a wall or keep a zombie off you.
 # `step` decides 60 times a second where your feet go, `show_at` draws it all for every frame in between.
 # Everything here is placed in the world, not on you, so a foot stays where it was put down.
 
@@ -16,10 +16,16 @@ const TOES := 0.02 # and your feet a little less
 const REACH := 0.6 # a foot further off than this has to come along
 const SHAPES := { # size, and how many blocks
 	hips = [Vector3(0.35, 0.32, 0.21), Vector3i(8, 7, 5)], thigh = [Vector3(0.18, 0.48, 0.2), Vector3i(4, 11, 5)],
-	shin = [Vector3(0.15, 0.44, 0.17), Vector3i(4, 10, 4)], boot = [Vector3(0.14, 0.15, 0.32), Vector3i(4, 4, 8)]}
+	shin = [Vector3(0.15, 0.44, 0.17), Vector3i(4, 10, 4)],
+	upper = [Vector3(0.082, 0.082, 0.33), Vector3i(6, 6, 22)], fore = [Vector3(0.068, 0.068, 0.3), Vector3i(5, 5, 21)], boot = [Vector3(0.14, 0.15, 0.32), Vector3i(4, 4, 8)]}
 const LIGHT := ["pistol", "revolver", "sawed_off", "smg"] # guns you can hold in one hand; the rest need both
 const ARM := 0.92 # how far your left hand gets from its shoulder
+const UPPER := 0.3 # from your shoulder to your elbow
+const FORE := 0.28 # and on to your wrist
+# How far you turn your left shoulder ahead for what you hold. A pistol you hold square in front of you.
+const STANCE := {pistol = 0.1, revolver = 0.1, bow = 0.75, minigun = 0.45, gravity = 0.45, tesla = 0.55, scythe = 0.3}
 const CLOTH := Color("39424a")
+const SLEEVE := Color("45432f")
 const LEATHER := Color("4c3524")
 
 var me: CharacterBody3D
@@ -32,7 +38,7 @@ var legs: Array[Array] = [[], []] # thigh, shin and boot of each
 var shade := MeshInstance3D.new() # what throws your shadow: the rest of you, never seen itself
 
 var palm := Node3D.new() # your left hand while it isn't on the gun. Its face is down, its fingers point ahead
-var sleeve := Node3D.new()
+var arms: Array[Array] = [[], []] # right and left: the upper arm and the forearm
 var out := 0.0 # how far it has gone from the gun to what it touches, 0-1
 var on := "" # rail, wall or zombie
 var spot := Transform3D() # where it belongs
@@ -49,6 +55,9 @@ func _init(player: CharacterBody3D) -> void:
 	for i in 2:
 		for n: String in ["thigh", "shin", "boot"]:
 			legs[i].append(part(n, i))
+		for n: String in ["upper", "fore"]:
+			arms[i].append(part(n, i))
+			arms[i][-1].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		feet.append({at = Vector3.ZERO, was = Vector3.ZERO, down = false, t = 1.0, from = Vector3.ZERO, yaw = 0.0, tip = 0.0, phase = 0.0})
 	var rest := Node3D.new()
 	for b: Array in [[Vector3(0.44, 0.42, 0.26), Vector3(0, 0.36, 0)], [Vector3(0.25, 0.27, 0.27), Vector3(0, 0.72, -0.05)], [Vector3(0.1, 0.1, 0.55), Vector3(0.2, 0.44, -0.3)],
@@ -58,11 +67,9 @@ func _init(player: CharacterBody3D) -> void:
 	rest.free()
 	shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	add_child(shade)
-	Armory.open_hand(palm, sleeve)
-	for n: Node3D in [palm, sleeve]:
-		Arena.merge(n).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		n.hide()
-		add_child(n)
+	Armory.shape(palm, "open", -1)
+	palm.hide()
+	add_child(palm)
 
 func part(name: String, side: int) -> MeshInstance3D:
 	var d: Vector3i = SHAPES[name][1]
@@ -127,6 +134,31 @@ func paint_boot(c: Vector3i, d: Vector3i, _out: int, _side: int) -> Variant:
 	if c.y == 2 and c.z == 2 or c.y == 3 and c.z == 4:
 		return Color("b8a076") if c.x in [1, 2] else LEATHER
 	return LEATHER
+
+# Arms run along z, from the end that's nearer to you. The outside is at `out` 0.
+
+func paint_upper(c: Vector3i, d: Vector3i, out: int, _side: int) -> Variant:
+	if (c.x == 0 or c.x == d.x - 1) and (c.y == 0 or c.y == d.y - 1):
+		return null
+	if c.z in [6, 7] and out == 0: # a badge, half torn off
+		return Color("8a7a4a") if c.y in [2, 3] else SLEEVE
+	return SLEEVE * (0.8 if c.z == 17 or c.z == 15 and c.y > 2 else 1.0) # it creases towards the elbow
+
+func paint_fore(c: Vector3i, d: Vector3i, out: int, side: int) -> Variant:
+	var edge := (c.x == 0 or c.x == d.x - 1) and (c.y == 0 or c.y == d.y - 1)
+	if edge:
+		return null
+	if c.z > 18: # the glove
+		return Color("c49a45") if c.z == 19 and c.y == d.y - 1 and c.x in [1, 2] else Color("1f1b18")
+	if c.z > 16: # your wrist
+		return null if c.x in [0, d.x - 1] or c.y in [0, d.y - 1] else Color("b98a6c")
+	if c.z > 14: # the sleeve is rolled up once
+		return SLEEVE * 1.25
+	if c.z < 6 and (out == 0 or c.y == 0): # a patch on the elbow
+		return LEATHER * 1.1
+	if side == 0 and c.z == 10: # a strap
+		return Color("2a1b10")
+	return SLEEVE * (0.8 if c.z == 7 or c.z == 4 and c.y > 1 else 1.0)
 
 # --- Where your feet go ---
 
@@ -295,11 +327,9 @@ func show_hand(t: float) -> void:
 	if out <= 0.03:
 		if palm.visible: # back on the gun
 			palm.hide()
-			sleeve.hide()
 			left.visible = me.hands.size() == 1
 		return
 	palm.show()
-	sleeve.show()
 	left.hide()
 	var e := smoothstep(0, 1, out)
 	var from: Transform3D = me.gun.global_transform * me.hands[0].transform * left.transform
@@ -310,10 +340,62 @@ func show_hand(t: float) -> void:
 	var shiver := 0.003 if on == "zombie" else 0.0025 * minf(me.velocity.length() / 4, 1)
 	at += Vector3(0, randfn(0, shiver), 0)
 	palm.transform = Transform3D(Basis(turn).scaled(Vector3.ONE * lerpf(0.65, 0.9, e)), at)
-	var wrist := palm.transform * Vector3(0, 0.012, 0.055)
-	# It comes from below, or from your shoulder when you look down on it, so you never see where it ends.
-	var elbow: Vector3 = me.camera.global_position + me.basis * Vector3(-0.3, -0.5, 0.16).lerp(Vector3(-0.2, -0.14, 0.3), smoothstep(0.3, 1.1, -me.camera.rotation.x))
-	sleeve.transform = Transform3D(Basis.looking_at(wrist - elbow).scaled(palm.basis.get_scale()), wrist)
+
+# --- Your arms ---
+
+# What each hand is doing at the moment, or null if it isn't there: on a parasite, touching something, or on the gun.
+func hand_of(side: int) -> Node3D:
+	if me.grabbing:
+		return me.grabbing[side]
+	if side and palm.visible:
+		return palm
+	if not me.gun.visible:
+		return null
+	if me.hands.size() > 1:
+		return me.hands[side].get_node("right")
+	return me.hands[0].get_node("left" if side else "right")
+
+# From your shoulders, which only turn with your body, to your wrists. So the arms fold and stretch whenever a hand moves.
+func show_arms(base: Vector3) -> void:
+	var neck: Vector3 = base + me.basis * Vector3(me.swayed.x + me.lean * me.LEAN.x, me.EYES + me.swayed.y, me.swayed.z) + Vector3.UP * minf(me.camera.position.y, 0)
+	var turn := me.basis * Basis(Vector3.UP, me.torso.at.y * 0.7 - STANCE.get(me.weapon().id, 0.8) * float(me.hands.size() == 1) * (1.0 + me.draw * 0.5))
+	for i in 2:
+		var hand := hand_of(i)
+		for n: MeshInstance3D in arms[i]:
+			n.visible = hand != null
+		if not hand:
+			continue
+		var side := 1.0 - i * 2
+		var grip: Node3D = hand.get_child(int(hand.get_child_count() > 1 and hand.get_child(1).visible))
+		var at := grip.global_transform
+		var wrist: Vector3 = at * grip.get_meta("wrist")
+		var way: Vector3 = (at.basis * grip.get_meta("way")).normalized()
+		var shoulder := neck + turn * Vector3(side * 0.18, -0.21, -0.04)
+		var to := wrist - shoulder
+		var far := to.length()
+		var most := UPPER + FORE - 0.012 # never quite straight
+		if far > most: # you reach for it with your shoulder
+			shoulder = wrist - to / far * most
+			far = most
+		far = maxf(far, 0.06)
+		to = (wrist - shoulder).normalized()
+		# The elbow goes where the wrist would like it, and otherwise down and outwards.
+		var bend := (wrist + way * FORE - shoulder) * 1.6 + turn * Vector3(side * 0.5, -0.4, 0.1)
+		bend = (bend - to * bend.dot(to)).normalized()
+		var c := clampf((UPPER * UPPER + far * far - FORE * FORE) / (2 * UPPER * far), -1, 1)
+		var elbow := shoulder + (to * c + bend * sqrt(1 - c * c)) * UPPER
+		# If you had to reach, it's as long as it takes, or you'd see where it ends.
+		var root := neck + turn * Vector3(side * 0.18, -0.21, -0.04)
+		arms[i][0].transform = along(root, elbow, turn.y, root.distance_to(elbow))
+		arms[i][0].scale.z = maxf(root.distance_to(elbow) / UPPER, 1)
+		arms[i][1].transform = along(elbow, wrist, at.basis.y, FORE)
+
+# A piece of arm from here to there.
+func along(from: Vector3, to: Vector3, up: Vector3, long: float) -> Transform3D:
+	var way := (to - from).normalized()
+	var x := up.cross(way)
+	x = x.normalized() if x.length() > 0.05 else me.basis.x
+	return Transform3D(Basis(x, way.cross(x), way), from + way * long / 2)
 
 # --- What you see ---
 
@@ -321,6 +403,7 @@ func show_hand(t: float) -> void:
 func show_at(base: Vector3, t: float) -> void:
 	show()
 	show_hand(t)
+	show_arms(base)
 	var turn := Basis(Vector3.UP, lerp_angle(facing_was, facing, t))
 	var high := clampf(minf(me.EYES + me.swayed.y, me.head.position.y + 0.1) + me.camera.position.y - 0.68, 0.14, HIPS + 0.04) # you sit down if your head goes that low
 	var middle: Vector3 = base + me.basis.z * (BEHIND + 0.1 * me.dash + (HIPS - high) * 0.35) + me.basis.x * (me.swayed.x * 0.7 + me.lean * 0.14) + Vector3.UP * high

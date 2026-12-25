@@ -70,7 +70,7 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 | `game/rites.gd` | Summoners and necromancers: what they wear, their rituals, and the light that shows who they're working on. |
 | `game/vents.gd` | The glowing grates of the boilers: steam, shimmering air, and fire that burns anyone standing there. |
 | `game/player.gd` | Movement, health, perks, carrying and firing guns, key bindings. |
-| `game/limbs.gd` | Your own body: the legs under you, your shadow, and the left hand when it lets go of the gun. |
+| `game/limbs.gd` | Your own body: arms with elbows, the legs under you, your shadow, and the left hand when it lets go of the gun. |
 | `game/armory.gd` | What guns look like: parts, moving groups, hands, and each gun's own reload as keyframes. |
 | `game/lens.gd` | The glass of optics: reticles, coating, and the scope's magnified picture, in one shader. |
 | `game/guns.gd` | Table of every gun: numbers, specials, looks, sound, Pack-a-Punch changes. Add guns here. |
@@ -116,6 +116,8 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 - **Steps** are `bob`: a foot lands at every multiple of PI, which is where `plant` plays its sound and lets your weight down, a little different each time (`gait`). Between two steps you rise over the hip. You never stop with a foot in the air, and when you turn on the spot your feet follow. Anything multiplied by `gait` must be zero, or go through a spring, when a foot lands, or it jumps.
 - **Your body** (`limbs.gd`) is placed in the world, so a foot stays where it was put. `feet` lift and land with `bob`, which keeps them in step with the sound. When you look down you bend over (`bent`), or you'd see into your own belly. Your shadow is a rough shape that is never drawn itself.
 - **What you've been through shows:** badly hurt you limp on the left leg and sway (`lame`), out of breath your shoulders heave with each `pant` (`heave`), and `hurt` throws you the way the blow went.
+- **Arms** (`show_arms`) run from shoulders that only turn with your body (`STANCE` per weapon) over an elbow to wherever `hand_of` says each hand is, so they bend by themselves whenever a gun or a hand moves. A gun model only has hands (`shape` in `armory.gd`: fist, cup, support, shaft, hook ...; a second one for reloading). Each has a `wrist`, where the arm joins, and a `way` the forearm would like to come from, which decides where the elbow goes.
+- **The bow** comes up first, then the string comes back to your cheek. `loosed` is how far it was drawn when you let go: the string hand flies open from there, back over your shoulder for the next arrow.
 - **The free hand** (`touch`) lets go of the guns in `LIGHT`, never of one that needs both hands: held up against a zombie that's nearly on you, on a railing or a wall when nobody's shooting. The hand on the gun hides while it's out, so you never have three. Whatever needs both hands goes in `hand_free`.
 - **The view movement slider** in the menu scales everything that moves the view by itself (`hud.movement`): anything new that does must be multiplied by it too. Never the gun, and never what a shot follows.
 - **You move 60 times a second, and screens are faster.** `_process` shows your head and gun on their way from one step to the next (`shown`). Set where they go in `_physics_process`, and never read `gun.transform` there as if it were final.

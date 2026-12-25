@@ -70,6 +70,7 @@ var click := 0.0
 var held_for := 0.0 # seconds the trigger has been down
 var heat := 0.0
 var draw := 0.0 # how far a bow is drawn, 0-1
+var loosed := 0.0 # and how far it was when you let go
 var caught: Array = [] # zombies in the gravity gun's grip
 var cooldown := 0.0
 var reloading := 0.0
@@ -654,12 +655,18 @@ func work_string(id: String, t: float, moved: Array) -> void:
 		much = float(loaded) if t < 0 else Armory.along(Armory.MODELS.crossbow.reload.pull, t)[0].x
 	else:
 		var full := smoothstep(0, 1, draw)
-		var shiver := randfn(0, 0.0012) * float(draw >= 1)
+		var shiver := randfn(0, 0.0012 + 0.003 * clampf((held_for - weapon().stats.draw * 1.5) / 3, 0, 1)) * float(draw >= 1) # your arms get tired
+		var pulled: Vector3 = Armory.MODELS.bow.string.back - Armory.MODELS.bow.string.rest
 		if t < 0:
-			g.get_node("right").position += (Armory.MODELS.bow.string.back - Armory.MODELS.bow.string.rest) * full
-			g.get_node("mag").position += (Armory.MODELS.bow.string.back - Armory.MODELS.bow.string.rest) * full
-		moved[0] += Vector3(-0.1 - 0.05 * full + shiver, -0.01 + 0.035 * full + shiver, -0.1 - 0.06 * full)
-		moved[1] += Vector3(0.03, 0.1 - 0.02 * full, -0.5 + 0.15 * full)
+			g.get_node("right").position += pulled * full
+			g.get_node("mag").position += pulled * full
+		else: # the hand is still back there, wide open
+			g.get_node("right").position += pulled * loosed * (1 - smoothstep(0.02, 0.3, t))
+		Armory.grasp(g.get_node("right"), t >= 0 and t < 0.27)
+		# Low and slanted at rest. The bow comes up first, and then the string comes back to your cheek.
+		var up := smoothstep(0, 0.6, maxf(draw, loosed * (1 - smoothstep(0.1, 0.4, t)) if t >= 0 else 0.0))
+		moved[0] += Vector3(-0.09 - 0.06 * up + shiver, -0.03 + 0.085 * up + shiver, 0.05 - 0.01 * up)
+		moved[1] += Vector3(0.05 - 0.05 * up, 0.12 - 0.09 * up, -0.65 + 0.35 * up)
 		much = full
 	Armory.pull(g, id, much)
 
@@ -797,7 +804,7 @@ func seize(by: Node3D) -> void:
 	shake = maxf(shake, 0.9)
 	for side: int in [1, -1]:
 		var h := Node3D.new()
-		Armory.hold(h, side, Color.WHITE)
+		Armory.shape(h, "fist", side, Vector2(0.03, 0))
 		h.position = Vector3(side * 0.4, -0.7, -0.3)
 		camera.add_child(h)
 		grabbing.append(h)
@@ -1038,6 +1045,7 @@ func shoot(g: Dictionary) -> void:
 		"arrow": loose(g)
 		"draw":
 			loose(g, maxf(draw, 0.2))
+			loosed = draw
 			draw = 0
 		"well":
 			if flinging:
@@ -1372,8 +1380,6 @@ func strike(hip: Transform3D) -> Transform3D:
 		var off := smoothstep(0, 0.07, blow) * (1 - smoothstep(0.36, BLOW_TIME, blow))
 		var stays := left.transform
 		hands[0].transform = Transform3D(Basis.from_euler(WHIP[i - 1][2].lerp(WHIP[i][2], t)), WHIP[i - 1][1].lerp(WHIP[i][1], t) / 0.65)
-		var right: Node3D = hands[0].get_node(WHIPS[weapon().id])
-		right.quaternion = Quaternion.IDENTITY.slerp(hands[0].quaternion.inverse(), 0.6) * right.quaternion # the arm still comes from you
 		left.transform = hands[0].transform.affine_inverse() * Transform3D(Basis.from_euler(Vector3(0.3, 0.35, 0.5) * off) * stays.basis, stays.origin + Vector3(-0.24, -0.16, 0.02) * off)
 		return hip
 	var butt: Vector3 = Armory.butt(weapon().id) * 0.65
@@ -1386,10 +1392,7 @@ func strike(hip: Transform3D) -> Transform3D:
 	var n := 1
 	while n < times.size() - 1 and blow > times[n]:
 		n += 1
-	var now: Transform3D = poses[n - 1].interpolate_with(poses[n], ease_blow(inverse_lerp(times[n - 1], times[n], blow), n))
-	for arm: Node3D in [left, hands[0].get_node("right")]: # they hold on, but your arms still come from you
-		arm.basis = now.basis.inverse() * hip.basis * arm.basis
-	return now
+	return poses[n - 1].interpolate_with(poses[n], ease_blow(inverse_lerp(times[n - 1], times[n], blow), n))
 
 # It speeds up into the hit.
 func ease_blow(t: float, part: int) -> float:

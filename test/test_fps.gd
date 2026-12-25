@@ -1004,6 +1004,46 @@ func flesh(a, p) -> void:
 		wall.free()
 		await frames(30)
 	check(found[0][0] == "wall" and absf(found[0][1] - 17.4) < 0.05 and found[1][0] == "rail" and is_equal_approx(found[1][2], 1.2), "it leans on a wall, and lies on top of something low %s" % [found])
+	# Arms: from the shoulder over the elbow to the wrist, whatever you hold, also while reloading.
+	var loose := []
+	var straight := []
+	for id: String in a.Guns.ALL:
+		p.guns.assign([a.Guns.make(id)])
+		p.equip(0)
+		await frames(40)
+		for busy in [false, true]:
+			if busy:
+				p.reload_time = 1.0
+				p.reloading = 1.0
+				await frames(25)
+			for i in 2:
+				var hand: Node3D = l.hand_of(i)
+				var grip: Node3D = hand.get_children().filter(func(n): return n.visible)[0]
+				var fore: Node3D = l.arms[i][1]
+				var upper: Node3D = l.arms[i][0]
+				var elbow: Vector3 = fore.transform * Vector3(0, 0, -l.FORE / 2)
+				if (fore.transform * Vector3(0, 0, l.FORE / 2)).distance_to(grip.global_transform * grip.get_meta("wrist")) > 0.01 or elbow.distance_to(upper.transform * Vector3(0, 0, l.UPPER / 2)) > 0.02:
+					loose.append([id, busy, i])
+				if not busy and upper.basis.z.angle_to(fore.basis.z) < 0.2:
+					straight.append([id, i])
+		p.reloading = 0
+	check(loose.is_empty() and straight.is_empty(), "your arms hold on to every gun, and bend at the elbow (loose %s, straight %s)" % [loose, straight])
+	p.guns.assign([a.Guns.make("bow")])
+	p.equip(0)
+	await frames(40)
+	Input.action_press("shoot")
+	await frames(70)
+	var bow: Node3D = p.hands[0]
+	var pulls: Vector3 = p.camera.to_local(bow.get_node("right").global_position)
+	var holds: Vector3 = p.camera.to_local(bow.get_node("left").global_position)
+	Input.action_release("shoot")
+	await frames(4)
+	check(pulls.length() < 0.3 and holds.z < -0.55 and bow.get_node("right/busy").visible, "the string comes back to your cheek %s with the bow held out %s, and the hand flies open" % [pulls, holds])
+	await frames(60)
+	check(not bow.get_node("right/busy").visible, "and hooks on again")
+	p.guns.assign([a.Guns.make("pistol")])
+	p.equip(0)
+	await frames(30)
 	# The view can be kept still. The gun goes on moving.
 	a.hud.movement.value = 0
 	Input.action_press("forward")
