@@ -1,5 +1,5 @@
 // Stages a moment of the game and photographs it, on the real graphics chip. The project itself isn't touched.
-//   node test/film.mjs scene.gd        writes reference/film.png, all shots on one page
+//   node test/film.mjs scene.gd        writes reference/film.png, all shots on one page. KEEP=1 also keeps each by itself, full size
 // scene.gd is the inside of a function that runs in a copy of arena.gd, unpaused, with no zombies coming. In it:
 //   await shot("name")                 takes a picture with everything frozen
 //   await measure("what", 4.0)         prints the frame rate and more over 4 seconds. "late": how many frames took over 8.3 ms, too
@@ -129,6 +129,7 @@ if (shots.length) {
 		shots.map(([n, d]) => `<div>${n}<br><img style="width:${column}px" src="data:image/png;base64,${d}"></div>`).join(''));
 	mkdirSync(join(root, 'reference'), {recursive: true});
 	writeFileSync(join(root, 'reference/.gdignore'), '');
+	if (process.env.KEEP) shots.forEach(([, d], i) => writeFileSync(join(root, `reference/film${i + 1}.png`), Buffer.from(d, 'base64')));
 	spawnSync(CHROME, ['--headless=new', `--user-data-dir=${join(work, 'page')}`, `--window-size=1900,${Math.ceil(shots.length / across) * Math.ceil(column * 0.5 + 22) + 90}`, `--screenshot=${join(root, 'reference/film.png')}`, 'file://' + join(work, 'page.html')]);
 	console.log(`${shots.length} shots in reference/film.png`);
 }

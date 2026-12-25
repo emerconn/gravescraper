@@ -1896,7 +1896,7 @@ func listen(delta: float) -> void:
 	var hurt := maxf(clampf(1 - (player.health - 10) / 35.0, 0, 1), player.fall.stunned)
 	var before := danger.beat
 	danger.listen(self, delta, hurt)
-	if hurt > 0.2 and danger.beat > before:
+	if danger.beat > before: # you hear it, so you see it
 		hud.pulse = 1
 	var returning := city.kaboom.returns()
 	var hush_db := 0.0 if city.kaboom.since < City.Kaboom.LEAVES else danger.hush_db * (1 - returning)
@@ -2124,6 +2124,9 @@ func spray(at: Vector3, dir: Vector3, power: float) -> void:
 		p.life = 0.9
 		p.smallest = 0.4
 	apart = was
+	var seen := player.camera.to_local(at)
+	if seen.z < 0 and seen.z > -2.4: # right in front of you
+		hud.eyes.spatter(Vector2(0.5, 0.5) + Vector2(seen.x * 0.4, -seen.y * 0.6) / -seen.z, power * (1 + seen.z / 2.6))
 	for i in int(clampf(power * 5, 2, 12)):
 		stains.append([at, (dir + Vector3(randfn(0, 0.3), randfn(-0.1, 0.25), randfn(0, 0.3))).normalized() * randf_range(1, 2.5 + power * 1.5), power])
 

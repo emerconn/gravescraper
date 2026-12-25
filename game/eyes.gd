@@ -1,0 +1,294 @@
+extends Control
+# What gets on your eyes: blood that lands on them, sticks, runs down and dries; the veins in them, which swell with every beat of
+# your heart; the dark that closes in when you're dying; and your breath on the cold air. hud.gd says how bad it is.
+# The blood is drawn into a small picture that is never wiped, only dried a little each time, so drops leave trails and flow
+# together. A shader then makes it wet. All of it stays away from the middle of the view.
+
+const HIGH := 288 # lines of that picture
+const DRY := 1.0 / 32 # seconds from one drawing of it to the next
+const MOST := 70 # drops running at once
+const LOOK := """
+shader_type canvas_item;
+uniform sampler2D wet : filter_linear;
+uniform sampler2D veins : filter_linear;
+uniform float hurt; // 0-1
+uniform float dread; // how far the veins come in, 0-1
+uniform float beat; // 1 at every heartbeat, falling
+uniform float wave; // how far that has run along the veins
+uniform float hit; // fades after each hit
+uniform float fog; // your breath, 0-1
+uniform float puffed; // how far it has spread
+uniform vec2 side; // where the last hit came from
+uniform float aspect = 1.8;
+uniform float bloody; // whether there's any
+uniform float blocks = 100.0; // from top to bottom
+float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float noise(vec2 p) {
+	vec2 i = floor(p), f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+void fragment() {
+	vec2 p = UV * 2.0 - 1.0;
+	float edge = pow(pow(abs(p.x), 3.0) + pow(abs(p.y), 3.0), 1.0 / 3.0); // 0 in the middle, 1 at the sides
+	vec4 color = vec4(0.0);
+	// The dark, which closes in with every beat.
+	float reach = hurt * (0.62 + beat * 0.12);
+	float ragged = (hurt + hit > 0.01) ? noise(vec2(UV.x * aspect, UV.y) * 7.0) - 0.5 : 0.0;
+	float dark = smoothstep(1.22 - reach, 1.55 - reach * 0.75, edge + ragged * 0.22) * min(hurt * 2.5, 1.0);
+	float red = smoothstep(1.02 - reach * 1.1, 1.5, edge) * min(hurt * 1.6, 0.75) + smoothstep(0.35, 1.3, dot(p, side) + ragged * 0.3) * hit * 0.55;
+	color = vec4(mix(vec3(0.42, 0.0, 0.0), vec3(0.035, 0.0, 0.004), dark), max(dark * 0.94, red));
+	// Veins.
+	vec4 vein = texture(veins, UV);
+	float there = vein.r * smoothstep(dread + 0.02, dread - 0.12, vein.g) * step(0.01, dread);
+	float swell = exp(-pow((vein.g - wave) * 7.0, 2.0)) * (0.5 + 0.5 * dread);
+	float thick = smoothstep(0.62 - swell * 0.4, 0.9 - swell * 0.4, vein.r) * step(0.01, there);
+	float seen = clamp(there * (0.55 + dread * 0.5 + swell), 0.0, 1.0);
+	color = mix(color, vec4(mix(vec3(0.34, 0.0, 0.015), vec3(0.95, 0.07, 0.04), clamp(thick * 0.45 + swell * 0.9, 0.0, 1.0)), 1.0), seen * 0.9);
+	color.a = max(color.a, seen * 0.9);
+	// Blood, wet and heavy.
+	if (bloody > 0.0) {
+		vec2 q = UV * vec2(aspect, 1.0) * blocks, back = 1.0 / (blocks * vec2(aspect, 1.0));
+		vec2 at = (floor(q) + 0.5) * back; // in blocks, like everything here
+		float deep = texture(wet, at).r;
+		float up = texture(wet, at - vec2(0.0, back.y)).r, left = texture(wet, at - vec2(back.x, 0.0)).r;
+		float down = texture(wet, at + vec2(0.0, back.y)).r, right = texture(wet, at + vec2(back.x, 0.0)).r;
+		float on = step(0.2, deep);
+		float grain = hash(floor(q));
+		float full = clamp((deep - 0.2) / 0.7, 0.0, 1.0);
+		vec3 blood = mix(vec3(0.62, 0.018, 0.012), vec3(0.17, 0.0, 0.002), sqrt(full)) * (0.82 + 0.3 * grain);
+		vec2 in_it = fract(q);
+		float lip = max(step(up, 0.2) * step(in_it.y, 0.38), step(left, 0.2) * step(in_it.x, 0.3)); // light on the edges towards the moon
+		float under = max(step(down, 0.2) * step(0.6, in_it.y), step(right, 0.2) * step(0.66, in_it.x));
+		blood = mix(blood, vec3(0.88, 0.1, 0.06), lip * 0.75);
+		blood *= 1.0 - under * 0.6;
+		float slope = (down - up) + (right - left) * 0.5;
+		blood += vec3(1.0, 0.55, 0.45) * step(0.1, slope) * step(0.9, grain) * step(0.45, deep) * 0.55; // it shines
+		color = mix(color, vec4(blood, 1.0), on * (0.86 + 0.14 * full));
+		color.a = max(color.a, on * (0.86 + 0.14 * full));
+	}
+	if (fog > 0.004) { // hangs before your mouth
+		vec2 q = vec2((UV.x - 0.5) * aspect, UV.y - 1.12);
+		float cloud = noise(q * 5.0 + vec2(0.0, puffed * 1.5)) * 0.6 + noise(q * 13.0 - vec2(puffed, 0.0)) * 0.4;
+		float puff = smoothstep(0.34 + puffed * 0.34, 0.0, length(q * vec2(0.62, 1.0)) - cloud * 0.16) * fog * (0.45 + cloud * 0.75);
+		color = mix(color, vec4(0.78, 0.86, 0.88, 1.0), puff * 0.5 * (1.0 - color.a));
+		color.a = max(color.a, puff * 0.5);
+	}
+	COLOR = color;
+}
+"""
+
+static var blob: Texture2D # soft and round
+
+var look := ShaderMaterial.new()
+var wet := SubViewport.new()
+var pen := Control.new()
+var tree := SubViewport.new() # the veins, drawn once
+var drops: Array[Dictionary] = []
+var fresh: Array[Array] = [] # what lands next time: [where, how big, how thick, stretched towards]
+var soaked := 0.0 # seconds until all of it is dry
+var due := 0.0
+var wiped := false # what was there goes all at once
+var wash := 0.0 # rain, 0-1
+var bleeds := 0.0 # how badly you're hurt, so more comes down the sides
+var wide := 1.8 # as wide as this many times its height
+var hit := 0.0
+var beat := 0.0
+var wave := 9.0
+var fog := 0.0
+var puffed := 0.0
+
+func _ready() -> void:
+	mouse_filter = MOUSE_FILTER_IGNORE
+	if not blob:
+		var g := Gradient.new()
+		g.offsets = PackedFloat32Array([0, 0.55, 1])
+		g.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0.62), Color(1, 1, 1, 0)])
+		var t := GradientTexture2D.new()
+		t.gradient = g
+		t.fill = GradientTexture2D.FILL_RADIAL
+		t.fill_from = Vector2(0.5, 0.5)
+		t.fill_to = Vector2(1, 0.5)
+		blob = t
+	look.shader = Shader.new()
+	look.shader.code = LOOK
+	material = look
+	for v: SubViewport in [wet, tree]:
+		v.disable_3d = true
+		v.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		add_child(v)
+	wet.render_target_clear_mode = SubViewport.CLEAR_MODE_NEVER
+	wet.add_child(pen)
+	pen.material = CanvasItemMaterial.new()
+	pen.material.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	pen.draw.connect(paint)
+	var dryer := Control.new() # takes a little of everything away
+	dryer.material = CanvasItemMaterial.new()
+	dryer.material.blend_mode = CanvasItemMaterial.BLEND_MODE_SUB
+	dryer.show_behind_parent = true
+	dryer.draw.connect(func() -> void:
+		var much := (1.0 if wash < 0.3 else 2.0) / 255 if not wiped else 1.0
+		wiped = false
+		dryer.draw_rect(Rect2(Vector2.ZERO, wet.size), Color(much, much, much)))
+	pen.add_child(dryer)
+	pen.draw.connect(dryer.queue_redraw)
+	var twigs := Control.new()
+	twigs.draw.connect(grow.bind(twigs))
+	tree.add_child(twigs)
+	look.set_shader_parameter("wet", wet.get_texture())
+	look.set_shader_parameter("veins", tree.get_texture())
+	resized.connect(fit)
+	fit()
+
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color.WHITE)
+
+func fit() -> void:
+	if size.y < 2:
+		return
+	wide = size.x / size.y
+	var to := Vector2i(roundi(HIGH * wide), HIGH)
+	if to == wet.size:
+		return
+	wet.size = to
+	wipe()
+	tree.size = to * 2
+	tree.render_target_update_mode = SubViewport.UPDATE_ONCE
+	for c in tree.get_children():
+		c.queue_redraw()
+	look.set_shader_parameter("aspect", wide)
+
+# hurt and dread: 0-1. More of both, less of what you see.
+func show_state(hurt: float, dread: float) -> void:
+	bleeds = hurt
+	visible = hurt > 0 or dread > 0.01 or hit > 0 or soaked > 0 or fog > 0.004
+	if not visible:
+		return
+	for of: Array in [["hurt", hurt], ["dread", dread], ["hit", hit], ["beat", beat], ["wave", wave], ["fog", fog], ["puffed", puffed], ["bloody", float(soaked > 0)]]:
+		look.set_shader_parameter(of[0], of[1])
+
+func wipe() -> void:
+	drops.clear()
+	fresh.clear()
+	soaked = 0
+	hit = 0
+	wiped = true
+	pen.queue_redraw()
+	wet.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+func thump() -> void:
+	beat = 1.0
+	wave = -0.1
+
+func breathe_out(how_cold: float) -> void:
+	fog = how_cold
+	puffed = 0.0
+
+# You were hit. way: where from, as on the screen. much: 0-1.
+func splash(way: Vector2, much: float) -> void:
+	hit = 1.0
+	look.set_shader_parameter("side", way)
+	var at := way * Vector2(wide / 2, 0.5) / maxf(absf(way.x), absf(way.y)) # where that leaves the picture
+	for i in int(lerpf(5, 14, much)):
+		var off := way.rotated(PI / 2) * randfn(0, 0.2) - way * absf(randfn(0, 0.13))
+		var there := Vector2(wide / 2, 0.5) + at + off
+		var big := randf_range(0.012, 0.045) * (0.7 + much * 0.6)
+		var flies := -way.rotated(randfn(0, 0.35))
+		land(there, big, randf_range(0.5, 1.0), flies * randf_range(0.0, 0.16))
+		for k in 4: # and what flies on
+			land(there + flies.rotated(randfn(0, 0.3)) * randf_range(0.1, 0.34), big * randf_range(0.12, 0.3), 0.6, flies * randf_range(0.0, 0.03))
+
+# Something bled right in front of you.
+func spatter(at: Vector2, power: float) -> void:
+	for i in int(clampf(power * 3, 1, 7)):
+		var way := Vector2.from_angle(randf() * TAU)
+		land(at * Vector2(wide, 1) + way * randf_range(0.03, 0.3), randf_range(0.006, 0.022) * minf(0.7 + power * 0.3, 1.4), randf_range(0.4, 0.9), way * randf_range(0, 0.05))
+
+# at: 0 to `wide` across and 0 to 1 down. Never in the middle, or you couldn't see what's coming.
+func land(at: Vector2, big: float, thick: float, streak := Vector2.ZERO) -> void:
+	var middle := Vector2(wide / 2, 0.47)
+	var out := (at - middle) / Vector2(1.25, 1)
+	if out.length() < 0.27:
+		at = middle + out.normalized() * randf_range(0.27, 0.36) * Vector2(1.25, 1)
+		big *= 0.6
+	fresh.append([at, big, thick, streak])
+	soaked = 9.0
+	if big > 0.016 and drops.size() < MOST:
+		drops.append({at = at, big = big * randf_range(0.35, 0.6), speed = 0.0, wait = randf_range(0.1, 1.3), left = big * randf_range(6, 16), sways = randf() * TAU})
+
+func _process(delta: float) -> void:
+	hit = move_toward(hit, 0, delta * 1.6)
+	beat = move_toward(beat, 0, delta * 2.8)
+	wave += delta * 2.4
+	fog = move_toward(fog, 0, delta * (0.5 if puffed > 0.4 else 0.0))
+	puffed += delta * (1.4 - puffed * 0.5)
+	due -= delta
+	if get_tree().paused or due > 0:
+		return
+	due = DRY
+	if bleeds > 0.12 and randf() < bleeds * 0.32: # from the cut over your brow, down the sides
+		var out := randf_range(0.3, 0.5) * (-1.0 if randf() < 0.5 else 1.0)
+		land(Vector2(wide * (0.5 + out), randf_range(-0.02, 0.05 + 0.25 * maxf(absf(out) - 0.4, 0) * 10)), randf_range(0.012, 0.03), 0.7)
+	if soaked <= 0:
+		return
+	soaked -= DRY * (1.0 if wash < 0.3 else 2.0)
+	for d in drops:
+		d.wait -= DRY
+		if d.wait > 0:
+			continue
+		if randf() < 0.035: # it catches on something, and lets go again
+			d.wait = randf_range(0.1, 0.7)
+			d.speed *= 0.3
+		d.speed = minf(d.speed + (0.5 + wash) * DRY, d.big * 26)
+		var by := Vector2(sin(d.at.y * 23 + d.sways) * 0.1 * d.speed, d.speed) * DRY
+		fresh.append([d.at, d.big, 0.34, by])
+		d.at += by
+		d.left -= by.y
+		d.big = maxf(d.big - by.y * 0.012, 0.004)
+	drops = drops.filter(func(d: Dictionary) -> bool: return d.left > 0 and d.at.y < 1.1)
+	pen.queue_redraw()
+	wet.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+func paint() -> void:
+	for f in fresh:
+		var at: Vector2 = f[0] * HIGH
+		var big: float = f[1] * HIGH * 1.5
+		var steps := 1 + int(f[3].length() * HIGH / maxf(big * 0.45, 1))
+		for k in mini(steps, 14):
+			var t := float(k) / maxi(steps, 1)
+			var r := big * (1 - t * 0.6)
+			pen.draw_texture_rect(blob, Rect2(at + f[3] * HIGH * t - Vector2(r, r), Vector2(r, r) * 2), false, Color(f[2], f[2], f[2], 1))
+	fresh.clear()
+
+# They come in from all sides and split, and split again. Green says how far along it is from where it started.
+func grow(on: Control) -> void:
+	on.draw_rect(Rect2(Vector2.ZERO, tree.size), Color.BLACK)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var room := Vector2(tree.size)
+	var many := int(11 * wide)
+	for i in many:
+		var a := TAU * (i + rng.randf_range(-0.35, 0.35)) / many
+		var way := Vector2.from_angle(a)
+		var at := room / 2 + way * room / 2 / maxf(absf(way.x), absf(way.y)) * 1.02
+		branch(on, rng, at, (room / 2 - at).normalized().rotated(rng.randf_range(-0.5, 0.5)), rng.randf_range(5, 9), 0.0, rng.randf_range(0.75, 1.1))
+
+func branch(on: Control, rng: RandomNumberGenerator, at: Vector2, way: Vector2, thick: float, along: float, far: float) -> void:
+	var points := PackedVector2Array([at])
+	var colors := PackedColorArray([Color(1, along, 0)])
+	var step := 9.0
+	while along < far and thick > 0.8:
+		way = way.rotated(rng.randfn(0, 0.34))
+		at += way * step
+		along += step / HIGH * 0.75
+		thick *= 0.965
+		points.append(at)
+		colors.append(Color(clampf(0.45 + thick / 9, 0, 1), along, 0))
+		if rng.randf() < 0.2:
+			branch(on, rng, at, way.rotated(rng.randf_range(0.5, 1.1) * (-1 if rng.randf() < 0.5 else 1)), thick * rng.randf_range(0.5, 0.75), along, far * rng.randf_range(0.8, 1.05))
+		if points.size() > 5: # each part a little thinner than the last
+			on.draw_polyline_colors(points, colors, thick)
+			points = points.slice(-1)
+			colors = colors.slice(-1)
+	if points.size() > 1:
+		on.draw_polyline_colors(points, colors, maxf(thick, 1))
