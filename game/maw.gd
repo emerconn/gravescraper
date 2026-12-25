@@ -3,6 +3,8 @@ extends Node3D
 # zombie's face right in front of you: lips that fold round your head and clap shut before your eyes, with a fang on each; rings
 # of teeth grinding against each other; a throat that swallows, ring after ring; a tongue; strings of spit. Pull, and the lips
 # stretch and come off your face one by one. It faces -z. leech.gd says when it bites and moves the whole thing.
+# No two parts of it ever do exactly the same (the user: it looked like a machine, and real is what looks scary and gross). Every
+# bite is rolled anew (`roll`): which way it runs around the lips, which one stops halfway, which one takes a second grip.
 
 const Arena := preload("res://game/arena.gd")
 const BLOCK := 0.03
@@ -18,6 +20,7 @@ const COMES_OFF := [4, 0, 7, 2, 5, 8, 1, 3, 6] # which lip loses its hold first
 const HOLES := [0.2, 0.16, 0.125, 0.095, 0.068, 0.045] # how wide each ring of the throat is inside
 const RIMS := [0.31, 0.3, 0.225, 0.19, 0.16, 0.13] # and outside, so you never see past it
 const BEADS := 13 # blocks in a string of spit
+const LEAD := 0.15 # how much of a bite the first lip is ahead of the last. That one shuts when it hurts
 
 static var shapes := {} # built once, shared by all
 
@@ -31,11 +34,19 @@ var claws: Array[MultiMeshInstance3D] = []
 var spit := MultiMeshInstance3D.new()
 var loose := PackedFloat32Array() # for each lip: 0 on your face, 1 off it
 var off := 0 # how many are
+var teeth := MultiMeshInstance3D.new() # all of them, because each moves by itself
+var bitten := 0.0 # how far the bite was, the step before
+var lead := PackedFloat32Array() # for each lip: how much earlier it shuts than the last
+var stops := PackedFloat32Array() # how far open it stays
+var deep := PackedFloat32Array() # how much further it folds than the others
+var grips := 0 # the lip that lets go for a moment and takes hold again
+var uneven := PackedFloat32Array() # for each ring: how far it is off the beat
 
 func _ready() -> void:
 	if shapes.is_empty():
 		make_shapes()
 	loose.resize(LIPS)
+	roll()
 	for i in LIPS:
 		var lip := part("lip%d" % (i % 3), self)
 		lips.append(lip)
@@ -48,6 +59,15 @@ func _ready() -> void:
 		tongue.append(part("tongue" if k < 6 else "barb", self))
 	for i in CLAWS.size() * 2:
 		claws.append(part("claw", self))
+	teeth.multimesh = blocks([])
+	teeth.multimesh.instance_count = shapes.teeth.reduce(func(sum: int, tooth: Dictionary) -> int: return sum + tooth.boxes.size(), 0)
+	var n := 0
+	for tooth: Dictionary in shapes.teeth:
+		for b: Array in tooth.boxes:
+			teeth.multimesh.set_instance_color(n, b[2])
+			n += 1
+	teeth.custom_aabb = AABB(-Vector3.ONE, Vector3.ONE * 2)
+	dress(teeth, self)
 	spit.multimesh = blocks([])
 	spit.multimesh.instance_count = LIPS * BEADS
 	for i in LIPS * BEADS:
@@ -67,13 +87,33 @@ func dress(m: MultiMeshInstance3D, on: Node3D) -> void:
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	on.add_child(m)
 
+func roll() -> void:
+	for all: PackedFloat32Array in [lead, stops, deep]:
+		all.resize(LIPS)
+	uneven.resize(HOLES.size())
+	var first := randi() % LIPS
+	var way := -1 if randf() < 0.5 else 1
+	var runs := randf() < 0.65 # around the mouth, or from one side to the other
+	for i in LIPS:
+		var order := fposmod((i - first) * way, LIPS) / (LIPS - 1.0) if runs else 0.5 - 0.5 * cos((i - first) * TAU / LIPS)
+		lead[i] = LEAD * (1 - order) + randf() * 0.03
+		stops[i] = 0.0
+		deep[i] = randf_range(-0.14, 0.12)
+	stops[randi() % LIPS] = randf_range(0.3, 0.55)
+	grips = randi() % LIPS
+	for k in uneven.size():
+		uneven[k] = randf_range(-0.45, 0.45)
+
 # bite: 1 just after a bite, falling to 0 at the next. t: seconds, for everything that never stops. pulled: how far you've got it off.
 func chew(bite: float, t: float, pulled: float) -> void:
 	# It opens slowly, holds, and snaps shut faster than you can see.
 	open = smoothstep(0.92, 0.42, bite) * (1 - smoothstep(0.1, 0.03, bite))
 	open = clampf(open + pulled * 0.35, 0, 1)
+	if bite > bitten + 0.3:
+		roll()
+	bitten = bite
+	var mad := 1 + pulled * 2.2 # the more of it you've pulled off, the wilder
 	far = lerpf(FAR.shut, FAR.open, open) + pulled * FAR.pulled
-	var gnaw := sin(t * 27) * 0.12 * (1 - open)
 	off = 0
 	for j in LIPS:
 		var i: int = COMES_OFF[j]
@@ -82,19 +122,41 @@ func chew(bite: float, t: float, pulled: float) -> void:
 		loose[i] = move_toward(loose[i], float(free), get_physics_process_delta_time() * (7 if free else 4))
 		var l := loose[i]
 		var a := i * TAU / LIPS + 0.17
-		var fold := lerpf(0.12 + gnaw * (1 if i % 2 else -1), 1.28 + sin(i * 2.7 + t * 5) * 0.1, open)
+		var shuts := maxf(1 - smoothstep(0.1, 0.03, bite - lead[i]), stops[i] * (0.8 + 0.2 * sin(t * 43)))
+		var wide := smoothstep(0.92 - deep[i] * 0.7, 0.42 - deep[i] * 0.7, bite) * shuts
+		if i == grips: # not good enough
+			wide += 0.5 * exp(-pow((bite - 0.84) / 0.045, 2))
+		wide = clampf(wide + pulled * 0.35, 0, 1)
+		var quiver := (sin(t * (11 + i * 1.7) + i * 5) * 0.05 + sin(t * (24 + i * 2.3) + i) * 0.035) * mad
+		var fold := lerpf(0.12 + deep[i] * 0.7 + sin(t * (22 + i * 1.3) + i * 2) * 0.1, 1.28 + deep[i] * 1.4 + sin(i * 2.7 + t * 5) * 0.1, wide) + quiver
 		fold = lerpf(fold, 2.5 + sin(t * 19 + i) * 0.22, l) # it flaps about once it's off
-		var long := 1 + pulled * FAR.pulled / TIP.x * (1 - l) * open # what's still on your face stretches
+		var long := 1 + pulled * FAR.pulled / TIP.x * (1 - l) * wide # what's still on your face stretches
 		lips[i].transform = Transform3D(Basis(Vector3.BACK, a + PI) * Basis(Vector3.UP, fold) * Basis.from_scale(Vector3(long, 1 - (long - 1) * 0.16, 1)),
-			Vector3(cos(a) * WIDE.x, sin(a) * WIDE.y, 0) * lerpf(0.84, 1, open))
-		fangs[i].transform = Transform3D(Basis(Vector3.UP, lerpf(0.05, -0.62, open) + l * 0.5 + randfn(0, 0.02 + pulled * 0.04)) * Basis.from_scale(Vector3(1 / long, 1, 1)), TIP)
+			Vector3(cos(a) * WIDE.x, sin(a) * WIDE.y, 0) * lerpf(0.84, 1, wide))
+		var feels := pow(sin(t * (3.1 + i * 0.83) + i * 2.2), 3) * 0.3 * wide # about, for a better place
+		fangs[i].transform = Transform3D(Basis(Vector3.UP, lerpf(0.05 + deep[i], -0.62, wide) + feels + l * 0.5 + randfn(0, 0.02 + pulled * 0.04)) * Basis(Vector3.BACK, deep[i] * 1.5 + feels * 0.6) * Basis.from_scale(Vector3(1 / long, 1, 1)), TIP)
 	# Two swallows for each bite: a squeeze that runs down the throat.
 	var down := fmod((1 - bite) * 2, 1.0) * 9 - 1.5
+	var squeezed := []
+	var turned := []
 	for k in rings.size():
-		var squeeze := exp(-pow(k - down, 2) * 0.9)
+		var squeeze := exp(-pow(k + uneven[k] - down, 2) * 0.9)
+		squeezed.append(squeeze)
+		turned.append(grinds(k, t))
 		var tight := 1 - squeeze * (0.26 if k < 2 else 0.5)
-		rings[k].transform = Transform3D(Basis(Vector3.BACK, sin(t * (5.2 + k * 0.9) + k * 2) * (0.34 if k < 3 else 0.12) * (1 if k % 2 else -1)) * Basis.from_scale(Vector3(tight, tight, 1)),
+		rings[k].transform = Transform3D(Basis(Vector3.BACK, turned[k]) * Basis.from_scale(Vector3(tight, tight, 1)),
 			Vector3(0, 0, 0.03 + k * 0.046 - squeeze * 0.022 + pulled * STRETCH * (k + 1) / rings.size()))
+	# Each tooth stands a little crooked, lags behind its ring and shivers when that squeezes.
+	var n := 0
+	for j in shapes.teeth.size():
+		var tooth: Dictionary = shapes.teeth[j]
+		var k: int = tooth.ring
+		var late: float = grinds(k, t - 0.03 - tooth.crook * 0.05) - turned[k]
+		var tilt: float = (tooth.crook - 0.5) * 0.7 + sin(t * 47 + j * 9) * 0.22 * squeezed[k] + sin(t * (6 + tooth.crook * 5) + j) * 0.09 * mad
+		var stands: Transform3D = rings[k].transform * Transform3D(Basis(Vector3.BACK, late * 0.8)) * Transform3D(tooth.turn, Vector3.ZERO) * Transform3D(Basis(Vector3.UP, tilt), Vector3(-HOLES[k], 0, 0))
+		for b: Array in tooth.boxes:
+			teeth.multimesh.set_instance_transform(n, stands * Transform3D(Basis.from_scale(b[1]), b[0]))
+			n += 1
 	# Out through the open teeth, tasting about, and back before they close.
 	var out := open * (0.6 + 0.4 * sin(t * 11)) * (1 - pulled * 0.6)
 	var at := Vector3(0, -0.02, 0.2)
@@ -111,6 +173,9 @@ func chew(bite: float, t: float, pulled: float) -> void:
 		var from := Vector3(side * 0.16, hold.y * 0.5, 0.2)
 		var free := smoothstep(0.35 + i * 0.07, 0.45 + i * 0.07, pulled)
 		var to := Vector3(hold.x, hold.y, 0.16 - far) * (1 + sin(t * 11 + i * 1.7) * 0.05 - bite * bite * 0.1)
+		var p := fposmod(t * (0.5 + i * 0.07) + i * 0.37, 1) # it slips, scrabbles, and digs in again
+		var slip := smoothstep(0, 0.05, p) * (1 - smoothstep(0.11, 0.17, p)) * mad
+		to += Vector3(side * (0.05 + 0.02 * sin(t * 61)), signf(hold.y) * 0.05, 0.04) * slip
 		to += Vector3(side * (0.2 + 0.06 * sin(t * 23 + i)), hold.y * 0.7 + 0.08 * sin(t * 17 + i * 2), 0.12) * free
 		var x := (to - from).normalized()
 		var bulge := Vector3(side, hold.y * 3, 0)
@@ -138,6 +203,10 @@ func chew(bite: float, t: float, pulled: float) -> void:
 			spit.multimesh.set_instance_transform(used, Transform3D(turn * Basis.from_scale(Vector3(fat, fat, step.length() * 1.02)), from + step * (b + 0.5) + Vector3(0, -sag * 4 * u * (1 - u), 0)))
 			used += 1
 	spit.multimesh.visible_instance_count = used
+
+# How far a ring of teeth has turned. They grind against each other, and none of them evenly.
+static func grinds(k: int, t: float) -> float:
+	return (sin(t * (5.2 + k * 0.9) + k * 2) + 0.35 * sin(t * (12.7 + k * 3.1) + k)) * (0.3 if k < 3 else 0.11) * (1 if k % 2 else -1)
 
 # --- Shapes ---
 
@@ -203,6 +272,7 @@ static func make_shapes() -> void:
 		for v: int in [-1, 0, 1]: # the gum it sits in
 			all.append([Vector3(-0.3, v * 0.95, 0.75 - absi(v) * 0.3) * BLOCK, cube * 0.95, paint.call("a02c3a")])
 		shapes["fang%d" % n] = blocks(all)
+	shapes.teeth = []
 	for k in HOLES.size(): # The throat: rings in rings, each further in, smaller and darker.
 		var all := []
 		var dark: float = [0.75, 0.52, 0.34, 0.21, 0.12, 0.06][k]
@@ -220,10 +290,12 @@ static func make_shapes() -> void:
 				if rng.randf() < 0.12:
 					continue # lost one
 				var turn := Basis(Vector3.BACK, (i + rng.randf_range(-0.2, 0.2)) * TAU / many + PI)
+				var tooth := {ring = k, turn = turn, crook = rng.randf(), boxes = []}
+				shapes.teeth.append(tooth)
 				for j in rng.randi_range(2, 4 if k < 2 else 3):
 					var fat := lerpf(1.1, 0.45, j / 3.0)
 					var color: String = ["5a3020", "a08c5c", "b9a878", "cfc39a"][j]
-					all.append([turn * Vector3(-HOLES[k] + (j * 0.75 - 0.2) * BLOCK, 0, (-0.5 - j * 0.45) * BLOCK), Vector3(0.8, fat, fat) * BLOCK, paint.call(color, lerpf(1, dark, 0.6)), turn])
+					tooth.boxes.append([Vector3((j * 0.75 - 0.2) * BLOCK, 0, (-0.5 - j * 0.45) * BLOCK), Vector3(0.8, fat, fat) * BLOCK, paint.call(color, lerpf(1, dark, 0.6))])
 		shapes["ring%d" % k] = blocks(all)
 		if k == 5: # nothing to see at the end
 			all.append([Vector3(0, 0, BLOCK * 2), Vector3(0.12, 0.12, 0.01), Color("050001")])

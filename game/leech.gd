@@ -35,7 +35,7 @@ var lunge := 0.0 # how far along its ripple is
 var in_hand := false # you hold it by the neck, alive or dead
 var cord: Array[Vector3] = [] # where its links are then, and were a step ago
 var cord_was: Array[Vector3] = []
-var hole: MeshInstance3D # where the knife went in
+var holes: Array[Node] = [] # that a knife made
 
 func _ready() -> void:
 	add_to_group("enemies")
@@ -530,11 +530,14 @@ func dangle(neck: Vector3, turn: Vector3, wild: float, stiff: float, delta: floa
 			at.z = -0.5
 			cord[k] = eyes * at
 		links[k].transform = Transform3D(Basis.looking_at(into * cord[k - 1] - at, Vector3(0, 0.25, -1)) * Basis.from_scale(Vector3.ONE * SMALL), at)
+	kick_legs(wild, wild <= 0)
+
+func kick_legs(wild: float, dead: bool) -> void:
 	for i in legs.size():
 		var side := -1.0 if i % 2 == 0 else 1.0
-		var t := stride * 29 + i * 1.9
-		var much := minf(wild, 1)
-		legs[i].rotation = Vector3(0, (PI if side < 0 else 0.0) + sin(t) * 0.6 * much, lerpf(legs[i].rotation.z, (0.1 if wild > 0 else -0.8) + maxf(cos(t), 0) * 0.7 * much, 0.3))
+		var t := stride * (29 + i % 3 * 5) + i * 1.9
+		var much := minf(wild, 1.4)
+		legs[i].rotation = Vector3(0, (PI if side < 0 else 0.0) + sin(t) * 0.7 * much, lerpf(legs[i].rotation.z, (0.1 if not dead else -0.8) + maxf(cos(t), 0) * 0.8 * much, 0.3))
 
 # How big its mouth is, and what it does with it (chew in maw.gd).
 func gape(much: float, bites: float, t: float) -> void:
@@ -553,16 +556,52 @@ func slacken(delta: float) -> void:
 	maw.scale = Vector3(1, 1.12, 1) * lerpf(0.35, 1, bloom)
 	maw.position = Vector3(0, -0.02, lerpf(-0.09, -0.34, bloom))
 
-# at: as your eyes see it.
-func stabbed(at: Vector3) -> void:
-	hole = MeshInstance3D.new()
+# Which way its mouth points, as your eyes see it.
+func facing() -> Vector3:
+	return -links[0].basis.z.normalized()
+
+# Across your hand, belly up, its head on your left. here: its middle, as your eyes see it. laid: how far it's there yet. Alive it
+# arches and kicks, dead it folds over your hand on both sides.
+func cradle(here: Vector3, laid: float, wild: float, dead: bool, delta: float) -> void:
+	var eyes: Transform3D = arena.player.camera.global_transform
+	var into := eyes.affine_inverse()
+	body.transform = Transform3D.IDENTITY
+	for k in cord.size():
+		var off := k - 2.5
+		var lies := here + Vector3(off, 0, 0) * LINK * SMALL + Vector3(0, -0.006 * off * off, 0.004 * off)
+		var speed := ((cord[k] - cord_was[k]) * exp(-delta * 4)).limit_length(0.2)
+		cord_was[k] = cord[k]
+		if k == 2 or k == 3: # there your hand is
+			cord[k] = cord[k].lerp(eyes * lies, maxf(laid, 0.3))
+			continue
+		cord[k] += speed + (Vector3.DOWN * 9.8 + eyes.basis * Vector3(0, sin(stride * 23 - k * 2.1) * 90, cos(stride * 17 - k) * 60) * wild) * delta * delta
+		if not dead: # it holds itself straight
+			cord[k] = cord[k].lerp(eyes * lies, 0.22 * maxf(laid, 0.3))
+	for again in 6:
+		for k: int in [1, 0, 4, 5]:
+			var to: int = k + 1 if k < 2 else k - 1
+			var way := cord[k] - cord[to]
+			cord[k] = cord[to] + way.normalized() * LINK * SMALL
+	for k in links.size():
+		var at := into * cord[k]
+		var ahead: Vector3 = into * cord[k - 1] - at if k else at - into * cord[1]
+		links[k].transform = Transform3D(Basis.looking_at(ahead, Vector3(0, -0.8, -0.6)) * Basis.from_scale(Vector3.ONE * SMALL), at)
+	kick_legs(wild, dead)
+
+# One hard flinch, all of it at once.
+func jerk(much: float) -> void:
+	var up: Vector3 = arena.player.camera.global_basis.y
+	for k: int in [0, 1, 4, 5]:
+		cord_was[k] -= up * randf_range(0.02, 0.05) * much + random_direction() * 0.02 * much
+
+# A knife went in there. at: as your eyes see it. A long cut, across or along.
+func stabbed(k: int, at: Vector3, big := 1.0) -> void:
+	var hole := MeshInstance3D.new()
 	hole.mesh = Stab.made.wound
 	hole.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	links[1].add_child(hole)
-	hole.transform = links[1].transform.affine_inverse() * Transform3D(Basis(Vector3.BACK, randf() * TAU), at)
-
-func tear_open(much: float) -> void:
-	hole.scale = Vector3(much, much * 1.15, 1)
+	links[k].add_child(hole)
+	hole.transform = Transform3D(Basis(Vector3.RIGHT, PI / 2) * Basis(Vector3.BACK, randf_range(-0.6, 0.6) + PI / 2 * (holes.size() % 2)) * Basis.from_scale(Vector3(0.9, 1.7, 1.2) * big), links[k].transform.affine_inverse() * at)
+	holes.append(hole)
 
 # You've killed it, but it still hangs from your hand.
 func finish() -> void:
@@ -656,7 +695,7 @@ func string_up(which: Array, speed_now: Vector3, side := 0.0) -> Array[RigidBody
 		b.set_meta("flesh", true)
 		b.set_meta("strung", true)
 		for extra in link.get_children(): # its legs, and the hole a knife made
-			if extra == hole or extra in legs and extra.position.x * side >= 0:
+			if extra in holes or extra in legs and extra.position.x * side >= 0:
 				extra.reparent(b)
 		if all:
 			var joint := PinJoint3D.new()

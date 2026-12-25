@@ -1522,8 +1522,8 @@ func knife(a, p) -> void:
 	var s = p.stab
 	var thing = p.leech
 	thing.gape(0.1, 0.5, 0)
-	for how in ["stab", "early", "late", "KABOOM", "you died"]:
-		if how != "stab":
+	for how in ["mouth", "belly", "early", "late", "KABOOM", "you died"]:
+		if how != "mouth":
 			clear(a)
 			p.position = Vector3(18, 0, 3)
 			thing = a.Leech.new()
@@ -1545,7 +1545,9 @@ func knife(a, p) -> void:
 		var mashed: String = s.how
 		p.safe = 0
 		p.health = 100
-		if how == "stab":
+		if how in s.ENDS:
+			s.end = how
+		if how == "mouth":
 			p.hurt(10, p.position + Vector3.BACK)
 			check(mashed == "hold" and p.health == 90, "you hold it, a press too many is forgiven, and you aren't safe")
 		while s.how == "hold":
@@ -1553,30 +1555,36 @@ func knife(a, p) -> void:
 			await process_frame
 			for arm in p.limbs.arms:
 				longest = maxf(longest, arm[0].basis.z.length())
-			if how == "stab" and s.t > s.opens + 0.2 or how == "early" and s.t > s.DEAF + 0.02:
+			if how == "belly" and s.t < 0.45 and Engine.get_physics_frames() % 8 == 0: # still mashing, and it doesn't count against you
+				s.press()
+			if how in s.ENDS and s.t > s.opens + 0.2 or how == "early" and s.t > s.STILL + 0.1:
 				Input.action_press("use")
 			elif how == "KABOOM" and s.t > 0.4:
 				thing.swept(Vector3.BACK)
 			elif how == "you died" and s.t > 0.4:
 				a.over = true
 		Input.action_release("use")
-		if how == "stab":
+		if how in s.ENDS:
 			var hung := 9.0 # how low its tail hangs from your hand
+			var cuts := 0
+			var before: Vector3 = p.position
 			while s.how == "stab":
 				await physics_frame
 				await process_frame
 				for arm in p.limbs.arms:
 					longest = maxf(longest, arm[0].basis.z.length())
-				if s.t > s.DROPS - 0.1 and s.t < s.DROPS - 0.02:
-					hung = p.camera.to_local(thing.cord[5]).y - p.camera.to_local(thing.cord[1]).y
+				if s.t > s.ENDS[how].ins[-1] + 0.02 and s.t < s.ENDS[how].hangs:
+					cuts = thing.holes.size()
+				if s.t > s.ENDS[how].drops - 0.25 and s.t < s.ENDS[how].drops - 0.18: # both its ends, if it lies across your hand
+					hung = maxf(p.camera.to_local(thing.cord[5]).y, p.camera.to_local(thing.cord[0]).y if how == "belly" else -9.0) - p.camera.to_local(thing.cord[1 if how == "mouth" else 2]).y
 			var links: Array = get_nodes_in_group("gibs").filter(func(b): return b.has_meta("flesh"))
-			check(a.alive == living - 1 and p.leech == null and links.size() == 6 and hung < -0.25, "a stab at the right moment kills it, it hangs limp (%.2f m) and falls in one piece (%d links)" % [hung, links.size()])
+			check(a.alive == living - 1 and p.leech == null and links.size() == 6 and hung < (-0.25 if how == "mouth" else -0.05) and cuts == (0 if how == "mouth" else 5), "one tap at the right moment kills it in the %s, it hangs limp (%.2f m) and falls in one piece (%d links)" % [how, hung, links.size()])
 			await frames(40)
 			links = links.filter(func(b): return is_instance_valid(b))
 			var apart := 0.0
 			for i in range(1, links.size()):
 				apart = maxf(apart, links[i].position.distance_to(links[i - 1].position))
-			check(links.size() == 6 and apart < 0.2, "and stays in one piece on the floor (%.2f m between two links)" % apart)
+			check(links.size() == 6 and apart < 0.2 and (links[0].position - before).dot(-p.basis.z) > 1, "and stays in one piece on the floor in front of you (%.2f m between two links)" % apart)
 			check(longest < 1.06 and p.gun.visible and p.stowed == 0, "your arms are never too long (%.2f), and then you have your gun back" % longest)
 			continue
 		await frames(2)

@@ -1,9 +1,13 @@
 extends RefCounted
 # Finishing off the parasite you've just pulled off your face, with your own hands. You hold it by the neck in front of you, it
-# snaps at you, and your other hand comes up with a knife. Then it rears up and shows you its throat for a moment: that's when
-# you have to press F. The blade goes in, it writhes, the blade turns by itself, and all at once it hangs there and is dead.
-# Press too early or too late and it twists out of your hand, a little weaker (the user's idea, and that you aren't safe meanwhile).
-# player.gd calls all of this, leech.gd moves the parasite (dangle), and limbs.gd draws your arms to wherever the hands are.
+# snaps at you, and your other hand comes up with a knife. Then it rears up and opens its mouth at the sky for a moment: that's
+# when you have to tap F, once. Everything after that goes by itself, one way or the other (`ENDS`), half and half:
+#   mouth: down its throat with the whole blade. It goes stiff, you twist it three times and every leg wriggles, and it's over.
+#   belly: you lay it across your hand and stab it five times, fast. Every one leaves a cut, and it flinches less and less.
+# Then it hangs there like a rag, and you toss it onto the floor in front of you.
+# Tap too early or too late and it twists out of your hand, a little weaker (the user's idea, and that you aren't safe meanwhile).
+# Nobody ever sees a "too early" for mashing F a moment longer after ripping it off: see `press`.
+# player.gd calls all of this, leech.gd moves the parasite (dangle, cradle), and limbs.gd draws your arms to wherever the hands are.
 
 const Arena := preload("res://game/arena.gd")
 const Armory := preload("res://game/armory.gd")
@@ -11,20 +15,25 @@ const DEAF := 0.33 # seconds in which nothing counts, because you were still mas
 const OPENS := [0.52, 0.98] # when it shows you its throat, somewhere in between
 const TELLS := 0.17 # it begins to rear up this much earlier
 const LASTS := 0.42 # and holds still this long
-# Seconds after you stab: the blade is in, it turns, the thing is dead, the blade is out, it falls, and your gun is back.
-const IN := 0.12
-const TWIST := 0.36
-const DIES := 0.84
-const OUT := 1.14
-const DROPS := 1.6
-const OVER := 1.85
+# Seconds after you tap: the blade is in, or each time it is. hangs: it's dead. out: the blade comes out. drops: you toss it, and
+# over: your gun is back.
+const ENDS := {
+	mouth = {ins = [0.15], hangs = 1.16, out = 1.5, drops = 2.1, over = 2.35},
+	belly = {ins = [0.34, 0.53, 0.71, 0.91, 1.17], hangs = 1.38, out = 1.24, drops = 1.98, over = 2.24},
+}
+const TWISTS := [0.5, 0.72, 0.92] # when it turns, a third each time
+const FEELS := [1.0, 1.0, 0.9, 0.5, 0.18] # how much each stab in the belly still hurts it
+const CUTS := [[2, 0.02], [4, -0.01], [1, -0.02], [3, 0.03], [2, -0.03]] # where each one goes: which link, and how far to the side
+const STILL := 0.3 # you haven't stopped mashing before you've let go of F for this long
 const SLIPS := 0.55 # how long you need when it slipped out
-const NECK := Vector3(-0.11, -0.2, -0.62) # where you hold it, as your eyes see it
-const THROAT := Vector3(0.04, 0.0, 0.07) # from there to where the blade goes in
+const NECK := Vector3(-0.07, -0.2, -0.6) # where you hold it, as your eyes see it
+const REARS := Vector3(0.8, 0.62, 0) # how its head is turned then: up, and a little to your right, where the knife is
+const LAP := Vector3(-0.03, -0.13, -0.52) # the middle of it, when it lies across your hand
 const LONG := 0.31 # the blade
 const EDGE := Vector3(0, 0.5, -0.87) # which way it points in your fist
-const ENTRIES := [Vector3(-0.5, 0.5, -0.7), Vector3(-0.85, 0.2, -0.5), Vector3(-0.2, 0.85, -0.5)] # from below, from the side, or straight up
+const DOWN := Vector3(-0.3, -0.72, -0.62) # into its belly
 const READY := Vector3(0.24, -0.2, -0.46)
+const RAISED := Vector3(0.23, 0.1, -0.36)
 const BELT := Vector3(0.32, -0.62, -0.2) # where the knife comes from
 
 static var made := {} # built once
@@ -33,10 +42,11 @@ var me: CharacterBody3D
 var arena: Node3D
 var it: Node3D
 var how := "" # hold, stab or slip; empty when your hands are free
+var end := "mouth" # or belly
 var t := 0.0 # seconds since that began
 var opens := 0.8
 var early := false # you missed because you pressed too soon
-var entry := Vector3.UP
+var let_be := 0.0 # seconds since you last pressed F
 var hangs := 0.0 # it's never held quite the same way
 var arm := Arena.Player.Spring.new(150, 13) # your left arm, which it throws about
 var head := Arena.Player.Spring.new(130, 11) # and its head
@@ -58,7 +68,8 @@ func take(leech: Node3D) -> void:
 	how = "hold"
 	t = 0.0
 	opens = randf_range(OPENS[0], OPENS[1])
-	entry = ENTRIES.pick_random().normalized()
+	end = ["mouth", "belly"].pick_random()
+	let_be = 0.0
 	hangs = randf_range(-0.25, 0.25)
 	arm.at = Vector3(0, 0, 0.2) # it comes away from your face
 	arm.speed = Vector3(-0.3, 0, -1.6)
@@ -79,10 +90,13 @@ func ready() -> bool:
 	return how == "hold" and t >= opens and t <= opens + LASTS
 
 func press() -> void:
+	var mashing := let_be < STILL
+	let_be = 0.0
 	if how != "hold" or t < DEAF:
 		return
 	if not ready():
-		miss(true)
+		if not mashing:
+			miss(true)
 		return
 	how = "stab"
 	t = 0.0
@@ -112,8 +126,9 @@ func step(delta: float) -> void:
 	if how == "":
 		return
 	t += delta
+	let_be += delta
 	var gone: bool = not is_instance_valid(it) or not it.in_hand
-	if how != "slip" and (arena.over or me.fall.helpless() or gone and (how == "hold" or t < DROPS)): # something else got it, or you
+	if how != "slip" and (arena.over or me.fall.helpless() or gone and (how == "hold" or t < ENDS[end].drops)): # something else got it, or you
 		if not gone:
 			if it.health > 0:
 				it.slip()
@@ -125,7 +140,7 @@ func step(delta: float) -> void:
 		t = 0.0
 	match how:
 		"hold": hold(delta)
-		"stab": stab(delta)
+		"stab": call(end, delta)
 		"slip":
 			var out := early and t < 0.16 # you stab the air
 			move(Vector3(-0.02, -0.06, -0.62) if out else BELT, Vector3(-0.6, 0.3, -0.7) if out else Vector3(0, 0.6, -0.8), delta, 26 if out else 9)
@@ -155,101 +170,196 @@ func hold(delta: float) -> void:
 	if up > 0 and "rears" not in happened:
 		happened.rears = true
 		arena.play("shriek", null, 1.5, -4)
-	carry(delta, Vector3(up * 0.75, 0, hangs) + Vector3(sin(t * 17), sin(t * 13 + 1), sin(t * 11)) * 0.12 * (1 - up), lerpf(1.0, 0.04, up), 0.0)
+	carry(delta, REARS * up + Vector3(0, 0, hangs * (1 - up)) + Vector3(sin(t * 17), sin(t * 13 + 1), sin(t * 11)) * 0.12 * (1 - up), lerpf(1.0, 0.04, up), 0.0)
 	it.gape(lerpf(0.08, 0.24, up), lerpf(bites, 0.3, up), t)
 	var steady := Vector3(sin(t * 5.1), sin(t * 6.7 + 1), 0) * 0.006
 	if t < 0.19:
 		move(BELT, Vector3(0, 0.6, -0.8), delta, 16)
-	else: # drawn back, waiting for it
-		move(READY + steady - way * 0.05 * up, (throat() - at).normalized(), delta, 13)
+	else: # and up with it, waiting for it
+		move(READY.lerp(RAISED, up) + steady, (jaws() - at).normalized(), delta, 13)
 	if t > opens + LASTS + 0.05:
 		miss(false)
 
-func stab(delta: float) -> void:
-	var dead := t >= DIES
-	if once(IN):
-		var from: Vector3 = me.camera.global_transform * throat()
-		var out: Vector3 = me.camera.global_basis * (Vector3(0.3, 0.2, 0.1) - entry * 0.7).normalized()
-		it.stabbed(THROAT + neck())
-		spurt(from, out, 46)
-		it.gush(16, Arena.BLOOD, 0.011)
+# Down its throat, and twist.
+func mouth(delta: float) -> void:
+	var e: Dictionary = ENDS.mouth
+	var dead: bool = t >= e.hangs
+	if once(e.ins[0]):
+		var from: Vector3 = me.camera.global_transform * jaws()
+		spurt(from, me.camera.global_basis * Vector3(0.4, 0.8, 0.5).normalized(), 50)
+		spurt(from + me.camera.global_basis * way * 0.3, me.camera.global_basis * way, 22) # and out the other side
+		it.gush(18, Arena.BLOOD, 0.011)
 		it.stain(4)
 		bloody()
-		arm.speed += entry * 2.4
-		head.speed += Vector3(9, randf_range(-4, 4), randf_range(-3, 3))
-		me.neck.speed += Vector3(1.8, 1.2, -1.4)
-		me.body.speed += Vector3(-0.35, 0.3, -1.1)
-		me.shake = maxf(me.shake, 0.65)
+		arm.speed += way * 2.2
+		head.speed += Vector3(-7, randf_range(-3, 3), randf_range(-3, 3))
+		me.neck.speed += Vector3(-1.9, 0.6, 0.9)
+		me.body.speed += Vector3(0.1, -0.7, -0.9)
+		me.shake = maxf(me.shake, 0.7)
 		arena.play("slice", null, 0.72, 3)
 		arena.play("gore", null, 0.9, 5)
-	if once(TWIST):
-		arena.play("grind", null, 1.25, 7)
-		arena.play("shriek", null, 1.75, 5)
-		me.neck.speed += Vector3(0.6, -1.0, -2.0)
-	for k in 3: # flesh comes off as it turns
-		if once(TWIST + 0.05 + k * 0.08):
-			it.tear_open(1.1 + k * 0.3)
-			spurt(me.camera.global_transform * throat(), me.camera.global_basis * Vector3(randf_range(-0.6, 0.8), 0.3, 0.3), 18)
-			spurt(me.camera.global_transform * throat(), me.camera.global_basis * Vector3(randf_range(-0.5, 0.5), 0.5, 0.2), 7, Color("7c1c26"), 0.03)
+	for k in TWISTS.size():
+		if once(TWISTS[k]):
+			arena.play("grind", null, 1.3 - k * 0.12, 7)
+			arena.play("shriek", null, 1.8 - k * 0.2, 5 - k * 2)
+			me.neck.speed += Vector3(randf_range(-0.5, 0.6), -0.9, -1.8 + k * 0.4)
+			me.shake = maxf(me.shake, 0.55)
+			arm.speed += Vector3(randf_range(-1.8, 1.8), randf_range(-0.6, 1.2), randf_range(-0.6, 0.8))
+			head.speed += Vector3(randf_range(-6, 6), randf_range(-8, 8), -9)
+		if once(TWISTS[k] + 0.07): # flesh comes off as it turns
+			var from: Vector3 = me.camera.global_transform * jaws()
+			spurt(from, me.camera.global_basis * Vector3(randf_range(-0.6, 0.8), 0.7, 0.4), 22)
+			spurt(from, me.camera.global_basis * Vector3(randf_range(-0.7, 0.3), 0.8, 0.3), 9, Color("7c1c26"), 0.026)
 			it.stain(2)
-			arm.speed += Vector3(randf_range(-1.6, 1.6), randf_range(-0.8, 1.0), randf_range(-0.6, 0.6))
-			me.shake = maxf(me.shake, 0.4)
-	if once(DIES):
-		arena.play("plop", null, 0.7, 12)
-		it.finish()
-	if once(OUT):
-		arena.play("rip", null, 1.3)
-		spurt(me.camera.global_transform * throat(), me.camera.global_basis * -entry, 26)
-		arm.speed += -entry * 1.3
-	if once(DROPS):
-		arena.play("squirm", null, 0.7)
-		var flung := randf() < 0.5
-		it.drop_dead(me.velocity + me.camera.global_basis * (Vector3(-3.4, 1.4, -1.8) if flung else Vector3(-0.2, 0, -0.5)))
-		it = null
-		if flung:
-			arm.speed += Vector3(-3, 1, -1)
-	if t < DROPS:
-		var stiff := smoothstep(IN - 0.02, IN + 0.02, t) * (1 - smoothstep(IN + 0.1, IN + 0.2, t))
-		var wild := 0.0 if dead or t < IN else 2.4 if t < TWIST else 3.0
-		if wild > 0 and stiff <= 0: # it whips about, and your arm with it
-			arm.speed += Vector3(sin(t * 31) * 1.3, sin(t * 23 + 2) * 0.7, sin(t * 27 + 4) * 0.7) * delta * 34
-			head.speed += Vector3(sin(t * 29 + 1), sin(t * 37), sin(t * 25 + 3)) * delta * 190
-			me.neck.speed += Vector3(sin(t * 23), sin(t * 31), sin(t * 27)) * delta * 7
-		carry(delta, Vector3(-0.55, 0.2, signf(hangs) * 0.75) if dead else Vector3(0.35, 0, hangs), wild, stiff)
+	dies(e)
+	if once(e.out):
+		arena.play("rip", null, 0.9)
+	if t < e.drops:
+		var stiff := smoothstep(e.ins[0] - 0.02, e.ins[0] + 0.02, t) * (1 - smoothstep(TWISTS[0] - 0.08, TWISTS[0], t))
+		var hurts := 0.0
+		for when: float in TWISTS:
+			if t >= when:
+				hurts = 3.6 * exp((when - t) * 3.5)
+		var wild := 0.0 if dead or t < e.ins[0] else maxf(hurts, 0.5)
+		if wild > 0.5: # it whips about, and your arm with it
+			arm.speed += Vector3(sin(t * 31) * 1.3, sin(t * 23 + 2) * 0.7, sin(t * 27 + 4) * 0.7) * delta * 11 * wild
+			head.speed += Vector3(sin(t * 29 + 1), sin(t * 37), sin(t * 25 + 3)) * delta * 45 * wild
+		carry(delta, REARS * (1 - smoothstep(e.out, e.out + 0.25, t)) + Vector3(-0.5, 0.1, signf(hangs) * 0.7) * smoothstep(e.out + 0.05, e.out + 0.35, t), wild, stiff)
+		if not dead: # it bites on steel
+			it.gape(0.24, 0.3 if t < e.ins[0] else 0.12 + 0.12 * absf(sin(t * 23)), t * (0.4 if stiff > 0 else 1.5))
+			if t > TWISTS[0]: # the light in them goes
+				it.blink(fmod(t * 14, 1) > remap(t, TWISTS[0], e.hangs, 0.1, 0.95))
+		elif t > e.out:
+			it.slacken(delta)
+	else:
+		let_go(delta)
+	turned = 0.0
+	for when: float in TWISTS:
+		turned += 0.75 * smoothstep(when, when + 0.1, t)
+	var into: Vector3 = -it.facing() if it else way
+	var inside: Vector3 = jaws() - into * 0.16 if it else at
+	if t < e.ins[0] * 0.45: # a little further back first
+		move(jaws() - into * 0.5, into, delta, 30)
+	elif t < e.ins[0]:
+		at = at.lerp(inside, inverse_lerp(e.ins[0] * 0.45, e.ins[0] + delta, t))
+		way = way.slerp(into, 0.6).normalized()
+	elif t < e.out:
+		at = inside + into * 0.014 * sin(t * 26) * float(not dead)
+		way = into
+	else:
+		after(e, delta, into)
+	show_knife()
+	if t > e.over:
+		finish()
+
+# Laid across your hand, and stabbed in the belly again and again.
+func belly(delta: float) -> void:
+	var e: Dictionary = ENDS.belly
+	var dead: bool = t >= e.hangs
+	var hurts := 0.0 # how much it's in pain right now
+	var next: int = e.ins.size() - 1 # the stab that's coming, or the last one
+	for k: int in e.ins.size():
+		var when: float = e.ins[k]
+		if t < when:
+			next = mini(next, k)
+			continue
+		hurts = maxf(hurts, FEELS[k] * exp((when - t) * 7))
+		if once(when):
+			var on: Vector3 = cut(k)
+			it.stabbed(CUTS[k][0], on, 1.0 + 0.2 * float(k == 4))
+			var from: Vector3 = me.camera.global_transform * on
+			spurt(from, me.camera.global_basis * Vector3(randf_range(-0.5, 0.6), 0.8, 0.45), 34 - k * 3)
+			spurt(from, me.camera.global_basis * Vector3(randf_range(-0.6, 0.6), 0.9, 0.2), 6, Color("7c1c26"), 0.024)
+			it.gush(6, Arena.BLOOD, 0.01)
+			it.stain(1 + k % 2)
+			bloody()
+			it.jerk(FEELS[k])
+			arm.speed += Vector3(randf_range(-0.4, 0.4), -1.5, -0.7)
+			me.neck.speed += Vector3(-1.3, randf_range(-0.4, 0.4), randf_range(-0.7, 0.7))
+			me.body.speed += Vector3(0, -0.3, -0.25)
+			me.shake = maxf(me.shake, 0.5)
+			arena.play("slice", null, randf_range(0.8, 1.0), 2)
+			arena.play("gore", null, randf_range(1.0, 1.25), 2)
+			if k < 4:
+				arena.play("shriek", null, 1.7 + k * 0.1, 3 - k * 4)
+	dies(e)
+	if t < e.drops:
+		arm.step(Vector3.ZERO, delta)
+		arm.at = arm.at.limit_length(0.12)
+		var laid := smoothstep(0, 0.26, t)
+		var here := NECK.lerp(LAP, laid) + arm.at
+		me.grabbing[1].position = me.grabbing[1].position.lerp(here + Vector3(0.0, -0.075, -0.035) * laid, 1 - exp(-delta * 30))
+		me.grabbing[1].rotation = Vector3(0.45, -0.15, -0.55).lerp(Vector3(0.9, -0.5, -1.2), laid)
+		it.cradle(here, laid, 0.0 if dead else maxf(hurts, 0.12), dead, delta)
 		if not dead:
-			it.gape(0.24 if t < IN else 0.18, 0.3 if stiff > 0 or t < IN else absf(sin(t * 19)), t * (0.3 if stiff > 0 else 1.4))
-			if t > TWIST: # the light in them goes
-				it.blink(fmod(t * 14, 1) > remap(t, TWIST, DIES, 0.1, 0.95))
+			it.gape(0.1, clampf(1 - hurts, 0, 1), t * (0.5 + hurts))
+			if t > e.ins[2]:
+				it.blink(fmod(t * 14, 1) > remap(t, e.ins[2], e.hangs, 0.1, 0.95))
 		else:
 			it.slacken(delta)
 	else:
 		let_go(delta)
-	# The knife
-	turned = smoothstep(TWIST, TWIST + 0.12, t) * 0.8 + smoothstep(TWIST + 0.16, TWIST + 0.3, t) * 0.75
-	var inside := throat() - entry * (0.075 + LONG * 0.3)
-	if t < IN * 0.4:
-		move(READY - entry * 0.07, entry, delta, 30)
-	elif t < IN:
-		at = at.lerp(inside, inverse_lerp(IN * 0.4, IN + delta, t))
-		way = way.slerp(entry, 0.5).normalized()
-	elif t < OUT:
-		at = inside + entry * 0.012 * sin(t * 26) * float(not dead)
-		way = entry
-	elif t < OUT + 0.1:
-		move(inside - entry * 0.32, entry, delta, 26)
-	elif t < DROPS: # you look at it for a moment
-		turned = 1.55
-		move(Vector3(0.12, -0.17, -0.4), Vector3(-0.3, 0.93, -0.2), delta, 11)
+	turned = 0.0
+	var into := DOWN.normalized()
+	var on := cut(next)
+	var in_there := on - into * (0.075 + LONG * 0.36)
+	if t < e.out:
+		var when: float = e.ins[next]
+		var back := in_there - into * (0.17 if t < when else 0.0) + Vector3(0.03, 0.02, 0.05)
+		way = way.slerp(into, 1 - exp(-delta * 30)).normalized()
+		if t < when and when - t < 0.055: # in it goes
+			at = at.lerp(in_there, 1 - (when - t) / 0.055 * 0.6)
+		elif t >= when:
+			at = in_there
+		elif next > 0 and t - e.ins[next - 1] < 0.035: # stuck in the last one for a moment
+			at = cut(next - 1) - into * (0.075 + LONG * 0.36)
+		else:
+			at = at.lerp(back, 1 - exp(-delta * 38))
+	else:
+		after(e, delta, into)
+	show_knife()
+	if t > e.over:
+		finish()
+
+# It's dead, all at once.
+func dies(e: Dictionary) -> void:
+	if once(e.hangs):
+		arena.play("plop", null, 0.7, 12)
+		it.finish()
+	if once(e.drops - 0.16): # back, and then away with it
+		arm.speed += Vector3(-0.5, -0.4, 1.7)
+		me.neck.speed += Vector3(0.3, -0.5, 0.3)
+	if once(e.drops):
+		arena.play("swing", null, 0.8, -2)
+		arena.play("squirm", null, 0.7)
+		me.neck.speed += Vector3(-0.7, 0.6, -0.4)
+		it.drop_dead(me.velocity + me.basis * Vector3(randf_range(-0.5, 0.5), 1.5, -2.8))
+		it = null
+		arm.speed += Vector3(0.5, 1, -3)
+
+# The knife comes out, you look at it for a moment, and put it away.
+func after(e: Dictionary, delta: float, into: Vector3) -> void:
+	if t < e.out + 0.16:
+		move(at - into * 0.07, into, delta, 18)
+	elif t < e.drops:
+		move(Vector3(0.14, -0.16, -0.4), Vector3(-0.3, 0.93, -0.2), delta, 11)
 	else:
 		move(BELT, Vector3(0.1, 0.8, -0.6), delta, 10)
-	show_knife()
-	if t > OVER:
-		finish()
+
+# Where the blade goes in, as your eyes see it: its mouth, or the next place on its belly.
+func jaws() -> Vector3:
+	return it.links[0].position + it.facing() * 0.09
+
+func cut(k: int) -> Vector3:
+	if not is_instance_valid(it):
+		return LAP
+	var link: Node3D = it.links[CUTS[k][0]]
+	return link.transform * Vector3(CUTS[k][1], -it.LINKS[CUTS[k][0]] * 0.4, 0)
 
 # Holds it there. to: how its head is turned. wild: how hard it fights, 0 when it's dead. stiff: straight as a rod.
 func carry(delta: float, to: Vector3, wild: float, stiff: float) -> void:
 	var dead: bool = it.health <= 0
-	arm.step(Vector3.ZERO if not dead else Vector3(0, -0.12, 0) if t < DIES + 0.13 else Vector3(-0.02, 0.12, 0.02), delta, 0.6 if dead else 1.0) # all its weight at once, and then you hold it up
+	arm.step(Vector3.ZERO if not dead else Vector3(0, -0.12, 0) if t < ENDS[end].hangs + 0.13 else Vector3(-0.02, 0.12, 0.02), delta, 0.6 if dead else 1.0) # all its weight at once, and then you hold it up
 	arm.at = arm.at.limit_length(0.16)
 	head.step(to, delta, 0.35 if dead else 1.0)
 	me.grabbing[1].position = me.grabbing[1].position.lerp(neck() + Vector3(-0.13, -0.02, 0.035), 1 - exp(-delta * 30))
@@ -258,9 +368,6 @@ func carry(delta: float, to: Vector3, wild: float, stiff: float) -> void:
 
 func neck() -> Vector3:
 	return NECK + arm.at
-
-func throat() -> Vector3:
-	return neck() + THROAT
 
 func move(to: Vector3, points: Vector3, delta: float, fast: float) -> void:
 	at = at.lerp(to, 1 - exp(-delta * fast))

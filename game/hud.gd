@@ -695,9 +695,11 @@ func paint_stab() -> void:
 	var at := Vector2(ink.size.x / 2, ink.size.y * 0.91) + (Vector2(randf_range(-3, 3), randf_range(-3, 3)) if now else Vector2.ZERO)
 	strip(Rect2(at.x - 130, at.y - 40, 260, 72))
 	key(at + Vector2(-108, -26 + (5 if now else 0)), "F", 38)
+	var s = arena.player.stab
 	if not now:
 		ink.draw_rect(Rect2(at.x - 114, at.y - 32, 56, 56), Color(0, 0, 0, 0.62))
-	text(at + Vector2(-42, 8), "STAB IT" if now else "WAIT", 38, Color("ff5a3a") if now else DIM_BONE, -1, heavy, 0)
+		ink.draw_arc(at + Vector2(-86, -4), lerpf(96, 34, clampf(s.t / s.opens, 0, 1)), 0, TAU, 40, Color(BONE, 0.7), 4) # closes in on the key
+	text(at + Vector2(-42, 8), "TAP" if now else "WAIT", 38, Color("ff5a3a") if now else DIM_BONE, -1, heavy, 0)
 
 # Which key to smash, and how far along you are.
 func paint_leech() -> void:
