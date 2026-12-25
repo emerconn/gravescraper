@@ -28,6 +28,7 @@ const RANGE := {kneel = 7.0, knuckle = 7.5, shoulder = 6.0, topple = 8.0, teeter
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	squelch = -1.0, rasp = 0.5, lunge = 2.5,
 	kneel = 5.0, knuckle = 3.0, shoulder = 2.0, ram = 6.0, topple = 5.5, teeter = 3.0, splinter = 4.0, wreck = 6.0,
 	ringing = -16.5,
 	backfall = 6.0, palm = 0.0, effort = -3.5, debris = 0.5, spall = 4.0, knee = 4.5,
@@ -54,6 +55,7 @@ const LEVELS := {
 const EASE := 0.25 # the last share of every layer slides to silence; stopping short clicks
 const VOICES := 18 # sounds at once; beyond that the small ones make way
 const SMALL := ["embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
+const APPROACH := ["shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {knuckle = 3, shoulder = 2, topple = 2, splinter = 2,
 	ignite = 3, burning = 2, embers = 2, wall_crash = 2,
 	pressure = 3, awaken = 3, hammer = 3, gears = 1,
@@ -231,6 +233,18 @@ static func recipes() -> Dictionary:
 					r[n][-1].body = {drive = 2.4,
 						n = [[0, 0.18, 1.16, 1250, 330, 75, 0.001, 24], [0.067, 0.16, 0.85, 820, 220, 80, 0.003, 22]],
 						t = [[0, 0.33, 1.42, 141, 48, 0.003, 13]]}
+				elif n == "squelch":
+					r[n][-1].body = {drive = 1.6, under = 0.91,
+						t = [[0, 0.15, 0.8, 184, 62, 0.004, 24]],
+						n = [[0, 0.16, 0.98, 1170, 340, 100, 0.006, 21], [0.054, 0.17, 0.64, 3700, 610, 310, 0.015, 15]]}
+				elif n == "rasp":
+					r[n][-1].voicing = 0.46
+					r[n][-1].bass = 0.18
+				elif n == "lunge":
+					r[n][-1].voicing = 0.67
+					r[n][-1].body = {drive = 1.8, under = 0.91,
+						n = [[0, 0.032, 1, 4500, 1300, 510, 0.0006, 85], [0.066, 0.043, 0.84, 3500, 900, 450, 0.001, 73]],
+						v = [[0.04, 0.39, 0.77, 81, 142, 0.65, 0.25, 0.92]]}
 				elif n == "teeter":
 					r[n][-1].body = {drive = 1.86, under = 1.13,
 						v = [[0.21, 0.89, 0.95, 63, 129, 0.61, 0.05, 0.8], [0.94, 0.47, 0.81, 121, 55, 0.76, 0.82, 0.27]]}
@@ -456,6 +470,12 @@ static func setup_buses() -> void:
 	skyline.tap2_level_db = -23
 	skyline.tap2_pan = 0.6
 	AudioServer.add_bus_effect(2, skyline)
+	AudioServer.add_bus()
+	AudioServer.set_bus_name(3, "Behind")
+	AudioServer.set_bus_send(3, "World")
+	var rear := AudioEffectLowPassFilter.new()
+	rear.cutoff_hz = 2600
+	AudioServer.add_bus_effect(3, rear)
 	var limit := AudioEffectHardLimiter.new()
 	limit.ceiling_db = -0.5
 	limit.release = 0.04 # let go quickly, or one bang muffles what follows

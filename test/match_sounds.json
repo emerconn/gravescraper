@@ -1,4 +1,7 @@
 {
+	"squelch": [["different-steps-on-wood-stone-leaves-gravel-and-mud/mud02", 0, 0.24], ["8-wet-squish-slurp-impacts/impactsplat03", 0, 0.24]],
+	"rasp": [["monster-or-beast-sounds/Beast Growl.", 0, 0.75, true], ["monster-or-beast-sounds/Beast Growl 1.", 0, 0.87, true], ["monster-or-beast-sounds/Demon Growl.", 0, 0.78, true]],
+	"lunge": [["monster-snarls/monster-snarl-5", 0, 0.63, true], ["zombies-sound-pack/zombie-13.", 0, 0.48, true], ["16-monster-growls/monster.11.", 0, 0.63, true]],
 	"kneel": [["freesound/504617.", 0.31, 0.42]],
 	"knuckle": [["12-wet-towel-hittingfallingpunching-floor-sounds/wet_towel_on_floor-01", 0, 0.15], ["12-wet-towel-hittingfallingpunching-floor-sounds/wet_towel_on_floor-09", 0, 0.16]],
 	"shoulder": [["37-hitspunches/hit09.", 0, 0.18]],

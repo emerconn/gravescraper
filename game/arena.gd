@@ -114,6 +114,8 @@ var city := City.new()
 var moon_way := Vector3.UP # towards it
 var rain := AudioStreamPlayer.new()
 var heard := {} # sound: when it last started
+var breath := 0.0
+var pursuer: Enemy
 var beat := 0.0 # until the next heartbeat
 var far_time := 15.0 # until the next sound from the city
 var wave := 0
@@ -1567,36 +1569,65 @@ func blast(at: Vector3, reach: float, damage: int, loud := true) -> void:
 
 # --- Effects ---
 
+func out_of_view(at: Vector3) -> bool:
+	return player.position.distance_squared_to(at) < 49 and not player.camera.is_position_in_frustum(at + Vector3.UP * 1.2)
+
+func hear_breath(e: Enemy, distance: float) -> void:
+	if breath > 0 or not out_of_view(e.position):
+		return
+	if not is_instance_valid(pursuer) or distance < player.position.distance_to(pursuer.position):
+		pursuer = e
+
 func play(sound: String, at = null, pitch := 1.0, louder := 0.0) -> Node:
 	if sound not in Sfx.all: # still being made
 		return null
 	var now := Time.get_ticks_msec()
-	if now - heard.get(sound, -99) < 30: # the same thing twice at once is only a smear
-		return null
-	heard[sound] = now
 	var playing := "playing_" + sound
-	# Old ones make way for new ones. Piled up, they'd push each other over the limit and all turn to mud.
+	var rear := false
+	var approach := at != null and sound in Sfx.APPROACH
+	var urgent := approach and out_of_view(at)
+	if urgent:
+		var local: Vector3 = player.basis.inverse() * (at - player.position)
+		rear = local.z > absf(local.x) * 0.5
+		playing += "_back" if rear else "_left" if local.x < 0 else "_right"
+		louder += 4.5 * (1 - smoothstep(1.5, 7.0, local.length()))
+	elif now - heard.get(sound, -99) < 30:
+		return null
+	elif approach and now - heard.get("rasp", -2000) < 1500:
+		louder -= 2
+	elif sound.begins_with("gun_"):
+		var since: int = now - heard.get("lunge", -1000)
+		louder -= 4 * (1 - smoothstep(420, 760, since))
 	var others := get_tree().get_nodes_in_group(playing)
-	if others.size() >= Sfx.MOST.get(sound, 2 if sound.begins_with("gun_") else 99):
+	var small_sound := not urgent and sound in Sfx.SMALL
+	# Keep the closest warning on each side, even if a crowd steps on the same frame.
+	if urgent and others:
+		if others[0].position.distance_squared_to(player.position) <= player.position.distance_squared_to(at):
+			return null
+		hush(others[0])
+	elif others.size() >= Sfx.MOST.get(sound, 2 if sound.begins_with("gun_") else 99):
 		hush(others[0])
 	elif get_tree().get_node_count_in_group("playing") >= Sfx.VOICES:
 		var small := get_tree().get_nodes_in_group("playing_small")
 		if small:
 			hush(small[0])
-		elif sound in Sfx.SMALL:
+		elif small_sound:
 			return null
+	heard[sound] = now
 	var out: Node = AudioStreamPlayer.new() if at == null else AudioStreamPlayer3D.new()
 	out.stream = Sfx.pick(sound)
 	out.pitch_scale = pitch * randf_range(0.95, 1.05)
 	out.volume_db = Sfx.LEVELS.get(sound, 0.0) + louder
-	out.bus = Sfx.bus(sound)
+	out.bus = "Behind" if rear else Sfx.bus(sound)
 	out.add_to_group(playing)
 	out.add_to_group("playing")
-	if sound in Sfx.SMALL:
+	if small_sound:
 		out.add_to_group("playing_small")
 	game.add_child(out)
 	if at != null:
 		out.position = at
+		if approach:
+			out.panning_strength = 1.7
 		out.unit_size = Sfx.RANGE.get(sound, 3.5)
 		out.max_db = out.volume_db
 		out.attenuation_filter_cutoff_hz = 9500 # keep nearby threats crisp
@@ -1615,6 +1646,11 @@ func hush(playing) -> void:
 
 # Wind, the city, and what being nearly dead sounds like.
 func listen(delta: float) -> void:
+	breath -= delta
+	if is_instance_valid(pursuer):
+		play("rasp", pursuer.position + Vector3.UP, pursuer.throat)
+		breath = 0.66 + 0.16 * player.position.distance_to(pursuer.position)
+		pursuer = null
 	if not ambience.playing and "wind" in Sfx.all:
 		ambience.stream = Sfx.all.wind[0]
 		ambience.volume_db = Sfx.LEVELS.wind

@@ -202,6 +202,7 @@ var body := Node3D.new() # sways and falls over; the collision shape doesn't
 var route: Array[Vector2i] = []
 var think := randf() * 0.2
 var attack := 1.0
+var warned := 0.0
 var strafe: float = [-1.0, 1.0].pick_random()
 var sees := false
 var screamed := false
@@ -407,7 +408,7 @@ func foot_down(n: int) -> void:
 	trunk.speed.x -= 0.35 + flow.length() * 0.22
 	if n > 1 or rising > 0:
 		return
-	arena.play("shuffle", spots[n], 0.8 if n == lame else 1.0)
+	arena.play("squelch" if arena.out_of_view(position) else "shuffle", spots[n], 0.8 if n == lame else 1.0)
 	if jerky and randf() < 0.05 or randf() < 0.012:
 		stumble_on()
 
@@ -421,7 +422,7 @@ func shamble(moved: float) -> void:
 	waited += delta
 	var ahead := maxf(moved * TAU / (1.75 * size if crawling else two_steps()), absf(turning) * 0.035)
 	if (not close or crawling) and far < 14 and rising <= 0 and sin(stride) * sin(stride + ahead) < 0:
-		arena.play("shuffle", position)
+		arena.play("squelch" if arena.out_of_view(position) else "shuffle", position)
 	stride += ahead
 	flinch = move_toward(flinch, 0, 0.07)
 	jolt = jolt.lerp(Vector3.ZERO, 0.1)
@@ -912,14 +913,27 @@ func _physics_process(delta: float) -> void:
 	if arena.over:
 		return
 	attack -= delta
+	warned -= delta
 	if holding:
 		if attack <= 0:
 			begin_cast()
-	elif business == null and fights() and sees and dist < reach_out() and absf(to.y) < 2 and attack <= 0:
-		attack = 1.4 if not slams else 1.6 if rage > 0 else 2.2
-		strike = 0.0
-		blow = 2 if boss else randi() % 3
-		arena.play("snarl", position, throat)
+	elif business == null and fights() and sees and absf(to.y) < 2:
+		var reach := reach_out()
+		# Start the cry on the last stride. The swing and the hit stay in time with the animation.
+		var lead := maxf(0.7 - wind_up, 0)
+		if warned <= 0 and attack <= lead:
+			var closing: float = (velocity - arena.player.velocity).dot(flat.normalized())
+			if dist < reach + lead * maxf(closing, 0) and arena.out_of_view(position):
+				arena.play("lunge", position + Vector3.UP, throat)
+				warned = 0.78
+		if warned <= 0 and strike > wind_up + 0.2:
+			arena.hear_breath(self, dist)
+		if dist < reach and attack <= 0:
+			attack = 1.4 if not slams else 1.6 if rage > 0 else 2.2
+			strike = 0.0
+			blow = 2 if boss else randi() % 3
+			if warned <= 0:
+				arena.play("snarl", position, throat)
 	if strike < wind_up + STRIKE:
 		var landing := strike < wind_up + 0.06
 		strike += delta

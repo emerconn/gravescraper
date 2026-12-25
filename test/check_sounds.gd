@@ -133,6 +133,38 @@ func encounter(a, which: String) -> bool:
 	p.rotation.y = 0
 	await create_timer(0.2).timeout
 	match which:
+		"behind", "surrounded":
+			p.position = a.cell_center(9, 14)
+			p.rotation.y = PI
+			if which == "surrounded":
+				p.guns.assign([a.Guns.make("minigun")])
+				p.equip(0)
+				Input.action_press("shoot")
+			var walker = put.call("walker", 0, 5)
+			walker.speed = 1.55
+			walker.attack = 0
+			if which == "surrounded":
+				for i in 9:
+					var other = put.call("walker", (1 if i % 2 else -1) * (2 + i % 3), 1 + i / 3)
+					other.speed = 1.5
+					other.attack = 0
+			var warned := -1.0
+			var lead := -1.0
+			var reduction := 0.0
+			for frame in 255:
+				await physics_frame
+				if warned < 0 and "lunge" in a.heard:
+					warned = frame
+				if lead < 0 and warned >= 0 and walker.strike >= walker.wind_up + 0.06 and walker.strike < 1:
+					lead = (frame - warned) / 60.0
+				var peak := maxf(AudioServer.get_bus_peak_volume_left_db(1, 0), AudioServer.get_bus_peak_volume_right_db(1, 0))
+				reduction += maxf(peak + 0.5, 0) / 255
+			Input.action_release("shoot")
+			print("SOUND %s, estimated reduction %.2f dB, first warning %.2f s" % [which, reduction, warned / 60])
+			assert("squelch" in a.heard and "rasp" in a.heard and warned >= 0)
+			if which == "behind":
+				print("SOUND warning %.2f s before hit" % lead)
+				assert(lead > 0.55 and lead < 1.1)
 		"sprint":
 			p.god = false
 			p.stamina = 0.45

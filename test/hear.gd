@@ -9,7 +9,7 @@ func _initialize() -> void:
 	a.tower_seed = 1
 	root.add_child(a)
 	a.timer = 1e9
-	while sfx.all.size() < sfx.recipes().size():
+	while not sfx.all or sfx.pending:
 		await create_timer(0.05).timeout
 	a.alive = 1000
 	a.far_time = 1e9
@@ -26,7 +26,12 @@ func _initialize() -> void:
 			a.ambience.volume_db = sfx.LEVELS.wind
 			a.ambience.play()
 		else:
-			a.play(w[0], a.player.position + Vector3(away * 0.3, 1, -away) if away else null, float(w[2]), float(w[3]))
+			var offset := Vector3(away * 0.3, 1, -away)
+			if w.size() > 4: # same take and pitch at all four bearings
+				seed(1)
+				sfx.last.erase(w[0])
+				offset = a.player.basis * Vector3(0, 1, -away).rotated(Vector3.UP, deg_to_rad(float(w[4])))
+			a.play(w[0], a.player.position + offset if away else null, float(w[2]), float(w[3]))
 		await create_timer(1.1).timeout
 		tape.set_recording_active(false)
 		tape.get_recording().save_to_wav("res://reference/.heard/hear_%s.wav" % what.replace("/", "_"))

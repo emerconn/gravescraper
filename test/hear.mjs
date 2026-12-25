@@ -9,6 +9,7 @@ writeFileSync(join(root, 'reference/.gdignore'), '');
 const PISTOL = 'gun_pistol/0/1/0', RIFLE = 'gun_rifle/0/1/0', SHOTGUN = 'gun_sawed_off/0/1/0', PAIR = 'gun_pistol/0/0.93/-1.5', SCYTHE = 'gun_scythe/0/1/0', STEP = 'step/0/1/0', WIND = 'wind/0/1/0', HIT = 'hit/0/1/0';
 // sound: [metres away, what covers it, how many ms after that it starts]
 const USUAL = {
+	squelch: [4, WIND, 0], rasp: [4, STEP, 0], lunge: [2, PISTOL, 0],
 	kneel: [7, STEP, 0], knuckle: [7, 'stomp/7/1/0', 95], shoulder: [7, 'stomp/7/1/0', 120], ram: [1, PISTOL, 30], topple: [6, PISTOL, 110], teeter: [9, WIND, 0], splinter: [7, 'stomp/7/1/0', 0], wreck: [6, 'stomp/6/1/0', 0],
 	ringing: [0, 'nuke/0/1/0', 500],
 	backfall: [0, 'nuke/0/1/0', 460], palm: [1, 'firefront/2/1/0', 20], effort: [0, WIND, 0], debris: [0, 'nuke/0/1/0', 0], spall: [2, 'nuke/0/1/0', 30], knee: [0, 'nuke/0/1/0', 340],
@@ -38,19 +39,21 @@ const asked = process.argv.slice(2);
 const names = asked.length ? asked : Object.keys(USUAL);
 const key = n => `${n}/${USUAL[n][0]}/1/0`;
 const todo = [...new Set([PISTOL, ...names.flatMap(n => [key(n), USUAL[n][1]])])].filter(Boolean), JOBS = Math.min(6, todo.length);
+const bearings = names.includes('lunge') ? {front: 0, left: 90, right: -90, back: 180} : {};
+const from = degrees => `snarl/3/1/0/${degrees}`;
 await Promise.all(Array.from({length: JOBS}, (_, j) => new Promise(done => {
-	const p = spawn('docker', ['run', '--rm', '-v', `${root}:/game`, 'godot-arm', '--script', 'test/hear.gd', '--', ...todo.filter((_, i) => i % JOBS === j)]);
+	const takes = todo.filter((_, i) => i % JOBS === j);
+	if (!j) takes.push(...Object.values(bearings).map(from));
+	const p = spawn('docker', ['run', '--rm', '-v', `${root}:/game`, 'godot-arm', '--script', 'test/hear.gd', '--', ...takes]);
 	let said = '';
 	p.stdout.on('data', d => said += d); p.stderr.on('data', d => said += d);
-	p.on('close', () => { if (/SCRIPT ERROR/.test(said)) console.log(said); done(); });
+	p.on('close', code => { if (code || /SCRIPT ERROR/.test(said)) throw Error(said); done(); });
 })));
 
 const ear = f => 1.26 * 12194 ** 2 * f ** 4 / ((f * f + 20.6 ** 2) * Math.sqrt((f * f + 107.7 ** 2) * (f * f + 737.9 ** 2)) * (f * f + 12194 ** 2)) / Math.sqrt(1 + (220 / f) ** 6);
 const N = 512, B = 18, bandOf = f => Math.floor(B * Math.log(f / 90) / Math.log(12000 / 90));
 const seen = {};
-// Loudness in each pitch range for every 6 ms or so, from where the sound starts.
-function bands(what) {
-	if (seen[what]) return seen[what];
+function recording(what) {
 	const b = readFileSync(join(dir, `hear_${what.replaceAll('/', '_')}.wav`));
 	let p = 12, rate, ch, d;
 	while (p < b.length) {
@@ -59,6 +62,12 @@ function bands(what) {
 		if (id === 'data') d = b.subarray(p + 8, p + 8 + n);
 		p += 8 + n + (n & 1);
 	}
+	return {rate, ch, d};
+}
+// Loudness in each pitch range for every 6 ms or so, from where the sound starts.
+function bands(what) {
+	if (seen[what]) return seen[what];
+	const {rate, ch, d} = recording(what);
 	const x = Float64Array.from({length: Math.floor(d.length / 2 / ch)}, (_, i) => (d.readInt16LE(i * 2 * ch) + (ch > 1 ? d.readInt16LE(i * 2 * ch + 2) : 0)) / 65536);
 	const first = Math.max(0, x.findIndex(v => Math.abs(v) > 0.0015)), hop = Math.round(rate * 0.006), out = [];
 	for (let s = first; s + N < x.length; s += hop) {
@@ -75,6 +84,19 @@ function bands(what) {
 	return seen[what] = out;
 }
 const sum = r => r.reduce((a, b) => a + b, 0), dB = v => 10 * Math.log10(v + 1e-12);
+for (const [side, angle] of Object.entries(bearings)) {
+	const {d, ch} = recording(from(angle));
+	if (ch !== 2) throw Error('Expected stereo');
+	let left = 0, right = 0;
+	for (let i = 0; i < d.length; i += 4) {
+		left += d.readInt16LE(i) ** 2;
+		right += d.readInt16LE(i + 2) ** 2;
+	}
+	const level = dB((left + right) / (d.length / 2) / 32768 ** 2);
+	const balance = dB(left) - dB(right);
+	console.log(`snarl ${side}: ${level.toFixed(1)} dB, left minus right ${balance.toFixed(1)} dB`);
+	if (side === 'left' && balance < 8 || side === 'right' && balance > -8) throw Error('Weak or reversed pan');
+}
 const top = Math.max(...bands(PISTOL).map(sum));
 const rows = names.map(n => {
 	const s = bands(key(n)), cover = USUAL[n][1] && bands(USUAL[n][1]), late = Math.round(USUAL[n][2] / 6);
