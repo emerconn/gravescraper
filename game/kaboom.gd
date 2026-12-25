@@ -2,22 +2,25 @@ extends RefCounted
 # The KABOOM power-up: a nuke at the edge of the city. This keeps its clock, and has the shader code that paints it over
 # everything outside. Nothing more is drawn for it: the ring of fire and the wall of dust are only worked out where you look
 # past them, in the shaders of the sky, the towers and the streets (city.gd).
-# Seconds from picking it up: 0.12 the flash is at its brightest, 0.45 it begins to fade, 0.35 the wave sets off at the edge
-# of the city, 2.6 the horizon burns all round and the wave is at the edge of your roof, 3.7 at the other edge, 7.5 it's gone,
-# 9 to 29 the lights come back on, 9 to 32 the sky fades.
+# Seconds from picking it up: 0.12 the flash is at its brightest, 1.0 it begins to fade, 0.8 the wave sets off at the edge of
+# the city and puts out the lights as it comes, 2 everything on the roof begins to tremble, 3.3 you raise your arm, 3.9 the air
+# is sucked towards it, 4.4 it's at the edge of your roof, 5.3 at the other edge, 9 it's gone, 11 to 31 the lights come back
+# on, 11 to 34 the sky fades. Where it meets you everything happens at once: shockwave, bang, push and light. Nothing may get
+# there before it, or it feels like three small things instead of one big one.
 
 const SWELL := 0.12
-const FADES := 0.45
-const SETS_OFF := 0.35
-const ARRIVES := 2.6 # at the edge of your roof
-const CROSSES := 1.1 # and this long until it's on the other side: slow enough to see it coming at you
-const LEAVES := 7.5
+const FADES := 1.0
+const SETS_OFF := 0.8
+const TREMBLES := 2.0
+const ARRIVES := 4.4 # at the edge of your roof
+const CROSSES := 0.9 # and this long until it's on the other side: slow enough to see it coming at you
+const LEAVES := 9.0
 const FASTEST := 140.0 # metres a second beyond that
-const OVER := 32.0
+const OVER := 34.0
 const FAR := 640.0 # metres to where it went off
 const NEAR_IT := 110.0 # the wave starts this far from there
 const LIGHT := 0.24 # how high the light stands: what it throws a shadow on is out of the wind
-const GUSTS := {before = 0.3, after = 0.75, every = 0.09} # seconds before and after it gets to you that rubble flies past, and how often
+const GUSTS := {sucks = 0.55, after = 0.9, every = 0.09} # seconds before it gets to you that dust flies towards it, after it that rubble flies past, and how often
 const TORCHES := 20 # how many can burn at once
 const SCARRED := 0.12 # share of the furthest towers that each one leaves burnt out
 const NOISE := """
@@ -28,38 +31,48 @@ float noise(vec2 p) {
 	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
 """
-# The front of the wave: bent air that comes over the roof just ahead of the dust, in blocks like glass bricks.
+# The shockwave: a thin wall of air so dense that it bends what's behind it, smooth unlike everything else here, with a white
+# edge of mist where it runs over the floor and the walls. It's right at the front, so you see it cross the roof and it's the blow.
 const AIR := """
 shader_type spatial;
 render_mode unshaded, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_linear;
+uniform sampler2D depth : hint_depth_texture, repeat_disable, filter_nearest;
 uniform vec2 middle;
 uniform vec2 zero;
 uniform float front;
 uniform float street;
 uniform float high;
+uniform float clock;
 varying vec3 at;
 varying vec2 on;
-vec2 hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(vec2(p.x * p.y, p.x + p.y)); }
+varying vec2 out_of;
+""" + NOISE + """
 void vertex() {
-	float a = VERTEX.x * 0.5, r = front + 14.0; // a piece of a circle around where it went off
+	float a = VERTEX.x * 0.5, r = front; // a piece of a circle around where it went off
 	vec2 to = normalize(middle - zero);
 	vec2 way = vec2(to.x * cos(a) - to.y * sin(a), to.x * sin(a) + to.y * cos(a));
 	at = vec3(zero.x + way.x * r, street + (VERTEX.y + 0.5) * high, zero.y + way.y * r);
-	on = vec2(a * r, at.y);
+	on = vec2(a * 640.0, at.y);
+	out_of = way;
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(at, 1.0);
 }
 void fragment() {
-	float far = distance(at, CAMERA_POSITION_WORLD);
-	vec2 q = on + vec2(sin(at.y * 0.7 + front * 0.4), sin(on.x * 0.5 + front * 0.3)) * 0.5; // it ripples
-	float grain = far > 60.0 ? 2.4 : far > 25.0 ? 1.2 : 0.6;
-	vec2 brick = hash(floor(q / grain)) - 0.5;
-	vec2 inside = fract(q / grain) - 0.5;
-	float much = smoothstep(230.0, 60.0, far) * smoothstep(1.0, 0.8, (at.y - street) / high + brick.x * 0.2);
-	vec2 bend = (brick * 0.055 + inside * 0.03) * much;
-	vec3 seen = texture(screen, SCREEN_UV + bend).rgb;
-	float edge = step(0.42, max(abs(inside.x), abs(inside.y)));
-	ALBEDO = seen * (1.0 + 0.25 * much + brick.y * 0.5 * much) + vec3(0.5, 0.24, 0.1) * much * (0.12 + 0.2 * edge * step(0.2, brick.x));
+	vec3 to = at - CAMERA_POSITION_WORLD;
+	float far = length(to);
+	vec4 p = INV_PROJECTION_MATRIX * vec4(vec3(SCREEN_UV, texture(depth, SCREEN_UV).x) * 2.0 - 1.0, 1.0);
+	float behind = length(p.xyz / p.w) - far; // how far beyond it is what you see through it
+	float wide = clamp(far / 26.0, 0.25, 4.0);
+	vec2 q = on / wide;
+	vec2 ripple = vec2(noise(q * 0.9 + vec2(clock * 3.0, 0.0)), noise(q * 0.9 + vec2(9.0, -clock * 4.0))) - 0.5;
+	ripple += (vec2(noise(q * 2.7 + vec2(3.0, clock * 5.0)), noise(q * 2.7 + vec2(0.0, 40.0 + clock * 5.0))) - 0.5) * 0.4;
+	float much = smoothstep(330.0, 90.0, far) * smoothstep(1.0, 0.75, (at.y - street) / high);
+	float glances = 1.0 - abs(dot(to.xz / max(length(to.xz), 0.01), out_of)); // you see more of it where you look along it
+	float close = smoothstep(26.0, 2.0, far);
+	vec3 seen = texture(screen, SCREEN_UV + (ripple * (0.07 + 0.09 * close) + vec2(0.0, 0.018)) * much).rgb;
+	float rim = smoothstep(1.6 + far * 0.03, 0.0, behind) * step(0.0, behind);
+	float mist = clamp(rim * (0.75 + ripple.x) + glances * glances * 0.55 + smoothstep(0.1, 0.5, ripple.y + 0.25 * close) * 0.3, 0.0, 0.92) * much;
+	ALBEDO = mix(seen * (1.0 + 0.3 * much), vec3(1.0, 0.88, 0.76), mist);
 	ALPHA = smoothstep(0.0, 0.15, much);
 }
 """
@@ -70,6 +83,7 @@ render_mode unshaded, depth_draw_never, depth_test_disabled, cull_disabled, shad
 uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_linear;
 uniform float much = 0.0;
 uniform float clock = 0.0;
+uniform float lids = 1.0; // how far your eyes are open
 void vertex() { POSITION = vec4(VERTEX.xy * 2.0, 1.0, 1.0); }
 void fragment() {
 	vec2 wide = vec2(VIEWPORT_SIZE.y / VIEWPORT_SIZE.x, 1.0) * much;
@@ -80,7 +94,9 @@ void fragment() {
 		sum += texture(screen, SCREEN_UV + vec2(cos(a), sin(a)) * wide * (i % 2 == 0 ? 0.005 : 0.011) + (i < 4 ? swim : -swim)).rgb;
 	}
 	ALBEDO = sum / 8.0 * (1.0 - 0.75 * much * smoothstep(0.25, 0.75, distance(SCREEN_UV, vec2(0.5))));
-	ALPHA = smoothstep(0.0, 0.1, much);
+	float slit = abs(SCREEN_UV.y - 0.5) * 2.0 + pow(abs(SCREEN_UV.x - 0.5) * 2.0, 2.0) * 0.35; // the lids meet in the middle
+	ALBEDO *= smoothstep(lids * 1.7, lids * 1.7 - 0.3, slit);
+	ALPHA = smoothstep(0.0, 0.1, max(much, (1.0 - lids) * 0.2));
 }
 """
 # Paints the wave over whatever is on the roof: the walls, the floor and everyone it has already passed.
@@ -214,6 +230,7 @@ var count := 0 # of them, so far
 var starts := FAR # how far from there your roof begins and ends
 var ends := FAR
 var over_you := false
+var met := INF # when it got to you
 var roar: AudioStreamPlayer3D
 var next_crackle := 0.0
 var burning := [] # everyone and everything that does: [what, seconds left, for how long]
@@ -249,9 +266,13 @@ func begin() -> void:
 	since = 0
 	count += 1
 	over_you = false
-	for e in arena.get_tree().get_nodes_in_group("enemies").slice(0, 2): # the light makes some of them jump
-		e.flinch = 1.0
-		e.jolt += Vector3(0.4, randf_range(-0.4, 0.4), 0)
+	met = INF
+	for e in arena.get_tree().get_nodes_in_group("enemies"): # they stop and look at the light, and then go on
+		e.pacing = 0.0
+		e.pacing_left = randf_range(0.9, 1.5)
+		if randf() < 0.3:
+			e.flinch = 1.0
+			e.jolt += Vector3(0.4, randf_range(-0.4, 0.4), 0)
 
 # It comes from there, and this is where it meets your roof and leaves it.
 func point(to: Vector3) -> void:
@@ -272,6 +293,10 @@ func gap(p: Vector3) -> float:
 func due(p: Vector3) -> float:
 	return ARRIVES + (gap(p) - starts) / (ends - starts) * CROSSES - since if since < LEAVES else -99.0
 
+# While every head turns to the light.
+func stares() -> bool:
+	return since < 1.3
+
 # While they're still flying.
 func sweeping() -> bool:
 	return since > ARRIVES and since < ARRIVES + CROSSES + 2
@@ -283,8 +308,9 @@ func step(delta: float) -> void:
 	if before < SWELL and since >= SWELL: # what would jump does so in the brightest light
 		power_was = power
 		power = 0
-	glare = smoothstep(0, SWELL, since) * minf(exp((FADES - since) * 2.1), 1) if since < 4 else 0.0
-	fire = maxf(smoothstep(SETS_OFF, 2.6, since), had) * (1 - smoothstep(9, OVER, since))
+	glare = smoothstep(0, SWELL, since) * minf(exp((FADES - since) * 2.1), 1) if since < 6 else 0.0
+	glare = maxf(glare, 0.9 * exp((met - since) * 9)) if since >= met and since < met + 1.5 else glare # and once more as it hits you
+	fire = maxf(smoothstep(SETS_OFF, ARRIVES, since), had) * (1 - smoothstep(11, OVER, since))
 	var past := -due(arena.player.position)
 	if before < SETS_OFF and since >= SETS_OFF:
 		arena.play("rumble", null, 0.7)
@@ -302,18 +328,24 @@ func step(delta: float) -> void:
 			roar.pitch_scale = 0.61 + 0.49 * swell
 	murk = smoothstep(-0.12, 0.05, past) * exp(-maxf(past, 0) * 2.3) if past < 5 else 0.0
 	if since >= SWELL:
-		power = smoothstep(9, 29, since)
-		dust = 1 - smoothstep(8, 27, since)
+		power = smoothstep(11, 31, since)
+		dust = 1 - smoothstep(10, 29, since)
 		var u := (since - SETS_OFF) / (ARRIVES - SETS_OFF) # slower and slower, but it still seems to come faster and faster
 		var over := (since - ARRIVES) / CROSSES
 		front = NEAR_IT if u < 0 else lerpf(NEAR_IT, starts, u * (1.75 - 0.75 * u)) if u < 1 else lerpf(starts, ends, over) if over < 1 else ends + (over - 1) * CROSSES * FASTEST
 		if since > LEAVES:
 			front = 9999.0
-	if past > -GUSTS.before and past < GUSTS.after and int(before / GUSTS.every) != int(since / GUSTS.every):
-		gale()
+	if past > -GUSTS.sucks and past < GUSTS.after and int(before / GUSTS.every) != int(since / GUSTS.every):
+		gale(past < 0)
 	if before < ARRIVES and since >= ARRIVES:
 		scars = minf(scars + SCARRED, 0.8)
 		arena.play("rumble", null, 1.0, 1) # through the building, which is faster than the air
+
+# Where the light comes from. The ball of fire rises, so every shadow on the roof turns and draws in, until what lies in one is
+# exactly what will be out of the wind.
+func shines() -> Vector3:
+	var u := 1 - smoothstep(0, 2.6, since)
+	return (way + Vector3.UP * lerpf(LIGHT, 0.05, u * u)).rotated(Vector3.UP, u * 0.45)
 
 # For the shaders.
 func look() -> Dictionary:
@@ -343,8 +375,10 @@ func somewhere() -> Vector3:
 	return best
 
 # Rubble and dust shoot over the roof. They fly past walls and over them, but never through one: there they burst.
-func gale() -> void:
+# Just before that the air is sucked the other way.
+func gale(sucked := false) -> void:
 	var me: Vector3 = arena.player.position
+	var way := -self.way if sucked else self.way
 	var across := way.cross(Vector3.UP)
 	for k in 20:
 		var high: float = [0.25, 0.8, 1.5, 2.4, 4.6][k % 5] + randf_range(-0.2, 0.4)
@@ -363,9 +397,36 @@ func gale() -> void:
 		b.fastest = 24 if cloud else 40
 		b.smallest = 0.25
 		b.gravity = 0.0
+		if sucked:
+			b.slowest *= 0.4
+			b.fastest *= 0.45
 		b.life = free / b.fastest
-		if hit and k % 2:
+		if hit and k % 2 and not sucked:
 			puff(hit.position, hit.normal, 12)
+
+# You feel it in the building before it's there: dust jumps off the floor, whatever lies about hops, and your gun rattles.
+func tremble(much: float) -> void:
+	var me: CharacterBody3D = arena.player
+	me.shake = maxf(me.shake, much * 0.5)
+	me.wrist.speed += Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * much * 0.9
+	me.arms.speed += Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * much * 0.25
+	if Engine.get_physics_frames() % 5:
+		return
+	for k in 7:
+		var at := me.position + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * (7 if k else 2)
+		if arena.map.get(arena.cell_of(at), " ") in "# ":
+			continue
+		var b = arena.burst(at + Vector3.UP * 0.03, Color(["8a7862", "5a4a3a", "a08a70"][k % 3]), 5, randf_range(0.03, 0.07))
+		b.direction = Vector3.UP
+		b.spread = 30
+		b.slowest = 0.8 * much
+		b.fastest = 3.2 * much
+		b.gravity = -12.0
+		b.smallest = 0.4
+		b.life = 0.15 + 0.4 * much
+	for g: RigidBody3D in arena.get_tree().get_nodes_in_group("gibs"):
+		if randf() < 0.3 and not g.freeze and g.position.distance_to(me.position) < 9:
+			g.apply_central_impulse(Vector3(randf_range(-0.4, 0.4), randf_range(0.7, 2.0), randf_range(-0.4, 0.4)) * g.mass * much)
 
 func puff(at: Vector3, out: Vector3, many: int) -> void:
 	var b = arena.burst(at + out * 0.1, Color("7a6552"), many, 0.13)
@@ -401,11 +462,15 @@ func shed(at: Vector3) -> void:
 # Sixty times a second: it goes over the roof from one side to the other and takes along whoever it meets, one after the other.
 func roll(delta: float) -> void:
 	smoulder(delta)
+	var soon := due(arena.player.position)
+	if soon > 0 and since > TREMBLES and since < LEAVES:
+		tremble(clampf(1 - soon / 3, 0.1, 1) ** 2)
 	if since < ARRIVES - 0.3 or since > ARRIVES + CROSSES + 1:
 		return
 	var you: CharacterBody3D = arena.player
 	if not over_you and due(you.position) <= 0:
 		over_you = true
+		met = since
 		arena.play("nuke") # the bang is the shockwave, so you hear it when it hits you and never before
 		if you.leech: # off your face first
 			you.leech.wave = count

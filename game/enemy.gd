@@ -37,6 +37,7 @@ const KINDS := {
 const FLIERS := {crow = {health = 5, speed = 7.5, points = 40}} # crow.gd
 const HEAD_Y := 1.25
 const MELEE_RANGE := 1.9
+const KEEPS_OFF := 6.0 # from you, while the KABOOM has you on your back
 const PRESSES := 0.82 # how close one gets that you hold off
 const SHOOT_RANGE := 16.0
 const RISE := 2.6 # seconds to climb out of the grave
@@ -555,7 +556,7 @@ func look_about(chest: Quaternion, delta: float) -> void:
 	if broken:
 		bring(1, Quaternion.from_euler(Vector3(0.3 - trunk.speed.x * 0.09, gaze * 0.35, tilt - trunk.speed.z * 0.12 - trunk.speed.y * 0.05) + twitch), 0.16)
 		return
-	var listens := pacing == 0 and zest < 0.5
+	var listens: bool = pacing == 0 and zest < 0.5 and not arena.city.kaboom.stares()
 	var sight := Vector3(-0.12 if not listens else 0.1, gaze if not listens else sin(clock * 1.9) * 1.1, tilt + (0.35 * signf(tilt) if listens else 0.0)) + twitch
 	if kept > 0: # it snaps at you
 		sight.x += 0.3 - pow(maxf(sin(clock * 7.3) * sin(clock * 2.9 + 1), 0), 2) * 0.8
@@ -864,6 +865,8 @@ func _physics_process(delta: float) -> void:
 		dir = flat.normalized().cross(Vector3.UP) * strafe
 		if dist < shy:
 			dir -= flat.normalized()
+	elif arena.player.fall.helpless(): # what's left of them after a KABOOM waits until you're on your feet
+		dir = -flat * float(dist < KEEPS_OFF)
 	elif dist > MELEE_RANGE * 0.7 or not sees or kept > 0:
 		dir = flat
 		if route.size() > 2:
@@ -920,8 +923,9 @@ func find_way(target: Vector3) -> void:
 	sees = arena.ray(position + Vector3.UP * 1.5, target + Vector3.UP * 1.4, Arena.WORLD).is_empty()
 
 func face(way: Vector3, delta: float) -> void:
-	var to: Vector3 = arena.player.position - position
-	gaze = clampf(angle_difference(rotation.y, atan2(-to.x, -to.z)), -1.2, 1.2) if sees else sin(clock * 0.8) * 0.5
+	var light: bool = arena.city.kaboom.stares()
+	var to: Vector3 = arena.player.position - position if not light else arena.city.kaboom.way
+	gaze = clampf(angle_difference(rotation.y, atan2(-to.x, -to.z)), -1.2, 1.2) if sees or light else sin(clock * 0.8) * 0.5
 	off = angle_difference(rotation.y, atan2(-way.x, -way.z))
 	if crawling:
 		rotation.y += off * 10 * delta
@@ -1367,6 +1371,7 @@ func swept(way: Vector3) -> void:
 		chars.tween_callback(burn_clothes)
 	chars.tween_property(skin, "emission_energy_multiplier", 0.05 if not boss else 0.0, 0.8)
 	if boss:
+		excite(0.0) # that's knocked out of it
 		hurt(max_health / 3)
 		if health > 0:
 			push = way * 15

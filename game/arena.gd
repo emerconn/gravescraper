@@ -1440,7 +1440,7 @@ func power_up(kind: String) -> void:
 				player.fill(g)
 		"nuke":
 			city.kaboom.begin()
-			timer = maxf(timer, City.Kaboom.ARRIVES + 2) # nobody new until it's over
+			timer = maxf(timer, City.Kaboom.ARRIVES + player.fall.TIMES.down.over + 1) # nobody new until you stand again
 
 # What's between someone standing here and the wave. A wall covers all of you ("whole"), a crate or the parapet only your legs.
 # It's the same as standing in the shadow of the blast, so you can see where you're safe.

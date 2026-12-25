@@ -517,7 +517,7 @@ func move_head(delta: float, run: float) -> void:
 	var over := absf(sin(bob))
 	var t := fmod(bob, PI) / PI
 	var push := climb * (smoothstep(0, 1, t) - t) * PI / 9
-	lame = move_toward(lame, clampf((0.45 - float(health) / max_health) / 0.3, 0, 1), delta)
+	lame = move_toward(lame, maxf(clampf((0.45 - float(health) / max_health) / 0.3, 0, 1), fall.weak), delta)
 	neck.step(Vector3(clampf(here.z * -0.0016, -0.012, 0.012), 0, clampf(-here.x * 0.004 - spin.x * 0.002, -0.03, 0.03) + sin(breath * 0.31) * 0.022 * lame), delta)
 	body.step(Vector3(sin(breath * 0.31 + 0.8) * -0.045, -0.02, 0) * lame, delta)
 	var bent := smoothstep(0.3, 1.4, -camera.rotation.x) # to look down, you bend over

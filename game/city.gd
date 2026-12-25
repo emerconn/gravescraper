@@ -7,7 +7,7 @@ const STREET := -120.0 # how far down it is from the first floor
 const BLOCK := 54.0 # from one street to the next
 const ROOM := 22.0 # how much further away everything is, so our tower can be wide
 const RAIN := 3000 # drops around you
-const MOON_BACK := 17.0 # seconds from a KABOOM until the moon shines again
+const MOON_BACK := 19.0 # seconds from a KABOOM until the moon shines again
 # clouds: how much of the sky. fog: how thick. rain, snow, storm and wind: 0-1. The colours are the haze and the light from the sky.
 const WEATHER := {
 	clear = {clouds = 0.35, fog = 0.0016, rain = 0.0, snow = 0.0, storm = 0.0, wind = 0.3, haze = "16232c", light = "93a9b0"},
@@ -470,7 +470,7 @@ func apply() -> void:
 	# There's only one light for all of the outside. The fire has it first, low and long, and then the moon gets it back.
 	var moon: DirectionalLight3D = arena.moonlight
 	var burning: bool = kaboom.since < MOON_BACK
-	moon.basis = Basis.looking_at(-(kaboom.way + Vector3.UP * kaboom.LIGHT)) if burning else moon_home
+	moon.basis = Basis.looking_at(-kaboom.shines()) if burning else moon_home
 	if burning:
 		moon.light_energy = fire * 1.5 * (1 - smoothstep(MOON_BACK - 6, MOON_BACK, kaboom.since)) + glare * 7 \
 			+ arena.MOONLIGHT * (1 - smoothstep(0, kaboom.SWELL, kaboom.since)) # or it gets darker first
@@ -487,10 +487,11 @@ func apply() -> void:
 	for ink in inks:
 		for key: String in paint:
 			ink.set_shader_parameter(key, paint[key])
-	air.visible = kaboom.since > 1.5 and kaboom.since < kaboom.ARRIVES + kaboom.CROSSES + 0.3
-	wash.visible = kaboom.since > 1.8 and kaboom.since < kaboom.ARRIVES + kaboom.CROSSES + 0.7
+	air.visible = kaboom.since > 2.4 and kaboom.since < kaboom.ARRIVES + kaboom.CROSSES + 0.3
+	wash.visible = kaboom.since > 3.0 and kaboom.since < kaboom.ARRIVES + kaboom.CROSSES + 0.7
 	var dazed: float = arena.player.fall.daze
-	daze.visible = dazed > 0.01
+	daze.visible = dazed > 0.01 or arena.player.fall.lids < 1
+	daze.material_override.set_shader_parameter("lids", arena.player.fall.lids)
 	daze.material_override.set_shader_parameter("much", dazed)
 	daze.material_override.set_shader_parameter("clock", kaboom.clock)
 	var s: ShaderMaterial = sky.material_override

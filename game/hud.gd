@@ -393,7 +393,8 @@ func paint_glass() -> void:
 		return
 	ink = glass
 	paint_way()
-	paint_cross()
+	if arena.player.fall.armed():
+		paint_cross()
 
 func paint() -> void:
 	if not arena:

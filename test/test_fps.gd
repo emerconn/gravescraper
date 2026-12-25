@@ -2299,8 +2299,8 @@ func thrown_down() -> void:
 	await frames(20)
 	var lowest: float = p.head.position.y
 	check(p.fall.how == "stagger" and lowest < 1.15 and lowest > 0.7, "behind a crate it brings you to your knees (%.2f m)" % lowest)
-	await frames(60)
-	check(p.fall.how == "" or p.head.position.y > 1.5, "and you're up again a second later")
+	await frames(160)
+	check(p.fall.how == "" or p.head.position.y > 1.5, "and you're up again three seconds later")
 	what_stands(a).free()
 	await wave.call(north, "wall", 13.0)
 	check(p.fall.how == "stagger", "a wall far away only covers half of you")
@@ -2352,7 +2352,7 @@ func thrown_down() -> void:
 		Input.action_release("shoot")
 		check(p.health == health and not a.over and p.leech == null, "nothing hurts you while you're down (from %.1f)" % side)
 		check(lowest_eyes < 0.45 and still, "it throws you on your back (eyes at %.2f m)" % lowest_eyes)
-		check(fired > 1.3 and fired < 1.9 and up > 2.2 and up < 2.9, "you can shoot after %.1f s and stand after %.1f" % [fired, up])
+		check(fired > 3.5 and fired < 4.0 and up > 6.0 and up < 7.0, "you can shoot after %.1f s and stand after %.1f" % [fired, up])
 		clear(a)
 		await frames(30)
 		check(absf(p.head.position.y - 1.6) < 0.1 and p.fall.arm == null and p.hands[0].get_node("left").visible, "then you stand as before, with both hands on the gun")
@@ -2369,11 +2369,13 @@ func thrown_down() -> void:
 		Input.action_press("shoot")
 		await frames(20)
 		k.since = k.ARRIVES - 0.5
-		await frames(60)
+		k.over_you = false
+		await frames(100)
 		Input.action_release("shoot")
-		await frames(200)
+		var fell: String = p.fall.how
+		await frames(420)
 		var hands_on: Array = ["left", "right"].filter(func(h: String) -> bool: return p.hands[0].has_node(h) and not p.hands[0].get_node(h).visible)
-		check(p.fall.how == "" and p.fall.arm == null and hands_on.is_empty(), "%s: down and up again" % id)
+		check(fell == "down" and p.fall.how == "" and p.fall.arm == null and hands_on.is_empty(), "%s: down and up again" % id)
 
 	# On real floors it never throws you into, over or through anything, and rubble doesn't fly through walls.
 	var bad := []
