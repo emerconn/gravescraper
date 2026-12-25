@@ -204,10 +204,7 @@ func hold_up(delta: float) -> void:
 		palm = Node3D.new()
 		palm.top_level = true
 		arm.add_child(palm)
-		Armory.box(palm, "glove", Vector3(0.13, 0.045, 0.13), Vector3.ZERO, Vector3.ZERO, Color.WHITE, 0)
-		for k in 4: # spread wide
-			Armory.box(palm, "glove", Vector3(0.026, 0.03, 0.085), Vector3((k - 1.5) * 0.036, -0.004, -0.095), Vector3(0, (1.5 - k) * 0.16, 0), Color.WHITE, 0)
-		Armory.box(palm, "glove", Vector3(0.03, 0.03, 0.08), Vector3(side() * -0.08, -0.004, -0.02), Vector3(0, side() * 0.9, 0), Color.WHITE, 0) # and the thumb
+		Armory.box(palm, "glove", Vector3(0.13, 0.05, 0.17), Vector3(0, 0, -0.02), Vector3.ZERO, Color.WHITE, 0) # one block: no fingers
 	if other: # it's the same one
 		other.hide()
 	var s := side()

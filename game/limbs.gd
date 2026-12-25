@@ -37,7 +37,7 @@ var hips: MeshInstance3D
 var legs: Array[Array] = [[], []] # thigh, shin and boot of each
 var shade := MeshInstance3D.new() # what throws your shadow: the rest of you, never seen itself
 
-var palm := Node3D.new() # your left hand while it isn't on the gun. Its face is down, its fingers point ahead
+var palm := Node3D.new() # your left hand while it isn't on the gun. Its face is down, and it points ahead
 var arms: Array[Array] = [[], []] # right and left: the upper arm and the forearm
 var out := 0.0 # how far it has gone from the gun to what it touches, 0-1
 var on := "" # rail, wall or zombie
@@ -317,9 +317,9 @@ func find() -> void:
 	if out <= 0:
 		held = spot
 
-# A hand here, with its face this way and its fingers that way.
-func facing_it(at: Vector3, way: Vector3, fingers: Vector3) -> Transform3D:
-	var x := way.cross(fingers).normalized()
+# A hand here, with its face this way and pointing that way.
+func facing_it(at: Vector3, way: Vector3, ahead: Vector3) -> Transform3D:
+	var x := way.cross(ahead).normalized()
 	return Transform3D(Basis(x, -way, -x.cross(way).normalized()), at)
 
 func show_hand(t: float) -> void:

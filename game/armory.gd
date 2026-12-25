@@ -346,7 +346,8 @@ static func empties(id: String, glow: Color, level: int) -> Array:
 	return spent[key]
 
 # --- Hands ---
-# Gloves without fingertips, closed around whatever they hold. Drawn for the right hand; the left one is its mirror image.
+# Plain blocks, big enough to close around what they hold. NO FINGERS and no thumbs, ever: the user has said so twice.
+# Drawn for the right hand; the left one is its mirror image.
 # "wrist" is where the arm joins and "way" the direction it would rather come from: limbs.gd does the arms.
 
 # How wide a gun is where the left hand holds it, and how far under `at` it ends.
@@ -362,95 +363,27 @@ static func fit(parts: Array, at: Vector3) -> Vector2:
 	return Vector2(minf(wide, 0.066), clampf(low - at.y, -0.04, 0.03) if low < 1 else 0.0)
 
 # kind: fist, around something upright. shaft, around something that points ahead. cup, under something. support, around the
-# other hand. hook, two fingers around a string. open, with nothing in it. round: half as wide as what it holds, and how low that ends.
+# other hand. hook, around a string. let_go, the moment the string has left it. open, with nothing in it.
+# round: half as wide as what it holds, and how low that ends.
 static func shape(on: Node3D, kind: String, side: int, round := Vector2(0.026, 0), called := "rest") -> Node3D:
 	var root := Node3D.new()
 	root.name = called
-	var part := func(code: String, size: Vector3, at: Vector3, turn := Vector3.ZERO) -> void:
-		box(root, code, size, at * Vector3(side, 1, 1), turn * Vector3(1, side, side), Color.WHITE, 0)
-	var wrist := Vector3(0.012, -0.018, 0.078)
-	var way := Vector3(0.36, -0.42, 1)
 	var w := round.x
-	match kind:
-		"fist":
-			part.call("glove", Vector3(0.024, 0.09, 0.074), Vector3(w + 0.012, -0.004, 0.02)) # the back of the hand
-			part.call("glove", Vector3(0.07, 0.034, 0.03), Vector3(0.008, 0.032, 0.052), Vector3(-0.3, 0, 0)) # between thumb and finger
-			part.call("glove", Vector3(0.05, 0.05, 0.03), Vector3(0.014, -0.014, 0.056))
-			for i in 4:
-				var y := 0.03 - i * 0.0235
-				part.call("glove", Vector3(0.028, 0.0215, 0.032), Vector3(w + 0.006, y, -0.03), Vector3(0, 0.35, 0))
-				part.call("glove", Vector3(w * 2 - 0.004, 0.021, 0.022), Vector3(0, y - 0.001, -0.047))
-				part.call("skin", Vector3(0.017, 0.0195, 0.034), Vector3(-w - 0.006, y - 0.002, -0.03), Vector3(0, -0.25, 0))
-			part.call("glove", Vector3(0.02, 0.024, 0.05), Vector3(-w - 0.007, 0.038, 0.026), Vector3(0.2, 0.15, 0))
-			part.call("skin", Vector3(0.018, 0.02, 0.03), Vector3(-w - 0.004, 0.044, -0.012), Vector3(0.1, -0.1, 0))
-		"shaft":
-			part.call("glove", Vector3(0.05, 0.026, 0.09), Vector3(0.012, w + 0.008, 0), Vector3(0, 0, -0.35))
-			part.call("glove", Vector3(0.026, 0.04, 0.088), Vector3(w + 0.01, 0.004, 0))
-			for i in 4:
-				var z := -0.034 + i * 0.0228
-				part.call("glove", Vector3(0.034, 0.024, 0.021), Vector3(0.01, -w - 0.008, z))
-				part.call("skin", Vector3(0.018, 0.032, 0.0195), Vector3(-w - 0.004, -0.008, z), Vector3(0, 0, 0.2))
-			part.call("glove", Vector3(0.036, 0.022, 0.03), Vector3(-0.012, w + 0.012, -0.034), Vector3(0, 0, 0.35))
-			part.call("skin", Vector3(0.02, 0.03, 0.024), Vector3(-w - 0.006, w * 0.4, -0.04), Vector3(0, 0, 0.1))
-			wrist = Vector3(0.03, 0.012, 0.05)
-			way = Vector3(0.75, 0.1, 0.65)
-		"cup":
-			var y := round.y
-			part.call("glove", Vector3(w * 2 + 0.01, 0.024, 0.09), Vector3(0, y - 0.01, 0))
-			part.call("glove", Vector3(0.05, 0.034, 0.03), Vector3(0.006, y - 0.018, 0.05), Vector3(-0.3, 0, 0))
-			for i in 4: # up the far side
-				var z := -0.036 + i * 0.0232
-				part.call("glove", Vector3(0.022, 0.034, 0.0212), Vector3(-w - 0.009, y + 0.006, z), Vector3(0, 0, 0.12))
-				part.call("skin", Vector3(0.019, 0.026, 0.0195), Vector3(-w - 0.003, y + 0.033, z), Vector3(0, 0, -0.3))
-			part.call("glove", Vector3(0.022, 0.044, 0.03), Vector3(w + 0.009, y + 0.01, 0.014), Vector3(0.35, 0, -0.1))
-			part.call("skin", Vector3(0.019, 0.03, 0.024), Vector3(w + 0.004, y + 0.04, -0.004), Vector3(0.5, 0, 0.2))
-			wrist = Vector3(0.008, y - 0.026, 0.07)
-			way = Vector3(0.42, -0.5, 0.85)
-		"support":
-			part.call("glove", Vector3(0.024, 0.086, 0.08), Vector3(w + 0.03, 0.0, 0.014), Vector3(0, -0.12, 0))
-			for i in 4:
-				var y := 0.022 - i * 0.0235
-				part.call("glove", Vector3(0.026, 0.0215, 0.034), Vector3(w + 0.026, y, -0.042), Vector3(0, 0.5, 0))
-				part.call("glove", Vector3(w * 2 + 0.01, 0.021, 0.02), Vector3(-0.004, y - 0.001, -0.066))
-				part.call("skin", Vector3(0.022, 0.0195, 0.024), Vector3(-w - 0.012, y - 0.002, -0.06), Vector3(0, -0.5, 0))
-			part.call("glove", Vector3(0.02, 0.024, 0.05), Vector3(w + 0.016, 0.052, 0.0), Vector3(0.12, 0.1, 0))
-			part.call("skin", Vector3(0.018, 0.02, 0.034), Vector3(w + 0.013, 0.056, -0.04))
-			wrist = Vector3(w + 0.022, -0.02, 0.066)
-			way = Vector3(0.6, -0.45, 0.75)
-		"hook": # one finger over the arrow and two under it. The string runs through at 0
-			part.call("glove", Vector3(0.03, 0.082, 0.07), Vector3(0.028, -0.006, 0.05), Vector3(0, 0.25, 0))
-			for i in 4:
-				var y := 0.028 - i * 0.024 - 0.006 * float(i > 0)
-				var curled := i == 3
-				part.call("glove", Vector3(0.024, 0.0215, 0.044), Vector3(0.02, y, 0.018), Vector3(0, 0.45, 0))
-				part.call("skin", Vector3(0.036, 0.0195, 0.02), Vector3(-0.004, y, -0.006 if not curled else 0.012), Vector3(0, -0.15, 0))
-			part.call("glove", Vector3(0.026, 0.026, 0.04), Vector3(0.0, 0.026, 0.056), Vector3(0.1, 0.7, 0))
-			part.call("skin", Vector3(0.022, 0.022, 0.03), Vector3(-0.024, 0.024, 0.034), Vector3(0.1, 0.5, 0))
-			wrist = Vector3(0.046, -0.006, 0.09)
-			way = Vector3(0.75, 0.32, 0.6)
-		"let_go": # and those fingers, the moment the string has left them
-			part.call("glove", Vector3(0.03, 0.082, 0.07), Vector3(0.028, -0.006, 0.05), Vector3(0, 0.25, 0))
-			for i in 4:
-				var y := 0.034 - i * 0.027
-				var turn := Vector3(0.24 - i * 0.16, 0.2 + i * 0.1, 0)
-				part.call("glove", Vector3(0.024, 0.0215, 0.044), Vector3(0.022, y, 0.004), turn)
-				part.call("skin", Vector3(0.02, 0.0195, 0.036), Vector3(0.022, y, 0.004) + Basis.from_euler(turn) * Vector3(0, 0, -0.038), turn)
-			part.call("glove", Vector3(0.026, 0.026, 0.04), Vector3(0.0, 0.034, 0.05), Vector3(0.4, 0.9, 0))
-			part.call("skin", Vector3(0.022, 0.022, 0.034), Vector3(-0.028, 0.044, 0.024), Vector3(0.4, 0.8, 0))
-			wrist = Vector3(0.046, -0.006, 0.09)
-			way = Vector3(0.75, 0.75, 0.6)
-		"open": # the palm down, the fingers ahead
-			part.call("glove", Vector3(0.088, 0.03, 0.086), Vector3(0, 0, 0.012))
-			part.call("b", Vector3(0.09, 0.008, 0.05), Vector3(0, 0.017, 0.014))
-			part.call("glove", Vector3(0.03, 0.028, 0.066), Vector3(-0.058, -0.004, -0.004), Vector3(0, 0.6, 0))
-			for i in 4: # spread, and a little bent
-				var turn := Vector3(-0.16, 0.13 - i * 0.09, 0)
-				var at := Vector3(-0.033 + i * 0.022, 0, -0.03)
-				var long: float = [0.06, 0.07, 0.066, 0.054][i]
-				part.call("glove", Vector3(0.0195, 0.024, long * 0.6), at + Basis.from_euler(turn) * Vector3(0, 0, -long * 0.3), turn)
-				part.call("skin", Vector3(0.017, 0.02, long * 0.5), at + Basis.from_euler(turn) * Vector3(0, 0, -long * 0.82), turn)
-			wrist = Vector3(0, 0.01, 0.058)
-			way = Vector3(0, -0.1, 1)
+	var y := round.y
+	var s: Array = { # size, where, turned, where the wrist is, where the arm comes from
+		fist = [Vector3(w * 2 + 0.034, 0.1, 0.092), Vector3(0.002, -0.004, 0.003), Vector3(-0.2, 0, 0), Vector3(0.012, -0.018, 0.078), Vector3(0.36, -0.42, 1)],
+		shaft = [Vector3(w * 2 + 0.044, w * 2 + 0.044, 0.092), Vector3(0.004, 0, 0), Vector3.ZERO, Vector3(0.03, 0.012, 0.05), Vector3(0.75, 0.1, 0.65)],
+		cup = [Vector3(w * 2 + 0.034, 0.068, 0.092), Vector3(0, y + 0.004, 0), Vector3.ZERO, Vector3(0.008, y - 0.026, 0.07), Vector3(0.42, -0.5, 0.85)],
+		support = [Vector3(w * 2 + 0.05, 0.084, 0.1), Vector3(0.016, -0.012, -0.012), Vector3(0, 0.1, 0), Vector3(w + 0.022, -0.02, 0.066), Vector3(0.6, -0.45, 0.75)],
+		hook = [Vector3(0.052, 0.088, 0.078), Vector3(0.018, -0.004, 0.032), Vector3(0, 0.15, 0), Vector3(0.046, -0.006, 0.09), Vector3(0.75, 0.32, 0.6)],
+		let_go = [Vector3(0.04, 0.094, 0.1), Vector3(0.026, 0.002, 0.014), Vector3(0.2, 0.25, 0), Vector3(0.046, -0.006, 0.09), Vector3(0.75, 0.75, 0.6)],
+		open = [Vector3(0.09, 0.036, 0.126), Vector3(0, 0, -0.008), Vector3.ZERO, Vector3(0, 0.01, 0.058), Vector3(0, -0.1, 1)],
+	}[kind]
+	var wrist: Vector3 = s[3]
+	var way: Vector3 = s[4]
+	box(root, "glove", s[0], s[1] * Vector3(side, 1, 1), s[2] * Vector3(1, side, side), Color.WHITE, 0)
+	if kind == "open": # its strap
+		box(root, "b", Vector3(0.094, 0.008, 0.03), Vector3(0, 0.019, 0.026), Vector3.ZERO, Color.WHITE, 0)
 	Arena.merge(root).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.set_meta("wrist", wrist * Vector3(side, 1, 1))
 	root.set_meta("way", (way * Vector3(side, 1, 1)).normalized())

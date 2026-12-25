@@ -23,6 +23,7 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 - **Never disturb the user's desktop.** They play and work on this computer while you test. When a page captures the mouse, Chrome moves and hides the real cursor for the whole Mac, even when headless. So every browser you start must be headless and load `test/pretend_mouse.js` before the game, as `test_web.mjs`, `film.mjs` and the Playwright setup do. Never open windows, take the focus or play sound out loud.
 - One bug report usually means a whole class of bug: check every gun, every zombie, every surface.
 - Effects should be intense, dramatic and varied: big gore, big explosions. Subtle reads as missing.
+- **The player's hands have no fingers.** Plain blocks for gloves, on every gun, wall, railing and parasite, and no thumbs either. The user has said this twice, so never try it again.
 - Waiting for the user's verdict as of 2026-12-24: the sound overhaul and the difficulty. They plan much bigger, more varied maps. Delete what gets settled.
 
 ## Build and test
