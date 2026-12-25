@@ -76,12 +76,13 @@ ${scene}
 const built = spawnSync('./build.sh', {cwd: work, encoding: 'utf8'});
 const wrong = (built.stdout + built.stderr).match(/SCRIPT ERROR.*\n.*/g);
 const children = [], shots = [];
+for (const s of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(s, () => { children.forEach(c => c.kill()); process.exit(1); }); // or the browser goes on without us
 async function run() {
 	if (wrong) throw Error(wrong.join('\n'));
 	children.push(spawn('npx', ['-y', 'wrangler@4.177.0', 'dev', '-c', join(work, 'web/wrangler.jsonc'), '--port', PORT, '--inspector-port', '0'], {stdio: 'ignore'}));
 	const url = `http://localhost:${PORT}/gravescraper/?seed=1`, profile = join(work, 'profile');
 	while (!await fetch(url).then(r => r.ok, () => false)) await sleep(200);
-	children.push(spawn(CHROME, ['--headless=new', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--disable-frame-rate-limit',
+	children.push(spawn(CHROME, ['--headless=new', '--mute-audio', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--disable-frame-rate-limit',
 		'--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', `--window-size=${wide},${high}`, `--force-device-scale-factor=${sharp}`, 'about:blank'], {stdio: 'ignore'}));
 	const file = join(profile, 'DevToolsActivePort');
 	while (!existsSync(file)) await sleep(100);

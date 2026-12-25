@@ -20,7 +20,7 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 - This repo is public. Keep private details out of code, docs and commits.
 - This is a personal project. Use only the tools set up in this repo and the user's personal accounts, never anything connected to work.
 - Screenshots the user mentions are the newest `Screenshot*.png` in `~/Desktop`.
-- **Never disturb the user's desktop.** They play and work on this computer while you test. When a page captures the mouse, Chrome moves and hides the real cursor for the whole Mac, even when headless. So every browser you start must be headless and load `test/pretend_mouse.js` before the game, as `test_web.mjs`, `film.mjs` and the Playwright setup do. Never open windows, take the focus or play sound out loud.
+- **Never disturb the user's desktop.** They play and work on this computer while you test. When a page captures the mouse, Chrome moves and hides the real cursor for the whole Mac, even when headless. So every browser you start must be headless, silent (`--mute-audio`: a headless one plays the game's sound out loud, and the user heard it) and load `test/pretend_mouse.js` before the game, and must be gone when the test is over or cut off, as `test_web.mjs`, `film.mjs` and the Playwright setup do. Never open windows, take the focus or play sound out loud.
 - One bug report usually means a whole class of bug: check every gun, every zombie, every surface.
 - Effects should be intense, dramatic and varied: big gore, big explosions. Subtle reads as missing.
 - **You only ever see the player's arms and hands, never where an arm ends.** The shoulders hang just behind the eyes, whichever way you look (`socket` in `limbs.gd`).

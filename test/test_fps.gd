@@ -1673,11 +1673,15 @@ func parasite(a, p) -> void:
 		if how == "from above": # and once more
 			await frames(30)
 			p.camera.rotation.x = 0
+			var one: Vector3 = get_nodes_in_group("gibs").filter(func(b): return b.has_meta("strung"))[0].position - p.position # it may have flown past you
+			p.rotation.y = atan2(-one.x, -one.z)
 			p.combo = 0
 			p.slash = 0.3
 			p.shoot(p.weapon())
 			await frames(9)
-			check(get_nodes_in_group("gibs").filter(func(b): return is_instance_valid(b) and b.has_meta("strung")).size() < 12, "and the halves can be cut again")
+			var whole: Array = get_nodes_in_group("gibs").filter(func(b): return is_instance_valid(b) and b.has_meta("strung"))
+			check(whole.size() < 12, "and the halves can be cut again")
+			p.rotation.y = PI
 	clear(a)
 	p.guns.assign([a.Guns.make("pistol")])
 	p.equip(0)

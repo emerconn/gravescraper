@@ -10,6 +10,7 @@ const PORT = 8000 + process.pid % 1000; // so it can run next to a normal wrangl
 const root = import.meta.dirname;
 const profile = mkdtempSync(join(tmpdir(), 'godot-web-'));
 const children = [];
+for (const s of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(s, () => { children.forEach(c => c.kill()); process.exit(1); }); // or the browser goes on without us
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 async function until(what, fn, ms = 30000) {
@@ -27,7 +28,7 @@ async function run() {
 	children.push(spawn('npx', ['-y', 'wrangler@4.177.0', 'dev', '-c', join(root, '../web/wrangler.jsonc'), '--port', PORT, '--inspector-port', '0'], {stdio: 'ignore'}));
 	const url = `http://localhost:${PORT}/gravescraper/`;
 	await until('server is up', () => fetch(url).then(r => r.ok, () => false));
-	children.push(spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
+	children.push(spawn(CHROME, ['--headless=new', '--mute-audio', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
 		'--no-first-run', '--enable-unsafe-swiftshader', '--window-size=1152,648', 'about:blank'], {stdio: 'ignore'}));
 	const portFile = join(profile, 'DevToolsActivePort');
 	const port = await until('Chrome is up', () => existsSync(portFile) && readFileSync(portFile, 'utf8').split('\n')[0]);

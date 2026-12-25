@@ -567,6 +567,8 @@ func tear_open(much: float) -> void:
 # You've killed it, but it still hangs from your hand.
 func finish() -> void:
 	health = 0
+	for k in cord.size(): # all at once there's nothing left in it
+		cord_was[k] = cord[k].lerp(cord_was[k], 0.15)
 	blink(false)
 	maw.chew(0.3, stride, 0)
 	remove_from_group("enemies")
