@@ -1446,7 +1446,7 @@ func wade() -> void:
 			b.apply_central_impulse((flat * 0.35 + Vector3.UP * 0.7) * b.mass)
 
 func land(sound: String, damage: int) -> void:
-	get_tree().create_timer(0.048, false).timeout.connect(arena.play.bind(sound, null, clampf(1.12 - damage * 0.0016, 0.72, 1.12)))
+	get_tree().create_timer(0.062, false).timeout.connect(arena.play.bind(sound, null, clampf(1.12 - damage * 0.0016, 0.72, 1.12)))
 
 func ricochet(from, s: Dictionary, color: Color) -> void:
 	var at = from

@@ -1609,6 +1609,8 @@ func enemy_died(e: Enemy) -> void:
 	if has("rob"):
 		player.rob()
 	if not quiet:
+		if not city.kaboom.sweeping() and Time.get_ticks_msec() - heard.get("knell", -1000) > 100:
+			play("knell", null, 0.73 if e.boss else 1.0)
 		player.smith.killed(e)
 	var bodies := get_tree().get_nodes_in_group("bodies")
 	if bodies.size() > BODIES and bodies[0].parts and not city.kaboom.sweeping(): # those are still flying

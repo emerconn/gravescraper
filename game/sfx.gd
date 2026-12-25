@@ -17,10 +17,9 @@ const REPORT := {
 	gun_pistol = [1150, 58, 0.056], gun_smg = [1850, 95, 0.029], gun_rifle = [2600, 67, 0.043],
 	gun_sawed_off = [780, 32, 0.0], gun_revolver = [1450, 43, 0.0], gun_minigun = [940, 86, 0.018]}
 const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in = 0.4, lock = 0.9} # how heavy the metal under each is
-# A short impact at the player, then the break out in the world.
-const SMACK := {hit = [0.36, 0], headshot = [0.22, 2], slice = [0.7, 2],
-	head = [0.64, 4], chest = [1.0, 3], rip = [0.42, 2]}
-const RANGE := {kneel = 7.0, knuckle = 7.5, shoulder = 6.0, topple = 8.0, teeter = 9.0, splinter = 9.0, wreck = 9.0,
+# How many large pieces come free, and how long the smaller pieces keep falling.
+const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
+const RANGE := {head = 6.0, chest = 6.5, rip = 5.0, kill = 5.0, kneel = 7.0, knuckle = 7.5, shoulder = 6.0, topple = 8.0, teeter = 9.0, splinter = 9.0, wreck = 9.0,
 	ignite = 6.5, burning = 9.5, embers = 5.0, wall_crash = 7.0,
 	pressure = 6.0, awaken = 11.0, crow_warn = 8.0, hiss = 6.0, steam = 4.0, flame = 7.0,
 	gurgle = 8.0, spit = 8.0, lob = 8.0, acid = 5.0,
@@ -47,8 +46,8 @@ const LEVELS := {
 	grasp = 3.0, hoist = 3.5, hurl = 4.0, collision = 5.0,
 	run = 2.5, pant = -3.0, gasp = -2.0, exhale = -1.0, girder = -4.0,
 	coins = -1.0, nuke = 10.5, mag_out = -5.0, mag_in = -3.0, rack = -2.5, clack = -3.0, shell_in = -3.5, lock = -3.0, click = -3.5, spin = -1.0, rain = -18.0, thunder = 0.5,
-	gun_revolver = 10.0, gun_sawed_off = 10.0, gun_pistol = 9.0, step = -3.5, shuffle = -1.0, casing = -10.0, impact = 5.5, thud = 0.0, groan = -1.5, hit = 0.0,
-	headshot = 1.0, snarl = -3.5, scream = -1.5, slice = 2.5, kill = -0.5, gore = -3.5, chunk = -6.0, plop = -14.5, rip = 2.5, head = 3.5, chest = 3.5, crack = -4.0,
+	gun_revolver = 10.0, gun_sawed_off = 10.0, gun_pistol = 9.0, step = -3.5, shuffle = -1.0, casing = -10.0, impact = 5.5, thud = 0.0, groan = -1.5, hit = 3.5, knell = 0.5,
+	headshot = 5.0, snarl = -3.5, scream = -1.5, slice = 2.5, kill = 0.5, gore = -2.5, chunk = -3.0, plop = -10.5, rip = 2.5, head = 3.5, chest = 3.5, crack = -4.0,
 	roar = 3.5, boom = 7.0, blast = 8.5, dig = 4.0, hurt = -6.5, gun_minigun = 5.5, gun_smg = 7.5, gun_rifle = 8.5, gun_nail_gun = 6.5, gun_freeze = 0.0,
 	buy = -2.5, deny = -2.0, wind = -12.0, strain = 0.5, heart = 0.5, far = 0.5, wonder = 0.0, heal = -0.5, power = 0.5, swing = -8.0, orb = 3.0, die = -7.0, reload_minigun = -13.5,
 	gun_scythe = -1.0, gun_gravity = 4.5, gun_tesla = -0.5, shatter = 3.5, freeze = 2.5, wave = -4.0, rumble = 3.0} # dB
@@ -56,7 +55,7 @@ const EASE := 0.25 # the last share of every layer slides to silence; stopping s
 const VOICES := 18 # sounds at once; beyond that the small ones make way
 const SMALL := ["embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
-const MOST := {knuckle = 3, shoulder = 2, topple = 2, splinter = 2,
+const MOST := {knell = 2, knuckle = 3, shoulder = 2, topple = 2, splinter = 2,
 	ignite = 3, burning = 2, embers = 2, wall_crash = 2,
 	pressure = 3, awaken = 3, hammer = 3, gears = 1,
 	hiss = 3, steam = 2, flame = 3,
@@ -102,7 +101,7 @@ static func recipes() -> Dictionary:
 		exhale = {shape = Shapes.ALL.pant[1], drive = 1.2, loud = 0.94, detail = 0.24, onset = 0.13,
 			body = {drive = 1.05, v = [[0, 0.34, 0.42, 156, 96, 0.92, 0.29, 0.68], [0.26, 0.85, 0.21, 119, 74, 0.98, 0.64, 0.18]],
 				n = [[0, 1.39, 0.94, 2290, 1150, 430, 0.28, 1.45], [0.32, 0.78, 0.26, 3800, 1800, 920, 0.11, 3.4]]}},
-		gasp = [],
+		gasp = [], knell = many(3, knell),
 		freeze = {rate = 32000, drive = 1.3, loud = 0.7, n = [[0, 0.7, 0.5, 3000, 9000, 2200, 0.15, 5], [0.12, 0.02, 0.8, 12000, 7000, 2500, 0.0005, 200], [0.21, 0.02, 0.9, 12000, 6000, 2000, 0.0005, 180], [0.33, 0.03, 1.0, 11000, 5000, 1800, 0.0005, 140]], m = [[0.2, 0.4, 0.2, 3300, 12]]},
 	}
 	for id: String in Guns.ALL:
@@ -219,7 +218,7 @@ static func recipes() -> Dictionary:
 						n = [[0, 0.12, 1.0, 2150, 820, 170, 0.002, 34], [0.032, 0.79, 0.63, 8900, 3700, 2150, 0.055, 3.8]]}
 					r[n][-1].detail = 0.95
 				elif n == "hatch":
-					r[n][-1].body = smack([1.0, 5], false)
+					r[n][-1].body = fracture("chest")
 					r[n][-1].detail = 0.88
 				elif n == "tear_free":
 					r[n][-1].body = {drive = 2.4, under = 0.78,
@@ -230,7 +229,7 @@ static func recipes() -> Dictionary:
 					for leg in 5:
 						r[n][-1].body.n.append([leg * 0.028, 0.023, vary(0.8), vary(5300), 800, 580, 0.0004, 130])
 				elif n in ["clamp", "snap"]:
-					r[n][-1].body = smack([0.5, 2] if n == "clamp" else [0.12, 1], false)
+					r[n][-1].body = fracture("rip" if n == "clamp" else "crack")
 					r[n][-1].detail = 1.0
 				elif n == "grind":
 					r[n][-1].delay = 0.062
@@ -243,7 +242,7 @@ static func recipes() -> Dictionary:
 						[0.43, 0.55, 0.96, 480, 2400, 120, 0.29, 3],
 						[0.83, 0.44, 0.95, 550, 3200, 150, 0.25, 3.5]]}
 				elif n in ["join_bone", "skull"]:
-					r[n][-1].body = smack([0.78, 2] if n == "skull" else [0.38, 0], false)
+					r[n][-1].body = strike(n == "skull")
 					r[n][-1].detail = 0.83
 				elif n == "stitch":
 					r[n][-1].delay = 0.066
@@ -332,9 +331,28 @@ static func recipes() -> Dictionary:
 						t = [[0.001, 0.12, 1.15, vary(170), 61, 0.001, 32]]}
 				elif n == "step":
 					r[n][-1].body = boot()
-				elif n in SMACK:
-					r[n][-1].body = smack(SMACK[n], n == "slice")
-					r[n][-1].detail = 0.8 if n == "headshot" else 0.58
+				elif n in ["hit", "headshot"]:
+					r[n][-1].body = strike(n == "headshot")
+					r[n][-1].detail = 0.7
+					r[n][-1].body.n.append([0.018, 0.068, 0.83, 3700, 750, 390, 0.005, 59])
+				elif n in BREAKS:
+					r[n][-1].body = fracture(n)
+					r[n][-1].detail = 1.15
+					r[n][-1].delay = randf_range(0.041, 0.067) if n != "slice" else 0.0
+				elif n == "kill":
+					# A strangled vowel, cut off by a last involuntary gasp.
+					r[n][-1].delay = 0.078
+					r[n][-1].body = {drive = 1.7,
+						v = [[0, 0.23, 0.68, vary(149), 49, 0.41, 0.85, 0.05],
+							[0.21, 0.24, 0.29, 75, 45, 0.86, 0.22, 0.05]],
+						n = [[0.15, 0.14, 0.58, 3250, 800, 680, 0.018, 21]]}
+					r[n][-1].detail = 1.36
+				elif n in ["gore", "chunk", "plop", "thud"]:
+					var heavy := n == "thud"
+					r[n][-1].body = {drive = 2.0, under = 0.64,
+						n = [[0, 0.057, 1.0, 1450 if heavy else 5700, 510, 210, 0.001, 56],
+							[vary(0.053), 0.08, 0.48, 3100, 760, 360, 0.002, 52]],
+						t = [[0, 0.19 if heavy else 0.065, 0.94, vary(217), 54, 0.001, 21 if heavy else 59]]}
 	return r
 
 static func many(count: int, make_one: Callable) -> Array:
@@ -423,21 +441,48 @@ static func chip() -> Dictionary:
 		at += randf_range(0.02, 0.06)
 	return r
 
-static func smack(spec: Array, blade: bool) -> Dictionary:
-	var big: float = spec[0]
-	var r := {drive = 2.15,
-		n = [[0, 0.007, 1.1, 11500, 3800, 1200, 0.0001, 350],
-			[0, 0.045 + big * 0.045, 1.5, vary(2400 - big * 1200), 400, 160, 0.0003, 83 - big * 37]],
-		t = [[0.001, 0.052 + big * 0.04, 0.68, vary(210), 96, 0.0005, 62 - big * 24]]}
-	var at := 0.007
-	for i: int in spec[1]:
-		r.n.append([at, 0.012, 1.6 / sqrt(i + 1), vary(8700), 2800, 900, 0.0001, 260])
-		at += randf_range(0.019, 0.038)
-	if spec[1] and not blade:
-		r.n.append([at, 0.039, 0.72, vary(4400), 1300, 650, 0.0004, 100])
-	if blade:
-		r.n.append([0, 0.13, 0.75, 5400, 13000, 4300, 0.015, 24])
-		r.m = [[0.004, 0.16, 0.14, vary(2600), 27]]
+# Felt in the hands. The second contact on a headshot is teeth striking each other.
+static func strike(skull: bool) -> Dictionary:
+	var r := {drive = 3.2,
+		n = [[0, 0.016, 1.1, 9700, 1900, 920, 0.0002, 149],
+			[0.003, 0.08, 1.52, vary(1810), 430, 190, 0.001, 48]],
+		t = [[0, 0.09, 1.04, vary(304), 88, 0.0004, 48]]}
+	if skull:
+		var bite := randf_range(0.022, 0.033)
+		r.n.append([bite, 0.041, 1.82, 12700, 2800, 1300, 0.0001, 93])
+		r.m = [[bite, 0.082, 0.83, vary(1880), 51], [bite + 0.026, 0.09, 0.38, 3170, 47]]
+		r.t.append([bite, 0.083, 0.86, 515, 137, 0.0002, 61])
+	return r
+
+# A cracked funeral bell, struck once and caught in the hand. One per killing shot,
+# however many pellets or bodies, even when the target is across the roof.
+static func knell() -> Dictionary:
+	return {rate = 16000, loud = 0.93, drive = 2.6,
+		t = [[0.093, 0.21, 1.13, 152, 43, 0.002, 19]],
+		n = [[0.092, 0.115, 1.25, 2300, 380, 170, 0.001, 33], [0.117, 0.17, 0.42, 4800, 850, 450, 0.028, 16]],
+		m = [[0.092, 0.49, 0.94, 317, 8], [0.098, 0.36, 0.66, 351, 11], [0.106, 0.22, 0.49, 1193, 17]]}
+
+# Hard first break, smaller fractures spreading away, then an uneven shower.
+static func fracture(n: String) -> Dictionary:
+	var count: int = BREAKS[n][0]
+	var length: float = BREAKS[n][1]
+	var r := {drive = 2.4, m = [], n = [], t = []}
+	var at := 0.0
+	for i in count:
+		var weight := 1.0 / sqrt(i + 1)
+		r.n.append([at, 0.031, 1.5 * weight, vary(9200), 2100, 820, 0.0001, 126])
+		r.t.append([at, 0.067, weight, vary(435), 114, 0.0004, 49])
+		at += randf_range(0.009, 0.034)
+	if n == "slice":
+		r.n.append([0, 0.13, 0.78, 5300, 12300, 3800, 0.019, 22])
+		r.m.append([0.008, 0.21, 0.48, vary(2380), 23])
+	elif n != "crack":
+		r.n.append([0.014, length, 0.91, 2790, 430, 165, 0.004, 5.4 / length])
+		for i in count * 3:
+			var u := randf()
+			at = 0.039 + length * u
+			r.n.append([at, 0.024, 0.68 - u * 0.51, vary(5200), 930, 520, 0.0002, 147])
+			r.t.append([at, 0.031, 0.53 - u * 0.39, vary(780), vary(247), 0.0003, 112])
 	return r
 
 static func vary(x: float) -> float:
