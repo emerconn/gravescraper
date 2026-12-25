@@ -647,10 +647,13 @@ func let_fall(crate: AABB, way: Vector3) -> void:
 	about.transform.origin = crate.get_center()
 	about.collision_mask = BODY | DEAD
 	for hit in get_world_3d().direct_space_state.intersect_shape(about, 200):
-		var b: RigidBody3D = hit.collider
-		if b.freeze: # nailed to it, unless a necromancer is putting it back together
+		var b := hit.collider as RigidBody3D
+		if not b: # someone who's dying on their feet
+			continue
+		if b.freeze: # nailed to it, unless a necromancer is putting it back together, or it's nailed to what's next to it
 			var whose: Enemy = b.get_meta("zombie")
-			if get_tree().get_nodes_in_group("enemies").any(func(e: Enemy) -> bool: return e is Rites and whose in e.revivals):
+			if get_tree().get_nodes_in_group("enemies").any(func(e: Enemy) -> bool: return e is Rites and whose in e.revivals) \
+				or Floors.WAYS.any(func(w: Vector2i) -> bool: return not ray(b.position, b.position + Vector3(w.x, 0, w.y) * 0.5, WORLD).is_empty()):
 				continue
 			b.freeze = false
 		b.sleeping = false # those that lie still don't notice that it's gone
@@ -662,7 +665,7 @@ func let_fall(crate: AABB, way: Vector3) -> void:
 		if arrow.chained():
 			arrow.chain.snap(0 if arrow == arrow.chain.ends[0] else Chain.POINTS)
 		var fall: Tween = arrow.create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		var time := sqrt((tip.y - crate.position.y) / 4.9)
+		var time := sqrt(maxf(tip.y - crate.position.y, 0) / 4.9)
 		fall.tween_property(arrow, "global_position:y", crate.position.y + 0.03, time)
 		fall.tween_property(arrow, "rotation:x", 0.0, time)
 

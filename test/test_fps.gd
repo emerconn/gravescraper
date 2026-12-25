@@ -670,7 +670,14 @@ func charges(a, p) -> void:
 	arrow.stick({position = top + Vector3(0.5, 0, 0.5)}, Vector3(0.3, -1, 0))
 	await frames(100)
 	var lay: bool = lump.sleeping and lump.position.y > top.y and arrow.global_position.y > top.y - 0.3
+	var falls = dummy(a, Vector3(top.x + 1.45, low, top.z)) # somebody next to it dies on their feet just then
+	falls.death = "knees"
+	falls.health = 0
+	falls.dying = 0.7
+	falls.collision_layer = a.DEAD
+	await frames(2)
 	a.smash(cell, Vector3.BACK)
+	falls.free()
 	await frames(100)
 	check(lay and lump.position.y < low + 0.3 and arrow.global_position.y < low + 0.1, "what lay on a crate asleep or was stuck in it falls down when it breaks (%.2f and %.2f m)" % [lump.position.y - low, arrow.global_position.y - low])
 	strip(a)

@@ -670,6 +670,9 @@ func down() -> void:
 	var p = a.player
 	var c = a.coop
 	a.timer = INF
+	for e in c.roll.values(): # one was quicker, and would join in
+		e.hurt(9999)
+	a.to_spawn = 5
 	p.position = Vector3(12 + who * 8, 0, 14)
 	await wait(0.5)
 	if who == 0:
