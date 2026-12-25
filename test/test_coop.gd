@@ -437,6 +437,13 @@ func wings() -> void:
 		else:
 			check(await until(func() -> bool: return a.coop.mates[0].drones.size() == 1 and a.coop.mates[0].drones.values()[0][0].visible, 10), "ONE's %s is there" % id)
 		await wait(0.5)
+		if who and id == "drone": # as whoever flies it sees it, not with all four arms on one side
+			var it: Node3D = a.coop.mates[0].drones.values()[0][0]
+			var rotors := range(4).map(func(k: int) -> Vector3: return it.global_basis.inverse() * (it.get_node("arm%d/rotor" % k).global_position - it.global_position))
+			check(rotors.reduce(func(sum: Vector3, r: Vector3) -> Vector3: return sum + r).length() < 0.3 and absf(it.scale.x - kit.Quad.GROWS) < 0.01, "with a rotor at each corner, and as big as it is %s" % [rotors])
+			a.coop.mates[0].shoots(it.global_position, it.global_position + Vector3(3, -4, 0))
+			await wait(0.3)
+			check((-it.get_node("gun").global_basis.z.normalized()).angle_to(Vector3(3, -4, 0)) < 0.1, "and its gun points where it shoots")
 		await all_at(id)
 		if who == 0:
 			kit.flying[-1].queue_free()

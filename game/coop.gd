@@ -672,6 +672,7 @@ func hear(from: int, what: String, v: Array) -> void:
 				for s: Variant in v:
 					if s is Array and fits(s, [TYPE_VECTOR3, TYPE_VECTOR3, TYPE_COLOR, TYPE_FLOAT, TYPE_FLOAT, TYPE_FLOAT]):
 						arena.tracer(s[0], s[1], s[2], clampf(s[3], 0.001, 0.2), clampf(s[4], 0.01, 0.5), null, s[5])
+						mates[from].shoots(s[0], s[1])
 				arena.quiet = false
 		"noise":
 			if fits(v, [TYPE_STRING, TYPE_FLOAT, TYPE_FLOAT]) and mates.has(from):

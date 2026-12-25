@@ -38,7 +38,7 @@ var down := false # waiting for someone to help them up
 var away := false # in the menu
 var up := false # at the top of the stairs
 var sign := Label3D.new()
-var drones := {} # which one: [it, its kind, where it was and is]
+var drones := {} # which one: [it, its kind, where it was and is, which way it shoots, and for how much longer its gun points there]
 var track: Array = [] # what came from them: [when by their clock, feet, parts, which arms and guns show, gun]
 var clock := -1.0 # and where on it you are
 var newest := 0.0 # what their clock says now
@@ -221,10 +221,10 @@ func take_drones(b: PackedByteArray, at: float) -> void:
 		if not drones.has(id):
 			var it := Kit.model(kind)
 			it.top_level = true
-			it.scale = Vector3.ONE * {drone = 1.0, kamikaze = Kit.Dart.GROWS, apache = Kit.Gunship.BIG}[kind]
+			it.scale = Vector3.ONE * {drone = Kit.Quad.GROWS, kamikaze = Kit.Dart.GROWS, apache = Kit.Gunship.BIG}[kind]
 			it.hide()
 			add_child(it)
-			drones[id] = [it, kind, []]
+			drones[id] = [it, kind, [], Vector3.FORWARD, 0.0]
 		drones[id][2].append([at, Transform3D(Basis(turn_of(b, i + 9)), place(b, i + 3) + Vector3.UP * Arena.floor_y(wave))])
 	for id: int in drones.keys():
 		if not there.has(id):
@@ -238,6 +238,25 @@ func fly(delta: float) -> void:
 			d[0].show()
 			d[0].global_transform = now[0][1].interpolate_with(now[1][1], now[2]).scaled_local(d[0].scale)
 			Kit.turn(d[0], d[1], delta)
+		var gun: Node3D = d[0].get_node_or_null("gun")
+		if gun:
+			d[4] -= delta
+			var way: Vector3 = d[3] if d[4] > 0 else -d[0].global_basis.z.normalized()
+			var to: Basis = d[0].global_basis.orthonormalized().inverse() * Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.97 else Vector3.RIGHT)
+			gun.basis = gun.basis.orthonormalized().slerp(to, 1 - exp(-delta * (40 if d[4] > 0 else 8)))
+
+# A shot of theirs. If it began nearer to something they have in the air than to them, that's what fired it, and its gun points there.
+func shoots(from: Vector3, to: Vector3) -> void:
+	var least := from.distance_to(global_position + Vector3.UP * 1.4)
+	var by: Array = []
+	for d: Array in drones.values():
+		var far := from.distance_to(d[0].global_position)
+		if d[0].has_node("gun") and far < least:
+			least = far
+			by = d
+	if by and from.distance_to(to) > 0.1:
+		by[3] = from.direction_to(to)
+		by[4] = 1.0
 
 # The two of a track on either side of this moment, and how far it is from one to the other. What's older is thrown away.
 static func between(track: Array, at: float) -> Array:

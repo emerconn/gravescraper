@@ -43,7 +43,6 @@ func _ready() -> void:
 	add_to_group("drones")
 	look = model()
 	add_child(look)
-	fold(look, 1.0)
 	gun = look.get_node("gun")
 	heading = rotation.y
 	laser.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -232,6 +231,7 @@ static func turn_rotors(root: Node3D, by: float) -> void:
 	for i in 4:
 		root.get_node("arm%d/rotor" % i).rotation.y += by * (1 if i in [0, 3] else -1)
 
+# Ready to fly, wherever it's shown.
 static func model() -> Node3D:
 	if made.is_empty():
 		make()
@@ -260,6 +260,7 @@ static func model() -> Node3D:
 	var light := Arena.mesh_box(Vector3(0.05, 0.018, 0.02), lamp(false), Vector3(0, 0.02, 0.128))
 	light.name = "light"
 	root.add_child(light)
+	fold(root, 1.0)
 	return root
 
 static func make() -> void:
