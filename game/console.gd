@@ -13,7 +13,7 @@ money [amount]      10000 if you don't say
 health [amount]     heals you, or adds this much, even past your most
 ammo                endless ammo (again to turn off)
 perk <name|all>
-drop <power-up>
+drop <power-up>     puts one in front of you; it stays until you take it
 spawn <zombie> [how many]
 floor <number>      go straight to a floor
 kill                kills every zombie
@@ -29,6 +29,20 @@ var past: Array[String] = []
 var hint := Label.new() # what you could be typing
 var cycle: Array[String] = [] # whole lines Tab goes through
 var turn := 0
+
+# A few steps ahead of you, or to one side if there's no room, and never on top of another drop.
+func before_you() -> Vector3:
+	var p = arena.player
+	var ahead: Vector3 = -p.basis.z
+	for k in 16:
+		var way := ahead.rotated(Vector3.UP, (k + 1) / 2 * 0.4 * (1 if k % 2 else -1))
+		for far: float in [4.0, 3.0, 2.2]: # any nearer and you'd have it already
+			var at: Vector3 = p.position + way * far
+			var from: Vector3 = p.position + Vector3.UP * 0.6
+			if arena.map.get(arena.cell_of(at), " ") not in "# c" and not arena.ray(from, from + way * (far + 0.4), arena.WORLD) \
+					and get_tree().get_nodes_in_group("drops").all(func(d: Node3D) -> bool: return d.position.distance_to(at + Vector3.UP) > 1.2):
+				return at
+	return p.position
 
 func _ready() -> void:
 	visible = false
@@ -170,8 +184,9 @@ func run(line: String) -> String:
 			var id := find(arg, arena.DROPS)
 			if not id:
 				return "Which power-up? " + ", ".join(arena.DROPS.keys())
-			arena.add_drop(id, p.position)
-			return arena.DROPS[id].name
+			arena.add_drop(id, before_you())
+			get_tree().get_nodes_in_group("drops")[-1].set_meta("life", 9999.0)
+			return arena.DROPS[id].name + ", in front of you"
 		"spawn":
 			var id := find(arg, Enemy.KINDS.merged(Enemy.FLIERS))
 			if not id:

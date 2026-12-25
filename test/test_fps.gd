@@ -3800,6 +3800,17 @@ func guns() -> void:
 	p.hurt(1000, p.position)
 	check(p.health > 0 and not a.over, "console god mode")
 	con.run("god")
+	var there := get_nodes_in_group("drops")
+	for i in 3:
+		con.run("drop ammo")
+	var put: Array = get_nodes_in_group("drops").filter(func(d): return d not in there)
+	await frames(30)
+	check(put.size() == 3 and put.all(func(d): return is_instance_valid(d) and d.position.distance_to(p.position + Vector3.UP) < 4.5) and put[0].position.distance_to(put[1].position) > 1, "console puts drops in front of you, and you walk to them")
+	p.position = put[0].position - Vector3.UP
+	await frames(3)
+	check(not is_instance_valid(put[0]) and is_instance_valid(put[1]), "and take the one you reach")
+	put[1].free()
+	put[2].free()
 	con.run("perk all")
 	check(p.perks.size() == a.Perks.ALL.size(), "console gives perks")
 	p.perks.clear()
