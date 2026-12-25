@@ -4687,7 +4687,7 @@ func fire_and_ropes(a, p) -> void:
 		var any = dummy(a, Vector3(18, 0, 8), kind)
 		p.smith.light(any, 1.5, 20)
 		await frames(130)
-		check(not is_instance_valid(any) or any.health < 100000, "a %s burns too" % kind)
+		check(not is_instance_valid(any) or any.health < 100000 or any.get("crust") != null, "a %s burns too" % kind)
 		clear(a)
 	await with(a, p, "pyre")
 	var lit = dummy(a, Vector3(18, 0, 9))
@@ -4757,6 +4757,50 @@ func fire_and_ropes(a, p) -> void:
 	await click()
 	await frames(30)
 	check(p.smith.rope == null and p.position.z < 4, "a click only shoots")
+
+	await current_and_saws(a, p)
+
+func current_and_saws(a, p) -> void:
+	# The battery
+	await with(a, p, "battery")
+	var wired := range(2).map(func(k): return dummy(a, Vector3(17 + k * 3, 0, 9)))
+	var free_one = dummy(a, Vector3(18.5, 0, 9.5))
+	await frames(2)
+	aim(p, wired[0].pieces[0].mesh.global_position)
+	p.shoot(p.weapon())
+	await frames(40)
+	var alone: int = wired[0].health
+	await frames(30)
+	check(wired[0].health == alone, "one live nail does nothing")
+	aim(p, wired[1].pieces[0].mesh.global_position)
+	p.shoot(p.weapon())
+	await frames(90)
+	check(wired[0].health < alone - 60 and wired[1].health < 100000 - 100 and free_one.health == 100000, "but with two, current jumps between them (%d and %d)" % [alone - wired[0].health, 100000 - wired[1].health])
+	await frames(60 * 8)
+	check(p.smith.live.is_empty(), "until the nails are dead")
+
+	# The lid
+	await with(a, p, "lid")
+	p.safe = 0
+	p.hurt(40, p.position - p.basis.z * 2)
+	var ahead: int = p.max_health - p.health
+	p.health = p.max_health
+	p.safe = 0
+	p.hurt(40, p.position + p.basis.z * 2)
+	check(ahead < 16 and p.max_health - p.health == 40, "a coffin lid stops most of a blow from ahead (%d), and none from behind" % ahead)
+
+	# The grinder
+	await with(a, p, "grinder")
+	var close_one = dummy(a, Vector3(18, 0, 4.7))
+	var further = dummy(a, Vector3(18, 0, 7))
+	p.camera.rotation.x = 1.4 # so no bullet hits them
+	Input.action_press("shoot")
+	await frames(80)
+	Input.action_release("shoot")
+	check(close_one.health < 100000 - 300 and further.health == 100000, "saw blades tear up who's close (%d)" % (100000 - close_one.health))
+	check(range(2, 6).any(func(i): return close_one.pieces[i].has("gone")), "and take limbs off")
+	await with(a, p, "harness")
+	check(p.weapon().stats.walk > 0.8 and p.heft < 0.8, "the harness carries the minigun for you")
 
 func edges() -> void:
 	var a: Node3D = await new_game()

@@ -1687,6 +1687,7 @@ func blade_through(e) -> Vector3:
 func hurt(damage: int, from: Vector3, bite := false) -> void:
 	if arena.over or god or down or arena.coop and arena.coop.busy or not bite and (safe > 0 or wrestles()):
 		return
+	damage = smith.blocks(damage, from) if not bite else damage
 	safe = HURT_DELAY
 	trophies = 0
 	health = maxi(health - damage, 0)

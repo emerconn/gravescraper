@@ -14,6 +14,8 @@ const ASH := 5.5 # metres that an urn blows open
 const TICK := 0.35 # seconds between two burns
 const JUMPS := 3 # how often fire goes on from one to the next
 const FUSE := 1.7
+const ARCS := {reach = 7.5, every = 0.24, lasts = 8.0, most = 12}
+const SAW := {reach = 2.3, every = 0.085}
 const REELS := {them = 17.0, you = 19.0, most = 3.0} # m/s, and seconds before it gives up
 
 var me: CharacterBody3D
@@ -35,6 +37,10 @@ var reeled := 0.0 # seconds it has been pulling
 var stopped := 0.0 # and how long it hasn't moved you
 var haul := Vector3.ZERO # how it moves you
 var reel := 0.0 # how far it has turned
+var live := [] # who has a nail with current in it: [who, seconds left, how much it hurts]
+var next_arc := 0.0
+var battered := Vector3.ZERO # how the lid is knocked about
+var next_cut := 0.0
 
 func _init(player: CharacterBody3D) -> void:
 	me = player
@@ -58,9 +64,13 @@ func step(delta: float) -> void:
 	burn(delta)
 	fizz(delta)
 	wind(delta)
+	conduct(delta)
+	battered = battered.lerp(Vector3.ZERO, 1 - exp(-delta * 9))
 	var g: Dictionary = me.weapon()
 	if g.has("away"):
 		return
+	if has("grinds"):
+		grind(delta)
 	if has("bayonet"):
 		g.bloody = maxf(g.get("bloody", 0.0) - delta, 0)
 		charge()
@@ -93,6 +103,8 @@ func loads(g: Dictionary, s: Dictionary) -> Dictionary:
 # Somebody was hit, and has already been hurt.
 func hits(hit: Dictionary, s: Dictionary) -> void:
 	var e = hit.collider
+	if s.has("live"):
+		electrify(e, maxi(int(s.damage * 0.35), 1))
 	if s.has("winch") and rope and not hooked:
 		hooked = e
 	if s.has("burns") and e.health > 0:
@@ -495,6 +507,133 @@ func wind(delta: float) -> void:
 	me.dodging = 0
 	me.safe = maxf(me.safe, 0.1)
 
+# --- Nails with current in them ---
+
+func electrify(e, hurts: int) -> void:
+	for l: Array in live:
+		if is_same(l[0], e):
+			l[1] = ARCS.lasts
+			l[2] = maxi(l[2], hurts)
+			return
+	live.append([e, ARCS.lasts, hurts])
+	if live.size() > ARCS.most:
+		live.pop_front()
+	next_arc = minf(next_arc, 0.06)
+
+# It runs through everyone who has one, from each to the nearest, and the dead conduct as well.
+func conduct(delta: float) -> void:
+	live = live.filter(func(l: Array) -> bool: return is_instance_valid(l[0]) and not l[0].is_queued_for_deletion() and l[1] > 0)
+	for l: Array in live:
+		l[1] -= delta
+	next_arc -= delta
+	if next_arc > 0 or not live:
+		return
+	next_arc = ARCS.every * randf_range(0.7, 1.3)
+	var done := []
+	for l: Array in live:
+		var from: Vector3 = chest(l[0])
+		var to: Array = []
+		var best: float = ARCS.reach
+		for other: Array in live:
+			var far := from.distance_to(chest(other[0]))
+			if not is_same(other[0], l[0]) and other not in done and far < best:
+				best = far
+				to = other
+		done.append(l)
+		if not to:
+			if live.size() == 1: # nowhere to go
+				spark(from, 3)
+			continue
+		arc(from, chest(to[0]))
+		for one: Array in [l, to]:
+			spark(chest(one[0]), 6)
+			var e = one[0]
+			if e.health > 0:
+				e.slow = maxf(e.slow, 0.5)
+				e.jolt = Vector3(randf_range(-0.8, 0.8), randf_range(-0.8, 0.8), randf_range(-0.5, 0.5))
+				e.hurt(one[2])
+			for b: RigidBody3D in e.parts: # they dance
+				if not b.freeze:
+					b.sleeping = false
+					b.apply_central_impulse((e.random_direction() * 2.4 + Vector3.UP * 1.2) * b.mass)
+
+func chest(e: Node3D) -> Vector3:
+	return e.parts[0].position if e.parts else e.middle()
+
+func spark(at: Vector3, many: int, big := 0.04) -> void:
+	var s = arena.burst(at, Color("9fe6ff"), many, big)
+	s.shine = 3.5
+	s.fastest = big * 125
+	s.life = 0.35
+
+# Crooked, and never the same way twice.
+func arc(from: Vector3, to: Vector3, wide := 0.06, color := Color("8fdcff"), time := 0.11) -> void:
+	var many := clampi(int(from.distance_to(to) / 0.9), 2, 9)
+	var at := from
+	for i in many:
+		var next := from.lerp(to, (i + 1.0) / many)
+		if i < many - 1:
+			next += Vector3(randfn(0, 0.2), randfn(0, 0.2), randfn(0, 0.2))
+		arena.tracer(at, next, color, wide * randf_range(0.6, 1.3), time, null, 0.02)
+		at = next
+	arena.play("gun_tesla", (from + to) / 2, randf_range(1.8, 2.3), -7)
+
+# --- The coffin lid ---
+
+# What gets through of a blow from there.
+func blocks(damage: int, from: Vector3) -> int:
+	var side := me.to_local(from) * Vector3(1, 0, 1)
+	if not has("shield") or side.normalized().z > -0.35 or me.dash > 0.6 or me.weapon().has("away"):
+		return damage
+	battered = Vector3(randf_range(0.35, 0.6), randf_range(-0.3, 0.3), randf_range(-0.35, 0.35))
+	me.shove.speed.z += 1.6
+	me.kick.speed += Vector3(0.8, randf_range(-1, 1), randf_range(-1.5, 1.5))
+	arena.play("splinter", null, randf_range(1.0, 1.3), -1)
+	arena.play("shoulder", null, 1.2, 1)
+	var chips = arena.burst(me.gun.global_transform * Vector3(-0.28, 0.0, -0.4), Color("6b4a2a"), 14, 0.035)
+	chips.shine = 0
+	chips.fastest = 4.0
+	return maxi(int(damage * me.weapon().stats.shield), 1)
+
+# --- The meat grinder ---
+
+func grind(delta: float) -> void:
+	next_cut -= delta
+	if me.spinning < 0.55 or next_cut > 0:
+		return
+	next_cut = SAW.every
+	var s: Dictionary = me.weapon().stats
+	var way: Vector3 = -me.basis.z
+	var found := false
+	for e in me.in_front("enemies", SAW.reach) + me.in_front("bodies", SAW.reach):
+		if e.rising > 0 or absf((e.position - me.position).dot(me.basis.x)) > 0.85:
+			continue
+		found = true
+		var at: Vector3 = chest(e)
+		arena.spray(at, (Vector3.UP * 0.9 + me.basis.x * randf_range(-0.9, 0.9) - way * 0.2).normalized(), 1.7)
+		if e.pieces.size() > 1:
+			var i: int = [0, 0, 1, 2, 3, 4, 5].pick_random()
+			if not e.pieces[i].has("gone"):
+				e.wound(i, Vector3(randf_range(-0.12, 0.12), randf_range(-0.15, 0.15), -0.08), 40)
+				if e.is_limb(i) and randf() < 0.4 and not e.slams:
+					e.sever(i, (Vector3.UP * 5 + me.basis.x * randf_range(-4, 4)))
+					e.lose(i)
+		if e.health > 0:
+			e.hurt(int(s.damage * 1.3))
+			if e.health > 0: # it's caught in them
+				e.slow = 0.4
+				e.attack = maxf(e.attack, 0.5)
+				e.jolt = Vector3(randf_range(-0.6, 0.6), randf_range(-0.7, 0.7), randf_range(-0.5, 0.5))
+		elif e.parts:
+			e.shove(way * 2 + Vector3.UP * 2)
+		break # one at a time, they're thick
+	if found:
+		me.shake = maxf(me.shake, 0.45)
+		me.wrist.speed += Vector3(randfn(0, 1.6), randfn(0, 1.6), randfn(0, 2.2))
+		arena.play("grind", null, randf_range(0.8, 1.2), 5)
+		arena.play("gore", null, randf_range(0.8, 1.2), -2)
+		arena.burst(me.gun.global_transform * Vector3(0, 0.1, -0.7), Color("ffc060"), 5)
+
 # --- The bell ---
 
 # They all stop where they are and turn their heads. Just long enough to reload.
@@ -577,6 +716,12 @@ func pose(delta: float, t: float) -> void:
 			left.position = left.position.lerp(Vector3(-0.012, 0.115 + 0.035 * sin(back * PI), lerpf(-0.075, 0.105, back)), fans)
 			left.rotation = left.rotation.lerp(Vector3(0.5 - back * 0.7, 0.35, -0.5), fans)
 			Armory.grasp(left, true)
+		if s.has("live") and randf() < delta * 5:
+			spark(gun.global_transform * Vector3(-0.01, 0.02, -0.42), 4, 0.008)
+		if s.has("shield"):
+			gun.get_node("lid").rotation = battered + Vector3(-me.wrist.at.x * 0.5, 0.12, me.wrist.at.z * 0.4)
+		if gun.has_node("arm"): # stays with your chest, while the gun moves
+			gun.get_node("arm").rotation = Vector3(me.wrist.at.x * -1.2 - me.arms.at.y * 2, me.wrist.at.y * -1.2, 0)
 		if s.has("winch"):
 			gun.get_node("reel").rotation.x = reel
 		if s.has("burns") and s.has("flies") and gun.get_node("mag").visible and gun.get_node("mag").position.length() < 1.0 and randf() < delta * 22:
