@@ -208,5 +208,14 @@ func encounter(a, which: String) -> bool:
 			assert("hammer" in a.heard and "flare" in a.heard and get_node_count_in_group("playing_gears") == 0)
 			m.use()
 			await create_timer(0.6).timeout
+		"crow":
+			var bird = put.call("crow", 0, 6)
+			bird.position = p.position + Vector3(3, 2.35, -5.4)
+			bird.velocity = Vector3.ZERO
+			bird.warn()
+			await create_timer(0.38).timeout
+			assert("crow_warn" in a.heard)
+			p.click = 0.08
+			await create_timer(1.98).timeout
 		_: return false
 	return true

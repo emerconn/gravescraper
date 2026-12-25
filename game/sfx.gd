@@ -20,12 +20,13 @@ const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in
 # A short impact at the player, then the break out in the world.
 const SMACK := {hit = [0.36, 0], headshot = [0.22, 2], slice = [0.7, 2],
 	head = [0.64, 4], chest = [1.0, 3], rip = [0.42, 2]}
-const RANGE := {hiss = 6.0, steam = 4.0, flame = 7.0,
+const RANGE := {crow_warn = 8.0, hiss = 6.0, steam = 4.0, flame = 7.0,
 	gurgle = 8.0, spit = 8.0, lob = 8.0, acid = 5.0,
 	spiral = 7.0, join_bone = 7.0, stitch = 7.0, skull = 7.0, reborn = 8.0,
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	crow_warn = 3.5,
 	gears = -7.0, hammer = 4.0, flare = 5.0,
 	hiss = -1.0, steam = -6.0, flame = 3.0,
 	gurgle = 1.0, spit = 3.0, lob = 3.0, acid = 0.5,
@@ -87,6 +88,8 @@ static func recipes() -> Dictionary:
 						t = [[0, 0.36, 0.95, 185, 44, 0.001, 11]]}
 				elif n in ["wind", "rain", "thunder", "far"]:
 					r[n][-1].rumble = true
+				elif n == "crow_warn":
+					r[n][-1].rise = 0.265
 				elif n == "roar":
 					r[n][-1].bass = 0.72
 				elif n in REPORT:
@@ -711,6 +714,11 @@ static func rebuild(r: Dictionary, loops := false) -> AudioStreamWAV:
 			for i in mini(out.size(), body.size()):
 				body[i] += out[i] * detail
 			out = body
+	if r.has("rise"):
+		# Sweep from slow to fast without changing the duration of the warning.
+		for i in range(out.size() - 1, 0, -1):
+			var at: float = i * (1.0 - r.rise * (1.0 - float(i) / out.size()))
+			out[i] = lerpf(out[int(at)], out[int(at) + 1], at - int(at))
 	if r.has("delay"):
 		var lead := PackedFloat32Array()
 		lead.resize(int(r.delay * rate))

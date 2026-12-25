@@ -151,14 +151,13 @@ func spot(from: Vector3) -> Vector3:
 func warn() -> void:
 	turn_to("hover")
 	bearing = ahead((position - arena.player.position) * Vector3(1, 0, 1))
-	arena.play("shriek", position, 1.7, 1)
 
 func hover(delta: float) -> void:
 	var to := spot(bearing) - position
 	velocity = velocity.move_toward((to * 3.4).limit_length(11), 34 * delta)
 	if to.length() < 1.1 or since > TELL.most:
 		if hang == 0:
-			arena.play("shriek", position, 1.45, 5)
+			arena.play("crow_warn", position + Vector3.UP * MID)
 		hang += delta
 	if hang > TELL.hang:
 		if arena.over or arena.player.leech or not clear(position): # your face is taken
