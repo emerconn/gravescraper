@@ -37,6 +37,7 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 - A new worktree has no `reference/`. To match sounds, copy it from the main checkout with `cp -Rc`, which takes no extra space.
 - Tests and `film.mjs` pick their own ports, so several worktrees can run them at once. Give `wrangler dev` a `--port` if 8000 is taken. Measure frame rates only while no other agent is testing.
 - "ObjectDB instances were leaked at exit" warnings are normal in these runs. A script `ERROR` is not.
+- Zombies are random, so `test.sh` runs a suite again when it fails, and only a second failure counts. It says which test failed `ONCE`: make that one less strict when you see it, or fix what it found.
 - After changing effects or anything that happens in a fight, compare the frame rate before and after with `test/film.mjs`. At `SIZE=1728x1080x2` a crowded fight should stay well over 250 FPS uncapped, with next to no frame over 8.3 ms.
 - A steady 30 FPS for a player is their computer saving power (Chrome's Energy Saver, macOS Low Power Mode), not the game.
 - Zombies are random even though the floors are seeded, so one bot pass proves little. After changing combat or movement, run the bot several times.

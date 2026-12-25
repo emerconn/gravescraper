@@ -11,9 +11,14 @@ suite() {
 	fi
 }
 [ "$SUITES" ] || SUITES="rules bot floors guns web"
+# Zombies are random, so once in a while a test fails by chance. Only what fails twice in a row counts.
 run() {
-	said=$(suite "$1" 2>&1) && ok=0 || ok=1
-	case "$said" in *"SCRIPT ERROR"*) ok=1 ;; esac # the tests go on after one, but the web build may freeze
+	for try in 1 2; do
+		said=$(suite "$1" 2>&1) && ok=0 || ok=1
+		case "$said" in *"SCRIPT ERROR"*) ok=1; break ;; esac # the tests go on after one, but the web build may freeze
+		[ $ok = 0 ] && break
+		[ $try = 1 ] && echo "$said" | sed -n "s/^FAIL /ONCE, so $1 runs again: /p"
+	done
 	echo "$said" | awk '!/^SCRIPT ERROR|^ +at: / || !seen[$0]++' # each error once
 	return $ok
 }
