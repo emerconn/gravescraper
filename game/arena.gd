@@ -1279,6 +1279,9 @@ func choose_way(way: Dictionary, told := false) -> void:
 	off.tween_property(old, "position:y", old.position.y + 60, 1.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	off.tween_callback(old.queue_free)
 	lower_next()
+	if player.position.y > floor_y(wave) + SLAB_H + 0.5: # you were just going up
+		player.position = by_stairs(0, 1.5) + Vector3.UP * (floor_y(wave) + 0.05)
+		player.velocity = Vector3.ZERO
 	play("rumble")
 	play("strain", player.position + Vector3.UP * FLOOR_H, 0.8)
 	player.shake = maxf(player.shake, 0.7)

@@ -298,6 +298,20 @@ func kinds() -> void:
 	await wait(2)
 	check(a.coop.roll.size() == 8, "everybody has them (%d)" % a.coop.roll.size())
 	await same("big ones")
+	for e in of_kind("boss"):
+		e.max_health = 100000
+		e.health = 100000
+		e.told = 100000
+	await all_at("one big boss")
+	for i in 60: # both at once, never in step with the messages
+		for e in of_kind("boss"):
+			e.hurt(25)
+		await wait(randf_range(0.02, 0.07))
+	await all_at("both shot it")
+	await wait(0.8)
+	for e in of_kind("boss"):
+		check(e.health == 100000 - 60 * 25 * 2, "every shot of both counts (%d of %d)" % [100000 - e.health, 60 * 25 * 2])
+	await all_at("counted")
 	if who == 0:
 		put("summoner", Vector3(14, 0, 24), 1)
 	check(await until(func() -> bool: return a.coop.roll.values().any(func(e) -> bool: return e.kind == "summoner" and e.casting > 1), 12), "the summoner's ritual shows")
@@ -315,6 +329,8 @@ func kinds() -> void:
 			e.hurt(99999 if e.kind != "walker" else e.health) # in one piece, for the necromancer
 	check(await until(func() -> bool: return a.coop.roll.is_empty(), 6), "they die for everybody (%d left)" % a.coop.roll.size())
 	await wait(2.5)
+	var up: Array = get_nodes_in_group("bodies").filter(func(e) -> bool: return e.parts.is_empty() or not e.is_physics_processing())
+	check(up.is_empty(), "and fall down, whoever they were after (%d still stand)" % up.size())
 	if who == 0:
 		put("necromancer", Vector3(16, 0, 12), 1)
 	var most := [0] # a function keeps its own copy of a number

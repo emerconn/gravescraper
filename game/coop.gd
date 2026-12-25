@@ -62,6 +62,7 @@ var goes_in := 0.0 # and until the others are fetched
 var helped := 0.0 # how close you are to being up again, 0-1
 var helping := 0.0 # and someone you help
 var waited := 0.0 # seconds you've been waiting
+var asking := {} # who else is
 var streaks := [] # of your shots, since the last message
 var finished := false # everybody starts again
 
@@ -153,7 +154,7 @@ func wait(delta: float) -> void:
 	waited += delta
 	if int(waited / 2) != int(before / 2):
 		ask()
-	if waited > 7 and net.others().all(net.silent):
+	if waited > 7 and net.runs_it() == net.me and net.others().all(func(id: int) -> bool: return net.silent(id) or asking.has(id)):
 		waiting = false
 		meet_all()
 
@@ -191,6 +192,7 @@ func note(n: Array) -> void:
 			else:
 				meet_all()
 		"left":
+			asking.erase(n[1])
 			arena.hud.announce("%s IS GONE" % name_of(n[1]))
 			drop_mate(n[1])
 			for e: Enemy in roll.values():
@@ -239,16 +241,7 @@ func step(delta: float) -> void:
 			continue
 		var e: Enemy = roll[tag]
 		e.sore -= delta
-		if e.health != e.told:
-			net.tell("hurt", [e.tag, e.health - e.told])
-			e.told = e.health
-			e.sore = GRUDGE
-		if e.torn: # sometimes a moment after the shot
-			e.torn = false
-			var gone := gone_of(e)
-			if gone & ~e.told_gone:
-				net.tell("lost", [e.tag, gone, e.crawling])
-				e.told_gone = gone
+		report(e)
 		if mine(e):
 			continue
 		e.unheard += delta
@@ -264,6 +257,19 @@ func step(delta: float) -> void:
 		deny()
 	help(delta)
 	watch_over(delta)
+
+# What has happened to it here since the others heard of it.
+func report(e: Enemy) -> void:
+	if e.health != e.told:
+		net.tell("hurt", [e.tag, e.health - e.told])
+		e.told = e.health
+		e.sore = GRUDGE
+	if e.torn: # sometimes a moment after the shot
+		e.torn = false
+		var gone := gone_of(e)
+		if gone & ~e.told_gone:
+			net.tell("lost", [e.tag, gone, e.crawling])
+			e.told_gone = gone
 
 # A zombie turns to whoever is clearly nearer, unless you've just hurt it, and leaves alone who can't fight.
 func hand_over() -> void:
@@ -384,10 +390,11 @@ func go_live(e: Enemy) -> void:
 
 # Somebody else has it now. Whatever it was doing here ends.
 func give_up(e: Enemy, to: int) -> void:
+	var buried := e.rising > 0
 	e.whose = to
 	e.unheard = 0
 	e.track.clear()
-	e.flags = 0
+	e.flags = RISING if buried else 0 # you may have to go on with it
 	e.set_physics_process(false)
 	if e.standing:
 		e.standing.kill()
@@ -414,7 +421,7 @@ func give_up(e: Enemy, to: int) -> void:
 	e.reeling = 0
 	e.pinned = 0
 	e.kept = 0
-	e.rising = 0
+	e.rising = 0.5 if buried else 0.0
 	if e.frozen > 0:
 		e.frozen = 0
 		e.tint()
@@ -488,6 +495,7 @@ func take_looks(from: int, b: PackedByteArray) -> void:
 	if not mates.has(from):
 		mates[from] = Mate.new(from)
 		arena.game.add_child(mates[from])
+	asking.erase(from)
 	var m: Mate = mates[from]
 	if not m.take(b.slice(4, 4 + Mate.BYTES), at, arena.wave):
 		return
@@ -590,7 +598,9 @@ func hear(from: int, what: String, v: Array) -> void:
 	match what:
 		"hello": # someone new, who needs to know everything
 			if fits(v, [TYPE_INT, TYPE_BOOL]):
-				arena.hud.announce("%s IS HERE" % name_of(from))
+				if not asking.has(from):
+					arena.hud.announce("%s IS HERE" % name_of(from))
+				asking[from] = true
 				if leads():
 					net.tell("state", [state(), false])
 		"state":
@@ -871,6 +881,7 @@ func deny() -> void:
 
 # Somebody else has hurt it, or it got some back.
 func feel(e: Enemy, much: int) -> void:
+	report(e) # your own doing first, or it would be taken for told
 	e.health += much
 	e.told = e.health
 	if much < 0:
@@ -891,6 +902,7 @@ func feel(e: Enemy, much: int) -> void:
 	arena.quiet = false
 
 func lose(e: Enemy, gone: int, crawls: bool) -> void:
+	report(e)
 	arena.quiet = true
 	for i in range(1, mini(e.pieces.size(), 11)):
 		if gone >> i & 1 and not e.pieces[i].has("gone"):
@@ -943,6 +955,8 @@ func bury(tag: int, gone: int, how: int, kick: Vector3) -> void:
 func gone(e: Enemy) -> void:
 	if not dead.has(e.tag):
 		dead[e.tag] = true
+		if e.rising <= 0: # somebody else moved it, but it falls by itself
+			e.set_physics_process(true)
 		fallen.append([e.tag, e, 8 if e.position.y < e.ground - Enemy.FALL else 1, e.kick])
 	roll.erase(e.tag)
 	arena.alive = roll.size()
@@ -1017,7 +1031,7 @@ func hear_state(from: int, s: Dictionary, forced: bool) -> void:
 	dead.clear()
 	for tag: Variant in s.dead:
 		dead[tag] = true
-	if s.tower != arena.tower_seed or maxi(s.wave, 1) != maxi(arena.wave, 1) or arena.next or Floors.picked != s.picked:
+	if s.tower != arena.tower_seed or maxi(s.wave, 1) != maxi(arena.wave, 1) or (arena.next != null) != s.cleared or Floors.picked != s.picked:
 		arena.tower_seed = s.tower
 		Floors.picked = s.picked
 		arena.go_to_floor(maxi(s.wave, 1), false)
