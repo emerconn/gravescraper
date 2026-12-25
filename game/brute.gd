@@ -309,7 +309,7 @@ func temper(delta: float) -> bool:
 		puff(position, 1.4)
 		sag.speed.y -= 1.5
 	if before < KNEEL and rage >= KNEEL:
-		arena.play("roar", position, 1.25)
+		arena.play("defiance", position, 1.0 if boss else 1.17)
 	stride += delta
 	walk()
 	if rage < RISEN:

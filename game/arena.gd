@@ -1306,7 +1306,7 @@ func start_wave() -> void:
 	danger.quiet = 0
 	danger.knock = 0 if boss_due else 1.3
 	if boss_due:
-		play("roar")
+		play("bellow" if Enemy.BOSSES[(wave / BOSS_EVERY - 1) % Enemy.BOSSES.size()] == "hurler" else "roar")
 
 func floor_cleared() -> void:
 	if next:
@@ -1777,7 +1777,7 @@ func play(sound: String, at = null, pitch := 1.0, louder := 0.0) -> Node:
 	var now := Time.get_ticks_msec()
 	var playing := "playing_" + sound
 	var rear := false
-	var approach := at != null and sound in Sfx.APPROACH
+	var approach := at != null and (sound in Sfx.APPROACH or sound in Sfx.Foley.calls)
 	var urgent := approach and out_of_view(at)
 	if urgent:
 		var local: Vector3 = player.basis.inverse() * (at - player.position)
@@ -1816,7 +1816,7 @@ func play(sound: String, at = null, pitch := 1.0, louder := 0.0) -> Node:
 	elif sound == "dig":
 		louder -= 7 * danger.level
 	heard[sound] = now
-	if coop and at != null and not quiet and sound in Coop.SPOKEN:
+	if coop and at != null and not quiet and (sound in Coop.SPOKEN or sound in Sfx.Foley.calls):
 		coop.net.tell("heard", [sound, at, pitch, louder])
 	var out: Node = AudioStreamPlayer.new() if at == null else AudioStreamPlayer3D.new()
 	out.stream = Sfx.pick(sound)

@@ -152,7 +152,8 @@ func hoist(delta: float) -> void:
 	var before := hoisting
 	hoisting += delta
 	if before < 0.12 and hoisting >= 0.12:
-		arena.play("hoist", position, 0.69)
+		arena.play("hoist", position, 0.8)
+		arena.play("heave", position)
 	var last := THROW
 	for l: Dictionary in burden.duplicate():
 		if l.has("gone"):
@@ -170,7 +171,7 @@ func hoist(delta: float) -> void:
 				charge = EVERY + 1.5
 				reeling = 1.0
 				push = basis.z * 2.5
-				arena.play("snarl", position, 0.7)
+				arena.play("defiance", position, 0.74)
 				return
 			continue
 		last = maxf(last, l.goes)

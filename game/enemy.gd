@@ -863,7 +863,7 @@ func _physics_process(delta: float) -> void:
 	groan -= delta
 	if groan <= 0:
 		groan = randf_range(3.5, 9)
-		arena.play("groan", position, throat)
+		arena.play(Arena.Sfx.Foley.CALLS.get(kind, "groan"), position + Vector3.UP * (0.45 if crawling else 1.45), throat)
 	if rising > 0:
 		climb(delta)
 		return
@@ -878,7 +878,7 @@ func _physics_process(delta: float) -> void:
 	if sees and not screamed and dist < 12: # it has seen you
 		screamed = true
 		if kind == "runner" or randf() < 0.25:
-			arena.play("scream", position, throat * (0.85 if crawling else 1.0))
+			arena.play("scream" if kind == "runner" else Arena.Sfx.Foley.CALLS.get(kind, "snarl"), position + Vector3.UP * (0.45 if crawling else 1.45), throat * (0.85 if crawling else 1.0))
 
 	# One stuck zombie would keep the next floor from ever appearing.
 	unseen = 0.0 if sees else unseen + delta
@@ -971,7 +971,7 @@ func _physics_process(delta: float) -> void:
 			strike = 0.0
 			blow = 2 if boss else randi() % 3
 			if warned <= 0:
-				arena.play("snarl", position, throat)
+				arena.play("snarl", position + Vector3.UP * (0.45 if crawling else 1.45), throat)
 	if strike < wind_up + STRIKE:
 		var landing := strike < wind_up + 0.06
 		strike += delta

@@ -8,6 +8,7 @@ extends RefCounted
 # "drive" is how hard it distorts, "rate" the quality (dull sounds need less), "loud" the final peak.
 
 const Shapes := preload("res://game/shapes.gd")
+const Foley := preload("res://game/foley.gd")
 const Guns := preload("res://game/guns.gd")
 const DRIVE := {gun_pistol = 1.6, gun_sawed_off = 1.8, gun_smg = 1.5, gun_revolver = 1.8, gun_rifle = 1.6, gun_minigun = 1.5, boom = 4.0,
 	impact = 2.5, head = 2.5, dig = 2.5, chest = 3.0, rip = 2.5, crack = 2.5, thud = 2.5,
@@ -19,7 +20,7 @@ const REPORT := {
 const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in = 0.4, lock = 0.9} # how heavy the metal under each is
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
-const RANGE := {head = 6.0, chest = 6.5, rip = 5.0, kill = 5.0, kneel = 7.0, knuckle = 7.5, shoulder = 6.0, topple = 8.0, teeter = 9.0, splinter = 9.0, wreck = 9.0,
+const RANGE := {scream = 6.2, groan = 4.5, bellow = 10.0, roar = 12.0, head = 6.0, chest = 6.5, rip = 5.0, kill = 5.0, kneel = 7.0, knuckle = 7.5, shoulder = 6.0, topple = 8.0, teeter = 9.0, splinter = 9.0, wreck = 9.0,
 	ignite = 6.5, burning = 9.5, embers = 5.0, wall_crash = 7.0,
 	pressure = 6.0, awaken = 11.0, crow_warn = 8.0, hiss = 6.0, steam = 4.0, flame = 7.0,
 	gurgle = 8.0, spit = 8.0, lob = 8.0, acid = 5.0,
@@ -27,6 +28,7 @@ const RANGE := {head = 6.0, chest = 6.5, rip = 5.0, kill = 5.0, kneel = 7.0, knu
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	bellow = 4.0, defiance = 3.0, heave = 2.5,
 	squelch = -1.0, rasp = 0.5, lunge = 2.5,
 	kneel = 5.0, knuckle = 3.0, shoulder = 2.0, ram = 6.0, topple = 5.5, teeter = 3.0, splinter = 4.0, wreck = 6.0,
 	ringing = -16.5,
@@ -47,7 +49,7 @@ const LEVELS := {
 	run = 2.5, pant = -3.0, gasp = -2.0, exhale = -1.0, girder = -4.0,
 	coins = -1.0, nuke = 10.5, mag_out = -5.0, mag_in = -3.0, rack = -2.5, clack = -3.0, shell_in = -3.5, lock = -3.0, click = -3.5, spin = -1.0, rain = -18.0, thunder = 0.5,
 	gun_revolver = 10.0, gun_sawed_off = 10.0, gun_pistol = 9.0, step = -3.5, shuffle = -1.0, casing = -10.0, impact = 5.5, thud = 0.0, groan = -1.5, hit = 3.5, knell = 0.5,
-	headshot = 5.0, snarl = -3.5, scream = -1.5, slice = 2.5, kill = 0.5, gore = -2.5, chunk = -3.0, plop = -10.5, rip = 2.5, head = 3.5, chest = 3.5, crack = -4.0,
+	headshot = 5.0, snarl = -1.0, scream = 0.0, slice = 2.5, kill = 0.5, gore = -2.5, chunk = -3.0, plop = -10.5, rip = 2.5, head = 3.5, chest = 3.5, crack = -4.0,
 	roar = 3.5, boom = 7.0, blast = 8.5, dig = 4.0, hurt = -6.5, gun_minigun = 5.5, gun_smg = 7.5, gun_rifle = 8.5, gun_nail_gun = 6.5, gun_freeze = 0.0,
 	buy = -2.5, deny = -2.0, wind = -12.0, strain = 0.5, heart = 0.5, far = 0.5, wonder = 0.0, heal = -0.5, power = 0.5, swing = -8.0, orb = 3.0, die = -7.0, reload_minigun = -13.5,
 	gun_scythe = -1.0, gun_gravity = 4.5, gun_tesla = -0.5, shatter = 3.5, freeze = 2.5, wave = -4.0, rumble = 3.0} # dB
@@ -160,8 +162,8 @@ static func recipes() -> Dictionary:
 						t = [[0.022, 0.23, 1.0, 172, 59, 0.001, 19], [0.62, 0.22, 0.82, 212, 92, 0.001, 26]]}
 				elif n == "crow_warn":
 					r[n][-1].rise = 0.265
-				elif n == "roar":
-					r[n][-1].bass = 0.72
+				elif n in ["groan", "snarl", "scream", "roar", "rasp", "lunge"]:
+					Foley.throat(n, r[n][-1], r[n].size() - 1)
 				elif n in REPORT:
 					r[n][-1].body = gunshot(REPORT[n])
 				elif n == "gun_nail_gun":
@@ -254,14 +256,6 @@ static func recipes() -> Dictionary:
 					r[n][-1].body = {drive = 1.6, under = 0.91,
 						t = [[0, 0.15, 0.8, 184, 62, 0.004, 24]],
 						n = [[0, 0.16, 0.98, 1170, 340, 100, 0.006, 21], [0.054, 0.17, 0.64, 3700, 610, 310, 0.015, 15]]}
-				elif n == "rasp":
-					r[n][-1].voicing = 0.46
-					r[n][-1].bass = 0.18
-				elif n == "lunge":
-					r[n][-1].voicing = 0.67
-					r[n][-1].body = {drive = 1.8, under = 0.91,
-						n = [[0, 0.032, 1, 4500, 1300, 510, 0.0006, 85], [0.066, 0.043, 0.84, 3500, 900, 450, 0.001, 73]],
-						v = [[0.04, 0.39, 0.77, 81, 142, 0.65, 0.25, 0.92]]}
 				elif n == "teeter":
 					r[n][-1].body = {drive = 1.86, under = 1.13,
 						v = [[0.21, 0.89, 0.95, 63, 129, 0.61, 0.05, 0.8], [0.94, 0.47, 0.81, 121, 55, 0.76, 0.82, 0.27]]}
@@ -353,6 +347,7 @@ static func recipes() -> Dictionary:
 						n = [[0, 0.057, 1.0, 1450 if heavy else 5700, 510, 210, 0.001, 56],
 							[vary(0.053), 0.08, 0.48, 3100, 760, 360, 0.002, 52]],
 						t = [[0, 0.19 if heavy else 0.065, 0.94, vary(217), 54, 0.001, 21 if heavy else 59]]}
+	Foley.voices(r)
 	return r
 
 static func many(count: int, make_one: Callable) -> Array:
@@ -579,7 +574,7 @@ static func layers(r: Dictionary) -> PackedFloat32Array:
 	for l: Array in r.get("n", []): noise(out, rate, l)
 	for l: Array in r.get("t", []): tone(out, rate, l)
 	for l: Array in r.get("m", []): metal(out, rate, l)
-	for l: Array in r.get("v", []): voice(out, rate, l)
+	for l: Array in r.get("v", []): voice(out, rate, l, r.get("broken", false))
 	var most := 0.001
 	for x in out:
 		most = maxf(most, absf(x))
@@ -685,7 +680,7 @@ static func metal(out: PackedFloat32Array, rate: int, l: Array) -> void:
 			out[from + i] += sin(phase) * env * minf(1, (count - i) / ease)
 
 # A buzzing throat through three resonances of a mouth. Shaky pitch and a rattle keep it from sounding like a synth.
-static func voice(out: PackedFloat32Array, rate: int, l: Array) -> void:
+static func voice(out: PackedFloat32Array, rate: int, l: Array, broken: bool) -> void:
 	var from := int(l[0] * rate)
 	var count := int(l[1] * rate)
 	var vol: float = l[2]
@@ -701,13 +696,25 @@ static func voice(out: PackedFloat32Array, rate: int, l: Array) -> void:
 	var x2 := 0.0; var y2 := 0.0
 	var x3 := 0.0; var y3 := 0.0
 	var air := 0.0
+	var catch := randf_range(0.27, 0.73)
+	var pitch := randf_range(0.8, 1.1) if broken else 1.0
+	var grit := 1.0
+	var vowel := 1.0
 	for i in count:
 		var t := float(i) / count
 		if i & 63 == 0:
 			wobble = wobble * 0.93 + randf_range(-0.03, 0.03)
 			hz = lerpf(l[3], l[4], t) * (1 + wobble + 0.05 * sin(t * 9)) / rate
 			var open: float = lerpf(l[6], l[7], sin(t * PI * 0.8))
-			a1 = 2 * cos(TAU * lerpf(290, 720, open) / rate); r1 = exp(-PI * 90 / rate)
+			if broken:
+				# Unstable vocal folds, opening abruptly on the way up, with a
+				# stop in the air column. Don't trace the same vowel on the way down.
+				var gap := smoothstep(0, 0.105, absf(t - catch))
+				grit = gap * (0.68 + 0.32 * sin(t * 51 + 3 * sin(t * 22)))
+				hz *= pitch * (1 + 0.11 * sin(t * 39) + 0.2 * (1 - gap))
+				open = lerpf(l[6], l[7], smoothstep(catch - 0.24, catch + 0.11, t))
+				vowel = 0.79 + 0.13 * gap
+			a1 = 2 * cos(TAU * vowel * lerpf(290, 720, open) / rate); r1 = exp(-PI * 90 / rate)
 			a2 = 2 * cos(TAU * lerpf(780, 1180, open) / rate); r2 = exp(-PI * 130 / rate)
 			a3 = 2 * cos(TAU * lerpf(2150, 2550, open) / rate); r3 = exp(-PI * 220 / rate)
 		phase = fmod(phase + hz, 1)
@@ -715,6 +722,8 @@ static func voice(out: PackedFloat32Array, rate: int, l: Array) -> void:
 		air = randf() * 2 - 1
 		var buzz := phase * phase * 3 - 1 # sharper at one end, like vocal folds closing
 		var source := lerpf(buzz, air, breath) * (0.55 + 0.45 * absf(rattle * 2 - 1))
+		if broken:
+			source = (0.55 * source + 0.45 * air) * grit
 		var o1 := source * 0.09 + a1 * r1 * x1 - r1 * r1 * y1
 		y1 = x1; x1 = o1
 		var o2 := source * 0.08 + a2 * r2 * x2 - r2 * r2 * y2
@@ -792,10 +801,19 @@ static func rebuild(r: Dictionary, loops := false) -> AudioStreamWAV:
 	var rate := RATE / 2 if voiced else RATE
 	# When each moment is, in samples. Never quite the same speed twice.
 	var stretch := 1.0 if loops else randf_range(0.94, 1.07)
+	# No need to synthesise the part beyond a hard cut, e.g. a throat snapping shut.
+	var stop: float = INF if not r.has("body") or r.body.has("under") else 0.0
+	if stop == 0.0:
+		for kind: String in ["n", "t", "m", "v"]:
+			for l: Array in r.body.get(kind, []):
+				stop = maxf(stop, l[0] + l[1])
 	var when := PackedInt32Array()
 	var t := 0.0
 	for k in moments:
 		when.append(int(t * stretch * rate))
+		if t * stretch >= stop:
+			moments = k + 1
+			break
 		t += 0.001 if t < 0.008 else 0.003 if t < 0.04 else 0.005 if voiced else 0.007 if t < 0.2 else 0.012 if t < 1 else 0.03 if t < 4 else 0.1
 	var out := PackedFloat32Array()
 	out.resize(when[-1])
