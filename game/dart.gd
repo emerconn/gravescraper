@@ -88,7 +88,7 @@ func climb(delta: float) -> void:
 
 # Round and round, until there's somebody down there.
 func circle(delta: float) -> void:
-	left -= delta
+	left -= delta * float(not arena.next) # you can take your time between two floors
 	var ahead := velocity * Vector3(1, 0, 1)
 	var home: Vector3 = arena.city.middle * Vector3(1, 0, 1) + Vector3.UP * (floor_here() + HIGH) - position
 	steer((ahead.normalized().rotated(Vector3.UP, 0.5) + home / 40).normalized(), 1.5, 22, delta)

@@ -8,7 +8,7 @@ extends Node3D
 const Arena := preload("res://game/arena.gd")
 const Dart := preload("res://game/dart.gd")
 const LASTS := 24.0 # seconds it fights
-const WAITS := 25.0 # and hangs around when there's nobody to shoot
+const WAITS := 25.0 # and hangs around when there's nobody to shoot. Neither runs while the stairs are open: nobody should have to hurry (the user)
 const COMES := 1.3 # seconds after the flare
 const RISES := 3.4
 const DEEP := 34.0 # how far down it starts
@@ -175,7 +175,8 @@ func hunt(delta: float) -> void:
 		left -= delta
 		idle = 0
 	else:
-		idle += delta
+		salvo = 0
+		idle += delta * float(not arena.next)
 	if left <= 0 or idle > WAITS or arena.over:
 		turn_to("leave")
 		return
@@ -217,7 +218,9 @@ func shoot(delta: float, good: bool) -> void:
 			firing = BURST
 			rest = randf_range(REST[0], REST[1])
 	var at := (foe.position if good else middle() + Vector3.UP * ground()) + Vector3.UP * 0.9
-	if firing > 0 and good:
+	if not good: # it died in the middle of a burst
+		firing = 0
+	if firing > 0:
 		firing -= delta
 		var along := ((at - gun.global_position) * Vector3(1, 0, 1)).normalized()
 		var u := 1 - firing / BURST
