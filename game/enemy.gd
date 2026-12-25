@@ -37,6 +37,7 @@ const KINDS := {
 const FLIERS := {crow = {health = 5, speed = 7.5, points = 40}} # crow.gd
 const HEAD_Y := 1.25
 const MELEE_RANGE := 1.9
+const PRESSES := 0.82 # how close one gets that you hold off
 const SHOOT_RANGE := 16.0
 const RISE := 2.6 # seconds to climb out of the grave
 const DEPTH := 2.0
@@ -113,6 +114,7 @@ var resting := 0.0
 var speed_before := Vector3.ZERO
 var left := BODY_TIME
 var flinch := 0.0 # jerks back when hit
+var kept := 0.0 # above 0 your hand is on its chest, and it wants past it (limbs.gd)
 var recent := 0 # damage taken in a quarter second, so shotguns and miniguns count as one big hit
 var recent_frame := -99
 var drip_time := 0.0
@@ -489,6 +491,9 @@ func walk() -> void:
 		var reel := clampf(reeling * 2.2, 0, 1)
 		lean += Vector3(tip.z * 0.55, 0, -tip.x * 0.5) * reel
 		seat.y -= 0.06 * reel
+	if kept > 0: # up against you, face to face
+		lean = Vector3(-0.08, lean.y * 0.4, lean.z)
+		seat.y += 0.04
 	var caught := 0.0
 	if trip > 0:
 		caught = sin(PI * clampf(1 - trip / TRIP, 0, 1))
@@ -551,6 +556,8 @@ func look_about(chest: Quaternion, delta: float) -> void:
 		return
 	var listens := pacing == 0 and zest < 0.5
 	var sight := Vector3(-0.12 if not listens else 0.1, gaze if not listens else sin(clock * 1.9) * 1.1, tilt + (0.35 * signf(tilt) if listens else 0.0)) + twitch
+	if kept > 0: # it snaps at you
+		sight.x += 0.3 - pow(maxf(sin(clock * 7.3) * sin(clock * 2.9 + 1), 0), 2) * 0.8
 	bring(1, chest.inverse() * Quaternion.from_euler(sight), 0.25 if not listens else 0.12)
 
 func arms_out(k: int, s: float, lean: float, caught: float, runs: bool) -> void:
@@ -588,6 +595,10 @@ func arms_out(k: int, s: float, lean: float, caught: float, runs: bool) -> void:
 		up = 0.6 - lean * 0.5 + side * s * 0.2
 		bend = 0.95 + side * s * 0.2
 		out = side * (0.7 + 0.1 * sin(clock * 3 + k))
+	if kept > 0: # past your arm, for your face
+		up = 1.5 + sin(clock * 5.1 + k * 2.4) * 0.3
+		bend = 0.4 + maxf(sin(clock * 6.3 + k * 1.7), -0.4) * 0.45
+		out = side * (0.12 + sin(clock * 3.7 + k * 3) * 0.16)
 	if tic > 0:
 		up += sin(clock * 57 + k) * 0.5
 	if caught > 0 or reeling > 0: # grabs at the air
@@ -620,7 +631,8 @@ func hit_out() -> void:
 			turn(8 + k * 2, 0.15, 0, 0, fast)
 	if strike < wind_up + 0.2:
 		var twist := 0.0 if blow == 2 else 0.6 if blow else -0.6
-		turn(0, 0.25 if back else -0.75, twist * (-1.0 if back else 1.0), 0, fast)
+		var much := 1.0 if kept <= 0 else 0.35 # your arm's in the way
+		turn(0, (0.25 if back else -0.75) * much, twist * (-1.0 if back else 1.0) * much, 0, fast)
 		turn(1, -0.1 if back else 0.4, 0, tilt, fast)
 
 # A leg is gone: it lurches onto the stump, grabs at the air, goes down on its hands, lies there, and then looks up.
@@ -785,6 +797,7 @@ func _physics_process(delta: float) -> void:
 			hurt(1) # walk into them to break them
 		return
 	slow -= delta
+	kept -= delta * 5
 	if pinned > 0:
 		pinned -= delta
 		velocity = push * 15
@@ -850,7 +863,7 @@ func _physics_process(delta: float) -> void:
 		dir = flat.normalized().cross(Vector3.UP) * strafe
 		if dist < shy:
 			dir -= flat.normalized()
-	elif dist > MELEE_RANGE * 0.7 or not sees:
+	elif dist > MELEE_RANGE * 0.7 or not sees or kept > 0:
 		dir = flat
 		if route.size() > 2:
 			dir = arena.cell_center(route[1].x, route[1].y) - position
@@ -859,6 +872,8 @@ func _physics_process(delta: float) -> void:
 	dir.y = 0
 	var keen := maxf(dir.length(), 1) if business != null else 1.0
 	dir = dir.normalized()
+	if kept > 0: # slower the closer it is, or it would tremble there
+		dir *= clampf((dist - PRESSES) * 5, -0.5, 1)
 	if (Engine.get_physics_frames() + shift) % 4 == 0:
 		jostle()
 	dir += crowding

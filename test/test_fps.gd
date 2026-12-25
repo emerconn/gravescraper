@@ -1258,7 +1258,7 @@ func flesh(a, p) -> void:
 		p.god = true
 		p.guns.assign([a.Guns.make(id)])
 		p.equip(0)
-		var e = dummy(a, Vector3(18, 0, 14.6))
+		var e = dummy(a, Vector3(18, 0, 15.15))
 		await frames(60)
 		at.append(hands.call())
 		if id == "pistol":
@@ -1275,6 +1275,39 @@ func flesh(a, p) -> void:
 	clear(a)
 	p.guns.assign([a.Guns.make("pistol")])
 	p.equip(0)
+	# It leans on your fist with all its weight. That moves with it and never trembles, and a wrist only bends so far.
+	stand_at(a, p, Vector3(18, 0, 16))
+	p.rotation.y = 0
+	p.god = true
+	var first = dummy(a, Vector3(18, 0, 14))
+	first.speed = 1.8
+	first.attack = 999.0
+	var bent := 0.0
+	var shook := []
+	var tips := []
+	var folds := []
+	var stuck := true
+	for i in 300:
+		await physics_frame
+		await process_frame
+		if i == 100: # another one comes nearer than the one you hold
+			dummy(a, Vector3(18.7, 0, 15.6)).attack = 999.0
+		if not l.landed:
+			continue
+		stuck = stuck and l.foe == first
+		bent = maxf(bent, l.arms[1][1].global_basis.z.angle_to(-l.grip_of(l.palm).global_basis.z))
+		folds.append(l.arms[1][0].global_basis.z.angle_to(l.arms[1][1].global_basis.z))
+		tips.append(p.camera.to_local(l.palm.global_position))
+		if tips.size() > 40:
+			shook.append((tips[-1] - 2 * tips[-2] + tips[-3]).length())
+	shook.sort()
+	check(stuck and tips.size() > 200 and first.position.distance_to(p.position) > 0.6, "your fist stays on the one you hold off (%d of 300 steps, %.2f m away)" % [tips.size(), first.position.distance_to(p.position)])
+	check(bent < 0.7 and shook[shook.size() / 2] < 0.003 and folds.max() - folds.min() > 0.1, "it gives and pushes back, but doesn't tremble (wrist bent %.2f, %.1f mm a step, elbow %.2f to %.2f)" % [bent, shook[shook.size() / 2] * 1000, folds.min(), folds.max()])
+	first.hurt(10000000)
+	await frames(40)
+	check(l.foe != first, "and lets go when it's dead")
+	clear(a)
+	await frames(30)
 	var found := []
 	var looked := []
 	for tall: float in [3.0, 1.2]:
