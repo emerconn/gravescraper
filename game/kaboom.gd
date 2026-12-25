@@ -410,6 +410,8 @@ func roll(delta: float) -> void:
 		if you.leech: # off your face first
 			you.leech.wave = count
 			you.leech.swept(-way)
+		for d in arena.get_tree().get_nodes_in_group("drones"):
+			d.swept(-way)
 		you.fall.struck(way)
 	var next: Node3D
 	var least := 0.0

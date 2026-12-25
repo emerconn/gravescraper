@@ -7,6 +7,7 @@ const Guns := preload("res://game/guns.gd")
 const Perks := preload("res://game/perks.gd")
 const Dressing := preload("res://game/dressing.gd")
 const Press := preload("res://game/press.gd")
+const Kit := preload("res://game/kit.gd")
 const REACH := 2.6
 const BOX_PRICE := 950
 const PAP_PRICES := [5000, 10000]
@@ -15,15 +16,15 @@ const ROLL_TIME := 2.0
 const OFFER_TIME := 10.0
 
 const PERKS := Perks.ALL
-const COLORS := {gun = "e8e0c8", ammo = "5dff8f", heal = "ff4a5a", box = "ffb040", pap = "c04dff", redeal = "ffd84a"}
+const COLORS := {gun = "e8e0c8", ammo = "5dff8f", heal = "ff4a5a", box = "ffb040", pap = "c04dff", redeal = "ffd84a", kit = "7adfff"}
 const TITLES := {ammo = "AMMO", heal = "PATCH UP", box = "MYSTERY BOX", pap = "PACK-A-PUNCH", redeal = "DIG AGAIN"}
 const DEPTH := 2.8 # how far under the floor they start
 # A coffin's outline from the feet up: [height of each part, how wide it is].
 const COFFIN := [[0.3, 0.6], [0.35, 0.72], [0.4, 0.86], [0.42, 0.98], [0.3, 0.84], [0.28, 0.64]]
 
 var arena: Node3D
-var kind := "" # gun, ammo, heal, box, pap, redeal or coffin
-var item := "" # which gun or upgrade
+var kind := "" # gun, ammo, heal, box, pap, redeal, kit or coffin
+var item := "" # which gun, upgrade or thing for your pockets
 var shown: Node3D # the gun on display, or what floats in the coffin
 var lid: Node3D
 var press: Press # Pack-a-Punch
@@ -45,10 +46,22 @@ func _ready() -> void:
 	for x: float in [-0.92, 0.92]:
 		add_child(Arena.mesh_box(Vector3(0.05, tall, 0.54), Arena.glow(color), Vector3(x, tall / 2, 0)))
 	add_child(Arena.mesh_box(Vector3(1.8, 0.05, 0.54), Arena.glow(color), Vector3(0, tall, 0)))
-	label(Guns.ALL[item].name if kind == "gun" else TITLES[kind], color, Vector3(0, tall - 0.3, 0.28))
+	label(Guns.ALL[item].name if kind == "gun" else Kit.ALL[item].name if kind == "kit" else TITLES[kind], color, Vector3(0, tall - 0.3, 0.28))
 	light(color, Vector3(0, 1.6, 1.2))
 	if kind == "gun":
 		show_gun(item)
+	elif kind == "kit":
+		shown = Kit.model(item)
+		var size := AABB()
+		for m: MeshInstance3D in shown.find_children("*", "MeshInstance3D", true, false):
+			var at := m.transform
+			if m.get_parent() != shown:
+				at = m.get_parent().transform * at
+			size = size.merge(at * m.get_aabb())
+		shown.scale = Vector3.ONE * 1.25 / maxf(size.size.x, size.size.z)
+		shown.rotation = Vector3(0.5, 0.5, 0)
+		shown.position = Vector3(0, 1.3, 0.62)
+		add_child(shown)
 	elif kind in ["ammo", "heal", "redeal"]:
 		var parts := []
 		match kind:
@@ -179,6 +192,8 @@ func show_gun(id: String) -> void:
 	add_child(shown)
 
 func _physics_process(delta: float) -> void:
+	if kind == "kit":
+		shown.rotation.y += delta * 0.8
 	if kind == "coffin":
 		shown.rotation.y += delta * 1.4
 		shown.position.y = 1.28 + sin(Time.get_ticks_msec() / 500.0) * 0.04
@@ -205,7 +220,7 @@ func price() -> int:
 		"ammo": return 200 + 50 * arena.wave
 		"heal": return 300 + 50 * arena.wave
 		"redeal": return 250 << mini(arena.deals - 1, 6) # twice as much each time
-	return Guns.ALL[item].price
+	return Guns.ALL[item].price if kind == "gun" else Kit.ALL[item].price
 
 # Why it can't be used right now, or "" if it can.
 func blocked() -> String:
@@ -230,6 +245,9 @@ func blocked() -> String:
 		"redeal":
 			if arena.picks == 0:
 				return "You took what was yours"
+		"kit":
+			if p.kit.full():
+				return "You can't carry more. Use one with 3 or 4"
 		"gun":
 			if p.owned(item):
 				return "You have the %s" % p.owned(item).stats.name
@@ -247,6 +265,7 @@ func prompt() -> String:
 		"ammo": what = "Ammo for all your guns"
 		"heal": what = "Back to full health"
 		"redeal": what = "Three other coffins"
+		"kit": what = Kit.ALL[item].name
 		"gun": what = Guns.ALL[item].name
 	return "[F] " + what + ("  $%d" % price() if price() else "")
 
@@ -257,7 +276,12 @@ func details() -> Array[String]:
 		return Guns.upgrade(g.id, g.level)
 	if kind == "gun" and not blocked() or kind == "box" and offer > 0:
 		return Guns.about(item, 0)
+	if kind == "kit" and not blocked():
+		return [Kit.ALL[item].what, "press %s to set it off" % ("3" if p_has_room(0) else "4")]
 	return []
+
+func p_has_room(i: int) -> bool:
+	return arena.player.kit.have[i] == ""
 
 func use() -> void:
 	var cost := price()
@@ -305,6 +329,10 @@ func use() -> void:
 		"gun":
 			p.take(item)
 			arena.play("buy")
+		"kit":
+			p.kit.add(item)
+			arena.play("rack", null, 1.1, 2)
+			arena.hud.announce(Kit.ALL[item].name)
 
 func roll() -> String:
 	var wonder := randf() < WONDER_CHANCE

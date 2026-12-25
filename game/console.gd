@@ -7,6 +7,7 @@ const Enemy := preload("res://game/enemy.gd")
 const Sfx := preload("res://game/sfx.gd")
 const HELP := """god                 can't die (again to turn off)
 give <gun> [0-2]    replaces the gun in your hands; number is Pack-a-Punch level
+give drone          a gun drone for 3 or 4
 pap [0-2]           Pack-a-Punch the gun in your hands
 money [amount]      10000 if you don't say
 health [amount]     heals you, or adds this much, even past your most
@@ -78,7 +79,7 @@ func put(line: String) -> void:
 # The names a command takes.
 func names(command: String) -> Array:
 	match command:
-		"give": return Guns.ALL.keys()
+		"give": return Guns.ALL.keys() + Shop.Kit.ALL.keys()
 		"perk": return ["all"] + Shop.PERKS.keys()
 		"drop": return arena.DROPS.keys()
 		"spawn": return Enemy.KINDS.keys() + Enemy.FLIERS.keys()
@@ -144,6 +145,10 @@ func run(line: String) -> String:
 			p.max_health = maxi(p.max_health, p.health)
 			return "You have %d health" % p.health
 		"give":
+			var thing := find(arg, Shop.Kit.ALL)
+			if thing and not find(arg, Guns.ALL):
+				p.kit.add(thing)
+				return "%s, on %s" % [Shop.Kit.ALL[thing].name, " and ".join(range(2).filter(func(i: int) -> bool: return p.kit.have[i] != "").map(func(i: int) -> String: return str(i + 3)))]
 			var id := find(arg, Guns.ALL)
 			if not id:
 				return "Which gun? " + ", ".join(Guns.ALL.keys())

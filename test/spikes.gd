@@ -102,6 +102,13 @@ await watch.call("torn off", 0.5)
 player.stab.opens = player.stab.t
 player.stab.press()
 await watch.call("and finished with a knife", 2.4)
+player.kit.have[0] = "drone"
+player.kit.begin(0)
+await watch.call("throwing a gun drone", 1.6)
+await crowd.call(8)
+await watch.call("and it shoots", 3.0)
+player.kit.flying.drone.crash(Vector3.ZERO)
+await watch.call("and crashes", 0.6)
 player.guns.assign([Guns.make("scythe")])
 player.equip(0)
 player.bare = 0.0

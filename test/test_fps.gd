@@ -17,6 +17,7 @@ func _initialize() -> void:
 			await crows()
 			await floaters()
 			await gargoyles()
+			await drones()
 		["bow"]:
 			var a: Node3D = await new_game(true)
 			a.timer = INF
@@ -1742,6 +1743,79 @@ func parasite(a, p) -> void:
 	check(parasites.call().is_empty(), "blow the host up and nothing gets out")
 	clear(a)
 	p.health = 100
+
+# What you carry on 3 and 4.
+func drones() -> void:
+	var a: Node3D = await new_game(true)
+	var p = a.player
+	var kit = p.kit
+	a.timer = INF
+	stand_at(a, p, Vector3(18, 0, 7))
+	p.guns.assign([a.Guns.make("pistol")])
+	p.equip(0)
+	await frames(40)
+	var press := func(key: String) -> void:
+		Input.action_press(key)
+		await frames(2)
+		Input.action_release(key)
+	await press.call("kit1")
+	check(kit.how == "" and p.gun.visible, "with nothing in your pockets 3 does nothing")
+	# From the stand
+	a.wave = 1
+	a.cash = 100000
+	a.open_market()
+	var stand = get_nodes_in_group("shops").filter(func(s): return s.kind == "kit")[0]
+	for i in 3:
+		stand.use()
+	check(kit.have == ["drone", "drone"] and a.cash == 100000 - 2 * kit.ALL.drone.price and stand.blocked() != "", "you can buy two, and no more $%d" % a.cash)
+	check(stand.details().size() == 0 and stand.prompt().contains("3 or 4"), "and it says which keys (%s)" % stand.prompt())
+	clear(a)
+	# Something on your face while you do it: you still have it.
+	await press.call("kit1")
+	await frames(20)
+	var bug = a.Leech.new()
+	bug.arena = a
+	bug.position = p.position
+	a.game.add_child(bug)
+	bug.rising = 0
+	bug.latch()
+	await frames(3)
+	check(kit.how == "" and kit.have[0] == "drone" and p.grabbing.size() == 2 and p.leech == bug, "a parasite in the middle of it, and you still have the drone")
+	bug.free()
+	await frames(30)
+	clear(a)
+	p.god = true
+	var longest := 0.0
+	await press.call("kit1")
+	check(kit.how == "drone" and p.hands_full(), "3 takes it out")
+	while kit.how:
+		await physics_frame
+		await process_frame
+		for arm in p.limbs.arms:
+			if arm[0].visible:
+				longest = maxf(longest, arm[0].basis.z.length())
+	var q = kit.flying.drone
+	check(is_instance_valid(q) and kit.have == ["", "drone"] and p.grabbing.is_empty() and longest < 1.06, "and throws it up (arms %.2f)" % longest)
+	await press.call("kit2")
+	check(kit.how == "" and kit.have[1] == "drone", "one at a time")
+	var battery: float = q.left
+	a.alive = 0
+	await frames(60)
+	check(q.left == battery and q.position.distance_to(p.position + Vector3.UP * q.HIGH) < 6, "it stays with you, and saves its battery while nobody's there")
+	a.alive = 50 # or the floor would be over when it dies
+	var e = dummy(a, Vector3(18, 0, 16))
+	e.max_health = 80
+	e.health = 80
+	var secs := 0.0
+	while is_instance_valid(e) and e.health > 0 and secs < 12:
+		await physics_frame
+		secs += 1 / 60.0
+	check(secs < 12, "it shoots a zombie dead (%.1f s)" % secs)
+	q.left = 0.05
+	await frames(10)
+	check(not is_instance_valid(q) and not kit.is_out("drone"), "and comes down when it's empty")
+	kit.have[1] = ""
+	a.free()
 
 func crows() -> void:
 	var a: Node3D = await new_game(true)

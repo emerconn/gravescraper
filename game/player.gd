@@ -8,6 +8,7 @@ const Sfx := preload("res://game/sfx.gd")
 const Arrow := preload("res://game/arrow.gd")
 const Limbs := preload("res://game/limbs.gd")
 const Stab := preload("res://game/stab.gd")
+const Kit := preload("res://game/kit.gd")
 const Fall := preload("res://game/fall.gd")
 const Chain := preload("res://game/chain.gd")
 const SPEED := 5.0
@@ -61,7 +62,7 @@ const BLOW_TIME := 0.6
 const WHIPS := {pistol = "right", revolver = "right", bow = "left"} # and the hand it stays in
 
 const KEYS := {forward = KEY_W, back = KEY_S, left = KEY_A, right = KEY_D, jump = KEY_SPACE, reload = KEY_R, dodge = KEY_C, melee = KEY_V,
-	sprint = KEY_SHIFT, use = KEY_F, lean_left = KEY_Q, lean_right = KEY_E, slot1 = KEY_1, slot2 = KEY_2}
+	sprint = KEY_SHIFT, use = KEY_F, lean_left = KEY_Q, lean_right = KEY_E, slot1 = KEY_1, slot2 = KEY_2, kit1 = KEY_3, kit2 = KEY_4}
 
 var arena: Node3D
 var max_health := BASE_HEALTH
@@ -149,6 +150,7 @@ var flash_mesh := Arena.mesh_box(Vector3(0.09, 0.09, 0.09), Arena.glow(Color("ff
 var flash_time := 0.0
 var fall := Fall.new(self) # thrown off your feet
 var stab := Stab.new(self) # what sat on your face, at the end of your arm
+var kit := Kit.new(self) # what you have on 3 and 4
 
 # Something with weight on something springy: it lags, overshoots a little and settles.
 class Spring:
@@ -241,6 +243,7 @@ func _physics_process(delta: float) -> void:
 				dodge(move)
 			if Input.is_action_just_pressed("melee"):
 				melee()
+			kit.keys()
 		if Input.is_action_pressed("jump") and is_on_floor():
 			velocity.y = JUMP
 			stamina -= 0.06 * float(sprinting)
@@ -822,6 +825,7 @@ const RIP := 0.17 # of the way, each time you press
 const SLIPS := 0.28 # a second
 
 func seize(by: Node3D) -> void:
+	kit.cancel()
 	leech = by
 	grip = 0
 	reloading = 0
@@ -836,13 +840,15 @@ func seize(by: Node3D) -> void:
 		camera.add_child(h)
 		grabbing.append(h)
 
-# With it on your face, or in your hands.
+# With it on your face, or in your hands. Or something from your pockets.
 func hands_full() -> bool:
-	return leech != null or stab.how != ""
+	return leech != null or stab.how != "" or kit.how != ""
 
 # You can't do anything else until it's off, and it slips back when you rest.
 func struggle(delta: float) -> void:
 	held_for = 0
+	if kit.how:
+		return
 	if stab.how:
 		if Input.is_action_just_pressed("use"):
 			stab.press()
@@ -864,7 +870,8 @@ func move_grip(delta: float) -> void:
 	stowed = move_toward(stowed, float(hands_full()), delta * (9 if hands_full() else 5))
 	gun.position.y -= smoothstep(0, 1, stowed) * 0.7
 	stab.step(delta)
-	if stab.how:
+	kit.step(delta)
+	if stab.how or kit.how:
 		return
 	if not leech:
 		for h in grabbing: # it died on you

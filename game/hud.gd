@@ -17,7 +17,7 @@ const STONE := Color("4b5350")
 const REPAINT := 1.0 / 32
 const SIZES := [14, 17, 20, 24, 30, 38, 48, 64, 84] # text only comes in these, so warm_up can prepare them
 const TITLE := "GRAVESCRAPER"
-const KEYS := [["WASD", "move"], ["SHIFT", "sprint"], ["CLICK", "shoot"], ["RIGHT", "aim"], ["R", "reload"], ["SPACE", "jump"], ["C", "dodge"], ["V", "hit"], ["Q E", "lean"], ["1 2", "guns"], ["F", "buy"]]
+const KEYS := [["WASD", "move"], ["SHIFT", "sprint"], ["CLICK", "shoot"], ["RIGHT", "aim"], ["R", "reload"], ["SPACE", "jump"], ["C", "dodge"], ["V", "hit"], ["Q E", "lean"], ["1 2", "guns"], ["3 4", "drones"], ["F", "buy"]]
 const CRACKS := [ # on the gravestone, from -1 to 1 across and 0 to 1 down; one more for each quarter of health lost
 	[[Vector2(0.9, 0.3), Vector2(0.55, 0.38), Vector2(0.62, 0.52), Vector2(0.3, 0.6)]],
 	[[Vector2(-0.35, 0.02), Vector2(-0.2, 0.2), Vector2(-0.45, 0.33), Vector2(-0.25, 0.5), Vector2(-0.5, 0.68)], [Vector2(-0.45, 0.33), Vector2(-0.95, 0.42)]],
@@ -606,6 +606,25 @@ func paint_ammo() -> void:
 		var other: String = p.guns[1 - p.slot].stats.name
 		var width := text(corner - Vector2(0, up + 37), other, 17, DIM_BONE, 1, plain, 5)
 		key(corner - Vector2(width + 32, up + 55), str(2 - p.slot), 14)
+	paint_kit(corner - Vector2(0, up + 37 + 34))
+
+# What's in your pockets, above your guns, and how long what's flying out there still lasts.
+func paint_kit(at: Vector2) -> void:
+	var kit = arena.player.kit
+	for i: int in [1, 0]:
+		if kit.have[i]:
+			var thing: Dictionary = Shop.Kit.ALL[kit.have[i]]
+			var width := text(at, thing.name, 17, Color(thing.color).lerp(BONE, 0.4), 1, plain, 5)
+			key(at - Vector2(width + 32, 18), str(i + 3), 14)
+			at.y -= 32
+	for id: String in kit.flying:
+		if kit.is_out(id):
+			var share := clampf(kit.flying[id].left / kit.flying[id].LASTS, 0, 1)
+			var low := share < 0.2 and fmod(time, 0.4) < 0.2
+			var width := text(at, Shop.Kit.ALL[id].name, 14, DIM_BONE, 1, plain, 4)
+			ink.draw_rect(Rect2(at.x - width - 92, at.y - 10, 82, 9), INK)
+			ink.draw_rect(Rect2(at.x - width - 91, at.y - 9, 80 * share, 7), Color("ff4a38") if low else Color(Shop.Kit.ALL[id].color))
+			at.y -= 26
 
 func paint_cross() -> void:
 	var p = arena.player
