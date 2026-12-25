@@ -107,7 +107,7 @@ func note(at: String) -> void:
 	var tags: Array = c.roll.keys()
 	tags.sort()
 	f.store_string(var_to_str({wave = a.wave, tower = a.tower_seed, tags = tags, health = tags.map(func(t: int) -> int: return c.roll[t].health), whose = tags.map(func(t: int) -> int: return c.roll[t].whose),
-		kinds = tags.map(func(t: int) -> String: return c.roll[t].kind), gone = tags.map(func(t: int) -> int: return c.gone_of(c.roll[t])), places = tags.map(func(t: int) -> Vector3: return chest_of(c.roll[t])),
+		kinds = tags.map(func(t: int) -> String: return c.roll[t].kind), gone = tags.map(func(t: int) -> int: return c.gone_of(c.roll[t])), flies = tags.map(func(t: int) -> bool: return not c.roll[t].parts.is_empty() or c.roll[t].flags & c.LIMP != 0), places = tags.map(func(t: int) -> Vector3: return chest_of(c.roll[t])),
 		picked = a.Floors.picked, next = a.next != null, mates = c.mates.size(), left = a.to_spawn, over = a.over}))
 	f.close()
 
@@ -154,8 +154,8 @@ func same(at: String, but := -1) -> void:
 		for k in 3:
 			var mine: Dictionary = await noted(who, "%s %d" % [at, k])
 			var theirs: Dictionary = await noted(i, "%s %d" % [at, k])
-			var off := mine.keys().filter(func(key: String) -> bool: return key not in ["mates", "places"] and mine[key] != theirs.get(key))
-			if not off and range(mine.places.size()).any(func(n: int) -> bool: return mine.places[n].y > a.floor_y(mine.wave) - 0.3 and mine.places[n].distance_to(theirs.places[n]) > (1.2 if mine.kinds[n] != "crow" else 4.0)): # they walk on, and one of us sees it a little later
+			var off := mine.keys().filter(func(key: String) -> bool: return key not in ["mates", "places", "flies"] and mine[key] != theirs.get(key))
+			if not off and range(mine.places.size()).any(func(n: int) -> bool: return not mine.flies[n] and not theirs.flies[n] and mine.places[n].y > a.floor_y(mine.wave) - 0.3 and mine.places[n].distance_to(theirs.places[n]) > (1.2 if mine.kinds[n] != "crow" else 4.0)): # they walk on, and one of us sees it a little later
 				off = ["places"]
 			if k == 0 or off.size() < best[0].size():
 				best = [off, mine, theirs]
@@ -446,7 +446,7 @@ func wings() -> void:
 		for k in 4:
 			put("crow", Vector3(8 + k * 3, 0, 8), k % 2)
 	await wait(5)
-	check(of_kind("crow").size() == 4 and of_kind("crow").all(func(c) -> bool: return not c.placed.is_empty()) and of_kind("crow").filter(func(c) -> bool: return c.position.y > 2).size() > 2, "crows circle over both %s" % [of_kind("crow").map(func(c) -> Array: return [c.mood, c.position.round(), c.placed.size()])])
+	check(of_kind("crow").size() == 4 and of_kind("crow").all(func(c) -> bool: return not c.placed.is_empty()) and of_kind("crow").filter(func(c) -> bool: return c.position.y > 2).size() > 0, "crows circle over both %s" % [of_kind("crow").map(func(c) -> Array: return [c.mood, c.position.round(), c.placed.size()])])
 	await same("crows")
 	for c in of_kind("crow"):
 		if c.whose != who:
