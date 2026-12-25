@@ -660,6 +660,8 @@ func charges(a, p) -> void:
 	cell = a.map.find_key("c")
 	var low: float = a.level.position.y
 	var top: Vector3 = a.cell_center(cell.x, cell.y) + Vector3.UP * (low + a.CRATE_H)
+	var mark := func(size: float, off: Vector3) -> float: return a.fit(Transform3D(Basis.from_scale(Vector3(size, 1, size)), top + off))
+	check(mark.call(1.5, Vector3.ZERO) == 1 and mark.call(1.5, Vector3(0.6, 0, 0)) < 0.7 and mark.call(1.5, Vector3(0.6, 0, 0)) > 0.2 and mark.call(1.5, Vector3.UP) == 0, "blood and soot never stick out into the air past an edge")
 	var lump = a.gib_body(a.mesh_box(Vector3.ONE * 0.2, a.bone), Transform3D(Basis(), top + Vector3.UP * 0.11), AABB(Vector3.ONE * -0.1, Vector3.ONE * 0.2), Vector3.ZERO, a.bone)
 	lump.angular_velocity = Vector3.ZERO
 	var arrow = p.Arrow.new()

@@ -439,7 +439,7 @@ func gale(sucked := false, big := 1.0) -> void:
 		b.life = free / b.fastest
 		if hit and k % 2 and not sucked:
 			puff(hit.position, hit.normal, 12)
-			arena.splat(hit.position, hit.normal, randf_range(0.8, 2.6), Color("0d0a08")) # and it leaves them black
+			arena.splat(hit.position, hit.normal, randf_range(1.2, 3.2), arena.SOOT, 1) # and it leaves them black
 
 # You feel it in the building before it's there: dust jumps off the floor, whatever lies about hops, and your gun rattles.
 func tremble(much: float) -> void:

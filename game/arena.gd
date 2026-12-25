@@ -69,6 +69,33 @@ const LAMP_REACH := 13.0
 const MOST_LAMPS := 18
 const MOONLIGHT := 0.8
 const STAINS := 10 # that land in one physics step
+# Blood is a wet square. Soot (see-through in its colour) is thick in the middle and crumbles away in blocks like those of the walls.
+const MARKS := """
+shader_type spatial;
+varying vec3 at;
+varying flat vec3 middle;
+varying flat float reach;
+float rnd(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+void vertex() {
+	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	middle = MODEL_MATRIX[3].xyz;
+	reach = length(MODEL_MATRIX[0].xyz) * 0.5;
+}
+void fragment() {
+	ALBEDO = COLOR.rgb;
+	ROUGHNESS = 0.25;
+	float far = clamp(length(fwidth(at)) / 0.07 - 0.4, 0.0, 1.0); // blocks smaller than a pixel would flicker
+	if (COLOR.a < 0.9) {
+		vec3 block = floor(at / 0.07);
+		float out_there = distance((block + 0.5) * 0.07, middle) / reach * (0.8 + 0.5 * rnd(floor(block / 3.0)));
+		float grain = rnd(block);
+		if (mix(grain, 0.5, far) < smoothstep(0.1, 1.0, out_there)) discard;
+		ALBEDO *= 0.5 + 1.3 * mix(rnd(block + 7.0), 0.5, far);
+		ROUGHNESS = 1.0;
+	}
+}
+"""
+const SOOT := Color(0.075, 0.065, 0.058, 0.5)
 const MAX_LINES := 1200.0 # the 3D view is drawn at most this tall, then stretched; the text stays sharp
 const DROP_CHANCE := 0.04 # per kill, until the floor has had its one power-up
 const DROP_LIFE := 20.0
@@ -1947,9 +1974,10 @@ func build_splats() -> void:
 	m.instance_count = SPLATS
 	m.visible_instance_count = 0
 	splats.multimesh = m
-	var wet := plain()
-	wet.roughness = 0.25
-	splats.material_override = wet
+	var look := ShaderMaterial.new()
+	look.shader = Shader.new()
+	look.shader.code = MARKS
+	splats.material_override = look
 	splats.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	splats.custom_aabb = AABB(Vector3.ONE * -1e5, Vector3.ONE * 2e5)
 	game.add_child(splats)
@@ -1958,12 +1986,33 @@ func build_splats() -> void:
 func splat(at: Vector3, normal: Vector3, size: float, color := Color("6e0606"), thin := randf_range(0.5, 1)) -> void:
 	var flat := Basis(Quaternion(Vector3.UP, normal)) if normal.y > -0.99 else Basis(Vector3.RIGHT, PI)
 	flat = flat * Basis(Vector3.UP, randf() * TAU) * Basis.from_scale(Vector3(size, 1, size * thin))
+	if size > 0.5:
+		var share := fit(Transform3D(flat, at))
+		if not share:
+			return
+		flat = flat.scaled_local(Vector3(share, 1, share))
 	var i := splat_count % SPLATS
 	# Slightly different heights, or overlapping ones flicker.
 	splats.multimesh.set_instance_transform(i, Transform3D(flat, at + normal * randf_range(0.012, 0.03)))
 	splats.multimesh.set_instance_color(i, color.darkened(randf() * 0.5))
 	splat_count += 1
 	splats.multimesh.visible_instance_count = mini(splat_count, SPLATS)
+
+# How much of its size a mark can have without sticking out into the air past an edge. 0: there's nothing under it.
+func fit(mark: Transform3D) -> float:
+	var up := mark.basis.y.normalized() * 0.15
+	var share := 1.0
+	while share > 0.1:
+		var all_on := true
+		for corner: Vector3 in [Vector3(0.5, 0, 0.5), Vector3(-0.5, 0, 0.5), Vector3(0.5, 0, -0.5), Vector3(-0.5, 0, -0.5)]:
+			var at := mark * (corner * share)
+			if ray(at + up, at - up, WORLD).is_empty():
+				all_on = false
+				break
+		if all_on:
+			return share
+		share *= 0.75
+	return 0.0
 
 # Where a body hits something at full speed: dust, bits of the floor, and a lot of blood. solid: whether it was more than another body.
 func crater(at: Vector3, normal: Vector3, way: Vector3, solid: bool) -> void:
@@ -2121,7 +2170,7 @@ func explode(at: Vector3, reach: float) -> void:
 	var ground := ray(at + Vector3.UP * 0.2, at + Vector3.DOWN * reach, WORLD)
 	if ground:
 		for i in 4:
-			splat(ground.position + Vector3(randfn(0, 0.25), 0, randfn(0, 0.25)) * big, ground.normal, 0.9 * big, Color("0b0a09"))
+			splat(ground.position + Vector3(randfn(0, 0.25), 0, randfn(0, 0.25)) * big, ground.normal, 1.3 * big, SOOT, 1)
 	player.shake = maxf(player.shake, big * clampf(1.3 - at.distance_to(player.position) / 14, 0, 1))
 
 func burst(at: Vector3, color: Color, amount: int, size := 0.045) -> Bits.Burst:

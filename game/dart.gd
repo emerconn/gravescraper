@@ -231,7 +231,7 @@ static func blaze(in_arena: Node3D, at: Vector3) -> void:
 	in_arena.play("rumble", null, 1.25, 2)
 	burn(in_arena, at)
 	for i in 14:
-		in_arena.splat(at + Vector3(randfn(0, 2.4), -0.68, randfn(0, 2.4)), Vector3.UP, randf_range(1.2, 3.0), Color("0b0a09"))
+		in_arena.splat(at + Vector3(randfn(0, 2.4), -0.68, randfn(0, 2.4)), Vector3.UP, randf_range(1.6, 3.6), in_arena.SOOT, 1)
 
 # A ball of fire that rolls up out of the roof, with smoke after it. It's fed bit by bit, because all bursts share one mesh,
 # and the blood of a whole crowd would push out one that's there all at once.
