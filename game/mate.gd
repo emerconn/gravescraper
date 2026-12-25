@@ -6,9 +6,13 @@ extends Node3D
 const Arena := preload("res://game/arena.gd")
 const Gore := preload("res://game/gore.gd")
 const Guns := preload("res://game/guns.gd")
+const LOOSE := ["open left", "open right", "fist left", "fist right", "knife", "blood", "flare", "drone", "kamikaze"] # what hands can be doing off a gun, and hold. After those come the cans
 const Limbs := preload("res://game/limbs.gd")
 const Kit := preload("res://game/kit.gd")
 const Smith := preload("res://game/smith.gd")
+const Soda := preload("res://game/soda.gd")
+const Armory := preload("res://game/armory.gd")
+const Stab := preload("res://game/stab.gd")
 # Who's who: by the number the room gave them.
 const LOOKS := [
 	{name = "THE DIGGER", color = "ffb040", coat = "4a4431", hair = "3a2a1a", skin = "b98a6c"},
@@ -35,8 +39,10 @@ var guns: Array[Node3D] = [Node3D.new(), Node3D.new()]
 var muzzle := Arena.mesh_box(Vector3.ONE * 0.13, Arena.glow(Color("ffd070"), 6))
 var lit := 0.0 # seconds left of a shot's flash
 var held := "" # which gun, its level, and what's fitted to it
-var bare := false # they've thrown it, so there are only hands
 var stats := {}
+var rests: Array[Array] = [[], []] # how every part of each gun is by itself: [node, where, whether you see it]
+var loose := {} # hands that aren't on a gun, and what's in them: which one of LOOSE, and what you see
+var flare := OmniLight3D.new() # of a shot
 var health := 1.0
 var down := false # waiting for someone to help them up
 var away := false # in the menu
@@ -63,6 +69,8 @@ func _init(number: int) -> void:
 	guns[0].add_child(muzzle)
 	muzzle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	muzzle.hide()
+	flare.omni_range = 7
+	muzzle.add_child(flare)
 	sign.text = look().name
 	sign.modulate = Color(look().color)
 	sign.font_size = 48
@@ -112,6 +120,79 @@ static func snap(p: CharacterBody3D, floor_now: int, is_away: bool, is_up: bool)
 		i += 12
 	return out
 
+# How every part of your gun is that isn't as usual: a slide, a magazine on its way out, a string, a drum, the hands on it. So a
+# reload shows, and whatever attachments move, without knowing what that is. Then your hands when they aren't on it, and what
+# they hold: a wall, a can, a parasite, a drone.
+static func snap_hands(p: CharacterBody3D) -> PackedByteArray:
+	var out := PackedByteArray([0])
+	var pair: bool = p.hands.size() > 1
+	for i: int in p.hands.size() if p.gun.visible else 0:
+		var k := -1
+		for n: Node3D in p.hands[i].get_children():
+			k += 1
+			if pair and n.name in ["left", "right"]:
+				continue
+			var busy := n.has_node("busy") and (n.get_node("busy") as Node3D).visible
+			var scaled := not n.transform.basis.get_scale().is_equal_approx(Vector3.ONE)
+			if n.visible == (n.name != &"fresh") and not busy and not scaled and n.transform.is_equal_approx(Transform3D(Basis.IDENTITY, n.get_meta("rest", Vector3.ZERO))) or out.size() > 600:
+				continue
+			out[0] += 1
+			var at := out.size()
+			out.resize(at + 2 + (12 if n.visible else 0) + (6 if n.visible and scaled else 0))
+			out[at] = i << 7 | k
+			out[at + 1] = int(n.visible) | int(scaled) << 1 | int(busy) << 2
+			if n.visible:
+				put_small(out, at + 2, n.position)
+				put_turn(out, at + 8, n.basis.orthonormalized().get_rotation_quaternion())
+				if scaled:
+					put_small(out, at + 14, n.basis.get_scale())
+	var all: Array = [] # [which, how far something about it is, where]
+	var palm: Node3D = p.limbs.palm
+	if palm.visible:
+		all.append([2 if palm.get_child(1).visible else 0, 0, palm])
+	if p.fall.hand:
+		all.append([int(p.fall.side() > 0), 0, p.fall.hand])
+	for i: int in p.grabbing.size():
+		all.append([3 - i, 0, p.grabbing[i]])
+	if p.stab.how and is_instance_valid(p.stab.knife) and p.stab.knife.is_visible_in_tree():
+		all.append([4 + int(p.stab.knife.get_child(1).visible), 0, p.stab.knife])
+	if is_instance_valid(p.kit.prop) and p.kit.how:
+		var which: int = LOOSE.size() + Soda.sold().find(p.kit.soda) if p.kit.how == "soda" else {apache = 6, drone = 7, kamikaze = 8}[p.kit.how]
+		all.append([which, clampi(int(p.kit.t * 100), 0, 255), p.kit.prop])
+	out.append(all.size())
+	for it: Array in all:
+		var at := out.size()
+		out.resize(at + 14)
+		out[at] = maxi(it[0], 0)
+		out[at + 1] = it[1]
+		put_small(out, at + 2, it[2].global_position - p.global_position)
+		put_turn(out, at + 8, it[2].global_basis.orthonormalized().get_rotation_quaternion())
+	return out
+
+# Unpacked: [each part by its number, each hand or thing by which it is].
+static func hands_of(b: PackedByteArray) -> Array:
+	var parts_now := {}
+	var loose_now := {}
+	var at := 1
+	for n in b[0] if b else 0:
+		if at + 2 > b.size():
+			return [{}, {}]
+		var seen := b[at + 1] & 1
+		var scaled := b[at + 1] >> 1 & 1
+		var long := 2 + (12 + 6 * scaled) * seen
+		if at + long > b.size():
+			return [{}, {}]
+		parts_now[b[at]] = [bool(seen), Transform3D(Basis(turn_of(b, at + 8)), small(b, at + 2)) if seen else Transform3D(), small(b, at + 14) if seen and scaled else Vector3.ONE, b[at + 1] >> 2 & 1]
+		at += long
+	if at < b.size():
+		var many := b[at]
+		at += 1
+		for n in many:
+			if at + 14 <= b.size():
+				loose_now[b[at]] = [b[at + 1], Transform3D(Basis(turn_of(b, at + 8)), small(b, at + 2))]
+				at += 14
+	return [parts_now, loose_now]
+
 # Half centimetres, up to 160 metres.
 static func put_place(to: PackedByteArray, i: int, at: Vector3) -> void:
 	for k in 3:
@@ -158,7 +239,7 @@ static func turn_of(from: PackedByteArray, i: int) -> Quaternion:
 	return Quaternion(q.x, q.y, q.z, q.w).normalized()
 
 # One of those has arrived. It's unpacked once, not for every frame. False if it's nonsense.
-func take(b: PackedByteArray, at: float, floor_here: int) -> bool:
+func take(b: PackedByteArray, at: float, floor_here: int, hands := PackedByteArray()) -> bool:
 	if b.size() < BYTES or b[0] >= Guns.ALL.size() or b[1] & 3 > 2 or b[1] >> 2 > Guns.FITS.size():
 		return false
 	wave = floor_here + (b[4] - floor_here + 128 & 255) - 128
@@ -170,7 +251,7 @@ func take(b: PackedByteArray, at: float, floor_here: int) -> bool:
 	for i in PARTS + 2:
 		where.append(Transform3D(Basis(turn_of(b, START + i * 12 + 6)), small(b, START + i * 12)))
 	newest = at
-	track.append([at, place(b, 6) + Vector3.UP * Arena.floor_y(wave), where, b[3], "%s %d %d" % [Guns.ALL.keys()[b[0]], b[1] & 3, b[1] >> 2]])
+	track.append([at, place(b, 6) + Vector3.UP * Arena.floor_y(wave), where, b[3], "%s %d %d" % [Guns.ALL.keys()[b[0]], b[1] & 3, b[1] >> 2]] + hands_of(hands))
 	return true
 
 # Every frame: their clock goes on, a little faster or slower if it's off.
@@ -198,6 +279,9 @@ func run(delta: float) -> void:
 		guns[i].visible = b[3] & 1 and (i == 0 or guns[1].get_child_count() > 0)
 		for n: Node3D in body.arms[i]:
 			n.visible = b[3] >> (1 + i) & 1
+	join_arms()
+	work_parts(a[5] if a[4] == b[4] else b[5], b[5], t)
+	show_loose(a[6], b[6], t)
 	fly(delta)
 	sign.position = parts[-1].global_position - global_position + Vector3.UP * 0.42
 	sign.text = look().name + ("\nIS DOWN" if down else "\nIS AWAY" if away else "")
@@ -236,6 +320,9 @@ func take_drones(b: PackedByteArray, at: float) -> void:
 		drones[id][2].append([at, Transform3D(Basis(turn_of(b, i + 9)), place(b, i + 3) + Vector3.UP * Arena.floor_y(wave))])
 	for id: int in drones.keys():
 		if not there.has(id):
+			if drones[id][1] == "drone": # it has come down
+				for m: Node in drones[id][0].find_children("*", "MeshInstance3D", true, false).slice(0, 8):
+					arena.toss(m, Vector3(randf_range(-1.5, 1.5), randf_range(0.5, 2.5), randf_range(-1.5, 1.5)))
 			drones[id][0].queue_free()
 			drones.erase(id)
 
@@ -249,12 +336,120 @@ func tie(d: Array) -> void:
 	elif d[1] == "rope":
 		arena.stretch(d[0].get_child(0), gun.global_transform * Smith.REEL, d[0].global_position, 0.05)
 
+# Their own arms hang behind their eyes (limbs.gd), which from here would be beside their body when they look up or down. So each is
+# bent again, from the shoulder you see to where the wrist is.
+func join_arms() -> void:
+	var girdle := parts[-2].global_transform
+	for i in 2:
+		var fore: Node3D = body.arms[i][1]
+		if not fore.visible:
+			continue
+		var side := 1.0 - i * 2
+		var was := fore.global_transform.orthonormalized()
+		var wrist := was * Vector3(0, 0, Limbs.FORE / 2)
+		var from := girdle * Vector3(side * 0.2, 0.02, 0)
+		var to := wrist - from
+		var taut := maxf(to.length() / Limbs.ARM, 1)
+		var far := clampf(to.length(), 0.06, Limbs.ARM)
+		to = to.normalized()
+		var bend := was * Vector3(0, 0, -Limbs.FORE / 2) - from + girdle.basis * Vector3(side * 0.1, -0.1, 0)
+		bend = (bend - to * bend.dot(to)).normalized()
+		var c := clampf((Limbs.UPPER * Limbs.UPPER + far * far - Limbs.FORE * Limbs.FORE) / (2 * Limbs.UPPER * far), -1, 1)
+		var elbow := from + (to * c + bend * sqrt(1 - c * c)) * Limbs.UPPER * taut
+		for bone: Array in [[body.arms[i][0], from, elbow, Limbs.UPPER], [fore, elbow, wrist, Limbs.FORE]]:
+			var way: Vector3 = (bone[2] - bone[1]).normalized()
+			var x := was.basis.y.cross(way)
+			x = x.normalized() if x.length() > 0.05 else girdle.basis.x.cross(way).cross(way).normalized()
+			bone[0].global_transform = Transform3D(Basis(x, way.cross(x), way).scaled_local(Vector3(1, 1, taut)), bone[1] + way * bone[3] * taut / 2)
+
+# Every part of their guns, on its way from one moment to the next. What wasn't said about one is as usual.
+func work_parts(was: Dictionary, now: Dictionary, t: float) -> void:
+	for i in 2:
+		for k in rests[i].size():
+			var rest: Array = rests[i][k]
+			var part: Node3D = rest[0]
+			var key := i << 7 | k
+			if not was.has(key) and not now.has(key):
+				if rest[3]: # it was moved, and isn't any more
+					rest[3] = false
+					part.transform = rest[1]
+					part.visible = rest[2]
+					Armory.grasp(part, false)
+				continue
+			rest[3] = true
+			var a: Array = was.get(key, [rest[2], rest[1], Vector3.ONE, 0])
+			var b: Array = now.get(key, [rest[2], rest[1], Vector3.ONE, 0])
+			part.visible = b[0]
+			if not b[0]:
+				continue
+			if not a[0]:
+				a = b
+			part.transform = Transform3D(a[1].interpolate_with(b[1], t).basis.scaled_local(a[2].lerp(b[2], t)), a[1].origin.lerp(b[1].origin, t))
+			Armory.grasp(part, b[3])
+
+# Hands that aren't on the gun, and what they hold.
+func show_loose(was: Dictionary, now: Dictionary, t: float) -> void:
+	for which: int in loose:
+		loose[which].visible = now.has(which)
+	for which: int in now:
+		var b: Array = now[which]
+		if not loose.has(which):
+			loose[which] = loose_one(which)
+			loose[which].top_level = true
+			add_child(loose[which])
+		var a: Array = was.get(which, b)
+		var it: Node3D = loose[which]
+		it.global_transform = a[1].interpolate_with(b[1], t).translated(global_position).scaled_local(Vector3.ONE * (0.85 if which < 4 else 1.0))
+		var into: float = lerpf(a[0], b[0], t) / 100
+		match which:
+			7: Kit.Quad.fold(it, smoothstep(0.27, 0.37, into))
+			8: Kit.Dart.turn_prop(it, 0.4 * float(into > 0.52))
+		if which >= LOOSE.size() and into > Soda.CRUSHED:
+			it.basis = it.basis.scaled_local(Vector3(1.35, 0.5, 1.15))
+
+static func loose_one(which: int) -> Node3D:
+	var root := Node3D.new()
+	if which < 4:
+		Armory.shape(root, LOOSE[which].get_slice(" ", 0), 1 if which % 2 else -1, Vector2(0.026, 0))
+	elif which < 6:
+		root.free()
+		root = Stab.blade()
+		root.get_child(1).visible = which == 5
+	elif which < LOOSE.size():
+		root.add_child(Kit.Gunship.flare_model() if which == 6 else Node3D.new())
+		if which > 6:
+			root.free()
+			root = Kit.model(LOOSE[which])
+	else:
+		root.add_child(Soda.can(Soda.sold()[(which - LOOSE.size()) % Soda.sold().size()]))
+	return root
+
+# Something falls out of their gun, or is thrown away: a part of it by its name, "shells", or "can" and which.
+func lets_fall(what: String, i: int, speed: Vector3) -> void:
+	var of := guns[clampi(i, 0, 1)]
+	var gun: Node3D = of.get_child(-1) if of.get_child_count() > 0 and rests[clampi(i, 0, 1)] else null
+	if what == "shells":
+		var mag: Node3D = gun.get_node_or_null("mag") if gun else null
+		var id := held.get_slice(" ", 0)
+		for mesh: Mesh in Armory.empties(id, Color(stats.glow), int(held.get_slice(" ", 1))) if mag else []:
+			var one := MeshInstance3D.new()
+			one.mesh = mesh
+			mag.add_child(one)
+			arena.toss(one, speed + Vector3(randfn(0, 0.2), randfn(0, 0.2), randfn(0, 0.2)), 0.6).remove_from_group("gibs")
+			one.free()
+	elif what.begins_with("can "):
+		if what.substr(4) in Soda.sold():
+			var can := Soda.can(what.substr(4))
+			add_child(can)
+			can.global_position = parts[-1].global_position - global_basis.y * 0.2
+			arena.toss(can, speed)
+			can.free()
+	elif gun:
+		var part: Node3D = gun.get_node_or_null(what)
+		if part and part.get_child_count() and part.get_child(0) is MeshInstance3D:
+			arena.toss(part.get_child(0), speed)
+
 func fly(delta: float) -> void:
-	var thrown := drones.values().any(func(d: Array) -> bool: return d[1] == "sickle")
-	if thrown != bare:
-		bare = thrown
-		for part: Node3D in guns[0].get_child(-1).get_children(): # nothing but their hands
-			part.visible = not bare or part.name in ["left", "right"]
 	for d: Array in drones.values():
 		var now := between(d[2], clock)
 		if now:
@@ -305,7 +500,7 @@ func hold(what: String) -> void:
 	if what == held:
 		return
 	held = what
-	bare = false
+	rests = [[], []]
 	for g in guns:
 		for old in g.get_children():
 			if old != muzzle:
@@ -322,6 +517,9 @@ func hold(what: String) -> void:
 			if i: # that hand is a left one
 				one.get_node("right").scale.x = -1
 		guns[i].add_child(one)
+		for part: Node3D in one.get_children():
+			rests[i].append([part, part.transform, part.visible, false])
+	flare.light_color = Color(stats.glow).lerp(Color("ffc060"), 0.5)
 
 # --- What it's made of ---
 

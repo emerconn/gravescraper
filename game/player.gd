@@ -768,7 +768,7 @@ func reload_event(e: Array, id: String) -> void:
 			shove.speed.z -= 0.6
 		"knock": # and out it goes, end over end
 			var old: Node3D = hands[0].get_node("mag")
-			arena.toss(old.get_child(0), -basis.z * 2.7 - basis.x * 0.7 + Vector3.UP * 0.5 + velocity * 0.7)
+			throw_out(old, 0, -basis.z * 2.7 - basis.x * 0.7 + Vector3.UP * 0.5 + velocity * 0.7)
 		"slap":
 			kick.speed += Vector3(1.7, randf_range(-0.3, 0.3), 0.5)
 			shove.speed.y += 0.6
@@ -783,7 +783,7 @@ func reload_event(e: Array, id: String) -> void:
 			body.speed.x += side * 0.12
 			var old: Node3D = hands[i].get_node("mag")
 			old.position = old.get_meta("rest")
-			arena.toss(old.get_child(0), basis * Vector3(side * 2.9, 1.5, -1.7) + velocity * 0.8) # out and ahead, or you'd never see it
+			throw_out(old, i, basis * Vector3(side * 2.9, 1.5, -1.7) + velocity * 0.8) # out and ahead, or you'd never see it
 		"shells":
 			kick.speed += Vector3(0.4, 0, -0.7)
 			empty_out(id)
@@ -793,7 +793,13 @@ func reload_event(e: Array, id: String) -> void:
 				for n: String in ["mag", "drum"]:
 					var old: Node3D = hands[i].get_node_or_null(n)
 					if old and old.get_child_count() and not (id == "revolver" and n == "drum"):
-						arena.toss(old.get_child(0), -basis.z * 0.5 + Vector3.DOWN * 0.4 + basis.x * randf_range(-0.9, -0.2) + velocity * 0.6)
+						throw_out(old, i, -basis.z * 0.5 + Vector3.DOWN * 0.4 + basis.x * randf_range(-0.9, -0.2) + velocity * 0.6)
+
+# A part of the gun in this hand flies off. Friends see it as well.
+func throw_out(part: Node3D, i: int, speed: Vector3) -> void:
+	arena.toss(part.get_child(0), speed)
+	if arena.coop:
+		arena.coop.net.tell("falls", [String(part.name), i, speed])
 
 # Each empty by itself. They come along with you and stay in view until they fall: a shotgun's pop up out of the breech and
 # turn over in front of you, smoking, and a revolver's pour down.
@@ -802,6 +808,8 @@ func empty_out(id: String) -> void:
 	var pop := id == "sawed_off"
 	if pop: # what's left in the barrels
 		puff(mag.global_position, 6, 0.028)
+	if arena.coop:
+		arena.coop.net.tell("falls", ["shells", 0, basis * (Vector3(-0.1, 1.5, -0.2) if pop else Vector3(-0.1, 0, -0.2)) + velocity])
 	for mesh: Mesh in Armory.empties(id, Color(weapon().stats.glow), weapon().level):
 		var one := MeshInstance3D.new()
 		one.mesh = mesh

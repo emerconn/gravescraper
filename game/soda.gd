@@ -101,6 +101,8 @@ static func drink(kit: RefCounted, delta: float) -> void:
 		me.neck.speed += Vector3(-0.3, 0.5, 0)
 		arena.play("swing", null, 1.5, -2)
 		arena.toss(prop, me.camera.global_basis * Vector3(-3.5, 2.2, -5) + me.velocity)
+		if arena.coop:
+			arena.coop.net.tell("falls", ["can " + id, 0, me.camera.global_basis * Vector3(-3.5, 2.2, -5) + me.velocity])
 		prop.queue_free()
 		kit.prop = null
 

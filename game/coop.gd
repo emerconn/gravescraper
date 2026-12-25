@@ -500,6 +500,10 @@ func looks() -> PackedByteArray:
 	var out := PackedByteArray([0, 0, 0, 0])
 	out.encode_u32(0, int(clock * 1000))
 	out.append_array(Mate.snap(arena.player, arena.wave, busy, up))
+	var hands := Mate.snap_hands(arena.player)
+	out.resize(out.size() + 2)
+	out.encode_u16(out.size() - 2, hands.size())
+	out.append_array(hands)
 	out.append_array(Mate.snap_drones(arena.player, arena.wave))
 	var at := out.size()
 	var own := roll.values().filter(mine)
@@ -538,12 +542,23 @@ func pack(out: PackedByteArray, at: int, e: Enemy) -> void:
 			way = Basis() if piece.has("gone") else (e.global_basis * hips.basis if i == 0 or piece.on == Enemy.HIPS else e.pieces[piece.on].node.global_basis).inverse() * piece.node.global_basis
 		Mate.put_turn(out, at + 22 + i * 6, way.get_rotation_quaternion())
 
+# How long the part about the player is: how they look, their gun and hands, and what they have in the air. -1 if it isn't all there.
+static func after_mate(b: PackedByteArray) -> int:
+	var at := 4 + Mate.BYTES
+	if b.size() < at + 3:
+		return -1
+	at += 2 + b.decode_u16(at)
+	if b.size() <= at:
+		return -1
+	at += 1 + b[at] * Mate.DRONE
+	return at if at <= b.size() else -1
+
 func take_looks(from: int, b: PackedByteArray) -> void:
-	if b.size() < 5 + Mate.BYTES:
+	var them := after_mate(b) # where the zombies begin
+	if them < 0 or (b.size() - them) % BYTES:
 		return
-	var them := 5 + Mate.BYTES + b[4 + Mate.BYTES] * Mate.DRONE # where the zombies begin
-	if b.size() < them or (b.size() - them) % BYTES:
-		return
+	var hands := 6 + Mate.BYTES
+	var drones := hands + b.decode_u16(hands - 2)
 	var at := b.decode_u32(0) / 1000.0
 	if not mates.has(from):
 		mates[from] = Mate.new(from)
@@ -551,9 +566,9 @@ func take_looks(from: int, b: PackedByteArray) -> void:
 		arena.game.add_child(mates[from])
 	asking.erase(from)
 	var m: Mate = mates[from]
-	if not m.take(b.slice(4, 4 + Mate.BYTES), at, arena.wave):
+	if not m.take(b.slice(4, 4 + Mate.BYTES), at, arena.wave, b.slice(hands, drones)):
 		return
-	m.take_drones(b.slice(4 + Mate.BYTES, them), at)
+	m.take_drones(b.slice(drones, them), at)
 	for i in range(them, b.size(), BYTES):
 		var e: Enemy = roll.get(b.decode_u32(i))
 		if not e or not claim(e, from, b.decode_u16(i + 4)):
@@ -743,7 +758,7 @@ func hear(from: int, what: String, v: Array) -> void:
 		"knock": # they ran into somebody, maybe you
 			if fits(v, [TYPE_INT, TYPE_VECTOR3]) and v[0] == net.me and mates.has(from) and mates[from].global_position.distance_to(arena.player.position) < 4:
 				arena.player.fall.knocked(v[1])
-		"shot", "noise", "bits": # goes with how they look, so it comes when they get there
+		"shot", "noise", "bits", "falls", "rubble": # goes with how they look, so it comes when they get there
 			if mates.has(from):
 				due.append([clock + Mate.BEHIND, from, what, v])
 		"ice":
@@ -835,6 +850,12 @@ func reveal(from: int, what: String, v: Array) -> void:
 			if fits(v, [TYPE_STRING, TYPE_FLOAT, TYPE_FLOAT]):
 				mates[from].flash()
 				arena.play(v[0], mates[from].global_position + Vector3.UP * 1.3, clampf(v[1], 0.2, 4), clampf(v[2], -30, 6))
+		"falls":
+			if fits(v, [TYPE_STRING, TYPE_INT, TYPE_VECTOR3]):
+				mates[from].lets_fall(v[0], v[1], v[2].limit_length(20))
+		"rubble":
+			if fits(v, [TYPE_VECTOR3, TYPE_VECTOR3]):
+				Mate.Smith.rubble(arena, v[0], v[1])
 		"bits":
 			if fits(v, [TYPE_INT, TYPE_PACKED_BYTE_ARRAY]) and absi(v[0] - arena.wave) < 2:
 				show_bits(v[1], Vector3.UP * Arena.floor_y(v[0]))

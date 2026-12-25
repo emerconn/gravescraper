@@ -851,12 +851,9 @@ func break_stone(hit: Dictionary, way: Vector3, hurts: int) -> void:
 	arena.blast(at, 3.6, hurts / 2, false)
 	sound("wall_crash", at, 0.9, 3)
 	arena.mark(hit.position + hit.normal * 0.02, hit.normal, 1.5, Arena.SOOT, 1)
-	for k in 7:
-		var piece := Arena.mesh_box(Vector3(randf_range(0.14, 0.4), randf_range(0.12, 0.34), 0.2), arena.stone)
-		arena.game.add_child(piece)
-		piece.global_position = at + Vector3(randfn(0, 0.2), randfn(0, 0.2), randfn(0, 0.2))
-		arena.toss(piece, (way.bounce(hit.normal) + Vector3(randfn(0, 0.5), randf_range(0.3, 1), randfn(0, 0.5))) * randf_range(2.5, 6), 0.0)
-		piece.queue_free()
+	rubble(arena, at, way.bounce(hit.normal))
+	if arena.coop:
+		arena.coop.net.tell("rubble", [at, way.bounce(hit.normal)])
 	for k in 2:
 		var dust = arena.burst(at, [Color("8a8c84"), Color("4a4d48")][k], 30, [0.09, 0.34][k])
 		dust.shine = 0
@@ -868,6 +865,14 @@ func break_stone(hit: Dictionary, way: Vector3, hurts: int) -> void:
 		dust.gravity = [1.0, 0.05][k]
 		dust.shrinks = true
 	me.shake = maxf(me.shake, 1.2 - at.distance_to(me.position) * 0.05)
+
+static func rubble(arena: Node3D, at: Vector3, out: Vector3) -> void:
+	for k in 7:
+		var piece := Arena.mesh_box(Vector3(randf_range(0.14, 0.4), randf_range(0.12, 0.34), 0.2), arena.stone)
+		arena.game.add_child(piece)
+		piece.global_position = at + Vector3(randfn(0, 0.2), randfn(0, 0.2), randfn(0, 0.2))
+		arena.toss(piece, (out.limit_length(1) + Vector3(randfn(0, 0.5), randf_range(0.3, 1), randfn(0, 0.5))) * randf_range(2.5, 6), 0.0)
+		piece.queue_free()
 
 # --- The scythe on its chain ---
 

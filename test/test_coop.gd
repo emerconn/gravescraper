@@ -756,6 +756,33 @@ func shows() -> void:
 	else:
 		check(await until(their.bind("rope"), 5), "and the rope of the winch")
 	await all_at("rope")
+	# Their gun and their hands
+	await hold.call("bell")
+	var gibs: int = get_nodes_in_group("gibs").size()
+	if who == 0:
+		p.weapon().ammo = 0
+		await wait(1.6)
+	else:
+		var m = a.coop.mates.values()[0]
+		var moved := {}
+		await until(func() -> bool:
+			for rest: Array in m.rests[0]:
+				if rest[3]:
+					moved[String(rest[0].name)] = true
+			return moved.has("mag") and moved.has("left") and moved.has("slide") and moved.has("bell"), 4)
+		check(moved.has("mag") and moved.has("left") and moved.has("slide") and moved.has("bell"), "TWO sees them reload, and the bell swing %s" % [moved.keys()])
+		check(await until(func() -> bool: return get_nodes_in_group("gibs").size() > gibs, 2), "and the old magazine fall")
+	await all_at("reload")
+	if who == 0:
+		p.kit.drink(a.Player.Kit.Soda.sold()[0])
+		await wait(2.6)
+	else:
+		var m = a.coop.mates.values()[0]
+		check(await until(func() -> bool: return m.loose.keys().any(func(k: int) -> bool: return k >= m.LOOSE.size() and m.loose[k].visible), 5), "TWO sees the can they drink from")
+		await wait(0.4)
+		check(m.loose.has(2) and m.loose.has(3) and not m.guns[0].visible, "in both hands, with the gun put away")
+		check(await until(func() -> bool: return not m.loose.values().any(func(n) -> bool: return n.visible), 5), "until it's empty")
+	await all_at("soda")
 	await wait(1)
 	check(a.coop.mates.size() == 1 and not a.over, "and both go on")
 
