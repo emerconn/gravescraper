@@ -25,6 +25,7 @@ const PERKS := Perks.ALL
 const COLORS := {gun = "e8e0c8", ammo = "5dff8f", heal = "ff4a5a", box = "ffb040", pap = "c04dff", redeal = "ffd84a", kit = "7adfff", soda = "ff8a5a", way = "e8e0c8", fit = "9fd0e8"}
 const TITLES := {ammo = "AMMO", heal = "PATCH UP", box = "MYSTERY BOX", pap = "PACK-A-PUNCH", redeal = "DIG AGAIN", fit = "GUNSMITH"}
 const RACK := 2.1 # how wide the gunsmith's wall is
+const FLOATS := 1.34 # how high above its plinth a thing for your pockets turns
 const DEPTH := 2.8 # how far under the floor they start
 # A coffin's outline from the feet up: [height of each part, how wide it is].
 const COFFIN := [[0.3, 0.6], [0.35, 0.72], [0.4, 0.86], [0.42, 0.98], [0.3, 0.84], [0.28, 0.64]]
@@ -61,6 +62,9 @@ func _ready() -> void:
 	if kind == "way":
 		build_way()
 		return
+	if kind == "kit":
+		build_plinth(color)
+		return
 	var low := kind in ["box", "ammo"]
 	var tall := 1.1 if low else 2.4
 	var wide := 1.8 if kind != "fit" else RACK
@@ -68,22 +72,10 @@ func _ready() -> void:
 	for x: float in [-0.5, 0.5]:
 		add_child(Arena.mesh_box(Vector3(0.05, tall, 0.54), Arena.glow(color), Vector3(x * (wide + 0.04), tall / 2, 0)))
 	add_child(Arena.mesh_box(Vector3(wide, 0.05, 0.54), Arena.glow(color), Vector3(0, tall, 0)))
-	label(Guns.ALL[item].name if kind == "gun" else Kit.ALL[item].name if kind == "kit" else TITLES[kind], color, Vector3(0, tall - 0.3, 0.28))
+	label(Guns.ALL[item].name if kind == "gun" else TITLES[kind], color, Vector3(0, tall - 0.3, 0.28))
 	light(color, Vector3(0, 1.6, 1.2))
 	if kind == "gun":
 		show_gun(item)
-	elif kind == "kit":
-		shown = Kit.model(item)
-		var size := AABB()
-		for m: MeshInstance3D in shown.find_children("*", "MeshInstance3D", true, false):
-			var at := m.transform
-			if m.get_parent() != shown:
-				at = m.get_parent().transform * at
-			size = size.merge(at * m.get_aabb())
-		shown.scale = Vector3.ONE * 1.25 / maxf(size.size.x, size.size.z)
-		shown.rotation = Vector3(0.5, 0.5, 0)
-		shown.position = Vector3(0, 1.3, 0.62)
-		add_child(shown)
 	elif kind in ["ammo", "heal", "redeal"]:
 		var parts := []
 		match kind:
@@ -96,6 +88,58 @@ func _ready() -> void:
 			"redeal": # a shovel
 				parts = [[Vector3(0, 1.3, 0.3), Vector3(0.06, 1.1, 0.06), "6a4a2a"], [Vector3(0, 1.86, 0.3), Vector3(0.26, 0.06, 0.06), "6a4a2a"], [Vector3(0, 0.66, 0.3), Vector3(0.3, 0.4, 0.05), "8a9096"]]
 		show_boxes(parts, self)
+
+# A thing for your pockets, as in a museum: a stepped plinth with a plaque, a rope behind it, and the thing itself floating over it in
+# the light that comes out of the stone. You can walk all around it.
+func build_plinth(color: Color) -> void:
+	color = Color(Kit.ALL[item].color)
+	arena.box(self, Vector3(0, 0.33, 0), Vector3(1.16, 0.66, 1.16), null)
+	var parts := [[Vector3(0, 0.05, 0), Vector3(1.7, 0.1, 1.7), "3b413e"], [Vector3(0, 0.14, 0), Vector3(1.42, 0.1, 1.42), "4b5350"], [Vector3(0, 0.38, 0), Vector3(1.08, 0.42, 1.08), "2a2f2d"], [Vector3(0, 0.62, 0), Vector3(1.22, 0.08, 1.22), "565d58"], [Vector3(0, 0.215, 0), Vector3(1.14, 0.05, 1.14), "b8892f"], [Vector3(0, 0.565, 0), Vector3(1.14, 0.03, 1.14), "b8892f"]]
+	for x: float in [-0.88, 0.88]: # brass posts
+		for z: float in [-0.88, 0.5]:
+			parts.append_array([[Vector3(x, 0.02, z), Vector3(0.24, 0.05, 0.24), "8a6420"], [Vector3(x, 0.46, z), Vector3(0.055, 0.88, 0.055), "b8892f"], [Vector3(x, 0.93, z), Vector3(0.12, 0.1, 0.12), "d8a848"]])
+	show_boxes(parts, self)
+	var rope := Dressing.new({}, 0)
+	var ends := [Vector3(-0.88, 0.84, 0.5), Vector3(-0.88, 0.84, -0.88), Vector3(0.88, 0.84, -0.88), Vector3(0.88, 0.84, 0.5)]
+	for i in 3:
+		var hang := func(t: float) -> Vector3: return ends[i].lerp(ends[i + 1], t) + Vector3.DOWN * 0.24 * sin(PI * t) ** 0.8
+		for k in 8:
+			var from: Vector3 = hang.call(k / 8.0)
+			var to: Vector3 = hang.call((k + 1) / 8.0)
+			rope.boxes.append([Transform3D(Basis.looking_at(to - from), (from + to) / 2), Vector3(0.06, 0.06, from.distance_to(to) + 0.02), rope.paint("7a1420")])
+	Arena.batch(self, rope.boxes)
+	for side: float in [-1, 1]: # light runs around the edge of the top
+		add_child(Arena.mesh_box(Vector3(1.0, 0.02, 0.03), Arena.glow(color), Vector3(0, 0.665, side * 0.49)))
+		add_child(Arena.mesh_box(Vector3(0.03, 0.02, 1.0), Arena.glow(color), Vector3(side * 0.49, 0.665, 0)))
+	var plaque := Node3D.new() # leans back, so you read it looking down at it
+	plaque.position = Vector3(0, 0.6, 0.66)
+	plaque.rotation.x = -0.85
+	add_child(plaque)
+	show_boxes([[Vector3(0, 0, -0.02), Vector3(1.24, 0.36, 0.04), "b8892f"], [Vector3(0, 0, 0), Vector3(1.18, 0.3, 0.03), "15181a"]], plaque)
+	for text: Label3D in [label(Kit.ALL[item].name, color, Vector3(0, 0.05, 0.03)), label("$%d" % Kit.ALL[item].price, Color("ffc860"), Vector3(0, -0.08, 0.03))]:
+		text.reparent(plaque, false)
+		text.pixel_size = minf(0.0034, 1.1 / (text.text.length() * 27.0)) if text.position.y > 0 else 0.0026
+	light(color.lerp(Color("fff2dc"), 0.6), Vector3(0, 2.05, 0.75))
+	get_child(-1).light_energy = 2.2
+	shown = Node3D.new() # turns, and the thing hangs tilted in it by its middle
+	shown.position = Vector3(0, FLOATS, 0)
+	add_child(shown)
+	var thing := Kit.model(item)
+	var size := AABB()
+	for m: MeshInstance3D in thing.find_children("*", "MeshInstance3D", true, false):
+		var at := m.transform
+		var up := m.get_parent()
+		while up != thing:
+			at = up.transform * at
+			up = up.get_parent()
+		size = at * m.get_aabb() if size == AABB() else size.merge(at * m.get_aabb())
+	var tilt := Node3D.new()
+	tilt.rotation.x = 0.22
+	tilt.scale = Vector3.ONE * 1.5 / maxf(maxf(size.size.x, size.size.z), size.size.y * 1.1)
+	shown.add_child(tilt)
+	thing.position = -size.get_center()
+	thing.name = "thing"
+	tilt.add_child(thing)
 
 func build_press(color: Color) -> void:
 	arena.box(self, Vector3(0, 1.25, 0), Vector3(1.96, 2.5, 0.74), null)
@@ -368,7 +412,10 @@ func show_gun(id: String, level := 0) -> void:
 
 func _physics_process(delta: float) -> void:
 	if kind == "kit":
-		shown.rotation.y += delta * 0.8
+		shown.rotation.y += delta * (0.9 if arena.shop != self else 1.6)
+		shown.position.y = FLOATS + sin(Time.get_ticks_msec() / 620.0) * 0.06
+		if item == "drone":
+			Kit.Quad.turn_rotors(shown.get_child(0).get_child(0), delta * 7)
 	if kind == "way":
 		for edge in lamps:
 			edge.visible = offers.get("twist", "") == Floors.twist_of(arena.wave + 1)

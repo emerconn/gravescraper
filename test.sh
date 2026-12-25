@@ -1,6 +1,11 @@
 #!/bin/sh
 # Run every check at once. Needs a fresh ./build.sh, Node 22+ and Chrome. SUITES="rules guns" runs only those.
 cd "$(dirname "$0")"
+# Docker has little memory, and several agents test at once: too many games in it and some are killed. So they wait for room.
+room() {
+	[ "$GODOT" ] && return
+	while [ "$(docker ps -q --filter ancestor=godot-arm | wc -l)" -ge 13 ]; do sleep $((1 + $$ % 3)); done
+}
 suite() {
 	if [ "$1" = web ]; then
 		node test/test_web.mjs
@@ -16,6 +21,7 @@ suite() {
 # Zombies are random, so once in a while a test fails by chance. Only what fails twice in a row counts.
 run() {
 	for try in 1 2; do
+		[ "$1" = web ] || room
 		said=$(suite "$1" 2>&1) && ok=0 || ok=1
 		case "$said" in *"SCRIPT ERROR"*) ok=1; break ;; esac # the tests go on after one, but the web build may freeze
 		[ $ok = 0 ] && break
@@ -24,7 +30,7 @@ run() {
 	echo "$said" | awk '!/^SCRIPT ERROR|^ +at: / || !seen[$0]++' # each error once
 	return $ok
 }
-for s in $SUITES; do run "$s" & pids="$pids $!"; done
+for s in $SUITES; do run "$s" & pids="$pids $!"; [ "$GODOT" ] || sleep 0.3; done
 status=0
 for p in $pids; do wait "$p" || status=1; done
 [ $status = 0 ] && echo "ALL PASSED" || echo "FAILED"
