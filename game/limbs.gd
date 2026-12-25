@@ -357,7 +357,7 @@ func hand_of(side: int) -> Node3D:
 
 # From your shoulders, which only turn with your body, to your wrists. So the arms fold and stretch whenever a hand moves.
 func show_arms(base: Vector3) -> void:
-	var neck: Vector3 = base + me.basis * Vector3(me.swayed.x + me.lean * me.LEAN.x, me.EYES + me.swayed.y, me.swayed.z) + Vector3.UP * minf(me.camera.position.y, 0)
+	var neck: Vector3 = base + me.basis * (Vector3(me.swayed.x + me.lean * me.LEAN.x, me.EYES + me.swayed.y, me.swayed.z) + me.fall.moved) + Vector3.UP * minf(me.camera.position.y, 0)
 	var turn := me.basis * Basis(Vector3.UP, me.torso.at.y * 0.7 - STANCE.get(me.weapon().id, 0.8) * float(me.hands.size() == 1) * (1.0 + me.draw * 0.5))
 	for i in 2:
 		var hand := hand_of(i)

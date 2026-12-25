@@ -465,6 +465,7 @@ func smoulder(delta: float) -> void:
 
 # A lick of fire and the smoke above it.
 func flame(at: Vector3, big: float, many: int) -> void:
+	big = minf(big, at.distance_to(arena.player.camera.global_position) * 0.05) # right before your eyes it would hide everything
 	var fire = arena.burst(at, [Color("ff7a18"), Color("ffb040"), Color("ff3c08")].pick_random(), many, big)
 	fire.shine = 2.4
 	var smoke = arena.burst(at + Vector3.UP * 0.2, Color("1c1816"), maxi(many / 2, 1), big)
