@@ -1,11 +1,15 @@
 extends SceneTree
 # Run by check_sounds.mjs. Saves every sound the game makes, then measures how loud a fight gets.
 
+const CRATE := Vector2i(10, 13)
+
 func _initialize() -> void:
 	var sfx = load("res://game/sfx.gd")
 	var a: Node3D = load("res://game/arena.tscn").instantiate()
 	a.need_mouse = false
 	a.tower_seed = 1
+	if "--fight=brute_rush" in OS.get_cmdline_user_args():
+		a.Floors.generate(a.tower_seed, 1)[CRATE] = "c" # this floor has no crates
 	root.add_child(a)
 	a.timer = 1e9
 	var began := Time.get_ticks_msec()
@@ -94,6 +98,8 @@ func _initialize() -> void:
 	if only and only != "stairs":
 		if not captured:
 			push_error("Unknown encounter " + only)
+		a.free()
+		await create_timer(0.15).timeout
 		quit(0 if captured else 1)
 		return
 	a.go_to_floor(1)
@@ -108,6 +114,8 @@ func _initialize() -> void:
 	await create_timer(1.0).timeout
 	tape.set_recording_active(false)
 	tape.get_recording().save_to_wav("res://reference/stairs.wav")
+	a.free()
+	await create_timer(0.15).timeout
 	quit()
 
 
@@ -275,13 +283,14 @@ func encounter(a, which: String) -> bool:
 			assert("kneel" in a.heard and "pound" in a.heard)
 			p.click = 0.08
 			await create_timer(3.25).timeout
+			assert("knuckle" in a.heard and "stomp" in a.heard)
 			if is_instance_valid(ram):
-				ram.hurt(999)
-			await create_timer(1.1).timeout
-			for cell: Vector2i in a.map:
-				if a.map[cell] == "c":
-					a.smash(cell, Vector3.BACK)
-					break
+				ram.kick = Vector3(0, 5, -3)
+				ram.die() # overkill blows it apart before the body can land
+			await create_timer(1.65).timeout
+			assert("topple" in a.heard)
+			a.smash(CRATE, Vector3.BACK)
+			assert("splinter" in a.heard)
 			await create_timer(1.2).timeout
 		_: return false
 	return true

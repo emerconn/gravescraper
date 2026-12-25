@@ -545,7 +545,6 @@ func puff(at: Vector3, much: float) -> void:
 
 # Its own body, when it falls.
 func drops(at: Vector3) -> void:
-	arena.play("topple", at, 0.86)
 	puff(at, 2.5)
 	rattle(at, 4, 1.5)
 	arena.player.shake = maxf(arena.player.shake, 1.0 * clampf(1.2 - at.distance_to(arena.player.position) / 12, 0, 1))

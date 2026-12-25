@@ -2250,14 +2250,18 @@ func tumble(delta: float) -> void:
 	var wall_hit: bool = stopped and wave and burst and health <= 0 and not smashed and absf(speed_before.normalized().y) < 0.6
 	if wall_hit:
 		meets_wall(speed_before.normalized())
-	if stopped or speed_before.y < -2.5 and torso.linear_velocity.y > -0.5:
-		if ram:
-			crash(speed_before.normalized())
-			return
-		if not wall_hit:
-			arena.play("collision" if hurled else "thud", position)
-		if slams and speed_before.length() > 3:
-			drops(torso.position)
+	var hit := stopped or speed_before.y < -2.5 and torso.linear_velocity.y > -0.5
+	if hit and ram:
+		crash(speed_before.normalized())
+		return
+	var heavy_hit := hit and slams and speed_before.length() > 3
+	if heavy_hit:
+		drops(torso.position)
+	# Arms and knees can slow the torso over several frames.
+	if heavy_hit or slams and speed_before.y < -2.5 and torso.linear_velocity.y >= -2.5:
+		arena.play("topple", torso.position, 0.86)
+	elif hit and not wall_hit:
+		arena.play("collision" if hurled else "thud", position)
 	if stopped:
 		hurled = 0
 	speed_before = torso.linear_velocity
