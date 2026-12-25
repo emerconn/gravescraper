@@ -28,7 +28,7 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 - Effects should be intense, dramatic and varied: big gore, big explosions. Subtle reads as missing.
 - **You only ever see the player's arms and hands, never where an arm ends.** The shoulders hang just behind the eyes, whichever way you look (`socket` in `limbs.gd`).
 - **The player's hands have no fingers.** Plain blocks for gloves, on every gun, wall, railing and parasite, and no thumbs either. The user has said this twice, so never try it again.
-- Waiting for the user's verdict as of 2026-12-25: the sound overhaul, the difficulty, the 27 attachments with their prices, and the new display with the grave as its menu. They plan much bigger, more varied maps. Delete what gets settled.
+- Waiting for the user's verdict as of 2026-12-25: the sound overhaul, the difficulty, the 27 attachments with their prices, the new display with the grave as its menu, the floors indoors and on rigs, the goals, the consumables, and all four bosses. Delete what gets settled.
 
 ## Build and test
 
