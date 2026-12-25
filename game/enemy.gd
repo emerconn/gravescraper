@@ -250,8 +250,6 @@ func _ready() -> void:
 	slams = kind in ["brute", "hurler", "boss"]
 	damage = mini(12 + arena.wave / 2, 25)
 	if kind == "hurler":
-		size = 1.72
-		wind_up = 0.62
 		damage = 38
 	elif kind == "brute":
 		size = BRUTE.size
@@ -380,8 +378,8 @@ func reach(i: int, to: Vector3, bend: Vector3, speed_of := 0.4) -> void:
 	var one := Basis(axis, -first, axis.cross(-first))
 	var two := Basis(axis, -second, axis.cross(-second))
 	node.quaternion = node.quaternion.slerp((home.basis.orthonormalized().inverse() * one).get_rotation_quaternion(), speed_of * (1 - loose[i]))
-	node = pieces[i + LOWER].node
-	node.quaternion = node.quaternion.slerp((one.inverse() * two).get_rotation_quaternion(), speed_of * (1 - loose[i + LOWER]))
+	node = pieces[lower_of(i)].node
+	node.quaternion = node.quaternion.slerp((one.inverse() * two).get_rotation_quaternion(), speed_of * (1 - loose[lower_of(i)]))
 
 # Where a foot or fist is. It stands still on the floor for part of a step (from "swing" to 1), then swings to where it will be
 # needed, which is further ahead the faster it goes. "lead": how much of the way past it is still to come when it lands.

@@ -155,6 +155,7 @@ var flash := OmniLight3D.new()
 var flash_mesh := Arena.mesh_box(Vector3(0.09, 0.09, 0.09), Arena.glow(Color("ffd070"), 6))
 var flash_time := 0.0
 var fall := Fall.new(self) # thrown off your feet
+var dragged := Vector3.ZERO # by a boss, and how fast
 var down := false # with no health left, and friends who can help you up
 var deaf := false # in the menu, while the game goes on for the others
 var stab := Stab.new(self) # what sat on your face, at the end of your arm
@@ -291,6 +292,8 @@ func _physics_process(delta: float) -> void:
 	velocity = Vector3(flat.x, velocity.y - GRAVITY * delta, flat.z)
 	if smith.haul and not fall.helpless() and not arena.over: # on the end of a rope
 		velocity = smith.haul
+	if dragged and not arena.over:
+		velocity = dragged
 	if arena.coop:
 		velocity = arena.coop.elbow(velocity)
 	var falling := velocity.y

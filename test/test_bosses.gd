@@ -277,3 +277,187 @@ func ram(a, p) -> void:
 	check(await until(func() -> bool: return not instance_from_id(id) or instance_from_id(id).position.y < ground - 3, 9), "it charges once more, over the edge")
 	check(await until(func() -> bool: return a.next != null, 8), "and then the next floor comes")
 	check(await until(func() -> bool: return not instance_from_id(id), 9), "it falls all the way to the street")
+
+# --- The one with four arms ---
+
+# It throws zombies, and does nothing else.
+func thrower(a):
+	var h = dummy(a, Vector3(18, 0, 12), "hurler")
+	h.idle = INF
+	return h
+
+func hurler(a, p) -> void:
+	for moves in [false, true]:
+		stand_at(a, p, Vector3(18, 0, 3))
+		var h = thrower(a)
+		var w = dummy(a, Vector3(20.5, 0, 12))
+		h.speed = 1.6
+		h.charge = 0.0
+		var waited := 0
+		while h.hoisting < 0 and waited < 300:
+			waited += 1
+			await physics_frame
+		check(h.burden.size() == 2 and h.burden[0].who == w, "it goes for the nearest zombie, and gets itself another (%.1f s)" % (waited / 60.0))
+		while h.hoisting >= 0 and h.hoisting < h.THROW - 0.1:
+			await physics_frame
+		check(w.parts.size() > 0 and w.parts[0].position.y > 2.3, "and lifts them over its head (%.1f m)" % (w.parts[0].position.y if w.parts else 0.0))
+		var worst := 100
+		var thrown := 0
+		for i in 130:
+			await physics_frame
+			var gone: int = h.burden.filter(func(l): return l.has("gone")).size()
+			if gone > thrown and moves: # out of the way of each of them
+				p.position.x += 3
+			thrown = maxi(thrown, gone)
+			worst = mini(worst, p.health)
+		check(thrown == 2 and (worst == 100 if moves else worst < 80), "you can get out of the way of both" if moves else "and they hit you if you stay (%d health)" % worst)
+		await frames(120)
+		check(w.health > 0 and w.parts.is_empty() and w.is_in_group("enemies"), "the thrown one gets up again")
+	stand_at(a, p, Vector3(18, 0, 3))
+	var h = thrower(a)
+	var living: int = a.alive
+	h.charge = 0.0
+	while h.hoisting < 0.3:
+		await physics_frame
+	check(a.alive == living + 2 and h.burden[0].who.points == 20, "with nobody near, it pulls two out of the floor")
+	for l in h.burden.duplicate():
+		check(h.hoisting >= 0, "it goes on with what it has")
+		l.who.hurt(100000)
+		await frames(3)
+	check(h.hoisting < 0 and h.reeling > 0 and h.charge > 3, "shoot all of it, and it staggers")
+	clear(a)
+	h = thrower(a)
+	for k in 6:
+		dummy(a, Vector3(15.5 + k, 0, 11 + k % 2 * 2))
+	h.charge = 0.0
+	while h.hoisting < 0.5:
+		await physics_frame
+	var arms: Array = h.burden.map(func(l): return l.arm)
+	check(arms.size() == 4 and h.ARMS.all(func(i): return i in arms) and h.burden.all(func(l): return l.who.held > 0), "with a crowd around, there's one in each of its four hands %s" % [arms])
+	var held: Array = h.burden.map(func(l): return l.who)
+	h.sever(11, Vector3.UP) # shot off, with what it held
+	h.lose(11)
+	await frames(3)
+	check(h.burden.size() == 3 and h.free_arms().is_empty() and h.pieces[13].has("gone") and not h.crawling, "an arm of the second pair comes off, and drops what it held")
+	h.chief.sure = true
+	h.hurt(h.health)
+	await frames(3)
+	check(held.all(func(e): return e.held <= 0), "and it lets go of all of them when it dies")
+	check(await until(func() -> bool: return get_node_count_in_group("bowing") == 0, 6) and [3, 5, 11, 12].all(func(i): return h.pieces[i].has("gone")), "it comes apart where it was sewn together")
+	clear(a)
+	h = thrower(a)
+	for i in h.ARMS:
+		check(h.can_throw(), "it throws with whatever arms it has left")
+		h.sever(i, Vector3.UP)
+		h.lose(i)
+	h.charge = 0.0
+	await frames(90)
+	check(not h.can_throw() and h.hoisting < 0, "without any it can't")
+	await hooked(a, p)
+
+func hooked(a, p) -> void:
+	# A hook on a chain
+	for how in ["stay", "aside", "shoot", "dodge"]:
+		you(a, p, Vector3(18, 0, 3))
+		var h = chief(a, Vector3(18, 0, 14), "hurler")
+		h.idle = INF
+		h.rotation.y = 0
+		await frames(3)
+		h.begin("hook")
+		await until(func() -> bool: return is_instance_valid(h.hook) and h.hook.mood == "flies", 3)
+		check(h.t > 0.9, "you see the hook coming (%.1f s)" % h.t)
+		if how == "aside":
+			p.position.x += 2.5
+		elif how != "stay":
+			await until(func() -> bool: return is_instance_valid(h.hook) and h.hook.mood == "has", 2)
+			await frames(12)
+			if how == "shoot":
+				h.hurt(h.max_health / 30)
+			else:
+				p.dodged = 0.0
+		var nearest_to := 99.0
+		for i in 110:
+			await physics_frame
+			nearest_to = minf(nearest_to, p.position.distance_to(h.position))
+		var ok: bool = {stay = p.health == 1000 - 8 - 30 and nearest_to < 3.5, aside = p.health == 1000, shoot = p.health == 992 and nearest_to > 5, dodge = p.health == 992 and nearest_to > 5}[how]
+		check(ok and p.dragged == Vector3.ZERO, "%s: %d health, %.1f m from it" % [how, p.health, nearest_to])
+		check(await until(func() -> bool: return not is_instance_valid(h.hook) and h.act == "walk", 3), "and it takes its hook back")
+	var mid := Vector3(18, 0, 8)
+	var b
+	# Beating the floor with somebody
+	you(a, p, mid + Vector3(0, 0, 6))
+	b = chief(a, mid, "hurler")
+	b.idle = INF
+	b.rotation.y = PI
+	var living: int = a.alive
+	b.begin("club")
+	await frames(150)
+	check(p.health == 978 and a.alive == living and b.act == "walk", "it beats the floor with a zombie (%d health)" % p.health)
+	# Its phases
+	you(a, p, mid + Vector3(0, 0, 9))
+	b = chief(a, mid, "hurler")
+	b.idle = INF
+	b.hurt(b.max_health * 5)
+	await frames(180)
+	check(b.chief.phase == 1 and not is_instance_valid(b.sack) and b.can_throw(), "at two thirds the sack comes off")
+	b.chief.lately = 0.0
+	b.hurt(b.max_health * 5)
+	await frames(190)
+	check(b.chief.phase == 2 and b.wild > 0.5 and not b.can_throw() and b.guts.size() == 12, "at one third it goes on all six and throws nobody any more")
+	var feet := []
+	b.idle = INF
+	b.speed = 2.4
+	for i in 60:
+		p.position = b.position - b.basis.z * 6
+		await physics_frame
+		for k in 2:
+			if not b.aloft[4 + k] and b.lower_of(11 + k) == 13 + k:
+				feet.append((b.pieces[13 + k].node.global_transform * Vector3(0, -b.HAND, 0)).distance_to(b.spots[4 + k]))
+	feet.sort()
+	check(feet[feet.size() / 2] < 0.6, "all of them on the floor (%.2f m off)" % feet[feet.size() / 2])
+	for far in [2.0, 9.0]:
+		you(a, p, mid + Vector3(0, 0, far))
+		b = chief(a, mid, "hurler")
+		b.idle = INF
+		b.health = b.max_health / 4
+		b.chief.age = 0.0
+		await frames(5)
+		b.begin("mill" if far < 5 else "leap")
+		await frames(130)
+		check(p.health < 1000, "%s (%d health)" % ["it spins with all its arms out" if far < 5 else "and it jumps on you", p.health])
+	# How it comes: somebody goes down, and it comes up
+	mid = await on_floor(a, 10)
+	you(a, p, mid + Vector3(0, 0, 9))
+	b = a.make_enemy("hurler")
+	b.position = mid
+	a.game.add_child(b)
+	a.alive = 2
+	await frames(10)
+	var bait = b.bait
+	check(is_instance_valid(bait) and bait.health > 0, "somebody stands where it's going to come up")
+	check(await until(func() -> bool: return b.rising <= 0, 7) and a.alive == 2 and absf(b.position.y - b.ground) < 0.1, "he's gone, and it's there (%d alive)" % a.alive)
+	# Never stuck
+	mid = await on_floor(a, 20)
+	you(a, p, mid, 100000)
+	b = chief(a, mid + Vector3(4, 0, 4), "hurler")
+	b.charge = 1.0
+	b.idle = 1.0
+	b.attack = 1.0
+	b.speed = 2.5
+	var open: Array = a.map.keys().filter(func(c: Vector2i) -> bool: return a.map[c] in ".SH")
+	var strange := []
+	var longest := 0.0
+	var since := 0.0
+	for round_of in 14:
+		var c: Vector2i = open.pick_random()
+		p.position = a.cell_center(c.x, c.y) + Vector3.UP * (a.floor_y(20) + 0.02)
+		p.velocity = Vector3.ZERO
+		b.health = [b.max_health, b.max_health / 2, b.max_health / 4][mini(round_of / 5, 2)]
+		for i in 60 * 6:
+			var before: int = p.health
+			await physics_frame
+			since = 0.0 if p.health < before else since + 1 / 60.0
+			longest = maxf(longest, since)
+			if a.map.get(a.cell_of(b.position), " ") in "# " and i % 20 == 0 or b.position.y < b.ground - 0.5:
+				strange.append(b.position - mid)
+	check(strange.is_empty() and longest < 30, "it's never in a wall or off the roof, and never leaves you alone for long (%.0f s) %s" % [longest, strange.slice(0, 3)])

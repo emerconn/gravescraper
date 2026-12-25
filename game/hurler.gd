@@ -1,9 +1,17 @@
 extends "res://game/brute.gd"
-# The boss of floor 10. It has four arms, and each can hold somebody: it goes for the nearest zombie, snatches up whoever else is
-# near, hoists them all over its head and throws them at you, one right after another (the user wanted four arms, and all of it
-# faster). With too few in reach it takes bodies, or pulls new ones out of the floor.
-# Shoot what it's holding and it drops that one, and staggers when its hands are empty. Without arms it can't throw at all.
+# The one that throws zombies at you. It has four arms, and each can hold somebody: it goes for the nearest zombie, snatches up
+# whoever else is near, hoists them all over its head and throws them at you, one right after another (the user wanted four arms, and
+# all of it faster). With too few in reach it takes bodies, or pulls new ones out of the floor. Shoot what it's holding and it drops
+# that one, and staggers when its hands are empty. Without arms it can't throw at all.
+# From further off it whirls a hook on a chain and throws it straight at you: step aside, or it reels you in. Hurt it or dodge to
+# tear loose. At two thirds the sack comes off its head, and now it also beats the floor with whoever it holds.
+# At one third its belly splits and it drops onto all six. It throws nobody any more: it hunts you, jumps on you, and spins with all
+# its arms out until it's dizzy. When it dies it comes apart where it was sewn together.
 
+const Wreck := Boss.Wreck
+const Giants := Bodies.Giants
+const TALL := 1.95
+const ENTERS := {bait = 0.9, takes = 1.25, hands = [1.7, 2.1, 2.45, 2.75], rises = 3.1, out = 4.3, over = 5.2} # seconds
 const ARMS := [3, 5, 11, 12] # the usual two, and a second pair below them
 const SEEK := 13.0 # how far it looks for one
 const SNATCH := 3.4 # and how far it reaches for the others, once it has that one
@@ -16,6 +24,11 @@ const NEXT := 0.27 # and each one after it
 const REST := 0.45 # and it's done
 const FAST := 24.0 # metres a second
 const HURTS := 26
+const HOOK := {whirls = 1.0, over = 2.7, from = 5.5, to = 18.0}
+const CLUB := {takes = 0.35, lands = 1.1, over = 1.8, reach = 14.0}
+const MILL := {winds = 0.7, over = 3.3, fast = 4.7, reach = 2.9, hurts = 17}
+const DIZZY := 1.6
+const BREAKS := [2.6, 2.0, 0.9] # seconds between two of these
 
 var prey: Node3D # what it's going for
 var burden: Array[Dictionary] = [] # what it has in its hands: who, whether they were alive, which arm, and when it goes
@@ -23,36 +36,120 @@ var hoisting := -1.0 # seconds since it took hold
 var chasing := 0.0
 var way_there: Array[Vector2i] = []
 var look_again := 0.0
+var idle := 1.5 # seconds until it does something else than throwing
+var bait: Node3D
+var clubbed: Node3D
+var sack: MeshInstance3D
+var apron: MeshInstance3D
+var guts: Array[Node3D] = []
+var hook: Hook
 
 func _ready() -> void:
+	size = TALL
 	super()
+	wind_up = 0.62
 	charge = 2.0
+	rising = ENTERS.over
 	own = 15
 	pieces.resize(own)
 	loose.resize(own)
+	for k in 2: # the second pair of fists stays where it's put as well
+		spots.append(Vector3.INF)
+		aims.append(Vector3.INF)
+		aloft.append(false)
+		left_at.append(0.0)
 	var spine: Node3D = pieces[0].node
 	var chest: Vector3 = Bodies.shape(kind, "chest")[0]
 	for i in 2:
-		var arm := part(11 + i, "arm%d" % i, spine, Vector3((i * 2 - 1.0) * (chest.x / 2 + 0.02), chest.y - 0.42, -0.04), Vector3(0, -0.14, 0), Vector3(0, 0.14, 0), 3, 1.3)
+		var arm := part(11 + i, "arm%d" % i, spine, Vector3((i * 2 - 1.0) * (chest.x / 2 + 0.02), chest.y - 0.46, -0.04), Vector3(0, -0.14, 0), Vector3(0, 0.14, 0), 3, 1.3)
 		part(13 + i, "hand%d" % i, arm, Vector3(0, -ARM, 0), Vector3(0, -0.19, 0), Vector3(0, 0.19, 0), 3, 1.1)
 	hunch = 0.35
-	lame = -1
 	carry = 3
-	pieces[1].mesh.add_child(Bodies.prop("sack", [["8a7650", Vector3(0.4, 0.4, 0.4), Vector3(0, 0.02, 0.01)], ["7a6845", Vector3(0.3, 0.09, 0.3), Vector3(0, 0.25, 0.02)], ["6b5a3a", Vector3(0.12, 0.12, 0.12), Vector3(0.03, 0.33, 0.03), Vector3(0.2, 0, 0.4)],
-		["3a2c1a", Vector3(0.42, 0.045, 0.42), Vector3(0, -0.16, 0.01)], ["120a08", Vector3(0.1, 0.075, 0.02), Vector3(-0.078, 0.05, -0.198)], ["120a08", Vector3(0.1, 0.075, 0.02), Vector3(0.078, 0.05, -0.198)], ["5a1010", Vector3(0.16, 0.12, 0.02), Vector3(0.02, -0.08, -0.2)]]))
+	hull.shape.radius = 0.6
+	sack = Bodies.prop("sack", Giants.sack())
+	pieces[1].mesh.add_child(sack)
 	for e in eyes: # out through the holes
-		e.position.z -= 0.045
-	var gear := [["241610", Vector3(0.5, 0.6, 0.03), Vector3(0, -0.12, -0.33)], ["241610", Vector3(0.09, 0.5, 0.03), Vector3(-0.27, 0.16, -0.31), Vector3(0, 0, -0.35)], ["241610", Vector3(0.09, 0.5, 0.03), Vector3(0.27, 0.16, -0.31), Vector3(0, 0, 0.35)], ["5a1010", Vector3(0.24, 0.3, 0.035), Vector3(0.06, -0.14, -0.332)]]
-	for k in 9: # a chain across, and hooks on its back
-		gear.append(["6a7076", Vector3(0.075, 0.045, 0.035), Vector3(-0.36 + k * 0.09, 0.26 - k * 0.055, -0.35), Vector3(0, 0, -0.55 + (0.6 if k % 2 else 0.0))])
-	for side: float in [-1, 0, 1]:
-		gear.append(["6a7076", Vector3(0.03, 0.3, 0.03), Vector3(side * 0.26, 0.0, 0.34)])
-		gear.append(["9aa2a8", Vector3(0.03, 0.03, 0.13), Vector3(side * 0.26, -0.14, 0.4)])
-		gear.append(["9aa2a8", Vector3(0.03, 0.1, 0.03), Vector3(side * 0.26, -0.1, 0.46)])
-	pieces[0].mesh.add_child(Bodies.prop("butcher", gear))
+		e.position.z = -0.272
+		e.scale = Vector3(1.2, 1.4, 1)
+	pieces[0].mesh.add_child(Bodies.prop("hooks", Giants.hooks()))
+	apron = Bodies.prop("apron", Giants.apron())
+	pieces[0].mesh.add_child(apron)
+
+# --- How it comes ---
+
+# Somebody stands there, and then he doesn't. What pulled him under comes up after him, one hand at a time.
+func climb(delta: float) -> void:
+	var before: float = ENTERS.over - rising
+	rising -= delta
+	var here: float = ENTERS.over - maxf(rising, 0)
+	var hole := Vector3(position.x, ground, position.z)
+	if before <= 0.0 and rising > 3:
+		bait = arena.make_enemy("walker")
+		bait.position = hole
+		arena.game.add_child(bait)
+		arena.alive += 1
+		bait.points = 0
+		bait.unearth()
+		bait.speed = 0
+		if arena.coop:
+			arena.coop.born(bait, arena.coop.net.me, -1)
+	if before < ENTERS.bait and here >= ENTERS.bait:
+		does("knock", hole)
+	if before < ENTERS.takes and here >= ENTERS.takes:
+		does("takes", hole)
+		if is_instance_valid(bait) and bait.health > 0 and not bait.parts:
+			bait.set_physics_process(false)
+			var down := bait.create_tween()
+			down.tween_property(bait, "position:y", ground - 2.4, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			down.tween_callback(func() -> void:
+				bait.sliced = true
+				bait.hurt(Boss.FINAL)
+				bait.queue_free())
+	for k in 4:
+		if before < ENTERS.hands[k] and here >= ENTERS.hands[k]:
+			does("grips", hole + basis * hand_at(k) * size, Vector3.ZERO, k)
+	if before < ENTERS.out and here >= ENTERS.out:
+		does("roars", hole)
+	var u := 0.1 * smoothstep(ENTERS.hands[0] - 0.15, ENTERS.hands[0], here) + 0.9 * smoothstep(ENTERS.rises, ENTERS.out, here)
+	position.y = ground - DEPTH * size * (1 - u)
+	var top := (ground - position.y) / size
+	stride += delta * 4
+	var pelvis: Node3D = pieces[HIPS].node
+	pelvis.position = pelvis.position.lerp(Vector3(0, 0.62, 0), 0.3)
+	var up := smoothstep(ENTERS.out - 0.05, ENTERS.out + 0.3, here) * (1 - smoothstep(ENTERS.over - 0.25, ENTERS.over, here))
+	var heaves := sin(here * 23) * 0.05 * (1 - up)
+	turn(HIPS, up * 0.15, 0, heaves, 0.3)
+	turn(0, -0.35 + up * 0.7, heaves, heaves, 0.3)
+	turn(1, 0.3 + up * 0.3, sin(here * 6) * 0.4 * (1 - up), 0.15, 0.3)
+	for k in 4:
+		var i: int = ARMS[k]
+		var side := -1.0 if i in [3, 11] else 1.0
+		var out: float = ENTERS.hands[k]
+		var at := hand_at(k)
+		if here < out + 0.16:
+			reach(i, Vector3(at.x * 0.5, top + (0.7 if here >= out - 0.03 else -0.5), at.z * 0.5), Vector3(side, 0, 0.5), 0.7)
+		elif here < ENTERS.out - 0.15:
+			reach(i, Vector3(at.x, top + 0.05, at.z), Vector3(side, 0.9, 0.3), 0.5)
+		else: # all four out to the sides
+			var low := i > 10
+			turn(i, -0.2 * up, 0, side * (0.3 + up * (0.6 if low else 1.4)), 0.3)
+			turn(lower_of(i), 0.4 + up * 0.5, 0, 0, 0.3)
+	for k in 2:
+		turn(2 + k * 2, 0.1 + sin(here * 14 + k * 3) * 0.2 * (1 - up), 0, 0, 0.3)
+		turn(7 + k * 2, -0.25, 0, 0, 0.3)
+	if rising <= 0:
+		position.y = ground
+		spots.fill(Vector3.INF)
+		charge = 0.4
+
+# Where each hand comes through, around the hole.
+func hand_at(k: int) -> Vector3:
+	return [Vector3(-0.62, 0, -0.35), Vector3(0.62, 0, -0.3), Vector3(-0.55, 0, 0.32), Vector3(0.58, 0, 0.3)][k]
+
+# --- Throwing ---
 
 func can_throw() -> bool:
-	return not crawling and not free_arms().is_empty()
+	return not crawling and chief.phase < 2 and not free_arms().is_empty()
 
 func free_arms() -> Array:
 	return ARMS.filter(func(i: int) -> bool: return not armless(i) and not burden.any(func(l: Dictionary) -> bool: return l.arm == i))
@@ -209,9 +306,6 @@ func let_loose(e: Variant) -> void:
 		for b: RigidBody3D in e.parts:
 			b.gravity_scale = 1
 
-func calm() -> bool:
-	return hoisting < 0 and super()
-
 # At where you'll be if you just keep going, and it comes down on you.
 func throw_it(e: Node3D) -> void:
 	let_loose(e)
@@ -231,6 +325,517 @@ func drop() -> void:
 	hoisting = -1
 	prey = null
 
+# --- What else it does ---
+
+func begin(what: String, from := 0.0) -> void:
+	drop()
+	super(what, from)
+
+func done() -> void:
+	super()
+	idle = BREAKS[chief.phase] * randf_range(0.8, 1.2)
+	charge = maxf(charge, 0.3)
+
+func taken_over() -> void:
+	super()
+	idle = 1.0
+
+func temper(delta: float) -> bool:
+	var to: Vector3 = (arena.player.position - position) * Vector3(1, 0, 1)
+	if act == "walk":
+		if chief.phase > 1: # nothing else on its mind
+			idle -= delta
+		elif not prey and hoisting < 0:
+			idle -= delta
+		if idle > 0 or prey or hoisting >= 0 or not sees or arena.over or arena.player.fall.helpless():
+			return false
+		var what := choose(to.length())
+		if what == "":
+			idle = 0.4
+			return false
+		begin(what)
+	var before := t
+	t += delta
+	match act:
+		"hook": throw_hook(before, delta)
+		"club": club(before, delta)
+		"leap": leap(before, delta)
+		"mill": mill(before, delta, to)
+		"dizzy": dizzy(delta)
+		"turn": change(before, delta)
+	return true
+
+func choose(far: float) -> String:
+	var clear := is_open(arena.player.position)
+	if chief.phase > 1:
+		if far < 7 and randf() < 0.5 or not clear and far < 5:
+			return "mill"
+		return "leap" if far > 3.5 and far < 16 else ""
+	if far > HOOK.from and far < HOOK.to and clear and not armless(5) and randf() < 0.6:
+		return "hook"
+	if chief.phase > 0 and far < 11 and not (armless(3) and armless(5)):
+		return "club"
+	return ""
+
+# Round and round over its head, and then straight at you.
+func throw_hook(before: float, delta: float) -> void:
+	if t < HOOK.whirls:
+		face(arena.player.position - position, delta * 1.5)
+	stand_still(delta, 8)
+	if before < delta * 1.5:
+		does("whirls", position)
+	if now(before, HOOK.whirls):
+		var me = arena.player
+		var from: Vector3 = position + Vector3.UP * 1.3 + basis.x * 0.6
+		var to: Vector3 = me.position + Vector3.UP * 1.0 + (me.velocity * Vector3(1, 0, 1) * 0.35).limit_length(2.5)
+		does("hooks", from, (to - from).normalized())
+	if t > HOOK.over:
+		done()
+
+# Out of the floor by the legs, over its head, and into the floor again.
+func club(before: float, delta: float) -> void:
+	face(arena.player.position - position, delta * 1.4)
+	if before < delta * 1.5:
+		blow = 2
+		strike = 0.0
+	strike = t * wind_up / (CLUB.lands - 0.06)
+	stand_still(delta, 9)
+	var hands: Vector3 = (grip(3) + grip(5)) / 2 if not armless(3) and not armless(5) else grip(3) if not armless(3) else grip(5)
+	if now(before, CLUB.takes):
+		clubbed = dig_up(0)
+		clubbed.points = 0
+		clubbed.grab(hands)
+		clubbed.orbit = Vector3.ZERO
+	if is_instance_valid(clubbed) and clubbed.health > 0 and t < CLUB.lands:
+		clubbed.held = 1.0
+		clubbed.held_at = hands + Vector3.UP * 0.5
+		carry_it(clubbed)
+	if now(before, CLUB.lands):
+		var at := position - basis.z * 1.0 * size
+		sag.speed.y -= 2
+		does("beats", at, Vector3.ZERO, CLUB.reach)
+		if is_instance_valid(clubbed) and clubbed.health > 0:
+			let_loose(clubbed)
+			clubbed.held = 0
+			clubbed.kick = Vector3(randfn(0, 3), 3, randfn(0, 3))
+			clubbed.shattered = true
+			clubbed.hurt(Boss.FINAL)
+		clubbed = null
+	if t > CLUB.over:
+		done()
+
+# All its arms out, round and round, and after you.
+func mill(before: float, delta: float, to: Vector3) -> void:
+	if t < MILL.winds:
+		face(arena.player.position - position, delta)
+		stand_still(delta, 8)
+		if before < delta * 1.5:
+			does("snorts", position)
+		return
+	var u := smoothstep(MILL.winds, MILL.winds + 0.4, t)
+	rotation.y += 12.5 * delta * u * spun
+	var want: Vector3 = to.normalized() * MILL.fast if not arena.over else Vector3.ZERO
+	going = going.move_toward(want, 9 * delta)
+	velocity = Vector3(going.x, velocity.y - 18 * delta, going.z)
+	move_and_slide()
+	stride += going.length() * delta * 1.4
+	walk()
+	if int(before * 6) != int(t * 6):
+		does("whips", position)
+	if is_on_wall():
+		var out := get_wall_normal() * Vector3(1, 0, 1)
+		var cell: Vector2i = arena.cell_of(position - out.normalized() * 0.9)
+		if arena.map.get(cell) == "c":
+			arena.smash(cell, -out.normalized())
+		elif going.dot(out) < -2:
+			does("knock", position - out.normalized() * 0.8)
+			t = MILL.over
+	if t >= MILL.over:
+		going = Vector3.ZERO
+		begin("dizzy")
+		chief.open = 1.6
+
+func dizzy(delta: float) -> void:
+	rotation.y += 2.5 * spun * delta * maxf(1 - t, 0)
+	push = Vector3(sin(t * 5), 0, cos(t * 4)) * 1.2
+	velocity = Vector3(push.x, velocity.y - 18 * delta, push.z)
+	move_and_slide()
+	stride += delta * 5
+	reeling = 0.4
+	walk()
+	reeling = 0.0
+	turn(1, 0.4, sin(t * 6) * 0.8, sin(t * 7) * 0.4, 0.3)
+	if t > DIZZY:
+		done()
+
+func change(before: float, delta: float) -> void:
+	var shakes := chief.phase == 1
+	stand_still(delta, 10)
+	if not shakes and now(before, 0.5):
+		sag.speed.y -= 3
+		arena.play("kneel", position, 0.7)
+	if t >= Boss.CHANGES:
+		if chief.phase > 1:
+			rage = TANTRUM + 1
+		done()
+		idle = 0.5
+
+# --- Its phases ---
+
+func changes(phase: int, fresh: bool) -> void:
+	usual_eyes()
+	if phase > 1 and fresh:
+		rage = TANTRUM + 1
+	if fresh:
+		bare_head(true)
+		if phase > 1:
+			burst_belly(true)
+		return
+	if lives_here():
+		if act == "leap" and t > LEAP.crouch:
+			position = to_at
+		chief.open = 1.0
+		going = Vector3.ZERO
+		begin("turn")
+	chief.quake(position, 1.0)
+	var steps := create_tween()
+	steps.tween_callback(bare_head if phase == 1 else burst_belly).set_delay(1.0)
+	steps.tween_callback(bellow).set_delay(0.7)
+
+func bellow() -> void:
+	arena.play("defiance", position + Vector3.UP * 3, 0.8, 6)
+	arena.play("bellow", position + Vector3.UP * 3, 0.85, 6)
+	chief.quake(position, 1.7)
+	chief.dim_lamps(0.4)
+
+# The sack comes off, and there's what it was for.
+func bare_head(quietly := false) -> void:
+	if not is_instance_valid(sack) or sack.is_queued_for_deletion():
+		return
+	if not quietly:
+		var from: Transform3D = sack.global_transform
+		arena.spray(from.origin, -basis.z, 1.8)
+		arena.play("rip", from.origin, 0.7, 6)
+	tear_off(sack, quietly)
+
+func tear_off(what: MeshInstance3D, quietly: bool) -> void:
+	if not quietly:
+		var gone := MeshInstance3D.new()
+		gone.mesh = what.mesh
+		arena.gib_body(gone, what.global_transform, gone.mesh.get_aabb(), basis.x * 4 * spun + Vector3.UP * 5 + basis.z, gone.mesh.surface_get_material(0))
+		gone.material_override = null
+	what.queue_free()
+
+# What was in there hangs out of it now.
+func burst_belly(quietly := false) -> void:
+	if guts:
+		return
+	bare_head(quietly)
+	tear_off(apron, quietly)
+	var chest := pieces[0]
+	for k in 4:
+		Gore.carve(chest, Vector3(randf_range(-0.15, 0.15), randf_range(-0.34, -0.1), -0.4), 0.19)
+	if chest.has("torn"):
+		if not quietly and chest.torn.count(1) > 4:
+			arena.add_gib(chest, chest.torn, basis.x * 6 * spun + Vector3.UP * 3)
+		chest.erase("torn")
+	Gore.measure(chest)
+	chest.full = maxi(int(chest.full * chest.left), 1) # that doesn't count as damage
+	Gore.measure(chest)
+	redraw(0)
+	for k in 3:
+		var from: Node3D = chest.mesh
+		for n in 4: # each hangs from the one before, and swings
+			var link := Node3D.new()
+			link.position = Vector3((k - 1) * 0.16, -0.24, -0.3) if n == 0 else Vector3(0, -0.12, 0)
+			link.add_child(Arena.mesh_box(Vector3(0.075, 0.13, 0.075) * (1.1 - n * 0.1), Arena.matte([Color("8a3a3a"), Color("6e2626"), Color("9a5a4a")][(k + n) % 3]), Vector3(0, -0.05, 0)))
+			from.add_child(link)
+			from = link
+			guts.append(link)
+	if quietly:
+		return
+	arena.play("tear_free", position + Vector3.UP, 0.55, 7)
+	arena.play("chest", position + Vector3.UP, 0.7, 6)
+	for k in 5:
+		arena.spray(chest.mesh.global_position + Vector3.DOWN * 0.4, (-basis.z + Vector3(randfn(0, 0.6), randf_range(-0.3, 0.6), randfn(0, 0.6))).normalized(), 2.6)
+	arena.bleed(chest.mesh, Vector3(0, -0.2, -0.3), Vector3(0, 0, -1), 3.0)
+
+func sway_guts() -> void:
+	for n in guts.size():
+		if is_instance_valid(guts[n]):
+			guts[n].rotation = guts[n].rotation.lerp(Vector3(sin(clock * 3.1 + n * 0.9) * 0.25 - trunk.speed.x * 0.05 - (trunk.at.x if n % 4 == 0 else 0.0), 0, sin(clock * 2.7 + n) * 0.2 - trunk.speed.z * 0.05), 0.25)
+
+func on_knuckles() -> bool:
+	return super() and act in ["walk", "leap"]
+
+func is_limb_gone(n: int) -> bool:
+	return armless(7 + n) if n > 3 else super(n)
+
+func bearing(seat: Vector3, lean: Vector3, go: float) -> Array:
+	match act:
+		"hook":
+			var u := smoothstep(HOOK.whirls - 0.08, HOOK.whirls + 0.08, t)
+			lean = Vector3(-0.1 + sin(t * 13) * 0.06, sin(t * 13) * 0.2 - 0.3 * (1 - u), 0.1).lerp(Vector3(-0.6, 0.7, 0), u * (1 - smoothstep(HOOK.whirls + 0.4, HOOK.over, t)))
+			seat.y -= 0.05
+		"leap":
+			return crouched(seat, lean)
+		"mill":
+			lean = Vector3(-0.35, 0, 0.12)
+			seat.y -= 0.12 * smoothstep(0, MILL.winds, t)
+		"turn":
+			if chief.phase == 1: # tears at its head
+				lean = Vector3(-0.3 + sin(t * 31) * 0.07, sin(t * 13) * 0.35, sin(t * 9) * 0.15) if t < 1.0 else Vector3(0.45, sin(t * 27) * 0.05, 0)
+			else: # doubles over, and goes down on all of them
+				lean = Vector3(-0.95 + sin(t * 33) * 0.05, 0, 0) if t < 1.05 else Vector3(0.5, sin(t * 27) * 0.05, 0) if t < 2.0 else Vector3(-1.2, 0, 0)
+				seat.y -= 0.12 * float(t < 1.05) + 0.2 * smoothstep(2.0, 2.4, t)
+	return super(seat, lean, go) if act == "" else [seat, lean]
+
+func uses_arm(k: int, chest: Quaternion, _into: Transform3D) -> bool:
+	var side := k * 2 - 1.0
+	var i := 3 + k * 2
+	match act:
+		"hook":
+			if k == 0:
+				return false
+			if t < HOOK.whirls:
+				bring(i, chest.inverse() * Quaternion.from_euler(Vector3(2.9 + sin(t * 13) * 0.25, 0, cos(t * 13) * 0.3)), 0.5)
+				turn(i + LOWER, 0.3, 0, 0, 0.4)
+			elif t < HOOK.whirls + 0.5:
+				bring(i, chest.inverse() * Quaternion.from_euler(Vector3(1.4, 0, -0.1)), 0.6)
+				turn(i + LOWER, 0.05, 0, 0, 0.6)
+			else:
+				return false
+			return true
+		"mill":
+			var u := smoothstep(0, MILL.winds * 0.8, t)
+			bring(i, chest.inverse() * Quaternion.from_euler(Vector3(0.3, 0, side * 1.45 * u)), 0.35)
+			turn(i + LOWER, 0.25, 0, 0, 0.35)
+			return true
+		"turn":
+			var skull := in_body(pieces[1].node).origin
+			if t < 1.05:
+				if chief.phase == 1:
+					reach(i, skull + Vector3(side * 0.24, 0.12 + sin(t * 41 + k) * 0.04, -0.12), Vector3(side, 0.4, 0.3), 0.45)
+				else:
+					reach(i, in_body(pieces[0].node) * Vector3(side * 0.1, 0.18 + sin(t * 37 + k) * 0.03, -0.5), Vector3(side, -0.2, -0.5), 0.45)
+				return true
+			if chief.phase == 1 or t < 2.0:
+				bring(i, chest.inverse() * Quaternion.from_euler(Vector3(-0.5, 0, side * 1.5)), 0.25)
+				turn(i + LOWER, 0.7, 0, 0, 0.25)
+				return true
+	return false
+
+# --- What everybody sees and feels of it ---
+
+func deed(what: String, at: Vector3, to: Vector3, much: float) -> void:
+	match what:
+		"knock":
+			chief.quake(at, 0.9)
+			arena.play("pound", at, 0.6, 5)
+			Wreck.cracks(arena, at + Vector3.UP * 0.01, 1.5, 7)
+			puff(at, 1.3)
+		"takes":
+			Wreck.pit(arena, at, 1.5)
+			Wreck.dust(arena, at + Vector3.UP * 0.2, 1.6)
+			arena.play("scream", at + Vector3.UP, 1.1, 6)
+			arena.play("wreck", at, 0.8, 5)
+			chief.quake(at, 1.3)
+			var spurts := create_tween().set_loops(6)
+			spurts.tween_callback(func() -> void:
+				arena.spray(at + Vector3.UP * 0.2, (Vector3.UP + Vector3(randfn(0, 0.25), 0, randfn(0, 0.25))).normalized(), 2.6)
+				arena.play("gore", at, randf_range(0.6, 0.9), 5)).set_delay(0.13)
+			var scraps := create_tween()
+			for k in 5: # what it doesn't want
+				scraps.tween_callback(func() -> void:
+					var piece := Bodies.model("walker", k % Bodies.LOOKS, ["hand0", "head", "shin1", "arm1", "hand1"][k])
+					var m := MeshInstance3D.new()
+					m.mesh = piece.mesh
+					arena.gib_body(m, Transform3D(Basis.from_euler(Vector3(randf(), randf(), randf()) * 6), at + Vector3.UP * 0.4), m.mesh.get_aabb(), Vector3(randfn(0, 3), randf_range(6, 10), randfn(0, 3)))).set_delay(0.12)
+		"grips":
+			Wreck.pit(arena, at, 0.8)
+			Wreck.dust(arena, at + Vector3.UP * 0.1, 0.9)
+			arena.play("slam", at, 1.0 - much * 0.07, 2 + much)
+			chief.quake(at, 0.9 + much * 0.15)
+		"roars":
+			Wreck.pit(arena, at, 2.4)
+			Wreck.dust(arena, at + Vector3.UP * 0.2, 2.2)
+			bellow()
+			arena.hud.announce(arena.Floors.theme(arena.tower_seed, arena.wave).boss)
+		"snorts":
+			arena.play("heave", position + Vector3.UP * 3, 0.75, 6)
+		"whirls":
+			arena.play("heave", position + Vector3.UP * 2, 0.9, 5)
+			if is_instance_valid(hook):
+				hook.queue_free()
+			hook = Hook.new()
+			hook.arena = arena
+			hook.who = self
+			arena.game.add_child(hook)
+		"hooks":
+			if not is_instance_valid(hook):
+				hook = Hook.new()
+				hook.arena = arena
+				hook.who = self
+				arena.game.add_child(hook)
+			hook.fly(at, to)
+		"beats":
+			chief.ring(at, much)
+			for k in 3:
+				arena.spray(at + Vector3.UP * 0.3, (Vector3.UP + Vector3(randfn(0, 1), 0, randfn(0, 1))).normalized(), 3.0)
+			arena.play("chest", at, 0.7, 6)
+			for k in 4:
+				arena.splat(at + Vector3(randfn(0, 1), 0.01, randfn(0, 1)), Vector3.UP, randf_range(1.2, 2.4))
+		"whips":
+			arena.play("swing", at, randf_range(0.5, 0.65), 8)
+			puff(at, 0.8)
+			var me = arena.player
+			var off: Vector3 = (me.position - at) * Vector3(1, 0, 1)
+			if off.length() < MILL.reach and absf(me.position.y - at.y) < 1.5 and me.safe <= 0:
+				if chief.strikes(MILL.hurts, at, off.normalized() * 7 + Vector3.UP.cross(off.normalized()) * 5 * spun + Vector3.UP * 2.5):
+					arena.play("collision", null, 0.9, 3)
+			for e in arena.near(at, MILL.reach):
+				if e != self and not e.boss and (not arena.coop or arena.coop.mine(e)):
+					e.launch(e.position - at, 12)
+		_:
+			super(what, at, to, much)
+
+# --- Its hook ---
+
+# On a chain from its fist. It goes straight, and as far as the chain is long. If it catches you, it reels you in.
+class Hook extends Node3D:
+	const FLIES := 27.0
+	const LONG := 19.0
+	const REELS := 9.0 # metres a second
+	const LINKS := 40
+	const LETS_GO := 0.02 # share of its health you have to take while it has you
+	var arena: Node3D
+	var who: Node3D
+	var mood := "whirls" # flies, has, comes back
+	var t := 0.0
+	var way := Vector3.FORWARD
+	var from := Vector3.ZERO
+	var iron: MeshInstance3D
+	var links := MultiMeshInstance3D.new()
+	var had := 0 # its health when it got you
+
+	func _ready() -> void:
+		iron = Bodies.prop("hook", Giants.hook())
+		iron.scale = Vector3.ONE * 1.5
+		add_child(iron)
+		links.multimesh = MultiMesh.new()
+		links.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		links.multimesh.use_colors = true
+		links.multimesh.mesh = Arena.box_mesh(Vector3(0.05, 0.09, 0.16))
+		links.multimesh.instance_count = LINKS
+		for i in LINKS:
+			links.multimesh.set_instance_color(i, Color("5c6368") if i % 2 else Color("737b80"))
+		links.material_override = Arena.ink(Arena.matte(Color.WHITE))[0]
+		links.custom_aabb = AABB(Vector3.ONE * -30, Vector3.ONE * 60)
+		links.top_level = true
+		add_child(links)
+		position = who.position + Vector3.UP * 3
+
+	func fist() -> Vector3:
+		return who.pieces[10].mesh.global_transform * Vector3(0, -0.25, 0)
+
+	func fly(at: Vector3, to: Vector3) -> void:
+		mood = "flies"
+		t = 0
+		position = at
+		from = at
+		way = to
+		look_at(position + way)
+		arena.play("hurl", at, 1.1, 5)
+
+	func _physics_process(delta: float) -> void:
+		if not is_instance_valid(who) or who.health <= 0 or who.armless(5) or not who.pieces[10].has("mesh"):
+			let_go()
+			queue_free()
+			return
+		var before := t
+		t += delta
+		var hand := fist()
+		var me = arena.player
+		match mood:
+			"whirls":
+				var a := t * 13.0
+				position = who.position + Vector3.UP * 2.35 * who.size + Vector3(cos(a), sin(a * 0.5) * 0.15, sin(a)) * minf(0.6 + t * 1.6, 2.0)
+				look_at(position + Vector3(-sin(a), 0, cos(a)))
+				if int(before * 2.07) != int(t * 2.07):
+					arena.play("swing", position, 0.75 + t * 0.2, 7)
+				if t > 2: # nobody said it was thrown
+					queue_free()
+			"flies":
+				var next := position + way * FLIES * delta
+				var hit: Dictionary = arena.ray(position, next + way * 0.2, Arena.WORLD)
+				position = next if not hit else hit.position
+				var chest: Vector3 = me.position + Vector3.UP * 1.0
+				if chest.distance_to(position) < 0.95 and me.dodged > me.DODGE.safe and not me.down and not me.fall.helpless() and not arena.over:
+					mood = "has"
+					t = 0
+					had = who.health
+					me.hurt(8, position)
+					arena.play("clamp", null, 0.8, 5)
+				elif hit or from.distance_to(position) > LONG:
+					if hit:
+						arena.play("impact", position, 0.8, 4)
+						arena.burst(position, Color("ffc060"), 14)
+						for e in arena.near(position, 1.0):
+							e.stagger(way, 8)
+					mood = "back"
+					t = 0
+			"has":
+				var to: Vector3 = (who.position - me.position) * Vector3(1, 0, 1)
+				position = me.position + Vector3.UP * 0.95 - to.normalized() * 0.2
+				if to.length() > 0.1:
+					look_at(position - to.normalized())
+				if me.dodged < me.DODGE.safe or who.health < had - who.max_health * LETS_GO or who.act != "hook" and who.lives_here() or t > 2.5 or me.down or arena.over:
+					let_go()
+					arena.spray(position, Vector3.UP, 0.8)
+					arena.play("tear_free", null, 1.2, 0)
+				elif to.length() < 2.0 * who.size * 0.7:
+					let_go()
+					who.blow = 1
+					who.strike = who.wind_up * 0.7
+					who.chief.strikes(30, who.position, -to.normalized() * 10 + Vector3.UP * 4, true)
+					arena.play("slam", who.position, 1.1, 4)
+				else:
+					me.dragged = to.normalized() * REELS * smoothstep(0, 0.2, t) + Vector3.DOWN * 2
+					me.shake = maxf(me.shake, 0.4)
+					if int(before * 9) != int(t * 9):
+						arena.play("clack", null, 0.7, 3)
+			"back":
+				position = position.lerp(hand, 1 - exp(-delta * 7))
+				if position.distance_to(hand) < 0.6:
+					queue_free()
+		chain(hand)
+
+	func let_go() -> void:
+		if mood == "has":
+			arena.player.dragged = Vector3.ZERO
+		mood = "back"
+		t = 0
+
+	func _exit_tree() -> void:
+		if mood == "has" and arena and is_instance_valid(arena.player):
+			arena.player.dragged = Vector3.ZERO
+
+	# It sags when it's slack.
+	func chain(hand: Vector3) -> void:
+		var end := iron.global_transform * Vector3(0, 0, 0.12)
+		var far := hand.distance_to(end)
+		var slack := 0.0 if mood in ["has", "whirls"] else minf(far * 0.06, 0.8)
+		var many := mini(int(far / 0.2) + 1, LINKS)
+		links.multimesh.visible_instance_count = many
+		var along := (end - hand).normalized()
+		var side := along.cross(Vector3.UP if absf(along.y) < 0.95 else Vector3.RIGHT).normalized()
+		for i in many:
+			var u := (i + 0.5) / many
+			var at := hand.lerp(end, u) + Vector3.DOWN * slack * 4 * u * (1 - u)
+			links.multimesh.set_instance_transform(i, Transform3D(Basis(side, side.cross(-along), -along) * Basis(Vector3.BACK, PI / 2 * (i % 2)) * Basis.from_scale(Vector3(1, 1, maxf(far / many / 0.13, 1))), at))
+
+# --- Being hurt, and dying ---
+
 func swept(way: Vector3) -> void:
 	drop()
 	super(way)
@@ -239,23 +844,72 @@ func limp(joined := true) -> void:
 	drop()
 	super(joined)
 
+# It comes apart where it was sewn together: one arm after the other, then its knees, then all of it.
 func die() -> void:
 	drop()
-	super()
+	if parts or rising > 0 or position.y < ground - 1 or ending >= 0:
+		super()
+		return
+	bow_out()
+	burst_belly()
+	arena.play("kill", position, 0.55, 5)
+	arena.enemy_died(self)
 
+func last_steps(before: float, delta: float) -> void:
+	kneeling = smoothstep(2.3, 2.6, ending) * (1 - smoothstep(3.3, 3.6, ending))
+	stand_still(delta)
+	turn(1, 0.3 - 0.5 * smoothstep(2.2, 2.8, ending), sin(ending * 7) * 0.4, 0.2, 0.2)
+	for k in 4:
+		var when := 0.7 + k * 0.42
+		var i: int = [11, 5, 12, 3][k]
+		if before < when and ending >= when and not pieces[i].has("gone"):
+			var side: Vector3 = basis.x * (-1.0 if i in [3, 11] else 1.0)
+			arena.spray(pieces[i].node.global_position, side, 2.6)
+			sever(i, side * randf_range(2, 4) + Vector3.UP * 2)
+			trunk.speed += Vector3(0, 0, side.dot(basis.x) * 6)
+			chief.quake(position, 0.6)
+			arena.play("tear_free", position, 0.7 + k * 0.08, 5)
+	if before < 2.5 and ending >= 2.5:
+		arena.play("kneel", position, 0.65, 4)
+		puff(position, 1.6)
+		chief.quake(position, 1.2)
+	if ending >= 3.6:
+		arena.play("chest", position, 0.6, 7)
+		arena.play("slam", position, 0.7, 5)
+		for k in 6:
+			arena.spray(middle(), (Vector3(randfn(0, 1), randf_range(0.2, 1), randfn(0, 1))).normalized(), 3.0)
+		falls_down(-basis.z * 3.5 + Vector3.UP * 2)
+		sever(1, Vector3.UP * 7 + basis.x * 2 * spun)
+
+# Two bytes: whether it's on all six and sways, and how far along its throw is.
 func shows() -> Array:
-	return [super()[0], 0 if hoisting < 0 else clampi(roundi(hoisting * 60) + 1, 1, 255)]
+	return [super()[0] | int(act == "dizzy") << 1 | int(act == "mill") << 2, 0 if hoisting < 0 else clampi(roundi(hoisting * 60) + 1, 1, 255)]
 
 # Friends get the usual eleven parts over the line, and work out the second pair of arms from those.
 func show_as(a: int, b: int, delta: float) -> void:
-	super(a, b, delta)
-	move_spare((b - 1) / 60.0 if b else -1.0)
+	super(a & 1, b, delta)
+	chief.open = 1.6 if a & 2 else 1.0
+	clock += delta
+	if a & 4:
+		spread_spare()
+	else:
+		move_spare((b - 1) / 60.0 if b else -1.0)
+	sway_guts()
+
+func calm() -> bool:
+	return hoisting < 0 and act == "walk" and super()
 
 func walk() -> void:
 	lifting = hoisting >= 0
 	super()
+	sway_guts()
 	if hoisting < 0:
-		move_spare(-1.0)
+		if act == "mill":
+			spread_spare()
+		elif wild > 0.4 and ending < 0:
+			run_spare()
+		else:
+			move_spare(-1.0)
 		return
 	var up := smoothstep(0, LIFT, hoisting)
 	var back := smoothstep(LIFT, THROW - 0.1, hoisting) # leans back with them
@@ -269,27 +923,41 @@ func walk() -> void:
 		raise_arm(i, hoisting)
 	move_spare(hoisting)
 
-func move_spare(t: float) -> void:
+# On all six: these come down in between the others.
+func run_spare() -> void:
+	var into := body.global_transform.affine_inverse()
 	for k in 2:
 		var side := k * 2 - 1.0
-		if t >= 0:
-			raise_arm(11 + k, t)
+		var at := into * tread(4 + k, gait / TAU + 0.18 - k * 0.09, 0.68, Vector3(side * 0.62, 0, 0.0), 0.5, 0.26)
+		reach(11 + k, at + Vector3.UP * 0.13, Vector3(side, 0.6, 0.2), 0.7)
+
+func spread_spare() -> void:
+	for k in 2:
+		var side := k * 2 - 1.0
+		turn(11 + k, 0.2, 0, side * 1.25, 0.3)
+		turn(13 + k, 0.2, 0, 0, 0.3)
+
+func move_spare(t_now: float) -> void:
+	for k in 2:
+		var side := k * 2 - 1.0
+		if t_now >= 0:
+			raise_arm(11 + k, t_now)
 		else: # they do what the ones above them do, bent and further out
 			var main: Quaternion = pieces[3 + k * 2].node.quaternion
 			bring(11 + k, main * Quaternion.from_euler(Vector3(0.6 + 0.1 * sin(clock * 2.3 + k), 0, side * 0.75)), 0.12)
 			turn(13 + k, 1.05 + 0.18 * sin(clock * 1.9 + k * 2), 0, 0, 0.12)
 
 # Up with somebody in its fist: the upper pair over its head, the lower one out to the sides. Then it whips forwards.
-func raise_arm(i: int, t: float) -> void:
+func raise_arm(i: int, t_now: float) -> void:
 	var side := -1.0 if i in [3, 11] else 1.0
 	var low := i > 10
 	var goes := THROW + ARMS.find(i) * NEXT
 	for l in burden:
 		if l.arm == i:
 			goes = l.goes
-	var up := smoothstep(0, LIFT, t)
-	var back := smoothstep(goes - 0.3, goes - 0.08, t)
-	if t < goes - 0.05:
+	var up := smoothstep(0, LIFT, t_now)
+	var back := smoothstep(goes - 0.3, goes - 0.08, t_now)
+	if t_now < goes - 0.05:
 		turn(i, lerpf(0.9, 2.2 if low else 2.85, up) + back * 0.4, 0, side * lerpf(0.15, 0.85 if low else 0.3, up), 0.32)
 		turn(lower_of(i), 0.3 + back * 0.5, 0, 0, 0.32)
 	else:

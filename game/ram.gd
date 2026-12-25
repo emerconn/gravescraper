@@ -21,16 +21,11 @@ const DAZE := [2.4, 2.0, 1.7]
 const QUAKE := {lifts = 0.85, reach = [15.0, 17.0, 17.0]}
 const SWIPE := {back = 0.5, lands = 0.66, over = 1.2, reach = 3.7, hurts = 27}
 const LOB := {digs = 0.4, lifts = 0.95, goes = 1.15, over = 1.6, hurts = 24}
-const LEAP := {crouch = 0.6, air = 0.85, over = 1.5, high = 4.2, hurts = 30}
 const RESTS := [2.6, 1.8, 1.0] # seconds between two of these
 const LAST := {kneels = 1.9, rises = 0.7, fast = 9.5, most = 5.0}
 
-var act := "walk" # paw, ram, dazed, quake, swipe, lob, leap, turn
-var t := 0.0 # seconds since that began
 var runs := 0 # charges it has left
 var way := Vector3.FORWARD
-var from_at := Vector3.ZERO
-var to_at := Vector3.ZERO
 var belled := true
 var bared := false # its heart
 var tender := false # that's where this one goes
@@ -38,8 +33,6 @@ var stoned := false # or into the stone
 var heart: MeshInstance3D
 var bell: MeshInstance3D
 var rock: Node3D # what it's about to throw
-var landing: MeshInstance3D
-var ending := -1.0 # seconds since it died
 var last := Vector3.ZERO # which way it goes then
 
 func _ready() -> void:
@@ -73,16 +66,7 @@ func _ready() -> void:
 		e.scale = Vector3(1.4, 1.6, 1)
 	hull.shape.radius = 0.62
 
-func set_layers() -> void:
-	super()
-	if ending >= 0:
-		outline.collision_layer = 0
-		collision_layer = Arena.DEAD if not parts else 0
-
 func _physics_process(delta: float) -> void:
-	if ending >= 0:
-		last_charge(delta)
-		return
 	super(delta)
 	beat(delta)
 
@@ -94,15 +78,10 @@ func show_as(a: int, b: int, delta: float) -> void:
 func shows() -> Array:
 	return [int(wild > 0.5), int(act == "dazed")]
 
-func calm() -> bool:
-	return act == "walk" and super()
-
 func taken_over() -> void:
-	act = "walk"
+	super()
 	charge = 1.0
 	runs = 0
-	collision_mask = Arena.WORLD | Arena.FENCE
-	chief.open = 1.0
 	if is_instance_valid(rock):
 		rock.queue_free()
 
@@ -178,17 +157,9 @@ func on_knuckles() -> bool:
 func heavy(what: String) -> float:
 	return CHARGES[what] if act == "ram" else super(what) * (1.0 if what != "turn" else 1.35)
 
-func begin(what: String, from := 0.0) -> void:
-	act = what
-	t = from
-	strike = 9.0
-
 func done() -> void:
-	begin("walk")
+	super()
 	charge = RESTS[chief.phase] * randf_range(0.8, 1.2)
-	attack = maxf(attack, 0.5)
-	chief.open = 1.0
-	think = 0
 
 func choose(to: Vector3) -> String:
 	var far := to.length()
@@ -228,16 +199,6 @@ func temper(delta: float) -> bool:
 		"leap": leap(before, delta)
 		"turn": change(before, delta)
 	return true
-
-func stand_still(delta: float, much := 6.0) -> void:
-	going = going.move_toward(Vector3.ZERO, much * delta)
-	velocity = Vector3(going.x, velocity.y - 18 * delta, going.z)
-	move_and_slide()
-	stride += maxf(going.length() * delta * 1.2, absf(turning) * 0.05)
-	walk()
-
-func now(before: float, when: float) -> bool:
-	return before < when and t >= when
 
 # Scrapes over the ground with one foot, head down, and what it breathes out steams.
 func paw(before: float, delta: float) -> void:
@@ -386,61 +347,6 @@ func lob(before: float, delta: float) -> void:
 		else:
 			done()
 
-# Down on its haunches, and through the air to where you are.
-func leap(before: float, delta: float) -> void:
-	if t < LEAP.crouch:
-		face(arena.player.position - position, delta * 1.6)
-		stand_still(delta, 12)
-		if before < delta * 1.5:
-			does("snorts", position)
-		return
-	if now(before, LEAP.crouch):
-		var me = arena.player
-		from_at = position
-		to_at = open_near(me.position + (me.velocity * Vector3(1, 0, 1) * 0.4).limit_length(3))
-		does("jumps", from_at, to_at, LEAP.air)
-	var u := clampf((t - LEAP.crouch) / LEAP.air, 0, 1)
-	if u < 1:
-		position = from_at.lerp(to_at, u) + Vector3.UP * 4 * LEAP.high * u * (1 - u)
-		velocity = (to_at - from_at) / LEAP.air
-		spots.fill(Vector3.INF)
-		airborne(u)
-		return
-	if before < LEAP.crouch + LEAP.air:
-		position = to_at
-		velocity = Vector3.ZERO
-		going = Vector3.ZERO
-		sag.speed.y -= 3
-		does("lands", to_at, Vector3.ZERO, QUAKE.reach[2] * 0.7)
-	stand_still(delta, 12)
-	if t > LEAP.crouch + LEAP.over:
-		done()
-
-func airborne(u: float) -> void:
-	var pelvis: Node3D = pieces[HIPS].node
-	pelvis.position = pelvis.position.lerp(Vector3(0, 0.6, 0), 0.3)
-	turn(HIPS, -0.5 + u * 0.3, 0, 0, 0.3)
-	turn(0, -0.3 - u * 0.5, 0, 0, 0.3)
-	turn(1, 0.7, 0, 0, 0.3)
-	for k in 2:
-		var side := k * 2 - 1.0
-		turn(3 + k * 2, lerpf(2.6, 1.3, smoothstep(0.6, 1, u)), 0, side * 0.35, 0.3)
-		turn(8 + k * 2, 0.5, 0, 0, 0.3)
-		turn(2 + k * 2, 0.9 - u * 0.4, 0, side * 0.3, 0.3)
-		turn(7 + k * 2, -1.5 + u, 0, 0, 0.3)
-
-# The middle of the nearest cell it can stand in.
-func open_near(at: Vector3) -> Vector3:
-	var best: Vector3 = position
-	var least := INF
-	for c: Vector2i in arena.map:
-		if arena.map[c] in ".SHP":
-			var middle: Vector3 = arena.cell_center(c.x, c.y) + Vector3.UP * ground
-			if middle.distance_squared_to(at) < least:
-				least = middle.distance_squared_to(at)
-				best = middle
-	return best
-
 # --- Its phases ---
 
 func changes(phase: int, fresh: bool) -> void:
@@ -577,9 +483,7 @@ func bearing(seat: Vector3, lean: Vector3, go: float) -> Array:
 				lean = lean.lerp(Vector3(-0.8, -0.6, 0), 1 - smoothstep(LOB.goes + 0.1, LOB.over, t))
 			seat.y -= 0.16 * low
 		"leap":
-			var low := smoothstep(0, LEAP.crouch, t) if t < LEAP.crouch else 1 - smoothstep(LEAP.crouch + LEAP.air + 0.1, LEAP.crouch + LEAP.over, t)
-			lean = lean.lerp(Vector3(-0.85, 0, 0), low)
-			seat.y -= 0.2 * low
+			return crouched(seat, lean)
 		"turn":
 			if chief.phase == 1:
 				lean = Vector3(-0.35 + sin(t * 30) * 0.06, sin(t * 11) * 0.3, sin(t * 7) * 0.12) if t < 0.6 else Vector3(0.2, 0, 0) if t < 1.35 else Vector3(-0.75, 0, 0) if t < 1.7 else Vector3(0.4, sin(t * 26) * 0.05, 0)
@@ -824,32 +728,8 @@ func deed(what: String, at: Vector3, to: Vector3, much: float) -> void:
 				rock.queue_free()
 			arena.play("hurl", at, 0.6, 5)
 			chief.boulder(at, Vector3(to.x, ground, to.z), LOB.hurts)
-		"jumps":
-			arena.play("hoist", at, 0.6, 5)
-			puff(at, 2.2)
-			mark_landing(to, much)
-		"lands":
-			if is_instance_valid(landing):
-				landing.queue_free()
-			chief.ring(at, much)
-			Wreck.pit(arena, at, 1.6)
-			var off: Vector3 = arena.player.position - at
-			if off.length() < 2.7:
-				chief.strikes(LEAP.hurts, at, (off * Vector3(1, 0, 1)).normalized() * 9 + Vector3.UP * 4, true)
-
-# It gets dark where it's going to come down.
-func mark_landing(at: Vector3, takes: float) -> void:
-	landing = MeshInstance3D.new()
-	landing.mesh = Arena.box_mesh(Vector3(1, 0.02, 1))
-	landing.material_override = arena.pit
-	landing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	landing.position = at + Vector3.UP * 0.03
-	landing.scale = Vector3(0.8, 1, 0.8)
-	arena.game.add_child(landing)
-	var grows := landing.create_tween()
-	grows.tween_property(landing, "scale", Vector3(3.6, 1, 3.6), takes)
-	grows.parallel().tween_property(landing, "rotation:y", 1.2, takes)
-	grows.tween_callback(landing.queue_free)
+		_:
+			super(what, at, to, much)
 
 # Whoever stands around it is thrown the way the stone goes.
 func sweep() -> void:
@@ -871,28 +751,15 @@ func sweep() -> void:
 
 # --- Its end ---
 
-func lingers() -> bool:
-	return false
-
 func die() -> void:
 	if parts or rising > 0 or position.y < ground - 1 or ending >= 0:
 		super()
 		return
-	health = 0
-	ending = 0.0
-	remove_from_group("enemies")
-	add_to_group("bowing")
-	collision_mask = Arena.WORLD | Arena.FENCE
 	if is_instance_valid(rock):
 		rock.queue_free()
-	died = Engine.get_physics_frames()
+	bow_out()
 	drop_bell()
 	bare_heart()
-	set_layers()
-	begin("walk")
-	rage = 0.0
-	kneeling = 0.0
-	wild = 0.0
 	arena.play("kill", position, 0.5, 5)
 	arena.play("kneel", position, 0.6, 3)
 	chief.quake(position, 1.4)
@@ -916,14 +783,8 @@ func way_off() -> Vector3:
 	return best
 
 # On its knees, with its heart slower and slower. Then it's up again.
-func last_charge(delta: float) -> void:
-	var before := ending
-	ending += delta
-	if parts:
-		falls(delta)
-		return
+func last_steps(before: float, delta: float) -> void:
 	var rises: float = LAST.kneels + LAST.rises
-	t = ending
 	beats += delta * lerpf(9, 2, clampf(ending / LAST.kneels, 0, 1)) if ending < LAST.kneels else delta * 16
 	if is_instance_valid(heart):
 		heart.scale = Vector3.ONE * (0.9 + 0.5 * pow(maxf(sin(beats), 0), 4))
@@ -970,30 +831,6 @@ func last_charge(delta: float) -> void:
 		arena.play("wreck", position, 0.62, 9)
 		arena.play("scream", position, 0.45, 6)
 		chief.quake(position, 2.0)
-		falls_down(last * 9.5 + Vector3.UP * 3.5)
+		falls_down(last * 9.5 + Vector3.UP * 3.5, true)
 	elif ending > rises + LAST.most:
 		falls_down(going)
-
-func falls_down(speed_now: Vector3) -> void:
-	remove_from_group("bowing")
-	add_to_group("bodies")
-	collision_layer = 0
-	limp()
-	shove(speed_now)
-	for b in parts:
-		b.collision_layer = Arena.DEAD
-		if speed_now.length() > 6 and last:
-			b.collision_mask = 0
-
-# All the way down to the street. You hear it arrive.
-func falls(delta: float) -> void:
-	position = parts[0].position + Vector3.DOWN * 0.9 * size
-	if position.y > ground - 4:
-		super._physics_process(delta)
-		return
-	remove_from_group("bodies")
-	if position.y < arena.city.STREET + 6 or parts[0].linear_velocity.length() < 0.5:
-		arena.play("boom", null, 0.5, -4)
-		arena.play("rumble", null, 0.8, 0)
-		arena.player.shake = maxf(arena.player.shake, 0.5)
-		queue_free()

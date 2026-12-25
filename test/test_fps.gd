@@ -1503,83 +1503,6 @@ func flesh(a, p) -> void:
 	p.god = false
 	await frames(30)
 
-func hurler(a, p) -> void:
-	for moves in [false, true]:
-		stand_at(a, p, Vector3(18, 0, 3))
-		var h = dummy(a, Vector3(18, 0, 12), "hurler")
-		var w = dummy(a, Vector3(20.5, 0, 12))
-		h.speed = 1.6
-		h.charge = 0.0
-		var waited := 0
-		while h.hoisting < 0 and waited < 300:
-			waited += 1
-			await physics_frame
-		check(h.burden.size() == 2 and h.burden[0].who == w, "it goes for the nearest zombie, and gets itself another (%.1f s)" % (waited / 60.0))
-		while h.hoisting >= 0 and h.hoisting < h.THROW - 0.1:
-			await physics_frame
-		check(w.parts.size() > 0 and w.parts[0].position.y > 2.3, "and lifts them over its head (%.1f m)" % (w.parts[0].position.y if w.parts else 0.0))
-		var worst := 100
-		var thrown := 0
-		for i in 130:
-			await physics_frame
-			var gone: int = h.burden.filter(func(l): return l.has("gone")).size()
-			if gone > thrown and moves: # out of the way of each of them
-				p.position.x += 3
-			thrown = maxi(thrown, gone)
-			worst = mini(worst, p.health)
-		check(thrown == 2 and (worst == 100 if moves else worst < 80), "you can get out of the way of both" if moves else "and they hit you if you stay (%d health)" % worst)
-		await frames(120)
-		check(w.health > 0 and w.parts.is_empty() and w.is_in_group("enemies"), "the thrown one gets up again")
-	stand_at(a, p, Vector3(18, 0, 3))
-	var h = dummy(a, Vector3(18, 0, 12), "hurler")
-	var living: int = a.alive
-	h.charge = 0.0
-	while h.hoisting < 0.3:
-		await physics_frame
-	check(a.alive == living + 2 and h.burden[0].who.points == 20, "with nobody near, it pulls two out of the floor")
-	for l in h.burden.duplicate():
-		check(h.hoisting >= 0, "it goes on with what it has")
-		l.who.hurt(100000)
-		await frames(3)
-	check(h.hoisting < 0 and h.reeling > 0 and h.charge > 3, "shoot all of it, and it staggers")
-	clear(a)
-	h = dummy(a, Vector3(18, 0, 12), "hurler")
-	for k in 6:
-		dummy(a, Vector3(15.5 + k, 0, 11 + k % 2 * 2))
-	h.charge = 0.0
-	while h.hoisting < 0.5:
-		await physics_frame
-	var arms: Array = h.burden.map(func(l): return l.arm)
-	check(arms.size() == 4 and h.ARMS.all(func(i): return i in arms) and h.burden.all(func(l): return l.who.held > 0), "with a crowd around, there's one in each of its four hands %s" % [arms])
-	var held: Array = h.burden.map(func(l): return l.who)
-	h.sever(11, Vector3.UP) # shot off, with what it held
-	h.lose(11)
-	await frames(3)
-	check(h.burden.size() == 3 and h.free_arms().is_empty() and h.pieces[13].has("gone") and not h.crawling, "an arm of the second pair comes off, and drops what it held")
-	h.chief.sure = true
-	h.hurt(h.health)
-	await frames(3)
-	check(held.all(func(e): return e.held <= 0), "and it lets go of all of them when it dies")
-	await frames(120) # it may stand for a moment
-	check(h.parts.size() == 13, "and falls down in one piece, without that arm (%d parts)" % h.parts.size())
-	clear(a)
-	h = dummy(a, Vector3(18, 0, 12), "hurler")
-	for i in h.ARMS:
-		check(h.can_throw(), "it throws with whatever arms it has left")
-		h.sever(i, Vector3.UP)
-		h.lose(i)
-	h.charge = 0.0
-	await frames(90)
-	check(not h.can_throw() and h.hoisting < 0, "without any it can't")
-	for n in [5, 10, 15, 20]: # which order they come in: test_bosses.gd
-		clear(a)
-		a.wave = n
-		a.boss_due = true
-		a.spawn_enemy()
-		check(a.boss.kind == a.Boss.who(a.tower_seed, n) and a.boss.boss, "floor %d has the %s" % [n, a.boss.kind])
-	a.wave = 1
-	stand_at(a, p, Vector3(18, 0, 3))
-
 # Its mouth up close: opens when it leaps, comes off lip by lip, and leaves you in the dark when it bites.
 func mouth(a, p) -> void:
 	clear(a)
@@ -3890,7 +3813,6 @@ func guns() -> void:
 	await brute(a, p)
 	await rites(a, p)
 	await arrows(a, p)
-	await hurler(a, p)
 
 	# Spitters show what they're doing
 	clear(a)

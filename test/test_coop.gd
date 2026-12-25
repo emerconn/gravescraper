@@ -420,6 +420,8 @@ func chiefs() -> void:
 		var b = of_kind(kind)[0]
 		b.charge = 9e9
 		b.attack = 9e9
+		if "idle" in b:
+			b.idle = 9e9
 		b.speed = 0.0
 		await wait(1.0)
 		check(b.whose == 1 and b.position.distance_to(Vector3(17, b.position.y, 8)) < 30, "it's after TWO")
@@ -430,6 +432,8 @@ func chiefs() -> void:
 		await wait(3.2)
 		await all_at(kind + " changed")
 		b.charge = 9e9
+		if "idle" in b:
+			b.idle = 9e9
 		p.fall.how = ""
 		p.god = false
 		p.safe = -1.0
@@ -447,15 +451,17 @@ func chiefs() -> void:
 			b.hurt(b.max_health * 2)
 		check(await until(func() -> bool: return b.chief.phase == 2, 3), "and again")
 		await wait(3.2)
-		await same(kind + " again")
 		b.charge = 9e9
+		if "idle" in b:
+			b.idle = 9e9
+		await same(kind + " again")
 		b.chief.sure = true
 		if who == 0:
 			b.hurt(b.max_health * 2)
 		check(await until(func() -> bool: return a.coop.roll.is_empty(), 4), "it dies for both")
 		await until(func() -> bool: return not get_node_count_in_group("bowing"), 12)
 		await all_at(kind + " is dead")
-		for e in get_nodes_in_group("bodies") + get_nodes_in_group("enemies"):
+		for e in get_nodes_in_group("bodies"):
 			e.queue_free()
 		await wait(0.5)
 

@@ -6,9 +6,11 @@ const Arena := preload("res://game/arena.gd")
 const BUILDS := {
 	boss = {chest = [Vector3(1.14, 0.8, 0.78), Vector3i(16, 11, 11)], head = [Vector3(0.42, 0.44, 0.44), Vector3i(10, 11, 10)], hips = [Vector3(0.7, 0.32, 0.54), Vector3i(10, 5, 8)],
 		thigh = [Vector3(0.36, 0.42, 0.4), Vector3i(6, 7, 6)], shin = [Vector3(0.32, 0.38, 0.48), Vector3i(5, 7, 8)], arm = [Vector3(0.4, 0.46, 0.42), Vector3i(6, 7, 6)], hand = [Vector3(0.38, 0.62, 0.4), Vector3i(6, 10, 6)]},
+	hurler = {chest = [Vector3(1.12, 0.84, 0.86), Vector3i(16, 12, 12)], head = [Vector3(0.4, 0.44, 0.42), Vector3i(10, 11, 10)], hips = [Vector3(0.74, 0.32, 0.58), Vector3i(10, 5, 8)],
+		thigh = [Vector3(0.36, 0.42, 0.4), Vector3i(6, 7, 6)], shin = [Vector3(0.3, 0.38, 0.46), Vector3i(5, 7, 8)], arm = [Vector3(0.36, 0.48, 0.38), Vector3i(6, 8, 6)], hand = [Vector3(0.34, 0.6, 0.36), Vector3i(6, 10, 6)]},
 }
 const BONE := Color("cdbf9c")
-const RAW := Color("6e1613")
+const RAW := Color("571110")
 const DEEP := Color("3c0a0a")
 const STONE := Color("74776f")
 const SLAB := [Vector3(1.0, 1.36, 0.17), Vector3i(16, 22, 3)]
@@ -18,6 +20,7 @@ static func color(kind: String, part: String, c: Vector3i, d: Vector3i, s: Dicti
 	var p := (Vector3(c) + Vector3.ONE / 2) / Vector3(d) * 2 - Vector3.ONE
 	match kind:
 		"boss": return keeper(part, p, s, rng)
+		"hurler": return butcher(part, p, s, rng)
 	return null
 
 # Smooth lumps that are the same everywhere, for bruises and veins.
@@ -139,7 +142,101 @@ static func sculpt(name: String, size: Vector3, d: Vector3i, painter: Callable, 
 		made[name] = m
 	return made[name]
 
+# --- The one that throws: a butcher with somebody else's arms, and a sack over what's left of its face ---
+
+static func butcher(part: String, p: Vector3, s: Dictionary, rng: RandomNumberGenerator) -> Variant:
+	var x := absf(p.x)
+	match part:
+		"chest": # more belly than chest
+			var wide := lerpf(1.0, 0.82, smoothstep(-0.2, 0.9, p.y))
+			var front := lerpf(1.0, 0.72, smoothstep(-0.3, 0.8, p.y)) if p.z < 0 else 0.86
+			if pow(x / wide, 3) + pow(absf(p.z) / front, 3) + pow(absf(p.y), 7) * 0.3 > 1.02:
+				return null
+			if x > 0.62 and absf(p.y + 0.12) < 0.42 and absf(Vector2(p.y + 0.12, p.z * 0.9).length() - 0.36) < 0.09: # where the other pair was sewn on
+				return Color("140c0a") if int((p.y + p.z * 2 + 3) * 9) % 2 else DEEP
+			if absf(p.y - 0.42 + p.x * 0.18) < 0.05 and p.z < 0 or absf(p.x * 0.6 + p.y - 0.1) < 0.045 and p.z > 0:
+				return Color("140c0a") if int((p.x + 1) * 9) % 2 else RAW
+			return flesh(p, s, rng, 0.1) * (1.08 if p.y > 0.5 or p.z < -0.6 else 0.94)
+		"head": # split from the brow to the chin, and full of teeth all the way
+			if pow(x, 3) + pow(absf(p.z), 3) + pow(absf(p.y), 4) > 1.4:
+				return null
+			if p.z < -0.55 and p.y < 0.62:
+				var gape := 0.2 + 0.16 * sin((p.y + 1) * 1.9)
+				if x < gape:
+					return null if p.z < -0.75 else Color("1c0405")
+				if x < gape + 0.22 and p.z < -0.75:
+					return Color("b9ab80") if int((p.y + 1) * 5) % 2 else Color("3a0808")
+			if p.z < -0.75 and x > 0.55 and x < 0.92 and p.y > 0.1 and p.y < 0.45:
+				return Color("080404")
+			return Color("5a1a14") if lump(p * 2, 1.0) < -0.25 else s.skin * (0.8 + 0.1 * p.y)
+		"hips":
+			if x > 0.82 and absf(p.z) > 0.78:
+				return null
+			return Color("1c120c") if p.y > 0.2 else Color("2a2622")
+		"thigh":
+			if x > 0.62 and absf(p.z) > 0.62:
+				return null
+			return Color("26221e") if p.y > -0.5 else Color("1c1814")
+		"shin":
+			if p.z < -0.35 and p.y > -0.4 or x > 0.7 and p.y > -0.4 and p.z > 0.75:
+				return null
+			return Color("161310") if p.y < 0.35 else Color("26221e") # boots
+		"arm":
+			if x > 0.62 and absf(p.z) > 0.62:
+				return null
+			if p.y > 0.55 and p.y < 0.8:
+				return Color("140c0a") if int((p.x + p.z + 2) * 6) % 2 else RAW
+			return flesh(p, s, rng, 0.05)
+		"hand":
+			var fist := p.y < -0.4
+			if (x > 0.62 or absf(p.z) > 0.62) and not fist and p.y < 0.2 or x > 0.72 and absf(p.z) > 0.72:
+				return null
+			if p.y < 0.25 - 0.3 * lump(p * 2, s.stain.x): # up to the wrists in it
+				return Color("2b0807") if lump(p * 3, 0.3) > -0.25 else Color("430d0b")
+			return flesh(p, s, rng, 0.05)
+	return null
+
 # --- What they wear. Boxes: [colour, size, middle, turn] ---
+
+static func sack() -> Array:
+	var cloth := ["6e5f42", "615339", "786848"]
+	var all := []
+	for k in 5: # it bulges, and is tied at the neck
+		var w: float = [0.4, 0.5, 0.53, 0.48, 0.34][k]
+		all.append([cloth[k % 3], Vector3(w, 0.12, w), Vector3(0.012 * (k % 2), -0.2 + k * 0.112, 0.01), Vector3(0, 0.12 * (k - 2), 0)])
+	all.append(["54472f", Vector3(0.18, 0.12, 0.16), Vector3(0.05, 0.33, 0.04), Vector3(0.2, 0, 0.5)])
+	all.append(["241a10", Vector3(0.47, 0.05, 0.47), Vector3(0, -0.19, 0.01)])
+	for side: float in [-1, 1]:
+		all.append(["070404", Vector3(0.15, 0.11, 0.03), Vector3(side * 0.105, 0.055, -0.262), Vector3(0, 0, side * -0.25)])
+		all.append(["200605", Vector3(0.05, 0.2, 0.032), Vector3(side * 0.12, -0.08, -0.262)]) # it cries that
+	for k in 7: # where its mouth should be, it's sewn shut
+		all.append(["150c08", Vector3(0.016, 0.075, 0.03), Vector3((k - 3) * 0.05, -0.125 - absf(k - 3.0) * -0.008, -0.27), Vector3(0, 0, (k % 3 - 1) * 0.3)])
+	all.append(["2c0807", Vector3(0.36, 0.022, 0.03), Vector3(0, -0.12, -0.266)])
+	return all
+
+static func apron() -> Array:
+	var all := [["20160f", Vector3(0.74, 0.66, 0.035), Vector3(0, -0.16, -0.44)], ["20160f", Vector3(0.42, 0.24, 0.035), Vector3(0, 0.26, -0.4), Vector3(0.12, 0, 0)], ["180f0a", Vector3(0.62, 0.34, 0.03), Vector3(0, -0.6, -0.4), Vector3(0.15, 0, 0)],
+		["300908", Vector3(0.3, 0.36, 0.04), Vector3(0.12, -0.14, -0.445)], ["250706", Vector3(0.16, 0.5, 0.04), Vector3(-0.18, -0.22, -0.445)], ["3a0b0a", Vector3(0.09, 0.22, 0.042), Vector3(-0.02, 0.02, -0.446)], ["3a0b0a", Vector3(0.12, 0.13, 0.042), Vector3(-0.08, 0.24, -0.42)], ["250706", Vector3(0.4, 0.12, 0.034), Vector3(0.05, -0.66, -0.41), Vector3(0.15, 0, 0)],
+		["180f0a", Vector3(0.06, 0.5, 0.03), Vector3(-0.3, 0.3, -0.36), Vector3(0.3, 0, -0.5)], ["180f0a", Vector3(0.06, 0.5, 0.03), Vector3(0.3, 0.3, -0.36), Vector3(0.3, 0, 0.5)]]
+	for k in 11:
+		all.append(["565b60", Vector3(0.085, 0.05, 0.04), Vector3(-0.46 + k * 0.092, 0.05 - absf(k - 5.0) * -0.012 - 0.04 * sin(k * 0.62), -0.475 + absf(k - 5.0) * 0.012), Vector3(0, 0, 0.0 if k % 2 else 0.9)])
+	return all
+
+# Hooks through its back, and what still hangs on them.
+static func hooks() -> Array:
+	var all := []
+	for s: Array in [[-0.34, 0.2], [0.0, 0.3], [0.33, 0.16], [-0.16, -0.2], [0.2, -0.24]]: # through the skin
+		all.append(["565b60", Vector3(0.035, 0.34, 0.035), Vector3(s[0], s[1] - 0.02, 0.42), Vector3(0.1, 0, s[0] * 0.4)])
+		all.append(["8a9298", Vector3(0.035, 0.035, 0.16), Vector3(s[0], s[1] - 0.18, 0.47)])
+		all.append(["8a9298", Vector3(0.035, 0.13, 0.035), Vector3(s[0], s[1] - 0.13, 0.55)])
+		if s[1] > 0.1:
+			all.append(["4a1613", Vector3(0.13, 0.4, 0.12), Vector3(s[0], s[1] - 0.36, 0.54), Vector3(0, s[0] * 2, 0.1)])
+			all.append(["8a7a64", Vector3(0.06, 0.16, 0.06), Vector3(s[0], s[1] - 0.62, 0.54)])
+	return all
+
+static func hook() -> Array:
+	return [["6a7076", Vector3(0.05, 0.05, 0.3), Vector3(0, 0, 0.02)], ["8a9298", Vector3(0.05, 0.2, 0.05), Vector3(0, -0.09, -0.14)], ["8a9298", Vector3(0.05, 0.05, 0.16), Vector3(0, -0.19, -0.09)], ["aab2b8", Vector3(0.035, 0.12, 0.035), Vector3(0, -0.14, -0.02), Vector3(0.3, 0, 0)], ["4a0c0b", Vector3(0.055, 0.07, 0.055), Vector3(0, -0.19, -0.12)]]
+
 
 # half: -1 all of it, or only the left (0) or right (1) side, once it has split.
 static func bell(half := -1) -> Array:

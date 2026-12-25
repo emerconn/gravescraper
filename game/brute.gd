@@ -16,6 +16,7 @@ const AHEAD := 0.65 # it only hits what's in front of it: the cosine of how far 
 const KNEEL := 0.6 # losing its temper: down on one knee, up again, and beating its chest
 const RISEN := 0.85
 const TANTRUM := 1.9
+const LEAP := {crouch = 0.6, air = 0.85, over = 1.5, high = 4.2, reach = 12.0, hurts = 30} # a boss jumps on you
 const GUARD := {time = 1.6, rest = 2.2} # an arm in front of its head, and how long until the next time
 
 var going := Vector3.ZERO # how fast it means to go; every step adds and takes some
@@ -31,6 +32,13 @@ var here_was := Vector3.ZERO
 var sag := Arena.Player.Spring.new(130, 12) # the knees give
 var swings := [Arena.Player.Spring.new(26, 2.8), Arena.Player.Spring.new(26, 2.8)] # the arms: forwards, and out to the side
 var dust := Color.WHITE
+# What only the bosses of this weight do (ram.gd, hurler.gd)
+var act := "walk" # what it's doing, and since when
+var t := 0.0
+var from_at := Vector3.ZERO # of a jump
+var to_at := Vector3.ZERO
+var landing: MeshInstance3D
+var ending := -1.0 # seconds since it died
 var outline := AnimatableBody3D.new() # what shots meet first, because it leans and swings far out of its hull
 
 func _ready() -> void:
@@ -51,6 +59,14 @@ func _ready() -> void:
 	dust = Color(arena.Floors.theme(arena.tower_seed, maxi(arena.wave, 1)).ground).lightened(0.3)
 
 func _physics_process(delta: float) -> void:
+	if ending >= 0:
+		var before := ending
+		ending += delta
+		if parts:
+			falls(delta)
+		else:
+			last_steps(before, delta)
+		return
 	super(delta)
 	if reeling > 0 and push.length() > CRASH and is_on_wall(): # it was still going
 		var into := push
@@ -68,6 +84,8 @@ func set_layers() -> void:
 	layer = 0 if wild > 0.5 else Arena.ENEMY
 	if there and collision_layer != layer:
 		collision_layer = layer
+	if ending >= 0: # shots still tear at it, and go through
+		collision_layer = Arena.DEAD if not parts else 0
 
 func shows() -> Array:
 	return [int(wild > 0.5), 0]
@@ -564,3 +582,170 @@ func rattle(at: Vector3, reach_of: float, hard: float) -> void:
 	for e in arena.near(at, reach_of, "bodies"):
 		for b: RigidBody3D in e.parts:
 			b.apply_central_impulse(Vector3.UP * randf_range(0.3, 1.0) * hard * b.mass)
+
+# --- What bosses of this weight share ---
+
+func calm() -> bool:
+	return act == "walk" and super()
+
+func taken_over() -> void:
+	act = "walk"
+	if boss:
+		collision_mask = Arena.WORLD | Arena.FENCE
+		chief.open = 1.0
+
+func begin(what: String, from := 0.0) -> void:
+	act = what
+	t = from
+	strike = 9.0
+
+func done() -> void:
+	begin("walk")
+	attack = maxf(attack, 0.5)
+	chief.open = 1.0
+	think = 0
+
+func stand_still(delta: float, much := 6.0) -> void:
+	going = going.move_toward(Vector3.ZERO, much * delta)
+	velocity = Vector3(going.x, velocity.y - 18 * delta, going.z)
+	move_and_slide()
+	stride += maxf(going.length() * delta * 1.2, absf(turning) * 0.05)
+	walk()
+
+func now(before: float, when: float) -> bool:
+	return before < when and t >= when
+
+# Down on its haunches, and through the air to where you are.
+func leap(before: float, delta: float) -> void:
+	if t < LEAP.crouch:
+		face(arena.player.position - position, delta * 1.6)
+		stand_still(delta, 12)
+		if before < delta * 1.5:
+			does("snorts", position)
+		return
+	if now(before, LEAP.crouch):
+		var me = arena.player
+		from_at = position
+		to_at = open_near(me.position + (me.velocity * Vector3(1, 0, 1) * 0.4).limit_length(3))
+		does("jumps", from_at, to_at, LEAP.air)
+	var u := clampf((t - LEAP.crouch) / LEAP.air, 0, 1)
+	if u < 1:
+		position = from_at.lerp(to_at, u) + Vector3.UP * 4 * LEAP.high * u * (1 - u)
+		velocity = (to_at - from_at) / LEAP.air
+		spots.fill(Vector3.INF)
+		airborne(u)
+		return
+	if before < LEAP.crouch + LEAP.air:
+		position = to_at
+		velocity = Vector3.ZERO
+		going = Vector3.ZERO
+		sag.speed.y -= 3
+		does("lands", to_at, Vector3.ZERO, LEAP.reach)
+	stand_still(delta, 12)
+	if t > LEAP.crouch + LEAP.over:
+		done()
+
+func airborne(u: float) -> void:
+	var pelvis: Node3D = pieces[HIPS].node
+	pelvis.position = pelvis.position.lerp(Vector3(0, 0.6, 0), 0.3)
+	turn(HIPS, -0.5 + u * 0.3, 0, 0, 0.3)
+	turn(0, -0.3 - u * 0.5, 0, 0, 0.3)
+	turn(1, 0.7, 0, 0, 0.3)
+	for k in 2:
+		var side := k * 2 - 1.0
+		turn(3 + k * 2, lerpf(2.6, 1.3, smoothstep(0.6, 1, u)), 0, side * 0.35, 0.3)
+		turn(8 + k * 2, 0.5, 0, 0, 0.3)
+		turn(2 + k * 2, 0.9 - u * 0.4, 0, side * 0.3, 0.3)
+		turn(7 + k * 2, -1.5 + u, 0, 0, 0.3)
+
+# The middle of the nearest cell it can stand in.
+func open_near(at: Vector3) -> Vector3:
+	var best: Vector3 = position
+	var least := INF
+	for c: Vector2i in arena.map:
+		if arena.map[c] in ".SHP":
+			var middle: Vector3 = arena.cell_center(c.x, c.y) + Vector3.UP * ground
+			if middle.distance_squared_to(at) < least:
+				least = middle.distance_squared_to(at)
+				best = middle
+	return best
+
+func crouched(seat: Vector3, lean: Vector3) -> Array:
+	var low := smoothstep(0, LEAP.crouch, t) if t < LEAP.crouch else 1 - smoothstep(LEAP.crouch + LEAP.air + 0.1, LEAP.crouch + LEAP.over, t)
+	return [seat + Vector3.DOWN * 0.2 * low, lean.lerp(Vector3(-0.85, 0, 0), low)]
+
+func deed(what: String, at: Vector3, to: Vector3, much: float) -> void:
+	match what:
+		"jumps":
+			arena.play("hoist", at, 0.6, 5)
+			puff(at, 2.2)
+			mark_landing(to, much)
+		"lands":
+			if is_instance_valid(landing):
+				landing.queue_free()
+			chief.ring(at, much)
+			Boss.Wreck.pit(arena, at, 1.6)
+			var off: Vector3 = arena.player.position - at
+			if off.length() < 2.7:
+				chief.strikes(LEAP.hurts, at, (off * Vector3(1, 0, 1)).normalized() * 9 + Vector3.UP * 4, true)
+		_:
+			super(what, at, to, much)
+
+# It gets dark where it's going to come down.
+func mark_landing(at: Vector3, takes: float) -> void:
+	landing = MeshInstance3D.new()
+	landing.mesh = Arena.box_mesh(Vector3(1, 0.02, 1))
+	landing.material_override = arena.pit
+	landing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	landing.position = at + Vector3.UP * 0.03
+	landing.scale = Vector3(0.8, 1, 0.8)
+	arena.game.add_child(landing)
+	var grows := landing.create_tween()
+	grows.tween_property(landing, "scale", Vector3(3.6, 1, 3.6), takes)
+	grows.parallel().tween_property(landing, "rotation:y", 1.2, takes)
+	grows.tween_callback(landing.queue_free)
+
+# It's dead, but not done: last_steps goes on from here, and the next floor waits for it.
+func bow_out() -> void:
+	health = 0
+	ending = 0.0
+	remove_from_group("enemies")
+	add_to_group("bowing")
+	collision_mask = Arena.WORLD | Arena.FENCE
+	died = Engine.get_physics_frames()
+	set_layers()
+	begin("walk")
+	rage = 0.0
+	kneeling = 0.0
+	wild = 0.0
+	reeling = 0.0
+
+func last_steps(_before: float, _delta: float) -> void:
+	falls_down(Vector3.ZERO)
+
+func lingers() -> bool:
+	return not boss and super()
+
+func falls_down(speed_now: Vector3, over := false) -> void:
+	remove_from_group("bowing")
+	add_to_group("bodies")
+	collision_layer = 0
+	limp()
+	shove(speed_now)
+	for b in parts:
+		b.collision_layer = Arena.DEAD
+		if over: # nothing holds it back
+			b.collision_mask = 0
+
+# All the way down to the street. You hear it arrive.
+func falls(delta: float) -> void:
+	position = parts[0].position + Vector3.DOWN * 0.9 * size
+	if position.y > ground - 4:
+		super._physics_process(delta)
+		return
+	remove_from_group("bodies")
+	if position.y < arena.city.STREET + 6 or parts[0].linear_velocity.length() < 0.5:
+		arena.play("boom", null, 0.5, -4)
+		arena.play("rumble", null, 0.8, 0)
+		arena.player.shake = maxf(arena.player.shake, 0.5)
+		queue_free()

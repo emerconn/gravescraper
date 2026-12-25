@@ -117,6 +117,26 @@ chief_of.begin("lob")
 await watch.call("it throws a piece of the roof", 2.5)
 chief_of.hurt(chief_of.max_health * 9)
 await watch.call("and its last charge", 6.0)
+await crowd.call(0)
+spawn_enemy("hurler")
+await watch.call("the one with four arms comes", 5.4)
+chief_of = get_tree().get_nodes_in_group("enemies")[-1]
+chief_of.position = from + Vector3(0, 0, -7)
+chief_of.idle = INF
+chief_of.begin("hook")
+await watch.call("its hook", 3.0)
+chief_of.begin("club")
+await watch.call("it beats the floor with somebody", 2.0)
+chief_of.hurt(chief_of.max_health)
+await watch.call("the sack comes off", 3.0)
+chief_of.chief.lately = 0.0
+chief_of.hurt(chief_of.max_health)
+await watch.call("its belly splits", 3.0)
+chief_of.begin("mill")
+await watch.call("it spins", 4.0)
+chief_of.chief.lately = 0.0
+chief_of.hurt(chief_of.max_health * 9)
+await watch.call("and comes apart", 5.0)
 await crowd.call(6)
 var bug := Leech.new()
 bug.arena = self
