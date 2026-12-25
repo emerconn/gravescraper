@@ -20,6 +20,7 @@ var done: Array = [] # who it went through
 var life := 5.0
 var stuck := false
 var stuck_in: Node3D # a zombie, or null for a wall
+var lit := 5.0 # seconds a burning one goes on, once it's stuck
 var look_again := 0.4
 var chain: Node3D # what it pulls along, if anything (chain.gd)
 
@@ -48,6 +49,17 @@ func _ready() -> void:
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(m)
 	pierce = stats.get("pierce", 0)
+	if stats.has("tnt"):
+		for at: Vector2 in [Vector2(-0.024, 0.02), Vector2(0.024, 0.02), Vector2(0, -0.026)]:
+			add_child(Arena.mesh_box(Vector3(0.034, 0.034, 0.15), Arena.matte(Color("b3261a")), Vector3(at.x, at.y, 0.16)))
+		add_child(Arena.mesh_box(Vector3(0.088, 0.078, 0.016), Arena.matte(Color("17181b")), Vector3(0, 0, 0.16)))
+	if stats.has("burns"):
+		add_child(Arena.mesh_box(Vector3(0.05, 0.05, 0.1), Arena.glow(Color("ff7a1a"), 3), Vector3(0, 0, 0.08)))
+	if stats.has("seeks"):
+		for k in 3:
+			var fin := Arena.mesh_box(Vector3(0.006, 0.1, 0.17), Arena.matte(Color("0c0c10")), Vector3(0, 0, 0.7) + Vector3(0, 0.05, 0).rotated(Vector3.BACK, k * TAU / 3))
+			fin.rotation.z = k * TAU / 3
+			add_child(fin)
 
 func _physics_process(delta: float) -> void:
 	if stuck:
@@ -58,6 +70,10 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 		return
 	velocity.y -= DROP * delta
+	if stats.has("seeks") and not chained():
+		arena.player.smith.steer(self, delta)
+	if stats.has("burns"):
+		arena.city.kaboom.flame(position, 0.13, 3)
 	var step := velocity.length() * delta
 	var dir := velocity.normalized()
 	var found: Dictionary = arena.player.trace(dir, 99, position, step)
@@ -80,6 +96,7 @@ func _physics_process(delta: float) -> void:
 		hit.collider.spared = 0
 		if wall and hit.collider.health > 0 and not hit.collider.parts:
 			Stake.new(self, hit.collider, wall, dir)
+			settled()
 			return
 		if hit.collider.kind == "crow": # not enough of it to stop one
 			continue
@@ -99,8 +116,14 @@ func _physics_process(delta: float) -> void:
 	position += dir * step
 	look_at(position + dir, Vector3.UP if absf(dir.y) < 0.98 else Vector3.RIGHT)
 
+# It's in something, and won't come out by itself.
+func settled() -> void:
+	if stats.has("tnt"):
+		arena.player.smith.lay(self, stats)
+
 func stick(hit: Dictionary, dir: Vector3) -> void:
 	stuck = true
+	settled()
 	position = hit.position + dir * DEEP * randf_range(0.7, 1.1)
 	look_at(position + dir, Vector3.UP if absf(dir.y) < 0.98 else Vector3.RIGHT)
 	add_to_group("arrows")
@@ -123,11 +146,14 @@ func chained() -> bool:
 
 # Yours again when you walk over it.
 func wait(delta: float) -> void:
+	if stats.has("burns") and lit > 0:
+		lit -= delta
+		arena.player.smith.smoulder(self, delta)
 	look_again -= delta
 	if look_again > 0:
 		return
 	look_again = 0.15
-	if chained():
+	if chained() or stats.has("tnt"):
 		return
 	if stuck_in and is_instance_valid(stuck_in) and stuck_in.health > 0:
 		return

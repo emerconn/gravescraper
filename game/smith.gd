@@ -11,6 +11,10 @@ const STAB := {reach = 3.5, again = 0.3, stays = 14.0} # how far the spike goes,
 # Where the gun is as you stab: [when, where, turned]
 const THRUST := [[0.08, Vector3(0.2, -0.2, -0.2), Vector3(0.05, 0.14, -0.15)], [0.14, Vector3(0.04, -0.12, -0.8), Vector3(0.02, 0.05, 0.55)], [0.23, Vector3(0.05, -0.11, -0.78), Vector3(0.05, 0.05, 1.25)], [0.36, Vector3(0.17, -0.2, -0.28), Vector3(-0.06, 0.1, 0.2)]]
 const ASH := 5.5 # metres that an urn blows open
+const TICK := 0.35 # seconds between two burns
+const JUMPS := 3 # how often fire goes on from one to the next
+const FUSE := 1.7
+const REELS := {them = 17.0, you = 19.0, most = 3.0} # m/s, and seconds before it gives up
 
 var me: CharacterBody3D
 var arena: Node3D
@@ -21,6 +25,16 @@ var flick := false # this reload only turns the magazines over
 var stabbed := 9.0 # seconds since you last ran somebody through
 var lobbed := 9.0 # and since an urn went off
 var clock := 0.0
+var fires := [] # who's burning: [who, seconds left, how much it hurts, when it does again, how often it has jumped]
+var next_crackle := 0.0
+var charges := [] # dynamite: [the bolt, where it is, seconds left, what it does]
+var line: Node3D # the bolt on the winch's rope
+var hooked: Node3D # who's on it. The bolt may break, but not the rope
+var rope: MeshInstance3D
+var reeled := 0.0 # seconds it has been pulling
+var stopped := 0.0 # and how long it hasn't moved you
+var haul := Vector3.ZERO # how it moves you
+var reel := 0.0 # how far it has turned
 
 func _init(player: CharacterBody3D) -> void:
 	me = player
@@ -41,6 +55,9 @@ func step(delta: float) -> void:
 	clock += delta
 	stabbed += delta
 	lobbed += delta
+	burn(delta)
+	fizz(delta)
+	wind(delta)
 	var g: Dictionary = me.weapon()
 	if g.has("away"):
 		return
@@ -63,6 +80,8 @@ func loads(g: Dictionary, s: Dictionary) -> Dictionary:
 	if s.has("switch") and s.has("blast") and g.ammo % 3: # they'd be in each other's way
 		s = s.duplicate()
 		s.erase("blast")
+	if s.has("dragon"):
+		breathe_fire(s)
 	if s.has("smothers"):
 		feathers(me.flash_mesh.global_position, 3)
 	if s.has("cursed") and g.ammo + 1 == g.get("black", 0):
@@ -74,6 +93,10 @@ func loads(g: Dictionary, s: Dictionary) -> Dictionary:
 # Somebody was hit, and has already been hurt.
 func hits(hit: Dictionary, s: Dictionary) -> void:
 	var e = hit.collider
+	if s.has("winch") and rope and not hooked:
+		hooked = e
+	if s.has("burns") and e.health > 0:
+		light(e, s.burns, maxi(int(s.damage * (1.5 if s.has("pellets") else 0.12)), 1))
 	if s.has("smothers") and e.health > 0:
 		e.lose_track(s.smothers)
 		if arena.coop and not e.lives_here():
@@ -254,6 +277,224 @@ func scatter(at: Vector3, _hit: Dictionary) -> void:
 	for e in arena.near(at, ASH * 1.3):
 		e.lose_track(4.5)
 
+# --- Fire ---
+
+# It burns, and so does whoever it touches. hurts: each time, on top of whatever lit it.
+func light(e, secs: float, hurts: int, jumped := 0) -> void:
+	for f: Array in fires:
+		if is_same(f[0], e):
+			f[1] = maxf(f[1], secs)
+			f[2] = maxi(f[2], hurts)
+			return
+	if e.rising > 0 or e.health <= 0:
+		return
+	fires.append([e, secs, hurts, TICK * randf_range(0.5, 1), jumped])
+	arena.city.kaboom.kindle(e, secs * 1.8)
+	arena.city.kaboom.flame(e.middle(), 0.24, 12)
+	e.cold = 0.0
+	if e.skin and e.kind != "floater": # that one has a light of its own
+		e.skin.emission = Color("ff4a08")
+	if hurts and arena.coop:
+		arena.coop.net.tell("lit", [e.tag, secs])
+
+func burn(delta: float) -> void:
+	next_crackle -= delta
+	for f: Array in fires.duplicate():
+		var e = f[0]
+		if not is_instance_valid(e) or e.is_queued_for_deletion() or f[1] <= 0:
+			fires.erase(f)
+			if is_instance_valid(e) and e.skin and e.health > 0 and e.frozen <= 0 and e.kind != "floater":
+				e.tint()
+			continue
+		f[1] -= delta
+		f[3] -= delta
+		var at: Vector3 = e.pieces.pick_random().mesh.global_position if e.pieces.size() > 1 else e.position + Vector3.UP
+		if randf() < delta * 26:
+			arena.city.kaboom.flame(at, randf_range(0.14, 0.34), 5)
+			if e.skin and e.health > 0 and e.cold <= 0 and e.kind != "floater":
+				e.skin.emission_energy_multiplier = randf_range(0.1, 0.45)
+		if next_crackle <= 0 and at.distance_to(me.position) < 14:
+			next_crackle = 0.42
+			arena.play("embers", at, randf_range(0.9, 1.2), 3)
+		if f[3] > 0:
+			continue
+		f[3] = TICK
+		if f[2] <= 0 or e.health <= 0:
+			continue
+		for other in arena.near(e.position, 1.35):
+			if f[4] < JUMPS and other != e and randf() < 0.3 and not fires.any(func(o: Array) -> bool: return is_same(o[0], other)):
+				light(other, f[1] + 1.5, f[2], f[4] + 1)
+		if e.health <= f[2] and e.can_torch() and randf() < 0.6: # runs about in flames
+			e.torch = true
+			arena.play("burning", e.middle(), clampf(e.throat, 0.8, 1.05))
+		e.sliced = true # it doesn't burst
+		e.hurt(f[2])
+		if e.health <= 0:
+			f[1] = maxf(f[1], 3.0)
+			if e.pieces.size() >= e.own:
+				e.blacken()
+		elif not e.slams and randf() < 0.3:
+			e.jolt = Vector3(randf_range(-0.5, 0.5), randf_range(-0.6, 0.6), randf_range(-0.4, 0.4))
+
+# An arrow burning where it stuck. Don't walk into it, if you're dead.
+func smoulder(arrow: Node3D, delta: float) -> void:
+	if randf() < delta * 18:
+		arena.city.kaboom.flame(arrow.global_position, 0.13, 4)
+	if arrow.stuck_in == null and Engine.get_physics_frames() % 10 == 0:
+		for e in arena.near(arrow.global_position + Vector3.DOWN * 0.5, 1.3):
+			light(e, arrow.stats.burns, maxi(int(arrow.stats.damage * 0.12), 1))
+
+# A tongue of it, seven metres long. The pellets are only part of it.
+func breathe_fire(s: Dictionary) -> void:
+	for e in me.in_front("enemies", 7.0):
+		var off: Vector3 = e.middle() - me.camera.global_position
+		if me.aim_way().angle_to(off) < 0.42 and not arena.ray(me.camera.global_position, e.middle(), Arena.WORLD):
+			light(e, s.burns, int(s.damage * 1.5))
+	var at: Vector3 = me.flash_mesh.global_position
+	var way: Vector3 = me.aim_way()
+	for k in 4:
+		var fire = arena.burst(at + way * 0.15 * k, [Color("ffb040"), Color("ff6a14"), Color("ff3408"), Color("241c18")][k], [26, 30, 26, 14][k], [0.06, 0.13, 0.2, 0.22][k])
+		fire.shine = [4.0, 2.8, 2.2, 0.0][k]
+		fire.direction = way
+		fire.spread = 13 + k * 3
+		fire.slowest = 5
+		fire.fastest = [26, 22, 17, 12][k]
+		fire.damping = [16, 18, 16, 9][k]
+		fire.gravity = 0.8
+		fire.life = [0.4, 0.5, 0.6, 1.3][k]
+		fire.smallest = 0.4
+		fire.shrinks = true
+	arena.play("flame", null, 1.2, 1)
+	for spot in 2: # and what falls out of it burns on the floor for a moment
+		var on: Vector3 = me.position + Vector3(way.x, 0, way.z).normalized() * randf_range(3, 7) + me.basis.x * randf_range(-1, 1)
+		me.get_tree().create_timer(0.25 + spot * 0.1, false).timeout.connect(func() -> void: arena.city.kaboom.flame(on + Vector3.UP * 0.1, 0.18, 9))
+
+# --- Dynamite ---
+
+func lay(bolt: Node3D, s: Dictionary) -> void:
+	charges.append([bolt, bolt.global_position, FUSE * randf_range(0.9, 1.1), s])
+	arena.play("ignite", bolt.global_position, 1.6, -3)
+
+func fizz(delta: float) -> void:
+	for c: Array in charges.duplicate():
+		if is_instance_valid(c[0]) and not c[0].is_queued_for_deletion():
+			c[1] = c[0].global_transform * Vector3(0, 0, 0.3)
+		c[2] -= delta
+		var spark = arena.burst(c[1], Color("ffd070"), 2, 0.03)
+		spark.fastest = 3.5
+		spark.life = 0.35
+		if int(c[2] * 9) != int((c[2] + delta) * 9):
+			arena.play("casing", c[1], 2.0 - c[2] * 0.4, 2)
+		if c[2] <= 0:
+			charges.erase(c)
+			arena.blast(c[1], c[3].tnt, c[3].damage)
+			if is_instance_valid(c[0]):
+				c[0].queue_free()
+
+# --- Crow feathers ---
+
+# Turns an arrow towards the head it's nearest to pointing at. It goes on to the next once it's through.
+func steer(arrow: Node3D, delta: float) -> void:
+	var way: Vector3 = arrow.velocity.normalized()
+	var best := 0.75
+	var to := Vector3.ZERO
+	for e in arena.near(arrow.position, 32):
+		if e in arrow.done or e.rising > 0:
+			continue
+		var head: Vector3 = e.pieces[1].mesh.global_position if e.pieces.size() > 1 and not e.pieces[1].has("gone") else e.middle()
+		var off: Vector3 = head - arrow.position
+		var wide := way.angle_to(off) + off.length() * 0.006
+		if wide < best and not arena.ray(arrow.position, head, Arena.WORLD):
+			best = wide
+			to = off.normalized()
+	if to:
+		var speed: float = arrow.velocity.length()
+		arrow.velocity = way.slerp(to, minf(arrow.stats.seeks * delta / maxf(way.angle_to(to), 0.001), 1)).normalized() * speed + Vector3.UP * arrow.DROP * delta
+	var black = arena.burst(arrow.position, Color("0c0c12"), 1, 0.05)
+	black.shine = 0
+	black.fastest = 0.7
+	black.gravity = -0.6
+	black.life = 0.8
+
+# --- The winch ---
+
+func pay_out(bolt: Node3D) -> void:
+	cut()
+	line = bolt
+	hooked = null
+	reeled = 0
+	stopped = 0
+	rope = Arena.mesh_box(Vector3(0.018, 0.018, 1), Arena.matte(Color("34383e")))
+	arena.game.add_child(rope)
+
+func roped() -> bool:
+	return rope != null
+
+func cut() -> void:
+	line = null
+	hooked = null
+	haul = Vector3.ZERO
+	if is_instance_valid(rope):
+		rope.queue_free()
+	rope = null
+
+# As long as you hold the trigger: whoever hangs on the bolt comes to you. If it's a wall, or too heavy, you go there.
+func wind(delta: float) -> void:
+	haul = Vector3.ZERO
+	if not rope:
+		return
+	var there := is_instance_valid(line) and not line.is_queued_for_deletion()
+	if there and line.stuck and not hooked and is_instance_valid(line.stuck_in):
+		hooked = line.stuck_in
+	var held := is_instance_valid(hooked) and not hooked.is_queued_for_deletion()
+	if not there and not held or not has("winch") or not Input.is_action_pressed("shoot") or me.hands_full() or me.fall.helpless() or me.down or reeled > REELS.most:
+		cut()
+		return
+	var hand: Vector3 = me.gun.global_transform * Vector3(-0.046, 0.022, -0.45)
+	var end: Vector3 = line.global_position if there else hooked.parts[0].position if hooked.parts else hooked.middle()
+	arena.stretch(rope, hand, end, 0.05)
+	if there and not line.stuck:
+		reel -= delta * 60
+		return
+	reeled += delta
+	reel += delta * 26
+	if int(reeled * 11) != int((reeled - delta) * 11):
+		arena.play("spin", null, 1.5 + reeled * 0.15, 1)
+	me.wrist.speed += Vector3(randfn(0, 0.5), randfn(0, 0.5), randfn(0, 0.8))
+	var e = hooked if held else null
+	if e and not e.boss and not e.slams:
+		var to: Vector3 = me.position - me.basis.z * 1.5 - e.position
+		if Vector2(to.x, to.z).length() < 0.9:
+			e.hurt(int(60 * sqrt(e.toughness(arena.wave))))
+			arena.play("thud", e.position, 0.9, 3)
+			me.shake = maxf(me.shake, 0.5)
+			me.arms.speed += Vector3(0, -0.8, 1.4)
+			cut()
+			return
+		if not e.parts: # off its feet, or off the wall
+			arena.play("rip", e.position, 0.9, 2)
+			e.launch(to, 12)
+			me.arms.speed.z += 1.5
+			return
+		var fly := (to.normalized() * REELS.them + Vector3.UP * 1.2)
+		e.toss = Vector3(to.x, 0, to.z).normalized() * REELS.them
+		for b: RigidBody3D in e.parts:
+			b.freeze = false
+			b.sleeping = false
+			b.linear_velocity = b.linear_velocity.lerp(fly, 0.35)
+		return
+	var way: Vector3 = end - (me.position + Vector3.UP * 1.1)
+	stopped = stopped + delta if reeled > 0.15 and me.get_real_velocity().length() < REELS.you * 0.25 else 0.0
+	if way.length() < 1.3 or stopped > 0.12:
+		if way.length() < 2.6: # and over the edge of whatever it's in
+			me.velocity = Vector3(me.velocity.x * 0.4, 4.5, me.velocity.z * 0.4)
+		me.body.speed.y -= 1.2
+		cut()
+		return
+	haul = way.normalized() * REELS.you * smoothstep(-0.05, 0.12, reeled)
+	me.dodging = 0
+	me.safe = maxf(me.safe, 0.1)
+
 # --- The bell ---
 
 # They all stop where they are and turn their heads. Just long enough to reload.
@@ -336,6 +577,10 @@ func pose(delta: float, t: float) -> void:
 			left.position = left.position.lerp(Vector3(-0.012, 0.115 + 0.035 * sin(back * PI), lerpf(-0.075, 0.105, back)), fans)
 			left.rotation = left.rotation.lerp(Vector3(0.5 - back * 0.7, 0.35, -0.5), fans)
 			Armory.grasp(left, true)
+		if s.has("winch"):
+			gun.get_node("reel").rotation.x = reel
+		if s.has("burns") and s.has("flies") and gun.get_node("mag").visible and gun.get_node("mag").position.length() < 1.0 and randf() < delta * 22:
+			arena.city.kaboom.flame(gun.get_node("mag").global_transform * Vector3(-0.026, 0.05, -1.04), 0.06, 3)
 		if s.has("smothers"): # it's blown up from inside, and sinks together again
 			var full: float = me.recoil[0]
 			gun.get_node("pillow").scale = Vector3(1 + full * 0.22, 1 + full * 0.28, 1 - full * 0.12)

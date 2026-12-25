@@ -289,6 +289,8 @@ func _physics_process(delta: float) -> void:
 	if fall.helpless():
 		flat = fall.push()
 	velocity = Vector3(flat.x, velocity.y - GRAVITY * delta, flat.z)
+	if smith.haul: # on the end of a rope
+		velocity = smith.haul
 	if arena.coop:
 		velocity = arena.coop.elbow(velocity)
 	var falling := velocity.y
@@ -1095,7 +1097,7 @@ func update_gun(delta: float) -> void:
 	bloom = move_toward(bloom, float(trigger and reloading <= 0), delta / 1.1)
 	if not trigger:
 		heat = maxf(heat - delta * 0.4, 0)
-	if g.ammo < s.mag and g.reserve > 0 and (Input.is_action_just_pressed("reload") or g.ammo == 0) and not sprinting:
+	if g.ammo < s.mag and g.reserve > 0 and (Input.is_action_just_pressed("reload") or g.ammo == 0) and not sprinting and not smith.roped():
 		reload_time = s.reload * (0.5 if "hands" in perks else 1.0) * smith.reloads(g)
 		reloading = reload_time
 	elif s.get("mode") == "draw" and g.ammo > 0:
@@ -1258,6 +1260,8 @@ func loose(g: Dictionary, power := 1.0, many := 1) -> void:
 		a.velocity = dir * s.flies * lerpf(0.4, 1, power) + Vector3.UP * 0.9 # so it's true at about 15 metres
 		a.position = camera.global_position
 		arena.game.add_child(a)
+		if i == s.get("pellets", 1) / 2 and s.has("winch"):
+			smith.pay_out(a)
 		a.look_at(a.position + dir, Vector3.UP if absf(dir.y) < 0.98 else Vector3.RIGHT)
 	if many > 1:
 		var chain := Chain.new()

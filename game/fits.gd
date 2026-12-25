@@ -73,6 +73,39 @@ const ALL := {
 			["o", Vector3(0.066, 0.066, 0.036), Vector3(-0.08, 0.006, -0.412), "urn"], ["o", Vector3(0.094, 0.094, 0.066), Vector3(-0.08, 0.006, -0.46), "urn"], ["o", Vector3(0.076, 0.076, 0.03), Vector3(-0.08, 0.006, -0.508), "urn"], ["o", Vector3(0.048, 0.048, 0.024), Vector3(-0.08, 0.006, -0.534), "urn"],
 			["b", Vector3(0.066, 0.066, 0.016), Vector3(-0.08, 0.006, -0.553), "urn"], ["b", Vector3(0.026, 0.026, 0.018), Vector3(-0.08, 0.006, -0.57), "urn"], ["r", Vector3(0.097, 0.097, 0.012), Vector3(-0.08, 0.006, -0.482), "urn"], ["k", Vector3(0.03, 0.008, 0.02), Vector3(-0.08, 0.054, -0.455), "urn"], ["k", Vector3(0.008, 0.008, 0.044), Vector3(-0.08, 0.054, -0.455), "urn"],
 			["!ff8a2a", Vector3(0.099, 0.099, 0.022), Vector3(-0.08, 0.006, -0.45), "ash"], ["!ff8a2a", Vector3(0.058, 0.058, 0.007), Vector3(-0.08, 0.006, -0.542), "ash"]]},
+	dragon = {gun = "sawed_off", name = "DRAGON'S BREATH", tag = "DRAGON", what = "sets them on fire, and fire spreads", price = 1400,
+		times = {damage = 0.6, spread = 1.35}, sets = {burns = 4.5, dragon = true, fade = [4.0, 13.0, 0.15]},
+		parts = [ # a jaw around the muzzles, and shells with orange tips
+			["o", Vector3(0.126, 0.022, 0.12), Vector3(0, 0.062, -0.46), "barrels"], ["o", Vector3(0.09, 0.024, 0.07), Vector3(0, 0.08, -0.43), "barrels"], ["o", Vector3(0.126, 0.018, 0.1), Vector3(0, -0.014, -0.465), "barrels", Vector3(0.12, 0, 0)], ["o", Vector3(0.014, 0.08, 0.04), Vector3(-0.062, 0.02, -0.42), "barrels"], ["o", Vector3(0.014, 0.08, 0.04), Vector3(0.062, 0.02, -0.42), "barrels"],
+			["o", Vector3(0.012, 0.024, 0.012), Vector3(-0.054, 0.042, -0.513), "barrels"], ["o", Vector3(0.012, 0.018, 0.012), Vector3(-0.026, 0.045, -0.516), "barrels"], ["o", Vector3(0.012, 0.018, 0.012), Vector3(0.026, 0.045, -0.516), "barrels"], ["o", Vector3(0.012, 0.024, 0.012), Vector3(0.054, 0.042, -0.513), "barrels"], ["o", Vector3(0.012, 0.018, 0.012), Vector3(-0.044, 0.0, -0.508), "barrels"], ["o", Vector3(0.012, 0.018, 0.012), Vector3(0.044, 0.0, -0.508), "barrels"],
+			["!ff7a1a", Vector3(0.018, 0.012, 0.014), Vector3(-0.036, 0.094, -0.456), "barrels"], ["!ff7a1a", Vector3(0.018, 0.012, 0.014), Vector3(0.036, 0.094, -0.456), "barrels"], ["o", Vector3(0.014, 0.05, 0.014), Vector3(-0.04, 0.108, -0.4), "barrels", Vector3(0.7, 0, 0)], ["o", Vector3(0.014, 0.05, 0.014), Vector3(0.04, 0.108, -0.4), "barrels", Vector3(0.7, 0, 0)],
+			["!ff5a14", Vector3(0.1, 0.006, 0.05), Vector3(0, -0.002, -0.47), "barrels"],
+			["k", Vector3(0.012, 0.05, 0.098), Vector3(-0.057, 0.002, 0.034)], ["x", Vector3(0.024, 0.044, 0.024), Vector3(-0.071, 0.005, 0.002)], ["x", Vector3(0.024, 0.044, 0.024), Vector3(-0.071, 0.005, 0.034)], ["x", Vector3(0.024, 0.044, 0.024), Vector3(-0.071, 0.005, 0.066)], ["!ff7a1a", Vector3(0.025, 0.01, 0.025), Vector3(-0.071, 0.03, 0.002)], ["!ff7a1a", Vector3(0.025, 0.01, 0.025), Vector3(-0.071, 0.03, 0.034)], ["!ff7a1a", Vector3(0.025, 0.01, 0.025), Vector3(-0.071, 0.03, 0.066)]]},
+	dynamite = {gun = "crossbow", name = "DYNAMITE", tag = "DYNAMITE", what = "bolts that blow up on a short fuse", price = 1800,
+		times = {reserve = 1.5}, sets = {tnt = 4.4},
+		parts = [
+			["x", Vector3(0.034, 0.034, 0.13), Vector3(-0.026, 0.05, -0.4), "mag"], ["x", Vector3(0.034, 0.034, 0.13), Vector3(0.026, 0.05, -0.4), "mag"], ["x", Vector3(0.034, 0.034, 0.13), Vector3(0, 0.082, -0.4), "mag"], ["k", Vector3(0.09, 0.074, 0.014), Vector3(0, 0.06, -0.37), "mag"], ["k", Vector3(0.09, 0.074, 0.014), Vector3(0, 0.06, -0.43), "mag"], ["c", Vector3(0.006, 0.006, 0.07), Vector3(0, 0.094, -0.31), "mag", Vector3(0.5, 0, 0)], ["!ffb040", Vector3(0.012, 0.012, 0.012), Vector3(0, 0.112, -0.278), "mag"],
+			["k", Vector3(0.012, 0.07, 0.13), Vector3(-0.036, -0.02, 0.17)], ["x", Vector3(0.026, 0.1, 0.026), Vector3(-0.054, -0.01, 0.13)], ["x", Vector3(0.026, 0.1, 0.026), Vector3(-0.054, -0.01, 0.17)], ["x", Vector3(0.026, 0.1, 0.026), Vector3(-0.054, -0.01, 0.21)], ["c", Vector3(0.005, 0.03, 0.005), Vector3(-0.054, 0.055, 0.13), "", Vector3(0, 0, 0.3)], ["c", Vector3(0.005, 0.03, 0.005), Vector3(-0.054, 0.055, 0.17), "", Vector3(0, 0, -0.2)], ["c", Vector3(0.005, 0.03, 0.005), Vector3(-0.054, 0.055, 0.21), "", Vector3(0, 0, 0.2)]]},
+	winch = {gun = "crossbow", name = "HEARSE WINCH", tag = "WINCH", what = "hold on: it reels them in, or you", price = 2200,
+		sets = {winch = true}, pivots = {reel = Vector3(-0.066, 0.004, -0.13)},
+		parts = [
+			["d", Vector3(0.05, 0.02, 0.05), Vector3(-0.04, 0.004, -0.13)], ["d", Vector3(0.08, 0.014, 0.014), Vector3(-0.066, 0.004, -0.13)], ["d", Vector3(0.012, 0.012, 0.3), Vector3(-0.046, 0.016, -0.29)], ["s", Vector3(0.024, 0.024, 0.02), Vector3(-0.046, 0.022, -0.44)],
+			["s", Vector3(0.008, 0.1, 0.05), Vector3(-0.09, 0.004, -0.13), "reel"], ["s", Vector3(0.008, 0.05, 0.1), Vector3(-0.09, 0.004, -0.13), "reel"], ["s", Vector3(0.0078, 0.078, 0.078), Vector3(-0.09, 0.004, -0.13), "reel", Vector3(0.785, 0, 0)], ["s", Vector3(0.008, 0.1, 0.05), Vector3(-0.044, 0.004, -0.13), "reel"], ["s", Vector3(0.008, 0.05, 0.1), Vector3(-0.044, 0.004, -0.13), "reel"], ["s", Vector3(0.0078, 0.078, 0.078), Vector3(-0.044, 0.004, -0.13), "reel", Vector3(0.785, 0, 0)],
+			["k", Vector3(0.04, 0.066, 0.036), Vector3(-0.067, 0.004, -0.13), "reel"], ["k", Vector3(0.04, 0.036, 0.066), Vector3(-0.067, 0.004, -0.13), "reel"], ["g", Vector3(0.009, 0.014, 0.014), Vector3(-0.092, 0.036, -0.13), "reel"],
+			["b", Vector3(0.01, 0.075, 0.014), Vector3(-0.1, 0.034, -0.13), "reel"], ["w", Vector3(0.036, 0.02, 0.02), Vector3(-0.118, 0.066, -0.13), "reel"]]},
+	pyre = {gun = "bow", name = "PYRE", tag = "PYRE", what = "burning arrows, and fire spreads", price = 1900,
+		times = {damage = 0.8}, sets = {burns = 6.0},
+		parts = [
+			["c", Vector3(0.04, 0.04, 0.1), Vector3(-0.026, 0.022, -1.03), "mag"], ["c", Vector3(0.046, 0.046, 0.03), Vector3(-0.026, 0.022, -1.05), "mag", Vector3(0, 0, 0.6)], ["!ff7a1a", Vector3(0.03, 0.05, 0.05), Vector3(-0.026, 0.026, -1.04), "mag", Vector3(0, 0, 0.3)],
+			["c", Vector3(0.05, 0.03, 0.06), Vector3(0, 0.105, -0.402), "limb0"], ["c", Vector3(0.05, 0.03, 0.06), Vector3(0, -0.105, -0.402), "limb1"], ["c", Vector3(0.012, 0.09, 0.03), Vector3(-0.024, -0.15, -0.38), "limb1", Vector3(0.2, 0, -0.15)],
+			["!ff5a14", Vector3(0.036, 0.012, 0.012), Vector3(0, 0.33, -0.402), "limb0"], ["!ff5a14", Vector3(0.036, 0.012, 0.012), Vector3(0, -0.33, -0.402), "limb1"], ["k", Vector3(0.036, 0.07, 0.036), Vector3(0, 0.34, -0.396), "limb0", Vector3(0.36, 0, 0)], ["k", Vector3(0.036, 0.07, 0.036), Vector3(0, -0.34, -0.396), "limb1", Vector3(-0.36, 0, 0)]]}, # charred
+	feathers = {gun = "bow", name = "CROW FEATHERS", tag = "CROW", what = "arrows turn towards their heads", price = 2400,
+		times = {flies = 0.85}, sets = {seeks = 7.0},
+		parts = [
+			["k", Vector3(0.005, 0.05, 0.13), Vector3(-0.026, 0.05, -0.34), "mag", Vector3(-0.2, 0, 0)], ["k", Vector3(0.05, 0.005, 0.13), Vector3(-0.054, 0.022, -0.34), "mag", Vector3(0, 0.2, 0)], ["k", Vector3(0.004, 0.03, 0.06), Vector3(-0.026, 0.05, -0.25), "mag", Vector3(-0.35, 0, 0)],
+			["k", Vector3(0.05, 0.006, 0.2), Vector3(-0.03, 0.26, -0.34), "limb0", Vector3(0.9, 0.3, 0.4)], ["k", Vector3(0.04, 0.006, 0.17), Vector3(0.028, 0.23, -0.35), "limb0", Vector3(1.1, -0.3, -0.4)], ["k", Vector3(0.04, 0.006, 0.15), Vector3(-0.03, 0.33, -0.32), "limb0", Vector3(0.7, 0.4, 0.5)],
+			["k", Vector3(0.05, 0.006, 0.2), Vector3(-0.03, -0.3, -0.34), "limb1", Vector3(1.3, 0.3, 0.4)], ["k", Vector3(0.04, 0.006, 0.17), Vector3(0.028, -0.33, -0.34), "limb1", Vector3(1.1, -0.3, -0.4)],
+			["o", Vector3(0.05, 0.05, 0.06), Vector3(0, 0.07, -0.425)], ["o", Vector3(0.02, 0.024, 0.07), Vector3(0, 0.062, -0.48)], ["k", Vector3(0.052, 0.014, 0.014), Vector3(0, 0.08, -0.435)], ["g", Vector3(0.0525, 0.008, 0.008), Vector3(0, 0.08, -0.435)]]}, # and its skull looks where you do
 }
 
 # What one of them does to a gun's numbers.
@@ -87,6 +120,11 @@ static func alter(stats: Dictionary, fit: String) -> void:
 			stats.damage = int(stats.damage * stats.pellets * 0.7)
 			stats.erase("pellets")
 			stats.merge({spread = 0.012, choke = 0.65, pierce = 1, heavy = true, fade = [22.0, 50.0, 0.4]}, true)
+		"feathers": # so it has a next one to turn to
+			stats.pierce = stats.get("pierce", 0) + 1
+		"dragon": # they stay on their feet, and come at you burning
+			stats.erase("knock")
+			stats.erase("shove")
 		"choke":
 			stats.what = ALL.choke.what
 			stats.merge({spread = 0.055, choke = 0.35, fade = [8.0, 24.0, 0.12], muzzle = stats.muzzle - 0.1}, true)

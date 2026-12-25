@@ -14,7 +14,7 @@ const Arena := preload("res://game/arena.gd")
 const NOCK := Vector3(-0.026, 0.022, -0.24) # where the tail of an arrow is on the bow, before you draw it
 const LOOKS := { # colour, how metallic, how rough
 	d = ["31363f", 0.55, 0.42], s = ["8d949c", 0.7, 0.32], k = ["17181b", 0.1, 0.7], w = ["5e3a1f", 0.0, 0.75], b = ["b98b3c", 0.75, 0.3], o = ["d3c7a3", 0.0, 0.7],
-	c = ["6b6250", 0.0, 0.95], y = ["c3921b", 0.15, 0.55], t = ["5b605b", 0.0, 0.95], u = ["a8562c", 0.75, 0.32], r = ["6e2018", 0.1, 0.6], e = ["d4ecf2", 0.0, 0.4], p = ["d8cdb6", 0.0, 0.95], v = ["6a0a08", 0.1, 0.35],
+	c = ["6b6250", 0.0, 0.95], y = ["c3921b", 0.15, 0.55], t = ["5b605b", 0.0, 0.95], u = ["a8562c", 0.75, 0.32], r = ["6e2018", 0.1, 0.6], e = ["d4ecf2", 0.0, 0.4], p = ["d8cdb6", 0.0, 0.95], v = ["6a0a08", 0.1, 0.35], x = ["b3261a", 0.0, 0.75],
 	glove = ["211c19", 0.0, 0.85], sleeve = ["3b3a2e", 0.0, 0.95], skin = ["b98a6c", 0.0, 0.8]}
 
 const MODELS := {
@@ -260,7 +260,7 @@ static func material(code: String, glow: Color, level: int) -> Material:
 		return Arena.glow(glow, 2.0 + level * 0.6)
 	if code[0] == "!": # a light of its own colour
 		return Arena.glow(Color(code.substr(1)), 2.2)
-	var stained := level > 0 and code not in ["glove", "sleeve", "skin", "o", "p", "v"]
+	var stained := level > 0 and code not in ["glove", "sleeve", "skin", "o", "p", "v", "x"]
 	var key := [code, glow if stained else Color.BLACK]
 	if key not in mats:
 		if not grain:

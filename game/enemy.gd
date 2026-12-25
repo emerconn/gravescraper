@@ -1490,11 +1490,7 @@ func swept(way: Vector3) -> void:
 	fire.flame(middle(), 0.3 * size, 14)
 	skin.emission = Color("ff4a08")
 	skin.emission_energy_multiplier = 0.25 # hardly, so it's a black shape before the fire
-	var chars := create_tween()
-	chars.tween_property(skin, "albedo_color", Arena.CHAR.lerp(Color.WHITE, 0.3 if boss else 0.0), 0.45)
-	if not boss:
-		chars.tween_callback(burn_clothes)
-	chars.tween_property(skin, "emission_energy_multiplier", 0.05 if not boss else 0.0, 0.8)
+	blacken()
 	if boss:
 		excite(0.0) # that's knocked out of it
 		hurt(max_health / 3)
@@ -1527,6 +1523,17 @@ func swept(way: Vector3) -> void:
 			b.linear_velocity += random_direction() * (4.0 if shattered else 0.8)
 		if shattered:
 			arena.spray(middle(), way, 2.5)
+
+func blacken() -> void:
+	var chars := create_tween()
+	chars.tween_property(skin, "albedo_color", Arena.CHAR.lerp(Color.WHITE, 0.3 if boss else 0.0), 0.45)
+	if not boss:
+		chars.tween_callback(burn_clothes)
+	chars.tween_property(skin, "emission_energy_multiplier", 0.05 if not boss else 0.0, 0.8)
+
+# Whether it can run about in flames before it drops.
+func can_torch() -> bool:
+	return pieces.size() >= own and rising <= 0 and not parts and not crawling and not brood and not slams and not boss and not stake and frozen <= 0 and toppling <= 0 and getting_up <= 0
 
 func burn_clothes() -> void:
 	for piece in pieces:

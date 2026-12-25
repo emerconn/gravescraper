@@ -4655,6 +4655,109 @@ func attachments(a, p) -> void:
 	check(around.all(func(e): return e.health < 100000 - 350), "and it breaks among them %s" % [around.map(func(e): return 100000 - e.health)])
 	check(around.any(func(e): return e.lost > 0 or e.parts), "and they can't see")
 
+	await fire_and_ropes(a, p)
+
+func fire_and_ropes(a, p) -> void:
+	# Fire
+	await with(a, p, "dragon")
+	var burnt = dummy(a, Vector3(18, 0, 7))
+	var away = dummy(a, Vector3(26, 0, 12))
+	await frames(2)
+	aim(p, burnt.pieces[0].mesh.global_position)
+	p.shoot(p.weapon())
+	await frames(2)
+	var at_once: int = 100000 - burnt.health
+	await frames(200)
+	check(at_once > 0 and 100000 - burnt.health > at_once + 100, "dragon's breath burns on (%d, then %d)" % [at_once, 100000 - burnt.health])
+	var next_to = dummy(a, burnt.position + Vector3(0.9, 0, 0.3))
+	p.smith.light(burnt, 5.0, 20)
+	await frames(300)
+	check(next_to.health < 100000 and away.health == 100000, "and catches on whoever stands beside it")
+	await frames(60 * 10)
+	check(p.smith.fires.is_empty(), "until it's out")
+	await with(a, p, "dragon")
+	for k in 5: # weak ones, to see them die of it
+		var weak = dummy(a, Vector3(16 + k * 0.9, 0, 7))
+		weak.health = 60
+		p.smith.light(weak, 4.0, 20)
+	await frames(200)
+	check(get_nodes_in_group("enemies").is_empty(), "they die of it")
+	clear(a)
+	for kind: String in ["leech", "crow", "floater", "gargoyle", "brute", "hurler"]: # everybody burns
+		var any = dummy(a, Vector3(18, 0, 8), kind)
+		p.smith.light(any, 1.5, 20)
+		await frames(130)
+		check(not is_instance_valid(any) or any.health < 100000, "a %s burns too" % kind)
+		clear(a)
+	await with(a, p, "pyre")
+	var lit = dummy(a, Vector3(18, 0, 9))
+	await frames(2)
+	aim(p, lit.pieces[0].mesh.global_position)
+	p.draw = 1.0
+	p.shoot(p.weapon())
+	await frames(20)
+	check(p.smith.fires.size() > 0, "burning arrows set them on fire")
+	await with(a, p, "pyre")
+	p.camera.rotation.x = -0.35
+	p.draw = 1.0
+	p.shoot(p.weapon())
+	await frames(20)
+	var arrow = get_nodes_in_group("arrows")[-1]
+	var walks_in = dummy(a, arrow.global_position * Vector3(1, 0, 1))
+	await frames(20)
+	check(p.smith.fires.any(func(f): return f[0] == walks_in), "and one in the floor burns whoever walks into it")
+
+	# Crow feathers
+	for fit: String in ["feathers", "pyre"]:
+		await with(a, p, fit)
+		var heads := range(3).map(func(k): return dummy(a, Vector3(18 + [2.0, -1.0, 1.5][k], 0, 12 + k * 5)))
+		await frames(2)
+		aim(p, Vector3(18, 1.6, 13))
+		p.draw = 1.0
+		p.weapon().stats.pierce = 5
+		p.shoot(p.weapon())
+		await frames(50)
+		var got: int = heads.filter(func(e): return e.health < 100000).size()
+		check(got >= 2 if fit == "feathers" else got <= 1, "%s: %d of three heads in the wrong place" % [fit, got])
+
+	# Dynamite
+	await with(a, p, "dynamite")
+	var crowd := range(4).map(func(k): return dummy(a, Vector3(17 + k * 0.8, 0, 9)))
+	await frames(2)
+	aim(p, crowd[1].pieces[0].mesh.global_position)
+	p.shoot(p.weapon())
+	await frames(20)
+	check(p.smith.charges.size() == 1 and crowd[3].health == 100000, "the fuse on a bolt burns down")
+	await frames(130)
+	check(p.smith.charges.is_empty() and crowd.all(func(e): return e.health < 100000 - 150), "and then it takes everyone around with it %s" % [crowd.map(func(e): return 100000 - e.health)])
+
+	# The winch
+	await with(a, p, "winch")
+	var far_one = dummy(a, Vector3(18, 0, 15))
+	await frames(2)
+	aim(p, far_one.pieces[0].mesh.global_position)
+	Input.action_press("shoot")
+	await frames(90)
+	Input.action_release("shoot")
+	check(far_one.position.distance_to(p.position) < 4, "the winch pulls them to you (%.1f m)" % far_one.position.distance_to(p.position))
+	check(p.smith.rope == null, "and lets go")
+	await with(a, p, "winch")
+	a.box(a.level, Vector3(18, 2, 19), Vector3(6, 4, 0.5), a.stone)
+	await frames(2)
+	aim(p, Vector3(18, 2, 19))
+	var began: float = p.position.z
+	Input.action_press("shoot")
+	await frames(80)
+	Input.action_release("shoot")
+	check(p.position.z > began + 11, "and you to a wall (%.1f m)" % (p.position.z - began))
+	await frames(40)
+	check(p.is_on_floor() and p.smith.haul == Vector3.ZERO, "where you're on your feet again")
+	await with(a, p, "winch")
+	aim(p, Vector3(18, 2, 19))
+	await click()
+	await frames(30)
+	check(p.smith.rope == null and p.position.z < 4, "a click only shoots")
+
 func edges() -> void:
 	var a: Node3D = await new_game()
 	var p = a.player
