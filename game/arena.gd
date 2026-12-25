@@ -258,7 +258,7 @@ func warm_up() -> void:
 	all.add_child(knife)
 	for part in knife.get_children():
 		part.show()
-	for n: String in ["dead", "blind"]:
+	for n: String in ["dead", "blind", "cap", "half0-1", "half01"]:
 		var m := MeshInstance3D.new()
 		m.mesh = Leech.meshes[n]
 		all.add_child(m)

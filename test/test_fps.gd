@@ -1603,7 +1603,7 @@ func parasite(a, p) -> void:
 		await frames(5)
 	check(presses > 5 and presses < 14, "smashing F gets it off (%d presses)" % presses)
 	await knife(a, p)
-	var kill_with := func(id: String) -> int: # how many shots
+	var kill_with := func(id: String, on_floor := 1) -> int: # how many shots
 		clear(a)
 		a.alive = 5
 		p.guns.assign([a.Guns.make(id)])
@@ -1612,7 +1612,9 @@ func parasite(a, p) -> void:
 		var l = a.Leech.new()
 		l.arena = a
 		l.position = Vector3(18, 0, 5.2)
+		a.wave = on_floor
 		a.game.add_child(l)
+		a.wave = 1
 		l.ground = 0
 		await frames(50)
 		var fired := 0
@@ -1632,7 +1634,50 @@ func parasite(a, p) -> void:
 		var fired: int = await kill_with.call(id)
 		if fired > 12:
 			unkillable.append([id, fired])
-	check(unkillable.is_empty(), "every gun kills it %s" % [unkillable])
+		fired = await kill_with.call(id, 100)
+		if fired > (45 if id != "scythe" else 2):
+			unkillable.append([id, "floor 100", fired])
+	check(unkillable.is_empty(), "every gun kills it, on floor 100 too %s" % [unkillable])
+	# A blade goes right through: two halves, whatever its health is, and also while it's still inside a body.
+	for how in ["on the floor", "in a leap", "in the body", "from above"]:
+		clear(a)
+		p.guns.assign([a.Guns.make("scythe")])
+		p.equip(0)
+		p.position = Vector3(18, 0, 3)
+		p.bare = 99.0
+		var l = a.Leech.new()
+		l.arena = a
+		l.position = Vector3(18, 0, 5)
+		a.game.add_child(l)
+		await frames(20 if how == "in the body" else 50)
+		var inside: bool = l.rising > 0
+		l.max_health = 1000000
+		l.health = 1000000
+		if not inside:
+			l.position = Vector3(18, 0.1, 5)
+			l.rotation = Vector3.ZERO
+			l.velocity = Vector3.ZERO
+			l.flying = false
+		if how == "in a leap":
+			l.leap()
+		for g in get_nodes_in_group("gibs"):
+			g.remove_from_group("gibs")
+		living = a.alive
+		p.combo = 1 if how == "from above" else 0
+		p.slash = 0.3
+		p.shoot(p.weapon())
+		await frames(9)
+		var bits: Array = get_nodes_in_group("gibs").filter(func(b): return b.has_meta("strung"))
+		var ends := bits.filter(func(b): return b.get_children().all(func(n): return not n is PinJoint3D)).size()
+		check(inside == (how == "in the body") and a.alive == living - 1 and ends == 2 and bits.size() == (12 if how == "from above" else 6), "a blade cuts it in two %s (%d pieces in %d halves)" % [how, bits.size(), ends])
+		if how == "from above": # and once more
+			await frames(30)
+			p.camera.rotation.x = 0
+			p.combo = 0
+			p.slash = 0.3
+			p.shoot(p.weapon())
+			await frames(9)
+			check(get_nodes_in_group("gibs").filter(func(b): return is_instance_valid(b) and b.has_meta("strung")).size() < 12, "and the halves can be cut again")
 	clear(a)
 	p.guns.assign([a.Guns.make("pistol")])
 	p.equip(0)

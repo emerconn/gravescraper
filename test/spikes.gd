@@ -102,6 +102,22 @@ await watch.call("torn off", 0.5)
 player.stab.opens = player.stab.t
 player.stab.press()
 await watch.call("and finished with a knife", 2.4)
+player.guns.assign([Guns.make("scythe")])
+player.equip(0)
+player.bare = 0.0
+for i in 6:
+	var one := Leech.new()
+	one.arena = self
+	one.position = player.position + Vector3((i - 2.5) * 0.5, 0.1, -2.0)
+	game.add_child(one)
+	one.rising = 0.0
+	one.dazed = 9.0
+	one.show()
+await get_tree().create_timer(0.6).timeout
+player.combo = 1
+player.slash = 0.3
+player.shoot(player.weapon())
+await watch.call("a nest of parasites split from above", 1.5)
 await crowd.call(8)
 var b2 := put("brute", 0.0, 12.0)
 b2.speed = 1.8

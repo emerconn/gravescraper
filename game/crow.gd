@@ -345,7 +345,14 @@ func die() -> void:
 	if cold > 0.5: # brittle
 		arena.play("shatter", position, 1.5)
 		arena.burst(middle(), Color("a8f0ff"), 24)
-	if not ablaze and (kick or recent >= 60 or randf() < 0.2): # nothing left of it but bits
+	if sliced: # its head and a wing go one way, and the rest beats on with the other
+		feathers(20, 1.1)
+		var n := randi() % 2
+		var side := body.global_basis.x.normalized() * (n * 2 - 1)
+		drop(["head%d" % mini(skull, 1)], velocity * 0.6 + side * 1.5 + Vector3.UP * 4)
+		drop(["arm%d" % n, "tip%d" % n], velocity * 0.5 + side * 3.5 + Vector3.UP * 2)
+		flutter(drop(["body", "legs", "arm%d" % (1 - n), "tip%d" % (1 - n)], velocity * 0.7 - side * 1.5), n)
+	elif not ablaze and (kick or recent >= 60 or randf() < 0.2): # nothing left of it but bits
 		feathers(24, 1.4)
 		arena.spray(middle(), (away() + Vector3.UP).normalized(), 1.8)
 		arena.play("head", position, 1.45)
@@ -414,6 +421,10 @@ func feathers(amount: int, power: float) -> void:
 		b.gravity = -0.9 # they float down
 		b.smallest = 0.3
 		b.life = 2.6
+
+func halve(_off: Vector3, _normal: Vector3, _way: Vector3, _hurts: int, _fast: float) -> void:
+	sliced = true
+	hurt(health)
 
 func launch(dir: Vector3, power: float) -> void:
 	held = 0

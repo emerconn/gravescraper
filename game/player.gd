@@ -1485,6 +1485,10 @@ func reap(s: Dictionary, cut: int) -> void:
 	var normal := (camera.global_basis * sweep(cut).cross(Vector3.FORWARD)).normalized()
 	var targets := in_front("enemies", s.reach) + in_front("bodies", s.reach)
 	targets.sort_custom(func(a, b) -> bool: return a.position.dot(way) < b.position.dot(way))
+	for b: RigidBody3D in in_front("gibs", s.reach): # before there are new ones
+		if b.has_meta("strung"): # half a parasite
+			arena.spray(b.position, way, 0.6)
+			arena.Leech.cut_loose(b, way)
 	for i in targets.size():
 		if i: # in the order the blade gets there, which also spreads the work out
 			await get_tree().physics_frame
@@ -1498,10 +1502,16 @@ func cut_down(e, s: Dictionary, normal: Vector3, way: Vector3) -> void:
 			arena.play("slice", null, 0.85, -5)
 			e.slice(plane, way)
 		return
+	if e == leech:
+		return
 	arena.hud.hit_marker(false)
 	arena.play("slice", null, randf_range(0.9, 1.1)) # in your hands, not over there
 	body.speed.z -= 0.12
 	kick.speed += Vector3(0.5, 0, randf_range(-0.7, 0.7))
+	if e.kind in ["leech", "crow"]: # right through
+		e.halve(plane.project(e.position) - e.position, normal, way, s.damage, 6.0)
+		health = mini(health + s.heal, max_health)
+		return
 	if absf(normal.y) > 0.8 and e.clings_on(s.damage, e.CLING, true, way):
 		return
 	e.hurt(s.damage)

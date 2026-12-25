@@ -2,6 +2,7 @@ extends "res://game/enemy.gd"
 # The parasite that bursts out of a dead host. It scuttles at you, rears up, leaps for your face and sucks you dry until
 # you rip it off (player.gd, struggle) and finish it with a knife (stab.gd). Step aside or dodge and the leap misses.
 # It counts as a zombie, so everything that hurts those hurts this. It has no body parts though, so anything about those does nothing.
+# Blades and the bow's chain cut it in two, whatever its health is (halve).
 
 const Maw := preload("res://game/maw.gd")
 const Stab := preload("res://game/stab.gd")
@@ -41,7 +42,7 @@ func _ready() -> void:
 	kind = "leech"
 	points = 60
 	crawling = true # it's as low as they are, so blows stamp on it
-	max_health = int(HEALTH * toughness(arena.wave))
+	max_health = int(HEALTH * minf(toughness(arena.wave), 2.4 + arena.wave * 0.02)) # zombies die of what they lose, long before their health is gone. This has nothing to lose
 	health = max_health
 	speed = 4.6 + minf(arena.wave * 0.05, 0.8)
 	ground = position.y
@@ -129,7 +130,10 @@ static func make_meshes() -> void:
 			for side: float in [-1, 1]:
 				for i in 2:
 					root.add_child(Arena.mesh_box(Vector3.ONE * (0.034 - i * 0.01), eye, Vector3(side * (0.07 + i * 0.045), 0.088 - i * 0.02, front + 0.03 + i * 0.03)))
+		for side: float in [-1, 1]:
+			keep("half%d%d" % [k, side], half(root, side, k))
 		keep("link%d" % k, root)
+	keep("cap", raw(Vector2(0.24, 0.15), true))
 	var leg := Node3D.new() # pointing to +x
 	var up := Arena.mesh_box(Vector3(0.17, 0.036, 0.04), plate, Vector3(0.075, 0.045, 0))
 	up.rotation.z = 0.55
@@ -140,6 +144,41 @@ static func make_meshes() -> void:
 	for part: Node3D in [up, down, claw]:
 		leg.add_child(part)
 	keep("leg", leg)
+
+# What it's like inside: wet red blocks, uneven, with a gullet down the middle if you look into it from the front. Flat, facing z.
+static func raw(size: Vector2, gullet: bool) -> Node3D:
+	var root := Node3D.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	const B := 0.026
+	for x in roundi(size.x / B):
+		for y in roundi(size.y / B):
+			var at := Vector2(x + 0.5, y + 0.5) * B - size / 2
+			var far := (at / size * 2).length()
+			if far > 1.25:
+				continue
+			var color: String = "120204" if gullet and far < 0.3 else "a8c040" if rng.randf() < 0.1 else "c08878" if far > 0.95 else ["9c1420", "6e0a14", "b8323c"][rng.randi() % 3]
+			var deep := 0.012 + rng.randf() * 0.02 * float(color != "120204")
+			root.add_child(Arena.mesh_box(Vector3(B, B, deep), Arena.matte(Color(color)), Vector3(at.x, at.y, deep / 2)))
+	return root
+
+# The left (-1) or right half of a link, cut open lengthwise.
+static func half(root: Node3D, side: float, k: int) -> Node3D:
+	var out := Node3D.new()
+	for m: MeshInstance3D in root.get_children():
+		var size: Vector3 = m.get_aabb().size
+		var x := m.position.x * side
+		if absf(x) >= size.x / 2 - 0.002 or m.rotation:
+			if x > 0:
+				out.add_child(m.duplicate())
+			continue
+		var wide := x + size.x / 2
+		if wide > 0.004: # it goes across the cut
+			out.add_child(Arena.mesh_box(Vector3(wide, size.y, size.z), m.material_override, Vector3(side * wide / 2, m.position.y, m.position.z)))
+	var inside := raw(Vector2(LINK * 1.1, LINKS[k] * 0.6), false)
+	inside.rotation.y = -PI / 2 * side
+	out.add_child(inside)
+	return out
 
 static func keep(name: String, root: Node3D) -> void:
 	meshes[name] = Arena.merge(root).mesh
@@ -238,7 +277,8 @@ func _physics_process(delta: float) -> void:
 		winding = 0
 		attack = 0.3 + absf(sin(orbit_speed * 9)) * 1.6 # never all at once afterwards
 		way = flat.normalized()
-		way = (way.rotated(Vector3.UP, PI / 2 * signf(orbit_speed)) + way * (dist - 4.5)).normalized()
+		var ring := 4.5 - 1.7 * maxf(sin(stride * 1.3 + orbit_speed * 5), 0) # now and then it dares to come within reach of a blade
+		way = (way.rotated(Vector3.UP, PI / 2 * signf(orbit_speed)) + way * (dist - ring)).normalized()
 	elif dist > 3.5: # never quite straight at you
 		way = way.rotated(Vector3.UP, sin(stride * 2.6 + orbit_speed) * 0.55)
 	var pace := speed * (1 + frenzy * 0.4) * (0.4 if slow > 0 else 1.0) * (0.25 if fmod(stride + orbit_speed, 1.5) > 1.25 else 1.15) # in bursts
@@ -533,28 +573,112 @@ func finish() -> void:
 	arena.player.leech = null
 	arena.enemy_died(self)
 
+# Through it goes. Swung from the side it's cut across, between two links. From above it's split from its mouth to its tail.
+# It dies of that whatever its health is. If it's still inside a body it comes out in two.
+func halve(_off: Vector3, normal: Vector3, way: Vector3, _hurts: int, _fast: float) -> void:
+	if health <= 0 or on or in_hand:
+		return
+	if rising > 0:
+		rising = 0
+		show()
+		if is_instance_valid(host) and not host.pieces[0].has("gone"):
+			position = host.pieces[0].mesh.global_position
+	health = 0
+	remove_from_group("enemies")
+	collision_layer = 0
+	var mid := body.global_transform * Vector3(0, 0.15, 0)
+	var along := body.global_basis.z.normalized()
+	var beside := (way * Vector3(1, 0, 1)).normalized()
+	var goes := velocity.limit_length(9) * 0.75 + Vector3.UP * 1.8
+	arena.spray(mid, (way + Vector3.UP * 0.5).normalized(), 2.0)
+	arena.burst(mid, Color("a8c040"), 26, 0.05)
+	arena.play("plop", position, 1.1, 4)
+	arena.play("shriek", position, 1.7, 1)
+	links[0].get_child(0).mesh = meshes.link0
+	if absf(normal.y) > 0.6 or absf(normal.dot(along)) > 0.6:
+		var at := randi_range(2, 4)
+		var front := string_up(range(at), goes + beside * 2.2)
+		var rear := string_up(range(at, links.size()), goes * 0.6 - beside * 2.0)
+		cap(front[-1], links[at - 1], 1.0)
+		cap(rear[0], links[at], -1.0)
+		twitch(front, arena.player if randf() < 0.4 else null)
+		twitch(rear)
+	else:
+		var out := body.global_basis.x.normalized()
+		for side: float in [-1, 1]:
+			twitch(string_up(range(links.size()), goes + out * side * 2.6, side))
+	body.queue_free()
+	queue_free()
+	arena.enemy_died(self)
+
+# The end of a half, cut open.
+func cap(b: RigidBody3D, link: Node3D, end: float) -> void:
+	var m := MeshInstance3D.new()
+	m.mesh = meshes.cap
+	b.add_child(m)
+	var wide: float = LINKS[links.find(link)] / 0.25
+	m.global_transform = link.global_transform * Transform3D(Basis(Vector3.UP, 0.0 if end > 0 else PI) * Basis.from_scale(Vector3(wide, wide, 1)), Vector3(0, 0, end * LINK * 0.55))
+	arena.bleed(m, Vector3.ZERO, Vector3.BACK, 0.9)
+
+# It doesn't know yet that it's dead. to: whoever its front half still comes for, for a second or two. Nothing but a show.
+static func twitch(them: Array[RigidBody3D], to: Node3D = null) -> void:
+	var many := 22 if to else 13
+	var done := [0]
+	var life := them[0].create_tween().set_loops(many)
+	life.tween_callback(func() -> void:
+		done[0] += 1
+		var much: float = 1 - done[0] / float(many)
+		for b in them:
+			if is_instance_valid(b):
+				b.apply_central_impulse(Vector3(randf_range(-1, 1), randf_range(0, 1.2), randf_range(-1, 1)) * b.mass * much)
+				b.angular_velocity += Vector3(randf_range(-5, 5), randf_range(-5, 5), randf_range(-5, 5)) * much
+		var head := them[0]
+		if to and is_instance_valid(to): # it hauls itself along, in jerks
+			head.apply_central_impulse(((to.position - head.position) * Vector3(1, 0, 1)).limit_length(1) * head.mass * (2.4 if done[0] % 3 == 0 else 0.4))
+		if done[0] == many and head.get_child(1) is MeshInstance3D and head.get_child(1).mesh == meshes.link0:
+			head.get_child(1).mesh = meshes.dead).set_delay(0.09)
+
+# These links, each a body of its own and hanging together. side: only their left (-1) or right half.
+func string_up(which: Array, speed_now: Vector3, side := 0.0) -> Array[RigidBody3D]:
+	var all: Array[RigidBody3D] = []
+	for k: int in which:
+		var link := links[k]
+		var what: MeshInstance3D = link.get_child(0)
+		if side:
+			what = MeshInstance3D.new()
+			what.mesh = meshes["half%d%d" % [k, side]]
+			link.add_child(what)
+		var b: RigidBody3D = arena.toss(what, speed_now, 0)
+		b.angular_velocity = random_direction() * 2.5
+		b.mass = 2.0
+		b.set_meta("flesh", true)
+		b.set_meta("strung", true)
+		for extra in link.get_children(): # its legs, and the hole a knife made
+			if extra == hole or extra in legs and extra.position.x * side >= 0:
+				extra.reparent(b)
+		if all:
+			var joint := PinJoint3D.new()
+			b.add_child(joint)
+			joint.global_position = (b.global_position + all[-1].global_position) / 2
+			joint.node_a = joint.get_path_to(all[-1])
+			joint.node_b = joint.get_path_to(b)
+		all.append(b)
+	return all
+
+# A blade goes through what's lying there: this link comes off the one before it.
+static func cut_loose(b: RigidBody3D, way: Vector3) -> void:
+	for joint in b.get_children().filter(func(n: Node) -> bool: return n is PinJoint3D):
+		joint.queue_free()
+	b.remove_meta("strung")
+	b.apply_central_impulse((way * 2.5 + Vector3.UP * 2.2) * b.mass)
+
 # And now it lies there: links that hang together, and can be kicked and shot like everything else that's dead.
 func drop_dead(speed_now: Vector3) -> void:
 	in_hand = false
 	links[0].get_child(0).mesh = meshes.dead
 	if maw:
 		maw.hide()
-	var last: RigidBody3D
-	for link in links:
-		var b: RigidBody3D = arena.toss(link.get_child(0), speed_now, 0)
-		b.angular_velocity = random_direction() * 2.5
-		b.mass = 2.0
-		b.set_meta("flesh", true)
-		for extra in link.get_children().slice(1): # its legs, and the wound
-			if extra != maw:
-				extra.reparent(b)
-		if last:
-			var joint := PinJoint3D.new()
-			b.add_child(joint)
-			joint.global_position = (b.global_position + last.global_position) / 2
-			joint.node_a = joint.get_path_to(last)
-			joint.node_b = joint.get_path_to(b)
-		last = b
+	string_up(range(links.size()), speed_now)
 	body.queue_free()
 	queue_free()
 
