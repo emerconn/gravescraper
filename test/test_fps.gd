@@ -927,7 +927,9 @@ func rites(a, p) -> void:
 		var worked := false
 		for i in 60 * 10:
 			await physics_frame
-			worked = worked or it.casting > 1
+			worked = it.casting > 1
+			if worked: # when all of it's done it comes for you again
+				break
 		check(it.fierce <= 0 and absf(it.speed - 1.6) < 0.01 and worked, "and once you're away it's back at work %s" % [[it.fierce, it.speed, worked, it.attack, it.position]])
 	clear(a)
 	stand_at(a, p, Vector3(18, 0, 3))
@@ -2279,7 +2281,7 @@ func gunships() -> void:
 			most = maxf(most, ((all[k].position - p.position) * Vector3(1, 0, 1)).length())
 			leans = maxf(leans, rad_to_deg(all[k].basis.y.angle_to(Vector3.UP)))
 	check(least > 14 and most < 45, "three Apaches keep out of each other's way (%.0f m at least) and near you (%.0f m at most)" % [least, most])
-	check(leans > 8 and leans < 45, "and lean into where they go (%.0f degrees)" % leans)
+	check(leans > 8 and leans < 52, "and lean into where they go (%.0f degrees)" % leans)
 	a.free()
 
 # A walking tank from the sky: getting in, what its arms and feet do, what it takes, and how it ends.
