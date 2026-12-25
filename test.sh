@@ -20,7 +20,7 @@ suite() {
 		fi
 	fi
 }
-[ "$SUITES" ] || SUITES="rules bot floors guns ram hurler fits fliers bow kaboom mech web climb fight join down kinds wings faces alone bang chiefs shows"
+[ "$SUITES" ] || SUITES="rules high bot floors guns ram hurler fits fliers bow kaboom mech web climb fight join down kinds wings faces alone bang chiefs shows"
 # Zombies are random, so once in a while a test fails by chance. Only what fails twice in a row counts.
 run() {
 	for try in 1 2; do

@@ -11,6 +11,7 @@ const DIVES := 17.0 # m/s
 const REACH := 1.35 # how close it has to get
 const HEARS := 15.0 # metres
 const CRUST := 1.5 # its stone holds this many times its own health
+const HARDEST := 4.5 # and it hardly gets any harder after floor 15, or no gun could crack it on floor 100 (the user found one)
 const EMBER := Color("ff5a1a")
 const STONE := Color("84867f")
 
@@ -53,7 +54,7 @@ func _ready() -> void:
 	carry = 3
 	hunch = 0.45
 	tilt = randf_range(-0.2, 0.2)
-	crust_full = int(max_health * CRUST)
+	crust_full = int(KINDS.gargoyle.health * CRUST * minf(toughness(arena.wave), HARDEST)) # flesh dies of what it loses, but stone has only this number
 	crust = crust_full
 	dress()
 	usual_eyes()
@@ -556,6 +557,14 @@ func wound(i: int, at: Vector3, power: int) -> void:
 	chips.direction = -away()
 	chips.spread = 50
 	chips.fastest = 6
+
+# A blade doesn't go through stone, but it takes a good piece out of it.
+func gash(plane: Plane, dir: Vector3) -> void:
+	if crust <= 0:
+		super(plane, dir)
+		return
+	arena.burst(chest(), Color("ffd890"), 30)
+	chip(crust_full / 5)
 
 func blasted(at: Vector3, amount: int) -> void:
 	if crust > 0:

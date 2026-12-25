@@ -225,16 +225,14 @@ func run(line: String) -> String:
 			out.play()
 			return arg
 		"kill":
-			for e in get_tree().get_nodes_in_group("enemies"):
-				e.hurt(1000000)
+			arena.slay_all()
 			return "Done"
 		"clear":
 			if arena.next:
 				return "It's clear already"
 			arena.to_spawn = 0
 			arena.wave = maxi(arena.wave, 1)
-			for e in get_tree().get_nodes_in_group("enemies"):
-				e.hurt(1000000)
+			arena.slay_all()
 			if not arena.next: # there was nobody left to die
 				arena.floor_cleared()
 			return "Cleared. Go to the stairs"

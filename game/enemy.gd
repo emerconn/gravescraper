@@ -342,7 +342,7 @@ func glare(color: Color, wider := 1.0) -> void:
 
 # How much more health zombies have on each floor.
 static func toughness(floor_number: int) -> float:
-	return (1 + 0.18 * (mini(floor_number, 10) - 1)) * pow(1.1, maxi(floor_number - 10, 0))
+	return (1 + 0.18 * (mini(floor_number, 10) - 1)) * pow(1.1, clampi(floor_number - 10, 0, 15)) * pow(1.02, maxi(floor_number - 25, 0)) # guns stop getting better, so this nearly does too
 
 # --- Moving ---
 

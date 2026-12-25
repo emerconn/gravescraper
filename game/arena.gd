@@ -1517,6 +1517,19 @@ func go_to_floor(floor_number: int, starts := true) -> void:
 	if coop:
 		coop.net.tell("state", [coop.state(), true])
 
+# For the console: everybody dies, however much health they have, and so does what gets out of them.
+func slay_all() -> void:
+	for tries in 4:
+		for e: Enemy in get_tree().get_nodes_in_group("enemies"):
+			if e.is_queued_for_deletion():
+				continue
+			if e is Gargoyle and e.crust > 0:
+				by_itself(e.shed)
+			e.unearth()
+			e.spared = 0
+			e.doomed = true
+			e.hurt(maxi(e.health, 1))
+
 func pick_grave(near_to := player.position) -> Vector3:
 	var far := spawns.filter(func(s: Vector3) -> bool: return s.distance_to(player.position) > 8 and s.distance_to(near_to) > 8)
 	if not far:
