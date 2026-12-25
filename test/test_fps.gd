@@ -656,6 +656,23 @@ func charges(a, p) -> void:
 		if a.map[cell] == ".":
 			break
 	check(a.map[cell] == "." and not a.grid.is_point_solid(cell) and a.ray(crate[0] + Vector3.UP * 3, crate[0] + Vector3.UP * 0.1, a.WORLD).is_empty(), "it goes straight through a crate, and leaves the way open")
+	clear(a)
+	cell = a.map.find_key("c")
+	var low: float = a.level.position.y
+	var top: Vector3 = a.cell_center(cell.x, cell.y) + Vector3.UP * (low + a.CRATE_H)
+	var lump = a.gib_body(a.mesh_box(Vector3.ONE * 0.2, a.bone), Transform3D(Basis(), top + Vector3.UP * 0.11), AABB(Vector3.ONE * -0.1, Vector3.ONE * 0.2), Vector3.ZERO, a.bone)
+	lump.angular_velocity = Vector3.ZERO
+	var arrow = p.Arrow.new()
+	arrow.arena = a
+	arrow.gun = {id = "bow"}
+	arrow.stats = a.Guns.make("bow").stats
+	a.game.add_child(arrow)
+	arrow.stick({position = top + Vector3(0.5, 0, 0.5)}, Vector3(0.3, -1, 0))
+	await frames(100)
+	var lay: bool = lump.sleeping and lump.position.y > top.y and arrow.global_position.y > top.y - 0.3
+	a.smash(cell, Vector3.BACK)
+	await frames(100)
+	check(lay and lump.position.y < low + 0.3 and arrow.global_position.y < low + 0.1, "what lay on a crate asleep or was stuck in it falls down when it breaks (%.2f and %.2f m)" % [lump.position.y - low, arrow.global_position.y - low])
 	strip(a)
 	a.go_to_floor(1)
 	a.timer = 999.0

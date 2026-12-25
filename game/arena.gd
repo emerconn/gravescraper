@@ -586,7 +586,7 @@ func add_lamps(root: Node3D, plan: Dictionary, look: Dictionary, lamps: Array[Ve
 		root.add_child(mesh_box(Vector3(0.24, 0.36, 0.24), glow(Color(look.lamp), 2.6) if not unlit else slate, at))
 		add_light(root, at - out * 0.5 + Vector3.UP * 0.2, look)
 
-# A crate breaks into what it was made of, and leaves the way open.
+# A crate breaks into what it was made of, leaves the way open, and drops whatever was on it.
 func smash(at: Vector2i, way: Vector3) -> void:
 	if map.get(at) != "c":
 		return
@@ -599,21 +599,29 @@ func smash(at: Vector2i, way: Vector3) -> void:
 		if shape.position.is_equal_approx(middle + Vector3.UP * CRATE_H / 2):
 			shape.disabled = true
 	var broken := []
-	for copies in level.get_children():
-		if copies is MultiMeshInstance3D and copies.get_aabb().has_point(middle + Vector3.UP * 0.5):
-			for i in copies.multimesh.instance_count:
-				var t: Transform3D = copies.multimesh.get_instance_transform(i)
-				if absf(t.origin.x - middle.x) < CELL / 2 and absf(t.origin.z - middle.z) < CELL / 2 and t.origin.y > 0.05 and t.origin.y < CRATE_H + 0.3:
-					broken.append([t, copies.material_override, copies.multimesh.get_instance_color(i)])
-					copies.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), middle))
+	var lit := [] # those that glow
+	var crates: Dictionary = level.get_meta("crates")
+	for b: Array in crates.get(at, []):
+		var use := ink(b[2])
+		(lit if use[0] == b[2] else broken).append([b[0].scaled_local(b[1]), b[2], use[1]])
+		b[1] = Vector3.ZERO # it may not be drawn yet
+		if b.size() > 3:
+			b[3].set_instance_transform(b[4], Transform3D(Basis.from_scale(Vector3.ZERO), middle))
+	crates[at] = []
 	broken.sort_custom(func(a: Array, b: Array) -> bool: return a[0].basis.determinant() > b[0].basis.determinant())
 	middle.y += level.position.y
-	for k in mini(broken.size() * 3, 10): # lumps of the biggest parts, and splinters of all of them
-		var b: Array = broken[k % mini(broken.size(), 6)]
-		var size: Vector3 = (b[0].basis.get_scale() * randf_range(0.5, 0.9)).clamp(Vector3.ONE * 0.05, Vector3(randf_range(0.2, 0.55), randf_range(0.14, 0.34), randf_range(0.2, 0.55)))
-		var shade: Color = b[2] * [0.65, 0.8, 0.95, 1.1].pick_random()
-		var from: Vector3 = b[0] * Vector3(randf_range(-0.4, 0.4), 0, randf_range(-0.4, 0.4)) + Vector3.UP * level.position.y
-		var look: Material = matte(shade.clamp()) if b[1] in shared.values() else b[1]
+	var flying := lit + broken.slice(0, maxi(10 - lit.size(), 4))
+	for k in flying.size(): # what glows, whole, then lumps of the biggest parts, and splinters of all of them
+		var b: Array = flying[k]
+		var size: Vector3 = b[0].basis.get_scale()
+		var from: Vector3 = b[0].origin + Vector3.UP * level.position.y
+		var look: Material = b[1]
+		if k < lit.size():
+			burst(from, look.albedo_color, 24)
+		else:
+			from += b[0].basis * Vector3(randf_range(-0.4, 0.4), 0, randf_range(-0.4, 0.4))
+			size = (size * randf_range(0.5, 0.9)).clamp(Vector3.ONE * 0.05, Vector3(randf_range(0.2, 0.55), randf_range(0.14, 0.34), randf_range(0.2, 0.55)))
+			look = matte((b[2] * [0.65, 0.8, 0.95, 1.1].pick_random()).clamp())
 		gib_body(mesh_box(size, look), Transform3D(b[0].basis.orthonormalized(), from), AABB(-size / 2, size),
 			way * randf_range(2, 9) + (from - middle) * randf_range(1, 4) + Vector3.UP * randf_range(1.5, 5), look)
 	for k in mini(broken.size(), 3):
@@ -626,11 +634,44 @@ func smash(at: Vector2i, way: Vector3) -> void:
 			chips.life = 1.1
 			chips.smallest = 0.35
 	play("splinter", middle)
+	let_fall(AABB(middle - Vector3(CELL / 2, 0, CELL / 2), Vector3(CELL, CRATE_H, CELL)), way)
+
+# What was on a crate that's gone: the stains go with it, and whatever lay on it, leant on it or stuck in it comes down.
+func let_fall(crate: AABB, way: Vector3) -> void:
+	for i in mini(splat_count, SPLATS):
+		if crate.has_point(splats.multimesh.get_instance_transform(i) * Vector3(0, -0.04, 0)): # just under the stain
+			splats.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+	var about := PhysicsShapeQueryParameters3D.new()
+	about.shape = BoxShape3D.new()
+	about.shape.size = crate.size + Vector3.ONE * 0.4
+	about.transform.origin = crate.get_center()
+	about.collision_mask = BODY | DEAD
+	for hit in get_world_3d().direct_space_state.intersect_shape(about, 200):
+		var b: RigidBody3D = hit.collider
+		if b.freeze: # nailed to it, unless a necromancer is putting it back together
+			var whose: Enemy = b.get_meta("zombie")
+			if get_tree().get_nodes_in_group("enemies").any(func(e: Enemy) -> bool: return e is Rites and whose in e.revivals):
+				continue
+			b.freeze = false
+		b.sleeping = false # those that lie still don't notice that it's gone
+		b.apply_central_impulse((way + Vector3.UP * 2) * b.mass)
+	for arrow in get_tree().get_nodes_in_group("arrows"):
+		var tip: Vector3 = arrow.global_position
+		if arrow.stuck_in or crate.intersects_segment(tip, tip + arrow.global_basis.z * 0.3) == null:
+			continue
+		if arrow.chained():
+			arrow.chain.snap(0 if arrow == arrow.chain.ends[0] else Chain.POINTS)
+		var fall: Tween = arrow.create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		var time := sqrt((tip.y - crate.position.y) / 4.9)
+		fall.tween_property(arrow, "global_position:y", crate.position.y + 0.03, time)
+		fall.tween_property(arrow, "rotation:x", 0.0, time)
 
 # Everything that makes a floor look like its theme, a few cells each frame so the game never stops for it.
 func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, taken: Dictionary) -> void:
 	var d := Dressing.new(look, hash([tower_seed, floor_number, "dressing"]))
 	var all := Floors.area(tower_seed, floor_number)
+	var crates := {} # cell: the boxes of the crate there, for when it breaks
+	root.set_meta("crates", crates)
 	var work := 0
 	var marks := 0
 	for tile in all.get_area() / TILE / TILE * 2 + 99: # patch by patch, because what's out of view isn't drawn
@@ -656,7 +697,11 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 					d.wall(middle, [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN].map(func(way: Vector2i) -> bool:
 						return plan[at + way] != "#" and taken.get(at + way) != -way)) # nothing behind a shop
 				elif plan[at] == "c":
+					var first := d.boxes.size()
 					d.crate(middle)
+					if at in crates: # friends had broken it before you came
+						d.boxes.resize(first)
+					crates[at] = d.boxes.slice(first)
 				elif Floors.kept_clear(at, floor_number) or at in taken:
 					continue
 				elif sideways and marks < 12 and d.rng.randf() < 0.16:
@@ -803,6 +848,7 @@ static func gather(root: Node3D, into: Array) -> void:
 		into.append([at, m.mesh.size, m.material_override])
 
 # Draws lots of boxes as copies of one, each with its own colour. Separate meshes, or one for each material, take far longer.
+# Adds to each box where it went: the copies, and which of them it is.
 static func batch(root: Node3D, all: Array) -> void:
 	var kinds := {}
 	for b: Array in all:
@@ -811,7 +857,7 @@ static func batch(root: Node3D, all: Array) -> void:
 		var use: Array = inks[b[2]]
 		if use[0] not in kinds:
 			kinds[use[0]] = []
-		kinds[use[0]].append([b[0] * Transform3D(Basis.from_scale(b[1]), Vector3.ZERO), use[1]])
+		kinds[use[0]].append(b)
 	for mat: Material in kinds:
 		var copies := MultiMesh.new()
 		copies.transform_format = MultiMesh.TRANSFORM_3D
@@ -819,8 +865,10 @@ static func batch(root: Node3D, all: Array) -> void:
 		copies.mesh = box_mesh(Vector3.ONE)
 		copies.instance_count = kinds[mat].size()
 		for i in copies.instance_count:
-			copies.set_instance_transform(i, kinds[mat][i][0])
-			copies.set_instance_color(i, kinds[mat][i][1])
+			var b: Array = kinds[mat][i]
+			copies.set_instance_transform(i, b[0].scaled_local(b[1]))
+			copies.set_instance_color(i, inks[b[2]][1])
+			b.append_array([copies, i])
 		var it := MultiMeshInstance3D.new()
 		it.multimesh = copies
 		it.material_override = mat
