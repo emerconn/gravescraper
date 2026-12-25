@@ -58,13 +58,24 @@ func _physics_process(delta: float) -> void:
 		push = push.slide((get_wall_normal() * Vector3(1, 0, 1)).normalized())
 		charging = rage > 0
 		bump(into)
+	set_layers()
+
+# On its knuckles most of its hull is empty, so then only its outline stops shots.
+func set_layers() -> void:
 	var there := health > 0 and parts.is_empty()
 	var layer := Arena.ENEMY if there else 0
 	if outline.collision_layer != layer:
 		outline.collision_layer = layer
-	layer = 0 if wild > 0.5 else Arena.ENEMY # on its knuckles most of the hull is empty
+	layer = 0 if wild > 0.5 else Arena.ENEMY
 	if there and collision_layer != layer:
 		collision_layer = layer
+
+func shows() -> Array:
+	return [int(wild > 0.5), 0]
+
+func show_as(a: int, _b: int, _delta: float) -> void:
+	wild = a
+	set_layers()
 
 # The boss of floor 5 has made up its mind (rush).
 func rams() -> bool:
@@ -317,6 +328,8 @@ func temper(delta: float) -> bool:
 # A blow that shakes the floor and sends you flying, if you're still there. If not, it goes after its own fist.
 func slam(dist: float) -> void:
 	var me = arena.player
+	if arena.coop and lives_here(): # it shakes the floor for everybody, and hits whoever stands there
+		arena.coop.net.tell("slam", [tag, blow])
 	var ahead := position - basis.z * 1.3
 	var strong := strength()
 	if kind == "boss": # fast, and it doesn't throw you about

@@ -21,10 +21,11 @@ const Arena := preload("res://game/arena.gd")
 const Enemy := preload("res://game/enemy.gd")
 const Floors := preload("res://game/floors.gd")
 const Orb := preload("res://game/orb.gd")
-const READY := ["walker", "runner", "spitter", "brute", "boss"] # the others come as walkers until they can be shared
+const READY := ["walker", "runner", "spitter", "brute", "boss", "floater", "summoner", "necromancer", "crow", "gargoyle", "hurler"] # the others come as walkers until they can be shared
 const MORE := 0.6 # as many zombies again for each player after the first
 const UNHEARD := 1.5
-const BYTES := 88 # of a zombie in a message
+const BYTES := 90 # of a zombie in a message
+const SPOKEN := ["groan", "scream", "snarl", "roar", "stomp", "knuckle", "pound", "pressure", "kneel", "ram", "shoulder", "crow_warn", "awaken", "strain", "hoist", "grasp"] # what a zombie does by itself, which everybody should hear
 const NEARER := 3.0 # metres, before a zombie turns to somebody else
 const GRUDGE := 3.0 # seconds it stays on you after you hurt it
 const HELP := 3.0 # seconds next to someone who's down, and they're up again
@@ -34,7 +35,7 @@ const WAITS := 45.0 # seconds after the first one is upstairs, before the others
 const LIMP := 1
 const FROZEN := 2
 const CRAWLS := 4
-const CASTS := 8
+const SMALL := 8
 const FRENZY := 16
 const RAGE := 32
 const RISING := 64
@@ -44,13 +45,14 @@ var net: Net
 var mates := {} # number: Mate
 var roll := {} # everyone alive, by their tag
 var dead := {}
+var risable := {} # bodies a necromancer could still raise
 var waiting := false # for the game the others are playing
 var kept: Array[Array] = [] # what happened in the meantime
 var busy := false # you're in the menu, so nobody hunts you
 var up := false # you're at the top of the stairs
 var clock := 0.0
 var think := 0.0
-var fallen := [] # who died in this step: [tag, zombie]
+var fallen := [] # who died in this step: [tag, zombie, and what to say if it's gone already: over the edge or burst, which way]
 var all_down := 0.0 # seconds since everybody is
 var all_up := 0.0 # and since the first one is upstairs
 var helped := 0.0 # how close you are to being up again, 0-1
@@ -191,6 +193,9 @@ func note(n: Array) -> void:
 		"left":
 			arena.hud.announce("%s IS GONE" % name_of(n[1]))
 			drop_mate(n[1])
+			for e: Enemy in roll.values():
+				if e.kind == "gargoyle":
+					e.watchers.erase(n[1])
 			if waiting and net.others().is_empty(): # it was theirs, and nobody has told you about it
 				waiting = false
 				meet_all()
@@ -224,9 +229,9 @@ func step(delta: float) -> void:
 	for f: Array in fallen:
 		var e: Enemy = f[1] if is_instance_valid(f[1]) else null
 		if e:
-			net.tell("died", [f[0], gone_of(e), int(e.burst) | int(e.shattered) << 1 | int(e.torch) << 2, e.kick])
-		else: # over the edge
-			net.tell("died", [f[0], 0, 8, Vector3.ZERO])
+			net.tell("died", [f[0], gone_of(e), int(e.burst) | int(e.shattered) << 1 | int(e.kind == "floater" and e.leaking) << 4, e.kick])
+		else:
+			net.tell("died", [f[0], 0, f[2], f[3]])
 	fallen.clear()
 	for tag: int in roll.keys():
 		if not is_instance_valid(roll[tag]): # one that isn't there would keep the next floor away forever
@@ -238,6 +243,8 @@ func step(delta: float) -> void:
 			net.tell("hurt", [e.tag, e.health - e.told])
 			e.told = e.health
 			e.sore = GRUDGE
+		if e.torn: # sometimes a moment after the shot
+			e.torn = false
 			var gone := gone_of(e)
 			if gone & ~e.told_gone:
 				net.tell("lost", [e.tag, gone, e.crawling])
@@ -245,11 +252,7 @@ func step(delta: float) -> void:
 		if mine(e):
 			continue
 		e.unheard += delta
-		e.groan -= delta
-		if e.groan <= 0:
-			e.groan = randf_range(3.5, 9)
-			arena.play("groan", e.position, e.throat)
-		if e.parts or e.held > 0 or e.pinned > 0 or e.reeling > 0 or e.toppling > 0 or e.frozen > 0 and not e.flags & FROZEN:
+		if e.disturbed():
 			take(e)
 		elif e.unheard > UNHEARD and leads():
 			take(e)
@@ -258,6 +261,7 @@ func step(delta: float) -> void:
 	if think <= 0:
 		think = 0.5
 		hand_over()
+		deny()
 	help(delta)
 	if leads():
 		watch_over(delta)
@@ -268,7 +272,7 @@ func hand_over() -> void:
 	if not there or there.size() == 1 and there.has(net.me):
 		return
 	for e: Enemy in roll.values():
-		if not mine(e) or not is_calm(e):
+		if not mine(e) or not e.calm():
 			continue
 		var best := -1
 		var near: float = e.position.distance_to(arena.player.position) - NEARER if there.has(net.me) else INF
@@ -283,11 +287,6 @@ func hand_over() -> void:
 			e.turns += 1
 			net.tell("yours", [e.tag, e.turns, best])
 			give_up(e, best)
-
-# Nothing it's in the middle of, so somebody else can go on with it.
-func is_calm(e: Enemy) -> bool:
-	return not e.parts and e.frozen <= 0 and e.reeling <= 0 and e.toppling <= 0 and e.getting_up <= 0 and e.pinned <= 0 and e.casting < 0 and e.rising <= 0 and e.kept <= 0 \
-		and e.strike > e.wind_up + Enemy.STRIKE and (e.kind != "boss" or e.charge > 2.1)
 
 # Someone who's down gets up again when somebody stands by them for a while.
 func help(delta: float) -> void:
@@ -367,7 +366,8 @@ func go_live(e: Enemy) -> void:
 	e.attack = maxf(e.attack, 0.4)
 	if e.casting >= 0:
 		e.stop_casting()
-	if e.parts or e.toppling > 0: # that's your doing
+	e.taken_over()
+	if e.disturbed():
 		return
 	if e.flags & RISING:
 		e.rising = clampf((e.ground - e.position.y) / (Enemy.DEPTH * e.size), 0, 1) * Enemy.RISE
@@ -386,7 +386,8 @@ func give_up(e: Enemy, to: int) -> void:
 		e.standing.kill()
 	if e.parts:
 		e.gather()
-		for piece in e.pieces:
+	if has_body(e):
+		for piece in e.pieces: # it may have been getting up
 			piece.node.position = piece.at
 	e.end_flight()
 	e.hull.disabled = false
@@ -436,9 +437,14 @@ func looks() -> PackedByteArray:
 func pack(out: PackedByteArray, at: int, e: Enemy) -> void:
 	out.encode_u32(at, e.tag)
 	out.encode_u16(at + 4, e.turns)
-	out.encode_u16(at + 6, LIMP * int(not e.parts.is_empty()) | FROZEN * int(e.frozen > 0) | CRAWLS * int(e.crawling) | CASTS * int(e.casting >= 0) | FRENZY * int(e.frenzy > 0) | RAGE * int(e.rage > 0) | RISING * int(e.rising > 0))
+	out.encode_u16(at + 6, LIMP * int(not e.parts.is_empty()) | FROZEN * int(e.frozen > 0) | CRAWLS * int(e.crawling) | FRENZY * int(e.frenzy > 0) | RAGE * int(e.rage > 0) | RISING * int(e.rising > 0))
 	Mate.put_place(out, at + 8, e.position - Vector3.UP * Arena.floor_y(arena.wave))
 	out.encode_s16(at + 14, roundi(wrapf(e.rotation.y, -PI, PI) / PI * 32767))
+	var more := e.shows()
+	out[at + 88] = more[0]
+	out[at + 89] = more[1]
+	if not has_body(e):
+		return
 	var limp := not e.parts.is_empty()
 	var pelvis: Dictionary = e.pieces[Enemy.HIPS]
 	var hips: Transform3D = e.body.transform * pelvis.node.transform
@@ -474,12 +480,13 @@ func take_looks(from: int, b: PackedByteArray) -> void:
 			continue
 		wear(e, b.decode_u16(i + 6))
 		var turns: Array[Quaternion] = []
-		for k in 11:
+		for k in 11 if has_body(e) else 0:
 			turns.append(Mate.turn_of(b, i + 22 + k * 6))
 		var where := Mate.place(b, i + 8) + Vector3.UP * Arena.floor_y(m.wave)
 		if not e.track: # it was somebody else's, so it starts from where it is
-			e.track.append([at - 0.1, e.position, e.rotation.y, e.body.transform * e.pieces[Enemy.HIPS].node.position, e.pieces.slice(0, 11).map(func(p: Dictionary) -> Quaternion: return p.node.quaternion)])
-		e.track.append([at, where, b.decode_s16(i + 14) / 32767.0 * PI, Mate.small(b, i + 16), turns])
+			e.track.append([at - 0.1, e.position, e.rotation.y, e.body.transform * e.pieces[Enemy.HIPS].node.position if has_body(e) else Vector3.ZERO,
+				e.pieces.slice(0, 11).map(func(p: Dictionary) -> Quaternion: return p.node.quaternion) if has_body(e) else [], b[i + 88], b[i + 89]])
+		e.track.append([at, where, b.decode_s16(i + 14) / 32767.0 * PI, Mate.small(b, i + 16), turns, b[i + 88], b[i + 89]])
 
 # What you can see on it, or your guns ask about.
 func wear(e: Enemy, flags: int) -> void:
@@ -504,9 +511,11 @@ func wear(e: Enemy, flags: int) -> void:
 	if new & RAGE:
 		e.rage = 0.01 if flags & RAGE else 0.0
 		e.usual_eyes()
-	if new & CASTS:
-		e.casting = 0.0 if flags & CASTS else -1.0
 	e.rising = 0.5 if flags & RISING else 0.0
+
+# Crows and parasites aren't made of pieces.
+static func has_body(e: Enemy) -> bool:
+	return e.pieces.size() >= 11
 
 func show_puppet(e: Enemy, at: float, delta: float) -> void:
 	var now := Mate.between(e.track, at)
@@ -515,8 +524,16 @@ func show_puppet(e: Enemy, at: float, delta: float) -> void:
 	var a: Array = now[0]
 	var b: Array = now[1]
 	var t: float = now[2]
+	if e.disturbed(): # it'll be yours in the next step
+		return
+	if e.holds_still(b[5]):
+		e.show_as(b[5], b[6], delta)
+		return
 	e.position = b[1] if a[1].distance_to(b[1]) > 3 else a[1].lerp(b[1], t)
 	e.rotation.y = lerp_angle(a[2], b[2], t)
+	if not has_body(e):
+		e.show_as(b[5], b[6], delta)
+		return
 	e.body.transform = Transform3D(Basis.from_scale(Vector3.ONE * e.size), Vector3.ZERO)
 	e.pieces[Enemy.HIPS].node.position = a[3].lerp(b[3], t) / e.size
 	e.flinch = move_toward(e.flinch, 0, delta * 4)
@@ -525,6 +542,7 @@ func show_puppet(e: Enemy, at: float, delta: float) -> void:
 			e.pieces[i].node.quaternion = a[4][i].slerp(b[4][i], t)
 	if e.flinch > 0: # what you did to it shows at once
 		e.pieces[0].node.rotate_object_local(Vector3.RIGHT, 0.4 * e.flinch)
+	e.show_as(b[5], b[6], delta)
 
 # --- What happens ---
 
@@ -560,7 +578,8 @@ func hear(from: int, what: String, v: Array) -> void:
 				hear_state(from, v[0], v[1])
 		"born":
 			if v.size() == 2 and v[0] is Array and v[1] is int:
-				arena.to_spawn = v[1]
+				if v[1] >= 0:
+					arena.to_spawn = v[1]
 				raise(v[0])
 		"hurt":
 			if fits(v, [TYPE_INT, TYPE_INT]) and roll.has(v[0]):
@@ -632,6 +651,40 @@ func hear(from: int, what: String, v: Array) -> void:
 				orb.flesh = v[2]
 				arena.game.add_child(orb)
 				arena.play("lob" if orb.flesh else "spit", orb.position)
+		"heard":
+			if fits(v, [TYPE_STRING, TYPE_VECTOR3, TYPE_FLOAT, TYPE_FLOAT]) and v[0] in SPOKEN:
+				arena.quiet = true
+				arena.play(v[0], v[1], v[2], v[3])
+				arena.quiet = false
+		"slam":
+			if fits(v, [TYPE_INT, TYPE_INT]) and roll.has(v[0]) and not mine(roll[v[0]]):
+				var e: Enemy = roll[v[0]]
+				e.blow = v[1]
+				e.slam(Vector2(e.position.x - arena.player.position.x, e.position.z - arena.player.position.z).length())
+		"chip":
+			if fits(v, [TYPE_INT, TYPE_INT]) and roll.has(v[0]) and roll[v[0]].kind == "gargoyle" and roll[v[0]].crust > 0:
+				arena.quiet = true
+				roll[v[0]].provoked = true
+				roll[v[0]].chip(v[1])
+				arena.quiet = false
+		"watch":
+			if fits(v, [TYPE_INT, TYPE_BOOL]) and roll.has(v[0]) and roll[v[0]].kind == "gargoyle":
+				if v[1]:
+					roll[v[0]].watchers[from] = true
+				else:
+					roll[v[0]].watchers.erase(from)
+		"raise": # a necromancer begins with this body
+			if fits(v, [TYPE_INT, TYPE_INT, TYPE_VECTOR3, TYPE_FLOAT]) and roll.has(v[0]) and roll[v[0]].kind == "necromancer":
+				var e := body_of(v[1])
+				if e and e.can_rise():
+					roll[v[0]].working_on.append(e)
+					roll[v[0]].revivals[e] = roll[v[0]].Revival.new(e, v[2], v[3])
+		"raised":
+			if v.size() == 2 and v[0] is int and v[1] is Array:
+				hear_raised(v[0], v[1])
+		"ruined":
+			if fits(v, [TYPE_INT]) and body_of(v[0]):
+				body_of(v[0]).raised = true # nobody gets up twice
 		"over":
 			if fits(v, [TYPE_INT]) and v[0] == arena.wave and not arena.over:
 				arena.game_over()
@@ -663,12 +716,14 @@ func simplify() -> void:
 
 # Everything others have to know about one zombie to make it themselves.
 func about(e: Enemy) -> Array:
-	return [e.tag, e.kind, e.look, e.turns, e.whose, e.health, e.max_health, e.position, e.rotation.y, gone_of(e), e.crawling, e.raised, e.ground, e.speed]
+	return [e.tag, e.kind, e.look, e.turns, e.whose, e.health, e.max_health, e.position, e.rotation.y, gone_of(e), e.crawling, e.raised, e.ground, e.speed, e.crust if e.kind == "gargoyle" else 0]
+
+func is_whole(v: Array) -> bool:
+	return fits(v, [TYPE_INT, TYPE_STRING, TYPE_INT, TYPE_INT, TYPE_INT, TYPE_INT, TYPE_INT, TYPE_VECTOR3, TYPE_FLOAT, TYPE_INT, TYPE_BOOL, TYPE_BOOL, TYPE_FLOAT, TYPE_FLOAT, TYPE_INT]) \
+		and v[1] in READY and v[4] in range(4)
 
 func raise(v: Array) -> void:
-	if not fits(v, [TYPE_INT, TYPE_STRING, TYPE_INT, TYPE_INT, TYPE_INT, TYPE_INT, TYPE_INT, TYPE_VECTOR3, TYPE_FLOAT, TYPE_INT, TYPE_BOOL, TYPE_BOOL, TYPE_FLOAT, TYPE_FLOAT]):
-		return
-	if roll.has(v[0]) or dead.has(v[0]) or v[1] not in READY or v[4] not in range(4):
+	if not is_whole(v) or roll.has(v[0]) or dead.has(v[0]):
 		return
 	var e: Enemy = arena.make_enemy(v[1])
 	e.tag = v[0]
@@ -680,10 +735,16 @@ func raise(v: Array) -> void:
 	e.max_health = maxi(v[6], 1)
 	e.health = clampi(v[5], 1, e.max_health)
 	e.raised = v[11]
+	if e.raised and e.kind == "floater":
+		e.empty = true
 	e.speed = v[13]
-	for i in range(1, 11):
+	for i in range(1, mini(e.pieces.size(), 11)):
 		if v[9] >> i & 1:
 			e.vanish(e.pieces[i])
+	if e.kind == "gargoyle" and v[14] < e.crust:
+		arena.quiet = true
+		e.chip(e.crust - maxi(v[14], 0))
+		arena.quiet = false
 	if v[10]:
 		e.crawling = true
 		e.set_hull()
@@ -704,12 +765,12 @@ func gone_of(e: Enemy) -> int:
 	return all
 
 # A new one has come out of its grave here. Whoever leads says whom it hunts.
-func born(e: Enemy, whom: int) -> void:
+func born(e: Enemy, whom: int, left: int) -> void:
 	enlist(e, net.me)
 	if whom != net.me:
 		e.turns = 1
 	e.whose = whom
-	net.tell("born", [about(e), maxi(arena.to_spawn - 1, 0)])
+	net.tell("born", [about(e), left])
 	if whom != net.me:
 		give_up(e, whom)
 
@@ -734,8 +795,69 @@ func next_prey() -> int:
 			best = id
 	return best
 
+func eyes_of(id: int) -> Vector3:
+	return mates[id].parts[-1].global_position if mates.has(id) else arena.player.camera.global_position
+
 func place_of(id: int) -> Vector3:
 	return mates[id].global_position if mates.has(id) else arena.player.position
+
+func body_of(tag: int) -> Enemy:
+	for e: Enemy in arena.get_tree().get_nodes_in_group("bodies"):
+		if e.tag == tag:
+			return e
+	return null
+
+# A necromancer has raised it here. The dead stay dead, so it's somebody new.
+func back(e: Enemy) -> void:
+	if arena.quiet:
+		return
+	var old := e.tag
+	e.tag = randi()
+	e.turns = 0
+	enlist(e, net.me)
+	net.tell("raised", [old, about(e)])
+
+func hear_raised(old: int, v: Array) -> void:
+	var e := body_of(old)
+	if not e or not e.can_rise() or not is_whole(v) or roll.has(v[0]) or dead.has(v[0]): # gone, or in too many pieces here
+		if e:
+			e.queue_free()
+		raise(v)
+		return
+	for n: Enemy in roll.values():
+		if n.kind == "necromancer" and e in n.revivals:
+			n.revivals[e].clean()
+			n.revivals.erase(e)
+			n.working_on.erase(e)
+	arena.quiet = true
+	e.rise_again()
+	arena.quiet = false
+	for i in range(1, 11):
+		if v[9] >> i & 1:
+			e.vanish(e.pieces[i])
+		elif e.pieces[i].has("gone"):
+			e.pieces[i].erase("gone")
+			e.pieces[i].left = 1.0
+			e.pieces[i].mesh.show()
+	e.tag = v[0]
+	e.crawling = v[10]
+	e.set_hull()
+	e.max_health = maxi(v[6], 1)
+	e.health = clampi(v[5], 1, e.max_health)
+	enlist(e, v[4])
+	e.turns = v[3]
+	if not mine(e):
+		give_up(e, v[4])
+
+# A body you've torn up stays down for everybody.
+func deny() -> void:
+	if not arena.get_tree().get_node_count_in_group("necromancers"):
+		return
+	for e: Enemy in arena.get_tree().get_nodes_in_group("bodies"):
+		if e.can_rise():
+			risable[e.tag] = true
+		elif risable.erase(e.tag):
+			net.tell("ruined", [e.tag])
 
 # Somebody else has hurt it, or it got some back.
 func feel(e: Enemy, much: int) -> void:
@@ -760,7 +882,7 @@ func feel(e: Enemy, much: int) -> void:
 
 func lose(e: Enemy, gone: int, crawls: bool) -> void:
 	arena.quiet = true
-	for i in range(1, 11):
+	for i in range(1, mini(e.pieces.size(), 11)):
 		if gone >> i & 1 and not e.pieces[i].has("gone"):
 			e.sever(i, e.random_direction() * 2 + Vector3.UP * 3)
 			if mine(e) and i > 1 and e.health > 0:
@@ -790,13 +912,15 @@ func bury(tag: int, gone: int, how: int, kick: Vector3) -> void:
 		e.die()
 		e.queue_free()
 	else:
-		for i in range(1, 11):
+		for i in range(1, mini(e.pieces.size(), 11)):
 			if gone >> i & 1 and not e.pieces[i].has("gone") and not e.pieces[e.pieces[i].on].has("gone"):
 				e.sever(i, kick + e.random_direction() * 2 + Vector3.UP * 3)
 		e.shattered = how & 2
 		e.kick = kick
+		if e.kind == "floater":
+			e.in_head = how & 16
 		e.die()
-		if how & 1:
+		if how & 1 and not e.burst:
 			e.blow_apart(1)
 	arena.quiet = false
 
@@ -804,7 +928,7 @@ func bury(tag: int, gone: int, how: int, kick: Vector3) -> void:
 func gone(e: Enemy) -> void:
 	if not dead.has(e.tag):
 		dead[e.tag] = true
-		fallen.append([e.tag, e])
+		fallen.append([e.tag, e, 8 if e.position.y < e.ground - Enemy.FALL else 1, e.kick])
 	roll.erase(e.tag)
 	arena.alive = roll.size()
 

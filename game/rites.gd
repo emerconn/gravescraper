@@ -100,7 +100,8 @@ func begin_cast() -> void:
 	look_again = 0
 	chant = 0
 	strike = 9.0
-	working_on = subjects()
+	if lives_here() or kind == "summoner": # whom a necromancer raises has to be the same for everybody
+		working_on = subjects()
 	for part: Node3D in [circle, beam, threads, lamp] + skulls:
 		part.show()
 	current = arena.play("beam", mouth(), 0.7)
@@ -135,6 +136,15 @@ func cast(delta: float) -> void:
 	if casting >= 0:
 		draw_threads(t)
 
+func show_as(a: int, _b: int, delta: float) -> void:
+	if not a or crawling:
+		stop_casting()
+		return
+	attack = 0
+	begin_cast()
+	casting = maxf((a - 1) / 20.0 - delta, 0)
+	cast(delta)
+
 func inspire(t: float) -> void:
 	if look_again > 0:
 		return
@@ -151,12 +161,16 @@ func reassemble(delta: float, t: float) -> void:
 		if is_instance_valid(e) and e.can_rise():
 			if e not in revivals:
 				revivals[e] = Revival.new(e)
+				if arena.coop:
+					arena.coop.net.tell("raise", [tag, e.tag, revivals[e].base, revivals[e].facing])
 			revivals[e].step(t, delta)
 		else: # blown up, or gone
 			working_on.erase(e)
 			if e in revivals:
 				revivals[e].drop()
 				revivals.erase(e)
+	if not lives_here():
+		return
 	if working_on.is_empty():
 		stop_casting()
 		attack = 1.0

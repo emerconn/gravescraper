@@ -14,6 +14,8 @@ const CRUST := 1.5 # its stone holds this many times its own health
 const EMBER := Color("ff5a1a")
 const STONE := Color("84867f")
 
+const MOODS := ["perch", "wake", "dive", "stuck", "ground", "fly"]
+
 static var ledges := {} # where it can sit, for one floor
 static var ledges_of := []
 
@@ -36,6 +38,8 @@ var grounded := false # for good
 var wings: Array[Array] = [] # left and right: [joint, inner half, second joint, outer half]
 var seams: Array[MeshInstance3D] = [] # cracks, more and more of them
 var beat := 0.0
+var watchers := {} # who else looks at it, if several play
+var seen := false # by you, when somebody else moves it
 
 func _ready() -> void:
 	size = 1.25
@@ -108,6 +112,56 @@ func _physics_process(delta: float) -> void:
 		"stuck": recover(delta)
 	flutter(delta)
 
+func shows() -> Array:
+	return [MOODS.find(mood) | posture << 3, clampi(roundi(takes * 50), 1, 255)]
+
+func show_as(a: int, b: int, delta: float) -> void:
+	var now: String = MOODS[(a & 7) % MOODS.size()]
+	posture = (a >> 3) % 3
+	takes = maxf(b / 50.0, 0.1)
+	if now != mood:
+		be(now)
+		if now == "wake":
+			glare(Color("ff2a08"), 1.7)
+		else:
+			usual_eyes()
+		if now == "stuck":
+			thud()
+	since += delta
+	to_at = position
+	look_at_it()
+	watched = seen
+	flutter(delta)
+
+# While you look at it, it may not move, whoever it's after. So they have to know.
+func look_at_it() -> void:
+	if Engine.get_process_frames() % 4:
+		return
+	var now := mood == "perch" and is_watched()
+	if now != seen:
+		seen = now
+		arena.coop.net.tell("watch", [tag, seen])
+
+func holds_still(a: int) -> bool:
+	return seen and mood == "perch" and MOODS[(a & 7) % MOODS.size()] == "perch"
+
+func calm() -> bool:
+	return mood in ["perch", "ground"] and super()
+
+func taken_over() -> void:
+	seen = false
+	watchers.clear()
+	if disturbed():
+		return
+	match mood:
+		"wake": be("perch")
+		"stuck": be("ground")
+		"ground": be("ground")
+		"dive", "fly":
+			body.rotation.x = 0
+			var perch := pick_perch()
+			fly_to(perch if perch != Vector3.INF else arena.pick_grave())
+
 # --- On its wall ---
 
 func chest() -> Vector3:
@@ -122,7 +176,7 @@ func can_dive(from := position) -> bool:
 
 func sit(delta: float) -> void:
 	velocity = Vector3.ZERO
-	watched = is_watched()
+	watched = is_watched() or not watchers.is_empty()
 	unwatched = 0.0 if watched else unwatched + delta
 	if since < 0.5: # still settling
 		crouch(0.3)
@@ -265,6 +319,11 @@ func land(missed: bool) -> void:
 	velocity = Vector3.ZERO
 	be("stuck")
 	takes = 1.3 if missed else 0.55
+	thud()
+	if missed and crust > 0:
+		chip(crust_full * 2 / 5)
+
+func thud() -> void:
 	arena.play("slam", position, 1.1, 4)
 	arena.player.shake = maxf(arena.player.shake, clampf(1.5 - position.distance_to(arena.player.position) / 12, 0, 1.2))
 	for i in 9: # a ring of dust
@@ -280,8 +339,6 @@ func land(missed: bool) -> void:
 		dust.shrinks = true
 	for i in 6:
 		arena.splat(position + random_direction() * Vector3(0.4, 0, 0.4), Vector3.UP, randf_range(1.2, 2.6), Color("0b0a09"), 0.04) # cracks
-	if missed and crust > 0:
-		chip(crust_full * 2 / 5)
 
 # Down on one knee and one fist, until it has pulled itself together.
 func recover(delta: float) -> void:
@@ -422,6 +479,8 @@ func hurt(amount: int, head := false) -> void:
 
 # Light shines out of the cracks, more and more.
 func chip(amount: int) -> void:
+	if arena.coop and not arena.quiet:
+		arena.coop.net.tell("chip", [tag, amount])
 	crust -= amount
 	flinch = 0.5
 	jolt = (jolt + Vector3(0.08, randf_range(-0.12, 0.12), 0)).limit_length(0.4)
@@ -437,6 +496,8 @@ func chip(amount: int) -> void:
 
 # All of it bursts off at once.
 func shed() -> void:
+	if crust > 0 and arena.coop and not arena.quiet:
+		arena.coop.net.tell("chip", [tag, crust])
 	crust = 0
 	provoked = true
 	speed *= 1.35

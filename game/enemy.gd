@@ -82,6 +82,7 @@ var turns := 0 # how often somebody else took it over
 var unheard := 0.0 # seconds since its owner said anything about it
 var told := 0 # the health the others know about
 var told_gone := 0 # and the lost pieces
+var torn := false # it has lost one since
 var sore := 0.0 # seconds it stays on you because you hurt it
 var flags := 0
 var track := [] # its last poses, if somebody else moves it
@@ -1027,6 +1028,37 @@ func be_moody(delta: float, dist: float) -> void:
 			pacing_left = randf_range(2, 6)
 	zest = move_toward(zest, maxf(pacing, 1.0) if dist < 5 else pacing, delta * 3)
 
+# Whether it does what it does on this machine. If not, somebody else moves it (coop.gd) and it only shows it.
+func lives_here() -> bool:
+	return is_physics_processing()
+
+# Two bytes for the others about what a pose doesn't show, and what a puppet does with them in every frame.
+func shows() -> Array:
+	return [clampi(roundi(casting * 20) + 1, 1, 255) if casting >= 0 else 0, 0]
+
+func show_as(a: int, _b: int, _delta: float) -> void:
+	casting = (a - 1) / 20.0 if a else -1.0
+
+# A puppet that stays as it is, whatever the others say.
+func holds_still(_a: int) -> bool:
+	return false
+
+# You've done something to a puppet that needs its own step, so from now on it's yours.
+func disturbed() -> bool:
+	return not parts.is_empty() or held > 0 or pinned > 0 or reeling > 0 or toppling > 0 or frozen > 0 and not flags & arena.Coop.FROZEN
+
+# Not in the middle of anything, so somebody else can go on with it.
+func calm() -> bool:
+	return not disturbed() and frozen <= 0 and getting_up <= 0 and casting < 0 and rising <= 0 and kept <= 0 and strike > wind_up + STRIKE and (kind != "boss" or charge > 2.1)
+
+# It has just become yours, and it may have been in the middle of something you know nothing about.
+func taken_over() -> void:
+	pass
+
+# Where the eyes are that it's after.
+func eyes_of_prey() -> Vector3:
+	return arena.player.camera.global_position if lives_here() else arena.coop.eyes_of(whose)
+
 # How close it gets before it strikes.
 func reach_out() -> float:
 	return MELEE_RANGE * size
@@ -1923,6 +1955,7 @@ func vanish(piece: Dictionary) -> void:
 		piece.was = piece.get("left", 1.0)
 	piece.left = 0.0
 	piece.gone = true
+	torn = true
 	piece.mesh.hide()
 	if piece.has("part"):
 		if piece.has("link"):
@@ -2401,6 +2434,8 @@ func rise_again() -> void:
 	arena.alive += 1
 	usual_eyes()
 	stand(0.3)
+	if arena.coop:
+		arena.coop.back(self)
 
 # Everyone gets a head again, so there's something to aim at: what's left of it with some of the holes filled in, or a new one
 # from scraps. Never a whole one.

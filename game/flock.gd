@@ -39,6 +39,7 @@ func _physics_process(delta: float) -> void:
 		middle = arena.player.position
 		return
 	middle = middle.lerp(arena.player.position, 1 - exp(-delta * 0.9))
+	all = all.filter(func(c: Node3D) -> bool: return c.lives_here()) # the others dive at somebody else
 	gap -= delta
 	if gap > 0 or arena.over or arena.player.leech:
 		return

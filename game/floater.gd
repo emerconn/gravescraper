@@ -112,6 +112,18 @@ func _physics_process(delta: float) -> void:
 	hang()
 	drip(delta)
 
+func shows() -> Array:
+	return [roundi(air * 255), clampi(roundi(fuse / FUSE.time * 255), 0, 255)]
+
+func show_as(a: int, b: int, delta: float) -> void:
+	air = a / 255.0
+	fuse = b / 255.0 * FUSE.time
+	stride += delta * (1.5 + fuse * 5)
+	swell()
+	if floats():
+		vent(delta)
+		drip(delta)
+
 # Higher when there's a wall below or just ahead.
 func look_around(to: Vector3) -> void:
 	think -= get_physics_process_delta_time()
@@ -295,6 +307,7 @@ func go_off(burnt := false) -> void:
 	var rain := Downpour.new()
 	rain.arena = arena
 	rain.position = at
+	rain.ours = not arena.quiet
 	arena.game.add_child(rain)
 	queue_free()
 	arena.enemy_died(self)

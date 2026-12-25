@@ -86,7 +86,7 @@ func suits(e: Node3D) -> bool:
 	return is_instance_valid(e) and not e.is_queued_for_deletion() and e.rising <= 0 and e.kind not in ["leech", "brute", "crow"] and not e.boss and e.held <= 0 and e.toss_time <= 0 and (e.health > 0 or e.parts) and absf(e.position.y - position.y) < 1.5
 
 func find() -> Node3D:
-	for group: String in ["enemies", "bodies"]:
+	for group: String in ["enemies", "bodies"] if not arena.coop or not arena.coop.net.others() else ["enemies"]: # bodies lie somewhere else for everybody
 		var near: Array = arena.near(position, SEEK, group).filter(func(e) -> bool: return e != self and suits(e))
 		if near:
 			near.sort_custom(func(a, b) -> bool: return a.position.distance_squared_to(position) < b.position.distance_squared_to(position))
@@ -101,6 +101,8 @@ func dig_up() -> Node3D:
 	arena.alive += 1
 	e.points = 20
 	e.unearth()
+	if arena.coop:
+		arena.coop.born(e, arena.coop.net.me, -1)
 	arena.dig(e.position, 1.2)
 	return e
 
@@ -167,6 +169,9 @@ func let_loose() -> void:
 	if is_instance_valid(prey):
 		for b: RigidBody3D in prey.parts:
 			b.gravity_scale = 1
+
+func calm() -> bool:
+	return hoisting < 0 and super()
 
 # At where you'll be if you just keep going, and it comes down on you.
 func throw_it() -> void:

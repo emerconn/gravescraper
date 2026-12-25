@@ -25,15 +25,18 @@ var mark: MeshInstance3D # the circle under it
 var lumps: Array[MeshInstance3D] = [] # what its new head is made from
 var head_lost := false
 
-func _init(body: Node3D) -> void:
+func _init(body: Node3D, at_base: Variant = null, turned := 0.0) -> void:
 	e = body
 	arena = e.arena
 	var at: Vector3 = e.parts[0].position
 	var under: Dictionary = arena.ray(at, at + Vector3.DOWN * 4, Arena.WORLD)
 	base = under.position if under else at + Vector3.DOWN * 0.3
-	whirl = arena.play("spiral", base + Vector3.UP, 0.82)
 	var to: Vector3 = arena.player.position - base
 	facing = atan2(-to.x, -to.z)
+	if at_base != null: # it lies somewhere else for everybody, but gets up in one place
+		base = at_base
+		facing = turned
+	whirl = arena.play("spiral", base + Vector3.UP, 0.82)
 	for joint in e.joints:
 		joint.queue_free()
 	e.joints.clear()

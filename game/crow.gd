@@ -19,6 +19,9 @@ const NECK := Vector3(0, 0.1, -0.3)
 const EYE := Vector3(0.1, 0.035, 0.03) # from the middle of its head
 const FEATHERS := ["1c1c24", "5f5a52"]
 
+const MOODS := ["circle", "hover", "dive", "claw", "climb", "tumble", "down"]
+const BEATS := {circle = 10.5, hover = 19.0, dive = 6.0, claw = 34.0, climb = 17.0, tumble = 24.0, down = 27.0} # of its wings
+
 static var models := {} # built once
 
 var mood := "circle" # hover, dive, claw, climb, tumble, down
@@ -36,6 +39,8 @@ var bank := 0.0
 var placed := {} # part: where it is now
 var ablaze := false # by a KABOOM
 var screech := randf_range(0.5, 5)
+var was := Vector3.ZERO # when somebody else moves it: where, and what it did
+var shown := ""
 
 # How many come at once. Floor 7 had 14 of them, which was too many (the user).
 static func many(floor_number: int) -> int:
@@ -86,7 +91,7 @@ func _physics_process(delta: float) -> void:
 	since += delta
 	rest -= delta
 	slow -= delta
-	stride += delta * {circle = 10.5, hover = 19.0, dive = 6.0, claw = 34.0, climb = 17.0, tumble = 24.0, down = 27.0}[mood] * (0.6 if slow > 0 else 1.0)
+	stride += delta * BEATS[mood] * (0.6 if slow > 0 else 1.0)
 	think -= delta
 	if think <= 0:
 		think = 0.25
@@ -114,6 +119,29 @@ func _physics_process(delta: float) -> void:
 			if is_queued_for_deletion():
 				return
 	pose(delta)
+
+func shows() -> Array:
+	return [MOODS.find(mood), 0]
+
+func show_as(a: int, _b: int, delta: float) -> void:
+	if MOODS[a % MOODS.size()] != mood:
+		turn_to(MOODS[a % MOODS.size()])
+	shown = mood
+	since += delta
+	stride += delta * BEATS[mood]
+	velocity = velocity.lerp(((position - was) / delta).limit_length(20), 0.3)
+	was = position
+	pose(delta)
+
+func disturbed() -> bool:
+	return held > 0 or mood == "tumble" and shown != "tumble"
+
+func calm() -> bool:
+	return held <= 0 and mood in ["circle", "climb"]
+
+func taken_over() -> void:
+	if not disturbed() and mood != "circle":
+		leave()
 
 # Nothing between a bird here and your eyes.
 func clear(from: Vector3) -> bool:
@@ -257,7 +285,7 @@ func pose(delta: float) -> void:
 	if heading.length() > 0.5:
 		flat_way = heading.normalized()
 	bank = lerpf(bank, clampf(before.signed_angle_to(flat_way, Vector3.UP) / delta * 0.55, -1.1, 1.1), 0.12)
-	var facing_you: Vector3 = arena.player.camera.global_position - body.global_position
+	var facing_you := eyes_of_prey() - body.global_position
 	var fold := 0.0
 	var work := 1.0
 	var legs := 1.35 # tucked in behind it

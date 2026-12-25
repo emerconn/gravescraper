@@ -16,6 +16,7 @@ var arena: Node3D
 var time := 0.0
 var top := Vector3.ZERO
 var landed := false
+var ours := true # you did it: it hurts zombies only on your machine, or it would once for each player
 var bite := 0.6
 var pool: MeshInstance3D
 
@@ -71,7 +72,7 @@ func _physics_process(delta: float) -> void:
 		bite = 0.5
 		if under(arena.player.position, 0.8):
 			arena.player.hurt(HURTS.bite, position)
-		for e in arena.near(position, WIDE):
+		for e in arena.near(position, WIDE) if ours else []:
 			if e.rising <= 0 and under(e.position, 0.8):
 				e.hurt(int(HURTS.bites * e.toughness(arena.wave)))
 	if time > LASTS:
@@ -99,7 +100,8 @@ func land() -> void:
 		var hit: Dictionary = arena.ray(position + Vector3(off.x, 1.5, off.y), position + Vector3(off.x, -0.5, off.y), Arena.WORLD)
 		if hit:
 			arena.splat(hit.position, hit.normal, randf_range(0.3, 0.9), Color("5d8a1a"))
-	arena.blast(position + Vector3.UP, WIDE + 0.5, int(HURTS.them * arena.Enemy.toughness(arena.wave)), false)
+	if ours:
+		arena.blast(position + Vector3.UP, WIDE + 0.5, int(HURTS.them * arena.Enemy.toughness(arena.wave)), false)
 	if under(arena.player.position):
 		arena.player.hurt(HURTS.you, top)
 

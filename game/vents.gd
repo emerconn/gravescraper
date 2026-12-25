@@ -237,7 +237,7 @@ func scorch(at: Vector3, me: Vector3) -> void:
 	if in_fire(at, me):
 		arena.player.hurt(BITE, global_position + at)
 	for e in arena.near(global_position + at, 1.6):
-		if e.rising <= 0 and in_fire(at, e.position - global_position):
+		if e.rising <= 0 and in_fire(at, e.position - global_position) and (not arena.coop or arena.coop.mine(e)): # everybody has their own fires
 			e.hurt(int(30 * e.toughness(arena.wave)))
 	for e in arena.near(global_position + at, 1.6, "bodies"):
 		for b: RigidBody3D in e.parts:

@@ -1469,7 +1469,7 @@ func spawn_enemy(kind := "") -> void:
 		e.start_legless()
 	alive += 1
 	if coop:
-		coop.born(e, prey)
+		coop.born(e, prey, maxi(to_spawn - 1, 0))
 
 # More of them than the floor would have had.
 func wake(many: int) -> void:
@@ -1707,6 +1707,8 @@ func play(sound: String, at = null, pitch := 1.0, louder := 0.0) -> Node:
 	elif sound == "dig":
 		louder -= 7 * danger.level
 	heard[sound] = now
+	if coop and at != null and not quiet and sound in Coop.SPOKEN:
+		coop.net.tell("heard", [sound, at, pitch, louder])
 	var out: Node = AudioStreamPlayer.new() if at == null else AudioStreamPlayer3D.new()
 	out.stream = Sfx.pick(sound)
 	out.pitch_scale = pitch * randf_range(0.95, 1.05)

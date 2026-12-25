@@ -106,6 +106,7 @@ func note(at: String) -> void:
 	var tags: Array = c.roll.keys()
 	tags.sort()
 	f.store_string(var_to_str({wave = a.wave, tower = a.tower_seed, tags = tags, health = tags.map(func(t: int) -> int: return c.roll[t].health), whose = tags.map(func(t: int) -> int: return c.roll[t].whose),
+		kinds = tags.map(func(t: int) -> String: return c.roll[t].kind), gone = tags.map(func(t: int) -> int: return c.gone_of(c.roll[t])), places = tags.map(func(t: int) -> Vector3: return chest_of(c.roll[t])),
 		picked = a.Floors.picked, next = a.next != null, mates = c.mates.size(), left = a.to_spawn, over = a.over}))
 	f.close()
 
@@ -152,16 +153,26 @@ func same(at: String, but := -1) -> void:
 		for k in 3:
 			var mine: Dictionary = await noted(who, "%s %d" % [at, k])
 			var theirs: Dictionary = await noted(i, "%s %d" % [at, k])
-			var off := mine.keys().filter(func(key: String) -> bool: return key != "mates" and mine[key] != theirs.get(key))
+			var off := mine.keys().filter(func(key: String) -> bool: return key not in ["mates", "places"] and mine[key] != theirs.get(key))
+			if not off and range(mine.places.size()).any(func(n: int) -> bool: return mine.places[n].distance_to(theirs.places[n]) > (1.2 if mine.kinds[n] != "crow" else 4.0)): # they walk on, and one of us sees it a little later
+				off = ["places"]
 			if k == 0 or off.size() < best[0].size():
 				best = [off, mine, theirs]
 		check(best[0].is_empty(), "%s: sees the same as %s, %d zombies%s" % [at, ["ONE", "TWO", "THREE", "FOUR"][i], best[1].tags.size(), "".join(best[0].map(func(key: String) -> String: return "\n     %s: %s and %s" % [key, best[1][key], best[2].get(key)]))])
 	await wait(0.3)
 	a.coop.think = 0.5
 
+# Each comes in when the one before is there.
+func in_order(order: Array) -> void:
+	var at := order.find(who)
+	if at > 0:
+		check(await until(func() -> bool: return FileAccess.file_exists(notes + "/%d.in" % order[at - 1]), 40), "the one before is there")
+
 func enter_room(bare := true) -> void:
 	a = await new_game(bare)
 	current_scene = a
+	await until(func() -> bool: return a.coop.net.is_in(), 20)
+	FileAccess.open(notes + "/%d.in" % who, FileAccess.WRITE).close()
 	check(await until(func() -> bool: return a.coop.mates.size() >= 1 and a.wave > 0 and not a.coop.waiting, 25), "is in the room, sees others, and the game has begun")
 
 func climb() -> void:
@@ -215,10 +226,7 @@ func havoc(secs: float) -> void:
 			8: p.position = Vector3(randf_range(6, 30), p.position.y, randf_range(6, 26))
 
 func fight() -> void:
-	if who == 0:
-		await wait(2.5) # so that TWO was here first, and leads
-	else:
-		await wait(who * 0.5)
+	await in_order([1, 2, 0]) # TWO is here first, and leads
 	await enter_room()
 	a.to_spawn = 40 if a.coop.leads() else a.to_spawn
 	if a.coop.leads():
@@ -257,6 +265,163 @@ func fight() -> void:
 		await wait(0.05)
 	check(a.next != null, "and the floor still ends")
 	await same("cleared", 1)
+
+func chest_of(e) -> Vector3:
+	return e.pieces[0].node.global_position if e.pieces.size() > 10 else e.position
+
+func put(kind: String, at: Vector3, whom: int) -> Node3D:
+	var e = a.make_enemy(kind)
+	e.position = at
+	a.game.add_child(e)
+	e.rising = 0.0
+	e.position = at
+	a.coop.born(e, whom, a.to_spawn)
+	return e
+
+# The ones that are more than a pose.
+func kinds() -> void:
+	await in_order([0, 1])
+	await enter_room()
+	a.timer = INF
+	a.to_spawn = 0 if not a.coop.leads() else 5 # so the floor doesn't end
+	var p = a.player
+	p.god = true
+	p.position = Vector3(10 + who * 14, 0, 16)
+	await all_at("begin")
+	if who == 0:
+		for k in 6:
+			put("walker", Vector3(8 + k * 3, 0, 8), k % 2)
+		put("brute", Vector3(12, 0, 6), 1)
+		put("boss", Vector3(20, 0, 6), 0)
+	await wait(2)
+	check(a.coop.roll.size() == 8, "everybody has them (%d)" % a.coop.roll.size())
+	await same("big ones")
+	if who == 0:
+		put("summoner", Vector3(14, 0, 24), 1)
+	check(await until(func() -> bool: return a.coop.roll.values().any(func(e) -> bool: return e.kind == "summoner" and e.casting > 1), 12), "the summoner's ritual shows")
+	await wait(1)
+	check(a.coop.roll.values().filter(func(e) -> bool: return e.frenzy > 0).size() >= 7, "and drives all of them mad (%d)" % a.coop.roll.values().filter(func(e) -> bool: return e.frenzy > 0).size())
+	await all_at("mad")
+	for e in a.coop.roll.values():
+		if e.kind == "summoner" and who == 1:
+			e.hurt(1)
+	await until(func() -> bool: return not a.coop.roll.values().any(func(e) -> bool: return e.casting >= 0), 4)
+	check(a.coop.roll.values().all(func(e) -> bool: return e.frenzy == 0), "until it's hit")
+	await all_at("calm")
+	if who == 0:
+		for e in a.coop.roll.values():
+			e.hurt(99999 if e.kind != "walker" else e.health) # in one piece, for the necromancer
+	check(await until(func() -> bool: return a.coop.roll.is_empty(), 6), "they die for everybody (%d left)" % a.coop.roll.size())
+	await wait(2.5)
+	if who == 0:
+		put("necromancer", Vector3(16, 0, 12), 1)
+	var most := [0] # a function keeps its own copy of a number
+	await until(func() -> bool:
+		most[0] = maxi(most[0], a.coop.roll.values().map(func(e) -> int: return e.revivals.size() if e.kind == "necromancer" else 0).max() if a.coop.roll else 0)
+		return a.coop.roll.size() > 1, 16)
+	check(most[0] > 0, "bodies come together for everybody (%d at once)" % most[0])
+	check(a.coop.roll.size() > 1, "and get up (%d)" % (a.coop.roll.size() - 1))
+	await wait(1.5)
+	for e in a.coop.roll.values():
+		if e.whose != who and e.kind == "walker": # a leg off, and nothing else
+			e.sever(2, Vector3.UP)
+			e.lose(2)
+	await same("the raised")
+	for e in a.coop.roll.values():
+		if e.whose == who:
+			e.hurt(99999)
+	await wait(0.6)
+	check(await until(func() -> bool: return a.coop.roll.is_empty(), 6), "and can be killed again (%d left)" % a.coop.roll.size())
+	await all_at("killed")
+	if who == 0:
+		put("floater", Vector3(12, 0, 14), 1)
+		put("floater", Vector3(22, 0, 14), 0)
+	await wait(4.5)
+	check(a.coop.roll.values().filter(func(e) -> bool: return e.air > 0.9 and e.position.y > 1).size() == 2, "the bloated fill up and float")
+	check(a.coop.roll.values().all(func(e) -> bool: return e.pieces[0].mesh.scale.x > 0.9), "and look it")
+	await same("bloated")
+	for e in a.coop.roll.values():
+		if e.whose != who: # each bursts the other's
+			e.hurt(9999)
+	check(await until(func() -> bool: return a.coop.roll.is_empty() and get_nodes_in_group("enemies").is_empty(), 5), "burst for everybody")
+	await wait(1)
+	await havoc(0.5)
+	await same("the end")
+
+func of_kind(kind: String) -> Array:
+	return a.coop.roll.values().filter(func(e) -> bool: return e.kind == kind)
+
+# Crows, gargoyles and the boss that throws zombies.
+func wings() -> void:
+	await in_order([0, 1])
+	await enter_room(false)
+	a.timer = INF
+	a.to_spawn = 5
+	var p = a.player
+	p.god = true
+	await all_at("begin")
+	if who == 0:
+		for k in 4:
+			put("crow", Vector3(8 + k * 3, 0, 8), k % 2)
+	await wait(5)
+	check(of_kind("crow").size() == 4 and of_kind("crow").all(func(c) -> bool: return not c.placed.is_empty()) and of_kind("crow").filter(func(c) -> bool: return c.position.y > 2).size() > 2, "crows circle over both %s" % [of_kind("crow").map(func(c) -> Array: return [c.mood, c.position.round(), c.placed.size()])])
+	await same("crows")
+	for c in of_kind("crow"):
+		if c.whose != who:
+			c.hurt(50)
+	check(await until(func() -> bool: return of_kind("crow").is_empty() and not get_node_count_in_group("crows"), 4), "each shoots the other's")
+	await all_at("no crows")
+	if who == 0:
+		put("gargoyle", Vector3(12, 0, 8), 1)
+	check(await until(func() -> bool: return of_kind("gargoyle").size() == 1, 5), "a gargoyle comes")
+	var g = of_kind("gargoyle")[0]
+	check(await until(func() -> bool: return g.mood == "perch" and g.since > 0.6, 14), "and sits on a wall (%s)" % g.mood)
+	await all_at("it sits")
+	# The one it's after looks away, the other stares at it.
+	var most := [0.0]
+	var from: Vector3 = g.position
+	for i in 60 * 5:
+		await physics_frame
+		if who == 0:
+			p.position = Vector3(g.position.x, 9, g.position.z) + Vector3(6, 0, 6)
+			p.velocity = Vector3.ZERO
+			aim(p, g.chest())
+			if i > 60:
+				most[0] = maxf(most[0], g.position.distance_to(from))
+			else:
+				from = g.position
+		else:
+			aim(p, p.camera.global_position * 2 - g.chest())
+	check(who == 1 or most[0] < 0.05 and g.mood == "perch", "it doesn't move while anybody looks (%.2f m, %s)" % [most[0], g.mood])
+	await all_at("stared")
+	p.rotation.y += PI
+	check(await until(func() -> bool: return g.mood in ["wake", "dive", "stuck", "ground"], 14), "and goes on when nobody does (%s)" % g.mood)
+	await wait(1.5)
+	if g and is_instance_valid(g):
+		g.hurt(g.crust_full * 2 / 3 if g.crust > 0 else 1)
+	await wait(1)
+	check(not is_instance_valid(g) or g.crust <= 0, "both crack its stone")
+	await same("the gargoyle")
+	for e in a.coop.roll.values():
+		if e.whose == who:
+			e.hurt(99999)
+	await until(func() -> bool: return a.coop.roll.is_empty(), 5)
+	await all_at("the thrower")
+	if who == 0:
+		put("hurler", Vector3(12, 0, 24), 1)
+		for k in 4:
+			put("walker", Vector3(14 + k * 2, 0, 24), k % 2)
+	await wait(1)
+	for h in of_kind("hurler"):
+		h.charge = 0.0
+	await wait(7)
+	check(of_kind("hurler").size() == 1, "it's there")
+	await same("thrown about")
+	if who == 1: # it's gone with whoever it was after
+		a.coop.net.socket.close()
+		await wait(0.2)
+	await wait(6)
+	await same("and somebody else has it")
 
 func join() -> void:
 	if who == 0:
