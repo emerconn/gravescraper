@@ -88,6 +88,7 @@ var charge := CHARGE_EVERY
 var slow := 0.0 # seconds left of each of these
 var pinned := 0.0
 var frozen := 0.0
+var reddens: Tween # for a moment, when it's hit
 var sliding := Vector3.ZERO # across the floor, as a block of ice
 var snapped := 0 # the last time the cold cost it a limb
 var held := 0.0
@@ -1201,10 +1202,13 @@ func hurt(amount: int, head := false) -> void:
 			if dying > 0 and pieces[1].has("gone"): # the rest hasn't noticed yet
 				death = "headless"
 				dying = DEATHS.headless
+			if arena.has("sendoff"):
+				arena.player.send_off(self)
 		blow_up.call_deferred() # once every pellet has landed
 	elif cold <= 0: # what's cold stays blue
 		skin.emission_energy_multiplier = 0.5
-		create_tween().tween_property(skin, "emission_energy_multiplier", 0.0, 0.15)
+		reddens = create_tween()
+		reddens.tween_property(skin, "emission_energy_multiplier", 0.0, 0.15)
 
 func die() -> void:
 	health = 0
@@ -2487,6 +2491,8 @@ func chill(amount: float, hit: int, power: int) -> void:
 		return
 	shatter = power
 	slow = 1.0
+	if reddens:
+		reddens.kill()
 	skin.emission = Color("2f9ae0")
 	skin.emission_energy_multiplier = minf(cold, 1) * 0.5 # any more and it loses its face
 	if cold >= 1 and rising <= 0 and not parts:

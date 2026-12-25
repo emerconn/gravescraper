@@ -1276,14 +1276,18 @@ func took_head(e) -> void:
 		for other in arena.near(e.position, 5):
 			if other != e:
 				other.chill(0.6, 0, 120)
-	if "sendoff" in perks and not e.parts and e.rising <= 0:
-		var way: Vector3 = ((e.position - position) * Vector3(1, 0, 1)).normalized()
-		var next: Node3D = nearest(e.position, 10, [e])
-		if next and way.dot((next.position - e.position).normalized()) > 0: # it isn't quite chance where it goes
-			way = ((next.position - e.position) * Vector3(1, 0, 1)).normalized()
-		e.ram = int(90 * sqrt(e.toughness(arena.wave)))
-		e.met = [e]
-		e.kick = way * 19 + Vector3.UP * 3.5
+	e.sliced = e.sliced or "sendoff" in perks # or there'd be nothing left to send
+
+# The rest of it goes at whoever is behind it, and takes them along.
+func send_off(e) -> void:
+	if e.rising > 0:
+		return
+	var way: Vector3 = ((e.position - position) * Vector3(1, 0, 1)).normalized()
+	var next: Node3D = nearest(e.position + way * 4, 7, [e]) # not one that's in front of it
+	if next:
+		e.throw_to([next.position + Vector3.UP * (0.5 if next.crawling else 1.1)], int(180 * sqrt(e.toughness(arena.wave))), false)
+	else:
+		e.launch(way, 12)
 
 # Something for the living, out of the pockets of the dead.
 func rob() -> void:
