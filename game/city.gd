@@ -456,12 +456,12 @@ func lightning() -> void:
 	get_tree().create_timer(randf_range(0.4, 1.8), false).timeout.connect(func() -> void: arena.play("thunder", null, randf_range(0.85, 1.1)))
 
 func gust() -> Vector3:
-	return kaboom.way * -34 * kaboom.murk
+	return kaboom.way * (-34 * kaboom.murk + 13 * kaboom.returns())
 
 func apply() -> void:
 	var fire: float = kaboom.fire
 	var glare: float = kaboom.glare
-	env.fog_density = now.fog + kaboom.murk * 0.07
+	env.fog_density = now.fog + kaboom.murk * 0.035
 	env.fog_light_color = now.haze.lerp(Color("8a3a18"), fire * 0.55 + kaboom.murk * 0.3)
 	env.background_color = now.haze
 	env.ambient_light_color = now.light.lerp(Color("ff8a4a"), fire * 0.55).lerp(Color("ffd9a8"), glare)
@@ -472,7 +472,7 @@ func apply() -> void:
 	var burning: bool = kaboom.since < MOON_BACK
 	moon.basis = Basis.looking_at(-kaboom.shines()) if burning else moon_home
 	if burning:
-		moon.light_energy = fire * 1.5 * (1 - smoothstep(MOON_BACK - 6, MOON_BACK, kaboom.since)) + glare * 7 \
+		moon.light_energy = fire * (1.5 + 3 * kaboom.nears()) * (1 - smoothstep(MOON_BACK - 6, MOON_BACK, kaboom.since)) + glare * 7 \
 			+ arena.MOONLIGHT * (1 - smoothstep(0, kaboom.SWELL, kaboom.since)) # or it gets darker first
 		moon.light_color = Color("ff7a30").lerp(Color("ffd29a"), glare)
 	else:
@@ -501,7 +501,7 @@ func apply() -> void:
 	towers.material_override.set_shader_parameter("flash", flash)
 	var falling := maxf(now.rain, now.snow * 0.8)
 	var hot := 0.35 if want == WEATHER.ember else 0.0
-	var ash := smoothstep(kaboom.ARRIVES, kaboom.ARRIVES + 2, kaboom.since) * fire * 0.3
+	var ash := smoothstep(kaboom.ARRIVES, kaboom.ARRIVES + 2, kaboom.since) * fire * lerpf(0.3, 1, smoothstep(22, 13, kaboom.since))
 	drops.visible = falling > 0.02 or hot > 0 or ash > 0.01 or not arena.loaded # behind the menu, or the first drop takes 50 ms
 	var d: ShaderMaterial = drops.material_override
 	d.set_shader_parameter("amount", maxf(falling, hot))

@@ -1575,6 +1575,7 @@ func listen(delta: float) -> void:
 	ambience.volume_db = Sfx.LEVELS.wind + city.now.wind * 5
 	if city.kaboom.since < City.Kaboom.LEAVES:
 		ambience.volume_db += 8 * (1 - smoothstep(0, 1.65, absf(city.kaboom.due(player.position))))
+	ambience.volume_db += 7 * city.kaboom.returns()
 	far_time -= delta
 	if far_time <= 0:
 		far_time = randf_range(12, 35)

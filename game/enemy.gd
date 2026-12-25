@@ -1364,7 +1364,7 @@ func swept(way: Vector3) -> void:
 	fire.kindle(self, 9.0 if not boss else 5.0)
 	fire.flame(middle(), 0.3 * size, 14)
 	skin.emission = Color("ff4a08")
-	skin.emission_energy_multiplier = 0.7
+	skin.emission_energy_multiplier = 0.25 # hardly, so it's a black shape before the fire
 	var chars := create_tween()
 	chars.tween_property(skin, "albedo_color", Arena.CHAR.lerp(Color.WHITE, 0.3 if boss else 0.0), 0.45)
 	if not boss:

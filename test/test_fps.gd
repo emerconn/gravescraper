@@ -2414,6 +2414,17 @@ func thrown_down() -> void:
 			var cell: Vector2i = a.cell_of(p.position)
 			if a.map[cell] in "#c " or absf(p.position.y - from.y) > 0.15 or p.position.distance_to(from) > 3.2 or p.fall.far > 0.5 and p.position.distance_to(from) < p.fall.far - 0.6:
 				bad.append([n, from, p.position, p.fall.how])
+	a.go_to_floor(3)
+	a.timer = INF
+	a.alive = 1
+	await frames(3)
+	var crates := func() -> int: return a.map.values().count("c")
+	var stood: int = crates.call()
+	k.since = 999.0
+	k.begin()
+	k.since = k.ARRIVES - 0.05
+	await frames(120)
+	check(stood > 0 and crates.call() == maxi(stood - k.BREAKS, 0), "it breaks crates (%d, then %d)" % [stood, crates.call()])
 	check(bad.is_empty(), "it never throws you into or over anything %s" % [bad])
 	check(through == 0 and flew > 900, "rubble flies past walls, not through them (%d of %d)" % [through, flew])
 	check(hidden[1] > hidden[0] * 5, "there's nearly always a wall to run to (%d of %d times)" % [hidden[1], hidden[0] + hidden[1]])

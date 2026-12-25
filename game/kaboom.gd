@@ -21,6 +21,8 @@ const FAR := 640.0 # metres to where it went off
 const NEAR_IT := 110.0 # the wave starts this far from there
 const LIGHT := 0.24 # how high the light stands: what it throws a shadow on is out of the wind
 const GUSTS := {sucks = 0.55, after = 0.9, every = 0.09} # seconds before it gets to you that dust flies towards it, after it that rubble flies past, and how often
+const BREAKS := 8 # crates on your roof, at most
+const RETURNS := 8.6 # seconds after it got to you, the wind blows back into the empty space, once
 const TORCHES := 20 # how many can burn at once
 const SCARRED := 0.12 # share of the furthest towers that each one leaves burnt out
 const NOISE := """
@@ -71,7 +73,7 @@ void fragment() {
 	float close = smoothstep(26.0, 2.0, far);
 	vec3 seen = texture(screen, SCREEN_UV + (ripple * (0.07 + 0.09 * close) + vec2(0.0, 0.018)) * much).rgb;
 	float rim = smoothstep(1.6 + far * 0.03, 0.0, behind) * step(0.0, behind);
-	float mist = clamp(rim * (0.75 + ripple.x) + glances * glances * 0.55 + smoothstep(0.1, 0.5, ripple.y + 0.25 * close) * 0.3, 0.0, 0.92) * much;
+	float mist = clamp(rim * (0.75 + ripple.x) + glances * glances * 0.55 + smoothstep(0.1, 0.5, ripple.y + 0.25 * close) * 0.16, 0.0, 0.92) * much;
 	ALBEDO = mix(seen * (1.0 + 0.3 * much), vec3(1.0, 0.88, 0.76), mist);
 	ALPHA = smoothstep(0.0, 0.15, much);
 }
@@ -166,31 +168,44 @@ vec4 ring(vec3 from, vec3 d, float far) {
 	vec3 paint = heat > 0.0 ? hot : vec3(0.05, 0.022, 0.018);
 	return vec4(mix(paint, haze + blaze(d), 1.0 - exp(-t * thick * 0.2)), heat > 0.0 ? 1.0 : smoke * 0.75);
 }
-// The wave: a round wall of dust with the fire behind it, a few layers deep. Alpha is how much you see through it.
+// The wave: a round wall of dust with the fire behind it, a few layers deep. Over your roof it's six layers of flames, with
+// soot between them and gaps to see the next one through. Alpha is how much you see through all of it.
 vec4 wall(vec3 from, vec3 d, float far) {
 	vec3 seen = vec3(0.0);
 	float left = 1.0; // of what's behind it
-	float near = 1.0 - smoothstep(50.0, 130.0, abs(front - distance(middle, zero))); // on your roof it's a wall of flames
-	for (int i = 0; i < 3; i++) {
+	float near = 1.0 - smoothstep(22.0, 60.0, abs(front - distance(middle, zero)));
+	int layers = near > 0.0 ? 6 : 3;
+	for (int i = 0; i < layers; i++) {
+		if (left < 0.04) { break; }
 		float k = float(i);
-		float t = crosses(from.xz - zero, d.xz, front - k * mix(10.0, 2.2, near));
-		if (t > 0.0 && t < min(far, 900.0) && left > 0.03) {
-			vec3 p = from + d * t;
-			float grain = exp2(clamp(floor(log2(t / 26.0)), -2.0, 2.0)) * 1.6; // finer when it's close
-			vec2 q = (floor(vec2(atan(p.x - zero.x, p.z - zero.y) * 640.0, p.y - street) / grain + k * 0.5) + 0.5) * grain;
-			float boil = noise(q * vec2(0.03, 0.036) + vec2(k * 7.0, -clock * 1.7)) * 0.5 + noise(q * 0.1 + vec2(k * 3.0, -clock * 2.9)) * 0.3 + noise(q * 0.33 + vec2(k, -clock * 5.0)) * 0.2;
-			float body = 0.72 + 0.42 * noise(vec2(q.x * 0.016 + k * 5.0, clock * 0.6)) - q.y / high + (boil - 0.5) * 0.9;
-			if (body > 0.0) {
-				vec3 paint = mix(vec3(0.03, 0.016, 0.012), vec3(0.36, 0.17, 0.09), floor(smoothstep(0.2, 0.8, boil) * 7.0) / 6.0) * (0.45 + 0.75 * q.y / high);
-				paint += vec3(1.5, 0.46, 0.08) * smoothstep(0.16, 0.0, body); // the light comes from behind
-				paint += vec3(1.7, 0.5, 0.09) * smoothstep(0.66, 0.76, boil);
-				float flame = near * (1.25 - (q.y - roof + street) / 11.0 + (boil - 0.5) * 3.2); // hottest at your feet
-				paint = mix(paint, flame > 1.5 ? vec3(2.5, 1.35, 0.35) : flame > 1.1 ? vec3(2.2, 0.72, 0.09) : flame > 0.75 ? vec3(1.6, 0.36, 0.04) : vec3(0.75, 0.1, 0.02), step(0.45, flame));
-				paint = mix(paint, haze + blaze(d), 1.0 - exp(-t * thick * 0.7));
-				float a = mix(0.6, 0.88, smoothstep(8.0, 45.0, t)) * smoothstep(0.0, 5.0, t); // someone in it is a black shape
-				seen += paint * a * left;
-				left *= 1.0 - a;
-			}
+		float t = crosses(from.xz - zero, d.xz, front - near * 1.2 - k * mix(10.0, 2.5, near));
+		if (t < 0.0 || t > min(far, 900.0)) { continue; }
+		vec3 p = from + d * t;
+		float grain = exp2(clamp(floor(log2(t / 26.0)), -3.0, 2.0)) * 1.6; // finer when it's close
+		vec2 q = (floor(vec2(atan(p.x - zero.x, p.z - zero.y) * 640.0, p.y - street) / grain + k * 0.5) + 0.5) * grain;
+		float boil = noise(q * vec2(0.03, 0.036) + vec2(k * 7.0, -clock * 1.7)) * 0.5 + noise(q * 0.1 + vec2(k * 3.0, -clock * 2.9)) * 0.3 + noise(q * 0.33 + vec2(k, -clock * 5.0)) * 0.2;
+		float body = 0.72 + 0.42 * noise(vec2(q.x * 0.016 + k * 5.0, clock * 0.6)) - q.y / high + (boil - 0.5) * 0.9;
+		vec3 paint = mix(vec3(0.03, 0.016, 0.012), vec3(0.36, 0.17, 0.09), floor(smoothstep(0.2, 0.8, boil) * 7.0) / 6.0) * (0.45 + 0.75 * q.y / high);
+		paint += vec3(1.5, 0.46, 0.08) * smoothstep(0.16, 0.0, body); // the light comes from behind
+		paint += vec3(1.7, 0.5, 0.09) * smoothstep(0.66, 0.76, boil);
+		float a = mix(0.6, 0.88, smoothstep(8.0, 45.0, t));
+		if (near > 0.0) {
+			float up = q.y - roof + street; // over your floor
+			float tongue = noise(vec2(q.x * 0.34 + k * 11.0, q.y * 0.12 - clock * 7.0)); // taller than wide, and fast
+			float lick = noise(vec2(q.x * 1.1 + k * 5.0, q.y * 0.4 - clock * 11.0));
+			float heat = tongue * 0.85 + lick * 0.35 + boil * 0.75 - 0.79 - max(up, 0.0) / 60.0 - (i == 0 ? 0.14 : 0.0);
+			float soot = noise(q * vec2(0.16, 0.13) + vec2(k * 5.0 + 3.0, -clock * 2.6)) - 0.52 + clamp(up, 0.0, 30.0) * 0.006;
+			vec3 hot = heat > 0.42 ? vec3(3.0, 2.0, 0.8) : heat > 0.27 ? vec3(2.4, 0.95, 0.14) : heat > 0.13 ? vec3(1.75, 0.4, 0.04) : vec3(0.8, 0.11, 0.02);
+			bool black = soot > heat;
+			paint = mix(paint, black ? vec3(0.07, 0.03, 0.02) * (0.5 + boil) : hot, near);
+			body = mix(body, max(heat, soot - 0.05), near);
+			a = mix(a, black ? 0.62 : 0.9, near);
+		}
+		if (body > 0.0) {
+			paint = mix(paint, haze + blaze(d), 1.0 - exp(-t * thick * 0.7));
+			a *= smoothstep(0.0, 4.0, t) * (i < 3 ? 1.0 : near); // someone in it is a black shape
+			seen += paint * a * left;
+			left *= 1.0 - a;
 		}
 	}
 	return vec4(seen, left);
@@ -231,6 +246,7 @@ var starts := FAR # how far from there your roof begins and ends
 var ends := FAR
 var over_you := false
 var met := INF # when it got to you
+var fragile := [] # crates that it will break
 var roar: AudioStreamPlayer3D
 var next_crackle := 0.0
 var burning := [] # everyone and everything that does: [what, seconds left, for how long]
@@ -267,6 +283,9 @@ func begin() -> void:
 	count += 1
 	over_you = false
 	met = INF
+	fragile = arena.map.keys().filter(func(c: Vector2i) -> bool: return arena.map[c] == "c")
+	fragile.shuffle()
+	fragile = fragile.slice(0, BREAKS)
 	for e in arena.get_tree().get_nodes_in_group("enemies"): # they stop and look at the light, and then go on
 		e.pacing = 0.0
 		e.pacing_left = randf_range(0.9, 1.5)
@@ -335,8 +354,11 @@ func step(delta: float) -> void:
 		front = NEAR_IT if u < 0 else lerpf(NEAR_IT, starts, u * (1.75 - 0.75 * u)) if u < 1 else lerpf(starts, ends, over) if over < 1 else ends + (over - 1) * CROSSES * FASTEST
 		if since > LEAVES:
 			front = 9999.0
-	if past > -GUSTS.sucks and past < GUSTS.after and int(before / GUSTS.every) != int(since / GUSTS.every):
-		gale(past < 0)
+	if (past > -GUSTS.sucks and past < GUSTS.after or returns() > 0.3) and int(before / GUSTS.every) != int(since / GUSTS.every):
+		if past < GUSTS.after:
+			gale(past < 0, 0.7 if past < 0 else 1.0)
+		else:
+			gale(true, 0.3)
 	if before < ARRIVES and since >= ARRIVES:
 		scars = minf(scars + SCARRED, 0.8)
 		arena.play("rumble", null, 1.0, 1) # through the building, which is faster than the air
@@ -346,6 +368,15 @@ func step(delta: float) -> void:
 func shines() -> Vector3:
 	var u := 1 - smoothstep(0, 2.6, since)
 	return (way + Vector3.UP * lerpf(LIGHT, 0.05, u * u)).rotated(Vector3.UP, u * 0.45)
+
+# How hard the wind blows back, 0-1.
+func returns() -> float:
+	return exp(-pow((since - met - RETURNS) / 0.7, 2)) if since > met else 0.0
+
+# Its light grows as it comes, 0-1, and is gone soon after it has passed.
+func nears() -> float:
+	var soon := due(arena.player.position)
+	return smoothstep(2.2, 0.0, soon) * smoothstep(-1.2, -0.2, soon) if since < LEAVES else 0.0
 
 # For the shaders.
 func look() -> Dictionary:
@@ -376,7 +407,7 @@ func somewhere() -> Vector3:
 
 # Rubble and dust shoot over the roof. They fly past walls and over them, but never through one: there they burst.
 # Just before that the air is sucked the other way.
-func gale(sucked := false) -> void:
+func gale(sucked := false, big := 1.0) -> void:
 	var me: Vector3 = arena.player.position
 	var way := -self.way if sucked else self.way
 	var across := way.cross(Vector3.UP)
@@ -390,7 +421,7 @@ func gale(sucked := false) -> void:
 		if free < 1:
 			continue
 		var cloud := k % 4 == 0
-		var b = arena.burst(from, Color(["7a5a42", "3a2f28", "241c18", "55402f"][k % 4]), 14 if cloud else 11, 0.32 if cloud else randf_range(0.08, 0.2))
+		var b = arena.burst(from, Color(["7a5a42", "3a2f28", "241c18", "55402f"][k % 4]), 14 if cloud else 11, (0.32 if cloud else randf_range(0.08, 0.2)) * big)
 		b.direction = -way
 		b.spread = 2.5 if hit else 9.0 if high < 2 else 6.0
 		b.slowest = 11 if cloud else 18
@@ -400,9 +431,15 @@ func gale(sucked := false) -> void:
 		if sucked:
 			b.slowest *= 0.4
 			b.fastest *= 0.45
+		elif k % 3 == 0: # sparks among it
+			b.color = Color(["ff9a30", "ffc860", "ff5a14"][k / 3 % 3])
+			b.shine = 3.0
+			b.size = randf_range(0.05, 0.11)
+			b.fastest = 46
 		b.life = free / b.fastest
 		if hit and k % 2 and not sucked:
 			puff(hit.position, hit.normal, 12)
+			arena.splat(hit.position, hit.normal, randf_range(0.8, 2.6), Color("0d0a08")) # and it leaves them black
 
 # You feel it in the building before it's there: dust jumps off the floor, whatever lies about hops, and your gun rattles.
 func tremble(much: float) -> void:
@@ -490,6 +527,12 @@ func roll(delta: float) -> void:
 	if next:
 		next.wave = count
 		next.swept(-way)
+	else:
+		for c: Vector2i in fragile:
+			if due(arena.cell_center(c.x, c.y)) < -0.2: # not before it has shielded whoever is behind it
+				fragile.erase(c)
+				arena.smash(c, -way)
+				break
 	for g: RigidBody3D in arena.get_tree().get_nodes_in_group("gibs"):
 		var ago := -due(g.position)
 		if ago >= 0 and ago < delta and not g.freeze:
