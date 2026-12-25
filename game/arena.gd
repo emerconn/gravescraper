@@ -29,6 +29,7 @@ const Rites := preload("res://game/rites.gd")
 const Vents := preload("res://game/vents.gd")
 const Shell := preload("res://game/shell.gd")
 const Rig := preload("res://game/rig.gd")
+const Goals := preload("res://game/goals.gd")
 const Chain := preload("res://game/chain.gd")
 const Net := preload("res://game/net.gd")
 const Coop := preload("res://game/coop.gd")
@@ -144,6 +145,7 @@ var map := {} # the floor being fought on (floors.gd)
 var area := Rect2i(0, 0, COLS, ROWS) # and which cells it covers
 var level: Node3D # the floor being fought on
 var shell: Shell # what makes it the inside of a building, or null
+var goal: Goals # what this floor wants from you besides killing everybody, or null
 var rig: Rig # what makes it an oil rig, or null
 var cover := 0.0 # 1 when there's a ceiling over you
 var next: Node3D # the floor above, only once this one is cleared
@@ -563,6 +565,10 @@ func build_floor(floor_number: int) -> Node3D:
 	else:
 		add_lamps(root, plan, look, lamps, floor_number)
 	var taken := add_shops(root, plan, floor_number)
+	if Goals.of(tower_seed, floor_number):
+		var wants := Goals.new()
+		root.add_child(wants)
+		wants.setup(self, floor_number, plan, taken)
 	game.add_child(root) # only now, because adding shapes to a body that's in use is slow
 	dress(root, plan, look, floor_number, taken)
 	return root
@@ -1376,13 +1382,17 @@ func start_wave() -> void:
 	Floors.generate(tower_seed, wave + 1) # now, so it's ready when it's needed
 	if coop and coop.leads():
 		coop.net.tell("wave", [wave, to_spawn])
-	hud.announce("FLOOR %d\n%s" % [wave, Floors.theme(tower_seed, wave).boss if boss_due else Floors.TWISTS[twist()].name if twist() else "PACK-A-PUNCH IS OUT THERE" if Floors.has_press(wave) else Floors.theme(tower_seed, wave).name])
+	if goal:
+		goal.begin()
+	hud.announce("FLOOR %d\n%s" % [wave, goal.title() if goal else Floors.theme(tower_seed, wave).boss if boss_due else Floors.TWISTS[twist()].name if twist() else "PACK-A-PUNCH IS OUT THERE" if Floors.has_press(wave) else Floors.theme(tower_seed, wave).name])
 	danger.quiet = 0
 	danger.knock = 0 if boss_due else 1.3
 
 func floor_cleared() -> void:
 	if next:
 		return
+	if goal:
+		goal.finish(true)
 	if coop and coop.leads():
 		coop.net.tell("clear", [wave])
 	if player.down:
@@ -1538,6 +1548,7 @@ func enter_next() -> void:
 func settle_in() -> void:
 	shell = level.get_node_or_null("shell")
 	rig = level.get_node_or_null("rig")
+	goal = level.get_node_or_null("goal")
 	city.shelter(shell)
 
 # The stairs rise together to become the floor: the top step locks in first, the bottom one last.
@@ -1600,16 +1611,18 @@ func go_to_floor(floor_number: int, starts := true) -> void:
 func slay_all() -> void:
 	for tries in 4:
 		for e: Enemy in get_tree().get_nodes_in_group("enemies"):
-			if e.is_queued_for_deletion():
-				continue
-			if e is Gargoyle and e.crust > 0:
-				by_itself(e.shed)
-			e.unearth()
-			e.spared = 0
-			e.doomed = true
-			if e.chief: # however little a boss feels otherwise
-				e.chief.sure = true
-			e.hurt(maxi(e.health, 1))
+			if not e.is_queued_for_deletion():
+				slay(e)
+
+func slay(e: Enemy) -> void:
+	if e is Gargoyle and e.crust > 0:
+		by_itself(e.shed)
+	e.unearth()
+	e.spared = 0
+	e.doomed = true
+	if e.chief: # however little a boss feels otherwise
+		e.chief.sure = true
+	e.hurt(maxi(e.health, 1))
 
 func pick_grave(near_to := player.position) -> Vector3:
 	var far := spawns.filter(func(s: Vector3) -> bool: return s.distance_to(player.position) > 8 and s.distance_to(near_to) > 8)

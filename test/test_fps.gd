@@ -13,6 +13,7 @@ func _initialize() -> void:
 		["high"]: await high_up()
 		["inside"]: await indoors()
 		["rig"]: await rigs()
+		["goals"]: await goals()
 		["bot"]: await bot()
 		["guns"]: await guns()
 		["floors"]: await floors()
@@ -43,7 +44,7 @@ func _initialize() -> void:
 			await kaboom(a, a.player)
 			a.free()
 			await thrown_down()
-		_: check(false, "pass rules, high, inside, rig, guns, bot, floors, fliers, bow, fits, mech or kaboom after --")
+		_: check(false, "pass rules, high, inside, rig, goals, guns, bot, floors, fliers, bow, fits, mech or kaboom after --")
 	await finish()
 
 func finish() -> void:
@@ -211,7 +212,7 @@ func rules() -> void:
 		var above: Node3D = a.build_floor(n)
 		var hole: Rect2 = a.stairwell(n - 1)
 		for thing in above.get_children():
-			if thing is MeshInstance3D and thing.visible and hole.has_point(Vector2(thing.position.x, thing.position.z)):
+			if thing is MeshInstance3D and thing.visible and thing.position.y < 2.5 and hole.has_point(Vector2(thing.position.x, thing.position.z)): # lamps hang from a ceiling
 				floating += 1
 		above.free()
 	check(floating == 0, "nothing floats over the open stairs (%d things)" % floating)
@@ -5733,6 +5734,80 @@ func rigs() -> void:
 	await frames(60 * 6)
 	var stood: int = climbed.filter(func(e): return is_instance_valid(e) and e.rising <= 0 and absf(e.position.y - ground) < 0.6 and a.is_roof(e.position)).size()
 	check(climbed.size() == 6 and stood >= 5, "they climb over the edge and get on their feet (%d of 6)" % stood)
+	a.free()
+
+# Floors that want something else than everybody dead.
+func goals() -> void:
+	var a: Node3D = await new_game()
+	var p = a.player
+	p.god = true
+	var found := {} # kind: [tower, floor]
+	var share := 0
+	for tower in range(1, 60):
+		for n in range(1, 16):
+			var kind: String = a.Goals.of(tower * 31, n)
+			if kind:
+				share += 1
+				if not found.has(kind):
+					found[kind] = [tower * 31, n]
+	check(found.size() == 3 and share > 59 * 4 and a.Goals.of(31, 4) == "power" and range(1, 4).all(func(n: int) -> bool: return a.Goals.of(31, n) == "") and a.Goals.of(31, 5) == "", "some floors want something else %s (%d of %d)" % [found, share, 59 * 15])
+	for kind: String in found:
+		a.tower_seed = found[kind][0]
+		var n: int = found[kind][1]
+		a.Floors.picked.clear()
+		a.go_to_floor(n)
+		await frames(60 * 4)
+		var g = a.goal
+		var ground: float = a.floor_y(n)
+		if not g or g.kind != kind:
+			check(false, "floor %d is one with a goal (%s)" % [n, kind])
+			continue
+		await frames(60 * 6)
+		check(a.alive > 0 and a.next == null, "%s: they come (%d)" % [kind, a.alive])
+		a.slay_all()
+		await frames(30)
+		check(a.next == null and a.to_spawn > 0, "%s: killing them all isn't enough" % kind)
+		match kind:
+			"power":
+				check(a.shell.lamps.all(func(l): return l.light.light_energy == 0), "it's dark")
+				check(g.spots.size() == 3 and g.spots.all(func(s): return a.path(a.stairs_foot(), g.to_global(s) + Vector3(0, 0.1, 0)).size() > 1), "three generators, and a way to each %s" % [g.spots])
+				for i in 3:
+					p.position = g.to_global(g.spots[i]) + Vector3(1.3, 0.1, 0)
+					for k in 60 * 12:
+						p.velocity = Vector3.ZERO
+						p.position = g.to_global(g.spots[i]) + Vector3(1.3, 0.1, 0)
+						await physics_frame
+						if g.shares[i] >= 1:
+							break
+					if i == 0:
+						await frames(150)
+						var lit: int = a.shell.lamps.filter(func(l): return l.light.light_energy > 0).size()
+						check(lit > 0 and lit < a.shell.lamps.size(), "one of them lights a part of it (%d of %d)" % [lit, a.shell.lamps.size()])
+			"drill":
+				p.position = a.stairs_foot() - Vector3.UP * 1.5
+				await frames(120)
+				check(g.shares[0] == 0, "nothing happens while nobody is in the ring")
+				for k in 60 * 50:
+					p.position = g.to_global(g.spots[0]) + Vector3(1.6, 0.1, 0)
+					p.velocity = Vector3.ZERO
+					await physics_frame
+					if g.done:
+						break
+			"marked":
+				for k in 60 * 90:
+					await physics_frame
+					if k % 60 == 0:
+						for e in get_nodes_in_group("enemies"):
+							if e.tag in g.marks:
+								a.slay(e)
+					if g.done:
+						break
+		check(g.done, "%s: it can be done" % kind)
+		for k in 60 * 12:
+			await physics_frame
+			if a.next:
+				break
+		check(a.next != null and get_nodes_in_group("enemies").is_empty(), "%s: and then the rest die and the stairs come" % kind)
 	a.free()
 
 func crows_among_walls() -> void:

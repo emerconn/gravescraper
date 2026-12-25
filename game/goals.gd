@@ -1,0 +1,411 @@
+extends Node3D
+# Floors that want something else from you than killing everybody (the user: "it's just the same shit over and over"). As long as
+# it isn't done they never stop coming, and when it is, everybody who's left dies of it at once.
+#   power   a building without light. Start three generators: stand by each until it runs, and that part of the floor lights up
+#   drill   on a rig. Somebody has to stay in the ring until the drill is through, and then it strikes blood
+#   marked  three of them wear a light you can see from anywhere. Only they count, and they're worse than the others
+# One of these hangs on such a floor ("goal"), and arena.goal is the one you're on, or null. With friends, whoever leads keeps
+# count and tells the rest.
+
+const Arena := preload("res://game/arena.gd")
+const Floors := preload("res://game/floors.gd")
+const KINDS := {
+	power = {name = "POWER CUT", tell = "start the three generators", shells = ["inside"]},
+	drill = {name = "HOLD THE DRILL", tell = "stay in the ring until it's through", shells = ["rig"]},
+	marked = {name = "THE MARKED", tell = "only the three with the light count", shells = ["open", "inside", "rig"]},
+}
+const OFTEN := 0.6 # share of the later floors that have one
+const STARTS := 8.0 # seconds next to a generator, for one of you
+const NEAR := 2.7 # metres
+const DRILLS := 42.0 # seconds in the ring
+const RING := 3.4
+const MANY := 9 # of them at once, and one more every few floors
+const MARKS := 3
+const TOUGH := 3.2 # times as much as others of their kind
+
+var arena: Node3D
+var kind := ""
+var number := 0
+var spots: Array[Vector3] = [] # of the generators, or the middle of the ring
+var shares: Array[float] = []
+var rigs: Array[Node3D] = [] # what stands there
+var lights: Array[OmniLight3D] = []
+var marks := {} # tag: the light on it
+var gone := 0 # of the marked
+var sent := 0 # and how many have come
+var done := false
+var ends := 0.0 # seconds since
+var clock := 0.0
+var told := 0.0
+var next_kill := 0.0
+var close := false # somebody is at one
+
+# Which kind a floor has, or "".
+static func of(tower: int, n: int) -> String:
+	if n < 4 or n % Arena.BOSS_EVERY == 0 or n in Floors.picked: # what you chose has a twist of its own
+		return ""
+	if n == 4:
+		return "power"
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%d/%d/goal" % [tower, n])
+	var good := KINDS.keys().filter(func(k: String) -> bool: return Floors.shell(tower, n) in KINDS[k].shells)
+	return good[rng.randi() % good.size()] if rng.randf() < OFTEN else ""
+
+func setup(from: Node3D, floor_number: int, plan: Dictionary, taken: Dictionary) -> void:
+	arena = from
+	number = floor_number
+	name = "goal"
+	kind = of(arena.tower_seed, number)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%d/%d/goal spots" % [arena.tower_seed, number])
+	match kind:
+		"power":
+			for at: Vector2i in places(plan, taken, rng, 3):
+				taken[at] = Vector2i.ZERO # nothing else goes there
+				spots.append(arena.cell_center(at.x, at.y))
+				generator(spots[-1], rng.randf() * TAU)
+		"drill":
+			var rig: Dictionary = arena.Rig.of(arena.tower_seed, number)
+			var hole: Rect2i = rig.holes[0]
+			var best := Vector2i.MAX
+			var most := 0
+			for at: Vector2i in plan: # the most open place beside the shaft
+				if plan[at] != "." or Floors.kept_clear(at, number) or hole.grow(4).has_point(at) != true or at in taken:
+					continue
+				var free := 0
+				for x in range(-2, 3):
+					for y in range(-2, 3):
+						free += int(plan.get(at + Vector2i(x, y), " ") in ".S") * (3 if maxi(absi(x), absi(y)) < 2 else 1)
+				if free > most or free == most and rng.randf() < 0.2:
+					most = free
+					best = at
+			if best == Vector2i.MAX:
+				best = Vector2i(hole.position.x - 1, hole.get_center().y)
+			spots.append(arena.cell_center(best.x, best.y))
+			ring(spots[0])
+	shares.resize(spots.size() if spots else MARKS)
+	shares.fill(0.0)
+
+# Free cells beside a wall, as far apart as it gets.
+func places(plan: Dictionary, taken: Dictionary, rng: RandomNumberGenerator, many: int) -> Array[Vector2i]:
+	var free := plan.keys().filter(func(at: Vector2i) -> bool:
+		return plan[at] == "." and at not in taken and not Floors.kept_clear(at, number) \
+			and Floors.WAYS.any(func(w: Vector2i) -> bool: return plan.get(at + w, " ") == "#") and Floors.WAYS.filter(func(w: Vector2i) -> bool: return plan.get(at + w, " ") == ".").size() >= 2)
+	var found: Array[Vector2i] = []
+	for i in many:
+		var best: Vector2i = free[rng.randi() % free.size()]
+		var most := -1.0
+		for tries in 40:
+			var at: Vector2i = free[rng.randi() % free.size()]
+			var room := 99.0
+			for other: Vector2i in found + [Arena.stairs_of(number).cells.get_center()]:
+				room = minf(room, Vector2(other - at).length())
+			if room > most:
+				most = room
+				best = at
+		found.append(best)
+	return found
+
+# --- What stands there ---
+
+func light(at: Vector3, color: Color, reach: float) -> OmniLight3D:
+	var lamp := OmniLight3D.new()
+	lamp.position = at
+	lamp.light_color = color
+	lamp.omni_range = reach
+	add_child(lamp)
+	lights.append(lamp)
+	return lamp
+
+# A diesel on a skid, that hasn't run for years: tank, cylinders, a flywheel, a pipe, and a red lamp.
+func generator(at: Vector3, turn: float) -> void:
+	var it := Node3D.new()
+	it.position = at
+	it.rotation.y = snappedf(turn, PI / 2)
+	add_child(it)
+	var paint := Arena.Dressing.new({}, 0)
+	for b: Array in [[Vector3(1.5, 0.14, 0.9), Vector3(0, 0.07, 0), "1c1e20"], [Vector3(1.0, 0.62, 0.66), Vector3(-0.1, 0.46, 0), "8a5a1c"], [Vector3(0.8, 0.26, 0.5), Vector3(-0.1, 0.9, 0), "3c4146"], [Vector3(0.12, 0.3, 0.12), Vector3(-0.36, 1.14, 0), "565d64"], [Vector3(0.12, 0.3, 0.12), Vector3(-0.1, 1.14, 0), "565d64"], [Vector3(0.12, 0.3, 0.12), Vector3(0.16, 1.14, 0), "565d64"],
+			[Vector3(0.1, 1.1, 0.1), Vector3(-0.62, 1.2, 0.2), "2a2e32"], [Vector3(0.16, 0.12, 0.16), Vector3(-0.62, 1.78, 0.2), "2a2e32"], [Vector3(0.3, 0.5, 0.3), Vector3(0.62, 0.4, 0.22), "a01c14"], [Vector3(0.5, 0.36, 0.06), Vector3(0.0, 0.56, 0.36), "15181a"]]:
+		paint.add(b[0], b[1], paint.paint(b[2], 0.4))
+	Arena.batch(it, paint.boxes)
+	var wheel := Node3D.new()
+	wheel.name = "wheel"
+	wheel.position = Vector3(0.5, 0.56, 0)
+	it.add_child(wheel)
+	for k in 4:
+		var spoke := Arena.mesh_box(Vector3(0.08, 0.86, 0.14), paint.paint("565d64", 0.8))
+		spoke.rotation.x = k * PI / 4
+		wheel.add_child(spoke)
+	var dial := Arena.mesh_box(Vector3(0.4, 0.05, 0.02), Arena.glow(Color("ff3a1a"), 2.4), Vector3(0, 0.62, 0.4))
+	dial.name = "dial"
+	it.add_child(dial)
+	arena.box(self, at + Vector3.UP * 0.6, Vector3(1.0, 1.2, 1.0), null)
+	rigs.append(it)
+	light(at + Vector3.UP * 2.1, Color("ff3a1a"), 6.5)
+
+# A ring painted on the floor, with posts of light, and the engine of the drill in it.
+func ring(at: Vector3) -> void:
+	var it := Node3D.new()
+	it.position = at
+	add_child(it)
+	var paint := Arena.Dressing.new({}, 0)
+	for k in 28:
+		var way := TAU * k / 28
+		paint.add(Vector3(0.5, 0.03, 0.18), Vector3(cos(way) * RING, 0.02, sin(way) * RING), paint.paint("d8a01c" if k % 2 else "1c1e20"), Vector3(0, -way + PI / 2, 0))
+	for b: Array in [[Vector3(0.9, 0.7, 0.6), Vector3(0, 0.35, 0), "8a4a1c"], [Vector3(0.5, 0.5, 0.4), Vector3(0, 0.95, 0), "3c4146"], [Vector3(0.08, 1.4, 0.08), Vector3(0.36, 1.3, 0), "565d64"]]:
+		paint.add(b[0], b[1], paint.paint(b[2], 0.5))
+	Arena.batch(it, paint.boxes)
+	var dial := Arena.mesh_box(Vector3(0.6, 0.08, 0.02), Arena.glow(Color("ffb040"), 2.4), Vector3(0, 0.95, 0.21))
+	dial.name = "dial"
+	it.add_child(dial)
+	arena.box(self, at + Vector3.UP * 0.6, Vector3(0.9, 1.2, 0.7), null)
+	rigs.append(it)
+	light(at + Vector3.UP * 2.4, Color("ffb040"), 9)
+
+# --- Playing it ---
+
+func begin() -> void:
+	if kind == "power" and arena.shell:
+		arena.shell.cut_power(true)
+
+func title() -> String:
+	return "%s\n%s" % [KINDS[kind].name, KINDS[kind].tell]
+
+func share() -> float:
+	return shares.reduce(func(a: float, b: float) -> float: return a + b, 0.0) / shares.size()
+
+func line() -> String:
+	match kind:
+		"power": return "GENERATORS %d OF 3" % shares.filter(func(s: float) -> bool: return s >= 1).size()
+		"drill": return "DRILLING" if close else "NOBODY IN THE RING"
+	return "MARKED %d OF 3 DOWN" % gone
+
+func show_line() -> void:
+	if arena.hud.has_method("goal"):
+		arena.hud.goal(line() if not done else "", share())
+
+func leads() -> bool:
+	return not arena.coop or arena.coop.leads()
+
+func people() -> Array:
+	var all := [arena.player] if not arena.player.down else []
+	if arena.coop:
+		all.append_array(arena.coop.mates.values().filter(func(m: Node3D) -> bool: return not m.down))
+	return all
+
+func _physics_process(delta: float) -> void:
+	if arena.goal != self or arena.over:
+		return
+	clock += delta
+	if done:
+		finish_off(delta)
+		return
+	if arena.wave != number:
+		return
+	call("play_" + kind, delta)
+	show_line()
+	if not leads():
+		return
+	if arena.alive < MANY + number / 3 + (3 if arena.coop else 0): # they never stop coming
+		arena.to_spawn = maxi(arena.to_spawn, 1)
+	else:
+		arena.to_spawn = mini(arena.to_spawn, 1)
+	told -= delta
+	if arena.coop and told <= 0:
+		told = 0.4
+		arena.coop.net.tell("goal", [number, shares, gone])
+	if share() >= 0.999:
+		finish()
+
+func hear(all: Array, dead: int) -> void:
+	for i in mini(all.size(), shares.size()):
+		if all[i] is float:
+			var was: float = shares[i]
+			shares[i] = clampf(all[i], 0, 1)
+			if was < 1 and shares[i] >= 1 and kind == "power":
+				runs(i)
+	gone = clampi(dead, 0, MARKS)
+	if share() >= 0.999 and not done:
+		finish()
+
+func play_power(delta: float) -> void:
+	close = false
+	for i in spots.size():
+		var here := to_global(spots[i])
+		var it := rigs[i]
+		var on := shares[i] >= 1
+		if not on:
+			var many := people().filter(func(p: Node3D) -> bool: return p.global_position.distance_to(here) < NEAR).size()
+			close = close or many > 0
+			if leads():
+				shares[i] = clampf(shares[i] + (delta / STARTS * many if many else -delta / STARTS * 0.25), 0, 1)
+				if shares[i] >= 1:
+					runs(i)
+			if many and fmod(clock, lerpf(0.55, 0.13, shares[i])) < delta: # it coughs, faster and faster
+				arena.play("thud", here, lerpf(0.6, 1.1, shares[i]), 2)
+				arena.play("spin", here, 0.5 + shares[i], -4)
+				var smoke = arena.burst(it.to_global(Vector3(-0.62, 1.9, 0.2)), Color("2a2622"), 6, 0.2)
+				smoke.direction = Vector3.UP
+				smoke.fastest = 2.5
+				smoke.gravity = 1.0
+				smoke.life = 1.2
+		it.get_node("wheel").rotation.x += delta * (22.0 if on else 14 * shares[i] * float(shares[i] > 0))
+		var shiver := 0.012 * (1.0 if on else shares[i])
+		it.position = spots[i] + Vector3(randfn(0, shiver), 0, randfn(0, shiver))
+		var dial: MeshInstance3D = it.get_node("dial")
+		dial.scale.x = maxf(shares[i], 0.06)
+		lights[i].light_energy = 3.0 if on else 1.2 + 1.2 * float(fmod(clock, 0.9) < 0.45)
+
+# One of them runs: light, and a shock for whoever stands near.
+func runs(i: int) -> void:
+	var here := to_global(spots[i])
+	lights[i].light_color = Color("ffe0a0")
+	rigs[i].get_node("dial").material_override = Arena.glow(Color("60ff70"), 2.4)
+	if arena.shell:
+		arena.shell.restore(here, i, spots.map(to_global))
+	arena.play("ignite", here, 0.6, 6)
+	arena.play("rumble", here, 1.2, 4)
+	arena.player.shake = maxf(arena.player.shake, 0.6)
+	arena.hud.announce("%d OF 3 RUNNING" % shares.filter(func(s: float) -> bool: return s >= 1).size() if share() < 0.999 else "LIGHTS")
+	for e in arena.near(here, 7):
+		if arena.is_ours(e) and e.rising <= 0 and not e.boss:
+			arena.tracer(here + Vector3.UP, e.position + Vector3.UP, Color("a0e0ff"), 0.05, 0.2)
+			e.stagger((e.position - here).normalized(), 6)
+			e.hurt(40)
+
+func play_drill(delta: float) -> void:
+	var here := to_global(spots[0])
+	var many := people().filter(func(p: Node3D) -> bool: return absf(p.global_position.y - here.y) < 1.5 and (p.global_position - here).length() < RING + 0.3).size()
+	close = many > 0
+	if leads():
+		shares[0] = clampf(shares[0] + (delta / DRILLS * (1 + 0.25 * (many - 1)) if many else -delta / DRILLS * 0.4), 0, 1)
+	rigs[0].get_node("dial").scale.x = maxf(shares[0], 0.05)
+	lights[0].light_color = Color("ffb040") if close else Color("ff3a1a")
+	lights[0].light_energy = 3.5 if close else 2.0 + 2.0 * float(fmod(clock, 0.5) < 0.25)
+	if arena.rig:
+		arena.rig.speed = 3.0 if close else 0.15
+	if close:
+		arena.player.shake = maxf(arena.player.shake, 0.13 + 0.12 * shares[0])
+		if fmod(clock, 0.42) < delta:
+			arena.play("grind", here, 0.5 + 0.2 * shares[0], 8)
+			arena.play("gears", here, 0.7, 6)
+			var hole: Vector3 = drill_head()
+			var mud = arena.burst(hole, Color("3a2418").lerp(Color("7a0c0c"), shares[0]), 12, 0.18)
+			mud.direction = Vector3.UP
+			mud.spread = 40
+			mud.slowest = 3
+			mud.fastest = 6 + 6 * shares[0]
+
+func drill_head() -> Vector3:
+	var hole: Rect2i = arena.rig.rig.holes[0]
+	return Vector3((hole.position.x + hole.size.x / 2.0) * Arena.CELL, global_position.y - 2.5, (hole.position.y + hole.size.y / 2.0) * Arena.CELL)
+
+func play_marked(_delta: float) -> void:
+	if leads() and sent < MARKS and clock > 4 + sent * 9:
+		sent += 1
+		var what: String = ["runner", "spitter", "walker", "host"][randi() % 4] if number < 7 or sent != MARKS else "brute"
+		var before := arena.get_tree().get_nodes_in_group("enemies")
+		arena.spawn_enemy(what)
+		for e in arena.get_tree().get_nodes_in_group("enemies"):
+			if e not in before and e.kind == what:
+				mark(e)
+				if arena.coop:
+					arena.coop.net.tell("marked", [e.tag])
+				break
+	for e in arena.get_tree().get_nodes_in_group("enemies"):
+		if e.tag in marks and is_instance_valid(marks[e.tag]):
+			marks[e.tag].global_position = e.middle() + Vector3.UP * 0.2
+	for tag: int in marks.keys():
+		var alive := arena.get_tree().get_nodes_in_group("enemies").any(func(e: Node3D) -> bool: return e.tag == tag)
+		if not alive:
+			if is_instance_valid(marks[tag]):
+				marks[tag].queue_free()
+			marks.erase(tag)
+			gone += 1
+			if gone <= MARKS:
+				shares[gone - 1] = 1.0
+				arena.earn(250)
+				if gone < MARKS:
+					arena.hud.announce("%d OF 3 DOWN" % gone)
+				arena.play("sever_rite", arena.player.position, 0.7, 4)
+
+func mark(e: Node3D) -> void:
+	e.max_health = int(e.max_health * TOUGH)
+	e.health = e.max_health
+	e.speed *= 1.25
+	e.excite(0.5)
+	wear(e.tag)
+
+# The light one wears: a thin beam into the sky, and a glow around it.
+func wear(tag: int) -> void:
+	var it := Node3D.new()
+	it.top_level = true
+	it.add_child(Arena.mesh_box(Vector3(0.1, 70, 0.1), Arena.glow(Color("fff0b0"), 2.0), Vector3(0, 36, 0)))
+	it.get_child(0).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var lamp := OmniLight3D.new()
+	lamp.light_color = Color("ffe08a")
+	lamp.omni_range = 6
+	lamp.light_energy = 3
+	it.add_child(lamp)
+	add_child(it)
+	marks[tag] = it
+
+# --- The end ---
+
+func finish(quietly := false) -> void:
+	if done:
+		return
+	done = true
+	arena.to_spawn = 0
+	arena.waking = 0
+	shares.fill(1.0)
+	show_line()
+	for it: Node3D in marks.values():
+		if is_instance_valid(it):
+			it.queue_free()
+	marks.clear()
+	if arena.rig:
+		arena.rig.speed = 1.0
+	if quietly:
+		return
+	arena.hud.announce({power = "THE CURRENT IS BACK", drill = "IT STRUCK BLOOD", marked = "THE REST FALL WITH THEM"}[kind])
+	arena.play("nuke", null, 1.5, -8)
+	arena.player.shake = maxf(arena.player.shake, 1.0)
+	arena.city.flash = 0.8
+
+# Whoever is left dies of it, one after another, each in the way of this floor.
+func finish_off(delta: float) -> void:
+	ends += delta
+	if kind == "drill" and ends < 6 and arena.rig:
+		var head := drill_head()
+		if Engine.get_physics_frames() % 2 == 0: # as high as the derrick, and it comes down again on everything
+			var high := randi() % 3
+			var jet = arena.burst(head + Vector3.UP * (1 + high * 6), Color(["8a0a0a", "5a0606", "b01410"][high]), 26, 0.6)
+			jet.direction = Vector3.UP
+			jet.spread = 6 + high * 9
+			jet.slowest = 14
+			jet.fastest = 27
+			jet.life = 2.0
+			jet.smallest = 0.4
+		arena.spray(head + Vector3(randfn(0, 6), 12, randfn(0, 6)), Vector3.DOWN, 2.5)
+		arena.player.shake = maxf(arena.player.shake, 0.35)
+	if arena.next or not leads():
+		return
+	next_kill -= delta
+	if next_kill > 0 or ends < 0.5:
+		return
+	next_kill = 0.11
+	var left := arena.get_tree().get_nodes_in_group("enemies")
+	var shows := 5.0 if kind == "drill" else 1.5 # before the next floor comes down over it
+	if left.is_empty():
+		if arena.alive == 0 and arena.to_spawn == 0 and ends > shows:
+			arena.floor_cleared()
+		return
+	if left.size() == 1 and ends < shows:
+		return
+	var e = left[0]
+	if kind == "power":
+		arena.tracer(e.middle() + Vector3(randfn(0, 1), 2.4, randfn(0, 1)), e.middle(), Color("a0e0ff"), 0.07, 0.15)
+		arena.burst(e.middle(), Color("c0f0ff"), 30)
+		arena.play("gun_tesla", e.position, randf_range(0.9, 1.2), -4)
+	arena.slay(e)

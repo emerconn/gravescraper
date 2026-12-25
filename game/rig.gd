@@ -34,6 +34,8 @@ var beacons: Array[Node3D] = []
 var flare: OmniLight3D
 var flare_at := Vector3.ZERO
 var clock := 0.0
+var speed := 1.0 # of the drill
+var turned := 0.0
 
 # --- Where it goes ---
 
@@ -434,8 +436,9 @@ func beam(from: Vector3, to: Vector3, thick: float, color: String) -> void:
 func _process(delta: float) -> void:
 	clock += delta
 	for d in drills:
-		d.rotation.y += delta * 2.2
-		d.position.y = -fposmod(clock * 0.8, 2.4)
+		d.rotation.y += delta * 2.2 * speed
+		turned += delta * 0.8 * speed
+		d.position.y = -fposmod(turned, 2.4)
 	for i in beacons.size():
 		beacons[i].visible = fposmod(clock + i * 0.7, 1.4) < 0.7
 	if flare:

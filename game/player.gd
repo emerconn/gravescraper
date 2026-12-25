@@ -249,7 +249,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		turned += turn
 		rotate_y(-turn.x)
 		camera.rotation.x = clampf(camera.rotation.x - turn.y, -1.5, 1.5)
-		var left := Vector3(turn.y, turn.x, turn.x * 0.25) * lerpf(LAGS.least, LAGS.most, heft) * (1 - aim * 0.5)
+		var left := Vector3(turn.y, turn.x, turn.x * 0.25) * lerpf(LAGS.least, LAGS.most, heft) * (1 - aim * 0.5) * float(suit == null) # the iron coffin has its own
 		for i in 3: # never far behind
 			carry.at[i] += left[i] * clampf(1 - carry.at[i] * signf(left[i]) / LAGS.end, 0, 1)
 

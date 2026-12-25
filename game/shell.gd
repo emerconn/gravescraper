@@ -576,8 +576,32 @@ func get_or_add_panels(root: Node3D, at: Vector2i) -> Array:
 		all[at] = []
 	return all[at]
 
+# All of them go out, until somebody starts a generator (goals.gd).
+func cut_power(cut: bool) -> void:
+	for l: Dictionary in lamps:
+		l.cut = cut
+		if cut and l.mood != "dead":
+			l.on.hide()
+			l.off.show()
+			l.light.light_energy = 0
+
+# One of these runs, and those nearest to it come back one by one.
+func restore(from: Vector3, which: int, all: Array) -> void:
+	for l: Dictionary in lamps:
+		var here := to_global(l.at)
+		if l.get("cut", false) and range(all.size()).all(func(i: int) -> bool: return here.distance_to(all[i]) >= here.distance_to(from)):
+			get_tree().create_timer(0.2 + here.distance_to(from) * 0.07, false).timeout.connect(func() -> void:
+				l.cut = false
+				if l.mood != "dead":
+					l.on.show()
+					l.off.hide()
+					l.light.light_energy = 2.1
+					arena.play("clack", here, 0.9, 2))
+
 func burn(delta: float) -> void:
 	for l: Dictionary in lamps:
+		if l.get("cut", false):
+			continue
 		if l.mood == "candle":
 			l.t += delta
 			l.light.light_energy = 2.1 * (0.9 + 0.1 * sin(l.t * 9) * sin(l.t * 5.3))
