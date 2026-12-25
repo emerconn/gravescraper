@@ -113,6 +113,13 @@ await crowd.call(12)
 player.kit.have[0] = "kamikaze"
 player.kit.begin(0)
 await watch.call("a kamikaze drone, up and down again", 7.0)
+await crowd.call(16)
+player.kit.have[0] = "apache"
+player.kit.begin(0)
+await watch.call("calling the Apache", 5.8)
+await watch.call("and it hunts", 8.0)
+player.kit.flying[-1].left = 0.0
+await watch.call("and leaves", 4.0)
 player.guns.assign([Guns.make("scythe")])
 player.equip(0)
 player.bare = 0.0

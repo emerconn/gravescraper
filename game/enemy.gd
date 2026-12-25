@@ -94,6 +94,7 @@ var wave := 0 # the last KABOOM it met
 var fire_cry: AudioStreamPlayer3D
 var torch := false # goes on running while it burns
 var smashed := false # against a wall
+var doomed := false # it lost its head or its chest, and nobody is too tough for that
 var shatter := 0
 var shattered := false # breaks into loose pieces
 var sliced := false # by a blade, so it doesn't also blow apart
@@ -1156,9 +1157,9 @@ func hurt(amount: int, head := false) -> void:
 		return
 	if arena.insta > 0:
 		amount = amount * 3 if boss else health
-	elif kind == "brute" and not head:
+	elif kind == "brute" and not head and not doomed:
 		amount = maxi(int(amount * BRUTE.tough), 1)
-	if frenzy > 0 and arena.insta <= 0:
+	if frenzy > 0 and arena.insta <= 0 and not doomed:
 		amount = maxi(int(amount * (1 - frenzy * 0.35)), 1)
 	if frozen > 0:
 		frozen = 0
@@ -1824,6 +1825,7 @@ func lose(i: int) -> void:
 		arena.player.mend(8)
 	if i < 2:
 		if not boss and health > 0:
+			doomed = true
 			hurt(health, i == 1)
 			if i == 0:
 				blow_apart(1)
@@ -2309,6 +2311,7 @@ func own_limbs() -> Array:
 # Up again, with every hole you put in it. Without its legs it crawls. revival.gd has put everything in its place.
 func rise_again() -> void:
 	raised = true
+	doomed = false
 	for g: Node in own_limbs():
 		var glued: Array = g.get_meta("pieces")
 		if not pieces[pieces[glued[0]].on].has("gone"):

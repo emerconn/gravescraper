@@ -255,7 +255,10 @@ func warm_up() -> void:
 	leech.hull.disabled = true
 	all.add_child(Leech.Maw.new())
 	for id: String in Player.Kit.ALL:
-		all.add_child(Player.Kit.model(id))
+		var thing := Player.Kit.model(id)
+		all.add_child(thing)
+		for part in thing.get_children(): # also its searchlight, or that's a shader in the middle of a fight
+			part.show()
 	var mark := MeshInstance3D.new() # where a kamikaze drone comes down
 	mark.mesh = Player.Kit.Dart.made.mark
 	all.add_child(mark)

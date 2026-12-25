@@ -1750,6 +1750,32 @@ func parasite(a, p) -> void:
 	clear(a)
 	p.health = 100
 
+# Nobody lives without a head or a chest, however tough it is or whoever drives it on. A brute once walked about with neither.
+func doomed(a, p) -> void:
+	var walk_on := []
+	for kind in ["brute", "walker", "necromancer"]:
+		for wild in [0.0, 1.0]:
+			for i in 2:
+				stand_at(a, p, Vector3(18, 0, 3))
+				a.alive = 50
+				var e = dummy(a, Vector3(18, 0, 12), kind)
+				e.max_health = 9000
+				e.health = 9000
+				if wild:
+					e.excite(1.0)
+				await frames(3)
+				for k in 90:
+					if not is_instance_valid(e) or e.health <= 0 or e.is_lost(i):
+						break
+					var s: Vector3 = e.pieces[i].size / 2
+					e.wound(i, Vector3(randf_range(-s.x, s.x), randf_range(-s.y, s.y), randf_range(-s.z, s.z)), 60)
+					await frames(2)
+				await frames(4)
+				if is_instance_valid(e) and e.health > 0:
+					walk_on.append([kind, wild, ["chest", "head"][i], e.health])
+	check(walk_on.is_empty(), "nobody lives without a head or a chest %s" % [walk_on])
+	clear(a)
+
 # What you carry on 3 and 4.
 func drones() -> void:
 	var a: Node3D = await new_game(true)
@@ -1857,6 +1883,46 @@ func drones() -> void:
 	await frames(60)
 	var dead := crowd.filter(func(e): return not is_instance_valid(e) or e.health <= 0).size()
 	check(top > 30 and took < 8 and dead >= 5 and lone.health > 0, "a kamikaze drone climbs (%d m) and comes down on the crowd (%.1f s, %d of 7 dead)" % [top, took, dead])
+	await doomed(a, p)
+	# The Apache: a flare, up from below, round the roof, and away. Once until its time is up, and once until a KABOOM.
+	for how in ["leaves", "KABOOM"]:
+		clear(a)
+		a.alive = 50
+		stand_at(a, p, Vector3(18, 0, 12))
+		p.god = true
+		var prey := []
+		for i in 6:
+			prey.append(dummy(a, Vector3(14 + i * 1.5, 0, 25)))
+			prey[i].health = 80
+			prey[i].max_health = 80
+		kit.have[1] = "apache"
+		await press.call("kit2")
+		while kit.how:
+			await physics_frame
+		var h = kit.flying[-1]
+		check(is_instance_valid(h) and h.mood == "called" and not h.visible and is_instance_valid(h.flare), "a flare calls the Apache, and at first there's nothing to see")
+		var deepest := 0.0
+		while h.mood in ["called", "rise"]:
+			deepest = minf(deepest, h.position.y)
+			await physics_frame
+		check(h.visible and deepest < -15 and h.position.y > 7, "it comes up from below the roof (%d to %.1f m)" % [deepest, h.position.y])
+		var hit_wall := false
+		var fired := 0
+		for i in 60 * 7:
+			await physics_frame
+			fired = h.shots
+			hit_wall = hit_wall or h.position.y < 6 or Vector2(h.position.x - a.city.middle.x, h.position.z - a.city.middle.z).length() > 50
+		var dead_now: int = prey.filter(func(e): return not is_instance_valid(e) or e.health <= 0).size()
+		check(dead_now >= 4 and fired > 5 and not hit_wall and h.position.distance_to(p.position) < 32, "it stays near you, clear of everything, and tears them up (%d of 6 in 7 s, %d shots)" % [dead_now, fired])
+		if how == "leaves":
+			h.left = 0.0
+		else:
+			h.swept(Vector3.BACK)
+		var gone := 0.0
+		while is_instance_valid(h) and gone < 25:
+			await physics_frame
+			gone += 1 / 60.0
+		check(gone < 22, "%s, and it's gone (%.1f s)" % [how, gone])
 	a.free()
 
 func crows() -> void:

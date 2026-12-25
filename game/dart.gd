@@ -122,17 +122,20 @@ func dive(delta: float) -> void:
 func floor_here() -> float:
 	return arena.floor_y(maxi(arena.wave, 1))
 
-# Whoever has the most others around them. A boss counts for many.
 func thickest() -> Node3D:
+	return thickest_of(arena)
+
+# Whoever has the most others around them. A boss counts for many.
+static func thickest_of(where: Node3D) -> Node3D:
 	var best: Node3D
 	var most := 0.0
-	var all := get_tree().get_nodes_in_group("enemies").filter(func(e: Node3D) -> bool: return e.health > 0 and e.rising <= 0 and e.kind != "crow" and e != arena.player.leech)
+	var all := where.get_tree().get_nodes_in_group("enemies").filter(func(e: Node3D) -> bool: return e.health > 0 and e.rising <= 0 and e.kind != "crow" and e != where.player.leech)
 	for e: Node3D in all:
 		var worth := 0.0
 		for other: Node3D in all:
 			if other.position.distance_to(e.position) < CROWD:
 				worth += 6.0 if other.boss else 2.5 if other.slams else 1.0
-		worth -= 0.6 * float(e.position.distance_to(arena.player.position) < 4) # rather not on your head
+		worth -= 0.6 * float(e.position.distance_to(where.player.position) < 4) # rather not on your head
 		if worth > most:
 			most = worth
 			best = e

@@ -1,0 +1,573 @@
+extends Node3D
+# The Apache. You throw a flare, and for a moment there's only its sound. Then it comes up from below the edge of the roof, right
+# in front of you, and goes round the tower with its nose to it: a minigun under the chin that draws lines through the crowd, and
+# rockets for wherever most of them are. After that it turns away and is gone between the towers.
+# It's heavy: it has to lean to go anywhere, and takes a while to stop. It goes round the rim of the roof, but never so far from
+# you that you couldn't see it.
+
+const Arena := preload("res://game/arena.gd")
+const Dart := preload("res://game/dart.gd")
+const LASTS := 24.0 # seconds it fights
+const WAITS := 25.0 # and hangs around when there's nobody to shoot
+const COMES := 1.3 # seconds after the flare
+const RISES := 3.4
+const DEEP := 34.0 # how far down it starts
+const HIGH := 9.5 # clear of the walls
+const SEEN := 16.0 # how far from you it goes, unless the next floor is in the way
+const OUT := 11.5 # from the edge of the roof. Its rotor needs six
+const FURTHEST := 46.0 # from the middle, or it hits the neighbours
+const SPEED := 7.5
+const SHOT := 34
+const RATE := 0.055
+const BURST := 1.35
+const REST := [0.6, 1.3]
+const ROCKET := 160
+const EVERY := 4.2 # seconds between rockets
+const RIMS := 48
+const BIG := 1.3 # as big as the real one
+
+static var made := {}
+
+var arena: Node3D
+var velocity := Vector3.ZERO
+var mood := "called" # rise, hunt, leave, fall
+var since := 0.0
+var left := LASTS
+var idle := 0.0
+var look: Node3D
+var gun: Node3D
+var cone: MeshInstance3D
+var spot := OmniLight3D.new()
+var flare: RigidBody3D
+var foe: Node3D
+var think := 0.0
+var around := 0.0 # where on its way round it is
+var side: float = [-1.0, 1.0].pick_random()
+var heading := 0.0
+var rim := PackedFloat32Array()
+var rim_of := -1
+var firing := 0.0
+var rest := 1.0
+var wait := 0.0
+var shots := 0
+var salvo := 0
+var next_rocket := 2.5
+var next_one := 0.0
+var goal: Node3D
+var chop := 0.0
+var wash := 0.0
+var spin_out := 0.0
+
+func _ready() -> void:
+	add_to_group("drones")
+	var stick := Node3D.new()
+	stick.transform = transform
+	arena.game.add_child(stick)
+	stick.add_child(flare_model())
+	flare = arena.toss(stick.get_child(0), velocity, 0.6)
+	stick.queue_free()
+	look = model()
+	look.scale = Vector3.ONE * BIG
+	add_child(look)
+	gun = look.get_node("gun")
+	cone = look.get_node("cone")
+	spot.light_color = Color("d8ecff")
+	spot.light_energy = 3.5
+	spot.omni_range = 7
+	spot.top_level = true
+	add_child(spot)
+	hide()
+	spot.hide()
+	var ahead: Vector3 = -arena.player.basis.z
+	around = atan2(ahead.x, ahead.z)
+	velocity = Vector3.ZERO
+
+func turn_to(what: String) -> void:
+	mood = what
+	since = 0
+
+func _physics_process(delta: float) -> void:
+	since += delta
+	burn(delta)
+	if mood == "called":
+		if since > COMES:
+			position = place(6.0) + Vector3.DOWN * DEEP
+			heading = atan2(position.x - middle().x, position.z - middle().z)
+			basis = Basis(Vector3.UP, heading)
+			show()
+			cone.show()
+			turn_to("rise")
+		else:
+			chopping(delta, 0.25 * since)
+		return
+	look.get_node("rotor").rotation.y += delta * 27
+	look.get_node("tail").rotation.x += delta * 44
+	call(mood, delta)
+	position += velocity * delta
+	chopping(delta, 1.0)
+
+func middle() -> Vector3:
+	return arena.city.middle * Vector3(1, 0, 1)
+
+func ground() -> float:
+	return arena.floor_y(maxi(arena.wave, 1))
+
+# How far the roof goes in each direction. Worked out once for each floor.
+func measure() -> void:
+	rim_of = arena.wave
+	rim.resize(RIMS)
+	var mid := middle()
+	for i in RIMS:
+		var dir := Vector3(sin(i * TAU / RIMS), 0, cos(i * TAU / RIMS))
+		var most := 8.0
+		for at: Vector2i in arena.map:
+			if arena.map[at] != " ":
+				most = maxf(most, (arena.cell_center(at.x, at.y) - mid).dot(dir) + 1.0)
+		rim[i] = most
+
+# Its place beside the roof, this much further out.
+func place(more := 0.0) -> Vector3:
+	if rim_of != arena.wave:
+		measure()
+	var at := fposmod(around / TAU, 1.0) * RIMS
+	var far := lerpf(rim[int(at) % RIMS], rim[(int(at) + 1) % RIMS], fmod(at, 1))
+	var out := Vector3(sin(around), 0, cos(around))
+	var to := middle() + out * minf(far + OUT + more, FURTHEST)
+	if not arena.next:
+		var me: Vector3 = arena.player.position * Vector3(1, 0, 1)
+		to = to.lerp(me + (to - me).limit_length(SEEN + more), 0.85)
+	return to + Vector3.UP * (ground() + HIGH)
+
+# Leans the way it's pushed, and turns its nose there. nose: down by this much.
+func fly(want: Vector3, facing: Vector3, strong: float, delta: float, nose := 0.12) -> void:
+	var push := ((want - position) * 0.9 - velocity * 1.5).limit_length(strong)
+	push += Vector3(sin(since * 1.1), sin(since * 1.7) * 0.7, sin(since * 0.9 + 2)) * 0.5
+	velocity += push * delta
+	var to := facing - position
+	heading = lerp_angle(heading, atan2(-to.x, -to.z), 1 - exp(-delta * 1.8))
+	var up := (Vector3.UP * 9.8 + push * 1.1 - velocity * Vector3(1, 0, 1) * 0.12).normalized()
+	var ahead := Vector3.FORWARD.rotated(Vector3.UP, heading)
+	var x := ahead.cross(up).normalized()
+	basis = basis.slerp(Basis(x, up, x.cross(up)) * Basis(Vector3.RIGHT, -nose), 1 - exp(-delta * 4)).orthonormalized()
+
+# Up past the edge, looking at you.
+func rise(delta: float) -> void:
+	var u := clampf(since / RISES, 0, 1)
+	var want := place(4.0 * (1 - u))
+	want.y -= DEEP * pow(1 - u, 2.2)
+	velocity = velocity.lerp((want - position) * 5, 1 - exp(-delta * 6))
+	fly(position, arena.player.position, 0.0, delta, -0.12 + u * 0.24)
+	light_up(arena.player.position)
+	if u >= 1:
+		turn_to("hunt")
+
+func hunt(delta: float) -> void:
+	var fighting: bool = arena.alive > 0 and not arena.next
+	if fighting:
+		left -= delta
+		idle = 0
+	else:
+		idle += delta
+	if left <= 0 or idle > WAITS or arena.over:
+		turn_to("leave")
+		return
+	think -= delta
+	if think <= 0:
+		think = 0.35
+		if not is_instance_valid(foe) or foe.health <= 0 or firing <= 0:
+			foe = pick()
+	var good: bool = is_instance_valid(foe) and foe.health > 0
+	around += side * delta * SPEED / 32 * (0.25 if salvo > 0 else 1.0)
+	fly(place(), foe.position if good else middle(), 7.0, delta)
+	light_up(foe.position if good else middle() + Vector3(sin(since * 0.7) * 9, ground(), cos(since * 0.5) * 9))
+	shoot(delta, good)
+	rockets(delta)
+	blow(delta)
+
+# Whoever is nearest to you, if it can be seen from out there.
+func pick() -> Node3D:
+	var best: Node3D
+	var least := INF
+	for e: Node3D in get_tree().get_nodes_in_group("enemies"):
+		if e.health <= 0 or e.rising > 0 or e == arena.player.leech:
+			continue
+		var far: float = e.position.distance_to(arena.player.position) + randf() * 4
+		if far < least and arena.ray(gun.global_position, e.position + Vector3.UP * 1.2, Arena.WORLD).is_empty():
+			least = far
+			best = e
+	return best
+
+# A burst starts on the floor before them, and is drawn through them and on.
+func shoot(delta: float, good: bool) -> void:
+	wait -= delta
+	if firing <= 0:
+		rest -= delta
+		if rest <= 0 and good:
+			firing = BURST
+			rest = randf_range(REST[0], REST[1])
+	var at := (foe.position if good else middle() + Vector3.UP * ground()) + Vector3.UP * 0.9
+	if firing > 0 and good:
+		firing -= delta
+		var along := ((at - gun.global_position) * Vector3(1, 0, 1)).normalized()
+		var u := 1 - firing / BURST
+		at += along * lerpf(-5.5, 3.5, u) + Vector3.DOWN * 0.9 * absf(u - 0.6) * 1.4
+	var to := (at - gun.global_position).normalized()
+	gun.global_basis = gun.global_basis.orthonormalized().slerp(Basis.looking_at(to, Vector3.UP), 1 - exp(-delta * 10)).scaled_local(Vector3.ONE * BIG)
+	if firing <= 0 or wait > 0 or (-gun.global_basis.z.normalized()).angle_to(to) > 0.2:
+		return
+	wait = RATE
+	shots += 1
+	var p = arena.player
+	var from: Vector3 = gun.global_transform * Vector3(0, -0.1, -1.7)
+	var dir := (to + Vector3(randfn(0, 0.012), randfn(0, 0.012), randfn(0, 0.012))).normalized()
+	var hurts := int(SHOT * sqrt(arena.Enemy.toughness(arena.wave)))
+	var shot: Dictionary = p.trace(dir, 1, from, 110.0)
+	p.maul(shot.dead, {damage = hurts}, dir)
+	for hit: Dictionary in shot.hits:
+		p.deal(hit, {damage = hurts}, dir, hurts)
+	arena.tracer(from, shot.end, Color("ffb050"), 0.07, 0.05)
+	if shot.wall:
+		var dirt = arena.burst(shot.end, Color("6a665e"), 9, 0.1)
+		dirt.direction = shot.normal
+		dirt.spread = 35
+		dirt.slowest = 2
+		dirt.fastest = 7
+		if shots % 3 == 0:
+			arena.play("impact", shot.end, 0.8)
+			arena.burst(shot.end, Color("ffc060"), 6, 0.04)
+	var blaze = arena.burst(from, Color("ffb040"), 5, 0.16)
+	blaze.life = 0.07
+	blaze.direction = dir
+	blaze.spread = 30
+	var shell = arena.burst(gun.global_position, Color("c99a3c"), 1, 0.07)
+	shell.life = 2.0
+	shell.fastest = 2.0
+	if shots % 2:
+		arena.play("gun_minigun", position, 0.7, 2)
+	velocity -= dir * 0.05
+
+# Two or four at a time, one after the other from each side, to where most of them are. Never at your feet.
+func rockets(delta: float) -> void:
+	next_rocket -= delta
+	if next_rocket <= 0 and salvo <= 0:
+		goal = Dart.thickest_of(arena)
+		if goal and goal.position.distance_to(arena.player.position) > 5.5 and arena.ray(position, goal.position + Vector3.UP * 1.5, Arena.WORLD).is_empty():
+			salvo = 2 if randf() < 0.6 else 4
+			next_rocket = EVERY * randf_range(0.8, 1.2)
+		else:
+			next_rocket = 0.8
+	next_one -= delta
+	if salvo > 0 and next_one <= 0:
+		salvo -= 1
+		next_one = 0.17
+		var r := Rocket.new()
+		r.arena = arena
+		r.mesh = made.rocket
+		r.to = (goal.position if is_instance_valid(goal) else middle() + Vector3.UP * ground()) + Vector3(randfn(0, 0.9), 0.3, randfn(0, 0.9))
+		arena.game.add_child(r)
+		r.position = look.global_transform * Vector3(1.7 * (1 if salvo % 2 else -1), -0.55, -1.2)
+		r.way = (-basis.z + Vector3.DOWN * 0.1).normalized()
+		velocity += basis.z * 0.5
+		arena.play("hurl", r.position, 1.3, 4)
+		arena.play("flame", r.position, 1.2, 0)
+
+# What its rotor does to the dust on the roof.
+func blow(delta: float) -> void:
+	wash -= delta
+	if wash > 0:
+		return
+	wash = 0.09
+	var in_way := (middle() - position) * Vector3(1, 0, 1)
+	in_way = in_way.normalized()
+	var at := position + in_way * (OUT + randf_range(-1, 7)) + in_way.cross(Vector3.UP) * randf_range(-7, 7)
+	var hit: Dictionary = arena.ray(at, at + Vector3.DOWN * 14, Arena.WORLD)
+	if hit:
+		var dust = arena.burst(hit.position + Vector3.UP * 0.1, Color("6e675b"), 6, 0.1)
+		dust.direction = in_way + Vector3.UP * 0.25
+		dust.spread = 22
+		dust.slowest = 4
+		dust.fastest = 10
+		dust.damping = 5
+		dust.gravity = 0.5
+		dust.life = 0.9
+		dust.smallest = 0.3
+
+# Its searchlight on there.
+func light_up(at: Vector3) -> void:
+	var to := at + Vector3.UP * 0.4 - cone.global_position
+	if to.length() < 0.5:
+		return
+	spot.show()
+	spot.position = spot.position.lerp(at + Vector3.UP * 1.6, 0.12) if spot.position.distance_to(at) < 30 else at + Vector3.UP * 1.6
+	to = spot.position - Vector3.UP * 1.4 - cone.global_position
+	cone.global_basis = Basis.looking_at(to.normalized(), Vector3.UP).scaled_local(Vector3(1, 1, to.length()))
+
+# Away along a street, faster and faster.
+func leave(delta: float) -> void:
+	spot.light_energy = move_toward(spot.light_energy, 0, delta * 5)
+	cone.visible = false
+	var mid := middle()
+	var off := position - mid
+	var x := 38.0 * (signf(off.x) if off.x else 1.0)
+	var z := signf(off.z) if off.z else 1.0
+	var want := Vector3(mid.x + x, ground() + HIGH + 9, mid.z + z * 46)
+	if absf(off.z) > 34 and absf(off.x - x) < 14:
+		want = Vector3(mid.x + x, ground() + HIGH + 26, mid.z + z * 420)
+	var push := ((want - position).normalized() * 42 - velocity) * 0.8
+	velocity += push.limit_length(13) * delta
+	var up := (Vector3.UP * 9.8 + push.limit_length(13) * 0.8).normalized()
+	heading = lerp_angle(heading, atan2(-velocity.x, -velocity.z), 1 - exp(-delta * 1.6))
+	var ahead := Vector3.FORWARD.rotated(Vector3.UP, heading)
+	var side_way := ahead.cross(up).normalized()
+	basis = basis.slerp(Basis(side_way, up, side_way.cross(up)), 1 - exp(-delta * 3)).orthonormalized()
+	if off.length() > 320 or since > 20:
+		queue_free()
+
+# The wave of a KABOOM gets it: round and round, down into the street.
+func swept(way: Vector3) -> void:
+	if mood in ["fall", "called"]:
+		return
+	velocity += way * 16 + Vector3.UP * 5
+	cone.hide()
+	spot.hide()
+	arena.play("scream", position, 0.5)
+	turn_to("fall")
+
+func fall(delta: float) -> void:
+	velocity.y -= 7.0 * delta
+	spin_out = minf(spin_out + delta * 5, 9)
+	rotate_object_local(Vector3.UP, spin_out * delta)
+	rotate_object_local(Vector3.BACK, 0.5 * delta)
+	if Engine.get_physics_frames() % 2 == 0:
+		var smoke = arena.burst(position, Color("2a2624"), 4, 0.9)
+		smoke.life = 1.8
+		smoke.gravity = 1.0
+		var fire = arena.burst(position, Color("ff7a20"), 4, 0.6)
+		fire.life = 0.5
+		fire.shine = 2.5
+	if position.y < ground() - 75:
+		arena.explode(position, 9)
+		queue_free()
+
+# Red smoke where you threw it.
+func burn(_delta: float) -> void:
+	if is_instance_valid(flare) and mood in ["called", "rise"] and Engine.get_physics_frames() % 3 == 0:
+		var tip := flare.global_transform * Vector3(0, 0, -0.16)
+		var smoke = arena.burst(tip, Color("c0241c").darkened(randf() * 0.25), 3, 0.2)
+		smoke.direction = Vector3.UP
+		smoke.spread = 25
+		smoke.slowest = 0.5
+		smoke.fastest = 1.8
+		smoke.gravity = 0.7
+		smoke.life = 1.7
+		var spark = arena.burst(tip, Color("ff6a50"), 3, 0.03)
+		spark.life = 0.3
+
+func chopping(delta: float, loud: float) -> void:
+	chop -= delta
+	if chop > 0:
+		return
+	chop = 0.13
+	var at: Vector3 = position if mood != "called" else arena.player.position - arena.player.basis.z * 30 + Vector3.DOWN * 20
+	arena.play("thud", at, 0.42, 9 + linear_to_db(clampf(loud, 0.05, 1)))
+
+class Rocket extends Node3D:
+	var arena: Node3D
+	var mesh: Mesh
+	var way := Vector3.FORWARD
+	var to := Vector3.ZERO
+	var fast := 14.0
+	var since := 0.0
+	func _ready() -> void:
+		var m := MeshInstance3D.new()
+		m.mesh = mesh
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(m)
+	func _physics_process(delta: float) -> void:
+		since += delta
+		fast = minf(fast + 95 * delta, 62)
+		var there := to - position
+		way = way.slerp(there.normalized(), minf(delta * 9, 1)).normalized()
+		look_at_from_position(position, position + way, Vector3.UP)
+		var smoke = arena.burst(position - way * 0.6, Color("b8b0a6").darkened(randf() * 0.3), 3, 0.2)
+		smoke.life = 1.1
+		smoke.fastest = 0.7
+		smoke.gravity = 0.3
+		smoke.shrinks = true
+		var next := way * fast * delta
+		var hit: Dictionary = arena.ray(position, position + next, Arena.WORLD)
+		if hit or there.length() < next.length() + 0.6 or since > 4:
+			var at: Vector3 = hit.position if hit else to
+			arena.blast(at + Vector3.UP * 0.4, 4.0, int(ROCKET * arena.Enemy.toughness(arena.wave)))
+			queue_free()
+			return
+		position += next
+
+# --- What it looks like ---
+
+static func model() -> Node3D:
+	if made.is_empty():
+		make()
+	var root := Node3D.new()
+	for part: Array in [["hull", Vector3.ZERO], ["rotor", Vector3(0, 2.1, -0.1)], ["tail", Vector3(0.24, 1.75, 7.45)], ["gun", Vector3(0, -1.0, -2.75)]]:
+		var m := MeshInstance3D.new()
+		m.name = part[0]
+		m.mesh = made[part[0]]
+		m.position = part[1]
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(m)
+	var light := MeshInstance3D.new()
+	light.name = "cone"
+	light.mesh = made.cone
+	light.material_override = made.beam
+	light.position = Vector3(0, -1.0, -1.2)
+	light.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	light.hide() # until it's up there
+	root.add_child(light)
+	return root
+
+static func flare_model() -> MeshInstance3D:
+	if made.is_empty():
+		make()
+	var m := MeshInstance3D.new()
+	m.mesh = made.flare
+	return m
+
+static func make() -> void:
+	var olive := [Arena.matte(Color("6c7358")), Arena.matte(Color("636a50")), Arena.matte(Color("757c60"))]
+	var dark := Arena.matte(Color("2b2f2a"))
+	var steel := Arena.matte(Color("8a9290"))
+	var glass := Arena.matte(Color("16242b"))
+	var shine := Arena.matte(Color("4a6a78"))
+	var red := Arena.matte(Color("8e1a16"))
+	var bone := Arena.matte(Color("ded5bd"))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 64
+	var hull := Node3D.new()
+	var put := func(size: Vector3, at: Vector3, what: Variant = olive, turn := Vector3.ZERO) -> void:
+		var m := Arena.mesh_box(size, what[rng.randi() % what.size()] if what is Array else what, at)
+		m.rotation = turn
+		hull.add_child(m)
+	var both := func(size: Vector3, at: Vector3, what: Variant = olive, turn := Vector3.ZERO) -> void:
+		for s: float in [-1, 1]:
+			put.call(size, at * Vector3(s, 1, 1), what, turn * Vector3(1, s, s))
+	# The body, in slabs of different sizes so it looks riveted together.
+	for i in 9:
+		var z := -2.4 + i * 0.62
+		var high := 1.35 + 0.3 * sin(clampf(i / 8.0, 0, 1) * PI)
+		put.call(Vector3(1.22 + 0.12 * (i % 2), high, 0.6), Vector3(0, -0.05, z))
+	put.call(Vector3(1.05, 0.5, 5.0), Vector3(0, -0.85, 0.1), olive)
+	put.call(Vector3(1.0, 0.95, 0.8), Vector3(0, -0.2, -2.95))
+	put.call(Vector3(0.8, 0.75, 0.7), Vector3(0, -0.25, -3.6))
+	put.call(Vector3(0.62, 0.5, 0.45), Vector3(0, -0.22, -4.1), dark) # what it sees with
+	both.call(Vector3(0.2, 0.2, 0.08), Vector3(0.16, -0.2, -4.34), Arena.glow(Color("ff5a2a"), 2.5))
+	# A mouth on its nose.
+	both.call(Vector3(0.03, 0.34, 1.35), Vector3(0.52, -0.42, -3.05), red)
+	for i in 6:
+		both.call(Vector3(0.05, 0.15, 0.1), Vector3(0.53, -0.3 - 0.02 * (i % 2), -3.6 + i * 0.21), bone)
+		both.call(Vector3(0.05, 0.13, 0.1), Vector3(0.53, -0.55, -3.5 + i * 0.21), bone)
+	both.call(Vector3(0.05, 0.16, 0.2), Vector3(0.53, 0.02, -3.0), bone)
+	both.call(Vector3(0.06, 0.09, 0.1), Vector3(0.53, 0.0, -3.04), dark)
+	# Two seats behind each other under glass.
+	put.call(Vector3(0.92, 0.55, 1.35), Vector3(0, 0.75, -2.25), glass)
+	put.call(Vector3(0.96, 0.62, 1.2), Vector3(0, 1.1, -0.95), glass)
+	put.call(Vector3(0.7, 0.35, 0.5), Vector3(0, 0.5, -3.05), glass, Vector3(0.45, 0, 0))
+	for z: float in [-2.92, -2.2, -1.58, -0.95, -0.36]:
+		put.call(Vector3(1.0, 0.6, 0.07), Vector3(0, 0.78 if z < -1.4 else 1.12, z), olive)
+	both.call(Vector3(0.05, 0.12, 1.1), Vector3(0.48, 0.85, -2.25), shine)
+	both.call(Vector3(0.05, 0.12, 0.95), Vector3(0.5, 1.22, -0.95), shine)
+	put.call(Vector3(1.02, 0.07, 1.3), Vector3(0, 1.43, -0.95))
+	put.call(Vector3(0.95, 0.06, 1.3), Vector3(0, 1.03, -2.25))
+	# Engines, and what the rotor sits on.
+	both.call(Vector3(0.78, 0.78, 2.2), Vector3(0.98, 0.72, 0.85))
+	both.call(Vector3(0.6, 0.6, 0.12), Vector3(0.98, 0.72, -0.28), dark)
+	both.call(Vector3(0.56, 0.56, 0.6), Vector3(1.05, 0.8, 2.15), dark)
+	both.call(Vector3(0.36, 0.36, 0.05), Vector3(1.05, 0.8, 2.47), Arena.glow(Color("ff5a18"), 1.6))
+	put.call(Vector3(0.9, 0.7, 2.3), Vector3(0, 1.0, 0.75))
+	put.call(Vector3(0.4, 0.75, 0.4), Vector3(0, 1.65, -0.1), dark)
+	# The tail, thinner and thinner.
+	for i in 8:
+		var u := i / 7.0
+		put.call(Vector3(lerpf(0.95, 0.42, u), lerpf(1.0, 0.5, u), 0.66), Vector3(0, lerpf(0.15, 0.42, u), 2.95 + i * 0.62))
+	put.call(Vector3(0.2, 1.75, 0.85), Vector3(0, 1.3, 7.45), olive, Vector3(-0.28, 0, 0))
+	put.call(Vector3(2.5, 0.1, 0.62), Vector3(0, 0.35, 7.7))
+	put.call(Vector3(0.12, 0.6, 0.14), Vector3(0, -0.05, 7.2), dark)
+	put.call(Vector3(0.14, 0.32, 0.32), Vector3(0, -0.45, 7.25), dark)
+	# Wings with rockets and missiles under them.
+	both.call(Vector3(2.0, 0.16, 1.0), Vector3(1.6, -0.12, -0.1))
+	both.call(Vector3(0.52, 0.52, 1.5), Vector3(1.65, -0.55, -0.2), olive)
+	for x in 3:
+		for y in 3:
+			both.call(Vector3(0.1, 0.1, 0.03), Vector3(1.5 + x * 0.15, -0.7 + y * 0.15, -0.96), dark)
+	for x in 2:
+		for y in 2:
+			both.call(Vector3(0.17, 0.17, 1.25), Vector3(2.32 + x * 0.24, -0.62 + y * 0.24, -0.15), dark)
+			both.call(Vector3(0.13, 0.13, 0.16), Vector3(2.32 + x * 0.24, -0.62 + y * 0.24, -0.84), bone)
+	# Legs and wheels
+	both.call(Vector3(0.12, 0.85, 0.14), Vector3(0.85, -1.2, -1.5), dark, Vector3(0, 0, 0.35))
+	both.call(Vector3(0.2, 0.5, 0.5), Vector3(1.02, -1.62, -1.5), dark)
+	# Lights: red on its left, green on its right, white at the back.
+	put.call(Vector3(0.12, 0.12, 0.2), Vector3(-2.66, -0.1, -0.1), Arena.glow(Color("ff2a1c"), 5))
+	put.call(Vector3(0.12, 0.12, 0.2), Vector3(2.66, -0.1, -0.1), Arena.glow(Color("30ff6a"), 5))
+	put.call(Vector3(0.14, 0.14, 0.14), Vector3(0, 2.2, 7.75), Arena.glow(Color("fff2d8"), 5))
+	put.call(Vector3(0.3, 0.16, 0.3), Vector3(0, -1.12, -1.2), Arena.glow(Color("d8ecff"), 5))
+	made.hull = Arena.merge(hull).mesh
+	hull.free()
+	var rotor := Node3D.new()
+	for i in 4:
+		var blade := Arena.mesh_box(Vector3(0.38, 0.06, 5.2), Arena.matte(Color("4b504a")), Vector3.ZERO)
+		blade.transform = Transform3D(Basis(Vector3.UP, i * PI / 2) * Basis(Vector3.BACK, 0.06), Basis(Vector3.UP, i * PI / 2) * Vector3(0, 0, -3.0))
+		rotor.add_child(blade)
+		var end := Arena.mesh_box(Vector3(0.35, 0.055, 0.3), Arena.matte(Color("c9a227")), Vector3.ZERO)
+		end.transform = Transform3D(Basis(Vector3.UP, i * PI / 2), Basis(Vector3.UP, i * PI / 2) * Vector3(0, 0, -5.4))
+		rotor.add_child(end)
+	rotor.add_child(Arena.mesh_box(Vector3(0.6, 0.26, 0.6), steel, Vector3.ZERO))
+	rotor.add_child(Arena.mesh_box(Vector3(0.45, 0.4, 0.45), dark, Vector3(0, 0.3, 0))) # the ball on top
+	made.rotor = Arena.merge(rotor).mesh
+	rotor.free()
+	var tail := Node3D.new()
+	tail.add_child(Arena.mesh_box(Vector3(0.04, 2.1, 0.17), dark))
+	tail.add_child(Arena.mesh_box(Vector3(0.04, 0.17, 2.1), dark))
+	tail.add_child(Arena.mesh_box(Vector3(0.12, 0.2, 0.2), steel))
+	made.tail = Arena.merge(tail).mesh
+	tail.free()
+	var gun := Node3D.new()
+	for b: Array in [[Vector3(0.5, 0.42, 0.55), dark, Vector3(0, 0.05, 0.05)], [Vector3(0.2, 0.2, 0.9), steel, Vector3(0, -0.1, -0.5)], [Vector3(0.11, 0.11, 0.8), dark, Vector3(0, -0.1, -1.25)], [Vector3(0.17, 0.17, 0.16), steel, Vector3(0, -0.1, -1.6)], [Vector3(0.3, 0.2, 0.3), olive[0], Vector3(0.3, 0.02, 0.0)]]:
+		gun.add_child(Arena.mesh_box(b[0], b[1], b[2]))
+	made.gun = Arena.merge(gun).mesh
+	gun.free()
+	var rocket := Node3D.new()
+	for b: Array in [[Vector3(0.11, 0.11, 0.8), dark, Vector3.ZERO], [Vector3(0.08, 0.08, 0.16), red, Vector3(0, 0, -0.46)], [Vector3(0.24, 0.02, 0.14), steel, Vector3(0, 0, 0.36)], [Vector3(0.02, 0.24, 0.14), steel, Vector3(0, 0, 0.36)], [Vector3(0.14, 0.14, 0.4), Arena.glow(Color("ffb040"), 6), Vector3(0, 0, 0.6)]]:
+		rocket.add_child(Arena.mesh_box(b[0], b[1], b[2]))
+	made.rocket = Arena.merge(rocket).mesh
+	rocket.free()
+	var stick := Node3D.new()
+	for b: Array in [[Vector3(0.04, 0.04, 0.26), Arena.matte(Color("a3221b")), Vector3(0, 0, 0.03)], [Vector3(0.042, 0.042, 0.03), bone, Vector3(0, 0, 0.06)], [Vector3(0.046, 0.046, 0.05), dark, Vector3(0, 0, 0.17)], [Vector3(0.032, 0.032, 0.05), Arena.glow(Color("ff4a30"), 6), Vector3(0, 0, -0.12)]]:
+		stick.add_child(Arena.mesh_box(b[0], b[1], b[2]))
+	made.flare = Arena.merge(stick).mesh
+	stick.free()
+	# Its beam: a long wedge of light, one metre long, stretched to where it falls.
+	var points := PackedVector3Array()
+	var colors := PackedColorArray()
+	for i in 4:
+		var a := i * PI / 2 + PI / 4
+		var b := (i + 1) * PI / 2 + PI / 4
+		var near_a := Vector3(cos(a), sin(a), 0) * 0.12
+		var near_b := Vector3(cos(b), sin(b), 0) * 0.12
+		var far_a := Vector3(cos(a) * 1.9, sin(a) * 1.9, -1)
+		var far_b := Vector3(cos(b) * 1.9, sin(b) * 1.9, -1)
+		points.append_array([near_a, near_b, far_b, near_a, far_b, far_a])
+		colors.append_array([Color(1, 1, 1, 0.16), Color(1, 1, 1, 0.16), Color(1, 1, 1, 0.02), Color(1, 1, 1, 0.16), Color(1, 1, 1, 0.02), Color(1, 1, 1, 0.02)])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_COLOR] = colors
+	made.cone = ArrayMesh.new()
+	made.cone.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	made.beam = StandardMaterial3D.new()
+	made.beam.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	made.beam.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	made.beam.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	made.beam.cull_mode = BaseMaterial3D.CULL_DISABLED
+	made.beam.vertex_color_use_as_albedo = true
+	made.beam.albedo_color = Color("cfe6ff")

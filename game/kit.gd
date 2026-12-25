@@ -7,16 +7,19 @@ const Arena := preload("res://game/arena.gd")
 const Armory := preload("res://game/armory.gd")
 const Quad := preload("res://game/quad.gd")
 const Dart := preload("res://game/dart.gd")
+const Gunship := preload("res://game/gunship.gd")
 const SLOTS := 2
 # what: for the stand. price: there. go: when it leaves your hands, over: when you have your gun again, in seconds.
 const ALL := {
 	drone = {name = "GUN DRONE", what = "flies around you and shoots them", price = 1500, color = "7adfff", go = 0.86, over = 1.2},
 	kamikaze = {name = "KAMIKAZE DRONE", what = "dives into the thickest crowd", price = 2000, color = "ff7a4a", go = 0.84, over = 1.2},
+	apache = {name = "APACHE", what = "circles the tower and tears them up", price = 6000, color = "ff4a3a", go = 0.92, over = 1.25},
 }
 # Where the thing itself is, as your eyes see it: [when, where, turned]
 const MOVES := {
 	drone = [[0.0, Vector3(0, -0.75, -0.36), Vector3(0.6, 0, 0)], [0.24, Vector3(0, -0.19, -0.47), Vector3(0.25, 0.1, 0)], [0.5, Vector3(0, -0.2, -0.46), Vector3(0.2, -0.05, 0)], [0.68, Vector3(0, -0.36, -0.43), Vector3(0.3, 0, 0)], [0.88, Vector3(0, 0.1, -0.52), Vector3(-0.15, 0, 0)]],
 	kamikaze = [[0.0, Vector3(0.6, -0.8, -0.3), Vector3(0.9, 0.3, -0.3)], [0.27, Vector3(0.23, -0.05, -0.58), Vector3(0.12, 0.08, 0.05)], [0.5, Vector3(0.23, -0.05, -0.57), Vector3(0.12, 0.05, 0.03)], [0.7, Vector3(0.31, 0.02, -0.4), Vector3(0.38, 0.1, -0.12)], [0.85, Vector3(0.1, 0.05, -0.85), Vector3(0.1, 0, 0)]],
+	apache = [[0.0, Vector3(0.3, -0.75, -0.3), Vector3(1.0, 0, 0)], [0.25, Vector3(0.1, -0.16, -0.42), Vector3(1.15, 0.5, 0.2)], [0.52, Vector3(0.1, -0.15, -0.42), Vector3(1.1, 0.45, 0.2)], [0.75, Vector3(0.36, 0.12, -0.2), Vector3(1.9, 0.2, -0.4)], [0.93, Vector3(0.06, 0.04, -0.72), Vector3(0.3, 0, 0)]],
 }
 
 var me: CharacterBody3D
@@ -57,7 +60,7 @@ func begin(i: int) -> void:
 	me.held_for = 0
 	me.draw = 0
 	me.blow = 9.0
-	prop = model(how)
+	prop = Gunship.flare_model() if how == "apache" else model(how)
 	me.camera.add_child(prop)
 	for side: int in [1, -1]:
 		var h := Node3D.new()
@@ -171,12 +174,46 @@ func throw_kamikaze(delta: float) -> void:
 		ahead.y = clampf(ahead.y, -0.1, 0.4)
 		let_go(Dart.new(), ahead.normalized() * 11 + Vector3.UP * 1.6)
 
+# A flare: you hold it before you, rip its cap off, and it spits red. Then overarm, out onto the roof.
+func throw_apache(delta: float) -> void:
+	var at: Array = Armory.along(MOVES.apache, minf(t, 0.93))
+	var gone: bool = t >= ALL.apache.go
+	if prop:
+		prop.position = at[0]
+		prop.rotation = at[1]
+		if t > 0.45 and Engine.get_physics_frames() % 2 == 0:
+			var spark = arena.burst(prop.global_transform * Vector3(0, 0, -0.16), Color("ff5a40"), 4, 0.012)
+			spark.life = 0.25
+			spark.fastest = 1.6
+			var smoke = arena.burst(prop.global_transform * Vector3(0, 0, -0.18), Color("b0241c"), 1, 0.05)
+			smoke.direction = Vector3.UP
+			smoke.life = 0.7
+			smoke.fastest = 0.7
+			smoke.gravity = 0.6
+	var right: Node3D = me.grabbing[0]
+	right.position = right.position.lerp(at[0] + Basis.from_euler(at[1]) * Vector3(0, 0, 0.09) if not gone else Vector3(-0.02, -0.2, -0.6) if t < 1.02 else Vector3(0.36, -0.8, -0.3), 1 - exp(-delta * (36 if not gone else 13)))
+	right.rotation = Vector3(0.5, 0.25, 0.4)
+	var left: Node3D = me.grabbing[1] # to its cap, and away with that
+	left.position = left.position.lerp(Vector3(-0.3, -0.75, -0.3) if t < 0.12 or t > 0.66 else at[0] + Basis.from_euler(at[1]) * Vector3(-0.02, 0.02, -0.15) if t < 0.44 else Vector3(-0.3, -0.02, -0.46), 1 - exp(-delta * (20 if t < 0.44 else 26 if t < 0.66 else 8)))
+	left.rotation = Vector3(0.4, -0.3, -0.7)
+	if once(0.44):
+		arena.play("rip", null, 1.6, 0)
+		arena.play("flame", null, 1.6, 2)
+		me.neck.speed += Vector3(0.2, 0.4, 0.2)
+	if once(0.62):
+		me.body.speed += Vector3(0.1, 0.1, 0.5)
+	if once(ALL.apache.go):
+		me.body.speed += Vector3(-0.1, -0.4, -1.3)
+		me.neck.speed += Vector3(-0.9, 0.4, 0.4)
+		arena.play("swing", null, 0.9, 4)
+		let_go(Gunship.new(), -me.basis.z * 8 + Vector3.UP * 3.2)
+
 static func at_nose(turn: Vector3) -> Vector3:
 	return Basis.from_euler(turn) * Vector3(-0.05, -0.03, -0.36)
 
 static func model(id: String) -> Node3D:
-	return {drone = Quad, kamikaze = Dart}[id].model()
+	return {drone = Quad, kamikaze = Dart, apache = Gunship}[id].model()
 
 # Which one the stand has after this floor.
 static func for_floor(floor_number: int, _rng: RandomNumberGenerator) -> String:
-	return "kamikaze" if floor_number % 2 == 0 else "drone"
+	return "apache" if floor_number % Arena.BOSS_EVERY == 0 else "kamikaze" if floor_number % 2 == 0 else "drone"
