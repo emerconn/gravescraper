@@ -129,6 +129,7 @@ var coffins: Array[Shop] = []
 var picks := 0 # coffins you may still take
 var deals := 0 # how often this floor's were dealt
 var to_spawn := 0
+var unlit := false # the floor that's being built has no lamps
 var waking := 0 # of those, come out one right after another
 var alive := 0
 var rare: Array[String] = [] # still to come on this floor
@@ -190,6 +191,7 @@ func _ready() -> void:
 	game.add_child(ambience)
 	game.add_child(heart)
 	game.add_child(rain)
+	Floors.picked.clear()
 	level = build_floor(1)
 	use_map(1)
 	game.add_child(player)
@@ -463,6 +465,7 @@ static func ground_plan(tower: int, floor_number: int, most: int, but := Rect2i(
 func build_floor(floor_number: int) -> Node3D:
 	var root := Node3D.new()
 	root.position.y = floor_y(floor_number)
+	unlit = Floors.twist_of(floor_number) == "blackout"
 	var ground := ground_of(floor_number)
 	var look := Floors.theme(tower_seed, floor_number)
 	var plan := Floors.generate(tower_seed, floor_number)
@@ -535,12 +538,14 @@ func add_edges(root: Node3D, plan: Dictionary, look: Dictionary) -> Array[Vector
 		if lamps.any(func(l: Vector3) -> bool: return l.distance_to(at) < 9):
 			continue
 		box(root, at + Vector3.UP * 1.0, Vector3(1.2, 3.0, 1.2), rock)
-		root.add_child(mesh_box(Vector3(0.4, 0.5, 0.4), glow(Color(look.lamp), 2.6), at + Vector3.UP * 2.75))
+		root.add_child(mesh_box(Vector3(0.4, 0.5, 0.4), glow(Color(look.lamp), 2.6) if not unlit else slate, at + Vector3.UP * 2.75))
 		lamps.append(at)
 		add_light(root, at + Vector3(-out.x, 3.2, -out.y), look)
 	return lamps
 
 func add_light(root: Node3D, at: Vector3, look: Dictionary) -> void:
+	if unlit:
+		return
 	var lamp := OmniLight3D.new()
 	lamp.position = at
 	lamp.light_color = Color(look.lamp)
@@ -568,7 +573,7 @@ func add_lamps(root: Node3D, plan: Dictionary, look: Dictionary, lamps: Array[Ve
 		else:
 			root.add_child(mesh_box(Vector3(0.14, 0.9, 0.14), slate, at + Vector3.UP * 0.45))
 			at.y += 1.1
-		root.add_child(mesh_box(Vector3(0.24, 0.36, 0.24), glow(Color(look.lamp), 2.6), at))
+		root.add_child(mesh_box(Vector3(0.24, 0.36, 0.24), glow(Color(look.lamp), 2.6) if not unlit else slate, at))
 		add_light(root, at - out * 0.5 + Vector3.UP * 0.2, look)
 
 # A crate breaks into what it was made of, and leaves the way open.
@@ -1156,43 +1161,72 @@ func _physics_process(delta: float) -> void:
 
 func start_wave() -> void:
 	wave += 1
-	to_spawn = 4 + wave * 3
+	to_spawn = (4 + wave * 3) * (3 if twist() == "crowd" else 2) / 2
 	waking = 0
 	timer = 3.0 # a breath before it starts
 	boss_due = wave % BOSS_EVERY == 0
-	city.turn_to(Floors.weather(tower_seed, wave))
+	city.turn_to(Floors.weather(tower_seed, wave) if twist() != "blackout" else "mist")
 	drop_due = not boss_due # the boss brings its own
 	rare.clear()
 	for kind: String in RARE:
 		for i in clampi((wave - RARE[kind].floor) / RARE[kind].every + 1, 0, RARE[kind].most) if wave >= RARE[kind].floor and not (boss_due and kind in ["crow", "floater", "gargoyle"]) else 0:
 			rare.append(kind)
+	if twist() == "brutes":
+		rare.append_array(["brute", "brute"])
 	rare.shuffle()
 	Floors.generate(tower_seed, wave + 1) # now, so it's ready when it's needed
-	hud.announce("FLOOR %d\n%s" % [wave, Floors.theme(tower_seed, wave).boss if boss_due else Floors.theme(tower_seed, wave).name])
+	hud.announce("FLOOR %d\n%s" % [wave, Floors.theme(tower_seed, wave).boss if boss_due else Floors.TWISTS[twist()].name if twist() else Floors.theme(tower_seed, wave).name])
 	play("roar" if boss_due else "wave")
 
 func floor_cleared() -> void:
 	if next:
 		return
-	next = build_floor(wave + 1)
-	next.hide() # it still has to get to the graphics chip, which can be the next frame's work
-	later.append([next.get_instance_id(), "show", []])
-	var rest := next.position.y
-	next.position.y += 30
-	next.create_tween().tween_property(next, "position:y", rest, BUILD_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	lower_next()
 	build_stairs()
 	var bonus := 200 + wave * 50
 	earn(bonus)
 	for g in player.guns: # later floors may not sell this gun
 		g.reserve = mini(g.reserve + g.stats.reserve / 2, g.stats.reserve)
 	get_tree().create_timer(0.08, false).timeout.connect(open_market) # the floor above was work enough for one frame
-	hud.announce("FLOOR CLEARED +%d\n%s" % [bonus, "Take two coffins, then climb" if picks > 1 else "Take a coffin, then climb"])
+	hud.announce("FLOOR CLEARED +%d\n%s" % [bonus, "Take a coffin, choose a floor, climb" if (wave + 1) % BOSS_EVERY else "Take a coffin, then climb"])
 	play("rumble")
 	# The weight settles overhead after the last gunshot dies away.
 	var above := player.position + Vector3.UP * FLOOR_H + player.basis.x * randf_range(-3, 3)
 	next.create_tween().tween_callback(play.bind("strain", above, randf_range(0.72, 0.9))).set_delay(BUILD_TIME)
 
+# The next floor comes down out of the sky.
+func lower_next() -> void:
+	next = build_floor(wave + 1)
+	next.hide() # it still has to get to the graphics chip, which can be the next frame's work
+	later.append([next.get_instance_id(), "show", []])
+	var rest := next.position.y
+	next.position.y += 30
+	next.create_tween().tween_property(next, "position:y", rest, BUILD_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
 # --- Between floors ---
+
+func twist() -> String:
+	return Floors.twist_of(wave)
+
+# The one that hangs over you flies off again, and the other one comes down.
+func choose_way(way: Dictionary) -> void:
+	if not next or way.get("twist", "") == Floors.twist_of(wave + 1):
+		return
+	var old := next
+	if way:
+		Floors.picked[wave + 1] = way
+	else:
+		Floors.picked.erase(wave + 1)
+	for p in old.find_children("*", "", true, false).filter(func(n: Node) -> bool: return n.is_in_group("shops")): # they'd still be in reach
+		p.remove_from_group("shops")
+	var off := old.create_tween()
+	off.tween_property(old, "position:y", old.position.y + 60, 1.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	off.tween_callback(old.queue_free)
+	lower_next()
+	play("rumble")
+	play("strain", player.position + Vector3.UP * FLOOR_H, 0.8)
+	player.shake = maxf(player.shake, 0.7)
+	hud.announce("%s\n%s" % [Floors.NAMES[way.plan], Floors.TWISTS[way.twist].name] if way else Floors.NAMES.get(Floors.plan_of(tower_seed, wave + 1), "THE USUAL"))
 
 # A place by the stairs you leave by: this far towards the middle of the floor, and this far out from the first step.
 func by_stairs(aside: float, out: float) -> Vector3:
@@ -1202,15 +1236,18 @@ func by_stairs(aside: float, out: float) -> Vector3:
 
 # The coffins stand in a row in front of the stairs, looking at them, and the stands along their side.
 func open_market() -> void:
-	picks = 2 if wave % BOSS_EVERY == 0 else 1
+	picks = (2 if wave % BOSS_EVERY == 0 else 1) + int(twist() == "restless")
 	deals = 0
 	coffins.clear()
 	deal_coffins()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%d/%d/market" % [tower_seed, wave])
 	var stands := ["gun", "ammo", "heal"]
-	if wave % BOSS_EVERY == 0:
+	if wave % BOSS_EVERY == 0 or twist() == "brutes":
 		stands.append("pap")
+	if (wave + 1) % BOSS_EVERY: # there's only one way to a boss
+		for i in 2: # on both sides of the first step, looking at you as you come
+			stand("way", ["", "other"][i], by_stairs(3.3 * (i * 2 - 1), 1.3), 0.0 if stairs_of(wave).up < 0 else PI, 0.7 + i * 0.2)
 	for i in stands.size():
 		stand(stands[i], Guns.for_floor(wave + 1, rng) if stands[i] == "gun" else "", by_stairs(2.3, -1.5 - i * 2.2), PI / 2 * signf(by_stairs(1, 0).x - by_stairs(0, 0).x), 1.0 + i * 0.15)
 	stand("redeal", "", by_stairs(5.8, 4.9), PI if stairs_of(wave).up < 0 else 0.0, 1.2)
@@ -1335,6 +1372,10 @@ func spawn_enemy(kind := "") -> void:
 		var spitters := minf(0.1 + wave * 0.03, 0.35) if wave > 2 else 0.0
 		var runners := minf(0.2 + wave * 0.03, 0.45) if wave > 1 else 0.0
 		var hosts := minf(0.05 + wave * 0.01, 0.14) if wave > 3 else 0.0
+		if twist() == "restless":
+			runners = 0.72
+		elif twist() == "infested":
+			hosts = 0.4
 		if boss_due:
 			kind = Enemy.BOSSES[(wave / BOSS_EVERY - 1) % Enemy.BOSSES.size()]
 			boss_due = false
@@ -1377,6 +1418,8 @@ func hatch(host: Node3D) -> void:
 
 func earn(points: int) -> void:
 	if double > 0:
+		points *= 2
+	if twist() == "crowd" and not next:
 		points *= 2
 	cash += points * 3 / 2 if has("goods") else points
 	score += points

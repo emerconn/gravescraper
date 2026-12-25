@@ -6,6 +6,7 @@ const Arena := preload("res://game/arena.gd")
 const Guns := preload("res://game/guns.gd")
 const Perks := preload("res://game/perks.gd")
 const Dressing := preload("res://game/dressing.gd")
+const Floors := preload("res://game/floors.gd")
 const Press := preload("res://game/press.gd")
 const Kit := preload("res://game/kit.gd")
 const Soda := preload("res://game/soda.gd")
@@ -20,22 +21,24 @@ const BITES_FROM := 4 # which is the floor where you may have met them
 const OFFER_TIME := 10.0
 
 const PERKS := Perks.ALL
-const COLORS := {gun = "e8e0c8", ammo = "5dff8f", heal = "ff4a5a", box = "ffb040", pap = "c04dff", redeal = "ffd84a", kit = "7adfff", soda = "ff8a5a"}
+const COLORS := {gun = "e8e0c8", ammo = "5dff8f", heal = "ff4a5a", box = "ffb040", pap = "c04dff", redeal = "ffd84a", kit = "7adfff", soda = "ff8a5a", way = "e8e0c8"}
 const TITLES := {ammo = "AMMO", heal = "PATCH UP", box = "MYSTERY BOX", pap = "PACK-A-PUNCH", redeal = "DIG AGAIN"}
 const DEPTH := 2.8 # how far under the floor they start
 # A coffin's outline from the feet up: [height of each part, how wide it is].
 const COFFIN := [[0.3, 0.6], [0.35, 0.72], [0.4, 0.86], [0.42, 0.98], [0.3, 0.84], [0.28, 0.64]]
 
 var arena: Node3D
-var kind := "" # gun, ammo, heal, box, pap, redeal, kit, soda or coffin
+var kind := "" # gun, ammo, heal, box, pap, redeal, kit, soda, way or coffin
 var item := "" # which gun, upgrade or thing for your pockets
 var shown: Node3D # the gun on display, or what floats in the coffin
 var lid: Node3D
 var press: Press # Pack-a-Punch
+var offers := {} # the other floor, or nothing for the usual one
 var cans: Array[MeshInstance3D] = [] # in the soda machine, and the light behind each
 var lamps: Array[MeshInstance3D] = []
 var rolling := 0.0
 var offer := 0.0 # seconds left to take what the box rolled
+var gifted := false # one of them is free after a blackout
 var fate := "" # of the box: a gun, "jackpot" or "bite"
 
 func _ready() -> void:
@@ -49,6 +52,9 @@ func _ready() -> void:
 		return
 	if kind == "soda":
 		build_machine(color)
+		return
+	if kind == "way":
+		build_way()
 		return
 	var low := kind in ["box", "ammo"]
 	var tall := 1.1 if low else 2.4
@@ -127,12 +133,50 @@ func build_machine(color: Color) -> void:
 		add_child(one)
 		var name_tag := label(perk.name, Color(perk.color), Vector3(x, 2.02, 0.43), true)
 		name_tag.pixel_size = 0.0018
-		var tag := label("$%d" % perk.price, Color("fff4dc"), Vector3(x, 0.78, 0.43), true)
+		var tag := label("$%d" % (perk.price / (2 if arena.twist() == "infested" else 1)), Color("fff4dc"), Vector3(x, 0.78, 0.43), true)
 		tag.pixel_size = 0.0026
 	label("LAST CALL", color, Vector3(0, 2.3, 0.43))
 	for y: float in [2.12, 2.48]:
 		add_child(Arena.mesh_box(Vector3(2.1, 0.025, 0.02), Arena.glow(color), Vector3(0, y, 0.425)))
 	light(color, Vector3(0, 1.6, 1.3))
+
+# A gravestone with a floor carved in it, as you'd see it from above: which way is up on it is the way you're looking.
+func build_way() -> void:
+	var number: int = arena.wave + 1
+	if item:
+		offers = Floors.other_way(arena.tower_seed, number)
+	var twist: Dictionary = Floors.TWISTS[offers.twist] if offers else {}
+	var plan := Floors.preview(arena.tower_seed, number, offers)
+	arena.box(self, Vector3(0, 1.0, 0), Vector3(1.5, 2.0, 0.3), null)
+	var parts := [[Vector3(0, 0.95, 0), Vector3(1.5, 1.9, 0.26), "6b726c"], [Vector3(0, 1.96, 0), Vector3(1.26, 0.14, 0.26), "6b726c"], [Vector3(0, 2.08, 0), Vector3(0.9, 0.12, 0.26), "6b726c"], [Vector3(0, 0.08, 0.02), Vector3(1.7, 0.16, 0.44), "565d58"],
+		[Vector3(0, 1.0, 0.13), Vector3(1.34, 1.3, 0.02), "14171a"]]
+	var ends := Rect2i(plan.keys()[0], Vector2i.ONE)
+	for at: Vector2i in plan:
+		if plan[at] != " ":
+			ends = ends.expand(at)
+	ends.size += Vector2i.ONE
+	var cell := minf(1.24 / ends.size.x, 1.2 / ends.size.y)
+	var turned := -1.0 if arena.stairs_of(arena.wave).up > 0 else 1.0
+	var steps: Rect2i = arena.stairs_of(number).cells
+	for layer: Array in [[".cPSH", 0.03, "6c7871"], ["#", 0.07, "dfe4da"], ["c", 0.05, "c08038"]]:
+		for r: Rect2i in Arena.pieces(plan, layer[0], 99):
+			var mid := (Vector2(r.position) + Vector2(r.size) / 2 - Vector2(ends.position) - Vector2(ends.size) / 2) * cell * turned
+			parts.append([Vector3(mid.x, 1.0 - mid.y, 0.13 + layer[1] / 2), Vector3(r.size.x * cell, r.size.y * cell, layer[1]), layer[2]])
+	show_boxes(parts, self)
+	var up := (Vector2(steps.position) + Vector2(steps.size) / 2 - Vector2(ends.position) - Vector2(ends.size) / 2) * cell * turned # its stairs
+	add_child(Arena.mesh_box(Vector3(steps.size.x * cell, steps.size.y * cell, 0.05), Arena.glow(Color("ffb040"), 1.5), Vector3(up.x, 1.0 - up.y, 0.16)))
+	var color := Color(twist.get("color", "e8e0c8"))
+	for side: float in [-1, 1]: # which one is over you now
+		var edge := Arena.mesh_box(Vector3(0.05, 1.9, 0.3), Arena.glow(color), Vector3(side * 0.77, 0.95, 0))
+		lamps.append(edge)
+		add_child(edge)
+	label(Floors.NAMES[Floors.plan_of(arena.tower_seed, number) if not offers else offers.plan], Color("e8e0c8"), Vector3(0, 1.78, 0.15), true).pixel_size = 0.0036
+	if twist:
+		label(twist.name, color, Vector3(0, 2.84, 0))
+		label("%s, but %s" % [twist.bad, twist.good], Color("e8e0c8"), Vector3(0, 2.46, 0), true)
+	else:
+		label("AN ORDINARY NIGHT", color, Vector3(0, 2.4, 0), true)
+	light(color.lerp(Color("fff0d8"), 0.8), Vector3(0, 1.4, 1.2))
 
 # Which can you're looking at.
 func choose() -> void:
@@ -252,6 +296,9 @@ func show_gun(id: String, level := 0) -> void:
 func _physics_process(delta: float) -> void:
 	if kind == "kit":
 		shown.rotation.y += delta * 0.8
+	if kind == "way":
+		for edge in lamps:
+			edge.visible = offers.get("twist", "") == Floors.twist_of(arena.wave + 1)
 	if kind == "soda":
 		choose()
 		var sold := Soda.sold()
@@ -296,9 +343,10 @@ func price() -> int:
 		"pap": return 0 if press.at >= 0 else PAP_PRICES[mini(arena.player.weapon().level, 1)]
 		"ammo": return 200 + 50 * arena.wave
 		"heal": return 300 + 50 * arena.wave
-		"soda": return PERKS[item].price
+		"soda": return PERKS[item].price / (2 if arena.twist() == "infested" else 1)
+		"way": return 0
 		"redeal": return 250 << mini(arena.deals - 1, 6) # twice as much each time
-	return Guns.ALL[item].price if kind == "gun" else Kit.ALL[item].price
+	return Guns.ALL[item].price if kind == "gun" else Kit.ALL[item].price if arena.twist() != "blackout" or gifted else 0
 
 # Why it can't be used right now, or "" if it can.
 func blocked() -> String:
@@ -325,6 +373,11 @@ func blocked() -> String:
 		"redeal":
 			if arena.picks == 0:
 				return "You took what was yours"
+		"way":
+			if offers.get("twist", "") == Floors.twist_of(arena.wave + 1):
+				return "This floor is waiting over you"
+			if p.position.y > arena.floor_y(arena.wave) + 0.5 or not arena.next:
+				return "Not from up here"
 		"soda":
 			if item in p.perks:
 				return "You've had a %s" % PERKS[item].name
@@ -350,6 +403,7 @@ func prompt() -> String:
 		"redeal": what = "Three other coffins"
 		"kit": what = Kit.ALL[item].name
 		"soda": what = PERKS[item].name
+		"way": what = "Climb to %s instead" % (Floors.TWISTS[offers.twist].name if offers else "an ordinary floor")
 		"gun": what = Guns.ALL[item].name
 	return "[F] " + what + ("  $%d" % price() if price() else "")
 
@@ -362,6 +416,8 @@ func details() -> Array[String]:
 		return Guns.about(item, int(fate == "jackpot"))
 	if kind == "box" and not blocked():
 		return ["opening it wakes the dead, and sometimes it bites"]
+	if kind == "way" and offers and not blocked():
+		return [Floors.TWISTS[offers.twist].bad + ", but " + Floors.TWISTS[offers.twist].good]
 	if kind == "soda" and not blocked():
 		return [PERKS[item].what]
 	if kind == "kit" and not blocked():
@@ -425,7 +481,10 @@ func use() -> void:
 		"soda":
 			arena.play("collision", global_position, 1.5, 2) # it drops into the tray
 			p.kit.drink(item)
+		"way":
+			arena.choose_way(offers)
 		"kit":
+			gifted = true
 			p.kit.add(item)
 			arena.play("rack", null, 1.1, 2)
 			arena.hud.announce(Kit.ALL[item].name)

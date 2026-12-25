@@ -70,7 +70,7 @@ func strip(a) -> void:
 		if map[at] in "#c":
 			map[at] = "."
 	a.Floors.made.clear()
-	a.Floors.made[Vector2i(1, 1)] = map
+	a.Floors.made[Vector3i(1, 1, 0)] = map
 
 func aim(p, at: Vector3) -> void:
 	var to: Vector3 = at - p.camera.global_position
@@ -1957,7 +1957,17 @@ func drones() -> void:
 			await frames(2)
 		var dead_now: int = prey.filter(func(e): return not is_instance_valid(e) or e.health <= 0).size()
 		check(dead_now >= 4 and fired > 5 and not hit_wall and h.position.distance_to(p.position) < 40 and h.position.distance_to(p.position) > 20, "it stays near you but not in your face, clear of everything, and tears them up (%d of 6 in 7 s, %d shots)" % [dead_now, fired])
-		if how == "leaves":
+		if how == "leaves": # the floor is cleared in the middle of a burst: it holds its fire and waits for you, however long you take
+			clear(a)
+			a.next = Node3D.new()
+			h.firing = 1.0
+			h.salvo = 2
+			await frames(20)
+			var spent: Array = [h.shots, h.left]
+			await frames(60 * 40)
+			check(is_instance_valid(h) and h.mood == "hunt" and spent == [h.shots, h.left], "between two floors it doesn't shoot, and its time stands still")
+			a.next.free()
+			a.next = null
 			h.left = 0.0
 		else:
 			h.swept(Vector3.BACK)
@@ -2880,6 +2890,91 @@ func flickers(parts: Array) -> Array:
 				if overlap and (absf(a.end[axis] - b.end[axis]) < 0.0002 or absf(a.position[axis] - b.position[axis]) < 0.0002):
 					bad.append([j, i, "xyz"[axis]])
 	return bad
+
+# Two floors to choose from, one of them with a twist.
+func two_ways(a, p) -> void:
+	var stones := func() -> Array:
+		var all := get_nodes_in_group("shops").filter(func(s): return s.kind == "way" and s.get_parent() == a.level)
+		all.sort_custom(func(x, y): return x.item < y.item)
+		return all
+	a.Floors.picked.clear()
+	a.go_to_floor(3)
+	p.perks.clear()
+	a.to_spawn = 0
+	a.timer = INF
+	a.floor_cleared()
+	await frames(90)
+	var both: Array = stones.call()
+	var plan: String = a.Floors.plan_of(a.tower_seed, 4)
+	check(both.size() == 2 and both[0].blocked() and not both[1].blocked() and both[1].offers.plan not in [plan, a.Floors.plan_of(a.tower_seed, 5)], "two gravestones to choose a floor from")
+	p.position = both[1].global_position + both[1].global_basis.z * 1.5
+	var old: Node3D = a.next
+	var usual: Dictionary = a.Floors.generate(a.tower_seed, 4)
+	both[1].use()
+	check(a.next != old and a.Floors.twist_of(4) == both[1].offers.twist and a.Floors.plan_of(a.tower_seed, 4) == both[1].offers.plan and both[1].blocked() and not both[0].blocked(), "the other one takes its place")
+	await frames(100)
+	check(not is_instance_valid(old) and absf(a.next.position.y - a.floor_y(4)) < 0.1, "and the first is gone")
+	both[0].use()
+	check(a.Floors.twist_of(4) == "" and a.Floors.generate(a.tower_seed, 4) == usual, "you can change your mind")
+	await frames(100)
+	both[1].use()
+	await frames(100)
+	a.enter_next()
+	check(a.wave == 4 and a.twist() == both[1].offers.twist and a.map == a.Floors.generate(a.tower_seed, 4) and a.map != usual, "you climb to the one you chose")
+	await frames(150)
+	# What each of them does, and what you get for it.
+	for id: String in a.Floors.TWISTS:
+		a.Floors.picked = {6: {plan = "maze", twist = id}}
+		a.go_to_floor(6)
+		a.timer = INF
+		var many: int = a.to_spawn
+		var brutes: int = a.rare.count("brute")
+		var lamps: int = a.level.find_children("*", "OmniLight3D", true, false).filter(func(l): return l.omni_range == a.LAMP_REACH).size()
+		var kinds := {}
+		a.rare.clear()
+		for i in 80:
+			a.spawn_enemy()
+			var e = get_nodes_in_group("enemies")[-1]
+			kinds[e.kind] = kinds.get(e.kind, 0) + 1
+			e.free()
+		a.alive = 0
+		a.cash = 0
+		a.earn(10)
+		var pays: int = a.cash
+		a.to_spawn = 0
+		p.perks.clear()
+		a.floor_cleared()
+		await frames(60)
+		var stands := {}
+		for s in get_nodes_in_group("shops"):
+			if s.get_parent() == a.level:
+				stands[s.kind] = s
+		match id:
+			"crowd": check(many == 33 and pays == 20, "FULL HOUSE: half as many again, and they pay double (%d, $%d)" % [many, pays])
+			"restless": check(kinds.get("runner", 0) > 40 and a.picks == 2, "THE RESTLESS: most run, and you take two coffins (%d of 80)" % kinds.get("runner", 0))
+			"blackout":
+				a.cash = 0
+				var free: int = stands.kit.price()
+				stands.kit.use()
+				check(lamps == 0 and free == 0 and "" in p.kit.have and p.kit.have != ["", ""] and stands.kit.price() > 0, "BLACKOUT: no lamps, and one thing for your pockets is free")
+				p.kit.have.assign(["", ""])
+			"infested":
+				stands.soda.item = "skull"
+				check(kinds.get("host", 0) > 18 and stands.soda.price() == 1250, "INFESTED: parasites in many, and sodas are cheap (%d of 80, $%d)" % [kinds.get("host", 0), stands.soda.price()])
+			"brutes": check(brutes >= 2 and stands.has("pap"), "HEAVYWEIGHTS: brutes, and Pack-a-Punch")
+		if id != "crowd":
+			check(many == 22 and pays == 10, "%s: as many as ever, for the usual money" % id)
+	a.Floors.picked.clear()
+	a.go_to_floor(4)
+	a.to_spawn = 0
+	a.timer = INF
+	a.floor_cleared()
+	await frames(60)
+	check(stones.call().is_empty(), "there's only one way to a boss")
+	a.go_to_floor(1)
+	a.timer = INF
+	a.to_spawn = 0
+	await frames(5)
 
 # The upgrades that link two builds, and the mystery box.
 func more_upgrades(a, p, fresh: Callable, at_head: Callable) -> void:
@@ -3962,6 +4057,7 @@ func guns() -> void:
 	a.earn(100)
 	check(a.cash == 150, "Grave Goods: half as much money again")
 	await more_upgrades(a, p, fresh, at_head)
+	await two_ways(a, p)
 	p.perks.clear()
 	p.health = p.max_health
 	p.rotation.y = 0
@@ -4191,10 +4287,15 @@ func floors() -> void:
 	var seen := {}
 	var themes := {}
 	var count := 0
+	var others := 0
 	for tower in range(1, 201):
 		a.tower_seed = tower * 2477
 		for n: int in [1, 2, 3, 4, 5, 6, 8, 11, 14, 17, 20, 43]:
 			count += 1
+			a.Floors.picked.clear()
+			if tower % 2 and n > 1 and n % 5: # the one you can climb to instead
+				a.Floors.picked[n] = a.Floors.other_way(a.tower_seed, n)
+				others += int(a.Floors.plan_of(a.tower_seed, n) == a.Floors.picked[n].plan)
 			var map: Dictionary = a.Floors.generate(a.tower_seed, n)
 			seen["".join(map.values())] = true
 			themes[a.Floors.theme(a.tower_seed, n).name] = true
@@ -4219,7 +4320,8 @@ func floors() -> void:
 					ok = ok and a.spawns.any(func(s): return s.distance_to(here) > 10)
 			if not ok:
 				bad.append([a.tower_seed, n])
-	check(bad.is_empty(), "%d generated floors are all fair and climbable %s" % [count, bad.slice(0, 5)])
+	a.Floors.picked.clear()
+	check(bad.is_empty() and others == 900, "%d generated floors are all fair and climbable, %d of them the other way %s" % [count, others, bad.slice(0, 5)])
 	check(seen.size() > count * 0.99, "floors are different (%d of %d unique)" % [seen.size(), count])
 	check(themes.size() == a.Floors.THEMES.size(), "every theme turns up")
 

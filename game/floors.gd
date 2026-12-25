@@ -36,6 +36,17 @@ const PLANS := {
 	islands = 1.05, # platforms with bridges between them
 	arena = 1.1, # for bosses
 }
+# What each is called where you choose your next floor.
+const NAMES := {yard = "OPEN GROUND", streets = "STREETS", rooms = "ROOMS", aisles = "LONG AISLES", maze = "A MAZE", rings = "RINGS", nave = "A GREAT HALL", islands = "ISLANDS"}
+# What can be different about the other floor you could climb to: worse in one way, and worth it in another. from: which floor.
+# arena.gd does all of it: search for the name in quotes.
+const TWISTS := {
+	crowd = {name = "FULL HOUSE", bad = "half as many again", good = "they all pay double", from = 2, color = "ffb040"},
+	restless = {name = "THE RESTLESS", bad = "most of them run", good = "take one more coffin", from = 2, color = "ff5a4a"},
+	blackout = {name = "BLACKOUT", bad = "no lamps, thick fog", good = "a free drone at its end", from = 2, color = "7adfff"},
+	infested = {name = "INFESTED", bad = "parasites in many", good = "sodas for half the price", from = 4, color = "a8e05a"},
+	brutes = {name = "HEAVYWEIGHTS", bad = "two more brutes", good = "Pack-a-Punch at its end", from = 4, color = "c04dff"},
+}
 const PATCHES := [
 	[["....", ".cc.", "....", "...."], ["#...", "....", "....", "...#"], ["....", "..c.", ".c..", "...."], [".##.", ".#..", "....", "...."], ["....", "...#", "...#", "...."]],
 	[["#..#", "....", "....", "#..#"], ["....", ".#..", "....", "...#"], ["#...", "..c.", "....", "..#."], ["....", ".#.#", "....", ".#.#"]],
@@ -46,6 +57,7 @@ const PATCHES := [
 const WAYS: Array[Vector2i] = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 
 static var made := {} # the last few maps, because each takes a moment
+static var picked := {} # floor number: {plan, twist}, where you chose the other one
 
 static func block_of(floor_number: int) -> int:
 	return (floor_number - 1) / Arena.BOSS_EVERY
@@ -66,7 +78,37 @@ static func theme(tower: int, floor_number: int) -> Dictionary:
 	var order := [0] + shuffled(range(1, THEMES.size()), "%d themes %d" % [tower, block_of(floor_number) / THEMES.size()])
 	return THEMES[order[block_of(floor_number) % THEMES.size()]]
 
+# The other floor you could climb to instead: another plan than this one and the next, and a twist.
+static func other_way(tower: int, floor_number: int) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%d/%d/other way" % [tower, floor_number])
+	var was: Variant = picked.get(floor_number)
+	picked.erase(floor_number)
+	var not_these := [plan_of(tower, floor_number), plan_of(tower, floor_number + 1), "arena"]
+	if was:
+		picked[floor_number] = was
+	var plans := PLANS.keys().filter(func(k: String) -> bool: return k not in not_these)
+	var twists := TWISTS.keys().filter(func(k: String) -> bool: return TWISTS[k].from <= floor_number)
+	return {plan = plans[rng.randi() % plans.size()], twist = twists[rng.randi() % twists.size()]}
+
+static func twist_of(floor_number: int) -> String:
+	return picked[floor_number].twist if floor_number in picked else ""
+
+# The map it would have, whichever you've chosen. way: {} for the usual one.
+static func preview(tower: int, floor_number: int, way: Dictionary) -> Dictionary:
+	var was: Variant = picked.get(floor_number)
+	picked.erase(floor_number)
+	if way:
+		picked[floor_number] = way
+	var map := generate(tower, floor_number)
+	picked.erase(floor_number)
+	if was:
+		picked[floor_number] = was
+	return map
+
 static func plan_of(tower: int, floor_number: int) -> String:
+	if floor_number in picked:
+		return picked[floor_number].plan
 	if floor_number % Arena.BOSS_EVERY == 0:
 		return "arena"
 	if floor_number == 1: # easy to read, for a start
@@ -103,9 +145,9 @@ static func area(tower: int, floor_number: int) -> Rect2i:
 
 # A map is a dictionary from cell to character, so cells can be below zero.
 static func generate(tower: int, floor_number: int) -> Dictionary:
-	var key := Vector2i(tower, floor_number)
+	var key := Vector3i(tower, floor_number, int(floor_number in picked))
 	if key not in made:
-		if made.size() > 3:
+		if made.size() > 5:
 			made.clear()
 		made[key] = make(tower, floor_number)
 	return made[key]
