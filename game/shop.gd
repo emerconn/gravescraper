@@ -8,6 +8,7 @@ const Perks := preload("res://game/perks.gd")
 const Dressing := preload("res://game/dressing.gd")
 const Press := preload("res://game/press.gd")
 const Kit := preload("res://game/kit.gd")
+const Soda := preload("res://game/soda.gd")
 const REACH := 2.6
 const BOX_PRICE := 950
 const PAP_PRICES := [5000, 10000]
@@ -16,18 +17,20 @@ const ROLL_TIME := 2.0
 const OFFER_TIME := 10.0
 
 const PERKS := Perks.ALL
-const COLORS := {gun = "e8e0c8", ammo = "5dff8f", heal = "ff4a5a", box = "ffb040", pap = "c04dff", redeal = "ffd84a", kit = "7adfff"}
+const COLORS := {gun = "e8e0c8", ammo = "5dff8f", heal = "ff4a5a", box = "ffb040", pap = "c04dff", redeal = "ffd84a", kit = "7adfff", soda = "ff8a5a"}
 const TITLES := {ammo = "AMMO", heal = "PATCH UP", box = "MYSTERY BOX", pap = "PACK-A-PUNCH", redeal = "DIG AGAIN"}
 const DEPTH := 2.8 # how far under the floor they start
 # A coffin's outline from the feet up: [height of each part, how wide it is].
 const COFFIN := [[0.3, 0.6], [0.35, 0.72], [0.4, 0.86], [0.42, 0.98], [0.3, 0.84], [0.28, 0.64]]
 
 var arena: Node3D
-var kind := "" # gun, ammo, heal, box, pap, redeal, kit or coffin
+var kind := "" # gun, ammo, heal, box, pap, redeal, kit, soda or coffin
 var item := "" # which gun, upgrade or thing for your pockets
 var shown: Node3D # the gun on display, or what floats in the coffin
 var lid: Node3D
 var press: Press # Pack-a-Punch
+var cans: Array[MeshInstance3D] = [] # in the soda machine, and the light behind each
+var lamps: Array[MeshInstance3D] = []
 var rolling := 0.0
 var offer := 0.0 # seconds left to take what the box rolled
 
@@ -39,6 +42,9 @@ func _ready() -> void:
 	var color := Color(COLORS[kind])
 	if kind == "pap":
 		build_press(color)
+		return
+	if kind == "soda":
+		build_machine(color)
 		return
 	var low := kind in ["box", "ammo"]
 	var tall := 1.1 if low else 2.4
@@ -91,6 +97,46 @@ func build_press(color: Color) -> void:
 	press = Press.new()
 	press.arena = arena
 	add_child(press)
+
+# Four windows with a can in each, a price under them, and a sign that never quite stays on.
+func build_machine(color: Color) -> void:
+	arena.box(self, Vector3(0, 1.25, 0), Vector3(2.36, 2.5, 0.84), null)
+	var parts := [[Vector3(0, 0.12, 0), Vector3(2.3, 0.24, 0.76), "1c1a1a"], [Vector3(0, 0.55, 0), Vector3(2.36, 0.62, 0.84), "7a2018"], [Vector3(0, 2.22, 0), Vector3(2.36, 0.56, 0.84), "7a2018"], [Vector3(0, 1.4, -0.24), Vector3(2.2, 1.1, 0.34), "241c1c"],
+		[Vector3(0, 2.56, -0.03), Vector3(2.0, 0.13, 0.74), "6a1a14"], [Vector3(0, 2.67, -0.05), Vector3(1.5, 0.11, 0.66), "5c1611"], # rounded like a gravestone
+		[Vector3(0, 0.5, 0.41), Vector3(0.9, 0.26, 0.06), "0c0a0a"], [Vector3(0, 0.66, 0.44), Vector3(0.98, 0.05, 0.1), "8a8e92"], [Vector3(0, 0.35, 0.44), Vector3(0.98, 0.05, 0.12), "8a8e92"],
+		[Vector3(0.6, 0.6, 0.425), Vector3(0.34, 0.12, 0.02), "a8482c"], [Vector3(-0.86, 0.42, 0.425), Vector3(0.22, 0.3, 0.02), "5a3020"], [Vector3(-0.7, 0.32, 0.425), Vector3(0.16, 0.14, 0.02), "4a2a1c"], [Vector3(0.98, 0.36, 0.425), Vector3(0.2, 0.2, 0.02), "5a3020"], # rust
+		[Vector3(0, 0.86, 0.1), Vector3(2.2, 0.05, 0.62), "8a8e92"]]
+	for k in 5: # what holds the glass
+		parts.append([Vector3((k - 2) * (Soda.WIDE + 0.03), 1.4, 0.36), Vector3(0.07, 1.1, 0.1) if k % 4 else Vector3(0.18, 1.1, 0.12), "7a2018"])
+	show_boxes(parts, self)
+	var sold := Soda.sold()
+	for k in sold.size():
+		var perk: Dictionary = PERKS[sold[k]]
+		var x := (k - 1.5) * (Soda.WIDE + 0.03)
+		var lamp := Arena.mesh_box(Vector3(Soda.WIDE - 0.04, 1.04, 0.02), Arena.glow(Color(perk.color).darkened(0.55), 0.6), Vector3(x, 1.4, -0.06))
+		lamps.append(lamp)
+		add_child(lamp)
+		var one := Soda.can(sold[k])
+		one.position = Vector3(x, 1.42, 0.14)
+		one.scale = Vector3.ONE * 4.4
+		cans.append(one)
+		add_child(one)
+		var name_tag := label(perk.name, Color(perk.color), Vector3(x, 2.02, 0.43), true)
+		name_tag.pixel_size = 0.0018
+		var tag := label("$%d" % perk.price, Color("fff4dc"), Vector3(x, 0.78, 0.43), true)
+		tag.pixel_size = 0.0026
+	label("LAST CALL", color, Vector3(0, 2.3, 0.43))
+	for y: float in [2.12, 2.48]:
+		add_child(Arena.mesh_box(Vector3(2.1, 0.025, 0.02), Arena.glow(color), Vector3(0, y, 0.425)))
+	light(color, Vector3(0, 1.6, 1.3))
+
+# Which can you're looking at.
+func choose() -> void:
+	var eyes: Camera3D = arena.player.camera
+	var from := to_local(eyes.global_position)
+	var way := global_basis.inverse() * -eyes.global_basis.z
+	var x := from.x + (way.x / way.z * (0.42 - from.z) if way.z < -0.2 else 0.0)
+	item = Soda.sold()[clampi(floori(x / (Soda.WIDE + 0.03) + 2), 0, 3)]
 
 # You left without it. It's yours, so it comes along.
 func _exit_tree() -> void:
@@ -194,6 +240,15 @@ func show_gun(id: String) -> void:
 func _physics_process(delta: float) -> void:
 	if kind == "kit":
 		shown.rotation.y += delta * 0.8
+	if kind == "soda":
+		choose()
+		var sold := Soda.sold()
+		for k in cans.size():
+			var mine: bool = arena.shop == self and item == sold[k]
+			cans[k].rotation.y = cans[k].rotation.y + delta * 2.4 if mine else lerp_angle(cans[k].rotation.y, 0.25 * (1.5 - k), 0.1)
+			cans[k].scale = cans[k].scale.lerp(Vector3.ONE * (5.0 if mine else 4.4), 0.2)
+			cans[k].visible = sold[k] not in arena.player.perks
+			lamps[k].visible = cans[k].visible and (mine or randf() > 0.015)
 	if kind == "coffin":
 		shown.rotation.y += delta * 1.4
 		shown.position.y = 1.28 + sin(Time.get_ticks_msec() / 500.0) * 0.04
@@ -219,6 +274,7 @@ func price() -> int:
 		"pap": return 0 if press.at >= 0 else PAP_PRICES[mini(arena.player.weapon().level, 1)]
 		"ammo": return 200 + 50 * arena.wave
 		"heal": return 300 + 50 * arena.wave
+		"soda": return PERKS[item].price
 		"redeal": return 250 << mini(arena.deals - 1, 6) # twice as much each time
 	return Guns.ALL[item].price if kind == "gun" else Kit.ALL[item].price
 
@@ -245,6 +301,9 @@ func blocked() -> String:
 		"redeal":
 			if arena.picks == 0:
 				return "You took what was yours"
+		"soda":
+			if item in p.perks:
+				return "You've had a %s" % PERKS[item].name
 		"kit":
 			if p.kit.full():
 				return "You can't carry more. Use one with 3 or 4"
@@ -266,6 +325,7 @@ func prompt() -> String:
 		"heal": what = "Back to full health"
 		"redeal": what = "Three other coffins"
 		"kit": what = Kit.ALL[item].name
+		"soda": what = PERKS[item].name
 		"gun": what = Guns.ALL[item].name
 	return "[F] " + what + ("  $%d" % price() if price() else "")
 
@@ -276,6 +336,8 @@ func details() -> Array[String]:
 		return Guns.upgrade(g.id, g.level)
 	if kind == "gun" and not blocked() or kind == "box" and offer > 0:
 		return Guns.about(item, 0)
+	if kind == "soda" and not blocked():
+		return [PERKS[item].what]
 	if kind == "kit" and not blocked():
 		return [Kit.ALL[item].what, "press %s to set it off" % ("3" if p_has_room(0) else "4")]
 	return []
@@ -329,6 +391,9 @@ func use() -> void:
 		"gun":
 			p.take(item)
 			arena.play("buy")
+		"soda":
+			arena.play("collision", global_position, 1.5, 2) # it drops into the tray
+			p.kit.drink(item)
 		"kit":
 			p.kit.add(item)
 			arena.play("rack", null, 1.1, 2)

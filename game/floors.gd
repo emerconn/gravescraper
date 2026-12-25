@@ -158,7 +158,7 @@ static func near_stairs(at: Vector2i) -> bool:
 
 # Where the coffins come up in front of the stairs once this floor is cleared.
 static func landing(floor_number: int) -> Rect2i:
-	return Rect2i(1, 11, 7, 3) if floor_number % 2 else Rect2i(10, 2, 7, 3)
+	return Rect2i(1, 11, 9, 3) if floor_number % 2 else Rect2i(8, 2, 9, 3)
 
 static func kept_clear(at: Vector2i, floor_number: int) -> bool:
 	return near_stairs(at) or landing(floor_number).has_point(at)

@@ -310,11 +310,11 @@ func warm_up() -> void:
 	all.add_child(sign)
 	for kind: String in DROPS:
 		all.add_child(drop_sign(kind))
-	for id: String in ["kin", "skull"]:
+	for id: String in ["kin", "deep", "soda"]:
 		var c := Shop.new()
 		c.arena = self
-		c.kind = "coffin"
-		c.item = id
+		c.kind = "coffin" if id != "soda" else id
+		c.item = id if id != "soda" else ""
 		c.process_mode = PROCESS_MODE_DISABLED
 		all.add_child(c)
 		c.remove_from_group("shops")
@@ -1213,6 +1213,7 @@ func open_market() -> void:
 		stand(stands[i], Guns.for_floor(wave + 1, rng) if stands[i] == "gun" else "", by_stairs(2.3, -1.5 - i * 2.2), PI / 2 * signf(by_stairs(1, 0).x - by_stairs(0, 0).x), 1.0 + i * 0.15)
 	stand("redeal", "", by_stairs(5.8, 4.9), PI if stairs_of(wave).up < 0 else 0.0, 1.2)
 	stand("kit", Player.Kit.for_floor(wave, rng), by_stairs(8.2, 4.9), PI if stairs_of(wave).up < 0 else 0.0, 1.35)
+	stand("soda", "", by_stairs(10.9, 4.9), PI if stairs_of(wave).up < 0 else 0.0, 1.5)
 
 func stand(kind: String, item: String, at: Vector3, turn: float, delay: float) -> Shop:
 	var it := Shop.new()

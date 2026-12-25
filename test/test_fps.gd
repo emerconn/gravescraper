@@ -3291,11 +3291,11 @@ func guns() -> void:
 				clear_of = clear_of and spots.all(func(o): return o.distance_to(s.position) > 1.7)
 				spots.append(s.position)
 		check(clear_of, "floor %d: coffins and stands have room and leave the stairs free" % n)
-		check(stands.coffin.size() == 3 and stands.has("gun") and stands.has("redeal") and stands.has("pap") == (n == 5), "floor %d offers three coffins%s" % [n, " and Pack-a-Punch" if n == 5 else ""])
+		check(stands.coffin.size() == 3 and stands.has("gun") and stands.has("redeal") and stands.has("soda") and stands.has("pap") == (n == 5), "floor %d offers three coffins%s" % [n, " and Pack-a-Punch" if n == 5 else ""])
 		var middle: float = stands.coffin.reduce(func(sum, s): return sum + s.position.x, 0.0) / 3
 		check(absf(middle - a.stairwell(n).get_center().x) < 0.01, "centred on the stairs")
 		var builds: Array = stands.coffin.map(func(s): return a.Perks.ALL[s.item].build).filter(func(b): return b != "")
-		check(builds.all(func(b): return builds.count(b) == 1), "from different builds")
+		check(builds.all(func(b): return builds.count(b) == 1) and stands.coffin.all(func(s): return not a.Perks.ALL[s.item].has("price")), "from different builds, and no sodas")
 		a.cash = 0
 		var taken := 0
 		for c in stands.coffin:
@@ -3337,6 +3337,38 @@ func guns() -> void:
 			machine.free()
 			check(p.guns[0].level == 1 and not p.guns[0].has("away") and p.gun.visible, "if you leave without it, it comes along")
 			stands.erase("pap")
+			# The soda machine: you look at one of four, and drink it.
+			var sodas = stands.soda[0]
+			p.perks.clear()
+			p.position = sodas.global_position + sodas.global_basis.z * 1.7
+			p.camera.rotation.x = 0.0
+			var seen := []
+			for turn: float in [0.4, 0.13, -0.13, -0.4]:
+				p.rotation.y = sodas.global_rotation.y + turn
+				await frames(2)
+				seen.append(sodas.item)
+			check(seen == ["skull", "hands", "feet", "wind"] and a.shop == sodas, "the machine has four sodas, and you look at one to choose it %s" % [seen])
+			p.rotation.y = sodas.global_rotation.y + 0.4
+			await frames(2)
+			a.cash = 2499
+			sodas.use()
+			check(a.cash == 2499 and p.kit.how == "", "too dear")
+			a.cash = 6000
+			sodas.use()
+			check(a.cash == 3500 and p.hands_full() and p.perks.is_empty(), "you pay, and drink it before it does anything")
+			await frames(170)
+			check(p.perks == ["skull"] and p.max_health == 175 and p.health == 175 and not p.hands_full() and p.grabbing.is_empty(), "three gulps later it works, and your hands are free")
+			sodas.use()
+			check(a.cash == 3500, "one of each is enough")
+			p.rotation.y = sodas.global_rotation.y - 0.4
+			await frames(2)
+			sodas.use()
+			await frames(20)
+			p.kit.cancel()
+			check(p.perks == ["skull", "wind"] and a.cash == 500, "whatever stops you, you get what you paid for")
+			p.perks.clear()
+			p.max_health = 100
+			p.health = 100
 			stands.redeal[0].use()
 			check(a.deals == 1, "nothing to dig for once you've chosen")
 	p.perks.clear()

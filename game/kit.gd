@@ -8,6 +8,7 @@ const Armory := preload("res://game/armory.gd")
 const Quad := preload("res://game/quad.gd")
 const Dart := preload("res://game/dart.gd")
 const Gunship := preload("res://game/gunship.gd")
+const Soda := preload("res://game/soda.gd")
 const SLOTS := 2
 # what: for the stand. price: there. go: when it leaves your hands, over: when you have your gun again, in seconds.
 const ALL := {
@@ -26,7 +27,8 @@ var me: CharacterBody3D
 var arena: Node3D
 var have: Array[String] = ["", ""]
 var flying: Array[Node3D] = [] # what's out there, as many as you like
-var how := "" # what you're setting off, empty when your hands are free
+var how := "" # what you're setting off, or "soda", and empty when your hands are free
+var soda := "" # which one you're drinking, until it's down
 var t := 0.0
 var slot := 0
 var prop: Node3D
@@ -53,14 +55,23 @@ func keys() -> void:
 func begin(i: int) -> void:
 	arena = me.arena
 	slot = i
-	how = have[i]
+	take_up(have[i], Gunship.flare_model() if have[i] == "apache" else model(have[i]))
+
+# A can from the machine.
+func drink(id: String) -> void:
+	arena = me.arena
+	soda = id
+	take_up("soda", Soda.can(id))
+
+func take_up(what: String, thing: Node3D) -> void:
+	how = what
+	prop = thing
 	t = 0.0
 	happened.clear()
 	me.reloading = 0
 	me.held_for = 0
 	me.draw = 0
 	me.blow = 9.0
-	prop = Gunship.flare_model() if how == "apache" else model(how)
 	me.camera.add_child(prop)
 	for side: int in [1, -1]:
 		var h := Node3D.new()
@@ -74,6 +85,7 @@ func begin(i: int) -> void:
 func cancel() -> void:
 	if how == "":
 		return
+	Soda.give(self)
 	how = ""
 	if is_instance_valid(prop):
 		prop.queue_free()
@@ -96,8 +108,11 @@ func step(delta: float) -> void:
 		cancel()
 		return
 	t += delta
-	call("throw_" + how, delta)
-	if t >= ALL[how].over:
+	if how == "soda":
+		Soda.drink(self, delta)
+	else:
+		call("throw_" + how, delta)
+	if t >= (ALL[how].over if how in ALL else Soda.OVER):
 		cancel()
 
 # It leaves your hands, where it is right now.

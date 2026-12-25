@@ -716,7 +716,7 @@ func paint_prompt() -> void:
 	if arena.player.leech:
 		paint_leech()
 		return
-	var what: String = arena.shop.prompt() if arena.shop else ""
+	var what: String = arena.shop.prompt() if arena.shop and not arena.player.hands_full() else ""
 	if what == "":
 		return
 	var usable := what.begins_with("[F] ")

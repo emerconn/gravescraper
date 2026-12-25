@@ -1,12 +1,12 @@
 extends RefCounted
-# Every upgrade a coffin can hold. Those without a build help anybody. The rest belong to one, and feed each other: they
+# Every upgrade there is. Those with a price are sodas from the machine (soda.gd), and coffins hold the rest. Those without a build help anybody. The rest belong to one, and feed each other: they
 # should change what you do, not only make a number bigger. What each does is where it happens: search for its id in quotes.
 
 const ALL := {
-	skull = {name = "THICK SKULL", what = "75 more health", build = "", color = "e8e0c8"},
-	hands = {name = "QUICK HANDS", what = "reload twice as fast", build = "", color = "e8e0c8"},
-	feet = {name = "FAST FEET", what = "20% faster, and longer sprints", build = "", color = "e8e0c8"},
-	wind = {name = "SECOND WIND", what = "get back up once", build = "", color = "e8e0c8"},
+	skull = {name = "THICK SKULL", what = "75 more health", build = "", color = "ff5a4a", price = 2500},
+	hands = {name = "QUICK HANDS", what = "reload twice as fast", build = "", color = "ffc83a", price = 2000},
+	feet = {name = "FAST FEET", what = "20% faster, and longer sprints", build = "", color = "5dff8f", price = 1500},
+	wind = {name = "SECOND WIND", what = "get back up once", build = "", color = "6ab8ff", price = 3000},
 	deep = {name = "DEEP POCKETS", what = "50% bigger magazines", build = "", color = "e8e0c8"},
 	goods = {name = "GRAVE GOODS", what = "50% more money", build = "", color = "e8e0c8"},
 	# The Evictor: get them off your roof.
@@ -44,7 +44,7 @@ static func deal(owned: Array, many: int, rng: RandomNumberGenerator) -> Array[S
 	for id: String in owned:
 		started[ALL[id].build] = started.get(ALL[id].build, 0) + 1
 	while dealt.size() < many:
-		var pool := ALL.keys().filter(func(id: String) -> bool: return id not in owned and id not in dealt)
+		var pool := ALL.keys().filter(func(id: String) -> bool: return id not in owned and id not in dealt and not ALL[id].has("price"))
 		var other := pool.filter(func(id: String) -> bool:
 			return ALL[id].build == "" or not dealt.any(func(d: String) -> bool: return ALL[d].build == ALL[id].build))
 		if other:
