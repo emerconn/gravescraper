@@ -295,7 +295,7 @@ func kinds() -> void:
 		for k in 6:
 			put("walker", Vector3(8 + k * 3, 0, 8), k % 2)
 		put("brute", Vector3(12, 0, 6), 1)
-		put("boss", Vector3(20, 0, 6), 0)
+		put("boss", Vector3(20, 0, 6), 0).charge = 9e9 # it doesn't run off
 	await wait(2)
 	check(a.coop.roll.size() == 8, "everybody has them (%d)" % a.coop.roll.size())
 	await same("big ones")
@@ -357,6 +357,8 @@ func kinds() -> void:
 	await all_at("calm")
 	if who == 0:
 		for e in a.coop.roll.values():
+			if e.boss: # all three of its phases at once
+				e.chief.sure = true
 			e.hurt(99999 if e.kind != "walker" else e.health) # in one piece, for the necromancer
 	check(await until(func() -> bool: return a.coop.roll.is_empty(), 6), "they die for everybody (%d left)" % a.coop.roll.size())
 	await wait(2.5)
@@ -396,6 +398,66 @@ func kinds() -> void:
 	await wait(1)
 	await havoc(0.5)
 	await same("the end")
+
+# The bosses: whoever it isn't after sees it change, feels what it does, and hurts it as much.
+func chiefs() -> void:
+	await in_order([0, 1])
+	await enter_room()
+	a.timer = INF
+	for e in a.coop.roll.values():
+		e.hurt(9999)
+	a.to_spawn = 5
+	var p = a.player
+	p.god = true
+	await all_at("begin")
+	for kind: String in a.Boss.KINDS:
+		p.position = Vector3(14 + who * 6, 0, 20)
+		p.velocity = Vector3.ZERO
+		if who == 0:
+			var made = put(kind, Vector3(17, 0, 8), 1)
+			made.charge = 9e9
+		check(await until(func() -> bool: return of_kind(kind).size() == 1, 5), "a %s comes" % kind)
+		var b = of_kind(kind)[0]
+		b.charge = 9e9
+		b.attack = 9e9
+		b.speed = 0.0
+		await wait(1.0)
+		check(b.whose == 1 and b.position.distance_to(Vector3(17, b.position.y, 8)) < 30, "it's after TWO")
+		await all_at(kind)
+		if who == 0: # and ONE hurts it
+			b.hurt(b.max_health * 2)
+		check(await until(func() -> bool: return b.chief.phase == 1, 3), "everybody sees it change (%d of %d)" % [b.health, b.max_health])
+		await wait(3.2)
+		await all_at(kind + " changed")
+		b.charge = 9e9
+		p.fall.how = ""
+		p.god = false
+		p.safe = -1.0
+		p.health = 100
+		p.position = Vector3(16 + who * 2, 0, 14)
+		await wait(0.3)
+		if who == 1:
+			b.does("ring", Vector3(17, 0, 10), Vector3.ZERO, 14.0)
+		await until(func() -> bool: return p.health < 100, 4)
+		check(p.health < 100, "and feels what it does to the floor (%d)" % p.health)
+		p.god = true
+		await all_at(kind + " did that")
+		b.chief.lately = 0.0
+		if who == 0:
+			b.hurt(b.max_health * 2)
+		check(await until(func() -> bool: return b.chief.phase == 2, 3), "and again")
+		await wait(3.2)
+		await same(kind + " again")
+		b.charge = 9e9
+		b.chief.sure = true
+		if who == 0:
+			b.hurt(b.max_health * 2)
+		check(await until(func() -> bool: return a.coop.roll.is_empty(), 4), "it dies for both")
+		await until(func() -> bool: return not get_node_count_in_group("bowing"), 12)
+		await all_at(kind + " is dead")
+		for e in get_nodes_in_group("bodies") + get_nodes_in_group("enemies"):
+			e.queue_free()
+		await wait(0.5)
 
 func of_kind(kind: String) -> Array:
 	return a.coop.roll.values().filter(func(e) -> bool: return e.kind == kind)

@@ -1556,6 +1556,7 @@ func hurler(a, p) -> void:
 	h.lose(11)
 	await frames(3)
 	check(h.burden.size() == 3 and h.free_arms().is_empty() and h.pieces[13].has("gone") and not h.crawling, "an arm of the second pair comes off, and drops what it held")
+	h.chief.sure = true
 	h.hurt(h.health)
 	await frames(3)
 	check(held.all(func(e): return e.held <= 0), "and it lets go of all of them when it dies")
@@ -1570,12 +1571,12 @@ func hurler(a, p) -> void:
 	h.charge = 0.0
 	await frames(90)
 	check(not h.can_throw() and h.hoisting < 0, "without any it can't")
-	for n in [5, 10, 15, 20]:
+	for n in [5, 10, 15, 20]: # which order they come in: test_bosses.gd
 		clear(a)
 		a.wave = n
 		a.boss_due = true
 		a.spawn_enemy()
-		check(a.boss.kind == ("boss" if n % 10 else "hurler") and a.boss.boss, "floor %d has the %s" % [n, a.boss.kind])
+		check(a.boss.kind == a.Boss.who(a.tower_seed, n) and a.boss.boss, "floor %d has the %s" % [n, a.boss.kind])
 	a.wave = 1
 	stand_at(a, p, Vector3(18, 0, 3))
 
@@ -2333,6 +2334,7 @@ func kaboom(a, p) -> void:
 	them.append(dummy(a, Vector3(12, 2, 9), "floater"))
 	them[-1].air = 1.0
 	var chief = dummy(a, Vector3(18, 0, 15), "boss")
+	chief.charge = INF # it just stands there
 	var strong: int = chief.health
 	var health: int = p.health
 	a.to_spawn = 5
@@ -3606,9 +3608,7 @@ func guns() -> void:
 		tough.wound(2, Vector3(randf_range(-0.1, 0.1), randf_range(-0.3, 0.3), -0.1), 200)
 		tough.wound(1, Vector3(randf_range(-0.2, 0.2), randf_range(-0.2, 0.2), -0.2), 200)
 		await frames(1)
-	check(tough.crawling and tough.health > 0, "a boss that loses a leg crawls, and doesn't die of head wounds")
-	await frames(60)
-	check(tough.pieces[0].mesh.global_position.y < 0.7 * tough.size, "and lies down instead of floating")
+	check(not tough.crawling and tough.health > 0 and not tough.pieces[2].has("gone") and not tough.pieces[1].has("gone"), "a boss keeps its legs and its head, however much you shoot at them")
 	var hollow = dummy(a, Vector3(14, 0, 9))
 	hollow.health = 100000
 	var holes := 0
@@ -4490,7 +4490,7 @@ func guns() -> void:
 		await physics_frame
 		if p.health < 100:
 			break
-	check(p.health == 65, "the boss reaches you and hits hard (%d left)" % p.health)
+	check(p.health < 80, "the boss reaches you and hits hard (%d left)" % p.health)
 	a.free()
 
 # At every edge of real floors your free hand finds the parapet or the railing, but never the invisible fence above it.

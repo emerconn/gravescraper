@@ -1,12 +1,11 @@
 extends "res://game/enemy.gd"
-# Whatever weighs 300 kilos: the brute, the boss of floor 5, and the walk, the turns and the blows they share with the hurler.
+# Whatever weighs 300 kilos: the brute, and the walk, the turns and the blows it shares with two of the bosses (ram.gd, hurler.gd).
 # It gets going slowly, and can't stop or turn at once. Dodge a charge and it goes on into the wall, or hangs over the edge, where
 # a push sends it down. A blow that misses takes it along. Once badly hurt it goes down on one knee, beats its chest, and from then
 # on it comes at you on its knuckles.
 
 const WALKS := {push = 3.4, brake = 3.8, turn = 1.8} # metres a second it gains and loses in a second, and radians it turns
 const RUNS := {push = 5.0, brake = 3.6, turn = 1.5}
-const CHARGES := {push = 16.0, brake = 7.0, turn = 1.1} # the boss of floor 5, shoulder first
 const CYCLE := 3.2 # metres that two steps take it on its knuckles
 const SWING := 0.7 # share of that a foot is in the air
 const CRASH := 2.8 # running into a wall faster than this knocks it silly
@@ -73,21 +72,21 @@ func set_layers() -> void:
 func shows() -> Array:
 	return [int(wild > 0.5), 0]
 
-func show_as(a: int, _b: int, _delta: float) -> void:
+func show_as(a: int, _b: int, delta: float) -> void:
+	if chief:
+		chief.step(delta)
 	wild = a
 	set_layers()
 
-# The boss of floor 5 has made up its mind (rush).
+# It has made up its mind, and won't stop (ram.gd).
 func rams() -> bool:
-	return kind == "boss" and charge <= 1.4
+	return false
 
 # Crates don't stop it.
 func breaks_through() -> bool:
-	return rage > TANTRUM or kind == "boss"
+	return rage > TANTRUM
 
 func heavy(what: String) -> float:
-	if kind == "boss" and (rams() or going.length() > 3):
-		return CHARGES[what]
 	return lerpf(WALKS[what], RUNS[what], wild)
 
 # --- Where it goes ---
@@ -173,9 +172,6 @@ func bump(was: Vector3) -> void:
 	strike = 9.0
 	charging = false
 	going = Vector3.ZERO
-	if kind == "boss": # that was its charge
-		charge = CHARGE_EVERY
-		skin.emission_energy_multiplier = 0
 	if not boss and arena.map.get(arena.cell_of(position - out), " ") == " ":
 		teeter = TEETER
 		over = -out
@@ -190,6 +186,9 @@ func bump(was: Vector3) -> void:
 	chips.spread = 65
 	chips.fastest = 7
 	chips.life = 1.0
+	struck_wall(at, out)
+
+func struck_wall(_at: Vector3, out: Vector3) -> void:
 	stumble(out * 3.0, DAZED)
 
 func stumble(way: Vector3, secs: float) -> void:
@@ -332,16 +331,6 @@ func slam(dist: float) -> void:
 		arena.coop.net.tell("slam", [tag, blow])
 	var ahead := position - basis.z * 1.3
 	var strong := strength()
-	if kind == "boss": # fast, and it doesn't throw you about
-		arena.play("thud", ahead, 0.7)
-		puff(ahead, 1.4)
-		if (position - me.position).normalized().dot(basis.z) < 0.3 and dist > 1.2:
-			if charging:
-				stumble(going - basis.z, MISSED)
-			return
-		going *= 0.2
-		super(dist)
-		return
 	arena.play("slam", ahead, 0.88 if blow == 2 else 1.0)
 	puff(ahead, 1.8)
 	if blow == 2:
@@ -370,6 +359,9 @@ func shamble(moved: float) -> void:
 func strays(k: int) -> bool:
 	return spots[k].distance_to(position + basis.x * (k * 2 - 1) * 0.23 * size) > 0.34 * size
 
+func on_knuckles() -> bool:
+	return rage > TANTRUM
+
 # As in enemy.gd, with far more weight in it.
 func walk() -> void:
 	close = true
@@ -379,7 +371,7 @@ func walk() -> void:
 	here_was = here
 	var reel := clampf(reeling * 2.2, 0, 1)
 	var armed := not (armless(3) and armless(5))
-	wild = move_toward(wild, float(rage > TANTRUM and armed and strike > wind_up + STRIKE and reeling <= 0 and teeter <= 0), delta * 4.5)
+	wild = move_toward(wild, float(on_knuckles() and armed and strike > wind_up + STRIKE and reeling <= 0 and teeter <= 0), delta * 4.5)
 
 	var phi := gait / TAU
 	var go := clampf(flow.length() / 1.3, 0.25, 1)
@@ -407,13 +399,9 @@ func walk() -> void:
 		lean = lean.lerp(Vector3(-0.75 + breath * 0.05, 0.25, 0.12), kneeling)
 	elif rage > 0 and rage < TANTRUM: # chest out
 		lean = Vector3(0.3, 0, 0)
-	if kind == "boss":
-		if rams(): # shoulder first
-			lean = Vector3(-0.85, 0.6 + sin(gait) * 0.12, 0.12)
-			seat.y -= 0.03
-		elif charge < 2.1: # gathers itself
-			lean = Vector3(-0.5 + sin(clock * 38) * 0.03, 0, 0)
-			seat += Vector3(sin(clock * 9) * 0.03, -0.1, 0.06)
+	var bent := bearing(seat, lean, go)
+	seat = bent[0]
+	lean = bent[1]
 	if guard > 0 and wild < 0.5: # that shoulder comes forwards, and the head goes behind it
 		lean += Vector3(-0.15, (guarding * 2 - 1) * 0.6, 0)
 	for k in 2: # a leg that was hit
@@ -462,6 +450,14 @@ func walk() -> void:
 	for k in 2:
 		carry_arm(k, chest, s * go, gained, delta, into, phi)
 
+# How a boss holds itself, whatever it's doing: hips and chest.
+func bearing(seat: Vector3, lean: Vector3, _go: float) -> Array:
+	return [seat, lean]
+
+# And whether it has something to do with this arm.
+func uses_arm(_k: int, _chest: Quaternion, _into: Transform3D) -> bool:
+	return false
+
 # Dead weight on a rope, unless it does something with it.
 func carry_arm(k: int, chest: Quaternion, s: float, gained: Vector3, delta: float, into: Transform3D, phi: float) -> void:
 	var side := k * 2 - 1.0
@@ -470,6 +466,8 @@ func carry_arm(k: int, chest: Quaternion, s: float, gained: Vector3, delta: floa
 	arm.speed += Vector3(gained.z * 0.75, 0, gained.x * 0.5) * delta
 	arm.step(Vector3(side * s * 0.42 - 0.08, 0, side * 0.3), delta)
 	arm.at = arm.at.clamp(Vector3(-1.5, 0, -0.9), Vector3(1.9, 0, 0.9))
+	if uses_arm(k, chest, into):
+		return
 	if strike < wind_up + STRIKE and (blow == 2 or blow == k):
 		strike_with(k, chest)
 	elif wild > 0.4 and not (rage > 0 and rage < TANTRUM):
@@ -478,10 +476,6 @@ func carry_arm(k: int, chest: Quaternion, s: float, gained: Vector3, delta: floa
 	elif teeter > 0: # round and round
 		bring(i, chest.inverse() * Quaternion.from_euler(Vector3(clock * 13 + k * 2.2, 0, side * 0.7)), 0.6)
 		turn(i + LOWER, 0.2, 0, 0, 0.4)
-	elif kind == "boss" and charge < 2.1:
-		var ram := rams()
-		bring(i, chest.inverse() * Quaternion.from_euler(Vector3(1.35 if ram and k == 1 else -0.7, 0, side * (-0.5 if ram and k == 1 else 0.6))), 0.3)
-		turn(i + LOWER, 1.5 if ram and k == 1 else 0.3, 0, 0, 0.3)
 	elif guard > 0 and k == guarding:
 		reach(i, in_body(pieces[1].node).origin + Vector3(-side * 0.1, 0.24, -0.34), Vector3(side, -0.8, -0.3), 0.3)
 	elif kneeling > 0.3 and k == 0: # props itself up

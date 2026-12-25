@@ -23,6 +23,7 @@ const Floors := preload("res://game/floors.gd")
 const Orb := preload("res://game/orb.gd")
 const Kit := preload("res://game/kit.gd")
 const Stake := preload("res://game/stake.gd")
+const Wreck := preload("res://game/wreck.gd")
 const MORE := 0.6 # as many zombies again for each player after the first
 const UNHEARD := 1.5
 const BYTES := 90 # of a zombie in a message
@@ -853,6 +854,9 @@ func hear(from: int, what: String, v: Array) -> void:
 				var e: Enemy = roll[v[0]]
 				e.blow = v[1]
 				e.slam(Vector2(e.position.x - arena.player.position.x, e.position.z - arena.player.position.z).length())
+		"deed": # what a boss does to all of you
+			if fits(v, [TYPE_INT, TYPE_STRING, TYPE_VECTOR3, TYPE_VECTOR3, TYPE_FLOAT]) and roll.has(v[0]) and not mine(roll[v[0]]):
+				roll[v[0]].happen(v[1], v[2], v[3], v[4])
 		"chip":
 			if fits(v, [TYPE_INT, TYPE_INT]) and roll.has(v[0]) and roll[v[0]].kind == "gargoyle" and roll[v[0]].crust > 0:
 				arena.quiet = true
@@ -1374,7 +1378,7 @@ func state() -> Dictionary:
 	var machine = arena.press_stand()
 	return {press = [machine.press.whose if machine.press.whose >= 0 else net.me, machine.press.id, machine.press.level, machine.press.at] if machine and machine.press.at >= 0 else [],
 		again = net.again, tower = arena.tower_seed, wave = arena.wave, picked = Floors.picked.duplicate(true), to_spawn = arena.to_spawn, cleared = arena.next != null, over = arena.over,
-		broken = broken, drops = drops, them = roll.values().map(about), dead = dead.keys(), score = arena.score}
+		broken = broken, wrecks = Wreck.list(arena).slice(0, 60), drops = drops, them = roll.values().map(about), dead = dead.keys(), score = arena.score}
 
 static func is_state(s: Dictionary) -> bool:
 	return s.get("again") is int and s.get("tower") is int and s.get("wave") is int and s.get("picked") is Dictionary and s.get("to_spawn") is int and s.get("cleared") is bool and s.get("over") is bool \
@@ -1412,6 +1416,8 @@ func hear_state(from: int, s: Dictionary, forced: bool) -> void:
 	for at: Variant in s.broken:
 		if at is Vector2i:
 			arena.smash(at, Vector3.UP)
+	if s.get("wrecks") is Array and not Wreck.list(arena):
+		Wreck.again(arena, s.wrecks)
 	for d: Variant in s.drops.slice(0, 8):
 		if d is Array and fits(d, [TYPE_STRING, TYPE_VECTOR3]) and Arena.DROPS.has(d[0]):
 			arena.add_drop(d[0], d[1])

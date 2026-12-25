@@ -10,7 +10,7 @@ extends RefCounted
 
 const BLOCK := 0.055 # about how big they are
 const SIDES := [Vector3i.RIGHT, Vector3i.LEFT, Vector3i.UP, Vector3i.DOWN, Vector3i.BACK, Vector3i.FORWARD]
-const INSIDES := [Color("a81616"), Color("d8cdb0"), Color("d98a92")] # flesh, bone, brain
+const INSIDES := [Color("a81616"), Color("d8cdb0"), Color("d98a92"), Color("8a8c84")] # flesh, bone, brain, stone
 
 # --- Working out meshes on other threads, because a body coming apart needs dozens at once ---
 
@@ -35,7 +35,7 @@ static func grid(d: Vector3i) -> Dictionary:
 
 # Everything a mesh is made from, copied, so the piece can go on changing.
 static func snapshot(piece: Dictionary, cells: PackedByteArray) -> Dictionary:
-	return {dims = piece.dims, size = piece.size, solid = piece.solid, paint = piece.paint, root = piece.root, brain = piece.has("brain"), cuts = piece.get("cuts", []).duplicate(), cells = cells.duplicate(), grid = grid(piece.dims)}
+	return {dims = piece.dims, size = piece.size, solid = piece.solid, paint = piece.paint, root = piece.root, brain = piece.has("brain"), stuff = piece.get("stuff", -1), cuts = piece.get("cuts", []).duplicate(), cells = cells.duplicate(), grid = grid(piece.dims)}
 
 static var at_once := false # for the tests, which count frames, and would depend on how fast the computer is
 
@@ -271,6 +271,8 @@ static func is_core(d: Vector3i, c: Vector3i) -> bool:
 # What a block looks like inside: flesh, bone or brain.
 static func inside(piece: Dictionary, i: int, c: Vector3i) -> int:
 	var d: Vector3i = piece.dims
+	if piece.stuff >= 0:
+		return piece.stuff
 	if piece.brain:
 		if c.y < d.y / 3:
 			return 0

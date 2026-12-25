@@ -15,6 +15,8 @@ const City := preload("res://game/city.gd")
 const Bodies := preload("res://game/bodies.gd")
 const Orb := preload("res://game/orb.gd")
 const Brute := preload("res://game/brute.gd")
+const Boss := preload("res://game/boss.gd")
+const Ram := preload("res://game/ram.gd")
 const Hurler := preload("res://game/hurler.gd")
 const Leech := preload("res://game/leech.gd")
 const Crow := preload("res://game/crow.gd")
@@ -1272,14 +1274,17 @@ func _physics_process(delta: float) -> void:
 	if to_spawn > 0:
 		if alive >= CROWD:
 			return
+		var chief_first := boss_due
 		spawn_enemy()
 		to_spawn -= 1
 		timer = randf_range(0.8, 1.9) if waking <= 0 else 0.2 # never in step
+		if chief_first: # and it gets the roof to itself for a moment
+			timer = 7.0
 		waking -= 1
 	elif alive == 0:
 		if wave == 0:
 			start_wave() # only the first; the rest start when you reach their floor
-		else:
+		elif not get_tree().get_node_count_in_group("bowing"): # a boss takes its time to die
 			floor_cleared() # the last one died in this very step
 
 func start_wave() -> void:
@@ -1305,8 +1310,6 @@ func start_wave() -> void:
 	hud.announce("FLOOR %d\n%s" % [wave, Floors.theme(tower_seed, wave).boss if boss_due else Floors.TWISTS[twist()].name if twist() else "PACK-A-PUNCH IS OUT THERE" if Floors.has_press(wave) else Floors.theme(tower_seed, wave).name])
 	danger.quiet = 0
 	danger.knock = 0 if boss_due else 1.3
-	if boss_due:
-		play("bellow" if Enemy.BOSSES[(wave / BOSS_EVERY - 1) % Enemy.BOSSES.size()] == "hurler" else "roar")
 
 func floor_cleared() -> void:
 	if next:
@@ -1524,7 +1527,7 @@ func together(kind: String) -> int:
 	return Crow.many(wave) if kind == "crow" else 2 if kind == "floater" else 1
 
 func make_enemy(kind: String) -> Enemy:
-	var e: Enemy = Leech.new() if kind == "leech" else Crow.new() if kind == "crow" else Floater.new() if kind == "floater" else Gargoyle.new() if kind == "gargoyle" else Rites.new() if kind in Rites.RITES else Hurler.new() if kind == "hurler" else Brute.new() if kind in ["brute", "boss"] else Enemy.new()
+	var e: Enemy = Leech.new() if kind == "leech" else Crow.new() if kind == "crow" else Floater.new() if kind == "floater" else Gargoyle.new() if kind == "gargoyle" else Rites.new() if kind in Rites.RITES else Hurler.new() if kind == "hurler" else Ram.new() if kind == "boss" else Brute.new() if kind == "brute" else Enemy.new()
 	e.arena = self
 	e.kind = kind
 	return e
@@ -1542,7 +1545,7 @@ func spawn_enemy(kind := "") -> void:
 		elif twist() == "infested":
 			hosts = 0.4
 		if boss_due:
-			kind = Enemy.BOSSES[(wave / BOSS_EVERY - 1) % Enemy.BOSSES.size()]
+			kind = Boss.who(tower_seed, wave)
 			boss_due = false
 		elif randf() < float(rare.size()) / maxi(to_spawn, 1): # spread over the whole floor, and none left out
 			kind = rare.pop_back()
@@ -1560,7 +1563,7 @@ func spawn_enemy(kind := "") -> void:
 	if kind in Enemy.BOSSES:
 		boss = e
 	var prey: int = coop.next_prey() if coop else 0
-	e.position = pick_grave(coop.place_of(prey) if coop else player.position)
+	e.position = pick_grave(coop.place_of(prey) if coop else player.position) if kind not in Enemy.BOSSES else Boss.spot(self, coop.place_of(prey) if coop else player.position, -player.basis.z)
 	game.add_child(e)
 	if not legs and not e.boss and kind not in RARE:
 		e.start_legless()
@@ -1624,7 +1627,7 @@ func enemy_died(e: Enemy) -> void:
 		add_drop(kind, e.position)
 		if coop:
 			coop.net.tell("drop", [kind, e.position])
-	if alive == 0 and to_spawn == 0 and not over:
+	if alive == 0 and to_spawn == 0 and not over and not get_tree().get_node_count_in_group("bowing"):
 		later.push_front([get_instance_id(), "floor_cleared", []]) # the last one dying was work enough for this frame
 
 # --- Power-ups ---
@@ -1734,7 +1737,7 @@ func ray(from: Vector3, to: Vector3, mask: int, skip: Array[RID] = []) -> Dictio
 	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, mask, skip))
 
 func near(at: Vector3, reach: float, group := "enemies") -> Array:
-	return get_tree().get_nodes_in_group(group).filter(func(e: Enemy) -> bool: return e.position.distance_to(at) < reach)
+	return get_tree().get_nodes_in_group(group).filter(func(e: Enemy) -> bool: return e.position.distance_to(at) < reach or e.boss and e.nearest_to(at).distance_to(at) < reach)
 
 # Only hurts zombies.
 func blast(at: Vector3, reach: float, damage: int, loud := true, sound := "") -> void:

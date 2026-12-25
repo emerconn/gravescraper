@@ -1557,7 +1557,7 @@ func fling(s: Dictionary) -> void:
 # Whoever is in front of you, alive ("enemies") or not ("bodies").
 func in_front(group: String, reach: float) -> Array:
 	return get_tree().get_nodes_in_group(group).filter(func(e) -> bool:
-		var to: Vector3 = e.position - position
+		var to: Vector3 = (e.nearest_to(position) if group == "enemies" and e.boss else e.position) - position
 		return to.length() < reach and (Vector3(to.x, 0, to.z).normalized().dot(-basis.z) > 0.3 or to.length() < 1))
 
 # Hits with whatever is in your hands. Drops a reload to do it.

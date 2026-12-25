@@ -6,12 +6,13 @@ extends CharacterBody3D
 # Hosts carry a parasite (leech.gd), which gets out when they die. Blow them up or shatter them and it dies with them.
 # Brutes (brute.gd) are huge and slow. Shots to the body hardly bother them, and once badly hurt or short of an arm they're furious.
 # Summoners and necromancers are in rites.gd.
-# Bosses are big, charge at you, and shrug off anything that would throw or freeze them.
+# Bosses are big and shrug off anything that would throw or freeze them. boss.gd has what they share.
 
 const Arena := preload("res://game/arena.gd")
 const Orb := preload("res://game/orb.gd")
 const Gore := preload("res://game/gore.gd")
 const Bodies := preload("res://game/bodies.gd")
+const Boss := preload("res://game/boss.gd")
 # Pieces: chest, head, then left thigh, left upper arm, right thigh, right upper arm, then the hips, then what hangs
 # from those thighs and arms in the same order: shin with foot, forearm with hand. Slicing adds halves at the end.
 const HIPS := 6
@@ -31,8 +32,8 @@ const KINDS := {
 	necromancer = {health = 150, speed = 1.6, points = 400},
 	floater = {health = 70, speed = 0.9, points = 250}, # floater.gd
 	gargoyle = {health = 150, speed = 2.2, points = 500}, # gargoyle.gd
-	boss = {health = 3000, speed = 1.7, points = 1500},
-	hurler = {health = 9000, speed = 1.7, points = 2500},
+	boss = {health = 0, speed = 1.7, points = 1500}, # Boss.health says how strong they are
+	hurler = {health = 0, speed = 1.7, points = 2500},
 }
 const FLIERS := {crow = {health = 5, speed = 7.5, points = 40}} # crow.gd
 const HEAD_Y := 1.25
@@ -44,14 +45,12 @@ const PRESSES := 0.82 # how close one gets that you hold off
 const SHOOT_RANGE := 16.0
 const RISE := 2.6 # seconds to climb out of the grave
 const DEPTH := 2.0
-const BOSSES := ["boss", "hurler"] # they take turns, every fifth floor
-const BOSS_SIZE := 1.6
+const BOSSES := Boss.KINDS
 const BRUTE := {size = 1.32, wind_up = 0.72, tough = 0.55, rage = 0.4, fast = 2.5} # tough: share of a body shot it feels. rage: share of health left when it loses its temper
-const CHARGE_EVERY := 6.0
 const FREEZE_TIME := 5.0
 const HELD_TIME := 4.0
 const LOSE := [0.35, 0.45, 0.65, 0.6, 0.65, 0.6, 0.4, 0.6, 0.5, 0.6, 0.5, 0.6, 0.6, 0.5, 0.5] # a part is lost below this share of itself; same order as pieces
-const BOSS_LEAST := 0.6 # bosses keep this much of their head and torso, but can lose arms and legs
+const BOSS_LEAST := 0.7 # bosses keep this much of everything but their arms, or you'd shoot off a leg and that would be it
 const TOSS_TIME := 0.5 # a throw keeps pushing this long, so it gets over the edge
 const FLUNG := 38.0 # how fast the gravity gun throws them, in m/s
 const GET_UP := 0.4
@@ -99,7 +98,7 @@ var size := 1.0
 var damage := 12
 var points := 100
 var brood: Node3D # what moves about inside a host
-var charge := CHARGE_EVERY
+var charge := 3.0 # seconds until a boss does something special
 var slow := 0.0 # seconds left of each of these
 var pinned := 0.0
 var stake: RefCounted # stake.gd, while a bolt holds it to a wall
@@ -166,6 +165,7 @@ var shy := 6.0 # closer than this, one that keeps away backs off
 var frenzy := 0.0 # what a summoner does to it, 0-1
 var raised := false # has been dead before
 var boss := false
+var chief: Boss # what bosses share
 var slams := false # blows that shake the floor, and heavy steps
 var rage := 0.0 # above 0 it has lost its temper; seconds since
 var blow := 0 # with the left hand, the right, or both
@@ -240,16 +240,16 @@ func _ready() -> void:
 	throat = {"walker": 0.88, "runner": 1.08, "spitter": 1.2, "host": 0.76, "brute": 0.6, "summoner": 0.8, "necromancer": 0.7, "floater": 0.62, "gargoyle": 0.55, "boss": 0.64, "hurler": 0.55}[kind] * randf_range(0.94, 1.06)
 	max_health = int(stats.health * toughness(arena.wave))
 	boss = kind in BOSSES
-	if boss and arena.coop: # as many more as come with it
-		max_health = arena.coop.more(max_health)
+	if boss:
+		chief = Boss.new(self)
+		max_health = Boss.health(maxi(arena.wave, 1))
+		if arena.coop: # as many more as come with it
+			max_health = arena.coop.more(max_health)
 	health = max_health
 	points = stats.points
-	slams = kind in ["brute", "hurler"]
+	slams = kind in ["brute", "hurler", "boss"]
 	damage = mini(12 + arena.wave / 2, 25)
-	if kind == "boss":
-		size = BOSS_SIZE
-		damage = 35
-	elif kind == "hurler":
+	if kind == "hurler":
 		size = 1.72
 		wind_up = 0.62
 		damage = 38
@@ -322,6 +322,9 @@ func part(i: int, name: String, home: Node3D, at: Vector3, offset: Vector3, hing
 
 func is_limb(i: int) -> bool:
 	return i > 1 and i != HIPS and i < own
+
+func is_arm(i: int) -> bool:
+	return is_limb(i) and i not in [2, 4, 7, 9]
 
 # What hangs from an arm or a thigh.
 static func lower_of(i: int) -> int:
@@ -802,6 +805,8 @@ func is_head(at: Vector3) -> bool:
 	return not crawling and at.y - global_position.y > HEAD_Y * size
 
 func _physics_process(delta: float) -> void:
+	if chief:
+		chief.step(delta)
 	if position.y < ground - FALL and rising <= 0:
 		if health > 0:
 			var pays := 300 if arena.has("evict") else 50
@@ -930,9 +935,7 @@ func _physics_process(delta: float) -> void:
 		stray = stray.rotated(Vector3.UP, sin(clock * 0.9) * delta * 1.4 + float(is_on_wall()) * delta * 5)
 		dir = stray * 0.8
 	var pace := speed * (1 + frenzy * 0.55) * (0.4 if slow > 0 else 1.0) * (0.55 * lurch() if crawling else 1.0)
-	if kind == "boss":
-		pace *= rush(delta, dist)
-	elif rage > 0:
+	if rage > 0:
 		pace *= BRUTE.fast
 	if not crawling and not boss and not slams:
 		pace *= zest * (1.0 if kind != "runner" else 1.1) * (1 + 0.3 * minf(sway, 1.2) * (cos(gait) ** 2 - 0.5)) * (1.0 if trip <= 0 else 1.5 if trip > TRIP * 0.45 else 0.4)
@@ -1101,7 +1104,7 @@ func disturbed() -> bool:
 
 # Not in the middle of anything, so somebody else can go on with it.
 func calm() -> bool:
-	return not disturbed() and frozen <= 0 and getting_up <= 0 and casting < 0 and rising <= 0 and kept <= 0 and strike > wind_up + STRIKE and (kind != "boss" or charge > 2.1)
+	return not disturbed() and frozen <= 0 and getting_up <= 0 and casting < 0 and rising <= 0 and kept <= 0 and strike > wind_up + STRIKE
 
 # It has just become yours, and it may have been in the middle of something you know nothing about.
 func taken_over() -> void:
@@ -1254,24 +1257,31 @@ func spit() -> void:
 		arena.coop.net.tell("spit", [orb.position, orb.velocity, orb.flesh])
 	arena.play("lob" if orb.flesh else "spit", orb.position)
 
-# Bosses stop, glow, then run at you.
-func rush(delta: float, dist: float) -> float:
-	var before := charge
-	charge -= delta
-	if charge > 2.1:
-		return 1.0
-	if before > 2.1:
-		if not sees or dist < 5:
-			charge = 2.5
-			return 1.0
-		arena.play("roar", position)
-		skin.emission_energy_multiplier = 2
-	if charge > 1.4:
-		return 0.0
-	if charge <= 0:
-		charge = CHARGE_EVERY
-		skin.emission_energy_multiplier = 0
-	return 4.0
+# --- What a boss does that happens to everybody ---
+
+# Each of you has it done on their own machine: what you see of it, what it does to you, and to the zombies that are yours.
+func does(what: String, at := Vector3.ZERO, way := Vector3.ZERO, much := 0.0) -> void:
+	if arena.coop and lives_here() and not arena.quiet:
+		arena.coop.net.tell("deed", [tag, what, at, way, float(much)])
+	happen(what, at, way, much)
+
+func happen(what: String, at: Vector3, way: Vector3, much: float) -> void:
+	var was: bool = arena.quiet
+	arena.quiet = true
+	arena.by_itself(deed.bind(what, at, way, much))
+	arena.quiet = was
+
+func deed(what: String, at: Vector3, _way: Vector3, much: float) -> void:
+	if what == "ring":
+		chief.ring(at, much)
+
+# It's down to its second or third phase. fresh: it was already, before you came.
+func changes(_phase: int, _fresh: bool) -> void:
+	pass
+
+# Where the nearest part of somebody is who's too big for one place, as "position" would be.
+func nearest_to(_from: Vector3) -> Vector3:
+	return position
 
 func hurt(amount: int, head := false) -> void:
 	if Engine.get_physics_frames() - recent_frame > 15:
@@ -1280,8 +1290,10 @@ func hurt(amount: int, head := false) -> void:
 	recent += amount
 	if health <= 0:
 		return
-	if arena.insta > 0:
-		amount = amount * 3 if boss else health
+	if boss:
+		amount = chief.takes(amount * 3 if arena.insta > 0 else amount)
+	elif arena.insta > 0:
+		amount = health
 	elif kind == "brute" and not head and not doomed:
 		amount = maxi(int(amount * BRUTE.tough), 1)
 	if frenzy > 0 and arena.insta <= 0 and not doomed:
@@ -1379,7 +1391,7 @@ func blasted(at: Vector3, amount: int) -> void:
 		if health <= 0 and rising <= 0:
 			blow_apart(0.6)
 		elif health > 0 and amount > max_health / 4 and randf() < 0.35: # lives, but not in one piece
-			var i := randi_range(2, 5)
+			var i := randi_range(2, 5) if not boss else 3 + 2 * (randi() % 2)
 			sever(i, kick)
 			lose(i)
 	kick = Vector3.ZERO
@@ -1500,7 +1512,9 @@ func swept(way: Vector3) -> void:
 	blacken()
 	if boss:
 		excite(0.0) # that's knocked out of it
+		chief.sure = true
 		hurt(max_health / 3)
+		chief.sure = false
 		if health > 0:
 			push = way * 15
 			reeling = 0.9
@@ -1674,7 +1688,7 @@ func struck(from: Vector3, dir: Vector3) -> Dictionary:
 
 func wound(i: int, at: Vector3, power: int) -> void:
 	var piece := pieces[i]
-	if piece.has("gone") or boss and not is_limb(i) and piece.get("left", 1.0) < BOSS_LEAST:
+	if piece.has("gone") or boss and not is_arm(i) and piece.get("left", 1.0) < BOSS_LEAST:
 		return
 	var radius := clampf(0.14 + power * 0.0011, 0.15, 0.2 if i == 1 else 0.3) * (0.75 if is_limb(i) else 1.0) * (0.6 if boss else 0.8 if kind == "brute" else 1.0)
 	var chunks := Gore.carve(piece, at, radius)
@@ -1911,7 +1925,7 @@ func gash(plane: Plane, way: Vector3) -> void:
 	for i: int in [2, 3, 4, 5, 7, 8, 9, 10]:
 		var root: Vector3 = pieces[i].mesh.global_transform * pieces[i].hinge
 		var was_lost := is_lost(i)
-		if randf() < 0.3 and cut_limb(i, -plane if plane.is_point_over(root) else plane, way):
+		if randf() < 0.3 and (not boss or is_arm(i) and randf() < 0.3) and cut_limb(i, -plane if plane.is_point_over(root) else plane, way):
 			arena.play("rip", position)
 			if is_lost(i) and not was_lost:
 				lose(i)
@@ -1971,10 +1985,10 @@ func settle(i: int) -> void:
 			lose(j)
 		remove_piece(i)
 	for j in hanging_from(i): # nothing left to hang from
-		if not Gore.holds(piece, piece.mesh.to_local(pieces[j].mesh.global_transform * pieces[j].hinge)) and not (boss and not is_limb(j)):
+		if not Gore.holds(piece, piece.mesh.to_local(pieces[j].mesh.global_transform * pieces[j].hinge)) and not (boss and not is_arm(j)):
 			sever(j, away() * 2 + Vector3.UP * 2)
 			lose(j)
-	if is_lost(i) and not was_lost:
+	if is_lost(i) and not was_lost and not (boss and health > 0 and not is_arm(i)):
 		if i > 1 and fell.count(1) <= 3 and piece.left > 0 and not boss: # hanging by a thread
 			sever(i, Vector3.UP * 2)
 		lose(i)

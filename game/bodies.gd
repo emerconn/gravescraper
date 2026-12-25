@@ -5,6 +5,7 @@ extends RefCounted
 
 const Arena := preload("res://game/arena.gd")
 const Gore := preload("res://game/gore.gd")
+const Giants := preload("res://game/giants.gd")
 const LOOKS := 4
 const PARTS := ["chest", "head", "hips", "thigh0", "thigh1", "shin0", "shin1", "arm0", "arm1", "hand0", "hand1"]
 const SHAPES := { # size, and how many blocks
@@ -28,7 +29,7 @@ const BUILDS := {brute = {chest = [Vector3(0.92, 0.62, 0.54), Vector3i(11, 7, 7)
 	thigh = [Vector3(0.27, 0.38, 0.3), Vector3i(3, 5, 3)], shin = [Vector3(0.2, 0.34, 0.38), Vector3i(3, 6, 5)], arm = [Vector3(0.22, 0.36, 0.23), Vector3i(3, 5, 3)], hand = [Vector3(0.24, 0.48, 0.24), Vector3i(3, 7, 3)]},
 	hurler = {chest = [Vector3(1.0, 0.64, 0.62), Vector3i(11, 7, 7)], head = [Vector3(0.36, 0.36, 0.36), Vector3i(7, 7, 7)], hips = [Vector3(0.62, 0.27, 0.44), Vector3i(6, 3, 4)],
 	thigh = [Vector3(0.28, 0.38, 0.3), Vector3i(4, 5, 4)], shin = [Vector3(0.24, 0.35, 0.38), Vector3i(3, 6, 5)], arm = [Vector3(0.36, 0.44, 0.37), Vector3i(4, 5, 4)], hand = [Vector3(0.35, 0.58, 0.36), Vector3i(4, 7, 4)]}}
-const SKINS := {walker = "7a9462", runner = "a39a7c", spitter = "93b548", host = "9a8f98", brute = "6d8a58", summoner = "b8a498", necromancer = "8aa694", floater = "8f9c62", gargoyle = "9a9c95", gargoyle_raw = "9a9c95", hurler = "a07a6a", boss = "8a5252"}
+const SKINS := {walker = "7a9462", runner = "a39a7c", spitter = "93b548", host = "9a8f98", brute = "6d8a58", summoner = "b8a498", necromancer = "8aa694", floater = "8f9c62", gargoyle = "9a9c95", gargoyle_raw = "9a9c95", hurler = "a07a6a", boss = "4d463e"}
 const SHIRTS := {walker = ["3f4a68", "5c5346", "6e6a60", "2f4a3c"], runner = ["6e2626", "7a4a22", "38383e", "8a8478"], spitter = ["55552f", "4a3a52", "3a4a4a", "5c4a30"], host = ["4c4450", "5a4640", "3c464c", "50503e"], brute = ["33302c", "4a2c22", "2c3440", "3c3a2a"], summoner = ["30101a", "3a1218"], necromancer = ["16281f", "1c2a20"], floater = ["46546c", "7a6248", "5a3c48", "6c6a5c"], gargoyle = ["9a9c95"], gargoyle_raw = ["9a9c95"], hurler = ["2e1c14"], boss = ["1a1418"]}
 const TROUSERS := ["26282e", "3a3226", "2a3040", "1f1e1c"]
 const HAIR := ["1c1612", "4a3420", "6a665e", "2a2220"]
@@ -64,6 +65,8 @@ static func brood() -> Node3D:
 	return root
 
 static func shape(kind: String, part: String) -> Array:
+	if kind in Giants.BUILDS:
+		return Giants.BUILDS[kind][part]
 	if kind in BUILDS:
 		return BUILDS[kind][part]
 	return CHESTS[kind] if part == "chest" and kind in CHESTS else SHAPES[part]
@@ -115,7 +118,7 @@ static func sculpt(kind: String, look: int, part: String) -> Dictionary:
 	var painters := {head = head, chest = chest, hips = hips, thigh = thigh, shin = shin, arm = arm, hand = hand}
 	for i in m.solid.size():
 		var c := Vector3i(i % d.x, i / d.x % d.y, i / (d.x * d.y))
-		var color: Variant = painters[name].call(c, d, style, rng)
+		var color: Variant = painters[name].call(c, d, style, rng) if kind not in Giants.BUILDS else Giants.color(kind, name, c, d, style, rng)
 		if color != null:
 			m.solid[i] = 1
 			if carved:
@@ -162,8 +165,6 @@ static func head(c: Vector3i, d: Vector3i, s: Dictionary, rng: RandomNumberGener
 			return Color("4a1414")
 	if c.z == 1 and c.y == 1:
 		return Color("300606")
-	if s.kind == "boss" and (c.y > 4 or c.z > 3): # a hood
-		return Color("120e12")
 	if s.skull < 2 and c.y > 3 and (c.x > 4 if s.skull else c.x < 2) and c.z < 5:
 		return Color("cdbf9c") if rng.randf() < 0.75 else Color("7a1414")
 	if not s.bald and (c.y == 6 or c.y == 5 and c.z > 3 or c.y > 2 and c.z == 6) and rng.randf() < 0.85:
@@ -190,8 +191,6 @@ static func chest(c: Vector3i, d: Vector3i, s: Dictionary, rng: RandomNumberGene
 		if c.z == 0 and (c.x == 5 and c.y < 6 or c.y in [1, 3] and from_middle < 3 or c.y == 4 and from_middle < 4): # chest and belly
 			return s.skin * 0.62
 		return Color("6a1a16") if rng.randf() < 0.05 else s.skin * (1.12 if c.z == 0 and c.y == 5 else 0.95)
-	if s.kind == "boss" and c.y > 4 and (c.x < 2 or c.x > d.x - 3): # iron shoulders
-		return Color("4a4a52")
 	if s.kind == "host" and c.z < 2 and c.y < 6 and absf(c.x - 4.5) < 3.4 - absf(c.y - 3) * 0.6: # torn open from inside
 		return Color("5e0e14") if rng.randf() < 0.7 else Color("d2c6a2")
 	if s.kind == "spitter" and c.z == 0 and c.y < 5 and rng.randf() < 0.22: # full of acid

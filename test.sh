@@ -9,15 +9,18 @@ room() {
 suite() {
 	if [ "$1" = web ]; then
 		node test/test_web.mjs
-	elif [ "$1" = climb ] || [ "$1" = fight ] || [ "$1" = join ] || [ "$1" = down ] || [ "$1" = kinds ] || [ "$1" = wings ] || [ "$1" = faces ] || [ "$1" = alone ] || [ "$1" = shows ] || [ "$1" = bang ]; then # several games together
+	elif [ "$1" = climb ] || [ "$1" = fight ] || [ "$1" = join ] || [ "$1" = down ] || [ "$1" = kinds ] || [ "$1" = wings ] || [ "$1" = faces ] || [ "$1" = alone ] || [ "$1" = shows ] || [ "$1" = bang ] || [ "$1" = chiefs ]; then # several games together
 		if [ "$GODOT" ]; then test/coop.sh "$1"; else docker run --rm -v "$PWD":/game --entrypoint sh godot-arm test/coop.sh "$1"; fi
-	elif [ "$GODOT" ]; then # as in build.sh
-		$GODOT --headless --fixed-fps 60 --script test/test_fps.gd -- "$1"
 	else
-		docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_fps.gd -- "$1"
+		case $1 in ram|hurler) from=test/test_bosses.gd ;; *) from=test/test_fps.gd ;; esac
+		if [ "$GODOT" ]; then # as in build.sh
+			$GODOT --headless --fixed-fps 60 --script $from -- "$1"
+		else
+			docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script $from -- "$1"
+		fi
 	fi
 }
-[ "$SUITES" ] || SUITES="rules bot floors guns fits fliers bow kaboom web climb fight join down kinds wings faces alone bang shows"
+[ "$SUITES" ] || SUITES="rules bot floors guns ram fits fliers bow kaboom web climb fight join down kinds wings faces alone bang chiefs shows"
 # Zombies are random, so once in a while a test fails by chance. Only what fails twice in a row counts.
 run() {
 	for try in 1 2; do
