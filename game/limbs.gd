@@ -175,6 +175,9 @@ func paint_fore(c: Vector3i, d: Vector3i, out: int, side: int) -> Variant:
 # --- Where your feet go ---
 
 func step(delta: float) -> void:
+	if hips.visible == me.down: # flat on your back, your boots would be in front of your gun
+		for n: Node3D in [hips] + legs[0] + legs[1]:
+			n.visible = not me.down
 	touch(delta)
 	var here := me.position
 	var flat := Vector3(me.velocity.x, 0, me.velocity.z)

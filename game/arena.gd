@@ -1425,7 +1425,7 @@ func together(kind: String) -> int:
 	return Crow.many(wave) if kind == "crow" else 2 if kind == "floater" else 1
 
 func make_enemy(kind: String) -> Enemy:
-	var e: Enemy = Crow.new() if kind == "crow" else Floater.new() if kind == "floater" else Gargoyle.new() if kind == "gargoyle" else Rites.new() if kind in Rites.RITES else Hurler.new() if kind == "hurler" else Brute.new() if kind in ["brute", "boss"] else Enemy.new()
+	var e: Enemy = Leech.new() if kind == "leech" else Crow.new() if kind == "crow" else Floater.new() if kind == "floater" else Gargoyle.new() if kind == "gargoyle" else Rites.new() if kind in Rites.RITES else Hurler.new() if kind == "hurler" else Brute.new() if kind in ["brute", "boss"] else Enemy.new()
 	e.arena = self
 	e.kind = kind
 	return e
@@ -1457,8 +1457,6 @@ func spawn_enemy(kind := "") -> void:
 			kind = "host"
 		else:
 			kind = "walker"
-	if coop and not coop.ready_for(kind):
-		kind = "boss" if kind in Enemy.BOSSES else "walker"
 	var e := make_enemy(kind)
 	if kind in Enemy.BOSSES:
 		boss = e
@@ -1482,7 +1480,7 @@ func wake(many: int) -> void:
 
 # Something was living in this one, or in the mystery box. It counts as alive from now on, so the floor isn't cleared without it.
 func hatch(host: Node3D) -> void:
-	if coop and not coop.ready_for("leech"): # they can't be shared yet
+	if quiet: # whoever killed it says what came out
 		return
 	var l := Leech.new()
 	l.arena = self
@@ -1491,6 +1489,8 @@ func hatch(host: Node3D) -> void:
 	game.add_child(l)
 	l.ground = host.ground if host is Enemy else floor_y(wave)
 	alive += 1
+	if coop:
+		coop.born(l, coop.net.me, -1)
 
 func earn(points: int) -> void:
 	if quiet:

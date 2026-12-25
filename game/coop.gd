@@ -21,7 +21,6 @@ const Arena := preload("res://game/arena.gd")
 const Enemy := preload("res://game/enemy.gd")
 const Floors := preload("res://game/floors.gd")
 const Orb := preload("res://game/orb.gd")
-const READY := ["walker", "runner", "spitter", "brute", "boss", "floater", "summoner", "necromancer", "crow", "gargoyle", "hurler"] # the others come as walkers until they can be shared
 const MORE := 0.6 # as many zombies again for each player after the first
 const UNHEARD := 1.5
 const BYTES := 90 # of a zombie in a message
@@ -75,10 +74,6 @@ func leads() -> bool:
 
 func mine(e: Enemy) -> bool:
 	return e.whose == net.me
-
-# With nobody else in the room it's the whole game.
-func ready_for(kind: String) -> bool:
-	return kind in READY or net.others().is_empty()
 
 # Everybody who can fight, you too: number and place.
 func standing() -> Dictionary:
@@ -229,7 +224,7 @@ func step(delta: float) -> void:
 	for f: Array in fallen:
 		var e: Enemy = f[1] if is_instance_valid(f[1]) else null
 		if e:
-			net.tell("died", [f[0], gone_of(e), int(e.burst) | int(e.shattered) << 1 | int(e.kind == "floater" and e.leaking) << 4, e.kick])
+			net.tell("died", [f[0], gone_of(e), int(e.burst) | int(e.shattered) << 1 | int(e.kind == "floater" and e.leaking) << 4 | int(e.kind == "leech" and e.in_hand) << 5, e.kick])
 		else:
 			net.tell("died", [f[0], 0, f[2], f[3]])
 	fallen.clear()
@@ -337,7 +332,7 @@ func words() -> Array:
 	if waiting and net.others():
 		return ["JOINING", "waiting for the others to tell you what's going on", -1]
 	if arena.player.down:
-		return ["YOU'RE DOWN", "you get up when a friend stands next to you, or when the floor is cleared", helped]
+		return ["YOU'RE DOWN", "a friend next to you gets you up, and so does clearing the floor", helped]
 	if helping > 0:
 		return ["HELPING", "stay close", helping]
 	if arena.next and up:
@@ -384,6 +379,13 @@ func give_up(e: Enemy, to: int) -> void:
 	e.set_physics_process(false)
 	if e.standing:
 		e.standing.kill()
+	if e.kind == "leech":
+		if e.on or e.in_hand: # a friend got it off you
+			e.let_go()
+		e.flying = false
+		e.leaping = false
+		e.dazed = 0
+		e.shown = -1
 	if e.parts:
 		e.gather()
 	if has_body(e):
@@ -427,7 +429,7 @@ func looks() -> PackedByteArray:
 	out.encode_u32(0, int(clock * 1000))
 	out.append_array(Mate.snap(arena.player, arena.wave, busy, up))
 	var at := out.size()
-	var own := roll.values().filter(func(e: Enemy) -> bool: return mine(e) and e.kind in READY)
+	var own := roll.values().filter(mine)
 	out.resize(at + own.size() * BYTES)
 	for e: Enemy in own:
 		pack(out, at, e)
@@ -443,6 +445,8 @@ func pack(out: PackedByteArray, at: int, e: Enemy) -> void:
 	var more := e.shows()
 	out[at + 88] = more[0]
 	out[at + 89] = more[1]
+	if e.kind == "leech":
+		e.pack_links(out, at + 16)
 	if not has_body(e):
 		return
 	var limp := not e.parts.is_empty()
@@ -479,13 +483,11 @@ func take_looks(from: int, b: PackedByteArray) -> void:
 		if e.parts: # it has just been thrown here
 			continue
 		wear(e, b.decode_u16(i + 6))
-		var turns: Array[Quaternion] = []
-		for k in 11 if has_body(e) else 0:
-			turns.append(Mate.turn_of(b, i + 22 + k * 6))
+		var turns: Array = e.links_of(b, i + 16) if e.kind == "leech" else range(11 if has_body(e) else 0).map(func(k: int) -> Quaternion: return Mate.turn_of(b, i + 22 + k * 6))
 		var where := Mate.place(b, i + 8) + Vector3.UP * Arena.floor_y(m.wave)
 		if not e.track: # it was somebody else's, so it starts from where it is
 			e.track.append([at - 0.1, e.position, e.rotation.y, e.body.transform * e.pieces[Enemy.HIPS].node.position if has_body(e) else Vector3.ZERO,
-				e.pieces.slice(0, 11).map(func(p: Dictionary) -> Quaternion: return p.node.quaternion) if has_body(e) else [], b[i + 88], b[i + 89]])
+				e.pieces.slice(0, 11).map(func(p: Dictionary) -> Quaternion: return p.node.quaternion) if has_body(e) else turns, b[i + 88], b[i + 89]])
 		e.track.append([at, where, b.decode_s16(i + 14) / 32767.0 * PI, Mate.small(b, i + 16), turns, b[i + 88], b[i + 89]])
 
 # What you can see on it, or your guns ask about.
@@ -532,6 +534,8 @@ func show_puppet(e: Enemy, at: float, delta: float) -> void:
 	e.position = b[1] if a[1].distance_to(b[1]) > 3 else a[1].lerp(b[1], t)
 	e.rotation.y = lerp_angle(a[2], b[2], t)
 	if not has_body(e):
+		if e.kind == "leech" and b[5] > 0: # out of its host
+			e.show_links(a[4], b[4], t)
 		e.show_as(b[5], b[6], delta)
 		return
 	e.body.transform = Transform3D(Basis.from_scale(Vector3.ONE * e.size), Vector3.ZERO)
@@ -571,7 +575,6 @@ func hear(from: int, what: String, v: Array) -> void:
 			if fits(v, [TYPE_INT, TYPE_BOOL]):
 				arena.hud.announce("%s IS HERE" % name_of(from))
 				if leads():
-					simplify()
 					net.tell("state", [state(), false])
 		"state":
 			if v.size() == 2 and v[0] is Dictionary and v[1] is bool and is_state(v[0]):
@@ -695,32 +698,13 @@ func hear(from: int, what: String, v: Array) -> void:
 			if fits(v, [TYPE_INT, TYPE_INT]) and (waiting or v[1] > net.again):
 				begin_again(v[0], v[1])
 
-# Someone comes in while you were alone: whatever they couldn't see is a walker from now on.
-func simplify() -> void:
-	for e: Enemy in roll.values():
-		if e.kind in READY or e == arena.player.leech or arena.player.hands_full():
-			continue
-		var v := about(e)
-		v[0] = randi()
-		v[1] = "boss" if e.boss else "walker"
-		v[2] = 0
-		v[6] = int(Enemy.KINDS[v[1]].health * Enemy.toughness(arena.wave))
-		v[5] = v[6]
-		v[7] = Vector3(e.position.x, e.ground if e.rising <= 0 else e.position.y, e.position.z)
-		v[9] = 0
-		v[10] = false
-		roll.erase(e.tag)
-		e.remove_from_group("enemies")
-		e.queue_free()
-		raise(v)
-
 # Everything others have to know about one zombie to make it themselves.
 func about(e: Enemy) -> Array:
-	return [e.tag, e.kind, e.look, e.turns, e.whose, e.health, e.max_health, e.position, e.rotation.y, gone_of(e), e.crawling, e.raised, e.ground, e.speed, e.crust if e.kind == "gargoyle" else 0]
+	return [e.tag, e.kind, e.look, e.turns, e.whose, e.health, e.max_health, e.position, e.rotation.y, gone_of(e), e.crawling, e.raised, e.ground, e.speed, e.crust if e.kind == "gargoyle" else e.host.tag if e.kind == "leech" and is_instance_valid(e.host) else 0]
 
 func is_whole(v: Array) -> bool:
 	return fits(v, [TYPE_INT, TYPE_STRING, TYPE_INT, TYPE_INT, TYPE_INT, TYPE_INT, TYPE_INT, TYPE_VECTOR3, TYPE_FLOAT, TYPE_INT, TYPE_BOOL, TYPE_BOOL, TYPE_FLOAT, TYPE_FLOAT, TYPE_INT]) \
-		and v[1] in READY and v[4] in range(4)
+		and (Enemy.KINDS.has(v[1]) or v[1] in ["crow", "leech"]) and v[4] in range(4)
 
 func raise(v: Array) -> void:
 	if not is_whole(v) or roll.has(v[0]) or dead.has(v[0]):
@@ -745,7 +729,9 @@ func raise(v: Array) -> void:
 		arena.quiet = true
 		e.chip(e.crust - maxi(v[14], 0))
 		arena.quiet = false
-	if v[10]:
+	if e.kind == "leech":
+		e.host = body_of(v[14])
+	elif v[10]:
 		e.crawling = true
 		e.set_hull()
 	if e.boss:
@@ -919,7 +905,12 @@ func bury(tag: int, gone: int, how: int, kick: Vector3) -> void:
 		e.kick = kick
 		if e.kind == "floater":
 			e.in_head = how & 16
-		e.die()
+		if how & 32: # a knife killed it, in somebody's hand
+			e.health = 0
+			e.remove_from_group("enemies")
+			e.drop_dead(Vector3.UP)
+		else:
+			e.die()
 		if how & 1 and not e.burst:
 			e.blow_apart(1)
 	arena.quiet = false

@@ -1,5 +1,5 @@
 #!/bin/sh
-# One part of test_coop.gd, with several games at once: climb, fight, join, down, kinds or wings. ./test.sh runs this in the container.
+# One part of test_coop.gd, with several games at once: climb, fight, join, down, kinds, wings or faces. ./test.sh runs this in the container.
 part=$1
 [ "$part" = fight ] && many=3 || many=2
 port=$((20000 + $$ % 10000))

@@ -1653,6 +1653,8 @@ func hurt(damage: int, from: Vector3) -> void:
 		return
 	if arena.coop:
 		down = true
+		if leech:
+			leech.slip()
 		fall.knock_down(position - from)
 		arena.play("die")
 		return

@@ -36,6 +36,8 @@ var in_hand := false # you hold it by the neck, alive or dead
 var cord: Array[Vector3] = [] # where its links are then, and were a step ago
 var cord_was: Array[Vector3] = []
 var holes: Array[Node] = [] # that a knife made
+var shown := -1 # what it does, when somebody else moves it: one of these
+enum {INSIDE, RUNS, LEAPS, WORN, HELD}
 
 func _ready() -> void:
 	add_to_group("enemies")
@@ -184,6 +186,65 @@ static func keep(name: String, root: Node3D) -> void:
 	meshes[name] = Arena.merge(root).mesh
 	root.free()
 
+# --- When several play (coop.gd) ---
+
+func shows() -> Array:
+	var now := INSIDE if rising > 0 else WORN if on else HELD if in_hand else LEAPS if leaping and flying else RUNS
+	return [now, roundi(clampf(bite / SUCK.every, 0, 1) * 255) if on else 100]
+
+# Where each link is, seen from its position. So it shows wherever it hangs: on a face, in a hand, on the floor.
+func pack_links(out: PackedByteArray, at: int) -> void:
+	for link in links:
+		arena.Coop.Mate.put_small(out, at, link.global_position - position)
+		arena.Coop.Mate.put_turn(out, at + 6, link.global_basis.get_rotation_quaternion())
+		at += 12
+
+func links_of(from: PackedByteArray, at: int) -> Array:
+	return range(links.size()).map(func(k: int) -> Transform3D: return Transform3D(Basis(arena.Coop.Mate.turn_of(from, at + k * 12 + 6)), arena.Coop.Mate.small(from, at + k * 12)))
+
+func show_links(a: Array, b: Array, t: float) -> void:
+	for k in links.size():
+		links[k].global_transform = a[k].interpolate_with(b[k], t).translated(position)
+		if shown == HELD:
+			links[k].scale = Vector3.ONE * SMALL
+
+func show_as(a: int, b: int, delta: float) -> void:
+	if a != shown:
+		if a == INSIDE:
+			rising = HATCH
+		shown = a
+		hull.position.y = 0.7 if a == WORN or a == HELD else 0.32 # before their face, where a friend can shoot it off
+	if a == INSIDE:
+		if rising > 0:
+			hatch(delta)
+			flying = false # that's for its owner
+		return
+	if rising > 0: # it's out already
+		rising = 0
+		host = null
+	show()
+	collision_layer = Arena.ENEMY
+	stride += delta
+	kick_legs(0.7, false)
+	unfold(delta, a >= LEAPS, b / 255.0)
+
+func disturbed() -> bool:
+	return held > 0 or flying
+
+func calm() -> bool:
+	return rising <= 0 and not (on or in_hand or flying) and winding <= 0 and held <= 0 and dazed <= 0
+
+func taken_over() -> void:
+	hull.position.y = 0.32
+	for link in links:
+		link.scale = Vector3.ONE
+	if shown == WORN or shown == HELD: # off it comes
+		collision_layer = Arena.ENEMY
+		if not flying:
+			velocity = Vector3(randfn(0, 1.5), 3, randfn(0, 1.5))
+			flying = true
+	shown = -1
+
 func _physics_process(delta: float) -> void:
 	if rising > 0:
 		hatch(delta)
@@ -298,7 +359,7 @@ func _physics_process(delta: float) -> void:
 
 # One of them is on you, or was a moment ago.
 func waits() -> bool:
-	return is_instance_valid(arena.player.leech) or arena.player.bare < REST
+	return is_instance_valid(arena.player.leech) or arena.player.bare < REST or arena.player.down or arena.coop and arena.coop.busy
 
 func can_latch() -> bool:
 	return not arena.over and not waits() and arena.player.dodged > arena.player.DODGE.safe
@@ -371,8 +432,7 @@ func hatch(delta: float) -> void:
 # --- On your face ---
 
 # Its whole head opens into the mouth in maw.gd when it leaps, and closes again when it missed or was thrown.
-func unfold(delta: float) -> void:
-	var wide := on or leaping and flying
+func unfold(delta: float, wide := on or leaping and flying, bites := 0.4) -> void:
 	if wide and not maw:
 		maw = Maw.new()
 		links[0].add_child(maw)
@@ -383,7 +443,7 @@ func unfold(delta: float) -> void:
 	maw.scale = Vector3.ONE * lerpf(0.35, 1, bloom)
 	maw.position.z = lerpf(-0.09, -0.34, bloom) - (minf(arena.player.grip, 1) * Maw.STRETCH if on else 0.0)
 	if not on:
-		maw.chew(0.4, stride, 0.0 if wide else 0.6)
+		maw.chew(bites, stride, 0.0 if wide else 0.6)
 	if bloom <= 0:
 		maw.queue_free()
 		maw = null

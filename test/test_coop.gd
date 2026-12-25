@@ -283,7 +283,9 @@ func kinds() -> void:
 	await in_order([0, 1])
 	await enter_room()
 	a.timer = INF
-	a.to_spawn = 0 if not a.coop.leads() else 5 # so the floor doesn't end
+	for e in a.coop.roll.values(): # one was quicker
+		e.hurt(9999)
+	a.to_spawn = 5 # so the floor doesn't end
 	var p = a.player
 	p.god = true
 	p.position = Vector3(10 + who * 14, 0, 16)
@@ -422,6 +424,86 @@ func wings() -> void:
 		await wait(0.2)
 	await wait(6)
 	await same("and somebody else has it")
+
+# Parasites: out of a host, on a friend's face, off it again.
+func faces() -> void:
+	await in_order([0, 1])
+	await enter_room()
+	a.timer = INF
+	a.to_spawn = 5
+	var p = a.player
+	p.position = Vector3(12 + who * 6, 0, 16)
+	aim(p, Vector3(15, 1.6, 8) if who else Vector3(18, 1.6, 16))
+	await all_at("begin")
+	for k in 4: # shot off, thrown off, knifed, and down with it on your face
+		if who == 0:
+			put("host", Vector3(17, 0, 10), 1)
+		await until(func() -> bool: return of_kind("host").size() == 1, 5)
+		await wait(0.5)
+		await all_at("a host %d" % k)
+		p.health = 100
+		if who == 1:
+			var h = of_kind("host")[0]
+			h.hurt(h.health)
+		check(await until(func() -> bool: return of_kind("leech").size() == 1 and of_kind("host").is_empty(), 5), "it leaves its host for everybody")
+		if not of_kind("leech"):
+			return
+		var l = of_kind("leech")[0]
+		check(await until(func() -> bool: return not is_instance_valid(l) or l.on or l.shown == l.WORN, 12), "and gets TWO in the face")
+		await all_at("on their face %d" % k)
+		await wait(0.4)
+		if not is_instance_valid(l):
+			check(false, "it's gone")
+			return
+		if who == 0:
+			var head: Vector3 = a.coop.mates[1].parts[-1].global_position
+			check(l.links[0].global_position.distance_to(head) < 0.8 and l.maw != null and l.visible, "ONE sees it there, with its mouth open (%.2f m off)" % l.links[0].global_position.distance_to(head))
+		await all_at("seen %d" % k)
+		match k:
+			0:
+				if who == 0:
+					l.hurt(500)
+				check(await until(func() -> bool: return of_kind("leech").is_empty() and p.leech == null, 4), "a friend can shoot it off")
+			1:
+				if who == 0:
+					l.launch(Vector3.FORWARD, 12)
+				check(await until(func() -> bool: return of_kind("leech").size() == 1 and l.whose == 0 and p.leech == null, 4), "or knock it off, and then it's after them")
+				await wait(0.5)
+				if who == 0 and is_instance_valid(l):
+					l.hurt(500)
+				await until(func() -> bool: return of_kind("leech").is_empty(), 4)
+			2:
+				if who == 1:
+					p.grip = 2.0
+				check(await until(func() -> bool: return not is_instance_valid(l) or l.in_hand or l.shown == l.HELD, 3), "it's in their hand")
+				await wait(0.3)
+				if who == 0 and is_instance_valid(l):
+					check(l.links[0].global_position.distance_to(a.coop.mates[1].global_position + Vector3.UP * 1.3) < 1.0, "ONE sees it there (%s)" % (l.links[0].global_position - a.coop.mates[1].global_position))
+				if who == 1:
+					for i in 60 * 4:
+						await physics_frame
+						if p.stab.ready():
+							Input.action_press("use")
+							await frames(3)
+							Input.action_release("use")
+							break
+				check(await until(func() -> bool: return of_kind("leech").is_empty(), 7), "and the knife kills it for everybody")
+				await wait(2)
+			3:
+				if who == 1:
+					p.safe = 0
+					p.hurt(500, p.position + Vector3.FORWARD)
+					check(p.down and p.leech == null, "going down shakes it off")
+				await wait(1)
+				check(of_kind("leech").size() == 1, "and it's still alive")
+				await wait(3)
+				check(p.leech == null or who == 0, "it leaves you alone while you're down")
+				p.god = true
+				for e in a.coop.roll.values():
+					e.hurt(500)
+		await wait(1)
+		p.bare = 99
+	await same("without parasites")
 
 func join() -> void:
 	if who == 0:

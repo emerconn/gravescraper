@@ -310,7 +310,7 @@ func refresh(from: Node3D, is_paused: bool) -> void:
 			pops.append([arena.score - score_was, 0.0])
 	score_was = arena.score
 	drained = lerpf(drained, float(p.health) / p.max_health, 0.15)
-	var bad := 1.0 if arena.over else damage()
+	var bad := 1.0 if arena.over else 0.42 if p.down else damage() # down, you still want to see what you shoot at
 	blood.visible = bad > 0 or hit > 0
 	if blood.visible:
 		edges.set_shader_parameter("hurt", bad)
@@ -790,8 +790,8 @@ func paint_prompt() -> void:
 # When you're down, when you help someone, and when the others aren't there yet.
 func paint_friends() -> void:
 	var said: Array = arena.coop.words()
-	var at := Vector2(ink.size.x / 2, ink.size.y * 0.72)
-	var wide := maxf(heavy.get_string_size(said[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x, 332)
+	var at := Vector2(ink.size.x / 2, ink.size.y - 74)
+	var wide := maxf(maxf(heavy.get_string_size(said[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x, plain.get_string_size(said[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x), 332)
 	strip(Rect2(at.x - wide / 2 - 30, at.y - 40, wide + 60, 104))
 	text(at, said[0], 38, Color("ff6a55") if arena.player.down else BONE, 0, heavy, 0)
 	text(at + Vector2(0, 26), said[1], 17, DIM_BONE, 0, plain, 0)

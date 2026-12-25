@@ -137,6 +137,8 @@ func room(most: float) -> float:
 func step(delta: float) -> void:
 	arena = me.arena
 	var numb := 0.55 * smoothstep(6.6, 3.4, t) if how == "down" and t > LANDS else 0.0
+	if me.down: # you wait for a friend like that, and shoot
+		numb = minf(numb, 0.12)
 	daze = move_toward(daze, numb, delta * 0.75)
 	weak = maxf(weak - delta / LIMPS, 0)
 	lids = 1.0
