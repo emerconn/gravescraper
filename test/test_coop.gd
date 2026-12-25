@@ -144,14 +144,17 @@ func same(at: String, but := -1) -> void:
 	a.coop.think = INF # nobody hands a zombie over now
 	a.timer = maxf(a.timer, 0) + 2
 	await wait(0.4)
-	for k in 3: # somebody may just be falling off the roof
-		await wait(0.5)
+	# Sample the ram between footfalls too. Half-second intervals can catch
+	# the same lurch every time on a connection a tenth of a second behind.
+	var samples := 9 if at == "big ones" else 3
+	for k in samples:
+		await wait(1.5 / samples)
 		note("%s %d" % [at, k])
 	for i in many:
 		if i == who or i == but:
 			continue
 		var best := []
-		for k in 3:
+		for k in samples:
 			var mine: Dictionary = await noted(who, "%s %d" % [at, k])
 			var theirs: Dictionary = await noted(i, "%s %d" % [at, k])
 			var off := mine.keys().filter(func(key: String) -> bool: return key not in ["mates", "places", "flies"] and mine[key] != theirs.get(key))
@@ -299,6 +302,7 @@ func kinds() -> void:
 	await wait(2)
 	check(a.coop.roll.size() == 8, "everybody has them (%d)" % a.coop.roll.size())
 	await same("big ones")
+	check("tread" in a.heard, "both players hear the ram put its foot down")
 	for e in of_kind("boss"):
 		e.max_health = 100000
 		e.health = 100000
