@@ -1584,7 +1584,7 @@ func knife(a, p) -> void:
 			s.end = how
 		if how == "mouth":
 			p.hurt(10, p.position + Vector3.BACK)
-			check(mashed == "hold" and p.health == 90, "you hold it, a press too many is forgiven, and you aren't safe")
+			check(mashed == "hold" and p.health == 100, "you hold it, a press too many is forgiven, and nobody can hurt you")
 		while s.how == "hold":
 			await physics_frame
 			await process_frame
@@ -1665,6 +1665,13 @@ func parasite(a, p) -> void:
 	await frames(70)
 	Input.action_release("shoot")
 	check(p.health < had and p.weapon().ammo == loaded, "it drains you, and you can't shoot (%d)" % (had - p.health))
+	p.health = 3
+	p.safe = 0
+	p.hurt(50, p.position + Vector3.BACK)
+	check(p.health == 3, "nobody else can hurt you with it on your face")
+	await frames(100)
+	check(p.health == 1 and not a.over, "and it never kills you by itself (%d)" % p.health)
+	p.health = 100
 	var presses := 0
 	while p.stab.how == "" and presses < 40:
 		presses += 1

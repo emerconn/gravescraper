@@ -241,7 +241,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		camera.rotation.x = clampf(camera.rotation.x - turn.y, -1.5, 1.5)
 
 func _physics_process(delta: float) -> void:
-	safe -= delta
+	safe = maxf(safe - delta, 0.8 if wrestles() else -1.0) # and a moment after it
 	flash_time -= delta
 	fall.step(delta)
 	var move := Vector2.ZERO
@@ -872,7 +872,11 @@ func seize(by: Node3D) -> void:
 
 # With it on your face, or in your hands. Or something from your pockets.
 func hands_full() -> bool:
-	return leech != null or stab.how != "" or kit.how != ""
+	return wrestles() or kit.how != ""
+
+# With a parasite, so you can't defend yourself.
+func wrestles() -> bool:
+	return leech != null or stab.how != ""
 
 # You can't do anything else until it's off, and it slips back when you rest.
 func struggle(delta: float) -> void:
@@ -1629,8 +1633,9 @@ func blade_through(e) -> Vector3:
 	var side := Vector3(off.x, 0, off.z).limit_length(0.12)
 	return chest + Vector3(side.x, clampf(off.y, -0.5, 0.5) - randf_range(0, 0.45), side.z) * e.size
 
-func hurt(damage: int, from: Vector3) -> void:
-	if arena.over or god or safe > 0 or down or arena.coop and arena.coop.busy:
+# bite: by the parasite on your face, the only one who can hurt you while it's there.
+func hurt(damage: int, from: Vector3, bite := false) -> void:
+	if arena.over or god or down or arena.coop and arena.coop.busy or not bite and (safe > 0 or wrestles()):
 		return
 	safe = HURT_DELAY
 	trophies = 0

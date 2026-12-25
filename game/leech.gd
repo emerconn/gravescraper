@@ -478,7 +478,7 @@ func suck(delta: float) -> void:
 # A bite takes a piece out of you: it flies past and sticks to your eyes, and your head is jerked about.
 func tear() -> void:
 	var p = arena.player
-	p.hurt(SUCK.damage, position - p.basis.z)
+	p.hurt(mini(SUCK.damage, p.health - 1), position - p.basis.z, true) # it wears you down, but never kills you
 	arena.play("snap")
 	arena.play("grind", null, 0.8 + p.grip * 0.5)
 	p.neck.speed += Vector3(randf_range(1.4, 2.6), randf_range(-2.2, 2.2), randf_range(-3, 3))

@@ -580,6 +580,8 @@ func faces() -> void:
 				if who == 1:
 					p.safe = 0
 					p.hurt(500, p.position + Vector3.FORWARD)
+					check(not p.down, "nobody else can hurt you with it on your face")
+					p.hurt(500, p.position + Vector3.FORWARD, true)
 					check(p.down and p.leech == null, "going down shakes it off")
 				await wait(1)
 				check(of_kind("leech").size() == 1, "and it's still alive")

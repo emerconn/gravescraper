@@ -5,7 +5,7 @@ extends RefCounted
 #   mouth: down its throat with the whole blade. It goes stiff, you twist it three times and every leg wriggles, and it's over.
 #   belly: you lay it across your hand and stab it five times, fast. Every one leaves a cut, and it flinches less and less.
 # Then it hangs there like a rag, and you toss it onto the floor in front of you.
-# Tap too early or too late and it twists out of your hand, a little weaker (the user's idea, and that you aren't safe meanwhile).
+# Tap too early or too late and it twists out of your hand, a little weaker (the user's idea). Nobody else can hurt you meanwhile.
 # Nobody ever sees a "too early" for mashing F a moment longer after ripping it off: see `press`.
 # player.gd calls all of this, leech.gd moves the parasite (dangle, cradle), and limbs.gd draws your arms to wherever the hands are.
 
