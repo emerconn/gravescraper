@@ -8,6 +8,7 @@ const Sfx := preload("res://game/sfx.gd")
 const Arrow := preload("res://game/arrow.gd")
 const Limbs := preload("res://game/limbs.gd")
 const Fall := preload("res://game/fall.gd")
+const Chain := preload("res://game/chain.gd")
 const SPEED := 5.0
 const SPRINT := 1.5 # times as fast
 const SPRINT_TIME := 4.5 # seconds until you're out of breath
@@ -47,6 +48,7 @@ const COMBO := 1.4 # seconds before the slashes start over
 const KICK := {pistol = 0.8, sawed_off = 2.6, smg = 0.42, revolver = 2.0, rifle = 0.6, nail_gun = 0.55, minigun = 0.3, tesla = 1.5, gravity = 1.4, freeze = 0.05, crossbow = 1.5, bow = 0.35} # how hard each gun jumps
 const FOV := 80.0
 const LEAN := Vector3(0.46, -0.09, -0.24) # how far the head goes sideways and down, and how much it tilts
+const TILT := 1.05 # and how much further you tilt a bow with a chain on it
 const AIM_TIME := 0.24 # seconds to bring the sights up
 const DRAW := 0.5 # seconds to bring a weapon up
 const MELEE := {damage = 60, reach = 2.5, delay = 0.62, lands = 0.13, cost = 0.12} # lands: seconds until it hits
@@ -71,6 +73,7 @@ var held_for := 0.0 # seconds the trigger has been down
 var heat := 0.0
 var draw := 0.0 # how far a bow is drawn, 0-1
 var loosed := 0.0 # and how far it was when you let go
+var flat := 0.0 # how far a bow with a chain on it is turned flat, 0-1
 var caught: Array = [] # zombies in the gravity gun's grip
 var cooldown := 0.0
 var reloading := 0.0
@@ -667,8 +670,30 @@ func work_string(id: String, t: float, moved: Array) -> void:
 		var up := smoothstep(0, 0.6, maxf(draw, loosed * (1 - smoothstep(0.1, 0.4, t)) if t >= 0 else 0.0))
 		moved[0] += Vector3(-0.09 - 0.06 * up + shiver, -0.03 + 0.085 * up + shiver, 0.05 - 0.01 * up)
 		moved[1] += Vector3(0.05 - 0.05 * up, 0.12 - 0.09 * up, -0.65 + 0.35 * up)
+		moved[1].z = bow_roll(moved[1].z)
+		if g.has_node("links"):
+			fan_out(g, t)
 		much = full
 	Armory.pull(g, id, much)
+
+# With a chain on it you hold the bow flat, because the arrows fan out between its limbs. usual: how you'd hold it otherwise.
+func bow_roll(usual: float) -> float:
+	flat = lerpf(flat, (0.55 + 0.45 * smoothstep(0, 0.4, draw)) * float(volley() > 1 and reloading <= 0), 0.16)
+	return lerpf(usual, -PI / 2 - lean * TILT, flat)
+
+# How many arrows go off together.
+func volley() -> int:
+	return mini(weapon().stats.get("volley", 1), weapon().ammo)
+
+# What you see of a volley on the string.
+func fan_out(g: Node3D, t: float) -> void:
+	var on: int = volley() if t < 0 else weapon().stats.volley
+	var mag: Node3D = g.get_node("mag")
+	mag.visible = on != 2 and on > 0
+	for n: String in ["fan0", "fan1", "links"]:
+		g.get_node(n).visible = on > 1
+	var swings := clampf(wrist.at.x * 2 - arms.at.z * 6, -0.8, 0.8) + sin(bob) * 0.12 * pace
+	Armory.fan_out(g, lerpf(0.07, 0.17, smoothstep(0, 1, draw)), (g.global_basis.inverse() * Vector3.UP).normalized(), swings)
 
 # e: [when, what happens to your hands, sound, pitch, louder by]
 func reload_event(e: Array, id: String) -> void:
@@ -950,7 +975,7 @@ func mend(amount: int) -> void:
 func stock(g: Dictionary) -> void:
 	if "deep" in perks and not g.has("deep"):
 		g.deep = true
-		g.stats.mag = maxi(int(g.stats.mag * 1.5), g.stats.mag + 1 if g.stats.mag else 0)
+		g.stats.mag = maxi(int(g.stats.mag * 1.5), g.stats.mag + g.stats.get("volley", 1) if g.stats.mag else 0)
 
 # --- Shooting ---
 
@@ -1028,8 +1053,9 @@ func shoot(g: Dictionary) -> void:
 	if s.has("shells"): # the empty one hits the floor
 		get_tree().create_timer(randf_range(0.35, 0.6), false).timeout.connect(arena.play.bind("casing"))
 	flash_mesh.position.x = hands[hand].position.x
+	var arrows := maxi(volley(), 1)
 	if not flinging and not endless:
-		g.ammo -= 1
+		g.ammo -= arrows
 		if g.ammo == 0: # nothing left: the slide stays open
 			get_tree().create_timer(0.09, false).timeout.connect(arena.play.bind("lock", null, 1.0 if g.id == "pistol" else 0.8))
 	if s.has("heat"):
@@ -1044,7 +1070,7 @@ func shoot(g: Dictionary) -> void:
 		"arc": lightning(s)
 		"arrow": loose(g)
 		"draw":
-			loose(g, maxf(draw, 0.2))
+			loose(g, maxf(draw, 0.2), arrows)
 			loosed = draw
 			draw = 0
 		"well":
@@ -1115,11 +1141,11 @@ func deal(hit: Dictionary, s: Dictionary, dir: Vector3, hurts: int) -> bool:
 
 # --- Arrows ---
 
-# power: how far the bow was drawn.
-func loose(g: Dictionary, power := 1.0) -> void:
+# power: how far the bow was drawn. many: with more than one, the outer two have a chain between them.
+func loose(g: Dictionary, power := 1.0, many := 1) -> void:
 	var s: Dictionary = g.stats.duplicate()
 	s.damage = int(s.damage * lerpf(0.15, 1, pow(power, 1.6)))
-	for i: int in s.get("pellets", 1):
+	for i: int in s.get("pellets", 1) if many != 2 else 0:
 		var a := Arrow.new()
 		a.arena = arena
 		a.gun = g
@@ -1131,6 +1157,16 @@ func loose(g: Dictionary, power := 1.0) -> void:
 		a.position = camera.global_position
 		arena.game.add_child(a)
 		a.look_at(a.position + dir, Vector3.UP if absf(dir.y) < 0.98 else Vector3.RIGHT)
+	if many > 1:
+		var chain := Chain.new()
+		chain.arena = arena
+		chain.stats = s
+		chain.power = power
+		chain.way = aim_way()
+		chain.across = camera.global_basis * Vector3.RIGHT.rotated(Vector3.BACK, -lean * TILT)
+		chain.across = (chain.across - chain.way * chain.across.dot(chain.way)).normalized()
+		arena.game.add_child(chain)
+		chain.launch(g, camera.global_position)
 
 func arrow_hits(hit: Dictionary, g: Dictionary, s: Dictionary, dir: Vector3) -> void:
 	var far := Guns.at_range(s, camera.global_position.distance_to(hit.position))

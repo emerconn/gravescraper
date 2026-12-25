@@ -1,13 +1,14 @@
 extends RefCounted
 # Every gun: its numbers, what makes it special, its looks and its sound.
-# "pap" holds what the first Pack-a-Punch changes. The second one just makes that stronger.
+# "pap" holds what the first Pack-a-Punch changes. The second one makes that stronger, and "again" is what else it changes.
 #
 # mode: bullet (default), arc (lightning that jumps), well (pulls zombies in, then flings them),
 #       swing (melee), frost (freezes)
 # Specials for bullets: pellets, spread, pierce (extra zombies per shot), knock (throws zombies back),
 #       shove (radius that gets knocked too), ricochet, blast (radius of explosive bullets), pop (radius of
 #       exploding heads), nail (slows, and pins to walls), fuse (nails explode), ramp (fires faster when held),
-#       fade (full damage up to here, from here on only this share of it), heat (per shot, instead of reloading), walk and run (speed while shooting and always)
+#       fade (full damage up to here, from here on only this share of it), heat (per shot, instead of reloading), walk and run (speed while shooting and always),
+#       volley (this many arrows at once, each of them ammo, with a chain between the outer ones: chain.gd)
 # weight: in kilos. How far it lags and swings in your hands, and how long you take to get going with it.
 
 const Arena := preload("res://game/arena.gd")
@@ -67,6 +68,7 @@ const ALL := {
 		weight = 1.3, name = "GRAVE BOW", what = "hold to draw, let go to shoot", floor = 9, price = 2500, mode = "draw", flies = 54.0, damage = 300, draw = 0.85, delay = 0.15, mag = 1, reserve = 30, reload = 0.6, walk = 0.75, glow = "9dff6a",
 		borrow = [["swing", 1.7, 6], ["clack", 1.6, -2]], muzzle = -0.4,
 		pap = {name = "LONG GOODBYE", what = "quick to draw, goes through six", damage = 650, draw = 0.45, pierce = 5, flies = 80.0, reserve = 48},
+		again = {what = "a chain that cuts, lean to tilt it", volley = 3, mag = 3, reserve = 96},
 	},
 	tesla = {
 		weight = 9.0, name = "TESLA COIL", what = "lightning that jumps to 8 zombies", wonder = true, mode = "arc", damage = 260, chain = 8, delay = 0.6, mag = 10, reserve = 60, reload = 2.4, glow = "7ab8ff",
@@ -110,6 +112,7 @@ static func make(id: String, level := 0) -> Dictionary:
 		for key: String in ["chain", "ricochet", "shatter"]:
 			if stats.has(key):
 				stats[key] *= 2
+		stats.merge(ALL[id].get("again", {}), true)
 	return {id = id, level = level, stats = stats, ammo = stats.mag, reserve = stats.reserve}
 
 # The wall gun for a floor: each new one as it unlocks, then a random one.
@@ -145,7 +148,7 @@ static func about(id: String, level: int) -> Array[String]:
 	var lines: Array[String] = []
 	if stats.has("what"):
 		lines.append(stats.what)
-	var numbers: Array[String] = ["damage %d%s" % [stats.damage, " x %d" % stats.pellets if stats.has("pellets") else ""]]
+	var numbers: Array[String] = ["damage %d%s" % [stats.damage, " x %d" % stats.get("pellets", stats.get("volley")) if stats.has("pellets") or stats.has("volley") else ""]]
 	if stats.mag:
 		numbers.append("magazine %d" % stats.mag)
 	lines.append(", ".join(numbers))
@@ -155,7 +158,7 @@ static func about(id: String, level: int) -> Array[String]:
 static func upgrade(id: String, level: int) -> Array[String]:
 	var now: Dictionary = make(id, level).stats
 	var then: Dictionary = make(id, level + 1).stats
-	var lines: Array[String] = ["%s: %s" % [then.name, then.what if level == 0 else "the same again, only stronger"]]
+	var lines: Array[String] = ["%s: %s" % [then.name, then.what if then.what != now.get("what") else "the same again, only stronger"]]
 	var changes: Array[String] = []
 	for key: String in ["damage", "pellets", "mag", "reserve", "reach", "heal"]:
 		if then.get(key, 0) and then[key] != now.get(key, 0) and (key != "mag" or then[key] < 900): # 999 is one that never runs out

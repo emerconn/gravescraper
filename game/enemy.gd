@@ -64,6 +64,8 @@ const PULL := 0.54 # share of a crawler's stroke that the hand is on the ground
 const CLING := 0.25 # a body shot that would kill has this chance to take the legs instead
 const LOST := 20.0 # seconds without seeing the player before it tries another grave
 
+static var slammed := -99 # the physics frame the last one was dragged into a wall
+
 var arena: Node3D
 var died := 0 # the physics frame it did
 var burst := false # blown apart already
@@ -90,6 +92,7 @@ var sliced := false # by a blade, so it doesn't also blow apart
 var thrown := false
 var toss := Vector3.ZERO # sideways speed of a throw
 var toss_time := 0.0
+var dragged := false # by a chain, until it hits something
 var impact := 0 # damage when it hits something
 var ram := 0 # and what it does to whoever it flies into
 var met := [] # who that was
@@ -940,7 +943,7 @@ func die() -> void:
 
 # Whether it stays up for a moment before it drops.
 func lingers() -> bool:
-	return not kick and not parts and not crawling and not shattered and getting_up <= 0 and randf() < 0.75
+	return not kick and not parts and not crawling and not shattered and getting_up <= 0 and (dragged or randf() < 0.75)
 
 # An explosion reached it.
 func blasted(at: Vector3, amount: int) -> void:
@@ -1371,6 +1374,58 @@ func cut_limb(i: int, plane: Plane, way: Vector3) -> bool:
 	bleed_from_cut(pieces[i])
 	return true
 
+# A chain between two arrows goes through it. off: where, from its position. normal and way: the cut, and where the chain goes on to.
+# What it cuts off goes along with it.
+func halve(off: Vector3, normal: Vector3, way: Vector3, hurts: int, fast: float) -> void:
+	if normal.y < 0:
+		normal = -normal
+	if health > 0:
+		var level := normal.y > 0.7
+		var at_legs := off.y < 0.72 * size
+		if level and clings_on(hurts, 0.5 if at_legs else 0.12, not at_legs, way):
+			return
+		sliced = true
+		dragged = true # so it stays on its feet until it's cut, because going limp twice takes too long
+		hurt(hurts)
+		dragged = false
+		if health > 0: # too strong for that
+			sliced = false
+			gash(Plane(normal, position + off), way)
+			stagger(way, 16)
+			jolt = (jolt + Vector3(0.6, randf_range(-0.6, 0.6), randf_range(-0.4, 0.4))).limit_length(0.9)
+			return
+		if dying > 0 and level and off.y > (HEAD_Y + 0.08) * size: # only its head, and the rest hasn't noticed yet
+			if cut_limb(1, Plane(normal, position + off), way * 2):
+				death = "headless"
+				dying = DEATHS.headless * randf_range(0.5, 1.2)
+				return
+	elif burst or pieces.size() > 15 or not is_in_group("bodies"):
+		return
+	if rising <= 0 and not shattered:
+		arena.later.push_front([get_instance_id(), "part_ways", [off, normal, way, fast]])
+
+func part_ways(off: Vector3, normal: Vector3, way: Vector3, fast: float) -> void:
+	if burst or not is_in_group("bodies"):
+		return
+	var plane := Plane(normal, position + off)
+	slice(plane, way)
+	if not parts or fast < 12:
+		return
+	way.y = 0
+	toss = way.normalized() * minf(fast * 0.55, 24) * randf_range(0.8, 1.1)
+	toss_time = randf_range(0.25, 0.4)
+	dragged = true
+	for b in parts:
+		b.linear_velocity += toss * (0.9 if plane.is_point_over(b.position) else 0.25)
+
+# It walks into one that hangs there.
+func trip(way: Vector3, hurts: int) -> void:
+	if health <= 0 or parts or rising > 0:
+		return
+	hurt(hurts)
+	if health > 0:
+		launch(way, 3)
+
 func bleed_from_cut(piece: Dictionary) -> void:
 	var plane: Plane = piece.cuts[-1]
 	arena.bleed(piece.mesh, plane.project(Gore.bounds(piece).get_center()), plane.normal, 1.5)
@@ -1766,6 +1821,23 @@ func crash(way: Vector3) -> void:
 	torso.collision_mask |= Arena.BODY
 	speed_before = torso.linear_velocity
 
+# Dragged into a wall by a chain. Some leave a crater, those right behind them only a stain.
+func slam_into(way: Vector3) -> void:
+	var hit: Dictionary = arena.ray(parts[0].position - way * 0.3, parts[0].position + way * 1.2, Arena.WORLD)
+	if not hit:
+		return
+	if Engine.get_physics_frames() - slammed > 7:
+		slammed = Engine.get_physics_frames()
+		arena.crater(hit.position, hit.normal, way, true)
+	else:
+		arena.play("collision", hit.position, 0.9)
+		arena.spray(hit.position + hit.normal * 0.2, (way.bounce(hit.normal) + hit.normal).normalized(), 2.5)
+		for i in 3:
+			arena.splat(hit.position + random_direction() * 0.4 * (Vector3.ONE - hit.normal.abs()), hit.normal, randf_range(0.6, 1.3))
+	for b in parts:
+		b.linear_velocity = hit.normal * randf_range(0.5, 2) + random_direction()
+	speed_before = Vector3.ZERO
+
 # What that does to it. It bursts a moment later, because it's rarely the only one.
 func smash(hurts: int) -> void:
 	var was_alive := health > 0
@@ -1836,6 +1908,11 @@ func tumble(delta: float) -> void:
 		return
 	if toss_time > 0:
 		toss_time -= delta
+		if dragged and arena.ray(torso.position, torso.position + toss.normalized() * 0.8, Arena.WORLD):
+			dragged = false
+			toss_time = 0
+			slam_into(toss.normalized())
+			return
 		torso.linear_velocity = Vector3(toss.x, torso.linear_velocity.y, toss.z)
 		speed_before = toss
 		return

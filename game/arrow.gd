@@ -20,6 +20,7 @@ var life := 5.0
 var stuck := false
 var stuck_in: Node3D # a zombie, or null for a wall
 var look_again := 0.4
+var chain: Node3D # what it pulls along, if anything (chain.gd)
 
 static func looking(is_bolt: bool, tail: Color) -> Mesh:
 	var key := [is_bolt, tail]
@@ -78,12 +79,15 @@ func _physics_process(delta: float) -> void:
 			stick(hit, dir)
 			return
 		pierce -= 1
+	if found.wall and chained() and chain.glances(self, found, dir):
+		return
 	if found.wall:
 		arena.play("thud", found.end, 1.5, 2)
 		arena.burst(found.end, Color("c9b48a"), 6)
-		stick({position = found.end}, dir)
+		stick({position = found.end, normal = found.normal}, dir)
 		return
-	arena.tracer(position, position + dir * step, Color(stats.glow), 0.008, 0.09, null, 0.01)
+	if not chained(): # that glows enough, and starts right in front of your eyes
+		arena.tracer(position, position + dir * step, Color(stats.glow), 0.008, 0.09, null, 0.01)
 	position += dir * step
 	look_at(position + dir, Vector3.UP if absf(dir.y) < 0.98 else Vector3.RIGHT)
 
@@ -92,6 +96,8 @@ func stick(hit: Dictionary, dir: Vector3) -> void:
 	position = hit.position + dir * DEEP * randf_range(0.7, 1.1)
 	look_at(position + dir, Vector3.UP if absf(dir.y) < 0.98 else Vector3.RIGHT)
 	add_to_group("arrows")
+	if chained():
+		chain.bites(hit)
 	var all := get_tree().get_nodes_in_group("arrows")
 	if all.size() > MOST:
 		all[0].queue_free()
@@ -104,12 +110,17 @@ func stick(hit: Dictionary, dir: Vector3) -> void:
 	else: # and it goes where that goes
 		reparent.call_deferred(stuck_in.pieces[hit.piece].mesh)
 
+func chained() -> bool:
+	return is_instance_valid(chain) and chain.broken < 0
+
 # Yours again when you walk over it.
 func wait(delta: float) -> void:
 	look_again -= delta
 	if look_again > 0:
 		return
 	look_again = 0.15
+	if chained():
+		return
 	if stuck_in and is_instance_valid(stuck_in) and stuck_in.health > 0:
 		return
 	var me = arena.player

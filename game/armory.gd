@@ -5,11 +5,13 @@ extends RefCounted
 # pivots: what a group turns around. grip and fore: where the right and left hand hold it, and hands: how (see shape).
 # swap: for a gun whose new magazine is out before the old one is gone. from: in your hand. out: the old one leaves. home: the new one
 # is in. by: where you hold it.
+# second: more parts, only after the second Pack-a-Punch.
 # reload: for each group, "gun" for the whole thing and "left" for that hand: [when 0-1, moved by, turned by] ...
 # events: [when, what, sound, pitch, louder by]: "drop" throws the old magazine away, "shells" throws out empties one by one, "seat" and "rack" jolt
 # your hands, "" is only a sound. Every sound belongs to something you see move at that moment.
 
 const Arena := preload("res://game/arena.gd")
+const NOCK := Vector3(-0.026, 0.022, -0.24) # where the tail of an arrow is on the bow, before you draw it
 const LOOKS := { # colour, how metallic, how rough
 	d = ["31363f", 0.55, 0.42], s = ["8d949c", 0.7, 0.32], k = ["17181b", 0.1, 0.7], w = ["5e3a1f", 0.0, 0.75], b = ["b98b3c", 0.75, 0.3], o = ["d3c7a3", 0.0, 0.7],
 	c = ["6b6250", 0.0, 0.95], y = ["c3921b", 0.15, 0.55], t = ["5b605b", 0.0, 0.95], u = ["a8562c", 0.75, 0.32], r = ["6e2018", 0.1, 0.6], e = ["d4ecf2", 0.0, 0.4],
@@ -178,6 +180,10 @@ const MODELS := {
 			["o", Vector3(0.034, 0.2, 0.034), Vector3(0, 0.2, -0.415), "limb0", Vector3(-0.06, 0, 0)], ["o", Vector3(0.03, 0.18, 0.028), Vector3(0, 0.37, -0.38), "limb0", Vector3(0.42, 0, 0)], ["o", Vector3(0.024, 0.14, 0.022), Vector3(0, 0.497, -0.292), "limb0", Vector3(0.8, 0, 0)], ["r", Vector3(0.036, 0.03, 0.036), Vector3(0, 0.29, -0.411), "limb0", Vector3(0.2, 0, 0)], ["g", Vector3(0.0365, 0.05, 0.008), Vector3(0, 0.16, -0.4), "limb0"],
 			["o", Vector3(0.034, 0.2, 0.034), Vector3(0, -0.2, -0.415), "limb1", Vector3(0.06, 0, 0)], ["o", Vector3(0.03, 0.18, 0.028), Vector3(0, -0.37, -0.38), "limb1", Vector3(-0.42, 0, 0)], ["o", Vector3(0.024, 0.14, 0.022), Vector3(0, -0.497, -0.292), "limb1", Vector3(-0.8, 0, 0)], ["r", Vector3(0.036, 0.03, 0.036), Vector3(0, -0.29, -0.411), "limb1", Vector3(-0.2, 0, 0)], ["g", Vector3(0.0365, 0.05, 0.008), Vector3(0, -0.16, -0.4), "limb1"],
 			["o", Vector3(0.015, 0.015, 0.86), Vector3(-0.026, 0.022, -0.67), "mag"], ["s", Vector3(0.036, 0.024, 0.07), Vector3(-0.026, 0.022, -1.12), "mag"], ["g", Vector3(0.003, 0.05, 0.08), Vector3(-0.026, 0.046, -0.31), "mag"], ["g", Vector3(0.05, 0.003, 0.08), Vector3(-0.046, 0.022, -0.31), "mag"]],
+		second = [ # the chain's wound around its limbs, and coffin nails stick out of the ends
+			["g", Vector3(0.056, 0.016, 0.056), Vector3(0, 0.13, -0.412), "limb0", Vector3(0.4, 0, 0)], ["d", Vector3(0.05, 0.02, 0.06), Vector3(0, 0.158, -0.413), "limb0", Vector3(-0.4, 0, 0)], ["g", Vector3(0.056, 0.016, 0.056), Vector3(0, 0.186, -0.414), "limb0", Vector3(0.4, 0, 0)], ["d", Vector3(0.05, 0.02, 0.06), Vector3(0, 0.214, -0.416), "limb0", Vector3(-0.4, 0, 0)], ["g", Vector3(0.056, 0.016, 0.056), Vector3(0, 0.242, -0.415), "limb0", Vector3(0.4, 0, 0)],
+			["g", Vector3(0.056, 0.016, 0.056), Vector3(0, -0.13, -0.412), "limb1", Vector3(-0.4, 0, 0)], ["d", Vector3(0.05, 0.02, 0.06), Vector3(0, -0.158, -0.413), "limb1", Vector3(0.4, 0, 0)], ["g", Vector3(0.056, 0.016, 0.056), Vector3(0, -0.186, -0.414), "limb1", Vector3(-0.4, 0, 0)], ["d", Vector3(0.05, 0.02, 0.06), Vector3(0, -0.214, -0.416), "limb1", Vector3(0.4, 0, 0)], ["g", Vector3(0.056, 0.016, 0.056), Vector3(0, -0.242, -0.415), "limb1", Vector3(-0.4, 0, 0)],
+			["d", Vector3(0.016, 0.016, 0.15), Vector3(0, 0.44, -0.42), "limb0", Vector3(-0.5, 0, 0)], ["d", Vector3(0.036, 0.036, 0.014), Vector3(0, 0.405, -0.355), "limb0", Vector3(-0.5, 0, 0)], ["d", Vector3(0.016, 0.016, 0.15), Vector3(0, -0.44, -0.42), "limb1", Vector3(0.5, 0, 0)], ["d", Vector3(0.036, 0.036, 0.014), Vector3(0, -0.405, -0.355), "limb1", Vector3(0.5, 0, 0)]],
 		reload = { # over the shoulder for another arrow, and onto the string
 			gun = [[0, Vector3.ZERO, Vector3.ZERO], [0.3, Vector3(0.02, -0.03, 0.02), Vector3(-0.1, 0.12, 0.12)], [0.75, Vector3(0.0, 0.01, 0.02), Vector3(0.05, 0.06, 0.06)], [1, Vector3.ZERO, Vector3.ZERO]],
 			mag = [[0, Vector3(0.5, 0.3, 1.2), Vector3.ZERO], [0.34, Vector3(0.5, 0.3, 1.2), Vector3(-0.9, 0.5, 0)], [0.66, Vector3(0.06, 0.02, 0.24), Vector3(0.12, 0.16, 0)], [0.85, Vector3.ZERO, Vector3.ZERO]],
@@ -284,7 +290,7 @@ static func model(id: String, glow: Color, level: int, hands := true) -> Node3D:
 	var look: Dictionary = MODELS[id]
 	var root := Node3D.new()
 	var groups := {}
-	for part: Array in look.parts:
+	for part: Array in look.parts + (look.get("second", []) if level > 1 else []):
 		var n: String = part[3] if part.size() > 3 and part[3] else "body"
 		if n not in groups:
 			groups[n] = Node3D.new()
@@ -292,6 +298,24 @@ static func model(id: String, glow: Color, level: int, hands := true) -> Node3D:
 			groups[n].position = look.get("pivots", {}).get(n, Vector3.ZERO)
 			root.add_child(groups[n])
 		box(groups[n], part[0], part[1], part[2] - groups[n].position, part[4] if part.size() > 4 else Vector3.ZERO, glow, level)
+	if id == "bow" and level > 1: # two more arrows, and a chain that hangs from their heads: from here to a metre to the right
+		for i in 2:
+			var fan: Node3D = groups.mag.duplicate()
+			fan.name = "fan%d" % i
+			root.add_child(fan)
+		var links := Node3D.new()
+		links.name = "links"
+		root.add_child(links)
+		for i in 9:
+			var u := (i + 0.5) / 9
+			var link := Node3D.new()
+			link.position = Vector3(u, -0.16 * (1 - pow(u * 2 - 1, 2)), 0)
+			link.rotation = Vector3(PI / 2 * (i % 2), 0, (u * 2 - 1) * 0.9)
+			for side: int in [-1, 1]:
+				box(link, "g", Vector3(0.24, 0.01, 0.01), Vector3(0, side * 0.014, 0), Vector3.ZERO, glow, level)
+				box(link, "d", Vector3(0.05, 0.036, 0.011), Vector3(side * 0.1, 0, 0), Vector3.ZERO, glow, level)
+			links.add_child(link)
+		fan_out(root, 0.12, Vector3.RIGHT)
 	if hands:
 		var kinds: Array = look.get("hands", ["fist", "cup", "cup"]) # right, left, and left while it's busy reloading
 		for side: int in [1, -1]:
@@ -433,6 +457,19 @@ static func pull(gun: Node3D, id: String, much: float) -> void:
 		var tip: Vector3 = limb.position + limb.basis * (string.tips[i] - limb.position)
 		var half: Node3D = gun.get_node("string%d" % i)
 		half.transform = Transform3D(Basis.looking_at(nock - tip, Vector3.UP if id == "crossbow" else Vector3.RIGHT) * Basis.from_scale(Vector3(1, 1, tip.distance_to(nock))), tip)
+
+# Puts the outer two of three arrows beside the middle one, this far apart (in radians), and the chain between their heads.
+static func fan_out(gun: Node3D, wide: float, up: Vector3, swings := 0.0) -> void:
+	var heads := []
+	for i in 2:
+		var fan: Node3D = gun.get_node("fan%d" % i)
+		var turned := Basis(Vector3.RIGHT, (i * 2 - 1) * wide)
+		fan.transform = gun.get_node("mag").transform * Transform3D(turned, NOCK - turned * NOCK)
+		heads.append(fan.transform * (NOCK + Vector3.FORWARD * 0.76))
+	var across: Vector3 = heads[1] - heads[0]
+	up = up.rotated(across.normalized(), swings)
+	if up.cross(across).length() > 0.01: # or it would hang along itself
+		gun.get_node("links").transform = Transform3D(Basis.looking_at(up.cross(across), up) * Basis.from_scale(Vector3(across.length(), 1, 1)), heads[0])
 
 # Moves a gun's parts to a moment of its reload (0-1, or below 0 when it isn't reloading). Returns how the whole gun moves.
 static func pose(gun: Node3D, id: String, t: float) -> Array:

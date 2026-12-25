@@ -44,6 +44,14 @@ for id: String in ["pistol", "sawed_off", "smg", "revolver", "rifle", "nail_gun"
 		player.shoot(player.weapon())
 		await get_tree().create_timer(0.12).timeout
 	await watch.call("firing the " + id, 0.7)
+player.guns.assign([Guns.make("bow", 2), Guns.make("pistol")])
+player.equip(0)
+await crowd.call(20)
+player.camera.rotation.x = -0.06
+player.draw = 1.0
+player.shoot(player.weapon())
+await watch.call("a chain through twenty", 1.2)
+player.camera.rotation.x = 0
 player.guns.assign([Guns.make("gravity", 2), Guns.make("pistol")])
 player.equip(0)
 await crowd.call(16)

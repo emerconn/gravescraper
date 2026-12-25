@@ -10,6 +10,11 @@ func _initialize() -> void:
 		["bot"]: await bot()
 		["guns"]: await guns()
 		["floors"]: await floors()
+		["bow"]:
+			var a: Node3D = await new_game(true)
+			a.timer = INF
+			clear(a)
+			await long_goodbye(a, a.player)
 		["kaboom"]:
 			var a: Node3D = await new_game(true)
 			clear(a)
@@ -778,6 +783,209 @@ func arrows(a, p) -> void:
 	await frames(20)
 	check(p.weapon().ammo == 1 and p.draw == 0, "barely drawing it doesn't waste an arrow")
 	get_nodes_in_group("arrows").map(func(n): n.free())
+	p.guns.assign([a.Guns.make("pistol")])
+	p.equip(0)
+	stand_at(a, p, Vector3(18, 0, 3))
+
+# Three arrows with a chain between the outer two: the bow's second Pack-a-Punch.
+func long_goodbye(a, p) -> void:
+	var chains := func() -> Array: return get_nodes_in_group("chains").filter(func(c): return not c.is_queued_for_deletion())
+	var arrows_about := func() -> Array: return a.find_children("*", "Node3D", true, false).filter(func(n): return n.get_script() == p.Arrow and not n.is_queued_for_deletion())
+	var walls := []
+	var wall := func(at: Vector3, size: Vector3) -> void:
+		var w := StaticBody3D.new()
+		w.collision_layer = a.WORLD
+		var shape := CollisionShape3D.new()
+		shape.shape = BoxShape3D.new()
+		shape.shape.size = size
+		w.add_child(shape)
+		w.position = at
+		a.level.add_child(w)
+		walls.append(w)
+	var fresh := func() -> void:
+		for n in chains.call() + arrows_about.call() + walls + get_nodes_in_group("bodies") + get_nodes_in_group("gibs"):
+			if n.is_inside_tree():
+				n.free()
+		walls.clear()
+		a.later.clear()
+		stand_at(a, p, Vector3(18, 0, 3))
+		p.guns.assign([a.Guns.make("bow", 2)])
+		p.equip(0)
+		p.drawn = 9.0
+		p.lean = 0.0
+		p.head.rotation = Vector3.ZERO
+		await frames(3)
+	var shoot := func(at: Vector3, power := 1.0) -> void:
+		aim(p, at)
+		p.draw = power
+		p.shoot(p.weapon())
+	var row := func(kind := "walker") -> Array: # five abreast, each strong enough for floor 10
+		return range(5).map(func(i):
+			var e = dummy(a, Vector3(16.4 + i * 0.8, 0, 12), kind)
+			e.health = 300
+			e.max_health = 300
+			return e)
+	for level in 2:
+		p.guns.assign([a.Guns.make("bow", level)])
+		check(p.volley() == 1 and not a.Guns.model("bow", level).has_node("links") and p.weapon().ammo == 1, "one arrow at a time at level %d" % level)
+	await fresh.call()
+	var all: int = p.weapon().ammo + p.weapon().reserve
+	var cut := 0
+	var crawl := 0
+	var crowd: Array = row.call()
+	shoot.call(Vector3(18, 1.05, 12))
+	check(p.weapon().ammo == 0 and arrows_about.call().size() == 3 and chains.call().size() == 1, "three arrows go at once, with a chain")
+	await frames(40)
+	for e in crowd:
+		cut += int(is_instance_valid(e) and e.health <= 0 and (e.pieces.size() > 11 or e.pieces[1].get("left", 1.0) < 1))
+		crawl += int(is_instance_valid(e) and e.health > 0 and e.crawling)
+	check(cut + crawl == 5 and cut > 0, "it cuts through all five it meets (%d in half, %d crawl on without the rest)" % [cut, crawl])
+	# Every arrow can be had back
+	await frames(60 * 16)
+	check(chains.call().is_empty(), "it doesn't hang there forever")
+	for n in arrows_about.call():
+		p.position = Vector3(n.global_position.x, 0, n.global_position.z)
+		await frames(30)
+	check(p.weapon().ammo + p.weapon().reserve == all, "and all three arrows can be picked up (%d of %d)" % [p.weapon().ammo + p.weapon().reserve, all])
+
+	# How far you draw it, and how you lean
+	var wide := []
+	for power: float in [0.2, 1.0]:
+		await fresh.call()
+		shoot.call(Vector3(18, 1.6, 14), power)
+		var most := 0.0
+		for i in 60:
+			await physics_frame
+			for c in chains.call():
+				if c.drift:
+					most = maxf(most, c.at[0].distance_to(c.at[-1]))
+		wide.append(most)
+	check(wide[0] < 3.6 and wide[1] > 4.5, "drawn further, it gets wider %s" % [wide])
+	for side: int in [-1, 1]:
+		await fresh.call()
+		var tilted = dummy(a, Vector3(18, 0, 11))
+		tilted.health = 200
+		tilted.max_health = 200
+		p.lean = side
+		await frames(1)
+		p.lean = side
+		shoot.call(Vector3(18, 1.1, 11))
+		var c = chains.call()[0]
+		check(c.across.y * side < -0.6, "leaning tilts it (%.2f)" % c.across.y)
+		p.lean = 0
+		await frames(30)
+		check(tilted.health <= 0 and tilted.pieces.size() > 11, "and it cuts them the other way")
+	# The strong ones
+	for kind in ["brute", "boss", "hurler"]:
+		await fresh.call()
+		var strong = dummy(a, Vector3(18, 0, 11), kind)
+		strong.health = 9000
+		strong.max_health = 9000
+		shoot.call(Vector3(18, 1.3, 11))
+		strong.attack = 0.0
+		await frames(30)
+		check(strong.health < 8000 and strong.health > 0 and strong.pieces.size() == 11, "a %s is only hurt (%d)" % [kind, 9000 - strong.health])
+	# Between two walls it hits the end of the hall, or hangs across it
+	await fresh.call()
+	wall.call(Vector3(16.8, 2, 14), Vector3(0.4, 4, 20))
+	wall.call(Vector3(19.2, 2, 14), Vector3(0.4, 4, 20))
+	await frames(3)
+	var queue := range(20).map(func(i): # one behind the other
+		var e = dummy(a, Vector3(18 + (i % 2) * 0.3, 0, 5.5 + i * 0.5))
+		e.health = 200
+		e.max_health = 200
+		return e)
+	shoot.call(Vector3(18, 1.2, 14))
+	await frames(60)
+	var survivors: int = queue.filter(func(e): return is_instance_valid(e) and e.health > 0 and not e.crawling).size()
+	check(survivors <= 7, "it scrapes along the walls of a hall and cuts who's in it (%d of 20 left)" % survivors)
+	await fresh.call()
+	wall.call(Vector3(16.8, 2, 14), Vector3(0.4, 4, 20))
+	wall.call(Vector3(19.2, 2, 14), Vector3(0.4, 4, 20))
+	await frames(3)
+	shoot.call(Vector3(18, 0.7, 12), 0.2) # barely drawn, it bites at once
+	await frames(40)
+	var trap = chains.call()[0]
+	var middle: Vector3 = trap.at[7]
+	check(trap.hung and trap.at[0].distance_to(trap.at[-1]) > 1.2 and middle.z > 4 and middle.y < (trap.at[0].y + trap.at[-1].y) / 2, "it hangs between two walls, sagging (%.2f m)" % ((trap.at[0].y + trap.at[-1].y) / 2 - middle.y))
+	check(trap.calm > 5 or trap.age < 2, "and comes to rest")
+	p.position = Vector3(18, 0, 26)
+	var walks = dummy(a, middle + Vector3(0, -middle.y, 2))
+	walks.health = 5000
+	var runs = dummy(a, middle + Vector3(0.1, -middle.y, -7), "runner")
+	runs.health = 100
+	runs.max_health = 100
+	runs.speed = 4.0
+	walks.speed = 0.0
+	var tripped := false
+	walks.think = 99.0
+	for i in 200:
+		walks.velocity.z = -1.8 # past the chain
+		await physics_frame
+		walks.health = maxi(walks.health, 1)
+		tripped = tripped or not walks.parts.is_empty()
+	check(tripped, "a walker trips over it")
+	check(not is_instance_valid(runs) or runs.health <= 0 or runs.crawling, "a runner is cut")
+	var before_leaving: Array = chains.call()
+	check(before_leaving.size() <= 1, "one chain")
+	await fresh.call()
+	# Everything else it can do: a post in the middle, one arrow over the edge, up, down, a wall at your nose. It always ends.
+	var stay := []
+	var ways := {
+		post = [Vector3(18, 2, 9), Vector3(0.5, 4, 0.5), Vector3(18, 1.4, 9)], half = [Vector3(16, 2, 9), Vector3(3.6, 4, 0.4), Vector3(18, 1.4, 9)],
+		nose = [Vector3(18, 2, 3.8), Vector3(6, 4, 0.4), Vector3(18, 1.5, 4)], up = [Vector3.ZERO, Vector3.ONE * 0.1, Vector3(18, 90, 3.1)], down = [Vector3.ZERO, Vector3.ONE * 0.1, Vector3(18, 0, 3.1)],
+		away = [Vector3.ZERO, Vector3.ONE * 0.1, Vector3(-60, 9, -60)]}
+	for how in ways:
+		await fresh.call()
+		wall.call(ways[how][0], ways[how][1])
+		await frames(2)
+		shoot.call(ways[how][2])
+		var snagged := false
+		for i in 60 * 16:
+			await physics_frame
+			for c in chains.call():
+				snagged = snagged or c.snag >= 0 or how == "half" and c.yanked
+				for point in c.at:
+					if not point.is_finite() or point.length() > 400:
+						stay.append([how, point])
+			if chains.call().is_empty():
+				break
+		if how == "post":
+			check(snagged, "a post between the arrows catches it")
+		if chains.call():
+			stay.append(how)
+	check(stay.is_empty(), "whatever it hits, it ends %s" % [stay])
+	# One arrow in someone who lives: he's pulled along, and nothing breaks when he dies or goes
+	for dies in [false, true]:
+		await fresh.call()
+		p.weapon().stats.pierce = 0
+		var caught = dummy(a, Vector3(16.9, 0, 6.5)) # in the way of the left arrow, or the right one as you see it
+		shoot.call(Vector3(18, 1.1, 12))
+		await frames(12)
+		var stuck: bool = arrows_about.call().any(func(n): return n.stuck_in == caught)
+		check(stuck and (caught.parts or caught.position.distance_to(Vector3(16.9, 0, 6.5)) > 0.3), "an arrow stuck in one of them pulls him along")
+		if dies:
+			caught.free()
+		await frames(60 * 8)
+		check(chains.call().is_empty(), "until the chain lets go")
+	await fresh.call()
+	for c in 8: # many at once
+		p.weapon().ammo = 3
+		p.rotation.y = PI + c * 0.7
+		p.draw = 1.0
+		p.shoot(p.weapon())
+		await frames(3)
+	await frames(30)
+	check(chains.call().filter(func(c): return c.broken < 0).size() <= p.Chain.MOST, "no more than %d chains at once" % p.Chain.MOST)
+	arrows_about.call().map(func(n): n.free()) # as they are when you leave the floor
+	await frames(3)
+	check(chains.call().is_empty(), "when the walls go, so do the chains")
+	p.perks.assign(["deep"])
+	p.stock(p.weapon())
+	p.fill(p.weapon())
+	check(p.weapon().ammo == 6, "Deep Pockets holds two volleys (%d)" % p.weapon().ammo)
+	p.perks.clear()
+	await fresh.call()
 	p.guns.assign([a.Guns.make("pistol")])
 	p.equip(0)
 	stand_at(a, p, Vector3(18, 0, 3))
@@ -2529,6 +2737,7 @@ func guns() -> void:
 	await brute(a, p)
 	await rites(a, p)
 	await arrows(a, p)
+	await long_goodbye(a, p)
 	await hurler(a, p)
 	await kaboom(a, p)
 

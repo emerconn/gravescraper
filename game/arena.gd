@@ -24,6 +24,7 @@ const Downpour := preload("res://game/downpour.gd")
 const Bits := preload("res://game/bits.gd")
 const Rites := preload("res://game/rites.gd")
 const Vents := preload("res://game/vents.gd")
+const Chain := preload("res://game/chain.gd")
 
 const COLS := 18 # that every floor has, around the stairs. Floors.area has the real size.
 const ROWS := 16
@@ -270,6 +271,10 @@ func warm_up() -> void:
 		smoke.emitting = true
 	for look: Material in [Vents.heat(), moonlit, Guns.Lens.look("acog", true), City.Kaboom.bent("air"), City.Kaboom.bent("daze")]:
 		all.add_child(mesh_box(Vector3.ONE, look, Vector3.LEFT))
+	var rope := MultiMeshInstance3D.new()
+	rope.multimesh = Chain.copies(1, Color(Guns.LEVEL_COLORS[2]))
+	rope.multimesh.set_instance_transform(0, Transform3D.IDENTITY)
+	all.add_child(rope)
 	var sign := Label3D.new() # flat on a wall
 	sign.text = "."
 	all.add_child(sign)
