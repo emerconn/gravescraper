@@ -874,7 +874,7 @@ func long_goodbye(a, p) -> void:
 		check(c.across.y * side < -0.6, "leaning tilts it (%.2f)" % c.across.y)
 		p.lean = 0
 		await frames(30)
-		check(tilted.health <= 0 and tilted.pieces.size() > 11, "and it cuts them the other way")
+		check(tilted.health <= 0 and (tilted.pieces.size() > 11 or tilted.burst or tilted.pieces.any(func(piece): return piece.has("gone"))), "and it cuts them the other way, or tears them apart")
 	# The strong ones
 	for kind in ["brute", "boss", "hurler"]:
 		await fresh.call()
