@@ -19,10 +19,13 @@ const SHAPES := { # size, and how many blocks
 	shin = [Vector3(0.15, 0.44, 0.17), Vector3i(4, 10, 4)],
 	upper = [Vector3(0.082, 0.082, 0.33), Vector3i(6, 6, 22)], fore = [Vector3(0.068, 0.068, 0.3), Vector3i(5, 5, 21)], boot = [Vector3(0.14, 0.15, 0.32), Vector3i(4, 4, 8)]}
 const LIGHT := ["pistol", "revolver", "sawed_off", "smg"] # guns you can hold in one hand; the rest need both
-const ARM := 0.92 # how far your left hand gets from its shoulder
 const UPPER := 0.3 # from your shoulder to your elbow
 const FORE := 0.28 # and on to your wrist
-const SHOULDER := 0.12 # how far that is behind your eyes
+const ARM := UPPER + FORE - 0.012 # never quite straight
+const SHOULDER := 0.12 # how far your shoulders are behind your eyes
+const GIVES := 0.17 # and how far one comes along when you reach for something
+const TAUT := 1.05 # it may be drawn this much longer than it is before the gun has to come nearer
+const EASY := 0.95 # share of your arm you use to lean on something, so the elbow stays bent
 # How far you turn into what you hold. A pistol you hold square in front of you.
 const STANCE := {pistol = 0.1, revolver = 0.1, bow = 0.75, minigun = 0.45, gravity = 0.45, tesla = 0.55, scythe = 0.3}
 const CLOTH := Color("39424a")
@@ -47,6 +50,7 @@ var held := Transform3D() # and where it is, on its way there
 var held_was := Transform3D()
 var quiet := 9.0 # seconds since you last shot
 var look_again := 0
+var tired := 0.0 # seconds until it tries again, after something got out of reach
 
 func _init(player: CharacterBody3D) -> void:
 	me = player
@@ -259,6 +263,7 @@ func hand_free() -> bool:
 func touch(delta: float) -> void:
 	quiet = 0.0 if me.held_for > 0 or me.flash_time > 0 else quiet + delta
 	look_again -= 1
+	tired -= delta
 	held_was = held
 	if not hand_free():
 		on = ""
@@ -274,8 +279,7 @@ func touch(delta: float) -> void:
 # Something to put it on: a zombie that's nearly on you, or what's next to you on the left.
 func find() -> void:
 	var arena: Node3D = me.arena
-	var eye: Vector3 = me.position + Vector3.UP * me.EYES
-	var shoulder: Vector3 = eye + me.basis * Vector3(-0.2, -0.24, 0)
+	var shoulder: Vector3 = me.camera.global_transform * socket(-1, Vector3.ZERO)
 	var was := on
 	var ideal := spot
 	on = ""
@@ -289,37 +293,47 @@ func find() -> void:
 			var way: Vector3 = (e.position + Vector3.UP * 1.3 * e.size - shoulder).normalized()
 			var up := (Vector3.UP + me.basis.x * -0.35 - way * way.dot(Vector3.UP)).normalized()
 			ideal = facing_it(shoulder + way * clampf(dist - 0.45, 0.3, 0.56), way, up)
-	if on == "" and quiet > 0.9 and me.velocity.length() < 5.5:
-		var best := 1.0
-		for ahead: Vector3 in [Vector3(-0.62, 0, -0.78), Vector3(-0.2, 0, -0.98)]:
+	if on == "" and quiet > 0.9 and tired <= 0 and me.velocity.length() < 5.5:
+		for ahead: Vector3 in [Vector3(-0.62, 0, -0.78), Vector3(-0.2, 0, -0.98), Vector3(-0.9, 0, -0.43)]: # the first one you can reach
 			var from := me.position + Vector3.UP * 0.95 + me.basis.x * -0.1
 			var way: Vector3 = me.basis * ahead
-			var hit: Dictionary = arena.ray(from, from + way * best, Arena.WORLD | Arena.FENCE)
+			var hit: Dictionary = arena.ray(from, from + way, Arena.WORLD | Arena.FENCE)
 			if not hit or absf(hit.normal.y) > 0.3:
 				continue
-			best = from.distance_to(hit.position)
+			var what := ""
+			var there := spot
 			var into: Vector3 = -hit.normal
 			var top: Dictionary = arena.ray(hit.position + into * 0.12 + Vector3.UP * 0.85, hit.position + into * 0.12 + Vector3.DOWN * 0.15, Arena.WORLD)
 			if top and top.position.y > hit.position.y - 0.1: # something low: a hand on top of it
-				on = "rail"
-				ideal = facing_it(top.position - into * 0.05, Vector3.DOWN, (into + way * 0.4).normalized())
+				what = "rail"
+				there = facing_it(top.position - into * 0.05, Vector3.DOWN, (into + way * 0.4).normalized())
 			elif arena.ray(from, from + way * 1.1, Arena.WORLD): # a wall
-				on = "wall"
+				what = "wall"
 				var high: Vector3 = hit.position + Vector3.UP * (0.36 + clampf(me.camera.rotation.x, -0.4, 0.4) * 0.5)
-				ideal = facing_it(high, into, (Vector3.UP + way * 0.45).normalized())
+				var along_it := (high - shoulder).slide(into).normalized() # the way your arm goes, so the wrist hardly bends
+				there = facing_it(high - into * 0.03, into, (Vector3.UP * 0.7 + along_it * Vector3(1, 0, 1)).slide(into).normalized())
 			else: # only the invisible fence. In a gap a real railing stands there, on a kerb, but not above it or above a parapet
 				var ground: float = arena.floor_y(maxi(arena.wave, 1))
 				var kerb: Dictionary = arena.ray(hit.position + into * 0.3, hit.position + into * 0.3 + Vector3.DOWN * 1.5, Arena.WORLD)
 				if kerb and kerb.position.y < ground + Arena.KERB_H + 0.1 and absf(me.position.y - ground) < 0.25:
-					on = "rail"
-					ideal = facing_it(Vector3(hit.position.x, ground + 1.14, hit.position.z) + into * 0.3, Vector3.DOWN, (into + way * 0.4).normalized())
-		if on and ideal.origin.distance_to(shoulder) > ARM:
-			on = ""
+					what = "rail"
+					there = facing_it(Vector3(hit.position.x, ground + 1.14, hit.position.z) + into * 0.3, Vector3.DOWN, (into + way * 0.4).normalized())
+			if what and too_far(there) < (0.04 if what == was else 0.005):
+				on = what
+				ideal = there
+				break
+	if was in ["rail", "wall"] and on == "":
+		tired = 0.5
 	# It stays where you put it until you've gone too far.
-	if on != was or on == "zombie" or me.velocity.length() > 1.5 or ideal.origin.distance_to(spot.origin) > 0.32 or spot.origin.distance_to(shoulder) > ARM:
+	if on != was or on == "zombie" or me.velocity.length() > 1.5 or ideal.origin.distance_to(spot.origin) > 0.32 or too_far(spot) > 0.04:
 		spot = ideal
 	if out <= 0:
 		held = spot
+
+# How many metres you're short of putting your left hand there, with your elbow still a little bent.
+func too_far(at: Transform3D) -> float:
+	var wrist: Vector3 = me.camera.global_transform.affine_inverse() * (at * (palm.get_child(0).get_meta("wrist") * 0.9))
+	return wrist.distance_to(socket(-1, wrist)) - ARM * EASY
 
 # A hand here, with its face this way and pointing that way.
 func facing_it(at: Vector3, way: Vector3, ahead: Vector3) -> Transform3D:
@@ -344,6 +358,7 @@ func show_hand(t: float) -> void:
 	var shiver := 0.003 if on == "zombie" else 0.0025 * minf(me.velocity.length() / 4, 1)
 	at += Vector3(0, randfn(0, shiver), 0)
 	palm.transform = Transform3D(Basis(turn).scaled(Vector3.ONE * lerpf(0.65, 0.9, e)), at)
+	palm.position += me.camera.global_basis * short_of(-1, me.camera.global_transform.affine_inverse() * (palm.transform * palm.get_child(0).get_meta("wrist")))
 
 # --- Your arms ---
 
@@ -359,11 +374,49 @@ func hand_of(side: int) -> Node3D:
 		return me.hands[side].get_node("right")
 	return me.hands[0].get_node("left" if side else "right")
 
-# From your shoulders to your wrists, so the arms fold and stretch whenever a hand moves. The shoulders are right behind your
-# eyes whichever way you look, never in front of them: they hung on your body once, and looking down you saw where an arm ends.
+# Where a shoulder is, with that wrist there, both as your eyes see them. side: 1 for the right. They hang right behind your
+# eyes whichever way you look, never in front of them: they hung on your body once, and looking down you saw where an arm
+# ends. A shoulder comes along when you reach for something, as long as you don't see it.
+func socket(side: float, wrist: Vector3) -> Vector3:
+	var stance: float = STANCE.get(me.weapon().id, 0.8) * float(me.hands.size() == 1) * (1.0 + me.draw * 0.5)
+	var root := Vector3(side * (0.21 - 0.05 * stance), -0.25 + 0.03 * stance * -side, SHOULDER)
+	var to := wrist - root
+	root += to.normalized() * clampf(to.length() - ARM * EASY, 0, GIVES)
+	return Vector3(root.x, minf(root.y, -0.2), maxf(root.z, -0.05))
+
+# An arm is as long as it is. What a hand has to come back by to be on one, again as your eyes see it.
+func short_of(side: float, wrist: Vector3) -> Vector3:
+	var to := socket(side, wrist) - wrist
+	return to.normalized() * maxf(to.length() - ARM * TAUT, 0)
+
+# What you can't reach comes nearer until both arms do. If your hands are too far apart for that, one lets go.
+func keep_hold() -> void:
+	for h in me.grabbing:
+		h.position += short_of(1 if h == me.grabbing[0] else -1, h.transform * h.get_child(0).get_meta("wrist"))
+	for again in 6:
+		var fits := true
+		for i in 2:
+			var hand := hand_of(i)
+			if hand and hand.get_parent() in me.hands:
+				var holds: Transform3D = me.gun.transform * hand.get_parent().transform
+				var by := short_of(1 - i * 2, holds * hand.transform * grip_of(hand).get_meta("wrist"))
+				if by == Vector3.ZERO:
+					continue
+				fits = false
+				if again < 5:
+					me.gun.position += by
+				else:
+					hand.position += holds.basis.inverse() * by
+		if fits:
+			return
+
+# The shape a hand has right now.
+func grip_of(hand: Node3D) -> Node3D:
+	return hand.get_child(int(hand.get_child_count() > 1 and hand.get_child(1).visible))
+
+# From your shoulders to your wrists, so the arms fold and unfold whenever a hand moves.
 func show_arms() -> void:
 	var eyes: Transform3D = me.camera.global_transform
-	var stance: float = STANCE.get(me.weapon().id, 0.8) * float(me.hands.size() == 1) * (1.0 + me.draw * 0.5)
 	for i in 2:
 		var hand := hand_of(i)
 		for n: MeshInstance3D in arms[i]:
@@ -371,29 +424,26 @@ func show_arms() -> void:
 		if not hand:
 			continue
 		var side := 1.0 - i * 2
-		var grip: Node3D = hand.get_child(int(hand.get_child_count() > 1 and hand.get_child(1).visible))
+		var grip := grip_of(hand)
 		var at := grip.global_transform
 		var wrist: Vector3 = at * grip.get_meta("wrist")
 		var way: Vector3 = (at.basis * grip.get_meta("way")).normalized()
-		var root: Vector3 = eyes * Vector3(side * (0.21 - 0.05 * stance), -0.25 + 0.03 * stance * -side, SHOULDER)
-		var shoulder := root
+		var shoulder: Vector3 = eyes * socket(side, eyes.affine_inverse() * wrist)
 		var to := wrist - shoulder
-		var far := to.length()
-		var most := UPPER + FORE - 0.012 # never quite straight
-		if far > most: # you reach for it with your shoulder
-			shoulder = wrist - to / far * most
-			far = most
-		far = maxf(far, 0.06)
-		to = (wrist - shoulder).normalized()
+		var far := clampf(to.length(), 0.06, ARM)
+		var taut := maxf(to.length() / ARM, 1)
+		to = to.normalized()
 		# The elbow goes where the wrist would like it, and otherwise down and outwards.
 		var bend := (wrist + way * FORE - shoulder) * 1.6 + eyes.basis * Vector3(side * 0.5, -0.4, 0.1)
+		if hand == palm and on == "wall": # and never into the wall
+			bend += palm.basis.y.normalized() * 1.2
 		bend = (bend - to * bend.dot(to)).normalized()
 		var c := clampf((UPPER * UPPER + far * far - FORE * FORE) / (2 * UPPER * far), -1, 1)
-		var elbow := shoulder + (to * c + bend * sqrt(1 - c * c)) * UPPER
-		# If you had to reach, it's as long as it takes, or you'd see where it ends.
-		arms[i][0].transform = along(root, elbow, eyes.basis.y, root.distance_to(elbow))
-		arms[i][0].scale.z = maxf(root.distance_to(elbow) / UPPER, 1)
-		arms[i][1].transform = along(elbow, wrist, at.basis.y, FORE)
+		var elbow := shoulder + (to * c + bend * sqrt(1 - c * c)) * UPPER * taut
+		arms[i][0].transform = along(shoulder, elbow, eyes.basis.y, UPPER * taut)
+		arms[i][1].transform = along(elbow, wrist, at.basis.y, FORE * taut)
+		for n: MeshInstance3D in arms[i]:
+			n.scale.z = taut
 
 # A piece of arm from here to there.
 func along(from: Vector3, to: Vector3, up: Vector3, long: float) -> Transform3D:
@@ -408,6 +458,7 @@ func along(from: Vector3, to: Vector3, up: Vector3, long: float) -> Transform3D:
 func show_at(base: Vector3, t: float) -> void:
 	show()
 	show_hand(t)
+	keep_hold()
 	show_arms()
 	var turn := Basis(Vector3.UP, lerp_angle(facing_was, facing, t))
 	var high := clampf(minf(me.EYES + me.swayed.y, me.head.position.y + 0.1) + me.camera.position.y - 0.68, 0.14, HIPS + 0.04) # you sit down if your head goes that low

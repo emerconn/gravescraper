@@ -638,7 +638,7 @@ func work_parts(delta: float, t: float) -> Array:
 			elif id == "freeze" and back > 0:
 				hands[i].position += Vector3(randfn(0, 0.0015), randfn(0, 0.0015), 0)
 		if id == "scythe":
-			part.call("left").position.z = -0.12 - swing_grip * 0.22
+			part.call("left").position.z = -0.12 - swing_grip * 0.06
 	if t >= 0:
 		for e: Array in Armory.PAIR_EVENTS if pair else Armory.MODELS[id].get("events", []):
 			if t >= e[0] and e not in posed:

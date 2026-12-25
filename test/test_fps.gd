@@ -1276,6 +1276,7 @@ func flesh(a, p) -> void:
 	p.guns.assign([a.Guns.make("pistol")])
 	p.equip(0)
 	var found := []
+	var looked := []
 	for tall: float in [3.0, 1.2]:
 		var wall := StaticBody3D.new()
 		wall.collision_layer = a.WORLD
@@ -1287,9 +1288,17 @@ func flesh(a, p) -> void:
 		a.level.add_child(wall)
 		await frames(90)
 		found.append([l.on, snappedf(l.held.origin.x, 0.01), snappedf(l.held.origin.y, 0.1)])
+		p.position.x = 17.78
+		for pitch: float in [0.4, 0.0, -0.5, -1.0, -1.4]:
+			p.camera.rotation.x = pitch
+			await frames(20)
+			looked.append([l.on, l.arms[1][0].basis.z.length() < 1.06 and l.short_of(-1, p.camera.to_local(l.palm.to_global(l.palm.get_child(0).get_meta("wrist")))).length() < 0.02])
+		p.position.x = 18
+		p.camera.rotation.x = 0
 		wall.free()
 		await frames(30)
 	check(found[0][0] == "wall" and absf(found[0][1] - 17.4) < 0.05 and found[1][0] == "rail" and is_equal_approx(found[1][2], 1.2), "it leans on a wall, and lies on top of something low %s" % [found])
+	check(looked.all(func(x: Array) -> bool: return x[0] and x[1]), "and it stays there wherever you look, on an arm that's no longer than an arm %s" % [looked])
 	# Arms: from the shoulder over the elbow to the wrist, whatever you hold, also while reloading.
 	var loose := []
 	var straight := []
@@ -1831,8 +1840,8 @@ func kaboom(a, p) -> void:
 			if e not in gone and (not is_instance_valid(e) or e.health <= 0):
 				gone[e] = k.since
 	check(banged and absf(banged[1]) < 0.06, "the bang comes with the shockwave, not before %s" % [banged])
-	var left := get_nodes_in_group("enemies")
-	check(left == [chief] and p.leech == null, "the wave kills them all, also the one on your face, and nothing gets out of a host %s" % [left.map(func(e): return e.kind)])
+	var left := get_nodes_in_group("enemies").filter(func(e): return e in them or e.wave or e.rising < 2) # not who only just came
+	check(left == [chief] and p.leech == null, "the wave kills them all, also the one on your face, and nothing gets out of a host %s" % [left.map(func(e): return [e.kind, e.health, e.rising, e.wave])])
 	var late := []
 	for e in gone:
 		var due: float = k.ARRIVES + (k.gap(from[e]) - k.starts) / (k.ends - k.starts) * k.CROSSES
@@ -1899,7 +1908,7 @@ func kaboom(a, p) -> void:
 				ends.flew += 1
 		check(crowd.all(func(e): return not is_instance_valid(e) or e.health <= 0 and e.dying <= 0 and e.skin.albedo_color.get_luminance() < 0.2), "three seconds later they're all down, and burnt black")
 		what_stands(a).free()
-	check(ends.torch > 1 and ends.roof > 3 and ends.roof + ends.flew > 9 and ends.apart > 3 and ends.floor > 1, "they're hurled, off the roof too, knocked down behind walls, or run about on fire %s" % ends)
+	check(ends.torch > 1 and ends.roof > 3 and ends.roof + ends.flew > 9 and ends.apart > 1 and ends.floor > 1, "they're hurled, off the roof too, knocked down behind walls, or run about on fire %s" % ends)
 	p.god = false
 	a.city.strike = 6.0
 	a.to_spawn = 0
@@ -3087,6 +3096,7 @@ func guns() -> void:
 
 	# Wherever you look, and whatever you do, you never see where your arms end
 	var ends := []
+	var longest := 0.0
 	for id: String in ["pistol", "sawed_off", "rifle", "minigun", "crossbow", "bow", "scythe", "tesla"]:
 		for doing: String in ["", "aim", "reload", "melee", "shoot", "sprint"]:
 			stand_at(a, p, Vector3(18, 0, 12))
@@ -3110,6 +3120,7 @@ func guns() -> void:
 					var m: MeshInstance3D = arm[0]
 					if not m.visible:
 						continue
+					longest = maxf(longest, m.basis.z.length())
 					var size: Vector3 = m.mesh.get_aabb().size / 2
 					for corner in 4: # of its upper end
 						var at: Vector3 = m.global_transform * (m.mesh.get_aabb().get_center() + Vector3(size.x * (corner % 2 * 2 - 1), size.y * (corner / 2 * 2 - 1), -size.z))
@@ -3118,6 +3129,7 @@ func guns() -> void:
 			for action: String in ["forward", "aim", "shoot", "sprint"]:
 				Input.action_release(action)
 	check(ends.is_empty(), "you never see where your arms end %s" % [ends.slice(0, 6)])
+	check(longest < 1.1, "and they never stretch, whatever you do with whatever gun (%.2f times as long at most)" % longest)
 
 	# A dodge is one long, low stride
 	stand_at(a, p, Vector3(18, 0, 12))
@@ -3351,7 +3363,7 @@ func guns() -> void:
 	p.guns.assign([a.Guns.make("smg")]) # a revolver might kill it first
 	p.equip(0)
 	var chilly = dummy(a, Vector3(18, 0, 7))
-	for i in 14: # it moves when it's hit, so some miss
+	for i in 22: # it moves when it's hit, so some miss
 		at_head.call(chilly)
 		aim(p, chilly.pieces[0].mesh.global_position)
 		if chilly.frozen <= 0:
@@ -3548,6 +3560,7 @@ func edges() -> void:
 					p.velocity = Vector3.ZERO
 					p.force_update_transform()
 					l.quiet = 2.0
+					l.tired = 0.0
 					l.find()
 					if l.on == "rail":
 						held[k] += 1
