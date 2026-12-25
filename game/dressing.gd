@@ -350,16 +350,13 @@ func clutter(at: Vector3) -> void:
 	var spot := at + Vector3(some(-0.7, 0.7), 0, some(-0.7, 0.7))
 	var turn := Vector3(0, some(0, TAU), 0)
 	match look.wall:
-		"crypt":
-			match rng.randi() % 3:
+		"crypt": # mostly bare. No grass: sticks on concrete looked silly
+			match rng.randi() % 6:
 				0:
-					for k in 6: # dead grass
-						add(Vector3(0.03, some(0.15, 0.4), 0.03), spot + Vector3(some(-0.3, 0.3), 0.12, some(-0.3, 0.3)), paint(["5a5a34", "46502c"][k % 2]), Vector3(some(-0.4, 0.4), 0, some(-0.4, 0.4)))
-				1:
-					for k in 7:
+					skull(spot, Vector3(some(-0.25, 0.1), turn.y, some(-0.45, 0.45)))
+				1, 2:
+					for k in 7: # leaves
 						add(Vector3(some(0.06, 0.12), 0.015, some(0.06, 0.12)), spot + Vector3(some(-0.6, 0.6), 0.012 + k * 0.001, some(-0.6, 0.6)), paint(["6a3a18", "7a5a20"][k % 2]), Vector3(0, some(0, 3), 0))
-				2:
-					add(Vector3(0.26, 0.2, 0.26), spot + Vector3.UP * 0.1, paint("c9bd9a"), turn)
 		"container":
 			if rng.randf() < 0.4: # a cone
 				add(Vector3(0.34, 0.04, 0.34), spot + Vector3.UP * 0.02, paint("c8501a"), turn)
@@ -395,6 +392,13 @@ func clutter(at: Vector3) -> void:
 			for i in 2:
 				for j in 2:
 					add(Vector3(0.94, 0.02, 0.94), at + Vector3(i - 0.5, 0.012, j - 0.5), lit(["b01a90", "1a90b0", "5a2ab0", "b0901a"][rng.randi() % 4], 0.8))
+
+func skull(at: Vector3, turn: Vector3) -> void:
+	var way := Basis.from_euler(turn)
+	for b: Array in [[Vector3(0.2, 0.15, 0.22), Vector3(0, 0.16, 0.02), "a89a78"], [Vector3(0.16, 0.08, 0.17), Vector3(0, 0.08, -0.015), "9a8c6a"], [Vector3(0.12, 0.05, 0.13), Vector3(0, 0.025, -0.02), "8a7c5c"],
+			[Vector3(0.058, 0.055, 0.02), Vector3(-0.05, 0.125, -0.092), "0e0a08"], [Vector3(0.058, 0.055, 0.02), Vector3(0.05, 0.125, -0.092), "0e0a08"], [Vector3(0.026, 0.035, 0.02), Vector3(0, 0.078, -0.094), "0e0a08"],
+			[Vector3(0.1, 0.012, 0.02), Vector3(0, 0.049, -0.092), "0e0a08"]]: # sockets, nose and between the teeth
+		add(b[0], at + way * b[1], paint(b[2]), turn)
 
 # Something to see from anywhere on the floor, on a free cell against the edge.
 func landmark(at: Vector3) -> void:
