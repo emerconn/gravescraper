@@ -198,6 +198,50 @@ func climb() -> void:
 	check(absf(p.position.y - 2 * a.FLOOR_H) < 0.3, "everybody is upstairs (%.1f m)" % p.position.y)
 	await same("the third floor")
 
+# Inside a building: what one breaks is broken for the other, and what one throws the other sees.
+func walls() -> void:
+	await in_order([0, 1])
+	await enter_room(false)
+	a.timer = INF
+	a.player.god = true
+	if who == 0:
+		a.go_to_floor(2)
+	check(await until(func() -> bool: return a.wave == 2 and a.shell != null, 10), "both are inside")
+	a.timer = INF
+	await wait(1)
+	await all_at("inside")
+	var s = a.shell
+	var panel: Vector2i = s.covered.keys().filter(func(c: Vector2i) -> bool: return s.plan[c] == ".")[7]
+	var door: Vector2i = s.doors.keys()[-1]
+	a.player.position = a.stairs_foot() - Vector3.UP * 1.5 + Vector3(0, 0, who)
+	if who == 0:
+		s.drop(panel, Vector3.DOWN)
+		s.break_pane(3, s.panes[3].out)
+		s.break_door(door, s.doors[door].along)
+	check(await until(func() -> bool: return panel not in s.covered and s.panes[3].broken and s.doors[door].broken, 5), "a panel, a window and a door are broken for both")
+	check(s.broken()[0] == [3] and s.broken()[1] == [panel] and s.broken()[2] == [door], "and nothing else %s" % [s.broken()])
+	if who == 0:
+		var hole = a.player.kit.Pit.new()
+		hole.arena = a
+		hole.velocity = Vector3(0, 1, 0)
+		a.game.add_child(hole)
+		hole.position = a.player.position + Vector3.UP * 1.5
+	check(await until(func() -> bool: return get_nodes_in_group("drones").any(func(d) -> bool: return "eaten" in d and d.t > 0), 6), "both see the grave without a bottom")
+	await wait(7)
+	check(get_nodes_in_group("drones").is_empty(), "and it shuts")
+	# The next floor's walls belong to that floor.
+	if who == 0:
+		a.go_to_floor(4)
+	check(await until(func() -> bool: return a.wave == 4 and a.goal != null, 10), "both are on a floor with a goal")
+	a.timer = INF
+	await wait(1)
+	if who == 0:
+		for i in 3:
+			a.goal.shares[i] = 1.0
+			a.goal.runs(i)
+	check(await until(func() -> bool: return a.goal == null or a.goal.done, 8), "and when it's done, it's done for both")
+	await wait(2)
+
 func let_go() -> void:
 	for key: String in ["shoot", "forward"]:
 		Input.action_release(key)
