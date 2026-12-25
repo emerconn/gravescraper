@@ -128,6 +128,7 @@ var tower_seed := 0 # which tower this is; 0 picks one
 var game := Node3D.new() # everything that stops when paused
 var coop: Coop # the others, if you don't play alone
 var quiet := false # what's happening now is somebody else's doing: you've seen it before, and it pays you nothing
+var apart := false # what shows now is also worked out by everybody else, so they aren't told
 var player: Player
 var hud: Hud
 var grid := AStarGrid2D.new()
@@ -619,6 +620,9 @@ func smash(at: Vector2i, way: Vector3) -> void:
 		return
 	if coop and not quiet:
 		coop.net.tell("smash", [at, way])
+	by_itself(break_crate.bind(at, way))
+
+func break_crate(at: Vector2i, way: Vector3) -> void:
 	map[at] = "."
 	grid.set_point_solid(at, false)
 	var middle := cell_center(at.x, at.y)
@@ -1997,6 +2001,12 @@ func build_splats() -> void:
 	game.add_child(splats)
 
 # thin: how wide it is for its length.
+# A mark that friends get too. The blood of a spray lands by itself.
+func mark(at: Vector3, normal: Vector3, size: float, color := Color("6e0606"), thin := 1.0) -> void:
+	splat(at, normal, size, color, thin)
+	if coop and not quiet and not apart:
+		coop.show([at, normal, size, color, thin])
+
 func splat(at: Vector3, normal: Vector3, size: float, color := Color("6e0606"), thin := randf_range(0.5, 1)) -> void:
 	var flat := Basis(Quaternion(Vector3.UP, normal)) if normal.y > -0.99 else Basis(Vector3.RIGHT, PI)
 	flat = flat * Basis(Vector3.UP, randf() * TAU) * Basis.from_scale(Vector3(size, 1, size * thin))
@@ -2058,9 +2068,9 @@ func crater(at: Vector3, normal: Vector3, way: Vector3, solid: bool) -> void:
 	chips.smallest = 0.3
 	for i in 11: # blood, and cracks that all go through the middle
 		if i < 5:
-			splat(at + side.rotated(normal, randf() * TAU) * randf_range(0, 0.9), normal, randf_range(0.7, 1.5))
+			mark(at + side.rotated(normal, randf() * TAU) * randf_range(0, 0.9), normal, randf_range(0.7, 1.5), Color("6e0606"), randf_range(0.5, 1))
 		else:
-			splat(at + side.rotated(normal, randf() * TAU) * 0.2, normal, randf_range(1.6, 3.4), Color("0b0a09"), 0.035)
+			mark(at + side.rotated(normal, randf() * TAU) * 0.2, normal, randf_range(1.6, 3.4), Color("0b0a09"), 0.035)
 
 # Blood falling on whatever is below.
 func drip(from: Vector3, size: float) -> void:
@@ -2076,6 +2086,10 @@ func clean_up() -> void:
 
 # Blood thrown in a direction, which stains the walls and floor it reaches. Power is about 0.3 to 3.
 func spray(at: Vector3, dir: Vector3, power: float) -> void:
+	if coop and not quiet and not apart:
+		coop.show([at, dir, power])
+	var was := apart
+	apart = true
 	for big: bool in [false, true]:
 		var p := burst(at, BLOOD, int(clampf(power * (9 if big else 22), 4, 70)), 0.1 if big else 0.055)
 		p.direction = dir
@@ -2084,6 +2098,7 @@ func spray(at: Vector3, dir: Vector3, power: float) -> void:
 		p.fastest = 5 + power * 3
 		p.life = 0.9
 		p.smallest = 0.4
+	apart = was
 	for i in int(clampf(power * 5, 2, 12)):
 		stains.append([at, (dir + Vector3(randfn(0, 0.3), randfn(-0.1, 0.25), randfn(0, 0.3))).normalized() * randf_range(1, 2.5 + power * 1.5), power])
 
@@ -2127,7 +2142,7 @@ func bleed(on: Node3D, at: Vector3, dir: Vector3, time: float) -> void:
 	life.tween_callback(func() -> void:
 		var from := on.global_transform * at
 		if on.is_visible_in_tree():
-			var b := burst(from, BLOOD, 5, 0.06)
+			var b := drop_of(from)
 			b.direction = on.global_basis * dir
 			b.spread = 14
 			b.slowest = 2.5
@@ -2137,10 +2152,20 @@ func bleed(on: Node3D, at: Vector3, dir: Vector3, time: float) -> void:
 		if i[0] % 3 == 0:
 			drip(from + Vector3(randfn(0, 0.35), 0, randfn(0, 0.35)), 0.3)).set_delay(0.08)
 
+# Everybody's bodies bleed by themselves.
+func drop_of(from: Vector3) -> Bits.Burst:
+	apart = true
+	var b := burst(from, BLOOD, 5, 0.06)
+	apart = false
+	return b
+
 # Fireball, flash, sparks, smoke, a scorch mark and a shake.
 func explode(at: Vector3, reach: float) -> void:
 	if coop and not quiet:
 		coop.net.tell("boom", [at, reach])
+	by_itself(show_blast.bind(at, reach))
+
+func show_blast(at: Vector3, reach: float) -> void:
 	if reach > 3:
 		play("boom", at)
 	else: # just after the gun that fired it, or that drowns it out
@@ -2187,6 +2212,14 @@ func explode(at: Vector3, reach: float) -> void:
 			splat(ground.position + Vector3(randfn(0, 0.25), 0, randfn(0, 0.25)) * big, ground.normal, 1.3 * big, SOOT, 1)
 	player.shake = maxf(player.shake, big * clampf(1.3 - at.distance_to(player.position) / 14, 0, 1))
 
+# For what happens on everybody's machine by itself, like an explosion they've been told about: they don't get its bursts as well.
+func by_itself(what: Callable) -> void:
+	var was := apart
+	apart = true
+	what.call()
+	apart = was
+
+# Friends see it too, whatever made it, unless it's `quiet` or `apart`.
 func burst(at: Vector3, color: Color, amount: int, size := 0.045) -> Bits.Burst:
 	var b := Bits.Burst.new()
 	b.at = at
@@ -2195,6 +2228,8 @@ func burst(at: Vector3, color: Color, amount: int, size := 0.045) -> Bits.Burst:
 	b.size = size
 	b.shine = 2.0 if size < 0.05 else 0.0
 	bits.waiting.append(b)
+	if coop and not quiet and not apart:
+		coop.show(b)
 	return b
 
 # Give it a muzzle and its near end stays there while you move.

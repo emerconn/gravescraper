@@ -55,7 +55,7 @@ func _physics_process(delta: float) -> void:
 	if hit and hit.collider == arena.player:
 		arena.player.hurt(10, position - velocity)
 	if hit or life <= 0:
-		splash(hit)
+		arena.by_itself(splash.bind(hit)) # everybody has this one
 		queue_free()
 		return
 	position = next

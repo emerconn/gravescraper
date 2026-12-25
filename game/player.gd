@@ -1501,7 +1501,7 @@ func beam(s: Dictionary) -> void:
 	trail(shot.end, Color(s.glow), 0.04)
 	arena.burst(shot.end, Color(s.glow), 4)
 	if s.has("glazes") and shot.wall and shot.normal.y > 0.7:
-		smith.glaze(shot.end, s)
+		smith.glaze(shot.end, s.glazes)
 
 func grab(s: Dictionary) -> void:
 	var from := camera.global_position

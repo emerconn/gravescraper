@@ -806,7 +806,7 @@ func _physics_process(delta: float) -> void:
 			arena.earn(pays)
 			if arena.has("evict"):
 				arena.player.mend(15)
-			die()
+			arena.by_itself(die)
 		queue_free()
 		return
 	if parts:
@@ -1299,7 +1299,7 @@ func hurt(amount: int, head := false) -> void:
 				e.chill(0.5, 0, shatter)
 	else:
 		health -= amount
-	arena.burst(middle(), Color("6a0808"), 6, 0.055)
+	arena.by_itself(arena.burst.bind(middle(), Color("6a0808"), 6, 0.055))
 	flinch = 1.0
 	if casting >= 0:
 		spoil()
@@ -1308,7 +1308,7 @@ func hurt(amount: int, head := false) -> void:
 			arena.earn(50)
 			if not boss:
 				arena.player.took_head(self)
-		die()
+		arena.by_itself(die) # friends see it die on their own machine
 		if head and not boss:
 			ruin_head(float(recent) / max_health)
 			if dying > 0 and pieces[1].has("gone"): # the rest hasn't noticed yet
@@ -1322,9 +1322,13 @@ func hurt(amount: int, head := false) -> void:
 		reddens = create_tween()
 		reddens.tween_property(skin, "emission_energy_multiplier", 0.0, 0.15)
 
+# Blood that everybody's machine makes by itself, because they've been told what it lost.
+func pours_out(at: Vector3, dir: Vector3, power: float) -> void:
+	arena.by_itself(arena.spray.bind(at, dir, power))
+
 func die() -> void:
 	health = 0
-	arena.spray(middle(), away(), 1.2)
+	pours_out(middle(), away(), 1.2)
 	if not (wave and burst and arena.city.kaboom.sweeping()):
 		arena.play("kill", position, throat)
 	remove_from_group("enemies")
@@ -1581,7 +1585,7 @@ func blow_apart(chance: float) -> void:
 	if not torso.has("dirty"):
 		torso.dirty = true
 		settle.call_deferred(0)
-	arena.spray(torso.mesh.global_position, (away() + Vector3.UP * 0.6).normalized(), 2.5)
+	pours_out(torso.mesh.global_position, (away() + Vector3.UP * 0.6).normalized(), 2.5)
 	arena.play("chest", position)
 
 func tear() -> void:
@@ -1606,12 +1610,12 @@ func ruin_head(force: float) -> void:
 		var off := Gore.cut(head, Plane((at.basis * out).normalized(), at * (out * randf_range(-0.04, 0.08))))
 		if off:
 			shatter_piece(off, randi_range(1, 3))
-			arena.spray(at.origin, ((at.basis * out).normalized() + away()).normalized(), 2.0)
+			pours_out(at.origin, ((at.basis * out).normalized() + away()).normalized(), 2.0)
 			arena.play("head", position, randf_range(1.05, 1.3))
 	else: # in one side and out the other
 		var through: Vector3 = (head.mesh.global_basis.inverse() * away()).normalized()
 		Gore.carve(head, through * 0.13, randf_range(0.14, 0.19))
-		arena.spray(head.mesh.global_transform * (through * 0.2), away(), 2.2)
+		pours_out(head.mesh.global_transform * (through * 0.2), away(), 2.2)
 		arena.play("crack", position)
 	arena.bleed(head.mesh, Vector3.ZERO, Vector3.UP, 1.5)
 	if head.has("cells") and not head.has("dirty"):
@@ -1640,7 +1644,7 @@ func pop(i: int) -> void:
 	for j in hanging_from(i):
 		sever(j, away() * 3 + random_direction() * 3 + Vector3.UP * 3)
 	shatter_piece(piece, randi_range(4, 9))
-	arena.spray(piece.mesh.global_position, (away() + Vector3.UP).normalized(), 1.8)
+	pours_out(piece.mesh.global_position, (away() + Vector3.UP).normalized(), 1.8)
 	arena.play("head" if i == 1 else "rip", position)
 	remove_piece(i)
 
@@ -1790,7 +1794,7 @@ func slice(plane: Plane, way: Vector3) -> void:
 			b.linear_velocity += plane.normal * 1.6 + way * 2.5 + Vector3.UP * 1.2
 		else:
 			b.linear_velocity -= plane.normal * 1.2
-	arena.spray(pieces[0].mesh.global_position, (way + Vector3.UP * 0.3).normalized(), 2.5)
+	pours_out(pieces[0].mesh.global_position, (way + Vector3.UP * 0.3).normalized(), 2.5)
 	arena.play("rip", position)
 	arena.play("crack", position)
 
@@ -1896,7 +1900,7 @@ func clings_on(amount: int, chance := CLING, waist := false, way := Vector3.ZERO
 				var at := i + LOWER * (randi() % 2) # at the hip or the knee
 				sever(at, away() * 2 + random_direction() * 2 + Vector3.UP * 2)
 				lose(at)
-	arena.spray(middle() + Vector3.DOWN * 0.5, away(), 2.0)
+	pours_out(middle() + Vector3.DOWN * 0.5, away(), 2.0)
 	return true
 
 # Some climb out of the grave without legs to begin with.

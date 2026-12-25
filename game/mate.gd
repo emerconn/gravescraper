@@ -8,6 +8,7 @@ const Gore := preload("res://game/gore.gd")
 const Guns := preload("res://game/guns.gd")
 const Limbs := preload("res://game/limbs.gd")
 const Kit := preload("res://game/kit.gd")
+const Smith := preload("res://game/smith.gd")
 # Who's who: by the number the room gave them.
 const LOOKS := [
 	{name = "THE DIGGER", color = "ffb040", coat = "4a4431", hair = "3a2a1a", skin = "b98a6c"},
@@ -23,7 +24,9 @@ const BLOCKS := {chest = Vector3i(9, 12, 6), shoulders = Vector3i(12, 5, 7), hea
 const BEHIND := 0.1 # seconds: you see them where they were that long ago, or there would be nothing to show when a message is late
 const FLASH := 0.05
 const DRONE := 15 # bytes for each thing they have in the air: what, which one, where, and how it's turned
+const AIR := ["drone", "kamikaze", "apache", "sickle", "stone", "urn", "rope"] # what that can be: from their pockets (kit.gd), then from their guns (smith.gd)
 
+var arena: Node3D
 var who := 0 # its place in LOOKS
 var wave := 0 # the floor they're on
 var body: Limbs
@@ -31,7 +34,8 @@ var parts: Array[Node3D] = []
 var guns: Array[Node3D] = [Node3D.new(), Node3D.new()]
 var muzzle := Arena.mesh_box(Vector3.ONE * 0.13, Arena.glow(Color("ffd070"), 6))
 var lit := 0.0 # seconds left of a shot's flash
-var held := "" # which gun, and its level
+var held := "" # which gun, its level, and what's fitted to it
+var bare := false # they've thrown it, so there are only hands
 var stats := {}
 var health := 1.0
 var down := false # waiting for someone to help them up
@@ -200,28 +204,32 @@ func run(delta: float) -> void:
 
 # What you have in the air.
 static func snap_drones(p: CharacterBody3D, floor_now: int) -> PackedByteArray:
-	var all: Array = p.kit.flying.filter(func(d: Variant) -> bool: return is_instance_valid(d) and d.is_inside_tree() and d.look.is_visible_in_tree()).slice(0, 12)
+	var all: Array = [] # [what, which one, where]
+	for d: Variant in p.kit.flying:
+		if is_instance_valid(d) and d.is_inside_tree() and d.look.is_visible_in_tree():
+			all.append(["drone" if d is Kit.Quad else "kamikaze" if d is Kit.Dart else "apache", d.get_instance_id(), d.look.global_transform])
+	all = (all + p.smith.in_air()).slice(0, 20)
 	var out := PackedByteArray([all.size()])
 	out.resize(1 + all.size() * DRONE)
 	for i in all.size():
 		var at := 1 + i * DRONE
-		var it: Node3D = all[i]
-		out[at] = 0 if it is Kit.Quad else 1 if it is Kit.Dart else 2
-		out.encode_u16(at + 1, it.get_instance_id() & 0xffff)
-		put_place(out, at + 3, it.look.global_position - Vector3.UP * Arena.floor_y(floor_now))
-		put_turn(out, at + 9, it.look.global_basis.get_rotation_quaternion())
+		out[at] = AIR.find(all[i][0])
+		out.encode_u16(at + 1, all[i][1] & 0xffff)
+		var where: Transform3D = all[i][2]
+		put_place(out, at + 3, where.origin - Vector3.UP * Arena.floor_y(floor_now))
+		put_turn(out, at + 9, where.basis.orthonormalized().get_rotation_quaternion())
 	return out
 
 func take_drones(b: PackedByteArray, at: float) -> void:
 	var there := {}
 	for i in range(1, b.size() - DRONE + 1, DRONE):
 		var id := b.decode_u16(i + 1)
-		var kind: String = Kit.ALL.keys()[b[i] % Kit.ALL.size()]
+		var kind: String = AIR[b[i] % AIR.size()]
 		there[id] = true
 		if not drones.has(id):
-			var it := Kit.model(kind)
+			var it: Node3D = Kit.model(kind) if kind in Kit.ALL else Smith.thing(kind, held, arena)
 			it.top_level = true
-			it.scale = Vector3.ONE * {drone = Kit.Quad.GROWS, kamikaze = Kit.Dart.GROWS, apache = Kit.Gunship.BIG}[kind]
+			it.scale = Vector3.ONE * {drone = Kit.Quad.GROWS, kamikaze = Kit.Dart.GROWS, apache = Kit.Gunship.BIG}.get(kind, 1.0)
 			it.hide()
 			add_child(it)
 			drones[id] = [it, kind, [], Vector3.FORWARD, 0.0]
@@ -231,13 +239,29 @@ func take_drones(b: PackedByteArray, at: float) -> void:
 			drones[id][0].queue_free()
 			drones.erase(id)
 
+# What they hold is on the end of a chain, or a rope.
+func tie(d: Array) -> void:
+	var gun: Node3D = guns[0].get_child(-1)
+	if d[1] == "sickle":
+		var hand: Node3D = gun.get_node_or_null("right")
+		if hand:
+			Smith.hang_chain(d[0].get_node("links").multimesh, hand.global_position, d[0].global_position, 0.2, clock)
+	elif d[1] == "rope":
+		arena.stretch(d[0].get_child(0), gun.global_transform * Smith.REEL, d[0].global_position, 0.05)
+
 func fly(delta: float) -> void:
+	var thrown := drones.values().any(func(d: Array) -> bool: return d[1] == "sickle")
+	if thrown != bare:
+		bare = thrown
+		for part: Node3D in guns[0].get_child(-1).get_children(): # nothing but their hands
+			part.visible = not bare or part.name in ["left", "right"]
 	for d: Array in drones.values():
 		var now := between(d[2], clock)
 		if now:
 			d[0].show()
 			d[0].global_transform = now[0][1].interpolate_with(now[1][1], now[2]).scaled_local(d[0].scale)
 			Kit.turn(d[0], d[1], delta)
+			tie(d)
 		var gun: Node3D = d[0].get_node_or_null("gun")
 		if gun:
 			d[4] -= delta
@@ -268,6 +292,11 @@ static func between(track: Array, at: float) -> Array:
 		return [track[0], track[0], 0.0]
 	return [track[0], track[1], clampf(inverse_lerp(track[0][0], track[1][0], at), 0, 1)]
 
+# Which attachment that is.
+static func fit_of(what: String) -> String:
+	var more := int(what.get_slice(" ", 2))
+	return Guns.FITS.keys()[more - 1] if more and Guns.FITS.values()[more - 1].gun == what.get_slice(" ", 0) else ""
+
 func flash() -> void:
 	if not stats.has("flies") and stats.get("mode") != "swing":
 		lit = FLASH
@@ -276,14 +305,14 @@ func hold(what: String) -> void:
 	if what == held:
 		return
 	held = what
+	bare = false
 	for g in guns:
 		for old in g.get_children():
 			if old != muzzle:
 				old.queue_free()
 	var id := what.get_slice(" ", 0)
 	var level := int(what.get_slice(" ", 1))
-	var more := int(what.get_slice(" ", 2))
-	var fit: String = Guns.FITS.keys()[more - 1] if more and Guns.FITS.values()[more - 1].gun == id else ""
+	var fit := fit_of(what)
 	stats = Guns.make(id, level, fit).stats
 	muzzle.position = Vector3(0, 0.02, stats.muzzle)
 	for i in 2 if stats.has("dual") else 1:

@@ -662,6 +662,103 @@ func bang() -> void:
 	check(a.coop.roll.size() == 1 and a.score >= 600, "nobody but the boss is left, and it pays both (%d left, score %d)" % [a.coop.roll.size(), a.score])
 	await same("after it")
 
+# Whatever one of them does, the other sees.
+func shows() -> void:
+	await in_order([0, 1])
+	await enter_room()
+	a.timer = INF
+	a.to_spawn = 5
+	var p = a.player
+	p.god = true
+	p.position = Vector3(10 + who * 14, 0, 16)
+	p.rotation.y = 0
+	await all_at("begin")
+	await wait(0.4)
+	var hold := func(fit: String) -> void:
+		if who == 0:
+			p.guns.assign([a.Guns.make(a.Guns.FITS[fit].gun, 0, fit)])
+			p.equip(0)
+			p.drawn = 9.0
+			p.cooldown = 0
+			p.camera.rotation.x = 0
+		await wait(0.5)
+	var their := func(what: String) -> bool: # TWO sees one of these in the air
+		return a.coop.mates.values().any(func(m) -> bool: return m.drones.values().any(func(d: Array) -> bool: return d[1] == what and d[0].visible))
+	var press := func(key: String, secs: float) -> void:
+		Input.action_press(key)
+		await wait(secs)
+		Input.action_release(key)
+
+	await hold.call("ice")
+	if who == 0:
+		p.camera.rotation.x = -0.4
+		await press.call("shoot", 0.5)
+		put("walker", Vector3(20, 0, 5), 1)
+	else:
+		check(await until(func() -> bool: return p.smith.glazed.size() > 0, 5), "the other one's ice is on the floor (%d)" % p.smith.glazed.size())
+		check(p.smith.on_ice(p.smith.glazed[0][0].global_position) and not p.smith.on_ice(p.smith.glazed[0][0].global_position, true), "and slippery, but not yours")
+	await all_at("ice")
+
+	await hold.call("censer")
+	var before: int = a.coop.seen
+	if who == 0:
+		p.shoot(p.weapon())
+		await wait(1.5)
+	else:
+		check(await until(func() -> bool: return a.coop.seen > before + 8, 5), "their smoke hangs there for both (%d bursts)" % (a.coop.seen - before))
+	await all_at("smoke")
+
+	await hold.call("tether")
+	if who == 0:
+		await wait(0.3)
+		await press.call("aim", 0.1)
+		check(p.smith.sickle != null, "ONE throws the scythe")
+	else:
+		check(await until(their.bind("sickle"), 5), "and TWO sees it fly")
+		await wait(0.15)
+		var m = a.coop.mates.values()[0]
+		var links = m.drones.values()[0][0].get_node("links").multimesh
+		check(links.visible_instance_count > 3 and not m.guns[0].get_child(-1).get_node("body").visible, "on its chain, and not in their hands any more (%d links)" % links.visible_instance_count)
+		check(await until(func() -> bool: return not their.call("sickle"), 5), "until it's back")
+	await all_at("scythe")
+
+	await hold.call("stone")
+	if who == 0:
+		p.shoot(p.weapon())
+		check(await until(func() -> bool: return p.smith.stone != null, 2), "ONE tears out a gravestone")
+		await wait(1.2)
+		p.shoot(p.weapon())
+	else:
+		check(await until(their.bind("stone"), 5), "TWO sees it float")
+		var it: Node3D = a.coop.mates.values()[0].drones.values()[0][0]
+		await wait(0.6)
+		var floated: Vector3 = it.global_position
+		var far := [0.0]
+		var id := it.get_instance_id()
+		await until(func() -> bool:
+			if is_instance_id_valid(id):
+				far[0] = maxf(far[0], instance_from_id(id).global_position.distance_to(floated))
+			return not is_instance_id_valid(id), 6)
+		check(far[0] > 3, "and fly (%.1f m)" % far[0])
+	await all_at("stone")
+
+	await hold.call("urn")
+	if who == 0:
+		p.weapon().ash = 8
+		p.smith.use(p.weapon())
+	else:
+		check(await until(their.bind("urn"), 5), "TWO sees an urn fly")
+	await all_at("urn")
+	await hold.call("winch")
+	if who == 0:
+		p.rotation.y = PI / 2
+		await press.call("shoot", 0.6)
+	else:
+		check(await until(their.bind("rope"), 5), "and the rope of the winch")
+	await all_at("rope")
+	await wait(1)
+	check(a.coop.mates.size() == 1 and not a.over, "and both go on")
+
 func join() -> void:
 	if who == 0:
 		await enter_alone()

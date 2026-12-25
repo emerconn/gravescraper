@@ -209,7 +209,7 @@ func boom() -> void:
 		var here: Vector2i = arena.cell_of(at)
 		for c: Vector2i in arena.map.keys().filter(func(c: Vector2i) -> bool: return arena.map[c] == "c" and Vector2(c - here).length() * Arena.CELL < BREAKS):
 			arena.later.append([arena.get_instance_id(), "smash", [c, (arena.cell_center(c.x, c.y) - at * Vector3(1, 0, 1)).normalized()]])
-		blaze(arena, at)
+		arena.by_itself(blaze.bind(arena, at))
 		if arena.coop:
 			arena.coop.net.tell("blaze", [at])
 	queue_free()
@@ -271,6 +271,7 @@ static func burn(in_arena: Node3D, at: Vector3) -> void:
 	feed.tween_callback(func() -> void:
 		var u: float = done[0] / 32.0
 		done[0] += 1
+		in_arena.apart = true # everybody has this fire
 		for i in 2 if done[0] < 7 else 0: # what's left of it, and of the roof, still burning
 			var size := Vector3(randf_range(0.6, 1), randf_range(0.4, 1), randf_range(0.6, 1.4)) * randf_range(0.12, 0.36)
 			var look := Arena.glow(Color("ff8a2a"), 2.2) if done[0] % 3 else Arena.matte(Color("2c2826"))
@@ -307,7 +308,8 @@ static func burn(in_arena: Node3D, at: Vector3) -> void:
 			bits.fastest = 24
 			bits.life = 2.6
 			bits.shine = 0.0 if done[0] % 4 == 1 else 3.0
-			bits.gravity = -13).set_delay(0.07)
+			bits.gravity = -13
+		in_arena.apart = false).set_delay(0.07)
 
 func swept(_way: Vector3) -> void:
 	if mood != "glide": # it's over the wave

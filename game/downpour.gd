@@ -48,20 +48,22 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	time += delta
 	if time < POURS:
-		pour()
+		arena.by_itself(pour)
 	if not pool:
 		if time > POURS:
 			queue_free()
 		return
 	if time >= FALLS and not landed:
 		landed = true
-		land()
+		arena.by_itself(land)
 	if not landed:
 		return
 	pool.scale = Vector3.ONE * smoothstep(0, 0.5, time - FALLS) * smoothstep(0, 1.6, LASTS - time)
 	if randf() < 0.35: # it boils
 		var at := position + Vector3(randfn(0, 0.8), 0.05, randfn(0, 0.8)) * pool.scale.x
+		arena.apart = true # everybody has this pool
 		var b = arena.burst(at, Orb.ACID, 3, 0.07)
+		arena.apart = false
 		b.direction = Vector3.UP
 		b.spread = 25
 		b.slowest = 0.6

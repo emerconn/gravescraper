@@ -356,7 +356,7 @@ func hurt(amount: int, _head := false) -> void:
 	recent = amount
 	health -= amount
 	if health <= 0:
-		die()
+		arena.by_itself(die)
 
 func die() -> void:
 	health = 0

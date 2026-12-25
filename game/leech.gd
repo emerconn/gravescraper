@@ -828,7 +828,7 @@ func hurt(amount: int, _head := false) -> void:
 	arena.burst(position + Vector3.UP * 0.2, Color("a8c040"), 8, 0.05)
 	arena.burst(position + Vector3.UP * 0.2, Color("6a0808"), 6, 0.055)
 	if health <= 0:
-		die()
+		arena.by_itself(die)
 
 func die() -> void:
 	health = 0

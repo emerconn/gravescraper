@@ -262,7 +262,7 @@ func swept(way: Vector3) -> void:
 		return
 	kick = way * 12 + Vector3.UP * 4
 	arena.explode(belly(), 2.6)
-	go_off(true)
+	arena.by_itself(go_off.bind(true))
 
 # The skin gives way: rags of it everywhere, everything that hung from it, and a shower of acid.
 func go_off(burnt := false) -> void:

@@ -471,7 +471,7 @@ func hurt(amount: int, head := false) -> void:
 		super(amount, head)
 		return
 	if arena.insta > 0:
-		shed()
+		arena.by_itself(shed)
 		super(amount, head)
 		return
 	provoked = true
@@ -485,14 +485,14 @@ func chip(amount: int) -> void:
 	flinch = 0.5
 	jolt = (jolt + Vector3(0.08, randf_range(-0.12, 0.12), 0)).limit_length(0.4)
 	arena.play("clack", position, randf_range(0.55, 0.7), 1)
-	grit(10)
+	arena.by_itself(grit.bind(10))
 	var show := ceili((1 - float(maxi(crust, 0)) / crust_full) * seams.size())
 	for i in seams.size():
 		if i < show and not seams[i].visible:
 			seams[i].show()
 			arena.play("crack", position, 0.6, 3)
 	if crust <= 0:
-		shed()
+		arena.by_itself(shed)
 
 # All of it bursts off at once.
 func shed() -> void:
@@ -581,12 +581,12 @@ func nail(dir: Vector3, fuse: float, power: int) -> void:
 
 func smash(hurts: int) -> void:
 	if crust > 0:
-		shed()
+		arena.by_itself(shed)
 	super(hurts)
 
 func swept(dir: Vector3) -> void:
 	if crust > 0 and health > 0:
-		shed()
+		arena.by_itself(shed)
 	super(dir)
 
 func clings_on(amount: int, chance := CLING, waist := false, dir := Vector3.ZERO) -> bool:

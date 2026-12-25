@@ -434,7 +434,7 @@ func _process(delta: float) -> void:
 		now[key] = now[key].lerp(Color(want[key]), k) if want[key] is String else lerpf(now[key], want[key], k)
 	sky.global_position = arena.player.camera.global_position
 	flash = maxf(flash - delta * 3.2, 0)
-	kaboom.step(delta)
+	arena.by_itself(kaboom.step.bind(delta))
 	blown += gust() * delta
 	if now.storm > 0.15 and kaboom.fire < 0.3: # one light at a time
 		strike -= delta
@@ -445,7 +445,7 @@ func _process(delta: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	if not get_tree().paused:
-		kaboom.roll(delta)
+		arena.by_itself(kaboom.roll.bind(delta))
 
 func lightning() -> void:
 	flash = 1.0

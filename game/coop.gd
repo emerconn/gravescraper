@@ -38,6 +38,7 @@ const HELP := 3.0 # seconds next to someone who's down, and they're up again
 const BY := 2.0 # metres that is
 const WAITS := 45.0 # seconds after the first one is upstairs, before the others are fetched
 const IN_MENU := 15.0 # and if the only ones missing are in the menu
+const SHOWS := 240 # bursts of blood, sparks and the like for each message, at most
 const COME_BACK := 30.0 # seconds someone in the menu has to come and help, when everybody else is down
 # What a puppet has to know besides its pose.
 const LIMP := 1
@@ -74,6 +75,9 @@ var asking := {} # who else is
 var ran_into := {} # and whom you ran into, and when
 var streaks := [] # of your shots, since the last message
 var finished := false # everybody starts again
+var seen := 0 # how many of theirs you've seen, for the tests
+var shown: Array = [] # what flies about here, and the marks it leaves, since the last message (arena.burst, spray, mark)
+var due: Array[Array] = [] # what of theirs is to be seen in a moment: [when, whose, what, values]. A mate is shown a little late, and this goes with it
 
 func _init(from: Node3D, line: Net) -> void:
 	arena = from
@@ -172,6 +176,10 @@ func run(delta: float, in_menu: bool) -> void:
 	for e: Enemy in roll.values():
 		if not mine(e) and not e.parts and mates.has(e.whose):
 			show_puppet(e, mates[e.whose].clock, delta)
+	while due and due[0][0] <= clock:
+		var d: Array = due.pop_front()
+		if mates.has(d[1]):
+			reveal(d[1], d[2], d[3])
 	if waiting:
 		wait(delta)
 	elif net.is_due():
@@ -179,6 +187,9 @@ func run(delta: float, in_menu: bool) -> void:
 		if streaks:
 			net.tell("shot", streaks)
 			streaks = []
+		if shown:
+			net.tell("bits", [arena.wave, pack_bits()])
+			shown.clear()
 		net.speak(looks())
 
 # For whoever leads to say what's going on. If all of them are asleep, you begin without them.
@@ -536,6 +547,7 @@ func take_looks(from: int, b: PackedByteArray) -> void:
 	var at := b.decode_u32(0) / 1000.0
 	if not mates.has(from):
 		mates[from] = Mate.new(from)
+		mates[from].arena = arena
 		arena.game.add_child(mates[from])
 	asking.erase(from)
 	var m: Mate = mates[from]
@@ -708,7 +720,6 @@ func hear(from: int, what: String, v: Array) -> void:
 				machine.press.take(v[1], v[2], mates[from].guns[0].global_transform, from)
 		"toll":
 			if fits(v, [TYPE_VECTOR3, TYPE_FLOAT]):
-				arena.play("hammer", v[0], 1.9, 5)
 				arena.player.smith.hush(v[0], clampf(v[1], 0, 5))
 		"lit":
 			if fits(v, [TYPE_INT, TYPE_FLOAT]) and roll.has(v[0]):
@@ -732,18 +743,16 @@ func hear(from: int, what: String, v: Array) -> void:
 		"knock": # they ran into somebody, maybe you
 			if fits(v, [TYPE_INT, TYPE_VECTOR3]) and v[0] == net.me and mates.has(from) and mates[from].global_position.distance_to(arena.player.position) < 4:
 				arena.player.fall.knocked(v[1])
-		"shot": # what arena.tracer needs, for each streak
-			if v.size() <= 40 and mates.has(from):
+		"shot", "noise", "bits": # goes with how they look, so it comes when they get there
+			if mates.has(from):
+				due.append([clock + Mate.BEHIND, from, what, v])
+		"ice":
+			if fits(v, [TYPE_VECTOR3, TYPE_FLOAT]):
 				arena.quiet = true
-				for s: Variant in v:
-					if s is Array and fits(s, [TYPE_VECTOR3, TYPE_VECTOR3, TYPE_COLOR, TYPE_FLOAT, TYPE_FLOAT, TYPE_FLOAT]):
-						arena.tracer(s[0], s[1], s[2], clampf(s[3], 0.001, 0.2), clampf(s[4], 0.01, 0.5), null, s[5])
-						mates[from].shoots(s[0], s[1])
+				arena.player.smith.glaze(v[0], clampf(v[1], 0, 30), true)
 				arena.quiet = false
-		"noise":
-			if fits(v, [TYPE_STRING, TYPE_FLOAT, TYPE_FLOAT]) and mates.has(from):
-				mates[from].flash()
-				arena.play(v[0], mates[from].global_position + Vector3.UP * 1.3, clampf(v[1], 0.2, 4), clampf(v[2], -30, 6))
+		"sky":
+			arena.city.lightning()
 		"boom":
 			if fits(v, [TYPE_VECTOR3, TYPE_FLOAT]):
 				arena.quiet = true
@@ -812,6 +821,118 @@ func hear(from: int, what: String, v: Array) -> void:
 		"again":
 			if fits(v, [TYPE_INT, TYPE_INT]) and (waiting or v[1] > net.again):
 				begin_again(v[0], v[1])
+
+# What one of them does, at the moment you see them do it.
+func reveal(from: int, what: String, v: Array) -> void:
+	arena.quiet = true
+	match what:
+		"shot": # what arena.tracer needs, for each streak
+			for s: Variant in v.slice(0, 40):
+				if s is Array and fits(s, [TYPE_VECTOR3, TYPE_VECTOR3, TYPE_COLOR, TYPE_FLOAT, TYPE_FLOAT, TYPE_FLOAT]):
+					arena.tracer(s[0], s[1], s[2], clampf(s[3], 0.001, 0.5), clampf(s[4], 0.01, 0.5), null, s[5])
+					mates[from].shoots(s[0], s[1])
+		"noise":
+			if fits(v, [TYPE_STRING, TYPE_FLOAT, TYPE_FLOAT]):
+				mates[from].flash()
+				arena.play(v[0], mates[from].global_position + Vector3.UP * 1.3, clampf(v[1], 0.2, 4), clampf(v[2], -30, 6))
+		"bits":
+			if fits(v, [TYPE_INT, TYPE_PACKED_BYTE_ARRAY]) and absi(v[0] - arena.wave) < 2:
+				show_bits(v[1], Vector3.UP * Arena.floor_y(v[0]))
+	arena.quiet = false
+
+# --- What flies about ---
+
+# A burst (bits.gd), or [where, which way, how much] for blood, or [where, which way it faces, how big, colour, how thin] for a mark.
+# It's packed when the message goes out, because a burst is told how to fly after it's made.
+func show(it: Variant) -> void:
+	if shown.size() < SHOWS and net.here.size() > 1:
+		shown.append(it)
+
+const BURST := 24 # bytes for each, with the first one saying which it is
+const SPRAY := 11
+const MARK := 16
+
+# Between 0 and most in one byte, finer for what's small.
+static func fine(much: float, most: float) -> int:
+	return clampi(roundi(sqrt(maxf(much, 0) / most) * 255), 0, 255)
+
+static func rough(b: int, most: float) -> float:
+	return pow(b / 255.0, 2) * most
+
+static func put_way(to: PackedByteArray, i: int, way: Vector3) -> void:
+	way = way.normalized() * 127
+	for k in 3:
+		to.encode_s8(i + k, roundi(way[k]))
+
+static func way_of(from: PackedByteArray, i: int) -> Vector3:
+	return Vector3(from.decode_s8(i), from.decode_s8(i + 1), from.decode_s8(i + 2)) / 127
+
+func pack_bits() -> PackedByteArray:
+	var out := PackedByteArray()
+	var ground := Vector3.UP * Arena.floor_y(arena.wave)
+	for it: Variant in shown:
+		var i := out.size()
+		if it is Array:
+			out.resize(i + (SPRAY if it.size() == 3 else MARK))
+			out[i] = 1 if it.size() == 3 else 2
+			Mate.put_place(out, i + 1, it[0] - ground)
+			put_way(out, i + 7, it[1])
+			out[i + 10] = fine(it[2], 8)
+			if it.size() > 3:
+				out.encode_u32(i + 11, it[3].to_rgba32())
+				out[i + 15] = fine(it[4], 1)
+			continue
+		var b: Arena.Bits.Burst = it
+		out.resize(i + BURST)
+		Mate.put_place(out, i + 1, b.at - ground)
+		out[i + 7] = b.color.r8
+		out[i + 8] = b.color.g8
+		out[i + 9] = b.color.b8
+		out[i + 10] = clampi(b.amount, 0, 120)
+		out[i + 11] = fine(b.size, 2.5)
+		out[i + 12] = fine(b.shine, 6)
+		put_way(out, i + 13, b.direction)
+		out[i + 16] = clampi(roundi(b.spread), 0, 180)
+		out[i + 17] = fine(b.slowest, 60)
+		out[i + 18] = fine(b.fastest, 60)
+		out[i + 19] = fine(b.damping, 60)
+		out.encode_s8(i + 20, clampi(roundi(b.gravity * 9), -127, 127))
+		out[i + 21] = fine(b.life, 6)
+		out[i + 22] = fine(b.smallest, 1)
+		out[i + 23] = int(b.shrinks)
+	return out
+
+func show_bits(from: PackedByteArray, ground: Vector3) -> void:
+	var i := 0
+	var many := 0
+	while i < from.size() and many < SHOWS:
+		many += 1
+		var long: int = [BURST, SPRAY, MARK][clampi(from[i], 0, 2)]
+		if i + long > from.size():
+			return
+		var at := Mate.place(from, i + 1) + ground
+		if long == SPRAY:
+			arena.spray(at, way_of(from, i + 7), rough(from[i + 10], 8))
+		elif long == MARK:
+			var face := way_of(from, i + 7)
+			if face.length() > 0.5:
+				arena.splat(at, face.normalized(), rough(from[i + 10], 8), Color.hex(from.decode_u32(i + 11)), rough(from[i + 15], 1))
+		else:
+			var b: Arena.Bits.Burst = arena.burst(at, Color8(from[i + 7], from[i + 8], from[i + 9]), mini(from[i + 10], 120), rough(from[i + 11], 2.5))
+			b.shine = rough(from[i + 12], 6)
+			b.direction = way_of(from, i + 13)
+			if b.direction.length() < 0.5:
+				b.direction = Vector3.UP
+			b.spread = from[i + 16]
+			b.slowest = rough(from[i + 17], 60)
+			b.fastest = rough(from[i + 18], 60)
+			b.damping = rough(from[i + 19], 60)
+			b.gravity = from.decode_s8(i + 20) / 9.0
+			b.life = rough(from[i + 21], 6)
+			b.smallest = rough(from[i + 22], 1)
+			b.shrinks = from[i + 23]
+		seen += 1
+		i += long
 
 # Everything others have to know about one zombie to make it themselves.
 func about(e: Enemy) -> Array:
