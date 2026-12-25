@@ -78,6 +78,10 @@ const MOST := {
 
 static var all := {} # name: its variants. Fills up in the background, because making them takes a while.
 static var pending := 0
+static var headphones := false
+static var width := AudioEffectStereoEnhance.new()
+static var behind := AudioEffectDelay.new()
+static var tone_control := AudioEffectEQ6.new()
 static var started := false
 static var last := {} # name: the variant played most recently
 
@@ -528,7 +532,7 @@ static func start() -> void:
 
 static func make_all() -> void:
 	var list := recipes()
-	var first := ["gun_pistol", "step", "gore", "groan", "hit", "headshot", "head", "impact", "casing", "rip", "wave", "kill", "wind", "rain", "nuke", "thunder"]
+	var first := ["gun_pistol", "tread", "run", "step", "gore", "groan", "hit", "headshot", "head", "impact", "casing", "rip", "wave", "kill", "wind", "rain", "nuke", "thunder"]
 	for n: String in first + list.keys().filter(func(n: String) -> bool: return n not in first):
 		for one: Dictionary in (list[n] if list[n] is Array else [list[n]]):
 			pending += 1
@@ -577,10 +581,35 @@ static func setup_buses() -> void:
 	var rear := AudioEffectLowPassFilter.new()
 	rear.cutoff_hz = 2600
 	AudioServer.add_bus_effect(3, rear)
+	behind.tap1_delay_ms = 0.42
+	behind.tap1_level_db = -17
+	behind.tap1_pan = -0.85
+	behind.tap2_delay_ms = 0.68
+	behind.tap2_level_db = -17
+	behind.tap2_pan = 0.85
+	behind.feedback_active = false
+	AudioServer.add_bus_effect(3, behind)
+	AudioServer.add_bus_effect(1, width)
+	AudioServer.add_bus_effect(0, tone_control)
+	output(false)
 	var limit := AudioEffectHardLimiter.new()
 	limit.ceiling_db = -0.5
 	limit.release = 0.04 # let go quickly, or one bang muffles what follows
 	AudioServer.add_bus_effect(0, limit)
+
+# Work on the buses so a change also reaches things already playing.
+# Keep close, centred sounds in time. Only the indirect rear field has a
+# sub-millisecond offset between ears. Mono speakers get more upper bass.
+static func output(phones: bool) -> void:
+	headphones = phones
+	width.pan_pullout = 0.93 if phones else 1.24
+	width.time_pullout_ms = 0
+	behind.tap1_active = phones
+	behind.tap2_active = phones
+	AudioServer.get_bus_effect(3, 0).cutoff_hz = 2150 if phones else 3550
+	AudioServer.get_bus_effect(1, 0).wet = 0.066 if phones else 0.048
+	for i in 6:
+		tone_control.set_band_gain_db(i, 0.0 if phones else [-5.0, -1.5, 2.6, 0.3, 0.0, -0.6][i])
 
 static func bus(sound: String) -> String:
 	if sound in ["ringing", "heart"]: # inside your ears, still clear while the roof sounds muffled

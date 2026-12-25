@@ -1964,7 +1964,7 @@ func play(sound: String, at = null, pitch := 1.0, louder := 0.0) -> Node:
 			louder -= 4
 		breath = maxf(breath, 0.6)
 	if sound in ["far", "thunder"]:
-		louder -= danger.hush_db
+		louder -= danger.hush_db + (2 if Sfx.headphones else -1)
 	elif sound == "dig":
 		louder -= 7 * danger.level
 	heard[sound] = now
@@ -2032,7 +2032,7 @@ func listen(delta: float) -> void:
 	var returning := city.kaboom.returns()
 	var hush_db := 0.0 if city.kaboom.since < City.Kaboom.LEAVES else danger.hush_db * (1 - returning)
 	rain.volume_db = linear_to_db(maxf(city.now.rain, 0.001)) + Sfx.LEVELS.rain - hush_db - cover * 9
-	ambience.volume_db = Sfx.LEVELS.wind + city.now.wind * 5 - hush_db - cover * 7
+	ambience.volume_db = Sfx.LEVELS.wind + city.now.wind * 5 - hush_db - cover * 7 + (-2 if Sfx.headphones else 1)
 	if city.kaboom.since < City.Kaboom.LEAVES:
 		ambience.volume_db += 8 * (1 - smoothstep(0, 1.65, absf(city.kaboom.due(player.position))))
 	ambience.volume_db += 7 * returning

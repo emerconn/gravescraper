@@ -81,7 +81,7 @@ async function run() {
 		await mouse('mouseReleased', 40, y, false);
 	}
 	// Godot keeps user:// in IndexedDB, where it survives a page reload.
-	await until('sensitivity is saved in the browser', () => js(`new Promise(done => {
+	const saved = word => js(`new Promise(done => {
 		const open = indexedDB.open('/userfs');
 		open.onerror = () => done(false);
 		open.onsuccess = () => {
@@ -91,10 +91,20 @@ async function run() {
 			all.onerror = () => { db.close(); done(false); };
 			all.onsuccess = () => {
 				db.close();
-				done(all.result.some(f => f.contents && new TextDecoder().decode(f.contents).includes('sensitivity=0.1')));
+				done(all.result.some(f => f.contents && new TextDecoder().decode(f.contents).includes('${word}')));
 			};
 		};
-	})`));
+	})`);
+	await until('sensitivity is saved in the browser', () => saved('sensitivity=0.1'));
+	const switchOutput = async () => {
+		await mouse('mouseMoved', 879, 478);
+		await sleep(850);
+		await mouse('mousePressed', 879, 478, true);
+		await mouse('mouseReleased', 879, 478, false);
+		if (await locked()) throw Error('changing sound output started the game');
+	};
+	await switchOutput();
+	await until('headphones selected', () => saved('headphones=true'));
 	if (await locked()) throw Error('using the slider started the game');
 	console.log('PASS web: using the slider does not start the game');
 
@@ -167,6 +177,9 @@ async function run() {
 	await sleep(300);
 	await until('a hard refresh starts the game too', () => js("crossOriginIsolated && document.readyState === 'complete' && !document.getElementById('status')"));
 	if (process.env.SHOT) writeFileSync(process.env.SHOT, Buffer.from((await cmd('Page.captureScreenshot')).data, 'base64'));
+	await sleep(500);
+	await switchOutput();
+	await until('headphones survived reload and switched back to speakers', () => saved('headphones=false'));
 	if (errors.length) throw Error('browser errors:\n' + errors.join('\n'));
 }
 

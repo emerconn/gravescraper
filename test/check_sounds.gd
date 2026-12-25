@@ -23,6 +23,9 @@ func _initialize() -> void:
 	a.alive = 1000
 	var p = a.player
 	p.god = true
+	var phones := "--headphones" in OS.get_cmdline_user_args()
+	sfx.output(phones)
+	assert(sfx.headphones == phones)
 	var stress := "--stress" in OS.get_cmdline_user_args()
 	var tape := AudioEffectRecord.new()
 	AudioServer.add_bus_effect(0, tape)
@@ -98,7 +101,7 @@ func _initialize() -> void:
 			if only == "roof": # the headless mixer runs a little behind the physics clock
 				assert(recording.get_length() >= 60)
 				recording.data = recording.data.slice(0, recording.mix_rate * 60 * 4) # stereo, 16-bit
-			recording.save_to_wav("res://reference/fight_%s.wav" % only)
+			recording.save_to_wav("res://reference/fight_%s%s.wav" % [only, "_phones" if phones else ""])
 	if only and only != "stairs":
 		if not captured:
 			push_error("Unknown encounter " + only)

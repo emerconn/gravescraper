@@ -79,6 +79,7 @@ var slowest := 0.0 # longest frame since the counter last changed
 var fps_time := 0.0
 var fps_frames := 0
 var show_fps := Button.new()
+var output := Button.new()
 var invite := Button.new() # brings a friend into your tower
 var invited := 0.0 # seconds since you copied the link
 var console := Console.new()
@@ -172,6 +173,13 @@ func remember() -> void:
 	var loud := func(v: float) -> void: AudioServer.set_bus_volume_db(0, linear_to_db(maxf(v * v, 0.00001))) # squared, because that's how ears work
 	loud.call(volume.value)
 	volume.value_changed.connect(loud)
+	output.toggle_mode = true
+	output.button_pressed = config.get_value("sound", "headphones", false)
+	arena.Sfx.output(output.button_pressed)
+	output.toggled.connect(func(phones: bool) -> void:
+		arena.Sfx.output(phones)
+		config.set_value("sound", "headphones", phones)
+		config.save(SETTINGS))
 	show_fps.toggle_mode = true
 	fps.visible = config.get_value("video", "fps", false)
 	show_fps.button_pressed = fps.visible
@@ -182,7 +190,7 @@ func remember() -> void:
 	invite.pressed.connect(func() -> void: # while the mouse goes down: browsers only let you copy something in the middle of a click
 		arena.invite()
 		invited = 6.0)
-	for c: Control in [sensitivity, movement, volume, show_fps, invite]:
+	for c: Control in [sensitivity, movement, volume, show_fps, output, invite]:
 		c.hide()
 		add_child(c)
 	arena.best = maxi(arena.best, config.get_value("score", "best", 0))

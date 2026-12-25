@@ -273,9 +273,12 @@ func write_walls() -> void:
 	slider(0.34, 1.2, hud.sensitivity, "MOUSE", func(v: float) -> String: return "%.1f" % v, "eye")
 	slider(0.34, 0.86, hud.movement, "VIEW MOVEMENT", func(v: float) -> String: return "%d%%" % roundi(v * 100), "coffin")
 	slider(0.34, 0.52, hud.volume, "VOLUME", func(v: float) -> String: return "%d%%" % roundi(v * 100), "skull")
-	# On your right, two to press.
-	button(-0.36, 1.18, func() -> String: return hud.friends(), func() -> void: hud.invite.pressed.emit(), 0.075)
-	button(-0.36, 0.72, func() -> String: return "FPS COUNTER: " + ("ON" if hud.fps.visible else "OFF"), func() -> void: hud.show_fps.button_pressed = not hud.show_fps.button_pressed, 0.055)
+	# On your right, three to press.
+	button(-0.36, 1.26, func() -> String: return hud.friends(), func() -> void: hud.invite.pressed.emit(), 0.075)
+	button(-0.36, 0.87, func() -> String: return "SOUND: HEADPHONES" if hud.output.button_pressed else "SOUND: SPEAKERS",
+		func() -> void: hud.output.button_pressed = not hud.output.button_pressed, 0.061)
+	put(2, Vector2(-0.36, 0.77), written("BEST WITH HEADPHONES", 0.039, DIM))
+	button(-0.36, 0.52, func() -> String: return "FPS COUNTER: " + ("ON" if hud.fps.visible else "OFF"), func() -> void: hud.show_fps.button_pressed = not hud.show_fps.button_pressed, 0.055)
 
 # CLIMB OUT, or whatever gets you out of here.
 func say(what: String) -> void:
@@ -466,7 +469,8 @@ func hear(delta: float) -> void:
 	beat -= delta
 	if beat <= 0 and landed:
 		beat = randf_range(1.12, 1.2) if how != "death" else 0.8
-		noise("heart", 0.8, -13)
+		if how == "death":
+			noise("heart", 0.8, -13)
 		lamp.light_energy += 0.35 # it's in the light, too
 	moan -= delta
 	if moan <= 0:

@@ -15,6 +15,15 @@ const flags = process.argv.slice(2).filter(s => s.startsWith('--'));
 const run = spawnSync('docker', ['run', '--rm', '-v', `${root}:/game`, 'godot-arm', '--script', 'test/check_sounds.gd', '--', ...flags], {encoding: 'utf8'});
 const said = run.stdout + run.stderr;
 if (run.status || /SCRIPT ERROR/.test(said)) throw Error(said);
+// The master limiter has a -0.5 dB ceiling. A saturated or silent recording
+// can still pass the timing checks, particularly when changing output modes.
+const scene = flags.find(f => f.startsWith('--fight='))?.slice(8);
+if (['roof', 'behind', 'surrounded'].includes(scene)) {
+	const name = `fight_${scene}${flags.includes('--headphones') ? '_phones' : ''}.wav`;
+	const {x} = read(join('..', name));
+	const peak = x.reduce((p, v) => Math.max(p, Math.abs(v)), 0);
+	if (!(peak > 0.01 && peak < 0.98)) throw Error(`Invalid master peak ${peak} in ${name}`);
+}
 const lines = said.split('\n').filter(l => l.startsWith('SOUND')).map(l => l.slice(6));
 
 function read(file) {
