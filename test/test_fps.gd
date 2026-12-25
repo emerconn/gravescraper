@@ -14,6 +14,8 @@ func _initialize() -> void:
 			var a: Node3D = await new_game(true)
 			clear(a)
 			await kaboom(a, a.player)
+			a.free()
+			await thrown_down()
 		_: check(false, "pass rules, guns, bot or floors after --")
 	# Quitting while other threads are still making sounds hangs.
 	var sfx = load("res://game/sfx.gd")
@@ -1517,11 +1519,15 @@ func kaboom(a, p) -> void:
 	a.city.strike = 6.0
 	a.to_spawn = 0
 	clear(a)
-	await thrown_down(a, p)
 
 # What the wave does to you: it depends on what's between it and you.
-func thrown_down(a, p) -> void:
+func thrown_down() -> void:
+	var a: Node3D = await new_game(true)
+	var p = a.player
 	var k = a.city.kaboom
+	a.timer = INF
+	a.wave = 1
+	clear(a)
 	var at := Vector3(18, 0, 14)
 	p.guns.assign([a.Guns.make("pistol")])
 	p.equip(0)
@@ -1668,8 +1674,7 @@ func thrown_down(a, p) -> void:
 	check(bad.is_empty(), "it never throws you into or over anything %s" % [bad])
 	check(through == 0 and flew > 900, "rubble flies past walls, not through them (%d of %d)" % [through, flew])
 	check(hidden[1] > hidden[0] * 9, "there's nearly always a wall to run to (%d of %d times)" % [hidden[1], hidden[0] + hidden[1]])
-	p.god = false
-	p.fall.how = ""
+	a.free()
 
 # Something to hide behind, that can be taken away again.
 func what_stands(a) -> Node3D:
@@ -2940,6 +2945,7 @@ func guns() -> void:
 	a.free()
 	await crows()
 	await floaters()
+	await thrown_down()
 
 func crows_among_walls() -> void:
 	var a: Node3D = await new_game()
