@@ -1423,7 +1423,7 @@ func swept(way: Vector3) -> void:
 	all += get_tree().get_nodes_in_group("bodies")
 	for i in all.size():
 		var id: int = all[i].get_instance_id()
-		get_tree().create_timer(0.02 + i * 0.03, false).timeout.connect(func() -> void: later.append([id, "swept", [-way]]))
+		get_tree().create_timer(0.06 + i * 0.03, false).timeout.connect(func() -> void: later.append([id, "swept", [-way]]))
 
 # What's between someone standing here and the wave. A wall covers all of you ("whole"), a crate or the parapet only your legs.
 # It's the same as standing in the shadow of the blast, so you can see where you're safe.
