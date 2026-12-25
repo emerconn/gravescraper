@@ -2,8 +2,8 @@ extends Node3D
 # The Apache. You throw a flare, and for a moment there's only its sound. Then it comes up from below the edge of the roof, right
 # in front of you, and goes round the tower with its nose to it: a minigun under the chin that draws lines through the crowd, and
 # rockets for wherever most of them are. After that it turns away and is gone between the towers.
-# It's heavy: it has to lean to go anywhere, and takes a while to stop. It goes round the rim of the roof, but never so far from
-# you that you couldn't see it.
+# It's heavy: it has to lean to go anywhere, and takes a while to stop. It goes round the rim of the roof, well out from it, but
+# never so far from you that you couldn't see it.
 
 const Arena := preload("res://game/arena.gd")
 const Dart := preload("res://game/dart.gd")
@@ -12,9 +12,10 @@ const WAITS := 25.0 # and hangs around when there's nobody to shoot
 const COMES := 1.3 # seconds after the flare
 const RISES := 3.4
 const DEEP := 34.0 # how far down it starts
-const HIGH := 9.5 # clear of the walls
-const SEEN := 16.0 # how far from you it goes, unless the next floor is in the way
-const OUT := 11.5 # from the edge of the roof. Its rotor needs six
+const HIGH := 13.0 # clear of the walls, and you look up at it
+const NEAR := 24.0 # no closer to you than this. At 16 it hung in your face, and the user hated that
+const SEEN := 32.0 # and no further, unless the next floor is in the way
+const OUT := 10.0 # from the edge of the roof. Its rotor needs six
 const FURTHEST := 46.0 # from the middle, or it hits the neighbours
 const SPEED := 7.5
 const SHOT := 34
@@ -132,10 +133,12 @@ func place(more := 0.0) -> Vector3:
 	var at := fposmod(around / TAU, 1.0) * RIMS
 	var far := lerpf(rim[int(at) % RIMS], rim[(int(at) + 1) % RIMS], fmod(at, 1))
 	var out := Vector3(sin(around), 0, cos(around))
-	var to := middle() + out * minf(far + OUT + more, FURTHEST)
+	var me: Vector3 = arena.player.position * Vector3(1, 0, 1)
+	var you := me - middle()
+	var clear := out.dot(you) + sqrt(maxf(NEAR * NEAR - you.length_squared() + out.dot(you) ** 2, 0)) # NEAR metres from you, out that way
+	var to := middle() + out * minf(maxf(far + OUT, clear) + more, FURTHEST)
 	if not arena.next:
-		var me: Vector3 = arena.player.position * Vector3(1, 0, 1)
-		to = to.lerp(me + (to - me).limit_length(SEEN + more), 0.85)
+		to = me + (to - me).limit_length(SEEN + more)
 	return to + Vector3.UP * (ground() + HIGH)
 
 # Leans the way it's pushed, and turns its nose there. nose: down by this much.
@@ -177,7 +180,10 @@ func hunt(delta: float) -> void:
 		if not is_instance_valid(foe) or foe.health <= 0 or firing <= 0:
 			foe = pick()
 	var good: bool = is_instance_valid(foe) and foe.health > 0
-	around += side * delta * SPEED / 32 * (0.25 if salvo > 0 else 1.0)
+	var you: Vector3 = (arena.player.position - middle()) * Vector3(1, 0, 1)
+	if you.length() > 4 and (place() - arena.player.position).length() > SEEN - 1: # back to your side of the roof, or it would have to cross it
+		side = signf(angle_difference(around, atan2(you.x, you.z)))
+	around += side * delta * SPEED / 38 * (0.25 if salvo > 0 else 1.0)
 	fly(place(), foe.position if good else middle(), 7.0, delta)
 	light_up(foe.position if good else middle() + Vector3(sin(since * 0.7) * 9, ground(), cos(since * 0.5) * 9))
 	shoot(delta, good)
@@ -280,7 +286,7 @@ func blow(delta: float) -> void:
 	var in_way := (middle() - position) * Vector3(1, 0, 1)
 	in_way = in_way.normalized()
 	var at := position + in_way * (OUT + randf_range(-1, 7)) + in_way.cross(Vector3.UP) * randf_range(-7, 7)
-	var hit: Dictionary = arena.ray(at, at + Vector3.DOWN * 14, Arena.WORLD)
+	var hit: Dictionary = arena.ray(at, at + Vector3.DOWN * (HIGH + 4), Arena.WORLD)
 	if hit:
 		var dust = arena.burst(hit.position + Vector3.UP * 0.1, Color("6e675b"), 6, 0.1)
 		dust.direction = in_way + Vector3.UP * 0.25
