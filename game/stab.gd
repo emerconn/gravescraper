@@ -16,14 +16,14 @@ const OPENS := [0.52, 0.98] # when it shows you its throat, somewhere in between
 const TELLS := 0.17 # it begins to rear up this much earlier
 const LASTS := 0.42 # and holds still this long
 # Seconds after you tap: the blade is in, or each time it is. hangs: it's dead. out: the blade comes out. drops: you toss it, and
-# over: your gun is back.
+# over: your gun is back. Half a second from its death to the toss: it was over twice that, and too slow for the user.
 const ENDS := {
-	mouth = {ins = [0.15], hangs = 1.16, out = 1.5, drops = 2.42, over = 2.95},
-	belly = {ins = [0.34, 0.53, 0.71, 0.91, 1.17], hangs = 1.38, out = 1.24, drops = 2.3, over = 2.83},
+	mouth = {ins = [0.15], hangs = 1.16, out = 1.28, drops = 1.66, over = 2.1},
+	belly = {ins = [0.34, 0.53, 0.71, 0.91, 1.17], hangs = 1.38, out = 1.24, drops = 1.86, over = 2.3},
 }
 # How you toss it: underhand, your hand down and back with it, up and forward, and on after it's gone (the user asked). Seconds
 # before and after you let go, and where to from where you held it.
-const TOSS := [[-0.56, Vector3.ZERO, Vector3.ZERO], [-0.2, Vector3(-0.06, -0.26, 0.2), Vector3.ZERO], [-0.13, Vector3(-0.06, -0.27, 0.19), Vector3.ZERO], [0.0, Vector3(0, 0.05, -0.09), Vector3.ZERO], [0.13, Vector3(0.03, 0.27, -0.03), Vector3.ZERO], [0.24, Vector3(0.02, 0.24, 0.02), Vector3.ZERO]]
+const TOSS := [[-0.4, Vector3.ZERO, Vector3.ZERO], [-0.17, Vector3(-0.06, -0.26, 0.2), Vector3.ZERO], [-0.12, Vector3(-0.06, -0.27, 0.19), Vector3.ZERO], [0.0, Vector3(0, 0.05, -0.09), Vector3.ZERO], [0.13, Vector3(0.03, 0.27, -0.03), Vector3.ZERO], [0.24, Vector3(0.02, 0.24, 0.02), Vector3.ZERO]]
 const TWISTS := [0.5, 0.72, 0.92] # when it turns, a third each time
 const FEELS := [1.0, 1.0, 0.9, 0.5, 0.18] # how much each stab in the belly still hurts it
 const CUTS := [[2, 0.02], [4, -0.01], [1, -0.02], [3, 0.03], [2, -0.03]] # where each one goes: which link, and how far to the side
@@ -335,7 +335,7 @@ func dies(e: Dictionary) -> void:
 	if once(e.hangs):
 		arena.play("plop", null, 0.7, 12)
 		it.finish()
-	if once(e.drops - 0.42): # you go down with it, and come up with it
+	if once(e.drops - 0.34): # you go down with it, and come up with it
 		me.body.speed += Vector3(-0.15, -0.9, 0.1)
 		me.neck.speed += Vector3(-0.8, 0.3, 0.3)
 	if once(e.drops - 0.13):
