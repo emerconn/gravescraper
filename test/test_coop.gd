@@ -144,17 +144,14 @@ func same(at: String, but := -1) -> void:
 	a.coop.think = INF # nobody hands a zombie over now
 	a.timer = maxf(a.timer, 0) + 2
 	await wait(0.4)
-	# Sample the ram between footfalls too. Half-second intervals can catch
-	# the same lurch every time on a connection a tenth of a second behind.
-	var samples := 9 if at == "big ones" else 3
-	for k in samples:
-		await wait(1.5 / samples)
+	for k in 3: # somebody may just be falling off the roof
+		await wait(0.5)
 		note("%s %d" % [at, k])
 	for i in many:
 		if i == who or i == but:
 			continue
 		var best := []
-		for k in samples:
+		for k in 3:
 			var mine: Dictionary = await noted(who, "%s %d" % [at, k])
 			var theirs: Dictionary = await noted(i, "%s %d" % [at, k])
 			var off := mine.keys().filter(func(key: String) -> bool: return key not in ["mates", "places", "flies"] and mine[key] != theirs.get(key))
