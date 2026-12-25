@@ -98,7 +98,7 @@ async function run() {
 		ws.onmessage = m => {
 			const d = JSON.parse(m.data);
 			waiting[d.id]?.(d.result);
-			if (d.method === 'Runtime.exceptionThrown') fail(Error('the game crashed. Run the scene in the debug engine to see why (AGENTS.md).'));
+			if (d.method === 'Runtime.exceptionThrown') fail(Error('the game crashed. Run the scene in the debug engine to see why (AGENTS.md). ' + (d.params.exceptionDetails.exception?.description ?? d.params.exceptionDetails.text)));
 			if (d.method !== 'Runtime.consoleAPICalled') return;
 			const text = d.params.args.map(a => a.value).join(' ').trim();
 			if (text === 'FILM done') setTimeout(done, 500);

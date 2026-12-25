@@ -1288,7 +1288,7 @@ func together(kind: String) -> int:
 	return Crow.many(wave) if kind == "crow" else 2 if kind == "floater" else 1
 
 func make_enemy(kind: String) -> Enemy:
-	var e: Enemy = Crow.new() if kind == "crow" else Floater.new() if kind == "floater" else Rites.new() if kind in Rites.RITES else Hurler.new() if kind == "hurler" else Brute.new() if kind == "brute" else Enemy.new()
+	var e: Enemy = Crow.new() if kind == "crow" else Floater.new() if kind == "floater" else Rites.new() if kind in Rites.RITES else Hurler.new() if kind == "hurler" else Brute.new() if kind in ["brute", "boss"] else Enemy.new()
 	e.arena = self
 	e.kind = kind
 	return e

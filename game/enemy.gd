@@ -60,6 +60,9 @@ const WIND_UP := 0.38 # seconds a zombie draws back before it strikes
 const STRIKE := 0.57 # and what comes after it
 const DEATHS := {knees = 0.75, back = 0.55, spin = 0.45, headless = 1.3} # how long each lasts before it drops
 const TOPPLE := 1.25 # seconds from losing a leg to crawling
+const CLOSE := 11.0 # nearer to you than this its feet stay where they're put. Further off nobody sees it, and it gets away with less
+const TRIP := 0.7 # seconds it takes to catch itself
+const HABITS := 6 # ways to hold the arms (arms_out)
 const PULL := 0.54 # share of a crawler's stroke that the hand is on the ground
 const CLING := 0.25 # a body shot that would kill has this chance to take the legs instead
 const LOST := 20.0 # seconds without seeing the player before it tries another grave
@@ -151,10 +154,37 @@ var flow := Vector3.ZERO # how fast it has been going lately
 var cadence := 0.0 # and how fast it steps, in radians a second
 var turning := 0.0
 var firm := 0.0 # 1 when the legs go exactly there
+var gait := randf() * TAU # like stride, but goes on until both feet are down
+var stride_was := 0.0
+var close := false # to you, so it walks properly
+var waited := 0.0 # since it last moved its limbs; far away it doesn't every time
+var shift := randi() % 6
+var clock := randf() * 20
+var off := 0.0 # how far it still has to turn
+var gaze := 0.0 # and its head, which is there already
+var trunk := Arena.Player.Spring.new(170, 15) # pitch, twist and roll of the chest, which follows late
+var loose := PackedFloat32Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]) # 1 for a part that was just hit and hangs in its joint
+var loosened := 0.0 # seconds until they're all right again
+var give: Array[float] = [0.0, 0.0] # a leg that was hit buckles
+var trip := 0.0
+var crowding := Vector3.ZERO # away from the others
+var sideways := 0.0 # turns a shoulder to get past them
+var bumped := 0.0
+var wall_at := Vector3.ZERO # that it feels its way along
+var touching := 0.0
+# Nobody walks like anybody else
+var stiff := randf() < 0.16 # doesn't bend its knees
+var broken := randf() < 0.16 # its neck
+var jerky := randf() < 0.3
+var tic := 0.0
+var sway := randf_range(0.6, 1.8) # how far it rolls from one leg to the other
+var pacing := 1.0 # hurries, dawdles, or stops to listen at 0
+var pacing_left := randf_range(1, 6)
+var zest := 1.0 # and how fast that makes it now
 var lame: int = [-1, -1, 0, 1].pick_random() # a leg that drags
 var hunch := randf_range(0.05, 0.4)
 var tilt := randf_range(-0.45, 0.45) # of the head
-var carry := randi() % 4 # how it holds its arms
+var carry := randi() % HABITS # how it holds its arms
 var body := Node3D.new() # sways and falls over; the collision shape doesn't
 var route: Array[Vector2i] = []
 var think := randf() * 0.2
@@ -192,6 +222,13 @@ func _ready() -> void:
 		damage = damage * 9 / 5
 		carry = 3
 		lame = -1
+	if boss or slams:
+		stiff = false
+		broken = false
+		jerky = false
+		lame = -1
+	if broken:
+		tilt = randf_range(0.8, 1.2) * signf(tilt)
 	body.scale = Vector3.ONE * size
 	speed = stats.speed + minf(arena.wave * 0.07, 1.1)
 	ground = position.y
@@ -270,7 +307,11 @@ static func toughness(floor_number: int) -> float:
 # Turns a joint part of the way to where it should be.
 func turn(i: int, x: float, y := 0.0, z := 0.0, speed_of := 0.3) -> void:
 	var node: Node3D = pieces[i].node
-	node.quaternion = node.quaternion.slerp(Quaternion.from_euler(Vector3(x, y, z)), speed_of)
+	node.quaternion = node.quaternion.slerp(Quaternion.from_euler(Vector3(x, y, z)), speed_of * (1 - loose[i]))
+
+func bring(i: int, to: Quaternion, speed_of: float) -> void:
+	var node: Node3D = pieces[i].node
+	node.quaternion = node.quaternion.slerp(to, speed_of * (1 - loose[i]))
 
 func in_body(node: Node3D) -> Transform3D:
 	return body.global_transform.affine_inverse() * node.global_transform
@@ -294,9 +335,9 @@ func reach(i: int, to: Vector3, bend: Vector3, speed_of := 0.4) -> void:
 		axis = -axis
 	var one := Basis(axis, -first, axis.cross(-first))
 	var two := Basis(axis, -second, axis.cross(-second))
-	node.quaternion = node.quaternion.slerp((home.basis.orthonormalized().inverse() * one).get_rotation_quaternion(), speed_of)
+	node.quaternion = node.quaternion.slerp((home.basis.orthonormalized().inverse() * one).get_rotation_quaternion(), speed_of * (1 - loose[i]))
 	node = pieces[i + LOWER].node
-	node.quaternion = node.quaternion.slerp((one.inverse() * two).get_rotation_quaternion(), speed_of)
+	node.quaternion = node.quaternion.slerp((one.inverse() * two).get_rotation_quaternion(), speed_of * (1 - loose[i + LOWER]))
 
 # Where a foot or fist is. It stands still on the floor for part of a step (from "swing" to 1), then swings to where it will be
 # needed, which is further ahead the faster it goes. "lead": how much of the way past it is still to come when it lands.
@@ -307,21 +348,37 @@ func tread(n: int, beat: float, swing: float, home: Vector3, lead: float, high: 
 		spots[n] = under
 		aloft[n] = false
 		firm = 0.1
-	spots[n].y = position.y
 	var u := fposmod(beat, 1.0) / swing
 	if u >= 1:
 		if aloft[n]:
 			aloft[n] = false
-			spots[n] = Vector3(aims[n].x, position.y, aims[n].z)
+			spots[n] = aims[n]
 			foot_down(n)
 		return spots[n]
+	var secs := TAU / maxf(cadence, 1.5) * ((1 - u) * swing + (1 - swing) * lead)
+	var to := position + (flow * secs).limit_length(0.62 * size) + (basis * home * size).rotated(Vector3.UP, clampf(turning * secs, -0.6, 0.6))
 	if not aloft[n]:
 		aloft[n] = true
 		left_at[n] = u
-	var secs := TAU / maxf(cadence, 1.5) * ((1 - u) * swing + (1 - swing) * lead)
-	aims[n] = position + (flow * secs).limit_length(0.62 * size) + (basis * home * size).rotated(Vector3.UP, clampf(turning * secs, -0.6, 0.6))
+		aims[n].y = position.y + step_on(to) # there may be someone lying there
+	aims[n] = Vector3(to.x, aims[n].y, to.z)
 	u = clampf((u - left_at[n]) / (1 - left_at[n]), 0, 1)
-	return spots[n].lerp(aims[n], smoothstep(0, 0.92, u)) + Vector3.UP * sin(PI * pow(u, 1.5)) * high * size # peels off, comes down hard
+	return spots[n].lerp(aims[n], smoothstep(0, 0.92, u)) + Vector3.UP * sin(PI * pow(u, 1.5)) * (high * size + absf(aims[n].y - spots[n].y) * 0.7) # peels off, comes down hard
+
+# How high what lies there is: a body, or a step. It may trip over it.
+func step_on(at: Vector3) -> float:
+	var hit: Dictionary = arena.ray(at + Vector3.UP * 0.6, at + Vector3.DOWN * 0.3, Arena.WORLD | Arena.DEAD)
+	var up := clampf(hit.position.y - position.y, -0.2, 0.5) if hit else 0.0
+	if up > 0.06 and hit.collider is RigidBody3D:
+		hit.collider.apply_impulse((flow.normalized() * 1.2 + Vector3.UP * 0.4) * hit.collider.mass, hit.position - hit.collider.global_position)
+		if trip <= -2 and flow.length() > 1 and randf() < 0.35:
+			stumble_on()
+	return up if up > 0.04 else 0.0
+
+# Its foot catches on something, or it loses its balance. It throws its arms out and takes a few quick steps to stay up.
+func stumble_on() -> void:
+	trip = TRIP
+	trunk.speed += Vector3(-5.5, randf_range(-2, 2), randf_range(-3, 3))
 
 # The ankle, when the toes or the heel, whichever is lower, are on that spot. Both as seen from the feet.
 func on_sole(k: int, spot: Vector3) -> Vector3:
@@ -333,69 +390,215 @@ func sole(k: int) -> float:
 	var long: float = pieces[7 + k * 2].size.z / 2
 	return -0.064 - long if pieces[7 + k * 2].node.global_basis.z.y > 0 else long - 0.064
 
-func foot_down(_n: int) -> void:
-	pass
+func foot_down(n: int) -> void:
+	trunk.speed.x -= 0.35 + flow.length() * 0.22
+	if n > 1 or rising > 0:
+		return
+	arena.play("shuffle", spots[n], 0.8 if n == lame else 1.0)
+	if jerky and randf() < 0.05 or randf() < 0.012:
+		stumble_on()
 
 func drops(_at: Vector3) -> void:
 	pass
 
 func shamble(moved: float) -> void:
-	var ahead := moved * (TAU / 1.75 if crawling else 3.4 if kind != "runner" else 2.6) / size # crawlers get 1.75 m out of two pulls
-	if sin(stride) * sin(stride + ahead) < 0 and rising <= 0 and position.distance_to(arena.player.position) < 14:
+	var delta := get_physics_process_delta_time()
+	var far := position.distance_to(arena.player.position)
+	close = far < CLOSE * (1.15 if close else 1.0)
+	waited += delta
+	var ahead := maxf(moved * TAU / (1.75 * size if crawling else two_steps()), absf(turning) * 0.035)
+	if (not close or crawling) and far < 14 and rising <= 0 and sin(stride) * sin(stride + ahead) < 0:
 		arena.play("shuffle", position)
 	stride += ahead
 	flinch = move_toward(flinch, 0, 0.07)
 	jolt = jolt.lerp(Vector3.ZERO, 0.1)
 	if brood: # it turns over in there
-		var turning := pow(maxf(sin(stride * 0.9 + groan), 0), 3)
-		if turning > 0.9 and brood.scale.x <= 1.215:
+		var turned := pow(maxf(sin(stride * 0.9 + groan), 0), 3)
+		if turned > 0.9 and brood.scale.x <= 1.215:
 			arena.play("squirm", position + Vector3.UP, 0.74)
-		brood.scale = Vector3.ONE * (0.9 + turning * 0.35)
+		brood.scale = Vector3.ONE * (0.9 + turned * 0.35)
 		brood.rotation = Vector3(sin(stride * 1.7) * 0.25, sin(stride * 1.1) * 0.3, sin(stride * 2.3) * 0.3)
+	if not close and strike > wind_up + STRIKE and loosened <= 0 and (Engine.get_physics_frames() + shift) % (2 if far < 24 else 3):
+		return
 	if crawling:
 		crawl()
 	else:
 		walk()
 
+# Share of a step that a foot is in the air: the faster, the longer.
+func airy() -> float:
+	return lerpf(0.44, 0.72, clampf((flow.length() / size - 1.3) / 3.2, 0, 1))
+
+# How far two steps take it. A leg on the ground only reaches so far, so faster means longer in the air, not only quicker.
+func two_steps() -> float:
+	return (0.76 if not stiff else 0.62) * size / (1 - airy())
+
+# Works out how fast it's going and stepping, for the feet. Returns the seconds since the last time.
+func keep_step(usual := 8.0, hasty := 13.0) -> float:
+	var delta := maxf(waited, get_physics_process_delta_time())
+	waited = 0
+	clock += delta
+	var quick := 1 - pow(0.88, delta * 60)
+	var flat := Vector3(velocity.x, 0, velocity.z)
+	flow = flow.lerp(flat, quick)
+	var ahead := absf(stride - stride_was)
+	stride_was = stride
+	if close and not crawling and (aloft[0] or aloft[1] or flat.length() < 0.6 and (strays(0) or strays(1))): # until both are down and under it
+		ahead = maxf(ahead, delta * (usual if reeling <= 0 and trip <= 0 and rage <= 0 else hasty))
+	ahead = minf(ahead, 0.35 * delta * 60)
+	gait = fposmod(gait + ahead, TAU)
+	cadence = lerpf(cadence, ahead / delta, quick)
+	if loosened > 0:
+		loosened -= delta
+		for i in loose.size():
+			loose[i] = maxf(loose[i] - delta * 2.4, 0) if loosened > 0 else 0.0
+	return delta
+
+func strays(k: int) -> bool:
+	return spots[k].distance_to(position + basis.x * (k * 2 - 1) * 0.14 * size) > 0.3 * size
+
+# Its weight goes over one leg, the other swings ahead and comes down, and everything above follows. Close to you the feet stay where
+# they are, and the hips go where the legs let them. Every angle is as seen from the feet; hips, chest and head share them out at the
+# end. What else it does with its upper body (casting, burning, dying) is turned into place after this.
 func walk() -> void:
-	var s := sin(stride)
-	var c := cos(stride)
+	var delta := keep_step()
 	var runs := kind == "runner"
-	var stepping := clampf(Vector2(velocity.x, velocity.z).length() / 1.5, 0.12, 1)
-	var most := (0.8 if runs else 0.48) * stepping
-	var lowest := 0.0
-	for k in 2: # the leg that swings forward lifts its knee
-		var side := 1.0 if k else -1.0
-		var drag := 0.35 if lame == k and not runs else 1.0
-		var hip := -side * s * most * drag + (0.12 if runs else 0.05)
-		var knee := maxf(-side * c, 0) * most * (1.7 if runs else 1.5) * drag + (0.05 if drag < 1 else 0.14)
-		turn(2 + k * 2, hip, 0, side * (0.14 if drag < 1 else 0.03), 0.4)
-		turn(7 + k * 2, -knee, 0, 0, 0.4)
-		lowest = maxf(lowest, cos(hip) * THIGH + cos(hip - knee) * SHIN)
-	var limp := (s * 0.12 * (1 if lame else -1)) if lame >= 0 else 0.0
-	var pelvis: Node3D = pieces[HIPS].node
-	pelvis.position = pelvis.position.lerp(Vector3(c * 0.03, lowest + 0.05, 0), 0.4)
-	var lean := (0.55 if runs else 0.1 + hunch) - flinch * 0.55
-	turn(HIPS, -lean * 0.25, s * 0.14 * stepping, c * 0.05 + limp)
-	turn(0, -lean * 0.75 + jolt.x, -s * 0.24 * stepping + jolt.y, -c * 0.05 - limp + jolt.z)
-	turn(1, lean * 0.85, jolt.y * -0.5 + sin(stride * 0.37) * 0.2, tilt + c * 0.06)
+	var go := clampf(flow.length() / 1.5, 0.12, 1)
+	var phi := gait / TAU
+	var s := sin(gait)
+	var onto := cos(gait + 0.5) # the leg that carries it: 1 right, -1 left
+	var air := airy()
+	var seat := Vector3(onto * 0.05 * sway * go, 0.675 - 0.025 * go - (0.03 if runs else 0.0) + (0.02 if stiff else 0.0), 0)
+	var lean := Vector3(-(0.55 if runs else 0.1 + hunch) + flinch * 0.3, s * 0.26 * go + clampf(off, -0.8, 0.8) * 0.45, -onto * (0.16 if stiff else 0.08) * sway * go)
+	if lame >= 0: # sinks onto the bad leg and hops off it again
+		var bad := lame * 2 - 1.0
+		var dip := maxf(onto * bad, 0) * go
+		seat.y -= dip * 0.07
+		lean += Vector3(-0.12, 0, -bad * 0.2) * dip
 	for k in 2:
-		var side := 1.0 if k else -1.0
-		var up := 0.15 + side * s * 0.4
-		var bend := 0.5
-		var out := side * 0.12
-		if runs: # flailing
-			up = 0.5 + side * s * 1.15
-			bend = 1.3 - side * s * 0.4
-			out = side * 0.3
-		elif carry == 0 or carry == 1 + k: # reaching for you
-			up = 1.25 + lean * 0.6 + side * s * 0.13
-			bend = 0.3 + c * 0.1
-			out = side * -0.06
-		turn(3 + k * 2, up, 0, out, 0.25)
-		turn(8 + k * 2, bend, 0, 0, 0.25)
+		if give[k] > 0:
+			give[k] -= delta * 1.6
+			seat.y -= 0.2 * maxf(give[k], 0)
+			lean += Vector3(-0.3, 0, (1 - k * 2) * 0.35) * maxf(give[k], 0)
+	if reeling > 0:
+		var tip := basis.inverse() * push.normalized()
+		var reel := clampf(reeling * 2.2, 0, 1)
+		lean += Vector3(tip.z * 0.55, 0, -tip.x * 0.5) * reel
+		seat.y -= 0.06 * reel
+	var caught := 0.0
+	if trip > 0:
+		caught = sin(PI * clampf(1 - trip / TRIP, 0, 1))
+		lean.x -= 0.6 * caught
+		seat.y -= 0.07 * caught
+	if absf(sideways) > 0.05:
+		lean.y += sideways
+
+	var pelvis: Node3D = pieces[HIPS].node
+	if close:
+		var into := body.global_transform.affine_inverse()
+		var floor_y := (minf(spots[0].y, spots[1].y) - position.y) / size # standing on someone
+		if absf(floor_y) < 0.5:
+			seat.y += floor_y
+		var ankles: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+		for k in 2:
+			var side := k * 2 - 1.0
+			var bad := lame == k and not runs
+			ankles[k] = on_sole(k, into * tread(k, phi + air / 2 + k * 0.5, air, Vector3(side * (0.14 + 0.03 * sway), 0, 0), 0.12 if bad else 0.45 + 0.25 * caught, 0.012 if bad else 0.06 if stiff else 0.2 if runs else 0.12))
+			var away := Vector2(ankles[k].x - side * 0.125 - seat.x, ankles[k].z - seat.z)
+			seat.y = minf(seat.y, ankles[k].y + 0.05 + sqrt(maxf(0.402 - away.length_squared(), 0.03))) # no higher than a leg is long
+		seat.y = maxf(seat.y, 0.48)
+		trunk.step(lean, delta)
+		pelvis.position = pelvis.position.lerp(seat, 0.5)
+		bring(HIPS, Quaternion.from_euler(Vector3(trunk.at.x * 0.3, -s * 0.16 * go, trunk.at.z * 0.3 + cos(gait) * 0.06 * sway * go)), 0.5)
+		for k in 2:
+			reach(2 + k * 2, ankles[k], Vector3((k * 2 - 1) * (0.7 if stiff else 0.2), 0, -1), firm)
+		firm = minf(firm + 0.07, 1)
+	else:
+		trunk.at = lean
+		var lowest := 0.0
+		for k in 2: # the leg that swings forward lifts its knee
+			var side := k * 2 - 1.0
+			var drag := 0.35 if lame == k and not runs else 1.0
+			var most := (0.8 if runs else 0.48) * clampf(go, 0.12, 1) * drag
+			var hip := -side * s * most + (0.12 if runs else 0.05) + maxf(give[k], 0) * 0.5
+			var knee := maxf(-side * cos(gait), 0) * most * (0.5 if stiff else 1.6) + (0.05 if drag < 1 or stiff else 0.14) + maxf(give[k], 0)
+			turn(2 + k * 2, hip, 0, side * (0.14 if drag < 1 or stiff else 0.03), 0.6)
+			turn(7 + k * 2, -knee, 0, 0, 0.6)
+			lowest = maxf(lowest, cos(hip) * THIGH + cos(hip - knee) * SHIN)
+		firm = 0.3
+		pelvis.position = pelvis.position.lerp(Vector3(seat.x, lowest + 0.05, 0), 0.6)
+		bring(HIPS, Quaternion.from_euler(Vector3(lean.x * 0.3, -s * 0.16 * go, lean.z * 0.3)), 0.6)
+	var chest := Quaternion.from_euler(trunk.at + jolt * 0.7)
+	bring(0, pelvis.quaternion.inverse() * chest, 0.4)
+	look_about(chest, delta)
+	for k in 2:
+		arms_out(k, s, lean.x, caught, runs)
 	if strike < wind_up + STRIKE:
 		hit_out()
+
+# The head is with you before the legs are. A broken neck lets it roll about on its shoulder.
+func look_about(chest: Quaternion, delta: float) -> void:
+	tic -= delta
+	if jerky and tic < -1 and randf() < delta * 0.7:
+		tic = randf_range(0.12, 0.4)
+	var twitch := Vector3(sin(clock * 61), sin(clock * 47), sin(clock * 53)) * (0.45 if tic > 0 else 0.0)
+	if broken:
+		bring(1, Quaternion.from_euler(Vector3(0.3 - trunk.speed.x * 0.09, gaze * 0.35, tilt - trunk.speed.z * 0.12 - trunk.speed.y * 0.05) + twitch), 0.16)
+		return
+	var listens := pacing == 0 and zest < 0.5
+	var sight := Vector3(-0.12 if not listens else 0.1, gaze if not listens else sin(clock * 1.9) * 1.1, tilt + (0.35 * signf(tilt) if listens else 0.0)) + twitch
+	bring(1, chest.inverse() * Quaternion.from_euler(sight), 0.25 if not listens else 0.12)
+
+func arms_out(k: int, s: float, lean: float, caught: float, runs: bool) -> void:
+	var side := k * 2 - 1.0
+	var i := 3 + k * 2
+	var up := 0.1 - lean * 0.4 + side * s * 0.45
+	var bend := 0.4 + side * s * 0.15
+	var out := side * 0.14
+	if runs:
+		match carry:
+			3: # as if it still knew how to run
+				up = 0.35 + side * s * 1.2
+				bend = 1.7
+				out = side * 0.1
+			4: # trailing behind it
+				up = -0.75 + side * s * 0.12
+				bend = 0.15
+				out = side * 0.4
+			5: # both hands out for you
+				up = 1.75 + side * s * 0.25
+				bend = 0.35
+			_: # flailing
+				up = 0.5 + side * s * 1.15
+				bend = 1.3 - side * s * 0.4
+				out = side * 0.3
+	elif carry == 0 or carry == 1 + k: # reaching for you
+		up = 1.25 - lean * 0.6 + side * s * 0.13
+		bend = 0.3 + cos(gait) * 0.1
+		out = side * -0.06
+	elif carry == 4 and k == shift % 2: # clutches its belly; the other one hangs
+		up = 0.75 - lean * 0.5
+		bend = 1.75
+		out = side * -0.6
+	elif carry == 5: # claws spread
+		up = 0.6 - lean * 0.5 + side * s * 0.2
+		bend = 0.95 + side * s * 0.2
+		out = side * (0.7 + 0.1 * sin(clock * 3 + k))
+	if tic > 0:
+		up += sin(clock * 57 + k) * 0.5
+	if caught > 0 or reeling > 0: # grabs at the air
+		var much := maxf(caught, clampf(reeling * 2.2, 0, 1) * 0.8)
+		up = lerpf(up, 1.5 + sin(clock * 21 + k * 2) * 0.5, much)
+		out = lerpf(out, side * 0.95, much)
+		bend = lerpf(bend, 0.35, much)
+	if absf(sideways) > 0.05: # hands up between it and them
+		up = lerpf(up, 1.0, minf(absf(sideways) * 1.6, 1))
+		bend = lerpf(bend, 1.6, minf(absf(sideways) * 1.6, 1))
+	if close and touching > 0 and loosened <= 0 and (basis.inverse() * (wall_at - position)).x * side > 0.1: # feels its way along
+		reach(i, body.global_transform.affine_inverse() * (wall_at + Vector3.UP * (1.05 + 0.1 * sin(gait)) * size + flow.normalized() * 0.3 * size), Vector3(side, -0.6, 0.6), 0.25 * touching)
+		return
+	turn(i, up, 0, out, 0.25)
+	turn(i + LOWER, bend, 0, 0, 0.25)
 
 # Draws back, then throws its whole upper body into the blow.
 func hit_out() -> void:
@@ -458,6 +661,7 @@ func topple(delta: float) -> void:
 # Hauls itself along on its arms, chest up: a hand slams down ahead and stays put while the body drags past it,
 # then the other one. The hips and whatever is left of the legs scrape along behind.
 func crawl() -> void:
+	keep_step()
 	var rear := clampf(1 - absf(strike - wind_up) / 0.25, 0, 1) if strike < wind_up + STRIKE else 0.0 # up, to strike
 	var heave := absf(sin(stride))
 	var sway := cos(stride) # which side is pulling
@@ -482,7 +686,10 @@ func crawl() -> void:
 			ahead = lerpf(ahead, 0.7, rear)
 			lift = lerpf(lift, 0.75, rear)
 		var shoulder: Vector3 = in_body(pieces[i].home) * pieces[i].node.position
-		reach(i, Vector3(shoulder.x + side * 0.12, 0.03 + lift, shoulder.z - ahead), Vector3(side, 0.7, 0.5), 0.28)
+		var hand := Vector3(shoulder.x + side * 0.12, 0.03 + lift, shoulder.z - ahead)
+		if close and rear <= 0 and rising <= 0:
+			hand = body.global_transform.affine_inverse() * tread(2 + k, stride / TAU + 0.5 * k - PULL, 1 - PULL, Vector3(side * 0.42, 0, -0.42), 0.7, 0.3) + Vector3.UP * 0.03
+		reach(i, hand, Vector3(side, 0.7, 0.5), 0.28 if hand.y > 0.08 else 0.6)
 	for k in 2: # dead weight, trailing from side to side
 		var side := 1.0 if k else -1.0
 		turn(2 + k * 2, -0.25 + sway * side * 0.12, 0, side * 0.12 - sway * 0.2, 0.15)
@@ -587,7 +794,7 @@ func _physics_process(delta: float) -> void:
 		push = push.lerp(Vector3.ZERO, 1 - exp(-(7.0 if not slams else 3.5) * delta)) # so much weight goes on for longer
 		velocity = Vector3(push.x, velocity.y - 18 * delta, push.z)
 		move_and_slide()
-		stride -= push.length() * delta * 2.2 # stumbling backwards
+		stride += push.length() * delta * 2.2 # a few steps to stay up
 		flinch = clampf(reeling * 2.2, 0, 1)
 		if not crawling:
 			walk()
@@ -651,17 +858,17 @@ func _physics_process(delta: float) -> void:
 	dir.y = 0
 	var keen := maxf(dir.length(), 1) if business != null else 1.0
 	dir = dir.normalized()
-	# Keep enemies from stacking on top of each other.
-	for other in get_tree().get_nodes_in_group("enemies"):
-		var away: Vector3 = position - other.position
-		away.y = 0
-		if other != self and away.length() < 1.2 and (not slams or other.slams): # the rest get out of its way
-			dir += away.normalized() * (1.2 - away.length())
+	if (Engine.get_physics_frames() + shift) % 4 == 0:
+		jostle()
+	dir += crowding
+	be_moody(delta, dist)
 	var pace := speed * (1 + frenzy * 0.55) * (0.4 if slow > 0 else 1.0) * (0.55 * lurch() if crawling else 1.0)
 	if kind == "boss":
 		pace *= rush(delta, dist)
 	elif rage > 0:
 		pace *= BRUTE.fast
+	if not crawling and not boss and not slams:
+		pace *= zest * (1.0 if kind != "runner" else 1.1) * (1 + 0.3 * minf(sway, 1.2) * (cos(gait) ** 2 - 0.5)) * (1.0 if trip <= 0 else 1.5 if trip > TRIP * 0.45 else 0.4)
 	drive(dir * pace * keen, delta)
 	shamble(Vector2(velocity.x, velocity.z).length() * delta)
 	if casting >= 0 and not crawling:
@@ -688,23 +895,83 @@ func _physics_process(delta: float) -> void:
 	if strike < wind_up + STRIKE:
 		var landing := strike < wind_up + 0.06
 		strike += delta
-		if landing and strike >= wind_up + 0.06 and slams:
+		if landing and strike >= wind_up + 0.06:
 			slam(dist)
-		elif landing and strike >= wind_up + 0.06 and dist < MELEE_RANGE * size * 1.25 and absf(to.y) < 2:
-			arena.player.hurt(maxi(int(damage * strength()), 1), position)
 
 func find_way(target: Vector3) -> void:
 	route = arena.path(position, target)
 	sees = arena.ray(position + Vector3.UP * 1.5, target + Vector3.UP * 1.4, Arena.WORLD).is_empty()
 
 func face(way: Vector3, delta: float) -> void:
-	rotation.y = lerp_angle(rotation.y, atan2(-way.x, -way.z), 10 * delta)
+	var to: Vector3 = arena.player.position - position
+	gaze = clampf(angle_difference(rotation.y, atan2(-to.x, -to.z)), -1.2, 1.2) if sees else sin(clock * 0.8) * 0.5
+	off = angle_difference(rotation.y, atan2(-way.x, -way.z))
+	if crawling:
+		rotation.y += off * 10 * delta
+		return
+	var most := 3.6 if kind != "runner" else 6.0
+	turning = move_toward(turning, clampf(off * 7, -most, most), 32 * delta)
+	rotation.y += turning * delta
 
 func drive(want: Vector3, delta: float) -> void:
-	velocity.x = move_toward(velocity.x, want.x, 30 * delta)
-	velocity.z = move_toward(velocity.z, want.z, 30 * delta)
+	var grip := (30.0 if crawling else 13.0 if kind != "runner" else 22.0) * delta
+	velocity.x = move_toward(velocity.x, want.x, grip)
+	velocity.z = move_toward(velocity.z, want.z, grip)
 	velocity.y -= 18 * delta
 	move_and_slide()
+	trip = maxf(trip - delta, -3)
+	touching = move_toward(touching, 0, delta * 3)
+	if close and is_on_wall() and flow.length() > 0.5:
+		var out := get_wall_normal()
+		if absf(out.y) < 0.3:
+			wall_at = position - out * hull.shape.radius
+			touching = 1.0
+
+# Keeps them from stacking on top of each other. Close to you they feel it: they knock shoulders, and turn sideways to get past.
+func jostle() -> void:
+	crowding = Vector3.ZERO
+	bumped -= 4.0 / 60
+	var beside := 0.0
+	for other in get_tree().get_nodes_in_group("enemies"):
+		var away: Vector3 = position - other.position
+		if absf(away.x) > 1.2 or absf(away.z) > 1.2 or other == self or slams and not other.slams: # the rest get out of its way
+			continue
+		away.y = 0
+		var far := away.length()
+		if far > 1.2 or far < 0.001:
+			continue
+		away /= far
+		crowding += away * (1.2 - far)
+		if not close or crawling or other.crawling:
+			continue
+		var side := away.dot(basis.x) # which side of it the other is not on
+		if far < 1.0:
+			beside += side
+		if far < 0.8 and bumped <= 0 and flow.dot(away) < -0.4:
+			bumped = randf_range(0.7, 1.6)
+			trunk.speed += Vector3(randf_range(-1, 1), side * 3.5, -signf(side) * 4)
+			other.trunk.speed += Vector3(0, randf_range(-2, 2), signf(away.dot(other.basis.x)) * 4)
+			if randf() < 0.12:
+				stumble_on()
+	sideways = lerpf(sideways, clampf(beside * 1.2, -0.75, 0.75), 0.4)
+
+# They hurry, dawdle, and now and then stand still and listen.
+func be_moody(delta: float, dist: float) -> void:
+	if boss or slams or kind in ["summoner", "necromancer"]:
+		return
+	pacing_left -= delta
+	if pacing_left <= 0:
+		if pacing == 0: # that was you
+			pacing = 1.45
+			pacing_left = randf_range(0.8, 1.6)
+			trunk.speed += Vector3(-3, 0, 0)
+		elif dist > 6 and randf() < (0.2 if kind != "runner" else 0.07):
+			pacing = 0.0
+			pacing_left = randf_range(0.7, 1.6)
+		else:
+			pacing = [0.8, 1.0, 1.1, 1.3].pick_random() if kind != "runner" else [0.9, 1.0, 1.1, 1.25].pick_random()
+			pacing_left = randf_range(2, 6)
+	zest = move_toward(zest, maxf(pacing, 1.0) if dist < 5 else pacing, delta * 3)
 
 # How close it gets before it strikes.
 func reach_out() -> float:
@@ -717,8 +984,9 @@ func strength() -> float:
 func errand(_delta: float) -> Variant:
 	return null
 
+# It looks where it walks, and only its head is on you. One that keeps its distance walks sideways.
 func facing() -> Vector3:
-	return arena.player.position
+	return arena.cell_center(route[1].x, route[1].y) if route.size() > 2 and not keeps_back(position.distance_to(arena.player.position)) else arena.player.position
 
 # Whether it would rather stay away from you, and whether it hits.
 func keeps_back(dist: float) -> bool:
@@ -744,8 +1012,10 @@ func usual_eyes() -> void:
 func temper(_delta: float) -> bool:
 	return false
 
-func slam(_dist: float) -> void:
-	pass
+# Its blow lands.
+func slam(dist: float) -> void:
+	if dist < MELEE_RANGE * size * 1.25 and absf(arena.player.position.y - position.y) < 2:
+		arena.player.hurt(maxi(int(damage * strength()), 1), position)
 
 func armless(i: int) -> bool:
 	return is_lost(i) or is_lost(i + LOWER)
@@ -1085,11 +1355,11 @@ func burn(delta: float) -> void:
 	var up := smoothstep(0.03, 0.2, t)
 	var shaking := sin(k.since * 47 + groan) * 0.05 * up
 	var down := smoothstep(0.4, 0.9, t) if t < 1 else maxf(scorched / 1.3, 0)
-	turn(0, 0.3 * up - 0.75 * down * float(carry != 2) + shaking, shaking, 0)
-	turn(1, 0.35 if carry == 2 else -0.3, 0, tilt)
+	turn(0, 0.3 * up - 0.75 * down * float(carry % 4 != 2) + shaking, shaking, 0)
+	turn(1, 0.35 if carry % 4 == 2 else -0.3, 0, tilt)
 	for i in 2:
 		var side := i * 2 - 1.0
-		match carry:
+		match carry % 4:
 			0: # an arm before its eyes
 				turn(3 + i * 2, 2.0 if i == look % 2 else 0.6, 0, side * (-0.5 if i == look % 2 else 0.5) + shaking)
 				turn(8 + i * 2, 1.5 if i == look % 2 else 1.2, 0, 0)
@@ -1254,6 +1524,7 @@ func wound(i: int, at: Vector3, power: int) -> void:
 		return
 	var radius := clampf(0.14 + power * 0.0011, 0.15, 0.2 if i == 1 else 0.3) * (0.75 if is_limb(i) else 1.0) * (0.6 if boss else 0.8 if kind == "brute" else 1.0)
 	var chunks := Gore.carve(piece, at, radius)
+	knock(i, at, power)
 	jolt += Vector3(0.1, clampf(at.x * -2 if i == 0 else [-0.5, 0.5][int(i in [5, 10])] if i in [3, 5, 8, 10] else 0.0, -0.5, 0.5), randf_range(-0.15, 0.15)) * clampf(power / 50.0, 0.4, 1.4)
 	jolt = jolt.limit_length(0.9)
 	arena.spray(piece.mesh.global_transform * at, away(), clampf(0.25 + power * 0.008, 0.3, 1.5) if chunks else 0.3)
@@ -1264,6 +1535,28 @@ func wound(i: int, at: Vector3, power: int) -> void:
 		if i > 0 and randf() < 0.35: # bone
 			arena.play("crack", position, randf_range(1.0, 1.4))
 		settle.call_deferred(i)
+
+# The part that was hit goes with the shot, hangs in its joint for a moment, and takes the rest along.
+func knock(i: int, at: Vector3, power: int) -> void:
+	if parts or i >= ON.size():
+		return
+	var way := basis.inverse() * away()
+	var much := clampf(power / 45.0, 0.45, 1.6) / (size * size)
+	var axis := Vector3.UP.cross(way) if i in [0, 1, HIPS] else way.cross(Vector3.UP) # a head goes over backwards, an arm that hangs swings up
+	var home := in_body(pieces[i].home).basis.orthonormalized()
+	var node: Node3D = pieces[i].node
+	node.quaternion = (home.inverse() * Basis((axis + Vector3(0, randf_range(-0.4, 0.4), 0)).normalized(), much * (1.05 if i == 1 else 0.7 if i in [0, HIPS] else 1.9)) * home).get_rotation_quaternion() * node.quaternion
+	loose[i] = minf(0.6 + much * 0.3, 1)
+	loosened = 0.5
+	trunk.speed += axis * much * (7.0 if i in [0, 1] else 2.5)
+	if i in [3, 8]: # an arm pulls its shoulder round
+		trunk.speed.y -= way.z * much * 6
+	elif i in [5, 10]:
+		trunk.speed.y += way.z * much * 6
+	elif i == 0:
+		trunk.speed.y += clampf(at.x * 4, -1, 1) * way.z * much * 6
+	elif i in [2, 4, 7, 9] and not crawling:
+		give[int(i in [4, 9])] = minf(0.5 + much * 0.5, 1.2)
 
 # The dead aren't done: shots go on tearing them up and throwing them about. force is the speed it gives what it hits.
 func maul(hit: Dictionary, s: Dictionary, dir: Vector3, force: float) -> void:
@@ -1419,7 +1712,7 @@ func part_ways(off: Vector3, normal: Vector3, way: Vector3, fast: float) -> void
 		b.linear_velocity += toss * (0.9 if plane.is_point_over(b.position) else 0.25)
 
 # It walks into one that hangs there.
-func trip(way: Vector3, hurts: int) -> void:
+func trip_on(way: Vector3, hurts: int) -> void:
 	if health <= 0 or parts or rising > 0:
 		return
 	hurt(hurts)

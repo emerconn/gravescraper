@@ -418,7 +418,7 @@ func trap(delta: float) -> void:
 			arena.spray(hit[0], -pace.normalized(), 0.7)
 			sparks(hit[0], Vector3.UP, 10)
 			drag(hit[3], pace.normalized() * 0.16)
-			arena.later.append([e.get_instance_id(), "trip", [pace.normalized(), stats.damage / 5]])
+			arena.later.append([e.get_instance_id(), "trip_on", [pace.normalized(), stats.damage / 5]])
 			if left <= 0:
 				snap(hit[3])
 		if broken >= 0:

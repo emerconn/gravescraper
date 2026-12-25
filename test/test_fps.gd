@@ -496,6 +496,7 @@ func brute(a, p) -> void:
 	await frames(110)
 	check(at_head.call().get("piece") == 1, "but not for long")
 	await charges(a, p)
+	await gaits(a, p)
 	clear(a)
 	var was_wave: int = a.wave
 	for n: int in [3, 6, 12]:
@@ -524,6 +525,76 @@ func brute(a, p) -> void:
 	a.to_spawn = 0
 	a.timer = INF
 	stand_at(a, p, Vector3(18, 0, 3))
+
+# How everyone else walks.
+func gaits(a, p) -> void:
+	for what: Array in [["walker", 1.9], ["runner", 4.2], ["boss", 1.7]]:
+		stand_at(a, p, Vector3(18, 0, 3))
+		p.god = true
+		var e = dummy(a, Vector3(18, 0, 12), what[0])
+		e.speed = what[1]
+		e.attack = INF
+		e.charge = INF
+		e.trip = -3.0
+		e.lame = -1
+		e.pacing_left = INF
+		e.rotation.y = 0
+		await frames(40)
+		var feet: Array = await footing(e, 70 if what[0] == "runner" else 120)
+		check(feet[0] < 0.05 and feet[1] < (0.25 if what[0] == "runner" else 0.13), "the feet of a %s stay where it puts them (usually within %.0f mm, 95%% within %.0f)" % [what[0], feet[0] * 1000, feet[1] * 1000])
+	stand_at(a, p, Vector3(18, 0, 3))
+	p.god = true
+	var e = dummy(a, Vector3(18, 0, 10))
+	e.broken = false
+	e.jerky = false
+	e.tilt = 0.0
+	e.rotation.y = 0
+	await frames(30)
+	p.position = Vector3(23, 0, 10)
+	await frames(7)
+	var head: Vector3 = -e.pieces[1].node.global_basis.z
+	check(absf(angle_difference(atan2(-head.x, -head.z), e.rotation.y)) > 0.25, "its head turns to you before the rest does")
+	await frames(60)
+	p.position = Vector3(18, 0, 3)
+	await frames(60)
+	var straight: Quaternion = e.pieces[10].node.quaternion
+	var other: Quaternion = e.pieces[8].node.quaternion
+	e.wound(10, Vector3.ZERO, 40)
+	check(straight.angle_to(e.pieces[10].node.quaternion) > 0.6 and other.angle_to(e.pieces[8].node.quaternion) < 0.1, "a shot moves the part it hits, not the other arm")
+	e.wound(2, Vector3.ZERO, 30)
+	var hips: float = e.pieces[e.HIPS].node.position.y
+	await frames(8)
+	check(e.crawling or e.pieces[e.HIPS].node.position.y < hips - 0.06, "a leg that's hit gives way")
+	# Over someone who's lying there
+	stand_at(a, p, Vector3(17, 0, 3)) # the middle of a cell, so it comes straight
+	p.god = true
+	var lying = dummy(a, Vector3(17, 0, 9))
+	lying.limp()
+	lying.hurt(100000) # just enough, or it would come apart
+	await frames(130)
+	e = dummy(a, Vector3(17, 0, lying.parts[0].position.z + 2.5))
+	e.rotation.y = 0
+	e.speed = 1.9
+	e.pacing_left = INF
+	await frames(5)
+	var high: float = e.step_on(lying.parts[0].position * Vector3(1, 0, 1)) # not where its feet end up: it may stride right over
+	var from: float = e.position.z
+	await frames(170)
+	check(high > 0.1 and e.step_on(Vector3(21, 0, 9)) == 0 and from - e.position.z > 2.5, "it steps on a body in its way, and gets over it (%.2f m high)" % high)
+	stand_at(a, p, Vector3(18, 0, 3))
+	p.god = true
+	e = dummy(a, Vector3(18, 0, 22))
+	e.speed = 1.9
+	e.pacing = 0.0
+	e.pacing_left = 1.0
+	await frames(50)
+	var stood: Vector3 = e.position
+	await frames(5)
+	check(stood.distance_to(e.position) < 0.05, "now and then one stops to listen")
+	await frames(80)
+	check(stood.distance_to(e.position) > 0.5, "but not for long")
+	p.god = false
+	clear(a)
 
 # What stops a charge, on a floor with walls. Leaves an empty first floor.
 func charges(a, p) -> void:
@@ -776,7 +847,7 @@ func arrows(a, p) -> void:
 		await frames(30)
 		did.append(100000 - target.health)
 		target.free()
-	check(did[0] > 0 and did[1] > did[0] * 2, "the longer you draw, the harder it hits %s" % [did])
+	check(did[0] > 0 and did[1] > did[0] * 1.5, "the longer you draw, the harder it hits %s" % [did]) # a weak one drops to the legs, which take half, or goes between them
 	Input.action_press("shoot")
 	await frames(3)
 	Input.action_release("shoot")
@@ -2448,8 +2519,10 @@ func guns() -> void:
 	await frames(20)
 	var head: Dictionary = target.pieces[1]
 	aim(p, head.mesh.global_position)
+	var stood: Transform3D = head.mesh.global_transform
 	await click()
 	await frames(3)
+	head.mesh.global_transform = stood # the shot threw it back
 	check(head.has("cells") and head.left < 0.97 and head.left > 0.5 and target.pieces[0].has("cells") == false, "a headshot takes a chunk out of the head only (%.2f left)" % head.get("left", 1))
 	var gap = a.Gore.meet(head, p.camera.global_position, -p.camera.global_basis.z)
 	check(gap == null or gap.z > -0.15, "the hole is where the shot hit")
@@ -3024,7 +3097,7 @@ func guns() -> void:
 	p.guns.assign([a.Guns.make("smg")]) # a revolver might kill it first
 	p.equip(0)
 	var chilly = dummy(a, Vector3(18, 0, 7))
-	for i in 8:
+	for i in 14: # it moves when it's hit, so some miss
 		at_head.call(chilly)
 		aim(p, chilly.pieces[0].mesh.global_position)
 		if chilly.frozen <= 0:
