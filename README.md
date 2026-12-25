@@ -5,11 +5,11 @@ A zombie shooter in the browser. Fight your way up an endless tower with no ceil
 **Play: https://emerconn.com/gravescraper/** (desktop, needs a mouse and keyboard)
 
 - Every run is a new tower, generated from a seed. The death screen shows it; add `?seed=123456` to the address to replay or share one.
-- WASD to move, mouse to aim, left click to shoot, right click to aim down sights, Shift to sprint, C to dodge, V to hit with your gun, Space to jump, R to reload, Q and E to lean, 1 and 2 for your guns, 3 and 4 for drones, hold the left button to draw a bow, F to buy (and to rip off what sits on your face), Esc to pause.
+- WASD to move, mouse to aim, left click to shoot, right click to aim down sights, Shift to sprint, C to dodge, V to hit with your gun, Space to jump, R to reload, Q and E to lean, 1 and 2 for your guns, 3 and 4 for drones, G for some attachments, hold the left button to draw a bow, F to buy (and to rip off what sits on your face), Esc to pause.
 - Up to four play together: press Esc, then PLAY WITH FRIENDS, and send the link it copies. Everybody has their own money, guns and upgrades. Whoever goes down can be helped up by standing next to them.
 - To try things out, press \` for a console (type `help`, Tab completes), or put commands in the address: `?cmd=god;give grav 2`.
 - You start with a pistol. Clear a floor and three coffins rise by the stairs, each with an upgrade: take one for free and build a way to kill. Throw them off the roof, cut them up, chain headshots or freeze them solid.
-- Kills earn money for guns, ammo, healing, other coffins and two rounds of Pack-a-Punch. The mystery box, with its wonder weapons, is somewhere on each floor.
+- Kills earn money for guns, ammo, healing, other coffins and two rounds of Pack-a-Punch. The gunsmith by the stairs has two or three attachments for every weapon, from a coffin bell to a scythe on a chain. The mystery box, with its wonder weapons, is somewhere on each floor.
 - Every fifth floor has a boss. Zombies get tougher as you climb, but some guns can throw them off the roof.
 - Shots take off chunks, limbs and heads. Zombies that lose a leg crawl.
 - Headshots do extra damage and pay more. Red crosses heal you.

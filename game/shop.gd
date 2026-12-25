@@ -236,7 +236,7 @@ func hang(r: Dictionary) -> void:
 	r.gun.position = Vector3(r.at.x, r.at.y, r.out)
 	add_child(r.gun)
 	var name_tag := label(one.name, Color("e8e0c8"), Vector3(r.at.x, r.at.y - 0.27, 0.28), true)
-	name_tag.pixel_size = 0.0025
+	name_tag.pixel_size = 0.0025 if r.room > 0.8 else 0.0018
 	var price_tag := label("$%d" % one.price, Color("ffc860"), Vector3(r.at.x, r.at.y - 0.37, 0.28), true)
 	price_tag.pixel_size = 0.0025
 	r.lamp = Arena.mesh_box(Vector3(r.room * 0.86, 0.025, 0.03), Arena.glow(Color(COLORS.fit)), Vector3(r.at.x, r.at.y - 0.43, 0.27))

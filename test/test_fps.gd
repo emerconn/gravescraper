@@ -4754,6 +4754,22 @@ func fire_and_ropes(a, p) -> void:
 	check(p.is_on_floor() and p.smith.haul == Vector3.ZERO, "where you're on your feet again")
 	await with(a, p, "winch")
 	aim(p, Vector3(18, 2, 19))
+	Input.action_press("shoot")
+	await frames(24)
+	var pulled: bool = p.smith.haul != Vector3.ZERO
+	p.fall.knock_down(Vector3.RIGHT)
+	await frames(20)
+	var down_at: float = p.position.z
+	await frames(40)
+	check(pulled and absf(p.position.z - down_at) < 2.5, "it lets go when you're knocked down (%.1f m)" % (p.position.z - down_at))
+	Input.action_release("shoot")
+	p.fall.helped_up()
+	for k in 60 * 12: # until you're on your feet
+		await physics_frame
+		if p.fall.how == "":
+			break
+	await with(a, p, "winch")
+	aim(p, Vector3(18, 2, 19))
 	await click()
 	await frames(30)
 	check(p.smith.rope == null and p.position.z < 4, "a click only shoots")

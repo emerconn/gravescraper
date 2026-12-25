@@ -289,7 +289,7 @@ func _physics_process(delta: float) -> void:
 	if fall.helpless():
 		flat = fall.push()
 	velocity = Vector3(flat.x, velocity.y - GRAVITY * delta, flat.z)
-	if smith.haul: # on the end of a rope
+	if smith.haul and not fall.helpless() and not arena.over: # on the end of a rope
 		velocity = smith.haul
 	if arena.coop:
 		velocity = arena.coop.elbow(velocity)
