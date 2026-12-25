@@ -68,11 +68,12 @@ void fragment() {
 		color.a = max(color.a, on * (0.86 + 0.14 * full));
 	}
 	if (fog > 0.004) { // hangs before your mouth
-		vec2 q = vec2((UV.x - 0.5) * aspect, UV.y - 1.12);
+		vec2 q = vec2((UV.x - 0.5) * aspect, UV.y - 1.05);
 		float cloud = noise(q * 5.0 + vec2(0.0, puffed * 1.5)) * 0.6 + noise(q * 13.0 - vec2(puffed, 0.0)) * 0.4;
-		float puff = smoothstep(0.34 + puffed * 0.34, 0.0, length(q * vec2(0.62, 1.0)) - cloud * 0.16) * fog * (0.45 + cloud * 0.75);
-		color = mix(color, vec4(0.78, 0.86, 0.88, 1.0), puff * 0.5 * (1.0 - color.a));
-		color.a = max(color.a, puff * 0.5);
+		float far = length(q * vec2(0.6, 1.0)) + cloud * 0.18, wide = 0.42 + puffed * 0.22;
+		float puff = (1.0 - smoothstep(0.05, wide, far)) * fog * (0.45 + cloud * 0.9) * 0.85;
+		color.rgb = mix(color.rgb, vec3(0.8, 0.87, 0.9), clamp(puff / max(puff + color.a, 0.001), 0.0, 1.0));
+		color.a = max(color.a, puff);
 	}
 	COLOR = color;
 }

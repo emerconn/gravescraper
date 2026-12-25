@@ -238,3 +238,51 @@ static func pack(glyf: PackedByteArray, loca: PackedInt32Array, widths: PackedIn
 	var f := FontFile.new()
 	f.data = file
 	return f
+
+# The same as things with a front and sides, one mesh for all of them, 1 high. "front" in its meta is the paint on the front,
+# which is its own: change it as you like.
+static func solid(what: String, rough: float, thick: float, wide: float, deep: float, apart := 0.1) -> MeshInstance3D:
+	var front := [PackedVector3Array(), PackedVector3Array()] # points and normals
+	var sides := [PackedVector3Array(), PackedVector3Array()]
+	var add := func(to: Array, a: Vector3, b: Vector3, c: Vector3, out: Vector3) -> void:
+		to[0].append_array([a, c, b] if (b - a).cross(c - a).dot(out) > 0 else [a, b, c]) # clockwise is towards you
+		to[1].append_array([out, out, out])
+	var x := 0.0
+	for c in what:
+		if c == " ":
+			x += 0.34 * wide + apart
+			continue
+		for cut in cuts(c, rough, thick, wide):
+			var at := func(i: int, z: float) -> Vector3: return Vector3(cut[i % cut.size()].x + x, cut[i % cut.size()].y, z)
+			var filled := Geometry2D.triangulate_polygon(cut)
+			for i in range(0, filled.size(), 3):
+				add.call(front, at.call(filled[i], deep), at.call(filled[i + 1], deep), at.call(filled[i + 2], deep), Vector3.BACK)
+			var area := 0.0
+			for i in cut.size():
+				area += cut[i].cross(cut[(i + 1) % cut.size()])
+			for i in cut.size():
+				var out: Vector3 = (at.call(i + 1, 0) - at.call(i, 0)).cross(Vector3.BACK).normalized() * signf(area)
+				add.call(sides, at.call(i, deep), at.call(i, 0), at.call(i + 1, deep), out)
+				add.call(sides, at.call(i + 1, deep), at.call(i, 0), at.call(i + 1, 0), out)
+		x += SHAPES[c.to_upper()][0] * wide + thick * 0.35 + apart
+	var mesh := ArrayMesh.new()
+	for face: Array in [front, sides]:
+		var all := []
+		all.resize(Mesh.ARRAY_MAX)
+		all[Mesh.ARRAY_VERTEX] = face[0]
+		all[Mesh.ARRAY_NORMAL] = face[1]
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, all)
+	var m := MeshInstance3D.new()
+	m.mesh = mesh
+	var paint := StandardMaterial3D.new() # with the same features as Arena.plain(), so it's no new shader
+	for one: Array in [["front", Color.WHITE], ["side", Color("2a100c")]]:
+		var p: StandardMaterial3D = paint.duplicate()
+		p.vertex_color_use_as_albedo = true
+		p.vertex_color_is_srgb = true
+		p.emission_enabled = true
+		p.emission = Color.BLACK
+		p.albedo_color = one[1]
+		p.cull_mode = BaseMaterial3D.CULL_BACK
+		m.set_surface_override_material(0 if one[0] == "front" else 1, p)
+		m.set_meta(one[0], p)
+	return m

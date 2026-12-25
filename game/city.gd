@@ -6,6 +6,7 @@ const Kaboom := preload("res://game/kaboom.gd")
 const STREET := -120.0 # how far down it is from the first floor
 const BLOCK := 54.0 # from one street to the next
 const ROOM := 22.0 # how much further away everything is, so our tower can be wide
+const GRAVE := 98.0 # how far from the tower yours is: a cemetery takes up the block in front of it (grave.gd)
 const RAIN := 3000 # drops around you
 const MOON_BACK := 19.0 # seconds from a KABOOM until the moon shines again
 # clouds: how much of the sky. fog: how thick. rain, snow, storm and wind: 0-1. The colours are the haze and the light from the sky.
@@ -312,7 +313,7 @@ func skyline(rng: RandomNumberGenerator) -> void:
 	for x in range(-9, 10):
 		for z in range(-9, 10):
 			var far := maxi(absi(x), absi(z))
-			if far == 0 or far > 5 and rng.randf() < 0.3:
+			if far == 0 or x == 0 and z == -1 or far > 5 and rng.randf() < 0.3:
 				continue
 			fill_block(middle + Vector3(x, 0, z) * BLOCK + Vector3(signi(x), 0, signi(z)) * ROOM, far, rng)
 
@@ -361,6 +362,9 @@ func fill_block(at: Vector3, far: int, rng: RandomNumberGenerator) -> void:
 			tall *= 1.25
 		if giant and rng.randf() < 0.16:
 			tall *= 1.45 # one you can't stop looking at
+		var from_grave := at + spot - middle + Vector3(0, 0, GRAVE)
+		if absf(angle_difference(atan2(from_grave.x, from_grave.z), atan2(arena.moon_way.x, arena.moon_way.z))) < 0.3: # from there you can see the moon
+			tall = minf(tall, from_grave.length() * 0.6)
 		var wide := rng.randf_range(24, 33) if giant else rng.randf_range(13, 18.5)
 		building(at + spot, wide, wide * rng.randf_range(0.75, 1.0), tall, rng)
 
@@ -421,7 +425,7 @@ func building(at: Vector3, wide: float, deep: float, tall: float, rng: RandomNum
 func raise_to(y: float, plan: Array) -> void:
 	var top: float = y - arena.SLAB_H - 0.02
 	shaft.multimesh = boxes(plan.map(func(r: Rect2) -> Array:
-		return [Vector3(r.size.x, top - STREET, r.size.y), Vector3(r.get_center().x, (top + STREET) / 2, r.get_center().y), 0.0, Color(0.37, 0.05, 0.1, 9999)]), BoxMesh.new())
+		return [Vector3(r.size.x, top - STREET, r.size.y), Vector3(r.get_center().x, (top + STREET) / 2, r.get_center().y), 0.0, Color(0.37, 0.05, 0.24, 9999)]), BoxMesh.new())
 
 func turn_to(name: String) -> void:
 	want = WEATHER[name]

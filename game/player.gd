@@ -1798,7 +1798,9 @@ func hurt(damage: int, from: Vector3, bite := false) -> void:
 		arena.play("die")
 		return
 	arena.game_over()
-	create_tween().tween_property(camera, "position:y", 0.3 - EYES, 0.5)
+	var drops := create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN) # onto your side
+	drops.tween_property(camera, "position:y", 0.3 - EYES, 0.5)
+	drops.tween_property(camera, "rotation:z", 1.1 * (1.0 if side.x > 0 else -1.0), 0.5)
 
 # A friend helped you, or the fight is over.
 func get_up(with: int) -> void:

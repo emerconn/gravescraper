@@ -72,11 +72,14 @@ async function run() {
 	await until('game loads', () => js("location.port && document.readyState === 'complete' && !document.getElementById('status')"));
 	await js('new Promise(r => { let n = 30; const f = () => n-- ? requestAnimationFrame(f) : r(); f(); })');
 
-	// Drag the sensitivity slider all the way left.
-	await mouse('mouseMoved', 340, 608);
-	await mouse('mousePressed', 340, 608, true);
-	for (let x = 305; x >= 165; x -= 35) await mouse('mouseMoved', x, 608, true);
-	await mouse('mouseReleased', 165, 608, false);
+	// Pull the eye on the left wall of your grave all the way back. The view follows the mouse, so try it a little higher and lower.
+	for (let y = 360; y <= 420; y += 20) {
+		await mouse('mouseMoved', 240, y);
+		await sleep(700);
+		await mouse('mousePressed', 240, y, true);
+		for (let x = 200; x >= 40; x -= 40) await mouse('mouseMoved', x, y, true);
+		await mouse('mouseReleased', 40, y, false);
+	}
 	// Godot keeps user:// in IndexedDB, where it survives a page reload.
 	await until('sensitivity is saved in the browser', () => js(`new Promise(done => {
 		const open = indexedDB.open('/userfs');

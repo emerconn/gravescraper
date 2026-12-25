@@ -5,6 +5,7 @@
 //   await measure("what", 4.0)         prints the frame rate and more over 4 seconds. "late": how many frames took over 8.3 ms, too
 //                                      long for a 120 Hz screen. "step": how long the ones with a physics step take, half of them at 120
 // SIZE=1728x1080x2 node test/film.mjs scene.gd is a MacBook's screen. Always measure like that.
+//   await mouse(0.5, 0.8)              moves the mouse to the middle and most of the way down, for menus. mouse(0.5, 0.8, true) clicks there
 //   var e = put("walker", 0.0, 4.0)    a zombie standing 0 m to the right and 4 m ahead of the player
 import {spawn, spawnSync} from 'node:child_process';
 import {cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
@@ -30,6 +31,10 @@ func shot(what: String) -> void:
 	await get_tree().create_timer(0.35).timeout
 	set_process(true)
 	get_tree().paused = false
+
+func mouse(x: float, y: float, down := false) -> void:
+	print("MOUSE %f %f %d" % [x, y, int(down)])
+	await get_tree().create_timer(0.3).timeout
 
 func measure(what: String, secs: float) -> void:
 	var t := 0.0
@@ -104,7 +109,11 @@ async function run() {
 			if (d.method !== 'Runtime.consoleAPICalled') return;
 			const text = d.params.args.map(a => a.value).join(' ').trim();
 			if (text === 'FILM done') setTimeout(done, 500);
-			else if (/^FILM|ERROR/.test(text)) console.log(text.replace(/^FILM /, ''));
+			else if (text.startsWith('MOUSE ')) {
+				const [x, y, down] = text.slice(6).split(' ').map(Number);
+				for (const type of down ? ['mouseMoved', 'mousePressed', 'mouseReleased'] : ['mouseMoved'])
+					ws.send(JSON.stringify({id: ++id, method: 'Input.dispatchMouseEvent', params: {type, x: x * wide, y: y * high, button: type === 'mouseMoved' ? 'none' : 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1}}));
+			} else if (/^FILM|ERROR/.test(text)) console.log(text.replace(/^FILM /, ''));
 			else if (text.startsWith('SHOT ')) {
 				waiting[++id] = r => shots.push([text.slice(5), r.data]);
 				ws.send(JSON.stringify({id, method: 'Page.captureScreenshot'}));

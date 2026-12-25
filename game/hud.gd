@@ -13,6 +13,7 @@ const Letters := preload("res://game/letters.gd")
 const Eyes := preload("res://game/eyes.gd")
 const Chest := preload("res://game/chest.gd")
 const Tag := preload("res://game/tag.gd")
+const Grave := preload("res://game/grave.gd")
 const BESIDE := 240.0 # how wide the text beside the menu may be; the tests check that everything fits
 const SETTINGS := "user://settings.cfg"
 const BONE := Color("e9e0c9")
@@ -20,16 +21,9 @@ const DIM_BONE := Color("9c947f")
 const BLOOD := Color("b3130f")
 const AMBER := Color("ffb347")
 const INK := Color(0.035, 0.04, 0.04, 0.82)
-const STONE := Color("4b5350")
 const REPAINT := 1.0 / 32
 const SIZES := [14, 17, 20, 24, 30, 38, 48, 64, 84] # text only comes in these, so warm_up can prepare them
-const TITLE := "GRAVESCRAPER"
 const KEYS := [["WASD", "move"], ["SHIFT", "sprint"], ["CLICK", "shoot"], ["RIGHT", "aim"], ["R", "reload"], ["SPACE", "jump"], ["C", "dodge"], ["V", "hit"], ["Q E", "lean"], ["1 2", "guns"], ["3 4", "pockets"], ["F", "buy"]]
-const CRACKS := [ # on the gravestone, from -1 to 1 across and 0 to 1 down; one more for each quarter of health lost
-	[[Vector2(0.9, 0.3), Vector2(0.55, 0.38), Vector2(0.62, 0.52), Vector2(0.3, 0.6)]],
-	[[Vector2(-0.35, 0.02), Vector2(-0.2, 0.2), Vector2(-0.45, 0.33), Vector2(-0.25, 0.5), Vector2(-0.5, 0.68)], [Vector2(-0.45, 0.33), Vector2(-0.95, 0.42)]],
-	[[Vector2(0.3, 0.6), Vector2(0.05, 0.72), Vector2(0.15, 0.98)], [Vector2(0.55, 0.38), Vector2(0.25, 0.22), Vector2(0.35, 0.0)], [Vector2(-0.5, 0.68), Vector2(-0.1, 0.8), Vector2(-0.3, 1)]],
-]
 const PAPER := Color("d6c79c")
 const WRITING := Color("2b1c12") # on paper
 const LOOK_DOWN := 30 # most of those that are left that you see
@@ -46,6 +40,7 @@ var step_was := 0
 var eyes := Eyes.new()
 var chest := Chest.new()
 var tag: Tag
+var grave: Grave # the menu
 var bare := false # inside something with gauges of its own: no health, no ammo, no crosshair
 var pulse := 0.0: # 1 at every heartbeat
 	set(to):
@@ -60,6 +55,7 @@ var health_was := 100
 var hurt_for := 9.0 # seconds since that changed
 var watchers: Array[Dictionary] = [] # those that are left
 var killed_for := 9.0 # seconds since there was one less
+var breathed := 0.0
 var ago := 0.0 # seconds since the sheet was last painted
 var goal_text := "" # what this floor wants from you, if it isn't only killing everybody
 var goal_share := 0.0
@@ -86,7 +82,7 @@ var show_fps := Button.new()
 var invite := Button.new() # brings a friend into your tower
 var invited := 0.0 # seconds since you copied the link
 var console := Console.new()
-var options := VBoxContainer.new()
+var keep_best: Callable # saves it
 var sensitivity := HSlider.new() # multiplies the player's base sensitivity
 var movement := HSlider.new() # how much of your body's movement the view follows, 0-1
 var volume := HSlider.new() # of everything, 0-1
@@ -133,12 +129,24 @@ func _ready() -> void:
 	fps.add_theme_color_override("font_outline_color", INK)
 	fps.modulate = DIM_BONE
 	fps.offset_top = 3
-	build_options()
+	remember()
 	tag = Tag.new(arena, self)
 	arena.player.camera.add_child(tag)
 	tag.fit(get_viewport().get_oversampling())
 	add_child(console)
 	console.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE, Control.PRESET_MODE_MINSIZE, 24)
+	if arena.need_mouse:
+		lie_down()
+		if arena.playing: # you've started again
+			grave.climb()
+		else:
+			grave.open("menu")
+
+# The place you see before you start, when you pause and when you're dead.
+func lie_down() -> void:
+	if not grave:
+		grave = Grave.new(arena, self)
+		add_child(grave)
 
 func fit_sheet() -> void:
 	sheet.size = get_window().size.max(Vector2i.ONE * 2) # as sharp as the screen
@@ -148,82 +156,40 @@ func fit_sheet() -> void:
 	if tag:
 		tag.fit(get_viewport().get_oversampling())
 
-func build_options() -> void:
-	var titles: Array[Label] = [Label.new(), Label.new(), Label.new()]
-	for c: Control in titles + [show_fps, invite]:
-		c.add_theme_font_override("font", plain)
-		c.add_theme_font_size_override("font_size", 17)
-		c.add_theme_color_override("font_color", BONE)
-	for look: Array in [["slider", Color("2b2f2d")], ["grabber_area", BLOOD], ["grabber_area_highlight", Color("d8241c")]]:
-		var bar := StyleBoxFlat.new()
-		bar.bg_color = look[1]
-		bar.content_margin_top = 5
-		bar.content_margin_bottom = 5
-		for slider: HSlider in [sensitivity, movement, volume]:
-			slider.add_theme_stylebox_override(look[0], bar)
-	for state: String in ["normal", "hover", "pressed", "hover_pressed"]:
-		var box := StyleBoxFlat.new()
-		box.bg_color = Color("2b2f2d") if state == "normal" else Color("3c423f")
-		box.border_color = BLOOD
-		box.border_width_bottom = 2
-		box.set_content_margin_all(4)
-		box.content_margin_left = 14
-		box.content_margin_right = 14
-		for b: Button in [show_fps, invite]:
-			b.add_theme_stylebox_override(state, box)
-			b.add_theme_color_override("font_%s_color" % state, BONE)
+# The settings, as you left them. What you see of these is in the grave.
+func remember() -> void:
 	var config := ConfigFile.new()
 	config.load(SETTINGS) # missing on the first run, which leaves the default
-	var sliders := HBoxContainer.new()
-	sliders.add_theme_constant_override("separation", 36)
-	for of: Array in [[sensitivity, "mouse", "sensitivity", 0.1, 3.0, func(v: float) -> String: return "MOUSE SENSITIVITY  %.1f" % v],
-		[movement, "view", "movement", 0.0, 1.0, func(v: float) -> String: return "VIEW MOVEMENT  %d%%" % roundi(v * 100)],
-		[volume, "sound", "volume", 0.0, 1.0, func(v: float) -> String: return "VOLUME  %d%%" % roundi(v * 100)]]:
+	for of: Array in [[sensitivity, "mouse", "sensitivity", 0.1, 3.0], [movement, "view", "movement", 0.0, 1.0], [volume, "sound", "volume", 0.0, 1.0]]:
 		var slider: HSlider = of[0]
-		var title: Label = titles.pop_front()
-		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		slider.min_value = of[3]
 		slider.max_value = of[4]
 		slider.step = 0.1 if slider != volume else 0.05
-		slider.custom_minimum_size = Vector2(236, 32)
 		slider.value = config.get_value(of[1], of[2], 1.0)
-		title.text = of[5].call(slider.value)
 		slider.value_changed.connect(func(v: float) -> void:
-			title.text = of[5].call(v)
 			config.set_value(of[1], of[2], v)
 			config.save(SETTINGS))
-		var column := VBoxContainer.new()
-		column.add_child(title)
-		column.add_child(slider)
-		sliders.add_child(column)
 	var loud := func(v: float) -> void: AudioServer.set_bus_volume_db(0, linear_to_db(maxf(v * v, 0.00001))) # squared, because that's how ears work
 	loud.call(volume.value)
 	volume.value_changed.connect(loud)
-	options.mouse_filter = Control.MOUSE_FILTER_STOP # a near miss shouldn't start the game
 	show_fps.toggle_mode = true
-	show_fps.focus_mode = Control.FOCUS_NONE # or Space would flip it while playing
 	fps.visible = config.get_value("video", "fps", false)
 	show_fps.button_pressed = fps.visible
-	show_fps.text = "FPS COUNTER: " + ("ON" if fps.visible else "OFF")
 	show_fps.toggled.connect(func(on: bool) -> void:
 		fps.visible = on
-		show_fps.text = "FPS COUNTER: " + ("ON" if on else "OFF")
 		config.set_value("video", "fps", on)
 		config.save(SETTINGS))
-	invite.focus_mode = Control.FOCUS_NONE
-	invite.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS # browsers only let you copy something in the middle of a click
-	invite.pressed.connect(func() -> void:
+	invite.pressed.connect(func() -> void: # while the mouse goes down: browsers only let you copy something in the middle of a click
 		arena.invite()
 		invited = 6.0)
-	var buttons := HBoxContainer.new()
-	buttons.add_theme_constant_override("separation", 20)
-	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
-	buttons.add_child(invite)
-	buttons.add_child(show_fps)
-	options.add_child(buttons)
-	options.add_child(sliders)
-	add_child(options)
-	options.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 24)
+	for c: Control in [sensitivity, movement, volume, show_fps, invite]:
+		c.hide()
+		add_child(c)
+	arena.best = maxi(arena.best, config.get_value("score", "best", 0))
+	keep_best = func() -> void:
+		if arena.best > config.get_value("score", "best", 0):
+			config.set_value("score", "best", arena.best)
+			config.save(SETTINGS)
 
 # The FPS counter changes twice a second. The slowest frame shows hitches that the average hides.
 func _process(delta: float) -> void:
@@ -313,15 +279,22 @@ func refresh(from: Node3D, is_paused: bool) -> void:
 	if beaten > lerpf(1.25, 0.5, dread) and dread > 0.12 and not get_tree().paused:
 		pulse = 1
 	eyes.wash = arena.city.now.rain
-	eyes.show_state(bad if not bare else 0.0, clampf(dread * 0.6 - 0.12, 0, 0.45) if not bare else 0.0)
-	var hidden: bool = bare or p.suit != null or paused or arena.over
+	if arena.city.now.snow > 0.2 and not get_tree().paused: # your breath freezes in front of you
+		breathed += delta * (1 + p.strain * 1.6)
+		if breathed > 3.0:
+			breathed = 0
+			eyes.breathe_out(arena.city.now.snow * (0.45 + 0.55 * p.strain))
+	var away := lie(delta)
+	if arena.over and away: # down there you have to read your own headstone
+		bad = 0.12
+		dread = minf(dread, 0.5)
+	eyes.show_state(bad if not bare and not paused else 0.0, clampf(dread * 0.6 - 0.12, 0, 0.45) if not bare and not paused else 0.0)
+	eyes.visible = eyes.visible and (not away or arena.over)
+	var hidden: bool = bare or p.suit != null or paused or arena.over or away
 	var heart := see("heart", not hidden and (share < 0.7 or hurt_for < 4 or dread > 0.3 or p.down), delta)
 	var ribs := see("ribs", not hidden and p.stamina < 0.98, delta)
 	chest.position = Vector2(104, ink.size.y - 92)
 	chest.show_state(share, p.stamina, p.winded, clampf(maxf(bad, dread * 0.7), 0, 1), pulse, heart, ribs, delta)
-	options.visible = paused and not arena.over # needs a free cursor
-	if options.visible:
-		invite.text = friends()
 	if not visible:
 		return
 	glass.queue_redraw()
@@ -329,10 +302,27 @@ func refresh(from: Node3D, is_paused: bool) -> void:
 	var stepped := step_was != Engine.get_physics_frames()
 	step_was = Engine.get_physics_frames()
 	ago = time - painted
-	if paused or arena.over or ago > REPAINT * 1.6 or ago > REPAINT and not stepped or ago < 0:
+	if ago > REPAINT * 1.6 or ago > REPAINT and not stepped or ago < 0:
 		painted = time
 		slate.queue_redraw()
 		sheet.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+# Puts you in your grave and gets you out again. Returns whether you're there now.
+func lie(_delta: float) -> bool:
+	if arena.over and not grave and DisplayServer.get_name() != "headless":
+		lie_down()
+	if not grave:
+		return false
+	var where := "death" if arena.over else "" if not paused else "pause" if arena.wave > 0 else "menu"
+	if where:
+		if where == "death" and grave.how != where:
+			keep_best.call()
+		grave.open(where)
+	elif grave.how == "menu":
+		grave.climb()
+	elif grave.how:
+		grave.shut()
+	return grave.eye.current
 
 # How clearly something is there: what you need comes at once, and what you don't fades away.
 func see(what: String, need: bool, delta: float) -> float:
@@ -382,11 +372,6 @@ func text(at: Vector2, what: String, size: int, color := BONE, align := -1, f: F
 		ink.draw_string_outline(f, at, what, HORIZONTAL_ALIGNMENT_LEFT, -1, size, outline, Color(0.02, 0.02, 0.02, 0.85 * color.a))
 	ink.draw_string(f, at, what, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
 	return width
-
-# Letters cut into stone: a light edge below, dark inside.
-func carved(at: Vector2, what: String, size: int, align := 0, color := Color("161a18")) -> void:
-	text(at + Vector2(1.5, 2), what, size, Color(1, 1, 1, 0.22), align, heavy, 0)
-	text(at, what, size, color, align, heavy, 0)
 
 # The biggest of these sizes that fits.
 func fitting(what: String, wide: float, sizes: Array, f: Font = plain) -> int:
@@ -440,21 +425,8 @@ func key(at: Vector2, what: String, size := 17) -> float:
 	text(at + Vector2(width / 2, high - 6), what, size, WRITING, 0, plain, 0)
 	return width
 
-# How far down the top of a rounded gravestone is, x from -1 to 1. It's as wide as it needs to be.
-static func brow(x: float, wide: float) -> float:
-	return (1 - sqrt(maxf(1 - x * x, 0))) * wide * 0.8
-
-func gravestone(foot: Vector2, wide: float, tall: float, color: Color) -> void:
-	var points := PackedVector2Array()
-	for k in 25:
-		var x := k / 12.0 - 1
-		points.append(foot + Vector2(x * wide, -tall + brow(x, wide)))
-	points.append(foot + Vector2(wide, 0))
-	points.append(foot + Vector2(-wide, 0))
-	ink.draw_colored_polygon(points, color)
-
 func paint_glass() -> void:
-	if not arena or arena.over or paused:
+	if not arena or arena.over or paused or grave and grave.eye.current:
 		return
 	ink = glass
 	paint_way()
@@ -469,14 +441,13 @@ func paint_glass() -> void:
 	paint_banner()
 
 func paint() -> void:
-	if not arena:
+	if not arena or arena.over:
 		return
 	ink = slate
-	if arena.over:
-		paint_death()
-	elif paused:
-		paint_menu()
-	else:
+	if paused:
+		if arena.wave > 0:
+			paint_build()
+	elif not grave or not grave.eye.current:
 		if arena.player.suit:
 			paint_levers()
 		elif not bare:
@@ -947,7 +918,7 @@ func paint_banner() -> void:
 	if banner_time > 2.7 or banner == "":
 		return
 	var lines := banner.split("\n")
-	var size := fitting(lines[0], ink.size.x - 120, [84, 64, 48, 38, 30], heavy)
+	var size := fitting(lines[0], ink.size.x - 120, [84, 64, 48, 38, 30] if banner.begins_with("FLOOR") else [64, 48, 38, 30], heavy)
 	var wide := heavy.get_string_size(lines[0], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	var each := minf(0.028, 0.35 / lines[0].length())
 	var landed := lines[0].length() * each + 0.09
@@ -982,104 +953,43 @@ func paint_banner() -> void:
 		var gone := clampf((banner_time - 2.0) / 0.4, 0, 1)
 		text(Vector2(ink.size.x / 2 + (1 - t) * 90, 246), lines[1].to_upper(), fitting(lines[1].to_upper(), ink.size.x - 60, [30, 24, 20], heavy), Color(AMBER, t * (1 - gone)), 0)
 
-# --- Menus ---
+# --- While you lie in your grave ---
 
-# The title is a sign on the rooftops of its own city.
-func paint_menu() -> void:
-	var size := ink.size
-	ink.draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.035, 0.035, 0.78))
-	var moon := Vector2(size.x / 2 + 235, 118)
-	for k in 3:
-		ink.draw_circle(moon, 92 + k * 16, Color(0.85, 0.88, 0.75, 0.05))
-	ink.draw_circle(moon, 84, Color("cfd6bb"))
-	for crater: Array in [[Vector2(-26, -18), 17], [Vector2(22, 8), 11], [Vector2(-6, 34), 8], [Vector2(34, -34), 7]]:
-		ink.draw_circle(moon + crater[0], crater[1], Color("b9c1a4"))
-	var each := 68.0
-	var from := size.x / 2 - each * TITLE.length() / 2
-	for k in range(-9, TITLE.length() + 9):
-		var letter := k >= 0 and k < TITLE.length()
-		var x := from + k * each
-		var roof := 172.0 + hash(k * 5 + 3) % 34 if letter else 235.0 + hash(k * 11) % 95
-		ink.draw_rect(Rect2(x + 1, roof, each - 2, size.y - roof), Color("0b100f") if letter else Color("080c0b"))
-		ink.draw_rect(Rect2(x - 1, roof - 4, each + 2, 5), Color("2a322f"))
-		for w in 72:
-			if hash(k * 97 + w * 13) % 9 == 0:
-				var flick := 0.55 if sin(time * 0.7 + w * k) > 0.98 else 1.0
-				ink.draw_rect(Rect2(x + 9 + w % 4 * 13.5, roof + 14 + w / 4 * 24, 8, 11), Color(0.75, 0.52, 0.2, (0.5 if letter else 0.25) * flick))
-		if letter:
-			ink.draw_line(Vector2(x + each / 2 - 12, roof - 4), Vector2(x + each / 2 - 12, roof - 22), Color("2a322f"), 3)
-			ink.draw_line(Vector2(x + each / 2 + 12, roof - 4), Vector2(x + each / 2 + 12, roof - 22), Color("2a322f"), 3)
-			var broken := k == 7 and sin(time * 13) + sin(time * 5.1) > 0.9 # one letter has a bad connection
-			var glow := Color("5a1a16") if broken else Color("f03a28")
-			if not broken:
-				text(Vector2(x + each / 2, roof - 13), TITLE[k], 84, Color(1, 0.15, 0.08, 0.18), 0, heavy, 6)
-			text(Vector2(x + each / 2, roof - 13), TITLE[k], 84, glow, 0, heavy, 6)
-	var again: bool = arena.wave > 0
-	var middle := size.x / 2
-	# As wide as what's on it.
-	var hint := "FLOOR %d     SCORE %s     BEST %s     SEED %d" % [arena.wave, thousands(arena.score), thousands(arena.best), arena.tower_seed] if again \
-		else "After each floor, take an upgrade from a coffin by the stairs"
-	var wide := plain.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 20 if again else 17).x
-	var rows := [KEYS.slice(0, 5), KEYS.slice(5)] # two rows
-	var widths := rows.map(func(row: Array) -> float: return row.reduce(func(sum: float, k: Array) -> float:
-		return sum + key_width(k[0], 14) + 8 + plain.get_string_size(k[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 30, -30.0))
-	wide = maxf(580, maxf(wide, widths.max())) + 90
-	strip(Rect2(middle - wide / 2, 262, wide, 232), Color(0.03, 0.035, 0.035, 0.9), 12)
-	var on: bool = arena.coop and not arena.get_tree().paused # for the others
-	text(Vector2(middle, 312), "CLICK TO CLIMB" if not again else "THE OTHERS PLAY ON" if on else "PAUSED", 48, BONE, 0)
-	text(Vector2(middle, 339), "nobody hunts you in here. click or press Esc to go on" if again and on else "click or press Esc to go on" if again else "clear each floor, take the stairs, don't look down", 17, Color(AMBER, 0.75 + 0.25 * sin(time * 3)), 0, plain, 0)
-	ink.draw_rect(Rect2(middle - 290, 354, 580, 2), BLOOD)
-	for r in rows.size():
-		var at := Vector2(middle - widths[r] / 2, 372 + r * 38)
-		for k: Array in rows[r]:
-			at.x += key(at, k[0], 14) + 8
-			at.x += text(at + Vector2(0, 17), k[1], 17, BONE, -1, plain, 0) + 30
-	text(Vector2(middle, 474), hint, 20 if again else 17, DIM_BONE, 0, plain, 0)
-	if again:
-		paint_build(middle - wide / 2 - 14)
-
-# What you've made of yourself, beside the menu: your guns on the left, and your upgrades from the right on.
-func paint_build(room: float) -> void:
+# What you've made of yourself: your guns on the left and your upgrades on the right, each on a tag that hangs over the edge.
+func paint_build() -> void:
 	var p = arena.player
-	var y := 232.0
+	var at := Vector2(20, 0)
 	for g: Dictionary in p.guns:
-		y = entry(Vector2(28, y), g.stats.name, Guns.about(g.id, g.level, g.get("fit", "")), Color(g.stats.glow), 20) + 6
-	var at := Vector2(ink.size.x - room + 4, 232)
+		at.y = entry(at, g.stats.name, Guns.about(g.id, g.level, g.get("fit", "")), Color(g.stats.glow))
+	var read := []
+	var columns := ceili(p.perks.size() / 7.0)
+	var width := BESIDE + 26 if columns < 3 else 168.0 # with that many, only their names
 	for k in p.perks.size():
 		var perk: Dictionary = Shop.PERKS[p.perks[k]]
-		if at.x > 28 and at.y > ink.size.y - 40: # go on under the guns
-			at = Vector2(28, y + 14)
-		at.y = entry(at, perk.name, [perk.what], Color(perk.color), 17)
+		var where := Vector2(ink.size.x - 20 - width - (k / 7) * (width + 8), 0) if columns < 3 else Vector2(ink.size.x - 20 - width - (k / 9) * (width + 8), 0)
+		var row: int = k % 7 if columns < 3 else k % 9
+		if row == 0:
+			at.y = 0
+		var seen := columns < 3
+		if not seen and Rect2(where.x, at.y + 12, width, 27).has_point(glass.get_local_mouse_position()): # look at one to read it
+			read = [Vector2(where.x - BESIDE - 40, at.y), perk]
+		at.y = entry(Vector2(where.x, at.y), perk.name, [perk.what] if seen else [], Color(perk.color), width)
+	if read:
+		entry(read[0], read[1].name, [read[1].what], Color(read[1].color))
 
-# A name with a few lines under it. Returns where the next one goes.
-func entry(at: Vector2, name: String, lines: Array, color: Color, size: int) -> float:
-	text(at, name, size, color, -1, plain, 5)
-	for line: String in lines:
-		at.y += 16
-		text(at, line, 14, BONE.darkened(0.12), -1, plain, 5)
-	return at.y + 21
-
-func paint_death() -> void:
-	var size := ink.size
-	var t := clampf(arena.over_time / 0.8, 0, 1)
-	ink.draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0, 0, 0.5 * t))
-	var up := 1 - pow(1 - t, 3) # it comes out of the ground
-	var foot := Vector2(size.x / 2, size.y + 20 + (1 - up) * 560)
-	gravestone(foot + Vector2(8, 6), 236, 560, Color(0, 0, 0, 0.5))
-	gravestone(foot, 230, 560, Color("59625e"))
-	gravestone(foot, 214, 540, Color("6b7571"))
-	for line: Array in CRACKS[0] + CRACKS[1]:
-		var crack := PackedVector2Array()
-		for c: Vector2 in line:
-			crack.append(foot + Vector2(c.x * 224, -560 * (1 - c.y) + (brow(c.x, 224) if c.y < 0.3 else 0.0)))
-		ink.draw_polyline(crack, Color("3c4441"), 4)
-	carved(foot + Vector2(0, -432), "R.I.P.", 84)
-	carved(foot + Vector2(0, -374), "FELL ON FLOOR", 30)
-	carved(foot + Vector2(0, -290), str(arena.wave), 84, 0, Color("5c0f0c"))
-	carved(foot + Vector2(0, -238), "SCORE  " + thousands(arena.score), 30)
-	carved(foot + Vector2(0, -206), "NEW BEST" if arena.score >= arena.best and arena.score > 0 else "BEST  " + thousands(arena.best), 20)
-	carved(foot + Vector2(0, -164), "Buried in tower %d" % arena.tower_seed, 17)
-	carved(foot + Vector2(0, -144), "add ?seed=%d to the address to dig it up" % arena.tower_seed, 14)
-	var together: bool = arena.coop and arena.coop.net.others()
-	if arena.over_time > (3.5 if together else 1.0):
-		text(Vector2(size.x / 2, size.y - 60), "CLICK TO CLIMB AGAIN" + (" TOGETHER" if together else ""), 38, Color(BONE, 0.7 + 0.3 * sin(time * 4)), 0)
+# A tag with a name and a few lines under it, on a string from the one above. Returns where the next one goes.
+func entry(at: Vector2, name: String, lines: Array, color: Color, wide := BESIDE + 26) -> float:
+	var high := 27.0 + lines.size() * 16
+	var turn := sin(time * 0.9 + at.y * 0.05 + at.x) * 0.012
+	var hang := 12.0
+	for side: int in [0, 1]:
+		var x := at.x + 22 + side * (wide - 44)
+		ink.draw_line(Vector2(x, at.y - 2), Vector2(x, at.y + hang + 6), Color("8a7a5a"), 2)
+	ink.draw_set_transform(at + Vector2(wide / 2, hang), turn)
+	paper(Rect2(-wide / 2, 0, wide, high), PAPER.lerp(color, 0.14), hash(name))
+	ink.draw_rect(Rect2(-wide / 2 + 5, 9, 4, high - 17), color.darkened(0.25))
+	text(Vector2(-wide / 2 + 15, 20), name, 17, WRITING, -1, plain, 0)
+	for i in lines.size():
+		text(Vector2(-wide / 2 + 15, 36 + i * 16), lines[i], 14, Color(WRITING, 0.85), -1, plain, 0)
+	ink.draw_set_transform(Vector2.ZERO)
+	return at.y + hang + high

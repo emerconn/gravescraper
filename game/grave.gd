@@ -1,0 +1,703 @@
+extends Node3D
+# Your grave, in the cemetery at the foot of the tower. This is the menu: you lie in it and look up at the tower, the moon and
+# those who lean over the edge to look at you. What you can choose is scratched into the earth around you, and what this climb has
+# come to stands on your headstone. Starting means getting out and up. Pausing puts you back in, and dying drops you there.
+# hud.gd opens and shuts it. It never stops moving, even when the game does.
+
+const Arena := preload("res://game/arena.gd")
+const Letters := preload("res://game/letters.gd")
+const Sfx := preload("res://game/sfx.gd")
+const DEEP := 1.5 # from the bottom to the edge
+const OUTLINE := [Vector2(-1.32, -1.9), Vector2(1.32, -1.9), Vector2(2.05, -0.3), Vector2(1.4, 1.3), Vector2(-1.4, 1.3), Vector2(-2.05, -0.3)] # like a coffin, seen from above. Your feet are at -z
+const EYE := Vector3(0, 0.42, 0.55)
+const UP := 0.58 # how far up you look, in radians
+const FOV := 72.0
+const TITLE := "GRAVESCRAPER"
+const RUST := Color("e8321c")
+const CLAY := Color("e6d3a8") # fresh scratches
+const DIM := Color("a5977a")
+const WET := Color("ff3a22")
+const RISES := 1.25 # seconds from lying there to standing on the roof
+const FALLS := [1.0, 2.05] # after you died: when you go over the edge, and when you hit the bottom
+const LEANERS := [["walker", Vector2(-1.85, -1.4), 0.62], ["host", Vector2(1.95, -1.45), 0.56], ["runner", Vector2(-1.3, -2.75), 0.36], ["spitter", Vector2(1.45, -2.8), 0.36], ["walker", Vector2(2.75, -0.9), 0.42], ["runner", Vector2(-2.75, -0.85), 0.4]] # who, where they stand, and how far they lean in
+const CRUMBS := 60
+const GLOOM := 0.2 # how much light there is besides the moon and your lamp
+
+var arena: Node3D
+var hud: CanvasLayer
+var eye := Camera3D.new()
+var lamp := OmniLight3D.new() # what you see by: it goes where you look
+var how := "" # menu, pause or death; empty while you play
+var t := 0.0 # seconds since that began
+var rising := -1.0 # seconds into getting out, below 0 when you aren't
+var clock := 0.0
+var look := Vector2.ZERO # where the mouse is, -1 to 1
+var pointer := Vector2.INF # and on the screen
+var shock := 0.0
+var letters: Array[Dictionary] = [] # of the title, each on its rope
+var those: Array[Dictionary] = [] # who lean over the edge
+var stone := Node3D.new()
+var engraved: Array[Node3D] = []
+var spots: Array[Dictionary] = [] # what you can do something with: {on: which wall, area, node, use, slider, text}
+var over: Dictionary = {} # the one under your mouse
+var held: Dictionary = {} # and the slider you're pulling at
+var go: MeshInstance3D # CLIMB OUT
+var go_said := ""
+var under: Label3D # what's under it
+var hint: Label3D
+var crumbs := MultiMeshInstance3D.new()
+var falling: Array[Dictionary] = []
+var walls: Array[Transform3D] = [] # left, foot and right: where on it, up, and out of it towards you
+var landed := false
+var stone_down := 0.0
+var from := Vector3.ZERO # where you died
+var wind := AudioStreamPlayer.new()
+var beat := 1.0
+var moan := 4.0
+
+func _init(where: Node3D, on: CanvasLayer) -> void:
+	arena = where
+	hud = on
+
+func _ready() -> void:
+	var middle: Vector3 = arena.city.middle
+	position = Vector3(middle.x, arena.City.STREET, middle.z - arena.City.GRAVE)
+	rotation.y = PI # so your feet point to the tower
+	for k: int in [5, 0, 1]:
+		var a: Vector2 = OUTLINE[k]
+		var b: Vector2 = OUTLINE[(k + 1) % 6]
+		var along := Vector3(b.x - a.x, 0, b.y - a.y).normalized()
+		walls.append(Transform3D(Basis(along, Vector3.UP, along.cross(Vector3.UP)), Vector3((a.x + b.x) / 2, 0, (a.y + b.y) / 2)))
+	dig()
+	plant()
+	eye.fov = FOV
+	eye.near = 0.05
+	eye.far = 4000
+	add_child(eye)
+	lamp.light_color = Color("ffb066")
+	lamp.omni_range = 4.2
+	lamp.light_energy = 1.4
+	add_child(lamp)
+	add_child(wind)
+	hang_title()
+	add_child(stone)
+	build_stone()
+	for of: Array in LEANERS:
+		var e: Node3D = arena.make_enemy(of[0])
+		e.process_mode = PROCESS_MODE_DISABLED
+		add_child(e)
+		e.remove_from_group("enemies")
+		e.hull.disabled = true
+		e.rising = 0.0
+		those.append({it = e, at = Vector3(of[1].x, DEEP, of[1].y), lean = of[2], phase = randf() * 20, near = 0.0, grab = 0.0})
+	write_walls()
+	crumbs.multimesh = MultiMesh.new()
+	crumbs.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	crumbs.multimesh.use_colors = true
+	crumbs.multimesh.mesh = Arena.box_mesh(Vector3.ONE)
+	crumbs.multimesh.instance_count = CRUMBS
+	crumbs.multimesh.visible_instance_count = 0
+	crumbs.material_override = Arena.coat
+	crumbs.custom_aabb = AABB(Vector3.ONE * -4, Vector3.ONE * 10)
+	add_child(crumbs)
+	hide()
+
+# --- What it's made of ---
+
+func dig() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 13
+	var d: RefCounted = arena.Dressing.new({}, 5)
+	var soil := ["241a12", "2c2016", "33251a", "1e1610", "3a2a1c"]
+	var clay := ["4a3322", "553b26", "3f2c1d"]
+	var size := 0.15
+	for k: int in [4, 5, 0, 1, 2]:
+		var a: Vector2 = OUTLINE[k]
+		var b: Vector2 = OUTLINE[(k + 1) % 6]
+		var along := Vector3(b.x - a.x, 0, b.y - a.y)
+		var way := along.normalized()
+		var out := -way.cross(Vector3.UP) # away from you
+		var turn := Vector3(0, atan2(-way.z, way.x), 0)
+		var many := ceili(along.length() / size)
+		for i in many + 1:
+			for j in 11:
+				var back := rng.randf_range(0.0, 0.07) if rng.randf() < 0.9 else 0.13 # none sticks out, or it would hide what's written there
+				var at := Vector3(a.x, 0, a.y) + along * (i + rng.randf_range(-0.2, 0.2)) / many + out * (0.16 + back) + Vector3.UP * (j + 0.5 + rng.randf_range(-0.15, 0.15)) * DEEP / 11
+				var kind: Array = clay if j in [2, 3, 6, 7] and rng.randf() < 0.55 else soil
+				d.add(Vector3(size * rng.randf_range(0.9, 1.5), DEEP / 11 * rng.randf_range(0.95, 1.5), 0.32), at, d.paint(kind[rng.randi() % kind.size()] if rng.randf() < 0.95 else "5a5850"), turn + Vector3(0, 0, rng.randf_range(-0.12, 0.12)))
+				if back > 0.1 and rng.randf() < 0.25: # somebody else's
+					d.add(Vector3(0.05, 0.05, rng.randf_range(0.2, 0.3)), at - out * 0.12, d.paint("cabd98"), turn + Vector3(rng.randf_range(-0.6, 0.6), rng.randf_range(-0.6, 0.6), 0))
+			if rng.randf() < 0.75: # clods and grass on the edge
+				var top := Vector3(a.x, DEEP, a.y) + along * (i + rng.randf()) / many + out * rng.randf_range(0.02, 0.35)
+				d.add(Vector3(rng.randf_range(0.08, 0.22), rng.randf_range(0.05, 0.16), 0.16), top, d.paint(soil[rng.randi() % 5]), Vector3(rng.randf(), rng.randf(), rng.randf()))
+			for n in 2:
+				var tuft := Vector3(a.x, DEEP + 0.07, a.y) + along * (i + rng.randf()) / many + out * rng.randf_range(0.05, 0.3)
+				d.add(Vector3(0.022, rng.randf_range(0.12, 0.34), 0.022), tuft, d.paint(["26331c", "1c2816", "384422"][rng.randi() % 3]), Vector3(rng.randf_range(-0.5, 0.5), 0, rng.randf_range(-0.5, 0.5)))
+		for i in 6: # roots
+			var at := Vector3(a.x, 0, a.y) + along * (rng.randf_range(0.03, 0.97) if k != 0 else 0.5 + (0.5 - rng.randf_range(0, 0.09)) * (i % 2 * 2 - 1)) + Vector3.UP * rng.randf_range(1.38, 1.5) + out * 0.02
+			for j in 4 if k == 0 else 2:
+				d.add(Vector3(0.035 - j * 0.007, 0.13, 0.035 - j * 0.007), at, d.paint("6a5236"), Vector3(rng.randf_range(-0.6, 0.6), 0, rng.randf_range(-0.7, 0.7)))
+				at += Vector3(rng.randf_range(-0.05, 0.05), -0.1, 0) - out * 0.012
+	d.add(Vector3(5, 0.2, 5), Vector3(0, -0.12, 0), d.paint("1c140e"))
+	# The ground around it, and the others who lie here.
+	for part: Array in [[Vector3(60, 0.4, 24), Vector3(0, DEEP - 0.22, -14.2)], [Vector3(60, 0.4, 24), Vector3(0, DEEP - 0.22, 13.6)], [Vector3(27, 0.4, 5), Vector3(-15.6, DEEP - 0.22, -0.2)], [Vector3(27, 0.4, 5), Vector3(15.6, DEEP - 0.22, -0.2)]]:
+		d.add(part[0], part[1], d.paint("1b2318"))
+	for i in 70:
+		var at := Vector3(rng.randf_range(-24, 24), DEEP, rng.randf_range(-24, 22))
+		at = Vector3(snappedf(at.x, 2.6), DEEP, snappedf(at.z, 3.4) - 1.0)
+		if absf(at.x) < 3.4 and absf(at.z + 1) < 3.6:
+			continue
+		var tall := rng.randf_range(0.7, 1.7)
+		var lean := Vector3(rng.randfn(0, 0.09), rng.randfn(0, 0.12), rng.randfn(0, 0.12))
+		var paint: Material = d.paint(["4f5652", "3f4643", "5a615c"][rng.randi() % 3])
+		if rng.randf() < 0.3: # a cross
+			d.add(Vector3(0.2, tall * 1.3, 0.18), at + Vector3.UP * tall * 0.65, paint, lean)
+			d.add(Vector3(0.85, 0.2, 0.18), at + Vector3.UP * tall * 0.95, paint, lean)
+		else:
+			d.add(Vector3(0.8, tall * 0.8, 0.18), at + Vector3.UP * tall * 0.4, paint, lean)
+			d.add(Vector3(0.6, tall * 0.16, 0.18), at + Vector3.UP * tall * 0.88, paint, lean)
+	Arena.batch(self, d.boxes)
+
+# Dead trees, black against the city.
+func plant() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 21
+	var d: RefCounted = arena.Dressing.new({}, 6)
+	for at: Vector3 in [Vector3(-7.5, DEEP, -9), Vector3(9.5, DEEP, -12), Vector3(-15, DEEP, -17), Vector3(6.5, DEEP, 4)]:
+		limb(d, rng, at, Vector3(rng.randf_range(-0.15, 0.15), 1, rng.randf_range(-0.1, 0.1)), rng.randf_range(1.5, 2.1), 0.34, 5)
+	Arena.batch(self, d.boxes)
+
+func limb(d: RefCounted, rng: RandomNumberGenerator, at: Vector3, way: Vector3, long: float, thick: float, left: int) -> void:
+	way = way.normalized()
+	var b := Basis(Quaternion(Vector3.UP, way))
+	d.add(Vector3(thick, long * 1.06, thick), at + way * long / 2, d.paint("17120e"), b.get_euler())
+	if left == 0:
+		return
+	for i in 2 if left > 1 else 3:
+		limb(d, rng, at + way * long, way + Vector3(rng.randf_range(-0.85, 0.85), rng.randf_range(-0.25, 0.4), rng.randf_range(-0.6, 0.6)), long * rng.randf_range(0.6, 0.82), thick * 0.62, left - 1)
+
+# The name of the game: twelve letters, hanged.
+func hang_title() -> void:
+	var rope: Material = Arena.matte(Color("8a7550"))
+	for i in TITLE.length():
+		var on := Node3D.new()
+		var x := (i - (TITLE.length() - 1) / 2.0)
+		on.position = Vector3(x * 0.69, 6.35 + sin(i * 2.3) * 0.09, -2.3 + absf(x) * 0.07)
+		on.rotation.x = 0.5 # they lean out over you
+		add_child(on)
+		var tilt := Node3D.new()
+		on.add_child(tilt)
+		var one := Letters.solid(TITLE[i] if i % 2 else TITLE[i].to_lower(), 1.0, 0.21, 0.95, 0.16)
+		one.scale = Vector3.ONE * (0.98 + (i * 7 % 5) * 0.03)
+		var wide: float = one.mesh.get_aabb().size.x * one.scale.x
+		one.position = Vector3(-wide / 2, -1.75 - (i * 5 % 4) * 0.05, 0)
+		one.get_meta("front").albedo_color = RUST
+		tilt.add_child(one)
+		for side: float in [-1.0, 1.0] if TITLE[i] not in "AVP" else [0.0]:
+			tilt.add_child(Arena.mesh_box(Vector3(0.022, 1.3, 0.022), rope, Vector3(side * wide * 0.3, -0.18, 0.03)))
+		letters.append({node = tilt, swing = randf_range(-0.05, 0.05), speed = 0.0, turn = 0.0, spin = 0.0, phase = randf() * TAU, x = x * 0.69, front = one.get_meta("front"), bad = i == 7})
+
+# Rounded at the top, block by block, with room for five lines.
+func build_stone() -> void:
+	stone.position = Vector3(0, DEEP, -2.35)
+	var d: RefCounted = arena.Dressing.new({}, 7)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var block := 0.1
+	for j in 17:
+		var y := (j + 0.5) * block - 0.1
+		var wide := 0.8 * (1.0 if y < 0.85 else sqrt(maxf(1 - pow((y - 0.85) / 0.76, 2), 0)))
+		var many := maxi(roundi(wide / block) * 2, 2)
+		for i in many:
+			var worn := rng.randf_range(0, 0.012)
+			var edge := absf(i - (many - 1) / 2.0) > many / 2.0 - 1.6 or y > 1.4
+			var paint: Material = d.paint(["9da7a1", "a3ada7", "98a29c"][rng.randi() % 3] if not edge else ["7f8a84", "8b958f", "6f7a74"][rng.randi() % 3]) # calm in the middle, or you can't read it
+			if rng.randf() < (0.22 if edge else 0.0) + 0.3 * float(y < 0.3):
+				paint = d.paint("4e6038") # moss
+			d.add(Vector3(block * 1.01, block * 1.01, 0.22), Vector3((i - many / 2.0 + 0.5) * block, y, -worn), paint)
+	Arena.batch(stone, d.boxes)
+
+# A line on the headstone, cut into it. y: from its foot.
+func engrave(what: String, y: float, size: float, color := Color("120f0d"), font: Font = Letters.heavy) -> Node3D:
+	var on := Node3D.new()
+	for shade: bool in [true, false]:
+		var line := written(what, size, Color(0.86, 0.9, 0.86) if shade else color, font)
+		line.render_priority = int(not shade) # or the light edge covers it
+		if not shade: # a little fatter
+			line.outline_size = 6
+			line.outline_modulate = color
+		line.position = Vector3(0.006, -0.008, 0.125) if shade else Vector3(0, 0, 0.128)
+		on.add_child(line)
+	on.position.y = y
+	stone.add_child(on)
+	engraved.append(on)
+	return on
+
+# size: how high its capitals are, in metres.
+func written(what: String, size: float, color: Color, font: Font = Letters.signs) -> Label3D:
+	var l := Label3D.new()
+	l.text = what
+	l.font = font
+	l.font_size = 96 if font == Letters.heavy else 48
+	l.outline_size = 0
+	l.pixel_size = size / (l.font_size * 0.714)
+	l.modulate = color
+	l.shaded = false
+	return l
+
+# --- What's written on the walls ---
+
+# side: 0 left, 1 at your feet, 2 right. at: along the wall from its middle, and up from the bottom.
+func put(side: int, at: Vector2, node: Node3D, out := 0.015) -> void:
+	add_child(node)
+	node.transform = walls[side] * Transform3D(Basis.IDENTITY, Vector3(at.x, at.y, out))
+
+func write_walls() -> void:
+	say("CLIMB OUT")
+	under = written("", 0.056, CLAY)
+	put(1, Vector2(0, 1.03), under)
+	hint = written("", 0.05, DIM)
+	put(1, Vector2(0, 0.42), hint)
+	for i in hud.KEYS.size(): # three rows of four
+		var k: Array = hud.KEYS[i]
+		var at := Vector2(-1.0 + i % 4 * 0.6, 0.88 - i / 4 * 0.145)
+		var name := written(k[0], 0.052, Color("2b1c12"))
+		var wide := maxf(Letters.signs.get_string_size(k[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 48).x * name.pixel_size + 0.05, 0.1)
+		at.x -= 0.14
+		put(1, at + Vector2(wide / 2, 0), Arena.mesh_box(Vector3(wide, 0.1, 0.03), Arena.glow(Color("c9bd9a"), 0.25)), 0.0)
+		put(1, at + Vector2(wide / 2, 0), name, 0.02)
+		var what := written(k[1], 0.05, CLAY)
+		what.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		put(1, at + Vector2(wide + 0.03, 0), what)
+	# On your left, three things to pull along a groove.
+	slider(0.34, 1.2, hud.sensitivity, "MOUSE", func(v: float) -> String: return "%.1f" % v, "eye")
+	slider(0.34, 0.86, hud.movement, "VIEW MOVEMENT", func(v: float) -> String: return "%d%%" % roundi(v * 100), "coffin")
+	slider(0.34, 0.52, hud.volume, "VOLUME", func(v: float) -> String: return "%d%%" % roundi(v * 100), "skull")
+	# On your right, two to press.
+	button(-0.36, 1.18, func() -> String: return hud.friends(), func() -> void: hud.invite.pressed.emit(), 0.075)
+	button(-0.36, 0.72, func() -> String: return "FPS COUNTER: " + ("ON" if hud.fps.visible else "OFF"), func() -> void: hud.show_fps.button_pressed = not hud.show_fps.button_pressed, 0.055)
+
+# CLIMB OUT, or whatever gets you out of here.
+func say(what: String) -> void:
+	if what == go_said:
+		return
+	go_said = what
+	if go:
+		go.queue_free()
+	go = Letters.solid(what, 1.0, 0.2, 0.86, 0.05, 0.13)
+	var wide: float = go.mesh.get_aabb().size.x
+	var size := minf(0.27, 2.3 / wide)
+	put(1, Vector2(-wide * size / 2, 1.14), go, 0.0)
+	go.scale = Vector3(size, size, 1)
+
+func slider(x: float, y: float, on: Range, title: String, value: Callable, knob: String) -> void:
+	var long := 0.84
+	var name := written("", 0.06, CLAY)
+	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	put(0, Vector2(x - long / 2, y + 0.14), name)
+	put(0, Vector2(x, y), Arena.mesh_box(Vector3(long + 0.06, 0.05, 0.02), Arena.matte(Color("0a0605"))), 0.0)
+	var full := Arena.mesh_box(Vector3.ONE, Arena.glow(Color("b0140c"), 0.6))
+	put(0, Vector2(x, y), full, 0.008)
+	var grip := make_knob(knob)
+	put(0, Vector2(x, y), grip, 0.05)
+	spots.append({wall = 0, area = Rect2(x - long / 2 - 0.1, y - 0.12, long + 0.2, 0.3), x = x - long / 2, long = long, y = y, slider = on, name = name, title = title, value = value, full = full, grip = grip, knob = knob, warm = 0.0})
+
+func button(x: float, y: float, what: Callable, use: Callable, size: float) -> void:
+	var name := written("", size, CLAY)
+	name.width = 0.95 / name.pixel_size
+	name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	put(2, Vector2(x, y), name)
+	var line := Arena.mesh_box(Vector3(0.86, 0.018, 0.01), Arena.glow(Color("b0140c"), 0.6))
+	put(2, Vector2(x, y - 0.16), line, 0.005)
+	spots.append({wall = 2, area = Rect2(x - 0.5, y - 0.17, 1.0, 0.32), use = use, text = what, name = name, line = line, warm = 0.0})
+
+# What you pull: an eye that looks where you look, a coffin that rocks, a skull that screams.
+func make_knob(kind: String) -> Node3D:
+	var on := Node3D.new()
+	var white: Material = Arena.matte(Color("e8dfc8"))
+	var black: Material = Arena.matte(Color("0c0807"))
+	match kind:
+		"eye":
+			on.add_child(Arena.mesh_box(Vector3(0.13, 0.13, 0.12), white))
+			on.add_child(Arena.mesh_box(Vector3(0.09, 0.09, 0.02), Arena.matte(Color("a8321c")), Vector3(0, 0, 0.065)))
+			on.add_child(Arena.mesh_box(Vector3(0.045, 0.045, 0.02), black, Vector3(0, 0, 0.075)))
+			on.add_child(Arena.mesh_box(Vector3(0.05, 0.03, 0.1), Arena.matte(Color("8a1a14")), Vector3(-0.05, -0.06, -0.06)))
+		"coffin":
+			on.add_child(Arena.mesh_box(Vector3(0.11, 0.09, 0.07), Arena.matte(Color("6e4526")), Vector3(0, 0.045, 0)))
+			on.add_child(Arena.mesh_box(Vector3(0.09, 0.09, 0.07), Arena.matte(Color("633d21")), Vector3(0, -0.04, 0)))
+			on.add_child(Arena.mesh_box(Vector3(0.016, 0.09, 0.01), white, Vector3(0, 0.02, 0.038)))
+			on.add_child(Arena.mesh_box(Vector3(0.055, 0.016, 0.01), white, Vector3(0, 0.035, 0.038)))
+		"skull":
+			on.add_child(Arena.mesh_box(Vector3(0.14, 0.11, 0.11), white, Vector3(0, 0.03, 0)))
+			for side: float in [-1.0, 1.0]:
+				on.add_child(Arena.mesh_box(Vector3(0.036, 0.04, 0.02), black, Vector3(side * 0.034, 0.025, 0.05)))
+			on.add_child(Arena.mesh_box(Vector3(0.02, 0.02, 0.02), black, Vector3(0, -0.01, 0.05)))
+			var jaw := Arena.mesh_box(Vector3(0.1, 0.035, 0.1), white, Vector3(0, -0.045, 0.002))
+			jaw.name = "jaw"
+			on.add_child(jaw)
+	on.scale = Vector3.ONE * 0.85
+	return on
+
+# What your stone says, for where you are.
+func carve() -> void:
+	for line in engraved:
+		line.queue_free()
+	engraved.clear()
+	var red := Color("8c0f0a")
+	match how:
+		"menu":
+			engrave("HERE LIES", 1.17, 0.13)
+			engrave("YOU", 0.79, 0.33, red)
+			if arena.best > 0:
+				engrave("BEST %s" % hud.thousands(arena.best), 0.45, 0.1)
+			else:
+				engrave("FOR NOW", 0.45, 0.11)
+		"pause":
+			engrave("FLOOR", 1.29, 0.1)
+			engrave(str(maxi(arena.wave, 1)), 0.96, 0.38, red)
+			engrave(hud.thousands(arena.score), 0.62, 0.15)
+			engrave("BEST %s" % hud.thousands(arena.best), 0.43, 0.08)
+		"death":
+			engrave("FELL ON FLOOR", 1.29, 0.1)
+			engrave(str(arena.wave), 0.96, 0.38, red)
+			engrave("0", 0.62, 0.15)
+			engrave("NEW BEST" if arena.score >= arena.best and arena.score > 0 else "BEST %s" % hud.thousands(arena.best), 0.43, 0.09, red if arena.score >= arena.best and arena.score > 0 else Color("120f0d"))
+
+# --- In and out ---
+
+func open(state: String) -> void:
+	if how == state:
+		return
+	how = state
+	t = 0.0
+	rising = -1.0
+	landed = state != "death"
+	visible = true
+	held = {}
+	carve()
+	stone_down = 0.0 if state == "death" else 1.0
+	for l in letters:
+		l.node.get_parent().visible = state == "menu"
+	for w in those:
+		w.near = 0.0
+	if state != "death":
+		eye.current = true
+		shock = 1.0 if state == "pause" else 0.3
+	else:
+		from = arena.player.camera.global_position
+	if state == "pause":
+		crumble(26, 1.0)
+		noise("thud", 0.7, 2)
+	face(1.0)
+	for w in those:
+		lean(w, 1.0)
+
+# Back to the fight, at once.
+func shut() -> void:
+	if how == "":
+		return
+	how = ""
+	rising = -1.0
+	hide()
+	give_back()
+
+func give_back() -> void:
+	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+	wind.stop()
+	var p = arena.player
+	p.camera.current = true
+	p.body.speed.y -= 2.2 # you were just lying down
+	p.neck.speed.x += 1.4
+
+# Out of the hole and up along the tower.
+func climb() -> void:
+	how = ""
+	rising = 0.0
+	visible = true
+	eye.current = true
+	from = eye.global_position
+	noise("dig", 0.8, 4)
+	noise("swing", 0.4, 10)
+	crumble(30, 1.0)
+
+func noise(what: String, pitch := 1.0, louder := 0.0) -> void:
+	if what not in Sfx.all:
+		return
+	var out := AudioStreamPlayer.new()
+	out.stream = Sfx.pick(what)
+	out.pitch_scale = pitch * randf_range(0.95, 1.05)
+	out.volume_db = Sfx.LEVELS.get(what, 0.0) + louder
+	out.finished.connect(out.queue_free)
+	add_child(out)
+	out.play()
+
+func _process(delta: float) -> void:
+	if how == "" and rising < 0:
+		return
+	delta = minf(delta, 0.05)
+	clock += delta
+	t += delta
+	shock = move_toward(shock, 0, delta * 3.2)
+	if rising >= 0:
+		rise(delta)
+	elif how == "death" and not landed:
+		drop()
+	else:
+		face(1 - exp(-delta * 5))
+	swing(delta)
+	for w in those:
+		lean(w, 1 - exp(-delta * 9))
+	if how != "":
+		react(delta)
+	if how == "death":
+		tell(delta)
+	hear(delta)
+	arena.air.ambient_light_energy = GLOOM # city.gd puts it back
+	if landed and randf() < delta * (0.9 if how != "death" else 3.5):
+		crumble(2 if how != "death" else 5, 0.4)
+	fall(delta)
+
+# The wind up there, somebody over you, and your own heart.
+func hear(delta: float) -> void:
+	if not wind.playing and "wind" in Sfx.all and get_tree().paused: # otherwise you hear the game's
+		wind.stream = Sfx.all.wind[0]
+		wind.volume_db = Sfx.LEVELS.wind - 5
+		wind.play()
+	beat -= delta
+	if beat <= 0 and landed:
+		beat = randf_range(1.12, 1.2) if how != "death" else 0.8
+		noise("heart", 0.8, -13)
+		lamp.light_energy += 0.35 # it's in the light, too
+	moan -= delta
+	if moan <= 0:
+		moan = randf_range(4, 9)
+		noise("groan", randf_range(0.6, 1.0), -9)
+
+# Where your eyes are and what they look at. They follow the mouse a little.
+func face(quick: float) -> void:
+	var size := get_viewport().get_visible_rect().size
+	if pointer == Vector2.INF:
+		pointer = get_viewport().get_mouse_position()
+	var at := (pointer / size * 2 - Vector2.ONE).clamp(-Vector2.ONE, Vector2.ONE) if how != "death" or t > FALLS[1] else Vector2.ZERO
+	look = look.lerp(at, quick)
+	var narrow := clampf(1.7 / (size.x / size.y), 1, 1.5) # on a tall window you see the walls as well
+	eye.fov = clampf(FOV * narrow, FOV, 100)
+	var breath := sin(clock * 1.3)
+	eye.position = EYE + Vector3(look.x * 0.07, breath * 0.008 + shock * shock * 0.32, 0)
+	eye.rotation = Vector3(UP - look.y * 0.07 + breath * 0.004 + shock * sin(clock * 60) * 0.03, -look.x * 0.13, sin(clock * 0.37) * 0.008 + shock * sin(clock * 47) * 0.04)
+	var reach := eye.position + (eye.basis * Vector3(look.x * 0.95, -look.y * 0.7, -1)).normalized() * 1.75
+	lamp.position = lamp.position.lerp(Vector3(clampf(reach.x, -1.25, 1.25), clampf(reach.y + 0.2, 0.55, 1.9), clampf(reach.z, -1.45, 0)), quick)
+	lamp.light_energy = lerpf(lamp.light_energy, 1.5 + sin(clock * 13) * 0.08 + sin(clock * 7.1) * 0.12, 0.2)
+
+func rise(delta: float) -> void:
+	rising += delta
+	var s := clampf(rising / RISES, 0, 1)
+	if s >= 1:
+		rising = -1
+		hide()
+		give_back()
+		return
+	var to: Transform3D = arena.player.camera.global_transform
+	var start := global_transform * Transform3D(Basis.from_euler(Vector3(UP, 0, 0)), EYE)
+	var out := smoothstep(0, 0.3, s) # first your hands, then your head
+	var up := smoothstep(0.2, 1.0, s)
+	var side := global_basis.x * sin(s * PI) * 6
+	var at := start.origin + Vector3.UP * (out * 2.2 + sin(out * PI) * 0.15)
+	at = at.lerp(to.origin, pow(up, 1.6)) + (Vector3.UP * 34 * sin(up * PI) + side) * smoothstep(0, 0.4, up) # over the parapet
+	eye.global_transform = Transform3D(Basis(start.basis.get_rotation_quaternion().slerp(to.basis.get_rotation_quaternion(), smoothstep(0.45, 1, s))), at)
+	eye.fov = lerpf(FOV, arena.player.FOV, s) + sin(up * PI) * 22 * hud.movement.value
+
+# You go over the edge backwards and fall all the way down, with your eyes on where you were.
+func drop() -> void:
+	if t < FALLS[0]:
+		return
+	eye.current = true
+	var s := (t - FALLS[0]) / (FALLS[1] - FALLS[0])
+	if s >= 1:
+		landed = true
+		shock = 1.6
+		crumble(50, 1.6)
+		noise("thud", 0.5, 8)
+		noise("backfall", 0.9, 2)
+		hud.eyes.wipe()
+		for side: Vector2 in [Vector2(-1, 0.4), Vector2(1, 0.4)]:
+			hud.eyes.splash(side.normalized(), 0.2)
+		face(1.0)
+		return
+	var end := global_transform * EYE
+	var over_edge := (end - from) * Vector3(1, 0, 1)
+	var at := from + over_edge * (1 - pow(1 - s, 2.4)) + Vector3.UP * ((end.y - from.y) * pow(s, 2.1) + sin(minf(s * 2.4, 1) * PI) * 4)
+	var up := UP + (1 - s) * 0.5
+	eye.global_transform = Transform3D(global_basis * Basis.from_euler(Vector3(up, sin(s * 5) * 0.12, sin(s * 7) * 0.35 * (1 - s))), at)
+	eye.fov = FOV + 16 * sin(s * PI)
+
+func swing(delta: float) -> void:
+	if not letters[0].node.is_visible_in_tree():
+		return
+	for l in letters:
+		var wind := sin(clock * 0.9 + l.phase) * 0.35 + sin(clock * 0.43 + l.x * 0.5) * 0.5
+		l.speed += (wind * 0.5 - l.swing * 9 - l.speed * 0.9) * delta
+		var near: float = maxf(1 - absf(look.x * 4.6 - l.x) / 0.7, 0) * smoothstep(-0.25, -0.5, look.y)
+		l.speed += near * clampf((look.x - l.get("was", look.x)) * 60, -4, 4) * delta * 9 # you brush past them
+		l.was = look.x
+		l.spin += (sin(clock * 0.6 + l.phase * 3) * 0.3 - l.turn * 5 - l.spin * 0.8 + near * 0.6) * delta
+		l.swing += l.speed * delta
+		l.turn += l.spin * delta
+		l.node.rotation = Vector3(sin(clock * 0.7 + l.phase) * 0.03, l.turn, l.swing)
+		var dark: bool = l.bad and sin(clock * 13) + sin(clock * 5.1) > 0.75
+		l.front.emission = RUST * (0.12 if dark else 0.62 + near * 0.6 + sin(clock * 2.1 + l.x) * 0.05)
+
+# One of them, on its knees at the edge, bent over you.
+func lean(w: Dictionary, quick: float) -> void:
+	var e = w.it
+	var p: float = w.phase
+	var home := (w.at as Vector3) * Vector3(1, 0, 1)
+	var seen := eye.position.direction_to(Vector3(home.x * 0.62, DEEP + 0.5, home.z * 0.8))
+	var on_it := clampf((seen.dot((eye.basis * Vector3(look.x * 1.2, -look.y * 0.7, -1)).normalized()) - 0.93) / 0.05, 0, 1) if landed and how != "" else 0.0 # you look at it, and it knows
+	w.near = lerpf(w.near, on_it, quick * 0.5)
+	var arrives := smoothstep(0.1, 0.8, t - FALLS[1] - p * 0.025) if how == "death" else smoothstep(-0.8, 0.5, t - p * 0.02) # they come to see
+	var much: float = (w.lean + sin(clock * 0.5 + p) * 0.12 + sin(clock * 1.7 + p * 2) * 0.03 + w.near * 0.28 + (0.18 if how == "death" else 0.0)) * arrives
+	var middle := Vector3(0, 0, clampf(home.z, -1.3, 0.2))
+	e.position = home + Vector3.UP * (DEEP - 0.42 - (1 - arrives) * 0.9) + (home - middle).normalized() * (0.1 + (1 - arrives) * 0.5)
+	e.rotation.y = atan2(home.x - middle.x, home.z - middle.z)
+	e.turn(e.HIPS, -0.35 * much, 0, 0, quick)
+	e.turn(0, -1.35 * much, sin(clock * 0.63 + p) * 0.16, sin(clock * 0.41 + p) * 0.1, quick)
+	# Whatever the rest of it does, it never takes its eyes off you.
+	var head: Node3D = e.pieces[1].node
+	var twitch := Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)) * (0.3 if randf() < 0.015 + w.near * 0.12 else 0.0)
+	var to_you: Vector3 = head.get_parent().global_transform.affine_inverse() * eye.global_position - head.position
+	var stare := Basis.looking_at(to_you, Vector3.UP) * Basis.from_euler(Vector3(0, 0, e.tilt * 0.9 + sin(clock * 0.37 + p) * 0.4) + twitch)
+	head.quaternion = head.quaternion.slerp(stare.get_rotation_quaternion(), minf(quick * 1.4, 1))
+	var in_it: Transform3D = e.body.global_transform.affine_inverse()
+	for k in 2:
+		var side := k * 2 - 1.0
+		var grabs := clampf(maxf(sin(clock * (0.6 + k * 0.17) + p * 1.7 + k * 2.4) * 1.4, w.near), 0, 1) * arrives # down at you, or holding on to the edge
+		var shoulder: Vector3 = in_it * e.pieces[3 + k * 2].node.global_position
+		var at_you: Vector3 = (in_it * eye.global_position - shoulder).normalized() * (0.6 + sin(clock * 3.3 + p + k * 2) * 0.07) + Vector3(sin(clock * 2.1 + p) * 0.1, sin(clock * 2.9 + k + p) * 0.07, 0)
+		var to: Vector3 = (in_it * (global_transform * (home + Vector3.UP * (DEEP + 0.03) - (home - middle).normalized() * 0.3)) + Vector3(side * 0.3, 0, 0)).lerp(shoulder + at_you, grabs)
+		e.reach(3 + k * 2, to, Vector3(side, 0.4, 0.5), quick)
+
+# --- Earth ---
+
+func crumble(many: int, hard: float) -> void:
+	for i in many:
+		if falling.size() >= CRUMBS:
+			return
+		var a := randf() * TAU
+		falling.append({at = Vector3(cos(a) * 1.5, DEEP + randf_range(0, 0.5 + hard), -0.6 + sin(a) * 1.5), speed = Vector3(-cos(a), randf_range(-0.5, 0.6), -sin(a)) * randf_range(0.2, 1.4) * hard, size = randf_range(0.015, 0.06) * (1 + hard * 0.5), turn = Vector3(randf(), randf(), randf()) * 6, spin = Vector3(randfn(0, 5), randfn(0, 5), randfn(0, 5)), color = Color(["241a12", "3a2a1c", "553b26", "1e1610"].pick_random())})
+
+func fall(delta: float) -> void:
+	for c in falling:
+		c.speed.y -= 9.8 * delta
+		c.at += c.speed * delta
+		c.turn += c.spin * delta
+	falling = falling.filter(func(c: Dictionary) -> bool: return c.at.y > 0)
+	crumbs.multimesh.visible_instance_count = falling.size()
+	for i in falling.size():
+		var c := falling[i]
+		crumbs.multimesh.set_instance_transform(i, Transform3D(Basis.from_euler(c.turn).scaled_local(Vector3.ONE * c.size), c.at))
+		crumbs.multimesh.set_instance_color(i, c.color)
+
+# --- Your mouse ---
+
+# Where the mouse is on that wall, or somewhere far off if it isn't.
+func on_wall(side: int) -> Vector2:
+	var in_wall := (global_transform * walls[side]).affine_inverse()
+	var start := in_wall * eye.project_ray_origin(pointer)
+	var way := in_wall.basis * eye.project_ray_normal(pointer)
+	if way.z > -0.01:
+		return Vector2.ONE * 99
+	var hit := start - way * start.z / way.z
+	return Vector2(hit.x, hit.y)
+
+func react(delta: float) -> void:
+	var before := over
+	over = {}
+	var there := [on_wall(0), Vector2.ZERO, on_wall(2)]
+	for s in spots:
+		if held == s or not held and s.area.has_point(there[s.wall]):
+			over = s
+	if over and over != before:
+		noise("click", 0.6, -8)
+	Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if over else Input.CURSOR_ARROW)
+	for s in spots:
+		s.warm = move_toward(s.warm, float(s == over), delta * 7)
+		s.name.modulate = CLAY.lerp(WET, s.warm)
+		if s.has("use"):
+			s.name.text = s.text.call()
+			s.line.scale.x = 0.55 + 0.45 * s.warm
+			continue
+		if held == s:
+			var share := clampf((there[0].x - s.x) / s.long, 0, 1)
+			s.slider.value = lerpf(s.slider.min_value, s.slider.max_value, share)
+		var share: float = s.slider.ratio
+		s.name.text = "%s %s" % [s.title, s.value.call(s.slider.value)]
+		s.full.scale = Vector3(maxf(share * s.long, 0.001), 0.032, 0.012)
+		s.full.position = walls[0] * Vector3(s.x + share * s.long / 2, s.y, 0.012)
+		s.grip.position = walls[0] * Vector3(s.x + share * s.long, s.y, 0.06)
+		var turn := Vector3.ZERO
+		match s.knob:
+			"eye": turn = Vector3(look.y * 0.5, look.x * 0.7 + 0.5, 0) * (1.0 + s.warm * 0.3)
+			"coffin": turn = Vector3(0, 0, sin(clock * 3.1) * 0.35 * share)
+			"skull": s.grip.get_node("jaw").position.y = -0.043 - 0.018 * share - 0.014 * share * absf(sin(clock * 9))
+		s.grip.basis = walls[0].basis * Basis.from_euler(turn).scaled(Vector3.ONE * (0.85 + s.warm * 0.2))
+	# And the way out.
+	var wants: bool = not over and landed
+	go.get_meta("front").emission = (WET if wants else CLAY) * (0.55 + 0.25 * sin(clock * 4)) if wants else CLAY * 0.25
+	go.get_meta("front").albedo_color = WET if wants else CLAY
+	var together: bool = arena.coop and arena.coop.net.others()
+	var goes_on: bool = arena.coop and not get_tree().paused # for the others
+	say("CLIMB OUT" if how != "death" else "CLIMB AGAIN" if not together else "ALL CLIMB AGAIN")
+	under.text = "click to climb. clear each floor, don't look down" if how == "menu" else "click" if how == "death" else "nobody hunts you in here. click or press Esc" if goes_on else "click or press Esc"
+	hint.text = "after each floor, take an upgrade from a coffin" if how == "menu" else "?seed=%d in the address is this tower" % arena.tower_seed
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouse: # not where it is by now: on a slow computer it has moved on
+		pointer = event.position
+	if how == "":
+		return
+	if event is InputEventMouseMotion and held:
+		react(0)
+	if not event is InputEventMouseButton or event.button_index != MOUSE_BUTTON_LEFT or hud.console.visible:
+		return
+	if not event.pressed:
+		held = {}
+		return
+	react(0)
+	if over:
+		noise("clack", 0.8, -4)
+		shock = maxf(shock, 0.12)
+		if over.has("use"):
+			over.use.call()
+		else:
+			held = over
+			react(0)
+	var near := func(side: int) -> bool: return absf(on_wall(side).x) < 1.2 and on_wall(side).y < DEEP + 0.2
+	if over or how != "death" and (near.call(0) or near.call(2)): # a near miss shouldn't start the game
+		get_viewport().set_input_as_handled()
+
+# --- Dead ---
+
+# Your headstone comes down, and is cut line by line.
+func tell(delta: float) -> void:
+	var since := t - FALLS[1] - 0.25
+	var was := stone_down
+	stone_down = clampf(since / 0.22, 0, 1)
+	stone.position.y = DEEP + pow(1 - stone_down, 2) * 5 * float(landed) + 60 * float(not landed)
+	if was < 1 and stone_down >= 1:
+		shock = 1.0
+		crumble(30, 1.2)
+		noise("thud", 0.6, 6)
+	for i in engraved.size():
+		var due: float = 0.35 + i * 0.22
+		var on: bool = since > due
+		if on and not engraved[i].visible:
+			shock = maxf(shock, 0.45 if i == 1 else 0.2)
+			noise("chunk", 1.2 - i * 0.05, 2)
+			crumble(6, 0.5)
+		engraved[i].visible = on
+		engraved[i].scale = Vector3.ONE * (1 + pow(maxf(1 - (since - due) / 0.12, 0), 2) * 0.8)
+		if i == 2: # it's counted out
+			var n := roundi(arena.score * clampf((since - due) / 0.7, 0, 1))
+			for l: Label3D in engraved[i].get_children():
+				l.text = hud.thousands(n)

@@ -270,7 +270,7 @@ func warm_up() -> void:
 	var all := Node3D.new()
 	all.position.z = -1
 	all.scale = Vector3.ONE * 0.005
-	player.camera.add_child(all)
+	get_viewport().get_camera_3d().add_child(all) # yours, or the one in your grave
 	for id: String in Guns.ALL:
 		all.add_child(Guns.model(id))
 		all.add_child(Guns.model(id, 1))
@@ -369,10 +369,14 @@ func warm_up() -> void:
 	hud.add_child(letters)
 	for lit: bool in [true, false]: # lamps change how things are drawn
 		player.flash_mesh.visible = lit
+		if hud.grave:
+			hud.grave.lamp.visible = lit
 		for i in 2:
 			await get_tree().process_frame
 	all.queue_free()
 	letters.queue_free()
+	if hud.grave:
+		hud.grave.lamp.show()
 	loaded = true
 
 # --- Level ---

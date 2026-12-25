@@ -273,6 +273,53 @@ func rules() -> void:
 	a.hud.volume.value = 1
 	check(AudioServer.get_bus_volume_db(0) == 0, "and all the way up is as it was made")
 	a.free()
+	await grave()
+
+# The menu: you lie in your grave before you start, when you pause and when you're dead.
+func grave() -> void:
+	var a: Node3D = load("res://game/arena.tscn").instantiate()
+	a.tower_seed = 1
+	a.Gore.at_once = true
+	root.add_child(a)
+	await frames(5)
+	var g = a.hud.grave
+	var p = a.player
+	check(paused and g.how == "menu" and g.eye.current, "you start in your grave")
+	var point := func(at: Vector2, how := "") -> void:
+		var e: InputEvent = InputEventMouseButton.new() if how else InputEventMouseMotion.new()
+		if how:
+			e.button_index = MOUSE_BUTTON_LEFT
+			e.pressed = how == "press"
+		e.position = at
+		e.global_position = at
+		root.push_input(e, true)
+	for k in 3: # your head follows the mouse, so what you point at moves a little
+		point.call(g.eye.unproject_position(g.spots[2].grip.global_position))
+		await frames(40)
+	check(g.over == g.spots[2], "the skull on the wall is under your mouse")
+	point.call(g.eye.unproject_position(g.spots[2].grip.global_position), "press")
+	for x: float in [300, 200, 100, 0]:
+		point.call(Vector2(x, 500))
+		await frames(3)
+	point.call(Vector2(0, 500), "release")
+	check(a.hud.volume.value < 0.3 and not a.playing, "pulling it turns the game down, and doesn't start it (%.2f)" % a.hud.volume.value)
+	a.hud.volume.value = 1
+	a.playing = true
+	await frames(10)
+	check(not paused and g.rising > 0 and g.eye.current, "you climb out")
+	await frames(int(g.RISES * 60) + 10)
+	check(p.camera.current and not g.visible, "and are on the roof")
+	a.wave = 3
+	a.playing = false
+	await frames(3)
+	check(g.how == "pause" and g.eye.current and g.engraved[1].get_child(0).text == "3", "pausing puts you back, with the floor on your headstone")
+	a.playing = true
+	await frames(3)
+	check(p.camera.current and not g.visible, "and you're out again at once")
+	p.hurt(100000, p.position + Vector3.RIGHT)
+	await frames(int(g.FALLS[1] * 60) + 130)
+	check(g.how == "death" and g.landed and g.engraved.all(func(l) -> bool: return l.visible), "dead, you fall all the way down, and your headstone comes after you")
+	a.free()
 
 func click() -> void:
 	Input.action_release("shoot")
