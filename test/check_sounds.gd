@@ -203,7 +203,9 @@ func encounter(a, which: String) -> bool:
 			a.cash = 99999
 			await create_timer(1.1).timeout
 			m.use()
+			assert(get_node_count_in_group("playing_gears") == 1)
 			await create_timer(5.6).timeout
+			assert("hammer" in a.heard and "flare" in a.heard and get_node_count_in_group("playing_gears") == 0)
 			m.use()
 			await create_timer(0.6).timeout
 		_: return false
