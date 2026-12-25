@@ -6,6 +6,7 @@ const Arena := preload("res://game/arena.gd")
 const Armory := preload("res://game/armory.gd")
 const Guns := preload("res://game/guns.gd")
 const Chain := preload("res://game/chain.gd")
+const Kit := preload("res://game/kit.gd")
 const Lob := preload("res://game/lob.gd")
 const EARSHOT := 16.0 # metres you hear the bell from
 const STAB := {reach = 3.5, again = 0.3, stays = 14.0} # how far the spike goes, how often it runs someone through, and how long the blood stays on it
@@ -378,6 +379,10 @@ func burn(delta: float) -> void:
 		if f[3] > 0:
 			continue
 		f[3] = TICK
+		if f[2] <= 0 and e.health <= 0 and f[4] == 0 and e.pieces.size() >= e.own: # a friend's fire killed it
+			f[4] = 1
+			f[1] = maxf(f[1], 3.0)
+			e.blacken()
 		if f[2] <= 0 or e.health <= 0:
 			continue
 		for other in arena.near(e.position, 1.35):
@@ -469,6 +474,8 @@ func steer(arrow: Node3D, delta: float) -> void:
 	if to:
 		var speed: float = arrow.velocity.length()
 		arrow.velocity = way.slerp(to, minf(arrow.stats.seeks * delta / maxf(way.angle_to(to), 0.001), 1)).normalized() * speed + Vector3.UP * arrow.DROP * delta
+	if arrow.theirs:
+		return
 	var black = arena.burst(arrow.position, Color("0c0c12"), 1, 0.05)
 	black.shine = 0
 	black.fastest = 0.7
@@ -1124,6 +1131,11 @@ static func thing(what: String, held: String, arena: Node3D) -> Node3D:
 				if part.size() > 3 and part[3] in ["urn", "ash"]:
 					root.add_child(Arena.mesh_box(part[1], Armory.material(part[0], Color.WHITE, 0), part[2] - Guns.FITS.urn.pivots.urn))
 			Arena.merge(root)
+		"mark":
+			var m := MeshInstance3D.new()
+			m.mesh = Kit.Dart.made.mark
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			root.add_child(m)
 		"rope":
 			var line := Arena.mesh_box(Vector3(0.018, 0.018, 1), Arena.matte(Color("34383e")))
 			line.top_level = true

@@ -23,6 +23,8 @@ var stuck_in: Node3D # a zombie, or null for a wall
 var lit := 5.0 # seconds a burning one goes on, once it's stuck
 var look_again := 0.4
 var chain: Node3D # what it pulls along, if anything (chain.gd)
+var by: Node3D # the friend who shot it, and then it does nothing to anybody here
+var theirs := false
 
 static func looking(is_bolt: bool, tail: Color) -> Mesh:
 	var key := [is_bolt, tail]
@@ -72,7 +74,7 @@ func _physics_process(delta: float) -> void:
 	velocity.y -= DROP * delta
 	if stats.has("seeks") and not chained():
 		arena.player.smith.steer(self, delta)
-	if stats.has("burns"):
+	if stats.has("burns") and not theirs: # friends get to see that anyway
 		arena.city.kaboom.flame(position, 0.13, 3)
 	var step := velocity.length() * delta
 	var dir := velocity.normalized()
@@ -80,7 +82,8 @@ func _physics_process(delta: float) -> void:
 	for hit: Dictionary in found.dead:
 		if hit.collider not in done:
 			done.append(hit.collider)
-			arena.player.maul([hit], stats, dir)
+			if not theirs:
+				arena.player.maul([hit], stats, dir)
 			# A body lying against something stops it. One that's in the way doesn't.
 			if hit.has("piece") and arena.ray(hit.position, hit.position + dir * 0.9, Arena.WORLD):
 				stick(hit, dir)
@@ -90,6 +93,17 @@ func _physics_process(delta: float) -> void:
 			continue
 		done.append(hit.collider)
 		var wall := Stake.behind(arena, hit, dir) if bolt else {}
+		if theirs:
+			if wall: # it'll be pinned with one of its own in a moment
+				queue_free()
+				return
+			if hit.collider.kind == "crow":
+				continue
+			if pierce <= 0:
+				stick(hit, dir)
+				return
+			pierce -= 1
+			continue
 		if wall: # through it and into the wall, which it lives through
 			hit.collider.spared = maxi(int(hit.collider.max_health * Stake.KEEPS), 1)
 		arena.player.arrow_hits(hit, gun, stats, dir)
@@ -108,17 +122,19 @@ func _physics_process(delta: float) -> void:
 		return
 	if found.wall:
 		arena.play("thud", found.end, 1.5, 2)
-		arena.burst(found.end, Color("c9b48a"), 6)
+		if not theirs:
+			arena.burst(found.end, Color("c9b48a"), 6)
 		stick({position = found.end, normal = found.normal}, dir)
 		return
-	if not chained(): # that glows enough, and starts right in front of your eyes
+	if not chained() and not theirs: # that glows enough, and starts right in front of your eyes
 		arena.tracer(position, position + dir * step, Color(stats.glow), 0.008, 0.09, null, 0.01)
 	position += dir * step
 	look_at(position + dir, Vector3.UP if absf(dir.y) < 0.98 else Vector3.RIGHT)
 
 # It's in something, and won't come out by itself.
 func settled() -> void:
-	if stats.has("tnt"):
+	life = arena.player.smith.FUSE * 1.1 if stats.has("tnt") else 40.0
+	if stats.has("tnt") and not theirs:
 		arena.player.smith.lay(self, stats)
 
 func stick(hit: Dictionary, dir: Vector3) -> void:
@@ -146,6 +162,11 @@ func chained() -> bool:
 
 # Yours again when you walk over it.
 func wait(delta: float) -> void:
+	if theirs:
+		life -= delta
+		if life <= 0 or not chained() and is_instance_valid(by) and by.global_position.distance_to(global_position) < 1.6: # they have it back
+			queue_free()
+		return
 	if stats.has("burns") and lit > 0:
 		lit -= delta
 		arena.player.smith.smoulder(self, delta)

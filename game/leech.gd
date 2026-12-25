@@ -680,6 +680,8 @@ func finish() -> void:
 func halve(_off: Vector3, normal: Vector3, way: Vector3, _hurts: int, _fast: float) -> void:
 	if health <= 0 or on or in_hand:
 		return
+	if arena.coop and not arena.quiet:
+		arena.coop.net.tell("halved", [tag, normal, way])
 	if rising > 0:
 		rising = 0
 		show()

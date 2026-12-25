@@ -28,7 +28,7 @@ const BLOCKS := {chest = Vector3i(9, 12, 6), shoulders = Vector3i(12, 5, 7), hea
 const BEHIND := 0.1 # seconds: you see them where they were that long ago, or there would be nothing to show when a message is late
 const FLASH := 0.05
 const DRONE := 15 # bytes for each thing they have in the air: what, which one, where, and how it's turned
-const AIR := ["drone", "kamikaze", "apache", "sickle", "stone", "urn", "rope"] # what that can be: from their pockets (kit.gd), then from their guns (smith.gd)
+const AIR := ["drone", "kamikaze", "apache", "sickle", "stone", "urn", "rope", "mark"] # what that can be: from their pockets (kit.gd), then from their guns (smith.gd)
 
 var arena: Node3D
 var who := 0 # its place in LOOKS
@@ -292,6 +292,8 @@ static func snap_drones(p: CharacterBody3D, floor_now: int) -> PackedByteArray:
 	for d: Variant in p.kit.flying:
 		if is_instance_valid(d) and d.is_inside_tree() and d.look.is_visible_in_tree():
 			all.append(["drone" if d is Kit.Quad else "kamikaze" if d is Kit.Dart else "apache", d.get_instance_id(), d.look.global_transform])
+			if d is Kit.Dart and is_instance_valid(d.mark): # where it comes down
+				all.append(["mark", d.mark.get_instance_id(), d.mark.global_transform])
 	all = (all + p.smith.in_air()).slice(0, 20)
 	var out := PackedByteArray([all.size()])
 	out.resize(1 + all.size() * DRONE)
@@ -437,6 +439,12 @@ func lets_fall(what: String, i: int, speed: Vector3) -> void:
 			mag.add_child(one)
 			arena.toss(one, speed + Vector3(randfn(0, 0.2), randfn(0, 0.2), randfn(0, 0.2)), 0.6).remove_from_group("gibs")
 			one.free()
+	elif what == "flare":
+		var stick := Kit.Gunship.flare_model()
+		add_child(stick)
+		stick.global_position = parts[-1].global_position
+		arena.toss(stick, speed, 0.6)
+		stick.free()
 	elif what.begins_with("can "):
 		if what.substr(4) in Soda.sold():
 			var can := Soda.can(what.substr(4))
@@ -448,6 +456,40 @@ func lets_fall(what: String, i: int, speed: Vector3) -> void:
 		var part: Node3D = gun.get_node_or_null(what)
 		if part and part.get_child_count() and part.get_child(0) is MeshInstance3D:
 			arena.toss(part.get_child(0), speed)
+
+const Arrow := preload("res://game/arrow.gd")
+const Chain := preload("res://game/chain.gd")
+var chain: Node3D # the last one they shot
+
+# An arrow of theirs. It flies here as well, and sticks in what it meets here.
+func looses(at: Vector3, speed: Vector3) -> void:
+	if not stats.has("flies"):
+		return
+	var a := Arrow.new()
+	a.arena = arena
+	a.theirs = true
+	a.by = self
+	a.stats = stats
+	a.bolt = stats.has("bolt")
+	a.velocity = speed
+	a.position = at
+	arena.game.add_child(a)
+	a.look_at(at + speed, Vector3.UP if absf(speed.normalized().y) < 0.98 else Vector3.RIGHT)
+
+func looses_chain(at: Vector3, way: Vector3, across: Vector3, power: float) -> void:
+	if not stats.has("flies"):
+		return
+	chain = Chain.new()
+	chain.arena = arena
+	chain.theirs = true
+	chain.stats = stats
+	chain.power = power
+	chain.way = way
+	chain.across = across
+	arena.game.add_child(chain)
+	chain.launch({}, at)
+	for a: Node3D in chain.ends:
+		a.by = self
 
 func fly(delta: float) -> void:
 	for d: Array in drones.values():

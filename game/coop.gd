@@ -50,6 +50,7 @@ const RAGE := 32
 const RISING := 64
 const STAKED := 128
 const KABOOM := 64 # and how it died: in the wave
+const TORCH := 128 # or in flames, running about
 
 var arena: Node3D
 var net: Net
@@ -77,6 +78,7 @@ var streaks := [] # of your shots, since the last message
 var finished := false # everybody starts again
 var seen := 0 # how many of theirs you've seen, for the tests
 var shown: Array = [] # what flies about here, and the marks it leaves, since the last message (arena.burst, spray, mark)
+var wounds := PackedByteArray() # holes you've made in them since the last message
 var due: Array[Array] = [] # what of theirs is to be seen in a moment: [when, whose, what, values]. A mate is shown a little late, and this goes with it
 
 func _init(from: Node3D, line: Net) -> void:
@@ -187,6 +189,12 @@ func run(delta: float, in_menu: bool) -> void:
 		if streaks:
 			net.tell("shot", streaks)
 			streaks = []
+		if wounds:
+			net.tell("wounds", [wounds])
+			wounds = PackedByteArray()
+		var moved := pack_bodies()
+		if moved:
+			net.tell("bodies", [arena.wave, moved])
 		if shown:
 			net.tell("bits", [arena.wave, pack_bits()])
 			shown.clear()
@@ -280,7 +288,8 @@ func step(delta: float) -> void:
 	for f: Array in fallen:
 		var e: Enemy = f[1] if is_instance_valid(f[1]) else null
 		if e:
-			net.tell("died", [f[0], gone_of(e), int(e.burst) | int(e.shattered) << 1 | int(e.kind == "floater" and e.leaking) << 4 | int(e.kind == "leech" and e.in_hand) << 5 | KABOOM * int(arena.city.kaboom.sweeping()), e.kick])
+			e.told_gone = gone_of(e)
+			net.tell("died", [f[0], gone_of(e), int(e.burst) | int(e.shattered) << 1 | int(e.kind == "floater" and e.leaking) << 4 | int(e.kind == "leech" and e.in_hand) << 5 | KABOOM * int(arena.city.kaboom.sweeping()) | TORCH * int(e.torch), e.kick])
 		else:
 			net.tell("died", [f[0], 0, f[2] | KABOOM * int(arena.city.kaboom.sweeping()), f[3]])
 	fallen.clear()
@@ -299,6 +308,15 @@ func step(delta: float) -> void:
 		elif e.unheard > UNHEARD and leads():
 			take(e)
 	arena.alive = roll.size()
+	for e: Enemy in arena.get_tree().get_nodes_in_group("bodies"):
+		if e.touched > 0:
+			e.touched -= delta
+			if e.torn: # another part of someone who's dead already
+				var gone := gone_of(e)
+				if gone & ~e.told_gone:
+					net.tell("ripped", [e.tag, gone])
+				e.told_gone = gone
+		e.torn = false
 	think -= delta
 	if think <= 0:
 		think = 0.5
@@ -693,6 +711,24 @@ func hear(from: int, what: String, v: Array) -> void:
 		"lost":
 			if fits(v, [TYPE_INT, TYPE_INT, TYPE_BOOL]) and roll.has(v[0]):
 				lose(roll[v[0]], v[1], v[2])
+		"charred":
+			var e := anyone(v[0]) if fits(v, [TYPE_INT]) else null
+			if e and has_body(e):
+				arena.quiet = true
+				e.blacken()
+				arena.quiet = false
+		"chilled":
+			if fits(v, [TYPE_INT, TYPE_FLOAT]) and roll.has(v[0]) and roll[v[0]].skin and roll[v[0]].frozen <= 0:
+				roll[v[0]].cold = maxf(roll[v[0]].cold, clampf(v[1], 0, 0.99))
+				roll[v[0]].turn_blue()
+		"ripped":
+			var e := body_of(v[0]) if fits(v, [TYPE_INT, TYPE_INT]) else null
+			if e and has_body(e):
+				arena.quiet = true
+				for i in range(1, mini(e.pieces.size(), e.own)):
+					if v[1] >> i & 1 and not e.pieces[i].has("gone"):
+						e.sever(i, e.random_direction() * 3 + Vector3.UP * 3)
+				arena.quiet = false
 		"died":
 			if fits(v, [TYPE_INT, TYPE_INT, TYPE_INT, TYPE_VECTOR3]):
 				bury(v[0], v[1], v[2], v[3])
@@ -758,7 +794,21 @@ func hear(from: int, what: String, v: Array) -> void:
 		"knock": # they ran into somebody, maybe you
 			if fits(v, [TYPE_INT, TYPE_VECTOR3]) and v[0] == net.me and mates.has(from) and mates[from].global_position.distance_to(arena.player.position) < 4:
 				arena.player.fall.knocked(v[1])
-		"shot", "noise", "bits", "falls", "rubble": # goes with how they look, so it comes when they get there
+		"halved": # a parasite, by a blade
+			if fits(v, [TYPE_INT, TYPE_VECTOR3, TYPE_VECTOR3]) and roll.has(v[0]) and roll[v[0]].kind == "leech" and v[1].length() > 0.5:
+				var e: Enemy = roll[v[0]]
+				dead[e.tag] = true
+				roll.erase(e.tag)
+				arena.alive = roll.size()
+				if not mine(e):
+					e.whose = net.me
+					go_live(e)
+				if e.on or e.in_hand:
+					e.let_go()
+				arena.quiet = true
+				e.halve(Vector3.ZERO, v[1].normalized(), v[2], 0, 6.0)
+				arena.quiet = false
+		"shot", "noise", "bits", "falls", "rubble", "wounds", "bodies", "sliced", "loosed", "chained", "snapped": # goes with how they look, so it comes when they get there
 			if mates.has(from):
 				due.append([clock + Mate.BEHIND, from, what, v])
 		"ice":
@@ -853,6 +903,29 @@ func reveal(from: int, what: String, v: Array) -> void:
 		"falls":
 			if fits(v, [TYPE_STRING, TYPE_INT, TYPE_VECTOR3]):
 				mates[from].lets_fall(v[0], v[1], v[2].limit_length(20))
+		"wounds":
+			if fits(v, [TYPE_PACKED_BYTE_ARRAY]):
+				for i in range(0, mini(v[0].size() - WOUND + 1, WOUND * 60), WOUND):
+					var e := anyone(v[0].decode_u32(i))
+					if e:
+						e.show_wound(v[0][i + 4], Vector3(v[0].decode_s8(i + 5), v[0].decode_s8(i + 6), v[0].decode_s8(i + 7)) / 127 * 0.7, v[0][i + 8] * 2, mates[from].global_position + Vector3.UP * 1.4)
+		"bodies":
+			if fits(v, [TYPE_INT, TYPE_PACKED_BYTE_ARRAY]) and v[0] == arena.wave:
+				move_bodies(v[1])
+		"sliced":
+			if v.size() == 4 and v[1] is Plane and fits([v[0], v[2], v[3]], [TYPE_INT, TYPE_VECTOR3, TYPE_BOOL]) and v[1].is_finite() and v[1].normal.length() > 0.5:
+				var e := body_of(v[0])
+				if e and has_body(e) and e.pieces.size() < e.own + 6 and not e.pieces[0].has("gone"):
+					e.slice(e.pieces[0].mesh.global_transform * v[1].normalized(), v[2].limit_length(3))
+		"loosed":
+			if fits(v, [TYPE_VECTOR3, TYPE_VECTOR3]) and v[1].length() > 1:
+				mates[from].looses(v[0], v[1].limit_length(120))
+		"chained":
+			if fits(v, [TYPE_VECTOR3, TYPE_VECTOR3, TYPE_VECTOR3, TYPE_FLOAT]) and v[1].length() > 0.5 and v[2].length() > 0.5:
+				mates[from].looses_chain(v[0], v[1].normalized(), v[2].normalized(), clampf(v[3], 0, 1))
+		"snapped":
+			if fits(v, [TYPE_INT]) and is_instance_valid(mates[from].chain) and mates[from].chain.broken < 0:
+				mates[from].chain.snap(v[0])
 		"rubble":
 			if fits(v, [TYPE_VECTOR3, TYPE_VECTOR3]):
 				Mate.Smith.rubble(arena, v[0], v[1])
@@ -860,6 +933,66 @@ func reveal(from: int, what: String, v: Array) -> void:
 			if fits(v, [TYPE_INT, TYPE_PACKED_BYTE_ARRAY]) and absi(v[0] - arena.wave) < 2:
 				show_bits(v[1], Vector3.UP * Arena.floor_y(v[0]))
 	arena.quiet = false
+
+# --- What you do to them ---
+
+const WOUND := 9 # bytes for each
+const BODY := 13
+
+# Alive or dead.
+func anyone(tag: int) -> Enemy:
+	return roll[tag] if roll.has(tag) else body_of(tag)
+
+func wounded(e: Enemy, i: int, at: Vector3, power: int) -> void:
+	if wounds.size() >= WOUND * 60 or net.here.size() < 2:
+		return
+	var k := wounds.size()
+	wounds.resize(k + WOUND)
+	wounds.encode_u32(k, e.tag)
+	wounds[k + 4] = i
+	for n in 3:
+		wounds.encode_s8(k + 5 + n, clampi(roundi(at[n] / 0.7 * 127), -127, 127))
+	wounds[k + 8] = clampi(power / 2, 0, 255)
+
+# The plane as its own chest sees it: it may lie somewhere else for the others.
+func sliced(e: Enemy, plane: Plane, way: Vector3) -> void:
+	net.tell("sliced", [e.tag, e.pieces[0].mesh.global_transform.affine_inverse() * plane, way, true])
+
+# Where the dead go whom you've shot, thrown or cut in the last moments. For everybody else they fall by themselves, and are
+# pulled along.
+func pack_bodies() -> PackedByteArray:
+	var out := PackedByteArray()
+	if net.here.size() < 2:
+		return out
+	for e: Enemy in arena.get_tree().get_nodes_in_group("bodies"):
+		if e.touched <= 0 or not e.parts:
+			continue
+		var i := out.size()
+		out.resize(i + BODY)
+		out.encode_u32(i, e.tag)
+		Mate.put_place(out, i + 4, e.parts[0].position - Vector3.UP * Arena.floor_y(arena.wave))
+		for n in 3:
+			out.encode_s8(i + 10 + n, clampi(roundi(e.parts[0].linear_velocity[n] / 40 * 127), -127, 127))
+	return out
+
+func move_bodies(b: PackedByteArray) -> void:
+	for i in range(0, b.size() - BODY + 1, BODY):
+		var e := body_of(b.decode_u32(i))
+		if not e or e.touched > 0 or not has_body(e) or e.rising > 0 or e.stake:
+			continue
+		if not e.parts:
+			e.limp()
+		if not e.parts:
+			continue
+		var speed := Vector3(b.decode_s8(i + 10), b.decode_s8(i + 11), b.decode_s8(i + 12)) / 127 * 40
+		var off: Vector3 = Mate.place(b, i + 4) + Vector3.UP * Arena.floor_y(arena.wave) - e.parts[0].position
+		if off.length() > 4: # that far, it can only be put there
+			for p in e.parts:
+				p.position += off
+		for p in e.parts:
+			if not p.freeze:
+				p.sleeping = false
+				p.linear_velocity = p.linear_velocity.lerp(speed + off.limit_length(4) * 5, 0.5)
 
 # --- What flies about ---
 
@@ -1156,6 +1289,7 @@ func bury(tag: int, gone: int, how: int, kick: Vector3) -> void:
 	if how & KABOOM: # that one pays all of you, whoever's wave was first
 		arena.earn(e.points)
 	arena.quiet = true
+	e.follows = true
 	if not mine(e):
 		e.whose = net.me
 		go_live(e)
@@ -1167,6 +1301,7 @@ func bury(tag: int, gone: int, how: int, kick: Vector3) -> void:
 			if gone >> i & 1 and not e.pieces[i].has("gone") and not e.pieces[e.pieces[i].on].has("gone"):
 				e.sever(i, kick + e.random_direction() * 2 + Vector3.UP * 3)
 		e.shattered = how & 2
+		e.torch = how & TORCH and e.can_torch()
 		e.kick = kick
 		if e.kind == "floater":
 			e.in_head = how & 16

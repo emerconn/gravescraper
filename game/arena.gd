@@ -1749,6 +1749,7 @@ func blast(at: Vector3, reach: float, damage: int, loud := true) -> void:
 	for e: Enemy in get_tree().get_nodes_in_group("bodies"):
 		if e.position.distance_to(at + Vector3.DOWN * 0.9) < reach * 0.75 and damage >= 50 and e.rising <= 0 and not e.burst:
 			later.append([e.get_instance_id(), "blow_apart", [0.5]])
+			e.touched = 2.5
 		for b in e.parts:
 			if b.position.distance_to(at) < reach:
 				b.apply_central_impulse(((b.position - at).normalized() * 5 + Vector3.UP * 3) * b.mass)

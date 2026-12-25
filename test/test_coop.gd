@@ -783,6 +783,85 @@ func shows() -> void:
 		check(m.loose.has(2) and m.loose.has(3) and not m.guns[0].visible, "in both hands, with the gun put away")
 		check(await until(func() -> bool: return not m.loose.values().any(func(n) -> bool: return n.visible), 5), "until it's empty")
 	await all_at("soda")
+
+	# What they do to zombies, alive and dead
+	await hold.call("slug")
+	var e: Node3D
+	if who == 0: # whoever is left from before
+		for old in a.coop.roll.values():
+			old.hurt(1000000)
+	check(await until(func() -> bool: return a.coop.roll.is_empty(), 5), "nobody is left")
+	await all_at("nobody")
+	if who == 0:
+		p.position = Vector3(10, 0, 16)
+		p.rotation.y = 0
+		e = put("walker", Vector3(10, 0, 9), 1)
+		e.max_health = 5000
+		e.health = 5000
+		e.told = 5000
+	check(await until(func() -> bool: return a.coop.roll.size() == 1, 5), "there's one to shoot at")
+	e = a.coop.roll.values()[0] if a.coop.roll else null
+	await wait(0.5)
+	var blocks := func() -> int: return e.pieces.reduce(func(sum: int, q: Dictionary) -> int: return sum + (q.cells.count(1) if q.has("cells") else q.solid.count(1)), 0)
+	var whole: int = blocks.call()
+	await all_at("whole")
+	if who == 0:
+		p.weapon().stats.damage = 20
+		p.weapon().stats.erase("knock")
+		for k in 3:
+			aim(p, e.pieces[0].mesh.global_position + Vector3(0, 0.1 * (k - 1), 0))
+			p.weapon().ammo = 2
+			p.cooldown = 0
+			p.shoot(p.weapon())
+			await wait(0.2)
+	check(await until(func() -> bool: return is_instance_valid(e) and blocks.call() < whole - 12, 4), "%s sees the holes (%d of %d blocks are left)" % [["ONE", "TWO"][who], blocks.call() if is_instance_valid(e) else 0, whole])
+	await all_at("holes")
+	if who == 0:
+		p.guns.assign([a.Guns.make("scythe")])
+		p.equip(0)
+		e = a.coop.roll.values()[0]
+		p.position = e.position + Vector3(0, 0, 1.7)
+		p.rotation.y = 0
+		e.health = 10
+		e.told = 10
+		for k in 4:
+			if e.health > 0 or e.pieces.size() <= 11:
+				p.reap(p.weapon().stats, 0)
+			await wait(0.35)
+	check(await until(func() -> bool: return is_instance_valid(e) and e.health <= 0 and e.pieces.size() > 11, 5), "and it cut in half (%d pieces)" % (e.pieces.size() if is_instance_valid(e) else 0))
+	await all_at("cut")
+	await wait(1.5)
+	if who == 0 and is_instance_valid(e):
+		for d in get_nodes_in_group("bodies"):
+			d.grab(d.position + Vector3(3, 2.5, 3))
+		await wait(1.5)
+		FileAccess.open(notes + "/lies", FileAccess.WRITE).store_string(var_to_str(e.parts[0].position if e.parts else Vector3.INF))
+	await all_at("carried")
+	if is_instance_valid(e) and e.parts:
+		var there: Vector3 = str_to_var(FileAccess.get_file_as_string(notes + "/lies"))
+		check(e.parts[0].position.distance_to(there) < 1.5, "and the body carried about (%.1f m from where it should be)" % e.parts[0].position.distance_to(there))
+	await wait(2)
+	await hold.call("feathers")
+	if who == 0:
+		p.position = Vector3(10, 0, 16)
+		p.rotation.y = PI / 2
+		p.camera.rotation.x = -0.3
+		p.draw = 1.0
+		p.shoot(p.weapon())
+	else:
+		check(await until(func() -> bool: return get_nodes_in_group("arrows").any(func(x) -> bool: return x.theirs), 4), "TWO sees the arrow stick in the floor")
+	await all_at("arrow")
+	if who == 0:
+		p.guns.assign([a.Guns.make("bow", 2)])
+		p.equip(0)
+		await wait(0.5)
+		p.draw = 1.0
+		p.shoot(p.weapon())
+		check(get_nodes_in_group("chains").size() == 1, "ONE shoots the chain")
+	else:
+		check(await until(func() -> bool: return get_nodes_in_group("chains").any(func(x) -> bool: return x.theirs), 4), "TWO sees it")
+		check(await until(func() -> bool: return get_nodes_in_group("chains").is_empty(), 20), "and it goes")
+	await all_at("chain")
 	await wait(1)
 	check(a.coop.mates.size() == 1 and not a.over, "and both go on")
 

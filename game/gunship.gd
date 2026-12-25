@@ -70,6 +70,8 @@ func _ready() -> void:
 	arena.game.add_child(stick)
 	stick.add_child(flare_model())
 	flare = arena.toss(stick.get_child(0), velocity, 0.6)
+	if arena.coop:
+		arena.coop.net.tell("falls", ["flare", 0, velocity])
 	stick.queue_free()
 	look = model()
 	look.scale = Vector3.ONE * BIG

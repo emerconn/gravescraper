@@ -84,6 +84,9 @@ var told := 0 # the health the others know about
 var told_gone := 0 # and the lost pieces
 var torn := false # it has lost one since
 var sore := 0.0 # seconds it stays on you because you hurt it
+var touched := 0.0 # seconds left in which you say where its body goes, because you threw it about
+var follows := false # a friend killed it, so it falls the way it does for them, until you touch it
+var hit_from: Variant = null # where a friend stands who hits it, while that shows here
 var flags := 0
 var track := [] # its last poses, if somebody else moves it
 var standing: Tween # getting to its feet
@@ -1476,7 +1479,7 @@ func torn_out() -> bool:
 	return chest_out
 
 func away() -> Vector3:
-	return (global_position + Vector3.UP - arena.player.camera.global_position).normalized()
+	return (global_position + Vector3.UP - (hit_from if hit_from != null else arena.player.camera.global_position)).normalized()
 
 # --- A KABOOM ---
 
@@ -1529,6 +1532,8 @@ func swept(way: Vector3) -> void:
 			arena.spray(middle(), way, 2.5)
 
 func blacken() -> void:
+	if arena.coop and not arena.quiet and not arena.apart:
+		arena.coop.net.tell("charred", [tag])
 	var chars := create_tween()
 	chars.tween_property(skin, "albedo_color", Arena.CHAR.lerp(Color.WHITE, 0.3 if boss else 0.0), 0.45)
 	if not boss:
@@ -1590,7 +1595,10 @@ func blow_apart(chance: float) -> void:
 
 func tear() -> void:
 	if parts and health <= 0 and not raised:
+		var was: bool = arena.quiet
+		arena.quiet = true # it tears another way for everybody
 		slice(Plane(random_direction(), pieces[0].mesh.global_position), away())
+		arena.quiet = was
 
 # A deadly headshot. Small guns mostly leave a hole or take a slab off; the more overkill, the more likely it's all gone.
 func ruin_head(force: float) -> void:
@@ -1670,10 +1678,12 @@ func wound(i: int, at: Vector3, power: int) -> void:
 		return
 	var radius := clampf(0.14 + power * 0.0011, 0.15, 0.2 if i == 1 else 0.3) * (0.75 if is_limb(i) else 1.0) * (0.6 if boss else 0.8 if kind == "brute" else 1.0)
 	var chunks := Gore.carve(piece, at, radius)
+	if arena.coop and not arena.quiet:
+		arena.coop.wounded(self, i, at, power)
 	knock(i, at, power)
 	jolt += Vector3(0.1, clampf(at.x * -2 if i == 0 else [-0.5, 0.5][int(i in [5, 10])] if i in [3, 5, 8, 10] else 0.0, -0.5, 0.5), randf_range(-0.15, 0.15)) * clampf(power / 50.0, 0.4, 1.4)
 	jolt = jolt.limit_length(0.9)
-	arena.spray(piece.mesh.global_transform * at, away(), clampf(0.25 + power * 0.008, 0.3, 1.5) if chunks else 0.3)
+	pours_out(piece.mesh.global_transform * at, away(), clampf(0.25 + power * 0.008, 0.3, 1.5) if chunks else 0.3)
 	if not piece.has("dirty"): # several pellets, one rebuild
 		piece.dirty = true
 		# Just after the bang, or you wouldn't hear it. Big guns sound deeper.
@@ -1681,6 +1691,24 @@ func wound(i: int, at: Vector3, power: int) -> void:
 		if i > 0 and randf() < 0.35: # bone
 			arena.play("crack", position, randf_range(1.0, 1.4))
 		settle.call_deferred(i)
+
+# The same hole, shot by a friend who's there. Whether it loses something by that, or dies, they say themselves.
+func show_wound(i: int, at: Vector3, power: int, from: Vector3) -> void:
+	if i >= pieces.size() or pieces.size() < 11 or pieces[i].has("gone"):
+		return
+	var piece := pieces[i]
+	hit_from = from
+	Gore.carve(piece, at, clampf(0.14 + power * 0.0011, 0.15, 0.2 if i == 1 else 0.3) * (0.75 if is_limb(i) else 1.0) * (0.6 if boss else 0.8 if kind == "brute" else 1.0))
+	if lives_here():
+		knock(i, at, power)
+	arena.spray(piece.mesh.global_transform * at, away(), clampf(0.25 + power * 0.008, 0.3, 1.5))
+	if piece.has("torn"):
+		if piece.torn.count(1) > 4:
+			arena.add_gib(piece, piece.torn, away() * randf_range(2, 5) + random_direction() * 1.5 + Vector3.UP * randf_range(1, 3.5))
+		piece.erase("torn")
+	arena.play("gore", global_position + Vector3.UP, clampf(1.15 - power * 0.0025, 0.7, 1.15))
+	redraw(i)
+	hit_from = null
 
 # The part that was hit goes with the shot, hangs in its joint for a moment, and takes the rest along.
 func knock(i: int, at: Vector3, power: int) -> void:
@@ -1708,6 +1736,8 @@ func knock(i: int, at: Vector3, power: int) -> void:
 func maul(hit: Dictionary, s: Dictionary, dir: Vector3, force: float) -> void:
 	if not hit.has("piece") or rising > 0 or pieces[hit.piece].has("gone"):
 		return
+	touched = 2.5
+	follows = false
 	var volley := Engine.get_physics_frames() - died < 8 # pellets of the shot that killed it
 	wound(hit.piece, hit.on_piece, s.damage if not s.has("flies") else 10)
 	if not volley:
@@ -1736,6 +1766,8 @@ func maul(hit: Dictionary, s: Dictionary, dir: Vector3, force: float) -> void:
 
 # Cuts the whole body along a plane: chest, head and whatever limbs are in the way. For the dead, who can be cut again.
 func slice(plane: Plane, way: Vector3) -> void:
+	if arena.coop and not arena.quiet:
+		arena.coop.sliced(self, plane, way)
 	if parts:
 		gather()
 	sliced = true
@@ -2123,6 +2155,8 @@ func join(b: RigidBody3D, to: RigidBody3D, at: Vector3, bend: float) -> Joint3D:
 	return j
 
 func shove(speed_now: Vector3) -> void:
+	if health <= 0 and not arena.quiet and not follows:
+		touched = 2.5
 	for b in parts:
 		b.linear_velocity = speed_now * randf_range(0.85, 1.15)
 		b.sleeping = false
@@ -2318,6 +2352,8 @@ func grab(at: Vector3) -> void:
 		return
 	unearth()
 	limp()
+	touched = HELD_TIME + 2.5
+	follows = false
 	held = HELD_TIME
 	thrown = true
 	end_flight()
@@ -2614,6 +2650,10 @@ func glide(delta: float) -> void:
 		frozen = 1
 		hurt(1)
 
+func turn_blue() -> void:
+	skin.emission = Color("2f9ae0")
+	skin.emission_energy_multiplier = minf(cold, 1) * 0.5 # any more and it loses its face
+
 func chill(amount: float, hit: int, power: int) -> void:
 	if frozen > 0 or health <= 0:
 		return
@@ -2625,8 +2665,9 @@ func chill(amount: float, hit: int, power: int) -> void:
 	slow = 1.0
 	if reddens:
 		reddens.kill()
-	skin.emission = Color("2f9ae0")
-	skin.emission_energy_multiplier = minf(cold, 1) * 0.5 # any more and it loses its face
+	turn_blue()
+	if arena.coop and not arena.quiet and int(cold * 5) != int((cold - amount) * 5): # now and then is enough
+		arena.coop.net.tell("chilled", [tag, minf(cold, 0.99)])
 	if cold >= 1 and rising <= 0 and not parts:
 		frozen = FREEZE_TIME
 		arena.play("freeze", position)

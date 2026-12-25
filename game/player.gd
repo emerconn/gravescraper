@@ -1282,6 +1282,8 @@ func loose(g: Dictionary, power := 1.0, many := 1) -> void:
 		if i == s.get("pellets", 1) / 2 and s.has("winch"):
 			smith.pay_out(a)
 		a.look_at(a.position + dir, Vector3.UP if absf(dir.y) < 0.98 else Vector3.RIGHT)
+		if arena.coop:
+			arena.coop.net.tell("loosed", [a.position, a.velocity])
 	if many > 1:
 		var chain := Chain.new()
 		chain.arena = arena
@@ -1292,6 +1294,8 @@ func loose(g: Dictionary, power := 1.0, many := 1) -> void:
 		chain.across = (chain.across - chain.way * chain.across.dot(chain.way)).normalized()
 		arena.game.add_child(chain)
 		chain.launch(g, camera.global_position)
+		if arena.coop:
+			arena.coop.net.tell("chained", [camera.global_position, chain.way, chain.across, power])
 
 func arrow_hits(hit: Dictionary, g: Dictionary, s: Dictionary, dir: Vector3) -> void:
 	var far := Guns.at_range(s, camera.global_position.distance_to(hit.position))
