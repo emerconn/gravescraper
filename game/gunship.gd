@@ -25,6 +25,8 @@ const REST := [0.6, 1.3]
 const ROCKET := 160
 const EVERY := 4.2 # seconds between rockets
 const RIMS := 48
+const SIDES := 12 # of its beam of light
+const WIDE := 2.3 # metres, at the end of it
 const BIG := 1.3 # as big as the real one
 
 static var made := {}
@@ -38,6 +40,8 @@ var idle := 0.0
 var look: Node3D
 var gun: Node3D
 var cone: MeshInstance3D
+var beam: ArrayMesh
+var aimed := Vector3.ZERO # where its light is on its way to
 var spot := OmniLight3D.new()
 var flare: RigidBody3D
 var foe: Node3D
@@ -72,6 +76,7 @@ func _ready() -> void:
 	add_child(look)
 	gun = look.get_node("gun")
 	cone = look.get_node("cone")
+	beam = cone.mesh
 	spot.light_color = Color("d8ecff")
 	spot.light_energy = 3.5
 	spot.omni_range = 7
@@ -298,15 +303,43 @@ func blow(delta: float) -> void:
 		dust.life = 0.9
 		dust.smallest = 0.3
 
-# Its searchlight on there.
+# Its searchlight on there. It ends at the first wall, also where only a part of it meets one: a ray along each of its edges.
 func light_up(at: Vector3) -> void:
-	var to := at + Vector3.UP * 0.4 - cone.global_position
+	var from := cone.global_position
+	aimed = aimed.lerp(at, 0.12) if aimed.distance_to(at) < 30 else at
+	var to := aimed + Vector3.UP * 0.2 - from
 	if to.length() < 0.5:
 		return
+	var turned := Basis.looking_at(to.normalized(), Vector3.UP)
+	cone.global_basis = turned
+	var points := PackedVector3Array()
+	var colors := PackedColorArray()
+	var near: Array[Vector3] = []
+	var far: Array[Vector3] = []
+	var bright: Array[Color] = []
+	for i in SIDES:
+		var a := i * TAU / SIDES
+		var rim := Vector3(cos(a), sin(a), 0)
+		var way := rim * WIDE - Vector3(0, 0, to.length())
+		var hit: Dictionary = arena.ray(from, from + turned * way, Arena.WORLD)
+		var much := from.distance_to(hit.position) / way.length() if hit else 1.0
+		near.append(rim * 0.15)
+		far.append(way * much)
+		bright.append(Color(1, 1, 1, lerpf(0.16, 0.02, much)))
+	for i in SIDES:
+		var j := (i + 1) % SIDES
+		points.append_array([near[i], near[j], far[j], near[i], far[j], far[i]])
+		colors.append_array([Color(1, 1, 1, 0.16), Color(1, 1, 1, 0.16), bright[j], Color(1, 1, 1, 0.16), bright[j], bright[i]])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_COLOR] = colors
+	beam.clear_surfaces()
+	beam.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var wall: Dictionary = arena.ray(from, from + to * 0.97, Arena.WORLD)
 	spot.show()
-	spot.position = spot.position.lerp(at + Vector3.UP * 1.6, 0.12) if spot.position.distance_to(at) < 30 else at + Vector3.UP * 1.6
-	to = spot.position - Vector3.UP * 1.4 - cone.global_position
-	cone.global_basis = Basis.looking_at(to.normalized(), Vector3.UP).scaled_local(Vector3(1, 1, to.length()))
+	spot.position = aimed + Vector3.UP * 1.6 if not wall else wall.position - to.normalized() * 0.9
+	spot.omni_range = 7.0 if not wall else 3.5 # or it would light up what's behind
 
 # Away along a street, faster and faster.
 func leave(delta: float) -> void:
@@ -424,7 +457,7 @@ static func model() -> Node3D:
 		root.add_child(m)
 	var light := MeshInstance3D.new()
 	light.name = "cone"
-	light.mesh = made.cone
+	light.mesh = ArrayMesh.new() # light_up works out where it goes
 	light.material_override = made.beam
 	light.position = Vector3(0, -1.0, -1.2)
 	light.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -552,24 +585,6 @@ static func make() -> void:
 		stick.add_child(Arena.mesh_box(b[0], b[1], b[2]))
 	made.flare = Arena.merge(stick).mesh
 	stick.free()
-	# Its beam: a long wedge of light, one metre long, stretched to where it falls.
-	var points := PackedVector3Array()
-	var colors := PackedColorArray()
-	for i in 4:
-		var a := i * PI / 2 + PI / 4
-		var b := (i + 1) * PI / 2 + PI / 4
-		var near_a := Vector3(cos(a), sin(a), 0) * 0.12
-		var near_b := Vector3(cos(b), sin(b), 0) * 0.12
-		var far_a := Vector3(cos(a) * 1.9, sin(a) * 1.9, -1)
-		var far_b := Vector3(cos(b) * 1.9, sin(b) * 1.9, -1)
-		points.append_array([near_a, near_b, far_b, near_a, far_b, far_a])
-		colors.append_array([Color(1, 1, 1, 0.16), Color(1, 1, 1, 0.16), Color(1, 1, 1, 0.02), Color(1, 1, 1, 0.16), Color(1, 1, 1, 0.02), Color(1, 1, 1, 0.02)])
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = points
-	arrays[Mesh.ARRAY_COLOR] = colors
-	made.cone = ArrayMesh.new()
-	made.cone.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	made.beam = StandardMaterial3D.new()
 	made.beam.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	made.beam.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

@@ -1941,6 +1941,20 @@ func drones() -> void:
 			await physics_frame
 			fired = h.shots
 			hit_wall = hit_wall or h.position.y < 6 or Vector2(h.position.x - a.city.middle.x, h.position.z - a.city.middle.z).length() > 50
+		if how == "leaves": # its searchlight ends at a wall
+			var lit: Vector3 = p.position + Vector3(0, 0, 3)
+			var long := func() -> float:
+				for i in 60:
+					h.light_up(lit)
+				return h.beam.get_aabb().size.z
+			var free_way: float = long.call()
+			var up: Vector3 = h.cone.global_position - lit
+			a.box(what_stands(a), lit + up * 0.3, Vector3(9, 9, 0.6), null)
+			await frames(2)
+			var blocked: float = long.call()
+			check(blocked < free_way * 0.85 and h.spot.position.distance_to(h.cone.global_position) < up.length() * 0.8, "its searchlight ends at a wall (%.0f m, and %.0f without one)" % [blocked, free_way])
+			what_stands(a).free()
+			await frames(2)
 		var dead_now: int = prey.filter(func(e): return not is_instance_valid(e) or e.health <= 0).size()
 		check(dead_now >= 4 and fired > 5 and not hit_wall and h.position.distance_to(p.position) < 40 and h.position.distance_to(p.position) > 20, "it stays near you but not in your face, clear of everything, and tears them up (%d of 6 in 7 s, %d shots)" % [dead_now, fired])
 		if how == "leaves":
