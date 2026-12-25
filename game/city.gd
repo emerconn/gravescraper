@@ -184,6 +184,8 @@ uniform float ash = 0.0; // share of them that are burning ash
 uniform float wind = 0.3;
 uniform vec3 gust; // metres a second
 uniform vec3 blown; // how far that has carried them
+uniform float ceiling = -1e6; // how high it is, over the cells that are white here
+uniform sampler2D covered : filter_nearest;
 varying float seen;
 varying flat float hot; // 1 for embers, 0.5 for ash
 void vertex() {
@@ -198,6 +200,8 @@ void vertex() {
 	p += blown;
 	p = mod(p - CAMERA_POSITION_WORLD + room * 0.5, room) - room * 0.5;
 	seen = (falls ? 1.0 : step(INSTANCE_CUSTOM.w, amount)) * smoothstep(13.0, 8.0, length(p)) * smoothstep(0.4 + slow * 1.4, 1.4 + slow * 1.8, length(p));
+	vec3 spot = CAMERA_POSITION_WORLD + p;
+	if (spot.y < ceiling) { seen *= 1.0 - step(0.5, texelFetch(covered, clamp(ivec2(floor(spot.xz / 2.0)) + 32, ivec2(0), ivec2(63)), 0).r); }
 	vec3 along = normalize(fall + gust);
 	vec3 across = normalize(cross(along, normalize(p)));
 	float wide = mix(0.013, 0.05 + seed.y * 0.05, slow), tall = mix(0.8, wide, slow);
@@ -459,6 +463,12 @@ func lightning() -> void:
 		again.tween_callback(func() -> void: flash = 0.6).set_delay(0.1)
 	get_tree().create_timer(randf_range(0.4, 1.8), false).timeout.connect(func() -> void: arena.play("thunder", null, randf_range(0.85, 1.1)))
 
+# Rain stays out of a building, except where its ceiling is gone.
+func shelter(shell: Node3D) -> void:
+	drops.material_override.set_shader_parameter("ceiling", shell.top() if shell else -1e6)
+	if shell:
+		drops.material_override.set_shader_parameter("covered", shell.shade)
+
 func gust() -> Vector3:
 	return kaboom.way * (-34 * kaboom.murk + 13 * kaboom.returns())
 
@@ -469,7 +479,7 @@ func apply() -> void:
 	env.fog_light_color = now.haze.lerp(Color("8a3a18"), fire * 0.55 + kaboom.murk * 0.3)
 	env.background_color = now.haze
 	env.ambient_light_color = now.light.lerp(Color("ff8a4a"), fire * 0.55).lerp(Color("ffd9a8"), glare)
-	env.ambient_light_energy = 0.6 + flash * 0.5 + fire * 0.12 + glare * 0.5
+	env.ambient_light_energy = (0.6 + flash * 0.5) * (1 - arena.cover * 0.45) + fire * 0.12 + glare * 0.5
 	env.adjustment_brightness = dim * (1 + glare * 0.6)
 	# There's only one light for all of the outside. The fire has it first, low and long, and then the moon gets it back.
 	var moon: DirectionalLight3D = arena.moonlight

@@ -11,6 +11,7 @@ func _initialize() -> void:
 			await rules()
 			await edges()
 		["high"]: await high_up()
+		["inside"]: await indoors()
 		["bot"]: await bot()
 		["guns"]: await guns()
 		["floors"]: await floors()
@@ -39,7 +40,7 @@ func _initialize() -> void:
 			await kaboom(a, a.player)
 			a.free()
 			await thrown_down()
-		_: check(false, "pass rules, high, guns, bot, floors, fliers, bow, fits, mech or kaboom after --")
+		_: check(false, "pass rules, high, inside, guns, bot, floors, fliers, bow, fits, mech or kaboom after --")
 	await finish()
 
 func finish() -> void:
@@ -5440,6 +5441,122 @@ func high_up() -> void:
 	check(left.is_empty() and a.next != null and a.alive == 0, "\"clear\" leaves nobody up there (%s, %d alive)" % [left.map(func(e) -> String: return e.kind), a.alive])
 	a.free()
 
+# Floors with a ceiling, windows and doors.
+func indoors() -> void:
+	var a: Node3D = await new_game()
+	var p = a.player
+	p.god = true
+	a.go_to_floor(2)
+	a.timer = INF
+	a.alive = 100
+	await frames(90) # until it's all there
+	var s = a.shell
+	var ground: float = a.floor_y(2)
+	check(s and s.covered.size() > 150 and s.panes.size() > 8 and s.doors.size() >= 6, "floor 2 is inside: %d panels, %d windows, %d doors" % [s.covered.size(), s.panes.size(), s.doors.size()])
+	check(s.covered.keys().all(func(c: Vector2i) -> bool: return not a.stairs_of(2).cells.has_point(c)), "with the sky open over the stairs")
+	var missing: Array = s.covered.keys().filter(func(c: Vector2i) -> bool: return a.level.get_meta("panels").get(c, []).is_empty())
+	check(missing.is_empty(), "and something to see everywhere else (%d bare)" % missing.size())
+	# Doors: you push them, they push back, and zombies break them.
+	var cell: Vector2i = s.doors.keys()[0]
+	var d: Dictionary = s.doors[cell]
+	var at: Vector3 = a.cell_center(cell.x, cell.y) + Vector3.UP * (ground + 0.05)
+	var stand := func(far: float) -> void:
+		p.position = at - d.along * far
+		p.velocity = Vector3.ZERO
+		p.rotation.y = atan2(-d.along.x, -d.along.z)
+		p.camera.rotation = Vector3.ZERO
+	stand.call(2.0)
+	await frames(20)
+	check(d.shut and not a.ray(at + Vector3.UP - d.along * 1.5, at + Vector3.UP + d.along * 1.5, a.WORLD).is_empty(), "a door is shut, and hides what's behind it")
+	Input.action_press("forward")
+	await frames(60)
+	Input.action_release("forward")
+	check((p.position - at).dot(d.along) > 1.0 and not d.shut, "you just walk through it")
+	p.position = at + d.along * 3
+	await frames(60 * 5)
+	check(d.shut and absf(d.angle) < 0.01, "and it falls shut behind you")
+	var z = dummy(a, at - d.along * 2.0)
+	z.speed = 2.0
+	p.position = at + d.along * 2.2
+	var hits := 0
+	for i in 60 * 6:
+		await physics_frame
+		hits += int(absf(d.speed) > 0.5)
+		if d.broken:
+			break
+	check(d.broken and hits > 5, "a zombie hammers on it until it breaks (%d steps)" % hits)
+	await frames(60)
+	check((z.position - at).dot(d.along) > -0.8, "and comes in")
+	# The ceiling
+	clear(a)
+	a.alive = 100
+	var above: Vector2i = s.covered.keys().filter(func(c: Vector2i) -> bool: return s.plan[c] == "." and c.distance_to(cell) > 4)[0]
+	var under: Vector3 = a.cell_center(above.x, above.y) + Vector3.UP * ground
+	p.position = under + Vector3.UP * 0.05
+	await frames(40)
+	check(a.cover > 0.3, "it's darker and quieter under it (%.2f)" % a.cover)
+	p.guns.assign([a.Guns.make("revolver")])
+	p.equip(0)
+	await frames(40)
+	p.camera.rotation.x = 1.4
+	var many: int = s.covered.size()
+	for i in 8:
+		p.shoot(p.weapon())
+		p.fill(p.weapon())
+		await frames(20)
+	check(s.covered.size() < many and s.covered.size() > many - 4, "shots bring a panel down (%d of %d)" % [many - s.covered.size(), many])
+	many = s.covered.size()
+	var bang: Vector2i = s.covered.keys().filter(func(c: Vector2i) -> bool: return s.plan[c] == "." and c.distance_to(above) > 5)[0]
+	a.blast(a.cell_center(bang.x, bang.y) + Vector3.UP * (ground + 2.5), 5.0, 100)
+	check(s.covered.size() < many, "and explosions tear it open (%d)" % (many - s.covered.size()))
+	# Windows: whoever flies goes through them, and that's the way off the tower.
+	var pane: Dictionary = s.panes.filter(func(w: Dictionary) -> bool: return not w.broken and a.map.get(a.cell_of(w.at - w.out * 3), " ") in ".S" and a.map.get(a.cell_of(w.at - w.out * 5), " ") in ".S")[0]
+	var here: Vector3 = s.to_global(pane.at)
+	p.position = here - pane.out * 5
+	p.position.y = ground + 0.05
+	var flown = dummy(a, here - pane.out * 2.5 - Vector3.UP * (here.y - ground))
+	await frames(5)
+	var before: int = a.score
+	flown.throw_to([here, here + pane.out * 15], 100, false)
+	await frames(100)
+	check(pane.broken and (not is_instance_valid(flown) or flown.position.y < ground - 3), "a thrown zombie goes through the window, and down")
+	# Somebody falls in
+	clear(a)
+	a.alive = 0
+	var came := {}
+	p.position = under + Vector3.UP * 0.05
+	a.to_spawn = 50
+	for i in 40:
+		s.warn(p.position)
+		s.loosens = 0
+		var panels: int = s.covered.size()
+		var shut_panes: int = s.panes.filter(func(w: Dictionary) -> bool: return not w.broken).size()
+		a.spawn_enemy("walker")
+		came.roof = came.get("roof", 0) + int(s.covered.size() < panels)
+		came.window = came.get("window", 0) + int(s.panes.filter(func(w: Dictionary) -> bool: return not w.broken).size() < shut_panes)
+		await frames(20)
+	await frames(60 * 4)
+	var astray := get_nodes_in_group("enemies").filter(func(e) -> bool: return e.health > 0 and (absf(e.position.y - ground) > 0.5 and e.rising <= 0 and not e.parts))
+	check(came.roof > 5 and astray.is_empty(), "they come through the ceiling (%s), and get to their feet %s" % [came, astray.map(func(e): return e.position)])
+	# A KABOOM takes the roof off
+	clear(a)
+	a.alive = 100
+	many = s.covered.size()
+	a.kaboom()
+	await frames(60 * 8)
+	check(many > 100 and s.covered.is_empty() and s.panes.all(func(w: Dictionary) -> bool: return w.broken), "a KABOOM takes the whole roof off (%d panels)" % many)
+	await frames(60 * 5)
+	# And you get out of it again
+	p.god = true
+	clear(a)
+	a.to_spawn = 0
+	a.floor_cleared()
+	await frames(60 * 4)
+	a.enter_next()
+	await frames(10)
+	check(a.wave == 3 and (a.shell == null) == not a.Floors.is_inside(a.tower_seed, 3), "and on the next floor you're somewhere else")
+	a.free()
+
 func crows_among_walls() -> void:
 	var a: Node3D = await new_game()
 	var p = a.player
@@ -5469,6 +5586,7 @@ func floors() -> void:
 	var bad := []
 	var seen := {}
 	var themes := {}
+	var shells := {}
 	var count := 0
 	var others := 0
 	for tower in range(1, 201):
@@ -5494,7 +5612,11 @@ func floors() -> void:
 					ok = ok and map[Vector2i(x, y)] == "."
 			for c in 9: # and always room for the coffins themselves
 				ok = ok and map[Vector2i(1 + c, 13) if n % 2 else Vector2i(8 + c, 2)] == "."
-			ok = ok and (a.Floors.theme(a.tower_seed, n) == a.Floors.theme(a.tower_seed, n + 1)) == (n % 5 != 0)
+			ok = ok and a.Floors.theme(a.tower_seed, n).name != a.Floors.theme(a.tower_seed, n + 1).name
+			shells[a.Floors.shell(a.tower_seed, n)] = shells.get(a.Floors.shell(a.tower_seed, n), 0) + 1
+			if a.Floors.is_inside(a.tower_seed, n):
+				var over: Dictionary = a.Floors.covered(a.tower_seed, n)
+				ok = ok and over.size() > 200 and "D" in map.values() and over.keys().all(func(c): return map[c] != " ")
 			for st in a.STAIRS:
 				for x in st.cells.size.x + 2:
 					for y in st.cells.size.y + 2:
@@ -5511,7 +5633,7 @@ func floors() -> void:
 	a.Floors.picked.clear()
 	check(bad.is_empty() and others == 900, "%d generated floors are all fair and climbable, %d of them the other way %s" % [count, others, bad.slice(0, 5)])
 	check(seen.size() > count * 0.99, "floors are different (%d of %d unique)" % [seen.size(), count])
-	check(themes.size() == a.Floors.THEMES.size(), "every theme turns up")
+	check(themes.size() == a.Floors.THEMES.size() and shells.inside > count / 3, "every theme turns up, and no floor looks like the next one (%s)" % [shells])
 
 	var ours := corners(Transform2D(0, Vector2(a.COLS, a.ROWS) * a.CELL / 2), Vector2.ONE * (a.Floors.REACH * a.CELL + 2) * 2)
 	var inside := []

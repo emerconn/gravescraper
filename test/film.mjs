@@ -78,13 +78,17 @@ func film() -> void:
 ${scene}
 	print("FILM done")
 `);
-const built = spawnSync('./build.sh', {cwd: work, encoding: 'utf8'});
+let built;
+for (let i = 0; i < 4 && !existsSync(join(work, 'build/index.pck')); i++) { // Docker kills it when too much else is running
+	if (i) await sleep(5000);
+	built = spawnSync('./build.sh', {cwd: work, encoding: 'utf8'});
+}
 const wrong = (built.stdout + built.stderr).match(/SCRIPT ERROR.*\n.*/g);
 const children = [], shots = [];
 for (const s of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(s, () => { children.forEach(c => c.kill()); process.exit(1); }); // or the browser goes on without us
 async function run() {
 	if (wrong) throw Error(wrong.join('\n'));
-	if (built.status) throw Error('the build failed. Docker may be out of memory, with too many tests at once (docker ps). ' + (built.stdout + built.stderr).slice(-300)); // or it would wait for the page forever
+	if (!existsSync(join(work, 'build/index.pck'))) throw Error('no build: ' + (built.stdout + built.stderr).slice(-400));
 	children.push(spawn('npx', ['-y', 'wrangler@4.177.0', 'dev', '-c', join(work, 'web/wrangler.jsonc'), '--port', PORT, '--inspector-port', '0'], {stdio: 'ignore'}));
 	const url = `http://localhost:${PORT}/gravescraper/?seed=1`, profile = join(work, 'profile');
 	while (!await fetch(url).then(r => r.ok, () => false)) await sleep(200);

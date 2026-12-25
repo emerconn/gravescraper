@@ -27,6 +27,7 @@ const Downpour := preload("res://game/downpour.gd")
 const Bits := preload("res://game/bits.gd")
 const Rites := preload("res://game/rites.gd")
 const Vents := preload("res://game/vents.gd")
+const Shell := preload("res://game/shell.gd")
 const Chain := preload("res://game/chain.gd")
 const Net := preload("res://game/net.gd")
 const Coop := preload("res://game/coop.gd")
@@ -115,6 +116,7 @@ const PLAYER := 2
 const ENEMY := 4
 const BODY := 16 # ragdoll torsos, so they bump into each other
 const DEAD := 32 # bodies and loose parts: shots tear them up and go on
+const ROOF := 64 # ceilings (shell.gd). Only what moves or shoots meets them: looking up at the sky doesn't
 const FENCE := 8 # invisible: keeps everyone on the tower but lets shots out
 
 static var best := 0
@@ -138,6 +140,8 @@ var spawns: Array[Vector3] = []
 var map := {} # the floor being fought on (floors.gd)
 var area := Rect2i(0, 0, COLS, ROWS) # and which cells it covers
 var level: Node3D # the floor being fought on
+var shell: Shell # what makes it the inside of a building, or null
+var cover := 0.0 # 1 when there's a ceiling over you
 var next: Node3D # the floor above, only once this one is cleared
 var steps: Array[MeshInstance3D] = [] # of the stairs up to it, bottom first
 var ambience := AudioStreamPlayer.new()
@@ -230,6 +234,7 @@ func _ready() -> void:
 	Floors.picked.clear()
 	level = build_floor(1)
 	use_map(1)
+	settle_in()
 	game.add_child(player)
 	hud = Hud.new()
 	hud.console.arena = self
@@ -346,6 +351,12 @@ func warm_up() -> void:
 		smoke.emitting = true
 	for look: Material in [Vents.heat(), moonlit, Guns.Lens.look("acog", true), City.Kaboom.bent("air"), City.Kaboom.bent("daze"), City.Kaboom.bent("wash")]:
 		all.add_child(mesh_box(Vector3.ONE, look, Vector3.LEFT))
+	var pane := MultiMeshInstance3D.new() # a window, and a glass roof
+	pane.multimesh = Chain.copies(1, Color(0.6, 0.8, 0.9, 0.3))
+	pane.multimesh.set_instance_transform(0, Transform3D.IDENTITY)
+	pane.material_override = Shell.glass_look()
+	all.add_child(pane)
+	batch(all, [[Transform3D.IDENTITY, Vector3.ONE, Dressing.new({}, 0).glass("a8d8c0", 0.16)]])
 	var rope := MultiMeshInstance3D.new()
 	rope.multimesh = Chain.copies(1, Color(Guns.LEVEL_COLORS[2]))
 	rope.multimesh.set_instance_transform(0, Transform3D.IDENTITY)
@@ -506,7 +517,7 @@ static func pieces(map: Dictionary, what: String, most: int, but := Rect2i()) ->
 
 # The floor itself, in metres.
 static func ground_plan(tower: int, floor_number: int, most: int, but := Rect2i()) -> Array:
-	return pieces(Floors.generate(tower, floor_number), ".#cPSH", most, but).map(func(r: Rect2i) -> Rect2: return Rect2(r.position * CELL, r.size * CELL))
+	return pieces(Floors.generate(tower, floor_number), ".#cPSHD", most, but).map(func(r: Rect2i) -> Rect2: return Rect2(r.position * CELL, r.size * CELL))
 
 func build_floor(floor_number: int) -> Node3D:
 	var root := Node3D.new()
@@ -518,7 +529,12 @@ func build_floor(floor_number: int) -> Node3D:
 	# Leave a hole for the stairs coming up. In small slabs, because only a few lamps can light each.
 	for r: Rect2 in ground_plan(tower_seed, floor_number, 8, stairs_of(floor_number - 1).cells if floor_number > 1 else Rect2i()):
 		slab(root, r, ground)
-	var lamps := add_edges(root, plan, look)
+	var inside: Shell = null
+	if Floors.is_inside(tower_seed, floor_number):
+		inside = Shell.new()
+		inside.setup(self, floor_number, look)
+		root.add_child(inside)
+	var lamps := add_edges(root, plan, look, inside)
 	# dress() makes these look like something.
 	for r in pieces(plan, "#", 99):
 		box(root, Vector3(r.position.x + r.size.x / 2.0, WALL_H / 2 / CELL, r.position.y + r.size.y / 2.0) * CELL, Vector3(r.size.x * CELL, WALL_H, r.size.y * CELL), null)
@@ -529,7 +545,11 @@ func build_floor(floor_number: int) -> Node3D:
 			player.position = cell_center(at.x, at.y)
 		elif plan[at] == "H":
 			add_pickup(root, cell_center(at.x, at.y))
-	add_lamps(root, plan, look, lamps, floor_number)
+	if inside:
+		inside.glaze()
+		inside.add_lamps(root)
+	else:
+		add_lamps(root, plan, look, lamps, floor_number)
 	var taken := add_shops(root, plan, floor_number)
 	game.add_child(root) # only now, because adding shapes to a body that's in use is slow
 	dress(root, plan, look, floor_number, taken)
@@ -537,7 +557,9 @@ func build_floor(floor_number: int) -> Node3D:
 
 # A parapet around the floor, a railing you can see down through at gaps in it, and a lamp on every corner that sticks out.
 # Returns where the lamps are.
-func add_edges(root: Node3D, plan: Dictionary, look: Dictionary) -> Array[Vector3]:
+func add_edges(root: Node3D, plan: Dictionary, look: Dictionary, inside: Shell = null) -> Array[Vector3]:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([look.name, plan.size()])
 	var rock := rock_of(look)
 	var corners := []
 	var rails := []
@@ -567,6 +589,8 @@ func add_edges(root: Node3D, plan: Dictionary, look: Dictionary) -> Array[Vector
 			var c := r.get_center()
 			var tall := PARAPET_H if outside.call(at + way) else KERB_H
 			box(root, Vector3(c.x, (tall - SLAB_H) / 2, c.y), Vector3(r.size.x, tall + SLAB_H, r.size.y), rock)
+			if inside and tall == PARAPET_H:
+				inside.add_windows(root, r, axis, way, rng)
 			if tall == KERB_H:
 				var long := r.size[axis]
 				for high: float in [0.75, 1.1]:
@@ -582,6 +606,9 @@ func add_edges(root: Node3D, plan: Dictionary, look: Dictionary) -> Array[Vector
 		var out: Vector2 = corner[1]
 		var at := Vector3(corner[0].x + out.x * 0.6, 0, corner[0].y + out.y * 0.6)
 		if lamps.any(func(l: Vector3) -> bool: return l.distance_to(at) < 9):
+			continue
+		if inside:
+			box(root, at + Vector3.UP * (WALL_H + Shell.THICK - 0.5) / 2, Vector3(1.2, WALL_H + Shell.THICK + 0.5, 1.2), rock)
 			continue
 		box(root, at + Vector3.UP * 1.0, Vector3(1.2, 3.0, 1.2), rock)
 		root.add_child(mesh_box(Vector3(0.4, 0.5, 0.4), glow(Color(look.lamp), 2.6) if not unlit else slate, at + Vector3.UP * 2.75))
@@ -637,23 +664,29 @@ func break_crate(at: Vector2i, way: Vector3) -> void:
 	for shape: CollisionShape3D in level.get_node("solid%d" % WORLD).get_children():
 		if shape.position.is_equal_approx(middle + Vector3.UP * CRATE_H / 2):
 			shape.disabled = true
+	var crates: Dictionary = level.get_meta("crates")
+	crumble(crates.get(at, []), middle, way, level.position.y)
+	crates[at] = []
+	middle.y += level.position.y
+	play("splinter", middle)
+	let_fall(AABB(middle - Vector3(CELL / 2, 0, CELL / 2), Vector3(CELL, CRATE_H, CELL)), way)
+
+# These boxes (from Dressing) stop being drawn where they are and fly apart. ground: how high the floor they're on is.
+func crumble(boxes: Array, middle: Vector3, way: Vector3, ground: float) -> void:
 	var broken := []
 	var lit := [] # those that glow
-	var crates: Dictionary = level.get_meta("crates")
-	for b: Array in crates.get(at, []):
+	for b: Array in boxes:
 		var use := ink(b[2])
 		(lit if use[0] == b[2] else broken).append([b[0].scaled_local(b[1]), b[2], use[1]])
 		b[1] = Vector3.ZERO # it may not be drawn yet
 		if b.size() > 3:
 			b[3].set_instance_transform(b[4], Transform3D(Basis.from_scale(Vector3.ZERO), middle))
-	crates[at] = []
 	broken.sort_custom(func(a: Array, b: Array) -> bool: return a[0].basis.determinant() > b[0].basis.determinant())
-	middle.y += level.position.y
 	var flying := lit + broken.slice(0, maxi(10 - lit.size(), 4))
 	for k in flying.size(): # what glows, whole, then lumps of the biggest parts, and splinters of all of them
 		var b: Array = flying[k]
 		var size: Vector3 = b[0].basis.get_scale()
-		var from: Vector3 = b[0].origin + Vector3.UP * level.position.y
+		var from: Vector3 = b[0].origin + Vector3.UP * ground
 		var look: Material = b[1]
 		if k < lit.size():
 			burst(from, look.albedo_color, 24)
@@ -672,8 +705,6 @@ func break_crate(at: Vector2i, way: Vector3) -> void:
 			chips.fastest = 9
 			chips.life = 1.1
 			chips.smallest = 0.35
-	play("splinter", middle)
-	let_fall(AABB(middle - Vector3(CELL / 2, 0, CELL / 2), Vector3(CELL, CRATE_H, CELL)), way)
 
 # Takes the blood and soot off something that goes away.
 func wipe(thing: AABB) -> void:
@@ -716,6 +747,8 @@ func let_fall(crate: AABB, way: Vector3) -> void:
 func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, taken: Dictionary) -> void:
 	var d := Dressing.new(look, hash([tower_seed, floor_number, "dressing"]))
 	var all := Floors.area(tower_seed, floor_number)
+	var covered := Floors.covered(tower_seed, floor_number)
+	var inside: Shell = root.get_node_or_null("shell")
 	var crates := {} # cell: the boxes of the crate there, for when it breaks
 	root.set_meta("crates", crates)
 	var work := 0
@@ -729,9 +762,15 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 		for y in range(corner.y, mini(corner.y + TILE, all.end.y)):
 			for x in range(corner.x, mini(corner.x + TILE, all.end.x)):
 				var at := Vector2i(x, y)
-				if plan[at] in " PH":
-					continue
 				var middle := cell_center(x, y)
+				if at in covered:
+					var above := d.boxes.size()
+					d.ceiling(middle, at, plan[at] != "#")
+					if at not in inside.covered: # it's down already
+						d.boxes.resize(above)
+					inside.get_or_add_panels(root, at).append_array(d.boxes.slice(above))
+				if plan[at] in " PHD":
+					continue
 				var sideways := [Vector2i.LEFT, Vector2i.RIGHT].filter(func(way: Vector2i) -> bool: return plan[at + way] == " ")
 				if plan[at] == "S":
 					var solid := func(way: Vector2i) -> bool: return plan[at + way] in "#c" or plan[at - way] in "#c"
@@ -1305,7 +1344,7 @@ func start_wave() -> void:
 	drop_due = not boss_due # the boss brings its own
 	rare.clear()
 	for kind: String in RARE:
-		for i in clampi((wave - RARE[kind].floor) / RARE[kind].every + 1, 0, RARE[kind].most) if wave >= RARE[kind].floor and not (boss_due and kind in ["crow", "floater", "gargoyle"]) else 0:
+		for i in clampi((wave - RARE[kind].floor) / RARE[kind].every + 1, 0, RARE[kind].most) if wave >= RARE[kind].floor and not ((boss_due or shell) and kind in ["crow", "floater", "gargoyle"]) else 0:
 			rare.append(kind)
 	if twist() == "brutes":
 		rare.append_array(["brute", "brute"])
@@ -1464,7 +1503,13 @@ func enter_next() -> void:
 	level = next
 	next = null
 	use_map(wave + 1)
+	settle_in()
 	start_wave()
+
+# Which building you're in, and what the rain needs to know about it.
+func settle_in() -> void:
+	shell = level.get_node_or_null("shell")
+	city.shelter(shell)
 
 # The stairs rise together to become the floor: the top step locks in first, the bottom one last.
 func seal_hole() -> void:
@@ -1507,6 +1552,7 @@ func go_to_floor(floor_number: int, starts := true) -> void:
 		slab(level, stairwell(floor_number - 1), ground_of(floor_number))
 	city.raise_to(floor_y(floor_number), ground_plan(tower_seed, floor_number, 99))
 	use_map(floor_number)
+	settle_in()
 	var stairs: Rect2i = stairs_of(floor_number).cells
 	player.position = cell_center(stairs.position.x, stairs.position.y - 1) + Vector3.UP * floor_y(floor_number)
 	player.velocity = Vector3.ZERO
@@ -1584,13 +1630,24 @@ func spawn_enemy(kind := "") -> void:
 	if kind in Enemy.BOSSES:
 		boss = e
 	var prey: int = coop.next_prey() if coop else 0
-	e.position = pick_grave(coop.place_of(prey) if coop else player.position) if kind not in Enemy.BOSSES else Boss.spot(self, coop.place_of(prey) if coop else player.position, -player.basis.z)
+	var near_to: Vector3 = coop.place_of(prey) if coop else player.position
+	e.position = pick_grave(near_to) if kind not in Enemy.BOSSES else Boss.spot(self, near_to, -player.basis.z)
 	game.add_child(e)
+	var how: Variant = shell.way_in(near_to) if shell and legs and wave > 0 and kind in ["walker", "runner", "spitter", "host"] else null # not by the grave
 	if not legs and not e.boss and kind not in RARE:
 		e.start_legless()
 	alive += 1
+	if how:
+		e.whose = prey if coop else -1
+		shell.let_in(e, how)
 	if coop:
 		coop.born(e, prey, maxi(to_spawn - 1, 0))
+	if shell and to_spawn > 1 and randf() < 0.45:
+		shell.warn(near_to)
+
+# Whether this machine moves it.
+func is_ours(e: Enemy) -> bool:
+	return not coop or coop.mine(e)
 
 # More of them than the floor would have had.
 func wake(many: int) -> void:
@@ -1764,6 +1821,8 @@ func near(at: Vector3, reach: float, group := "enemies") -> Array:
 
 # Only hurts zombies.
 func blast(at: Vector3, reach: float, damage: int, loud := true, sound := "") -> void:
+	if shell and damage >= 50:
+		shell.shock(at, reach)
 	var hit := near(at + Vector3.DOWN * 0.9, reach)
 	hit.sort_custom(func(a: Enemy, b: Enemy) -> bool: return a.position.distance_squared_to(at) < b.position.distance_squared_to(at))
 	for e: Enemy in hit: # the nearest at once, the rest as soon as there's time for it
@@ -1898,14 +1957,15 @@ func listen(delta: float) -> void:
 		rain.volume_db = -60
 		rain.play()
 	var hurt := maxf(clampf(1 - (player.health - 10) / 35.0, 0, 1), player.fall.stunned)
+	cover = move_toward(cover, float(shell != null and shell.is_covered(player.position)), delta * 1.6)
 	var before := danger.beat
 	danger.listen(self, delta, hurt)
 	if danger.beat > before: # you hear it, so you see it
 		hud.pulse = 1
 	var returning := city.kaboom.returns()
 	var hush_db := 0.0 if city.kaboom.since < City.Kaboom.LEAVES else danger.hush_db * (1 - returning)
-	rain.volume_db = linear_to_db(maxf(city.now.rain, 0.001)) + Sfx.LEVELS.rain - hush_db
-	ambience.volume_db = Sfx.LEVELS.wind + city.now.wind * 5 - hush_db
+	rain.volume_db = linear_to_db(maxf(city.now.rain, 0.001)) + Sfx.LEVELS.rain - hush_db - cover * 9
+	ambience.volume_db = Sfx.LEVELS.wind + city.now.wind * 5 - hush_db - cover * 7
 	if city.kaboom.since < City.Kaboom.LEAVES:
 		ambience.volume_db += 8 * (1 - smoothstep(0, 1.65, absf(city.kaboom.due(player.position))))
 	ambience.volume_db += 7 * returning
@@ -2148,7 +2208,7 @@ func catch_up() -> void:
 # Where the blood of a few sprays lands. A body blown apart throws a hundred drops at once, so they take turns.
 func stain() -> void:
 	for s: Array in stains.slice(0, STAINS):
-		var hit := ray(s[0], s[0] + s[1], WORLD)
+		var hit := ray(s[0], s[0] + s[1], WORLD | ROOF)
 		if hit:
 			splat(hit.position, hit.normal, randf_range(0.12, 0.3) * (0.8 + s[2] * 0.4))
 		else:

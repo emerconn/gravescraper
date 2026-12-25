@@ -533,6 +533,8 @@ func roll(delta: float) -> void:
 				fragile.erase(c)
 				arena.smash(c, -way)
 				break
+	if arena.shell:
+		arena.shell.sweep(due, -way)
 	for g: RigidBody3D in arena.get_tree().get_nodes_in_group("gibs"):
 		var ago := -due(g.position)
 		if ago >= 0 and ago < delta and not g.freeze:

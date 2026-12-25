@@ -2128,7 +2128,7 @@ func limp(joined := true) -> void:
 		b.continuous_cd = true # or fast ones go through walls
 		b.angular_damp = 0.6
 		b.collision_layer = Arena.ENEMY if health > 0 else Arena.DEAD
-		b.collision_mask = Arena.WORLD
+		b.collision_mask = Arena.WORLD | Arena.ROOF
 		if parts.is_empty(): # only torsos bump into each other, which is enough and much cheaper
 			b.collision_layer |= Arena.BODY
 			b.collision_mask |= Arena.BODY
@@ -2242,7 +2242,7 @@ func end_flight() -> void:
 	if goals:
 		goals = []
 		for b in parts:
-			b.collision_mask |= Arena.WORLD
+			b.collision_mask |= Arena.WORLD | Arena.ROOF
 
 func fly(delta: float) -> void:
 	var torso := parts[0]
@@ -2384,6 +2384,10 @@ func grab(at: Vector3) -> void:
 func tumble(delta: float) -> void:
 	var torso := parts[0]
 	position = torso.position + Vector3.DOWN * 0.9 * size
+	if arena.shell and torso.linear_velocity.length() > 4:
+		arena.shell.pierce(torso.position, torso.position + torso.linear_velocity * delta * 3)
+		if goals: # thrown over the walls
+			arena.shell.burst_through(torso.position, torso.position + torso.linear_velocity * delta)
 	if held <= 0 and torso.linear_velocity.length() > 6 and (ram or thrown and arena.has("dominoes")):
 		run_over(position, 1.5 if ram else 1.9, torso.linear_velocity.normalized())
 	if goals:

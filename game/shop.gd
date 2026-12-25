@@ -208,7 +208,7 @@ func build_way() -> void:
 	var cell := minf(1.24 / ends.size.x, 1.2 / ends.size.y)
 	var turned := -1.0 if arena.stairs_of(arena.wave).up > 0 else 1.0
 	var steps: Rect2i = arena.stairs_of(number).cells
-	for layer: Array in [[".cPSH", 0.03, "6c7871"], ["#", 0.07, "dfe4da"], ["c", 0.05, "c08038"]]:
+	for layer: Array in [[".cPSHD", 0.03, "6c7871"], ["#", 0.07, "dfe4da"], ["c", 0.05, "c08038"]]:
 		for r: Rect2i in Arena.pieces(plan, layer[0], 99):
 			var mid := (Vector2(r.position) + Vector2(r.size) / 2 - Vector2(ends.position) - Vector2(ends.size) / 2) * cell * turned
 			parts.append([Vector3(mid.x, 1.0 - mid.y, 0.13 + layer[1] / 2), Vector3(r.size.x * cell, r.size.y * cell, layer[1]), layer[2]])

@@ -1,0 +1,703 @@
+extends Node3D
+# What makes a floor the inside of a building: a ceiling that comes down panel by panel, windows all around that shatter, doors
+# you push open and zombies smash, and lamps that flicker. One of these hangs on each inside floor ("shell"), and arena.shell is
+# the one you're in, or null. It must always stay easy to throw zombies off the tower, so whatever flies goes through the glass.
+
+const Arena := preload("res://game/arena.gd")
+const Floors := preload("res://game/floors.gd")
+const THICK := 0.25 # of the ceiling, which lies on the walls
+const SILL := Arena.PARAPET_H
+const HEAD := 3.45 # the top of the windows
+const BAY := 4.0 # about how wide each is
+const DOOR := Vector3(1.9, 2.7, 0.12)
+const SHUTS := 2.6 # seconds after the last one went through
+const HOLDS := 1.3 # how much a door stands: a walker's strength for so many seconds
+const WARNS := 1.25 # seconds of dust before somebody comes through the ceiling
+const FLIES := 3.2 # seconds the roof is in the air when a KABOOM tears it off
+const REACH := 32 # cells from the middle to the edge of the map of what's covered
+const GLASS := """
+shader_type spatial;
+render_mode cull_disabled, shadows_disabled;
+void fragment() {
+	float edge = pow(1.0 - abs(dot(NORMAL, VIEW)), 2.0);
+	ALBEDO = COLOR.rgb * 0.5;
+	EMISSION = COLOR.rgb * (0.03 + edge * 0.12) + COLOR.rgb * step(0.5, COLOR.a) * 0.25;
+	ROUGHNESS = 0.06;
+	METALLIC = 0.4;
+	ALPHA = min(COLOR.a + edge * 0.3, 0.85);
+}
+"""
+
+static var glass: ShaderMaterial
+static var leaves := {} # theme: the mesh of half a door
+
+var arena: Node3D
+var look: Dictionary
+var number := 0
+var plan := {}
+var covered := {} # cell: true while its panel is up there
+var shapes := {} # cell: its collision
+var worn := {} # cell: how much it has been shot
+var roof := StaticBody3D.new()
+var panes: Array[Dictionary] = [] # {at: the middle, out: which way is outside, wide, broken, i: which copy, bars: its boxes}
+var sheets := MultiMeshInstance3D.new()
+var doors := {} # cell: {node, body, leaves, along: which way it leads, angle, speed, idle, strain, shut, broken}
+var lamps := [] # {light, on, off, cell, mood, t}
+var loose := Vector2i.MAX # the panel that somebody is about to come through
+var loosens := 0.0 # and seconds until it's ready
+var torn := [] # panels in the air: [where, speed, spin, how long]
+var flying: MultiMeshInstance3D
+var map := Image.create_empty(REACH * 2, REACH * 2, false, Image.FORMAT_R8)
+var shade: ImageTexture # the same as a picture, so the rain knows
+var due := false # the picture has to be sent again
+
+static func glass_look() -> ShaderMaterial:
+	if not glass:
+		glass = ShaderMaterial.new()
+		glass.shader = Shader.new()
+		glass.shader.code = GLASS
+	return glass
+
+func setup(from: Node3D, floor_number: int, of: Dictionary) -> void:
+	arena = from
+	number = floor_number
+	look = of
+	name = "shell"
+	plan = Floors.generate(arena.tower_seed, number)
+	covered = Floors.covered(arena.tower_seed, number).duplicate()
+	roof.collision_layer = Arena.ROOF
+	add_child(roof)
+	for at: Vector2i in covered:
+		var shape := CollisionShape3D.new()
+		shape.shape = BoxShape3D.new()
+		shape.shape.size = Vector3(Arena.CELL, THICK, Arena.CELL)
+		shape.position = arena.cell_center(at.x, at.y) + Vector3.UP * (Arena.WALL_H + THICK / 2)
+		roof.add_child(shape)
+		shapes[at] = shape
+		shade_at(at, true)
+	shade = ImageTexture.create_from_image(map)
+	for at: Vector2i in plan:
+		if plan[at] == "D":
+			hang(at)
+
+func shade_at(at: Vector2i, on: bool) -> void:
+	var spot := at + Vector2i.ONE * REACH
+	if Rect2i(Vector2i.ZERO, map.get_size()).has_point(spot):
+		map.set_pixelv(spot, Color.WHITE if on else Color.BLACK)
+		due = true
+
+func is_covered(p: Vector3) -> bool:
+	return Vector2i(floori(p.x / Arena.CELL), floori(p.z / Arena.CELL)) in covered
+
+func top() -> float:
+	return global_position.y + Arena.WALL_H
+
+# --- Windows ---
+
+# The wall above a parapet: posts, a lintel, and glass between them. r: where the parapet is, axis: which way it runs.
+func add_windows(root: Node3D, r: Rect2, axis: int, out: Vector2i, rng: RandomNumberGenerator) -> void:
+	var rock: Material = Arena.rock_of(look)
+	var c := r.get_center()
+	var long: float = r.size[axis]
+	var bays := maxi(roundi(long / BAY), 1)
+	var wide := long / bays
+	var high := Arena.WALL_H + THICK
+	var spot := func(along: float, y: float) -> Vector3: return Vector3(c.x + (along if axis == 0 else 0.0), y, c.y + (along if axis == 1 else 0.0))
+	var size := func(along: float, y: float, across: float) -> Vector3: return Vector3(along, y, across) if axis == 0 else Vector3(across, y, along)
+	arena.box(root, spot.call(0.0, (HEAD + high) / 2), size.call(long, high - HEAD, 0.5), rock)
+	for i in bays + 1:
+		var along := clampf(i * wide - long / 2, 0.2 - long / 2, long / 2 - 0.2)
+		arena.box(root, spot.call(along, (SILL + HEAD) / 2), size.call(0.4, HEAD - SILL, 0.5), rock)
+	for i in bays:
+		var middle: Vector3 = spot.call((i + 0.5) * wide - long / 2, (SILL + HEAD) / 2)
+		var bars := []
+		if rng.randf() < 0.14: # boarded up
+			for k in 4:
+				bars.append([Transform3D(Basis(Vector3(out.x, 0, out.y), rng.randf_range(-0.12, 0.12)), middle + Vector3.UP * (0.85 - k * 0.55)), size.call(wide - 0.3, 0.42, 0.07), arena.planks])
+		else:
+			for k: float in [-0.5, 0.0, 0.5]:
+				bars.append([Transform3D(Basis(), middle + (Vector3(1, 0, 0) if axis == 0 else Vector3(0, 0, 1)) * (wide - 0.4) * k * 0.98), size.call(0.07, HEAD - SILL, 0.09), arena.slate])
+			bars.append([Transform3D(Basis(), middle + Vector3.UP * 0.45), size.call(wide - 0.4, 0.07, 0.09), arena.slate])
+		Arena.batch(root, bars)
+		panes.append({at = middle, out = Vector3(out.x, 0, out.y), wide = wide - 0.4, broken = false, bars = bars, color = tint(rng)})
+
+func tint(rng: RandomNumberGenerator) -> Color:
+	if look.wall == "arch": # stained
+		return Color(["b02a1a", "1a4ab0", "b0841a", "1a8a4a", "6a2ab0"][rng.randi() % 5], 0.55)
+	if look.wall == "neon":
+		return Color("402a60", 0.5)
+	return Color("9fd0d8", 0.12)
+
+# All of them at once. Behind each are six splinters that stay in the frame when it breaks.
+func glaze() -> void:
+	var copies := MultiMesh.new()
+	copies.transform_format = MultiMesh.TRANSFORM_3D
+	copies.use_colors = true
+	copies.mesh = Arena.box_mesh(Vector3.ONE)
+	copies.instance_count = panes.size() * 7
+	for i in panes.size():
+		var p := panes[i]
+		p.i = i
+		copies.set_instance_transform(i * 7, Transform3D(Basis.looking_at(p.out).scaled_local(Vector3(p.wide, HEAD - SILL, 0.03)), p.at))
+		for k in 7:
+			copies.set_instance_color(i * 7 + k, p.color if k == 0 else Color(p.color.lightened(0.3), 0.6))
+			if k:
+				copies.set_instance_transform(i * 7 + k, Transform3D(Basis.from_scale(Vector3.ZERO), p.at))
+	sheets.multimesh = copies
+	sheets.material_override = glass_look()
+	sheets.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(sheets)
+
+# Something goes from here to there: a shot, or somebody. Breaks the windows in between.
+func pierce(from: Vector3, to: Vector3) -> bool:
+	if arena.is_roof(to) and arena.is_roof(from):
+		return false
+	var a := to_local(from)
+	var b := to_local(to)
+	for p in panes:
+		if p.broken:
+			continue
+		var before: float = (a - p.at).dot(p.out)
+		var after: float = (b - p.at).dot(p.out)
+		if before * after > 0 or before == after:
+			continue
+		var at := a.lerp(b, before / (before - after))
+		if absf(at.y - p.at.y) < (HEAD - SILL) / 2 + 0.3 and absf((at - p.at).dot(p.out.cross(Vector3.UP))) < p.wide / 2 + 0.3:
+			break_pane(p.i, (b - a).normalized())
+			return true
+	return false
+
+# Something flies up through the ceiling, or down, and takes the panel along.
+func burst_through(from: Vector3, to: Vector3) -> void:
+	if (from.y - top()) * (to.y - top()) < 0:
+		var at := from.lerp(to, (top() - from.y) / (to.y - from.y))
+		if is_covered(at):
+			drop(arena.cell_of(at), Vector3.UP * signf(to.y - from.y))
+
+func break_pane(i: int, way: Vector3, told := true) -> void:
+	var p := panes[i]
+	if p.broken:
+		return
+	p.broken = true
+	if arena.coop and told and not arena.quiet:
+		arena.coop.net.tell("shell", ["pane", Vector2i(i, 0), way])
+	arena.by_itself(smash_pane.bind(p, way))
+
+func smash_pane(p: Dictionary, way: Vector3) -> void:
+	var gone := Transform3D(Basis.from_scale(Vector3.ZERO), p.at)
+	sheets.multimesh.set_instance_transform(p.i * 7, gone)
+	for b: Array in p.bars:
+		b[3].set_instance_transform(b[4], gone)
+	var side: Vector3 = p.out.cross(Vector3.UP)
+	for k in 6: # what stays in the frame
+		var up := k % 2 == 0
+		var at: Vector3 = p.at + side * randf_range(-0.48, 0.48) * p.wide + Vector3.UP * (HEAD - SILL) * (0.5 if up else -0.5)
+		var tall := randf_range(0.2, 0.6)
+		sheets.multimesh.set_instance_transform(p.i * 7 + 1 + k, Transform3D(Basis.looking_at(p.out).rotated(p.out, randf_range(-0.5, 0.5)).scaled_local(Vector3(randf_range(0.1, 0.35), tall, 0.03)), at))
+	var middle := to_global(p.at)
+	for k in 5:
+		var from: Vector3 = middle + side * (k - 2) * p.wide * 0.2 + Vector3.UP * randf_range(-0.8, 0.8)
+		for big: bool in [false, true]:
+			var b = arena.burst(from, Color("bfe4ea") if look.wall != "arch" else Color(p.color, 1).lightened(0.3), 9 if big else 22, 0.13 if big else 0.05)
+			b.direction = way + Vector3.UP * 0.25
+			b.spread = 50
+			b.slowest = 1.5
+			b.fastest = 9
+			b.life = 1.3
+			b.smallest = 0.3
+	arena.play("shatter", middle, randf_range(0.95, 1.15), 3)
+	arena.player.shake = maxf(arena.player.shake, clampf(0.5 - middle.distance_to(arena.player.position) / 20, 0, 0.35))
+
+# --- The ceiling ---
+
+# It has been shot. A panel stands a few hits.
+func wear(at: Vector3, hurts: float) -> void:
+	var cell: Vector2i = arena.cell_of(at)
+	if cell in covered:
+		worn[cell] = worn.get(cell, 0.0) + hurts
+		if worn[cell] > 130:
+			drop(cell, Vector3.DOWN)
+
+# What a shot does to the ceiling or a door it ended in.
+func shot(shot: Dictionary, s: Dictionary, dir: Vector3) -> void:
+	if shot.what == roof:
+		wear(shot.end + dir * 0.1, s.damage)
+	elif shot.what.has_meta("door"):
+		batter(shot.what.get_meta("door"), s.damage / 260.0, dir)
+
+# Opens it above here: for whatever comes through it, and for explosions.
+func open_roof(at: Vector3, reach: float, way := Vector3.DOWN) -> void:
+	var middle := Vector2(at.x, at.z)
+	for cell: Vector2i in covered.keys():
+		var c: Vector3 = arena.cell_center(cell.x, cell.y)
+		if middle.distance_to(Vector2(c.x, c.z)) < reach + 0.9:
+			drop(cell, way)
+
+func drop(cell: Vector2i, way: Vector3, told := true) -> void:
+	if cell not in covered or plan[cell] == "#" and way == Vector3.DOWN: # what lies on a wall stays there
+		return
+	if arena.coop and told and not arena.quiet:
+		arena.coop.net.tell("shell", ["panel", cell, way])
+	arena.by_itself(bring_down.bind(cell, way))
+
+func take_off(cell: Vector2i) -> Array:
+	covered.erase(cell)
+	shapes[cell].disabled = true
+	shade_at(cell, false)
+	var all: Array = get_parent().get_meta("panels", {}).get(cell, [])
+	for lamp: Dictionary in lamps:
+		if lamp.cell == cell and lamp.mood != "dead":
+			lamp.mood = "dead"
+			lamp.on.hide()
+			lamp.off.hide()
+			lamp.light.light_energy = 0
+			arena.burst(lamp.light.global_position, Color("fff0c0"), 40)
+			arena.play("casing", lamp.light.global_position, 0.6, 4)
+	return all
+
+func bring_down(cell: Vector2i, way: Vector3) -> void:
+	var middle: Vector3 = arena.cell_center(cell.x, cell.y) + Vector3.UP * (Arena.WALL_H + THICK / 2)
+	arena.crumble(take_off(cell), to_global(middle) - Vector3.UP * 0.1, way, global_position.y)
+	var at := to_global(middle) + Vector3.DOWN * 0.3
+	for k in 4: # plaster dust, that hangs there for a while
+		var dust = arena.burst(at + Vector3(randf_range(-0.8, 0.8), 0, randf_range(-0.8, 0.8)), Color(look.stone).lightened(0.25).darkened(randf() * 0.4), 9, 0.3)
+		dust.direction = Vector3.DOWN
+		dust.spread = 40
+		dust.slowest = 0.5
+		dust.fastest = 4.5
+		dust.damping = 2.5
+		dust.gravity = 0.5
+		dust.life = 1.7
+		dust.shrinks = true
+	arena.wipe(AABB(to_global(middle) - Vector3(1, THICK / 2 + 0.02, 1), Vector3(2, THICK + 0.04, 2)))
+	arena.play("splinter", at, 0.7)
+	arena.play("thud", at + Vector3.DOWN * 3, 0.7)
+	for e in arena.near(at + Vector3.DOWN * 4, 1.3): # on somebody's head
+		if e.rising <= 0 and not e.parts:
+			e.stagger(Vector3(randfn(0, 1), 0, randfn(0, 1)).normalized(), 3)
+
+# A KABOOM goes over it: everything it reaches is torn off and carried away. due: how long until it's there, in seconds.
+func sweep(until: Callable, way: Vector3) -> void:
+	for p in panes:
+		if not p.broken and until.call(to_global(p.at)) < 0.02:
+			break_pane(p.i, way, false)
+			break # one each step makes a noise that runs along
+	for cell: Vector2i in covered.keys():
+		var at := to_global(arena.cell_center(cell.x, cell.y) + Vector3.UP * (Arena.WALL_H + THICK / 2))
+		if until.call(at) > 0:
+			continue
+		if roof.collision_layer: # it's one big body, and changing that bit by bit would take long
+			roof.collision_layer = 0
+		if not flying:
+			flying = MultiMeshInstance3D.new()
+			flying.multimesh = MultiMesh.new()
+			flying.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+			flying.multimesh.use_colors = true
+			flying.multimesh.mesh = Arena.box_mesh(Vector3(1.9, THICK, 1.9))
+			flying.multimesh.instance_count = covered.size()
+			flying.multimesh.visible_instance_count = 0
+			for i in covered.size():
+				flying.multimesh.set_instance_color(i, Color(look.stone).darkened(randf() * 0.5))
+			flying.material_override = Arena.ink(Arena.matte(Color.WHITE))[0] # one that's been drawn before
+			arena.wipe(AABB(Vector3(-200, top() - 0.05, -200), Vector3(400, THICK + 0.1, 400)))
+			flying.top_level = true
+			add_child(flying)
+		take_off(cell).map(func(b: Array) -> void:
+			b[1] = Vector3.ZERO
+			if b.size() > 3:
+				b[3].set_instance_transform(b[4], Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO)))
+		torn.append([Transform3D(Basis(), at), way * randf_range(17, 36) + Vector3(randfn(0, 3), randf_range(6, 17), randfn(0, 3)), Vector3(randfn(0, 4), randfn(0, 2), randfn(0, 4)), 0.0])
+
+func carry(delta: float) -> void:
+	if not torn:
+		return
+	flying.multimesh.visible_instance_count = mini(torn.size(), flying.multimesh.instance_count)
+	for i in flying.multimesh.visible_instance_count:
+		var t: Array = torn[i]
+		t[3] += delta
+		if t[3] > FLIES + 0.2:
+			continue
+		t[1].y -= 7 * delta
+		t[0].origin += t[1] * delta
+		var spin: Vector3 = t[2]
+		t[0].basis = t[0].basis.rotated(spin.normalized(), spin.length() * delta).orthonormalized()
+		flying.multimesh.set_instance_transform(i, t[0].scaled_local(Vector3.ONE * smoothstep(FLIES, FLIES - 0.5, t[3])))
+	if torn[-1][3] > FLIES:
+		flying.queue_free()
+		flying = null
+		torn.clear()
+
+# --- Doors ---
+
+func hang(at: Vector2i) -> void:
+	var along := Vector3.RIGHT if plan.get(at + Vector2i.UP, " ") == "#" else Vector3.BACK # the way you go through it
+	var node := Node3D.new()
+	node.position = arena.cell_center(at.x, at.y)
+	node.rotation.y = 0.0 if along == Vector3.BACK else PI / 2
+	add_child(node)
+	var top_at := (DOOR.y + Arena.WALL_H) / 2
+	var frame := StaticBody3D.new()
+	frame.collision_layer = Arena.WORLD
+	node.add_child(frame)
+	var above := CollisionShape3D.new()
+	above.shape = BoxShape3D.new()
+	above.shape.size = Vector3(2, Arena.WALL_H - DOOR.y, 1.0)
+	above.position.y = top_at
+	frame.add_child(above)
+	var trim := []
+	for b: Array in [[Vector3(2, Arena.WALL_H - DOOR.y, 1.0), Vector3(0, top_at, 0), "stone", 0.0], [Vector3(2, 0.14, 1.16), Vector3(0, DOOR.y + 0.07, 0), "stone", 0.35], [Vector3(0.12, DOOR.y, 1.16), Vector3(-0.98, DOOR.y / 2, 0), "stone", 0.35], [Vector3(0.12, DOOR.y, 1.16), Vector3(0.98, DOOR.y / 2, 0), "stone", 0.35]]:
+		trim.append([Transform3D(Basis(), b[1]), b[0], Arena.matte(Color(look[b[2]]).darkened(b[3]))])
+	Arena.batch(node, trim)
+	var body := StaticBody3D.new()
+	body.collision_layer = Arena.WORLD
+	body.set_meta("door", at)
+	node.add_child(body)
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = Vector3(2, DOOR.y, 0.2)
+	shape.position.y = DOOR.y / 2
+	body.add_child(shape)
+	var both: Array[MeshInstance3D] = []
+	for side: float in [-1.0, 1.0]:
+		var leaf := MeshInstance3D.new()
+		leaf.mesh = leaf_of(look)
+		leaf.material_override = Arena.coat
+		leaf.position.x = side * DOOR.x / 2
+		leaf.scale.x = -side
+		node.add_child(leaf)
+		both.append(leaf)
+	doors[at] = {node = node, shape = shape, leaves = both, along = along, angle = 0.0, speed = 0.0, idle = 0.0, strain = 0.0, shut = true, broken = false, knock = 0.0, goal = 0.0}
+
+# Half a door, seen from its hinge, in the colours of the place.
+static func leaf_of(of: Dictionary) -> ArrayMesh:
+	if of.name not in leaves:
+		var w := DOOR.x / 2
+		var paints: Array = {"crypt": ["4a3018", "2a1a0c", "1c1a18"], "office": ["8a8f98", "6a4a30", "c8ccd0"], "tile": ["7fa39a", "c8d4ce", "4a5452"], "tank": ["5a3a26", "3a2a20", "c08a2a"], "arch": ["4e2c14", "341c0c", "a88642"],
+			"neon": ["2a1a3a", "120c1a", "ff4ad0"], "hedge": ["dfe4da", "a8b0a4", "4a5a4a"], "container": ["a8641c", "4a4a48", "2a2a28"]}[of.wall]
+		var parts := [[Vector3(w, DOOR.y, 0.09), Vector3(w / 2, DOOR.y / 2, 0), paints[0]]]
+		for z: float in [-0.055, 0.055]:
+			match of.wall:
+				"crypt", "arch": # planks, and iron across them
+					for k in 4:
+						parts.append([Vector3(w / 4 - 0.02, DOOR.y - 0.06, 0.03), Vector3((k + 0.5) * w / 4, DOOR.y / 2, z), paints[k % 2]])
+					for y: float in [0.5, 1.4, 2.3]:
+						parts.append([Vector3(w - 0.04, 0.1, 0.05), Vector3(w / 2, y, z), paints[2]])
+				"tile", "office": # a push plate, a kick plate and a small window
+					parts.append([Vector3(w - 0.06, 0.4, 0.02), Vector3(w / 2, 0.24, z), paints[2]])
+					parts.append([Vector3(0.3, 0.75, 0.02), Vector3(w / 2, 1.8, z), "0c1216"])
+					parts.append([Vector3(0.12, 0.34, 0.03), Vector3(w - 0.14, 1.15, z), paints[1]])
+				"hedge":
+					for y: float in [0.75, 1.95]:
+						parts.append([Vector3(w - 0.24, 0.95, 0.02), Vector3(w / 2, y, z), "5a7a70"])
+				_: # sheet metal with ribs
+					for k in 4:
+						parts.append([Vector3(w - 0.1, 0.06, 0.04), Vector3(w / 2, 0.45 + k * 0.6, z), paints[1]])
+					parts.append([Vector3(0.07, 0.5, 0.07), Vector3(w - 0.13, 1.2, z), paints[2]])
+		var tool := SurfaceTool.new()
+		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for p: Array in parts:
+			var box: Array = Arena.box_mesh(p[0]).surface_get_arrays(0)
+			var from: PackedVector3Array = box[Mesh.ARRAY_VERTEX]
+			var out: PackedVector3Array = box[Mesh.ARRAY_NORMAL]
+			tool.set_color(Color(p[2]))
+			for i: int in box[Mesh.ARRAY_INDEX]:
+				tool.set_normal(out[i])
+				tool.add_vertex(from[i] + p[1])
+		leaves[of.name] = tool.commit()
+	return leaves[of.name]
+
+func batter(at: Vector2i, much: float, way: Vector3) -> void:
+	var d: Dictionary = doors[at]
+	if d.broken:
+		return
+	d.strain += much
+	d.speed += signf(way.dot(d.along)) * minf(much, 0.5) * 3
+	if d.strain >= HOLDS:
+		break_door(at, way)
+
+func break_door(at: Vector2i, way: Vector3, told := true) -> void:
+	var d: Dictionary = doors[at]
+	if d.broken:
+		return
+	d.broken = true
+	if arena.coop and told and not arena.quiet:
+		arena.coop.net.tell("shell", ["door", at, way])
+	arena.by_itself(burst_door.bind(d, way))
+
+func burst_door(d: Dictionary, way: Vector3) -> void:
+	d.shape.set_deferred("disabled", true)
+	var push: Vector3 = d.along * (signf(way.dot(d.along)) if absf(way.dot(d.along)) > 0.01 else 1.0)
+	var middle: Vector3 = d.node.global_position + Vector3.UP * 1.3
+	for leaf: MeshInstance3D in d.leaves:
+		var m := MeshInstance3D.new()
+		m.mesh = leaf.mesh
+		var from := leaf.global_transform
+		from.basis = from.basis.orthonormalized()
+		if from.basis.determinant() < 0: # the right half is the left one in a mirror
+			from.basis.x *= -1
+			from.origin -= from.basis.x * DOOR.x / 2
+		arena.gib_body(m, from, leaf.mesh.get_aabb(), push * randf_range(5, 9) + Vector3(randfn(0, 1), randf_range(1, 3), randfn(0, 1)), Arena.coat)
+		leaf.hide()
+	for k in 4:
+		var b = arena.burst(middle + Vector3.UP * (k - 1.5) * 0.6, Color("6a4a2c") if look.wall in ["crypt", "arch"] else Color(look.stone).lightened(0.2), 18, [0.05, 0.12][k % 2])
+		b.direction = push + Vector3.UP * 0.4
+		b.spread = 55
+		b.slowest = 2
+		b.fastest = 10
+		b.life = 1.1
+		b.smallest = 0.3
+	arena.play("splinter", middle, 0.75, 4)
+	arena.play("thud", middle, 0.6, 4)
+	arena.player.shake = maxf(arena.player.shake, clampf(0.9 - middle.distance_to(arena.player.position) / 10, 0, 0.6))
+
+# Everybody near it pushes: you swing it open, and they hammer on it until it gives. Friends see it by themselves, because they
+# know where everybody is; only breaking is told.
+func work_door(at: Vector2i, d: Dictionary, delta: float) -> void:
+	var here: Vector3 = d.node.global_position
+	var busy := false
+	var pushers := [arena.player]
+	if arena.coop:
+		pushers.append_array(arena.coop.mates.values())
+	for who: Node3D in pushers:
+		var off: Vector3 = who.global_position - here
+		var far := off.dot(d.along)
+		if absf(off.y) > 2.5 or absf(far) > 2.0 or (off - d.along * far).length() > 1.5:
+			continue
+		busy = true
+		if absf(far) < 1.15 and d.goal == 0:
+			var fast := 3.0
+			if who == arena.player:
+				fast = Vector2(who.velocity.x, who.velocity.z).length()
+				if fast < 0.7:
+					continue
+			d.goal = -signf(far) * 1.75
+			d.speed = d.goal * (3 + fast * 1.3)
+			arena.play("thud", here + Vector3.UP, 1.25 if fast < 6 else 0.8, -4 if fast < 6 else 3)
+			arena.play("strain", here + Vector3.UP * 2, 1.5, -9)
+			if fast > 6: # shouldered open: whoever stands behind it gets it in the face
+				arena.player.shake = maxf(arena.player.shake, 0.4)
+				for e in arena.near(here - d.along * signf(far) * 1.1, 1.5):
+					if arena.is_ours(e) and e.rising <= 0 and not e.parts and not e.boss:
+						e.hurt(25)
+						if e.health > 0:
+							e.stagger(-d.along * signf(far), 7)
+	d.knock -= delta
+	for e in arena.get_tree().get_nodes_in_group("enemies"):
+		var off: Vector3 = e.position - here
+		if absf(off.x) > 1.7 or absf(off.z) > 1.7 or absf(off.y) > 2 or e.rising > 0:
+			continue
+		var far := off.dot(d.along)
+		if absf(far) > 1.4 or e.frozen > 0 or e.held > 0:
+			continue
+		busy = true
+		if not d.shut:
+			continue
+		if e.slams or e.boss or e.parts and e.parts[0].linear_velocity.length() > 5: # straight through it
+			batter(at, HOLDS, -d.along * signf(far))
+			return
+		if e.parts or not e.route.any(func(c: Vector2i) -> bool: return c == at) and e.lives_here():
+			continue
+		d.strain += delta * (1.7 if e.kind == "runner" else 0.6 if e.crawling else 1.0)
+		if d.knock <= 0: # a blow
+			d.knock = randf_range(0.3, 0.55)
+			d.speed -= signf(far) * randf_range(1.2, 2.2)
+			arena.play("pound" if d.strain > HOLDS * 0.5 else "thud", here + Vector3.UP * 1.3, randf_range(0.9, 1.2), 2)
+			var b = arena.burst(here + Vector3(0, randf_range(0.8, 2.0), 0) - d.along * signf(far) * 0.1, Color("6a5a44"), 14)
+			b.direction = -d.along * signf(far)
+			b.slowest = 1
+			b.fastest = 5
+		if d.strain >= HOLDS:
+			break_door(at, -d.along * signf(far))
+			return
+	d.idle = 0.0 if busy else d.idle + delta
+	if d.idle > SHUTS:
+		d.goal = 0.0
+	if d.goal == 0 and absf(d.angle) < 0.01 and absf(d.speed) < 0.08:
+		d.angle = 0.0
+		if not d.shut and not busy:
+			d.shut = true
+			d.shape.disabled = false
+			arena.play("thud", here + Vector3.UP, 1.4, -9)
+		return
+	d.speed += ((d.goal - d.angle) * 70 - d.speed * (9 if d.goal else 6)) * delta
+	d.angle += d.speed * delta
+	if absf(d.angle) > 1.8:
+		d.angle = 1.8 * signf(d.angle)
+		d.speed *= -0.25
+	if d.shut and d.goal:
+		d.shut = false
+		d.shape.disabled = true
+	for i in 2:
+		d.leaves[i].rotation.y = d.angle * (1 - i * 2) * (1.0 if d.along == Vector3.BACK else 1.0)
+
+# --- Lamps ---
+
+func add_lamps(root: Node3D) -> void:
+	var spots := []
+	for at: Vector2i in covered:
+		if plan[at] in ".SHc":
+			spots.append(at)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([arena.tower_seed, number, "ceiling lamps"])
+	var hangs: bool = look.wall in ["crypt", "arch", "tank", "hedge"]
+	for at: Vector2i in Floors.shuffled(spots, "%d/%d/lamps" % [arena.tower_seed, number]):
+		var here: Vector3 = arena.cell_center(at.x, at.y)
+		if lamps.size() >= Arena.MOST_LAMPS or lamps.any(func(l: Dictionary) -> bool: return Vector2(l.at.x - here.x, l.at.z - here.z).length() < Arena.LAMP_REACH * 0.62):
+			continue
+		var size := Vector3(0.26, 0.36, 0.26) if hangs else Vector3(1.5, 0.07, 0.22) if rng.randf() < 0.5 else Vector3(0.22, 0.07, 1.5)
+		var high := 3.05 if hangs else Arena.WALL_H - 0.12
+		var shine := Arena.mesh_box(size, Arena.glow(Color(look.lamp), 2.6), here + Vector3.UP * high)
+		var dead := Arena.mesh_box(size, arena.slate, here + Vector3.UP * high)
+		var parts := [[Transform3D(Basis(), here + Vector3.UP * (Arena.WALL_H - 0.04)), size + Vector3(0.14, 0.0, 0.14), arena.slate]]
+		if hangs:
+			parts = [[Transform3D(Basis(), here + Vector3.UP * (high + Arena.WALL_H) / 2 + Vector3.UP * 0.1), Vector3(0.05, Arena.WALL_H - high - 0.2, 0.05), arena.slate], [Transform3D(Basis(), here + Vector3.UP * (high + 0.2)), Vector3(0.36, 0.06, 0.36), arena.slate], [Transform3D(Basis(), here + Vector3.UP * (high - 0.2)), Vector3(0.34, 0.05, 0.34), arena.slate]]
+		Arena.batch(root, parts)
+		get_or_add_panels(root, at).append_array(parts)
+		root.add_child(shine)
+		root.add_child(dead)
+		var light := OmniLight3D.new()
+		light.position = here + Vector3.UP * (high - 0.45)
+		light.light_color = Color(look.lamp)
+		light.light_energy = 2.1
+		light.omni_range = Arena.LAMP_REACH * 0.85
+		root.add_child(light)
+		var mood: String = "dead" if arena.unlit else "flickers" if rng.randf() < 0.24 else "candle" if hangs else "on"
+		lamps.append({at = here, cell = at, light = light, on = shine, off = dead, mood = mood, t = rng.randf() * 9, lit = true})
+		dead.visible = mood == "dead"
+		shine.visible = mood != "dead"
+		if mood == "dead":
+			light.light_energy = 0
+
+func get_or_add_panels(root: Node3D, at: Vector2i) -> Array:
+	if not root.has_meta("panels"):
+		root.set_meta("panels", {})
+	var all: Dictionary = root.get_meta("panels")
+	if at not in all:
+		all[at] = []
+	return all[at]
+
+func burn(delta: float) -> void:
+	for l: Dictionary in lamps:
+		if l.mood == "candle":
+			l.t += delta
+			l.light.light_energy = 2.1 * (0.9 + 0.1 * sin(l.t * 9) * sin(l.t * 5.3))
+		elif l.mood == "flickers":
+			l.t -= delta
+			if l.t <= 0:
+				l.lit = not l.lit
+				l.t = randf_range(0.03, 0.12) if randf() < 0.75 else randf_range(0.8, 5) if l.lit else randf_range(0.2, 0.9)
+				l.on.visible = l.lit
+				l.off.visible = not l.lit
+				l.light.light_energy = 2.1 if l.lit else 0.0
+
+# --- Coming in ---
+
+# The next one doesn't have to come out of a grave: dust trickles, and then somebody falls through the ceiling, or comes in by a window.
+func warn(near_to: Vector3) -> void:
+	var good := covered.keys().filter(func(c: Vector2i) -> bool:
+		var d: float = (arena.cell_center(c.x, c.y) - near_to * Vector3(1, 0, 1)).length()
+		return plan[c] in ".S" and d > 5 and d < 13)
+	if good:
+		loose = good.pick_random()
+		loosens = WARNS
+
+# Where the next one comes in, or null if it's a grave after all.
+func way_in(near_to: Vector3) -> Variant:
+	if loose != Vector2i.MAX and loosens <= 0:
+		var at := loose
+		loose = Vector2i.MAX
+		if at in covered:
+			return {how = "roof", cell = at, at = to_global(arena.cell_center(at.x, at.y) + Vector3.UP * (Arena.WALL_H - 0.6)), speed = Vector3(randfn(0, 0.6), -4, randfn(0, 0.6))}
+	elif randf() < 0.3:
+		var good := panes.filter(func(p: Dictionary) -> bool:
+			var d: float = to_global(p.at).distance_to(near_to)
+			var c: Vector2i = arena.cell_of(to_global(p.at - p.out * 1.6))
+			return d > 6 and d < 24 and arena.map.get(c, " ") in ".S")
+		if good:
+			var p: Dictionary = good.pick_random()
+			return {how = "window", pane = p, at = to_global(p.at + p.out * 0.5) + Vector3.DOWN * 0.7, speed = -p.out * randf_range(5.5, 8) + Vector3.UP * 2.5}
+	return null
+
+func let_in(e: Node3D, how: Dictionary) -> void:
+	if how.how == "roof":
+		drop(how.cell, Vector3.DOWN)
+	else:
+		break_pane(how.pane.i, -how.pane.out)
+	e.ground = global_position.y
+	e.rising = 0.0
+	e.position = how.at + Vector3.DOWN * 0.9
+	e.velocity = how.speed
+	if arena.is_ours(e):
+		e.limp()
+		e.shove(how.speed)
+	arena.play("scream", how.at, e.throat)
+
+# --- For friends ---
+
+# One of them broke something: what, which one, and which way it went.
+func hear(what: String, which: Vector2i, way: Vector3) -> void:
+	match what:
+		"pane":
+			if which.x >= 0 and which.x < panes.size():
+				break_pane(which.x, way, false)
+		"panel": drop(which, way, false)
+		"door":
+			if which in doors:
+				break_door(which, way, false)
+
+# What's broken, for someone who comes later.
+func broken() -> Array:
+	return [range(panes.size()).filter(func(i: int) -> bool: return panes[i].broken), Floors.covered(arena.tower_seed, number).keys().filter(func(c: Vector2i) -> bool: return c not in covered), doors.keys().filter(func(c: Vector2i) -> bool: return doors[c].broken)]
+
+func catch_up(all: Array) -> void:
+	for i: Variant in all[0]:
+		if i is int:
+			hear("pane", Vector2i(i, 0), Vector3.UP)
+	for c: Variant in all[1]:
+		if c is Vector2i:
+			hear("panel", c, Vector3.UP)
+	for c: Variant in all[2]:
+		if c is Vector2i:
+			hear("door", c, Vector3.UP)
+
+# --- Every step ---
+
+func shock(at: Vector3, reach: float) -> void:
+	for p in panes:
+		if not p.broken and to_global(p.at).distance_to(at) < reach + p.wide * 0.6:
+			break_pane(p.i, (to_global(p.at) - at).normalized())
+	if at.y > global_position.y + Arena.WALL_H - reach * 0.75:
+		open_roof(at, reach * 0.35)
+	for c: Vector2i in doors:
+		var d: Dictionary = doors[c]
+		if not d.broken and (d.node.global_position + Vector3.UP * 1.3).distance_to(at) < reach * 0.9:
+			break_door(c, d.node.global_position - at)
+
+func _physics_process(delta: float) -> void:
+	if arena.shell != self:
+		return
+	for d in arena.get_tree().get_nodes_in_group("drones"): # up through it, and down again
+		if absf(d.position.y - top()) < 1.6 and absf(d.velocity.y) > 4 and is_covered(d.position):
+			open_roof(d.position, 0.4, Vector3.UP * signf(d.velocity.y))
+	for at: Vector2i in doors:
+		if not doors[at].broken:
+			work_door(at, doors[at], delta)
+	if loose != Vector2i.MAX and loosens > 0:
+		loosens -= delta
+		if Engine.get_physics_frames() % 5 == 0:
+			var from := to_global(arena.cell_center(loose.x, loose.y) + Vector3(randf_range(-0.8, 0.8), Arena.WALL_H - 0.1, randf_range(-0.8, 0.8)))
+			var b = arena.burst(from, Color(look.stone).lightened(0.2), 7, 0.05)
+			b.direction = Vector3.DOWN
+			b.spread = 12
+			b.slowest = 0.2
+			b.fastest = 1.5
+			b.life = 1.0
+			if randf() < 0.3:
+				arena.play("thud", from, 1.3, -5)
+
+func _process(delta: float) -> void:
+	if due:
+		due = false
+		shade.update(map)
+	burn(delta)
+	carry(delta)

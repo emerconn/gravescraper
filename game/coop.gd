@@ -787,6 +787,11 @@ func hear(from: int, what: String, v: Array) -> void:
 			if fits(v, [TYPE_STRING, TYPE_VECTOR3]) and Arena.DROPS.has(v[0]):
 				arena.drop_due = false
 				arena.add_drop(v[0], v[1])
+		"shell":
+			if fits(v, [TYPE_STRING, TYPE_VECTOR2I, TYPE_VECTOR3]) and arena.shell:
+				arena.quiet = true
+				arena.shell.hear(v[0], v[1], v[2].limit_length(1))
+				arena.quiet = false
 		"smash":
 			if fits(v, [TYPE_VECTOR2I, TYPE_VECTOR3]):
 				arena.quiet = true
@@ -1378,7 +1383,7 @@ func state() -> Dictionary:
 	var machine = arena.press_stand()
 	return {press = [machine.press.whose if machine.press.whose >= 0 else net.me, machine.press.id, machine.press.level, machine.press.at] if machine and machine.press.at >= 0 else [],
 		again = net.again, tower = arena.tower_seed, wave = arena.wave, picked = Floors.picked.duplicate(true), to_spawn = arena.to_spawn, cleared = arena.next != null, over = arena.over,
-		broken = broken, wrecks = Wreck.list(arena).slice(0, 60), drops = drops, them = roll.values().map(about), dead = dead.keys(), score = arena.score}
+		broken = broken, wrecks = Wreck.list(arena).slice(0, 60), shell = arena.shell.broken() if arena.shell else [], drops = drops, them = roll.values().map(about), dead = dead.keys(), score = arena.score}
 
 static func is_state(s: Dictionary) -> bool:
 	return s.get("again") is int and s.get("tower") is int and s.get("wave") is int and s.get("picked") is Dictionary and s.get("to_spawn") is int and s.get("cleared") is bool and s.get("over") is bool \
@@ -1418,6 +1423,11 @@ func hear_state(from: int, s: Dictionary, forced: bool) -> void:
 			arena.smash(at, Vector3.UP)
 	if s.get("wrecks") is Array and not Wreck.list(arena):
 		Wreck.again(arena, s.wrecks)
+	var walls: Variant = s.get("shell")
+	if arena.shell and walls is Array and walls.size() == 3 and walls.all(func(w: Variant) -> bool: return w is Array):
+		arena.quiet = true
+		arena.shell.catch_up(walls)
+		arena.quiet = false
 	for d: Variant in s.drops.slice(0, 8):
 		if d is Array and fits(d, [TYPE_STRING, TYPE_VECTOR3]) and Arena.DROPS.has(d[0]):
 			arena.add_drop(d[0], d[1])

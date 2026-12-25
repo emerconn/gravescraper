@@ -61,6 +61,87 @@ static func flat(along: float, up: float, out: float, turned: bool) -> Vector3:
 static func aside(by: float, turned: bool) -> Vector3:
 	return Vector3(0, 0, by) if turned else Vector3(by, 0, 0)
 
+# --- Ceilings, 0.25 thick on top of the walls ---
+
+# cell: which one, so pipes and beams run on from one to the next. open: whether you can stand under it.
+func ceiling(at: Vector3, cell: Vector2i, open: bool) -> void:
+	var up := at + Vector3.UP * (H + 0.125)
+	var under := at + Vector3.UP * H
+	var plate := func(color: String, shine := 0.0) -> void: add(Vector3(2, 0.25, 2), up, paint(color, shine))
+	match look.wall:
+		"office": # tiles in a grid, and some of them have come down
+			plate.call("2b3038")
+			if open:
+				for x: float in [-0.5, 0.5]:
+					for z: float in [-0.5, 0.5]:
+						if rng.randf() > 0.14:
+							var hangs := rng.randf() < 0.05
+							add(Vector3(0.96, 0.04, 0.96), under + Vector3(x, -0.03 if not hangs else -0.24, z), paint(["b9bcb4", "adb0a8", "9c9a88"][rng.randi() % 3]), Vector3(0, 0, 0.5 if hangs else 0.0))
+						elif rng.randf() < 0.5: # a cable
+							add(Vector3(0.03, some(0.3, 1.0), 0.03), under + Vector3(x, -0.3, z), paint("16181c"), Vector3(some(-0.2, 0.2), 0, some(-0.2, 0.2)))
+		"tile":
+			plate.call("87938f")
+			if open and cell.y % 3 == 0:
+				add(Vector3(2, 0.16, 0.16), under + Vector3(0, -0.18, -0.4), paint("6f7b77", 0.7))
+				add(Vector3(2, 0.1, 0.1), under + Vector3(0, -0.14, -0.1), paint("8a3a2a", 0.4))
+			if open and rng.randf() < 0.12: # it drips
+				add(Vector3(some(0.4, 1.1), 0.012, some(0.4, 1.1)), under + Vector3(some(-0.4, 0.4), -0.008, some(-0.4, 0.4)), paint("4a5648"), Vector3(0, some(0, 3), 0))
+		"tank":
+			plate.call("2a2420", 0.3)
+			if open and cell.x % 3 == 0:
+				add(Vector3(0.3, 0.3, 2), under + Vector3(0, -0.15, 0), paint("4a3a2c", 0.5))
+			if open and cell.y % 4 < 2:
+				add(Vector3(2, 0.26, 0.26), under + Vector3(0, -0.42, some(-0.02, 0.02) + 0.5 * (cell.y % 2)), paint(["6a3a20", "5a5a56"][cell.y % 2], 0.7))
+			if open and rng.randf() < 0.1:
+				add(Vector3(0.05, some(0.4, 1.3), 0.05), under + Vector3(some(-0.7, 0.7), -0.4, some(-0.7, 0.7)), paint("7d8488", 0.8))
+		"arch": # ribs
+			plate.call("3c3733")
+			if open:
+				if cell.x % 3 == 0:
+					add(Vector3(0.34, 0.4, 2), under + Vector3(0, -0.2, 0), paint("6a635e"))
+				if cell.y % 3 == 0:
+					add(Vector3(2, 0.4, 0.34), under + Vector3(0, -0.2, 0), paint("6a635e"))
+				if cell.x % 3 == 0 and cell.y % 3 == 0:
+					add(Vector3(0.6, 0.3, 0.6), under + Vector3(0, -0.45, 0), paint("8a857c"))
+					add(Vector3(0.26, 0.2, 0.26), under + Vector3(0, -0.66, 0), paint("a88642", 0.6))
+		"neon":
+			plate.call("0e0b14", 0.8)
+			if open and rng.randf() < 0.3:
+				var color: String = ["ff2ad0", "2ae8ff", "8a4aff"][(cell.x / 3 + cell.y / 3) % 3 if cell.x + cell.y >= 0 else 0]
+				add(Vector3(1.9, 0.05, 0.06) if cell.y % 2 else Vector3(0.06, 0.05, 1.9), under + Vector3(0, -0.04, 0), lit(color, 2.2))
+			elif open and rng.randf() < 0.05: # a mirror ball
+				add(Vector3(0.03, 0.5, 0.03), under + Vector3(0, -0.25, 0), paint("5a5678"))
+				for k in 3:
+					add(Vector3.ONE * 0.42, under + Vector3(0, -0.7, 0), paint(["c8c4e8", "8a86a8", "a8a4c8"][k], 1.0), Vector3(k * 0.5, k * 0.8, k * 0.3))
+		"crypt": # stones that will come down one day, and roots
+			plate.call("34312a")
+			if open:
+				for k in 3:
+					add(Vector3(some(0.5, 1.0), some(0.1, 0.28), some(0.5, 1.0)), under + Vector3(some(-0.5, 0.5), -0.04, some(-0.5, 0.5)), paint(["45423a", "3a372f", "504c42"][k]), Vector3(0, some(-0.1, 0.1), 0))
+				if rng.randf() < 0.2:
+					for k in 3:
+						add(Vector3(0.04, some(0.3, 1.1), 0.04), under + Vector3(some(-0.6, 0.6), -0.4, some(-0.6, 0.6)), paint("3b2a1a"), Vector3(some(-0.3, 0.3), 0, some(-0.3, 0.3)))
+		"hedge": # panes in a white frame, with the sky behind them, and what has grown up to them
+			add(Vector3(2, 0.05, 2), up, glass("a8d8c0", 0.16))
+			for k: float in [-1, 1]:
+				add(Vector3(0.09, 0.22, 2), up + Vector3(k * 0.96, 0, 0), paint("d4dacc"))
+				add(Vector3(2, 0.22, 0.09), up + Vector3(0, 0, k * 0.96), paint("d4dacc"))
+			if rng.randf() < 0.3:
+				for k in 5:
+					add(Vector3.ONE * some(0.14, 0.3), under + Vector3(some(-0.8, 0.8), -k * some(0.05, 0.25), some(-0.8, 0.8)), paint(["2b4a26", "35592c", "1f3a1c"][k % 3]), Vector3(some(-1, 1), some(-1, 1), 0))
+		_:
+			plate.call("33363a", 0.5)
+
+static var panes := {}
+func glass(color: String, thick: float) -> Material:
+	if color not in panes:
+		var m: StandardMaterial3D = Arena.glow(Color(color), 0.05).duplicate()
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.albedo_color = Color(color, thick)
+		m.roughness = 0.1
+		panes[color] = m
+	return panes[color]
+
 # --- Walls ---
 
 func wall_crypt(at: Vector3, sides: Array) -> void:

@@ -288,6 +288,8 @@ func shoot(delta: float, good: bool) -> void:
 	for hit: Dictionary in shot.hits:
 		p.deal(hit, {damage = hurts}, dir, hurts)
 	arena.tracer(from, shot.end, Color("ffb050"), 0.07, 0.05)
+	if shot.wall and arena.shell:
+		arena.shell.shot(shot, {damage = 60}, dir)
 	if shot.wall:
 		var dirt = arena.burst(shot.end, Color("6a665e"), 9, 0.1)
 		dirt.direction = shot.normal
@@ -493,6 +495,9 @@ class Rocket extends Node3D:
 			arena.blast(at + Vector3.UP * 0.4, 4.0, int(ROCKET * arena.Enemy.toughness(arena.wave)))
 			queue_free()
 			return
+		if arena.shell:
+			arena.shell.burst_through(position, position + next)
+			arena.shell.pierce(position, position + next)
 		position += next
 
 # --- What it looks like ---

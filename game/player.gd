@@ -219,7 +219,7 @@ func bind(action: String, event: InputEvent) -> void:
 func _ready() -> void:
 	process_priority = -1 # before what's drawn on the screen, which follows the sights
 	collision_layer = Arena.PLAYER
-	collision_mask = Arena.WORLD | Arena.FENCE | Kit.Mech.SUIT
+	collision_mask = Arena.WORLD | Arena.FENCE | Arena.ROOF | Kit.Mech.SUIT
 	var shape := CollisionShape3D.new()
 	shape.shape = CapsuleShape3D.new()
 	shape.shape.radius = 0.4
@@ -1242,8 +1242,10 @@ func trail(to: Vector3, color: Color, width := 0.02, time := 0.05) -> void:
 func trace(dir: Vector3, pierce: int, from := camera.global_position, reach := 100.0, skip: Array[RID] = []) -> Dictionary:
 	var found := {hits = [], dead = [], end = from + dir * reach, wall = false}
 	while true:
-		var hit: Dictionary = arena.ray(from, from + dir * reach, Arena.WORLD | Arena.ENEMY | Arena.DEAD, skip)
+		var hit: Dictionary = arena.ray(from, from + dir * reach, Arena.WORLD | Arena.ENEMY | Arena.DEAD | Arena.ROOF, skip)
 		if not hit:
+			if arena.shell:
+				arena.shell.pierce(from, found.end)
 			return found
 		skip.append(hit.rid)
 		var who = hit.collider.get_meta("zombie") if hit.collider.has_meta("zombie") else hit.collider
@@ -1263,6 +1265,9 @@ func trace(dir: Vector3, pierce: int, from := camera.global_position, reach := 1
 		if not who.has_method("hurt"):
 			found.wall = true
 			found.normal = hit.normal
+			found.what = hit.collider
+			if arena.shell:
+				arena.shell.pierce(from, found.end)
 			return found
 		hit.collider = who
 		if found.hits.any(func(h: Dictionary) -> bool: return h.collider == who): # another part of a ragdoll
@@ -1387,6 +1392,8 @@ func bullets(s: Dictionary) -> void:
 				ricochet(e, s, color)
 		if shot.wall:
 			arena.burst(shot.end, Color("ffc060"), 5)
+			if arena.shell:
+				arena.shell.shot(shot, s, dir)
 			if i == 0 and not s.has("blast"):
 				get_tree().create_timer(0.085, false).timeout.connect(arena.play.bind("impact", shot.end)) # any sooner and the gun hides it
 		if s.has("blast"):

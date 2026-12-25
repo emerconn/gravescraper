@@ -1,9 +1,10 @@
 extends RefCounted
 # Generates floor layouts. The same tower seed and floor number always give the same map.
-# ' ' no floor at all  '#' wall  'c' crate (jumpable cover)  'P' player  'S' grave zombies rise from  'H' health pickup
+# ' ' no floor at all  '#' wall  'c' crate (jumpable cover)  'P' player  'S' grave zombies rise from  'H' health pickup  'D' door
 #
-# Five floors make a block: one theme (how it looks), its own weather, and a boss at the end. Every floor follows a plan,
-# and no plan comes back until the others have been used. Floors slowly get bigger.
+# Every floor is a place of its own: a shell (out in the open, or inside a building: shell.gd), a theme that goes with it (how it
+# looks), and a plan. No plan or theme comes back until the others of its shell have been used. Every fifth floor has a boss.
+# Floors slowly get bigger.
 
 const Arena := preload("res://game/arena.gd")
 const CHUNK := 4
@@ -12,32 +13,38 @@ const GROW := 10 # growing by a quarter each floor too fast (2026-12-24).
 const MOST := 700
 const REACH := 25 # cells a floor may stretch from the tower's middle, or it runs into the neighbours
 const GRAVES := 60 # one for every so many open cells
+const COURSE := ["open", "inside", "open", "inside"] # the shells of the floors before each boss. The first floors go in this order, later ones in any
+const ROOMY := 1.55 # inside, walls take up a lot of it
 
 # How a theme looks is up to dressing.gd; "wall" and "crate" say which of its builders to use.
 const THEMES := [
-	{name = "THE GRAVEYARD", boss = "THE GRAVEKEEPER", wall = "crypt", crate = "coffin", ground = "3a4030", line = "23271f", stone = "4c4f48", lamp = "ff9a40", weather = ["clear", "mist"]},
-	{name = "THE SCAFFOLD", boss = "THE FOREMAN", wall = "container", crate = "pallet", ground = "4a4844", line = "2e2c29", stone = "57534c", lamp = "fff0c8", weather = ["rain", "clear"]},
-	{name = "THE GARDENS", boss = "THE GROUNDSMAN", wall = "hedge", crate = "planter", ground = "4d5a4c", line = "2f3a2f", stone = "6d6e66", lamp = "ffc873", weather = ["mist", "rain"]},
-	{name = "THE OFFICES", boss = "THE LANDLORD", wall = "office", crate = "desk", ground = "343b48", line = "272c37", stone = "5a5f68", lamp = "cfe6ff", weather = ["storm", "clear"]},
-	{name = "THE MORGUE", boss = "THE SURGEON", wall = "tile", crate = "gurney", ground = "5f6b68", line = "3c4846", stone = "717c79", lamp = "a8ffd8", weather = ["snow", "mist"]},
-	{name = "THE BOILERS", boss = "THE STOKER", wall = "tank", crate = "vent", ground = "37312c", line = "1c1815", stone = "4b4038", lamp = "ff5a28", weather = ["ember", "storm"]},
-	{name = "THE CATHEDRAL", boss = "THE BISHOP", wall = "arch", crate = "pew", ground = "46413f", line = "2a2626", stone = "5d5753", lamp = "ffb45a", weather = ["snow", "clear"]},
-	{name = "THE NIGHTCLUB", boss = "THE BOUNCER", wall = "neon", crate = "slot", ground = "1f1a2b", line = "4a2a6a", stone = "2f2a3c", lamp = "ff4ad0", weather = ["storm", "rain"]},
+	{name = "THE GRAVEYARD", shell = "open", boss = "THE GRAVEKEEPER", wall = "crypt", crate = "coffin", ground = "3a4030", line = "23271f", stone = "4c4f48", lamp = "ff9a40", weather = ["clear", "mist"]},
+	{name = "THE SCAFFOLD", shell = "open", boss = "THE FOREMAN", wall = "container", crate = "pallet", ground = "4a4844", line = "2e2c29", stone = "57534c", lamp = "fff0c8", weather = ["rain", "clear"]},
+	{name = "THE GARDENS", shell = "open", boss = "THE GROUNDSMAN", wall = "hedge", crate = "planter", ground = "4d5a4c", line = "2f3a2f", stone = "6d6e66", lamp = "ffc873", weather = ["mist", "rain"]},
+	{name = "THE OFFICES", shell = "inside", boss = "THE LANDLORD", wall = "office", crate = "desk", ground = "343b48", line = "272c37", stone = "5a5f68", lamp = "cfe6ff", weather = ["storm", "clear"]},
+	{name = "THE MORGUE", shell = "inside", boss = "THE SURGEON", wall = "tile", crate = "gurney", ground = "5f6b68", line = "3c4846", stone = "717c79", lamp = "a8ffd8", weather = ["snow", "mist"]},
+	{name = "THE BOILERS", shell = "inside", boss = "THE STOKER", wall = "tank", crate = "vent", ground = "37312c", line = "1c1815", stone = "4b4038", lamp = "ff5a28", weather = ["ember", "storm"]},
+	{name = "THE CATHEDRAL", shell = "inside", boss = "THE BISHOP", wall = "arch", crate = "pew", ground = "46413f", line = "2a2626", stone = "5d5753", lamp = "ffb45a", weather = ["snow", "clear"]},
+	{name = "THE NIGHTCLUB", shell = "inside", boss = "THE BOUNCER", wall = "neon", crate = "slot", ground = "1f1a2b", line = "4a2a6a", stone = "2f2a3c", lamp = "ff4ad0", weather = ["storm", "rain"]},
+	{name = "THE CATACOMBS", shell = "inside", boss = "THE SEXTON", wall = "crypt", crate = "coffin", ground = "38352c", line = "1e1c17", stone = "49463c", lamp = "ff8a30", weather = ["mist", "storm"]},
+	{name = "THE GREENHOUSE", shell = "inside", boss = "THE BOTANIST", wall = "hedge", crate = "planter", ground = "4a4436", line = "2c281f", stone = "7a8078", lamp = "c8ff9a", weather = ["clear", "rain"]},
 ]
-# How wide each plan is for its depth. The functions further down draw them.
+# How wide each plan is for its depth, and which shell it needs. The functions further down draw them.
 const PLANS := {
-	yard = 1.15, # patches of scattered cover, and open ground
-	streets = 1.2, # solid blocks with streets between them
-	rooms = 1.15, # rooms with doors
-	aisles = 0.7, # long rows to look down
-	maze = 1.1,
-	rings = 1.0, # walls inside walls, with gates
-	nave = 0.62, # a long hall of columns, with chapels off it
-	islands = 1.05, # platforms with bridges between them
-	arena = 1.1, # for bosses
+	yard = {wide = 1.15, shell = "open"}, # patches of scattered cover, and open ground
+	streets = {wide = 1.2, shell = "open"}, # solid blocks with streets between them
+	rings = {wide = 1.0, shell = "open"}, # walls inside walls, with gates
+	islands = {wide = 1.05, shell = "open"}, # platforms with bridges between them
+	wards = {wide = 1.25, shell = "inside"}, # a corridor with rooms on both sides
+	hall = {wide = 1.1, shell = "inside"}, # a big hall with rooms all around it
+	rooms = {wide = 1.15, shell = "inside"}, # rooms that lead into each other
+	aisles = {wide = 0.7, shell = "inside"}, # long rows to look down
+	maze = {wide = 1.1, shell = "inside"},
+	nave = {wide = 0.62, shell = "inside"}, # a long hall of columns, with chapels off it
+	arena = {wide = 1.1, shell = "open"}, # for bosses
 }
 # What each is called where you choose your next floor.
-const NAMES := {yard = "OPEN GROUND", streets = "STREETS", rooms = "ROOMS", aisles = "LONG AISLES", maze = "A MAZE", rings = "RINGS", nave = "A GREAT HALL", islands = "ISLANDS"}
+const NAMES := {yard = "OPEN GROUND", streets = "STREETS", rooms = "ROOMS", aisles = "LONG AISLES", maze = "A MAZE", rings = "RINGS", nave = "A GREAT NAVE", islands = "ISLANDS", wards = "CORRIDORS", hall = "HALL AND CHAMBERS"}
 # What can be different about the other floor you could climb to: worse in one way, and worth it in another. from: which floor.
 # arena.gd does all of it: search for the name in quotes.
 const TWISTS := {
@@ -58,6 +65,7 @@ const WAYS: Array[Vector2i] = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector
 
 static var made := {} # the last few maps, because each takes a moment
 static var picked := {} # floor number: {plan, twist}, where you chose the other one
+static var courses := {} # tower and block: the shells of its floors
 
 static func block_of(floor_number: int) -> int:
 	return (floor_number - 1) / Arena.BOSS_EVERY
@@ -73,10 +81,55 @@ static func shuffled(list: Array, key: String) -> Array:
 		list[j] = kept
 	return list
 
+# The shell of a floor, and how many floors with the same one came before it. Bosses have an open roof and don't count.
+static func turn_of(tower: int, floor_number: int) -> Array:
+	var block := block_of(floor_number)
+	var i := (floor_number - 1) % Arena.BOSS_EVERY
+	if i >= COURSE.size():
+		return ["open", 0]
+	var key := Vector2i(tower, block)
+	if key not in courses:
+		courses[key] = COURSE if block == 0 else shuffled(COURSE.duplicate(), "%d course %d" % [tower, block])
+	var shells: Array = courses[key]
+	return [shells[i], block * COURSE.count(shells[i]) + shells.slice(0, i).count(shells[i])]
+
+# One of these, a different one each turn until all have been used, and never the same twice in a row.
+static func take_turns(list: Array, turn: int, key: String) -> Variant:
+	var order := shuffled(list.duplicate(), "%s %d" % [key, turn / list.size()])
+	if turn >= list.size() and shuffled(list.duplicate(), "%s %d" % [key, turn / list.size() - 1])[-1] == order[0]:
+		order.reverse()
+	return order[turn % list.size()]
+
+static func shell(tower: int, floor_number: int) -> String:
+	return PLANS[plan_of(tower, floor_number)].shell
+
+static func is_inside(tower: int, floor_number: int) -> bool:
+	return shell(tower, floor_number) == "inside"
+
+static func themes_of(what: String) -> Array:
+	return THEMES.filter(func(t: Dictionary) -> bool: return t.shell == what)
+
+# What it is if you haven't chosen another one.
+static func usual_theme(tower: int, floor_number: int) -> Dictionary:
+	if floor_number <= 1: # always out of the graveyard
+		return THEMES[0]
+	var turn := turn_of(tower, floor_number)
+	if floor_number % Arena.BOSS_EVERY == 0:
+		return other_theme(tower, floor_number, THEMES)
+	return take_turns(themes_of(turn[0]), turn[1], "%d themes %s" % [tower, turn[0]])
+
+# One that neither of the floors next to it has.
+static func other_theme(tower: int, floor_number: int, from: Array) -> Dictionary:
+	var next_to := [usual_theme(tower, floor_number - 1).name, usual_theme(tower, floor_number + 1).name]
+	for t: Dictionary in shuffled(from.duplicate(), "%d/%d theme" % [tower, floor_number]):
+		if t.name not in next_to:
+			return t
+	return from[0]
+
 static func theme(tower: int, floor_number: int) -> Dictionary:
-	# A different order in every tower, but always out of the graveyard.
-	var order := [0] + shuffled(range(1, THEMES.size()), "%d themes %d" % [tower, block_of(floor_number) / THEMES.size()])
-	return THEMES[order[block_of(floor_number) % THEMES.size()]]
+	if floor_number in picked:
+		return other_theme(tower, floor_number, themes_of(shell(tower, floor_number)))
+	return usual_theme(tower, floor_number)
 
 # The other floor you could climb to instead: another plan than this one and the next, and a twist.
 static func other_way(tower: int, floor_number: int) -> Dictionary:
@@ -88,6 +141,8 @@ static func other_way(tower: int, floor_number: int) -> Dictionary:
 	if was:
 		picked[floor_number] = was
 	var plans := PLANS.keys().filter(func(k: String) -> bool: return k not in not_these)
+	if rng.randf() < 0.75: # something else altogether
+		plans = plans.filter(func(k: String) -> bool: return PLANS[k].shell != turn_of(tower, floor_number)[0])
 	var twists := TWISTS.keys().filter(func(k: String) -> bool: return TWISTS[k].from <= floor_number and (k != "brutes" or (floor_number + 1) % Arena.BOSS_EVERY)) # that one has Pack-a-Punch anyway
 	return {plan = plans[rng.randi() % plans.size()], twist = twists[rng.randi() % twists.size()]}
 
@@ -117,9 +172,10 @@ static func plan_of(tower: int, floor_number: int) -> String:
 		return "arena"
 	if floor_number == 1: # easy to read, for a start
 		return "yard"
-	var kinds := PLANS.keys().filter(func(k: String) -> bool: return k != "arena")
-	var turn := floor_number - 2 - block_of(floor_number) # bosses don't use one up
-	return shuffled(kinds, "%d plans %d" % [tower, turn / kinds.size()])[turn % kinds.size()]
+	var turn := turn_of(tower, floor_number)
+	if floor_number == 2: # a corridor full of doors, to begin with
+		return "wards"
+	return take_turns(PLANS.keys().filter(func(k: String) -> bool: return k != "arena" and PLANS[k].shell == turn[0]), turn[1], "%d plans %s" % [tower, turn[0]])
 
 static func weather(tower: int, floor_number: int) -> String:
 	if floor_number < 3:
@@ -132,8 +188,8 @@ static func area(tower: int, floor_number: int) -> Rect2i:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%d/%d/size" % [tower, floor_number])
 	var plan := plan_of(tower, floor_number)
-	var cells := mini(START + (floor_number - 1) * GROW, MOST)
-	var shape: float = PLANS[plan] if rng.randf() < 0.6 else 1 / PLANS[plan]
+	var cells := roundi(mini(START + (floor_number - 1) * GROW, MOST) * (ROOMY if PLANS[plan].shell == "inside" else 1.0))
+	var shape: float = PLANS[plan].wide if rng.randf() < 0.6 else 1 / PLANS[plan].wide
 	var least := Vector2i(Arena.COLS, Arena.ROWS) # with that ring
 	var size := Vector2i(maxi(roundi(sqrt(cells * shape)), least.x - 2), 0)
 	size.y = maxi(roundi(float(cells) / size.x), least.y - 2)
@@ -175,6 +231,8 @@ static func make(tower: int, floor_number: int) -> Dictionary:
 		"nave": nave(rng, map, inside)
 		"islands": islands(rng, map, inside, floor_number)
 		"arena": arena(rng, map, inside)
+		"wards": wards(rng, map, inside)
+		"hall": hall(rng, map, inside)
 	var plan := plan_of(tower, floor_number)
 	if plan != "islands" and rng.randf() < 0.4: # the same on both sides
 		for at: Vector2i in map:
@@ -185,14 +243,78 @@ static func make(tower: int, floor_number: int) -> Dictionary:
 		fill(map, s.cells.grow(1), ".")
 	fill(map, landing(floor_number), ".")
 	fill(map, lane(floor_number), ".")
-	if floor_number > 1 and plan != "islands" and rng.randf() < 0.7:
+	var indoors: bool = PLANS[plan].shell == "inside"
+	if floor_number > 1 and plan != "islands" and rng.randf() < (0.7 if not indoors else 0.25):
 		cut_away(rng, map, inside, floor_number)
 	if floor_number == 1:
 		fill(map, Rect2i(7, Arena.ROWS - 4, 3, 3), ".")
 		map[Vector2i(8, Arena.ROWS - 2)] = "P"
+	if indoors:
+		wall_in(rng, map, floor_number)
 	join(map, inside)
+	if indoors:
+		hang_doors(rng, map, floor_number)
 	bury(rng, map, floor_number)
 	return map
+
+# Inside, the stairs and the space for the shops are rooms of their own, with walls around them and ways out every few metres.
+static func wall_in(rng: RandomNumberGenerator, map: Dictionary, floor_number: int) -> void:
+	var edge: Array[Vector2i] = []
+	for at: Vector2i in map:
+		if map[at] != " " and not kept_clear(at, floor_number):
+			for x in 3:
+				for y in 3:
+					if kept_clear(at + Vector2i(x - 1, y - 1), floor_number) and at not in edge:
+						edge.append(at)
+	for at in edge:
+		map[at] = "#"
+	var ways_out: Array[Vector2i] = []
+	for i in range(edge.size() - 1, 0, -1): # in any order
+		var j := rng.randi_range(0, i)
+		var kept := edge[i]
+		edge[i] = edge[j]
+		edge[j] = kept
+	for apart: int in [7, 4]:
+		for at in edge:
+			for way in WAYS:
+				if kept_clear(at - way, floor_number) and map.get(at + way, " ") in ".c" and not kept_clear(at + way, floor_number) and ways_out.size() < 9 and ways_out.all(func(o: Vector2i) -> bool: return (o - at).length_squared() >= apart * apart):
+					ways_out.append(at)
+					map[at] = "."
+					map[at + way] = "."
+					break
+
+# The cells of an inside floor that have a ceiling: all but those over the stairs, and a few places where it came down long ago.
+static func covered(tower: int, floor_number: int) -> Dictionary:
+	var all := {}
+	if not is_inside(tower, floor_number):
+		return all
+	var map := generate(tower, floor_number)
+	var stairs: Rect2i = Arena.stairs_of(floor_number).cells.grow(1)
+	for at: Vector2i in map:
+		if map[at] != " " and not stairs.has_point(at):
+			all[at] = true
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%d/%d/holes" % [tower, floor_number])
+	var open := all.keys().filter(func(at: Vector2i) -> bool: return map[at] not in "#D")
+	for i in 3 + all.size() / 130:
+		var from: Vector2i = open[rng.randi() % open.size()]
+		for x in rng.randi_range(1, 3):
+			for y in rng.randi_range(1, 2):
+				if map.get(from + Vector2i(x, y), "#") not in "#D":
+					all.erase(from + Vector2i(x, y))
+	return all
+
+# A door in most of the gaps one cell wide in a wall.
+static func hang_doors(rng: RandomNumberGenerator, map: Dictionary, floor_number: int) -> void:
+	for at: Vector2i in map:
+		if map[at] != "." or kept_clear(at, floor_number) or rng.randf() < 0.15:
+			continue
+		for way: Vector2i in [Vector2i.UP, Vector2i.LEFT]:
+			var side := Vector2i(way.y, way.x)
+			var free := func(where: Vector2i) -> bool: return map.get(where, " ") not in "#c D" and (map.get(where + side, " ") != "#" or map.get(where - side, " ") != "#")
+			if map.get(at + side, " ") == "#" and map.get(at - side, " ") == "#" and free.call(at + way) and free.call(at - way):
+				map[at] = "D"
+				break
 
 static func fill(map: Dictionary, where: Rect2i, what: String) -> void:
 	for y in range(where.position.y, where.end.y):
@@ -330,6 +452,78 @@ static func streets(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i)
 	for i in inside.get_area() / 60:
 		map[Vector2i(rng.randi_range(inside.position.x, inside.end.x - 1), rng.randi_range(inside.position.y, inside.end.y - 1))] = "c"
 
+# A corridor along the whole length, with rooms on both sides that open to it, and some of them to the next.
+static func wards(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i) -> void:
+	var way := 0 if inside.size.x >= inside.size.y else 1
+	var spine := inside
+	spine.position[1 - way] = inside.get_center()[1 - way] - 1 + rng.randi_range(-1, 1)
+	spine.size[1 - way] = 2
+	for k in 2:
+		var row := inside
+		row.position[1 - way] = inside.position[1 - way] if k == 0 else spine.end[1 - way] + 1
+		row.end[1 - way] = spine.position[1 - way] - 1 if k == 0 else inside.end[1 - way]
+		row_of_rooms(rng, map, row, way, k == 0)
+	for i in spine.size[way] / 7: # left standing about in it
+		var at := spine.position
+		at[way] += rng.randi_range(1, spine.size[way] - 2)
+		at[1 - way] += rng.randi() % 2
+		map[at] = "c"
+
+# Rooms side by side, 4 to 6 cells long, and a wall with a door for each along one side of them (just outside of "row").
+static func row_of_rooms(rng: RandomNumberGenerator, map: Dictionary, row: Rect2i, way: int, after: bool) -> void:
+	var wall := row
+	wall.position[1 - way] = row.end[1 - way] if after else row.position[1 - way] - 1
+	wall.size[1 - way] = 1
+	fill(map, wall, "#")
+	var at := row.position[way]
+	while at < row.end[way]:
+		var long := rng.randi_range(4, 6)
+		if row.end[way] - at - long < 5:
+			long = row.end[way] - at
+		var room := row
+		room.position[way] = at
+		room.size[way] = long
+		if row.size[1 - way] > 8: # deep enough for a room behind it
+			rooms(rng, map, room)
+		else:
+			furnish(rng, map, room)
+		var door := wall
+		door.position[way] = at + rng.randi_range(0, long - 1)
+		door.size[way] = 1
+		fill(map, door, ".")
+		door.position[1 - way] += -1 if after else 1 # nothing right behind it
+		fill(map, door, ".")
+		at += long
+		if at < row.end[way]:
+			room.position[way] = at
+			room.size[way] = 1
+			fill(map, room, "#")
+			if rng.randf() < 0.4:
+				room.position[1 - way] += rng.randi_range(0, room.size[1 - way] - 1)
+				room.size[1 - way] = 1
+				fill(map, room, ".")
+			at += 1
+
+# A great hall in the middle, and rooms all around it.
+static func hall(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i) -> void:
+	var middle := inside.grow(-5)
+	var deep := 4
+	for k in 2:
+		row_of_rooms(rng, map, Rect2i(inside.position.x, inside.position.y if k == 0 else inside.end.y - deep, inside.size.x, deep), 0, k == 0)
+		row_of_rooms(rng, map, Rect2i(inside.position.x if k == 0 else inside.end.x - deep, inside.position.y + deep + 1, deep, inside.size.y - 2 * deep - 2), 1, k == 0)
+	var way := 0 if middle.size.x >= middle.size.y else 1
+	for i in range(1, middle.size[way] - 1, 3): # columns, and what's left of the feast between them
+		for k: int in [1, middle.size[1 - way] - 2]:
+			var at := middle.position
+			at[way] += i
+			at[1 - way] += k
+			map[at] = "#"
+		if middle.size[1 - way] > 6 and rng.randf() < 0.7:
+			var at := middle.position
+			at[way] += i + 1
+			at[1 - way] += middle.size[1 - way] / 2
+			map[at] = "c"
+
 static func rooms(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i) -> void:
 	var todo: Array[Rect2i] = [inside]
 	while todo:
@@ -348,7 +542,7 @@ static func rooms(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i) -
 		for i in 1 + width / 11:
 			var door := wall
 			door.position[1 - way] += rng.randi_range(width * i / (1 + width / 11) + 1, width * (i + 1) / (1 + width / 11) - 3)
-			door.size[1 - way] = 2
+			door.size[1 - way] = 1 if rng.randf() < 0.75 else 2
 			fill(map, door, ".")
 		var first := room
 		first.size[way] = at
