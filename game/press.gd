@@ -20,6 +20,7 @@ var offering := false # it's waiting for you to take it
 var held := Node3D.new()
 var from := Transform3D()
 var id := ""
+var fit := "" # what the gunsmith put on it
 var whose := -1 # a friend's number, if it's theirs. Only they can take it out
 var level := 0
 var hammers: Array[Node3D] = [] # left, right, top
@@ -71,6 +72,7 @@ func _ready() -> void:
 func take(gun_id: String, gun_level: int, where: Transform3D, by := -1) -> void:
 	id = gun_id
 	whose = by
+	fit = arena.player.weapon().get("fit", "") if by < 0 else ""
 	level = gun_level
 	from = global_transform.affine_inverse() * Transform3D(where.basis.orthonormalized(), where.origin)
 	at = 0
@@ -84,7 +86,7 @@ func take(gun_id: String, gun_level: int, where: Transform3D, by := -1) -> void:
 func show_gun(which: int) -> void:
 	for old in held.get_children():
 		old.queue_free()
-	held.add_child(Guns.displayed(id, which, LONG))
+	held.add_child(Guns.displayed(id, which, LONG, 1.8, fit))
 
 func _exit_tree() -> void:
 	if is_instance_valid(motor) and is_instance_valid(arena):

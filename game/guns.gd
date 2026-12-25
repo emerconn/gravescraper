@@ -8,7 +8,7 @@ extends RefCounted
 #       shove (radius that gets knocked too), ricochet, blast (radius of explosive bullets), pop (radius of
 #       exploding heads), nail (slows, and pins to walls), fuse (nails explode), ramp (fires faster when held),
 #       fade (full damage up to here, from here on only this share of it), heat (per shot, instead of reloading), walk and run (speed while shooting and always),
-#       volley (this many arrows at once, each of them ammo, with a chain between the outer ones: chain.gd)
+#       heavy (one slug pushes like a whole load), volley (this many arrows at once, each of them ammo, with a chain between the outer ones: chain.gd)
 # weight: in kilos. How far it lags and swings in your hands, and how long you take to get going with it.
 
 const Arena := preload("res://game/arena.gd")
@@ -93,7 +93,19 @@ const ALL := {
 }
 
 # A gun you can hold. "stats" is what it can do at its Pack-a-Punch level.
-static func make(id: String, level := 0) -> Dictionary:
+# What the gunsmith can fit to a gun, one at a time. It stays on through Pack-a-Punch. parts: what you see of it, as [moving
+# group, material, size, where].
+const FITS := {
+	slug = {gun = "sawed_off", name = "SLUGS", tag = "SLUG", what = "one heavy slug, straight and far", price = 1500, parts = [
+		["barrels", "s", Vector3(0.118, 0.064, 0.05), Vector3(0, 0.022, -0.455)], ["barrels", "g", Vector3(0.012, 0.007, 0.32), Vector3(0, 0.059, -0.27)], # a sleeve that spins it, and spare ones on the side
+		["body", "k", Vector3(0.012, 0.05, 0.098), Vector3(-0.057, 0.002, 0.034)], ["body", "r", Vector3(0.024, 0.05, 0.024), Vector3(-0.071, 0.008, 0.002)], ["body", "r", Vector3(0.024, 0.05, 0.024), Vector3(-0.071, 0.008, 0.034)], ["body", "r", Vector3(0.024, 0.05, 0.024), Vector3(-0.071, 0.008, 0.066)],
+		["body", "b", Vector3(0.026, 0.014, 0.026), Vector3(-0.071, -0.022, 0.002)], ["body", "b", Vector3(0.026, 0.014, 0.026), Vector3(-0.071, -0.022, 0.034)], ["body", "b", Vector3(0.026, 0.014, 0.026), Vector3(-0.071, -0.022, 0.066)]]},
+	choke = {gun = "sawed_off", name = "CHOKE", tag = "CHOKE", what = "buckshot stays together for longer", price = 1200, parts = [
+		["barrels", "s", Vector3(0.118, 0.066, 0.12), Vector3(0, 0.022, -0.545)], ["barrels", "k", Vector3(0.122, 0.07, 0.016), Vector3(0, 0.022, -0.515)], ["barrels", "k", Vector3(0.122, 0.07, 0.016), Vector3(0, 0.022, -0.56)], ["barrels", "g", Vector3(0.124, 0.02, 0.01), Vector3(0, 0.022, -0.538)],
+		["barrels", "k", Vector3(0.026, 0.026, 0.012), Vector3(-0.0265, 0.022, -0.603)], ["barrels", "k", Vector3(0.026, 0.026, 0.012), Vector3(0.0265, 0.022, -0.603)]]},
+}
+
+static func make(id: String, level := 0, fit := "") -> Dictionary:
 	var stats: Dictionary = ALL[id].duplicate()
 	if level > 0:
 		stats.merge(ALL[id].pap, true)
@@ -113,7 +125,16 @@ static func make(id: String, level := 0) -> Dictionary:
 			if stats.has(key):
 				stats[key] *= 2
 		stats.merge(ALL[id].get("again", {}), true)
-	return {id = id, level = level, stats = stats, ammo = stats.mag, reserve = stats.reserve}
+	match fit:
+		"slug":
+			stats.damage = int(stats.damage * stats.pellets * 0.7)
+			stats.erase("pellets")
+			stats.merge({spread = 0.012, choke = 0.65, pierce = 1, heavy = true, fade = [22.0, 50.0, 0.4]}, true)
+		"choke":
+			stats.merge({spread = 0.055, choke = 0.35, fade = [8.0, 24.0, 0.12], muzzle = stats.muzzle - 0.1}, true)
+	if fit:
+		stats.what = FITS[fit].what
+	return {id = id, level = level, stats = stats, ammo = stats.mag, reserve = stats.reserve, fit = fit}
 
 # The wall gun for a floor: each new one as it unlocks, then a random one.
 static func for_floor(n: int, rng: RandomNumberGenerator) -> String:
@@ -126,8 +147,8 @@ static func for_floor(n: int, rng: RandomNumberGenerator) -> String:
 	return open[rng.randi_range(0, open.size() - 1)]
 
 # A gun lying on its side, this long and centred, for showing off.
-static func displayed(id: String, level: int, long: float, most := 1.8) -> Node3D:
-	var gun := model(id, level, false)
+static func displayed(id: String, level: int, long: float, most := 1.8, fit := "") -> Node3D:
+	var gun := model(id, level, false, fit)
 	var size := AABB()
 	for m: MeshInstance3D in gun.find_children("*", "MeshInstance3D", true, false):
 		var at: AABB = m.get_parent().transform * m.transform * m.get_aabb()
@@ -143,8 +164,8 @@ static func displayed(id: String, level: int, long: float, most := 1.8) -> Node3
 	return root
 
 # What a gun does, for the pause menu and before you buy: what's special about it, then its numbers.
-static func about(id: String, level: int) -> Array[String]:
-	var stats: Dictionary = make(id, level).stats
+static func about(id: String, level: int, fit := "") -> Array[String]:
+	var stats: Dictionary = make(id, level, fit).stats
 	var lines: Array[String] = []
 	if stats.has("what"):
 		lines.append(stats.what)
@@ -168,21 +189,24 @@ static func upgrade(id: String, level: int) -> Array[String]:
 
 static var built := {} # one of each, for copying. Making one from its parts takes as long as a whole frame
 
-static func model(id: String, level := 0, hands := true) -> Node3D:
-	var key := [id, level, hands]
+static func model(id: String, level := 0, hands := true, fit := "") -> Node3D:
+	var key := [id, level, hands, fit]
 	if key not in built and hands:
-		built[key] = assemble(id, level, true)
+		built[key] = assemble(id, level, true, fit)
 	elif key not in built: # the same one, let go of
-		built[key] = model(id, level)
+		built[key] = model(id, level, true, fit)
 		for hand: String in ["left", "right", "fresh"]:
 			if built[key].has_node(hand):
 				built[key].get_node(hand).free()
 	return built[key].duplicate()
 
-static func assemble(id: String, level: int, hands: bool) -> Node3D:
+static func assemble(id: String, level: int, hands: bool, fit := "") -> Node3D:
 	var stats: Dictionary = make(id, level).stats
 	var glow := Color(stats.glow)
 	var root := Armory.model(id, glow, level, hands)
+	for b: Array in FITS[fit].parts if fit else []:
+		var on: Node3D = root.get_node(b[0])
+		on.add_child(Arena.mesh_box(b[2], Armory.material(b[1], glow, level), b[3] - on.position))
 	if stats.get("mode") not in ["swing", "draw"] and not stats.has("dual"):
 		var sights := Node3D.new()
 		sights.name = "sights"

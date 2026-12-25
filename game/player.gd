@@ -950,6 +950,17 @@ func fill(g: Dictionary) -> void:
 	g.ammo = g.stats.mag
 	g.reserve = g.stats.reserve
 
+# The gunsmith fits something to one of your guns, in place of what was on it. What's in it stays in it.
+func fit(what: String) -> void:
+	for i in guns.size():
+		var g := guns[i]
+		if g.id == Guns.FITS[what].gun and not g.has("away"):
+			guns[i] = Guns.make(g.id, g.level, what)
+			guns[i].ammo = g.ammo
+			guns[i].reserve = g.reserve
+			stock(guns[i])
+			equip(i)
+
 # Goes in an empty slot, or replaces the gun in your hands.
 func take(id: String, level := 0) -> void:
 	if weapon().has("away") and guns.size() == SLOTS: # that one's still yours
@@ -980,7 +991,7 @@ func keep_gun() -> void:
 func take_back() -> void:
 	for i in guns.size():
 		if guns[i].has("away"):
-			guns[i] = Guns.make(guns[i].id, guns[i].level + 1)
+			guns[i] = Guns.make(guns[i].id, guns[i].level + 1, guns[i].get("fit", ""))
 			equip(i)
 			stock(weapon())
 			fill(weapon())
@@ -1013,7 +1024,7 @@ func draw_gun() -> void:
 	posed.clear()
 	hand = 0
 	for i in 2 if g.stats.has("dual") else 1:
-		hands.append(Guns.model(g.id, g.level))
+		hands.append(Guns.model(g.id, g.level, true, g.get("fit", "")))
 		hands[i].position.x = -2 * i * GUN_POS.x / 0.65
 		gun.add_child(hands[i])
 		if i: # the left one is held in the left hand
@@ -1318,7 +1329,7 @@ func bullets(s: Dictionary) -> void:
 		var push := -camera.global_basis.z
 		for e in struck.keys():
 			for other in (arena.near(e.position, s.shove) if s.has("shove") else [e]):
-				other.launch(push, s.knock * clampf(struck.get(other, 4) / 5.0, 0.3, 1.0) * clampf(1.6 - other.position.distance_to(position) / 12, 0.2, 1))
+				other.launch(push, s.knock * (1.0 if s.has("heavy") else clampf(struck.get(other, 4) / 5.0, 0.3, 1.0)) * clampf(1.6 - other.position.distance_to(position) / 12, 0.2, 1))
 
 # What a deadly headshot sets off. e is still standing, and dies right after this.
 func took_head(e) -> void:

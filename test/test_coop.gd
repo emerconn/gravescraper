@@ -362,13 +362,13 @@ func kinds() -> void:
 	await wait(2.5)
 	var up: Array = get_nodes_in_group("bodies").filter(func(e) -> bool: return e.parts.is_empty() or not e.is_physics_processing())
 	check(up.is_empty(), "and fall down, whoever they were after (%d still stand)" % up.size())
-	if who == 0:
-		put("necromancer", Vector3(16, 0, 12), 1)
+	var necro = put("necromancer", Vector3(16, 0, 12), 1) if who == 0 else null
 	var most := [0] # a function keeps its own copy of a number
 	await until(func() -> bool:
 		most[0] = maxi(most[0], a.coop.roll.values().map(func(e) -> int: return e.revivals.size() if e.kind == "necromancer" else 0).max() if a.coop.roll else 0)
 		return a.coop.roll.size() > 1, 16)
-	check(most[0] > 0, "bodies come together for everybody (%d at once)" % most[0])
+	var fate: Array = ["freed"] if who == 0 and not is_instance_valid(necro) else [necro.health, necro.position, necro.whose, necro.casting] if who == 0 else [] # it was gone twice in 30 runs, and nobody knows why
+	check(most[0] > 0, "bodies come together for everybody (%d at once) %s" % [most[0], fate])
 	check(a.coop.roll.size() > 1, "and get up (%d)" % (a.coop.roll.size() - 1))
 	await wait(1.5)
 	for e in a.coop.roll.values():

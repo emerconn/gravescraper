@@ -22,8 +22,8 @@ const BITES_FROM := 4 # which is the floor where you may have met them
 const OFFER_TIME := 10.0
 
 const PERKS := Perks.ALL
-const COLORS := {gun = "e8e0c8", ammo = "5dff8f", heal = "ff4a5a", box = "ffb040", pap = "c04dff", redeal = "ffd84a", kit = "7adfff", soda = "ff8a5a", way = "e8e0c8"}
-const TITLES := {ammo = "AMMO", heal = "PATCH UP", box = "MYSTERY BOX", pap = "PACK-A-PUNCH", redeal = "DIG AGAIN"}
+const COLORS := {gun = "e8e0c8", ammo = "5dff8f", heal = "ff4a5a", box = "ffb040", pap = "c04dff", redeal = "ffd84a", kit = "7adfff", soda = "ff8a5a", way = "e8e0c8", fit = "9fd0e8"}
+const TITLES := {ammo = "AMMO", heal = "PATCH UP", box = "MYSTERY BOX", pap = "PACK-A-PUNCH", redeal = "DIG AGAIN", fit = "GUNSMITH"}
 const DEPTH := 2.8 # how far under the floor they start
 # A coffin's outline from the feet up: [height of each part, how wide it is].
 const COFFIN := [[0.3, 0.6], [0.35, 0.72], [0.4, 0.86], [0.42, 0.98], [0.3, 0.84], [0.28, 0.64]]
@@ -79,6 +79,18 @@ func _ready() -> void:
 		shown.rotation = Vector3(0.5, 0.5, 0)
 		shown.position = Vector3(0, 1.3, 0.62)
 		add_child(shown)
+	elif kind == "fit": # what goes on the left, and what on the right. You look at one of them
+		var all := []
+		for k in 3: # slugs, standing in a row
+			all.append_array([[Vector3(-0.62 + k * 0.17, 1.22, 0.32), Vector3(0.11, 0.24, 0.11), "a3221b"], [Vector3(-0.62 + k * 0.17, 1.09, 0.32), Vector3(0.12, 0.07, 0.12), "c99a3c"], [Vector3(-0.62 + k * 0.17, 1.37, 0.32), Vector3(0.075, 0.07, 0.075), "8d949c"]])
+		all.append_array([[Vector3(0.45, 1.2, 0.34), Vector3(0.3, 0.17, 0.3), "6d757b"], [Vector3(0.45, 1.2, 0.42), Vector3(0.32, 0.19, 0.04), "23262b"], [Vector3(0.45, 1.2, 0.28), Vector3(0.32, 0.19, 0.04), "23262b"],
+			[Vector3(0.38, 1.2, 0.495), Vector3(0.075, 0.075, 0.02), "08090a"], [Vector3(0.52, 1.2, 0.495), Vector3(0.075, 0.075, 0.02), "08090a"], [Vector3(0, 1.0, 0.36), Vector3(1.6, 0.05, 0.34), "4a3420"]])
+		show_boxes(all, self)
+		for k in 2:
+			var one: Dictionary = Guns.FITS.values()[k]
+			label(one.name, color, Vector3(k * 0.9 - 0.45, 1.62, 0.28), true)
+			lamps.append(Arena.mesh_box(Vector3(0.7, 0.04, 0.05), Arena.glow(color), Vector3(k * 0.9 - 0.45, 0.93, 0.5)))
+			add_child(lamps[k])
 	elif kind in ["ammo", "heal", "redeal"]:
 		var parts := []
 		match kind:
@@ -181,11 +193,14 @@ func build_way() -> void:
 
 # Which can you're looking at.
 func choose() -> void:
+	item = Soda.sold()[clampi(floori(looked_at() / (Soda.WIDE + 0.03) + 2), 0, 3)]
+
+# How far to the side of its middle you're looking.
+func looked_at() -> float:
 	var eyes: Camera3D = arena.player.camera
 	var from := to_local(eyes.global_position)
 	var way := global_basis.inverse() * -eyes.global_basis.z
-	var x := from.x + (way.x / way.z * (0.42 - from.z) if way.z < -0.2 else 0.0)
-	item = Soda.sold()[clampi(floori(x / (Soda.WIDE + 0.03) + 2), 0, 3)]
+	return from.x + (way.x / way.z * (0.42 - from.z) if way.z < -0.2 else 0.0)
 
 # You left without it. It's yours, so it comes along.
 func _exit_tree() -> void:
@@ -324,6 +339,10 @@ func _physics_process(delta: float) -> void:
 			cans[k].scale = cans[k].scale.lerp(Vector3.ONE * (5.0 if mine else 4.4), 0.2)
 			cans[k].visible = sold[k] not in arena.player.perks
 			lamps[k].visible = cans[k].visible and (mine or randf() > 0.015)
+	if kind == "fit":
+		item = Guns.FITS.keys()[int(looked_at() > 0)]
+		for k in 2:
+			lamps[k].visible = arena.shop == self and Guns.FITS.keys()[k] == item
 	if kind == "coffin":
 		shown.rotation.y += delta * 1.4
 		shown.position.y = 1.28 + sin(Time.get_ticks_msec() / 500.0) * 0.04
@@ -361,6 +380,7 @@ func price() -> int:
 		"heal": return 300 + 50 * arena.wave
 		"soda": return PERKS[item].price / (2 if arena.twist() == "infested" else 1)
 		"way": return 0
+		"fit": return Guns.FITS[item].price if item else 0
 		"redeal": return 250 << mini(arena.deals - 1, 6) # twice as much each time
 	return Guns.ALL[item].price if kind == "gun" else Kit.ALL[item].price if arena.twist() != "blackout" or gifted else 0
 
@@ -401,6 +421,14 @@ func blocked() -> String:
 		"soda":
 			if item in p.perks:
 				return "You've had a %s" % PERKS[item].name
+		"fit":
+			var mine: Dictionary = p.owned(Guns.FITS[item].gun) if item else {}
+			if not mine:
+				return "That's for a %s" % Guns.ALL.sawed_off.name
+			if mine.has("away"):
+				return "Your gun is in the machine"
+			if mine.get("fit", "") == item:
+				return "There's one on your %s" % mine.stats.name
 		"kit":
 			if p.kit.full():
 				return "You can't carry more. Use one with 3 or 4"
@@ -422,6 +450,7 @@ func prompt() -> String:
 		"heal": what = "Back to full health"
 		"redeal": what = "Three other coffins"
 		"kit": what = Kit.ALL[item].name
+		"fit": what = "%s for your %s" % [Guns.FITS[item].name, arena.player.owned(Guns.FITS[item].gun).stats.name]
 		"soda": what = PERKS[item].name
 		"way": what = "Climb to %s instead" % (Floors.TWISTS[offers.twist].name if offers else "an ordinary floor")
 		"gun": what = Guns.ALL[item].name
@@ -440,6 +469,8 @@ func details() -> Array[String]:
 		return [Floors.TWISTS[offers.twist].bad + ", but " + Floors.TWISTS[offers.twist].good]
 	if kind == "soda" and not blocked():
 		return [PERKS[item].what]
+	if kind == "fit" and not blocked():
+		return [Guns.FITS[item].what]
 	if kind == "kit" and not blocked():
 		return [Kit.ALL[item].what, "press %s to set it off" % ("3" if p_has_room(0) else "4")]
 	return []
@@ -511,6 +542,11 @@ func use() -> void:
 			p.kit.drink(item)
 		"way":
 			arena.choose_way(offers)
+		"fit":
+			p.fit(item)
+			arena.play("rack", null, 0.9, 3)
+			arena.play("clack", null, 1.3)
+			arena.hud.announce(Guns.FITS[item].name)
 		"kit":
 			gifted = true
 			p.kit.add(item)

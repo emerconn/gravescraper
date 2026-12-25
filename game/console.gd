@@ -93,7 +93,7 @@ func put(line: String) -> void:
 # The names a command takes.
 func names(command: String) -> Array:
 	match command:
-		"give": return Guns.ALL.keys() + Shop.Kit.ALL.keys()
+		"give": return Guns.ALL.keys() + Shop.Kit.ALL.keys() + Guns.FITS.keys()
 		"perk": return ["all"] + Shop.PERKS.keys()
 		"drop": return arena.DROPS.keys()
 		"spawn": return Enemy.KINDS.keys() + Enemy.FLIERS.keys()
@@ -163,6 +163,12 @@ func run(line: String) -> String:
 			if thing and not find(arg, Guns.ALL):
 				p.kit.add(thing)
 				return "%s, on %s" % [Shop.Kit.ALL[thing].name, " and ".join(range(2).filter(func(i: int) -> bool: return p.kit.have[i] != "").map(func(i: int) -> String: return str(i + 3)))]
+			var fit := find(arg, Guns.FITS)
+			if fit and not find(arg, Guns.ALL):
+				if not p.owned(Guns.FITS[fit].gun):
+					p.take(Guns.FITS[fit].gun)
+				p.fit(fit)
+				return "%s, on your %s" % [Guns.FITS[fit].name, p.weapon().stats.name]
 			var id := find(arg, Guns.ALL)
 			if not id:
 				return "Which gun? " + ", ".join(Guns.ALL.keys())

@@ -3725,6 +3725,8 @@ func guns() -> void:
 		a.level = a.build_floor(n)
 		a.use_map(n)
 		p.perks.clear()
+		p.guns.assign([a.Guns.make("pistol")] + ([a.Guns.make("sawed_off")] if n == 4 else [])) # then the gunsmith comes as well
+		p.equip(0)
 		a.open_market()
 		var stands := {}
 		for s in get_nodes_in_group("shops"):
@@ -3741,7 +3743,7 @@ func guns() -> void:
 				clear_of = clear_of and spots.all(func(o): return o.distance_to(s.position) > 1.7)
 				spots.append(s.position)
 		check(clear_of, "floor %d: coffins and stands have room and leave the stairs free" % n)
-		check(stands.coffin.size() == 3 and stands.has("gun") and stands.has("redeal") and stands.has("soda") and stands.has("pap") == (n == 4), "floor %d offers three coffins%s" % [n, ", and Pack-a-Punch is out there before the boss" if n == 4 else ""])
+		check(stands.coffin.size() == 3 and stands.has("gun") and stands.has("redeal") and stands.has("soda") and stands.has("pap") == (n == 4) and stands.has("fit") == (n == 4), "floor %d offers three coffins%s" % [n, ", and Pack-a-Punch is out there before the boss" if n == 4 else ""])
 		var middle: float = stands.coffin.reduce(func(sum, s): return sum + s.position.x, 0.0) / 3
 		check(absf(middle - a.stairwell(n).get_center().x) < 0.01, "centred on the stairs")
 		var builds: Array = stands.coffin.map(func(s): return a.Perks.ALL[s.item].build).filter(func(b): return b != "")
@@ -4125,6 +4127,48 @@ func guns() -> void:
 	clear(a)
 	await frames(40)
 
+	# What the gunsmith fits to it
+	var far_ones := {}
+	for fit: String in ["", "slug", "choke"]:
+		for metres: float in [3.0, 9.0, 20.0]:
+			p.guns.assign([a.Guns.make("sawed_off", 0, fit)])
+			p.equip(0)
+			var total := 0
+			for k in 6: # somebody new each time, or it goes through the holes
+				clear(a)
+				var there = dummy(a, Vector3(18, 0, 3 + metres))
+				await frames(2)
+				p.kick.at = Vector3.ZERO
+				p.camera.rotation = Vector3.ZERO
+				p.head.rotation = Vector3.ZERO
+				aim(p, there.pieces[0].mesh.global_position)
+				p.bullets(p.weapon().stats)
+				total += 100000 - there.health
+			far_ones["%s %d" % [fit, metres]] = total / 6
+	check(far_ones["slug 20"] > 120 and far_ones[" 20"] < 20, "a slug hits hard from far away %s" % [far_ones])
+	check(far_ones["choke 9"] > far_ones[" 9"] * 1.7 and far_ones["choke 20"] < 40, "a choke holds buckshot together, up to a point")
+	check(far_ones[" 3"] > far_ones["slug 3"] * 0.8, "up close buckshot is still worth it")
+	clear(a)
+	p.guns.assign([a.Guns.make("sawed_off"), a.Guns.make("pistol")])
+	p.equip(1)
+	p.guns[0].ammo = 1
+	p.guns[0].reserve = 7
+	var smith = a.stand("fit", "", p.position + Vector3(0, 0, 2.2), PI, 0.0)
+	a.cash = 5000
+	p.rotation.y = PI
+	var offered := []
+	for side: float in [0.35, -0.35]:
+		p.camera.rotation = Vector3(0, side, 0)
+		await frames(3)
+		offered.append(smith.item)
+	check(offered == ["slug", "choke"], "you look at what you want %s" % [offered])
+	smith.use()
+	check(p.guns[0].fit == "choke" and p.guns[0].ammo == 1 and p.guns[0].reserve == 7 and a.cash == 3800 and smith.blocked() != "", "and it's on your gun, with what was in it")
+	p.hand_over()
+	p.take_back()
+	check(p.weapon().fit == "choke" and p.weapon().level == 1 and p.weapon().stats.pellets == 14, "Pack-a-Punch leaves it on")
+	smith.free()
+
 	# The minigun runs away with you from the hip
 	p.guns.assign([a.Guns.make("minigun")])
 	p.equip(0)
@@ -4159,6 +4203,9 @@ func guns() -> void:
 	for id in a.Guns.ALL:
 		for level in 3:
 			say.append_array(a.Guns.about(id, level))
+			for fit in a.Guns.FITS:
+				if a.Guns.FITS[fit].gun == id:
+					say.append_array(a.Guns.about(id, level, fit))
 			check(level == 2 or a.Guns.upgrade(id, level)[1] != "", "Pack-a-Punch says what it does to %s %s" % [a.Guns.make(id, level).stats.name, a.Guns.upgrade(id, level) if level < 2 else ""])
 	for line in say:
 		if a.hud.plain.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x > a.hud.BESIDE:

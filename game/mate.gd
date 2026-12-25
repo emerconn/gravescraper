@@ -94,7 +94,7 @@ static func snap(p: CharacterBody3D, floor_now: int, is_away: bool, is_up: bool)
 	out.resize(BYTES)
 	var g: Dictionary = p.weapon()
 	out[0] = Guns.ALL.keys().find(g.id)
-	out[1] = g.level
+	out[1] = g.level | Guns.FITS.keys().find(g.get("fit", "")) + 1 << 2
 	out[2] = clampi(roundi(255.0 * p.health / p.max_health), 0, 255)
 	out[3] = int(p.gun.visible and p.stowed < 0.5) | int(p.limbs.arms[0][0].visible) << 1 | int(p.limbs.arms[1][0].visible) << 2 | int(p.down) << 3 | int(is_away) << 4 | int(is_up) << 5
 	out[4] = floor_now & 255
@@ -155,7 +155,7 @@ static func turn_of(from: PackedByteArray, i: int) -> Quaternion:
 
 # One of those has arrived. It's unpacked once, not for every frame. False if it's nonsense.
 func take(b: PackedByteArray, at: float, floor_here: int) -> bool:
-	if b.size() < BYTES or b[0] >= Guns.ALL.size() or b[1] > 2:
+	if b.size() < BYTES or b[0] >= Guns.ALL.size() or b[1] & 3 > 2 or b[1] >> 2 > Guns.FITS.size():
 		return false
 	wave = floor_here + (b[4] - floor_here + 128 & 255) - 128
 	health = b[2] / 255.0
@@ -166,7 +166,7 @@ func take(b: PackedByteArray, at: float, floor_here: int) -> bool:
 	for i in PARTS + 2:
 		where.append(Transform3D(Basis(turn_of(b, START + i * 12 + 6)), small(b, START + i * 12)))
 	newest = at
-	track.append([at, place(b, 6) + Vector3.UP * Arena.floor_y(wave), where, b[3], "%s %d" % [Guns.ALL.keys()[b[0]], b[1]]])
+	track.append([at, place(b, 6) + Vector3.UP * Arena.floor_y(wave), where, b[3], "%s %d %d" % [Guns.ALL.keys()[b[0]], b[1] & 3, b[1] >> 2]])
 	return true
 
 # Every frame: their clock goes on, a little faster or slower if it's off.
@@ -282,10 +282,12 @@ func hold(what: String) -> void:
 				old.queue_free()
 	var id := what.get_slice(" ", 0)
 	var level := int(what.get_slice(" ", 1))
-	stats = Guns.make(id, level).stats
+	var more := int(what.get_slice(" ", 2))
+	var fit: String = Guns.FITS.keys()[more - 1] if more and Guns.FITS.values()[more - 1].gun == id else ""
+	stats = Guns.make(id, level, fit).stats
 	muzzle.position = Vector3(0, 0.02, stats.muzzle)
 	for i in 2 if stats.has("dual") else 1:
-		var one := Guns.model(id, level)
+		var one := Guns.model(id, level, true, fit)
 		if stats.has("dual"):
 			one.get_node("left").hide()
 			if i: # that hand is a left one

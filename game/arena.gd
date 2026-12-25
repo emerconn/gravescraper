@@ -1394,6 +1394,8 @@ func open_market() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%d/%d/market" % [tower_seed, wave])
 	var stands := ["gun", "ammo", "heal"]
+	if Guns.FITS.values().any(func(f: Dictionary) -> bool: return not player.owned(f.gun).is_empty()):
+		stands.append("fit")
 	if (wave + 1) % BOSS_EVERY: # there's only one way to a boss
 		for i in 2: # on both sides of the first step, looking at you as you come
 			stand("way", ["", "other"][i], by_stairs(3.3 * (i * 2 - 1), 1.3), 0.0 if stairs_of(wave).up < 0 else PI, 0.7 + i * 0.2)

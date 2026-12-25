@@ -629,7 +629,7 @@ func paint_ammo() -> void:
 			for k in shown:
 				var at := corner + Vector2(-(k + 1) * (fat + 2), -60)
 				var gone := k >= full
-				var shell: bool = s.has("pellets")
+				var shell: bool = s.has("pellets") or g.get("fit", "") != ""
 				var brass := Color(0, 0, 0, 0.45) if gone else Color("a3221b") if shell else Color("c99a3c")
 				ink.draw_rect(Rect2(at + Vector2(0, -12), Vector2(fat, 12)), brass)
 				if shell or gone:
@@ -643,6 +643,8 @@ func paint_ammo() -> void:
 	strip(Rect2(corner.x - title - 16, corner.y - up - 26, title + 26, 33))
 	ink.draw_rect(Rect2(corner.x + 6, corner.y - up - 24, 5, 29), Color(s.glow))
 	text(corner - Vector2(4, up), s.name, 24, glow, 1, heavy, 0)
+	if g.get("fit", ""):
+		text(corner - Vector2(title + 26, up + 2), Guns.FITS[g.fit].tag, 17, DIM_BONE, 1, plain, 5)
 	if p.guns.size() > 1:
 		var other: String = p.guns[1 - p.slot].stats.name
 		var width := text(corner - Vector2(0, up + 37), other, 17, DIM_BONE, 1, plain, 5)
@@ -876,7 +878,7 @@ func paint_build(room: float) -> void:
 	var p = arena.player
 	var y := 232.0
 	for g: Dictionary in p.guns:
-		y = entry(Vector2(28, y), g.stats.name, Guns.about(g.id, g.level), Color(g.stats.glow), 20) + 6
+		y = entry(Vector2(28, y), g.stats.name, Guns.about(g.id, g.level, g.get("fit", "")), Color(g.stats.glow), 20) + 6
 	var at := Vector2(ink.size.x - room + 4, 232)
 	for k in p.perks.size():
 		var perk: Dictionary = Shop.PERKS[p.perks[k]]
