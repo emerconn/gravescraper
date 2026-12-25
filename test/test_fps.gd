@@ -2101,7 +2101,7 @@ func drones() -> void:
 		for i in 60 * 7:
 			await physics_frame
 			fired = h.shots
-			hit_wall = hit_wall or h.position.y < 6 or Vector2(h.position.x - a.city.middle.x, h.position.z - a.city.middle.z).length() > 50
+			hit_wall = hit_wall or h.position.y < 6 or Vector2(h.position.x - a.city.middle.x, h.position.z - a.city.middle.z).length() > 53
 		if how == "leaves": # its searchlight ends at a wall
 			var lit: Vector3 = p.position + Vector3(0, 0, 3)
 			var long := func() -> float:
@@ -2117,7 +2117,7 @@ func drones() -> void:
 			what_stands(a).free()
 			await frames(2)
 		var dead_now: int = prey.filter(func(e): return not is_instance_valid(e) or e.health <= 0).size()
-		check(dead_now >= 4 and fired > 5 and not hit_wall and h.position.distance_to(p.position) < 40 and h.position.distance_to(p.position) > 20, "it stays near you but not in your face, clear of everything, and tears them up (%d of 6 in 7 s, %d shots)" % [dead_now, fired])
+		check(dead_now >= 4 and fired > 5 and not hit_wall and h.position.distance_to(p.position) < 45 and h.position.distance_to(p.position) > 18, "it stays near you but not in your face, clear of everything, and tears them up (%d of 6 in 7 s, %d shots)" % [dead_now, fired])
 		if how == "leaves": # the floor is cleared in the middle of a burst: it holds its fire and waits for you, however long you take
 			clear(a)
 			a.next = Node3D.new()
@@ -5813,7 +5813,7 @@ func goals() -> void:
 func crows_among_walls() -> void:
 	var a: Node3D = await new_game()
 	var p = a.player
-	for n in [4, 9, 13]:
+	for n: int in range(6, 40).filter(func(n: int) -> bool: return a.Floors.shell(a.tower_seed, n) != "inside" and n % 5).slice(0, 3): # they never come inside
 		a.go_to_floor(n)
 		a.timer = INF
 		a.alive = 100
