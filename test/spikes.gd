@@ -177,6 +177,35 @@ await watch.call("calling the Apache", 5.8)
 await watch.call("and it hunts", 8.0)
 player.kit.flying[-1].left = 0.0
 await watch.call("and leaves", 4.0)
+await crowd.call(12)
+player.kit.have[0] = "mech"
+player.kit.begin(0)
+await watch.call("the iron coffin comes down on twelve", 3.6)
+var tank = player.kit.flying[-1]
+player.position = tank.position + Vector3(0, 0, 1.8).rotated(Vector3.UP, tank.facing + PI)
+await get_tree().create_timer(0.2).timeout
+tank.board()
+await watch.call("getting in", 3.0)
+await crowd.call(16)
+Input.action_press("shoot")
+Input.action_press("forward")
+await watch.call("its cannon in a crowd, walking", 3.0)
+Input.action_release("shoot")
+Input.action_release("forward")
+await crowd.call(16)
+put("walker", 0.0, 2.3)
+Input.action_press("aim")
+await watch.call("somebody crushed in its fist", 1.8)
+Input.action_release("aim")
+await crowd.call(16)
+Input.action_press("jump")
+await get_tree().create_timer(0.3).timeout
+Input.action_release("jump")
+await watch.call("coming down on sixteen", 1.5)
+await crowd.call(16)
+player.position.z -= 5
+tank.go_critical()
+await watch.call("blowing up among sixteen", 4.0)
 player.guns.assign([Guns.make("scythe")])
 player.equip(0)
 player.bare = 0.0

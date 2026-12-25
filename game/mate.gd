@@ -28,7 +28,8 @@ const BLOCKS := {chest = Vector3i(9, 12, 6), shoulders = Vector3i(12, 5, 7), hea
 const BEHIND := 0.1 # seconds: you see them where they were that long ago, or there would be nothing to show when a message is late
 const FLASH := 0.05
 const DRONE := 15 # bytes for each thing they have in the air: what, which one, where, and how it's turned
-const AIR := ["drone", "kamikaze", "apache", "sickle", "stone", "urn", "rope", "mark"] # what that can be: from their pockets (kit.gd), then from their guns (smith.gd)
+const AIR := ["drone", "kamikaze", "apache", "sickle", "stone", "urn", "rope", "mark",
+	"mech_hull", "mech_lid", "mech_thigh", "mech_shin", "mech_foot", "mech_upper", "mech_gun", "mech_barrels", "mech_ram", "mech_fist", "mech_jaw_up", "mech_jaw_low", "mech_eye"] # what that can be: from their pockets (kit.gd), then from their guns (smith.gd)
 
 var arena: Node3D
 var who := 0 # its place in LOOKS
@@ -108,7 +109,7 @@ static func snap(p: CharacterBody3D, floor_now: int, is_away: bool, is_up: bool)
 	out[0] = Guns.ALL.keys().find(g.id)
 	out[1] = g.level | Guns.FITS.keys().find(g.get("fit", "")) + 1 << 2
 	out[2] = clampi(roundi(255.0 * p.health / p.max_health), 0, 255)
-	out[3] = int(p.gun.visible and p.stowed < 0.5) | int(p.limbs.arms[0][0].visible) << 1 | int(p.limbs.arms[1][0].visible) << 2 | int(p.down) << 3 | int(is_away) << 4 | int(is_up) << 5
+	out[3] = int(p.gun.visible and p.stowed < 0.5) | int(p.limbs.arms[0][0].visible) << 1 | int(p.limbs.arms[1][0].visible) << 2 | int(p.down) << 3 | int(is_away) << 4 | int(is_up) << 5 | int(p.suit != null and not p.limbs.hips.visible) << 6
 	out[4] = floor_now & 255
 	var feet: Vector3 = p.global_position
 	put_place(out, 6, feet - Vector3.UP * Arena.floor_y(floor_now))
@@ -268,7 +269,7 @@ func run(delta: float) -> void:
 	var b: Array = now[1]
 	var t: float = now[2]
 	show()
-	body.show()
+	body.visible = not b[3] & 64 # inside the iron coffin
 	var from: Vector3 = a[1] if a[1].distance_to(b[1]) < 3 else b[1] # put somewhere else
 	global_position = from.lerp(b[1], t)
 	hold(b[4])
@@ -281,7 +282,7 @@ func run(delta: float) -> void:
 			n.visible = b[3] >> (1 + i) & 1
 	join_arms()
 	work_parts(a[5] if a[4] == b[4] else b[5], b[5], t)
-	show_loose(a[6], b[6], t)
+	show_loose(a[6], b[6] if body.visible else {}, t)
 	fly(delta)
 	sign.position = parts[-1].global_position - global_position + Vector3.UP * 0.42
 	sign.text = look().name + ("\nIS DOWN" if down else "\nIS AWAY" if away else "")
@@ -290,11 +291,15 @@ func run(delta: float) -> void:
 static func snap_drones(p: CharacterBody3D, floor_now: int) -> PackedByteArray:
 	var all: Array = [] # [what, which one, where]
 	for d: Variant in p.kit.flying:
-		if is_instance_valid(d) and d.is_inside_tree() and d.look.is_visible_in_tree():
+		if is_instance_valid(d) and d is Kit.Mech: # part by part, wherever each of them is
+			for part: String in d.look:
+				if d.look[part].visible:
+					all.append(["mech_" + part.rstrip("01"), d.look[part].get_instance_id(), d.look[part].global_transform])
+		elif is_instance_valid(d) and d.is_inside_tree() and d.look.is_visible_in_tree():
 			all.append(["drone" if d is Kit.Quad else "kamikaze" if d is Kit.Dart else "apache", d.get_instance_id(), d.look.global_transform])
 			if d is Kit.Dart and is_instance_valid(d.mark): # where it comes down
 				all.append(["mark", d.mark.get_instance_id(), d.mark.global_transform])
-	all = (all + p.smith.in_air()).slice(0, 20)
+	all = (all + p.smith.in_air()).slice(0, 60)
 	var out := PackedByteArray([all.size()])
 	out.resize(1 + all.size() * DRONE)
 	for i in all.size():
@@ -313,7 +318,7 @@ func take_drones(b: PackedByteArray, at: float) -> void:
 		var kind: String = AIR[b[i] % AIR.size()]
 		there[id] = true
 		if not drones.has(id):
-			var it: Node3D = Kit.model(kind) if kind in Kit.ALL else Smith.thing(kind, held, arena)
+			var it: Node3D = Kit.model(kind) if kind in Kit.ALL else Kit.Mech.Look.part(kind.trim_prefix("mech_")) if kind.begins_with("mech_") else Smith.thing(kind, held, arena)
 			it.top_level = true
 			it.scale = Vector3.ONE * {drone = Kit.Quad.GROWS, kamikaze = Kit.Dart.GROWS, apache = Kit.Gunship.BIG}.get(kind, 1.0)
 			it.hide()
@@ -325,6 +330,8 @@ func take_drones(b: PackedByteArray, at: float) -> void:
 			if drones[id][1] == "drone": # it has come down
 				for m: Node in drones[id][0].find_children("*", "MeshInstance3D", true, false).slice(0, 8):
 					arena.toss(m, Vector3(randf_range(-1.5, 1.5), randf_range(0.5, 2.5), randf_range(-1.5, 1.5)))
+			elif drones[id][1].begins_with("mech_") and drones[id][1] != "mech_eye": # it blew up
+				arena.toss(drones[id][0], Vector3(randfn(0, 5), randf_range(5, 12), randfn(0, 5)), 0.9)
 			drones[id][0].queue_free()
 			drones.erase(id)
 

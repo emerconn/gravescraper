@@ -302,6 +302,8 @@ func warm_up() -> void:
 		all.add_child(thing)
 		for part in thing.get_children(): # also its searchlight, or that's a shader in the middle of a fight
 			part.show()
+	for part: String in Player.Kit.Mech.Look.INSIDE:
+		all.add_child(Player.Kit.Mech.Look.part(part))
 	var mark := MeshInstance3D.new() # where a kamikaze drone comes down
 	mark.mesh = Player.Kit.Dart.made.mark
 	all.add_child(mark)
@@ -1683,6 +1685,8 @@ func power_up(kind: String) -> void:
 			get_tree().create_timer(0.28, false).timeout.connect(play.bind("rack", null, 0.8, 3))
 			for g in player.guns:
 				player.fill(g)
+			if player.suit:
+				player.suit.left = player.suit.LASTS
 		"nuke":
 			kaboom()
 

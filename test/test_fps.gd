@@ -1,5 +1,5 @@
 extends SceneTree
-# "rules" checks the rules, "guns" guns, shops, bosses and zombies, "fits" what the gunsmith puts on them, "fliers" crows, floaters and gargoyles, "bow" its chain, "kaboom" what it does to everyone,
+# "rules" checks the rules, "guns" guns, shops, bosses and zombies, "mech" the iron coffin, "fits" what the gunsmith puts on them, "fliers" crows, floaters and gargoyles, "bow" its chain, "kaboom" what it does to everyone,
 # "floors" generated floors, and "bot" has a bot fight through three of them. ./test.sh runs them all at once, so give anything long a suite of its own:
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_fps.gd -- rules
 
@@ -18,6 +18,7 @@ func _initialize() -> void:
 			await floaters()
 			await gargoyles()
 			await drones()
+		["mech"]: await iron_coffin()
 		["bow"]:
 			var a: Node3D = await new_game(true)
 			a.timer = INF
@@ -36,7 +37,7 @@ func _initialize() -> void:
 			await kaboom(a, a.player)
 			a.free()
 			await thrown_down()
-		_: check(false, "pass rules, guns, bot, floors, fliers, bow, fits or kaboom after --")
+		_: check(false, "pass rules, guns, bot, floors, fliers, bow, fits, mech or kaboom after --")
 	await finish()
 
 func finish() -> void:
@@ -2025,6 +2026,327 @@ func drones() -> void:
 				bars.append(a.hud.lasting().size())
 		check(bars == [1, 0], "a second later its bar is gone too %s" % [bars])
 		check(gone < 22, "%s, and it's gone (%.1f s)" % [how, gone])
+	a.free()
+
+# A walking tank from the sky: getting in, what its arms and feet do, what it takes, and how it ends.
+func iron_coffin() -> void:
+	var a: Node3D = await new_game(true)
+	var p = a.player
+	var kit = p.kit
+	a.timer = INF
+	clear(a)
+	a.alive = 50
+	stand_at(a, p, Vector3(18, 0, 24))
+	await frames(40)
+	var press := func(key: String, n := 2) -> void:
+		Input.action_press(key)
+		await frames(n)
+		Input.action_release(key)
+	var living := func(all: Array) -> int: return all.filter(func(e): return is_instance_valid(e) and e.health > 0).size()
+	var weak := func(at: Vector3, kind := "walker") -> Node3D:
+		var e = dummy(a, at, kind)
+		e.health = 80
+		e.max_health = 80
+		return e
+	var ahead := func(far: float, right := 0.0) -> Vector3: return p.position + p.basis * Vector3(right, 0, -far)
+	# It comes down where you threw the flare, on whoever stands there.
+	kit.have[0] = "mech"
+	await press.call("kit1")
+	while kit.how:
+		await physics_frame
+	var m = kit.flying[-1]
+	check(m.mood == "called" and is_instance_valid(m.flare) and kit.have == ["", ""], "a flare calls the iron coffin")
+	while m.mood == "called":
+		await physics_frame
+	var under = weak.call(m.goal)
+	var beside = weak.call(m.goal + Vector3(3.4, 0, 0))
+	beside.health = 100000
+	check(m.goal.distance_to(p.position) > 2.4 and m.goal.distance_to(p.position) < 9 and a.map[a.cell_of(m.goal)] == "." and is_instance_valid(m.mark), "it picks open floor near it (%.1f m from you), and shows you where" % m.goal.distance_to(p.position))
+	var secs := 0.0
+	while m.mood == "comes":
+		await physics_frame
+		secs += 1 / 60.0
+	await frames(20)
+	check(secs < 1.2 and living.call([under]) == 0 and beside.position.distance_to(m.goal) > 4, "it slams down (%.1f s) on whoever is there, and throws the rest off their feet (%.1f m away)" % [secs, beside.position.distance_to(m.goal)])
+	var tall := 0.0
+	var wide := 0.0
+	for name in m.look:
+		var box: AABB = m.look[name].global_transform * m.look[name].get_aabb()
+		if name in ["hull", "thigh0", "thigh1", "foot0", "foot1"]:
+			tall = maxf(tall, box.end.y - m.position.y)
+			wide = maxf(wide, maxf(absf(box.position.x - m.position.x), absf(box.end.x - m.position.x)))
+	check(tall + m.KNEELS < 2.76 and wide < 0.95, "it fits under a catwalk and through a passage (%.2f m tall, %.2f to the side)" % [tall + m.KNEELS, wide])
+	clear(a)
+	a.alive = 50
+	# In
+	stand_at(a, p, m.position + Vector3(0, 0, 7).rotated(Vector3.UP, m.facing + PI))
+	await frames(70)
+	check(m.mood == "open" and m.lid > 1.8 and m.prompt() == "" and p.suit == null, "it stands there open, and you have to walk up to it")
+	stand_at(a, p, m.position + Vector3(0, 0, 1.9).rotated(Vector3.UP, m.facing + PI))
+	await frames(5)
+	check(m.prompt().contains("[F]") and m.body.collision_layer == m.SUIT, "then it asks for F, and you can't walk through it")
+	var fuel: float = m.left
+	await press.call("use")
+	p.safe = 0
+	p.hurt(30, p.position)
+	check(p.suit == m and not p.gun.visible and p.hands_full() and p.health == p.max_health, "you back into it, and nobody can stop you")
+	var darkest := 1.0
+	secs = 0.0
+	while not m.worn():
+		await physics_frame
+		secs += 1 / 60.0
+		if m.t > m.BOARD.shuts + 0.05:
+			darkest = minf(darkest, m.gloom.albedo_color.r)
+	await frames(30)
+	await process_frame
+	check(secs < 2.6 and darkest < 0.1 and m.gloom.albedo_color.r > 0.9, "the lid shuts, it's dark, and then its lamps come on (%.1f s)" % secs)
+	check(p.camera.global_position.y - p.position.y > 2.15 and m.shutters.all(func(s): return not s.visible) and p.grabbing.size() == 2 and p.limbs.arms[0][0].visible and not p.limbs.hips.visible, "you look out from %.2f m up, with your hands on the levers" % (p.camera.global_position.y - p.position.y))
+	check(m.left == fuel - (m.LASTS - m.left) + m.LASTS - fuel and m.left > m.LASTS - 1.0, "getting in costs no fuel")
+	# Walking
+	p.rotation.y = 0
+	p.position = Vector3(18, 0, 26)
+	p.velocity = Vector3.ZERO
+	await frames(60)
+	var from: Vector3 = p.position
+	Input.action_press("forward")
+	var slid := 0.0
+	var down := 0
+	for i in 90:
+		var were: Array = m.feet.map(func(f): return [f.at, f.t])
+		await physics_frame
+		for k in 2:
+			if were[k][1] >= 1 and m.feet[k].t >= 1:
+				slid = maxf(slid, were[k][0].distance_to(m.feet[k].at))
+			down += int(were[k][1] < 1 and m.feet[k].t >= 1)
+	Input.action_release("forward")
+	check(from.distance_to(p.position) > 4.4 and from.distance_to(p.position) < 6, "it walks (%.1f m in 1.5 s)" % from.distance_to(p.position))
+	check(down in [3, 4] and slid < 0.02, "with heavy steps that stay where they're put (%d of them, sliding %.3f m)" % [down, slid])
+	await frames(40)
+	var crawler = weak.call(ahead.call(1.0, 0.36))
+	crawler.crawling = true
+	Input.action_press("forward")
+	await frames(60)
+	Input.action_release("forward")
+	check(living.call([crawler]) == 0, "and crushes whoever crawls under them")
+	# What reaches it doesn't reach you.
+	clear(a)
+	a.alive = 50
+	var hull: float = m.hull
+	p.hurt(20, ahead.call(1.0))
+	await frames(8)
+	p.hurt(20, ahead.call(1.0))
+	check(m.hull == hull - 40 and p.health == p.max_health, "they hammer on the hull, not on you")
+	var bug = a.Leech.new()
+	bug.arena = a
+	bug.position = ahead.call(2.5) + Vector3.UP * 0.1
+	a.game.add_child(bug)
+	bug.rising = 0
+	bug.dazed = 0
+	bug.show()
+	bug.leap()
+	await frames(40)
+	check(p.leech == null and m.spots.size() > 8 and m.hull < hull - 40, "a parasite finds a window where your face would be")
+	clear(a)
+	a.alive = 50
+	# The cannon
+	p.position = Vector3(18, 0, 26)
+	p.rotation.y = 0
+	p.camera.rotation.x = -0.12
+	await frames(10)
+	var row := []
+	for i in 5:
+		row.append(weak.call(ahead.call(8.0, i * 1.1 - 2.2)))
+	Input.action_press("shoot")
+	for i in 190:
+		p.rotation.y = sin(i / 19.0) * 0.32
+		await physics_frame
+	check(living.call(row) <= 2, "its cannon mows them down (%d of 5 left)" % living.call(row))
+	p.rotation.y = 0
+	secs = 0.0
+	while m.jammed <= 0 and secs < 10:
+		await physics_frame
+		secs += 1 / 60.0
+	check(secs > 2 and secs < 6 and m.jammed > 0, "until it's too hot")
+	await frames(10)
+	var shots: float = m.wait
+	await frames(30)
+	check(m.wait < shots, "then it stops")
+	Input.action_release("shoot")
+	await frames(140)
+	check(m.jammed <= 0 and m.heat < 0.6, "and cools down")
+	# It's heavy: it comes after your eyes, goes past where you look, and settles there.
+	var angle_to := func() -> float: return p.aim_way().signed_angle_to(-p.camera.global_basis.z, Vector3.UP)
+	p.rotate_y(0.5)
+	p.turned += Vector2(-0.5, 0)
+	await frames(2)
+	var began: float = angle_to.call()
+	var past := 0.0
+	secs = 0.0
+	for i in 150:
+		await physics_frame
+		var now: float = angle_to.call()
+		past = minf(past, now * signf(began))
+		if absf(now) > 0.05:
+			secs = i / 60.0
+	check(absf(began) > 0.35 and past < -0.02 and secs > 0.2 and secs < 1.1 and absf(angle_to.call()) < 0.01, "its arms come after your eyes (%.2f behind, %.2f past, there after %.1f s)" % [absf(began), -past, secs])
+	p.rotate_y(-0.5)
+	# The fist
+	clear(a)
+	a.alive = 50
+	p.camera.rotation.x = 0
+	var one = weak.call(ahead.call(2.4))
+	Input.action_press("aim")
+	await frames(26)
+	check(m.gripped == one and one.held > 0, "right click, and it has hold of somebody")
+	await frames(14)
+	var chest: Vector3 = one.parts[0].position
+	var looks_at_you: float = (-one.parts[0].global_basis.z).normalized().dot((p.camera.global_position - chest).normalized())
+	check(chest.distance_to(m.claw()) < 0.6 and chest.distance_to(p.camera.global_position) < 2.2 and looks_at_you > 0.6, "who hangs right before your eyes, face to face (%.2f m from the claw, %.2f)" % [chest.distance_to(m.claw()), looks_at_you])
+	var other = weak.call(ahead.call(9.0))
+	aim(p, other.position + Vector3.UP * 1.2)
+	Input.action_release("aim")
+	var closest := 99.0
+	for i in 60:
+		await physics_frame
+		if is_instance_valid(one) and is_instance_valid(other):
+			closest = minf(closest, one.position.distance_to(other.position))
+	check(m.gripped == null and closest < 1.6 and living.call([one, other]) == 0, "let go, and it's thrown at the next one (%.1f m)" % closest)
+	p.camera.rotation.x = 0
+	await frames(20)
+	one = weak.call(ahead.call(2.4))
+	one.health = 100000
+	one.max_health = 100000
+	Input.action_press("aim")
+	await frames(110)
+	Input.action_release("aim")
+	check(living.call([one]) == 0 and m.gripped == null and m.spots.size() > 12, "keep on, and it's crushed, all over your window")
+	var big = dummy(a, ahead.call(2.6), "boss")
+	var had: int = big.health
+	await frames(40)
+	await press.call("aim", 30)
+	check(m.gripped == null and big.health < had, "a boss only gets punched")
+	# Jets, and a ram through a crate
+	clear(a)
+	a.alive = 50
+	p.position = Vector3(18, 0, 26)
+	await frames(30)
+	var near = weak.call(ahead.call(1.2, 0.5))
+	var far = dummy(a, ahead.call(3.4))
+	var stood: Vector3 = far.position
+	Input.action_press("jump")
+	var top := 0.0
+	for i in 90:
+		await physics_frame
+		top = maxf(top, p.position.y)
+		if i == 30:
+			Input.action_release("jump")
+	check(top > 1.6 and top < 3.0, "it jumps (%.1f m), but never over the fence" % top)
+	check(living.call([near]) == 0 and far.position.distance_to(stood) > 1, "and comes down on them")
+	clear(a)
+	a.alive = 50
+	p.position = Vector3(18, 0, 26)
+	await frames(30)
+	var cell: Vector2i = a.cell_of(ahead.call(3.0))
+	a.map[cell] = "c"
+	var hit = dummy(a, ahead.call(4.5))
+	from = p.position
+	await press.call("dodge")
+	await frames(40)
+	check(a.map[cell] == "." and p.position.distance_to(from) > 4 and hit.position.z < 20, "C goes straight through a crate and whoever is behind it (%.1f m, they fly %.1f)" % [p.position.distance_to(from), 21.5 - hit.position.z])
+	# Out, and in again
+	clear(a)
+	a.alive = 0
+	fuel = m.left
+	await frames(60)
+	check(m.left == fuel, "nobody there: no fuel burns")
+	await press.call("use")
+	await frames(50)
+	var shape: CollisionShape3D = p.get_child(0)
+	check(p.suit == null and p.gun.visible and p.grabbing.is_empty() and shape.shape.radius < 0.5 and m.mood == "open" and p.position.distance_to(m.position) > 1.2 and p.limbs.hips.visible, "F lets you out, with your gun in your hands")
+	check(absf(p.camera.global_position.y - p.position.y - p.EYES) < 0.2, "on your own feet (%.2f m)" % (p.camera.global_position.y - p.position.y))
+	Input.action_press("back")
+	p.rotation.y = m.facing
+	await frames(40)
+	Input.action_release("back")
+	check((p.position - m.position).length() > 0.85, "and you can't walk through it")
+	stand_at(a, p, m.position + Vector3(0, 0, 1.6).rotated(Vector3.UP, m.facing + PI))
+	await frames(5)
+	await press.call("use")
+	while not m.worn():
+		await physics_frame
+	check(p.suit == m, "and back in")
+	# Up the stairs
+	a.wave = 1
+	a.to_spawn = 0
+	a.floor_cleared()
+	await frames(150)
+	check(kit.have == ["", ""], "nothing in your pockets")
+	kit.have[0] = "mech"
+	fuel = m.left
+	var st: Dictionary = a.stairs_of(1)
+	p.position = stairs_foot(a, 1) + Vector3(1, 0, 0)
+	p.rotation.y = 0 if st.up < 0 else PI
+	await frames(10)
+	Input.action_press("forward")
+	secs = 0.0
+	while a.next and secs < 12:
+		await physics_frame
+		secs += 1 / 60.0
+	Input.action_release("forward")
+	check(a.wave == 2 and p.suit == m and fuel - m.left < 0.1, "it climbs the stairs with you (%.1f s), and that costs no fuel (floor %d, %.2f of %.2f)" % [secs, a.wave, m.left, fuel])
+	a.timer = INF
+	a.to_spawn = 5
+	await frames(130)
+	# A KABOOM, and the end of it
+	clear(a)
+	a.alive = 50
+	hull = m.hull
+	p.fall.struck(Vector3.FORWARD)
+	check(p.fall.how == "" and m.hull < hull - 200 and m.dark > 0 and m.cracked >= 2, "a KABOOM rocks it, and costs it a third of its hull")
+	await frames(60)
+	m.hull = 5
+	p.hurt(20, ahead.call(1.0))
+	check(m.mood == "critical", "with no hull left there's no way back")
+	var round := []
+	for i in 6:
+		round.append(weak.call(p.position + Vector3(4, 0, 0).rotated(Vector3.UP, i * TAU / 6)))
+	var highest := 0.0
+	secs = 0.0
+	while is_instance_valid(m) and secs < 5:
+		await physics_frame
+		secs += 1 / 60.0
+		highest = maxf(highest, p.position.y - a.floor_y(2))
+	await frames(30)
+	check(p.suit == null and highest > 2 and p.health == p.max_health and p.gun.visible, "it throws you out (%.1f m high)" % highest)
+	check(living.call(round) == 0 and secs < 3, "and goes up as a bomb (%d of 6 left, after %.1f s)" % [living.call(round), secs])
+	await frames(90)
+	check(p.is_on_floor() and a.is_roof(p.position), "you come down on the roof")
+	# Not with a floor over your head, and what's left behind is gone.
+	a.alive = 0
+	a.to_spawn = 0
+	kit.have[0] = ""
+	var parked = kit.Mech.new()
+	parked.arena = a
+	a.game.add_child(parked)
+	kit.flying.append(parked)
+	parked.comes_down(parked.lands_at(p.position + Vector3(4, 0, 0)))
+	await frames(100)
+	check(parked.mood == "open", "another one")
+	a.floor_cleared()
+	await frames(100)
+	kit.have[0] = "mech"
+	await press.call("kit1")
+	check(kit.how == "" and kit.have[0] == "mech", "you can't call one with a floor over your head")
+	p.position = a.stairs_foot() * Vector3(1, 0, 1) + Vector3.UP * (a.floor_y(3) + 0.1) + Vector3(0, 0, 8 if a.stairs_of(2).up > 0 else -8) * 2
+	a.enter_next()
+	await frames(3)
+	check(not is_instance_valid(parked), "one you leave behind goes with its floor")
+	var last = kit.Mech.new()
+	last.arena = a
+	a.game.add_child(last)
+	last.build_cabin()
+	last.board()
+	await frames(80)
 	a.free()
 
 func crows() -> void:

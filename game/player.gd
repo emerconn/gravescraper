@@ -160,6 +160,7 @@ var down := false # with no health left, and friends who can help you up
 var deaf := false # in the menu, while the game goes on for the others
 var stab := Stab.new(self) # what sat on your face, at the end of your arm
 var kit := Kit.new(self) # what you have on 3 and 4
+var suit: Kit.Mech # the iron coffin you're in, or null
 var smith := Smith.new(self) # what's fitted to your guns
 
 # Something with weight on something springy: it lags, overshoots a little and settles.
@@ -213,7 +214,7 @@ func bind(action: String, event: InputEvent) -> void:
 func _ready() -> void:
 	process_priority = -1 # before what's drawn on the screen, which follows the sights
 	collision_layer = Arena.PLAYER
-	collision_mask = Arena.WORLD | Arena.FENCE
+	collision_mask = Arena.WORLD | Arena.FENCE | Kit.Mech.SUIT
 	var shape := CollisionShape3D.new()
 	shape.shape = CapsuleShape3D.new()
 	shape.shape.radius = 0.4
@@ -224,6 +225,7 @@ func _ready() -> void:
 	add_child(head)
 	camera.fov = FOV
 	camera.near = 0.03
+	camera.cull_mask &= ~(1 << Kit.Mech.SEEN_BY_OTHERS)
 	head.add_child(camera)
 	gun.position = GUN_POS
 	gun.scale = Vector3.ONE * 0.65
@@ -244,6 +246,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		camera.rotation.x = clampf(camera.rotation.x - turn.y, -1.5, 1.5)
 
 func _physics_process(delta: float) -> void:
+	if suit: # it moves you
+		suit.drive(delta)
+		return
 	safe = maxf(safe - delta, 0.8 if wrestles() else -1.0) # and a moment after it
 	flash_time -= delta
 	fall.step(delta)
@@ -334,6 +339,9 @@ func _process(_delta: float) -> void:
 		behind = Vector3.ZERO
 	head.position = basis.inverse() * behind + shown_was[1].lerp(shown[1], t)
 	head.rotation = shown_was[2].lerp(shown[2], t)
+	if suit:
+		suit.show_at(position + behind, t)
+		return
 	gun.transform = shown_was[3].interpolate_with(shown[3], t)
 	limbs.show_at(position + behind, t)
 	if lens:
@@ -507,6 +515,8 @@ func unsteady() -> Vector3:
 
 # Where a shot goes: from the hip where you look, down the sights where the barrel points at that moment.
 func aim_way() -> Vector3:
+	if suit:
+		return suit.aim_way(Engine.get_physics_interpolation_fraction() if not Engine.is_in_physics_frame() else 1.0)
 	var ahead := -camera.global_basis.z
 	return ahead.lerp(-gun.global_basis.z.normalized(), smoothstep(0, 1, aim)).normalized() if optic() else ahead
 
@@ -905,9 +915,9 @@ func seize(by: Node3D) -> void:
 		camera.add_child(h)
 		grabbing.append(h)
 
-# With it on your face, or in your hands. Or something from your pockets.
+# With it on your face, or in your hands. Or something from your pockets, or the levers of the iron coffin.
 func hands_full() -> bool:
-	return wrestles() or kit.how != ""
+	return wrestles() or kit.how != "" or suit != null
 
 # With a parasite, so you can't defend yourself.
 func wrestles() -> bool:
@@ -1728,6 +1738,9 @@ func blade_through(e) -> Vector3:
 
 # bite: by the parasite on your face, the only one who can hurt you while it's there.
 func hurt(damage: int, from: Vector3, bite := false) -> void:
+	if suit and not arena.over and not god and not (arena.coop and arena.coop.busy): # it takes that for you
+		suit.hit(damage, from)
+		return
 	if arena.over or god or down or arena.coop and arena.coop.busy or not bite and (safe > 0 or wrestles()):
 		return
 	damage = smith.blocks(damage, from) if not bite else damage

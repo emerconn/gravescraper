@@ -283,6 +283,10 @@ func _physics_process(delta: float) -> void:
 			if can_latch() and (position + Vector3.UP * 0.2).distance_to(arena.player.camera.global_position) < LEAP.reach:
 				latch()
 				return
+			if arena.player.suit and arena.player.suit.worn() and (position + Vector3.UP * 0.2).distance_to(arena.player.camera.global_position) < 1.15: # there's glass
+				land(velocity)
+				arena.player.suit.splat(self)
+				return
 		else:
 			body.rotation += Vector3(11, 2, 7) * delta
 		if is_on_floor() or not leaping and get_slide_collision_count():
@@ -362,7 +366,7 @@ func waits() -> bool:
 	return is_instance_valid(arena.player.leech) or arena.player.bare < REST or arena.player.down or arena.coop and arena.coop.busy
 
 func can_latch() -> bool:
-	return not arena.over and not waits() and arena.player.dodged > arena.player.DODGE.safe
+	return not arena.over and not waits() and arena.player.dodged > arena.player.DODGE.safe and not arena.player.suit
 
 # A little ahead of where you're going, so it takes a real change of direction to make it miss.
 func leap() -> void:

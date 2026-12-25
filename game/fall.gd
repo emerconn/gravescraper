@@ -115,7 +115,7 @@ func knock_down(way: Vector3) -> void:
 # A friend has run into you. way: which way they were going.
 func knocked(way: Vector3) -> void:
 	arena = me.arena
-	if how != "" or steady > 0 or me.down or me.wrestles() or arena.over or arena.coop and arena.coop.busy:
+	if how != "" or steady > 0 or me.down or me.suit or me.wrestles() or arena.over or arena.coop and arena.coop.busy:
 		return
 	steady = UPRIGHT
 	me.kit.cancel()
@@ -131,6 +131,9 @@ func helped_up() -> void:
 func struck(from: Vector3) -> void:
 	arena = me.arena
 	if arena.over or me.down:
+		return
+	if me.suit:
+		me.suit.rocked(from)
 		return
 	var lee: Dictionary = arena.shelter(me.position, from)
 	how = "down" if not lee else "stand" if lee.whole else "stagger"

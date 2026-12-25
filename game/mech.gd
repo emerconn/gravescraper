@@ -1,0 +1,1684 @@
+extends Node3D
+# The iron coffin: a walking machine you climb into. You throw a flare, it comes down out of the sky, and stands there open. You back
+# into it, the lid shuts over your face, it's dark, bolts turn, and then the slit opens and you're a head taller than anybody.
+# Inside, nothing reaches you: they hammer on the hull instead. Its arms are a cannon and a fist, each of its steps shakes the roof, and
+# when its fuel or its hull is gone it throws you out and goes up as a bomb. You can leave it standing somewhere and get in again.
+# While you're in it, `drive` moves you instead of player.gd, and `show_at` draws it for every frame in between. The machine itself is
+# in the world, so friends see all of it (mate.gd), and what's around your eyes hangs on the camera. What it's made of: mech_look.gd
+
+const Arena := preload("res://game/arena.gd")
+const Armory := preload("res://game/armory.gd")
+const Look := preload("res://game/mech_look.gd")
+const Dart := preload("res://game/dart.gd")
+const LASTS := 45.0 # seconds of fuel, which only burns while there's somebody to fight
+const HULL := 900.0
+const TOUGHER := 25.0 # and as much more on each floor
+const WAITS := 0.9 # seconds after the flare until it's on its way
+const COMES := 0.95 # and until it's there
+const DROPS_FROM := 75.0
+const AHEAD := 4.5 # metres before you, where it would like to land
+const TALL := 2.7
+const WIDE := 0.8 # radius
+const HIP := 1.02
+const EYES := Vector3(0, 1.24, -0.08) # from its hip
+const KNEELS := 0.42 # lower than that while it's open
+const THIGH := 0.66
+const SHIN := 0.62
+const ANKLE := 0.24
+const LID := 2.0 # how far it opens
+const BOARD := {turned = 0.62, shuts = 0.98, bolts = [1.06, 1.2, 1.34, 1.48], starts = 1.62, opens = 1.88, ready = 2.3}
+const LEAVE := {opens = 0.14, steps = 0.62}
+const SPEED := 3.7
+const RAM := {speed = 13.5, time = 0.4, again = 1.3, cost = 0.8, hurts = 90}
+const JETS := {up = 6.4, holds = 0.36, cost = 1.0, ahead = 7.5}
+const STEP := 0.37 # seconds a foot is in the air
+const PLANTED := 0.06 # and both of them are down
+const SHOT := 40
+const RATE := 0.07
+const SPREAD := 0.018
+const HEATS := 0.0125 # for each shot
+const JAMS := 2.0 # seconds, once it's too hot
+const PUNCH := {hits = 0.15, over = 0.5, reach = 3.3, hurts = 170, throws = 200}
+const SQUEEZE := 1.1 # seconds it takes to crush somebody
+const SLAM := {reach = 4.6, crush = 1.9, hurts = 90}
+const HURT_DELAY := 0.07
+const LOW := 0.25 # share of its hull, or of its fuel, below which it complains
+const CRITICAL := 1.3 # seconds between "that's it" and the bang, in which you can still walk it into a crowd
+const FUSE := 0.75 # and after it has thrown you out
+const BOMB := {reach = 8.5, hurts = 420}
+const STAINS := 36
+const LAMP := 0.35
+const SUIT := 64 # the layer it's on while it stands there empty. Only you bump into it
+const SEEN_BY_OTHERS := 12 # the light in its slit would be right before your own eyes, so your camera leaves this layer out
+const PARTS := ["hull", "lid", "eye", "thigh0", "thigh1", "shin0", "shin1", "foot0", "foot1", "upper0", "upper1", "gun", "barrels", "ram", "fist", "jaw_up", "jaw_low"]
+
+var arena: Node3D
+var me: CharacterBody3D
+var velocity := Vector3.ZERO # of the flare
+var mood := "called" # comes, open, boards, worn, critical, leaves, bomb
+var t := 0.0 # seconds in that
+var left := LASTS
+var since := 0.0
+var hull := HULL
+var whole := HULL
+var flare: RigidBody3D
+var mark: Node3D
+var goal := Vector3.ZERO
+var facing := 0.0
+var look := {} # name: its parts, in the world
+var body := StaticBody3D.new() # so you don't walk through it
+var solid := CollisionShape3D.new()
+var place_was := Vector3.ZERO
+var from := Transform3D() # where you were when you began to get in or out
+var from_yaw := 0.0
+var from_pitch := 0.0
+var out_at := Vector3.ZERO
+var happened := {}
+# How it stands
+var sink := KNEELS
+var sink_was := KNEELS
+var lean := Arena.Player.Spring.new(90, 10) # its trunk, against the way it goes
+var lean_was := Vector3.ZERO
+var lid := 0.0
+var feet: Array[Dictionary] = []
+var stepping := -1
+var next_foot := 0
+var rests := 0.0
+# Its arms: springs, as your eyes see them
+var lag := Arena.Player.Spring.new(30, 6.2) # tons of it: they come well after your eyes, swing past, and settle. What it shoots and throws goes where they point
+var lag_was := Vector3.ZERO
+var gun_push := Arena.Player.Spring.new(420, 26)
+var ram_push := Arena.Player.Spring.new(260, 20)
+var cab := Arena.Player.Spring.new(150, 12) # and what's around you: moved
+var cab_turn := Arena.Player.Spring.new(130, 11) # and turned
+var held := [Transform3D(), Transform3D()] # right and left arm, in front of their shoulders
+var held_was := [Transform3D(), Transform3D()]
+var cab_now := Transform3D()
+var cab_was := Transform3D()
+var close := 0.0 # a wall ahead pushes them back
+var spin := 0.0
+var spun := 0.0
+var heat := 0.0
+var jammed := 0.0
+var wait := 0.0
+var flash := 0.0
+var fist := 9.0 # seconds since it began to punch
+var reach := 0.0 # how far it's out, 0-1
+var jaws := 0.4 # how far open
+var landed := false
+var gripped: Node3D
+var squeezed := 0.0
+var brings := 0.0 # 0-1: it holds somebody up before your eyes
+var ramming := 0.0
+var ram_way := Vector3.ZERO
+var rammed := 9.0
+var ran_over := []
+var burning := 0.0 # seconds left of its jets
+var in_air := 0.0
+var fell := 0.0
+var last_hit := 0.0
+var beeps := 0.0
+var dark := 0.0 # seconds without light
+var cracked := 0
+# Around your eyes
+var cabin: Node3D
+var gloom: StandardMaterial3D # all of it, as bright as there's light
+var lamp: OmniLight3D
+var headlamp := OmniLight3D.new()
+var muzzle := OmniLight3D.new()
+var blaze: MeshInstance3D
+var needles: Array[Node3D] = []
+var shown_fuel := 0.0
+var shown_hull := 0.0
+var bulbs: Array[MeshInstance3D] = []
+var shutters: Array[Node3D] = []
+var levers: Array[Node3D] = []
+var charm: Node3D
+var swings := Vector2.ZERO
+var swing_speed := Vector2.ZERO
+var flame: Node3D
+var cracks: Array[Node3D] = []
+var stains: MultiMeshInstance3D
+var spots: Array[Array] = [] # what's on the glass: [where, how big, seconds left, how fast it runs down]
+
+func _ready() -> void:
+	add_to_group("drones")
+	name = "mech"
+	me = arena.player
+	whole = HULL + TOUGHER * arena.wave
+	hull = whole
+	var stick := Node3D.new()
+	stick.transform = transform
+	arena.game.add_child(stick)
+	stick.add_child(me.Kit.Gunship.flare_model())
+	flare = arena.toss(stick.get_child(0), velocity, 0.6)
+	if arena.coop:
+		arena.coop.net.tell("falls", ["flare", 0, velocity])
+	stick.queue_free()
+	basis = Basis.IDENTITY
+	for name: String in PARTS:
+		var m := Look.part(name.rstrip("01"))
+		m.top_level = true
+		m.hide()
+		add_child(m)
+		look[name] = m
+	look.eye.layers = 1 << SEEN_BY_OTHERS
+	body.collision_layer = 0
+	body.collision_mask = 0
+	solid.shape = BoxShape3D.new()
+	solid.shape.size = Vector3(1.2, 2.3, 1.0)
+	solid.position.y = 1.15
+	body.add_child(solid)
+	add_child(body)
+	muzzle.light_color = Color("ffb050")
+	muzzle.light_energy = 0
+	muzzle.omni_range = 6
+	muzzle.top_level = true
+	add_child(muzzle)
+	headlamp.light_color = Color("ffe6bc")
+	headlamp.light_energy = 0
+	headlamp.omni_range = 9
+	headlamp.top_level = true
+	add_child(headlamp)
+	blaze = Arena.mesh_box(Vector3(0.24, 0.24, 0.34), Arena.glow(Color("ffd070"), 6))
+	blaze.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	blaze.top_level = true
+	blaze.hide()
+	add_child(blaze)
+	for i in 2:
+		feet.append({at = Vector3.ZERO, was = Vector3.ZERO, from = Vector3.ZERO, t = 1.0, yaw = 0.0, down = true})
+
+func turn_to(what: String) -> void:
+	mood = what
+	t = 0.0
+	happened.clear()
+
+func once(when: float) -> bool:
+	if t < when or when in happened:
+		return false
+	happened[when] = true
+	return true
+
+func worn() -> bool:
+	return mood in ["worn", "critical"]
+
+func ground() -> float:
+	return arena.floor_y(maxi(arena.wave, 1))
+
+func share() -> float:
+	return clampf(hull / whole, 0, 1)
+
+# What the display says you can do with it, or nothing.
+func prompt() -> String:
+	return "[F] Climb into the iron coffin" if mood == "open" and can_board() else ""
+
+func can_board() -> bool:
+	return me.suit == null and not me.hands_full() and not me.fall.helpless() and not me.down and not arena.over and arena.shop == null \
+		and absf(me.position.y - position.y) < 1.5 and Vector2(me.position.x - position.x, me.position.z - position.z).length() < 2.4
+
+# --- Down from the sky ---
+
+func _physics_process(delta: float) -> void:
+	since += delta
+	if mood == "open" and arena.wave and position.y < arena.floor_y(arena.wave) - 1: # you went up without it
+		queue_free()
+		return
+	if me.suit == self: # `drive` does the rest
+		return
+	t += delta
+	place_was = position
+	match mood:
+		"called":
+			burn()
+			if once(0.4): # now, when nothing else is going on
+				build_cabin()
+			if t > WAITS:
+				comes_down(lands_at(flare.position if is_instance_valid(flare) else me.position - me.basis.z * AHEAD))
+		"comes": come(delta)
+		"open": stand_open(delta)
+		"bomb": tick(delta)
+
+func _process(_delta: float) -> void:
+	if me.suit != self and mood != "called":
+		var between := Engine.get_physics_interpolation_fraction()
+		pose(place_was.lerp(position, between), between, Transform3D(Basis(Vector3.UP, facing) * Basis(Vector3.RIGHT, -0.85), place_was.lerp(position, between) + Vector3.UP * (HIP - lerpf(sink_was, sink, between)) + Basis(Vector3.UP, facing) * EYES))
+
+# A place for it: open floor near there that you can walk to, with room around it, and not where somebody might climb out of a grave.
+func lands_at(near: Vector3) -> Vector3:
+	var space := get_world_3d().direct_space_state
+	var room := PhysicsShapeQueryParameters3D.new()
+	room.shape = CylinderShape3D.new()
+	room.shape.radius = WIDE
+	room.shape.height = TALL - 0.4
+	room.collision_mask = Arena.WORLD
+	var best: Vector3 = me.position
+	var least := INF
+	for spot: Array in arena.within(me.position, 11.0):
+		var at: Vector3 = spot[1]
+		var cell: Vector2i = arena.cell_of(at)
+		if arena.map.get(cell, " ") != "." or arena.Floors.near_stairs(cell) or (at - me.position).length() < 2.4:
+			continue
+		var far := (at - near).length()
+		if far >= least:
+			continue
+		room.transform.origin = at + Vector3.UP * (0.3 + TALL / 2)
+		if space.intersect_shape(room, 1).is_empty():
+			best = at
+			least = far
+	var ground: Dictionary = arena.ray(best + Vector3.UP, best + Vector3.DOWN * 4, Arena.WORLD)
+	return ground.position if ground else best
+
+# From here on it's falling, straight down onto that spot, whatever is in between.
+func comes_down(at: Vector3) -> void:
+	goal = at
+	var to: Vector3 = me.position - at
+	facing = atan2(-to.x, -to.z) if Vector2(to.x, to.z).length() > 0.1 else me.rotation.y # its front to you
+	position = at + Vector3.UP * DROPS_FROM
+	place_was = position
+	sink = 0.0
+	sink_was = 0.0
+	if Dart.made.is_empty():
+		Dart.make()
+	mark = Node3D.new()
+	var ring := MeshInstance3D.new()
+	ring.mesh = Dart.made.mark
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mark.add_child(ring)
+	arena.game.add_child(mark)
+	mark.position = at + Vector3.UP * 0.05
+	mark.scale = Vector3.ONE * 0.55
+	stand_feet(position)
+	for name: String in look:
+		look[name].visible = name != "eye"
+	turn_to("comes")
+	arena.play_for_all("beam", at, 0.55, 14)
+
+func stand_feet(at: Vector3) -> void:
+	for i in 2:
+		feet[i].at = at + home(i)
+		feet[i].was = feet[i].at
+		feet[i].yaw = facing
+		feet[i].t = 1.0
+		feet[i].down = true
+	stepping = -1
+
+func home(i: int) -> Vector3:
+	return Basis(Vector3.UP, facing) * Vector3(0.36 - i * 0.72, 0, 0.06)
+
+func come(_delta: float) -> void:
+	var u := t / COMES
+	position = goal + Vector3.UP * DROPS_FROM * maxf(1 - u * lerpf(0.6, 1.0, u), 0)
+	stand_feet(position)
+	mark.rotation.y += 0.09
+	var fire = arena.burst(position + Vector3.UP * 0.2, Color("ff8a30"), 5, 0.4)
+	fire.shine = 2.5
+	fire.direction = Vector3.UP
+	fire.fastest = 6
+	fire.life = 0.5
+	var smoke = arena.burst(position + Vector3.UP * 2.6, Color("35312e"), 3, 0.6)
+	smoke.life = 1.4
+	smoke.fastest = 1.5
+	if u < 1:
+		return
+	position = goal
+	place_was = goal
+	stand_feet(goal)
+	mark.queue_free()
+	mark = null
+	turn_to("open")
+	sink = KNEELS * 1.25 # its knees take it
+	strike(goal, 1.35, 6.2, 2.1)
+	arena.explode(goal + Vector3.UP * 0.3, 2.5)
+	arena.play_for_all("slam", goal, 0.7, 4)
+	var to: Vector3 = me.position - goal
+	var near := clampf(1.4 - to.length() / 14, 0, 1)
+	me.body.speed += Vector3(0, -1.6, 0) * near
+	me.neck.speed += Vector3(1.6, 0, randf_range(-1, 1)) * near
+	if to.length() < 5 and me.suit == null:
+		me.velocity += (to * Vector3(1, 0, 1)).normalized() * 6 * near
+	if arena.coop: # friends hear and see the rest by themselves
+		arena.coop.net.tell("heard", ["rumble", goal, 1.1, 0.0])
+
+# A shockwave along the roof: who's right there is crushed, and the rest is thrown off its feet.
+func strike(at: Vector3, power: float, wide: float, crush: float) -> void:
+	dent(at, wide)
+	me.shake = maxf(me.shake, clampf(1.7 - at.distance_to(me.position) / 12, 0, 1.5) * power / 1.2)
+	var tough := sqrt(arena.Enemy.toughness(arena.wave))
+	for e: Node3D in arena.near(at, wide):
+		if e.rising > 0.8 or e == gripped:
+			continue
+		var out: Vector3 = (e.position - at) * Vector3(1, 0, 1)
+		var far := out.length()
+		if far < crush:
+			arena.later.append([get_instance_id(), "squash", [e, int(260 * tough)]])
+		else:
+			e.hurt(int(SLAM.hurts * tough * (1.2 - far / wide)))
+			arena.later.append([e.get_instance_id(), "launch", [out, 15.0 * power * (1.15 - far / wide)]])
+	for e: Node3D in arena.near(at, wide, "bodies"):
+		for b: RigidBody3D in e.parts:
+			b.apply_central_impulse(((b.position - at).normalized() * 4 + Vector3.UP * 4) * b.mass)
+	for g: RigidBody3D in get_tree().get_nodes_in_group("gibs"):
+		if g.position.distance_to(at) < wide:
+			g.apply_central_impulse(((g.position - at).normalized() * 5 + Vector3.UP * 4) * g.mass)
+	var here: Vector2i = arena.cell_of(at)
+	for x in range(-1, 2):
+		for y in range(-1, 2):
+			var cell := here + Vector2i(x, y)
+			if arena.map.get(cell) == "c" and (arena.cell_center(cell.x, cell.y) - Vector3(at.x, 0, at.z)).length() < 1.9:
+				arena.smash(cell, Vector3(x, 0, y).normalized())
+
+# Where it hits the roof: a wave of dust that runs out along it, chips, and cracks that all go through the middle.
+func dent(at: Vector3, wide: float) -> void:
+	var big := clampf(at.distance_to(me.camera.global_position) / 6, 0.35, 1.0)
+	for i in 14:
+		var dust = arena.burst(at + Vector3.UP * 0.12, Color("5a5249").darkened(randf() * 0.4), 14, 0.26 * big)
+		dust.life = 1.0
+		dust.direction = Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 14) + Vector3.UP * 0.15
+		dust.spread = 12
+		dust.slowest = wide * 0.8
+		dust.fastest = wide * 2.6
+		dust.damping = 14
+		dust.gravity = 0.4
+		dust.smallest = 0.3
+		dust.shrinks = true
+		dust.shine = 0
+	var chips = arena.burst(at + Vector3.UP * 0.1, Color("2a2723"), 46, 0.13)
+	chips.direction = Vector3.UP
+	chips.spread = 65
+	chips.slowest = 3
+	chips.fastest = 11
+	chips.life = 1.1
+	chips.smallest = 0.3
+	for i in 6:
+		arena.mark(at + Vector3(randfn(0, 0.4), 0.01, randfn(0, 0.4)), Vector3.UP, randf_range(1.2, 3.2) * wide / 6, Color("1a1815"), 0.03)
+
+# Somebody under a foot, or under all of it. What's left is flat.
+func squash(e: Variant, hurts: int) -> void:
+	if not is_instance_valid(e) or e.is_queued_for_deletion():
+		return
+	var at: Vector3 = e.position
+	var alive: bool = e.health > 0
+	if e.boss or e.kind == "brute":
+		hurts = hurts / 2
+	if alive:
+		e.kick = Vector3.DOWN * 2 + Vector3(randfn(0, 1), 0, randfn(0, 1))
+		e.hurt(hurts)
+		e.kick = Vector3.ZERO
+	if e.health > 0:
+		e.stagger(e.position - me.position, 12)
+		return
+	arena.spray(at + Vector3.UP * 0.15, (Vector3(randfn(0, 1), 0.4, randfn(0, 1))).normalized(), 2.6)
+	arena.play("chest", at, 0.8, 2)
+	for i in 3:
+		arena.mark(at + Vector3(randfn(0, 0.4), 0.02, randfn(0, 0.4)), Vector3.UP, randf_range(0.7, 1.4))
+	if e.has_method("blow_apart") and e.pieces and not e.burst:
+		arena.later.append([e.get_instance_id(), "blow_apart", [0.8]])
+
+# It stands there and waits for you, for as long as it takes.
+func stand_open(delta: float) -> void:
+	sink_was = sink
+	sink = lerpf(sink, KNEELS, 1 - exp(-delta * 7))
+	lean_was = lean.at
+	lean.step(Vector3.ZERO, delta)
+	if once(0.38):
+		arena.play_for_all("flame", position + Vector3.UP * 1.6, 0.7, 4)
+		arena.play("rack", position + Vector3.UP * 1.5, 0.6, 8)
+		steam(26)
+		lean.speed.x += 1.5
+	if t > 0.38:
+		lid = lerpf(lid, LID, 1 - exp(-delta * 9))
+	var off := Vector2(me.position.x - position.x, me.position.z - position.z).length()
+	if arena.next and arena.stairwell(arena.wave).grow(1).has_point(Vector2(position.x, position.z)): # never in your way up
+		body.collision_layer = 0
+	elif off > 1.05: # not while you stand in it
+		body.collision_layer = SUIT
+	body.rotation.y = facing
+	if randf() < delta * 5:
+		var wisp = arena.burst(position + Vector3.UP * 2.3 + Basis(Vector3.UP, facing) * Vector3(randfn(0, 0.2), 0, 0.6), Color("4a4642"), 2, 0.12)
+		wisp.direction = Vector3.UP
+		wisp.life = 1.4
+		wisp.gravity = 0.8
+	if Input.is_action_just_pressed("use") and can_board():
+		board()
+
+func steam(many: int) -> void:
+	var turn := Basis(Vector3.UP, facing)
+	for side: float in [-1, 1]:
+		var s = arena.burst(position + turn * Vector3(side * 0.5, 1.3, -0.45), Color("8e928c"), many, 0.09)
+		s.direction = turn * Vector3(side * 1.4, 0.4, -1)
+		s.spread = 35
+		s.slowest = 1.5
+		s.fastest = 6
+		s.damping = 5
+		s.gravity = 0.8
+		s.life = 0.9
+		s.shine = 0
+
+func burn() -> void:
+	if not is_instance_valid(flare) or Engine.get_physics_frames() % 3:
+		return
+	var tip := flare.global_transform * Vector3(0, 0, -0.16)
+	var smoke = arena.burst(tip, Color("d08a20").darkened(randf() * 0.25), 3, 0.2)
+	smoke.direction = Vector3.UP
+	smoke.spread = 25
+	smoke.fastest = 1.8
+	smoke.gravity = 0.7
+	smoke.life = 1.7
+	arena.burst(tip, Color("ffb04a"), 3, 0.03).life = 0.3
+
+# --- In and out ---
+
+# You turn round and step back into it.
+func board() -> void:
+	from = Transform3D(Basis(), me.position)
+	from_yaw = me.rotation.y
+	from_pitch = me.camera.rotation.x
+	me.suit = self
+	me.reloading = 0
+	me.draw = 0
+	me.held_for = 0
+	me.aim = 0
+	me.dash = 0
+	me.sprinting = false
+	me.dodging = 0
+	me.dodged = 9.0 # or what asks for that would never hit you again
+	me.caught = []
+	me.velocity = Vector3.ZERO
+	me.camera.fov = me.FOV
+	me.camera.rotation.z = 0
+	me.gun.hide()
+	me.flash_mesh.hide()
+	me.limbs.on = ""
+	me.limbs.foe = null
+	me.limbs.landed = false
+	me.limbs.out = 0.0
+	me.limbs.palm.hide()
+	me.fall.raised = 0
+	me.fall.hold_up(0)
+	me.kick.at = Vector3.ZERO
+	body.collision_layer = 0
+	if not cabin:
+		build_cabin()
+	me.camera.add_child(cabin)
+	cabin.hide()
+	turn_to("boards")
+	arena.play("step", null, 0.8)
+
+func wear() -> void:
+	(me.get_child(0) as CollisionShape3D).shape.radius = WIDE
+	(me.get_child(0) as CollisionShape3D).shape.height = TALL - 0.1
+	(me.get_child(0) as CollisionShape3D).position.y = TALL / 2
+
+func boarding(delta: float) -> void:
+	me.safe = 1.0
+	me.velocity = Vector3.ZERO
+	var into := smoothstep(0, BOARD.turned, t)
+	me.position = from.origin.lerp(position, into)
+	me.head.position = Vector3(0, lerpf(me.EYES, HIP - KNEELS + EYES.y, into) + sin(into * PI) * 0.06, EYES.z * into) + me.body.at * arena.hud.movement.value
+	me.head.rotation = me.neck.at * arena.hud.movement.value
+	sink = KNEELS
+	if t < BOARD.shuts:
+		lid = LID * (1 - pow(clampf(inverse_lerp(0.5, BOARD.shuts, t), 0, 1), 2.2))
+	if once(0.3):
+		arena.play("step", null, 0.9)
+		me.body.speed.y -= 0.6
+	if once(BOARD.turned):
+		arena.play("step", null, 0.6, 4)
+		me.body.speed += Vector3(0, -0.9, 0.5)
+	if once(BOARD.shuts): # right before your nose, and it's dark
+		lid = 0
+		show_inside(true)
+		light_up(0.0)
+		me.shake = maxf(me.shake, 0.9)
+		me.neck.speed.x += 1.6
+		cab.speed.z += 0.8
+		arena.play("clamp", null, 0.6, 6)
+		arena.play("slam", null, 1.1, -2)
+	for i in 4:
+		if once(BOARD.bolts[i]):
+			arena.play("lock", null, 0.7 + i * 0.05, 7)
+			arena.play("clack", null, 0.6, 4)
+			cab.speed += Vector3([0.3, -0.3, 0.3, -0.3][i], [0.2, 0.2, -0.2, -0.2][i], 0)
+			var corner := Vector3([0.5, -0.5, 0.45, -0.45][i], [0.2, 0.2, -0.22, -0.22][i], -0.4)
+			var sparks = arena.burst(me.camera.global_transform * corner, Color("ffd070"), 9, 0.008)
+			sparks.fastest = 1.2
+			sparks.life = 0.35
+	if t > BOARD.starts:
+		if once(BOARD.starts):
+			arena.play("gears", null, 0.7, 12)
+			arena.play("hammer", null, 0.7, 2)
+			me.shake = maxf(me.shake, 0.6)
+			look.eye.show()
+			levers.map(func(l: Node3D) -> void: l.show())
+			for side: int in [1, -1]:
+				var h := Node3D.new()
+				Armory.shape(h, "fist", side, Vector2(0.018, 0))
+				me.camera.add_child(h)
+				me.grabbing.append(h)
+		light_up(clampf((t - BOARD.starts) / 0.4, 0, 1) if fmod(t, 0.09) > 0.035 or t > BOARD.opens else 0.15)
+	if once(BOARD.opens):
+		arena.play("gears", null, 1.0, 10)
+		arena.play("flame", null, 0.6, 0)
+	open_shutters(clampf(inverse_lerp(BOARD.opens, BOARD.opens + 0.3, t), 0, 1))
+	if t > BOARD.opens + 0.06: # and up
+		sink = KNEELS * (1 - smoothstep(BOARD.opens + 0.06, BOARD.ready, t))
+		me.head.position.y += KNEELS - sink
+	if once(BOARD.opens + 0.1):
+		me.body.speed.y += 0.5
+		steam(14)
+	if t >= BOARD.ready:
+		wear()
+		sink = 0
+		arena.play_for_all("roar", position + Vector3.UP, 0.55, -4)
+		me.safe = 0.3
+		turn_to("worn")
+
+# F, whenever you want. It kneels down and waits.
+func leave() -> void:
+	let_go(false)
+	out_at = way_out()
+	from = Transform3D(Basis(), me.position)
+	from_yaw = me.rotation.y
+	from_pitch = me.camera.rotation.x
+	facing = me.rotation.y
+	me.velocity = Vector3.ZERO
+	show_inside(false)
+	turn_to("leaves")
+	arena.play("rack", null, 0.6, 8)
+	arena.play("flame", null, 0.8, 2)
+	steam(20)
+
+# Where there's room for you next to it: before it, or else beside or behind it.
+func way_out() -> Vector3:
+	var space := get_world_3d().direct_space_state
+	var room := PhysicsShapeQueryParameters3D.new()
+	room.shape = CapsuleShape3D.new()
+	room.shape.radius = 0.4
+	room.shape.height = 1.7
+	room.collision_mask = Arena.WORLD | Arena.FENCE
+	for turn: float in [0.0, 0.6, -0.6, 1.4, -1.4, 2.2, -2.2, PI]:
+		var at: Vector3 = me.position + (-me.basis.z).rotated(Vector3.UP, turn) * 1.45
+		room.transform.origin = at + Vector3.UP * 1.0
+		if arena.ray(at + Vector3.UP * 0.6, at + Vector3.DOWN * 0.8, Arena.WORLD) and space.intersect_shape(room, 1).is_empty():
+			return at
+	return me.position
+
+func leaving(_delta: float) -> void:
+	me.safe = 0.5
+	me.velocity = Vector3.ZERO
+	sink = KNEELS * smoothstep(0, 0.3, t)
+	lid = LID * smoothstep(0, 0.3, t)
+	var out := smoothstep(LEAVE.opens, LEAVE.steps, t)
+	me.position = from.origin.lerp(out_at, out)
+	me.head.position = Vector3(0, lerpf(HIP - sink + EYES.y, me.EYES, out), EYES.z * (1 - out)) + me.body.at * arena.hud.movement.value
+	me.head.rotation = me.neck.at * arena.hud.movement.value
+	if t >= LEAVE.steps + 0.05:
+		arena.play("step", null, 0.7, 3)
+		me.body.speed.y -= 1.2
+		get_off()
+		lid = LID
+		turn_to("open")
+		happened[0.38] = true # it's open already
+
+# You're on your own feet again.
+func get_off() -> void:
+	me.suit = null
+	show_inside(false)
+	me.camera.remove_child(cabin)
+	for h in me.grabbing:
+		h.queue_free()
+	me.grabbing.clear()
+	var shape: CollisionShape3D = me.get_child(0)
+	shape.shape.radius = 0.4
+	shape.shape.height = 1.8
+	shape.position.y = 0.9
+	me.limbs.show()
+	for n: Node3D in [me.limbs.hips] + me.limbs.legs[0] + me.limbs.legs[1] + me.limbs.shade.values():
+		n.show()
+	me.sprinting = false
+	me.dodged = 9.0
+	me.bare = 99.0
+	me.in_air = 0.0
+	me.stamina = maxf(me.stamina, 0.6)
+	me.shown_was = []
+	me.turned = Vector2.ZERO
+	me.equip(me.slot)
+	headlamp.light_energy = 0
+	muzzle.light_energy = 0
+	blaze.hide()
+	look.eye.hide()
+	light_up(0.0)
+	for name: String in look:
+		look[name].visible = name != "eye"
+		look[name].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+# From inside you don't see its box, only the shadow it throws, but its arms and legs.
+func show_inside(on: bool) -> void:
+	cabin.visible = on
+	for name: String in ["hull", "lid", "upper0", "upper1"]:
+		look[name].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if on else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	if not on:
+		look.eye.hide()
+
+# --- At the levers ---
+
+# Instead of what player.gd does in a step.
+func drive(delta: float) -> void:
+	t += delta
+	place_was = position
+	sink_was = sink
+	lean_was = lean.at
+	held_was = held.duplicate()
+	cab_was = cab_now
+	me.safe = maxf(me.safe - delta, 0)
+	me.fall.step(delta)
+	me.smith.step(delta)
+	var before := me.velocity
+	match mood:
+		"boards": boarding(delta)
+		"leaves": leaving(delta)
+		_: pilot(delta)
+	if me.suit != self:
+		return
+	if mood != "boards":
+		position = me.position if mood != "leaves" else from.origin
+	if worn():
+		walk(delta)
+		move_head(delta, before)
+	else:
+		me.body.step(Vector3.ZERO, delta)
+		me.neck.step(Vector3.ZERO, delta)
+	move_arms(delta)
+	move_cabin(delta)
+	me.shown_was = me.shown
+	me.shown = [me.position, me.head.position, me.head.rotation, me.gun.transform]
+	me.shake = move_toward(me.shake, 0, delta * 3.5)
+	var much: float = me.shake * me.shake * 0.05 * arena.hud.movement.value
+	me.camera.h_offset = randf_range(-1, 1) * much
+	me.camera.v_offset = randf_range(-1, 1) * much
+
+func pilot(delta: float) -> void:
+	last_hit += delta
+	rammed += delta
+	var deaf: bool = arena.over
+	var move := Input.get_vector("left", "right", "forward", "back") if not deaf else Vector2.ZERO
+	var fighting: bool = arena.alive > 0 and not arena.next and not arena.over
+	if fighting and mood == "worn":
+		left -= delta
+	if not deaf:
+		if Input.is_action_just_pressed("use") and mood == "worn" and me.is_on_floor():
+			leave()
+			return
+		if Input.is_action_just_pressed("dodge"):
+			ram(move)
+		if Input.is_action_just_pressed("reload") and mood == "worn":
+			go_critical()
+	cannon(delta, not deaf and Input.is_action_pressed("shoot"))
+	punch(delta, not deaf and (Input.is_action_just_pressed("aim") or Input.is_action_just_pressed("melee")), not deaf and (Input.is_action_pressed("aim") or Input.is_action_pressed("melee")))
+	var want: Vector3 = me.basis * Vector3(move.x * 0.85, 0, move.y * (0.75 if move.y > 0 else 1.0)) * SPEED
+	var flat := Vector3(me.velocity.x, 0, me.velocity.z)
+	var up: float = me.velocity.y
+	if me.is_on_floor():
+		flat = flat.move_toward(want, (10.0 if want else 15.0) * delta)
+		burning = 0
+		if not deaf and Input.is_action_pressed("jump") and ramming <= 0:
+			up = JETS.up
+			burning = JETS.holds
+			left -= JETS.cost * float(fighting)
+			arena.play_for_all("ignite", me.position, 0.8, 6)
+			arena.play("flame", null, 0.5, 6)
+			me.body.speed.y -= 1.2
+			cab.speed.y -= 1.0
+			lean.speed.x += 1.5
+	else:
+		flat = flat.move_toward(want * JETS.ahead / SPEED, 13 * delta)
+		burning -= delta
+		if burning > 0 and Input.is_action_pressed("jump"):
+			up += (18.0 - 3.0) * delta
+		else:
+			burning = 0
+		if burning > 0 or up > 0:
+			jet()
+	if ramming > 0:
+		flat = run_down(delta)
+	fell = minf(fell, up)
+	me.velocity = Vector3(flat.x, up - 18 * delta, flat.z)
+	me.sprinting = ramming > 0 # so friends had better step aside
+	if arena.coop:
+		me.velocity = arena.coop.elbow(me.velocity)
+	break_through(flat)
+	me.move_and_slide()
+	if me.is_on_floor():
+		if in_air > 0.15:
+			land()
+		in_air = 0
+		fell = 0
+	else:
+		in_air += delta
+	complain(delta)
+
+func jet() -> void:
+	var turn := Basis(Vector3.UP, me.rotation.y)
+	for side: float in [-1, 1]:
+		var fire = arena.burst(me.position + turn * Vector3(side * 0.24, 0.85, 0.65), Color("ff9a40"), 3, 0.22)
+		fire.shine = 3
+		fire.direction = Vector3.DOWN
+		fire.spread = 14
+		fire.slowest = 5
+		fire.fastest = 10
+		fire.life = 0.25
+		fire.shrinks = true
+	if Engine.get_physics_frames() % 3 == 0:
+		var smoke = arena.burst(me.position + Vector3.UP * 0.2, Color("4a4540"), 4, 0.35)
+		smoke.life = 1.0
+		smoke.fastest = 4
+		smoke.damping = 3
+
+# All of its weight comes down at once.
+func land() -> void:
+	var hard := clampf(-fell / 8.0, 0.2, 1.4)
+	for f in feet:
+		f.t = 1.0
+	stepping = -1
+	me.body.speed.y -= 2.6 * hard
+	me.neck.speed.x -= 1.0 * hard
+	cab.speed.y -= 1.8 * hard
+	lag.speed.x -= 3 * hard
+	lean.speed.x -= 1.6 * hard
+	me.velocity *= 0.4
+	if hard < 0.5:
+		arena.play("stomp", null, 0.8, 2)
+		return
+	strike(me.position, 0.9 * hard, SLAM.reach, SLAM.crush)
+	arena.play("slam", null, 0.85, 4)
+	arena.play("ram", null, 0.7, 2)
+	if arena.coop:
+		arena.coop.net.tell("heard", ["slam", me.position, 0.85, 3.0])
+
+# C: jets at its back, and it goes straight through whoever is there.
+func ram(move: Vector2) -> void:
+	if rammed < RAM.again or not me.is_on_floor():
+		return
+	if move == Vector2.ZERO:
+		move = Vector2(0, -1)
+	ram_way = me.basis * Vector3(move.x, 0, move.y).normalized()
+	ramming = RAM.time
+	rammed = 0
+	ran_over.clear()
+	left -= RAM.cost
+	cab.speed.z += 1.8
+	cab_turn.speed.x += 1.0
+	lean.speed.x += 3.0
+	me.body.speed.z += 0.7
+	me.shake = maxf(me.shake, 0.7)
+	arena.play_for_all("ignite", me.position, 1.1, 6)
+	arena.play("ram", null, 0.9, 3)
+
+func run_down(delta: float) -> Vector3:
+	ramming -= delta
+	jet()
+	var tough := sqrt(arena.Enemy.toughness(arena.wave))
+	for e: Node3D in arena.near(me.position + ram_way * 1.1, 1.6):
+		if e in ran_over or e.rising > 0.8 or e == gripped:
+			continue
+		ran_over.append(e)
+		arena.spray(e.position + Vector3.UP * 1.1, (ram_way + Vector3.UP * 0.3).normalized(), 1.6)
+		arena.play("collision", e.position, 0.9, 3)
+		me.shake = maxf(me.shake, 0.8)
+		cab.speed.z += 0.5
+		e.hurt(int(RAM.hurts * tough) * (3 if e.boss else 1))
+		if e.boss or e.kind == "brute":
+			e.stagger(ram_way, 14)
+			if e.boss:
+				ramming = 0
+		else:
+			arena.later.push_front([e.get_instance_id(), "launch", [ram_way + (e.position - me.position).normalized() * 0.5, 21.0]])
+	if me.is_on_wall() and me.get_wall_normal().dot(ram_way) < -0.6: # that was a wall
+		ramming = 0
+		me.shake = maxf(me.shake, 1.2)
+		cab.speed.z -= 2.0
+		me.neck.speed.x -= 1.4
+		arena.play_for_all("wall_crash", me.position + ram_way, 0.8, 4)
+		arena.play("spall", me.position + ram_way)
+		return Vector3.ZERO
+	return ram_way * lerpf(SPEED, RAM.speed, smoothstep(0, 0.3, ramming / RAM.time))
+
+# Crates don't stop it.
+func break_through(flat: Vector3) -> void:
+	if flat.length() < 0.8:
+		return
+	var way := flat.normalized()
+	for side: float in [-0.55, 0.0, 0.55]:
+		var at: Vector3 = me.position + way * 1.2 + way.cross(Vector3.UP) * side
+		var cell := Vector2i(floori(at.x / Arena.CELL), floori(at.z / Arena.CELL))
+		if arena.map.get(cell) == "c" and absf(me.position.y - ground()) < 1.0:
+			arena.smash(cell, way)
+			me.velocity *= 0.75
+			me.shake = maxf(me.shake, 0.5)
+			cab.speed.z += 0.6
+			me.body.speed.z += 0.25
+
+# --- Its feet ---
+
+# One after the other. Each stays where it's put, and lands where it will be needed.
+func walk(delta: float) -> void:
+	facing = me.rotation.y
+	var flat := Vector3(me.velocity.x, 0, me.velocity.z)
+	for f in feet:
+		f.was = f.at
+	if in_air > 0.05 or (feet[0].at - me.position).length() > 3: # they hang
+		for i in 2:
+			feet[i].at = (feet[i].at + me.velocity * delta).lerp(me.position + home(i) + Vector3.UP * (0.02 if in_air > 0.05 else 0.0) - flat * 0.04 + Basis(Vector3.UP, facing) * Vector3(0, 0, 0.1), 1 - exp(-delta * 14))
+			feet[i].yaw = facing
+			feet[i].t = 1.0
+			if (feet[i].at - me.position).length() > 3:
+				feet[i].at = me.position + home(i)
+				feet[i].was = feet[i].at
+		return
+	var moving := flat.length() > 0.5
+	if stepping < 0:
+		rests -= delta
+		if rests > 0:
+			return
+		var worst := -1
+		var most := 0.16 if moving else 0.24
+		for i in 2:
+			var off: float = ((feet[i].at - me.position - home(i)) * Vector3(1, 0, 1)).length() + absf(angle_difference(feet[i].yaw, facing)) * 0.45
+			if off > most:
+				most = off
+				worst = i
+		if worst < 0:
+			return
+		stepping = next_foot if moving else worst
+		feet[stepping].from = feet[stepping].at
+		feet[stepping].t = 0.0
+	var f := feet[stepping]
+	f.t = minf(f.t + delta / (STEP if ramming <= 0 else 0.12), 1)
+	var to: Vector3 = me.position + home(stepping) + flat * (STEP + PLANTED) * 0.62 + flat * STEP * (1 - f.t)
+	var ground: Dictionary = arena.ray(Vector3(to.x, me.position.y + 0.9, to.z), Vector3(to.x, me.position.y - 0.9, to.z), Arena.WORLD)
+	to.y = ground.position.y if ground else me.position.y
+	var u := smoothstep(0, 1, f.t)
+	f.at = f.from.lerp(to, u) + Vector3.UP * sin(pow(f.t, 1.4) * PI) * (0.3 if moving else 0.16)
+	f.yaw = lerp_angle(f.yaw, facing, 1 - exp(-delta * 14))
+	if f.t >= 1:
+		f.at = to
+		stomp(to, 1.0 if moving else 0.6)
+		next_foot = 1 - stepping
+		stepping = -1
+		rests = PLANTED
+
+func stomp(at: Vector3, hard: float) -> void:
+	var side := 1.0 if stepping == 0 else -1.0
+	arena.play("stomp", null, randf_range(0.78, 0.86), linear_to_db(hard) + 1)
+	arena.play("clack", null, 0.5, -4)
+	if arena.coop:
+		arena.coop.net.tell("heard", ["stomp", at, 0.8, 0.0])
+	me.shake = maxf(me.shake, 0.32 * hard)
+	me.body.speed += Vector3(side * 0.12, -0.75 * hard, 0)
+	me.neck.speed += Vector3(-0.1, 0, -side * 0.09) * hard
+	cab.speed += Vector3(side * 0.1, -0.7 * hard, 0)
+	cab_turn.speed += Vector3(0.1, 0, side * 0.3) * hard
+	lag.speed += Vector3(-0.7, side * 0.3, side * 0.5) * hard
+	lean.speed += Vector3(0.2, 0, -side * 0.5) * hard
+	for k in 2:
+		var dust = arena.burst(at + Vector3.UP * 0.05, Color("5a5249").darkened(randf() * 0.3), 7, 0.13)
+		dust.direction = Vector3(side * (k * 2 - 1), 0.25, 0)
+		dust.spread = 60
+		dust.slowest = 1.5
+		dust.fastest = 5 * hard
+		dust.damping = 9
+		dust.life = 0.6
+		dust.shine = 0
+		dust.shrinks = true
+	for x: float in [-0.22, 0.22]: # and it coughs
+		var smoke = arena.burst(me.position + me.basis * Vector3(x, TALL, 0.62), Color("26221f"), 2, 0.14)
+		smoke.direction = Vector3.UP
+		smoke.spread = 15
+		smoke.fastest = 1.6
+		smoke.gravity = 0.9
+		smoke.life = 1.3
+		smoke.shine = 0
+	var tough := sqrt(arena.Enemy.toughness(arena.wave))
+	for e: Node3D in arena.near(at, 2.0):
+		if e.rising > 0.8 or e == gripped:
+			continue
+		var out: Vector3 = (e.position - at) * Vector3(1, 0, 1)
+		var far := out.length()
+		if far < 1.0 and (e.crawling or e.kind == "leech" or e.parts and not e.boss):
+			arena.later.append([get_instance_id(), "squash", [e, int(260 * tough)]])
+			me.body.speed.y += 0.3
+		elif far < 1.5 and randf() < 0.45 * hard:
+			e.stagger(out, 6)
+	for e: Node3D in arena.near(at, 1.6, "bodies"): # and the dead burst
+		for b: RigidBody3D in e.parts:
+			var off := (b.position - at) * Vector3(1, 0, 1)
+			if off.length() < 0.75 and not b.freeze:
+				b.apply_central_impulse((off.normalized() * 3 + Vector3.UP * 2) * b.mass)
+				if not e.burst and e.rising <= 0 and e.pieces:
+					arena.later.append([get_instance_id(), "squash", [e, 1]])
+
+func move_head(delta: float, before: Vector3) -> void:
+	var by := (me.basis.inverse() * (me.velocity - before) * Vector3(1, 0, 1)).limit_length(2)
+	me.body.speed -= by * 0.12
+	cab.speed -= by * 0.3
+	lean.speed += Vector3(by.z * 0.5, 0, -by.x * 0.5)
+	me.breath += delta * 1.6
+	me.neck.step(Vector3.ZERO, delta)
+	me.body.step(Vector3.ZERO, delta)
+	var much: float = arena.hud.movement.value
+	me.swayed = me.body.at
+	me.head.position = Vector3(0, HIP + EYES.y - sink, EYES.z) + (me.body.at + Vector3(0, sin(me.breath) * 0.004, 0)) * much
+	me.head.rotation = me.neck.at * much
+	me.velocity_was = me.velocity
+	me.pace = clampf(me.velocity.length() / SPEED, 0, 1)
+
+# --- Its right arm ---
+
+func cannon(delta: float, trigger: bool) -> void:
+	jammed -= delta
+	wait -= delta
+	flash -= delta
+	trigger = trigger and jammed <= 0
+	spin = move_toward(spin, float(trigger), delta * (4.5 if trigger else 1.1))
+	spun += spin * delta * 34
+	if trigger and spin > 0.8 and wait <= 0:
+		fire()
+	elif not trigger:
+		heat = maxf(heat - delta * (0.3 if jammed <= 0 else 0.5), 0)
+	if jammed > 0 and Engine.get_physics_frames() % 4 == 0:
+		var vent = arena.burst(look.gun.global_position + me.camera.global_basis * Vector3(0, 0.2, -0.3), Color("c8cac4"), 5, 0.1)
+		vent.direction = Vector3.UP
+		vent.fastest = 3
+		vent.life = 0.7
+		vent.shine = 0
+
+func fire() -> void:
+	wait = RATE
+	flash = 0.035
+	heat += HEATS
+	var cam: Transform3D = me.camera.global_transform
+	var off := Vector2.from_angle(randf() * TAU) * sqrt(randf()) * SPREAD
+	var dir := (aim_way() + cam.basis.x * off.x + cam.basis.y * off.y).normalized()
+	var hurts := int(SHOT * sqrt(arena.Enemy.toughness(arena.wave)))
+	var skip: Array[RID] = []
+	if is_instance_valid(gripped):
+		skip = rids_of(gripped)
+	var shot: Dictionary = me.trace(dir, 1, cam.origin, 90.0, skip)
+	var s := {damage = hurts}
+	me.maul(shot.dead, s, dir)
+	var head := false
+	for hit: Dictionary in shot.hits:
+		head = head or hit.head
+		me.deal(hit, s, dir, hurts)
+		if hit.position.distance_to(cam.origin) < 2.6:
+			splash(2, Color("7a0a0a"))
+	if shot.hits:
+		arena.hud.hit_marker(head)
+	var tip: Vector3 = look.barrels.global_transform * Vector3(0, 0, -0.85)
+	arena.tracer(tip, shot.end, Color("ffc060"), 0.045, 0.05)
+	if shot.wall:
+		arena.burst(shot.end, Color("ffc060"), 7)
+		var chips = arena.burst(shot.end, Color("4a453e"), 5, 0.07)
+		chips.direction = shot.normal
+		chips.fastest = 5
+		if randf() < 0.3:
+			arena.play("impact", shot.end, 0.8)
+	var shell = arena.burst(look.gun.global_transform * Vector3(0, 0.22, -0.4), Color("c99a3c"), 1, 0.03)
+	shell.shine = 0
+	shell.direction = cam.basis * Vector3(0.5, 1, -0.3)
+	shell.spread = 12
+	shell.slowest = 2
+	shell.fastest = 3
+	shell.life = 1.0
+	gun_push.speed += Vector3(randf_range(-0.4, 0.4), randf_range(0.1, 0.5), 3.6)
+	me.neck.speed += Vector3(0.09, randf_range(-0.07, 0.07), randf_range(-0.05, 0.05))
+	cab.speed += Vector3(randf_range(-0.12, 0.12), randf_range(-0.12, 0.12), 0.18)
+	me.shake = maxf(me.shake, 0.3)
+	arena.play("gun_minigun", null, 0.72, 1)
+	if arena.coop and Engine.get_physics_frames() % 2 == 0:
+		arena.coop.net.tell("heard", ["gun_minigun", me.position, 0.72, 0.0])
+	if heat >= 1: # it glows, and has to cool down
+		jammed = JAMS
+		heat = 1.0
+		arena.play("steam", null, 0.8, 14)
+		arena.play("deny", null, 0.6)
+		gun_push.speed.y -= 1.5
+
+# Where its arms point, which is only where you look once they've caught up. between: from the last step to this one.
+func aim_way(between := 1.0) -> Vector3:
+	return me.camera.global_basis * (behind(between) * Vector3.FORWARD)
+
+# How far they are behind your eyes, also behind what you've turned since the last step.
+func behind(between: float) -> Basis:
+	return Basis.from_euler(left_behind(lag_was.lerp(lag.at, between)))
+
+func left_behind(at: Vector3) -> Vector3:
+	var by := Vector3(me.turned.y, me.turned.x, me.turned.x * 0.35)
+	for i in 3:
+		at[i] += by[i] * clampf(1 - at[i] * signf(by[i]) / [0.4, 0.55, 0.3][i], 0, 1)
+	return at
+
+func rids_of(e: Node3D) -> Array[RID]:
+	var all: Array[RID] = [e.get_rid()]
+	for b: RigidBody3D in e.parts:
+		all.append(b.get_rid())
+	return all
+
+# --- Its left arm ---
+
+# Right click: the fist shoots out. Whoever it gets hold of hangs before your eyes for as long as you keep it closed: let go and it
+# throws them where you look, keep on and it crushes them.
+func punch(delta: float, now: bool, holds: bool) -> void:
+	fist += delta
+	if now and fist > PUNCH.over and not gripped:
+		fist = 0.0
+		landed = false
+		ram_push.speed += Vector3(0, 0.6, 2.4) # back, first
+		lag.speed.y += 1.5
+		arena.play("hoist", null, 1.2, 0)
+	var to := 0.0
+	if gripped:
+		to = 0.0
+	elif fist < 0.07:
+		to = -0.12
+	elif fist < 0.26:
+		to = 1.0
+	reach = move_toward(reach, to, delta * (13.0 if to > reach else 4.5))
+	jaws = lerpf(jaws, 0.18 if gripped else 1.0 if fist < PUNCH.hits else 0.0 if fist < 0.4 else 0.4, 1 - exp(-delta * 22))
+	if fist >= PUNCH.hits and not landed:
+		landed = true
+		hits_home(holds)
+	brings = move_toward(brings, float(gripped != null), delta * 4)
+	if gripped:
+		hold(delta, holds)
+
+func claw() -> Vector3:
+	return look.fist.global_transform * Vector3(0, 0, -0.42)
+
+func hits_home(holds: bool) -> void:
+	var eye: Vector3 = me.camera.global_position
+	var ahead := aim_way()
+	var flat := (ahead * Vector3(1, 0, 1)).normalized()
+	var tough := sqrt(arena.Enemy.toughness(arena.wave))
+	me.body.speed.z -= 0.6
+	cab.speed.z -= 0.9
+	me.shake = maxf(me.shake, 0.4)
+	arena.play("ram", null, 1.1, 0)
+	var found: Array = []
+	for e: Node3D in arena.near(me.position, PUNCH.reach + 0.8):
+		var to: Vector3 = e.position + Vector3.UP * (0.4 if e.crawling or not e.pieces else 1.1) * e.size - eye
+		var way := (e.position - me.position) * Vector3(1, 0, 1)
+		if e.rising < 0.8 and way.length() < PUNCH.reach + e.size - 1 and (to.normalized().dot(ahead) > 0.72 or way.length() < 1.2 and way.dot(flat) > 0) and not arena.ray(eye, eye + to * 0.9, Arena.WORLD):
+			found.append([to.normalized().dot(ahead), e])
+	found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	var tip := eye + ahead * 2.4
+	var cell: Vector2i = arena.cell_of(tip)
+	if arena.map.get(cell) == "c" and tip.y < ground() + 1.6:
+		arena.smash(cell, flat)
+	if not found:
+		var wall: Dictionary = arena.ray(eye + Vector3.DOWN * 0.5, eye + Vector3.DOWN * 0.5 + ahead * 2.6, Arena.WORLD)
+		if wall:
+			arena.crater(wall.position, wall.normal, ahead, true)
+			arena.play("wall_crash", wall.position, 0.9)
+			me.shake = maxf(me.shake, 0.8)
+		return
+	arena.hud.hit_marker(false)
+	arena.play("collision", null, 0.75, 5)
+	me.shake = maxf(me.shake, 0.8)
+	var first: Node3D = found[0][1]
+	if holds and not first.boss and first.frozen <= 0:
+		take_hold(first)
+		found.pop_front()
+	for k in mini(found.size(), 5):
+		var e: Node3D = found[k][1]
+		arena.spray(e.position + Vector3.UP * 1.1, (ahead + Vector3.UP * 0.4).normalized(), 2.2)
+		if e.pieces and e.rising <= 0 and k == 0:
+			e.wound(0, Vector3(randf_range(-0.1, 0.1), 0.05, -0.08), 90)
+		e.hurt(int(PUNCH.hurts * tough) * (4 if e.boss else 1))
+		if e.boss:
+			e.stagger(flat, 20)
+		else:
+			arena.later.push_front([e.get_instance_id(), "launch", [flat + (e.position - me.position).normalized() * 0.4, 24.0]])
+
+func take_hold(e: Node3D) -> void:
+	e.grab(claw())
+	if e.held <= 0:
+		return
+	gripped = e
+	squeezed = 0
+	e.set("orbit", Vector3.ZERO)
+	e.set("orbit_speed", 0.0)
+	arena.play("grasp", null, 0.8, 5)
+	arena.play("scream", e.position, e.throat, 2)
+
+func hold(delta: float, holds: bool) -> void:
+	var e := gripped
+	if not is_instance_valid(e) or e.health <= 0 or e.held <= 0:
+		gripped = null
+		return
+	squeezed += delta
+	e.held = 1.0
+	var at := claw()
+	e.held_at = at
+	if e.parts:
+		var torso: RigidBody3D = e.parts[0]
+		torso.linear_velocity = me.velocity + ((at - torso.position) * 16).limit_length(26)
+		# Face to face.
+		var to_me: Vector3 = (me.camera.global_position - torso.position) * Vector3(1, 0, 1)
+		var want := Basis.looking_at(to_me.normalized() if to_me.length() > 0.1 else -me.basis.z, Vector3.UP)
+		var off := (want * torso.global_basis.orthonormalized().inverse()).get_rotation_quaternion()
+		var thrash := Vector3(sin(squeezed * 19), sin(squeezed * 13), sin(squeezed * 23)) * 2.0
+		e.spin = off.get_axis() * wrapf(off.get_angle(), -PI, PI) * 16 + thrash
+		torso.angular_velocity = e.spin
+		for b: RigidBody3D in e.parts.slice(1):
+			if randf() < 0.12:
+				b.apply_central_impulse(Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)) * 1.8 * b.mass)
+	else:
+		e.position = e.position.lerp(at, 0.4)
+	var u := squeezed / SQUEEZE
+	ram_push.at += Vector3(randfn(0, 0.004), randfn(0, 0.004), 0) * u
+	me.shake = maxf(me.shake, 0.3 * u)
+	if u > 0.45 and randf() < 0.25:
+		arena.drip(at, 0.3)
+		arena.burst(at, Arena.BLOOD, 4, 0.05)
+	if u > 0.4 and not happened.has("cracks"):
+		happened.cracks = true
+		arena.play("crack", null, 0.8, 6)
+		arena.play("strain", null, 1.4, -2)
+	if u >= 1:
+		crush()
+	elif not holds and squeezed > 0.12:
+		let_go(true)
+
+func crush() -> void:
+	var e := gripped
+	gripped = null
+	happened.erase("cracks")
+	fist = 0.3
+	arena.play("chest", null, 0.7, 6)
+	arena.play("rip", null, 0.8, 4)
+	arena.play("clamp", null, 0.7, 2)
+	me.shake = maxf(me.shake, 0.9)
+	cab.speed.z += 0.7
+	splash(18, Color("7a0a0a"))
+	var at := claw()
+	for k in 3:
+		arena.spray(at, (me.camera.global_basis * Vector3(randfn(0, 0.8), randf_range(0, 1), 0.7)).normalized(), 2.6)
+	e.held = 0
+	if e.kind == "brute" and e.health > e.max_health * 0.4: # too much of it for one hand
+		e.hurt(int(e.max_health * 0.5))
+		if e.health > 0:
+			e.launch(-me.basis.z, 22)
+		return
+	e.kick = -me.basis.z * 2 + Vector3.UP * 2
+	e.hurt(e.health + e.max_health * 2)
+	if e.pieces and e.health <= 0 and not e.burst:
+		arena.later.append([e.get_instance_id(), "blow_apart", [0.95]])
+
+# hurls: where you look. Otherwise it only falls out.
+func let_go(hurls: bool) -> void:
+	var e := gripped
+	gripped = null
+	happened.erase("cracks")
+	if not is_instance_valid(e) or e.health <= 0:
+		return
+	if not hurls:
+		e.held = 0.1
+		return
+	fist = 0.08 # out it goes, with the fist behind it
+	landed = true
+	me.body.speed.z -= 0.8
+	cab.speed.z -= 1.2
+	me.neck.speed.x -= 0.5
+	var was: Array = me.caught
+	me.caught = [e]
+	me.fling({damage = int(PUNCH.throws * sqrt(arena.Enemy.toughness(arena.wave)))})
+	me.caught = was
+	arena.play("hurl", null, 0.8, 5)
+
+# --- What it takes ---
+
+# In your place. from: where the blow comes from.
+func hit(damage: int, at: Vector3) -> void:
+	if not worn() or last_hit < (HURT_DELAY if damage > 12 else 0.35): # acid and fire try it at every step
+		return
+	last_hit = 0
+	hull -= damage
+	var side: Vector3 = me.to_local(at)
+	side.y = 0
+	side = side.normalized()
+	arena.hud.hurt_flash(atan2(side.x, -side.z))
+	var hard := clampf(damage / 25.0, 0.5, 2.0)
+	me.shake = maxf(me.shake, 0.55 * hard)
+	me.body.speed -= side * 0.45 * hard
+	me.neck.speed += Vector3(-side.z * 0.5, 0, side.x * 0.6) * hard
+	cab.speed -= side * 1.1 * hard
+	cab_turn.speed += Vector3(-side.z, 0, side.x) * 1.4 * hard
+	lean.speed += Vector3(-side.z, 0, side.x) * 0.8 * hard
+	if damage > 30: # a boss, or worse
+		me.velocity -= me.basis * side * 5
+	var spot: Vector3 = me.position + me.basis * side * 0.85 + Vector3.UP * randf_range(1.2, 2.3)
+	var sparks = arena.burst(spot, Color("ffc060"), 14)
+	sparks.direction = me.basis * side
+	sparks.fastest = 6
+	arena.play("impact", null, 0.55, 3)
+	arena.play("collision", null, 1.3, -5)
+	if side.z < -0.3 and randf() < 0.4: # its hands leave something on the glass
+		splash(3, Color("7a0a0a"))
+	var stage := 4 - int(ceilf(share() * 4.6 - 0.35)) # the first at three quarters or so
+	while cracked < clampi(stage, 0, 4):
+		crack()
+	if hull <= 0 and mood == "worn":
+		go_critical()
+
+func crack() -> void:
+	cracks[cracked].show()
+	cracked += 1
+	arena.play("shatter", null, 1.25, 1)
+	arena.play("crack", null, 1.3, 4)
+	cab_turn.speed.z += randf_range(-2, 2)
+	for k in 2:
+		var chips = arena.burst(me.camera.global_transform * Vector3(randf_range(-0.3, 0.3), randf_range(-0.1, 0.2), -0.42), Color("dcebea"), 9, 0.007)
+		chips.fastest = 0.9
+		chips.direction = me.camera.global_basis.z
+		chips.life = 0.6
+
+# A parasite that jumps at your face finds a window there.
+func splat(e: Node3D) -> void:
+	splash(16, Color("9ab53a"))
+	splash(6, Color("7a0a0a"))
+	arena.play("plop", null, 0.7, 12)
+	arena.play("clamp", null, 1.4, 0)
+	arena.spray(e.position, -me.camera.global_basis.z, 1.0)
+	hit(18, e.position)
+	e.velocity = -me.basis.z * 4 + Vector3.UP * 3
+	e.hurt(int(e.max_health * 0.5))
+
+# The wave of a KABOOM. from: which way it comes from.
+func rocked(way: Vector3) -> void:
+	me.shake = 2.0
+	dark = 0.9
+	var side: Vector3 = me.basis.inverse() * way
+	me.body.speed -= side * 1.6
+	me.neck.speed += Vector3(-side.z * 1.8, 0, side.x * 1.8)
+	cab.speed -= side * 3.0
+	cab_turn.speed += Vector3(-side.z, 0, side.x) * 4
+	me.velocity -= way * 9
+	arena.play("wall_crash", null, 0.6, 5)
+	arena.play("debris", null, 0.8)
+	if worn():
+		hull = maxf(hull - whole * 0.35, 1)
+		for k in 2:
+			if cracked < 4:
+				crack()
+
+func swept(_way: Vector3) -> void: # it weighs four tons. If you're in it, `rocked` does it
+	if mood == "open":
+		lean.speed += Vector3(randf_range(-3, 3), 0, randf_range(-3, 3))
+
+func complain(delta: float) -> void:
+	if mood == "worn" and left <= 0:
+		go_critical()
+	if mood == "critical" and t >= CRITICAL:
+		eject()
+		return
+	var worst := minf(share() / LOW, left / LASTS / 0.14)
+	if mood == "critical":
+		worst = 0
+		if Engine.get_physics_frames() % 5 == 0:
+			var fire = arena.burst(me.position + me.basis * Vector3(randfn(0, 0.5), randf_range(0.6, 2.4), randf_range(0.3, 0.9)), Color("ff8a30"), 8, 0.12)
+			fire.shine = 2
+		me.shake = maxf(me.shake, 0.35 + t * 0.4)
+	elif share() < 0.5 and Engine.get_physics_frames() % 9 == 0:
+		var smoke = arena.burst(me.position + me.basis * Vector3(randfn(0, 0.3), 2.3, 0.6), Color("2c2826"), 3, 0.25)
+		smoke.direction = Vector3.UP
+		smoke.life = 1.4
+		smoke.gravity = 1.0
+	if worst >= 1:
+		return
+	beeps -= delta
+	if beeps <= 0:
+		beeps = 0.16 if mood == "critical" else lerpf(0.4, 0.9, worst)
+		arena.play("click", null, 1.5 if mood == "critical" else 1.0, 7)
+		arena.play("deny", null, 1.6 if mood == "critical" else 1.2, -7)
+
+# R, or no fuel, or no hull: there's no way back from this.
+func go_critical() -> void:
+	turn_to("critical")
+	beeps = 0
+	arena.hud.announce("IT'S GOING UP")
+	arena.play("flame", null, 0.5, 5)
+	arena.play("gears", null, 0.5, 12)
+	steam(24)
+
+# Out through the lid, high over all of them, and then it goes off.
+func eject() -> void:
+	let_go(true)
+	var over: Dictionary = arena.ray(me.position + Vector3.UP * 2, me.position + Vector3.UP * 4.4, Arena.WORLD)
+	turn_to("bomb")
+	get_off()
+	look.lid.hide()
+	arena.gib_body(copy_of("lid"), look.lid.global_transform, look.lid.get_aabb(), -Basis(Vector3.UP, facing).z * 14 + Vector3.UP * 7, Arena.coat)
+	me.position.y += 1.1 if not over else 0.2
+	me.velocity = me.basis.z * 7 + Vector3.UP * (8.5 if not over else 3.0)
+	me.safe = 2.2
+	me.dodged = 0.0
+	me.in_air = 0.2
+	me.shake = 1.4
+	me.neck.speed += Vector3(-2.2, 0, 0.8)
+	me.body.speed.y -= 1.4
+	arena.play_for_all("blast", position + Vector3.UP * 2, 1.2, 2)
+	arena.play("swing", null, 0.6, 8)
+
+func copy_of(name: String) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	m.mesh = look[name].mesh
+	return m
+
+func tick(delta: float) -> void:
+	sink_was = sink
+	lean_was = lean.at
+	sink = lerpf(sink, KNEELS * 0.8, 1 - exp(-delta * 4))
+	lean.step(Vector3(0.25, 0, 0.12), delta)
+	if Engine.get_physics_frames() % 2 == 0:
+		var fire = arena.burst(position + Vector3(randfn(0, 0.3), randf_range(0.8, 2.4), randfn(0, 0.3)), Color("ffb040"), 7, 0.2)
+		fire.shine = 3
+		fire.direction = Vector3.UP
+		fire.fastest = 7
+	if t >= FUSE:
+		go_off()
+
+func go_off() -> void:
+	var at := position + Vector3.UP
+	for name: String in look:
+		if name in ["eye", "lid"] or not look[name].mesh:
+			continue
+		var m: MeshInstance3D = look[name]
+		var out := (m.global_transform * m.get_aabb().get_center() - at).normalized()
+		arena.gib_body(copy_of(name), m.global_transform, m.get_aabb(), (out + Vector3(randfn(0, 0.4), randf_range(0.5, 1.2), randfn(0, 0.4))) * randf_range(7, 14), Arena.coat)
+	dent(position, 7)
+	arena.blast(at, BOMB.reach, int(BOMB.hurts * arena.Enemy.toughness(arena.wave)))
+	for e: Node3D in arena.near(position, BOMB.reach * 0.65): # and here nobody loses only a leg
+		if e.rising < 0.8:
+			arena.later.append([e.get_instance_id(), "hurt", [int(BOMB.hurts * arena.Enemy.toughness(arena.wave))]])
+	arena.explode(at + Vector3.UP * 1.5, 4.5)
+	arena.play_for_all("boom", at, 0.7, 4)
+	me.shake = maxf(me.shake, clampf(2.2 - at.distance_to(me.position) / 12, 0, 1.9))
+	for k in 3: # it burns on for a while
+		var ember = arena.burst(at, Color(["ff6a18", "ffb040", "2c2826"][k]), 40, [0.3, 0.1, 0.5][k])
+		ember.direction = Vector3.UP
+		ember.spread = 70
+		ember.slowest = 3
+		ember.fastest = [14, 20, 7][k]
+		ember.life = [1.0, 1.8, 2.6][k]
+		ember.shine = [2.5, 4.0, 0.0][k]
+	queue_free()
+
+func _exit_tree() -> void:
+	if is_instance_valid(mark):
+		mark.queue_free()
+	if is_instance_valid(cabin) and not cabin.get_parent():
+		cabin.free()
+
+# --- How it looks ---
+
+func move_arms(delta: float) -> void:
+	lag.at = left_behind(lag.at)
+	lag_was = lag.at
+	cab_turn.at += Vector3(me.turned.y, me.turned.x, 0) * 0.2
+	me.turned = Vector2.ZERO
+	lag.step(Vector3.ZERO, delta, 1.0 + 0.5 * float(flash > 0)) # it digs in to fire
+	gun_push.step(Vector3.ZERO, delta)
+	ram_push.step(Vector3.ZERO, delta)
+	lean.step(Vector3.ZERO, delta)
+	var eye: Vector3 = me.position + Vector3.UP * (HIP + EYES.y - 0.5)
+	var ahead: Vector3 = -me.camera.global_basis.z
+	var wall: Dictionary = arena.ray(eye, eye + ahead * 1.75, Arena.WORLD) if worn() else {}
+	close = lerpf(close, clampf(1 - eye.distance_to(wall.position) / 1.75, 0, 0.6) if wall else 0.0, 1 - exp(-delta * 12))
+	var breath := Vector3(0, sin(me.breath * 1.3) * 0.006, 0)
+	held[0] = Transform3D(Basis.from_euler(Vector3(close * 0.5, 0, 0)), Vector3(0, -0.14, -0.26 + close * 0.9) + gun_push.at * 0.5 + breath)
+	var up := smoothstep(0, 1, brings)
+	held[1] = Transform3D(Basis.from_euler(Vector3(close * 0.5 + 0.06 * up, -0.2 * up, 0)), Vector3(0.36 * up, -0.14 + 0.04 * up, -0.26 + close * 0.9 - 0.2 * up) + ram_push.at * 0.6 + breath)
+
+func move_cabin(delta: float) -> void:
+	cab.step(Vector3.ZERO, delta)
+	cab_turn.step(Vector3.ZERO, delta)
+	var much: float = arena.hud.movement.value
+	cab_now = Transform3D(Basis.from_euler(cab_turn.at.limit_length(0.2) * 0.5 * much), cab.at.limit_length(0.12) * 0.42 * much)
+	# What hangs from the roof of it has a weight of its own.
+	var push := Vector2(cab.speed.x, cab.speed.z) * 0.5
+	swing_speed += (-swings * 70 - swing_speed * 1.6 + push * 60) * delta
+	swings = (swings + swing_speed * delta).limit_length(1.0)
+	dark -= delta
+	for i in range(spots.size() - 1, -1, -1):
+		var s := spots[i]
+		s[2] -= delta
+		s[0].y -= s[3] * delta
+		s[3] = maxf(s[3] - delta * 0.05, 0.002)
+		if s[2] <= 0:
+			spots.remove_at(i)
+
+# Blood, or worse, on the glass.
+func splash(many: int, color: Color) -> void:
+	for i in many:
+		if spots.size() >= STAINS:
+			spots.pop_front()
+		var big := randf_range(0.008, 0.03) if randf() < 0.75 else randf_range(0.03, 0.06)
+		spots.append([Vector3(clampf(randfn(0, 0.22), -0.5, 0.5), clampf(randfn(0.02, 0.13), -0.24, 0.26), -0.47 + randf() * 0.006), Vector3(big, big * randf_range(0.7, 1.6), 0.006), randf_range(4, 9), randf_range(0.01, 0.12), color.darkened(randf() * 0.4)])
+
+func light_up(much: float) -> void:
+	gloom.albedo_color = Color(1, 1, 1) * lerpf(0.035, 1.0, much)
+	gloom.albedo_color.a = 1
+	lamp.light_energy = LAMP * much
+	flame.visible = much > 0.3
+	for n in needles:
+		n.visible = much > 0.1
+
+func open_shutters(much: float) -> void:
+	var u := smoothstep(0, 1, much)
+	for i in 2:
+		var side: float = 1.0 - i * 2
+		shutters[i].position = Vector3(0, side * (0.166 + 0.37 * u), -0.5)
+		shutters[i].visible = u < 1
+
+func build_cabin() -> void:
+	cabin = Node3D.new()
+	lamp = OmniLight3D.new()
+	stains = MultiMeshInstance3D.new()
+	gloom = Arena.coat.duplicate()
+	var put := func(name: String, at: Vector3, on: Node3D = cabin) -> MeshInstance3D:
+		var m := Look.part(name)
+		m.position = at
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if m.material_override:
+			m.material_override = gloom
+		on.add_child(m)
+		return m
+	put.call("frame", Vector3(0, 0, -0.45))
+	put.call("dash", Vector3(0, -0.315, -0.39)).rotation.x = 0.16
+	for i in 2:
+		var side := i * 2 - 1.0
+		var gauge: MeshInstance3D = put.call("gauge", Vector3(side * 0.095, -0.212, -0.415))
+		gauge.rotation = Vector3(-0.42, -side * 0.12, 0)
+		var needle: MeshInstance3D = put.call("needle", Vector3(0, 0, 0.008), gauge)
+		needles.append(needle)
+		var says := Label3D.new()
+		says.text = ["FUEL", "HULL"][i]
+		says.font_size = 40
+		says.outline_size = 10
+		says.modulate = Color("1a120a")
+		says.outline_modulate = Color(0, 0, 0, 0)
+		says.pixel_size = 0.00036
+		says.position = Vector3(0, -0.03, 0.006)
+		gauge.add_child(says)
+		var lever: MeshInstance3D = put.call("lever", Vector3(-side * 0.29, -0.27, -0.37))
+		lever.hide()
+		levers.append(lever) # right, then left
+		var plate: MeshInstance3D = put.call("shutter", Vector3.ZERO)
+		if i:
+			plate.rotation.z = PI
+		shutters.append(plate)
+	for i in 5:
+		var bulb := Arena.mesh_box(Vector3(0.014, 0.012, 0.012), Arena.matte(Color("1c1210")), Vector3(-0.044 + i * 0.022, -0.262, -0.33))
+		bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cabin.add_child(bulb)
+		bulbs.append(bulb)
+	charm = Node3D.new()
+	charm.position = Vector3(-0.25, 0.262, -0.42)
+	cabin.add_child(charm)
+	put.call("links", Vector3.ZERO, charm)
+	put.call("charm", Vector3(0, -0.11, 0), charm)
+	put.call("candle", Vector3(0, -0.252, -0.41))
+	flame = put.call("flame", Vector3(0, -0.2, -0.41))
+	lamp.light_color = Color("ffae5a")
+	lamp.omni_range = 1.1
+	lamp.position = Vector3(0, -0.06, -0.2)
+	cabin.add_child(lamp)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = randi()
+	for at: Vector2 in [Vector2(0.33, 0.12), Vector2(-0.36, -0.04), Vector2(0.12, 0.23), Vector2(-0.12, -0.12)]:
+		var web := Node3D.new()
+		for i in 9:
+			var spot := at
+			var way := i * TAU / 9 + rng.randf_range(-0.25, 0.25)
+			for k in rng.randi_range(2, 5):
+				var long := rng.randf_range(0.02, 0.07)
+				var piece := Arena.mesh_box(Vector3(long, 0.0038 - k * 0.0006, 0.001), Arena.glow(Color("a9c4c8"), 0.35), Vector3(spot.x + cos(way) * long / 2, spot.y + sin(way) * long / 2, -0.468))
+				piece.rotation.z = way
+				web.add_child(piece)
+				spot += Vector2.from_angle(way) * long
+				way += rng.randf_range(-0.35, 0.35)
+				if k > 1 and rng.randf() < 0.35: # across, to the next one
+					var over := Arena.mesh_box(Vector3(long, 0.002, 0.001), Arena.glow(Color("a9c4c8"), 0.35), Vector3(spot.x, spot.y, -0.468))
+					over.rotation.z = way + PI / 2
+					web.add_child(over)
+		Arena.merge(web).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		web.hide()
+		cabin.add_child(web)
+		cracks.append(web)
+	var m := MultiMesh.new()
+	m.transform_format = MultiMesh.TRANSFORM_3D
+	m.use_colors = true
+	m.mesh = Arena.box_mesh(Vector3.ONE)
+	m.instance_count = STAINS
+	m.visible_instance_count = 0
+	stains.multimesh = m
+	stains.material_override = Arena.coat
+	stains.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cabin.add_child(stains)
+	open_shutters(0.0)
+	light_up(0.0)
+
+# For every frame in between, from player.gd. base: where you are at this moment.
+func show_at(base: Vector3, between: float) -> void:
+	if mood in ["boards", "leaves"]: # you turn as you step in
+		var now := t + between / 60.0 - 1 / 60.0
+		if mood == "boards":
+			var into := smoothstep(0, BOARD.turned, now)
+			me.rotation.y = lerp_angle(from_yaw, facing, into)
+			me.camera.rotation.x = lerpf(from_pitch, 0, into)
+		else:
+			me.rotation.y = from_yaw
+			me.camera.rotation.x = lerpf(from_pitch, 0, smoothstep(0, LEAVE.steps, now))
+	var eyes: Transform3D = me.camera.global_transform.orthonormalized()
+	var stands := position if mood != "worn" and mood != "critical" else base
+	pose(stands, between, eyes if worn() else Transform3D(Basis(Vector3.UP, facing) * Basis(Vector3.RIGHT, -0.85), stands + Vector3.UP * (HIP - sink) + Basis(Vector3.UP, facing) * EYES))
+	cabin.transform = cab_was.interpolate_with(cab_now, between)
+	show_gauges()
+	# Your own hands, on its levers. Your arms hang from your shoulders as always (limbs.gd).
+	me.limbs.show()
+	for n: Node3D in [me.limbs.hips] + me.limbs.legs[0] + me.limbs.legs[1] + me.limbs.shade.values():
+		n.hide()
+	me.limbs.shade.head.global_transform = eyes # where friends see your name
+	for i in me.grabbing.size():
+		var side: float = 1.0 - i * 2
+		var lever := levers[i]
+		var here: Vector3 = me.basis.inverse() * me.velocity
+		lever.rotation = Vector3(clampf(here.z * 0.05 + (0.12 * flash / 0.035 if i == 0 and flash > 0 else 0.0) - (reach * 0.35 if i else 0.0), -0.4, 0.3), 0, clampf(-here.x * 0.04, -0.2, 0.2))
+		var h: Node3D = me.grabbing[i]
+		h.transform = cabin.transform * lever.transform * Transform3D(Basis.from_euler(Vector3(0.1, side * 0.2, side * 0.12)), Vector3(0, 0.015, 0))
+		h.position += me.limbs.short_of(side, h.transform * h.get_child(0).get_meta("wrist"))
+	me.limbs.show_arms()
+	headlamp.light_energy = 0.0 if not worn() or dark > 0 else 2.4
+	if worn():
+		var from_here: Vector3 = eyes.origin
+		var way := -eyes.basis.z
+		var meets: Dictionary = arena.ray(from_here, from_here + way * 7, Arena.WORLD)
+		headlamp.position = headlamp.position.lerp(from_here + way * (maxf(from_here.distance_to(meets.position) - 1.2, 1.0) if meets else 6.0), 0.35)
+		look.eye.visible = dark <= 0
+
+func show_gauges() -> void:
+	var delta := get_process_delta_time()
+	var on: float = 1.0 if worn() else clampf((t - BOARD.starts) / 0.6, 0, 1) if mood == "boards" else 0.0
+	shown_fuel = lerpf(shown_fuel, clampf(left / LASTS, 0, 1) * on, 1 - exp(-delta * 6))
+	shown_hull = lerpf(shown_hull, share() * on, 1 - exp(-delta * 9))
+	for i in 2:
+		needles[i].rotation.z = deg_to_rad(lerpf(118, -118, [shown_fuel, shown_hull][i]) + randfn(0, 0.8) * (1 + me.shake * 6))
+	for i in 5:
+		var on_now: bool = heat * 5 > i + 0.3 and (jammed <= 0 or fmod(since, 0.2) < 0.1)
+		bulbs[i].material_override = Arena.glow(Color(["6dff7a", "c8ff5a", "ffd23a", "ff8a2a", "ff2a1c"][i]), 3) if on_now else Arena.matte(Color("1c1210"))
+	charm.rotation = Vector3(swings.y, 0, swings.x)
+	flame.scale = Vector3(1, randf_range(0.8, 1.25), 1)
+	if worn():
+		var alarm: bool = mood == "critical" or minf(share() / LOW, left / LASTS / 0.14) < 1
+		var red := alarm and fmod(since, 0.5 if mood == "worn" else 0.24) < (0.25 if mood == "worn" else 0.12)
+		lamp.light_color = Color("ff1a10") if red else Color("ffae5a")
+		light_up(0.08 if dark > 0 and randf() < 0.8 else 1.0)
+		lamp.light_energy = 1.4 if red else LAMP * randf_range(0.93, 1.0) * (0.3 if dark > 0 else 1.0)
+	var m := stains.multimesh
+	m.visible_instance_count = spots.size()
+	for i in spots.size():
+		var s := spots[i]
+		m.set_instance_transform(i, Transform3D(Basis.from_scale(s[1] * clampf(s[2], 0.1, 1)), s[0]))
+		m.set_instance_color(i, s[4])
+
+# Puts every part where it belongs, for it standing there. eyes: what its arms follow.
+func pose(base: Vector3, between: float, eyes: Transform3D) -> void:
+	var turn := Basis(Vector3.UP, facing)
+	var low := lerpf(sink_was, sink, between)
+	var hip := base + Vector3.UP * (HIP - low)
+	var trunk := turn * Basis.from_euler(lean_was.lerp(lean.at, between).limit_length(0.35))
+	look.hull.global_transform = Transform3D(trunk, hip)
+	look.eye.global_transform = look.hull.global_transform
+	look.lid.global_transform = look.hull.global_transform * Transform3D(Basis(Vector3.UP, lid), Vector3(-0.58, 0.73, -0.42))
+	for i in 2:
+		var f := feet[i]
+		var side: float = 1.0 - i * 2
+		var sole: Vector3 = f.was.lerp(f.at, between) if me.suit == self and worn() else base + home(i)
+		var tip := sin(f.t * PI) * -0.35 if f.t < 1 else -0.3 * float(in_air > 0.1)
+		var boot := Basis(Vector3.UP, f.yaw) * Basis(Vector3.RIGHT, tip)
+		look["foot%d" % i].global_transform = Transform3D(boot, sole)
+		var top := hip + trunk * Vector3(side * 0.34, -0.08, 0.03)
+		var to := sole + Vector3.UP * ANKLE - top
+		var far := clampf(to.length(), 0.12, THIGH + SHIN - 0.004)
+		to = to.normalized()
+		var bend := turn.z + turn.x * side * 0.12 # its knees go backwards
+		bend = (bend - to * bend.dot(to)).normalized()
+		var c := clampf((THIGH * THIGH + far * far - SHIN * SHIN) / (2 * THIGH * far), -1, 1)
+		var first := to * c + bend * sqrt(1 - c * c)
+		var second := (to * far - first * THIGH).normalized()
+		var x := bend.cross(to).normalized()
+		look["thigh%d" % i].global_transform = Transform3D(Basis(x, -first, x.cross(-first)), top)
+		look["shin%d" % i].global_transform = Transform3D(Basis(x, -second, x.cross(-second)), top + first * THIGH)
+	var yaw := Basis(Vector3.UP, atan2(eyes.basis.z.x, eyes.basis.z.z))
+	var trails := behind(between) if me.suit == self and worn() else Basis()
+	for i in 2:
+		var side: float = 1.0 - i * 2
+		var arm: Transform3D = Transform3D(eyes.basis * trails, eyes.origin + yaw * Vector3(side * 0.64, -0.36, 0.02)) * held_was[i].interpolate_with(held[i], between)
+		var from_here: Vector3 = look.hull.global_transform * Vector3(side * 0.64, 1.05, 0.02)
+		var way: Vector3 = (arm.origin - from_here).normalized() if arm.origin.distance_to(from_here) > 0.02 else trunk * Vector3.DOWN
+		look["upper%d" % i].global_transform = Transform3D(Basis.looking_at(-way, Vector3.UP if absf(way.y) < 0.95 else trunk.z), from_here)
+		if i == 0:
+			look.gun.global_transform = arm
+			look.barrels.global_transform = arm * Transform3D(Basis(Vector3.BACK, spun), Vector3(0, 0, -0.62))
+			blaze.visible = flash > 0
+			if flash > 0:
+				blaze.global_transform = arm * Transform3D(Basis(Vector3.BACK, randf() * TAU), Vector3(0, 0, -1.55)).scaled_local(Vector3.ONE * randf_range(0.7, 1.4))
+				muzzle.global_position = arm * Vector3(0, 0.1, -1.7)
+			muzzle.light_energy = 5.0 if flash > 0 else 0.0
+		else:
+			look.ram.global_transform = arm
+			var hand: Transform3D = arm * Transform3D(Basis(), Vector3(0, 0, -0.52 - 1.15 * reach))
+			look.fist.global_transform = hand
+			look.jaw_up.global_transform = hand * Transform3D(Basis(Vector3.RIGHT, jaws * 0.9), Vector3(0, 0.15, -0.22))
+			look.jaw_low.global_transform = hand * Transform3D(Basis(Vector3.RIGHT, jaws * -0.9), Vector3(0, -0.15, -0.22))

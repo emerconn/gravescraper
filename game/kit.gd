@@ -8,6 +8,7 @@ const Armory := preload("res://game/armory.gd")
 const Quad := preload("res://game/quad.gd")
 const Dart := preload("res://game/dart.gd")
 const Gunship := preload("res://game/gunship.gd")
+const Mech := preload("res://game/mech.gd")
 const Soda := preload("res://game/soda.gd")
 const SLOTS := 2
 # what: for the stand. price: there. go: when it leaves your hands, over: when you have your gun again, in seconds.
@@ -15,11 +16,13 @@ const ALL := {
 	drone = {name = "GUN DRONE", what = "flies around you and shoots them", price = 1500, color = "7adfff", go = 0.86, over = 1.2},
 	kamikaze = {name = "KAMIKAZE DRONE", what = "dives into the thickest crowd", price = 2000, color = "ff7a4a", go = 0.84, over = 1.2},
 	apache = {name = "APACHE", what = "circles the tower and tears them up", price = 6000, color = "ff4a3a", go = 0.92, over = 1.25},
+	mech = {name = "IRON COFFIN", what = "a walking tank from the sky. Climb in", price = 7500, color = "ffb040", go = 0.86, over = 1.2},
 }
 # Where the thing itself is, as your eyes see it: [when, where, turned]
 const MOVES := {
 	drone = [[0.0, Vector3(0, -0.75, -0.36), Vector3(0.6, 0, 0)], [0.24, Vector3(0, -0.19, -0.47), Vector3(0.25, 0.1, 0)], [0.5, Vector3(0, -0.2, -0.46), Vector3(0.2, -0.05, 0)], [0.68, Vector3(0, -0.36, -0.43), Vector3(0.3, 0, 0)], [0.88, Vector3(0, 0.1, -0.52), Vector3(-0.15, 0, 0)]],
 	kamikaze = [[0.0, Vector3(0.6, -0.8, -0.3), Vector3(0.9, 0.3, -0.3)], [0.27, Vector3(0.23, -0.05, -0.58), Vector3(0.12, 0.08, 0.05)], [0.5, Vector3(0.23, -0.05, -0.57), Vector3(0.12, 0.05, 0.03)], [0.7, Vector3(0.31, 0.02, -0.4), Vector3(0.38, 0.1, -0.12)], [0.85, Vector3(0.1, 0.05, -0.85), Vector3(0.1, 0, 0)]],
+	mech = [[0.0, Vector3(0.25, -0.75, -0.3), Vector3(1.0, 0, 0)], [0.25, Vector3(0.06, -0.17, -0.42), Vector3(1.3, 0.3, 0.1)], [0.5, Vector3(0.06, -0.16, -0.42), Vector3(1.25, 0.3, 0.1)], [0.7, Vector3(0.24, -0.4, -0.2), Vector3(0.6, 0.1, -0.2)], [0.87, Vector3(0.05, -0.08, -0.72), Vector3(1.4, 0, 0)]], # underarm
 	apache = [[0.0, Vector3(0.3, -0.75, -0.3), Vector3(1.0, 0, 0)], [0.25, Vector3(0.1, -0.16, -0.42), Vector3(1.15, 0.5, 0.2)], [0.52, Vector3(0.1, -0.15, -0.42), Vector3(1.1, 0.45, 0.2)], [0.75, Vector3(0.36, 0.12, -0.2), Vector3(1.9, 0.2, -0.4)], [0.93, Vector3(0.06, 0.04, -0.72), Vector3(0.3, 0, 0)]],
 }
 
@@ -49,13 +52,16 @@ func keys() -> void:
 		if Input.is_action_just_pressed("kit%d" % (i + 1)) and have[i]:
 			if me.hands_full():
 				me.arena.play("deny")
+			elif have[i] == "mech" and me.arena.next:
+				me.arena.play("deny")
+				me.arena.hud.announce("NOT NOW\nthere's a floor over your head")
 			else:
 				begin(i)
 
 func begin(i: int) -> void:
 	arena = me.arena
 	slot = i
-	take_up(have[i], Gunship.flare_model() if have[i] == "apache" else model(have[i]))
+	take_up(have[i], Gunship.flare_model() if have[i] in ["apache", "mech"] else model(have[i]))
 
 # A can from the machine.
 func drink(id: String) -> void:
@@ -223,11 +229,40 @@ func throw_apache(delta: float) -> void:
 		arena.play("swing", null, 0.9, 4)
 		let_go(Gunship.new(), -me.basis.z * 8 + Vector3.UP * 3.2)
 
+# Another flare, but underarm, a few steps ahead of you: that's where it will stand.
+func throw_mech(delta: float) -> void:
+	var at: Array = Armory.along(MOVES.mech, minf(t, 0.87))
+	var gone: bool = t >= ALL.mech.go
+	if prop:
+		prop.position = at[0]
+		prop.rotation = at[1]
+		if t > 0.42 and Engine.get_physics_frames() % 2 == 0:
+			var spark = arena.burst(prop.global_transform * Vector3(0, 0, -0.16), Color("ffb850"), 4, 0.012)
+			spark.life = 0.25
+			spark.fastest = 1.6
+	var right: Node3D = me.grabbing[0]
+	right.position = right.position.lerp(at[0] + Basis.from_euler(at[1]) * Vector3(0, 0, 0.09) if not gone else Vector3(0.05, 0.02, -0.62) if t < 0.98 else Vector3(0.36, -0.8, -0.3), 1 - exp(-delta * (36 if not gone else 13)))
+	right.rotation = Vector3(0.5, 0.25, 0.4)
+	var left: Node3D = me.grabbing[1] # strikes it against the cap
+	left.position = left.position.lerp(Vector3(-0.3, -0.75, -0.3) if t < 0.12 or t > 0.62 else at[0] + Basis.from_euler(at[1]) * Vector3(-0.02, 0.02, -0.15) if t < 0.42 else Vector3(-0.32, -0.12, -0.4), 1 - exp(-delta * (20 if t < 0.42 else 26 if t < 0.62 else 8)))
+	left.rotation = Vector3(0.4, -0.3, -0.7)
+	if once(0.42):
+		arena.play("rip", null, 1.6, 0)
+		arena.play("flame", null, 1.6, 2)
+		me.neck.speed += Vector3(0.2, 0.4, 0.2)
+	if once(0.6):
+		me.body.speed += Vector3(0.1, -0.5, 0.3)
+	if once(ALL.mech.go):
+		me.body.speed += Vector3(-0.1, 0.5, -0.7)
+		me.neck.speed.x += 0.7
+		arena.play("swing", null, 1.0, 3)
+		let_go(Mech.new(), -me.basis.z * 6.5 + Vector3.UP * 3.4)
+
 static func at_nose(turn: Vector3) -> Vector3:
 	return Basis.from_euler(turn) * Vector3(-0.05, -0.03, -0.36)
 
 static func model(id: String) -> Node3D:
-	return {drone = Quad, kamikaze = Dart, apache = Gunship}[id].model()
+	return {drone = Quad, kamikaze = Dart, apache = Gunship}[id].model() if id != "mech" else Mech.Look.toy()
 
 # Every frame of one that a friend flies: only what turns.
 static func turn(it: Node3D, id: String, delta: float) -> void:
@@ -242,4 +277,6 @@ static func turn(it: Node3D, id: String, delta: float) -> void:
 
 # Which one the stand has after this floor.
 static func for_floor(floor_number: int, _rng: RandomNumberGenerator) -> String:
+	if floor_number >= 5 and floor_number % 3 == 2:
+		return "mech"
 	return "apache" if floor_number % Arena.BOSS_EVERY == 0 else "kamikaze" if floor_number % 2 == 0 else "drone"

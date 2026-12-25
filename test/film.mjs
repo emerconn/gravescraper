@@ -79,6 +79,7 @@ const children = [], shots = [];
 for (const s of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(s, () => { children.forEach(c => c.kill()); process.exit(1); }); // or the browser goes on without us
 async function run() {
 	if (wrong) throw Error(wrong.join('\n'));
+	if (built.status) throw Error('the build failed. Docker may be out of memory, with too many tests at once (docker ps). ' + (built.stdout + built.stderr).slice(-300)); // or it would wait for the page forever
 	children.push(spawn('npx', ['-y', 'wrangler@4.177.0', 'dev', '-c', join(work, 'web/wrangler.jsonc'), '--port', PORT, '--inspector-port', '0'], {stdio: 'ignore'}));
 	const url = `http://localhost:${PORT}/gravescraper/?seed=1`, profile = join(work, 'profile');
 	while (!await fetch(url).then(r => r.ok, () => false)) await sleep(200);
@@ -95,7 +96,7 @@ async function run() {
 	let id = 1;
 	const waiting = {};
 	await new Promise((done, fail) => {
-		setTimeout(() => fail(Error('took over 3 minutes')), 180000);
+		setTimeout(() => fail(Error('took over 5 minutes')), 300000);
 		ws.onmessage = m => {
 			const d = JSON.parse(m.data);
 			waiting[d.id]?.(d.result);

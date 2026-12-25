@@ -101,7 +101,7 @@ func step(delta: float) -> void:
 	if not has("jar"):
 		jar = 0
 	var g: Dictionary = me.weapon()
-	if g.has("away"):
+	if g.has("away") or me.suit:
 		return
 	if has("grinds"):
 		grind(delta)

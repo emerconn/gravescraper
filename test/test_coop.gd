@@ -757,6 +757,48 @@ func shows() -> void:
 		await wait(secs)
 		Input.action_release(key)
 
+	# The iron coffin: all of its parts, wherever they are, and nobody standing in it.
+	var suit = null
+	if who == 0:
+		suit = p.kit.Mech.new()
+		suit.arena = a
+		a.game.add_child(suit)
+		p.kit.flying.append(suit)
+		suit.comes_down(Vector3(11, 0, 12))
+		check(await until(func() -> bool: return suit.mood == "open" and suit.lid > 1.5, 15), "it lands and opens")
+	else:
+		check(await until(their.bind("mech_hull"), 5) and await until(their.bind("mech_jaw_low"), 2), "TWO sees the iron coffin come down")
+	await all_at("mech lands")
+	if who == 0:
+		suit.board()
+		check(await until(suit.worn, 20), "ONE is in it")
+		await press.call("forward", 1.0)
+		await wait(0.5)
+	await all_at("mech walks")
+	if who == 0:
+		pass
+	else:
+		var m = a.coop.mates.values()[0]
+		check(await until(func() -> bool: return not m.body.visible and their.call("mech_eye"), 5), "ONE is inside it, and its eyes light up")
+		await wait(0.5)
+		var hull: Array = m.drones.values().filter(func(d: Array) -> bool: return d[1] == "mech_hull")
+		var kinds := {}
+		for d: Array in m.drones.values():
+			kinds[d[1]] = kinds.get(d[1], 0) + 1
+		check(hull.size() == 1 and kinds.size() == 13 and kinds.mech_foot == 2 and (hull[0][0].global_position - m.global_position).length() < 1.3, "and it walks with them (%s)" % [kinds])
+		check(absf(m.sign.global_position.y - m.global_position.y - 2.7) < 0.35, "with their name over it (%.2f m up)" % (m.sign.global_position.y - m.global_position.y))
+	await all_at("mech seen")
+	if who == 0:
+		suit.go_critical()
+		check(await until(func() -> bool: return not is_instance_valid(suit), 15), "it goes up")
+		p.position = Vector3(10, 0, 16)
+		p.velocity = Vector3.ZERO
+		p.rotation.y = 0
+	else:
+		var m = a.coop.mates.values()[0]
+		check(await until(func() -> bool: return m.body.visible and not their.call("mech_hull"), 17), "and it's gone, and ONE is out of it")
+	await all_at("mech gone")
+
 	await hold.call("ice")
 	if who == 0:
 		p.camera.rotation.x = -0.4
@@ -892,7 +934,7 @@ func shows() -> void:
 		p.rotation.y = 0
 		e.health = 10
 		e.told = 10
-		for k in 4:
+		for k in 8:
 			if e.health > 0 or e.pieces.size() <= 11:
 				p.reap(p.weapon().stats, 0)
 			await wait(0.35)

@@ -17,7 +17,7 @@ const STONE := Color("4b5350")
 const REPAINT := 1.0 / 32
 const SIZES := [14, 17, 20, 24, 30, 38, 48, 64, 84] # text only comes in these, so warm_up can prepare them
 const TITLE := "GRAVESCRAPER"
-const KEYS := [["WASD", "move"], ["SHIFT", "sprint"], ["CLICK", "shoot"], ["RIGHT", "aim"], ["R", "reload"], ["SPACE", "jump"], ["C", "dodge"], ["V", "hit"], ["Q E", "lean"], ["1 2", "guns"], ["3 4", "drones"], ["F", "buy"]]
+const KEYS := [["WASD", "move"], ["SHIFT", "sprint"], ["CLICK", "shoot"], ["RIGHT", "aim"], ["R", "reload"], ["SPACE", "jump"], ["C", "dodge"], ["V", "hit"], ["Q E", "lean"], ["1 2", "guns"], ["3 4", "pockets"], ["F", "buy"]]
 const CRACKS := [ # on the gravestone, from -1 to 1 across and 0 to 1 down; one more for each quarter of health lost
 	[[Vector2(0.9, 0.3), Vector2(0.55, 0.38), Vector2(0.62, 0.52), Vector2(0.3, 0.6)]],
 	[[Vector2(-0.35, 0.02), Vector2(-0.2, 0.2), Vector2(-0.45, 0.33), Vector2(-0.25, 0.5), Vector2(-0.5, 0.68)], [Vector2(-0.45, 0.33), Vector2(-0.95, 0.42)]],
@@ -598,6 +598,9 @@ static func thousands(n: int) -> String:
 
 func paint_ammo() -> void:
 	var p = arena.player
+	if p.suit:
+		paint_levers()
+		return
 	var g: Dictionary = p.weapon()
 	var s: Dictionary = g.stats
 	var glow := Color(s.glow).lerp(BONE, 0.35)
@@ -666,6 +669,21 @@ func paint_ammo() -> void:
 		key(corner - Vector2(width + 32, up + 55), str(2 - p.slot), 14)
 	paint_kit(corner - Vector2(0, up + 37 + 34))
 
+# What the levers of the iron coffin do. How it's doing is on its own gauges.
+func paint_levers() -> void:
+	var suit = arena.player.suit
+	if not suit.worn():
+		return
+	var at := ink.size - Vector2(30, 28)
+	var seen := clampf(9 - suit.t, 0.45, 1) if suit.mood == "worn" else 1.0
+	var all := [["F", "climb out"], ["R", "blow it up"], ["C", "ram them"], ["SPACE", "jets"], ["RIGHT", "grab. Let go: throw. Keep on: crush"], ["CLICK", "cannon"]] if suit.mood == "worn" else []
+	for it: Array in all:
+		text(at, it[1], 17, Color(BONE, seen), 1, plain, 5)
+		var wide := plain.get_string_size(it[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+		key(at - Vector2(wide + 14 + key_width(it[0], 14), 17), it[0], 14)
+		at.y -= 28
+	text(at - Vector2(0, 6), "IRON COFFIN" if suit.mood == "worn" else "IT'S GOING UP", 24, Color("ffb040") if suit.mood == "worn" or fmod(time, 0.24) < 0.12 else Color("ff2a1c"), 1, heavy, 6)
+
 # What's in your pockets, above your guns, and how long what's flying out there still lasts.
 func paint_kit(at: Vector2) -> void:
 	var kit = arena.player.kit
@@ -697,6 +715,9 @@ func lasting() -> Array:
 
 func paint_cross() -> void:
 	var p = arena.player
+	if p.suit:
+		paint_slit()
+		return
 	var s: Dictionary = p.weapon().stats
 	var at := ink.size / 2
 	var kick: float = maxf(p.recoil[0], p.recoil[1])
@@ -710,6 +731,26 @@ func paint_cross() -> void:
 		ink.draw_line(at + way * (gap - 1), at + way * (gap + 9), Color(0, 0, 0, 0.55 * shown), 2.6)
 		ink.draw_line(at + way * gap, at + way * (gap + 8), Color(BONE, shown), 1.2)
 	ink.draw_circle(at, 1.1, Color(BONE, shown))
+	paint_marker(at)
+
+# In the iron coffin: a square for the cannon that gets wider as it fires, and red when it's too hot.
+func paint_slit() -> void:
+	var suit = arena.player.suit
+	if not suit.worn():
+		return
+	var at: Vector2 = ink.size / 2 + arena.player.aim_spot() * ink.size.y / 2 # where its arms point
+	var wide: float = 15 + suit.spin * 5 + suit.heat * 9 + (5 if suit.flash > 0 else 0)
+	var color := Color("ffcf80").lerp(Color("ff2a1c"), suit.heat) if suit.jammed <= 0 else Color("ff2a1c")
+	for x: float in [-1, 1]:
+		for y: float in [-1, 1]:
+			var corner := at + Vector2(x, y) * wide
+			for pass_of: Array in [[Color(0, 0, 0, 0.55), 5.0], [color, 2.6]]:
+				ink.draw_line(corner, corner - Vector2(x * 8, 0), pass_of[0], pass_of[1])
+				ink.draw_line(corner, corner - Vector2(0, y * 8), pass_of[0], pass_of[1])
+	ink.draw_circle(at, 1.6, color)
+	paint_marker(at)
+
+func paint_marker(at: Vector2) -> void:
 	if marker > 0:
 		var color := Color("ff3222") if marker_head else BONE
 		var far := 9 + (1 - marker) * (12 if marker_head else 7)
@@ -786,13 +827,17 @@ func paint_prompt() -> void:
 		paint_leech()
 		return
 	var what: String = arena.shop.prompt() if arena.shop and not arena.player.hands_full() else ""
+	var stands: bool = what == ""
+	for d: Variant in arena.player.kit.flying if stands else []:
+		if is_instance_valid(d) and d.has_method("prompt") and d.prompt():
+			what = d.prompt()
 	if what == "":
 		return
 	var usable := what.begins_with("[F] ")
 	what = what.trim_prefix("[F] ")
 	var width := plain.get_string_size(what, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + (40 if usable else 0)
 	var at := Vector2(ink.size.x / 2 - width / 2, ink.size.y * 0.72)
-	var more: Array[String] = arena.shop.details()
+	var more: Array[String] = arena.shop.details() if not stands else ([] as Array[String])
 	var wide := width
 	for line in more:
 		wide = maxf(wide, plain.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x)
@@ -802,7 +847,7 @@ func paint_prompt() -> void:
 	if usable:
 		key(at + Vector2(0, -23), "F", 20)
 		at.x += 40
-	text(at, what, 24, BONE if not usable or arena.cash >= arena.shop.price() else Color("ff6a55"), -1, plain, 0)
+	text(at, what, 24, BONE if not usable or stands or arena.cash >= arena.shop.price() else Color("ff6a55"), -1, plain, 0)
 
 # When you're down, when you help someone, and when the others aren't there yet.
 func paint_friends() -> void:
