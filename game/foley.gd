@@ -167,3 +167,27 @@ static func guns(r: Dictionary) -> void:
 			var shot := take({"meat": "chest", "masonry": "spall", "airburst": "blast"}[material], mix(parts), 0.52, i)
 			shot.delay = 0.036
 			r[material].append(shot)
+
+static func movement(r: Dictionary) -> void:
+	r.scuff = take("step", sweep(0, 0.162, 0.96, 3400, 540, 0.25), 0.19)
+	r.gear = take("casing", mix([ticks(0.024, 0.091, 0.38, 1240, 3), sweep(0, 0.17, 1.3, 3200, 810)]), 0.23)
+	r.push_off = take("shuffle", mix([blow(0, 0.065, 1.0, 840, 95), sweep(0.012, 0.27, 1.3, 680, 4800, 0.36)]))
+	r.brake = take("run", mix([blow(0, 0.195, 1.1, 1450, 51), ticks(0.047, 0.122, 0.37, 1870, 5),
+		sweep(0.016, 0.26, 0.73, 3900, 660, 0.18)]))
+	r.land = take("kneel", mix([blow(0, 0.22, 1.3, 1150, 54), blow(0.073, 0.13, 0.87, 2380, 93), ticks(0.05, 0.2, 0.43, 1350, 5)]))
+	r.drag = take("shuffle", mix([sweep(0, 0.29, 1.25, 2710, 390, 0.17), ticks(0.03, 0.14, 0.27, 870, 4)]), 0.46)
+	r.scramble = take("step", mix([blow(0, 0.073, 1.0, 2300, 110), sweep(0.026, 0.085, 0.69, 4500, 1050)]))
+	r.crawl = take("palm", mix([blow(0, 0.078, 1.1, 3060, 120), sweep(0.038, 0.24, 0.95, 1960, 370)]))
+	r.stumble = take("effort", mix([sweep(0, 0.26, 1.2, 4500, 730, 0.11), blow(0.145, 0.115, 1.4, 1380, 71)]), 0.91)
+	r.jostle = take("shoulder", mix([blow(0.023, 0.1, 1.35, 910, 82), sweep(0, 0.19, 0.93, 3700, 520)]))
+	r.tread = take("stomp", mix([blow(0, 0.27, 1.65, 890, 44), blow(0.062, 0.132, 1.1, 2460, 82),
+		ticks(0.07, 0.16, 0.44, 1260, 4), ring(0.022, 0.24, 0.69, 283)]))
+	r.fists = take("pound", mix([blow(0, 0.22, 1.28, 2310, 63), blow(0.035, 0.33, 1.46, 1190, 40), ticks(0.086, 0.21, 0.57, 936, 8)]))
+	r.rail = take("palm", mix([blow(0, 0.098, 1.3, 2380, 116), ring(0.01, 0.32, 0.6, 495)]))
+	r.glove = take("palm", mix([blow(0, 0.091, 1.0, 1440, 131), sweep(0.014, 0.14, 0.64, 2460, 610)]))
+	r.slide_hand = take("shuffle", sweep(0, 0.39, 1.33, 2800, 730, 0.24), 0.16)
+	r.rebuff = take("knuckle", mix([blow(0, 0.11, 1.24, 2380, 88), ticks(0.059, 0.071, 0.68, 1540, 3),
+		{v = [[0.046, 0.33, 0.55, 176, 63, 0.59, 0.84, 0.12]]}]))
+	r.struggle = take("effort", mix([sweep(0, 0.33, 0.63, 760, 3500),
+		{v = [[0.11, 0.43, 0.44, 118, 73, 0.76, 0.15, 0.47]]}, ticks(0.32, 0.11, 0.54, 1960, 3)]))
+	r.ally_step = take("step", mix([blow(0, 0.095, 1.14, 1250, 87), ring(0.039, 0.073, 0.41, 1330)]))

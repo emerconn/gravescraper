@@ -420,6 +420,7 @@ func step_on(at: Vector3) -> float:
 # Its foot catches on something, or it loses its balance. It throws its arms out and takes a few quick steps to stay up.
 func stumble_on() -> void:
 	trip = TRIP
+	arena.play("stumble", position, throat, -2)
 	trunk.speed += Vector3(-5.5, randf_range(-2, 2), randf_range(-3, 3))
 
 # The ankle, when the toes or the heel, whichever is lower, are on that spot. Both as seen from the feet.
@@ -436,7 +437,8 @@ func foot_down(n: int) -> void:
 	trunk.speed.x -= 0.35 + flow.length() * 0.22
 	if n > 1 or rising > 0:
 		return
-	arena.play("squelch" if arena.out_of_view(position) else "shuffle", spots[n], 0.8 if n == lame else 1.0)
+	var foot := "drag" if n == lame else "scramble" if kind == "runner" else "shuffle"
+	arena.play("squelch" if arena.out_of_view(position) else foot, spots[n], 0.87 if n == lame else 1.0)
 	if jerky and randf() < 0.05 or randf() < 0.012:
 		stumble_on()
 
@@ -450,7 +452,7 @@ func shamble(moved: float) -> void:
 	waited += delta
 	var ahead := maxf(moved * TAU / (1.75 * size if crawling else two_steps()), absf(turning) * 0.035)
 	if (not close or crawling) and far < 14 and rising <= 0 and sin(stride) * sin(stride + ahead) < 0:
-		arena.play("squelch" if arena.out_of_view(position) else "shuffle", position)
+		arena.play("squelch" if arena.out_of_view(position) else "crawl" if crawling else "scramble" if kind == "runner" else "shuffle", position)
 	stride += ahead
 	flinch = move_toward(flinch, 0, 0.07)
 	jolt = jolt.lerp(Vector3.ZERO, 0.1)
@@ -1031,6 +1033,7 @@ func jostle() -> void:
 			beside += side
 		if far < 0.8 and bumped <= 0 and flow.dot(away) < -0.4:
 			bumped = randf_range(0.7, 1.6)
+			arena.play("jostle", position + Vector3.UP)
 			trunk.speed += Vector3(randf_range(-1, 1), side * 3.5, -signf(side) * 4)
 			other.trunk.speed += Vector3(0, randf_range(-2, 2), signf(away.dot(other.basis.x)) * 4)
 			if randf() < 0.12:

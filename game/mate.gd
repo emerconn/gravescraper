@@ -31,6 +31,7 @@ const DRONE := 15 # bytes for each thing they have in the air: what, which one, 
 const AIR := ["drone", "kamikaze", "apache", "sickle", "stone", "urn", "rope", "mark",
 	"mech_hull", "mech_lid", "mech_thigh", "mech_shin", "mech_foot", "mech_upper", "mech_gun", "mech_barrels", "mech_ram", "mech_fist", "mech_jaw_up", "mech_jaw_low", "mech_eye"] # what that can be: from their pockets (kit.gd), then from their guns (smith.gd)
 
+var travelled := 0.0
 var arena: Node3D
 var who := 0 # its place in LOOKS
 var wave := 0 # the floor they're on
@@ -271,7 +272,14 @@ func run(delta: float) -> void:
 	show()
 	body.visible = not b[3] & 64 # inside the iron coffin
 	var from: Vector3 = a[1] if a[1].distance_to(b[1]) < 3 else b[1] # put somewhere else
+	var was := global_position
 	global_position = from.lerp(b[1], t)
+	var moved := Vector2(was.x - global_position.x, was.z - global_position.z).length()
+	if not away and not down and moved < 0.7:
+		travelled += moved
+		if travelled > 1.95:
+			travelled -= 1.95
+			arena.play("ally_step", global_position, 1.04 if moved > delta * 5 else 0.94)
 	hold(b[4])
 	for i in PARTS:
 		parts[i].global_transform = a[2][i].interpolate_with(b[2][i], t).translated(global_position)

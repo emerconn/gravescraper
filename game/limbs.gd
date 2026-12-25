@@ -58,6 +58,7 @@ var tired := 0.0 # seconds until it tries again, after something got out of reac
 var foe: Node3D # who you hold off
 var grab := Vector3.ZERO # where your fist is on it, as that piece sees it
 var grab_on := 0 # its chest or its head
+var rub := 0.0
 var landed := false # it really is there, and not only on its way
 var since := 0.0 # seconds since it landed, or since it came up
 var slips := 0.0 # seconds it has been out of reach
@@ -283,7 +284,16 @@ func touch(delta: float) -> void:
 	elif look_again <= 0:
 		look_again = 3
 		find()
+	var previous := out
 	out = move_toward(out, float(on != ""), delta / (0.15 if on == "zombie" else 0.24))
+	rub -= delta
+	if on in ["rail", "wall"] and out >= 0.92:
+		if previous < 0.92:
+			me.arena.play("rail" if on == "rail" else "glove")
+			rub = 0.12
+		elif rub <= 0 and me.velocity.length() > 1.5:
+			me.arena.play("slide_hand", null, 1.23 if on == "rail" else 0.93)
+			rub = 0.31
 	if landed:
 		held = held.interpolate_with(spot, lerpf(1 - exp(-delta * 20), 1, glued))
 		var into := -spot.basis.y.cross(spot.basis.x).normalized() # never deeper in its chest than this
@@ -410,6 +420,7 @@ func hold_off(delta: float) -> bool:
 	if not landed:
 		if slips == 0 and out > 0.7 and held.origin.distance_to(spot.origin) < 0.07:
 			landed = true
+			me.arena.play("rebuff", null, 1.14 if grab_on else 0.89)
 			since = 0.0
 			glued = 0.0
 			me.body.speed.z += 0.35
@@ -420,6 +431,8 @@ func hold_off(delta: float) -> bool:
 		tired = 1.5
 		return false
 	if landed:
+		if int((since + 0.51) / 1.13) > int((since + 0.51 - delta) / 1.13):
+			me.arena.play("struggle")
 		var worn := clampf(since / 7 + me.lame, 0, 1)
 		var effort := 0.5 + 0.3 * sin(since * lerpf(4.4, 3.1, worn)) + 0.2 * sin(since * 6.9 + 1.3) # uneven, but never a jitter
 		glued = move_toward(glued, float(foe.strike > foe.wind_up + foe.STRIKE), delta * (4 if foe.strike > foe.wind_up + foe.STRIKE else 14))

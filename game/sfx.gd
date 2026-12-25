@@ -19,7 +19,9 @@ const REPORT := {
 const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in = 0.4, lock = 0.9} # how heavy the metal under each is
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
-const RANGE := {meat = 8.0, masonry = 8.0, airburst = 10.0, scream = 6.2, groan = 4.5, bellow = 10.0, roar = 12.0, head = 6.0, chest = 6.5, rip = 5.0, kill = 5.0, kneel = 7.0, knuckle = 7.5, shoulder = 6.0, topple = 8.0, teeter = 9.0, splinter = 9.0, wreck = 9.0,
+const RANGE := {
+	tread = 7.0, fists = 8.0,
+	meat = 8.0, masonry = 8.0, airburst = 10.0, scream = 6.2, groan = 4.5, bellow = 10.0, roar = 12.0, head = 6.0, chest = 6.5, rip = 5.0, kill = 5.0, kneel = 7.0, knuckle = 7.5, shoulder = 6.0, topple = 8.0, teeter = 9.0, splinter = 9.0, wreck = 9.0,
 	ignite = 6.5, burning = 9.5, embers = 5.0, wall_crash = 7.0,
 	pressure = 6.0, awaken = 11.0, crow_warn = 8.0, hiss = 6.0, steam = 4.0, flame = 7.0,
 	gurgle = 8.0, spit = 8.0, lob = 8.0, acid = 5.0,
@@ -27,6 +29,9 @@ const RANGE := {meat = 8.0, masonry = 8.0, airburst = 10.0, scream = 6.2, groan 
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	scuff = -8.0, gear = -13.0, push_off = -2.5, brake = 2.5, land = 3.5, stumble = 0.5, ally_step = -1.5,
+	drag = -2.5, scramble = 0.5, crawl = -1.0, jostle = -5.0, tread = 4.5, fists = 5.0,
+	glove = -4.5, rail = -4.0, slide_hand = -12.0, rebuff = 2.0, struggle = -3.0,
 	gun_bow = 4.0, gun_crossbow = 6.5, gun_slug = 10.0, gun_choke = 10.0, gun_fan = 8.5, gun_switch = 7.5,
 	gun_pillow = 0.0, gun_snow = 2.5, repulse = 6.5, meat = 7.0, masonry = 7.5, airburst = 8.0,
 	bellow = 4.0, defiance = 3.0, heave = 2.5,
@@ -47,18 +52,20 @@ const LEVELS := {
 	chant = 0.0, invoke = 1.0, beam = -7.0, sever_rite = 3.0,
 	stomp = 3.5, pound = 4.0, slam = 6.0,
 	grasp = 3.0, hoist = 3.5, hurl = 4.0, collision = 5.0,
-	run = 2.5, pant = -3.0, gasp = -2.0, exhale = -1.0, girder = -4.0,
+	run = -1.5, pant = -3.0, gasp = -2.0, exhale = -1.0, girder = -4.0,
 	coins = -1.0, nuke = 10.5, mag_out = -5.0, mag_in = -3.0, rack = -2.5, clack = -3.0, shell_in = -3.5, lock = -3.0, click = -3.5, spin = -1.0, rain = -18.0, thunder = 0.5,
-	gun_revolver = 10.0, gun_sawed_off = 10.0, gun_pistol = 9.0, step = -3.5, shuffle = -1.0, casing = -10.0, impact = 5.5, thud = 0.0, groan = -1.5, hit = 3.5, knell = 0.5,
+	gun_revolver = 10.0, gun_sawed_off = 10.0, gun_pistol = 9.0, step = -1.5, shuffle = -1.0, casing = -10.0, impact = 5.5, thud = 0.0, groan = -1.5, hit = 3.5, knell = 0.5,
 	headshot = 5.0, snarl = -1.0, scream = 0.0, slice = 2.5, kill = 0.5, gore = -2.5, chunk = -3.0, plop = -10.5, rip = 2.5, head = 3.5, chest = 3.5, crack = -4.0,
 	roar = 3.5, boom = 7.0, blast = 8.5, dig = 4.0, hurt = -6.5, gun_minigun = 5.5, gun_smg = 7.5, gun_rifle = 8.5, gun_nail_gun = 6.5, gun_freeze = 0.0,
 	buy = -2.5, deny = -2.0, wind = -12.0, strain = 0.5, heart = 0.5, far = 0.5, wonder = 0.0, heal = -0.5, power = 0.5, swing = -8.0, orb = 3.0, die = -7.0, reload_minigun = -13.5,
 	gun_scythe = 5.0, gun_gravity = 5.5, gun_tesla = 6.5, shatter = 3.5, freeze = 2.5, wave = -4.0, rumble = 3.0} # dB
 const EASE := 0.25 # the last share of every layer slides to silence; stopping short clicks
 const VOICES := 18 # sounds at once; beyond that the small ones make way
-const SMALL := ["embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
-const APPROACH := ["shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
-const MOST := {meat = 3, masonry = 3, airburst = 3, knell = 2, knuckle = 3, shoulder = 2, topple = 2, splinter = 2,
+const SMALL := ["drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
+const APPROACH := ["drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
+const MOST := {
+	scramble = 3, drag = 2, crawl = 2, jostle = 2, stumble = 2, tread = 2, ally_step = 3,
+	meat = 3, masonry = 3, airburst = 3, knell = 2, knuckle = 3, shoulder = 2, topple = 2, splinter = 2,
 	ignite = 3, burning = 2, embers = 2, wall_crash = 2,
 	pressure = 3, awaken = 3, hammer = 3, gears = 1,
 	hiss = 3, steam = 2, flame = 3,
@@ -350,6 +357,7 @@ static func recipes() -> Dictionary:
 						t = [[0, 0.19 if heavy else 0.065, 0.94, vary(217), 54, 0.001, 21 if heavy else 59]]}
 	Foley.voices(r)
 	Foley.guns(r)
+	Foley.movement(r)
 	return r
 
 static func many(count: int, make_one: Callable) -> Array:

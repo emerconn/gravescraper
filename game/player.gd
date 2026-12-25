@@ -403,11 +403,21 @@ func plant() -> void:
 			arms.speed += Vector3(-0.4, -1.3, 0)
 			wrist.speed += Vector3(-2.2, 0.8, 1.5)
 			velocity *= 0.55
+			arena.play("stumble", null, 0.95, 1)
 	var much := maxf(pace, 0.3) * hard * (1.8 if climb < -0.5 else 1.4 if climb > 0.5 else 1.0) # down the stairs you drop onto each one
-	if sprinting:
-		arena.play("run", null, 0.94 if side > 0 else 1.02, linear_to_db(hard))
+	if in_air > 0.25:
+		arena.play("land", null, 0.94, linear_to_db(hard))
+	elif pace <= 0.3:
+		arena.play("scuff", null, 0.92)
 	else:
-		arena.play("step", null, 0.8 if in_air > 0.25 else 1.0, linear_to_db(hard if pace > 0.3 or in_air > 0.25 else 0.45))
+		# The sole is always there. Speed brings in the weight of the heel
+		# and then the load on the belt, even while slowing down.
+		var fast := clampf(0.64 * smoothstep(0.83, SPRINT, pace) + 0.36 * dash, 0, 1)
+		var pitch := (0.97 if side > 0 else 1.03) + fast * 0.09
+		arena.play("step", null, pitch, linear_to_db(hard) - 1.7 * fast)
+		var heel := lerpf(0.27, 1.0, fast)
+		arena.play("run", null, pitch, linear_to_db(hard * heel))
+		arena.play("gear", null, pitch, linear_to_db(heel) + 3 * heft)
 	body.speed.y -= (0.4 + 0.35 * dash) * much
 	neck.speed += Vector3(-0.12 - 0.2 * dash, 0, side * (0.08 + 0.25 * dash)) * much
 	arms.speed.y -= (0.45 + 0.2 * dash) * much / maxf(pace, 1)
@@ -431,8 +441,7 @@ func dodge(move: Vector2) -> void:
 	neck.speed += Vector3(move.y * 1.0, 0, -move.x * 1.6)
 	arms.speed += Vector3(-move.x * 1.3, -0.9, -move.y * 0.7)
 	wrist.speed += Vector3(-1.4, move.x * 2.4, move.x * 2.6)
-	arena.play("swing", null, 0.75, 2)
-	arena.play("run", null, 0.8, 1)
+	arena.play("push_off")
 	scuff(-dodge_way, 12)
 	for e in arena.near(position + dodge_way * 1.2, 1.6):
 		e.stagger(dodge_way + (e.position - position).normalized() * 0.6, 6)
@@ -464,8 +473,7 @@ func lunge(delta: float) -> Vector3:
 		arms.speed += Vector3(way.x * 1.2, -1.7, way.z * 0.7)
 		wrist.speed += Vector3(-2.6, -way.x * 2.6, -way.x * 3.6)
 		shake = maxf(shake, 0.4)
-		arena.play("step", null, 0.62, 6)
-		arena.play("casing", null, 0.45, -8) # what you carry rattles
+		arena.play("brake", null, 1.0 - heft * 0.1)
 		scuff(dodge_way, 16)
 	elif dodging <= 0: # the other foot catches up
 		body.speed.y -= 0.8
@@ -1777,6 +1785,7 @@ func hurt(damage: int, from: Vector3, bite := false) -> void:
 	arms.speed += away * lerpf(1.7, 0.9, heft) + Vector3.DOWN * 0.6
 	wrist.speed += Vector3(away.z * 2.5 - 1.2, -away.x * 3.6, -away.x * 3.4)
 	limbs.out *= 0.3
+	arena.play("gear", null, 0.78, 8)
 	arena.play("hurt")
 	arena.play("hit", null, 0.75)
 	if health > 0:

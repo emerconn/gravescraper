@@ -222,6 +222,20 @@ func encounter(a, which: String) -> bool:
 				assert("rasp" in a.heard)
 				print("SOUND warning %.2f s before hit" % lead)
 				assert(lead > 0.55 and lead < 1.1)
+		"boots":
+			p.position = a.cell_center(9, 14)
+			Input.action_press("forward")
+			await create_timer(0.95).timeout
+			Input.action_press("sprint")
+			await create_timer(1.1).timeout
+			Input.action_release("sprint")
+			await create_timer(0.6).timeout
+			Input.action_release("forward")
+			await create_timer(0.8).timeout
+			p.dodge(Vector2.RIGHT)
+			await create_timer(1.0).timeout
+			for cue: String in ["step", "run", "gear", "push_off", "brake"]:
+				assert(cue in a.heard)
 		"sprint":
 			p.god = false
 			p.stamina = 0.45

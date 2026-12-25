@@ -349,7 +349,7 @@ func slam(dist: float) -> void:
 		arena.coop.net.tell("slam", [tag, blow])
 	var ahead := position - basis.z * 1.3
 	var strong := strength()
-	arena.play("slam", ahead, 0.88 if blow == 2 else 1.0)
+	arena.play("fists" if blow == 2 else "slam", ahead)
 	puff(ahead, 1.8)
 	if blow == 2:
 		arena.dig(ahead, 0.7)
@@ -543,7 +543,7 @@ func foot_down(n: int) -> void:
 	if rising > 0 or far > 14 or is_limb_gone(n):
 		return
 	if n % 2 == 0 or n < 2 and wild < 0.5: # on its knuckles two come down almost at once
-		arena.play("knuckle" if n > 1 else "stomp", spots[n], 0.82 if boss else 1.0, minf(hard - 1, 0) * 8)
+		arena.play("knuckle" if n > 1 else "tread" if boss else "stomp", spots[n], 0.94 if boss else 1.0, minf(hard - 1, 0) * 8)
 	arena.player.shake = maxf(arena.player.shake, 0.72 * hard * clampf(1.15 - far / 12, 0, 1))
 	puff(spots[n], hard)
 	rattle(spots[n], 2.4, hard)
