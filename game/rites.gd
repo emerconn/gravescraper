@@ -138,7 +138,7 @@ func begin_cast() -> void:
 		working_on = subjects()
 	for part: Node3D in [circle, beam, threads, lamp] + skulls:
 		part.show()
-	current = arena.play("beam", mouth(), 0.7)
+	current = arena.play_on("beam", mouth(), 0.7)
 
 func cast(delta: float) -> void:
 	casting += delta

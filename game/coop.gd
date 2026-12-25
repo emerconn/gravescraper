@@ -802,11 +802,12 @@ func hear(from: int, what: String, v: Array) -> void:
 					roll[v[0]].speed *= 1.25
 					roll[v[0]].excite(0.5)
 		"pit": # one of theirs opened
-			if fits(v, [TYPE_VECTOR3]):
+			if fits(v, [TYPE_VECTOR3, TYPE_FLOAT]):
 				var hole := Kit.Pit.new()
 				hole.arena = arena
 				hole.theirs = true
 				hole.position = v[0] # first, because it opens at once
+				hole.rotation.y = v[1]
 				arena.game.add_child(hole)
 		"shell":
 			if fits(v, [TYPE_INT, TYPE_STRING, TYPE_VECTOR2I, TYPE_VECTOR3]) and arena.shell and arena.shell.number == v[0]: # not one that you've left

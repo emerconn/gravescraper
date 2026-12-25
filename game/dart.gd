@@ -85,7 +85,7 @@ func noise(delta: float) -> void:
 	if mood != "dive" or not mark:
 		return
 	if not is_instance_valid(howl):
-		howl = arena.play("beam", position, 0.4, 0)
+		howl = arena.play_on("beam", position, 0.4, 0)
 		if not howl:
 			return
 	howl.position = position

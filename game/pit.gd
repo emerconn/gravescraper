@@ -1,108 +1,256 @@
 extends Node3D
-# The bottomless grave. You throw a small iron casket. Where it lands it springs open and hangs there, and there's nothing in it:
-# no bottom, no light. Everybody around is dragged in, one after another, with whatever lies about, and you feel it pull at you
-# too. Then it shuts, and what it couldn't keep comes out at once.
+# The bottomless grave. You throw a small coffin. It slams down as a big one, something rattles in it, the lid flies open, and
+# there's no bottom in it: a shaft that goes down for ever. Everybody around is dragged across the floor and over its edge, with
+# whatever lies about, and it pulls at you too. Then the lid falls shut, it can't hold them, and it bursts (the user: "a coffin
+# thing that i throw and then theres a coffin on the ground that opens up and all the zombies nearby get sucked in").
+# `position` is the floor under it.
 
 const Arena := preload("res://game/arena.gd")
-const Vents := preload("res://game/vents.gd")
-const OPENS := 0.6 # seconds
+const Shell := preload("res://game/shell.gd")
+const Wreck := preload("res://game/wreck.gd")
+const GROWS := 0.22 # seconds until it's as big as it gets
+const OPENS := 0.85 # until the lid is off
 const HOLDS := 4.6
 const LASTS := HOLDS
-const SHUTS := 0.45
+const SHUTS := 0.75 # from the lid falling to the bang
 const PULL := 11.0 # metres
 const YOU := 7.0 # and you
-const EATS := 1.5
+const EATS := 1.15
+const FALLS := 0.42 # seconds that somebody needs to go down it
 const BANG := {reach = 5.5, damage = 150}
-const BITS := 140
+const BITS := 150
 const PAYS := 40 # for each it swallowed
-const HIGH := 1.7
+const RIM := 0.66 # how high it is
+const WIDE := [[-1.3, -1.02, 0.72], [-1.02, -0.72, 0.92], [-0.72, -0.3, 1.12], [-0.3, 0.15, 1.02], [0.15, 0.6, 0.9], [0.6, 1.0, 0.78], [1.0, 1.3, 0.66]] # along it: from, to, how wide
+const WOOD := ["3a2412", "2c1a0c", "442c18", "331f10"]
+
+# What you see when you look into it: a shaft worked out from where your eyes are, that everything falls down.
+const ABYSS := """
+shader_type spatial;
+render_mode unshaded, shadows_disabled;
+uniform float hungry = 1.0;
+varying vec3 at;
+varying vec3 eye;
+void vertex() {
+	at = VERTEX;
+	eye = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
+}
+float hash(vec2 p) {
+	p = fract(p * vec2(0.1031, 0.1137));
+	p += dot(p, p.yx + 33.33);
+	return fract((p.x + p.y) * p.x);
+}
+void fragment() {
+	vec3 d = normalize(at - eye);
+	vec2 side = (sign(d.xz) * vec2(0.52, 1.27) - at.xz) / (d.xz + sign(d.xz) * 0.0001);
+	float far = min(side.x, side.y);
+	vec3 p = at + d * far;
+	float down = at.y - p.y;
+	float along = side.x < side.y ? p.z : p.x + 7.0;
+	vec2 cell = floor(vec2(along * 7.0, (p.y + TIME * 5.0 * hungry) * 5.0));
+	float n = hash(cell);
+	vec3 earth = mix(vec3(0.05, 0.028, 0.02), vec3(0.17, 0.1, 0.07), n) * exp(-down * 0.42);
+	float falls = step(0.93, hash(vec2(cell.x, floor((p.y + TIME * 14.0 * hungry) * 1.7) + 90.0))); // what fell in before
+	vec3 light = mix(vec3(0.62, 0.22, 1.0), vec3(1.0, 0.42, 0.1), hash(cell.xx + 4.0));
+	float ring = smoothstep(0.75, 1.0, fract(p.y * 0.4 + TIME * 1.6 * hungry)) * exp(-down * 0.13);
+	ALBEDO = earth + light * (falls * exp(-down * 0.12) * 1.6 + ring * (0.35 + 0.5 * n));
+}
+"""
+static var abyss_look: ShaderMaterial
+static var made := {} # its meshes
 
 var arena: Node3D
 var velocity := Vector3.ZERO
 var theirs := false # a friend threw it: you only see it
-var look: Node3D # the casket, while it flies
-var t := -1.0 # seconds since it opened
+var look: Node3D # the small one, while it flies
+var t := -1.0 # seconds since it landed
 var flown := 0.0
-var core := Node3D.new()
-var rings: Array[MultiMeshInstance3D] = [] # two, in different colours
-var dust := [] # what circles in it: [how far out, where around, how fast, how high]
+var coffin: Node3D
+var lid: Node3D
+var seam: MeshInstance3D # what shines out of the crack
+var rings: Array[MultiMeshInstance3D] = [] # what's sucked in, in two colours: along the floor, and out of the air
+var dust := [] # each piece of it: [how far out, where around, how fast, how high]
 var glow := OmniLight3D.new()
+var going := [] # who's on the way down: [their body, where it was, seconds]
+var since := {} # when it got hold of whom
 var eaten := 0
 var next_crate := 0.0
 var next_bite := 0.0
-var spent := false
+var done := {}
+var hum: Node # it goes on for as long as the lid is open
+var angle := 0.0 # of the lid
+var swing := 0.0
 var left := HOLDS # seconds it stays open, for the display
 
-# No light comes back from it.
-static var black: StandardMaterial3D
-static func nothing() -> StandardMaterial3D:
-	if not black:
-		black = Arena.plain()
-		black.albedo_color = Color.BLACK
-		black.metallic_specular = 0.0
-	return black
+# --- What it's made of ---
 
+static func abyss() -> ShaderMaterial:
+	if not abyss_look:
+		abyss_look = ShaderMaterial.new()
+		abyss_look.shader = Shader.new()
+		abyss_look.shader.code = ABYSS
+	return abyss_look
+
+# Boxes: [size, middle, colour]. The lid's lie as if its hinge were at zero.
+static func boxes(of: String) -> Array:
+	var all := []
+	for i in WIDE.size():
+		var from: float = WIDE[i][0]
+		var long: float = WIDE[i][1] - from
+		var middle := from + long / 2
+		var w: float = WIDE[i][2]
+		if of == "box":
+			for side: float in [-1.0, 1.0]:
+				for k in 3: # planks
+					all.append([Vector3(0.07, RIM / 3 - 0.012, long), Vector3(side * w / 2, (k + 0.5) * RIM / 3, middle), WOOD[(i + k) % 4]])
+				all.append([Vector3(0.1, 0.05, long + 0.01), Vector3(side * w / 2, RIM - 0.02, middle), "8a6a2c"])
+				if i > 0: # where one is wider than the next
+					var before: float = WIDE[i - 1][2]
+					all.append([Vector3(absf(w - before) / 2 + 0.07, RIM - 0.02, 0.05), Vector3(side * (w + before) / 4, RIM / 2, from), WOOD[(i + 2) % 4]])
+				if i in [1, 4]: # iron round it
+					all.append([Vector3(0.05, RIM - 0.06, 0.11), Vector3(side * (w / 2 + 0.045), RIM / 2, middle), "1c1a1c"])
+		else:
+			all.append([Vector3(w + 0.1, 0.09, long), Vector3(-0.56, 0.045, middle), WOOD[i % 4]])
+			all.append([Vector3(w - 0.12, 0.05, long - 0.02), Vector3(-0.56, -0.015, middle), ["4a0a14", "3a0810"][i % 2]]) # cushions
+			all.append([Vector3(w * 0.6, 0.04, long * 0.6), Vector3(-0.56, -0.05, middle), "5c0e1a"])
+			if i in [1, 4]:
+				all.append([Vector3(w + 0.14, 0.05, 0.11), Vector3(-0.56, 0.085, middle), "1c1a1c"])
+	if of == "box":
+		for end: int in [0, WIDE.size() - 1]:
+			all.append([Vector3(WIDE[end][2], RIM - 0.02, 0.07), Vector3(0, RIM / 2, WIDE[end][0] if end == 0 else WIDE[end][1]), WOOD[1]])
+			all.append([Vector3(WIDE[end][2] + 0.08, 0.05, 0.1), Vector3(0, RIM - 0.02, WIDE[end][0] if end == 0 else WIDE[end][1]), "8a6a2c"])
+	else:
+		all.append([Vector3(0.13, 0.05, 1.5), Vector3(-0.56, 0.11, 0.0), "b08a3a"]) # a cross
+		all.append([Vector3(0.62, 0.05, 0.13), Vector3(-0.56, 0.11, -0.4), "b08a3a"])
+	return all
+
+static func mesh(of: String) -> Mesh:
+	if of not in made:
+		if of in ["box", "lid"]:
+			made[of] = Shell.leaf_mesh(boxes(of))
+		else: # the opening, or what shines out of it while the lid is still on
+			var tool := SurfaceTool.new()
+			tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+			for w: Array in WIDE:
+				var out: float = w[2] / 2 - 0.03
+				for k: int in [0, 1, 2, 0, 2, 3]:
+					tool.set_normal(Vector3.UP)
+					tool.add_vertex(Vector3([-out, out, out, -out][k], 0, [w[0], w[0], w[1], w[1]][k]))
+			made[of] = tool.commit()
+	return made[of]
+
+# All of it as big as it gets, lid and all: [the whole, the lid, the opening]
+static func whole() -> Array:
+	var root := Node3D.new()
+	var parts := []
+	for of: String in ["box", "lid", "mouth"]:
+		var m := MeshInstance3D.new()
+		m.mesh = mesh(of)
+		m.material_override = Arena.coat if of != "mouth" else abyss()
+		m.position = {box = Vector3.ZERO, lid = Vector3(0.56, RIM, 0), mouth = Vector3(0, RIM - 0.13, 0)}[of]
+		if of == "mouth":
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(m)
+		parts.append(m)
+	return [root, parts[1], parts[2]]
+
+# As it is in your hand.
 static func model() -> Node3D:
 	var root := Node3D.new()
-	var paint := Arena.Dressing.new({}, 0)
-	for b: Array in [[Vector3(0.22, 0.12, 0.34), Vector3.ZERO, "2a2430"], [Vector3(0.24, 0.035, 0.36), Vector3(0, 0.065, 0), "3c3446"], [Vector3(0.05, 0.02, 0.2), Vector3(0, 0.09, 0), "a88642"], [Vector3(0.12, 0.02, 0.05), Vector3(0, 0.09, -0.04), "a88642"], [Vector3(0.25, 0.03, 0.04), Vector3(0, 0, 0.1), "a88642"], [Vector3(0.25, 0.03, 0.04), Vector3(0, 0, -0.1), "a88642"]]:
-		root.add_child(Arena.mesh_box(b[0], paint.paint(b[2], 0.6), b[1]))
+	var small: Node3D = whole()[0]
+	small.scale = Vector3.ONE * 0.14
+	small.position.y = -0.05
+	root.add_child(small)
 	for side: float in [-1.0, 1.0]: # something shines out of the crack
-		root.add_child(Arena.mesh_box(Vector3(0.012, 0.02, 0.3), Arena.glow(Color("b06bff"), 3), Vector3(side * 0.118, 0.042, 0)))
+		root.add_child(Arena.mesh_box(Vector3(0.012, 0.016, 0.24), Arena.glow(Color("b06bff"), 3), Vector3(side * 0.07, 0.042, -0.02)))
 	return root
 
 func _ready() -> void:
 	add_to_group("drones")
 	look = model()
 	add_child(look)
-	for turn: Vector3 in [Vector3.ZERO, Vector3(0.8, 0.6, 0.2), Vector3(0.3, 1.4, 0.9)]: # a ball of blocks, blacker than anything
-		var part := Arena.mesh_box(Vector3.ONE, nothing())
-		part.rotation = turn
-		core.add_child(part)
-	core.hide()
-	add_child(core)
-	for color: String in ["ff8a2a", "9a40ff"]:
+	var all := whole()
+	coffin = all[0]
+	lid = all[1]
+	seam = MeshInstance3D.new()
+	seam.mesh = mesh("mouth")
+	seam.material_override = Arena.glow(Color("c080ff"), 3)
+	seam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	seam.position.y = RIM + 0.012
+	seam.scale = Vector3(1.09, 1, 1.03)
+	coffin.add_child(seam)
+	coffin.hide()
+	add_child(coffin)
+	for color: String in ["d8581a", "5a18c8"]:
 		var ring := MultiMeshInstance3D.new()
 		ring.multimesh = MultiMesh.new()
 		ring.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 		ring.multimesh.mesh = Arena.box_mesh(Vector3.ONE)
 		ring.multimesh.instance_count = BITS / 2
-		ring.material_override = Arena.glow(Color(color), 2.2)
+		ring.material_override = Arena.glow(Color(color), 1.1)
 		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		ring.hide()
 		rings.append(ring)
 		add_child(ring)
 	for i in BITS:
-		dust.append([randf(), randf() * TAU, randf_range(0.7, 1.4), randfn(0, 0.25)])
+		dust.append([randf(), randf() * TAU, randf_range(0.7, 1.4), randf()])
 	glow.light_color = Color("a050ff")
-	glow.omni_range = 13
+	glow.omni_range = 11
 	glow.light_energy = 0
+	glow.position.y = RIM + 0.6
 	add_child(glow)
 	if theirs:
 		open()
+
+func _exit_tree() -> void:
+	if is_instance_valid(hum):
+		hum.queue_free()
+
+func mouth() -> Vector3:
+	return position + Vector3.UP * RIM
+
+func over_it() -> Vector3:
+	return position + Vector3.UP * (RIM + 0.55)
 
 func _physics_process(delta: float) -> void:
 	if t < 0:
 		fly(delta)
 		return
+	var before := t
 	t += delta
 	left = clampf(OPENS + HOLDS - t, 0, HOLDS)
+	for k in 3: # something wants out
+		if before < 0.38 + k * 0.14 and t >= 0.38 + k * 0.14:
+			swing = -[3.0, 3.8, 5.0][k]
+			arena.play("pound", mouth(), 1.3 - k * 0.15, 2 + k * 2)
+			arena.player.shake = maxf(arena.player.shake, 0.15 + k * 0.08)
 	if t < OPENS:
 		return
+	if once("opens"):
+		fling_open()
+	carry(delta)
 	if t < OPENS + HOLDS:
 		if not theirs:
 			drag(delta)
 		tug(delta)
-	elif not spent:
-		spent = true
-		arena.play("lock", position, 0.5, 6)
+	elif once("shuts"):
+		arena.hush(hum)
+		hum = null
+		swing = 14.0
 	elif t > OPENS + HOLDS + SHUTS:
 		give_back()
+
+func once(what: String) -> bool:
+	if what in done:
+		return false
+	done[what] = true
+	return true
 
 func fly(delta: float) -> void:
 	flown += delta
 	velocity.y -= 16 * delta
 	look.rotation += Vector3(7, 3, 0) * delta
+	look.scale = Vector3.ONE * lerpf(1.0, 2.6, smoothstep(0.05, 0.6, flown))
 	var to := position + velocity * delta
 	var hit: Dictionary = arena.ray(position, to, Arena.SOLID | Arena.ENEMY | Arena.ROOF)
 	if hit and hit.normal.y < 0.5 and not hit.collider.has_method("hurt") and flown < 2: # off the wall
@@ -110,39 +258,62 @@ func fly(delta: float) -> void:
 		velocity = velocity.bounce(hit.normal) * 0.35
 		arena.play("clack", position, 0.8, 2)
 	elif hit or flown > 3:
-		position = (hit.position if hit else position) + Vector3.UP * 0.1
-		var above: Dictionary = arena.ray(position, position + Vector3.UP * HIGH, Arena.SOLID | Arena.ROOF)
-		position.y += HIGH if not above else maxf(above.position.y - position.y - 0.8, 0.4)
+		var here: Vector3 = hit.position if hit else position
+		var under: Dictionary = arena.ray(here + Vector3.UP * 0.3, here + Vector3.DOWN * 8, Arena.SOLID) # it may have met somebody's head
+		position = under.position if under else here
+		rotation.y = atan2(-velocity.z, velocity.x) if Vector2(velocity.x, velocity.z).length() > 0.5 else randf() * TAU # its lid opens away from you, so you look into it
 		if not theirs and arena.coop:
-			arena.coop.net.tell("pit", [position])
+			arena.coop.net.tell("pit", [position, rotation.y])
 		open()
 	else:
 		position = to
 
+# It's down, and as big as a coffin.
 func open() -> void:
 	t = 0.0
-	rotation = Vector3.ZERO
 	look.hide()
-	core.show()
+	coffin.show()
+	coffin.scale = Vector3.ONE * 0.36
+	arena.play("slam", position, 1.1, 4)
+	arena.play("rack", position, 0.6, 4)
+	arena.player.shake = maxf(arena.player.shake, clampf(1.0 - arena.player.position.distance_to(position) / 16, 0.2, 0.8))
+	arena.by_itself(func() -> void: # everybody has their own
+		Wreck.dust(arena, position + Vector3.UP * 0.1, 1.2)
+		Wreck.cracks(arena, position + Vector3.UP * 0.01, 1.7, 7))
+
+func fling_open() -> void:
+	seam.hide()
+	swing = -17.0
 	for ring in rings:
 		ring.show()
-	arena.play("wonder", position, 0.5, 5)
-	arena.play("beam", position, 0.4, 10)
+	arena.play("wonder", mouth(), 0.5, 5)
+	arena.play("splinter", mouth(), 0.7, 3)
+	hum = arena.play_on("beam", mouth(), 0.4, 10)
 	arena.player.shake = maxf(arena.player.shake, 0.6)
+	arena.by_itself(func() -> void:
+		for color: String in ["b06bff", "ff8a2a"]:
+			var b = arena.burst(mouth(), Color(color), 40, 0.09)
+			b.direction = Vector3.UP
+			b.spread = 24
+			b.slowest = 3
+			b.fastest = 13
+			b.shine = 2.4
+			b.life = 0.7)
 	if arena.shell and not theirs:
-		arena.shell.shock(position, 4.5)
-		arena.shell.open_roof(position, 1.5)
+		arena.shell.shock(position + Vector3.UP * 1.7, 4.5)
+		arena.shell.open_roof(position + Vector3.UP * 1.7, 1.5)
 
 # How far it reaches by now: first those next to it, then everybody.
 func reach() -> float:
-	return lerpf(3.0, PULL, smoothstep(0, HOLDS * 0.55, t - OPENS))
+	return lerpf(3.0, PULL, smoothstep(0, HOLDS * 0.5, t - OPENS))
 
 func drag(delta: float) -> void:
 	next_bite -= delta
 	var bites := next_bite <= 0
 	if bites:
 		next_bite = 0.4
-	for e in arena.near(position + Vector3.DOWN * 1.2, reach()):
+	var hole := over_it()
+	for e in arena.near(position + Vector3.UP * 0.4, reach()):
 		if e == arena.player.leech:
 			continue
 		if e.boss or e.slams: # too much of it for the hole, but it loses some
@@ -152,38 +323,49 @@ func drag(delta: float) -> void:
 					e.stagger((position - e.position) * Vector3(1, 0, 1), 5)
 			continue
 		var from: Vector3 = e.parts[0].position if e.parts else e.position + Vector3.UP
-		if from.distance_to(position) < EATS or e.kind in ["leech", "crow"]:
-			if from.distance_to(position) < EATS * 1.6:
+		if from.distance_to(hole) < EATS or e.kind in ["leech", "crow"]:
+			if from.distance_to(hole) < EATS * 1.6:
 				swallow(e)
 			elif e.kind in ["leech", "crow"]:
-				e.position = e.position.move_toward(position, delta * 11)
+				e.position = e.position.move_toward(hole, delta * 11)
 			continue
-		if not e.parts:
-			e.grab(position)
+		var id: int = e.get_instance_id()
+		if not e.parts or id not in since:
+			since[id] = t
+			e.grab(from)
 			arena.play("scream", from, e.throat * 1.2, -2)
+		# Off its feet, along the floor, faster and faster, and over the edge.
+		var way := hole - from
+		var flat := Vector2(way.x, way.z).length()
+		var pace := lerpf(0.5, 2.6, smoothstep(0, 1.1, t - since[id]))
+		if flat > 2.0:
+			way.y = position.y + (0.45 if not arena.ray(from, from + (way * Vector3(1, 0, 1)).normalized() * 1.6, Arena.WORLD) else 1.9) - from.y # or over what's in its way
+		if flat < 3.0: # the crowd in front of the hole doesn't push each other away
+			e.parts[0].collision_mask = Arena.SOLID | Arena.ROOF
 		e.held = 0.7
-		e.held_at = position
-		e.orbit = e.orbit.limit_length(clampf(from.distance_to(position) * 0.4, 0.1, 2.0))
+		e.held_at = from + way.limit_length(pace)
+		e.orbit = e.orbit.limit_length(0.15)
 	for b in arena.get_tree().get_nodes_in_group("bodies"):
-		if b.rising > 0 or b.is_queued_for_deletion():
+		if b.rising > 0 or b.is_queued_for_deletion() or not b.parts:
 			continue
 		for part: RigidBody3D in b.parts:
-			var off: Vector3 = position - part.position
+			var off: Vector3 = hole - part.position
 			if off.length() < reach():
 				part.freeze = false
 				part.sleeping = false
-				part.linear_velocity = part.linear_velocity.lerp(off.normalized() * 11 + off.cross(Vector3.UP).normalized() * 5, 0.09)
-		if b.parts and b.parts[0].position.distance_to(position) < EATS:
+				part.linear_velocity = part.linear_velocity.lerp(off.normalized() * 11, 0.09)
+		if b.parts[0].position.distance_to(hole) < EATS:
 			gulp(b.parts[0].position)
+			sink(b)
 			b.queue_free()
 	for g: RigidBody3D in arena.get_tree().get_nodes_in_group("gibs"):
-		var off: Vector3 = position - g.position
+		var off: Vector3 = hole - g.position
 		if off.length() < EATS * 0.7:
 			g.remove_from_group("gibs")
 			g.queue_free()
 		elif off.length() < reach():
 			g.sleeping = false
-			g.linear_velocity = g.linear_velocity.lerp(off.normalized() * 13 + off.cross(Vector3.UP).normalized() * 7, 0.12)
+			g.linear_velocity = g.linear_velocity.lerp(off.normalized() * 13 + off.cross(Vector3.UP).normalized() * 4, 0.12)
 	next_crate -= delta
 	if next_crate <= 0:
 		next_crate = 0.35
@@ -197,20 +379,50 @@ func drag(delta: float) -> void:
 func swallow(e: Node3D) -> void:
 	eaten += 1
 	gulp(e.position + Vector3.UP)
+	sink(e)
 	e.sliced = true # nothing of it is left to burst
 	arena.slay(e) # also one that's still coming out of its host, or it would count as alive for ever
 	if is_instance_valid(e):
 		e.queue_free()
 
+# What you see of it going down: a copy, because it's dead already.
+func sink(e: Node3D) -> void:
+	var middle := over_it()
+	var husk := Node3D.new()
+	add_child(husk)
+	husk.global_position = e.parts[0].position if e.parts else e.position + Vector3.UP
+	for piece: Variant in e.pieces:
+		if piece is not Dictionary or piece.has("gone") or not is_instance_valid(piece.mesh) or piece.mesh is not MeshInstance3D or not piece.mesh.is_inside_tree() or not piece.mesh.is_visible_in_tree():
+			continue
+		var m := MeshInstance3D.new()
+		m.mesh = piece.mesh.mesh
+		m.material_override = piece.mesh.material_override
+		husk.add_child(m)
+		m.global_transform = piece.mesh.global_transform
+	var axis := (middle - husk.global_position).cross(Vector3.UP)
+	going.append([husk, husk.global_position, 0.0, axis.normalized() if axis.length() > 0.05 else Vector3.RIGHT])
+
+func carry(delta: float) -> void:
+	for g: Array in going:
+		g[2] += delta
+		var u: float = clampf(g[2] / FALLS, 0, 1)
+		var top := over_it() + Vector3.UP * 0.25
+		var end := position + Vector3.DOWN * 1.1
+		g[0].global_position = g[1].lerp(top, u * 2).lerp(top.lerp(end, u), u)
+		g[0].global_basis = Basis(g[3], -PI * 0.85 * smoothstep(0, 0.8, u)).scaled(Vector3.ONE * lerpf(1.0, 0.42, smoothstep(0.1, 0.8, u))) # head first, and small enough for the hole
+		if u >= 1:
+			g[0].queue_free()
+	going = going.filter(func(g: Array) -> bool: return g[2] < FALLS)
+
 func gulp(at: Vector3) -> void:
-	arena.spray(at, (position - at).normalized(), 1.6)
+	arena.spray(at, (mouth() - at).normalized(), 1.6)
 	arena.play("chunk", position, randf_range(0.6, 0.8), 6)
 	arena.play("crack", position, 0.6, 3)
 
 # It pulls at you, too: you can get away, but not standing still.
 func tug(delta: float) -> void:
 	var me = arena.player
-	var off: Vector3 = position - me.position - Vector3.UP
+	var off: Vector3 = position - me.position
 	var far := off.length()
 	if far > YOU or me.suit or me.down:
 		return
@@ -218,25 +430,39 @@ func tug(delta: float) -> void:
 	me.velocity += (off * Vector3(1, 0, 1)).normalized() * much * 30 * delta
 	me.neck.speed += Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)) * much * 0.5
 	me.shake = maxf(me.shake, much * 0.6)
-	if far < 1.7 and me.safe <= 0:
+	if far < 1.5 and me.safe <= 0:
 		me.hurt(18, position)
 
-# What it couldn't keep: a push that throws everybody, and one square lump of all it ate.
+# It couldn't hold them: planks, bones and blood, and a push that throws everybody.
 func give_back() -> void:
-	arena.by_itself(arena.show_blast.bind(position, 3.2, "")) # everybody has their own
 	arena.play("nuke", position, 1.7, -6)
+	arena.play("splinter", position, 0.6, 6)
+	arena.by_itself(burst_open)
 	if not theirs:
-		arena.blast(position, BANG.reach, int(BANG.damage * arena.Enemy.toughness(arena.wave)), false)
+		arena.blast(mouth(), BANG.reach, int(BANG.damage * arena.Enemy.toughness(arena.wave)), false)
 		if eaten:
 			arena.earn(eaten * PAYS)
 			arena.hud.announce("SWALLOWED %d\n+%d" % [eaten, eaten * PAYS])
-	if eaten or theirs:
-		var size := Vector3.ONE * clampf(0.4 + eaten * 0.06, 0.4, 1.1)
-		var lump := Arena.mesh_box(size, Arena.matte(Color("6a0c0c")))
-		for k in 7:
-			lump.add_child(Arena.mesh_box(size * randf_range(0.2, 0.45), Arena.matte(Color(["8a1a14", "c9bd9a", "4a5a3a", "3a0606"][k % 4])), size * Vector3(randf_range(-0.42, 0.42), randf_range(-0.42, 0.42), randf_range(-0.42, 0.42))))
-		arena.gib_body(lump, Transform3D(Basis(), position), AABB(-size / 2, size), Vector3(randfn(0, 1), 5, randfn(0, 1)), Arena.matte(Color("6a0c0c")))
 	queue_free()
+
+func burst_open() -> void:
+	arena.show_blast(mouth(), 3.2, "")
+	var top := MeshInstance3D.new()
+	top.mesh = mesh("lid")
+	arena.gib_body(top, lid.global_transform.orthonormalized(), top.mesh.get_aabb().grow(-0.03), Vector3(randfn(0, 1.5), 9, randfn(0, 1.5)), Arena.coat)
+	for k in 8:
+		var w: Array = WIDE[k % WIDE.size()]
+		var side := -1.0 if k % 2 else 1.0
+		var size := Vector3(0.07, randf_range(0.18, 0.42), (w[1] - w[0]) * randf_range(1.0, 1.7))
+		var at := coffin.global_transform.orthonormalized() * Transform3D(Basis(), Vector3(side * w[2] / 2, 0.4, (w[0] + w[1]) / 2))
+		var paint := Arena.matte(Color(WOOD[k % 4]))
+		arena.gib_body(Arena.mesh_box(size, paint), at, AABB(-size / 2, size), at.basis.x * side * randf_range(4, 9) + Vector3.UP * randf_range(2, 6), paint)
+	for k in clampi(eaten * 2 if not theirs else 6, 0, 12): # what's left of them
+		var size := Vector3(0.075, 0.075, randf_range(0.2, 0.42))
+		var paint := Arena.matte(Color(["c9bd9a", "a89a78", "8a1a14"][k % 3]))
+		arena.gib_body(Arena.mesh_box(size, paint), Transform3D(Basis.from_euler(Vector3(randf(), randf(), randf()) * 6), mouth()), AABB(-size / 2, size), Vector3(randfn(0, 3), randf_range(4, 9), randfn(0, 3)), paint)
+	for k in 3 if eaten or theirs else 0:
+		arena.spray(mouth() + Vector3.UP * 0.3 * k, (Vector3.UP + Vector3(randfn(0, 0.3), 0, randfn(0, 0.3))).normalized(), 2.6)
 
 func swept(_way: Vector3) -> void:
 	pass
@@ -244,19 +470,46 @@ func swept(_way: Vector3) -> void:
 func _process(delta: float) -> void:
 	if t < 0:
 		return
-	var open_by := smoothstep(0, OPENS, t) * (1 + 0.25 * sin(clampf(t / OPENS, 0, 1) * PI))
 	var rest := OPENS + HOLDS - t
-	var size := (1.5 + eaten * 0.05) * open_by * (1.0 if rest > 0 else maxf(1 + rest / SHUTS * 1.02, 0.03)) * (1 + 0.04 * sin(t * 31))
-	core.scale = Vector3.ONE * size
-	core.rotation += Vector3(1.3, 2.1, 0.7) * delta
-	glow.light_energy = 5 * open_by * float(rest > 0) * (0.8 + 0.2 * sin(t * 23))
+	# The box: it slams down, jumps with every knock, and in the end it swells.
+	var u := clampf(t / GROWS, 0, 1)
+	var size := lerpf(0.36, 1.0, u) * (1 + 0.16 * sin(u * PI))
+	var swells := smoothstep(0.2, SHUTS, -rest)
+	coffin.scale = Vector3.ONE * (size + swells * 0.14)
+	var shakes := 0.012 * float(rest > 0) + 0.05 * swells + 0.02 * float(t > 0.36 and t < OPENS)
+	coffin.position = Vector3(randfn(0, 1), absf(randfn(0, 1)), randfn(0, 1)) * shakes
+	coffin.rotation = Vector3(randfn(0, 1), randfn(0, 0.5), randfn(0, 1)) * shakes * 0.5
+	# The lid: a heavy one, on its hinge.
+	var wants := -1.95 if t >= OPENS and rest > 0 else 0.0
+	swing += ((wants - angle) * (60.0 if wants else 90.0) - swing * (7.0 if wants else 3.0)) * delta
+	angle += swing * delta
+	if angle > 0: # shut
+		angle = 0
+		if rest < 0 and once("slams"):
+			arena.play("lock", mouth(), 0.5, 6)
+			arena.play("slam", mouth(), 0.8, 5)
+			arena.player.shake = maxf(arena.player.shake, 0.5)
+		swing *= -0.3 if absf(swing) > 0.6 else 0.0
+	lid.rotation.z = angle
+	seam.visible = t > 0.3 and t < OPENS or rest < 0
+	var open_by := smoothstep(OPENS, OPENS + 0.3, t) * smoothstep(-0.15, 0.1, rest)
+	glow.light_energy = (5 * open_by + 2.5 * float(seam.visible) * absf(sin(t * 27)) + 5 * swells) * (0.8 + 0.2 * sin(t * 23))
+	abyss().set_shader_parameter("hungry", 1.0)
 	for i in BITS:
 		var d: Array = dust[i]
-		d[0] -= delta * d[2] * (0.35 + 0.5 * (1 - d[0]))
-		if d[0] <= 0 and rest > 0.4:
+		d[0] -= delta * d[2] * (0.45 + 0.7 * (1 - d[0]))
+		if d[0] <= 0 and rest > 0.3:
 			d[0] = 1.0
-		var far: float = (0.55 + d[0] * 2.0) * size
-		d[1] += delta * d[2] * 6.0 / (0.35 + d[0])
-		var flat: Vector3 = Vector3(cos(d[1]), 0, sin(d[1])).rotated(Vector3.RIGHT, 0.45) * far + Vector3.UP * d[3] * d[0]
-		var big: float = (0.06 + 0.08 * d[0]) * open_by * float(d[0] > 0)
-		rings[i % 2].multimesh.set_instance_transform(i / 2, Transform3D(Basis(Vector3.UP, -d[1]).scaled_local(Vector3(big * 0.6, big * 0.6, big * (2.2 + 3 * (1 - d[0])))), flat))
+		d[1] += delta * d[2] * (1.4 if i % 2 else 5.0) / (0.3 + d[0])
+		var near_it: float = 1 - d[0]
+		var out: float
+		var high: float
+		if i % 2 == 0: # along the floor, up over the edge and in
+			out = 0.2 + pow(d[0], 1.2) * 5.0
+			high = 0.08 + d[3] * 0.25 + (RIM + 0.45) * smoothstep(0.6, 0.85, near_it) - 0.8 * smoothstep(0.88, 1.0, near_it)
+		else: # out of the air, down a funnel
+			out = 0.12 + d[0] * d[0] * 1.5
+			high = RIM - 0.2 + d[0] * (2.0 + d[3])
+		var big: float = (0.05 + 0.05 * d[0] if i % 2 == 0 else 0.035 + 0.02 * d[0]) * open_by * float(d[0] > 0)
+		var spot := Vector3(cos(d[1]) * out, high, sin(d[1]) * out * 1.15)
+		rings[i % 2].multimesh.set_instance_transform(i / 2, Transform3D(Basis(Vector3.UP, -d[1] + (0.0 if i % 2 else PI / 2)).scaled_local(Vector3(big * 0.6, big * (0.6 if i % 2 == 0 else 3.0 + 3 * near_it), big * (2.2 + 3 * near_it if i % 2 == 0 else 0.8))), spot))

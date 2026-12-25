@@ -29,7 +29,7 @@ const BEHIND := 0.1 # seconds: you see them where they were that long ago, or th
 const FLASH := 0.05
 const DRONE := 15 # bytes for each thing they have in the air: what, which one, where, and how it's turned
 const AIR := ["drone", "kamikaze", "apache", "sickle", "stone", "urn", "rope", "mark",
-	"mech_hull", "mech_lid", "mech_thigh", "mech_shin", "mech_foot", "mech_upper", "mech_gun", "mech_barrels", "mech_ram", "mech_fist", "mech_jaw_up", "mech_jaw_low", "mech_eye", "judge"] # what that can be: from their pockets (kit.gd), then from their guns (smith.gd)
+	"mech_hull", "mech_lid", "mech_thigh", "mech_shin", "mech_foot", "mech_upper", "mech_gun", "mech_barrels", "mech_ram", "mech_fist", "mech_jaw_up", "mech_jaw_low", "mech_eye", "judge", "pit"] # what that can be: from their pockets (kit.gd), then from their guns (smith.gd)
 
 var travelled := 0.0
 var arena: Node3D
@@ -308,6 +308,8 @@ static func snap_drones(p: CharacterBody3D, floor_now: int) -> PackedByteArray:
 		elif is_instance_valid(d) and (d is Kit.Pit or d is Kit.Judge): # the first is told once, when it opens
 			if d is Kit.Judge and d.is_inside_tree() and d.look.visible:
 				all.append(["judge", d.get_instance_id(), d.global_transform])
+			elif d is Kit.Pit and d.is_inside_tree() and d.t < 0:
+				all.append(["pit", d.get_instance_id(), d.look.global_transform])
 		elif is_instance_valid(d) and d.is_inside_tree() and d.look.is_visible_in_tree():
 			all.append(["drone" if d is Kit.Quad else "kamikaze" if d is Kit.Dart else "apache", d.get_instance_id(), d.look.global_transform])
 			if d is Kit.Dart and is_instance_valid(d.mark): # where it comes down

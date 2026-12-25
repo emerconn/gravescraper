@@ -80,7 +80,7 @@ func take(gun_id: String, gun_level: int, where: Transform3D, by := -1) -> void:
 	show_gun(level)
 	for s in steam:
 		s.emitting = true
-	motor = arena.play("gears", global_position, 0.68)
+	motor = arena.play_on("gears", global_position, 0.68)
 	arena.play("steam", global_position + BED, 0.78)
 
 func show_gun(which: int) -> void:

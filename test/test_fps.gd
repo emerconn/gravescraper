@@ -2181,6 +2181,8 @@ func toys() -> void:
 	for k in 9:
 		all.append(dummy(a, Vector3(12 + k * 1.6, 0, 12 + k % 3 * 2.0)))
 	var brute_one = dummy(a, Vector3(18, 0, 10), "brute")
+	while not ["beam", "gears", "firefront"].all(func(n: String) -> bool: return n in a.Sfx.all): # still being made
+		await process_frame
 	kit.have[0] = "pit"
 	await press.call("kit1")
 	while kit.how:
@@ -2191,13 +2193,22 @@ func toys() -> void:
 		await physics_frame
 		if hole.t >= 0:
 			break
-	check(hole.t >= 0 and hole.position.y > 0.6 and hole.position.distance_to(p.position) > 5, "it opens a good way off (%s)" % hole.position)
+	check(hole.t >= 0 and absf(hole.position.y) < 0.05 and hole.position.distance_to(p.position) > 5, "it lands on the floor a good way off (%s)" % hole.position)
+	await frames(75)
+	check(hole.angle < -1.5 and is_instance_valid(hole.hum) and hole.hum.is_in_group("playing"), "its lid flies open (%.1f)" % hole.angle)
 	var walked: Vector3 = p.position
-	await frames(60 * 5)
+	await frames(int(60 * 4.6))
 	var most: int = hole.eaten if is_instance_valid(hole) else -1
 	await frames(60)
 	check(all.filter(func(e): return is_instance_valid(e) and e.health > 0).size() <= 1 and most >= 6, "and swallows nearly everybody (%d of 9)" % most)
 	check(is_instance_valid(brute_one) and brute_one.health < 100000 and not is_instance_valid(hole), "a brute is too big for it, but feels it")
+	var loops: Array = get_nodes_in_group("playing").filter(func(n) -> bool: return n.stream is AudioStreamWAV and n.stream.loop_mode != AudioStreamWAV.LOOP_DISABLED and not n.is_queued_for_deletion())
+	check(loops.is_empty(), "and it's quiet when it's gone %s" % [loops.map(func(n): return n.get_groups())])
+	for sound: String in ["beam", "gears", "firefront"]:
+		var one: Node = a.play(sound, p.position)
+		if one:
+			await create_timer(one.stream.get_length() / one.pitch_scale + 0.4).timeout
+			check(not is_instance_valid(one) or not one.is_in_group("playing"), "no loop goes on for ever (%s)" % sound)
 	check(a.alive == 100 + 1 + 9 - 9 + all.filter(func(e): return is_instance_valid(e) and e.health > 0).size(), "and they all count as dead (%d)" % a.alive)
 	# Fire from the sky
 	await fresh.call()
@@ -2229,7 +2240,7 @@ func toys() -> void:
 	var other = kit.Pit.new()
 	other.arena = a
 	a.game.add_child(other)
-	other.position = Vector3(18, 1.7, 16)
+	other.position = Vector3(18, 0, 16)
 	other.open()
 	await frames(60 * 8)
 	check(get_nodes_in_group("enemies").is_empty() and a.alive == 0, "it swallows hosts with what's in them, and nobody is counted who isn't there (%d alive)" % a.alive)

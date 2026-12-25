@@ -366,7 +366,7 @@ func warm_up() -> void:
 		smoke.process_mode = PROCESS_MODE_ALWAYS
 		all.add_child(smoke)
 		smoke.emitting = true
-	for look: Material in [Vents.heat(), moonlit, Guns.Lens.look("acog", true), City.Kaboom.bent("air"), City.Kaboom.bent("daze"), City.Kaboom.bent("wash")]:
+	for look: Material in [Vents.heat(), Player.Kit.Pit.abyss(), moonlit, Guns.Lens.look("acog", true), City.Kaboom.bent("air"), City.Kaboom.bent("daze"), City.Kaboom.bent("wash")]:
 		all.add_child(mesh_box(Vector3.ONE, look, Vector3.LEFT))
 	var pane := MultiMeshInstance3D.new() # a window, and a glass roof
 	pane.multimesh = Chain.copies(1, Color(0.6, 0.8, 0.9, 0.3))
@@ -2019,7 +2019,18 @@ func play(sound: String, at = null, pitch := 1.0, louder := 0.0) -> Node:
 		out.attenuation_filter_cutoff_hz = 9500 # keep nearby threats crisp
 	out.finished.connect(out.queue_free)
 	out.play()
+	if out.stream is AudioStreamWAV and out.stream.loop_mode != AudioStreamWAV.LOOP_DISABLED: # once round, or it would never stop
+		var ends := out.create_tween()
+		ends.tween_callback(hush.bind(out)).set_delay(out.stream.get_length() / out.pitch_scale - 0.06)
+		out.set_meta("ends", ends)
 	return out
+
+# One that goes on for as long as you want: keep it, and `hush` it. The loops among the sounds end by themselves otherwise.
+func play_on(sound: String, at = null, pitch := 1.0, louder := 0.0) -> Node:
+	var it := play(sound, at, pitch, louder)
+	if it and it.has_meta("ends"):
+		it.get_meta("ends").kill()
+	return it
 
 # One that friends hear as well, from the same place.
 func play_for_all(sound: String, at: Vector3, pitch := 1.0, louder := 0.0) -> Node:

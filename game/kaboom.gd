@@ -334,7 +334,7 @@ func step(delta: float) -> void:
 	if before < SETS_OFF and since >= SETS_OFF:
 		arena.play("rumble", null, 0.7)
 		if not is_instance_valid(roar):
-			roar = arena.play("firefront", arena.player.position)
+			roar = arena.play_on("firefront", arena.player.position)
 	if is_instance_valid(roar):
 		if since >= OVER:
 			arena.hush(roar)
