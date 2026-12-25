@@ -75,7 +75,7 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 | `game/stab.gd` | Killing that parasite with a knife once you've pulled it off: the moment to tap F, the two ways it dies, and what your hands do. |
 | `game/kit.gd` | What you carry on 3 and 4 (things that then fight for you), what each costs, and what your hands do while you set one off. |
 | `game/quad.gd` | The gun drone: flying, picking who to shoot, and coming down when its battery is empty. |
-| `game/dart.gd` | The kamikaze drone: thrown like a paper plane, up, around, and down on the thickest crowd. `blaze` is its ball of fire. |
+| `game/dart.gd` | The kamikaze drone: thrown like a paper plane, up, around, and howling down on the thickest crowd. `blink` is its lights, which grow with the distance so you never lose it (the user did), and `blaze` all you see, hear and feel of its bang. |
 | `game/gunship.gd` | The Apache: up from below the roof, round it with a minigun and rockets, away between the towers. It stays 24 to 32 m from you and never over the roof (the user). |
 | `game/orb.gd` | Spitter acid. |
 | `game/press.gd` | The Pack-a-Punch machine: what it looks like and its 5 seconds of work. |

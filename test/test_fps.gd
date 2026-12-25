@@ -1908,13 +1908,18 @@ func drones() -> void:
 	var d = kit.flying[-1]
 	var top := 0.0
 	var took := 0.0
+	var out := 0.0
+	var fastest := 0.0
 	while is_instance_valid(d) and took < 20:
 		top = maxf(top, d.position.y)
+		out = maxf(out, Vector2(d.position.x - a.city.middle.x, d.position.z - a.city.middle.z).length())
+		fastest = maxf(fastest, d.velocity.length())
 		await physics_frame
 		took += 1 / 60.0
 	await frames(60)
 	var dead := crowd.filter(func(e): return not is_instance_valid(e) or e.health <= 0).size()
-	check(top > 30 and took < 8 and dead >= 5 and lone.health > 0, "a kamikaze drone climbs (%d m) and comes down on the crowd (%.1f s, %d of 7 dead)" % [top, took, dead])
+	check(top > 50 and took < 8 and dead >= 6 and lone.health > 0, "a kamikaze drone climbs (%d m) and comes down on the crowd (%.1f s, %d of 7 dead)" % [top, took, dead])
+	check(out < 46 and fastest > 100, "it stays clear of the towers (%d m out) and slams down (%d m/s)" % [out, fastest])
 	await doomed(a, p)
 	# The Apache: a flare, up from below, round the roof, and away. Once until its time is up, and once until a KABOOM.
 	for how in ["leaves", "KABOOM"]:

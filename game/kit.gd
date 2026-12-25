@@ -233,7 +233,9 @@ static func model(id: String) -> Node3D:
 static func turn(it: Node3D, id: String, delta: float) -> void:
 	match id:
 		"drone": Quad.turn_rotors(it, delta * 64)
-		"kamikaze": Dart.turn_prop(it, delta * 55)
+		"kamikaze":
+			Dart.turn_prop(it, delta * 55)
+			Dart.blink(it, delta)
 		"apache":
 			it.get_node("rotor").rotation.y += delta * 27
 			it.get_node("tail").rotation.x += delta * 44
