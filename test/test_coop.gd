@@ -675,6 +675,9 @@ func join() -> void:
 	var p = a.player
 	var machine = a.press_stand()
 	var money: int = a.cash
+	p.god = true # it takes a while, in the middle of a crowd: they used to kill you both
+	if p.down:
+		p.get_up(100)
 	a.cash = 5000
 	p.guns.assign([a.Guns.make("rifle"), a.Guns.make("pistol")])
 	p.equip(0)
@@ -705,6 +708,7 @@ func join() -> void:
 	p.equip(0)
 	a.cash = money
 	await all_at("done with the press")
+	p.god = false
 	await havoc(3)
 	await same("after a fight")
 	if who == 1: # the line breaks
