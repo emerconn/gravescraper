@@ -28,6 +28,8 @@ var nav := AStar3D.new()
 var ids := {} # Vector3i(x, level, y): its point
 var slopes := {} # cell: the points of ramps there, as [point, height]
 var boxes := []
+var lower := [] # the same, for what hangs below the floor
+var under: Node3D # all of that. It would hang into the floor you're on while this one waits overhead
 var paint: RefCounted
 var drills: Array[Node3D] = []
 var beacons: Array[Node3D] = []
@@ -213,6 +215,9 @@ func setup(from: Node3D, floor_number: int, look: Dictionary) -> void:
 			last = id
 		var foot: Vector2i = r.top + r.way * (LONG + 1)
 		nav.connect_points(last, ids[Vector3i(foot.x, r.level - 1, foot.y)])
+		var low := Vector3i(r.top.x + r.way.x, r.level - 1, r.top.y + r.way.y) # under its upper end it's too low for the big ones, so better go round
+		if r.level == 0 and low in ids:
+			nav.set_point_weight_scale(ids[low], 8)
 
 func add_point(at: Vector3i) -> void:
 	ids[at] = nav.get_available_point_id()
@@ -270,10 +275,18 @@ func holds(p: Vector3) -> bool:
 # --- What it looks like, and what you bump into ---
 
 func add(size: Vector3, at: Vector3, color: String, shine := 0.5, turn := Vector3.ZERO) -> void:
-	boxes.append([Transform3D(Basis.from_euler(turn), at), size, paint.paint(color, shine)])
+	pile(Transform3D(Basis.from_euler(turn), at), size, paint.paint(color, shine))
 
-func build(root: Node3D) -> void:
+func pile(at: Transform3D, size: Vector3, ink: Variant) -> void:
+	(lower if at.origin.y < 0.01 else boxes).append([at, size, ink])
+
+func build(top: Node3D) -> void:
+	under = Node3D.new()
+	under.visible = false
+	under.process_mode = PROCESS_MODE_DISABLED # so nobody bumps into it either
+	top.add_child(under)
 	for level: int in [-1, 1]:
+		var root := top if level > 0 else under
 		var here := {}
 		for d: Vector3i in rig.decks:
 			if d.y == level:
@@ -282,9 +295,9 @@ func build(root: Node3D) -> void:
 			var size := Vector2(r.size) * Arena.CELL
 			arena.box(root, Vector3((r.position.x + r.size.x / 2.0) * Arena.CELL, level * HIGH - THICK / 2, (r.position.y + r.size.y / 2.0) * Arena.CELL), Vector3(size.x, THICK, size.y), null, Arena.GRATE)
 		for at: Vector2i in here:
-			grating(at, level, here)
+			grating(root, at, level, here)
 	for r: Dictionary in rig.ramps:
-		ramp(root, r)
+		ramp(top if r.level > 0 else under, r)
 	for node: Vector2i in rig.nodes:
 		if Vector3i(node.x, 1, node.y) in rig.decks:
 			legs(node)
@@ -292,14 +305,23 @@ func build(root: Node3D) -> void:
 		hangers(hole)
 	if rig.holes and rig.kind != "stacks":
 		derrick(rig.holes[0])
-	Arena.batch(root, boxes)
+	Arena.batch(top, boxes)
+	Arena.batch(under, lower)
 	boxes.clear()
+	lower.clear()
+
+# This is the floor you're on now.
+func let_down() -> void:
+	under.visible = true
+	under.process_mode = PROCESS_MODE_INHERIT
+	for d in drills:
+		d.visible = true
 
 func open_side(at: Vector2i, way: Vector2i, level: int, here: Dictionary) -> bool:
 	return at + way in here or rig.ramps.any(func(r: Dictionary) -> bool:
 		return r.level == level and r.top == at and r.way == way or r.level - 1 == level and r.top + r.way * (LONG + 1) == at and r.way == -way)
 
-func grating(at: Vector2i, level: int, here: Dictionary) -> void:
+func grating(root: Node3D, at: Vector2i, level: int, here: Dictionary) -> void:
 	var c: Vector3 = arena.cell_center(at.x, at.y) + Vector3.UP * level * HIGH
 	var lengthwise := (at.x + at.y) % 2 == 0
 	for k in 8:
@@ -307,20 +329,19 @@ func grating(at: Vector2i, level: int, here: Dictionary) -> void:
 		add(Vector3(1.98, 0.05, 0.09) if lengthwise else Vector3(0.09, 0.05, 1.98), c + (Vector3(0, -0.03, by) if lengthwise else Vector3(by, -0.03, 0)), STEEL[(k + at.x) % 3])
 	for side: float in [-0.94, 0.94]:
 		add(Vector3(0.1, 0.16, 2), c + Vector3(side, -0.1, 0), "2a2e32")
-	var root: Node3D = get_parent()
 	for way in Floors.WAYS:
 		if open_side(at, way, level, here):
 			continue
 		var out := Vector3(way.x, 0, way.y)
-		var deep: bool = level < 0 or plan.get(at + way, " ") == " " # nothing to land on out there
+		var deep: bool = level < 0 or plan.get(at, " ") == " " or plan.get(at + way, " ") == " " # nothing to land on out there, or a fence in between
 		var along := Vector3(absf(out.z), 0, absf(out.x))
 		if not deep and hash([at, way]) % 100 < 34: # no railing here: a way to jump down, and for them too
 			add(along * 1.96 + out.abs() * 0.12 + Vector3.UP * 0.02, c + out * 0.94, YELLOW, 0.0)
-			var under := Vector3i(at.x + way.x, 0, at.y + way.y)
-			if under in ids:
-				nav.connect_points(ids[Vector3i(at.x, level, at.y)], ids[under], false)
+			var land := Vector3i(at.x + way.x, 0, at.y + way.y)
+			if land in ids:
+				nav.connect_points(ids[Vector3i(at.x, level, at.y)], ids[land], false)
 			continue
-		var tall := RAIL if not deep else 3.3 if level > 0 else 2.85 # not above the floor, or you couldn't step onto a ramp
+		var tall := RAIL if not deep else HIGH if level > 0 else 2.85 # not above the floor, or you couldn't step onto a ramp
 		if level < 0 and rig.ramps.any(func(r: Dictionary) -> bool: return r.level == 0 and r.top + r.way == at and r.way == way): # a ramp comes down right over it
 			tall = 1.7
 		arena.box(root, c + out * 1.0 + Vector3.UP * tall / 2, along * 2.0 + out.abs() * 0.12 + Vector3.UP * tall, null, Arena.FENCE)
@@ -357,13 +378,13 @@ func ramp(root: Node3D, r: Dictionary) -> void:
 		var basis_of := Basis(way, (Vector3.UP * long + way * HIGH).normalized(), side).orthonormalized() * Basis.IDENTITY
 		basis_of = Basis.looking_at((way * long + Vector3.DOWN * HIGH).normalized(), Vector3.UP)
 		for b: Array in [[0.0, Vector3(0.07, 0.26, length), "2a2e32"], [0.55, Vector3(0.05, 0.05, length), "4a5056"], [1.05, Vector3(0.05, 0.05, length), YELLOW]]:
-			boxes.append([Transform3D(basis_of, middle + Vector3.UP * b[0]), b[1], paint.paint(b[2], 0.4)])
+			pile(Transform3D(basis_of, middle + Vector3.UP * b[0]), b[1], paint.paint(b[2], 0.4))
 		for k in 5:
 			var at := top + way * (k + 0.5) * long / 5 + Vector3.DOWN * (k + 0.5) * HIGH / 5 + side * s * 0.96
 			add(Vector3(0.05, 1.05, 0.05), at + Vector3.UP * 0.52, "4a5056")
 		for k in LONG: # so nobody walks off its side
 			var at := top + way * (k + 0.5) * Arena.CELL + Vector3.DOWN * (k + 0.5) * HIGH / LONG + side * s * 1.0
-			var tall := 2.2 if r.level > 0 else 4.4
+			var tall := 2.2 if r.level > 0 else 4.4 if k > 0 else 3.8 # never up through a walkway
 			arena.box(root, at + Vector3.UP * (tall / 2 - 0.5), way.abs() * Arena.CELL + side.abs() * 0.1 + Vector3.UP * tall, null, Arena.FENCE)
 
 # What a platform stands on, with a lamp under it.
@@ -373,9 +394,10 @@ func legs(node: Vector2i) -> void:
 		for z: float in [-2.8, 2.8]:
 			var at := Vector2i(node.x + int(signf(x)), node.y + int(signf(z)))
 			var deep: bool = plan.get(at, " ") == " "
-			var low := -2.0 if deep else 0.0
-			add(Vector3(0.2, HIGH - low, 0.2), c + Vector3(x, (HIGH + low) / 2, z), "343a40")
-			if not deep:
+			add(Vector3(0.2, HIGH, 0.2), c + Vector3(x, HIGH / 2, z), "343a40")
+			if deep:
+				add(Vector3(0.2, 2, 0.2), c + Vector3(x, -1, z), "343a40")
+			else:
 				add(Vector3(0.5, 0.06, 0.5), c + Vector3(x, 0.03, z), "2a2e32")
 	for z: float in [-2.8, 2.8]:
 		for turn: float in [-0.46, 0.46]:
@@ -411,6 +433,7 @@ func derrick(hole: Rect2i) -> void:
 				beam(c + Vector3(b.x * s.x, high, b.y * s.y), c + Vector3(b.x * t.x, high, b.y * t.y), 0.14, "6a3c1c")
 	var drill := Node3D.new()
 	drill.position = c
+	drill.visible = false
 	add_child(drill)
 	drills.append(drill)
 	var iron := []
@@ -436,7 +459,7 @@ func derrick(hole: Rect2i) -> void:
 
 func beam(from: Vector3, to: Vector3, thick: float, color: String) -> void:
 	var way := (to - from).normalized()
-	boxes.append([Transform3D(Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.99 else Vector3.RIGHT), (from + to) / 2), Vector3(thick, thick, from.distance_to(to)), paint.paint(color, 0.3)])
+	pile(Transform3D(Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.99 else Vector3.RIGHT), (from + to) / 2), Vector3(thick, thick, from.distance_to(to)), paint.paint(color, 0.3))
 
 func _process(delta: float) -> void:
 	clock += delta

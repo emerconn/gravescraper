@@ -2663,7 +2663,7 @@ func slide(way: Vector3) -> void:
 	sliding = (way * Vector3(1, 0, 1)).normalized() * SLIDES
 	frozen = SLIDES_FOR
 	met = [self]
-	collision_mask = Arena.WORLD # over the edge, if there's nothing in the way
+	collision_mask = Arena.SOLID # over the edge, if there's nothing in the way
 	arena.play("swing", position, 0.6, 3)
 
 func glide(delta: float) -> void:

@@ -460,7 +460,7 @@ func is_low_edge(p: Vector3) -> bool:
 
 # The points something thrown along this line flies through to get off the roof: over the edge, down past it, and on.
 func way_out(from: Vector3, dir: Vector3) -> Array:
-	var ground := floor_y(wave)
+	var ground := minf(floor_y(wave), from.y - Player.EYES) # you can stand on a walkway below the floor
 	var edge := from
 	for i in 160:
 		var p := from + dir * i * 0.5
@@ -468,7 +468,7 @@ func way_out(from: Vector3, dir: Vector3) -> Array:
 			break
 		if is_roof(p):
 			edge = p
-	edge.y = maxf(edge.y, ground + PARAPET_H + 0.9)
+	edge.y = maxf(edge.y, floor_y(wave) + PARAPET_H + 0.9)
 	var goals := [edge]
 	var down := (from.y - ground + 1) / maxf(-dir.y, 0.001)
 	if down < 60:
@@ -637,7 +637,12 @@ func add_edges(root: Node3D, plan: Dictionary, look: Dictionary, inside: Shell =
 				var here := at + along * k
 				if Vector3i(here.x, 1, here.y) not in frame.rig.decks or Vector3i(here.x + way.x, 1, here.y + way.y) not in frame.rig.decks:
 					var over := cell_center(here.x, here.y) + Vector3(way.x, 0, way.y) * (1 + PARAPET_W / 2)
-					box(root, over + Vector3.UP * 4.6, Vector3(CELL, 3.6, PARAPET_W) if axis == 0 else Vector3(PARAPET_W, 3.6, CELL), null, FENCE)
+					box(root, over + Vector3.UP * 4.4, Vector3(CELL, 3.2, PARAPET_W) if axis == 0 else Vector3(PARAPET_W, 3.2, CELL), null, FENCE) # up to the next floor and no further
+	for gate: Array in gates: # over the ramps down, or you could jump into the shaft off a walkway
+		var here: Vector2i = gate[0]
+		var way: Vector2i = gate[1]
+		if Vector3i(here.x, 1, here.y) not in frame.rig.decks or Vector3i(here.x + way.x, 1, here.y + way.y) not in frame.rig.decks:
+			box(root, cell_center(here.x, here.y) + Vector3(way.x, 0, way.y) * (1 + PARAPET_W / 2) + Vector3.UP * 4.4, Vector3(CELL if way.y else PARAPET_W, 3.2, CELL if way.x else PARAPET_W), null, FENCE)
 	batch(root, rails)
 	var lamps: Array[Vector3] = []
 	for corner: Array in corners:
@@ -668,10 +673,11 @@ func add_light(root: Node3D, at: Vector3, look: Dictionary) -> void:
 # More lamps on walls and parapets further in, so big floors aren't dark in the middle.
 func add_lamps(root: Node3D, plan: Dictionary, look: Dictionary, lamps: Array[Vector3], floor_number: int) -> void:
 	var spots := []
+	var gates: Dictionary = Rig.of(tower_seed, floor_number).get("gates", {})
 	for at: Vector2i in plan:
 		if plan[at] in ".S":
 			for way in Floors.WAYS:
-				if plan[at + way] in "# ":
+				if plan[at + way] in "# " and [at, way] not in gates:
 					spots.append([at, way])
 	for s: Array in Floors.shuffled(spots, "%d/%d/lamps" % [tower_seed, floor_number]):
 		var out := Vector3(s[1].x, 0, s[1].y)
@@ -872,10 +878,11 @@ func add_shops(root: Node3D, plan: Dictionary, floor_number: int) -> Dictionary:
 	rng.seed = hash("%d/%d/shops" % [tower_seed, floor_number])
 	var stock := ["box", "ammo", "pap"] if Floors.has_press(floor_number) else ["box", "ammo"]
 	var spots := []
+	var gates: Dictionary = Rig.of(tower_seed, floor_number).get("gates", {}) # where a ramp goes down
 	for at: Vector2i in plan:
 		for way in Floors.WAYS:
 			var side := Vector2i(way.y, way.x)
-			if plan[at] == "." and plan[at + way] in "# " and not Floors.kept_clear(at, floor_number) and plan[at + way + side] in "# " and plan[at + way - side] in "# " \
+			if plan[at] == "." and [at, way] not in gates and plan[at + way] in "# " and not Floors.kept_clear(at, floor_number) and plan[at + way + side] in "# " and plan[at + way - side] in "# " \
 				and [at + side, at - side, at - way, at - way + side, at - way - side].all(func(c: Vector2i) -> bool: return plan[c] == "."):
 				spots.append([at, way])
 	for what: String in stock:
@@ -1335,6 +1342,11 @@ func _physics_process(delta: float) -> void:
 			p.queue_free()
 			player.health = mini(player.health + HEAL, player.max_health)
 			play("heal")
+	if wave and player.position.y < floor_y(wave) - FLOOR_H * 2 and not player.dragged: # nobody should ever get there, but it would never end
+		var who: Node3D = player.suit if player.suit else player
+		who.position = by_stairs(0, 1.5) + Vector3.UP * (floor_y(wave) + 0.05)
+		who.velocity = Vector3.ZERO
+		play("strain")
 	stain()
 	catch_up()
 	insta -= delta
@@ -1472,7 +1484,7 @@ func choose_way(way: Dictionary, told := false) -> void:
 	off.tween_property(old, "position:y", old.position.y + 60, 1.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	off.tween_callback(old.queue_free)
 	lower_next()
-	if player.position.y > floor_y(wave) + SLAB_H + 0.5: # you were just going up
+	if player.position.y > floor_y(wave) + SLAB_H + 0.5 and stairwell(wave).grow(1).has_point(Vector2(player.position.x, player.position.z)): # you were just going up
 		player.position = by_stairs(0, 1.5) + Vector3.UP * (floor_y(wave) + 0.05)
 		player.velocity = Vector3.ZERO
 	play("rumble")
@@ -1564,6 +1576,8 @@ func settle_in() -> void:
 	shell = level.get_node_or_null("shell")
 	rig = level.get_node_or_null("rig")
 	goal = level.get_node_or_null("goal")
+	if rig:
+		rig.let_down()
 	if goal:
 		goal.block()
 	city.shelter(shell)
@@ -1698,7 +1712,7 @@ func spawn_enemy(kind := "") -> void:
 	if not legs and not e.boss and kind not in RARE:
 		e.start_legless()
 	alive += 1
-	var edge: Variant = way_over(near_to) if not shell and legs and wave > 1 and kind in ["walker", "runner", "spitter", "host"] and randf() < 0.28 else null
+	var edge: Variant = way_over(near_to) if not shell and (not coop or prey == coop.net.me) and legs and wave > 1 and kind in ["walker", "runner", "spitter", "host"] and randf() < 0.28 else null
 	if edge:
 		e.position = edge[0] + Vector3.DOWN * Enemy.DEPTH
 		e.ground = edge[0].y
@@ -1750,6 +1764,8 @@ func hatch(host: Node3D) -> void:
 	l.position = host.position + Vector3.UP
 	game.add_child(l)
 	l.ground = host.ground if host is Enemy else floor_y(wave)
+	if rig and host is Enemy and host.rising <= 0 and rig.holds(host.position): # it may have stood on a walkway below the floor
+		l.ground = clampf(host.position.y, floor_y(wave) - Rig.HIGH, l.ground)
 	alive += 1
 	if coop:
 		coop.born(l, coop.net.me, -1)

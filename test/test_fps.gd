@@ -5758,7 +5758,74 @@ func rigs() -> void:
 	aim(p, below.pieces[0].mesh.global_position)
 	p.shoot(p.weapon())
 	check(below.health < 100000, "and shoot whoever is under it")
-	# Thrown off it, they fall past the floor
+	# Nothing to fall through, nothing to trip over
+	var space: PhysicsDirectSpaceState3D = p.get_world_3d().direct_space_state
+	var stops := func(from: Vector3, to: Vector3, mask: int) -> bool: return not space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, mask)).is_empty()
+	clear(a)
+	a.alive = 100
+	p.position = stairs_foot(a, 3) + Vector3.UP * (ground + 0.05)
+	await frames(3)
+	var open := []
+	for g: Array in r.rig.gates:
+		var out := Vector3(g[1].x, 0, g[1].y) * 2
+		var here: Vector3 = a.cell_center(g[0].x, g[0].y) + Vector3.UP * ground
+		if not stops.call(here + Vector3.UP * 4, here + out + Vector3.UP * 4, a.FENCE) and not (Vector3i(g[0].x, 1, g[0].y) in r.rig.decks and Vector3i(g[0].x + g[1].x, 1, g[0].y + g[1].y) in r.rig.decks):
+			open.append(g)
+		if stops.call(here + Vector3.UP * 1.2, here + out + Vector3.UP * 1.2, a.FENCE | a.WORLD):
+			open.append(["shut", g])
+		if stops.call(here + Vector3.UP * 6.1, here + out + Vector3.UP * 6.1, a.FENCE):
+			open.append(["too high", g])
+	check(open.is_empty(), "you can go down where a ramp starts, but not jump over it %s" % [open])
+	var curbs := []
+	for d: Vector3i in r.rig.decks:
+		for way: Vector3i in [Vector3i(1, 0, 0), Vector3i(0, 0, 1)]:
+			if d.y == 1 and d + way in r.rig.decks and stops.call(at.call(d) + Vector3.UP * 0.25, at.call(d + way) + Vector3.UP * 0.25, a.FENCE | a.SOLID):
+				curbs.append(d)
+	check(curbs.is_empty(), "nothing in the way on a walkway %s" % [curbs])
+	var shut := []
+	var drops := 0
+	for d: Vector3i in r.rig.decks:
+		for way in a.Floors.WAYS:
+			var land := Vector3i(d.x + way.x, 0, d.z + way.y)
+			if d.y == 1 and land in r.ids and r.nav.are_points_connected(r.ids[d], r.ids[land], false):
+				drops += 1
+				if stops.call(at.call(d) + Vector3.UP * 0.8, at.call(land + Vector3i.UP) + Vector3.UP * 0.8, a.FENCE | a.SOLID):
+					shut.append(d)
+	check(drops > 0 and shut.is_empty(), "where the railing is missing you can jump down (%d) %s" % [drops, shut])
+	p.position = at.call(over) + Vector3.UP * -40
+	await frames(3)
+	check(absf(p.position.y - ground) < 0.5, "nobody falls for ever")
+	# From a walkway in a shaft
+	var low: Vector3i = r.rig.decks.keys().filter(func(d): return d.y == -1)[0]
+	p.position = at.call(low)
+	p.velocity = Vector3.ZERO
+	var back := []
+	for i in 16:
+		var dir := Vector3(sin(i * TAU / 16), 0.05, cos(i * TAU / 16)).normalized()
+		var eye: Vector3 = p.position + Vector3.UP * p.EYES
+		if a.way_out(eye, dir).any(func(g: Vector3) -> bool: return Vector2(g.x - eye.x, g.z - eye.z).dot(Vector2(dir.x, dir.z)) < -0.1):
+			back.append(i)
+	check(back.is_empty(), "what you throw from down there goes where you look %s" % [back])
+	var coffin = load("res://game/mech.gd").new()
+	coffin.arena = a
+	coffin.position = at.call(low)
+	a.game.add_child(coffin)
+	coffin.mood = "open"
+	await frames(10)
+	check(is_instance_valid(coffin) and not coffin.is_queued_for_deletion(), "the iron coffin waits for you down there")
+	coffin.free()
+	var host = dummy(a, at.call(low) + Vector3.UP * 0.05)
+	host.ground = ground
+	host.kind = "host"
+	host.rising = 0.0
+	a.hatch(host)
+	var worm = get_nodes_in_group("enemies").filter(func(e): return e.kind == "leech")
+	check(worm.size() == 1 and worm[0].ground < ground - 2, "a parasite stays down there too")
+	# One that waits overhead doesn't hang into yours
+	var waits: Node3D = a.build_floor(7) if a.Floors.shell(a.tower_seed, 7) == "rig" else a.build_floor(3)
+	var its = waits.get_node("rig")
+	check(not its.under.visible and its.under.process_mode == Node.PROCESS_MODE_DISABLED and r.under.visible, "one that waits overhead doesn't hang into yours")
+	waits.free()
 	# Over the edge: they climb up from outside
 	clear(a)
 	a.alive = 0

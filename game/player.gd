@@ -1590,7 +1590,7 @@ func fling(s: Dictionary) -> void:
 			skip.append(b.get_rid())
 	var shot := trace(dir, 0, from, 100.0, skip)
 	var goals := [shot.end + shot.get("normal", Vector3.ZERO) * 0.3]
-	if arena.is_roof(goals[0]): # where two slabs of it meet, its surface can face sideways
+	if arena.is_roof(goals[0]) and goals[0].y > arena.floor_y(arena.wave) - 0.6: # where two slabs of it meet, its surface can face sideways
 		goals[0].y = maxf(goals[0].y, arena.floor_y(arena.wave) + 0.3)
 	if not shot.hits and (not shot.wall or arena.is_low_edge(shot.end + dir * 0.1)):
 		goals = arena.way_out(from, dir if not shot.wall else Vector3(dir.x, 0, dir.z).normalized())

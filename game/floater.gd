@@ -100,7 +100,8 @@ func _physics_process(delta: float) -> void:
 	var want := to.limit_length(1) * pace
 	velocity.x = move_toward(velocity.x, want.x + drift.x, 14 * delta)
 	velocity.z = move_toward(velocity.z, want.z + drift.z, 14 * delta)
-	var goal := ground + high * smoothstep(0.45, 1, air) + sin(stride * 0.9) * 0.14
+	var under: float = maxf(ground, arena.player.position.y) if arena.rig else ground # you may be up on a walkway
+	var goal := under + high * smoothstep(0.45, 1, air) + sin(stride * 0.9) * 0.14
 	velocity.y = move_toward(velocity.y, clampf((goal - position.y) * 1.6, -1.6, 2.2) + drift.y, 9 * delta)
 	drift *= exp(-1.5 * delta)
 	rolling *= exp(-1.2 * delta)

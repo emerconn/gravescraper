@@ -221,7 +221,7 @@ func can_board() -> bool:
 
 func _physics_process(delta: float) -> void:
 	since += delta
-	if mood == "open" and arena.wave and position.y < arena.floor_y(arena.wave) - 1: # you went up without it
+	if mood == "open" and arena.wave and position.y < arena.floor_y(arena.wave) - 1 and not (arena.rig and arena.rig.holds(position)): # you went up without it
 		queue_free()
 		return
 	if me.suit == self: # `drive` does the rest
