@@ -2058,7 +2058,7 @@ func drones() -> void:
 				return h.beam.get_aabb().size.z
 			var free_way: float = long.call()
 			var up: Vector3 = h.cone.global_position - lit
-			a.box(what_stands(a), lit + up * 0.3, Vector3(9, 9, 0.6), null)
+			a.box(what_stands(a), lit + up * 0.4, Vector3(6, 6, 6), null) # wherever it is
 			await frames(2)
 			var blocked: float = long.call()
 			check(blocked < free_way * 0.85 and h.spot.position.distance_to(h.cone.global_position) < up.length() * 0.8, "its searchlight ends at a wall (%.0f m, and %.0f without one)" % [blocked, free_way])

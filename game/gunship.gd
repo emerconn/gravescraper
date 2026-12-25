@@ -103,6 +103,8 @@ func _ready() -> void:
 		if angles.any(func(a: float) -> bool: return absf(angle_difference(around, a)) < 1.0):
 			around += 1.05
 	var heights := mine.map(func(d: Node) -> int: return d.level)
+	if mine: # all the same way round
+		side = mine[0].side
 	while level in heights:
 		level += 1
 	velocity = Vector3.ZERO
@@ -183,10 +185,10 @@ func fly(want: Vector3, facing: Vector3, strong: float, delta: float, nose := 0.
 	var push := ((want - position) * 0.8 - velocity * 1.35).limit_length(strong)
 	push += Vector3(sin(since * 1.1), sin(since * 1.7) * 0.7, sin(since * 0.9 + 2)) * 0.7 # the wind between the towers
 	if strong > 0:
-		for at in others():
+		for at in others(): # before anything else
 			var gap := position - at
 			if gap.length() < CLEAR:
-				push += (gap * Vector3(1, 0.5, 1)).normalized() * (CLEAR - gap.length()) * 0.45
+				push = push * smoothstep(6, CLEAR, gap.length()) + (gap * Vector3(1, 0.4, 1)).normalized() * (CLEAR - gap.length()) * 0.9
 	lean = lean.lerp(push.limit_length(7.5), 1 - exp(-delta * 2.8))
 	velocity += lean * delta
 	var to := facing - position
