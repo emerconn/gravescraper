@@ -1000,7 +1000,7 @@ func _physics_process(delta: float) -> void:
 			slam(dist)
 
 func find_way(target: Vector3) -> void:
-	route = arena.path(position, target)
+	route = arena.path(position, target, not crawling and size > 1.1)
 	sees = arena.ray(position + Vector3.UP * 1.5, target + Vector3.UP * 1.4, Arena.WORLD).is_empty()
 
 func face(way: Vector3, delta: float) -> void:

@@ -49,13 +49,13 @@ func _physics_process(delta: float) -> void:
 	time += delta
 	if time < POURS:
 		arena.by_itself(pour)
+	if time >= FALLS and not landed:
+		landed = true
+		arena.by_itself(land)
 	if not pool:
 		if time > POURS:
 			queue_free()
 		return
-	if time >= FALLS and not landed:
-		landed = true
-		arena.by_itself(land)
 	if not landed:
 		return
 	pool.scale = Vector3.ONE * smoothstep(0, 0.5, time - FALLS) * smoothstep(0, 1.6, LASTS - time)
@@ -102,9 +102,10 @@ func land() -> void:
 		var hit: Dictionary = arena.ray(position + Vector3(off.x, 1.5, off.y), position + Vector3(off.x, -0.5, off.y), Arena.WORLD)
 		if hit:
 			arena.splat(hit.position, hit.normal, randf_range(0.3, 0.9), Color("5d8a1a"))
-	if ours:
+	if ours and pool:
 		arena.blast(position + Vector3.UP, WIDE + 0.5, int(HURTS.them * arena.Enemy.toughness(arena.wave)), false)
-	if under(arena.player.position):
+	var you: Vector3 = arena.player.position # anywhere on its way down, because it goes through grating
+	if Vector2(you.x - top.x, you.z - top.z).length() < WIDE and you.y < top.y and (not pool or you.y > position.y - 1.6):
 		arena.player.hurt(HURTS.you, top)
 
 # An uneven puddle of flat blocks: bright in the middle, dark at the rim.

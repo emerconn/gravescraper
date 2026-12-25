@@ -26,6 +26,7 @@ var plan := {}
 var rig := {}
 var nav := AStar3D.new()
 var ids := {} # Vector3i(x, level, y): its point
+var low: Array[int] = [] # the points under the upper end of a ramp, where the big ones don't fit
 var slopes := {} # cell: the points of ramps there, as [point, height]
 var boxes := []
 var lower := [] # the same, for what hangs below the floor
@@ -215,9 +216,9 @@ func setup(from: Node3D, floor_number: int, look: Dictionary) -> void:
 			last = id
 		var foot: Vector2i = r.top + r.way * (LONG + 1)
 		nav.connect_points(last, ids[Vector3i(foot.x, r.level - 1, foot.y)])
-		var low := Vector3i(r.top.x + r.way.x, r.level - 1, r.top.y + r.way.y) # under its upper end it's too low for the big ones, so better go round
-		if r.level == 0 and low in ids:
-			nav.set_point_weight_scale(ids[low], 8)
+		var beneath := Vector3i(r.top.x + r.way.x, -1, r.top.y + r.way.y)
+		if r.level == 0 and beneath in ids:
+			low.append(ids[beneath])
 
 func add_point(at: Vector3i) -> void:
 	ids[at] = nav.get_available_point_id()
@@ -258,8 +259,10 @@ func point_at(p: Vector3) -> int:
 			best = s[0]
 	return best if best >= 0 else nav.get_closest_point(local)
 
-func path(from: Vector3, to: Vector3) -> Array[Vector2i]:
+func path(from: Vector3, to: Vector3, tall := false) -> Array[Vector2i]:
 	var all: Array[Vector2i] = []
+	for id in low: # never shut, because sometimes there's no other way
+		nav.set_point_weight_scale(id, 60 if tall else 1)
 	for at in nav.get_point_path(point_at(from), point_at(to), true):
 		all.append(Vector2i(floori(at.x / Arena.CELL), floori(at.z / Arena.CELL)))
 	return all
@@ -473,6 +476,8 @@ func _process(delta: float) -> void:
 		flare.light_energy = 5 * (0.8 + 0.2 * sin(clock * 11) * sin(clock * 7.3) + 0.15 * sin(clock * 3.1))
 
 func _physics_process(_delta: float) -> void:
+	if not under.visible and arena.player.position.y > global_position.y - 1: # you're up here, and the others aren't yet
+		let_down()
 	if arena.rig != self or not flare or Engine.get_physics_frames() % 4:
 		return
 	arena.by_itself(burn)

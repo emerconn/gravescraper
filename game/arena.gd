@@ -1343,9 +1343,8 @@ func _physics_process(delta: float) -> void:
 			player.health = mini(player.health + HEAL, player.max_health)
 			play("heal")
 	if player.position.y < level.position.y - FLOOR_H * 2 and not player.dragged: # nobody should ever get there, but it would never end
-		var who: Node3D = player.suit if player.suit else player
-		who.position = by_stairs(0, 1.5) + Vector3.UP * (level.position.y + 0.05)
-		who.velocity = Vector3.ZERO
+		player.position = by_stairs(0, 1.5) + Vector3.UP * (level.position.y + 0.05) # the iron coffin goes along with you
+		player.velocity = Vector3.ZERO
 		play("strain")
 	stain()
 	catch_up()
@@ -1484,7 +1483,7 @@ func choose_way(way: Dictionary, told := false) -> void:
 	off.tween_property(old, "position:y", old.position.y + 60, 1.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	off.tween_callback(old.queue_free)
 	lower_next()
-	if player.position.y > floor_y(wave) + SLAB_H + 0.5 and stairwell(wave).grow(1).has_point(Vector2(player.position.x, player.position.z)): # you were just going up
+	if player.position.y > floor_y(wave) + SLAB_H + 0.5 and (stairwell(wave).grow(1).has_point(Vector2(player.position.x, player.position.z)) or player.position.y > floor_y(wave) + FLOOR_H - 0.5): # you were just going up, or up there already, and not on a walkway
 		player.position = by_stairs(0, 1.5) + Vector3.UP * (floor_y(wave) + 0.05)
 		player.velocity = Vector3.ZERO
 	play("rumble")
@@ -1908,8 +1907,8 @@ func game_over() -> void:
 	over = true
 	play("die")
 
-func path(from: Vector3, to: Vector3) -> Array[Vector2i]:
-	return grid.get_id_path(cell_of(from), cell_of(to), true) if not rig else rig.path(from, to)
+func path(from: Vector3, to: Vector3, tall := false) -> Array[Vector2i]:
+	return grid.get_id_path(cell_of(from), cell_of(to), true) if not rig else rig.path(from, to, tall)
 
 func ray(from: Vector3, to: Vector3, mask: int, skip: Array[RID] = []) -> Dictionary:
 	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, mask, skip))

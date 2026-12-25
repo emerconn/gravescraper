@@ -5836,10 +5836,43 @@ func rigs() -> void:
 	a.hatch(host)
 	var worm = get_nodes_in_group("enemies").filter(func(e): return e.kind == "leech")
 	check(worm.size() == 1 and worm[0].ground < ground - 2, "a parasite stays down there too")
+	# The big ones go round where a ramp hangs too low over a walkway
+	var squeezed := []
+	for ramp: Dictionary in r.rig.ramps:
+		if ramp.level == 0:
+			var side := Vector2i(ramp.way.y, ramp.way.x)
+			var ends: Array = [1, -1].map(func(k: int) -> Vector3i: return Vector3i(ramp.top.x + ramp.way.x + side.x * k, -1, ramp.top.y + ramp.way.y + side.y * k))
+			if ends.all(func(d: Vector3i) -> bool: return d in r.ids):
+				var short: Array = a.path(at.call(ends[0]), at.call(ends[1]))
+				var long: Array = a.path(at.call(ends[0]), at.call(ends[1]), true)
+				if short.size() != 3 or long.size() < 5 or long[-1] != Vector2i(ends[1].x, ends[1].z):
+					squeezed.append([ramp, short.size(), long.size()])
+	check(not r.low.is_empty() and squeezed.is_empty(), "the big ones go round where a ramp hangs too low %s" % [squeezed])
+	# The bloated find you up there
+	clear(a)
+	a.alive = 100
+	p.position = at.call(over)
+	p.velocity = Vector3.ZERO
+	p.god = false
+	p.health = 100
+	var bag = dummy(a, at.call(over) + Vector3(2.5, -1, 0), "floater")
+	bag.ground = ground
+	bag.speed = 1.3
+	bag.air = 1.0
+	for i in 60 * 14:
+		await physics_frame
+		p.position = at.call(over)
+		if p.health < 100:
+			break
+	check(p.health < 100, "the bloated burst over you on a walkway too (%d health)" % p.health)
+	p.god = true
 	# One that waits overhead doesn't hang into yours
 	var waits: Node3D = a.build_floor(7) if a.Floors.shell(a.tower_seed, 7) == "rig" else a.build_floor(3)
 	var its = waits.get_node("rig")
 	check(not its.under.visible and its.under.process_mode == Node.PROCESS_MODE_DISABLED and r.under.visible, "one that waits overhead doesn't hang into yours")
+	p.position = Vector3(p.position.x, waits.position.y + 0.1, p.position.z)
+	await frames(2)
+	check(its.under.visible and its.under.process_mode == Node.PROCESS_MODE_INHERIT, "but it's there for whoever is up first")
 	waits.free()
 	# Over the edge: they climb up from outside
 	clear(a)
