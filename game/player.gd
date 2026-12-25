@@ -161,6 +161,7 @@ var deaf := false # in the menu, while the game goes on for the others
 var stab := Stab.new(self) # what sat on your face, at the end of your arm
 var kit := Kit.new(self) # what you have on 3 and 4
 var suit: Kit.Mech # the iron coffin you're in, or null
+var girth := 0.0 # how much of it is around you, which they can't get through
 var smith := Smith.new(self) # what's fitted to your guns
 
 # Something with weight on something springy: it lags, overshoots a little and settles.

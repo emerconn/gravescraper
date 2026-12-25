@@ -10,9 +10,9 @@ const Arena := preload("res://game/arena.gd")
 const Armory := preload("res://game/armory.gd")
 const Look := preload("res://game/mech_look.gd")
 const Dart := preload("res://game/dart.gd")
-const LASTS := 45.0 # seconds of fuel, which only burns while there's somebody to fight
-const HULL := 900.0
-const TOUGHER := 25.0 # and as much more on each floor
+const LASTS := 40.0 # seconds of fuel, which only burns while there's somebody to fight
+const HULL := 700.0
+const TOUGHER := 20.0 # and as much more on each floor
 const WAITS := 0.9 # seconds after the flare until it's on its way
 const COMES := 0.95 # and until it's there
 const DROPS_FROM := 75.0
@@ -20,7 +20,7 @@ const AHEAD := 4.5 # metres before you, where it would like to land
 const TALL := 2.7
 const WIDE := 0.8 # radius
 const HIP := 1.02
-const EYES := Vector3(0, 1.24, -0.08) # from its hip
+const EYES := Vector3(0, 1.1, -0.08) # from its hip
 const KNEELS := 0.42 # lower than that while it's open
 const THIGH := 0.66
 const SHIN := 0.62
@@ -28,6 +28,7 @@ const ANKLE := 0.24
 const LID := 2.0 # how far it opens
 const BOARD := {turned = 0.62, shuts = 0.98, bolts = [1.06, 1.2, 1.34, 1.48], starts = 1.62, opens = 1.88, ready = 2.3}
 const LEAVE := {opens = 0.14, steps = 0.62}
+const GIRTH := 0.68 # they stop in front of it, where you see them
 const SPEED := 3.7
 const RAM := {speed = 13.5, time = 0.4, again = 1.3, cost = 0.8, hurts = 90}
 const JETS := {up = 6.4, holds = 0.36, cost = 1.0, ahead = 7.5}
@@ -36,7 +37,7 @@ const PLANTED := 0.06 # and both of them are down
 const SHOT := 40
 const RATE := 0.07
 const SPREAD := 0.018
-const HEATS := 0.0125 # for each shot
+const HEATS := 0.015 # for each shot
 const JAMS := 2.0 # seconds, once it's too hot
 const PUNCH := {hits = 0.15, over = 0.5, reach = 3.3, hurts = 170, throws = 200}
 const SQUEEZE := 1.1 # seconds it takes to crush somebody
@@ -505,6 +506,7 @@ func board() -> void:
 	arena.play("step", null, 0.8)
 
 func wear() -> void:
+	me.girth = GIRTH
 	(me.get_child(0) as CollisionShape3D).shape.radius = WIDE
 	(me.get_child(0) as CollisionShape3D).shape.height = TALL - 0.1
 	(me.get_child(0) as CollisionShape3D).position.y = TALL / 2
@@ -534,6 +536,8 @@ func boarding(delta: float) -> void:
 		cab.speed.z += 0.8
 		arena.play("clamp", null, 0.6, 6)
 		arena.play("slam", null, 1.1, -2)
+	if once(1.13): # and in the dark you only hear yourself
+		arena.play("exhale", null, 1.05, 4)
 	for i in 4:
 		if once(BOARD.bolts[i]):
 			arena.play("lock", null, 0.7 + i * 0.05, 7)
@@ -623,6 +627,7 @@ func leaving(_delta: float) -> void:
 # You're on your own feet again.
 func get_off() -> void:
 	me.suit = null
+	me.girth = 0.0
 	show_inside(false)
 	me.camera.remove_child(cabin)
 	for h in me.grabbing:
@@ -790,6 +795,17 @@ func land() -> void:
 		arena.play("stomp", null, 0.8, 2)
 		return
 	strike(me.position, 0.9 * hard, SLAM.reach, SLAM.crush)
+	for i in 5: # so you see it from in there as well
+		var dust = arena.burst(me.position + me.basis * Vector3((i - 2) * 1.1, 0.2, -2.6 - 0.3 * (i % 2)), Color("6a6156").darkened(randf() * 0.35), 9, 0.2)
+		dust.direction = Vector3.UP * 1.2 - me.basis.z * 0.5
+		dust.spread = 32
+		dust.slowest = 2
+		dust.fastest = 6.5 * hard
+		dust.damping = 6
+		dust.gravity = -1.0
+		dust.life = 0.9
+		dust.shrinks = true
+		dust.shine = 0
 	arena.play("slam", null, 0.85, 4)
 	arena.play("ram", null, 0.7, 2)
 	if arena.coop:
@@ -1257,14 +1273,14 @@ func hit(damage: int, at: Vector3) -> void:
 	lean.speed += Vector3(-side.z, 0, side.x) * 0.8 * hard
 	if damage > 30: # a boss, or worse
 		me.velocity -= me.basis * side * 5
-	var spot: Vector3 = me.position + me.basis * side * 0.85 + Vector3.UP * randf_range(1.2, 2.3)
-	var sparks = arena.burst(spot, Color("ffc060"), 14)
+	var spot: Vector3 = me.position + me.basis * side * 0.85 + Vector3.UP * (randf_range(1.2, 2.3) if side.z > -0.5 else randf_range(1.0, 1.6))
+	var sparks = arena.burst(spot, Color("ffc060"), 16, 0.028)
 	sparks.direction = me.basis * side
 	sparks.fastest = 6
 	arena.play("impact", null, 0.55, 3)
 	arena.play("collision", null, 1.3, -5)
-	if side.z < -0.3 and randf() < 0.4: # its hands leave something on the glass
-		splash(3, Color("7a0a0a"))
+	if side.z < -0.3 and at.distance_to(me.position) < 3 and randf() < 0.6: # its hands leave something on the glass
+		smear()
 	var stage := 4 - int(ceilf(share() * 4.6 - 0.35)) # the first at three quarters or so
 	while cracked < clampi(stage, 0, 4):
 		crack()
@@ -1441,6 +1457,9 @@ func move_arms(delta: float) -> void:
 	held[1] = Transform3D(Basis.from_euler(Vector3(close * 0.5 + 0.06 * up, -0.2 * up, 0)), Vector3(0.36 * up, -0.14 + 0.04 * up, -0.26 + close * 0.9 - 0.2 * up) + ram_push.at * 0.6 + breath)
 
 func move_cabin(delta: float) -> void:
+	if worn(): # what drives it never runs quite smoothly
+		var rough: float = 0.02 + 0.03 * me.pace + 0.05 * float(burning > 0 or ramming > 0) + 0.06 * float(mood == "critical")
+		cab.speed += Vector3(randfn(0, rough), randfn(0, rough) + sin(since * 31) * 0.02, 0)
 	cab.step(Vector3.ZERO, delta)
 	cab_turn.step(Vector3.ZERO, delta)
 	var much: float = arena.hud.movement.value
@@ -1457,6 +1476,18 @@ func move_cabin(delta: float) -> void:
 		s[3] = maxf(s[3] - delta * 0.05, 0.002)
 		if s[2] <= 0:
 			spots.remove_at(i)
+
+# A hand slid down there.
+func smear() -> void:
+	var from_here := Vector3(randf_range(-0.36, 0.36), randf_range(-0.05, 0.16), -0.468)
+	var color := Color("6a0808").darkened(randf() * 0.3)
+	for i in 7:
+		if spots.size() >= STAINS:
+			spots.pop_front()
+		if i == 0: # the heel of it, and what trails after it in three lines
+			spots.append([from_here, Vector3(0.05, 0.036, 0.004), 6.0, 0.02, color])
+		else:
+			spots.append([from_here + Vector3((i % 3 - 1) * 0.018, -0.03 - (i + 2) / 3 * 0.03 + randf_range(-0.008, 0.008), 0), Vector3(0.011, randf_range(0.02, 0.045), 0.004), randf_range(3.5, 6.0), 0.01, color])
 
 # Blood, or worse, on the glass.
 func splash(many: int, color: Color) -> void:
@@ -1478,7 +1509,7 @@ func open_shutters(much: float) -> void:
 	var u := smoothstep(0, 1, much)
 	for i in 2:
 		var side: float = 1.0 - i * 2
-		shutters[i].position = Vector3(0, side * (0.166 + 0.37 * u), -0.5)
+		shutters[i].position = Vector3(0, side * (0.166 + 0.4 * u), -0.5)
 		shutters[i].visible = u < 1
 
 func build_cabin() -> void:
@@ -1495,10 +1526,10 @@ func build_cabin() -> void:
 		on.add_child(m)
 		return m
 	put.call("frame", Vector3(0, 0, -0.45))
-	put.call("dash", Vector3(0, -0.315, -0.39)).rotation.x = 0.16
+	put.call("dash", Vector3(0, -0.352, -0.39)).rotation.x = 0.16
 	for i in 2:
 		var side := i * 2 - 1.0
-		var gauge: MeshInstance3D = put.call("gauge", Vector3(side * 0.095, -0.212, -0.415))
+		var gauge: MeshInstance3D = put.call("gauge", Vector3(side * 0.095, -0.248, -0.415))
 		gauge.rotation = Vector3(-0.42, -side * 0.12, 0)
 		var needle: MeshInstance3D = put.call("needle", Vector3(0, 0, 0.008), gauge)
 		needles.append(needle)
@@ -1511,7 +1542,7 @@ func build_cabin() -> void:
 		says.pixel_size = 0.00036
 		says.position = Vector3(0, -0.03, 0.006)
 		gauge.add_child(says)
-		var lever: MeshInstance3D = put.call("lever", Vector3(-side * 0.29, -0.27, -0.37))
+		var lever: MeshInstance3D = put.call("lever", Vector3(-side * 0.3, -0.272, -0.39))
 		lever.hide()
 		levers.append(lever) # right, then left
 		var plate: MeshInstance3D = put.call("shutter", Vector3.ZERO)
@@ -1519,7 +1550,7 @@ func build_cabin() -> void:
 			plate.rotation.z = PI
 		shutters.append(plate)
 	for i in 5:
-		var bulb := Arena.mesh_box(Vector3(0.014, 0.012, 0.012), Arena.matte(Color("1c1210")), Vector3(-0.044 + i * 0.022, -0.262, -0.33))
+		var bulb := Arena.mesh_box(Vector3(0.014, 0.012, 0.012), Arena.matte(Color("1c1210")), Vector3(-0.044 + i * 0.022, -0.272, -0.33))
 		bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		cabin.add_child(bulb)
 		bulbs.append(bulb)
@@ -1528,8 +1559,8 @@ func build_cabin() -> void:
 	cabin.add_child(charm)
 	put.call("links", Vector3.ZERO, charm)
 	put.call("charm", Vector3(0, -0.11, 0), charm)
-	put.call("candle", Vector3(0, -0.252, -0.41))
-	flame = put.call("flame", Vector3(0, -0.2, -0.41))
+	put.call("candle", Vector3(0, -0.288, -0.41))
+	flame = put.call("flame", Vector3(0, -0.236, -0.41))
 	lamp.light_color = Color("ffae5a")
 	lamp.omni_range = 1.1
 	lamp.position = Vector3(0, -0.06, -0.2)
@@ -1596,7 +1627,7 @@ func show_at(base: Vector3, between: float) -> void:
 		var here: Vector3 = me.basis.inverse() * me.velocity
 		lever.rotation = Vector3(clampf(here.z * 0.05 + (0.12 * flash / 0.035 if i == 0 and flash > 0 else 0.0) - (reach * 0.35 if i else 0.0), -0.4, 0.3), 0, clampf(-here.x * 0.04, -0.2, 0.2))
 		var h: Node3D = me.grabbing[i]
-		h.transform = cabin.transform * lever.transform * Transform3D(Basis.from_euler(Vector3(0.1, side * 0.2, side * 0.12)), Vector3(0, 0.015, 0))
+		h.transform = cabin.transform * lever.transform * Transform3D(Basis.from_euler(Vector3(0.25, side * 0.3, side * 0.15)).scaled(Vector3.ONE * 0.85), Vector3(0, 0.01, 0))
 		h.position += me.limbs.short_of(side, h.transform * h.get_child(0).get_meta("wrist"))
 	me.limbs.show_arms()
 	headlamp.light_energy = 0.0 if not worn() or dark > 0 else 2.4

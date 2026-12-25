@@ -2100,7 +2100,7 @@ func iron_coffin() -> void:
 	await frames(30)
 	await process_frame
 	check(secs < 2.6 and darkest < 0.1 and m.gloom.albedo_color.r > 0.9, "the lid shuts, it's dark, and then its lamps come on (%.1f s)" % secs)
-	check(p.camera.global_position.y - p.position.y > 2.15 and m.shutters.all(func(s): return not s.visible) and p.grabbing.size() == 2 and p.limbs.arms[0][0].visible and not p.limbs.hips.visible, "you look out from %.2f m up, with your hands on the levers" % (p.camera.global_position.y - p.position.y))
+	check(p.camera.global_position.y - p.position.y > 2.05 and m.shutters.all(func(s): return not s.visible) and p.grabbing.size() == 2 and p.limbs.arms[0][0].visible and not p.limbs.hips.visible, "you look out from %.2f m up, with your hands on the levers" % (p.camera.global_position.y - p.position.y))
 	check(m.left == fuel - (m.LASTS - m.left) + m.LASTS - fuel and m.left > m.LASTS - 1.0, "getting in costs no fuel")
 	# Walking
 	p.rotation.y = 0
@@ -2136,6 +2136,18 @@ func iron_coffin() -> void:
 	await frames(8)
 	p.hurt(20, ahead.call(1.0))
 	check(m.hull == hull - 40 and p.health == p.max_health, "they hammer on the hull, not on you")
+	var fists = dummy(a, ahead.call(4.0))
+	fists.speed = 2.0
+	hull = m.hull
+	for i in 300:
+		await physics_frame
+		if m.hull < hull:
+			break
+	var off: float = (fists.position - p.position).length()
+	check(m.hull < hull and p.health == p.max_health and off > 1.6 and off < 2.6, "and somebody who really does stands before it, where you see them (%.1f m)" % off)
+	clear(a)
+	a.alive = 50
+	hull = m.hull + 40
 	var bug = a.Leech.new()
 	bug.arena = a
 	bug.position = ahead.call(2.5) + Vector3.UP * 0.1

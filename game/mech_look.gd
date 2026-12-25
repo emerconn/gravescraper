@@ -21,7 +21,7 @@ const AMBER := Color("ffb040")
 const OUTSIDE := ["hull", "lid", "thigh", "shin", "foot", "upper", "gun", "barrels", "ram", "fist", "jaw_up", "jaw_low", "eye"]
 const INSIDE := ["frame", "dash", "gauge", "needle", "charm", "links", "candle", "flame", "lever", "shutter"]
 const LETTERS := ["###.#.###", "#.#.#.#.#", "##..#.###", "#.#.#.#..", "#.#.#.#.."] # on the lid, from the top
-const SKULL := [".###.", "#####", "#.#.#", ".###.", ".#.#."]
+const SKULL := [" ##### ", "#######", "#######", "#oo#oo#", "#oo#oo#", " ##o## ", " #o#o# "] # o: a hole
 
 static var made := {}
 
@@ -145,11 +145,11 @@ static func paint_frame(c: Vector3i, d: Vector3i) -> Variant:
 	var y := (c.y - (d.y - 1) / 2.0) * FINE
 	var more: float = [0.0, 0.0, 0.034, 0.068][c.z]
 	var wide := (lerpf(0.47, 0.645, (y + 0.3) / 0.42) if y < 0.12 else lerpf(0.645, 0.48, (y - 0.12) / 0.19)) + more
-	if x < wide and y > -0.265 - more and y < 0.305 + more:
+	if x < wide and y > -0.3 - more and y < 0.305 + more:
 		return null
 	if c.z > 1:
 		return quilt(c.x, c.y)
-	var lip := x < wide + FINE * 1.5 and y > -0.265 - FINE * 1.5 and y < 0.305 + FINE * 1.5
+	var lip := x < wide + FINE * 1.5 and y > -0.3 - FINE * 1.5 and y < 0.305 + FINE * 1.5
 	return BRASS if lip and (c.x + c.y) % 5 == 0 else DARK * 1.5 if lip else worn(IRON, c, d, 0.35)
 
 static func paint_gauge(c: Vector3i, d: Vector3i) -> Variant:
@@ -172,10 +172,11 @@ static func paint_dash(c: Vector3i, d: Vector3i) -> Variant:
 	return worn(IRON * 0.8, c, d, 0.3)
 
 static func paint_skull(c: Vector3i, d: Vector3i) -> Variant:
-	var hole: bool = SKULL[d.y - 1 - c.y][c.x] != "#"
-	if hole and (c.z == d.z - 1 or c.y != d.y - 3):
+	var what: String = SKULL[d.y - 1 - c.y][c.x]
+	var back := d.z - 1 - c.z # from its face
+	if what == " " or back == 0 and what == "o" or c.y < 2 and back > 3 or back == d.z - 1 and (c.x in [0, d.x - 1] or c.y == d.y - 1):
 		return null
-	return Color("0a0706") if hole else Color("cfc8b0")
+	return Color("090605") if what == "o" and back == 1 else Color("c9c2aa") * (0.8 if c.y == 1 else 1.0)
 
 static func paint_flat(color: Color) -> Callable:
 	return func(_c: Vector3i, _d: Vector3i) -> Variant: return color
@@ -218,7 +219,7 @@ static func chunks() -> Dictionary:
 	all.frame = [[Vector3(70, 40, 4) * FINE, Vector3.ZERO, paint_frame, FINE]]
 	all.dash = [[Vector3(0.98, 0.112, 0.168), Vector3.ZERO, paint_dash, FINE]]
 	all.gauge = [[Vector3(0.126, 0.126, 0.027), Vector3.ZERO, paint_gauge, 0.009]]
-	all.charm = [[Vector3(0.075, 0.075, 0.06), Vector3(0, -0.03, 0), paint_skull, 0.015]]
+	all.charm = [[Vector3(7, 7, 6) * 0.0115, Vector3(0, -0.03, 0), paint_skull, 0.0115]]
 	all.links = []
 	for i in 6:
 		all.links.append([Vector3(0.012, 0.018, 0.006) if i % 2 else Vector3(0.006, 0.018, 0.012), Vector3(0, -0.008 - i * 0.017, 0), paint_flat(BRASS), 0.006])

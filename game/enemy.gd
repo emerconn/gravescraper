@@ -860,7 +860,7 @@ func _physics_process(delta: float) -> void:
 	var target: Vector3 = arena.player.position
 	var to := target - position
 	var flat := Vector3(to.x, 0, to.z)
-	var dist := flat.length()
+	var dist: float = flat.length() - arena.player.girth
 	if dist > 0.1:
 		face(facing() - position, delta)
 	groan -= delta
