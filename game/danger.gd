@@ -62,7 +62,10 @@ func listen(arena, delta: float, hurt: float) -> void:
 		scan = 0.1
 		target = read(arena)
 	level = move_toward(level, target, delta * (3.8 if target > level else 0.17))
-	var pulse := maxf(level, hurt)
+	# Only what your own body has been through: being hurt, and being out of breath. Never the fight around you (the user).
+	var weak := clampf(1 - float(p.health) / p.max_health / 0.6, 0, 1)
+	var spent := 1.0 if p.winded else clampf(1 - p.stamina / 0.5, 0, 1)
+	var pulse := maxf(hurt, 0.8 * maxf(weak, spent))
 	beat -= delta
 	breath -= delta
 	steel -= delta
@@ -70,7 +73,7 @@ func listen(arena, delta: float, hurt: float) -> void:
 	var firing: bool = p.cooldown > 0 and p.reloading <= 0
 	if pulse > 0.21 and beat <= 0:
 		beat = randf_range(0.94, 1.06) * lerpf(1.06, 0.42, pulse)
-		arena.play("heart", null, 0.86 + pulse * 0.32, lerpf(-21, -8, pulse) - (7 if firing else 0))
+		arena.play("heart", null, 0.86 + pulse * 0.32, lerpf(-21, -8, pulse))
 	if level > 0.38 and breath <= 0 and not firing and p.stamina >= 0.58 and p.next_breath <= -0.3:
 		breath = lerpf(2.8, 1.12, level) * randf_range(0.85, 1.21)
 		arena.play("gasp", null, 0.76 + 0.31 * level, lerpf(-14, 3, level))

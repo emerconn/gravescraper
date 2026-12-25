@@ -4030,6 +4030,20 @@ func guns() -> void:
 	p.bloom = 0.0
 	check(wild[1] > wild[0] * 2 and wild[2] < wild[1] * 0.5, "the longer you fire a minigun the wilder it gets, less so when you aim %s" % [wild])
 
+	# Your heart only pounds when you're hurt or out of breath, whatever goes on around you
+	var had := [p.health, p.stamina, p.god]
+	var pounds := func(health: float, stamina: float) -> bool:
+		p.health = int(p.max_health * health)
+		p.stamina = stamina
+		a.danger.beat = 0.0
+		a.danger.level = 1.0
+		a.heard.erase("heart")
+		a.danger.listen(a, 0.016, 0.0)
+		return a.heard.has("heart")
+	check(not pounds.call(1.0, 1.0) and pounds.call(0.3, 1.0) and pounds.call(1.0, 0.1), "your heart pounds from wounds and running, never from a fight")
+	p.health = had[0]
+	p.stamina = had[1]
+
 	# Everything says what it does, and fits beside the menu
 	var long := []
 	var say: Array[String] = []

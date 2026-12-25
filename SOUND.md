@@ -16,7 +16,7 @@ The player should be afraid before anything attacks, feel their heart race, feel
 
 Silence is the strongest sound you have. Something loud only frightens after something quiet.
 
-**Sound knows how much danger you're in**, from 0 to 1. `game/danger.gd` reads how near they are, how many, how many out of sight, your health and an empty magazine. That drives your heartbeat, your breath, the groaning of the building, and how much of the rest of the world you still hear. It rises fast and falls slowly until the last kill. Keep the script out of gameplay.
+**Sound knows how much danger you're in**, from 0 to 1. `game/danger.gd` reads how near they are, how many, how many out of sight, your health and an empty magazine. That drives your breath, the groaning of the building, and how much of the rest of the world you still hear. It rises fast and falls slowly until the last kill. Keep the script out of gameplay. **Your heart only beats louder when you're hurt or out of breath**, never because of shooting or a crowd: the user hated it.
 
 **Power.** Everything else steps back for a moment before the biggest hits, and then they land with full force: a crack, a punch in the chest, and the answer from the towers. A kill is a reward, and a kill with a big gun is a bigger one.
 
