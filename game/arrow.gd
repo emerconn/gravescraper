@@ -3,6 +3,7 @@ extends Node3D
 # Walk over one to have it back, once what it's stuck in is dead.
 
 const Arena := preload("res://game/arena.gd")
+const Stake := preload("res://game/stake.gd")
 const MOST := 40 # lying about at once
 const DEEP := 0.24 # how far it goes in
 const DROP := 7.0
@@ -72,7 +73,14 @@ func _physics_process(delta: float) -> void:
 		if hit.collider in done:
 			continue
 		done.append(hit.collider)
+		var wall := Stake.behind(arena, hit, dir) if bolt else {}
+		if wall: # through it and into the wall, which it lives through
+			hit.collider.spared = maxi(int(hit.collider.max_health * Stake.KEEPS), 1)
 		arena.player.arrow_hits(hit, gun, stats, dir)
+		hit.collider.spared = 0
+		if wall and hit.collider.health > 0 and not hit.collider.parts:
+			Stake.new(self, hit.collider, wall, dir)
+			return
 		if hit.collider.kind == "crow": # not enough of it to stop one
 			continue
 		if pierce <= 0:

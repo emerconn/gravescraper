@@ -862,20 +862,50 @@ func arrows(a, p) -> void:
 			await click()
 			await frames(10)
 			check(stuck.call().size() == 1 and absf(stuck.call()[0].global_position.z - 9) < 0.4, "it sticks in walls")
-			var hung := false
-			for tries in 5: # now and then one only loses its legs
-				var victim = dummy(a, Vector3(18, 0, 7.4))
-				victim.health = 50
+			var pinned := func(high: float):
+				var victim = dummy(a, Vector3(18, 0, 6.4))
+				victim.health = 100
 				victim.max_health = 100
 				p.weapon().ammo = 1
 				p.reloading = 0
 				p.cooldown = 0
-				aim(p, Vector3(18, 1.0, 7.4))
+				aim(p, Vector3(18, high, 6.4))
 				await click()
-				await frames(40)
-				hung = hung or victim.health <= 0 and not victim.burst and victim.parts.any(func(b): return b.freeze)
-				victim.free()
-			check(hung, "and pins the dead to them")
+				await frames(30)
+				return victim
+			var e1 = await pinned.call(1.0)
+			check(e1.stake and e1.health == 40 and e1.position.y > 0.2 and absf(e1.position.z - 8.6) < 0.15, "a bolt pins the living to a wall, with their feet off the floor (%d health, %s)" % [e1.health, e1.position])
+			var whole: float = e1.pieces[0].get("left", 1.0)
+			var hung := 0
+			while e1.stake and hung < 600:
+				hung += 1
+				await physics_frame
+			await frames(3)
+			check(hung > 200 and hung < 400 and e1.health == 40 and e1.pieces[0].left < whole and absf(e1.position.y) < 0.05 and e1.position.z < 8.4, "it breaks the bolt and gets off, with a hole in it (%.1f s, %.2f left of its chest)" % [hung / 60.0, e1.pieces[0].left])
+			e1.free()
+			e1 = await pinned.call(1.0)
+			for i in [3, 5]: # no arms to do it with
+				e1.sever(i, Vector3.UP)
+				e1.lose(i)
+			hung = 0
+			while e1.stake and hung < 600:
+				hung += 1
+				await physics_frame
+			check(hung < 350 and e1.health > 0, "without arms it tears itself off")
+			e1.free()
+			e1 = await pinned.call(1.0)
+			e1.hurt(1000)
+			await frames(60)
+			check(e1.health <= 0 and not e1.stake and e1.parts.any(func(b): return b.freeze) and e1.pieces[0].mesh.global_position.y > 0.8, "killed up there, it goes on hanging")
+			e1.free()
+			e1 = await pinned.call(1.0)
+			e1.launch(Vector3.FORWARD, 12)
+			await frames(5)
+			check(e1.health > 0 and e1.thrown and not e1.stake, "a blast tears it off")
+			e1.free()
+			e1 = await pinned.call(1.6)
+			check(e1.health <= 0 and not e1.stake, "in the head it kills as ever")
+			e1.free()
 			wall.free()
 	get_nodes_in_group("arrows").map(func(n): n.free())
 	# The bow

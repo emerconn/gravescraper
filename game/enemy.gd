@@ -99,6 +99,8 @@ var brood: Node3D # what moves about inside a host
 var charge := CHARGE_EVERY
 var slow := 0.0 # seconds left of each of these
 var pinned := 0.0
+var stake: RefCounted # stake.gd, while a bolt holds it to a wall
+var spared := 0 # health that a hit has to leave it
 var frozen := 0.0
 var reddens: Tween # for a moment, when it's hit
 var sliding := Vector3.ZERO # across the floor, as a block of ice
@@ -803,6 +805,9 @@ func _physics_process(delta: float) -> void:
 	if dying > 0:
 		last_moments(delta)
 		return
+	if stake and frozen <= 0:
+		stake.step(delta)
+		return
 	if toppling > 0:
 		topple(delta)
 		return
@@ -1232,6 +1237,8 @@ func hurt(amount: int, head := false) -> void:
 		amount = maxi(int(amount * BRUTE.tough), 1)
 	if frenzy > 0 and arena.insta <= 0 and not doomed:
 		amount = maxi(int(amount * (1 - frenzy * 0.35)), 1)
+	if spared:
+		amount = clampi(amount, 0, maxi(health - spared, 0))
 	if frozen > 0:
 		frozen = 0
 		tint()
@@ -1307,7 +1314,7 @@ func die() -> void:
 
 # Whether it stays up for a moment before it drops.
 func lingers() -> bool:
-	return torch or not kick and not parts and not crawling and not shattered and getting_up <= 0 and (dragged or randf() < 0.75)
+	return torch or not stake and not kick and not parts and not crawling and not shattered and getting_up <= 0 and (dragged or randf() < 0.75)
 
 # An explosion reached it.
 func blasted(at: Vector3, amount: int) -> void:
@@ -1822,7 +1829,7 @@ func gash(plane: Plane, way: Vector3) -> void:
 
 # Now and then a zombie that should have died loses its legs, or everything below the waist, and keeps coming.
 func clings_on(amount: int, chance := CLING, waist := false, way := Vector3.ZERO) -> bool:
-	if amount < health or health <= 0 or crawling or parts or rising > 0 or frozen > 0 or boss or arena.insta > 0 or randf() > chance:
+	if spared or amount < health or health <= 0 or crawling or parts or rising > 0 or frozen > 0 or boss or arena.insta > 0 or randf() > chance:
 		return false
 	health = maxi(max_health * 2 / 5, 1)
 	if waist:
@@ -2040,6 +2047,8 @@ func limp(joined := true) -> void:
 		for piece in pieces:
 			if piece.has("on") and piece.has("part") and pieces[piece.on].has("part"):
 				piece.link = join(piece.part, pieces[piece.on].part, piece.pivot, piece.bend)
+	if stake:
+		stake.let_go()
 
 func join(b: RigidBody3D, to: RigidBody3D, at: Vector3, bend: float) -> Joint3D:
 	var j := ConeTwistJoint3D.new()

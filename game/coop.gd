@@ -22,6 +22,7 @@ const Enemy := preload("res://game/enemy.gd")
 const Floors := preload("res://game/floors.gd")
 const Orb := preload("res://game/orb.gd")
 const Kit := preload("res://game/kit.gd")
+const Stake := preload("res://game/stake.gd")
 const MORE := 0.6 # as many zombies again for each player after the first
 const UNHEARD := 1.5
 const BYTES := 90 # of a zombie in a message
@@ -44,6 +45,7 @@ const SMALL := 8
 const FRENZY := 16
 const RAGE := 32
 const RISING := 64
+const STAKED := 128
 const KABOOM := 64 # and how it died: in the wave
 
 var arena: Node3D
@@ -388,6 +390,8 @@ func go_live(e: Enemy) -> void:
 	if e.casting >= 0:
 		e.stop_casting()
 	e.taken_over()
+	if has_body(e):
+		Stake.show_on(e, false)
 	if e.disturbed():
 		return
 	if e.flags & RISING:
@@ -428,6 +432,8 @@ func give_up(e: Enemy, to: int) -> void:
 	e.toppling = 0
 	e.reeling = 0
 	e.pinned = 0
+	if e.stake:
+		e.stake.let_go()
 	e.kept = 0
 	e.rising = 0.5 if buried else 0.0
 	if e.frozen > 0:
@@ -467,7 +473,7 @@ func looks() -> PackedByteArray:
 func pack(out: PackedByteArray, at: int, e: Enemy) -> void:
 	out.encode_u32(at, e.tag)
 	out.encode_u16(at + 4, e.turns)
-	out.encode_u16(at + 6, LIMP * int(not e.parts.is_empty()) | FROZEN * int(e.frozen > 0) | CRAWLS * int(e.crawling) | FRENZY * int(e.frenzy > 0) | RAGE * int(e.rage > 0) | RISING * int(e.rising > 0))
+	out.encode_u16(at + 6, LIMP * int(not e.parts.is_empty()) | FROZEN * int(e.frozen > 0) | CRAWLS * int(e.crawling) | FRENZY * int(e.frenzy > 0) | RAGE * int(e.rage > 0) | RISING * int(e.rising > 0) | STAKED * int(e.stake != null))
 	Mate.put_place(out, at + 8, e.position - Vector3.UP * Arena.floor_y(arena.wave))
 	out.encode_s16(at + 14, roundi(wrapf(e.rotation.y, -PI, PI) / PI * 32767))
 	var more := e.shows()
@@ -543,6 +549,8 @@ func wear(e: Enemy, flags: int) -> void:
 		e.set_hull()
 	if new & FRENZY:
 		e.excite(1.0 if flags & FRENZY else 0.0)
+	if new & STAKED and has_body(e):
+		Stake.show_on(e, flags & STAKED)
 	if new & RAGE:
 		e.rage = 0.01 if flags & RAGE else 0.0
 		e.usual_eyes()

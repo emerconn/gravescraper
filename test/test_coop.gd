@@ -313,6 +313,36 @@ func kinds() -> void:
 	for e in of_kind("boss"):
 		check(e.health == 100000 - 60 * 25 * 2, "every shot of both counts (%d of %d)" % [100000 - e.health, 60 * 25 * 2])
 	await all_at("counted")
+	# Nailed to a wall by a bolt
+	var nailed := func() -> bool: return a.coop.roll.values().any(func(e) -> bool: return e.pieces[0].mesh.has_node("stake") and e.position.y > 0.2)
+	if who == 0:
+		var e = put("walker", Vector3(14, 0, 24), 0)
+		var wall := StaticBody3D.new()
+		var shape := CollisionShape3D.new()
+		shape.shape = BoxShape3D.new()
+		shape.shape.size = Vector3(4, 4, 0.4)
+		wall.add_child(shape)
+		wall.position = Vector3(14, 2, 27)
+		a.level.add_child(wall)
+		var bolt = p.Arrow.new()
+		bolt.arena = a
+		bolt.bolt = true
+		bolt.gun = {id = "crossbow"}
+		bolt.stats = a.Guns.make("crossbow").stats
+		bolt.position = e.position + Vector3.UP
+		a.game.add_child(bolt)
+		await frames(3)
+		bolt.Stake.new(bolt, e, bolt.Stake.behind(a, {collider = e}, Vector3.BACK), Vector3.BACK)
+		await until(func() -> bool: return not is_instance_valid(e) or not e.stake, 12)
+		check(is_instance_valid(e) and e.health > 0, "it gets off the wall again")
+		wall.free()
+		await all_at("off the wall")
+		e.hurt(99999)
+	else:
+		check(await until(nailed, 8), "TWO sees it hang there on the bolt")
+		check(await until(func() -> bool: return not nailed.call(), 9), "and get off")
+		await all_at("off the wall")
+	await all_at("and dead")
 	if who == 0:
 		put("summoner", Vector3(14, 0, 24), 1)
 	check(await until(func() -> bool: return a.coop.roll.values().any(func(e) -> bool: return e.kind == "summoner" and e.casting > 1), 12), "the summoner's ritual shows")
