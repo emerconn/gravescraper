@@ -2377,6 +2377,19 @@ func guns() -> void:
 		var seen: int = out.filter(func(b): return p.camera.is_position_in_frustum(b.global_position)).size()
 		check(out.size() == (2 if id == "sawed_off" else 6) and (seen == 2 or id != "sawed_off"), "a %s throws its empties out one by one (%d, %d still in view)" % [id, out.size(), seen])
 
+	# A dodge is one long, low stride
+	stand_at(a, p, Vector3(18, 0, 12))
+	await frames(30)
+	p.stamina = 1.0
+	var started: Vector3 = p.position
+	var lowest := 9.0
+	p.dodge(Vector2.RIGHT)
+	for i in 60:
+		await physics_frame
+		lowest = minf(lowest, p.head.position.y)
+	check(p.position.distance_to(started) > 3.8 and p.position.distance_to(started) < 5, "a dodge takes you a few metres (%.1f)" % p.position.distance_to(started))
+	check(lowest < 1.52 and p.head.position.y > 1.57 and absf(p.head.rotation.z) < 0.03, "low, and back up again (%.2f, %.2f m)" % [lowest, p.head.position.y])
+
 	# Hitting with the gun
 	clear(a)
 	p.guns.assign([a.Guns.make("rifle")])

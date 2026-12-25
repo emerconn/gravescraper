@@ -13,7 +13,7 @@ const SPRINT_TIME := 4.5 # seconds until you're out of breath
 const REST_TIME := 5.0 # seconds to get it all back
 const REST_DELAY := 0.8
 const WINDED := 0.35 # once it's gone, you need this much back before you can run again
-const DODGE := {speed = 12.5, time = 0.26, cost = 0.28, safe = 0.3, again = 0.55} # nothing hits you while it's safe
+const DODGE := {speed = 13.0, time = 0.4, lands = 0.27, cost = 0.28, safe = 0.38, again = 0.65} # nothing hits you while it's safe. lands: when your foot comes down
 const BACK := 0.72 # as fast as forwards
 const ASIDE := 0.85
 const GRIP := 34.0 # how hard your boots can push, in m/s². Half of it when the roof is wet
@@ -244,12 +244,7 @@ func _physics_process(delta: float) -> void:
 		speed *= (1 - aim * 0.4) * (0.85 if climb > 0.5 else 1.0)
 	var flat := walk(basis * Vector3(move.x, 0, move.y) * speed, delta)
 	if dodging > 0:
-		dodging -= delta
-		flat = dodge_way * lerpf(SPEED, DODGE.speed, clampf(dodging / DODGE.time, 0, 1))
-		if dodging <= 0: # the feet catch up
-			body.speed.y -= 1.3
-			arms.speed.y -= 1.2
-			arena.play("step", null, 0.8, 4)
+		flat = lunge(delta)
 	velocity = Vector3(flat.x, velocity.y - GRAVITY * delta, flat.z)
 	var falling := velocity.y
 	move_and_slide()
@@ -265,7 +260,7 @@ func _physics_process(delta: float) -> void:
 	wade()
 	take_aim(delta)
 	lean_out(delta)
-	move_head(delta, flat.length() / SPEED)
+	move_head(delta, flat.length() / SPEED * (0.5 if dodging > 0 else 1.0)) # one long stride
 	move_weapon(delta)
 	move_grip(delta)
 	shown_was = shown
@@ -352,13 +347,59 @@ func dodge(move: Vector2) -> void:
 	stamina -= DODGE.cost * (0.7 if "feet" in perks else 1.0)
 	rested = 0
 	safe = maxf(safe, DODGE.safe)
-	body.speed += Vector3(move.x * 0.6, -1.9, move.y * 0.5)
-	neck.speed += Vector3(move.y * 1.1, 0, -move.x * 2.6)
-	arms.speed += Vector3(-move.x * 1.0, -1.1, -move.y * 0.5)
-	wrist.speed += Vector3(-1.6, move.x * 2.2, move.x * 3.0)
+	# You shove off with the other foot. The rest of you is still where it was, and the gun even more so.
+	body.speed += Vector3(-move.x * 0.35, -1.6, -move.y * 0.3)
+	neck.speed += Vector3(move.y * 1.0, 0, -move.x * 1.6)
+	arms.speed += Vector3(-move.x * 1.3, -0.9, -move.y * 0.7)
+	wrist.speed += Vector3(-1.4, move.x * 2.4, move.x * 2.6)
 	arena.play("swing", null, 0.75, 2)
+	arena.play("run", null, 0.8, 1)
+	scuff(-dodge_way, 12)
 	for e in arena.near(position + dodge_way * 1.2, 1.6):
 		e.stagger(dodge_way + (e.position - position).normalized() * 0.6, 6)
+
+# Low and leaning into it, with your gun held in, until your leading foot slams down and takes all of your weight.
+# You're slower with something heavy, and you slide on for a bit.
+func lunge(delta: float) -> Vector3:
+	var before := 1 - dodging / DODGE.time
+	dodging -= delta
+	var t := clampf(1 - dodging / DODGE.time, 0, 1)
+	var way := basis.inverse() * dodge_way
+	var lands: float = DODGE.lands / DODGE.time
+	if t < lands:
+		body.speed += Vector3(way.x * 9, -30, way.z * 7) * delta
+		neck.speed += Vector3(way.z * 7, 0, -way.x * 13) * delta
+		arms.speed += Vector3(way.x * -4, -4, 14) * delta
+		wrist.speed += Vector3(6, way.x * 10, way.x * 34) * delta
+	elif before < lands:
+		var hard := lerpf(1.0, 1.35, heft)
+		body.speed += Vector3(way.x * 0.5, -1.9 * hard, way.z * 0.5)
+		neck.speed += Vector3(-1.5 + way.z * 0.6, 0, way.x * 2.4)
+		arms.speed += Vector3(way.x * 1.2, -1.7, way.z * 0.7)
+		wrist.speed += Vector3(-2.6, -way.x * 2.6, -way.x * 3.6)
+		shake = maxf(shake, 0.4)
+		arena.play("step", null, 0.62, 6)
+		arena.play("casing", null, 0.45, -8) # what you carry rattles
+		scuff(dodge_way, 16)
+	elif dodging <= 0: # the other foot catches up
+		body.speed.y -= 0.8
+		arms.speed.y -= 0.7
+		arena.play("step", null, 0.9, 0)
+	return dodge_way * lerpf(DODGE.speed, SPEED * 0.8, smoothstep(0.3, 1, t)) * lerpf(1.04, 0.86, heft)
+
+# Dust and grit from under your boots.
+func scuff(way: Vector3, many: int) -> void:
+	if not is_on_floor():
+		return
+	var grit = arena.burst(position + Vector3.UP * 0.06 + way * 0.25, Color("6a645a"), many, 0.05)
+	grit.shine = 0
+	grit.direction = way + Vector3.UP * 0.5
+	grit.spread = 35
+	grit.slowest = 1.0
+	grit.fastest = 3.5
+	grit.smallest = 0.3
+	grit.life = 0.5
+	grit.shrinks = true
 
 # While you hold the key, go forwards and have breath left. Shooting, aiming and reloading take both hands, so they end it.
 func sprint(delta: float, move: Vector2) -> void:
