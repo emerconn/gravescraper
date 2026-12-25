@@ -59,6 +59,14 @@ async function run() {
 	await cmd('Runtime.enable');
 	await cmd('Page.enable'); // or the script below never runs
 	await cmd('Page.addScriptToEvaluateOnNewDocument', {source: readFileSync(join(root, 'pretend_mouse.js'), 'utf8')});
+	// Bluetooth headphones on a call: the sound card runs at half the usual rate. `heard` is what comes out.
+	await cmd('Page.addScriptToEvaluateOnNewDocument', {source: `
+		AudioContext = class extends AudioContext { constructor(o) { super({sampleRate: 24000, ...o}); } };
+		const connect = AudioNode.prototype.connect;
+		AudioNode.prototype.connect = function (to, ...rest) {
+			if (to === this.context.destination) connect.call(this, window.heard = this.context.createAnalyser());
+			return connect.call(this, to, ...rest);
+		};`});
 	await cmd('Page.navigate', {url});
 	await cmd('Emulation.setDeviceMetricsOverride', {width: 1152, height: 648, deviceScaleFactor: 1, mobile: false});
 	await until('game loads', () => js("location.port && document.readyState === 'complete' && !document.getElementById('status')"));
@@ -127,6 +135,18 @@ async function run() {
 	await press('Enter', 'Enter', '\r');
 	await until('the console takes typed commands', () => logs.includes('hi'));
 	await press('`', 'Backquote', '`');
+	const sound = await js(`new Promise(done => {
+		const wave = new Float32Array(heard.fftSize);
+		let loudest = 0, n = 30;
+		const listen = () => {
+			heard.getFloatTimeDomainData(wave);
+			for (const v of wave) loudest = Math.max(loudest, Math.abs(v)); // stays NaN once it was
+			n-- ? setTimeout(listen, 100) : done(heard.context.state + ' ' + heard.context.sampleRate + ' ' + loudest);
+		};
+		listen();
+	})`);
+	if (!sound.startsWith('running 48000 ') || !(+sound.split(' ')[2] > 0.003)) throw Error('no sound with headphones on a call: ' + sound);
+	console.log('PASS web: you hear the game with headphones on a call');
 	// Esc pauses (the browser lets go of the mouse), and Esc again resumes; the next key takes the mouse back.
 	await js('document.exitPointerLock()');
 	await sleep(300);

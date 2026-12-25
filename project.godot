@@ -9,6 +9,7 @@ config/features=PackedStringArray("4.8", "GL Compatibility")
 [audio]
 
 general/default_playback_type.web=0
+driver/mix_rate.web=48000
 driver/output_latency.web=20
 
 [display]

@@ -166,6 +166,7 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 - **Bursts** (`burst`, `spray`) are all drawn in one go by `bits.gd`, and only fly by their own rules: they don't touch anything. Change what `burst` returns right away, because it's thrown at the end of the frame. Never give a hit its own particle node, there are dozens at once. They share 512 places, and the blood of a crowd pushes out what's older: anything that has to last while many die is fed bit by bit, like `blaze` in `dart.gd`.
 - **Body parts** can come off at any time: in the air, half out of a grave, or on a boss. Anything that touches `pieces`, `parts` or `limbs` has to cope with missing ones. A zombie must die, fall or crawl when it loses what it stands on or lives by.
 - **Quitting while other threads work** hangs the engine. The tests wait for the sounds first. To check that scripts parse, use `--check-only --script game/arena.gd`, never `--quit-after`.
+- **Bluetooth headphones on a call run at 24,000 Hz**, and without `driver/mix_rate.web` the whole game would mix at that rate. There a low-pass filter set to 20,000 Hz squeals and then everything is silent until you reload. Keep the rate fixed; the browser converts it.
 - **Browsers don't give the mouse back on Esc**, only on a click or another key. See `_unhandled_input` in `arena.gd`.
 
 ## Hosting
