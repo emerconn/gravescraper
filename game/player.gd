@@ -1604,7 +1604,7 @@ func reap(s: Dictionary, cut: int) -> void:
 func cut_down(e, s: Dictionary, normal: Vector3, way: Vector3) -> void:
 	var plane := Plane(normal, blade_through(e))
 	if e.health <= 0:
-		if e.rising <= 0 and e.pieces.size() < 17 and e.is_in_group("bodies"):
+		if e.rising <= 0 and e.pieces.size() < e.own + 6 and e.is_in_group("bodies"):
 			arena.play("slice", null, 0.85, -5)
 			e.slice(plane, way)
 		return

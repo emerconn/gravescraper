@@ -1788,7 +1788,7 @@ func halve(off: Vector3, normal: Vector3, way: Vector3, hurts: int, fast: float)
 				death = "headless"
 				dying = DEATHS.headless * randf_range(0.5, 1.2)
 				return
-	elif burst or pieces.size() > 15 or not is_in_group("bodies"):
+	elif burst or pieces.size() > own + 4 or not is_in_group("bodies"):
 		return
 	if rising <= 0 and not shattered:
 		arena.later.push_front([get_instance_id(), "part_ways", [off, normal, way, fast]])

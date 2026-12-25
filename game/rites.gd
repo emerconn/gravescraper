@@ -18,6 +18,8 @@ var glow_of: StandardMaterial3D
 var circle: MeshInstance3D # on the floor
 var beam: MeshInstance3D
 var threads := MultiMeshInstance3D.new() # to everyone it works on
+var bends := {} # one of those: where its line has to go to get around what's in between
+var up_next := 0 # whose line is worked out next
 var skulls: Array[MeshInstance3D] = []
 var lamp := OmniLight3D.new()
 var working_on: Array = []
@@ -43,7 +45,7 @@ func _ready() -> void:
 	threads.multimesh = MultiMesh.new()
 	threads.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	threads.multimesh.mesh = Arena.box_mesh(Vector3.ONE)
-	threads.multimesh.instance_count = 90
+	threads.multimesh.instance_count = 260
 	threads.multimesh.visible_instance_count = 0
 	threads.material_override = glow_of
 	threads.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -208,6 +210,7 @@ func stop_casting() -> void:
 		revival.drop()
 	revivals.clear()
 	working_on.clear()
+	bends.clear()
 
 func die() -> void:
 	stop_casting()
@@ -217,27 +220,72 @@ func die() -> void:
 func _exit_tree() -> void:
 	stop_casting()
 
-# Crooked, trembling lines of light.
+# Crooked, trembling lines of light. They go around walls and crates (the user), so each has corners, and one of them is worked
+# out again each time: they reach for one after another.
 func draw_threads(t: float) -> void:
 	var from := mouth() + Vector3.UP * 0.5
+	if working_on:
+		up_next = (up_next + 1) % working_on.size()
+		for k in working_on.size(): # whoever has none yet comes first
+			if is_instance_valid(working_on[k]) and working_on[k] not in bends:
+				up_next = k
+				break
+		if is_instance_valid(working_on[up_next]):
+			bends[working_on[up_next]] = corners(from, heart(working_on[up_next]))
 	var n := 0
 	for e in working_on:
-		if n + 4 > threads.multimesh.instance_count or not is_instance_valid(e):
-			break
-		var to: Vector3 = e.pieces[0].mesh.global_position if e.pieces[0].has("mesh") else e.position
+		if not is_instance_valid(e) or e not in bends:
+			continue
+		var points: Array = [from] + bends[e] + [heart(e)]
 		var last := from
-		for k in 4:
-			var u := (k + 1) / 4.0
-			var at := from.lerp(to, u) + (Vector3(sin(casting * 9 + k * 2 + n), sin(casting * 7 + k * 3) + 1.2, cos(casting * 8 + k + n)) * 0.3 * sin(u * PI) if k < 3 else Vector3.ZERO)
-			var long := maxf(last.distance_to(at), 0.01)
-			var wide := (0.018 + 0.022 * t) * (1 + sin(casting * 31 + k + n) * 0.4)
-			var way := (at - last) / long
-			var turned := Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.98 else Vector3.RIGHT)
-			threads.multimesh.set_instance_transform(n, Transform3D(turned * Basis.from_scale(Vector3(wide, wide, long)), (last + at) / 2))
-			last = at
-			n += 1
+		for c in range(1, points.size()):
+			var far: float = points[c - 1].distance_to(points[c])
+			var many := clampi(ceili(far / 1.8), 2, 6) if points.size() > 2 else 4
+			var strays := 0.3 if points.size() == 2 else 0.13 # not into the wall it goes around
+			for k in many:
+				if n >= threads.multimesh.instance_count:
+					break
+				var u := (k + 1.0) / many
+				var at: Vector3 = points[c - 1].lerp(points[c], u) + (Vector3(sin(casting * 9 + k * 2 + n), sin(casting * 7 + k * 3) + 1.2, cos(casting * 8 + k + n)) * strays * sin(u * PI) if k < many - 1 else Vector3.ZERO)
+				var long := maxf(last.distance_to(at), 0.01)
+				var wide := (0.018 + 0.022 * t) * (1 + sin(casting * 31 + k + n) * 0.4)
+				var way := (at - last) / long
+				var turned := Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.98 else Vector3.RIGHT)
+				threads.multimesh.set_instance_transform(n, Transform3D(turned * Basis.from_scale(Vector3(wide, wide, long)), (last + at) / 2))
+				last = at
+				n += 1
 	threads.global_transform = Transform3D.IDENTITY
 	threads.multimesh.visible_instance_count = n
+
+func heart(e: Node3D) -> Vector3:
+	return e.pieces[0].mesh.global_position if e.pieces[0].has("mesh") else e.position
+
+# Where a line has to turn on its way there. None if nothing is in between.
+func corners(from: Vector3, to: Vector3) -> Array:
+	if is_clear(from, to):
+		return []
+	var high := position.y + 1.5
+	var steps: Array = arena.path(position, to).map(func(c: Vector2i) -> Vector3: return arena.cell_center(c.x, c.y) + Vector3.UP * high)
+	var all := []
+	var at := from
+	var i := 0
+	while i < steps.size() and all.size() < 8 and not is_clear(at, to):
+		var best := i
+		for k in range(steps.size() - 1, i, -1): # as far as it can go straight
+			if is_clear(at, steps[k]):
+				best = k
+				break
+		at = steps[best]
+		all.append(at)
+		i = best + 1
+	if not is_clear(at, to): # nobody could walk there: over the walls
+		return [Vector3(from.x, high + arena.WALL_H, from.z), Vector3(to.x, high + arena.WALL_H, to.z)]
+	return all
+
+# With some room on both sides.
+func is_clear(from: Vector3, to: Vector3) -> bool:
+	var aside := (to - from).cross(Vector3.UP).normalized() * 0.22
+	return arena.ray(from + aside, to + aside * 0.2, Arena.WORLD).is_empty() and arena.ray(from - aside, to - aside * 0.2, Arena.WORLD).is_empty()
 
 # --- How it moves ---
 

@@ -743,6 +743,22 @@ func rites(a, p) -> void:
 	s.attack = 0.2
 	await frames(200)
 	check(s.casting > 2 and w.frenzy > 0.5 and w.strength() > threat, "a summoner makes the others stronger (%.2f)" % w.frenzy)
+	# Its lines go around things
+	check(s.bends.get(w, [0]).is_empty(), "its line goes straight to whoever it can see")
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = Vector3(0.4, 4, 4)
+	wall.add_child(shape)
+	wall.position = Vector3(16, 2, 13)
+	a.level.add_child(wall)
+	for y in [5, 6, 7]:
+		a.grid.set_point_solid(Vector2i(8, y))
+	await frames(6)
+	var line: Array = [s.mouth() + Vector3.UP * 0.5] + s.bends[w] + [s.heart(w)]
+	check(line.size() > 2 and range(1, line.size()).all(func(k: int) -> bool: return a.ray(line[k - 1], line[k], a.WORLD).is_empty()) and line.all(func(v: Vector3) -> bool: return v.y < 3), "and around a wall to whoever is behind it %s" % [line])
+	wall.free()
+	a.use_map(1)
 	w.hurt(100)
 	check(100000 - w.health < 85, "and tougher (%d of 100)" % (100000 - w.health))
 	var early_on: float = w.frenzy
@@ -1034,7 +1050,7 @@ func long_goodbye(a, p) -> void:
 		shoot.call(Vector3(18, 1.3, 11))
 		strong.attack = 0.0
 		await frames(30)
-		check(strong.health < 8000 and strong.health > 0 and strong.pieces.size() == 11, "a %s is only hurt (%d)" % [kind, 9000 - strong.health])
+		check(strong.health < 8000 and strong.health > 0 and strong.pieces.size() == strong.own, "a %s is only hurt (%d)" % [kind, 9000 - strong.health])
 	# Between two walls it hits the end of the hall, or hangs across it
 	await fresh.call()
 	wall.call(Vector3(16.8, 2, 14), Vector3(0.4, 4, 20))
