@@ -88,3 +88,82 @@ static func voices(r: Dictionary) -> void:
 	r.heave = take("effort", {v = [[0, 0.53, 0.94, 53, 129, 0.47, 0.08, 0.51],
 		[0.48, 0.36, 0.88, 108, 45, 0.57, 0.87, 0.05]],
 		n = [[0.45, 0.31, 0.61, 2700, 740, 460, 0.026, 11]]})
+
+# Noise and resonances for objects that have no recording of their own.
+# A blow gets a short, hard edge and a deeper knock. A scrape rises to a crest.
+static func blow(at: float, length: float, gain: float, edge: float, weight: float) -> Dictionary:
+	return {n = [[at, length, gain, edge, edge * 0.21, edge * 0.085, 0.0004, 4.3 / length]],
+		t = [[at + 0.001, length, gain * 0.88, weight * 3.3, weight, 0.0006, 3.6 / length]]}
+
+static func sweep(at: float, length: float, gain: float, start: float, end: float, peak := 0.32) -> Dictionary:
+	return {n = [[at, length, gain, start, end, minf(start, end) * 0.47, peak * length, 1.3 / length]]}
+
+static func ring(at: float, length: float, gain: float, hz: float) -> Dictionary:
+	return {m = [[at, length, gain, hz, 4.3 / length]]}
+
+# Teeth of a ratchet, sparks, or a shower of small objects. Spread 0 keeps
+# time like a motor. Spread 1 leaves room for clumps and gaps.
+static func ticks(at: float, length: float, gain: float, hz: float, count: int, spread := 0.55) -> Dictionary:
+	var d := {n = [], m = []}
+	var gap := length / count
+	for i in count:
+		var t := at + gap * (i + randf() * spread)
+		var f := hz * randf_range(0.83, 1.17)
+		var amp := gain * randf_range(0.57, 1.0)
+		d.n.append([t, 0.022, amp, f * 3, f, f * 0.55, 0.00015, 185])
+		d.m.append([t, 0.042, amp * 0.7, f, 97])
+	return d
+
+static func mix(parts: Array) -> Dictionary:
+	var body := {}
+	for part: Dictionary in parts:
+		for key: String in part:
+			if not body.has(key):
+				body[key] = []
+			body[key].append_array(part[key])
+	return body
+
+static func guns(r: Dictionary) -> void:
+	r.gun_bow = take("swing", mix([sweep(0, 0.24, 1.2, 7600, 820, 0.08), blow(0, 0.07, 0.93, 4100, 135),
+		{t = [[0.006, 0.23, 0.54, 375, 148, 0.001, 19], [0.009, 0.19, 0.39, 650, 298, 0.001, 24]]}]))
+	r.gun_crossbow = take("rack", mix([blow(0, 0.13, 1.3, 2100, 77), ticks(0.008, 0.044, 1.0, 1930, 3),
+		sweep(0.017, 0.21, 1.05, 6100, 850, 0.09), ring(0.025, 0.24, 0.55, 524)]))
+	r.gun_pillow = take("gore", mix([blow(0, 0.083, 1.4, 880, 84), sweep(0.003, 0.103, 0.56, 2300, 480, 0.19),
+		blow(0.037, 0.034, 0.37, 1830, 228)]), 0.17)
+	r.gun_snow = take("gun_freeze", mix([sweep(0, 0.28, 1.3, 5100, 710, 0.14),
+		blow(0, 0.13, 0.74, 1300, 98), ticks(0.02, 0.17, 0.38, 3580, 11, 1.0)]))
+	r.gun_switch = take("gun_pistol", mix([blow(0, 0.054, 1.3, 2730, 96), blow(0.03, 0.026, 0.54, 6800, 310),
+		ring(0.034, 0.047, 0.38, 1330)]), 1.42)
+	r.gun_fan = take("gun_revolver", mix([ticks(0, 0.029, 0.8, 1670, 2), blow(0.006, 0.086, 1.6, 2190, 85),
+		sweep(0.037, 0.16, 0.57, 1600, 370)]), 1.1)
+	r.gun_slug = take("gun_sawed_off", mix([blow(0, 0.16, 1.65, 1620, 52), blow(0, 0.017, 1.0, 9800, 248),
+		sweep(0.04, 0.34, 0.45, 1710, 340), ring(0.013, 0.12, 0.27, 730)]), 1.35)
+	r.gun_slug.body.echo = [[0.14, 0.27], [0.35, 0.14]]
+	r.gun_choke = take("gun_sawed_off", mix([blow(0, 0.078, 1.5, 3580, 92),
+		blow(0.009, 0.14, 0.89, 940, 67), sweep(0.054, 0.2, 0.53, 2180, 630)]), 1.15)
+	r.gun_tesla = take("crack", mix([blow(0, 0.14, 1.3, 7300, 89), ticks(0.006, 0.15, 1.1, 3080, 8, 1.0),
+		{t = [[0.004, 0.34, 0.55, 491, 119, 0.005, 11], [0.008, 0.31, 0.37, 850, 178, 0.002, 13]]},
+		sweep(0.02, 0.3, 0.77, 8400, 710, 0.13)]), 0.54)
+	r.gun_gravity = take("hoist", mix([sweep(0, 0.6, 1.32, 330, 2800, 0.63), blow(0.42, 0.29, 1.3, 1430, 54),
+		{t = [[0, 0.47, 0.76, 45, 128, 0.25, 0.9], [0.07, 0.36, 0.39, 320, 133, 0.22, 1.5]]}]), 0.35)
+	r.gun_scythe = take("swing", mix([sweep(0, 0.36, 1.1, 420, 4100, 0.43), sweep(0.08, 0.28, 1.3, 6200, 320, 0.3),
+		ring(0.13, 0.56, 0.45, 835), ring(0.16, 0.27, 0.2, 1790)]))
+	r.repulse = take("boom", mix([sweep(0, 0.43, 1.61, 4600, 330, 0.07), blow(0, 0.26, 1.25, 1160, 41),
+		ring(0.021, 0.39, 0.37, 205)]), 0.61)
+	# Last Rites. The material kicks back a split second after the pressure wave.
+	for material: String in ["meat", "masonry", "airburst"]:
+		r[material] = []
+		for i in 3:
+			var tail := randf_range(0.15, 0.29)
+			var parts := [blow(0, 0.145, 1.55, 1360, 51), sweep(0.03, tail, 0.37, 1330, 310, 0.12)]
+			if material == "meat":
+				parts.append(blow(0.031, 0.079, 0.92, 5100, 187))
+				parts.append(ticks(0.05, tail, 0.24, 810, 6, 1.0))
+			elif material == "masonry":
+				parts.append(ticks(0.008, 0.07, 1.05, 2830, 4))
+				parts.append(ticks(0.09, tail, 0.28, 1710, 5, 1.0))
+			else:
+				parts.append(sweep(0.005, 0.25, 0.91, 4300, 930, 0.06))
+			var shot := take({"meat": "chest", "masonry": "spall", "airburst": "blast"}[material], mix(parts), 0.52, i)
+			shot.delay = 0.036
+			r[material].append(shot)

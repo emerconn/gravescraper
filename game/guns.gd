@@ -60,30 +60,30 @@ const ALL := {
 		pap = {name = "GRAVEDIGGER", what = "never reloads, but it can overheat", damage = 80, mag = 999, reserve = 0, heat = 0.011},
 	},
 	# Wonder weapons: mystery box only.
-	crossbow = { # flies: how fast its bolts go, in m/s. borrow: sounds of others, until it has its own
+	crossbow = { # flies: how fast its bolts go, in m/s.
 		weight = 4.5, name = "CROSSBOW", what = "bolts pin them to walls", floor = 7, price = 2000, mode = "arrow", bolt = true, flies = 62.0, damage = 330, nail = true, delay = 0.4, mag = 1, reserve = 24, reload = 2.0, glow = "ff6a3a",
-		borrow = [["clack", 0.75, 4], ["swing", 1.3, 5]], muzzle = -0.55,
+		muzzle = -0.55,
 		pap = {name = "HEARTSTOPPER", what = "three bolts at once, through two", damage = 420, pellets = 3, spread = 0.045, pierce = 1, reserve = 36},
 	},
 	bow = { # draw: seconds to draw it all the way
 		weight = 1.3, name = "GRAVE BOW", what = "hold to draw, let go to shoot", floor = 9, price = 2500, mode = "draw", flies = 54.0, damage = 300, draw = 0.85, delay = 0.15, mag = 1, reserve = 30, reload = 0.6, walk = 0.75, glow = "9dff6a",
-		borrow = [["swing", 1.7, 6], ["clack", 1.6, -2]], muzzle = -0.4,
+		muzzle = -0.4,
 		pap = {name = "LONG GOODBYE", what = "quick to draw, goes through six", damage = 650, draw = 0.45, pierce = 5, flies = 80.0, reserve = 48},
 		again = {what = "a chain that cuts, lean to tilt it", volley = 3, mag = 3, reserve = 96},
 	},
 	tesla = {
 		weight = 9.0, name = "TESLA COIL", what = "lightning that jumps to 8 zombies", wonder = true, mode = "arc", damage = 260, chain = 8, delay = 0.6, mag = 10, reserve = 60, reload = 2.4, glow = "7ab8ff",
-		sound = {rate = 32000, drive = 4.0, loud = 0.95, n = [[0, 0.02, 1.0, 14000, 8000, 1500, 0.0003, 170], [0.03, 0.02, 0.9, 13000, 6000, 1800, 0.0003, 190], [0.07, 0.02, 0.8, 13000, 6000, 1800, 0.0003, 190], [0.12, 0.03, 0.7, 12000, 5000, 1500, 0.0003, 150], [0, 0.8, 0.6, 3000, 200, 60, 0.002, 6]], t = [[0, 0.4, 0.9, 120, 50, 0.001, 9], [0, 0.35, 0.35, 118, 122, 0.001, 9]], echo = [[0.15, 0.25], [0.33, 0.14]]}, muzzle = -0.5,
+		muzzle = -0.5,
 		pap = {name = "THE LAST VOLT", what = "lightning jumps to 14 zombies", damage = 600, chain = 14, mag = 16, reserve = 96},
 	},
 	gravity = {
 		weight = 7.5, name = "GRAVITY GUN", what = "pulls them in, then hurls them", wonder = true, mode = "well", damage = 250, radius = 7.0, delay = 0.35, mag = 4, reserve = 24, reload = 2.4, glow = "b06bff",
-		sound = {rate = 22050, drive = 2.5, loud = 0.95, n = [[0, 0.6, 0.6, 200, 1800, 60, 0.3, 4]], t = [[0, 0.9, 1.0, 34, 72, 0.12, 3.5], [0.02, 0.8, 0.5, 51, 110, 0.15, 4]]}, muzzle = -0.45,
+		muzzle = -0.45,
 		pap = {name = "EVENT HORIZON", what = "pulls from much further away", damage = 800, radius = 11.0, mag = 8, reserve = 40},
 	},
 	scythe = {
 		weight = 5.0, name = "SOUL SCYTHE", what = "cuts all in front of you, and heals", wonder = true, mode = "swing", damage = 350, reach = 3.8, heal = 8, delay = 0.62, auto = true, mag = 0, reserve = 0, reload = 1.0, run = 1.1, glow = "6bffd0",
-		sound = {rate = 32000, drive = 2.6, loud = 0.95, n = [[0, 0.3, 1.1, 320, 1900, 70, 0.1, 9], [0.02, 0.3, 0.9, 1100, 6500, 500, 0.1, 11], [0.09, 0.1, 0.5, 9000, 3000, 2500, 0.01, 30]], t = [[0.05, 0.22, 0.5, 150, 70, 0.05, 12]], m = [[0.1, 0.7, 0.2, 1650, 6]]}, muzzle = -0.6,
+		muzzle = -0.6,
 		pap = {name = "THE HARVEST", what = "longer reach, twice the healing", damage = 900, reach = 5.5, heal = 15},
 	},
 	freeze = {

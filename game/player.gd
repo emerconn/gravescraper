@@ -1141,13 +1141,16 @@ func shoot(g: Dictionary) -> void:
 		caught = caught.filter(func(e) -> bool: return is_instance_valid(e) and e.held > 0)
 	var flinging := mode == "well" and (not caught.is_empty() or smith.stone != null)
 	cooldown = s.delay * (lerpf(1.0, 0.4, minf(held_for / 2.5, 1)) if s.has("ramp") else 1.0) if not smith.fanning() else s.fan
-	if s.has("borrow"):
-		for b: Array in s.borrow:
-			arena.play(b[0], null, b[1], b[2])
-	else:
-		arena.play("gun_" + g.id, null, [1.0, 0.93, 0.86][g.level] * (0.82 if s.has("hushed") else 1.0), -1.5 if s.has("blast") else s.get("hushed", 0.0)) # leaves room for the explosion
+	var report: String = "gun_" + (g.fit if g.fit in ["slug", "choke", "pillow", "switch", "snow"] else g.id)
+	if smith.fanning():
+		report = "gun_fan"
+	if flinging:
+		report = "repulse"
+	var speed: float = [1.0, 0.93, 0.86][g.level]
+	var gain := -1.5 if s.has("blast") else 0.0
+	arena.play(report, null, speed, gain)
 	if arena.coop:
-		arena.coop.net.tell("noise", ["gun_" + g.id, [1.0, 0.93, 0.86][g.level], s.get("hushed", 0.0)] if not s.has("borrow") else [s.borrow[0][0], float(s.borrow[0][1]), float(s.borrow[0][2])])
+		arena.coop.net.tell("noise", [report, speed, gain])
 	if mode == "swing":
 		combo = (combo + 1) % SLASHES.size() if slash < COMBO else 0
 		slash = 0
@@ -1345,10 +1348,10 @@ func bullets(s: Dictionary) -> void:
 				ricochet(e, s, color)
 		if shot.wall:
 			arena.burst(shot.end, Color("ffc060"), 5)
-			if i == 0:
+			if i == 0 and not s.has("blast"):
 				get_tree().create_timer(0.085, false).timeout.connect(arena.play.bind("impact", shot.end)) # any sooner and the gun hides it
 		if s.has("blast"):
-			arena.blast(shot.end, s.blast, s.damage)
+			arena.blast(shot.end, s.blast, s.damage, true, "meat" if shot.hits else "masonry" if shot.wall else "airburst")
 		if i < 4: # enough to see the spread
 			trail(shot.end, color, s.get("wide", 0.02), 0.05 if not s.has("wide") else 0.16)
 	if saved and randf() < luck:
@@ -1550,7 +1553,6 @@ func fling(s: Dictionary) -> void:
 	for i in caught.size():
 		get_tree().create_timer(i * 0.045, false).timeout.connect(caught[i].throw_to.bind(goals, s.damage, shot.wall, from))
 	caught = []
-	arena.play("boom")
 
 # Whoever is in front of you, alive ("enemies") or not ("bodies").
 func in_front(group: String, reach: float) -> Array:

@@ -9,7 +9,6 @@ extends RefCounted
 
 const Shapes := preload("res://game/shapes.gd")
 const Foley := preload("res://game/foley.gd")
-const Guns := preload("res://game/guns.gd")
 const DRIVE := {gun_pistol = 1.6, gun_sawed_off = 1.8, gun_smg = 1.5, gun_revolver = 1.8, gun_rifle = 1.6, gun_minigun = 1.5, boom = 4.0,
 	impact = 2.5, head = 2.5, dig = 2.5, chest = 3.0, rip = 2.5, crack = 2.5, thud = 2.5,
 	hit = 2.0, headshot = 2.1, gore = 1.5, slice = 3.0, chunk = 2.0, groan = 1.45, snarl = 1.8, kill = 1.6, scream = 1.5, roar = 2.1} # recorded bangs are nearly all peak; this brings up the rest
@@ -20,7 +19,7 @@ const REPORT := {
 const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in = 0.4, lock = 0.9} # how heavy the metal under each is
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
-const RANGE := {scream = 6.2, groan = 4.5, bellow = 10.0, roar = 12.0, head = 6.0, chest = 6.5, rip = 5.0, kill = 5.0, kneel = 7.0, knuckle = 7.5, shoulder = 6.0, topple = 8.0, teeter = 9.0, splinter = 9.0, wreck = 9.0,
+const RANGE := {meat = 8.0, masonry = 8.0, airburst = 10.0, scream = 6.2, groan = 4.5, bellow = 10.0, roar = 12.0, head = 6.0, chest = 6.5, rip = 5.0, kill = 5.0, kneel = 7.0, knuckle = 7.5, shoulder = 6.0, topple = 8.0, teeter = 9.0, splinter = 9.0, wreck = 9.0,
 	ignite = 6.5, burning = 9.5, embers = 5.0, wall_crash = 7.0,
 	pressure = 6.0, awaken = 11.0, crow_warn = 8.0, hiss = 6.0, steam = 4.0, flame = 7.0,
 	gurgle = 8.0, spit = 8.0, lob = 8.0, acid = 5.0,
@@ -28,6 +27,8 @@ const RANGE := {scream = 6.2, groan = 4.5, bellow = 10.0, roar = 12.0, head = 6.
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	gun_bow = 4.0, gun_crossbow = 6.5, gun_slug = 10.0, gun_choke = 10.0, gun_fan = 8.5, gun_switch = 7.5,
+	gun_pillow = 0.0, gun_snow = 2.5, repulse = 6.5, meat = 7.0, masonry = 7.5, airburst = 8.0,
 	bellow = 4.0, defiance = 3.0, heave = 2.5,
 	squelch = -1.0, rasp = 0.5, lunge = 2.5,
 	kneel = 5.0, knuckle = 3.0, shoulder = 2.0, ram = 6.0, topple = 5.5, teeter = 3.0, splinter = 4.0, wreck = 6.0,
@@ -52,12 +53,12 @@ const LEVELS := {
 	headshot = 5.0, snarl = -1.0, scream = 0.0, slice = 2.5, kill = 0.5, gore = -2.5, chunk = -3.0, plop = -10.5, rip = 2.5, head = 3.5, chest = 3.5, crack = -4.0,
 	roar = 3.5, boom = 7.0, blast = 8.5, dig = 4.0, hurt = -6.5, gun_minigun = 5.5, gun_smg = 7.5, gun_rifle = 8.5, gun_nail_gun = 6.5, gun_freeze = 0.0,
 	buy = -2.5, deny = -2.0, wind = -12.0, strain = 0.5, heart = 0.5, far = 0.5, wonder = 0.0, heal = -0.5, power = 0.5, swing = -8.0, orb = 3.0, die = -7.0, reload_minigun = -13.5,
-	gun_scythe = -1.0, gun_gravity = 4.5, gun_tesla = -0.5, shatter = 3.5, freeze = 2.5, wave = -4.0, rumble = 3.0} # dB
+	gun_scythe = 5.0, gun_gravity = 5.5, gun_tesla = 6.5, shatter = 3.5, freeze = 2.5, wave = -4.0, rumble = 3.0} # dB
 const EASE := 0.25 # the last share of every layer slides to silence; stopping short clicks
 const VOICES := 18 # sounds at once; beyond that the small ones make way
 const SMALL := ["embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
-const MOST := {knell = 2, knuckle = 3, shoulder = 2, topple = 2, splinter = 2,
+const MOST := {meat = 3, masonry = 3, airburst = 3, knell = 2, knuckle = 3, shoulder = 2, topple = 2, splinter = 2,
 	ignite = 3, burning = 2, embers = 2, wall_crash = 2,
 	pressure = 3, awaken = 3, hammer = 3, gears = 1,
 	hiss = 3, steam = 2, flame = 3,
@@ -106,9 +107,6 @@ static func recipes() -> Dictionary:
 		gasp = [], knell = many(3, knell),
 		freeze = {rate = 32000, drive = 1.3, loud = 0.7, n = [[0, 0.7, 0.5, 3000, 9000, 2200, 0.15, 5], [0.12, 0.02, 0.8, 12000, 7000, 2500, 0.0005, 200], [0.21, 0.02, 0.9, 12000, 6000, 2000, 0.0005, 180], [0.33, 0.03, 1.0, 11000, 5000, 1800, 0.0005, 140]], m = [[0.2, 0.4, 0.2, 3300, 12]]},
 	}
-	for id: String in Guns.ALL:
-		if Guns.ALL[id].has("sound"):
-			r["gun_" + id] = Guns.ALL[id].sound
 	for n: String in Shapes.ALL:
 		# Distinct recordings already give us variation. Spend the extra pass on short single takes.
 		var twice: bool = Shapes.ALL[n].size() == 1 and Shapes.ALL[n][0].length() < 2000
@@ -165,13 +163,16 @@ static func recipes() -> Dictionary:
 				elif n in ["groan", "snarl", "scream", "roar", "rasp", "lunge"]:
 					Foley.throat(n, r[n][-1], r[n].size() - 1)
 				elif n in REPORT:
-					r[n][-1].body = gunshot(REPORT[n])
+					r[n][-1].body = gunshot(n)
 				elif n == "gun_nail_gun":
 					r[n][-1].body = {drive = 2.4,
 						n = [[0.012, 0.045, 1.1, 2400, 750, 160, 0.0002, 92], [0.022, 0.09, 0.35, 9000, 2800, 1500, 0.002, 41]],
-						m = [[0.014, 0.075, 0.65, vary(1450), 59]], t = [[0.012, 0.05, 0.9, 320, 105, 0.0003, 75]]}
+						m = [[0.014, 0.075, 0.65, vary(1450), 59]], t = [[0.012, 0.068, 1.4, 355, 95, 0.0003, 59]]}
 				elif n == "gun_freeze":
-					r[n][-1].body = {under = 0.68, drive = 1.5, n = [[0, 0.19, 1.0, 850, 3100, 130, 0.025, 9], [0, 0.17, 0.6, 10000, 6300, 2600, 0.02, 9]]}
+					r[n][-1].body = {under = 1.08, drive = 2.1,
+						n = [[0, 0.19, 1.0, 850, 3100, 130, 0.025, 9], [0, 0.17, 0.6, 10000, 6300, 2600, 0.02, 9]],
+						m = [[0.009, 0.15, 0.36, vary(1920), 29], [0.04, 0.12, 0.24, vary(3100), 28]],
+						t = [[0, 0.128, 0.52, 108, 245, 0.037, 14]]}
 				elif n == "blast":
 					r[n][-1].body = detonation()
 					r[n][-1].detail = 0.5
@@ -348,23 +349,47 @@ static func recipes() -> Dictionary:
 							[vary(0.053), 0.08, 0.48, 3100, 760, 360, 0.002, 52]],
 						t = [[0, 0.19 if heavy else 0.065, 0.94, vary(217), 54, 0.001, 21 if heavy else 59]]}
 	Foley.voices(r)
+	Foley.guns(r)
 	return r
 
 static func many(count: int, make_one: Callable) -> Array:
 	return range(count).map(func(_i: int) -> Dictionary: return make_one.call())
 
 # Keep the measured crack and reflections out in front. Fill in what the mic missed at the low end.
-static func gunshot(spec: Array) -> Dictionary:
+static func gunshot(name: String) -> Dictionary:
+	var spec: Array = REPORT[name]
 	var hz := vary(spec[0])
 	var decay: float = spec[1]
 	var bolt: float = spec[2]
-	var r := {under = 0.68, drive = 2.6,
+	var r := {under = 0.94, drive = 3.3, m = [],
 		n = [[0, 0.009, 0.9, 12000, 3500, 1200, 0.00008, 320],
 			[0.001, 0.085, 1.7, hz, 380, 160, 0.0003, decay]],
 		t = [[0.001, 0.105, 1.2, 185, 72, 0.0007, decay * 0.8]]}
 	if bolt > 0:
 		r.n.append([bolt, 0.012, 0.42, 7200, 1400, 900, 0.0002, 270])
-		r.m = [[bolt, 0.03, 0.2, vary(hz), 110]]
+		r.m.append([bolt, 0.043, 0.36, vary(hz), 84])
+	# Gas escaping at the cylinder gap, two barrels just out of time,
+	# a travelling rifle crack, the rotating breech, a boxy little slide.
+	match name:
+		"gun_revolver":
+			r.n.append([0.004, 0.089, 1.53, 6150, 740, 610, 0.00015, 57])
+			r.t.append([0.009, 0.17, 1.6, 213, 54, 0.001, 27])
+		"gun_sawed_off":
+			r.n.append([vary(0.012), 0.16, 1.75, 3480, 380, 240, 0.0002, 32])
+			r.t.append([0.013, 0.2, 1.64, vary(163), 43, 0.001, 19])
+		"gun_rifle":
+			r.n.append([0.005, 0.045, 1.2, 8600, 2500, 1640, 0.0001, 113])
+			r.n.append([0.013, 0.076, 1.23, 1100, 420, 180, 0.002, 62])
+		"gun_minigun":
+			r.m.append([0.011, 0.065, 0.62, vary(657), 56])
+			r.t.append([0, 0.057, 1.73, 230, 59, 0.001, 75])
+		"gun_smg":
+			r.n.append([0.009, 0.047, 1.24, 950, 360, 120, 0.0004, 90])
+			r.m.append([bolt, 0.031, 0.73, 1180, 115])
+		"gun_pistol":
+			r.n.append([0.003, 0.076, 1.26, 3760, 510, 425, 0.00015, 69])
+			r.t.append([0.005, 0.072, 1.52, 275, 88, 0.0003, 59])
+			r.n.append([bolt, 0.027, 0.68, 5750, 1300, 610, 0.0002, 145])
 	return r
 
 # A hard sole on concrete: heel, then toe, and over at once. Anything that lingers sounds wet.
@@ -552,7 +577,7 @@ static func setup_buses() -> void:
 static func bus(sound: String) -> String:
 	if sound in ["ringing", "heart"]: # inside your ears, still clear while the roof sounds muffled
 		return "Master"
-	return "Rooftop" if sound in REPORT or sound in ["boom", "gun_tesla", "roar"] else "World"
+	return "Rooftop" if sound in REPORT or sound in ["boom", "gun_tesla", "roar", "gun_slug", "gun_fan", "gun_choke", "gun_switch", "meat", "masonry", "airburst", "repulse"] else "World"
 
 # 0 is clear, 1 is nearly passed out.
 static func muffle(amount: float) -> void:

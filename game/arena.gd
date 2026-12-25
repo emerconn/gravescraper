@@ -1737,7 +1737,7 @@ func near(at: Vector3, reach: float, group := "enemies") -> Array:
 	return get_tree().get_nodes_in_group(group).filter(func(e: Enemy) -> bool: return e.position.distance_to(at) < reach)
 
 # Only hurts zombies.
-func blast(at: Vector3, reach: float, damage: int, loud := true) -> void:
+func blast(at: Vector3, reach: float, damage: int, loud := true, sound := "") -> void:
 	var hit := near(at + Vector3.DOWN * 0.9, reach)
 	hit.sort_custom(func(a: Enemy, b: Enemy) -> bool: return a.position.distance_squared_to(at) < b.position.distance_squared_to(at))
 	for e: Enemy in hit: # the nearest at once, the rest as soon as there's time for it
@@ -1756,7 +1756,7 @@ func blast(at: Vector3, reach: float, damage: int, loud := true) -> void:
 			if b.position.distance_to(at) < reach:
 				b.apply_central_impulse(((b.position - at).normalized() * 5 + Vector3.UP * 3) * b.mass)
 	if loud:
-		explode(at, reach)
+		explode(at, reach, sound)
 	else:
 		burst(at, Color("ff9a40"), 25)
 
@@ -2163,13 +2163,15 @@ func drop_of(from: Vector3) -> Bits.Burst:
 	return b
 
 # Fireball, flash, sparks, smoke, a scorch mark and a shake.
-func explode(at: Vector3, reach: float) -> void:
+func explode(at: Vector3, reach: float, sound := "") -> void:
 	if coop and not quiet:
-		coop.net.tell("boom", [at, reach])
-	by_itself(show_blast.bind(at, reach))
+		coop.net.tell("boom", [at, reach, sound])
+	by_itself(show_blast.bind(at, reach, sound))
 
-func show_blast(at: Vector3, reach: float) -> void:
-	if reach > 3:
+func show_blast(at: Vector3, reach: float, sound: String) -> void:
+	if sound:
+		play(sound, at)
+	elif reach > 3:
 		play("boom", at)
 	else: # just after the gun that fired it, or that drowns it out
 		get_tree().create_timer(0.05, false).timeout.connect(play.bind("blast", at))
