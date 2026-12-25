@@ -84,6 +84,7 @@ func set_hull() -> void:
 func _physics_process(delta: float) -> void:
 	since += delta
 	if (parts or toppling > 0) and mood not in ["ground", "stuck"]: # taken off its wall: from now on the floor holds it
+		body.rotation.x = 0
 		be("ground")
 	if health <= 0 or parts or frozen > 0 or pinned > 0 or getting_up > 0 or dying > 0 or toppling > 0 or rising > 0 or mood == "ground":
 		if frozen > 0 and mood in ["fly", "dive"]: # ice doesn't fly
