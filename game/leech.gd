@@ -1,9 +1,10 @@
 extends "res://game/enemy.gd"
 # The parasite that bursts out of a dead host. It scuttles at you, rears up, leaps for your face and sucks you dry until
-# you rip it off (player.gd, struggle) and throw it. Step aside or dodge and the leap misses.
+# you rip it off (player.gd, struggle) and finish it with a knife (stab.gd). Step aside or dodge and the leap misses.
 # It counts as a zombie, so everything that hurts those hurts this. It has no body parts though, so anything about those does nothing.
 
 const Maw := preload("res://game/maw.gd")
+const Stab := preload("res://game/stab.gd")
 const HEALTH := 34
 const HATCH := 0.6 # seconds it squirms inside the body first
 const LEAP := {near = 3.4, wind_up = 0.4, reach = 0.8} # reach: from its middle to your eyes
@@ -12,6 +13,7 @@ const REST := 7.0 # seconds your face is left alone after one came off it, so a 
 const DAZED := {born = 0.35, missed = 0.7, thrown = 2.2} # seconds on its back
 const LINKS := [0.25, 0.29, 0.31, 0.27, 0.2, 0.12] # how wide each piece of it is, head first
 const LINK := 0.13 # and how long
+const SMALL := 0.8 # at arm's length it isn't as big as it felt
 
 static var meshes := {} # built once
 
@@ -29,6 +31,10 @@ var stains: Node3D # what sticks to your eyes
 var links: Array[Node3D] = []
 var legs: Array[Node3D] = []
 var lunge := 0.0 # how far along its ripple is
+var in_hand := false # you hold it by the neck, alive or dead
+var cord: Array[Vector3] = [] # where its links are then, and were a step ago
+var cord_was: Array[Vector3] = []
+var hole: MeshInstance3D # where the knife went in
 
 func _ready() -> void:
 	add_to_group("enemies")
@@ -93,6 +99,7 @@ static func make_meshes() -> void:
 		root.add_child(Arena.mesh_box(Vector3(w * 0.16, w * 0.3, LINK * 0.4), tooth, Vector3(0, w * 0.5, 0.02))) # spines
 		if k == 0: # without a mouth, for behind the one in maw.gd
 			var bare := root.duplicate()
+			keep("blind", root.duplicate())
 			for side: float in [-1, 1]:
 				for i in 3:
 					bare.add_child(Arena.mesh_box(Vector3.ONE * (0.036 - i * 0.008), eye, Vector3(side * (0.06 + i * 0.05), 0.12 - i * 0.02, -0.07 + i * 0.03)))
@@ -118,6 +125,7 @@ static func make_meshes() -> void:
 					root.add_child(fang)
 			root.add_child(Arena.mesh_box(Vector3(0.2, 0.15, 0.02), pit, Vector3(0, 0, front - 0.004)))
 			root.add_child(Arena.mesh_box(Vector3(0.05, 0.04, 0.02), gullet, Vector3(0, 0, front - 0.007)))
+			keep("dead", root.duplicate())
 			for side: float in [-1, 1]:
 				for i in 2:
 					root.add_child(Arena.mesh_box(Vector3.ONE * (0.034 - i * 0.01), eye, Vector3(side * (0.07 + i * 0.045), 0.088 - i * 0.02, front + 0.03 + i * 0.03)))
@@ -140,6 +148,10 @@ static func keep(name: String, root: Node3D) -> void:
 func _physics_process(delta: float) -> void:
 	if rising > 0:
 		hatch(delta)
+		return
+	if in_hand: # stab.gd does the rest
+		position = arena.player.position + Vector3.UP * 0.9
+		stride += delta
 		return
 	unfold(delta)
 	if on:
@@ -420,6 +432,7 @@ func handle(side: float) -> Vector3:
 
 func let_go() -> void:
 	on = false
+	in_hand = false
 	body.reparent(self, false)
 	body.transform = Transform3D.IDENTITY
 	for link in links:
@@ -429,24 +442,140 @@ func let_go() -> void:
 	if arena.player.leech == self:
 		arena.player.leech = null
 
-# You throw it where you look, over the edge if you like.
-func torn_off(way: Vector3) -> void:
+# --- In your hand ---
+
+func taken() -> void:
 	arena.play("tear_free")
-	let_go()
-	position = arena.player.camera.global_position + way * 0.35 + Vector3.DOWN * 0.4
-	rotation.y = arena.player.rotation.y + PI # still snapping at you
-	body.position = Vector3(0, 0.25, 0.5) # from where it was, but never through a wall
-	body.create_tween().tween_property(body, "position", Vector3.ZERO, 0.25)
-	velocity = way * 13 + Vector3.UP * 2
-	flying = true
-	collision_mask = Arena.WORLD
-	impact = max_health / 3
-	arena.spray(position, way, 1.6)
+	on = false
+	in_hand = true
+	arena.city.dim = 1
+	cord.clear()
+	for link in links:
+		cord.append(link.global_position)
+	cord_was = cord.duplicate()
 	gush(24, Arena.BLOOD, 0.014)
 	stain(6)
 
+# Where it is, as your eyes see it: held by the neck there, its head turned like that and facing you, and the rest of it a chain
+# with real weight. Alive it whips about, scratches at your sleeve and winds its tail around your arm. Dead it only swings.
+func dangle(neck: Vector3, turn: Vector3, wild: float, stiff: float, delta: float) -> void:
+	var eyes: Transform3D = arena.player.camera.global_transform
+	var face := Basis(Vector3.UP, PI) * Basis.from_euler(turn)
+	body.transform = Transform3D.IDENTITY
+	links[0].transform = Transform3D(face * Basis.from_scale(Vector3.ONE * SMALL), neck + Vector3(0, 0.05, 0) + face * Vector3(0, 0.06, -0.08))
+	cord[0] = eyes * links[0].position
+	cord[1] = eyes * (neck + Vector3(0, -0.03, -0.04))
+	var sleeve: Transform3D = arena.player.limbs.arms[1][1].global_transform
+	for k in range(2, cord.size()):
+		var speed := ((cord[k] - cord_was[k]) * exp(-delta * (1.6 if wild <= 0 else 5.0))).limit_length(0.2)
+		cord_was[k] = cord[k]
+		var push := Vector3.DOWN * 9.8 + eyes.basis * Vector3(sin(stride * 15 - k * 1.1) * 80, cos(stride * 11 - k * 0.8) * 34, cos(stride * 13 - k) * 44) * wild
+		if k > 3 and wild > 0 and wild < 2: # its tail finds your arm
+			push += (sleeve * Vector3(0.06 if k == 4 else -0.05, -0.03 if k == 4 else 0.06, 0.02 - (k - 4) * 0.1) - cord[k]) * 260
+		cord[k] += speed + push * delta * delta
+	for again in 6:
+		for k in range(2, cord.size()):
+			var way := cord[k] - cord[k - 1]
+			var off := way.normalized() * (way.length() - LINK * SMALL)
+			cord[k] -= off * (1.0 if k == 2 else 0.5)
+			if k > 2:
+				cord[k - 1] += off * 0.5
+	if stiff > 0:
+		for k in range(2, cord.size()):
+			cord[k] = cord[k].lerp(cord[1] + eyes.basis * Vector3(0.12, -0.8, -0.55).normalized() * LINK * SMALL * (k - 1), stiff)
+	var into := eyes.affine_inverse()
+	for k in range(1, links.size()):
+		var at := into * cord[k]
+		if at.z > -0.5: # never in your face again
+			at.z = -0.5
+			cord[k] = eyes * at
+		links[k].transform = Transform3D(Basis.looking_at(into * cord[k - 1] - at, Vector3(0, 0.25, -1)) * Basis.from_scale(Vector3.ONE * SMALL), at)
+	for i in legs.size():
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var t := stride * 29 + i * 1.9
+		var much := minf(wild, 1)
+		legs[i].rotation = Vector3(0, (PI if side < 0 else 0.0) + sin(t) * 0.6 * much, lerpf(legs[i].rotation.z, (0.1 if wild > 0 else -0.8) + maxf(cos(t), 0) * 0.7 * much, 0.3))
+
+# How big its mouth is, and what it does with it (chew in maw.gd).
+func gape(much: float, bites: float, t: float) -> void:
+	bloom = lerpf(bloom, much, 0.2)
+	maw.scale = Vector3.ONE * lerpf(0.35, 1, bloom)
+	maw.position = Vector3(0, 0, lerpf(-0.09, -0.34, bloom))
+	maw.chew(bites, t, 0)
+
+func blink(lit: bool) -> void:
+	maw.rings[0].get_child(0).visible = lit
+	links[0].get_child(0).mesh = meshes.bare if lit else meshes.blind
+
+# Nothing holds its mouth any more.
+func slacken(delta: float) -> void:
+	bloom = move_toward(bloom, 0.12, delta * 0.35)
+	maw.scale = Vector3(1, 1.12, 1) * lerpf(0.35, 1, bloom)
+	maw.position = Vector3(0, -0.02, lerpf(-0.09, -0.34, bloom))
+
+# at: as your eyes see it.
+func stabbed(at: Vector3) -> void:
+	hole = MeshInstance3D.new()
+	hole.mesh = Stab.made.wound
+	hole.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	links[1].add_child(hole)
+	hole.transform = links[1].transform.affine_inverse() * Transform3D(Basis(Vector3.BACK, randf() * TAU), at)
+
+func tear_open(much: float) -> void:
+	hole.scale = Vector3(much, much * 1.15, 1)
+
+# You've killed it, but it still hangs from your hand.
+func finish() -> void:
+	health = 0
+	blink(false)
+	maw.chew(0.3, stride, 0)
+	remove_from_group("enemies")
+	arena.player.leech = null
+	arena.enemy_died(self)
+
+# And now it lies there: links that hang together, and can be kicked and shot like everything else that's dead.
+func drop_dead(speed_now: Vector3) -> void:
+	in_hand = false
+	links[0].get_child(0).mesh = meshes.dead
+	if maw:
+		maw.hide()
+	var last: RigidBody3D
+	for link in links:
+		var b: RigidBody3D = arena.toss(link.get_child(0), speed_now, 0)
+		b.angular_velocity = random_direction() * 2.5
+		b.mass = 2.0
+		b.set_meta("flesh", true)
+		for extra in link.get_children().slice(1): # its legs, and the wound
+			if extra != maw:
+				extra.reparent(b)
+		if last:
+			var joint := PinJoint3D.new()
+			b.add_child(joint)
+			joint.global_position = (b.global_position + last.global_position) / 2
+			joint.node_a = joint.get_path_to(last)
+			joint.node_b = joint.get_path_to(b)
+		last = b
+	body.queue_free()
+	queue_free()
+
+# It twists out of your hand and lands at your feet, a third of its health gone.
+func slip() -> void:
+	let_go()
+	var p = arena.player
+	var ahead: Vector3 = -p.basis.z
+	var from: Vector3 = p.camera.global_position
+	var hit: Dictionary = arena.ray(from, from + ahead * 0.8, Arena.WORLD)
+	position = from + ahead * (0.5 if not hit else maxf(from.distance_to(hit.position) - 0.35, 0)) + Vector3.DOWN * 0.45
+	rotation.y = p.rotation.y + PI
+	velocity = ahead * 2.6 + p.basis.x * randf_range(-1.6, 1.6) + Vector3.UP * 1.4
+	flying = true
+	leaping = false
+	collision_mask = Arena.WORLD
+	impact = max_health / 3
+	arena.spray(position, ahead, 0.8)
+
 func _exit_tree() -> void:
-	if on and is_instance_valid(body): # it's on the camera, so it wouldn't go with the rest
+	if (on or in_hand) and is_instance_valid(body): # it's on the camera, so it wouldn't go with the rest
 		body.queue_free()
 		arena.city.dim = 1
 		if is_instance_valid(arena.player):
@@ -477,7 +606,7 @@ func hurt(amount: int, _head := false) -> void:
 
 func die() -> void:
 	health = 0
-	if on:
+	if on or in_hand:
 		let_go()
 		position += -arena.player.basis.z * 0.5
 	remove_from_group("enemies")
@@ -494,7 +623,7 @@ func die() -> void:
 	arena.enemy_died(self)
 
 func launch(dir: Vector3, power: float) -> void:
-	if rising > 0 or on:
+	if rising > 0 or on or in_hand:
 		return
 	held = 0
 	winding = 0
@@ -505,7 +634,7 @@ func launch(dir: Vector3, power: float) -> void:
 	collision_mask = Arena.WORLD
 
 func throw_to(points: Array, power: int, solid := true, eye: Variant = null) -> void:
-	if rising <= 0 and not on:
+	if rising <= 0 and not on and not in_hand:
 		super(points, power, solid, eye)
 
 func stagger(way: Vector3, power: float) -> void:
@@ -513,7 +642,7 @@ func stagger(way: Vector3, power: float) -> void:
 		launch(way, power * 0.7)
 
 func grab(at: Vector3) -> void:
-	if rising > 0 or on:
+	if rising > 0 or on or in_hand:
 		return
 	flying = false
 	leaping = false

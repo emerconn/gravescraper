@@ -1483,10 +1483,83 @@ func mouth(a, p) -> void:
 	a.over = false
 	p.grip = 2.0
 	await frames(3)
-	check(p.leech == null and a.air.adjustment_brightness == 1 and is_instance_valid(l.stains), "torn off, it's light again, with blood in your eyes")
+	check(p.stab.how == "hold" and a.air.adjustment_brightness == 1 and is_instance_valid(l.stains), "torn off, it's light again, with blood in your eyes")
 	await frames(200)
 	check(not is_instance_valid(l) or not is_instance_valid(l.stains), "which dries up")
 	p.god = false
+	clear(a)
+
+# Finishing it off: a stab at the right moment. Too early, too late or anything else, and it's out of your hand and alive.
+func knife(a, p) -> void:
+	var s = p.stab
+	var thing = p.leech
+	thing.gape(0.1, 0.5, 0)
+	for how in ["stab", "early", "late", "KABOOM", "you died"]:
+		if how != "stab":
+			clear(a)
+			p.position = Vector3(18, 0, 3)
+			thing = a.Leech.new()
+			thing.arena = a
+			thing.position = p.position
+			a.game.add_child(thing)
+			a.alive = 3
+			await frames(40)
+			thing.flying = false
+			thing.latch()
+			p.grip = 2.0
+			await frames(2)
+		var living: int = a.alive
+		var full: int = thing.health
+		var longest := 0.0
+		for g in get_nodes_in_group("gibs"):
+			g.remove_from_group("gibs")
+		s.press() # still mashing
+		var mashed: String = s.how
+		p.safe = 0
+		p.health = 100
+		if how == "stab":
+			p.hurt(10, p.position + Vector3.BACK)
+			check(mashed == "hold" and p.health == 90, "you hold it, a press too many is forgiven, and you aren't safe")
+		while s.how == "hold":
+			await physics_frame
+			await process_frame
+			for arm in p.limbs.arms:
+				longest = maxf(longest, arm[0].basis.z.length())
+			if how == "stab" and s.t > s.opens + 0.2 or how == "early" and s.t > s.DEAF + 0.02:
+				Input.action_press("use")
+			elif how == "KABOOM" and s.t > 0.4:
+				thing.swept(Vector3.BACK)
+			elif how == "you died" and s.t > 0.4:
+				a.over = true
+		Input.action_release("use")
+		if how == "stab":
+			var hung := 9.0 # how low its tail hangs from your hand
+			while s.how == "stab":
+				await physics_frame
+				await process_frame
+				for arm in p.limbs.arms:
+					longest = maxf(longest, arm[0].basis.z.length())
+				if s.t > s.DROPS - 0.1 and s.t < s.DROPS - 0.02:
+					hung = p.camera.to_local(thing.cord[5]).y - p.camera.to_local(thing.cord[1]).y
+			var links: Array = get_nodes_in_group("gibs").filter(func(b): return b.has_meta("flesh"))
+			check(a.alive == living - 1 and p.leech == null and links.size() == 6 and hung < -0.25, "a stab at the right moment kills it, it hangs limp (%.2f m) and falls in one piece (%d links)" % [hung, links.size()])
+			await frames(40)
+			links = links.filter(func(b): return is_instance_valid(b))
+			var apart := 0.0
+			for i in range(1, links.size()):
+				apart = maxf(apart, links[i].position.distance_to(links[i - 1].position))
+			check(links.size() == 6 and apart < 0.2, "and stays in one piece on the floor (%.2f m between two links)" % apart)
+			check(longest < 1.06 and p.gun.visible and p.stowed == 0, "your arms are never too long (%.2f), and then you have your gun back" % longest)
+			continue
+		await frames(2)
+		var out: bool = p.leech == null and s.how == "slip" and (not is_instance_valid(thing) or not thing.in_hand and thing.body.get_parent() == thing)
+		await frames(50)
+		var kills: bool = how == "KABOOM"
+		check(out and s.how == "" and p.grabbing.is_empty() and a.alive == living - int(kills) and (kills or is_instance_valid(thing) and thing.health > 0), "%s: it's out of your hand%s" % [how, "" if kills else ", alive"])
+		if not kills:
+			check(thing.health <= full - full / 4, "and a little weaker (%d of %d)" % [thing.health, full])
+			thing.arena.player.bare = 0.0
+		a.over = false
 	clear(a)
 
 func parasite(a, p) -> void:
@@ -1522,18 +1595,14 @@ func parasite(a, p) -> void:
 	Input.action_release("shoot")
 	check(p.health < had and p.weapon().ammo == loaded, "it drains you, and you can't shoot (%d)" % (had - p.health))
 	var presses := 0
-	while p.leech and presses < 40:
+	while p.stab.how == "" and presses < 40:
 		presses += 1
 		Input.action_press("use")
 		await frames(4)
 		Input.action_release("use")
 		await frames(5)
 	check(presses > 5 and presses < 14, "smashing F gets it off (%d presses)" % presses)
-	await frames(6)
-	var thrown_one = parasites.call()[0]
-	check(p.grabbing.is_empty() and thrown_one.position.z > 3.5 and thrown_one.body.get_parent() == thrown_one, "and you throw it (%.1f m)" % (thrown_one.position.z - 3))
-	await frames(60)
-	check(thrown_one.dazed > 0 or not is_instance_valid(thrown_one), "it lies there for a moment")
+	await knife(a, p)
 	var kill_with := func(id: String) -> int: # how many shots
 		clear(a)
 		a.alive = 5

@@ -666,6 +666,16 @@ func paint_powers() -> void:
 		text(at + Vector2(0, 9), str(ceili(on[k][1])), 24, BONE, 0, heavy, 0)
 		text(at + Vector2(0, 45), on[k][0], 17, on[k][2], 0, plain, 5)
 
+# The moment to stab it. Dark until then.
+func paint_stab() -> void:
+	var now: bool = arena.player.stab.ready()
+	var at := Vector2(ink.size.x / 2, ink.size.y * 0.91) + (Vector2(randf_range(-3, 3), randf_range(-3, 3)) if now else Vector2.ZERO)
+	strip(Rect2(at.x - 130, at.y - 40, 260, 72))
+	key(at + Vector2(-108, -26 + (5 if now else 0)), "F", 38)
+	if not now:
+		ink.draw_rect(Rect2(at.x - 114, at.y - 32, 56, 56), Color(0, 0, 0, 0.62))
+	text(at + Vector2(-42, 8), "STAB IT" if now else "WAIT", 38, Color("ff5a3a") if now else DIM_BONE, -1, heavy, 0)
+
 # Which key to smash, and how far along you are.
 func paint_leech() -> void:
 	var grip: float = arena.player.grip
@@ -678,6 +688,10 @@ func paint_leech() -> void:
 	ink.draw_rect(Rect2(at.x - 166, at.y + 30, 332 * clampf(grip, 0, 1), 12), BLOOD.lerp(Color("ff5a3a"), grip))
 
 func paint_prompt() -> void:
+	if arena.player.stab.how:
+		if arena.player.stab.how == "hold":
+			paint_stab()
+		return
 	if arena.player.leech:
 		paint_leech()
 		return

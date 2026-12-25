@@ -7,6 +7,7 @@ const Armory := preload("res://game/armory.gd")
 const Sfx := preload("res://game/sfx.gd")
 const Arrow := preload("res://game/arrow.gd")
 const Limbs := preload("res://game/limbs.gd")
+const Stab := preload("res://game/stab.gd")
 const Fall := preload("res://game/fall.gd")
 const Chain := preload("res://game/chain.gd")
 const SPEED := 5.0
@@ -147,6 +148,7 @@ var flash := OmniLight3D.new()
 var flash_mesh := Arena.mesh_box(Vector3(0.09, 0.09, 0.09), Arena.glow(Color("ffd070"), 6))
 var flash_time := 0.0
 var fall := Fall.new(self) # thrown off your feet
+var stab := Stab.new(self) # what sat on your face, at the end of your arm
 
 # Something with weight on something springy: it lags, overshoots a little and settles.
 class Spring:
@@ -232,7 +234,7 @@ func _physics_process(delta: float) -> void:
 			move.y *= BACK
 		dodged += delta
 		bare = 0.0 if leech else bare + delta
-		if leech:
+		if hands_full():
 			speed *= 0.55
 		else:
 			if Input.is_action_just_pressed("dodge"):
@@ -245,7 +247,7 @@ func _physics_process(delta: float) -> void:
 			body.speed.y -= 0.9 # knees bend first
 			arms.speed.y -= 1.1
 			wrist.speed.x -= 1.6
-		if leech:
+		if hands_full():
 			struggle(delta)
 		else:
 			update_gun(delta)
@@ -416,7 +418,7 @@ func scuff(way: Vector3, many: int) -> void:
 
 # While you hold the key, go forwards and have breath left. Shooting, aiming and reloading take both hands, so they end it.
 func sprint(delta: float, move: Vector2) -> void:
-	var wants := Input.is_action_pressed("sprint") and move.y < -0.4 and not winded and not leech and swing <= 0 and dodging <= 0 \
+	var wants := Input.is_action_pressed("sprint") and move.y < -0.4 and not winded and not hands_full() and swing <= 0 and dodging <= 0 \
 		and not Input.is_action_pressed("shoot") and not Input.is_action_pressed("aim") and not Input.is_action_just_pressed("reload")
 	if wants and reloading > 0 and heat < 1 and Input.is_action_just_pressed("sprint"): # run now, reload later
 		reloading = 0
@@ -469,7 +471,7 @@ func zoom() -> float:
 
 func take_aim(delta: float) -> void:
 	var mode: String = weapon().stats.get("mode", "")
-	var wants: bool = Input.is_action_pressed("aim") and not arena.over and reloading <= 0 and drawn > DRAW * 0.7 and swing < 0.3 and mode != "swing" and not leech and not weapon().has("away") and fall.armed()
+	var wants: bool = Input.is_action_pressed("aim") and not arena.over and reloading <= 0 and drawn > DRAW * 0.7 and swing < 0.3 and mode != "swing" and not hands_full() and not weapon().has("away") and fall.armed()
 	aim = move_toward(aim, float(wants), delta / AIM_TIME)
 	var to: float = Guns.SIGHTS[optic()].fov if optic() else 66.0 # a pair of pistols only pulls in close
 	camera.fov = lerpf(FOV + smoothstep(0, 1, dash) * 8 * arena.hud.movement.value, to, smoothstep(0, 1, aim))
@@ -834,9 +836,17 @@ func seize(by: Node3D) -> void:
 		camera.add_child(h)
 		grabbing.append(h)
 
+# With it on your face, or in your hands.
+func hands_full() -> bool:
+	return leech != null or stab.how != ""
+
 # You can't do anything else until it's off, and it slips back when you rest.
 func struggle(delta: float) -> void:
 	held_for = 0
+	if stab.how:
+		if Input.is_action_just_pressed("use"):
+			stab.press()
+		return
 	grip = maxf(grip - SLIPS * delta, 0)
 	if Input.is_action_just_pressed("use"):
 		grip += RIP
@@ -845,22 +855,17 @@ func struggle(delta: float) -> void:
 		shake = maxf(shake, 0.35)
 		arena.play("squirm", null, 1.2)
 	if grip >= 1:
-		var it := leech
-		leech = null
-		it.torn_off(-camera.global_basis.z)
+		grip = 0
 		neck.speed += Vector3(-3, 0, 1)
 		body.speed.z -= 1.2
-		drawn = 0
-		for h in grabbing: # they go with it, and then back to the gun
-			var fling := h.create_tween()
-			fling.tween_property(h, "position", Vector3(h.position.x * 1.3, 0.1, -0.8), 0.09)
-			fling.tween_property(h, "position", Vector3(h.position.x * 2, -0.9, -0.3), 0.22)
-			fling.tween_callback(h.queue_free)
-		grabbing.clear()
+		stab.take(leech)
 
 func move_grip(delta: float) -> void:
-	stowed = move_toward(stowed, float(leech != null), delta * (9 if leech else 5))
+	stowed = move_toward(stowed, float(hands_full()), delta * (9 if hands_full() else 5))
 	gun.position.y -= smoothstep(0, 1, stowed) * 0.7
+	stab.step(delta)
+	if stab.how:
+		return
 	if not leech:
 		for h in grabbing: # it died on you
 			h.queue_free()

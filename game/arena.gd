@@ -254,6 +254,14 @@ func warm_up() -> void:
 	leech.remove_from_group("enemies")
 	leech.hull.disabled = true
 	all.add_child(Leech.Maw.new())
+	var knife := Leech.Stab.blade()
+	all.add_child(knife)
+	for part in knife.get_children():
+		part.show()
+	for n: String in ["dead", "blind"]:
+		var m := MeshInstance3D.new()
+		m.mesh = Leech.meshes[n]
+		all.add_child(m)
 	leech.position = Vector3.ZERO
 	for part: String in Bodies.PARTS: # what's under a gargoyle's stone
 		for look in Bodies.LOOKS:
@@ -1116,7 +1124,7 @@ func _physics_process(delta: float) -> void:
 		if far < nearest:
 			nearest = far
 			shop = s
-	if shop and Input.is_action_just_pressed("use") and not player.leech:
+	if shop and Input.is_action_just_pressed("use") and not player.hands_full():
 		shop.use()
 	if next:
 		if reached_next():

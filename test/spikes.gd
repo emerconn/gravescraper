@@ -98,7 +98,10 @@ for k in 9:
 	await get_tree().create_timer(0.05).timeout
 await watch.call("nearly off", 0.3)
 player.grip = 2.0
-await watch.call("torn off", 0.8)
+await watch.call("torn off", 0.5)
+player.stab.opens = player.stab.t
+player.stab.press()
+await watch.call("and finished with a knife", 2.4)
 await crowd.call(8)
 var b2 := put("brute", 0.0, 12.0)
 b2.speed = 1.8
