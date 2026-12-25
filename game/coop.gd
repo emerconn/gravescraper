@@ -805,8 +805,8 @@ func hear(from: int, what: String, v: Array) -> void:
 				var hole := Kit.Pit.new()
 				hole.arena = arena
 				hole.theirs = true
+				hole.position = v[0] # first, because it opens at once
 				arena.game.add_child(hole)
-				hole.position = v[0]
 		"shell":
 			if fits(v, [TYPE_INT, TYPE_STRING, TYPE_VECTOR2I, TYPE_VECTOR3]) and arena.shell and arena.shell.number == v[0]: # not one that you've left
 				arena.quiet = true
@@ -1147,6 +1147,7 @@ func raise(v: Array) -> void:
 	if e.kind == "gargoyle" and v[14] < e.crust:
 		arena.quiet = true
 		e.chip(e.crust - maxi(v[14], 0))
+		e.speed = clampf(v[13], 0, 12) # that's with its stone off already
 		arena.quiet = false
 	if e.kind == "leech":
 		e.host = body_of(v[14])

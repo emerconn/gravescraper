@@ -198,10 +198,7 @@ func swallow(e: Node3D) -> void:
 	eaten += 1
 	gulp(e.position + Vector3.UP)
 	e.sliced = true # nothing of it is left to burst
-	e.doomed = true
-	if "crust" in e and e.crust > 0:
-		arena.by_itself(e.shed)
-	e.hurt(maxi(e.health, 1))
+	arena.slay(e) # also one that's still coming out of its host, or it would count as alive for ever
 	if is_instance_valid(e):
 		e.queue_free()
 
@@ -226,7 +223,7 @@ func tug(delta: float) -> void:
 
 # What it couldn't keep: a push that throws everybody, and one square lump of all it ate.
 func give_back() -> void:
-	arena.by_itself(arena.explode.bind(position, 3.2))
+	arena.by_itself(arena.show_blast.bind(position, 3.2, "")) # everybody has their own
 	arena.play("nuke", position, 1.7, -6)
 	if not theirs:
 		arena.blast(position, BANG.reach, int(BANG.damage * arena.Enemy.toughness(arena.wave)), false)

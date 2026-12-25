@@ -2209,12 +2209,29 @@ func toys() -> void:
 	while kit.how:
 		await physics_frame
 	var fire = kit.flying[-1]
+	check(fire.global_basis.y.angle_to(Vector3.UP) < 0.01, "it stands upright")
 	for i in 60 * 6: # drawn along the row
 		await physics_frame
 		aim(p, Vector3(11 + clampf((i - 70) / 200.0, 0, 1) * 15, 0, 14))
 	check(all.filter(func(e): return is_instance_valid(e) and e.health > 0).is_empty(), "the pillar of fire burns those you draw it over (%d left)" % all.filter(func(e): return is_instance_valid(e) and e.health > 0).size())
 	await frames(60 * 5)
 	check(not is_instance_valid(fire), "and goes out")
+	# A host is swallowed, and what comes out of it too, before it's even out
+	await fresh.call()
+	var hosts := []
+	for k in 3:
+		hosts.append(dummy(a, Vector3(16 + k * 2, 0, 16), "host"))
+		hosts[k].health = 90
+	a.alive = 3
+	a.to_spawn = 7
+	var other = kit.Pit.new()
+	other.arena = a
+	a.game.add_child(other)
+	other.position = Vector3(18, 1.7, 16)
+	other.open()
+	await frames(60 * 8)
+	check(get_nodes_in_group("enemies").is_empty() and a.alive == 0, "it swallows hosts with what's in them, and nobody is counted who isn't there (%d alive)" % a.alive)
+	a.to_spawn = 0
 	# New things
 	var got := []
 	for n in range(1, 12):

@@ -57,6 +57,7 @@ func _ready() -> void:
 	lamp.position.y = 2.5
 	add_child(lamp)
 	velocity = Vector3.ZERO
+	rotation = Vector3.ZERO # it was in your hand
 	var spot: Variant = goal()
 	position = spot if spot != null else arena.player.position - arena.player.basis.z * 7
 	arena.city.flash = 1.0
@@ -97,7 +98,7 @@ func _physics_process(delta: float) -> void:
 		arena.play("boom", position, 0.6, 5)
 		arena.play("ignite", position, 0.6, 6)
 		arena.player.shake = maxf(arena.player.shake, 1.2)
-		arena.by_itself(arena.show_blast.bind(position + Vector3.UP * 0.5, 4.0, ""))
+		arena.explode(position + Vector3.UP * 0.5, 4.0)
 	if t > COMES + LASTS + GOES or arena.next and t > COMES + 1:
 		queue_free()
 		return

@@ -6,7 +6,7 @@ extends Node3D
 const Arena := preload("res://game/arena.gd")
 const Gore := preload("res://game/gore.gd")
 const Guns := preload("res://game/guns.gd")
-const LOOSE := ["open left", "open right", "fist left", "fist right", "knife", "blood", "flare", "drone", "kamikaze"] # what hands can be doing off a gun, and hold. After those come the cans
+const LOOSE := ["open left", "open right", "fist left", "fist right", "knife", "blood", "flare", "drone", "kamikaze", "pit", "judge"] # what hands can be doing off a gun, and hold. After those come the cans
 const Limbs := preload("res://game/limbs.gd")
 const Kit := preload("res://game/kit.gd")
 const Smith := preload("res://game/smith.gd")
@@ -159,7 +159,7 @@ static func snap_hands(p: CharacterBody3D) -> PackedByteArray:
 	if p.stab.how and is_instance_valid(p.stab.knife) and p.stab.knife.is_visible_in_tree():
 		all.append([4 + int(p.stab.knife.get_child(1).visible), 0, p.stab.knife])
 	if is_instance_valid(p.kit.prop) and p.kit.how:
-		var which: int = LOOSE.size() + Soda.sold().find(p.kit.soda) if p.kit.how == "soda" else {apache = 6, drone = 7, kamikaze = 8}[p.kit.how]
+		var which: int = LOOSE.size() + Soda.sold().find(p.kit.soda) if p.kit.how == "soda" else {apache = 6, mech = 6, drone = 7, kamikaze = 8, pit = 9, judge = 10}[p.kit.how]
 		all.append([which, clampi(int(p.kit.t * 100), 0, 255), p.kit.prop])
 	out.append(all.size())
 	for it: Array in all:

@@ -79,6 +79,9 @@ func fights() -> bool:
 	return crawling or fierce > 0 or casting < 0 and alone()
 
 func turn_on_you(delta: float) -> void:
+	if crawling and fierce > 0: # it lost a leg over it
+		fierce = 0.0
+		speed = usual
 	if parts or health <= 0 or rising > 0 or crawling or frozen > 0 or arena.over:
 		return
 	var off: Vector3 = arena.player.position - position

@@ -284,6 +284,10 @@ func throw_pit(delta: float) -> void:
 		me.neck.speed += Vector3(-0.9, 0.4, 0.4)
 		arena.play("swing", null, 0.9, 4)
 		let_go(Pit.new(), -me.camera.global_basis.z * 13 + Vector3.UP * 2.6)
+		var from: Vector3 = me.camera.global_position
+		var wall: Dictionary = arena.ray(from, flying[-1].position, Arena.WORLD) # you may stand right in front of one
+		if wall:
+			flying[-1].position = wall.position + wall.normal * 0.15
 
 # A bell, held up and rung three times.
 func throw_judge(delta: float) -> void:
