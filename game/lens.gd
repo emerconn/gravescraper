@@ -34,8 +34,8 @@ float reticle(vec2 p) {
 	if (kind == 0) return r - 0.0025;
 	if (kind == 1) {
 		vec2 q = abs(p);
-		float tick = max(abs(min(q.x, q.y)) - 0.0006, abs(max(q.x, q.y) - 0.0142) - 0.0022);
-		return min(min(abs(r - 0.012) - 0.0006, tick), r - 0.0009);
+		float tick = max(abs(min(q.x, q.y)) - 0.0007, abs(max(q.x, q.y) - 0.0164) - 0.0025);
+		return min(min(abs(r - 0.0139) - 0.0007, tick), r - 0.0012);
 	}
 	return min(line(p, vec2(0.0), vec2(0.0105, -0.0125)), line(p, vec2(0.0), vec2(-0.0105, -0.0125))) - 0.0015;
 }
