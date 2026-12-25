@@ -685,7 +685,7 @@ func paint_cross() -> void:
 	var kick: float = maxf(p.recoil[0], p.recoil[1])
 	if p.aim > 0.02:
 		at += p.aim_spot() * ink.size.y / 2
-	var gap: float = 5 + s.get("spread", 0.0) * 260 + kick * 9 + Vector2(p.velocity.x, p.velocity.z).length() * 0.45
+	var gap: float = 5 + p.scatter(s) * 260 + kick * 9 + Vector2(p.velocity.x, p.velocity.z).length() * 0.45
 	var shown: float = (1 - clampf(p.aim * 2, 0, 1) if p.optic() else 1.0) * (1 - p.dash)
 	gap += p.dash * 22
 	gap *= 1 - p.aim * 0.4

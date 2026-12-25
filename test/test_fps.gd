@@ -4013,6 +4013,18 @@ func guns() -> void:
 	clear(a)
 	p.aim = 0.0
 
+	# The minigun runs away with you from the hip
+	p.guns.assign([a.Guns.make("minigun")])
+	p.equip(0)
+	var wild := [p.scatter(p.weapon().stats)]
+	p.bloom = 1.0
+	wild.append(p.scatter(p.weapon().stats))
+	p.aim = 1.0
+	wild.append(p.scatter(p.weapon().stats))
+	p.aim = 0.0
+	p.bloom = 0.0
+	check(wild[1] > wild[0] * 2 and wild[2] < wild[1] * 0.5, "the longer you fire a minigun the wilder it gets, less so when you aim %s" % [wild])
+
 	# Everything says what it does, and fits beside the menu
 	var long := []
 	var say: Array[String] = []

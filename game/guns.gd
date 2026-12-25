@@ -4,7 +4,7 @@ extends RefCounted
 #
 # mode: bullet (default), arc (lightning that jumps), well (pulls zombies in, then flings them),
 #       swing (melee), frost (freezes)
-# Specials for bullets: pellets, spread, choke (how much of the spread aiming takes away), pierce (extra zombies per shot), knock (throws zombies back),
+# Specials for bullets: pellets, spread, choke (how much of the spread aiming takes away), bloom (how much more it gets while you keep firing; those also kick harder from the hip), pierce (extra zombies per shot), knock (throws zombies back),
 #       shove (radius that gets knocked too), ricochet, blast (radius of explosive bullets), pop (radius of
 #       exploding heads), nail (slows, and pins to walls), fuse (nails explode), ramp (fires faster when held),
 #       fade (full damage up to here, from here on only this share of it), heat (per shot, instead of reloading), walk and run (speed while shooting and always),
@@ -54,7 +54,7 @@ const ALL := {
 		pap = {name = "COFFIN MAKER", what = "nails explode a second later", damage = 110, mag = 40, reserve = 280, fuse = 3.0},
 	},
 	minigun = {
-		shells = true, weight = 18.0, name = "MINIGUN", what = "you barely walk while firing", floor = 8, price = 3000, damage = 45, spread = 0.03, delay = 0.045, auto = true, mag = 150, reserve = 600, reload = 4.2, walk = 0.45, glow = "ff5a4a",
+		shells = true, weight = 18.0, name = "MINIGUN", what = "you barely walk while firing", floor = 8, price = 3000, damage = 45, spread = 0.035, bloom = 1.3, delay = 0.045, auto = true, mag = 150, reserve = 600, reload = 4.2, walk = 0.45, glow = "ff5a4a",
 		muzzle = -0.7,
 		pap = {name = "GRAVEDIGGER", what = "never reloads, but it can overheat", damage = 80, mag = 999, reserve = 0, heat = 0.011},
 	},

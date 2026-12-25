@@ -49,7 +49,7 @@ const SLASHES := [
 const SLASH_TIMES := [0.07, 0.15, 0.24, 0.32, 0.6] # wound up, in front, followed through, let go, back to carrying
 const CUT_TIME := 0.1 # when the blade is in front of you
 const COMBO := 1.4 # seconds before the slashes start over
-const KICK := {pistol = 0.8, sawed_off = 2.6, smg = 0.42, revolver = 2.0, rifle = 0.6, nail_gun = 0.55, minigun = 0.3, tesla = 1.5, gravity = 1.4, freeze = 0.05, crossbow = 1.5, bow = 0.35} # how hard each gun jumps
+const KICK := {pistol = 0.8, sawed_off = 2.6, smg = 0.42, revolver = 2.0, rifle = 0.6, nail_gun = 0.55, minigun = 0.38, tesla = 1.5, gravity = 1.4, freeze = 0.05, crossbow = 1.5, bow = 0.35} # how hard each gun jumps
 const FOV := 80.0
 const LEAN := Vector3(0.46, -0.09, -0.24) # how far the head goes sideways and down, and how much it tilts
 const TILT := 1.05 # and how much further you tilt a bow with a chain on it
@@ -74,6 +74,7 @@ var guns: Array[Dictionary] = [Guns.make("pistol")]
 var slot := 0
 var click := 0.0
 var held_for := 0.0 # seconds the trigger has been down
+var bloom := 0.0 # how wild your fire has become, from 0 to 1
 var heat := 0.0
 var draw := 0.0 # how far a bow is drawn, 0-1
 var loosed := 0.0 # and how far it was when you let go
@@ -810,7 +811,7 @@ func puff(at: Vector3, many: int, size: float) -> void:
 	smoke.shrinks = true
 
 func jump_back(id: String) -> void:
-	var k: float = KICK.get(id, 0.5)
+	var k: float = KICK.get(id, 0.5) * (lerpf(2.0, 1.0, aim) if Guns.ALL[id].has("bloom") else 1.0)
 	kick.speed += Vector3(randf_range(1.9, 2.5), randf_range(-0.9, 0.9), randf_range(-1.6, 1.6)) * k
 	shove.speed += Vector3(0, 0.25, randf_range(1.1, 1.4)) * minf(k, 1.8)
 
@@ -1046,6 +1047,7 @@ func update_gun(delta: float) -> void:
 		return
 	var trigger := Input.is_action_pressed("shoot")
 	held_for = held_for + delta if trigger else 0.0
+	bloom = move_toward(bloom, float(trigger and reloading <= 0), delta / 1.1)
 	if not trigger:
 		heat = maxf(heat - delta * 0.4, 0)
 	if g.ammo < s.mag and g.reserve > 0 and (Input.is_action_just_pressed("reload") or g.ammo == 0) and not sprinting:
@@ -1240,7 +1242,7 @@ func arrow_hits(hit: Dictionary, g: Dictionary, s: Dictionary, dir: Vector3) -> 
 
 # How far from where the gun points a bullet may go, as a share of the distance.
 func scatter(s: Dictionary) -> float:
-	return s.get("spread", 0.0) * (1 - aim * s.get("choke", 0.65))
+	return s.get("spread", 0.0) * (1 + s.get("bloom", 0.0) * bloom) * (1 - aim * s.get("choke", 0.65))
 
 func bullets(s: Dictionary) -> void:
 	var color := Color(s.glow).lerp(Color("ffe08a"), 0.5)
