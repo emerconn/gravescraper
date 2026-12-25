@@ -3075,6 +3075,40 @@ func guns() -> void:
 		var seen: int = out.filter(func(b): return p.camera.is_position_in_frustum(b.global_position)).size()
 		check(out.size() == (2 if id == "sawed_off" else 6) and (seen == 2 or id != "sawed_off"), "a %s throws its empties out one by one (%d, %d still in view)" % [id, out.size(), seen])
 
+	# Wherever you look, and whatever you do, you never see where your arms end
+	var ends := []
+	for id: String in ["pistol", "sawed_off", "rifle", "minigun", "crossbow", "bow", "scythe", "tesla"]:
+		for doing: String in ["", "aim", "reload", "melee", "shoot", "sprint"]:
+			stand_at(a, p, Vector3(18, 0, 12))
+			p.guns.assign([a.Guns.make(id)])
+			p.equip(0)
+			await frames(30)
+			p.stamina = 1.0
+			p.blow = 9.0
+			if doing == "reload":
+				p.weapon().ammo = 0
+			elif doing == "melee":
+				p.melee()
+			elif doing == "sprint":
+				Input.action_press("forward")
+			if doing in ["aim", "shoot", "sprint"]:
+				Input.action_press(doing)
+			for i in 24:
+				p.camera.rotation.x = lerpf(-1.55, 1.55, (i * 7 % 24) / 23.0)
+				await frames(2)
+				for arm in p.limbs.arms:
+					var m: MeshInstance3D = arm[0]
+					if not m.visible:
+						continue
+					var size: Vector3 = m.mesh.get_aabb().size / 2
+					for corner in 4: # of its upper end
+						var at: Vector3 = m.global_transform * (m.mesh.get_aabb().get_center() + Vector3(size.x * (corner % 2 * 2 - 1), size.y * (corner / 2 * 2 - 1), -size.z))
+						if p.camera.is_position_in_frustum(at):
+							ends.append([id, doing, snappedf(p.camera.rotation.x, 0.1)])
+			for action: String in ["forward", "aim", "shoot", "sprint"]:
+				Input.action_release(action)
+	check(ends.is_empty(), "you never see where your arms end %s" % [ends.slice(0, 6)])
+
 	# A dodge is one long, low stride
 	stand_at(a, p, Vector3(18, 0, 12))
 	await frames(30)

@@ -22,7 +22,8 @@ const LIGHT := ["pistol", "revolver", "sawed_off", "smg"] # guns you can hold in
 const ARM := 0.92 # how far your left hand gets from its shoulder
 const UPPER := 0.3 # from your shoulder to your elbow
 const FORE := 0.28 # and on to your wrist
-# How far you turn your left shoulder ahead for what you hold. A pistol you hold square in front of you.
+const SHOULDER := 0.12 # how far that is behind your eyes
+# How far you turn into what you hold. A pistol you hold square in front of you.
 const STANCE := {pistol = 0.1, revolver = 0.1, bow = 0.75, minigun = 0.45, gravity = 0.45, tesla = 0.55, scythe = 0.3}
 const CLOTH := Color("39424a")
 const SLEEVE := Color("45432f")
@@ -355,10 +356,11 @@ func hand_of(side: int) -> Node3D:
 		return me.hands[side].get_node("right")
 	return me.hands[0].get_node("left" if side else "right")
 
-# From your shoulders, which only turn with your body, to your wrists. So the arms fold and stretch whenever a hand moves.
-func show_arms(base: Vector3) -> void:
-	var neck: Vector3 = base + me.basis * (Vector3(me.swayed.x + me.lean * me.LEAN.x, me.EYES + me.swayed.y, me.swayed.z) + me.fall.moved) + Vector3.UP * minf(me.camera.position.y, 0)
-	var turn := me.basis * Basis(Vector3.UP, me.torso.at.y * 0.7 - STANCE.get(me.weapon().id, 0.8) * float(me.hands.size() == 1) * (1.0 + me.draw * 0.5))
+# From your shoulders to your wrists, so the arms fold and stretch whenever a hand moves. The shoulders are right behind your
+# eyes whichever way you look, never in front of them: they hung on your body once, and looking down you saw where an arm ends.
+func show_arms() -> void:
+	var eyes: Transform3D = me.camera.global_transform
+	var stance: float = STANCE.get(me.weapon().id, 0.8) * float(me.hands.size() == 1) * (1.0 + me.draw * 0.5)
 	for i in 2:
 		var hand := hand_of(i)
 		for n: MeshInstance3D in arms[i]:
@@ -370,7 +372,8 @@ func show_arms(base: Vector3) -> void:
 		var at := grip.global_transform
 		var wrist: Vector3 = at * grip.get_meta("wrist")
 		var way: Vector3 = (at.basis * grip.get_meta("way")).normalized()
-		var shoulder := neck + turn * Vector3(side * 0.18, -0.21, -0.04)
+		var root: Vector3 = eyes * Vector3(side * (0.21 - 0.05 * stance), -0.25 + 0.03 * stance * -side, SHOULDER)
+		var shoulder := root
 		var to := wrist - shoulder
 		var far := to.length()
 		var most := UPPER + FORE - 0.012 # never quite straight
@@ -380,13 +383,12 @@ func show_arms(base: Vector3) -> void:
 		far = maxf(far, 0.06)
 		to = (wrist - shoulder).normalized()
 		# The elbow goes where the wrist would like it, and otherwise down and outwards.
-		var bend := (wrist + way * FORE - shoulder) * 1.6 + turn * Vector3(side * 0.5, -0.4, 0.1)
+		var bend := (wrist + way * FORE - shoulder) * 1.6 + eyes.basis * Vector3(side * 0.5, -0.4, 0.1)
 		bend = (bend - to * bend.dot(to)).normalized()
 		var c := clampf((UPPER * UPPER + far * far - FORE * FORE) / (2 * UPPER * far), -1, 1)
 		var elbow := shoulder + (to * c + bend * sqrt(1 - c * c)) * UPPER
 		# If you had to reach, it's as long as it takes, or you'd see where it ends.
-		var root := neck + turn * Vector3(side * 0.18, -0.21, -0.04)
-		arms[i][0].transform = along(root, elbow, turn.y, root.distance_to(elbow))
+		arms[i][0].transform = along(root, elbow, eyes.basis.y, root.distance_to(elbow))
 		arms[i][0].scale.z = maxf(root.distance_to(elbow) / UPPER, 1)
 		arms[i][1].transform = along(elbow, wrist, at.basis.y, FORE)
 
@@ -403,7 +405,7 @@ func along(from: Vector3, to: Vector3, up: Vector3, long: float) -> Transform3D:
 func show_at(base: Vector3, t: float) -> void:
 	show()
 	show_hand(t)
-	show_arms(base)
+	show_arms()
 	var turn := Basis(Vector3.UP, lerp_angle(facing_was, facing, t))
 	var high := clampf(minf(me.EYES + me.swayed.y, me.head.position.y + 0.1) + me.camera.position.y - 0.68, 0.14, HIPS + 0.04) # you sit down if your head goes that low
 	var middle: Vector3 = base + me.basis.z * (BEHIND + 0.1 * me.dash + (HIPS - high) * 0.35) + me.basis.x * (me.swayed.x * 0.7 + me.lean * 0.14) + Vector3.UP * high
