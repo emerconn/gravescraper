@@ -116,7 +116,7 @@ func build_plinth(color: Color) -> void:
 	plaque.rotation.x = -0.85
 	add_child(plaque)
 	show_boxes([[Vector3(0, 0, -0.02), Vector3(1.24, 0.36, 0.04), "b8892f"], [Vector3(0, 0, 0), Vector3(1.18, 0.3, 0.03), "15181a"]], plaque)
-	for text: Label3D in [label(Kit.ALL[item].name, color, Vector3(0, 0.05, 0.03)), label("$%d" % Kit.ALL[item].price, Color("ffc860"), Vector3(0, -0.08, 0.03))]:
+	for text: Label3D in [label(Kit.ALL[item].name, color, Vector3(0, 0.05, 0.03)), label("$%d" % price() if price() else "NEW, AND FREE", Color("ffc860"), Vector3(0, -0.08, 0.03))]:
 		text.reparent(plaque, false)
 		text.pixel_size = minf(0.0034, 1.1 / (text.text.length() * 27.0)) if text.position.y > 0 else 0.0026
 	light(color.lerp(Color("fff2dc"), 0.6), Vector3(0, 2.05, 0.75))
@@ -469,7 +469,7 @@ func price() -> int:
 		"way": return 0
 		"fit": return Guns.FITS[item].price if item else 0
 		"redeal": return 250 << mini(arena.deals - 1, 6) # twice as much each time
-	return Guns.ALL[item].price if kind == "gun" else Kit.ALL[item].price if arena.twist() != "blackout" or gifted else 0
+	return Guns.ALL[item].price if kind == "gun" else Kit.ALL[item].price if gifted or arena.twist() != "blackout" and Kit.UNLOCKS.get(arena.wave) != item else 0
 
 # Why it can't be used right now, or "" if it can.
 func blocked() -> String:

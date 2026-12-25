@@ -22,7 +22,9 @@ func _initialize() -> void:
 			await gargoyles()
 			await drones()
 			await gunships()
-		["mech"]: await iron_coffin()
+		["mech"]:
+			await iron_coffin()
+			await toys()
 		["bow"]:
 			var a: Node3D = await new_game(true)
 			a.timer = INF
@@ -1981,7 +1983,7 @@ func drones() -> void:
 	var stand = get_nodes_in_group("shops").filter(func(s): return s.kind == "kit")[0]
 	for i in 3:
 		stand.use()
-	check(kit.have == ["drone", "drone"] and a.cash == 100000 - 2 * kit.ALL.drone.price and stand.blocked() != "", "you can buy two, and no more $%d" % a.cash)
+	check(kit.have == ["drone", "drone"] and a.cash == 100000 - kit.ALL.drone.price and stand.blocked() != "", "you get one free and buy another, and no more $%d" % a.cash)
 	check(stand.details().size() == 0 and stand.prompt().contains("3 or 4"), "and it says which keys (%s)" % stand.prompt())
 	clear(a)
 	# Something on your face while you do it: you still have it.
@@ -2138,6 +2140,86 @@ func drones() -> void:
 				bars.append(a.hud.lasting().size())
 		check(bars == [1, 0], "a second later its bar is gone too %s" % [bars])
 		check(gone < 22, "%s, and it's gone (%.1f s)" % [how, gone])
+	a.free()
+
+# The bottomless grave and the pillar of fire, and what's new after which floor.
+func toys() -> void:
+	var a: Node3D = await new_game(true)
+	var p = a.player
+	var kit = p.kit
+	a.timer = INF
+	clear(a)
+	a.alive = 100
+	p.god = true
+	var fresh := func() -> void:
+		clear(a)
+		a.alive = 100
+		for thing in get_nodes_in_group("bodies") + get_nodes_in_group("gibs"):
+			thing.free()
+		p.position = Vector3(18, 0, 26)
+		p.velocity = Vector3.ZERO
+		p.rotation.y = 0
+		p.camera.rotation = Vector3(-0.1, 0, 0)
+		await frames(30)
+	var press := func(key: String) -> void:
+		Input.action_press(key)
+		await frames(2)
+		Input.action_release(key)
+	await fresh.call()
+	var all := []
+	for k in 9:
+		all.append(dummy(a, Vector3(12 + k * 1.6, 0, 12 + k % 3 * 2.0)))
+	var brute_one = dummy(a, Vector3(18, 0, 10), "brute")
+	kit.have[0] = "pit"
+	await press.call("kit1")
+	while kit.how:
+		await physics_frame
+	check(kit.have[0] == "" and is_instance_valid(kit.flying[-1]) and p.gun.visible, "you throw the casket and have your gun again")
+	var hole = kit.flying[-1]
+	for i in 120:
+		await physics_frame
+		if hole.t >= 0:
+			break
+	check(hole.t >= 0 and hole.position.y > 0.6 and hole.position.distance_to(p.position) > 5, "it opens a good way off (%s)" % hole.position)
+	var walked: Vector3 = p.position
+	await frames(60 * 5)
+	var most: int = hole.eaten if is_instance_valid(hole) else -1
+	await frames(60)
+	check(all.filter(func(e): return is_instance_valid(e) and e.health > 0).size() <= 1 and most >= 6, "and swallows nearly everybody (%d of 9)" % most)
+	check(is_instance_valid(brute_one) and brute_one.health < 100000 and not is_instance_valid(hole), "a brute is too big for it, but feels it")
+	check(a.alive == 100 + 1 + 9 - 9 + all.filter(func(e): return is_instance_valid(e) and e.health > 0).size(), "and they all count as dead (%d)" % a.alive)
+	# Fire from the sky
+	await fresh.call()
+	all.clear()
+	for k in 6:
+		all.append(dummy(a, Vector3(12 + k * 2.4, 0, 14)))
+		all[k].health = 90
+	kit.have[0] = "judge"
+	aim(p, Vector3(11, 0, 14))
+	await press.call("kit1")
+	while kit.how:
+		await physics_frame
+	var fire = kit.flying[-1]
+	for i in 60 * 6: # drawn along the row
+		await physics_frame
+		aim(p, Vector3(11 + clampf((i - 70) / 200.0, 0, 1) * 15, 0, 14))
+	check(all.filter(func(e): return is_instance_valid(e) and e.health > 0).is_empty(), "the pillar of fire burns those you draw it over (%d left)" % all.filter(func(e): return is_instance_valid(e) and e.health > 0).size())
+	await frames(60 * 5)
+	check(not is_instance_valid(fire), "and goes out")
+	# New things
+	var got := []
+	for n in range(1, 12):
+		var rng := RandomNumberGenerator.new()
+		rng.seed = n
+		got.append(kit.for_floor(n, rng))
+	check(got.slice(0, 5) == ["drone", "kamikaze", "pit", "judge", "mech"] and got[6] == "apache", "something new after each of the first floors %s" % [got])
+	a.wave = 3
+	a.cash = 0
+	a.open_market()
+	var stand = get_nodes_in_group("shops").filter(func(x): return x.kind == "kit")[0]
+	check(stand.price() == 0 and stand.item == "pit", "and the first one is free")
+	stand.use()
+	check(kit.have.has("pit") and stand.price() == kit.ALL.pit.price, "but only the first ($%d)" % stand.price())
 	a.free()
 
 # Three in the air at once.

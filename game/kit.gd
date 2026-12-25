@@ -10,18 +10,26 @@ const Dart := preload("res://game/dart.gd")
 const Gunship := preload("res://game/gunship.gd")
 const Mech := preload("res://game/mech.gd")
 const Soda := preload("res://game/soda.gd")
+const Pit := preload("res://game/pit.gd")
+const Judge := preload("res://game/judge.gd")
 const SLOTS := 2
 # what: for the stand. price: there. go: when it leaves your hands, over: when you have your gun again, in seconds.
 const ALL := {
 	drone = {name = "GUN DRONE", what = "flies around you and shoots them", price = 1500, color = "7adfff", go = 0.86, over = 1.2},
 	kamikaze = {name = "KAMIKAZE DRONE", what = "dives into the thickest crowd", price = 2000, color = "ff7a4a", go = 0.84, over = 1.2},
+	pit = {name = "BOTTOMLESS GRAVE", what = "drags in everyone around it", price = 2500, color = "b06bff", go = 0.84, over = 1.2},
+	judge = {name = "JUDGEMENT", what = "fire from the sky, where you look", price = 4000, color = "fff0b0", go = 0.86, over = 1.3},
 	apache = {name = "APACHE", what = "circles the tower and tears them up", price = 6000, color = "ff4a3a", go = 0.92, over = 1.25},
 	mech = {name = "IRON COFFIN", what = "a walking tank from the sky. Climb in", price = 7500, color = "ffb040", go = 0.86, over = 1.2},
 }
+# What's new after which floor. The higher you get, the wilder it is, and the first one of each is a present.
+const UNLOCKS := {1: "drone", 2: "kamikaze", 3: "pit", 4: "judge", 5: "mech", 7: "apache"}
 # Where the thing itself is, as your eyes see it: [when, where, turned]
 const MOVES := {
 	drone = [[0.0, Vector3(0, -0.75, -0.36), Vector3(0.6, 0, 0)], [0.24, Vector3(0, -0.19, -0.47), Vector3(0.25, 0.1, 0)], [0.5, Vector3(0, -0.2, -0.46), Vector3(0.2, -0.05, 0)], [0.68, Vector3(0, -0.36, -0.43), Vector3(0.3, 0, 0)], [0.88, Vector3(0, 0.1, -0.52), Vector3(-0.15, 0, 0)]],
 	kamikaze = [[0.0, Vector3(0.6, -0.8, -0.3), Vector3(0.9, 0.3, -0.3)], [0.27, Vector3(0.23, -0.05, -0.58), Vector3(0.12, 0.08, 0.05)], [0.5, Vector3(0.23, -0.05, -0.57), Vector3(0.12, 0.05, 0.03)], [0.7, Vector3(0.31, 0.02, -0.4), Vector3(0.38, 0.1, -0.12)], [0.85, Vector3(0.1, 0.05, -0.85), Vector3(0.1, 0, 0)]],
+	pit = [[0.0, Vector3(0.3, -0.75, -0.3), Vector3(0.6, 0.4, 0)], [0.25, Vector3(0.08, -0.17, -0.44), Vector3(0.5, 0.5, 0.1)], [0.5, Vector3(0.08, -0.16, -0.43), Vector3(0.45, 0.45, 0.1)], [0.7, Vector3(0.32, 0.08, -0.25), Vector3(0.9, 0.2, -0.3)], [0.87, Vector3(0.05, 0.02, -0.75), Vector3(0.2, 0, 0)]],
+	judge = [[0.0, Vector3(0.2, -0.75, -0.3), Vector3(0.4, 0, 0)], [0.26, Vector3(0.1, -0.08, -0.46), Vector3(0.1, 0, 0.1)], [0.4, Vector3(0.12, -0.02, -0.46), Vector3(0, 0, 0.7)], [0.52, Vector3(0.08, -0.04, -0.46), Vector3(0, 0, -0.6)], [0.64, Vector3(0.12, -0.02, -0.46), Vector3(0, 0, 0.7)], [0.86, Vector3(0.1, 0.12, -0.5), Vector3(-0.3, 0, 0)]],
 	mech = [[0.0, Vector3(0.25, -0.75, -0.3), Vector3(1.0, 0, 0)], [0.25, Vector3(0.06, -0.17, -0.42), Vector3(1.3, 0.3, 0.1)], [0.5, Vector3(0.06, -0.16, -0.42), Vector3(1.25, 0.3, 0.1)], [0.7, Vector3(0.24, -0.4, -0.2), Vector3(0.6, 0.1, -0.2)], [0.87, Vector3(0.05, -0.08, -0.72), Vector3(1.4, 0, 0)]], # underarm
 	apache = [[0.0, Vector3(0.3, -0.75, -0.3), Vector3(1.0, 0, 0)], [0.25, Vector3(0.1, -0.16, -0.42), Vector3(1.15, 0.5, 0.2)], [0.52, Vector3(0.1, -0.15, -0.42), Vector3(1.1, 0.45, 0.2)], [0.75, Vector3(0.36, 0.12, -0.2), Vector3(1.9, 0.2, -0.4)], [0.93, Vector3(0.06, 0.04, -0.72), Vector3(0.3, 0, 0)]],
 }
@@ -258,11 +266,55 @@ func throw_mech(delta: float) -> void:
 		arena.play("swing", null, 1.0, 3)
 		let_go(Mech.new(), -me.basis.z * 6.5 + Vector3.UP * 3.4)
 
+# A small casket, overarm. Something in it hums.
+func throw_pit(delta: float) -> void:
+	var at: Array = Armory.along(MOVES.pit, minf(t, 0.87))
+	var gone: bool = t >= ALL.pit.go
+	if prop:
+		prop.position = at[0] + Vector3(randfn(0, 0.004), randfn(0, 0.004), 0) * smoothstep(0.2, 0.6, t)
+		prop.rotation = at[1]
+	one_handed(at, gone, delta)
+	if once(0.4):
+		arena.play("lock", null, 0.7, 4)
+		arena.play("wonder", null, 0.6, -6)
+	if once(0.62):
+		me.body.speed += Vector3(0.1, 0.1, 0.5)
+	if once(ALL.pit.go):
+		me.body.speed += Vector3(-0.1, -0.4, -1.3)
+		me.neck.speed += Vector3(-0.9, 0.4, 0.4)
+		arena.play("swing", null, 0.9, 4)
+		let_go(Pit.new(), -me.camera.global_basis.z * 13 + Vector3.UP * 2.6)
+
+# A bell, held up and rung three times.
+func throw_judge(delta: float) -> void:
+	var at: Array = Armory.along(MOVES.judge, minf(t, 0.86))
+	if prop:
+		prop.position = at[0]
+		prop.rotation = at[1]
+	one_handed(at, t > 1.0, delta, Vector3(0, 0.17, 0))
+	for k in 3:
+		if once(0.36 + k * 0.13):
+			arena.play("wave", null, 1.5 + k * 0.1, 10)
+			arena.play("wonder", null, 1.8, -8)
+			me.neck.speed += Vector3(0.2, 0, 0.3 * (k % 2 * 2 - 1))
+	if once(ALL.judge.go):
+		me.body.speed.y += 0.6
+		let_go(Judge.new(), Vector3.ZERO)
+
+# The right hand has it, the left one stays out of the way. off: where on it you hold it.
+func one_handed(at: Array, gone: bool, delta: float, off := Vector3(0, -0.02, 0.1)) -> void:
+	var right: Node3D = me.grabbing[0]
+	right.position = right.position.lerp(at[0] + Basis.from_euler(at[1]) * off if not gone else Vector3(0.02, -0.12, -0.62) if t < 0.98 else Vector3(0.36, -0.8, -0.3), 1 - exp(-delta * (36 if not gone else 13)))
+	right.rotation = Vector3(0.5, 0.25, 0.4)
+	var left: Node3D = me.grabbing[1]
+	left.position = left.position.lerp(Vector3(-0.3, -0.75, -0.3) if t < 0.14 or t > 0.6 or off.y > 0 else at[0] + Vector3(-0.1, 0.02, 0.04), 1 - exp(-delta * 16))
+	left.rotation = Vector3(0.4, -0.3, -0.7)
+
 static func at_nose(turn: Vector3) -> Vector3:
 	return Basis.from_euler(turn) * Vector3(-0.05, -0.03, -0.36)
 
 static func model(id: String) -> Node3D:
-	return {drone = Quad, kamikaze = Dart, apache = Gunship}[id].model() if id != "mech" else Mech.Look.toy()
+	return {drone = Quad, kamikaze = Dart, apache = Gunship, pit = Pit, judge = Judge}[id].model() if id != "mech" else Mech.Look.toy()
 
 # Every frame of one that a friend flies: only what turns.
 static func turn(it: Node3D, id: String, delta: float) -> void:
@@ -271,12 +323,14 @@ static func turn(it: Node3D, id: String, delta: float) -> void:
 		"kamikaze":
 			Dart.turn_prop(it, delta * 55)
 			Dart.blink(it, delta)
+		"judge": Judge.show_pillar(it, Time.get_ticks_msec() / 1000.0, 1.0)
 		"apache":
 			it.get_node("rotor").rotation.y += delta * 27
 			it.get_node("tail").rotation.x += delta * 44
 
 # Which one the stand has after this floor.
-static func for_floor(floor_number: int, _rng: RandomNumberGenerator) -> String:
-	if floor_number >= 5 and floor_number % 3 == 2:
-		return "mech"
-	return "apache" if floor_number % Arena.BOSS_EVERY == 0 else "kamikaze" if floor_number % 2 == 0 else "drone"
+static func for_floor(floor_number: int, rng: RandomNumberGenerator) -> String:
+	if floor_number in UNLOCKS:
+		return UNLOCKS[floor_number]
+	var open := UNLOCKS.keys().filter(func(n: int) -> bool: return n < floor_number)
+	return UNLOCKS[open[maxi(rng.randi() % open.size(), rng.randi() % open.size())]] # rather the later ones

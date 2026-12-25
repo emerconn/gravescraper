@@ -787,6 +787,13 @@ func hear(from: int, what: String, v: Array) -> void:
 			if fits(v, [TYPE_STRING, TYPE_VECTOR3]) and Arena.DROPS.has(v[0]):
 				arena.drop_due = false
 				arena.add_drop(v[0], v[1])
+		"pit": # one of theirs opened
+			if fits(v, [TYPE_VECTOR3]):
+				var hole := Kit.Pit.new()
+				hole.arena = arena
+				hole.theirs = true
+				arena.game.add_child(hole)
+				hole.position = v[0]
 		"shell":
 			if fits(v, [TYPE_STRING, TYPE_VECTOR2I, TYPE_VECTOR3]) and arena.shell:
 				arena.quiet = true

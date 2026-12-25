@@ -29,7 +29,7 @@ const BEHIND := 0.1 # seconds: you see them where they were that long ago, or th
 const FLASH := 0.05
 const DRONE := 15 # bytes for each thing they have in the air: what, which one, where, and how it's turned
 const AIR := ["drone", "kamikaze", "apache", "sickle", "stone", "urn", "rope", "mark",
-	"mech_hull", "mech_lid", "mech_thigh", "mech_shin", "mech_foot", "mech_upper", "mech_gun", "mech_barrels", "mech_ram", "mech_fist", "mech_jaw_up", "mech_jaw_low", "mech_eye"] # what that can be: from their pockets (kit.gd), then from their guns (smith.gd)
+	"mech_hull", "mech_lid", "mech_thigh", "mech_shin", "mech_foot", "mech_upper", "mech_gun", "mech_barrels", "mech_ram", "mech_fist", "mech_jaw_up", "mech_jaw_low", "mech_eye", "judge"] # what that can be: from their pockets (kit.gd), then from their guns (smith.gd)
 
 var travelled := 0.0
 var arena: Node3D
@@ -303,6 +303,9 @@ static func snap_drones(p: CharacterBody3D, floor_now: int) -> PackedByteArray:
 			for part: String in d.look:
 				if d.look[part].visible:
 					all.append(["mech_" + part.rstrip("01"), d.look[part].get_instance_id(), d.look[part].global_transform])
+		elif is_instance_valid(d) and (d is Kit.Pit or d is Kit.Judge): # the first is told once, when it opens
+			if d is Kit.Judge and d.is_inside_tree() and d.look.visible:
+				all.append(["judge", d.get_instance_id(), d.global_transform])
 		elif is_instance_valid(d) and d.is_inside_tree() and d.look.is_visible_in_tree():
 			all.append(["drone" if d is Kit.Quad else "kamikaze" if d is Kit.Dart else "apache", d.get_instance_id(), d.look.global_transform])
 			if d is Kit.Dart and is_instance_valid(d.mark): # where it comes down
@@ -326,7 +329,7 @@ func take_drones(b: PackedByteArray, at: float) -> void:
 		var kind: String = AIR[b[i] % AIR.size()]
 		there[id] = true
 		if not drones.has(id):
-			var it: Node3D = Kit.model(kind) if kind in Kit.ALL else Kit.Mech.Look.part(kind.trim_prefix("mech_")) if kind.begins_with("mech_") else Smith.thing(kind, held, arena)
+			var it: Node3D = Kit.Judge.pillar() if kind == "judge" else Kit.model(kind) if kind in Kit.ALL else Kit.Mech.Look.part(kind.trim_prefix("mech_")) if kind.begins_with("mech_") else Smith.thing(kind, held, arena)
 			it.top_level = true
 			it.scale = Vector3.ONE * {drone = Kit.Quad.GROWS, kamikaze = Kit.Dart.GROWS, apache = Kit.Gunship.BIG}.get(kind, 1.0)
 			it.hide()
