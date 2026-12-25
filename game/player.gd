@@ -1470,7 +1470,13 @@ func lightning(s: Dictionary) -> void:
 		else:
 			trail(to, Color(s.glow), s.get("wide", 0.07), 0.15)
 		at.slow = 1.0
-		at.hurt(s.damage)
+		if s.has("wide") and done.size() > 2: # they're fried, and don't all burst
+			at.sliced = true
+			smith.fry(at)
+		if done.size() < 2:
+			at.hurt(s.damage)
+		else: # a dozen dying at once is too much for one step
+			arena.later.append([at.get_instance_id(), "hurt", [s.damage]])
 		done.append(at)
 		from = to
 		at = nearest(at.position, 7, done)

@@ -728,6 +728,19 @@ func discharge(g: Dictionary, s: Dictionary) -> Dictionary:
 	arena.play("boom", null, 1.5, -6 + many * 2)
 	return s
 
+# Black and smoking.
+func fry(e) -> void:
+	if e.pieces.size() < e.own or e.boss:
+		return
+	arena.later.append([e.get_instance_id(), "blacken", []])
+	var fumes = arena.burst(chest(e), Color("2a2622"), 5, 0.13)
+	fumes.shine = 0
+	fumes.direction = Vector3.UP
+	fumes.fastest = 1.2
+	fumes.gravity = -0.4
+	fumes.life = 1.6
+	fumes.shrinks = true
+
 # --- The bone mill ---
 
 func mill(delta: float) -> void:
