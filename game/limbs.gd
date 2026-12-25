@@ -259,7 +259,7 @@ func floor_at(at: Vector3, here: Vector3) -> Vector3:
 			at.z = well.position.y + (floorf((at.z - well.position.y) / run) + 0.5) * run
 	for back in [0.0, 0.5, 0.8]:
 		var spot := at.lerp(here, back)
-		var hit: Dictionary = arena.ray(Vector3(spot.x, here.y + 0.7, spot.z), Vector3(spot.x, here.y - 0.9, spot.z), Arena.WORLD)
+		var hit: Dictionary = arena.ray(Vector3(spot.x, here.y + 0.7, spot.z), Vector3(spot.x, here.y - 0.9, spot.z), Arena.SOLID)
 		if hit:
 			return hit.position
 	return Vector3(here.x, here.y, here.z)
@@ -315,13 +315,13 @@ func find() -> void:
 		for ahead: Vector3 in [Vector3(-0.62, 0, -0.78), Vector3(-0.2, 0, -0.98), Vector3(-0.9, 0, -0.43)]: # the first one you can reach
 			var from := me.position + Vector3.UP * 0.95 + me.basis.x * -0.1
 			var way: Vector3 = me.basis * ahead
-			var hit: Dictionary = arena.ray(from, from + way, Arena.WORLD | Arena.FENCE)
+			var hit: Dictionary = arena.ray(from, from + way, Arena.SOLID | Arena.FENCE)
 			if not hit or absf(hit.normal.y) > 0.3:
 				continue
 			var what := ""
 			var there := spot
 			var into: Vector3 = -hit.normal
-			var top: Dictionary = arena.ray(hit.position + into * 0.12 + Vector3.UP * 0.85, hit.position + into * 0.12 + Vector3.DOWN * 0.15, Arena.WORLD)
+			var top: Dictionary = arena.ray(hit.position + into * 0.12 + Vector3.UP * 0.85, hit.position + into * 0.12 + Vector3.DOWN * 0.15, Arena.SOLID)
 			if top and top.position.y > hit.position.y - 0.1: # something low: a hand on top of it
 				what = "rail"
 				there = facing_it(top.position - into * 0.05, Vector3.DOWN, (into + way * 0.4).normalized())
@@ -330,10 +330,16 @@ func find() -> void:
 				var high: Vector3 = hit.position + Vector3.UP * (0.36 + clampf(me.camera.rotation.x, -0.4, 0.4) * 0.5)
 				var along_it := (high - shoulder).slide(into).normalized() # the way your arm goes, so the wrist hardly bends
 				there = facing_it(high - into * 0.03, into, (Vector3.UP * 0.7 + along_it * Vector3(1, 0, 1)).slide(into).normalized())
+				if not arena.ray(high - into * 0.2, high + into * 0.35, Arena.WORLD): # a window over a low wall
+					what = ""
 			else: # only the invisible fence. In a gap a real railing stands there, on a kerb, but not above it or above a parapet
 				var ground: float = arena.floor_y(maxi(arena.wave, 1))
-				var kerb: Dictionary = arena.ray(hit.position + into * 0.3, hit.position + into * 0.3 + Vector3.DOWN * 1.5, Arena.WORLD)
-				if kerb and kerb.position.y < ground + Arena.KERB_H + 0.1 and absf(me.position.y - ground) < 0.25:
+				var kerb: Dictionary = arena.ray(hit.position + into * 0.3, hit.position + into * 0.3 + Vector3.DOWN * 1.5, Arena.SOLID)
+				var storey: float = (me.position.y - ground) / Arena.Rig.HIGH
+				if arena.rig and absf(storey) > 0.5 and absf(storey - roundf(storey)) < 0.08: # on a walkway there's one wherever there's a fence
+					what = "rail"
+					there = facing_it(Vector3(hit.position.x, me.position.y + Arena.Rig.RAIL + 0.04, hit.position.z), Vector3.DOWN, (into + way * 0.4).normalized())
+				elif kerb and kerb.position.y < ground + Arena.KERB_H + 0.1 and absf(me.position.y - ground) < 0.25:
 					what = "rail"
 					there = facing_it(Vector3(hit.position.x, ground + 1.14, hit.position.z) + into * 0.3, Vector3.DOWN, (into + way * 0.4).normalized())
 			if what and too_far(there) < (0.04 if what == was else 0.005):

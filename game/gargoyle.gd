@@ -69,7 +69,7 @@ func be(now: String) -> void:
 	mood = now
 	since = 0
 	set_hull()
-	collision_mask = Arena.WORLD | Arena.FENCE if now in ["ground", "stuck"] else 0
+	collision_mask = Arena.SOLID | Arena.FENCE if now in ["ground", "stuck"] else 0
 
 func set_hull() -> void:
 	if crawling:

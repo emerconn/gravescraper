@@ -230,6 +230,8 @@ var screamed := false
 var rising := RISE
 var unseen := 0.0
 var ground := 0.0
+var vaults := Vector3.ZERO # it doesn't come out of a grave but climbs over an edge: which way is out
+var lands_at := Vector3.ZERO # and where it lands
 var stride := randf() * TAU
 var groan := randf_range(0, 6)
 var throat := 1.0
@@ -269,7 +271,7 @@ func _ready() -> void:
 	ground = position.y
 	position.y -= DEPTH * size
 	collision_layer = Arena.ENEMY
-	collision_mask = Arena.WORLD | Arena.FENCE
+	collision_mask = Arena.SOLID | Arena.FENCE
 	hull.shape = CapsuleShape3D.new()
 	hull.shape.radius = 0.45
 	hull.shape.height = 1.8 * size
@@ -409,7 +411,7 @@ func tread(n: int, beat: float, swing: float, home: Vector3, lead: float, high: 
 
 # How high what lies there is: a body, or a step. It may trip over it.
 func step_on(at: Vector3) -> float:
-	var hit: Dictionary = arena.ray(at + Vector3.UP * 0.6, at + Vector3.DOWN * 0.3, Arena.WORLD | Arena.DEAD)
+	var hit: Dictionary = arena.ray(at + Vector3.UP * 0.6, at + Vector3.DOWN * 0.3, Arena.SOLID | Arena.DEAD)
 	var up := clampf(hit.position.y - position.y, -0.2, 0.5) if hit else 0.0
 	if up > 0.06 and hit.collider is RigidBody3D:
 		hit.collider.apply_impulse((flow.normalized() * 1.2 + Vector3.UP * 0.4) * hit.collider.mass, hit.position - hit.collider.global_position)
@@ -762,12 +764,26 @@ func climb(delta: float) -> void:
 	var before := 1 - rising / RISE
 	rising -= delta
 	var t := 1 - maxf(rising, 0) / RISE
-	position.y = ground - DEPTH * size * (1 - height(t))
+	var lip := Arena.PARAPET_H if vaults else 0.0
+	position.y = ground + lip - DEPTH * size * (1 - height(t))
+	if vaults:
+		var out := lands_at + vaults * 1.25 * (1 - smoothstep(0.84, 1.0, t))
+		position = Vector3(out.x, position.y, out.z)
+		if rising <= 0:
+			velocity = Vector3.ZERO
+			if randf() < 0.45: # head first
+				limp()
+				shove(-vaults * randf_range(2, 3.5) + Vector3.UP)
+			vaults = Vector3.ZERO
+			return
 	for k in 4: # the earth moves with every heave
 		var when: float = [0.05, 0.28, 0.52, 0.74][k]
-		if before < when and t >= when:
+		if before < when and t >= when and vaults:
+			arena.play("knuckle" if k else "groan", position + Vector3.UP * 2, 1.3, -2)
+			arena.burst(Vector3(position.x, ground + lip, position.z), Color("6a665e"), 12, 0.07)
+		elif before < when and t >= when:
 			arena.dig(Vector3(position.x, ground + 0.1, position.z) - basis.z * 0.2, [1.0, 0.8, 1.3, 0.7][k] * size)
-	var top := (ground - position.y) / size # where the floor is, seen from the feet
+	var top := (ground + lip - position.y) / size # where the floor is, seen from the feet
 	stride += delta * 5
 	if crawling and t > 0.7:
 		crawl()
@@ -911,7 +927,7 @@ func _physics_process(delta: float) -> void:
 			dir -= flat.normalized()
 	elif arena.player.fall.helpless(): # what's left of them after a KABOOM waits until you're on your feet
 		dir = -flat * float(dist < KEEPS_OFF)
-	elif dist > MELEE_RANGE * 0.7 or not sees or kept > 0:
+	elif dist > MELEE_RANGE * 0.7 or not sees or kept > 0 or absf(to.y) > 1.7: # it may stand right above you, or below
 		dir = flat
 		if route.size() > 2:
 			dir = arena.cell_center(route[1].x, route[1].y) - position
@@ -1361,6 +1377,8 @@ func die() -> void:
 	add_to_group("bodies")
 	if crawling and arena.has("splash"):
 		arena.blast.call_deferred(position + Vector3.UP * 0.4, 3.4, 90)
+	if vaults: # it lets go, and it's a long way down
+		rising = 0
 	var buried := rising > 0
 	if buried and not torn_out(): # still in the ground
 		collision_layer = 0
@@ -2128,7 +2146,7 @@ func limp(joined := true) -> void:
 		b.continuous_cd = true # or fast ones go through walls
 		b.angular_damp = 0.6
 		b.collision_layer = Arena.ENEMY if health > 0 else Arena.DEAD
-		b.collision_mask = Arena.WORLD | Arena.ROOF
+		b.collision_mask = Arena.SOLID | Arena.ROOF
 		if parts.is_empty(): # only torsos bump into each other, which is enough and much cheaper
 			b.collision_layer |= Arena.BODY
 			b.collision_mask |= Arena.BODY
@@ -2242,7 +2260,7 @@ func end_flight() -> void:
 	if goals:
 		goals = []
 		for b in parts:
-			b.collision_mask |= Arena.WORLD | Arena.ROOF
+			b.collision_mask |= Arena.SOLID | Arena.ROOF
 
 func fly(delta: float) -> void:
 	var torso := parts[0]
@@ -2300,7 +2318,7 @@ func crash(way: Vector3) -> void:
 	var torso := parts[0]
 	var hit: Dictionary = arena.ray(torso.position - way * 0.5, torso.position + way * 1.5, Arena.WORLD)
 	if not hit: # skimming the floor
-		hit = arena.ray(torso.position, torso.position + Vector3.DOWN * 0.9, Arena.WORLD)
+		hit = arena.ray(torso.position, torso.position + Vector3.DOWN * 0.9, Arena.SOLID)
 	var out: Vector3 = hit.normal if hit else Vector3.UP
 	arena.crater(hit.get("position", torso.position), out, way, not hit.is_empty())
 	arena.play("collision", hit.get("position", torso.position), 0.75, 5)
@@ -2482,7 +2500,7 @@ func gather() -> void:
 
 # Its body parts swing back into place while it gets to its feet.
 func stand(time := GET_UP) -> void:
-	var floor_hit: Dictionary = arena.ray(parts[0].position, parts[0].position + Vector3.DOWN * 3, Arena.WORLD)
+	var floor_hit: Dictionary = arena.ray(parts[0].position, parts[0].position + Vector3.DOWN * 3, Arena.SOLID)
 	if not floor_hit:
 		return
 	position = floor_hit.position

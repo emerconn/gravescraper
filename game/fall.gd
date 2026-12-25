@@ -176,10 +176,10 @@ func room(most: float) -> float:
 		var to := ok + 0.3
 		for high: float in [0.4, 1.4]:
 			var from := me.position + Vector3.UP * high
-			if arena.ray(from, from + away * (to + 0.5), Arena.WORLD | Arena.FENCE):
+			if arena.ray(from, from + away * (to + 0.5), Arena.SOLID | Arena.FENCE):
 				return ok
 		var under := me.position + away * to + Vector3.UP * 0.5
-		var ground: Dictionary = arena.ray(under, under + Vector3.DOWN * 0.8, Arena.WORLD)
+		var ground: Dictionary = arena.ray(under, under + Vector3.DOWN * 0.8, Arena.SOLID)
 		if not ground or absf(ground.position.y - me.position.y) > 0.12 or ground.normal.y < 0.98:
 			return ok
 		ok = to
@@ -314,7 +314,7 @@ func aftershock() -> void:
 func rain(blind: bool) -> void:
 	var out := Vector3.FORWARD.rotated(Vector3.UP, me.rotation.y + randf_range(0.45, 1.2) * [-1, 1].pick_random() if not blind else randf() * TAU) # beside what you look at, or it lies in front of your eyes
 	var at: Vector3 = me.position + out * randf_range(3.0, 6.0)
-	var under: Dictionary = arena.ray(at + Vector3.UP * 3, at + Vector3.DOWN * 0.6, Arena.WORLD)
+	var under: Dictionary = arena.ray(at + Vector3.UP * 3, at + Vector3.DOWN * 0.6, Arena.SOLID)
 	if not under or under.position.y > me.position.y + 0.3: # on a wall, or over the edge
 		return
 	var lump: RigidBody3D

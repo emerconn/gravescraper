@@ -29,7 +29,7 @@ func _init(body: Node3D, at_base: Variant = null, turned := 0.0) -> void:
 	e = body
 	arena = e.arena
 	var at: Vector3 = e.parts[0].position
-	var under: Dictionary = arena.ray(at, at + Vector3.DOWN * 4, Arena.WORLD)
+	var under: Dictionary = arena.ray(at, at + Vector3.DOWN * 4, Arena.SOLID)
 	base = under.position if under else at + Vector3.DOWN * 0.3
 	var to: Vector3 = arena.player.position - base
 	facing = atan2(-to.x, -to.z)

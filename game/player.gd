@@ -219,7 +219,7 @@ func bind(action: String, event: InputEvent) -> void:
 func _ready() -> void:
 	process_priority = -1 # before what's drawn on the screen, which follows the sights
 	collision_layer = Arena.PLAYER
-	collision_mask = Arena.WORLD | Arena.FENCE | Arena.ROOF | Kit.Mech.SUIT
+	collision_mask = Arena.SOLID | Arena.FENCE | Arena.ROOF | Kit.Mech.SUIT
 	var shape := CollisionShape3D.new()
 	shape.shape = CapsuleShape3D.new()
 	shape.shape.radius = 0.4

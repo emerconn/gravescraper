@@ -28,6 +28,7 @@ const Bits := preload("res://game/bits.gd")
 const Rites := preload("res://game/rites.gd")
 const Vents := preload("res://game/vents.gd")
 const Shell := preload("res://game/shell.gd")
+const Rig := preload("res://game/rig.gd")
 const Chain := preload("res://game/chain.gd")
 const Net := preload("res://game/net.gd")
 const Coop := preload("res://game/coop.gd")
@@ -117,6 +118,8 @@ const ENEMY := 4
 const BODY := 16 # ragdoll torsos, so they bump into each other
 const DEAD := 32 # bodies and loose parts: shots tear them up and go on
 const ROOF := 64 # ceilings (shell.gd). Only what moves or shoots meets them: looking up at the sky doesn't
+const GRATE := 128 # walkways (rig.gd): you stand on them, and see and shoot through them
+const SOLID := WORLD | GRATE # whatever can be stood on
 const FENCE := 8 # invisible: keeps everyone on the tower but lets shots out
 
 static var best := 0
@@ -141,6 +144,7 @@ var map := {} # the floor being fought on (floors.gd)
 var area := Rect2i(0, 0, COLS, ROWS) # and which cells it covers
 var level: Node3D # the floor being fought on
 var shell: Shell # what makes it the inside of a building, or null
+var rig: Rig # what makes it an oil rig, or null
 var cover := 0.0 # 1 when there's a ceiling over you
 var next: Node3D # the floor above, only once this one is cleared
 var steps: Array[MeshInstance3D] = [] # of the stairs up to it, bottom first
@@ -424,7 +428,7 @@ func use_map(floor_number: int) -> void:
 	grid.fill_solid_region(grid.region, false)
 	spawns.clear()
 	for at: Vector2i in map:
-		if map[at] in "#c ":
+		if map[at] in "#c /":
 			grid.set_point_solid(at)
 		elif map[at] == "S":
 			spawns.append(cell_center(at.x, at.y) + Vector3.UP * floor_y(floor_number))
@@ -432,10 +436,10 @@ func use_map(floor_number: int) -> void:
 # Which way to fall for something lying over the edge of the floor. Zero if it isn't.
 func off_edge(p: Vector3) -> Vector3:
 	var at := cell_of(p)
-	return Vector3.ZERO if map[at] != " " else (cell_center(at.x, at.y) - p) * Vector3(1, 0, 1)
+	return Vector3.ZERO if map[at] != " " or rig and rig.holds(p) else (cell_center(at.x, at.y) - p) * Vector3(1, 0, 1)
 
 func is_roof(p: Vector3) -> bool:
-	return map.get(Vector2i(floori(p.x / CELL), floori(p.z / CELL)), " ") != " "
+	return map.get(Vector2i(floori(p.x / CELL), floori(p.z / CELL)), " ") != " " or rig != null and rig.holds(p)
 
 # The upper part of a parapet: whoever aims there means over it.
 func is_low_edge(p: Vector3) -> bool:
@@ -517,7 +521,7 @@ static func pieces(map: Dictionary, what: String, most: int, but := Rect2i()) ->
 
 # The floor itself, in metres.
 static func ground_plan(tower: int, floor_number: int, most: int, but := Rect2i()) -> Array:
-	return pieces(Floors.generate(tower, floor_number), ".#cPSHD", most, but).map(func(r: Rect2i) -> Rect2: return Rect2(r.position * CELL, r.size * CELL))
+	return pieces(Floors.generate(tower, floor_number), ".#cPSHD/", most, but).map(func(r: Rect2i) -> Rect2: return Rect2(r.position * CELL, r.size * CELL))
 
 func build_floor(floor_number: int) -> Node3D:
 	var root := Node3D.new()
@@ -534,7 +538,14 @@ func build_floor(floor_number: int) -> Node3D:
 		inside = Shell.new()
 		inside.setup(self, floor_number, look)
 		root.add_child(inside)
-	var lamps := add_edges(root, plan, look, inside)
+	var frame: Rig = null
+	if Floors.shell(tower_seed, floor_number) == "rig":
+		frame = Rig.new()
+		root.add_child(frame)
+		frame.setup(self, floor_number, look)
+	var lamps := add_edges(root, plan, look, inside, frame)
+	if frame:
+		frame.build(root)
 	# dress() makes these look like something.
 	for r in pieces(plan, "#", 99):
 		box(root, Vector3(r.position.x + r.size.x / 2.0, WALL_H / 2 / CELL, r.position.y + r.size.y / 2.0) * CELL, Vector3(r.size.x * CELL, WALL_H, r.size.y * CELL), null)
@@ -544,7 +555,8 @@ func build_floor(floor_number: int) -> Node3D:
 		if plan[at] == "P" and floor_number == 1:
 			player.position = cell_center(at.x, at.y)
 		elif plan[at] == "H":
-			add_pickup(root, cell_center(at.x, at.y))
+			var up_there: Array = frame.rig.nodes.filter(func(c: Vector2i) -> bool: return Vector3i(c.x, 1, c.y) in frame.rig.decks) if frame else []
+			add_pickup(root, cell_center(at.x, at.y) if not up_there else cell_center(up_there[-1].x, up_there[-1].y) + Vector3.UP * Rig.HIGH) # something to go up for
 	if inside:
 		inside.glaze()
 		inside.add_lamps(root)
@@ -557,22 +569,24 @@ func build_floor(floor_number: int) -> Node3D:
 
 # A parapet around the floor, a railing you can see down through at gaps in it, and a lamp on every corner that sticks out.
 # Returns where the lamps are.
-func add_edges(root: Node3D, plan: Dictionary, look: Dictionary, inside: Shell = null) -> Array[Vector3]:
+func add_edges(root: Node3D, plan: Dictionary, look: Dictionary, inside: Shell = null, frame: Rig = null) -> Array[Vector3]:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([look.name, plan.size()])
 	var rock := rock_of(look)
 	var corners := []
 	var rails := []
 	var outside := func(at: Vector2i) -> bool: return Floors.WAYS.any(func(way: Vector2i) -> bool: return at + way not in plan)
-	var none := func(at: Vector2i) -> bool: return plan.get(at, " ") == " "
+	var gates: Dictionary = frame.rig.gates if frame else {}
 	for way in Floors.WAYS:
+		var none := func(at: Vector2i) -> bool: return plan.get(at, " ") == " "
+		var is_edge := func(at: Vector2i) -> bool: return not none.call(at) and none.call(at + way) and [at, way] not in gates
 		var along := Vector2i(absi(way.y), absi(way.x))
 		var axis := 0 if along.x else 1
 		for at: Vector2i in plan:
-			if none.call(at) or not none.call(at + way) or not none.call(at - along) and none.call(at - along + way):
+			if not is_edge.call(at) or is_edge.call(at - along):
 				continue # not at an edge, or in the middle of one
 			var end := at
-			while not none.call(end + along) and none.call(end + along + way):
+			while is_edge.call(end + along):
 				end += along
 			var r := Rect2(at * CELL, (end - at + Vector2i.ONE) * CELL)
 			if way.x + way.y > 0:
@@ -598,7 +612,15 @@ func add_edges(root: Node3D, plan: Dictionary, look: Dictionary, inside: Shell =
 				for i in ceili(long / CELL) + 1:
 					var by := minf(i * CELL, long - 0.1) - long / 2 + 0.05
 					rails.append([Transform3D(Basis(), Vector3(c.x + (by if axis == 0 else 0.0), 0.72, c.y + (by if axis == 1 else 0.0))), Vector3(0.07, 0.76, 0.07), steel])
-			box(root, Vector3(c.x, FLOOR_H / 2, c.y), Vector3(r.size.x, FLOOR_H, r.size.y), null, FENCE)
+			if not frame:
+				box(root, Vector3(c.x, FLOOR_H / 2, c.y), Vector3(r.size.x, FLOOR_H, r.size.y), null, FENCE)
+				continue
+			box(root, Vector3(c.x, 1.4, c.y), Vector3(r.size.x, 2.8, r.size.y), null, FENCE)
+			for k in absi((end - at).x) + absi((end - at).y) + 1: # and above that, except where a walkway goes over it
+				var here := at + along * k
+				if Vector3i(here.x, 1, here.y) not in frame.rig.decks or Vector3i(here.x + way.x, 1, here.y + way.y) not in frame.rig.decks:
+					var over := cell_center(here.x, here.y) + Vector3(way.x, 0, way.y) * (1 + PARAPET_W / 2)
+					box(root, over + Vector3.UP * 4.6, Vector3(CELL, 3.6, PARAPET_W) if axis == 0 else Vector3(PARAPET_W, 3.6, CELL), null, FENCE)
 	batch(root, rails)
 	var lamps: Array[Vector3] = []
 	for corner: Array in corners:
@@ -660,6 +682,8 @@ func smash(at: Vector2i, way: Vector3) -> void:
 func break_crate(at: Vector2i, way: Vector3) -> void:
 	map[at] = "."
 	grid.set_point_solid(at, false)
+	if rig:
+		rig.open(at)
 	var middle := cell_center(at.x, at.y)
 	for shape: CollisionShape3D in level.get_node("solid%d" % WORLD).get_children():
 		if shape.position.is_equal_approx(middle + Vector3.UP * CRATE_H / 2):
@@ -1509,6 +1533,7 @@ func enter_next() -> void:
 # Which building you're in, and what the rain needs to know about it.
 func settle_in() -> void:
 	shell = level.get_node_or_null("shell")
+	rig = level.get_node_or_null("rig")
 	city.shelter(shell)
 
 # The stairs rise together to become the floor: the top step locks in first, the bottom one last.
@@ -1637,6 +1662,12 @@ func spawn_enemy(kind := "") -> void:
 	if not legs and not e.boss and kind not in RARE:
 		e.start_legless()
 	alive += 1
+	var edge: Variant = way_over(near_to) if not shell and legs and wave > 1 and kind in ["walker", "runner", "spitter", "host"] and randf() < 0.28 else null
+	if edge:
+		e.position = edge[0] + Vector3.DOWN * Enemy.DEPTH
+		e.ground = edge[0].y
+		e.lands_at = edge[0]
+		e.vaults = edge[1]
 	if how:
 		e.whose = prey if coop else -1
 		shell.let_in(e, how)
@@ -1644,6 +1675,21 @@ func spawn_enemy(kind := "") -> void:
 		coop.born(e, prey, maxi(to_spawn - 1, 0))
 	if shell and to_spawn > 1 and randf() < 0.45:
 		shell.warn(near_to)
+
+# A place at the edge of the roof where somebody can climb over: [where they come down, which way is out], or null.
+func way_over(near_to: Vector3) -> Variant:
+	var found := []
+	for at: Vector2i in map:
+		if map[at] != "." or Floors.kept_clear(at, wave):
+			continue
+		var here := cell_center(at.x, at.y) + Vector3.UP * floor_y(wave)
+		var far := Vector2(here.x - near_to.x, here.z - near_to.z).length()
+		if far < 6 or far > 22:
+			continue
+		for way in Floors.WAYS:
+			if map.get(at + way, " ") == " " and not (rig and Vector3i(at.x + way.x, -1, at.y + way.y) in rig.rig.decks):
+				found.append([here + Vector3(way.x, 0, way.y) * 0.35, Vector3(way.x, 0, way.y)])
+	return found.pick_random() if found else null
 
 # Whether this machine moves it.
 func is_ours(e: Enemy) -> bool:
@@ -1811,7 +1857,7 @@ func game_over() -> void:
 	play("die")
 
 func path(from: Vector3, to: Vector3) -> Array[Vector2i]:
-	return grid.get_id_path(cell_of(from), cell_of(to), true)
+	return grid.get_id_path(cell_of(from), cell_of(to), true) if not rig else rig.path(from, to)
 
 func ray(from: Vector3, to: Vector3, mask: int, skip: Array[RID] = []) -> Dictionary:
 	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, mask, skip))
@@ -1983,7 +2029,7 @@ func listen(delta: float) -> void:
 func toss(what: MeshInstance3D, speed: Vector3, clinks := 0.42) -> RigidBody3D:
 	var b := RigidBody3D.new()
 	b.collision_layer = DEAD
-	b.collision_mask = WORLD
+	b.collision_mask = SOLID
 	b.continuous_cd = true
 	var box: AABB = what.get_aabb()
 	var from := what.global_transform
@@ -2048,7 +2094,7 @@ func gib_body(m: MeshInstance3D, from: Transform3D, box: AABB, speed: Vector3, l
 	m.position = -box.get_center() * size
 	var b := RigidBody3D.new()
 	b.collision_layer = DEAD
-	b.collision_mask = WORLD
+	b.collision_mask = SOLID
 	b.mass = 3
 	if not look:
 		b.set_meta("flesh", true)

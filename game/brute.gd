@@ -120,11 +120,11 @@ func is_open(target: Vector3) -> bool:
 	for side: float in [-1, 1]:
 		var from := position + aside * side + Vector3.UP * 0.7
 		var to := target + aside * side + Vector3.UP * 0.7
-		var hit: Dictionary = arena.ray(from, to, Arena.WORLD | Arena.FENCE)
+		var hit: Dictionary = arena.ray(from, to, Arena.SOLID | Arena.FENCE)
 		for k in 6: # it may go through crates
 			if hit and breaks_through() and crate_at(hit.position - hit.normal * 0.1):
 				from = hit.position - hit.normal * 0.1
-				hit = arena.ray(from, to, Arena.WORLD | Arena.FENCE)
+				hit = arena.ray(from, to, Arena.SOLID | Arena.FENCE)
 		if hit:
 			return false
 	return true

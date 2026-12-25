@@ -266,7 +266,7 @@ func lands_at(near: Vector3) -> Vector3:
 		if space.intersect_shape(room, 1).is_empty():
 			best = at
 			least = far
-	var ground: Dictionary = arena.ray(best + Vector3.UP, best + Vector3.DOWN * 4, Arena.WORLD)
+	var ground: Dictionary = arena.ray(best + Vector3.UP, best + Vector3.DOWN * 4, Arena.SOLID)
 	return ground.position if ground else best
 
 # From here on it's falling, straight down onto that spot, whatever is in between.
@@ -307,6 +307,8 @@ func home(i: int) -> Vector3:
 	return Basis(Vector3.UP, facing) * Vector3(0.36 - i * 0.72, 0, 0.06)
 
 func come(_delta: float) -> void:
+	if arena.shell and absf(position.y - arena.shell.top()) < 3: # through the ceiling
+		arena.shell.open_roof(goal, 1.7)
 	var u := t / COMES
 	position = goal + Vector3.UP * DROPS_FROM * maxf(1 - u * lerpf(0.6, 1.0, u), 0)
 	stand_feet(position)
@@ -599,11 +601,11 @@ func way_out() -> Vector3:
 	room.shape = CapsuleShape3D.new()
 	room.shape.radius = 0.4
 	room.shape.height = 1.7
-	room.collision_mask = Arena.WORLD | Arena.FENCE
+	room.collision_mask = Arena.SOLID | Arena.FENCE
 	for turn: float in [0.0, 0.6, -0.6, 1.4, -1.4, 2.2, -2.2, PI]:
 		var at: Vector3 = me.position + (-me.basis.z).rotated(Vector3.UP, turn) * 1.45
 		room.transform.origin = at + Vector3.UP * 1.0
-		if arena.ray(at + Vector3.UP * 0.6, at + Vector3.DOWN * 0.8, Arena.WORLD) and space.intersect_shape(room, 1).is_empty():
+		if arena.ray(at + Vector3.UP * 0.6, at + Vector3.DOWN * 0.8, Arena.SOLID) and space.intersect_shape(room, 1).is_empty():
 			return at
 	return me.position
 
@@ -911,7 +913,7 @@ func walk(delta: float) -> void:
 	var f := feet[stepping]
 	f.t = minf(f.t + delta / (STEP if ramming <= 0 else 0.12), 1)
 	var to: Vector3 = me.position + home(stepping) + flat * (STEP + PLANTED) * 0.62 + flat * STEP * (1 - f.t)
-	var ground: Dictionary = arena.ray(Vector3(to.x, me.position.y + 0.9, to.z), Vector3(to.x, me.position.y - 0.9, to.z), Arena.WORLD)
+	var ground: Dictionary = arena.ray(Vector3(to.x, me.position.y + 0.9, to.z), Vector3(to.x, me.position.y - 0.9, to.z), Arena.SOLID)
 	to.y = ground.position.y if ground else me.position.y
 	var u := smoothstep(0, 1, f.t)
 	f.at = f.from.lerp(to, u) + Vector3.UP * sin(pow(f.t, 1.4) * PI) * (0.3 if moving else 0.16)

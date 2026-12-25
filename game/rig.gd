@@ -1,0 +1,468 @@
+extends Node3D
+# What makes a floor an oil rig: walkways of steel grating a storey above the floor, others hanging a storey below it in the shafts,
+# and ramps between them. You can see and shoot through the grating, but nobody falls through it (Arena.GRATE).
+# `lay` decides where all of it goes, when the floor's map is made (floors.gd). One of these hangs on each such floor ("rig"),
+# and arena.rig is the one you're on, or null. It also knows the way for whoever walks, because here two can be on the same
+# cell, one above the other.
+
+const Arena := preload("res://game/arena.gd")
+const Floors := preload("res://game/floors.gd")
+const HIGH := 3.0 # from one level to the next. Everybody but a boss fits under it
+const THICK := 0.12
+const LONG := 3 # cells a ramp takes
+const RAIL := 1.05
+const STEEL := ["4a5056", "3c4146", "565d64"]
+const YELLOW := "c8941c"
+const PLANS := { # platforms up there, shafts, and how big those are
+	gantry = {nodes = 7, shafts = 2, from = 6, to = 8},
+	derrick = {nodes = 6, shafts = 1, from = 9, to = 11},
+	stacks = {nodes = 9, shafts = 1, from = 6, to = 7},
+}
+
+static var laid := {} # the same key as in Floors.made: what goes on that map
+
+var arena: Node3D
+var plan := {}
+var rig := {}
+var nav := AStar3D.new()
+var ids := {} # Vector3i(x, level, y): its point
+var slopes := {} # cell: the points of ramps there, as [point, height]
+var boxes := []
+var paint: RefCounted
+var drills: Array[Node3D] = []
+var beacons: Array[Node3D] = []
+var flare: OmniLight3D
+var flare_at := Vector3.ZERO
+var clock := 0.0
+
+# --- Where it goes ---
+
+static func of(tower: int, floor_number: int) -> Dictionary:
+	Floors.generate(tower, floor_number)
+	return laid.get(Vector3i(tower, floor_number, int(floor_number in Floors.picked)), {})
+
+# Shafts in the floor, through which you look down the tower. Done first, so that the rest of the map goes around them.
+static func shafts(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i, n: int, kind: String) -> Array[Rect2i]:
+	var all: Array[Rect2i] = []
+	var size: Dictionary = PLANS[kind]
+	for tries in 300:
+		if all.size() == size.shafts:
+			break
+		var most: int = size.to if tries < 150 else 6
+		var least: int = size.from if tries < 150 else 5
+		var hole := Rect2i(Vector2i.ZERO, Vector2i(rng.randi_range(least, most), rng.randi_range(least, most)))
+		for i in 2:
+			hole.position[i] = rng.randi_range(inside.position[i] + 2, maxi(inside.position[i] + 2, inside.end[i] - hole.size[i] - 2))
+		if not inside.grow(-1).encloses(hole) or all.any(func(o: Rect2i) -> bool: return o.grow(3).intersects(hole)):
+			continue
+		var free := true
+		for x in range(hole.position.x - 1, hole.end.x + 1):
+			for y in range(hole.position.y - 1, hole.end.y + 1):
+				free = free and not Floors.kept_clear(Vector2i(x, y), n)
+		if free:
+			all.append(hole)
+			Floors.fill(map, hole.grow(1), ".")
+			Floors.fill(map, hole, " ")
+	return all
+
+# Everything else, once you can get everywhere on the floor itself. Changes the map where a ramp stands, and under the walkways.
+static func lay(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i, n: int, kind: String, holes: Array[Rect2i]) -> Dictionary:
+	var decks := {}
+	var ramps := []
+	var gates := {} # where a ramp leaves the floor, so there's no railing: [cell, way]
+	var used := {} # cells of ramps
+	# Platforms, and a walkway from each to the nearest.
+	var nodes: Array[Vector2i] = []
+	for tries in 400:
+		if nodes.size() >= PLANS[kind].nodes:
+			break
+		var at := Vector2i(rng.randi_range(inside.position.x + 1, inside.end.x - 2), rng.randi_range(inside.position.y + 1, inside.end.y - 2))
+		var free := nodes.all(func(o: Vector2i) -> bool: return (o - at).length() >= 5.5)
+		for x in 3:
+			for y in 3:
+				free = free and not Floors.kept_clear(at + Vector2i(x - 1, y - 1), n)
+		if free:
+			nodes.append(at)
+			for x in 3:
+				for y in 3:
+					decks[Vector3i(at.x + x - 1, 1, at.y + y - 1)] = true
+	for i in range(1, nodes.size()):
+		var near := nodes.slice(0, i)
+		near.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return (a - nodes[i]).length_squared() < (b - nodes[i]).length_squared())
+		for to: Vector2i in near.slice(0, 2 if i % 2 else 1): # and some to the next one too, so there are ways round
+			for at in walk(nodes[i], to, inside, n):
+				decks[Vector3i(at.x, 1, at.y)] = true
+	for d: Vector3i in decks: # nothing under it that reaches up there
+		if map[Vector2i(d.x, d.z)] == "#":
+			map[Vector2i(d.x, d.z)] = "c" if rng.randf() < 0.4 else "."
+	# Ramps down from the platforms.
+	var want := clampi(nodes.size() * 2 / 3, 2, 5)
+	for turn in 3:
+		for node in Floors.shuffled(nodes.duplicate(), str(rng.randi())):
+			if ramps.size() >= want or ramps.any(func(r: Dictionary) -> bool: return (r.top - node).length() < 3):
+				continue
+			for i in 12:
+				var way: Vector2i = Floors.WAYS[rng.randi() % 4]
+				var top: Vector2i = node + way + Vector2i(way.y, way.x) * (rng.randi() % 3 - 1)
+				var cells := range(1, LONG + 1).map(func(k: int) -> Vector2i: return top + way * k)
+				var foot: Vector2i = top + way * (LONG + 1)
+				if not cells.all(func(c: Vector2i) -> bool: return inside.has_point(c) and map[c] != " " and not Floors.kept_clear(c, n) and not decks.has(Vector3i(c.x, 1, c.y)) and not used.has(c)) \
+					or not inside.has_point(foot) or map[foot] == " " or used.has(foot):
+					continue
+				for c: Vector2i in cells:
+					map[c] = "/"
+					used[c] = true
+					for side in [Vector2i(way.y, way.x), Vector2i(-way.y, -way.x)]:
+						if map.get(c + side, " ") in "#c":
+							map[c + side] = "."
+				map[foot] = "."
+				used[foot] = true
+				ramps.append({top = top, way = way, level = 1})
+				break
+	# What can't be reached comes off again.
+	var reached := {}
+	for r: Dictionary in ramps:
+		var queue: Array[Vector3i] = [Vector3i(r.top.x, 1, r.top.y)]
+		while queue:
+			var at: Vector3i = queue.pop_back()
+			if at in reached or at not in decks:
+				continue
+			reached[at] = true
+			for way in Floors.WAYS:
+				queue.append(at + Vector3i(way.x, 0, way.y))
+	decks = reached
+	# In each shaft one walkway around its edge, and one across where each ramp ends.
+	for hole in holes:
+		for x in range(hole.position.x, hole.end.x):
+			for y in range(hole.position.y, hole.end.y):
+				if x in [hole.position.x, hole.end.x - 1] or y in [hole.position.y, hole.end.y - 1]:
+					decks[Vector3i(x, -1, y)] = true
+		var axis := rng.randi() % 2
+		var columns := Floors.shuffled(range(1, hole.size[1 - axis] - 1), str(rng.randi()))
+		for k in 2:
+			var way := Vector2i.ZERO
+			way[axis] = 1 - k * 2
+			var top := Vector2i.ZERO
+			top[axis] = hole.position[axis] - 1 if k == 0 else hole.end[axis]
+			top[1 - axis] = hole.position[1 - axis] + columns[k]
+			if map.get(top, " ") in "# /":
+				if map.get(top, " ") != "#":
+					continue
+			map[top] = "."
+			for i in range(hole.position[1 - axis], hole.end[1 - axis]):
+				var at := top + way * (LONG + 1)
+				at[1 - axis] = i
+				decks[Vector3i(at.x, -1, at.y)] = true
+			ramps.append({top = top, way = way, level = 0})
+			gates[[top, way]] = true
+	for r: Dictionary in ramps: # nobody walks through one, and only under its upper end
+		if r.level == 0:
+			for k: int in [2, 3]:
+				var c: Vector2i = r.top + r.way * k
+				decks.erase(Vector3i(c.x, -1, c.y))
+	return {decks = decks, ramps = ramps, gates = gates, holes = holes, nodes = nodes, kind = kind}
+
+# The cells from here to there, never over the stairs or where the shops come up.
+static func walk(from: Vector2i, to: Vector2i, inside: Rect2i, n: int) -> Array[Vector2i]:
+	var back := {to: to}
+	var queue: Array[Vector2i] = [to]
+	var i := 0
+	while i < queue.size():
+		var at := queue[i]
+		i += 1
+		if at == from:
+			var all: Array[Vector2i] = []
+			while at != to:
+				all.append(at)
+				at = back[at]
+			return all
+		for way in Floors.WAYS:
+			if at + way not in back and inside.has_point(at + way) and not Floors.kept_clear(at + way, n):
+				back[at + way] = at
+				queue.append(at + way)
+	return []
+
+# --- The way ---
+
+func setup(from: Node3D, floor_number: int, look: Dictionary) -> void:
+	arena = from
+	name = "rig"
+	plan = Floors.generate(arena.tower_seed, floor_number)
+	rig = of(arena.tower_seed, floor_number)
+	paint = Arena.Dressing.new(look, hash([arena.tower_seed, floor_number, "rig"]))
+	for at: Vector2i in plan:
+		if plan[at] not in "#c /":
+			add_point(Vector3i(at.x, 0, at.y))
+	for d: Vector3i in rig.decks:
+		add_point(d)
+	for at: Vector3i in ids:
+		join(at)
+	for r: Dictionary in rig.ramps:
+		var last: int = ids[Vector3i(r.top.x, r.level, r.top.y)]
+		for k in range(1, LONG + 1):
+			var c: Vector2i = r.top + r.way * k
+			var high: float = (r.level - (k - 0.5) / LONG) * HIGH
+			var id := nav.get_available_point_id()
+			nav.add_point(id, arena.cell_center(c.x, c.y) + Vector3.UP * high)
+			nav.connect_points(last, id)
+			if c not in slopes:
+				slopes[c] = []
+			slopes[c].append([id, high])
+			last = id
+		var foot: Vector2i = r.top + r.way * (LONG + 1)
+		nav.connect_points(last, ids[Vector3i(foot.x, r.level - 1, foot.y)])
+
+func add_point(at: Vector3i) -> void:
+	ids[at] = nav.get_available_point_id()
+	nav.add_point(ids[at], arena.cell_center(at.x, at.z) + Vector3.UP * at.y * HIGH)
+
+func join(at: Vector3i) -> void:
+	for x in range(-1, 2):
+		for y in range(-1, 2):
+			var to := at + Vector3i(x, 0, y)
+			if to != at and to in ids and (x == 0 or y == 0 or at + Vector3i(x, 0, 0) in ids and at + Vector3i(0, 0, y) in ids):
+				nav.connect_points(ids[at], ids[to])
+
+# A crate broke.
+func open(at: Vector2i) -> void:
+	var it := Vector3i(at.x, 0, at.y)
+	if it not in ids:
+		add_point(it)
+		join(it)
+
+func point_at(p: Vector3) -> int:
+	var local := p - global_position
+	var at := Vector2i(floori(p.x / Arena.CELL), floori(p.z / Arena.CELL))
+	var best := -1
+	var least := 2.4
+	for level: int in [-1, 0, 1]:
+		var off := absf(local.y - level * HIGH)
+		if off < least and Vector3i(at.x, level, at.y) in ids:
+			least = off
+			best = ids[Vector3i(at.x, level, at.y)]
+	for s: Array in slopes.get(at, []):
+		if absf(local.y - s[1]) < least:
+			least = absf(local.y - s[1])
+			best = s[0]
+	return best if best >= 0 else nav.get_closest_point(local)
+
+func path(from: Vector3, to: Vector3) -> Array[Vector2i]:
+	var all: Array[Vector2i] = []
+	for at in nav.get_point_path(point_at(from), point_at(to), true):
+		all.append(Vector2i(floori(at.x / Arena.CELL), floori(at.z / Arena.CELL)))
+	return all
+
+# Whether there's a walkway here to stand on, no higher than this.
+func holds(p: Vector3) -> bool:
+	var at := Vector2i(floori(p.x / Arena.CELL), floori(p.z / Arena.CELL))
+	for level: int in [-1, 1]:
+		if Vector3i(at.x, level, at.y) in rig.decks and p.y - global_position.y > level * HIGH - 0.7:
+			return true
+	return at in slopes
+
+# --- What it looks like, and what you bump into ---
+
+func add(size: Vector3, at: Vector3, color: String, shine := 0.5, turn := Vector3.ZERO) -> void:
+	boxes.append([Transform3D(Basis.from_euler(turn), at), size, paint.paint(color, shine)])
+
+func build(root: Node3D) -> void:
+	for level: int in [-1, 1]:
+		var here := {}
+		for d: Vector3i in rig.decks:
+			if d.y == level:
+				here[Vector2i(d.x, d.z)] = "="
+		for r: Rect2i in Arena.pieces(here, "=", 99):
+			var size := Vector2(r.size) * Arena.CELL
+			arena.box(root, Vector3((r.position.x + r.size.x / 2.0) * Arena.CELL, level * HIGH - THICK / 2, (r.position.y + r.size.y / 2.0) * Arena.CELL), Vector3(size.x, THICK, size.y), null, Arena.GRATE)
+		for at: Vector2i in here:
+			grating(at, level, here)
+	for r: Dictionary in rig.ramps:
+		ramp(root, r)
+	for node: Vector2i in rig.nodes:
+		if Vector3i(node.x, 1, node.y) in rig.decks:
+			legs(node)
+	for hole: Rect2i in rig.holes:
+		hangers(hole)
+	if rig.holes and rig.kind != "stacks":
+		derrick(rig.holes[0])
+	Arena.batch(root, boxes)
+	boxes.clear()
+
+func open_side(at: Vector2i, way: Vector2i, level: int, here: Dictionary) -> bool:
+	return at + way in here or rig.ramps.any(func(r: Dictionary) -> bool:
+		return r.level == level and r.top == at and r.way == way or r.level - 1 == level and r.top + r.way * (LONG + 1) == at and r.way == -way)
+
+func grating(at: Vector2i, level: int, here: Dictionary) -> void:
+	var c: Vector3 = arena.cell_center(at.x, at.y) + Vector3.UP * level * HIGH
+	var lengthwise := (at.x + at.y) % 2 == 0
+	for k in 8:
+		var by := -0.875 + k * 0.25
+		add(Vector3(1.98, 0.05, 0.09) if lengthwise else Vector3(0.09, 0.05, 1.98), c + (Vector3(0, -0.03, by) if lengthwise else Vector3(by, -0.03, 0)), STEEL[(k + at.x) % 3])
+	for side: float in [-0.94, 0.94]:
+		add(Vector3(0.1, 0.16, 2), c + Vector3(side, -0.1, 0), "2a2e32")
+	var root: Node3D = get_parent()
+	for way in Floors.WAYS:
+		if open_side(at, way, level, here):
+			continue
+		var out := Vector3(way.x, 0, way.y)
+		var deep: bool = level < 0 or plan.get(at + way, " ") == " " # nothing to land on out there
+		var along := Vector3(absf(out.z), 0, absf(out.x))
+		if not deep and hash([at, way]) % 100 < 34: # no railing here: a way to jump down, and for them too
+			add(along * 1.96 + out.abs() * 0.12 + Vector3.UP * 0.02, c + out * 0.94, YELLOW, 0.0)
+			var under := Vector3i(at.x + way.x, 0, at.y + way.y)
+			if under in ids:
+				nav.connect_points(ids[Vector3i(at.x, level, at.y)], ids[under], false)
+			continue
+		var tall := RAIL if not deep else 3.3 if level > 0 else 2.85 # not above the floor, or you couldn't step onto a ramp
+		if level < 0 and rig.ramps.any(func(r: Dictionary) -> bool: return r.level == 0 and r.top + r.way == at and r.way == way): # a ramp comes down right over it
+			tall = 1.7
+		arena.box(root, c + out * 1.0 + Vector3.UP * tall / 2, along * 2.0 + out.abs() * 0.12 + Vector3.UP * tall, null, Arena.FENCE)
+		for y: float in [0.5, RAIL]:
+			add(along * 2.0 + (Vector3.ONE - along) * 0.05, c + out * 0.96 + Vector3.UP * y, YELLOW if y == RAIL else "4a5056", 0.3)
+		add(along * 2.0 + out.abs() * 0.03 + Vector3.UP * 0.14, c + out * 0.96 + Vector3.UP * 0.08, "2a2e32")
+		for k: float in [-0.96, 0.0]:
+			add(Vector3(0.06, RAIL, 0.06), c + out * 0.96 + along * k + Vector3.UP * RAIL / 2, "4a5056")
+
+# Steps you see, a smooth slope that you walk on, and a railing on both sides.
+func ramp(root: Node3D, r: Dictionary) -> void:
+	var way := Vector3(r.way.x, 0, r.way.y)
+	var side := way.cross(Vector3.UP)
+	var top: Vector3 = arena.cell_center(r.top.x, r.top.y) + way * 1.0 + Vector3.UP * r.level * HIGH
+	var long := LONG * Arena.CELL
+	var points := PackedVector3Array()
+	for s: float in [-1.0, 1.0]:
+		for y: float in [0.0, -0.1]:
+			points.append_array([top + side * s + Vector3.UP * y, top + way * long + side * s + Vector3.UP * (y - HIGH)])
+	var shape := CollisionShape3D.new()
+	shape.shape = ConvexPolygonShape3D.new()
+	shape.shape.points = points
+	root.get_node("solid%d" % Arena.GRATE).add_child(shape)
+	var steps := 15
+	var turned := absf(way.x) > 0
+	for k in steps:
+		var at := top + way * (k + 0.5) * long / steps + Vector3.DOWN * (k + 0.5) * HIGH / steps
+		add(Vector3(0.3, 0.05, 1.84) if turned else Vector3(1.84, 0.05, 0.3), at, STEEL[k % 3])
+		add(Vector3(0.05, 0.07, 1.84) if turned else Vector3(1.84, 0.07, 0.05), at - way * 0.17, YELLOW, 0.1)
+	var leans := atan2(HIGH, long)
+	for s: float in [-1.0, 1.0]:
+		var middle := top + way * long / 2 + Vector3.DOWN * HIGH / 2 + side * s * 0.96
+		var length := sqrt(HIGH * HIGH + long * long)
+		var basis_of := Basis(way, (Vector3.UP * long + way * HIGH).normalized(), side).orthonormalized() * Basis.IDENTITY
+		basis_of = Basis.looking_at((way * long + Vector3.DOWN * HIGH).normalized(), Vector3.UP)
+		for b: Array in [[0.0, Vector3(0.07, 0.26, length), "2a2e32"], [0.55, Vector3(0.05, 0.05, length), "4a5056"], [1.05, Vector3(0.05, 0.05, length), YELLOW]]:
+			boxes.append([Transform3D(basis_of, middle + Vector3.UP * b[0]), b[1], paint.paint(b[2], 0.4)])
+		for k in 5:
+			var at := top + way * (k + 0.5) * long / 5 + Vector3.DOWN * (k + 0.5) * HIGH / 5 + side * s * 0.96
+			add(Vector3(0.05, 1.05, 0.05), at + Vector3.UP * 0.52, "4a5056")
+		for k in LONG: # so nobody walks off its side
+			var at := top + way * (k + 0.5) * Arena.CELL + Vector3.DOWN * (k + 0.5) * HIGH / LONG + side * s * 1.0
+			var tall := 2.2 if r.level > 0 else 4.4
+			arena.box(root, at + Vector3.UP * (tall / 2 - 0.5), way.abs() * Arena.CELL + side.abs() * 0.1 + Vector3.UP * tall, null, Arena.FENCE)
+
+# What a platform stands on, with a lamp under it.
+func legs(node: Vector2i) -> void:
+	var c: Vector3 = arena.cell_center(node.x, node.y)
+	for x: float in [-2.8, 2.8]:
+		for z: float in [-2.8, 2.8]:
+			var at := Vector2i(node.x + int(signf(x)), node.y + int(signf(z)))
+			var deep: bool = plan.get(at, " ") == " "
+			var low := -2.0 if deep else 0.0
+			add(Vector3(0.2, HIGH - low, 0.2), c + Vector3(x, (HIGH + low) / 2, z), "343a40")
+			if not deep:
+				add(Vector3(0.5, 0.06, 0.5), c + Vector3(x, 0.03, z), "2a2e32")
+	for z: float in [-2.8, 2.8]:
+		for turn: float in [-0.46, 0.46]:
+			add(Vector3(6.2, 0.07, 0.07), c + Vector3(0, HIGH * 0.5, z), "4a5056", 0.4, Vector3(0, 0, turn))
+	add(Vector3(5.8, 0.22, 0.16), c + Vector3(0, HIGH - 0.25, 0), "343a40")
+
+# Rods it hangs from.
+func hangers(hole: Rect2i) -> void:
+	for x in range(hole.position.x, hole.end.x, 2):
+		for y: int in [hole.position.y, hole.end.y - 1]:
+			add(Vector3(0.07, HIGH, 0.07), Vector3((x + 0.5) * Arena.CELL, -HIGH / 2, (y + (0.02 if y == hole.position.y else 0.98)) * Arena.CELL), "565d64")
+	for y in range(hole.position.y, hole.end.y, 2):
+		for x: int in [hole.position.x, hole.end.x - 1]:
+			add(Vector3(0.07, HIGH, 0.07), Vector3((x + (0.02 if x == hole.position.x else 0.98)) * Arena.CELL, -HIGH / 2, (y + 0.5) * Arena.CELL), "565d64")
+
+# A lattice tower over the shaft, a drill that turns in it and goes down as far as you can see, and a flame at its top.
+func derrick(hole: Rect2i) -> void:
+	var c := Vector3((hole.position.x + hole.size.x / 2.0) * Arena.CELL, 0, (hole.position.y + hole.size.y / 2.0) * Arena.CELL)
+	var wide := Vector2(hole.size) * Arena.CELL / 2 - Vector2.ONE * 0.4
+	var tall := 24.0
+	var parts := 6
+	for k in parts:
+		var a := wide * (1 - 0.72 * k / parts)
+		var b := wide * (1 - 0.72 * (k + 1) / parts)
+		var low := -HIGH + (tall + HIGH) * k / parts
+		var high := -HIGH + (tall + HIGH) * (k + 1) / parts
+		for i in 4:
+			var s := Vector2([-1, 1, 1, -1][i], [-1, -1, 1, 1][i])
+			var t := Vector2([1, 1, -1, -1][i], [-1, 1, 1, -1][i])
+			beam(c + Vector3(a.x * s.x, low, a.y * s.y), c + Vector3(b.x * s.x, high, b.y * s.y), 0.28, "8a4a1c")
+			if low > 5.9 or k == 0: # nothing across where people walk
+				beam(c + Vector3(a.x * s.x, low, a.y * s.y), c + Vector3(b.x * t.x, high, b.y * t.y), 0.12, "6a3c1c")
+				beam(c + Vector3(b.x * s.x, high, b.y * s.y), c + Vector3(b.x * t.x, high, b.y * t.y), 0.14, "6a3c1c")
+	var drill := Node3D.new()
+	drill.position = c
+	add_child(drill)
+	drills.append(drill)
+	var iron := []
+	for k in 22:
+		iron.append([Transform3D(Basis(Vector3.UP, k * 0.5), Vector3.UP * (tall - 4 - k * 2.4)), Vector3(0.34, 2.4, 0.34), paint.paint("6a7078", 0.9)])
+		iron.append([Transform3D(Basis(Vector3.UP, k * 0.5), Vector3.UP * (tall - 4 - k * 2.4 - 1.2)), Vector3(0.6, 0.3, 0.6), paint.paint("3c4146", 0.9)])
+		iron.append([Transform3D(Basis(Vector3.UP, k * 0.9), Vector3.UP * (tall - 4 - k * 2.4 - 0.4)), Vector3(1.3, 0.1, 0.24), paint.paint("8a9096", 0.9)])
+	Arena.batch(drill, iron)
+	add(Vector3(2.4, 1.6, 2.4), c + Vector3.UP * (tall - 2), "8a4a1c")
+	flare_at = c + Vector3(wide.x * 0.9, tall + 1.5, 0)
+	beam(c + Vector3.UP * tall, flare_at, 0.3, "3c4146")
+	flare = OmniLight3D.new()
+	flare.position = flare_at + Vector3.UP * 2
+	flare.light_color = Color("ff7a28")
+	flare.light_energy = 5
+	flare.omni_range = 40
+	flare.omni_attenuation = 0.7
+	add_child(flare)
+	for k in 2:
+		var lamp := Arena.mesh_box(Vector3(0.34, 0.34, 0.34), Arena.glow(Color("ff2a14"), 4), c + Vector3((k * 2 - 1) * wide.x * 0.5, tall * 0.55, 0))
+		beacons.append(lamp)
+		add_child(lamp)
+
+func beam(from: Vector3, to: Vector3, thick: float, color: String) -> void:
+	var way := (to - from).normalized()
+	boxes.append([Transform3D(Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.99 else Vector3.RIGHT), (from + to) / 2), Vector3(thick, thick, from.distance_to(to)), paint.paint(color, 0.3)])
+
+func _process(delta: float) -> void:
+	clock += delta
+	for d in drills:
+		d.rotation.y += delta * 2.2
+		d.position.y = -fposmod(clock * 0.8, 2.4)
+	for i in beacons.size():
+		beacons[i].visible = fposmod(clock + i * 0.7, 1.4) < 0.7
+	if flare:
+		flare.light_energy = 5 * (0.8 + 0.2 * sin(clock * 11) * sin(clock * 7.3) + 0.15 * sin(clock * 3.1))
+
+func _physics_process(_delta: float) -> void:
+	if arena.rig != self or not flare or Engine.get_physics_frames() % 4:
+		return
+	arena.by_itself(burn)
+
+func burn() -> void:
+	var at := to_global(flare_at)
+	for k in 2:
+		var fire = arena.burst(at, Color(["ff6a18", "ffb040"][k]), 5, [0.9, 0.6][k])
+		fire.direction = Vector3.UP + Vector3(0.35, 0, 0.1)
+		fire.spread = 14
+		fire.slowest = 5
+		fire.fastest = 11
+		fire.gravity = 2.5
+		fire.life = 0.7
+		fire.shine = 2.4
+		fire.shrinks = true
+	if Engine.get_physics_frames() % 12 == 0:
+		var smoke = arena.burst(at + Vector3.UP * 4, Color("1a1715"), 3, 1.4)
+		smoke.direction = Vector3.UP + Vector3(0.5, 0, 0.2)
+		smoke.spread = 18
+		smoke.slowest = 3
+		smoke.fastest = 6
+		smoke.gravity = 1.0
+		smoke.life = 2.0

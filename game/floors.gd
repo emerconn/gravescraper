@@ -1,20 +1,21 @@
 extends RefCounted
 # Generates floor layouts. The same tower seed and floor number always give the same map.
-# ' ' no floor at all  '#' wall  'c' crate (jumpable cover)  'P' player  'S' grave zombies rise from  'H' health pickup  'D' door
+# ' ' no floor at all  '#' wall  'c' crate (jumpable cover)  'P' player  'S' grave zombies rise from  'H' health pickup  'D' door  '/' under a ramp (rig.gd)
 #
-# Every floor is a place of its own: a shell (out in the open, or inside a building: shell.gd), a theme that goes with it (how it
+# Every floor is a place of its own: a shell (out in the open, inside a building: shell.gd, or on a rig with walkways at three heights: rig.gd), a theme that goes with it (how it
 # looks), and a plan. No plan or theme comes back until the others of its shell have been used. Every fifth floor has a boss.
 # Floors slowly get bigger.
 
 const Arena := preload("res://game/arena.gd")
+const Rig := preload("res://game/rig.gd")
 const CHUNK := 4
 const START := 270 # cells on the first floor, and how many more on each after it. The user found twice that much too big, and
 const GROW := 10 # growing by a quarter each floor too fast (2026-12-24).
 const MOST := 700
 const REACH := 25 # cells a floor may stretch from the tower's middle, or it runs into the neighbours
 const GRAVES := 60 # one for every so many open cells
-const COURSE := ["open", "inside", "open", "inside"] # the shells of the floors before each boss. The first floors go in this order, later ones in any
-const ROOMY := 1.55 # inside, walls take up a lot of it
+const COURSE := ["open", "inside", "rig", "inside"] # the shells of the floors before each boss. The first floors go in this order, later ones in any
+const ROOMY := {inside = 1.55, rig = 1.6} # walls and shafts take up a lot of it
 
 # How a theme looks is up to dressing.gd; "wall" and "crate" say which of its builders to use.
 const THEMES := [
@@ -28,6 +29,9 @@ const THEMES := [
 	{name = "THE NIGHTCLUB", shell = "inside", boss = "THE BOUNCER", wall = "neon", crate = "slot", ground = "1f1a2b", line = "4a2a6a", stone = "2f2a3c", lamp = "ff4ad0", weather = ["storm", "rain"]},
 	{name = "THE CATACOMBS", shell = "inside", boss = "THE SEXTON", wall = "crypt", crate = "coffin", ground = "38352c", line = "1e1c17", stone = "49463c", lamp = "ff8a30", weather = ["mist", "storm"]},
 	{name = "THE GREENHOUSE", shell = "inside", boss = "THE BOTANIST", wall = "hedge", crate = "planter", ground = "4a4436", line = "2c281f", stone = "7a8078", lamp = "c8ff9a", weather = ["clear", "rain"]},
+	{name = "THE RIG", shell = "rig", boss = "THE DRILLER", wall = "container", crate = "pallet", ground = "3a4046", line = "1b1f23", stone = "5e5136", lamp = "ffb84a", weather = ["storm", "rain"]},
+	{name = "THE REFINERY", shell = "rig", boss = "THE REFINER", wall = "tank", crate = "vent", ground = "3b362f", line = "191612", stone = "5a5048", lamp = "ff8a3a", weather = ["ember", "mist"]},
+	{name = "THE GALLOWS", shell = "rig", boss = "THE HANGMAN", wall = "crypt", crate = "coffin", ground = "33372f", line = "1c1f19", stone = "4c4a40", lamp = "ff7030", weather = ["mist", "storm"]},
 ]
 # How wide each plan is for its depth, and which shell it needs. The functions further down draw them.
 const PLANS := {
@@ -41,10 +45,13 @@ const PLANS := {
 	aisles = {wide = 0.7, shell = "inside"}, # long rows to look down
 	maze = {wide = 1.1, shell = "inside"},
 	nave = {wide = 0.62, shell = "inside"}, # a long hall of columns, with chapels off it
+	gantry = {wide = 1.15, shell = "rig"}, # walkways over the floor, and two shafts in it
+	derrick = {wide = 1.1, shell = "rig"}, # one big shaft with a drill in it
+	stacks = {wide = 1.2, shell = "rig"}, # platforms everywhere
 	arena = {wide = 1.1, shell = "open"}, # for bosses
 }
 # What each is called where you choose your next floor.
-const NAMES := {yard = "OPEN GROUND", streets = "STREETS", rooms = "ROOMS", aisles = "LONG AISLES", maze = "A MAZE", rings = "RINGS", nave = "A GREAT NAVE", islands = "ISLANDS", wards = "CORRIDORS", hall = "HALL AND CHAMBERS"}
+const NAMES := {yard = "OPEN GROUND", streets = "STREETS", rooms = "ROOMS", aisles = "LONG AISLES", maze = "A MAZE", rings = "RINGS", nave = "A GREAT NAVE", islands = "ISLANDS", wards = "CORRIDORS", hall = "HALL AND CHAMBERS", gantry = "GANTRIES", derrick = "THE DRILL", stacks = "HIGH PLATFORMS"}
 # What can be different about the other floor you could climb to: worse in one way, and worth it in another. from: which floor.
 # arena.gd does all of it: search for the name in quotes.
 const TWISTS := {
@@ -188,18 +195,20 @@ static func area(tower: int, floor_number: int) -> Rect2i:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%d/%d/size" % [tower, floor_number])
 	var plan := plan_of(tower, floor_number)
-	var cells := roundi(mini(START + (floor_number - 1) * GROW, MOST) * (ROOMY if PLANS[plan].shell == "inside" else 1.0))
+	var cells := roundi(mini(START + (floor_number - 1) * GROW, MOST) * ROOMY.get(PLANS[plan].shell, 1.0))
 	var shape: float = PLANS[plan].wide if rng.randf() < 0.6 else 1 / PLANS[plan].wide
 	var least := Vector2i(Arena.COLS, Arena.ROWS) # with that ring
 	var size := Vector2i(maxi(roundi(sqrt(cells * shape)), least.x - 2), 0)
 	size.y = maxi(roundi(float(cells) / size.x), least.y - 2)
 	size.x = roundi(float(cells) / size.y) # in case that was too little
 	size = (size + Vector2i(2, 2)).max(least)
+	if PLANS[plan].shell == "rig": # beside the stairs there has to be a shaft
+		size.x = maxi(size.x, least.x + 9)
 	var from := Vector2i.ZERO
 	for i in 2:
 		var ends := [maxi(least[i] - size[i], least[i] / 2 - REACH), mini(0, least[i] / 2 + REACH - size[i])]
 		from[i] = rng.randi_range(ends[0], ends[1])
-		if plan == "islands": # needs all the room on one side, and not on the side of the landing
+		if plan == "islands" or PLANS[plan].shell == "rig": # needs all the room on one side, and not on the side of the landing
 			from[i] = ends[rng.randi() % 2 if i == 0 else 1 - floor_number % 2]
 	return Rect2i(from, size)
 
@@ -233,8 +242,12 @@ static func make(tower: int, floor_number: int) -> Dictionary:
 		"arena": arena(rng, map, inside)
 		"wards": wards(rng, map, inside)
 		"hall": hall(rng, map, inside)
+		"gantry", "derrick", "stacks": yard(rng, map, inside)
 	var plan := plan_of(tower, floor_number)
-	if plan != "islands" and rng.randf() < 0.4: # the same on both sides
+	var shafts: Array[Rect2i] = []
+	if PLANS[plan].shell == "rig":
+		shafts = Rig.shafts(rng, map, inside, floor_number, plan)
+	elif plan != "islands" and rng.randf() < 0.4: # the same on both sides
 		for at: Vector2i in map:
 			var other := Vector2i(all.position.x + all.end.x - 1 - at.x, at.y)
 			if at.x < other.x:
@@ -244,7 +257,7 @@ static func make(tower: int, floor_number: int) -> Dictionary:
 	fill(map, landing(floor_number), ".")
 	fill(map, lane(floor_number), ".")
 	var indoors: bool = PLANS[plan].shell == "inside"
-	if floor_number > 1 and plan != "islands" and rng.randf() < (0.7 if not indoors else 0.25):
+	if floor_number > 1 and plan != "islands" and PLANS[plan].shell != "rig" and rng.randf() < (0.7 if not indoors else 0.25):
 		cut_away(rng, map, inside, floor_number)
 	if floor_number == 1:
 		fill(map, Rect2i(7, Arena.ROWS - 4, 3, 3), ".")
@@ -254,6 +267,9 @@ static func make(tower: int, floor_number: int) -> Dictionary:
 	join(map, inside)
 	if indoors:
 		hang_doors(rng, map, floor_number)
+	elif PLANS[plan].shell == "rig":
+		Rig.laid[Vector3i(tower, floor_number, int(floor_number in picked))] = Rig.lay(rng, map, inside, floor_number, plan, shafts)
+		join(map, inside)
 	bury(rng, map, floor_number)
 	return map
 
@@ -341,7 +357,7 @@ static func join(map: Dictionary, inside: Rect2i) -> void:
 	var reached := {}
 	flood(map, reached, Arena.STAIRS[0].cells.position)
 	for start: Vector2i in map:
-		if map[start] in "#c " or start in reached:
+		if map[start] in "#c /" or start in reached:
 			continue
 		var from := {start: start}
 		var queue: Array[Vector2i] = [start]
@@ -356,7 +372,7 @@ static func join(map: Dictionary, inside: Rect2i) -> void:
 						map[at] = "."
 				break
 			for way in WAYS:
-				if at + way not in from and inside.has_point(at + way):
+				if at + way not in from and inside.has_point(at + way) and map[at + way] != "/":
 					from[at + way] = at
 					queue.append(at + way)
 		flood(map, reached, start)
@@ -367,7 +383,7 @@ static func flood(map: Dictionary, reached: Dictionary, start: Vector2i) -> void
 	while queue:
 		var at: Vector2i = queue.pop_back()
 		for way in WAYS:
-			if at + way not in reached and map[at + way] not in "#c ":
+			if at + way not in reached and map[at + way] not in "#c /":
 				reached[at + way] = true
 				queue.append(at + way)
 

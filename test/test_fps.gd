@@ -12,6 +12,7 @@ func _initialize() -> void:
 			await edges()
 		["high"]: await high_up()
 		["inside"]: await indoors()
+		["rig"]: await rigs()
 		["bot"]: await bot()
 		["guns"]: await guns()
 		["floors"]: await floors()
@@ -40,7 +41,7 @@ func _initialize() -> void:
 			await kaboom(a, a.player)
 			a.free()
 			await thrown_down()
-		_: check(false, "pass rules, high, inside, guns, bot, floors, fliers, bow, fits, mech or kaboom after --")
+		_: check(false, "pass rules, high, inside, rig, guns, bot, floors, fliers, bow, fits, mech or kaboom after --")
 	await finish()
 
 func finish() -> void:
@@ -5555,6 +5556,101 @@ func indoors() -> void:
 	a.enter_next()
 	await frames(10)
 	check(a.wave == 3 and (a.shell == null) == not a.Floors.is_inside(a.tower_seed, 3), "and on the next floor you're somewhere else")
+	a.free()
+
+# Walkways a storey up and a storey down.
+func rigs() -> void:
+	var a: Node3D = await new_game()
+	var bad := []
+	var kinds := {}
+	var decks := 0
+	for tower in range(1, 121):
+		for n: int in [3, 7, 9, 16]:
+			a.tower_seed = tower * 977
+			if a.Floors.shell(a.tower_seed, n) != "rig":
+				continue
+			var rig: Dictionary = a.Rig.of(a.tower_seed, n)
+			var map: Dictionary = a.Floors.generate(a.tower_seed, n)
+			kinds[rig.kind] = kinds.get(rig.kind, 0) + 1
+			var high: Array = rig.decks.keys().filter(func(d): return d.y == 1)
+			var low: Array = rig.decks.keys().filter(func(d): return d.y == -1)
+			decks += high.size()
+			var ok: bool = high.size() > 15 and low.size() > 12 and rig.ramps.any(func(r): return r.level == 1) and rig.ramps.any(func(r): return r.level == 0)
+			ok = ok and high.all(func(d): return map[Vector2i(d.x, d.z)] != "#" and not a.Floors.kept_clear(Vector2i(d.x, d.z), n))
+			if not ok:
+				bad.append([a.tower_seed, n, rig.kind, high.size(), low.size(), rig.ramps.size()])
+	check(bad.is_empty() and kinds.size() == 3, "every rig has walkways above and below, and ramps to them: %s, %d %s" % [kinds, decks, bad.slice(0, 4)])
+	a.tower_seed = 2477
+	a.go_to_floor(3)
+	a.timer = INF
+	a.alive = 100
+	var p = a.player
+	p.god = true
+	await frames(60)
+	var ground: float = a.floor_y(3)
+	var r = a.rig
+	check(r != null, "floor 3 is one")
+	# Everywhere can be reached from everywhere, also from one storey to the other
+	var at := func(d: Vector3i) -> Vector3: return a.cell_center(d.x, d.z) + Vector3.UP * (ground + d.y * r.HIGH + 0.05)
+	var lost := []
+	for d: Vector3i in r.rig.decks:
+		var route: Array = a.path(at.call(d), stairs_foot(a, 3))
+		if route.is_empty() or route[-1] != a.cell_of(stairs_foot(a, 3)):
+			lost.append(d)
+		route = a.path(stairs_foot(a, 3), at.call(d))
+		if route.is_empty() or route[-1] != Vector2i(d.x, d.z):
+			lost.append(d)
+	check(lost.is_empty(), "there's a way to and from every walkway %s" % [lost.slice(0, 5)])
+	# Zombies come up to you, and go down to you
+	for level: int in [1, -1]:
+		var ramp: Dictionary = r.rig.ramps.filter(func(x): return x.level == maxi(level, 0))[0]
+		var goal: Vector3i = r.rig.decks.keys().filter(func(d): return d.y == level).reduce(func(b, d): return d if Vector2(d.x - ramp.top.x, d.z - ramp.top.y).length() < Vector2(b.x - ramp.top.x, b.z - ramp.top.y).length() else b)
+		clear(a)
+		a.alive = 100
+		p.position = at.call(goal)
+		p.velocity = Vector3.ZERO
+		var from: Vector2i = ramp.top + ramp.way * 4 if level > 0 else ramp.top - ramp.way
+		var z = dummy(a, a.cell_center(from.x, from.y) + Vector3.UP * (ground + 0.05))
+		z.speed = 2.2
+		z.ground = ground
+		var near := 99.0
+		for i in 60 * 14:
+			await physics_frame
+			near = minf(near, z.position.distance_to(p.position))
+			if near < 1.8:
+				break
+		check(near < 1.8 and absf(p.position.y - ground - level * r.HIGH) < 0.2, "a zombie comes %s to you (%.1f m from you, at %.1f)" % ["up" if level > 0 else "down", near, z.position.y - ground])
+	# Shots go through the grating
+	clear(a)
+	a.alive = 100
+	var over: Vector3i = r.rig.decks.keys().filter(func(d): return d.y == 1 and r.plan[Vector2i(d.x, d.z)] == ".")[0]
+	p.position = at.call(over)
+	await frames(10)
+	check(p.is_on_floor() and absf(p.position.y - ground - r.HIGH) < 0.1, "you stand on it")
+	var below = dummy(a, a.cell_center(over.x, over.z) + Vector3.UP * ground)
+	await frames(5)
+	aim(p, below.pieces[0].mesh.global_position)
+	p.shoot(p.weapon())
+	check(below.health < 100000, "and shoot whoever is under it")
+	# Thrown off it, they fall past the floor
+	# Over the edge: they climb up from outside
+	clear(a)
+	a.alive = 0
+	p.position = stairs_foot(a, 3) + Vector3.UP * (ground + 0.05)
+	var climbed := []
+	for i in 60:
+		var edge: Variant = a.way_over(p.position)
+		if edge and climbed.size() < 6:
+			var e = a.make_enemy("walker")
+			e.position = edge[0]
+			a.game.add_child(e)
+			a.alive += 1
+			e.lands_at = edge[0]
+			e.vaults = edge[1]
+			climbed.append(e)
+	await frames(60 * 6)
+	var stood: int = climbed.filter(func(e): return is_instance_valid(e) and e.rising <= 0 and absf(e.position.y - ground) < 0.6 and a.is_roof(e.position)).size()
+	check(climbed.size() == 6 and stood >= 5, "they climb over the edge and get on their feet (%d of 6)" % stood)
 	a.free()
 
 func crows_among_walls() -> void:

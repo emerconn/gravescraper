@@ -51,7 +51,7 @@ func _ready() -> void:
 	orbit_speed = randf_range(0.6, 3) * [-1, 1].pick_random()
 	rising = HATCH
 	collision_layer = 0
-	collision_mask = Arena.WORLD | Arena.FENCE
+	collision_mask = Arena.SOLID | Arena.FENCE
 	hull.shape = SphereShape3D.new()
 	hull.shape.radius = 0.32 # easier to hit than it looks
 	hull.position.y = 0.32
@@ -328,7 +328,7 @@ func _physics_process(delta: float) -> void:
 		return
 	body.rotation.x = lerp_angle(body.rotation.x, 0, 0.3)
 	var way := flat
-	if not sees and route.size() > 2:
+	if (not sees or absf(me.y - position.y) > 1.5) and route.size() > 2:
 		way = arena.cell_center(route[1].x, route[1].y) - position
 		way.y = 0
 		if way.length() < 0.5:
@@ -385,7 +385,7 @@ func land(before: Vector3) -> void:
 	attack = dazed + 0.4
 	flying = false
 	leaping = false
-	collision_mask = Arena.WORLD | Arena.FENCE
+	collision_mask = Arena.SOLID | Arena.FENCE
 	velocity *= 0.4
 	arena.play("scuttle", position, 0.66, 2)
 	if before.length() > 9:

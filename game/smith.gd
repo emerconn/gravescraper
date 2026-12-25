@@ -693,7 +693,7 @@ func grind(delta: float) -> void:
 
 # The real thing, all the way down from the clouds.
 func strike_down(at: Vector3, s: Dictionary) -> void:
-	var under: Dictionary = arena.ray(at + Vector3.UP, at + Vector3.DOWN * 6, Arena.WORLD)
+	var under: Dictionary = arena.ray(at + Vector3.UP, at + Vector3.DOWN * 6, Arena.SOLID)
 	if under:
 		at = under.position
 	var from := at + Vector3(randf_range(-14, 14), 75, randf_range(-14, 14))
@@ -785,7 +785,7 @@ func mill(delta: float) -> void:
 # --- The gravestone ---
 
 func tear_out(at: Vector3) -> void:
-	var under: Dictionary = arena.ray(at + Vector3.UP * 1.5, at + Vector3.DOWN * 8, Arena.WORLD)
+	var under: Dictionary = arena.ray(at + Vector3.UP * 1.5, at + Vector3.DOWN * 8, Arena.SOLID)
 	var from: Vector3 = under.position if under else me.position - me.basis.z * 4
 	if from.distance_to(me.position) > 9:
 		from = me.position - me.basis.z * 5
