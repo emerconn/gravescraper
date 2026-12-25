@@ -2318,6 +2318,20 @@ func thrown_down() -> void:
 		while p.fall.how == "":
 			await physics_frame
 	var north := Vector3.FORWARD
+	# Your hand goes up against the light, sinks while it's still far off, and is up again when it hits.
+	stand_at(a, p, at)
+	a.drop_due = false
+	a.power_up("nuke")
+	k.point(north)
+	var held_up := []
+	for secs: float in [0.6, 1.6, 3.4, k.due(p.position) - 0.3]:
+		while k.since < secs:
+			await physics_frame
+		held_up.append(p.fall.raised)
+	check(held_up[0] == 1 and held_up[1] == 1 and held_up[2] < 0.6 and held_up[2] > 0.4 and held_up[3] > 0.95, "your hand is up against the light at once, and again when it gets here %s" % [held_up])
+	while k.since < k.LEAVES:
+		await physics_frame
+	await frames(150)
 	await wave.call(north, "wall")
 	Input.action_press("dodge")
 	await frames(8)

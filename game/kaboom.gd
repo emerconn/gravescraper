@@ -281,6 +281,7 @@ func begin() -> void:
 	count += 1
 	over_you = false
 	met = INF
+	arena.player.neck.speed += Vector3(-1.1, 0.5, 0.4) # you flinch from the light
 	fragile = arena.map.keys().filter(func(c: Vector2i) -> bool: return arena.map[c] == "c")
 	fragile.shuffle()
 	fragile = fragile.slice(0, BREAKS)

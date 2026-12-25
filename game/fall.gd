@@ -20,7 +20,8 @@ const HAND := 4.1 # your hand finds the floor
 const KNEE := 5.7
 const CARE := 0.9 # you're still safe this long after you stand
 const FAR := 2.9 # metres it throws you at most
-const RAISES := 1.15 # seconds before it hits, you begin to hold up your arm
+const DAZZLES := [0.14, 2.3] # seconds from the flash: your hand goes up to keep the light out of your eyes, and comes halfway down
+const RAISES := 1.15 # seconds before it hits, it goes up again
 const LIMPS := 6.0 # seconds you're unsteady after that
 # Where your eyes go: [when, tilted, moved]. Up is positive, and the roll is to the side you're thrown.
 const VIEW := {
@@ -60,6 +61,7 @@ var daze := 0.0 # how dull and blurred everything is, 0-1
 var lids := 1.0 # how far your eyes are open
 var weak := 0.0 # still in your legs afterwards, 0-1
 var raised := 0.0 # your arm: 1 before your face
+var shields := Vector3(0, 0.05, -0.31) # where it is then, as your eyes see it
 var arm: Node3D
 var palm: Node3D # flat on the floor
 var planted: Variant # where that hand is on the floor, or null
@@ -218,13 +220,19 @@ func pose(delta: float) -> void:
 	me.gun.transform = Transform3D(lift.basis * held.basis, held.origin + lift.origin) # it turns in your hand
 	hold_up(delta)
 
-# Your free hand: before your face when the wave comes, and later on the floor.
+# Your free hand: up against the light, before your face when the wave comes, and later on the floor.
 func hold_up(delta: float) -> void:
-	var wave: float = -arena.city.kaboom.due(me.position)
-	var looks: bool = how == "down" and t > LOOKS[0] and t < LOOKS[1] # is it still there?
-	var up: bool = (wave > -RAISES and wave < (1.1 if how == "stand" else 0.12) or looks) and not arena.over and not me.leech
-	var free: bool = me.hands.size() == 1 and me.reloading <= 0 and me.draw <= 0 and me.blow > me.BLOW_TIME
-	raised = move_toward(raised, float(up and free), delta * (1.6 if up else 4))
+	var bomb = arena.city.kaboom
+	var wave: float = -bomb.due(me.position)
+	var to := 0.0
+	if how == "down" and t > LOOKS[0] and t < LOOKS[1]: # is it still there?
+		to = 1.0
+	elif bomb.since > DAZZLES[0] and wave < (1.1 if how == "stand" else 0.12):
+		to = 1.0 if bomb.since < DAZZLES[1] or wave > -RAISES else 0.5 # low enough to see what's coming
+	var free: bool = me.hands.size() == 1 and me.reloading <= 0 and me.draw <= 0 and me.blow > me.BLOW_TIME and not arena.over and not me.leech
+	if not free:
+		to = 0.0
+	raised = move_toward(raised, to, delta * (4.0 if to == 0 else 0.9 if to < raised else 3.4 if bomb.since < 1 else 1.6))
 	var other: Node3D = me.hands[0].get_node_or_null("right" if side() > 0 else "left")
 	if raised <= 0 and planted == null or me.hands.size() > 1:
 		if arm:
@@ -256,9 +264,16 @@ func hold_up(delta: float) -> void:
 		arm.top_level = false
 		var u := smoothstep(0, 1, raised)
 		var shakes := 0.012 if how == "down" else 0.004
-		var before := Vector3(s * -0.03, 0.045, -0.3) if how != "down" else Vector3(s * 0.09, 0.03, -0.42)
+		var before := Vector3(s * 0.09, 0.03, -0.42)
+		if how != "down": # between your eyes and the light, wherever you look
+			var light: Vector3 = me.camera.global_basis.inverse() * (bomb.way + Vector3.UP * 0.16)
+			before = Vector3(light.x, light.y, -1) * 0.31 / maxf(-light.z, 0.25)
+			before = Vector3((clampf(before.x * s, -0.1, 0.22) if light.z < 0 else 0.22 if light.x * s > 0 else -0.1) * s, # never right across your view
+				clampf(before.y, -0.03, 0.12), -0.31)
+			shields = shields.lerp(before, 1 - exp(-delta * 9))
+			before = shields
 		arm.transform = reach(Vector3(s * 0.34, -0.5, -0.24).lerp(before + Vector3(randfn(0, shakes), randfn(0, shakes), 0), u), Vector3(s * 0.42, -0.34, -0.02), s)
-		if looks and u > 0.4 and randf() < delta * 14: # the glove smokes
+		if how == "down" and u > 0.4 and randf() < delta * 14: # the glove smokes
 			me.puff(arm.global_position, 2, 0.02)
 
 # A hand here, on an arm that comes from there.
