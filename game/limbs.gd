@@ -307,9 +307,12 @@ func find() -> void:
 				on = "wall"
 				var high: Vector3 = hit.position + Vector3.UP * (0.36 + clampf(me.camera.rotation.x, -0.4, 0.4) * 0.5)
 				ideal = facing_it(high, into, (Vector3.UP + way * 0.45).normalized())
-			else: # a real railing, in the middle of its kerb
-				on = "rail"
-				ideal = facing_it(hit.position + into * 0.3 + Vector3.UP * 0.19, Vector3.DOWN, (into + way * 0.4).normalized())
+			else: # only the invisible fence. In a gap a real railing stands there, on a kerb, but not above it or above a parapet
+				var ground: float = arena.floor_y(maxi(arena.wave, 1))
+				var kerb: Dictionary = arena.ray(hit.position + into * 0.3, hit.position + into * 0.3 + Vector3.DOWN * 1.5, Arena.WORLD)
+				if kerb and kerb.position.y < ground + Arena.KERB_H + 0.1 and absf(me.position.y - ground) < 0.25:
+					on = "rail"
+					ideal = facing_it(Vector3(hit.position.x, ground + 1.14, hit.position.z) + into * 0.3, Vector3.DOWN, (into + way * 0.4).normalized())
 		if on and ideal.origin.distance_to(shoulder) > ARM:
 			on = ""
 	# It stays where you put it until you've gone too far.

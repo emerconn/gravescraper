@@ -7,7 +7,9 @@ var failed := false
 
 func _initialize() -> void:
 	match Array(OS.get_cmdline_user_args()):
-		["rules"]: await rules()
+		["rules"]:
+			await rules()
+			await edges()
 		["bot"]: await bot()
 		["guns"]: await guns()
 		["floors"]: await floors()
@@ -3508,6 +3510,44 @@ func guns() -> void:
 		if p.health < 100:
 			break
 	check(p.health == 65, "the boss reaches you and hits hard (%d left)" % p.health)
+	a.free()
+
+# At every edge of real floors your free hand finds the parapet or the railing, but never the invisible fence above it.
+func edges() -> void:
+	var a: Node3D = await new_game()
+	var p = a.player
+	var l = p.limbs
+	var held := [0, 0, 0]
+	var on_air := []
+	for n: int in [4, 7, 12, 17]:
+		a.go_to_floor(n)
+		a.timer = INF
+		a.alive = 100
+		p.guns.assign([a.Guns.make("pistol")])
+		p.equip(0)
+		await frames(5)
+		var ground: float = a.floor_y(n)
+		for cell: Vector2i in a.map:
+			if a.map[cell] != ".":
+				continue
+			for way: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+				if a.map.get(cell + way, " ") != " ":
+					continue
+				var out := Vector3(way.x, 0, way.y)
+				for k in 3: # on the floor, in a jump, and on a crate
+					p.position = a.cell_center(cell.x, cell.y) + out * 0.5 + Vector3.UP * (ground + [0.0, 0.6, 1.25][k])
+					p.rotation.y = atan2(-out.x, -out.z) - 0.5
+					p.velocity = Vector3.ZERO
+					p.force_update_transform()
+					l.quiet = 2.0
+					l.find()
+					if l.on == "rail":
+						held[k] += 1
+						if l.spot.origin.y > ground + 1.3:
+							on_air.append([n, k, l.spot.origin.y - ground])
+					elif l.on == "wall" and a.ray(l.spot.origin, l.spot.origin + out * 0.4, a.WORLD).is_empty():
+						on_air.append([n, k, "wall"])
+	check(held[0] > 100 and on_air.is_empty(), "your free hand never holds on to thin air at an edge (%s held, %d in the air %s)" % [held, on_air.size(), on_air.slice(0, 4)])
 	a.free()
 
 func crows_among_walls() -> void:
