@@ -9,7 +9,7 @@ const ALL := {
 	wind = {name = "SECOND WIND", what = "get back up once", build = "", color = "6ab8ff", price = 3000},
 	deep = {name = "DEEP POCKETS", what = "50% bigger magazines", build = "", color = "e8e0c8"},
 	goods = {name = "GRAVE GOODS", what = "50% more money", build = "", color = "e8e0c8"},
-	rob = {name = "GRAVE ROBBER", what = "kills put rounds in your magazine", build = "", color = "e8e0c8"},
+	rob = {name = "GRAVE ROBBER", what = "1 in 5 kills puts rounds in your gun", build = "", color = "e8e0c8"},
 	# The Evictor: get them off your roof.
 	heavy = {name = "HEAVY HANDS", what = "every fifth hit throws a zombie", build = "evictor", color = "ffb040"},
 	dominoes = {name = "DOMINOES", what = "thrown zombies throw the next", build = "evictor", color = "ffb040"},
@@ -22,7 +22,7 @@ const ALL := {
 	splash = {name = "SPLASH ZONE", what = "crawlers explode when they die", build = "butcher", color = "ff4a4a"},
 	# The Undertaker: one shot each.
 	kin = {name = "NEXT OF KIN", what = "headshot kills jump to another", build = "undertaker", color = "b06bff"},
-	steady = {name = "STEADY HANDS", what = "headshots cost no ammo", build = "undertaker", color = "b06bff"},
+	steady = {name = "STEADY HANDS", what = "1 in 5 headshots costs no ammo", build = "undertaker", color = "b06bff"},
 	words = {name = "LAST WORDS", what = "the last round does 4x the damage", build = "undertaker", color = "b06bff"},
 	# Cold Storage: keep them on ice.
 	frost = {name = "COLD HANDS", what = "your shots slowly freeze them", build = "cold", color = "7adfff"},
@@ -35,6 +35,7 @@ const ALL := {
 	trophies = {name = "TROPHY HUNTER", what = "+5% damage a head, until hurt", build = "butcher", also = "undertaker", color = "e05ac8"},
 	locker = {name = "MEAT LOCKER", what = "cold ones lose a limb every hit", build = "cold", also = "butcher", color = "ff9ab0"},
 }
+const LUCK := 0.2 # how often a perk gives you ammo back. Always was too much: you never ran out (the user)
 const LEANING := 1.3 # how much likelier each upgrade of a build makes the others
 
 # What hangs in the coffin: boxes as [where, size, colour, turn around z].

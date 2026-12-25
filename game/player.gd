@@ -74,6 +74,7 @@ var guns: Array[Dictionary] = [Guns.make("pistol")]
 var slot := 0
 var click := 0.0
 var held_for := 0.0 # seconds the trigger has been down
+var luck: float = Arena.Perks.LUCK # how often a perk that gives ammo back does. Tests change it
 var bloom := 0.0 # how wild your fire has become, from 0 to 1
 var heat := 0.0
 var draw := 0.0 # how far a bow is drawn, 0-1
@@ -1039,6 +1040,7 @@ func update_gun(delta: float) -> void:
 	if reloading > 0:
 		reloading -= delta
 		held_for = 0
+		bloom = 0
 		if reloading <= 0:
 			heat = 0
 			var moved := mini(s.mag - g.ammo, g.reserve)
@@ -1227,7 +1229,7 @@ func arrow_hits(hit: Dictionary, g: Dictionary, s: Dictionary, dir: Vector3) -> 
 	var far := Guns.at_range(s, camera.global_position.distance_to(hit.position))
 	var e = hit.collider
 	e.sliced = e.sliced or e.health > 0 # it makes a hole, it doesn't burst them
-	if deal(hit, s, dir, int(s.damage * far)):
+	if deal(hit, s, dir, int(s.damage * far)) and randf() < luck:
 		g.reserve = mini(g.reserve + 1, g.stats.reserve)
 	if "heavy" in perks:
 		hits += 1
@@ -1277,7 +1279,7 @@ func bullets(s: Dictionary) -> void:
 			arena.blast(shot.end, s.blast, s.damage)
 		if i < 4: # enough to see the spread
 			trail(shot.end, color)
-	if saved:
+	if saved and randf() < luck:
 		weapon().ammo = mini(weapon().ammo + 1, s.mag)
 	if "heavy" in perks:
 		for e in struck:
@@ -1320,8 +1322,8 @@ func send_off(e) -> void:
 # Something for the living, out of the pockets of the dead.
 func rob() -> void:
 	var g := weapon()
-	if g.stats.mag and not g.has("away"):
-		g.ammo = mini(g.ammo + maxi(1, g.stats.mag / 12), g.stats.mag)
+	if g.stats.mag and not g.has("away") and randf() < luck:
+		g.ammo = mini(g.ammo + maxi(1, g.stats.mag / 5), g.stats.mag)
 
 # A deadly headshot goes on to the nearest other head, for as long as each one dies.
 func next_of_kin(from, s: Dictionary) -> void:

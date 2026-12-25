@@ -3041,8 +3041,13 @@ func more_upgrades(a, p, fresh: Callable, at_head: Callable) -> void:
 	var rng := RandomNumberGenerator.new()
 	fresh.call(["rob"])
 	p.weapon().ammo = 1
+	p.luck = 0.0
 	dummy(a, Vector3(18, 0, 8)).hurt(200000)
-	check(p.weapon().ammo == 2, "Grave Robber: a kill gives a round back")
+	var unlucky: int = p.weapon().ammo
+	p.luck = 1.0
+	dummy(a, Vector3(18, 0, 8)).hurt(200000)
+	p.luck = a.Perks.LUCK
+	check(unlucky == 1 and p.weapon().ammo == 2 and p.luck < 0.3, "Grave Robber: a kill gives a round back, with some luck")
 	fresh.call(["dance"])
 	var partner = dummy(a, Vector3(18, 0, 5))
 	p.rotation.y = PI
@@ -4062,9 +4067,11 @@ func guns() -> void:
 		row[i].health = 50
 	await frames(3)
 	at_head.call(row[0])
+	p.luck = 1.0
 	p.shoot(p.weapon())
+	p.luck = a.Perks.LUCK
 	check(row.all(func(e): return e.health <= 0), "Next of Kin: one headshot goes down the row")
-	check(p.weapon().ammo == p.weapon().stats.mag, "Steady Hands: and costs nothing")
+	check(p.weapon().ammo == p.weapon().stats.mag, "Steady Hands: and costs nothing, with some luck")
 	fresh.call(["words"])
 	var last_one = dummy(a, Vector3(18, 0, 7))
 	await frames(3)
