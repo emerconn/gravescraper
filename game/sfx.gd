@@ -20,13 +20,15 @@ const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in
 # A short impact at the player, then the break out in the world.
 const SMACK := {hit = [0.36, 0], headshot = [0.22, 2], slice = [0.7, 2],
 	head = [0.64, 4], chest = [1.0, 3], rip = [0.42, 2]}
-const RANGE := {ignite = 6.5, burning = 9.5, embers = 5.0, wall_crash = 7.0,
+const RANGE := {kneel = 7.0, knuckle = 7.5, shoulder = 6.0, topple = 8.0, teeter = 9.0, splinter = 9.0, wreck = 9.0,
+	ignite = 6.5, burning = 9.5, embers = 5.0, wall_crash = 7.0,
 	pressure = 6.0, awaken = 11.0, crow_warn = 8.0, hiss = 6.0, steam = 4.0, flame = 7.0,
 	gurgle = 8.0, spit = 8.0, lob = 8.0, acid = 5.0,
 	spiral = 7.0, join_bone = 7.0, stitch = 7.0, skull = 7.0, reborn = 8.0,
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	kneel = 5.0, knuckle = 3.0, shoulder = 2.0, ram = 6.0, topple = 5.5, teeter = 3.0, splinter = 4.0, wreck = 6.0,
 	ringing = -16.5,
 	backfall = 6.0, palm = 0.0, effort = -3.5, debris = 0.5, spall = 4.0, knee = 4.5,
 	ignite = 1.5, burning = 1.5, embers = -4.0, wall_crash = 5.0,
@@ -52,7 +54,8 @@ const LEVELS := {
 const EASE := 0.25 # the last share of every layer slides to silence; stopping short clicks
 const VOICES := 18 # sounds at once; beyond that the small ones make way
 const SMALL := ["embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
-const MOST := {ignite = 3, burning = 2, embers = 2, wall_crash = 2,
+const MOST := {knuckle = 3, shoulder = 2, topple = 2, splinter = 2,
+	ignite = 3, burning = 2, embers = 2, wall_crash = 2,
 	pressure = 3, awaken = 3, hammer = 3, gears = 1,
 	hiss = 3, steam = 2, flame = 3,
 	gurgle = 2, spit = 2, lob = 2, acid = 2,
@@ -228,6 +231,26 @@ static func recipes() -> Dictionary:
 					r[n][-1].body = {drive = 2.4,
 						n = [[0, 0.18, 1.16, 1250, 330, 75, 0.001, 24], [0.067, 0.16, 0.85, 820, 220, 80, 0.003, 22]],
 						t = [[0, 0.33, 1.42, 141, 48, 0.003, 13]]}
+				elif n == "teeter":
+					r[n][-1].body = {drive = 1.86, under = 1.13,
+						v = [[0.21, 0.89, 0.95, 63, 129, 0.61, 0.05, 0.8], [0.94, 0.47, 0.81, 121, 55, 0.76, 0.82, 0.27]]}
+				elif n == "knuckle":
+					r[n][-1].body = {drive = 2.05, under = 1.14,
+						t = [[0, 0.14, 1.12, 212, 74, 0.001, 26]],
+						n = [[0.002, 0.09, 0.88, 2300, 660, 210, 0.0004, 38]]}
+				elif n == "shoulder":
+					r[n][-1].body = {drive = 2.4, under = 0.92,
+						n = [[0, 0.13, 0.9, 920, 180, 78, 0.002, 28]],
+						t = [[0, 0.13, 1.3, 163, 72, 0.002, 25]]}
+				elif n in ["kneel", "ram", "topple", "wreck", "splinter"]:
+					var heavy := n in ["topple", "wreck"]
+					var hit := {drive = 2.65, under = 0.86 if n == "splinter" else 1.48,
+						n = [[0, 0.26, 1.2, 760 if n == "kneel" else 1920, 250, 70, 0.001, 19]],
+						t = [[0, 0.41, 1.45, 172 if n == "ram" else 124, 34, 0.001, 12]]}
+					if heavy:
+						hit.n.append([0.13, 0.51, 0.82, 3500 if n == "wreck" else 980, 285, 100, 0.005, 9])
+						hit.t.append([0.13, 0.37, 0.98, 94, 32, 0.004, 10])
+					r[n][-1].body = hit
 				elif n == "stomp":
 					r[n][-1].body = {drive = 2.6,
 						t = [[0, 0.21, 1.3, vary(133), 41, 0.002, 20]],

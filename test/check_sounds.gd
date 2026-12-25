@@ -266,5 +266,22 @@ func encounter(a, which: String) -> bool:
 				await create_timer(0.2).timeout
 				assert(get_node_count_in_group("playing_firefront") == 0)
 			print("SOUND fight with KABOOM, estimated reduction %.2f dB on average" % (peak / frames))
+		"brute_rush":
+			var ram = put.call("brute", 0, 9)
+			ram.speed = 1.8
+			ram.health = ram.max_health / 4
+			put.call("walker", 0.7, 5)
+			await create_timer(1.82).timeout
+			assert("kneel" in a.heard and "pound" in a.heard)
+			p.click = 0.08
+			await create_timer(3.25).timeout
+			if is_instance_valid(ram):
+				ram.hurt(999)
+			await create_timer(1.1).timeout
+			for cell: Vector2i in a.map:
+				if a.map[cell] == "c":
+					a.smash(cell, Vector3.BACK)
+					break
+			await create_timer(1.2).timeout
 		_: return false
 	return true

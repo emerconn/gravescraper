@@ -16,7 +16,9 @@ get() {
 }
 # Public high-quality previews. Check the license on each sound page.
 mkdir -p reference/freesound
-for source in leonelmail/504626 NeoSpica/504617 prozaciswack/82723 HenKonen/682137 Archeos/325548 marc3122/556976 florianreichelt/563764 craigsmith/483313 Nox_Sound/559079 Vrymaa/802691 iwanPlays/512781 SyntaxSeed/244229 unfa/211096 qubodup/442671 SyntaxSeed/244230 klakmart/108265 Magnesus/438989 RaspberryTickle/232145 el_boss/740198 sturmankin/272301 myfreesoundaccount1998/543243 mnslugger20/244138 Kobrakon47/569309 klangfabrik/232750 MrGungus/773863 MrGungus/773864 MrGungus/773865 MrGungus/773867 MrGungus/773868 \
+for source in kevinkace/66778 kevinkace/66780 alegemaate/667284 leonelmail/504626 NeoSpica/504617 prozaciswack/82723 HenKonen/682137 \
+	Archeos/325548 marc3122/556976 florianreichelt/563764 craigsmith/483313 Nox_Sound/559079 Vrymaa/802691 iwanPlays/512781 \
+	SyntaxSeed/244229 unfa/211096 qubodup/442671 SyntaxSeed/244230 klakmart/108265 Magnesus/438989 RaspberryTickle/232145 el_boss/740198 sturmankin/272301 myfreesoundaccount1998/543243 mnslugger20/244138 Kobrakon47/569309 klangfabrik/232750 MrGungus/773863 MrGungus/773864 MrGungus/773865 MrGungus/773867 MrGungus/773868 \
 	NinjaSharkStudios/712890 ecfike/177216 ecfike/177213 \
 	MrGungus/773857 MrGungus/773859 MrGungus/773872 egomassive/536805 hinchinbrook/496836 \
 	Mediasaur/788073 AKkingStudio/684167; do

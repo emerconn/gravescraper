@@ -1,4 +1,12 @@
 {
+	"kneel": [["freesound/504617.", 0.31, 0.42]],
+	"knuckle": [["12-wet-towel-hittingfallingpunching-floor-sounds/wet_towel_on_floor-01", 0, 0.15], ["12-wet-towel-hittingfallingpunching-floor-sounds/wet_towel_on_floor-09", 0, 0.16]],
+	"shoulder": [["37-hitspunches/hit09.", 0, 0.18]],
+	"ram": [["37-hitspunches/hit08.", 0, 0.47]],
+	"topple": [["freesound/504626.", 0.21, 0.85]],
+	"teeter": [["freesound/802691.", 3.69, 1.47]],
+	"splinter": [["freesound/66778.", 0, 1], ["freesound/66780.", 0, 1]],
+	"wreck": [["freesound/667284.", 0, 0.93]],
 	"backfall": [["freesound/504626.", 0.24, 0.56]],
 	"palm": [["freesound/82723.", 1.55, 0.26]],
 	"effort": [["freesound/682137.", 0, 0.65, true]],

@@ -155,7 +155,7 @@ func bump(was: Vector3) -> void:
 	for arm in swings:
 		arm.speed.x += 7
 	if not charging or hard < CRASH: # only a shoulder
-		arena.play("thud", at, 0.7)
+		arena.play("shoulder", at, 0.84)
 		puff(at + Vector3.UP * 1.2, 0.7)
 		return
 	attack = maxf(attack, 1.0)
@@ -169,9 +169,9 @@ func bump(was: Vector3) -> void:
 		teeter = TEETER
 		over = -out
 		reeling = 0
-		arena.play("thud", at, 0.6)
+		arena.play("teeter", at)
 		return
-	arena.play("slam", at, 0.8)
+	arena.play("wreck", at)
 	for high: float in [0.4, 1.3, 2.0]:
 		puff(at + Vector3.UP * high, 1.6)
 	var chips: Arena.Bits.Burst = arena.burst(at + Vector3.UP * 1.3, dust.darkened(0.2), 40, 0.11)
@@ -201,7 +201,7 @@ func carry_off() -> void:
 	me.velocity += to.normalized() * into * 1.6 + Vector3.UP * 2.2
 	me.shake = maxf(me.shake, 1.2)
 	trunk.speed.x -= 4
-	arena.play("collision", position, 0.8)
+	arena.play("ram")
 
 # Whoever is in its way.
 func shoulder() -> void:
@@ -214,7 +214,7 @@ func shoulder() -> void:
 		var side := 1.0 if (e.position - position).dot(basis.x) > 0 else -1.0
 		trunk.speed.y += side * 4
 		swings[int(side > 0)].speed += Vector3(9, 0, side * 3)
-		arena.play("thud", e.position, 0.9)
+		arena.play("shoulder", e.position)
 		var off_to := (way + basis.x * side * 0.8).normalized()
 		if (wild > 0.5 or charging) and going.length() > CRASH and [2.5, 5.0].all(func(far: float) -> bool: return arena.map.get(arena.cell_of(e.position + off_to * far), " ") != " "): # not off the roof, that's for you to do
 			e.launch(off_to, 8)
@@ -294,7 +294,7 @@ func temper(delta: float) -> bool:
 	velocity = Vector3(going.x, velocity.y - 18 * delta, going.z)
 	move_and_slide()
 	if before < 0.17 and rage >= 0.17: # the knee comes down
-		arena.play("stomp", position, 0.8)
+		arena.play("kneel", position, 0.78)
 		puff(position, 1.4)
 		sag.speed.y -= 1.5
 	if before < KNEEL and rage >= KNEEL:
@@ -518,7 +518,7 @@ func foot_down(n: int) -> void:
 	if rising > 0 or far > 14 or is_limb_gone(n):
 		return
 	if n % 2 == 0 or n < 2 and wild < 0.5: # on its knuckles two come down almost at once
-		arena.play("stomp", spots[n], (0.82 if boss else 1.0) * (1.1 if n > 1 else 1.0), minf(hard - 1, 0) * 8)
+		arena.play("knuckle" if n > 1 else "stomp", spots[n], 0.82 if boss else 1.0, minf(hard - 1, 0) * 8)
 	arena.player.shake = maxf(arena.player.shake, 0.72 * hard * clampf(1.15 - far / 12, 0, 1))
 	puff(spots[n], hard)
 	rattle(spots[n], 2.4, hard)
@@ -545,7 +545,7 @@ func puff(at: Vector3, much: float) -> void:
 
 # Its own body, when it falls.
 func drops(at: Vector3) -> void:
-	arena.play("slam", at, 0.75)
+	arena.play("topple", at, 0.86)
 	puff(at, 2.5)
 	rattle(at, 4, 1.5)
 	arena.player.shake = maxf(arena.player.shake, 1.0 * clampf(1.2 - at.distance_to(arena.player.position) / 12, 0, 1))

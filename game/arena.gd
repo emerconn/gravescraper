@@ -608,8 +608,7 @@ func smash(at: Vector2i, way: Vector3) -> void:
 			chips.fastest = 9
 			chips.life = 1.1
 			chips.smallest = 0.35
-	play("collision", middle, 0.8, 3)
-	play("crack", middle, 0.6, 3)
+	play("splinter", middle)
 
 # Everything that makes a floor look like its theme, a few cells each frame so the game never stops for it.
 func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, taken: Dictionary) -> void:
