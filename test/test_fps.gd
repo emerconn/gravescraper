@@ -2973,6 +2973,16 @@ func two_ways(a, p) -> void:
 	var both: Array = stones.call()
 	var plan: String = a.Floors.plan_of(a.tower_seed, 4)
 	check(both.size() == 2 and both[0].blocked() and not both[1].blocked() and both[1].offers.plan not in [plan, a.Floors.plan_of(a.tower_seed, 5)], "two gravestones to choose a floor from")
+	var turned: float = p.rotation.y
+	var chosen := []
+	for at: Array in [[1.2, 0.0], [1.2, PI], [2.1, 0.0]]: # in front of it, with your back to it, and a step away
+		p.position = both[1].global_position + both[1].global_basis.z * at[0]
+		p.velocity = Vector3.ZERO
+		p.rotation.y = both[1].global_rotation.y + at[1]
+		await frames(2)
+		chosen.append(a.shop == both[1])
+	p.rotation.y = turned
+	check(chosen == [true, false, false], "you only choose one from up close, looking at it %s" % [chosen])
 	p.position = both[1].global_position + both[1].global_basis.z * 1.5
 	var old: Node3D = a.next
 	var usual: Dictionary = a.Floors.generate(a.tower_seed, 4)
@@ -4013,16 +4023,18 @@ func guns() -> void:
 	clear(a)
 	var across = dummy(a, Vector3(18, 0, 3 + 12))
 	await frames(2)
-	p.aim = 1.0
-	p.kick.at = Vector3.ZERO # still thrown up by the last shot
 	p.camera.rotation = Vector3.ZERO
-	p.head.rotation = Vector3.ZERO
-	aim(p, across.pieces[1].mesh.global_position)
+	Input.action_press("aim") # shots go where the raised gun points
+	await frames(50)
+	for k in 3: # it settles on where you look
+		aim(p, across.pieces[1].mesh.global_position)
+		await frames(12)
 	for k in 20:
 		p.bullets(sawn)
 	check(across.health < 100000 and 100000 - across.health < 20 * 60, "aiming at a head 12 m away doesn't kill with it (%d a shot)" % ((100000 - across.health) / 20))
+	Input.action_release("aim")
 	clear(a)
-	p.aim = 0.0
+	await frames(40)
 
 	# The minigun runs away with you from the hip
 	p.guns.assign([a.Guns.make("minigun")])

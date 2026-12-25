@@ -1245,7 +1245,7 @@ func _physics_process(delta: float) -> void:
 	var nearest := Shop.REACH
 	for s: Shop in get_tree().get_nodes_in_group("shops"):
 		var far := s.global_position.distance_to(player.position)
-		if far < nearest:
+		if far < nearest and s.within(far):
 			nearest = far
 			shop = s
 	if shop and Input.is_action_just_pressed("use") and not player.hands_full():

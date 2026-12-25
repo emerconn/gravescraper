@@ -11,6 +11,7 @@ const Press := preload("res://game/press.gd")
 const Kit := preload("res://game/kit.gd")
 const Soda := preload("res://game/soda.gd")
 const REACH := 2.6
+const CLOSE := 1.6 # for the gravestones that choose a floor, and you have to face them: they stand near the coffins, and people chose one by accident
 const BOX_PRICE := 950
 const PAP_PRICES := [5000, 10000]
 const WONDER_CHANCE := 0.25
@@ -428,6 +429,13 @@ func details() -> Array[String]:
 
 func p_has_room(i: int) -> bool:
 	return arena.player.kit.have[i] == ""
+
+# Whether you're where you'd be to use this one.
+func within(far: float) -> bool:
+	if kind != "way":
+		return true
+	var p = arena.player
+	return far < CLOSE and ((global_position - p.position) * Vector3(1, 0, 1)).normalized().dot(-p.basis.z) > 0.6
 
 func use() -> void:
 	var cost := price()
