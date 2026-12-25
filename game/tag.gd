@@ -202,7 +202,7 @@ func write() -> void:
 			pen.draw_rect(Rect2(8 + k * each, PAGE.y - 13, fat, 6), RED if k + 1 == black else LINES if there else Color(LINES, 0.2))
 	var full := gauge(p)
 	if full >= 0:
-		pen.draw_rect(Rect2(8, 33, (PAGE.x - 16) * full, 3), RED if full < 1 else Color("ff6a1a"))
+		pen.draw_rect(Rect2(8, 32, (PAGE.x - 16) * full, 5), RED if full < 1 else Color("ff6a1a"))
 	if low > 0.3: # your thumb was here
 		for k in 5:
 			pen.draw_circle(Vector2(12 + hash(k * 3 + 1) % 80, 16 + hash(k * 7 + 2) % 60), 2.0 + low * (hash(k) % 5), Color(RED, 0.35 + low * 0.25))

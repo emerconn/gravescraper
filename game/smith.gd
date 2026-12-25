@@ -166,8 +166,12 @@ func killed(e: Node3D) -> void:
 			g.ash = g.get("ash", 0) + 1
 			gather(e.middle())
 			if g.ash == g.stats.urn:
-				sound("skull", null, 1.2, 1)
+				sound("skull", null, 1.2, 3)
+				sound("ignite", null, 1.6, 2)
 				me.kick.speed += Vector3(0.6, 0, 0.5)
+				if not g.has("knows"): # once, so you know what it's for
+					g.knows = true
+					arena.hud.announce("THE URN IS FULL\nG fires it")
 
 # What G does.
 func use(g: Dictionary) -> void:
@@ -179,15 +183,15 @@ func use(g: Dictionary) -> void:
 	g.ash = 0
 	launch()
 
-# For the screen: [what it says, how full it is], and full means that G does something.
+# For the screen: [what it says, how full it is, and the key that sets it off when it's full, or "" if it goes by itself].
 func gauge() -> Array:
 	var g: Dictionary = me.weapon()
 	if g.stats.has("urn"):
-		return ["URN", float(g.get("ash", 0)) / g.stats.urn]
+		return ["URN", float(g.get("ash", 0)) / g.stats.urn, "G"]
 	if g.stats.has("storms"):
-		return ["VANE", float(g.get("volts", 0)) / (g.stats.storms - 1)]
+		return ["VANE", float(g.get("volts", 0)) / (g.stats.storms - 1), ""]
 	if g.stats.has("jar"):
-		return ["JAR", jar / g.stats.jar]
+		return ["JAR", jar / g.stats.jar, ""]
 	return []
 
 # --- Taped magazines ---
@@ -1224,6 +1228,14 @@ func pose(delta: float, t: float) -> void:
 			left.position = left.position.lerp(Vector3(-0.012, 0.115 + 0.035 * sin(back * PI), lerpf(-0.075, 0.105, back)), fans)
 			left.rotation = left.rotation.lerp(Vector3(0.5 - back * 0.7, 0.35, -0.5), fans)
 			Armory.grasp(left, true)
+		if s.has("urn"): # full, it glows through its lid, and sparks fly out of it
+			var hot: bool = me.weapon().get("ash", 0) >= s.urn
+			if hot and randf() < delta * 16:
+				var spark_of = arena.burst(gun.global_transform * Vector3(-0.08, 0.06, -0.46), Color(["ff7a22", "ffb050"][randi() % 2]), 1, 0.012)
+				spark_of.direction = Vector3.UP
+				spark_of.fastest = 0.9
+				spark_of.gravity = 0.8
+				spark_of.life = 0.6
 		if s.has("storms"): # turns in the wind, and wildly when there's something coming
 			var volts: float = float(me.weapon().get("volts", 0)) / (s.storms - 1)
 			veering += (sin(clock * 0.7) * 1.5 * (1 + arena.city.now.wind) + sin(clock * 2.3) - angle_difference(0, veers) * 1.2 - veering * (1.6 - volts) + volts * 14) * delta
@@ -1278,7 +1290,7 @@ func pose(delta: float, t: float) -> void:
 			var comes := smoothstep(0.7, 1.3, lobbed) # the next one slides into the cradle
 			gun.get_node("urn").visible = comes > 0
 			gun.get_node("urn").position.z += 0.16 * (1 - comes) # from under your hand
-			gun.get_node("ash").visible = full > 0
+			gun.get_node("ash").visible = full >= 1 # only when G does something (the user couldn't tell)
 			gun.get_node("ash").scale = Vector3.ONE * lerpf(0.86, 1.0, full) * (1 + 0.05 * sin(clock * 9) * float(full >= 1))
 			gun.get_node("ash").position.z = gun.get_node("urn").position.z
 		if s.has("cursed"):

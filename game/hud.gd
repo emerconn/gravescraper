@@ -670,6 +670,17 @@ func paint_side() -> void:
 				var thing: Dictionary = Shop.Kit.ALL[p.kit.have[i]]
 				at.y -= label(at, str(i + 3), thing.name, Color(thing.color), seen, false)
 	at.x = ink.size.x - 16
+	var full: Array = p.smith.gauge() if p.gun.visible else []
+	if full: # what's fitted to your gun, and whether it's ready
+		var ready: bool = full[1] >= 0.999
+		var warm := 0.75 + 0.25 * sin(time * 7)
+		if ready and full[2]: # G does something now
+			at.y -= label(at, full[2], "FIRE THE " + full[0], Color("ff8a2a") * warm + Color(0.1, 0.05, 0, 1), 1, false)
+		else:
+			var width := text(at - Vector2(0, 8), full[0] + (" READY" if ready else ""), 14, Color("ff8a2a") if ready else BONE, 1, plain, 5)
+			ink.draw_rect(Rect2(at.x - width - 92, at.y - 17, 82, 7), INK)
+			ink.draw_rect(Rect2(at.x - width - 91, at.y - 16, 80 * full[1], 5), Color("ff8a2a") if ready else Color("b0522a"))
+			at.y -= 26
 	for it: Array in lasting(): # what's still up there for you
 		var d: Node3D = it[0]
 		var id: String = d.name.rstrip("0123456789")
