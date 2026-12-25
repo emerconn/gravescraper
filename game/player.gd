@@ -65,7 +65,7 @@ const BLOW_TIME := 0.6
 const WHIPS := {pistol = "right", revolver = "right", bow = "left"} # and the hand it stays in
 
 const KEYS := {forward = KEY_W, back = KEY_S, left = KEY_A, right = KEY_D, jump = KEY_SPACE, reload = KEY_R, dodge = KEY_C, melee = KEY_V,
-	sprint = KEY_SHIFT, use = KEY_F, lean_left = KEY_Q, lean_right = KEY_E, slot1 = KEY_1, slot2 = KEY_2, kit1 = KEY_3, kit2 = KEY_4}
+	sprint = KEY_SHIFT, use = KEY_F, lean_left = KEY_Q, lean_right = KEY_E, slot1 = KEY_1, slot2 = KEY_2, kit1 = KEY_3, kit2 = KEY_4, gadget = KEY_G}
 
 var arena: Node3D
 var max_health := BASE_HEALTH
@@ -185,7 +185,7 @@ func bind_all() -> void:
 		var e := InputEventKey.new()
 		e.physical_keycode = KEYS[a]
 		bind(a, e)
-	for a: Array in [["shoot", MOUSE_BUTTON_LEFT], ["aim", MOUSE_BUTTON_RIGHT], ["swap", MOUSE_BUTTON_WHEEL_UP], ["swap", MOUSE_BUTTON_WHEEL_DOWN]]:
+	for a: Array in [["shoot", MOUSE_BUTTON_LEFT], ["aim", MOUSE_BUTTON_RIGHT], ["swap", MOUSE_BUTTON_WHEEL_UP], ["swap", MOUSE_BUTTON_WHEEL_DOWN], ["gadget", MOUSE_BUTTON_MIDDLE]]:
 		var e := InputEventMouseButton.new()
 		e.button_index = a[1]
 		bind(a[0], e)
@@ -631,7 +631,11 @@ func move_weapon(delta: float) -> void:
 	if dash > 0: # across your chest, muzzle up and away; a pair just hangs low
 		var away := smoothstep(0, 1, dash)
 		var turn := Vector3(0.3, 0.85, 0.5) if hands.size() == 1 else Vector3(-0.6, 0, 0)
-		hip = Transform3D(hip.basis * Basis.from_euler(turn * away), hip.origin + (Vector3(-0.07, -0.06, 0.05) if hands.size() == 1 else Vector3(0, -0.07, 0.06)) * away)
+		var by := Vector3(-0.07, -0.06, 0.05) if hands.size() == 1 else Vector3(0, -0.07, 0.06)
+		if weapon().stats.has("bayonet"): # straight at them
+			turn = Vector3(-0.03, 0.16, 0.5)
+			by = Vector3(-0.09, 0.02, -0.08)
+		hip = Transform3D(hip.basis * Basis.from_euler(turn * away), hip.origin + by * away)
 	if blow < BLOW_TIME:
 		hip = strike(hip)
 	# Zooming in would make the gun bigger too; this cancels that.
@@ -653,7 +657,7 @@ func work_parts(delta: float, t: float) -> Array:
 	spun += delta * spinning * 30 if id == "minigun" else 0.0
 	var pair := hands.size() > 1
 	for i in hands.size():
-		moved = Armory.pose(hands[i], id, t if not pair else -1.0)
+		moved = Armory.pose(hands[i], id, t if not pair else -1.0, smith.tracks(id))
 		if pair:
 			if t >= 0:
 				Armory.pose_pair(hands[i], i, t)
@@ -691,7 +695,7 @@ func work_parts(delta: float, t: float) -> Array:
 		if id == "scythe":
 			part.call("left").position.z = -0.12 - swing_grip * 0.06
 	if t >= 0:
-		for e: Array in Armory.PAIR_EVENTS if pair else Armory.MODELS[id].get("events", []):
+		for e: Array in Armory.PAIR_EVENTS if pair else smith.events(id):
 			if t >= e[0] and e not in posed:
 				posed[e] = true
 				reload_event(e, id)
@@ -1092,7 +1096,7 @@ func update_gun(delta: float) -> void:
 	if not trigger:
 		heat = maxf(heat - delta * 0.4, 0)
 	if g.ammo < s.mag and g.reserve > 0 and (Input.is_action_just_pressed("reload") or g.ammo == 0) and not sprinting:
-		reload_time = s.reload * (0.5 if "hands" in perks else 1.0)
+		reload_time = s.reload * (0.5 if "hands" in perks else 1.0) * smith.reloads(g)
 		reloading = reload_time
 	elif s.get("mode") == "draw" and g.ammo > 0:
 		if trigger and cooldown <= 0 and dash < 0.3:
@@ -1123,9 +1127,9 @@ func shoot(g: Dictionary) -> void:
 		for b: Array in s.borrow:
 			arena.play(b[0], null, b[1], b[2])
 	else:
-		arena.play("gun_" + g.id, null, [1.0, 0.93, 0.86][g.level], -1.5 if s.has("blast") else 0.0) # leaves room for the explosion
+		arena.play("gun_" + g.id, null, [1.0, 0.93, 0.86][g.level] * (0.82 if s.has("hushed") else 1.0), -1.5 if s.has("blast") else s.get("hushed", 0.0)) # leaves room for the explosion
 	if arena.coop:
-		arena.coop.net.tell("noise", ["gun_" + g.id, [1.0, 0.93, 0.86][g.level], 0.0] if not s.has("borrow") else [s.borrow[0][0], float(s.borrow[0][1]), float(s.borrow[0][2])])
+		arena.coop.net.tell("noise", ["gun_" + g.id, [1.0, 0.93, 0.86][g.level], s.get("hushed", 0.0)] if not s.has("borrow") else [s.borrow[0][0], float(s.borrow[0][1]), float(s.borrow[0][2])])
 	if mode == "swing":
 		combo = (combo + 1) % SLASHES.size() if slash < COMBO else 0
 		slash = 0
@@ -1234,6 +1238,7 @@ func deal(hit: Dictionary, s: Dictionary, dir: Vector3, hurts: int) -> bool:
 			arena.play("shatter", e.position, 1.3, -6)
 	if s.has("nail"):
 		e.nail(dir, s.get("fuse", 0.0), s.damage)
+	smith.hits(hit, s)
 	return head and was_alive and "steady" in perks
 
 # --- Arrows ---
@@ -1547,6 +1552,8 @@ func strike(hip: Transform3D) -> Transform3D:
 		hands[0].transform = Transform3D(Basis.from_euler(WHIP[i - 1][2].lerp(WHIP[i][2], t)), WHIP[i - 1][1].lerp(WHIP[i][1], t) / 0.65)
 		left.transform = hands[0].transform.affine_inverse() * Transform3D(Basis.from_euler(Vector3(0.3, 0.35, 0.5) * off) * stays.basis, stays.origin + Vector3(-0.24, -0.16, 0.02) * off)
 		return hip
+	if weapon().stats.has("bayonet"):
+		return smith.thrust(hip)
 	var butt: Vector3 = Armory.butt(weapon().id) * 0.65
 	var poses := [hip]
 	for key: Array in BUTT:
@@ -1570,6 +1577,9 @@ func blow_lands() -> void:
 	var found := false
 	body.speed.z -= 1.0
 	neck.speed += Vector3(-1.2, 0.5, -0.9)
+	if weapon().stats.has("bayonet"):
+		smith.stab(tired)
+		return
 	for e in in_front("enemies", MELEE.reach):
 		var stomp: bool = e.crawling and e.position.distance_to(position) < 1.9
 		if e.frozen > 0 and not e.boss and "curling" in perks:

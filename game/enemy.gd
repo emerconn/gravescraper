@@ -210,6 +210,8 @@ var pacing := 1.0 # hurries, dawdles, or stops to listen at 0
 var pacing_left := randf_range(1, 6)
 var zest := 1.0 # and how fast that makes it now
 var harks := 0.0 # seconds left of standing still, because it hears something
+var lost := 0.0 # and of having no idea where you are
+var stray := Vector3.FORWARD # which way it goes then
 var lame: int = [-1, -1, 0, 1].pick_random() # a leg that drags
 var hunch := randf_range(0.05, 0.4)
 var tilt := randf_range(-0.45, 0.45) # of the head
@@ -584,7 +586,7 @@ func look_about(chest: Quaternion, delta: float) -> void:
 	if broken:
 		bring(1, Quaternion.from_euler(Vector3(0.3 - trunk.speed.x * 0.09, gaze * 0.35, tilt - trunk.speed.z * 0.12 - trunk.speed.y * 0.05) + twitch), 0.16)
 		return
-	var listens: bool = pacing == 0 and zest < 0.5 and not arena.city.kaboom.stares()
+	var listens: bool = (pacing == 0 and zest < 0.5 or lost > 0) and not arena.city.kaboom.stares()
 	var sight := Vector3(-0.12 if not listens else 0.1, gaze if not listens else sin(clock * 1.9) * 1.1, tilt + (0.35 * signf(tilt) if listens else 0.0)) + twitch
 	if kept > 0: # it snaps at you
 		sight.x += 0.3 - pow(maxf(sin(clock * 7.3) * sin(clock * 2.9 + 1), 0), 2) * 0.8
@@ -919,6 +921,11 @@ func _physics_process(delta: float) -> void:
 	if harks > 0:
 		harks -= delta
 		dir = Vector3.ZERO
+	elif lost > 0:
+		lost -= delta
+		attack = maxf(attack, 0.4)
+		stray = stray.rotated(Vector3.UP, sin(clock * 0.9) * delta * 1.4 + float(is_on_wall()) * delta * 5)
+		dir = stray * 0.8
 	var pace := speed * (1 + frenzy * 0.55) * (0.4 if slow > 0 else 1.0) * (0.55 * lurch() if crawling else 1.0)
 	if kind == "boss":
 		pace *= rush(delta, dist)
@@ -1060,6 +1067,16 @@ func hark(secs: float) -> void:
 		stop_casting()
 	trunk.speed += Vector3(4, randf_range(-3, 3), 0)
 
+# It turns on the spot, reaches about it and goes off somewhere.
+func lose_track(secs: float) -> void:
+	if boss or rising > 0 or parts or health <= 0 or frozen > 0:
+		return
+	if lost <= 0:
+		stray = Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU)
+	lost = maxf(lost, secs * (0.5 if slams else 1.0))
+	if casting >= 0:
+		stop_casting()
+
 # Whether it does what it does on this machine. If not, somebody else moves it (coop.gd) and it only shows it.
 func lives_here() -> bool:
 	return is_physics_processing()
@@ -1104,6 +1121,8 @@ func errand(_delta: float) -> Variant:
 
 # It looks where it walks, and only its head is on you. One that keeps its distance walks sideways.
 func facing() -> Vector3:
+	if lost > 0:
+		return position + stray * 3
 	return arena.cell_center(route[1].x, route[1].y) if route.size() > 2 and not keeps_back(position.distance_to(arena.player.position)) else arena.player.position
 
 # Whether it would rather stay away from you, and whether it hits.

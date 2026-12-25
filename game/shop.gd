@@ -511,7 +511,10 @@ func details() -> Array[String]:
 		return [PERKS[item].what]
 	if kind == "fit" and not blocked():
 		var on: String = arena.player.owned(Guns.FITS[item].gun).get("fit", "")
-		return [Guns.FITS[item].what] + (["the %s comes off for it" % Guns.FITS[on].name] if on else [])
+		var lines: Array[String] = [Guns.FITS[item].what]
+		if on:
+			lines.append("the %s comes off for it" % Guns.FITS[on].name)
+		return lines
 	if kind == "kit" and not blocked():
 		return [Kit.ALL[item].what, "press %s to set it off" % ("3" if p_has_room(0) else "4")]
 	return []

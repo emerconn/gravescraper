@@ -710,6 +710,9 @@ func hear(from: int, what: String, v: Array) -> void:
 			if fits(v, [TYPE_VECTOR3, TYPE_FLOAT]):
 				arena.play("hammer", v[0], 1.9, 5)
 				arena.player.smith.hush(v[0], clampf(v[1], 0, 5))
+		"smothered":
+			if fits(v, [TYPE_INT, TYPE_FLOAT]) and roll.has(v[0]) and mine(roll[v[0]]):
+				roll[v[0]].lose_track(clampf(v[1], 0, 6))
 		"unpress":
 			var machine = arena.press_stand()
 			if fits(v, [TYPE_INT]) and v[0] == arena.wave and machine and machine.press.whose == from:

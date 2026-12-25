@@ -1604,6 +1604,8 @@ func enemy_died(e: Enemy) -> void:
 		coop.gone(e)
 	if has("rob"):
 		player.rob()
+	if not quiet:
+		player.smith.killed(e)
 	var bodies := get_tree().get_nodes_in_group("bodies")
 	if bodies.size() > BODIES and bodies[0].parts and not city.kaboom.sweeping(): # those are still flying
 		bodies[0].rot_away()

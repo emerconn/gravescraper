@@ -651,7 +651,15 @@ func paint_ammo() -> void:
 	ink.draw_rect(Rect2(corner.x + 6, corner.y - up - 24, 5, 29), Color(s.glow))
 	text(corner - Vector2(4, up), s.name, 24, glow, 1, heavy, 0)
 	if g.get("fit", ""):
-		text(corner - Vector2(title + 26, up + 2), Guns.FITS[g.fit].tag, 17, DIM_BONE, 1, plain, 5)
+		var gauge: Array = p.smith.gauge()
+		var full: bool = gauge and gauge[1] >= 1
+		var width := text(corner - Vector2(title + 26, up + 2), Guns.FITS[g.fit].tag, 17, DIM_BONE if not full else AMBER.lerp(BONE, 0.5 + 0.5 * sin(time * 9)), 1, plain, 5)
+		if gauge:
+			var bar := Rect2(corner.x - title - 26 - 74, corner.y - up - 26, 74, 7)
+			ink.draw_rect(bar.grow(2), INK)
+			ink.draw_rect(Rect2(bar.position, Vector2(74 * gauge[1], 7)), AMBER if not full else Color("ff7a2a"))
+			if full and g.stats.has("urn"):
+				key(corner - Vector2(title + 26 + width + 32, up + 20), "G", 14)
 	if p.guns.size() > 1:
 		var other: String = p.guns[1 - p.slot].stats.name
 		var width := text(corner - Vector2(0, up + 37), other, 17, DIM_BONE, 1, plain, 5)

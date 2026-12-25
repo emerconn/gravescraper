@@ -4173,7 +4173,10 @@ func guns() -> void:
 	p.rotation.y = PI
 	p.camera.rotation = Vector3.ZERO
 	smith.use()
-	check(p.guns[0].fit == "choke" and p.guns[0].ammo == 1 and p.guns[0].reserve == 7 and a.cash == 3800 and smith.blocked() != "", "and it's on your gun, with what was in it")
+	aim(p, smith.to_global(Vector3(smith.racks[0].at.x, smith.racks[0].at.y, 0.42)))
+	await frames(3)
+	check(smith.details().size() == 2 and "$1500" in smith.prompt(), "it says what comes off for another one %s" % [smith.details()])
+	check(p.guns[0].fit == "choke" and p.guns[0].ammo == 1 and p.guns[0].reserve == 7 and a.cash == 3800 and smith.item == "slug", "and it's on your gun, with what was in it")
 	p.hand_over()
 	p.take_back()
 	check(p.weapon().fit == "choke" and p.weapon().level == 1 and p.weapon().stats.pellets == 14, "Pack-a-Punch leaves it on")
@@ -4519,6 +4522,10 @@ func attachments(a, p) -> void:
 			var model: Node3D = a.Guns.model(g.id, level, true, fit)
 			check(model.get_child_count() > 2 and g.stats.damage > 0, "%s goes on the %s" % [fit, g.stats.name])
 			model.free()
+			for line in a.Guns.about(g.id, level, fit):
+				var wide: float = a.hud.plain.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+				if wide > a.hud.BESIDE:
+					check(false, "'%s' fits beside the menu (%d)" % [line, wide])
 
 	# The switch
 	await with(a, p, "switch")
@@ -4579,6 +4586,74 @@ func attachments(a, p) -> void:
 	p.weapon().ammo = 0
 	await frames(60 * 3)
 	check(p.weapon().ammo == 6 and p.weapon().black > 0, "the next drum has another (%d)" % p.weapon().black)
+
+	# Taped magazines
+	await with(a, p, "tape")
+	var took := []
+	for k in 3:
+		p.weapon().ammo = 0
+		await frames(2)
+		took.append(p.reload_time)
+		await frames(int(p.reload_time * 60) + 4)
+	check(took[0] < 0.9 and took[1] > 1.7 and took[2] < 0.9 and p.weapon().ammo == p.weapon().stats.mag, "with two magazines taped together, every other reload is a flick %s" % [took])
+
+	# The pillow
+	await with(a, p, "pillow")
+	var hunter = dummy(a, Vector3(18, 0, 10))
+	hunter.speed = 2.0
+	hunter.attack = 0.0
+	await frames(60)
+	var came: float = 10.0 - hunter.position.z
+	aim(p, hunter.pieces[0].mesh.global_position)
+	p.shoot(p.weapon())
+	check(came > 0.8 and hunter.lost > 2, "whoever is hit through the pillow loses you")
+	var most := 0.0
+	for k in 120:
+		await physics_frame
+		most = maxf(most, absf(angle_difference(hunter.rotation.y, atan2(hunter.position.x - p.position.x, hunter.position.z - p.position.z))))
+	check(most > 0.3 or hunter.position.distance_to(p.position) > 7, "and goes off somewhere else (turned %.1f)" % most)
+	await frames(60)
+	check(hunter.lost <= 0, "but not for good")
+
+	# The spike
+	await with(a, p, "bayonet")
+	var first = dummy(a, Vector3(18, 0, 5.8))
+	var second = dummy(a, Vector3(18.1, 0, 6.3))
+	var beside = dummy(a, Vector3(20, 0, 5))
+	await frames(2)
+	p.melee()
+	await frames(14)
+	check(100000 - first.health >= 200 and 100000 - second.health >= 200 and beside.health == 100000, "the spike goes through two, further than a butt reaches (%d, %d)" % [100000 - first.health, 100000 - second.health])
+	check(p.weapon().bloody > 0, "and is bloody")
+	await with(a, p, "bayonet")
+	var in_the_way = dummy(a, Vector3(18, 0, 9))
+	Input.action_press("forward")
+	Input.action_press("sprint")
+	await frames(60)
+	Input.action_release("forward")
+	Input.action_release("sprint")
+	check(in_the_way.health <= 100000 - 200, "you can run them through (%d)" % (100000 - in_the_way.health))
+
+	# The urn
+	await with(a, p, "urn")
+	p.smith.use(p.weapon())
+	await frames(3)
+	check(get_nodes_in_group("lobs").is_empty(), "an empty urn goes nowhere")
+	for k in 8:
+		var one = dummy(a, Vector3(18 + k * 0.4, 0, 9))
+		one.hurt(1000000)
+	check(p.weapon().ash == 8 and p.smith.gauge()[1] == 1, "eight dead fill it")
+	clear(a)
+	await frames(40)
+	var around := range(3).map(func(k): return dummy(a, Vector3(17 + k, 0, 15)))
+	aim(p, Vector3(18, 0.8, 15))
+	Input.action_press("gadget")
+	await frames(2)
+	Input.action_release("gadget")
+	check(get_nodes_in_group("lobs").size() == 1 and p.weapon().ash == 0, "G fires it")
+	await frames(60)
+	check(around.all(func(e): return e.health < 100000 - 350), "and it breaks among them %s" % [around.map(func(e): return 100000 - e.health)])
+	check(around.any(func(e): return e.lost > 0 or e.parts), "and they can't see")
 
 func edges() -> void:
 	var a: Node3D = await new_game()
