@@ -129,6 +129,7 @@ var coffins: Array[Shop] = []
 var picks := 0 # coffins you may still take
 var deals := 0 # how often this floor's were dealt
 var to_spawn := 0
+var waking := 0 # of those, come out one right after another
 var alive := 0
 var rare: Array[String] = [] # still to come on this floor
 var timer := 2.0 # until the next spawn or wave
@@ -1146,7 +1147,8 @@ func _physics_process(delta: float) -> void:
 			return
 		spawn_enemy()
 		to_spawn -= 1
-		timer = randf_range(0.8, 1.9) # never in step
+		timer = randf_range(0.8, 1.9) if waking <= 0 else 0.2 # never in step
+		waking -= 1
 	elif alive == 0:
 		if wave == 0:
 			start_wave() # only the first; the rest start when you reach their floor
@@ -1156,6 +1158,7 @@ func _physics_process(delta: float) -> void:
 func start_wave() -> void:
 	wave += 1
 	to_spawn = 4 + wave * 3
+	waking = 0
 	timer = 3.0 # a breath before it starts
 	boss_due = wave % BOSS_EVERY == 0
 	city.turn_to(Floors.weather(tower_seed, wave))
@@ -1357,14 +1360,20 @@ func spawn_enemy(kind := "") -> void:
 		e.start_legless()
 	alive += 1
 
-# Something was living in this one. It counts as alive from now on, so the floor isn't cleared without it.
-func hatch(host: Enemy) -> void:
+# More of them than the floor would have had.
+func wake(many: int) -> void:
+	to_spawn += many
+	waking += many
+	timer = minf(timer, 0.4)
+
+# Something was living in this one, or in the mystery box. It counts as alive from now on, so the floor isn't cleared without it.
+func hatch(host: Node3D) -> void:
 	var l := Leech.new()
 	l.arena = self
-	l.host = host
+	l.host = host if host is Enemy else null
 	l.position = host.position + Vector3.UP
 	game.add_child(l)
-	l.ground = host.ground
+	l.ground = host.ground if host is Enemy else floor_y(wave)
 	alive += 1
 
 func earn(points: int) -> void:
@@ -1376,6 +1385,8 @@ func earn(points: int) -> void:
 
 func enemy_died(e: Enemy) -> void:
 	alive -= 1
+	if has("rob"):
+		player.rob()
 	var bodies := get_tree().get_nodes_in_group("bodies")
 	if bodies.size() > BODIES and bodies[0].parts and not city.kaboom.sweeping(): # those are still flying
 		bodies[0].rot_away()

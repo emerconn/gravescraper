@@ -17,6 +17,8 @@ const SPRINT_TIME := 4.5 # seconds until you're out of breath
 const REST_TIME := 5.0 # seconds to get it all back
 const REST_DELAY := 0.8
 const WINDED := 0.35 # once it's gone, you need this much back before you can run again
+const TROPHY := 0.05 # more damage for each
+const TROPHIES := 20 # at most
 const DODGE := {speed = 13.0, time = 0.4, lands = 0.27, cost = 0.28, safe = 0.38, again = 0.65} # nothing hits you while it's safe. lands: when your foot comes down
 const BACK := 0.72 # as fast as forwards
 const ASIDE := 0.85
@@ -104,6 +106,7 @@ var slid := [0.0, 0.0] # how far each hand has slipped off it, 0-1
 var grabbing: Array[Node3D] = [] # your hands, on it
 var stowed := 0.0 # 1 with your gun out of the way
 var safe := 0.0
+var trophies := 0 # heads you've taken since you were last hurt
 var bob := 0.0
 var shake := 0.0 # 0-2, from explosions
 var in_air := 0.0
@@ -383,6 +386,13 @@ func lunge(delta: float) -> Vector3:
 	dodging -= delta
 	var t := clampf(1 - dodging / DODGE.time, 0, 1)
 	var way := basis.inverse() * dodge_way
+	if "dance" in perks and t < 0.85:
+		for e in arena.near(position + dodge_way * 0.6, 1.3):
+			if e.rising <= 0 and not e.thrown and not e.boss:
+				e.hurt(30)
+				e.launch(dodge_way + basis.x * randf_range(-0.4, 0.4), 10)
+				arena.play("collision", e.position, 1.1)
+				shake = maxf(shake, 0.6)
 	var lands: float = DODGE.lands / DODGE.time
 	if t < lands:
 		body.speed += Vector3(way.x * 9, -30, way.z * 7) * delta
@@ -1136,6 +1146,7 @@ func deal(hit: Dictionary, s: Dictionary, dir: Vector3, hurts: int) -> bool:
 	var e = hit.collider
 	var head: bool = hit.head
 	var was_alive: bool = e.health > 0
+	hurts = int(hurts * (1 + TROPHY * trophies))
 	if not head and e.clings_on(hurts):
 		return false
 	if hit.has("piece"):
@@ -1147,6 +1158,14 @@ func deal(hit: Dictionary, s: Dictionary, dir: Vector3, hurts: int) -> bool:
 		e.chill(0.16 / sqrt(s.get("pellets", 1)), 0, 120)
 	if s.has("pop") and head and was_alive and e.health <= 0:
 		arena.blast(hit.position, s.pop, int(s.damage * 0.75))
+	if "locker" in perks and hit.has("piece") and e.health > 0 and e.cold > 0.3 and not e.boss and Engine.get_physics_frames() - e.snapped > 6:
+		e.snapped = Engine.get_physics_frames()
+		var limbs: Array = [2, 3, 4, 5].filter(func(i: int) -> bool: return not e.pieces[i].has("gone"))
+		if limbs:
+			var i: int = hit.piece if hit.piece in limbs else limbs.pick_random()
+			e.sever(i, dir * 6 + Vector3.UP * 2)
+			e.lose(i)
+			arena.play("shatter", e.position, 1.3, -6)
 	if s.has("nail"):
 		e.nail(dir, s.get("fuse", 0.0), s.damage)
 	return head and was_alive and "steady" in perks
@@ -1247,6 +1266,30 @@ func bullets(s: Dictionary) -> void:
 		for e in struck.keys():
 			for other in (arena.near(e.position, s.shove) if s.has("shove") else [e]):
 				other.launch(push, s.knock * clampf(struck.get(other, 4) / 5.0, 0.3, 1.0) * clampf(1.6 - other.position.distance_to(position) / 12, 0.2, 1))
+
+# What a deadly headshot sets off. e is still standing, and dies right after this.
+func took_head(e) -> void:
+	trophies = mini(trophies + 1, TROPHIES) if "trophies" in perks else 0
+	if "chill" in perks:
+		arena.burst(e.middle(), Color("a8f0ff"), 40, 0.09)
+		arena.play("freeze", e.position)
+		for other in arena.near(e.position, 5):
+			if other != e:
+				other.chill(0.6, 0, 120)
+	if "sendoff" in perks and not e.parts and e.rising <= 0:
+		var way: Vector3 = ((e.position - position) * Vector3(1, 0, 1)).normalized()
+		var next: Node3D = nearest(e.position, 10, [e])
+		if next and way.dot((next.position - e.position).normalized()) > 0: # it isn't quite chance where it goes
+			way = ((next.position - e.position) * Vector3(1, 0, 1)).normalized()
+		e.ram = int(90 * sqrt(e.toughness(arena.wave)))
+		e.met = [e]
+		e.kick = way * 19 + Vector3.UP * 3.5
+
+# Something for the living, out of the pockets of the dead.
+func rob() -> void:
+	var g := weapon()
+	if g.stats.mag and not g.has("away"):
+		g.ammo = mini(g.ammo + maxi(1, g.stats.mag / 12), g.stats.mag)
 
 # A deadly headshot goes on to the nearest other head, for as long as each one dies.
 func next_of_kin(from, s: Dictionary) -> void:
@@ -1455,6 +1498,18 @@ func blow_lands() -> void:
 	neck.speed += Vector3(-1.2, 0.5, -0.9)
 	for e in in_front("enemies", MELEE.reach):
 		var stomp: bool = e.crawling and e.position.distance_to(position) < 1.9
+		if e.frozen > 0 and not e.boss and "curling" in perks:
+			e.slide(-basis.z)
+			arena.hud.hit_marker(false)
+			found = true
+			continue
+		if e.crawling and e.rising <= 0 and not e.boss and "punt" in perks: # with your boot
+			e.hurt(60)
+			e.launch(-basis.z, 26)
+			body.speed += Vector3(0, -0.6, -1.2)
+			arena.hud.hit_marker(false)
+			found = true
+			continue
 		if e.rising <= 0 and e.is_ahead(position, -basis.z):
 			e.wound(3 if randf() < 0.3 else 0, Vector3(randf_range(-0.1, 0.1), randf_range(0, 0.15), -0.1), 45)
 		e.stagger((e.position - position).normalized(), 7.5 * tired)
@@ -1544,6 +1599,7 @@ func hurt(damage: int, from: Vector3) -> void:
 	if arena.over or god or safe > 0:
 		return
 	safe = HURT_DELAY
+	trophies = 0
 	health = maxi(health - damage, 0)
 	var side := to_local(from)
 	arena.hud.hurt_flash(atan2(side.x, -side.z))

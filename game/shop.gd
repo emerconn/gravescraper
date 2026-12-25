@@ -14,6 +14,9 @@ const BOX_PRICE := 950
 const PAP_PRICES := [5000, 10000]
 const WONDER_CHANCE := 0.25
 const ROLL_TIME := 2.0
+const JACKPOT := 0.14 # share of the times the box has a gun that's been Pack-a-Punched already
+const BITES := 0.14 # and a parasite
+const BITES_FROM := 4 # which is the floor where you may have met them
 const OFFER_TIME := 10.0
 
 const PERKS := Perks.ALL
@@ -33,6 +36,7 @@ var cans: Array[MeshInstance3D] = [] # in the soda machine, and the light behind
 var lamps: Array[MeshInstance3D] = []
 var rolling := 0.0
 var offer := 0.0 # seconds left to take what the box rolled
+var fate := "" # of the box: a gun, "jackpot" or "bite"
 
 func _ready() -> void:
 	add_to_group("shops")
@@ -200,6 +204,14 @@ func build_coffin() -> void:
 	shown.position = Vector3(0, 1.28, 0.04)
 	add_child(shown)
 	show_boxes(Perks.SIGNS[PERKS[item].build], shown)
+	if PERKS[item].has("also"): # one above the other
+		var second := Node3D.new()
+		shown.add_child(second)
+		show_boxes(Perks.SIGNS[PERKS[item].also], second)
+		second.position.y = -0.27
+		second.scale = Vector3.ONE * 0.75
+		shown.get_child(0).position.y = 0.2
+		shown.get_child(0).scale = Vector3.ONE * 0.75
 	light(color, Vector3(0, 1.4, 0.9))
 	for text: Label3D in [label(PERKS[item].name, color, Vector3(0, 2.86, 0.1)), label(PERKS[item].what, Color("e8e0c8"), Vector3(0, 2.48, 0.1), true)]:
 		text.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y # so you can read it from anywhere
@@ -226,13 +238,13 @@ func sink(delay := 0.0) -> void:
 	down.tween_property(self, "position:y", position.y - DEPTH, 0.7).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	down.tween_callback(queue_free)
 
-func show_gun(id: String) -> void:
+func show_gun(id: String, level := 0) -> void:
 	if shown:
 		shown.queue_free()
 	shown = null
 	if id == "":
 		return
-	shown = Guns.displayed(id, 0, 1.5) # fits between the lights
+	shown = Guns.displayed(id, level, 1.5) # fits between the lights
 	# In the middle of the wall, not hung by its grip, and just clear of it.
 	shown.position = Vector3(0, 1.35, 0.28 + shown.get_meta("thick") / 2) if kind == "gun" else Vector3(0, 1.5, 0)
 	add_child(shown)
@@ -255,10 +267,20 @@ func _physics_process(delta: float) -> void:
 	if rolling > 0:
 		var before := int(rolling * 8)
 		rolling -= delta
+		rotation.z = randfn(0, 0.02) # something's in there
 		if rolling <= 0:
-			show_gun(item)
+			rotation.z = 0
+			if fate == "bite" and arena.next: # too late for that
+				fate = ""
+			if fate == "bite":
+				bite()
+				return
+			show_gun(item, int(fate == "jackpot"))
 			offer = OFFER_TIME
-			arena.play("wonder" if Guns.ALL[item].has("wonder") else "buy")
+			if fate == "jackpot":
+				arena.hud.announce("JACKPOT")
+				arena.burst(global_position + Vector3.UP * 1.5, Color("ffd84a"), 60)
+			arena.play("wonder" if fate or Guns.ALL[item].has("wonder") else "buy")
 		elif int(rolling * 8) != before:
 			show_gun(Guns.ALL.keys().pick_random())
 			arena.play("deny")
@@ -285,6 +307,8 @@ func blocked() -> String:
 		"box":
 			if rolling > 0:
 				return "..."
+			if offer <= 0 and arena.next:
+				return "It only opens while they're after you"
 		"pap":
 			if press.offering:
 				return ""
@@ -319,7 +343,7 @@ func prompt() -> String:
 	var what := ""
 	match kind:
 		"coffin": what = "%s: %s" % [PERKS[item].name, PERKS[item].what]
-		"box": what = "Take %s" % Guns.ALL[item].name if offer > 0 else "Mystery box"
+		"box": what = "Take %s" % Guns.make(item, int(fate == "jackpot")).stats.name if offer > 0 else "Mystery box"
 		"pap": what = "Take %s" % Guns.make(press.id, press.level + 1).stats.name if press.offering else "Pack-a-Punch your %s (%d of %d)" % [arena.player.weapon().stats.name, arena.player.weapon().level + 1, Guns.MAX_LEVEL]
 		"ammo": what = "Ammo for all your guns"
 		"heal": what = "Back to full health"
@@ -335,7 +359,9 @@ func details() -> Array[String]:
 	if kind == "pap" and press.at < 0 and g.level < Guns.MAX_LEVEL:
 		return Guns.upgrade(g.id, g.level)
 	if kind == "gun" and not blocked() or kind == "box" and offer > 0:
-		return Guns.about(item, 0)
+		return Guns.about(item, int(fate == "jackpot"))
+	if kind == "box" and not blocked():
+		return ["opening it wakes the dead, and sometimes it bites"]
 	if kind == "soda" and not blocked():
 		return [PERKS[item].what]
 	if kind == "kit" and not blocked():
@@ -370,13 +396,18 @@ func use() -> void:
 			arena.play("heal")
 		"box":
 			if offer > 0:
-				p.take(item)
+				p.take(item, int(fate == "jackpot"))
 				offer = 0
 				show_gun("")
 				arena.play("buy")
 			else:
 				item = roll()
 				rolling = ROLL_TIME
+				var luck := randf()
+				fate = "jackpot" if luck < JACKPOT else "bite" if luck > 1 - BITES and arena.wave >= BITES_FROM and not p.leech else ""
+				arena.wake(2 + mini(arena.wave / 4, 4))
+				arena.play("roar", global_position, 1.5, -2)
+				arena.dig(global_position + global_basis.z * 0.8, 0.8)
 		"pap":
 			if press.offering:
 				p.take_back()
@@ -398,6 +429,16 @@ func use() -> void:
 			p.kit.add(item)
 			arena.play("rack", null, 1.1, 2)
 			arena.hud.announce(Kit.ALL[item].name)
+
+# No gun in there. You get your money back, and a parasite in your face.
+func bite() -> void:
+	show_gun("")
+	fate = ""
+	arena.cash += BOX_PRICE
+	arena.hud.announce("IT BITES")
+	arena.play("shriek", global_position, 1.1, 3)
+	arena.spray(global_position + Vector3.UP * 1.2, global_basis.z, 1.5)
+	arena.hatch(self)
 
 func roll() -> String:
 	var wonder := randf() < WONDER_CHANCE

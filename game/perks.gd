@@ -9,11 +9,13 @@ const ALL := {
 	wind = {name = "SECOND WIND", what = "get back up once", build = "", color = "6ab8ff", price = 3000},
 	deep = {name = "DEEP POCKETS", what = "50% bigger magazines", build = "", color = "e8e0c8"},
 	goods = {name = "GRAVE GOODS", what = "50% more money", build = "", color = "e8e0c8"},
+	rob = {name = "GRAVE ROBBER", what = "kills put rounds in your magazine", build = "", color = "e8e0c8"},
 	# The Evictor: get them off your roof.
 	heavy = {name = "HEAVY HANDS", what = "every fifth hit throws a zombie", build = "evictor", color = "ffb040"},
 	dominoes = {name = "DOMINOES", what = "thrown zombies throw the next", build = "evictor", color = "ffb040"},
 	evict = {name = "EVICTION BONUS", what = "off the roof: $300 and 15 health", build = "evictor", color = "ffb040"},
 	boots = {name = "STEEL TOES", what = "sprint to send zombies flying", build = "evictor", color = "ffb040"},
+	dance = {name = "LAST DANCE", what = "dodge into them to floor them", build = "evictor", color = "ffb040"},
 	# The Butcher: in pieces, please.
 	saw = {name = "BONE SAW", what = "limbs come off twice as easily", build = "butcher", color = "ff4a4a"},
 	drinker = {name = "BLOOD DRINKER", what = "heals you for every limb they lose", build = "butcher", color = "ff4a4a"},
@@ -25,6 +27,13 @@ const ALL := {
 	# Cold Storage: keep them on ice.
 	frost = {name = "COLD HANDS", what = "your shots slowly freeze them", build = "cold", color = "7adfff"},
 	shards = {name = "SHARDS", what = "frozen ones burst wide and chill", build = "cold", color = "7adfff"},
+	# These belong to two builds, and are worth most to somebody who has some of both.
+	punt = {name = "PUNT", what = "V kicks crawlers off the roof", build = "evictor", also = "butcher", color = "ff8a3a"},
+	curling = {name = "CURLING", what = "V slides frozen ones into others", build = "evictor", also = "cold", color = "b8d8a8"},
+	sendoff = {name = "SEND-OFF", what = "headshots hurl them at the rest", build = "undertaker", also = "evictor", color = "e07ac0"},
+	chill = {name = "COLD CASE", what = "headshot kills freeze those near", build = "undertaker", also = "cold", color = "8a9aff"},
+	trophies = {name = "TROPHY HUNTER", what = "+5% damage a head, until hurt", build = "butcher", also = "undertaker", color = "e05ac8"},
+	locker = {name = "MEAT LOCKER", what = "cold ones lose a limb every hit", build = "cold", also = "butcher", color = "ff9ab0"},
 }
 const LEANING := 1.3 # how much likelier each upgrade of a build makes the others
 
@@ -37,12 +46,16 @@ const SIGNS := {
 	cold = [[Vector3(0, 0, 0), Vector3(0.09, 0.5, 0.09), "a8f0ff", 0.0], [Vector3(0, 0, 0), Vector3(0.09, 0.5, 0.09), "a8f0ff", 1.047], [Vector3(0, 0, 0), Vector3(0.09, 0.5, 0.09), "a8f0ff", 2.094]], # a snowflake
 }
 
+static func builds(id: String) -> Array:
+	return [ALL[id].build, ALL[id].get("also", "")].filter(func(build: String) -> bool: return build != "")
+
 # Which upgrades the coffins hold: none you have, no two of one build, and more of what you've started on.
 static func deal(owned: Array, many: int, rng: RandomNumberGenerator) -> Array[String]:
 	var dealt: Array[String] = []
 	var started := {}
 	for id: String in owned:
-		started[ALL[id].build] = started.get(ALL[id].build, 0) + 1
+		for build in builds(id):
+			started[build] = started.get(build, 0) + 1
 	while dealt.size() < many:
 		var pool := ALL.keys().filter(func(id: String) -> bool: return id not in owned and id not in dealt and not ALL[id].has("price"))
 		var other := pool.filter(func(id: String) -> bool:
@@ -51,6 +64,6 @@ static func deal(owned: Array, many: int, rng: RandomNumberGenerator) -> Array[S
 			pool = other
 		if not pool:
 			break
-		var chances := pool.map(func(id: String) -> float: return 1 + (LEANING * started.get(ALL[id].build, 0) if ALL[id].build else 0.0))
+		var chances := pool.map(func(id: String) -> float: return builds(id).reduce(func(sum: float, build: String) -> float: return sum + LEANING * started.get(build, 0), 1.0))
 		dealt.append(pool[rng.rand_weighted(PackedFloat32Array(chances))])
 	return dealt

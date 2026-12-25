@@ -2823,6 +2823,132 @@ func flickers(parts: Array) -> Array:
 					bad.append([j, i, "xyz"[axis]])
 	return bad
 
+# The upgrades that link two builds, and the mystery box.
+func more_upgrades(a, p, fresh: Callable, at_head: Callable) -> void:
+	var rng := RandomNumberGenerator.new()
+	fresh.call(["rob"])
+	p.weapon().ammo = 1
+	dummy(a, Vector3(18, 0, 8)).hurt(200000)
+	check(p.weapon().ammo == 2, "Grave Robber: a kill gives a round back")
+	fresh.call(["dance"])
+	var partner = dummy(a, Vector3(18, 0, 5))
+	p.rotation.y = PI
+	p.stamina = 1.0
+	await frames(30)
+	p.dodge(Vector2(0, -1))
+	await frames(20)
+	check(partner.thrown and partner.health > 0, "Last Dance: dodging into one floors it")
+	await frames(40)
+	fresh.call(["punt"])
+	p.rotation.y = PI
+	var ball_two = dummy(a, Vector3(18, 0, 4.6))
+	ball_two.start_legless()
+	await frames(3)
+	p.blow_lands()
+	await frames(50)
+	check(ball_two.position.distance_to(p.position) > 9, "Punt: a crawler flies (%.0f m)" % ball_two.position.distance_to(p.position))
+	fresh.call(["curling"])
+	p.rotation.y = PI
+	var stone = dummy(a, Vector3(18, 0, 4.8))
+	var pins := [dummy(a, Vector3(18, 0, 9)), dummy(a, Vector3(18.3, 0, 13)), dummy(a, Vector3(23.5, 0, 9))]
+	stone.chill(1.0, 1, 100)
+	await frames(2)
+	p.blow_lands()
+	check(stone.health > 0 and stone.sliding, "Curling: hit one that's frozen, and off it goes")
+	await frames(110)
+	check(pins[0].health <= 0 and pins[1].health <= 0 and pins[2].health > 0 and (not is_instance_valid(stone) or stone.health <= 0), "and takes along everyone in its way, and nobody else")
+	fresh.call(["sendoff"])
+	var shell_head = dummy(a, Vector3(18, 0, 7))
+	shell_head.health = 50
+	var behind = dummy(a, Vector3(18.5, 0, 11))
+	await frames(3)
+	at_head.call(shell_head)
+	p.shoot(p.weapon())
+	await frames(40)
+	check(shell_head.health <= 0 and (behind.health < 100000 or behind.thrown), "Send-Off: the body knocks down the one behind")
+	fresh.call(["chill"])
+	var witness = dummy(a, Vector3(20, 0, 8))
+	var first_head = dummy(a, Vector3(18, 0, 8))
+	first_head.health = 50
+	await frames(3)
+	at_head.call(first_head)
+	p.shoot(p.weapon())
+	check(witness.cold > 0.5, "Cold Case: a deadly headshot chills those near")
+	fresh.call(["trophies"])
+	for i in 3:
+		p.took_head(witness)
+	var bigger = dummy(a, Vector3(18, 0, 7))
+	await frames(3)
+	at_head.call(bigger)
+	p.shoot(p.weapon())
+	check(p.trophies == 3 and 100000 - bigger.health == int(130 * 1.15) * 2, "Trophy Hunter: three heads, 15%% more damage (%d)" % (100000 - bigger.health))
+	p.god = false
+	p.safe = 0
+	p.hurt(5, p.position + Vector3.BACK)
+	check(p.trophies == 0, "until you're hurt")
+	fresh.call(["locker"])
+	var stiff = dummy(a, Vector3(18, 0, 7))
+	stiff.chill(0.5, 0, 100)
+	await frames(8)
+	at_head.call(stiff)
+	aim(p, stiff.pieces[0].mesh.global_position)
+	p.shoot(p.weapon())
+	check([2, 3, 4, 5].filter(func(i): return stiff.pieces[i].has("gone")).size() == 1, "Meat Locker: a hit costs a cold one a limb")
+	var both := 0
+	for i in 400:
+		rng.seed = i
+		both += int("curling" in a.Perks.deal(["heavy", "frost"], 3, rng))
+	var neither := 0
+	for i in 400:
+		rng.seed = i
+		neither += int("curling" in a.Perks.deal([], 3, rng))
+	check(both > neither * 1.5, "what links two builds turns up when you have some of both (%d to %d of 400)" % [both, neither])
+	for id in a.Perks.ALL:
+		for build in a.Perks.builds(id):
+			check(build in a.Perks.SIGNS, "%s has a sign for %s" % [id, build])
+
+	# The mystery box: a gun, a better gun, or a parasite. And it always wakes some of them.
+	fresh.call([])
+	a.wave = 9
+	var box: Node3D
+	for s in get_nodes_in_group("shops"):
+		if s.kind == "box":
+			box = s
+	if not box:
+		box = a.stand("box", "", Vector3(18, 0, 12), 0.0, 0.0)
+	await frames(80)
+	for fate in ["jackpot", "bite", ""]:
+		clear(a)
+		a.to_spawn = 0
+		a.timer = 99.0
+		a.cash = 1000
+		p.leech = null
+		box.use()
+		var woken: int = a.to_spawn
+		check(a.cash == 50 and woken == 4 and a.timer < 1, "opening the box costs money and wakes the dead (%d)" % woken)
+		a.to_spawn = 0
+		a.timer = INF
+		box.fate = fate
+		var living_now: int = a.alive
+		await frames(125)
+		if fate == "bite":
+			var bug: Array = get_nodes_in_group("enemies").filter(func(e): return e.kind == "leech")
+			check(bug.size() == 1 and a.alive == living_now + 1 and a.cash == 1000 and box.offer <= 0, "sometimes it bites, and you get your money back")
+			await frames(60)
+			check(bug[0].rising <= 0 and absf(bug[0].ground - a.floor_y(a.wave)) < 0.1, "and what jumped out is after you")
+			bug[0].hurt(100000)
+			continue
+		check(box.offer > 0 and box.shown, "it offers a gun")
+		var id: String = box.item
+		box.use()
+		check(p.weapon().id == id and p.weapon().level == int(fate == "jackpot"), "%s" % ["one that's been Pack-a-Punched" if fate else "a plain one"])
+	a.next = Node3D.new()
+	box.use()
+	check(a.to_spawn == 0 and box.rolling <= 0, "once the floor is cleared it stays shut")
+	a.next.free()
+	a.next = null
+	a.wave = 1
+
 func guns() -> void:
 	var a: Node3D = await new_game(true)
 	var p = a.player
@@ -3762,6 +3888,8 @@ func guns() -> void:
 			p.shoot(p.weapon())
 		await physics_frame
 	check(chilly.frozen > 0, "Cold Hands: enough shots freeze it")
+	await frames(20)
+	check(chilly.frozen <= 0 or chilly.skin.emission.b > 0.8 and chilly.skin.emission_energy_multiplier > 0.4, "and you can see it")
 	fresh.call(["shards"])
 	var block = dummy(a, Vector3(18, 0, 8))
 	var far_off = dummy(a, Vector3(22.5, 0, 8))
@@ -3775,6 +3903,7 @@ func guns() -> void:
 	a.cash = 0
 	a.earn(100)
 	check(a.cash == 150, "Grave Goods: half as much money again")
+	await more_upgrades(a, p, fresh, at_head)
 	p.perks.clear()
 	p.health = p.max_health
 	p.rotation.y = 0

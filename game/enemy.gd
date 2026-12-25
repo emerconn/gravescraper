@@ -37,6 +37,8 @@ const KINDS := {
 const FLIERS := {crow = {health = 5, speed = 7.5, points = 40}} # crow.gd
 const HEAD_Y := 1.25
 const MELEE_RANGE := 1.9
+const SLIDES := 15.0 # metres a second, once it's ice and you've hit it
+const SLIDES_FOR := 1.6 # seconds
 const KEEPS_OFF := 6.0 # from you, while the KABOOM has you on your back
 const PRESSES := 0.82 # how close one gets that you hold off
 const SHOOT_RANGE := 16.0
@@ -86,6 +88,8 @@ var charge := CHARGE_EVERY
 var slow := 0.0 # seconds left of each of these
 var pinned := 0.0
 var frozen := 0.0
+var sliding := Vector3.ZERO # across the floor, as a block of ice
+var snapped := 0 # the last time the cold cost it a limb
 var held := 0.0
 var held_at := Vector3.ZERO
 var push := Vector3.ZERO # which way it's pinned
@@ -791,6 +795,9 @@ func _physics_process(delta: float) -> void:
 	if getting_up > 0:
 		getting_up -= delta
 		return
+	if frozen > 0 and sliding:
+		glide(delta)
+		return
 	if frozen > 0:
 		frozen -= delta
 		if frozen <= 0:
@@ -1186,6 +1193,8 @@ func hurt(amount: int, head := false) -> void:
 	if health <= 0:
 		if head:
 			arena.earn(50)
+			if not boss:
+				arena.player.took_head(self)
 		die()
 		if head and not boss:
 			ruin_head(float(recent) / max_health)
@@ -1193,7 +1202,7 @@ func hurt(amount: int, head := false) -> void:
 				death = "headless"
 				dying = DEATHS.headless
 		blow_up.call_deferred() # once every pellet has landed
-	elif cold < 1:
+	elif cold <= 0: # what's cold stays blue
 		skin.emission_energy_multiplier = 0.5
 		create_tween().tween_property(skin, "emission_energy_multiplier", 0.0, 0.15)
 
@@ -1239,7 +1248,7 @@ func lingers() -> bool:
 
 # An explosion reached it.
 func blasted(at: Vector3, amount: int) -> void:
-	if health <= 0: # something else was faster
+	if health <= 0 or sliding: # something else was faster
 		return
 	kick = (position + Vector3.UP - at).normalized() * 9 + Vector3.UP * 4
 	if not clings_on(amount, 0.35):
@@ -2434,17 +2443,52 @@ func nail(dir: Vector3, fuse: float, power: int) -> void:
 	if fuse:
 		create_tween().tween_callback(func() -> void: arena.blast(position + Vector3.UP, fuse, power)).set_delay(1.0)
 
+# Frozen, it can be sent across the floor like a curling stone. Whoever it hits freezes and bursts, and at a wall it does too.
+func slide(way: Vector3) -> void:
+	sliding = (way * Vector3(1, 0, 1)).normalized() * SLIDES
+	frozen = SLIDES_FOR
+	met = [self]
+	collision_mask = Arena.WORLD # over the edge, if there's nothing in the way
+	arena.play("swing", position, 0.6, 3)
+
+func glide(delta: float) -> void:
+	frozen -= delta
+	rotation.y += delta * 5
+	velocity = Vector3(sliding.x, velocity.y - 18 * delta, sliding.z)
+	move_and_slide()
+	var ice = arena.burst(position + Vector3.UP * 0.05, Color("c8f4ff"), 3, 0.05)
+	ice.direction = Vector3.UP - sliding * 0.05
+	ice.spread = 40
+	ice.fastest = 3.0
+	ice.life = 0.5
+	for e in arena.near(position, 1.45 * size):
+		if e in met or e.rising > 0:
+			continue
+		met.append(e)
+		arena.play("collision", e.position, 1.2)
+		if e.boss or e.slams:
+			e.hurt(e.max_health / 10)
+			e.stagger(sliding, 14)
+			frozen = 0
+			break
+		e.chill(9.0, 0, maxi(shatter, 100))
+		e.hurt(1)
+	if frozen <= 0 or is_on_wall():
+		sliding = Vector3.ZERO
+		frozen = 1
+		hurt(1)
+
 func chill(amount: float, hit: int, power: int) -> void:
 	if frozen > 0 or health <= 0:
 		return
+	cold += amount * (0.15 if boss else 1.0) # before it's hurt, or that would make it flash red
 	hurt(hit)
 	if health <= 0:
 		return
 	shatter = power
 	slow = 1.0
-	cold += amount * (0.15 if boss else 1.0)
-	skin.emission = Color("7adfff")
-	skin.emission_energy_multiplier = minf(cold, 1)
+	skin.emission = Color("2f9ae0")
+	skin.emission_energy_multiplier = minf(cold, 1) * 0.5 # any more and it loses its face
 	if cold >= 1 and rising <= 0 and not parts:
 		frozen = FREEZE_TIME
 		arena.play("freeze", position)

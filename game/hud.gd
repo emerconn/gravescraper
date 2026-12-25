@@ -463,6 +463,8 @@ func paint_health() -> void:
 		ink.draw_circle(flame + Vector2(0, -8), 15 + sin(time * 11 + k) * 1.5, Color(color, 0.16))
 		ink.draw_colored_polygon([flame + Vector2(-5, -5), flame + Vector2(lean, -20 - sin(time * 9 + k) * 3), flame + Vector2(5, -5), flame + Vector2(0, 1)], color)
 		ink.draw_colored_polygon([flame + Vector2(-2, -4), flame + Vector2(lean / 2, -11), flame + Vector2(2, -4), flame], Color("fff6dc"))
+		if p.perks[k] == "trophies" and p.trophies:
+			text(flame + Vector2(0, -26), str(p.trophies), 17, color, 0)
 
 # What you have left to run with: a bone, white from the bottom up. It isn't there until you need it.
 func paint_breath(foot: Vector2, tall: float) -> void:
