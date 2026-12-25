@@ -1,6 +1,6 @@
 extends Node3D
 # Things you walk up to and use. Coffins, each with an upgrade, and the stands beside them come up by the stairs when a floor is
-# cleared. The mystery box and a crate of ammo are out on the floor while you fight.
+# cleared. The mystery box and a crate of ammo are out on the floor while you fight, and Pack-a-Punch on the floor before a boss.
 
 const Arena := preload("res://game/arena.gd")
 const Guns := preload("res://game/guns.gd")
@@ -189,7 +189,7 @@ func choose() -> void:
 
 # You left without it. It's yours, so it comes along.
 func _exit_tree() -> void:
-	if press and press.at >= 0 and is_instance_valid(arena.player) and arena.player.is_inside_tree():
+	if press and press.at >= 0 and press.whose < 0 and is_instance_valid(arena.player) and arena.player.is_inside_tree():
 		arena.player.take_back()
 
 func label(text: String, color: Color, at: Vector3, small := false) -> Label3D:
@@ -274,8 +274,23 @@ func rise(delay: float) -> void:
 	if lid:
 		up.tween_property(lid, "rotation:y", -1.95, 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
+# Everybody's dead, and Pack-a-Punch goes. If your gun is in there, you get it back, finished.
+func close_down() -> void:
+	if press.at >= 0 and press.whose < 0:
+		hand_back()
+	press.give_back()
+	sink(0.6)
+
+func hand_back() -> void:
+	var p = arena.player
+	p.take_back()
+	arena.play("rack", null, 0.8, 3)
+	arena.burst(global_position + Vector3.UP * 1.5, Color(p.weapon().stats.glow), 40)
+	arena.hud.announce(p.weapon().stats.name)
+
 func sink(delay := 0.0) -> void:
 	remove_from_group("shops")
+	arena.wipe(global_transform * AABB(Vector3(-1.1, 0, -0.36), Vector3(2.2, 2.9, 0.8)))
 	var down := create_tween()
 	if lid:
 		down.tween_property(lid, "rotation:y", 0.0, 0.3).set_delay(delay)
@@ -359,6 +374,8 @@ func blocked() -> String:
 			if offer <= 0 and arena.next:
 				return "It only opens while they're after you"
 		"pap":
+			if press.whose >= 0:
+				return "%s's gun is in there" % arena.coop.name_of(press.whose)
 			if press.offering:
 				return ""
 			if press.at >= 0:
@@ -476,15 +493,16 @@ func use() -> void:
 				arena.dig(global_position + global_basis.z * 0.8, 0.8)
 		"pap":
 			if press.offering:
-				p.take_back()
+				hand_back()
 				press.give_back()
-				arena.play("rack", null, 0.8, 3)
-				arena.burst(global_position + Vector3.UP * 1.5, Color(p.weapon().stats.glow), 40)
-				arena.hud.announce(p.weapon().stats.name)
+				if arena.coop:
+					arena.coop.net.tell("unpress", [arena.wave])
 			else:
 				var g: Dictionary = p.weapon()
 				press.take(g.id, g.level, p.gun.global_transform)
 				p.hand_over()
+				if arena.coop:
+					arena.coop.net.tell("press", [arena.wave, g.id, g.level])
 		"gun":
 			p.take(item)
 			arena.play("buy")

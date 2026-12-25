@@ -958,6 +958,12 @@ func hand_over() -> void:
 	else:
 		equip(slot)
 
+# It never went in after all.
+func keep_gun() -> void:
+	for i in guns.size():
+		if guns[i].erase("away"):
+			equip(i)
+
 func take_back() -> void:
 	for i in guns.size():
 		if guns[i].has("away"):

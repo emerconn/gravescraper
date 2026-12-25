@@ -552,6 +552,9 @@ func paint_tower() -> void:
 
 # Where the stairs are, however far away: over them if they're in view, at the edge of the screen if not.
 func paint_way() -> void:
+	var machine = arena.press_stand()
+	if machine and (machine.press.at >= 0 and machine.press.whose < 0 or machine.press.at < 0 and arena.cash >= machine.price() and not machine.blocked()): # when it's any use to you
+		point_at(machine.global_position + Vector3.UP * 2.6, 7.0, "YOUR GUN" if machine.press.at >= 0 else "PACK-A-PUNCH", Color(machine.COLORS.pap).lerp(Color.WHITE, 0.25))
 	if arena.next:
 		point_at(arena.stairs_foot(), 16.0 if arena.coffins else 4.0, "STAIRS", AMBER) # closer than that it would cover their signs
 

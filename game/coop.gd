@@ -200,6 +200,9 @@ func note(n: Array) -> void:
 			asking.erase(n[1])
 			arena.hud.announce("%s IS GONE" % name_of(n[1]))
 			drop_mate(n[1])
+			var machine = arena.press_stand() # their gun went with them
+			if machine and machine.press.whose == n[1]:
+				machine.press.give_back()
 			for e: Enemy in roll.values():
 				if e.kind == "gargoyle":
 					e.watchers.erase(n[1])
@@ -657,6 +660,20 @@ func hear(from: int, what: String, v: Array) -> void:
 		"want_more":
 			if fits(v, [TYPE_INT]) and leads():
 				arena.wake(clampi(v[0], 0, 12))
+		"press": # their gun goes into the Pack-a-Punch, and nobody else's until it's out again
+			var machine = arena.press_stand()
+			if fits(v, [TYPE_INT, TYPE_STRING, TYPE_INT]) and v[0] == arena.wave and machine and mates.has(from) and Arena.Guns.ALL.has(v[1]) and v[2] in range(Arena.Guns.MAX_LEVEL):
+				if machine.press.at >= 0 and machine.press.whose < 0: # both at once: the lower number was first
+					if net.me < from:
+						return
+					arena.player.keep_gun()
+					arena.cash += machine.PAP_PRICES[machine.press.level]
+					arena.hud.announce("%s WAS FASTER" % name_of(from))
+				machine.press.take(v[1], v[2], mates[from].guns[0].global_transform, from)
+		"unpress":
+			var machine = arena.press_stand()
+			if fits(v, [TYPE_INT]) and v[0] == arena.wave and machine and machine.press.whose == from:
+				machine.press.give_back()
 		"drop":
 			if fits(v, [TYPE_STRING, TYPE_VECTOR3]) and Arena.DROPS.has(v[0]):
 				arena.drop_due = false
@@ -1028,7 +1045,9 @@ func state() -> Dictionary:
 	var drops := []
 	for d: Node3D in arena.get_tree().get_nodes_in_group("drops"):
 		drops.append([d.get_meta("kind"), d.position - Vector3.UP])
-	return {again = net.again, tower = arena.tower_seed, wave = arena.wave, picked = Floors.picked.duplicate(true), to_spawn = arena.to_spawn, cleared = arena.next != null, over = arena.over,
+	var machine = arena.press_stand()
+	return {press = [machine.press.whose if machine.press.whose >= 0 else net.me, machine.press.id, machine.press.level, machine.press.at] if machine and machine.press.at >= 0 else [],
+		again = net.again, tower = arena.tower_seed, wave = arena.wave, picked = Floors.picked.duplicate(true), to_spawn = arena.to_spawn, cleared = arena.next != null, over = arena.over,
 		broken = broken, drops = drops, them = roll.values().map(about), dead = dead.keys(), score = arena.score}
 
 static func is_state(s: Dictionary) -> bool:
@@ -1073,6 +1092,11 @@ func hear_state(from: int, s: Dictionary, forced: bool) -> void:
 	for v: Variant in s.them:
 		if v is Array:
 			raise(v)
+	var gun: Variant = s.get("press") # somebody's, in the Pack-a-Punch
+	var machine = arena.press_stand()
+	if machine and machine.press.at < 0 and gun is Array and fits(gun, [TYPE_INT, TYPE_STRING, TYPE_INT, TYPE_FLOAT]) and gun[0] != net.me and gun[0] in range(4) and Arena.Guns.ALL.has(gun[1]) and gun[2] in range(Arena.Guns.MAX_LEVEL):
+		machine.press.take(gun[1], gun[2], machine.global_transform, gun[0])
+		machine.press.at = clampf(gun[3], 0, machine.press.TIME - 0.1)
 	arena.alive = roll.size()
 	if new: # something to catch up with
 		arena.cash += s.score * 2 / 5

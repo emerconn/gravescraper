@@ -45,7 +45,7 @@ const TWISTS := {
 	restless = {name = "THE RESTLESS", bad = "most of them run", good = "take one more coffin", from = 2, color = "ff5a4a"},
 	blackout = {name = "BLACKOUT", bad = "no lamps, thick fog", good = "a free drone at its end", from = 2, color = "7adfff"},
 	infested = {name = "INFESTED", bad = "parasites in many", good = "sodas for half the price", from = 4, color = "a8e05a"},
-	brutes = {name = "HEAVYWEIGHTS", bad = "two more brutes", good = "Pack-a-Punch at its end", from = 4, color = "c04dff"},
+	brutes = {name = "HEAVYWEIGHTS", bad = "two more brutes", good = "Pack-a-Punch is out there", from = 4, color = "c04dff"},
 }
 const PATCHES := [
 	[["....", ".cc.", "....", "...."], ["#...", "....", "....", "...#"], ["....", "..c.", ".c..", "...."], [".##.", ".#..", "....", "...."], ["....", "...#", "...#", "...."]],
@@ -88,8 +88,12 @@ static func other_way(tower: int, floor_number: int) -> Dictionary:
 	if was:
 		picked[floor_number] = was
 	var plans := PLANS.keys().filter(func(k: String) -> bool: return k not in not_these)
-	var twists := TWISTS.keys().filter(func(k: String) -> bool: return TWISTS[k].from <= floor_number)
+	var twists := TWISTS.keys().filter(func(k: String) -> bool: return TWISTS[k].from <= floor_number and (k != "brutes" or (floor_number + 1) % Arena.BOSS_EVERY)) # that one has Pack-a-Punch anyway
 	return {plan = plans[rng.randi() % plans.size()], twist = twists[rng.randi() % twists.size()]}
+
+# Pack-a-Punch is out there while you fight, on the floor before each boss.
+static func has_press(floor_number: int) -> bool:
+	return (floor_number + 1) % Arena.BOSS_EVERY == 0 or twist_of(floor_number) == "brutes"
 
 static func twist_of(floor_number: int) -> String:
 	return picked[floor_number].twist if floor_number in picked else ""

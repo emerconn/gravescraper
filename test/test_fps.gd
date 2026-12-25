@@ -3013,6 +3013,7 @@ func two_ways(a, p) -> void:
 		var many: int = a.to_spawn
 		var brutes: int = a.rare.count("brute")
 		var lamps: int = a.level.find_children("*", "OmniLight3D", true, false).filter(func(l): return l.omni_range == a.LAMP_REACH).size()
+		var pressed: bool = a.press_stand() != null
 		var kinds := {}
 		a.rare.clear()
 		for i in 80:
@@ -3044,10 +3045,24 @@ func two_ways(a, p) -> void:
 			"infested":
 				stands.soda.item = "skull"
 				check(kinds.get("host", 0) > 14 and stands.soda.price() == 1250, "INFESTED: parasites in many, and sodas are cheap (%d of 80, $%d)" % [kinds.get("host", 0), stands.soda.price()])
-			"brutes": check(brutes >= 2 and stands.has("pap"), "HEAVYWEIGHTS: brutes, and Pack-a-Punch")
+			"brutes": check(brutes >= 2 and pressed, "HEAVYWEIGHTS: brutes, and Pack-a-Punch")
 		if id != "crowd":
 			check(many == 22 and pays == 10, "%s: as many as ever, for the usual money" % id)
 	a.Floors.picked.clear()
+	a.go_to_floor(4)
+	a.to_spawn = 0
+	a.timer = INF
+	a.cash = 5000
+	p.guns.assign([a.Guns.make("rifle"), a.Guns.make("pistol")])
+	p.equip(0)
+	var machine = a.press_stand()
+	check(machine and machine.global_position.distance_to(a.by_stairs(0, 0)) > 4 and not machine.blocked(), "on the floor before the boss, Pack-a-Punch is out there while you fight")
+	machine.use()
+	await frames(30)
+	a.floor_cleared()
+	check(p.guns[0].level == 1 and not p.guns[0].has("away") and a.press_stand() == null, "when everybody's dead it goes, and you get your gun back, finished")
+	await frames(130)
+	check(not is_instance_valid(machine), "and it's gone")
 	a.go_to_floor(4)
 	a.to_spawn = 0
 	a.timer = INF
@@ -3652,13 +3667,13 @@ func guns() -> void:
 		var spots := []
 		for kind in stands:
 			for s in stands[kind]:
-				if kind in ["box", "ammo"] and s.position.distance_to(a.by_stairs(0, 0)) > 12:
+				if kind in ["box", "ammo", "pap"] and s.position.distance_to(a.by_stairs(0, 0)) > 12:
 					continue
 				clear_of = clear_of and not steps.has_point(Vector2(s.position.x, s.position.z)) and a.map[a.cell_of(s.position)] == "."
 				clear_of = clear_of and spots.all(func(o): return o.distance_to(s.position) > 1.7)
 				spots.append(s.position)
 		check(clear_of, "floor %d: coffins and stands have room and leave the stairs free" % n)
-		check(stands.coffin.size() == 3 and stands.has("gun") and stands.has("redeal") and stands.has("soda") and stands.has("pap") == (n == 5), "floor %d offers three coffins%s" % [n, " and Pack-a-Punch" if n == 5 else ""])
+		check(stands.coffin.size() == 3 and stands.has("gun") and stands.has("redeal") and stands.has("soda") and stands.has("pap") == (n == 4), "floor %d offers three coffins%s" % [n, ", and Pack-a-Punch is out there before the boss" if n == 4 else ""])
 		var middle: float = stands.coffin.reduce(func(sum, s): return sum + s.position.x, 0.0) / 3
 		check(absf(middle - a.stairwell(n).get_center().x) < 0.01, "centred on the stairs")
 		var builds: Array = stands.coffin.map(func(s): return a.Perks.ALL[s.item].build).filter(func(b): return b != "")
@@ -3674,7 +3689,7 @@ func guns() -> void:
 			a.cash = 100000
 			stands.gun[0].use()
 			check(p.guns.size() == 2 and p.weapon().id == stands.gun[0].item, "the stand sells a gun")
-			var machine = stands.pap[0]
+			var machine = a.stand("pap", "", a.by_stairs(-7, 7), 0.0, 0.0)
 			var other: String = p.guns[0].id
 			for i in 2:
 				p.equip(1)
@@ -3703,7 +3718,6 @@ func guns() -> void:
 			check(p.guns.size() == 2 and p.gun.visible, "but you can take another")
 			machine.free()
 			check(p.guns[0].level == 1 and not p.guns[0].has("away") and p.gun.visible, "if you leave without it, it comes along")
-			stands.erase("pap")
 			# The soda machine: you look at one of four, and drink it.
 			var sodas = stands.soda[0]
 			p.perks.clear()

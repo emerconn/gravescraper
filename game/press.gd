@@ -20,6 +20,7 @@ var offering := false # it's waiting for you to take it
 var held := Node3D.new()
 var from := Transform3D()
 var id := ""
+var whose := -1 # a friend's number, if it's theirs. Only they can take it out
 var level := 0
 var hammers: Array[Node3D] = [] # left, right, top
 var gears: Array[Node3D] = []
@@ -66,9 +67,10 @@ func _ready() -> void:
 		add_child(part)
 	pose(0)
 
-# where: how the gun was held.
-func take(gun_id: String, gun_level: int, where: Transform3D) -> void:
+# where: how the gun was held. by: which friend put it in, or -1 for you.
+func take(gun_id: String, gun_level: int, where: Transform3D, by := -1) -> void:
 	id = gun_id
+	whose = by
 	level = gun_level
 	from = global_transform.affine_inverse() * Transform3D(where.basis.orthonormalized(), where.origin)
 	at = 0
@@ -91,6 +93,7 @@ func _exit_tree() -> void:
 func give_back() -> void:
 	arena.hush(motor)
 	at = -1
+	whose = -1
 	offering = false
 	for old in held.get_children():
 		old.queue_free()

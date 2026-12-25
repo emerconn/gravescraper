@@ -47,7 +47,7 @@ const STEP_H := 0.12
 const BUILD_TIME := 1.4 # for the next floor to drop in
 const SEAL_TIME := 1.8 # for the stairs to rise and close the hole behind you
 const HEAL := 35
-const BOSS_EVERY := 5 # floors. Pack-a-Punch comes with them.
+const BOSS_EVERY := 5 # floors. Pack-a-Punch is on the one before.
 const CROWD := 20 # most zombies at once
 const BODIES := 12 # most dead ones lying around
 const GIBS := 45 # most loose body parts
@@ -663,11 +663,15 @@ func smash(at: Vector2i, way: Vector3) -> void:
 	play("splinter", middle)
 	let_fall(AABB(middle - Vector3(CELL / 2, 0, CELL / 2), Vector3(CELL, CRATE_H, CELL)), way)
 
+# Takes the blood and soot off something that goes away.
+func wipe(thing: AABB) -> void:
+	for i in mini(splat_count, SPLATS):
+		if thing.has_point(splats.multimesh.get_instance_transform(i) * Vector3(0, -0.04, 0)): # just under the stain
+			splats.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+
 # What was on a crate that's gone: the stains go with it, and whatever lay on it, leant on it or stuck in it comes down.
 func let_fall(crate: AABB, way: Vector3) -> void:
-	for i in mini(splat_count, SPLATS):
-		if crate.has_point(splats.multimesh.get_instance_transform(i) * Vector3(0, -0.04, 0)): # just under the stain
-			splats.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+	wipe(crate)
 	var about := PhysicsShapeQueryParameters3D.new()
 	about.shape = BoxShape3D.new()
 	about.shape.size = crate.size + Vector3.ONE * 0.4
@@ -774,7 +778,7 @@ func add_shops(root: Node3D, plan: Dictionary, floor_number: int) -> Dictionary:
 		return taken
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%d/%d/shops" % [tower_seed, floor_number])
-	var stock := ["box", "ammo"]
+	var stock := ["box", "ammo", "pap"] if Floors.has_press(floor_number) else ["box", "ammo"]
 	var spots := []
 	for at: Vector2i in plan:
 		for way in Floors.WAYS:
@@ -798,7 +802,7 @@ func add_shops(root: Node3D, plan: Dictionary, floor_number: int) -> Dictionary:
 		var it := Shop.new()
 		it.arena = self
 		it.kind = what
-		it.position = cell_center(best_spot[0].x, best_spot[0].y) + Vector3(way.x, 0, way.y) * 0.75
+		it.position = cell_center(best_spot[0].x, best_spot[0].y) + Vector3(way.x, 0, way.y) * (0.75 if what != "pap" else 0.61) # it's deeper
 		it.rotation.y = atan2(-way.x, -way.y)
 		root.add_child(it)
 	return taken
@@ -1294,7 +1298,7 @@ func start_wave() -> void:
 	Floors.generate(tower_seed, wave + 1) # now, so it's ready when it's needed
 	if coop and coop.leads():
 		coop.net.tell("wave", [wave, to_spawn])
-	hud.announce("FLOOR %d\n%s" % [wave, Floors.theme(tower_seed, wave).boss if boss_due else Floors.TWISTS[twist()].name if twist() else Floors.theme(tower_seed, wave).name])
+	hud.announce("FLOOR %d\n%s" % [wave, Floors.theme(tower_seed, wave).boss if boss_due else Floors.TWISTS[twist()].name if twist() else "PACK-A-PUNCH IS OUT THERE" if Floors.has_press(wave) else Floors.theme(tower_seed, wave).name])
 	danger.quiet = 0
 	danger.knock = 0 if boss_due else 1.3
 	if boss_due:
@@ -1307,6 +1311,9 @@ func floor_cleared() -> void:
 		coop.net.tell("clear", [wave])
 	if player.down:
 		player.get_up(player.max_health / 2)
+	var machine := press_stand()
+	if machine:
+		machine.close_down()
 	lower_next()
 	build_stairs()
 	var bonus := 200 + wave * 50
@@ -1320,6 +1327,13 @@ func floor_cleared() -> void:
 	# The weight settles overhead after the last gunshot dies away.
 	var above := player.position + Vector3.UP * FLOOR_H + player.basis.x * randf_range(-3, 3)
 	next.create_tween().tween_callback(play.bind("strain", above, randf_range(0.72, 0.9), -11)).set_delay(BUILD_TIME)
+
+# Pack-a-Punch, if it's out there.
+func press_stand() -> Shop:
+	for s: Shop in get_tree().get_nodes_in_group("shops"):
+		if s.press and s.get_parent() == level:
+			return s
+	return null
 
 # The next floor comes down out of the sky.
 func lower_next() -> void:
@@ -1380,8 +1394,6 @@ func open_market() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%d/%d/market" % [tower_seed, wave])
 	var stands := ["gun", "ammo", "heal"]
-	if wave % BOSS_EVERY == 0 or twist() == "brutes":
-		stands.append("pap")
 	if (wave + 1) % BOSS_EVERY: # there's only one way to a boss
 		for i in 2: # on both sides of the first step, looking at you as you come
 			stand("way", ["", "other"][i], by_stairs(3.3 * (i * 2 - 1), 1.3), 0.0 if stairs_of(wave).up < 0 else PI, 0.7 + i * 0.2)

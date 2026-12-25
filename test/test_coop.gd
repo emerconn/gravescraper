@@ -637,6 +637,40 @@ func join() -> void:
 	check(a.wave == 4 and a.tower_seed == 77, "whoever comes later is on the same floor of the same tower (%d of %d)" % [a.wave, a.tower_seed])
 	await same("someone came")
 	check(a.cash >= 400 or who == 0, "with some money to catch up (%d)" % a.cash)
+	# One Pack-a-Punch for both
+	var p = a.player
+	var machine = a.press_stand()
+	var money: int = a.cash
+	a.cash = 5000
+	p.guns.assign([a.Guns.make("rifle"), a.Guns.make("pistol")])
+	p.equip(0)
+	await all_at("the press")
+	if who == 0:
+		machine.use()
+		await until(func() -> bool: return machine.press.offering, 12)
+		await all_at("the gun is in")
+		machine.use()
+		check(p.guns[0].level == 1, "ONE's gun comes out better")
+	else:
+		check(await until(func() -> bool: return machine.press.at >= 0, 5) and machine.press.whose == 0 and machine.press.id == "rifle", "TWO sees ONE's gun go in")
+		check(await until(func() -> bool: return machine.press.offering, 12), "and come out")
+		machine.use()
+		check(machine.blocked() != "" and p.guns[0].level == 0 and machine.press.offering and a.cash == 5000, "but can't take it (%s)" % machine.blocked())
+		await all_at("the gun is in")
+		check(await until(func() -> bool: return machine.press.at < 0, 5), "until ONE has")
+	a.cash = 10000
+	p.equip(1)
+	await all_at("the press is free")
+	machine.use() # both at the same time
+	await wait(1.5)
+	check(machine.press.whose == (-1 if who == 0 else 0) and p.guns[1].has("away") == (who == 0) and a.cash == (5000 if who == 0 else 10000), "if both want it at once, one waits, with their gun and their money (%d, $%d)" % [machine.press.whose, a.cash])
+	await wait(4.5)
+	if who == 0:
+		machine.use()
+	p.guns.assign([a.Guns.make("pistol")])
+	p.equip(0)
+	a.cash = money
+	await all_at("done with the press")
 	await havoc(3)
 	await same("after a fight")
 	if who == 1: # the line breaks
