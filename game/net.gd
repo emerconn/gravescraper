@@ -7,7 +7,7 @@ extends RefCounted
 # first what happened (`tell`: a name and some values, never lost, in the order they were sent), then how everything looks right
 # now, where only the newest counts.
 
-const PROTOCOL := "1" # raise it when a message changes, and players with an older version are told to reload
+const PROTOCOL := "2" # raise it when a message changes, and players with an older version are told to reload
 const PACE := 1 / 20.0
 const SILENT := 3.0 # seconds without a word from somebody, and their tab is asleep or their line is dead
 const PATIENCE := 6.0 # seconds you wait for a broken line before you go on alone
@@ -45,6 +45,7 @@ var here := {} # number: since when. Whoever has been here longest runs the wave
 var quiet := {} # number: seconds since they last said anything
 var refused := "" # "full" or "old", and then it stays that way
 var lost := -1.0 # seconds since the line broke, or below 0
+var company := false # there was somebody else then
 var news: Array[Array] = [] # what the room says: [in, came, left or lost, who]
 var said: Array = [] # what happened, for the next message
 var paced := 0.0
@@ -118,8 +119,9 @@ func tell(what: String, values := []) -> void:
 	if here.size() > 1:
 		said.append([what, values])
 
+# Alone you only say now and then that you're still there, or the room thinks your line is dead.
 func is_due() -> bool:
-	return is_in() and here.size() > 1 and paced >= PACE
+	return is_in() and paced >= (PACE if here.size() > 1 else 5.0)
 
 func speak(looks: PackedByteArray) -> void:
 	paced = fmod(paced, PACE)
@@ -179,6 +181,7 @@ func hang_on(delta: float) -> void:
 		return
 	if lost < 0:
 		lost = 0.0
+		company = here.size() > 1
 		here.clear()
 		said.clear()
 		news.append(["lost", me])

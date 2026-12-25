@@ -1,7 +1,7 @@
 #!/bin/sh
-# One part of test_coop.gd, with several games at once: climb, fight, join, down, kinds, wings or faces. ./test.sh runs this in the container.
+# One part of test_coop.gd, with several games at once: climb, fight, join, down, kinds, wings, faces or alone. ./test.sh runs this in the container.
 part=$1
-[ "$part" = fight ] && many=3 || many=2
+case $part in fight) many=3 ;; alone) many=1 ;; *) many=2 ;; esac
 port=$((20000 + $$ % 10000))
 dir=$(mktemp -d)
 i=0

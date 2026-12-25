@@ -1092,7 +1092,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var esc: bool = event is InputEventKey and event.keycode == KEY_ESCAPE
 	if over:
-		if event is InputEventMouseButton and over_time > 1.0:
+		if event is InputEventMouseButton and over_time > (1.0 if not coop or not coop.net.others() else 3.5) and event.button_index == MOUSE_BUTTON_LEFT: # some of you were still shooting
 			if not coop:
 				start_over()
 			elif coop.leads():
@@ -1153,7 +1153,7 @@ func _physics_process(delta: float) -> void:
 		coop.step(delta)
 	for p in get_tree().get_nodes_in_group("pickups"):
 		p.rotate_y(delta * 2)
-		if player.health < player.max_health and p.global_position.distance_to(player.position + Vector3.UP * 0.8) < 1.3:
+		if player.health < player.max_health and not player.down and p.global_position.distance_to(player.position + Vector3.UP * 0.8) < 1.3:
 			p.queue_free()
 			player.health = mini(player.health + HEAL, player.max_health)
 			play("heal")
@@ -1260,6 +1260,8 @@ func twist() -> String:
 # The one that hangs over you flies off again, and the other one comes down.
 func choose_way(way: Dictionary, told := false) -> void:
 	if not next or way.get("twist", "") == Floors.twist_of(wave + 1):
+		return
+	if coop and not told and coop.anyone_up(): # they'd be carried off with it
 		return
 	if coop and not told: # everybody needs the same tower, so only one says which
 		if not coop.leads():
@@ -1729,6 +1731,12 @@ func play(sound: String, at = null, pitch := 1.0, louder := 0.0) -> Node:
 	out.finished.connect(out.queue_free)
 	out.play()
 	return out
+
+# One that friends hear as well, from the same place.
+func play_for_all(sound: String, at: Vector3, pitch := 1.0, louder := 0.0) -> Node:
+	if coop and not quiet:
+		coop.net.tell("heard", [sound, at, pitch, louder])
+	return play(sound, at, pitch, louder)
 
 func hush(playing) -> void:
 	if not is_instance_valid(playing) or not playing.is_in_group("playing") or not playing.is_inside_tree():

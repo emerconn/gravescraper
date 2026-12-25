@@ -191,6 +191,7 @@ func listen(on: bool) -> void:
 	if on != deaf:
 		return
 	deaf = not on
+	draw = 0 # or it would fly off as soon as you're back
 	if on:
 		bind_all()
 		return
@@ -244,7 +245,7 @@ func _physics_process(delta: float) -> void:
 	var move := Vector2.ZERO
 	var speed: float = SPEED * weapon().stats.get("run", 1.0) * (1.2 if "feet" in perks else 1.0)
 	if fall.helpless():
-		if fall.armed():
+		if fall.armed() and not arena.over:
 			update_gun(delta)
 	elif not arena.over:
 		move = Input.get_vector("left", "right", "forward", "back") * Vector2(ASIDE, 1)
@@ -1651,7 +1652,7 @@ func hurt(damage: int, from: Vector3) -> void:
 		arena.play("boom")
 		arena.hud.announce("SECOND WIND")
 		return
-	if arena.coop:
+	if arena.coop and arena.coop.net.others():
 		down = true
 		if leech:
 			leech.slip()

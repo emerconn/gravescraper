@@ -7,6 +7,7 @@ const Arena := preload("res://game/arena.gd")
 const Gore := preload("res://game/gore.gd")
 const Guns := preload("res://game/guns.gd")
 const Limbs := preload("res://game/limbs.gd")
+const Kit := preload("res://game/kit.gd")
 # Who's who: by the number the room gave them.
 const LOOKS := [
 	{name = "THE DIGGER", color = "ffb040", coat = "4a4431", hair = "3a2a1a", skin = "b98a6c"},
@@ -21,6 +22,7 @@ const GUN := 0.8 # its size: before your own eyes it's smaller
 const BLOCKS := {chest = Vector3i(9, 12, 6), shoulders = Vector3i(12, 5, 7), head = Vector3i(7, 9, 8)}
 const BEHIND := 0.1 # seconds: you see them where they were that long ago, or there would be nothing to show when a message is late
 const FLASH := 0.05
+const DRONE := 15 # bytes for each thing they have in the air: what, which one, where, and how it's turned
 
 var who := 0 # its place in LOOKS
 var wave := 0 # the floor they're on
@@ -36,6 +38,7 @@ var down := false # waiting for someone to help them up
 var away := false # in the menu
 var up := false # at the top of the stairs
 var sign := Label3D.new()
+var drones := {} # which one: [it, its kind, where it was and is]
 var track: Array = [] # what came from them: [when by their clock, feet, parts, which arms and guns show, gun]
 var clock := -1.0 # and where on it you are
 var newest := 0.0 # what their clock says now
@@ -191,8 +194,50 @@ func run(delta: float) -> void:
 		guns[i].visible = b[3] & 1 and (i == 0 or guns[1].get_child_count() > 0)
 		for n: Node3D in body.arms[i]:
 			n.visible = b[3] >> (1 + i) & 1
+	fly(delta)
 	sign.position = parts[-1].global_position - global_position + Vector3.UP * 0.42
 	sign.text = look().name + ("\nIS DOWN" if down else "\nIS AWAY" if away else "")
+
+# What you have in the air.
+static func snap_drones(p: CharacterBody3D, floor_now: int) -> PackedByteArray:
+	var all: Array = p.kit.flying.filter(func(d: Variant) -> bool: return is_instance_valid(d) and d.is_inside_tree() and d.look.is_visible_in_tree()).slice(0, 12)
+	var out := PackedByteArray([all.size()])
+	out.resize(1 + all.size() * DRONE)
+	for i in all.size():
+		var at := 1 + i * DRONE
+		var it: Node3D = all[i]
+		out[at] = 0 if it is Kit.Quad else 1 if it is Kit.Dart else 2
+		out.encode_u16(at + 1, it.get_instance_id() & 0xffff)
+		put_place(out, at + 3, it.look.global_position - Vector3.UP * Arena.floor_y(floor_now))
+		put_turn(out, at + 9, it.look.global_basis.get_rotation_quaternion())
+	return out
+
+func take_drones(b: PackedByteArray, at: float) -> void:
+	var there := {}
+	for i in range(1, b.size() - DRONE + 1, DRONE):
+		var id := b.decode_u16(i + 1)
+		var kind: String = Kit.ALL.keys()[b[i] % Kit.ALL.size()]
+		there[id] = true
+		if not drones.has(id):
+			var it := Kit.model(kind)
+			it.top_level = true
+			it.scale = Vector3.ONE * {drone = 1.0, kamikaze = Kit.Dart.GROWS, apache = Kit.Gunship.BIG}[kind]
+			it.hide()
+			add_child(it)
+			drones[id] = [it, kind, []]
+		drones[id][2].append([at, Transform3D(Basis(turn_of(b, i + 9)), place(b, i + 3) + Vector3.UP * Arena.floor_y(wave))])
+	for id: int in drones.keys():
+		if not there.has(id):
+			drones[id][0].queue_free()
+			drones.erase(id)
+
+func fly(delta: float) -> void:
+	for d: Array in drones.values():
+		var now := between(d[2], clock)
+		if now:
+			d[0].show()
+			d[0].global_transform = now[0][1].interpolate_with(now[1][1], now[2]).scaled_local(d[0].scale)
+			Kit.turn(d[0], d[1], delta)
 
 # The two of a track on either side of this moment, and how far it is from one to the other. What's older is thrown away.
 static func between(track: Array, at: float) -> Array:

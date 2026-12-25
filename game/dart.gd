@@ -57,7 +57,7 @@ func _physics_process(delta: float) -> void:
 	hum -= delta
 	if hum <= 0:
 		hum = 0.4
-		arena.play("spin", position, 0.75 if mood != "dive" else 1.3 + since * 0.8, 0 if mood != "dive" else 6)
+		arena.play_for_all("spin", position, 0.75 if mood != "dive" else 1.3 + since * 0.8, 0 if mood != "dive" else 6)
 
 # Turns towards a direction, but only so fast.
 func steer(to: Vector3, fast: float, speed: float, delta: float) -> void:
@@ -170,6 +170,8 @@ func boom() -> void:
 		for e: Node3D in arena.near(at + Vector3.DOWN * 0.9, SURE): # nobody this near crawls away
 			arena.later.append([e.get_instance_id(), "hurt", [much]])
 		blaze(arena, at)
+		if arena.coop:
+			arena.coop.net.tell("blaze", [at])
 		for i in 9:
 			arena.splat(at * Vector3(1, 0, 1) + Vector3(randfn(0, 1.6), goal.y, randfn(0, 1.6)), Vector3.UP, randf_range(1.0, 2.2), Color("0b0a09"))
 		var p = arena.player
@@ -177,8 +179,8 @@ func boom() -> void:
 		p.shake = maxf(p.shake, 1.7 * near)
 		p.body.speed += p.basis.inverse() * ((p.position - at) * Vector3(1, 0, 1)).normalized() * 2.2 * near + Vector3.DOWN * near
 		p.neck.speed += Vector3(randf_range(-2, 1), randf_range(-1, 1), randf_range(-2, 2)) * near
-		arena.play("nuke", at, 1.5, -6)
-		arena.play("debris", at, 1.0, 2)
+		arena.play_for_all("nuke", at, 1.5, -6)
+		arena.play_for_all("debris", at, 1.0, 2)
 	queue_free()
 
 # A ball of fire that rolls up out of the roof, with smoke after it. It's fed bit by bit, because all bursts share one mesh,

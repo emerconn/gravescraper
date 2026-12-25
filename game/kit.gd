@@ -229,6 +229,15 @@ static func at_nose(turn: Vector3) -> Vector3:
 static func model(id: String) -> Node3D:
 	return {drone = Quad, kamikaze = Dart, apache = Gunship}[id].model()
 
+# Every frame of one that a friend flies: only what turns.
+static func turn(it: Node3D, id: String, delta: float) -> void:
+	match id:
+		"drone": Quad.turn_rotors(it, delta * 64)
+		"kamikaze": Dart.turn_prop(it, delta * 55)
+		"apache":
+			it.get_node("rotor").rotation.y += delta * 27
+			it.get_node("tail").rotation.x += delta * 44
+
 # Which one the stand has after this floor.
 static func for_floor(floor_number: int, _rng: RandomNumberGenerator) -> String:
 	return "apache" if floor_number % Arena.BOSS_EVERY == 0 else "kamikaze" if floor_number % 2 == 0 else "drone"

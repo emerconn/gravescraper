@@ -257,7 +257,7 @@ func shoot(delta: float, good: bool) -> void:
 	shell.life = 2.0
 	shell.fastest = 2.0
 	if shots % 2:
-		arena.play("gun_minigun", position, 0.7, 2)
+		arena.play_for_all("gun_minigun", position, 0.7, 2)
 	velocity -= dir * 0.05
 
 # Two or four at a time, one after the other from each side, to where most of them are. Never at your feet.
@@ -282,8 +282,8 @@ func rockets(delta: float) -> void:
 		r.position = look.global_transform * Vector3(1.7 * (1 if salvo % 2 else -1), -0.55, -1.2)
 		r.way = (-basis.z + Vector3.DOWN * 0.1).normalized()
 		velocity += basis.z * 0.5
-		arena.play("hurl", r.position, 1.3, 4)
-		arena.play("flame", r.position, 1.2, 0)
+		arena.play_for_all("hurl", r.position, 1.3, 4)
+		arena.play_for_all("flame", r.position, 1.2, 0)
 
 # What its rotor does to the dust on the roof.
 func blow(delta: float) -> void:
@@ -411,7 +411,7 @@ func chopping(delta: float, loud: float) -> void:
 		return
 	chop = 0.13
 	var at: Vector3 = position if mood != "called" else arena.player.position - arena.player.basis.z * 30 + Vector3.DOWN * 20
-	arena.play("thud", at, 0.42, 9 + linear_to_db(clampf(loud, 0.05, 1)))
+	arena.play_for_all("thud", at, 0.42, 9 + linear_to_db(clampf(loud, 0.05, 1)))
 
 class Rocket extends Node3D:
 	var arena: Node3D

@@ -154,7 +154,7 @@ func same(at: String, but := -1) -> void:
 			var mine: Dictionary = await noted(who, "%s %d" % [at, k])
 			var theirs: Dictionary = await noted(i, "%s %d" % [at, k])
 			var off := mine.keys().filter(func(key: String) -> bool: return key not in ["mates", "places"] and mine[key] != theirs.get(key))
-			if not off and range(mine.places.size()).any(func(n: int) -> bool: return mine.places[n].distance_to(theirs.places[n]) > (1.2 if mine.kinds[n] != "crow" else 4.0)): # they walk on, and one of us sees it a little later
+			if not off and range(mine.places.size()).any(func(n: int) -> bool: return mine.places[n].y > a.floor_y(mine.wave) - 0.3 and mine.places[n].distance_to(theirs.places[n]) > (1.2 if mine.kinds[n] != "crow" else 4.0)): # they walk on, and one of us sees it a little later
 				off = ["places"]
 			if k == 0 or off.size() < best[0].size():
 				best = [off, mine, theirs]
@@ -176,7 +176,7 @@ func enter_room(bare := true) -> void:
 	check(await until(func() -> bool: return a.coop.mates.size() >= 1 and a.wave > 0 and not a.coop.waiting, 25), "is in the room, sees others, and the game has begun")
 
 func climb() -> void:
-	await wait(who * 0.7)
+	await in_order([0, 1])
 	await enter_room(false)
 	var p = a.player
 	var jumps := 0
@@ -353,6 +353,51 @@ func kinds() -> void:
 func of_kind(kind: String) -> Array:
 	return a.coop.roll.values().filter(func(e) -> bool: return e.kind == kind)
 
+# In a room of your own, with nobody there: everything has to be as it is without one.
+func alone() -> void:
+	a = await new_game(true)
+	current_scene = a
+	await until(func() -> bool: return a.coop.leads() and a.wave > 0, 20)
+	var c = a.coop
+	var p = a.player
+	a.timer = INF
+	a.to_spawn = 0
+	p.god = true
+	for e in c.roll.values():
+		e.free()
+	c.roll.clear()
+	await frames(2)
+	a.wave = 6
+	var last = put("walker", Vector3(4, 0, 24), 0) # so the floor isn't done
+	var h = put("host", Vector3(14, 0, 8), 0)
+	h.hurt(h.health)
+	await wait(1.3)
+	check(a.alive == 2 and of_kind("leech").size() == 1, "what comes out of a host counts (%d alive)" % a.alive)
+	for e in of_kind("leech"):
+		e.hurt(999)
+	var body = put("walker", Vector3(14, 0, 12), 0)
+	body.hurt(body.health)
+	await wait(1.8)
+	put("necromancer", Vector3(16, 0, 14), 0)
+	check(await until(func() -> bool: return c.roll.size() > 2, 14), "someone is raised, and counts (%d alive)" % a.alive)
+	await wait(0.5)
+	last.hurt(9999)
+	for e in of_kind("necromancer"):
+		e.hurt(9999)
+	await wait(0.4)
+	check(a.alive > 0 and not a.next and c.roll.values().all(func(e) -> bool: return e.raised), "so the floor isn't over with only them left (%d)" % a.alive)
+	for e in c.roll.values():
+		e.hurt(9999)
+	check(await until(func() -> bool: return a.next != null, 5), "and when nobody is left it is (%d alive)" % a.alive)
+	c.net.socket.close()
+	await until(func() -> bool: return c.net.lost >= 0, 5)
+	check(not paused and not c.words(), "a broken line doesn't matter to you")
+	check(await until(func() -> bool: return c.net.lost < 0, 5), "and comes back by itself")
+	p.god = false
+	p.safe = 0
+	p.hurt(500, Vector3.ZERO)
+	check(a.over and not p.down, "without friends you just die")
+
 # Crows, gargoyles and the boss that throws zombies.
 func wings() -> void:
 	await in_order([0, 1])
@@ -362,6 +407,24 @@ func wings() -> void:
 	var p = a.player
 	p.god = true
 	await all_at("begin")
+	for id: String in ["drone", "kamikaze", "apache"]: # everybody sees what somebody has in the air
+		var kit = p.kit
+		kit.arena = a
+		if who == 0:
+			kit.prop = kit.model(id)
+			p.camera.add_child(kit.prop)
+			kit.how = id
+			kit.let_go({drone = kit.Quad, kamikaze = kit.Dart, apache = kit.Gunship}[id].new(), Vector3.UP * 3)
+			kit.how = ""
+			await until(func() -> bool: return kit.flying[-1].look.is_visible_in_tree(), 8)
+		else:
+			check(await until(func() -> bool: return a.coop.mates[0].drones.size() == 1 and a.coop.mates[0].drones.values()[0][0].visible, 10), "ONE's %s is there" % id)
+		await wait(0.5)
+		await all_at(id)
+		if who == 0:
+			kit.flying[-1].queue_free()
+		await wait(0.4)
+		check(who == 0 or a.coop.mates[0].drones.is_empty(), "and goes with it")
 	if who == 0:
 		for k in 4:
 			put("crow", Vector3(8 + k * 3, 0, 8), k % 2)
@@ -551,7 +614,7 @@ func enter_alone() -> void:
 	check(await until(func() -> bool: return a.coop.mates.size() == 1, 25), "somebody comes")
 
 func down() -> void:
-	await wait(who * 0.7)
+	await in_order([0, 1])
 	await enter_room()
 	var p = a.player
 	var c = a.coop
@@ -579,6 +642,27 @@ func down() -> void:
 	await wait(4)
 	check(absf(p.camera.global_position.y - 1.6) < 0.15, "and stand (%.2f m)" % p.camera.global_position.y)
 	await all_at("up again")
+	# With the other one in the menu, who gets some time to come back
+	if who == 1:
+		a.need_mouse = true
+		a.playing = false
+		await wait(0.3)
+		check(c.busy and not paused, "the game goes on while you're in the menu")
+	await wait(0.4)
+	await all_at("in the menu")
+	if who == 0:
+		p.safe = 0
+		p.hurt(500, p.position + Vector3.FORWARD)
+		await wait(2)
+		check(p.down and not a.over and "in the menu" in c.words()[1], "it isn't over while your friend is in the menu: %s" % [c.words()])
+	await all_at("waiting for them")
+	if who == 1:
+		a.need_mouse = false
+		await wait(0.3)
+		p.position = c.mates[0].global_position + Vector3(1.2, 0, 0)
+	check(await until(func() -> bool: return not p.down if who == 0 else not c.mates[0].down, 6), "they come back and help")
+	await wait(4)
+	await all_at("both up")
 	# All of them
 	var tower: int = a.tower_seed
 	p.safe = 0

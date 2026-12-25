@@ -378,6 +378,8 @@ func blocked() -> String:
 				return "This floor is waiting over you"
 			if p.position.y > arena.floor_y(arena.wave) + 0.5 or not arena.next:
 				return "Not from up here"
+			if arena.coop and arena.coop.anyone_up():
+				return "Somebody is up there already"
 		"soda":
 			if item in p.perks:
 				return "You've had a %s" % PERKS[item].name

@@ -51,6 +51,7 @@ export class Room extends DurableObject {
 		}
 		const wish = ghost ? ghost.deserializeAttachment().id : parseInt(asked.get('id'));
 		if (ghost) this.drop(ghost, 4000, 'came back');
+		for (const ws of this.open()) this.budget_of(ws).at = Date.now(); // whoever was alone had nobody to talk to
 		const free = [...Array(MOST).keys()].filter(n => !here.some(p => p.id === n));
 		const me = {id: free.includes(wish) ? wish : free[0], since: Math.max(0, ...here.map(p => p.since)) + 1};
 		for (const ws of this.open()) this.say(ws, JSON.stringify({came: me}));

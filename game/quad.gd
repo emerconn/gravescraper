@@ -180,7 +180,7 @@ func fire(to: Vector3) -> void:
 	var shell = arena.burst(gun.global_position, Color("c99a3c"), 1, 0.022)
 	shell.direction = gun.global_basis.x
 	shell.life = 1.2
-	arena.play("gun_nail_gun" if p.weapon().id != "nail_gun" else "gun_smg", position, 1.5, -7)
+	arena.play_for_all("gun_nail_gun" if p.weapon().id != "nail_gun" else "gun_smg", position, 1.5, -7)
 	velocity -= dir * 0.3
 
 # A thrown zombie or a diving crow takes it down.
@@ -210,7 +210,7 @@ func noise(delta: float) -> void:
 	buzz -= delta
 	if buzz <= 0:
 		buzz = 0.42
-		arena.play("spin", position, 1.75 + velocity.length() * 0.03, -9)
+		arena.play_for_all("spin", position, 1.75 + velocity.length() * 0.03, -9)
 	if left < LOW:
 		blinks -= delta
 		if blinks <= 0:

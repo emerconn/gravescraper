@@ -21,6 +21,7 @@ const Arena := preload("res://game/arena.gd")
 const Enemy := preload("res://game/enemy.gd")
 const Floors := preload("res://game/floors.gd")
 const Orb := preload("res://game/orb.gd")
+const Kit := preload("res://game/kit.gd")
 const MORE := 0.6 # as many zombies again for each player after the first
 const UNHEARD := 1.5
 const BYTES := 90 # of a zombie in a message
@@ -30,6 +31,8 @@ const GRUDGE := 3.0 # seconds it stays on you after you hurt it
 const HELP := 3.0 # seconds next to someone who's down, and they're up again
 const BY := 2.0 # metres that is
 const WAITS := 45.0 # seconds after the first one is upstairs, before the others are fetched
+const IN_MENU := 15.0 # and if the only ones missing are in the menu
+const COME_BACK := 30.0 # seconds someone in the menu has to come and help, when everybody else is down
 # What a puppet has to know besides its pose.
 const LIMP := 1
 const FROZEN := 2
@@ -53,7 +56,9 @@ var clock := 0.0
 var think := 0.0
 var fallen := [] # who died in this step: [tag, zombie, and what to say if it's gone already: over the edge or burst, which way]
 var all_down := 0.0 # seconds since everybody is
-var all_up := 0.0 # and since the first one is upstairs
+var time_left := 0.0 # and until it's over then
+var all_up := 0.0 # seconds since the first one is upstairs
+var goes_in := 0.0 # and until the others are fetched
 var helped := 0.0 # how close you are to being up again, 0-1
 var helping := 0.0 # and someone you help
 var waited := 0.0 # seconds you've been waiting
@@ -96,7 +101,7 @@ func name_of(id: int) -> String:
 	return Mate.LOOKS[id & 3].name
 
 func more(many: int) -> int:
-	return roundi(many * (1 + MORE * (net.here.size() - 1)))
+	return roundi(many * (1 + MORE * maxi(net.here.size() - 1, 0)))
 
 # --- Every frame, also when the game stands still ---
 
@@ -158,7 +163,7 @@ func ask() -> void:
 
 # Nothing may move while you don't know what's true.
 func frozen() -> bool:
-	return net.lost >= 0 or waiting and arena.wave > 0
+	return net.lost >= 0 and net.company or waiting and arena.wave > 0
 
 # The game goes on for you alone.
 func end() -> void:
@@ -258,8 +263,7 @@ func step(delta: float) -> void:
 		hand_over()
 		deny()
 	help(delta)
-	if leads():
-		watch_over(delta)
+	watch_over(delta)
 
 # A zombie turns to whoever is clearly nearer, unless you've just hurt it, and leaves alone who can't fight.
 func hand_over() -> void:
@@ -299,12 +303,14 @@ func help(delta: float) -> void:
 		helped = 0
 		arena.player.get_up(40)
 
-# Only whoever leads: when it's over, and when everybody can go on.
+# When it's over, and when everybody can go on. All of them count along, and whoever leads says so.
 func watch_over(delta: float) -> void:
 	var anyone := false
 	var fighting := false
+	var in_menu := false
 	var first := false
 	var missing := false
+	var shopping := false
 	for id: int in net.here:
 		var m: Mate = mates.get(id)
 		if id != net.me and (not m or net.silent(id)):
@@ -313,32 +319,38 @@ func watch_over(delta: float) -> void:
 		var is_down: bool = m.down if m else arena.player.down
 		var is_up: bool = m.up if m else up
 		anyone = anyone or is_down
-		fighting = fighting or not is_down # also in the menu: they may come back and help
+		fighting = fighting or not is_down and not is_away
+		in_menu = in_menu or not is_down and is_away
 		first = first or is_up
-		missing = missing or not is_up and not is_away
+		missing = missing or not is_up
+		shopping = shopping or not is_up and not is_away
 	all_down = all_down + delta if anyone and not fighting else 0.0
-	if all_down > 1 and not arena.over:
+	time_left = (COME_BACK if in_menu else 1.0) - all_down
+	if time_left <= 0 and not arena.over and leads():
 		net.tell("over", [arena.wave])
 		arena.game_over()
 	all_up = all_up + delta if first and arena.next else 0.0
-	if arena.next and first and (not missing or all_up > WAITS):
+	goes_in = (WAITS if shopping else IN_MENU) - all_up
+	if arena.next and first and (not missing or goes_in <= 0) and leads():
 		net.tell("enter", [arena.wave + 1])
 		enter(arena.wave + 1)
 
 # What the display says about it: a line, a smaller one, and how far something has got (or -1). Empty if there's nothing to say.
 func words() -> Array:
-	if net.lost >= 0:
+	if net.lost >= 0 and net.company:
 		return ["THE LINE BROKE", "trying again", net.lost / Net.PATIENCE]
 	if waiting and net.others():
 		return ["JOINING", "waiting for the others to tell you what's going on", -1]
 	if arena.player.down:
-		return ["YOU'RE DOWN", "a friend next to you gets you up, and so does clearing the floor", helped]
+		return ["YOU'RE DOWN", "a friend next to you gets you up, and so does clearing the floor" if all_down <= 0 else "your friend is in the menu, and has %d seconds" % ceili(maxf(time_left, 0)), helped]
 	if helping > 0:
 		return ["HELPING", "stay close", helping]
 	if arena.next and up:
-		var late := net.others().filter(func(id: int) -> bool: return mates.has(id) and not mates[id].up and not mates[id].away and not net.silent(id)).map(name_of)
+		var late := net.others().filter(func(id: int) -> bool: return mates.has(id) and not mates[id].up and not net.silent(id)).map(name_of)
 		if late:
-			return ["WAITING FOR " + " AND ".join(late), "the next floor begins when everybody is up here", -1]
+			return ["WAITING FOR " + " AND ".join(late), "the next floor begins when everybody is up here, or in %d seconds" % ceili(maxf(goes_in, 0)), -1]
+	elif arena.next and all_up > 0 and goes_in < 20 and not arena.shop:
+		return ["THE OTHERS ARE UPSTAIRS", "they go on in %d seconds, and you with them" % ceili(maxf(goes_in, 0)), goes_in / 20]
 	return []
 
 # --- Whose it is ---
@@ -428,6 +440,7 @@ func looks() -> PackedByteArray:
 	var out := PackedByteArray([0, 0, 0, 0])
 	out.encode_u32(0, int(clock * 1000))
 	out.append_array(Mate.snap(arena.player, arena.wave, busy, up))
+	out.append_array(Mate.snap_drones(arena.player, arena.wave))
 	var at := out.size()
 	var own := roll.values().filter(mine)
 	out.resize(at + own.size() * BYTES)
@@ -466,7 +479,10 @@ func pack(out: PackedByteArray, at: int, e: Enemy) -> void:
 		Mate.put_turn(out, at + 22 + i * 6, way.get_rotation_quaternion())
 
 func take_looks(from: int, b: PackedByteArray) -> void:
-	if b.size() < 4 + Mate.BYTES or (b.size() - 4 - Mate.BYTES) % BYTES:
+	if b.size() < 5 + Mate.BYTES:
+		return
+	var them := 5 + Mate.BYTES + b[4 + Mate.BYTES] * Mate.DRONE # where the zombies begin
+	if b.size() < them or (b.size() - them) % BYTES:
 		return
 	var at := b.decode_u32(0) / 1000.0
 	if not mates.has(from):
@@ -475,7 +491,8 @@ func take_looks(from: int, b: PackedByteArray) -> void:
 	var m: Mate = mates[from]
 	if not m.take(b.slice(4, 4 + Mate.BYTES), at, arena.wave):
 		return
-	for i in range(4 + Mate.BYTES, b.size(), BYTES):
+	m.take_drones(b.slice(4 + Mate.BYTES, them), at)
+	for i in range(them, b.size(), BYTES):
 		var e: Enemy = roll.get(b.decode_u32(i))
 		if not e or not claim(e, from, b.decode_u16(i + 4)):
 			continue
@@ -645,6 +662,9 @@ func hear(from: int, what: String, v: Array) -> void:
 				arena.quiet = true
 				arena.explode(v[0], v[1])
 				arena.quiet = false
+		"blaze":
+			if fits(v, [TYPE_VECTOR3]):
+				Kit.Dart.blaze(arena, v[0])
 		"spit":
 			if fits(v, [TYPE_VECTOR3, TYPE_VECTOR3, TYPE_BOOL]):
 				var orb := Orb.new()
@@ -655,7 +675,7 @@ func hear(from: int, what: String, v: Array) -> void:
 				arena.game.add_child(orb)
 				arena.play("lob" if orb.flesh else "spit", orb.position)
 		"heard":
-			if fits(v, [TYPE_STRING, TYPE_VECTOR3, TYPE_FLOAT, TYPE_FLOAT]) and v[0] in SPOKEN:
+			if fits(v, [TYPE_STRING, TYPE_VECTOR3, TYPE_FLOAT, TYPE_FLOAT]):
 				arena.quiet = true
 				arena.play(v[0], v[1], v[2], v[3])
 				arena.quiet = false
@@ -759,6 +779,10 @@ func born(e: Enemy, whom: int, left: int) -> void:
 	net.tell("born", [about(e), left])
 	if whom != net.me:
 		give_up(e, whom)
+
+# Somebody already stands on the floor above, so it can't be changed for another one.
+func anyone_up() -> bool:
+	return up or mates.values().any(func(m: Mate) -> bool: return m.up)
 
 func streak(all: Array) -> void:
 	if streaks.size() < 40:
@@ -928,7 +952,7 @@ func gone(e: Enemy) -> void:
 func enter(n: int) -> void:
 	if n != arena.wave + 1 or not arena.next:
 		return
-	if not arena.reached_next(): # everybody comes along
+	if not up and not arena.reached_next(): # everybody comes along. You may just be in the air
 		var s: Dictionary = Arena.stairs_of(arena.wave)
 		arena.player.position = arena.cell_center(s.cells.position.x + net.me % 2, s.cells.position.y - 1 if s.up < 0 else s.cells.end.y) + Vector3.UP * (Arena.floor_y(n) + 0.05)
 		arena.player.velocity = Vector3.ZERO

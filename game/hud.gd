@@ -912,5 +912,6 @@ func paint_death() -> void:
 	carved(foot + Vector2(0, -206), "NEW BEST" if arena.score >= arena.best and arena.score > 0 else "BEST  " + thousands(arena.best), 20)
 	carved(foot + Vector2(0, -164), "Buried in tower %d" % arena.tower_seed, 17)
 	carved(foot + Vector2(0, -144), "add ?seed=%d to the address to dig it up" % arena.tower_seed, 14)
-	if arena.over_time > 1:
-		text(Vector2(size.x / 2, size.y - 60), "CLICK TO CLIMB AGAIN" if not arena.coop else "CLICK TO CLIMB AGAIN TOGETHER", 38, Color(BONE, 0.7 + 0.3 * sin(time * 4)), 0)
+	var together: bool = arena.coop and arena.coop.net.others()
+	if arena.over_time > (3.5 if together else 1.0):
+		text(Vector2(size.x / 2, size.y - 60), "CLICK TO CLIMB AGAIN" + (" TOGETHER" if together else ""), 38, Color(BONE, 0.7 + 0.3 * sin(time * 4)), 0)
