@@ -225,5 +225,15 @@ func encounter(a, which: String) -> bool:
 			await create_timer(0.44).timeout
 			p.click = 0.08
 			await create_timer(2.05).timeout
+		"floater":
+			var bag = put.call("floater", 0.7, 0.6)
+			bag.position.y = p.position.y + 3.1
+			bag.air = 1
+			await create_timer(0.44).timeout
+			assert("pressure" in a.heard)
+			p.click = 0.08
+			await create_timer(0.64).timeout
+			p.click = 0.08
+			await create_timer(2.0).timeout
 		_: return false
 	return true

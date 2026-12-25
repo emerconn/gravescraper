@@ -18,6 +18,7 @@ static var boils: Mesh
 
 var air := 0.0 # how full it is, 0-1
 var fuse := 0.0 # seconds since it began to burst
+var pressure: Node
 var empty := false # for good
 var leaking := false
 var in_head := false # where the last hit was
@@ -132,14 +133,12 @@ func belly() -> Vector3:
 
 # Right over you: it draws in everything it has, brighter and faster, and then there's no holding it.
 func squeeze(delta: float) -> void:
-	if fuse == 0:
-		arena.play("hiss", position, 0.7, 5)
-		arena.play("gurgle", position, 0.6, 4)
 	var before := fuse
 	fuse += delta
-	for k in 3:
-		if before < FUSE.time * (0.4 + k * 0.2) and fuse >= FUSE.time * (0.4 + k * 0.2):
-			arena.play("squirm", position, 0.7 + k * 0.2, 4)
+	# The blisters flash at each peak of sin(fuse * fuse * 6) squared.
+	if before == 0 or roundi(before * before * 6 / PI) != roundi(fuse * fuse * 6 / PI):
+		arena.hush(pressure)
+		pressure = arena.play("pressure", belly(), 0.7 + fuse * 0.39, fuse * 2 - 2)
 	if fuse >= FUSE.time:
 		hurt(health * 100 + 1)
 
@@ -193,6 +192,7 @@ func hurt(amount: int, head := false) -> void:
 func die() -> void:
 	leaking = in_head and floats() and air > 0.5 and not shattered
 	if empty or shattered or rising > 0 or leaking:
+		arena.hush(pressure)
 		super()
 		empty = true
 		if dying > 0 and leaking:
@@ -254,6 +254,7 @@ func swept(way: Vector3) -> void:
 
 # The skin gives way: rags of it everywhere, everything that hung from it, and a shower of acid.
 func go_off(burnt := false) -> void:
+	arena.hush(pressure)
 	burst_open = true
 	burst = true
 	health = 0
