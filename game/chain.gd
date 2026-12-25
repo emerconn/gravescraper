@@ -88,7 +88,7 @@ func launch(gun: Dictionary, from: Vector3) -> void:
 		light.add_to_group("flashes")
 		add_child(light)
 	hide()
-	arena.play("shuffle", null, 1.5, 4)
+	arena.play("unspool", from, 1.0, 3)
 
 # One link, as long as z: glowing iron, dark at both ends.
 static func link(glow: Color) -> Mesh:
@@ -182,7 +182,7 @@ func steer(tips: Array) -> void:
 		if hit and hit.normal.dot(way) < -0.4:
 			snag = k
 			snag_at = hit.position + hit.normal * 0.04
-			arena.play("clack", snag_at, 0.6, 5)
+			arena.play("snag", snag_at, 0.6, 5)
 			sparks(snag_at, hit.normal, 24)
 			return
 
@@ -199,7 +199,7 @@ func glances(arrow: Node3D, hit: Dictionary, dir: Vector3) -> bool:
 	if step > 0 and not arena.ray(arrow.position, arrow.position + on * step, Arena.WORLD):
 		arrow.position += on * step
 	sparks(hit.end, hit.normal - dir * 0.6, 7)
-	arena.play("clack", hit.end, 1.7, -4)
+	arena.play("ricochet", hit.end, 1.7, -4)
 	return true
 
 # An arrow is stuck.
@@ -208,7 +208,7 @@ func bites(hit: Dictionary) -> void:
 	if hit.has("normal"):
 		walls.append(Plane(hit.normal, hit.position))
 		sparks(hit.position, hit.normal, 18)
-		arena.play("clack", hit.position, 0.7, 4)
+		arena.play("snag", hit.position, 0.7, 4)
 
 # The other end is stuck, or the middle is: this arrow can only swing around that.
 func leash(i: int, tips: Array) -> void:
@@ -230,7 +230,7 @@ func leash(i: int, tips: Array) -> void:
 		yanked = true
 		var e = ends[1 - i].stuck_in
 		if is_instance_valid(e) and e is Arena.Enemy:
-			arena.play("clack", from, 0.6, 5)
+			arena.play("snag", from, 0.6, 5)
 			if e.parts:
 				e.shove(out * 9 + Vector3.UP * 3)
 			else:
@@ -345,7 +345,7 @@ func cut(e: Node3D, hit: Array, going: Vector3, fast: float) -> void:
 	var where: Vector3 = hit[0].lerp(hit[1], 0.4)
 	if e.health > 0:
 		arena.spray(where, (going + Vector3.UP * 0.3).normalized(), 2.0)
-		arena.play("slice", where, randf_range(0.9, 1.1), 2)
+		arena.play("wire_cut", where, randf_range(0.9, 1.1), 2)
 		arena.hud.hit_marker(false)
 		e.stagger(going, 6)
 		drag(hit[3], going * -0.22)
@@ -416,7 +416,7 @@ func trap(delta: float) -> void:
 		else:
 			spared[e] = age + 1.8
 			left -= 1
-			arena.play("clack", hit[0], 0.8, 4)
+			arena.play("snag", hit[0], 0.8, 4)
 			arena.spray(hit[0], -pace.normalized(), 0.7)
 			sparks(hit[0], Vector3.UP, 10)
 			drag(hit[3], pace.normalized() * 0.16)
@@ -436,14 +436,13 @@ func snap(point: int) -> void:
 	ends_at = age + 1.3
 	drag(broken, Vector3.UP * 0.12)
 	sparks(at[broken], Vector3.UP, 40)
-	arena.play("lock", at[broken], 0.6, 6)
+	arena.play("chain_snap", at[broken], 0.93, 4)
 
 func crumble() -> void:
 	for i in range(0, POINTS, 2):
 		sparks(at[i], Vector3.UP, 5)
 		if not theirs:
 			arena.burst(at[i], Color("3a2a26"), 5, 0.07)
-	arena.play("shuffle", at[POINTS / 2], 0.8, 2)
 	queue_free()
 
 func sparks(where: Vector3, dir: Vector3, many: int) -> void:

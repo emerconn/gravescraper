@@ -1150,7 +1150,9 @@ func update_gun(delta: float) -> void:
 	elif s.get("mode") == "draw" and g.ammo > 0:
 		if trigger and cooldown <= 0 and dash < 0.3:
 			if draw <= 0:
-				arena.play("strain", null, 2.4, -4)
+				arena.play("draw", null, 0.74 / s.draw, -3)
+			elif draw >= 1 and floori((held_for - delta) * 1.36) < floori(held_for * 1.36):
+				arena.play("taut", null, randf_range(0.81, 1.08), minf(-6, held_for - 12))
 			draw = minf(draw + delta / s.draw * (1.5 if "hands" in perks else 1.0), 1)
 			click = 0
 		elif draw > 0.12 and not trigger:
@@ -1359,7 +1361,7 @@ func arrow_hits(hit: Dictionary, g: Dictionary, s: Dictionary, dir: Vector3) -> 
 		e.maul(hit, s, dir, 15)
 	arena.hud.hit_marker(hit.head)
 	arena.play("headshot" if hit.head else "hit", null, 0.8, 1)
-	arena.play("thud", hit.position, 1.3, 2)
+	arena.play_for_all("pierce", hit.position, 0.86 if s.has("bolt") else 1.12)
 
 # How far from where the gun points a bullet may go, as a share of the distance.
 func scatter(s: Dictionary) -> float:

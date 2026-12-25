@@ -121,7 +121,7 @@ func _physics_process(delta: float) -> void:
 	if found.wall and chained() and chain.glances(self, found, dir):
 		return
 	if found.wall:
-		arena.play("thud", found.end, 1.5, 2)
+		arena.play("shaft", found.end, 0.84 if bolt else 1.0, 2)
 		if not theirs:
 			arena.burst(found.end, Color("c9b48a"), 6)
 		stick({position = found.end, normal = found.normal}, dir)
@@ -184,5 +184,5 @@ func wait(delta: float) -> void:
 	var mine: Dictionary = me.owned(gun.id)
 	if mine and not mine.has("away") and mine.reserve < mine.stats.reserve:
 		mine.reserve += 1
-		arena.play("casing", null, 0.7, 2)
+		arena.play("snatch", null, 1.12, -2)
 		queue_free()

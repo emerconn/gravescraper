@@ -170,7 +170,7 @@ const MODELS := {
 			mag = [[0, Vector3(-0.1, -0.6, 0.3), Vector3.ZERO], [0.56, Vector3(-0.1, -0.6, 0.3), Vector3.ZERO], [0.68, Vector3(-0.05, 0.09, -0.03), Vector3(0.25, 0.2, 0)], [0.76, Vector3(0, 0.022, -0.05), Vector3(0.06, 0, 0)], [0.84, Vector3.ZERO, Vector3.ZERO]],
 			left = [[0, Vector3.ZERO, Vector3.ZERO], [0.13, Vector3(0.0, 0.135, -0.075), Vector3(0.4, 0, 0)], [0.29, Vector3(0, 0.135, 0.06), Vector3(0.4, 0, 0)], [0.34, Vector3(0, 0.135, 0.055), Vector3(0.4, 0, 0)], [0.47, Vector3(0, 0.135, 0.175), Vector3(0.4, 0, 0)], [0.56, Vector3(-0.12, -0.45, 0.3), Vector3.ZERO], [0.68, Vector3(-0.05, 0.19, 0.07), Vector3(0.2, 0.2, 0)], [0.76, Vector3(0, 0.122, 0.05), Vector3(0.1, 0, 0)], [0.84, Vector3(0, 0.1, 0.1), Vector3(0.1, 0, 0)], [0.91, Vector3(-0.1, 0.05, 0.05), Vector3(0, 0, 0.3)], [1, Vector3.ZERO, Vector3.ZERO]],
 			pull = [[0, Vector3.ZERO, Vector3.ZERO], [0.13, Vector3.ZERO, Vector3.ZERO], [0.29, Vector3(0.54, 0, 0), Vector3.ZERO], [0.34, Vector3(0.52, 0, 0), Vector3.ZERO], [0.47, Vector3(1.0, 0, 0), Vector3.ZERO]]},
-		events = [[0.17, "", "strain", 2.0, -2], [0.29, "", "click", 0.7, 2], [0.47, "rack", "lock", 0.7, 4], [0.68, "", "shell_in", 0.7, -2], [0.84, "seat", "mag_in", 1.3]],
+		events = [[0.17, "", "span", 1.0, -2], [0.29, "", "click", 0.7, 2], [0.47, "rack", "bolt", 0.74, 3], [0.68, "", "quiver", 0.87, -2], [0.84, "seat", "bolt", 1.1]],
 	},
 	bow = { # bone, bound with leather. The left hand holds it, the right one draws
 		hands = ["hook", "fist", "fist", "let_go"], ways = {left = Vector3(-0.6, -0.25, 1)}, pivots = {limb0 = Vector3(0, 0.09, -0.4), limb1 = Vector3(0, -0.09, -0.4)}, grip = Vector3(-0.012, 0.009, -0.24), fore = Vector3(0, -0.012, -0.4),
@@ -188,7 +188,7 @@ const MODELS := {
 			gun = [[0, Vector3.ZERO, Vector3.ZERO], [0.3, Vector3(0.02, -0.03, 0.02), Vector3(-0.1, 0.12, 0.12)], [0.75, Vector3(0.0, 0.01, 0.02), Vector3(0.05, 0.06, 0.06)], [1, Vector3.ZERO, Vector3.ZERO]],
 			mag = [[0, Vector3(0.5, 0.3, 1.2), Vector3.ZERO], [0.34, Vector3(0.5, 0.3, 1.2), Vector3(-0.9, 0.5, 0)], [0.66, Vector3(0.06, 0.02, 0.24), Vector3(0.12, 0.16, 0)], [0.85, Vector3.ZERO, Vector3.ZERO]],
 			right = [[0, Vector3.ZERO, Vector3.ZERO], [0.09, Vector3(0.26, 0.12, -0.04), Vector3(0.2, -0.5, -0.3)], [0.32, Vector3(0.42, 0.3, 0.75), Vector3(-0.9, -0.3, 0)], [0.66, Vector3(0.06, 0.02, 0.24), Vector3(0.12, 0.16, 0)], [0.85, Vector3.ZERO, Vector3.ZERO]]},
-		events = [[0.32, "", "shuffle", 1.6, 2], [0.84, "", "click", 1.3, 1]],
+		events = [[0.32, "", "quiver", 1.0, 1], [0.84, "", "nock", 1.0, 1]],
 	},
 	tesla = {
 		pivots = {orb = Vector3(0, 0, -0.5)}, grip = Vector3(0, -0.12, 0.13), fore = Vector3(0, -0.045, -0.12),

@@ -125,9 +125,7 @@ func slam() -> void:
 	who.rotation.y = atan2(-out.x, -out.z)
 	hold_bolt()
 	var at := tip - way * IN
-	arena.play("thud", at, 0.72, 6)
-	arena.play("crack", at, 0.8, 3)
-	arena.play("gore", at, 0.8, 2)
+	arena.play("pin", at)
 	arena.spray(at + out * 0.2, (out + Vector3.UP * 0.3).normalized(), 2.0)
 	arena.splat(at + out * 0.05, out, 1.3) # clear of what sticks out of the wall
 	for k in 3:
@@ -166,7 +164,7 @@ func cry(delta: float, pitch: float) -> void:
 	next_drop -= delta
 	if next_cry <= 0:
 		next_cry = randf_range(0.8, 1.5)
-		arena.play(["snarl", "groan"].pick_random(), who.position, who.throat * pitch)
+		arena.play("kicking", who.position, who.throat * pitch)
 	if next_drop <= 0:
 		next_drop = randf_range(0.15, 0.4)
 		var b = arena.burst(tip + out * 0.4, Arena.BLOOD, 4, 0.05)
@@ -205,18 +203,17 @@ func brace(i: int, side: float, speed: float) -> void:
 	who.reach(i, who.body.global_transform.affine_inverse() * (Vector3(tip.x, there.y + 0.95 * who.size, tip.z) + who.global_basis.x * side * 0.42 * who.size + out * 0.1), Vector3(side, 0.1, -0.7), speed)
 
 func snap() -> void:
-	arena.play("snarl", who.position, who.throat * 0.75, 3)
+	arena.play("kicking", who.position, who.throat * 0.73, 2)
 	if hand < 0 or not is_instance_valid(bolt):
 		return
 	var at: Vector3 = tip - way * (IN + 0.4 * who.size)
-	arena.play("crack", at, 1.5, 5)
-	arena.play("splinter", at, 1.7, -2)
+	arena.play("split_wood", at, 1.2, 3)
 	arena.burst(at, Color("8a6238"), 16, 0.035).direction = out
 	var half := MeshInstance3D.new() # the one with the feathers
 	half.mesh = bolt.get_child(0).mesh
 	arena.game.add_child(half)
 	half.global_transform = Transform3D(Basis.looking_at(way).scaled_local(Vector3(1, 1, 0.8)), at)
-	arena.toss(half, out * 0.9 + who.global_basis.x * (-2.4 if hand == 3 else 2.4) + Vector3.UP * 1.8, "splinter") # flung aside, not at you
+	arena.toss(half, out * 0.9 + who.global_basis.x * (-2.4 if hand == 3 else 2.4) + Vector3.UP * 1.8, "shaft") # flung aside, not at you
 	half.queue_free()
 	bolt.remove_from_group("arrows") # that one's done for
 	bolt.set_physics_process(false)
@@ -251,7 +248,7 @@ func come_off(u: float, delta: float) -> void:
 		ends()
 		who.attack = maxf(who.attack, 0.9)
 		who.stagger(out, 4.5)
-		arena.play("thud", who.position, 1.2)
+		arena.play("land", who.position, 0.91)
 
 # Right through: you can see the wall behind it.
 func make_hole() -> void:
@@ -265,8 +262,7 @@ func make_hole() -> void:
 	for k in 7:
 		Gore.carve(piece, through + along * (k - 3) * piece.size.z / 6, 0.1)
 	who.settle(0)
-	arena.play("gore", who.position, 0.7, 4)
-	arena.play("rip", who.position, 0.9, 2)
+	arena.play("pull_free", who.position, 0.84, 3)
 	arena.spray(who.position + Vector3.UP * 0.9 * who.size + out * 0.2, (out + Vector3.UP * 0.2).normalized(), 2.2)
 	arena.splat(tip - way * IN + out * 0.05, out, 0.8)
 

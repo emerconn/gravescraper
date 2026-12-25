@@ -20,6 +20,7 @@ const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	pin = 7.0, kicking = 6.0, snag = 5.0,
 	plough = 5.0, crater = 8.0, down = 10.0, help_up = 6.0,
 	tread = 7.0, fists = 8.0,
 	meat = 8.0, masonry = 8.0, airburst = 10.0, scream = 6.2, groan = 4.5, bellow = 10.0, roar = 12.0, head = 6.0, chest = 6.5, rip = 5.0, kill = 5.0, kneel = 7.0, knuckle = 7.5, shoulder = 6.0, topple = 8.0, teeter = 9.0, splinter = 9.0, wreck = 9.0,
@@ -30,6 +31,7 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	pin = 6.5, pierce = 2.0, nock = -2.0, draw = 1.5, snag = -2.0, wire_cut = 3.0,
 	mag_drop = -5.0, mag_strike = -4.5, mag_slap = -1.5, fling_mag = -3.0, seat_pair = -1.5,
 	shell = -2.5, brass = -6.0, whip = -2.0, butt = -1.5, pistol_whip = 4.5, buttstroke = 5.0, punt = 4.0,
 	dead_hit = 1.5, spike = 2.5, plough = 3.5, crater = 6.5, down = 1.0, help_up = 1.0,
@@ -68,6 +70,7 @@ const VOICES := 18 # sounds at once; beyond that the small ones make way
 const SMALL := ["shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	wire_cut = 3, ricochet = 2, snag = 2, chain_snap = 2,
 	dead_hit = 2, plough = 2, crater = 3, shell = 2, brass = 4,
 	scramble = 3, drag = 2, crawl = 2, jostle = 2, stumble = 2, tread = 2, ally_step = 3,
 	meat = 3, masonry = 3, airburst = 3, knell = 2, knuckle = 3, shoulder = 2, topple = 2, splinter = 2,
@@ -366,6 +369,7 @@ static func recipes() -> Dictionary:
 						t = [[0, 0.19 if heavy else 0.065, 0.94, vary(217), 54, 0.001, 21 if heavy else 59]]}
 	Foley.voices(r)
 	Foley.guns(r)
+	Foley.strings(r)
 	Foley.handling(r)
 	Foley.movement(r)
 	return r

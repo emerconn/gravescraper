@@ -225,6 +225,18 @@ func encounter(a, which: String) -> bool:
 				assert("rasp" in a.heard)
 				print("SOUND warning %.2f s before hit" % lead)
 				assert(lead > 0.55 and lead < 1.1)
+		"archery":
+			p.endless = false
+			for weapon: String in ["bow", "crossbow"]:
+				p.guns.assign([a.Guns.make(weapon, 2 if weapon == "bow" else 0)])
+				p.equip(0)
+				p.camera.rotation.x = -0.21
+				await create_timer(0.45).timeout
+				Input.action_press("shoot")
+				await create_timer(1.78 if weapon == "bow" else 0.14).timeout
+				Input.action_release("shoot")
+				await create_timer(2.4).timeout
+			assert("taut" in a.heard and "unspool" in a.heard and "bolt" in a.heard, str(a.heard.keys()))
 		"boots":
 			p.position = a.cell_center(9, 14)
 			Input.action_press("forward")
