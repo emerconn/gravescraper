@@ -1528,6 +1528,8 @@ func slay_all() -> void:
 			e.unearth()
 			e.spared = 0
 			e.doomed = true
+			if e.chief: # however little a boss feels otherwise
+				e.chief.sure = true
 			e.hurt(maxi(e.health, 1))
 
 func pick_grave(near_to := player.position) -> Vector3:
