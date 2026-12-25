@@ -526,8 +526,9 @@ func dangle(neck: Vector3, turn: Vector3, wild: float, stiff: float, delta: floa
 	var into := eyes.affine_inverse()
 	for k in range(1, links.size()):
 		var at := into * cord[k]
-		if at.z > -0.5: # never in your face again
-			at.z = -0.5
+		var near := minf(neck.z + 0.1, -0.28)
+		if at.z > near: # never in your face again
+			at.z = near
 			cord[k] = eyes * at
 		links[k].transform = Transform3D(Basis.looking_at(into * cord[k - 1] - at, Vector3(0, 0.25, -1)) * Basis.from_scale(Vector3.ONE * SMALL), at)
 	kick_legs(wild, wild <= 0)

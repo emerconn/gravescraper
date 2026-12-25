@@ -18,9 +18,12 @@ const LASTS := 0.42 # and holds still this long
 # Seconds after you tap: the blade is in, or each time it is. hangs: it's dead. out: the blade comes out. drops: you toss it, and
 # over: your gun is back.
 const ENDS := {
-	mouth = {ins = [0.15], hangs = 1.16, out = 1.5, drops = 2.1, over = 2.35},
-	belly = {ins = [0.34, 0.53, 0.71, 0.91, 1.17], hangs = 1.38, out = 1.24, drops = 1.98, over = 2.24},
+	mouth = {ins = [0.15], hangs = 1.16, out = 1.5, drops = 2.42, over = 2.95},
+	belly = {ins = [0.34, 0.53, 0.71, 0.91, 1.17], hangs = 1.38, out = 1.24, drops = 2.3, over = 2.83},
 }
+# How you toss it: underhand, your hand down and back with it, up and forward, and on after it's gone (the user asked). Seconds
+# before and after you let go, and where to from where you held it.
+const TOSS := [[-0.56, Vector3.ZERO, Vector3.ZERO], [-0.2, Vector3(-0.06, -0.26, 0.2), Vector3.ZERO], [-0.13, Vector3(-0.06, -0.27, 0.19), Vector3.ZERO], [0.0, Vector3(0, 0.05, -0.09), Vector3.ZERO], [0.13, Vector3(0.03, 0.27, -0.03), Vector3.ZERO], [0.24, Vector3(0.02, 0.24, 0.02), Vector3.ZERO]]
 const TWISTS := [0.5, 0.72, 0.92] # when it turns, a third each time
 const FEELS := [1.0, 1.0, 0.9, 0.5, 0.18] # how much each stab in the belly still hurts it
 const CUTS := [[2, 0.02], [4, -0.01], [1, -0.02], [3, 0.03], [2, -0.03]] # where each one goes: which link, and how far to the side
@@ -149,7 +152,13 @@ func step(delta: float) -> void:
 				finish()
 
 # Your left hand opens, and goes down out of sight.
+# After a toss it goes on up first.
 func let_go(delta: float) -> void:
+	if how == "stab" and t < ENDS[end].drops + 0.24:
+		var held: Vector3 = NECK + Vector3(-0.13, -0.02, 0.035) if end == "mouth" else LAP + Vector3(0, -0.075, -0.035)
+		me.grabbing[1].position = me.grabbing[1].position.lerp(held + swing(), 1 - exp(-delta * 34))
+		me.grabbing[1].rotation = me.grabbing[1].rotation.lerp(Vector3(1.5, -0.2, -0.3), 1 - exp(-delta * 16)) # open, its back to the floor
+		return
 	var h: Node3D = me.grabbing[1]
 	h.position = h.position.lerp(Vector3(-0.36, -0.7, -0.25), 1 - exp(-delta * 8))
 
@@ -287,7 +296,7 @@ func belly(delta: float) -> void:
 		arm.step(Vector3.ZERO, delta)
 		arm.at = arm.at.limit_length(0.12)
 		var laid := smoothstep(0, 0.26, t)
-		var here := NECK.lerp(LAP, laid) + arm.at
+		var here := NECK.lerp(LAP, laid) + arm.at + swing()
 		me.grabbing[1].position = me.grabbing[1].position.lerp(here + Vector3(0.0, -0.075, -0.035) * laid, 1 - exp(-delta * 30))
 		me.grabbing[1].rotation = Vector3(0.45, -0.15, -0.55).lerp(Vector3(0.9, -0.5, -1.2), laid)
 		it.cradle(here, laid, 0.0 if dead else maxf(hurts, 0.12), dead, delta)
@@ -326,16 +335,17 @@ func dies(e: Dictionary) -> void:
 	if once(e.hangs):
 		arena.play("plop", null, 0.7, 12)
 		it.finish()
-	if once(e.drops - 0.16): # back, and then away with it
-		arm.speed += Vector3(-0.5, -0.4, 1.7)
-		me.neck.speed += Vector3(0.3, -0.5, 0.3)
-	if once(e.drops):
+	if once(e.drops - 0.42): # you go down with it, and come up with it
+		me.body.speed += Vector3(-0.15, -0.9, 0.1)
+		me.neck.speed += Vector3(-0.8, 0.3, 0.3)
+	if once(e.drops - 0.13):
 		arena.play("swing", null, 0.8, -2)
+		me.body.speed += Vector3(0.1, 1.3, -0.5)
+		me.neck.speed += Vector3(1.3, -0.4, -0.3)
+	if once(e.drops):
 		arena.play("squirm", null, 0.7)
-		me.neck.speed += Vector3(-0.7, 0.6, -0.4)
-		it.drop_dead(me.velocity + me.basis * Vector3(randf_range(-0.5, 0.5), 1.5, -2.8))
+		it.drop_dead(me.velocity + me.basis * Vector3(randf_range(-0.4, 0.4), 3.3, -2.9))
 		it = null
-		arm.speed += Vector3(0.5, 1, -3)
 
 # The knife comes out, you look at it for a moment, and put it away.
 func after(e: Dictionary, delta: float, into: Vector3) -> void:
@@ -367,7 +377,10 @@ func carry(delta: float, to: Vector3, wild: float, stiff: float) -> void:
 	it.dangle(neck(), head.at, wild, stiff, delta)
 
 func neck() -> Vector3:
-	return NECK + arm.at
+	return NECK + arm.at + swing()
+
+func swing() -> Vector3:
+	return Armory.along(TOSS, t - ENDS[end].drops)[0] if how == "stab" else Vector3.ZERO
 
 func move(to: Vector3, points: Vector3, delta: float, fast: float) -> void:
 	at = at.lerp(to, 1 - exp(-delta * fast))
