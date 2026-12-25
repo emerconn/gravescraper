@@ -5926,6 +5926,7 @@ func bot() -> void:
 	a.free()
 
 var on_stairs := false
+var searching := 0 # steps since it last saw one
 
 # One step of someone who shoots the nearest zombie they can see in the head, and goes up when the stairs are there.
 func play(a, i: int) -> void:
@@ -5954,6 +5955,17 @@ func play(a, i: int) -> void:
 		if a.ray(eye, e.position + Vector3.UP * (0.4 if e.crawling else 1.45), a.WORLD).is_empty() \
 			and (target == null or e.position.distance_to(p.position) < target.position.distance_to(p.position)):
 			target = e
+	searching = 0 if target else searching + 1
+	if searching > 60 * 3: # nobody comes in here, so it goes and looks for them
+		var nearest = null
+		for e in get_nodes_in_group("enemies"):
+			if e.rising <= 0 and (nearest == null or e.position.distance_to(p.position) < nearest.position.distance_to(p.position)):
+				nearest = e
+		var route: Array = a.path(p.position, nearest.position) if nearest else []
+		if route.size() > 1:
+			var next_to: Vector3 = a.cell_center(route[1].x, route[1].y)
+			aim(p, Vector3(next_to.x, p.camera.global_position.y, next_to.z))
+			Input.action_press("forward")
 	if target:
 		aim(p, target.position + Vector3.UP * (0.4 if target.crawling else 1.45)) # the head, which shows over crates
 		# Clicks, because the pistol needs it.
