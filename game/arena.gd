@@ -254,7 +254,11 @@ func warm_up() -> void:
 	leech.remove_from_group("enemies")
 	leech.hull.disabled = true
 	all.add_child(Leech.Maw.new())
-	all.add_child(Player.Kit.Quad.model())
+	for id: String in Player.Kit.ALL:
+		all.add_child(Player.Kit.model(id))
+	var mark := MeshInstance3D.new() # where a kamikaze drone comes down
+	mark.mesh = Player.Kit.Dart.made.mark
+	all.add_child(mark)
 	var knife := Leech.Stab.blade()
 	all.add_child(knife)
 	for part in knife.get_children():

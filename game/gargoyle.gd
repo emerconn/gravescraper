@@ -462,16 +462,22 @@ func shed() -> void:
 			slab.queue_free()
 	for wing in wings:
 		for k: int in [1, 3]:
-			wing[k].mesh = wing_half(k, wing[4], true).mesh
+			wing[k].mesh = shape_of(wing_half(k, wing[4], true))
 	for prop: Array in [["horns", 1], ["tail", HIPS]]:
 		if not pieces[prop[1]].has("gone") and pieces[prop[1]].mesh.has_node(prop[0]):
-			pieces[prop[1]].mesh.get_node(prop[0]).mesh = trim(prop[0], true).mesh
+			pieces[prop[1]].mesh.get_node(prop[0]).mesh = shape_of(trim(prop[0], true))
 	arena.play("shatter", position, 0.55, 6)
 	arena.play("scream", position, 0.6, 4)
 	arena.spray(chest(), Vector3.UP, 1.5)
 	usual_eyes()
 	if mood == "perch": # it doesn't stay up there now
 		patience = 9
+
+# What a model looks like, without keeping the model.
+static func shape_of(m: MeshInstance3D) -> Mesh:
+	var mesh := m.mesh
+	m.free()
+	return mesh
 
 func grit(many: int) -> void:
 	var dust = arena.burst(chest() + random_direction() * 0.4, STONE.darkened(randf() * 0.5), many, 0.055)

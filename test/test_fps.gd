@@ -23,6 +23,7 @@ func _initialize() -> void:
 			a.timer = INF
 			clear(a)
 			await long_goodbye(a, a.player)
+			a.free()
 		["kaboom"]:
 			var a: Node3D = await new_game(true)
 			clear(a)
@@ -30,6 +31,9 @@ func _initialize() -> void:
 			a.free()
 			await thrown_down()
 		_: check(false, "pass rules, guns, bot, floors, fliers, bow or kaboom after --")
+	await frames(3)
+	var forgotten := Node.get_orphan_node_ids().map(func(id): return instance_from_id(id)).filter(func(n): return n and n != root and not n.get_parent()).map(func(n): return n.get_class() + " " + n.name)
+	check(forgotten.is_empty(), "nothing is left behind in memory %s" % [forgotten.slice(0, 6)])
 	# Quitting while other threads are still making sounds hangs.
 	var sfx = load("res://game/sfx.gd")
 	while sfx.started and sfx.all.size() < sfx.recipes().size():
@@ -906,7 +910,9 @@ func long_goodbye(a, p) -> void:
 			return e)
 	for level in 2:
 		p.guns.assign([a.Guns.make("bow", level)])
-		check(p.volley() == 1 and not a.Guns.model("bow", level).has_node("links") and p.weapon().ammo == 1, "one arrow at a time at level %d" % level)
+		var plain: Node3D = a.Guns.model("bow", level)
+		check(p.volley() == 1 and not plain.has_node("links") and p.weapon().ammo == 1, "one arrow at a time at level %d" % level)
+		plain.free()
 	await fresh.call()
 	var all: int = p.weapon().ammo + p.weapon().reserve
 	var cut := 0
@@ -1794,10 +1800,22 @@ func drones() -> void:
 		for arm in p.limbs.arms:
 			if arm[0].visible:
 				longest = maxf(longest, arm[0].basis.z.length())
-	var q = kit.flying.drone
+	var q = kit.flying[-1]
 	check(is_instance_valid(q) and kit.have == ["", "drone"] and p.grabbing.is_empty() and longest < 1.06, "and throws it up (arms %.2f)" % longest)
 	await press.call("kit2")
-	check(kit.how == "" and kit.have[1] == "drone", "one at a time")
+	while kit.how:
+		await physics_frame
+	await frames(90)
+	var two: Array = kit.flying.filter(func(d): return is_instance_valid(d))
+	check(two.size() == 2 and two[0].position.distance_to(two[1].position) > 1.2 and kit.have == ["", ""], "and a second one next to it (%.1f m apart)" % (two[0].position.distance_to(two[1].position) if two.size() == 2 else -1.0))
+	var left = dummy(a, Vector3(13, 0, 14))
+	var right = dummy(a, Vector3(23, 0, 14))
+	await frames(30)
+	check(two[0].foe != two[1].foe and two[0].foe and two[1].foe, "they don't both go for the same one")
+	left.free()
+	right.free()
+	two[1].crash(Vector3.ZERO)
+	await frames(3)
 	var battery: float = q.left
 	a.alive = 0
 	await frames(60)
@@ -1813,8 +1831,32 @@ func drones() -> void:
 	check(secs < 12, "it shoots a zombie dead (%.1f s)" % secs)
 	q.left = 0.05
 	await frames(10)
-	check(not is_instance_valid(q) and not kit.is_out("drone"), "and comes down when it's empty")
-	kit.have[1] = ""
+	check(not is_instance_valid(q) and kit.flying.filter(func(d): return is_instance_valid(d)).is_empty(), "and comes down when it's empty")
+	# The other kind: up, around, and into the thickest of them.
+	clear(a)
+	a.alive = 50
+	stand_at(a, p, Vector3(18, 0, 5))
+	p.god = true
+	var crowd := []
+	for i in 7:
+		crowd.append(dummy(a, Vector3(17 + i % 3, 0, 20 + i / 3)))
+		crowd[i].health = 80
+		crowd[i].max_health = 80
+	var lone = dummy(a, Vector3(10, 0, 8))
+	kit.have[0] = "kamikaze"
+	await press.call("kit1")
+	while kit.how:
+		await physics_frame
+	var d = kit.flying[-1]
+	var top := 0.0
+	var took := 0.0
+	while is_instance_valid(d) and took < 20:
+		top = maxf(top, d.position.y)
+		await physics_frame
+		took += 1 / 60.0
+	await frames(60)
+	var dead := crowd.filter(func(e): return not is_instance_valid(e) or e.health <= 0).size()
+	check(top > 30 and took < 8 and dead >= 5 and lone.health > 0, "a kamikaze drone climbs (%d m) and comes down on the crowd (%.1f s, %d of 7 dead)" % [top, took, dead])
 	a.free()
 
 func crows() -> void:

@@ -98,6 +98,10 @@ func fly(delta: float, me: Vector3) -> void:
 		want = me + Vector3.UP * 2.3
 	if left < LOW:
 		want.y -= (1 - left / LOW) * 1.6
+	for other: Node3D in get_tree().get_nodes_in_group("drones"): # room for each
+		var apart := position - other.position
+		if other != self and apart.length() < 2.4:
+			want += (apart.normalized() if apart.length() > 0.05 else Vector3.RIGHT) * (2.4 - apart.length()) * 1.5
 	var push := ((want - position) * 6 - velocity * 3.4).limit_length(16)
 	push += Vector3(sin(since * 7.1), sin(since * 5.3), sin(since * 6.4)) * (0.5 if left > LOW else 2.6)
 	velocity += push * delta
@@ -129,6 +133,8 @@ func pick() -> Node3D:
 			continue
 		if to.normalized().dot(-p.basis.z) < 0.4:
 			far *= 0.6
+		if get_tree().get_nodes_in_group("drones").any(func(d: Node3D) -> bool: return d != self and d.get("foe") == e and d.get("gun")): # somebody's on that one already
+			far = far * 2 + 6
 		if far < least and arena.ray(from, chest(e), Arena.WORLD).is_empty():
 			least = far
 			best = e

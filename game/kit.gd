@@ -6,20 +6,23 @@ extends RefCounted
 const Arena := preload("res://game/arena.gd")
 const Armory := preload("res://game/armory.gd")
 const Quad := preload("res://game/quad.gd")
+const Dart := preload("res://game/dart.gd")
 const SLOTS := 2
 # what: for the stand. price: there. go: when it leaves your hands, over: when you have your gun again, in seconds.
 const ALL := {
 	drone = {name = "GUN DRONE", what = "flies around you and shoots them", price = 1500, color = "7adfff", go = 0.86, over = 1.2},
+	kamikaze = {name = "KAMIKAZE DRONE", what = "dives into the thickest crowd", price = 2000, color = "ff7a4a", go = 0.84, over = 1.2},
 }
 # Where the thing itself is, as your eyes see it: [when, where, turned]
 const MOVES := {
 	drone = [[0.0, Vector3(0, -0.75, -0.36), Vector3(0.6, 0, 0)], [0.24, Vector3(0, -0.19, -0.47), Vector3(0.25, 0.1, 0)], [0.5, Vector3(0, -0.2, -0.46), Vector3(0.2, -0.05, 0)], [0.68, Vector3(0, -0.36, -0.43), Vector3(0.3, 0, 0)], [0.88, Vector3(0, 0.1, -0.52), Vector3(-0.15, 0, 0)]],
+	kamikaze = [[0.0, Vector3(0.6, -0.8, -0.3), Vector3(0.9, 0.3, -0.3)], [0.27, Vector3(0.23, -0.05, -0.58), Vector3(0.12, 0.08, 0.05)], [0.5, Vector3(0.23, -0.05, -0.57), Vector3(0.12, 0.05, 0.03)], [0.7, Vector3(0.31, 0.02, -0.4), Vector3(0.38, 0.1, -0.12)], [0.85, Vector3(0.1, 0.05, -0.85), Vector3(0.1, 0, 0)]],
 }
 
 var me: CharacterBody3D
 var arena: Node3D
 var have: Array[String] = ["", ""]
-var flying := {} # what of each kind is out there
+var flying: Array[Node3D] = [] # what's out there, as many as you like
 var how := "" # what you're setting off, empty when your hands are free
 var t := 0.0
 var slot := 0
@@ -36,13 +39,10 @@ func full() -> bool:
 func add(id: String) -> void:
 	have[have.find("") if "" in have else 0] = id
 
-func is_out(id: String) -> bool:
-	return is_instance_valid(flying.get(id)) and not flying[id].is_queued_for_deletion()
-
 func keys() -> void:
 	for i in SLOTS:
 		if Input.is_action_just_pressed("kit%d" % (i + 1)) and have[i]:
-			if me.hands_full() or is_out(have[i]):
+			if me.hands_full():
 				me.arena.play("deny")
 			else:
 				begin(i)
@@ -103,7 +103,9 @@ func let_go(node: Node3D, speed: Vector3) -> void:
 	node.velocity = me.velocity + speed
 	node.transform = prop.global_transform.orthonormalized()
 	arena.game.add_child(node)
-	flying[how] = node
+	node.name = how
+	flying = flying.filter(func(d: Variant) -> bool: return is_instance_valid(d))
+	flying.append(node)
 	have[slot] = ""
 	prop.queue_free()
 	prop = null
@@ -136,9 +138,45 @@ func throw_drone(delta: float) -> void:
 		arena.play("swing", null, 1.2, 2)
 		let_go(Quad.new(), Vector3.UP * 4.4 - me.basis.z * 1.3)
 
+# Over your shoulder in one hand. The other pulls the pin out of its nose, the propeller coughs and starts, and you throw it
+# like a paper plane, with a step.
+func throw_kamikaze(delta: float) -> void:
+	var at: Array = Armory.along(MOVES.kamikaze, minf(t, 0.85))
+	if prop:
+		prop.position = at[0]
+		prop.rotation = at[1]
+		Dart.turn_prop(prop, delta * (50 * smoothstep(0.52, 0.7, t) + 9 * float(t > 0.44 and t < 0.5)))
+	var gone: bool = t >= ALL.kamikaze.go
+	var right: Node3D = me.grabbing[0]
+	right.position = right.position.lerp(at[0] + prop.basis * Vector3(0, -0.075, 0.03) if not gone else Vector3(0.06, -0.12, -0.6) if t < 0.95 else Vector3(0.36, -0.8, -0.3), 1 - exp(-delta * (34 if not gone else 13)))
+	right.rotation = Vector3(1.0, 0.2, 0.25)
+	var left: Node3D = me.grabbing[1] # to the pin, and away with it
+	left.position = left.position.lerp(Vector3(-0.3, -0.75, -0.3) if t < 0.14 or t > 0.62 else at[0] + at_nose(at[1]) if t < 0.42 else Vector3(-0.2, -0.16, -0.5), 1 - exp(-delta * (18 if t < 0.42 else 24 if t < 0.62 else 8)))
+	left.rotation = Vector3(0.3, -0.5, -0.5)
+	if once(0.42):
+		arena.play("click", null, 1.3, 5)
+		arena.burst(me.camera.global_transform * left.position, Color("ffd890"), 4, 0.012)
+		me.neck.speed += Vector3(0.2, 0.3, 0)
+	if once(0.52):
+		arena.play("spin", null, 0.8, 3)
+	if once(0.62): # back, and then with it
+		me.body.speed += Vector3(0.1, 0.1, 0.5)
+		me.torso.speed.y -= 1.2
+	if once(ALL.kamikaze.go):
+		me.body.speed += Vector3(-0.2, -0.5, -1.6)
+		me.neck.speed += Vector3(-1.1, 0.5, 0.5)
+		me.velocity -= me.basis.z * 1.5
+		arena.play("swing", null, 0.8, 5)
+		var ahead: Vector3 = -me.camera.global_basis.z
+		ahead.y = clampf(ahead.y, -0.1, 0.4)
+		let_go(Dart.new(), ahead.normalized() * 11 + Vector3.UP * 1.6)
+
+static func at_nose(turn: Vector3) -> Vector3:
+	return Basis.from_euler(turn) * Vector3(-0.05, -0.03, -0.36)
+
 static func model(id: String) -> Node3D:
-	return {drone = Quad}[id].model()
+	return {drone = Quad, kamikaze = Dart}[id].model()
 
 # Which one the stand has after this floor.
-static func for_floor(_floor_number: int, _rng: RandomNumberGenerator) -> String:
-	return "drone"
+static func for_floor(floor_number: int, _rng: RandomNumberGenerator) -> String:
+	return "kamikaze" if floor_number % 2 == 0 else "drone"

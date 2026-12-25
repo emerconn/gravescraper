@@ -617,9 +617,10 @@ func paint_kit(at: Vector2) -> void:
 			var width := text(at, thing.name, 17, Color(thing.color).lerp(BONE, 0.4), 1, plain, 5)
 			key(at - Vector2(width + 32, 18), str(i + 3), 14)
 			at.y -= 32
-	for id: String in kit.flying:
-		if kit.is_out(id):
-			var share := clampf(kit.flying[id].left / kit.flying[id].LASTS, 0, 1)
+	for d: Variant in kit.flying:
+		if is_instance_valid(d) and not d.is_queued_for_deletion():
+			var id: String = d.name.rstrip("0123456789")
+			var share := clampf(d.left / d.LASTS, 0, 1)
 			var low := share < 0.2 and fmod(time, 0.4) < 0.2
 			var width := text(at, Shop.Kit.ALL[id].name, 14, DIM_BONE, 1, plain, 4)
 			ink.draw_rect(Rect2(at.x - width - 92, at.y - 10, 82, 9), INK)
