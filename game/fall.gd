@@ -185,7 +185,7 @@ func pose(delta: float) -> void:
 
 # Your free hand: before your face when the wave comes, and later on the floor.
 func hold_up(delta: float) -> void:
-	var wave: float = arena.city.kaboom.since - arena.city.kaboom.ARRIVES
+	var wave: float = -arena.city.kaboom.due(me.position)
 	var up: bool = wave > -RAISES and wave < (0.75 if how == "stand" else 0.12) and not arena.over and not me.leech
 	var free: bool = me.hands.size() == 1 and me.reloading <= 0 and me.draw <= 0 and me.blow > me.BLOW_TIME
 	raised = move_toward(raised, float(up and free), delta * (5 if up else 4))

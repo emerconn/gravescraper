@@ -2,21 +2,32 @@ extends RefCounted
 # The KABOOM power-up: a nuke at the edge of the city. This keeps its clock, and has the shader code that paints it over
 # everything outside. Nothing more is drawn for it: the ring of fire and the wall of dust are only worked out where you look
 # past them, in the shaders of the sky, the towers and the streets (city.gd).
-# Seconds from picking it up: 0.12 the flash is at its brightest, 0.45 it begins to fade, 0.35 the wave sets off at the
-# edge of the city, 2.6 the horizon burns all round, 2.8 the wave is here, 7 it's gone on the other side, 9 to 29 the
-# lights come back on, 9 to 32 the sky fades.
+# Seconds from picking it up: 0.12 the flash is at its brightest, 0.45 it begins to fade, 0.35 the wave sets off at the edge
+# of the city, 2.6 the horizon burns all round and the wave is at the edge of your roof, 3.7 at the other edge, 7.5 it's gone,
+# 9 to 29 the lights come back on, 9 to 32 the sky fades.
 
 const SWELL := 0.12
 const FADES := 0.45
 const SETS_OFF := 0.35
-const ARRIVES := 2.8
-const LEAVES := 7.0
+const ARRIVES := 2.6 # at the edge of your roof
+const CROSSES := 1.1 # and this long until it's on the other side: slow enough to see it coming at you
+const LEAVES := 7.5
+const FASTEST := 140.0 # metres a second beyond that
 const OVER := 32.0
 const FAR := 640.0 # metres to where it went off
 const NEAR_IT := 110.0 # the wave starts this far from there
 const LIGHT := 0.24 # how high the light stands: what it throws a shadow on is out of the wind
-const GUSTS := [ARRIVES - 0.06, ARRIVES + 0.85, 0.09] # seconds in which rubble flies over the roof, and how often
+const GUSTS := {before = 0.3, after = 0.75, every = 0.09} # seconds before and after it gets to you that rubble flies past, and how often
+const TORCHES := 20 # how many can burn at once
 const SCARRED := 0.12 # share of the furthest towers that each one leaves burnt out
+const NOISE := """
+float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float noise(vec2 p) {
+	vec2 i = floor(p), f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+"""
 # The front of the wave: bent air that comes over the roof just ahead of the dust, in blocks like glass bricks.
 const AIR := """
 shader_type spatial;
@@ -72,6 +83,24 @@ void fragment() {
 	ALPHA = smoothstep(0.0, 0.1, much);
 }
 """
+# Paints the wave over whatever is on the roof: the walls, the floor and everyone it has already passed.
+const WASH := """
+shader_type spatial;
+render_mode unshaded, depth_draw_never, depth_test_disabled, cull_disabled, shadows_disabled, fog_disabled;
+uniform sampler2D depth : hint_depth_texture, repeat_disable, filter_nearest;
+"""
+const WASHES := """
+void vertex() { POSITION = vec4(VERTEX.xy * 2.0, 1.0, 1.0); }
+void fragment() {
+	vec4 at = INV_PROJECTION_MATRIX * vec4(vec3(SCREEN_UV, texture(depth, SCREEN_UV).x) * 2.0 - 1.0, 1.0);
+	vec3 to = (INV_VIEW_MATRIX * vec4(at.xyz / at.w, 0.0)).xyz;
+	float far = length(to);
+	if (far > 70.0) { discard; } // the city paints its own
+	vec4 seen = wall(CAMERA_POSITION_WORLD, to / far, far);
+	ALBEDO = seen.rgb / max(1.0 - seen.a, 0.001);
+	ALPHA = 1.0 - seen.a;
+}
+"""
 const LOOK := """
 uniform vec2 middle; // of our tower
 uniform float street = -120.0;
@@ -84,6 +113,7 @@ uniform float fire = 0.0; // how much of the horizon burns
 uniform float dust = 0.0; // what the wave leaves lying in the streets
 uniform float front = 0.0; // how far the wave has come from there; 0 before it sets off
 uniform float high = 160.0; // up to where it reaches
+uniform float roof = 0.0; // how high your floor is
 uniform float power = 1.0; // share of the blocks with their lights on, behind the wave
 uniform float power_was = 1.0; // and in front of it
 uniform float scars = 0.0; // share of the furthest towers that burnt out
@@ -124,9 +154,10 @@ vec4 ring(vec3 from, vec3 d, float far) {
 vec4 wall(vec3 from, vec3 d, float far) {
 	vec3 seen = vec3(0.0);
 	float left = 1.0; // of what's behind it
+	float near = 1.0 - smoothstep(50.0, 130.0, abs(front - distance(middle, zero))); // on your roof it's a wall of flames
 	for (int i = 0; i < 3; i++) {
 		float k = float(i);
-		float t = crosses(from.xz - zero, d.xz, front - k * 10.0);
+		float t = crosses(from.xz - zero, d.xz, front - k * mix(10.0, 2.2, near));
 		if (t > 0.0 && t < min(far, 900.0) && left > 0.03) {
 			vec3 p = from + d * t;
 			float grain = exp2(clamp(floor(log2(t / 26.0)), -2.0, 2.0)) * 1.6; // finer when it's close
@@ -137,8 +168,10 @@ vec4 wall(vec3 from, vec3 d, float far) {
 				vec3 paint = mix(vec3(0.03, 0.016, 0.012), vec3(0.36, 0.17, 0.09), floor(smoothstep(0.2, 0.8, boil) * 7.0) / 6.0) * (0.45 + 0.75 * q.y / high);
 				paint += vec3(1.5, 0.46, 0.08) * smoothstep(0.16, 0.0, body); // the light comes from behind
 				paint += vec3(1.7, 0.5, 0.09) * smoothstep(0.66, 0.76, boil);
+				float flame = near * (1.25 - (q.y - roof + street) / 11.0 + (boil - 0.5) * 3.2); // hottest at your feet
+				paint = mix(paint, flame > 1.5 ? vec3(2.5, 1.35, 0.35) : flame > 1.1 ? vec3(2.2, 0.72, 0.09) : flame > 0.75 ? vec3(1.6, 0.36, 0.04) : vec3(0.75, 0.1, 0.02), step(0.45, flame));
 				paint = mix(paint, haze + blaze(d), 1.0 - exp(-t * thick * 0.7));
-				float a = 0.88 * smoothstep(0.0, 8.0, t);
+				float a = mix(0.6, 0.88, smoothstep(8.0, 45.0, t)) * smoothstep(0.0, 5.0, t); // someone in it is a black shape
 				seen += paint * a * left;
 				left *= 1.0 - a;
 			}
@@ -177,6 +210,12 @@ var since := 999.0 # seconds since the last one
 var way := Vector3.FORWARD # from here to where it went off
 var middle := Vector3.ZERO
 var clock := 0.0 # for what moves in the fire
+var count := 0 # of them, so far
+var starts := FAR # how far from there your roof begins and ends
+var ends := FAR
+var over_you := false
+var burning := [] # everyone and everything that does: [what, seconds left, for how long]
+var light := OmniLight3D.new() # one for all of them
 var had := 0.0 # how much was still burning when it did
 var glare := 0.0
 var fire := 0.0
@@ -191,22 +230,51 @@ static func bent(what: String) -> ShaderMaterial:
 	if what not in looks:
 		looks[what] = ShaderMaterial.new()
 		looks[what].shader = Shader.new()
-		looks[what].shader.code = {air = AIR, daze = DAZE}[what]
+		looks[what].shader.code = {air = AIR, daze = DAZE, wash = WASH + NOISE + LOOK + WASHES}[what]
 		looks[what].render_priority = -1 if what == "air" else 100 # it draws what's behind it again, so what you see through comes after
 	return looks[what]
 
 # Another one goes on from where the last one was.
 func begin() -> void:
-	if since < ARRIVES: # the same wave brings both
+	if since < ARRIVES + CROSSES + 1: # the same wave brings both
 		return
 	if fire < 0.02:
 		clock = 0
-		way = somewhere()
+		point(somewhere())
+	else: # you may have climbed on since
+		point(way)
 	had = fire
 	since = 0
+	count += 1
+	over_you = false
+	for e in arena.get_tree().get_nodes_in_group("enemies").slice(0, 2): # the light makes some of them jump
+		e.flinch = 1.0
+		e.jolt += Vector3(0.4, randf_range(-0.4, 0.4), 0)
 
-# Returns whether the wave gets to you in this one.
-func step(delta: float) -> bool:
+# It comes from there, and this is where it meets your roof and leaves it.
+func point(to: Vector3) -> void:
+	way = to
+	starts = INF
+	ends = 0
+	for corner: Vector2i in [arena.area.position, arena.area.end, Vector2i(arena.area.position.x, arena.area.end.y), Vector2i(arena.area.end.x, arena.area.position.y)]:
+		var far := gap(Vector3(corner.x, 0, corner.y) * arena.CELL)
+		starts = minf(starts, far)
+		ends = maxf(ends, far)
+
+# How far it is from where it went off.
+func gap(p: Vector3) -> float:
+	var zero := middle + way * FAR
+	return Vector2(p.x - zero.x, p.z - zero.z).length()
+
+# Seconds until the wave gets there, less than 0 once it has.
+func due(p: Vector3) -> float:
+	return ARRIVES + (gap(p) - starts) / (ends - starts) * CROSSES - since if since < LEAVES else -99.0
+
+# While they're still flying.
+func sweeping() -> bool:
+	return since > ARRIVES and since < ARRIVES + CROSSES + 2
+
+func step(delta: float) -> void:
 	var before := since
 	since += delta
 	clock += delta
@@ -215,20 +283,21 @@ func step(delta: float) -> bool:
 		power = 0
 	glare = smoothstep(0, SWELL, since) * minf(exp((FADES - since) * 2.1), 1) if since < 4 else 0.0
 	fire = maxf(smoothstep(SETS_OFF, 2.6, since), had) * (1 - smoothstep(9, OVER, since))
-	murk = smoothstep(ARRIVES - 0.12, ARRIVES + 0.05, since) * exp(minf(ARRIVES - since, 0) * 2.3) if since < ARRIVES + 5 else 0.0
+	var past := -due(arena.player.position)
+	murk = smoothstep(-0.12, 0.05, past) * exp(-maxf(past, 0) * 2.3) if past < 5 else 0.0
 	if since >= SWELL:
 		power = smoothstep(9, 29, since)
 		dust = 1 - smoothstep(8, 27, since)
 		var u := (since - SETS_OFF) / (ARRIVES - SETS_OFF) # slower and slower, but it still seems to come faster and faster
-		front = NEAR_IT if u < 0 else lerpf(NEAR_IT, FAR, u * (1.35 - 0.35 * u)) if u < 1 else FAR + (u - 1) * 0.65 * (FAR - NEAR_IT)
+		var over := (since - ARRIVES) / CROSSES
+		front = NEAR_IT if u < 0 else lerpf(NEAR_IT, starts, u * (1.75 - 0.75 * u)) if u < 1 else lerpf(starts, ends, over) if over < 1 else ends + (over - 1) * CROSSES * FASTEST
 		if since > LEAVES:
 			front = 9999.0
-	if since > GUSTS[0] and since < GUSTS[1] and int(before / GUSTS[2]) != int(since / GUSTS[2]):
+	if past > -GUSTS.before and past < GUSTS.after and int(before / GUSTS.every) != int(since / GUSTS.every):
 		gale()
-	if before >= ARRIVES or since < ARRIVES:
-		return false
-	scars = minf(scars + SCARRED, 0.8)
-	return true
+	if before < ARRIVES and since >= ARRIVES:
+		scars = minf(scars + SCARRED, 0.8)
+		arena.play("nuke")
 
 # For the shaders.
 func look() -> Dictionary:
@@ -271,7 +340,7 @@ func gale() -> void:
 		if free < 1:
 			continue
 		var cloud := k % 4 == 0
-		var b = arena.burst(from, Color(["7a5a42", "3a2f28", "241c18", "55402f"][k % 4]), 14 if cloud else 11, 0.42 if cloud else randf_range(0.08, 0.2))
+		var b = arena.burst(from, Color(["7a5a42", "3a2f28", "241c18", "55402f"][k % 4]), 14 if cloud else 11, 0.32 if cloud else randf_range(0.08, 0.2))
 		b.direction = -way
 		b.spread = 2.5 if hit else 9.0 if high < 2 else 6.0
 		b.slowest = 11 if cloud else 18
@@ -312,3 +381,99 @@ func shed(at: Vector3) -> void:
 			b.life = 1.0
 			b.gravity = -11.0 if n % 2 else -4.0
 			b.shrinks = n % 2 == 0
+
+# Sixty times a second: it goes over the roof from one side to the other and takes along whoever it meets, one after the other.
+func roll(delta: float) -> void:
+	smoulder(delta)
+	if since < ARRIVES - 0.3 or since > ARRIVES + CROSSES + 1:
+		return
+	var you: CharacterBody3D = arena.player
+	if not over_you and due(you.position) <= 0:
+		over_you = true
+		if you.leech: # off your face first
+			you.leech.wave = count
+			you.leech.swept(-way)
+		you.fall.struck(way)
+	var next: Node3D
+	var least := 0.0
+	for e in arena.get_tree().get_nodes_in_group("enemies"):
+		if e.wave != count and due(e.position) <= least: # one each step: it's a lot of work
+			least = due(e.position)
+			next = e
+	for e in arena.get_tree().get_nodes_in_group("bodies"):
+		if e.wave != count and due(e.position) <= 0:
+			next = e if not next else next
+	if next:
+		next.wave = count
+		next.swept(-way)
+	for g: RigidBody3D in arena.get_tree().get_nodes_in_group("gibs"):
+		var ago := -due(g.position)
+		if ago >= 0 and ago < delta and not g.freeze:
+			g.apply_central_impulse((way * randf_range(-16, -8) + Vector3.UP * randf_range(2, 6)) * g.mass)
+	if since < ARRIVES or since > ARRIVES + CROSSES:
+		return
+	for k in 3: # flames rolling along the floor
+		var at := middle - way * (front - FAR)
+		at += way.cross(Vector3.UP) * ((you.position - middle).dot(way.cross(Vector3.UP)) + randf_range(-17, 17))
+		at.y = arena.floor_y(arena.wave) + 0.2
+		if arena.map.get(Vector2i(floori(at.x / arena.CELL), floori(at.z / arena.CELL)), " ") in "# ":
+			continue
+		var b = arena.burst(at, Color(["ff5a10", "ffa030", "ff3808"][k]), 10, 0.4)
+		b.shine = 2.4
+		b.direction = Vector3.UP * 0.7 - way
+		b.spread = 38
+		b.slowest = 4
+		b.fastest = 17
+		b.gravity = 2.0
+		b.smallest = 0.4
+		b.life = 0.55
+		b.shrinks = true
+
+# --- Fire on whoever it met ---
+
+func kindle(what: Node3D, secs: float) -> void:
+	burning.append([what, secs, secs])
+	if burning.size() > TORCHES:
+		burning.pop_front()
+
+# They burn with a trail of fire and smoke behind them, then smoke, and then only glow. The nearest one lights up what's around it.
+func smoulder(delta: float) -> void:
+	var nearest := INF
+	var spot := Vector3.ZERO
+	for it: Array in burning.duplicate():
+		if not is_instance_valid(it[0]) or it[0].is_queued_for_deletion() or it[1] <= 0:
+			burning.erase(it)
+			continue
+		it[1] -= delta
+		var hot := clampf((it[1] / it[2] - 0.55) * 4, 0, 1) # flames for the first third
+		var at: Vector3 = it[0].pieces.pick_random().mesh.global_position if "pieces" in it[0] else it[0].position
+		if randf() < delta * lerpf(2, 13, hot):
+			flame(at, lerpf(0.07, 0.2, hot), randi_range(3, 4 + int(hot * 6)))
+		var far := at.distance_to(arena.player.position)
+		if hot > 0 and far < nearest:
+			nearest = far
+			spot = at
+	light.light_energy = move_toward(light.light_energy, 3.5 if nearest < 25 else 0.0, delta * 9)
+	light.visible = light.light_energy > 0.01
+	if nearest < 25:
+		light.position = light.position.lerp(spot + Vector3.UP * 0.5, 0.25) if light.position.distance_to(spot) < 8 else spot
+	if since > ARRIVES + CROSSES + 2 and since < LEAVES * 2 and arena.get_tree().get_node_count_in_group("bodies") > arena.BODIES and Engine.get_physics_frames() % 9 == 0:
+		var old: Node3D = arena.get_tree().get_first_node_in_group("bodies") # there were too many at once
+		if old.parts:
+			flame(old.parts[0].position, 0.12, 14)
+			old.rot_away()
+
+# A lick of fire and the smoke above it.
+func flame(at: Vector3, big: float, many: int) -> void:
+	var fire = arena.burst(at, [Color("ff7a18"), Color("ffb040"), Color("ff3c08")].pick_random(), many, big)
+	fire.shine = 2.4
+	var smoke = arena.burst(at + Vector3.UP * 0.2, Color("1c1816"), maxi(many / 2, 1), big)
+	for b in [fire, smoke]:
+		b.direction = Vector3.UP
+		b.spread = 24
+		b.slowest = 0.5
+		b.fastest = 1.8
+		b.gravity = 1.4
+		b.life = 0.55 if b == fire else 1.3
+		b.smallest = 0.4
+		b.shrinks = true

@@ -57,9 +57,6 @@ func floats() -> bool:
 	return not empty and rising <= 0 and not parts and getting_up <= 0 and dying <= 0
 
 func _physics_process(delta: float) -> void:
-	if floats() and frozen <= 0 and (arena.doomed() or scorched > 0):
-		burn(delta)
-		return
 	if not floats() or pinned > 0 or frozen > 0:
 		if not leaking and (rising > 0 or parts or empty):
 			air = move_toward(air, 0.0, delta * 2)
@@ -246,30 +243,7 @@ func limp(joined := true) -> void:
 	body.transform = Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3.ZERO) # it was leaning
 	lean = Vector3.ZERO
 
-# In the light of a KABOOM it hangs still while the gas in it gets hot, and swells.
-func burn(delta: float) -> void:
-	if not floats():
-		super(delta)
-		return
-	var t: float = arena.city.kaboom.since / arena.city.kaboom.ARRIVES
-	scorched = 1.3 if t < 1 else scorched - delta
-	fuse = FUSE.time * 0.95 * minf(t, 1)
-	unseen = 0
-	pinned = 0
-	drift = Vector3.ZERO
-	holes.clear()
-	skin.albedo_color = Color.WHITE.lerp(Arena.CHAR, smoothstep(0.05, 0.75, t))
-	skin.emission = Color("ff4a08")
-	skin.emission_energy_multiplier = 0.35 * smoothstep(0, 0.2, t)
-	if randf() < delta * 16:
-		ember(pieces.pick_random().mesh.global_position, 0.2, randi_range(4, 9))
-	velocity = velocity.lerp(Vector3.ZERO, 1 - exp(-8 * delta))
-	move_and_slide()
-	stride += delta * (1.5 + fuse * 5)
-	swell()
-	hang()
-
-# And then all of it catches fire at once. No acid: that would be your own fault for picking up a power-up.
+# A KABOOM: the gas in it catches fire all at once. No acid: that would be your own fault for picking up a power-up.
 func swept(way: Vector3) -> void:
 	if health <= 0 or not floats():
 		super(way)
@@ -379,7 +353,7 @@ func swell() -> void:
 	if not pieces[1].has("part"):
 		pieces[1].node.position = Vector3(0, chest.y * lerpf(0.8, 0.93, air), lerpf(-0.03, -0.24, air)) # sinks into it
 	blisters.scale = Vector3.ONE * (1 + 0.14 * fuse / FUSE.time)
-	if cold <= 0 and frozen <= 0 and scorched <= 0:
+	if cold <= 0 and frozen <= 0:
 		var glow := 0.03 + 0.02 * sin(stride * 1.3) + 0.2 * flinch + 0.42 * pow(sin(fuse * fuse * 6), 2) # faster and faster
 		skin.emission_energy_multiplier = glow * smoothstep(0, 1, air)
 

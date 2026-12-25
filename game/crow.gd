@@ -34,6 +34,7 @@ var skull := randi() % 3 # 0: nothing left on its head
 var flat_way := Vector3.FORWARD
 var bank := 0.0
 var placed := {} # part: where it is now
+var ablaze := false # by a KABOOM
 var screech := randf_range(0.5, 5)
 
 # How many come at once.
@@ -93,11 +94,6 @@ func _physics_process(delta: float) -> void:
 	unseen = 0.0 if sees else unseen + delta
 	if unseen > STRAY and not arena.over:
 		arrive()
-	if arena.doomed(): # on fire, and falling out of the sky
-		if randf() < delta * 14:
-			ember(middle(), 0.1, 5)
-		if mood not in ["tumble", "down"]:
-			launch(random_direction(), 3)
 	if held > 0:
 		held -= delta
 		velocity = velocity.lerp(((held_at - position) * 5).limit_length(14), 1 - exp(-6 * delta))
@@ -350,7 +346,7 @@ func die() -> void:
 	if cold > 0.5: # brittle
 		arena.play("shatter", position, 1.5)
 		arena.burst(middle(), Color("a8f0ff"), 24)
-	if kick or recent >= 60 or randf() < 0.2: # nothing left of it but bits
+	if not ablaze and (kick or recent >= 60 or randf() < 0.2): # nothing left of it but bits
 		feathers(24, 1.4)
 		arena.spray(middle(), (away() + Vector3.UP).normalized(), 1.8)
 		arena.play("head", position, 1.45)
@@ -367,7 +363,10 @@ func die() -> void:
 				drop(["arm%d" % n, "tip%d" % n], off + random_direction() * 3 + Vector3.UP * 3)
 			else:
 				whole.append_array(["arm%d" % n, "tip%d" % n])
-		flutter(drop(whole, velocity * 0.6 + off), torn)
+		var falls := drop(whole, velocity * 0.6 + off)
+		flutter(falls, torn)
+		if ablaze:
+			arena.city.kaboom.kindle(falls, 6.0)
 	queue_free()
 	arena.enemy_died(self)
 
@@ -380,7 +379,7 @@ func drop(names: Array, how_fast: Vector3) -> RigidBody3D:
 		var other := MeshInstance3D.new()
 		other.name = name
 		other.mesh = models[name].mesh
-		other.material_override = Arena.coat
+		other.material_override = arena.gib_look()
 		other.transform = from.affine_inverse() * placed[name]
 		m.add_child(other)
 	return arena.gib_body(m, from, m.mesh.get_aabb(), how_fast)
@@ -438,8 +437,9 @@ func chill(amount: float, hit: int, _power: int) -> void:
 	slow = 1.5
 	hurt(hit)
 
-func swept(from: Vector3) -> void:
-	kick = from * 12 + Vector3.UP * 5
+func swept(from: Vector3) -> void: # it falls out of the sky, on fire
+	velocity = from * 16 + Vector3.UP * 3
+	ablaze = true
 	hurt(health)
 
 func nail(_dir: Vector3, _fuse: float, _power: int) -> void: pass

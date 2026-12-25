@@ -366,9 +366,7 @@ func walk() -> void:
 	here_was = here
 	var reel := clampf(reeling * 2.2, 0, 1)
 	var armed := not (armless(3) and armless(5))
-	wild = move_toward(wild, float(rage > TANTRUM and armed and strike > wind_up + STRIKE and reeling <= 0 and teeter <= 0 and scorched <= 0), delta * 4.5)
-	if scorched > 0: # a KABOOM (burn), which moves everything above the hips itself
-		going = Vector3.ZERO
+	wild = move_toward(wild, float(rage > TANTRUM and armed and strike > wind_up + STRIKE and reeling <= 0 and teeter <= 0), delta * 4.5)
 
 	var phi := gait / TAU
 	var go := clampf(flow.length() / 1.3, 0.25, 1)
@@ -442,7 +440,7 @@ func walk() -> void:
 	for k in 2:
 		reach(2 + k * 2, ankles[k], Vector3((k * 2 - 1) * 0.4, 0, -1), firm)
 	firm = minf(firm + 0.07, 1)
-	if lifting or scorched > 0:
+	if lifting:
 		return
 	bring(0, pelvis.quaternion.inverse() * chest, 0.6)
 	var sight := Quaternion.from_euler(Vector3(minf(trunk.at.x * 0.25, 0) - kneeling * 0.5 + (0.45 if rage > KNEEL and rage < TANTRUM else 0.0), clampf(off, -1.1, 1.1) + sin(clock * 0.7) * 0.1 * (1 - go), tilt * 0.5 + trunk.at.z * 0.4 - (guarding * 2 - 1) * 0.35 * float(guard > 0)))

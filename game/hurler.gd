@@ -185,9 +185,9 @@ func drop() -> void:
 	hoisting = -1
 	prey = null
 
-func burn(delta: float) -> void:
+func swept(way: Vector3) -> void:
 	drop()
-	super(delta)
+	super(way)
 
 func limp(joined := true) -> void:
 	drop()

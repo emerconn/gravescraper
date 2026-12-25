@@ -269,7 +269,7 @@ func warm_up() -> void:
 		smoke.process_mode = PROCESS_MODE_ALWAYS
 		all.add_child(smoke)
 		smoke.emitting = true
-	for look: Material in [Vents.heat(), moonlit, Guns.Lens.look("acog", true), City.Kaboom.bent("air"), City.Kaboom.bent("daze")]:
+	for look: Material in [Vents.heat(), moonlit, Guns.Lens.look("acog", true), City.Kaboom.bent("air"), City.Kaboom.bent("daze"), City.Kaboom.bent("wash")]:
 		all.add_child(mesh_box(Vector3.ONE, look, Vector3.LEFT))
 	var rope := MultiMeshInstance3D.new()
 	rope.multimesh = Chain.copies(1, Color(Guns.LEVEL_COLORS[2]))
@@ -1345,7 +1345,7 @@ func earn(points: int) -> void:
 func enemy_died(e: Enemy) -> void:
 	alive -= 1
 	var bodies := get_tree().get_nodes_in_group("bodies")
-	if bodies.size() > BODIES and bodies[0].parts:
+	if bodies.size() > BODIES and bodies[0].parts and not city.kaboom.sweeping(): # those are still flying
 		bodies[0].rot_away()
 	earn(e.points)
 	if absf(e.position.y - e.ground) < 1 and (e.boss or drop_due and randf() < DROP_CHANCE):
@@ -1409,26 +1409,8 @@ func power_up(kind: String) -> void:
 				player.fill(g)
 		"nuke":
 			city.kaboom.begin()
-			timer = maxf(timer, City.Kaboom.ARRIVES + 1.5) # nobody new until it's over
+			timer = maxf(timer, City.Kaboom.ARRIVES + 2) # nobody new until it's over
 			get_tree().create_timer(City.Kaboom.SETS_OFF, false).timeout.connect(play.bind("rumble", null, 0.7, 4)) # after a moment of quiet
-
-# The light of a KABOOM has everyone standing still and burning, until the wave gets here.
-func doomed() -> bool:
-	return city.kaboom.since < City.Kaboom.ARRIVES
-
-# And now it's here (city.gd). It goes over the roof from one side to the other, and tears apart one after another, because all
-# at once would be too much for one frame.
-func swept(way: Vector3) -> void:
-	play("nuke")
-	if player.leech: # you're the first to get rid of yours
-		player.leech.swept(-way)
-	player.fall.struck(way)
-	var all := get_tree().get_nodes_in_group("enemies")
-	all.sort_custom(func(a: Enemy, b: Enemy) -> bool: return a.position.dot(way) > b.position.dot(way))
-	all += get_tree().get_nodes_in_group("bodies")
-	for i in all.size():
-		var id: int = all[i].get_instance_id()
-		get_tree().create_timer(0.06 + i * 0.03, false).timeout.connect(func() -> void: later.append([id, "swept", [-way]]))
 
 # What's between someone standing here and the wave. A wall covers all of you ("whole"), a crate or the parapet only your legs.
 # It's the same as standing in the shadow of the blast, so you can see where you're safe.
@@ -1634,7 +1616,7 @@ func add_gib(piece: Dictionary, cells: Variant, speed: Vector3, with := []) -> R
 	return gib_body(m, from, box, speed)
 
 func gib_look() -> Material:
-	return burnt if city.kaboom.since > 1.3 and city.kaboom.since < City.Kaboom.ARRIVES + 3 else coat
+	return burnt if city.kaboom.sweeping() else coat
 
 # m is drawn as if it were still at from; box is what it takes up there.
 func gib_body(m: MeshInstance3D, from: Transform3D, box: AABB, speed: Vector3, look: Material = null) -> RigidBody3D:

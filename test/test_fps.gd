@@ -1750,31 +1750,28 @@ func crows() -> void:
 	a.free()
 	await crows_among_walls()
 
-# A nuke at the edge of the city: everyone burns in its light, and dies when the wave gets here.
+# A nuke at the edge of the city. Nobody minds the light, but the wave takes everyone along.
 func kaboom(a, p) -> void:
 	var k = a.city.kaboom
 	stand_at(a, p, Vector3(18, 0, 3))
 	p.god = false
-	a.city.strike = INF # lightning would light up the moon while it's being looked at
-	a.city.flash = 0.0
-	await process_frame
-	await process_frame
 	var moon: Array = [a.moonlight.basis, a.moonlight.light_energy, a.air.ambient_light_energy]
-	var doomed := []
+	var them := []
 	for kind in ["walker", "runner", "spitter", "host", "brute", "summoner", "necromancer"]:
-		doomed.append(dummy(a, Vector3(18 + randf_range(-2, 2), 0, 6 + doomed.size()), kind))
-	for e in doomed.slice(0, 2):
-		e.position = p.position + Vector3(1.2, 0, 0.6) # close enough to hit
-	doomed[5].begin_cast()
-	doomed.append(dummy(a, Vector3(16, 0, 5)))
-	doomed[-1].start_legless()
-	doomed.append(dummy(a, Vector3(20, 0, 5)))
-	doomed[-1].launch(Vector3.RIGHT, 4)
-	doomed.append(dummy(a, Vector3(21, 0, 5)))
-	doomed[-1].cold = 0.9
-	doomed[-1].chill(0.5, 0, 50)
-	doomed.append(dummy(a, Vector3(22, 0, 5)))
-	doomed[-1].rising = 1.3 # halfway out of its grave
+		them.append(dummy(a, Vector3(18 + randf_range(-2, 2), 0, 6 + them.size()), kind))
+	them[0].position = p.position + Vector3(1.2, 0, 0.6) # close enough to hit
+	them[1].speed = 4.0
+	them[1].position = Vector3(18, 0, 13)
+	them[5].begin_cast()
+	them.append(dummy(a, Vector3(16, 0, 5)))
+	them[-1].start_legless()
+	them.append(dummy(a, Vector3(20, 0, 5)))
+	them[-1].launch(Vector3.RIGHT, 4)
+	them.append(dummy(a, Vector3(21, 0, 5)))
+	them[-1].cold = 0.9
+	them[-1].chill(0.5, 0, 50)
+	them.append(dummy(a, Vector3(22, 0, 5)))
+	them[-1].rising = 2.5 # still in its grave
 	var l = a.Leech.new()
 	l.arena = a
 	l.position = p.position
@@ -1782,36 +1779,49 @@ func kaboom(a, p) -> void:
 	a.alive += 1
 	await frames(40)
 	l.latch()
-	doomed.append(l)
+	them.append(l)
 	a.spawn_enemy("crow")
-	doomed.append(get_nodes_in_group("crows")[-1])
-	doomed.append(dummy(a, Vector3(18, 2, 3.5), "floater")) # about to burst right over you
-	doomed[-1].air = 1.0
+	them.append(get_nodes_in_group("crows")[-1])
+	them.append(dummy(a, Vector3(12, 2, 9), "floater"))
+	them[-1].air = 1.0
 	var chief = dummy(a, Vector3(18, 0, 15), "boss")
 	var strong: int = chief.health
 	var health: int = p.health
-	var where: Array = doomed.map(func(e): return e.position)
 	a.to_spawn = 5
 	a.timer = 0.0
 	var before := get_node_count_in_group("enemies")
+	var ran: Vector3 = them[1].position
 	a.power_up("nuke")
-	var turned := []
+	k.point(Vector3.BACK)
 	var steady := true
-	var was := [k.glare, k.fire]
-	for i in int(k.ARRIVES * 60) - 4:
+	var was: float = k.fire
+	for i in int(k.ARRIVES * 60) - 6:
 		await physics_frame
-		steady = steady and absf(k.fire - was[1]) < 0.05
-		was = [k.glare, k.fire]
-	check(get_node_count_in_group("enemies") == before and doomed.all(func(e): return is_instance_valid(e) and e.health > 0), "in the light of a KABOOM nobody dies yet, and nobody new comes")
-	check(p.health == health, "but nobody can hurt you")
-	check(range(5).all(func(i): return doomed[i].position.distance_to(where[i]) < 0.3) and doomed[-1].position.distance_to(where[-1]) < 0.3, "they stay where they are, in the air too")
-	check(doomed[5].casting < 0, "and drop whatever they were doing")
-	check(doomed.slice(0, 5).all(func(e): return (-e.basis.z).dot(k.way) > 0.9 and e.skin.albedo_color.get_luminance() < 0.3), "turn to the light, and burn black")
-	await frames(70)
+		steady = steady and absf(k.fire - was) < 0.05
+		was = k.fire
+	check(get_node_count_in_group("enemies") == before and them.all(func(e): return is_instance_valid(e) and e.health > 0), "in the light of a KABOOM nobody dies yet, and nobody new comes")
+	check(p.health < health and them[1].position.distance_to(ran) > 3 and them[5].casting > 0, "they go on hunting you (%d health, %.1f m)" % [p.health, them[1].position.distance_to(ran)])
+	check(steady and them.slice(0, 7).all(func(e): return e.skin.albedo_color == Color.WHITE), "and don't burn yet")
+	p.health = 100
+	var from := {}
+	var gone := {} # who died when
+	for e in them:
+		from[e] = e.position
+	var chief_was: Vector3 = chief.position
+	for i in 60 * 3:
+		await physics_frame
+		for e in from.keys():
+			if e not in gone and (not is_instance_valid(e) or e.health <= 0):
+				gone[e] = k.since
 	var left := get_nodes_in_group("enemies")
-	check(left == [chief] and not p.leech, "the wave kills them all, also the one on your face, and nothing gets out of a host %s" % [left.map(func(e): return e.kind)])
-	check(p.health == health and not a.game.get_children().any(func(n): return n.get_script() == a.Downpour), "a floater burns up, and rains nothing on you")
-	check(chief.health == strong - strong / 3, "a boss loses a third (%d of %d)" % [strong - chief.health, strong])
+	check(left == [chief] and p.leech == null, "the wave kills them all, also the one on your face, and nothing gets out of a host %s" % [left.map(func(e): return e.kind)])
+	var late := []
+	for e in gone:
+		var due: float = k.ARRIVES + (k.gap(from[e]) - k.starts) / (k.ends - k.starts) * k.CROSSES
+		if gone[e] < due - 0.35 or gone[e] > due + 0.5:
+			late.append([from[e], due, gone[e]])
+	check(gone.size() == them.size() and late.is_empty(), "each when it gets there %s" % [late])
+	check(chief.health < strong * 3 / 4 and chief.health >= strong - strong / 3 and chief.position.z < chief_was.z - 1.5, "a boss loses a third and is thrown back (%d of %d, %.1f m)" % [strong - chief.health, strong, chief_was.z - chief.position.z])
 	check(k.fire == 1 and k.power == 0 and a.moonlight.basis != moon[0], "the horizon burns, and the city is dark")
 	await frames(60 * 11)
 	check(k.fire < 0.9 and k.power > 0, "the lights come back while it fades")
@@ -1835,6 +1845,44 @@ func kaboom(a, p) -> void:
 		await physics_frame
 	check(night.call(), "and half a minute later it's night again")
 	check(is_equal_approx(k.scars, k.SCARRED * 2), "with a few more burnt-out towers")
+	p.health = 100
+
+	# They end in different ways, and black.
+	var ends := {torch = 0, apart = 0, roof = 0, flew = 0, floor = 0}
+	for turn in 2:
+		stand_at(a, p, Vector3(18, 0, 3))
+		p.god = true
+		a.to_spawn = 0
+		var crowd := []
+		for i in 16:
+			crowd.append(dummy(a, Vector3(12 + i % 8 * 1.6, 0, 8 + i / 8 * 3), ["walker", "runner", "spitter"][i % 3]))
+		a.box(what_stands(a), Vector3(22.8, 2, 14), Vector3(5, 4, 1), null) # with a wall behind a few of them
+		await frames(5)
+		k.since = 999.0
+		k.fire = 0
+		a.power_up("nuke")
+		k.point(Vector3.BACK)
+		k.since = k.ARRIVES - 0.05
+		var start := {}
+		for e in crowd:
+			start[e] = e.position
+		await frames(100)
+		var moved := {}
+		for e in crowd:
+			moved[e] = e.position.distance_to(start[e])
+			ends.torch += int(e.torch)
+			ends.apart += int(e.shattered)
+			ends.floor += int(moved[e] < 5)
+		await frames(90)
+		for e in crowd:
+			if not is_instance_valid(e) or e.position.y < -1:
+				ends.roof += 1
+			elif moved[e] > 5:
+				ends.flew += 1
+		check(crowd.all(func(e): return not is_instance_valid(e) or e.health <= 0 and e.dying <= 0 and e.skin.albedo_color.get_luminance() < 0.2), "three seconds later they're all down, and burnt black")
+		what_stands(a).free()
+	check(ends.torch > 1 and ends.roof > 3 and ends.roof + ends.flew > 9 and ends.apart > 3 and ends.floor > 1, "they're hurled, off the roof too, knocked down behind walls, or run about on fire %s" % ends)
+	p.god = false
 	a.city.strike = 6.0
 	a.to_spawn = 0
 	clear(a)
@@ -1862,7 +1910,7 @@ func thrown_down() -> void:
 		k.fire = 0
 		await frames(20)
 		a.power_up("nuke")
-		k.way = way
+		k.point(way)
 		k.since = k.ARRIVES - 0.05
 		while p.fall.how == "":
 			await physics_frame
@@ -1911,7 +1959,7 @@ func thrown_down() -> void:
 		while p.fall.how == "down":
 			await physics_frame
 			p.hurt(500, p.position + Vector3.BACK)
-			boss.scorched = 0.0
+			boss.reeling = 0.0
 			boss.attack = 0.0
 			lowest_eyes = minf(lowest_eyes, p.head.position.y)
 			still = still and (not p.fall.helpless() or p.position.distance_to(was) < 3.0)

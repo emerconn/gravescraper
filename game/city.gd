@@ -18,14 +18,6 @@ const WEATHER := {
 	ember = {clouds = 0.6, fog = 0.0036, rain = 0.0, snow = 0.0, storm = 0.25, wind = 0.4, haze = "35180f", light = "b58a74"},
 }
 
-const NOISE := """
-float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-float noise(vec2 p) {
-	vec2 i = floor(p), f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
-}
-"""
 const TOWERS := """
 shader_type spatial;
 render_mode unshaded;
@@ -34,7 +26,7 @@ uniform vec3 moon = vec3(0.3, 0.6, 0.7);
 varying vec3 at;
 varying vec3 way;
 varying flat vec4 look; // seed, style, how much is lit, how high the top is
-""" + NOISE + Kaboom.LOOK + """
+""" + Kaboom.NOISE + Kaboom.LOOK + """
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	way = normalize(MODEL_NORMAL_MATRIX * NORMAL);
@@ -116,7 +108,7 @@ render_mode unshaded;
 uniform float block = 54.0;
 uniform float room;
 varying vec3 at;
-""" + NOISE + Kaboom.LOOK + """
+""" + Kaboom.NOISE + Kaboom.LOOK + """
 void vertex() { at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 vec3 cars(float along, float across, float seed) {
 	float side = sign(across);
@@ -156,7 +148,7 @@ uniform float flash = 0.0;
 uniform float wind = 0.3;
 uniform vec3 moon = vec3(0.3, 0.6, 0.7);
 varying vec3 dir;
-""" + NOISE + Kaboom.LOOK + """
+""" + Kaboom.NOISE + Kaboom.LOOK + """
 void vertex() { dir = VERTEX; }
 void fragment() {
 	vec3 d = normalize(dir);
@@ -222,7 +214,7 @@ shader_type spatial;
 render_mode unshaded;
 varying vec3 at;
 varying flat float when;
-""" + NOISE + Kaboom.LOOK + """
+""" + Kaboom.NOISE + Kaboom.LOOK + """
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	when = INSTANCE_CUSTOM.x;
@@ -245,6 +237,7 @@ var towers := MultiMeshInstance3D.new()
 var shaft := MultiMeshInstance3D.new() # our own
 var sky := MeshInstance3D.new()
 var air := MeshInstance3D.new() # the front of a KABOOM's wave
+var wash := MeshInstance3D.new() # the wave itself, on your roof
 var daze := MeshInstance3D.new() # and what it does to your eyes
 var drops := MultiMeshInstance3D.new()
 var list := [] # every box: [size, middle, turn, look]
@@ -297,10 +290,15 @@ func setup(from: Node3D, moon: Vector3) -> void:
 	drops.multimesh = boxes(streaks, quad)
 	drops.material_override = shaded(DROPS, {})
 	add(drops)
-	inks = [towers.material_override, lights.material_override, ground.material_override, sky.material_override, Kaboom.bent("air")]
-	for it: MeshInstance3D in [air, daze]:
+	inks = [towers.material_override, lights.material_override, ground.material_override, sky.material_override, Kaboom.bent("air"), Kaboom.bent("wash")]
+	kaboom.light.light_color = Color("ff8a30")
+	kaboom.light.omni_range = 8
+	kaboom.light.light_energy = 0
+	kaboom.light.hide()
+	add_child(kaboom.light)
+	for it: MeshInstance3D in [air, wash, daze]:
 		it.mesh = QuadMesh.new()
-		it.material_override = Kaboom.bent("air" if it == air else "daze")
+		it.material_override = Kaboom.bent({air: "air", wash: "wash", daze: "daze"}[it])
 		it.hide()
 		add(it)
 	air.mesh.subdivide_width = 40
@@ -436,8 +434,7 @@ func _process(delta: float) -> void:
 		now[key] = now[key].lerp(Color(want[key]), k) if want[key] is String else lerpf(now[key], want[key], k)
 	sky.global_position = arena.player.camera.global_position
 	flash = maxf(flash - delta * 3.2, 0)
-	if kaboom.step(delta):
-		arena.swept(kaboom.way)
+	kaboom.step(delta)
 	blown += gust() * delta
 	if now.storm > 0.15 and kaboom.fire < 0.3: # one light at a time
 		strike -= delta
@@ -445,6 +442,10 @@ func _process(delta: float) -> void:
 			strike = randf_range(5, 16) / now.storm
 			lightning()
 	apply()
+
+func _physics_process(delta: float) -> void:
+	if not get_tree().paused:
+		kaboom.roll(delta)
 
 func lightning() -> void:
 	flash = 1.0
@@ -481,11 +482,13 @@ func apply() -> void:
 	var paint: Dictionary = kaboom.look()
 	paint.haze = now.haze.lerp(Color("5a2c16"), kaboom.murk)
 	paint.thick = env.fog_density
+	paint.roof = arena.floor_y(maxi(arena.wave, 1))
 	paint.high = arena.player.position.y - STREET + 40 # over your roof, however high that is
 	for ink in inks:
 		for key: String in paint:
 			ink.set_shader_parameter(key, paint[key])
-	air.visible = kaboom.since > 1.5 and kaboom.since < kaboom.ARRIVES + 0.5
+	air.visible = kaboom.since > 1.5 and kaboom.since < kaboom.ARRIVES + kaboom.CROSSES + 0.3
+	wash.visible = kaboom.since > 1.8 and kaboom.since < kaboom.ARRIVES + kaboom.CROSSES + 0.7
 	var dazed: float = arena.player.fall.daze
 	daze.visible = dazed > 0.01
 	daze.material_override.set_shader_parameter("much", dazed)

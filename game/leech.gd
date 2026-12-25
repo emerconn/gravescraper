@@ -142,11 +142,6 @@ func _physics_process(delta: float) -> void:
 		hatch(delta)
 		return
 	unfold(delta)
-	if arena.doomed(): # it holds on, or lies there and burns
-		bite = 0.3
-		dazed = 1.3
-		if not on and randf() < delta * 14:
-			ember(position + Vector3.UP * 0.25, 0.09, 4)
 	if on:
 		suck(delta)
 		return
@@ -254,7 +249,7 @@ func waits() -> bool:
 	return is_instance_valid(arena.player.leech) or arena.player.bare < REST
 
 func can_latch() -> bool:
-	return not arena.over and not arena.doomed() and not waits() and arena.player.dodged > arena.player.DODGE.safe
+	return not arena.over and not waits() and arena.player.dodged > arena.player.DODGE.safe
 
 # A little ahead of where you're going, so it takes a real change of direction to make it miss.
 func leap() -> void:
@@ -538,7 +533,8 @@ func nail(_dir: Vector3, fuse: float, power: int) -> void:
 
 func swept(way: Vector3) -> void:
 	rising = 0 # not even inside a body
-	kick = way * 11 + Vector3.UP * 5
+	kick = way * 14 + Vector3.UP * 6
+	arena.city.kaboom.flame(position + Vector3.UP * 0.2, 0.16, 14)
 	hurt(max_health)
 
 func struck(_from: Vector3, _dir: Vector3) -> Dictionary: return {}

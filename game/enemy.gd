@@ -58,7 +58,7 @@ const CAST := {gone = 0.8, over = 1.35} # seconds a spitter needs: when it leave
 const THROWS := 0.3 # how often it throws a piece of itself instead
 const WIND_UP := 0.38 # seconds a zombie draws back before it strikes
 const STRIKE := 0.57 # and what comes after it
-const DEATHS := {knees = 0.75, back = 0.55, spin = 0.45, headless = 1.3} # how long each lasts before it drops
+const DEATHS := {knees = 0.75, back = 0.55, spin = 0.45, headless = 1.3, torch = 1.7} # how long each lasts before it drops
 const TOPPLE := 1.25 # seconds from losing a leg to crawling
 const CLOSE := 11.0 # nearer to you than this its feet stay where they're put. Further off nobody sees it, and it gets away with less
 const TRIP := 0.7 # seconds it takes to catch itself
@@ -88,7 +88,9 @@ var held_at := Vector3.ZERO
 var push := Vector3.ZERO # which way it's pinned
 var reeling := 0.0 # seconds left off balance
 var cold := 0.0 # freezes at 1
-var scorched := 0.0 # seconds until it can move again after a KABOOM. Only bosses live to see that.
+var wave := 0 # the last KABOOM it met
+var torch := false # goes on running while it burns
+var smashed := false # against a wall
 var shatter := 0
 var shattered := false # breaks into loose pieces
 var sliced := false # by a blade, so it doesn't also blow apart
@@ -780,9 +782,6 @@ func _physics_process(delta: float) -> void:
 		elif position.distance_to(arena.player.position) < 1.5:
 			hurt(1) # walk into them to break them
 		return
-	if arena.doomed() or scorched > 0:
-		burn(delta)
-		return
 	slow -= delta
 	if pinned > 0:
 		pinned -= delta
@@ -1202,7 +1201,7 @@ func die() -> void:
 		sink.tween_property(self, "position:y", position.y - DEPTH, 0.6)
 		sink.tween_callback(queue_free)
 	elif not buried and lingers():
-		death = ["knees", "knees", "back", "spin"].pick_random() if kind != "host" else "knees"
+		death = "torch" if torch else ["knees", "knees", "back", "spin"].pick_random() if kind != "host" else "knees"
 		dying = DEATHS[death]
 	else:
 		limp(not shattered)
@@ -1213,7 +1212,7 @@ func die() -> void:
 
 # Whether it stays up for a moment before it drops.
 func lingers() -> bool:
-	return not kick and not parts and not crawling and not shattered and getting_up <= 0 and (dragged or randf() < 0.75)
+	return torch or not kick and not parts and not crawling and not shattered and getting_up <= 0 and (dragged or randf() < 0.75)
 
 # An explosion reached it.
 func blasted(at: Vector3, amount: int) -> void:
@@ -1244,6 +1243,17 @@ func last_moments(delta: float) -> void:
 		drip_time = 0.1
 		arena.drip(position + Vector3(randfn(0, 0.15), 0.3, randfn(0, 0.15)), 0.4)
 	match death:
+		"torch": # runs about blindly, beating at the flames, and then its legs give way
+			spun = lerpf(spun, randf_range(-1, 1), 0.06)
+			rotation.y += (spun * 7 + sin(dying * 5) * 3) * delta
+			velocity -= basis.z * 4.2 * (1 - t * t)
+			stride += delta * 13
+			walk()
+			turn(0, 0.35 - 0.9 * smoothstep(0.7, 1, t), sin(stride * 1.3) * 0.5, 0, 0.35)
+			turn(1, 0.7, sin(stride * 1.9) * 0.6, 0, 0.35)
+			for k in 2:
+				turn(3 + k * 2, 2.2 + sin(stride * 1.6 + k * 2.4) * 1.0, 0, (k * 2 - 1) * (0.7 + sin(stride * 1.1 + k) * 0.5), 0.4)
+				turn(8 + k * 2, 0.9 + cos(stride * 1.7 + k) * 0.8, 0, 0, 0.4)
 		"knees":
 			var down := smoothstep(0.05, 0.5, t)
 			var bend := 1.65 * down
@@ -1314,105 +1324,74 @@ func away() -> Vector3:
 
 # --- A KABOOM ---
 
-# In its light everyone stops where they are, turns to it, smokes and burns black, each in their own way.
-func burn(delta: float) -> void:
-	var k = arena.city.kaboom
-	var t: float = k.since / k.ARRIVES
-	scorched = 1.3 if t < 1 else scorched - delta
-	if casting >= 0:
-		stop_casting()
-	attack = maxf(attack, 1.0)
-	charge = maxf(charge, 2.5)
-	strike = 9.0
-	pinned = 0
-	reeling = 0
-	unseen = 0
-	if t < 1:
-		skin.albedo_color = Color.WHITE.lerp(Arena.CHAR, smoothstep(0.05, 0.75, t) * (0.6 if boss else 1.0))
-		skin.emission = Color("ff4a08")
-		skin.emission_energy_multiplier = smoothstep(0, 0.2, t) * (1 - t) * 0.35
-		if not boss and t > 0.5 and t - delta / k.ARRIVES <= 0.5: # clothes and antlers too
-			for piece in pieces:
-				for extra in piece.mesh.get_children():
-					if extra is MeshInstance3D and extra not in eyes:
-						extra.material_override = Arena.burnt
-	if randf() < delta * (16 if t < 1 else 6):
-		var at: Vector3 = pieces.pick_random().mesh.global_position
-		if at.y > ground:
-			ember(at, 0.16 * size, randi_range(4, 9))
-	if rising > 0: # as far as it had come
-		return
-	rotation.y = lerp_angle(rotation.y, atan2(-k.way.x, -k.way.z), 1 - exp(-6 * delta))
-	velocity = -k.way * 11 * maxf(scorched - 0.9, 0) * float(t >= 1) + Vector3.UP * (velocity.y - 18 * delta)
-	move_and_slide()
-	stride += delta * (0.6 if t < 1 else -5.0 * scorched)
-	flinch = 0
-	if crawling:
-		crawl()
-		turn(1, 1.2, 0, tilt, 0.3)
-		return
-	walk()
-	var up := smoothstep(0.03, 0.2, t)
-	var shaking := sin(k.since * 47 + groan) * 0.05 * up
-	var down := smoothstep(0.4, 0.9, t) if t < 1 else maxf(scorched / 1.3, 0)
-	turn(0, 0.3 * up - 0.75 * down * float(carry % 4 != 2) + shaking, shaking, 0)
-	turn(1, 0.35 if carry % 4 == 2 else -0.3, 0, tilt)
-	for i in 2:
-		var side := i * 2 - 1.0
-		match carry % 4:
-			0: # an arm before its eyes
-				turn(3 + i * 2, 2.0 if i == look % 2 else 0.6, 0, side * (-0.5 if i == look % 2 else 0.5) + shaking)
-				turn(8 + i * 2, 1.5 if i == look % 2 else 1.2, 0, 0)
-			1: # both hands in its face
-				turn(3 + i * 2, 1.9, 0, side * -0.35 + shaking)
-				turn(8 + i * 2, 1.9, 0, 0)
-			2: # arms wide, head thrown back
-				turn(3 + i * 2, 0.5 + shaking * 2, 0, side * (1.25 + shaking))
-				turn(8 + i * 2, 0.35, 0, 0)
-			3: # doubled up
-				turn(3 + i * 2, 1.1, 0, side * -0.4 + shaking)
-				turn(8 + i * 2, 1.7, 0, 0)
-
-# A lick of fire and the smoke above it.
-func ember(at: Vector3, big: float, many: int) -> void:
-	var fire = arena.burst(at, [Color("ff7a18"), Color("ffb040"), Color("ff3c08")].pick_random(), many, big)
-	fire.shine = 2.4
-	var smoke = arena.burst(at + Vector3.UP * 0.2, Color("1c1816"), many / 2, big)
-	for b in [fire, smoke]:
-		b.direction = Vector3.UP
-		b.spread = 24
-		b.slowest = 0.5
-		b.fastest = 1.8
-		b.gravity = 1.4
-		b.life = 0.55 if b == fire else 1.5
-		b.smallest = 0.4
-		b.shrinks = true
-
-# The wave gets here, and takes it apart. Bosses it only throws back, and it costs them a third.
+# The wave gets here. It catches fire, turns black and is hurled along, each in its own way. Behind a wall it's only knocked
+# down. Bosses it throws back, and it costs them a third.
 func swept(way: Vector3) -> void:
+	var fire = arena.city.kaboom
 	if health <= 0: # one of the dead
 		for b in parts:
 			if not b.freeze:
 				b.sleeping = false
 				b.apply_central_impulse((way * randf_range(7, 15) + Vector3.UP * randf_range(2, 6)) * b.mass)
 		return
-	skin.albedo_color = Arena.CHAR.lerp(Color.WHITE, 0.25 if boss else 0.0)
-	ember(middle(), 0.24 * size, 14)
+	fire.kindle(self, 9.0 if not boss else 5.0)
+	fire.flame(middle(), 0.3 * size, 14)
+	skin.emission = Color("ff4a08")
+	skin.emission_energy_multiplier = 0.7
+	var chars := create_tween()
+	chars.tween_property(skin, "albedo_color", Arena.CHAR.lerp(Color.WHITE, 0.3 if boss else 0.0), 0.45)
+	if not boss:
+		chars.tween_callback(burn_clothes)
+	chars.tween_property(skin, "emission_energy_multiplier", 0.05 if not boss else 0.0, 0.8)
 	if boss:
 		hurt(max_health / 3)
-		stagger(way, 12)
+		if health > 0:
+			push = way * 15
+			reeling = 0.9
+			strike = 9.0
+			attack = maxf(attack, 1.4)
 		return
-	kick = way * randf_range(9, 15) + Vector3.UP * randf_range(3, 7) # as an explosion does: nothing gets out of a host alive
-	shattered = true # comes apart at every joint. Bursting each of them would be too much, so only the head of those near you does
-	sliced = true
+	sliced = true # enough happens to it
 	burst = true
+	var roll := randf()
+	kick = way * randf_range(8, 20) / size + Vector3.UP * randf_range(5, 10)
+	var lee: Dictionary = arena.shelter(position, -way, false)
+	if lee and lee.position.distance_to(position) < 4.5: # right behind it
+		kick = way * 3 + Vector3.UP * 2.5
+	elif roll < 0.3: # apart at every joint
+		shattered = true
+	elif roll < 0.5 and rising <= 0 and not parts and not crawling and not brood and not slams and frozen <= 0: # still on its feet
+		torch = true
+		kick = Vector3.ZERO
+	held = 0
+	toss_time = 0
+	end_flight()
 	hurt(max_health * 4)
-	for b in parts:
-		b.linear_velocity += random_direction() * 4
-		b.angular_velocity = random_direction() * 12
-	arena.spray(middle(), way, 2.5)
-	if parts and position.distance_to(arena.player.position) < 8:
-		pop(1)
+	if parts and not torch:
+		shove(kick) # it may have been in the air already
+		for b in parts:
+			b.angular_velocity = random_direction() * (14 if shattered else 7)
+			b.linear_velocity += random_direction() * (4.0 if shattered else 0.8)
+		if shattered:
+			arena.spray(middle(), way, 2.5)
+
+func burn_clothes() -> void:
+	for piece in pieces:
+		for extra in piece.mesh.get_children():
+			if extra is MeshInstance3D and extra not in eyes:
+				extra.material_override = Arena.burnt
+
+# Flung against a wall by that. It leaves a hole there.
+func meets_wall(way: Vector3) -> void:
+	smashed = true
+	var torso := parts[0]
+	var hit: Dictionary = arena.ray(torso.position - way * 0.5, torso.position + way * 1.6, Arena.WORLD)
+	if not hit:
+		return
+	arena.crater(hit.position, hit.normal, way, true)
+	arena.spray(torso.position, hit.normal, 2.4)
+	arena.city.kaboom.flame(torso.position, 0.24, 20)
+	arena.later.append([get_instance_id(), "pop", [[1, 3, 5].pick_random()]])
 
 # --- Losing pieces ---
 
@@ -2219,6 +2198,8 @@ func tumble(delta: float) -> void:
 			hurled = 0
 			shove(speed_before * 0.25 + Vector3.UP * 2)
 	var stopped := (speed_before - torso.linear_velocity).length() > 7
+	if stopped and wave and burst and health <= 0 and not smashed and absf(speed_before.normalized().y) < 0.6:
+		meets_wall(speed_before.normalized())
 	if stopped or speed_before.y < -2.5 and torso.linear_velocity.y > -0.5:
 		if ram:
 			crash(speed_before.normalized())
