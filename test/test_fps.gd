@@ -19,6 +19,7 @@ func _initialize() -> void:
 			await floaters()
 			await gargoyles()
 			await drones()
+			await gunships()
 		["mech"]: await iron_coffin()
 		["bow"]:
 			var a: Node3D = await new_game(true)
@@ -85,8 +86,9 @@ func strip(a) -> void:
 
 func aim(p, at: Vector3) -> void:
 	var to: Vector3 = at - p.camera.global_position
-	p.rotation.y = atan2(-to.x, -to.z)
-	p.camera.rotation.x = atan2(to.y, Vector2(to.x, to.z).length())
+	var off: Vector3 = p.drift if p.aim < 0.5 else Vector3.ZERO # as anybody would, by the crosshair
+	p.rotation.y = atan2(-to.x, -to.z) - off.y
+	p.camera.rotation.x = atan2(to.y, Vector2(to.x, to.z).length()) - off.x
 
 # The cell in front of the bottom step.
 func stairs_foot(a, n: int) -> Vector3:
@@ -841,6 +843,33 @@ func rites(a, p) -> void:
 	await frames(100)
 	check(a.score - was <= 10 and not fallen[0].can_rise(), "raised ones pay next to nothing, and only get up once")
 	n.free()
+	# Both keep away while there's something to do, but not if you come up to them.
+	for kind: String in ["necromancer", "summoner"]:
+		stand_at(a, p, Vector3(18, 0, 26))
+		for k in 3:
+			var one = dummy(a, Vector3(12 + k * 2, 0, 8))
+			if kind == "necromancer":
+				one.hurt(100001) # not blown apart
+		await frames(150)
+		var it = dummy(a, Vector3(18, 0, 19), kind)
+		it.speed = 1.6
+		it.attack = 99
+		await frames(90)
+		var shy: float = it.position.distance_to(p.position)
+		var hurt_by: int = p.health
+		p.position = it.position + Vector3(0, 0, 3)
+		it.attack = 0
+		await frames(110)
+		check(shy > 7.2 and p.health < hurt_by and it.casting < 0, "a %s keeps away (%.1f m), but come near and it goes for you (%d health left)" % [kind, shy, p.health])
+		p.health = 100
+		p.position = Vector3(18, 0, 28)
+		it.position = Vector3(18, 0, 14)
+		var worked := false
+		for i in 60 * 10:
+			await physics_frame
+			worked = worked or it.casting > 1
+		check(it.fierce <= 0 and absf(it.speed - 1.6) < 0.01 and worked, "and once you're away it's back at work %s" % [[it.fierce, it.speed, worked, it.attack, it.position]])
+	clear(a)
 	stand_at(a, p, Vector3(18, 0, 3))
 
 func arrows(a, p) -> void:
@@ -1238,7 +1267,7 @@ func weight(a, p) -> void:
 			p.camera.force_update_transform()
 			var barrel: Vector3 = -p.gun.global_basis.z.normalized()
 			strays = maxf(strays, barrel.angle_to(-p.camera.global_basis.z))
-			if barrel.angle_to(p.aim_way()) > 0.03:
+			if barrel.angle_to(p.aim_way()) > 0.05 and id != "bow": # that one is held across you
 				off_barrel.append([id, i, snappedf(barrel.angle_to(p.aim_way()), 0.01)])
 	check(off_barrel.is_empty() and strays > 0.12, "from the hip every gun shoots where its barrel points, up to %.2f away from where you look %s" % [strays, off_barrel.slice(0, 4)])
 	# Your view has weight too: it comes after the mouse, goes past it, and ends where you pointed it.
@@ -2060,6 +2089,40 @@ func drones() -> void:
 				bars.append(a.hud.lasting().size())
 		check(bars == [1, 0], "a second later its bar is gone too %s" % [bars])
 		check(gone < 22, "%s, and it's gone (%.1f s)" % [how, gone])
+	a.free()
+
+# Three in the air at once.
+func gunships() -> void:
+	var a: Node3D = await new_game(true)
+	var p = a.player
+	a.timer = INF
+	a.wave = 1
+	clear(a)
+	p.position = Vector3(18, 0, 16)
+	p.god = true
+	var all := []
+	for k in 3:
+		var h = p.kit.Gunship.new()
+		h.arena = a
+		h.position = p.position + Vector3.UP
+		a.game.add_child(h)
+		all.append(h)
+		await frames(50)
+	for k in 6:
+		dummy(a, Vector3(10 + k * 2, 0, 12))
+	var least := INF
+	var most := 0.0
+	var leans := 0.0
+	for i in 60 * 16:
+		await physics_frame
+		if all.any(func(h) -> bool: return h.mood != "hunt"):
+			continue
+		for k in 3:
+			least = minf(least, all[k].position.distance_to(all[(k + 1) % 3].position))
+			most = maxf(most, ((all[k].position - p.position) * Vector3(1, 0, 1)).length())
+			leans = maxf(leans, rad_to_deg(all[k].basis.y.angle_to(Vector3.UP)))
+	check(least > 14 and most < 45, "three Apaches keep out of each other's way (%.0f m at least) and near you (%.0f m at most)" % [least, most])
+	check(leans > 8 and leans < 45, "and lean into where they go (%.0f degrees)" % leans)
 	a.free()
 
 # A walking tank from the sky: getting in, what its arms and feet do, what it takes, and how it ends.

@@ -2,7 +2,9 @@ extends Node3D
 # The Apache. You throw a flare, and for a moment there's only its sound. Then it comes up from below the edge of the roof, right
 # in front of you, and goes round the tower with its nose to it: a minigun under the chin that draws lines through the crowd, and
 # rockets for wherever most of them are. After that it turns away and is gone between the towers.
-# It's heavy: it has to lean to go anywhere, and takes a while to stop. It goes round the rim of the roof, well out from it, but
+# It's heavy: it has to lean before it goes anywhere, and the other way to stop, and it swings out wide after its rockets. Several
+# spread out around the tower, each at its own height, and never come near each other (the user saw two fly through each other).
+# It goes round the rim of the roof, well out from it, but
 # never so far from you that you couldn't see it.
 
 const Arena := preload("res://game/arena.gd")
@@ -18,6 +20,9 @@ const SEEN := 32.0 # and no further, unless the next floor is in the way
 const OUT := 10.0 # from the edge of the roof. Its rotor needs six
 const FURTHEST := 46.0 # from the middle, or it hits the neighbours
 const SPEED := 7.5
+const APART := 1.7 # radians around the tower that two of them want between them
+const CLEAR := 20.0 # and metres, whatever else they want
+const LEVEL := 4.0 # how much higher the next one flies
 const SHOT := 34
 const RATE := 0.055
 const BURST := 1.35
@@ -62,6 +67,10 @@ var goal: Node3D
 var chop := 0.0
 var wash := 0.0
 var spin_out := 0.0
+var lean := Vector3.ZERO # which way its rotor pulls it, which takes a moment to change
+var yaw := 0.0
+var level := 0 # how many were there before it
+var veer := 0.0 # seconds left of swinging out after a salvo
 
 func _ready() -> void:
 	add_to_group("drones")
@@ -88,6 +97,14 @@ func _ready() -> void:
 	spot.hide()
 	var ahead: Vector3 = -arena.player.basis.z
 	around = atan2(ahead.x, ahead.z)
+	var mine := get_tree().get_nodes_in_group("drones").filter(func(d: Node) -> bool: return d != self and "level" in d and d.mood != "fall")
+	var angles: Array = mine.map(func(d: Node) -> float: return d.around) + others().map(func(at: Vector3) -> float: return atan2(at.x - middle().x, at.z - middle().z))
+	for tries in 6: # not where another one is, or is about to come up
+		if angles.any(func(a: float) -> bool: return absf(angle_difference(around, a)) < 1.0):
+			around += 1.05
+	var heights := mine.map(func(d: Node) -> int: return d.level)
+	while level in heights:
+		level += 1
 	velocity = Vector3.ZERO
 
 func turn_to(what: String) -> void:
@@ -113,6 +130,19 @@ func _physics_process(delta: float) -> void:
 	call(mood, delta)
 	position += velocity * delta
 	chopping(delta, 1.0)
+
+# Where all the other ones are, also those of friends.
+func others() -> Array[Vector3]:
+	var all: Array[Vector3] = []
+	for d in get_tree().get_nodes_in_group("drones"):
+		if d != self and "level" in d and d.mood not in ["called", "fall"]:
+			all.append(d.position)
+	if arena.coop:
+		for m in arena.coop.mates.values():
+			for d: Array in m.drones.values():
+				if d[1] == "apache":
+					all.append(d[0].global_position)
+	return all
 
 func middle() -> Vector3:
 	return arena.city.middle * Vector3(1, 0, 1)
@@ -146,16 +176,23 @@ func place(more := 0.0) -> Vector3:
 	var to := middle() + out * minf(maxf(far + OUT, clear) + more, FURTHEST)
 	if not arena.next:
 		to = me + (to - me).limit_length(SEEN + more)
-	return to + Vector3.UP * (ground() + HIGH)
+	return to + Vector3.UP * (ground() + HIGH + level * LEVEL + sin(since * 0.31) * 1.4)
 
 # Leans the way it's pushed, and turns its nose there. nose: down by this much.
 func fly(want: Vector3, facing: Vector3, strong: float, delta: float, nose := 0.12) -> void:
-	var push := ((want - position) * 0.9 - velocity * 1.5).limit_length(strong)
-	push += Vector3(sin(since * 1.1), sin(since * 1.7) * 0.7, sin(since * 0.9 + 2)) * 0.5
-	velocity += push * delta
+	var push := ((want - position) * 0.8 - velocity * 1.35).limit_length(strong)
+	push += Vector3(sin(since * 1.1), sin(since * 1.7) * 0.7, sin(since * 0.9 + 2)) * 0.7 # the wind between the towers
+	if strong > 0:
+		for at in others():
+			var gap := position - at
+			if gap.length() < CLEAR:
+				push += (gap * Vector3(1, 0.5, 1)).normalized() * (CLEAR - gap.length()) * 0.45
+	lean = lean.lerp(push.limit_length(7.5), 1 - exp(-delta * 2.8))
+	velocity += lean * delta
 	var to := facing - position
-	heading = lerp_angle(heading, atan2(-to.x, -to.z), 1 - exp(-delta * 1.8))
-	var up := (Vector3.UP * 9.8 + push * 1.1 - velocity * Vector3(1, 0, 1) * 0.12).normalized()
+	yaw += (angle_difference(heading, atan2(-to.x, -to.z)) * 4.5 - yaw * 3.0) * delta # its tail swings past, and back
+	heading += yaw * delta
+	var up := (Vector3.UP * 9.8 + lean * Vector3(1, 0.3, 1) - velocity * Vector3(1, 0, 1) * 0.12).normalized()
 	var ahead := Vector3.FORWARD.rotated(Vector3.UP, heading)
 	var x := ahead.cross(up).normalized()
 	basis = basis.slerp(Basis(x, up, x.cross(up)) * Basis(Vector3.RIGHT, -nose), 1 - exp(-delta * 4)).orthonormalized()
@@ -191,8 +228,15 @@ func hunt(delta: float) -> void:
 	var you: Vector3 = (arena.player.position - middle()) * Vector3(1, 0, 1)
 	if you.length() > 4 and (place() - arena.player.position).length() > SEEN - 1: # back to your side of the roof, or it would have to cross it
 		side = signf(angle_difference(around, atan2(you.x, you.z)))
-	around += side * delta * SPEED / 38 * (0.25 if salvo > 0 else 1.0)
-	fly(place(), foe.position if good else middle(), 7.0, delta)
+	var before := around
+	around += side * delta * SPEED / 38 * (0.25 if salvo > 0 else 2.6 if veer > 0 else 1.0 + 0.4 * sin(since * 0.4))
+	for at in others(): # the further from each other the better, or both would shoot from the same side
+		var ahead := angle_difference(atan2(at.x - middle().x, at.z - middle().z), around)
+		if absf(ahead) < APART:
+			around += (signf(ahead) if ahead else 1.0) * (APART - absf(ahead)) * delta * 0.22
+	around = before + clampf(around - before, -delta * SPEED / 16, delta * SPEED / 16) # no faster than it can follow
+	veer -= delta
+	fly(place(6.0 * smoothstep(0, 1.2, veer)) + Vector3.UP * 3 * smoothstep(0, 1.2, veer), foe.position if good else middle(), 7.0, delta)
 	light_up(foe.position if good else middle() + Vector3(sin(since * 0.7) * 9, ground(), cos(since * 0.5) * 9))
 	shoot(delta, good)
 	rockets(delta)
@@ -276,6 +320,8 @@ func rockets(delta: float) -> void:
 	if salvo > 0 and next_one <= 0:
 		salvo -= 1
 		next_one = 0.17
+		if salvo == 0:
+			veer = 2.8
 		var r := Rocket.new()
 		r.arena = arena
 		r.mesh = made.rocket
