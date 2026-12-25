@@ -93,7 +93,7 @@ func fly(delta: float, me: Vector3) -> void:
 	var want: Vector3 = me + away * NEAR + Vector3.UP * (HIGH + 0.25 * sin(since * 1.3))
 	if arena.map.get(arena.cell_of(position), " ") == "#" or arena.ray(me + Vector3.UP * 1.7, want, Arena.WORLD):
 		want.y = me.y + OVER
-		if arena.shell and arena.shell.is_covered(want): # not through the ceiling
+		if arena.shell and (arena.shell.is_covered(want) or arena.shell.is_covered(position)): # not through the ceiling
 			want = me + Vector3.UP * 2.7
 	if arena.next and me.y > arena.floor_y(arena.wave) + 0.5: # up the stairs with you, through the hole
 		want = me + Vector3.UP * 2.3

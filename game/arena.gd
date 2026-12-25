@@ -693,7 +693,7 @@ func smash(at: Vector2i, way: Vector3) -> void:
 	if map.get(at) != "c":
 		return
 	if coop and not quiet:
-		coop.net.tell("smash", [at, way])
+		coop.net.tell("smash", [wave, at, way])
 	by_itself(break_crate.bind(at, way))
 
 func break_crate(at: Vector2i, way: Vector3) -> void:
@@ -754,7 +754,7 @@ func wipe(thing: AABB) -> void:
 			splats.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 
 # What was on a crate that's gone: the stains go with it, and whatever lay on it, leant on it or stuck in it comes down.
-func let_fall(crate: AABB, way: Vector3, bodies := true) -> void:
+func let_fall(crate: AABB, way: Vector3, bodies := true, down_to := crate.position.y) -> void:
 	wipe(crate)
 	var about := PhysicsShapeQueryParameters3D.new()
 	about.shape = BoxShape3D.new()
@@ -780,8 +780,8 @@ func let_fall(crate: AABB, way: Vector3, bodies := true) -> void:
 		if arrow.chained():
 			arrow.chain.snap(0 if arrow == arrow.chain.ends[0] else Chain.POINTS)
 		var fall: Tween = arrow.create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		var time := sqrt(maxf(tip.y - crate.position.y, 0) / 4.9)
-		fall.tween_property(arrow, "global_position:y", crate.position.y + 0.03, time)
+		var time := sqrt(maxf(tip.y - down_to, 0) / 4.9)
+		fall.tween_property(arrow, "global_position:y", down_to + 0.03, time)
 		fall.tween_property(arrow, "rotation:x", 0.0, time)
 
 # Everything that makes a floor look like its theme, a few cells each frame so the game never stops for it.

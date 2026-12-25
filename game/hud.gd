@@ -552,7 +552,7 @@ func paint_watchers() -> void:
 	watchers = watchers.filter(func(w: Dictionary) -> bool: return w.falls < 0.75)
 	if watchers.is_empty():
 		return
-	var near := clampf(maxf(maxf(arena.danger.level * 1.3, 1.5 - killed_for * 0.35), 0.85 if left <= 3 else 0.0), 0.34, 1)
+	var near := clampf(maxf(maxf(arena.danger.level * 1.3, 1.5 - killed_for * 0.35), 0.85 if left <= 3 and goal_text == "" else 0.0), 0.34, 1)
 	shows.watch = move_toward(shows.get("watch", 0.0), near, ago * 2)
 	var close: float = shows.watch
 	var boss: bool = is_instance_valid(arena.boss) and arena.boss.health > 0

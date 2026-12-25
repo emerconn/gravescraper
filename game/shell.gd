@@ -271,7 +271,7 @@ func bring_down(cell: Vector2i, way: Vector3) -> void:
 		dust.gravity = 0.5
 		dust.life = 1.7
 		dust.shrinks = true
-	arena.let_fall(AABB(to_global(middle) - Vector3(1, THICK / 2 + 0.02, 1), Vector3(2, THICK + 0.04, 2)), Vector3.DOWN)
+	arena.let_fall(AABB(to_global(middle) - Vector3(1, THICK / 2 + 0.02, 1), Vector3(2, THICK + 0.04, 2)), Vector3.DOWN, true, global_position.y)
 	arena.play("splinter", at, 0.7)
 	arena.play("thud", at + Vector3.DOWN * 3, 0.7)
 	for e in arena.near(at + Vector3.DOWN * 4, 1.3): # on somebody's head
@@ -301,7 +301,7 @@ func sweep(until: Callable, way: Vector3) -> void:
 			for i in covered.size():
 				flying.multimesh.set_instance_color(i, Color(look.stone).darkened(randf() * 0.5))
 			flying.material_override = Arena.ink(Arena.matte(Color.WHITE))[0] # one that's been drawn before
-			arena.wipe(AABB(Vector3(-200, top() - 0.05, -200), Vector3(400, THICK + 0.1, 400)))
+			arena.let_fall(AABB(Vector3(-200, top() - 0.05, -200), Vector3(400, THICK + 0.1, 400)), way, false, global_position.y)
 			flying.top_level = true
 			add_child(flying)
 		take_off(cell).map(func(b: Array) -> void:

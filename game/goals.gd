@@ -32,7 +32,6 @@ var rigs: Array[Node3D] = [] # what stands there
 var lights: Array[OmniLight3D] = []
 var marks := {} # tag: the light on it
 var gone := 0 # of the marked
-var sent := 0 # and how many have come
 var done := false
 var ends := 0.0 # seconds since
 var clock := 0.0
@@ -89,8 +88,11 @@ func setup(from: Node3D, floor_number: int, plan: Dictionary, taken: Dictionary)
 # Free cells beside a wall, as far apart as it gets.
 func places(plan: Dictionary, taken: Dictionary, rng: RandomNumberGenerator, many: int) -> Array[Vector2i]:
 	var free := plan.keys().filter(func(at: Vector2i) -> bool:
-		return plan[at] == "." and at not in taken and not Floors.kept_clear(at, number) \
-			and Floors.WAYS.any(func(w: Vector2i) -> bool: return plan.get(at + w, " ") == "#") and Floors.WAYS.filter(func(w: Vector2i) -> bool: return plan.get(at + w, " ") == ".").size() >= 3) # never in a passage
+		return plan[at] == "." and at not in taken and not Floors.kept_clear(at, number) and Floors.WAYS.any(func(way: Vector2i) -> bool:
+			var side := Vector2i(way.y, way.x)
+			return plan.get(at + way, " ") == "#" and [at + side, at - side, at - way, at - way + side, at - way - side].all(func(c: Vector2i) -> bool: return plan.get(c, " ") == "."))) # there's always a way around it
+	if free.size() < many:
+		free = plan.keys().filter(func(at: Vector2i) -> bool: return plan[at] == "." and at not in taken and not Floors.kept_clear(at, number))
 	var found: Array[Vector2i] = []
 	for i in many:
 		var best: Vector2i = free[rng.randi() % free.size()]
@@ -329,10 +331,9 @@ func drill_head() -> Vector3:
 	return Vector3((hole.position.x + hole.size.x / 2.0) * Arena.CELL, global_position.y - 2.5, (hole.position.y + hole.size.y / 2.0) * Arena.CELL)
 
 func play_marked(_delta: float) -> void:
-	sent = maxi(sent, gone + marks.size()) # whoever leads next knows how many have come
-	if leads() and sent < MARKS and clock > 4 + sent * 9:
-		sent += 1
-		var what: String = ["runner", "spitter", "walker", "host"][randi() % 4] if number < 7 or sent != MARKS else "brute"
+	var came := gone + marks.size() # worked out each time, so whoever leads next knows it too
+	if leads() and came < MARKS and clock > 4 + came * 9:
+		var what: String = ["runner", "spitter", "walker", "host"][randi() % 4] if number < 7 or came != MARKS - 1 else "brute"
 		var before := arena.get_tree().get_nodes_in_group("enemies")
 		arena.spawn_enemy(what)
 		for e in arena.get_tree().get_nodes_in_group("enemies"):
@@ -394,6 +395,8 @@ func finish(quietly := false) -> void:
 		gone = MARKS if kind == "marked" else gone
 		arena.coop.net.tell("goal", [number, shares, gone])
 	show_line()
+	if not quietly and not leads(): # the news came before you saw the last one fall, and you'd miss what it pays
+		arena.earn(250 * mini(marks.size(), MARKS))
 	for it: Node3D in marks.values():
 		if is_instance_valid(it):
 			it.queue_free()
@@ -401,6 +404,7 @@ func finish(quietly := false) -> void:
 	if arena.rig:
 		arena.rig.speed = 1.0
 	if quietly:
+		ends = 9.0 # and nothing spouts out of the ground
 		if kind == "power" and arena.shell:
 			arena.shell.cut_power(false)
 		return

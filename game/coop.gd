@@ -798,6 +798,7 @@ func hear(from: int, what: String, v: Array) -> void:
 			if fits(v, [TYPE_INT]) and arena.goal and arena.goal.kind == "marked" and arena.goal.marks.size() < 3:
 				arena.goal.wear(v[0])
 				if roll.has(v[0]): # if it hunts you, it's your machine that has to know
+					roll[v[0]].max_health = int(roll[v[0]].max_health * arena.goal.TOUGH)
 					roll[v[0]].speed *= 1.25
 					roll[v[0]].excite(0.5)
 		"pit": # one of theirs opened
@@ -813,9 +814,9 @@ func hear(from: int, what: String, v: Array) -> void:
 				arena.shell.hear(v[1], v[2], v[3].limit_length(1))
 				arena.quiet = false
 		"smash":
-			if fits(v, [TYPE_VECTOR2I, TYPE_VECTOR3]):
+			if fits(v, [TYPE_INT, TYPE_VECTOR2I, TYPE_VECTOR3]) and v[0] == arena.wave: # not one on a floor that you've left
 				arena.quiet = true
-				arena.smash(v[0], v[1])
+				arena.smash(v[1], v[2])
 				arena.quiet = false
 		"knock": # they ran into somebody, maybe you
 			if fits(v, [TYPE_INT, TYPE_VECTOR3]) and v[0] == net.me and mates.has(from) and mates[from].global_position.distance_to(arena.player.position) < 4:
