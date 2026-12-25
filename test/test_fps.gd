@@ -5608,7 +5608,16 @@ func indoors() -> void:
 	check((p.position - at).dot(d.along) > 1.0 and not d.shut, "you just walk through it")
 	p.position = at + d.along * 3
 	await frames(60 * 5)
-	check(d.shut and absf(d.angle) < 0.01, "and it falls shut behind you")
+	check(not d.shut and absf(d.angle) > 1.6 and d.shape.disabled, "and it stays open behind you (%.2f)" % d.angle)
+	var runs = dummy(a, at - d.along * 2.0)
+	runs.speed = 2.0
+	await frames(100)
+	check(not d.broken and (runs.position - at).dot(d.along) > -0.5, "they just come through an open one")
+	clear(a)
+	a.alive = 100
+	cell = s.doors.keys()[1]
+	d = s.doors[cell]
+	at = a.cell_center(cell.x, cell.y) + Vector3.UP * (ground + 0.05)
 	var z = dummy(a, at - d.along * 2.0)
 	z.speed = 2.0
 	p.position = at + d.along * 2.2
@@ -5621,6 +5630,20 @@ func indoors() -> void:
 	check(d.broken and hits > 5, "a zombie hammers on it until it breaks (%d steps)" % hits)
 	await frames(60)
 	check((z.position - at).dot(d.along) > -0.8, "and comes in")
+	# Nothing of a broken door stays standing in its frame, where it would look like a shut one
+	clear(a)
+	a.alive = 100
+	var stands := []
+	for turn in 2:
+		for c: Vector2i in s.doors.keys().slice(2 + turn * 4, 6 + turn * 4):
+			s.break_door(c, s.doors[c].along * (1 - turn * 2))
+		await frames(60 * 3)
+		for g in get_nodes_in_group("gibs"):
+			for c: Vector2i in s.doors:
+				var off: Vector3 = g.position - s.doors[c].node.global_position
+				if absf(off.x) < 1 and absf(off.z) < 1 and (off.y > 1.0 or absf(g.basis.y.y) > 0.8 and off.dot(s.doors[c].along) < 0.3 and off.y > 0.7):
+					stands.append([c, off, g.basis.y.y])
+	check(stands.is_empty(), "nothing of a broken door stays up in its frame %s" % [stands.slice(0, 4)])
 	# The ceiling
 	clear(a)
 	a.alive = 100

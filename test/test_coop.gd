@@ -218,8 +218,10 @@ func walls() -> void:
 		s.drop(panel, Vector3.DOWN)
 		s.break_pane(3, s.panes[3].out)
 		s.break_door(door, s.doors[door].along)
+		s.open_door(s.doors.keys()[0], -s.doors.values()[0].along, 4.0)
 	check(await until(func() -> bool: return panel not in s.covered and s.panes[3].broken and s.doors[door].broken, 5), "a panel, a window and a door are broken for both")
-	check(s.broken()[0] == [3] and s.broken()[1] == [panel] and s.broken()[2] == [door], "and nothing else %s" % [s.broken()])
+	check(await until(func() -> bool: return s.doors.values()[0].angle < -1.5, 5), "and a door that one opened is open for both, the same way")
+	check(s.broken() == [[3], [panel], [door], [], [s.doors.keys()[0]]], "and nothing else %s" % [s.broken()])
 	if who == 0:
 		var hole = a.player.kit.Pit.new()
 		hole.arena = a

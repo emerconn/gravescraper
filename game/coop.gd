@@ -1446,7 +1446,7 @@ func hear_state(from: int, s: Dictionary, forced: bool) -> void:
 	if s.get("wrecks") is Array and not Wreck.list(arena):
 		Wreck.again(arena, s.wrecks)
 	var walls: Variant = s.get("shell")
-	if arena.shell and walls is Array and walls.size() == 3 and walls.all(func(w: Variant) -> bool: return w is Array):
+	if arena.shell and walls is Array and walls.size() == 5 and walls.all(func(w: Variant) -> bool: return w is Array):
 		arena.quiet = true
 		arena.shell.catch_up(walls)
 		arena.quiet = false

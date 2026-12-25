@@ -10,7 +10,6 @@ const SILL := Arena.PARAPET_H
 const HEAD := 3.45 # the top of the windows
 const BAY := 4.0 # about how wide each is
 const DOOR := Vector3(1.9, 2.95, 0.12) # high enough for the iron coffin
-const SHUTS := 2.6 # seconds after the last one went through
 const HOLDS := 1.3 # how much a door stands: a walker's strength for so many seconds
 const WARNS := 1.25 # seconds of dust before somebody comes through the ceiling
 const FLIES := 3.2 # seconds the roof is in the air when a KABOOM tears it off
@@ -30,6 +29,7 @@ void fragment() {
 
 static var glass: ShaderMaterial
 static var leaves := {} # theme: the mesh of half a door
+static var broken_leaves := {} # and what that breaks into
 
 var arena: Node3D
 var look: Dictionary
@@ -41,7 +41,7 @@ var worn := {} # cell: how much it has been shot
 var roof := StaticBody3D.new()
 var panes: Array[Dictionary] = [] # {at: the middle, out: which way is outside, wide, broken, i: which copy, bars: its boxes}
 var sheets := MultiMeshInstance3D.new()
-var doors := {} # cell: {node, body, leaves, along: which way it leads, angle, speed, idle, strain, shut, broken}
+var doors := {} # cell: {node, body, leaves, along: which way it leads, angle, speed, strain, shut, goal, broken}
 var lamps := [] # {light, on, off, cell, mood, t}
 var loose := Vector2i.MAX # the panel that somebody is about to come through
 var loosens := 0.0 # and seconds until it's ready
@@ -368,45 +368,62 @@ func hang(at: Vector2i) -> void:
 		leaf.scale.x = -side
 		node.add_child(leaf)
 		both.append(leaf)
-	doors[at] = {node = node, shape = shape, leaves = both, along = along, angle = 0.0, speed = 0.0, idle = 0.0, strain = 0.0, shut = true, broken = false, knock = 0.0, goal = 0.0}
+	doors[at] = {node = node, shape = shape, leaves = both, along = along, angle = 0.0, speed = 0.0, strain = 0.0, shut = true, broken = false, knock = 0.0, goal = 0.0}
 
 # Half a door, seen from its hinge, in the colours of the place.
 static func leaf_of(of: Dictionary) -> ArrayMesh:
 	if of.name not in leaves:
-		var w := DOOR.x / 2
-		var paints: Array = {"crypt": ["4a3018", "2a1a0c", "1c1a18"], "office": ["8a8f98", "6a4a30", "c8ccd0"], "tile": ["7fa39a", "c8d4ce", "4a5452"], "tank": ["5a3a26", "3a2a20", "c08a2a"], "arch": ["4e2c14", "341c0c", "a88642"],
-			"neon": ["2a1a3a", "120c1a", "ff4ad0"], "hedge": ["dfe4da", "a8b0a4", "4a5a4a"], "container": ["a8641c", "4a4a48", "2a2a28"]}[of.wall]
-		var parts := [[Vector3(w, DOOR.y, 0.09), Vector3(w / 2, DOOR.y / 2, 0), paints[0]]]
-		for z: float in [-0.055, 0.055]:
-			match of.wall:
-				"crypt", "arch": # planks, and iron across them
-					for k in 4:
-						parts.append([Vector3(w / 4 - 0.02, DOOR.y - 0.06, 0.03), Vector3((k + 0.5) * w / 4, DOOR.y / 2, z), paints[k % 2]])
-					for y: float in [0.5, 1.4, 2.3]:
-						parts.append([Vector3(w - 0.04, 0.1, 0.05), Vector3(w / 2, y, z), paints[2]])
-				"tile", "office": # a push plate, a kick plate and a small window
-					parts.append([Vector3(w - 0.06, 0.4, 0.02), Vector3(w / 2, 0.24, z), paints[2]])
-					parts.append([Vector3(0.3, 0.75, 0.02), Vector3(w / 2, 1.8, z), "0c1216"])
-					parts.append([Vector3(0.12, 0.34, 0.03), Vector3(w - 0.14, 1.15, z), paints[1]])
-				"hedge":
-					for y: float in [0.75, 1.95]:
-						parts.append([Vector3(w - 0.24, 0.95, 0.02), Vector3(w / 2, y, z), "5a7a70"])
-				_: # sheet metal with ribs
-					for k in 4:
-						parts.append([Vector3(w - 0.1, 0.06, 0.04), Vector3(w / 2, 0.45 + k * 0.6, z), paints[1]])
-					parts.append([Vector3(0.07, 0.5, 0.07), Vector3(w - 0.13, 1.2, z), paints[2]])
-		var tool := SurfaceTool.new()
-		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-		for p: Array in parts:
-			var box: Array = Arena.box_mesh(p[0]).surface_get_arrays(0)
-			var from: PackedVector3Array = box[Mesh.ARRAY_VERTEX]
-			var out: PackedVector3Array = box[Mesh.ARRAY_NORMAL]
-			tool.set_color(Color(p[2]))
-			for i: int in box[Mesh.ARRAY_INDEX]:
-				tool.set_normal(out[i])
-				tool.add_vertex(from[i] + p[1])
-		leaves[of.name] = tool.commit()
+		var parts := leaf_parts(of)
+		leaves[of.name] = leaf_mesh(parts)
+		var bits := [] # in four, and no two cuts at the same height. Whole, it was as big as the doorway, jammed in it and looked like a shut door
+		for cut: Rect2 in [Rect2(0, 0, 0.55, 0.42), Rect2(0.55, 0, 0.45, 0.3), Rect2(0, 0.42, 0.55, 0.58), Rect2(0.55, 0.3, 0.45, 0.7)]:
+			var all := []
+			for p: Array in parts:
+				var box := AABB(p[1] - p[0] / 2, p[0]).intersection(AABB(Vector3(cut.position.x * DOOR.x / 2, cut.position.y * DOOR.y, -1), Vector3(cut.size.x * DOOR.x / 2, cut.size.y * DOOR.y, 2)))
+				if box.size.x > 0.001 and box.size.y > 0.001:
+					all.append([box.size, box.get_center(), p[2]])
+			bits.append(leaf_mesh(all))
+		broken_leaves[of.name] = bits
 	return leaves[of.name]
+
+# Its boxes: [size, middle, colour]
+static func leaf_parts(of: Dictionary) -> Array:
+	var w := DOOR.x / 2
+	var paints: Array = {"crypt": ["4a3018", "2a1a0c", "1c1a18"], "office": ["8a8f98", "6a4a30", "c8ccd0"], "tile": ["7fa39a", "c8d4ce", "4a5452"], "tank": ["5a3a26", "3a2a20", "c08a2a"], "arch": ["4e2c14", "341c0c", "a88642"],
+		"neon": ["2a1a3a", "120c1a", "ff4ad0"], "hedge": ["dfe4da", "a8b0a4", "4a5a4a"], "container": ["a8641c", "4a4a48", "2a2a28"]}[of.wall]
+	var parts := [[Vector3(w, DOOR.y, 0.09), Vector3(w / 2, DOOR.y / 2, 0), paints[0]]]
+	for z: float in [-0.055, 0.055]:
+		match of.wall:
+			"crypt", "arch": # planks, and iron across them
+				for k in 4:
+					parts.append([Vector3(w / 4 - 0.02, DOOR.y - 0.06, 0.03), Vector3((k + 0.5) * w / 4, DOOR.y / 2, z), paints[k % 2]])
+				for y: float in [0.5, 1.4, 2.3]:
+					parts.append([Vector3(w - 0.04, 0.1, 0.05), Vector3(w / 2, y, z), paints[2]])
+			"tile", "office": # a push plate, a kick plate and a small window
+				parts.append([Vector3(w - 0.06, 0.4, 0.02), Vector3(w / 2, 0.24, z), paints[2]])
+				parts.append([Vector3(0.3, 0.75, 0.02), Vector3(w / 2, 1.8, z), "0c1216"])
+				parts.append([Vector3(0.12, 0.34, 0.03), Vector3(w - 0.14, 1.15, z), paints[1]])
+			"hedge":
+				for y: float in [0.75, 1.95]:
+					parts.append([Vector3(w - 0.24, 0.95, 0.02), Vector3(w / 2, y, z), "5a7a70"])
+			_: # sheet metal with ribs
+				for k in 4:
+					parts.append([Vector3(w - 0.1, 0.06, 0.04), Vector3(w / 2, 0.45 + k * 0.6, z), paints[1]])
+				parts.append([Vector3(0.07, 0.5, 0.07), Vector3(w - 0.13, 1.2, z), paints[2]])
+	return parts
+
+static func leaf_mesh(parts: Array) -> ArrayMesh:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for p: Array in parts:
+		var box: Array = Arena.box_mesh(p[0]).surface_get_arrays(0)
+		var from: PackedVector3Array = box[Mesh.ARRAY_VERTEX]
+		var out: PackedVector3Array = box[Mesh.ARRAY_NORMAL]
+		tool.set_color(Color(p[2]))
+		for i: int in box[Mesh.ARRAY_INDEX]:
+			tool.set_normal(out[i])
+			tool.add_vertex(from[i] + p[1])
+	return tool.commit()
 
 func batter(at: Vector2i, much: float, way: Vector3) -> void:
 	var d: Dictionary = doors[at]
@@ -438,14 +455,17 @@ func burst_door(d: Dictionary, way: Vector3) -> void:
 	var push: Vector3 = d.along * (signf(way.dot(d.along)) if absf(way.dot(d.along)) > 0.01 else 1.0)
 	var middle: Vector3 = d.node.global_position + Vector3.UP * 1.3
 	for leaf: MeshInstance3D in d.leaves:
-		var m := MeshInstance3D.new()
-		m.mesh = leaf.mesh
 		var from := leaf.global_transform
 		from.basis = from.basis.orthonormalized()
 		if from.basis.determinant() < 0: # the right half is the left one in a mirror
 			from.basis.x *= -1
 			from.origin -= from.basis.x * DOOR.x / 2
-		arena.gib_body(m, from, leaf.mesh.get_aabb(), push * randf_range(5, 9) + Vector3(randfn(0, 1), randf_range(1, 3), randfn(0, 1)), Arena.coat)
+		for bit: Mesh in broken_leaves[look.name]:
+			var m := MeshInstance3D.new()
+			m.mesh = bit
+			var size := bit.get_aabb().grow(-0.04) # or it catches on the frame
+			var away: Vector3 = (from * size.get_center() - middle) * 1.6
+			arena.gib_body(m, from, size, push * randf_range(4, 10) + away + Vector3(randfn(0, 1), randf_range(0.5, 3), randfn(0, 1)), Arena.coat)
 		leaf.hide()
 	for k in 4:
 		var b = arena.burst(middle + Vector3.UP * (k - 1.5) * 0.6, Color("6a4a2c") if look.wall in ["crypt", "arch"] else Color(look.stone).lightened(0.2), 18, [0.05, 0.12][k % 2])
@@ -459,37 +479,58 @@ func burst_door(d: Dictionary, way: Vector3) -> void:
 	arena.play("thud", middle, 0.6, 4)
 	arena.player.shake = maxf(arena.player.shake, clampf(0.9 - middle.distance_to(arena.player.position) / 10, 0, 0.6))
 
-# Everybody near it pushes: you swing it open, and they hammer on it until it gives. Friends see it by themselves, because they
-# know where everybody is; only breaking is told.
+# You push it open, and then it stays open. Zombies don't know how: they hammer on it until it gives. Who opens or breaks one tells
+# the others, and how it swings each works out by itself.
 func work_door(at: Vector2i, d: Dictionary, delta: float) -> void:
 	var here: Vector3 = d.node.global_position
-	var busy := false
-	var pushers := [arena.player]
-	if arena.coop:
-		pushers.append_array(arena.coop.mates.values())
-	for who: Node3D in pushers:
-		var off: Vector3 = who.global_position - here
+	if d.shut:
+		var off: Vector3 = arena.player.global_position - here
 		var far := off.dot(d.along)
-		if absf(off.y) > 2.5 or absf(far) > 2.0 or (off - d.along * far).length() > 1.5:
-			continue
-		busy = true
-		if absf(far) < 1.15 and d.goal == 0:
-			var fast := 3.0
-			if who == arena.player:
-				fast = Vector2(who.velocity.x, who.velocity.z).length()
-				if fast < 0.7:
-					continue
-			d.goal = -signf(far) * 1.75
-			d.speed = d.goal * (3 + fast * 1.3)
-			arena.play("thud", here + Vector3.UP, 1.25 if fast < 6 else 0.8, -4 if fast < 6 else 3)
-			arena.play("strain", here + Vector3.UP * 2, 1.5, -9)
-			if fast > 6: # shouldered open: whoever stands behind it gets it in the face
-				arena.player.shake = maxf(arena.player.shake, 0.4)
-				for e in arena.near(here - d.along * signf(far) * 1.1, 1.5):
-					if arena.is_ours(e) and e.rising <= 0 and not e.parts and not e.boss:
-						e.hurt(25)
-						if e.health > 0:
-							e.stagger(-d.along * signf(far), 7)
+		var fast := Vector2(arena.player.velocity.x, arena.player.velocity.z).length()
+		if absf(off.y) < 2.5 and absf(far) < 1.15 and (off - d.along * far).length() < 1.5 and fast > 0.7:
+			open_door(at, d.along * (-1.0 if far > 0 else 1.0), fast)
+		else:
+			hammer(at, d, delta)
+			if d.broken:
+				return
+	if d.shut and absf(d.angle) < 0.01 and absf(d.speed) < 0.08:
+		d.angle = 0.0
+		return
+	if absf(d.goal - d.angle) < 0.002 and absf(d.speed) < 0.01: # it stands open
+		return
+	d.speed += ((d.goal - d.angle) * 70 - d.speed * (9 if d.goal else 6)) * delta
+	d.angle += d.speed * delta
+	if absf(d.angle) > 1.8:
+		d.angle = 1.8 * signf(d.angle)
+		d.speed *= -0.25
+	for i in 2:
+		d.leaves[i].rotation.y = d.angle * (1 - i * 2)
+
+func open_door(at: Vector2i, way: Vector3, fast: float, told := true) -> void:
+	var d: Dictionary = doors[at]
+	if d.broken or not d.shut:
+		return
+	if arena.coop and told and not arena.quiet:
+		arena.coop.net.tell("shell", [number, "open", at, way])
+	var here: Vector3 = d.node.global_position
+	d.goal = signf(way.dot(d.along)) * 1.75
+	d.speed = d.goal * (3 + fast * 1.3)
+	d.shut = false
+	d.shape.set_deferred("disabled", true)
+	bare_door(d)
+	arena.play("thud", here + Vector3.UP, 1.25 if fast < 6 else 0.8, -4 if fast < 6 else 3)
+	arena.play("strain", here + Vector3.UP * 2, 1.5, -9)
+	if fast < 6 or not told:
+		return
+	arena.player.shake = maxf(arena.player.shake, 0.4) # shouldered open: whoever stands behind it gets it in the face
+	for e in arena.near(here + way * 1.1, 1.5):
+		if arena.is_ours(e) and e.rising <= 0 and not e.parts and not e.boss:
+			e.hurt(25)
+			if e.health > 0:
+				e.stagger(way, 7)
+
+func hammer(at: Vector2i, d: Dictionary, delta: float) -> void:
+	var here: Vector3 = d.node.global_position
 	d.knock -= delta
 	for e in arena.get_tree().get_nodes_in_group("enemies"):
 		var off: Vector3 = e.position - here
@@ -497,9 +538,6 @@ func work_door(at: Vector2i, d: Dictionary, delta: float) -> void:
 			continue
 		var far := off.dot(d.along)
 		if absf(far) > 1.4 or e.frozen > 0 or e.held > 0:
-			continue
-		busy = true
-		if not d.shut:
 			continue
 		if e.slams or e.boss or e.parts and e.parts[0].linear_velocity.length() > 5: # straight through it
 			batter(at, HOLDS, -d.along * signf(far))
@@ -518,27 +556,6 @@ func work_door(at: Vector2i, d: Dictionary, delta: float) -> void:
 		if d.strain >= HOLDS:
 			break_door(at, -d.along * signf(far))
 			return
-	d.idle = 0.0 if busy else d.idle + delta
-	if d.idle > SHUTS:
-		d.goal = 0.0
-	if d.goal == 0 and absf(d.angle) < 0.01 and absf(d.speed) < 0.08:
-		d.angle = 0.0
-		if not d.shut and not busy:
-			d.shut = true
-			d.shape.disabled = false
-			arena.play("thud", here + Vector3.UP, 1.4, -9)
-		return
-	d.speed += ((d.goal - d.angle) * 70 - d.speed * (9 if d.goal else 6)) * delta
-	d.angle += d.speed * delta
-	if absf(d.angle) > 1.8:
-		d.angle = 1.8 * signf(d.angle)
-		d.speed *= -0.25
-	if d.shut and d.goal:
-		d.shut = false
-		d.shape.disabled = true
-		bare_door(d)
-	for i in 2:
-		d.leaves[i].rotation.y = d.angle * (1 - i * 2) * (1.0 if d.along == Vector3.BACK else 1.0)
 
 # --- Lamps ---
 
@@ -682,10 +699,14 @@ func hear(what: String, which: Vector2i, way: Vector3) -> void:
 		"door":
 			if which in doors:
 				break_door(which, way, false)
+		"open":
+			if which in doors and absf(way.dot(doors[which].along)) > 0.5:
+				open_door(which, way, 3.0, false)
 
-# What's broken, for someone who comes later.
+# What's broken or open, for someone who comes later.
 func broken() -> Array:
-	return [range(panes.size()).filter(func(i: int) -> bool: return panes[i].broken), Floors.covered(arena.tower_seed, number).keys().filter(func(c: Vector2i) -> bool: return c not in covered), doors.keys().filter(func(c: Vector2i) -> bool: return doors[c].broken)]
+	return [range(panes.size()).filter(func(i: int) -> bool: return panes[i].broken), Floors.covered(arena.tower_seed, number).keys().filter(func(c: Vector2i) -> bool: return c not in covered), doors.keys().filter(func(c: Vector2i) -> bool: return doors[c].broken),
+		doors.keys().filter(func(c: Vector2i) -> bool: return doors[c].goal > 0 and not doors[c].broken), doors.keys().filter(func(c: Vector2i) -> bool: return doors[c].goal < 0 and not doors[c].broken)]
 
 func catch_up(all: Array) -> void:
 	for i: Variant in all[0]:
@@ -697,6 +718,10 @@ func catch_up(all: Array) -> void:
 	for c: Variant in all[2]:
 		if c is Vector2i:
 			hear("door", c, Vector3.UP)
+	for k in 2:
+		for c: Variant in all[3 + k]:
+			if c is Vector2i and c in doors:
+				hear("open", c, doors[c].along * (1 - k * 2))
 
 # --- Every step ---
 
