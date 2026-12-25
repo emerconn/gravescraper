@@ -1597,7 +1597,7 @@ func play(sound: String, at = null, pitch := 1.0, louder := 0.0) -> Node:
 		louder -= 2
 	elif sound.begins_with("gun_"):
 		var since: int = now - heard.get("lunge", -1000)
-		louder -= 4 * (1 - smoothstep(420, 760, since))
+		louder -= 3 * (1 - smoothstep(420, 760, since))
 	var others := get_tree().get_nodes_in_group(playing)
 	var small_sound := not urgent and sound in Sfx.SMALL
 	# Keep the closest warning on each side, even if a crowd steps on the same frame.
@@ -1613,6 +1613,11 @@ func play(sound: String, at = null, pitch := 1.0, louder := 0.0) -> Node:
 			hush(small[0])
 		elif small_sound:
 			return null
+	if sound == "lunge":
+		# Let the first cry cut through. Keep the others audible without burying the gun.
+		if now - heard.get(sound, -1000) < 420:
+			louder -= 4
+		breath = maxf(breath, 0.6)
 	heard[sound] = now
 	var out: Node = AudioStreamPlayer.new() if at == null else AudioStreamPlayer3D.new()
 	out.stream = Sfx.pick(sound)

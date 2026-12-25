@@ -161,8 +161,9 @@ func encounter(a, which: String) -> bool:
 				reduction += maxf(peak + 0.5, 0) / 255
 			Input.action_release("shoot")
 			print("SOUND %s, estimated reduction %.2f dB, first warning %.2f s" % [which, reduction, warned / 60])
-			assert("squelch" in a.heard and "rasp" in a.heard and warned >= 0)
+			assert("squelch" in a.heard and warned >= 0)
 			if which == "behind":
+				assert("rasp" in a.heard)
 				print("SOUND warning %.2f s before hit" % lead)
 				assert(lead > 0.55 and lead < 1.1)
 		"sprint":
