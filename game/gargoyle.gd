@@ -184,8 +184,7 @@ func wake() -> void:
 	takes = WAKES + (0.0 if is_watched() else BEHIND)
 	provoked = false
 	glare(Color("ff2a08"), 1.7)
-	arena.play("roar", position, 1.5, 3)
-	arena.play("strain", position, 1.2, 5)
+	arena.play("awaken", chest(), WAKES / takes)
 	grit(24)
 
 # It rises, and its wings come open. Stone breaks where it bends.

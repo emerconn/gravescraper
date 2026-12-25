@@ -20,12 +20,13 @@ const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in
 # A short impact at the player, then the break out in the world.
 const SMACK := {hit = [0.36, 0], headshot = [0.22, 2], slice = [0.7, 2],
 	head = [0.64, 4], chest = [1.0, 3], rip = [0.42, 2]}
-const RANGE := {crow_warn = 8.0, hiss = 6.0, steam = 4.0, flame = 7.0,
+const RANGE := {awaken = 11.0, crow_warn = 8.0, hiss = 6.0, steam = 4.0, flame = 7.0,
 	gurgle = 8.0, spit = 8.0, lob = 8.0, acid = 5.0,
 	spiral = 7.0, join_bone = 7.0, stitch = 7.0, skull = 7.0, reborn = 8.0,
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	awaken = 3.5,
 	crow_warn = 3.5,
 	gears = -7.0, hammer = 4.0, flare = 5.0,
 	hiss = -1.0, steam = -6.0, flame = 3.0,
@@ -45,7 +46,7 @@ const LEVELS := {
 const EASE := 0.25 # the last share of every layer slides to silence; stopping short clicks
 const VOICES := 18 # sounds at once; beyond that the small ones make way
 const SMALL := ["scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
-const MOST := {hammer = 3, gears = 1,
+const MOST := {awaken = 3, hammer = 3, gears = 1,
 	hiss = 3, steam = 2, flame = 3,
 	gurgle = 2, spit = 2, lob = 2, acid = 2,
 	squirm = 2, scuttle = 3, hatch = 2, shriek = 2,
@@ -88,6 +89,13 @@ static func recipes() -> Dictionary:
 						t = [[0, 0.36, 0.95, 185, 44, 0.001, 11]]}
 				elif n in ["wind", "rain", "thunder", "far"]:
 					r[n][-1].rumble = true
+				elif n == "awaken":
+					r[n][-1].body = {drive = 1.95, under = 0.83,
+						v = [[0.16, 0.87, 0.93, 56, 137, 0.54, 0.02, 0.84]],
+						n = [[0.024, 0.16, 1.2, 4200, 410, 190, 0.0006, 28],
+							[0.053, 0.18, 0.56, 6100, 930, 530, 0.002, 21],
+							[0.62, 0.26, 1.1, 5300, 320, 220, 0.0008, 22]],
+						t = [[0.022, 0.23, 1.0, 172, 59, 0.001, 19], [0.62, 0.22, 0.82, 212, 92, 0.001, 26]]}
 				elif n == "crow_warn":
 					r[n][-1].rise = 0.265
 				elif n == "roar":

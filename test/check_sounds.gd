@@ -217,5 +217,13 @@ func encounter(a, which: String) -> bool:
 			assert("crow_warn" in a.heard)
 			p.click = 0.08
 			await create_timer(1.98).timeout
+		"gargoyle":
+			var statue = put.call("gargoyle", -4, 6)
+			statue.position = p.position + Vector3(-4, 2.9, 6)
+			statue.wake()
+			assert("awaken" in a.heard)
+			await create_timer(0.44).timeout
+			p.click = 0.08
+			await create_timer(2.05).timeout
 		_: return false
 	return true
