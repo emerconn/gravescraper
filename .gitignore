@@ -1,6 +1,5 @@
 .godot/
 build/
-.playwright-mcp/
 .wrangler/
 reference/
 .claude/worktrees/

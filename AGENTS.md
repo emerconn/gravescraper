@@ -20,7 +20,7 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 - This repo is public. Keep private details out of code, docs and commits.
 - This is a personal project. Use only the tools set up in this repo and the user's personal accounts, never anything connected to work.
 - Screenshots the user mentions are the newest `Screenshot*.png` in `~/Desktop`.
-- **Never disturb the user's desktop.** They play and work on this computer while you test. When a page captures the mouse, Chrome moves and hides the real cursor for the whole Mac, even when headless. So every browser you start must be headless, silent (`--mute-audio`: a headless one plays the game's sound out loud, and the user heard it) and load `test/pretend_mouse.js` before the game, and must be gone when the test is over or cut off, as `test_web.mjs`, `film.mjs` and the Playwright setup do. Never open windows, take the focus or play sound out loud.
+- **Never disturb the user's desktop.** They play and work on this computer while you test. When a page captures the mouse, Chrome moves and hides the real cursor for the whole Mac, even when headless. So every browser you start must be headless, silent (`--mute-audio`: a headless one plays the game's sound out loud, and the user heard it) and load `test/pretend_mouse.js` before the game, and must be gone when the test is over or cut off, as `test_web.mjs`, `film.mjs` and `load.mjs` do. Never open windows, take the focus or play sound out loud.
 - One bug report usually means a whole class of bug: check every gun, every zombie, every surface.
 - Effects should be intense, dramatic and varied: big gore, big explosions. Subtle reads as missing.
 - **You only ever see the player's arms and hands, never where an arm ends.** The shoulders hang just behind the eyes, whichever way you look (`socket` in `limbs.gd`).
@@ -167,28 +167,9 @@ One Cloudflare Worker (`web/wrangler.jsonc`) serves `build/` at `emerconn.com/gr
 - Browsers check every file for changes on each visit, so a new version shows up right away.
 - Local play and the web test run the same Worker with `wrangler dev`. Wrangler's version is in `publish.yml`, `build.sh`, `wrangler.jsonc`, `test_web.mjs`, `film.mjs`, `.codex/rules/` and the docs; change them together.
 
-## Driving it in a browser (Playwright, CDP)
+## In a browser
 
-- The Playwright MCP server is set up in `.mcp.json` for Claude Code and `.codex/config.toml` for Codex. It loads when a session starts.
-- Build, run `npx wrangler@4.177.0 dev -c web/wrangler.jsonc` in the background, open `http://localhost:8000/gravescraper/?seed=1` so the tower is the same each time.
-- The whole game is one `<canvas>`. Accessibility snapshots and selectors see nothing: use screenshots, coordinates and console messages.
-- It has loaded when `document.getElementById('status')` is gone.
-- The game is paused until you click it, which captures the mouse (only a pretend one, see `test/pretend_mouse.js`). This works with `browser_run_code_unsafe`:
-
-  ```js
-  async (page) => {
-    await page.waitForFunction(() => !document.getElementById('status'));
-    await page.waitForTimeout(500);
-    await page.mouse.move(600, 200); // anywhere but the slider at the bottom
-    await page.waitForTimeout(80);
-    await page.mouse.down();
-    await page.waitForTimeout(80);
-    await page.mouse.up();
-    await page.waitForFunction(() => document.pointerLockElement, null, {timeout: 5000});
-  }
-  ```
-
-- Once locked, `page.mouse.move` turns the camera, `page.mouse.down` shoots and `page.keyboard.down('w')` walks.
-- Leave about 80 ms between mouse events so Godot sees each one in its own frame, and hold keys down instead of tapping them.
-- Fighting by remote control is slow and unreliable. To look at a certain moment, or measure the frame rate, write a few lines of GDScript that stage it and run `node test/film.mjs scene.gd`. The file explains how. Look at `reference/film.png` after every visual change; tests don't see ugly.
+- There is no Playwright here, on purpose: the whole game is one `<canvas>`, so it sees nothing, and playing by remote control is slow and unreliable. The scripts in `test/` start Chrome themselves.
+- To look at a certain moment, or measure the frame rate, write a few lines of GDScript that stage it and run `node test/film.mjs scene.gd`. The file explains how. Look at `reference/film.png` after every visual change; tests don't see ugly.
+- `test_web.mjs` shows how to click and press keys from outside. The game has loaded when `document.getElementById('status')` is gone, it's paused until you click it, and Godot needs about 80 ms between mouse events to see each one.
 - Chrome without `--use-angle=metal` (as in `test_web.mjs`) draws in software. Never judge the frame rate from that.
