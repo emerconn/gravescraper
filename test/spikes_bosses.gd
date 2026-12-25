@@ -79,3 +79,20 @@ titan.wear_out(1, 0.2)
 await watch.call("it falls, and comes again", 9.0)
 titan.hurt(2000000)
 await watch.call("and falls to the street", 6.0)
+await crowd.call(4)
+spawn_enemy("wheel")
+await watch.call("the wheel comes", 8.0)
+var ring: Wheel = get_tree().get_nodes_in_group("enemies").filter(func(e: Enemy) -> bool: return e is Wheel)[0]
+for what: String in ["warns", "gazes", "rains", "falls"]:
+	ring.begin(what)
+	ring.rest = INF
+	await watch.call("it does this: " + what, 4.5 if what != "falls" else 12.0)
+	ring.rest = INF
+ring.chief.sure = true
+ring.hurt(ring.max_health * 7 / 10)
+ring.chief.sure = false
+await watch.call("the ring breaks", 5.0)
+ring.begin("coils")
+await watch.call("it closes round you", 4.5)
+ring.hurt(2000000)
+await watch.call("and it rains people", 7.0)

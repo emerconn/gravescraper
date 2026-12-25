@@ -539,9 +539,8 @@ func burst_belly(quietly := false) -> void:
 		if not quietly and chest.torn.count(1) > 4:
 			arena.add_gib(chest, chest.torn, basis.x * 6 * spun + Vector3.UP * 3)
 		chest.erase("torn")
-	Gore.measure(chest)
-	chest.full = maxi(int(chest.full * chest.left), 1) # that doesn't count as damage
-	Gore.measure(chest)
+	chest.full = maxi(chest.cells.count(1), 1) # that doesn't count as damage
+	chest.left = 1.0
 	redraw(0)
 	for k in 3:
 		var from: Node3D = chest.mesh

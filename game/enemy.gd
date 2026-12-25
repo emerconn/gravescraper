@@ -35,7 +35,7 @@ const KINDS := {
 	boss = {health = 0, speed = 1.7, points = 1500}, # Boss.health says how strong they are
 	hurler = {health = 0, speed = 1.7, points = 2500},
 }
-const GIANTS := {climber = {points = 3000}} # too big for anything in this file: climber.gd
+const GIANTS := {climber = {points = 3000}, wheel = {points = 3000}} # too big for anything in this file: climber.gd, wheel.gd
 const FLIERS := {crow = {health = 5, speed = 7.5, points = 40}} # crow.gd
 const HEAD_Y := 1.25
 const MELEE_RANGE := 1.9

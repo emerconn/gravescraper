@@ -529,13 +529,20 @@ func drop_stone(quietly := false) -> void:
 
 func shatter_stone(at: Transform3D) -> void:
 	for k in 9:
-		var lump := Vector3(randf_range(0.3, 0.8), randf_range(0.3, 0.8), randf_range(0.2, 0.34))
-		var spot := at * Vector3(randf_range(-0.35, 0.35), randf_range(-0.5, 0.5), 0)
-		var look := Arena.matte(Giants.STONE * [0.65, 0.8, 0.95][k % 3])
-		arena.gib_body(Arena.mesh_box(lump, look), Transform3D(Basis.from_euler(Vector3(randf(), randf(), randf()) * 3), spot), AABB(-lump / 2, lump), Vector3(randfn(0, 4), randf_range(2, 8), randfn(0, 4)), look)
+		arena.later.append([get_instance_id(), "throw_off", [at * Vector3(randf_range(-0.35, 0.35), randf_range(-0.5, 0.5), 0), k]])
 	Wreck.dust(arena, at.origin, 1.5)
 	arena.play("wreck", at.origin, 0.95, 5)
 	arena.play("wall_crash", at.origin, 0.9, 3)
+
+func throw_off(from: Vector3, k: int) -> void:
+	var lump := Vector3(randf_range(0.3, 0.8), randf_range(0.3, 0.8), randf_range(0.2, 0.34))
+	var look := Arena.matte(Giants.STONE * [0.65, 0.8, 0.95][k % 3])
+	arena.gib_body(Arena.mesh_box(lump, look), Transform3D(Basis.from_euler(Vector3(randf(), randf(), randf()) * 3), from), AABB(-lump / 2, lump), Vector3(randfn(0, 4), randf_range(2, 8), randfn(0, 4)), look)
+
+func throw_up(at: Vector3, k: int) -> void:
+	var lump := Vector3(randf_range(0.3, 0.9), randf_range(0.2, 0.35), randf_range(0.3, 0.8))
+	var look := Arena.matte((Wreck.rubble_look(arena) * [0.6, 0.75, 0.9][k % 3]).clamp())
+	arena.gib_body(Arena.mesh_box(lump, look), Transform3D(Basis.from_euler(Vector3(randf(), randf(), randf())), at + Vector3(randfn(0, 0.8), 0.5, randfn(0, 0.8))), AABB(-lump / 2, lump), Vector3(randfn(0, 3.5), randf_range(5, 11), randfn(0, 3.5)), look)
 
 # Its ribs come open, and there it is.
 func bare_heart(quietly := false) -> void:
@@ -549,11 +556,10 @@ func bare_heart(quietly := false) -> void:
 		if not quietly and chest.torn.count(1) > 4:
 			arena.add_gib(chest, chest.torn, basis.x * 7 * spun - basis.z * 2 + Vector3.UP * 4)
 		chest.erase("torn")
-	Gore.measure(chest)
-	chest.full = int(chest.full * chest.left) # that doesn't count as damage
-	Gore.measure(chest)
+	chest.full = maxi(chest.cells.count(1), 1) # that doesn't count as damage
+	chest.left = 1.0
 	redraw(0)
-	heart = Bodies.prop("heart", [[Arena.glow(Color("ff3a18"), 2.6), Vector3(0.2, 0.22, 0.16), Vector3.ZERO], [Arena.glow(Color("ff6a28"), 3.2), Vector3(0.12, 0.14, 0.2), Vector3(0.05, 0.03, 0)], ["5a0f10", Vector3(0.09, 0.14, 0.12), Vector3(-0.09, 0.08, 0)], ["5a0f10", Vector3(0.05, 0.2, 0.05), Vector3(0.04, 0.18, 0.02)]])
+	heart = Bodies.prop("heart", Giants.heart())
 	heart.position = Vector3(0.02, 0.0, -0.24)
 	chest.mesh.add_child(heart)
 	if quietly:
@@ -670,10 +676,8 @@ func deed(what: String, at: Vector3, to: Vector3, much: float) -> void:
 			arena.play("debris", at, 0.8, 6)
 			chief.quake(at, 2.0)
 			chief.dim_lamps(0.8)
-			for k in 12:
-				var lump := Vector3(randf_range(0.3, 0.9), randf_range(0.2, 0.35), randf_range(0.3, 0.8))
-				var look := Arena.matte((Wreck.rubble_look(arena) * [0.6, 0.75, 0.9][k % 3]).clamp())
-				arena.gib_body(Arena.mesh_box(lump, look), Transform3D(Basis.from_euler(Vector3(randf(), randf(), randf())), at + Vector3(randfn(0, 0.8), 0.5, randfn(0, 0.8))), AABB(-lump / 2, lump), Vector3(randfn(0, 3.5), randf_range(5, 11), randfn(0, 3.5)), look)
+			for k in 12: # a few each frame
+				arena.later.append([get_instance_id(), "throw_up", [at, k]])
 		"grip":
 			arena.play("slam", at, 0.9, 3)
 			chief.quake(at, 1.2)

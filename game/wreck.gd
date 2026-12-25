@@ -17,9 +17,77 @@ static func again(arena: Node3D, all: Array) -> void:
 			match w[0]:
 				"gap": gap(arena, w[1], w[2], false)
 				"pit": pit(arena, w[1], w[2])
+				"hole":
+					var lump := hole(arena, w[1])
+					if lump:
+						lump.queue_free()
 
 static func rubble_look(arena: Node3D) -> Color:
 	return Color(arena.Floors.theme(arena.tower_seed, maxi(arena.wave, 1)).stone)
+
+# Whether this cell can be torn out: nobody and nothing on it or next to it, and never where people have to get past.
+static func can_tear(arena: Node3D, c: Vector2i) -> bool:
+	if arena.Floors.kept_clear(c, arena.wave) or not range(9).all(func(k: int) -> bool: return arena.map.get(c + Vector2i(k % 3 - 1, k / 3 - 1), " ") == "."):
+		return false
+	var at: Vector3 = arena.cell_center(c.x, c.y) + arena.level.position
+	return arena.player.position.distance_to(at) > 3.0 and (not arena.coop or arena.coop.mates.values().all(func(m: Node3D) -> bool: return m.global_position.distance_to(at) > 3.0)) \
+		and arena.get_tree().get_nodes_in_group("shops").all(func(s: Node3D) -> bool: return s.global_position.distance_to(at) > 3.0)
+
+# Tears a cell out of the floor, and returns the lump. What's left is a hole you can see down, and throw them into.
+static func hole(arena: Node3D, at: Vector3) -> Node3D:
+	var c: Vector2i = arena.cell_of(at)
+	var solid: Node3D = arena.level.get_node_or_null("solid%d" % Arena.WORLD)
+	if not solid or arena.map.get(c) != ".":
+		return null
+	var middle: Vector3 = arena.cell_center(c.x, c.y)
+	for shape: CollisionShape3D in solid.get_children():
+		var size: Vector3 = shape.shape.size
+		var off := (middle - shape.position).abs()
+		if shape.disabled or absf(size.y - Arena.SLAB_H) > 0.01 or absf(shape.position.y + Arena.SLAB_H / 2) > 0.01 or off.x > size.x / 2 or off.z > size.z / 2:
+			continue
+		var look: Material
+		for m in arena.level.get_children():
+			if m is MeshInstance3D and m.position.is_equal_approx(shape.position) and m.mesh is BoxMesh and m.mesh.size.is_equal_approx(size):
+				look = m.material_override
+				m.queue_free()
+				break
+		if not look:
+			return null
+		list(arena).append(["hole", at, 1.0])
+		shape.disabled = true
+		var whole := Rect2(shape.position.x - size.x / 2, shape.position.z - size.z / 2, size.x, size.z)
+		var out := Rect2(middle.x - Arena.CELL / 2, middle.z - Arena.CELL / 2, Arena.CELL, Arena.CELL)
+		for r: Rect2 in [Rect2(whole.position, Vector2(out.position.x - whole.position.x, whole.size.y)), Rect2(out.end.x, whole.position.y, whole.end.x - out.end.x, whole.size.y),
+				Rect2(out.position.x, whole.position.y, out.size.x, out.position.y - whole.position.y), Rect2(out.position.x, out.end.y, out.size.x, whole.end.y - out.end.y)]:
+			if r.size.x > 0.01 and r.size.y > 0.01:
+				arena.slab(arena.level, r, look)
+		arena.map[c] = " "
+		arena.grid.set_point_solid(c)
+		arena.box(arena.level, middle + Vector3.UP * Arena.FLOOR_H / 2, Vector3(Arena.CELL, Arena.FLOOR_H, Arena.CELL), null, Arena.FENCE)
+		var stone := rubble_look(arena)
+		var all := [[Transform3D(Basis(), middle + Vector3.DOWN * (Arena.SLAB_H - 0.03)), Vector3(Arena.CELL, 0.02, Arena.CELL), arena.pit]]
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash(c)
+		for k in 26: # its broken edge, and what held it together
+			var side := k % 4
+			var along := rng.randf_range(-0.95, 0.95)
+			var edge := Vector3(along, 0, 0.97).rotated(Vector3.UP, side * PI / 2)
+			if k % 4 == 3:
+				all.append([Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.6, 0.6), rng.randf(), rng.randf_range(-0.6, 0.6))), middle + edge * 0.9 + Vector3.DOWN * rng.randf_range(0.0, 0.2)), Vector3(0.03, 0.03, rng.randf_range(0.5, 1.0)), Arena.matte(Color("5a3a28"))])
+			else:
+				var lump := Vector3(rng.randf_range(0.15, 0.45), rng.randf_range(0.1, 0.32), rng.randf_range(0.15, 0.4))
+				all.append([Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.4, 0.4), rng.randf() * TAU, rng.randf_range(-0.4, 0.4))), middle + edge + Vector3.DOWN * rng.randf_range(-0.05, 0.25)), lump, Arena.matte((stone * rng.randf_range(0.5, 1.0)).clamp())])
+		Arena.batch(arena.level, all)
+		dust(arena, middle + arena.level.position, 1.3)
+		var lump := Node3D.new()
+		for k in 6:
+			var part := Arena.mesh_box(Vector3(randf_range(0.6, 1.2), randf_range(0.35, 0.5), randf_range(0.6, 1.2)), look if k < 3 else Arena.matte((stone * randf_range(0.5, 0.9)).clamp()), Vector3(randfn(0, 0.35), randfn(0, 0.1), randfn(0, 0.35)))
+			part.rotation = Vector3(randfn(0, 0.2), randf() * TAU, randfn(0, 0.2))
+			lump.add_child(part)
+		lump.position = middle + arena.level.position
+		arena.game.add_child(lump)
+		return lump
+	return null
 
 # Thin black lines that all go through one place.
 static func cracks(arena: Node3D, at: Vector3, reach: float, many := 9) -> void:

@@ -154,6 +154,9 @@ static func work_out(name: String, size: Vector3, d: Vector3i, painter: Callable
 
 # The biggest ones, on other threads while the game loads, because each takes too long for the moment it's needed.
 static func make_all() -> void:
+	for n in 3:
+		Gore.grid(KNOT[1])
+		Gore.later(work_out.bind("knot%d" % n, KNOT[0], KNOT[1], knot_block.bind(n), {stuff = 0}), func(m: Dictionary) -> void: keep("knot%d" % n, m))
 	for part: String in ["chest", "head", "jaw", "palm", "finger", "tip", "fore0", "fore1", "upper0", "upper1", "thigh0", "thigh1", "shin0", "shin1", "hips"]:
 		var form: Array = TITAN[part.rstrip("01")]
 		Gore.grid(form[1])
@@ -254,6 +257,13 @@ static func hooks() -> Array:
 static func hook() -> Array:
 	return [["6a7076", Vector3(0.05, 0.05, 0.3), Vector3(0, 0, 0.02)], ["8a9298", Vector3(0.05, 0.2, 0.05), Vector3(0, -0.09, -0.14)], ["8a9298", Vector3(0.05, 0.05, 0.16), Vector3(0, -0.19, -0.09)], ["aab2b8", Vector3(0.035, 0.12, 0.035), Vector3(0, -0.14, -0.02), Vector3(0.3, 0, 0)], ["4a0c0b", Vector3(0.055, 0.07, 0.055), Vector3(0, -0.19, -0.12)]]
 
+
+# All of it, so none of it has to be put together in the middle of a fight.
+static func wear() -> Dictionary:
+	return {bell = bell(), bell0 = bell(0), bell1 = bell(1), crosses = crosses(), shackles = shackles(), sack = sack(), apron = apron(), hooks = hooks(), hook = hook(), girders = girders(), spike = spike(), heart = heart()}
+
+static func heart() -> Array:
+	return [[Arena.glow(Color("ff3a18"), 2.6), Vector3(0.2, 0.22, 0.16), Vector3.ZERO], [Arena.glow(Color("ff6a28"), 3.2), Vector3(0.12, 0.14, 0.2), Vector3(0.05, 0.03, 0)], ["5a0f10", Vector3(0.09, 0.14, 0.12), Vector3(-0.09, 0.08, 0)], ["5a0f10", Vector3(0.05, 0.2, 0.05), Vector3(0.04, 0.18, 0.02)]]
 
 # half: -1 all of it, or only the left (0) or right (1) side, once it has split.
 static func bell(half := -1) -> Array:
@@ -446,3 +456,95 @@ static func spike() -> Array:
 		all.append(["4a4e52", Vector3(0.2 - k * 0.02, 0.018, 0.018), Vector3(0.12, 0.2, 0) + turn * Vector3(0, 0, -0.4 - k * 0.1), turn.get_euler() + Vector3(0, 0, k * 0.6)])
 	all.append([Arena.glow(Color("ff1408"), 4), Vector3(0.09, 0.09, 0.09), Vector3(0.12, 0.2, 0) + turn * Vector3(0, 0, -0.88)])
 	return all
+
+# --- The wheel: people who hold on to each other, round an eye ---
+
+const WHEEL := 2.8 # how many times as big its parts are drawn as they're made
+const KNOT := [Vector3(0.52, 0.5, 0.92), Vector3i(10, 10, 18)]
+const EYE := [Vector3(1.1, 1.1, 1.1), Vector3i(17, 17, 17)]
+const LID := [Vector3(1.26, 0.64, 1.26), Vector3i(18, 9, 18)]
+
+static func knot(n: int) -> Dictionary: # one of them, with whoever is next to him grown into him
+	return sculpt("knot%d" % n, KNOT[0], KNOT[1], knot_block.bind(n), {stuff = 0})
+
+static func knot_block(p: Vector3, _c: Vector3i, rng: RandomNumberGenerator, n: int) -> Variant:
+	var fat := 0.86 + 0.14 * sin(p.z * 5.0 + n) + 0.1 * lump(p * 1.6, n * 2.0)
+	if Vector2(p.x, p.y).length() > fat:
+		return null
+	var l := lump(p * 1.9, n * 1.7 + 0.6)
+	if absf(p.z) < 0.55 and p.y > -0.1 and absf(p.x) < 0.75 and n != 1: # ribs
+		return BONE * 0.34 if int((p.z + 1) * 8.5) % 2 else Color("1a0908")
+	if absf(sin(p.z * 9 + p.x * 3)) < 0.12: # sewn, or held together by something like that
+		return Color("120908")
+	var skin: Color = [Color("4a4a3e"), Color("50443c"), Color("3f4640")][n]
+	if l > 0.28:
+		return Color("35160f")
+	if l < -0.3: # what's left of what he wore
+		return [Color("20242c"), Color("2c2018"), Color("26262a")][n] * rng.randf_range(0.9, 1.1)
+	return skin * rng.randf_range(0.9, 1.08)
+
+static func eyeball() -> Dictionary: # it looks along -z
+	return sculpt("eyeball", EYE[0], EYE[1], func(p: Vector3, _c: Vector3i, _rng: RandomNumberGenerator) -> Variant:
+		var far := p.length()
+		if far > 1.0 or far < 0.62:
+			return null
+		var off := Vector2(p.x, p.y).length()
+		if p.z < 0:
+			if off < 0.2 or absf(p.x) < 0.09 and absf(p.y) < 0.36: # a slit
+				return Color("050203")
+			if off < 0.46:
+				return Color("c8641a") if int(atan2(p.y, p.x) * 9) % 2 else Color("8a2f10")
+			if off < 0.52:
+				return Color("2a0a06")
+		if absf(sin(atan2(p.y, p.x) * 5 + off * 4)) < 0.16 * off + 0.04: # veins
+			return Color("7a1512")
+		return Color("a89f86") * (0.8 - 0.25 * off), {stuff = 0})
+
+static func lid(up: bool) -> Dictionary: # half a shell. Its hinge is the middle of the eye
+	return sculpt("lid%d" % int(up), LID[0], LID[1], func(p: Vector3, _c: Vector3i, rng: RandomNumberGenerator) -> Variant:
+		var q := Vector3(p.x, (p.y + 1) / 2 if up else (p.y - 1) / 2, p.z)
+		if q.length() > 1.0 or q.length() < 0.86 or q.z > 0.45:
+			return null
+		if absf(q.y) < 0.16 and q.z < 0: # lashes, and they're fingers
+			return Color("5a4a3c") if int((p.x + 1) * 9) % 2 else Color("1a0a08")
+		return Color("4a3a34").lerp(Color("35160f"), 0.5 + 0.5 * lump(q * 2, 3.0)) * rng.randf_range(0.88, 1.08), {stuff = 0})
+
+# An arm with its hand, or a leg with its foot, in one piece, pointing down from where it's joined on. Grey, and nothing on them.
+static func limb_mesh(leg: bool, look: int) -> Mesh:
+	var name := "%s limb %d" % ["leg" if leg else "arm", look]
+	return sculpt(name, Vector3(0.19, 0.82, 0.22) if leg else Vector3(0.17, 0.8, 0.16), Vector3i(4, 16, 4), func(p: Vector3, c: Vector3i, rng: RandomNumberGenerator) -> Variant:
+		var thick := lerpf(1.25, 0.8, smoothstep(0.7, -0.4, p.y)) + 0.2 * sin(p.y * 6 + look)
+		if p.y > 0.9:
+			return Color("2a0a09") if Vector2(p.x, p.z).length() < 1.0 else null # where it was torn off
+		if p.y < -0.62 and not leg: # fingers, spread
+			if c.y < 3 and (c.x == 1 + look and c.z > 0 or c.z > 1) or p.z > 0.6:
+				return null
+			return Color("1a120e") if c.y == 0 else Color("4a443a") * rng.randf_range(0.85, 1.0)
+		if leg and p.y < -0.8:
+			return Color("3a352d") if p.z < 0.6 else null
+		if Vector2(p.x, p.z).length() > thick * 1.1:
+			return null
+		var l := lump(p * Vector3(1, 3, 1), 2.0 + look * 2 + int(leg))
+		if l > 0.35:
+			return Color("2f2430")
+		if l < -0.45:
+			return Color("35120e")
+		return Color("5d574b").lerp(Color("4a4a44"), float(look)) * rng.randf_range(0.88, 1.06), {root = Vector3.UP, stuff = 0}).mesh
+
+# A head with a light still on in it.
+static func lit_head(look: int) -> Mesh:
+	const Bodies := preload("res://game/bodies.gd")
+	var name := "lit head %d" % look
+	if name not in made:
+		var mesh := ArrayMesh.new()
+		var tool := SurfaceTool.new()
+		tool.append_from(Bodies.model("host", look, "head").mesh, 0, Transform3D())
+		tool.set_material(Arena.coat)
+		tool.commit(mesh)
+		var shine := SurfaceTool.new()
+		for side: float in [-1, 1]:
+			shine.append_from(Arena.box_mesh(Vector3(0.09, 0.06, 0.04)), 0, Transform3D(Basis(), Vector3(side * 0.088, 0.06, -0.2)))
+		shine.set_material(Arena.glow(Color("ffb040"), 3))
+		shine.commit(mesh)
+		made[name] = {mesh = mesh}
+	return made[name].mesh

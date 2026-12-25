@@ -18,6 +18,7 @@ const Brute := preload("res://game/brute.gd")
 const Boss := preload("res://game/boss.gd")
 const Ram := preload("res://game/ram.gd")
 const Climber := preload("res://game/climber.gd")
+const Wheel := preload("res://game/wheel.gd")
 const Hurler := preload("res://game/hurler.gd")
 const Leech := preload("res://game/leech.gd")
 const Crow := preload("res://game/crow.gd")
@@ -308,6 +309,9 @@ func warm_up() -> void:
 		m.mesh = Bodies.Giants.titan(part if part in ["chest", "head", "jaw", "palm", "finger", "tip", "hips"] else part + "0").mesh
 		m.material_override = coat
 		all.add_child(m)
+	var wears := Bodies.Giants.wear()
+	for what: String in wears:
+		all.add_child(Bodies.prop(what, wears[what]))
 	var leech := Leech.new()
 	leech.arena = self
 	leech.process_mode = PROCESS_MODE_DISABLED
@@ -1647,7 +1651,7 @@ func together(kind: String) -> int:
 	return Crow.many(wave) if kind == "crow" else 2 if kind == "floater" else 1
 
 func make_enemy(kind: String) -> Enemy:
-	var e: Enemy = Leech.new() if kind == "leech" else Crow.new() if kind == "crow" else Floater.new() if kind == "floater" else Gargoyle.new() if kind == "gargoyle" else Rites.new() if kind in Rites.RITES else Climber.new() if kind == "climber" else Hurler.new() if kind == "hurler" else Ram.new() if kind == "boss" else Brute.new() if kind == "brute" else Enemy.new()
+	var e: Enemy = Leech.new() if kind == "leech" else Crow.new() if kind == "crow" else Floater.new() if kind == "floater" else Gargoyle.new() if kind == "gargoyle" else Rites.new() if kind in Rites.RITES else Climber.new() if kind == "climber" else Wheel.new() if kind == "wheel" else Hurler.new() if kind == "hurler" else Ram.new() if kind == "boss" else Brute.new() if kind == "brute" else Enemy.new()
 	e.arena = self
 	e.kind = kind
 	return e

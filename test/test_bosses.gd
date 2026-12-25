@@ -679,3 +679,266 @@ func climber(a, p) -> void:
 	b.hurt(Boss.FINAL)
 	check(b.health <= 0 and b.act == "dies", "and the console can end it")
 	await frames(400)
+
+# --- The wheel ---
+
+# In the air over a roof without walls, where you stand in the middle.
+func floats(a, p, act: String, from := Vector3(0, 8, -20)):
+	var mid: Vector3 = a.cell_center(a.area.get_center().x, a.area.get_center().y) + Vector3.UP * a.level.position.y
+	you(a, p, mid)
+	var b = a.make_enemy("wheel")
+	b.position = mid
+	a.game.add_child(b)
+	a.alive += 1
+	b.at = mid + from
+	b.bearing = atan2(from.x, from.z)
+	b.goal = b.at
+	b.way = -(from * Vector3(1, 0, 1)).normalized()
+	b.chief.age = 1.0
+	b.begin(act)
+	b.rest = INF
+	p.position = mid + Vector3.UP * 0.02
+	await frames(2)
+	return b
+
+func bare_floor(a, n: int) -> void:
+	await on_floor(a, n)
+	for c: Vector2i in a.map:
+		if a.map[c] in "#c":
+			a.map[c] = "."
+	for shape: CollisionShape3D in a.level.get_node("solid1").get_children():
+		if shape.position.y > 0.5 and shape.shape.size.y > 1.0 and shape.shape.size.y != a.PARAPET_H + a.SLAB_H:
+			shape.disabled = true
+	await frames(3)
+
+func wheel(a, p) -> void:
+	await bare_floor(a, 20)
+	# How it comes
+	var b = await floats(a, p, "comes")
+	check(b.rising > 0 or b.at.distance_to(p.position) > 30, "at first it's far away")
+	check(await until(func() -> bool: return b.act == "circles", 9) and b.lids < 1.01, "then it comes up over the edge, and goes round the tower")
+	var out := 0
+	b.rest = INF
+	await frames(60)
+	for i in 60 * 8:
+		await physics_frame
+		out += int(a.is_roof(b.at))
+	check(out < 60 and b.at.y > b.ground + 4, "out there, between the others (%d steps over the roof)" % out)
+
+	# Across the roof
+	for how in ["stay", "aside", "wall"]:
+		b = await floats(a, p, "warns")
+		var walls := []
+		if how == "wall":
+			for x in [-2, -1, 0, 1, 2]:
+				var c: Vector2i = a.cell_of(p.position + Vector3(x * 2.0, 0, -6))
+				a.map[c] = "#"
+				walls.append(c)
+		var line: Vector3 = p.position
+		var hit := false
+		for i in 60 * 5:
+			await physics_frame
+			if how == "aside" and b.act == "warns" and b.t > b.DIVE.sure:
+				p.position.x = move_toward(p.position.x, line.x + 8, 5 / 60.0)
+			elif how == "aside" and b.act == "dives":
+				p.position.x = move_toward(p.position.x, line.x + 8, 5 / 60.0)
+			hit = hit or p.health < 1000
+			if b.act in ["circles", "coin", "lies"]:
+				break
+		check(hit == (how == "stay"), "flat across the roof: %s (%d health, %s)" % [how, p.health, b.act])
+		if how == "wall":
+			check(b.act in ["coin", "lies"] and b.chief.open > 1.2, "a wall stops it, and it lies there")
+		for c in walls:
+			a.map[c] = "."
+
+	# What it looks at burns
+	for how in ["stay", "walk", "wall", "shoot"]:
+		b = await floats(a, p, "gazes", Vector3(0, 9, -18))
+		var wall: StaticBody3D
+		if how == "wall":
+			wall = StaticBody3D.new()
+			var shape := CollisionShape3D.new()
+			shape.shape = BoxShape3D.new()
+			shape.shape.size = Vector3(8, 4, 0.4)
+			wall.add_child(shape)
+			wall.position = p.position + Vector3(0, 2, -1.4) - a.level.position
+			a.level.add_child(wall)
+		for i in 60 * 5:
+			await physics_frame
+			if how == "walk":
+				p.position += Vector3(4.9, 0, 0).rotated(Vector3.UP, i * 0.012) / 60.0
+			if how == "shoot" and i == 100:
+				b.touched_part = b.EYE
+				b.hurt(int(b.max_health * 0.04))
+				await frames(2)
+				check(not b.burns, "hurt its eye and it stops looking")
+				break
+			if b.act != "gazes":
+				break
+		match how:
+			"stay": check(p.health < 960, "what it looks at burns (%d health)" % p.health)
+			"walk": check(p.health > 985, "keep moving and it doesn't get you (%d)" % p.health)
+			"wall": check(p.health == 1000, "it can't look through a wall (%d)" % p.health)
+		if wall:
+			wall.free()
+
+	# Some let go
+	b = await floats(a, p, "rains", Vector3(0, 9, -22))
+	var living: int = a.alive
+	await frames(330)
+	var fell: Array = get_nodes_in_group("enemies").filter(func(e) -> bool: return e != b)
+	check(a.alive >= living + 2 and fell.size() == a.alive - living + living - 1 - 1 or fell.size() >= 2 and fell.all(func(e) -> bool: return a.is_roof(e.position)), "zombies fall off it onto the roof (%d)" % fell.size())
+
+	# On its edge, then flat, then up again with parts of the floor
+	for aside in [false, true]:
+		b = await floats(a, p, "falls")
+		var seen := {}
+		for i in 60 * 16:
+			await physics_frame
+			seen[b.act] = true
+			if aside and b.act == "rolls" and b.at.distance_to(p.position) < 14:
+				p.position += b.way.cross(Vector3.UP) * 5 / 60.0
+				p.position = b.open_near(p.position) if not a.is_roof(p.position) else p.position
+			if b.act == "lies" and b.t > 1.0:
+				break
+		check(seen.has("rolls") and seen.has("coin") and b.act == "lies" and absf(b.at.y - b.ground - 1.8) < 0.5, "it falls on its edge, rolls and topples %s" % [seen.keys()])
+		if not aside:
+			check(p.health < 1000, "over you, if you just stand there (%d)" % p.health)
+		check(b.lids > 0.9 and b.chief.open > 1.5, "and lies there with its eye open")
+	var holes: int = a.map.values().count(" ")
+	b.begin("lifts")
+	await frames(60)
+	check(a.map.values().count(" ") > holes and b.stones.size() > 0, "it takes %d pieces of the floor along" % b.stones.size())
+	var hole: Vector2i = a.cell_of(Boss.Wreck.list(a).filter(func(w: Array) -> bool: return w[0] == "hole")[-1][1])
+	var over: Vector3 = a.cell_center(hole.x, hole.y) + a.level.position
+	check(a.ray(over + Vector3.UP, over + Vector3.DOWN * 3, a.WORLD).is_empty() and a.grid.is_point_solid(hole), "where they were you can look down")
+	check(not a.ray(over + Vector3(2, 1, 0), over + Vector3(2, -1, 0), a.WORLD).is_empty(), "and next to it you stand as before")
+	p.position = over + Vector3(2.2, 0, 0)
+	for i in 60:
+		p.velocity = Vector3(-5, p.velocity.y, 0)
+		await physics_frame
+	check(p.position.y > b.ground - 0.1, "you can't fall in")
+	var thrown = dummy(a, over + Vector3(0, 1.0, 0))
+	thrown.limp()
+	check(await until(func() -> bool: return not is_instance_valid(thrown), 5), "but they can")
+	await until(func() -> bool: return b.act != "lifts", 4)
+
+	# Its wings
+	b = await floats(a, p, "circles")
+	for i in 3:
+		b.chief.lately = 0.0
+		b.wound(b.WING, Vector3.ZERO, 20)
+		b.hurt(int(b.max_health * 0.03))
+	await frames(3)
+	check(b.wing_left[0] == 0 and b.act == "plunges", "a wing shot to pieces, and it comes down")
+	check(await until(func() -> bool: return b.act == "lies", 9), "and lies on the roof")
+	# Its phases
+	b = await floats(a, p, "circles")
+	b.hurt(b.max_health * 5)
+	await frames(10)
+	check(b.chief.phase == 1 and range(12).filter(b.is_there).size() == 10, "at two thirds two of them have let go")
+	b.chief.lately = 0.0
+	b.chief.turning = 0.0
+	b.hurt(b.max_health * 5)
+	check(await until(func() -> bool: return b.act == "winds", 6) and b.form == 1, "at one third the ring breaks, and it's a snake")
+	b.rest = INF
+	await frames(240)
+	var knots: Array = range(12).map(func(n: int) -> Vector3: return b.pieces[b.knot(n)].node.position)
+	var gaps: Array = range(11).map(func(n: int) -> float: return knots[n].distance_to(knots[n + 1]))
+	check(gaps.max() < b.SPACE * 1.35 and gaps.min() > b.SPACE * 0.4, "one behind the other (%.1f to %.1f m apart)" % [gaps.min(), gaps.max()])
+	for how in ["stay", "out"]:
+		b = await floats(a, p, "winds", Vector3(0, 5, -14))
+		b.health = b.max_health / 4
+		b.chief.age = 0.0
+		await frames(200)
+		b.rest = INF
+		p.position = b.middle_of
+		p.health = 1000
+		b.begin("coils")
+		for i in 60 * 6:
+			await physics_frame
+			if how == "out" and b.act == "coils" and b.t > b.COIL.gathers * 0.7: # while there's still a way out
+				var off: Vector3 = (p.position - b.goal) * Vector3(1, 0, 1)
+				var to: Vector3 = off.normalized() if off.length() > 0.3 else Vector3.RIGHT
+				p.position += to * 7.5 / 60.0 * float(off.length() < 10)
+				if absf(off.length() - b.COIL.wide) < 1.6:
+					p.dodged = 0.0
+			if b.act == "winds" or not a.is_roof(p.position):
+				break
+		check((p.health < 960) == (how == "stay"), "it closes round you: %s (%d health)" % [how, p.health])
+
+	# Everything you have works on it
+	var useless := []
+	for id: String in a.Guns.ALL:
+		for level in [0, 2]:
+			b = await floats(a, p, "lies", Vector3(0, 1.8, -9 if id != "scythe" else -6))
+			p.guns.assign([a.Guns.make(id, level)])
+			p.equip(0)
+			p.drawn = 9.0
+			p.cooldown = 0
+			await frames(30)
+			aim(p, b.at)
+			Input.action_press("shoot")
+			await frames(60)
+			Input.action_release("shoot")
+			await frames(40)
+			if b.health == b.max_health and id != "gravity" or id == "gravity" and b.slow <= 0:
+				useless.append([id, level])
+	check(useless.is_empty(), "every gun does something to it %s" % [useless])
+	b = await floats(a, p, "circles")
+	b.touched_part = b.EYE
+	b.hurt(300)
+	var shut: int = b.max_health - b.health
+	b.lids = 1.0
+	b.touched_part = b.EYE
+	var was: int = b.health
+	b.hurt(300)
+	check(shut < 110 and was - b.health == 300, "its lids take most of it while they're shut (%d and %d)" % [shut, was - b.health])
+	was = b.health
+	a.blast(b.at, 3, 300)
+	check(b.health < was, "a blast hurts it")
+	b.swept(Vector3.FORWARD)
+	check(b.health < b.max_health * 0.7 and b.health > 0, "a KABOOM costs it a third")
+
+	# On a real floor: it gets you wherever you are
+	for n: int in [20, 45]:
+		await on_floor(a, n)
+		b = await floats(a, p, "circles")
+		b.rest = 0.5
+		p.max_health = 100000
+		p.health = 100000
+		var open: Array = a.map.keys().filter(func(c: Vector2i) -> bool: return a.map[c] in ".SH")
+		var longest := 0.0
+		var since := 0.0
+		var acts := {}
+		var lost := 0
+		for round_of in 16:
+			var c: Vector2i = open.pick_random()
+			while a.map[c] == " ":
+				c = open.pick_random()
+			p.position = a.cell_center(c.x, c.y) + Vector3.UP * (a.floor_y(n) + 0.02)
+			p.velocity = Vector3.ZERO
+			if round_of in [6, 11]:
+				b.chief.lately = 0.0
+				b.hurt(b.max_health * 5)
+			for i in 60 * 6:
+				var before: int = p.health
+				await physics_frame
+				acts[b.act] = true
+				since = 0.0 if p.health < before else since + 1 / 60.0
+				longest = maxf(longest, since)
+				lost += int(b.at.distance_to(b.middle_of) > 60 or b.at.y < b.ground - 3)
+		check(longest < 32 and acts.size() >= 9 and lost == 0, "floor %d: it never leaves you alone for long (%.0f s), does all it can (%s) and is never lost (%d)" % [n, longest, acts.keys(), lost])
+
+	# How it ends
+	await bare_floor(a, 20)
+	b = await floats(a, p, "circles")
+	a.alive = 1
+	a.timer = 0.0
+	b.hurt(Boss.FINAL)
+	check(b.health <= 0 and get_node_count_in_group("bowing") == 1, "it's dead, and stays up there")
+	await frames(60 * 4)
+	check(a.next == null and get_node_count_in_group("bodies") >= 5, "while they let go of each other, and it rains people (%d)" % get_node_count_in_group("bodies"))
+	var id_of: int = b.get_instance_id()
+	check(await until(func() -> bool: return not instance_from_id(id_of), 6), "the eye comes last")
+	check(await until(func() -> bool: return a.next != null, 4), "and the next floor comes")

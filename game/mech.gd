@@ -1150,7 +1150,9 @@ func hits_home(holds: bool) -> void:
 	for k in mini(found.size(), 5):
 		var e: Node3D = found[k][1]
 		arena.spray(e.position + Vector3.UP * 1.1, (ahead + Vector3.UP * 0.4).normalized(), 2.2)
-		if e.pieces and e.rising <= 0 and k == 0:
+		if e.giant:
+			e.bash(me.position)
+		elif e.pieces and e.rising <= 0 and k == 0:
 			e.wound(0, Vector3(randf_range(-0.1, 0.1), 0.05, -0.08), 90)
 		e.hurt(int(PUNCH.hurts * tough) * (4 if e.boss else 1))
 		if e.boss:

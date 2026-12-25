@@ -977,9 +977,8 @@ func changes(phase: int, fresh: bool) -> void:
 	Gore.carve(pieces[CHEST], Vector3(0.4, 0.1, -0.4) if phase == 1 else Vector3(-0.45, -0.1, -0.4), 0.3)
 	for i: int in [HEAD, CHEST]:
 		pieces[i].erase("torn")
-		Gore.measure(pieces[i])
-		pieces[i].full = maxi(int(pieces[i].full * pieces[i].left), 1)
-		Gore.measure(pieces[i])
+		pieces[i].full = maxi(pieces[i].cells.count(1), 1)
+		pieces[i].left = 1.0
 		redraw(i)
 	for e in eyes:
 		e.material_override = Arena.glow(Color("ff7a2a") if phase == 1 else Color("ff2412"), 4)

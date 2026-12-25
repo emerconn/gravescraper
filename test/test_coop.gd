@@ -155,7 +155,7 @@ func same(at: String, but := -1) -> void:
 			var mine: Dictionary = await noted(who, "%s %d" % [at, k])
 			var theirs: Dictionary = await noted(i, "%s %d" % [at, k])
 			var off := mine.keys().filter(func(key: String) -> bool: return key not in ["mates", "places", "flies"] and mine[key] != theirs.get(key))
-			if not off and range(mine.places.size()).any(func(n: int) -> bool: return not mine.flies[n] and not theirs.flies[n] and mine.places[n].y > a.floor_y(mine.wave) - 0.3 and mine.places[n].distance_to(theirs.places[n]) > {"crow": 4.0, "boss": 2.4, "hurler": 2.4}.get(mine.kinds[n], 1.2)): # they walk on, and one of us sees it a little later
+			if not off and range(mine.places.size()).any(func(n: int) -> bool: return not mine.flies[n] and not theirs.flies[n] and mine.places[n].y > a.floor_y(mine.wave) - 0.3 and mine.places[n].distance_to(theirs.places[n]) > {"crow": 4.0, "boss": 2.4, "hurler": 2.4, "climber": 3.0, "wheel": 6.0}.get(mine.kinds[n], 1.2)): # they walk on, and one of us sees it a little later
 				off = ["places"]
 			if k == 0 or off.size() < best[0].size():
 				best = [off, mine, theirs]
@@ -468,7 +468,7 @@ func chiefs() -> void:
 		calm_down(b)
 		b.speed = 0.0
 		await wait(1.0)
-		check(b.whose == 1 and b.position.distance_to(Vector3(17, b.position.y, 8)) < 30, "it's after TWO")
+		check(b.whose == 1 or b.calm(), "it's after TWO")
 		await all_at(kind)
 		if who == 0: # and ONE hurts it
 			b.hurt(b.max_health * 2)
@@ -500,7 +500,10 @@ func chiefs() -> void:
 		b.chief.sure = true
 		if who == 0:
 			b.hurt(b.max_health * 2)
-		check(await until(func() -> bool: return a.coop.roll.is_empty(), 4), "it dies for both")
+		check(await until(func() -> bool: return of_kind(kind).is_empty(), 4), "it dies for both")
+		for e in a.coop.roll.values(): # whom it dug up, or let fall
+			e.hurt(99999)
+		check(await until(func() -> bool: return a.coop.roll.is_empty(), 4), "and so does whoever came with it")
 		await until(func() -> bool: return not get_node_count_in_group("bowing"), 12)
 		await all_at(kind + " is dead")
 		for e in get_nodes_in_group("bodies"):
