@@ -283,3 +283,15 @@ to_spawn = 0
 wave = 4
 floor_cleared()
 await watch.call("clearing a floor", 3.0)
+hud.lie_down()
+need_mouse = true # the first time everything in it is new, which the real game has behind it by then
+playing = false
+await get_tree().create_timer(1.0).timeout
+playing = true
+await get_tree().create_timer(1.0).timeout
+playing = false
+await watch.call("back into your grave", 0.6)
+playing = true
+await watch.call("and out again", 0.6)
+hud.grave.climb()
+await watch.call("up along the tower", 1.6)

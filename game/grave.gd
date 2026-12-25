@@ -20,7 +20,7 @@ const WET := Color("ff3a22")
 const RISES := 1.9 # seconds from lying there to standing on the roof
 const ABOVE := 11.0 # metres over your head, where you come over the edge
 const FALLS := [1.0, 2.05] # after you died: when you go over the edge, and when you hit the bottom
-const LEANERS := [["walker", Vector2(-1.85, -1.4), 0.62], ["host", Vector2(1.95, -1.45), 0.56], ["runner", Vector2(-1.3, -2.75), 0.36], ["spitter", Vector2(1.45, -2.8), 0.36], ["walker", Vector2(2.75, -0.9), 0.42], ["runner", Vector2(-2.75, -0.85), 0.4]] # who, where they stand, and how far they lean in
+const LEANERS := [["walker", Vector2(-1.66, -1.3), 0.7], ["host", Vector2(1.74, -1.35), 0.66], ["runner", Vector2(-1.3, -2.75), 0.36], ["spitter", Vector2(1.45, -2.8), 0.36], ["walker", Vector2(2.75, -0.9), 0.42], ["runner", Vector2(-2.75, -0.85), 0.4]] # who, where they stand, and how far they lean in
 const CRUMBS := 60
 const GLOOM := 0.2 # how much light there is besides the moon and your lamp
 
@@ -415,6 +415,9 @@ func give_back() -> void:
 
 # Out of the hole and up along the tower.
 func climb() -> void:
+	if still():
+		shut()
+		return
 	how = ""
 	rising = 0.0
 	visible = true
@@ -423,6 +426,10 @@ func climb() -> void:
 	noise("dig", 0.8, 4)
 	noise("swing", 0.4, 10)
 	crumble(30, 1.0)
+
+# Whoever doesn't want the view to move by itself isn't flown anywhere either.
+func still() -> bool:
+	return hud.movement.value < 0.15
 
 func noise(what: String, pitch := 1.0, louder := 0.0) -> void:
 	if what not in Sfx.all:
@@ -457,6 +464,9 @@ func _process(delta: float) -> void:
 		tell(delta)
 	hear(delta)
 	arena.air.ambient_light_energy = GLOOM # city.gd puts it back
+	if how != "death": # whatever was wrong with your eyes, you can see down here
+		for what: String in ["saturation", "contrast", "brightness"]:
+			arena.air.set("adjustment_" + what, 1.0)
 	if landed and randf() < delta * (0.9 if how != "death" else 3.5):
 		crumble(2 if how != "death" else 5, 0.4)
 	fall(delta)
@@ -524,6 +534,8 @@ func drop() -> void:
 	if t < FALLS[0]:
 		return
 	eye.current = true
+	if still():
+		t = FALLS[1]
 	var s := (t - FALLS[0]) / (FALLS[1] - FALLS[0])
 	if s >= 1:
 		landed = true
@@ -531,9 +543,7 @@ func drop() -> void:
 		crumble(50, 1.6)
 		noise("thud", 0.5, 8)
 		noise("backfall", 0.9, 2)
-		hud.eyes.wipe()
-		for side: Vector2 in [Vector2(-1, 0.4), Vector2(1, 0.4)]:
-			hud.eyes.splash(side.normalized(), 0.2)
+		hud.eyes.wipe() # no blood on your eyes down here (the user)
 		face(1.0)
 		return
 	var end := global_transform * EYE
@@ -570,7 +580,7 @@ func lean(w: Dictionary, quick: float) -> void:
 	var arrives := smoothstep(0.1, 0.8, t - FALLS[1] - p * 0.025) if how == "death" else smoothstep(-0.8, 0.5, t - p * 0.02) # they come to see
 	var much: float = (w.lean + sin(clock * 0.5 + p) * 0.12 + sin(clock * 1.7 + p * 2) * 0.03 + w.near * 0.28 + (0.18 if how == "death" else 0.0)) * arrives
 	var middle := Vector3(0, 0, clampf(home.z, -1.3, 0.2))
-	e.position = home + Vector3.UP * (DEEP - 0.42 - (1 - arrives) * 0.9) + (home - middle).normalized() * (0.1 + (1 - arrives) * 0.5)
+	e.position = home + Vector3.UP * (DEEP - 0.34 - (1 - arrives) * 0.9) + (home - middle).normalized() * (0.1 + (1 - arrives) * 0.5)
 	e.rotation.y = atan2(home.x - middle.x, home.z - middle.z)
 	e.turn(e.HIPS, -0.35 * much, 0, 0, quick)
 	e.turn(0, -1.35 * much, sin(clock * 0.63 + p) * 0.16, sin(clock * 0.41 + p) * 0.1, quick)
@@ -585,8 +595,10 @@ func lean(w: Dictionary, quick: float) -> void:
 		var side := k * 2 - 1.0
 		var grabs := clampf(maxf(sin(clock * (0.6 + k * 0.17) + p * 1.7 + k * 2.4) * 1.4, w.near), 0, 1) * arrives # down at you, or holding on to the edge
 		var shoulder: Vector3 = in_it * e.pieces[3 + k * 2].node.global_position
-		var at_you: Vector3 = (in_it * eye.global_position - shoulder).normalized() * (0.6 + sin(clock * 3.3 + p + k * 2) * 0.07) + Vector3(sin(clock * 2.1 + p) * 0.1, sin(clock * 2.9 + k + p) * 0.07, 0)
-		var to: Vector3 = (in_it * (global_transform * (home + Vector3.UP * (DEEP + 0.03) - (home - middle).normalized() * 0.3)) + Vector3(side * 0.3, 0, 0)).lerp(shoulder + at_you, grabs)
+		var paws := Vector3(home.x * 0.5 + sin(clock * 1.9 + p + k * 2) * 0.22, 0.75 + sin(clock * 2.7 + p * 2 + k) * 0.16, home.z * 0.62 + 0.3 + side * 0.16) # at the air over you
+		var way: Vector3 = in_it * (global_transform * paws) - shoulder
+		var edge: Vector3 = in_it * (global_transform * (home + Vector3.UP * (DEEP + 0.03) - (home - middle).normalized() * 0.3)) + Vector3(side * 0.3, 0, 0)
+		var to: Vector3 = edge.lerp(shoulder + way.normalized() * minf(way.length(), 0.67), grabs)
 		e.reach(3 + k * 2, to, Vector3(side, 0.4, 0.5), quick)
 
 # --- Earth ---
