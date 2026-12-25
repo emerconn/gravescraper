@@ -93,6 +93,7 @@ var console := Console.new()
 var options := VBoxContainer.new()
 var sensitivity := HSlider.new() # multiplies the player's base sensitivity
 var movement := HSlider.new() # how much of your body's movement the view follows, 0-1
+var volume := HSlider.new() # of everything, 0-1
 var arrow := Polygon2D.new() # points at whatever just hit you
 
 # The built-in font, fattened and squeezed until it looks like something.
@@ -155,11 +156,8 @@ func fit_sheet() -> void:
 	make_letters()
 
 func build_options() -> void:
-	var title := Label.new()
-	var other := Label.new()
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	other.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	for c: Control in [title, other, show_fps, invite]:
+	var titles: Array[Label] = [Label.new(), Label.new(), Label.new()]
+	for c: Control in titles + [show_fps, invite]:
 		c.add_theme_font_override("font", plain)
 		c.add_theme_font_size_override("font_size", 17)
 		c.add_theme_color_override("font_color", BONE)
@@ -168,8 +166,8 @@ func build_options() -> void:
 		bar.bg_color = look[1]
 		bar.content_margin_top = 5
 		bar.content_margin_bottom = 5
-		sensitivity.add_theme_stylebox_override(look[0], bar)
-		movement.add_theme_stylebox_override(look[0], bar)
+		for slider: HSlider in [sensitivity, movement, volume]:
+			slider.add_theme_stylebox_override(look[0], bar)
 	for state: String in ["normal", "hover", "pressed", "hover_pressed"]:
 		var box := StyleBoxFlat.new()
 		box.bg_color = Color("2b2f2d") if state == "normal" else Color("3c423f")
@@ -181,27 +179,33 @@ func build_options() -> void:
 		for b: Button in [show_fps, invite]:
 			b.add_theme_stylebox_override(state, box)
 			b.add_theme_color_override("font_%s_color" % state, BONE)
-	sensitivity.min_value = 0.1
-	sensitivity.max_value = 3
-	sensitivity.step = 0.1
-	movement.max_value = 1
-	movement.step = 0.1
-	sensitivity.custom_minimum_size = Vector2(280, 32)
-	movement.custom_minimum_size = Vector2(280, 32)
-	sensitivity.value_changed.connect(func(v: float) -> void: title.text = "MOUSE SENSITIVITY  %.1f" % v)
 	var config := ConfigFile.new()
 	config.load(SETTINGS) # missing on the first run, which leaves the default
-	sensitivity.value = config.get_value("mouse", "sensitivity", 1.0)
-	sensitivity.value_changed.emit(sensitivity.value) # sets the title even if the value is unchanged
-	sensitivity.value_changed.connect(func(v: float) -> void:
-		config.set_value("mouse", "sensitivity", v)
-		config.save(SETTINGS))
-	movement.value_changed.connect(func(v: float) -> void: other.text = "VIEW MOVEMENT  %d%%" % roundi(v * 100))
-	movement.value = config.get_value("view", "movement", 1.0)
-	movement.value_changed.emit(movement.value)
-	movement.value_changed.connect(func(v: float) -> void:
-		config.set_value("view", "movement", v)
-		config.save(SETTINGS))
+	var sliders := HBoxContainer.new()
+	sliders.add_theme_constant_override("separation", 36)
+	for of: Array in [[sensitivity, "mouse", "sensitivity", 0.1, 3.0, func(v: float) -> String: return "MOUSE SENSITIVITY  %.1f" % v],
+		[movement, "view", "movement", 0.0, 1.0, func(v: float) -> String: return "VIEW MOVEMENT  %d%%" % roundi(v * 100)],
+		[volume, "sound", "volume", 0.0, 1.0, func(v: float) -> String: return "VOLUME  %d%%" % roundi(v * 100)]]:
+		var slider: HSlider = of[0]
+		var title: Label = titles.pop_front()
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		slider.min_value = of[3]
+		slider.max_value = of[4]
+		slider.step = 0.1 if slider != volume else 0.05
+		slider.custom_minimum_size = Vector2(236, 32)
+		slider.value = config.get_value(of[1], of[2], 1.0)
+		title.text = of[5].call(slider.value)
+		slider.value_changed.connect(func(v: float) -> void:
+			title.text = of[5].call(v)
+			config.set_value(of[1], of[2], v)
+			config.save(SETTINGS))
+		var column := VBoxContainer.new()
+		column.add_child(title)
+		column.add_child(slider)
+		sliders.add_child(column)
+	var loud := func(v: float) -> void: AudioServer.set_bus_volume_db(0, linear_to_db(maxf(v * v, 0.00001))) # squared, because that's how ears work
+	loud.call(volume.value)
+	volume.value_changed.connect(loud)
 	options.mouse_filter = Control.MOUSE_FILTER_STOP # a near miss shouldn't start the game
 	show_fps.toggle_mode = true
 	show_fps.focus_mode = Control.FOCUS_NONE # or Space would flip it while playing
@@ -224,13 +228,6 @@ func build_options() -> void:
 	buttons.add_child(invite)
 	buttons.add_child(show_fps)
 	options.add_child(buttons)
-	var sliders := HBoxContainer.new()
-	sliders.add_theme_constant_override("separation", 40)
-	for pair: Array in [[title, sensitivity], [other, movement]]:
-		var column := VBoxContainer.new()
-		column.add_child(pair[0])
-		column.add_child(pair[1])
-		sliders.add_child(column)
 	options.add_child(sliders)
 	add_child(options)
 	options.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 24)

@@ -73,10 +73,10 @@ async function run() {
 	await js('new Promise(r => { let n = 30; const f = () => n-- ? requestAnimationFrame(f) : r(); f(); })');
 
 	// Drag the sensitivity slider all the way left.
-	await mouse('mouseMoved', 440, 608);
-	await mouse('mousePressed', 440, 608, true);
-	for (let x = 400; x >= 260; x -= 35) await mouse('mouseMoved', x, 608, true);
-	await mouse('mouseReleased', 260, 608, false);
+	await mouse('mouseMoved', 340, 608);
+	await mouse('mousePressed', 340, 608, true);
+	for (let x = 305; x >= 165; x -= 35) await mouse('mouseMoved', x, 608, true);
+	await mouse('mouseReleased', 165, 608, false);
 	// Godot keeps user:// in IndexedDB, where it survives a page reload.
 	await until('sensitivity is saved in the browser', () => js(`new Promise(done => {
 		const open = indexedDB.open('/userfs');

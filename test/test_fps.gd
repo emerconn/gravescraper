@@ -250,12 +250,18 @@ func rules() -> void:
 	check(a.over, "enemies kill an idle player (floor %d)" % a.wave)
 	a.hud.sensitivity.value = 2
 	a.hud.movement.value = 0.3
+	a.hud.volume.value = 0.5
 	a.free()
 
 	a = await new_game()
 	check(a.hud.sensitivity.value == 2, "mouse sensitivity is remembered")
 	check(is_equal_approx(a.hud.movement.value, 0.3), "and so is how much the view moves")
 	a.hud.movement.value = 1
+	check(is_equal_approx(a.hud.volume.value, 0.5) and absf(AudioServer.get_bus_volume_db(0) + 12) < 0.1, "and how loud it is")
+	a.hud.volume.value = 0
+	check(AudioServer.get_bus_volume_db(0) < -90, "all the way down is silent")
+	a.hud.volume.value = 1
+	check(AudioServer.get_bus_volume_db(0) == 0, "and all the way up is as it was made")
 	a.free()
 
 func click() -> void:
