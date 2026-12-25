@@ -286,8 +286,9 @@ func refresh(from: Node3D, is_paused: bool) -> void:
 			eyes.breathe_out(arena.city.now.snow * (0.45 + 0.55 * p.strain))
 	var away := lie(delta)
 	if arena.over and away: # down there you have to read your own headstone
-		bad = 0.12
-		dread = minf(dread, 0.5)
+		bad = 0.0
+		dread = minf(dread, 0.15)
+	eyes.rinse = arena.over and away
 	eyes.show_state(bad if not bare and not paused else 0.0, clampf(dread * 0.6 - 0.12, 0, 0.45) if not bare and not paused else 0.0)
 	eyes.visible = eyes.visible and (not away or arena.over)
 	var hidden: bool = bare or p.suit != null or paused or arena.over or away

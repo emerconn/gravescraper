@@ -21,10 +21,10 @@ void vertex() {
 		VERTEX.x *= 1.0 + 0.05 * beat + winded * 0.04 * sin(TIME * 21.0);
 	} else {
 		float late = clamp(beat * 1.15 - (0.5 - UV.y) * 0.3, 0.0, 1.0); // from the top down
-		float squeeze = sin(late * 3.14159) * (0.16 + danger * 0.12);
+		float squeeze = sin(late * 3.14159) * (0.15 + danger * 0.07);
 		VERTEX *= 1.0 - squeeze;
 		VERTEX.x += VERTEX.y * squeeze * 0.35; // and it twists
-		VERTEX += vec2(sin(TIME * 47.0), cos(TIME * 53.0)) * danger * danger * 0.9;
+		VERTEX += vec2(sin(TIME * 23.0), cos(TIME * 27.0)) * danger * danger * 0.012; // half a pixel: it's as big as this one, before it's drawn larger. It stays in its place and only beats (the user)
 	}
 }
 void fragment() {

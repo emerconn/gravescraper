@@ -91,6 +91,7 @@ var soaked := 0.0 # seconds until all of it is dry
 var due := 0.0
 var wiped := false # what was there goes all at once
 var wash := 0.0 # rain, 0-1
+var rinse := false # you're dead, and it all goes within a second or two
 var bleeds := 0.0 # how badly you're hurt, so more comes down the sides
 var wide := 1.8 # as wide as this many times its height
 var hit := 0.0
@@ -128,7 +129,7 @@ func _ready() -> void:
 	dryer.material.blend_mode = CanvasItemMaterial.BLEND_MODE_SUB
 	dryer.show_behind_parent = true
 	dryer.draw.connect(func() -> void:
-		var much := (1.0 if wash < 0.3 else 2.0) / 255 if not wiped else 1.0
+		var much := (10.0 if rinse else 1.0 if wash < 0.3 else 2.0) / 255 if not wiped else 1.0
 		wiped = false
 		dryer.draw_rect(Rect2(Vector2.ZERO, wet.size), Color(much, much, much)))
 	pen.add_child(dryer)
@@ -232,7 +233,9 @@ func _process(delta: float) -> void:
 		land(Vector2(wide * (0.5 + out), randf_range(-0.02, 0.05 + 0.25 * maxf(absf(out) - 0.4, 0) * 10)), randf_range(0.012, 0.03), 0.7)
 	if soaked <= 0:
 		return
-	soaked -= DRY * (1.0 if wash < 0.3 else 2.0)
+	soaked -= DRY * (10.0 if rinse else 1.0 if wash < 0.3 else 2.0)
+	if rinse:
+		drops.clear()
 	for d in drops:
 		d.wait -= DRY
 		if d.wait > 0:

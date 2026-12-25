@@ -1306,8 +1306,12 @@ func _process(delta: float) -> void:
 	player.listen(not busy)
 	get_tree().paused = busy if not coop else busy and coop.alone() or coop.frozen() # nobody stops the game for the others
 	hud.refresh(self, paused)
-	if over:
+	if over: # what being badly hurt did to your eyes and ears is over too, or you'd see your grave like that (the user)
 		over_time += delta
+		if over_time > 1.0:
+			faint = move_toward(faint, 0, delta * 1.2)
+			cover = move_toward(cover, 0, delta * 2)
+			drain()
 
 func _physics_process(delta: float) -> void:
 	if get_tree().paused or over:
@@ -2037,7 +2041,11 @@ func listen(delta: float) -> void:
 		far_time = randf_range(12, 35)
 		play("far", player.position + Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * 9)
 	faint = move_toward(faint, hurt, delta * 1.5)
-	Sfx.muffle(maxf(faint * 0.75, smoothstep(0, 0.7, player.fall.daze)))
+	drain()
+
+# Colours and sounds go away when you're badly hurt.
+func drain() -> void:
+	Sfx.muffle(maxf(faint * 0.75, smoothstep(0, 0.7, player.fall.daze) if not over else 0.0))
 	air.adjustment_saturation = 1 - faint * 0.7
 	air.adjustment_contrast = 1 + faint * 0.15
 
