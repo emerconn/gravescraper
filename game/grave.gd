@@ -17,7 +17,8 @@ const RUST := Color("e8321c")
 const CLAY := Color("e6d3a8") # fresh scratches
 const DIM := Color("a5977a")
 const WET := Color("ff3a22")
-const RISES := 1.25 # seconds from lying there to standing on the roof
+const RISES := 1.9 # seconds from lying there to standing on the roof
+const ABOVE := 11.0 # metres over your head, where you come over the edge
 const FALLS := [1.0, 2.05] # after you died: when you go over the edge, and when you hit the bottom
 const LEANERS := [["walker", Vector2(-1.85, -1.4), 0.62], ["host", Vector2(1.95, -1.45), 0.56], ["runner", Vector2(-1.3, -2.75), 0.36], ["spitter", Vector2(1.45, -2.8), 0.36], ["walker", Vector2(2.75, -0.9), 0.42], ["runner", Vector2(-2.75, -0.85), 0.4]] # who, where they stand, and how far they lean in
 const CRUMBS := 60
@@ -503,12 +504,19 @@ func rise(delta: float) -> void:
 		return
 	var to: Transform3D = arena.player.camera.global_transform
 	var start := global_transform * Transform3D(Basis.from_euler(Vector3(UP, 0, 0)), EYE)
-	var out := smoothstep(0, 0.3, s) # first your hands, then your head
-	var up := smoothstep(0.2, 1.0, s)
-	var side := global_basis.x * sin(s * PI) * 6
+	var out := smoothstep(0, 0.2, s) # first your hands, then your head
+	var up := smoothstep(0.12, 0.58, s) # then up along the outside of the tower, higher than its walls,
+	var across := smoothstep(0.5, 0.84, s) # over the edge with the roof below you,
+	var down := smoothstep(0.76, 1.0, s) # and into your boots. Never through the floor (the user)
 	var at := start.origin + Vector3.UP * (out * 2.2 + sin(out * PI) * 0.15)
-	at = at.lerp(to.origin, pow(up, 1.6)) + (Vector3.UP * 34 * sin(up * PI) + side) * smoothstep(0, 0.4, up) # over the parapet
-	eye.global_transform = Transform3D(Basis(start.basis.get_rotation_quaternion().slerp(to.basis.get_rotation_quaternion(), smoothstep(0.45, 1, s))), at)
+	at.y = lerpf(lerpf(at.y, to.origin.y + ABOVE, up), to.origin.y, down)
+	at.x = lerpf(at.x, to.origin.x, across) + global_basis.x.x * sin(up * PI) * 3
+	at.z = lerpf(at.z, to.origin.z, across) + global_basis.x.z * sin(up * PI) * 3
+	var turn := start.basis.get_rotation_quaternion()
+	var there := to.origin - at
+	if there.length() > 1:
+		turn = turn.slerp(Basis.looking_at(there, Vector3.UP if absf(there.normalized().y) < 0.97 else -to.basis.z).get_rotation_quaternion(), smoothstep(0.36, 0.62, s))
+	eye.global_transform = Transform3D(Basis(turn.slerp(to.basis.get_rotation_quaternion(), smoothstep(0.72, 0.97, s))), at)
 	eye.fov = lerpf(FOV, arena.player.FOV, s) + sin(up * PI) * 22 * hud.movement.value
 
 # You go over the edge backwards and fall all the way down, with your eyes on where you were.

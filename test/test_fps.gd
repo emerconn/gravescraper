@@ -312,7 +312,15 @@ func grave() -> void:
 	a.playing = true
 	await frames(10)
 	check(not paused and g.rising > 0 and g.eye.current, "you climb out")
-	await frames(int(g.RISES * 60) + 10)
+	var through := []
+	var was: Vector3 = g.eye.global_position
+	for i in int(g.RISES * 60) + 10:
+		await physics_frame
+		var now: Vector3 = g.eye.global_position
+		if g.eye.current and (a.ray(was, now, a.WORLD) or a.is_roof(now) and now.y < 0.5):
+			through.append([i, now.snappedf(0.1)])
+		was = now
+	check(through.is_empty(), "over the edge of the roof, and never through it or a wall %s" % [through.slice(0, 4)])
 	check(p.camera.current and not g.visible, "and are on the roof")
 	a.wave = 3
 	a.playing = false
