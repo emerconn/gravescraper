@@ -87,6 +87,21 @@ async function run() {
 	if (await locked()) throw Error('using the slider started the game');
 	console.log('PASS web: using the slider does not start the game');
 
+	// Two people in the real room, one of them comes back, and what one sends reaches the other.
+	const met = await js(`new Promise(done => {
+		const dial = me => new WebSocket(new URL('room/testroom1?build=1&me=' + me, location.href).href.replace('http', 'ws'));
+		const a = dial('a'), said = [];
+		a.binaryType = 'arraybuffer';
+		a.onopen = () => dial('b').onopen = () => { const b = dial('b'); b.onopen = () => b.send(new Uint8Array([255, 1, 42])); };
+		a.onmessage = m => {
+			said.push(typeof m.data === 'string' ? Object.keys(JSON.parse(m.data))[0] : [...new Uint8Array(m.data)].join());
+			if (typeof m.data !== 'string') { a.close(); done(said.join(' ')); }
+		};
+		setTimeout(() => done('nothing after ' + said.join(' ')), 4000);
+	})`);
+	if (met !== 'you came left came 1,1,42') throw Error('players do not meet in a room: ' + met);
+	console.log('PASS web: players meet in a room');
+
 	// Does the browser get to act on a key, or does Godot swallow it?
 	const reaches = keys => js(`document.getElementById('canvas').dispatchEvent(
 		new KeyboardEvent('keydown', {key: 'r', code: 'KeyR', bubbles: true, cancelable: true, ...${JSON.stringify(keys)}}))`);
