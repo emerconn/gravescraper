@@ -95,6 +95,7 @@ func check_pure() -> void:
 		worst = maxf(worst, q.angle_to(Coop.Mate.turn_of(b, 0)))
 	check(worst < 0.002, "a turn comes out as it went in (%.4f off at most)" % worst)
 	check(Coop.Net.is_code(Coop.Net.new_code()) and not Coop.Net.is_code("abc'); alert(1") and not Coop.Net.is_code("ABCDEFGHI"), "only a proper code gets you into a room")
+	check(Coop.fits([1, 2.0, Vector3.ONE], [TYPE_INT, TYPE_FLOAT, TYPE_VECTOR3]) and not Coop.fits([1, NAN, Vector3.ONE], [TYPE_INT, TYPE_FLOAT, TYPE_VECTOR3]) and not Coop.fits([1, 2.0, Vector3(0, INF, 0)], [TYPE_INT, TYPE_FLOAT, TYPE_VECTOR3]) and not Coop.fits([1], []), "what isn't a number doesn't get in")
 	check(not Coop.is_state({}) and not Coop.is_way({plan = "yard"}) and Coop.is_way({}), "nonsense is thrown away")
 
 # --- The game ---
@@ -583,6 +584,40 @@ func faces() -> void:
 		await wait(1)
 		p.bare = 99
 	await same("without parasites")
+
+# One of them picks up a KABOOM.
+func bang() -> void:
+	await in_order([0, 1])
+	await enter_room()
+	a.timer = INF
+	a.to_spawn = 5
+	var p = a.player
+	p.position = Vector3(10 + who * 14, 0, 16)
+	p.god = true # the boss would get them first
+	await all_at("begin")
+	if who == 0:
+		for k in 10:
+			put("walker", Vector3(6 + k * 2.4, 0, 8 + k % 3 * 6), k % 2)
+		put("boss", Vector3(18, 0, 4), 1)
+		a.add_drop("nuke", Vector3(20, 0, 24))
+		a.coop.net.tell("drop", ["nuke", Vector3(20, 0, 24)])
+	await wait(1.5)
+	check(get_nodes_in_group("drops").size() == 1, "both see it")
+	await all_at("there")
+	if who == 0:
+		p.position = Vector3(20, 0, 24)
+	check(await until(func() -> bool: return a.city.kaboom.since < 1, 5), "one of them gets it, and it goes off for both")
+	check(get_nodes_in_group("drops").is_empty(), "there's only one for all")
+	await all_at("light")
+	var k = a.city.kaboom
+	FileAccess.open(notes + "/%d.way" % who, FileAccess.WRITE).store_string(var_to_str(k.way))
+	await wait(1)
+	check(k.way.distance_to(str_to_var(FileAccess.get_file_as_string(notes + "/%d.way" % (1 - who)))) < 0.01, "from the same side")
+	check(await until(func() -> bool: return k.over_you, 8), "it gets to both of them")
+	check(p.fall.how != "" and p.health > 0, "and throws them about (%s)" % p.fall.how)
+	await wait(3)
+	check(a.coop.roll.size() == 1 and a.score >= 600, "nobody but the boss is left, and it pays both (%d left, score %d)" % [a.coop.roll.size(), a.score])
+	await same("after it")
 
 func join() -> void:
 	if who == 0:

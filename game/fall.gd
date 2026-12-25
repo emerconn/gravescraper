@@ -85,7 +85,7 @@ func knock_down(way: Vector3) -> void:
 # The wave is here. from: which way it comes from.
 func struck(from: Vector3) -> void:
 	arena = me.arena
-	if arena.over:
+	if arena.over or me.down:
 		return
 	var lee: Dictionary = arena.shelter(me.position, from)
 	how = "down" if not lee else "stand" if lee.whole else "stagger"

@@ -25,6 +25,9 @@ const Kit := preload("res://game/kit.gd")
 const MORE := 0.6 # as many zombies again for each player after the first
 const UNHEARD := 1.5
 const BYTES := 90 # of a zombie in a message
+const MOST := 400 # zombies anybody can make you believe in,
+const AT_ONCE := 100 # living ones,
+const SPAT := 40 # and lumps of acid in the air
 const SPOKEN := ["groan", "scream", "snarl", "roar", "stomp", "knuckle", "pound", "pressure", "kneel", "ram", "shoulder", "crow_warn", "awaken", "strain", "hoist", "grasp"] # what a zombie does by itself, which everybody should hear
 const NEARER := 3.0 # metres, before a zombie turns to somebody else
 const GRUDGE := 3.0 # seconds it stays on you after you hurt it
@@ -141,6 +144,7 @@ func run(delta: float, in_menu: bool) -> void:
 	if waiting:
 		wait(delta)
 	elif net.is_due():
+		net.pace = 0.2 if busy and not roll.values().any(mine) else Net.PACE
 		if streaks:
 			net.tell("shot", streaks)
 			streaks = []
@@ -530,7 +534,7 @@ func wear(e: Enemy, flags: int) -> void:
 		else:
 			e.frozen = 0
 			e.tint()
-	if new & CRAWLS and flags & CRAWLS and not e.crawling:
+	if new & CRAWLS and flags & CRAWLS and not e.crawling and has_body(e):
 		e.crawling = true
 		e.set_hull()
 	if new & FRENZY:
@@ -590,9 +594,14 @@ func take_in(m: Array) -> void: # [from, how often they started again, what happ
 	if not waiting and m[1] == net.again & 255 and m[3]:
 		take_looks(m[0], m[3])
 
-# Whether these values are what they should be. They come from other people's computers.
+# Whether these values are what they should be, and nothing that isn't a number or is off the map. They come from other people's computers.
 static func fits(v: Array, kinds: Array) -> bool:
-	return v.size() == kinds.size() and range(v.size()).all(func(i: int) -> bool: return typeof(v[i]) == kinds[i])
+	if v.size() != kinds.size():
+		return false
+	for i in v.size():
+		if typeof(v[i]) != kinds[i] or kinds[i] == TYPE_FLOAT and not absf(v[i]) < 1e4 or kinds[i] == TYPE_VECTOR3 and not v[i].length() < 1e4:
+			return false
+	return true
 
 func hear(from: int, what: String, v: Array) -> void:
 	match what:
@@ -609,7 +618,7 @@ func hear(from: int, what: String, v: Array) -> void:
 		"born":
 			if v.size() == 2 and v[0] is Array and v[1] is int:
 				if v[1] >= 0:
-					arena.to_spawn = v[1]
+					arena.to_spawn = mini(v[1], MOST)
 				raise(v[0])
 		"hurt":
 			if fits(v, [TYPE_INT, TYPE_INT]) and roll.has(v[0]):
@@ -628,7 +637,7 @@ func hear(from: int, what: String, v: Array) -> void:
 				if v[0] == 1 and arena.wave == 0:
 					arena.start_wave()
 				if v[0] == arena.wave:
-					arena.to_spawn = v[1]
+					arena.to_spawn = clampi(v[1], 0, MOST)
 		"clear":
 			if fits(v, [TYPE_INT]) and v[0] == arena.wave and not arena.next:
 				arena.to_spawn = 0
@@ -639,10 +648,10 @@ func hear(from: int, what: String, v: Array) -> void:
 			if fits(v, [TYPE_INT]):
 				enter(v[0])
 		"want_way":
-			if v.size() == 1 and v[0] is Dictionary and is_way(v[0]) and leads():
+			if v.size() == 1 and v[0] is Dictionary and is_offered(v[0]) and leads():
 				arena.choose_way(v[0])
 		"way":
-			if v.size() == 2 and v[0] is int and v[1] is Dictionary and is_way(v[1]) and v[0] == arena.wave:
+			if v.size() == 2 and v[0] is int and v[1] is Dictionary and v[0] == arena.wave and is_offered(v[1]):
 				arena.choose_way(v[1], true)
 		"want_more":
 			if fits(v, [TYPE_INT]) and leads():
@@ -661,22 +670,30 @@ func hear(from: int, what: String, v: Array) -> void:
 				arena.quiet = true
 				for s: Variant in v:
 					if s is Array and fits(s, [TYPE_VECTOR3, TYPE_VECTOR3, TYPE_COLOR, TYPE_FLOAT, TYPE_FLOAT, TYPE_FLOAT]):
-						arena.tracer(s[0], s[1], s[2], s[3], s[4], null, s[5])
+						arena.tracer(s[0], s[1], s[2], clampf(s[3], 0.001, 0.2), clampf(s[4], 0.01, 0.5), null, s[5])
 				arena.quiet = false
 		"noise":
 			if fits(v, [TYPE_STRING, TYPE_FLOAT, TYPE_FLOAT]) and mates.has(from):
 				mates[from].flash()
-				arena.play(v[0], mates[from].global_position + Vector3.UP * 1.3, v[1], v[2])
+				arena.play(v[0], mates[from].global_position + Vector3.UP * 1.3, clampf(v[1], 0.2, 4), clampf(v[2], -30, 6))
 		"boom":
 			if fits(v, [TYPE_VECTOR3, TYPE_FLOAT]):
 				arena.quiet = true
-				arena.explode(v[0], v[1])
+				arena.explode(v[0], clampf(v[1], 0.5, 12))
 				arena.quiet = false
+		"kaboom":
+			if fits(v, [TYPE_VECTOR3]) and (v[0] * Vector3(1, 0, 1)).length() > 0.5:
+				for d: Node3D in arena.get_tree().get_nodes_in_group("drops"):
+					if d.get_meta("kind") == "nuke":
+						d.remove_from_group("drops")
+						d.queue_free()
+				arena.hud.announce(Arena.DROPS.nuke.name)
+				arena.kaboom((v[0] * Vector3(1, 0, 1)).normalized())
 		"blaze":
 			if fits(v, [TYPE_VECTOR3]):
 				Kit.Dart.blaze(arena, v[0])
 		"spit":
-			if fits(v, [TYPE_VECTOR3, TYPE_VECTOR3, TYPE_BOOL]):
+			if fits(v, [TYPE_VECTOR3, TYPE_VECTOR3, TYPE_BOOL]) and arena.get_tree().get_node_count_in_group("acid") < SPAT:
 				var orb := Orb.new()
 				orb.arena = arena
 				orb.position = v[0]
@@ -687,7 +704,7 @@ func hear(from: int, what: String, v: Array) -> void:
 		"heard":
 			if fits(v, [TYPE_STRING, TYPE_VECTOR3, TYPE_FLOAT, TYPE_FLOAT]):
 				arena.quiet = true
-				arena.play(v[0], v[1], v[2], v[3])
+				arena.play(v[0], v[1], clampf(v[2], 0.2, 4), clampf(v[3], -30, 10))
 				arena.quiet = false
 		"slam":
 			if fits(v, [TYPE_INT, TYPE_INT]) and roll.has(v[0]) and not mine(roll[v[0]]):
@@ -698,7 +715,7 @@ func hear(from: int, what: String, v: Array) -> void:
 			if fits(v, [TYPE_INT, TYPE_INT]) and roll.has(v[0]) and roll[v[0]].kind == "gargoyle" and roll[v[0]].crust > 0:
 				arena.quiet = true
 				roll[v[0]].provoked = true
-				roll[v[0]].chip(v[1])
+				roll[v[0]].chip(maxi(v[1], 0))
 				arena.quiet = false
 		"watch":
 			if fits(v, [TYPE_INT, TYPE_BOOL]) and roll.has(v[0]) and roll[v[0]].kind == "gargoyle":
@@ -737,7 +754,7 @@ func is_whole(v: Array) -> bool:
 		and (Enemy.KINDS.has(v[1]) or v[1] in ["crow", "leech"]) and v[4] in range(4)
 
 func raise(v: Array) -> void:
-	if not is_whole(v) or roll.has(v[0]) or dead.has(v[0]):
+	if not is_whole(v) or roll.has(v[0]) or dead.has(v[0]) or roll.size() > AT_ONCE:
 		return
 	var e: Enemy = arena.make_enemy(v[1])
 	e.tag = v[0]
@@ -751,7 +768,7 @@ func raise(v: Array) -> void:
 	e.raised = v[11]
 	if e.raised and e.kind == "floater":
 		e.empty = true
-	e.speed = v[13]
+	e.speed = clampf(v[13], 0, 12)
 	for i in range(1, mini(e.pieces.size(), 11)):
 		if v[9] >> i & 1:
 			e.vanish(e.pieces[i])
@@ -910,7 +927,7 @@ func lose(e: Enemy, gone: int, crawls: bool) -> void:
 			if mine(e) and i > 1 and e.health > 0:
 				e.lose(i)
 	arena.quiet = false
-	if crawls and not e.crawling:
+	if crawls and not e.crawling and has_body(e):
 		e.crawling = true
 		e.set_hull()
 	e.told_gone = gone_of(e)
@@ -973,6 +990,8 @@ func enter(n: int) -> void:
 	up = false
 	all_up = 0
 	arena.enter_next()
+	dead.clear() # nobody from down there is alive any more, and whoever comes later has to be told all of it
+	risable.clear()
 
 func start_again() -> void:
 	var tower := randi_range(1, 999999)
@@ -986,6 +1005,10 @@ func begin_again(tower: int, again: int) -> void:
 	net.said.clear()
 	finished = true
 	arena.start_over.call_deferred() # not in the middle of a frame
+
+# What's on one of the two gravestones.
+func is_offered(way: Dictionary) -> bool:
+	return not way or way == Floors.other_way(arena.tower_seed, arena.wave + 1)
 
 static func is_way(way: Dictionary) -> bool:
 	return not way or way.size() == 2 and Floors.NAMES.has(way.get("plan")) and Floors.TWISTS.has(way.get("twist"))
@@ -1036,11 +1059,11 @@ func hear_state(from: int, s: Dictionary, forced: bool) -> void:
 		Floors.picked = s.picked
 		arena.go_to_floor(maxi(s.wave, 1), false)
 	arena.wave = s.wave
-	arena.to_spawn = s.to_spawn
+	arena.to_spawn = clampi(s.to_spawn, 0, MOST)
 	for at: Variant in s.broken:
 		if at is Vector2i:
 			arena.smash(at, Vector3.UP)
-	for d: Variant in s.drops:
+	for d: Variant in s.drops.slice(0, 8):
 		if d is Array and fits(d, [TYPE_STRING, TYPE_VECTOR3]) and Arena.DROPS.has(d[0]):
 			arena.add_drop(d[0], d[1])
 	for v: Variant in s.them:

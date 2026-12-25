@@ -1522,8 +1522,7 @@ func enemy_died(e: Enemy) -> void:
 		return
 	if absf(e.position.y - e.ground) < 1 and (e.boss or drop_due and randf() < DROP_CHANCE):
 		drop_due = false
-		var kinds := DROPS.keys().filter(func(k: String) -> bool: return k != "nuke" or not coop or not coop.net.others())
-		var kind: String = "ammo" if e.boss else kinds.pick_random()
+		var kind: String = "ammo" if e.boss else DROPS.keys().pick_random()
 		add_drop(kind, e.position)
 		if coop:
 			coop.net.tell("drop", [kind, e.position])
@@ -1584,8 +1583,14 @@ func power_up(kind: String) -> void:
 			for g in player.guns:
 				player.fill(g)
 		"nuke":
-			city.kaboom.begin()
-			timer = maxf(timer, City.Kaboom.ARRIVES + player.fall.TIMES.down.over + 1) # nobody new until you stand again
+			kaboom()
+
+# from: which way it comes, if a friend picked it up. There's only one for all of you.
+func kaboom(from: Variant = null) -> void:
+	city.kaboom.begin(from)
+	timer = maxf(timer, City.Kaboom.ARRIVES + player.fall.TIMES.down.over + 1) # nobody new until you stand again
+	if from == null and coop:
+		coop.net.tell("kaboom", [city.kaboom.way])
 
 # What's between someone standing here and the wave. A wall covers all of you ("whole"), a crate or the parapet only your legs.
 # It's the same as standing in the shadow of the blast, so you can see where you're safe.

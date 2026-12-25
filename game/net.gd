@@ -49,6 +49,7 @@ var company := false # there was somebody else then
 var news: Array[Array] = [] # what the room says: [in, came, left or lost, who]
 var said: Array = [] # what happened, for the next message
 var paced := 0.0
+var pace := PACE # slower while there's nothing to see of you
 var dialled := 0.0 # seconds since we last tried
 var tower := 0 # which one you're all in,
 var again := 0 # and how often you started again: what's still on its way from the last one is ignored
@@ -121,10 +122,10 @@ func tell(what: String, values := []) -> void:
 
 # Alone you only say now and then that you're still there, or the room thinks your line is dead.
 func is_due() -> bool:
-	return is_in() and paced >= (PACE if here.size() > 1 else 5.0)
+	return is_in() and paced >= (pace if here.size() > 1 else 5.0)
 
 func speak(looks: PackedByteArray) -> void:
-	paced = fmod(paced, PACE)
+	paced = fmod(paced, pace)
 	var events := var_to_bytes(said) if said else PackedByteArray()
 	if socket and socket.get_current_outbound_buffered_amount() > JAM:
 		if not said:
@@ -144,13 +145,15 @@ func speak(looks: PackedByteArray) -> void:
 func poll(delta: float) -> void:
 	paced += delta
 	dialled += delta
+	if lost >= 0: # also while a new try neither works nor fails
+		lost += delta
 	for id: int in quiet:
 		quiet[id] += delta
 	if socket:
 		socket.poll()
 		var state := socket.get_ready_state()
 		if state == WebSocketPeer.STATE_CLOSED or state == WebSocketPeer.STATE_CONNECTING and dialled > 5:
-			hang_on(delta)
+			hang_on()
 		else:
 			while socket.get_available_packet_count():
 				var bytes := socket.get_packet()
@@ -168,13 +171,13 @@ func next() -> Array:
 		if long <= it.size() - 6:
 			var events: Variant = bytes_to_var(it.slice(6, 6 + long)) if long else []
 			quiet[int(it[0])] = 0.0
-			return [int(it[0]), it[1], events.filter(is_event) if events is Array else [], it.slice(6 + long)]
+			return [int(it[0]), it[1], events.slice(0, 300).filter(is_event) if events is Array else [], it.slice(6 + long)]
 	return [-1]
 
 static func is_event(it: Variant) -> bool:
 	return it is Array and it.size() == 2 and it[0] is String and it[1] is Array
 
-func hang_on(delta: float) -> void:
+func hang_on() -> void:
 	if socket.get_close_reason() in ["full", "old"]:
 		refused = socket.get_close_reason()
 	if refused:
@@ -185,7 +188,6 @@ func hang_on(delta: float) -> void:
 		here.clear()
 		said.clear()
 		news.append(["lost", me])
-	lost += delta
 	if dialled > 0.3 + lost / 3:
 		dial()
 

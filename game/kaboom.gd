@@ -267,13 +267,13 @@ static func bent(what: String) -> ShaderMaterial:
 		looks[what].render_priority = -1 if what == "air" else 100 # it draws what's behind it again, so what you see through comes after
 	return looks[what]
 
-# Another one goes on from where the last one was.
-func begin() -> void:
+# Another one goes on from where the last one was. from: where a friend saw it.
+func begin(from: Variant = null) -> void:
 	if since < ARRIVES + CROSSES + 1: # the same wave brings both
 		return
 	if fire < 0.02:
 		clock = 0
-		point(somewhere())
+		point(somewhere() if from == null else from)
 	else: # you may have climbed on since
 		point(way)
 	had = fire
@@ -284,7 +284,7 @@ func begin() -> void:
 	arena.player.neck.speed += Vector3(-1.1, 0.5, 0.4) # you flinch from the light
 	fragile = arena.map.keys().filter(func(c: Vector2i) -> bool: return arena.map[c] == "c")
 	fragile.shuffle()
-	fragile = fragile.slice(0, BREAKS)
+	fragile = fragile.slice(0, BREAKS) if from == null else [] # they hear about each crate
 	for e in arena.get_tree().get_nodes_in_group("enemies"): # they stop and look at the light, and then go on
 		e.pacing = 0.0
 		e.pacing_left = randf_range(0.9, 1.5)
@@ -517,7 +517,7 @@ func roll(delta: float) -> void:
 	var next: Node3D
 	var least := 0.0
 	for e in arena.get_tree().get_nodes_in_group("enemies"):
-		if e.wave != count and due(e.position) <= least: # one each step: it's a lot of work
+		if e.wave != count and due(e.position) <= least and (not arena.coop or arena.coop.mine(e) or not (e.boss or e.slams)): # one each step: it's a lot of work. What survives it feels it once, not once for each of you
 			least = due(e.position)
 			next = e
 	for e in arena.get_tree().get_nodes_in_group("bodies"):
