@@ -249,15 +249,15 @@ func struck(at: Vector3, way: Vector3) -> void:
 	wobbles += (3.4 if not dumb else 1.6) * (1.0 if (global_basis.inverse() * way).x > 0 else -1.0)
 	arena.burst(at, Color("ffd070"), 12)
 	if arena.quiet or arena.rush.bell != self or arena.next:
-		arena.play("ding", at, 0.7)
+		arena.play("bell_hammer", at, 1.24)
 		return
 	if dumb:
-		arena.play("dead_hit", at, 0.8, 4)
+		arena.play("stop_bell", at, 1.1)
 		return
 	if not rung and not arena.rush.leads(): # what it does, whoever leads has to say (rings)
-		arena.play("ding", at, 0.6)
+		arena.play("bell_hammer", at, 0.91)
 	elif rung:
-		arena.play_for_all("bell", at, 1.3, -6.0)
+		arena.play_for_all("bell_hammer", at, 1.36, -5)
 	arena.rush.ring()
 
 # It begins to swing.
@@ -268,7 +268,7 @@ func swing(secs: float) -> void:
 	left = secs
 	turn = PI / 2 - 0.5
 	strokes = 0
-	arena.play("bell", middle())
+	arena.play("bell_hammer", middle())
 	stroke(1.0)
 
 # There's hardly anybody left to call: its clapper falls out.
@@ -281,13 +281,15 @@ func fall_silent() -> void:
 	clapper.hide()
 	var iron := Arena.mesh_box(Vector3(0.15, 0.6, 0.15), Arena.matte(Color("3a3834")))
 	arena.gib_body(iron, Transform3D(Basis(), clapper.global_position + Vector3.DOWN * 0.55), AABB(Vector3(-0.08, -0.3, -0.08), Vector3(0.16, 0.6, 0.16)), Vector3(randfn(0, 0.5), -1, 0) + global_basis.z * 0.6, Arena.matte(Color("3a3834")))
-	arena.play("chain_out", clapper.global_position, 0.7)
+	arena.play("drop_clapper", clapper.global_position)
 
 # The clapper meets it: you hear it, every lamp flinches, and it goes out over the floor.
 func stroke(much: float) -> void:
 	strokes += 1
 	var at := middle()
-	arena.play("coffin_bell", at, lerpf(0.62, 0.74, much), lerpf(-7, 7, much))
+	# Only the clapper sets the rhythm. Keep the last strokes audible as the swing slows.
+	var toll := "fire_bell" if look == "fire" else "ship_bell" if look == "ship" else "gallows_bell"
+	arena.play(toll, at, lerpf(0.96, 1.01, much), lerpf(-3, 4, much))
 	arena.rush.dip = maxf(arena.rush.dip, 0.35 + 0.65 * much)
 	arena.player.shake = maxf(arena.player.shake, 0.75 * much * clampf(1.3 - at.distance_to(arena.player.position) / 26, 0.25, 1))
 	arena.by_itself(wave.bind(at, much))
@@ -358,9 +360,9 @@ func _physics_process(delta: float) -> void:
 
 func hangs_still() -> void:
 	left = 0.0
-	arena.play("dead_hit", middle(), 0.6, 4)
+	arena.play("stop_bell", middle())
 	if not arena.next:
-		arena.play("lonely", middle(), 0.8)
+		arena.play("spent_bell", middle())
 		arena.hud.announce("IT HANGS STILL")
 
 # A KABOOM gives it a new push. It only counts if it was swinging.
@@ -447,7 +449,7 @@ func mob(e: Node3D, delta: float) -> bool:
 	e.turn(1, clampf(atan2(at_it.y - 1.4, 0.8), -0.3, 0.9), 0, sin(clock * 3 + e.tag % 4) * 0.3, 0.5)
 	if randf() < 0.024:
 		wobbles += randfn(0, 1.0)
-		arena.play("ding", middle(), randf_range(0.5, 0.7), -9)
+		arena.play("bell_scuff", middle(), randf_range(0.78, 1.1))
 	return true
 
 func lets_go(e: Node3D) -> void:

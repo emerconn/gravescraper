@@ -703,6 +703,19 @@ func encounter(a, which: String) -> bool:
 			await create_timer(1.4).timeout
 			for cue: String in ["tide_in", "many_elbows", "false_sigh", "many_boots", "power_cut", "rush_front", "many_throats", "swallows_all", "last_cry", "last_burst"]:
 				assert(cue in a.heard, cue)
+		"bells":
+			for n in [1, 2, 3]:
+				a.go_to_floor(n)
+				a.timer = 1e9
+				var b = a.rush.bell
+				p.position = b.under() + b.global_basis.z * 3
+				p.position.y = a.floor_y(n) + 0.05
+				await create_timer(0.28).timeout
+				b.swing(4.8)
+				await create_timer(5.45).timeout
+				assert(b.strokes >= 5 and "stop_bell" in a.heard)
+			for name in ["gallows_bell", "fire_bell", "ship_bell"]:
+				assert(name in a.heard, name)
 		"boots":
 			p.position = a.cell_center(9, 14)
 			Input.action_press("forward")
