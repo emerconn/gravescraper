@@ -510,6 +510,7 @@ func lay_body(body: PackedByteArray, here: Vector3) -> Enemy:
 	e.limp(false)
 	for b in e.parts: # stiff
 		b.freeze = true
+	shades(e, false) # nobody sees them from up there, and with shadows each of them would be drawn twice
 	e.set_physics_process(false)
 	return e
 
@@ -528,5 +529,10 @@ func wake_one(e: Enemy) -> void:
 		b.angular_velocity = Vector3.ZERO
 		b.freeze = false
 		b.sleeping = true
+	shades(e, true)
 	e.add_to_group("bodies")
 	e.set_physics_process(true)
+
+static func shades(e: Enemy, on: bool) -> void:
+	for piece in e.pieces:
+		piece.mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

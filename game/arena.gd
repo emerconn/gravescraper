@@ -1719,8 +1719,7 @@ func seal_hole() -> void:
 			step.material_override = ground
 			step.get_child(0).hide() # its glowing edge
 		).set_delay(time)
-	rise.chain().tween_callback(mason.clear_away.bind(level))
-	rise.tween_callback(city.raise_to.bind(floor_y(wave + 1), ground_plan(tower_seed, wave + 1, 99)))
+	rise.chain().tween_callback(mason.clear_away.bind(level)) # which lets the tower reach up to under this one
 	rise.tween_callback(get_tree().call_group.bind("over_hole", "show"))
 	play("seal")
 

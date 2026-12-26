@@ -23,8 +23,9 @@ extends Node
 const Arena := preload("res://game/arena.gd")
 const Floors := preload("res://game/floors.gd")
 const Gore := preload("res://game/gore.gd")
-const MOST := 2000 # microseconds of a frame for all of this. At 120 frames a second there are 8,300, and a fight needs half
+const MOST := 1500 # microseconds of a frame for all of this. At 120 frames a second there are 8,300, and a crowded fight needs half
 const HURRIED := 6000 # when somebody is about to land on it
+const FAST := 0.0125 # seconds a frame. On a screen as fast as that only every other one has a physics step in it
 const RESTS := 60 # instead, in the tests, which count frames and must not depend on how fast the computer is
 const AHEAD := 2.0 # seconds into a floor before the next one is made ready. Nobody has come out of the ground yet
 
@@ -32,6 +33,7 @@ var arena: Node3D
 var sites: Array[Site] = [] # not done yet, or done and not in the world
 var rubble := [] # what's going, the last one first
 var rests := 0
+var seen := 0 # the last physics step
 var due := INF # seconds until the next floor is made ready, or, when it's there, the one you could take instead
 var other := {} # the way to it that you could take instead, as long as its map isn't there: it gets carved in a gravestone
 var spent := 0 # microseconds the last frame took, and the longest that was
@@ -85,6 +87,8 @@ func forget() -> void:
 func clear_away(thing: Node3D) -> void:
 	if not is_instance_valid(thing) or thing in rubble:
 		return
+	if arena.level and thing != arena.level and thing.position.y < arena.level.position.y - 1:
+		arena.city.raise_to(arena.level.position.y, Arena.ground_plan(arena.tower_seed, maxi(arena.wave, 1), 99))
 	var s := site_of(thing)
 	if s:
 		sites.erase(s)
@@ -116,6 +120,12 @@ func _process(delta: float) -> void:
 			above(Floors.picked.get(up, {}) if not arena.next else {} if up in Floors.picked else way)
 			if up % Arena.BOSS_EVERY:
 				other = way
+	var steps := Engine.get_physics_frames()
+	var stepped := steps != seen and delta < FAST and not Gore.at_once # everybody has just moved in this frame. The next one is half empty
+	seen = steps
+	if stepped and not sites.any(func(s: Site) -> bool: return s.by and not s.solid):
+		spent = 0
+		return
 	for s: Variant in sites.duplicate():
 		if not is_instance_valid(s): # whoever was told about the last one threw it away
 			continue
@@ -248,6 +258,8 @@ class Site extends Node:
 					root.remove_child(child)
 			loose.sort_custom(func(a: Node, b: Node) -> bool: return a is StaticBody3D and not b is StaticBody3D)
 			arena.game.add_child(root)
+			if arena.level and root.position.y < arena.level.position.y - 1: # the rest of the tower only reaches up to under it, or it would be inside
+				arena.city.raise_to(root.position.y, Arena.ground_plan(tower, number, 99))
 		while loose:
 			root.add_child(loose.pop_front())
 			if tired():
