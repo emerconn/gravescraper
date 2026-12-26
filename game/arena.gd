@@ -260,6 +260,7 @@ var steel := Paint.thing("steel", Color("7d8488"), 0.35, 0.6)
 var blood := matte(Color("3d0808"))
 var pit := matte(Color("0a0705"))
 static var coat := painted() # for anything made of painted blocks
+static var cloth := sewn() # and for sleeves: nothing chips off those
 static var flesh: Paint = Paint.body() # for anybody
 static var burnt: Paint = charred()
 var amber := glow(Color("ffb040"))
@@ -1172,12 +1173,11 @@ static func drawn(copies: MultiMesh, mat: Material) -> MultiMeshInstance3D:
 
 # One of a few materials that take their colour from each copy, and the colour that makes it look like this one.
 static func ink(mat: Material) -> Array:
-	var own := mat is Paint
-	if mat.emission != Color.BLACK or own and (not mat.kind or mat.how.has("wet")): # these can't share, and no floor does
+	if not mat is Paint or not mat.kind or mat.emission != Color.BLACK or mat.how.has("wet"): # these can't share, and no floor does
 		return [mat, Color.WHITE]
-	var key: Array = mat.alike() if own else Paint.like_a_thing(Paint.guess(mat.albedo_color, mat.metallic), mat.metallic)
+	var key: Array = mat.alike()
 	if key not in shared:
-		shared[key] = mat.duplicate() if own else Paint.thing(key[0], Color.WHITE)
+		shared[key] = mat.duplicate()
 		shared[key].albedo_color = Color.WHITE
 		shared[key].metallic = key[1]
 		shared[key].roughness = 0.95 - key[1] * 0.78
@@ -1381,15 +1381,9 @@ static func mesh_box(size: Vector3, mat: Material, at := Vector3.ZERO) -> MeshIn
 	m.position = at
 	return m
 
-# Everything without a texture starts from this. Each combination of a material's features is a shader of its own, which the
-# browser needs 50 ms to compile, so they all have the same ones switched on, used or not.
-static func plain() -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true
-	m.vertex_color_is_srgb = true
-	m.emission_enabled = true
-	m.emission = Color.BLACK
-	return m
+# Whatever has nothing on it but its colour, like all that glows.
+static func plain() -> Paint:
+	return Paint.new()
 
 # Something that's all skin, all bone or all wet: what it is is in the colour (tint.gd).
 static var bodily := {}
@@ -1401,7 +1395,11 @@ static func made_of(color: Color) -> Paint:
 		bodily[color] = m
 	return bodily[color]
 
-static func painted() -> StandardMaterial3D:
+# Things painted block by block: their colours are in the mesh.
+static func painted() -> Paint:
+	return Paint.thing("worn", Color.WHITE, 0.0, 0.85, {blocks = 77.0, edge = 0.0, stands = 0.0})
+
+static func sewn() -> Paint:
 	var m := plain()
 	m.roughness = 0.85
 	return m
@@ -1411,7 +1409,7 @@ static func charred() -> Paint:
 	m.albedo_color = CHAR
 	return m
 
-static func glow(color: Color, energy := 2.0) -> StandardMaterial3D:
+static func glow(color: Color, energy := 2.0) -> Paint:
 	var key := [color, energy]
 	if key not in glows:
 		var m := plain()
@@ -1421,10 +1419,10 @@ static func glow(color: Color, energy := 2.0) -> StandardMaterial3D:
 		glows[key] = m
 	return glows[key]
 
-static func matte(color: Color) -> StandardMaterial3D:
+# A thing of this colour. What it's made of goes by that.
+static func matte(color: Color) -> Paint:
 	if color not in mattes:
-		mattes[color] = plain()
-		mattes[color].albedo_color = color
+		mattes[color] = Paint.thing(Paint.guess(color, 0.0), color)
 	return mattes[color]
 
 func build_lighting() -> void:
@@ -1456,7 +1454,8 @@ func build_lighting() -> void:
 	moon.mesh = SphereMesh.new()
 	moon.mesh.radius = 58
 	moon.mesh.height = 116
-	var mat: StandardMaterial3D = matte(Color("d9e6c4")).duplicate()
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color("d9e6c4")
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.disable_fog = true
 	moon.material_override = mat

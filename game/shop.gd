@@ -58,7 +58,7 @@ func _ready() -> void:
 		for part: Node3D in find_children("*", "Label3D", false, false) + find_children("*", "OmniLight3D", false, false):
 			part.hide()
 		for m: MeshInstance3D in find_children("*", "MeshInstance3D", false, false): # its edges ran on the same power
-			if m.material_override is StandardMaterial3D and m.material_override.emission != Color.BLACK:
+			if m.material_override is Arena.Paint and m.material_override.emission != Color.BLACK:
 				m.material_override = arena.slate
 		if lid:
 			nail_shut()

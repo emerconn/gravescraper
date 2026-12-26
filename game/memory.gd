@@ -256,7 +256,7 @@ static func rubble(from: Array, middle: Vector3, many: int) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(middle)
 	var all := []
-	var big := from.filter(func(b: Array) -> bool: return not (b[2] is StandardMaterial3D and b[2].emission_enabled and b[2].emission != Color.BLACK))
+	var big := from.filter(func(b: Array) -> bool: return not (b[2] is Arena.Paint and b[2].emission != Color.BLACK))
 	big.sort_custom(func(a: Array, b: Array) -> bool: return a[1].x * a[1].y * a[1].z > b[1].x * b[1].y * b[1].z)
 	for k in mini(many, big.size() * 2):
 		var b: Array = big[k % big.size()]
@@ -370,7 +370,7 @@ func stir(site: Node, after := 2.5, fell := false) -> void:
 static func put_out(boxes: Array) -> void:
 	for b: Array in boxes:
 		var m: Material = b[2]
-		if m is StandardMaterial3D and m.emission_enabled and m.emission != Color.BLACK and m.emission_energy_multiplier > 0.5:
+		if m is Arena.Paint and m.emission != Color.BLACK and m.emission_energy_multiplier > 0.5:
 			b[2] = Arena.matte(m.albedo_color.darkened(0.8)) if m.emission_energy_multiplier > 1.5 else Arena.glow(m.albedo_color.darkened(0.62), 0.22)
 
 # You may be there already while this goes on, and shoot at them.

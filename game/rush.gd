@@ -924,7 +924,7 @@ func show_breath(delta: float) -> void:
 # Every candle goes down too.
 func dim_candles() -> void:
 	for of: Array in Arena.Dressing.candles:
-		var m: StandardMaterial3D = Arena.Dressing.candles[of]
+		var m: Arena.Paint = Arena.Dressing.candles[of]
 		m.emission_energy_multiplier = of[1] * (1 - dusk * 0.93)
 		m.albedo_color = Color(of[0]).darkened(dusk * 0.85)
 

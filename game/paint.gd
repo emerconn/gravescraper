@@ -85,7 +85,7 @@ void vertex() {
 			right = vec3(1.0, 0.0, 0.0);
 			under = vec3(0.0, -1.0, 0.0);
 		}
-		half_face = UV2.x < 0.0 ? vec2(100.0) : abs(in_face); // every corner is as far from the middle. Less than 0: it's no box
+		half_face = UV2.x < 0.0 || edge == 0.0 ? vec2(100.0) : abs(in_face); // every corner is as far from the middle. Less than 0: it's no box
 	}
 	if (still < 0.5) {
 		if (flesh > 0.5) {
@@ -331,9 +331,6 @@ func loose() -> ShaderMaterial:
 # Everything but its colour. What has the same can be drawn together (ink in arena.gd).
 func alike() -> Array:
 	return [kind, snappedf(metallic, 0.2), how.get("top", 0.0), how.get("still", 1.0), how.get("edge", 0.0), how.get("stands", 0.0), how.get("blocks", 32.0)]
-
-static func like_a_thing(what: String, metal: float) -> Array: # the same for one of those, without making it
-	return [what, snappedf(metal, 0.2), 0.0, 0.0, 0.022, 1.0, 32.0]
 
 # What it's probably made of, by its colour.
 static func guess(color: Color, metal: float) -> String:

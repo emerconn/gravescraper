@@ -108,7 +108,7 @@ func part(name: String, side: int) -> MeshInstance3D:
 		piece.paint.append(color * Color(Color.WHITE * rng.randf_range(0.82, 1.14), 1) if color != null else Color.BLACK)
 	var m := MeshInstance3D.new()
 	m.mesh = Gore.mesh_of(Gore.arrays(Gore.snapshot(piece, piece.solid)))
-	m.material_override = Arena.coat
+	m.material_override = Arena.cloth
 	add_child(m)
 	return m
 

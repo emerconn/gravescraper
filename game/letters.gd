@@ -2,6 +2,8 @@ extends RefCounted
 # The game's own letters, as if hacked into stone with a knife. Each is a few cuts; `font` makes a real font file out of them,
 # in memory, so they work wherever letters do. `cuts` has the same shapes for whoever wants to draw or build them alone.
 
+const Paint := preload("res://game/paint.gd")
+
 # For each letter how wide it is and where the knife goes: lines of points, across from 0 and up from 0 to 1.
 const SHAPES := {
 	"A": [0.64, [[0, 0, 0.3, 1], [0.32, 1, 0.64, 0], [0.13, 0.32, 0.54, 0.36]]],
@@ -274,15 +276,9 @@ static func solid(what: String, rough: float, thick: float, wide: float, deep: f
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, all)
 	var m := MeshInstance3D.new()
 	m.mesh = mesh
-	var paint := StandardMaterial3D.new() # with the same features as Arena.plain(), so it's no new shader
 	for one: Array in [["front", Color.WHITE], ["side", Color("2a100c")]]:
-		var p: StandardMaterial3D = paint.duplicate()
-		p.vertex_color_use_as_albedo = true
-		p.vertex_color_is_srgb = true
-		p.emission_enabled = true
-		p.emission = Color.BLACK
+		var p := Paint.new()
 		p.albedo_color = one[1]
-		p.cull_mode = BaseMaterial3D.CULL_BACK
 		m.set_surface_override_material(0 if one[0] == "front" else 1, p)
 		m.set_meta(one[0], p)
 	return m

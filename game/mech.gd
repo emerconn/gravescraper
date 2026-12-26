@@ -125,7 +125,7 @@ var dark := 0.0 # seconds without light
 var cracked := 0
 # Around your eyes
 var cabin: Node3D
-var gloom: StandardMaterial3D # all of it, as bright as there's light
+var gloom: Arena.Paint # all of it, as bright as there's light
 var lamp: OmniLight3D
 var headlamp := OmniLight3D.new()
 var muzzle := OmniLight3D.new()

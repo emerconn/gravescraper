@@ -82,7 +82,7 @@ func _init(number: int) -> void:
 	for n: String in BLOCKS:
 		var m: MeshInstance3D = body.shade[n]
 		m.mesh = painted(n)
-		m.material_override = Arena.coat
+		m.material_override = Arena.cloth
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	for g in guns:
 		g.top_level = true

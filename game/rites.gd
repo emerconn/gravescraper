@@ -19,7 +19,7 @@ const FIERCE := {secs = 3.5, fast = 2.3} # it goes for you for so long after you
 var rite: Dictionary
 var fierce := 0.0 # seconds left of that
 var usual := 0.0 # how fast it is otherwise
-var glow_of: StandardMaterial3D
+var glow_of: Arena.Paint
 var circle: MeshInstance3D # on the floor
 var beam: MeshInstance3D
 var threads := MultiMeshInstance3D.new() # to everyone it works on

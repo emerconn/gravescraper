@@ -170,7 +170,7 @@ func put_chains(first: int, look: Dictionary) -> void:
 		node.transform = Transform3D(Basis.looking_at(-line, Vector3.UP), foot)
 		rigging.add_child(node)
 		Look.draw(node, Look.chain(line.length(), yours))
-		var heat: StandardMaterial3D
+		var heat: Arena.Paint
 		if yours: # it gets hotter with every hit
 			heat = Arena.glow(Look.HOT, 0.55).duplicate()
 			for m in node.get_children():

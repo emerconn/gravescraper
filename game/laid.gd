@@ -616,7 +616,7 @@ Spot worn(ivec2 c, vec3 base, vec3 line) {
 Spot steel(ivec2 c, vec3 base, vec3 line) {
 	float fine = grain(c, 2, 1), fines = grain(c, 1, 2), eaten = patches(c, 64, 3) + 0.14 * (fine - 0.5) + 0.05 * fines;
 	Spot s = Spot(base * (0.76 + 0.1 * fine + 0.05 * grain(c, 7, 4)) * mix(1.06, 0.88, patches(c, 32, 5)), 0.55 + 0.12 * fine, 0.75 + 0.2 * fine, 0.0);
-	if (rnd(ivec2(c.y, (c.x + c.y * 11) / 28), 6) > 0.955 && fines > 0.2) { s.tint *= 1.35; s.rough *= 0.8; }
+	if (rnd(ivec2(c.y, (c.x + c.y * 11) / 28), 6) > 0.975 && fines > 0.2) { s.tint *= 1.35; s.rough *= 0.8; }
 	if (eaten > 0.71) { s = Spot(rust(c) * mix(1.15, 0.7, smoothstep(0.71, 0.84, eaten)), 0.4 + 0.2 * fines, 1.0, 0.85); }
 	else if (eaten > 0.685) { s.tint *= 0.72; }
 	return s;
