@@ -112,7 +112,7 @@ func _ready() -> void:
 	glow.omni_range = 7.5
 	add_child(glow)
 	position.y = -HIGH - 0.6
-	arena.play("chain", to_global(Vector3(0, HIGH, 0)), 0.7)
+	arena.play("hoist_bell", to_global(Vector3(0, HIGH, 0)))
 
 func in_reach(me: Node3D, far := 3.0) -> bool:
 	var to := global_position + Vector3.UP * 0.9 - me.global_position
@@ -148,10 +148,9 @@ func stroke(n: int) -> void:
 	speed -= way * (1.0 if n == 1 else 1.7) # away from you first
 	var here := global_position + Vector3.UP * 1.8
 	arena.by_itself(func() -> void:
-		arena.play("toll", here, 0.72, 7)
-		arena.play("bell", here, 0.55, 5)
-		arena.play("street_quake" if n > 1 else "strain", null, 0.7, 3)
-		arena.play("aftershock", null, 0.7, 2))
+		arena.play("wake_bronze" if n == 1 else "death_knell", here)
+		if n == 1:
+			arena.play("answer_dead"))
 	arena.player.shake = maxf(arena.player.shake, 0.8 if n == 1 else 1.5)
 	for k in 9 * n: # it comes out of every joint
 		var at: Vector3 = arena.player.position + Vector3(randfn(0, 5), 3.9 if arena.shell else 5.4, randfn(0, 5))
@@ -176,20 +175,18 @@ func stroke(n: int) -> void:
 
 # The frame can't hold it any longer. Comes back when it's through the floor.
 func breaks_loose() -> void:
-	arena.play("girder", global_position + Vector3.UP * HIGH, 0.7, 6)
-	arena.play("strain", global_position + Vector3.UP * HIGH, 0.7, 5)
+	arena.play("yield_iron", global_position + Vector3.UP * HIGH)
 	var end := create_tween()
 	end.tween_property(self, "rotation:z", 0.07, 0.5).set_trans(Tween.TRANS_BOUNCE)
 	await get_tree().create_timer(0.55, false).timeout
 	falls = 1.0
 	body.queue_free()
 	await get_tree().create_timer(0.2, false).timeout
-	arena.play("bell", global_position, 0.4, 9)
-	arena.play("street_quake", global_position, 0.9, 6)
+	arena.play("sink_bronze", global_position)
 
 # There's no room for it to go. The frame stands, and it swings.
 func stays() -> void:
-	arena.play("girder", global_position + Vector3.UP * HIGH, 0.7, 4)
+	arena.play("yield_iron", global_position + Vector3.UP * HIGH, 0.76)
 
 
 func _physics_process(delta: float) -> void:
@@ -200,7 +197,7 @@ func _physics_process(delta: float) -> void:
 		rotation.z += 0.35 * delta
 		glow.light_energy = 0.0
 		if position.y < -Arena.FLOOR_H - 0.4:
-			arena.play("bell", global_position, 0.32, 8)
+			arena.play("sink_bronze", global_position, 0.76)
 			arena.play("stonefall", global_position, 0.7, 6)
 			arena.player.shake = maxf(arena.player.shake, 1.2)
 			if arena.collapse:
@@ -211,15 +208,15 @@ func _physics_process(delta: float) -> void:
 		up = minf(up + delta / RISES, 1)
 		position.y = lerpf(-HIGH - 0.6, 0, smoothstep(0, 1, up))
 		if up >= 1:
-			arena.play("settle", global_position, 0.8)
-			arena.play("bell", global_position + Vector3.UP * 2, 0.62, -8)
+			arena.play("lock_frame", global_position)
+			arena.play("toll_reply", global_position + Vector3.UP * 2, 1.08, -8)
 			speed += 0.4
 	speed += (-angle * 7.5 - speed * 0.22) * delta
 	var was := angle
 	angle += speed * delta
 	swings.rotation.x = angle
 	if absf(angle) > 0.16 and signf(was - angle) != signf(angle) and absf(speed) < 0.05 and strokes: # it goes on by itself, softer and softer
-		arena.play("bell", global_position + Vector3.UP * 2, 0.6, -10 + absf(angle) * 12)
+		arena.play("toll_reply", global_position + Vector3.UP * 2, 0.76 if strokes > 1 else 1.0, -9 + absf(angle) * 12)
 	for e: Variant in starers.keys():
 		starers[e] -= delta
 		if not is_instance_valid(e) or not e.parts or starers[e] <= 0:

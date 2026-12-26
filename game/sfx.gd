@@ -20,6 +20,8 @@ const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	hoist_bell = 25.0, lock_frame = 22.0, wake_bronze = 32.0, toll_reply = 26.0, death_knell = 36.0,
+	answer_dead = 22.0, yield_iron = 26.0, sink_bronze = 28.0,
 	gallows_bell = 25.0, fire_bell = 24.0, ship_bell = 24.0, bell_hammer = 14.0, drop_clapper = 11.0,
 	stop_bell = 20.0, spent_bell = 16.0, bell_scuff = 12.0,
 	tide_in = 16.0, many_elbows = 11.0, many_boots = 17.0, false_sigh = 4.0, wrong_side = 14.0, power_cut = 10.0,
@@ -95,6 +97,8 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	hoist_bell = 2.0, lock_frame = 2.0, wake_bronze = 7.0, toll_reply = 1.0, death_knell = 8.0, answer_dead = -4.0,
+	yield_iron = 3.0, sink_bronze = 4.0,
 	gallows_bell = 2.0, fire_bell = 0.0, ship_bell = 1.0, bell_hammer = 1.0, drop_clapper = 1.0, stop_bell = 2.0,
 	spent_bell = -1.0, bell_scuff = -5.0,
 	tide_in = 2.0, many_elbows = 0.0, many_boots = 0.0, false_sigh = 0.0, wrong_side = -3.0, power_cut = 4.0,
@@ -231,6 +235,8 @@ const VOICES := 18 # sounds at once; beyond that the small ones make way
 const SMALL := ["feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	hoist_bell = 1, lock_frame = 1, wake_bronze = 2, toll_reply = 2, death_knell = 1, answer_dead = 1,
+	yield_iron = 1, sink_bronze = 2,
 	gallows_bell = 2, fire_bell = 2, ship_bell = 2, bell_hammer = 2, drop_clapper = 2, stop_bell = 2, spent_bell = 2,
 	bell_scuff = 2,
 	tide_in = 2, many_elbows = 2, many_boots = 2, false_sigh = 1, wrong_side = 2, power_cut = 2, light_eaten = 4,
@@ -578,6 +584,7 @@ static func recipes() -> Dictionary:
 						t = [[0, 0.19 if heavy else 0.065, 0.94, vary(217), 54, 0.001, 21 if heavy else 59]]}
 	Foley.voices(r)
 	Foley.guns(r)
+	Foley.deathbell(r)
 	Foley.bells(r)
 	Foley.rush(r)
 	Foley.throat_grip(r)

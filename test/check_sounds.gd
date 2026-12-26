@@ -152,18 +152,17 @@ func encounter(a, which: String) -> bool:
 			# A minute on floor four. Stage the entrances in the open stairwell, let them hunt and fight.
 			seed(4)
 			a.go_to_floor(4)
-			if a.goal: # The blackout now spawns a never-ending wave. Use the same sixteen entrances.
-				var count: int = a.to_spawn
+			if a.goal: # End the blackout before staging the entrances.
 				a.goal.finish(true)
 				a.goal.set_physics_process(false)
-				a.to_spawn = count
 			a.timer = 1e9
 			p.position = a.stairs_foot() + Vector3(0, -1.6, 5)
 			p.guns.assign([a.Guns.make("revolver")])
 			p.equip(0)
 			p.endless = false
 			var entrances := [6, 11, 13, 14, 17, 18, 18, 20, 24, 27, 28, 29, 30, 32, 35, 44]
-			assert(a.to_spawn == entrances.size())
+			# Keep this take comparable when Rush changes the size of a real wave.
+			a.to_spawn = entrances.size()
 			var cleared := false
 			# Leave extra time for a busy headless mixer. Keep exactly
 			# the first 60 seconds of real audio, with no padding.
@@ -716,6 +715,30 @@ func encounter(a, which: String) -> bool:
 				assert(b.strokes >= 5 and "stop_bell" in a.heard)
 			for name in ["gallows_bell", "fire_bell", "ship_bell"]:
 				assert(name in a.heard, name)
+		"deathbell":
+			a.go_to_floor(5)
+			a.timer = 1e9
+			a.to_spawn = 0
+			a.boss_due = false
+			a.floor_cleared()
+			for i in 300:
+				if is_instance_valid(a.toll):
+					break
+				await physics_frame
+			assert(is_instance_valid(a.toll))
+			var bell = a.toll
+			p.position = bell.global_position + bell.global_basis.z * 2.3 + Vector3.UP * 0.05
+			p.rotation.y = bell.global_rotation.y
+			await create_timer(2.9).timeout
+			assert("hoist_bell" in a.heard and "lock_frame" in a.heard)
+			bell.struck(-p.basis.z)
+			await create_timer(0.3).timeout
+			bell.struck(-p.basis.z)
+			assert("wake_bronze" in a.heard and "answer_dead" in a.heard and "death_knell" not in a.heard)
+			await create_timer(3.7).timeout
+			bell.struck(-p.basis.z)
+			await create_timer(3.0).timeout
+			assert(a.collapse and "death_knell" in a.heard and "yield_iron" in a.heard)
 		"boots":
 			p.position = a.cell_center(9, 14)
 			Input.action_press("forward")
