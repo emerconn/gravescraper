@@ -804,6 +804,20 @@ func encounter(a, which: String) -> bool:
 				put.call("walker" if i % 2 == 0 else "runner", i % 3 - 1, 2.0 + i * 0.61)
 			a.shock.discharge(p.position + Vector3(0, 1.4, -2.7))
 			await create_timer(5.4).timeout
+		"storm":
+			var bolt = a.city.bolt
+			bolt.thunder(0.21, 4, "city_crack", Vector3.ZERO, Vector3.LEFT)
+			await create_timer(3.2).timeout
+			bolt.thunder(0.94, -2, "city_roll", Vector3.ZERO, Vector3.RIGHT)
+			await create_timer(4.2).timeout
+			bolt.crawl()
+			await create_timer(4.5).timeout
+			var rod: Variant = bolt.rod()
+			bolt.home(rod if rod != null else p.position + Vector3.RIGHT * 6)
+			await create_timer(5.4).timeout
+			for cue in ["sky_tear", "city_roll", "city_crack", "roof_bolt", "lamp_sag"]:
+				assert(cue in a.heard)
+			assert(is_zero_approx(a.Sfx.blackout.volume_db))
 		"brass":
 			var at: Vector3 = a.by_stairs(0, 6.5) + Vector3.UP * 1.3
 			p.position = at - Vector3.UP * 1.3

@@ -20,6 +20,7 @@ const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	roof_bolt = 19.0, lamp_shards = 12.0, rod_spit = 9.0, lamp_return = 7.0, sky_tear = 13.0, tower_trip = 15.0,
 	cannon_brass = 8.0, belt_brass = 5.0, drone_brass = 5.0,
 	strangled = 5.0,
 	blood_floor = 4.0,
@@ -106,6 +107,8 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	city_crack = 2.0, city_roll = 1.0, cloud_roll = -1.0, fork_reply = 1.0, roof_bolt = 7.0, lamp_shards = 1.0,
+	rod_spit = 1.0, lamp_sag = 2.0, lamp_return = -3.0, sky_tear = 3.0, tower_trip = -3.0,
 	cannon_brass = 3.0, belt_brass = -1.0, drone_brass = -3.0,
 	strangled = 1.0,
 	blood_floor = 0.0,
@@ -261,6 +264,8 @@ const VOICES := 18 # sounds at once; beyond that the small ones make way
 const SMALL := ["cannon_brass", "belt_brass", "drone_brass", "blood_floor", "feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	city_crack = 2, city_roll = 2, cloud_roll = 1, fork_reply = 2, roof_bolt = 1, lamp_shards = 2, rod_spit = 3,
+	lamp_sag = 1, lamp_return = 3, sky_tear = 2, tower_trip = 2,
 	cannon_brass = 3, belt_brass = 3, drone_brass = 2,
 	strangled = 3,
 	blood_floor = 2,
@@ -639,6 +644,7 @@ static func recipes() -> Dictionary:
 							[vary(0.053), 0.08, 0.48, 3100, 760, 360, 0.002, 52]],
 						t = [[0, 0.19 if heavy else 0.065, 0.94, vary(217), 54, 0.001, 21 if heavy else 59]]}
 	Foley.voices(r)
+	Foley.storm(r)
 	Foley.empties(r)
 	Foley.current_voice(r)
 	Foley.bloodfall(r)

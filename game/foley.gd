@@ -1855,3 +1855,37 @@ static func empties(r: Dictionary) -> void:
 				blow(lip, 0.054, 0.72, 6670, weight * 1.48), ring(lip, tail * 0.68, 0.71, hz * 1.28),
 				ticks(lip + 0.021, tail * 0.5, 0.27, hz * 1.72, 4, 1)]), 0.41 + i * 0.12, i))
 		r[shell[0]] = choices
+
+static func storm(r: Dictionary) -> void:
+	r.roof_bolt = take("thunder", mix([blow(0, 0.091, 1.65, 10800, 127), blow(0.014, 0.39, 1.52, 4810, 55),
+		blow(0.049, 0.33, 1.31, 1730, 44), ticks(0.015, 0.19, 0.94, 2300, 14, 1),
+		sweep(0.054, 0.96, 1.21, 3140, 252, 0.09)]), 0.45)
+	r.lamp_shards = take("shatter", mix([ticks(0.026, 0.59, 0.83, 2430, 14, 1),
+		ticks(0.09, 0.86, 0.61, 3480, 18, 1), ring(0.16, 0.31, 0.61, 1450), blow(0.24, 0.13, 0.64, 4910, 172)]), 0.76)
+	r.rod_spit = take("ignite", mix([blow(0, 0.032, 1.13, 8310, 341), ticks(0.006, 0.061, 0.81, 2340, 5, 1),
+		sweep(0.018, 0.117, 0.81, 7600, 1140, 0.16)]), 0.31)
+	r.lamp_sag = take("flare", mix([{t = [[0, 0.49, 0.81, 361, 72, 0.021, 4]]},
+		{t = [[0, 0.41, 0.59, 691, 112, 0.008, 6]]}, sweep(0.01, 0.44, 1, 2410, 240, 0.17)]), 0.33)
+	r.lamp_return = take("click", mix([ticks(0, 0.19, 0.68, 1460, 8, 1), {t = [[0, 0.27, 0.64, 80, 239, 0.036, 7]]},
+		blow(0.247, 0.064, 0.91, 4710, 182), ring(0.25, 0.09, 0.48, 1190)]), 0.28)
+	r.sky_tear = take("snap", mix([sweep(0, 0.42, 1.15, 1870, 6900, 0.59), ticks(0.002, 0.411, 0.97, 1760, 29, 1),
+		blow(0.087, 0.14, 0.83, 6400, 108), blow(0.306, 0.124, 1.13, 4110, 87)]), 0.38)
+	r.tower_trip = take("gears", mix([{t = [[0, 1.58, 0.7, 362, 56, 0.24, 1.7]]},
+		sweep(0, 1.53, 1, 1050, 247, 0.26), ring(0.046, 1.67, 0.51, 311)]), 0.21)
+	r.lamp_shards.delay = 0.51
+	# Only the near tower has a leading edge. Behind a cloud even the
+	# first swell comes in slowly, without the attack of a recording.
+	r.city_crack = []
+	r.city_roll = []
+	for i in 3:
+		var echo := randf_range(0.18, 0.41)
+		r.city_crack.append(take("thunder", mix([blow(0, 0.128, 1.18, 7770, 93),
+			blow(0.034, 0.43, 1.3, 2820, 58), ticks(0.038, 0.26, 0.89, 1630, 19, 1),
+			blow(echo, 0.6, 0.93, 1770, 54), sweep(0.11, 1.9, 1.09, 2100, 184, 0.14),
+			sweep(echo + 0.46, 1.51, 0.73, 802, 171)]), 0.74, i))
+		r.city_roll.append(mix([sweep(0, 1.77, 1.11, 1080, 238, 0.18),
+			sweep(echo, 2.17, 1.16, 683, 165), sweep(echo + 0.79, 1.62, 0.88, 372, 181),
+			{t = [[0, 2.37, 0.46, 97, 38, 0.34, 1.3]]}]).merged({rate = 12000, loud = 0.92, drive = 1.81}))
+	r.fork_reply = take("thunder", mix([blow(0, 0.3, 1.04, 3470, 55), sweep(0, 1.36, 1, 1840, 268)]), 0.53, 2)
+	r.cloud_roll = mix([sweep(0, 2.6, 1, 238, 520, 0.37), sweep(0.78, 2.39, 1.09, 437, 153, 0.45),
+		sweep(0.28, 2.04, 0.73, 641, 203, 0.21)]).merged({rate = 11025, loud = 0.87, drive = 1.58})

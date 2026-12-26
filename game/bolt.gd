@@ -147,7 +147,7 @@ func comes() -> void:
 		var dice := randf()
 		if dice < HIDDEN:
 			glow(0.6)
-			thunder(randf_range(1.8, 3.2), -3)
+			thunder(randf_range(1.8, 3.2), -3, "cloud_roll")
 		elif dice < HIDDEN + CRAWLS and not is_inside():
 			crawl()
 		else:
@@ -179,9 +179,9 @@ func strike(at: Variant = null) -> void:
 	begin(1.0)
 	var far := eye.distance_to(foot)
 	if close:
-		thunder(0.25, 6.0)
+		thunder(0.25, 3.0, "city_crack")
 	else:
-		thunder(far / SOUND, lerpf(5, -2, smoothstep(FAR.x, FAR.y, far)))
+		thunder(far / SOUND, lerpf(5, -2, smoothstep(FAR.x, FAR.y, far)), "city_crack" if far < 180 else "city_roll")
 		arena.by_itself(knock_off.bind(city.outside * foot, clampf(far * 0.008, 0.6, 2.4)))
 
 # What it breaks off the top of a tower, burning, and that falls down its side.
@@ -225,7 +225,12 @@ func crawl() -> void:
 		branch(all, trunk[i], trunk[i] + out_there * randf_range(90, 230), randf_range(1.4, 2.4), float(i) / trunk.size(), 3)
 	draw(all)
 	begin(0.9)
-	thunder(foot.distance_to(eye) / SOUND, 1)
+	var pass_by: Vector3 = city.outside.basis * across * 9
+	var overhead: Vector3 = arena.player.camera.global_position + Vector3.UP * 6
+	var tear: Node = arena.play("sky_tear", overhead - pass_by)
+	if tear:
+		tear.create_tween().tween_property(tear, "global_position", overhead + pass_by, RUNS)
+	thunder(foot.distance_to(eye) / SOUND, 1, "city_roll", pass_by)
 
 # A flash without a bolt: somewhere behind the clouds, or because something else is that bright. from: that, on your floor.
 func glow(much := 0.8, from: Variant = null) -> void:
@@ -255,12 +260,17 @@ func begin(much: float) -> void:
 	if strokes and randf() < 0.45: # the last one takes its time
 		strokes[-1][2] = randf_range(5, 8)
 
-func thunder(late: float, louder: float) -> void:
-	var there: Vector3 = way * Vector3(1, 0, 1)
+func thunder(late: float, louder: float, cue: String, across := Vector3.ZERO, direction := Vector3.ZERO) -> void:
+	var there: Vector3 = (way if direction == Vector3.ZERO else direction) * Vector3(1, 0, 1)
 	get_tree().create_timer(maxf(late, 0.02), false).timeout.connect(func() -> void:
-		var it: Variant = arena.play("thunder", arena.player.camera.global_position + there * 7 + Vector3.UP * 4, randf_range(0.85, 1.1), louder)
+		if not is_instance_valid(arena) or not arena.is_inside_tree() or arena.over:
+			return
+		var sky: Vector3 = arena.player.camera.global_position + there * 7 + Vector3.UP * 4
+		var it: Node = arena.play(cue, sky + across, randf_range(0.87, 1.08), louder)
 		if it is AudioStreamPlayer3D:
-			it.unit_size = 40.0) # it's just as loud wherever you go
+			it.unit_size = 40.0
+			if across != Vector3.ZERO:
+				it.create_tween().tween_property(it, "global_position", sky - across, 1.85)) # it's just as loud wherever you go
 
 # --- On your own roof ---
 
@@ -303,10 +313,9 @@ func home(at: Vector3) -> void:
 			e.pacing = 0.0
 			e.pacing_left = randf_range(0.5, 1.1)
 	dip()
-	arena.play("lightning", at, randf_range(0.86, 1.02), 3)
-	arena.play("ground_strike", at, randf_range(0.8, 0.95))
+	arena.play("roof_bolt", at, randf_range(0.92, 1.05))
 	if far < 15:
-		arena.play("ringing", null, 1.23, -7)
+		arena.Sfx.stunned(get_tree(), 0.12, 0.18)
 
 # Sparks, white and then orange, what it hit in pieces, and smoke. A lamp is done for.
 func burst(at: Vector3) -> void:
@@ -342,12 +351,14 @@ func burst(at: Vector3) -> void:
 			arena.rush.lamps = arena.rush.lamps.filter(func(o: Dictionary) -> bool: return o.get("light") != l)
 			arena.rush.held.erase(l)
 			l.queue_free()
+			arena.play("lamp_shards", at)
 			stub = at
 			spits = SPITS
 
 # Every lamp up here goes out, and they stagger back on. Whatever else has a hand around one of them keeps it (rush.gd, haunt.gd).
 func dip() -> void:
 	light_up(99.0)
+	arena.play("lamp_sag")
 	for l in arena.level.get_children():
 		if l is OmniLight3D and l.has_meta("shine") and l.visible and is_instance_valid(l.get_meta("shine")) and not l.is_queued_for_deletion() and not arena.rush.held.has(l) and not (arena.haunt and arena.haunt.holds(l)):
 			var late := randf_range(0.5, 1.9)
@@ -365,6 +376,8 @@ func light_up(delta: float) -> void:
 		var on: bool = o[3] <= 0 or o[3] < 0.3 and sin(o[3] * 90) > 0.2 # it struggles
 		o[0].visible = on
 		if not arena.rush.held.has(o[0]) and not (arena.haunt and arena.haunt.holds(o[0])):
+			if delta < 1 and o[3] < 0.3 and o[3] + delta >= 0.3 and o[1] == o[0].get_meta("shine"):
+				arena.play("lamp_return", o[1].global_position, randf_range(0.91, 1.1))
 			o[1].material_override = o[2] if on else arena.slate
 	doused = doused.filter(func(o: Array) -> bool: return o[3] > 0)
 
@@ -373,6 +386,7 @@ func spit(delta: float) -> void:
 	spits -= delta
 	if int(before * 3.1) == int(spits * 3.1) or randf() < 0.4 or stub.distance_to(arena.player.position) > 60:
 		return
+	arena.play("rod_spit", stub, randf_range(0.78, 1.32))
 	var b = arena.burst(stub, Color("bfe0ff") if randf() < 0.5 else Color("ffc060"), randi_range(5, 16), 0.05)
 	b.shine = 4.0
 	b.direction = Vector3.UP
@@ -483,6 +497,8 @@ func build(eye: Vector3) -> void:
 			for k in leg.size() - 1:
 				all.append([leg[k], leg[k + 1], thick * 0.7, 1.0, float(i + k) / trunk.size()])
 			goes_dark(it)
+			var other: Vector3 = city.outside.basis * (it.foot - eye)
+			thunder(other.length() / SOUND + 0.1, -3, "fork_reply", Vector3.ZERO, other.normalized())
 	for k in randi_range(6, 9):
 		var i := randi_range(2, 26)
 		var from: Vector3 = trunk[i]
@@ -534,6 +550,8 @@ static func crooked(from: Vector3, to: Vector3, times: int, much: float) -> Arra
 # --- The tower it hit ---
 
 func goes_dark(it: Dictionary) -> void:
+	var to: Vector3 = city.outside * it.foot - arena.player.camera.global_position
+	thunder(to.length() / SOUND + 0.24, -2, "tower_trip", Vector3.ZERO, to.normalized())
 	dark.append({at = it.at, top = it.foot.y, t = -0.1, stays = randf_range(STAYS.x, STAYS.y)})
 	if dark.size() > MOST_DARK:
 		dark.pop_front()

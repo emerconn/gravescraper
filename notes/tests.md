@@ -29,6 +29,8 @@ How to run them is in [AGENTS.md](../AGENTS.md). This is what each of them does.
 
 - `--fight=brass` listens for the four sizes at first contact and checks the one thrown off the roof stays quiet.
 
+- `--fight=storm --headphones` plays thunder close to the left, far to the right, across the sky and finally on the roof.
+
 ## Files
 
 | File | What it does |
