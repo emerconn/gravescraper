@@ -8,9 +8,12 @@ extends RefCounted
 # Once damaged it also has cells (1 for each block still there), left (share remaining), box (bounds of what's left),
 # torn (blocks the last hits knocked out) and cuts (planes, in the mesh's space, that slice the blocks; what's under them stays).
 
+const Tint := preload("res://game/tint.gd")
 const BLOCK := 0.055 # about how big they are
 const SIDES := [Vector3i.RIGHT, Vector3i.LEFT, Vector3i.UP, Vector3i.DOWN, Vector3i.BACK, Vector3i.FORWARD]
-const INSIDES := [Color("a81616"), Color("d8cdb0"), Color("d98a92"), Color("8a8c84")] # flesh, bone, brain, stone
+const INSIDES := [Color(0.5, 0.055, 0.06, Tint.WET), Color(0.66, 0.59, 0.44, Tint.BONE), Color(0.56, 0.3, 0.34, Tint.WET), Color(0.54, 0.55, 0.52, Tint.DRY)] # flesh, bone, brain, stone
+const DARK := [0.45, 0.62, 0.8, 1.0, 1.25, 0.55, 0.9, 0.7, 1.1, 0.5, 0.85] # and flesh isn't the same all the way through
+const STAIN := Color(0.27, 0.025, 0.035, Tint.WET) # what's left of the skin around a hole
 
 # --- Working things out on other threads, because a body coming apart needs dozens of meshes at once ---
 #
@@ -185,6 +188,20 @@ static func holds(piece: Dictionary, at: Vector3) -> bool:
 			return true
 	return false
 
+# Whether something is still held there: an eye lies in its socket, or hangs before the face, where there's no block.
+static func around(piece: Dictionary, cells: PackedByteArray, at: Vector3) -> bool:
+	var c := cell_at(piece, at)
+	if not piece.has("eyes"):
+		return cells[index(piece.dims, c)]
+	for k in 5: # what's behind it
+		if c.z + k < piece.dims.z and cells[index(piece.dims, c + Vector3i(0, 0, k))]:
+			return true
+	return false
+
+# How many blocks that is, if they were as big as anywhere else: those of a face are smaller.
+static func many(piece: Dictionary, cells: PackedByteArray) -> int:
+	return cells.count(1) / int(piece.get("fine", 1))
+
 static func index(d: Vector3i, c: Vector3i) -> int:
 	return c.x + d.x * (c.y + d.y * c.z)
 
@@ -204,11 +221,12 @@ static func meet(piece: Dictionary, from: Vector3, dir: Vector3) -> Variant:
 		return at
 	var cells: PackedByteArray = piece.get("cells", piece.solid)
 	var inside := AABB(-piece.size / 2, piece.size).grow(0.01)
+	var step := minf(BLOCK * 0.4, piece.size.x / piece.dims.x * 0.6)
 	at += d * 0.005
 	while inside.has_point(at):
 		if cells[index(piece.dims, cell_at(piece, at))]:
 			return at
-		at += d * BLOCK * 0.4
+		at += d * step
 	return null # straight through a hole
 
 # Knocks out an uneven lump around a point. Returns how many blocks.
@@ -218,20 +236,42 @@ static func carve(piece: Dictionary, at: Vector3, radius: float) -> int:
 		piece.torn = PackedByteArray()
 		piece.torn.resize(piece.cells.size())
 	var shape := Vector3(randf_range(0.8, 1.35), randf_range(0.8, 1.35), randf_range(0.8, 1.35))
-	var low := cell_at(piece, at - shape * radius)
-	var high := cell_at(piece, at + shape * radius)
-	var hit := cell_at(piece, at)
+	var d: Vector3i = piece.dims
+	var low := cell_at(piece, at - shape * radius * 1.1)
+	var high := cell_at(piece, at + shape * radius * 1.1)
+	var cells: PackedByteArray = piece.cells # changed in here and handed back, because each time it's looked up in there costs time
+	var torn: PackedByteArray = piece.torn
+	piece.erase("cells")
+	piece.erase("torn")
+	var block: Vector3 = piece.size / Vector3(d)
+	var step := block / shape / radius
+	var from: Vector3 = (block / 2 - piece.size / 2 - at) / shape / radius # the first block, as seen from the middle of the hole, 1 is its edge
+	var hit := index(d, cell_at(piece, at))
 	var gone := 0
 	for z in range(low.z, high.z + 1):
+		var far_z := from.z + z * step.z
 		for y in range(low.y, high.y + 1):
-			for x in range(low.x, high.x + 1):
-				var c := Vector3i(x, y, z)
-				var i := index(piece.dims, c)
-				# Rough edges
-				if piece.cells[i] and (c == hit or ((center(piece, c) - at) / shape).length() < radius * randf_range(0.8, 1.1)):
-					piece.cells[i] = 0
-					piece.torn[i] = 1
+			var far_y := from.y + y * step.y
+			var off := far_z * far_z + far_y * far_y
+			if off > 1.21:
+				continue
+			var row := d.x * (y + d.y * z)
+			var last := row + high.x
+			var i := cells.find(1, row + low.x)
+			while i >= 0 and i <= last:
+				var far_x := from.x + (i - row) * step.x
+				var far := off + far_x * far_x
+				if far < 0.64 or far < 1.21 and far < pow(randf_range(0.8, 1.1), 2): # rough edges
+					cells[i] = 0
+					torn[i] = 1
 					gone += 1
+				i = cells.find(1, i + 1)
+	if cells[hit]:
+		cells[hit] = 0
+		torn[hit] = 1
+		gone += 1
+	piece.cells = cells
+	piece.torn = torn
 	for extra in piece.mesh.get_children(): # eyes, mouth
 		if extra is MeshInstance3D and extra.position.distance_to(at) < radius + 0.04:
 			extra.hide()
@@ -289,59 +329,96 @@ static func extent(piece: Dictionary, cells: PackedByteArray) -> AABB:
 	return extent_of(grid(piece.dims), piece.size, piece.dims, cells)
 
 static func extent_of(g: Dictionary, size: Vector3, d: Vector3i, cells: PackedByteArray) -> AABB:
-	var places: Array[Vector3i] = g.at
 	var low := d
 	var high := -Vector3i.ONE
 	var i := cells.find(1)
-	while i >= 0:
-		low = low.min(places[i])
-		high = high.max(places[i])
-		i = cells.find(1, i + 1)
+	while i >= 0: # a row at a time
+		var at: Vector3i = g.at[i]
+		var row := i - at.x
+		low = low.min(at)
+		at.x = cells.rfind(1, row + d.x - 1) - row
+		high = high.max(at)
+		i = cells.find(1, row + d.x) if row + d.x < cells.size() else -1
 	if high.x < 0:
 		return AABB()
 	var block := size / Vector3(d)
 	return AABB(Vector3(low) * block - size / 2, Vector3(high - low + Vector3i.ONE) * block)
 
-# Splits off everything no longer joined to the body and returns those blocks (empty if none).
+# Splits off everything no longer joined to the body and returns those blocks (empty if none). Works with whole rows of blocks at a
+# time (`runs`), because a head has two thousand.
 static func loose(piece: Dictionary) -> PackedByteArray:
 	var d: Vector3i = piece.dims
-	var g := grid(d)
-	var near: PackedInt32Array = g.near
-	var core: PackedByteArray = g.core
-	var places: Array[Vector3i] = g.at
+	var core: PackedByteArray = grid(d).core
 	var cells: PackedByteArray = piece.cells
 	var middle: bool = piece.root == Vector3.ZERO
 	var axis: int = piece.root.abs().max_axis_index()
 	var end := d[axis] - 1 if piece.root[axis] > 0 else 0
-	var kept := PackedByteArray()
-	kept.resize(cells.size())
+	var firsts := PackedInt32Array() # where each run begins,
+	var lasts := PackedInt32Array() # and ends
+	var rows := PackedInt32Array() # the first run of each row, and the one after its last
+	rows.resize(d.y * d.z + 1)
+	var kept := PackedByteArray() # 1 for a run that's joined to it
 	var queue := PackedInt32Array()
+	var row := 0
 	var i := cells.find(1)
 	while i >= 0:
-		if core[i] if middle else places[i][axis] == end:
-			kept[i] = 1
-			queue.append(i)
-		i = cells.find(1, i + 1)
-	if queue.is_empty() and piece.cuts and middle: # a slab from beside the spine
-		i = cells.find(1)
-		if i >= 0:
-			kept[i] = 1
-			queue.append(i)
+		var of := i / d.x
+		while row < of:
+			row += 1
+			rows[row] = firsts.size()
+		var to := cells.find(0, i)
+		to = (of + 1) * d.x - 1 if to < 0 or to >= (of + 1) * d.x else to - 1
+		var holds_on := false
+		if middle:
+			var k := core.find(1, i)
+			holds_on = k >= 0 and k <= to
+		elif axis == 1:
+			holds_on = of % d.y == end
+		elif axis == 2:
+			holds_on = of / d.y == end
+		else:
+			holds_on = i % d.x <= end and to % d.x >= end
+		if holds_on:
+			queue.append(firsts.size())
+		kept.append(int(holds_on))
+		firsts.append(i)
+		lasts.append(to)
+		i = cells.find(1, to + 1) if to + 1 < cells.size() else -1
+	while row < d.y * d.z:
+		row += 1
+		rows[row] = firsts.size()
+	if queue.is_empty() and piece.cuts and middle and firsts: # a slab from beside the spine
+		kept[0] = 1
+		queue.append(0)
 	var done := 0
 	while done < queue.size():
-		var from := queue[done] * 6
+		var run := queue[done]
 		done += 1
-		for k in 6:
-			var n := near[from + k]
-			if n >= 0 and cells[n] and not kept[n]:
-				kept[n] = 1
-				queue.append(n)
+		var from := firsts[run]
+		var to := lasts[run]
+		var of := from / d.x
+		var y := of % d.y
+		for side in 4:
+			if side == 0 and y == 0 or side == 1 and y == d.y - 1:
+				continue
+			var by: int = [-1, 1, -d.y, d.y][side]
+			if of + by < 0 or of + by >= d.y * d.z:
+				continue
+			for other in range(rows[of + by], rows[of + by + 1]):
+				if not kept[other] and firsts[other] - by * d.x <= to and lasts[other] - by * d.x >= from:
+					kept[other] = 1
+					queue.append(other)
 	var fell := PackedByteArray()
-	if queue.size() < cells.count(1):
-		fell = cells.duplicate()
-		for n in queue:
-			fell[n] = 0
-	piece.cells = kept
+	var left := cells.duplicate() # whoever remembers the one from before may keep it
+	if queue.size() < firsts.size():
+		fell.resize(cells.size())
+		var run := kept.find(0)
+		while run >= 0:
+			for k in range(firsts[run], lasts[run] + 1):
+				fell[k] = 1
+				left[k] = 0
+			run = kept.find(0, run + 1)
+	piece.cells = left
 	measure(piece)
 	return fell
 
@@ -355,10 +432,12 @@ static func inside(piece: Dictionary, i: int, c: Vector3i) -> int:
 	var stuff: int = piece.stuff
 	if stuff >= 0:
 		return stuff
-	if piece.brain:
-		if c.y * 3 + 3 <= d.y:
-			return 0
-		return 1 if c.x == 0 or c.z == 0 or c.x == d.x - 1 or c.z == d.z - 1 or c.y == d.y - 1 else 2
+	if piece.brain: # scalp, skull, brain
+		var out: Vector3 = piece.grid.mid[i]
+		var far := maxf(maxf(absf(out.x), absf(out.z)), out.y)
+		if out.y < -0.14:
+			return 1 if far > 0.22 and far < 0.36 else 0 # the jaw
+		return 0 if far > 0.41 else 1 if far > 0.3 else 2
 	var root: Vector3 = piece.root
 	if root == Vector3.ZERO: # ribs and a spine
 		var rim := c.x == 0 or c.z == 0 or c.x == d.x - 1 or c.z == d.z - 1
@@ -367,8 +446,10 @@ static func inside(piece: Dictionary, i: int, c: Vector3i) -> int:
 	return core[i]
 
 static func raw_of(piece: Dictionary, i: int, c: Vector3i) -> Color:
-	var color: Color = INSIDES[inside(piece, i, c)]
-	return color * (0.82 + posmod(i * 37, 11) * 0.03)
+	var what := inside(piece, i, c)
+	var some: int = posmod(i * 37, 11)
+	var much: float = DARK[some] if what == 0 or what == 2 else 0.82 + some * 0.03
+	return Tint.dim(INSIDES[what], much if what != 2 else 0.5 + much * 0.5)
 
 # A block with its cut-off side missing: [points, way it faces, layer] for each face.
 static func sliced(faces: Array, cuts: Array) -> Array:
@@ -431,35 +512,46 @@ static func arrays(piece: Dictionary) -> Array:
 		var m := Vector3(side) * half
 		outs.append(Vector3(side))
 		corners.append_array([m - u - v, m + u - v, m + u + v, m - u + v])
+	var bleeds: bool = piece.stuff < 1
+	var order := PackedInt32Array()
 	var at := cells.find(1)
 	while at >= 0:
 		var mid := middles[at] * size
 		var cuts: Array = all_cuts.filter(func(p: Plane) -> bool: return p.distance_to(mid) > -half.dot(p.normal.abs())) if all_cuts else []
 		var faces := []
 		var raw := Color(0, 0, 0, 0)
+		var open := 0 # a bit for each side you see
+		var wound := 0 # and for those that were inside
 		for k in 6:
 			var other := near[at * 6 + k]
-			var hidden: bool = other >= 0 and cells[other]
+			if other < 0:
+				open |= 1 << k
+			elif not cells[other]:
+				open |= 1 << k
+				if solid[other]:
+					wound |= 1 << k
+		var skin: Color = paint[at]
+		if wound and bleeds: # it bleeds over what's left of the skin around it
+			skin = Color(skin.lerp(STAIN, 0.45 + 0.4 * float(at & 1)), Tint.WET)
+		for k in 6 if open or cuts else 0:
+			var hidden: bool = not open >> k & 1
 			if hidden and not cuts:
 				continue
-			var layer := -1 if hidden else 0 if other < 0 or not solid[other] else 1 # 0 is painted
+			var layer: int = -1 if hidden else wound >> k & 1 # 0 is painted
 			var q := k * 4
 			if cuts:
 				faces.append([PackedVector3Array([mid + corners[q], mid + corners[q + 1], mid + corners[q + 2], mid + corners[q + 3]]), outs[k], layer])
 				continue
-			points.append(mid + corners[q])
-			points.append(mid + corners[q + 2])
-			points.append(mid + corners[q + 1])
-			points.append(mid + corners[q])
-			points.append(mid + corners[q + 3])
-			points.append(mid + corners[q + 2])
 			if layer and raw.a == 0:
 				raw = raw_of(piece, at, places[at])
-			var color: Color = raw if layer else paint[at]
+			var color: Color = raw if layer else skin
 			var out := outs[k]
-			for i in 6:
+			var first := points.size()
+			for j in 4:
+				points.append(mid + corners[q + j])
 				normals.append(out)
 				colors.append(color)
+			order.append_array([first, first + 2, first + 1, first, first + 3, first + 2])
 		if cuts:
 			raw = raw_of(piece, at, places[at])
 			for face: Array in sliced(faces, cuts):
@@ -468,15 +560,17 @@ static func arrays(piece: Dictionary) -> Array:
 					continue
 				var around: PackedVector3Array = face[0]
 				var out: Vector3 = face[1]
-				var color: Color = raw if layer else paint[at]
+				var color: Color = raw if layer else skin
+				var first := points.size()
+				var turn := 0.0
 				for i in range(2, around.size()):
-					var a := around[0]
-					var b := around[i - 1]
-					var e := around[i]
-					points.append_array([a, b, e] if (b - a).cross(e - a).dot(out) < 0 else [a, e, b])
-					for j in 3:
-						normals.append(out)
-						colors.append(color)
+					turn += (around[i - 1] - around[0]).cross(around[i] - around[0]).dot(out)
+				points.append_array(around)
+				for i in around.size():
+					normals.append(out)
+					colors.append(color)
+				for i in range(2, around.size()):
+					order.append_array([first, first + i - 1, first + i] if turn < 0 else [first, first + i, first + i - 1])
 		at = cells.find(1, at + 1)
 	if points.is_empty():
 		return []
@@ -485,6 +579,7 @@ static func arrays(piece: Dictionary) -> Array:
 	made[Mesh.ARRAY_VERTEX] = points
 	made[Mesh.ARRAY_NORMAL] = normals
 	made[Mesh.ARRAY_COLOR] = colors
+	made[Mesh.ARRAY_INDEX] = order
 	return made
 
 # Breaks a snapshot into a few uneven lumps, never the same ones twice: [mesh arrays, box around it, where it was (-0.5 to 0.5)]

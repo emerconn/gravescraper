@@ -2680,7 +2680,7 @@ func add_gib(piece: Dictionary, cells: Variant, speed: Vector3, with := []) -> R
 	if cells != null or piece.get("stale", 0):
 		Gore.dress(m, piece, cells if cells != null else piece.cells)
 	for extra in piece.mesh.get_children(): # its eyes go with it
-		if extra is MeshInstance3D and extra.visible and (cells == null or cells[Gore.index(piece.dims, Gore.cell_at(piece, extra.position))]) and not Gore.is_cut(piece, extra.position):
+		if extra is MeshInstance3D and extra.visible and (cells == null or Gore.around(piece, cells, extra.position)) and not Gore.is_cut(piece, extra.position):
 			m.add_child(extra.duplicate())
 	for other: Dictionary in with:
 		var o := MeshInstance3D.new()

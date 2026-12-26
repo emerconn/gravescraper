@@ -1479,10 +1479,10 @@ static func light_eyes(m: MeshInstance3D, bone: Dictionary, color: Color) -> Arr
 	var skull: float = bone.size.x / 0.4
 	var cells: PackedByteArray = bone.get("cells", bone.solid)
 	for k in 2:
-		var at := Vector3((k * 2 - 1) * 0.088, 0.06, -0.197) * skull
-		if not cells[Gore.index(bone.dims, Gore.cell_at(bone, at))] or Gore.is_cut(bone, at): # shot out
+		var at: Vector3 = bone.eyes[k] * skull if bone.has("eyes") else Vector3((k * 2 - 1) * 0.088, 0.06, -0.197) * skull
+		if not Gore.around(bone, cells, at) or Gore.is_cut(bone, at): # shot out
 			continue
-		var eye := Arena.mesh_box(Vector3(0.075, 0.05, 0.03) * skull, Arena.glow(color, 1.7 if color.r > 0.5 else 1.1), at)
+		var eye := Arena.mesh_box((Arena.Bodies.Faces.EYE if bone.has("eyes") else Vector3(0.075, 0.05, 0.03)) * skull, Arena.glow(color, 1.7 if color.r > 0.5 else 1.1), at)
 		eye.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		m.add_child(eye)
 		all.append(eye)
@@ -1843,7 +1843,6 @@ static func scrap(kind: String, look: int, part: String, big := 1.0) -> Dictiona
 	var name := part.rstrip("01")
 	var hinge: Vector3 = {chest = Vector3(0, 0.01 - model.size.y / 2, 0), head = Vector3(0, -0.2, 0), hips = Vector3(0, 0.12, 0), thigh = Vector3(0, 0.15, 0), shin = Vector3(0, 0.15, 0.064), arm = Vector3(0, 0.14, 0), hand = Vector3(0, 0.19, 0)}[name]
 	var it := model.duplicate()
-	it.erase("arrays")
 	it.merge({hinge = hinge, what = [kind, look, part], big = big, shape = model.mesh}, true)
 	it.erase("mesh")
 	Gore.split(it)

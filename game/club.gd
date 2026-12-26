@@ -15,7 +15,6 @@ const WORN := 3 # after so many slaps it's a bone, and one more breaks it
 const UPPER := 0.31 # metres, from its shoulder to its elbow
 const LOWER := 0.38 # and on to the end of its hand
 const GRIP := 0.1 # how far from the stump your fist is
-const EYES := [Vector3(-0.088, 0.06, -0.197), Vector3(0.088, 0.06, -0.197)]
 # A slap, as your eyes see it: [when, where your fist is, which way the arm points from there]. Up behind your shoulder, across, and back.
 const SLAP := [[0.0, Vector3(-0.44, -0.29, -0.56), Vector3(-0.4, 0.75, -0.5)], [0.09, Vector3(-0.56, -0.08, -0.32), Vector3(-0.5, 0.86, 0.35)], [0.17, Vector3(-0.1, -0.1, -0.62), Vector3(0.1, 0.4, -1)],
 	[0.25, Vector3(0.14, -0.26, -0.5), Vector3(0.95, 0.05, -0.55)], [0.34, Vector3(0.02, -0.4, -0.45), Vector3(0.6, 0.35, -0.5)], [0.52, Vector3(-0.44, -0.29, -0.56), Vector3(-0.4, 0.75, -0.5)]]
@@ -93,7 +92,7 @@ static func dress(on: Node3D, name: String, number: int) -> Node3D:
 			var c: Vector3i = g.at[i]
 			var rough := hash([name, i]) % 100
 			if name == "head": # it's smashed in from above
-				cells[i] = int(cells[i] and c.y < model.dims.y - worn * 1.4 + rough * 0.012)
+				cells[i] = int(cells[i] and c.y < model.dims.y - (worn * 1.4 + rough * 0.012) * model.dims.y / 7.0)
 			elif not g.core[i] and rough < [0, 40, 75, 100][worn]: # the flesh goes, the bone stays
 				cells[i] = 0
 			elif g.core[i]:
@@ -104,8 +103,8 @@ static func dress(on: Node3D, name: String, number: int) -> Node3D:
 	m.material_override = Arena.coat
 	on.add_child(m)
 	if name == "head":
-		for at: Vector3 in EYES.slice(0, 2 if worn < 2 else 1):
-			var eye := Arena.mesh_box(Vector3(0.075, 0.05, 0.03), Arena.glow(Color("ffd23a"), 3), at)
+		for at: Vector3 in Bodies.model(kind, who % Bodies.LOOKS if guise < 0 else 0, "head").eyes.slice(0, 2 if worn < 2 else 1):
+			var eye := Arena.mesh_box(Bodies.Faces.EYE, Arena.glow(Color("ffd23a"), 3), at)
 			eye.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			on.add_child(eye)
 	return on

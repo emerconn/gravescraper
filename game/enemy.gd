@@ -338,7 +338,10 @@ func _ready() -> void:
 	var shine := Arena.glow(Color("ffd23a") if not boss else Color("ff3a2a"), 3)
 	for i in 2:
 		var side := i * 2 - 1.0
-		eyes.append(detail(neck.get_child(0), Vector3(0.075, 0.05, 0.03) * skull, shine, Vector3(side * 0.088, 0.06, -0.197) * skull)) # in front of the sockets, or they flicker
+		if pieces[1].has("eyes"):
+			eyes.append(detail(neck.get_child(0), Bodies.Faces.EYE * skull, shine, pieces[1].eyes[i] * skull))
+		else: # a boss has them in front of its sockets
+			eyes.append(detail(neck.get_child(0), Vector3(0.075, 0.05, 0.03) * skull, shine, Vector3(side * 0.088, 0.06, -0.197) * skull))
 		var thigh := part(2 + i * 2, "thigh%d" % i, pelvis, Vector3(side * stance, -0.05, 0), Vector3(0, -0.15, 0), Vector3(0, 0.15, 0), 6, 1.0)
 		part(7 + i * 2, "shin%d" % i, thigh, Vector3(0, -THIGH, 0), Vector3(0, -0.15, -0.064), Vector3(0, 0.15, 0.064), 4, 0.9)
 		var arm := part(3 + i * 2, "arm%d" % i, spine, Vector3(side * wide, chest.y - 0.08, 0), Vector3(0, -0.14, 0), Vector3(0, 0.14, 0), 3, 1.3)
@@ -1907,6 +1910,10 @@ func struck(from: Vector3, dir: Vector3) -> Dictionary:
 			found = {piece = i, on_piece = at, position = where}
 	return found
 
+# How big a hole that makes. A head has less to it than it looks, with its mouth open and its sockets.
+func hole_of(i: int, power: int) -> float:
+	return clampf(0.14 + power * 0.0011, 0.15, 0.2 if i == 1 else 0.3) * (0.75 if is_limb(i) else 0.9 if i == 1 and not boss else 1.0) * (0.6 if boss else 0.8 if kind == "brute" else 1.0)
+
 func wound(i: int, at: Vector3, power: int) -> void:
 	var piece := pieces[i]
 	if piece.has("gone") or boss and not is_arm(i) and piece.get("left", 1.0) < BOSS_LEAST:
@@ -1915,8 +1922,7 @@ func wound(i: int, at: Vector3, power: int) -> void:
 		if gear:
 			gear.hit(i, at, power)
 		return
-	var radius := clampf(0.14 + power * 0.0011, 0.15, 0.2 if i == 1 else 0.3) * (0.75 if is_limb(i) else 1.0) * (0.6 if boss else 0.8 if kind == "brute" else 1.0)
-	var chunks := Gore.carve(piece, at, radius)
+	var chunks := Gore.carve(piece, at, hole_of(i, power))
 	if arena.coop and not arena.quiet:
 		arena.coop.wounded(self, i, at, power)
 	knock(i, at, power)
@@ -1939,12 +1945,12 @@ func show_wound(i: int, at: Vector3, power: int, from: Vector3) -> void:
 	if piece.has("gear"):
 		return
 	hit_from = from
-	Gore.carve(piece, at, clampf(0.14 + power * 0.0011, 0.15, 0.2 if i == 1 else 0.3) * (0.75 if is_limb(i) else 1.0) * (0.6 if boss else 0.8 if kind == "brute" else 1.0))
+	Gore.carve(piece, at, hole_of(i, power))
 	if lives_here():
 		knock(i, at, power)
 	arena.spray(piece.mesh.global_transform * at, away(), clampf(0.25 + power * 0.008, 0.3, 1.5))
 	if piece.has("torn"):
-		if piece.torn.count(1) > 4:
+		if Gore.many(piece, piece.torn) > 4:
 			arena.add_gib(piece, piece.torn, away() * randf_range(2, 5) + random_direction() * 1.5 + Vector3.UP * randf_range(1, 3.5))
 		piece.erase("torn")
 	arena.play("gore", global_position + Vector3.UP, clampf(1.15 - power * 0.0025, 0.7, 1.15))
@@ -2202,11 +2208,11 @@ func settle(i: int) -> void:
 		return
 	var was_lost := is_lost(i)
 	if piece.has("torn"): # what the shots knocked out flies off in one lump
-		if piece.torn.count(1) > 4:
+		if Gore.many(piece, piece.torn) > 4:
 			arena.add_gib(piece, piece.torn, away() * randf_range(2, 5) + random_direction() * 1.5 + Vector3.UP * randf_range(1, 3.5))
 		piece.erase("torn")
 	var fell := Gore.loose(piece)
-	if fell.count(1) > 3:
+	if Gore.many(piece, fell) > 3:
 		arena.play("chunk", position)
 		arena.Graft.falls(self, i, fell, (piece.mesh.global_position - arena.player.position).normalized() * 3 + Vector3.UP * 2)
 	redraw(i)
@@ -2220,7 +2226,7 @@ func settle(i: int) -> void:
 			sever(j, away() * 2 + Vector3.UP * 2)
 			lose(j)
 	if is_lost(i) and not was_lost and not (boss and health > 0 and not is_arm(i)):
-		if i > 1 and fell.count(1) <= 3 and piece.left > 0 and not boss: # hanging by a thread
+		if i > 1 and Gore.many(piece, fell) <= 3 and piece.left > 0 and not boss: # hanging by a thread
 			sever(i, Vector3.UP * 2)
 		lose(i)
 

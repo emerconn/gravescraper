@@ -548,8 +548,8 @@ static func lit_head(look: int) -> Mesh:
 		tool.set_material(Arena.coat)
 		tool.commit(mesh)
 		var shine := SurfaceTool.new()
-		for side: float in [-1, 1]:
-			shine.append_from(Arena.box_mesh(Vector3(0.09, 0.06, 0.04)), 0, Transform3D(Basis(), Vector3(side * 0.088, 0.06, -0.2)))
+		for at: Vector3 in Bodies.model("host", look, "head").eyes:
+			shine.append_from(Arena.box_mesh(Bodies.Faces.EYE * 1.25), 0, Transform3D(Basis(), at))
 		shine.set_material(Arena.glow(Color("ffb040"), 3))
 		shine.commit(mesh)
 		made[name] = {mesh = mesh}

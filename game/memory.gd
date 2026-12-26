@@ -693,7 +693,7 @@ func lay_body(body: PackedByteArray, here: Vector3) -> Enemy:
 			Gore.measure(piece)
 			e.redraw(i)
 			for extra in piece.mesh.get_children(): # what it wore there
-				if extra is MeshInstance3D and not piece.cells[Gore.index(piece.dims, Gore.cell_at(piece, extra.position))]:
+				if extra is MeshInstance3D and not Gore.around(piece, piece.cells, extra.position):
 					extra.hide()
 	for i: int in hung:
 		var on: int = now.get(hung[i], hung[i] if hung[i] < e.own else -1)

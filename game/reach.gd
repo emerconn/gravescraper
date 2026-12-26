@@ -1255,8 +1255,8 @@ static func thing(it: Dictionary) -> Node3D:
 			skull.material_override = Arena.coat
 			skull.position = Vector3(0, -0.34, 0.02)
 			skull.scale = Vector3.ONE * 0.8
-			for side: float in [-1, 1]:
-				skull.add_child(Arena.mesh_box(Vector3(0.075, 0.05, 0.03), Arena.glow(Color("ffd23a"), 3), Vector3(side * 0.088, 0.06, -0.197)))
+			for at: Vector3 in Bodies.model("walker", it.get("look", 1), "head").eyes:
+				skull.add_child(Arena.mesh_box(Bodies.Faces.EYE, Arena.glow(Color("ffd23a"), 3), at))
 			root.add_child(skull)
 			for i in 7:
 				var lock := Arena.mesh_box(Vector3(0.022, 0.19, 0.02), Arena.matte(Color("0e0a08") if i % 2 else Color("1c120c")), Vector3(sin(i * 2.4) * 0.05, -0.1, cos(i * 2.4) * 0.05))

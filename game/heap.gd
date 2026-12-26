@@ -1437,11 +1437,11 @@ func settle(i: int) -> void:
 	if piece.has("gone"):
 		return
 	if piece.has("torn"):
-		if piece.torn.count(1) > 4:
+		if Gore.many(piece, piece.torn) > 4:
 			arena.add_gib(piece, piece.torn, away() * randf_range(2, 5) + random_direction() * 1.5 + Vector3.UP * randf_range(1, 3.5))
 		piece.erase("torn")
 	var fell := Gore.loose(piece)
-	if fell.count(1) > 3:
+	if Gore.many(piece, fell) > 3:
 		arena.add_gib(piece, fell, away() * 2 + Vector3.UP * 2)
 	redraw(i)
 	if piece.left < 0.34 and health > 0 and part_of.has(i): # there's nothing left to sew to anything

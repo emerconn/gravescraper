@@ -390,7 +390,7 @@ func ring() -> Array:
 func dress() -> void:
 	var cloth: String = {summoner = "2c0b12", necromancer = "10211a"}[kind]
 	var dark: String = {summoner = "1a070c", necromancer = "0a1511"}[kind]
-	const BONE := "c9bd98"
+	const BONE := "9c8f69"
 	var skirt := []
 	for k in 10: # long rags all the way round
 		var a := k * TAU / 10
@@ -398,11 +398,12 @@ func dress() -> void:
 		skirt.append([cloth if k % 2 else dark, Vector3(0.17, long, 0.03), Vector3(cos(a) * 0.23, -long / 2 + 0.05, sin(a) * 0.17), Vector3(0, PI / 2 - a, 0)])
 	pieces[HIPS].mesh.add_child(Bodies.prop("skirt" + kind, skirt))
 	if kind == "summoner": # a stag's skull for a face
-		var skull := [[BONE, Vector3(0.17, 0.13, 0.2), Vector3(0, -0.07, -0.27)], [BONE, Vector3(0.12, 0.09, 0.1), Vector3(0, -0.09, -0.4)], [BONE, Vector3(0.36, 0.08, 0.1), Vector3(0, 0.13, -0.19)],
-			[BONE, Vector3(0.3, 0.16, 0.24), Vector3(0, 0.19, -0.04)], ["1a070c", Vector3(0.03, 0.03, 0.02), Vector3(-0.03, -0.08, -0.45)], ["1a070c", Vector3(0.03, 0.03, 0.02), Vector3(0.03, -0.08, -0.45)]]
+		var skull := [[BONE, Vector3(0.17, 0.11, 0.2), Vector3(0, -0.07, -0.27)], ["84774f", Vector3(0.09, 0.05, 0.24), Vector3(0, -0.01, -0.28)], ["6b5f40", Vector3(0.12, 0.09, 0.1), Vector3(0, -0.09, -0.4)], [BONE, Vector3(0.36, 0.06, 0.1), Vector3(0, 0.13, -0.19)],
+			["5c5136", Vector3(0.18, 0.03, 0.17), Vector3(0, -0.14, -0.26)], ["7c7049", Vector3(0.1, 0.09, 0.05), Vector3(0, 0.09, -0.225)], ["1a070c", Vector3(0.012, 0.16, 0.03), Vector3(0.04, 0.2, -0.155), Vector3(0, 0, 0.3)],
+			["84774f", Vector3(0.3, 0.09, 0.26), Vector3(0, 0.17, -0.04)], [BONE, Vector3(0.24, 0.08, 0.2), Vector3(0, 0.25, -0.03)], ["1a070c", Vector3(0.03, 0.03, 0.02), Vector3(-0.03, -0.08, -0.45)], ["1a070c", Vector3(0.03, 0.03, 0.02), Vector3(0.03, -0.08, -0.45)]]
 		for side: float in [-1, 1]:
 			for b: Array in [[0.3, 0.16, 0.36, 0.6], [0.34, 0.3, 0.6, 0.15], [0.2, 0.2, 0.52, -0.5], [0.22, 0.42, 0.66, 0.9], [0.18, 0.27, 0.82, -0.35], [0.15, 0.38, 0.5, 1.2]]: # long, out, up, slant
-				skull.append([BONE, Vector3(0.035, b[0], 0.035), Vector3(side * b[1], b[2], 0.02), Vector3(0.12, 0, -side * b[3])])
+				skull.append([BONE if b[0] > 0.25 else "746842", Vector3(0.035, b[0], 0.035), Vector3(side * b[1], b[2], 0.02), Vector3(0.12, 0, -side * b[3])])
 		pieces[1].mesh.add_child(Bodies.prop("stag", skull))
 		pieces[0].mesh.add_child(Bodies.prop("mantle", [[dark, Vector3(0.64, 0.12, 0.4), Vector3(0, 0.22, 0.01)], [cloth, Vector3(0.5, 0.75, 0.05), Vector3(0, -0.14, 0.18)], [BONE, Vector3(0.05, 0.1, 0.03), Vector3(-0.1, 0.13, -0.19)], [BONE, Vector3(0.05, 0.12, 0.03), Vector3(0, 0.11, -0.19)], [BONE, Vector3(0.05, 0.1, 0.03), Vector3(0.1, 0.13, -0.19)]]))
 	else: # a hood, a cloak and a staff with a light in a ribcage
