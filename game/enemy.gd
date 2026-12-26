@@ -102,6 +102,7 @@ var brood: Node3D # what moves about inside a host
 var charge := 3.0 # seconds until a boss does something special
 var slow := 0.0 # seconds left of each of these
 var pinned := 0.0
+var hurled_at := -99 # the step in which arena.hurl was asked to throw it
 var rouse: RefCounted # getup.gd, while it gets off the floor
 var stake: RefCounted # stake.gd, while a bolt holds it to a wall
 var spared := 0 # health that a hit has to leave it

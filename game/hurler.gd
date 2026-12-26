@@ -693,7 +693,7 @@ func deed(what: String, at: Vector3, to: Vector3, much: float) -> void:
 					arena.play("shove", null, 1.1)
 			for e in arena.near(at, MILL.reach):
 				if e != self and not e.boss and (not arena.coop or arena.coop.mine(e)):
-					e.launch(e.position - at, 12)
+					arena.hurl(e, e.position - at, 12)
 		_:
 			super(what, at, to, much)
 

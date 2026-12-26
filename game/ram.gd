@@ -713,7 +713,7 @@ func deed(what: String, at: Vector3, to: Vector3, much: float) -> void:
 				Wreck.gap(arena, at, 2.8)
 			for e in arena.near(at, 2.6):
 				if e != self and not e.boss and (not arena.coop or arena.coop.mine(e)):
-					e.launch(-to, 12)
+					arena.hurl(e, -to, 12)
 		"ring":
 			puff(at, 2.0)
 			chief.ring(at, much)
@@ -750,7 +750,7 @@ func sweep() -> void:
 	for e in arena.near(position, SWIPE.reach):
 		if e != self and not e.boss and (not arena.coop or arena.coop.mine(e)):
 			var out: Vector3 = ((e.position - position) * Vector3(1, 0, 1)).normalized()
-			e.launch(out + Vector3.UP.cross(out), 13)
+			arena.hurl(e, out + Vector3.UP.cross(out), 13)
 	for c in 9:
 		var cell: Vector2i = arena.cell_of(position) + Vector2i(c % 3 - 1, c / 3 - 1)
 		if arena.map.get(cell) == "c":

@@ -383,7 +383,7 @@ func warm_up() -> void:
 		smoke.process_mode = PROCESS_MODE_ALWAYS
 		all.add_child(smoke)
 		smoke.emitting = true
-	for look: Material in [Vents.heat(), Player.Kit.Pit.abyss(), moonlit, Guns.Lens.look("acog", true), City.Kaboom.bent("air"), City.Kaboom.bent("daze"), City.Kaboom.bent("wash")]:
+	for look: Material in [Vents.heat(), Player.Kit.Pit.abyss(), ground_of(1), rock_of(Floors.theme(tower_seed, 1)), moonlit, Guns.Lens.look("acog", true), City.Kaboom.bent("air"), City.Kaboom.bent("daze"), City.Kaboom.bent("wash")]:
 		all.add_child(mesh_box(Vector3.ONE, look, Vector3.LEFT))
 	var pane := MultiMeshInstance3D.new() # a window, and a glass roof
 	pane.multimesh = Chain.copies(1, Color(0.6, 0.8, 0.9, 0.3))
@@ -2351,6 +2351,15 @@ func catch_up() -> void:
 		var who := instance_from_id(job[0])
 		if who and not who.is_queued_for_deletion():
 			who.callv(job[1], job[2])
+
+# Hurts somebody and throws them, one or two each step: a whole crowd going limp at once takes a frame.
+func hurl(e: Enemy, way: Vector3, power: float, hurts := 0) -> void:
+	if Engine.get_physics_frames() < e.hurled_at + 8:
+		return
+	e.hurled_at = Engine.get_physics_frames()
+	if hurts:
+		later.append([e.get_instance_id(), "hurt", [hurts]])
+	later.append([e.get_instance_id(), "launch", [way, power]])
 
 # Where the blood of a few sprays lands. A body blown apart throws a hundred drops at once, so they take turns.
 func stain() -> void:

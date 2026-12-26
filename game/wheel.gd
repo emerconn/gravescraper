@@ -1484,8 +1484,7 @@ func puff_behind(where: Vector3, to: Vector3) -> void:
 func crush(where: Vector3, wide: float, to: Vector3) -> void:
 	for e in arena.near(Vector3(where.x, ground, where.z), wide):
 		if e != self and not e.boss and not e.thrown and (not arena.coop or arena.coop.mine(e)):
-			arena.later.append([e.get_instance_id(), "hurt", [250]])
-			e.launch(to + (e.position - where).normalized() * 0.4 if to else e.position - where, 14)
+			arena.hurl(e, to + (e.position - where).normalized() * 0.4 if to else e.position - where, 14, 250)
 	var here: Vector2i = arena.cell_of(where)
 	var cells := ceili(wide / Arena.CELL)
 	for x in range(-cells, cells + 1):

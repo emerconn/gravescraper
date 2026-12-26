@@ -309,6 +309,7 @@ func refresh(from: Node3D, is_paused: bool) -> void:
 	eyes.visible = eyes.visible and (not away or arena.over)
 	if not arena.loaded: # drawn once before anyone looks, or the first blood and the first heartbeat take a whole frame
 		eyes.show_state(0.01, 0.01)
+		eyes.dab() # and what dries it
 	var hidden: bool = bare or p.suit != null or paused or arena.over or away
 	var heart := see("heart", not hidden and (share < 0.7 or hurt_for < 4 or dread > 0.3 or p.down), delta)
 	var ribs := see("ribs", not hidden and p.stamina < 0.98, delta)

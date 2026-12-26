@@ -264,8 +264,7 @@ class Boulder extends Node3D:
 			p.velocity += ((p.position - from) * Vector3(1, 0, 1)).normalized() * 7 + Vector3.UP * 3.5
 		for e in arena.near(position, REACH):
 			if not e.boss and (not arena.coop or arena.coop.mine(e)):
-				e.hurt(120)
-				e.launch(e.position - position, 9)
+				arena.hurl(e, e.position - position, 9, 120)
 		p.shake = maxf(p.shake, clampf(1.7 - position.distance_to(p.position) / 9, 0, 1.4))
 		arena.play("headstone", position)
 		Wreck.dust(arena, position, 1.1)

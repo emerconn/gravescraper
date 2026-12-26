@@ -1231,8 +1231,7 @@ func deed(what: String, at: Vector3, way: Vector3, much: float) -> void:
 				chief.strikes(SLAP.hurts, at, (off * Vector3(1, 0, 1)).normalized() * 9 + Vector3.UP * 4, true)
 			for e in arena.near(at, SLAP.wide + 0.4):
 				if not e.boss and (not arena.coop or arena.coop.mine(e)): # flat
-					arena.later.append([e.get_instance_id(), "hurt", [Boss.FINAL if e.position.distance_to(at) < 1.6 else 150]])
-					e.launch(e.position - at, 9)
+					arena.hurl(e, e.position - at, 9, Boss.FINAL if e.position.distance_to(at) < 1.6 else 150)
 		"sweeps":
 			chief.quake(at, 0.6)
 			arena.play("grind", at, 0.5, 9)
@@ -1242,7 +1241,7 @@ func deed(what: String, at: Vector3, way: Vector3, much: float) -> void:
 					arena.play("collision", null, 0.6, 5)
 			for e in arena.near(at, 2.6):
 				if not e.boss and not e.thrown and (not arena.coop or arena.coop.mine(e)):
-					e.launch(way + Vector3.UP * 0.1, 15)
+					arena.hurl(e, way + Vector3.UP * 0.1, 15)
 			for c in 9:
 				var cell: Vector2i = arena.cell_of(at) + Vector2i(c % 3 - 1, c / 3 - 1)
 				if arena.map.get(cell) == "c" and arena.cell_center(cell.x, cell.y).distance_to(at * Vector3(1, 0, 1)) < 2.0:
