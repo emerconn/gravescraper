@@ -761,6 +761,16 @@ static func smith(r: Dictionary) -> void:
 	r.damned.delay = 0.027
 
 static func market(r: Dictionary) -> void:
+	# Double points. A pair of hard edges, then the wobble of a coin on
+	# stone. The two showers are thrown at different speeds by the pickup.
+	r.coins = []
+	for hz: int in [1741, 2293, 1937]:
+		r.coins.append(take("coins", mix([ticks(0, 0.103, 0.65, 2460, 5), ring(0.003, 0.293, 1.18, hz),
+			ring(0.046, 0.258, 0.81, hz * 1.42), ring(0.11, 0.262, 0.71, hz * 0.84),
+			ring(0.144, 0.196, 0.44, hz * 0.86), ticks(0.183, 0.103, 0.47, 3120, 6)]), 0.81))
+	# The teeth are the actual gear texture. A loaded shaft hums through
+	# the casing at a fixed ratio to them as the press speeds up.
+	r.gears[0].shaft = true
 	r.coffin_open = take("strain", mix([blow(0, 0.094, 0.87, 2300, 118), {t = [[0.012, 0.43, 0.53, 372, 175, 0.1, 7]]},
 		ticks(0.02, 0.33, 0.42, 515, 8), sweep(0.12, 0.44, 0.65, 610, 2890, 0.34)]), 0.78)
 	r.coffin_shut = take("thud", mix([blow(0, 0.15, 1.06, 2110, 61), ticks(0.017, 0.13, 0.56, 890, 5),

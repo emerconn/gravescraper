@@ -147,7 +147,7 @@ const LEVELS := {
 	pressure = 1.0,
 	awaken = 3.5,
 	crow_warn = 3.5,
-	gears = -7.0, hammer = 4.0, flare = 5.0,
+	gears = -5.0, hammer = 4.0, flare = 5.0,
 	hiss = -1.0, steam = -6.0, flame = 3.0,
 	gurgle = 1.0, spit = 3.0, lob = 3.0, acid = 0.5,
 	squirm = -3.0, hatch = 4.0, scuttle = -3.5, shriek = -1.5, clamp = 2.0, snap = 0.0, grind = -5.5, tear_free = 2.5,
@@ -156,7 +156,7 @@ const LEVELS := {
 	stomp = 3.5, pound = 4.0, slam = 6.0,
 	grasp = 3.0, hoist = 3.5, hurl = 4.0, collision = 5.0,
 	run = -1.5, pant = -3.0, gasp = -2.0, exhale = -1.0, girder = -4.0,
-	coins = -1.0, nuke = 14.0, mag_out = -5.0, mag_in = -3.0, rack = -2.5, clack = -3.0, shell_in = -3.5, lock = -3.0, click = -3.5, spin = -1.0, rain = -18.0, thunder = 0.5,
+	coins = 3.5, nuke = 14.0, mag_out = -5.0, mag_in = -3.0, rack = -2.5, clack = -3.0, shell_in = -3.5, lock = -3.0, click = -3.5, spin = -1.0, rain = -18.0, thunder = 0.5,
 	gun_revolver = 10.0, gun_sawed_off = 10.0, gun_pistol = 9.0, step = -1.5, shuffle = -1.0, casing = -10.0, impact = 5.5, thud = 0.0, groan = -1.5, hit = 3.5, knell = 0.5,
 	headshot = 5.0, snarl = -1.0, scream = 0.0, slice = 2.5, kill = 0.5, gore = -2.5, chunk = -3.0, plop = -10.5, rip = 2.5, head = 3.5, chest = 3.5, crack = -4.0,
 	roar = 3.5, boom = 7.0, blast = 8.5, dig = 4.0, hurt = -6.5, gun_minigun = 5.5, gun_smg = 7.5, gun_rifle = 8.5, gun_nail_gun = 6.5, gun_freeze = 0.0,
@@ -1191,6 +1191,14 @@ static func perform(r: Dictionary, out: PackedFloat32Array, rate: int, loops: bo
 			for i in mini(out.size(), body.size()):
 				body[i] += out[i] * detail
 			out = body
+	if r.has("shaft"):
+		# Whole revolutions so the two ends of the loop meet.
+		var turns := maxf(1, roundf(12.0 * out.size() / rate))
+		var step := TAU * turns / out.size()
+		for i in out.size():
+			var phase := step * i
+			var mesh := sin(phase * 33 + 0.47 * sin(phase * 3))
+			out[i] = out[i] * 0.57 + 0.24 * sin(phase * 7) + 0.12 * sin(phase * 14) + 0.14 * mesh * (0.63 + 0.37 * cos(phase))
 	if r.has("shock"):
 		# The wave has already arrived. Put the peak ahead of the thunder and reflections.
 		for i in mini(out.size(), rate / 16):
