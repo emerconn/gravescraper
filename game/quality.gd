@@ -3,7 +3,7 @@ extends Node
 #   3  everything
 #   2  a little less sharp, without what's only there for a strong chip (use_hdr_2d, crowd shadows, wet mirrors)
 #   1  an ordinary laptop with nothing but its processor to draw with: half as sharp, no smoothed edges (MSAA)
-#   0  whatever still runs: as little as you can play with, not even shadows. What you have to see to stay alive is never less
+#   0  whatever still runs: as little as you can play with. Enemies who come from now on throw no shadow, only walls do. What you have to see to stay alive is never less
 # How something new joins in:
 #   const Quality := preload("res://game/quality.gd"), and then `if Quality.level >= 2`, as often as you like: it's only a number.
 #   Whatever stands there already hears of a change: `arena.quality.changed.connect(...)`. It comes in the middle of a fight, so it may only show, hide, thin out or shorten.
@@ -68,7 +68,6 @@ const LINES := 360.0 # and never fewer than these, or you'd read nothing on your
 const IN_GRAVE := 0.7 # the menu is written on its walls
 const SLOW := [19.0, 13.5, 11.5, 10.0]
 const WINDOW := [900, 1100, 1500, MOST] # the lines of the whole window, with the display on it: twice as dear as all of the world behind it
-const SHADOWS := [0.1, 45.0, 45.0, 45.0] # metres to where the moon throws any. In a crowd almost half of what's drawn is drawn for them. Switched off, they'd need other shaders
 const LOOKS := 1.5 # seconds that it looks at, twice, before it does something
 const PROVES := 20.0 # and how long something new has to go well
 const AGAIN := 300.0 # until it tries again what didn't work, and twice as long each time after that
@@ -291,8 +290,6 @@ func apply() -> void:
 	sharp = clampf(judge.share if auto() else SHARES[wish], minf(maxf(LINES / high, IN_GRAVE if in_grave() else 0.0), 1.0), 1.0)
 	if was != [level, sharp] or not arena.loaded:
 		arena.fit_view()
-		if arena.moonlight:
-			arena.moonlight.directional_shadow_max_distance = SHADOWS[level]
 		changed.emit()
 
 # Only while you lie in your grave, or while loading: every letter has to be made again.

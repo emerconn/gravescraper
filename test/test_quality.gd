@@ -161,6 +161,15 @@ func in_game() -> void:
 		await frames(3)
 		check(Quality.level == k and is_equal_approx(root.scaling_3d_scale, Quality.SHARES[k]), "level %d draws %d lines" % [k, roundi(root.size.y * root.scaling_3d_scale)])
 	check(heard[0] >= 4, "and whoever wants to know is told")
+	for k: int in [0, 1]:
+		arena.hud.console.run("quality %d" % k)
+		var e: Node3D = arena.make_enemy("walker")
+		arena.game.add_child(e)
+		var throws := e.find_children("*", "GeometryInstance3D", true, false).filter(func(part: GeometryInstance3D) -> bool: return part.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+		check(throws.is_empty() == (k == 0), "at level %d %d parts of a walker throw a shadow" % [k, throws.size()])
+		check(arena.moonlight.shadow_enabled and arena.moonlight.directional_shadow_max_distance > 40, "and the moon stays out of every room")
+		arena.game.remove_child(e)
+		e.free()
 	var said := []
 	arena.hud.console.run("quality")
 	for k in 6:

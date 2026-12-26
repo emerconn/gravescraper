@@ -1449,7 +1449,7 @@ func build_lighting() -> void:
 	moonlight.light_energy = MOONLIGHT
 	moonlight.shadow_enabled = true
 	moonlight.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL # one pass; the default is four
-	moonlight.directional_shadow_max_distance = Quality.SHADOWS[Quality.level]
+	moonlight.directional_shadow_max_distance = 45
 	add_child(moonlight)
 	moon.mesh = SphereMesh.new()
 	moon.mesh.radius = 58
@@ -2141,7 +2141,14 @@ func make_enemy(kind: String) -> Enemy:
 	e.arena = self
 	e.kind = kind
 	e.ready.connect(show_in_the_dark.bind(e))
+	if Quality.level < 1:
+		e.ready.connect(throws_no_shadow.bind(e))
 	return e
+
+# On the weakest computers. Never do this to a wall or a ceiling: the moon would shine into every room.
+func throws_no_shadow(of: Node3D) -> void:
+	for part: GeometryInstance3D in of.find_children("*", "GeometryInstance3D", true, false):
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 # Whatever this is, `sheen` in player.gd falls on it, and on nothing else.
 static func show_in_the_dark(it: Node) -> void:
