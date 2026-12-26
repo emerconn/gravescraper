@@ -24,6 +24,7 @@ back [number]       a floor you've been on, as you left it, in the dark. The one
 tip [degrees]       the floor leans the way you look, 14 if you don't say. 0 is level again
 kill                kills every zombie
 thrown [how many]   so many of those you threw off are on their way back up
+see                 everybody who's here, through walls, and what the floor still waits for (again to turn off)
 clear               finishes this floor, so you can see the coffins
 die                 they get you: dragged by the ankle
 fall                your hand comes off the edge
@@ -38,7 +39,7 @@ quality [0-3]       how much is drawn, 3 is everything. auto if you don't say
 haunt <lamp, door, rise, roof, sky, slap, hold, dark, knock or off>   what somebody with a phone could do to you. haunt invite: the code
 Names can be shortened: give grav. Tab fills them in."""
 const DROPS := {nuke = {what = "bomb", name = "A warhead"}, ammo = {what = "ammo", name = "Belts and a crate"}, axe = {what = "axe", name = "An axe"}}
-const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "back", "tip", "kill", "thrown", "clear", "tide", "feint", "runners", "crawlers", "brute", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "sky", "sound", "haunt", "quality", "help"]
+const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "back", "tip", "kill", "thrown", "see", "clear", "tide", "feint", "runners", "crawlers", "brute", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "sky", "sound", "haunt", "quality", "help"]
 
 var arena: Node3D
 var out := Label.new()
@@ -47,6 +48,7 @@ var past: Array[String] = []
 var hint := Label.new() # what you could be typing
 var cycle: Array[String] = [] # whole lines Tab goes through
 var turn := 0
+var seer: Seer # while `see` is on
 
 # A few steps ahead of you, or to one side if there's no room, and never on top of another drop.
 func before_you() -> Vector3:
@@ -362,6 +364,15 @@ func run(line: String) -> String:
 				return "Not now"
 			arena.Toll.from_here(arena, number if number > 0 else 5)
 			return "Run"
+		"see":
+			if seer:
+				seer.queue_free()
+				seer = null
+				return "Off"
+			seer = Seer.new()
+			seer.arena = arena
+			get_parent().add_child(seer)
+			return seer.waits_for()
 		"clear":
 			if arena.next:
 				return "It's clear already"
@@ -385,3 +396,96 @@ func find(typed: String, names: Dictionary) -> String:
 			if typed in id or typed in str(names[id].get("name", "")).to_lower():
 				return id
 	return ""
+
+# Everybody who's here, drawn over everything: a box round each, or an arrow at the edge of the screen, with where he is and what he's
+# doing. For the one that nobody can find (the user).
+class Seer extends Control:
+	const Letters := preload("res://game/letters.gd")
+	const FRAME := 0.42 # of its height, how wide a box is
+	var arena: Node3D
+
+	func _ready() -> void:
+		set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+		mouse_filter = MOUSE_FILTER_IGNORE
+		process_mode = PROCESS_MODE_ALWAYS
+
+	func _process(_delta: float) -> void:
+		queue_redraw()
+
+	func everybody() -> Array:
+		var all: Array = []
+		for group: String in ["enemies", "hanging", "bowing"]:
+			for e: Node in get_tree().get_nodes_in_group(group):
+				if e not in all and not e.is_queued_for_deletion():
+					all.append(e)
+		return all
+
+	# What this floor isn't over without.
+	func waits_for() -> String:
+		var all := ["%d here, %d to come" % [get_tree().get_node_count_in_group("enemies"), arena.still_to_come()]]
+		if arena.alive != get_tree().get_node_count_in_group("enemies"):
+			all.append("%d counted" % arena.alive)
+		if get_tree().get_node_count_in_group("bowing"):
+			all.append("one is still dying")
+		if arena.debt.phase:
+			all.append("those you threw off are on their way")
+		if arena.next == null and arena.rest.unfinished():
+			all.append("what's left of them crawls to a grave")
+		if arena.goal and not arena.goal.done:
+			all.append("a job to do")
+		if arena.next:
+			all.append("cleared")
+		return ", ".join(all)
+
+	func doing(e: Node3D) -> String:
+		var up: float = e.position.y - arena.player.position.y
+		var all := ["%s %d m" % [str(e.get("kind")).to_upper(), roundi(e.position.distance_to(arena.player.position))]]
+		if absf(up) > 1.2:
+			all.append("%.1f m %s" % [absf(up), "up" if up > 0 else "down"])
+		if e.is_in_group("hanging"):
+			all.append("hangs on the wall")
+		elif e.get("upset"):
+			all.append("on the edge")
+		elif e.get("clutch"):
+			all.append("busy with you")
+		elif e.get("rising") is float and e.rising > 0:
+			all.append("climbs over the edge" if e.get("vaults") else "in the ground")
+		elif e.get("parts"):
+			all.append("knocked over")
+		elif e.get("sees"):
+			all.append("sees you")
+		elif e.get("unseen") is float:
+			all.append("lost you %d s ago" % e.unseen)
+		return ", ".join(all)
+
+	func _draw() -> void:
+		var eye := get_viewport().get_camera_3d()
+		if eye != arena.player.camera: # you're in your grave
+			return
+		var font: Font = Letters.plain
+		var big := roundi(size.y / 648.0 * 17)
+		var say := func(at: Vector2, what: String, color: Color) -> void:
+			at.x = clampf(at.x, 8, maxf(size.x - font.get_string_size(what, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x - 8, 8))
+			at.y = clampf(at.y, big + 4, size.y - 6)
+			draw_string_outline(font, at, what, HORIZONTAL_ALIGNMENT_LEFT, -1, big, 6, Color.BLACK)
+			draw_string(font, at, what, HORIZONTAL_ALIGNMENT_LEFT, -1, big, color)
+		say.call(Vector2(size.x * 0.02, size.y * 0.2), waits_for(), Color("ffe0a0"))
+		for e: Node3D in everybody():
+			var high: float = (0.6 if e.get("crawling") or e.get("parts") else 1.9) * (e.size if e.get("size") is float else 1.0)
+			var feet: Vector3 = e.global_position
+			var hidden: bool = not arena.ray(eye.global_position, feet + Vector3.UP * high * 0.7, arena.WORLD).is_empty()
+			var color := Color("ff5a3a") if hidden else Color("9aff9a")
+			var there := eye.global_transform.affine_inverse() * (feet + Vector3.UP * high / 2)
+			var low := eye.unproject_position(feet)
+			var top := eye.unproject_position(feet + Vector3.UP * high)
+			if there.z < -0.3 and Rect2(Vector2.ZERO, size).grow(-10).has_point((low + top) / 2):
+				var tall := maxf(low.distance_to(top), 14.0)
+				var box := Rect2((low + top) / 2 - Vector2(tall * FRAME / 2, tall / 2), Vector2(tall * FRAME, tall))
+				draw_rect(box, Color(color, 0.14))
+				draw_rect(box, color, false, 2.0)
+				say.call(box.position + Vector2(0, -6), doing(e), color)
+			else: # which way to turn
+				var way := Vector2(there.x, -there.y).normalized() if Vector2(there.x, there.y).length() > 0.01 else Vector2.DOWN
+				var at := size / 2 + way * size * 0.4
+				draw_colored_polygon(PackedVector2Array([at + way * 16, at + way.orthogonal() * 9, at - way.orthogonal() * 9]), color)
+				say.call(at - way * 14 - Vector2(60 * float(way.x > 0.3), 0), doing(e), color)

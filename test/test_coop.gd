@@ -2521,6 +2521,7 @@ func leftovers() -> void:
 	await in_order([0, 1])
 	await enter_room()
 	a.timer = INF
+	a.rush.mood = "calm" # it stays what it is without a clock, and nothing climbs out in the middle of a tide
 	a.to_spawn = 5 # first, or the floor would be over
 	for e in a.coop.roll.values():
 		e.hurt(9999)
