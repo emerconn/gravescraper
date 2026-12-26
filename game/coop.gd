@@ -704,7 +704,7 @@ func show_puppet(e: Enemy, at: float, delta: float) -> void:
 		e.show_as(b[5], b[6], delta)
 		return
 	var last_spot := e.position
-	e.position = b[1] if a[1].distance_to(b[1]) > 3 else a[1].lerp(b[1], t)
+	e.position = Mate.catch_up(last_spot, now, delta)
 	e.rotation.y = lerp_angle(a[2], b[2], t)
 	if not has_body(e):
 		if e.giant:

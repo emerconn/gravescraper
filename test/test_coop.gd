@@ -12,9 +12,10 @@ var many := 0
 var part := ""
 var notes := "" # the folder where they tell each other how far they are
 var server: TCPServer
-var lines: Array = [] # [socket, number, since, what's on its way to them: [when, text or bytes]]
+var lines: Array = [] # [socket, number, since, what's on its way to them: [when, text or bytes], until when nothing comes]
 var now := 0.0
 var since := 0
+var bad_line := false # what comes from the room stops for a moment now and then, and then all of it comes at once
 var a: Node3D
 
 func _initialize() -> void:
@@ -49,7 +50,7 @@ func _process(delta: float) -> bool:
 			ws.inbound_buffer_size = 1 << 20
 			ws.outbound_buffer_size = 1 << 20
 			ws.accept_stream(server.take_connection())
-			lines.append([ws, -1, 0, []])
+			lines.append([ws, -1, 0, [], 0.0])
 		for l: Array in lines.duplicate():
 			var ws: WebSocketPeer = l[0]
 			ws.poll()
@@ -70,7 +71,9 @@ func _process(delta: float) -> bool:
 				var b := ws.get_packet()
 				b[0] = l[1]
 				say(b, l)
-			while l[3] and l[3][0][0] <= now:
+			if bad_line and now > l[4] + 1:
+				l[4] = now + randf_range(0.1, 0.4)
+			while l[3] and l[3][0][0] <= now and now >= l[4]:
 				var out: Variant = l[3].pop_front()[1]
 				if out is String:
 					ws.send_text(out)
@@ -96,6 +99,19 @@ func check_pure() -> void:
 	check(worst < 0.002, "a turn comes out as it went in (%.4f off at most)" % worst)
 	check(Coop.Net.is_code(Coop.Net.new_code()) and not Coop.Net.is_code("abc'); alert(1") and not Coop.Net.is_code("ABCDEFGHI"), "only a proper code gets you into a room")
 	check(Coop.fits([1, 2.0, Vector3.ONE], [TYPE_INT, TYPE_FLOAT, TYPE_VECTOR3]) and not Coop.fits([1, NAN, Vector3.ONE], [TYPE_INT, TYPE_FLOAT, TYPE_VECTOR3]) and not Coop.fits([1, 2.0, Vector3(0, INF, 0)], [TYPE_INT, TYPE_FLOAT, TYPE_VECTOR3]) and not Coop.fits([1], []), "what isn't a number doesn't get in")
+	var at := Vector3.ZERO # a runner whose line stops for a third of a second
+	var track: Array = range(40).map(func(i: int) -> Array: return [i * 0.05, Vector3(i * 0.5, 0, 0)])
+	var known: Array = []
+	var most := 0.0
+	for i in 100:
+		var clock := i / 60.0
+		if clock < 0.7 or clock > 1.03:
+			while track and track[0][0] < clock + 0.1:
+				known.append(track.pop_front())
+		var to := Coop.Mate.catch_up(at, Coop.Mate.between(known, clock), 1 / 60.0)
+		most = maxf(most, to.distance_to(at))
+		at = to
+	check(most < 0.5 and absf(at.x - 16.5) < 0.2, "whoever is behind hurries, and isn't suddenly there (%.2f m in one frame, and %.1f of 16.5 m in the end)" % [most, at.x])
 	check(not Coop.is_state({}) and not Coop.is_way({plan = "yard"}) and Coop.is_way({}), "nonsense is thrown away")
 
 # --- The game ---
@@ -191,8 +207,9 @@ func climb() -> void:
 	await in_order([0, 1])
 	await enter_room(false)
 	var p = a.player
-	var jumps := 0
-	var places := {}
+	bad_line = true
+	var jumps := []
+	watch_them(jumps)
 	for i in 60 * 100:
 		await physics_frame
 		p.health = maxi(p.health, 30) # it's not about that
@@ -201,15 +218,33 @@ func climb() -> void:
 		play(a, i)
 		if i % 60 == 0 and a.rush.bell and not a.rush.bell.rung and not a.next and a.wave > 0 and a.rush.mood != "": # so it doesn't take long
 			a.rush.bell.struck(a.rush.bell.middle(), Vector3.RIGHT)
-		for tag: int in a.coop.roll:
-			var e = a.coop.roll[tag]
-			jumps += int(places.has(tag) and e.position.distance_to(places[tag]) > 2.0 and e.health > 0 and e.rising <= 0) # some run, and with the machine busy a frame may take a quarter second
-			places[tag] = e.position
 	let_go()
+	bad_line = false
 	check(a.wave == 3, "they clear and climb two floors together (floor %d, %d alive, %d to come, score %d)" % [a.wave, a.alive, a.to_spawn, a.score])
-	check(jumps < 6, "zombies don't jump about (%d)" % jumps)
+	check(jumps.size() < 3, "nobody jumps about, also when the line stops for a moment (%d) %s" % [jumps.size(), jumps.slice(0, 8)])
 	check(absf(p.position.y - 2 * a.FLOOR_H) < 0.3, "everybody is upstairs (%.1f m)" % p.position.y)
 	await same("the third floor")
+
+# Notes who's suddenly somewhere else on the screen: friends, and zombies that hunt them. Whoever is behind hurries at up to 48
+# metres a second (`catch_up` in mate.gd), and with the machine busy a frame may take a quarter second.
+func watch_them(jumps: Array) -> void:
+	var was := {}
+	var at := Time.get_ticks_usec()
+	while is_instance_valid(a) and a.coop and not a.over and a.wave < 3:
+		var most := 0.4 + 48 * (Time.get_ticks_usec() - at) / 1e6
+		at = Time.get_ticks_usec()
+		var places := {}
+		for e in a.coop.roll.values():
+			if not a.coop.mine(e) and e.health > 0 and e.rising <= 0 and not e.parts:
+				places[e.tag] = e.position
+		for id: int in a.coop.mates:
+			if a.coop.mates[id].visible:
+				places[-1 - id] = a.coop.mates[id].position
+		for n: int in places:
+			if was.has(n) and places[n].distance_to(was[n]) > most:
+				jumps.append("%s %.1f m in %d ms" % ["a friend" if n < 0 else a.coop.roll[n].kind, places[n].distance_to(was[n]), (most - 0.4) / 0.048])
+		was = places
+		await process_frame
 
 # Inside a building: what one breaks is broken for the other, and what one throws the other sees.
 func walls() -> void:

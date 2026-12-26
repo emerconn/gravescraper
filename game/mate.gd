@@ -305,11 +305,10 @@ func run(delta: float) -> void:
 	var a: Array = now[0]
 	var b: Array = now[1]
 	var t: float = now[2]
+	var was := global_position
+	global_position = catch_up(was if visible and not aloft and not hanging else Vector3.INF, now, delta)
 	show()
 	body.visible = not b[3] & 64 # inside the iron coffin
-	var from: Vector3 = a[1] if a[1].distance_to(b[1]) < 3 else b[1] # put somewhere else
-	var was := global_position
-	global_position = from.lerp(b[1], t)
 	if aloft == 2 and arena.player.last.together and arena.player.last.how == "falls": # at that speed even a tenth of a second is a storey, so you'd never see their face. Whoever holds on to the wall still stays behind
 		var off: float = global_position.y + b[2][PARTS - 1].origin.y - arena.player.edge.eyes.y
 		global_position.y -= off * 0.75 if absf(off) < 3 else 2.25 * signf(off)
@@ -649,6 +648,17 @@ static func between(track: Array, at: float) -> Array:
 	if track.size() == 1:
 		return [track[0], track[0], 0.0]
 	return [track[0], track[1], clampf(inverse_lerp(track[0][0], track[1][0], at), 0, 1)]
+
+# Where they are on that way, coming from where you saw them last. When the line has stopped for a moment they're far behind, and
+# hurry there instead of being there at once. now: what `between` says.
+static func catch_up(last: Vector3, now: Array, delta: float) -> Vector3:
+	var step: float = now[0][1].distance_to(now[1][1])
+	if step > 3: # put somewhere else
+		return now[1][1]
+	var to: Vector3 = now[0][1].lerp(now[1][1], now[2])
+	var off := last.distance_to(to)
+	var most := 0.1 + 1.5 * step * delta / maxf(now[1][0] - now[0][0], 0.01) # as fast as they really go, and a little faster
+	return to if off < most or off > 6 else last.move_toward(to, maxf(most, off * minf(delta * 8, 1)))
 
 # Which attachment that is.
 static func fit_of(what: String) -> String:
