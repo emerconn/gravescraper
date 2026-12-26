@@ -118,11 +118,17 @@ func play_old(delta: float) -> void:
 			turns[i] = move_toward(turns[i], 0.0, delta * 30)
 		else:
 			burns[i] -= delta
+			if burns[i] <= 0.5 and burns[i] + delta > 0.5:
+				arena.play("starved", to_global(spots[i]))
+			if burns[i] > 0:
+				var failing := 1.0 - smoothstep(0, 0.6, burns[i])
+				arena.engine(rigs[i], "spent_motor", 0.93 + 0.05 * sin(burns[i] * 15) - failing * 0.54, -9 * failing)
 			turns[i] = 24.0
 			glimmers(i, 0.0 if burns[i] <= 0 or randf() > burns[i] * 1.4 else 1.0 if randf() > 0.08 else 0.35)
 			if burns[i] <= 0:
 				shares[i] = 0.0
-				arena.play("sputter", to_global(spots[i]), 0.62)
+				arena.hush(rigs[i].get_node_or_null("motor_spent_motor"))
+				arena.play("fuel_cut", to_global(spots[i]))
 				cough(rigs[i].to_global(Vector3(-0.62, 1.9, 0.2)))
 		rigs[i].get_node("wheel").rotation.x += delta * turns[i]
 		rigs[i].position = spots[i] + Vector3(randfn(0, 0.0006), 0, randfn(0, 0.0006)) * turns[i]
@@ -132,15 +138,14 @@ func sputters(i: int) -> void:
 	var here := to_global(spots[i])
 	shares[i] += 1.0 / LAST_PULLS + 0.05
 	turns[i] = 26.0
-	arena.play("sputter", here, lerpf(0.71, 1.1, shares[i]))
+	arena.play("rust_start", here, lerpf(0.71, 1.1, shares[i]))
 	cough(rigs[i].to_global(Vector3(-0.62, 1.9, 0.2)))
 	if arena.vigil:
 		arena.vigil.noise(1)
 	if shares[i] >= 0.99:
 		shares[i] = 1.0
 		burns[i] = LAST
-		arena.play("diesel", here, 0.8)
-		arena.play("breaker", here)
+		arena.play("afterfire", here)
 
 func glimmers(i: int, much: float) -> void:
 	lights[i].visible = much > 0

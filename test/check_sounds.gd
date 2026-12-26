@@ -508,6 +508,28 @@ func encounter(a, which: String) -> bool:
 			a.timer = 1e9
 			await create_timer(1.1).timeout
 			assert(a.gloom == 0)
+		"last_diesel":
+			a.go_to_floor(4)
+			a.timer = 1e9
+			a.go_back(4)
+			for i in 600:
+				if a.vigil and a.relic:
+					break
+				await physics_frame
+			var old = a.relic
+			assert(old and old.old and a.vigil)
+			a.vigil.after = 30
+			p.position = old.rigs[0].to_global(Vector3(0, 0, 1.4))
+			await create_timer(1.1).timeout
+			for i in old.LAST_PULLS:
+				old.pull(0)
+				await create_timer(0.7).timeout
+			assert("rust_start" in a.heard and "afterfire" in a.heard and "spent_motor" in a.heard)
+			await create_timer(old.LAST - 1).timeout
+			assert("starved" in a.heard and "fuel_cut" not in a.heard)
+			await create_timer(1.4).timeout
+			assert("fuel_cut" in a.heard and not get_node_count_in_group("playing_spent_motor"))
+			assert("idle_motor" not in a.heard)
 		"boots":
 			p.position = a.cell_center(9, 14)
 			Input.action_press("forward")
