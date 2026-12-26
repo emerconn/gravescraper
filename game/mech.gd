@@ -341,8 +341,6 @@ func come(_delta: float) -> void:
 	me.neck.speed += Vector3(1.6, 0, randf_range(-1, 1)) * near
 	if to.length() < 5 and me.suit == null:
 		me.velocity += (to * Vector3(1, 0, 1)).normalized() * 6 * near
-	if arena.coop: # friends hear and see the rest by themselves
-		arena.coop.net.tell("heard", ["rumble", goal, 1.1, 0.0])
 
 # A shockwave along the roof: who's right there is crushed, and the rest is thrown off its feet.
 func strike(at: Vector3, power: float, wide: float, crush: float) -> void:

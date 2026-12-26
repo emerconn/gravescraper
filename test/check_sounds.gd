@@ -252,6 +252,10 @@ func encounter(a, which: String) -> bool:
 				await create_timer(2.6).timeout
 			var motor: String = {drone = "quad", apache = "rotor", kamikaze = "prop"}[which]
 			assert(motor in a.heard, str(a.heard.keys()))
+			if which == "apache" and "launch" in a.heard:
+				assert("exhaust" in a.heard and "prop" not in a.heard)
+			if which == "kamikaze" and "detonate" in a.heard:
+				assert("concussion" in a.heard)
 			for d in p.kit.flying:
 				if is_instance_valid(d):
 					d.queue_free()
@@ -574,6 +578,20 @@ func encounter(a, which: String) -> bool:
 			await create_timer(0.44).timeout
 			p.click = 0.08
 			await create_timer(2.05).timeout
+		"leaking":
+			var bag = put.call("floater", 0.3, 1.8)
+			bag.set_physics_process(false)
+			bag.position.y = p.position.y + 2.8
+			a.box(a.game, bag.position + Vector3(0, 1.1, -1.5), Vector3(3, 3, 0.25), null)
+			bag.dying = bag.LEAK
+			bag.leaking = true
+			bag.drift = Vector3.FORWARD
+			bag.velocity = bag.drift * 8.0
+			for i in 20:
+				await physics_frame
+				bag.last_moments(1.0 / 60)
+			assert("belly_slap" in a.heard and "crop" not in a.heard, str([bag.position, bag.hull.disabled, bag.collision_mask, a.heard.keys()]))
+			await create_timer(0.66).timeout
 		"floater":
 			var bag = put.call("floater", 0.7, 0.6)
 			bag.position.y = p.position.y + 3.1

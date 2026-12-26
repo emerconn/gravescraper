@@ -240,7 +240,7 @@ func last_moments(delta: float) -> void:
 	if get_slide_collision_count():
 		drift = drift.bounce(get_slide_collision(0).get_normal())
 		velocity = velocity.bounce(get_slide_collision(0).get_normal())
-		arena.play("crop", position, 0.65, 2)
+		arena.play("belly_slap", belly(), 1.18 - 0.37 * air)
 	rotation.y += spun * 11 * delta
 	lean = lean.lerp(Vector3(sin(dying * 9), 0, cos(dying * 7)) * 0.9, 0.2)
 	swell()

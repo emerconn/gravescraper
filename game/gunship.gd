@@ -334,7 +334,7 @@ func rockets(delta: float) -> void:
 		r.way = (-basis.z + Vector3.DOWN * 0.1).normalized()
 		velocity += basis.z * 0.5
 		arena.play_for_all("launch", r.position)
-		arena.passing("prop", r, r.position, 1.72)
+		arena.passing("exhaust", r, r.position)
 
 # What its rotor does to the dust on the roof.
 func blow(delta: float) -> void:

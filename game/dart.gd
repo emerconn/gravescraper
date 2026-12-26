@@ -216,7 +216,7 @@ static func blaze(in_arena: Node3D, at: Vector3) -> void:
 	p.arms.speed += p.basis.inverse() * away * 2.0 * near + Vector3.UP * 1.5 * near
 	in_arena.faint = maxf(in_arena.faint, 0.55 * clampf(1.5 - far / 16, 0, 1)) # your ears close up for a moment
 	in_arena.play("shrapnel", at)
-	in_arena.play("rumble", null, 0.94, 1)
+	in_arena.play("concussion", at, 0.91 + 0.14 * near, 2 * near)
 	burn(in_arena, at)
 	for i in 14:
 		in_arena.splat(at + Vector3(randfn(0, 2.4), -0.68, randfn(0, 2.4)), Vector3.UP, randf_range(1.6, 3.6), in_arena.SOOT, 1)
