@@ -43,6 +43,7 @@ func fight(a, every: float, secs := 200.0) -> Dictionary:
 	var seen := {moods = [], came = {}, most = 0, sides = [], sizes = [], early = 0, breaths = 0, stood = [], out = [], last = "", took = 0.0, carried = [], known = []}
 	var next := 0.0
 	var left: int = a.to_spawn
+	var alone := 0.0
 	for i in int(secs * 60):
 		if a.next:
 			break
@@ -66,9 +67,12 @@ func fight(a, every: float, secs := 200.0) -> Dictionary:
 				var there: Array = R.lamps.filter(func(l): return R.lies_there(l.at))
 				seen.out.append([there.size(), there.filter(func(l): return burns(l)).size(), R.lamps.filter(func(l): return not R.lies_there(l.at) and burns(l)).size()])
 				seen.stood.append_array(alive_ones().filter(func(e): return e.kind in ["walker", "runner"] and not e.parts and e.getting_up <= 0 and e.reeling <= 0).map(func(e): return Vector2(e.velocity.x, e.velocity.z).length()))
-		if is_instance_valid(R.last_one) and R.last_one.final:
+		if is_instance_valid(R.last_one) and R.last_one.health > 0 and (R.last_one.final or R.last_one.kind not in R.PLAIN):
 			seen.last = R.last_one.kind
 		next -= 1 / 60.0
+		if a.alive == 1 and a.to_spawn == 0 and not seen.last and alone < 15: # nobody is quicker than the last one's moment
+			alone += 1 / 60.0
+			continue
 		if next <= 0 and R.mood != "breath":
 			var all := alive_ones()
 			all.sort_custom(func(x, y): return x.position.distance_to(a.player.position) < y.position.distance_to(a.player.position))
@@ -1051,5 +1055,5 @@ func on_the_crane() -> void:
 		many = maxi(many, alive_ones().size())
 	check(many >= 5 and (most > 3 or not over), "and the floor leans with all of them (%d, %.1f degrees, a chain of yours there: %s)" % [many, most, over])
 	var s := await fight(a, 0.4, 200)
-	check(a.next != null and s.last != "", "it ends with the last one (%d s, %s)" % [s.took, s.moods])
+	check(a.next != null and s.last != "", "it ends with the last one (%d s, %s, %s)" % [s.took, s.last, s.moods])
 	a.free()
