@@ -2183,7 +2183,7 @@ func toys() -> void:
 	for k in 9:
 		all.append(dummy(a, Vector3(12 + k * 1.6, 0, 12 + k % 3 * 2.0)))
 	var brute_one = dummy(a, Vector3(18, 0, 10), "brute")
-	while not ["beam", "gears", "firefront"].all(func(n: String) -> bool: return n in a.Sfx.all): # still being made
+	while not ["beam", "gears", "firefront", "vortex"].all(func(n: String) -> bool: return n in a.Sfx.all): # still being made
 		await process_frame
 	kit.have[0] = "pit"
 	await press.call("kit1")

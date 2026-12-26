@@ -218,6 +218,7 @@ var flock := Flock.new() # every crow
 var need_mouse := true # the test turns this off
 
 func _ready() -> void:
+	Sfx.start()
 	process_mode = PROCESS_MODE_ALWAYS
 	playing = has_mouse() # after dying and starting again
 	if Net.us and Net.us.tower: # everybody started again
@@ -237,7 +238,6 @@ func _ready() -> void:
 	flock.arena = self
 	game.add_child(flock)
 	build_splats()
-	Sfx.start()
 	Sfx.vacuum()
 	Sfx.muffle(0.0)
 	game.add_child(ambience)

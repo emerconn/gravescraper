@@ -662,6 +662,17 @@ static func fracture(n: String) -> Dictionary:
 static func vary(x: float) -> float:
 	return x * randf_range(0.86, 1.16)
 
+# Web has ten Godot workers. Let seven make sound while the rest stay
+# available for bodies and gore. Elsewhere leave scheduling to the engine.
+static var workers := -1
+static var trace_load := false
+const OPENING := ["gun_pistol", "wind", "soil", "ascend", "etch", "carve", "lid", "chisel", "step", "run", "gore", "hit", "headshot",
+	"impact", "groan", "wave", "tread", "head", "casing", "rip", "kill", "rain", "nuke", "thunder"]
+
+static func dispatch(job: Callable, count: int) -> void:
+	var web := OS.has_feature("web")
+	workers = WorkerThreadPool.add_group_task(job, count, 7 if web else -1, web)
+
 # Makes everything on other threads. The first ones are what you hear first.
 static func start() -> void:
 	if started:
@@ -669,22 +680,35 @@ static func start() -> void:
 	started = true
 	setup_buses()
 	bank.resize(BANDS)
-	for b in BANDS:
-		WorkerThreadPool.add_task(func() -> void: add_band.call_deferred(b, make_band(b)))
+	trace_load = OS.has_feature("web") and JavaScriptBridge.eval("location.search.includes('load_sounds')", true)
+	dispatch(func(b: int) -> void: add_band.call_deferred(b, make_band(b)), BANDS)
 
 static func make_all() -> void:
 	var list := recipes()
 	var shared := {}
-	var first := ["gun_pistol", "tread", "run", "step", "wind", "ascend", "soil", "etch", "carve", "gore", "groan", "hit", "headshot", "head", "impact", "casing", "rip", "wave", "kill", "rain", "nuke", "thunder"]
-	for n: String in first + list.keys().filter(func(n: String) -> bool: return n not in first):
+	var jobs: Array[Callable] = []
+	var variants: Array[Callable] = []
+	for n: String in OPENING + list.keys().filter(func(n: String) -> bool: return n not in OPENING):
+		var first := true
 		for one: Dictionary in (list[n] if list[n] is Array else [list[n]]):
 			pending += 1
-			if one.has("share") and n not in first:
+			if one.has("share") and n not in OPENING:
 				shared.get_or_add([one.shape, one.drive, one.voicing], []).append([n, one])
 			else:
-				WorkerThreadPool.add_task(func() -> void: add.call_deferred(n, render(n, one)))
-	for group: Array in shared.values():
-		WorkerThreadPool.add_task(render_takes.bind(group))
+				var job := func() -> void: add.call_deferred(n, render(n, one))
+				if first:
+					jobs.append(job)
+				else:
+					variants.append(job)
+			first = false
+	# Get the longest shared jobs out of the queue early so no one worker
+	# spends the last half second doing all the swings and mechanical parts.
+	var groups := shared.values()
+	groups.sort_custom(func(a: Array, b: Array) -> bool: return a.size() > b.size())
+	for group: Array in groups:
+		jobs.append(render_takes.bind(group))
+	jobs.append_array(variants)
+	dispatch(func(i: int) -> void: jobs[i].call(), jobs.size())
 
 static func render(n: String, r: Dictionary) -> AudioStreamWAV:
 	if r.has("machine"):
@@ -714,8 +738,12 @@ static func pick(n: String) -> AudioStreamWAV:
 static func add(n: String, sound: AudioStreamWAV) -> void:
 	all.get_or_add(n, []).append(sound)
 	pending -= 1
-	if pending == 0 and OS.has_feature("web") and JavaScriptBridge.eval("location.search.includes('load_sounds')", true):
-		print("LOAD sounds ready")
+	if trace_load and n in OPENING and all[n].size() == 1 and OPENING.all(func(cue: String) -> bool: return cue in all):
+		print("LOAD opening sounds ready")
+	if pending == 0:
+		WorkerThreadPool.wait_for_group_task_completion(workers)
+		if trace_load:
+			print("LOAD sounds ready")
 
 # World gets some echo and can be muffled; the limiter keeps big fights from distorting.
 const WORLD_DB := -13.0
@@ -1028,6 +1056,7 @@ static func add_band(b: int, x: PackedFloat32Array) -> void:
 	bank[b] = x
 	bands_ready += 1
 	if bands_ready == BANDS:
+		WorkerThreadPool.wait_for_group_task_completion(workers)
 		make_all()
 
 # Twice, for steeper sides.
