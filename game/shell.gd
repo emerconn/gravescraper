@@ -375,8 +375,8 @@ static func leaf_of(of: Dictionary) -> ArrayMesh:
 	if of.name not in leaves:
 		var parts := leaf_parts(of)
 		leaves[of.name] = leaf_mesh(parts)
-		var bits := [] # in four, and no two cuts at the same height. Whole, it was as big as the doorway, jammed in it and looked like a shut door
-		for cut: Rect2 in [Rect2(0, 0, 0.55, 0.42), Rect2(0.55, 0, 0.45, 0.3), Rect2(0, 0.42, 0.55, 0.58), Rect2(0.55, 0.3, 0.45, 0.7)]:
+		var bits := [] # in five, and no two cuts at the same height. Whole, it was as big as the doorway, jammed in it and looked like a shut door
+		for cut: Rect2 in [Rect2(0, 0, 0.55, 0.36), Rect2(0, 0.36, 0.55, 0.34), Rect2(0, 0.7, 0.55, 0.3), Rect2(0.55, 0, 0.45, 0.45), Rect2(0.55, 0.45, 0.45, 0.55)]:
 			var all := []
 			for p: Array in parts:
 				var box := AABB(p[1] - p[0] / 2, p[0]).intersection(AABB(Vector3(cut.position.x * DOOR.x / 2, cut.position.y * DOOR.y, -1), Vector3(cut.size.x * DOOR.x / 2, cut.size.y * DOOR.y, 2)))
@@ -454,6 +454,7 @@ func burst_door(d: Dictionary, way: Vector3) -> void:
 	d.shape.set_deferred("disabled", true)
 	var push: Vector3 = d.along * (signf(way.dot(d.along)) if absf(way.dot(d.along)) > 0.01 else 1.0)
 	var middle: Vector3 = d.node.global_position + Vector3.UP * 1.3
+	var planks: Array[RigidBody3D] = []
 	for leaf: MeshInstance3D in d.leaves:
 		var from := leaf.global_transform
 		from.basis = from.basis.orthonormalized()
@@ -465,8 +466,10 @@ func burst_door(d: Dictionary, way: Vector3) -> void:
 			m.mesh = bit
 			var size := bit.get_aabb().grow(-0.04) # or it catches on the frame
 			var away: Vector3 = (from * size.get_center() - middle) * 1.6
-			arena.gib_body(m, from, size, push * randf_range(4, 10) + away + Vector3(randfn(0, 1), randf_range(0.5, 3), randfn(0, 1)), Arena.coat)
+			planks.append(arena.gib_body(m, from, size, push * randf_range(4, 10) + away + Vector3(randfn(0, 1), randf_range(0.5, 3), randfn(0, 1)), Arena.coat))
 		leaf.hide()
+	for secs: float in [0.7, 1.3, 2.0]:
+		get_tree().create_timer(secs, false).timeout.connect(tip_over.bind(planks, push))
 	for k in 4:
 		var b = arena.burst(middle + Vector3.UP * (k - 1.5) * 0.6, Color("6a4a2c") if look.wall in ["crypt", "arch"] else Color(look.stone).lightened(0.2), 18, [0.05, 0.12][k % 2])
 		b.direction = push + Vector3.UP * 0.4
@@ -478,6 +481,14 @@ func burst_door(d: Dictionary, way: Vector3) -> void:
 	arena.play("splinter", middle, 0.75, 4)
 	arena.play("thud", middle, 0.6, 4)
 	arena.player.shake = maxf(arena.player.shake, clampf(0.9 - middle.distance_to(arena.player.position) / 10, 0, 0.6))
+
+# None of it stays standing in the doorway, where it would look like half a door.
+func tip_over(planks: Array[RigidBody3D], way: Vector3) -> void:
+	for b in planks:
+		if is_instance_valid(b) and maxf(absf(b.basis.y.y), absf(b.basis.x.y)) > 0.4:
+			b.sleeping = false
+			var end := b.basis.y if absf(b.basis.y.y) > absf(b.basis.x.y) else b.basis.x
+			b.apply_impulse((way * 2.4 + Vector3(randfn(0, 1), 0.6, randfn(0, 1))) * b.mass, end * signf(end.y) * 0.45)
 
 # You push it open, and then it stays open. Zombies don't know how: they hammer on it until it gives. Who opens or breaks one tells
 # the others, and how it swings each works out by itself.

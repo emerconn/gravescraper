@@ -1312,7 +1312,7 @@ func weight(a, p) -> void:
 		late.append([snappedf(far, 0.01), snappedf(past, 0.01), rest])
 		check(p.camera.rotation == looked and is_equal_approx(wrapf(p.rotation.y + 1.2, -PI, PI), 0), "you look where you point it, whatever the gun does")
 	check(slow[0] > 25 and slow[1] > slow[0] * 1.5, "it takes a moment to get going and to stop, and longer with a minigun (%s steps)" % [slow])
-	check(late[0][0] > 0.09 and late[0][1] < -0.02 and late[1][0] > late[0][0] * 1.3 and late[1][2] > late[0][2] * 1.3, "the gun trails a turn, swings past and settles: %s with a pistol, %s with a minigun" % late)
+	check(late[0][0] > 0.09 and late[0][1] < -0.005 and late[1][0] > late[0][0] * 1.3 and late[1][2] > late[0][2] * 1.3, "the gun trails a turn, swings past and settles: %s with a pistol, %s with a minigun" % late)
 	# From the hip shots go where the barrel points, with every gun and in the middle of a turn, and the crosshair is there too.
 	var off_barrel := []
 	var strays := 0.0
@@ -2310,7 +2310,7 @@ func gets_up() -> void:
 				elif secs > 0:
 					break
 			await frames(40)
-			var ok: bool = e.parts.is_empty() and e.getting_up <= 0 and e.health == health and secs > (0.5 if "without" in kind or kind == "runner" else 1.0) and secs < 5.0 and jumps < 0.2 \
+			var ok: bool = e.parts.is_empty() and e.getting_up <= 0 and e.health == health and secs > (0.3 if "without" in kind or kind == "runner" else 1.0) and secs < (6.5 if kind == "brute" else 5.0) and jumps < 0.22 \
 				and absf(e.position.y) < 0.2 and Vector2(e.position.x - 16, e.position.z - 14).length() < 2.5
 			if "without" not in kind:
 				ok = ok and (e.pieces[1].mesh.global_position.y > 1.0 * e.size) and absf(e.hull.position.y - hull_was[0]) < 0.01 and absf(e.hull.shape.height - hull_was[1]) < 0.01

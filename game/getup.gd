@@ -29,7 +29,7 @@ const SITS := [0.24, Vector3(0, 0.16, 0.4), Vector3(0.28, 0, 0.05), Vector3(-0.6
 const SWAYS := [0.32, Vector3(0, 0.16, 0.4), Vector3(0.18, 0.1, -0.12), Vector3(-0.55, -0.2, 0.15), Vector3(0.2, 0.5, 0.35), Vector3(0.36, 0.04, 0.66), HANG, Vector3(0.16, 0.03, -0.06), Vector3(0.17, 0.03, 0.0), DRAWN, DRAWN, 0.0]
 const ROCKS := [0.34, Vector3(0, 0.3, 0.2), Vector3(-0.65, 0, 0.05), Vector3(-0.45, 0.1, 0), Vector3(0.45, 0, 0), Vector3(0.28, 0.04, -0.36), Vector3(0.28, 0.04, -0.26), Vector3(0.16, 0.03, -0.02), Vector3(0.17, 0.03, 0.02), AHEAD, AHEAD, 0.0]
 const SQUATS := [0.3, Vector3(0.03, 0.45, 0.1), Vector3(-0.85, 0.1, 0.1), Vector3(-0.32, 0.1, 0), Vector3(0.5, 0, 0), Vector3(0.28, 0.04, -0.4), HANG, Vector3(0.16, 0.03, -0.02), Vector3(0.17, 0.03, 0.04), AHEAD, AHEAD, 0.0]
-const TURNS := [0.5, Vector3(0, 0.19, 0.36), Vector3(-1.42, 0, 0), Vector3(0.05, 0.25, 0), Vector3(0.1, 0.5, 0), Vector3(0.3, 0.05, -0.34), Vector3(0.36, 0.05, -0.3), Vector3(0.15, 0.06, 0.96), Vector3(0.1, 0.12, 0.9), DOWN, DOWN, 0.0]
+const TURNS := [0.62, Vector3(0, 0.19, 0.36), Vector3(-1.42, 0, 0), Vector3(0.05, 0.25, 0), Vector3(0.1, 0.5, 0), Vector3(0.3, 0.05, -0.34), Vector3(0.36, 0.05, -0.3), Vector3(0.15, 0.06, 0.96), Vector3(0.1, 0.12, 0.9), DOWN, DOWN, 0.0]
 const SPRINTS := [0.24, Vector3(0, 0.44, 0.12), Vector3(-1.0, 0.1, 0.05), Vector3(-0.1, 0, 0), Vector3(0.6, 0, 0), Vector3(0.24, 0.04, -0.44), Vector3(0.24, 0.04, -0.4), Vector3(0.14, 0.04, -0.02), Vector3(0.14, 0.06, 0.5), AHEAD, KNEELS, 0.0]
 const BOLTS := [0.26, Vector3(0, 0.62, 0), Vector3(-0.3, 0, 0), Vector3(-0.5, 0, 0), Vector3(0.4, 0, 0), HANG, HANG, Vector3(0.14, 0.03, -0.08), Vector3(0.14, 0.05, 0.24), AHEAD, AHEAD, 0.0]
 
@@ -131,7 +131,7 @@ func step(delta: float) -> void:
 	pelvis.position = pelvis.position.lerp(from[1].lerp(to[1], u) * Vector3(side, 1, 1), speed)
 	me.bring(HIPS, Quaternion.from_euler(mirrored(from[2].lerp(to[2], u))) * Quaternion(Vector3.UP, lerpf(from[11], to[11], u)), speed)
 	me.bring(0, Quaternion.from_euler(mirrored(from[3].lerp(to[3], u)) + Vector3(strains, 0, strains)), speed)
-	me.bring(1, Quaternion.from_euler(mirrored(from[4].lerp(to[4], u)) + Vector3(0, strains * 2, me.tilt)), speed * (1.6 if to in [LOOKS, STARES] else 0.8)) # the head is what's awake first
+	me.bring(1, Quaternion.from_euler(mirrored(from[4].lerp(to[4], u)) + Vector3(0, strains * 2, me.tilt)), speed * (1.6 if to in [LOOKS, STARES] else 0.6)) # the head is what's awake first
 	for k in 2:
 		var s := side if k == 0 else -side
 		var hand := 3 + int(s > 0) * 2
