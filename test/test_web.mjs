@@ -4,9 +4,10 @@ import {spawn} from 'node:child_process';
 import {existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {freePort} from './port.mjs';
 
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const PORT = 8000 + process.pid % 1000; // so it can run next to a normal wrangler dev
+const PORT = await freePort();
 const root = import.meta.dirname;
 const profile = mkdtempSync(join(tmpdir(), 'godot-web-'));
 const children = [];

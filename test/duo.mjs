@@ -4,9 +4,10 @@ import {spawn, spawnSync} from 'node:child_process';
 import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {answers, freePort} from './port.mjs';
 
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const root = join(import.meta.dirname, '..'), work = mkdtempSync(join(tmpdir(), 'duo-')), PORT = 7900 + process.pid % 900;
+const root = join(import.meta.dirname, '..'), work = mkdtempSync(join(tmpdir(), 'duo-')), PORT = await freePort();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const children = [], rows = [];
 for (const s of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(s, () => { children.forEach(c => c.kill()); process.exit(1); }); // or the browsers go on without us
@@ -61,7 +62,7 @@ let failed = false;
 try {
 	if (!process.env.SITE) children.push(spawn('npx', ['-y', 'wrangler@4.177.0', 'dev', '-c', join(root, 'web/wrangler.jsonc'), '--port', PORT, '--inspector-port', '0'], {stdio: 'ignore'}));
 	const url = process.env.SITE ?? `http://localhost:${PORT}/gravescraper/`, asks = process.argv[2] ? '&cmd=' + encodeURIComponent(process.argv[2]) : '';
-	while (!await fetch(url).then(r => r.ok, () => false)) await sleep(200);
+	await answers(url);
 	const [a, b] = await Promise.all([browser('ONE'), browser('TWO')]);
 	const both = async what => rows.push([what, ...await Promise.all([a, b].map(async p => (await p.cmd('Page.captureScreenshot')).data))]);
 	await a.open(url + '?seed=1' + asks);

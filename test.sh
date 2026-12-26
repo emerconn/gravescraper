@@ -1,10 +1,11 @@
 #!/bin/sh
 # Run every check at once. Needs a fresh ./build.sh, Node 22+ and Chrome. SUITES="rules guns" runs only those.
 cd "$(dirname "$0")"
-# Docker has little memory, and several agents test at once: too many games in it and some are killed. So they wait for room.
+# Docker has little memory, and several agents test at once: too many games in it and some are killed. And each takes a whole core, on the
+# computer the user plays on. So they wait for room. GAMES=12 when nobody else is there.
 room() {
 	[ "$GODOT" ] && return
-	while [ "$(docker ps -q --filter ancestor=godot-arm | wc -l)" -ge 13 ]; do sleep $((1 + $$ % 3)); done
+	while [ "$(docker ps -q --filter ancestor=godot-arm | wc -l)" -ge "${GAMES:-5}" ]; do sleep $((1 + $$ % 3)); done
 }
 # In the container, on a copy of the project: through the folder it shares with the Mac everything takes three times as long.
 inside() {

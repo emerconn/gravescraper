@@ -6,15 +6,16 @@ import {spawn} from 'node:child_process';
 import {existsSync, mkdtempSync, readFileSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {answers, freePort} from './port.mjs';
 
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const root = join(import.meta.dirname, '..'), work = mkdtempSync(join(tmpdir(), 'load-')), PORT = 8100 + process.pid % 800;
+const root = join(import.meta.dirname, '..'), work = mkdtempSync(join(tmpdir(), 'load-')), PORT = await freePort();
 const [wide, high, sharp] = (process.env.SIZE ?? '1728x1080x2').split('x');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const children = [spawn('npx', ['-y', 'wrangler@4.177.0', 'dev', '-c', join(root, 'web/wrangler.jsonc'), '--port', PORT, '--inspector-port', '0'], {stdio: 'ignore'})];
 for (const s of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(s, () => { children.forEach(c => c.kill()); process.exit(1); }); // or the browser goes on without us
 const url = process.env.URL ?? `http://localhost:${PORT}/gravescraper/?seed=1&load_sounds`;
-while (!await fetch(url).then(r => r.ok, () => false)) await sleep(200);
+await answers(url);
 children.push(spawn(CHROME, ['--headless=new', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--remote-debugging-port=0', `--user-data-dir=${join(work, 'profile')}`,
 	'--no-first-run', `--window-size=${wide},${high}`, `--force-device-scale-factor=${sharp}`, 'about:blank'], {stdio: 'ignore'}));
 const file = join(work, 'profile/DevToolsActivePort');

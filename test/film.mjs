@@ -14,7 +14,8 @@
 // that was printed in numbers.txt.
 // BUILD=folder only builds, the scene and all, in that folder, and WORK=folder films what was built there. So two versions can be built first
 // and then measured in turns, minutes apart. AT=61f86e4 takes the game as it was at that commit, and everything here as it is now.
-// SOFT=1 draws without the graphics chip, which somebody else may be measuring. It takes far longer, so only for `still` pictures, and small.
+// SOFT=1 is for a quick look while somebody else measures: only the `still` pictures, which hardly use the graphics chip, so there's no need
+// to wait for it. It once drew them on the processor, with nothing left of that for the user, who was playing (SOFT=cpu still does that).
 // A scene that asks whether it's `still`, or has a `moment` in it, runs twice: for pictures that come out the same every time, and for numbers
 // that are true (moments.gd). There:
 //   still                              true the first time. Then every frame is a sixtieth of a second, however long it takes, nothing is done on
@@ -29,9 +30,10 @@ import {spawn, spawnSync} from 'node:child_process';
 import {cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {cpus, loadavg, tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
+import {answers, freePort} from './port.mjs';
 
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const root = join(import.meta.dirname, '..'), mine = mkdtempSync(join(tmpdir(), 'film-')), work = resolve(process.env.BUILD ?? process.env.WORK ?? mine), PORT = 7000 + process.pid % 900;
+const root = join(import.meta.dirname, '..'), mine = mkdtempSync(join(tmpdir(), 'film-')), work = resolve(process.env.BUILD ?? process.env.WORK ?? mine), PORT = await freePort();
 const [wide, high, sharp] = (process.env.SIZE ?? '1280x720x1').split('x');
 const began = Date.now(), sleep = ms => new Promise(r => setTimeout(r, ms));
 if (process.env.BUILD) rmSync(work, {recursive: true, force: true});
@@ -212,7 +214,7 @@ async function run() {
 	if (process.env.BUILD) return;
 	children.push(spawn('npx', ['-y', 'wrangler@4.177.0', 'dev', '-c', join(work, 'web/wrangler.jsonc'), '--port', PORT, '--inspector-port', '0'], {stdio: 'ignore'}));
 	const url = `http://localhost:${PORT}/gravescraper/?seed=1&quality=${process.env.QUALITY ?? 3}`; // or it would step down when the chip is busy with something else (quality.gd)
-	while (!await fetch(url).then(r => r.ok, () => false)) await sleep(200);
+	await answers(url);
 	if (!twice) return play(url);
 	if (process.env.PICTURES !== '0') {
 		const left = moments.length ? [...moments] : [only];
@@ -239,7 +241,7 @@ async function run() {
 let pages = 0;
 async function play(url) {
 	const profile = join(mine, 'profile' + pages++), file = join(profile, 'DevToolsActivePort');
-	const chrome = spawn(CHROME, ['--headless=new', '--mute-audio', '--autoplay-policy=no-user-gesture-required', ...(process.env.SOFT ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist']), '--disable-gpu-vsync', '--disable-frame-rate-limit',
+	const chrome = spawn(CHROME, ['--headless=new', '--mute-audio', '--autoplay-policy=no-user-gesture-required', ...(process.env.SOFT === 'cpu' ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist']), '--disable-gpu-vsync', '--disable-frame-rate-limit',
 		'--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', `--window-size=${wide},${high}`, `--force-device-scale-factor=${sharp}`, 'about:blank'], {stdio: 'ignore'});
 	children.push(chrome);
 	while (!existsSync(file)) await sleep(100);

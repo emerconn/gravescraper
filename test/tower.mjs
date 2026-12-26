@@ -5,9 +5,10 @@ import {spawn, spawnSync} from 'node:child_process';
 import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {answers, freePort} from './port.mjs';
 
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const root = join(import.meta.dirname, '..'), work = mkdtempSync(join(tmpdir(), 'tower-')), PORT = 6100 + process.pid % 900;
+const root = join(import.meta.dirname, '..'), work = mkdtempSync(join(tmpdir(), 'tower-')), PORT = await freePort();
 const WIDE = 1280, HIGH = 720, PHONE = [390, 844], FLOOR = process.argv[2] ?? '2';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const children = [], rows = [];
@@ -69,7 +70,7 @@ async function until(what, fn, ms = 15000) {
 try {
 	children.push(spawn('npx', ['-y', 'wrangler@4.177.0', 'dev', '-c', join(root, 'web/wrangler.jsonc'), '--port', PORT, '--inspector-port', '0'], {stdio: 'ignore'}));
 	const url = `http://localhost:${PORT}/gravescraper/`;
-	while (!await fetch(url).then(r => r.ok, () => false)) await sleep(200);
+	await answers(url);
 	const [game, phone] = await Promise.all([browser('game'), browser('phone', true)]);
 	const both = async what => rows.push([what, ...await Promise.all([game.picture(), phone.picture()])]);
 	await phone.cmd('Page.navigate', {url: url + 'tower'});
