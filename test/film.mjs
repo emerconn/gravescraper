@@ -3,7 +3,8 @@
 // scene.gd is the inside of a function that runs in a copy of arena.gd, unpaused, with no zombies coming. In it:
 //   await shot("name")                 takes a picture with everything frozen
 //   await measure("what", 4.0)         prints the frame rate and more over 4 seconds. "late": how many frames took over 8.3 ms, too
-//                                      long for a 120 Hz screen. "step": how long the ones with a physics step take, half of them at 120
+//                                      long for a 120 Hz screen. "step": how long the ones with a physics step take, half of them at 120.
+//                                      "busy": over 100% others were waiting for a core as well, and the numbers say more about them
 //   await mouse(0.5, 0.8)              moves the mouse to the middle and most of the way down, for menus. mouse(0.5, 0.8, true) clicks there
 //   var e = put("walker", 0.0, 4.0)    a zombie standing 0 m to the right and 4 m ahead of the player
 // SIZE=1728x1080x2 node test/film.mjs scene.gd is a MacBook's screen. Always measure like that.
@@ -26,7 +27,7 @@
 // PICTURES=0 only measures.
 import {spawn, spawnSync} from 'node:child_process';
 import {cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
-import {tmpdir} from 'node:os';
+import {cpus, loadavg, tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -72,6 +73,7 @@ func moment(n: int, measured := false) -> bool:
 func shot(what: String) -> void:
 	if ${twice} and not still:
 		return
+	var step := Engine.get_physics_frames() % 120
 	get_tree().paused = true
 	set_process(false)
 	Engine.time_scale = 1e-6 # or the rain goes on, and whatever else a shader moves
@@ -83,6 +85,8 @@ func shot(what: String) -> void:
 	while int(JavaScriptBridge.eval("window.filmed || 0", true)) < pictures:
 		await get_tree().process_frame
 	RenderingServer.render_loop_enabled = not still
+	while still and Engine.get_physics_frames() % 120 != step: # taking it takes longer one time than another
+		await get_tree().process_frame
 	Engine.time_scale = 1.0
 	set_process(true)
 	get_tree().paused = false
@@ -113,9 +117,13 @@ func again(n: int) -> void:
 		get_tree().paused = false
 	seed(n)
 
-# New dice for every step, so that a version that throws them once more than another is back in line with it a step later.
+# Every step has dice of its own, so a version that throws them once more than another is back in line with it a step later, and a time.
 func throw(drawn := 0) -> void:
-	steps_since += 1 - drawn
+	if get_tree().paused:
+		return
+	if not drawn:
+		steps_since += 1
+		JavaScriptBridge.eval("forward(1000 / 60)", true)
 	seed(hash(Vector3i(dice, steps_since, drawn)))
 
 func mouse(x: float, y: float, down := false) -> void:
@@ -176,12 +184,15 @@ ${scene}
 `);
 // What the game takes for the time while `still` is on: a sixtieth of a second a frame. It creeps on a little, or whoever waits for it would never be done.
 const STEADY = `if (location.search.includes('still')) {
-	let now = performance.now(), last = 0;
+	let now = performance.now(), last = 0, told = false;
 	performance.now = () => now += 1e-5;
-	window.forward = by => { now += by; };
+	window.forward = by => { // from the first time on the game itself says how late it is, once a step (\`again\`)
+		now += by;
+		told = true;
+	};
 	const ask = window.requestAnimationFrame;
 	window.requestAnimationFrame = f => ask.call(window, at => {
-		if (at !== last) now += 1000 / 60;
+		if (at !== last && !told) now += 1000 / 60;
 		last = at;
 		f(now);
 	});
@@ -255,10 +266,12 @@ async function play(url) {
 				for (const type of down ? ['mouseMoved', 'mousePressed', 'mouseReleased'] : ['mouseMoved'])
 					send('Input.dispatchMouseEvent', {type, x: x * wide, y: y * high, button: type === 'mouseMoved' ? 'none' : 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1});
 			} else if (/^FILM|ERROR/.test(text)) {
-				if (/^FILM/.test(text)) measured.push(text.slice(5));
-				say(text.replace(/^FILM /, ''));
+				const line = text.replace(/^FILM /, '') + (/ FPS,/.test(text) ? `, computer ${Math.round(100 * loadavg()[0] / cpus().length)}% busy` : '');
+				if (/^FILM/.test(text)) measured.push(line);
+				say(line);
 			} else if (text.startsWith('SHOT ')) {
 				waiting[id + 1] = r => {
+					if (!r) return; // the browser is on its way out
 					shots.push([text.slice(5), r.data]);
 					send('Runtime.evaluate', {expression: 'window.filmed = (window.filmed ?? 0) + 1'});
 				};

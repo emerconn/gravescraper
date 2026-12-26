@@ -131,16 +131,16 @@ if moment(5): # one of them by the throat, and a shot past his face
 	await shot("5 one of them by the throat")
 
 if moment(6): # the boss of floor 5
-	await on.call(6, 5, 17, 25, 0, 6, "rifle")
+	await on.call(6, 5, 17, 25, 0, 8, "rifle")
 	spawn_enemy("boss")
 	await wait.call(5.6) # it breaks out of the roof
-	boss.position = player.position + player.basis * Vector3(-0.4, 0, -7.0)
+	boss.position = player.position + player.basis * Vector3(-1.3, 0, -6.2)
 	boss.charge = INF
 	for k in 6:
-		fires.call(player.position + player.basis * Vector3(-0.4 + k % 3 * 0.4, 1.8 + k % 2 * 0.6, -6))
+		fires.call(player.position + player.basis * Vector3(-1.3 + k % 3 * 0.4, 1.9 + k % 2 * 0.7, -4.8))
 		await wait.call(0.1)
 		player.rotation.y = 0.0
-	fires.call(player.position + player.basis * Vector3(-0.2, 2.4, -6))
+	fires.call(player.position + player.basis * Vector3(-0.65, 2.3, -4.8))
 	await wait.call(0.02)
 	await shot("6 the boss of floor 5")
 
