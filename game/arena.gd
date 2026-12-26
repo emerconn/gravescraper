@@ -396,6 +396,7 @@ func warm_up() -> void:
 			e.pieces[1].mesh.material_override = flesh
 	for k in Carrier.Axe.LASTS: # what's left of the blade after each of them
 		Carrier.Axe.worn(k)
+	Player.Smith.Ice.make()
 	Gore.deliver(20000) # what other threads have made by now
 	for part: String in Bodies.Giants.TITAN: # they're big, so getting them to the graphics chip takes a moment
 		var m := MeshInstance3D.new()

@@ -28,6 +28,7 @@ uniform float stands = 0.0; // 1: on a floor, so there's dirt at its foot
 uniform float wet = 0.0;
 uniform float flesh = 0.0; // 1: it's somebody, and COLOR.a says what it's the colour of (tint.gd)
 uniform float like = 0.0; // or this says it, for something that's all one thing
+uniform float frost = 0.0; // 1: ice (ice.gd)
 uniform vec4 pale : source_color = vec4(1.0); // this one's own skin,
 uniform vec4 dyed : source_color = vec4(1.0); // and cloth
 varying vec2 at;
@@ -105,6 +106,9 @@ void vertex() {
 	}
 	right = mat3(VIEW_MATRIX) * right;
 	under = mat3(VIEW_MATRIX) * under;
+	if (frost > 0.5) {
+		in_face = UV;
+	}
 }
 
 void fragment() {
@@ -211,6 +215,27 @@ void fragment() {
 				shine *= 1.0 - 0.72 * ice;
 			}
 		}
+	}
+	if (frost > 0.5) { // plates of ice. You look into it: what's in there moves against its surface when you do. in_face: which plate, and how far from its edge
+		vec2 slant = vec2(dot(VIEW, right), dot(VIEW, under)) / max(dot(VIEW, NORMAL), 0.3);
+		vec2 p = at * 56.0, c = floor(p), deep = floor((at - slant * 0.05) * 56.0), q = deep / 56.0;
+		float far = clamp(length(fwidth(p)) * 0.75 - 0.3, 0.0, 1.0), crumb = step(1.0, in_face.x);
+		float a = mix(rnd(c), 0.5, far), b = mix(rnd(deep + 31.0), 0.5, far), plate = fract(in_face.x * 7.3);
+		float milk = smoothstep(0.25, 1.0, 0.5 + 0.5 * sin(q.x * 6.3 + sin(q.y * 5.1) * 1.7 + plate * 3.0) * sin(q.y * 7.4 + sin(q.x * 4.3) * 1.4)); // where air froze in
+		float line = abs(sin(q.x * 8.0 + sin(q.y * 13.0) * 1.7) * sin(q.y * 9.0 + sin(q.x * 12.0) * 1.6));
+		float crack = (1.0 - smoothstep(0.012, 0.05, line)) * (0.5 + 0.5 * b);
+		float rim = 1.0 - smoothstep(0.002, 0.009 + 0.012 * plate, in_face.y + 0.008 * (a - 0.5)); // broken edges are white
+		float dust = step(0.55 + 0.4 * plate, a) * step(0.62, fract(plate * 5.0)) * (1.0 - far); // and on some of them frost has settled
+		paint = mix(vec3(0.012, 0.07, 0.115), vec3(0.15, 0.4, 0.52), milk * (0.55 + 0.45 * b)) * (0.55 + 0.9 * plate);
+		paint += vec3(0.36, 0.58, 0.68) * crack * 0.7 + vec3(0.5, 0.7, 0.78) * step(0.975, b) * (1.0 - far); // and bubbles
+		paint = mix(paint, vec3(0.7, 0.86, 0.94), clamp(rim * 0.62 + dust * 0.5 + crumb * 0.75, 0.0, 0.9));
+		rough = 0.05 + 0.07 * a + 0.4 * dust + 0.3 * rim + 0.4 * crumb;
+		SPECULAR = 0.95;
+		vec2 tilt = vec2(rnd(floor((c + 1.5 * a) / 6.0) + 13.0), a) - 0.5;
+		NORMAL = normalize(NORMAL + (right * tilt.x + under * tilt.y) * 0.14 * (1.0 - far));
+		float grain = rnd(c + 91.0), when = fract(grain * 57.0) * 6.283; // and some grains flash as you pass, each from another side
+		float glint = step(0.92, grain) * pow(max(sin(when + dot(slant, vec2(cos(when * 3.0), sin(when * 3.0))) * 7.0 + TIME * (0.5 + fract(grain * 13.0))), 0.0), 20.0) * (1.0 - far * 0.6);
+		shine = paint * 0.24 + vec3(0.75, 0.93, 1.0) * glint * 1.9; // a little light of its own, or nobody would see it on a dark floor
 	}
 	ALBEDO = paint;
 	EMISSION = shine;

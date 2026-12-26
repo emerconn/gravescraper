@@ -7,6 +7,7 @@ paths:
   - "game/lens.gd"
   - "game/fits.gd"
   - "game/smith.gd"
+  - "game/ice.gd"
   - "game/arrow.gd"
   - "game/chain.gd"
   - "game/stake.gd"
@@ -40,5 +41,6 @@ paths:
 | `game/lens.gd` | The glass of optics: reticles, coating, and the scope's magnified picture, in one shader. |
 | `game/guns.gd` | Table of every gun: numbers, specials, looks, sound, Pack-a-Punch changes. Add guns here. |
 | `game/fits.gd` | Table of every attachment the gunsmith has: price, what it changes, looks. Add attachments here. |
+| `game/ice.gd` | A patch of BLACK ICE on the floor: its plates, crystals and crumbs, and how it freezes and melts. What it looks like inside is `frost` in `paint.gd`. |
 | `game/smith.gd` | What attachments do while you play, and how they move: fire, current, ropes, ice, smoke. |
 | `game/lob.gd` | Something thrown that flies in a curve until it hits something. |

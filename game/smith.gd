@@ -3,6 +3,7 @@ extends RefCounted
 # `pose` once the gun's own parts have moved, `loads` for each shot before it goes off, and `killed` for everyone who dies.
 
 const Arena := preload("res://game/arena.gd")
+const Ice := preload("res://game/ice.gd")
 const Armory := preload("res://game/armory.gd")
 const Guns := preload("res://game/guns.gd")
 const Chain := preload("res://game/chain.gd")
@@ -1067,10 +1068,9 @@ func glaze(at: Vector3, secs: float, theirs := false) -> void:
 			g[3] = g[3] and theirs
 			g[2] = minf(g[2] + 0.22, ICE.wide)
 			return
-	var sheet := Arena.mesh_box(Vector3(1, 0.02, 1), Arena.glow(Color("3c7f9e"), 0.3))
-	sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var sheet := Ice.new(arena)
 	arena.level.add_child(sheet)
-	sheet.global_position = at + Vector3.UP * 0.008
+	sheet.global_position = at + Vector3.UP * 0.004
 	sheet.rotation.y = randf() * TAU
 	glazed.append([sheet, secs, 1.2, theirs])
 	if glazed.size() > ICE.most:
@@ -1090,7 +1090,7 @@ func melt(delta: float) -> void:
 			glazed.erase(g)
 			continue
 		var wide: float = g[2] * smoothstep(0, 2.5, g[1])
-		g[0].scale = g[0].scale.lerp(Vector3(wide, 1, wide), 0.2)
+		g[0].grow(lerpf(g[0].wide, wide, 0.2))
 		if randf() < delta * 0.8 and not g[3]:
 			spark(g[0].global_position + Vector3(randf_range(-0.5, 0.5) * wide, 0.05, randf_range(-0.5, 0.5) * wide), 1, 0.015)
 	if not glazed or Engine.get_physics_frames() % 4:
@@ -1110,9 +1110,12 @@ func melt(delta: float) -> void:
 			if leg:
 				leg.linear_velocity += way.normalized() * 5 + Vector3.UP * 2.5
 		sound("ice_fall", e.position)
+		var chips = arena.burst(e.position + Vector3.UP * 0.05, Color("cfeefa"), 16, 0.035)
+		chips.direction = Vector3.UP
+		chips.fastest = 4.5
 
 func on_ice(at: Vector3, only_yours := false) -> bool:
-	return glazed.any(func(g: Array) -> bool: return is_instance_valid(g[0]) and not (only_yours and g[3]) and absf(g[0].global_position.y - at.y) < 0.5 and Vector2(g[0].global_position.x - at.x, g[0].global_position.z - at.z).length() < g[0].scale.x * 0.55)
+	return glazed.any(func(g: Array) -> bool: return is_instance_valid(g[0]) and not (only_yours and g[3]) and absf(g[0].global_position.y - at.y) < 0.5 and Vector2(g[0].global_position.x - at.x, g[0].global_position.z - at.z).length() < g[0].wide * 0.5)
 
 # --- What friends see of it ---
 
