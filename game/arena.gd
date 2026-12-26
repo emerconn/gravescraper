@@ -2911,11 +2911,22 @@ func crater(at: Vector3, normal: Vector3, way: Vector3, solid: bool) -> void:
 		else:
 			mark(at + side.rotated(normal, randf() * TAU) * 0.2, normal, randf_range(1.6, 3.4), Color("0b0a09"), 0.035)
 
+# A spray can land on ten spots at once. One wet slap follows the first
+# nearby floor hit. Leave small drips, walls and gaps quiet.
+func blood_lands(at: Vector3, normal: Vector3, power: float) -> void:
+	if power < 0.7 or normal.y < 0.55 or over or player.camera.global_position.distance_squared_to(at) > 196:
+		return
+	if Time.get_ticks_msec() - heard.get("blood_floor", -1000) >= 155:
+		var weight := smoothstep(0.7, 2.6, power)
+		play("blood_floor", at, lerpf(1.2, 0.76, weight), lerpf(-6, 3, weight))
+
 # Blood falling on whatever is below.
-func drip(from: Vector3, size: float) -> void:
+func drip(from: Vector3, size: float, power := 0.0) -> void:
 	var hit := ray(from + Vector3.UP * 0.2, from + Vector3.DOWN * 4, WORLD)
 	if hit:
 		splat(hit.position, hit.normal, size * randf_range(0.6, 1.3))
+		if power > 0:
+			blood_lands(hit.position, hit.normal, power)
 
 # Drops the stains on the floor you left.
 func clean_up() -> void:
@@ -2982,8 +2993,9 @@ func stain() -> void:
 		var hit := ray(s[0], s[0] + s[1], WORLD | ROOF)
 		if hit:
 			splat(hit.position, hit.normal, randf_range(0.12, 0.3) * (0.8 + s[2] * 0.4))
+			blood_lands(hit.position, hit.normal, s[2])
 		else:
-			drip(s[0] + s[1], 0.16 + s[2] * 0.08)
+			drip(s[0] + s[1], 0.16 + s[2] * 0.08, s[2])
 	stains = stains.slice(landed)
 
 # A shot meets something loose: a head, an arm, an empty magazine.

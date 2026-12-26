@@ -775,6 +775,17 @@ func encounter(a, which: String) -> bool:
 			assert(not a.play("groan", p.position))
 			for cue in ["tower_grind", "crate_slide", "pipe_roll", "fall_wind"]:
 				assert(not get_first_node_in_group("playing_" + cue))
+		"blood":
+			var at: Vector3 = p.position + Vector3.UP
+			a.blood_lands(at, Vector3.RIGHT, 2.6)
+			a.blood_lands(at, Vector3.UP, 0.15)
+			assert("blood_floor" not in a.heard)
+			for i in 3:
+				a.play("gore", at)
+				a.spray(at, Vector3.DOWN, 0.8 + i * 0.9)
+				await create_timer(0.83).timeout
+				assert("blood_floor" in a.heard)
+				a.heard.erase("blood_floor")
 		"pursuit":
 			a.go_to_floor(5)
 			a.timer = INF

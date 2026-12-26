@@ -1797,3 +1797,18 @@ static func escape(r: Dictionary) -> void:
 		{t = [[0.54, 0.12, 0.24, 2150, 2380, 0.028, 18]]}, {t = [[0.725, 0.17, 0.19, 2490, 1870, 0.026, 15]]}]), 0.27)
 	r.grave_letter = take("hammer", mix([blow(0, 0.078, 1.01, 3370, 148), ring(0.005, 0.33, 0.58, 1060),
 		ticks(0.054, 0.18, 0.52, 2140, 6), sweep(0.035, 0.29, 0.85, 4100, 760)]), 0.49)
+
+static func bloodfall(r: Dictionary) -> void:
+	r.blood_floor = []
+	# Broad sheet, ropy splash and a ragged edge breaking up into beads.
+	for i in 3:
+		var t: float = [0.041, 0.083, 0.023][i]
+		var patter := mix([blow(0, 0.098, 0.94, 2830 + i * 670, 87 + 19 * i),
+			sweep(0.012, 0.16, 1.15, 4310, 451, 0.15), blow(t, 0.081, 0.74, 1410, 133),
+			ticks(0.023, 0.102, 0.46, 810, 7 + i, 1)])
+		for j in 4 + 3 * i:
+			var at := randf_range(0.075, 0.29)
+			var pitch := randf_range(378, 1250)
+			patter = mix([patter, {t = [[at, 0.026, 0.33, pitch, pitch * 2.2, 0.001, 116]]},
+				sweep(at, 0.042, 0.38, 2830, 571, 0.05)])
+		r.blood_floor.append(take(["grasp", "squelch", "gore"][i], patter, 0.76, i))

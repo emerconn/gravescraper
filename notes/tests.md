@@ -20,6 +20,8 @@ How to run them is in [AGENTS.md](../AGENTS.md). This is what each of them does.
 
 - `--fight=pursuit` waits for the tower to bury you and checks the speed and end of its rumble. `--fight=escape` records the bot running from floor 5 to the grave.
 
+- `--fight=blood` follows three sprays to the ground and checks walls and small drops stay quiet.
+
 ## Files
 
 | File | What it does |

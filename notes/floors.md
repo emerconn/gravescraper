@@ -29,6 +29,8 @@ paths:
 
 - After the last slabs pass over the grave, `wayout.quiet` keeps new sounds on the old floor from breaking the silence. The menu plays its own wind.
 
+- `blood_floor` comes from the first nearby floor hit in `stain` or its downward `drip` ray. The next 155 ms of drops belong to that slap. No extra rays or network messages.
+
 ## Files
 
 | File | What it does |
