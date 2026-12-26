@@ -421,7 +421,8 @@ static func hang_doors(rng: RandomNumberGenerator, map: Dictionary, floor_number
 static func fill(map: Dictionary, where: Rect2i, what: String) -> void:
 	for y in range(where.position.y, where.end.y):
 		for x in range(where.position.x, where.end.x):
-			if map.get(Vector2i(x, y), " ") != " ":
+			var was: String = map.get(Vector2i(x, y), " ")
+			if was != " ":
 				map[Vector2i(x, y)] = what
 
 static func near_stairs(at: Vector2i) -> bool:
@@ -429,11 +430,11 @@ static func near_stairs(at: Vector2i) -> bool:
 
 # Where the coffins come up in front of the stairs once this floor is cleared, with room to walk around behind them.
 static func landing(floor_number: int) -> Rect2i:
-	return Rect2i(1, 11, 10, 5) if floor_number % 2 else Rect2i(7, 0, 10, 5)
+	return Rect2i(1, 11, 10, 5) if floor_number & 1 else Rect2i(7, 0, 10, 5)
 
 # And in front of the stands beside the stairs, so you can step back and see what's there (the user stood with a wall in the back).
 static func lane(floor_number: int) -> Rect2i:
-	return Rect2i(5, 4, 3, 8) if floor_number % 2 else Rect2i(10, 4, 3, 8)
+	return Rect2i(5, 4, 3, 8) if floor_number & 1 else Rect2i(10, 4, 3, 8)
 
 static func kept_clear(at: Vector2i, floor_number: int) -> bool:
 	return near_stairs(at) or landing(floor_number).has_point(at) or lane(floor_number).has_point(at)

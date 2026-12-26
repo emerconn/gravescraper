@@ -481,7 +481,7 @@ func warm_up() -> void:
 
 # The stairs leading up from a floor.
 static func stairs_of(floor_number: int) -> Dictionary:
-	return STAIRS[(floor_number - 1) % 2]
+	return STAIRS[(floor_number - 1) & 1]
 
 static func floor_y(floor_number: int) -> float:
 	return (floor_number - 1) * FLOOR_H

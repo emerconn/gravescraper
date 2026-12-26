@@ -125,11 +125,10 @@ static var made := {}
 static var ahead := false # while the game loads: they're made on other threads, and nobody waits for them
 static func sculpt(name: String, size: Vector3, d: Vector3i, painter: Callable, more := {}) -> Dictionary:
 	if ahead and name not in made:
-		Gore.grid(d)
 		Gore.later(work_out.bind(name, size, d, painter, more), func(m: Dictionary) -> void: keep(name, m))
 		return {mesh = null}
 	if name not in made:
-		keep(name, work_out(name, size, d, painter, more))
+		keep(name, Gore.alone(work_out.bind(name, size, d, painter, more)))
 	return made[name]
 
 static func keep(name: String, m: Dictionary) -> void:
@@ -138,7 +137,7 @@ static func keep(name: String, m: Dictionary) -> void:
 		m.erase("arrays")
 		made[name] = m
 
-# Works on any thread, as long as the grid is there already.
+# Goes through `later` or `alone`, like everything that paints.
 static func work_out(name: String, size: Vector3, d: Vector3i, painter: Callable, more: Dictionary) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(name)

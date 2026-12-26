@@ -86,7 +86,7 @@ static func model(kind: String, look: int, part: String) -> Dictionary:
 		look = 0
 	var key := [kind, look, part]
 	if key not in made:
-		made[key] = sculpt(kind, look, part)
+		made[key] = Gore.alone(sculpt.bind(kind, look, part))
 		made[key].mesh = Gore.mesh_of(made[key].arrays)
 	return made[key]
 
@@ -94,7 +94,6 @@ static func model(kind: String, look: int, part: String) -> Dictionary:
 static func make_all(kinds: Array) -> void:
 	for kind: String in kinds:
 		for part: String in PARTS:
-			Gore.grid(shape(kind, part.rstrip("01"))[1]) # here, because the threads share them
 			for look in LOOKS if kind not in GUISES else 1:
 				var key := [kind, look, part]
 				if key not in made:

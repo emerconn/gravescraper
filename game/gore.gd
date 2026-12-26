@@ -12,14 +12,31 @@ const BLOCK := 0.055 # about how big they are
 const SIDES := [Vector3i.RIGHT, Vector3i.LEFT, Vector3i.UP, Vector3i.DOWN, Vector3i.BACK, Vector3i.FORWARD]
 const INSIDES := [Color("a81616"), Color("d8cdb0"), Color("d98a92"), Color("8a8c84")] # flesh, bone, brain, stone
 
-# --- Working out meshes on other threads, because a body coming apart needs dozens at once ---
+# --- Working things out on other threads, because a body coming apart needs dozens of meshes at once ---
+#
+# Two threads must never run the same line for the first time at once. That's when Godot looks up how to add or compare what it finds
+# there, and it notes that in the script itself, in two steps. Whoever comes by in between calls a function that isn't there, and the
+# web build stops for good ("null function"). So `later` works through what it's given one after another, on one other thread, and
+# whoever does the same work here goes through `alone`. Only what's in TOGETHER runs on several threads at once: there Godot knows
+# from the script how to work out every line, because all of it is typed and nothing divides whole numbers (`/`, `%`), which it
+# always looks up. A bit or `posmod` does the same.
+
+const TOGETHER := [&"arrays", &"shatter"]
+const IN_LINE := -2
 
 static var jobs: Array[Array] = [] # [task, where the answer goes, what to do with it]
+static var line: Array[Array] = [] # what's done one after another: [work, where the answer goes]
+static var lane := -1 # the task that does it
+static var in_lane := false
+static var gate := Mutex.new() # for these three, the answers, and `grids`
+static var turn := Mutex.new() # whoever has it is the only one who works on something out of the line
+static var door := Mutex.new() # and whoever has this gets it next
 static var grids := {}
 
 # What never changes about a grid of blocks this big, worked out once: at (each block's place), mid (its middle, for a part
 # of size 1), near (the six blocks around each, in the order of SIDES, or -1) and core (1 where the bone is).
 static func grid(d: Vector3i) -> Dictionary:
+	gate.lock()
 	if d not in grids:
 		var g := {at = [] as Array[Vector3i], mid = PackedVector3Array(), near = PackedInt32Array(), core = PackedByteArray()}
 		for i in d.x * d.y * d.z:
@@ -31,7 +48,9 @@ static func grid(d: Vector3i) -> Dictionary:
 				var n := c + side
 				g.near.append(index(d, n) if n == n.clamp(Vector3i.ZERO, d - Vector3i.ONE) else -1)
 		grids[d] = g
-	return grids[d]
+	var known: Dictionary = grids[d]
+	gate.unlock()
+	return known
 
 # Everything a mesh is made from, copied, so the piece can go on changing.
 static func snapshot(piece: Dictionary, cells: PackedByteArray) -> Dictionary:
@@ -42,39 +61,91 @@ static var at_once := false # for the tests, which count frames, and would depen
 static func later(work: Callable, then: Callable) -> void:
 	var answer := []
 	if at_once:
-		jobs.append([-1, [work.call()], then])
-		return
-	jobs.append([WorkerThreadPool.add_task(func() -> void: answer.append(work.call()), true), answer, then])
+		jobs.append([-1, [alone(work)], then])
+	elif work.get_method() in TOGETHER:
+		jobs.append([WorkerThreadPool.add_task(func() -> void: answer.append(work.call()), true), answer, then])
+	else:
+		jobs.append([IN_LINE, answer, then])
+		gate.lock()
+		line.append([work, answer])
+		var idle := not in_lane
+		in_lane = true
+		gate.unlock()
+		if idle:
+			if lane >= 0:
+				WorkerThreadPool.wait_for_task_completion(lane)
+			lane = WorkerThreadPool.add_task(work_off, true)
+
+# The other thread, until nobody is left in the line.
+static func work_off() -> void:
+	while true:
+		gate.lock()
+		var job: Array = line.pop_front() if line else []
+		in_lane = not job.is_empty()
+		gate.unlock()
+		if not job:
+			return
+		var made: Variant = alone(job[0])
+		gate.lock()
+		job[1].append(made)
+		gate.unlock()
+
+# Does something here and now that's otherwise done in the line. Waits for the one that's being done, but not for the rest.
+static func alone(work: Callable) -> Variant:
+	door.lock()
+	turn.lock()
+	door.unlock()
+	var made: Variant = work.call()
+	turn.unlock()
+	return made
+
+static func is_done(job: Array) -> bool:
+	if job[0] != IN_LINE:
+		return job[0] < 0 or WorkerThreadPool.is_task_completed(job[0])
+	gate.lock()
+	var done: bool = not job[1].is_empty()
+	gate.unlock()
+	return done
 
 # Hands over what's finished, for as long as there's time. The arena calls this every frame.
 static func deliver(most: int) -> void:
 	var from := Time.get_ticks_usec()
 	var i := 0
+	var behind := false # those after it in the line can't be done either
 	while i < jobs.size():
 		var job := jobs[i]
+		if behind and job[0] == IN_LINE or not is_done(job):
+			behind = behind or job[0] == IN_LINE
+			i += 1
+			continue
 		if job[0] >= 0:
-			if not WorkerThreadPool.is_task_completed(job[0]):
-				i += 1
-				continue
 			WorkerThreadPool.wait_for_task_completion(job[0])
 		jobs.remove_at(i)
 		job[2].call(job[1][0])
 		if Time.get_ticks_usec() - from > most and not at_once:
 			return
 
+static func wait_for(job: Array) -> void:
+	if job[0] >= 0:
+		WorkerThreadPool.wait_for_task_completion(job[0])
+	elif job[0] == IN_LINE and lane >= 0:
+		WorkerThreadPool.wait_for_task_completion(lane) # it stops when the line is empty
+		lane = -1
+
 # Everything that's still being worked out, now.
 static func catch_up() -> void:
 	while jobs:
 		var job: Array = jobs.pop_front()
-		if job[0] >= 0:
-			WorkerThreadPool.wait_for_task_completion(job[0])
+		wait_for(job)
 		job[2].call(job[1][0])
 
 # Leaving while they're busy would hang.
 static func finish() -> void:
+	gate.lock()
+	line.clear()
+	gate.unlock()
 	for job in jobs:
-		if job[0] >= 0:
-			WorkerThreadPool.wait_for_task_completion(job[0])
+		wait_for(job)
 	jobs.clear()
 
 static func mesh_of(arrays: Array) -> ArrayMesh:
@@ -279,41 +350,49 @@ static func is_core(d: Vector3i, c: Vector3i) -> bool:
 # What a block looks like inside: flesh, bone or brain.
 static func inside(piece: Dictionary, i: int, c: Vector3i) -> int:
 	var d: Vector3i = piece.dims
-	if piece.stuff >= 0:
-		return piece.stuff
+	var stuff: int = piece.stuff
+	if stuff >= 0:
+		return stuff
 	if piece.brain:
-		if c.y < d.y / 3:
+		if c.y * 3 + 3 <= d.y:
 			return 0
 		return 1 if c.x == 0 or c.z == 0 or c.x == d.x - 1 or c.z == d.z - 1 or c.y == d.y - 1 else 2
-	if piece.root == Vector3.ZERO: # ribs and a spine
+	var root: Vector3 = piece.root
+	if root == Vector3.ZERO: # ribs and a spine
 		var rim := c.x == 0 or c.z == 0 or c.x == d.x - 1 or c.z == d.z - 1
-		return 1 if rim and c.y % 2 and c.y > 1 or absf((c.x + 0.5) / d.x - 0.5) < 0.2 and c.z == d.z / 2 else 0
-	return piece.grid.core[i]
+		return 1 if rim and c.y & 1 and c.y > 1 or absf((c.x + 0.5) / d.x - 0.5) < 0.2 and c.z == d.z >> 1 else 0
+	var core: PackedByteArray = piece.grid.core
+	return core[i]
+
+static func raw_of(piece: Dictionary, i: int, c: Vector3i) -> Color:
+	var color: Color = INSIDES[inside(piece, i, c)]
+	return color * (0.82 + posmod(i * 37, 11) * 0.03)
 
 # A block with its cut-off side missing: [points, way it faces, layer] for each face.
 static func sliced(faces: Array, cuts: Array) -> Array:
 	for plane: Plane in cuts:
 		var kept := []
 		var rim := PackedVector3Array()
-		for face in faces:
+		for face: Array in faces:
 			var points: PackedVector3Array = face[0]
 			var now := PackedVector3Array()
 			for i in points.size():
 				var a := points[i]
-				var b := points[(i + 1) % points.size()]
+				var b := points[i + 1 if i + 1 < points.size() else 0]
 				var high_a := plane.distance_to(a)
 				var high_b := plane.distance_to(b)
 				if high_a <= 0:
 					now.append(a)
 				if (high_a <= 0) != (high_b <= 0):
-					now.append(a.lerp(b, high_a / (high_a - high_b)))
-					rim.append(now[-1])
+					var on := a.lerp(b, high_a / (high_a - high_b))
+					now.append(on)
+					rim.append(on)
 			if now.size() > 2:
 				kept.append([now, face[1], face[2]])
 		if rim.size() > 2:
 			var mid := Vector3.ZERO
-			for p in rim:
-				mid += p / rim.size()
+			for p: Vector3 in rim:
+				mid += p / float(rim.size())
 			var x := plane.normal.cross(Vector3.UP if absf(plane.normal.y) < 0.9 else Vector3.RIGHT).normalized()
 			var y := plane.normal.cross(x)
 			var around := Array(rim)
@@ -334,7 +413,8 @@ static func arrays(piece: Dictionary) -> Array:
 	var near: PackedInt32Array = piece.grid.near
 	var middles: PackedVector3Array = piece.grid.mid
 	var places: Array[Vector3i] = piece.grid.at
-	var half: Vector3 = piece.size / Vector3(d) / 2
+	var size: Vector3 = piece.size
+	var half := size / Vector3(d) / 2.0
 	var all_cuts: Array = piece.cuts
 	var points := PackedVector3Array()
 	var normals := PackedVector3Array()
@@ -351,8 +431,8 @@ static func arrays(piece: Dictionary) -> Array:
 		corners.append_array([m - u - v, m + u - v, m + u + v, m - u + v])
 	var at := cells.find(1)
 	while at >= 0:
-		var mid: Vector3 = middles[at] * piece.size
-		var cuts := all_cuts.filter(func(p: Plane) -> bool: return p.distance_to(mid) > -half.dot(p.normal.abs())) if all_cuts else []
+		var mid := middles[at] * size
+		var cuts: Array = all_cuts.filter(func(p: Plane) -> bool: return p.distance_to(mid) > -half.dot(p.normal.abs())) if all_cuts else []
 		var faces := []
 		var raw := Color(0, 0, 0, 0)
 		for k in 6:
@@ -372,25 +452,29 @@ static func arrays(piece: Dictionary) -> Array:
 			points.append(mid + corners[q + 3])
 			points.append(mid + corners[q + 2])
 			if layer and raw.a == 0:
-				raw = INSIDES[inside(piece, at, places[at])] * (0.82 + (at * 37 % 11) * 0.03)
+				raw = raw_of(piece, at, places[at])
 			var color: Color = raw if layer else paint[at]
 			var out := outs[k]
 			for i in 6:
 				normals.append(out)
 				colors.append(color)
 		if cuts:
-			raw = INSIDES[inside(piece, at, places[at])] * (0.82 + (at * 37 % 11) * 0.03)
-			for face in sliced(faces, cuts):
-				if face[2] < 0:
+			raw = raw_of(piece, at, places[at])
+			for face: Array in sliced(faces, cuts):
+				var layer: int = face[2]
+				if layer < 0:
 					continue
-				for i in range(2, face[0].size()):
-					var a: Vector3 = face[0][0]
-					var b: Vector3 = face[0][i - 1]
-					var e: Vector3 = face[0][i]
-					points.append_array([a, b, e] if (b - a).cross(e - a).dot(face[1]) < 0 else [a, e, b])
+				var around: PackedVector3Array = face[0]
+				var out: Vector3 = face[1]
+				var color: Color = raw if layer else paint[at]
+				for i in range(2, around.size()):
+					var a := around[0]
+					var b := around[i - 1]
+					var e := around[i]
+					points.append_array([a, b, e] if (b - a).cross(e - a).dot(out) < 0 else [a, e, b])
 					for j in 3:
-						normals.append(face[1])
-						colors.append(raw if face[2] else paint[at])
+						normals.append(out)
+						colors.append(color)
 		at = cells.find(1, at + 1)
 	if points.is_empty():
 		return []
