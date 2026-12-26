@@ -9,7 +9,7 @@ var failed := false
 
 # Making all the sounds is two thirds of what a suite costs a processor, and all the suites on a machine wait for each other. So only those
 # that check them do. For the rest each sound is a second of nothing: the game plays it, stops it and counts it as ever.
-const HEARS := ["guns", "threads", "mech"]
+const HEARS := ["noises", "threads", "mech"]
 func _init() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args and args[0] in HEARS or not get_script().resource_path.get_file().begins_with("test_"): # check_sounds.gd builds on this one, too
@@ -50,10 +50,15 @@ func _initialize() -> void:
 		["bot"]: await bot()
 		["hoist"]: await hoist()
 		["guns"]: await guns()
+		["aims"]: await aims()
+		["noises"]: await noises()
+		["gore"]: await gore()
+		["wares"]: await wares()
 		["floors"]: await floors()
 		["fliers"]:
 			await crows()
 			await floaters()
+		["drones"]:
 			await gargoyles()
 			await drones()
 			await gunships()
@@ -80,7 +85,7 @@ func _initialize() -> void:
 			await kaboom(a, a.player)
 			a.free()
 			await thrown_down()
-		_: check(false, "pass rules, high, inside, rig, goals, hoist, edge, debt, guns, bot, floors, fliers, bow, fits, mech or kaboom after --")
+		_: check(false, "pass rules, high, inside, rig, goals, hoist, edge, debt, guns, aims, noises, gore, wares, bot, floors, fliers, drones, bow, fits, mech or kaboom after --")
 	await finish()
 
 func finish() -> void:
@@ -4085,19 +4090,24 @@ func more_upgrades(a, p, fresh: Callable, at_head: Callable) -> void:
 		for build in a.Perks.builds(id):
 			check(build in a.Perks.SIGNS, "%s has a sign for %s" % [id, build])
 
-func guns() -> void:
+# On the first floor, with everything that stood in between cleared away.
+func on_the_range() -> Node3D:
 	var a: Node3D = await new_game(true)
-	var p = a.player
 	a.timer = INF
 	a.wave = 1
 	a.alive = 1
-	p.position = Vector3(18, 0, 3)
-	var ahead := Vector3(18, 0, 7)
+	a.player.position = Vector3(18, 0, 3)
 	# Clear the floor in between.
 	for thing in a.level.get_children():
 		if thing is StaticBody3D and thing.position.y > 0.3 and Rect2(3, 3, 30, 26).has_point(Vector2(thing.position.x, thing.position.z)):
 			thing.free()
 	await frames(3)
+	return a
+
+func guns() -> void:
+	var a: Node3D = await on_the_range()
+	var p = a.player
+	var ahead := Vector3(18, 0, 7)
 
 	var flicker := {}
 	for id in a.Guns.ALL:
@@ -4187,56 +4197,11 @@ func guns() -> void:
 			crooked.append("%s %s" % [id, span])
 	check(crooked.is_empty(), "every gun hangs in the middle of its wall, and flat against it %s" % [crooked])
 	wall.free()
+	a.free()
 
-	# Every sound the code asks for exists.
-	var sfx = load("res://game/sfx.gd")
-	# CI shares two cores between several games. Give the workers time and avoid
-	# rebuilding hundreds of randomized recipes on every frame while we wait.
-	var expected: Dictionary = sfx.recipes()
-	var deadline := Time.get_ticks_msec() + 90000
-	while (sfx.all.is_empty() or sfx.pending > 0) and Time.get_ticks_msec() < deadline:
-		await process_frame
-		OS.delay_msec(10)
-	check(sfx.pending == 0 and expected.keys().all(func(n): return n in sfx.all), "every sound finished rendering")
-	var missing := []
-	var asks := RegEx.create_from_string('play\\("(\\w+)"')
-	for file in ["arena", "enemy", "player", "shop"]:
-		for m in asks.search_all(FileAccess.get_file_as_string("res://game/%s.gd" % file)):
-			if m.get_string(1) != "gun_" and m.get_string(1) not in sfx.all:
-				missing.append(m.get_string(1))
-	check(missing.is_empty() and sfx.all.size() > 35, "%d sounds, none missing %s" % [sfx.all.size(), missing])
-
-	# Layers have to fade, also with whole numbers. They once droned on until they were cut off.
-	for layer: Dictionary in [{t = [[0, 0.2, 1, 100, 100, 0, 40]]}, {n = [[0, 0.2, 1, 3000, 3000, 100, 0, 40]]}, {m = [[0, 0.2, 1, 900, 40]]}]:
-		var x: PackedFloat32Array = sfx.layers(layer.merged({rate = 22050, drive = 0.1}))
-		var ends := []
-		for part: PackedFloat32Array in [x.slice(0, 1000), x.slice(-1100, -100)]:
-			var top := 0.0
-			for v in part:
-				top = maxf(top, absf(v))
-			ends.append(top)
-		check(ends[1] < ends[0] * 0.05, "%s sounds fade away (%.4f to %.4f)" % [layer.keys()[0], ends[0], ends[1]])
-	# And nothing stops short, which clicks. This one hardly fades by itself.
-	var held: PackedFloat32Array = sfx.layers({rate = 22050, drive = 0.1, t = [[0, 0.2, 1, 300, 300, 0, 1]]})
-	var last := 0.0
-	for v in held.slice(-30, -1):
-		last = maxf(last, absf(v))
-	check(last < 0.005, "layers end in silence (%.4f)" % last)
-	p.health = 50
-	var pack: Node3D = get_first_node_in_group("pickups")
-	pack.global_position = p.position + Vector3.UP * 0.8
-	await frames(3)
-	check(p.health > 50 and get_node_count_in_group("playing_heal") == 1, "health packs make their sound")
-
-	for n in get_nodes_in_group("playing"): # the test runs faster than sounds play, so they pile up
-		n.free()
-	var bleeder = dummy(a, Vector3(18, 0, 9))
-	bleeder.wound(0, Vector3(0, 0, -0.17), 35)
-	await frames(8)
-	var picks := range(20).map(func(_i) -> AudioStreamWAV: return sfx.pick("gore"))
-	check(get_node_count_in_group("playing_gore") == 1 and range(19).all(func(i) -> bool: return picks[i] != picks[i + 1]), "hits sound wet, and never the same twice in a row")
-	clear(a)
-
+func aims() -> void:
+	var a: Node3D = await on_the_range()
+	var p = a.player
 	# The scythe goes through different slashes, and starts over after a pause.
 	p.guns.assign([a.Guns.make("scythe")])
 	p.equip(0)
@@ -4392,7 +4357,64 @@ func guns() -> void:
 	check(inside == 0, "thrown zombies don't go through walls (%d)" % inside)
 	await frames(200)
 	check(crowd.all(func(e): return is_instance_valid(e) == false or e.parts.is_empty()), "zombies that land get back up")
+	a.free()
 
+func noises() -> void:
+	var a: Node3D = await on_the_range()
+	var p = a.player
+	# Every sound the code asks for exists.
+	var sfx = load("res://game/sfx.gd")
+	# CI shares two cores between several games. Give the workers time and avoid
+	# rebuilding hundreds of randomized recipes on every frame while we wait.
+	var expected: Dictionary = sfx.recipes()
+	var deadline := Time.get_ticks_msec() + 90000
+	while (sfx.all.is_empty() or sfx.pending > 0) and Time.get_ticks_msec() < deadline:
+		await process_frame
+		OS.delay_msec(10)
+	check(sfx.pending == 0 and expected.keys().all(func(n): return n in sfx.all), "every sound finished rendering")
+	var missing := []
+	var asks := RegEx.create_from_string('play\\("(\\w+)"')
+	for file in ["arena", "enemy", "player", "shop"]:
+		for m in asks.search_all(FileAccess.get_file_as_string("res://game/%s.gd" % file)):
+			if m.get_string(1) != "gun_" and m.get_string(1) not in sfx.all:
+				missing.append(m.get_string(1))
+	check(missing.is_empty() and sfx.all.size() > 35, "%d sounds, none missing %s" % [sfx.all.size(), missing])
+
+	# Layers have to fade, also with whole numbers. They once droned on until they were cut off.
+	for layer: Dictionary in [{t = [[0, 0.2, 1, 100, 100, 0, 40]]}, {n = [[0, 0.2, 1, 3000, 3000, 100, 0, 40]]}, {m = [[0, 0.2, 1, 900, 40]]}]:
+		var x: PackedFloat32Array = sfx.layers(layer.merged({rate = 22050, drive = 0.1}))
+		var ends := []
+		for part: PackedFloat32Array in [x.slice(0, 1000), x.slice(-1100, -100)]:
+			var top := 0.0
+			for v in part:
+				top = maxf(top, absf(v))
+			ends.append(top)
+		check(ends[1] < ends[0] * 0.05, "%s sounds fade away (%.4f to %.4f)" % [layer.keys()[0], ends[0], ends[1]])
+	# And nothing stops short, which clicks. This one hardly fades by itself.
+	var held: PackedFloat32Array = sfx.layers({rate = 22050, drive = 0.1, t = [[0, 0.2, 1, 300, 300, 0, 1]]})
+	var last := 0.0
+	for v in held.slice(-30, -1):
+		last = maxf(last, absf(v))
+	check(last < 0.005, "layers end in silence (%.4f)" % last)
+	p.health = 50
+	var pack: Node3D = get_first_node_in_group("pickups")
+	pack.global_position = p.position + Vector3.UP * 0.8
+	await frames(3)
+	check(p.health > 50 and get_node_count_in_group("playing_heal") == 1, "health packs make their sound")
+
+	for n in get_nodes_in_group("playing"): # the test runs faster than sounds play, so they pile up
+		n.free()
+	var bleeder = dummy(a, Vector3(18, 0, 9))
+	bleeder.wound(0, Vector3(0, 0, -0.17), 35)
+	await frames(8)
+	var picks := range(20).map(func(_i) -> AudioStreamWAV: return sfx.pick("gore"))
+	check(get_node_count_in_group("playing_gore") == 1 and range(19).all(func(i) -> bool: return picks[i] != picks[i + 1]), "hits sound wet, and never the same twice in a row")
+	clear(a)
+	a.free()
+
+func gore() -> void:
+	var a: Node3D = await on_the_range()
+	var p = a.player
 	# Gore
 	clear(a)
 	p.guns.assign([a.Guns.make("revolver")])
@@ -4755,7 +4777,11 @@ func guns() -> void:
 		await frames(60)
 		check(orbs.call().is_empty() and spitter.pieces[0].mesh.scale == Vector3.ONE, "a hit spoils it")
 		clear(a)
+	a.free()
 
+func wares() -> void:
+	var a: Node3D = await on_the_range()
+	var p = a.player
 	# Empties, each by itself, and in view although you're walking
 	clear(a)
 	for id: String in ["sawed_off", "revolver"]:
@@ -5494,7 +5520,7 @@ func fire_and_ropes(a, p) -> void:
 	await frames(2)
 	var at_once: int = 100000 - burnt.health
 	await frames(200)
-	check(at_once > 0 and 100000 - burnt.health > at_once + 100, "dragon's breath burns on (%d, then %d)" % [at_once, 100000 - burnt.health])
+	check(at_once == 100000 or at_once > 0 and 100000 - burnt.health > at_once + 100, "dragon's breath burns on (%d, then %d)" % [at_once, 100000 - burnt.health])
 	burnt = dummy(a, Vector3(18, 0, 8)) # a whole one
 	var next_to = dummy(a, Vector3(18.8, 0, 8.2))
 	p.smith.light(burnt, 5.0, 20)

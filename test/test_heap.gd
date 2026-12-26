@@ -300,7 +300,6 @@ func fights(a, p) -> void:
 			if e.act == "recovers":
 				break
 		check(hit == (how == "stands"), "%s: and then it comes down on you (%d)" % [how, p.max_health - p.health])
-
 	# With arms it holds you, once
 	for how: String in ["waits", "hits it", "hits it with its back turned", "cuts at it with its back turned", "tears away", "shoots its arms", "kills it", "is thrown", "it's gone", "a parasite comes"]:
 		you(a, p, MID)
@@ -482,7 +481,6 @@ func fights(a, p) -> void:
 	a.slay(e)
 	check(e.health <= 0, "and whatever ends a floor ends it as well, even while it's still in the ground")
 	await frames(120)
-	await hunt(a, p)
 
 # --- What crawls ---
 
@@ -895,7 +893,7 @@ func behind_doors(a, p) -> void:
 	p.god = false
 
 # On real floors, with walls, doors, ramps and gaps, it gets to you wherever you are.
-func hunt(a, p) -> void:
+func hunts(a, p) -> void:
 	# Under a rig it's far below its grave, and comes apart there like anywhere else
 	var low := []
 	var rigged := 0
@@ -933,7 +931,13 @@ func hunt(a, p) -> void:
 	check(short and a.get_tree().get_node_count_in_group("gibs") > loose_parts + 1, "and what's cut off it falls down there (%d pieces)" % (a.get_tree().get_node_count_in_group("gibs") - loose_parts))
 	a.slay(under)
 	await frames(110)
-	for n: int in [3, 6, rigged, 8, 9, 12]:
+	await finds_you(a, p, [3, 6, rigged])
+
+func hunts2(a, p) -> void:
+	await finds_you(a, p, [8, 9, 12])
+
+func finds_you(a, p, on: Array) -> void:
+	for n: int in on:
 		clear(a)
 		a.go_to_floor(n)
 		a.timer = INF

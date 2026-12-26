@@ -3273,6 +3273,8 @@ func they_join(scenes: Array) -> void:
 		if who == 0:
 			a.timer = maxf(a.timer, 9.0)
 		await wait(0.9)
+		if name == "the first breath": # its clock has been stopped, so ONE's lamps are all out by now, and TWO's still go out one after another
+			await until(func() -> bool: return a.rush.lamps.all(func(l: Dictionary) -> bool: return l.turns == INF), 6)
 		await all_at("in " + name)
 		await wait(0.2)
 		var sees := {}

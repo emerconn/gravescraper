@@ -8,7 +8,7 @@ export='--headless --export-release Web build/index.html && cp ~/.local/share/go
 if [ "$GODOT" ]; then # the publish workflow has its own copy, which is faster than Docker
 	sh -c "$GODOT $export"
 else
-	docker build -q -t godot-arm - < Dockerfile
+	docker build -q --provenance=false -t godot-arm - < Dockerfile # or each build gets another name, and test.sh loses count of the games in the old one
 	# On a copy inside the container: through the folder it shares with the Mac this takes five times as long.
 	docker run --rm --init --cpu-shares 4096 -v "$PWD":/game --entrypoint sh godot-arm -c "mkdir -p /tmp/g/build && cp -r game web project.godot export_presets.cfg /tmp/g && cd /tmp/g && touch build/.gdignore && godot $export && cp build/* /game/build/"
 fi
