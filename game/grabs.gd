@@ -1,8 +1,7 @@
 extends RefCounted
 # F is your left hand, and it takes hold of whatever matters most right in front of you. This is the list of what there is.
-# One rule for all of it: a tap takes, and F kept down puts away what's in that hand. The axe goes into your belt, somebody's arm or
-# head falls, and an arm you've nailed on comes off again (graft.gd). A tap with nothing in reach takes the axe out of your belt. One
-# press never does two of these.
+# It only ever takes. Whatever you hit with is V's: a tap hits, and V kept down puts it away or gets the axe out (`v` in player.gd; the
+# user). Only an arm you've nailed on comes off with F kept down, because V does something else with it (graft.gd).
 #
 # Something new is a line in ALL and up to three functions here, named after it:
 #   find_ledge() -> Variant: the one you'd take hold of now, or null. `closest` finds it among many, by how near it is and how much in front of you
@@ -35,7 +34,6 @@ const ALL := {
 	warhead = {near = 1.9, ahead = 0.75}, # that lies there (warhead.gd)
 }
 const TEACHES := 4 # times the tag tells you about somebody's throat
-const LONG := 0.3 # seconds F is down until that's no tap any more
 const SMALL := ["throat", "axe", "collar", "club"] # what doesn't push an arm out of your hand by itself (rank in holds.gd)
 
 var me: CharacterBody3D
@@ -43,7 +41,6 @@ var arena: Node3D
 var what := "" # what F would take hold of now
 var it: Variant = null
 var pressed := 9.0 # seconds since you last pressed F for nothing
-var press := "" # down: it hasn't done anything yet. tap: nor had it when you let go
 
 func _init(player: CharacterBody3D) -> void:
 	me = player
@@ -57,7 +54,6 @@ func step(delta: float) -> void:
 	it = null
 	if not me.holds.can_you(Holds.USE):
 		pressed = 9.0
-		press = ""
 		if now:
 			me.holds.use() # which may leave your hand free for the next one
 		return
@@ -74,32 +70,11 @@ func step(delta: float) -> void:
 			break
 	if now:
 		pressed = 0.0
-		press = "down"
-	elif press == "down" and not Input.is_action_pressed("use"):
-		press = "tap" if pressed <= LONG else ""
-	var either: bool = what in ["throat", "club"] and (me.holds.has("axe") or me.holds.has("club")) # it depends on how long you press
-	var takes := what not in ["", "bell"] # that one's for V
-	if takes and pressed <= (LONG if either else ALL[what].get("early", 0.0)) and (press == "tap" or not either):
+	if what not in ["", "bell"] and pressed <= ALL[what].get("early", 0.0): # that one's for V
 		pressed = 9.0
-		press = ""
 		if what in SMALL and me.holds.has("club"):
 			me.holds.drop("club")
 		call("take_" + what, it)
-	elif press == "down" and pressed >= LONG and (not takes or either) and puts_away():
-		pressed = 9.0 # and it doesn't go on to that arm
-		press = ""
-	elif press == "tap" and (pressed > ALL.throat.early or not takes and arena.near(me.position, 4.0).is_empty()):
-		press = "" # whether there was anything or not, or it would come out by itself later
-		if not takes and me.axe and me.axe.can_draw():
-			me.axe.draws()
-
-# Whether there was anything. An arm that's nailed on takes longer than that (`pulls` in graft.gd).
-func puts_away() -> bool:
-	if me.holds.has("club"):
-		me.holds.drop("club")
-		arena.hud.learn.call("dropped club")
-		return true
-	return me.axe != null and me.axe.stows()
 
 func can_take(kind: String, thing: Variant) -> bool:
 	var said := says(kind, thing)

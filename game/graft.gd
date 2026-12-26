@@ -811,7 +811,7 @@ func finds_kin() -> bool:
 
 # F, kept down: you pull out the nails, one by one, and it lies there again.
 func pulls(delta: float) -> void:
-	if not Input.is_action_pressed("use") or me.last.lies() or me.grabs.what != "" or me.grabs.pressed < 0.24 or me.grabs.pressed > 3 or me.held_for > 0:
+	if not Input.is_action_pressed("use") or me.holds.has("axe") or me.last.lies() or me.grabs.what != "" or me.grabs.pressed < 0.24 or me.grabs.pressed > 3 or me.held_for > 0:
 		pulling = 0.0
 		return
 	pulling += delta

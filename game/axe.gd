@@ -2,7 +2,7 @@ extends RefCounted
 # The executioner's own axe, out of his skull and in your left hand. V swings it, and everybody in front of you comes apart in two.
 # There's no clock: each body takes a piece out of the blade, until what's left of it breaks off in the last one's ribs. Your other
 # hand goes on shooting (onehand.gd). Whatever else needs your left hand gets it: the axe waits in your belt meanwhile and comes back
-# by itself. F kept down puts it there, and a tap with nothing else in reach takes it out again. It chops whatever else is in its way as well (`chop`):
+# by itself. V kept down puts it there, and kept down again takes it out (`v` in player.gd). It chops whatever else is in its way as well (`chop`):
 # doors, crates and windows, and stone takes a piece out of it like somebody's bones.
 # One of these is `axe` in player.gd. Lying is one on the floor, waiting for somebody.
 
@@ -17,7 +17,7 @@ const AGAIN := 0.6 # seconds between two swings
 const COST := 0.09
 const HEAVY := 420 # what it does to somebody who's too big to be cut in two, times toughness
 const PULL := {grips = 0.16, wrench = 0.34, out = 0.56, over = 0.95, far = 2.7} # seconds, and metres
-const REST := [Vector3(-0.36, -0.33, -0.46), Vector3(-0.3, 0.56, -0.77), Vector3(-1, -0.2, -0.1)]
+const REST := [Vector3(-0.38, -0.46, -0.45), Vector3(-0.03, 0.78, -0.62), Vector3(0.16, -0.62, -0.77)] # the edge away from you, as anybody holds one. It once showed you its broad side
 const BELT := [Vector3(-0.42, -0.85, 0.05), Vector3(-0.3, -0.6, -0.75), Vector3(0, -1, 0)]
 # Each swing: when, where your fist is, which way the haft points and which way the edge does, as your eyes see it. sweep: how the
 # blade goes across the picture, and lands: when.
@@ -188,7 +188,7 @@ func says() -> String:
 		return ""
 	if arena.hud.learnt("cuts") < 3:
 		return "[V] Cut them in half"
-	return "[F] Keep it down: into your belt" if arena.hud.learnt("stowed") < 1 and me.grabs.what == "" and arena.near(me.position, 9.0).is_empty() else ""
+	return "[V] Keep it down: into your belt" if arena.hud.learnt("stowed") < 1 and me.grabs.what == "" and arena.near(me.position, 9.0).is_empty() else ""
 
 func more() -> Array:
 	return ["each of them takes a piece out of the blade"] if says().begins_with("[V]") else []
@@ -196,7 +196,7 @@ func more() -> Array:
 func out() -> bool:
 	return me.holds.has("axe")
 
-# F kept down: into your belt. Returns whether it went there, and not in the middle of a swing.
+# V kept down: into your belt. Returns whether it went there, and not in the middle of a swing.
 func stows() -> bool:
 	if not loose or not wanted or swing < AGAIN:
 		return false
@@ -210,7 +210,7 @@ func stows() -> bool:
 	arena.hud.learn.call("stowed")
 	return true
 
-# And a tap, with nothing in front of you: out again.
+# And again: out of it.
 func draws() -> void:
 	wanted = true
 	loading = 0.0
@@ -219,11 +219,11 @@ func draws() -> void:
 
 # Whether that would get it into your hand: not with an arm in it already, or with an arrow.
 func can_draw() -> bool:
-	return loose and not wanted and me.holds.free_for("axe") and not me.one.arrow()
+	return loose and not wanted and me.holds.free_for("axe") and not me.one.arrow() and not me.graft.blow
 
 # Until you've done that once (signs.gd).
 func waits() -> String:
-	return "[F] Take your axe out again" if arena.hud.learnt("drawn") < 1 and me.grabs.what == "" and can_draw() else ""
+	return "[V] Keep it down: take your axe out" if arena.hud.learnt("drawn") < 1 and me.grabs.what == "" and can_draw() else ""
 
 # You need both hands to reload what you have in the other. Not while you couldn't begin with that anyway, or it would go in and out
 # of your belt as long as you run.

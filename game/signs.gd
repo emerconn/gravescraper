@@ -76,7 +76,7 @@ const TEACHES := {
 	"Keep it down: jump, and slam the floor": [20, 10.0],
 	"Slap somebody with it": [20, 10.0],
 	"Keep it down: into your belt": [10, 8.0],
-	"Take your axe out again": [10, 8.0],
+	"Keep it down: take your axe out": [10, 8.0],
 	"Keep it down: tear his arm off": [10, 8.0],
 	"Keep it down: drop it": [6, 6.0],
 	"Nail this one on instead": [4, 4.0],

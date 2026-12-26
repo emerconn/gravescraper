@@ -73,6 +73,7 @@ const LEAN := Vector3(0.46, -0.09, -0.24) # how far the head goes sideways and d
 const TILT := 1.05 # and how much further you tilt a bow with a chain on it
 const AIM_TIME := 0.24 # seconds to bring the sights up
 const DRAW := 0.5 # seconds to bring a weapon up
+const V_LONG := 0.3 # seconds V is down until that's no tap any more
 const MELEE := {damage = 60, reach = 2.5, delay = 0.62, lands = 0.13, cost = 0.12} # lands: seconds until it hits
 # How a pistol hits, held in the right hand alone: where it is and how it's turned, at each moment of the blow.
 const WHIP := [[0, Vector3.ZERO, Vector3.ZERO], [0.08, Vector3(0.1, 0.2, 0.1), Vector3(1.2, -0.35, -0.6)], [0.15, Vector3(-0.17, 0.05, -0.2), Vector3(-0.2, 0.55, 0.5)], [0.24, Vector3(-0.28, -0.06, -0.12), Vector3(-0.4, 0.85, 0.7)], [0.58, Vector3.ZERO, Vector3.ZERO]]
@@ -92,6 +93,8 @@ var guns: Array[Dictionary] = [Guns.make("pistol")]
 var slot := 0
 var click := 0.0
 var held_for := 0.0 # seconds the trigger has been down
+var v_down := -1.0 # and V, or below 0 if that has done what it does
+var v_waits := false # whether it hits once you let go
 var luck: float = Arena.Perks.LUCK # how often a perk that gives ammo back does. Tests change it
 var bloom := 0.0 # how wild your fire has become, from 0 to 1
 var heat := 0.0
@@ -335,9 +338,10 @@ func _physics_process(delta: float) -> void:
 		if not hands_full():
 			if Input.is_action_just_pressed("dodge") and holds.can_you(Holds.DODGE):
 				dodge(move)
-			if Input.is_action_just_pressed("melee"):
-				melee()
+			v(delta)
 			kit.keys()
+		else:
+			v_down = -1.0
 		if Input.is_action_just_pressed("jump") and is_on_floor():
 			holds.drop("throat") # you don't jump with 70 kilos on your arm
 		if Input.is_action_pressed("jump") and is_on_floor() and holds.can_you(Holds.JUMP) and not edge.vault():
@@ -1828,6 +1832,39 @@ func in_front(group: String, reach: float) -> Array:
 		return to.length() < reach + (1.1 if group == "enemies" and e.upset is Arena.Enemy.Brink else 0.0) and (Vector3(to.x, 0, to.z).normalized().dot(-basis.z) > 0.3 or to.length() < 1))
 
 # Hits with whatever is in your hands. Drops a reload to do it.
+# V: a tap hits with whatever is in your hands. Kept down it puts away what you hit with, or gets your axe out (the user). With somebody
+# in reach it hits at once; else it waits until you let go, so you don't chop at nothing each time you put it away.
+func v(delta: float) -> void:
+	if Input.is_action_just_pressed("melee"):
+		v_down = 0.0
+		var slams: bool = graft.how == "on" and graft.arm.does == "fist" and not (axe and axe.out()) # which is what that arm does with it (graft.gd), but with nobody about it's for the axe
+		v_waits = (holds.has("club") or axe != null and (axe.can_draw() or axe.out())) and in_front("enemies", axe.REACH if axe and axe.out() else MELEE.reach).is_empty() and not (slams and arena.near(position, 7.0))
+		if not v_waits:
+			melee()
+	elif v_down < 0:
+		return
+	elif Input.is_action_pressed("melee"):
+		v_down += delta
+		if v_down >= V_LONG and puts_away():
+			v_down = -1.0
+	else:
+		v_down = -1.0
+		if v_waits:
+			melee()
+
+# Whether there was anything to put away, or to get out.
+func puts_away() -> bool:
+	if holds.has("club"):
+		holds.drop("club")
+		arena.hud.learn.call("dropped club")
+		return true
+	if not axe:
+		return false
+	if axe.can_draw():
+		axe.draws()
+		return true
+	return axe.out() and axe.stows()
+
 func melee() -> void:
 	if not holds.has("throat") and arena.carriers.boots() or holds.hit():
 		return

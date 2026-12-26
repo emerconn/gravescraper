@@ -748,17 +748,17 @@ func whats_left(a, p) -> void:
 	await tap("use")
 	await frames(20)
 	check(held(p, e), "F drops it for the next one")
-	# With nobody there it stays in your hand, until you keep F down
+	# With nobody there it stays in your hand, until you keep V down
 	you(a, p)
 	Club.new(p, "arm1", 4, p.camera.global_transform)
 	await frames(30)
 	await tap("use")
 	await frames(30)
 	check(p.holds.has("club"), "a tap of F with nobody there leaves it in your hand")
-	Input.action_press("use")
+	Input.action_press("melee")
 	await frames(30)
-	Input.action_release("use")
-	check(not p.holds.has("club"), "and F kept down drops it")
+	Input.action_release("melee")
+	check(not p.holds.has("club"), "and V kept down drops it")
 	# You can jump and dodge with it
 	you(a, p)
 	Club.new(p, "arm1", 4, p.camera.global_transform)
