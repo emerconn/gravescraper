@@ -660,6 +660,7 @@ func kinds() -> void:
 	var p = a.player
 	p.god = true
 	p.position = Vector3(10 + who * 14, 0, 16)
+	await until(func() -> bool: return "tread" in a.Sfx.all, 30) # on a busy machine that takes longer than all of this
 	await all_at("begin")
 	if who == 0:
 		for k in 6:
@@ -669,7 +670,16 @@ func kinds() -> void:
 	await wait(2)
 	check(a.coop.roll.size() == 8, "everybody has them (%d)" % a.coop.roll.size())
 	await same("big ones")
-	check("tread" in a.heard, "both players hear the ram put its foot down")
+	check(await until(func() -> bool: return "tread" in a.heard, 3), "both players hear the ram put its foot down")
+	await all_at("heard it")
+	var made: Array = a.Sfx.all.tread
+	if of_kind("boss").any(a.coop.mine): # whoever it's after has only just come, and their machine is still making the sounds
+		a.Sfx.all.erase("tread")
+	else:
+		a.heard.erase("tread")
+		check(await until(func() -> bool: return "tread" in a.heard, 3), "also while whoever it's after has no sounds yet")
+	await all_at("heard it without them")
+	a.Sfx.all.tread = made
 	for e in of_kind("boss"):
 		e.max_health = 100000
 		e.health = 100000
@@ -758,8 +768,7 @@ func kinds() -> void:
 	if who == 0:
 		put("floater", Vector3(12, 0, 14), 1)
 		put("floater", Vector3(22, 0, 14), 0)
-	await wait(4.5)
-	check(a.coop.roll.values().filter(func(e) -> bool: return e.air > 0.9 and e.position.y > 1).size() == 2, "the bloated fill up and float")
+	check(await until(func() -> bool: return a.coop.roll.values().filter(func(e) -> bool: return e.air > 0.9 and e.position.y > 1).size() == 2, 5), "the bloated fill up and float")
 	check(a.coop.roll.values().all(func(e) -> bool: return e.pieces[0].mesh.scale.x > 0.9), "and look it")
 	await same("bloated")
 	for e in a.coop.roll.values():

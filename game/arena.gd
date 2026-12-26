@@ -2442,7 +2442,9 @@ func outside_shot(report: String, at: Vector3, pitch: float, gain: float, who: i
 		shot.bus = "Across" if far > 0.15 else "Rooftop"
 
 func play(sound: String, at = null, pitch := 1.0, louder := 0.0, source: Node3D = null, who := "") -> Node:
-	if sound not in Sfx.all: # still being made
+	if sound not in Sfx.all: # still being made, but a friend may have it already
+		if who == "":
+			say_too(sound, at, pitch, louder)
 		return null
 	var now := Time.get_ticks_msec()
 	var key := sound if who == "" else sound + "_" + who
@@ -2487,8 +2489,8 @@ func play(sound: String, at = null, pitch := 1.0, louder := 0.0, source: Node3D 
 	elif sound == "dig":
 		louder -= 7 * danger.level
 	heard[key] = now
-	if who == "" and coop and at != null and not quiet and (sound in Coop.SPOKEN or sound in Sfx.Foley.calls):
-		coop.net.tell("heard", [sound, at, pitch, louder])
+	if who == "":
+		say_too(sound, at, pitch, louder)
 	var out: Node = AudioStreamPlayer.new() if at == null else AudioStreamPlayer3D.new()
 	out.stream = Sfx.pick(sound)
 	out.pitch_scale = pitch * randf_range(0.95, 1.05)
@@ -2517,6 +2519,11 @@ func play(sound: String, at = null, pitch := 1.0, louder := 0.0, source: Node3D 
 		ends.tween_callback(hush.bind(out)).set_delay(out.stream.get_length() / out.pitch_scale - 0.06)
 		out.set_meta("ends", ends)
 	return out
+
+# What a zombie of yours does by itself, friends hear as well.
+func say_too(sound: String, at: Variant, pitch: float, louder: float) -> void:
+	if coop and at != null and not quiet and (sound in Coop.SPOKEN or sound in Sfx.Foley.calls):
+		coop.net.tell("heard", [sound, at, pitch, louder])
 
 # Move a short passing sound with its source, including on a friend's machine.
 func passing(sound: String, source: Node3D, at: Vector3, pitch := 1.0) -> void:
