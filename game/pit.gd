@@ -223,7 +223,7 @@ func _physics_process(delta: float) -> void:
 		if before < 0.38 + k * 0.14 and t >= 0.38 + k * 0.14:
 			swing = -[3.0, 3.8, 5.0][k]
 			if not theirs: # the others are told
-				arena.play("pound", mouth(), 1.3 - k * 0.15, 2 + k * 2)
+				arena.play_for_all("let_out", mouth(), 1.18 - k * 0.14, k * 1.5)
 			arena.player.shake = maxf(arena.player.shake, 0.15 + k * 0.08)
 	if t < OPENS:
 		return
@@ -233,6 +233,8 @@ func _physics_process(delta: float) -> void:
 	if t < OPENS + HOLDS:
 		if not theirs:
 			drag(delta)
+		if is_instance_valid(hum):
+			hum.pitch_scale = 0.9 + 0.32 * pow(t / (OPENS + HOLDS), 3)
 		tug(delta)
 	elif once("shuts"):
 		arena.hush(hum)
@@ -257,7 +259,7 @@ func fly(delta: float) -> void:
 	if hit and hit.normal.y < 0.5 and not hit.collider.has_method("hurt") and flown < 2: # off the wall
 		position = hit.position + hit.normal * 0.12
 		velocity = velocity.bounce(hit.normal) * 0.35
-		arena.play("clack", position, 0.8, 2)
+		arena.play("casket_skip", position)
 	elif hit or flown > 3:
 		var here: Vector3 = hit.position if hit else position
 		var under: Dictionary = arena.ray(here + Vector3.UP * 0.3, here + Vector3.DOWN * 8, Arena.SOLID) # it may have met somebody's head
@@ -279,8 +281,7 @@ func open() -> void:
 	look.hide()
 	coffin.show()
 	coffin.scale = Vector3.ONE * 0.36
-	arena.play("slam", position, 1.1, 4)
-	arena.play("rack", position, 0.6, 4)
+	arena.play("plant_pit", position)
 	arena.player.shake = maxf(arena.player.shake, clampf(1.0 - arena.player.position.distance_to(position) / 16, 0.2, 0.8))
 	arena.by_itself(func() -> void: # everybody has their own
 		Wreck.dust(arena, position + Vector3.UP * 0.1, 1.2)
@@ -291,9 +292,8 @@ func fling_open() -> void:
 	swing = -17.0
 	for ring in rings:
 		ring.show()
-	arena.play("wonder", mouth(), 0.5, 5)
-	arena.play("splinter", mouth(), 0.7, 3)
-	hum = arena.play_on("beam", mouth(), 0.4, 10)
+	arena.play("uncork", mouth())
+	hum = arena.play_on("vortex", mouth())
 	arena.player.shake = maxf(arena.player.shake, 0.6)
 	arena.by_itself(func() -> void:
 		for color: String in ["b06bff", "ff8a2a"]:
@@ -338,7 +338,7 @@ func drag(delta: float) -> void:
 		if not e.parts or id not in since:
 			since[id] = t
 			e.grab(from)
-			arena.play("scream", from, e.throat * 1.2, -2)
+			arena.play_for_all("pulled_under", from, e.throat)
 		# Off its feet, along the floor, faster and faster, and over the edge.
 		var way := hole - from
 		var flat := Vector2(way.x, way.z).length()
@@ -421,8 +421,7 @@ func carry(delta: float) -> void:
 
 func gulp(at: Vector3) -> void:
 	arena.spray(at, (mouth() - at).normalized(), 1.6)
-	arena.play("chunk", position, randf_range(0.6, 0.8), 6)
-	arena.play("crack", position, 0.6, 3)
+	arena.play("swallow_pit", at, randf_range(0.79, 1.16))
 
 # It pulls at you, too: you can get away, but not standing still.
 func tug(delta: float) -> void:
@@ -440,8 +439,7 @@ func tug(delta: float) -> void:
 
 # It couldn't hold them: planks, bones and blood, and a push that throws everybody.
 func give_back() -> void:
-	arena.play("nuke", position, 1.7, -6)
-	arena.play("splinter", position, 0.6, 6)
+	arena.play("pit_burst", position)
 	arena.by_itself(burst_open)
 	if not theirs:
 		arena.blast(mouth(), BANG.reach, int(BANG.damage * arena.Enemy.toughness(arena.wave)), false)
@@ -491,8 +489,7 @@ func _process(delta: float) -> void:
 	if angle > 0: # shut
 		angle = 0
 		if rest < 0 and once("slams"):
-			arena.play("lock", mouth(), 0.5, 6)
-			arena.play("slam", mouth(), 0.8, 5)
+			arena.play("snap_shut", mouth())
 			arena.player.shake = maxf(arena.player.shake, 0.5)
 		swing *= -0.3 if absf(swing) > 0.6 else 0.0
 	lid.rotation.z = angle

@@ -520,10 +520,11 @@ func fly(delta: float) -> void:
 			d[0].show()
 			d[0].global_transform = now[0][1].interpolate_with(now[1][1], now[2]).scaled_local(d[0].scale)
 			Kit.turn(d[0], d[1], delta)
-			if d[1] in ["drone", "apache", "kamikaze"]:
+			if d[1] in ["drone", "apache", "kamikaze", "judge"]:
 				var dt: float = maxf(0.025, now[1][0] - now[0][0])
 				var speed: Vector3 = (now[1][1].origin - now[0][1].origin) / dt
 				match d[1]:
+					"judge": arena.engine(d[0], "inferno", 0.86 + 0.03 * minf(9, speed.length()), -4)
 					"apache": arena.engine(d[0], "rotor", clampf(1 + speed.y * 0.004, 0.75, 1.13), -3)
 					"drone": arena.engine(d[0], "quad", 0.87 + minf(speed.length() * 0.025, 0.5), -3)
 					"kamikaze":

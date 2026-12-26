@@ -297,6 +297,19 @@ func encounter(a, which: String) -> bool:
 			p.kit.drink(a.Shop.Soda.sold()[0])
 			await create_timer(3.8).timeout
 			assert("can_tab" in a.heard and "drink" in a.heard and "crumple" in a.heard, str(a.heard.keys()))
+		"pit", "judge":
+			for i in 4:
+				var target = put.call("walker", (i - 2) * 1.4, 6)
+				target.health = 240
+			p.kit.add(which)
+			p.kit.begin(0)
+			var pit: bool = which == "pit"
+			var loop := "vortex" if pit else "inferno"
+			await create_timer(3.4).timeout
+			assert(get_node_count_in_group("playing_" + loop) == 1, str(a.heard.keys()))
+			await create_timer(5.2 if pit else 7.5).timeout
+			assert(get_node_count_in_group("playing_" + loop) == 0)
+			assert(("pit_burst" if pit else "extinct") in a.heard)
 		"archery":
 			p.endless = false
 			for weapon: String in ["bow", "crossbow"]:

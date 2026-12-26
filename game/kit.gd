@@ -291,8 +291,7 @@ func throw_pit(delta: float) -> void:
 		prop.rotation = at[1]
 	one_handed(at, gone, delta)
 	if once(0.4):
-		arena.play("lock", null, 0.7, 4)
-		arena.play("wonder", null, 0.6, -6)
+		arena.play("small_casket")
 	if once(0.62):
 		me.body.speed += Vector3(0.1, 0.1, 0.5)
 	if once(ALL.pit.go):
@@ -356,8 +355,7 @@ func throw_judge(delta: float) -> void:
 	one_handed(at, t > 1.0, delta, Vector3(0, 0.17, 0))
 	for k in 3:
 		if once(0.36 + k * 0.13):
-			arena.play("wave", null, 1.5 + k * 0.1, 10)
-			arena.play("wonder", null, 1.8, -8)
+			arena.play_for_all("judgement", me.camera.global_position, 0.93 + k * 0.034, k - 1)
 			me.neck.speed += Vector3(0.2, 0, 0.3 * (k % 2 * 2 - 1))
 	if once(ALL.judge.go):
 		me.body.speed.y += 0.6

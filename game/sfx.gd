@@ -20,6 +20,9 @@ const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	vortex = 8.0, inferno = 7.0,
+	judgement = 10.0, sentence = 15.0, pillar_down = 15.0, extinct = 9.0, plant_pit = 9.0, let_out = 9.0,
+	uncork = 9.0, pulled_under = 8.0, swallow_pit = 8.0, snap_shut = 10.0, pit_burst = 13.0,
 	coffin_open = 5.0, coffin_shut = 5.0, rouse_box = 6.0, forge_open = 6.0, vise = 6.0, die_stamp = 8.0,
 	quench = 6.0,
 	coffin_bell = 13.0, damned = 11.0, lightning = 26.0, discharge = 9.0, catch_fire = 6.0, crackle = 5.0,
@@ -49,6 +52,10 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	vortex = -5.0, inferno = -2.0,
+	judgement = 1.0, sentence = 4.0, pillar_down = 8.0, extinct = 1.0, small_casket = 0.0, casket_skip = -1.0,
+	plant_pit = 5.0, let_out = 2.0, uncork = 4.0, pulled_under = 0.0, swallow_pit = 2.0, snap_shut = 5.0,
+	pit_burst = 9.0,
 	coffin_open = -5.0, coffin_shut = -4.0, blessing = 2.0, redeal = 0.0, bandolier = 2.0, transfuse = 1.0,
 	buy_gun = 1.0, case_latch = 1.0, install = 2.0, unpack = -5.0, rouse_box = 1.0, lot = -6.0, prize = 2.0,
 	jackpot = 4.0, bite_box = 5.0, claim = 1.0, can_tray = 1.0, can_tab = 2.0, drink = 0.0, rush_soda = 0.0,
@@ -122,6 +129,7 @@ const VOICES := 18 # sounds at once; beyond that the small ones make way
 const SMALL := ["feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	judgement = 3, sentence = 1, pillar_down = 1, extinct = 1, let_out = 2, pulled_under = 3, swallow_pit = 3,
 	coffin_open = 2, coffin_shut = 2, rouse_box = 1, lot = 2,
 	coffin_bell = 1, damned = 2, lightning = 1, discharge = 2, mains = 2, catch_fire = 3, charred = 2, crackle = 3,
 	dragon_breath = 2, ashes = 2, pottery = 2, fizzing = 2, hauling = 2, shred = 2, grind_bone = 2, monument_hit = 2,
@@ -428,6 +436,7 @@ static func recipes() -> Dictionary:
 						t = [[0, 0.19 if heavy else 0.065, 0.94, vary(217), 54, 0.001, 21 if heavy else 59]]}
 	Foley.voices(r)
 	Foley.guns(r)
+	Foley.summon(r)
 	Foley.market(r)
 	Foley.smith(r)
 	Foley.inside(r)
@@ -725,7 +734,19 @@ static func muffle(amount: float) -> void:
 	AudioServer.get_bus_effect(1, 1).cutoff_hz = 20000 * pow(0.045, amount)
 
 static func make(r: Dictionary) -> AudioStreamWAV:
-	return finish(layers(r), r.rate, r.loud)
+	var out := layers(r)
+	if r.has("sustain"):
+		wrap_audio(out, r.rate)
+	return finish(out, r.rate, r.loud, r.has("sustain"))
+
+# Overlap the two shoulders so the sound can repeat without a click or a dip.
+static func wrap_audio(out: PackedFloat32Array, rate: int) -> void:
+	var over := mini(rate * 2, out.size() / 3)
+	var count := out.size() - over
+	for i in over:
+		var u := float(i) / over
+		out[i] = out[i] * sqrt(u) + out[count + i] * sqrt(1 - u)
+	out.resize(count)
 
 static func length_of(r: Dictionary) -> float:
 	var length := 0.0
@@ -1046,13 +1067,8 @@ static func rebuild(r: Dictionary, loops: bool, stop: float) -> Array:
 				j += 1
 				if j == size:
 					j = 0
-	if loops: # fade the end into the start
-		var over := mini(rate * 2, out.size() / 3)
-		var count := out.size() - over
-		for i in over:
-			var u := float(i) / over
-			out[i] = out[i] * sqrt(u) + out[count + i] * sqrt(1 - u)
-		out.resize(count)
+	if loops:
+		wrap_audio(out, rate)
 	var most := 0.001
 	for v in out:
 		most = maxf(most, absf(v))

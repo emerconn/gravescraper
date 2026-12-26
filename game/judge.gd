@@ -20,7 +20,6 @@ var left := LASTS # seconds it still burns, for the display
 var next := 0.0
 var marked := Vector3.INF
 var lamp := OmniLight3D.new()
-var hum := 0.0
 var burnt := 0
 
 # A pillar one metre wide at its middle: its light, and rings that race down it.
@@ -61,8 +60,7 @@ func _ready() -> void:
 	var spot: Variant = goal()
 	position = spot if spot != null else arena.player.position - arena.player.basis.z * 7
 	arena.city.flash = 1.0
-	arena.play("thunder", null, 0.7, 3)
-	arena.play("chant", position, 0.5, 6)
+	arena.play_for_all("sentence", position)
 
 # Where you look, if there's something to stand on.
 func goal() -> Variant:
@@ -95,22 +93,20 @@ func _physics_process(delta: float) -> void:
 		return
 	if not look.visible:
 		look.show()
-		arena.play("boom", position, 0.6, 5)
-		arena.play("ignite", position, 0.6, 6)
+		arena.play_for_all("pillar_down", position)
 		arena.player.shake = maxf(arena.player.shake, 1.2)
 		arena.explode(position + Vector3.UP * 0.5, 4.0)
 	if t > COMES + LASTS + GOES or arena.next and t > COMES + 1:
 		queue_free()
 		return
 	if t > COMES + LASTS:
+		if t - delta <= COMES + LASTS:
+			arena.hush(get_node_or_null("motor_inferno"))
+			arena.play_for_all("extinct", position)
 		return
 	if arena.shell and position.y > arena.shell.global_position.y - 1:
 		arena.shell.open_roof(position, 0.5)
-	hum -= delta
-	if hum <= 0:
-		hum = 0.5
-		arena.play_for_all("flame", position, 0.6, 8)
-		arena.play_for_all("beam", position, 0.5, 4)
+	arena.engine(self, "inferno", 0.85 + 0.03 * velocity.length(), -10 * smoothstep(LASTS - 0.7, LASTS, t - COMES))
 	scorch()
 	next -= delta
 	if next <= 0:
