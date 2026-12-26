@@ -70,6 +70,8 @@ func _physics_process(delta: float) -> void:
 		else:
 			last_steps(before, delta)
 		return
+	if act != "walk": # it finishes that first, before it goes under to come up nearer to you
+		unseen = minf(unseen, LOST - 2 * delta)
 	super(delta)
 	if reeling > 0 and push.length() > CRASH and is_on_wall(): # it was still going
 		var into := push

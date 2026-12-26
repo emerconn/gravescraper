@@ -62,6 +62,16 @@ func until(what: Callable, most: float) -> bool:
 		await physics_frame
 	return false
 
+func puts_wall(a, at: Vector3) -> StaticBody3D:
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = Vector3(3, 4, 0.4)
+	wall.add_child(shape)
+	wall.position = at + Vector3.UP * 2 - a.level.position
+	a.level.add_child(wall)
+	return wall
+
 func in_wall(a, what) -> bool:
 	return a.map.get(a.cell_of(what.position)) == "#" and what.position.y < a.floor_y(a.wave) + a.WALL_H
 
@@ -169,13 +179,7 @@ func ram(a, p) -> void:
 		you(a, p, mid + Vector3(0, 0, 7))
 		var wall: StaticBody3D
 		if how == "wall":
-			wall = StaticBody3D.new()
-			var shape := CollisionShape3D.new()
-			shape.shape = BoxShape3D.new()
-			shape.shape.size = Vector3(3, 4, 0.4)
-			wall.add_child(shape)
-			wall.position = mid + Vector3(0, 2, 4.5) - a.level.position
-			a.level.add_child(wall)
+			wall = puts_wall(a, mid + Vector3(0, 0, 4.5))
 		await frames(3)
 		b = chief(a, mid, "boss")
 		b.chief.ring(mid, 15.0, 22)
@@ -265,6 +269,23 @@ func ram(a, p) -> void:
 		var near: bool = of[1] - of[2] < 3 # you're safe right behind it
 		var gets: bool = b.position.distance_to(p.position) < 2.5 if of[0] == "leap" else p.health < 1000
 		check(inside == 0 and gets != near, "%s with a wall %.0f m in front of you: %s, and it's never in it (%d steps)" % [of[0], of[1] - of[2], "gets you" if gets else "doesn't get you", inside])
+	# You've been out of its sight for too long, so it goes under and comes up near you. But first it finishes what it's doing
+	you(a, p, mid + Vector3(0, 0, 6))
+	b = chief(a, mid + Vector3(0, 0, -6), "boss")
+	b.rotation.y = PI
+	var hides: StaticBody3D = puts_wall(a, mid)
+	b.begin("leap")
+	await frames(60)
+	p.position = mid + Vector3(0, 0, -6)
+	b.sees = false
+	b.think = 1.0
+	b.unseen = b.LOST + 1
+	check(await until(func() -> bool: return b.rising > 0, 3) and b.act == "walk", "it lands before it goes under (%s)" % b.act)
+	await until(func() -> bool: return b.rising <= 0, 6)
+	var came_up: Vector3 = b.position
+	await frames(30)
+	check(b.position.distance_to(came_up) < 2.0, "and stays where it comes up (%.1f m)" % b.position.distance_to(came_up))
+	hides.free()
 
 	# It never gets stuck, and there's nowhere it doesn't get you
 	for n: int in [5, 25]:
