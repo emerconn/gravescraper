@@ -1929,7 +1929,7 @@ func inside_near(from: Vector3, into: Vector3, anywhere := false) -> Vector3:
 
 # Everybody on the floor you leave. They're taken apart a little each frame.
 static func sweep_away(from: Node3D, but: Array = []) -> void:
-	for e in from.get_tree().get_nodes_in_group("enemies") + from.get_tree().get_nodes_in_group("bodies") + from.get_tree().get_nodes_in_group("gibs"):
+	for e in from.get_tree().get_nodes_in_group("enemies") + from.get_tree().get_nodes_in_group("bodies") + from.get_tree().get_nodes_in_group("bowing") + from.get_tree().get_nodes_in_group("gibs"):
 		if e in but or e.is_queued_for_deletion():
 			continue
 		if e.has_method("stop_casting") and e.casting >= 0: # now, while whoever it's working on is still in one piece

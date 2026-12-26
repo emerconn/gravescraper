@@ -673,7 +673,7 @@ func climbs() -> void:
 		i += 1
 		if a.over:
 			return
-		if a.rig and p.position.y < a.level.position.y - 1 and p.is_on_floor() and p.holds.now().is_empty(): # the bot doesn't know what a ramp is. The `rig` suite does
+		if a.rig and p.position.y < a.level.position.y - 1 and p.is_on_floor() and p.holds.now().all(func(h: String) -> bool: return h in FINE): # the bot doesn't know what a ramp is. The `rig` suite does
 			p.position = stairs_foot(a, n) + Vector3.UP * (a.level.position.y + 0.1)
 		if clock - from > 60 * 100:
 			var against := range(p.get_slide_collision_count()).map(func(k: int) -> String:
@@ -1169,9 +1169,14 @@ func nobody_left() -> void:
 	a.timer = 0.0
 	await steps(int(a.NOBODY * 60) + 30)
 	check(a.alive == 1 and a.next == null, "two who are nowhere aren't waited for, but one who's there is (%d)" % a.alive)
+	var big = dummy(a, ahead(8)) # dead, and never done with it
+	big.remove_from_group("enemies")
+	big.add_to_group("bowing")
+	big.set_physics_process(false)
 	a.slay(e)
-	a.alive += 1
-	check(await until_so(func() -> bool: return a.next != null, a.NOBODY + 8), "and with nobody left at all it's over")
+	await steps(int(a.NOBODY * 60) + 60)
+	check(a.next == null, "something big takes its time to die")
+	check(await until_so(func() -> bool: return a.next != null, a.BOWS + 8), "but with nobody left at all it's over")
 	a.free()
 
 # You hang from the edge, one of them goes over it dead, and a necromancer up there wants to raise him on his way down.

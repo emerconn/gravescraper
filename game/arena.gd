@@ -72,6 +72,7 @@ const BOSS_EVERY := 5 # floors. Pack-a-Punch is on the one before.
 const CROWD := 20 # most zombies at once
 const BODIES := 12 # most dead ones lying around
 const NOBODY := 4.0 # seconds the floor waits for somebody who isn't there
+const BOWS := 45.0 # and at most for somebody big to be done with dying
 const GIBS := 45 # most loose body parts
 const GIB_TIME := 10.0
 const LEGLESS := 0.08 # zombies that crawl from the start
@@ -203,6 +204,7 @@ var unlit := false # the floor that's being built has no lamps
 var waking := 0 # of those, come out one right after another
 var alive := 0
 var missing := 0.0 # seconds that more of them have counted than there are
+var bows := 0.0 # and that something big has been dying
 var rare: Array[String] = [] # still to come on this floor
 var timer := 2.0 # until the next spawn or wave
 var over := false
@@ -828,7 +830,7 @@ func let_fall(crate: AABB, way: Vector3, bodies := true, down_to := crate.positi
 		if not b: # someone who's dying on their feet
 			continue
 		if b.freeze: # nailed to it, unless a necromancer is putting it back together, or it's nailed to what's next to it
-			var whose: Enemy = b.get_meta("zombie")
+			var whose: Enemy = b.get_meta("zombie") if b.has_meta("zombie") else null # a loose arm on its way back to somebody
 			if get_tree().get_nodes_in_group("enemies").any(func(e: Enemy) -> bool: return e is Rites and whose in e.revivals) \
 				or ways.any(func(w: Vector2i) -> bool: return not ray(b.position, b.position + Vector3(w.x, 0, w.y) * 0.5, WORLD, past).is_empty()):
 				continue
@@ -1906,7 +1908,7 @@ func go_to_floor(floor_number: int, starts := true) -> void:
 	player.last.settled.erase(floor_number) # it begins anew
 	player.last.owed.erase(floor_number)
 	memory.leave()
-	for e in get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("bodies"):
+	for e in get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("bodies") + get_tree().get_nodes_in_group("bowing"):
 		e.free()
 	rush.above.forget()
 	alive = 0
@@ -1945,7 +1947,7 @@ func go_to_floor(floor_number: int, starts := true) -> void:
 func go_back(floor_number: int) -> void:
 	stands_again()
 	memory.leave()
-	for e in get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("bodies") + get_tree().get_nodes_in_group("gibs"):
+	for e in get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("bodies") + get_tree().get_nodes_in_group("bowing") + get_tree().get_nodes_in_group("gibs"):
 		e.free()
 	alive = 0
 	to_spawn = 0
@@ -1971,7 +1973,7 @@ func go_back(floor_number: int) -> void:
 func goes_dark(floor_number: int, note: PackedByteArray) -> void:
 	player.last.stops()
 	memory.notes[floor_number] = note
-	for e in get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("bodies"):
+	for e in get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("bodies") + get_tree().get_nodes_in_group("bowing"):
 		e.free()
 	alive = 0
 	var site := mason.ask(floor_number, {remembered = true, dark = true})
@@ -2134,6 +2136,11 @@ func uncount(who: Node) -> void:
 func recount(delta: float) -> void:
 	for e in get_tree().get_nodes_in_group("enemies") if Engine.get_physics_frames() % 30 == 0 else []:
 		if not e.position.is_finite():
+			e.queue_free()
+	bows = bows + delta if get_tree().get_node_count_in_group("bowing") and timer < 100 else 0.0
+	if bows > BOWS:
+		for e in get_tree().get_nodes_in_group("bowing"):
+			print("%s never got done with dying" % e)
 			e.queue_free()
 	var there := get_tree().get_node_count_in_group("enemies")
 	missing = missing + delta if alive != there and (alive > there or alive < 0) and timer < 100 and (not coop or coop.leads()) else 0.0
