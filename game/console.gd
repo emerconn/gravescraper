@@ -32,7 +32,7 @@ edge [1|-1]         throws you over the nearest edge, on a rig also of the walkw
 tide                they come now, from one side. Or: feint, runners, crawlers, brute, bell, last, above (who waits over the stairs)
 throw               hangs you on a friend's gravity gun, though nobody's there. Once more and you fly where you look
 ring [number]       the way down, from that floor. 5 if you don't say
-bolt [near|glow]    lightning: into a tower, down on your own roof, or only behind the clouds
+bolt [near|sky|glow] lightning: into a tower, down on your own roof, across the sky, or only behind the clouds
 shock [seconds]     what a generator does to everybody near it when it catches. With nobody here some come for it
 sky <weather>       clear, rain, storm, mist, snow or ember
 sound <name>        plays a sound
@@ -121,7 +121,7 @@ func names(command: String) -> Array:
 		"drop": return DROPS.keys()
 		"spawn": return Enemy.KINDS.keys() + Enemy.FLIERS.keys() + Enemy.GIANTS.keys()
 		"sound": return Sfx.all.keys()
-		"bolt": return ["near", "glow"]
+		"bolt": return ["near", "sky", "glow"]
 		"sky": return arena.City.WEATHER.keys()
 		"haunt": return ["invite", "off"] + arena.Haunt.DEEDS
 		"arm": return arena.Graft.WAYS.keys() + ["walker"]
@@ -290,6 +290,7 @@ func run(line: String) -> String:
 		"bolt":
 			match arg:
 				"glow": arena.city.bolt.glow()
+				"sky": arena.city.bolt.crawl()
 				"near":
 					var rod: Variant = arena.city.bolt.rod()
 					arena.city.bolt.home(rod if rod != null else before_you() + Vector3.UP * 0.1)

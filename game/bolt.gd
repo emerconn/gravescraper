@@ -13,13 +13,16 @@ const LOW := Vector2(15, 24) # degrees over the horizon that its light comes fro
 const FAR := Vector2(70, 340) # metres to a tower worth hitting
 const SOUND := 343.0 # metres a second
 const MOST_DARK := 4 # towers at once
-const GOES := 1.5 # seconds until all of one is dark
+const GOES := 2.4 # seconds until all of one is dark
 const STAYS := Vector2(16, 32) # and it stays dark for so long
 const COMES := 6.0 # and this long until its last floor is lit again
 const PALE := Color(0.78, 0.86, 1.0)
 const HOME := 0.14 # share of them that hit your own roof
 const REACH := Vector2(6, 26) # metres from you, those
-const HIDDEN := 0.2 # and share of the rest that stay behind the clouds
+const HIDDEN := 0.12 # share of the rest that stay behind the clouds,
+const CRAWLS := 0.16 # that run across the whole sky over you and hit nothing,
+const FORKS := 0.25 # and that hit two towers at once
+const RUNS := 0.42 # seconds until it's all the way across
 const SPITS := 5.0 # seconds that a burst lamp goes on doing it
 
 # What it does to everything outside. Belongs into the shader code of all of that (LOOK in kaboom.gd).
@@ -101,6 +104,8 @@ var pulses := [] # when the last few were
 var clock := 0.0
 var way := Vector3.ZERO # towards its light, from your floor. Zero: the moon stays where it is
 var foot := Vector3(0, 100, -600) # what it stands on, in the city's own places
+var falls := 0.07 # seconds until it's all there
+var doused := [] # the lamps up here that have gone out for a moment: [light, what you see of it, how that looks, seconds]
 var sheet := false # only a flash, somewhere behind the clouds
 var close := false # on your own roof
 var seen := 1.0 # how much of its light gets to where you are: hardly any deep inside a building
@@ -127,6 +132,7 @@ func setup(from: Node3D) -> void:
 	lamp.light_energy = 0
 	lamp.hide()
 	add_child(lamp)
+	put_out(0)
 
 # --- When it comes ---
 
@@ -137,11 +143,15 @@ func comes() -> void:
 		if arena.coop: # the same one for all of you
 			arena.coop.net.tell("sky", [at, true])
 		home(at)
-	elif randf() < HIDDEN:
-		glow(0.6)
-		thunder(randf_range(1.8, 3.2), -3)
 	else:
-		strike()
+		var dice := randf()
+		if dice < HIDDEN:
+			glow(0.6)
+			thunder(randf_range(1.8, 3.2), -3)
+		elif dice < HIDDEN + CRAWLS and not is_inside():
+			crawl()
+		else:
+			strike()
 
 # Comes down on a tower, or on your roof if you say where. at: on your floor. Nobody's lamps are its business (haunt.gd, smith.gd).
 func strike(at: Variant = null) -> void:
@@ -164,6 +174,7 @@ func strike(at: Variant = null) -> void:
 		way = (city.outside.basis * (foot - eye) * Vector3(1, 0, 1)).normalized()
 		goes_dark(hit)
 	way = low(way, randf_range(LOW.x, LOW.y) if not close else 26.0)
+	falls = 0.07
 	build(eye)
 	begin(1.0)
 	var far := eye.distance_to(foot)
@@ -186,6 +197,36 @@ func knock_off(at: Vector3, big: float) -> void:
 	b.smallest = 0.4
 	b.shrinks = true
 
+# From one end of the sky to the other, under the clouds: you see it run over your head, and then all of it at once.
+func crawl() -> void:
+	close = false
+	hits = false
+	sheet = false
+	seen = 1.0
+	var eye: Vector3 = city.outside.affine_inverse() * arena.player.camera.global_position
+	var ahead: Vector3 = city.outside.basis.inverse() * -arena.player.basis.z * Vector3(1, 0, 1)
+	ahead = ahead.normalized().rotated(Vector3.UP, randf_range(-0.3, 0.3))
+	var across := ahead.cross(Vector3.UP) * (1 if randf() < 0.5 else -1)
+	var high: float = maxf(eye.y + 190, city.STREET + 420)
+	var from := eye + ahead * randf_range(330, 420) - across * randf_range(260, 360)
+	var to := eye + ahead * randf_range(40, 160) + across * randf_range(260, 360)
+	from.y = high
+	to.y = high
+	foot = (from + to) / 2
+	way = low(city.outside.basis * (foot - eye) * Vector3(1, 0, 1), 27.0)
+	falls = RUNS
+	var all := []
+	var trunk := crooked(from, to, 5, 0.17)
+	for i in trunk.size() - 1:
+		all.append([trunk[i], trunk[i + 1], 3.4, 1.0, float(i) / trunk.size()])
+	for k in 12: # fingers that feel their way to all sides, and some of them down
+		var i := randi_range(1, trunk.size() - 4)
+		var out_there := (to - from).normalized().rotated(Vector3.UP, randf_range(0.4, 1.3) * (1 if k % 2 else -1)) + Vector3.DOWN * randf_range(0.0, 0.7)
+		branch(all, trunk[i], trunk[i] + out_there * randf_range(90, 230), randf_range(1.4, 2.4), float(i) / trunk.size(), 3)
+	draw(all)
+	begin(0.9)
+	thunder(foot.distance_to(eye) / SOUND, 1)
+
 # A flash without a bolt: somewhere behind the clouds, or because something else is that bright. from: that, on your floor.
 func glow(much := 0.8, from: Variant = null) -> void:
 	sheet = true
@@ -203,7 +244,7 @@ static func low(to: Vector3, degrees: float) -> Vector3:
 
 # It flickers, and never the same way twice.
 func begin(much: float) -> void:
-	t = -0.07 if not sheet else 0.0 # seconds until it's down
+	t = -falls if not sheet else 0.0 # seconds until it's down
 	strokes.clear()
 	pulses = pulses.filter(func(when: float) -> bool: return clock - when < 1.0)
 	var when := 0.0
@@ -261,6 +302,7 @@ func home(at: Vector3) -> void:
 			e.jolt += Vector3(0.45, randf_range(-0.5, 0.5), randf_range(-0.2, 0.2))
 			e.pacing = 0.0
 			e.pacing_left = randf_range(0.5, 1.1)
+	dip()
 	arena.play("lightning", at, randf_range(0.86, 1.02), 3)
 	arena.play("ground_strike", at, randf_range(0.8, 0.95))
 	if far < 15:
@@ -303,6 +345,29 @@ func burst(at: Vector3) -> void:
 			stub = at
 			spits = SPITS
 
+# Every lamp up here goes out, and they stagger back on. Whatever else has a hand around one of them keeps it (rush.gd, haunt.gd).
+func dip() -> void:
+	light_up(99.0)
+	for l in arena.level.get_children():
+		if l is OmniLight3D and l.has_meta("shine") and l.visible and is_instance_valid(l.get_meta("shine")) and not l.is_queued_for_deletion() and not arena.rush.held.has(l) and not (arena.haunt and arena.haunt.holds(l)):
+			var late := randf_range(0.5, 1.9)
+			for shine: MeshInstance3D in [l.get_meta("shine")] + l.get_meta("and", []):
+				doused.append([l, shine, shine.material_override, late])
+				shine.material_override = arena.slate
+			l.hide()
+
+func light_up(delta: float) -> void:
+	for o: Array in doused:
+		o[3] -= delta
+		if not is_instance_valid(o[0]) or not is_instance_valid(o[1]):
+			o[3] = -1.0
+			continue
+		var on: bool = o[3] <= 0 or o[3] < 0.3 and sin(o[3] * 90) > 0.2 # it struggles
+		o[0].visible = on
+		if not arena.rush.held.has(o[0]) and not (arena.haunt and arena.haunt.holds(o[0])):
+			o[1].material_override = o[2] if on else arena.slate
+	doused = doused.filter(func(o: Array) -> bool: return o[3] > 0)
+
 func spit(delta: float) -> void:
 	var before := spits
 	spits -= delta
@@ -337,7 +402,8 @@ func aim(eye: Vector3) -> Dictionary:
 		if far < FAR.x or far > FAR.y or dark.any(func(d: Dictionary) -> bool: return d.at == it.at):
 			continue
 		var facing := to.dot(ahead) / far
-		var score := randf() * 0.4 - far / 330 + 2.4 * clampf((it.foot.y - eye.y) / far, -0.4, 0.35) + (3 * facing if window != null else 0.0)
+		var steep: float = (it.foot.y - eye.y) / far # you look straight ahead, so the best ones end a little above that
+		var score := randf() * 0.4 - far / 330 - 2.4 * minf(absf(steep - 0.3), 0.7) + (3 * facing if window != null else 0.0)
 		score += float(facing < 0.0) if behind else 1.2 * smoothstep(0.1, 0.85, facing)
 		some.append([score, it, to / far])
 	some.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
@@ -409,12 +475,28 @@ func build(eye: Vector3) -> void:
 			branch(all, from, from + Vector3(randfn(0, 1), randf_range(-1.1, 0.1), randfn(0, 1)) * randf_range(2.5, 6), thick * 0.4, 0.95, 3)
 	for i in trunk.size() - 1:
 		all.append([trunk[i], trunk[i + 1], thick * lerpf(1.15, 0.8, float(i) / trunk.size()), 1.0, float(i) / trunk.size()])
+	if not close and randf() < FORKS: # it hits a second one
+		var it := beside(foot)
+		if it:
+			var i := randi_range(7, 14)
+			var leg := crooked(trunk[i], it.foot, 4, 0.16)
+			for k in leg.size() - 1:
+				all.append([leg[k], leg[k + 1], thick * 0.7, 1.0, float(i + k) / trunk.size()])
+			goes_dark(it)
 	for k in randi_range(6, 9):
 		var i := randi_range(2, 26)
 		var from: Vector3 = trunk[i]
 		var out := Vector3(randfn(0, 1), 0, randfn(0, 1)).normalized() * randf_range(0.35, 1.1) + Vector3.DOWN
 		var long := (from.y - foot.y) * randf_range(0.25, 0.6)
 		branch(all, from, from + out * long, thick * randf_range(0.35, 0.6), float(i) / trunk.size(), 3)
+	draw(all)
+
+# Another tower, not far from there.
+func beside(at: Vector3) -> Dictionary:
+	var near: Array = city.tops.filter(func(o: Dictionary) -> bool: return absf(o.foot.distance_to(at) - 75) < 45 and o.foot.y > at.y - 90)
+	return near.pick_random() if near else {}
+
+func draw(all: Array) -> void:
 	var n := mini(all.size(), BOXES)
 	for i in n:
 		put(multimesh, i, all[i][0], all[i][1], all[i][2] * randf_range(0.75, 1.25), Color(all[i][3], all[i][4], 0, 0), i * 0.7)
@@ -466,7 +548,7 @@ func put_out(delta: float) -> void:
 	dark = dark.filter(func(d: Dictionary) -> bool: return d.t < GOES + d.stays + COMES)
 	while all.size() < MOST_DARK:
 		all.append(Vector4(1e6, 1e6, 1e6, 1))
-	for ink: GeometryInstance3D in [city.towers, city.beacons]:
+	for ink: GeometryInstance3D in [city.towers, city.beacons, city.shaft]: # or your own tower would be one without light
 		ink.material_override.set_shader_parameter("blown", all)
 
 # --- Every frame ---
@@ -493,6 +575,8 @@ func step(delta: float) -> void:
 		put_out(delta)
 	if spits > 0:
 		arena.by_itself(spit.bind(delta))
+	if doused:
+		light_up(delta)
 
 func is_on() -> bool:
 	return way != Vector3.ZERO and (level > 0 or t < 0)
@@ -502,9 +586,9 @@ func shine(env: Environment, moon: DirectionalLight3D, shown: float, burning: bo
 	var now := level * shown
 	visible = shown > 0 and not sheet and (now > 0 or t < 0) or not arena.loaded
 	global_transform = city.outside
-	material_override.set_shader_parameter("heat", maxf(now, 0.16 * shown * float(t < 0)))
+	material_override.set_shader_parameter("heat", maxf(now, (0.16 if falls < RUNS else 0.55) * shown * float(t < 0)))
 	material_override.set_shader_parameter("side", clampf(1.3 - t * 3, 0.3, 1))
-	material_override.set_shader_parameter("grown", 1.0 if t >= 0 else 1 + t / 0.07)
+	material_override.set_shader_parameter("grown", 1.0 if t >= 0 else 1 + t / falls)
 	lamp.visible = close and now > 0
 	lamp.light_energy = 14 * now
 	if burning: # the fire has the only light there is

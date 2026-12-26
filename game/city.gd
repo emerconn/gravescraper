@@ -203,6 +203,7 @@ const DROPS := """
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, blend_mix;
 uniform float amount = 0.0;
+uniform float flash = 0.0; // lightning shows every drop
 uniform float snow = 0.0;
 uniform float ember = 0.0;
 uniform float ash = 0.0; // share of them that are burning ash
@@ -245,7 +246,8 @@ void vertex() {
 }
 void fragment() {
 	ALBEDO = mix(mix(vec3(0.55, 0.66, 0.72), vec3(0.85, 0.9, 0.95), snow), hot > 0.7 ? vec3(2.6, 0.8, 0.2) : vec3(0.05, 0.045, 0.045), step(0.1, hot));
-	ALPHA = seen * mix(0.4, 0.95, max(snow, step(0.1, hot)));
+	ALBEDO *= 1.0 + 2.5 * flash;
+	ALPHA = seen * mix(0.4 + 0.45 * flash, 0.95, max(snow, step(0.1, hot)));
 }
 """
 const BEACONS := """
@@ -337,7 +339,7 @@ func setup(from: Node3D, moon: Vector3) -> void:
 	add(drops)
 	inks = [shaft.material_override, towers.material_override, beacons.material_override, ground.material_override, sky.material_override, Kaboom.bent("air"), Kaboom.bent("wash")]
 	add_child(bolt)
-	bolt.setup(self)
+	bolt.setup(self) # needs all of those above
 	add_child(street)
 	street.setup(arena, self)
 	street.make_way(arena.ground_plan(arena.tower_seed, 1, 99))
@@ -664,6 +666,7 @@ func apply() -> void:
 	drops.visible = falling > 0.02 or hot > 0 or ash > 0.01 or not arena.loaded # behind the menu, or the first drop takes 50 ms
 	var d: ShaderMaterial = drops.material_override
 	d.set_shader_parameter("amount", maxf(falling, hot))
+	d.set_shader_parameter("flash", lit)
 	d.set_shader_parameter("snow", float(now.snow > now.rain))
 	d.set_shader_parameter("above", arena.next.position.y if arena.next else -1e6)
 	d.set_shader_parameter("ember", float(hot > 0 and falling < 0.1))
