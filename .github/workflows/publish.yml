@@ -1,4 +1,4 @@
-name: Publish to Cloudflare
+name: Publish the game
 
 on:
   push:
@@ -19,11 +19,14 @@ env: # git warns about its default branch name otherwise
 
 jobs:
   publish:
+    name: Build, quick check, go live
     runs-on: ubuntu-24.04-arm # the Dockerfile installs arm64 Godot
     steps:
-      - uses: actions/checkout@v7.0.1
+      - name: Get the code
+        uses: actions/checkout@v7.0.1
       # Building the image takes over a minute, so keep what's needed from it, and wrangler, until this file or the Dockerfile changes.
-      - id: godot
+      - name: Get Godot from the cache
+        id: godot
         uses: actions/cache@v6.1.0
         with:
           path: |
@@ -31,7 +34,8 @@ jobs:
             ~/.local/share/godot/export_templates
             ~/.npm/_npx
           key: godot-${{ hashFiles('Dockerfile', '.github/workflows/publish.yml') }}
-      - if: steps.godot.outputs.cache-hit != 'true'
+      - name: Build Godot, if it changed
+        if: steps.godot.outputs.cache-hit != 'true'
         run: |
           docker build -t godot-arm - < Dockerfile
           id=$(docker create godot-arm)
@@ -39,14 +43,17 @@ jobs:
           docker cp "$id":/usr/local/bin/godot ~/godot
           docker cp "$id":/root/.local/share/godot/export_templates ~/.local/share/godot/
       # Wrangler is slow to start the first time, so do that while Godot works.
-      - run: |
+      - name: Build the game
+        run: |
           npx -y wrangler@4.177.0 --version &
           GODOT=~/godot ./build.sh
           wait
-      # Several agents push here, so what they made together is tested before it goes live.
-      # Not the bot, which fights at random and can lose, nor the web test, which needs Chrome.
-      - run: SUITES="notes rules guns fliers bow kaboom floors" GODOT=~/godot ./test.sh
-      - run: npx -y wrangler@4.177.0 deploy -c web/wrangler.jsonc
+      # Several agents push here, so what they made together is tested before it goes live. Only the most important, so it's live within
+      # minutes: test.yml runs all of them at the same time.
+      - name: Quick check
+        run: SUITES="notes rules guns fliers bow kaboom floors" GODOT=~/godot ./test.sh
+      - name: Put it live
+        run: npx -y wrangler@4.177.0 deploy -c web/wrangler.jsonc
         env:
           WRANGLER_LOG: error # it wrongly warns about the route, because it ignores base_path there
           WRANGLER_SEND_METRICS: false

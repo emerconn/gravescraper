@@ -45,6 +45,11 @@ for (const f of files.filter(f => /^game\/[^/]+\.gd$|^web\/[^/]+\.(js|html)$/.te
 	else if (f.startsWith('game/') && !its.some(n => n.text.includes('`' + f + '`'))) wrong.push(`${f} has no line in the table of ${its.map(n => n.file).join(' or ')}`);
 	else if (f.startsWith('game/') && !main.includes('`' + f.slice(5, -3) + '`')) wrong.push(`${f} isn't in the list in AGENTS.md`);
 }
+// And every suite runs on GitHub after a push, once: publishing only ran 7 of 81 for two days, because nobody had added the new ones.
+const suites = readFileSync('test.sh', 'utf8').match(/\|\| SUITES="([^"]+)"/)[1].split(' ').filter(s => s !== 'web');
+const there = [...readFileSync('.github/workflows/test.yml', 'utf8').matchAll(/^ {12}suites: (.+)$/gm)].flatMap(m => m[1].split(' '));
+for (const s of suites) if (there.filter(t => t === s).length !== 1) wrong.push(`the suite ${s} has to be in exactly one group of .github/workflows/test.yml`);
+for (const t of there) if (!suites.includes(t)) wrong.push(`.github/workflows/test.yml runs ${t}, which isn't in test.sh`);
 for (const w of wrong) console.log('FAIL notes: ' + w);
 if (!wrong.length) console.log(`PASS notes: AGENTS.md has ${size('AGENTS.md')} bytes, and every file its note (${notes.length})`);
 process.exit(wrong.length ? 1 : 0);

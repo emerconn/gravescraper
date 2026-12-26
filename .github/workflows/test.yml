@@ -1,13 +1,19 @@
-name: Test a branch
+name: Run all tests
 
-# All suites at once on GitHub's machines, so nobody waits for a turn on the Mac: push a commit to try/<something new>, delete the
-# branch when it's done. Only the web test isn't here, because it needs Chrome with a graphics chip.
+# After every push to main, next to publishing: the game goes live after a quick check, and this finds the rest. Red means: fix it at once.
+# Also for a commit that isn't ready yet: push it to try/<something new>, and delete the branch when it's done.
+# Only the web test isn't here, because it needs Chrome with a graphics chip.
 on:
   push:
-    branches: ['try/**']
+    branches: [main, 'try/**']
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency: # only the newest push to a branch is worth finishing
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
 
 env: # git warns about its default branch name otherwise
   GIT_CONFIG_COUNT: 1
@@ -15,16 +21,53 @@ env: # git warns about its default branch name otherwise
   GIT_CONFIG_VALUE_0: main
 
 jobs:
-  suites:
+  tests:
+    name: ${{ matrix.name }}
     runs-on: ubuntu-24.04-arm # the Dockerfile installs arm64 Godot
     timeout-minutes: 15
-    strategy:
+    strategy: # GitHub runs 20 jobs at once for all of us, and publishing is one of them, so not more than some 16 here
       fail-fast: false
       matrix:
-        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+        # Every suite of test.sh once (`notes` checks that). Those with friends run in real time, several games each. A machine
+        # has four cores: with eight suites on it they took five minutes, with five of them half of that.
+        include:
+          - name: Basics and first floors
+            suites: notes rules signs starts bot floors
+          - name: Tides, the bell and jobs
+            suites: rush bell turns goals fights
+          - name: Crawlers, climbers and falls
+            suites: rest heap debt edge high
+          - name: Guns and attachments
+            suites: guns fits bow kaboom mech
+          - name: Your hands and the box
+            suites: hand arm box carry
+          - name: Crows and bosses
+            suites: fliers ram hurler climber wheel
+          - name: Kinds of floors
+            suites: inside rig hoist pieces past dark
+          - name: Hanging, flying and dying
+            suites: ledge dying flight ring
+          - name: The way down
+            suites: down1 down2 down3 real trouble again
+          - name: Chaos, threads and the phone
+            suites: chaos seams threads tower
+          - name: Friends fight together
+            suites: climb fight kinds wings faces
+          - name: Friends join late
+            suites: join late amid amid2 alone
+          - name: Friends in tides and bells
+            suites: tides called bells bang hoisted
+          - name: Friends go down
+            suites: down heirs fallen owed hangs
+          - name: Friends grab and throw
+            suites: grip reach lifts over brings
+          - name: Friends see the same
+            suites: shows walls chiefs haunted leftovers
     steps:
-      - uses: actions/checkout@v7.0.1
-      - id: godot # the one publish.yml keeps
+      - name: Get the code
+        uses: actions/checkout@v7.0.1
+      - name: Get Godot from the cache
+        id: godot # the one publish.yml keeps
         uses: actions/cache/restore@v6.1.0
         with:
           path: |
@@ -32,21 +75,25 @@ jobs:
             ~/.local/share/godot/export_templates
             ~/.npm/_npx
           key: godot-${{ hashFiles('Dockerfile', '.github/workflows/publish.yml') }}
-      - if: steps.godot.outputs.cache-hit != 'true'
+      - name: Build Godot, if it changed
+        if: steps.godot.outputs.cache-hit != 'true'
         run: |
           docker build -t godot-arm - < Dockerfile
           id=$(docker create godot-arm)
           docker cp "$id":/usr/local/bin/godot ~/godot
-      # Every tenth suite of those in test.sh, or of those the branch asks for in .github/suites.
-      - env:
-          PART: ${{ matrix.part }}
+      # All of this group at once, or those of them the branch asks for in .github/suites.
+      - name: Run the tests
+        env:
+          SUITES_HERE: ${{ matrix.suites }}
         run: |
-          all=$(cat .github/suites 2>/dev/null || sed -n 's/^\[ "$SUITES" \] || SUITES="\(.*\)"$/\1/p' test.sh)
-          mine=$(echo $all | tr ' ' '\n' | grep -vx web | awk -v part=$PART 'NR % 10 == part' | tr '\n' ' ')
-          [ "${mine% }" ] || exit 0
+          mine=$SUITES_HERE
+          [ ! -f .github/suites ] || mine=$(echo $SUITES_HERE | tr ' ' '\n' | grep -Fxf <(tr ' ' '\n' < .github/suites) | tr '\n' ' ' || true)
+          [ "${mine% }" ] || { echo "Nothing to do here"; exit 0; }
           for s in $mine; do
             (from=$SECONDS; SUITES=$s GODOT=~/godot ./test.sh > /tmp/$s 2>&1 && ok=0 || ok=1
-            echo "RESULT $s: $(tail -1 /tmp/$s) ($((SECONDS - from)) s)"; exit $ok) & pids="$pids $!"
+            echo "RESULT $s: $(tail -1 /tmp/$s) ($((SECONDS - from)) s)"
+            [ $ok = 0 ] && echo "- **$s** passed" >> $GITHUB_STEP_SUMMARY || { echo "- **$s FAILED**"; grep '^FAIL ' /tmp/$s | sed 's/^FAIL /  - /' | cut -c1-300; } >> $GITHUB_STEP_SUMMARY
+            exit $ok) & pids="$pids $!"
           done
           status=0
           for p in $pids; do wait $p || status=1; done
