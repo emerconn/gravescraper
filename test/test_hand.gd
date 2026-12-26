@@ -32,6 +32,7 @@ func _initialize() -> void:
 func you(a, p, at := Vector3(18, 0, 20)) -> void:
 	p.holds.drop("throat")
 	p.holds.drop("club")
+	p.last.stops()
 	stand_at(a, p, at)
 	a.alive = 50
 	p.fall.how = ""
@@ -169,6 +170,8 @@ func pairs(a, p) -> void:
 				it.free(),
 		edge = func() -> void: # you go over it
 			var there: Array = p.edge.nearest()
+			if not p.holds.free_for("edge"): # or your hand would lie on the parapet
+				return
 			p.position = there[0]
 			p.edge.goes(there[1], "blow"),
 		wrist = func() -> void: p.holds.take("wrist", Somebody.new()),
@@ -184,6 +187,8 @@ func pairs(a, p) -> void:
 		slope = func() -> void:
 			if p.holds.take("slope", Somebody.new()):
 				p.dragged = Vector3(0, -3, 2),
+		ankle = func() -> void: p.holds.take("ankle", Somebody.new()),
+		claw = func() -> void: p.holds.take("claw", Somebody.new()),
 	}
 	var arm := ["box", "jaws", "haul"] # one after the other, all in reach.gd
 	check(starts.keys().all(func(k: String) -> bool: return k in Holds.ALL) and starts.size() == Holds.ALL.size(), "each of them is tried")
@@ -233,7 +238,7 @@ func pairs(a, p) -> void:
 				p.stab.finish()
 			clear(a)
 			p.flight.ends()
-			for id: String in ["fist", "rope", "leg", "sewn", "rail", "throat", "club", "collar", "sleeve", "edge", "wrist", "slope"] + arm:
+			for id: String in ["fist", "rope", "leg", "sewn", "rail", "throat", "club", "collar", "sleeve", "edge", "wrist", "slope", "ankle", "claw"] + arm:
 				p.holds.drop(id)
 			if p.axe: # it would come back out of your belt
 				p.holds.drop("axe")
@@ -882,13 +887,12 @@ func in_the_middle(a, p) -> void:
 	e.hurt(500)
 	await frames(3)
 	check(not p.holds.has("throat") and not p.limbs.place.is_valid(), "dead, it slips out of your hand")
-	# You do, by its own hand
+	# They get you, by its own hand
 	for by: String in ["its claw", "its fire"]:
 		you(a, p)
 		e = await hold(a, p)
 		var th: RefCounted = p.holds.on.throat
 		p.health = 1
-		p.perks.append("wind")
 		if by == "its fire":
 			p.smith.light(e, 9.0, 1)
 			th.next_burn = 0.0
@@ -896,15 +900,16 @@ func in_the_middle(a, p) -> void:
 			th.claw = th.CLAWS.winds + 0.07
 			th.next_claw = 9.0
 		await frames(2)
-		var again: bool = not a.over and not p.holds.has("throat") and p.health > 1
+		var again: bool = not a.over and not p.holds.has("throat") and p.last.how == "drags"
 		var apart := 0.0
 		for k in 10:
 			await physics_frame
 			for x: Dictionary in e.pieces if is_instance_valid(e) else []:
 				if x.has("part") and not x.has("gone"):
 					apart = maxf(apart, x.mesh.global_position.distance_to(x.part.global_position))
-		check(again and apart < 0.1, "%s is the end of you, you get up again, and it doesn't come apart from its own body (%.2f m)" % [by, apart])
-		p.perks.erase("wind")
+		check(again and apart < 0.1, "%s gets you, you lie on your back, and it doesn't come apart from its own body (%.2f m)" % [by, apart])
+		p.last.stops()
+		p.fall.how = ""
 		p.smith.fires.clear()
 		p.health = 100
 		clear(a)
@@ -956,7 +961,7 @@ func in_the_middle(a, p) -> void:
 	p.safe = 0
 	p.hurt(50, p.position + p.basis.z * 2)
 	await frames(5)
-	check(a.over and not p.holds.has("throat"), "you die, and it falls")
+	check(p.last.how != "" and not p.holds.has("throat"), "you die, and it falls")
 	a.over = false
 
 # --- A shut door between you ---

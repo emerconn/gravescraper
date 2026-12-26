@@ -844,7 +844,7 @@ func climb(delta: float) -> void:
 			transform = blend_from.interpolate_with(upright, smoothstep(0, 1, 1 - maxf(blends, 0) / BLENDS))
 		if rising <= 0:
 			velocity = Vector3.ZERO
-			if randf() < 0.45 and arena.lean.far < 6 and ground > arena.floor_y(arena.wave) - 1: # head first. Not where it would roll off again, and not on a narrow walkway
+			if randf() < 0.45 and arena.lean.far < 6 and ground > arena.floor_y(arena.wave) - 1 and not arena.player.last.how: # head first. Not where it would roll off again, and not on a narrow walkway
 				limp()
 				shove(-vaults * randf_range(2, 3.5) + Vector3.UP)
 			vaults = Vector3.ZERO
@@ -1045,7 +1045,7 @@ func _physics_process(delta: float) -> void:
 		if dist < shy:
 			dir -= flat.normalized()
 	elif arena.player.fall.spared(): # what's left of them after a KABOOM waits until you're on your feet
-		dir = -flat * float(dist < KEEPS_OFF)
+		dir = arena.player.last.crowd(self, flat, dist)
 	elif dist > MELEE_RANGE * 0.7 or not sees or kept > 0 or absf(to.y) > 1.7: # it may stand right above you, or below
 		dir = flat
 		if route.size() > 2:

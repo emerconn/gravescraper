@@ -369,7 +369,7 @@ class Site extends Node:
 			var wants := Goals.new()
 			root.add_child(wants)
 			wants.setup(arena, number, plan, taken)
-			if note:
+			if how.has("dark") or note and not arena.player.last.unfinished(number):
 				wants.is_over(how.has("dark"))
 		if note:
 			arena.memory.break_again(self, inside)

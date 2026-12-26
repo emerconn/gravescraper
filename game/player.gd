@@ -21,6 +21,7 @@ const Sidestep := preload("res://game/sidestep.gd")
 const Peer := preload("res://game/peer.gd")
 const Edge := preload("res://game/edge.gd")
 const Flight := preload("res://game/flight.gd")
+const Last := preload("res://game/last.gd")
 const MEETS := Arena.SOLID | Arena.FENCE | Arena.ROOF | Kit.Mech.SUIT # what stops you
 const Graft := preload("res://game/graft.gd")
 const SPEED := 5.0
@@ -182,7 +183,8 @@ var grabs := Grabs.new(self) # what F takes hold of
 var reach := Reach.new(self) # your arm, in the mystery box
 var edge := Edge.new(self) # going over the edge, and hanging there
 var flight := Flight.new(self) # thrown through the air, by a friend or by your own gun
-var down := false # with no health left, and friends who can help you up
+var last := Last.new(self) # how you die: dragged, over the edge, falling
+var down := false # with no health left, on your back
 var deaf := false # in the menu, while the game goes on for the others
 var stab := Stab.new(self) # what sat on your face, at the end of your arm
 var kit := Kit.new(self) # what you have on 3 and 4
@@ -291,11 +293,15 @@ func _physics_process(delta: float) -> void:
 	fall.step(delta)
 	reach.step(delta)
 	flight.step(delta)
+	last.step(delta)
 	var move := Vector2.ZERO
 	var speed: float = SPEED * weapon().stats.get("run", 1.0) * (1.2 if "feet" in perks else 1.0)
 	if fall.helpless():
 		if fall.armed() and not arena.over:
-			update_gun(delta)
+			if hands_full(): # something out of your pocket
+				struggle(delta)
+			else:
+				update_gun(delta)
 	elif not arena.over:
 		move = Input.get_vector("left", "right", "forward", "back") * Vector2(ASIDE, 1)
 		sprint(delta, move)
@@ -379,6 +385,7 @@ func _physics_process(delta: float) -> void:
 	move_grip(delta)
 	fall.pose(delta)
 	arena.lean.pose(delta)
+	last.pose()
 	edge.pose()
 	flight.pose(delta)
 	shown_was = shown
@@ -1252,7 +1259,7 @@ func update_gun(delta: float) -> void:
 	elif alone and Input.is_action_just_pressed("reload") and not one.reloads(g) and s.mag:
 		one.fumbles()
 	if g.ammo < s.mag and g.reserve > 0 and (load or one.again > 0) and not sprinting and not smith.roped() and (not alone or one.reloads(g)):
-		reload_time = s.reload * (0.5 if "hands" in perks else 1.0) * smith.reloads(g) * (one.LONGER if alone else 1.0)
+		reload_time = s.reload * (0.5 if "hands" in perks else 1.0) * smith.reloads(g) * (one.LONGER if alone else 1.0) * (1.5 if down else 1.0)
 		reloading = reload_time
 	elif one.arrow():
 		if click > 0:
@@ -2036,15 +2043,6 @@ func hurt(damage: int, from: Vector3, bite := false) -> void:
 		if out_there: # you had your belly on the stone, and somebody behind you
 			edge.shoved(out_there.out, "push")
 		return
-	if "wind" in perks:
-		lose_sodas()
-		health = max_health / 2
-		safe = 3
-		for e in arena.near(position, 7):
-			e.launch(e.position - position, 14)
-		arena.play("second_wind")
-		arena.hud.announce("SECOND WIND\nit took every soda you had")
-		return
 	if edge.how and edge.how != "falls":
 		edge.lets_go()
 		return
@@ -2052,6 +2050,8 @@ func hurt(damage: int, from: Vector3, bite := false) -> void:
 
 # With no health left: friends can still help you up. Alone it's over.
 func done_for(from: Vector3) -> void:
+	if last.begins(from):
+		return
 	if arena.coop and arena.coop.net.others():
 		down = true
 		lose_sodas()

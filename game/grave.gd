@@ -66,6 +66,8 @@ var shows_code := false
 var lies_over := 0.0 # how far the stone leans over you with it
 var chipped := 0.0
 var tower_was := false
+var from_turn := Quaternion()
+var plunged := false # you were falling already
 var wind := AudioStreamPlayer.new()
 var beat := 1.0
 var moan := 4.0
@@ -599,6 +601,12 @@ func open(state: String) -> void:
 		shock = 1.0 if state == "pause" else 0.3
 	else:
 		from = arena.player.camera.global_position
+		from_turn = arena.player.camera.global_basis.get_rotation_quaternion()
+		plunged = arena.player.edge.how == "falls" and arena.player.last.how == "falls"
+		if arena.player.last.buried: # and you never left it
+			t = FALLS[1]
+		if plunged: # you're falling already, and it goes on without a cut
+			t = FALLS[0]
 	if state == "pause":
 		crumble(26, 1.0)
 		noise("lid", 0.93, -6)
@@ -771,6 +779,11 @@ func drop() -> void:
 		return
 	var end := global_transform * EYE
 	var over_edge := (end - from) * Vector3(1, 0, 1)
+	if plunged:
+		var turn: Basis = global_basis * Basis.from_euler(Vector3(UP + (1 - s) * 0.7, sin(s * 5) * 0.12, sin(s * 6) * 0.5 * (1 - s)))
+		eye.global_transform = Transform3D(Basis(from_turn.slerp(turn.get_rotation_quaternion(), smoothstep(0, 0.45, s))), from + over_edge * smoothstep(0, 1.15, s) / smoothstep(0, 1.15, 1.0) + Vector3.UP * (end.y - from.y) * pow(s, 1.25))
+		eye.fov = lerpf(FOV + 26, FOV, s)
+		return
 	var at := from + over_edge * (1 - pow(1 - s, 2.4)) + Vector3.UP * ((end.y - from.y) * pow(s, 2.1) + sin(minf(s * 2.4, 1) * PI) * 4)
 	var up := UP + (1 - s) * 0.5
 	eye.global_transform = Transform3D(global_basis * Basis.from_euler(Vector3(up, sin(s * 5) * 0.12, sin(s * 7) * 0.35 * (1 - s))), at)

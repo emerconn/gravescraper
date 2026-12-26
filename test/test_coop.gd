@@ -1563,6 +1563,40 @@ func hangs() -> void:
 	var there: Array = p.edge.nearest()
 	await wait(0.5)
 	await all_at("begin")
+	# Down with friends, they still drag you: first somebody has to get him off you.
+	if who == 1:
+		p.position = Vector3(26, 0, 20)
+	await wait(0.5)
+	if who == 0:
+		a.spawn_enemy("walker")
+		var e = a.coop.roll.values()[0]
+		e.rising = 0.0
+		e.position = p.position + Vector3(0, 0.05, -1.4)
+		await wait(0.4)
+		p.god = false
+		p.health = 5
+		p.safe = -1
+		p.hurt(50, e.position)
+		check(p.down and p.last.how == "drags", "ONE is on their back")
+		check(await until(func() -> bool: return p.last.lead() != null, 6), "and somebody has their ankle")
+		var at: Vector3 = p.position
+		check(await until(func() -> bool: return p.last.lead() == null, 20) and p.position.distance_to(at) > 0.3, "who drags them, until TWO has shot him (%.1f m)" % p.position.distance_to(at))
+		check(await until(func() -> bool: return not p.down, 15) and p.last.how == "" and p.health == 40, "TWO gets ONE up")
+		p.fall.how = ""
+		p.god = true
+	else:
+		check(await until(func() -> bool: return mate.call().down, 12), "TWO sees ONE go down")
+		var from: Vector3 = mate.call().global_position
+		check(await until(func() -> bool: return mate.call().global_position.distance_to(from) > 0.8, 12), "and being dragged off")
+		p.position = mate.call().global_position + Vector3(0, 0.05, 1.2)
+		await wait(0.5)
+		check(a.coop.helping == 0 and a.coop.words() and "DRAGGED" in a.coop.words()[0], "standing beside them doesn't help as long as he has them, and TWO is told so (%.1f, %s)" % [a.coop.helping, a.coop.words()])
+		for e in a.coop.roll.values():
+			e.hurt(9999)
+		await until(func() -> bool:
+			p.position = mate.call().global_position + Vector3(0, 0.05, 1.2)
+			return not mate.call().down, 15)
+	await all_at("dragged")
 	for round in 3:
 		if who == 0:
 			p.position = there[0]
@@ -1608,12 +1642,27 @@ func hangs() -> void:
 					await wait(1.0)
 					check(mate.call().parts[-1].global_position.y < high - 2 and p.camera.rotation.x < -0.5, "and looks after ONE, on the way down (%.1f m, %.2f, %s)" % [high - mate.call().parts[-1].global_position.y, p.camera.rotation.x, p.edge.helping])
 					check(await until(func() -> bool: return p.edge.helping == null, 2), "and gets up again")
+					check(await until(func() -> bool: return mate.call().parts[-1].global_position.y < there[1].foot.y - 3, 5) and get_nodes_in_group("cradles").size() == 1, "and sees ONE hanging from what's left of a cradle, far below")
+					await wait(0.8)
+					var m2 = mate.call()
+					var said := "%s, %s, %s from you, before you %.1f" % [p.grabs.tag(), m2.hanging, (m2.global_position - p.global_position).snappedf(0.1), (m2.global_position - p.global_position).dot(-p.basis.z)]
+					await tap.call("use")
+					check(await until(func() -> bool: return p.edge.helping != null, 2) and p.limbs.palm.global_position.y > there[1].foot.y - 1, "TWO has the rope (%s, hand %.1f)" % [said, p.limbs.palm.global_position.y - there[1].foot.y])
+					check(await until(func() -> bool: return not mate.call().hanging and p.edge.helping == null, 12), "and hauls until ONE is up")
 				else:
+					check(await until(func() -> bool: return p.last.sunk > 4, 5) and p.edge.hangs(), "ONE falls onto a cradle, and hangs from its rope")
+					check(await until(func() -> bool: return p.last.pullers.size() == 1, 6), "somebody has the other end")
+					check(await until(func() -> bool: return p.edge.how == "", 12) and a.is_roof(p.position) and p.last.sunk == 0, "and ONE is up")
+					p.edge.grip = 1.0
+					p.edge.goes(there[1], "blow") # and once more, with nobody there
+					await wait(1.4)
 					p.god = false
 					p.health = 100
-					p.safe = 0
-					check(await until(func() -> bool: return p.edge.how == "falls", 5), "and ONE falls")
-					check(await until(func() -> bool: return p.edge.how == "" and p.health == 60, 5), "all the way, and comes to by the stairs")
+					p.edge.grip = 0.0
+					check(await until(func() -> bool: return p.last.sunk > 4, 5), "down there again")
+					p.edge.grip = 0.0
+					check(await until(func() -> bool: return p.down, 6) and p.last.how == "" and not a.over and p.edge.how == "", "nobody comes, and you're down until the next floor, but nobody drags you")
+					p.get_up(100)
 					p.fall.how = ""
 					p.god = true
 			2: # torn away
@@ -1671,6 +1720,47 @@ func hangs() -> void:
 		p.edge.ends()
 		e.hurt(9999)
 	await all_at("menu")
+	# Nobody left standing: everybody falls, and one window is enough for all of you.
+	if who == 0:
+		a.go_to_floor(2)
+	check(await until(func() -> bool: return a.wave == 2, 8), "on the second floor")
+	a.timer = INF
+	await wait(1.0)
+	await all_at("second")
+	for e in a.coop.roll.values():
+		e.hurt(9999)
+	p.god = false
+	a.to_spawn = 5
+	p.last.lies_there()
+	check(await until(func() -> bool: return p.last.together, 10) and p.last.how == "swept" and p.last.lies(), "nobody is left standing, and they have all of you")
+	check(await until(func() -> bool: return p.last.how == "falls", 6) and not a.over and not p.down, "and fall")
+	if who == 0: # the other one only watches
+		await wait(1.3)
+		p.rotation.y = atan2(p.last.off.x, p.last.off.z)
+		p.edge.turned = 1.0
+		Input.action_press("forward")
+		Input.action_press("use")
+	check(await until(func() -> bool: return a.wave == 1 or a.over, 12) and not a.over, "one of you gets in, and the other with them")
+	Input.action_release("forward")
+	Input.action_release("use")
+	await wait(1.0)
+	check(a.is_dark() and a.next == null and p.edge.how == "" and p.health > 0 and not p.last.together and a.is_roof(p.position), "one floor down, in the dark, both of you (%s, %d health)" % [p.edge.how, p.health])
+	check(a.coop.mates.values()[0].global_position.distance_to(p.position) < 14, "together")
+	await all_at("below")
+	p.god = true
+	await until(func() -> bool: return p.fall.how == "" and a.next and absf(a.next.position.y - 6) < 0.1 and a.steps.size() > 0 and a.steps[-1].visible, 26)
+	check(a.next != null, "the stairs come down for both")
+	var up: Rect2 = a.stairwell(1)
+	p.position = Vector3(up.get_center().x + who - 0.5, 6.05, up.end.y + 1.4 if a.stairs_of(1).up > 0 else up.position.y - 1.4)
+	check(await until(func() -> bool: return a.wave == 2, 12) and a.level.position.y > 5, "and up again")
+	a.timer = INF
+	a.to_spawn = 5
+	await wait(1.5)
+	check(a.coop.roll.values().all(func(e) -> bool: return e.position.y > 3), "with nobody from down there")
+	for e in a.coop.roll.values():
+		e.hurt(9999)
+	await all_at("up again")
+	there = p.edge.nearest()
 	# Somebody who's gone leaves nobody hanging by their hand
 	if who == 0:
 		p.position = there[0]
@@ -2140,6 +2230,54 @@ func join() -> void:
 	await havoc(2)
 	await same("and on")
 
+# ONE has fallen, and is one floor down in the dark when TWO comes.
+func fallen() -> void:
+	if who == 0:
+		a = load("res://game/arena.tscn").instantiate()
+		a.need_mouse = false
+		a.tower_seed = 77
+		a.Gore.at_once = true
+		root.add_child(a)
+		current_scene = a
+		await frames(3)
+		await until(func() -> bool: return a.coop.leads(), 10)
+		a.go_to_floor(3)
+		a.timer = INF
+		for i in 4:
+			var e = put("walker", a.by_stairs(i * 1.2, 6), 0)
+			await wait(0.2)
+			e.hurt(9999)
+		await wait(2.5)
+		a.go_to_floor(4)
+		a.timer = INF
+		var p = a.player
+		var there: Array = p.edge.nearest()
+		p.position = there[0]
+		p.god = false
+		p.health = 90
+		p.edge.goes(there[1], "blow")
+		await until(func() -> bool: return p.edge.how == "hangs", 4)
+		p.edge.lets_go()
+		Input.action_press("forward")
+		Input.action_press("use")
+		check(await until(func() -> bool: return a.wave == 3 or a.over, 9) and not a.over and a.is_dark(), "ONE falls, alone, and is one floor down")
+		Input.action_release("forward")
+		Input.action_release("use")
+		p.god = true
+		check(await until(func() -> bool: return a.coop.mates.size() == 1, 25), "somebody comes")
+	else:
+		await wait(14)
+		await enter_room(false)
+		a.player.god = true
+	await all_at("in the dark")
+	check(a.wave == 3 and a.is_dark() and a.level.position.y == 12, "both are down there, and it's dark for both (%d, %s)" % [a.wave, a.is_dark()])
+	check(get_nodes_in_group("shops").all(func(s) -> bool: return s.waits or not a.level.is_ancestor_of(s)) and a.coffins.is_empty(), "with nothing for sale and nothing to win for whoever came")
+	check(a.Mason.site_of(a.level).note.size() > 0 and a.player.last.fallen <= 1, "it's the floor ONE had left")
+	check(await until(func() -> bool: return a.next != null, 24), "the stairs come down for both")
+	await wait(2.5)
+	check(absf(a.next.position.y - 18) < 0.1, "from where they belong")
+	await all_at("the stairs")
+
 # Plays on their own up to the fourth floor, with some of a fight behind them, and a floor that was chosen.
 func enter_alone() -> void:
 	a = load("res://game/arena.tscn").instantiate()
@@ -2172,6 +2310,8 @@ func down() -> void:
 	a.to_spawn = 5
 	p.position = Vector3(12 + who * 8, 0, 14)
 	await wait(0.5)
+	a.to_spawn = 0 # with nobody left who could drag them off (that's in "hangs")
+	a.alive = 0
 	if who == 0:
 		p.add_perk("feet")
 		p.add_perk("deep")

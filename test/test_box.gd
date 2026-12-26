@@ -677,9 +677,11 @@ func in_the_middle(a, p) -> void:
 			await frames(100 if when != "sleeve" or what != "gone" else 5)
 			var let: bool = p.reach.how == "" and not p.limbs.place.is_valid() or when == "sleeve" and what in ["gone", "rope"] or when in ["out", "bug", "flees"] and what == "rope"
 			var paid: bool = when not in ["out", "flees"] or dies or p.guns.any(func(g): return g.id == "tesla")
-			if not let or not paid or not there or dies != a.over:
+			if not let or not paid or not there or dies != (a.over or p.last.how != ""):
 				wrong.append("%s, then %s: how %s, holds %s, %s %s %s" % [when, what, p.reach.how, p.holds.now(), paid, there, a.over])
 			a.over = false
+			p.last.stops()
+			p.last.times = 0
 			p.camera.position.y = 0
 			p.camera.rotation.z = 0
 			p.fall.how = ""

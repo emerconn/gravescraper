@@ -133,6 +133,7 @@ static func samples() -> Array:
 # Everybody has heard it. From here on nothing holds. from: the bell, if somebody really rang it.
 func start(from: Node3D = null) -> void:
 	bell = from
+	arena.player.last.stops() # whoever was dragging you runs as well
 	arena.add_child(self)
 	arena.collapse = self
 	alone = arena.coop == null

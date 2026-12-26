@@ -110,7 +110,7 @@ func closest(all: Array, near: float, ahead: float) -> Node3D:
 	for n: Node3D in all:
 		var to: Vector3 = (n.global_position - me.global_position) * Vector3(1, 0, 1)
 		var far := to.length()
-		if far < near and to.dot(-me.basis.z) >= far * ahead:
+		if far < near and (to.dot(-me.basis.z) >= far * ahead or far < 0.7 and ahead <= 0): # right where you stand is neither before nor behind you
 			near = far
 			best = n
 	return best

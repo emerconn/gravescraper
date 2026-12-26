@@ -10,7 +10,7 @@ const ART := {
 	skull = [".###.", "#.#.#", "#####", ".###.", ".#.#."],
 	hands = ["#.#..", ".#.#.", "..#.#", ".#.#.", "#.#.."],
 	feet = [".##..", ".##..", ".##..", "#####", "#####"],
-	wind = [".#.#.", "#####", "#####", ".###.", "..#.."],
+	grip = [".###.", "#####", "####.", ".###.", ".###."],
 }
 const WIDE := 0.5 # of each window of the machine
 # Seconds: the tab is ripped off, it's at your mouth, each gulp, it's empty, you crush it, throw it, and have your gun back.

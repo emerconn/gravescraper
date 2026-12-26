@@ -444,6 +444,7 @@ func warm_up() -> void:
 	var sign := Label3D.new() # flat on a wall
 	sign.text = "."
 	all.add_child(sign)
+	all.add_child(Player.Last.Facade.number_sign("0123456789"))
 	for thing: Node3D in Carrier.samples():
 		all.add_child(thing)
 	for id: String in ["kin", "deep", "soda", "box"]:
@@ -1495,7 +1496,7 @@ func _physics_process(delta: float) -> void:
 		if chief_first: # and it gets the roof to itself for a moment
 			timer = 7.0
 		waking = maxi(waking - 1, 0)
-	elif alive == 0 and (not goal or goal.done) and not rest.unfinished():
+	elif alive == 0 and (not goal or goal.done) and not rest.unfinished() and player.last.how != "falls": # the last one may have gone over with you
 		if wave == 0:
 			start_wave() # only the first; the rest start when you reach their floor
 		elif not get_tree().get_node_count_in_group("bowing"): # a boss takes its time to die
@@ -1506,14 +1507,15 @@ func start_wave() -> void:
 	to_spawn = maxi(4 + wave * 3, 13 + wave) * (3 if twist() == "crowd" else 2) / 2 # fewer than that make no tides
 	if coop:
 		to_spawn = coop.more(to_spawn)
+	to_spawn = player.last.still_owed(to_spawn)
 	waking = 0
 	timer = 3.0 # a breath before it starts
-	boss_due = wave % BOSS_EVERY == 0
+	boss_due = player.last.boss_waits(wave % BOSS_EVERY == 0)
 	city.turn_to(Floors.weather(tower_seed, wave) if twist() != "blackout" else "mist")
 	carriers.begin()
 	rare.clear()
 	for kind: String in RARE:
-		for i in clampi((wave - RARE[kind].floor) / RARE[kind].every + 1, 0, RARE[kind].most) if wave >= RARE[kind].floor and not ((boss_due or shell) and kind in ["crow", "floater", "gargoyle"]) else 0:
+		for i in clampi((wave - RARE[kind].floor) / RARE[kind].every + 1, 0, RARE[kind].most) if to_spawn and wave >= RARE[kind].floor and not ((boss_due or shell) and kind in ["crow", "floater", "gargoyle"]) else 0:
 			rare.append(kind)
 	if twist() == "brutes":
 		rare.append_array(["brute", "brute"])
@@ -1524,6 +1526,7 @@ func start_wave() -> void:
 		coop.net.tell("wave", [wave, to_spawn])
 	if goal:
 		goal.begin()
+		player.last.goes_on()
 	if crane:
 		crane.begin()
 	Mast.looks_ahead(self)
@@ -1532,9 +1535,10 @@ func start_wave() -> void:
 	danger.knock = 0 if boss_due else 1.3
 	debt.begin()
 
-# Whether the fight is over. On the floor that hangs from a crane that's a while before there's another one over you.
+# Whether the fight is over. On the floor that hangs from a crane that's a while before there's another one over you, and on one you fell
+# to, the stairs may be there and they aren't done with you yet (last.gd).
 func is_cleared() -> bool:
-	return next != null or collapse != null or crane != null and crane.is_home()
+	return collapse != null or (next != null or crane != null and crane.is_home()) and (not is_dark() or alive == 0 and not (vigil and vigil.busy()))
 
 func floor_cleared() -> void:
 	if next or collapse:
@@ -1549,6 +1553,9 @@ func floor_cleared() -> void:
 		coop.net.tell("clear", [wave, called])
 	if player.down:
 		player.get_up(player.max_health / 2)
+	var before: bool = player.last.settled.has(wave) # and you fell from it afterwards
+	if wave % BOSS_EVERY == 0 and not before:
+		player.last.pays_off()
 	var machine := press_stand()
 	if machine:
 		machine.close_down()
@@ -1560,6 +1567,13 @@ func floor_cleared() -> void:
 		play("settling", player.position + Vector3.UP * FLOOR_H)
 		hud.announce("DEAD AGAIN\nGo back up")
 		return
+	if before:
+		danger.clear(self)
+		play("rumble")
+		hud.announce("FLOOR %d\nas you left it" % wave)
+		get_tree().create_timer(0.08, false).timeout.connect(open_market.bind(player.last.settled[wave]))
+		return
+	player.last.settled[wave] = 0
 	var bonus := 200 + wave * 50
 	earn(bonus)
 	for g in player.guns: # later floors may not sell this gun
@@ -1665,22 +1679,25 @@ func by_stairs(aside: float, out: float) -> Vector3:
 	return Vector3(middle + aside * signf(COLS * CELL / 2 - middle), 0, (s.cells.position.y if s.up > 0 else s.cells.end.y) * CELL - s.up * out)
 
 # The coffins stand in a row in front of the stairs, looking at them, and the stands along their side.
-func open_market() -> void:
-	picks = (2 if wave % BOSS_EVERY == 0 else 1) + int(twist() == "restless") + int(rush.won)
+# left: how many you hadn't taken yet when you fell from here.
+func open_market(left := -1) -> void:
+	picks = (2 if wave % BOSS_EVERY == 0 else 1) + int(twist() == "restless") + int(rush.won) if left < 0 else left
 	deals = 0
 	coffins.clear()
-	deal_coffins()
+	if picks:
+		deal_coffins()
 	market.clear()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%d/%d/market" % [tower_seed, wave])
 	var stands := ["gun", "ammo", "heal", "fit"]
-	if not Floors.one_way(wave + 1): # there's only one way to a boss
+	if not Floors.one_way(wave + 1) and not memory.note(wave + 1): # there's only one way to a boss, or back to a floor you've been on
 		mason.due = Mason.AHEAD
 		for i in 2: # on both sides of the first step, looking at you as you come
 			market.append(["way", ["", "other"][i], by_stairs(3.3 * (i * 2 - 1), 1.3), 0.0 if stairs_of(wave).up < 0 else PI, 0.7 + i * 0.2])
 	for i in stands.size():
 		market.append([stands[i], Guns.for_floor(wave + 1, rng) if stands[i] == "gun" else "", by_stairs(2.3, -1.5 - i * 2.2), PI / 2 * signf(by_stairs(1, 0).x - by_stairs(0, 0).x), 1.0 + i * 0.15])
-	market.append(["redeal", "", by_stairs(5.8, 4.9), PI if stairs_of(wave).up < 0 else 0.0, 1.2])
+	if picks:
+		market.append(["redeal", "", by_stairs(5.8, 4.9), PI if stairs_of(wave).up < 0 else 0.0, 1.2])
 	market.append(["kit", Player.Kit.for_floor(wave, rng), by_stairs(8.2, 4.9), PI if stairs_of(wave).up < 0 else 0.0, 1.35])
 	if wave in Player.Kit.UNLOCKS: # once the floor's own announcement has been read
 		get_tree().create_timer(3.4, false).timeout.connect(func() -> void:
@@ -1744,6 +1761,7 @@ func reached_next() -> bool:
 
 func enter_next() -> void:
 	memory.leave()
+	player.last.leaves_them()
 	var site := Mason.site_of(next)
 	if site:
 		if not site.solid: # you can't have climbed that fast, but with friends you go when they go
@@ -1855,6 +1873,9 @@ func sealed() -> void:
 func go_to_floor(floor_number: int, starts := true) -> void:
 	if coop and starts and not coop.leads():
 		return
+	player.last.stops()
+	player.last.settled.erase(floor_number) # it begins anew
+	player.last.owed.erase(floor_number)
 	memory.leave()
 	for e in get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("bodies"):
 		e.free()
@@ -1919,6 +1940,25 @@ func go_back(floor_number: int) -> void:
 		hud.announce("FLOOR %d\nAS YOU LEFT IT" % wave)
 		site.finish()
 		memory.stir(site, 4.0))
+
+# You join friends who have fallen to a floor they had been on. They remember it, and you're told how.
+func goes_dark(floor_number: int, note: PackedByteArray) -> void:
+	player.last.stops()
+	memory.notes[floor_number] = note
+	for e in get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("bodies"):
+		e.free()
+	alive = 0
+	var site := mason.ask(floor_number, {remembered = true, dark = true})
+	site.finish()
+	var up := next
+	var was := come_to(site)
+	next = null
+	for old in [was, up]:
+		mason.clear_away(old)
+	splat_count = 0
+	splats.multimesh.visible_instance_count = 0
+	player.position = by_stairs(0, 6.5) + Vector3.UP * (floor_y(wave) + 0.05)
+	player.velocity = Vector3.ZERO
 
 # For the console: everybody dies, however much health they have, and so does what gets out of them.
 func slay_all() -> void:
@@ -2005,6 +2045,8 @@ func spawn_enemy(kind := "") -> void:
 	var how: Variant = way.get("how") if way else shell.way_in(near_to) if shell and legs and wave > 0 and kind in ["walker", "runner", "spitter", "host"] else null # not by the grave
 	if not legs and not e.boss and kind not in RARE:
 		e.start_legless()
+	if e == boss:
+		player.last.hurts_him(e)
 	alive += 1
 	var out_there: bool = player.ledge.out_there() and prey == (coop.net.me if coop else 0)
 	var edge: Variant = way.get("edge") if way else way_over(near_to, player.ledge.where().out if out_there else Vector3.ZERO) if not shell and not crane and (not coop or prey == coop.net.me) and legs and (wave > 1 or out_there and wave) and kind in ["walker", "runner", "spitter", "host"] and randf() < (0.6 if out_there else 0.28) else null
@@ -2112,7 +2154,7 @@ func enemy_died(e: Enemy) -> void:
 	carriers.died(e)
 	if coop and not coop.leads():
 		return
-	if alive == 0 and still_to_come() == 0 and not over and (not goal or goal.done) and not get_tree().get_node_count_in_group("bowing") and not rest.unfinished() and not debt.comes(0):
+	if alive == 0 and still_to_come() == 0 and not over and player.last.how != "falls" and (not goal or goal.done) and not get_tree().get_node_count_in_group("bowing") and not rest.unfinished() and not debt.comes(0):
 		later.push_front([get_instance_id(), "floor_cleared", []]) # the last one dying was work enough for this frame
 
 # --- What they carry (carrier.gd) ---

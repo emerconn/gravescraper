@@ -602,6 +602,8 @@ func hang(delta: float) -> void:
 	if away():
 		sent_off()
 	tire(delta)
+	if me.last.in_the_cradle(delta):
+		return
 	eyes = hangs_at() + swing.at * arena.hud.movement.value + Vector3.UP * drop.at.y * lerpf(0.4, 1, arena.hud.movement.value)
 	eyes += off * 0.2 * smoothstep(0.4, 1.2, -me.camera.rotation.x) # you shove yourself off the wall to look down
 	var clear := (eyes - top(s)).dot(off)
@@ -783,6 +785,9 @@ func rise(delta: float) -> void:
 # You're on your feet, or somewhere else altogether.
 func ends() -> void:
 	how = ""
+	me.last.sunk = 0.0 # wherever you are now, that rope isn't there
+	me.last.sinks_at = 0.0
+	me.last.pullers.clear()
 	roll = 0.0
 	nod = 0.0
 	yaw_left = 0.0
@@ -792,9 +797,10 @@ func ends() -> void:
 	me.velocity = Vector3.ZERO
 	left_at = Vector3.ZERO
 	me.limbs.lets_go()
-	patch.hide()
-	skin.hide()
-	glow.hide()
+	if patch:
+		patch.hide()
+		skin.hide()
+		glow.hide()
 	me.holds.end("edge")
 	me.head.position = Vector3.UP * me.EYES
 	me.in_air = 0.0
@@ -827,6 +833,9 @@ func let_go() -> void:
 # Your hand comes off the stone. This is where the long fall belongs (last.gd, once it's there): until then it's short, dark, and
 # you come to by the stairs, badly hurt.
 func lets_go() -> void:
+	if me.last.catches_rope(self):
+		return
+	var last: bool = me.last.falls_from(self)
 	leave_them()
 	how = "falls"
 	t = 0.0
@@ -838,6 +847,8 @@ func lets_go() -> void:
 	arena.play("slips", null, 1.5, -3)
 	arena.play_for_all("pain", eyes, 1.25, 4)
 	arena.play("plunge")
+	if last:
+		return
 	if not friends() and me.health <= FELL and not me.god and not arena.collapse: # what becomes of you there is up to the tower (collapse.gd)
 		me.health = 0
 		me.done_for(inside(s)) # and you fall on, all the way (grave.gd)
@@ -846,6 +857,9 @@ func friends() -> bool:
 	return arena.coop != null and not arena.coop.net.others().is_empty()
 
 func fall(delta: float) -> void:
+	if me.last.how == "falls":
+		me.last.fall(delta)
+		return
 	me.safe = maxf(me.safe, 0.5)
 	var gone := smoothstep(0, 1.4, t)
 	eyes = from + off * (0.9 * gone + 1.1 * t) + Vector3.DOWN * minf(8.5 * t * t, 29)
@@ -862,9 +876,9 @@ func fall(delta: float) -> void:
 	ends()
 	me.position = arena.by_stairs(0, 1.5) + Vector3.UP * (arena.level.position.y + 0.05)
 	me.fall.comes_to()
-	if left <= 0:
+	if left <= 0 or me.last.spent:
 		me.health = 0
-		me.done_for(me.position + me.basis.z)
+		me.last.lies_there()
 	else:
 		me.health = left
 		arena.play("collapse")
@@ -983,6 +997,8 @@ func show_wrist(sleeve: MeshInstance3D, wrist: Vector3) -> void:
 	sleeve.global_position -= way * by
 
 func reach_for(delta: float) -> Transform3D:
+	if me.last.sunk > 0:
+		return me.last.on_the_rope()
 	var on := on_stone(s)
 	match how:
 		"over": # it gropes about in front of you, and then it comes down on the stone
@@ -993,6 +1009,8 @@ func reach_for(delta: float) -> Transform3D:
 			there.origin += Vector3.UP * 0.12 * sin(u * PI)
 			return there
 		"falls": # it reaches for you
+			if me.last.how == "falls":
+				return me.last.palm()
 			return me.camera.global_transform * Transform3D(Basis.from_euler(Vector3(0.9, 0.1, 0.1 + sin(t * 9) * 0.1)), Vector3(-0.14, 0.06 + sin(t * 7) * 0.02, -0.5))
 	me.limbs.grips = by >= 0 or taken != null and taken.t > 0.06 and taken.t < Tread.PULL.sits # a fist round whatever that is
 	if taken:
@@ -1078,6 +1096,8 @@ func way_up() -> Array:
 # Whom F would bring down: whoever is on one leg or off his balance, nearest your hand, or else whoever hangs over the stone.
 # sure: false for those who stand too firmly for that.
 func in_reach(sure := true) -> Tread:
+	if me.last.sunk > 0:
+		return null
 	var best: Tread
 	var least := INF
 	for w: Tread in above:
@@ -1109,6 +1129,9 @@ func use() -> void:
 
 # V: your boot, into whoever hangs on your leg, or your gun, against the shins of whoever stands over you.
 func hit() -> bool:
+	if me.last.how == "falls":
+		me.last.kicks()
+		return true
 	if not hangs() or kicked < 0.45 or me.leech:
 		return true
 	if below:
@@ -1148,6 +1171,8 @@ func eyes_along() -> float:
 func takes(damage: int, at: Vector3) -> int:
 	if how in ["over", "falls"]:
 		return damage if how == "over" and t < 0.03 else 0 # what threw you over hurts as well
+	if me.last.sunk > 0:
+		return 0
 	if own:
 		return damage
 	var by_whom: Array = arena.near(at, 0.6)
@@ -1196,12 +1221,16 @@ func tears_off(leech: Node3D) -> void:
 
 # Only until you've done it a few times: down there you need to see. And never what you can't do right now.
 func says() -> String:
+	if me.last.how == "falls":
+		return me.last.says()
 	if not hangs() or me.leech or taken or looks > 0 and not looked:
 		return ""
 	if by >= 0:
 		return arena.coop.name_of(by) + " has you"
 	if arena.collapse and arena.wave > 1:
 		return "[C] Let go: there's a floor under you"
+	if me.last.sunk > 0:
+		return "Hold on. Somebody has to haul you up"
 	if below:
 		return "[V] Kick him off" if untold("kick") else ""
 	var w := in_reach()
@@ -1229,7 +1258,7 @@ func clasp() -> Transform3D:
 
 # Where it is, for whoever has you by it.
 func wrist_for(m: Node3D) -> Variant:
-	if by < 0 or not arena.coop or arena.coop.mates.get(by) != m or by_for < 0.12:
+	if me.last.sunk > 0 or by < 0 or not arena.coop or arena.coop.mates.get(by) != m or by_for < 0.12:
 		return null
 	return me.limbs.arms[1][1].global_transform.orthonormalized() * Vector3(0, 0, me.limbs.FORE * 0.3)
 

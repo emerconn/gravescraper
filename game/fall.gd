@@ -108,7 +108,7 @@ func spared() -> bool:
 
 # You roll over them and get up, so they aren't before your eyes. And lying there you have a gun to look at.
 func legs_away() -> bool:
-	return me.down or how == "down" and t > SINKS + 0.15 and t < KNEE + 0.25 or how == "knocked" and t > 1.15 and t < 2.0
+	return me.down and not me.last.lies() or not me.last.lies() and how == "down" and t > SINKS + 0.15 and t < KNEE + 0.25 or how == "knocked" and t > 1.15 and t < 2.0
 
 func armed() -> bool:
 	return how == "" or t >= TIMES[how].armed
@@ -160,6 +160,14 @@ func comes_to() -> void:
 	t = 2.35
 	pace = QUICKER.hurt
 	lids = 0.0
+
+# Through a window, boots first and over and over, and you end up on your back in the dark (last.gd).
+func crashes_in(way: Vector3) -> void:
+	arena = me.arena
+	hit("down", way)
+	far = room(3.4)
+	pace = QUICKER.hurt
+	me.shake = 2.0
 
 # A friend pulls you up, or it's over.
 func helped_up() -> void:

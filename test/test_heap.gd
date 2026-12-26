@@ -923,6 +923,8 @@ func hunt(a, p) -> void:
 			var before: int = p.health
 			for i in 60 * 30:
 				await physics_frame
+				if p.edge.how: # it threw you off, and that's another story (last.gd)
+					p.edge.ends()
 				if is_instance_valid(e):
 					last = "%s at %.0v, %d health" % [e.act, e.position, e.health]
 				if p.health < before or not is_instance_valid(e):

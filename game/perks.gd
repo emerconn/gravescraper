@@ -6,7 +6,7 @@ const ALL := {
 	skull = {name = "THICK SKULL", what = "75 more health", build = "", color = "ff5a4a", price = 2500},
 	hands = {name = "QUICK HANDS", what = "reload twice as fast", build = "", color = "ffc83a", price = 2000},
 	feet = {name = "FAST FEET", what = "20% faster, and longer sprints", build = "", color = "5dff8f", price = 1500},
-	wind = {name = "SECOND WIND", what = "get back up once, without your sodas", build = "", color = "6ab8ff", price = 3000},
+	grip = {name = "DEAD MAN'S GRIP", what = "dying: hold on longer, wake up stronger", build = "", color = "6ab8ff", price = 3000},
 	deep = {name = "DEEP POCKETS", what = "50% bigger magazines", build = "", color = "e8e0c8"},
 	goods = {name = "GRAVE GOODS", what = "50% more money", build = "", color = "e8e0c8"},
 	rob = {name = "GRAVE ROBBER", what = "1 in 5 kills puts rounds in your gun", build = "", color = "e8e0c8"},

@@ -249,6 +249,8 @@ func hangs_there(p) -> void:
 
 func until_down(p) -> void:
 	for k in 300:
+		if p.last.how == "falls": # a story of its own (test_last.gd)
+			p.last.stops()
 		if p.edge.how != "falls" and p.edge.how != "over":
 			break
 		await physics_frame

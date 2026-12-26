@@ -349,8 +349,12 @@ func in_the_middle() -> void:
 	p.god = false
 	p.safe = 0
 	p.hurt(100000, p.position + Vector3.RIGHT)
-	await frames(60 * 3)
-	check(a.over, "you can die in the middle of it")
+	await frames(60)
+	check(p.last.how != "", "they can get you in the middle of it (%s)" % p.last.how)
+	p.last.stops()
+	p.health = 0
+	a.game_over()
+	await frames(60 * 2)
 	await frames(60 * 2)
 	check(R.dusk < 0.05 and not R.dark, "and there's a moon over your grave (%.2f)" % R.dusk)
 	R.dusk = 1.0 # as it was when it could be left like that

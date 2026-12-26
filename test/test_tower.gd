@@ -828,6 +828,8 @@ func in_the_middle() -> void:
 				p.health = 1
 				p.safe = -1
 				p.hurt(50, p.position + Vector3.LEFT)
+				p.last.stops()
+				a.game_over()
 			"kaboom":
 				a.kaboom()
 			"cleared":

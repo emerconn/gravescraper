@@ -26,13 +26,23 @@ func on_floor(a, n: int) -> Vector3:
 	return a.cell_center(a.area.get_center().x, a.area.get_center().y) + Vector3.UP * a.floor_y(n)
 
 func you(a, p, at: Vector3, health := 1000) -> void:
+	p.last.stops()
+	if p.edge.how:
+		p.edge.ends()
 	stand_at(a, p, at)
+	p.down = false
 	p.max_health = health
 	p.health = health
 	p.safe = -1.0
 	p.shake = 0.0
 	p.fall.how = ""
 	p.fall.steady = 0.0
+
+# These want to know what a boss does up here, not what happens when it throws you off (last.gd).
+func stays_up(p) -> void:
+	if p.edge.how == "hangs" or p.last.how:
+		p.last.stops()
+		p.edge.ends()
 
 # One that does nothing by itself.
 func chief(a, at: Vector3, kind: String):
@@ -254,6 +264,7 @@ func ram(a, p) -> void:
 			for i in 60 * 6:
 				var before: int = p.health
 				await physics_frame
+				stays_up(p)
 				since = 0.0 if p.health < before else since + 1 / 60.0
 				longest = maxf(longest, since)
 				if a.map.get(a.cell_of(b.position), " ") in "# " and i % 20 == 0 or b.position.y < b.ground - 0.5:
@@ -456,6 +467,7 @@ func hooked(a, p) -> void:
 		for i in 60 * 6:
 			var before: int = p.health
 			await physics_frame
+			stays_up(p)
 			since = 0.0 if p.health < before else since + 1 / 60.0
 			longest = maxf(longest, since)
 			if a.map.get(a.cell_of(b.position), " ") in "# " and i % 20 == 0 or b.position.y < b.ground - 0.5:
@@ -672,6 +684,7 @@ func climber(a, p) -> void:
 			for i in 60 * 6:
 				var before: int = p.health
 				await physics_frame
+				stays_up(p)
 				acts[b.act] = true
 				since = 0.0 if p.health < before else since + 1 / 60.0
 				longest = maxf(longest, since)
@@ -928,6 +941,7 @@ func wheel(a, p) -> void:
 			for i in 60 * 6:
 				var before: int = p.health
 				await physics_frame
+				stays_up(p)
 				acts[b.act] = true
 				since = 0.0 if p.health < before else since + 1 / 60.0
 				longest = maxf(longest, since)

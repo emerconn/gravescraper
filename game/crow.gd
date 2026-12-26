@@ -193,7 +193,7 @@ func hover(delta: float) -> void:
 			arena.play("crow_warn", position + Vector3.UP * MID)
 		hang += delta
 	if hang > TELL.hang:
-		if arena.over or arena.player.leech or not clear(position): # your face is taken
+		if arena.over or arena.player.down or arena.player.leech or not clear(position): # your face is taken
 			leave()
 			return
 		way = (arena.player.camera.global_position - position - Vector3.UP * MID).normalized()
@@ -223,7 +223,7 @@ func claw(_delta: float) -> void:
 	if wall: # your nose is against it
 		to = eye.origin.lerp(wall.position, 0.5)
 	position = position.lerp(to + Vector3.DOWN * MID, 0.45)
-	if since > CLAW or arena.over:
+	if since > CLAW or arena.over or arena.player.down:
 		velocity = -eye.basis.z * 3 + Vector3.UP * 4
 		leave()
 

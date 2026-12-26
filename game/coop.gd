@@ -104,7 +104,7 @@ func mine(e: Enemy) -> bool:
 # Everybody who can fight, you too: number and place.
 func standing() -> Dictionary:
 	var all := {}
-	if not arena.player.down and not busy:
+	if (not arena.player.down or arena.player.last.lies()) and not busy: # or whoever is dragging you away would go for somebody else
 		all[net.me] = arena.player.position
 	for id: int in mates:
 		if mates[id].stands() and mates[id].visible and not net.silent(id):
@@ -119,7 +119,7 @@ func elbow(speed: Vector3) -> Vector3:
 		return speed
 	for id: int in mates:
 		var m: Mate = mates[id]
-		if not m.visible or not m.stands() or net.silent(id) or absf(m.global_position.y - p.position.y) > 1.4 or m.parts[-1].global_position.y - m.global_position.y < 0.95: # or lies on the floor
+		if not m.visible or not m.stands() or m.hanging or net.silent(id) or absf(m.global_position.y - p.position.y) > 1.4 or m.parts[-1].global_position.y - m.global_position.y < 0.95: # or lies on the floor
 			continue
 		var off: Vector3 = (p.position - m.global_position) * Vector3(1, 0, 1)
 		var far := off.length()
@@ -392,8 +392,10 @@ func help(delta: float) -> void:
 		if net.silent(id) or m.away or m.global_position.distance_to(arena.player.position) > BY:
 			continue
 		by = by or not m.down
-		other = other or m.down
+		other = other or m.down and not m.hauled # he has to let go of them first
 	var before := maxf(helped, helping)
+	if by and arena.player.last.lead(): # first they have to get him off you
+		by = false
 	helped = move_toward(helped, 1.0 if by else 0.0, delta / HELP) if arena.player.down else 0.0
 	helping = move_toward(helping, 1.0, delta / HELP) if other and not arena.player.down else 0.0
 	var now := maxf(helped, helping)
@@ -426,7 +428,12 @@ func watch_over(delta: float) -> void:
 		shopping = shopping or not is_up and not is_away
 	all_down = all_down + delta if anyone and not fighting else 0.0
 	time_left = (COME_BACK if in_menu else 1.0) - all_down
-	if time_left <= 0 and not arena.over and leads():
+	if arena.player.last.together: # you're all on your way down, and one window is enough for everybody
+		all_down = 0.0
+		if leads() and not arena.over and arena.player.last.all_missed():
+			net.tell("over", [arena.wave])
+			arena.game_over()
+	elif time_left <= 0 and not arena.over and leads() and not arena.player.last.takes_all():
 		net.tell("over", [arena.wave])
 		arena.game_over()
 	all_up = all_up + delta if first and arena.next else 0.0
@@ -441,10 +448,15 @@ func words() -> Array:
 		return ["THE LINE BROKE", "trying again", net.lost / Net.PATIENCE]
 	if waiting and net.others():
 		return ["JOINING", "waiting for the others to tell you what's going on", -1]
+	if arena.player.down and arena.player.last.lead():
+		return ["THEY'VE GOT YOU", "shoot him off your leg, kick him (V), hold on to something (F)", -1]
 	if arena.player.down:
 		return ["YOU'RE DOWN", "a friend next to you gets you up, and so does clearing the floor" if all_down <= 0 else "your friend is in the menu, and has %d seconds" % ceili(maxf(time_left, 0)), helped]
 	if helping > 0:
 		return ["HELPING", "stay close", helping]
+	for id: int in mates:
+		if mates[id].hauled and mates[id].visible and mates[id].global_position.distance_to(arena.player.position) < 9:
+			return ["%s IS BEING DRAGGED AWAY" % name_of(id), "shoot him off their leg", -1]
 	if arena.next and up:
 		var late := net.others().filter(func(id: int) -> bool: return mates.has(id) and not mates[id].up and not net.silent(id)).map(name_of)
 		if late:
@@ -746,7 +758,7 @@ func hear(from: int, what: String, v: Array) -> void:
 				if not asking.has(from):
 					arena.hud.announce("%s IS HERE" % name_of(from))
 				asking[from] = true
-				if leads():
+				if leads() and not arena.player.last.together: # nobody can join in the middle of a fall. They ask again
 					net.tell("state", [state(), false])
 		"state":
 			if v.size() == 2 and v[0] is Dictionary and v[1] is bool and is_state(v[0]):
@@ -919,7 +931,22 @@ func hear(from: int, what: String, v: Array) -> void:
 					if arena.player.edge.helping and arena.player.edge.helping.id == from:
 						arena.player.edge.helping.hears(v[1])
 				else:
-					arena.player.edge.wrist(from, v[1])
+					arena.player.last.wrist(from, v[1])
+		"all_fall": # nobody was left standing
+			if fits(v, [TYPE_INT, TYPE_INT, TYPE_PACKED_BYTE_ARRAY, TYPE_ARRAY]) and v[0] == arena.wave and v[0] > 1 and v[2].size() < 30000 and net.me in v[3]:
+				arena.player.last.plunge(v[2], clampi(v[1], 0, 1), v[3])
+		"stairs": # out of the dark, after a fall
+			if fits(v, [TYPE_INT]) and v[0] == arena.wave and arena.is_dark():
+				arena.player.last.opens_up()
+		"missed":
+			arena.player.last.missed[from] = true
+		"window": # somebody got in, and you with them
+			if fits(v, [TYPE_INT]) and v[0] == arena.wave and arena.player.last.together:
+				arena.player.last.pulled_in()
+		"cradle": # they've fallen, and hang under the edge there
+			if fits(v, [TYPE_VECTOR3, TYPE_VECTOR3]):
+				arena.player.last.hang_cradle(v[0], v[1], from)
+				arena.hud.announce("%s FELL\nHaul them up at the edge" % name_of(from))
 		"lift": # somebody's gravity gun has a friend, or lets go of them (flight.gd)
 			if fits(v, [TYPE_INT]) and mates.has(from) and (v[0] < 0 or v[0] == net.me or mates.has(v[0])):
 				arena.player.flight.hear(from, what, v)
@@ -1548,7 +1575,7 @@ func state() -> Dictionary:
 	var drops: Array = arena.carriers.list()
 	var machine = arena.press_stand()
 	return {press = [machine.press.whose if machine.press.whose >= 0 else net.me, machine.press.id, machine.press.level, machine.press.at] if machine and machine.press.at >= 0 else [],
-		again = net.again, tower = arena.tower_seed, wave = arena.wave, picked = Floors.picked.duplicate(true), to_spawn = arena.to_spawn, cleared = arena.next != null, over = arena.over or arena.collapse != null, # whoever comes while the tower comes down waits for the next one
+		note = arena.memory.notes.get(arena.wave, PackedByteArray()) if arena.is_dark() else PackedByteArray(), settled = arena.player.last.settled.keys(), again = net.again, tower = arena.tower_seed, wave = arena.wave, picked = Floors.picked.duplicate(true), to_spawn = arena.to_spawn, cleared = arena.next != null, over = arena.over or arena.collapse != null, # whoever comes while the tower comes down waits for the next one
 		rush = arena.rush.state(), above = arena.rush.above.there.filter(arena.rush.above.waits).map(func(w: Dictionary) -> int: return w.it.tag),
 		broken = broken, wrecks = Wreck.list(arena).slice(0, 60), shell = arena.shell.broken() if arena.shell else [], marks = arena.goal.marks.keys() if arena.goal else [], street = arena.city.street.broken(), crane = arena.crane.about() if arena.crane else [], drops = drops, owed = arena.debt.state(), rest = arena.rest.state(), them = roll.values().map(about), dead = dead.keys(), fates = arena.collapse.all_fates() if arena.collapse else {}, score = arena.score}
 
@@ -1589,7 +1616,14 @@ func hear_state(from: int, s: Dictionary, forced: bool) -> void:
 	if s.tower != arena.tower_seed or maxi(s.wave, 1) != maxi(arena.wave, 1) or (arena.next != null) != s.cleared or Floors.picked != s.picked:
 		arena.tower_seed = s.tower
 		Floors.picked = s.picked
-		arena.go_to_floor(maxi(s.wave, 1), false)
+		if s.get("note") is PackedByteArray and s.note.size() in range(1, 30000): # they fell to one they had been on
+			arena.goes_dark(s.wave, s.note)
+		else:
+			arena.go_to_floor(maxi(s.wave, 1), false)
+	if s.get("settled") is Array:
+		for n: Variant in s.settled.slice(0, 200):
+			if n is int:
+				arena.player.last.settled[n] = 0
 	arena.city.move_to_theirs()
 	arena.wave = s.wave
 	arena.to_spawn = clampi(s.to_spawn, 0, MOST)

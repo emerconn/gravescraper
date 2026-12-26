@@ -51,6 +51,7 @@ var loose := {} # hands that aren't on a gun, and what's in them: which one of L
 var flare := OmniLight3D.new() # of a shot
 var health := 1.0
 var down := false # waiting for someone to help them up
+var hauled := false # one of them has them by the leg (last.gd)
 var away := false # in the menu
 var up := false # at the top of the stairs
 var reaches := false # with an arm in the mystery box
@@ -128,7 +129,7 @@ static func snap(p: CharacterBody3D, floor_now: int, is_away: bool, is_up: bool)
 	out[2] = clampi(roundi(255.0 * p.health / p.max_health), 0, 255)
 	out[3] = int(p.gun.visible and p.stowed < 0.5) | int(p.limbs.arms[0][0].visible) << 1 | int(p.limbs.arms[1][0].visible) << 2 | int(p.down) << 3 | int(is_away) << 4 | int(is_up) << 5 | int(p.suit != null and not p.limbs.hips.visible) << 6 | int(p.reach.in_there()) << 7
 	out[4] = floor_now & 255
-	out[5] = int(p.edge.how in ["over", "hangs", "up"]) | (1 if p.flight.how == "lifted" else 2 if p.flight.how or p.edge.how == "falls" else 0) << 1
+	out[5] = int(p.edge.how in ["over", "hangs", "up"]) | (1 if p.flight.how == "lifted" else 2 if p.flight.how or p.edge.how == "falls" or p.last.sinks_at > 0 else 0) << 1 | int(p.last.lead() != null) << 3
 	var feet: Vector3 = p.global_position
 	put_place(out, 6, feet - Vector3.UP * Arena.floor_y(floor_now))
 	var i := START
@@ -281,6 +282,7 @@ func take(b: PackedByteArray, at: float, floor_here: int, hands := PackedByteArr
 	reaches = b[3] & 128
 	hanging = b[5] & 1
 	aloft = b[5] >> 1 & 3
+	hauled = b[5] & 8
 	var where: Array[Transform3D] = []
 	for i in PARTS + 2:
 		where.append(Transform3D(Basis(turn_of(b, START + i * 12 + 6)), small(b, START + i * 12)))

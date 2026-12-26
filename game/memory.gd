@@ -356,8 +356,8 @@ func box_up(site: Node) -> void:
 
 # They hear you. From now on this floor is over when all of them are down again, and not before (vigil.gd). after: seconds of nothing
 # before the first pair of eyes. Call it as soon as you like after arena.come_to(site). With friends only whoever leads should.
-func stir(site: Node, after := 2.5) -> void:
-	var fight := Vigil.new(arena, site, after)
+func stir(site: Node, after := 2.5, fell := false) -> void:
+	var fight := Vigil.new(arena, site, after, fell)
 	fight.boxed = site.boxed
 	fight.coffin = site.box
 	arena.to_spawn = 0 # whoever was still to come on the floor you fell from

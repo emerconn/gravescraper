@@ -671,6 +671,7 @@ func in_the_middle(a, p) -> void:
 	p.safe = 0
 	p.hurt(50, p.position + p.basis.z * 2)
 	await frames(30)
-	check(a.over and p.graft.how == "on", "you die with it on")
-	a.over = false
+	check(p.last.how != "" and p.graft.how == "on", "they get you with it on (%s, %s)" % [p.last.how, p.graft.how])
+	p.last.stops()
+	p.fall.how = ""
 	p.graft.gone()

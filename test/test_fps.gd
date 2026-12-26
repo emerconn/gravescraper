@@ -340,7 +340,7 @@ func grave() -> void:
 	a.playing = true
 	await frames(3)
 	check(p.camera.current and not g.visible, "and you're out again at once")
-	p.hurt(100000, p.position + Vector3.RIGHT)
+	a.game_over()
 	await frames(int(g.FALLS[1] * 60) + 130)
 	check(g.how == "death" and g.landed and g.engraved.all(func(l) -> bool: return l.visible), "dead, you fall all the way down, and your headstone comes after you")
 	a.free()
@@ -2925,9 +2925,9 @@ func crows() -> void:
 	c.warn()
 	for i in 200:
 		await physics_frame
-		if a.over:
+		if p.down:
 			break
-	check(a.over and c.mood == "claw", "a crow can be the end of you")
+	check(p.last.how != "" and p.down and c.mood == "claw", "a crow can be the end of you")
 	await frames(20)
 	check(c.mood == "climb", "it lets go at once")
 	await frames(240)
@@ -3655,7 +3655,7 @@ func floaters() -> void:
 	e.position = p.position + Vector3.UP * 2
 	for i in 60 * 5:
 		await physics_frame
-	check(a.over and not is_instance_valid(e), "it can kill you")
+	check((a.over or p.last.how != "" or p.edge.how) and not is_instance_valid(e), "it can kill you (%s, %s, %d health, alive %d, gone %s)" % [p.last.how, p.edge.how, p.health, a.alive, not is_instance_valid(e)])
 	a.free()
 
 func dummy(a, at: Vector3, kind := "walker"):
@@ -3671,6 +3671,7 @@ func dummy(a, at: Vector3, kind := "walker"):
 	return e
 
 func clear(a) -> void:
+	a.player.last.stops()
 	for e in get_nodes_in_group("enemies"):
 		e.remove_from_group("enemies")
 		e.free()
@@ -4436,7 +4437,7 @@ func guns() -> void:
 				p.rotation.y = sodas.global_rotation.y + turn
 				await frames(2)
 				seen.append(sodas.item)
-			check(seen == ["skull", "hands", "feet", "wind"] and a.shop == sodas, "the machine has four sodas, and you look at one to choose it %s" % [seen])
+			check(seen == ["skull", "hands", "feet", "grip"] and a.shop == sodas, "the machine has four sodas, and you look at one to choose it %s" % [seen])
 			p.rotation.y = sodas.global_rotation.y + 0.4
 			await frames(2)
 			a.cash = 2499
@@ -4454,7 +4455,7 @@ func guns() -> void:
 			sodas.use()
 			await frames(20)
 			p.kit.cancel()
-			check(p.perks == ["skull", "wind"] and a.cash == 500, "whatever stops you, you get what you paid for")
+			check(p.perks == ["skull", "grip"] and a.cash == 500, "whatever stops you, you get what you paid for")
 			p.perks.clear()
 			p.max_health = 100
 			p.health = 100
@@ -4971,18 +4972,14 @@ func guns() -> void:
 	clear(a)
 
 	# Perks
-	p.perks.assign(["wind"])
-	p.safe = 0
-	p.hurt(1000, p.position)
-	check(not a.over and p.health > 0 and p.perks.is_empty(), "Second Wind saves you once")
-	# It takes the other sodas with it, but not what's from a coffin.
+	# Sodas are gone when you die, but not what's from a coffin.
 	p.perks.clear()
-	for id: String in ["skull", "hands", "feet", "wind", "deep"]:
+	for id: String in ["skull", "hands", "feet", "grip", "deep"]:
 		p.add_perk(id)
 	var strong: int = p.max_health
-	p.safe = 0
-	p.hurt(1000, p.position)
-	check(strong == 175 and p.max_health == 100 and p.health == 50 and p.perks == ["deep"], "and takes every soda you had with it, but nothing from the coffins (%s, %d health)" % [p.perks, p.health])
+	p.lose_sodas()
+	check(strong == 175 and p.max_health == 100 and p.perks == ["deep"], "you lose every soda you had, but nothing from the coffins (%s)" % [p.perks])
+	p.health = 50
 
 	# Console
 	var con = a.hud.console
@@ -7096,6 +7093,8 @@ func wrong_side() -> void:
 		c.falling = {}
 		c.crooked = Vector3.ZERO
 		a.lean.reset()
+		if p.edge.how:
+			p.edge.ends()
 		clear(a)
 		p.health = 100
 		p.safe = 0
@@ -7109,6 +7108,8 @@ func wrong_side() -> void:
 			await physics_frame
 			fastest = maxf(fastest, p.velocity.length())
 			sat = maxi(sat, int(a.lean.grip != null and a.lean.hung > 0.9))
+			if p.edge.how: # with nothing to hold on to you go over it, and hang there (edge.gd)
+				break
 		worst = mini(worst, p.health)
 		if p.position.y < a.level.position.y - 1 or not a.is_roof(p.position):
 			worst = -1
@@ -7366,7 +7367,10 @@ func in_the_middle_of_it() -> void:
 	p.safe = 0
 	p.hurt(50, p.position + Vector3.RIGHT)
 	await frames(5)
-	check(a.over, "you can die on it")
+	check(p.last.how == "drags" and p.last.goal.what == "edge", "they get you on it as well, and take you to its edge")
+	p.last.stops()
+	p.health = 0
+	a.game_over()
 	await frames(60 * 4)
 	check(a.lean.shows == 0 and a.city.outside.is_equal_approx(Transform3D.IDENTITY), "and from your grave the city stands straight")
 	a.free()
@@ -8263,7 +8267,7 @@ func over_the_edge() -> void:
 	p.fall.how = "" # you may still lie there after the KABOOM, where nothing hurts you
 	p.safe = 0
 	p.hurt(1000, p.position + Vector3.BACK)
-	check(a.over, "and when you die (%d health, %s)" % [p.health, p.holds.now()])
+	check(p.last.how == "drags", "and when they get you (%d health, %s)" % [p.health, p.holds.now()])
 	await frames(240)
 	check(not is_instance_valid(hangs) or hangs.position.y < -1, "he still falls")
 	a.free()

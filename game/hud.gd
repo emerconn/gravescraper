@@ -310,7 +310,7 @@ func refresh(from: Node3D, is_paused: bool) -> void:
 		hurt_for = 0
 		health_was = p.health
 	var share := clampf(float(p.health) / p.max_health, 0, 1)
-	var bad := 1.0 if arena.over else 0.42 if p.down else damage() # down, you still want to see what you shoot at
+	var bad := 1.0 if arena.over else 0.42 if p.down or p.last.how in ["falls", "hangs"] else damage() # down, you still want to see what you shoot at
 	var delta := get_process_delta_time()
 	# What your heart does when you can't hear it, because nothing has happened to you yet.
 	dread = move_toward(dread, maxf(bad, arena.danger.level * 0.55) if not arena.over else 1.0, delta * 0.6)
@@ -326,7 +326,7 @@ func refresh(from: Node3D, is_paused: bool) -> void:
 	if arena.over and away: # down there you have to read your own headstone
 		bad = 0.0
 		dread = minf(dread, 0.15)
-	eyes.rinse = arena.over and away
+	eyes.rinse = arena.over and away or p.last.how != "" and p.last.t > 1.0 # and while they drag you, you have to see it
 	eyes.show_state(bad if not bare and not paused else 0.0, clampf(dread * 0.6 - 0.12, 0, 0.45) if not bare and not paused else 0.0)
 	eyes.visible = eyes.visible and (not away or arena.over)
 	if not arena.loaded: # drawn once before anyone looks, or the first blood and the first heartbeat take a whole frame
@@ -471,7 +471,8 @@ func paint_glass() -> void:
 	if not arena or arena.over or paused or grave and grave.eye.current:
 		return
 	ink = glass
-	paint_way()
+	if not arena.player.last.how:
+		paint_way()
 	if arena.coop:
 		for id: int in arena.coop.mates:
 			var m: Node3D = arena.coop.mates[id]
@@ -500,7 +501,8 @@ func paint() -> void:
 		paint_floor()
 		paint_money()
 		paint_boss()
-		paint_goal()
+		if not arena.player.last.how:
+			paint_goal()
 		if arena.coop and arena.coop.words():
 			paint_friends()
 		else:
@@ -1016,7 +1018,7 @@ func paint_prompt() -> void:
 	var poor: bool = usable and not stands and arena.cash < arena.shop.price()
 	var swings := exp(-asked_for * 7) * cos(asked_for * 19) # it's held up to you
 	var at := Vector2(ink.size.x / 2, ink.size.y * 0.72)
-	if arena.player.edge.how or arena.player.edge.helping: # out of the way of your hand, and of a friend's face
+	if arena.player.edge.how or arena.player.edge.helping or arena.player.last.lies(): # out of the way of your hand, a friend's face, and whoever has your boot
 		at = Vector2(ink.size.x - wide / 2 - 40, ink.size.y * 0.46)
 	ink.draw_set_transform(at + Vector2(0, swings * 50), -0.018 + swings * 0.12)
 	paper(Rect2(-wide / 2, -36, wide, high), PAPER if usable else PAPER.darkened(0.22), 3)

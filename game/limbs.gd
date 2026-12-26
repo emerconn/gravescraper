@@ -41,6 +41,7 @@ var facing := 0.0 # your hips, which turn after your eyes
 var facing_was := 0.0
 var bob_was := 0.0
 var hips: MeshInstance3D
+var bare := [false, false] # which of your boots one of them has (last.gd)
 var legs: Array[Array] = [[], []] # thigh, shin and boot of each
 const SHADE := {chest = Vector3(0.36, 0.5, 0.24), shoulders = Vector3(0.48, 0.2, 0.26), head = Vector3(0.21, 0.27, 0.25)}
 var shade := {} # what throws the rest of your shadow, never seen itself: your chest, neck and head
@@ -110,6 +111,18 @@ func part(name: String, side: int) -> MeshInstance3D:
 	add_child(m)
 	return m
 
+# One of them has your boot, or you've found another pair.
+func bares(i: int, on := true) -> void:
+	if bare[i] == on:
+		return
+	bare[i] = on
+	for k: int in [1, 2]:
+		var was: MeshInstance3D = legs[i][k]
+		legs[i][k] = part(["thigh", "shin", "boot"][k], i)
+		legs[i][k].transform = was.transform
+		legs[i][k].visible = was.visible
+		was.queue_free()
+
 # Each of these gives the colour of a block, or null for none. The front is z 0.
 
 # Your left shoulder, from your collar to where the arm begins. You only see it when it's in front of you (reach.gd).
@@ -151,13 +164,19 @@ func paint_shin(c: Vector3i, d: Vector3i, out: int, side: int) -> Variant:
 		return null
 	if c.y > 8 and c.z == 0:
 		return LEATHER
+	if bare[side] and c.y < 6: # no boot any more: what's left of a sock, and skin
+		return Color("6e1512") if (c.x * 5 + c.y * 3 + c.z) % 7 == 0 else Color("b98a6c") if c.y < 4 else Color("77716a") * (0.7 if c.x % 2 else 1.0)
 	if c.y < 5: # boots, laced
 		return Color("b8a076") if c.z == 0 and c.y % 2 else LEATHER * (0.6 if c.y == 4 else 0.85)
 	if c.y < 7 and (c.x + c.z * 3 + side) % 4 == 0:
 		return Color("2e2418") # mud
 	return CLOTH * (0.85 if out == 0 else 1.0)
 
-func paint_boot(c: Vector3i, d: Vector3i, _out: int, _side: int) -> Variant:
+func paint_boot(c: Vector3i, d: Vector3i, _out: int, side: int) -> Variant:
+	if bare[side]:
+		if (c.x == 0 or c.x == d.x - 1) and (c.z == 0 or c.z == d.z - 1) or c.y == 3 or c.y == 2 and c.z < 3:
+			return null
+		return Color("6e1512") if c.y == 0 or (c.x + c.z * 3) % 5 == 0 else Color("b98a6c")
 	if (c.x == 0 or c.x == d.x - 1) and (c.z == 0 or c.z == d.z - 1) or c.y == 3 and c.z < 4 or c.y == 2 and c.z < 2:
 		return null
 	if c.y == 0:
@@ -206,8 +225,14 @@ func step(delta: float) -> void:
 		bob_was = me.bob
 		if me.edge.how:
 			me.edge.dangle(feet, delta)
+			if me.last.enters:
+				me.last.boots_first(feet)
 		else:
 			me.edge.helping.lies(feet)
+		return
+	if me.last.lies():
+		bob_was = me.bob
+		me.last.legs(feet, delta)
 		return
 	if me.flight.how:
 		facing_was = facing
@@ -732,7 +757,10 @@ func show_at(base: Vector3, t: float) -> void:
 		middle = me.edge.helping.hips()
 	elif me.flight.how:
 		middle = me.flight.hips(base)
-	hips.transform = Transform3D(turn * Basis(Vector3.RIGHT, -0.14 * me.dash - 1.3 * lies + me.flight.leans()), middle + Vector3.UP * 0.05)
+	var on_back: bool = me.last.lies()
+	if on_back:
+		middle = base + me.last.hips() - me.position
+	hips.transform = Transform3D(turn * Basis(Vector3.RIGHT, -0.14 * me.dash - 1.3 * lies + me.flight.leans() if not on_back else 1.25), middle + Vector3.UP * 0.05)
 	show_shade(middle)
 	for i in 2:
 		var f := feet[i]
@@ -751,6 +779,8 @@ func show_at(base: Vector3, t: float) -> void:
 		to = to.normalized()
 		var bend := -turn.z - stand.z + turn.x * (0.15 - i * 0.3)
 		bend = bend.lerp(Vector3.UP, lies)
+		if on_back:
+			bend = Vector3.UP + turn.x * (0.3 - i * 0.6)
 		bend = (bend - to * bend.dot(to)).normalized()
 		var c := clampf((THIGH * THIGH + far * far - SHIN * SHIN) / (2 * THIGH * far), -1, 1)
 		var first := to * c + bend * sqrt(1 - c * c)

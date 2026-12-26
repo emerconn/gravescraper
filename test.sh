@@ -14,10 +14,10 @@ inside() {
 suite() {
 	if [ "$1" = web ]; then
 		node test/test_web.mjs
-	elif [ "$1" = climb ] || [ "$1" = fight ] || [ "$1" = join ] || [ "$1" = down ] || [ "$1" = kinds ] || [ "$1" = wings ] || [ "$1" = faces ] || [ "$1" = alone ] || [ "$1" = shows ] || [ "$1" = bang ] || [ "$1" = chiefs ] || [ "$1" = walls ] || [ "$1" = hangs ] || [ "$1" = haunted ] || [ "$1" = grip ] || [ "$1" = owed ] || [ "$1" = reach ] || [ "$1" = brings ] || [ "$1" = over ] || [ "$1" = hoisted ] || [ "$1" = leftovers ] || [ "$1" = heirs ] || [ "$1" = tides ] || [ "$1" = called ] || [ "$1" = lifts ] || [ "$1" = bells ] || [ "$1" = late ]; then # several games together
+	elif [ "$1" = climb ] || [ "$1" = fight ] || [ "$1" = join ] || [ "$1" = down ] || [ "$1" = kinds ] || [ "$1" = wings ] || [ "$1" = faces ] || [ "$1" = alone ] || [ "$1" = shows ] || [ "$1" = bang ] || [ "$1" = chiefs ] || [ "$1" = walls ] || [ "$1" = hangs ] || [ "$1" = haunted ] || [ "$1" = grip ] || [ "$1" = owed ] || [ "$1" = reach ] || [ "$1" = brings ] || [ "$1" = over ] || [ "$1" = hoisted ] || [ "$1" = leftovers ] || [ "$1" = heirs ] || [ "$1" = fallen ] || [ "$1" = tides ] || [ "$1" = called ] || [ "$1" = lifts ] || [ "$1" = bells ] || [ "$1" = late ]; then # several games together
 		if [ "$GODOT" ]; then test/coop.sh "$1"; else inside --cpu-shares 8192 test/coop.sh "$1"; fi # these run in real time, so they go before the rest
 	else
-		case $1 in ram|hurler|climber|wheel) from=test/test_bosses.gd ;; pieces|past|dark) from=test/test_mason.gd ;; hand) from=test/test_hand.gd ;; carry) from=test/test_carriers.gd ;; box) from=test/test_box.gd ;; tower) from=test/test_tower.gd ;; arm) from=test/test_arm.gd ;; ledge) from=test/test_edge.gd ;; flight) from=test/test_flight.gd ;; rest|heap|fights) from=test/test_heap.gd ;; rush|bell) from=test/test_rush.gd ;; threads) from=test/test_threads.gd ;; ring|down1|down2|down3|real|trouble|again) from=test/test_waydown.gd ;; *) from=test/test_fps.gd ;; esac
+		case $1 in ram|hurler|climber|wheel) from=test/test_bosses.gd ;; pieces|past|dark) from=test/test_mason.gd ;; hand) from=test/test_hand.gd ;; carry) from=test/test_carriers.gd ;; box) from=test/test_box.gd ;; tower) from=test/test_tower.gd ;; arm) from=test/test_arm.gd ;; ledge) from=test/test_edge.gd ;; dying) from=test/test_last.gd ;; flight) from=test/test_flight.gd ;; rest|heap|fights) from=test/test_heap.gd ;; rush|bell) from=test/test_rush.gd ;; threads) from=test/test_threads.gd ;; ring|down1|down2|down3|real|trouble|again) from=test/test_waydown.gd ;; *) from=test/test_fps.gd ;; esac
 		if [ "$GODOT" ]; then # as in build.sh
 			$GODOT --headless --fixed-fps 60 --script $from -- "$1"
 		else
@@ -25,7 +25,7 @@ suite() {
 		fi
 	fi
 }
-[ "$SUITES" ] || SUITES="rules threads high inside rig goals rush bell hoist edge debt bot floors guns hand arm carry box ledge ram hurler climber wheel rest heap fights fits fliers bow kaboom mech pieces past dark tower flight web climb fight join down kinds wings faces alone bang chiefs shows walls haunted grip owed reach brings over hoisted leftovers heirs hangs tides called lifts ring down1 down2 down3 real trouble again bells late"
+[ "$SUITES" ] || SUITES="rules threads high inside rig goals rush bell hoist edge debt bot floors guns hand arm carry box ledge dying ram hurler climber wheel rest heap fights fits fliers bow kaboom mech pieces past dark tower flight web climb fight join down kinds wings faces alone bang chiefs shows walls haunted grip owed reach brings over hoisted leftovers heirs fallen hangs tides called lifts ring down1 down2 down3 real trouble again bells late"
 # Zombies are random, so once in a while a test fails by chance. Only what fails twice in a row counts.
 run() {
 	for try in 1 2; do

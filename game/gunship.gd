@@ -175,7 +175,7 @@ func place(more := 0.0) -> Vector3:
 	var you := me - middle()
 	var clear := out.dot(you) + sqrt(maxf(NEAR * NEAR - you.length_squared() + out.dot(you) ** 2, 0)) # NEAR metres from you, out that way
 	var to := middle() + out * minf(maxf(far + OUT, clear) + more, FURTHEST)
-	if not arena.next:
+	if not arena.is_cleared():
 		to = me + (to - me).limit_length(SEEN + more)
 	return to + Vector3.UP * (ground() + HIGH + level * LEVEL + sin(since * 0.31) * 1.4)
 

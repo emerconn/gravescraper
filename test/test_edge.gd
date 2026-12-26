@@ -707,7 +707,9 @@ func in_the_middle(a, p) -> void:
 				ok = ok and p.edge.how == "" and p.collision_layer == a.PLAYER
 			if what == "cleared":
 				ok = ok and a.next != null
-			if what in ["dead", "over"]:
+			if what == "dead" and not a.over: # dying takes a while (last.gd)
+				ok = ok and p.last.how != ""
+			if what == "over":
 				ok = ok and a.over
 			if what == "parasite":
 				ok = ok and p.leech == null and p.stab.how == ""
@@ -737,16 +739,9 @@ func the_fall(a, p) -> void:
 	check(p.edge.how == "falls", "your hand comes off the stone")
 	await frames(60)
 	check(p.edge.eyes.y < p.edge.foot.y - 5, "and you fall")
+	check(p.last.how == "falls", "which is the last thing you do (last.gd)")
+	check(await until(func() -> bool: return a.over, 8), "from the first floor, all the way down")
 	await frames(60)
-	check(p.edge.how == "" and p.health == 50 and a.is_roof(p.position) and p.fall.how == "down" and not a.over, "you come to by the stairs, and it cost you 40")
-	await frames(60 * 7)
-	check(p.is_on_floor() and p.fall.how == "", "and get up")
-	await hang_there(a, p)
-	p.health = 30
-	p.edge.grip = 0.0
-	await frames(5)
-	check(a.over, "with less than that it's the end")
-	await frames(120)
 
 # A hole a boss tore: you sway at it, and it takes the same to send you over.
 func holes(a, p) -> void:

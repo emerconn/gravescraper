@@ -34,6 +34,8 @@ const ALL := {
 	knife = {rank = 7, needs = LEFT | RIGHT | FACE, leaves = MOVE | JUMP | LOOK, pace = 0.55, away = true}, # and killing it (stab.gd)
 	knocked = {rank = 6, needs = ALL_OF_YOU, leaves = LOOK}, # over, by a friend
 	sewn = {rank = 6, needs = LEGS | FACE, leaves = DODGE | JUMP | LOOK | SHOOT | USE | HURT}, # the arms of the rest of them (heap.gd). V beats it off, and a dodge tears you loose. Parasites wait as long as it has you (leech.gd)
+	ankle = {rank = 6.8, needs = LEGS, leaves = LOOK | SHOOT}, # one of them drags you by it (last.gd)
+	claw = {rank = 6.8, needs = LEFT, leaves = LOOK | SHOOT}, # and you hold on to something
 	edge = {rank = 6.5, needs = LEGS | LEFT, leaves = LOOK | SHOOT | HURT, pace = 0.0}, # you hang from it by one hand (edge.gd). A parasite gets at your face all the same
 	lifted = {rank = 6.6, needs = LEGS, leaves = LOOK | SHOOT | HURT}, # off your feet: a friend's gravity gun has you, or you're flying (flight.gd). It gets you out of nearly everything
 	landed = {rank = 2.5, needs = LEGS, leaves = LOOK | SHOOT | HURT}, # and down again, on one knee (fall.gd)
@@ -59,6 +61,8 @@ const ALL := {
 }
 # These don't need the same of you, and still can't be both: off your feet you can't pull a cord down there, or hold on to a post.
 const APART := {lifted = ["cord", "rail"]}
+
+const ON_YOUR_BACK := ["ankle", "claw", "pocket"] # what can have you while they drag you
 
 var me: CharacterBody3D
 var on := {} # those that said so with `take`: what, and who it is. The others are asked where they live
@@ -113,7 +117,7 @@ func one_hand() -> bool:
 	return ALL.keys().any(func(held: String) -> bool: return (ALL[held].needs & (LEFT | RIGHT) == LEFT or ALL[held].has("one")) and has(held))
 
 func clash(a: String, b: String) -> bool:
-	return a != b and (ALL[a].needs & ALL[b].needs != 0 or a in APART.get(b, []) or b in APART.get(a, [])) and not ("edge" in [a, b] and "face" in [a, b])
+	return a != b and (ALL[a].needs & ALL[b].needs != 0 or a in APART.get(b, []) or b in APART.get(a, [])) and not ("edge" in [a, b] and "face" in [a, b]) and not (me.last.lies() and "floored" in [a, b] and (a in ON_YOUR_BACK or b in ON_YOUR_BACK))
 
 # Whether it could have you now. If not, it has to wait, or miss.
 func free_for(what: String) -> bool:

@@ -27,6 +27,7 @@ const STRIKES := Vector2(6.0, 10.0) # seconds between two flashes of lightning, 
 var arena: Node3D
 var site: Node
 var after := 2.5 # seconds of nothing
+var fell := false # you fell to this floor (last.gd): the first one lies right before you, and the next ones are between you and the stairs
 var begun := false
 var over := false
 var asleep: Array = [] # the furthest first
@@ -41,7 +42,8 @@ var lots := 0
 var strikes := 5.0
 var shooting := false
 
-func _init(from: Node3D, there: Node, wait: float) -> void:
+func _init(from: Node3D, there: Node, wait: float, hurt := false) -> void:
+	fell = hurt
 	arena = from
 	site = there
 	after = wait
@@ -107,16 +109,55 @@ func begin() -> void:
 	asleep.sort_custom(func(a: Enemy, b: Enemy) -> bool: return a.position.distance_squared_to(me) > b.position.distance_squared_to(me))
 	if boxed and not (is_instance_valid(boxed) and is_instance_valid(coffin)):
 		boxed = null
-	for i in asleep.size(): # the first one is somebody you can see from here
+	if fell:
+		var steps: Vector3 = arena.stairs_foot()
+		var off := func(e: Enemy) -> float: return e.position.distance_to(Geometry3D.get_closest_point_to_segment(e.position, me, steps))
+		asleep.sort_custom(func(a: Enemy, b: Enemy) -> bool: return off.call(a) < off.call(b))
+		first_face()
+		next = ALONE
+	for i in asleep.size() if not fell else 0: # the first one is somebody you can see from here
 		var e: Enemy = asleep[i]
 		if not e.pieces[1].has("gone") and e.position.distance_to(me) > CLOSE and in_sight(e):
 			asleep.push_front(asleep.pop_at(i))
 			break
-	if asleep:
+	if asleep and not fell:
 		wakes(asleep.pop_front(), 1.2)
-	next = ALONE + 1.0
+		next = ALONE + 1.0
 	for lamp in arena.get_tree().get_nodes_in_group("last_lamps"):
 		lamp.catches.connect(steal)
+
+# You come to on your back, and somebody lies right before your boots, looking at you. If there was nobody, there is now: you had your
+# eyes shut.
+func first_face() -> void:
+	var p: Node3D = arena.player
+	var ahead := -p.basis.z
+	var whole: Array = asleep.filter(func(e: Enemy) -> bool: return not e.pieces[1].has("gone") and not e.parts[0].freeze)
+	var there: Array = whole.filter(func(e: Enemy) -> bool:
+		var to: Vector3 = (e.parts[0].position - p.position) * Vector3(1, 0, 1)
+		return to.length() > 2.4 and to.length() < 6.5 and to.normalized().dot(ahead) > 0.8 and arena.ray(p.position + Vector3.UP * 0.5, e.parts[0].position + Vector3.UP * 0.3, Arena.WORLD).is_empty())
+	var first: Enemy = there[0] if there else null
+	for e: Enemy in whole if not first else []:
+		for to: Vector3 in [ahead * 3.6 + ahead.cross(Vector3.UP) * 0.8, ahead * 3.6 - ahead.cross(Vector3.UP) * 0.8, ahead.rotated(Vector3.UP, 0.6) * 3.2, ahead.rotated(Vector3.UP, -0.6) * 3.2, ahead * 2.4, ahead.rotated(Vector3.UP, 0.9) * 2.2, ahead.rotated(Vector3.UP, -0.9) * 2.2]:
+			var at: Vector3 = p.position + to
+			if arena.map.get(arena.cell_of(at), " ") in ".S" and not arena.grid.is_point_solid(arena.cell_of(at)) and arena.ray(p.position + Vector3.UP * 0.4, at + Vector3.UP * 0.4 + to.normalized() * 0.5, Arena.WORLD).is_empty():
+				first = e
+				hauled(e, Vector3(at.x, e.parts[0].position.y, at.z), -to.normalized())
+				break
+		if first:
+			break
+	if first or asleep:
+		wakes(first if first else asleep[0], 0.15)
+
+# Somebody lies there now, with his head that way.
+func hauled(e: Enemy, to: Vector3, way: Vector3) -> void:
+	var torso: Vector3 = e.parts[0].position
+	var head: Vector3 = (e.pieces[0].node.global_basis.y * Vector3(1, 0, 1)).normalized()
+	var turn := Transform3D(Basis(Vector3.UP, head.signed_angle_to(way, Vector3.UP) * 0.85 if head else 0.0), to) * Transform3D(Basis(), -torso)
+	for b: RigidBody3D in e.parts:
+		b.global_transform = turn * b.global_transform
+		b.linear_velocity = way * 0.6
+		b.angular_velocity = Vector3.ZERO
+		b.sleeping = false
 
 func in_sight(e: Enemy) -> bool:
 	var eyes: Vector3 = arena.player.camera.global_position
@@ -202,13 +243,7 @@ func steal(many := 1) -> void:
 		if far < 1.2 or not arena.ray(torso + Vector3.UP * 0.2, torso + Vector3.UP * 0.2 + way * (far + 0.6), Arena.WORLD).is_empty():
 			continue
 		moved[e] = moved.get(e, 0) + 1
-		var head: Vector3 = (e.pieces[0].node.global_basis.y * Vector3(1, 0, 1)).normalized()
-		var turn := Transform3D(Basis(Vector3.UP, head.signed_angle_to(way, Vector3.UP) * 0.85 if head else 0.0), torso + way * far) * Transform3D(Basis(), -torso)
-		for b: RigidBody3D in e.parts:
-			b.global_transform = turn * b.global_transform
-			b.linear_velocity = way * 0.6
-			b.angular_velocity = Vector3.ZERO
-			b.sleeping = false
+		hauled(e, torso + way * far, way)
 		for k in int(far / 0.35):
 			arena.drip(torso + way * k * 0.35 + Vector3(randfn(0, 0.12), 0.3, randfn(0, 0.12)), 0.62)
 		arena.play("blood_trail", torso + way * far, 0.9)

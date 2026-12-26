@@ -46,7 +46,13 @@ func _init(player: CharacterBody3D, friend: Node3D, number: int) -> void:
 	arena.coop.net.tell("wrist", [id, 1])
 
 func theirs() -> Vector3:
+	if low(): # far under you: it's the rope you have
+		var down: Vector3 = (who.body.arms[1][1].global_position - who.global_position) * FLAT
+		return who.global_position + down.normalized() * 0.75 + Vector3.UP * (1.15 + 0.1 * sin(t * 5))
 	return who.body.arms[1][1].global_transform.orthonormalized() * Vector3(0, 0, me.limbs.FORE * 0.3)
+
+func low() -> bool:
+	return who.body.arms[1][1].global_position.y < me.position.y - 1.2
 
 func still() -> bool:
 	if done or not is_instance_valid(who):
