@@ -746,8 +746,8 @@ func inhale(at: Vector3, way: Vector3, second: Vector3, secs: float, who_comes: 
 func eats_light() -> void:
 	var there := lamps.filter(func(l: Dictionary) -> bool: return not l.out and lies_there(l.at))
 	there.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.at.distance_to(from) > b.at.distance_to(from))
-	for i in there.size():
-		there[i].turns = began + 0.3 + (breath - 0.6) * (i + randf() * 0.4) / maxi(there.size(), 1)
+	for i in there.size(): # not all as long after the one before, but at the same time for all friends
+		there[i].turns = began + 0.3 + (breath - 0.6) * (i + fposmod(there[i].at.x * 0.37 + there[i].at.z * 0.61, 1) * 0.4) / maxi(there.size(), 1)
 		there[i].to = false
 
 func lies_there(at: Vector3) -> bool:
