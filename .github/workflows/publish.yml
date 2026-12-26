@@ -48,10 +48,10 @@ jobs:
           npx -y wrangler@4.177.0 --version &
           GODOT=~/godot ./build.sh
           wait
-      # Several agents push here, so what they made together is tested before it goes live. Only the most important, so it's live within
-      # minutes: test.yml runs all of them at the same time.
+      # Only what tells in under a minute whether the game runs at all. It was seven suites once and took three of the five minutes until
+      # something was live, and test.yml runs all of them at the same time anyway.
       - name: Quick check
-        run: SUITES="notes rules guns fliers bow kaboom floors" GODOT=~/godot ./test.sh
+        run: SUITES="notes rules" GODOT=~/godot ./test.sh
       - name: Put it live
         run: npx -y wrangler@4.177.0 deploy -c web/wrangler.jsonc
         env:
