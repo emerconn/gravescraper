@@ -415,14 +415,14 @@ static func leaf_parts(of: Dictionary) -> Array:
 static func leaf_mesh(parts: Array) -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var box := BoxMesh.new().get_mesh_arrays() # one for all of them, and not back from the graphics chip, which takes long
+	var from: PackedVector3Array = box[Mesh.ARRAY_VERTEX]
+	var out: PackedVector3Array = box[Mesh.ARRAY_NORMAL]
 	for p: Array in parts:
-		var box: Array = Arena.box_mesh(p[0]).surface_get_arrays(0)
-		var from: PackedVector3Array = box[Mesh.ARRAY_VERTEX]
-		var out: PackedVector3Array = box[Mesh.ARRAY_NORMAL]
 		tool.set_color(Color(p[2]))
 		for i: int in box[Mesh.ARRAY_INDEX]:
 			tool.set_normal(out[i])
-			tool.add_vertex(from[i] + p[1])
+			tool.add_vertex(from[i] * p[0] + p[1])
 	return tool.commit()
 
 func batter(at: Vector2i, much: float, way: Vector3) -> void:
@@ -446,7 +446,8 @@ func break_door(at: Vector2i, way: Vector3, told := true) -> void:
 # What stuck to it or in it while it was shut.
 func bare_door(d: Dictionary) -> void:
 	var size: Vector3 = d.along.abs() * 0.5 + d.along.cross(Vector3.UP).abs() * 2.0 + Vector3.UP * DOOR.y
-	arena.let_fall(AABB(d.node.global_position - size * Vector3(0.5, 0, 0.5), size), d.along * 0.2, d.broken) # who lies there isn't kicked about each time it swings
+	var through := Vector2i(roundi(d.along.x), roundi(d.along.z)) # the wall beside it doesn't hold anybody who's nailed to the door
+	arena.let_fall(AABB(d.node.global_position - size * Vector3(0.5, 0, 0.5), size), d.along * 0.2, true, d.node.global_position.y, [through, -through], [d.shape.get_parent().get_rid()])
 
 func burst_door(d: Dictionary, way: Vector3) -> void:
 	if d.shut:

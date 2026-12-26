@@ -103,7 +103,7 @@ func _physics_process(delta: float) -> void:
 		if parts:
 			mood = "ground"
 			stay = randf_range(3.5, 5)
-		elif mood == "ground":
+		elif mood == "ground" and getting_up <= 0 and frozen <= 0 and pinned <= 0 and toppling <= 0:
 			on_foot(delta)
 		flutter(delta)
 		return

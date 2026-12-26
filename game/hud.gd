@@ -263,7 +263,7 @@ func letters() -> Control:
 					if outline:
 						all.draw_string_outline(f, Vector2(0, 90), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, outline, Color(0, 0, 0, 0.01))
 				all.draw_string(f, Vector2(0, 90), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(1, 1, 1, 0.01)))
-	eyes.splash(Vector2.UP, 0.1)
+	eyes.land(Vector2(eyes.wide / 2, 0), 0.01, 0.1) # too thin to see
 	eyes.dab()
 	all.tree_exited.connect(eyes.wipe)
 	return all

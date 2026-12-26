@@ -222,7 +222,8 @@ func _physics_process(delta: float) -> void:
 	for k in 3: # something wants out
 		if before < 0.38 + k * 0.14 and t >= 0.38 + k * 0.14:
 			swing = -[3.0, 3.8, 5.0][k]
-			arena.play("pound", mouth(), 1.3 - k * 0.15, 2 + k * 2)
+			if not theirs: # the others are told
+				arena.play("pound", mouth(), 1.3 - k * 0.15, 2 + k * 2)
 			arena.player.shake = maxf(arena.player.shake, 0.15 + k * 0.08)
 	if t < OPENS:
 		return
@@ -261,7 +262,11 @@ func fly(delta: float) -> void:
 		var here: Vector3 = hit.position if hit else position
 		var under: Dictionary = arena.ray(here + Vector3.UP * 0.3, here + Vector3.DOWN * 8, Arena.SOLID) # it may have met somebody's head
 		position = under.position if under else here
-		rotation.y = atan2(-velocity.z, velocity.x) if Vector2(velocity.x, velocity.z).length() > 0.5 else randf() * TAU # its lid opens away from you, so you look into it
+		rotation = Vector3(0, atan2(-velocity.z, velocity.x) if Vector2(velocity.x, velocity.z).length() > 0.5 else randf() * TAU, 0) # flat, and its lid opens away from you, so you look into it
+		var cell: Vector2i = arena.cell_of(position)
+		if not theirs and arena.map.get(cell) == "c" and absf(position.y - Arena.floor_y(arena.wave) - Arena.CRATE_H) < 0.1: # it goes through a crate, or it would hang there once that's gone
+			arena.smash(cell, Vector3.UP)
+			position.y -= Arena.CRATE_H
 		if not theirs and arena.coop:
 			arena.coop.net.tell("pit", [position, rotation.y])
 		open()
@@ -390,7 +395,7 @@ func sink(e: Node3D) -> void:
 	var middle := over_it()
 	var husk := Node3D.new()
 	add_child(husk)
-	husk.global_position = e.parts[0].position if e.parts else e.position + Vector3.UP
+	husk.global_transform = Transform3D(Basis(), e.parts[0].position if e.parts else e.position + Vector3.UP)
 	for piece: Variant in e.pieces:
 		if piece is not Dictionary or piece.has("gone") or not is_instance_valid(piece.mesh) or piece.mesh is not MeshInstance3D or not piece.mesh.is_inside_tree() or not piece.mesh.is_visible_in_tree():
 			continue

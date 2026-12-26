@@ -123,7 +123,8 @@ func _physics_process(delta: float) -> void:
 		return
 	body.position.y = move_toward(body.position.y, FLOAT if casting >= 0 else 0.0, delta * 0.7)
 	if not crawling:
-		hull.position.y = 0.9 * size + body.position.y
+		if getting_up <= 0:
+			hull.position.y = 0.9 * size + body.position.y
 		if casting < 0 and fierce <= 0 and attack <= 0 and frozen <= 0 and reeling <= 0 and getting_up <= 0 and not arena.over and not alone():
 			begin_cast()
 

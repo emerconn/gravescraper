@@ -497,11 +497,15 @@ func keep_step(usual := 8.0, hasty := 13.0) -> float:
 	ahead = minf(ahead, 0.35 * delta * 60)
 	gait = fposmod(gait + ahead, TAU)
 	cadence = lerpf(cadence, ahead / delta, quick)
+	tighten(delta)
+	return delta
+
+# What was hit only hangs in its joint for a moment.
+func tighten(delta: float) -> void:
 	if loosened > 0:
 		loosened -= delta
 		for i in loose.size():
 			loose[i] = maxf(loose[i] - delta * 2.4, 0) if loosened > 0 else 0.0
-	return delta
 
 func strays(k: int) -> bool:
 	return spots[k].distance_to(position + basis.x * (k * 2 - 1) * 0.14 * size) > 0.3 * size
@@ -848,7 +852,8 @@ func _physics_process(delta: float) -> void:
 	if toppling > 0:
 		topple(delta)
 		return
-	if getting_up > 0:
+	if getting_up > 0 and frozen <= 0 and pinned <= 0:
+		slow -= delta
 		if rouse:
 			clock += delta
 			rouse.step(delta)
@@ -1556,7 +1561,7 @@ func swept(way: Vector3) -> void:
 		kick = way * 3 + Vector3.UP * 2.5
 	elif roll < 0.3: # apart at every joint
 		shattered = true
-	elif roll < 0.5 and rising <= 0 and not parts and not crawling and not brood and not slams and frozen <= 0: # still on its feet
+	elif roll < 0.5 and can_torch(): # still on its feet
 		torch = true
 		kick = Vector3.ZERO
 	held = 0
@@ -2048,6 +2053,9 @@ func lose(i: int) -> void:
 		elif health <= 0 and not burst:
 			blow_apart(1)
 	elif i in [2, 4, HIPS, 7, 9]:
+		if rouse: # it was getting up. What's still down there stays there
+			crawling = crawling or not rouse.old_hull.is_empty()
+			end_rouse()
 		if not crawling and not parts and health > 0 and rising <= 0:
 			toppling = TOPPLE
 			lame_side = 1.0 if i in [4, 9] else -1.0 if i != HIPS else [-1.0, 1.0].pick_random()
@@ -2509,6 +2517,14 @@ func gather() -> void:
 	parts.clear()
 	joints.clear()
 
+func end_rouse() -> void:
+	rouse.lets_go()
+	rouse = null
+	getting_up = 0
+	for i in own:
+		if i != HIPS:
+			pieces[i].node.position = pieces[i].at
+
 # It gets to its feet (getup.gd). With a time, its body parts only swing back into place for so long.
 func stand(time := 0.0) -> void:
 	var floor_hit: Dictionary = arena.ray(parts[0].position, parts[0].position + Vector3.DOWN * 6, Arena.SOLID | Arena.ROOF) # that far, because it may hang over the edge of a hole in the ceiling
@@ -2653,6 +2669,9 @@ func stagger(way: Vector3, power: float) -> void:
 		stop_casting()
 	if boss or kind == "brute" and power < 12:
 		jolt += Vector3(0.25, randf_range(-0.2, 0.2), 0)
+		return
+	if rouse: # down it goes again
+		launch(way, power * 0.5)
 		return
 	push = way.normalized() * power / size
 	reeling = 0.55

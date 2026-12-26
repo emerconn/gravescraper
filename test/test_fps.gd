@@ -2195,6 +2195,7 @@ func toys() -> void:
 		await physics_frame
 		if hole.t >= 0:
 			break
+	check(hole.global_basis.y.angle_to(Vector3.UP) < 0.01, "flat")
 	check(hole.t >= 0 and absf(hole.position.y) < 0.05 and hole.position.distance_to(p.position) > 5, "it lands on the floor a good way off (%s)" % hole.position)
 	await frames(75)
 	check(hole.angle < -1.5 and is_instance_valid(hole.hum) and hole.hum.is_in_group("playing"), "its lid flies open (%.1f)" % hole.angle)
@@ -2332,6 +2333,37 @@ func gets_up() -> void:
 	check(e.rouse == null and not e.parts.is_empty() and absf(e.hull.rotation.x) < 0.01, "and it can be thrown halfway up")
 	await frames(60 * 7)
 	check(e.parts.is_empty() and e.rouse == null and e.getting_up <= 0 and e.pieces[1].mesh.global_position.y > 1.0, "and gets up again")
+	for how: String in ["leg", "ice", "butt", "loose"]:
+		clear(a)
+		a.alive = 100
+		e = dummy(a, Vector3(16, 0, 14))
+		e.limp()
+		for i in 300:
+			await physics_frame
+			if e.rouse and e.rouse.n > 1:
+				break
+		match how:
+			"leg":
+				e.sever(2, Vector3.UP)
+				e.lose(2)
+				await frames(60)
+				check(e.rouse == null and e.crawling and e.hull.rotation.x > 1 and e.getting_up <= 0, "without a leg it stays down there and crawls")
+			"ice":
+				e.chill(1.0, 1, 100)
+				var at: int = e.rouse.n
+				await frames(60)
+				check(e.frozen > 0 and e.rouse != null and e.rouse.n == at, "ice stops it halfway")
+				await frames(60 * 8)
+				check(not is_instance_valid(e) or e.health <= 0 or e.rouse == null, "and then it goes on")
+			"butt":
+				e.stagger(Vector3.BACK, 7)
+				await frames(3)
+				check(e.rouse == null and not e.parts.is_empty(), "a blow puts it down again")
+			"loose":
+				e.loose.fill(1.0)
+				e.loosened = 0.5
+				await frames(60)
+				check(e.loose[0] == 0, "what was hit doesn't stay stiff")
 	a.free()
 
 # Three in the air at once.
@@ -5728,6 +5760,23 @@ func indoors() -> void:
 	check(d.broken and hits > 5, "a zombie hammers on it until it breaks (%d steps)" % hits)
 	await frames(60)
 	check((z.position - at).dot(d.along) > -0.8, "and comes in")
+	# Who's nailed to a door comes off it
+	var nailed: Vector2i = s.doors.keys()[12]
+	var it: Dictionary = s.doors[nailed]
+	var side: Vector3 = it.along.cross(Vector3.UP) * 0.7
+	var hung = dummy(a, it.node.global_position - it.along * 0.45 + side)
+	hung.limp()
+	hung.health = 10
+	hung.hurt(10)
+	for b in hung.parts:
+		b.linear_velocity = Vector3.ZERO
+	hung.parts[0].position = it.node.global_position - it.along * 0.35 + side + Vector3.UP * 1.3
+	hung.parts[0].freeze = true
+	await frames(10)
+	check(hung.parts[0].freeze, "somebody hangs on a door")
+	s.open_door(nailed, it.along, 3.0)
+	await frames(5)
+	check(not is_instance_valid(hung) or not hung.parts or not hung.parts[0].freeze, "and comes down when it opens, also near its edge")
 	# Nothing of a broken door stays standing in its frame, where it would look like a shut one
 	clear(a)
 	a.alive = 100

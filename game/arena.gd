@@ -249,8 +249,8 @@ func _ready() -> void:
 	add_child(hud)
 	get_window().size_changed.connect(fit_view)
 	fit_view()
+	Bodies.Giants.make_all() # the biggest first
 	Bodies.make_all(Enemy.KINDS.keys() + ["gargoyle_raw"])
-	Bodies.Giants.make_all()
 	warm_up()
 	if not Net.us and Net.is_code(from_address("room")):
 		Net.join(from_address("room"))
@@ -304,6 +304,7 @@ func warm_up() -> void:
 				Gore.carve(e.pieces[i], Vector3.ZERO, 0.1)
 				e.redraw(i)
 			e.pieces[1].mesh.material_override = coat
+	Gore.deliver(20000) # what other threads have made by now
 	for part: String in Bodies.Giants.TITAN: # they're big, so getting them to the graphics chip takes a moment
 		var m := MeshInstance3D.new()
 		m.mesh = Bodies.Giants.titan(part if part in ["chest", "head", "jaw", "palm", "finger", "tip", "hips"] else part + "0").mesh
@@ -780,8 +781,11 @@ func wipe(thing: AABB) -> void:
 			splats.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 
 # What was on a crate that's gone: the stains go with it, and whatever lay on it, leant on it or stuck in it comes down.
-func let_fall(crate: AABB, way: Vector3, bodies := true, down_to := crate.position.y) -> void:
+# ways: where something else can still hold up who's nailed there, and skip: what doesn't count, because it's going.
+func let_fall(crate: AABB, way: Vector3, bodies := true, down_to := crate.position.y, ways: Array = Floors.WAYS, skip := []) -> void:
 	wipe(crate)
+	var past: Array[RID] = []
+	past.assign(skip)
 	var about := PhysicsShapeQueryParameters3D.new()
 	about.shape = BoxShape3D.new()
 	about.shape.size = crate.size + Vector3.ONE * 0.4
@@ -794,7 +798,7 @@ func let_fall(crate: AABB, way: Vector3, bodies := true, down_to := crate.positi
 		if b.freeze: # nailed to it, unless a necromancer is putting it back together, or it's nailed to what's next to it
 			var whose: Enemy = b.get_meta("zombie")
 			if get_tree().get_nodes_in_group("enemies").any(func(e: Enemy) -> bool: return e is Rites and whose in e.revivals) \
-				or Floors.WAYS.any(func(w: Vector2i) -> bool: return not ray(b.position, b.position + Vector3(w.x, 0, w.y) * 0.5, WORLD).is_empty()):
+				or ways.any(func(w: Vector2i) -> bool: return not ray(b.position, b.position + Vector3(w.x, 0, w.y) * 0.5, WORLD, past).is_empty()):
 				continue
 			b.freeze = false
 		b.sleeping = false # those that lie still don't notice that it's gone

@@ -55,7 +55,7 @@ func _init(who: CharacterBody3D, ground: Vector3) -> void:
 	var quick: bool = me.kind == "runner"
 	if head.length() < 0.35: # it came to sit
 		head = face * Vector3(1, 0, 1)
-		keys = [SITS, SWAYS, ROCKS, SQUATS, HEAVES, STANDS]
+		keys = [SITS, SWAYS, ROCKS, SQUATS, HEAVES, STANDS] if not me.crawling else [FLAT, LOOKS, PUSHES]
 	elif me.crawling:
 		over = signf(lies.x.y) * acos(clampf(-face.y, -1, 1))
 		keys = [FLAT, TURNS, PUSHES] if absf(over) > 0.7 else [FLAT, PUSHES]
@@ -104,6 +104,7 @@ func lets_go() -> void:
 		old_hull = []
 
 func step(delta: float) -> void:
+	me.tighten(delta)
 	t += delta * pace * (0.5 if me.slow > 0 else 1.0)
 	while t >= keys[n][0]:
 		t -= keys[n][0]
