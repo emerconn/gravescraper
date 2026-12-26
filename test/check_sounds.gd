@@ -518,10 +518,16 @@ func encounter(a, which: String) -> bool:
 			k.point(Vector3.FORWARD)
 			var peak := 0.0
 			var frames := 0
-			while k.since < 9:
+			while k.since < (16 if which == "open" else 9):
 				await physics_frame
 				if frames == 90:
 					assert(get_node_count_in_group("playing_firefront") == 1 and "nuke" not in a.heard)
+					assert(AudioServer.get_bus_volume_db(1) < -55 and "flinch" in a.heard)
+				if k.since < k.met:
+					assert("nuke" not in a.heard and "ringing" not in a.heard)
+				else:
+					assert(AudioServer.get_bus_volume_db(1) == a.Sfx.WORLD_DB)
+					assert(abs(a.heard.ringing - a.heard.nuke) < 20)
 				if k.since < 5:
 					peak += maxf(0, maxf(AudioServer.get_bus_peak_volume_left_db(1, 0), AudioServer.get_bus_peak_volume_right_db(1, 0)) + 0.5)
 					frames += 1
@@ -531,6 +537,8 @@ func encounter(a, which: String) -> bool:
 				assert({"open": "backfall", "crate": "knee", "wall": "spall"}[which] in a.heard)
 			if which == "open":
 				assert(get_node_count_in_group("playing_firefront") == 1)
+				for cue in ["vacancy", "collapse", "find_gun", "cough", "cough_blood", "backdraft", "boot_catch"]:
+					assert(cue in a.heard, cue)
 				k.since = k.OVER - 0.05
 				await create_timer(0.2).timeout
 				assert(get_node_count_in_group("playing_firefront") == 0)

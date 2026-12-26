@@ -246,6 +246,8 @@ var ends := FAR
 var over_you := false
 var met := INF # when it got to you
 var fragile := [] # crates that it will break
+var draws_air := false
+var ringing: Node
 var roar: AudioStreamPlayer3D
 var next_crackle := 0.0
 var burning := [] # everyone and everything that does: [what, seconds left, for how long]
@@ -282,6 +284,8 @@ func begin(from: Variant = null) -> void:
 	count += 1
 	over_you = false
 	met = INF
+	draws_air = false
+	arena.hush(ringing)
 	arena.player.neck.speed += Vector3(-1.1, 0.5, 0.4) # you flinch from the light
 	fragile = arena.map.keys().filter(func(c: Vector2i) -> bool: return arena.map[c] == "c")
 	fragile.shuffle()
@@ -331,8 +335,17 @@ func step(delta: float) -> void:
 	glare = maxf(glare, 0.9 * exp((met - since) * 9)) if since >= met and since < met + 1.5 else glare # and once more as it hits you
 	fire = maxf(smoothstep(SETS_OFF, ARRIVES, since), had) * (1 - smoothstep(11, OVER, since))
 	var past := -due(arena.player.position)
+	if before < 0.14 and since >= 0.14:
+		arena.play("flinch")
+	if before < TREMBLES and since >= TREMBLES:
+		arena.play("forewarning", arena.player.camera.global_position + way * 3.5)
+	if not over_you and not draws_air and past >= -GUSTS.sucks and since < LEAVES:
+		draws_air = true
+		arena.play("vacancy")
+	if before < met + RETURNS - 0.88 and since >= met + RETURNS - 0.88:
+		arena.play("backdraft", arena.player.position - way * 4)
 	if before < SETS_OFF and since >= SETS_OFF:
-		arena.play("rumble", null, 0.7)
+		arena.play("sleeve")
 		if not is_instance_valid(roar):
 			roar = arena.play_on("firefront", arena.player.position)
 	if is_instance_valid(roar):
@@ -361,7 +374,6 @@ func step(delta: float) -> void:
 			gale(true, 0.3)
 	if before < ARRIVES and since >= ARRIVES:
 		scars = minf(scars + SCARRED, 0.8)
-		arena.play("rumble", null, 1.0, 1) # through the building, which is faster than the air
 
 # Where the light comes from. The ball of fire rises, so every shadow on the roof turns and draws in, until what lies in one is
 # exactly what will be out of the wind.
@@ -508,6 +520,8 @@ func roll(delta: float) -> void:
 	if not over_you and due(you.position) <= 0:
 		over_you = true
 		met = since
+		arena.Sfx.vacuum()
+		arena.Sfx.muffle(0.0)
 		arena.play("nuke") # the bang is the shockwave, so you hear it when it hits you and never before
 		if you.leech: # off your face first
 			you.leech.wave = count
@@ -515,6 +529,8 @@ func roll(delta: float) -> void:
 		for d in arena.get_tree().get_nodes_in_group("drones"):
 			d.swept(-way)
 		you.fall.struck(way)
+		var thrown: bool = you.fall.how == "down"
+		ringing = arena.play("ringing", null, 1.0 if thrown else 1.19, 0 if thrown else -8)
 	var next: Node3D
 	var least := 0.0
 	for e in arena.get_tree().get_nodes_in_group("enemies"):

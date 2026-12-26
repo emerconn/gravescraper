@@ -218,6 +218,11 @@ func step(delta: float) -> void:
 		if now.call(LANDS):
 			land()
 		if pace == 1: # none of this if it wasn't a nuke
+			for at: float in [0.82, 2.17, 4.9, 8.98]:
+				if now.call(at):
+					arena.play("ragged", null, randf_range(0.84, 1.13))
+			if now.call(6.91) or now.call(7.93):
+				arena.play("blood_drop", me.position, randf_range(0.86, 1.2))
 			for when: float in SHOCKS:
 				if now.call(when):
 					aftershock()
@@ -235,19 +240,21 @@ func step(delta: float) -> void:
 		if now.call(TRIES) or now.call(HAND): # on the floor beside you, on the side of your free hand
 			planted = me.position + me.basis * Vector3(side() * 0.36, 0.022, -0.42 if t < HAND else -0.52)
 			arena.play("palm", planted)
+			arena.play("struggle_up" if t < HAND else "push_up")
+		if now.call(TIMES.down.armed - 0.21):
+			arena.play("find_gun")
 		if now.call(SINKS): # you're not up yet
 			planted = null
 			daze = 1.0
 			me.shake = maxf(me.shake, 0.8)
 			me.body.speed += Vector3(side() * 0.8, -1.2, 0)
 			me.arms.speed.y += 0.6
-			arena.play("backfall", null, 1.15, -5)
-			arena.play("effort", null, 0.86)
+			arena.play("collapse")
 		for when: float in COUGHS:
 			if now.call(when):
 				me.neck.speed += Vector3(-2.6, randf_range(-0.6, 0.6), randf_range(-0.8, 0.8))
 				me.body.speed += Vector3(0, -0.9, -0.5)
-				arena.play("gasp", null, randf_range(0.72, 0.86), 2)
+				arena.play("cough_blood" if when == COUGHS[-1] else "cough", null, randf_range(0.85, 1.04))
 				spit()
 		if t > FOURS[0] and t < FOURS[1] and randf() < delta * 5: # it runs out of your nose, onto the concrete under you
 			arena.drip(me.camera.global_position - me.basis.z * randf_range(0.02, 0.16) + me.basis.x * randfn(0, 0.05), 0.045)
@@ -256,12 +263,12 @@ func step(delta: float) -> void:
 		if now.call(KNEE):
 			me.body.speed.y -= 0.7
 			me.arms.speed.y -= 0.6
-			arena.play("effort")
+			arena.play("stand_up")
 		if now.call(CATCHES):
 			me.body.speed += Vector3(side() * -1.3, -1.1, 0)
 			me.neck.speed.z += side() * 1.6
 			me.arms.speed += Vector3(side() * -0.9, -1.2, 0)
-			arena.play("knee", null, 1.1, -3)
+			arena.play("boot_catch")
 	elif how == "knocked":
 		if now.call(BACK.knocked):
 			me.shake = maxf(me.shake, 1.1)
@@ -295,8 +302,7 @@ func aftershock() -> void:
 	me.neck.speed += Vector3(randf_range(-0.8, 0.8), 0, randf_range(-1.2, 1.2))
 	if room(0.5) > 0.4:
 		slides = away * 1.7
-	arena.play("rumble", null, 1.15, -1)
-	arena.play("strain", me.position + away * 4, 0.7)
+	arena.play("aftershock", me.position + away * 4, randf_range(0.74, 1.07))
 	for b: RigidBody3D in arena.get_tree().get_nodes_in_group("gibs"):
 		if not b.freeze:
 			b.apply_central_impulse(Vector3(randfn(0, 0.5), randf_range(1.5, 3.0), randfn(0, 0.5)) * b.mass)
@@ -325,7 +331,7 @@ func rain(blind: bool) -> void:
 	lump.create_tween().tween_callback(func() -> void: # goes with it, if the game starts again meanwhile
 		me.shake = maxf(me.shake, 0.75)
 		me.body.speed.y += 0.5
-		arena.play("topple", under.position, randf_range(0.7, 0.9), 4)
+		arena.play(["slab", "duct", "rebar"].pick_random(), under.position, randf_range(0.71, 1.09))
 		var dust = arena.burst(under.position + Vector3.UP * 0.1, Color("6a5a48"), 26, 0.09)
 		dust.direction = Vector3.UP
 		dust.spread = 75
@@ -353,7 +359,6 @@ func land() -> void:
 	me.arms.speed += Vector3(0.6 * right, 1.4, 0.3)
 	me.wrist.speed += Vector3(2.5, -1.5, -3)
 	arena.play("backfall")
-	arena.play("ringing")
 	for k in 2:
 		var b = arena.burst(me.position + Vector3.UP * 0.08, Color("5a4636"), 24, 0.07)
 		b.direction = Vector3.UP * 0.4 + away

@@ -237,6 +237,8 @@ func _ready() -> void:
 	game.add_child(flock)
 	build_splats()
 	Sfx.start()
+	Sfx.vacuum()
+	Sfx.muffle(0.0)
 	game.add_child(ambience)
 	game.add_child(rain)
 	Floors.picked.clear()
@@ -1927,6 +1929,7 @@ func within(from: Vector3, most: float) -> Array:
 
 func game_over() -> void:
 	over = true
+	Sfx.vacuum()
 	play("die")
 
 func path(from: Vector3, to: Vector3, tall := false) -> Array[Vector2i]:
@@ -2135,6 +2138,13 @@ func drain() -> void:
 	var muffled := maxf(faint * 0.75, smoothstep(0, 0.7, player.fall.daze) if not over else 0.0)
 	if is_instance_valid(player.leech) and player.leech.on:
 		muffled = maxf(muffled, 0.91 * smoothstep(0.54, 0.66, player.leech.bite))
+	var k = city.kaboom
+	if not over and k.since < k.met and k.since < k.LEAVES:
+		Sfx.vacuum(51 * smoothstep(0.0, 0.39, k.since))
+	elif not over and k.since >= k.met and k.since - k.met < 1.1:
+		# Keep the edge of the bang clear before your hearing goes.
+		var after: float = k.since - k.met
+		muffled = maxf(muffled, 1 - smoothstep(0.43, 1.1, after)) * smoothstep(0.083, 0.4, after)
 	Sfx.muffle(muffled)
 	air.adjustment_saturation = 1 - faint * 0.7
 	air.adjustment_contrast = 1 + faint * 0.15

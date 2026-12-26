@@ -20,6 +20,7 @@ const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	forewarning = 5.0, backdraft = 7.0, aftershock = 7.0, slab = 7.0, duct = 7.0, rebar = 7.0,
 	drop_suit = 10.0, iron_land = 14.0, hydraulic = 7.0, online = 8.0, jets = 9.0, booster = 8.0, iron_wall = 9.0,
 	foot_piston = 8.0, gatling = 10.0, ejector = 10.0, core_burst = 14.0, plate_rain = 11.0,
 	vortex = 8.0, inferno = 7.0,
@@ -54,6 +55,9 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	flinch = -19.0, sleeve = -32.0, forewarning = -23.0, vacancy = -19.0, backdraft = 2.0, ragged = 0.0,
+	struggle_up = 2.0, collapse = 3.0, find_gun = 2.0, push_up = 0.0, cough = 5.0, cough_blood = 4.5,
+	blood_drop = -3.0, stand_up = 1.0, boot_catch = 1.0, aftershock = 5.0, slab = 6.0, duct = 4.0, rebar = 5.0,
 	flywheel = -17.5,
 	drop_suit = 3.0, iron_land = 8.0, flatten = 3.0, hydraulic = 1.0, open_piston = 1.0, foothold = -1.0,
 	hatch_shut = 4.0, confined = -2.0, bolt_lock = 1.0, crank = 2.0, shutters = 1.0, online = 2.0,
@@ -112,7 +116,7 @@ const LEVELS := {
 	bellow = 4.0, defiance = 3.0, heave = 2.5,
 	squelch = -1.0, rasp = 0.5, lunge = 2.5,
 	kneel = 5.0, knuckle = 3.0, shoulder = 2.0, ram = 6.0, topple = 5.5, teeter = 3.0, splinter = 4.0, wreck = 6.0,
-	ringing = -16.5,
+	ringing = -25.0,
 	backfall = 6.0, palm = 0.0, effort = -3.5, debris = 0.5, spall = 4.0, knee = 4.5,
 	ignite = 1.5, burning = 1.5, embers = -4.0, wall_crash = 5.0,
 	firefront = 0.0,
@@ -128,7 +132,7 @@ const LEVELS := {
 	stomp = 3.5, pound = 4.0, slam = 6.0,
 	grasp = 3.0, hoist = 3.5, hurl = 4.0, collision = 5.0,
 	run = -1.5, pant = -3.0, gasp = -2.0, exhale = -1.0, girder = -4.0,
-	coins = -1.0, nuke = 10.5, mag_out = -5.0, mag_in = -3.0, rack = -2.5, clack = -3.0, shell_in = -3.5, lock = -3.0, click = -3.5, spin = -1.0, rain = -18.0, thunder = 0.5,
+	coins = -1.0, nuke = 14.0, mag_out = -5.0, mag_in = -3.0, rack = -2.5, clack = -3.0, shell_in = -3.5, lock = -3.0, click = -3.5, spin = -1.0, rain = -18.0, thunder = 0.5,
 	gun_revolver = 10.0, gun_sawed_off = 10.0, gun_pistol = 9.0, step = -1.5, shuffle = -1.0, casing = -10.0, impact = 5.5, thud = 0.0, groan = -1.5, hit = 3.5, knell = 0.5,
 	headshot = 5.0, snarl = -1.0, scream = 0.0, slice = 2.5, kill = 0.5, gore = -2.5, chunk = -3.0, plop = -10.5, rip = 2.5, head = 3.5, chest = 3.5, crack = -4.0,
 	roar = 3.5, boom = 7.0, blast = 8.5, dig = 4.0, hurt = -6.5, gun_minigun = 5.5, gun_smg = 7.5, gun_rifle = 8.5, gun_nail_gun = 6.5, gun_freeze = 0.0,
@@ -180,8 +184,9 @@ static var last := {} # name: the variant played most recently
 static func recipes() -> Dictionary:
 	var r := {
 		ringing = {rate = 11025, loud = 0.55, drive = 1.0,
-			t = [[0.04, 0.71, 0.6, 1840, 1820, 0.12, 1.6]],
-			n = [[0.02, 0.72, 0.22, 3800, 1300, 770, 0.1, 2.7]]},
+			t = [[0.023, 10.9, 0.59, 2360, 1840, 0.43, 0.29], [0.08, 6.2, 0.28, 2348, 2010, 0.7, 0.64],
+				[4.36, 5.3, 0.12, 1582, 1440, 0.18, 0.67]],
+			n = [[0.02, 7.5, 0.38, 4470, 1350, 1420, 0.17, 0.51]]},
 		heal = {rate = 32000, drive = 1.6, loud = 0.8, # a sharp breath in, then warmth that melts away
 			n = [[0, 0.32, 0.8, 1200, 5200, 700, 0.2, 3]],
 			t = [[0.16, 1.9, 0.7, 330, 392, 0.03, 3.2], [0.24, 1.9, 0.6, 494, 587, 0.03, 3.2], [0.32, 1.9, 0.5, 659, 784, 0.03, 3]],
@@ -448,6 +453,7 @@ static func recipes() -> Dictionary:
 						t = [[0, 0.19 if heavy else 0.065, 0.94, vary(217), 54, 0.001, 21 if heavy else 59]]}
 	Foley.voices(r)
 	Foley.guns(r)
+	Foley.shockwave(r)
 	Foley.armor(r)
 	Foley.summon(r)
 	Foley.market(r)
@@ -515,8 +521,9 @@ static func boot() -> Dictionary:
 # The whole floor going up at once: a crack, a wall of sound, and then the city handing it back, further away each time.
 static func cataclysm() -> Dictionary:
 	var r := {rate = 22050, drive = 4.5, loud = 0.95,
-		n = [[0, 0.08, 1.52, 9000, 1150, 310, 0.0001, 48], [0, 1.5, 1.5, 2200, 160, 50, 0.0003, 3.2], [0.1, 4.6, 0.55, 600, 90, 35, 0.25, 0.75], [0.25, 2.6, 0.2, 4500, 900, 700, 0.12, 1.8]],
-		t = [[0, 1.5, 1.6, 95, 26, 0.001, 2.6], [0, 0.4, 0.8, 260, 60, 0.001, 9]], echo = []}
+		n = [[0, 0.08, 1.74, 9000, 1150, 310, 0.0001, 48], [0, 1.5, 1.5, 2200, 160, 50, 0.0003, 3.2], [0.1, 4.6, 0.55, 600, 90, 35, 0.25, 0.75], [0.25, 2.6, 0.2, 4500, 900, 700, 0.12, 1.8]],
+		t = [[0, 1.5, 1.6, 95, 26, 0.001, 2.6], [0, 0.4, 0.8, 260, 60, 0.001, 9],
+			[0.018, 0.245, 0.86, 177, 44, 0.001, 15]], echo = []}
 	var at := 0.38
 	var loud := 0.29
 	for i in 7:
@@ -676,10 +683,16 @@ static func add(n: String, sound: AudioStreamWAV) -> void:
 		print("LOAD sounds ready")
 
 # World gets some echo and can be muffled; the limiter keeps big fights from distorting.
+const WORLD_DB := -13.0
+
+# Shut out new arrivals and both sets of reflections with one fader.
+static func vacuum(db := 0.0) -> void:
+	AudioServer.set_bus_volume_db(1, WORLD_DB - db)
+
 static func setup_buses() -> void:
 	AudioServer.add_bus()
 	AudioServer.set_bus_name(1, "World")
-	AudioServer.set_bus_volume_db(1, -13) # headroom: whatever goes over the limit pushes everything else down with it
+	vacuum() # headroom: whatever goes over the limit pushes everything else down with it
 	var room := AudioEffectReverb.new()
 	room.room_size = 0.68
 	room.damping = 0.65
@@ -738,7 +751,7 @@ static func output(phones: bool) -> void:
 		tone_control.set_band_gain_db(i, 0.0 if phones else [-5.0, -1.5, 2.6, 0.3, 0.0, -0.6][i])
 
 static func bus(sound: String) -> String:
-	if sound in ["ringing", "heart"]: # inside your ears, still clear while the roof sounds muffled
+	if sound in ["ringing", "heart", "flinch", "sleeve", "forewarning", "vacancy"]: # inside your ears, still clear while the roof sounds muffled
 		return "Master"
 	return "Rooftop" if sound in REPORT or sound in ["boom", "gun_tesla", "roar", "gun_slug", "gun_fan", "gun_choke", "gun_switch", "meat", "masonry", "airburst", "repulse", "bell", "toll", "fury", "fault", "broken_bell", "abyss", "falls", "street", "wail", "choir", "silenced", "rocket", "detonate", "cannon", "launch", "core_burst", "iron_land", "gatling", "lightning", "coffin_bell", "damned", "discharge"] else "World"
 
@@ -1105,7 +1118,7 @@ static func perform(r: Dictionary, out: PackedFloat32Array, rate: int, loops: bo
 	if r.has("shock"):
 		# The wave has already arrived. Put the peak ahead of the thunder and reflections.
 		for i in mini(out.size(), rate / 16):
-			out[i] *= 1.0 + 1.2 * exp(-260.0 * i / rate)
+			out[i] *= 1.0 + 1.48 * exp(-260.0 * i / rate)
 	if r.has("rise"):
 		# Sweep from slow to fast without changing the duration of the warning.
 		for i in range(out.size() - 1, 0, -1):
