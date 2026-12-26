@@ -144,7 +144,11 @@ func same(at: String, but := -1) -> void:
 	if who == but:
 		return
 	a.coop.think = INF # nobody hands a zombie over now
-	a.timer = maxf(a.timer, 0) + 2
+	var timer: float = a.timer
+	a.timer = INF # and nobody new comes. Two seconds more on it didn't keep a tide away, which sets it to 0 when it begins
+	var own: Array = a.coop.roll.values().filter(a.coop.mine) # and each stops theirs, or on a slow line everybody sees them somewhere else
+	for e in own:
+		e.set_physics_process(false)
 	await wait(0.4)
 	for k in 3: # somebody may just be falling off the roof
 		await wait(0.5)
@@ -164,6 +168,11 @@ func same(at: String, but := -1) -> void:
 		check(best[0].is_empty(), "%s: sees the same as %s, %d zombies%s" % [at, ["ONE", "TWO", "THREE", "FOUR"][i], best[1].tags.size(), "".join(best[0].map(func(key: String) -> String: return "\n     %s: %s and %s" % [key, best[1][key], best[2].get(key)]))])
 	await wait(0.3)
 	a.coop.think = 0.5
+	if a.timer == INF: # or another floor has begun
+		a.timer = timer
+	for e: Variant in own:
+		if is_instance_valid(e) and e.health > 0 and a.coop.mine(e):
+			e.set_physics_process(true)
 
 # Each comes in when the one before is there.
 func in_order(order: Array) -> void:
@@ -579,13 +588,19 @@ func havoc(secs: float) -> void:
 			7: e.stagger(Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU), 6)
 			8: p.position = Vector3(randf_range(6, 30), p.position.y, randf_range(6, 26))
 
+# A fight leaves hardly anybody, and then there's nothing to compare: waits for some more, and hurts them.
+func more_come() -> void:
+	check(await until(func() -> bool: return a.coop.roll.size() >= 6, 16), "more of them come for everybody (%d)" % a.coop.roll.size())
+	await havoc(0.4)
+
 func fight() -> void:
 	await in_order([1, 2, 0]) # TWO is here first, and leads
 	await enter_room()
-	a.to_spawn = 40 if a.coop.leads() else a.to_spawn
+	a.to_spawn = 120 if a.coop.leads() else a.to_spawn
 	if a.coop.leads():
-		a.coop.net.tell("wave", [a.wave, 40])
+		a.coop.net.tell("wave", [a.wave, 120])
 	check(a.coop.leads() == (who == 1), "whoever was here first leads")
+	a.rush.elsewhere() # one after another: between two tides nobody comes
 	var alive := func() -> void:
 		while a and a.coop and not a.next:
 			if a.coop.leads() and a.timer < 1:
@@ -595,6 +610,7 @@ func fight() -> void:
 	await wait(4)
 	for k in 3:
 		await havoc(4)
+		await more_come()
 		await same("fight %d" % (k + 1))
 	if who == 1: # who leads (and is number 0) just goes away, in the middle of it
 		a.free()
@@ -608,6 +624,7 @@ func fight() -> void:
 	check(a.coop.net.here.size() == many - 1 and a.coop.leads() == (who == 2), "the next one leads")
 	check(a.coop.roll.values().all(func(e) -> bool: return e.whose != 0), "nobody hunts someone who's gone")
 	await havoc(3)
+	await more_come()
 	await same("without them", 1)
 	for i in 400: # and it can still be finished
 		if a.next:
@@ -2241,6 +2258,7 @@ func join() -> void:
 	a.cash = money
 	await all_at("done with the press")
 	p.god = false
+	a.rush.elsewhere() # one after another: between two tides nobody comes
 	await havoc(3)
 	await same("after a fight")
 	if who == 1: # the line breaks
@@ -2446,6 +2464,8 @@ func down() -> void:
 	check(a.tower_seed != tower and a.player.health == 100, "of another tower (%d)" % a.tower_seed)
 	await wait(4)
 	await havoc(3)
+	a.player.god = true
+	check(await until(func() -> bool: return a.coop.roll.size() >= 5 and a.coop.roll.values().all(func(e) -> bool: return e.rising <= 0), 20), "the first tide has come for both (%d)" % a.coop.roll.size())
 	await same("the next game")
 
 # What you shoot off crawls to the same grave for everybody, and what climbs out of it is the same for both of you.
@@ -2724,6 +2744,7 @@ func called() -> void:
 	if who == 1:
 		R.bell.struck(R.bell.middle(), Vector3.RIGHT)
 	check(await until(func() -> bool: return R.bell.rung and R.bell.left > 5, 3), "somebody rings it, and it swings for both (%.1f s)" % R.bell.left)
+	check(a.to_spawn > 12, "and both know that there are more now (%d)" % a.to_spawn)
 	check(await until(func() -> bool: return a.to_spawn == 0 and c.roll.size() >= 10, 14), "and all of them come (%d)" % c.roll.size())
 	await wait(1)
 	await all_at("called")

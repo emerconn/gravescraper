@@ -17,6 +17,8 @@ paths:
   - Everything of yours in the air (`snap_drones`): a new one is a word in `AIR`, a line in `in_air` in `smith.gd` and what it looks like in `thing`.
   - Holes, cuts and where a body goes that you've shot or thrown (`wounded`, `sliced`, `pack_bodies` in `coop.gd`). Arrows and chains fly on every machine, and with `theirs` they do nothing there.
   - What they do shows `BEHIND` late, like themselves (`due`), or shots would come out of thin air ahead of them. A fight of 14 zombies is about 25 kB a second.
+- **What only the leader knows** has to be told when it changes: after the bell was rung, friends had the old number of those still to come for two seconds and more, because only `born` brings it.
+- **Before you believe that two of them see different things**, look whether something was still on its way. For a day `same` in `test_coop.gd` seemed to find a zombie that only one of them knew (`down`, `fight`, `join`), but in 1,500 births the other had always heard of it a moment later: a tide sets `arena.timer` to 0 when it begins, so the two seconds `same` had added to it kept nobody away, and on a busy machine every look fell between a birth and its message. Now it stops the clock (`STOPPED` in `rush.gd`) and everybody's own zombies while it looks. With the clock stopped tides take longer to come, so make sure that there's somebody to compare (`more_come`): two empty floors are always the same.
 
 ## Files
 

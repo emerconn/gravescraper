@@ -1219,6 +1219,7 @@ func ring() -> void:
 	var many: int = arena.to_spawn + arena.alive
 	var secs := Bell.LONG + Bell.EACH * many
 	if arena.coop:
+		arena.coop.net.tell("wave", [arena.wave, arena.to_spawn]) # that there are more now: nobody comes for a while, who'd bring the number along
 		arena.coop.net.tell("bell", [arena.wave, secs])
 	mood = "bell"
 	t = 0.0
