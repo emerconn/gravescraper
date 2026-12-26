@@ -343,6 +343,30 @@ func encounter(a, which: String) -> bool:
 					goal.pull(i)
 			await create_timer(1.5).timeout
 			assert("current" in a.heard)
+		"pillow":
+			# Same trigger and ammunition, then the fitted SMG at every level.
+			p.camera.rotation.x = 0.87
+			for level in [-1, 0, 1, 2]:
+				var fit := "pillow" if level >= 0 else ""
+				p.guns.assign([a.Guns.make("smg", maxi(level, 0), fit)])
+				p.equip(0)
+				await create_timer(0.62).timeout
+				a.heard.erase("gun_pillow")
+				a.heard.erase("gun_smg")
+				p.click = 0.05
+				await create_timer(0.28).timeout
+				Input.action_press("shoot")
+				await create_timer(0.74).timeout
+				Input.action_release("shoot")
+				assert(("gun_pillow" in a.heard) == (level >= 0))
+				assert(("gun_smg" in a.heard) == (level < 0))
+				await create_timer(0.87).timeout
+			for take in a.Sfx.all.gun_pillow:
+				assert(take.get_length() < 0.07 * 0.86 * 0.95)
+			a.outside_shot("gun_pillow", p.position + Vector3(4, 1.3, -9), 1.0, 0.0, 42)
+			var friend = get_first_node_in_group("playing_gun_pillow_42")
+			assert(friend and friend.bus == "World")
+			await create_timer(0.5).timeout
 		"fits":
 			p.endless = false
 			p.guns.assign([a.Guns.make("pistol", 0, "bell")])

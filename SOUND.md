@@ -48,6 +48,7 @@ It has to work on laptop speakers as well, where there's no deep bass and hardly
 - Keep them in the ignored `reference/`, list sources in `test/fetch_references.sh` and takes in `test/match_sounds.json`. Check the attack for clipping, then run `node test/match_sounds.mjs <name>`, which writes measured envelopes to `game/shapes.gd`. The pictures show an intermediate reconstruction, so listen to the finished game.
 - Keep each gun's crack and outdoor reflections distinct. `REPORT` adds brief weight in the mids and bass and the action closing. Give the gun room over other sounds, and preserve gaps between bursts.
 - Keep `default_playback_type.web=0` for the World effects and master limiter. Rooftop sends two stereo returns through World. Contact keeps the grip and the scrape on your back clear when you're nearly out. It shares World's volume and silence.
+- The player heard a quieter muffled SMG with Dead Man's Pillow. Give the pressure pop, escaping air and the bolt separate times, all over in 55 ms. No rooftop echo, even from a friend. Compare with `--fight=pillow`.
 - Keep the approach audible in lulls. `strain` plays as the next floor settles.
 
 ## Listening

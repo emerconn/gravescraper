@@ -2493,10 +2493,11 @@ func outside_shot(report: String, at: Vector3, pitch: float, gain: float, who: i
 	var far := smoothstep(3, 21, at.distance_to(player.position))
 	var shot := play(report, at, pitch, gain - 3 + far, null, str(who))
 	if shot is AudioStreamPlayer3D:
-		shot.unit_size = 5.5
+		shot.unit_size = 3.0 if report == "gun_pillow" else 5.5
 		shot.attenuation_filter_cutoff_hz = lerpf(6800, 1550, far)
 		shot.attenuation_filter_db = -21
-		shot.bus = "Across" if far > 0.15 else "Rooftop"
+		if report != "gun_pillow":
+			shot.bus = "Across" if far > 0.15 else "Rooftop"
 
 func play(sound: String, at = null, pitch := 1.0, louder := 0.0, source: Node3D = null, who := "") -> Node:
 	if over and collapse and collapse.how == "out" and is_instance_valid(collapse.wayout) and collapse.wayout.quiet:

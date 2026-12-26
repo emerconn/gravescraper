@@ -24,6 +24,8 @@ How to run them is in [AGENTS.md](../AGENTS.md). This is what each of them does.
 
 - `--fight=shock` records a generator catching seven of them, through the release.
 
+- `--fight=pillow` compares the SMG with and without Dead Man's Pillow. It checks the shot ends before the next, even at level II, and a friend's shot stays dry.
+
 ## Files
 
 | File | What it does |

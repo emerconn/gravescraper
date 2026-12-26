@@ -130,8 +130,21 @@ static func guns(r: Dictionary) -> void:
 		{t = [[0.006, 0.23, 0.54, 375, 148, 0.001, 19], [0.009, 0.19, 0.39, 650, 298, 0.001, 24]]}]))
 	r.gun_crossbow = take("rack", mix([blow(0, 0.13, 1.3, 2100, 77), ticks(0.008, 0.044, 1.0, 1930, 3),
 		sweep(0.017, 0.21, 1.05, 6100, 850, 0.09), ring(0.025, 0.24, 0.55, 524)]))
-	r.gun_pillow = take("gore", mix([blow(0, 0.083, 1.4, 880, 84), sweep(0.003, 0.103, 0.56, 2300, 480, 0.19),
-		blow(0.037, 0.034, 0.37, 1830, 228)]), 0.17)
+	# The Pillow vents in a short "ft", then you hear the bolt run back
+	# and seat. Even slowed by both upgrades it closes before the next shot.
+	r.gun_pillow = []
+	for i in 4:
+		var close := randf_range(0.034, 0.039)
+		var pop := randf_range(453, 532)
+		var vent := {n = [[0, 0.012, 0.42, 4310, 1600, 923, 0.0005, 194],
+				[0.001, 0.042, 1.33, 5780, 830, 605, 0.005, 61],
+				[0.003, 0.031, 0.8, 1650, 387, 166, 0.001, 76]],
+			t = [[0, 0.037, 1.45, pop, 82, 0.0003, 90], [0.0006, 0.047, 1.98, pop * 3.85, 289, 0.0017, 92],
+				[0.004, 0.041, 1.31, pop * 3.11, 651, 0.0028, 107],
+				[0.002, 0.038, 0.8, pop * 3.43, 593, 0.001, 104]]}
+		var bolt := mix([blow(0.021, 0.011, 0.46, 7340, 387), ring(0.022, 0.014, 0.46, 1390),
+			blow(close, 0.014, 0.76, 5170, 224), ring(close, 0.016, 0.43, 2380)])
+		r.gun_pillow.append(take("rack", mix([vent, bolt]), 0.21, i))
 	r.gun_snow = take("gun_freeze", mix([sweep(0, 0.28, 1.3, 5100, 710, 0.14),
 		blow(0, 0.13, 0.74, 1300, 98), ticks(0.02, 0.17, 0.38, 3580, 11, 1.0)]))
 	r.gun_switch = take("gun_pistol", mix([blow(0, 0.054, 1.3, 2730, 96), blow(0.03, 0.026, 0.54, 6800, 310),

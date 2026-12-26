@@ -228,7 +228,7 @@ const LEVELS := {
 	drag = -2.5, scramble = 0.5, crawl = -1.0, jostle = -5.0, tread = 4.5, fists = 5.0,
 	glove = -4.5, rail = -4.0, slide_hand = -12.0, rebuff = 2.0, struggle = -3.0,
 	gun_bow = 4.0, gun_crossbow = 6.5, gun_slug = 10.0, gun_choke = 10.0, gun_fan = 8.5, gun_switch = 7.5,
-	gun_pillow = 0.0, gun_snow = 2.5, repulse = 6.5, meat = 7.0, masonry = 7.5, airburst = 8.0,
+	gun_pillow = 0.5, gun_snow = 2.5, repulse = 6.5, meat = 7.0, masonry = 7.5, airburst = 8.0,
 	bellow = 4.0, defiance = 3.0, heave = 2.5,
 	squelch = -1.0, rasp = 0.5, lunge = 2.5,
 	kneel = 5.0, knuckle = 3.0, shoulder = 2.0, ram = 6.0, topple = 5.5, teeter = 3.0, splinter = 4.0, wreck = 6.0,

@@ -31,6 +31,8 @@ paths:
 
 - `blood_floor` comes from the first nearby floor hit in `stain` or its downward `drip` ray. The next 155 ms of drops belong to that slap. No extra rays or network messages.
 
+- `outside_shot` keeps a friend's `gun_pillow` on World. The rooftop and street echoes would fill the gaps between shots.
+
 ## Files
 
 | File | What it does |
