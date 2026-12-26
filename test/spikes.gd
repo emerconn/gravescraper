@@ -412,8 +412,8 @@ await crowd.call(20)
 var them := get_tree().get_nodes_in_group("enemies")
 for k in 4: # into the ones behind you, all at once
 	them[k].position = from + Vector3((k - 1.5) * 1.2, 0, 2.0)
-	for n in 3:
-		them[4 + k * 3 + n].position = from + Vector3((k - 1.5) * 1.2 + (n - 1) * 0.5, 0, 4.4 + n * 0.6)
+	for side in 3:
+		them[4 + k * 3 + side].position = from + Vector3((k - 1.5) * 1.2 + (side - 1) * 0.5, 0, 4.4 + side * 0.6)
 	Enemy.Headlong.new(them[k], Vector3.BACK, k % 2 == 1)
 await watch.call("four of them going into a crowd", 1.5)
 await crowd.call(12)

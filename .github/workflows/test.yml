@@ -45,7 +45,7 @@ jobs:
           mine=$(echo $all | tr ' ' '\n' | grep -vx web | awk -v part=$PART 'NR % 10 == part' | tr '\n' ' ')
           [ "${mine% }" ] || exit 0
           for s in $mine; do
-            (from=$SECONDS; SUITES=$s GODOT=~/godot ./test.sh > /tmp/$s 2>&1; ok=$?
+            (from=$SECONDS; SUITES=$s GODOT=~/godot ./test.sh > /tmp/$s 2>&1 && ok=0 || ok=1
             echo "RESULT $s: $(tail -1 /tmp/$s) ($((SECONDS - from)) s)"; exit $ok) & pids="$pids $!"
           done
           status=0
