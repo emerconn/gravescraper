@@ -55,7 +55,7 @@ func finish() -> void:
 	check(forgotten.is_empty(), "nothing is left behind in memory %s" % [forgotten.slice(0, 6)])
 	# Quitting while other threads are still making sounds hangs.
 	var sfx = load("res://game/sfx.gd")
-	while sfx.started and sfx.all.size() < sfx.recipes().size():
+	while sfx.started and (sfx.all.is_empty() or sfx.pending > 0):
 		OS.delay_msec(20)
 		await process_frame
 	for i in 200: # and the last variants
@@ -4000,11 +4000,14 @@ func guns() -> void:
 
 	# Every sound the code asks for exists.
 	var sfx = load("res://game/sfx.gd")
-	for i in 600:
-		if sfx.all.size() == sfx.recipes().size():
-			break
+	# CI shares two cores between several games. Give the workers time and avoid
+	# rebuilding hundreds of randomized recipes on every frame while we wait.
+	var expected: Dictionary = sfx.recipes()
+	var deadline := Time.get_ticks_msec() + 90000
+	while (sfx.all.is_empty() or sfx.pending > 0) and Time.get_ticks_msec() < deadline:
 		await process_frame
 		OS.delay_msec(10)
+	check(sfx.pending == 0 and expected.keys().all(func(n): return n in sfx.all), "every sound finished rendering")
 	var missing := []
 	var asks := RegEx.create_from_string('play\\("(\\w+)"')
 	for file in ["arena", "enemy", "player", "shop"]:

@@ -749,9 +749,12 @@ static func finish(out: PackedFloat32Array, rate: int, loud: float, loops := fal
 	var data := PackedByteArray()
 	data.resize(out.size() * 2)
 	var gain := loud * 32000 / peak
-	var fade := mini(out.size() / 8, rate / 50)
-	for i in out.size():
-		data.encode_s16(i * 2, int(out[i] * gain * (1.0 if loops else minf(1, float(out.size() - 1 - i) / fade))))
+	var fade := 0 if loops else mini(out.size() / 8, rate / 50)
+	var end := out.size()
+	for i in end - fade:
+		data.encode_s16(i * 2, int(out[i] * gain))
+	for i in range(end - fade, end):
+		data.encode_s16(i * 2, int(out[i] * gain * (end - 1 - i) / fade))
 	var wav := AudioStreamWAV.new()
 	wav.format = AudioStreamWAV.FORMAT_16_BITS
 	wav.mix_rate = rate
