@@ -6,17 +6,22 @@ room() {
 	[ "$GODOT" ] && return
 	while [ "$(docker ps -q --filter ancestor=godot-arm | wc -l)" -ge 13 ]; do sleep $((1 + $$ % 3)); done
 }
+# In the container, on a copy of the project: through the folder it shares with the Mac everything takes three times as long.
+inside() {
+	how="$1 $2"; shift 2
+	docker run --rm --init $how -v "$PWD":/game:ro --entrypoint sh godot-arm -c 'mkdir /tmp/g && cp -r game test web project.godot export_presets.cfg /tmp/g && cd /tmp/g && exec "$@"' sh "$@"
+}
 suite() {
 	if [ "$1" = web ]; then
 		node test/test_web.mjs
 	elif [ "$1" = climb ] || [ "$1" = fight ] || [ "$1" = join ] || [ "$1" = down ] || [ "$1" = kinds ] || [ "$1" = wings ] || [ "$1" = faces ] || [ "$1" = alone ] || [ "$1" = shows ] || [ "$1" = bang ] || [ "$1" = chiefs ] || [ "$1" = walls ]; then # several games together
-		if [ "$GODOT" ]; then test/coop.sh "$1"; else docker run --rm --cpu-shares 8192 -v "$PWD":/game --entrypoint sh godot-arm test/coop.sh "$1"; fi # these run in real time, so they go before the rest
+		if [ "$GODOT" ]; then test/coop.sh "$1"; else inside --cpu-shares 8192 test/coop.sh "$1"; fi # these run in real time, so they go before the rest
 	else
 		case $1 in ram|hurler|climber|wheel) from=test/test_bosses.gd ;; *) from=test/test_fps.gd ;; esac
 		if [ "$GODOT" ]; then # as in build.sh
 			$GODOT --headless --fixed-fps 60 --script $from -- "$1"
 		else
-			docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script $from -- "$1"
+			inside --cpu-shares 1024 godot --headless --fixed-fps 60 --script $from -- "$1"
 		fi
 	fi
 }
