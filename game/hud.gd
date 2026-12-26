@@ -1,8 +1,8 @@
 extends CanvasLayer
 # What you see that isn't the world. It's meant to happen to you and not to look like an interface: your heart in its ribs, which
-# is your health and your breath (chest.gd); the blood on your eyes and the veins in them (eyes.gd); a toe tag on your gun with
-# what's in it (tag.gd); and the ones that are left, who hang over the top of your view and look down at you. Things have tags,
-# and the rest is scratched. What you don't need right now isn't there, and what's urgent gets in your face.
+# is your health and your breath (chest.gd); the blood on your eyes and the veins in them (eyes.gd); what's in your gun, in the
+# lower right corner; and the ones that are left, who hang over the top of your view and look down at you. Things have tags, and the
+# rest is scratched. What you don't need right now isn't there, and what's urgent gets in your face.
 # Most of it is drawn by hand in paint(). Sizes are for a screen 648 high; it stretches from there.
 
 const Console := preload("res://game/console.gd")
@@ -12,7 +12,6 @@ const Floors := preload("res://game/floors.gd")
 const Letters := preload("res://game/letters.gd")
 const Eyes := preload("res://game/eyes.gd")
 const Chest := preload("res://game/chest.gd")
-const Tag := preload("res://game/tag.gd")
 const Grave := preload("res://game/grave.gd")
 const Signs := preload("res://game/signs.gd")
 const Quality := preload("res://game/quality.gd")
@@ -46,7 +45,6 @@ var step_was := 0
 var eyes := Eyes.new()
 var chest := Chest.new()
 var cans := {} # soda: seconds since you drank it, or below 0 since you lost it
-var tag: Tag
 var grave: Grave # the menu
 var bare := false # inside something with gauges of its own: no health, no ammo, no crosshair
 var pulse := 0.0: # 1 at every heartbeat
@@ -71,6 +69,10 @@ var signs := Signs.new(self) # which tag and which arrow you see, and where
 var asked: String: # what that tag says
 	get: return signs.said
 var asked_for := 0.0
+var gun_was := "" # what you had in your hands,
+var gun_for := 0.0 # for how long,
+var shots := 0 # how much was in it
+var fired := 0.0 # and 1 right after a shot
 var had := [] # what you carried the last time it changed
 var had_for := 0.0
 var arena: Node3D
@@ -152,9 +154,6 @@ func _ready() -> void:
 	fps.modulate = DIM_BONE
 	fps.offset_top = 3
 	remember()
-	tag = Tag.new(arena, self)
-	arena.player.camera.add_child(tag)
-	tag.fit(get_viewport().get_oversampling())
 	add_child(console)
 	console.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE, Control.PRESET_MODE_MINSIZE, 24)
 	if arena.need_mouse:
@@ -176,8 +175,6 @@ func fit_sheet() -> void:
 	painted = -9.0
 	signs.fixed = false
 	make_letters()
-	if tag:
-		tag.fit(get_viewport().get_oversampling())
 
 # The settings, as you left them. What you see of these is in the grave.
 func remember() -> void:
@@ -564,6 +561,7 @@ func paint() -> void:
 		elif not bare:
 			paint_health()
 			paint_sodas()
+			paint_ammo()
 			paint_side()
 		paint_watchers()
 		paint_floor()
@@ -593,6 +591,90 @@ func paint_health() -> void:
 				ink.draw_line(at + Vector2(-32, -2), at + Vector2(3, -17), color, 3)
 			else:
 				ink.draw_line(at + Vector2(hash(k) % 3 - 1, 0), at + Vector2(hash(k * 3) % 3 - 1, -17), color, 3)
+
+# What's in your gun, in the lower right corner, across from your heart: a round for each shot under it, and small beside it what's left.
+# It once hung from the gun on a paper tag, and the user found that weird.
+func paint_ammo() -> void:
+	var p = arena.player
+	var g: Dictionary = p.weapon()
+	var s: Dictionary = g.stats
+	var now := in_it()
+	fired = fired * exp(-ago * 11)
+	if g.id != gun_was:
+		gun_was = g.id
+		gun_for = 0.0
+	elif g.ammo < shots:
+		fired = 1.0
+	shots = g.ammo
+	gun_for += ago
+	var seen := see("ammo", not p.hands_full() and p.fall.armed() and p.stowed < 0.5 and p.gun.visible, ago)
+	if seen <= 0:
+		return
+	var low := runs_low()
+	var right: float = ink.size.x - 20
+	var at := Vector2(right, ink.size.y - 42) + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * low * (1.5 + pulse * 3)
+	var bone := BONE.lerp(Color("ff3a26"), clampf(low * 1.3 + pulse * 0.3 * low, 0, 1))
+	var known := lerpf(1.0, 0.5, smoothstep(3.0, 4.0, gun_for)) # its name matters when you've just got it out
+	signs.takes("gun", Rect2(right - 194, ink.size.y - 122, 208, 116))
+	text(Vector2(right, ink.size.y - 100), s.name, 17, Color(Color(s.glow).lerp(BONE, 0.55), seen * known), 1, plain, 5)
+	if g.has("away"):
+		text(at + Vector2(0, 14), "IN THE MACHINE", 30, Color("ff3a26", seen), 1)
+	elif s.has("heat"):
+		text(at, "TOO HOT" if p.reloading > 0 else "%d%%" % roundi(p.heat * 100), 48, Color(BONE.lerp(Color("ff6a1a"), p.heat), seen), 1)
+		bar(right, p.heat, Color("ff6a1a"), seen)
+	elif s.get("mode") == "swing":
+		for k in 3: # what it has cut
+			ink.draw_line(Vector2(right - 20 - k * 24, at.y), Vector2(right - 6 - k * 24, at.y - 38), Color(Color("b3160e"), seen), 5)
+	else:
+		if g.reserve or s.reserve:
+			at.x -= text(at, str(g.reserve), 24, Color(BONE if g.reserve else Color("ff3a26"), 0.8 * seen), 1) + 14
+		var hot: int = g.get("hot", 0)
+		var wide := text(at + Vector2(0, -5 * fired), str(now), 64, Color(Color("ff7a22") if hot > 0 and now else bone, seen), 1)
+		if now == 0 and g.reserve == 0: # crossed out
+			ink.draw_line(at + Vector2(-wide - 6, -4), at + Vector2(6, -40), Color(Color("d0200f"), seen), 6)
+		rounds(right, now, s.mag, hot, seen)
+
+# One for each shot, standing side by side like in a magazine, and what's gone is only a shadow. Too many of them are a bar.
+func rounds(right: float, now: int, most: int, hot: int, seen: float) -> void:
+	var each := minf(188.0 / most, 11.0)
+	if each < 2.4:
+		bar(right, float(now) / most, Color("c99a4a"), seen)
+		return
+	var black: int = arena.player.smith.black()
+	var fat := maxf(each - 1.6, 1.4)
+	var top: float = ink.size.y - 32
+	for k in most:
+		var x := right - (k + 1) * each + each - fat
+		var there := k < now
+		var color := Color("c99a4a") if there else Color(0.02, 0.02, 0.02)
+		if there and k + 1 == black:
+			color = Color("d0200f")
+		elif there and now - k <= hot:
+			color = Color("ff6a1a")
+		ink.draw_rect(Rect2(x, top + 4, fat, 11), Color(color, (1.0 if there else 0.45) * seen))
+		ink.draw_rect(Rect2(x + fat * 0.2, top, fat * 0.6, 4), Color(color.lightened(0.25) if there else color, (1.0 if there else 0.45) * seen)) # its tip
+
+func bar(right: float, share: float, color: Color, seen: float) -> void:
+	ink.draw_rect(Rect2(right - 188, ink.size.y - 32, 188, 12), Color(INK, INK.a * seen))
+	ink.draw_rect(Rect2(right - 187 * share, ink.size.y - 31, 187 * share, 10), Color(color, seen))
+
+# 0 with plenty in your gun, 1 with nothing.
+func runs_low() -> float:
+	var p = arena.player
+	var g: Dictionary = p.weapon()
+	if g.stats.has("heat"):
+		return p.heat if p.heat > 0.6 else 0.0
+	if g.stats.get("mode") == "swing" or g.has("away"):
+		return 0.0
+	return clampf(1 - float(g.ammo) / maxf(g.stats.mag * 0.3, 1.01), 0, 1)
+
+# What's in the magazine, which fills up as you reload.
+func in_it() -> int:
+	var p = arena.player
+	var g: Dictionary = p.weapon()
+	if p.reloading <= 0:
+		return g.ammo
+	return int(mini(g.stats.mag, g.ammo + g.reserve) * (1 - clampf(p.reloading / p.reload_time, 0, 1)))
 
 # The cans you've drunk, in a row over your heart for as long as they work. A new one says what it is, and lost ones drop away.
 func paint_sodas() -> void:
@@ -848,9 +930,10 @@ func paint_side() -> void:
 	if now != had:
 		had = now
 		had_for = 0
-	var low: bool = Tag.urgent(p, p.weapon()) > 0.6
+	var low: bool = runs_low() > 0.6
 	var seen := see("side", had_for < 3.5 or arena.next != null or low or arena.danger.level > 0.75, ago)
-	var at := Vector2(ink.size.x - 16 + 30 * (1 - seen), ink.size.y - 20)
+	var under: float = ink.size.y - 20 - 98 * shows.get("ammo", 0.0) # over what's in your gun
+	var at := Vector2(ink.size.x - 16 + 30 * (1 - seen), under)
 	if seen > 0:
 		if p.guns.size() > 1:
 			var other: Dictionary = p.guns[1 - p.slot]
@@ -860,8 +943,8 @@ func paint_side() -> void:
 				var thing: Dictionary = Shop.Kit.ALL[p.kit.have[i]]
 				at.y -= label(at, str(i + 3), thing.name, Color(thing.color), seen, false)
 	at.x = ink.size.x - 16
-	if seen > 0 and at.y < ink.size.y - 20:
-		signs.takes("side", Rect2(at.x - 200, at.y, 216, ink.size.y - at.y))
+	if seen > 0 and at.y < under:
+		signs.takes("side", Rect2(at.x - 200, at.y, 216, under - at.y))
 	var full: Array = p.smith.gauge() if p.gun.visible else []
 	if full: # what's fitted to your gun, and whether it's ready
 		var ready: bool = full[1] >= 0.999

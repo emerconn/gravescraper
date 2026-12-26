@@ -342,7 +342,6 @@ func screen() -> Rect2:
 # Everything that's on the view, by name.
 func all() -> Dictionary:
 	var found := there.merged(moving)
-	found.gun = hud.tag.area()
 	found.cross = cross()
 	for what: String in found.keys():
 		if not found[what].has_area():
