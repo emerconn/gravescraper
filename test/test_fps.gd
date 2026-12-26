@@ -56,6 +56,7 @@ func _initialize() -> void:
 		["kaboom"]:
 			var a: Node3D = await new_game(true)
 			clear(a)
+			reds(a.city.Film)
 			await lightning(a, a.player)
 			await kaboom(a, a.player)
 			a.free()
@@ -2953,6 +2954,16 @@ func crows() -> void:
 	await crows_among_walls()
 
 # It comes from a tower, so that's where the light is. Then the tower goes dark, and the moon is back where it was.
+# These are what the tone mapping makes of them.
+func reds(film) -> void:
+	for c: String in ["921000", "db4e32", "fd8a6d"]: # in the dark, at a lamp, next to an explosion
+		var was := Color(c)
+		var is_now: Color = film.grade(was.r, was.g, was.b, Color.WHITE, Color.WHITE, 1.0, 0.5)
+		check(film.spilled(was.r, was.g, was.b) > 0.8 and is_now.r > is_now.g * 2.8 and is_now.r > is_now.b * 2.8, "blood is red in any light (%s: %s)" % [c, is_now.to_html(false)])
+	for c: String in ["c9774a", "d38466", "c66516", "d66693"]:
+		var was := Color(c)
+		check(film.spilled(was.r, was.g, was.b) < 0.2, "and rust, brick, fire and roses are not blood (%s)" % c)
+
 func lightning(a, p) -> void:
 	stand_at(a, p, Vector3(18, 0, 18))
 	a.city.strike = INF

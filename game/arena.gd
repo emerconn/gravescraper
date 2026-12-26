@@ -106,6 +106,7 @@ const STAINS := 10 # that land in one physics step
 # fingers and drops around it. Soot (see-through in its colour) is thick in the middle and crumbles away.
 const MARKS := """
 shader_type spatial;
+varying flat float wet;
 varying vec3 at;
 varying vec2 inside;
 varying flat vec3 middle;
@@ -118,10 +119,11 @@ void vertex() {
 	middle = MODEL_MATRIX[3].xyz;
 	long = MODEL_MATRIX[0].xyz;
 	wide = MODEL_MATRIX[2].xyz;
+	wet = step(0.9, COLOR.a);
 }
 void fragment() {
 	float far = clamp(length(fwidth(at)) / 0.07 - 0.4, 0.0, 1.0); // blocks smaller than a pixel would flicker
-	if (COLOR.a < 0.9) {
+	if (wet < 0.5) {
 		vec3 block = floor(at / 0.07);
 		float out_there = distance((block + 0.5) * 0.07, middle) / (length(long) * 0.5) * (0.8 + 0.5 * rnd(floor(block / 3.0)));
 		float grain = rnd(block);
@@ -138,12 +140,11 @@ void fragment() {
 		float deep = smoothstep(0.0, 0.7, (edge - reach) * min(sqrt(l), 1.2) * 1.6);
 		ALBEDO = COLOR.rgb * mix(1.5, 0.42, deep) * (0.8 + 0.4 * grain);
 		vec3 tilt = vec3(rnd(block + 3.0), rnd(block + 5.0), rnd(block + 9.0)) - 0.5; // or a big one mirrors a lamp as one white square
-		NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(tilt, 0.0)).xyz * 0.4 * (1.0 - far));
-		ROUGHNESS = mix(0.32, 0.14, deep);
-		SPECULAR = 0.8;
+		NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(tilt, 0.0)).xyz * 0.7 * (1.0 - far));
+		ROUGHNESS = 1.0;
 	}
 }
-"""
+""" + Bits.WET
 const SEEN := 1 << 8 # the render layer of everybody who wants to kill you, and of what you hold (sheen in player.gd)
 const SOOT := Color(0.075, 0.065, 0.058, 0.5)
 const MAX_LINES := 1200.0 # the 3D view is drawn at most this tall, then stretched; the text stays sharp
@@ -3066,7 +3067,7 @@ func show_blast(at: Vector3, reach: float, sound: String) -> void:
 	core.shine = 5
 	core.life = 0.13
 	core.fastest = 3
-	var fire := burst(at, Color("ff7a20"), 24 if reach < 3 else 46, 0.55 * big)
+	var fire := burst(at, Color("ff7a20"), 24 if reach < 3 else 72, 0.5 * big)
 	fire.burns = true
 	fire.shine = 3.0
 	fire.life = 0.55 if reach < 3 else 0.95
@@ -3085,7 +3086,7 @@ func show_blast(at: Vector3, reach: float, sound: String) -> void:
 	smoke.damping = 2.6 * reach
 	smoke.gravity = 1.8
 	for p: Bits.Burst in [fire, core, smoke]:
-		p.smallest = 0.5
+		p.smallest = 0.3
 		p.shrinks = true
 	core.gravity = 0.0
 	var sparks := burst(at, Color("ffb050"), 40, 0.04)
@@ -3136,7 +3137,7 @@ func burst(at: Vector3, color: Color, amount: int, size := 0.045) -> Bits.Burst:
 func tracer(from: Vector3, to: Vector3, color := Color("ffe08a"), width := 0.02, time := 0.05, muzzle: Node3D = null, shortest := 0.5) -> void:
 	if coop and not quiet:
 		coop.streak([from, to, color, width, time, shortest])
-	var m := mesh_box(Vector3(width, width, 1), glow(color, 3))
+	var m := mesh_box(Vector3(width, width, 1), glow(color, 1.7))
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	m.add_to_group("tracers")
 	game.add_child(m)

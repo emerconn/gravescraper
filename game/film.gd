@@ -10,6 +10,8 @@ const N := 32 # steps in a table, for each of red, green and blue
 const SLIDE := 0.16 # how much of the way to the next theme's colours it goes at a time,
 const EVERY := 0.07 # and the seconds between
 const YOURS := "" # the theme of your grave, which has none
+const BACK_OUT := Basis(Vector3(0.57077, 0.13062, 0.08907), Vector3(0.37762, 0.84296, 0.18740), Vector3(0.05161, 0.02642, 0.72353))
+const BACK_IN := Basis(Vector3(2.11447, -0.37050, -0.16593), Vector3(-1.02738, 1.55293, -0.25472), Vector3(-0.08709, -0.18242, 1.42065))
 const STARK := "lightning" # and as long as that lasts there's only black, white and blood (bolt.gd)
 
 var tables := {} # theme: [its slices, and the same nearly see-through, to be laid over another's]
@@ -142,6 +144,7 @@ static func starkly() -> Array[Image]:
 				var l := from.x * 0.3 + from.y * 0.5 + from.z * 0.2
 				l = lerpf(l, smoothstep(0.05, 0.72, l), 0.85) # and hardly anything between
 				var red := smoothstep(0.62, 0.8, (from.x - maxf(from.y, from.z)) / maxf(from.x, 0.03)) * smoothstep(0.17, 0.34, from.x) * (1 - smoothstep(0.04, 0.14, (from.y - from.z) / maxf(from.x, 0.03))) # no brick and no rust
+				red = maxf(red, spilled(from.x, from.y, from.z))
 				all[i] = lerpf(l * 0.95, minf(from.x * 1.5, 1.0), red)
 				all[i + 1] = lerpf(l * 0.985, from.y * 0.3, red)
 				all[i + 2] = lerpf(minf(l * 1.09 + 0.01, 1.0), from.z * 0.3, red)
@@ -149,6 +152,26 @@ static func starkly() -> Array[Image]:
 				i += 4
 		out.append(packed(all))
 	return out
+
+# How much of a bright color is blood in the light of a lamp, a shot or a fire. The tone mapping makes that orange, and then pink, so what counts is
+# what it was before: this goes the same way back (tonemap_agx in the engine, at the middle of the slider).
+static func spilled(r: float, g: float, b: float) -> float:
+	if r < 0.35 or r < maxf(g, b) * 1.25:
+		return 0.0
+	var c := Color(r, g, b).srgb_to_linear()
+	var v := BACK_OUT * Vector3(c.r, c.g, c.b)
+	for k in 3:
+		v[k] = before(clampf(v[k], 0, 0.999))
+	v = BACK_IN * v
+	return smoothstep(0.93, 0.975, (v.x - maxf(v.y, v.z * 0.8)) / maxf(v.x, 0.001))
+
+static func before(y: float) -> float:
+	if y < 0.18:
+		return pow(0.5819 * y / (1 - y), 1 / 1.2)
+	y -= 0.18
+	var a := 0.984 / 311.44
+	var b := 0.984 - y * 1.2
+	return 0.18 + (sqrt(b * b + 4 * a * y) - b) / (2 * a)
 
 static func packed(all: PackedFloat32Array) -> Image:
 	var out := Image.create_from_data(N, N, false, Image.FORMAT_RGBAF, all.to_byte_array())
@@ -163,6 +186,7 @@ static func grade(r: float, g: float, b: float, lamp: Color, shade: Color, left:
 	left = lerpf(left, 1.0, smoothstep(0.55, 0.9, strong) * smoothstep(0.3, 0.6, most))
 	# Blood is what's red and nothing else. Rust, brick and wood have some yellow in them, and roses some blue.
 	var red := smoothstep(0.76, 0.9, (r - maxf(g, b)) / maxf(r, 0.03)) * smoothstep(0.03, 0.14, r) * (1 - smoothstep(0.05, 0.14, (g - b) / maxf(r, 0.03)))
+	red = maxf(red, spilled(r, g, b) * smoothstep(0.35, 0.5, r))
 	var much := (1 + 0.5 * smoothstep(0.02, 0.25, l) * smoothstep(1.0, 0.6, l)) * left # the film took some away
 	var c := Color(l + (r - l) * much, l + (g - l) * much, l + (b - l) * much)
 	# What has light on it goes one way, and what hasn't the other. A lamp's light is warm, or bright.

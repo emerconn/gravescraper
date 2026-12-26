@@ -1608,7 +1608,7 @@ func bullets(s: Dictionary) -> void:
 		if s.has("blast"):
 			arena.blast(shot.end, s.blast, s.damage, true, "meat" if shot.hits else "masonry" if shot.wall else "airburst")
 		if i < 4: # enough to see the spread
-			trail(shot.end, color, s.get("wide", 0.02), 0.05 if not s.has("wide") else 0.16)
+			trail(shot.end, color, s.get("wide", 0.013), 0.05 if not s.has("wide") else 0.16)
 	if saved and randf() < luck:
 		weapon().ammo = mini(weapon().ammo + 1, s.mag)
 	if "heavy" in perks:

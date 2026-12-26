@@ -15,8 +15,9 @@ shader_type spatial;
 render_mode skip_vertex_transform, shadows_disabled;
 """ + Bits.SHARED + """
 varying vec3 paint;
-varying vec3 light;
+varying vec3 lit;
 varying float thin;
+varying float wet;
 vec3 fly(vec3 way, float t, float fall) { // from the wound
 	return way * t + upwards * fall * t * t * 0.5;
 }
@@ -77,8 +78,9 @@ void vertex() {
 	vec3 along = p1 - p0, mid = (p0 + p1) * 0.5;
 	float far = length(along);
 	paint = vec3(0.0);
-	light = vec3(0.0);
+	lit = vec3(0.0);
 	thin = 0.0;
+	wet = 1.0;
 	if (!out_yet || age < 0.0 || u > 1.0 || far < 0.0005 || dot(mid, way) > reach || dot(mid, upwards) < ground) {
 		VERTEX = vec3(0.0, 0.0, 10.0);
 	} else {
@@ -107,9 +109,9 @@ void vertex() {
 		vec3 q = x * VERTEX.x * big.x + y * VERTEX.y * big.y + z * VERTEX.z * big.z;
 		vec3 n = normalize(x * NORMAL.x + y * NORMAL.y + z * NORMAL.z + normalize(x * VERTEX.x + y * VERTEX.y + z * VERTEX.z * 0.4) * 0.9 + sway * (1.0 - split)); // round to the light
 		thin = 1.0 - smoothstep(0.012, 0.05, depth);
-		paint = mix(vec3(0.16, 0.0, 0.004), vec3(0.66, 0.014, 0.009), thin) * (kind == 1 ? 0.45 + 0.65 * own.x : 0.75 + 0.4 * own.x);
+		paint = mix(vec3(0.3, 0.0, 0.006), vec3(0.74, 0.014, 0.009), thin) * (kind == 1 ? 0.45 + 0.65 * own.x : 0.75 + 0.4 * own.x);
 		vec3 at = m[3].xyz + mid + q;
-		light = paint * flared(at, n, 0.35);
+		lit = paint * (1.0 - 1.0 / (1.0 + flared(at, n, 0.35).r));
 		VERTEX = (VIEW_MATRIX * vec4(at, 1.0)).xyz;
 		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	}
@@ -117,11 +119,10 @@ void vertex() {
 void fragment() {
 	float rim = pow(1.0 - clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0), 2.0);
 	ALBEDO = paint;
-	ROUGHNESS = 0.1;
-	SPECULAR = 0.95;
-	EMISSION = light + paint * (0.1 + 0.4 * thin * (0.3 + rim)); // light comes through where it's thin
+	ROUGHNESS = 1.0;
+	EMISSION = lit + paint * (0.2 + 0.4 * thin * (0.3 + rim)); // it's never lost in the dark, and light comes through where it's thin
 }
-"""
+""" + Bits.WET
 
 var arena: Node3D
 var swarm: Bits.Swarm
@@ -147,7 +148,7 @@ func _process(_delta: float) -> void:
 		var fast: float = 2.6 + sqrt(much) * 2.4
 		match w.how:
 			"arc":
-				throw("arc", w.at, w.dir * fast * 0.95, 0.035 + 0.012 * minf(much, 3), 0.95, 0.75, w.across)
+				throw("arc", w.at, w.dir * fast * 0.95, 0.028 + 0.008 * minf(much, 3), 0.95, 0.75, w.across)
 				if much > 2:
 					throw("jet", w.at, (w.dir + Vector3.UP * 0.4) * fast * 0.8, 0.045, 0.4, 0.8)
 			"sheet":
@@ -156,9 +157,9 @@ func _process(_delta: float) -> void:
 					throw("sheet", w.at, (w.dir + aside + Vector3.UP * randf_range(0.0, 0.7)).normalized() * fast * randf_range(0.8, 1.15), 0.055, randf_range(0.3, 0.55), 0.7)
 				throw("jet", w.at, (w.dir * 0.4 + Vector3.UP * randf_range(0.5, 1.0)).normalized() * fast * 1.1, 0.05, 0.6, 0.85)
 			_:
-				throw("jet", w.at, (w.dir + Vector3.UP * randf_range(0.1, 0.4)).normalized() * fast, 0.03 + 0.014 * minf(much, 2), 0.3, randf_range(0.6, 0.85))
-				if much > 0.45: # and some comes back out, or whoever you shot hides it all from you
-					throw("jet", w.at, (w.dir * -0.25 + Vector3.UP * randf_range(0.4, 0.9) + w.dir.cross(Vector3.UP) * randfn(0, 0.7)).normalized() * fast * 0.75, 0.027 + 0.01 * minf(much, 2), 0.45, 0.7)
+				throw("jet", w.at, (w.dir + Vector3.UP * randf_range(0.1, 0.4)).normalized() * fast * 1.1, 0.034 + 0.014 * minf(much, 2), 0.3, randf_range(0.6, 0.85))
+				if much > 0.28: # and some comes back out, or whoever you shot hides it all from you
+					throw("jet", w.at, (w.dir * -0.25 + Vector3.UP * randf_range(0.4, 0.9) + w.dir.cross(Vector3.UP) * randfn(0, 0.7)).normalized() * fast * 0.85, 0.032 + 0.01 * minf(much, 2), 0.45, 0.75)
 	waiting.clear()
 
 # way: which way and how fast. across: see above; without one it's any. wide: how far it spreads, in radians. life: in seconds.

@@ -67,12 +67,12 @@ void vertex() { // INSTANCE_CUSTOM: how hot it is, which one, which part of the 
 	VERTEX.xy += (vec2(rnd(id), rnd(id + 1.0)) - 0.5) * 0.7 * (1.0 - heat);
 	heat = clamp(heat - age * 0.45 + (rnd(id + 5.0) - 0.5) * 0.25, 0.0, 1.0);
 	paint = mix(COLOR.rgb * COLOR.rgb * 0.3, COLOR.rgb, smoothstep(0.0, 0.4, heat)); // dark, its colour, and nearly white
-	paint = mix(paint, mix(COLOR.rgb, vec3(1.0, 0.94, 0.8), 0.85), smoothstep(0.62, 0.95, heat)) * mix(0.8, 2.3, heat * heat) * hot;
+	paint = mix(paint, mix(COLOR.rgb, vec3(1.0, 0.94, 0.8), 0.85), smoothstep(0.66, 1.0, heat)) * mix(0.75, 3.4, heat * heat * heat) * hot;
 	paint *= 0.72 + 0.28 * abs(normalize(MODEL_NORMAL_MATRIX * NORMAL).y) + 0.12 * rnd(id + 9.0); // or its blocks melt into one
 }
 void fragment() { ALBEDO = paint; }
 """
-const HOT := "ff9a30"
+const HOT := "ff5a0c"
 static var look: ShaderMaterial
 static var made := {}
 
@@ -135,7 +135,7 @@ static func arc(poses: Array, level: int, glow: Color) -> MultiMesh:
 			var thick := lerpf(0.01, 0.03, out) * (1.0 + 0.4 * level)
 			m.set_instance_transform(j, Transform3D(Basis.looking_at(way, pose.basis.z.normalized()) * Basis.from_scale(Vector3(thick, thick, maxf(way.length() * 1.6, 0.02))), at))
 			m.set_instance_color(j, glow.lerp(Color("a00a0a"), 0.5 * (1 - out)))
-			m.set_instance_custom_data(j, Color(lerpf(0.3, 0.8, out), j, 300 + u * 100, 0))
+			m.set_instance_custom_data(j, Color(lerpf(0.25, 0.62, out), j, 300 + u * 100, 0))
 	return m
 
 # Which gun it belongs to from now on.
@@ -185,9 +185,9 @@ static func build(id: String, level: int, glow: Color) -> MultiMesh:
 		tips = tips.lerp(glow, 0.75)
 	var all := [] # [middle, turned, size, heat, part, how far out, colour]
 	var dull: bool = of.has("dust")
-	var warm := tips if of.has("cold") or of.has("white") else Color("ffb648")
+	var warm := tips if of.has("cold") or of.has("white") else Color("ff8420")
 	if not of.has("tint") and not of.has("dust"):
-		tips = tips.lerp(Color("ff4a10"), 0.6 if level == 0 else 0.2)
+		tips = tips.lerp(Color("e82a04"), 0.6 if level == 0 else 0.2)
 	var add := func(at: Vector3, turned: Basis, size: Vector3, heat: float, part: int, far := 0.0) -> void:
 		all.append([at, turned, size, heat * (0.35 if dull else 1.0), part, far, warm.lerp(tips, smoothstep(0.75, 0.2, heat))])
 	if of.has("ball"):
@@ -230,7 +230,7 @@ static func build(id: String, level: int, glow: Color) -> MultiMesh:
 			for x: int in rows[y].length():
 				if rows[y][x] != ".":
 					var at := Vector3((x - (rows[y].length() - 1) / 2.0) * step, ((rows.size() - 1) / 2.0 - y) * step + step * 2, -of.sign[2] * 2.2)
-					add.call(at, Basis(), Vector3.ONE * step * 0.94, 0.78 if rows[y][x] == "#" else 0.34, 200)
+					add.call(at, Basis(), Vector3.ONE * step * 0.94, 0.7 if rows[y][x] == "#" else 0.32, 200)
 	var m := MultiMesh.new()
 	m.transform_format = MultiMesh.TRANSFORM_3D
 	m.use_colors = true

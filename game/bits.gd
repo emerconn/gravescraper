@@ -5,6 +5,7 @@ extends MultiMeshInstance3D
 # What each block is made of shows by itself: blood and slime are wet and stretch as they fly, small ones that glow are streaks,
 # what `burns` goes from white to black, and `smoke` is a second mesh that you can see through.
 
+const Quality := preload("res://game/quality.gd")
 const EACH := 24 # blocks in one instance
 const MOST := 512 # instances
 const PUFFS := 256 # instances of smoke
@@ -37,12 +38,28 @@ vec3 flared(vec3 at, vec3 n, float around) { // around: how much of it comes thr
 	return sum;
 }
 """
+# What light does to blood, wherever it is: it keeps its own colour next to a fire, too, never gets so bright that nothing of its shape is left, and
+# what glints on it is hard. `wet` has to be there.
+const WET := """
+void light() {
+	float much = max(LIGHT_COLOR.r, max(LIGHT_COLOR.g, LIGHT_COLOR.b)) * ATTENUATION / PI, on = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
+	if (wet > 0.5) {
+		on *= much;
+		DIFFUSE_LIGHT += vec3(on / (1.0 + on * 1.3));
+		SPECULAR_LIGHT += step(0.994, dot(NORMAL, normalize(LIGHT + VIEW))) * min(much, 1.0) * 0.8;
+	} else {
+		DIFFUSE_LIGHT += on * ATTENUATION * LIGHT_COLOR / PI;
+	}
+}
+"""
 const LOOK := """
 varying vec4 paint;
 varying vec3 shine;
 varying float wet;
 varying vec3 cube;
 varying float thick;
+varying float coal;
+varying float parts;
 void vertex() {
 	mat4 m = MODEL_MATRIX; // what a burst is like: see throw()
 	float fast = length(m[0].xyz);
@@ -61,6 +78,8 @@ void vertex() {
 #endif
 	cube = VERTEX;
 	wet = 0.0;
+	coal = 0.0;
+	parts = 1.0;
 	if (age < 0.0 || age > mine || UV.x >= many) {
 		VERTEX = vec3(0.0, 0.0, 10.0); // behind you, and no size at all
 	} else {
@@ -90,13 +109,14 @@ void vertex() {
 		vec3 cube_at = VERTEX;
 		vec3 n = NORMAL;
 #ifndef SMOKE
-		float light = max(COLOR.r, max(COLOR.g, COLOR.b)), grey = min(COLOR.r, min(COLOR.g, COLOR.b));
-		wet = COLOR.a < 0.01 && !burns && grey < light * 0.3 && light > 0.25 ? 1.0 : 0.0;
+		float most = max(COLOR.r, max(COLOR.g, COLOR.b)), grey = min(COLOR.r, min(COLOR.g, COLOR.b));
+		wet = COLOR.a < 0.01 && !burns && grey < most * 0.3 && most > 0.25 ? 1.0 : 0.0;
 		float quick = length(speed);
 		if ((wet > 0.5 || COLOR.a > 0.5 && size < 0.055) && quick > 0.5) { // drawn out along its way
 			float longer = wet > 0.5 ? 1.0 + min(quick * 0.22, 2.2) : 1.0 + min(quick * 0.018 / big, 9.0);
 			vec3 z = speed / quick, x = normalize(cross(z, spin)), y = cross(z, x);
 			float thin = 1.0 / sqrt(longer);
+			big *= mix(smoothstep(0.1, 1.3, length(at - CAMERA_POSITION_WORLD)), 1.0, wet);
 			cube_at = x * VERTEX.x * thin + y * VERTEX.y * thin + z * VERTEX.z * longer;
 			n = x * NORMAL.x + y * NORMAL.y + z * NORMAL.z;
 		} else
@@ -108,20 +128,23 @@ void vertex() {
 		}
 		if (wet > 0.5) { // round like a drop to the light, and nearly black where there's much of it
 			n = normalize(n + normalize(cube_at) * 0.8);
-			paint.rgb *= mix(1.35, 0.35, smoothstep(0.015, 0.07, big) * (0.5 + 0.5 * a.x));
+			paint.rgb *= mix(1.3, 0.55, smoothstep(0.015, 0.07, big) * (0.5 + 0.5 * a.x));
 		}
 		if (burns) { // white, yellow, orange, red, and black
-			float heat = 1.0 - u * (0.65 + 0.5 * b.y);
-			vec3 fire = mix(vec3(0.9, 0.12, 0.01), vec3(1.0, 0.45, 0.06), smoothstep(0.35, 0.6, heat));
-			fire = mix(fire, vec3(1.0, 0.86, 0.55), smoothstep(0.68, 0.95, heat));
-			shine = fire * smoothstep(0.12, 0.5, heat) * mix(1.0, 1.0 + COLOR.a, smoothstep(0.3, 0.9, heat)) * (0.6 + 0.4 * abs(n.y)); // or its blocks melt into one
+			float heat = 1.0 - u * (0.55 + 0.6 * b.y);
+			coal = 1.0 - smoothstep(0.1, 0.92, heat);
+			parts = clamp(floor(size / 0.09), 2.0, 9.0);
+			vec3 fire = mix(vec3(0.66, 0.1, 0.0), vec3(1.0, 0.3, 0.012), smoothstep(0.3, 0.6, heat)); // the film (film.gd) makes whatever is bright paler, and what is redder than this would be blood
+			fire = mix(fire, vec3(1.0, 0.72, 0.3), smoothstep(0.72, 0.97, heat));
+			shine = fire * smoothstep(0.1, 0.45, heat) * mix(1.1, 1.0 + COLOR.a, smoothstep(0.62, 0.98, heat)) * (0.6 + 0.4 * abs(n.y)); // or its blocks melt into one
 			paint.rgb = vec3(0.05, 0.043, 0.04);
 		}
 		VERTEX = (VIEW_MATRIX * vec4(at + cube_at * big, 1.0)).xyz;
 #ifdef SMOKE
 		shine += COLOR.rgb * flared(at, n, 1.0);
 #else
-		shine += paint.rgb * flared(at, n, 0.25);
+		vec3 near = flared(at, n, 0.25);
+		shine += paint.rgb * (wet > 0.5 ? vec3(near.r / (1.0 + near.r)) : near);
 #endif
 		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	}
@@ -138,10 +161,16 @@ void fragment() {
 #else
 void fragment() {
 	ALBEDO = paint.rgb;
-	EMISSION = shine + paint.rgb * wet * 0.35 * pow(1.0 - clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0), 2.0); // light comes through where it's thin
-	ROUGHNESS = mix(0.9, 0.12, wet);
-	SPECULAR = mix(0.5, 0.9, wet);
+	float ember = 1.0;
+	if (coal > 0.0) { // what burns down is eaten up, in smaller blocks
+		float grain = fract(sin(dot(floor((cube + 0.5) * parts * 0.999), vec3(12.9898, 78.233, 37.719)) + parts) * 43758.5453);
+		if (grain < coal * 1.3 - 0.45) discard;
+		ember = 1.0 - coal * 0.6 * fract(grain * 7.0);
+	}
+	EMISSION = shine * ember + paint.rgb * wet * (0.12 + 0.35 * pow(1.0 - clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0), 2.0)); // light comes through where it's thin
+	ROUGHNESS = 0.9;
 }
+""" + WET + """
 #endif
 """
 
@@ -293,7 +322,7 @@ static func settle(b: Burst) -> void:
 
 func throw(b: Burst) -> void:
 	settle(b)
-	var left := b.amount
+	var left := b.amount if Quality.level > (1 if b.smoke else 0) else ceili(b.amount * 0.5) # smoke costs a weak chip the most
 	var way := b.direction.normalized() * maxf(b.fastest, 0.001)
 	var paint := b.color # as it is: this renderer turns it into light by itself
 	paint.a = b.shine
