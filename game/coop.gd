@@ -84,6 +84,7 @@ var streaks := [] # of your shots, since the last message
 var finished := false # everybody starts again
 var seen := 0 # how many of theirs you've seen, for the tests
 var shown: Array = [] # what flies about here, and the marks it leaves, since the last message (arena.burst, spray, mark)
+var cuts: Array[Array] = [] # who was cut in half in this step
 var wounds := PackedByteArray() # holes you've made in them since the last message
 var due: Array[Array] = [] # what of theirs is to be seen in a moment: [when, whose, what, values]. A mate is shown a little late, and this goes with it
 
@@ -318,6 +319,9 @@ func step(delta: float) -> void:
 		else:
 			net.tell("died", [f[0], 0, f[2] | KABOOM * int(arena.city.kaboom.sweeping()) | fell, f[3]])
 	fallen.clear()
+	for c: Array in cuts: # after that, because only the dead can be cut
+		net.tell("sliced", c)
+	cuts.clear()
 	for tag: int in roll.keys():
 		if not is_instance_valid(roll[tag]): # one that isn't there would keep the next floor away forever
 			roll.erase(tag)
@@ -1146,7 +1150,7 @@ func wounded(e: Enemy, i: int, at: Vector3, power: int) -> void:
 
 # The plane as its own chest sees it: it may lie somewhere else for the others.
 func sliced(e: Enemy, plane: Plane, way: Vector3) -> void:
-	net.tell("sliced", [e.tag, e.pieces[0].mesh.global_transform.affine_inverse() * plane, way, true])
+	cuts.append([e.tag, e.pieces[0].mesh.global_transform.affine_inverse() * plane, way, true])
 
 # Where the dead go whom you've shot, thrown or cut in the last moments. For everybody else they fall by themselves, and are
 # pulled along.

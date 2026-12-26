@@ -1257,7 +1257,7 @@ func shows() -> void:
 	await all_at("rope")
 	# Their gun and their hands
 	await hold.call("bell")
-	var gibs: int = get_nodes_in_group("gibs").size()
+	var lay: Array = get_nodes_in_group("gibs").map(func(g: Node) -> int: return g.get_instance_id()) # some of it rots away meanwhile, so counting doesn't help
 	if who == 0:
 		p.weapon().ammo = 0
 		await wait(1.6)
@@ -1270,7 +1270,7 @@ func shows() -> void:
 					moved[String(rest[0].name)] = true
 			return moved.has("mag") and moved.has("left") and moved.has("slide") and moved.has("bell"), 4)
 		check(moved.has("mag") and moved.has("left") and moved.has("slide") and moved.has("bell"), "TWO sees them reload, and the bell swing %s" % [moved.keys()])
-		check(await until(func() -> bool: return get_nodes_in_group("gibs").size() > gibs, 2), "and the old magazine fall")
+		check(await until(func() -> bool: return get_nodes_in_group("gibs").any(func(g: Node3D) -> bool: return g.get_instance_id() not in lay and g.position.distance_to(m.position) < 3), 2), "and the old magazine fall")
 	await all_at("reload")
 	if who == 0:
 		p.kit.drink(a.Player.Kit.Soda.sold()[0])
@@ -1321,13 +1321,17 @@ func shows() -> void:
 		e = a.coop.roll.values()[0]
 		p.position = e.position + Vector3(0, 0, 1.7)
 		p.rotation.y = 0
+		e.max_health = 10 # or whoever loses only his legs would have 2000 again
 		e.health = 10
 		e.told = 10
 		for k in 8:
 			if is_instance_valid(e): # it moves on, or lies somewhere else by now
 				p.position = Vector3(e.position.x, p.position.y, e.position.z + 1.5)
 			if e.health > 0 or e.pieces.size() <= 11:
+				aim(p, e.pieces[0].mesh.global_position) # or the blade goes over him
 				p.reap(p.weapon().stats, 0)
+				a.coop.net.speak(a.coop.looks()) # that goes out at once, and the next message much later
+				a.coop.net.paced = -0.3
 			await wait(0.35)
 	check(await until(func() -> bool: return is_instance_valid(e) and e.health <= 0 and e.pieces.size() > 11, 5), "and it cut in half (%d pieces)" % (e.pieces.size() if is_instance_valid(e) else 0))
 	await all_at("cut")
@@ -1340,7 +1344,7 @@ func shows() -> void:
 	await all_at("carried")
 	if is_instance_valid(e) and e.parts:
 		var there: Vector3 = str_to_var(FileAccess.get_file_as_string(notes + "/lies"))
-		check(e.parts[0].position.distance_to(there) < 1.5, "and the body carried about (%.1f m from where it should be)" % e.parts[0].position.distance_to(there))
+		check(await until(func() -> bool: return is_instance_valid(e) and e.parts and e.parts[0].position.distance_to(there) < 1.5, 1), "and the body carried about (%.1f m from where it should be)" % (e.parts[0].position.distance_to(there) if is_instance_valid(e) and e.parts else INF)) # it swings about there
 	await wait(2)
 	await hold.call("feathers")
 	if who == 0:
