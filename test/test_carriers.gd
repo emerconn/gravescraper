@@ -791,6 +791,20 @@ func indoors_with_it(a, p) -> void:
 	check(a.map[cell] == ".", "it splits a crate")
 	check(high < 1.2 or stuck.global_position.y - a.floor_y(2) < 1.0, "and what stood on it comes down (%.1f m to %.1f)" % [high, stuck.global_position.y - a.floor_y(2)])
 	stuck.queue_free()
+	# A window, also when you don't stand in the middle of it
+	var pane: Dictionary = {}
+	for q: Dictionary in s.panes:
+		var beside: Vector3 = s.to_global(q.at) - q.out * 1.5 + q.out.cross(Vector3.UP) * 1.1
+		if not q.broken and a.map.get(a.cell_of(beside)) == ".":
+			pane = q
+			p.position = beside * Vector3(1, 0, 1) + Vector3.UP * a.floor_y(2)
+			p.rotation.y = atan2(-q.out.x, -q.out.z)
+			break
+	fresh_axe(p)
+	await frames(10)
+	await press("melee")
+	await frames(30)
+	check(pane and pane.broken and p.axe.bites == 0, "a window breaks")
 	# Stone
 	for at: Vector2i in a.map:
 		if a.map[at] == "#" and a.map.get(at + Vector2i(0, 1)) == "." and a.map.get(at + Vector2i(0, 2)) == ".":

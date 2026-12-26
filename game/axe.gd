@@ -391,8 +391,11 @@ func chop(way: Vector3, nobody: bool) -> bool:
 	var stone := {}
 	for p: Dictionary in arena.shell.panes if arena.shell else []:
 		var off: Vector3 = arena.shell.to_global(p.at) - from
-		var flat := off * Vector3(1, 0, 1)
-		if not p.broken and flat.length() < REACH + 0.6 and absf(off.y) < 1.6 and flat.normalized().dot(ahead) > 0.75:
+		var far := off.dot(p.out) # they're wide, so it's about where you'd hit one, not where its middle is
+		if p.broken or far < 0 or far > REACH - 0.3 or ahead.dot(p.out) < 0.5 or absf(off.y) > 1.8:
+			continue
+		var meets := ahead * far / ahead.dot(p.out)
+		if absf((meets - off).dot(p.out.cross(Vector3.UP))) < p.wide / 2 and arena.ray(from, from + meets * 0.93, Arena.WORLD).is_empty():
 			arena.shell.break_pane(p.i, ahead)
 			done.append("glass")
 	for turned: float in [0.0, -0.45, 0.45]:
