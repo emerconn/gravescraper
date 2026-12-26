@@ -339,6 +339,8 @@ func _physics_process(delta: float) -> void:
 	knocked -= delta
 	var me = arena.player
 	me.safe = 1.0
+	if tomb and not tomb.visible: # you had a break in it, and got out again
+		tomb.waits_for_you()
 	if flown >= 0:
 		flies(delta)
 		return
