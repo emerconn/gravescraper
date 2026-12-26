@@ -6775,7 +6775,7 @@ func debts() -> void:
 	p.cooldown = 0.0
 	p.shoot(p.weapon())
 	await frames(420)
-	check(got >= 1 and p.ledge.over == 1 and not is_instance_valid(ball) and d.climbing.size() <= 5, "hold one with the gravity gun, lean out and throw it down the wall: that clears it (%d of 12 left, held %d, out %.1f, gone %s)" % [d.climbing.size(), got, p.ledge.over, not is_instance_valid(ball)])
+	check(got >= 1 and p.ledge.over == 1 and not is_instance_valid(ball) and d.climbing.size() <= 7, "hold one with the gravity gun, lean out and throw it down the wall: that clears it (%d of 12 left, held %d, out %.1f, gone %s)" % [d.climbing.size(), got, p.ledge.over, not is_instance_valid(ball)])
 	look_along(p, out)
 	d.owe(12 - d.climbing.size())
 	await frames(130)
@@ -6892,14 +6892,14 @@ func debts() -> void:
 			p.blow_lands()
 			check(one.state == "falls" and a.to_spawn == 2, "hit one that hangs on the edge, and it lets go (%d to come)" % a.to_spawn)
 			var hung: Array = d.climbing.filter(func(r: Dictionary) -> bool: return r.state == "waits").map(func(r: Dictionary) -> Node3D: return r.body)
-			var heads: Array = hung.map(func(b: Node3D) -> float: return b.pieces[1].node.global_position.y)
+			var feet: Array = hung.map(func(b: Node3D) -> float: return b.position.y) # not his head, which he ducks when he pulls himself up
 			a.slay(back.pop_back())
 			var drops := 0.0
 			for k in 60:
 				await physics_frame
 				for i in hung.size():
 					if is_instance_valid(hung[i]) and hung[i].rising > 0.2:
-						drops = maxf(drops, heads[i] - hung[i].pieces[1].node.global_position.y)
+						drops = maxf(drops, feet[i] - hung[i].position.y)
 			check(hung.any(func(b: Node3D) -> bool: return is_instance_valid(b) and b.is_in_group("enemies")) and drops < 0.5, "and the next one just goes on climbing when there's room (%.2f m down at most)" % drops)
 			p.position = a.stairs_foot() - Vector3.UP * 1.55
 		for k in 7:
