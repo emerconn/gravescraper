@@ -128,6 +128,13 @@ func made_up() -> void:
 	better.judge.most = 1
 	better.run(300)
 	check(better.judge.level() == 3 and better.judge.share == 1.0, "one that had a bad day has everything back after a few minutes (%s)" % [better.went.map(func(w: Array) -> Array: return [w[0], w[3]])])
+	var disturbed := Computer.new(1000.0 / 120, 5, 4).run(10) # and one that had something else to do for a minute
+	disturbed.chip = 40
+	disturbed.run(60)
+	check(disturbed.judge.level() < 2, "a chip that's busy with something else has less to do for you (%s)" % [disturbed.went])
+	disturbed.chip = 5
+	disturbed.run(540)
+	check(disturbed.judge.level() == 3 and disturbed.judge.share == 1.0, "and gets everything back within ten minutes (%s)" % [disturbed.went.map(func(w: Array) -> Array: return w.slice(0, 2))])
 	# It doesn't know how fast the screen is
 	var blind := Computer.new(1000.0 / 120, 5, 4)
 	blind.judge.beat = 0

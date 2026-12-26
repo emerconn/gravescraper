@@ -26,8 +26,8 @@ if (!window.pace) {
 		const from = performance.now();
 		f(t);
 		const to = performance.now();
-		if (last) frames.push((from - last).toFixed(2), worked.toFixed(2));
-		last = from;
+		if (last) frames.push((t - last).toFixed(2), worked.toFixed(2)); // t: when the screen was ready for it, without what this page made of that
+		last = t;
 		worked = to - from;
 		if (to - asked < 100) return;
 		const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
@@ -50,6 +50,16 @@ if (!window.pace) {
 	window.pace.what = (name ? gl.getParameter(name.UNMASKED_RENDERER_WEBGL) : '') + '|' + (steps.length > 7 ? steps[Math.floor(steps.length / 5)] : 0);
 }
 window.pace.what"""
+# How many dots there are to a point on the page. The browser says it, and the engine makes the window that sharp.
+const DOTS := """(most => {
+	const real = window.real_dots ??= Object.getOwnPropertyDescriptor(window, 'devicePixelRatio').get;
+	Object.defineProperty(window, 'devicePixelRatio', {configurable: true, get: () => {
+		const now = real.call(window), less = most / innerHeight;
+		return less < now * 0.85 ? less : now; // or it's blurred for next to nothing
+	}});
+	return Math.floor(innerWidth * devicePixelRatio) + ' ' + Math.floor(innerHeight * devicePixelRatio);
+})(%d)"""
+const MOST := 100000
 # How big a share of its lines each level draws at most, and how long a frame may take before it goes down from there, in ms. The
 # further down, the longer: another step costs more of the picture by then than it gives back.
 const SHARES := [0.42, 0.55, 0.75, 1.0]
@@ -57,6 +67,7 @@ const LEAST := 0.33
 const LINES := 360.0 # and never fewer than these, or you'd read nothing on your gun
 const IN_GRAVE := 0.7 # the menu is written on its walls
 const SLOW := [19.0, 13.5, 11.5, 10.0]
+const WINDOW := [900, 1100, 1500, MOST] # the lines of the whole window, with the display on it: twice as dear as all of the world behind it
 const LOOKS := 1.5 # seconds that it looks at, twice, before it does something
 const PROVES := 20.0 # and how long something new has to go well
 const AGAIN := 300.0 # until it tries again what didn't work, and twice as long each time after that
@@ -71,6 +82,7 @@ static var judge := Judge.new()
 static var kept := [] # what's in the settings about this computer
 static var watches := false
 static var began := false
+static var dots := MOST # the most lines the window may have now
 
 var arena: Node3D
 var asks := 0.0
@@ -82,7 +94,8 @@ class Judge:
 	var share := 1.0 # what the chip can do: how many of its lines
 	var most := 3 # what the main thread can do: a level
 	var before := [] # what it was when we last tried for more, while that isn't proven
-	var patience := PROVES
+	var patience := PROVES # so long it has to go well before it tries for more
+	var fails := 0 # how often that was no good
 	var well := 0.0 # seconds since the last change that all of it went well
 	var slow := 0 # looks in a row that were too slow
 	var late := 0
@@ -171,13 +184,14 @@ class Judge:
 			share = before[0]
 			most = before[1]
 			before = []
+			fails += 1
 		elif by_chip:
 			share = snappedf(clampf(share * clampf(sqrt(allowed() * 0.85 / long), 0.6, 0.92), LEAST, 1.0), 0.01)
 		else:
 			hoped = [most, work]
 			most -= 1
 		why = "chip" if by_chip else "processor"
-		patience = maxf(patience * 2, AGAIN)
+		patience = AGAIN * pow(2, fails)
 		slow = 0
 		rest(1.0) # there are still a few of the old ones on their way
 		return was != [share, most]
@@ -185,7 +199,7 @@ class Judge:
 	func tries_more() -> bool:
 		if before and well >= PROVES:
 			before = []
-			patience = PROVES if patience < AGAIN else patience
+			patience = PROVES
 			return true # so it's written down
 		if well < patience or share >= 1 and most >= 3:
 			return false
@@ -263,6 +277,7 @@ func choose() -> void:
 		arena.Hud.config.set_value("video", "quality", wish)
 		arena.Hud.config.save(arena.Hud.SETTINGS)
 	apply()
+	fit_window()
 
 func says() -> String:
 	return "QUALITY: " + ("AUTO" if auto() else NAMES[wish])
@@ -277,8 +292,18 @@ func apply() -> void:
 		arena.fit_view()
 		changed.emit()
 
+# Only while you lie in your grave, or while loading: every letter has to be made again.
+func fit_window() -> void:
+	if not OS.has_feature("web") or WINDOW[level] == dots:
+		return
+	dots = WINDOW[level]
+	var size := str(JavaScriptBridge.eval(DOTS % dots, true)).split_floats(" ")
+	if size.size() == 2 and size[0] > 0 and size[1] > 0:
+		get_window().size = Vector2i(size[0], size[1])
+
 # Only while loading.
 func rebuild() -> void:
+	fit_window()
 	get_window().msaa_3d = Viewport.MSAA_2X if level >= 2 else Viewport.MSAA_DISABLED
 
 func in_grave() -> bool:
@@ -287,6 +312,8 @@ func in_grave() -> bool:
 func _process(delta: float) -> void:
 	if in_grave() != was_in:
 		was_in = in_grave()
+		if was_in:
+			fit_window()
 		apply()
 	asks -= delta
 	if asks > 0 or not watches:
