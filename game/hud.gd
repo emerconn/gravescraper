@@ -644,7 +644,7 @@ func paint_watchers() -> void:
 	var rings: float = rush.bell.angle if rush.bell and rush.bell.left > 0 else 0.0
 	var there := watchers.filter(func(w: Dictionary) -> bool: return w.falls < 0)
 	while there.size() < left:
-		var w := {at = fposmod(watchers.size() * 0.618 + randf() * 0.04, 1) * 2 - 1, falls = -1.0, down = 0.0, seed = randi() % 1000, turn = 0.0, spins = randf_range(-5, 5)}
+		var w := {at = free_spot(there), falls = -1.0, down = 0.0, seed = randi() % 1000, turn = 0.0, spins = randf_range(-5, 5)}
 		watchers.append(w)
 		there.append(w)
 	if there.size() > left:
@@ -659,8 +659,9 @@ func paint_watchers() -> void:
 	shows.watch = move_toward(shows.get("watch", 0.0), near, ago * 2)
 	var close: float = shows.watch
 	var boss: bool = is_instance_valid(arena.boss) and arena.boss.health > 0
-	var big := lerpf(2.1, 1.35, clampf((left - 1) / 7.0, 0, 1)) * (0.8 if left > 20 else 1.0) if not boss else 1.0
+	var big := lerpf(2.1, 1.35, clampf((left - 1) / 7.0, 0, 1) if goal_text == "" else 1.0) * (0.8 if left > 20 else 1.0) if not boss else 1.0 # few of them mean nothing where they never stop coming, and big ones would hang into what you have to do there
 	var reach := clampf(50 + left * 12.0, 70, minf(350, ink.size.x * 0.32))
+	make_room(there.slice(0, LOOK_DOWN), 21 * big / reach, 1 - exp(-ago * 7))
 	var middle := ink.size.x / 2
 	signs.takes("watchers", Rect2(middle - reach, 0, reach * 2, 60))
 	# The dark they come out of.
@@ -683,6 +684,30 @@ func paint_watchers() -> void:
 	if left > 0 and goal_text == "" and not arena.next and (left <= 5 or killed_for < 1.6): # where they never stop coming it would only mislead you
 		var seen := 1.0 if left <= 5 else clampf((1.6 - killed_for) * 2, 0, 1)
 		text(Vector2(middle + reach + 34 * big, 32), "%d LEFT" % left, 24, Color(BONE, seen * 0.95), -1)
+
+# Where a new one hangs: as far from the others as there is. It once depended on how many there were, and where one comes for each that
+# dies that's always the same, so they all hung in one place (the user).
+static func free_spot(there: Array) -> float:
+	var best := 0.0
+	var room := -1.0
+	for k in 16:
+		var at := randf_range(-1, 1)
+		var off: float = there.reduce(func(least: float, w: Dictionary) -> float: return minf(least, absf(w.at - at)), 2.0)
+		if off > room:
+			room = off
+			best = at
+	return best
+
+# They push each other aside until nobody hangs in front of somebody else. need: from one to the next, where 2 is all there is.
+static func make_room(hanging: Array, need: float, share: float) -> void:
+	if hanging.size() < 2:
+		return
+	need = minf(need, 1.9 / (hanging.size() - 1)) # in a crowd they overlap a little, all of them the same
+	hanging.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.at < b.at)
+	for k in range(1, hanging.size()):
+		var short := maxf(need - hanging[k].at + hanging[k - 1].at, 0) * 0.5 * share
+		hanging[k - 1].at = maxf(hanging[k - 1].at - short, -1)
+		hanging[k].at = minf(hanging[k].at + short, 1)
 
 # One of them, head down.
 func watcher(at: Vector2, w: Dictionary, big: float, close: float, awake: bool) -> void:

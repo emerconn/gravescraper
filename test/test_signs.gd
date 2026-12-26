@@ -10,7 +10,7 @@ class Has extends RefCounted:
 func _initialize() -> void:
 	var a: Node3D = await new_game()
 	a.timer = INF
-	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["everywhere_at_once", "never_on_each_other", "what_matters_now", "only_its_own_lines", "a_few_times", "it_waits_its_turn", "from_your_grave"]:
+	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["everywhere_at_once", "those_who_hang", "never_on_each_other", "what_matters_now", "only_its_own_lines", "a_few_times", "it_waits_its_turn", "from_your_grave"]:
 		clear(a)
 		await call(part, a, a.player)
 	a.free()
@@ -88,6 +88,27 @@ func everywhere_at_once(a, p) -> void:
 	check(bad.is_empty(), "nothing lies on anything else, in %d looks %s" % [looked, bad])
 	check(seen.get("tag", 0) > 5 and seen.get("arrow", 0) > 60 and seen.has("gun") and seen.has("health") and seen.has("heart") and seen.has("banner") and seen.has("side"), "and there was something to lie on %s" % seen)
 	check(seen.has("to stairs") and seen.has("to goal") and seen.has("to bell") and seen.has("to limb"), "the arrow went to many of them, one after the other")
+
+# Those that are left hang over the top of your view. Where one comes for each that dies, all of them once hung in the same place.
+func those_who_hang(a, p) -> void:
+	await on(a, p, 1)
+	var least := {}
+	for what: String in ["", "GET INTO THE RING"]:
+		for many: int in [2, 3, 6, 14, 30]:
+			a.hud.goal(what, 0.0)
+			a.alive = many
+			await frames(60)
+			for k in 20:
+				a.alive = many - 1 - k % 2 * int(many > 2)
+				await frames(4)
+				a.alive = many
+				await frames(12)
+			await frames(75) # the last one needs a moment to find its place
+			var at: Array = a.hud.watchers.filter(func(w: Dictionary) -> bool: return w.falls < 0).map(func(w: Dictionary) -> float: return w.at * a.hud.signs.all().watchers.size.x / 2)
+			at.sort()
+			least["%d%s" % [many, " and a job" if what else ""]] = snappedf(range(1, at.size()).reduce(func(gap: float, k: int) -> float: return minf(gap, at[k] - at[k - 1]), INF), 0.1) if at.size() == many else 0.0
+	a.hud.goal("", 0.0)
+	check(least.values().all(func(gap: float) -> bool: return gap > 13), "however many come and go, nobody hangs in front of somebody else %s" % [least])
 
 # Any tag, however long, and an arrow to anywhere, together with a friend who's down.
 func never_on_each_other(a, p) -> void:
