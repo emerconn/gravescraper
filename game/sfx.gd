@@ -796,13 +796,19 @@ static func make_all() -> void:
 	jobs.append_array(variants)
 	dispatch(func(i: int) -> void: jobs[i].call(), jobs.size())
 
+# Several workers enter these functions for the first time together. Keep the
+# operands typed so the VM never has to patch the same operator on two threads.
 static func render(n: String, r: Dictionary) -> AudioStreamWAV:
 	if r.has("machine"):
 		return finish(Foley.machine(r.machine, 16000), 16000, 0.93, true)
 	if not r.has("shape"):
 		return make(r)
 	var loops := n in ["wind", "rain", "firefront", "beam", "gears"]
-	var stop := length_of(r.body) if r.has("body") and not r.body.has("under") else INF
+	var stop := INF
+	if r.has("body"):
+		var body: Dictionary = r.body
+		if not body.has("under"):
+			stop = length_of(body)
 	var surface := rebuild(r, loops, stop)
 	return perform(r, surface[0], surface[1], loops)
 
@@ -838,8 +844,14 @@ const WORLD_DB := -13.0
 static func vacuum(db := 0.0) -> void:
 	AudioServer.set_bus_volume_db(1, WORLD_DB - db)
 
-static func setup_buses() -> void:
+# The mixer can already be running while we build the bus layout.
+static func add_bus() -> void:
+	AudioServer.lock()
 	AudioServer.add_bus()
+	AudioServer.unlock()
+
+static func setup_buses() -> void:
+	add_bus()
 	AudioServer.set_bus_name(1, "World")
 	vacuum() # headroom: whatever goes over the limit pushes everything else down with it
 	var room := AudioEffectReverb.new()
@@ -852,7 +864,7 @@ static func setup_buses() -> void:
 	ears.cutoff_hz = 20000
 	AudioServer.add_bus_effect(1, ears)
 	# Two different paths across the street. Short sounds in your hands stay dry.
-	AudioServer.add_bus()
+	add_bus()
 	AudioServer.set_bus_name(2, "Rooftop")
 	AudioServer.set_bus_send(2, "World")
 	var skyline := AudioEffectDelay.new()
@@ -863,7 +875,7 @@ static func setup_buses() -> void:
 	skyline.tap2_level_db = -23
 	skyline.tap2_pan = 0.6
 	AudioServer.add_bus_effect(2, skyline)
-	AudioServer.add_bus()
+	add_bus()
 	AudioServer.set_bus_name(3, "Behind")
 	AudioServer.set_bus_send(3, "World")
 	var rear := AudioEffectLowPassFilter.new()
@@ -877,7 +889,7 @@ static func setup_buses() -> void:
 	behind.tap2_pan = 0.85
 	behind.feedback_active = false
 	AudioServer.add_bus_effect(3, behind)
-	AudioServer.add_bus()
+	add_bus()
 	AudioServer.set_bus_name(4, "Across")
 	AudioServer.set_bus_send(4, "Rooftop")
 	var outside := AudioEffectDelay.new()
@@ -928,7 +940,7 @@ static func make(r: Dictionary) -> AudioStreamWAV:
 
 # Overlap the two shoulders so the sound can repeat without a click or a dip.
 static func wrap_audio(out: PackedFloat32Array, rate: int) -> void:
-	var over := mini(rate * 2, out.size() / 3)
+	var over := mini(rate * 2, floori(out.size() / 3.0))
 	var count := out.size() - over
 	for i in over:
 		var u := float(i) / over
@@ -939,7 +951,7 @@ static func length_of(r: Dictionary) -> float:
 	var length := 0.0
 	for kind: String in ["n", "t", "m", "v"]:
 		for l: Array in r.get(kind, []):
-			length = maxf(length, l[0] + l[1])
+			length = maxf(length, float(l[0]) + float(l[1]))
 	return length
 
 static func layers(r: Dictionary) -> PackedFloat32Array:
@@ -947,7 +959,7 @@ static func layers(r: Dictionary) -> PackedFloat32Array:
 	var dry := int(length_of(r) * rate) + 1
 	var out := PackedFloat32Array()
 	var echoes: Array = r.get("echo", [])
-	out.resize(dry + (int(echoes[-1][0] * rate) if echoes else 0) + 1)
+	out.resize(dry + (int(float(echoes[-1][0]) * rate) if echoes else 0) + 1)
 	for l: Array in r.get("n", []): noise(out, rate, l)
 	for l: Array in r.get("t", []): tone(out, rate, l)
 	for l: Array in r.get("m", []): metal(out, rate, l)
@@ -955,7 +967,7 @@ static func layers(r: Dictionary) -> PackedFloat32Array:
 	var most := 0.001
 	for x in out:
 		most = maxf(most, absf(x))
-	var drive: float = r.drive / most
+	var drive := float(r.drive) / most
 	for i in dry:
 		out[i] = tanh(out[i] * drive)
 	if echoes:
@@ -963,7 +975,7 @@ static func layers(r: Dictionary) -> PackedFloat32Array:
 		var cut := 2600.0
 		for e: Array in echoes:
 			var a := 1 - exp(-TAU * cut / rate)
-			var from := int(e[0] * rate)
+			var from := int(float(e[0]) * rate)
 			var low := 0.0
 			var vol: float = e[1]
 			for i in dry:
@@ -987,7 +999,7 @@ static func finish(out: PackedFloat32Array, rate: int, loud: float, loops := fal
 	var data := PackedByteArray()
 	data.resize(out.size() * 2)
 	var gain := loud * 32000 / peak
-	var fade := 0 if loops else mini(out.size() / 8, rate / 50)
+	var fade := 0 if loops else mini(out.size() >> 3, floori(rate / 50.0))
 	var end := out.size()
 	for i in end - fade:
 		data.encode_s16(i * 2, int(out[i] * gain))
@@ -1003,15 +1015,15 @@ static func finish(out: PackedFloat32Array, rate: int, loud: float, loops := fal
 	return wav
 
 static func noise(out: PackedFloat32Array, rate: int, l: Array) -> void:
-	var from := int(l[0] * rate)
-	var count := int(l[1] * rate)
+	var from := int(float(l[0]) * rate)
+	var count := int(float(l[1]) * rate)
 	var ease := count * EASE
 	var vol: float = l[2]
-	var attack: float = maxf(l[6] * rate, 1)
+	var attack := maxf(float(l[6]) * rate, 1)
 	var fall := exp(-float(l[7]) / rate) # float, or whole numbers divide to 0 and it never fades
 	var env := vol
 	var b := 1 - exp(-TAU * float(l[5]) / rate)
-	var sweep := pow(float(l[4]) / l[3], 1.0 / count)
+	var sweep := pow(float(l[4]) / float(l[3]), 1.0 / count)
 	var cut: float = l[3]
 	var a := 0.0
 	var one := 0.0
@@ -1030,15 +1042,15 @@ static func noise(out: PackedFloat32Array, rate: int, l: Array) -> void:
 		out[from + i] += (two - under) * env * vol * minf(1, i / attack) * minf(1, (count - i) / ease)
 
 static func tone(out: PackedFloat32Array, rate: int, l: Array) -> void:
-	var from := int(l[0] * rate)
-	var count := int(l[1] * rate)
+	var from := int(float(l[0]) * rate)
+	var count := int(float(l[1]) * rate)
 	var ease := count * EASE
 	var env: float = l[2]
-	var attack: float = maxf(l[5] * rate, 1)
+	var attack := maxf(float(l[5]) * rate, 1)
 	var fall := exp(-float(l[6]) / rate)
 	var phase := 0.0
 	var low: float = l[4]
-	var over: float = l[3] - low
+	var over := float(l[3]) - low
 	var drop := exp(-7.0 / count) # most of the slide happens early
 	for i in count:
 		phase += TAU * (low + over) / rate
@@ -1047,15 +1059,15 @@ static func tone(out: PackedFloat32Array, rate: int, l: Array) -> void:
 		out[from + i] += sin(phase) * env * minf(1, i / attack) * minf(1, (count - i) / ease)
 
 static func metal(out: PackedFloat32Array, rate: int, l: Array) -> void:
-	var from := int(l[0] * rate)
-	var count := int(l[1] * rate)
+	var from := int(float(l[0]) * rate)
+	var count := int(float(l[1]) * rate)
 	var ease := count * EASE
 	for part: Array in [[1.0, 0.4, 1.0], [1.51, 0.3, 1.3], [2.33, 0.25, 1.7], [3.07, 0.15, 2.2]]:
-		var step: float = TAU * l[3] * part[0] / rate
+		var step := TAU * float(l[3]) * float(part[0]) / rate
 		if step > PI * 0.9:
 			continue
-		var env: float = l[2] * part[1]
-		var fall := exp(-l[4] * part[2] / rate)
+		var env := float(l[2]) * float(part[1])
+		var fall := exp(-float(l[4]) * float(part[2]) / rate)
 		var phase := randf() * TAU
 		for i in count:
 			phase += step
@@ -1064,8 +1076,8 @@ static func metal(out: PackedFloat32Array, rate: int, l: Array) -> void:
 
 # A buzzing throat through three resonances of a mouth. Shaky pitch and a rattle keep it from sounding like a synth.
 static func voice(out: PackedFloat32Array, rate: int, l: Array, broken: bool) -> void:
-	var from := int(l[0] * rate)
-	var count := int(l[1] * rate)
+	var from := int(float(l[0]) * rate)
+	var count := int(float(l[1]) * rate)
 	var vol: float = l[2]
 	var breath: float = l[5]
 	var phase := 0.0
@@ -1178,11 +1190,11 @@ static func level(shape: String, at: int) -> float:
 
 static func rebuild(r: Dictionary, loops: bool, stop: float) -> Array:
 	var shape: String = r.shape
-	var moments := shape.length() / ROW
+	var moments := floori(float(shape.length()) / ROW)
 	var voiced := false
 	for k in moments:
 		voiced = voiced or shape.unicode_at(k * ROW + ROW - 1) > 48
-	var rate := RATE / 2 if voiced else RATE
+	var rate := RATE >> 1 if voiced else RATE
 	# When each moment is, in samples. Never quite the same speed twice.
 	var stretch := 1.0 if loops else randf_range(0.94, 1.07)
 	var when := PackedInt32Array()
@@ -1219,7 +1231,7 @@ static func rebuild(r: Dictionary, loops: bool, stop: float) -> Array:
 		var strength: float = 0.0 if r.has("body") else r.get("bass", 1.41) if voiced else 0.9
 		var bass := level(shape, from) * strength
 		var bass_step := (level(shape, from + ROW) * strength - bass) / (when[k + 1] - when[k])
-		var voice: float = sqrt(level(shape, from + 2)) * r.get("voicing", 1.0)
+		var voice: float = sqrt(level(shape, from + 2)) * float(r.get("voicing", 1.0))
 		for i in range(when[k], when[k + 1]):
 			phase += hz
 			hz += hz_step
@@ -1239,14 +1251,14 @@ static func rebuild(r: Dictionary, loops: bool, stop: float) -> Array:
 			break
 		var x := even(bandpass(buzz, band_hz(b), rate)) if voiced else bank[b]
 		var size := x.size()
-		var j := 0 if voiced else randi() % size
+		var j := 0 if voiced else posmod(randi(), size)
 		var gain := 1 + tilt * (b - BANDS / 2.0) / (BANDS / 2.0)
 		for k in moments - 1:
 			var g := level(shape, k * ROW + b) * gain
 			var end := level(shape, (k + 1) * ROW + b) * gain
 			var count := when[k + 1] - when[k]
 			if g == 0 and end == 0:
-				j = (j + count) % size
+				j = posmod(j + count, size)
 				continue
 			var step := (end - g) / count
 			for i in range(when[k], when[k + 1]):
@@ -1260,7 +1272,7 @@ static func rebuild(r: Dictionary, loops: bool, stop: float) -> Array:
 	var most := 0.001
 	for v in out:
 		most = maxf(most, absf(v))
-	var drive: float = r.drive / most
+	var drive := float(r.drive) / most
 	for i in out.size():
 		out[i] = tanh(out[i] * drive)
 	return [out, rate]
@@ -1287,19 +1299,20 @@ static func perform(r: Dictionary, out: PackedFloat32Array, rate: int, loops: bo
 			out[i] = out[i] * 0.57 + 0.24 * sin(phase * 7) + 0.12 * sin(phase * 14) + 0.14 * mesh * (0.63 + 0.37 * cos(phase))
 	if r.has("shock"):
 		# The wave has already arrived. Put the peak ahead of the thunder and reflections.
-		for i in mini(out.size(), rate / 16):
+		for i in mini(out.size(), rate >> 4):
 			out[i] *= 1.0 + 1.48 * exp(-260.0 * i / rate)
 	if r.has("rise"):
 		# Sweep from slow to fast without changing the duration of the warning.
+		var rise := float(r.rise)
 		for i in range(out.size() - 1, 0, -1):
-			var at: float = i * (1.0 - r.rise * (1.0 - float(i) / out.size()))
+			var at := i * (1.0 - rise * (1.0 - float(i) / out.size()))
 			out[i] = lerpf(out[int(at)], out[int(at) + 1], at - int(at))
 	if r.has("delay"):
 		var lead := PackedFloat32Array()
-		lead.resize(int(r.delay * rate))
+		lead.resize(int(float(r.delay) * rate))
 		out = lead + out
 	if r.has("onset"):
-		var fade := mini(int(r.onset * rate), out.size())
+		var fade := mini(int(float(r.onset) * rate), out.size())
 		for i in fade:
 			out[i] *= smoothstep(0, fade, i)
 	return finish(out, rate, r.loud, loops)

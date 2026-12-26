@@ -584,7 +584,7 @@ static func machine(spec: Array, rate: int) -> PackedFloat32Array:
 	out.resize(rate)
 	var air := 0.0
 	var rough := 0.0
-	for i in rate + rate / 8:
+	for i in rate + (rate >> 3):
 		var t := float(i) / rate
 		var angle := TAU * t
 		var blade := fmod(t * blades, 1.0)
@@ -595,7 +595,7 @@ static func machine(spec: Array, rate: int) -> PackedFloat32Array:
 		rasp += 0.18 * sin(high * angle + 0.45 * sin(angle * 17)) + 0.11 * sin(angle * (high + 9))
 		var mix_in := rasp * (1.04 - weight) + (air - rough) * (0.56 + 0.33 * sin(blades * angle))
 		mix_in += weight * 2.9 * pressure + rough * weight * 2
-		var u := i % rate
+		var u := i if i < rate else i - rate
 		out[u] = lerpf(out[u], tanh(mix_in), 1.0 if i < rate else 1.0 - float(u * 8) / rate)
 	return out
 
