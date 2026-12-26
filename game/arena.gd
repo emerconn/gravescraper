@@ -150,6 +150,7 @@ var shell: Shell # what makes it the inside of a building, or null
 var goal: Goals # what this floor wants from you besides killing everybody, or null
 var rig: Rig # what makes it an oil rig, or null
 var cover := 0.0 # 1 when there's a ceiling over you
+var dry := 0.0 # and 1 when nothing falls on you, also because the next floor hangs over you
 var next: Node3D # the floor above, only once this one is cleared
 var steps: Array[MeshInstance3D] = [] # of the stairs up to it, bottom first
 var ambience := AudioStreamPlayer.new()
@@ -1474,8 +1475,16 @@ func press_stand() -> Shop:
 	return null
 
 # The next floor comes down out of the sky.
+# Whether the next floor is over this place.
+func is_under_next(p: Vector3) -> bool:
+	if not next or p.y > next.position.y:
+		return false
+	var at := Vector2i(floori(p.x / CELL), floori(p.z / CELL))
+	return Floors.generate(tower_seed, wave + 1).get(at, " ") != " " and not stairs_of(wave).cells.has_point(at)
+
 func lower_next() -> void:
 	next = build_floor(wave + 1)
+	city.hang_over(Floors.generate(tower_seed, wave + 1), Floors.covered(tower_seed, wave + 1), stairs_of(wave).cells)
 	next.hide() # it still has to get to the graphics chip, which can be the next frame's work
 	later.append([next.get_instance_id(), "show", []])
 	var rest := next.position.y
@@ -2110,13 +2119,14 @@ func listen(delta: float) -> void:
 		rain.play()
 	var hurt := maxf(clampf(1 - (player.health - 10) / 35.0, 0, 1), player.fall.stunned)
 	cover = move_toward(cover, float(shell != null and shell.is_covered(player.position)), delta * 1.6)
+	dry = move_toward(dry, float(shell != null and shell.is_covered(player.position) or is_under_next(player.position)), delta * 1.6)
 	var before := danger.beat
 	danger.listen(self, delta, hurt)
 	if danger.beat > before: # you hear it, so you see it
 		hud.pulse = 1
 	var returning := city.kaboom.returns()
 	var hush_db := 0.0 if city.kaboom.since < City.Kaboom.LEAVES else danger.hush_db * (1 - returning)
-	rain.volume_db = linear_to_db(maxf(city.now.rain, 0.001)) + Sfx.LEVELS.rain - hush_db - cover * 9
+	rain.volume_db = linear_to_db(maxf(city.now.rain, 0.001)) + Sfx.LEVELS.rain - hush_db - maxf(cover * 9, dry * 5)
 	ambience.volume_db = Sfx.LEVELS.wind + city.now.wind * 5 - hush_db - cover * 7 + (-2 if Sfx.headphones else 1)
 	if city.kaboom.since < City.Kaboom.LEAVES:
 		ambience.volume_db += 8 * (1 - smoothstep(0, 1.65, absf(city.kaboom.due(player.position))))

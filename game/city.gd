@@ -186,6 +186,8 @@ uniform vec3 gust; // metres a second
 uniform vec3 blown; // how far that has carried them
 uniform float ceiling = -1e6; // how high it is, over the cells that are white here
 uniform sampler2D covered : filter_nearest;
+uniform float above = -1e6; // the same for the floor that hangs over you: how high its ground is
+uniform sampler2D over : filter_nearest; // red where it has any, green where it has a ceiling of its own
 varying float seen;
 varying flat float hot; // 1 for embers, 0.5 for ash
 void vertex() {
@@ -202,6 +204,10 @@ void vertex() {
 	seen = (falls ? 1.0 : step(INSTANCE_CUSTOM.w, amount)) * smoothstep(13.0, 8.0, length(p)) * smoothstep(0.4 + slow * 1.4, 1.4 + slow * 1.8, length(p));
 	vec3 spot = CAMERA_POSITION_WORLD + p;
 	if (spot.y < ceiling) { seen *= 1.0 - step(0.5, texelFetch(covered, clamp(ivec2(floor(spot.xz / 2.0)) + 32, ivec2(0), ivec2(63)), 0).r); }
+	if (spot.y < above + 4.5) {
+		vec2 roof = texelFetch(over, clamp(ivec2(floor(spot.xz / 2.0)) + 32, ivec2(0), ivec2(63)), 0).rg;
+		if (roof.g > 0.5 || roof.r > 0.5 && spot.y < above) { seen = 0.0; }
+	}
 	vec3 along = normalize(fall + gust);
 	vec3 across = normalize(cross(along, normalize(p)));
 	float wide = mix(0.013, 0.05 + seed.y * 0.05, slow), tall = mix(0.8, wide, slow);
@@ -469,6 +475,15 @@ func shelter(shell: Node3D) -> void:
 	if shell:
 		drops.material_override.set_shader_parameter("covered", shell.shade)
 
+# The next floor is a roof as well, except where it has gaps, and over the stairs.
+func hang_over(plan: Dictionary, covered: Dictionary, hole: Rect2i) -> void:
+	var image := Image.create_empty(64, 64, false, Image.FORMAT_RG8)
+	for at: Vector2i in plan:
+		var spot := at + Vector2i.ONE * 32
+		if plan[at] != " " and not hole.has_point(at) and Rect2i(0, 0, 64, 64).has_point(spot):
+			image.set_pixelv(spot, Color(1, float(at in covered), 0))
+	drops.material_override.set_shader_parameter("over", ImageTexture.create_from_image(image))
+
 func gust() -> Vector3:
 	return kaboom.way * (-34 * kaboom.murk + 13 * kaboom.returns())
 
@@ -521,6 +536,7 @@ func apply() -> void:
 	var d: ShaderMaterial = drops.material_override
 	d.set_shader_parameter("amount", maxf(falling, hot))
 	d.set_shader_parameter("snow", float(now.snow > now.rain))
+	d.set_shader_parameter("above", arena.next.position.y if arena.next else -1e6)
 	d.set_shader_parameter("ember", float(hot > 0 and falling < 0.1))
 	d.set_shader_parameter("ash", ash)
 	d.set_shader_parameter("wind", now.wind)

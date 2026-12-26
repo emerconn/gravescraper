@@ -3697,6 +3697,23 @@ func two_ways(a, p) -> void:
 	a.timer = INF
 	a.floor_cleared()
 	await frames(90)
+	# The floor over your head keeps the rain off, except through its gaps and the hole over the stairs
+	var rains: ShaderMaterial = a.city.drops.material_override
+	var over: Image = rains.get_shader_parameter("over").get_image()
+	var above: Dictionary = a.Floors.generate(a.tower_seed, 4)
+	var hole: Rect2i = a.stairs_of(3).cells
+	var leaks := []
+	for x in range(-32, 32):
+		for y in range(-32, 32):
+			var c := Vector2i(x, y)
+			var solid: bool = above.get(c, " ") != " " and not hole.has_point(c)
+			if (over.get_pixelv(c + Vector2i.ONE * 32).r > 0.5) != solid or a.is_under_next(a.cell_center(x, y) + Vector3.UP * (a.floor_y(3) + 1)) != solid:
+				leaks.append(c)
+	check(leaks.is_empty() and absf(rains.get_shader_parameter("above") - a.floor_y(4)) < 0.5, "it doesn't rain through the floor over your head %s" % [leaks.slice(0, 4)])
+	check(not a.is_under_next(a.cell_center(5, 12) + Vector3.UP * (a.floor_y(4) + 1)), "but it does on top of it")
+	p.position = a.by_stairs(0, 4.0) + Vector3.UP * (a.floor_y(3) + 0.05)
+	await frames(60)
+	check(a.dry > 0.9, "and it doesn't wash you or make you slip there")
 	var both: Array = stones.call()
 	var plan: String = a.Floors.plan_of(a.tower_seed, 4)
 	check(both.size() == 2 and both[0].blocked() and not both[1].blocked() and both[1].offers.plan not in [plan, a.Floors.plan_of(a.tower_seed, 5)], "two gravestones to choose a floor from")

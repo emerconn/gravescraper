@@ -375,7 +375,7 @@ func walk(want: Vector3, delta: float) -> Vector3:
 	var flat := Vector3(velocity.x, 0, velocity.z)
 	if not is_on_floor():
 		return flat.move_toward(want, AIR_ACCEL * delta)
-	var slippery: float = maxf(maxf(arena.city.now.rain, arena.city.now.snow), 1.6 * float(smith.on_ice(position)))
+	var slippery: float = maxf(maxf(arena.city.now.rain, arena.city.now.snow) * (1 - arena.dry), 1.6 * float(smith.on_ice(position)))
 	return flat.move_toward(want, minf(flat.distance_to(want) * lerpf(6, 2.3, heft) * (0.6 if sprinting else 1.0) + 3, GRIP * (1 - slippery * 0.5)) * delta)
 
 # What speeds you up or stops you leaves your head and your gun behind for a moment.

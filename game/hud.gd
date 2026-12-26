@@ -296,7 +296,7 @@ func refresh(from: Node3D, is_paused: bool) -> void:
 	dread = move_toward(dread, maxf(bad, arena.danger.level * 0.55) if not arena.over else 1.0, delta * 0.6)
 	if beaten > lerpf(1.25, 0.5, dread) and dread > 0.12 and not get_tree().paused:
 		pulse = 1
-	eyes.wash = arena.city.now.rain
+	eyes.wash = arena.city.now.rain * (1 - arena.dry)
 	if arena.city.now.snow > 0.2 and not get_tree().paused: # your breath freezes in front of you
 		breathed += delta * (1 + p.strain * 1.6)
 		if breathed > 3.0:
