@@ -215,10 +215,16 @@ func it_waits_its_turn(a, p) -> void:
 	await frames(30)
 	hud.announce("FLOOR CLEARED +400\nTake a coffin")
 	check(hud.banner == "THE CURRENT IS BACK", "an announcement isn't pushed off by the next one")
-	await frames(110)
-	check(hud.banner.begins_with("FLOOR CLEARED") and hud.banner_time < 0.6, "which comes after it")
+	check(await until(func() -> bool: return hud.banner.begins_with("FLOOR CLEARED"), 3) and hud.banner_time < 0.6, "which comes after it")
 	hud.announce("HOLD ON", true)
 	check(hud.banner == "HOLD ON", "but a danger doesn't wait")
+	var short := []
+	for text: String in ["FLOOR 5\nTHE GRAVEYARD", "THE BUTCHER", "FLOOR 4\nSTART THE GENERATORS", "NOTHING IS GONE\nstop what crawls before it's in the grave", "EVICTED"]:
+		hud.announce(text, true)
+		if hud.banner_stays < (4.5 if text != "EVICTED" else 2.9) or hud.banner_stays < text.length() * 0.1 and hud.banner_stays < 6:
+			short.append([text, hud.banner_stays])
+	check(short.is_empty(), "each stays long enough to read it, a floor and a boss longer %s" % [short])
+	hud.announce("HOLD ON", true)
 	var said := [0]
 	a.rush.mood = "tide"
 	hud.teach("a thing", "THIS IS A THING", func() -> bool: return true, func() -> void: said[0] += 1)

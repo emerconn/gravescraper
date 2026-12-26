@@ -29,8 +29,9 @@ const PAPER := Color("d6c79c")
 const WRITING := Color("2b1c12") # on paper
 const FOLDS := 480.0 # no line on a paper tag is wider than this, or there'd be no room for it beside your heart and your gun
 const LOOK_DOWN := 30 # most of those that are left that you see
-const READS := 2.0 # seconds an announcement has before the next one takes its place
-const LESSON := 4.0 # and what teaches you something waits so long after the last one
+const READS := {starts = 1.8, letter = 0.08, least = 3.0, most = 6.0, title = 4.6, hurry = 0.7} # seconds an announcement stays: it goes by how much there is to read, with somebody after you. title: a floor or a boss. hurry: the share of it you get when another one waits
+const FALLS := 0.35 # and until the next one takes its place
+const LESSON := 1.5 # what teaches you something waits so long after that
 
 var heavy := Letters.heavy
 var plain := Letters.plain
@@ -82,6 +83,7 @@ var marker := 0.0
 var marker_head := false
 var banner := ""
 var banner_time := 9.0
+var banner_stays := 3.0 # until it falls apart
 var waiting: Array[String] = [] # what's announced after that
 var lessons: Array[Dictionary] = [] # and what can wait until there's time to read it
 var fps := Label.new()
@@ -247,9 +249,8 @@ func _process(delta: float) -> void:
 	if get_tree().paused:
 		return
 	banner_time += delta
-	if waiting and banner_time > READS:
-		banner = waiting.pop_front()
-		banner_time = 0
+	if waiting and banner_time > banner_stays + FALLS:
+		slams(waiting.pop_front())
 	pulse = move_toward(pulse, 0, delta * 2.6)
 	marker = move_toward(marker, 0, delta * 6)
 	for t: String in ["beaten", "hurt_for", "killed_for", "floor_for", "earned_for", "asked_for", "had_for"]:
@@ -420,15 +421,25 @@ func hurt_flash(angle: float) -> void:
 
 # now: it's a danger, or a new floor, and doesn't wait until you've read the last one.
 func announce(text: String, now := false) -> void:
-	if now or banner_time > READS:
+	if now or banner_time > banner_stays + FALLS:
 		if now:
 			waiting.clear()
-		banner = text
-		banner_time = 0
+		slams(text)
 	elif text != banner and text not in waiting:
 		waiting.append(text)
 		if waiting.size() > 3:
 			waiting.pop_front()
+		banner_stays = maxf(minf(banner_stays, reads(banner) * READS.hurry), banner_time)
+
+func slams(text: String) -> void:
+	banner = text
+	banner_time = 0
+	banner_stays = reads(text) * (READS.hurry if waiting else 1.0)
+
+# Long enough to read it twice (the user: it was gone too quickly).
+func reads(text: String) -> float:
+	var long := clampf(READS.starts + READS.letter * text.length(), READS.least, READS.most)
+	return maxf(long, READS.title) if text.begins_with("FLOOR") or text in arena.Boss.NAMES.values() else long
 
 # What you have to be told once, in all your games. It waits until nobody's near and no tide is here or about to come. still: whether
 # it's still true by then. then: what else happens at that moment.
@@ -437,7 +448,7 @@ func teach(what: String, text: String, still: Callable, then := Callable()) -> v
 		lessons.append({what = what, text = text, still = still, then = then})
 
 func school() -> void:
-	if not lessons or signs.is_busy() or banner_time < LESSON or waiting:
+	if not lessons or signs.is_busy() or banner_time < banner_stays + LESSON or waiting:
 		return
 	var l: Dictionary = lessons.pop_front()
 	if l.still.is_valid() and l.still.call():
@@ -1077,7 +1088,7 @@ func paint_friends() -> void:
 
 # Slams in letter by letter, shakes, bleeds, and then its letters lose their hold and drop.
 func paint_banner() -> void:
-	if banner_time > 2.7 or banner == "":
+	if banner_time > banner_stays + 0.95 or banner == "":
 		return
 	var lines := banner.split("\n")
 	var size := fitting(lines[0], ink.size.x - 120, [84, 64, 48, 38, 30] if banner.begins_with("FLOOR") else [64, 48, 38, 30], heavy)
@@ -1086,7 +1097,7 @@ func paint_banner() -> void:
 	var landed := lines[0].length() * each + 0.09
 	var shakes := maxf(1 - maxf(banner_time - 0.05, 0) / (landed + 0.15), 0) * 7
 	var from := Vector2(ink.size.x / 2 - wide / 2, 204) + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shakes
-	if banner_time < 2.2:
+	if banner_time < banner_stays + 0.45:
 		signs.takes("banner", Rect2(ink.size.x / 2 - wide / 2 - 8, 204 - size, wide + 16, size + (48 if lines.size() > 1 else 10)), true)
 	for shade: bool in [true, false]:
 		var x := 0.0
@@ -1096,7 +1107,7 @@ func paint_banner() -> void:
 			var t := banner_time - i * each
 			if t > 0 and letter != " ":
 				var seed := hash(i * 31 + banner.length())
-				var loose := maxf(banner_time - 1.75 - (seed % 40) / 100.0, 0) # when it lets go
+				var loose := maxf(banner_time - banner_stays - (seed % 40) / 100.0, 0) # when it lets go
 				var slam := 1 + pow(maxf(1 - t / 0.09, 0), 2) * 2.6
 				var at := from + Vector2(x + long / 2, (seed % 9) - 4.0 + loose * loose * 900 + minf(loose * 40, 6))
 				var fade := clampf(t / 0.05, 0, 1) * (1 - clampf(loose / 0.45, 0, 1))
@@ -1114,7 +1125,7 @@ func paint_banner() -> void:
 	ink.draw_set_transform(Vector2.ZERO)
 	if lines.size() > 1:
 		var t := clampf((banner_time - landed) / 0.12, 0, 1)
-		var gone := clampf((banner_time - 2.0) / 0.4, 0, 1)
+		var gone := clampf((banner_time - banner_stays - 0.25) / 0.4, 0, 1)
 		text(Vector2(ink.size.x / 2 + (1 - t) * 90, 246), lines[1].to_upper(), fitting(lines[1].to_upper(), ink.size.x - 60, [30, 24, 20], heavy), Color(AMBER, t * (1 - gone)), 0)
 
 # --- While you lie in your grave ---
