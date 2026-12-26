@@ -1187,13 +1187,15 @@ func shoot(g: Dictionary) -> void:
 		report = "gun_fan"
 	if flinging:
 		report = "repulse"
+	if mode == "swing":
+		combo = (combo + 1) % SLASHES.size() if slash < COMBO else 0
+		report = ["gun_scythe", "gun_reverse", "gun_cleave", "gun_reap"][combo]
 	var speed: float = [1.0, 0.93, 0.86][g.level]
 	var gain := -1.5 if s.has("blast") else 0.0
 	arena.play(report, null, speed, gain)
 	if arena.coop:
 		arena.coop.net.tell("noise", [report, speed, gain])
 	if mode == "swing":
-		combo = (combo + 1) % SLASHES.size() if slash < COMBO else 0
 		slash = 0
 		slash_from = Transform3D(gun.basis.orthonormalized(), gun.position)
 		camera.rotation.z = [0.03, -0.03, 0.0, 0.045][combo] * arena.hud.movement.value
@@ -1729,11 +1731,16 @@ func reap(s: Dictionary, cut: int) -> void:
 		if b.has_meta("strung"): # half a parasite
 			arena.spray(b.position, way, 0.6)
 			arena.Leech.cut_loose(b, way)
+	var healed := false
 	for i in targets.size():
 		if i: # in the order the blade gets there, which also spreads the work out
 			await get_tree().physics_frame
 		if is_instance_valid(targets[i]) and not targets[i].is_queued_for_deletion():
+			var before := health
 			cut_down(targets[i], s, normal, way)
+			if not healed and health > before:
+				arena.play("harvest")
+				healed = true
 
 func cut_down(e, s: Dictionary, normal: Vector3, way: Vector3) -> void:
 	var plane := Plane(normal, blade_through(e))

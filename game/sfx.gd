@@ -157,7 +157,7 @@ const LEVELS := {
 	headshot = 5.0, snarl = -1.0, scream = 0.0, slice = 2.5, kill = 0.5, gore = -2.5, chunk = -3.0, plop = -10.5, rip = 2.5, head = 3.5, chest = 3.5, crack = -4.0,
 	roar = 3.5, boom = 7.0, blast = 8.5, dig = 4.0, hurt = -6.5, gun_minigun = 5.5, gun_smg = 7.5, gun_rifle = 8.5, gun_nail_gun = 6.5, gun_freeze = 0.0,
 	buy = -2.5, deny = -2.0, wind = -12.0, strain = 0.5, heart = 0.5, far = 0.5, wonder = 0.0, heal = -0.5, power = 0.5, swing = -8.0, orb = 3.0, die = -7.0, reload_minigun = -13.5,
-	gun_scythe = 5.0, gun_gravity = 5.5, gun_tesla = 6.5, shatter = 3.5, freeze = 2.5, wave = -4.0, rumble = 3.0} # dB
+	gun_scythe = 6.0, gun_reverse = 5.0, gun_cleave = 7.0, gun_reap = 6.0, harvest = 3.5, gun_gravity = 5.5, gun_tesla = 6.5, shatter = 3.5, freeze = 2.5, wave = -4.0, rumble = 3.0} # dB
 const EASE := 0.25 # the last share of every layer slides to silence; stopping short clicks
 const VOICES := 18 # sounds at once; beyond that the small ones make way
 const SMALL := ["feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]

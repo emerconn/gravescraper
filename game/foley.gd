@@ -148,8 +148,18 @@ static func guns(r: Dictionary) -> void:
 		sweep(0.02, 0.3, 0.77, 8400, 710, 0.13)]), 0.54)
 	r.gun_gravity = take("hoist", mix([sweep(0, 0.6, 1.32, 330, 2800, 0.63), blow(0.42, 0.29, 1.3, 1430, 54),
 		{t = [[0, 0.47, 0.76, 45, 128, 0.25, 0.9], [0.07, 0.36, 0.39, 320, 133, 0.22, 1.5]]}]), 0.35)
-	r.gun_scythe = take("swing", mix([sweep(0, 0.36, 1.1, 420, 4100, 0.43), sweep(0.08, 0.28, 1.3, 6200, 320, 0.3),
-		ring(0.13, 0.56, 0.45, 835), ring(0.16, 0.27, 0.2, 1790)]))
+	# The four gestures cross the sight at CUT_TIME. Leave the wet part to contact.
+	r.gun_scythe = take("swing", mix([sweep(0, 0.21, 1.24, 310, 4110, 0.48), sweep(0.08, 0.26, 1.46, 6200, 320, 0.12),
+		{t = [[0.03, 0.22, 1.05, 237, 54, 0.066, 8]]}, ring(0.11, 0.56, 0.64, 835), ring(0.12, 0.27, 0.33, 1790)]), 0.47)
+	r.gun_reverse = take("swing", mix([ticks(0, 0.045, 0.35, 1230, 3), sweep(0, 0.167, 1.32, 1350, 8110, 0.49),
+		sweep(0.073, 0.28, 1.73, 3210, 190, 0.14), ring(0.087, 0.37, 0.63, 1210), ring(0.094, 0.18, 0.48, 812)]), 0.48)
+	r.gun_cleave = take("hurl", mix([sweep(0, 0.26, 1.6, 4570, 170, 0.42),
+		{t = [[0, 0.28, 1.5, 264, 46, 0.098, 5]]}, ring(0.104, 0.39, 0.63, 430), sweep(0.09, 0.21, 1.21, 7470, 780, 0.09)]), 0.44)
+	r.gun_reap = take("swing", mix([sweep(0, 0.26, 1.66, 230, 6500, 0.41), sweep(0.064, 0.23, 1.3, 8570, 630, 0.16),
+		{t = [[0.018, 0.16, 0.73, 75, 291, 0.067, 5]]}, ring(0.115, 0.53, 0.46, 1709), ring(0.132, 0.42, 0.43, 1734)]), 0.41)
+	# Something comes through the steel and into your lungs when it heals you.
+	r.harvest = take("pant", mix([sweep(0, 0.46, 1.21, 840, 5300, 0.78), {v = [[0, 0.39, 0.56, 79, 209, 0.77, 0.1, 0.64],
+		[0.09, 0.31, 0.39, 145, 56, 0.63, 0.7, 0.08]]}, blow(0.343, 0.186, 1.2, 1120, 55), ring(0.357, 0.44, 0.48, 844)]), 0.34)
 	r.repulse = take("boom", mix([sweep(0, 0.43, 1.61, 4600, 330, 0.07), blow(0, 0.26, 1.25, 1160, 41),
 		ring(0.021, 0.39, 0.37, 205)]), 0.61)
 	# Last Rites. The material kicks back a split second after the pressure wave.

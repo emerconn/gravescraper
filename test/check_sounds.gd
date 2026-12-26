@@ -52,6 +52,12 @@ func _initialize() -> void:
 	for g: String in ["nail_gun", "freeze", "pistol", "pistol I", "pistol II", "minigun", "sawed_off", "revolver", "rifle", "smg", "tesla", "gravity", "scythe"]:
 		if only and only != g:
 			continue
+		if g == "scythe":
+			a.go_to_floor(1)
+			a.timer = 1e9
+			a.alive = 1000
+			p.health = 50
+			await create_timer(0.4).timeout
 		p.guns.assign([a.Guns.make(g.get_slice(" ", 0), 2 if "II" in g else 1 if " I" in g else 0)])
 		p.equip(0)
 		var peaks: Array[float] = []
@@ -68,7 +74,7 @@ func _initialize() -> void:
 				a.spawn_enemy("walker")
 				var e = get_nodes_in_group("enemies")[-1]
 				e.rising = 0.0
-				e.position = p.position + Vector3(randf_range(-1.5, 1.5), 0, -4)
+				e.position = p.position + Vector3(randf_range(-1.5, 1.5), 0, -2.3 if g == "scythe" else -4)
 			var to: Vector3 = get_first_node_in_group("enemies").position + Vector3.UP * [0.9, 1.45][k % 2] - p.camera.global_position
 			p.rotation.y = atan2(-to.x, -to.z)
 			p.camera.rotation.x = atan2(to.y, Vector2(to.x, to.z).length())
@@ -82,6 +88,8 @@ func _initialize() -> void:
 			peaks.append(maxf(AudioServer.get_bus_peak_volume_left_db(1, 0), AudioServer.get_bus_peak_volume_right_db(1, 0)))
 		Input.action_release("shoot")
 		p.click = 0
+		if g == "scythe":
+			assert("harvest" in a.heard and "slice" in a.heard and "gun_reap" in a.heard)
 		await create_timer(0.7).timeout
 		tape.set_recording_active(false)
 		tape.get_recording().save_to_wav("res://reference/fight_%s.wav" % g.replace(" ", "_"))
