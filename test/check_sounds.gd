@@ -261,6 +261,14 @@ func encounter(a, which: String) -> bool:
 			Input.action_release("forward")
 			p.click = 0.08
 			await create_timer(3.8).timeout
+		"climber", "wheel":
+			var giant = put.call(which, -2, 8)
+			giant.set_physics_process(false)
+			var calls := ["step", "holds", "howls", "shades"] if which == "climber" else ["sings", "draws", "screams", "gust"]
+			for i in calls.size():
+				giant.deed(calls[i], p.position + Vector3(-2 + i, 2, -8), Vector3.BACK, 0.6 if i == 0 else 1.0)
+				await create_timer([1.6, 1.05, 2.2, 1.2][i]).timeout
+			assert(("abyss" if which == "climber" else "wail") in a.heard)
 		"bell":
 			var giant = put.call("boss", 1.5, 7)
 			giant.set_physics_process(false)

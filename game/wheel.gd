@@ -483,7 +483,7 @@ func _physics_process(delta: float) -> void:
 	groan -= delta
 	if groan <= 0:
 		groan = randf_range(2.5, 5)
-		arena.play_for_all("chant", at, randf_range(0.45, 0.6), 5)
+		arena.play_for_all("choir", at, randf_range(0.73, 0.86), -3)
 
 func leave_trail() -> void:
 	if trail.is_empty() or trail[0].distance_to(at) > 0.35:
@@ -1177,8 +1177,7 @@ func die() -> void:
 	goal = open_near(at.lerp(arena.player.position, 0.5))
 	position = goal
 	act = "circles"
-	arena.play("kill", at, 0.5, 6)
-	arena.play("scream", at, 0.5, 9)
+	arena.play("silenced", at)
 	set_physics_process(true)
 	arena.enemy_died(self)
 
@@ -1239,8 +1238,7 @@ func drop_somebody() -> void:
 
 func bursts() -> void:
 	at.y = ground + 1.3
-	arena.play("chest", at, 0.5, 10)
-	arena.play("slam", at, 0.55, 8)
+	arena.play("eye", at)
 	arena.play("knell", at, 0.6, 6)
 	chief.quake(at, 2.0)
 	arena.by_itself(func() -> void:
@@ -1290,23 +1288,19 @@ func deed(what: String, where: Vector3, to: Vector3, much: float) -> void:
 			if lives_here():
 				wear_out(int(much), much - int(much))
 		"sings":
-			arena.play("chant", where, much, 9)
-			arena.play("strain", where, 0.5, 4)
+			arena.play("choir", where, much + 0.29)
 			chief.dim_lamps(0.2)
 		"draws":
-			arena.play("invoke", where, 0.6, 7)
-			arena.play("pressure", where, 0.6, 5)
+			arena.play("inhale", where)
 		"screams":
-			arena.play("scream", where, 0.55, 9 * much)
-			arena.play("defiance", where, 1.3, 7)
-			arena.play("shriek", where, 0.5, 7)
+			arena.play("wail", where, 0.94, 4 * much - 2)
 			chief.quake(where, 0.6 + much)
 			if much > 0.9:
 				chief.dim_lamps(1.0)
 				if act == "comes":
 					arena.hud.announce(Boss.NAMES[kind])
 		"gust": # from its wings
-			arena.play("swing", where, 0.4, 9)
+			arena.play("gale", where)
 			for k in 10:
 				var out := Vector3.FORWARD.rotated(Vector3.UP, k * TAU / 10 + randf())
 				var p := where + out * randf_range(2, 6)
@@ -1324,11 +1318,11 @@ func deed(what: String, where: Vector3, to: Vector3, much: float) -> void:
 		"lane":
 			var long: float = maxf(reach_of.x, reach_of.y) * 2.6
 			darken(Vector3(where.x, ground, where.z), ROUND * 2 + 0.6, long, atan2(to.x, to.z), much)
-			arena.play("swing", me.position, 0.5, 6)
+			arena.play("passage", null)
 		"shadow":
 			darken(where, 3.0, 9.0, 0.0, much)
 		"cuts":
-			arena.play("swing", where, 0.7, 9)
+			arena.play("wheel_cut", where)
 			for k in 2:
 				var p := where + to.cross(Vector3.UP) * (k * 2 - 1) * ROUND + to * 1.5
 				if arena.is_roof(p):
@@ -1340,11 +1334,10 @@ func deed(what: String, where: Vector3, to: Vector3, much: float) -> void:
 			var off: Vector3 = (me.position - where) * Vector3(1, 0, 1)
 			if off.length() < ROUND + 0.7 and me.position.y < where.y + 1.0:
 				if chief.strikes(DIVE.hurts, where, to * 12 + off.normalized() * 3 + Vector3.UP * 3.5, true):
-					arena.play("collision", null, 0.7, 5)
+					arena.play("shove", null, 0.84)
 			crush(where, ROUND + 0.6, to)
 		"burns":
-			arena.play("flame", where, 0.8, 4)
-			arena.play("hiss", where, 0.7, 2)
+			arena.play("scorch", where)
 			var fire = arena.burst(where + to * 0.1, Color("ff7a20"), 16, 0.2)
 			fire.shine = 2.6
 			fire.direction = to
@@ -1376,14 +1369,13 @@ func deed(what: String, where: Vector3, to: Vector3, much: float) -> void:
 			drop_shade()
 			chief.ring(where, much)
 			Wreck.pit(arena, where, 2.0)
-			arena.play("wall_crash", where, 0.6, 7)
+			arena.play("headstone", where, 0.85)
 			crush(where, 2.6, to)
 			var off: Vector3 = me.position - where
 			if off.length() < 2.8:
 				chief.strikes(ROLL.hurts, where, off.normalized() * 9 + Vector3.UP * 4, true)
 		"grinds":
-			arena.play("grind", where, 0.6, 8)
-			arena.play("knuckle", where, 0.6, 5)
+			arena.play("mill", where)
 			chief.quake(where, 0.5)
 			var under := Vector3(where.x, ground, where.z)
 			puff_behind(under, to)
@@ -1392,11 +1384,10 @@ func deed(what: String, where: Vector3, to: Vector3, much: float) -> void:
 			var off: Vector3 = (me.position - under) * Vector3(1, 0, 1)
 			if absf(off.dot(to)) < 3.3 and absf(off.dot(to.cross(Vector3.UP))) < 1.4 and me.position.y < ground + 3:
 				if chief.strikes(ROLL.hurts, under, to * 10 + to.cross(Vector3.UP) * signf(off.dot(to.cross(Vector3.UP))) * 6 + Vector3.UP * 4, true):
-					arena.play("collision", null, 0.6, 6)
+					arena.play("shove", null, 0.71)
 			crush(under + to * 1.5, 2.2, to)
 		"crashes":
-			arena.play("wreck", where, 0.65, 8)
-			arena.play("wall_crash", where, 0.8, 7)
+			arena.play("headstone", where, 0.77, 2)
 			chief.quake(where, 1.6 * much + 0.4)
 			Wreck.dust(arena, where, 1.6)
 			if not arena.is_roof(where):
@@ -1404,7 +1395,7 @@ func deed(what: String, where: Vector3, to: Vector3, much: float) -> void:
 			for k in 3:
 				fling_limb(where + to * 1.5 + Vector3.UP, k)
 		"clatters":
-			arena.play("knuckle", where, 0.6 + much * 0.7, 4)
+			arena.play("ribs", where, 0.65 + much * 0.7)
 			chief.quake(where, 0.35)
 			var out := Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * ROUND
 			var dust = arena.burst(where + out + Vector3.UP * 0.1, Wreck.rubble_look(arena), 8, 0.13)
@@ -1416,19 +1407,18 @@ func deed(what: String, where: Vector3, to: Vector3, much: float) -> void:
 			if off.length() < ROUND + 0.5 and me.safe <= 0:
 				chief.strikes(12, where, off.normalized() * 8 + Vector3.UP * 2)
 		"drops":
-			arena.play("slam", where, 0.6, 7)
+			arena.play("fault", where, 0.91)
 			chief.quake(where, 1.3)
 			Wreck.dust(arena, where + Vector3.UP * 0.1, 1.8)
 			Wreck.cracks(arena, where + Vector3.UP * 0.01, 3.4, 10)
 			crush(where, ROUND, Vector3.ZERO)
 		"tears":
 			var stone := Wreck.hole(arena, where)
-			arena.play("wreck", where, 0.8, 6)
-			arena.play("strain", where, 0.7, 5)
+			arena.play("uproot", where)
 			if stone:
 				stones.append(stone)
 		"hurls":
-			arena.play("hurl", where, 0.55, 6)
+			arena.play("quarry", where, 0.91)
 			for s in stones:
 				if is_instance_valid(s) and s.position.distance_to(where) < 7:
 					s.queue_free()
@@ -1436,8 +1426,7 @@ func deed(what: String, where: Vector3, to: Vector3, much: float) -> void:
 					break
 			chief.boulder(where, to, 24, 1.1, much)
 		"snaps":
-			arena.play("tear_free", where, 0.5, 9)
-			arena.play("crack", where, 0.5, 8)
+			arena.play("open_chest", where, 0.88)
 			for k in 6:
 				fling_limb(where + Vector3(randfn(0, 2), randfn(0, 2), randfn(0, 2)), k)
 			arena.spray(where, Vector3.UP, 3.0)
@@ -1447,21 +1436,20 @@ func deed(what: String, where: Vector3, to: Vector3, much: float) -> void:
 				if chief.strikes(18, near[1], ((me.position - near[1]) * Vector3(1, 0, 1)).normalized() * 6 + to * 5 + Vector3.UP * 2):
 					arena.play("shoulder", null, 0.9, 4)
 			if randf() < 0.4:
-				arena.play("swing", where, 0.6, 6)
+				arena.play("wheel_cut", where, 0.89, -1)
 		"closes":
-			arena.play("scuttle", where, 0.6, 8)
+			arena.play("coil", where)
 			var off: Vector3 = (me.position - where) * Vector3(1, 0, 1)
 			var near: Array = nearest_part(me.position + Vector3.UP * 0.7)
 			if Vector2(near[1].x - me.position.x, near[1].z - me.position.z).length() < 1.55 and me.position.y < ground + 0.9 and me.safe <= 0:
 				if chief.strikes(COIL.hurts if much < 2.6 else 18, where + off.normalized() * much, off.normalized() * -5 + Vector3.UP * 3, much < 2.6):
-					arena.play("clamp", null, 0.6, 6)
+					arena.play("jaw", null, 0.78)
 			for k in 3:
 				var out := Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * much
 				if arena.is_roof(where + out):
 					puff_behind(where * Vector3(1, 0, 1) + out + Vector3.UP * ground, out.normalized())
 		"wing":
-			arena.play("rip", where, 0.55, 8)
-			arena.play("scream", where, 0.7, 7)
+			arena.play("pluck_wing", where)
 			for k in 7:
 				fling_limb(where + Vector3(randfn(0, 1.2), randfn(0, 1.2), randfn(0, 1.2)), k)
 			for k in 3:

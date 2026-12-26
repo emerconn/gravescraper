@@ -467,7 +467,7 @@ func _physics_process(delta: float) -> void:
 	groan -= delta
 	if groan <= 0 and act == "hangs":
 		groan = randf_range(4, 8)
-		arena.play("bellow", head_at, 0.55, 4)
+		arena.play("abyss", head_at, 0.79, -2)
 
 # You can't stand where a hand is.
 func keep_clear() -> void:
@@ -598,7 +598,7 @@ func slap(before: float) -> void:
 	hold_body(lean_for(deep_of(goal)), aside_of(goal) * 0.35)
 	if now(before, 0.15):
 		show_shade(goal, follows - 0.15)
-		arena.play("hoist", hands[k_now].at, 0.5, 5)
+		arena.play("shade", hands[k_now].at)
 	if is_instance_valid(shade):
 		shade.position = Vector3(goal.x, ground + 0.04, goal.z)
 	if t < follows:
@@ -680,14 +680,14 @@ func grab_you(before: float) -> void:
 			return
 		if now(before, GRAB.follows + GRAB.snaps):
 			does("holds", goal, out(), 0.8)
-			arena.play("clamp", goal, 0.45, 8)
+			arena.play("handhold", goal)
 			if (me.position - goal).length() < GRAB.wide and me.dodged > me.DODGE.safe and not me.fall.helpless() and not me.down and me.safe <= 0 and not arena.over and not me.leech and me.suit: # too big a mouthful, but it tries
 				me.hurt(GRAB.bites, goal)
 			elif (me.position - goal).length() < GRAB.wide and me.dodged > me.DODGE.safe and not me.fall.helpless() and not me.down and me.safe <= 0 and not arena.over and not me.leech:
 				has_you = true
 				had = health
 				me.shake = 1.6
-				arena.play("grasp", null, 0.6, 6)
+				arena.play("jaw", null, 0.74)
 		move_hand(k_now, goal + Vector3.UP * 1.0, -out(), Vector3.DOWN, 1.3, 120)
 		if not has_you and t > GRAB.follows + 1.0:
 			done()
@@ -712,7 +712,7 @@ func grab_you(before: float) -> void:
 	elif held_for > GRAB.holds:
 		let_you_go()
 		head_speed += -out() * 14
-		arena.play("snap", null, 0.5, 10)
+		arena.play("jaw", null, 1.05, 2)
 		me.hurt(GRAB.bites, head_at)
 		me.velocity = -out() * 9 + Vector3.UP * 2
 		done()
@@ -947,8 +947,7 @@ func fall_down(before: float, delta: float) -> void:
 var fell_in := 0 # the phase it was in when it began to fall
 
 func lands_down_there() -> void:
-	arena.play("nuke", null, 0.7, -8)
-	arena.play("rumble", null, 0.7, 2)
+	arena.play("street", null, 0.85)
 	arena.player.shake = maxf(arena.player.shake, 0.9)
 	for k in 6: # you can see it from up there
 		var dust = arena.burst(trunk_at + Vector3(randfn(0, 6), 2, randfn(0, 6)), Color("6a5a48"), 40, 2.4)
@@ -1125,7 +1124,7 @@ func die() -> void:
 	for s: Array in shapes:
 		s[0].collision_layer = 0
 	position = spot(3.5, 0, 0) # what it leaves lies on the roof
-	arena.play("kill", head_at, 0.4, 6)
+	arena.play("falls", head_at)
 	begin("dies")
 	set_physics_process(true)
 	arena.enemy_died(self)
@@ -1163,8 +1162,7 @@ func deed(what: String, at: Vector3, way: Vector3, much: float) -> void:
 				wear_out(int(much), much - int(much))
 		"step": # on the wall down there
 			chief.quake(at, 0.45 + much * 0.5)
-			arena.play("pound", at, 0.5 + much * 0.08, 5 + much * 3)
-			arena.play("strain", at, 0.55, 3)
+			arena.play("below", at, 0.83 + much * 0.1, much * 3)
 			var over := Vector3(at.x, ground + 0.2, at.z)
 			for k in 3: # dust off the edge
 				var dust = arena.burst(over + way.cross(Vector3.UP) * randfn(0, 2.0) + Vector3.UP, Wreck.rubble_look(arena), 8, 0.12)
@@ -1176,13 +1174,11 @@ func deed(what: String, at: Vector3, way: Vector3, much: float) -> void:
 				chief.dim_lamps(0.1)
 		"holds":
 			chief.quake(at, 0.8 + much * 0.5)
-			arena.play("slam", at, 0.62, 4 + much * 2)
-			arena.play("wreck", at, 0.9, 1 + much)
+			arena.play("handhold", at, 0.78, 2 * much)
 			Wreck.dust(arena, at, 1.1 * much)
 			Wreck.cracks(arena, Vector3(at.x, ground + 0.01, at.z) - way * 1.2, 1.8, 6)
 		"howls":
-			arena.play("defiance", at, 0.5, 10)
-			arena.play("bellow", at, 0.45, 9)
+			arena.play("abyss", at, 0.84, much * 2)
 			chief.quake(at, 1.5 + much)
 			chief.dim_lamps(0.7 * much)
 			if much > 0.8:
@@ -1212,12 +1208,11 @@ func deed(what: String, at: Vector3, way: Vector3, much: float) -> void:
 			shade.scale = Vector3(0.5, 1, 0.7)
 			arena.game.add_child(shade)
 			shade.create_tween().tween_property(shade, "scale", Vector3(2.6, 1, 4.2), much)
-			arena.play("hoist", at + Vector3.UP * 5, 0.5, 6)
+			arena.play("shade", at + Vector3.UP * 5)
 		"slaps":
 			drop_shade()
 			chief.quake(at, 2.0)
-			arena.play("slam", at, 0.5, 9)
-			arena.play("wreck", at, 0.6, 5)
+			arena.play("squash", at, 0.81)
 			Wreck.dust(arena, at + Vector3.UP * 0.1, 2.2)
 			Wreck.cracks(arena, at + Vector3.UP * 0.01, 4.0, 13)
 			if much > 0:
@@ -1234,11 +1229,11 @@ func deed(what: String, at: Vector3, way: Vector3, much: float) -> void:
 					arena.hurl(e, e.position - at, 9, Boss.FINAL if e.position.distance_to(at) < 1.6 else 150)
 		"sweeps":
 			chief.quake(at, 0.6)
-			arena.play("grind", at, 0.5, 9)
+			arena.play("sweep_hand", at)
 			var off: Vector3 = me.position - at
 			if absf(off.dot(way)) < 1.7 and absf(off.dot(way.cross(Vector3.UP))) < 3.0 and off.y < SWEEP.high - 0.5 and me.safe <= 0:
 				if chief.strikes(SWEEP.hurts, at - way * 2, way * 12 + Vector3.UP * 4.5, true):
-					arena.play("collision", null, 0.6, 5)
+					arena.play("shove", null, 0.79)
 			for e in arena.near(at, 2.6):
 				if not e.boss and not e.thrown and (not arena.coop or arena.coop.mine(e)):
 					arena.hurl(e, way + Vector3.UP * 0.1, 15)
@@ -1248,7 +1243,7 @@ func deed(what: String, at: Vector3, way: Vector3, much: float) -> void:
 					arena.smash(cell, way)
 		"tears":
 			Wreck.gap(arena, at, 3.0)
-			arena.play("wreck", at, 0.6, 7)
+			arena.play("uproot", at, 0.79, 2)
 			arena.play("girder", at, 0.8, 6)
 			chief.quake(at, 1.3)
 			var k := int(much)
@@ -1259,7 +1254,7 @@ func deed(what: String, at: Vector3, way: Vector3, much: float) -> void:
 		"throws":
 			if is_instance_valid(rubble):
 				rubble.queue_free()
-			arena.play("hurl", at, 0.45, 8)
+			arena.play("quarry", at, 0.78, 2)
 			var from := (at - way) * Vector3(1, 0, 1)
 			var aside := from.normalized().cross(Vector3.UP)
 			for n in int(much):
@@ -1267,8 +1262,7 @@ func deed(what: String, at: Vector3, way: Vector3, much: float) -> void:
 				if arena.is_roof(to):
 					chief.boulder(at + aside * n * 0.4, Vector3(to.x, ground, to.z), TOSS.hurts, 1.15, 1.05 + n * 0.12)
 		"slips":
-			arena.play("shriek", head_at, 0.4, 9)
-			arena.play("defiance", head_at, 0.7, 7)
+			arena.play("slips", head_at, 0.72)
 			chief.quake(at, 1.4)
 			Wreck.dust(arena, at, 1.2)
 			var k := int(much)
@@ -1282,19 +1276,16 @@ func deed(what: String, at: Vector3, way: Vector3, much: float) -> void:
 			var i := int(much)
 			if i >= DIGITS and i < pieces.size():
 				lose_finger((i - DIGITS) / 10, (i - DIGITS) % 10 / 2)
-				arena.play("rip", at, 0.6, 6)
-				arena.play("crack", at, 0.6, 6)
+				arena.play("finger", at)
 		"lets_go":
-			arena.play("scream", at, 0.4, 10)
-			arena.play("defiance", at, 0.42, 9)
+			arena.play("falls", at, 0.84)
 			chief.quake(at, 1.6)
 			for k in 2:
 				Wreck.gap(arena, perch[0] + right() * side_of(k) * GRIP, 2.2)
 			if much > 0: # wide enough to watch it go
 				Wreck.gap(arena, perch[0], 4.4)
 		"crashes": # into something, further down
-			for s: String in ["wreck", "wall_crash"]:
-				arena.play(s, perch[0] - Vector3.UP * 8, 0.55, 9)
+			arena.play("street", perch[0] - Vector3.UP * 8)
 			arena.play("debris", null, 0.7, 2)
 			chief.quake(perch[0], 1.5)
 			chief.dim_lamps(0.5)

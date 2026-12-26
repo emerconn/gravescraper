@@ -420,3 +420,67 @@ static func giants(r: Dictionary) -> void:
 	for cry: Array in [[204, 487, 0.36], [325, 133, 0.41], [92, 414, 0.53], [405, 91, 0.48]]:
 		r.missile.append(take("scream", mix([sweep(0, 0.43, 1.51, 471, 6140, 0.58), blow(0, 0.149, 0.72, 1920, 72),
 			{v = [[0.026, cry[2], 1.12, cry[0], cry[1], 0.52, 0.16, 0.88]]}]), 1.06))
+
+static func abyss(r: Dictionary) -> void:
+	# The Climber is heard through the walls before its head clears the roof.
+	r.below = take("pound", mix([blow(0, 0.52, 1.83, 920, 38), blow(0.133, 0.43, 1.07, 1630, 52),
+		ring(0.04, 1.07, 0.53, 195), ticks(0.16, 0.43, 0.44, 687, 8), sweep(0.15, 0.78, 0.66, 1410, 330, 0.14)]), 0.73)
+	r.handhold = take("knuckle", mix([blow(0, 0.19, 1.42, 2960, 79), blow(0.077, 0.38, 1.25, 1540, 41),
+		ticks(0.019, 0.25, 0.81, 840, 8), sweep(0.124, 0.23, 0.84, 3610, 810, 0.22)]), 0.9)
+	r.abyss = take("roar", mix([{v = [[0.018, 1.57, 0.95, 93, 42, 0.34, 0.09, 0.98]]},
+		{v = [[0.31, 1.35, 0.87, 113, 173, 0.52, 0.96, 0.32]]}, {v = [[0.024, 1.18, 0.73, 64, 43, 0.29, 0.26, 0.71]]},
+		sweep(0.09, 1.51, 1.34, 320, 3680, 0.49), {t = [[0.27, 1.21, 0.91, 122, 34, 0.19, 2]]}]), 0.79)
+	r.shade = take("hoist", mix([sweep(0, 0.74, 1.14, 460, 5360, 0.75), {t = [[0, 0.71, 0.65, 67, 148, 0.47, 1]]},
+		ring(0.19, 0.53, 0.41, 287)]), 0.59)
+	r.squash = take("slam", mix([blow(0, 0.37, 1.51, 1470, 41), blow(0.007, 0.123, 1.42, 6300, 136),
+		blow(0.071, 0.209, 0.92, 3790, 87), ticks(0.064, 0.63, 0.67, 879, 16)]), 0.91)
+	r.sweep_hand = take("grind", mix([sweep(0, 0.55, 1.12, 970, 3660, 0.46), ticks(0.019, 0.43, 0.59, 770, 14),
+		ring(0.041, 0.43, 0.31, 167)]), 1.13)
+	r.finger = take("crack", mix([blow(0, 0.092, 1.28, 6310, 116), blow(0.04, 0.137, 1.01, 3500, 87),
+		sweep(0.02, 0.23, 1.27, 3640, 690, 0.24), ticks(0.074, 0.22, 0.61, 904, 5)]), 0.72)
+	r.slips = take("scream", mix([{v = [[0, 0.67, 0.94, 157, 266, 0.54, 0.16, 0.96]]},
+		{v = [[0.111, 0.69, 0.73, 167, 61, 0.47, 0.81, 0.01]]}, sweep(0.089, 0.31, 0.8, 5140, 750, 0.13)]), 0.87)
+	r.falls = take("scream", mix([{v = [[0, 1.6, 0.95, 183, 39, 0.33, 0.88, 0.02]]},
+		{v = [[0.036, 1.19, 0.64, 291, 54, 0.5, 0.76, 0.12]]}, sweep(0.16, 1.86, 0.85, 5410, 370, 0.18)]), 0.59)
+	r.street = take("thunder", mix([blow(0, 0.8, 1.73, 975, 32), blow(0.18, 0.6, 1.19, 1240, 58),
+		sweep(0.02, 1.8, 1.3, 2120, 350, 0.09), ring(0.12, 1.52, 0.54, 216), ticks(0.23, 0.83, 0.49, 617, 19, 1)]), 0.46)
+	r.jaw = take("clamp", mix([blow(0, 0.197, 1.03, 2180, 74), blow(0.084, 0.16, 1.19, 5280, 114),
+		ticks(0.013, 0.179, 0.78, 830, 9)]), 0.78)
+	r.inhale = take("invoke", mix([{v = [[0, 0.87, 0.82, 48, 221, 0.79, 0.09, 0.79]]},
+		{v = [[0.21, 0.66, 0.67, 85, 277, 0.56, 0.16, 0.74]]}, sweep(0, 0.84, 1.25, 317, 6930, 0.83)]), 0.7)
+	r.gale = take("swing", mix([sweep(0, 0.62, 1.37, 4510, 480, 0.12), sweep(0.123, 0.55, 0.87, 3410, 341, 0.17),
+		{t = [[0, 0.31, 0.87, 172, 54, 0.04, 7]]}, ticks(0.014, 0.33, 0.53, 930, 11)]), 0.43)
+	r.passage = take("strain", mix([sweep(0, 0.61, 1.32, 410, 5800, 0.73), ring(0.062, 0.49, 0.56, 675),
+		{t = [[0.067, 0.55, 0.53, 135, 429, 0.36, 2]]}]), 0.39)
+	r.wheel_cut = take("slice", mix([sweep(0, 0.241, 1.3, 6770, 540, 0.17), ring(0.009, 0.241, 0.54, 980),
+		blow(0.008, 0.122, 0.94, 3570, 91)]), 0.65)
+	r.scorch = take("flame", mix([sweep(0, 0.31, 1.08, 1100, 6850, 0.24), ticks(0.044, 0.29, 0.58, 2150, 13),
+		blow(0, 0.119, 0.76, 1420, 61)]), 0.6)
+	r.mill = take("grind", mix([blow(0, 0.24, 1.24, 1730, 60), ticks(0, 0.29, 0.79, 951, 12),
+		sweep(0, 0.32, 1.08, 1700, 5350, 0.34)]), 1.03)
+	r.ribs = take("knuckle", mix([blow(0, 0.088, 1.14, 3610, 138), blow(0.047, 0.094, 0.98, 2740, 94),
+		ticks(0.01, 0.113, 0.68, 730, 4)]), 0.87)
+	r.coil = take("scuttle", mix([ticks(0, 0.33, 0.68, 741, 14), sweep(0.011, 0.33, 0.93, 831, 4250, 0.58),
+		{v = [[0.03, 0.25, 0.37, 122, 69, 0.83, 0.17, 0.53]]}]), 0.67)
+	r.eye = take("chest", mix([blow(0, 0.38, 1.54, 1630, 44), blow(0.023, 0.19, 1.24, 5260, 94),
+		sweep(0.01, 0.91, 1.07, 4410, 530, 0.16), ticks(0.09, 0.68, 0.72, 761, 21)]), 1.13)
+	r.pluck_wing = take("rip", mix([blow(0, 0.12, 1.12, 4370, 147), sweep(0.014, 0.38, 1.06, 5910, 641, 0.19),
+		ticks(0.021, 0.33, 0.72, 907, 8), {v = [[0, 0.4, 0.76, 421, 166, 0.53, 0.77, 0.21]]}]), 1.04)
+	# In the Choir, the smaller mouths open a fraction after the first.
+	# The throats converge for the attack and drift apart as it dies.
+	for name: String in ["choir", "wail", "silenced"]:
+		var mouths := []
+		var alarm := name == "wail"
+		var last := name == "silenced"
+		for i in 5:
+			var start := 73.0 + i * (47 if alarm or last else 11)
+			var end := 224.0 - i * 4 if alarm else 41.0 + i * 3 if last else 139.0 + i * 8
+			mouths.append([i * (0.031 if alarm else 0.073), 0.96 + i * 0.092, 0.71, start, end,
+				0.31 + i * 0.061, 0.86 if last else 0.12, 0.06 if last else 0.91])
+		r[name] = take("scream" if alarm else "reborn" if last else "chant", mix([{v = mouths}, ring(0.16, 1.16, 0.46, 327),
+			sweep(0, 1.29, 1.14, 5610 if last else 490, 790 if last else 5120, 0.12 if last else 0.53)]), 0.61)
+		r[name].body.broken = alarm or last
+		if last:
+			r[name].body.v.append([0.71, 1.2, 0.47, 217, 59, 0.64, 0.85, 0.08])
+	# One straining beam answers the other, a fraction late.
+	r.abyss.body.m = [[0.085, 1.68, 0.52, 157, 1.37], [0.24, 1.42, 0.29, 162, 1.62]]

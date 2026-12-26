@@ -20,6 +20,9 @@ const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	below = 23.0, handhold = 16.0, abyss = 19.0, shade = 14.0, squash = 14.0, sweep_hand = 9.0, finger = 9.0,
+	slips = 15.0, falls = 18.0, street = 17.0, jaw = 9.0, choir = 19.0, wail = 17.0, silenced = 17.0, inhale = 16.0,
+	gale = 13.0, wheel_cut = 9.0, scorch = 8.0, mill = 10.0, ribs = 9.0, coil = 9.0, eye = 16.0, pluck_wing = 8.0,
 	ding = 8.0, bell = 14.0, broken_bell = 14.0, toll = 16.0, snort = 11.0, furrow = 9.0, headstone = 10.0, arc = 6.0,
 	uproot = 7.0, quarry = 7.0, fault = 10.0, entomb = 12.0, open_chest = 11.0, heart_hit = 8.0, haul = 11.0,
 	fury = 16.0, hook_cast = 8.0, whirl = 8.0, hook_in = 7.0, four_arms = 8.0, gut = 8.0, missile = 7.0,
@@ -36,6 +39,9 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	below = 5.0, handhold = 6.0, abyss = 7.0, shade = 4.0, squash = 8.0, sweep_hand = 5.0, finger = 4.0,
+	slips = 7.0, falls = 7.0, street = 6.0, jaw = 5.0, choir = 5.0, wail = 7.5, silenced = 7.0, inhale = 4.5,
+	gale = 5.0, passage = 2.5, wheel_cut = 5.0, scorch = 2.0, mill = 4.0, ribs = 4.0, coil = 3.5, eye = 7.0, pluck_wing = 4.5,
 	ding = 4.0, bell = 6.0, broken_bell = 6.0, toll = 4.5, snort = 4.5, furrow = 3.5, headstone = 6.5, arc = 3.5,
 	uproot = 4.0, quarry = 5.0, fault = 7.0, shove = 6.0, entomb = 7.5, open_chest = 7.0, heart_hit = 4.0, haul = 4.5,
 	fury = 7.5, hook_cast = 5.5, whirl = 3.0, hook_in = 5.0, hook_out = 4.0, four_arms = 5.0, gut = 5.0, missile = 4.0,
@@ -83,6 +89,7 @@ const VOICES := 18 # sounds at once; beyond that the small ones make way
 const SMALL := ["feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	mill = 2, coil = 2, handhold = 2, scorch = 2, ribs = 2, wheel_cut = 2, choir = 2, wail = 2,
 	ding = 3, heart_hit = 3, bell = 2, missile = 4, headstone = 2, fault = 2,
 	fang = 3, lip = 2, flop = 3, split = 2,
 	chip = 2, feathers = 2, flutter = 2, leak = 2, caw = 2, squawk = 2, downpour = 2, bladder = 2,
@@ -385,6 +392,7 @@ static func recipes() -> Dictionary:
 						t = [[0, 0.19 if heavy else 0.065, 0.94, vary(217), 54, 0.001, 21 if heavy else 59]]}
 	Foley.voices(r)
 	Foley.guns(r)
+	Foley.abyss(r)
 	Foley.giants(r)
 	Foley.maw(r)
 	Foley.wings(r)
@@ -643,7 +651,7 @@ static func output(phones: bool) -> void:
 static func bus(sound: String) -> String:
 	if sound in ["ringing", "heart"]: # inside your ears, still clear while the roof sounds muffled
 		return "Master"
-	return "Rooftop" if sound in REPORT or sound in ["boom", "gun_tesla", "roar", "gun_slug", "gun_fan", "gun_choke", "gun_switch", "meat", "masonry", "airburst", "repulse", "bell", "toll", "fury", "fault", "broken_bell"] else "World"
+	return "Rooftop" if sound in REPORT or sound in ["boom", "gun_tesla", "roar", "gun_slug", "gun_fan", "gun_choke", "gun_switch", "meat", "masonry", "airburst", "repulse", "bell", "toll", "fury", "fault", "broken_bell", "abyss", "falls", "street", "wail", "choir", "silenced"] else "World"
 
 # 0 is clear, 1 is nearly passed out.
 static func muffle(amount: float) -> void:
