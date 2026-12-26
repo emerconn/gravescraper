@@ -760,20 +760,18 @@ func paint_side() -> void:
 		ink.draw_rect(Rect2(at.x - width - 91, at.y - 16, 80 * share, 5), Color(Color("ff4a38") if short else Color(Shop.Kit.ALL[id].color), it[1]))
 		at.y -= 26 * it[1]
 
-# What the levers of the iron coffin do. How it's doing is on its own gauges.
+# What the levers of the iron coffin do, for as long as you're in it (the user). How it's doing is on its own gauges.
 func paint_levers() -> void:
 	var suit = arena.player.suit
 	if not suit.worn():
 		return
 	var worn: bool = suit.mood == "worn"
-	var seen := see("levers", worn and suit.t < 9, ago)
-	var at := ink.size - Vector2(16, 20)
-	if seen > 0:
-		at.x += 30 * (1 - seen)
-		for it: Array in [["F", "climb out"], ["R", "blow it up"], ["C", "ram them"], ["SPACE", "jets"], ["RIGHT", "grab. Let go: throw. Keep on: crush"], ["CLICK", "cannon"]]:
-			at.y -= label(at, it[0], it[1], AMBER, seen, false)
+	var seen := clampf(suit.t * 5, 0, 1) if worn else 1.0
+	var at := ink.size - Vector2(16 - 30 * (1 - seen), 20)
+	for it: Array in [["F", "climb out"], ["R", "blow it up"], ["C", "ram them"], ["SPACE", "jets"], ["RIGHT", "grab. Let go: throw. Keep on: crush"], ["CLICK", "cannon"]].slice(0 if worn else 2): # there's no way back once it's going up
+		at.y -= label(at, it[0], it[1], AMBER, seen, false)
 	if not worn:
-		text(ink.size - Vector2(24, 30) + Vector2(randf_range(-2, 2), randf_range(-2, 2)), "IT'S GOING UP", 48, AMBER if fmod(time, 0.24) < 0.12 else Color("ff2a1c"), 1)
+		text(at + Vector2(-8, -16) + Vector2(randf_range(-2, 2), randf_range(-2, 2)), "IT'S GOING UP", 48, AMBER if fmod(time, 0.24) < 0.12 else Color("ff2a1c"), 1)
 
 # A small tag with a key on it, whose right lower corner is there. Returns its height.
 func label(at: Vector2, which: String, what: String, color: Color, seen: float, urgent: bool) -> float:
