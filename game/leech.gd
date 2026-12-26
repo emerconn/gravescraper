@@ -359,7 +359,7 @@ func _physics_process(delta: float) -> void:
 	attack -= delta
 	if sees and dist < LEAP.near and attack <= 0 and not waiting and not arena.over and is_on_floor():
 		winding = LEAP.wind_up
-		arena.play("grind", position, 1.35, 3)
+		arena.play("windup_teeth", position)
 
 # One of them is on you, or was a moment ago.
 func waits() -> bool:
@@ -409,7 +409,7 @@ func hatch(delta: float) -> void:
 			host.parts[0].apply_central_impulse(Vector3(randfn(0, 1), randf_range(0.5, 2), randfn(0, 1)) * hard * 0.5 * host.parts[0].mass)
 		if randf() < 0.15:
 			arena.spray(position, -host.basis.z, 0.3)
-			arena.play("squirm", position, 0.84 + hard * 0.4, 3)
+			arena.play("birth_pain", position, 0.84 + hard * 0.4)
 	if rising > 0:
 		return
 	show()

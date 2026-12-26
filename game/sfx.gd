@@ -20,6 +20,14 @@ const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	refrain = 10.0, wake_dead = 10.0,
+	buried_fist = 14.0, stone_lid = 14.0, emerge = 10.0, unchained = 16.0, heart_stops = 13.0, last_roar = 14.0,
+	limbs_rain = 10.0, choir_sheds = 12.0, windup_teeth = 8.0, birth_pain = 6.0,
+	steel_leap = 14.0, street_quake = 15.0, from_below = 12.0, disappear = 12.0, claw_stone = 10.0,
+	bull_snort = 13.0, whip_rage = 9.0, rip_down = 7.0, butcher_end = 14.0, brood_turn = 5.0, knee_break = 6.0,
+	crawls = 5.0, retch = 8.0, belly_hand = 8.0, choke_back = 6.0, dig_out = 7.0, acid_meat = 6.0, wrath = 9.0,
+	procession = 10.0, dirge = 10.0, unearth = 9.0, restart_lung = 8.0, pounce = 6.0, spasm = 6.0, twins = 6.0,
+	hex = 6.0, curse_bite = 6.0, heavy_swing = 8.0, shoulder_charge = 10.0, belch = 6.0, grit = 6.0,
 	forewarning = 5.0, backdraft = 7.0, aftershock = 7.0, slab = 7.0, duct = 7.0, rebar = 7.0,
 	drop_suit = 10.0, iron_land = 14.0, hydraulic = 7.0, online = 8.0, jets = 9.0, booster = 8.0, iron_wall = 9.0,
 	foot_piston = 8.0, gatling = 10.0, ejector = 10.0, core_burst = 14.0, plate_rain = 11.0,
@@ -55,6 +63,13 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	buried_fist = 5.0, stone_lid = 7.0, emerge = 5.0, unchained = 5.0, heart_stops = 6.0, last_roar = 6.0,
+	limbs_rain = 1.0, choir_sheds = 6.0, windup_teeth = 4.0, birth_pain = 1.0,
+	steel_leap = 5.0, street_quake = 3.0, from_below = 5.0, disappear = 6.0, claw_stone = 4.0, bull_snort = 5.0,
+	whip_rage = 4.0, rip_down = 4.0, butcher_end = 7.0, brood_turn = 0.0, knee_break = 2.0, crawls = 1.0,
+	ice_slide = 1.0, brittle = 2.0, retch = 2.0, belly_hand = 2.0, choke_back = 2.0, dig_out = 3.0, acid_meat = 2.0,
+	wrath = 3.0, procession = 1.0, dirge = 1.0, unearth = 3.0, restart_lung = 2.0, pounce = 2.0, spasm = 1.0,
+	twins = 1.0, hex = 1.0, curse_bite = 1.0, heavy_swing = 3.0, shoulder_charge = 4.0, belch = 1.0, grit = 1.0,
 	flinch = -19.0, sleeve = -32.0, forewarning = -23.0, vacancy = -19.0, backdraft = 2.0, ragged = 0.0,
 	struggle_up = 2.0, collapse = 3.0, find_gun = 2.0, push_up = 0.0, cough = 5.0, cough_blood = 4.5,
 	blood_drop = -3.0, stand_up = 1.0, boot_catch = 1.0, aftershock = 5.0, slab = 6.0, duct = 4.0, rebar = 5.0,
@@ -141,8 +156,12 @@ const LEVELS := {
 const EASE := 0.25 # the last share of every layer slides to silence; stopping short clicks
 const VOICES := 18 # sounds at once; beyond that the small ones make way
 const SMALL := ["feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
-const APPROACH := ["batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
+const APPROACH := ["windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	limbs_rain = 3, windup_teeth = 2, birth_pain = 2,
+	whip_rage = 2, brood_turn = 2, knee_break = 2, crawls = 3, ice_slide = 2, brittle = 3, retch = 2, belly_hand = 2,
+	choke_back = 2, dig_out = 2, acid_meat = 2, wrath = 2, procession = 2, dirge = 2, restart_lung = 2, pounce = 2,
+	spasm = 2, twins = 2, hex = 2, curse_bite = 2, heavy_swing = 2, shoulder_charge = 2, belch = 2, grit = 2,
 	iron_land = 2, bolt_lock = 3, bulldoze = 3, foot_piston = 2, heavy_round = 3, gatling = 3, hull_hit = 3,
 	alarm = 2,
 	judgement = 3, sentence = 1, pillar_down = 1, extinct = 1, let_out = 2, pulled_under = 3, swallow_pit = 3,
@@ -453,6 +472,8 @@ static func recipes() -> Dictionary:
 						t = [[0, 0.19 if heavy else 0.065, 0.94, vary(217), 54, 0.001, 21 if heavy else 59]]}
 	Foley.voices(r)
 	Foley.guns(r)
+	Foley.awakening(r)
+	Foley.attacks(r)
 	Foley.shockwave(r)
 	Foley.armor(r)
 	Foley.summon(r)

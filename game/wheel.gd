@@ -1203,7 +1203,7 @@ func let_go_of_each_other(delta: float) -> void:
 			wing_left[k] = maxf(1 - (ending - 1.0) / 2.6, 0)
 		if int(before * 11) != int(ending * 11):
 			fling_limb(at + Vector3(randfn(0, 3), randfn(0, 2), randfn(0, 3)), randi() % 8)
-			arena.play("plop", at, 0.8, 4)
+			arena.play("limbs_rain", at, randf_range(0.76, 1.17))
 		var n := int((ending - 1.0) / 0.33)
 		if n != int((before - 1.0) / 0.33) and n < KNOTS:
 			lose_knot((n * 5) % KNOTS)
@@ -1362,8 +1362,7 @@ func deed(what: String, where: Vector3, to: Vector3, much: float) -> void:
 				if e != self and not e.boss and (not arena.coop or arena.coop.mine(e)):
 					me.smith.light(e, 3.0, 40)
 		"sheds":
-			arena.play("scream", where, 0.95, 4)
-			arena.play("rip", where, 0.9, 3)
+			arena.play("choir_sheds", where)
 			arena.spray(where + Vector3.DOWN * 2, Vector3.DOWN, 1.5)
 		"lands":
 			drop_shade()

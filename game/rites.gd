@@ -95,7 +95,7 @@ func turn_on_you(delta: float) -> void:
 			speed = usual * FIERCE.fast
 			glare(Color("ff2a10"), 1.5)
 			trunk.speed += Vector3(-7, randf_range(-2, 2), 0)
-			arena.play("scream", position, throat * 1.2, 2)
+			arena.play("wrath", position, throat)
 		fierce = FIERCE.secs
 	elif fierce > 0:
 		fierce -= delta * (1.0 if far < 8 else 4.0)
@@ -154,7 +154,10 @@ func cast(delta: float) -> void:
 	chant -= delta
 	if chant <= 0:
 		chant = 1.15
-		incantation = arena.play("chant" if kind == "summoner" else "invoke", mouth(), 0.86 + t * 0.14)
+		# A second throat answers between calls.
+		var reply := int(casting / 1.12) % 2 == 1
+		var verse := ("refrain" if reply else "procession") if kind == "summoner" else ("wake_dead" if reply else "dirge")
+		incantation = arena.play(verse, mouth(), (0.78 if reply else 0.96) + t * 0.15)
 	circle.global_position = Vector3(position.x, position.y + 0.04, position.z)
 	circle.rotation.y += delta * (0.6 + t * 2.4)
 	circle.scale = Vector3.ONE * smoothstep(0, 0.5, casting) * (1 + sin(casting * 5) * 0.03)
@@ -214,7 +217,7 @@ func reassemble(delta: float, t: float) -> void:
 		for e in working_on:
 			arena.by_itself(revivals[e].finish)
 		revivals.clear()
-		arena.play("invoke", mouth(), 0.74, 3)
+		arena.play("unearth", mouth(), throat)
 		stop_casting()
 		attack = rite.again + 1.5
 

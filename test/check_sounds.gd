@@ -333,6 +333,13 @@ func encounter(a, which: String) -> bool:
 			await create_timer(3.7).timeout
 			assert("ejector" in a.heard and "core_burst" in a.heard)
 			assert("flywheel" in a.heard and get_node_count_in_group("playing_flywheel") == 0)
+		"ram":
+			var giant = put.call("boss", 1.5, 7)
+			giant.set_physics_process(false)
+			for act in ["knock", "knock", "burst", "grip", "draws"]:
+				giant.deed(act, giant.position, Vector3.FORWARD, 0.82)
+				await create_timer(0.85).timeout
+			assert("buried_fist" in a.heard and "stone_lid" in a.heard and "unchained" in a.heard)
 		"archery":
 			p.endless = false
 			for weapon: String in ["bow", "crossbow"]:

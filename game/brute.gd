@@ -677,7 +677,7 @@ func crouched(seat: Vector3, lean: Vector3) -> Array:
 func deed(what: String, at: Vector3, to: Vector3, much: float) -> void:
 	match what:
 		"jumps":
-			arena.play("hoist", at, 0.6, 5)
+			arena.play("steel_leap", at)
 			puff(at, 2.2)
 			mark_landing(to, much)
 		"lands":
@@ -745,7 +745,6 @@ func falls(delta: float) -> void:
 		return
 	remove_from_group("bodies")
 	if position.y < arena.city.STREET + 6 or parts[0].linear_velocity.length() < 0.5:
-		arena.play("boom", null, 0.5, -4)
-		arena.play("rumble", null, 0.8, 0)
+		arena.play("street_quake")
 		arena.player.shake = maxf(arena.player.shake, 0.5)
 		queue_free()

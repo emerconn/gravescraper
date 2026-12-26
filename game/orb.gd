@@ -69,7 +69,7 @@ func _physics_process(delta: float) -> void:
 		blobs[k].position = Vector3(sin(t * 0.7) * 0.03 * k, cos(t * 0.9) * 0.03 * k, k * 0.15)
 
 func splash(hit: Dictionary) -> void:
-	arena.play("acid", position, 0.77 if flesh else 1.0)
+	arena.play("acid_meat" if flesh else "acid", position)
 	arena.burst(position, ACID, 22, 0.048)
 	arena.burst(position, Color("5f8f1c"), 12, 0.08)
 	if flesh:

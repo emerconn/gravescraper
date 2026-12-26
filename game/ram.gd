@@ -657,8 +657,7 @@ func deed(what: String, at: Vector3, to: Vector3, much: float) -> void:
 	match what:
 		"knock":
 			chief.quake(at, 0.7 + much * 0.35)
-			arena.play("pound", at, 0.62 - much * 0.05, 4 + much * 2)
-			arena.play("strain", at, 0.6, much * 2)
+			arena.play("buried_fist", at, 0.98 - much * 0.086, much * 1.5)
 			Wreck.cracks(arena, at + Vector3.UP * 0.01, 1.2 + much * 1.2, 5 + int(much) * 2)
 			var d = arena.burst(at + Vector3.UP * 0.1, dust, 14 + int(much) * 8, 0.09)
 			d.direction = Vector3.UP
@@ -669,14 +668,13 @@ func deed(what: String, at: Vector3, to: Vector3, much: float) -> void:
 			Wreck.pit(arena, at, 2.3)
 			Wreck.dust(arena, at + Vector3.UP * 0.3, 2.6)
 			arena.explode(at + Vector3.UP * 0.2, 1.2)
-			arena.play("wreck", at, 0.62, 8)
-			arena.play("debris", at, 0.8, 6)
+			arena.play("stone_lid", at)
 			chief.quake(at, 2.0)
 			chief.dim_lamps(0.8)
 			for k in 12: # a few each frame
 				arena.later.append([get_instance_id(), "throw_up", [at, k]])
 		"grip":
-			arena.play("slam", at, 0.9, 3)
+			arena.play("emerge", at)
 			chief.quake(at, 1.2)
 			puff(at, 1.5)
 		"roars":
@@ -694,7 +692,7 @@ func deed(what: String, at: Vector3, to: Vector3, much: float) -> void:
 				steam.life = 0.9
 				steam.shrinks = true
 		"draws":
-			arena.play("roar", at, 0.95, 3)
+			arena.play("unchained", at)
 		"scrapes":
 			arena.play("furrow", at)
 			arena.play("stomp", at, 0.8, 1)
@@ -767,8 +765,7 @@ func die() -> void:
 	bow_out()
 	drop_bell()
 	bare_heart()
-	arena.play("kill", position, 0.5, 5)
-	arena.play("kneel", position, 0.6, 3)
+	arena.play("heart_stops", position)
 	chief.quake(position, 1.4)
 	last = way_off()
 	arena.enemy_died(self)
@@ -836,7 +833,7 @@ func last_steps(before: float, delta: float) -> void:
 	if not arena.is_roof(position + last * 1.5) and arena.map.get(arena.cell_of(position + last * 1.5), " ") == " ": # through the parapet
 		Wreck.gap(arena, position + last * 1.4, 3.6)
 		arena.play("entomb", position, 0.82)
-		arena.play("scream", position, 0.45, 6)
+		arena.play("last_roar", position)
 		chief.quake(position, 2.0)
 		falls_down(last * 9.5 + Vector3.UP * 3.5, true)
 	elif ending > rises + LAST.most:

@@ -444,7 +444,7 @@ func foot_down(n: int) -> void:
 	if n > 1 or rising > 0:
 		return
 	var foot := "drag" if n == lame else "scramble" if kind == "runner" else "shuffle"
-	arena.play("squelch" if arena.out_of_view(position) else foot, spots[n], 0.87 if n == lame else 1.0)
+	arena.play("squelch" if foot == "shuffle" and arena.out_of_view(position) else foot, spots[n], 0.87 if n == lame else 1.0)
 	if jerky and randf() < 0.05 or randf() < 0.012:
 		stumble_on()
 
@@ -458,14 +458,14 @@ func shamble(moved: float) -> void:
 	waited += delta
 	var ahead := maxf(moved * TAU / (1.75 * size if crawling else two_steps()), absf(turning) * 0.035)
 	if (not close or crawling) and far < 14 and rising <= 0 and sin(stride) * sin(stride + ahead) < 0:
-		arena.play("squelch" if arena.out_of_view(position) else "crawl" if crawling else "scramble" if kind == "runner" else "shuffle", position)
+		arena.play("crawl" if crawling else "scramble" if kind == "runner" else "squelch" if arena.out_of_view(position) else "shuffle", position)
 	stride += ahead
 	flinch = move_toward(flinch, 0, 0.07)
 	jolt = jolt.lerp(Vector3.ZERO, 0.1)
 	if brood: # it turns over in there
 		var turned := pow(maxf(sin(stride * 0.9 + groan), 0), 3)
 		if turned > 0.9 and brood.scale.x <= 1.215:
-			arena.play("squirm", position + Vector3.UP, 0.74)
+			arena.play("brood_turn", position + Vector3.UP, throat)
 		brood.scale = Vector3.ONE * (0.9 + turned * 0.35)
 		brood.rotation = Vector3(sin(stride * 1.7) * 0.25, sin(stride * 1.1) * 0.3, sin(stride * 2.3) * 0.3)
 	if not close and strike > wind_up + STRIKE and loosened <= 0 and (Engine.get_physics_frames() + shift) % (2 if far < 24 else 3):
@@ -714,13 +714,12 @@ func topple(delta: float) -> void:
 		turn(i - 1 + LOWER, lerpf(-1.1 if side != lame_side else -0.3, -0.12, over), 0, 0, 0.35)
 	if before < 0.47 and t >= 0.47:
 		set_hull()
-		arena.play("thud", position)
-		arena.play("crack", position)
+		arena.play("knee_break", position)
 		arena.spray(position + Vector3.UP * 0.25, (basis.x * lame_side + Vector3.UP * 0.7).normalized(), 1.6)
 		for n in 3:
 			arena.drip(position + Vector3(randfn(0, 0.3), 0.3, randfn(0, 0.3)), 0.6)
 	if before < 0.78 and t >= 0.78:
-		arena.play("snarl", position, throat * 0.8)
+		arena.play("crawls", position, throat)
 
 # Hauls itself along on its arms, chest up: a hand slams down ahead and stays put while the body drags past it,
 # then the other one. The hips and whatever is left of the legs scrape along behind.
@@ -1003,7 +1002,8 @@ func _physics_process(delta: float) -> void:
 			strike = 0.0
 			blow = 2 if boss else randi() % 3
 			if warned <= 0:
-				arena.play("snarl", position + Vector3.UP * (0.45 if crawling else 1.45), throat)
+				var callout: String = "crawls" if crawling else Arena.Sfx.Foley.STRIKE.get(kind, "snarl")
+				arena.play(callout, position + Vector3.UP * (0.45 if crawling else 1.45), throat)
 	if strike < wind_up + STRIKE:
 		var landing := strike < wind_up + 0.06
 		strike += delta
@@ -1198,11 +1198,12 @@ func begin_cast() -> void:
 	casting = 0.0
 	var arms := [0, 1].filter(func(k: int) -> bool: return not armless(3 + k * 2))
 	throwing = arms.pick_random() if arms and randf() < THROWS else -1
-	acid_breath = arena.play("gurgle", mouth(), 0.92)
+	acid_breath = arena.play("retch" if throwing < 0 else "belly_hand", mouth(), throat)
 
 # It was hit while doing that.
 func spoil() -> void:
 	if casting < CAST.gone: # it goes down the wrong way
+		arena.play("choke_back", mouth(), throat)
 		arena.burst(mouth(), Orb.ACID, 14, 0.05)
 		stop_casting()
 		attack = maxf(attack, 1.6)
@@ -1218,7 +1219,7 @@ func cast(delta: float) -> void:
 		Gore.carve(pieces[0], Vector3(randf_range(-0.12, 0.12), -0.08, -0.2), 0.13)
 		settle(0)
 		arena.spray(mouth() + Vector3.DOWN * 0.6, -basis.z, 0.9)
-		arena.play("gore", position, 0.9)
+		arena.play("dig_out", position + Vector3.UP, throat)
 		if casting < 0 or health <= 0: # that did it in
 			return
 		lump = Arena.mesh_box(Vector3(0.22, 0.2, 0.22), Arena.matte(Color("7a1414")), Vector3(0, -0.26, -0.04))
@@ -2696,7 +2697,7 @@ func slide(way: Vector3) -> void:
 	frozen = SLIDES_FOR
 	met = [self]
 	collision_mask = Arena.SOLID # over the edge, if there's nothing in the way
-	arena.play("swing", position, 0.6, 3)
+	arena.play("ice_slide", position)
 
 func glide(delta: float) -> void:
 	frozen -= delta
@@ -2712,7 +2713,7 @@ func glide(delta: float) -> void:
 		if e in met or e.rising > 0:
 			continue
 		met.append(e)
-		arena.play("collision", e.position, 1.2)
+		arena.play("brittle", e.position, 1.08)
 		if e.boss or e.slams:
 			e.hurt(e.max_health / 10)
 			e.stagger(sliding, 14)

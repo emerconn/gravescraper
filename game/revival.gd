@@ -203,4 +203,4 @@ func finish() -> void:
 	ring.fastest = 9
 	ring.damping = 9
 	ring.gravity = -1
-	arena.play("reborn", base)
+	arena.play("restart_lung", base)

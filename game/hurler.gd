@@ -629,14 +629,13 @@ func deed(what: String, at: Vector3, to: Vector3, much: float) -> void:
 	match what:
 		"knock":
 			chief.quake(at, 0.9)
-			arena.play("pound", at, 0.6, 5)
+			arena.play("from_below", at)
 			Wreck.cracks(arena, at + Vector3.UP * 0.01, 1.5, 7)
 			puff(at, 1.3)
 		"takes":
 			Wreck.pit(arena, at, 1.5)
 			Wreck.dust(arena, at + Vector3.UP * 0.2, 1.6)
-			arena.play("scream", at + Vector3.UP, 1.1, 6)
-			arena.play("wreck", at, 0.8, 5)
+			arena.play("disappear", at + Vector3.UP)
 			chief.quake(at, 1.3)
 			var spurts := create_tween().set_loops(6)
 			spurts.tween_callback(func() -> void:
@@ -652,7 +651,7 @@ func deed(what: String, at: Vector3, to: Vector3, much: float) -> void:
 		"grips":
 			Wreck.pit(arena, at, 0.8)
 			Wreck.dust(arena, at + Vector3.UP * 0.1, 0.9)
-			arena.play("slam", at, 1.0 - much * 0.07, 2 + much)
+			arena.play("claw_stone", at, 1.1 - much * 0.075, much * 0.8)
 			chief.quake(at, 0.9 + much * 0.15)
 		"roars":
 			Wreck.pit(arena, at, 2.4)
@@ -660,9 +659,9 @@ func deed(what: String, at: Vector3, to: Vector3, much: float) -> void:
 			bellow()
 			arena.hud.announce(Boss.NAMES[kind])
 		"snorts":
-			arena.play("heave", position + Vector3.UP * 3, 0.75, 6)
+			arena.play("bull_snort", position + Vector3.UP * 3)
 		"whirls":
-			arena.play("heave", position + Vector3.UP * 2, 0.9, 5)
+			arena.play("whip_rage", position + Vector3.UP * 2)
 			if is_instance_valid(hook):
 				hook.queue_free()
 			hook = Hook.new()
@@ -796,7 +795,7 @@ class Hook extends Node3D:
 					who.blow = 1
 					who.strike = who.wind_up * 0.7
 					who.chief.strikes(30, who.position, -to.normalized() * 10 + Vector3.UP * 4, true)
-					arena.play("slam", who.position, 1.1, 4)
+					arena.play("rip_down", who.position)
 				else:
 					me.dragged = to.normalized() * REELS * smoothstep(0, 0.2, t) + Vector3.DOWN * 2
 					me.shake = maxf(me.shake, 0.4)
@@ -872,8 +871,7 @@ func last_steps(before: float, delta: float) -> void:
 		puff(position, 1.6)
 		chief.quake(position, 1.2)
 	if ending >= 3.6:
-		arena.play("chest", position, 0.6, 7)
-		arena.play("entomb", position, 0.93)
+		arena.play("butcher_end", position)
 		for k in 6:
 			arena.spray(middle(), (Vector3(randfn(0, 1), randf_range(0.2, 1), randfn(0, 1))).normalized(), 3.0)
 		falls_down(-basis.z * 3.5 + Vector3.UP * 2)
