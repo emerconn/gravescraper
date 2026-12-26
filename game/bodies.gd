@@ -17,7 +17,8 @@ const SHAPES := { # size, and how many blocks
 	arm = [Vector3(0.16, 0.34, 0.17), Vector3i(3, 5, 3)],
 	hand = [Vector3(0.17, 0.44, 0.17), Vector3i(3, 7, 3)], # with the forearm
 }
-const CHESTS := {runner = [Vector3(0.5, 0.5, 0.28), Vector3i(7, 7, 4)], spitter = [Vector3(0.66, 0.5, 0.46), Vector3i(8, 7, 6)], host = [Vector3(0.7, 0.52, 0.5), Vector3i(9, 7, 6)], summoner = [Vector3(0.5, 0.54, 0.3), Vector3i(7, 7, 4)], necromancer = [Vector3(0.56, 0.5, 0.36), Vector3i(7, 7, 5)]}
+const CHESTS := {runner = [Vector3(0.5, 0.5, 0.28), Vector3i(7, 7, 4)], spitter = [Vector3(0.66, 0.5, 0.46), Vector3i(8, 7, 6)], host = [Vector3(0.7, 0.52, 0.5), Vector3i(9, 7, 6)], summoner = [Vector3(0.5, 0.54, 0.3), Vector3i(7, 7, 4)], necromancer = [Vector3(0.56, 0.5, 0.36), Vector3i(7, 7, 5)],
+	convict = [Vector3(0.5, 0.5, 0.28), Vector3i(7, 7, 4)], headsman = [Vector3(0.7, 0.54, 0.44), Vector3i(9, 7, 6)]}
 # Kinds with a build of their own.
 const BUILDS := {brute = {chest = [Vector3(0.92, 0.62, 0.54), Vector3i(11, 7, 7)], head = [Vector3(0.3, 0.32, 0.31), Vector3i(7, 7, 7)], hips = [Vector3(0.54, 0.26, 0.38), Vector3i(6, 3, 4)],
 	thigh = [Vector3(0.27, 0.38, 0.29), Vector3i(4, 5, 4)], shin = [Vector3(0.23, 0.35, 0.37), Vector3i(3, 6, 5)], arm = [Vector3(0.31, 0.4, 0.32), Vector3i(4, 5, 4)], hand = [Vector3(0.29, 0.52, 0.3), Vector3i(4, 7, 4)]},
@@ -29,9 +30,13 @@ const BUILDS := {brute = {chest = [Vector3(0.92, 0.62, 0.54), Vector3i(11, 7, 7)
 	thigh = [Vector3(0.27, 0.38, 0.3), Vector3i(3, 5, 3)], shin = [Vector3(0.2, 0.34, 0.38), Vector3i(3, 6, 5)], arm = [Vector3(0.22, 0.36, 0.23), Vector3i(3, 5, 3)], hand = [Vector3(0.24, 0.48, 0.24), Vector3i(3, 7, 3)]},
 	hurler = {chest = [Vector3(1.0, 0.64, 0.62), Vector3i(11, 7, 7)], head = [Vector3(0.36, 0.36, 0.36), Vector3i(7, 7, 7)], hips = [Vector3(0.62, 0.27, 0.44), Vector3i(6, 3, 4)],
 	thigh = [Vector3(0.28, 0.38, 0.3), Vector3i(4, 5, 4)], shin = [Vector3(0.24, 0.35, 0.38), Vector3i(3, 6, 5)], arm = [Vector3(0.36, 0.44, 0.37), Vector3i(4, 5, 4)], hand = [Vector3(0.35, 0.58, 0.36), Vector3i(4, 7, 4)]}}
-const SKINS := {walker = "7a9462", runner = "a39a7c", spitter = "93b548", host = "9a8f98", brute = "6d8a58", summoner = "b8a498", necromancer = "8aa694", floater = "8f9c62", gargoyle = "9a9c95", gargoyle_raw = "9a9c95", hurler = "5a463b", boss = "4d463e"}
-const SHIRTS := {walker = ["3f4a68", "5c5346", "6e6a60", "2f4a3c"], runner = ["6e2626", "7a4a22", "38383e", "8a8478"], spitter = ["55552f", "4a3a52", "3a4a4a", "5c4a30"], host = ["4c4450", "5a4640", "3c464c", "50503e"], brute = ["33302c", "4a2c22", "2c3440", "3c3a2a"], summoner = ["30101a", "3a1218"], necromancer = ["16281f", "1c2a20"], floater = ["46546c", "7a6248", "5a3c48", "6c6a5c"], gargoyle = ["9a9c95"], gargoyle_raw = ["9a9c95"], hurler = ["2e1c14"], boss = ["1a1418"]}
+const SKINS := {walker = "7a9462", runner = "a39a7c", spitter = "93b548", host = "9a8f98", brute = "6d8a58", summoner = "b8a498", necromancer = "8aa694", floater = "8f9c62", gargoyle = "9a9c95", gargoyle_raw = "9a9c95", hurler = "5a463b", boss = "4d463e", convict = "a08a76", soldier = "7f8a68", headsman = "8f8274"}
+const SHIRTS := {walker = ["3f4a68", "5c5346", "6e6a60", "2f4a3c"], runner = ["6e2626", "7a4a22", "38383e", "8a8478"], spitter = ["55552f", "4a3a52", "3a4a4a", "5c4a30"], host = ["4c4450", "5a4640", "3c464c", "50503e"], brute = ["33302c", "4a2c22", "2c3440", "3c3a2a"], summoner = ["30101a", "3a1218"], necromancer = ["16281f", "1c2a20"], floater = ["46546c", "7a6248", "5a3c48", "6c6a5c"], gargoyle = ["9a9c95"], gargoyle_raw = ["9a9c95"], hurler = ["2e1c14"], boss = ["1a1418"], convict = ["c4581a"], soldier = ["5a5f38"], headsman = ["1a1512"]}
 const TROUSERS := ["26282e", "3a3226", "2a3040", "1f1e1c"]
+# Whoever carries something (carrier.gd) wears what goes with it. They're walkers and runners otherwise, and a look beyond LOOKS says so.
+const GUISES := ["convict", "soldier", "headsman"]
+const WEARS := {convict = {trousers = Color("b04e16"), sleeves = 3, cuff = [1, 2], bald = true, bones = 9, bare = 2, ribs = 2}, soldier = {trousers = Color("454a2c"), sleeves = 0, cuff = [1, 1], bald = false, skull = 2, bones = 9, bare = 2, ribs = 2},
+	headsman = {trousers = Color("1d1814"), sleeves = 9, cuff = [1, 1], bald = true, skull = 2, bones = 9, bare = 2, ribs = 2}}
 const HAIR := ["1c1612", "4a3420", "6a665e", "2a2220"]
 
 static var made := {}
@@ -71,7 +76,14 @@ static func shape(kind: String, part: String) -> Array:
 		return BUILDS[kind][part]
 	return CHESTS[kind] if part == "chest" and kind in CHESTS else SHAPES[part]
 
+# Whose body it is: with one of the looks beyond those everybody can have, somebody else's.
+static func guise(kind: String, look: int) -> String:
+	return kind if look < LOOKS else GUISES[mini(look - LOOKS, GUISES.size() - 1)]
+
 static func model(kind: String, look: int, part: String) -> Dictionary:
+	if look >= LOOKS:
+		kind = guise(kind, look)
+		look = 0
 	var key := [kind, look, part]
 	if key not in made:
 		made[key] = sculpt(kind, look, part)
@@ -83,7 +95,7 @@ static func make_all(kinds: Array) -> void:
 	for kind: String in kinds:
 		for part: String in PARTS:
 			Gore.grid(shape(kind, part.rstrip("01"))[1]) # here, because the threads share them
-			for look in LOOKS:
+			for look in LOOKS if kind not in GUISES else 1:
 				var key := [kind, look, part]
 				if key not in made:
 					Gore.later(sculpt.bind(kind, look, part), func(m: Dictionary) -> void:
@@ -102,6 +114,7 @@ static func sculpt(kind: String, look: int, part: String) -> Dictionary:
 		robed = kind in ["summoner", "necromancer"], stain = Vector3(rng.randi_range(1, 6), rng.randi_range(1, 5), 0)}
 	if style.robed:
 		style.merge({trousers = style.shirt, sleeves = 0, bald = true, bones = 9, skull = 2, cuff = [0, 0]}, true)
+	style.merge(WEARS.get(kind, {}), true)
 	var carved := kind.begins_with("gargoyle")
 	if carved: # no clothes
 		style.merge({trousers = style.skin * 0.86, bald = true, skull = 2, sleeves = 0, cuff = [0, 0], bones = 9}, true)
@@ -152,6 +165,12 @@ static func head(c: Vector3i, d: Vector3i, s: Dictionary, rng: RandomNumberGener
 	var end := c.z == 0 or c.z == 6
 	if side and end or c.y == 6 and (side or end) or c.y == 0 and (side or c.z > 4):
 		return null
+	if s.kind == "headsman": # a leather hood with two holes, and it ran down out of the top
+		if c.z == 0 and c.y == 4 and c.x in [1, 2, 4, 5]:
+			return Color("0a0505")
+		if c.x in [2, 3, 4] and c.z in [1, 2, 3] and c.y > 4 or c.z == 0 and (c.x == 3 and c.y > 1 or c.x == 4 and c.y in [2, 5]):
+			return Color("6a0f0c") if rng.randf() < 0.8 else Color("a81616")
+		return Color("3a2c22") if c.y == 0 or c.x == 3 and c.z == 6 else Color("1d1815")
 	if c.z == 0:
 		if c.y == 1 and c.x > 0 and c.x < 6:
 			return null # the mouth hangs open
@@ -191,6 +210,12 @@ static func chest(c: Vector3i, d: Vector3i, s: Dictionary, rng: RandomNumberGene
 		if c.z == 0 and (c.x == 5 and c.y < 6 or c.y in [1, 3] and from_middle < 3 or c.y == 4 and from_middle < 4): # chest and belly
 			return s.skin * 0.62
 		return Color("6a1a16") if rng.randf() < 0.05 else s.skin * (1.12 if c.z == 0 and c.y == 5 else 0.95)
+	if s.kind == "headsman": # a bare belly under two straps, and an apron that starts below it
+		if c.z == 0 and c.y == 0 or absf(absf(c.x - 4.0) - 2.0) < 0.6 and c.y > 1 and (c.z == 0 or c.y == 6) or c.y == 2 and c.z in [0, 5]:
+			return Color("3b2619") if c.y != 2 or c.x != 4 or c.z else Color("8a8478")
+		return Color("5a1210") if rng.randf() < 0.09 or c.z == 0 and c.y > 3 and absf(c.x - 4.0) < 1.5 and rng.randf() < 0.5 else s.skin * (1.08 if c.z == 0 and c.y == 1 else 0.96)
+	if s.kind == "convict" and c.z == 3 and c.y == 5 and c.x % 2 == 0: # a number on his back
+		return Color("1c1410")
 	if s.kind == "host" and c.z < 2 and c.y < 6 and absf(c.x - 4.5) < 3.4 - absf(c.y - 3) * 0.6: # torn open from inside
 		return Color("5e0e14") if rng.randf() < 0.7 else Color("d2c6a2")
 	if s.kind == "spitter" and c.z == 0 and c.y < 5 and rng.randf() < 0.22: # full of acid

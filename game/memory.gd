@@ -186,7 +186,7 @@ static func pack_body(e: Enemy, here: Vector3) -> PackedByteArray:
 	var middle: Vector3 = e.pieces[0].mesh.global_position - here
 	for n in 3:
 		out.put_float(middle[n])
-	var left := range(e.pieces.size()).filter(func(i: int) -> bool: return not e.pieces[i].has("gone"))
+	var left := range(e.pieces.size()).filter(func(i: int) -> bool: return not e.pieces[i].has("gone") and not e.pieces[i].has("gear"))
 	out.put_u8(left.size())
 	for i: int in left:
 		var piece := e.pieces[i]

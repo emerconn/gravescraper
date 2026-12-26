@@ -33,6 +33,7 @@ const Shell := preload("res://game/shell.gd")
 const Rig := preload("res://game/rig.gd")
 const Goals := preload("res://game/goals.gd")
 const Chain := preload("res://game/chain.gd")
+const Carrier := preload("res://game/carrier.gd")
 const Net := preload("res://game/net.gd")
 const Coop := preload("res://game/coop.gd")
 const Mason := preload("res://game/mason.gd")
@@ -108,15 +109,6 @@ void fragment() {
 """
 const SOOT := Color(0.075, 0.065, 0.058, 0.5)
 const MAX_LINES := 1200.0 # the 3D view is drawn at most this tall, then stretched; the text stays sharp
-const DROP_CHANCE := 0.04 # per kill, until the floor has had its one power-up
-const DROP_LIFE := 20.0
-const POWER_TIME := 20.0
-const DROPS := {
-	insta = {name = "INSTA-KILL", color = "ff4a4a"},
-	double = {name = "DOUBLE POINTS", color = "ffd84a"},
-	ammo = {name = "MAX AMMO", color = "5dff8f"},
-	nuke = {name = "KABOOM", color = "ff9a40"},
-}
 
 # Physics layers
 const WORLD := 1
@@ -154,6 +146,7 @@ var level: Node3D # the floor being fought on
 var shell: Shell # what makes it the inside of a building, or null
 var goal: Goals # what this floor wants from you besides killing everybody, or null
 var rig: Rig # what makes it an oil rig, or null
+var carriers := Carrier.new() # who brings something, and what lies about of it
 var cover := 0.0 # 1 when there's a ceiling over you
 var gloom := 0.0 # 1 on a floor you've come back to, with its lamps out
 var dry := 0.0 # and 1 when nothing falls on you, also because the next floor hangs over you
@@ -179,11 +172,8 @@ var far_time := 3.8 # until the next sound from the city
 var wave := 0
 var score := 0 # only goes up
 var cash := 0 # the same points, to spend
-var insta := 0.0 # seconds left of these power-ups
-var double := 0.0
 var boss: Enemy
 var boss_due := false
-var drop_due := false # whether this floor can still give a power-up
 var shop: Shop # the one you're standing at
 var coffins: Array[Shop] = []
 var market: Array[Array] = [] # stands that are still to come up by the stairs
@@ -254,6 +244,8 @@ func _ready() -> void:
 	game.add_child(flock)
 	debt.arena = self
 	game.add_child(debt)
+	carriers.arena = self
+	game.add_child(carriers)
 	build_splats()
 	Sfx.vacuum()
 	Sfx.muffle(0.0)
@@ -270,7 +262,7 @@ func _ready() -> void:
 	get_window().size_changed.connect(fit_view)
 	fit_view()
 	Bodies.Giants.make_all() # the biggest first
-	Bodies.make_all(Enemy.KINDS.keys() + ["gargoyle_raw"])
+	Bodies.make_all(Enemy.KINDS.keys() + ["gargoyle_raw"] + Bodies.GUISES)
 	warm_up()
 	if not Net.us and Net.is_code(from_address("room")):
 		Net.join(from_address("room"))
@@ -420,8 +412,8 @@ func warm_up() -> void:
 	var sign := Label3D.new() # flat on a wall
 	sign.text = "."
 	all.add_child(sign)
-	for kind: String in DROPS:
-		all.add_child(drop_sign(kind))
+	for thing: Node3D in Carrier.samples():
+		all.add_child(thing)
 	for id: String in ["kin", "deep", "soda", "box"]:
 		var c := Shop.new()
 		c.arena = self
@@ -1423,10 +1415,7 @@ func _physics_process(delta: float) -> void:
 		play("recovered")
 	stain()
 	catch_up()
-	insta -= delta
-	double -= delta
 	listen(delta)
-	update_drops(delta)
 	shop = null
 	var nearest := Shop.REACH
 	for s: Shop in get_tree().get_nodes_in_group("shops"):
@@ -1475,7 +1464,7 @@ func start_wave() -> void:
 	timer = 3.0 # a breath before it starts
 	boss_due = wave % BOSS_EVERY == 0
 	city.turn_to(Floors.weather(tower_seed, wave) if twist() != "blackout" else "mist")
-	drop_due = not boss_due # the boss brings its own
+	carriers.begin()
 	rare.clear()
 	for kind: String in RARE:
 		for i in clampi((wave - RARE[kind].floor) / RARE[kind].every + 1, 0, RARE[kind].most) if wave >= RARE[kind].floor and not ((boss_due or shell) and kind in ["crow", "floater", "gargoyle"]) else 0:
@@ -1702,6 +1691,7 @@ func enter_next() -> void:
 		site.come()
 	seal_hole()
 	clean_up()
+	carriers.leave()
 	level = next
 	next = null
 	mason.forget()
@@ -1726,8 +1716,8 @@ func come_to(site: Mason.Site) -> Node3D:
 	settle_in()
 	city.raise_to(floor_y(wave), ground_plan(tower_seed, wave, 99))
 	city.turn_to(Floors.weather(tower_seed, wave) if not site.how.has("dark") else "mist")
-	if site.how.has("dark"):
-		drop_due = false
+	carriers.clear()
+	carriers.came = carriers.came or site.how.has("dark") # nobody brings anything where you've been
 	debt.begin()
 	site.come()
 	return was
@@ -1803,6 +1793,7 @@ func go_to_floor(floor_number: int, starts := true) -> void:
 	for e in get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("bodies"):
 		e.free()
 	alive = 0
+	carriers.clear()
 	splat_count = 0
 	splats.multimesh.visible_instance_count = 0
 	level.free()
@@ -1839,7 +1830,7 @@ func go_to_floor(floor_number: int, starts := true) -> void:
 # For the console: a floor you've been on, as you left it and with its lamps out. Who lay there gets up again.
 func go_back(floor_number: int) -> void:
 	memory.leave()
-	for e in get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("bodies") + get_tree().get_nodes_in_group("gibs") + get_tree().get_nodes_in_group("drops"):
+	for e in get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("bodies") + get_tree().get_nodes_in_group("gibs"):
 		e.free()
 	alive = 0
 	to_spawn = 0
@@ -1897,6 +1888,7 @@ func make_enemy(kind: String) -> Enemy:
 
 func spawn_enemy(kind := "") -> void:
 	var legs := kind != "" or randf() >= LEGLESS or wave < 2
+	var carries := ""
 	if kind == "":
 		var roll := randf()
 		# Nastier mixes higher up, but always some walkers.
@@ -1910,6 +1902,10 @@ func spawn_enemy(kind := "") -> void:
 		if boss_due:
 			kind = Boss.who(tower_seed, wave)
 			boss_due = false
+		elif carriers.due():
+			carries = carriers.sends()
+			kind = Carrier.WHO[carries].kind
+			legs = true
 		elif randf() < float(rare.size()) / maxi(to_spawn, 1): # spread over the whole floor, and none left out
 			kind = rare.pop_back()
 			for i in together(kind) - 1:
@@ -1923,6 +1919,9 @@ func spawn_enemy(kind := "") -> void:
 		else:
 			kind = "walker"
 	var e := make_enemy(kind)
+	if carries:
+		e.look = Carrier.look_of(carries)
+		e.brings = true
 	if kind in Enemy.BOSSES:
 		boss = e
 	var prey: int = coop.next_prey() if coop else 0
@@ -1947,6 +1946,8 @@ func spawn_enemy(kind := "") -> void:
 		shell.let_in(e, how)
 	if coop:
 		coop.born(e, prey, maxi(to_spawn - 1, 0))
+	if e.boss:
+		carriers.arm(e)
 	if shell and to_spawn > 1 and randf() < 0.45:
 		shell.warn(near_to)
 
@@ -1999,10 +2000,8 @@ func hatch(host: Node3D) -> Leech:
 	return l
 
 func earn(points: int) -> void:
-	if quiet:
+	if quiet or carriers.unpaid > 0:
 		return
-	if double > 0:
-		points *= 2
 	if twist() == "crowd" and not next:
 		points *= 2
 	cash += points * 3 / 2 if has("goods") else points
@@ -2023,75 +2022,21 @@ func enemy_died(e: Enemy) -> void:
 	if bodies.size() > BODIES and bodies[0].parts and not city.kaboom.sweeping(): # those are still flying
 		bodies[0].rot_away()
 	earn(e.points)
+	carriers.died(e)
 	if coop and not coop.leads():
 		return
-	if absf(e.position.y - e.ground) < 1 and (e.boss or drop_due and randf() < DROP_CHANCE):
-		drop_due = false
-		var kind: String = "ammo" if e.boss else DROPS.keys().pick_random()
-		add_drop(kind, e.position)
-		if coop:
-			coop.net.tell("drop", [kind, e.position])
 	if alive == 0 and still_to_come() == 0 and not over and (not goal or goal.done) and not get_tree().get_node_count_in_group("bowing") and not debt.comes(0):
 		later.push_front([get_instance_id(), "floor_cleared", []]) # the last one dying was work enough for this frame
 
-# --- Power-ups ---
+# --- What they carry (carrier.gd) ---
 
-func add_drop(kind: String, at: Vector3) -> void:
-	var d := Node3D.new()
-	d.position = at + Vector3.UP
-	d.set_meta("kind", kind)
-	d.set_meta("life", DROP_LIFE)
-	d.add_child(mesh_box(Vector3.ONE * 0.45, glow(Color(DROPS[kind].color), 2.5)))
-	d.add_child(drop_sign(kind))
-	d.add_to_group("drops")
-	game.add_child(d)
-
-func drop_sign(kind: String) -> Label3D:
-	var sign := Label3D.new()
-	sign.text = DROPS[kind].name
-	sign.modulate = Color(DROPS[kind].color)
-	sign.font_size = 48
-	sign.outline_size = 10
-	sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	sign.position.y = 0.6
-	return sign
-
-func update_drops(delta: float) -> void:
-	for d in get_tree().get_nodes_in_group("drops"):
-		var life: float = d.get_meta("life") - delta
-		d.set_meta("life", life)
-		d.get_child(0).rotation += Vector3(delta, delta * 2, 0)
-		d.visible = life > 5 or fmod(life, 0.4) > 0.15 # blinks before it goes
-		if life <= 0:
-			d.queue_free()
-		elif d.position.distance_to(player.position + Vector3.UP) < 1.6:
-			d.remove_from_group("drops")
-			d.queue_free()
-			power_up(d.get_meta("kind"))
-
+# By its name, for the tests and the console.
 func power_up(kind: String) -> void:
-	hud.announce(DROPS[kind].name)
-	if kind != "nuke":
-		play("power")
-	match kind: # each also has a sound of its own, so you know what you got
-		"insta":
-			insta = POWER_TIME
-			play("instant")
-		"double":
-			double = POWER_TIME
-			# Two spills of change after the heavy release.
-			get_tree().create_timer(0.11, false).timeout.connect(play.bind("coins", null, 0.85))
-			get_tree().create_timer(0.24, false).timeout.connect(play.bind("coins", null, 1.1, -2))
-		"ammo":
-			play("full_load")
-			for g in player.guns:
-				player.fill(g)
-			if player.suit:
-				player.suit.left = player.suit.LASTS
-		"nuke":
-			kaboom()
+	match kind:
+		"ammo": player.guns.map(player.fill)
+		"nuke": kaboom()
 
-# from: which way it comes, if a friend picked it up. There's only one for all of you.
+# from: which way it comes, if it's already decided. There's only one for all of you.
 func kaboom(from: Variant = null) -> void:
 	city.kaboom.begin(from)
 	timer = maxf(timer, City.Kaboom.ARRIVES + player.fall.TIMES.down.over + 1) # nobody new until you stand again
@@ -2152,6 +2097,7 @@ func blast(at: Vector3, reach: float, damage: int, loud := true, sound := "") ->
 	if haunt:
 		haunt.blasted(at, reach)
 	debt.blast(at, reach)
+	carriers.blasted(at, reach, damage)
 	var hit := near(at + Vector3.DOWN * 0.9, reach)
 	hit.sort_custom(func(a: Enemy, b: Enemy) -> bool: return a.position.distance_squared_to(at) < b.position.distance_squared_to(at))
 	for e: Enemy in hit: # the nearest at once, the rest as soon as there's time for it
@@ -2647,6 +2593,9 @@ func stain() -> void:
 
 # A shot meets something loose: a head, an arm, an empty magazine.
 func knock_about(what: RigidBody3D, at: Vector3, dir: Vector3, force: float) -> void:
+	if what.has_meta("warhead"):
+		what.shot(at, dir, force)
+		return
 	what.apply_impulse((dir * force * 1.6 + Vector3.UP * 2) * what.mass, (at - what.global_position) * 0.5)
 	if not what.has_meta("flesh"):
 		return

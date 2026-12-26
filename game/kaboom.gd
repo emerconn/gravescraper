@@ -289,7 +289,7 @@ func begin(from: Variant = null) -> void:
 	arena.player.neck.speed += Vector3(-1.1, 0.5, 0.4) # you flinch from the light
 	fragile = arena.map.keys().filter(func(c: Vector2i) -> bool: return arena.map[c] == "c")
 	fragile.shuffle()
-	fragile = fragile.slice(0, BREAKS) if from == null else [] # they hear about each crate
+	fragile = fragile.slice(0, BREAKS) if not arena.coop or arena.coop.leads() else [] # the others hear about each crate
 	for e in arena.get_tree().get_nodes_in_group("enemies"): # they stop and look at the light, and then go on
 		e.pacing = 0.0
 		e.pacing_left = randf_range(0.9, 1.5)

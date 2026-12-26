@@ -150,10 +150,16 @@ func pairs(a, p) -> void:
 				p.reach.away = 1.0
 				p.reach.how = "out",
 		collar = func() -> void: p.holds.take("collar", Somebody.new()),
+		axe = func() -> void:
+			var it = a.carriers.lays("axe", Transform3D(Basis(), p.position + Vector3(0, 1, -1)), Vector3.ZERO)
+			if p.holds.can_you(Holds.USE):
+				it.taken(true)
+			else:
+				it.free(),
 	}
 	var arm := ["box", "jaws", "haul"] # one after the other, all in reach.gd
 	check(starts.keys().all(func(k: String) -> bool: return k in Holds.ALL) and starts.size() == Holds.ALL.size(), "each of them is tried")
-	var asks := ["suit", "soda", "cord", "throat", "club", "box"] # what you do yourself, with F
+	var asks := ["suit", "soda", "cord", "throat", "club", "box", "axe"] # what you do yourself, with F
 	var wrong := []
 	var stuck := []
 	var both := 0
@@ -200,6 +206,9 @@ func pairs(a, p) -> void:
 			clear(a)
 			for id: String in ["fist", "rope", "leg", "throat", "club", "collar"] + arm:
 				p.holds.drop(id)
+			if p.axe: # it would come back out of your belt
+				p.holds.drop("axe")
+				p.axe.gone()
 			kit.cancel()
 			await frames(22)
 			var left: Node3D = p.hands[0].get_node("left")
@@ -461,15 +470,6 @@ func by_the_throat(a, p) -> void:
 	var torn: int = p.holds.on.throat.torn
 	await frames(45)
 	check(p.health == hp and (not p.holds.has("throat") or p.holds.on.throat.torn > torn), "acid too")
-	# While one hit is enough for everybody else
-	you(a, p)
-	e = await hold(a, p, "walker", 80)
-	a.insta = 10.0
-	var cash: int = a.cash
-	p.hurt(12, p.position - p.basis.z * 2)
-	await frames(3)
-	check(held(p, e) and e.health == 80 and a.cash == cash, "with Insta-Kill it still takes the blows for you, and nobody pays you for that")
-	a.insta = 0.0
 	# Over your head it's an umbrella
 	for up: bool in [false, true]:
 		you(a, p)

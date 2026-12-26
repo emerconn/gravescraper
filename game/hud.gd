@@ -494,7 +494,6 @@ func paint() -> void:
 		paint_money()
 		paint_boss()
 		paint_goal()
-		paint_powers()
 		if arena.coop and arena.coop.words():
 			paint_friends()
 		else:
@@ -669,6 +668,9 @@ func paint_way() -> void:
 	var to: Variant = arena.goal.next_place() if arena.goal else null
 	if to:
 		point_at(to[0], to[2], to[1], AMBER)
+	var prize: Variant = arena.carriers.prize
+	if is_instance_valid(prize) and prize.lying:
+		point_at(prize.global_position + Vector3.UP * 1.7, 4.0, arena.Guns.ALL[prize.weapon].name, prize.color.lerp(Color.WHITE, 0.3))
 	if arena.next and asked == "": # or it'd be in front of what you're reading
 		point_at(arena.stairs_foot(), 16.0 if arena.coffins else 4.0, "STAIRS", AMBER) # closer than that it would cover their signs
 
@@ -897,32 +899,6 @@ func gash(at: Vector2, long: float, high: float, color: Color) -> void:
 			var t := (k / 12.0 - 1) * -side
 			points.append(at + Vector2(t * long, side * high * (pow(1 - absf(t), 0.35)) * (0.72 + hash(k * 13 + side) % 10 * 0.045)))
 	ink.draw_colored_polygon(points, color)
-
-# Candles that burn down with the time you have.
-func paint_powers() -> void:
-	var on := []
-	if arena.insta > 0: on.append(["INSTA-KILL", arena.insta, Color("ff4a4a")])
-	if arena.double > 0: on.append(["DOUBLE POINTS", arena.double, AMBER])
-	for k in on.size():
-		var at := Vector2(ink.size.x / 2 + (k - (on.size() - 1) / 2.0) * 160, ink.size.y - 34)
-		var share: float = clampf(on[k][1] / arena.POWER_TIME, 0, 1)
-		if on[k][1] < 4 and fmod(time, 0.4) < 0.15:
-			continue
-		var high := 7 + 46 * share
-		ink.draw_rect(Rect2(at + Vector2(-11, -high - 2), Vector2(22, high + 4)), Color(0, 0, 0, 0.5))
-		ink.draw_rect(Rect2(at + Vector2(-9, -high), Vector2(18, high)), Color("d8ccb0").lerp(on[k][2], 0.3))
-		ink.draw_rect(Rect2(at + Vector2(4, -high), Vector2(5, high)), Color(0, 0, 0, 0.22))
-		for d in 3: # wax down its sides
-			ink.draw_rect(Rect2(at + Vector2(-10 + d * 8, -high), Vector2(4, 5 + hash(d + k) % 9)), Color("e8dcc0").lerp(on[k][2], 0.3))
-		ink.draw_rect(Rect2(at + Vector2(-17, 0), Vector2(34, 4)), Color("5a4a38"))
-		flame(at + Vector2(0, -high - 1), on[k][2], 1.5, k)
-		text(at + Vector2(0, 24), "%s %d" % [on[k][0], ceili(on[k][1])], 17, on[k][2].lerp(BONE, 0.25), 0, plain, 5)
-
-func flame(at: Vector2, color: Color, big: float, k: int) -> void:
-	var lean := sin(time * 7 + k * 2.1) * 2.2 * big
-	ink.draw_circle(at + Vector2(0, -8 * big), (14 + sin(time * 11 + k) * 1.5) * big, Color(color, 0.16))
-	ink.draw_colored_polygon([at + Vector2(-5, -5) * big, at + Vector2(lean, (-20 - sin(time * 9 + k) * 3) * big), at + Vector2(5, -5) * big, at + Vector2(0, 1)], color)
-	ink.draw_colored_polygon([at + Vector2(-2, -4) * big, at + Vector2(lean / 2, -11 * big), at + Vector2(2, -4) * big, at], Color("fff6dc"))
 
 # --- What it wants from you right now ---
 

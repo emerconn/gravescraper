@@ -179,6 +179,7 @@ var suit: Kit.Mech # the iron coffin you're in, or null
 var girth := 0.0 # how much of it is around you, which they can't get through
 var smith := Smith.new(self) # what's fitted to your guns
 var ledge := Ledge.new(self) # leaning out over the edge
+var axe: RefCounted # that you pulled out of somebody (axe.gd), in your hand or in your belt
 
 # Something with weight on something springy: it lags, overshoots a little and settles.
 class Spring:
@@ -338,6 +339,8 @@ func _physics_process(delta: float) -> void:
 	jolt()
 	wade()
 	one.step(delta)
+	if axe:
+		axe.step(delta)
 	take_aim(delta)
 	lean_out(delta)
 	ledge.step(delta)
@@ -367,6 +370,8 @@ func _process(delta: float) -> void:
 		behind = Vector3.ZERO
 	head.position = basis.inverse() * behind + shown_was[1].lerp(shown[1], t)
 	head.rotation = shown_was[2].lerp(shown[2], t) + carry.at * arena.hud.movement.value
+	if axe:
+		axe.draw_at()
 	if suit:
 		suit.show_at(position + behind, t)
 		return
@@ -1179,9 +1184,12 @@ func update_gun(delta: float) -> void:
 	if not trigger:
 		heat = maxf(heat - delta * 0.4, 0)
 	var alone := one.alone()
-	if alone and Input.is_action_just_pressed("reload") and not one.reloads(g) and s.mag:
+	var load: bool = Input.is_action_just_pressed("reload") or g.ammo == 0 or axe != null and axe.loading > 0
+	if alone and axe and holds.has("axe") and load and g.ammo < s.mag and g.reserve > 0 and not one.reloads(g):
+		axe.lends_a_hand()
+	elif alone and Input.is_action_just_pressed("reload") and not one.reloads(g) and s.mag:
 		one.fumbles()
-	if g.ammo < s.mag and g.reserve > 0 and (Input.is_action_just_pressed("reload") or g.ammo == 0 or one.again > 0) and not sprinting and not smith.roped() and (not alone or one.reloads(g)):
+	if g.ammo < s.mag and g.reserve > 0 and (load or one.again > 0) and not sprinting and not smith.roped() and (not alone or one.reloads(g)):
 		reload_time = s.reload * (0.5 if "hands" in perks else 1.0) * smith.reloads(g) * (one.LONGER if alone else 1.0)
 		reloading = reload_time
 	elif one.arrow():
@@ -1561,6 +1569,7 @@ func wade() -> void:
 				stamina -= 0.08
 				shake = maxf(shake, 0.6)
 				land("hit", 200)
+	arena.carriers.wade(flat)
 	var loose: Array = [] + get_tree().get_nodes_in_group("gibs")
 	for e in arena.near(position, 3, "bodies"):
 		loose += e.parts
@@ -1647,6 +1656,7 @@ func grab(s: Dictionary) -> void:
 	at.y = position.y + 2.2
 	var aimed: Vector3 = from + aim_way() * reach + Vector3.DOWN # those overhead come down to it
 	caught = get_tree().get_nodes_in_group("enemies").filter(func(e) -> bool: return not holds.keeps(e) and minf(e.position.distance_to(at), e.position.distance_to(aimed)) < s.radius) + arena.near(at, s.radius, "bodies").filter(func(e) -> bool: return e.rising <= 0)
+	caught += arena.carriers.to_grab(at, aimed, s.radius)
 	for e in caught:
 		e.grab(at)
 	arena.burst(at, Color(s.glow), 40)
@@ -1688,7 +1698,7 @@ func in_front(group: String, reach: float) -> Array:
 
 # Hits with whatever is in your hands. Drops a reload to do it.
 func melee() -> void:
-	if holds.hit():
+	if not holds.has("throat") and arena.carriers.boots() or holds.hit():
 		return
 	if weapon().has("away"):
 		return

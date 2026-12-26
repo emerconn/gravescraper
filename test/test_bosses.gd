@@ -20,7 +20,7 @@ func on_floor(a, n: int) -> Vector3:
 	a.timer = INF
 	a.to_spawn = 0
 	a.boss_due = false
-	a.drop_due = false
+	a.carriers.came = true
 	await frames(3)
 	clear(a)
 	return a.cell_center(a.area.get_center().x, a.area.get_center().y) + Vector3.UP * a.floor_y(n)

@@ -15,7 +15,8 @@ ammo                endless ammo (again to turn off)
 perk <name|all>
 box [rag, rounds, steel, wonder, machine, hair, wet, warm, breath or whole]
                     to the mystery box, and that's what moves in there next
-drop <power-up>     puts one in front of you; it stays until you take it
+carry <what>        somebody comes who has it on him: bomb, ammo or axe
+drop <what>         puts it in front of you: nuke (the warhead), ammo or axe
 spawn <zombie> [how many]
 floor <number>      go straight to a floor
 back [number]       a floor you've been on, as you left it, in the dark. The one below if you don't say
@@ -25,7 +26,8 @@ clear               finishes this floor, so you can see the coffins
 sound <name>        plays a sound
 haunt <lamp, door, rise, roof, sky, slap, hold, dark, knock or off>   what somebody with a phone could do to you. haunt invite: the code
 Names can be shortened: give grav. Tab fills them in."""
-const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "drop", "spawn", "floor", "back", "kill", "thrown", "clear", "sound", "haunt", "help"]
+const DROPS := {nuke = {what = "bomb", name = "A warhead"}, ammo = {what = "ammo", name = "Belts and a crate"}, axe = {what = "axe", name = "An axe"}}
+const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "floor", "back", "kill", "thrown", "clear", "sound", "haunt", "help"]
 
 var arena: Node3D
 var out := Label.new()
@@ -45,7 +47,7 @@ func before_you() -> Vector3:
 			var at: Vector3 = p.position + way * far
 			var from: Vector3 = p.position + Vector3.UP * 0.6
 			if arena.map.get(arena.cell_of(at), " ") not in "# c" and not arena.ray(from, from + way * (far + 0.4), arena.WORLD) \
-					and get_tree().get_nodes_in_group("drops").all(func(d: Node3D) -> bool: return d.position.distance_to(at + Vector3.UP) > 2.2):
+					and arena.carriers.loose.values().all(func(d: Node3D) -> bool: return d.position.distance_to(at + Vector3.UP) > 2.2):
 				return at
 	return p.position
 
@@ -100,8 +102,9 @@ func names(command: String) -> Array:
 	match command:
 		"give": return Guns.ALL.keys() + Shop.Kit.ALL.keys() + Guns.FITS.keys()
 		"perk": return ["all"] + Shop.PERKS.keys()
-		"drop": return arena.DROPS.keys()
 		"box": return arena.Player.Reach.DARES
+		"carry": return arena.Carrier.ALL
+		"drop": return DROPS.keys()
 		"spawn": return Enemy.KINDS.keys() + Enemy.FLIERS.keys() + Enemy.GIANTS.keys()
 		"sound": return Sfx.all.keys()
 		"haunt": return ["invite", "off"] + arena.Haunt.DEEDS
@@ -207,12 +210,21 @@ func run(line: String) -> String:
 			p.reach.dare = arg if arg in arena.Player.Reach.DARES else ""
 			return "Hold F" if not arg or p.reach.dare else "What? " + ", ".join(arena.Player.Reach.DARES)
 		"drop":
-			var id := find(arg, arena.DROPS)
+			var id := find(arg, DROPS)
 			if not id:
-				return "Which power-up? " + ", ".join(arena.DROPS.keys())
-			arena.add_drop(id, before_you())
-			get_tree().get_nodes_in_group("drops")[-1].set_meta("life", 9999.0)
-			return arena.DROPS[id].name + ", in front of you"
+				return "Drop what? " + ", ".join(DROPS.keys())
+			var on_its_side := Transform3D(Basis(Vector3.BACK, PI / 2 * 0.9).rotated(Vector3.UP, p.rotation.y), before_you() + Vector3.UP * 1.1)
+			arena.carriers.lays(DROPS[id].what, on_its_side, Vector3.ZERO)
+			return DROPS[id].name + ", in front of you"
+		"carry":
+			var id := find(arg, arena.Carrier.WHO)
+			if not id:
+				return "Who should come? " + ", ".join(arena.Carrier.ALL)
+			if arena.next:
+				return "Not while the stairs are open"
+			arena.carriers.asked = id
+			arena.spawn_enemy()
+			return {bomb = "He has a warhead on his back", ammo = "He's hung with belts", axe = "There's an axe in his skull"}[id] + ", and he's coming"
 		"spawn":
 			var id := find(arg, Enemy.KINDS.merged(Enemy.FLIERS).merged(Enemy.GIANTS))
 			if not id:

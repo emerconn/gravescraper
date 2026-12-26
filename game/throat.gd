@@ -86,7 +86,7 @@ static func way_to(e: Node3D, player: CharacterBody3D) -> Variant:
 # Whether it's somebody you could hold. Your arm decides how near (grabs.gd).
 static func can_hold(e: Node3D, player: CharacterBody3D) -> bool:
 	var off: Vector3 = e.position - player.position
-	if off.length_squared() > 12 or e.kind not in KINDS or e.health <= 0 or e.clutch:
+	if off.length_squared() > 12 or e.kind not in KINDS or e.health <= 0 or e.clutch or e.gear and e.gear.what == "axe": # that one you take by the haft
 		return false
 	if e.kind == "floater" and e.floats():
 		return e.air > 0.5 and not e.burst_open and off.y > 0.8 and off.y < 2.6

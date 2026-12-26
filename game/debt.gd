@@ -108,13 +108,13 @@ func over(e: Node3D) -> bool:
 	return watched
 
 func survives(e: Node3D) -> bool:
-	return climbing.size() < MOST and e.kind in LIVES and not e.pieces[1].has("gone") and not e.is_lost(1) and not (e.armless(3) and e.armless(5)) and hash(e.tag) % 100 < LIVES[e.kind]
+	return climbing.size() < MOST and e.kind in LIVES and (e.gear == null or e.gear.what != "bomb") and not e.pieces[1].has("gone") and not e.is_lost(1) and not (e.armless(3) and e.armless(5)) and hash(e.tag) % 100 < LIVES[e.kind]
 
 func record(e: Node3D, lives: bool, by: int) -> Dictionary:
 	var holes := {}
 	for i in e.own:
 		var piece: Dictionary = e.pieces[i]
-		if piece.has("cells") and not piece.has("gone"):
+		if piece.has("cells") and not piece.has("gone") and not piece.has("gear"): # what he carried is down there
 			holes[i] = {}
 			for key: String in ["cells", "cuts", "left", "box"]:
 				if piece.has(key):

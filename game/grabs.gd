@@ -11,14 +11,18 @@ const Arena := preload("res://game/arena.gd")
 const Holds := preload("res://game/holds.gd")
 const Throat := preload("res://game/throat.gd")
 const Reach := preload("res://game/reach.gd")
+const Axe := preload("res://game/axe.gd")
 # The first one that's there is it. near: metres. ahead: how much in front of you: 1 is exactly where you look, 0 beside you. early: how
 # long before that a press of F still counts, in seconds.
 const ALL := {
+	axe = {near = 2.1, ahead = 0.55, early = 0.25}, # in somebody's skull, or standing in the floor (axe.gd)
 	shop = {}, # whatever you walk up to and use: it knows itself how near (shop.gd)
 	coffin = {}, # the iron one, open (mech.gd)
 	cord = {}, # of a generator (goals.gd)
 	collar = {near = 1.9, ahead = 0.5}, # of a friend whose arm is in the mystery box (reach.gd)
 	throat = {near = 1.8, ahead = 0.72, early = 0.25, door = 2.2}, # somebody's (throat.gd), and how near if there's a shut door between you, because he can't come any nearer
+	prize = {near = 2.4, ahead = 0.4}, # what stuck in a boss (prize.gd). After the throat, or you'd swap your best gun when you only wanted him off you
+	warhead = {near = 1.9, ahead = 0.5}, # that lies there (warhead.gd)
 }
 const TEACHES := 4 # times the tag tells you about somebody's throat
 
@@ -27,6 +31,7 @@ var arena: Node3D
 var what := "" # what F would take hold of now
 var it: Variant = null
 var pressed := 9.0 # seconds since you last pressed F for nothing
+var toggles := false # that press puts your axe away or takes it out, unless somebody comes into reach
 
 func _init(player: CharacterBody3D) -> void:
 	me = player
@@ -56,8 +61,13 @@ func step(delta: float) -> void:
 			break
 	if now:
 		pressed = 0.0
+		toggles = what == "" and me.axe != null
+	if toggles and me.axe and (pressed > ALL.throat.early or arena.near(me.position, 4.0).is_empty()):
+		toggles = false
+		me.axe.toggle()
 	if what and pressed <= ALL[what].get("early", 0.0):
 		pressed = 9.0
+		toggles = false
 		call("take_" + what, it)
 
 func can_take(kind: String, thing: Variant) -> bool:
@@ -75,6 +85,8 @@ func tag() -> String:
 # A line under that.
 func more() -> Array[String]:
 	var lines: Array[String] = []
+	if what and has_method("more_" + what) and is_instance_valid(it):
+		lines.assign(call("more_" + what, it))
 	if not what and me.holds.says():
 		lines.assign(me.holds.more())
 	return lines
@@ -90,7 +102,49 @@ func closest(all: Array, near: float, ahead: float) -> Node3D:
 			best = n
 	return best
 
+# Whether you could reach it with your arm: not through a floor, and not through a wall.
+func in_reach(n: Node3D, high := 1.5) -> bool:
+	return absf(n.global_position.y - me.global_position.y) < high and arena.ray(me.global_position + Vector3.UP * 1.4, n.global_position + Vector3.UP * 0.9, Arena.WORLD).is_empty()
+
 # --- What there is ---
+
+func find_axe() -> Variant:
+	if me.axe or not me.holds.free_for("axe") or not me.fall.armed():
+		return null
+	var there: Array = arena.get_tree().get_nodes_in_group("axes").filter(func(a: Node3D) -> bool: return a.stuck)
+	for g in arena.carriers.worn:
+		if g.what == "axe" and g.on_him() and g.e.health > 0 and g.e.rising <= 0 and not g.e.parts and g.e.frozen <= 0 and g.e.getting_up <= 0 and not g.e.clutch:
+			there.append(g.e)
+	return closest(there.filter(in_reach), ALL.axe.near, ALL.axe.ahead)
+
+func says_axe(it: Node3D) -> String: return "[F] Pull it out of his skull" if it is Arena.Enemy else "[F] Take the axe"
+
+func take_axe(it: Node3D) -> void:
+	if it is Arena.Enemy:
+		Axe.new(me).pull(it)
+	else:
+		arena.carriers.wants(it)
+
+func find_prize() -> Variant:
+	var it: Variant = arena.carriers.prize
+	return closest([it].filter(in_reach), ALL.prize.near, ALL.prize.ahead) if is_instance_valid(it) and it.lying else null
+
+func says_prize(it: Node3D) -> String: return it.prompt()
+func more_prize(it: Node3D) -> Array[String]: return it.about()
+
+func take_prize(it: Node3D) -> void:
+	if not me.owned(it.weapon):
+		arena.carriers.wants(it)
+
+func find_warhead() -> Variant:
+	return closest(arena.get_tree().get_nodes_in_group("warheads").filter(func(w: Node3D) -> bool: return w.mood == "lies" and absf(w.position.y - me.position.y) < 1.5), ALL.warhead.near, ALL.warhead.ahead)
+
+func says_warhead(_w: Node3D) -> String: return "[F] Roll it"
+func more_warhead(w: Node3D) -> Array[String]:
+	if w.split:
+		return ["he cracked it: one shot, and it's only a grenade now", "V kicks it"]
+	return ["one shot, and the whole city burns", "V kicks it. Over the edge it goes off in the street"]
+func take_warhead(w: Node3D) -> void: arena.carriers.kick_it(w, false)
 
 func find_shop() -> Variant: return arena.shop
 func says_shop(s: Node3D) -> String: return s.prompt()
@@ -132,7 +186,7 @@ func find_throat() -> Variant:
 func says_throat(e: Node3D) -> String:
 	if Throat.way_to(e, me) is Vector2i:
 		return "[F] Punch through, and grab him" if arena.hud.learnt("punch") < 3 else ""
-	return "[F] Grab him by the throat" if arena.hud.learnt("throat") < TEACHES else ""
+	return "[F] Grab him by the throat" if arena.hud.learnt("throat") < TEACHES and not me.axe else ""
 
 func take_throat(e: Node3D) -> void:
 	Throat.new(me, e)

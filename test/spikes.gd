@@ -31,11 +31,47 @@ await watch.call("the wave gets here", 1.5)
 await watch.call("the city burning", 1.0)
 city.lightning()
 await watch.call("lightning", 0.8)
-for id: String in ["insta", "double", "ammo"]:
-	power_up(id)
-await watch.call("the other power-ups", 0.6)
+var carry := func(what: String) -> Enemy: # those who wear what you want
+	carriers.asked = what
+	spawn_enemy()
+	var e: Enemy = get_tree().get_nodes_in_group("enemies")[-1]
+	e.rising = 0.0
+	e.ground = from.y
+	e.position = from + Vector3(0.3, 0, -4.4)
+	return e
+for what: String in Carrier.ALL:
+	await crowd.call(10)
+	var e: Enemy = carry.call(what)
+	await watch.call("somebody comes with the " + what, 0.5)
+	e.hurt(e.health)
+	await watch.call("and drops it", 1.6)
+await crowd.call(10)
+carry.call("ammo").wound(11, Vector3(0, 0, -0.2), 30)
+await watch.call("belts going off", 2.8)
+await crowd.call(10)
+carry.call("bomb").position = from + Vector3(0, 0, -2)
+await watch.call("beaten on the floor until it cracks", 3.0)
+await crowd.call(16)
+for e in get_tree().get_nodes_in_group("enemies"):
+	e.position = from + Vector3(randf_range(-1.5, 1.5), 0, randf_range(-1.6, -2.8))
+carriers.lays("axe", Transform3D(Basis(), from + Vector3(0, 1, -1)), Vector3.ZERO).taken(true)
+await get_tree().create_timer(0.6).timeout
+player.melee()
+await watch.call("an axe through sixteen", 1.5)
+player.axe.drops()
+city.kaboom.since = 99.0
+city.kaboom.fire = 0.0
+await crowd.call(10)
+carry.call("bomb").wound(11, Vector3.ZERO, 30)
+await watch.call("a warhead takes off", 1.4)
+await get_tree().create_timer(16.0).timeout
+city.kaboom.since = 99.0
+city.kaboom.fire = 0.0
+Carrier.Warhead.plume(self, [from + Vector3(8, 0, 0)], Vector3.RIGHT, 1.3)
+await watch.call("it goes off in the street", 1.5)
+carriers.below()
+await watch.call("and in the floor below", 1.8)
 for id: String in ["pistol", "sawed_off", "smg", "revolver", "rifle", "nail_gun", "minigun", "crossbow", "bow", "tesla", "gravity", "scythe", "freeze"]:
-	insta = 0
 	await crowd.call(6)
 	player.guns.assign([Guns.make(id, 1), Guns.make("pistol")])
 	player.equip(0)

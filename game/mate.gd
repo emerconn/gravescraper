@@ -6,7 +6,7 @@ extends Node3D
 const Arena := preload("res://game/arena.gd")
 const Gore := preload("res://game/gore.gd")
 const Guns := preload("res://game/guns.gd")
-const LOOSE := ["open left", "open right", "fist left", "fist right", "knife", "blood", "flare", "drone", "kamikaze", "pit", "judge", "cord", "arm", "forearm", "head", "rounds", "rag", "hair", "earth", "clings"] # what hands can be doing off a gun, and hold: the last five came out of the mystery box (reach.gd). After those come the cans, and guns out of the box
+const LOOSE := ["open left", "open right", "fist left", "fist right", "knife", "blood", "flare", "drone", "kamikaze", "pit", "judge", "cord", "arm", "forearm", "head", "rounds", "rag", "hair", "earth", "clings", "axe"] # what hands can be doing off a gun, and hold: the last five came out of the mystery box (reach.gd). After those come the cans, and guns out of the box
 const Limbs := preload("res://game/limbs.gd")
 const Kit := preload("res://game/kit.gd")
 const Smith := preload("res://game/smith.gd")
@@ -15,6 +15,7 @@ const Armory := preload("res://game/armory.gd")
 const Stab := preload("res://game/stab.gd")
 const Club := preload("res://game/club.gd")
 const Reach := preload("res://game/reach.gd")
+const Axe := preload("res://game/axe.gd")
 # Who's who: by the number the room gave them.
 const LOOKS := [
 	{name = "THE DIGGER", color = "ffb040", coat = "4a4431", hair = "3a2a1a", skin = "b98a6c"},
@@ -161,6 +162,8 @@ static func snap_hands(p: CharacterBody3D) -> PackedByteArray:
 		all.append([3 - i, 0, p.grabbing[i]])
 	if p.stab.how and is_instance_valid(p.stab.knife) and p.stab.knife.is_visible_in_tree():
 		all.append([4 + int(p.stab.knife.get_child(1).visible), 0, p.stab.knife])
+	if p.axe and is_instance_valid(p.axe.look) and p.axe.look.visible:
+		all.append([LOOSE.find("axe"), p.axe.bites, p.axe.look])
 	if is_instance_valid(p.kit.prop) and p.kit.how:
 		var which: int = LOOSE.size() + Soda.sold().find(p.kit.soda) if p.kit.how == "soda" else {apache = 6, mech = 6, drone = 7, kamikaze = 8, pit = 9, judge = 10, cord = 11}[p.kit.how]
 		all.append([which, clampi(int(p.kit.t * 100), 0, 255), p.kit.prop])
@@ -441,6 +444,8 @@ func show_loose(was: Dictionary, now: Dictionary, t: float) -> void:
 			it.set_meta("code", b[0])
 		it.global_transform = a[1].interpolate_with(b[1], t).translated(global_position).scaled_local(Vector3.ONE * (0.85 if which < 4 else 1.0))
 		var into: float = lerpf(a[0], b[0], t) / 100
+		if which == LOOSE.find("axe"):
+			it.get_node("blade").mesh = Axe.worn(mini(b[0], Axe.LASTS))
 		match which:
 			7: Kit.Quad.fold(it, smoothstep(0.27, 0.37, into))
 			8: Kit.Dart.turn_prop(it, 0.4 * float(into > 0.52))
@@ -466,6 +471,9 @@ static func loose_one(which: int) -> Node3D:
 		root.free()
 		root = Stab.blade()
 		root.get_child(1).visible = which == 5
+	elif LOOSE[which] == "axe" if which < LOOSE.size() else false:
+		root.free()
+		root = Axe.model()
 	elif which < LOOSE.size():
 		root.add_child(Kit.Gunship.flare_model() if which == 6 else Node3D.new())
 		if which > 6 and LOOSE[which] not in ["arm", "forearm", "head"]:

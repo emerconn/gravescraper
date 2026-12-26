@@ -988,7 +988,7 @@ func faces() -> void:
 		p.bare = 99
 	await same("without parasites")
 
-# One of them picks up a KABOOM.
+# One of them shoots at a warhead.
 func bang() -> void:
 	await in_order([0, 1])
 	await enter_room()
@@ -1002,15 +1002,15 @@ func bang() -> void:
 		for k in 10:
 			put("walker", Vector3(6 + k * 2.4, 0, 8 + k % 3 * 6), k % 2)
 		put("boss", Vector3(18, 0, 4), 1)
-		a.add_drop("nuke", Vector3(20, 0, 24))
-		a.coop.net.tell("drop", ["nuke", Vector3(20, 0, 24)])
+		a.carriers.lays("bomb", Transform3D(Basis(Vector3.BACK, 1.5), Vector3(20, 0.5, 24)), Vector3.ZERO)
 	await wait(1.5)
-	check(get_nodes_in_group("drops").size() == 1, "both see it")
+	check(get_nodes_in_group("warheads").size() == 1, "both see it")
 	await all_at("there")
 	if who == 0:
-		p.position = Vector3(20, 0, 24)
-	check(await until(func() -> bool: return a.city.kaboom.since < 1, 5), "one of them gets it, and it goes off for both")
-	check(get_nodes_in_group("drops").is_empty(), "there's only one for all")
+		p.position = Vector3(20, 0, 20)
+		get_first_node_in_group("warheads").shot()
+	check(await until(func() -> bool: return a.city.kaboom.since < 1, 5), "one of them hits it, and it goes off for both")
+	check(await until(func() -> bool: return get_nodes_in_group("warheads").is_empty(), 1), "there's only one for all")
 	await all_at("light")
 	var k = a.city.kaboom
 	FileAccess.open(notes + "/%d.way" % who, FileAccess.WRITE).store_string(var_to_str(k.way))
@@ -1471,6 +1471,197 @@ func reach() -> void:
 			check(await until(func() -> bool: return a.coop.mates.is_empty(), 12), "ONE is gone")
 			check(box.prompt().begins_with("[F]"), "and the box doesn't think there's still an arm in it (%s)" % box.prompt())
 			check(await until(func() -> bool: return not box.hole.hushed and box.hole.what == "", 3), "and doesn't go on as if there were")
+	await all_at("end")
+
+# Those who wear what you want: there's one of each for all of you.
+func brings() -> void:
+	await in_order([0, 1])
+	await enter_room()
+	a.timer = INF
+	for e in a.coop.roll.values():
+		e.hurt(9999)
+	a.to_spawn = 5
+	a.carriers.came = true
+	var p = a.player
+	p.god = true
+	p.position = Vector3(16 + who * 4, 0, 19)
+	p.rotation.y = 0
+	var mate := func(): return a.coop.mates.values()[0]
+	var one := func(): return a.coop.roll.values()[0] if a.coop.roll else null
+	var bring := func(what: String) -> void:
+		if who == 0:
+			a.carriers.asked = what
+			a.spawn_enemy()
+		check(await until(func() -> bool: return one.call() != null and one.call().gear != null, 6) and one.call().gear.what == what, "both see who has the %s" % what)
+		var e = one.call()
+		if a.coop.mine(e): # whoever moves him puts him there
+			e.vaults = Vector3.ZERO
+			e.rising = 0
+			e.speed = 0
+			e.ground = 0.0
+			e.position = Vector3(18, 0, 9)
+			e.attack = INF
+		check(await until(func() -> bool: return e.position.distance_to(Vector3(18, 0, 9)) < 1.5, 5), "and where he is")
+	var tell_place := func(at: String, where: Vector3) -> float: # how far apart the two of you see it
+		FileAccess.open(notes + "/%d.%s" % [who, at], FileAccess.WRITE).store_string(var_to_str(where))
+		await all_at(at)
+		await wait(0.1)
+		return where.distance_to(str_to_var(FileAccess.get_file_as_string(notes + "/%d.%s" % [1 - who, at])))
+	await all_at("begin")
+	# The warhead: TWO kills him, kicks it, and shoots it
+	await bring.call("bomb")
+	await all_at("bomb")
+	if who == 1:
+		one.call().hurt(99999, true)
+	check(await until(func() -> bool: return get_nodes_in_group("warheads").size() == 1, 5), "it falls off for both")
+	var w = get_first_node_in_group("warheads")
+	await wait(1)
+	await until(func() -> bool: return w.linear_velocity.length() < 0.1, 6)
+	await wait(1.5)
+	var off: float = await tell_place.call("lies", w.position)
+	check(off < 0.5 and a.coop.roll.is_empty(), "and lies in the same place (%.2f m apart)" % off)
+	var was: Vector3 = w.position
+	if who == 1:
+		p.rotation.y = PI # away from the edge
+		a.carriers.kick_it(w, false)
+		p.rotation.y = 0
+	await wait(1)
+	await until(func() -> bool: return w.linear_velocity.length() < 0.1, 6)
+	await wait(1.5)
+	off = await tell_place.call("kicked", w.position)
+	check(w.position.distance_to(was) > 0.8 and off < 0.5, "TWO rolls it, and ONE sees where it goes (%.1f m, %.2f apart)" % [w.position.distance_to(was), off])
+	if who == 1:
+		w.shot()
+	check(await until(func() -> bool: return a.city.kaboom.since < 1, 5), "TWO hits it, and it takes off for both")
+	await wait(0.6)
+	check(a.city.kaboom.count == 1 and get_nodes_in_group("warheads").is_empty(), "one KABOOM for all")
+	off = await tell_place.call("way", a.city.kaboom.way)
+	check(off < 0.01, "from the same side")
+	await wait(14)
+	p.fall.how = ""
+	a.city.kaboom.since = 99
+	p.position = Vector3(16 + who * 4, 0, 19)
+	await all_at("calm")
+	# What he had isn't on the dead one any more, on nobody's screen, or it would go off a second time
+	var bare := func(e) -> bool: return not is_instance_valid(e) or e.gear == null and e.pieces.all(func(piece) -> bool: return piece.has("gone") or not piece.has("gear"))
+	await bring.call("bomb")
+	var him = one.call()
+	await all_at("cracks")
+	if who == 1:
+		him.gear.split = true
+		him.gear.act = 0.6
+		him.gear.cracks(true)
+	check(await until(func() -> bool: return a.coop.roll.is_empty(), 5), "he cracks it, and is dead for both")
+	await wait(1)
+	check(bare.call(him) and get_nodes_in_group("warheads").is_empty() and a.city.kaboom.count == 1, "nothing is left of it on him, and it was no KABOOM (%s, %d, %d)" % [is_instance_valid(him) and [him.gear, him.pieces.slice(11).map(func(piece) -> bool: return piece.has("gone")), him.pieces.size()], get_node_count_in_group("warheads"), a.city.kaboom.count])
+	if is_instance_valid(him) and him.pieces.size() > 11:
+		him.wound(11, Vector3.ZERO, 30)
+	await wait(1)
+	check(a.city.kaboom.count == 1 and get_nodes_in_group("warheads").is_empty(), "shooting at the dead one doesn't change that")
+	await all_at("cracked")
+	await bring.call("bomb")
+	him = one.call()
+	await all_at("on his back")
+	if who == 1:
+		him.wound(11, Vector3.ZERO, 30)
+	check(await until(func() -> bool: return a.city.kaboom.count == 2, 5), "TWO hits it on his back, and there's one KABOOM for both")
+	check(bare.call(him) and get_nodes_in_group("warheads").is_empty() and a.carriers.loose.is_empty(), "and no second bomb is left on him")
+	await wait(14)
+	check(a.city.kaboom.count == 2, "nor does one go off later")
+	p.fall.how = ""
+	a.city.kaboom.since = 99
+	p.position = Vector3(16 + who * 4, 0, 19)
+	for e in get_nodes_in_group("bodies"):
+		e.free()
+	await all_at("calm again")
+	# The belts: ONE hits them
+	await bring.call("ammo")
+	await all_at("ammo")
+	if who == 0:
+		one.call().wound(11, Vector3(0, 0, -0.2), 30)
+	check(await until(func() -> bool: return a.carriers.cooking.size() == 1, 4), "his belts go off for both")
+	check(await until(func() -> bool: return get_nodes_in_group("piles").size() == 1 and a.coop.roll.is_empty(), 6) and get_first_node_in_group("piles").share == 0.5, "and half of it is left for each")
+	await wait(1)
+	for g in p.guns:
+		g.ammo = 0
+		g.reserve = 0
+	p.position = get_first_node_in_group("piles").things[0].position * Vector3(1, 0, 1)
+	check(await until(func() -> bool: return p.weapon().ammo > 0, 3), "everybody takes their own")
+	p.position = Vector3(16 + who * 4, 0, 19)
+	await all_at("full")
+	# The axe: TWO pulls it out
+	await bring.call("axe")
+	await all_at("axe")
+	if who == 1:
+		p.position = one.call().position * Vector3(1, 0, 1) + Vector3(0, 0, 1.7)
+		p.rotation.y = 0
+		await wait(0.2)
+		Input.action_press("use")
+		await frames(2)
+		Input.action_release("use")
+		check(await until(func() -> bool: return p.axe and p.axe.loose, 3), "TWO pulls it out")
+	him = one.call()
+	check(await until(func() -> bool: return a.coop.roll.is_empty(), 5), "and he's dead for both")
+	await wait(0.6)
+	check(bare.call(him), "without an axe in his head")
+	if who == 0:
+		var it: Node3D = mate.call().loose.get(mate.call().LOOSE.find("axe"))
+		check(it and it.visible and it.global_position.distance_to(mate.call().global_position) < 2.2 and get_node_count_in_group("axes") == 0, "ONE sees it in TWO's hand")
+	await all_at("seen")
+	if who == 1:
+		p.axe.drops()
+	check(await until(func() -> bool: return get_nodes_in_group("axes").size() == 1, 4), "TWO loses it, and it lies there for both")
+	await wait(1.5)
+	await all_at("both")
+	a.carriers.wants(get_first_node_in_group("axes")) # at the same moment
+	await until(func() -> bool: return get_nodes_in_group("axes").is_empty(), 3)
+	await wait(0.5)
+	var has: float = await tell_place.call("has", Vector3.UP * float(p.axe != null))
+	check(has > 0.5 and get_nodes_in_group("axes").is_empty(), "both want it, and one of them has it")
+	if p.axe:
+		p.axe.bites = 13
+		p.axe.drops()
+	await until(func() -> bool: return get_nodes_in_group("axes").size() == 1, 3)
+	await all_at("gone")
+	for it in get_nodes_in_group("axes"):
+		a.carriers.gone(it)
+		it.queue_free()
+	# Both pull at the same one
+	await bring.call("axe")
+	p.position = one.call().position * Vector3(1, 0, 1) + Vector3(0.7 - who * 1.4, 0, 1.5)
+	p.rotation.y = 0
+	await wait(0.4)
+	await all_at("both pull")
+	p.rotation.y = atan2(p.position.x - one.call().position.x, p.position.z - one.call().position.z)
+	p.grabs.take_axe(one.call())
+	check(p.axe != null, "both have hold of it")
+	await until(func() -> bool: return a.coop.roll.is_empty(), 5)
+	await wait(1.2)
+	has = await tell_place.call("pulled", Vector3.UP * float(p.axe != null))
+	check(has > 0.5 and get_nodes_in_group("axes").is_empty(), "and only one of them has an axe")
+	if p.axe:
+		p.axe.drops()
+	await until(func() -> bool: return get_nodes_in_group("axes").size() == 1, 3)
+	await all_at("put down")
+	# What sticks in a boss
+	if who == 0:
+		a.wave = 5
+		a.boss = put("boss", Vector3(18, 0, 6), 0)
+		a.carriers.arm(a.boss)
+	check(await until(func() -> bool: return is_instance_valid(a.carriers.prize) and a.carriers.prize.on != null, 5), "both see what sticks in it")
+	await wait(0.5)
+	var ids: float = await tell_place.call("which", Vector3.UP * a.Guns.ALL.keys().find(a.carriers.prize.weapon))
+	check(ids < 0.1, "the same thing (%s)" % a.carriers.prize.weapon)
+	if who == 0:
+		a.boss.health = a.boss.max_health / 4
+	check(await until(func() -> bool: return a.carriers.prize.lying, 8), "it's torn out")
+	off = await tell_place.call("torn", a.carriers.prize.global_position)
+	check(off < 0.1, "and falls in the same place (%.2f)" % off)
+	var id: String = a.carriers.prize.weapon
+	a.carriers.wants(a.carriers.prize)
+	await until(func() -> bool: return not is_instance_valid(a.carriers.prize), 3)
+	has = await tell_place.call("yours", Vector3.UP * float(not p.owned(id).is_empty()))
+	check(has > 0.5 and not is_instance_valid(a.carriers.prize), "both want it, and only one of them gets it")
 	await all_at("end")
 
 func join() -> void:

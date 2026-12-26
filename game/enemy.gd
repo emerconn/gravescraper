@@ -108,6 +108,9 @@ var rouse: RefCounted # getup.gd, while it gets off the floor
 var clutch: RefCounted # throat.gd, while somebody has it by the throat
 var bowls := 0.0 # seconds in which it knocks over whoever it flies into
 var stake: RefCounted # stake.gd, while a bolt holds it to a wall
+var brings := false # it has something on it for you,
+var gear: RefCounted # and this is what (gear.gd). Those who come back after they've lost it only look like it
+var bowed := 0.0 # how far that bends it
 var spared := 0 # health that a hit has to leave it
 var frozen := 0.0
 var reddens: Tween # for a moment, when it's hit
@@ -284,8 +287,10 @@ func _ready() -> void:
 		lame = -1
 	if broken:
 		tilt = randf_range(0.8, 1.2) * signf(tilt)
-	body.scale = Vector3.ONE * size
 	speed = stats.speed + minf(arena.wave * 0.07, 1.1)
+	if look >= Bodies.LOOKS:
+		Arena.Carrier.Gear.prepare(self)
+	body.scale = Vector3.ONE * size
 	ground = position.y
 	position.y -= DEPTH * size
 	collision_layer = Arena.ENEMY
@@ -301,7 +306,7 @@ func _ready() -> void:
 	skin.emission_energy_multiplier = 0
 	add_child(body)
 	pieces.resize(11)
-	var chest: Vector3 = Bodies.shape(kind, "chest")[0]
+	var chest: Vector3 = Bodies.shape(Bodies.guise(kind, look), "chest")[0]
 	var skull: float = Bodies.shape(kind, "head")[0].x / 0.4
 	var wide := chest.x / 2 + (0.07 if not slams else 0.1)
 	var stance := 0.125 if not slams else 0.16
@@ -320,6 +325,8 @@ func _ready() -> void:
 	if kind == "host":
 		brood = Bodies.brood()
 		pieces[0].mesh.add_child(brood)
+	if brings:
+		gear = Arena.Carrier.Gear.new(self)
 
 # Hangs a piece on a joint. Returns the new joint it turns on.
 func part(i: int, name: String, home: Node3D, at: Vector3, offset: Vector3, hinge: Vector3, mass: float, bend: float) -> Node3D:
@@ -537,7 +544,7 @@ func walk() -> void:
 	var onto := cos(gait + 0.5) # the leg that carries it: 1 right, -1 left
 	var air := airy()
 	var seat := Vector3(onto * 0.05 * sway * go, 0.675 - 0.025 * go - (0.03 if runs else 0.0) + (0.02 if stiff else 0.0), 0)
-	var lean := Vector3(-(0.55 if runs else 0.1 + hunch) + flinch * 0.3, s * 0.26 * go + clampf(off, -0.8, 0.8) * 0.45, -onto * (0.16 if stiff else 0.08) * sway * go)
+	var lean := Vector3(-(0.55 + bowed if runs else 0.1 + hunch) + flinch * 0.3, s * 0.26 * go + clampf(off, -0.8, 0.8) * 0.45, -onto * (0.16 if stiff else 0.08) * sway * go)
 	if lame >= 0: # sinks onto the bad leg and hops off it again
 		var bad := lame * 2 - 1.0
 		var dip := maxf(onto * bad, 0) * go
@@ -1149,6 +1156,8 @@ func hark(secs: float) -> void:
 	strike = 9.0
 	if casting >= 0:
 		stop_casting()
+	if gear:
+		gear.spoil()
 	trunk.speed += Vector3(4, randf_range(-3, 3), 0)
 
 # It turns on the spot, reaches about it and goes off somewhere.
@@ -1167,10 +1176,12 @@ func lives_here() -> bool:
 
 # Two bytes for the others about what a pose doesn't show, and what a puppet does with them in every frame.
 func shows() -> Array:
-	return [clampi(roundi(casting * 20) + 1, 1, 255) if casting >= 0 else 0, 0]
+	return [clampi(roundi(casting * 20) + 1, 1, 255) if casting >= 0 else 0, gear.told() if gear else 0]
 
-func show_as(a: int, _b: int, _delta: float) -> void:
+func show_as(a: int, b: int, _delta: float) -> void:
 	casting = (a - 1) / 20.0 if a else -1.0
+	if gear:
+		gear.hears(b)
 
 # A puppet that stays as it is, whatever the others say.
 func holds_still(_a: int) -> bool:
@@ -1232,8 +1243,8 @@ func usual_eyes() -> void:
 		glare(Color("ff3a2a") if boss else Color("4dff72") if raised else Color("ffd23a"), 1.3 if raised else 1.0)
 
 # brute.gd: whether it's too busy to do anything else.
-func temper(_delta: float) -> bool:
-	return false
+func temper(delta: float) -> bool:
+	return gear != null and gear.acts(delta)
 
 # Its blow lands.
 func slam(dist: float) -> void:
@@ -1375,12 +1386,10 @@ func hurt(amount: int, head := false) -> void:
 	if health <= 0:
 		return
 	if boss:
-		amount = chief.takes(amount * 3 if arena.insta > 0 else amount)
-	elif arena.insta > 0:
-		amount = health
+		amount = chief.takes(amount)
 	elif kind == "brute" and not head and not doomed:
 		amount = maxi(int(amount * BRUTE.tough), 1)
-	if frenzy > 0 and arena.insta <= 0 and not doomed:
+	if frenzy > 0 and not doomed:
 		amount = maxi(int(amount * (1 - frenzy * 0.35)), 1)
 	if spared:
 		amount = clampi(amount, 0, maxi(health - spared, 0))
@@ -1471,6 +1480,8 @@ func lingers() -> bool:
 # An explosion reached it.
 func blasted(at: Vector3, amount: int) -> void:
 	if health <= 0 or sliding: # something else was faster
+		return
+	if gear and gear.blast(at, amount):
 		return
 	kick = (position + Vector3.UP - at).normalized() * 9 + Vector3.UP * 4
 	if not clings_on(amount, 0.35):
@@ -1777,6 +1788,10 @@ func wound(i: int, at: Vector3, power: int) -> void:
 	var piece := pieces[i]
 	if piece.has("gone") or boss and not is_arm(i) and piece.get("left", 1.0) < BOSS_LEAST:
 		return
+	if piece.has("gear"):
+		if gear:
+			gear.hit(i, at, power)
+		return
 	var radius := clampf(0.14 + power * 0.0011, 0.15, 0.2 if i == 1 else 0.3) * (0.75 if is_limb(i) else 1.0) * (0.6 if boss else 0.8 if kind == "brute" else 1.0)
 	var chunks := Gore.carve(piece, at, radius)
 	if arena.coop and not arena.quiet:
@@ -1798,6 +1813,8 @@ func show_wound(i: int, at: Vector3, power: int, from: Vector3) -> void:
 	if i >= pieces.size() or pieces.size() < 11 or pieces[i].has("gone"):
 		return
 	var piece := pieces[i]
+	if piece.has("gear"):
+		return
 	hit_from = from
 	Gore.carve(piece, at, clampf(0.14 + power * 0.0011, 0.15, 0.2 if i == 1 else 0.3) * (0.75 if is_limb(i) else 1.0) * (0.6 if boss else 0.8 if kind == "brute" else 1.0))
 	if lives_here():
@@ -2020,7 +2037,7 @@ func gash(plane: Plane, way: Vector3) -> void:
 
 # Now and then a zombie that should have died loses its legs, or everything below the waist, and keeps coming.
 func clings_on(amount: int, chance := CLING, waist := false, way := Vector3.ZERO) -> bool:
-	if spared or clinging or amount < health or health <= 0 or crawling or parts or rising > 0 or frozen > 0 or boss or arena.insta > 0 or randf() > chance:
+	if spared or clinging or amount < health or health <= 0 or crawling or parts or rising > 0 or frozen > 0 or boss or randf() > chance:
 		return false
 	health = maxi(max_health * 2 / 5, 1)
 	if waist:
@@ -2122,7 +2139,7 @@ func lose(i: int) -> void:
 # Takes a whole part off.
 func sever(i: int, speed_now: Vector3) -> void:
 	var piece := pieces[i]
-	if piece.has("gone"):
+	if piece.has("gone") or piece.has("gear"): # that falls off when it dies (carrier.gd)
 		return
 	var rest := []
 	for j in hanging_from(i):
@@ -2140,7 +2157,7 @@ func sever(i: int, speed_now: Vector3) -> void:
 
 # The pieces attached to this one.
 func hanging_from(i: int) -> Array:
-	return range(1, own).filter(func(j: int) -> bool: return pieces[j].get("on", -1) == i and not pieces[j].has("gone"))
+	return range(1, own).filter(func(j: int) -> bool: return pieces[j].get("on", -1) == i and not pieces[j].has("gone") and not pieces[j].has("gear"))
 
 # Takes away a piece and everything on it, and leaves a stump.
 func remove_piece(i: int) -> void:
@@ -2171,6 +2188,8 @@ func vanish(piece: Dictionary) -> void:
 		piece.part.queue_free()
 		piece.erase("part")
 		piece.erase("link")
+	if gear:
+		gear.lost_home(piece)
 
 # Crawlers are low and long.
 func set_hull() -> void:
@@ -2220,7 +2239,7 @@ func limp(joined := true) -> void:
 		rouse = null
 	pinned = 0
 	for piece in pieces:
-		if piece.has("gone"):
+		if piece.has("gone") or piece.has("fixed"):
 			continue
 		var node: Node3D = piece.node
 		piece.rest = node.transform
@@ -2425,6 +2444,8 @@ func crash(way: Vector3) -> void:
 	arena.play("crater", hit.get("position", torso.position), 0.91)
 	end_flight()
 	toss_time = 0
+	if gear:
+		gear.slams()
 	run_over(torso.position + Vector3.DOWN * 0.9, 2.1, way)
 	arena.later.append([get_instance_id(), "smash", [impact]])
 	impact = 0
@@ -2753,6 +2774,8 @@ func stagger(way: Vector3, power: float) -> void:
 		attack = maxf(attack, 0.9)
 	if casting >= 0:
 		stop_casting()
+	if gear:
+		gear.spoil()
 	if boss or kind == "brute" and power < 12:
 		jolt += Vector3(0.25, randf_range(-0.2, 0.2), 0)
 		return

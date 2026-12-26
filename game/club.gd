@@ -40,7 +40,10 @@ var over := false
 
 # Whose arm that is, as one number. side: 1 for a right arm.
 static func code_of(e: Node3D, side: int) -> int:
-	return ((maxi(KINDS.find(e.kind), 0) * Bodies.LOOKS + e.look) * 2 + side) * (WORN + 1)
+	var who: int = maxi(KINDS.find(e.kind), 0) * Bodies.LOOKS + e.look
+	if e.look >= Bodies.LOOKS: # those who bring something come after all the others. It has to fit in one byte
+		who = KINDS.size() * Bodies.LOOKS + e.look - Bodies.LOOKS
+	return (who * 2 + side) * (WORN + 1)
 
 static func worn_of(number: int) -> int:
 	return number % (WORN + 1)
@@ -76,10 +79,11 @@ static func dress(on: Node3D, name: String, number: int) -> Node3D:
 	var worn := worn_of(number)
 	var side := number / (WORN + 1) % 2
 	var who := number / (WORN + 1) / 2
-	var kind: String = KINDS[who / Bodies.LOOKS % KINDS.size()]
+	var guise := who - KINDS.size() * Bodies.LOOKS
+	var kind: String = KINDS[who / Bodies.LOOKS] if guise < 0 else Bodies.GUISES[guise % Bodies.GUISES.size()]
 	var key := [name, number]
 	if key not in made:
-		var model: Dictionary = Bodies.model(kind, who % Bodies.LOOKS, name + (str(side) if name != "head" else ""))
+		var model: Dictionary = Bodies.model(kind, who % Bodies.LOOKS if guise < 0 else 0, name + (str(side) if name != "head" else ""))
 		var cells: PackedByteArray = model.solid.duplicate()
 		var g := Gore.grid(model.dims)
 		for i in cells.size() if worn else 0:

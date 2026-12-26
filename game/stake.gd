@@ -37,7 +37,7 @@ var clock := randf() * 9
 # The wall it would be pinned to, or nothing.
 static func behind(in_arena: Node3D, hit: Dictionary, dir: Vector3) -> Dictionary:
 	var e = hit.collider
-	if e.pieces.size() < 11 or e.health <= 0 or e.boss or e.slams or e.crawling or e.parts or e.stake or hit.get("head", false) or in_arena.insta > 0 \
+	if e.pieces.size() < 11 or e.health <= 0 or e.boss or e.slams or e.crawling or e.parts or e.stake or hit.get("head", false) \
 		or e.rising > 0 or e.dying > 0 or e.toppling > 0 or e.getting_up > 0 or e.frozen > 0 or e.held > 0 or e.get("mood") not in [null, "ground"] or e.has_method("floats") and e.floats() or absf(dir.y) > 0.6:
 		return {}
 	var flat := (dir * Vector3(1, 0, 1)).normalized()

@@ -474,10 +474,6 @@ func hurt(amount: int, head := false) -> void:
 	if crust <= 0 or frozen > 0 or health <= 0:
 		super(amount, head)
 		return
-	if arena.insta > 0:
-		arena.by_itself(shed)
-		super(amount, head)
-		return
 	provoked = true
 	chip(amount)
 

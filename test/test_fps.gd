@@ -596,7 +596,7 @@ func brute(a, p) -> void:
 	for n: int in [3, 6, 12]:
 		a.wave = n - 1
 		a.start_wave()
-		a.drop_due = false # what's dropped would spoil the next tests
+		a.carriers.came = true # nobody with a warhead: that would spoil the next tests
 		var due := {}
 		for kind in a.RARE:
 			due[kind] = a.rare.count(kind) * a.together(kind) # a flock at a time
@@ -615,7 +615,7 @@ func brute(a, p) -> void:
 		check("crow" not in a.rare, "no crows on floor %d" % n)
 	a.wave = was_wave
 	a.boss_due = false
-	a.drop_due = false # or max ammo falls into a later test
+	a.carriers.came = true
 	a.to_spawn = 0
 	a.timer = INF
 	stand_at(a, p, Vector3(18, 0, 3))
@@ -1921,7 +1921,7 @@ func parasite(a, p) -> void:
 	var gaps := []
 	var near_you := 0.0
 	var since := -1
-	a.drop_due = false
+	a.carriers.came = true
 	for i in 60 * 30:
 		await physics_frame
 		if p.leech:
@@ -2740,7 +2740,7 @@ func crows() -> void:
 	a.timer = INF
 	a.wave = 3
 	stand_at(a, p, Vector3(18, 0, 3))
-	a.drop_due = false
+	a.carriers.came = true
 	var them := func() -> Array: return get_nodes_in_group("crows")
 	var bird := func(at: Vector3, mood := "circle"): # one with its middle there
 		a.spawn_enemy("crow")
@@ -3087,7 +3087,7 @@ func thrown_down() -> void:
 		p.god = false
 		p.safe = 0
 		p.fall.how = ""
-		a.drop_due = false
+		a.carriers.came = true
 		if what:
 			a.box(what_stands(a), p.position + way * far + Vector3.UP * (2.0 if what == "wall" else 0.6), Vector3(3, 4 if what == "wall" else 1.2, 3), null)
 		k.since = 999.0
@@ -3101,7 +3101,7 @@ func thrown_down() -> void:
 	var north := Vector3.FORWARD
 	# Your hand comes up against the light, late and slowly, and stays there. It moves as you do, but it never shakes.
 	stand_at(a, p, at)
-	a.drop_due = false
+	a.carriers.came = true
 	a.power_up("nuke")
 	k.point(north)
 	var held_up := []
@@ -3290,7 +3290,7 @@ func gargoyles() -> void:
 	var p = a.player
 	a.go_to_floor(12)
 	a.timer = INF
-	a.drop_due = false
+	a.carriers.came = true
 	await frames(5)
 	var fresh := func(sits := true) -> Node3D:
 		clear(a)
@@ -3418,11 +3418,6 @@ func gargoyles() -> void:
 	g.hurt(1)
 	check(g.health <= 0 and a.alive == 1, "and then it shatters")
 	g = await fresh.call()
-	a.insta = 5.0
-	g.hurt(1)
-	a.insta = 0
-	check(g.health <= 0, "insta-kill goes right through the stone")
-	g = await fresh.call()
 	g.swept(Vector3.RIGHT)
 	await frames(150)
 	check(a.alive == 1, "a KABOOM takes it along")
@@ -3452,7 +3447,7 @@ func floaters() -> void:
 	var p = a.player
 	a.timer = INF
 	a.wave = 9
-	a.drop_due = false
+	a.carriers.came = true
 	var rains := func() -> Array: return a.game.get_children().filter(func(n): return n.get_script() == a.Downpour)
 	var bag := func(at: Vector3): # one that's full already, with its feet there
 		var e = dummy(a, at, "floater")
@@ -4011,10 +4006,8 @@ func guns() -> void:
 	p.health = 50
 	var pack: Node3D = get_first_node_in_group("pickups")
 	pack.global_position = p.position + Vector3.UP * 0.8
-	a.power_up("double")
 	await frames(3)
-	a.double = 0
-	check(p.health > 50 and get_node_count_in_group("playing_heal") == 1 and get_node_count_in_group("playing_power") == 1, "health packs and power-ups make their sounds")
+	check(p.health > 50 and get_node_count_in_group("playing_heal") == 1, "health packs make their sound")
 
 	for n in get_nodes_in_group("playing"): # the test runs faster than sounds play, so they pile up
 		n.free()
@@ -4961,30 +4954,6 @@ func guns() -> void:
 	p.equip(1)
 	clear(a)
 
-	# Power-ups
-	p.weapon().ammo = 0
-	p.weapon().reserve = 0
-	a.add_drop("ammo", p.position)
-	await frames(3)
-	check(p.is_full(p.weapon()), "walking over Max Ammo fills your guns")
-	var weak = dummy(a, Vector3(18, 0, 12))
-	a.power_up("insta")
-	weak.hurt(1)
-	check(weak.health <= 0, "Insta-Kill kills in one hit")
-	a.insta = 0
-	var before := get_node_count_in_group("drops")
-	var money: int = a.cash
-	var living: int = a.alive
-	a.alive = 1000
-	a.drop_due = true
-	for i in 500:
-		a.enemy_died(weak)
-	a.alive = living
-	a.cash = money
-	check(get_node_count_in_group("drops") == before + 1, "a floor gives at most one power-up")
-	for d in get_nodes_in_group("drops"):
-		d.free()
-
 	# Perks
 	p.perks.assign(["wind"])
 	p.safe = 0
@@ -5019,18 +4988,17 @@ func guns() -> void:
 	p.hurt(1000, p.position)
 	check(p.health > 0 and not a.over, "console god mode")
 	con.run("god")
-	var there := get_nodes_in_group("drops")
-	for i in 3:
-		con.run("drop ammo")
-	var put: Array = get_nodes_in_group("drops").filter(func(d): return d not in there)
-	await frames(30)
-	check(put.size() == 3 and put.all(func(d): return is_instance_valid(d) and d.position.distance_to(p.position + Vector3.UP) < 4.5) and put[0].position.distance_to(put[1].position) > 1, "console puts drops in front of you, and you walk to them")
-	p.position = put[0].position - Vector3.UP
-	await frames(3)
-	check(not is_instance_valid(put[0]) and is_instance_valid(put[1]), "and take the one you reach")
+	for what: String in ["ammo", "axe", "nuke"]:
+		con.run("drop " + what)
+	await frames(8)
+	var put: Array = a.carriers.loose.values()
+	check(put.size() == 3 and put.all(func(d): return is_instance_valid(d) and d.global_position.distance_to(p.position) < 5.5), "console puts what they carry in front of you")
 	for d in put:
-		if is_instance_valid(d):
-			d.free()
+		d.free()
+	a.carriers.loose.clear()
+	con.run("carry bomb")
+	check(get_nodes_in_group("enemies").any(func(e): return e.gear and e.gear.what == "bomb"), "and sends you one who has it on him")
+	clear(a)
 	con.run("perk all")
 	check(p.perks.size() == a.Perks.ALL.size(), "console gives perks")
 	p.perks.clear()

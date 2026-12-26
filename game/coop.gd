@@ -30,6 +30,7 @@ const BYTES := 90 # of a zombie in a message
 const MOST := 400 # zombies anybody can make you believe in,
 const AT_ONCE := 100 # living ones,
 const SPAT := 40 # and lumps of acid in the air
+const BARE := 100 # on top of the look of somebody who has lost what he brought
 const SPOKEN := ["missile", "four_arms", "haul", "scrape", "perch", "stone_wing", "caw", "peck", "inflate", "bubble", "tread", "defiance", "groan", "scream", "snarl", "roar", "stomp", "knuckle", "pound", "pressure", "kneel", "ram", "shoulder", "crow_warn", "awaken", "strain", "hoist", "grasp"] # what a zombie does by itself, which everybody should hear
 const NEARER := 3.0 # metres, before a zombie turns to somebody else
 const GRUDGE := 3.0 # seconds it stays on you after you hurt it
@@ -766,6 +767,7 @@ func hear(from: int, what: String, v: Array) -> void:
 			var e := body_of(v[0]) if fits(v, [TYPE_INT, TYPE_INT]) else null
 			if e and has_body(e):
 				arena.quiet = true
+				unload(e, v[1])
 				for i in range(1, mini(e.pieces.size(), e.own)):
 					if v[1] >> i & 1 and not e.pieces[i].has("gone"):
 						e.sever(i, e.random_direction() * 3 + Vector3.UP * 3)
@@ -832,10 +834,8 @@ func hear(from: int, what: String, v: Array) -> void:
 			var machine = arena.press_stand()
 			if fits(v, [TYPE_INT]) and v[0] == arena.wave and machine and machine.press.whose == from:
 				machine.press.give_back()
-		"drop":
-			if fits(v, [TYPE_STRING, TYPE_VECTOR3]) and Arena.DROPS.has(v[0]):
-				arena.drop_due = false
-				arena.add_drop(v[0], v[1])
+		"carry": # what somebody brought, and where it is now
+			arena.carriers.hear(from, v)
 		"pull": # somebody at a generator
 			if fits(v, [TYPE_INT, TYPE_INT]) and arena.goal and arena.goal.number == v[0] and arena.goal.kind == "power" and leads():
 				arena.goal.pull(v[1])
@@ -901,11 +901,6 @@ func hear(from: int, what: String, v: Array) -> void:
 				arena.quiet = false
 		"kaboom":
 			if fits(v, [TYPE_VECTOR3]) and (v[0] * Vector3(1, 0, 1)).length() > 0.5:
-				for d: Node3D in arena.get_tree().get_nodes_in_group("drops"):
-					if d.get_meta("kind") == "nuke":
-						d.remove_from_group("drops")
-						d.queue_free()
-				arena.hud.announce(Arena.DROPS.nuke.name)
 				arena.kaboom((v[0] * Vector3(1, 0, 1)).normalized())
 		"blaze":
 			if fits(v, [TYPE_VECTOR3]):
@@ -1173,7 +1168,7 @@ func show_bits(from: PackedByteArray, ground: Vector3) -> void:
 
 # Everything others have to know about one zombie to make it themselves.
 func about(e: Enemy) -> Array:
-	return [e.tag, e.kind, e.look, e.turns, e.whose, e.health, e.max_health, e.position, e.rotation.y, gone_of(e), e.crawling, e.raised, e.ground, e.speed, e.crust if e.kind == "gargoyle" else e.host.tag if e.kind == "leech" and is_instance_valid(e.host) else 0]
+	return [e.tag, e.kind, e.look if e.gear or e.look < Enemy.Bodies.LOOKS else e.look + BARE, e.turns, e.whose, e.health, e.max_health, e.position, e.rotation.y, gone_of(e), e.crawling, e.raised, e.ground, e.speed, e.crust if e.kind == "gargoyle" else e.host.tag if e.kind == "leech" and is_instance_valid(e.host) else 0]
 
 func is_whole(v: Array) -> bool:
 	return fits(v, [TYPE_INT, TYPE_STRING, TYPE_INT, TYPE_INT, TYPE_INT, TYPE_INT, TYPE_INT, TYPE_VECTOR3, TYPE_FLOAT, TYPE_INT, TYPE_BOOL, TYPE_BOOL, TYPE_FLOAT, TYPE_FLOAT, TYPE_INT]) \
@@ -1184,7 +1179,12 @@ func raise(v: Array) -> void:
 		return
 	var e: Enemy = arena.make_enemy(v[1])
 	e.tag = v[0]
-	e.look = clampi(v[2], 0, Enemy.Bodies.LOOKS - 1)
+	var wears: int = v[2] % BARE - Enemy.Bodies.LOOKS # one of those who bring something (carrier.gd)
+	if wears in range(Arena.Carrier.ALL.size()) and Arena.Carrier.WHO[Arena.Carrier.ALL[wears]].kind == v[1]:
+		e.look = wears + Enemy.Bodies.LOOKS
+		e.brings = v[2] < BARE
+	else:
+		e.look = clampi(v[2], 0, Enemy.Bodies.LOOKS - 1)
 	e.position = Vector3(v[7].x, v[12], v[7].z)
 	arena.game.add_child(e)
 	e.position = v[7]
@@ -1348,6 +1348,7 @@ func feel(e: Enemy, much: int) -> void:
 func lose(e: Enemy, gone: int, crawls: bool) -> void:
 	report(e)
 	arena.quiet = true
+	unload(e, gone)
 	for i in range(1, mini(e.pieces.size(), e.own)):
 		if gone >> i & 1 and not e.pieces[i].has("gone"):
 			e.sever(i, e.random_direction() * 2 + Vector3.UP * 3)
@@ -1359,6 +1360,11 @@ func lose(e: Enemy, gone: int, crawls: bool) -> void:
 		e.set_hull()
 	e.told_gone = gone_of(e)
 	e.told = e.health
+
+# What it carried is somewhere else now, and whoever took it off says where (carrier.gd).
+func unload(e: Enemy, gone: int) -> void:
+	if e.gear and e.gear.mine.any(func(i: int) -> bool: return gone >> i & 1 == 1):
+		e.gear.takes_off()
 
 # It died on somebody else's screen, so it dies here.
 func bury(tag: int, gone: int, how: int, kick: Vector3) -> void:
@@ -1381,6 +1387,7 @@ func bury(tag: int, gone: int, how: int, kick: Vector3) -> void:
 		e.die()
 		e.queue_free()
 	else:
+		unload(e, gone)
 		for i in range(1, mini(e.pieces.size(), e.own)):
 			if gone >> i & 1 and not e.pieces[i].has("gone") and not e.pieces[e.pieces[i].on].has("gone"):
 				e.sever(i, kick + e.random_direction() * 2 + Vector3.UP * 3)
@@ -1452,9 +1459,7 @@ func state() -> Dictionary:
 	for at: Vector2i in whole:
 		if whole[at] == "c" and arena.map.get(at) == ".":
 			broken.append(at)
-	var drops := []
-	for d: Node3D in arena.get_tree().get_nodes_in_group("drops"):
-		drops.append([d.get_meta("kind"), d.position - Vector3.UP])
+	var drops: Array = arena.carriers.list()
 	var machine = arena.press_stand()
 	return {press = [machine.press.whose if machine.press.whose >= 0 else net.me, machine.press.id, machine.press.level, machine.press.at] if machine and machine.press.at >= 0 else [],
 		again = net.again, tower = arena.tower_seed, wave = arena.wave, picked = Floors.picked.duplicate(true), to_spawn = arena.to_spawn, cleared = arena.next != null, over = arena.over,
@@ -1504,12 +1509,11 @@ func hear_state(from: int, s: Dictionary, forced: bool) -> void:
 		arena.quiet = true
 		arena.shell.catch_up(walls)
 		arena.quiet = false
-	for d: Variant in s.drops.slice(0, 8):
-		if d is Array and fits(d, [TYPE_STRING, TYPE_VECTOR3]) and Arena.DROPS.has(d[0]):
-			arena.add_drop(d[0], d[1])
 	for v: Variant in s.them:
 		if v is Array:
 			raise(v)
+	for d: Variant in s.drops.slice(0, 20): # after the boss, because something may stick in it
+		arena.carriers.again(d)
 	if arena.goal and s.get("marks") is Array:
 		for tag: Variant in s.marks.slice(0, 3):
 			if tag is int:
