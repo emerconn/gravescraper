@@ -394,7 +394,7 @@ func out_empty(a, p) -> void:
 	await tap_key("back")
 	Input.action_release("use")
 	await frames(50)
-	check(free_again(p) and box.paid and box.price() == 0, "S takes it out, and you may go in again for nothing")
+	check(free_again(p) and box.paid and box.price() == 0, "stepping back takes it out as well, and you may go in again for nothing")
 	await reach_in(a, p)
 	await put_there(p, {what = "steel", id = "tesla", level = 0})
 	await tap_key("back")
@@ -405,15 +405,40 @@ func out_empty(a, p) -> void:
 	Input.action_release("use")
 	p.reach.stepped -= 60 # as if the game had stood still for a second
 	await frames(60)
-	check(free_again(p) and box.paid and p.reach.dark.empty == 0, "pausing the game doesn't close your hand")
-	await reach_in(a, p)
-	Input.action_release("use")
-	await frames(120)
-	check(free_again(p) and box.paid and a.cash == 50, "a handful of earth, and one more try")
-	await reach_in(a, p)
-	Input.action_release("use")
-	await frames(120)
-	check(free_again(p) and not box.paid and box.price() == 950, "and that was it")
+	check(free_again(p) and box.paid and p.reach.dark.heads == 0, "pausing the game doesn't close your hand")
+	a.hud.known.clear()
+	for again in 4:
+		await reach_in(a, p)
+		check(p.reach.says() == "[F] Hold on: deeper", "the tag says what F does") if again == 0 else null
+		Input.action_release("use")
+		await frames(50)
+	check(free_again(p) and box.paid and a.cash == 50 and p.reach.dark.snaps == 0, "let go with nothing there, and it comes out empty, as often as you like")
+	for again in 2:
+		await reach_in(a, p)
+		await put_there(p, {what = "hair"})
+		check(p.reach.says() == "[F] Hold on until it's gone", "with somebody's head there it says hold on") if again == 0 else null
+		Input.action_release("use")
+		await frames(140)
+		check(free_again(p) and box.paid == (again == 0), "%d heads" % (again + 1))
+	# One key is all it takes: with something alive there you hold on, and when it holds its breath you let go
+	for what: String in ["warm", "wet", "lure"]:
+		box = await fresh(a, p)
+		a.hud.known.clear()
+		await reach_in(a, p)
+		await put_there(p, {what = what, id = "tesla", level = 0})
+		check(p.reach.says() == "[F] Hold on until it's gone" and p.reach.more().size() == 1, "%s: the tag says hold on" % what)
+		p.reach.dark.left = 0.2
+		await until_frames(func() -> bool: return p.reach.dark.thing.get("what", "") != what, 40)
+		check(p.reach.how == "in" and p.reach.dark.thing.get("what", "") != what and a.hud.learnt("held out") == 1, "%s: hold on, and it goes" % what)
+		await put_there(p, {what = "steel", id = "tesla", level = 0})
+		check(p.reach.says() == "[F] Let go, and you have it", "then something good, and it says let go")
+		await put_there(p, {what = what, id = "tesla", level = 0})
+		p.reach.dark.thing = {what = what, id = "tesla", level = 0}
+		p.reach.dark.breath = 1.0
+		check(p.reach.says() == "[F] Let go, now!", "it holds its breath: let go")
+		Input.action_release("use")
+		await frames(90)
+		check(free_again(p) and p.health == 100 and box.paid and a.hud.learnt("got out") == 1, "%s: and you have your arm back, with nothing on it" % what)
 	box = await fresh(a, p)
 	await reach_in(a, p)
 	p.dodge(Vector2(1, 0))
@@ -446,7 +471,7 @@ func it_bites(a, p) -> void:
 	a.to_spawn = 0
 	a.timer = INF
 	await frames(30)
-	check(free_again(p) and p.health == 100 and box.paid and not box.hole.hushed and p.reach.dark.empty == 0, "let go then, and you have your arm back")
+	check(free_again(p) and p.health == 100 and box.paid and not box.hole.hushed and p.reach.dark.heads == 0, "let go then, and you have your arm back")
 	check(heard == 1 and p.reach.dark.snaps == 1, "but one more of them heard it snap shut, and it sleeps less deeply now")
 	clear(a)
 	a.alive = 50
@@ -490,7 +515,7 @@ func it_bites(a, p) -> void:
 	p.listen(false)
 	p.deaf = true
 	await frames(60)
-	check(p.reach.how == "" and box.paid and p.reach.dark.empty == 0, "opening the menu takes your arm out")
+	check(p.reach.how == "" and box.paid and p.reach.dark.heads == 0, "opening the menu takes your arm out")
 	p.deaf = false
 	p.listen(true)
 	# Too late, for each of them

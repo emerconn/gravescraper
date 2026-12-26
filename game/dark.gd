@@ -41,7 +41,7 @@ var stirs := 0.0 # how awake it is
 var wakes := 0.0 # and how awake it has to be
 var breath := 0.0 # seconds left of holding it
 var holds_on := false # the console wants you to still have it
-var empty := 0 # how often you closed your hand on nothing
+var heads := 0 # how often you pulled out only somebody's head
 var snaps := 0 # and how often it has snapped shut behind it
 const PATIENCE := 3 # so often, and the next time it doesn't stay in there
 

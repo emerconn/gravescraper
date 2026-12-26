@@ -25,6 +25,7 @@ const TAGS := {
 	throat = HAND,
 	over = HAND, # the edge
 	boot = HAND, # what crawls at your feet
+	belt = NICE, # your axe is in there
 	arm = NICE, # one you could nail on. Not in a fight: it takes both your hands, and any blow stops it
 	chain = NICE, # of the crane
 	climbers = NICE, # somebody hangs on the wall under you
@@ -53,12 +54,7 @@ const TEACHES := {
 	"Right click puts your gun under his chin": [3, 4.0],
 	"Let go of him": [2, 3.0],
 	"Throw it, before it bursts": [4, 3.0],
-	"Beat them with his arm": [4, 2.5],
-	"Slap somebody with it": [4, 3.0],
-	"Hit them with it": [4, 4.0],
-	"Slash them": [4, 4.0],
-	"Keep it down to tear that arm off": [2, 5.0],
-	"Swing it": [4, 3.0],
+	"Beat them with his arm": [8, 4.0],
 	"Shove him over the edge": [5, 2.5],
 	"One more push": [4, 2.5],
 	"RUN AT IT, OR SHOOT THE HAND": [4, 5.0],
@@ -69,9 +65,20 @@ const TEACHES := {
 	"Kick it away": [4, 2.5],
 	"Kick yourself off it": [4, 3.0],
 	"Throw them": [5, 3.0],
-	"Nail his arm on": [6, 5.0],
-	"Nail its claws on": [6, 5.0],
-	"Nail the stone arm on": [4, 5.0],
+	"Nail his arm on": [12, 8.0],
+	"Nail its claws on": [12, 8.0],
+	"Nail the stone arm on": [12, 8.0],
+	# What you have in your left hand says so until you've really used it (the user didn't understand the axe and the arm), which is what
+	# their own scripts ask. This only keeps it from standing there for ever, for somebody who never will.
+	"Cut them in half": [30, 12.0],
+	"Punch them with his fist": [30, 12.0],
+	"Slash them with his claws": [30, 12.0],
+	"Keep it down: jump, and slam the floor": [20, 10.0],
+	"Slap somebody with it": [20, 10.0],
+	"Keep it down: into your belt": [10, 8.0],
+	"Take your axe out again": [10, 8.0],
+	"Keep it down: tear his arm off": [10, 8.0],
+	"Keep it down: drop it": [6, 6.0],
 	"Nail this one on instead": [4, 4.0],
 	"NAIL HIS ARM ON": [4, 6.0],
 	"THEY GATHER": [6, 7.0],
@@ -238,6 +245,7 @@ func forget(what: String) -> void:
 
 func tag_held() -> Array: return me.holds.said(true)
 func tag_holding() -> Array: return me.holds.said(false)
+func tag_belt() -> Array: return line(me.axe.waits()) if me.axe else []
 func tag_risk() -> Array: return line(me.flight.risk())
 func tag_over() -> Array: return line(me.edge.offers())
 func tag_kick() -> Array: return line(me.flight.tag())

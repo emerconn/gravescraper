@@ -498,15 +498,47 @@ func axes(a, p) -> void:
 	check(not p.holds.has("axe") and p.reloading > 0, "to reload you put it in your belt")
 	await frames(int(p.weapon().stats.reload * 60) + 40)
 	check(p.holds.has("axe") and p.weapon().ammo == p.weapon().stats.mag, "and then it's back in your hand")
-	# F puts it away and takes it out, unless there's an arm to nail on
+	# F kept down puts it away, and a tap takes it out, unless there's an arm to nail on
 	for d in get_nodes_in_group("bodies") + get_nodes_in_group("arms"):
 		d.free()
 	await press("use")
-	await frames(20)
-	var away: bool = not p.holds.has("axe") and p.axe != null
+	await frames(30)
+	check(p.holds.has("axe"), "a tap of F leaves it in your hand")
+	var keeps := func(secs: float) -> void:
+		Input.action_press("use")
+		await frames(int(secs * 60))
+		Input.action_release("use")
+		await frames(20)
+	await keeps.call(0.5)
+	check(not p.holds.has("axe") and p.axe != null, "F kept down puts it in your belt")
+	check(p.axe.waits() == "[F] Take your axe out again" or a.hud.learnt("drawn") > 0, "and the tag says how you get it back")
+	await keeps.call(1.5)
+	check(not p.holds.has("axe") and p.axe != null, "kept down again it stays there")
 	await press("use")
 	await frames(20)
-	check(away and p.holds.has("axe"), "F puts it in your belt, and takes it out again")
+	check(p.holds.has("axe"), "and a tap takes it out again")
+	# With somebody else's arm on as well: one press, one thing
+	p.graft.puts_on_at_once("brute")
+	await frames(10)
+	check(p.holds.has("axe") and p.graft.how == "on", "both of them, and it's the axe that's in your hand")
+	await keeps.call(2.0)
+	check(not p.holds.has("axe") and p.axe != null and p.graft.how == "on" and p.holds.has("graft"), "F kept down for long puts the axe away, and that arm stays on")
+	await keeps.call(1.5)
+	check(p.graft.how == "", "the next time it's the arm")
+	for d in get_nodes_in_group("arms"):
+		d.free()
+	await press("use")
+	await frames(30)
+	check(p.holds.has("axe"), "and the axe is still there")
+	# Somebody right before you: a tap takes him by the throat, kept down it's about the axe
+	var him = dummy(a, p.position + Vector3(0, 0, 1.4))
+	him.health = 300
+	await frames(3)
+	await keeps.call(0.5)
+	check(not p.holds.has("throat") and not p.holds.has("axe"), "with one of them before you, F kept down puts it away as well")
+	him.free()
+	await press("use")
+	await frames(30)
 	# Whatever else wants that hand
 	var throat = dummy(a, p.position + Vector3(0, 0, 1.4))
 	throat.health = 300

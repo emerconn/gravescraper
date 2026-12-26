@@ -56,7 +56,7 @@ const ALL := {
 	graft = {rank = -1, needs = LEFT, leaves = MOVE | DODGE | JUMP | LOOK | SHOOT | USE | HURT}, # and then you have it. Whatever else wants your hand gets it, with that arm on
 	nails = {rank = 2, needs = LEFT | RIGHT, leaves = DODGE | LOOK | HURT, pace = 0.3, one = true}, # you're nailing somebody else's arm on, with your gun (graft.gd)
 	throat = {rank = 1, needs = LEFT, leaves = MOVE | DODGE | LOOK | SHOOT | HURT}, # you have one of them by it (throat.gd)
-	club = {rank = 1, needs = LEFT, leaves = MOVE | DODGE | JUMP | LOOK | SHOOT | HURT}, # and then only their arm (club.gd)
+	club = {rank = 1, needs = LEFT, leaves = MOVE | DODGE | JUMP | LOOK | SHOOT | USE | HURT}, # and then only their arm (club.gd)
 	collar = {rank = 1, needs = LEFT, leaves = MOVE | DODGE | JUMP | LOOK | SHOOT | HURT}, # or a friend, by it, to pull their arm out of the box
 }
 const STRONG := 3 # the rank from which on something has you, and not you something

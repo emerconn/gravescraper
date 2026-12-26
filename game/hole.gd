@@ -490,7 +490,7 @@ static func warm() -> Node3D:
 	for i in 3:
 		all.add_child(chip(i))
 	all.add_child(cartridge())
-	for what: String in ["rounds", "rag", "hair", "earth", "arm"]:
+	for what: String in ["rounds", "rag", "hair", "arm"]:
 		all.add_child(Reach.thing({what = what, id = ""}))
 	return all
 

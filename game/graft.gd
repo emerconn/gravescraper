@@ -69,7 +69,8 @@ const COSTS := {fist = 0.15, claws = 0.1} # of your breath. Without any it's hal
 const PULLS := 0.17 # seconds a nail, to tear it off again
 const SQUEEZES := 0.24
 const SHREDS := 1.5 # times what a slash does: with less health than that they lose what it meets
-const TEACHES := 5 # blows, until nobody tells you about V any more
+const TEACHES := 3 # blows that met somebody, until nobody tells you about V any more
+const POUNDS := 2 # and about keeping it down
 
 var me: CharacterBody3D
 var arena: Node3D
@@ -983,14 +984,17 @@ func let_go() -> void:
 func says() -> String:
 	if how != "on" or me.last.lies() or me.blow < 1 or blow or mood or shields() or pulling > 0 or me.aim > 0 or me.grabs.what not in ["", "throat"]:
 		return ""
-	if arena.hud.learnt("graft " + arm.does) < TEACHES and (t < 5 or wakes > 0):
-		return {fist = "[V] Hit them with it", claws = "[V] Slash them"}[arm.does]
-	if arena.hud.learnt("torn") < 1 and t > 25 and wakes <= 0 and up <= 0.5 and me.grabs.what == "":
-		return "[F] Keep it down to tear that arm off"
+	if t < 5 or wakes > 0: # until you've really done it, and met somebody with it
+		if arena.hud.learnt("met " + arm.does) < TEACHES:
+			return {fist = "[V] Punch them with his fist", claws = "[V] Slash them with his claws"}[arm.does]
+		if arm.does == "fist" and arena.hud.learnt("pounds") < POUNDS:
+			return "[V] Keep it down: jump, and slam the floor"
+	if arena.hud.learnt("torn") < 1 and t > 12 and wakes <= 0 and up <= 0.5 and me.grabs.what == "":
+		return "[F] Keep it down: tear his arm off"
 	return ""
 
 func more() -> Array:
-	return [] if not says().begins_with("[V]") else ["keep V down, and bring it down on all of them"] if arm.does == "fist" else ["a head or a leg, wherever you look"]
+	return ["a head or a leg, wherever you look"] if says() == "[V] Slash them with his claws" else []
 
 # --- It comes off again ---
 
@@ -1132,7 +1136,6 @@ func begins() -> void:
 	stuck = 0.0
 	wakes = 4.0
 	mood = ""
-	arena.hud.learn.call("graft " + arm.does)
 	if tired:
 		arena.play("gasp", null, 0.9)
 	match arm.does:
@@ -1261,6 +1264,7 @@ func meets() -> void:
 		return
 	if not is_instance_valid(prey) or prey not in all:
 		prey = all[0]
+	arena.hud.learn.call("met fist")
 	stuck = STAYS
 	var at: Vector3 = prey.middle() + Vector3.UP * 0.3
 	lands(1.0)
@@ -1431,6 +1435,8 @@ func pounds(hard: float) -> void:
 		else:
 			after(seen.size() * 0.035, e, off.normalized() if off.length() > 0.2 else out, (9 + 9 * near) * minf(hard, 1.3), int(worth(e) * lerpf(0.35, 0.8, near) * hard))
 	arena.hud.hit_marker(not seen.is_empty())
+	if seen:
+		arena.hud.learn.call("pounds")
 	wear(Vector3.UP, 1.5)
 	if spent():
 		breaks(seen[0] if seen else null)
@@ -1450,6 +1456,8 @@ func slashes(k: int) -> void:
 			e.slice(Plane(normal, me.blade_through(e)), across)
 	if not all:
 		return
+	if k == 0:
+		arena.hud.learn.call("met claws")
 	me.shake = maxf(me.shake, 0.45)
 	hand.speed += Vector3(0, 0, 0.8)
 	arena.play("slice", null, randf_range(0.95, 1.1), 1)

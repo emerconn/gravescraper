@@ -2,7 +2,7 @@ extends RefCounted
 # The executioner's own axe, out of his skull and in your left hand. V swings it, and everybody in front of you comes apart in two.
 # There's no clock: each body takes a piece out of the blade, until what's left of it breaks off in the last one's ribs. Your other
 # hand goes on shooting (onehand.gd). Whatever else needs your left hand gets it: the axe waits in your belt meanwhile and comes back
-# by itself. F, with nothing else in reach, puts it there and takes it out again. It chops whatever else is in its way as well (`chop`):
+# by itself. F kept down puts it there, and a tap with nothing else in reach takes it out again. It chops whatever else is in its way as well (`chop`):
 # doors, crates and windows, and stone takes a piece out of it like somebody's bones.
 # One of these is `axe` in player.gd. Lying is one on the floor, waiting for somebody.
 
@@ -182,25 +182,44 @@ func gone() -> void:
 		look.queue_free()
 		look = null
 
+# Until you've really done it: first what V does, and once it's quiet where it goes.
 func says() -> String:
-	return "[V] Swing it" if loose and t < 7 and swing > 2 and arena.hud.learnt("axe") < me.grabs.TEACHES else ""
+	if not loose or t < PULL.over or swing < 1.2:
+		return ""
+	if arena.hud.learnt("cuts") < 3:
+		return "[V] Cut them in half"
+	return "[F] Keep it down: into your belt" if arena.hud.learnt("stowed") < 1 and arena.near(me.position, 9.0).is_empty() else ""
 
 func more() -> Array:
-	return ["every body takes a piece out of the blade, and so does stone", "doors and crates don't. F puts it in your belt"]
+	return ["each of them takes a piece out of the blade"] if says().begins_with("[V]") else []
 
 func out() -> bool:
 	return me.holds.has("axe")
 
-# F, and there was nothing else to take hold of.
-func toggle() -> void:
-	if not loose or swing < AGAIN:
-		return
-	wanted = not wanted
+# F kept down: into your belt. Returns whether it went there, and not in the middle of a swing.
+func stows() -> bool:
+	if not loose or not wanted or swing < AGAIN:
+		return false
+	wanted = false
 	loading = 0.0
-	if not wanted and out():
+	owed = false
+	if out():
 		me.holds.end("axe")
 		me.limbs.lets_go()
 	arena.play("sleeve", null, 1.1, 2)
+	arena.hud.learn.call("stowed")
+	return true
+
+# And a tap, with nothing in front of you: out again.
+func draws() -> void:
+	wanted = true
+	loading = 0.0
+	arena.play("sleeve", null, 1.1, 2)
+	arena.hud.learn.call("drawn")
+
+# Until you've done that once (signs.gd).
+func waits() -> String:
+	return "[F] Take your axe out again" if loose and not wanted and arena.hud.learnt("drawn") < 1 else ""
 
 # You need both hands to reload what you have in the other. Not while you couldn't begin with that anyway, or it would go in and out
 # of your belt as long as you run.
@@ -308,7 +327,6 @@ func comes_out(e: Node3D) -> void:
 	me.shake = maxf(me.shake, 0.8)
 	arena.spray(head_top(e), (Vector3.UP * 1.2 + me.basis.z * 0.5).normalized(), 3.0)
 	arena.bleed(e.pieces[0].mesh, Vector3(0, 0.24, 0), Vector3.UP, 2.5)
-	arena.hud.learn.call("axe")
 	e.sliced = true
 	e.spared = 0
 	e.doomed = true
@@ -337,7 +355,6 @@ func hit() -> bool:
 
 # It gets there: everybody in front of you, in the order the blade does.
 func strike() -> void:
-	arena.hud.learn.call("axe")
 	var way: Vector3 = me.camera.global_basis * SWINGS[which].sweep.normalized()
 	var normal: Vector3 = (me.camera.global_basis * SWINGS[which].sweep.normalized().cross(Vector3.FORWARD)).normalized()
 	me.body.speed += Vector3(SWINGS[which].sweep.x * 0.7, SWINGS[which].sweep.y * 0.5, -0.9)
@@ -366,6 +383,8 @@ func strike() -> void:
 		if not hit:
 			arena.play("blade_hit", null, 0.8, 3)
 			me.shake = maxf(me.shake, 0.5)
+		if not hit:
+			arena.hud.learn.call("cuts")
 		hit = true
 		cut(e, plane, normal, way)
 		bites += 1

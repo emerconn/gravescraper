@@ -1,5 +1,8 @@
 extends RefCounted
 # F is your left hand, and it takes hold of whatever matters most right in front of you. This is the list of what there is.
+# One rule for all of it: a tap takes, and F kept down puts away what's in that hand. The axe goes into your belt, somebody's arm or
+# head falls, and an arm you've nailed on comes off again (graft.gd). A tap with nothing in reach takes the axe out of your belt. One
+# press never does two of these.
 #
 # Something new is a line in ALL and up to three functions here, named after it:
 #   find_ledge() -> Variant: the one you'd take hold of now, or null. `closest` finds it among many, by how near it is and how much in front of you
@@ -32,13 +35,15 @@ const ALL := {
 	warhead = {near = 1.9, ahead = 0.5}, # that lies there (warhead.gd)
 }
 const TEACHES := 4 # times the tag tells you about somebody's throat
+const LONG := 0.3 # seconds F is down until that's no tap any more
+const SMALL := ["throat", "axe", "collar", "club"] # what doesn't push an arm out of your hand by itself (rank in holds.gd)
 
 var me: CharacterBody3D
 var arena: Node3D
 var what := "" # what F would take hold of now
 var it: Variant = null
 var pressed := 9.0 # seconds since you last pressed F for nothing
-var toggles := false # that press puts your axe away or takes it out, unless somebody comes into reach
+var press := "" # down: it hasn't done anything yet. tap: nor had it when you let go
 
 func _init(player: CharacterBody3D) -> void:
 	me = player
@@ -52,6 +57,7 @@ func step(delta: float) -> void:
 	it = null
 	if not me.holds.can_you(Holds.USE):
 		pressed = 9.0
+		press = ""
 		if now:
 			me.holds.use() # which may leave your hand free for the next one
 		return
@@ -68,15 +74,31 @@ func step(delta: float) -> void:
 			break
 	if now:
 		pressed = 0.0
-		toggles = what == "" and me.axe != null
-	var tears: bool = me.holds.has("graft") and Input.is_action_pressed("use") # kept down, it means that arm
-	if toggles and me.axe and not tears and (pressed > ALL.throat.early or arena.near(me.position, 4.0).is_empty()):
-		toggles = false
-		me.axe.toggle()
-	if what and pressed <= ALL[what].get("early", 0.0):
+		press = "down"
+	elif press == "down" and not Input.is_action_pressed("use"):
+		press = "tap" if pressed <= LONG else ""
+	var either: bool = what in ["throat", "club"] and (me.holds.has("axe") or me.holds.has("club")) # it depends on how long you press
+	if what and pressed <= (LONG if either else ALL[what].get("early", 0.0)) and (press == "tap" or not either):
 		pressed = 9.0
-		toggles = false
+		press = ""
+		if what in SMALL and me.holds.has("club"):
+			me.holds.drop("club")
 		call("take_" + what, it)
+	elif press == "down" and pressed >= LONG and (what == "" or either) and puts_away():
+		pressed = 9.0 # and it doesn't go on to that arm
+		press = ""
+	elif press == "tap" and what == "" and (pressed > ALL.throat.early or arena.near(me.position, 4.0).is_empty()):
+		press = ""
+		if me.axe and not me.axe.wanted:
+			me.axe.draws()
+
+# Whether there was anything. An arm that's nailed on takes longer than that (`pulls` in graft.gd).
+func puts_away() -> bool:
+	if me.holds.has("club"):
+		me.holds.drop("club")
+		arena.hud.learn.call("dropped")
+		return true
+	return me.axe != null and me.axe.stows()
 
 func can_take(kind: String, thing: Variant) -> bool:
 	var said := says(kind, thing)
@@ -126,7 +148,7 @@ func in_reach(n: Node3D, high := 1.5) -> bool:
 # --- What there is ---
 
 func find_axe() -> Variant:
-	if me.axe or not me.holds.free_for("axe") or not me.fall.armed():
+	if me.axe or not me.holds.free_for("axe") and not me.holds.has("club") or not me.fall.armed():
 		return null
 	var there: Array = arena.get_tree().get_nodes_in_group("axes").filter(func(a: Node3D) -> bool: return a.stuck)
 	for g in arena.carriers.worn:
@@ -226,7 +248,7 @@ func says_throat(e: Node3D) -> String:
 		return ""
 	if Throat.way_to(e, me) is Vector2i:
 		return "[F] Punch through, and grab him" if arena.hud.learnt("punch") < 3 else ""
-	return "[F] Grab him by the throat" if arena.hud.learnt("throat") < TEACHES and not me.axe else ""
+	return "[F] Grab him by the throat" if arena.hud.learnt("throat") < TEACHES else ""
 
 func take_throat(e: Node3D) -> void:
 	Throat.new(me, e)

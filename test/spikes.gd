@@ -346,7 +346,7 @@ for by: String in ["wet", "warm"]:
 	await watch.call("and out comes " + by, 1.0)
 	player.holds.drop("haul")
 	await get_tree().create_timer(0.3).timeout
-for it: Dictionary in [{what = "steel", id = "freeze", level = 1}, {what = "rounds"}, {what = "rag", id = "drone"}, {what = "hair"}, {what = "earth"}]:
+for it: Dictionary in [{what = "steel", id = "freeze", level = 1}, {what = "rounds"}, {what = "rag", id = "drone"}, {what = "hair"}]:
 	b.dark = player.reach.Dark.new(self)
 	player.reach.begin(b)
 	await get_tree().create_timer(0.6).timeout

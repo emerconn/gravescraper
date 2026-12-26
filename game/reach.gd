@@ -1,6 +1,8 @@
 extends RefCounted
 # Your left arm in the mystery box, up to the shoulder, while your right hand shoots and you look wherever you like. Hold F and it goes
-# deeper. Let go and your hand closes on whatever is against it at that moment (dark.gd), and drags that out. S takes it out empty.
+# deeper. Let go and your hand comes out, with whatever is against it at that moment (dark.gd), or with nothing. That's all there is to it
+# (the user didn't understand two ways out): so with something alive against your hand you don't let go until it has moved on, and when
+# all of it holds its breath you do, at once. S and a dodge get you out empty as well, whatever is there, but nobody is told.
 # You never see what's in there: `feel` moves your arm, always the same way for the same thing.
 #
 # how: "" nothing, "in" the hole, "out" again with whatever you have, "bitten": something in there has your hand, and you tear yourself
@@ -38,16 +40,16 @@ const NIPS := 10 # what it costs you when your hand is still in there
 const TUG := {grip = 0.36, slips = 0.24, tires = 0.05, jerks = 0.07} # you have the gun by one end, and it has the other
 const CLOSES := 0.13 # seconds: your fist closes
 const SHOWN := 0.32 # and once it's out, it's in front of your eyes
-const KEEPS := {steel = 1.4, rounds = 1.4, rag = 1.25, hair = 1.55, earth = 0.95, wet = 1.05} # and until it's yours, or gone
+const KEEPS := {steel = 1.4, rounds = 1.4, rag = 1.25, hair = 1.55, wet = 1.05} # and until it's yours, or gone
 const SWAPS := 3.0 # when it would take the place of a gun you have, so you can still throw it away
 const ASKS := 5.0 # and when that one is better
-const EARTH := 2 # times you can close your hand on nothing
+const HEADS := 2 # times you can pull somebody's head out of there
 const HOT := 40 # cartridges that burn, at most, in each gun. Otherwise two magazines
 const BANDAGE := 25 # more health than you ever had
 const MOST := 75 # and how much more that can get
 const WHOLE := 0.3 # how often it's not only an arm that comes out after yours, but all of him
 const ARM := {heave = 0.85, climbs = 0.105, chokes = 0.8, damage = 6, blows = 2, falls_back = 0.4} # what one on your sleeve does
-const TEACHES := 4 # times the tags tell you
+const TEACHES := 5 # times you've done it right, until the tags no longer say what to do
 const DARES: Array[String] = ["rag", "rounds", "steel", "wonder", "machine", "lure", "hair", "wet", "warm", "breath", "whole", "tug"] # for the console
 
 var me: CharacterBody3D
@@ -181,17 +183,14 @@ func says() -> String:
 		return "[F] Take the %s for your %s" % [it, name_of(loses())] if worse() else "[V] Throw the %s away" % it
 	if how != "in":
 		return ""
-	if dark.breath > 0 and arena.hud.learnt("breath") < TEACHES:
-		return "[S] It holds its breath. Arm out!"
-	if dark.thing.get("what", "") == "lure" and arena.hud.learnt("lure") < TEACHES:
-		return "[S] It shines, but it doesn't knock"
-	if arena.hud.learnt("reach") >= TEACHES:
+	var what: String = dark.thing.get("what", "")
+	if dark.breath > 0:
+		return "[F] Let go, now!" if arena.hud.learnt("got out") < TEACHES else ""
+	if is_alive(what) or what == "hair":
+		return "[F] Hold on until it's gone" if arena.hud.learnt("held out") < TEACHES else ""
+	if arena.hud.learnt("took") >= TEACHES:
 		return ""
-	match dark.thing.get("what", ""):
-		"": return "[F] Hold it to reach deeper"
-		"wet", "warm": return "[S] That one's alive"
-		"hair": return "[S] That's somebody's hair"
-	return "[F] Let go, and you have it"
+	return "[F] Let go, and you have it" if what else "[F] Hold on: deeper"
 
 func more() -> Array[String]:
 	if clings():
@@ -200,9 +199,20 @@ func more() -> Array[String]:
 		return ["or stab it with your arrow" if me.weapon().id == "bow" else "or hold the right mouse button, and shoot it off"]
 	if offers():
 		return ["or throw it at them with V" if worse() else "or it takes the place of your %s" % name_of(loses())]
-	if how != "in" or dark.breath > 0:
+	if how != "in":
 		return []
-	return ["S takes your arm out" if not dark.thing else "something in there holds up a light" if dark.thing.what == "lure" else "you feel what it is"]
+	if dark.breath > 0:
+		return ["it's about to bite"]
+	match dark.thing.get("what", ""):
+		"": return ["let go, and your hand comes out"]
+		"lure": return ["it shines, but it doesn't knock: that one's alive"]
+		"wet", "warm": return ["that one's alive"]
+		"hair": return ["that's only somebody's head"]
+	return ["you feel what it is"]
+
+# Whether it bites if you close your hand on it.
+static func is_alive(what: String) -> bool:
+	return what in ["wet", "warm", "lure"]
 
 static func name_of(g: Dictionary) -> String:
 	return Guns.make(g.id, g.level).stats.name
@@ -389,20 +399,21 @@ func reaching(delta: float) -> void:
 	if dare and deep > 0.15 and not dark.thing:
 		dark.brings(dare)
 		dare = "" if dare not in ["whole", "tug"] else dare
-	match dark.step(delta, deep, dark.EARLY if arena.hud.learnt("breath") < 3 else 0.0):
+	var there: String = dark.thing.get("what", "")
+	match dark.step(delta, deep, dark.EARLY if arena.hud.learnt("got out") < 3 else 0.0):
 		"touch":
 			felt = 0.0
 			beat = hole.beat_no
 			hole.says(dark.thing.what, dark.glow(dark.thing))
 			if dark.thing.what == "steel" and dark.glow(dark.thing) != Color.BLACK:
 				arena.hud.learn.call("light")
-			elif dark.thing.what == "lure":
-				arena.hud.learn.call("lure")
 			if dare == "tug" and dark.thing.what == "steel":
 				dare = ""
 				dark.wakes = dark.stirs + dark.rate(deep) * 0.7 # that many seconds from now
 				dark.holds_on = true
 		"gone":
+			if is_alive(there):
+				arena.hud.learn.call("held out")
 			hole.says("")
 			stir.speed.z += 0.5
 		"rustle":
@@ -494,31 +505,35 @@ func feel(delta: float) -> void:
 
 # --- Out again ---
 
-# S: with nothing.
+# With nothing.
 func take_out() -> void:
 	hole.says("")
 	got = {}
 	dark.out()
 	leave()
 
+# You've let go of F: with whatever is there.
 func close_hand() -> void:
 	var it: Dictionary = dark.thing
-	if dark.breath <= 0 and it.get("what", "") in ["wet", "warm", "lure"]: # and that's something alive
+	var alive := is_alive(it.get("what", ""))
+	if not it or alive and dark.breath > 0: # all you want now is your arm
+		take_out()
+		return
+	if alive:
 		bitten(it.what if it.what != "lure" else dark.lives)
 		return
-	got = it if it else {what = "earth"}
-	if dark.breath > 0 and not it: # that wasn't what you wanted. You wanted your arm back
-		got = {}
-	elif not it or it.what == "hair":
-		dark.empty += 1
+	got = it
+	if it.what == "hair":
+		dark.heads += 1
+	else:
+		arena.hud.learn.call("took")
 	dark.out()
 	hole.says("")
-	arena.hud.learn.call("reach")
 	leave()
 
 # What you paid for: it's out.
 func settle() -> void:
-	if got and not given and is_instance_valid(shop) and dark and (got.what not in ["earth", "hair"] or dark.empty >= EARTH):
+	if got and not given and is_instance_valid(shop) and dark and (got.what != "hair" or dark.heads >= HEADS):
 		shop.paid = false
 		shop.dark = null
 
@@ -526,7 +541,7 @@ func settle() -> void:
 # you: it doesn't stay in there, and what you paid is gone. Without that somebody clever could go on like that for ever.
 func escaped(busy := false) -> void:
 	flees = false
-	arena.hud.learn.call("breath")
+	arena.hud.learn.call("got out")
 	dark.missed()
 	if dark.snaps > dark.PATIENCE and not arena.is_cleared() and not arena.over and not hole.wrecked:
 		shop.paid = false
@@ -563,7 +578,6 @@ func leave() -> void:
 func caught() -> void:
 	flees = false
 	arena.city.dim = 1.0
-	arena.hud.learn.call("breath")
 	dark.missed()
 	if got.get("what", "") == "steel":
 		tug()
@@ -703,7 +717,6 @@ func into_the_light() -> void:
 			arena.play_for_all("hot_links", at)
 		"rag": arena.play_for_all("unpack", at, 0.9)
 		"hair": arena.play_for_all("head_in_hand", at)
-		"earth": arena.play_for_all("soil", at, 0.9, 3)
 		"wet": arena.play_for_all("slick_escape", at)
 		"arm": arena.play_for_all("climb_sleeve", at, 0.86)
 
@@ -754,9 +767,6 @@ func lets_fall() -> void:
 		drop_it(me.velocity - me.camera.global_basis.z * 4.5 + Vector3.UP * 1.6)
 		arena.play("toss", null, 0.8)
 		me.torso.speed.y -= 1.0
-	elif got.what == "earth":
-		for bit: MeshInstance3D in prop.get_children():
-			arena.toss(bit, me.velocity + Vector3(randfn(0, 0.5), -0.3, randfn(0, 0.5)), "clack" if bit.get_index() > 6 else "").remove_from_group("gibs")
 
 # --- It has your hand ---
 
@@ -780,7 +790,6 @@ func bitten(by: String) -> void:
 		return
 	deep = maxf(deep, 0.75)
 	arena.hud.announce("IT BITES", true)
-	arena.hud.learn.call("reach")
 	stir.speed += Vector3(randf_range(-1, 1), 0.5, 3.4)
 	moves.speed += Vector3(0, -1.4, -3.4) # face first
 	tips.speed += Vector3(4.5, 1.0, 1.5)
@@ -1253,17 +1262,6 @@ static func thing(it: Dictionary) -> Node3D:
 				var lock := Arena.mesh_box(Vector3(0.022, 0.19, 0.02), Arena.matte(Color("0e0a08") if i % 2 else Color("1c120c")), Vector3(sin(i * 2.4) * 0.05, -0.1, cos(i * 2.4) * 0.05))
 				lock.rotation = Vector3(cos(i * 2.4) * -0.28, 0, sin(i * 2.4) * 0.28)
 				root.add_child(lock)
-		"earth":
-			for i in 7:
-				var clod := Hole.lump(Vector3(0.05, 0.036, 0.044) if i % 2 else Vector3(0.034, 0.03, 0.05), Arena.matte(Color("2e2116") if i % 3 else Color("41301f")))
-				clod.position = Vector3(cos(i * 2.4) * 0.045, 0.045 + i % 3 * 0.014, sin(i * 2.4) * 0.05)
-				clod.rotation = Vector3(i, i * 1.7, 0)
-				root.add_child(clod)
-			for i in 3:
-				var bone := Hole.lump([Vector3(0.026, 0.026, 0.2), Vector3(0.05, 0.03, 0.05), Vector3(0.02, 0.02, 0.12)][i], Arena.matte(Color("a89a78")))
-				bone.position = Vector3([0.02, -0.03, 0.05][i], 0.05, [0.03, -0.02, 0.0][i])
-				bone.rotation = Vector3(0.3 * i, 0.9 * i, 0.5)
-				root.add_child(bone)
 		"arm": # its hand is at the origin, and the rest of it hangs up from there
 			for n: String in ["hand", "arm"]:
 				var m := MeshInstance3D.new()

@@ -620,8 +620,8 @@ func details() -> Array[String]:
 		return Guns.about(item, 0)
 	if kind == "box" and not blocked():
 		if not paid:
-			return ["feel what's against your hand, and let go of F to grab it", "it wakes the dead, and nobody pays you for those. And something lives in there"]
-		return ["one more try, and you've paid already" if dark and dark.empty else "once more, and it won't stay in there" if dark and dark.snaps >= dark.PATIENCE else "it sleeps less deeply now" if dark and dark.snaps else "you've paid already"]
+			return ["feel what's against your hand. Let go of F, and out it comes", "it wakes the dead, and nobody pays you for those. And something lives in there"]
+		return ["one more try, and you've paid already" if dark and dark.heads else "once more, and it won't stay in there" if dark and dark.snaps >= dark.PATIENCE else "it sleeps less deeply now" if dark and dark.snaps else "you've paid already"]
 	if kind == "way" and offers and not blocked():
 		return [Floors.TWISTS[offers.twist].bad + ", but " + Floors.TWISTS[offers.twist].good]
 	if kind == "soda" and not blocked():

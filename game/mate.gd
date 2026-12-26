@@ -6,7 +6,7 @@ extends Node3D
 const Arena := preload("res://game/arena.gd")
 const Gore := preload("res://game/gore.gd")
 const Guns := preload("res://game/guns.gd")
-const LOOSE := ["open left", "open right", "fist left", "fist right", "knife", "blood", "flare", "drone", "kamikaze", "pit", "judge", "cord", "arm", "forearm", "head", "rounds", "rag", "hair", "earth", "clings", "axe", "graft upper", "graft lower"] # what hands can be doing off a gun, and hold: the last five came out of the mystery box (reach.gd). After those come the cans, and guns out of the box
+const LOOSE := ["open left", "open right", "fist left", "fist right", "knife", "blood", "flare", "drone", "kamikaze", "pit", "judge", "cord", "arm", "forearm", "head", "rounds", "rag", "hair", "clings", "axe", "graft upper", "graft lower"] # what hands can be doing off a gun, and hold: the last five came out of the mystery box (reach.gd). After those come the cans, and guns out of the box
 const Limbs := preload("res://game/limbs.gd")
 const Kit := preload("res://game/kit.gd")
 const Smith := preload("res://game/smith.gd")
@@ -493,7 +493,7 @@ static func out_of_the_box(it: Dictionary) -> int:
 static func loose_one(which: int) -> Node3D:
 	var root := Node3D.new()
 	var gun := which - LOOSE.size() - Soda.sold().size()
-	if gun >= 0 or which < LOOSE.size() and LOOSE[which] in ["rounds", "rag", "hair", "earth", "clings"]:
+	if gun >= 0 or which < LOOSE.size() and LOOSE[which] in ["rounds", "rag", "hair", "clings"]:
 		root.free()
 		return Reach.thing({what = "steel", id = Guns.ALL.keys()[gun / 2 % Guns.ALL.size()], level = gun % 2} if gun >= 0 else {what = LOOSE[which] if LOOSE[which] != "clings" else "arm", id = ""})
 	if which < 4:

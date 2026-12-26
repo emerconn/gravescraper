@@ -2,7 +2,7 @@ extends RefCounted
 # Somebody's arm in your left hand, by its stump, or their head by what's left of the neck: all that remains of whoever you had by the
 # throat (throat.gd). An arm is a flail: the forearm hangs from its elbow and flies after your fist, and a head goes on snapping.
 # V swings it across the nearest face. Each time some of it stays there, until it's a bare bone, and that one breaks. There's no
-# clock. F drops it, or takes the next one by the throat with that hand, R drops it and reloads.
+# clock. A tap of F takes the next one by the throat with that hand, F kept down drops it (grabs.gd), R drops it and reloads.
 #
 # It's a hold like any other (holds.gd), so whoever wants to put a limb in your hand calls Club.new(me, "arm0", code_of(e, 0), from).
 # How it looks is one number, `code`, and that's all friends are told (mate.gd). They see the same blocks missing.
@@ -120,12 +120,9 @@ func still() -> bool:
 	return is_instance_valid(upper)
 
 func says() -> String:
-	return "[V] Slap somebody with it" if arena.hud.learnt("slap") < 3 else ""
-
-# F: the next one, if there's one in front of you.
-func use() -> void:
-	me.holds.drop("club")
-	me.grabs.pressed = 0
+	if arena.hud.learnt("slap") < 3:
+		return "[V] Slap somebody with it"
+	return "[F] Keep it down: drop it" if arena.hud.learnt("dropped") < 1 and arena.near(me.position, 9.0).is_empty() else ""
 
 # It falls, with all that's left of it.
 func let_go() -> void:
