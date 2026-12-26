@@ -2953,6 +2953,8 @@ func rot_away() -> void:
 
 # Knocked off balance: back a few steps, and whatever it was about to do is off.
 func stagger(way: Vector3, power: float) -> void:
+	if volts and volts.pushed(way):
+		return
 	if clinging or rising > 0 or parts or health <= 0 or frozen > 0 or pinned > 0 or Brink.takes(self, way, power):
 		return
 	way.y = 0

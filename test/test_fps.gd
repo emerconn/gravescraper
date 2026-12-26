@@ -6584,6 +6584,20 @@ func shocks() -> void:
 	var late = who.call("one who comes later")
 	await frames(20)
 	check(late.volts != null, "whoever gets there meanwhile is caught as well")
+	var stiff = all["one without an arm"]
+	stiff.position = engine + side * 3.2 # with nobody and nothing beside him
+	var stood: Vector3 = stiff.position
+	await frames(2)
+	stiff.stagger(side, 6)
+	await frames(5)
+	check(stiff.parts.is_empty() and stiff.body.rotation.length() > 0.05, "push one, and he goes over in one piece (%s)" % stiff.body.rotation)
+	var fell := false
+	for k in 60:
+		await physics_frame
+		if stiff.parts:
+			fell = true
+			break
+	check(fell and (stiff.parts[1].position - stood).dot(side) > 0.9 and stiff.volts != null, "as stiff as a board, and it still has him (%.2f m that way)" % ((stiff.parts[1].position - stood).dot(side) if fell else 0.0))
 	var shot = all["a walker"]
 	shot.hurt(shot.health / 2)
 	shot.hurt(shot.health)

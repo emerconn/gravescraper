@@ -3,10 +3,10 @@ extends MultiMeshInstance3D
 # reach and on from one to the next, and for LASTS seconds they stand there up on their toes and can't do anything but shake, so you can
 # get away (the user). Then some go down on their knees, some fall over like a board, and some reel about smoking.
 # It isn't a weapon: it hurts them a little, kills only who was nearly dead, and pays nothing. But whoever you shoot while he's in it goes
-# off in sparks. And whoever gets near, or is thrown there, is caught as well.
+# off in sparks, whoever you push goes over as stiff as he is, and whoever gets near, or is thrown there, is caught as well.
 # There's one of these (arena.shock), and it draws all of it in one go: arcs, the bones that shine through for a blink, and everybody's
 # shadow, because the engine's lamps throw none. enemy.gd calls `step` of a Held instead of its own, through `volts`. Every machine does
-# all of this by itself, and only holds up the zombies that are its own.
+# all of this by itself for the zombies that are its own, and says so (SHOCKED in coop.gd): the others only show it.
 
 const Arena := preload("res://game/arena.gd")
 const Bolt := preload("res://game/bolt.gd")
@@ -136,7 +136,7 @@ func discharge(at: Vector3, lasts := LASTS, reach := REACH) -> void:
 	f.lasts = lasts
 	f.reach = reach
 	f.jumps = JUMPS * far
-	f.left = arena.near(at + Vector3.DOWN * 1.4, FURTHEST).filter(can)
+	f.left = arena.near(at + Vector3.DOWN * 1.4, FURTHEST).filter(func(e: Node3D) -> bool: return arena.is_ours(e) and can(e))
 	f.left.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.position.distance_squared_to(at) < b.position.distance_squared_to(at))
 	fields.append(f)
 	show()
@@ -198,6 +198,27 @@ func gets_at(f: Field, e: Node3D) -> bool:
 	held[e.get_instance_id()] = h
 	return true
 
+# Somebody else's zombies, who say that they have them in it.
+func friends() -> void:
+	for e: Node3D in get_tree().get_nodes_in_group("enemies"):
+		if arena.is_ours(e) or not e.flags & arena.Coop.SHOCKED or held.has(e.get_instance_id()) and not held[e.get_instance_id()].over:
+			continue
+		var chest := chest_of(e)
+		var from: Held = null
+		var f: Field = fields[0]
+		for other: Field in fields:
+			if other.at.distance_to(chest) < f.at.distance_to(chest):
+				f = other
+		var way := f.at.distance_to(chest) * 0.75
+		for h: Held in f.who:
+			if is_instance_valid(h.who) and h.at.distance_to(chest) < way:
+				from = h
+				way = h.at.distance_to(chest)
+		var h := Held.new(self, f.at, e, from)
+		h.waits = 0.001
+		f.who.append(h)
+		held[e.get_instance_id()] = h
+
 # A boss never meets it, and there are some it leaves alone: in the ground still, on your face, over the edge, or in it already.
 func can(e: Variant) -> bool:
 	if not is_instance_valid(e) or e.boss or e.health <= 0 or e.is_queued_for_deletion() or held.has(e.get_instance_id()) and not held[e.get_instance_id()].over:
@@ -231,11 +252,14 @@ func _physics_process(delta: float) -> void:
 			spreads(f)
 		elif f.t < f.lasts - 0.6 and f.who.size() < MOST: # whoever comes near it, or is thrown there
 			var all := get_tree().get_nodes_in_group("enemies")
-			for k in 2:
+			for k in 2 if all else 0:
 				f.next += 1
-				if all and can(all[f.next % all.size()]) and all[f.next % all.size()].position.distance_to(f.at) < FURTHEST:
-					gets_at(f, all[f.next % all.size()])
+				var e: Node3D = all[f.next % all.size()]
+				if arena.is_ours(e) and can(e) and e.position.distance_to(f.at) < FURTHEST:
+					gets_at(f, e)
 		source(f, delta)
+	if fields and arena.coop:
+		friends()
 	for id: int in held.keys():
 		var h: Held = held[id]
 		if not is_instance_valid(h.who) or h.who.is_queued_for_deletion() or h.done():
@@ -254,6 +278,9 @@ func _physics_process(delta: float) -> void:
 		var me: CharacterBody3D = arena.player
 		me.neck.speed += Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1.3)) * 0.85 * minf(tingles, 0.7) * arena.hud.movement.value
 		me.arms.speed += Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)) * 0.3 * minf(tingles, 0.7)
+		if randf() < tingles * 0.35 and not me.grabbing: # some of it is still in what you hold
+			var gun: Transform3D = me.gun.global_transform
+			strand(gun * Vector3(randfn(0, 0.03), randf_range(-0.06, 0.05), randf_range(-0.3, 0.05)), gun * Vector3(randfn(0, 0.03), randf_range(-0.06, 0.05), randf_range(-0.35, 0.1)), 4, 0.005, 0.018, 0.8, 0.07, 0.04)
 	if fields.is_empty() and held.is_empty():
 		glare.hide()
 		roams.hide()
@@ -499,7 +526,7 @@ class Held:
 	var turns_at := 0.0 # when it jerks him into the next one
 	var spasm := 0.0 # 0-1, how hard
 	var ends := "" # what becomes of him: kneels, board, reels or flat
-	var falls := 1.0 # a board: backwards, or -1 on its face
+	var falls := Vector3.ZERO # a board: which way. Set while he's still in it, somebody has pushed him
 	var pitch := 0.0
 	var speed := 0.0
 	var beat := 1.0
@@ -555,8 +582,15 @@ class Held:
 		spasm = move_toward(spasm, 0, delta * 3.5)
 		if who.health <= 0 and not dead: # something else was faster
 			over = true
-		if outside() and arena.is_ours(who) and not over:
+		if not arena.is_ours(who) and not dead: # they say when it's over
+			long = t + 1.0 if who.flags & arena.Coop.SHOCKED else minf(long, t)
+		elif outside() and not over:
 			from_outside()
+		if mine and is_in() and t > hurts:
+			hurts = INF
+			burns()
+			if over or not is_instance_valid(who):
+				return
 		if is_in() or dead and t < 0.8:
 			crackles(delta)
 		elif not over and (not mine or who.parts):
@@ -750,9 +784,6 @@ class Held:
 				who.winding = 0
 		else:
 			shudders()
-		if t > hurts and not over:
-			hurts = INF
-			burns()
 
 	# Instead of his own step. Returns whether that was all he does.
 	func step(delta: float) -> bool:
@@ -770,10 +801,6 @@ class Held:
 		beat = -beat
 		who.attack = maxf(who.attack, 0.7)
 		who.pinned = 0
-		if t < long and t > hurts:
-			hurts = INF
-			if burns():
-				return true
 		if heavy:
 			shudders()
 			if t >= long:
@@ -807,7 +834,11 @@ class Held:
 			rattles(0.14, true)
 			return true
 		who.move_and_slide()
-		if t >= long:
+		if t < long and falls == Vector3.ZERO:
+			runs_into_you()
+		if falls != Vector3.ZERO:
+			topples(delta)
+		elif t >= long:
 			gives_out(delta)
 		elif who.crawling:
 			writhes()
@@ -838,17 +869,16 @@ class Held:
 			who.launch(who.random_direction(), 20)
 
 	# What it does to him, once. Whoever dies of that had it coming, but it's nobody's money.
-	func burns() -> bool:
+	func burns() -> void:
 		var much := maxi(int(who.max_health * HURTS), 1)
 		if who.health > much or who.giant:
 			if not who.giant:
 				who.health -= much
-			return false
+			return
 		who.points = 0
 		who.spared = 0
 		who.doomed = true
 		who.hurt(maxi(who.health, 1))
-		return true
 
 	func shudders() -> void:
 		who.slow = maxf(who.slow, 0.3)
@@ -946,9 +976,27 @@ class Held:
 		if t >= long:
 			lets_go()
 
+	# He's as stiff as a board, so whoever pushes him, or walks into him, knocks him over. Returns whether that was so.
+	func pushed(way: Vector3) -> bool:
+		if not mine or not is_in() or heavy or stone or who.crawling or who.parts or who.rising > 0 or who.frozen > 0 or who.stake or who.clutch or who.upset or who.toppling > 0 or who.getting_up > 0 or outside() \
+				or who.has_method("floats") and who.floats():
+			return false
+		if falls == Vector3.ZERO:
+			falls = (way * FLAT).normalized()
+			speed = 2.4
+			arena.play("shoulder", at, 1.2)
+		return true
+
+	func runs_into_you() -> void:
+		var me: CharacterBody3D = arena.player
+		var off: Vector3 = (who.position - me.position) * FLAT
+		if off.length() < 1.0 and absf(who.position.y - me.position.y) < 1.2 and me.velocity.length() > 2 and me.velocity.dot(off) > 0 and not me.down:
+			var side := me.velocity.normalized().cross(Vector3.UP)
+			pushed(off.normalized() + side * signf(side.dot(off)) * 1.2) # out of your way
+
 	# --- It lets go of him ---
 
-	func gives_out(delta: float) -> void:
+	func gives_out(_delta: float) -> void:
 		if ends == "":
 			choose()
 		var u := t - long
@@ -960,25 +1008,26 @@ class Held:
 				who.slow = REELS
 			"kneels": kneels(u / KNEELS)
 			"flat": lies(u / 0.9)
-			"board": topples(delta)
 
 	func choose() -> void:
 		who.usual_eyes()
 		quiets()
 		chars(randf_range(0.2, 0.55))
 		arena.play("groan", at, who.throat * 0.85)
+		arena.by_itself(arena.splat.bind(who.position + Vector3.UP * 0.02, Vector3.UP, randf_range(0.35, 0.7), Arena.SOOT, 1)) # where it went into the floor
 		if who.crawling:
 			ends = "flat"
 			return
 		ends = ["kneels", "board", "reels"][hash(who.tag) % 3]
 		if ends == "board":
-			falls = [-1.0, 1.0].pick_random()
+			var to: float = [-1.0, 1.0].pick_random()
 			speed = 0.7
 			for tries in 2:
 				var chest := who.position + Vector3.UP * 0.9
-				if arena.ray(chest, chest + who.basis.z * falls * 1.9 * who.size, Arena.WORLD).is_empty() and arena.is_roof(who.position + who.basis.z * falls * 1.2):
+				if arena.ray(chest, chest + who.basis.z * to * 1.9 * who.size, Arena.WORLD).is_empty() and arena.is_roof(who.position + who.basis.z * to * 1.2):
+					falls = who.basis.z * to
 					return
-				falls = -falls
+				to = -to
 			ends = "kneels"
 
 	func kneels(u: float) -> void:
@@ -1021,13 +1070,14 @@ class Held:
 	func topples(delta: float) -> void:
 		speed += TOPPLES * maxf(sin(pitch), 0.12) * delta
 		pitch += speed * delta
-		who.body.rotation = Vector3(pitch * falls, 0, 0)
+		var way := who.basis.inverse() * falls
+		who.body.basis = Basis(Vector3.UP.cross(way).normalized(), pitch) * Basis.from_scale(Vector3.ONE * who.size)
 		var q: Array = CRAMPS[style]
 		var pelvis: Node3D = who.pieces[who.HIPS].node
 		pelvis.position = pelvis.position.lerp(Vector3(0, 0.05 + who.THIGH + who.SHIN, 0), 0.4)
 		who.turn(who.HIPS, 0, 0, 0, 0.4)
 		who.turn(0, 0.08, 0, 0, 0.3)
-		who.turn(1, 0.3 * falls, 0, who.tilt * 0.5, 0.3)
+		who.turn(1, 0.3 * way.z, 0, who.tilt * 0.5, 0.3)
 		for k in 2:
 			who.turn(2 + k * 2, 0, 0, (k * 2 - 1) * 0.05, 0.4)
 			who.turn(7 + k * 2, 0, 0, 0, 0.4)
@@ -1035,13 +1085,13 @@ class Held:
 			who.turn(8 + k * 2, q[2 + k][2], 0, 0, 0.3)
 		if pitch < 1.35 or not Brink.turn_of_mine():
 			return
-		var way: Vector3 = who.basis.z * falls
-		who.velocity = way * 0.6
+		var to := falls
+		who.velocity = to * 0.6
 		who.limp()
 		who.thrown = who.health > 0
 		who.resting = 0
 		for b: RigidBody3D in who.parts:
-			b.linear_velocity = Vector3.DOWN * speed * (b.position.y - who.position.y + 0.4) * 0.6 + way * 0.4
+			b.linear_velocity = Vector3.DOWN * speed * (b.position.y - who.position.y + 0.4) * 0.6 + to * 0.4
 		if who.parts:
 			who.speed_before = who.parts[0].linear_velocity
 		arena.play("backfall", who.position, 0.9, 2)
@@ -1058,6 +1108,7 @@ class Held:
 
 	# He's a body in the air now, or on the floor (limp in enemy.gd).
 	func went_limp() -> void:
+		falls = Vector3.ZERO
 		who.body.transform = Transform3D(Basis.from_scale(Vector3.ONE * who.size), Vector3.ZERO)
 		if t >= long and not dead:
 			lets_go()

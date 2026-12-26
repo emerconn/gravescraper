@@ -246,7 +246,7 @@ func shoulder() -> void:
 		return
 	var way := going.normalized()
 	for e in arena.near(position + way * 0.7 * size, 1.25 * size):
-		if e == self or e.slams or e.boss or e.rising > 0 or e.parts or e.upset or e.reeling > 0 or e.getting_up > 0 or e.frozen > 0:
+		if e == self or e.slams or e.boss or e.rising > 0 or e.parts or e.upset or e.volts or e.reeling > 0 or e.getting_up > 0 or e.frozen > 0:
 			continue
 		var side := 1.0 if (e.position - position).dot(basis.x) > 0 else -1.0
 		var wilds: bool = rage > 0 or charging # then it doesn't care where they go

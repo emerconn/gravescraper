@@ -287,16 +287,35 @@ func walls() -> void:
 	await wait(1)
 	check(a.shell.lamps.all(func(l) -> bool: return l.light.light_energy == 0), "in the dark, both of them")
 	await all_at("in the dark, both") # or one of them has a light on before the other has looked
+	# Two for each of them, at the engine that they start, and what comes out of it holds them up for both.
+	var engine: Vector3 = a.goal.to_global(a.goal.spots[who])
+	var beside: Array = a.Floors.WAYS.map(func(w) -> Vector3: return Vector3(w.x, 0, w.y) * 1.9).filter(func(w: Vector3) -> bool: return a.map.get(a.cell_of(engine + w), " ") == ".")
+	var stood := {}
+	for k in 2:
+		var e := put("walker", engine + beside[k % beside.size()] + Vector3(k * 0.4, 0.02, 0), k)
+		e.speed = 0.3 # or he's behind a wall by then
+		stood[e.tag] = [e, e.position]
+	await all_at("some at each engine")
 	for i in a.goal.PULLS: # one of them each, and the third together
 		a.goal.pull(who)
 		await wait(0.1)
 	check(await until(func() -> bool: return a.goal.shares[0] >= 1 and a.goal.shares[1] >= 1, 4), "each starts one, and both see it")
+	check(await until(func() -> bool: return stood.values().all(func(s: Array) -> bool: return is_instance_valid(s[0]) and s[0].volts != null and not s[0].volts.over), 3), "whoever stands near is in the current, whoever he belongs to")
+	for one: Array in stood.values():
+		one[1] = one[0].position
+	await wait(1.2)
+	check(stood.values().all(func(s: Array) -> bool: return is_instance_valid(s[0]) and s[0].position.distance_to(s[1]) < 0.5), "and can't move for both %s" % [stood.values().map(func(s: Array) -> float: return snappedf(s[0].position.distance_to(s[1]), 0.01) if is_instance_valid(s[0]) else -1.0)])
+	check(stood.values().all(func(s: Array) -> bool: return s[0].volts == null or s[0].volts.mine == a.coop.mine(s[0])), "each only holds up his own")
+	for one: Array in stood.values(): # a friend's as well
+		one[0].hurt(9999)
+	check(await until(func() -> bool: return stood.values().all(func(s: Array) -> bool: return not is_instance_valid(s[0]) or s[0].health <= 0), 3), "and whoever you kill in it is dead for both")
 	for i in a.goal.PULLS / 2:
 		a.goal.pull(2)
 		await wait(0.1)
 	check(await until(func() -> bool: return a.goal == null or a.goal.done, 8), "and when it's done, it's done for both")
 	await wait(2)
 	check(a.shell.lamps.filter(func(l) -> bool: return l.light.light_energy > 0).size() > a.shell.lamps.size() / 2, "and there's light")
+	check(await until(func() -> bool: return a.coop.roll.values().all(func(e) -> bool: return e.volts == null) and a.shock.held.is_empty() and not a.shock.visible, 12), "and it lets go of them")
 	await wait(2)
 
 # Somebody with a phone is the tower, in ONE's game: what it does happens to both.

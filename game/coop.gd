@@ -52,6 +52,7 @@ const RAGE := 32
 const RISING := 64
 const STAKED := 128
 const TEETERS := 256 # on an edge
+const SHOCKED := 512 # in the current of a generator (shock.gd)
 const KABOOM := 64 # and how it died: in the wave
 const TORCH := 128 # or in flames, running about
 const FELL := 256 # or past the edge, which on the floor that hangs from a crane is everybody's doing
@@ -590,7 +591,7 @@ func looks() -> PackedByteArray:
 func pack(out: PackedByteArray, at: int, e: Enemy) -> void:
 	out.encode_u32(at, e.tag)
 	out.encode_u16(at + 4, e.turns)
-	out.encode_u16(at + 6, LIMP * int(not e.parts.is_empty()) | FROZEN * int(e.frozen > 0) | CRAWLS * int(e.crawling) | FRENZY * int(e.frenzy > 0) | RAGE * int(e.rage > 0) | RISING * int(e.rising > 0) | STAKED * int(e.stake != null) | TEETERS * int(e.upset is Enemy.Brink))
+	out.encode_u16(at + 6, LIMP * int(not e.parts.is_empty()) | FROZEN * int(e.frozen > 0) | CRAWLS * int(e.crawling) | FRENZY * int(e.frenzy > 0) | RAGE * int(e.rage > 0) | RISING * int(e.rising > 0) | STAKED * int(e.stake != null) | TEETERS * int(e.upset is Enemy.Brink) | SHOCKED * int(e.volts != null and e.volts.is_in()))
 	Mate.put_place(out, at + 8, e.position - Vector3.UP * Arena.floor_y(arena.wave))
 	out.encode_s16(at + 14, roundi(wrapf(e.rotation.y, -PI, PI) / PI * 32767))
 	var more := e.shows()
