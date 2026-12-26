@@ -96,7 +96,7 @@ func pour() -> void:
 		b.life = 0.62
 
 func land() -> void:
-	arena.play("acid", position, 0.6, 5)
+	arena.play("downpour", position)
 	for i in 16:
 		var off := Vector2.from_angle(randf() * TAU) * WIDE * sqrt(randf()) * 1.15
 		var hit: Dictionary = arena.ray(position + Vector3(off.x, 1.5, off.y), position + Vector3(off.x, -0.5, off.y), Arena.WORLD)

@@ -66,6 +66,8 @@ func _ready() -> void:
 	fly_to(perch)
 
 func be(now: String) -> void:
+	if now == "dive":
+		arena.passing("plummet", self, chest())
 	mood = now
 	since = 0
 	set_hull()
@@ -210,8 +212,7 @@ func sit(delta: float) -> void:
 	posture = (posture + 1 + randi() % 2) % 3
 	turn_to_you(1.0)
 	crouch(1.0)
-	arena.play("strain", position, randf_range(1.3, 1.6), -2)
-	arena.play("clack", position, 0.5, -3)
+	arena.play("scrape", chest(), randf_range(0.86, 1.11))
 	grit(6)
 
 func turn_to_you(much: float) -> void:
@@ -275,8 +276,6 @@ func stir() -> void:
 	way = (to_at + Vector3.UP * 0.1 - position).normalized()
 	from_at = position
 	be("dive")
-	arena.play("hurl", position, 1.15, 4)
-	arena.play("swing", position, 0.45, 5)
 
 # --- In the air ---
 
@@ -304,7 +303,7 @@ func stoop(delta: float) -> void:
 		me.hurt(int(damage * 1.8 * strength()), position)
 		me.velocity += Vector3(way.x, 0, way.z).normalized() * 7
 		me.neck.speed += Vector3(randf_range(1.5, 3), randf_range(-2, 2), randf_range(-3, 3))
-		arena.play("collision", position, 0.9, 5)
+		arena.play("stone_hit", position)
 		land(false)
 	elif arena.is_roof(position) and position.y <= ground + 0.05 or arena.ray(chest(), chest() + way * 0.9, Arena.WORLD):
 		land(true)
@@ -329,7 +328,7 @@ func land(missed: bool) -> void:
 		chip(crust_full * 2 / 5)
 
 func thud() -> void:
-	arena.play("slam", position, 1.1, 4)
+	arena.play("stonefall", position)
 	arena.player.shake = maxf(arena.player.shake, clampf(1.5 - position.distance_to(arena.player.position) / 12, 0, 1.2))
 	for i in 9: # a ring of dust
 		var dust = arena.burst(position + Vector3.UP * 0.15, Color("5a5249").darkened(randf() * 0.4), 12, 0.22)
@@ -375,7 +374,7 @@ func fly_to(at: Vector3) -> void:
 	takes = clampf(position.distance_to(at) / 11, 0.5, 2.8)
 	strike = 9.0
 	be("fly")
-	arena.play("swing", position, 0.5, 3)
+	arena.play("stone_wing", chest())
 
 func glide(delta: float) -> void:
 	var u := smoothstep(0, 1, minf(since / takes, 1))
@@ -403,7 +402,7 @@ func glide(delta: float) -> void:
 		return
 	body.rotation.x = 0
 	velocity = Vector3.ZERO
-	arena.play("clack", position, 0.45, 4)
+	arena.play("perch", position)
 	grit(14)
 	patience = 0
 	moves_in = 0.8
@@ -489,13 +488,13 @@ func chip(amount: int) -> void:
 	crust -= amount
 	flinch = 0.5
 	jolt = (jolt + Vector3(0.08, randf_range(-0.12, 0.12), 0)).limit_length(0.4)
-	arena.play("clack", position, randf_range(0.55, 0.7), 1)
+	arena.play("chip", position, randf_range(0.87, 1.11))
 	arena.by_itself(grit.bind(10))
 	var show := ceili((1 - float(maxi(crust, 0)) / crust_full) * seams.size())
 	for i in seams.size():
 		if i < show and not seams[i].visible:
 			seams[i].show()
-			arena.play("crack", position, 0.6, 3)
+			arena.play("fissure", position)
 	if crust <= 0:
 		arena.by_itself(shed)
 
@@ -532,8 +531,8 @@ func shed() -> void:
 	for prop: Array in [["horns", 1], ["tail", HIPS]]:
 		if not pieces[prop[1]].has("gone") and pieces[prop[1]].mesh.has_node(prop[0]):
 			pieces[prop[1]].mesh.get_node(prop[0]).mesh = shape_of(trim(prop[0], true))
-	arena.play("shatter", position, 0.55, 6)
-	arena.play("scream", position, 0.6, 4)
+	arena.play("shed", position)
+	arena.play("raw", chest())
 	arena.spray(chest(), Vector3.UP, 1.5)
 	usual_eyes()
 	if mood == "perch": # it doesn't stay up there now

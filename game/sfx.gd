@@ -20,6 +20,8 @@ const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	caw = 7.5, dive = 7.0, scrape = 9.0, plummet = 9.0, stonefall = 8.0, raw = 6.0, stone_wing = 6.0,
+	inflate = 6.0, bladder = 8.0, downpour = 6.0, bubble = 6.0,
 	pin = 7.0, kicking = 6.0, snag = 5.0,
 	plough = 5.0, crater = 8.0, down = 10.0, help_up = 6.0,
 	tread = 7.0, fists = 8.0,
@@ -31,6 +33,9 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	feathers = -7.0, caw = -1.0, peck = 3.0, dive = 1.0, flutter = -3.0, crop = 0.0, squawk = 1.5, pluck = 1.5,
+	scrape = 2.0, plummet = 3.5, stonefall = 7.0, stone_hit = 4.5, chip = 3.0, fissure = 4.0, shed = 5.5, raw = 4.0,
+	stone_wing = 0.5, perch = 1.5, inflate = -1.0, bubble = -2.0, leak = 1.0, deflate = 2.5, bladder = 7.5, downpour = 3.0,
 	pin = 6.5, pierce = 2.0, nock = -2.0, draw = 1.5, snag = -2.0, wire_cut = 3.0,
 	mag_drop = -5.0, mag_strike = -4.5, mag_slap = -1.5, fling_mag = -3.0, seat_pair = -1.5,
 	shell = -2.5, brass = -6.0, whip = -2.0, butt = -1.5, pistol_whip = 4.5, buttstroke = 5.0, punt = 4.0,
@@ -67,9 +72,10 @@ const LEVELS := {
 	gun_scythe = 5.0, gun_gravity = 5.5, gun_tesla = 6.5, shatter = 3.5, freeze = 2.5, wave = -4.0, rumble = 3.0} # dB
 const EASE := 0.25 # the last share of every layer slides to silence; stopping short clicks
 const VOICES := 18 # sounds at once; beyond that the small ones make way
-const SMALL := ["shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
-const APPROACH := ["drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
+const SMALL := ["feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
+const APPROACH := ["scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	chip = 2, feathers = 2, flutter = 2, leak = 2, caw = 2, squawk = 2, downpour = 2, bladder = 2,
 	wire_cut = 3, ricochet = 2, snag = 2, chain_snap = 2,
 	dead_hit = 2, plough = 2, crater = 3, shell = 2, brass = 4,
 	scramble = 3, drag = 2, crawl = 2, jostle = 2, stumble = 2, tread = 2, ally_step = 3,
@@ -369,6 +375,7 @@ static func recipes() -> Dictionary:
 						t = [[0, 0.19 if heavy else 0.065, 0.94, vary(217), 54, 0.001, 21 if heavy else 59]]}
 	Foley.voices(r)
 	Foley.guns(r)
+	Foley.wings(r)
 	Foley.strings(r)
 	Foley.handling(r)
 	Foley.movement(r)

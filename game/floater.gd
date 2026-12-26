@@ -81,6 +81,8 @@ func _physics_process(delta: float) -> void:
 	stride += delta * (1.5 + fuse * 5)
 	flinch = move_toward(flinch, 0, 0.07)
 	jolt = jolt.lerp(Vector3.ZERO, 0.06)
+	if air == 0:
+		arena.play("inflate", belly())
 	air = move_toward(air, 1, delta / FILL)
 	vent(delta)
 	var to: Vector3 = (arena.player.position - position) * Vector3(1, 0, 1)
@@ -167,7 +169,7 @@ func wound(i: int, at: Vector3, power: int) -> void:
 		holes.pop_front()
 	drift -= out * clampf(power * 0.03, 0.5, 3.5)
 	rolling += clampf(at.x * power * 0.04, -4, 4)
-	arena.play("steam", belly(), 1.5, -2)
+	arena.play("leak", belly(), randf_range(0.92, 1.14))
 
 func vent(delta: float) -> void:
 	for h in holes.duplicate():
@@ -211,7 +213,7 @@ func die() -> void:
 		if dying > 0 and leaking:
 			dying = LEAK
 			drift = (away() + Vector3.UP * 0.6).normalized()
-			arena.play("steam", position, 1.25, 5)
+			arena.play("deflate", belly())
 		else:
 			leaking = false
 		return
@@ -238,7 +240,7 @@ func last_moments(delta: float) -> void:
 	if get_slide_collision_count():
 		drift = drift.bounce(get_slide_collision(0).get_normal())
 		velocity = velocity.bounce(get_slide_collision(0).get_normal())
-		arena.play("thud", position, 1.3)
+		arena.play("crop", position, 0.65, 2)
 	rotation.y += spun * 11 * delta
 	lean = lean.lerp(Vector3(sin(dying * 9), 0, cos(dying * 7)) * 0.9, 0.2)
 	swell()
@@ -301,9 +303,7 @@ func go_off(burnt := false) -> void:
 	acid.slowest = 2
 	acid.fastest = 9
 	acid.life = 1.0
-	arena.play("blast", at, 0.7, 2)
-	arena.play("chest", at, 0.75, 4)
-	arena.play("hatch", at, 0.7, 3)
+	arena.play("bladder", at)
 	arena.player.shake = maxf(arena.player.shake, 1.3 * clampf(1.3 - at.distance_to(arena.player.position) / 12, 0, 1))
 	var rain := Downpour.new()
 	rain.arena = arena
@@ -400,7 +400,7 @@ func drip(delta: float) -> void:
 	gurgle -= delta
 	if gurgle <= 0:
 		gurgle = randf_range(3, 6)
-		arena.play("gurgle", position, 0.62, 2)
+		arena.play("bubble", belly(), 0.85)
 	wait_drip -= delta * (1 + fuse * 3)
 	if wait_drip > 0 or air < 0.7:
 		return

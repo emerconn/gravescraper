@@ -2025,6 +2025,12 @@ func play(sound: String, at = null, pitch := 1.0, louder := 0.0) -> Node:
 		out.set_meta("ends", ends)
 	return out
 
+# Move a short passing sound with its source, including on a friend's machine.
+func passing(sound: String, source: Node3D, at: Vector3, pitch := 1.0) -> void:
+	var it = play(sound, at, pitch)
+	if it:
+		it.reparent(source)
+
 # One that goes on for as long as you want: keep it, and `hush` it. The loops among the sounds end by themselves otherwise.
 func play_on(sound: String, at = null, pitch := 1.0, louder := 0.0) -> Node:
 	var it := play(sound, at, pitch, louder)

@@ -83,6 +83,8 @@ func arrive() -> void:
 	unseen = 0
 
 func turn_to(what: String) -> void:
+	if what == "dive":
+		arena.passing("dive", self, position + Vector3.UP * MID)
 	mood = what
 	since = 0
 	hang = 0
@@ -161,7 +163,7 @@ func circle(delta: float) -> void:
 	screech -= delta
 	if screech <= 0:
 		screech = randf_range(4, 11)
-		arena.play("shriek", position, randf_range(1.75, 2.0), -7)
+		arena.play("caw", position + Vector3.UP * MID, randf_range(0.92, 1.08))
 
 # Only from in front of you, where you can see it coming.
 func may_dive() -> bool:
@@ -193,7 +195,6 @@ func hover(delta: float) -> void:
 			return
 		way = (arena.player.camera.global_position - position - Vector3.UP * MID).normalized()
 		turn_to("dive")
-		arena.play("swing", position, 0.7, 8)
 
 func dive(delta: float) -> void:
 	var to: Vector3 = arena.player.camera.global_position + Vector3.DOWN * 0.12 - position - Vector3.UP * MID
@@ -204,7 +205,7 @@ func dive(delta: float) -> void:
 		var me = arena.player
 		me.hurt(int(DAMAGE * (1 + frenzy * 0.5)), position)
 		me.neck.speed += Vector3(randf_range(1.5, 3), randf_range(-2, 2), randf_range(-3, 3))
-		arena.play("snap", position, 1.3, 2)
+		arena.play("peck", position + Vector3.UP * MID)
 		feathers(8, 0.5)
 		turn_to("claw")
 	elif way.dot(to) < 0 or since > 1.5: # past you
@@ -250,7 +251,7 @@ func down(delta: float) -> void:
 	if is_on_floor() and randf() < 0.09: # flops about
 		velocity += Vector3(randfn(0, 1.2), 1.8, randfn(0, 1.2))
 		spin.y = randf_range(-6, 6)
-		arena.play("scuttle", position, 1.2)
+		arena.play("flutter", position)
 	if since > DAZED:
 		velocity.y = 3.5
 		leave()
@@ -263,7 +264,7 @@ func bump(before: Vector3) -> void:
 			return
 		if held > 0:
 			return
-		arena.play("thud", position, 1.4, 2)
+		arena.play("crop", position)
 		if hard > 5:
 			feathers(12, 0.6)
 			arena.spray(middle(), -before.normalized(), 0.4)
@@ -316,6 +317,8 @@ func pose(delta: float) -> void:
 			legs = 0.4 + sin(stride * 1.3) * 0.6
 	if mood != "tumble":
 		body.quaternion = body.quaternion.slerp(to, 0.32 if mood != "circle" else 0.2)
+	if work > 0.46 and mood not in ["down", "tumble"] and facing_you.length_squared() < 49 and fmod(stride, TAU) < delta * BEATS[mood] * (0.6 if slow > 0 else 1.0):
+		arena.play("feathers", body.global_position, 1.23 if mood == "claw" else 0.93)
 	var t := stride + 0.45 * sin(stride) # down faster than up
 	var lift := sin(t)
 	var rises := cos(t)
@@ -369,8 +372,7 @@ func die() -> void:
 		pose(0.016)
 	var off := kick * 0.8 if kick else away() * clampf(recent * 0.03, 1.5, 6)
 	arena.spray(middle(), away(), 1.3)
-	arena.play("shriek", position, 2.1, 1)
-	arena.play("plop", position, 1.5, 4)
+	arena.play("squawk", position + Vector3.UP * MID)
 	if cold > 0.5: # brittle
 		arena.play("shatter", position, 1.5)
 		arena.burst(middle(), Color("a8f0ff"), 24)
@@ -384,7 +386,7 @@ func die() -> void:
 	elif not ablaze and (kick or recent >= 60 or randf() < 0.2): # nothing left of it but bits
 		feathers(24, 1.4)
 		arena.spray(middle(), (away() + Vector3.UP).normalized(), 1.8)
-		arena.play("head", position, 1.45)
+		arena.play("pluck", position)
 		shatter_piece(pieces[0], 3)
 		for n in 2:
 			drop(["arm%d" % n, "tip%d" % n], off + random_direction() * 4 + Vector3.UP * 3)
