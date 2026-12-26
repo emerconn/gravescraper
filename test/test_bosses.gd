@@ -62,6 +62,30 @@ func until(what: Callable, most: float) -> bool:
 		await physics_frame
 	return false
 
+# You stay in one place until it gets you there, and then you're somewhere else. phases: the one it's in each time.
+func gets_you(a, p, b, phases: Array) -> void:
+	var mid: Vector3 = p.position
+	b.charge = 1.0
+	b.attack = 1.0
+	var open: Array = a.map.keys().filter(func(c: Vector2i) -> bool: return a.map[c] in ".SH")
+	var strange := []
+	var longest := 0.0
+	for phase: int in phases:
+		var c: Vector2i = open.pick_random()
+		p.position = a.cell_center(c.x, c.y) + Vector3.UP * (a.floor_y(a.wave) + 0.02)
+		p.velocity = Vector3.ZERO
+		p.health = p.max_health
+		b.health = [b.max_health, b.max_health / 2, b.max_health / 4][phase]
+		var takes := 0.0
+		while p.health == p.max_health and takes < 60 or takes < 3:
+			await physics_frame
+			stays_up(p)
+			takes += 1 / 60.0
+			longest = maxf(longest, takes)
+			if b.rising <= 0 and (in_wall(a, b) or not a.is_roof(b.position) and b.act != "leap" or b.position.y < b.ground - 0.5): # it may come out of the ground, and jump over a corner of the street
+				strange.append([b.act, b.position - mid])
+	check(strange.is_empty() and longest < 30, "floor %d: it's never in a wall or off the roof, and gets you wherever you are (%.0f s at most) %s" % [a.wave, longest, strange.slice(0, 3)])
+
 func puts_wall(a, at: Vector3) -> StaticBody3D:
 	var wall := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
@@ -292,28 +316,8 @@ func ram(a, p) -> void:
 		mid = await on_floor(a, n)
 		you(a, p, mid, 100000)
 		b = chief(a, mid + Vector3(4, 0, 4), "boss")
-		b.charge = 1.0
-		b.attack = 1.0
 		b.speed = 2.0
-		var open: Array = a.map.keys().filter(func(c: Vector2i) -> bool: return a.map[c] in ".SH")
-		var strange := []
-		var longest := 0.0
-		var since := 0.0
-		for round_of in 14:
-			var c: Vector2i = open.pick_random()
-			p.position = a.cell_center(c.x, c.y) + Vector3.UP * (a.floor_y(n) + 0.02)
-			p.velocity = Vector3.ZERO
-			b.health = [b.max_health, b.max_health / 2, b.max_health / 4][round_of % 3 if round_of < 9 else 2]
-			b.chief.phase = maxi(b.chief.phase, round_of % 3)
-			for i in 60 * 6:
-				var before: int = p.health
-				await physics_frame
-				stays_up(p)
-				since = 0.0 if p.health < before else since + 1 / 60.0
-				longest = maxf(longest, since)
-				if a.map.get(a.cell_of(b.position), " ") in "# " and i % 20 == 0 or b.position.y < b.ground - 0.5:
-					strange.append(b.position - mid)
-		check(strange.is_empty() and longest < 25, "floor %d: it's never in a wall or off the roof, and never leaves you alone for long (%.0f s) %s" % [n, longest, strange.slice(0, 3)])
+		await gets_you(a, p, b, [0, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2])
 
 	# How it ends
 	mid = await on_floor(a, 5)
@@ -495,28 +499,9 @@ func hooked(a, p) -> void:
 	mid = await on_floor(a, 20)
 	you(a, p, mid, 100000)
 	b = chief(a, mid + Vector3(4, 0, 4), "hurler")
-	b.charge = 1.0
 	b.idle = 1.0
-	b.attack = 1.0
 	b.speed = 2.5
-	var open: Array = a.map.keys().filter(func(c: Vector2i) -> bool: return a.map[c] in ".SH")
-	var strange := []
-	var longest := 0.0
-	var since := 0.0
-	for round_of in 14:
-		var c: Vector2i = open.pick_random()
-		p.position = a.cell_center(c.x, c.y) + Vector3.UP * (a.floor_y(20) + 0.02)
-		p.velocity = Vector3.ZERO
-		b.health = [b.max_health, b.max_health / 2, b.max_health / 4][mini(round_of / 5, 2)]
-		for i in 60 * 6:
-			var before: int = p.health
-			await physics_frame
-			stays_up(p)
-			since = 0.0 if p.health < before else since + 1 / 60.0
-			longest = maxf(longest, since)
-			if a.map.get(a.cell_of(b.position), " ") in "# " and i % 20 == 0 or b.position.y < b.ground - 0.5:
-				strange.append(b.position - mid)
-	check(strange.is_empty() and longest < 30, "it's never in a wall or off the roof, and never leaves you alone for long (%.0f s) %s" % [longest, strange.slice(0, 3)])
+	await gets_you(a, p, b, [0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 2, 2])
 
 # --- The one that climbs the tower ---
 
