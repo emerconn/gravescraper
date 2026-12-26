@@ -31,7 +31,7 @@ const BOARD := {turned = 0.62, shuts = 0.98, bolts = [1.06, 1.2, 1.34, 1.48], st
 const LEAVE := {opens = 0.14, steps = 0.62}
 const GIRTH := 0.68 # they stop in front of it, where you see them
 const SPEED := 3.7
-const RAM := {speed = 13.5, time = 0.4, again = 1.3, cost = 0.8, hurts = 90}
+const RAM := {speed = 13.5, time = 0.4, again = 1.3, cost = 0.8, hurts = 90, back = 6.0, costs = 15} # back: how fast a boss throws it back, and costs what that does to its hull
 const JETS := {up = 6.4, holds = 0.36, cost = 1.0, ahead = 7.5}
 const STEP := 0.37 # seconds a foot is in the air
 const PLANTED := 0.06 # and both of them are down
@@ -116,6 +116,7 @@ var ramming := 0.0
 var ram_way := Vector3.ZERO
 var rammed := 9.0
 var ran_over := []
+var swayed := -9.0 # when a brute last had to step back from it
 var burning := 0.0 # seconds left of its jets
 var in_air := 0.0
 var fell := 0.0
@@ -781,6 +782,8 @@ func pilot(delta: float) -> void:
 	me.sprinting = ramming > 0 # so friends had better step aside
 	if arena.coop:
 		me.velocity = arena.coop.elbow(me.velocity)
+	me.velocity = me.bulk.in_coffin(self, me.velocity, delta)
+	shoves(flat)
 	break_through(flat)
 	me.move_and_slide()
 	if me.is_on_floor():
@@ -840,7 +843,7 @@ func land() -> void:
 	if arena.coop:
 		arena.coop.net.tell("heard", ["iron_land", me.position, 0.93, 1.0])
 
-# C: jets at its back, and it goes straight through whoever is there.
+# C: jets at its back. Enemies of the player's size fly, a brute is bowled off its feet, and a boss throws the coffin back.
 func ram(move: Vector2) -> void:
 	if rammed < RAM.again or not me.is_on_floor():
 		return
@@ -863,21 +866,30 @@ func run_down(delta: float) -> Vector3:
 	ramming -= delta
 	jet()
 	var tough := sqrt(arena.Enemy.toughness(arena.wave))
-	for e: Node3D in arena.near(me.position + ram_way * 1.1, 1.6):
-		if e in ran_over or e.rising > 0.8 or e == gripped:
+	for e: Node3D in arena.near(me.position + ram_way * 1.1, 2.6):
+		if e in ran_over or e.rising > 0.8 or e == gripped or not in_reach(e):
 			continue
 		ran_over.append(e)
-		arena.spray(e.position + Vector3.UP * 1.1, (ram_way + Vector3.UP * 0.3).normalized(), 1.6)
-		arena.play("bulldoze", e.position)
+		var middle: Vector3 = e.middle() if not e.giant else e.nearest_to(me.position) + Vector3.UP
+		if not e.slams:
+			arena.spray(middle, (ram_way + Vector3.UP * 0.3).normalized(), 1.6)
+		arena.play("bulldoze", middle)
 		me.shake = maxf(me.shake, 0.8)
 		cab.speed.z += 0.5
+		if e.giant:
+			e.bash(me.position)
 		e.hurt(int(RAM.hurts * tough) * (3 if e.boss else 1))
-		if e.boss or e.kind == "brute":
+		if e.boss or e.giant: # that's more than four tons
 			e.stagger(ram_way, 14)
-			if e.boss:
-				ramming = 0
-		else:
-			arena.later.push_front([e.get_instance_id(), "launch", [ram_way + (e.position - me.position).normalized() * 0.5, 21.0]])
+			clang(e, -ram_way, RAM.speed)
+			hull -= RAM.costs
+			ramming = 0
+			return ram_way * -RAM.back
+		if e.slams:
+			bowls_over(e)
+			ramming = 0
+			return ram_way * 1.6
+		arena.later.push_front([e.get_instance_id(), "launch", [ram_way + (e.position - me.position).normalized() * 0.5, 21.0]])
 	if me.is_on_wall() and me.get_wall_normal().dot(ram_way) < -0.6: # that was a wall
 		ramming = 0
 		me.shake = maxf(me.shake, 1.2)
@@ -887,6 +899,104 @@ func run_down(delta: float) -> Vector3:
 		arena.play("gravel", me.position + ram_way)
 		return Vector3.ZERO
 	return ram_way * lerpf(SPEED, RAM.speed, smoothstep(0, 0.3, ramming / RAM.time))
+
+# Whether the front of it is there.
+func in_reach(e: Node3D) -> bool:
+	if e.giant:
+		return true
+	var off: Vector3 = (e.position - me.position) * Vector3(1, 0, 1)
+	return off.dot(ram_way) > -0.2 and off.length() < WIDE + 0.35 + (me.bulk.HEAVY * e.size if me.bulk.is_heavy(e) else me.bulk.ENEMY)
+
+# Steel on something as heavy as itself: it stops dead, and everything in there goes on. out: away from the enemy.
+func clang(e: Node3D, out: Vector3, fast: float) -> void:
+	var hard := clampf(fast / 4.0, 0.6, 2.2)
+	var at: Vector3 = me.position - out * (WIDE + 0.1) + Vector3.UP * 1.45
+	arena.play_for_all("iron_wall", at, 1.12 - hard * 0.1)
+	arena.play("hull_hit", null, 0.85)
+	arena.play("shoulder", at, 0.72, 2)
+	jars(out, hard)
+	for k in 2:
+		var sparks = arena.burst(at + Vector3(randfn(0, 0.2), randfn(0, 0.3), randfn(0, 0.2)), Color("ffc060"), int(16 * hard), 0.03)
+		sparks.direction = out + Vector3.UP * 0.7
+		sparks.spread = 60
+		sparks.fastest = 5 + 3 * hard
+		sparks.shine = 3
+	var dust = arena.burst(me.position - out * 0.8 + Vector3.UP * 0.1, Color("5a5249"), int(14 * hard), 0.16)
+	dust.direction = Vector3.UP * 0.5
+	dust.spread = 80
+	dust.fastest = 4
+	dust.damping = 5
+	dust.shine = 0
+	if not e.boss and not e.giant and e.kind == "brute" and since - swayed > 2.4 and not e.parts: # or it would never get to hit back
+		swayed = since
+		e.stagger(-out, 12)
+	elif e.pieces and not e.giant:
+		e.trunk.speed += Vector3(4, randf_range(-3, 3), 0)
+
+# How that feels at the levers: the cabin, the arms and the player's head go on the way it was going.
+func jars(out: Vector3, hard: float) -> void:
+	var by: Vector3 = me.basis.inverse() * out
+	me.shake = maxf(me.shake, 0.55 * hard)
+	cab.speed -= by * 1.5 * hard
+	cab_turn.speed += Vector3(-by.z, 0, by.x) * 1.8 * hard
+	lag.speed += Vector3(-by.z * 2.4, by.x * 1.5, randf_range(-1, 1)) * hard
+	lean.speed += Vector3(-by.z, 0, by.x) * 1.4 * hard
+	me.body.speed -= by * 0.9 * hard
+	me.neck.speed += Vector3(-by.z * 0.9, 0, by.x * 0.7) * hard
+
+# It leans on a brute that stands its ground.
+func grinds(_e: Node3D, out: Vector3) -> void:
+	me.shake = maxf(me.shake, 0.22)
+	cab.speed += Vector3(randfn(0, 0.2), randfn(0, 0.2), 0)
+	if Engine.get_physics_frames() % 40 == 0:
+		arena.play("scrape", me.position - out + Vector3.UP, 0.7, -4)
+	if Engine.get_physics_frames() % 6 == 0:
+		var grit = arena.burst(me.position - out * 0.9 + Vector3.UP * randf_range(0.8, 1.9), Color("ffb050"), 4, 0.02)
+		grit.shine = 2.5
+		grit.direction = out + Vector3.UP
+		grit.fastest = 3
+
+# An enemy of the player's size, walked into. Right before it goes down, and its next step lands on it. Beside it is only shoved.
+func tramples(e: Node3D, way: Vector3, fast: float) -> void:
+	var side: Vector3 = me.bulk.side_of(e, way)
+	var off := absf((e.position - me.position).dot(way.cross(Vector3.UP)))
+	var under: bool = off < 0.5 or e.crawling or e.reeling > 0
+	jars(-way, 0.32 if under else 0.2)
+	arena.play("shoulder" if not under else "plough", e.position, 0.85, 1)
+	if under:
+		arena.spray(e.middle(), (way + Vector3.UP * 0.3).normalized(), 0.9)
+		e.hurt(int(12 * sqrt(arena.Enemy.toughness(arena.wave))))
+		if not e.parts:
+			arena.later.push_front([e.get_instance_id(), "launch", [way + side * 0.25, 2.2 + fast * 0.5]])
+	else:
+		e.stagger(side + way * 0.4, 9)
+
+# Three hundred kilos, off its feet. All of that hits the glass, and the coffin stands still.
+func bowls_over(e: Node3D) -> void:
+	clang(e, -ram_way, RAM.speed * 0.75)
+	arena.play("hammer_blow")
+	arena.play("gravel", e.position, 0.8)
+	splash(14, Color("7a0a0a"))
+	for side: float in [-1, 1]: # past the glass on both sides, so you see it fall
+		arena.spray(e.middle() + Vector3.UP * 0.3, (ram_way.cross(Vector3.UP) * side + Vector3.UP * 0.5 - ram_way * 0.4).normalized(), 1.6)
+	if e.pieces and e.rising <= 0:
+		e.wound(0, Vector3(randf_range(-0.1, 0.1), 0.05, -0.1), 90)
+	if not e.parts:
+		e.bowled(ram_way)
+
+# Bodies on the floor don't stop it, but they don't go through its legs either: it pushes them along until a foot comes down on them.
+func shoves(flat: Vector3) -> void:
+	if flat.length() < 0.8 or not me.is_on_floor():
+		return
+	var way := flat.normalized()
+	for group: String in ["enemies", "bodies"]:
+		for e: Node3D in arena.near(me.position + way * 0.6, 1.9, group):
+			if e == gripped or not e.parts or e.held > 0:
+				continue
+			for b: RigidBody3D in e.parts:
+				var off: Vector3 = (b.position - me.position) * Vector3(1, 0, 1)
+				if off.length() < 1.05 and off.dot(way) > 0.2 and b.position.y < me.position.y + 1.4 and b.linear_velocity.dot(way) < flat.length() * 1.15:
+					b.apply_central_impulse((way * 1.1 + off.normalized() * 0.5 + Vector3.UP * 0.12) * b.mass)
 
 # Crates don't stop it.
 func break_through(flat: Vector3) -> void:

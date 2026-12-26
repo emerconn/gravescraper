@@ -23,6 +23,7 @@ const Peer := preload("res://game/peer.gd")
 const Edge := preload("res://game/edge.gd")
 const Flight := preload("res://game/flight.gd")
 const Last := preload("res://game/last.gd")
+const Bulk := preload("res://game/bulk.gd")
 const MEETS := Arena.SOLID | Arena.FENCE | Arena.ROOF | Kit.Mech.SUIT # what stops you
 const Graft := preload("res://game/graft.gd")
 const SPEED := 5.0
@@ -192,6 +193,7 @@ var reach := Reach.new(self) # your arm, in the mystery box
 var edge := Edge.new(self) # going over the edge, and hanging there
 var flight := Flight.new(self) # thrown through the air, by a friend or by your own gun
 var last := Last.new(self) # how you die: dragged, over the edge, falling
+var bulk := Bulk.new(self) # nobody walks through anybody
 var down := false # with no health left, on your back
 var deaf := false # in the menu, while the game goes on for the others
 var stab := Stab.new(self) # what sat on your face, at the end of your arm
@@ -375,8 +377,11 @@ func _physics_process(delta: float) -> void:
 		velocity = dragged
 	if flight.how:
 		velocity = flight.moves(flies, basis * Vector3(move.x, 0, move.y), delta)
-	elif arena.coop:
-		velocity = arena.coop.elbow(velocity)
+	else:
+		if arena.coop:
+			velocity = arena.coop.elbow(velocity)
+		if not edge.how and not smith.haul and not dragged and not fall.helpless() and not down and not arena.over:
+			velocity = bulk.on_foot(velocity, move != Vector2.ZERO, delta)
 	var falling := velocity.y
 	if edge.how:
 		edge.step(delta)

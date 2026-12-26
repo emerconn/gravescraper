@@ -18,6 +18,7 @@ const KNEEL := 0.6 # losing its temper: down on one knee, up again, and beating 
 const RISEN := 0.85
 const TANTRUM := 1.9
 const LEAP := {crouch = 0.6, air = 0.85, over = 1.5, high = 4.2, reach = 12.0, hurts = 30} # a boss jumps on you
+const FLOORED := 1.2 # seconds it lies on its back before it even tries to get up
 const GUARD := {time = 1.6, rest = 2.2} # an arm in front of its head, and how long until the next time
 
 var going := Vector3.ZERO # how fast it means to go; every step adds and takes some
@@ -26,6 +27,7 @@ var charging := false
 var kneeling := 0.0
 var winded := 0.0 # seconds until it gets its breath back: somebody came at its chest, boots first
 var teeter := 0.0
+var floored := 0.0 # seconds left of lying there, with its legs in the air
 var over := Vector3.ZERO # which way the edge is
 var guard := -9.0 # seconds left of holding an arm up; below 0, since it did
 var guarding := 0 # with which
@@ -70,6 +72,8 @@ func _physics_process(delta: float) -> void:
 		else:
 			last_steps(before, delta)
 		return
+	if parts and floored > 0 and health > 0:
+		lies(delta)
 	if act != "walk": # it finishes that first, before it goes under to come up nearer to you
 		unseen = minf(unseen, LOST - 2 * delta)
 	super(delta)
@@ -225,14 +229,20 @@ func stumble(way: Vector3, secs: float) -> void:
 	going = Vector3.ZERO
 	turning = 0
 
-# It never walks through you. The blow is what hurts; this only carries you along.
+# It never walks through you. The blow is what hurts; this only carries you along. The iron coffin stands like a wall.
 func carry_off() -> void:
 	var me = arena.player
 	var to: Vector3 = (me.position - position) * Vector3(1, 0, 1)
 	var into := going.dot(to.normalized())
-	if to.length() > 0.95 * size or into <= 0 or absf(me.position.y - position.y) > 2:
+	if to.length() > 0.95 * size + (0.4 if me.suit else 0.0) or into <= 0 or absf(me.position.y - position.y) > 2:
 		return
 	going -= to.normalized() * into
+	if me.suit:
+		if into > CRASH and me.suit.worn():
+			me.suit.clang(self, to.normalized(), into * 1.6)
+			me.velocity += to.normalized() * into * 0.7
+			stumble(to.normalized() * -3.0, DAZED)
+		return
 	if into < CRASH or me.dodged < me.DODGE.safe:
 		return
 	me.velocity += to.normalized() * into * 1.6 + Vector3.UP * 2.2
@@ -278,6 +288,45 @@ func launch(dir: Vector3, power: float) -> void:
 	create_tween().tween_callback(func() -> void:
 		for b in parts:
 			b.collision_mask = Arena.WORLD).set_delay(0.35)
+
+# Four tons came at it, with jets behind them: its feet leave the floor and it comes down on its back (mech.gd). Those behind it fall too.
+func bowled(way: Vector3) -> void:
+	if teeter > 0 or boss:
+		launch(way, 20)
+		return
+	way = (way * Vector3(1, 0, 1)).normalized()
+	unearth()
+	limp()
+	end_flight()
+	held = 0
+	soft = false
+	toss_time = 0
+	resting = 0
+	thrown = health > 0
+	met = [self]
+	bowls = 0.8
+	floored = FLOORED
+	charging = false
+	kneeling = 0
+	going = Vector3.ZERO
+	shove(way * 4.2 + Vector3.UP * 2.8)
+	var over := Vector3.UP.cross(way) * 4.4 # its head goes first
+	for b in parts:
+		b.angular_velocity = over
+		b.linear_velocity += over.cross(b.position - parts[0].position)
+	arena.play("defiance", position, 1.25, -3)
+
+# On its back like a beetle: arms and legs beat the air, and the chest heaves.
+func lies(delta: float) -> void:
+	if resting <= 0:
+		return
+	floored -= delta
+	if Engine.get_physics_frames() % 11 == 0:
+		var b: RigidBody3D = parts[randi_range(1, parts.size() - 1)]
+		b.apply_central_impulse((Vector3.UP * randf_range(1.5, 3.2) + random_direction()) * b.mass)
+		if randf() < 0.25:
+			arena.play("heave_up", position + Vector3.UP * 0.4, throat)
+	resting = minf(resting, 0.3)
 
 func stagger(way: Vector3, power: float) -> void:
 	if teeter > 0:

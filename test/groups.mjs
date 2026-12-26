@@ -6,7 +6,7 @@ export const groups = {
 	'Basics and first floors': 'notes rules signs quality starts bot floors',
 	'Tides, the bell and jobs': 'rush bell turns goals fights',
 	'Crawlers, climbers and falls': 'rest heap debt edge high',
-	'Guns and attachments': 'guns fits bow kaboom mech',
+	'Guns and attachments': 'guns fits bow kaboom mech bulk',
 	'Your hands and the box': 'hand arm box carry',
 	'Crows and bosses': 'fliers ram hurler climber wheel',
 	'Kinds of floors': 'inside rig hoist pieces past dark',
