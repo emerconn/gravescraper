@@ -25,6 +25,7 @@ func _initialize() -> void:
 	await in_the_middle()
 	await power_cut()
 	await while_you_shop()
+	await back_in_the_dark()
 	Phone.us = null
 	a.free()
 	await finish()
@@ -690,6 +691,33 @@ func while_you_shop() -> void:
 	check(h.trap.is_empty() and h.touches.size() == 1 and h.touches[0].what == "roof", "go there, and it goes off, for nothing")
 	await secs(3)
 	check(free not in s.covered, "with all of its warning, and then it comes down")
+
+# A floor you've come back to: its lamps are out, only those who lay there get up, and that's all the tower has to play with.
+func back_in_the_dark() -> void:
+	clear(a)
+	fresh()
+	for k in 3:
+		var e = dummy(a, p.position + Vector3(2 + k, 0, -3))
+		e.health = 1
+		e.hurt(100)
+	await secs(4)
+	a.go_to_floor(3)
+	a.timer = INF
+	await secs(1)
+	clear(a)
+	a.go_back(2)
+	check(await until(func() -> bool: return a.wave == 2 and a.is_dark() and a.vigil != null, 8), "you're back on floor 2")
+	await secs(1)
+	p.god = true
+	fresh()
+	var there: int = a.still_to_come() + get_node_count_in_group("enemies")
+	check(h.lamps.filter(h.lit).is_empty() and not h.ask("dark", p.position), "there's nothing left to put out")
+	for deed: String in ["rise", "roof", "door", "knock"]:
+		fresh()
+		h.try_out(deed)
+		await secs(2.5)
+	check(a.still_to_come() + get_node_count_in_group("enemies") <= there, "and nobody climbs out who wasn't there (%d, %d)" % [a.still_to_come() + get_node_count_in_group("enemies"), there])
+	p.god = false
 
 # --- One of them ---
 

@@ -285,12 +285,12 @@ func write_walls() -> void:
 	slider(0.34, 0.52, hud.volume, "VOLUME", func(v: float) -> String: return "%d%%" % roundi(v * 100), "skull")
 	# On your right, what you can press.
 	button(-0.36, 1.32, func() -> String: return hud.friends(), func() -> void: hud.invite.pressed.emit(), 0.07)
-	button(-0.36, 1.03, tower_says, press_tower, 0.064)
-	button(-0.36, 0.27, new_code_says, new_code, 0.05)
-	button(-0.36, 0.76, func() -> String: return "SOUND: HEADPHONES" if hud.output.button_pressed else "SOUND: SPEAKERS",
+	button(-0.36, 1.05, tower_says, press_tower, 0.064)
+	button(-0.36, 0.38, new_code_says, new_code, 0.05) # nothing lower than this is ever in view
+	button(-0.36, 0.8, func() -> String: return "SOUND: HEADPHONES" if hud.output.button_pressed else "SOUND: SPEAKERS",
 		func() -> void: hud.output.button_pressed = not hud.output.button_pressed, 0.058)
-	put(2, Vector2(-0.36, 0.695), written("BEST WITH HEADPHONES", 0.036, DIM))
-	button(-0.36, 0.5, func() -> String: return "FPS COUNTER: " + ("ON" if hud.fps.visible else "OFF"), func() -> void: hud.show_fps.button_pressed = not hud.show_fps.button_pressed, 0.055)
+	put(2, Vector2(-0.36, 0.735), written("BEST WITH HEADPHONES", 0.036, DIM))
+	button(-0.36, 0.59, func() -> String: return "FPS COUNTER: " + ("ON" if hud.fps.visible else "OFF"), func() -> void: hud.show_fps.button_pressed = not hud.show_fps.button_pressed, 0.055)
 
 # CLIMB OUT, or whatever gets you out of here.
 func say(what: String) -> void:
