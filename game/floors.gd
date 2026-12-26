@@ -71,6 +71,8 @@ const PATCHES := [
 const WAYS: Array[Vector2i] = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 
 static var made := {} # the last few maps, because each takes a moment
+static var roofed := {} # the same keys: what `covered` says about them
+static var drawing := {} # and those that another thread is working on: [task, its answer]
 static var picked := {} # floor number: {plan, twist}, where you chose the other one
 static var courses := {} # tower and block: the shells of its floors
 
@@ -162,15 +164,21 @@ static func twist_of(floor_number: int) -> String:
 
 # The map it would have, whichever you've chosen. way: {} for the usual one.
 static func preview(tower: int, floor_number: int, way: Dictionary) -> Dictionary:
+	return as_if(floor_number, way, generate.bind(tower, floor_number))
+
+# Does something as if you had chosen this way to a floor, or the usual one.
+static func as_if(floor_number: int, way: Dictionary, what: Callable) -> Variant:
 	var was: Variant = picked.get(floor_number)
-	picked.erase(floor_number)
 	if way:
 		picked[floor_number] = way
-	var map := generate(tower, floor_number)
-	picked.erase(floor_number)
+	else:
+		picked.erase(floor_number)
+	var out: Variant = what.call()
 	if was:
 		picked[floor_number] = was
-	return map
+	else:
+		picked.erase(floor_number)
+	return out
 
 static func plan_of(tower: int, floor_number: int) -> String:
 	if floor_number in picked:
@@ -214,23 +222,63 @@ static func area(tower: int, floor_number: int) -> Rect2i:
 
 # A map is a dictionary from cell to character, so cells can be below zero.
 static func generate(tower: int, floor_number: int) -> Dictionary:
-	var key := Vector3i(tower, floor_number, int(floor_number in picked))
-	if key not in made:
-		if made.size() > 5:
-			made.clear()
-		made[key] = make(tower, floor_number)
-	return made[key]
+	var key := key_of(tower, floor_number)
+	if key in made:
+		return made[key]
+	if key in drawing:
+		var task: Array = drawing[key]
+		WorkerThreadPool.wait_for_task_completion(task[0])
+		drawing.erase(key)
+		return keep(key, task[1][0])
+	return make(tower, floor_number)
+
+static func key_of(tower: int, floor_number: int) -> Vector3i:
+	return Vector3i(tower, floor_number, int(floor_number in picked))
 
 static func make(tower: int, floor_number: int) -> Dictionary:
+	return keep(key_of(tower, floor_number), draw(tower, floor_number, area(tower, floor_number), plan_of(tower, floor_number)))
+
+static func keep(key: Vector3i, drawn: Array) -> Dictionary:
+	while made.size() > 11:
+		var oldest: Vector3i = made.keys()[0]
+		for all: Dictionary in [made, roofed, Rig.laid]:
+			all.erase(oldest)
+	made[key] = drawn[0]
+	Rig.laid[key] = drawn[1]
+	roofed[key] = drawn[2]
+	return drawn[0]
+
+# Works a map out on another thread, so it's there when somebody asks for it.
+static func ahead(tower: int, floor_number: int) -> void:
+	var key := key_of(tower, floor_number)
+	if key in made or key in drawing:
+		return
+	var answer := []
+	var work := draw.bind(tower, floor_number, area(tower, floor_number), plan_of(tower, floor_number))
+	drawing[key] = [WorkerThreadPool.add_task(func() -> void: answer.append(work.call()), true), answer]
+
+static func is_drawn(tower: int, floor_number: int) -> bool:
+	var key := key_of(tower, floor_number)
+	return key in made or key in drawing and WorkerThreadPool.is_task_completed(drawing[key][0])
+
+# Leaving while they're busy would hang.
+static func finish() -> void:
+	for task: Array in drawing.values():
+		WorkerThreadPool.wait_for_task_completion(task[0])
+	drawing.clear()
+
+# On any thread, so it may use nothing that changes: which cells there are and the plan come from whoever asks.
+# Returns the map, what a rig puts on it, and which cells have a ceiling.
+static func draw(tower: int, floor_number: int, all: Rect2i, plan: String) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%d/%d" % [tower, floor_number]) # nearby raw seeds give similar numbers
-	var all := area(tower, floor_number)
+	var laid := {}
 	var inside := all.grow(-1)
 	var map := {}
 	for y in range(all.position.y, all.end.y):
 		for x in range(all.position.x, all.end.x):
 			map[Vector2i(x, y)] = "." if inside.has_point(Vector2i(x, y)) else " "
-	match plan_of(tower, floor_number):
+	match plan:
 		"yard": yard(rng, map, inside)
 		"streets": streets(rng, map, inside)
 		"rooms": rooms(rng, map, inside)
@@ -243,7 +291,6 @@ static func make(tower: int, floor_number: int) -> Dictionary:
 		"wards": wards(rng, map, inside)
 		"hall": hall(rng, map, inside)
 		"gantry", "derrick", "stacks": yard(rng, map, inside)
-	var plan := plan_of(tower, floor_number)
 	var shafts: Array[Rect2i] = []
 	if PLANS[plan].shell == "rig":
 		shafts = Rig.shafts(rng, map, inside, floor_number, plan)
@@ -268,10 +315,10 @@ static func make(tower: int, floor_number: int) -> Dictionary:
 	if indoors:
 		hang_doors(rng, map, floor_number)
 	elif PLANS[plan].shell == "rig":
-		Rig.laid[Vector3i(tower, floor_number, int(floor_number in picked))] = Rig.lay(rng, map, inside, floor_number, plan, shafts)
+		laid = Rig.lay(rng, map, inside, floor_number, plan, shafts)
 		join(map, inside)
 	bury(rng, map, floor_number)
-	return map
+	return [map, laid, roof_of(tower, floor_number, map) if indoors else {}]
 
 # Inside, the stairs and the space for the shops are rooms of their own, with walls around them and ways out every few metres.
 static func wall_in(rng: RandomNumberGenerator, map: Dictionary, floor_number: int) -> void:
@@ -301,10 +348,11 @@ static func wall_in(rng: RandomNumberGenerator, map: Dictionary, floor_number: i
 
 # The cells of an inside floor that have a ceiling: all but those over the stairs, and a few places where it came down long ago.
 static func covered(tower: int, floor_number: int) -> Dictionary:
+	generate(tower, floor_number)
+	return roofed.get(key_of(tower, floor_number), {})
+
+static func roof_of(tower: int, floor_number: int, map: Dictionary) -> Dictionary:
 	var all := {}
-	if not is_inside(tower, floor_number):
-		return all
-	var map := generate(tower, floor_number)
 	var stairs: Rect2i = Arena.stairs_of(floor_number).cells.grow(1)
 	for at: Vector2i in map:
 		if map[at] != " " and not stairs.has_point(at):

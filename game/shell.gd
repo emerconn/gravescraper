@@ -58,7 +58,7 @@ static func glass_look() -> ShaderMaterial:
 		glass.shader.code = GLASS
 	return glass
 
-func setup(from: Node3D, floor_number: int, of: Dictionary) -> void:
+func setup(from: Node3D, floor_number: int, of: Dictionary, b: Arena.Mason.Site) -> void:
 	arena = from
 	number = floor_number
 	look = of
@@ -68,6 +68,7 @@ func setup(from: Node3D, floor_number: int, of: Dictionary) -> void:
 	roof.collision_layer = Arena.ROOF
 	add_child(roof)
 	for at: Vector2i in covered:
+		if b.tired(): await b.go
 		var shape := CollisionShape3D.new()
 		shape.shape = BoxShape3D.new()
 		shape.shape.size = Vector3(Arena.CELL, THICK, Arena.CELL)
@@ -78,6 +79,7 @@ func setup(from: Node3D, floor_number: int, of: Dictionary) -> void:
 	shade = ImageTexture.create_from_image(map)
 	for at: Vector2i in plan:
 		if plan[at] == "D":
+			if b.tired(): await b.go
 			hang(at)
 
 func shade_at(at: Vector2i, on: bool) -> void:
@@ -95,7 +97,7 @@ func top() -> float:
 # --- Windows ---
 
 # The wall above a parapet: posts, a lintel, and glass between them. r: where the parapet is, axis: which way it runs.
-func add_windows(root: Node3D, r: Rect2, axis: int, out: Vector2i, rng: RandomNumberGenerator) -> void:
+func add_windows(root: Node3D, r: Rect2, axis: int, out: Vector2i, rng: RandomNumberGenerator, b: Arena.Mason.Site) -> void:
 	var rock: Material = Arena.rock_of(look)
 	var c := r.get_center()
 	var long: float = r.size[axis]
@@ -109,6 +111,7 @@ func add_windows(root: Node3D, r: Rect2, axis: int, out: Vector2i, rng: RandomNu
 		var along := clampf(i * wide - long / 2, 0.2 - long / 2, long / 2 - 0.2)
 		arena.box(root, spot.call(along, (SILL + HEAD) / 2), size.call(0.4, HEAD - SILL, 0.5), rock)
 	for i in bays:
+		if b.tired(): await b.go
 		var middle: Vector3 = spot.call((i + 0.5) * wide - long / 2, (SILL + HEAD) / 2)
 		var bars := []
 		if rng.randf() < 0.14: # boarded up
@@ -569,7 +572,7 @@ func hammer(at: Vector2i, d: Dictionary, delta: float) -> void:
 
 # --- Lamps ---
 
-func add_lamps(root: Node3D) -> void:
+func add_lamps(root: Node3D, b: Arena.Mason.Site) -> void:
 	var spots := []
 	for at: Vector2i in covered:
 		if plan[at] in ".SHc":

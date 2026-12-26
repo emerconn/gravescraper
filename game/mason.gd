@@ -1,0 +1,297 @@
+extends Node
+# Builds floors a little each frame, so one can come up over you or under you while you fight, and throws them away the same way.
+# A floor used to be built in one go, which is 25 ms and more.
+#
+#   var site = arena.mason.ask(7, {})    begins at once, and floor 7 is where floor 7 belongs. In "how", all of it optional:
+#     high = 30.0       that much higher than it belongs
+#     ready = true      only made ready: it stays out of the world until you call place()
+#     way = {}          which of the two floors it is (Floors.picked). Without it, the one that has been chosen
+#     soon = 1.5        seconds until somebody has to stand on it. It gets more time as that comes near, and is then finished at once
+#     note = {}         what you left there (memory.gd), and dark = true: with its lamps out
+#   site.root           the floor itself, a Node3D that's there from the start and fills up
+#   site.solid          you can stand on it: floor, walls, crates, doors. Until then don't let anybody near it
+#   site.done           and it looks like itself, with everybody who lies there. site.when_solid(what) calls what then, or at once
+#   site.finish(false)  what's missing until it's solid, all in this frame. finish() is everything
+#   arena.mason.clear_away(root)         hides it and takes it apart, a little each frame
+#
+# Whatever builds a part of a floor gets the site as "b". In any loop that could take long it says
+#   if b.tired(): await b.go
+# and is called with await all the way up. It may only use what belongs to its floor: while it rests, you go on playing on another.
+
+const Arena := preload("res://game/arena.gd")
+const Floors := preload("res://game/floors.gd")
+const Gore := preload("res://game/gore.gd")
+const MOST := 2000 # microseconds of a frame for all of this. At 120 frames a second there are 8,300, and a fight needs half
+const HURRIED := 6000 # when somebody is about to land on it
+const RESTS := 60 # instead, in the tests, which count frames and must not depend on how fast the computer is
+const AHEAD := 2.0 # seconds into a floor before the next one is made ready. Nobody has come out of the ground yet
+
+var arena: Node3D
+var sites: Array[Site] = [] # not done yet, or done and not in the world
+var rubble: Array[Node] = [] # what's going, the last one first
+var rests := 0
+var due := INF # seconds until the next floor is made ready, or, when it's there, the one you could take instead
+var spent := 0 # microseconds the last frame took, and the longest that was
+var longest := 0
+
+func _init(from: Node3D) -> void:
+	arena = from
+	name = "mason"
+
+func ask(number: int, how := {}) -> Site:
+	var s := Site.new()
+	s.name = "site"
+	s.mason = self
+	s.arena = arena
+	s.number = number
+	s.tower = arena.tower_seed
+	s.how = how
+	s.way = how.get("way", Floors.picked.get(number, {}))
+	s.wanted = not how.has("ready")
+	s.by = Time.get_ticks_msec() + int(how.soon * 1000) if how.has("soon") else 0
+	s.root = Node3D.new()
+	s.root.position.y = Arena.floor_y(number) + how.get("high", 0.0)
+	s.root.add_child(s)
+	if s.by:
+		sites.push_front(s)
+	else:
+		sites.append(s)
+	return s
+
+static func site_of(root: Variant) -> Site:
+	return root.get_node_or_null("site") if is_instance_valid(root) else null
+
+# The floor you'd climb to that way, if it has been made ready, or a new one.
+func above(way: Dictionary) -> Site:
+	for s in sites:
+		if is_instance_valid(s) and not s.wanted and s.number == arena.wave + 1 and s.tower == arena.tower_seed and s.way == way and not s.how.has("note"):
+			return s
+	return ask(arena.wave + 1, {ready = true, way = way})
+
+# Whatever has been made ready and nobody wants any more.
+func forget() -> void:
+	due = INF
+	for s in sites.duplicate():
+		if not is_instance_valid(s):
+			sites.erase(s)
+		elif not s.wanted:
+			clear_away(s.root)
+
+func clear_away(thing: Node3D) -> void:
+	if not is_instance_valid(thing) or thing in rubble:
+		return
+	var s := site_of(thing)
+	if s:
+		sites.erase(s)
+	thing.hide()
+	for group: String in ["shops", "pickups"]: # they'd still be in reach
+		for n in get_tree().get_nodes_in_group(group):
+			if thing.is_ancestor_of(n):
+				n.remove_from_group(group)
+	thing.process_mode = PROCESS_MODE_DISABLED # which takes its bodies out of physics too
+	rubble.append(thing)
+
+func _process(delta: float) -> void:
+	var from := Time.get_ticks_usec()
+	rests = RESTS
+	if not arena.over and not get_tree().paused:
+		due -= delta
+		if due <= 0:
+			due = INF
+			var up: int = arena.wave + 1
+			var other := Floors.other_way(arena.tower_seed, up)
+			above(Floors.picked.get(up, {}) if not arena.next else {} if up in Floors.picked else other)
+			if up % Arena.BOSS_EVERY:
+				Floors.as_if(up, other, Floors.ahead.bind(arena.tower_seed, up)) # it's carved in one of the gravestones
+	for s in sites.duplicate():
+		if not is_instance_valid(s):
+			sites.erase(s)
+			continue
+		s.work(from + (MOST if not s.by or s.solid else int(lerpf(HURRIED, MOST, clampf((s.by - Time.get_ticks_msec()) / 1000.0, 0, 1)))))
+		if s.done and s.solid:
+			sites.erase(s)
+		if Time.get_ticks_usec() - from > MOST or Gore.at_once and rests < 0:
+			break
+	while rubble and (rests > 0 if Gore.at_once else Time.get_ticks_usec() - from < MOST):
+		rests -= 1
+		take_apart()
+	spent = Time.get_ticks_usec() - from
+	longest = maxi(longest, spent)
+
+# One thing, from the bottom up, because freeing a node frees everything on it.
+func take_apart() -> void:
+	var last := rubble[-1]
+	if not is_instance_valid(last):
+		rubble.pop_back()
+	elif last.get_child_count() == 0:
+		rubble.pop_back()
+		last.free()
+	else:
+		var child := last.get_child(-1)
+		if child.get_child_count() > 6:
+			rubble.append(child)
+		else:
+			child.free()
+
+func _exit_tree() -> void:
+	Floors.finish()
+	for thing: Variant in rubble.duplicate(): # what's in no scene, so nothing else would
+		if is_instance_valid(thing) and not thing.get_parent():
+			thing.free()
+	for s: Variant in sites.duplicate():
+		if is_instance_valid(s) and not s.root.get_parent():
+			s.root.free()
+
+# One floor that's being built. It hangs on the floor, so it goes with it, whatever it was doing.
+class Site extends Node:
+	const Shell := preload("res://game/shell.gd")
+	const Rig := preload("res://game/rig.gd")
+	const Goals := preload("res://game/goals.gd")
+
+	signal go # there's time to go on
+	signal stands
+	signal finished
+
+	var mason: Node
+	var arena: Node3D
+	var root: Node3D
+	var number := 0
+	var tower := 0
+	var way := {}
+	var how := {}
+	var wanted := true # in the world
+	var by := 0 # milliseconds on the clock when somebody will stand on it, or 0
+	var plan := {} # its map
+	var map := {} # and what's left of that
+	var built := false # everything solid is made
+	var solid := false # and in the world
+	var done := false
+	var told := 0 # which of the two everybody has been told
+	var rush := 0 # 1: no rest until it's solid, 2: until it's done
+	var until := 0 # microseconds on the clock when it's tired
+	var begun := false
+	var loose: Array[Node] = [] # still to be put into the world
+
+	func tired() -> bool:
+		if rush == 2 or rush == 1 and not solid:
+			return false
+		if Gore.at_once:
+			mason.rests -= 1
+			return mason.rests < 0
+		return Time.get_ticks_usec() > until
+
+	func place() -> void:
+		wanted = true
+
+	func when_solid(what: Callable) -> void:
+		if told > 0:
+			what.call()
+		else:
+			stands.connect(what, CONNECT_ONE_SHOT)
+
+	func finish(all := true) -> void:
+		rush = 2 if all else maxi(rush, 1)
+		while not solid and wanted or all and not done:
+			work(0)
+		if rush == 1:
+			rush = 0
+
+	# Goes on until it's tired. Everything asks Floors about this floor as it is, whichever of the two you've chosen since.
+	func work(tired_at: int) -> void:
+		if by and not solid and Time.get_ticks_msec() > by:
+			rush = maxi(rush, 1)
+		until = tired_at
+		Floors.as_if(number, way, go_on)
+		if solid and told < 1: # only now, because whoever hears it may ask Floors as well
+			told = 1
+			stands.emit()
+		if done and solid and told < 2:
+			told = 2
+			finished.emit()
+
+	func go_on() -> void:
+		arena.unlit = Floors.twist_of(number) == "blackout" or how.has("dark")
+		if wanted and built and not solid:
+			enter()
+		if not done and (solid or not wanted or not built) and not tired():
+			if begun:
+				go.emit()
+			else:
+				begun = true
+				build()
+
+	# Into the world, what's solid first. A few things at a time, because each of them takes a moment.
+	func enter() -> void:
+		if not root.is_inside_tree():
+			for child in root.get_children():
+				if child != self:
+					loose.append(child)
+					root.remove_child(child)
+			loose.sort_custom(func(a: Node, b: Node) -> bool: return a is StaticBody3D and not b is StaticBody3D)
+			arena.game.add_child(root)
+		while loose:
+			root.add_child(loose.pop_front())
+			if tired():
+				return
+		solid = true
+
+	func build() -> void:
+		Floors.ahead(tower, number)
+		while not Floors.is_drawn(tower, number) and not rush:
+			await go
+		plan = Floors.generate(tower, number)
+		map = plan.duplicate()
+		var look := Floors.theme(tower, number)
+		var ground: Material = arena.ground_of(number)
+		if tired(): await go
+		# Leave a hole for the stairs coming up. In small slabs, because only a few lamps can light each.
+		for r: Rect2 in Arena.ground_plan(tower, number, 8, Arena.stairs_of(number - 1).cells if number > 1 else Rect2i()):
+			arena.slab(root, r, ground)
+		if tired(): await go
+		var inside: Shell = null
+		if Floors.is_inside(tower, number):
+			inside = Shell.new()
+			root.add_child(inside)
+			await inside.setup(arena, number, look, self)
+		var frame: Rig = null
+		if Floors.shell(tower, number) == "rig":
+			frame = Rig.new()
+			root.add_child(frame)
+			await frame.setup(arena, number, look, self)
+		var lamps: Array[Vector3] = await arena.add_edges(root, plan, look, inside, frame, self)
+		if frame:
+			await frame.build(root, self)
+		# dress() makes these look like something.
+		for r in Arena.pieces(plan, "#", 99):
+			arena.box(root, Vector3(r.position.x + r.size.x / 2.0, Arena.WALL_H / 2 / Arena.CELL, r.position.y + r.size.y / 2.0) * Arena.CELL, Vector3(r.size.x * Arena.CELL, Arena.WALL_H, r.size.y * Arena.CELL), null)
+		if tired(): await go
+		for r in Arena.pieces(map, "c", 1): # each by itself, because they can break
+			arena.box(root, Vector3(r.position.x + r.size.x / 2.0, Arena.CRATE_H / 2 / Arena.CELL, r.position.y + r.size.y / 2.0) * Arena.CELL, Vector3(r.size.x * Arena.CELL, Arena.CRATE_H, r.size.y * Arena.CELL), null)
+		for at: Vector2i in plan:
+			if plan[at] == "P" and number == 1 and how.is_empty():
+				arena.player.position = arena.cell_center(at.x, at.y)
+			elif plan[at] == "H":
+				var up_there: Array = frame.rig.nodes.filter(func(c: Vector2i) -> bool: return Vector3i(c.x, 1, c.y) in frame.rig.decks) if frame else []
+				arena.add_pickup(root, arena.cell_center(at.x, at.y) if not up_there else arena.cell_center(up_there[-1].x, up_there[-1].y) + Vector3.UP * Rig.HIGH) # something to go up for
+		if tired(): await go
+		if inside:
+			inside.glaze()
+			await inside.add_lamps(root, self)
+		else:
+			arena.add_lamps(root, plan, look, lamps, number)
+		if tired(): await go
+		var taken: Dictionary = arena.add_shops(root, plan, number)
+		if tired(): await go
+		if Goals.of(tower, number):
+			var wants := Goals.new()
+			root.add_child(wants)
+			wants.setup(arena, number, plan, taken)
+		built = true
+		await go
+		await arena.dress(root, plan, look, number, taken, inside, self)
+		done = true
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_PREDELETE:
+			for thing in loose:
+				thing.free()

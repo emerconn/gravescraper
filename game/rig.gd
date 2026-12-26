@@ -46,7 +46,7 @@ var turned := 0.0
 
 static func of(tower: int, floor_number: int) -> Dictionary:
 	Floors.generate(tower, floor_number)
-	return laid.get(Vector3i(tower, floor_number, int(floor_number in Floors.picked)), {})
+	return laid.get(Floors.key_of(tower, floor_number), {})
 
 # Shafts in the floor, through which you look down the tower. Done first, so that the rest of the map goes around them.
 static func shafts(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i, n: int, kind: String) -> Array[Rect2i]:
@@ -191,7 +191,7 @@ static func walk(from: Vector2i, to: Vector2i, inside: Rect2i, n: int) -> Array[
 
 # --- The way ---
 
-func setup(from: Node3D, floor_number: int, look: Dictionary) -> void:
+func setup(from: Node3D, floor_number: int, look: Dictionary, b: Arena.Mason.Site) -> void:
 	arena = from
 	name = "rig"
 	plan = Floors.generate(arena.tower_seed, floor_number)
@@ -203,6 +203,7 @@ func setup(from: Node3D, floor_number: int, look: Dictionary) -> void:
 	for d: Vector3i in rig.decks:
 		add_point(d)
 	for at: Vector3i in ids:
+		if b.tired(): await b.go
 		join(at)
 	for r: Dictionary in rig.ramps:
 		var last: int = ids[Vector3i(r.top.x, r.level, r.top.y)]
@@ -285,7 +286,7 @@ func add(size: Vector3, at: Vector3, color: String, shine := 0.5, turn := Vector
 func pile(at: Transform3D, size: Vector3, ink: Variant) -> void:
 	(lower if at.origin.y < 0.01 else boxes).append([at, size, ink])
 
-func build(top: Node3D) -> void:
+func build(top: Node3D, b: Arena.Mason.Site) -> void:
 	under = Node3D.new()
 	under.visible = false
 	under.process_mode = PROCESS_MODE_DISABLED # so nobody bumps into it either
@@ -300,8 +301,10 @@ func build(top: Node3D) -> void:
 			var size := Vector2(r.size) * Arena.CELL
 			arena.box(root, Vector3((r.position.x + r.size.x / 2.0) * Arena.CELL, level * HIGH - THICK / 2, (r.position.y + r.size.y / 2.0) * Arena.CELL), Vector3(size.x, THICK, size.y), null, Arena.GRATE)
 		for at: Vector2i in here:
+			if b.tired(): await b.go
 			grating(root, at, level, here)
 	for r: Dictionary in rig.ramps:
+		if b.tired(): await b.go
 		ramp(top if r.level > 0 else under, r)
 	for node: Vector2i in rig.nodes:
 		if Vector3i(node.x, 1, node.y) in rig.decks:
@@ -310,8 +313,9 @@ func build(top: Node3D) -> void:
 		hangers(hole)
 	if rig.holes and rig.kind != "stacks":
 		derrick(rig.holes[0])
-	Arena.batch(top, boxes)
-	Arena.batch(under, lower)
+	if b.tired(): await b.go
+	await arena.batch_slowly(top, boxes, b)
+	await arena.batch_slowly(under, lower, b)
 	boxes.clear()
 	lower.clear()
 

@@ -35,6 +35,7 @@ const Goals := preload("res://game/goals.gd")
 const Chain := preload("res://game/chain.gd")
 const Net := preload("res://game/net.gd")
 const Coop := preload("res://game/coop.gd")
+const Mason := preload("res://game/mason.gd")
 
 const COLS := 18 # that every floor has, around the stairs. Floors.area has the real size.
 const ROWS := 16
@@ -152,6 +153,7 @@ var rig: Rig # what makes it an oil rig, or null
 var cover := 0.0 # 1 when there's a ceiling over you
 var dry := 0.0 # and 1 when nothing falls on you, also because the next floor hangs over you
 var next: Node3D # the floor above, only once this one is cleared
+var mason := Mason.new(self) # builds them
 var steps: Array[MeshInstance3D] = [] # of the stairs up to it, bottom first
 var ambience := AudioStreamPlayer.new()
 var danger := preload("res://game/danger.gd").new()
@@ -174,6 +176,7 @@ var boss_due := false
 var drop_due := false # whether this floor can still give a power-up
 var shop: Shop # the one you're standing at
 var coffins: Array[Shop] = []
+var market: Array[Array] = [] # stands that are still to come up by the stairs
 var picks := 0 # coffins you may still take
 var deals := 0 # how often this floor's were dealt
 var to_spawn := 0
@@ -227,6 +230,7 @@ func _ready() -> void:
 		tower_seed = pick_seed()
 	game.process_mode = PROCESS_MODE_PAUSABLE
 	add_child(game)
+	add_child(mason)
 	build_lighting()
 	player = Player.new()
 	player.arena = self
@@ -415,7 +419,8 @@ func warm_up() -> void:
 	splat(player.position + Vector3.FORWARD * 3, Vector3.UP, 0.02)
 	var letters := hud.letters()
 	hud.add_child(letters)
-	for near: int in 3: # lamps change how things are drawn: right under one, with fewer, and far from any
+	var lights := level.find_children("*", "Light3D", true, false).filter(func(l: Light3D) -> bool: return l.visible)
+	for near: int in 4: # lamps change how things are drawn: right under one, with fewer, far from any, and where there are none at all
 		player.flash_mesh.visible = near == 0
 		if hud.grave:
 			hud.grave.lamp.visible = near == 0
@@ -423,8 +428,13 @@ func warm_up() -> void:
 			all.position.z = -300
 			for lamp: Light3D in all.find_children("*", "Light3D", true, false): # some of these things bring their own
 				lamp.hide()
+		if near == 3: # the city is so big that it's always near one, until all of them are out. That stopped the game for half a second
+			lights.map(func(l: Light3D) -> void: l.hide())
 		for i in 2:
 			await get_tree().process_frame
+	for l: Variant in lights:
+		if is_instance_valid(l):
+			l.show()
 	all.queue_free()
 	letters.queue_free()
 	if hud.grave:
@@ -560,57 +570,15 @@ static func pieces(map: Dictionary, what: String, most: int, but := Rect2i()) ->
 static func ground_plan(tower: int, floor_number: int, most: int, but := Rect2i()) -> Array:
 	return pieces(Floors.generate(tower, floor_number), ".#cPSHD/", most, but).map(func(r: Rect2i) -> Rect2: return Rect2(r.position * CELL, r.size * CELL))
 
+# All of it that you can stand on, at once. While you play, ask the mason instead: this makes a frame late.
 func build_floor(floor_number: int) -> Node3D:
-	var root := Node3D.new()
-	root.position.y = floor_y(floor_number)
-	unlit = Floors.twist_of(floor_number) == "blackout"
-	var ground := ground_of(floor_number)
-	var look := Floors.theme(tower_seed, floor_number)
-	var plan := Floors.generate(tower_seed, floor_number)
-	# Leave a hole for the stairs coming up. In small slabs, because only a few lamps can light each.
-	for r: Rect2 in ground_plan(tower_seed, floor_number, 8, stairs_of(floor_number - 1).cells if floor_number > 1 else Rect2i()):
-		slab(root, r, ground)
-	var inside: Shell = null
-	if Floors.is_inside(tower_seed, floor_number):
-		inside = Shell.new()
-		inside.setup(self, floor_number, look)
-		root.add_child(inside)
-	var frame: Rig = null
-	if Floors.shell(tower_seed, floor_number) == "rig":
-		frame = Rig.new()
-		root.add_child(frame)
-		frame.setup(self, floor_number, look)
-	var lamps := add_edges(root, plan, look, inside, frame)
-	if frame:
-		frame.build(root)
-	# dress() makes these look like something.
-	for r in pieces(plan, "#", 99):
-		box(root, Vector3(r.position.x + r.size.x / 2.0, WALL_H / 2 / CELL, r.position.y + r.size.y / 2.0) * CELL, Vector3(r.size.x * CELL, WALL_H, r.size.y * CELL), null)
-	for r in pieces(plan, "c", 1): # each by itself, because they can break
-		box(root, Vector3(r.position.x + r.size.x / 2.0, CRATE_H / 2 / CELL, r.position.y + r.size.y / 2.0) * CELL, Vector3(r.size.x * CELL, CRATE_H, r.size.y * CELL), null)
-	for at: Vector2i in plan:
-		if plan[at] == "P" and floor_number == 1:
-			player.position = cell_center(at.x, at.y)
-		elif plan[at] == "H":
-			var up_there: Array = frame.rig.nodes.filter(func(c: Vector2i) -> bool: return Vector3i(c.x, 1, c.y) in frame.rig.decks) if frame else []
-			add_pickup(root, cell_center(at.x, at.y) if not up_there else cell_center(up_there[-1].x, up_there[-1].y) + Vector3.UP * Rig.HIGH) # something to go up for
-	if inside:
-		inside.glaze()
-		inside.add_lamps(root)
-	else:
-		add_lamps(root, plan, look, lamps, floor_number)
-	var taken := add_shops(root, plan, floor_number)
-	if Goals.of(tower_seed, floor_number):
-		var wants := Goals.new()
-		root.add_child(wants)
-		wants.setup(self, floor_number, plan, taken)
-	game.add_child(root) # only now, because adding shapes to a body that's in use is slow
-	dress(root, plan, look, floor_number, taken)
-	return root
+	var site := mason.ask(floor_number)
+	site.finish(not loaded) # nobody is looking yet
+	return site.root
 
 # A parapet around the floor, a railing you can see down through at gaps in it, and a lamp on every corner that sticks out.
 # Returns where the lamps are.
-func add_edges(root: Node3D, plan: Dictionary, look: Dictionary, inside: Shell = null, frame: Rig = null) -> Array[Vector3]:
+func add_edges(root: Node3D, plan: Dictionary, look: Dictionary, inside: Shell, frame: Rig, b: Mason.Site) -> Array[Vector3]:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([look.name, plan.size()])
 	var rock := rock_of(look)
@@ -619,6 +587,7 @@ func add_edges(root: Node3D, plan: Dictionary, look: Dictionary, inside: Shell =
 	var outside := func(at: Vector2i) -> bool: return Floors.WAYS.any(func(way: Vector2i) -> bool: return at + way not in plan)
 	var gates: Dictionary = frame.rig.gates if frame else {}
 	for way in Floors.WAYS:
+		if b.tired(): await b.go
 		var none := func(at: Vector2i) -> bool: return plan.get(at, " ") == " "
 		var is_edge := func(at: Vector2i) -> bool: return not none.call(at) and none.call(at + way) and [at, way] not in gates
 		var along := Vector2i(absi(way.y), absi(way.x))
@@ -626,6 +595,7 @@ func add_edges(root: Node3D, plan: Dictionary, look: Dictionary, inside: Shell =
 		for at: Vector2i in plan:
 			if not is_edge.call(at) or is_edge.call(at - along):
 				continue # not at an edge, or in the middle of one
+			if b.tired(): await b.go
 			var end := at
 			while is_edge.call(end + along):
 				end += along
@@ -645,7 +615,7 @@ func add_edges(root: Node3D, plan: Dictionary, look: Dictionary, inside: Shell =
 			var tall := PARAPET_H if outside.call(at + way) else KERB_H
 			box(root, Vector3(c.x, (tall - SLAB_H) / 2, c.y), Vector3(r.size.x, tall + SLAB_H, r.size.y), rock)
 			if inside and tall == PARAPET_H:
-				inside.add_windows(root, r, axis, way, rng)
+				await inside.add_windows(root, r, axis, way, rng, b)
 			if tall == KERB_H:
 				var long := r.size[axis]
 				for high: float in [0.75, 1.1]:
@@ -667,6 +637,7 @@ func add_edges(root: Node3D, plan: Dictionary, look: Dictionary, inside: Shell =
 		var way: Vector2i = gate[1]
 		if Vector3i(here.x, 1, here.y) not in frame.rig.decks or Vector3i(here.x + way.x, 1, here.y + way.y) not in frame.rig.decks:
 			box(root, cell_center(here.x, here.y) + Vector3(way.x, 0, way.y) * (1 + PARAPET_W / 2) + Vector3.UP * 4.4, Vector3(CELL if way.y else PARAPET_W, 3.2, CELL if way.x else PARAPET_W), null, FENCE)
+	if b.tired(): await b.go
 	batch(root, rails)
 	var lamps: Array[Vector3] = []
 	for corner: Array in corners:
@@ -817,15 +788,13 @@ func let_fall(crate: AABB, way: Vector3, bodies := true, down_to := crate.positi
 		fall.tween_property(arrow, "global_position:y", down_to + 0.03, time)
 		fall.tween_property(arrow, "rotation:x", 0.0, time)
 
-# Everything that makes a floor look like its theme, a few cells each frame so the game never stops for it.
-func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, taken: Dictionary) -> void:
+# Everything that makes a floor look like its theme, a little each frame so the game never stops for it.
+func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, taken: Dictionary, inside: Shell, b: Mason.Site) -> void:
 	var d := Dressing.new(look, hash([tower_seed, floor_number, "dressing"]))
 	var all := Floors.area(tower_seed, floor_number)
 	var covered := Floors.covered(tower_seed, floor_number)
-	var inside: Shell = root.get_node_or_null("shell")
 	var crates := {} # cell: the boxes of the crate there, for when it breaks
 	root.set_meta("crates", crates)
-	var work := 0
 	var marks := 0
 	for tile in all.get_area() / TILE / TILE * 2 + 99: # patch by patch, because what's out of view isn't drawn
 		var across := ceili(float(all.size.x) / TILE)
@@ -835,6 +804,7 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 		d.boxes = []
 		for y in range(corner.y, mini(corner.y + TILE, all.end.y)):
 			for x in range(corner.x, mini(corner.x + TILE, all.end.x)):
+				if b.tired(): await b.go
 				var at := Vector2i(x, y)
 				var middle := cell_center(x, y)
 				if at in covered:
@@ -851,14 +821,13 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 					var g := grave(middle, solid.call(Vector2i.RIGHT), solid.call(Vector2i.DOWN), hash([tower_seed, floor_number, at]))
 					gather(g, d.boxes)
 					g.free()
-					work += 3
 				elif plan[at] == "#":
 					d.wall(middle, [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN].map(func(way: Vector2i) -> bool:
 						return plan[at + way] != "#" and taken.get(at + way) != -way)) # nothing behind a shop
 				elif plan[at] == "c":
 					var first := d.boxes.size()
 					d.crate(middle)
-					if at in crates: # friends had broken it before you came
+					if at in crates or b.map[at] != "c": # it had been broken before you came
 						d.boxes.resize(first)
 					crates[at] = d.boxes.slice(first)
 				elif Floors.kept_clear(at, floor_number) or at in taken:
@@ -870,17 +839,7 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 					d.clutter(middle)
 				elif d.rng.randf() < 0.06: # old blood
 					d.add(Vector3(d.some(0.5, 1.6), 0.02, d.some(0.5, 1.6)), middle, blood)
-				else:
-					continue
-				work += 1
-				if work > 6:
-					work = 0
-					if not loaded: # nobody is looking yet
-						continue
-					await get_tree().process_frame
-					if not is_instance_valid(root):
-						return
-		batch(root, d.boxes)
+		await batch_slowly(root, d.boxes, b)
 	if d.grates:
 		var vents := Vents.new()
 		vents.name = "vents"
@@ -1010,6 +969,24 @@ static func gather(root: Node3D, into: Array) -> void:
 # Draws lots of boxes as copies of one, each with its own colour. Separate meshes, or one for each material, take far longer.
 # Adds to each box where it went: the copies, and which of them it is.
 static func batch(root: Node3D, all: Array) -> void:
+	var kinds := by_ink(all)
+	for mat: Material in kinds:
+		var copies := box_copies(kinds[mat].size())
+		for i in copies.instance_count:
+			put_box(copies, i, kinds[mat][i])
+		root.add_child(drawn(copies, mat))
+
+# The same for a floor that's being built (mason.gd).
+func batch_slowly(root: Node3D, all: Array, site: Mason.Site) -> void:
+	var kinds := by_ink(all)
+	for mat: Material in kinds:
+		var copies := box_copies(kinds[mat].size())
+		for i in copies.instance_count:
+			if i % 12 == 0 and site.tired(): await site.go
+			put_box(copies, i, kinds[mat][i])
+		root.add_child(drawn(copies, mat))
+
+static func by_ink(all: Array) -> Dictionary:
 	var kinds := {}
 	for b: Array in all:
 		if b[2] not in inks:
@@ -1018,21 +995,26 @@ static func batch(root: Node3D, all: Array) -> void:
 		if use[0] not in kinds:
 			kinds[use[0]] = []
 		kinds[use[0]].append(b)
-	for mat: Material in kinds:
-		var copies := MultiMesh.new()
-		copies.transform_format = MultiMesh.TRANSFORM_3D
-		copies.use_colors = true
-		copies.mesh = box_mesh(Vector3.ONE)
-		copies.instance_count = kinds[mat].size()
-		for i in copies.instance_count:
-			var b: Array = kinds[mat][i]
-			copies.set_instance_transform(i, b[0].scaled_local(b[1]))
-			copies.set_instance_color(i, inks[b[2]][1])
-			b.append_array([copies, i])
-		var it := MultiMeshInstance3D.new()
-		it.multimesh = copies
-		it.material_override = mat
-		root.add_child(it)
+	return kinds
+
+static func box_copies(many: int) -> MultiMesh:
+	var copies := MultiMesh.new()
+	copies.transform_format = MultiMesh.TRANSFORM_3D
+	copies.use_colors = true
+	copies.mesh = box_mesh(Vector3.ONE)
+	copies.instance_count = many
+	return copies
+
+static func put_box(copies: MultiMesh, i: int, b: Array) -> void:
+	copies.set_instance_transform(i, b[0].scaled_local(b[1]))
+	copies.set_instance_color(i, inks[b[2]][1])
+	b.append_array([copies, i])
+
+static func drawn(copies: MultiMesh, mat: Material) -> MultiMeshInstance3D:
+	var it := MultiMeshInstance3D.new()
+	it.multimesh = copies
+	it.material_override = mat
+	return it
 
 # One of a few materials that take their colour from each copy, and the colour that makes it look like this one.
 static func ink(mat: StandardMaterial3D) -> Array:
@@ -1045,24 +1027,55 @@ static func ink(mat: StandardMaterial3D) -> Array:
 	return [shared[shine], mat.albedo_color] # as it is: this renderer turns it into light by itself
 
 # Turns everything under a node into one mesh, because each separate thing takes time to draw.
+static var unit_box := []
 static func merge(root: Node3D) -> MeshInstance3D:
-	var tools := {}
+	var all := {} # material: [points, which way they face, texture coordinates, colours if any, and the order]
 	for m: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 		var at := Transform3D.IDENTITY
 		var up: Node = m
 		while up != root:
 			at = up.transform * at
 			up = up.get_parent()
-		if m.material_override not in tools:
-			tools[m.material_override] = SurfaceTool.new()
-			tools[m.material_override].begin(Mesh.PRIMITIVE_TRIANGLES)
-		tools[m.material_override].append_from(m.mesh, 0, at)
+		if m.material_override not in all:
+			all[m.material_override] = [PackedVector3Array(), PackedVector3Array(), PackedVector2Array(), PackedColorArray(), PackedInt32Array()]
+		var to: Array = all[m.material_override]
+		if not unit_box:
+			unit_box = BoxMesh.new().surface_get_arrays(0)
+		var from: Array = unit_box if m.mesh is BoxMesh else m.mesh.surface_get_arrays(0) # a mesh comes back from the graphics chip, which takes long
+		var first: int = to[0].size()
+		var many: int = from[Mesh.ARRAY_VERTEX].size()
+		to[0].append_array((at if m.mesh is not BoxMesh else at.scaled_local(m.mesh.size)) * from[Mesh.ARRAY_VERTEX])
+		var turn := Transform3D(at.basis.inverse().transposed(), Vector3.ZERO)
+		var faces: PackedVector3Array = turn * from[Mesh.ARRAY_NORMAL]
+		if not at.basis.get_scale().is_equal_approx(Vector3.ONE):
+			for i in many:
+				faces[i] = faces[i].normalized()
+		to[1].append_array(faces)
+		if from[Mesh.ARRAY_TEX_UV] != null:
+			to[2].resize(first)
+			to[2].append_array(from[Mesh.ARRAY_TEX_UV])
+		if from[Mesh.ARRAY_COLOR] != null:
+			while to[3].size() < first:
+				to[3].append(Color.WHITE)
+			to[3].append_array(from[Mesh.ARRAY_COLOR])
+		var order: Variant = from[Mesh.ARRAY_INDEX]
+		for i in many if order == null else order.size():
+			to[4].append(first + (i if order == null else order[i]))
 	for child in root.get_children():
 		child.free()
 	var whole := MeshInstance3D.new()
 	whole.mesh = ArrayMesh.new()
-	for mat: Material in tools:
-		tools[mat].commit(whole.mesh)
+	for mat: Material in all:
+		var made := []
+		made.resize(Mesh.ARRAY_MAX)
+		var many: int = all[mat][0].size()
+		for k: Array in [[Mesh.ARRAY_VERTEX, 0], [Mesh.ARRAY_NORMAL, 1], [Mesh.ARRAY_TEX_UV, 2], [Mesh.ARRAY_COLOR, 3]]:
+			if all[mat][k[1]]:
+				while all[mat][k[1]].size() < many: # none of it in the last ones
+					all[mat][k[1]].append(Color.WHITE if k[1] == 3 else Vector2.ZERO)
+				made[k[0]] = all[mat][k[1]]
+		made[Mesh.ARRAY_INDEX] = all[mat][4]
+		whole.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, made)
 		whole.mesh.surface_set_material(whole.mesh.get_surface_count() - 1, mat)
 	root.add_child(whole)
 	return whole
@@ -1335,6 +1348,8 @@ func _notification(what: int) -> void:
 
 func _process(delta: float) -> void:
 	Gore.deliver(1200)
+	if market:
+		set_up_stand()
 	if had_mouse and not has_mouse(): # Esc, or switching to something else
 		playing = false
 		paused_at = Time.get_ticks_msec()
@@ -1432,7 +1447,7 @@ func start_wave() -> void:
 	if twist() == "brutes":
 		rare.append_array(["brute", "brute"])
 	rare.shuffle()
-	Floors.generate(tower_seed, wave + 1) # now, so it's ready when it's needed
+	mason.due = Mason.AHEAD # the next floor, so it's ready when it's needed
 	if coop and coop.leads():
 		coop.net.tell("wave", [wave, to_spawn])
 	if goal:
@@ -1465,7 +1480,7 @@ func floor_cleared() -> void:
 	play("rumble")
 	# The weight settles overhead after the last gunshot dies away.
 	var above := player.position + Vector3.UP * FLOOR_H + player.basis.x * randf_range(-3, 3)
-	next.create_tween().tween_callback(play.bind("strain", above, randf_range(0.72, 0.9), -11)).set_delay(BUILD_TIME)
+	game.create_tween().bind_node(next).tween_callback(play.bind("strain", above, randf_range(0.72, 0.9), -11)).set_delay(BUILD_TIME) # it waits until the floor is there
 
 # Pack-a-Punch, if it's out there.
 func press_stand() -> Shop:
@@ -1483,13 +1498,15 @@ func is_under_next(p: Vector3) -> bool:
 	return Floors.generate(tower_seed, wave + 1).get(at, " ") != " " and not stairs_of(wave).cells.has_point(at)
 
 func lower_next() -> void:
-	next = build_floor(wave + 1)
+	var site := mason.above(Floors.picked.get(wave + 1, {}))
+	next = site.root
 	city.hang_over(Floors.generate(tower_seed, wave + 1), Floors.covered(tower_seed, wave + 1), stairs_of(wave).cells)
-	next.hide() # it still has to get to the graphics chip, which can be the next frame's work
-	later.append([next.get_instance_id(), "show", []])
-	var rest := next.position.y
-	next.position.y += 30
-	next.create_tween().tween_property(next, "position:y", rest, BUILD_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	next.position.y = floor_y(wave + 1) + 30
+	next.hide()
+	site.place()
+	site.when_solid(func() -> void:
+		site.root.show()
+		site.root.create_tween().tween_property(site.root, "position:y", floor_y(site.number), BUILD_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT))
 
 # --- Between floors ---
 
@@ -1514,15 +1531,19 @@ func choose_way(way: Dictionary, told := false) -> void:
 		Floors.picked.erase(wave + 1)
 	for p in old.find_children("*", "", true, false).filter(func(n: Node) -> bool: return n.is_in_group("shops")): # they'd still be in reach
 		p.remove_from_group("shops")
-	var off := old.create_tween()
-	off.tween_property(old, "position:y", old.position.y + 60, 1.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	off.tween_callback(old.queue_free)
+	if old.visible:
+		var off := old.create_tween()
+		off.tween_property(old, "position:y", old.position.y + 60, 1.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+		off.tween_callback(mason.clear_away.bind(old))
+	else: # it hadn't come yet
+		mason.clear_away(old)
 	lower_next()
 	if player.position.y > floor_y(wave) + SLAB_H + 0.5 and (stairwell(wave).grow(1).has_point(Vector2(player.position.x, player.position.z)) or player.position.y > floor_y(wave) + FLOOR_H - 0.5): # you were just going up, or up there already, and not on a walkway
 		player.position = by_stairs(0, 1.5) + Vector3.UP * (floor_y(wave) + 0.05)
 		player.velocity = Vector3.ZERO
 	play("settle", player.position + Vector3.UP * FLOOR_H, 0.94)
 	player.shake = maxf(player.shake, 0.7)
+	mason.due = Mason.AHEAD # in case you change your mind again
 	hud.announce("%s\n%s" % [Floors.NAMES[way.plan], Floors.TWISTS[way.twist].name] if way else Floors.NAMES.get(Floors.plan_of(tower_seed, wave + 1), "THE USUAL"))
 
 # A place by the stairs you leave by: this far towards the middle of the floor, and this far out from the first step.
@@ -1537,21 +1558,29 @@ func open_market() -> void:
 	deals = 0
 	coffins.clear()
 	deal_coffins()
+	market.clear()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%d/%d/market" % [tower_seed, wave])
 	var stands := ["gun", "ammo", "heal", "fit"]
 	if (wave + 1) % BOSS_EVERY: # there's only one way to a boss
+		mason.due = Mason.AHEAD
 		for i in 2: # on both sides of the first step, looking at you as you come
-			stand("way", ["", "other"][i], by_stairs(3.3 * (i * 2 - 1), 1.3), 0.0 if stairs_of(wave).up < 0 else PI, 0.7 + i * 0.2)
+			market.append(["way", ["", "other"][i], by_stairs(3.3 * (i * 2 - 1), 1.3), 0.0 if stairs_of(wave).up < 0 else PI, 0.7 + i * 0.2])
 	for i in stands.size():
-		stand(stands[i], Guns.for_floor(wave + 1, rng) if stands[i] == "gun" else "", by_stairs(2.3, -1.5 - i * 2.2), PI / 2 * signf(by_stairs(1, 0).x - by_stairs(0, 0).x), 1.0 + i * 0.15)
-	stand("redeal", "", by_stairs(5.8, 4.9), PI if stairs_of(wave).up < 0 else 0.0, 1.2)
-	stand("kit", Player.Kit.for_floor(wave, rng), by_stairs(8.2, 4.9), PI if stairs_of(wave).up < 0 else 0.0, 1.35)
+		market.append([stands[i], Guns.for_floor(wave + 1, rng) if stands[i] == "gun" else "", by_stairs(2.3, -1.5 - i * 2.2), PI / 2 * signf(by_stairs(1, 0).x - by_stairs(0, 0).x), 1.0 + i * 0.15])
+	market.append(["redeal", "", by_stairs(5.8, 4.9), PI if stairs_of(wave).up < 0 else 0.0, 1.2])
+	market.append(["kit", Player.Kit.for_floor(wave, rng), by_stairs(8.2, 4.9), PI if stairs_of(wave).up < 0 else 0.0, 1.35])
 	if wave in Player.Kit.UNLOCKS: # once the floor's own announcement has been read
 		get_tree().create_timer(3.4, false).timeout.connect(func() -> void:
 			if next:
 				hud.announce("NEW: %s\n%s" % [Player.Kit.ALL[Player.Kit.UNLOCKS[wave]].name, "the first one is free"]))
-	stand("soda", "", by_stairs(10.9, 4.9), PI if stairs_of(wave).up < 0 else 0.0, 1.5)
+	market.append(["soda", "", by_stairs(10.9, 4.9), PI if stairs_of(wave).up < 0 else 0.0, 1.5])
+	while Gore.at_once and market:
+		set_up_stand()
+
+# One each frame, because all of them at once are too much for one. They're still deep in the ground.
+func set_up_stand() -> void:
+	stand.callv(market.pop_front())
 
 func stand(kind: String, item: String, at: Vector3, turn: float, delay: float) -> Shop:
 	var it := Shop.new()
@@ -1596,10 +1625,17 @@ func reached_next() -> bool:
 	return clear and player.is_on_floor() and player.position.y > floor_y(wave + 1) - 0.1
 
 func enter_next() -> void:
+	var site := Mason.site_of(next)
+	if site and not site.solid: # you can't have climbed that fast, but with friends you go when they go
+		site.finish(false)
+		next.position.y = floor_y(wave + 1)
+		next.show()
 	seal_hole()
 	clean_up()
 	level = next
 	next = null
+	mason.forget()
+	market.clear()
 	use_map(wave + 1)
 	settle_in()
 	start_wave()
@@ -1633,7 +1669,7 @@ func seal_hole() -> void:
 			step.material_override = ground
 			step.get_child(0).hide() # its glowing edge
 		).set_delay(time)
-	rise.chain().tween_callback(level.queue_free)
+	rise.chain().tween_callback(mason.clear_away.bind(level))
 	rise.tween_callback(city.raise_to.bind(floor_y(wave + 1), ground_plan(tower_seed, wave + 1, 99)))
 	rise.tween_callback(get_tree().call_group.bind("over_hole", "show"))
 	play("seal")
@@ -1651,6 +1687,8 @@ func go_to_floor(floor_number: int, starts := true) -> void:
 	if next:
 		next.free()
 	next = null
+	mason.forget()
+	market.clear()
 	level = build_floor(floor_number)
 	if floor_number > 1:
 		slab(level, stairwell(floor_number - 1), ground_of(floor_number))
@@ -1665,6 +1703,7 @@ func go_to_floor(floor_number: int, starts := true) -> void:
 		if goal:
 			goal.begin()
 		city.turn_to(Floors.weather(tower_seed, wave) if twist() != "blackout" else "mist")
+		mason.due = Mason.AHEAD
 		return
 	wave = floor_number - 1
 	if coop:
