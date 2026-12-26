@@ -125,7 +125,6 @@ func in_sight(e: Enemy) -> bool:
 func wakes(e: Enemy, more := 0.0) -> void:
 	asleep.erase(e)
 	awake.append({e = e, t = WARNS + more + randf_range(0, 0.5) + RUNS * float(e.kind == "runner") + float(e.position.distance_to(arena.player.position) < CLOSE), claws = randf_range(0.6, 1.2), head = not e.pieces[1].has("gone"), blinks = more + 0.55})
-	arena.play("twitch", e.position, e.throat)
 
 # Its eyes are on. They blink once, and then they stay with you.
 func stir(a: Dictionary, delta: float) -> void:
@@ -138,11 +137,14 @@ func stir(a: Dictionary, delta: float) -> void:
 		e.raised = true # nobody gets this one up any more
 		put_out(e)
 		arena.earn(10)
-		arena.play("knell", null, 1.12)
+		arena.play("rest_easy")
 		return
 	var was: float = a.blinks
 	a.blinks -= delta
-	if was > 0.5 and a.blinks <= 0.5 or was > 0 and a.blinks <= 0:
+	var first: bool = was > 0.5 and a.blinks <= 0.5
+	if first:
+		arena.play("eyes_open", e.position, e.throat)
+	if first or was > 0 and a.blinks <= 0:
 		e.glare(Color("4dff72"), 1.3)
 	elif was > 0.36 and a.blinks <= 0.36:
 		put_out(e)
@@ -162,10 +164,10 @@ func stir(a: Dictionary, delta: float) -> void:
 			limb.linear_velocity += Vector3(randfn(0, 1.2), randf_range(1.2, 2.6), randfn(0, 1.2))
 			limb.angular_velocity += Vector3(randfn(0, 5), randfn(0, 5), randfn(0, 5))
 			if randf() < 0.5:
-				arena.play("scuff", e.position, randf_range(0.6, 0.8), -5)
+				arena.play("floor_claw", limb.global_position, randf_range(0.84, 1.17))
 	if a.t <= 0:
 		awake.erase(a)
-		arena.play("groan", e.position + Vector3.UP * 0.4, e.throat * 0.86)
+		arena.play("dead_air", e.position + Vector3.UP * 0.4, e.throat)
 		e.rise_again()
 
 static func put_out(e: Enemy) -> void:
@@ -209,7 +211,7 @@ func steal(many := 1) -> void:
 			b.sleeping = false
 		for k in int(far / 0.35):
 			arena.drip(torso + way * k * 0.35 + Vector3(randfn(0, 0.12), 0.3, randfn(0, 0.12)), 0.62)
-		arena.play("drag", e.position, 0.8)
+		arena.play("blood_trail", torso + way * far, 0.9)
 		many -= 1
 		if many <= 0:
 			return
@@ -228,7 +230,7 @@ func pound(delta: float) -> void:
 			pounds = 0.0
 		elif knocks <= 0 and far < 22: # politely, for now
 			knocks = randf_range(3.5, 7)
-			arena.play("knocking", here, randf_range(0.8, 0.95))
+			arena.play("lid_taps", here, randf_range(0.87, 1.0))
 			coffin.jolt(0.25)
 		return
 	var was := pounds
@@ -236,9 +238,9 @@ func pound(delta: float) -> void:
 	for i in POUNDS.size():
 		if was <= POUNDS[i] and pounds > POUNDS[i]:
 			var hard := float(i + 1) / POUNDS.size()
-			arena.play("buried_fist", here, 1.15 - hard * 0.2, -5 + hard * 5)
+			arena.play("lid_blow", here, 1.14 - hard * 0.28, -7 + hard * 7)
 			if i > 3:
-				arena.play("giving", here, 0.9 + hard * 0.2)
+				arena.play("nail_slip", here, 0.72 + hard * 0.47)
 			coffin.jolt(0.35 + hard)
 			arena.player.shake = maxf(arena.player.shake, hard * 0.35 * clampf(1.5 - far / 10, 0, 1))
 			var dust = arena.burst(here, Color("6a4c30"), int(8 + 14 * hard), 0.06)
@@ -254,8 +256,8 @@ func burst_out() -> void:
 	var out := coffin.global_basis.z
 	var here := coffin.global_position
 	coffin.burst_open()
-	arena.play("doorburst", here + Vector3.UP, 0.92)
-	arena.play("roar", here + Vector3.UP, e.throat)
+	arena.play("nailstorm", here + Vector3.UP)
+	arena.play("unboxed", here + Vector3.UP, e.throat)
 	arena.player.shake = maxf(arena.player.shake, 0.9)
 	var upright := Basis(e.pieces[0].node.global_basis.orthonormalized().y.cross(Vector3.UP).normalized(), e.pieces[0].node.global_basis.orthonormalized().y.angle_to(Vector3.UP)) if absf(e.pieces[0].node.global_basis.orthonormalized().y.y) < 0.98 else Basis()
 	var turn := Transform3D(upright, here + out * 0.75 + Vector3.UP * 0.95) * Transform3D(Basis(), -e.parts[0].position)

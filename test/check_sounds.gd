@@ -446,6 +446,43 @@ func encounter(a, which: String) -> bool:
 			a.go_to_floor(1)
 			await create_timer(0.4).timeout
 			assert(not get_node_count_in_group("playing_drill_pipe") and not get_node_count_in_group("playing_gas_jet"))
+		"vigil":
+			# Leave several bodies in the open and one coffin by the stairs, then use the console's back command.
+			seed(812)
+			a.go_to_floor(1)
+			a.timer = 1e9
+			a.alive = 1000
+			for i in 6:
+				var e = put.call("walker", 0, 4)
+				e.crawling = false
+				e.position = a.by_stairs((i % 3 - 1) * 2.0, 1.0 + i / 3 * 2.0)
+				a.slay(e)
+			a.memory.turned_down.append([a.Shop.PERKS.keys()[0], a.by_stairs(2.6, 4.9), 0.0])
+			await create_timer(2.6).timeout
+			a.go_back(1)
+			for i in 600:
+				if a.vigil and a.vigil.begun:
+					break
+				await physics_frame
+			var v = a.vigil
+			assert(v and v.begun and v.boxed and v.awake and v.asleep)
+			v.knocks = 0.5
+			v.strikes = 30.0
+			await create_timer(2.1).timeout
+			assert("eyes_open" in a.heard)
+			v.awake[0].e.sever(1, Vector3.UP)
+			await create_timer(0.6).timeout
+			assert("rest_easy" in a.heard)
+			p.position = a.by_stairs(0, 10) + Vector3.UP * 0.05
+			v.lots = 1
+			for i in 6:
+				v.steal()
+				if v.moved:
+					break
+			p.position = a.by_stairs(0, 7) + Vector3.UP * 0.05
+			await create_timer(6.9).timeout
+			for cue: String in ["blood_trail", "lid_taps", "lid_blow", "nail_slip", "nailstorm", "unboxed", "dead_air"]:
+				assert(cue in a.heard, cue)
 		"boots":
 			p.position = a.cell_center(9, 14)
 			Input.action_press("forward")

@@ -20,7 +20,7 @@ checkCalls(new Set(readdirSync(dir).map(file => file.split('.')[0])));
 // The master limiter has a -0.5 dB ceiling. A saturated or silent recording
 // can still pass the timing checks, particularly when changing output modes.
 const scene = flags.find(f => f.startsWith('--fight='))?.slice(8);
-if (['roof', 'behind', 'surrounded'].includes(scene)) {
+if (['roof', 'behind', 'surrounded', 'vigil'].includes(scene)) {
 	const name = `fight_${scene}${flags.includes('--headphones') ? '_phones' : ''}.wav`;
 	const {x} = read(join('..', name));
 	const peak = x.reduce((p, v) => Math.max(p, Math.abs(v)), 0);
