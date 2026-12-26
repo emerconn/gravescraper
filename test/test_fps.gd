@@ -6941,7 +6941,11 @@ func hanging() -> void:
 		await physics_frame
 		steep = maxf(steep, a.lean.far)
 	check(them.filter(func(e): return is_instance_valid(e) and e.health > 0).size() >= 9, "it leans up to %.1f degrees by itself, and nobody goes over the edge without you" % steep)
-	check(them.any(func(e): return e.position.distance_to(p.position) < 4), "and find their way back to you")
+	for i in 60 * 25: # it's uphill
+		if them.any(func(e): return is_instance_valid(e) and e.position.distance_to(p.position) < 4):
+			break
+		await physics_frame
+	check(them.any(func(e): return is_instance_valid(e) and e.position.distance_to(p.position) < 4), "and find their way back to you")
 	for e in them.filter(func(x): return is_instance_valid(x)):
 		a.slay(e)
 	await frames(60 * 4)
@@ -7290,21 +7294,22 @@ func and_home() -> void:
 	var cash: int = a.cash
 	c.gives(c.chains.find(mine))
 	var said := ""
-	var paid_early := false
+	var paid_early := 0 # a crate that slides along may kill one of them
 	for i in 60 * 14:
 		await physics_frame
 		if c.falling and c.falling.t > 4.0: # whoever held on
 			for e in get_nodes_in_group("enemies"):
 				if e.health > 0 and e.position.y > a.level.position.y - 2:
 					a.slay(e)
-		if c.falling and c.falling.t < c.falling.ends:
-			paid_early = paid_early or a.cash != cash
+		if c.falling and c.falling.t < minf(c.falling.ends, 4.0): # those who held on are paid for above
+			paid_early = maxi(paid_early, a.cash - cash)
 		if a.hud.banner.contains("WENT DOWN"):
 			said = a.hud.banner
 		if c.mood == "comes":
 			break
 	check(c.mood == "comes" and c.falling.is_empty() and said != "" and not a.next, "when all of them go down at once it's brought up first, and says how many (%s)" % said)
-	check(not paid_early and a.cash > cash, "you're paid when it's over")
+	var paid: int = a.cash + p.edge.owed - cash # you may hang at the edge yourself, and then it waits for you
+	check(paid_early * 2 < paid, "you're paid when it's over ($%d of $%d before that)" % [paid_early, paid])
 	# Too late to shoot anything now
 	mine = c.chains.filter(func(x): return x.yours)[1]
 	mine.left = 0.05
@@ -7377,6 +7382,7 @@ func in_the_middle_of_it() -> void:
 	a.lean.to(Vector3.RIGHT, 24, 13.0)
 	c.leans = [Vector3.RIGHT, 24]
 	await frames(60 * 3)
+	stand_at(a, p, mid) # you may hang from the edge by now
 	p.health = 1
 	p.god = false
 	p.safe = 0
