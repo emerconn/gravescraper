@@ -6446,6 +6446,13 @@ func look_along(p, way: Vector3, down := 0.0) -> void:
 	p.rotation.y = atan2(-way.x, -way.z)
 	p.camera.rotation.x = -down
 
+# As far out as you lean.
+func until_out(p) -> void:
+	for i in 90:
+		if p.ledge.over == 1:
+			break
+		await frames(1)
+
 # Throwing them off is a loan (debt.gd), and so is leaning out to see who climbs back up (ledge.gd).
 func debts() -> void:
 	var a: Node3D = await new_game(true)
@@ -6678,6 +6685,20 @@ func debts() -> void:
 	for e in get_nodes_in_group("enemies"):
 		e.free()
 	a.alive = 9
+
+	# Thrown down with the gravity gun he may swing back in and lie on the stone, with his way down right through it
+	p.position = at
+	look_along(p, out, 1.42)
+	await until_out(p)
+	for off: float in [0.6, 0.75, 0.9]:
+		var on_it = dummy(a, at + out * off + Vector3.UP * 0.55)
+		on_it.throw_to(p.ledge.down(-p.camera.global_basis.z).slice(1), 100, false)
+		await frames(300)
+		check(not is_instance_valid(on_it), "one who lies on the stone when you throw him down goes over it (%.2f m out)" % off)
+		if is_instance_valid(on_it):
+			on_it.free()
+	look_along(p, out)
+	await frames(30)
 
 	# What goes down the side
 	for how: String in ["a body", "a bang", "a grenade"]:

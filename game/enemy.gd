@@ -150,6 +150,7 @@ var met := [] # who that was
 var goals := [] # the points it flies through
 var lands := false # and whether the last one is where it stops
 var stuck := 0 # physics steps it has hardly moved
+var detours := 0 # and how often it has gone another way since it was thrown
 var hurled := 0 # and what it does to you if it hits you
 var kick := Vector3.ZERO # which way an explosion throws the body
 var getting_up := 0.0
@@ -2511,6 +2512,7 @@ func throw_to(points: Array, power: int, solid := true, eye: Variant = null) -> 
 	ram = maxi(power / 2, 1)
 	met = [self]
 	lands = solid
+	detours = 0
 	head_for(arena.way_past(parts[0].position, points, solid, eye) if eye != null else points.duplicate())
 	for b in parts:
 		b.freeze = false # nailed to something
@@ -2536,7 +2538,8 @@ func end_flight() -> void:
 	if goals:
 		goals = []
 		for b in parts:
-			b.collision_mask |= Arena.SOLID | Arena.ROOF
+			if not goes_down or b == parts[0]: # past the edge an arm may be in the wall by now, and he'd hang there by it
+				b.collision_mask |= Arena.SOLID | Arena.ROOF
 
 func fly(delta: float) -> void:
 	var torso := parts[0]
@@ -2544,8 +2547,10 @@ func fly(delta: float) -> void:
 	toss_time -= delta
 	stuck = stuck + 1 if torso.linear_velocity.dot(way) < toss.length() * 0.25 else 0 # its own limbs can hold it back for a moment
 	if toss_time <= 0 or stuck > 2 or arena.ray(torso.position, torso.position + way * 0.6, Arena.WORLD): # something is in the way
-		if not lands and (goals.size() > 1 or not arena.is_roof(goals[0])) and way.y < 0.9 and toss_time > 0: # leaving, and not going up already
-			head_for(arena.over_top(torso.position, goals))
+		if not lands and (goals.size() > 1 or not arena.is_roof(goals[0])) and way.y < 0.9 and toss_time > 0 and detours < 4: # leaving, and not going up already
+			detours += 1 # it lay on the parapet once and tried forever, and the floor never ended
+			var out: Vector3 = arena.off_edge(position)
+			head_for(arena.over_top(torso.position, goals) if not out else [torso.position + out.normalized() * 0.8 + Vector3.UP * 0.5] + goals)
 		else:
 			crash(way)
 			return
