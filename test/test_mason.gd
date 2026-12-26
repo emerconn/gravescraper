@@ -579,6 +579,6 @@ func dark(a, p) -> void:
 	check(hang.size() == 4 and hang.all(func(e): return e.parts[0].position.y > a.floor_y(3) - 0.5), "they lie up there")
 	a.choose_way(a.Floors.other_way(1, 3))
 	await frames(150)
-	check(hang.all(func(e): return not is_instance_valid(e) or e.position.y < a.floor_y(3) - 1.5), "and come down when you send their floor away (%s)" % [hang.map(func(e): return snappedf(e.position.y - a.floor_y(2), 0.1) if is_instance_valid(e) else "gone")])
+	check(hang.any(func(e): return is_instance_valid(e)) and hang.all(func(e): return not is_instance_valid(e) or e.position.y < a.floor_y(3) - 0.9), "and come down when you send their floor away, or fall past this one (%s)" % [hang.map(func(e): return snappedf(e.position.y - a.floor_y(2), 0.1) if is_instance_valid(e) else "gone")])
 	check(a.memory.note(3).dead.is_empty(), "so they don't lie up there any more")
 	await frames(60)

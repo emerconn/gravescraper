@@ -320,6 +320,9 @@ class Site extends Node:
 			elif plan[at] == "H" and note.get("medkit", true):
 				var up_there: Array = frame.rig.nodes.filter(func(c: Vector2i) -> bool: return Vector3i(c.x, 1, c.y) in frame.rig.decks) if frame else []
 				arena.add_pickup(root, arena.cell_center(at.x, at.y) if not up_there else arena.cell_center(up_there[-1].x, up_there[-1].y) + Vector3.UP * Rig.HIGH) # something to go up for
+				if how.has("dark"): # you have to find it
+					for m: MeshInstance3D in root.get_child(-1).get_children():
+						m.material_override = Arena.glow(Color("a01822"), 0.25)
 		if tired(): await go
 		if inside:
 			inside.glaze()

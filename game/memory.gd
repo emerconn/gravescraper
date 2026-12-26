@@ -465,6 +465,7 @@ class LastLamp extends OmniLight3D:
 	var burns := false
 	var was := false
 	var tries := 0 # that are left before it holds or gives up
+	var waking := false # it's trying to come on, and not on its way out
 	var dark := 0.0 # for how long
 	var dead := false
 
@@ -494,16 +495,18 @@ class LastLamp extends OmniLight3D:
 				burns = not burns
 				t = randf_range(0.03, 0.13)
 				if tries == 0:
-					burns = randf() < 0.75
-					t = randf_range(0.7, 2.6) if burns else randf_range(1.0, 3.0)
+					burns = randf() < (0.8 if waking else 0.2)
+					t = randf_range(0.8, 2.6) if burns else randf_range(1.5, 4.5)
 			elif burns:
+				waking = false
 				tries = randi_range(2, 5)
 			else:
+				waking = true
 				tries = randi_range(3, 9)
+				if dark > 0.9:
+					catches.emit()
 				if arena.player.position.distance_to(global_position) < 18:
 					arena.play("mains", global_position, randf_range(1.2, 1.5), -9)
-			if tries == 0 and not burns:
-				t = randf_range(1.2, 4.5)
 		dark = dark + delta if not burns else 0.0
 		light_energy = lerpf(light_energy, full if burns else 0.0, 1 - exp(-delta * (45 if burns else 22)))
 		if burns != was:
@@ -689,7 +692,7 @@ func rain(site: Node) -> void:
 		var e: Variant = site.dead[i]
 		if is_instance_valid(e) and e.parts:
 			e.keeps = false
-			e.show()
+			e.ground = Arena.floor_y(arena.wave)
 			e.create_tween().tween_callback(func() -> void:
 				if not e.is_in_group("bodies"):
 					wake_one(e)
