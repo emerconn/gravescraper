@@ -250,7 +250,7 @@ func thrust(hip: Transform3D) -> Transform3D:
 
 # Whoever is right in front of it, and whoever is behind that one.
 func stab(tired: float) -> void:
-	var found: Array = me.in_front("enemies", STAB.reach).filter(func(e) -> bool: return e.rising <= 0 and e.is_ahead(me.position - me.basis.z * -0.4, -me.basis.z) and absf((e.position - me.position).dot(me.basis.x)) < 0.75)
+	var found: Array = me.in_front("enemies", STAB.reach).filter(func(e) -> bool: return (e.rising <= 0 or e.vaults) and e.is_ahead(me.position - me.basis.z * -0.4, -me.basis.z) and absf((e.position - me.position).dot(me.basis.x)) < 0.75)
 	found.sort_custom(func(a, b) -> bool: return a.position.distance_squared_to(me.position) < b.position.distance_squared_to(me.position))
 	for e in found.slice(0, 2):
 		run_through(e, me.weapon().stats.bayonet * tired)

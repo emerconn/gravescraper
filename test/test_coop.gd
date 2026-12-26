@@ -365,6 +365,121 @@ func haunted() -> void:
 	check((a.Haunt.Phone.us != null) == (first == a.coop.net.me) and h.name_now == (who if first == a.coop.net.me else 1 - who) + 3, "and the other phone is sent away")
 	await all_at("one of them")
 	a.Haunt.Phone.us = null
+# Those you threw off (debt.gd): both know who's on the way back up and what's missing, both see one let go, and when they arrive
+# each hunts whoever threw it.
+func owed() -> void:
+	await in_order([0, 1])
+	await enter_room()
+	a.timer = INF
+	a.player.god = true
+	var n := 6
+	while a.Floors.shell(a.tower_seed, n) != "open" or a.Goals.of(a.tower_seed, n) or n % 5 == 0:
+		n += 1
+	if who == 0:
+		a.go_to_floor(n)
+	check(await until(func() -> bool: return a.wave == n, 10), "both are on a floor in the open")
+	a.timer = INF
+	await wait(0.5)
+	a.to_spawn = 1 # or the floor would be done with the first of them
+	var d = a.debt
+	var edge := an_edge(a)
+	a.player.position = edge[0] - edge[1] * 4 + edge[1].cross(Vector3.UP) * (who * 2.0 - 1)
+	await wait(0.5)
+	await all_at("there")
+	# Four go over: three that ONE threw, one that TWO did. One more doesn't make it.
+	for k in 4:
+		if who == (1 if k == 3 else 0):
+			var e := put("walker", edge[0] - edge[1] * (6 + k), who)
+			var ours: int = who
+			await until(func() -> bool: return a.coop.roll.values().filter(func(o) -> bool: return o.whose == ours).size() > 0, 3)
+			e = a.coop.roll.values().filter(func(o) -> bool: return o.whose == ours)[0]
+			if k < 2:
+				e.sever([8, 10][k], Vector3.UP)
+				e.lose([8, 10][k])
+			await wait(0.4)
+			e.position = edge[0] + edge[1] * 4 + Vector3.DOWN * 5.5
+			e.rising = 0
+			e.set_meta("lives", true)
+		check(await until(func() -> bool: return d.climbing.size() + d.lying.size() == k + 1, 6), "both know that somebody went over (%d)" % (k + 1))
+		await all_at("over %d" % k)
+	for r in d.lying.duplicate(): # whether one lives is chance, but the same chance for both
+		r.lives = true
+		d.lying.erase(r)
+		d.note(r)
+	var list: Array = d.climbing.map(func(r: Dictionary) -> Array: return [r.tag, r.gone, r.by, r.stuck, r.lives])
+	list.sort()
+	check(await agree("who", list), "both have the same list %s" % [list])
+	check(list.map(func(l: Array) -> int: return l[2]).count(0) == 3 and list.any(func(l: Array) -> bool: return l[1] == 1 << 8), "with who threw them, and what's missing")
+	await until(func() -> bool: return get_nodes_in_group("bodies").all(func(e) -> bool: return e.position.y > a.floor_y(n) - 3), 20) # or they'd take some of them along
+	await all_at("all down")
+	# One looks down, and shoots one of them.
+	if who == 0:
+		a.player.position = edge[0]
+		look_along(a.player, edge[1], 1.3)
+		check(await until(func() -> bool: return a.player.ledge.over == 1, 10), "leans out")
+		await wait(0.5)
+		var one: Dictionary = d.climbing.filter(func(r: Dictionary) -> bool: return r.by == 1)[0]
+		one.theirs = true # and nobody with it
+		d.let_go(one, edge[1] * 2)
+	check(await until(func() -> bool: return d.climbing.size() < 4, 20), "one of them lets go, for both")
+	check(await until(func() -> bool: return d.homes.has(0) and absf(d.homes[0].at.distance_to(edge[0])) < 9, 3), "and both know where on the wall they are")
+	await until(func() -> bool: return d.climbing.all(func(r: Dictionary) -> bool: return r.state != "falls"), 12)
+	await all_at("shot")
+	list = d.climbing.map(func(r: Dictionary) -> int: return r.tag)
+	list.sort()
+	check(await agree("left", list) and list, "both have the same ones left (%d)" % list.size())
+	a.player.position = edge[0] - edge[1] * 5
+	a.player.camera.rotation.x = 0
+	var sorted: Array = d.climbing.duplicate()
+	sorted.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x.tag < y.tag)
+	for r: Dictionary in sorted: # so there's one for each of them
+		r.by = 0 if r != sorted[0] else 1
+		r.wave = n - 2
+	d.first = n - 2
+	d.forecast()
+	await all_at("due")
+	var many_left: int = d.climbing.size()
+	a.to_spawn = 0
+	check(await until(func() -> bool: return d.phase == "hush" and d.still > 0.5, 12), "it goes quiet for both")
+	check(await until(func() -> bool: return a.coop.roll.values().filter(func(e) -> bool: return e.came_back).size() == many_left, 16), "and they come over for both")
+	var back: Array = a.coop.roll.values().filter(func(e) -> bool: return e.came_back)
+	check(back.filter(func(e) -> bool: return e.whose == 1).size() == 1 and back.map(func(e) -> int: return a.coop.gone_of(e)).count(1 << 8) == 1, "one of them after TWO, the rest after ONE")
+	await wait(5)
+	await same("they're back")
+	check(d.climbing.is_empty() and a.to_spawn == 0 and d.phase == "", "and nobody is left on the wall")
+	# TWO leans out when the next ones come, so they come up right there, for ONE as well.
+	for e in a.coop.roll.values():
+		e.speed = 0.0
+	if who == 1:
+		a.player.position = edge[0]
+		look_along(a.player, edge[1], 1.3)
+		check(await until(func() -> bool: return a.player.ledge.over == 1, 10), "leans out, too")
+	await all_at("out there")
+	for k in 3:
+		d.note({tag = 900 + k, kind = "walker", look = k, gone = 0, holes = {}, by = 1, wave = n - 2, lives = true, burnt = false, stuck = "", held = false}, true)
+	check(await until(func() -> bool: return d.phase == "over", 25), "it goes quiet again")
+	if who == 1:
+		check(await until(func() -> bool: return a.player.ledge.over < 0.3, 4), "and a face throws you back in")
+	check(await until(func() -> bool: return a.coop.roll.values().filter(func(e) -> bool: return e.came_back).size() == many_left + 3, 10), "they're all there")
+	var stood: Vector3 = edge[0]
+	var beside: Array = a.coop.roll.values().filter(func(e) -> bool: return e.came_back and Vector2(e.position.x - stood.x, e.position.z - stood.z).length() < 6)
+	check(beside.size() >= 3, "right beside TWO (%d)" % beside.size())
+	await wait(4)
+	await same("all of them")
+
+# Whether the other one wrote down the same.
+func agree(at: String, what: Variant) -> bool:
+	var f := FileAccess.open(notes + "/%d.says.%s" % [who, at], FileAccess.WRITE)
+	f.store_string(var_to_str(what))
+	f.close()
+	var path := notes + "/%d.says.%s" % [1 - who, at]
+	if not await until(func() -> bool: return FileAccess.file_exists(path), 15):
+		return false
+	await wait(0.1)
+	var theirs: Variant = str_to_var(FileAccess.get_file_as_string(path))
+	if theirs != what:
+		print("theirs: ", theirs)
+	return theirs == what
 
 func let_go() -> void:
 	for key: String in ["shoot", "forward"]:

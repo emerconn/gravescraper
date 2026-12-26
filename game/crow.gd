@@ -19,8 +19,8 @@ const NECK := Vector3(0, 0.1, -0.3)
 const EYE := Vector3(0.1, 0.035, 0.03) # from the middle of its head
 const FEATHERS := ["1c1c24", "5f5a52"]
 
-const MOODS := ["circle", "hover", "dive", "claw", "climb", "tumble", "down"]
-const BEATS := {circle = 10.5, hover = 19.0, dive = 6.0, claw = 34.0, climb = 17.0, tumble = 24.0, down = 27.0} # of its wings
+const MOODS := ["circle", "hover", "dive", "claw", "climb", "tumble", "down", "sit"]
+const BEATS := {circle = 10.5, hover = 19.0, dive = 6.0, claw = 34.0, climb = 17.0, tumble = 24.0, down = 27.0, sit = 15.0} # of its wings
 
 static var models := {} # built once
 
@@ -41,6 +41,7 @@ var ablaze := false # by a KABOOM
 var screech := randf_range(0.5, 5)
 var was := Vector3.ZERO # when somebody else moves it: where, and what it did
 var shown := ""
+var seat := [] # on the edge: where, and which way is out
 
 # How many come at once. Floor 7 had 14 of them, which was too many (the user).
 static func many(floor_number: int) -> int:
@@ -108,6 +109,8 @@ func _physics_process(delta: float) -> void:
 		mood = "tumble"
 		since = 0
 	else:
+		if arena.debt.phase == "hush" and mood in ["circle", "climb", "hover", "dive"] and arena.debt.edges:
+			sits_down()
 		call(mood, delta)
 	if is_queued_for_deletion():
 		return
@@ -236,6 +239,20 @@ func climb(delta: float) -> void:
 	if position.y + MID > ground + RING.low - 0.6:
 		turn_to("circle")
 
+# When it goes quiet (debt.gd) they come down on the parapet and look out over it, at what's on its way up.
+func sits_down() -> void:
+	var near: Array = arena.debt.edges.filter(func(e: Array) -> bool: return Vector2(e[2].x - position.x, e[2].z - position.z).length() < 14)
+	var e: Array = (near if near else arena.debt.edges).pick_random()
+	var out := Vector3(e[1].x, 0, e[1].y)
+	seat = [e[2] + out * 0.3 + out.cross(Vector3.UP) * randf_range(-0.7, 0.7) + Vector3.UP * (Arena.PARAPET_H + 0.24 * size - MID), out]
+	turn_to("sit")
+
+func sit(delta: float) -> void:
+	var to: Vector3 = seat[0] - position
+	velocity = velocity.move_toward((to * 4).limit_length(13), 40 * delta) if to.length() > 0.05 else Vector3.ZERO
+	if arena.debt.phase != "hush":
+		leave()
+
 # Out of control in the air.
 func tumble(delta: float) -> void:
 	velocity.y -= 13 * delta
@@ -310,6 +327,12 @@ func pose(delta: float) -> void:
 		"claw":
 			to = turned(facing_you, 0.7 + sin(stride * 0.8) * 0.25, sin(stride * 0.6) * 0.5)
 			legs = -0.6 + sin(stride * 1.4) * 0.5
+		"sit":
+			var there := 1 - clampf(fast / 2, 0, 1)
+			work = 1 - there
+			fold = there
+			to = turned(heading if there < 0.5 or not seat else seat[1], 0.55 * there, 0)
+			legs = 1.35 * (1 - there)
 		"down":
 			body.rotation.y += spin.y * delta
 			to = Quaternion.from_euler(Vector3(0.2, body.rotation.y, PI - 0.3))
@@ -317,7 +340,7 @@ func pose(delta: float) -> void:
 			legs = 0.4 + sin(stride * 1.3) * 0.6
 	if mood != "tumble":
 		body.quaternion = body.quaternion.slerp(to, 0.32 if mood != "circle" else 0.2)
-	if work > 0.46 and mood not in ["down", "tumble"] and facing_you.length_squared() < 49 and fmod(stride, TAU) < delta * BEATS[mood] * (0.6 if slow > 0 else 1.0):
+	if work > 0.46 and mood not in ["down", "tumble", "sit"] and facing_you.length_squared() < 49 and fmod(stride, TAU) < delta * BEATS[mood] * (0.6 if slow > 0 else 1.0):
 		arena.play("feathers", body.global_position, 1.23 if mood == "claw" else 0.93)
 	var t := stride + 0.45 * sin(stride) # down faster than up
 	var lift := sin(t)

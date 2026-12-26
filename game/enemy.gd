@@ -46,6 +46,7 @@ const KEEPS_OFF := 6.0 # from you, while the KABOOM has you on your back
 const PRESSES := 0.82 # how close one gets that you hold off
 const SHOOT_RANGE := 16.0
 const RISE := 2.6 # seconds to climb out of the grave
+const BLENDS := 0.36 # seconds from hanging on the wall to hanging over the edge
 const DEPTH := 2.0
 const BOSSES := Boss.KINDS
 const BRUTE := {size = 1.32, wind_up = 0.72, tough = 0.55, rage = 0.4, fast = 2.5} # tough: share of a body shot it feels. rage: share of health left when it loses its temper
@@ -240,6 +241,15 @@ var unseen := 0.0
 var ground := 0.0
 var vaults := Vector3.ZERO # it doesn't come out of a grave but climbs over an edge: which way is out
 var lands_at := Vector3.ZERO # and where it lands
+# Those you threw off the tower (debt.gd)
+var goes_down := false # all the way to the street, because you're looking
+var clinging := false # on the outside of the wall, and whatever hits it there makes it let go
+var came_back := false # it has climbed up again
+var peeks := 0.0 # seconds it only looks over the edge first
+var below := 0.0 # metres it still has to climb up the outside of the tower, before it's at that edge
+var blends := 0.0 # seconds until it's where it should be, and where it was: off the wall and over the edge
+var blend_from := Transform3D.IDENTITY
+var rushes := 0.0 # seconds until its broken leg gives way
 var stride := randf() * TAU
 var groan := randf_range(0, 6)
 var throat := 1.0
@@ -772,14 +782,25 @@ static func height(t: float) -> float:
 
 # One hand bursts out of the earth, then both take hold of the edge and haul the rest up.
 func climb(delta: float) -> void:
+	if below > 0:
+		arena.debt.scale_wall(self, delta)
+		return
 	var before := 1 - rising / RISE
 	rising -= delta
+	if peeks > 0 and before >= 0.46: # its hands are on the edge, and its face just over it
+		peeks -= delta
+		rising += delta
 	var t := 1 - maxf(rising, 0) / RISE
 	var lip := Arena.PARAPET_H if vaults else 0.0
-	position.y = ground + lip - DEPTH * size * (1 - height(t))
+	var stares := smoothstep(0.24, 0.42, t) * (1 - smoothstep(0.46, 0.62, t)) if came_back and vaults else 0.0 # at you
+	position.y = ground + lip - DEPTH * size * (1 - height(t)) + 0.24 * stares * size
 	if vaults:
-		var out := lands_at + vaults * 1.25 * (1 - smoothstep(0.84, 1.0, t))
+		var out := lands_at + vaults * 1.5 * (1 - smoothstep(0.84, 1.0, t))
 		position = Vector3(out.x, position.y, out.z)
+		if blends > 0: # it hung there a moment ago, and you saw it
+			blends -= delta
+			var upright := Transform3D(Basis(Vector3.UP, atan2(vaults.x, vaults.z)), position)
+			transform = blend_from.interpolate_with(upright, smoothstep(0, 1, 1 - maxf(blends, 0) / BLENDS))
 		if rising <= 0:
 			velocity = Vector3.ZERO
 			if randf() < 0.45: # head first
@@ -803,8 +824,8 @@ func climb(delta: float) -> void:
 	pelvis.position = pelvis.position.lerp(Vector3(0, 0.69, 0), 0.3)
 	var heave := sin(t * 40) * 0.12
 	turn(HIPS, -0.1, 0, heave * 0.5)
-	turn(0, -0.55 if t > 0.4 and t < 0.85 else -0.15, heave, heave)
-	turn(1, 0.6 if t > 0.36 else -0.5, sin(t * 23) * 0.35, tilt)
+	turn(0, lerpf(-0.55 if t > 0.4 and t < 0.85 else -0.15, 0.1, stares), heave, heave)
+	turn(1, lerpf(0.6 if t > 0.36 else -0.5, 0.0, stares), sin(t * 23) * 0.35 * (1 - stares), tilt)
 	for k in 2:
 		var side := 1.0 if k else -1.0
 		var i := 3 + k * 2
@@ -834,15 +855,23 @@ func is_head(at: Vector3) -> bool:
 func _physics_process(delta: float) -> void:
 	if chief:
 		chief.step(delta)
+	if goes_down:
+		tumble(delta)
+		if position.y < arena.City.STREET + 1:
+			queue_free()
+		return
 	if position.y < ground - FALL and rising <= 0:
+		goes_down = arena.debt.over(self) # it may be back (debt.gd)
 		if health > 0:
+			kick = parts[0].linear_velocity if parts else velocity
 			var pays := 300 if arena.has("evict") else 50
 			arena.hud.announce("OFF THE ROOF +%d" % pays)
 			arena.earn(pays)
 			if arena.has("evict"):
 				arena.player.mend(15)
 			arena.by_itself(die)
-		queue_free()
+		if not goes_down or not parts:
+			queue_free()
 		return
 	if parts:
 		tumble(delta)
@@ -901,7 +930,7 @@ func _physics_process(delta: float) -> void:
 	if dist > 0.1:
 		face(facing() - position, delta)
 	groan -= delta
-	if groan <= 0:
+	if groan <= 0 and arena.debt.phase != "hush":
 		groan = randf_range(3.5, 9)
 		arena.play(Arena.Sfx.Foley.CALLS.get(kind, "groan"), position + Vector3.UP * (0.45 if crawling else 1.45), throat)
 	if rising > 0:
@@ -915,7 +944,7 @@ func _physics_process(delta: float) -> void:
 		if randf() < 0.1:
 			strafe = -strafe
 
-	if sees and not screamed and dist < 12: # it has seen you
+	if sees and not screamed and dist < 12 and harks <= 0: # it has seen you
 		screamed = true
 		if kind == "runner" or randf() < 0.25:
 			arena.play("scream" if kind == "runner" else Arena.Sfx.Foley.CALLS.get(kind, "snarl"), position + Vector3.UP * (0.45 if crawling else 1.45), throat * (0.85 if crawling else 1.0))
@@ -1086,6 +1115,14 @@ func be_moody(delta: float, dist: float) -> void:
 		return
 	if boss or slams or kind in ["summoner", "necromancer"]:
 		return
+	if came_back and kind == "runner": # a rush of two or three metres, and then the leg that the fall broke gives way
+		rushes -= delta
+		if rushes <= 0:
+			rushes = randf_range(0.95, 1.5)
+			stumble_on()
+			flinch = 0.6
+		zest = move_toward(zest, 0.35 if rushes > 0.75 else 1.3, delta * 7)
+		return
 	pacing_left -= delta
 	if pacing_left <= 0:
 		if pacing == 0: # that was you
@@ -1189,6 +1226,8 @@ func excite(much: float) -> void:
 func usual_eyes() -> void:
 	if frenzy > 0 or rage > 0:
 		glare(Color("ff2a14"), 1.5)
+	elif came_back: # red as the lights on the towers, and nothing in the city's windows is
+		glare(Color("ff0a02"), 1.5)
 	else:
 		glare(Color("ff3a2a") if boss else Color("4dff72") if raised else Color("ffd23a"), 1.3 if raised else 1.0)
 
@@ -1326,6 +1365,9 @@ func nearest_to(_from: Vector3) -> Vector3:
 	return position
 
 func hurt(amount: int, head := false) -> void:
+	if clinging:
+		arena.debt.hit(self, amount, head)
+		return
 	if Engine.get_physics_frames() - recent_frame > 15:
 		recent_frame = Engine.get_physics_frames()
 		recent = 0
@@ -1404,6 +1446,7 @@ func die() -> void:
 		arena.blast.call_deferred(position + Vector3.UP * 0.4, 3.4, 90)
 	if vaults: # it lets go, and it's a long way down
 		rising = 0
+		below = 0
 	var buried := rising > 0
 	if buried and not torn_out(): # still in the ground
 		collision_layer = 0
@@ -1423,7 +1466,7 @@ func die() -> void:
 
 # Whether it stays up for a moment before it drops.
 func lingers() -> bool:
-	return torch or not stake and not kick and not parts and not crawling and not shattered and getting_up <= 0 and (dragged or randf() < 0.75)
+	return torch or not vaults and not stake and not kick and not parts and not crawling and not shattered and getting_up <= 0 and (dragged or randf() < 0.75)
 
 # An explosion reached it.
 func blasted(at: Vector3, amount: int) -> void:
@@ -1977,7 +2020,7 @@ func gash(plane: Plane, way: Vector3) -> void:
 
 # Now and then a zombie that should have died loses its legs, or everything below the waist, and keeps coming.
 func clings_on(amount: int, chance := CLING, waist := false, way := Vector3.ZERO) -> bool:
-	if spared or amount < health or health <= 0 or crawling or parts or rising > 0 or frozen > 0 or boss or arena.insta > 0 or randf() > chance:
+	if spared or clinging or amount < health or health <= 0 or crawling or parts or rising > 0 or frozen > 0 or boss or arena.insta > 0 or randf() > chance:
 		return false
 	health = maxi(max_health * 2 / 5, 1)
 	if waist:
@@ -2155,6 +2198,7 @@ func tint() -> void:
 func unearth() -> void:
 	if rising > 0:
 		rising = 0
+		below = 0
 		position.y = ground
 
 # Lets go of its muscles: every body part becomes a physical object.
@@ -2237,7 +2281,24 @@ func shove(speed_now: Vector3) -> void:
 func random_direction() -> Vector3:
 	return Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)).normalized()
 
+# Your boot, or the butt of your gun, on hands that hold on to the edge.
+func loses_hold(way: Vector3) -> void:
+	var out := vaults
+	vaults = Vector3.ZERO
+	rising = 0
+	limp()
+	thrown = true
+	shove(out * randf_range(3.2, 4.5) + way * 1.5 + Vector3.UP * 0.5)
+	var over := Vector3.UP.cross(out) * randf_range(4, 7) # head over heels
+	for b in parts:
+		b.angular_velocity = over + random_direction() * 5
+		b.linear_velocity += over.cross(b.global_position - parts[0].global_position) + random_direction() * 1.6
+	arena.play("scream", position + Vector3.UP, throat * 0.9, 1)
+
 func launch(dir: Vector3, power: float) -> void:
+	if clinging:
+		arena.debt.hit(self, 1, false, dir.normalized() * power)
+		return
 	if boss or health <= 0 and rising > 0:
 		return
 	if kind == "brute" and health > 0 and power < 20 and not parts: # it takes more than that
@@ -2684,7 +2745,7 @@ func rot_away() -> void:
 
 # Knocked off balance: back a few steps, and whatever it was about to do is off.
 func stagger(way: Vector3, power: float) -> void:
-	if rising > 0 or parts or health <= 0 or frozen > 0 or pinned > 0:
+	if clinging or rising > 0 or parts or health <= 0 or frozen > 0 or pinned > 0:
 		return
 	way.y = 0
 	if kind != "brute" or power >= 12:
@@ -2706,6 +2767,8 @@ func is_ahead(from: Vector3, way: Vector3) -> bool:
 	return (position - from).normalized().dot(way) > 0.2
 
 func nail(dir: Vector3, fuse: float, power: int) -> void:
+	if clinging or goes_down:
+		return
 	slow = 2.5
 	dir.y = 0
 	push = dir.normalized()
@@ -2754,6 +2817,9 @@ func turn_blue() -> void:
 	skin.emission_energy_multiplier = minf(cold, 1) * 0.5 # any more and it loses its face
 
 func chill(amount: float, hit: int, power: int) -> void:
+	if clinging:
+		hurt(hit)
+		return
 	if frozen > 0 or health <= 0:
 		return
 	cold += amount * (0.15 if boss else 1.0) # before it's hurt, or that would make it flash red

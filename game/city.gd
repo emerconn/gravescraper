@@ -8,6 +8,9 @@ const BLOCK := 54.0 # from one street to the next
 const ROOM := 22.0 # how much further away everything is, so our tower can be wide
 const GRAVE := 98.0 # how far from the tower yours is: a cemetery takes up the block in front of it (grave.gd)
 const RAIN := 3000 # drops around you
+const ROW := 3.6 # from one row of our own tower's windows to the next
+const LEDGE := 0.14 # how far the one under each sticks out
+const LEDGES := 30 # so many of them from the top; further down nobody can tell
 const MOON_BACK := 19.0 # seconds from a KABOOM until the moon shines again
 # clouds: how much of the sky. fog: how thick. rain, snow, storm and wind: 0-1. The colours are the haze and the light from the sky.
 const WEATHER := {
@@ -433,11 +436,19 @@ func building(at: Vector3, wide: float, deep: float, tall: float, rng: RandomNum
 			tier(at, wide * 0.7, deep * 0.45, tall * 0.96, tall, look)
 			tips.append([Vector3.ONE * 1.5, Vector3(at.x, STREET + tall + 1, at.z), 0.0, Color(rng.randf(), 0, 0, 0)])
 
-# Our own tower reaches up to just under the floor you're on.
+# Our own tower reaches up to just under the floor you're on. A ledge runs around it under every row
+# of windows (3.6 m, like style 0 in TOWERS): whoever climbs it needs something to hold on to (debt.gd).
 func raise_to(y: float, plan: Array) -> void:
 	var top: float = y - arena.SLAB_H - 0.02
-	shaft.multimesh = boxes(plan.map(func(r: Rect2) -> Array:
-		return [Vector3(r.size.x, top - STREET, r.size.y), Vector3(r.get_center().x, (top + STREET) / 2, r.get_center().y), 0.0, Color(0.37, 0.05, 0.24, 9999)]), BoxMesh.new())
+	var all := []
+	var wall := Color(0.37, 0.05, 0.24, 9999)
+	for r: Rect2 in plan:
+		var at := Vector3(r.get_center().x, 0, r.get_center().y)
+		all.append([Vector3(r.size.x, top - STREET, r.size.y), at + Vector3.UP * (top + STREET) / 2, 0.0, wall])
+		for i in LEDGES:
+			var high := STREET + (floorf((top - STREET) / ROW) - i) * ROW
+			all.append([Vector3(r.size.x + LEDGE * 2, 0.3, r.size.y + LEDGE * 2), at + Vector3.UP * high, 0.0, Color(0.37, 0.05, 0, 9999)])
+	shaft.multimesh = boxes(all, BoxMesh.new())
 
 func turn_to(name: String) -> void:
 	want = WEATHER[name]
@@ -502,7 +513,7 @@ func apply() -> void:
 	env.background_color = now.haze
 	env.ambient_light_color = now.light.lerp(Color("ff8a4a"), fire * 0.55).lerp(Color("ffd9a8"), glare)
 	env.ambient_light_energy = (0.6 + flash * 0.5) * (1 - arena.cover * 0.45) * (1 - gloom * 0.3) * (1 - out * 0.35 * (1 - flash)) + fire * 0.12 + glare * 0.5
-	env.adjustment_brightness = dim * (1 + glare * 0.6)
+	env.adjustment_brightness = dim * (1 + glare * 0.6) * (1 - 0.3 * arena.debt.still)
 	# There's only one light for all of the outside. The fire has it first, low and long, and then the moon gets it back.
 	var moon: DirectionalLight3D = arena.moonlight
 	var burning: bool = kaboom.since < MOON_BACK

@@ -15,6 +15,7 @@ const Chain := preload("res://game/chain.gd")
 const Holds := preload("res://game/holds.gd")
 const Onehand := preload("res://game/onehand.gd")
 const Grabs := preload("res://game/grabs.gd")
+const Ledge := preload("res://game/ledge.gd")
 const SPEED := 5.0
 const SPRINT := 1.5 # times as fast
 const SPRINT_TIME := 4.5 # seconds until you're out of breath
@@ -175,6 +176,7 @@ var kit := Kit.new(self) # what you have on 3 and 4
 var suit: Kit.Mech # the iron coffin you're in, or null
 var girth := 0.0 # how much of it is around you, which they can't get through
 var smith := Smith.new(self) # what's fitted to your guns
+var ledge := Ledge.new(self) # leaning out over the edge
 
 # Something with weight on something springy: it lags, overshoots a little and settles.
 class Spring:
@@ -334,6 +336,7 @@ func _physics_process(delta: float) -> void:
 	one.step(delta)
 	take_aim(delta)
 	lean_out(delta)
+	ledge.step(delta)
 	move_head(delta, flat.length() / SPEED * (0.5 if dodging > 0 else 1.0)) # one long stride
 	move_weapon(delta)
 	move_grip(delta)
@@ -510,7 +513,7 @@ func scuff(way: Vector3, many: int) -> void:
 
 # While you hold the key, go forwards and have breath left. Shooting, aiming and reloading take both hands, so they end it.
 func sprint(delta: float, move: Vector2) -> void:
-	var wants := Input.is_action_pressed("sprint") and move.y < -0.4 and not winded and holds.pace() == 1 and swing <= 0 and dodging <= 0 \
+	var wants := Input.is_action_pressed("sprint") and move.y < -0.4 and not winded and holds.pace() == 1 and swing <= 0 and dodging <= 0 and ledge.over <= 0 \
 		and not Input.is_action_pressed("shoot") and not Input.is_action_pressed("aim") and not Input.is_action_just_pressed("reload")
 	if wants and reloading > 0 and heat < 1 and Input.is_action_just_pressed("sprint"): # run now, reload later
 		reloading = 0
@@ -574,7 +577,7 @@ func take_aim(delta: float) -> void:
 		and (not one.alone() or one.about().has("sights") and not holds.has("throat"))
 	aim = move_toward(aim, float(wants), delta / AIM_TIME)
 	var to: float = Guns.SIGHTS[optic()].fov if optic() else 66.0 # a pair of pistols only pulls in close
-	camera.fov = lerpf(FOV + smoothstep(0, 1, dash) * 8 * arena.hud.movement.value, to, smoothstep(0, 1, aim))
+	camera.fov = lerpf(FOV + smoothstep(0, 1, dash) * 8 * arena.hud.movement.value + ledge.wider(), to, smoothstep(0, 1, aim))
 
 # Around a corner, but never into a wall.
 func lean_out(delta: float) -> void:
@@ -622,7 +625,8 @@ func move_head(delta: float, run: float) -> void:
 		+ Vector3(sin(bob) * -0.016, -0.08 + (over - 0.6) * 0.035, -0.09) * dash # bent forwards
 	var much: float = arena.hud.movement.value
 	head.position = Vector3(lean * LEAN.x, EYES + absf(lean) * LEAN.y - bent * 0.05, bent * -0.17) + swayed * much
-	head.rotation = carry.at * much + (neck.at + Vector3((over - 0.6) * -0.006, cos(bob) * 0.003, sin(bob) * 0.007 * gait.x) * pace + Vector3(sin(breath * 0.7) * 0.0012 + heave * 0.007, 0, 0) + kick.at * Vector3(0.22, 0.2, 0.1)) * much + unsteady() * 0.3 + Vector3(0, 0, lean * LEAN.z)
+	head.rotation = carry.at * much + (neck.at + Vector3((over - 0.6) * -0.006, cos(bob) * 0.003, sin(bob) * 0.007 * gait.x) * pace + Vector3(sin(breath * 0.7) * 0.0012 + heave * 0.007, 0, 0) + kick.at * Vector3(0.22, 0.2, 0.1)) * much + unsteady() * 0.3 + Vector3(-ledge.nod(), 0, lean * LEAN.z)
+	head.position += basis.inverse() * ledge.shift()
 	# The gun is a weight at the end of your arms. It stays where it was when you turn, swings against your hips as you walk,
 	# and floats when you fall.
 	var firm := 1 + aim * 1.5 - maxf(limbs.out * 0.4, one.much * lerpf(0.4, 0.6, heft)) # one hand is weaker
@@ -1631,7 +1635,7 @@ func grab(s: Dictionary) -> void:
 	for e in caught:
 		e.grab(at)
 	arena.burst(at, Color(s.glow), 40)
-	if not caught and s.has("stone"):
+	if not caught and not (ledge.over > 0 and arena.debt.blast(aimed + Vector3.UP, s.radius)) and s.has("stone"): # it plucks them off the wall
 		smith.tear_out(aimed)
 
 # Each flies from where it floats to the point you're aiming at. The nearest goes first and they come down one after another.
@@ -1651,6 +1655,9 @@ func fling(s: Dictionary) -> void:
 	if not shot.hits and (not shot.wall or arena.is_low_edge(shot.end + dir * 0.1)):
 		goals = arena.way_out(from, dir if not shot.wall else Vector3(dir.x, 0, dir.z).normalized())
 		shot.wall = false
+	if ledge.over > 0.5:
+		goals = ledge.down(dir)
+		shot.wall = false
 	caught.sort_custom(func(a, b) -> bool: return a.position.distance_squared_to(goals[0]) < b.position.distance_squared_to(goals[0]))
 	for i in caught.size():
 		get_tree().create_timer(i * 0.045, false).timeout.connect(caught[i].throw_to.bind(goals, s.damage, shot.wall, from))
@@ -1658,7 +1665,7 @@ func fling(s: Dictionary) -> void:
 
 # Whoever is in front of you, alive ("enemies") or not ("bodies").
 func in_front(group: String, reach: float) -> Array:
-	return get_tree().get_nodes_in_group(group).filter(func(e) -> bool:
+	return (get_tree().get_nodes_in_group(group) + (get_tree().get_nodes_in_group("hanging") if group == "enemies" else [])).filter(func(e) -> bool:
 		if holds.keeps(e):
 			return false
 		var to: Vector3 = (e.nearest_to(position) if group == "enemies" and e.boss else e.position) - position
@@ -1742,6 +1749,11 @@ func blow_lands() -> void:
 			e.launch(-basis.z, 26)
 			arena.play("punt")
 			body.speed += Vector3(0, -0.6, -1.2)
+			arena.hud.hit_marker(false)
+			found = true
+			continue
+		if e.vaults and not e.clinging and e.rising > e.RISE * 0.18 and e.rising < e.RISE * 0.76 and e.kind != "brute": # it only holds on by its hands
+			e.loses_hold(-basis.z)
 			arena.hud.hit_marker(false)
 			found = true
 			continue
@@ -1862,6 +1874,7 @@ func hurt(damage: int, from: Vector3, bite := false) -> void:
 	wrist.speed += Vector3(away.z * 2.5 - 1.2, -away.x * 3.6, -away.x * 3.4)
 	if not limbs.place.is_valid(): # what it only touched
 		limbs.out *= 0.3
+	ledge.let_go()
 	arena.play("wounded" if bite else "gut_punch", null, 1.11 - minf(damage / 100.0, 0.31))
 	if health > 0:
 		arena.play("pain" if damage < 22 else "winded_hit", null, randf_range(0.87, 1.12))

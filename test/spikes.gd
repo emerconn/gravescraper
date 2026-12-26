@@ -285,6 +285,34 @@ for e in get_tree().get_nodes_in_group("crows"):
 	else:
 		e.blasted(e.position, 100)
 await watch.call("and all of them shot or blown up at once", 1.0)
+await crowd.call(0)
+debt.owe(24, 2, false) # those you threw off
+debt.owe(24)
+var made := func() -> void: # they're made one each second, long before anybody looks
+	for r in debt.climbing:
+		if not r.body:
+			r.body = debt.build(r, debt)
+			r.body.hide()
+			await get_tree().process_frame
+made.call()
+await watch.call("those you threw off are made, one by one", 1.0)
+debt.follow()
+player.position = debt.homes[0].at - debt.homes[0].out * 0.45 + Vector3.UP * 0.02
+player.rotation.y = atan2(-debt.homes[0].out.x, -debt.homes[0].out.z)
+player.camera.rotation.x = -1.4
+await watch.call("leaning out over them", 2.5)
+debt.blast(debt.climbing[2].body.position, 2.5)
+await watch.call("and half of them fall", 4.0)
+player.camera.rotation.x = 0
+player.position -= debt.homes[0].out * 6
+debt.owe(20)
+await made.call()
+await get_tree().create_timer(0.5).timeout
+alive = 1
+to_spawn = 0
+await watch.call("it goes quiet", 3.4)
+await watch.call("and they're there", 4.5)
+await crowd.call(0)
 var wave_was := wave # whoever is the tower only does anything on a floor that has begun
 wave = 1
 Haunt.of(self)

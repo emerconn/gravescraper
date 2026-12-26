@@ -481,6 +481,7 @@ func board() -> void:
 	me.held_for = 0
 	me.aim = 0
 	me.dash = 0
+	me.ledge.over = 0.0
 	me.sprinting = false
 	me.dodging = 0
 	me.dodged = 9.0 # or what asks for that would never hit you again

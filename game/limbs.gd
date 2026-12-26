@@ -303,8 +303,9 @@ func clenched(at: Vector3, into: Vector3) -> Transform3D:
 	return Transform3D(Basis.looking_at(along, Vector3.UP if absf(along.y) < 0.95 else -into), at)
 
 # A gun you can hold in one hand leaves the other free, unless it has something to do.
+# Leaning out over the edge, one that takes two hangs from the other hand until you use it.
 func hand_free() -> bool:
-	return me.hands.size() == 1 and me.weapon().id in LIGHT and me.gun.visible and me.reloading <= 0 and me.blow > me.BLOW_TIME and me.aim <= 0 and me.dash < 0.2 \
+	return me.hands.size() == 1 and (me.weapon().id in LIGHT or me.ledge.over > 0.2 and quiet > 0.8) and me.gun.visible and me.reloading <= 0 and me.blow > me.BLOW_TIME and me.aim <= 0 and me.dash < 0.2 \
 		and not me.hands_full() and not me.smith.busy() and not me.fall.hand and me.drawn > me.DRAW and not me.arena.over and me.in_air < 0.3 and me.head.position.y > 1.2
 
 func touch(delta: float) -> void:
@@ -359,7 +360,10 @@ func find() -> void:
 	var was := on
 	var ideal := spot
 	on = ""
-	if quiet > 0.9 and tired <= 0 and me.velocity.length() < 5.5:
+	if me.ledge.over > 0.2 and me.ledge.edge:
+		on = "rail"
+		ideal = me.ledge.hand()
+	elif quiet > 0.9 and tired <= 0 and me.velocity.length() < 5.5:
 		for ahead: Vector3 in [Vector3(-0.62, 0, -0.78), Vector3(-0.2, 0, -0.98), Vector3(-0.9, 0, -0.43)]: # the first one you can reach
 			var from := me.position + Vector3.UP * 0.95 + me.basis.x * -0.1
 			var way: Vector3 = me.basis * ahead
@@ -640,7 +644,9 @@ func show_at(base: Vector3, t: float) -> void:
 	var turn := Basis(Vector3.UP, lerp_angle(facing_was, facing, t))
 	var high := clampf(minf(me.EYES + me.swayed.y, me.head.position.y + 0.1) + me.camera.position.y - 0.68, 0.14, HIPS + 0.04) # you sit down if your head goes that low
 	var middle: Vector3 = base + me.basis.z * (BEHIND + 0.1 * me.dash + (HIPS - high) * 0.35) + me.basis.x * (me.swayed.x * 0.7 + me.lean * 0.14) + Vector3.UP * high
-	hips.transform = Transform3D(turn * Basis(Vector3.RIGHT, -0.14 * me.dash), middle + Vector3.UP * 0.05)
+	var lies: float = smoothstep(0, 1, me.ledge.over) # on the edge, with your belly on the stone and your legs off the floor
+	middle += me.ledge.shift() * Vector3(1, 0, 1) * 0.5 + Vector3.UP * 0.42 * lies
+	hips.transform = Transform3D(turn * Basis(Vector3.RIGHT, -0.14 * me.dash - 1.3 * lies), middle + Vector3.UP * 0.05)
 	show_shade(middle)
 	for i in 2:
 		var f := feet[i]
@@ -651,10 +657,14 @@ func show_at(base: Vector3, t: float) -> void:
 		# It rolls over its toes when the heel comes up, and over its heel when it comes down.
 		var ankle := sole + Vector3.UP * ANKLE if f.tip > 0 else sole + toe + boot * (Vector3(0, ANKLE, 0.16))
 		var top := middle + turn.x * (0.1 - i * 0.2) + Vector3.DOWN * 0.02
+		if lies > 0:
+			ankle = ankle.lerp(top - me.ledge.edge.get("out", Vector3.ZERO) * (0.58 + 0.05 * i) + Vector3.DOWN * (0.36 - 0.08 * i), lies)
+			boot = boot * Basis(Vector3.RIGHT, -0.9 * lies)
 		var to := ankle - top
 		var far := clampf(to.length(), 0.2, THIGH + SHIN - 0.004)
 		to = to.normalized()
 		var bend := -turn.z - stand.z + turn.x * (0.15 - i * 0.3)
+		bend = bend.lerp(Vector3.UP, lies)
 		bend = (bend - to * bend.dot(to)).normalized()
 		var c := clampf((THIGH * THIGH + far * far - SHIN * SHIN) / (2 * THIGH * far), -1, 1)
 		var first := to * c + bend * sqrt(1 - c * c)

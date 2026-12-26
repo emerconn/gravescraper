@@ -359,7 +359,7 @@ func hand_over() -> void:
 			continue
 		var best := -1
 		var near: float = e.position.distance_to(arena.player.position) - NEARER if there.has(net.me) else INF
-		if there.has(net.me) and e.sore > 0:
+		if there.has(net.me) and (e.sore > 0 or e.came_back): # those that climbed back up came for one of you
 			continue
 		for id: int in there:
 			var far: float = e.position.distance_to(there[id])
@@ -802,6 +802,8 @@ func hear(from: int, what: String, v: Array) -> void:
 					arena.cash += machine.PAP_PRICES[machine.press.level]
 					arena.hud.announce("%s WAS FASTER" % name_of(from))
 				machine.press.take(v[1], v[2], mates[from].guns[0].global_transform, from)
+		"owed", "wall", "loose", "hush", "now", "waits", "returns": # those that were thrown off, and climb back up
+			arena.debt.hear(from, what, v)
 		"toll":
 			if fits(v, [TYPE_VECTOR3, TYPE_FLOAT]):
 				arena.player.smith.hush(v[0], clampf(v[1], 0, 5))
@@ -1201,7 +1203,7 @@ func raise(v: Array) -> void:
 	if not mine(e):
 		give_up(e, v[4])
 
-func gone_of(e: Enemy) -> int:
+static func gone_of(e: Enemy) -> int:
 	var all := 0
 	for i in mini(e.pieces.size(), e.own):
 		all |= int(e.pieces[i].has("gone")) << i
@@ -1441,7 +1443,7 @@ func state() -> Dictionary:
 	var machine = arena.press_stand()
 	return {press = [machine.press.whose if machine.press.whose >= 0 else net.me, machine.press.id, machine.press.level, machine.press.at] if machine and machine.press.at >= 0 else [],
 		again = net.again, tower = arena.tower_seed, wave = arena.wave, picked = Floors.picked.duplicate(true), to_spawn = arena.to_spawn, cleared = arena.next != null, over = arena.over,
-		broken = broken, wrecks = Wreck.list(arena).slice(0, 60), shell = arena.shell.broken() if arena.shell else [], marks = arena.goal.marks.keys() if arena.goal else [], drops = drops, them = roll.values().map(about), dead = dead.keys(), score = arena.score}
+		broken = broken, wrecks = Wreck.list(arena).slice(0, 60), shell = arena.shell.broken() if arena.shell else [], marks = arena.goal.marks.keys() if arena.goal else [], drops = drops, owed = arena.debt.state(), them = roll.values().map(about), dead = dead.keys(), score = arena.score}
 
 static func is_state(s: Dictionary) -> bool:
 	return s.get("again") is int and s.get("tower") is int and s.get("wave") is int and s.get("picked") is Dictionary and s.get("to_spawn") is int and s.get("cleared") is bool and s.get("over") is bool \
@@ -1476,6 +1478,7 @@ func hear_state(from: int, s: Dictionary, forced: bool) -> void:
 		arena.go_to_floor(maxi(s.wave, 1), false)
 	arena.wave = s.wave
 	arena.to_spawn = clampi(s.to_spawn, 0, MOST)
+	arena.debt.recall(s.get("owed"))
 	for at: Variant in s.broken:
 		if at is Vector2i:
 			arena.smash(at, Vector3.UP)

@@ -564,7 +564,7 @@ func paint_can(at: Vector2, id: String, big: float, seen: float) -> void:
 # They hang over the top of your view and look down at you, as over the edge of a grave: one for each. Eyes shut are still in the
 # ground. Kill one, and one falls. They lean in when it gets bad, and the last few are big.
 func paint_watchers() -> void:
-	var left := clampi(arena.alive + arena.still_to_come(), 0, 99)
+	var left := clampi(arena.alive + arena.still_to_come() - arena.debt.unnoticed(), 0, 99)
 	var there := watchers.filter(func(w: Dictionary) -> bool: return w.falls < 0)
 	while there.size() < left:
 		var w := {at = fposmod(watchers.size() * 0.618 + randf() * 0.04, 1) * 2 - 1, falls = -1.0, down = 0.0, seed = randi() % 1000, turn = 0.0, spins = randf_range(-5, 5)}
@@ -961,8 +961,9 @@ func paint_prompt() -> void:
 	var grabs = arena.player.grabs
 	var what: String = grabs.tag()
 	var stands: bool = grabs.what != "shop" or not arena.shop or what != arena.shop.prompt() # nothing you'd pay for
-	if what == "" and arena.haunt:
-		what = arena.haunt.prompt()
+	for wants: Variant in [arena.haunt, arena.debt]:
+		if what == "" and wants:
+			what = wants.prompt()
 	if what != asked:
 		if asked == "":
 			asked_for = 0

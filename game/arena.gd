@@ -38,6 +38,7 @@ const Coop := preload("res://game/coop.gd")
 const Mason := preload("res://game/mason.gd")
 const Memory := preload("res://game/memory.gd")
 const Haunt := preload("res://game/haunt.gd")
+const Debt := preload("res://game/debt.gd")
 
 const COLS := 18 # that every floor has, around the stairs. Floors.area has the real size.
 const ROWS := 16
@@ -227,6 +228,7 @@ var later: Array[Array] = [] # heavy work that can wait a frame or two: [whose, 
 var stains: Array[Array] = [] # drops still in the air: [from, how far they go, power]
 var bits := Bits.new() # blood, sparks and the like
 var flock := Flock.new() # every crow
+var debt := Debt.new() # those you threw off, who climb back up
 var need_mouse := true # the test turns this off
 
 func _ready() -> void:
@@ -250,6 +252,8 @@ func _ready() -> void:
 	game.add_child(bits)
 	flock.arena = self
 	game.add_child(flock)
+	debt.arena = self
+	game.add_child(debt)
 	build_splats()
 	Sfx.vacuum()
 	Sfx.muffle(0.0)
@@ -1440,6 +1444,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if coop and not coop.leads():
 		return
+	if debt.comes(delta): # it's their turn
+		return
 	timer -= delta
 	if timer > 0:
 		return
@@ -1484,6 +1490,7 @@ func start_wave() -> void:
 	hud.announce("FLOOR %d\n%s" % [wave, goal.title() if goal else Floors.TWISTS[twist()].name if twist() else "PACK-A-PUNCH IS OUT THERE" if Floors.has_press(wave) else Floors.theme(tower_seed, wave).name])
 	danger.quiet = 0
 	danger.knock = 0 if boss_due else 1.3
+	debt.begin()
 
 func floor_cleared() -> void:
 	if next:
@@ -1713,6 +1720,7 @@ func come_to(site: Mason.Site) -> Node3D:
 	city.turn_to(Floors.weather(tower_seed, wave) if not site.how.has("dark") else "mist")
 	if site.how.has("dark"):
 		drop_due = false
+	debt.begin()
 	site.come()
 	return was
 
@@ -1807,6 +1815,7 @@ func go_to_floor(floor_number: int, starts := true) -> void:
 	player.velocity = Vector3.ZERO
 	if not starts: # you've come to where the others are
 		wave = floor_number
+		debt.begin()
 		if goal:
 			goal.begin()
 		city.turn_to(Floors.weather(tower_seed, wave) if twist() != "blackout" else "mist")
@@ -1916,12 +1925,15 @@ func spawn_enemy(kind := "") -> void:
 	if not legs and not e.boss and kind not in RARE:
 		e.start_legless()
 	alive += 1
-	var edge: Variant = way_over(near_to) if not shell and (not coop or prey == coop.net.me) and legs and wave > 1 and kind in ["walker", "runner", "spitter", "host"] and randf() < 0.28 else null
+	var out_there: bool = player.ledge.over > 0 and prey == (coop.net.me if coop else 0)
+	var edge: Variant = way_over(near_to, player.ledge.edge.out if out_there else Vector3.ZERO) if not shell and (not coop or prey == coop.net.me) and legs and (wave > 1 or out_there and wave) and kind in ["walker", "runner", "spitter", "host"] and randf() < (0.6 if out_there else 0.28) else null
 	if edge:
 		e.position = edge[0] + Vector3.DOWN * Enemy.DEPTH
 		e.ground = edge[0].y
 		e.lands_at = edge[0]
 		e.vaults = edge[1]
+		if out_there and e.vaults.dot(player.ledge.edge.out) > 0.5:
+			debt.starts_below(e)
 	if how:
 		e.whose = prey if coop else -1
 		shell.let_in(e, how)
@@ -1931,16 +1943,19 @@ func spawn_enemy(kind := "") -> void:
 		shell.warn(near_to)
 
 # A place at the edge of the roof where somebody can climb over: [where they come down, which way is out], or null.
-func way_over(near_to: Vector3) -> Variant:
+# side: the one somebody leans out over, who'll get to see them there.
+func way_over(near_to: Vector3, side := Vector3.ZERO) -> Variant:
 	var found := []
 	for at: Vector2i in map:
 		if map[at] != "." or Floors.kept_clear(at, wave):
 			continue
 		var here := cell_center(at.x, at.y) + Vector3.UP * floor_y(wave)
 		var far := Vector2(here.x - near_to.x, here.z - near_to.z).length()
-		if far < 6 or far > 22:
+		if far < (6 if not side else 2) or far > (22 if not side else 9):
 			continue
 		for way in Floors.WAYS:
+			if side and side.dot(Vector3(way.x, 0, way.y)) < 0.9:
+				continue
 			if map.get(at + way, " ") == " " and not (rig and Vector3i(at.x + way.x, -1, at.y + way.y) in rig.rig.decks):
 				found.append([here + Vector3(way.x, 0, way.y) * 0.35, Vector3(way.x, 0, way.y)])
 	return found.pick_random() if found else null
@@ -2008,7 +2023,7 @@ func enemy_died(e: Enemy) -> void:
 		add_drop(kind, e.position)
 		if coop:
 			coop.net.tell("drop", [kind, e.position])
-	if alive == 0 and still_to_come() == 0 and not over and (not goal or goal.done) and not get_tree().get_node_count_in_group("bowing"):
+	if alive == 0 and still_to_come() == 0 and not over and (not goal or goal.done) and not get_tree().get_node_count_in_group("bowing") and not debt.comes(0):
 		later.push_front([get_instance_id(), "floor_cleared", []]) # the last one dying was work enough for this frame
 
 # --- Power-ups ---
@@ -2128,6 +2143,7 @@ func blast(at: Vector3, reach: float, damage: int, loud := true, sound := "") ->
 		shell.shock(at, reach)
 	if haunt:
 		haunt.blasted(at, reach)
+	debt.blast(at, reach)
 	var hit := near(at + Vector3.DOWN * 0.9, reach)
 	hit.sort_custom(func(a: Enemy, b: Enemy) -> bool: return a.position.distance_squared_to(at) < b.position.distance_squared_to(at))
 	for e: Enemy in hit: # the nearest at once, the rest as soon as there's time for it
@@ -2327,7 +2343,8 @@ func listen(delta: float) -> void:
 	var returning := city.kaboom.returns()
 	var hush_db := 0.0 if city.kaboom.since < City.Kaboom.LEAVES else danger.hush_db * (1 - returning)
 	rain.volume_db = linear_to_db(maxf(city.now.rain, 0.001)) + Sfx.LEVELS.rain - hush_db - maxf(cover * 9, dry * 5)
-	ambience.volume_db = Sfx.LEVELS.wind + city.now.wind * 5 - hush_db - cover * 7 + (-2 if Sfx.headphones else 1)
+	rain.volume_db -= 26 * debt.still
+	ambience.volume_db = Sfx.LEVELS.wind - 45 * debt.still + 6 * player.ledge.over + city.now.wind * 5 - hush_db - cover * 7 + (-2 if Sfx.headphones else 1)
 	if city.kaboom.since < City.Kaboom.LEAVES:
 		ambience.volume_db += 8 * (1 - smoothstep(0, 1.65, absf(city.kaboom.due(player.position))))
 	ambience.volume_db += 7 * returning
@@ -2366,7 +2383,7 @@ func drain() -> void:
 		var after: float = k.since - k.met
 		muffled = maxf(muffled, 1 - smoothstep(0.43, 1.1, after)) * smoothstep(0.083, 0.4, after)
 	Sfx.muffle(muffled)
-	air.adjustment_saturation = 1 - faint * 0.7
+	air.adjustment_saturation = 1 - maxf(faint * 0.7, debt.still * 0.55)
 	air.adjustment_contrast = 1 + faint * 0.15
 
 # Something thrown away in a reload: it falls, clatters and lies there for a while.

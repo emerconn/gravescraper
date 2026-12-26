@@ -7,6 +7,7 @@ extends Node3D
 const Arena := preload("res://game/arena.gd")
 const Letters := preload("res://game/letters.gd")
 const Sfx := preload("res://game/sfx.gd")
+const Strewn := preload("res://game/strewn.gd")
 const DEEP := 1.5 # from the bottom to the edge
 const OUTLINE := [Vector2(-1.32, -1.9), Vector2(1.32, -1.9), Vector2(2.05, -0.3), Vector2(1.4, 1.3), Vector2(-1.4, 1.3), Vector2(-2.05, -0.3)] # like a coffin, seen from above. Your feet are at -z
 const EYE := Vector3(0, 0.42, 0.55)
@@ -53,6 +54,7 @@ var falling: Array[Dictionary] = []
 var walls: Array[Transform3D] = [] # left, foot and right: where on it, up, and out of it towards you
 var landed := false
 var stone_down := 0.0
+var strewn: Strewn # those you threw off, who lie around it
 var from := Vector3.ZERO # where you died
 var slab: Node3D # the code, cut into the stone
 var holes: MultiMesh
@@ -80,6 +82,8 @@ func _ready() -> void:
 		walls.append(Transform3D(Basis(along, Vector3.UP, along.cross(Vector3.UP)), Vector3((a.x + b.x) / 2, 0, (a.y + b.y) / 2)))
 	dig()
 	plant()
+	strewn = Strewn.new(self)
+	add_child(strewn)
 	eye.fov = FOV
 	eye.near = 0.05
 	eye.far = 4000
@@ -532,6 +536,7 @@ func open(state: String) -> void:
 		crumble(26, 1.0)
 		noise("lid", 0.93, -6)
 	face(1.0)
+	strewn.open(state)
 	for w in those:
 		lean(w, 1.0)
 
@@ -599,6 +604,7 @@ func _process(delta: float) -> void:
 	swing(delta)
 	for w in those:
 		lean(w, 1 - exp(-delta * 9))
+	strewn.run(delta)
 	if how != "":
 		react(delta)
 		lean_stone(delta)

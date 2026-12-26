@@ -304,6 +304,13 @@ func _physics_process(delta: float) -> void:
 		if is_on_floor() or not leaping and get_slide_collision_count():
 			land(before)
 		return
+	if arena.debt.phase == "hush": # it's gone quiet, and even this one presses itself to the floor
+		velocity = Vector3(0, velocity.y, 0)
+		move_and_slide()
+		winding = 0
+		body.position.y = lerpf(body.position.y, -0.05, 0.2)
+		body.rotation = Vector3(0, 0, lerp_angle(body.rotation.z, 0, 0.3))
+		return
 	if dazed > 0: # on its back, legs in the air
 		dazed -= delta
 		velocity.x = move_toward(velocity.x, 0, 12 * delta)

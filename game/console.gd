@@ -18,11 +18,12 @@ spawn <zombie> [how many]
 floor <number>      go straight to a floor
 back [number]       a floor you've been on, as you left it, in the dark. The one below if you don't say
 kill                kills every zombie
+thrown [how many]   so many of those you threw off are on their way back up
 clear               finishes this floor, so you can see the coffins
 sound <name>        plays a sound
 haunt <lamp, door, rise, roof, sky, slap, hold, dark, knock or off>   what somebody with a phone could do to you. haunt invite: the code
 Names can be shortened: give grav. Tab fills them in."""
-const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "drop", "spawn", "floor", "back", "kill", "clear", "sound", "haunt", "help"]
+const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "drop", "spawn", "floor", "back", "kill", "thrown", "clear", "sound", "haunt", "help"]
 
 var arena: Node3D
 var out := Label.new()
@@ -244,6 +245,9 @@ func run(line: String) -> String:
 		"kill":
 			arena.slay_all()
 			return "Done"
+		"thrown":
+			arena.debt.owe(clampi(number, 1, arena.debt.MOST))
+			return "%d on the wall. Lean over the edge. They arrive %s" % [arena.debt.climbing.size(), "once only a few are left here" if arena.debt.left == 0 else "in %d floors" % arena.debt.left]
 		"clear":
 			if arena.next:
 				return "It's clear already"
