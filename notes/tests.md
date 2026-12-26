@@ -15,6 +15,8 @@ How to run them is in [AGENTS.md](../AGENTS.md). This is what each of them does.
 - **Pictures that can be compared** (`still` in `film.mjs`): every frame is a sixtieth of a second, every step has dice of its own, clock, shaders and count of steps begin at the same place (`again`), nothing runs on other threads and no sounds are made, because those throw the same dice. Each moment has a browser of its own, so it never depends on the one before it. Two runs of the same version give the same pixels, on a busy computer too: tried with all eleven. So everything that's different comes from the change, but one more die thrown in a fight already moves a zombie a little. Before that, a quarter of the picture was different in every run. What broke it, until it was found: a browser asks for frames more often than the screen shows them, so the clock may only go on with the game's steps, and taking a picture takes longer one time than another, so nothing may count while it does.
 - `put` in `film.mjs` used to send one in four over the edge or in by a window, so numbers from `spikes.gd` from before 2026-12-26 can't be compared with later ones.
 
+- `node test/check_sounds.mjs --fight=dragged` records the player being dragged to the edge. `--fight=boot` kicks the first one in the face.
+
 ## Files
 
 | File | What it does |

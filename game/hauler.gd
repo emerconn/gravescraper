@@ -214,7 +214,7 @@ func comes(delta: float) -> void:
 	if far < 0.3:
 		slowly = last.came == 1 and not last.had_you
 		turn_to("bends" if not slowly else "looms")
-		arena.play(Arena.Sfx.Foley.STRIKE.get(e.kind, "snarl"), e.mouth(), e.throat * 0.9)
+		arena.play_for_all("looks_down", e.mouth(), e.throat * (1.0 if slowly else 1.2))
 	elif t > 3.0: # he can't get there
 		let_go()
 

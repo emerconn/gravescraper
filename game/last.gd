@@ -174,7 +174,7 @@ func begins(from: Vector3) -> bool:
 	me.fall.knock_down(me.position - from)
 	way = ((from - me.position) * FLAT).normalized() if (from - me.position) * FLAT else -me.basis.z
 	how = "drags"
-	arena.play("down")
+	arena.play("last_blow")
 	me.holds.take("ankle", self)
 	prepare()
 	goal = nearest_edge(level_of(me.position)) if chiefs else choose(me.position)
@@ -426,10 +426,10 @@ func loses_boot(i: int) -> void:
 	boot.material_override = Arena.coat
 	arena.game.add_child(boot)
 	boot.global_transform = it.global_transform
-	arena.toss(boot, way * randf_range(2.0, 3.4) + Vector3.UP * 2.6 + way.cross(Vector3.UP) * randf_range(-1, 1), "flop")
+	arena.toss(boot, way * randf_range(2.0, 3.4) + Vector3.UP * 2.6 + way.cross(Vector3.UP) * randf_range(-1, 1), "empty_boot")
 	me.limbs.bares(i)
 	steps_left = PRINTS
-	arena.play("cloth_grab", null, 1.3, 3)
+	arena.play("boot_torn", null, randf_range(0.93, 1.08))
 
 # --- Sixty times a second, before you move ---
 
@@ -561,7 +561,7 @@ func is_coming() -> bool:
 	return came < hands() and next_one > 0 and could_take(COMING) != null
 
 func jerks() -> void:
-	arena.play("drag", me.position, randf_range(0.7, 0.95), 5)
+	arena.play_for_all("body_drag", me.position, randf_range(0.88, 1.1), -8 if held != null else 0)
 	bumps.speed.y += randf_range(0.4, 0.9)
 	me.neck.speed += Vector3(randf_range(0.5, 1.1), randf_range(-0.4, 0.4), randf_range(-0.9, 0.9)) * (0.4 if held != null else 1.0)
 	me.arms.speed += Vector3(randf_range(-0.3, 0.3), 0.7, 0.4)
@@ -579,7 +579,7 @@ func bleeds() -> void:
 	if under and under.collider is RigidBody3D:
 		bumps.speed.y += 2.2
 		me.shake = maxf(me.shake, 0.6)
-		arena.play("flop", me.position, 0.9)
+		arena.play("over_bones", me.position, randf_range(0.8, 1.1))
 		under.collider.apply_central_impulse((way + Vector3.UP * 0.6) * under.collider.mass * 1.5)
 	for i in 2:
 		arena.mark(me.position - way * randf_range(0.0, 0.25) + way.cross(Vector3.UP) * randf_range(-0.16, 0.16) + Vector3.UP * 0.02, Vector3.UP, randf_range(0.4, 0.75), Color("6e0606").darkened(randf() * 0.3), 0.7)
@@ -644,8 +644,7 @@ func railing(no: int) -> Array:
 # He has you.
 func taken_by(h: Hauler) -> void:
 	grudge.append(h.e)
-	arena.play("cloth_grab", null, 0.8, 5)
-	arena.play("grasp", null, 1.2, 2)
+	arena.play_for_all("ankle_lock", ankle(h.k), randf_range(0.94, 1.04))
 	me.shake = maxf(me.shake, 0.8)
 	me.neck.speed += Vector3(1.6, 0, 1.2 - 2.4 * h.k)
 	beat = 0.0
@@ -730,7 +729,7 @@ func kick() -> void:
 	arena.play("whip", null, 0.8)
 	arena.get_tree().create_timer(0.13, false).timeout.connect(func() -> void:
 		if how == "drags" and one.still():
-			arena.play("punt", null, 1.1)
+			arena.play("boot_teeth", null, randf_range(0.9, 1.1))
 			me.shake = maxf(me.shake, 0.6)
 			me.body.speed += me.basis.inverse() * way * -0.8
 			one.kicked())
@@ -759,24 +758,24 @@ func reaches() -> void:
 		held_for = GRIPS.holds[mini(grips, GRIPS.holds.size() - 1)] * (1.6 if tough else 1.0)
 		grips += 1
 		me.limbs.hold_on(glove, "fist")
-		arena.play("handhold", null, 1.1, 2)
+		arena.play("dig_glove")
 		arena.play("effort" if "effort" in Arena.Sfx.all else "struggle_up", null, 0.95)
 		me.shake = maxf(me.shake, 0.5)
 	else:
 		rakes = GRIPS.rakes
 		me.limbs.hold_on(glove, "open")
-		arena.play("slide_hand", null, 0.7, 5)
+		arena.play("glove_grit", null, 0.65, 2)
 
 func holds_on(delta: float) -> void:
 	strains = move_toward(strains, float(held != null), delta * 6)
 	if held != null:
 		held_for -= delta
 		if fmod(held_for, 0.36) < delta: # it goes in jerks
-			arena.play("slide_hand", null, randf_range(0.7, 0.9), 2)
+			arena.play("glove_grit", null, randf_range(0.84, 1.12))
 			me.neck.speed += Vector3(0.8, randf_range(-0.6, 0.6), randf_range(-0.8, 0.8))
 			crumbs(held.at, 5)
 		if held_for <= 0:
-			arena.play("whip", null, 1.3)
+			arena.play("glove_off")
 			crumbs(held.at, 16)
 			me.shake = maxf(me.shake, 0.7)
 			drops_hand()
@@ -787,7 +786,7 @@ func holds_on(delta: float) -> void:
 			arena.mark(hand.origin + Vector3.DOWN * 0.02, Vector3.UP, 0.12, Color("7a0a0a"))
 		if rakes <= 0:
 			drops_hand()
-			arena.play("scuff", null, 1.1)
+			arena.play("glove_off", null, 0.83)
 	else:
 		rakes -= delta
 
@@ -828,7 +827,7 @@ func gets_free() -> void:
 	me.fall.pace = 2.0
 	me.neck.speed.x -= 2.0
 	arena.play("stand_up")
-	arena.play("spring_up", null)
+	arena.play("air_back")
 	gives_room()
 
 # A breath or two, and it's up to you what you do with them. Without that you were on your back again before you had looked round.
@@ -878,7 +877,7 @@ func arrives() -> void:
 		if h.mood == "hauls":
 			h.turn_to("heaves")
 	look_at_it(way, 0.3)
-	arena.play("heave_up" if "heave_up" in Arena.Sfx.all else "heavy_swing", null, 0.9, 3)
+	arena.play("over_shoulder")
 
 # Under the railing, and you drop onto the floor below it. Somebody is there already.
 func rolls_you_off() -> void:
@@ -893,7 +892,7 @@ func rolls_you_off() -> void:
 	bumps.speed.y -= 3
 	me.neck.speed += Vector3(2.5, 0, 2.5)
 	me.shake = 1.2
-	arena.play("whip", null, 0.7, 3)
+	arena.play("over_rail")
 	var here: Vector3 = me.position * FLAT + Vector3.UP * arena.level.position.y
 	goal = choose(here)
 	if not goal:
@@ -901,7 +900,7 @@ func rolls_you_off() -> void:
 	sets_pace()
 	arena.get_tree().create_timer(0.5, false).timeout.connect(func() -> void:
 		if how == "drags":
-			arena.play("floored", null, 0.9, 4)
+			arena.play("deck_spill")
 			me.shake = 1.8
 			bumps.speed.y += 3)
 
@@ -968,7 +967,7 @@ func thrown_over() -> void:
 	over_way = goal.e.off
 	lifted = me.camera.global_position
 	me.shake = 2.0
-	arena.play("gear_slam", null, 0.7, 4)
+	arena.play("over_shoulder", null, 0.78, 2)
 	look_at_it(-over_way, 0.2)
 
 # --- Where that puts you (after fall.gd) ---
@@ -1374,7 +1373,7 @@ func kicks() -> void:
 	arena.get_tree().create_timer(0.14, false).timeout.connect(func() -> void:
 		if how != "falls" or not partner or partner.mood != "clings":
 			return
-		arena.play("punt", null, 1.1)
+		arena.play("boot_teeth", null, randf_range(0.9, 1.1))
 		me.shake = maxf(me.shake, 0.8)
 		arena.spray(partner.e.mouth(), partner.at.normalized(), 0.8)
 		kicks_left -= 1
@@ -1650,7 +1649,7 @@ func sweeps(delta: float) -> void:
 	if t < SWEEPS * (2.5 if goal.points else 1.35): # not before the others, or you'd never see each other on the way down
 		return
 	me.collision_mask = me.MEETS
-	arena.play("heave_up" if "heave_up" in Arena.Sfx.all else "heavy_swing", null, 0.9, 3)
+	arena.play("over_shoulder")
 	goes_over()
 	if me.edge.how:
 		how = "" # not yours any more: it's only a moment

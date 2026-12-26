@@ -97,6 +97,9 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	last_blow = 4.0, looks_down = 3.0, ankle_lock = 5.0, body_drag = 2.0, over_bones = 0.0, boot_torn = 4.0,
+	empty_boot = 0.0, boot_teeth = 5.0, dig_glove = 1.0, glove_grit = 0.0, glove_off = 2.0, air_back = 2.0,
+	over_shoulder = 4.0, over_rail = 2.0, deck_spill = 4.0,
 	hoist_bell = 2.0, lock_frame = 2.0, wake_bronze = 7.0, toll_reply = 1.0, death_knell = 8.0, answer_dead = -4.0,
 	yield_iron = 3.0, sink_bronze = 4.0,
 	gallows_bell = 2.0, fire_bell = 0.0, ship_bell = 1.0, bell_hammer = 1.0, drop_clapper = 1.0, stop_bell = 2.0,
@@ -235,6 +238,9 @@ const VOICES := 18 # sounds at once; beyond that the small ones make way
 const SMALL := ["feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	last_blow = 1, looks_down = 2, ankle_lock = 2, body_drag = 2, over_bones = 2, boot_torn = 1, empty_boot = 2,
+	boot_teeth = 2, dig_glove = 2, glove_grit = 2, glove_off = 2, air_back = 1, over_shoulder = 1, over_rail = 1,
+	deck_spill = 1,
 	hoist_bell = 1, lock_frame = 1, wake_bronze = 2, toll_reply = 2, death_knell = 1, answer_dead = 1,
 	yield_iron = 1, sink_bronze = 2,
 	gallows_bell = 2, fire_bell = 2, ship_bell = 2, bell_hammer = 2, drop_clapper = 2, stop_bell = 2, spent_bell = 2,
@@ -583,6 +589,7 @@ static func recipes() -> Dictionary:
 							[vary(0.053), 0.08, 0.48, 3100, 760, 360, 0.002, 52]],
 						t = [[0, 0.19 if heavy else 0.065, 0.94, vary(217), 54, 0.001, 21 if heavy else 59]]}
 	Foley.voices(r)
+	Foley.dragged(r)
 	Foley.guns(r)
 	Foley.deathbell(r)
 	Foley.bells(r)
@@ -869,6 +876,7 @@ const WORLD_DB := -13.0
 # Shut out new arrivals and both sets of reflections with one fader.
 static func vacuum(db := 0.0) -> void:
 	AudioServer.set_bus_volume_db(1, WORLD_DB - db)
+	AudioServer.set_bus_volume_db(5, WORLD_DB - db)
 
 # The mixer can already be running while we build the bus layout.
 static func add_bus() -> void:
@@ -879,7 +887,6 @@ static func add_bus() -> void:
 static func setup_buses() -> void:
 	add_bus()
 	AudioServer.set_bus_name(1, "World")
-	vacuum() # headroom: whatever goes over the limit pushes everything else down with it
 	var room := AudioEffectReverb.new()
 	room.room_size = 0.68
 	room.damping = 0.65
@@ -927,6 +934,10 @@ static func setup_buses() -> void:
 	outside.tap2_pan = -0.6
 	outside.feedback_active = false
 	AudioServer.add_bus_effect(4, outside)
+	# The scrape against your back stays close while the crowd goes dull.
+	add_bus()
+	AudioServer.set_bus_name(5, "Contact")
+	vacuum()
 	AudioServer.add_bus_effect(1, width)
 	AudioServer.add_bus_effect(0, tone_control)
 	output(false)
@@ -950,6 +961,8 @@ static func output(phones: bool) -> void:
 		tone_control.set_band_gain_db(i, 0.0 if phones else [-5.0, -1.5, 2.6, 0.3, 0.0, -0.6][i])
 
 static func bus(sound: String) -> String:
+	if sound in ["ankle_lock", "body_drag", "boot_torn", "boot_teeth", "dig_glove", "glove_grit", "glove_off", "air_back", "over_shoulder"]:
+		return "Contact"
 	if sound in ["ringing", "heart", "flinch", "sleeve", "forewarning", "vacancy"]: # inside your ears, still clear while the roof sounds muffled
 		return "Master"
 	return "Rooftop" if sound in REPORT or sound in ["boom", "gun_tesla", "roar", "gun_slug", "gun_fan", "gun_choke", "gun_switch", "meat", "masonry", "airburst", "repulse", "bell", "toll", "fury", "fault", "broken_bell", "abyss", "falls", "street", "wail", "choir", "silenced", "rocket", "detonate", "cannon", "launch", "core_burst", "iron_land", "gatling", "lightning", "coffin_bell", "damned", "discharge"] else "World"

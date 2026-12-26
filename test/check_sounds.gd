@@ -148,6 +148,31 @@ func encounter(a, which: String) -> bool:
 	p.rotation.y = 0
 	await create_timer(0.2).timeout
 	match which:
+		"dragged", "boot":
+			a.go_to_floor(2)
+			a.timer = INF
+			a.to_spawn = 0
+			a.alive = 100
+			p.last.in_a_grave = 0.0
+			p.position = a.by_stairs(0, 6.5) + Vector3.UP * a.floor_y(2)
+			await create_timer(0.3).timeout
+			for i in 4:
+				var walker = put.call("walker", 0 if i == 0 else i - 2, 1.2 + i * 0.8)
+				walker.speed = 1.6
+			p.god = false
+			p.safe = -1.0
+			p.health = 5
+			p.hurt(30, p.position - p.basis.z * 1.2)
+			var struck := false
+			for frame in 900:
+				await physics_frame
+				if which == "boot" and not struck and p.last.lead() and p.last.t > 2.7:
+					p.last.kick()
+					struck = true
+				if p.edge.how or not p.down:
+					break
+			await create_timer(0.7).timeout
+			assert("ankle_lock" in a.heard and "body_drag" in a.heard)
 		"roof":
 			# A minute on floor four. Stage the entrances in the open stairwell, let them hunt and fight.
 			seed(4)
