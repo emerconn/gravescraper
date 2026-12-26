@@ -683,13 +683,13 @@ func deed(what: String, at: Vector3, to: Vector3, much: float) -> void:
 			for k in 4:
 				arena.splat(at + Vector3(randfn(0, 1), 0.01, randfn(0, 1)), Vector3.UP, randf_range(1.2, 2.4))
 		"whips":
-			arena.play("arc", at, randf_range(0.87, 1.12))
+			arena.play("mill_arm", at, randf_range(0.87, 1.12))
 			puff(at, 0.8)
 			var me = arena.player
 			var off: Vector3 = (me.position - at) * Vector3(1, 0, 1)
 			if off.length() < MILL.reach and absf(me.position.y - at.y) < 1.5 and me.safe <= 0:
 				if chief.strikes(MILL.hurts, at, off.normalized() * 7 + Vector3.UP.cross(off.normalized()) * 5 * spun + Vector3.UP * 2.5):
-					arena.play("shove", null, 1.1)
+					arena.play("hook_blow")
 			for e in arena.near(at, MILL.reach):
 				if e != self and not e.boss and (not arena.coop or arena.coop.mine(e)):
 					arena.hurl(e, e.position - at, 12)
@@ -800,7 +800,7 @@ class Hook extends Node3D:
 					me.dragged = to.normalized() * REELS * smoothstep(0, 0.2, t) + Vector3.DOWN * 2
 					me.shake = maxf(me.shake, 0.4)
 					if int(before * 9) != int(t * 9):
-						arena.play("snag", null, 0.97, 5)
+						arena.play("hook_link", null, 0.82 + 0.34 * minf(t, 1.0))
 			"back":
 				position = position.lerp(hand, 1 - exp(-delta * 7))
 				if position.distance_to(hand) < 0.6:

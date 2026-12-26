@@ -468,6 +468,26 @@ func encounter(a, which: String) -> bool:
 			Input.action_release("forward")
 			p.click = 0.08
 			await create_timer(3.8).timeout
+		"contact":
+			var h = put.call("hurler", 0, 6)
+			h.set_physics_process(false)
+			h.deed("whips", h.position, Vector3.RIGHT, 1.0)
+			await create_timer(0.46).timeout
+			a.play("hook_in")
+			for k in 9:
+				await create_timer(1.0 / 9).timeout
+				a.play("hook_link", null, 0.82 + 0.04 * k)
+			a.play("hook_out")
+			await create_timer(0.71).timeout
+			var wheel = put.call("wheel", 3, 7)
+			wheel.set_physics_process(false)
+			wheel.deed("snaps", wheel.position + Vector3.UP * 2, Vector3.RIGHT, 1.0)
+			await create_timer(0.87).timeout
+			a.play("coil", p.position + Vector3.UP)
+			await create_timer(0.28).timeout
+			a.play("lock_ribs")
+			await create_timer(0.58).timeout
+			assert("mill_arm" in a.heard and "unravel" in a.heard)
 		"climber", "wheel":
 			var giant = put.call(which, -2, 8)
 			giant.set_physics_process(false)

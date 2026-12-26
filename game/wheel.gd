@@ -1334,7 +1334,7 @@ func deed(what: String, where: Vector3, to: Vector3, much: float) -> void:
 			var off: Vector3 = (me.position - where) * Vector3(1, 0, 1)
 			if off.length() < ROUND + 0.7 and me.position.y < where.y + 1.0:
 				if chief.strikes(DIVE.hurts, where, to * 12 + off.normalized() * 3 + Vector3.UP * 3.5, true):
-					arena.play("shove", null, 0.84)
+					arena.play("rim_blow")
 			crush(where, ROUND + 0.6, to)
 		"burns":
 			arena.play("scorch", where)
@@ -1383,7 +1383,7 @@ func deed(what: String, where: Vector3, to: Vector3, much: float) -> void:
 			var off: Vector3 = (me.position - under) * Vector3(1, 0, 1)
 			if absf(off.dot(to)) < 3.3 and absf(off.dot(to.cross(Vector3.UP))) < 1.4 and me.position.y < ground + 3:
 				if chief.strikes(ROLL.hurts, under, to * 10 + to.cross(Vector3.UP) * signf(off.dot(to.cross(Vector3.UP))) * 6 + Vector3.UP * 4, true):
-					arena.play("shove", null, 0.71)
+					arena.play("tread_crush")
 			crush(under + to * 1.5, 2.2, to)
 		"crashes":
 			arena.play("headstone", where, 0.77, 2)
@@ -1425,7 +1425,7 @@ func deed(what: String, where: Vector3, to: Vector3, much: float) -> void:
 					break
 			chief.boulder(where, to, 24, 1.1, much)
 		"snaps":
-			arena.play("open_chest", where, 0.88)
+			arena.play("unravel", where)
 			for k in 6:
 				fling_limb(where + Vector3(randfn(0, 2), randfn(0, 2), randfn(0, 2)), k)
 			arena.spray(where, Vector3.UP, 3.0)
@@ -1433,7 +1433,7 @@ func deed(what: String, where: Vector3, to: Vector3, much: float) -> void:
 			var near: Array = nearest_part(me.position + Vector3.UP)
 			if near[1].distance_to(me.position + Vector3.UP) < 2.3 and me.safe <= 0:
 				if chief.strikes(18, near[1], ((me.position - near[1]) * Vector3(1, 0, 1)).normalized() * 6 + to * 5 + Vector3.UP * 2):
-					arena.play("shoulder", null, 0.9, 4)
+					arena.play("wing_rake")
 			if randf() < 0.4:
 				arena.play("wheel_cut", where, 0.89, -1)
 		"closes":
@@ -1442,7 +1442,7 @@ func deed(what: String, where: Vector3, to: Vector3, much: float) -> void:
 			var near: Array = nearest_part(me.position + Vector3.UP * 0.7)
 			if Vector2(near[1].x - me.position.x, near[1].z - me.position.z).length() < 1.55 and me.position.y < ground + 0.9 and me.safe <= 0:
 				if chief.strikes(COIL.hurts if much < 2.6 else 18, where + off.normalized() * much, off.normalized() * -5 + Vector3.UP * 3, much < 2.6):
-					arena.play("jaw", null, 0.78)
+					arena.play("lock_ribs")
 			for k in 3:
 				var out := Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * much
 				if arena.is_roof(where + out):

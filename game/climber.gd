@@ -1233,7 +1233,7 @@ func deed(what: String, at: Vector3, way: Vector3, much: float) -> void:
 			var off: Vector3 = me.position - at
 			if absf(off.dot(way)) < 1.7 and absf(off.dot(way.cross(Vector3.UP))) < 3.0 and off.y < SWEEP.high - 0.5 and me.safe <= 0:
 				if chief.strikes(SWEEP.hurts, at - way * 2, way * 12 + Vector3.UP * 4.5, true):
-					arena.play("shove", null, 0.79)
+					arena.play("hand_slam")
 			for e in arena.near(at, 2.6):
 				if not e.boss and not e.thrown and (not arena.coop or arena.coop.mine(e)):
 					arena.hurl(e, way + Vector3.UP * 0.1, 15)
