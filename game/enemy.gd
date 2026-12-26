@@ -104,6 +104,8 @@ var slow := 0.0 # seconds left of each of these
 var pinned := 0.0
 var hurled_at := -99 # the step in which arena.hurl was asked to throw it
 var rouse: RefCounted # getup.gd, while it gets off the floor
+var clutch: RefCounted # throat.gd, while somebody has it by the throat
+var bowls := 0.0 # seconds in which it knocks over whoever it flies into
 var stake: RefCounted # stake.gd, while a bolt holds it to a wall
 var spared := 0 # health that a hit has to leave it
 var frozen := 0.0
@@ -848,6 +850,9 @@ func _physics_process(delta: float) -> void:
 	if dying > 0:
 		last_moments(delta)
 		return
+	if clutch:
+		clutch.step(delta)
+		return
 	if stake and frozen <= 0:
 		stake.step(delta)
 		return
@@ -1049,6 +1054,10 @@ func jostle() -> void:
 	var beside := 0.0
 	for other in get_tree().get_nodes_in_group("enemies"):
 		var away: Vector3 = position - other.position
+		if other.clutch and other != self: # whoever is in your fist stays there, so they'd be pushed right into your face
+			away = (position - arena.player.position) * Vector3(1, 0, 1)
+			crowding += away.normalized() * clampf((1.8 - away.length()) * 6, 0, 1.6)
+			continue
 		if absf(away.x) > 1.2 or absf(away.z) > 1.2 or other == self or slams and not other.slams: # the rest get out of its way
 			continue
 		away.y = 0
@@ -1136,7 +1145,7 @@ func disturbed() -> bool:
 
 # Not in the middle of anything, so somebody else can go on with it.
 func calm() -> bool:
-	return not disturbed() and frozen <= 0 and getting_up <= 0 and casting < 0 and rising <= 0 and kept <= 0 and strike > wind_up + STRIKE
+	return not disturbed() and not clutch and frozen <= 0 and getting_up <= 0 and casting < 0 and rising <= 0 and kept <= 0 and strike > wind_up + STRIKE
 
 # It has just become yours, and it may have been in the middle of something you know nothing about.
 func taken_over() -> void:
@@ -1287,7 +1296,7 @@ func spit() -> void:
 	orb.aim(arena.player.position + Vector3.UP * 1.25, SPIT * (1.35 if orb.flesh else 1.0))
 	arena.game.add_child(orb)
 	if arena.coop:
-		arena.coop.net.tell("spit", [orb.position, orb.velocity, orb.flesh])
+		arena.coop.net.tell("spit", [orb.position, orb.velocity, orb.flesh, false])
 	arena.play("lob" if orb.flesh else "spit", orb.position)
 
 # --- What a boss does that happens to everybody ---
@@ -2044,7 +2053,7 @@ func redraw(i: int) -> void:
 
 func lose(i: int) -> void:
 	arena.play("crack", position)
-	if i > 1 and health > 0 and arena.has("drinker"):
+	if i > 1 and health > 0 and arena.has("drinker") and not clutch: # those in your fist lose theirs to others
 		arena.player.mend(8)
 	if i < 2:
 		if not boss and health > 0:
@@ -2060,7 +2069,7 @@ func lose(i: int) -> void:
 		if rouse: # it was getting up. What's still down there stays there
 			crawling = crawling or not rouse.old_hull.is_empty()
 			end_rouse()
-		if not crawling and not parts and health > 0 and rising <= 0:
+		if not crawling and not parts and health > 0 and rising <= 0 and not clutch:
 			toppling = TOPPLE
 			lame_side = 1.0 if i in [4, 9] else -1.0 if i != HIPS else [-1.0, 1.0].pick_random()
 		elif not parts:
@@ -2122,6 +2131,8 @@ func vanish(piece: Dictionary) -> void:
 
 # Crawlers are low and long.
 func set_hull() -> void:
+	if clutch: # it hangs from a fist
+		return
 	if crawling:
 		hull.shape.radius = 0.48 * size # their heads are up
 		hull.shape.height = 1.7 * size
@@ -2152,6 +2163,8 @@ func limp(joined := true) -> void:
 		arena.hush(fire_cry)
 	if parts:
 		return
+	if clutch:
+		clutch.let_go(false)
 	if casting >= 0:
 		stop_casting()
 	hull.disabled = true
@@ -2321,7 +2334,7 @@ func fly(delta: float) -> void:
 # Knocks down everyone a thrown one meets, once each. With Dominoes they fly on, into the next one.
 func run_over(at: Vector3, reach: float, way: Vector3) -> void:
 	for e in arena.near(at, reach):
-		if e in met or e.rising > RISE * 0.6 or e.thrown:
+		if e in met or e.rising > RISE * 0.6 or e.thrown or e.clutch:
 			continue
 		met.append(e)
 		arena.play("plough", e.position, 1.1)
@@ -2433,7 +2446,8 @@ func tumble(delta: float) -> void:
 		arena.shell.pierce(torso.position, torso.position + torso.linear_velocity * delta * 3)
 		if goals: # thrown over the walls
 			arena.shell.burst_through(torso.position, torso.position + torso.linear_velocity * delta)
-	if held <= 0 and torso.linear_velocity.length() > 6 and (ram or thrown and arena.has("dominoes")):
+	bowls -= delta
+	if held <= 0 and torso.linear_velocity.length() > 6 and (ram or bowls > 0 or thrown and arena.has("dominoes")):
 		run_over(position, 1.5 if ram else 1.9, torso.linear_velocity.normalized())
 	if goals:
 		fly(delta)

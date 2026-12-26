@@ -61,6 +61,52 @@ for fit: String in Guns.FITS: # and with everything the gunsmith has
 	for key: String in ["shoot", "gadget", "aim"]:
 		Input.action_release(key)
 	await get_tree().create_timer(0.1).timeout
+player.guns.assign([Guns.make("sawed_off"), Guns.make("pistol")])
+player.equip(0)
+var seize := func(kind: String) -> Enemy: # one of them by the throat, with the rest right behind it
+	await crowd.call(16)
+	var e = put(kind, 0.0, 1.4)
+	if kind == "floater":
+		e.air = 1.0
+		e.position.y += 1.9
+	await get_tree().create_timer(0.1).timeout
+	player.grabs.take_throat(e)
+	await watch.call("a %s by the throat" % kind, 0.7)
+	return e
+await seize.call("walker")
+for k in 12:
+	player.god = false
+	player.safe = 0
+	player.hurt(12, player.position + Vector3(0, 0, -2))
+	player.god = true
+	if k < 7:
+		await get_tree().create_timer(0.1).timeout
+await watch.call("torn apart in your fist", 0.6)
+for k in 4:
+	player.melee()
+	await watch.call("slapping them with what's left of it", 0.5)
+await seize.call("host")
+for k in 3:
+	player.god = false
+	player.safe = 0
+	player.hurt(12, player.position + Vector3(0, 0, -2))
+	player.god = true
+await watch.call("a host opens in your fist", 2.2)
+if player.leech:
+	player.leech.hurt(9999)
+await seize.call("runner")
+Input.action_press("aim")
+await get_tree().create_timer(0.3).timeout
+player.shoot(player.weapon())
+Input.action_release("aim")
+await watch.call("your gun under its chin", 0.7)
+for kind: String in ["walker", "host", "floater"]:
+	await seize.call(kind)
+	player.melee()
+	await watch.call("a %s kicked off" % kind, 1.4)
+await seize.call("spitter")
+await watch.call("a spitter pointed at them", 1.6)
+player.holds.drop("throat")
 player.camera.rotation.x = 0
 player.guns.assign([Guns.make("bow", 2), Guns.make("pistol")])
 player.equip(0)

@@ -10,6 +10,8 @@ var arena: Node3D
 var velocity := Vector3.ZERO
 var life := 7.0
 var flesh := false # torn off, not spat out
+var at_them := false # somebody holds the one it came out of by its throat, so it's for the others
+var ours := true # and that's you, so it hurts them here and nowhere else
 var blobs: Array[MeshInstance3D] = []
 var drips := CPUParticles3D.new()
 
@@ -50,10 +52,14 @@ func aim(at: Vector3, speed: float) -> void:
 func _physics_process(delta: float) -> void:
 	velocity.y -= DROP * delta
 	var next := position + velocity * delta
-	var hit: Dictionary = arena.ray(position, next, Arena.WORLD | Arena.PLAYER)
+	var hit: Dictionary = arena.ray(position, next, Arena.WORLD | (Arena.ENEMY if at_them else Arena.PLAYER))
 	life -= delta
 	if hit and hit.collider == arena.player:
 		arena.player.hurt(10, position - velocity)
+	elif hit and hit.collider.get("clutch"): # whoever you're holding
+		hit.collider.clutch.catches(10, position - velocity)
+	if at_them and ours and (hit or life <= 0):
+		eats(hit.position if hit else position)
 	if hit or life <= 0:
 		arena.by_itself(splash.bind(hit)) # everybody has this one
 		queue_free()
@@ -67,6 +73,18 @@ func _physics_process(delta: float) -> void:
 		var t := life * 13 - k * 1.1
 		blobs[k].scale = Vector3(1 + sin(t) * 0.22, 1 - sin(t) * 0.22, 1.15)
 		blobs[k].position = Vector3(sin(t * 0.7) * 0.03 * k, cos(t * 0.9) * 0.03 * k, k * 0.15)
+
+# It eats into whoever is there, and they don't see where they're going.
+func eats(at: Vector3) -> void:
+	for e in arena.near(at + Vector3.DOWN * 0.9, 1.9):
+		if arena.player.holds.keeps(e) or e.rising > 0:
+			continue
+		if not e.boss and e.pieces.size() >= e.own:
+			e.wound([0, 0, 3, 5].pick_random(), Vector3(randf_range(-0.15, 0.15), randf_range(-0.15, 0.15), -0.1), 45)
+		e.slow = 2.0
+		e.hurt(int(45 * e.toughness(arena.wave)))
+		if e.health > 0:
+			e.stagger(velocity, 5)
 
 func splash(hit: Dictionary) -> void:
 	arena.play("acid_meat" if flesh else "acid", position)

@@ -80,7 +80,7 @@ func has(what: String) -> bool:
 
 # From the hip, with the trigger held.
 func fanning() -> bool:
-	return has("fan") and me.aim < 0.3 and me.hands.size() == 1
+	return has("fan") and me.aim < 0.3 and me.hands.size() == 1 and me.one.much <= 0
 
 # Your left hand has something to do.
 func busy() -> bool:
@@ -209,9 +209,13 @@ func reloads(g: Dictionary) -> float:
 	return Guns.FITS[g.fit].quick if flick else 1.0
 
 func tracks(id: String) -> Dictionary:
+	if me.one.alone() and id == "pistol":
+		return me.one.BELT
 	return Guns.FITS.tape.reload if flick and has("taped") else Armory.MODELS[id].get("reload", {})
 
 func events(id: String) -> Array:
+	if me.one.alone() and id == "pistol":
+		return me.one.EVENTS
 	return Guns.FITS.tape.events if flick and has("taped") else Armory.MODELS[id].get("events", [])
 
 # --- The pillow ---

@@ -62,6 +62,9 @@ var rub := 0.0
 var landed := false # it really is there, and not only on its way
 var since := 0.0 # seconds since it landed, or since it came up
 var slips := 0.0 # seconds it has been out of reach
+var place: Callable # where it is while something else has it (hold_on)
+var grips := false # and whether it's a fist then
+var booted := 9.0 # seconds since your boot went into somebody (throat.gd)
 var glued := 0.0 # 1 while your fist goes exactly where its chest goes. A blow shakes it off for a moment
 
 func _init(player: CharacterBody3D) -> void:
@@ -249,6 +252,23 @@ func step(delta: float) -> void:
 		f.tip = lerpf(-0.75, 0.3, f.t) * minf(speed / me.SPEED, 1)
 		f.yaw = lerp_angle(f.yaw, facing - side * 0.12, 1 - exp(-delta * 12))
 
+	boot(delta)
+
+# Your right foot leaves the floor, and goes up and out in front of you.
+func boot(delta: float) -> void:
+	booted += delta
+	if booted > 0.44:
+		return
+	var f := feet[0]
+	var much := smoothstep(0, 0.09, booted) * (1 - smoothstep(0.2, 0.44, booted))
+	var stands: Vector3 = me.position + me.basis * Vector3(0.12, 0, 0.05)
+	f.at = stands.lerp(me.position + me.basis * Vector3(0.03, 0.98 + clampf(me.camera.rotation.x, -0.4, 0.2) * 0.4, -0.78), much) + Vector3.UP * sin(clampf(much, 0, 1) * PI) * 0.12
+	f.tip = 1.15 * much
+	f.yaw = me.rotation.y
+	f.down = false
+	f.t = 1.0
+	f.from = f.at - me.position
+
 # What a foot stands on. On the stairs that's the middle of a step, and never over an edge.
 func floor_at(at: Vector3, here: Vector3) -> Vector3:
 	var arena: Node3D = me.arena
@@ -266,6 +286,22 @@ func floor_at(at: Vector3, here: Vector3) -> Vector3:
 
 # --- Your left hand ---
 
+# Something has it (holds.gd): it goes there, off whatever gun you hold, and stays exactly there until lets_go. where: returns a
+# Transform3D in the world, and is asked before every frame. `facing_it` makes one from a spot on something. shape: "fist" or "open".
+func hold_on(where: Callable, shape := "fist") -> void:
+	place = where
+	grips = shape == "fist"
+
+func lets_go() -> void:
+	place = Callable()
+
+# A fist there, on the end of your forearm: no wrist bends. into: which way it reaches.
+func clenched(at: Vector3, into: Vector3) -> Transform3D:
+	var wrist := at - into * 0.1
+	var elbow: Vector3 = fold(-1, wrist, (me.camera.global_basis * Vector3(-0.6, -0.5, 0.8)).normalized())[1]
+	var along := (wrist - elbow).normalized()
+	return Transform3D(Basis.looking_at(along, Vector3.UP if absf(along.y) < 0.95 else -into), at)
+
 # A gun you can hold in one hand leaves the other free, unless it has something to do.
 func hand_free() -> bool:
 	return me.hands.size() == 1 and me.weapon().id in LIGHT and me.gun.visible and me.reloading <= 0 and me.blow > me.BLOW_TIME and me.aim <= 0 and me.dash < 0.2 \
@@ -276,6 +312,18 @@ func touch(delta: float) -> void:
 	look_again -= 1
 	tired -= delta
 	held_was = held
+	if place.is_valid():
+		on = "held"
+		foe = null
+		landed = false
+		quiet = 0.0
+		spot = place.call()
+		held = spot
+		if me.hands.size() < 2 or me.one.away >= 1: # that one is put away first
+			out = move_toward(out, 1, delta / 0.12)
+		return
+	if on == "held":
+		on = ""
 	if not hand_free():
 		on = ""
 		foe = null
@@ -373,11 +421,14 @@ func show_hand(t: float) -> void:
 		return
 	palm.show()
 	left.hide()
-	palm.get_child(0).visible = on != "zombie"
-	palm.get_child(1).visible = on == "zombie"
+	if on:
+		palm.get_child(0).visible = not (on == "zombie" or on == "held" and grips)
+		palm.get_child(1).visible = not palm.get_child(0).visible
 	var e := smoothstep(0, 1, out)
-	var from: Transform3D = me.gun.global_transform * me.hands[0].transform * left.transform
+	var from: Transform3D = me.gun.global_transform * me.hands[-1].transform * left.transform # a pair: from its holster
 	var to := held_was.interpolate_with(held, t)
+	if place.is_valid():
+		to = place.call()
 	if landed and glued > 0 and can_hold(foe, 9.0, -1.0): # it doesn't slip on what it holds
 		to = to.interpolate_with(contact(), smoothstep(0, 1, glued))
 	var turn := from.basis.orthonormalized().get_rotation_quaternion().slerp(to.basis.orthonormalized().get_rotation_quaternion(), e)

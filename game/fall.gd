@@ -66,6 +66,7 @@ const LIDS := [[0, 1], [LANDS - 0.02, 1], [LANDS, 0], [1.75, 0], [1.95, 0.3], [2
 var me: CharacterBody3D
 var arena: Node3D
 var how := "" # stand, stagger or down; empty when it's over
+var pushed := false # by a friend, not by a KABOOM
 var t := 0.0 # seconds since it hit you
 var away := Vector3.ZERO # which way it pushes
 var far := 0.0 # and how many metres
@@ -115,12 +116,12 @@ func knock_down(way: Vector3) -> void:
 # A friend has run into you. way: which way they were going.
 func knocked(way: Vector3) -> void:
 	arena = me.arena
-	if how != "" or steady > 0 or me.down or me.suit or me.wrestles() or arena.over or arena.coop and arena.coop.busy:
+	if how != "" or steady > 0 or me.down or arena.over or arena.coop and arena.coop.busy or not me.holds.take("knocked"):
 		return
 	steady = UPRIGHT
-	me.kit.cancel()
 	var flat := (way * Vector3(1, 0, 1)).normalized()
 	hit("knocked" if me.is_on_floor() and me.get_floor_normal().y > 0.98 else "stagger", flat if flat else me.basis.z) # on the stairs you hold on
+	pushed = true
 	arena.play("gear_slam", null)
 
 # A friend pulls you up, or it's over.
@@ -136,13 +137,16 @@ func struck(from: Vector3) -> void:
 		me.suit.rocked(from)
 		return
 	var lee: Dictionary = arena.shelter(me.position, from)
-	how = "down" if not lee else "stand" if lee.whole else "stagger"
-	if how == "down" and me.is_on_floor() and me.get_floor_normal().y < 0.98: # you hold on to the stairs
-		how = "stagger"
-	hit(how, -from, lee)
+	var falls := "down" if not lee else "stand" if lee.whole else "stagger"
+	if falls == "down" and me.is_on_floor() and me.get_floor_normal().y < 0.98: # you hold on to the stairs
+		falls = "stagger"
+	hit(falls, -from, lee)
 
 func hit(with: String, way: Vector3, lee := {}) -> void:
+	if with in ["down", "stagger"]:
+		me.holds.take("floored" if with == "down" else "staggered")
 	how = with
+	pushed = false
 	t = 0
 	pace = 1.0
 	slides = Vector3.ZERO
@@ -417,7 +421,7 @@ func hold_up(delta: float) -> void:
 		to = 1.0
 	elif how in ["", "stand"] and bomb.since > SHIELDS.from and wave < (1.1 if how == "stand" else 0.0):
 		to = 1.0
-	var busy: bool = me.hands.size() > 1 or me.reloading > 0 or me.draw > 0 or me.blow <= me.BLOW_TIME or arena.over or me.hands_full()
+	var busy: bool = me.hands.size() > 1 or me.reloading > 0 or me.draw > 0 or me.blow <= me.BLOW_TIME or arena.over or me.hands_full() or me.holds.one_hand()
 	if busy:
 		to = 0.0
 	raised = move_toward(raised, to, delta * (1 / SHIELDS.takes if to and planted == null else 5.0 if busy or planted != null or how in ["down", "stagger", "knocked"] else 0.8))

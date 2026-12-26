@@ -72,7 +72,7 @@ for what: String in ["slap", "sweep", "grab", "toss", "feed"]:
 	player.position = titan.spot(7.0, 0.0, 0.05)
 	titan.begin(what)
 	await watch.call("it does this: " + what, 3.2)
-	titan.let_you_go()
+	titan.let_go()
 	titan.begin("hangs")
 titan.wear_out(0, 0.2)
 titan.wear_out(1, 0.2)

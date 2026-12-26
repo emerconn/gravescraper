@@ -768,7 +768,7 @@ class Hook extends Node3D:
 				position = next if not hit else hit.position
 				var chest: Vector3 = me.position + Vector3.UP * 1.0
 				if chest.distance_to(position) < 0.95 and me.dodged > me.DODGE.safe and not me.down and not me.fall.helpless() and not arena.over:
-					mood = "has" if not me.suit else "back" # nobody reels that in
+					mood = "has" if me.holds.take("rope", self) else "back" # nobody reels the iron coffin in
 					t = 0
 					had = who.health
 					me.hurt(8 if not me.suit else 30, position)
@@ -809,13 +809,13 @@ class Hook extends Node3D:
 
 	func let_go() -> void:
 		if mood == "has":
-			arena.player.dragged = Vector3.ZERO
+			arena.player.holds.end("rope")
 		mood = "back"
 		t = 0
 
 	func _exit_tree() -> void:
 		if mood == "has" and arena and is_instance_valid(arena.player):
-			arena.player.dragged = Vector3.ZERO
+			arena.player.holds.end("rope")
 
 	# It sags when it's slack.
 	func chain(hand: Vector3) -> void:

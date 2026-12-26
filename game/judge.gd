@@ -116,7 +116,7 @@ func _physics_process(delta: float) -> void:
 func burn() -> void:
 	var hurts := int(HURTS * sqrt(arena.Enemy.toughness(arena.wave)))
 	for e in arena.near(position, WIDE + 0.8):
-		if e.rising > 1.2 or e == arena.player.leech:
+		if e.rising > 1.2 or arena.player.holds.keeps(e):
 			continue
 		var dead: bool = e.health <= hurts
 		arena.player.smith.light(e, 4.0, hurts / 3)

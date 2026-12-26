@@ -92,6 +92,7 @@ func pull_cord(goal: Node3D, i: int) -> void:
 	take_up("cord", grip)
 
 func take_up(what: String, thing: Node3D) -> void:
+	me.holds.take(what if what in ["soda", "cord"] else "pocket")
 	how = what
 	prop = thing
 	t = 0.0
@@ -133,9 +134,6 @@ func once(when: float) -> bool:
 
 func step(delta: float) -> void:
 	if how == "":
-		return
-	if arena.over or me.fall.helpless():
-		cancel()
 		return
 	t += delta
 	if how == "soda":

@@ -1428,8 +1428,7 @@ func _physics_process(delta: float) -> void:
 		if far < nearest and s.within(far):
 			nearest = far
 			shop = s
-	if shop and Input.is_action_just_pressed("use") and not player.hands_full():
-		shop.use()
+	player.grabs.step(delta)
 	if vigil and vigil.busy() and not next: # nobody else comes, and it isn't over while one of them still lies there
 		return
 	if next:
@@ -1959,9 +1958,9 @@ func wake(many: int) -> void:
 	timer = minf(timer, 0.4)
 
 # Something was living in this one, or in the mystery box. It counts as alive from now on, so the floor isn't cleared without it.
-func hatch(host: Node3D) -> void:
+func hatch(host: Node3D) -> Leech:
 	if quiet: # whoever killed it says what came out
-		return
+		return null
 	var l := Leech.new()
 	l.arena = self
 	l.host = host if host is Enemy else null
@@ -1973,6 +1972,7 @@ func hatch(host: Node3D) -> void:
 	alive += 1
 	if coop:
 		coop.born(l, coop.net.me, -1)
+	return l
 
 func earn(points: int) -> void:
 	if quiet:

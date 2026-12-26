@@ -489,7 +489,7 @@ func watch_you(delta: float) -> void:
 		scare = {}
 		return
 	var p = arena.player
-	if p.wrestles() or p.fall.helpless() or p.down:
+	if p.holds.has("face") or p.holds.has("knife") or p.fall.helpless() or p.down:
 		return
 	var turned: bool = scare.off > 1.2 and turned_away(scare.at) < 0.7
 	var runs: bool = p.sprinting and not scare.ran
@@ -847,11 +847,21 @@ func end(t: Dictionary) -> void:
 		if not arena.player.leech:
 			arena.city.dim = 1.0
 
+# That, for holds.gd.
+class Leg extends RefCounted:
+	var haunt: Node
+	var t: Dictionary
+	func _init(of: Node, touch: Dictionary) -> void:
+		haunt = of
+		t = touch
+	func still() -> bool: return is_instance_valid(haunt) and t.has("grip")
+	func let_go() -> void: haunt.lets_loose(t)
+	func says() -> String: return haunt.prompt()
+
 # Whatever had you by the leg.
 func lets_loose(t: Dictionary) -> void:
-	if t.has("grip"):
-		arena.player.dragged = Vector3.ZERO
-	t.erase("grip")
+	if t.erase("grip"):
+		arena.player.holds.end("leg")
 
 # Somebody hit its hand: with a shot (player.gd's trace), a blast, a boot. It lets go of whatever it had, and the phone goes black.
 # A giant's takes a few.
@@ -1111,7 +1121,7 @@ func do_rise(t: Dictionary, delta: float) -> bool:
 		arena.dig(t.to + Vector3.UP * 0.1, 1.6)
 		sound("buried_fist", t.to, 1.05)
 		p.shake = maxf(p.shake, clampf(0.9 - t.to.distance_to(p.position) / 12, 0, 0.7))
-		if flat(p.position, t.to) < GRABS and absf(p.position.y - t.to.y) < 0.6 and p.is_on_floor() and p.dodging <= 0 and p.safe <= 0 and not p.suit and not p.dragged and not p.wrestles() and not p.fall.helpless() and not p.down: # by the leg
+		if flat(p.position, t.to) < GRABS and absf(p.position.y - t.to.y) < 0.6 and p.is_on_floor() and p.dodging <= 0 and p.safe <= 0 and not p.down and p.holds.can_you(p.Holds.HURT) and p.holds.take("leg", Leg.new(self, t)): # by the leg
 			var ahead: Vector3 = (-p.camera.global_basis.z * Vector3(1, 0, 1)).normalized()
 			var hand := grow(t, 0.88) # out of the floor right before you, where you see it, and never around your eyes
 			hand.from_there(Vector3(p.position.x, t.to.y, p.position.z) + ahead * 0.92 + Vector3.UP * 0.36, Vector3.UP - ahead * 0.22, -ahead, 1.7)

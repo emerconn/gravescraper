@@ -86,6 +86,8 @@ var invite := Button.new() # brings a friend into your tower
 var invited := 0.0 # seconds since you copied the link
 var console := Console.new()
 var keep_best: Callable # saves it
+var learn: Callable # and that you've done this once more
+var known := {} # how often you've done something the tags explain, over all your games
 var sensitivity := HSlider.new() # multiplies the player's base sensitivity
 var movement := HSlider.new() # how much of your body's movement the view follows, 0-1
 var volume := HSlider.new() # of everything, 0-1
@@ -196,10 +198,21 @@ func remember() -> void:
 		c.hide()
 		add_child(c)
 	arena.best = maxi(arena.best, config.get_value("score", "best", 0))
+	for what: String in config.get_section_keys("learnt") if config.has_section("learnt") else PackedStringArray():
+		known[what] = config.get_value("learnt", what)
+	learn = func(what: String) -> void:
+		known[what] = learnt(what) + 1
+		if known[what] < 12: # by then you do
+			config.set_value("learnt", what, known[what])
+			config.save(SETTINGS)
 	keep_best = func() -> void:
 		if arena.best > config.get_value("score", "best", 0):
 			config.set_value("score", "best", arena.best)
 			config.save(SETTINGS)
+
+# A tag tells you about something the first few times, and then you know.
+func learnt(what: String) -> int:
+	return known.get(what, 0)
 
 # The FPS counter changes twice a second. The slowest frame shows hitches that the average hides.
 func _process(delta: float) -> void:
@@ -815,8 +828,12 @@ func paint_cross() -> void:
 	var empty: bool = s.mag and p.weapon().ammo == 0 and p.reloading <= 0 and s.get("mode") != "swing" and not s.has("heat") and not p.weapon().has("away")
 	if empty: # right where you look
 		var beats := 0.6 + 0.4 * sin(time * 16)
-		if p.weapon().reserve:
-			key(at + Vector2(-13, 62), "R", 20)
+		var where := at + (Vector2(-13, 62) if asked == "" else Vector2(40, -14)) # not on a paper tag
+		if p.one.alone() and not p.one.reloads(p.weapon()) and not p.holds.has("club"): # you need the other hand for that
+			if p.holds.has("throat"): # and somebody's in it
+				key(where, "V", 20)
+		elif p.weapon().reserve:
+			key(where, "R", 20)
 		else:
 			text(at + Vector2(0, 92), "EMPTY", 30, Color(Color("ff3a26"), beats), 0)
 
@@ -941,31 +958,30 @@ func paint_prompt() -> void:
 	if arena.player.leech:
 		paint_leech()
 		return
-	var what: String = arena.shop.prompt() if arena.shop and not arena.player.hands_full() else ""
-	var stands: bool = what == ""
-	for d: Variant in arena.player.kit.flying if stands else []: # something of yours that stands there
-		if is_instance_valid(d) and d.has_method("prompt") and d.prompt():
-			what = d.prompt()
-	for wants: Variant in [arena.goal, arena.relic, arena.haunt]:
-		if what == "" and wants:
-			what = wants.prompt()
+	var grabs = arena.player.grabs
+	var what: String = grabs.tag()
+	var stands: bool = grabs.what != "shop" or not arena.shop or what != arena.shop.prompt() # nothing you'd pay for
+	if what == "" and arena.haunt:
+		what = arena.haunt.prompt()
 	if what != asked:
 		if asked == "":
 			asked_for = 0
 		asked = what
 	if what == "":
 		return
-	var usable := what.begins_with("[F] ")
-	what = what.trim_prefix("[F] ")
+	var usable := what.begins_with("[")
+	var button := what.get_slice("]", 0).substr(1) if usable else ""
+	what = what.substr(button.length() + 3) if usable else what
+	var first := 44 + key_width(button, 20) - key_width("F", 20) if usable else 0.0
 	var cost := ""
 	if "  $" in what: # on a corner of its own
 		cost = "$" + thousands(int(what.get_slice("  $", 1)))
 		what = what.get_slice("  $", 0)
 	var room := ink.size.x - 120
 	var size := fitting(what, room, [24, 20, 17])
-	var width := plain.get_string_size(what, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + (44 if usable else 0)
+	var width := plain.get_string_size(what, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + first
 	var price := heavy.get_string_size(cost, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x + 22 if cost else 0.0
-	var more: Array[String] = arena.shop.details() if not stands else ([] as Array[String])
+	var more: Array[String] = arena.shop.details() if not stands else grabs.more()
 	var wide := width + price
 	for line in more:
 		wide = maxf(wide, plain.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x)
@@ -978,8 +994,8 @@ func paint_prompt() -> void:
 	ink.draw_circle(Vector2(-wide / 2 + 12, -36 + high / 2), 4.5, Color("1a120c"))
 	var x := -(width + price) / 2 + 6
 	if usable:
-		key(Vector2(x, -24), "F", 20)
-	text(Vector2(x + (44 if usable else 0), 0), what, size, WRITING, -1, plain, 0)
+		key(Vector2(x, -24), button, 20)
+	text(Vector2(x + first, 0), what, size, WRITING, -1, plain, 0)
 	if cost:
 		text(Vector2(x + width + 14, 3), cost, 30, Color("a3130c") if poor else Color("2f5a1c"), -1, heavy, 0)
 		if poor:

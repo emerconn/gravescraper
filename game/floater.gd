@@ -30,6 +30,7 @@ var lean := Vector3.ZERO # of the whole body
 var rolling := 0.0
 var high := LOW
 var was := Vector3.ZERO
+var tossed := false # by you, so it bursts on whatever it meets
 var wait_drip := 0.0
 var gurgle := randf_range(1, 3)
 
@@ -58,6 +59,9 @@ func floats() -> bool:
 	return not empty and rising <= 0 and not parts and getting_up <= 0 and dying <= 0
 
 func _physics_process(delta: float) -> void:
+	if clutch and floats():
+		clutch.step(delta)
+		return
 	if not floats() or pinned > 0 or frozen > 0:
 		if not leaking and (rising > 0 or parts or empty):
 			air = move_toward(air, 0.0, delta * 2)
@@ -114,6 +118,21 @@ func _physics_process(delta: float) -> void:
 	swell()
 	hang()
 	drip(delta)
+	if tossed and (get_slide_collision_count() or drift.length() < 5 or arena.near(position + Vector3.DOWN * 0.6, 1.9).size() > 1):
+		hurt(health * 100 + 1)
+
+# On somebody's arm, by a leg (throat.gd). It strains upwards and turns, and fills up until it bursts.
+func balloon(delta: float, _floor_y: float) -> void:
+	stride += delta * (1.5 + fuse * 5)
+	flinch = move_toward(flinch, 0, 0.07)
+	jolt = jolt.lerp(Vector3.ZERO, 0.06)
+	air = 1.0
+	drift = Vector3.ZERO
+	vent(delta)
+	swell()
+	hang()
+	drip(delta)
+	squeeze(delta * clutch.FUSE)
 
 func shows() -> Array:
 	return [roundi(air * 255), clampi(roundi(fuse / FUSE.time * 255), 0, 255)]
@@ -270,6 +289,8 @@ func swept(way: Vector3) -> void:
 # The skin gives way: rags of it everywhere, everything that hung from it, and a shower of acid.
 func go_off(burnt := false) -> void:
 	arena.hush(pressure)
+	if clutch:
+		clutch.let_go(false)
 	burst_open = true
 	burst = true
 	health = 0

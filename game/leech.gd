@@ -1,6 +1,7 @@
 extends "res://game/enemy.gd"
 # The parasite that bursts out of a dead host. It scuttles at you, rears up, leaps for your face and sucks you dry until
 # you rip it off (player.gd, struggle) and finish it with a knife (stab.gd). Step aside or dodge and the leap misses.
+# If you hold somebody by the throat and it comes from ahead, it lands on their back, and climbs over their head to yours (ride).
 # It counts as a zombie, so everything that hurts those hurts this. It has no body parts though, so anything about those does nothing.
 # Blades and the bow's chain cut it in two, whatever its health is (halve).
 
@@ -11,6 +12,8 @@ const HATCH := 0.6 # seconds it squirms inside the body first
 const LEAP := {near = 3.4, wind_up = 0.4, reach = 0.8} # reach: from its middle to your eyes
 const SUCK := {damage = 5, every = 0.7}
 const REST := 7.0 # seconds your face is left alone after one came off it, so a nest of them can be fought off
+const RIDE := {takes = 1.5, reach = 0.75} # seconds from the back of somebody you're holding to your face
+const OVER := [Vector3(-0.1, -0.62, 0.34), Vector3(-0.3, -0.12, 0.3), Vector3(-0.35, 0.16, 0.1), Vector3(-0.2, 0.5, 0.0), Vector3(0, 0.52, -0.16), Vector3(0, 0.42, -0.4)] # the way it goes, as their head sees it: up their back, past their ear, where it looks at you, and over the top
 const DAZED := {born = 0.35, missed = 0.7, thrown = 2.2} # seconds on its back
 const LINKS := [0.25, 0.29, 0.31, 0.27, 0.2, 0.12] # how wide each piece of it is, head first
 const LINK := 0.13 # and how long
@@ -32,6 +35,10 @@ var stains: Node3D # what sticks to your eyes
 var links: Array[Node3D] = []
 var legs: Array[Node3D] = []
 var lunge := 0.0 # how far along its ripple is
+var rides: RefCounted # throat.gd, while it's on the back of whoever you're holding
+var rode := 0.0 # for how long
+var got_on := 0.6 # and how far up: it leaps at their back, or runs up their legs
+var at_you := false # it comes out of its host right in front of your face, and doesn't land first
 var in_hand := false # you hold it by the neck, alive or dead
 var cord: Array[Vector3] = [] # where its links are then, and were a step ago
 var cord_was: Array[Vector3] = []
@@ -232,7 +239,7 @@ func disturbed() -> bool:
 	return held > 0 or flying
 
 func calm() -> bool:
-	return rising <= 0 and not (on or in_hand or flying) and winding <= 0 and held <= 0 and dazed <= 0
+	return rising <= 0 and not (on or in_hand or flying or rides) and winding <= 0 and held <= 0 and dazed <= 0
 
 func taken_over() -> void:
 	hull.position.y = 0.32
@@ -257,6 +264,9 @@ func _physics_process(delta: float) -> void:
 	if on:
 		suck(delta)
 		return
+	if rides:
+		ride(delta)
+		return
 	if position.y < ground - FALL:
 		hurt(health)
 		return
@@ -280,6 +290,8 @@ func _physics_process(delta: float) -> void:
 		if leaping:
 			var up := clampf(velocity.y * 0.12, -0.7, 0.7)
 			body.rotation = Vector3(lerp_angle(body.rotation.x, up + 0.15, 0.3), 0, 0) # mouth first
+			if climbs_on():
+				return
 			if can_latch() and (position + Vector3.UP * 0.2).distance_to(arena.player.camera.global_position) < LEAP.reach:
 				latch()
 				return
@@ -317,6 +329,8 @@ func _physics_process(delta: float) -> void:
 		arena.dig(position, 0.8)
 		return
 	var waiting := waits()
+	if not waiting and dist < 2 and climbs_on(): # whoever you're holding is in its way
+		return
 	if winding > 0 and not waiting: # rears up and shows you its teeth
 		winding -= delta
 		velocity = Vector3(0, velocity.y, 0)
@@ -366,12 +380,15 @@ func waits() -> bool:
 	return is_instance_valid(arena.player.leech) or arena.player.bare < REST or arena.player.down or arena.coop and arena.coop.busy
 
 func can_latch() -> bool:
-	return not arena.over and not waits() and arena.player.dodged > arena.player.DODGE.safe and not arena.player.suit
+	return not arena.over and not waits() and arena.player.dodged > arena.player.DODGE.safe and arena.player.holds.free_for("face")
 
 # A little ahead of where you're going, so it takes a real change of direction to make it miss.
 func leap() -> void:
 	var p = arena.player
 	var to: Vector3 = p.camera.global_position - Vector3.UP * 0.25 - position
+	var before: Node3D = p.holds.on.throat.it if p.holds.has("throat") and p.holds.on.throat.covers(position) else null
+	if before: # that's as far as it gets
+		to = before.pieces[1].mesh.global_position - position
 	var time := clampf(Vector2(to.x, to.z).length() / 8, 0.3, 0.5)
 	to += Vector3(p.velocity.x, 0, p.velocity.z) * time * 0.7
 	velocity = Vector3(to.x, to.y + 9 * time * time, to.z) / time
@@ -432,6 +449,89 @@ func hatch(delta: float) -> void:
 	leaping = false
 	impact = 0
 	body.rotation = Vector3(1.2, 0, 0)
+	if at_you and not waits():
+		leap()
+
+# --- On the back of whoever you're holding ---
+
+func climbs_on() -> bool:
+	var holds = arena.player.holds
+	if not holds.has("throat") or is_instance_valid(holds.on.throat.rider) or not holds.on.throat.covers(position - velocity * 0.1):
+		return false
+	var throat: RefCounted = holds.on.throat
+	var leg: bool = not flying and is_on_floor() and ((position - throat.it.position) * Vector3(1, 0, 1)).length() < 0.75
+	if not leg and position.distance_to(throat.it.pieces[1].mesh.global_position) > RIDE.reach:
+		return false
+	got_on = 0.1 if leg else 0.6
+	rides = throat
+	throat.rider = self
+	rode = 0.0
+	flying = false
+	leaping = false
+	velocity = Vector3.ZERO
+	body.transform = Transform3D.IDENTITY
+	throat.press.speed += Vector3(2.4, 0.8, 0)
+	throat.it.trunk.speed += Vector3(-6, randf_range(-3, 3), 0)
+	arena.player.shake = maxf(arena.player.shake, 0.5)
+	arena.play("clamp", position, 1.2)
+	arena.play("windup_teeth", position, 1.1, 2)
+	return true
+
+func ride(delta: float) -> void:
+	if not is_instance_valid(rides.it) or rides.over:
+		falls_off(Vector3.ZERO)
+		return
+	var before := rode
+	rode += delta
+	stride += delta
+	sit(rides.it.pieces[1].node.global_transform)
+	position = links[1].global_position - Vector3.UP * 0.2
+	kick_legs(0.8, false)
+	if fmod(before, 0.3) > fmod(rode, 0.3):
+		arena.play("scuttle", position, 1.2, 2)
+	if rode < RIDE.takes:
+		return
+	rides.rider = null
+	rides = null
+	body.transform = Transform3D.IDENTITY
+	if can_latch():
+		latch()
+	else:
+		falls_off(Vector3.UP * 2)
+
+# Every frame, before your arms are drawn. It hangs on, looks at you over their head, and then it comes.
+func sit(head: Transform3D) -> void:
+	var u := rode / RIDE.takes
+	var along := lerpf(got_on, 0.92, smoothstep(0, 0.3, u)) + 0.86 * smoothstep(0.55, 1, u) + sin(stride * 11) * 0.015
+	head = head.orthonormalized()
+	for k in links.size():
+		var at := on_the_way(along - k * LINK * 0.9)
+		var next := on_the_way(along - k * LINK * 0.9 + 0.05)
+		var way := head.basis * (next - at).normalized()
+		if k == 0: # its face is always towards you
+			way = way.lerp((arena.player.camera.global_position - head * at).normalized(), 0.75).normalized()
+		links[k].global_transform = Transform3D(Basis.looking_at(way, (head.basis * Vector3(0, 0.5, 1)).normalized() if absf(way.y) > 0.6 else Vector3.UP), head * at)
+
+func on_the_way(far: float) -> Vector3:
+	for k in OVER.size() - 1:
+		var long: float = OVER[k].distance_to(OVER[k + 1])
+		if far < long or k == OVER.size() - 2:
+			return OVER[k].lerp(OVER[k + 1], minf(far / long, 1.4))
+		far -= long
+	return OVER[-1]
+
+# They're gone, or it is: thrown off with them.
+func falls_off(speed_now: Vector3) -> void:
+	if rides and rides.rider == self:
+		rides.rider = null
+	rides = null
+	for link in links:
+		link.scale = Vector3.ONE
+	body.transform = Transform3D.IDENTITY
+	collision_mask = Arena.WORLD
+	velocity = speed_now + Vector3.UP * 1.5
+	flying = true
+	leaping = false
 
 # --- On your face ---
 
@@ -850,6 +950,9 @@ func hurt(amount: int, _head := false) -> void:
 
 func die() -> void:
 	health = 0
+	if rides:
+		rides.rider = null
+		rides = null
 	if on or in_hand:
 		let_go()
 		position += -arena.player.basis.z * 0.5
@@ -868,6 +971,8 @@ func die() -> void:
 func launch(dir: Vector3, power: float) -> void:
 	if rising > 0 or on or in_hand:
 		return
+	if rides:
+		falls_off(Vector3.ZERO)
 	held = 0
 	winding = 0
 	dir.y = 0
@@ -887,6 +992,8 @@ func stagger(way: Vector3, power: float) -> void:
 func grab(at: Vector3) -> void:
 	if rising > 0 or on or in_hand:
 		return
+	if rides:
+		falls_off(Vector3.ZERO)
 	flying = false
 	leaping = false
 	winding = 0

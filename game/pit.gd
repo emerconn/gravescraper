@@ -319,7 +319,7 @@ func drag(delta: float) -> void:
 		next_bite = 0.4
 	var hole := over_it()
 	for e in arena.near(position + Vector3.UP * 0.4, reach()):
-		if e == arena.player.leech:
+		if arena.player.holds.keeps(e):
 			continue
 		if e.boss or e.slams: # too much of it for the hole, but it loses some
 			if bites:

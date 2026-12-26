@@ -112,8 +112,6 @@ func is_over(dark: bool) -> void:
 			rigs[i].get_node("handle").material_override = arena.slate
 
 func play_old(delta: float) -> void:
-	if Input.is_action_just_pressed("use") and at_cord() >= 0 and not arena.shop and not arena.player.hands_full():
-		arena.player.kit.pull_cord(self, at_cord())
 	for i in burns.size():
 		if burns[i] <= 0:
 			shares[i] = maxf(shares[i] - delta * 0.04, 0)
@@ -296,7 +294,7 @@ func at_cord() -> int:
 	return -1
 
 func prompt() -> String:
-	return "[F] PULL THE CORD" if at_cord() >= 0 and arena.player.kit.how == "" else ""
+	return "[F] PULL THE CORD" if at_cord() >= 0 else ""
 
 # You, or somebody else.
 func pull(i: int) -> void:
@@ -364,8 +362,6 @@ func hear(all: Array, dead: int) -> void:
 		finish()
 
 func play_power(delta: float) -> void:
-	if Input.is_action_just_pressed("use") and at_cord() >= 0 and not arena.shop and not arena.player.hands_full():
-		arena.player.kit.pull_cord(self, at_cord())
 	for i in spots.size():
 		var here := to_global(spots[i])
 		var it := rigs[i]

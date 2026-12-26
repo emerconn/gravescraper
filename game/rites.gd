@@ -117,6 +117,9 @@ func subjects() -> Array:
 	return all.slice(0, 3 + maxi(arena.wave - 8, 0) / 4)
 
 func _physics_process(delta: float) -> void:
+	if clutch: # nobody casts anything with a fist round its throat
+		super(delta)
+		return
 	turn_on_you(delta)
 	super(delta)
 	if parts or health <= 0 or rising > 0 or is_queued_for_deletion():

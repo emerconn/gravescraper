@@ -216,7 +216,7 @@ func prompt() -> String:
 	return "[F] Climb into the iron coffin" if mood == "open" and can_board() else ""
 
 func can_board() -> bool:
-	return me.suit == null and not me.hands_full() and not me.fall.helpless() and not me.down and not arena.over and arena.shop == null \
+	return me.holds.can_you(me.Holds.USE) and not me.down and not arena.over and arena.shop == null \
 		and absf(me.position.y - position.y) < 1.5 and Vector2(me.position.x - position.x, me.position.z - position.z).length() < 2.4
 
 # --- Down from the sky ---
@@ -441,8 +441,6 @@ func stand_open(delta: float) -> void:
 		wisp.direction = Vector3.UP
 		wisp.life = 1.4
 		wisp.gravity = 0.8
-	if Input.is_action_just_pressed("use") and can_board():
-		board()
 
 func steam(many: int) -> void:
 	var turn := Basis(Vector3.UP, facing)
@@ -476,6 +474,7 @@ func board() -> void:
 	from = Transform3D(Basis(), me.position)
 	from_yaw = me.rotation.y
 	from_pitch = me.camera.rotation.x
+	me.holds.take("suit")
 	me.suit = self
 	me.reloading = 0
 	me.draw = 0

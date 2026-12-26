@@ -248,7 +248,7 @@ func pick() -> Node3D:
 	var best: Node3D
 	var least := INF
 	for e: Node3D in get_tree().get_nodes_in_group("enemies"):
-		if e.health <= 0 or e.rising > 0 or e == arena.player.leech:
+		if e.health <= 0 or e.rising > 0 or arena.player.holds.keeps(e):
 			continue
 		var far: float = e.position.distance_to(arena.player.position) + randf() * 4
 		if far < least and arena.ray(gun.global_position, e.position + Vector3.UP * 1.2, Arena.WORLD).is_empty():

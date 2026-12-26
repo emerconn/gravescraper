@@ -1,0 +1,797 @@
+extends RefCounted
+# One of them at the end of your arm, by its throat. It wants to eat you more than anybody behind it: it holds on to your sleeve,
+# snaps at you, and now and then its other hand gets through. What comes from ahead hits it and not you, and takes it apart, until all
+# you're holding is an arm, or a head that still snaps (club.gd). That's the only clock there is, and your own shots wind it up as well:
+# they go past its ear, or right through its face if that's where you point your gun.
+# F lets go of it, V kicks it off, and the right mouse button puts your gun under its chin.
+#
+# What it is decides what it's good for: the bloated one hangs over you by its leg like a balloon, about to burst (throw it), a spitter
+# has its back to you and spits where you look, a frozen one slides, and one that burns sets fire to whoever it touches (that's
+# smith.gd's fire). A host you kick away hatches where it lands, but blows open its chest, and then you have a moment before what's in
+# there comes out at you. And a parasite that leaps at you from ahead lands on its back (`rider`), and climbs over its head to yours.
+#
+# enemy.gd calls `step` instead of its own, `show_at` puts it at the end of your arm for every frame, and your fist goes where `fist`
+# says (limbs.gd). It never collides with anything itself: `room` pulls it in at a wall, and pushes you back if that isn't enough.
+
+const Arena := preload("res://game/arena.gd")
+const Gore := preload("res://game/gore.gd")
+const Orb := preload("res://game/orb.gd")
+const Club := preload("res://game/club.gd")
+const KINDS := ["walker", "runner", "spitter", "host", "summoner", "necromancer", "floater"] # nobody holds a brute like that
+const FAR := 0.86 # metres from your eyes to its neck: as far as an arm goes
+const TOES := 0.09 # you hold it up that far, so it stands on its toes
+const ASIDE := 0.46 # and how far to the left it is, in radians, so you can shoot past its ear
+const LEAST := 0.52 # nearer than that it can't come, not even between you and a wall
+const CLOSES := 0.13 # seconds until your fist is there
+const SURE := 0.4 # and until F lets go of it again
+const COVERS := 0.42 # what comes from further to the side than this gets past it
+const HARD := 1.5 # times as hard as they usually hit, and it's torn out of your hand
+const TRAILS := 0.6 # how far it can hang behind when you turn, in radians
+const KICK := {speed = 14.0, cost = 0.1, lands = 0.09, over = 0.44}
+const CLAWS := {first = 3.4, again = [2.2, 3.4], winds = 0.5, over = 0.85} # when its other hand comes for you
+const SPITS := {first = 0.5, again = 1.0, speed = 17.0}
+const FUSE := 0.55 # how much slower a bloated one swells in your hand than over your head
+const LIFTS := 0.42 # and how much further up you hold it when you look up: over your head, against what comes from there
+const BURNS := [0.7, 4] # every so many seconds one that burns costs you this much
+const HEIGHT := 1.3 # of its throat over the floor, when it has no legs to stand on
+const OPENS := 3 # blows until you see what a host has in its chest
+const HATCHES := 1.9 # seconds from then on until it comes out at you
+const SHOWS := 0.2 # and how much further up you hold him meanwhile, to see what that is
+const FLAT := Vector3(1, 0, 1)
+
+var me: CharacterBody3D
+var arena: Node3D
+var it: CharacterBody3D
+var t := 0.0
+var over := false
+var by_leg := false # a balloon
+var back_to_you := false
+var from := Vector2.ZERO # how far to the side and away it was
+var turned := 0.0 # it's turned round by that much
+var lag := 0.0 # how far it hangs behind when you turn
+var lag_speed := 0.0
+var yaw_was := 0.0
+var press := Arena.Player.Spring.new(90, 11) # x: nearer to you, because it pushes, y: down, because it's heavy
+var squeezed := 0.0 # by a wall behind it
+var low := 0.0 # what it stands on, under your feet
+var was := Vector3.INF
+var next_snap := 0.7
+var snap := 9.0 # seconds since it last lunged at your face
+var next_claw: float = CLAWS.first
+var claw := 9.0
+var next_spit: float = SPITS.first
+var next_noise := 0.9
+var next_burn := 0.6
+var chin := 0.0 # how far your gun is under its chin, 0-1
+var own := false # it's hitting you itself
+var torn := 0 # how many blows it has taken for you
+var kick_it := false # you pressed V before your fist had closed
+var door: Variant = null # the shut one you reach through
+var hatching := -1.0 # seconds until what's in a host comes out
+var rider: Node3D # a parasite on its back (leech.gd)
+var clock := randf() * 9
+var bulk: CapsuleShape3D # how much room it needs
+
+# Whether your hand gets there: null if there's a wall, the cell of a shut door if somebody's hammering on it, or true.
+static func way_to(e: Node3D, player: CharacterBody3D) -> Variant:
+	var eyes: Vector3 = player.camera.global_position
+	var hit: Dictionary = player.arena.ray(eyes, e.position + Vector3.UP * minf(1.3, eyes.y - e.position.y), Arena.WORLD)
+	if not hit:
+		return true
+	if not hit.collider.has_meta("door") or player.arena.shell.doors[hit.collider.get_meta("door")].strain <= 0:
+		return null
+	return hit.collider.get_meta("door")
+
+# Whether it's somebody you could hold. Your arm decides how near (grabs.gd).
+static func can_hold(e: Node3D, player: CharacterBody3D) -> bool:
+	var off: Vector3 = e.position - player.position
+	if off.length_squared() > 12 or e.kind not in KINDS or e.health <= 0 or e.clutch:
+		return false
+	if e.kind == "floater" and e.floats():
+		return e.air > 0.5 and not e.burst_open and off.y > 0.8 and off.y < 2.6
+	return absf(off.y) < 0.9 and e.pieces.size() >= e.own and e.rising <= 0 and e.parts.is_empty() and not e.crawling and not e.thrown and not e.stake and e.dying <= 0 and e.toppling <= 0 \
+		and e.getting_up <= 0 and not e.sliding and not e.pieces[0].has("gone") and not e.pieces[1].has("gone")
+
+func _init(player: CharacterBody3D, e: CharacterBody3D) -> void:
+	me = player
+	arena = me.arena
+	if not me.holds.take("throat", self):
+		return
+	it = e
+	var through: Variant = way_to(e, me)
+	door = through if through is Vector2i else null
+	if arena.coop and not arena.coop.mine(e):
+		arena.coop.take(e)
+	by_leg = e.kind == "floater" and e.floats()
+	back_to_you = e.kind == "spitter"
+	var off: Vector3 = (e.position - me.position) * FLAT
+	from = Vector2(angle_difference(me.rotation.y, atan2(-off.x, -off.z)), off.length())
+	yaw_was = me.rotation.y
+	low = e.position.y - me.position.y if not by_leg else 0.0
+	if e.casting >= 0:
+		e.stop_casting()
+	e.clutch = self
+	e.collision_layer = Arena.PLAYER # so your own shots go past it, and what's meant for you meets it
+	e.strike = 9.0
+	e.reeling = 0
+	e.pinned = 0
+	e.trip = 0
+	e.velocity = Vector3.ZERO
+	me.limbs.hold_on(fist, "fist")
+	me.body.speed += Vector3(-0.2, -0.2, -0.9)
+	me.torso.speed.y += 0.8
+	arena.play("cloth_grab", null, 1.15)
+
+# --- For holds.gd ---
+
+func still() -> bool:
+	return is_instance_valid(it) and it.clutch == self and it.health > 0 and it.parts.is_empty()
+
+# The lighter it gets, the faster you walk.
+func pace() -> float:
+	return lerpf(0.5, 0.72, clampf(torn / 7.0, 0, 1))
+
+# One line, and one thing at a time: what's urgent, and otherwise whatever you haven't done yet.
+func says() -> String:
+	var hud = arena.hud
+	if is_instance_valid(rider):
+		return "[V] Kick them both off"
+	if hatching > 0:
+		return "[V] Kick him off, before it's out"
+	if by_leg:
+		return "[V] Throw it, before it bursts" if hud.learnt("throw") < 3 else ""
+	if hud.learnt("tip") < 3 and at_edge(1.9):
+		return "[F] Tip him over the edge"
+	if t < 0.4 or t > 6 or chin > 0:
+		return ""
+	if hud.learnt("kick") < 2:
+		return "[V] Kick him off"
+	if hud.learnt("chin") < 2 and not back_to_you:
+		return "Right click puts your gun under his chin"
+	return "[F] Let go of him" if hud.learnt("throat") < 8 and hud.learnt("dropped") < 1 else ""
+
+func use() -> void:
+	if t > SURE: # not the same F twice, if you were in a hurry
+		drop()
+
+# Something stronger has you, it's dead, or it's not yours any more.
+# falls: it's you who lets it drop, and not something else that throws it.
+func let_go(falls := true) -> void:
+	if over:
+		return
+	over = true
+	me.limbs.lets_go()
+	me.holds.end("throat")
+	if is_instance_valid(rider):
+		rider.falls_off(ahead() * 2)
+	if not is_instance_valid(it) or it.clutch != self:
+		return
+	it.clutch = null
+	it.body.transform = Transform3D(Basis.from_scale(Vector3.ONE * it.size), Vector3.ZERO)
+	it.collision_layer = Arena.ENEMY if it.health > 0 else Arena.DEAD
+	it.kept = 0
+	it.velocity = Vector3.ZERO
+	it.spots.fill(Vector3.INF)
+	it.attack = maxf(it.attack, 0.9)
+	it.think = 0
+	if it.casting >= 0:
+		it.stop_casting()
+	if it.crawling:
+		it.set_hull()
+	if falls and it.health > 0 and it.parts.is_empty() and not by_leg and it.frozen <= 0: # at your feet
+		it.launch(ahead(), 1.2)
+
+# Your hand opens.
+func drop() -> void:
+	arena.play("slip", null, 0.85)
+	arena.hud.learn.call("dropped")
+	if at_edge(1.9) and not by_leg and it.frozen <= 0: # over it goes, backwards
+		var e := it
+		let_go(false)
+		me.body.speed += Vector3(0, -0.3, -1.3)
+		me.neck.speed.x -= 0.8
+		arena.play("rebuff", null, 0.75, 2)
+		arena.hud.learn.call("tip")
+		if e.health > 0:
+			tip(e)
+		return
+	else:
+		arena.play("thud", it.position, 1.1, -4)
+	let_go()
+
+# Up and backwards over the parapet, heels last. For half a second nothing of it catches on that.
+func tip(e: CharacterBody3D) -> void:
+	e.launch(ahead(), 2.8)
+	arena.play_for_all("kicking", e.position + Vector3.UP, e.throat * 1.1, 2)
+	var ids := []
+	for b: RigidBody3D in e.parts:
+		b.collision_mask = 0
+		b.linear_velocity = ahead() * (0.8 + 3.2 * clampf((b.position.y - me.position.y) / 1.5, 0, 1)) + Vector3.UP * 4.7 # its head goes first
+		ids.append(b.get_instance_id())
+	if e.parts:
+		e.parts[0].angular_velocity = me.basis.x * -5
+	me.get_tree().create_timer(0.5, false).timeout.connect(func() -> void:
+		for id: int in ids:
+			var b: Variant = instance_from_id(id)
+			if b:
+				b.collision_mask = Arena.SOLID | Arena.ROOF)
+
+# Whether there's an edge right in front of you, and only a parapet before it.
+func at_edge(far: float) -> bool:
+	var from_here := me.position + Vector3.UP * 0.7
+	var hit: Dictionary = arena.ray(from_here, from_here + ahead() * far, Arena.WORLD)
+	return hit and arena.is_low_edge(hit.position + ahead() * 0.1)
+
+# --- Where it is ---
+
+func ahead() -> Vector3:
+	return -me.basis.z
+
+# The way from you to it.
+func way() -> Vector3:
+	return Vector3.FORWARD.rotated(Vector3.UP, me.rotation.y + aside())
+
+func aside() -> float:
+	return lerpf(from.x, ASIDE, smoothstep(CLOSES * 0.6, 0.36, t)) + lag
+
+func distance() -> float:
+	var to := (FAR if not by_leg else 0.62) - 0.2 * lifted() - clampf(press.at.x, -0.04, 0.2) - squeezed
+	return maxf(lerpf(from.y, to, smoothstep(CLOSES * 0.6, 0.34, t)), LEAST - 0.05)
+
+# Where the neck is, across the floor, from where you are at that moment.
+func neck(base: Vector3) -> Vector3:
+	return base + me.basis.x * me.lean * me.LEAN.x + way() * distance()
+
+# Where its feet are, so that its throat is in your fist.
+func stands(base: Vector3) -> Transform3D:
+	var turn := Basis(Vector3.UP, me.rotation.y + aside() + PI + turned + sin(clock * 0.9) * 0.05)
+	var of := held_part()
+	var part: Transform3D = it.in_body(of.node)
+	var hold: Vector3 = part * grip_on(of)
+	var at: Vector3 = neck(base) - turn * (hold * it.size * FLAT)
+	var high: float = hold.y * it.size
+	var floor_y := base.y + low
+	if by_leg:
+		at.y = lerpf(it.position.y, base.y + 1.72 - press.at.y * 0.5 - high, smoothstep(0.05, 0.5, t))
+	else:
+		at.y = lerpf(floor_y, maxf(base.y + HEIGHT - high, floor_y), dangles()) + (TOES + SHOWS * smoothstep(0, 0.4, HATCHES - hatching) * float(hatching > 0)) * smoothstep(0.1, 0.5, t) * (1 - dangles()) - press.at.y * dangles() + LIFTS * lifted()
+	return Transform3D(turn, at)
+
+# How far you hold it up, 0-1.
+func lifted() -> float:
+	return smoothstep(0.35, 0.85, me.camera.rotation.x) * smoothstep(0.3, 0.6, t)
+
+# 1 with nothing to stand on: both legs gone, held up, or no floor under it.
+func dangles() -> float:
+	return clampf(lifted() + float(it.pieces[2].has("gone") or it.pieces[7].has("gone")) * 0.5 + float(it.pieces[4].has("gone") or it.pieces[9].has("gone")) * 0.5 + float(low < -0.5), 0, 1)
+
+func held_part() -> Dictionary:
+	if by_leg:
+		return it.pieces[7] if not it.pieces[7].has("gone") else it.pieces[9] if not it.pieces[9].has("gone") else it.pieces[0]
+	return it.pieces[1]
+
+# Where on that: the ankle, or the throat, right under its jaw.
+func grip_on(of: Dictionary) -> Vector3:
+	return Vector3(0, -0.24, 0) if by_leg and of != it.pieces[0] else Vector3.ZERO
+
+# Every frame, before your arms are drawn: it hangs on your arm, not on the clock of the physics.
+func show_at(base: Vector3, delta: float) -> void:
+	delta = minf(delta, 0.05)
+	var yaw := me.rotation.y
+	lag = clampf(lag - angle_difference(yaw_was, yaw), -TRAILS, TRAILS)
+	yaw_was = yaw
+	var heavy := lerpf(1.0, 0.6, clampf(torn / 7.0, 0, 1))
+	for i in 2:
+		lag_speed += (-lag * 58 / heavy - lag_speed * 9.5) * delta / 2
+		lag += lag_speed * delta / 2
+	if not is_instance_valid(it) or it.clutch != self:
+		return
+	var at := stands(base)
+	it.body.global_transform = Transform3D(at.basis.scaled_local(Vector3.ONE * it.size), at.origin)
+	if is_instance_valid(rider):
+		rider.sit(it.pieces[1].node.global_transform)
+
+# Your fist. It goes round the front of its throat, under its chin, and no wrist bends.
+func fist() -> Transform3D:
+	if not is_instance_valid(it):
+		return me.limbs.held
+	var of := held_part()
+	var into := way()
+	var at: Vector3 = of.node.global_transform * grip_on(of)
+	if back_to_you: # by the scruff
+		at += Vector3.UP * 0.04 - into * 0.1
+	return me.limbs.clenched(at if by_leg else at - Vector3.UP * 0.02 - into * 0.15, into)
+
+# --- Sixty times a second, instead of its own step ---
+
+func step(delta: float) -> void:
+	t += delta
+	clock += delta
+	snap += delta
+	claw += delta
+	if t - delta < CLOSES and t >= CLOSES:
+		closes()
+	turned = lerpf(turned, PI if back_to_you else 2.5 if by_leg else 0.0, 1 - exp(-delta * 9) if t > CLOSES else 0.0)
+	it.kept = 1.0
+	it.reeling = 0
+	it.pinned = 0
+	it.toppling = 0
+	it.slow = 0
+	room(delta)
+	struggle(delta)
+	if over: # that was the end of you, or of it
+		return
+	if hatching > 0:
+		hatches(delta)
+		if over:
+			return
+	press.step(Vector3(0.03 + 0.03 * sin(clock * 2.1), 0.02, 0), delta)
+	var at := stands(me.position)
+	if was == Vector3.INF:
+		was = it.position
+	var moved := (at.origin - was) * FLAT
+	it.velocity = (moved / delta).limit_length(6)
+	was = at.origin
+	it.position = at.origin
+	it.rotation.y = at.basis.get_euler().y
+	it.body.transform = Transform3D(Basis.from_scale(Vector3.ONE * it.size), Vector3.ZERO)
+	if it.frozen > 0:
+		it.frozen -= delta
+		if it.frozen <= 0:
+			it.tint()
+	elif by_leg:
+		it.balloon(delta, me.position.y)
+	else:
+		pose(delta, moved.length())
+	if not over: # it may have died of that
+		aim_at_chin(delta)
+
+# Your fist closes, and you pull it in.
+func closes() -> void:
+	if door != null and arena.shell and door in arena.shell.doors: # right through the wood, and he comes out by the hole
+		arena.shell.break_door(door, ahead())
+		arena.hud.learn.call("punch")
+		me.shake = maxf(me.shake, 0.9)
+		me.body.speed += Vector3(0, 0, -1.2)
+	arena.play("rebuff", null, 0.8, 3)
+	arena.play("choke_back", it.mouth(), it.throat)
+	arena.hud.learn.call("throat")
+	press.speed += Vector3(-1.4, 0.5, 0)
+	it.trunk.speed += Vector3(6, randf_range(-2, 2), randf_range(-2, 2))
+	it.jolt += Vector3(0.35, 0, 0)
+	me.body.speed += Vector3(0.1, -0.5, 0.9)
+	me.neck.speed += Vector3(-0.5, 0.2, 0.3)
+	me.shake = maxf(me.shake, 0.3)
+	if kick_it:
+		hit()
+
+# What's behind it keeps it nearer to you, and if there's no room at all you give way.
+func room(delta: float) -> void:
+	if not bulk:
+		bulk = CapsuleShape3D.new()
+		bulk.radius = 0.27
+		bulk.height = 1.15
+	var ask := PhysicsShapeQueryParameters3D.new()
+	ask.shape = bulk
+	ask.collision_mask = Arena.SOLID
+	ask.transform.origin = me.position + Vector3.UP * (1.0 + maxf(low, 0))
+	var reach := FAR + 0.05
+	var to := way() * reach
+	ask.motion = to
+	var free: float = me.get_world_3d().direct_space_state.cast_motion(ask)[0] * reach
+	squeezed = lerpf(squeezed, clampf(FAR - free, 0, FAR - LEAST), 1 - exp(-delta * 25))
+	if free < LEAST - 0.02:
+		me.velocity -= way() * maxf(me.velocity.dot(way()), 0)
+		me.move_and_collide(-way() * minf(LEAST - free, 5 * delta))
+	var under: Dictionary = arena.ray(neck(me.position) + Vector3.UP * 0.8, neck(me.position) + Vector3.DOWN * 1.4, Arena.SOLID)
+	low = lerpf(low, clampf(under.position.y - me.position.y, -1, 0.6) if under else -1.0, 1 - exp(-delta * 9))
+
+# What it does to get at you.
+func struggle(delta: float) -> void:
+	if it.frozen > 0 or t < 0.3 or by_leg:
+		return
+	next_noise -= delta
+	if next_noise <= 0:
+		next_noise = randf_range(0.8, 1.5)
+		arena.play("struggle", null, randf_range(0.9, 1.1), -3)
+		if randf() < 0.6:
+			arena.play(Arena.Sfx.Foley.STRIKE.get(it.kind, "snarl"), it.mouth(), it.throat * randf_range(0.9, 1.05), -4)
+	if me.smith.fires.any(func(f: Array) -> bool: return is_same(f[0], it)): # so does your sleeve
+		next_burn -= delta
+		if next_burn <= 0:
+			next_burn = BURNS[0]
+			own = true
+			me.hurt(BURNS[1], it.position)
+			own = false
+	if back_to_you:
+		spit(delta)
+		return
+	next_snap -= delta * (1.5 if it.kind == "runner" else 1.0)
+	if next_snap <= 0: # it throws itself at your face, and your arm gives a little
+		next_snap = randf_range(0.6, 1.6)
+		snap = 0.0
+		press.speed.x += randf_range(1.3, 2.1)
+		me.body.speed += Vector3(0.05, -0.1, 0.35)
+		me.arms.speed += Vector3(0.1, -0.1, 0.3)
+		arena.play("clench", it.mouth(), randf_range(0.8, 1.0), -2)
+	next_claw -= delta
+	if next_claw <= 0:
+		next_claw = randf_range(CLAWS.again[0], CLAWS.again[1])
+		if not it.armless(3):
+			claw = 0.0
+			arena.play("pounce" if it.kind == "runner" else "lunge", it.position + Vector3.UP, it.throat)
+	if claw - delta < CLAWS.winds + 0.08 and claw >= CLAWS.winds + 0.08 and not it.armless(3):
+		own = true
+		me.hurt(maxi(it.damage / 2, 5), it.position)
+		own = false
+
+# A spitter has its back to you, and spits at whatever you point it at.
+func spit(delta: float) -> void:
+	if it.casting < 0:
+		next_spit -= delta
+		if next_spit <= 0:
+			it.casting = 0.0
+			it.throwing = -1
+			it.acid_breath = arena.play("retch", it.mouth(), it.throat * 1.1)
+		return
+	var before: float = it.casting
+	it.casting += delta
+	if before < it.CAST.gone and it.casting >= it.CAST.gone:
+		var orb := Orb.new()
+		orb.arena = arena
+		orb.at_them = true
+		orb.position = it.mouth() + ahead() * 0.2
+		var seen: Dictionary = arena.ray(me.camera.global_position, me.camera.global_position - me.camera.global_basis.z * 26, Arena.WORLD | Arena.ENEMY)
+		orb.aim(seen.position if seen else me.camera.global_position - me.camera.global_basis.z * 26, SPITS.speed)
+		arena.game.add_child(orb)
+		if arena.coop:
+			arena.coop.net.tell("spit", [orb.position, orb.velocity, false, true])
+		arena.play("spit", orb.position, 0.85, 2)
+		press.speed.x += 1.3
+		me.body.speed.z += 0.4
+	if it.casting >= it.CAST.over:
+		it.stop_casting()
+		next_spit = SPITS.again
+
+# Its feet step along with you, its weight is on your arm, one hand holds on to your sleeve, and the other comes for your face.
+func pose(delta: float, moved: float) -> void:
+	it.close = true
+	it.gaze = 0.0
+	it.off = 0.0
+	it.turning = angle_difference(0, lag_speed) * -0.5
+	it.stride += moved * TAU / it.two_steps()
+	it.flinch = move_toward(it.flinch, 0, 0.07)
+	it.jolt = it.jolt.lerp(Vector3.ZERO, 0.1)
+	it.walk()
+	if it.brood:
+		it.brood.scale = Vector3.ONE * (1.15 + 0.2 * sin(clock * 5.3) * sin(clock * 2.1))
+		it.brood.rotation = Vector3(sin(clock * 3.7) * 0.4, sin(clock * 3.1) * 0.5, sin(clock * 4.3) * 0.4)
+	var hangs := dangles()
+	var lunge := sin(clampf(snap / 0.42, 0, 1) * PI)
+	if hangs > 0: # it hangs from your fist, and what's left of its legs kicks
+		it.turn(it.HIPS, 0.15 * hangs - lag * 0.6, 0, lag * 1.2, 0.3)
+		for k in 2:
+			var beat := sin(clock * (7.1 if it.pieces[7 + k * 2].has("gone") else 5.3) + k * PI)
+			it.turn(2 + k * 2, (0.35 + beat * 0.5) * hangs, 0, (k * 2 - 1) * 0.12, 0.35 * hangs)
+			it.turn(7 + k * 2, (-0.6 + beat * 0.4) * hangs, 0, 0, 0.35 * hangs)
+	if back_to_you:
+		if it.casting >= 0:
+			it.cast_pose()
+		else:
+			for k in 2: # claws at the air, and back for your hand
+				it.turn(3 + k * 2, 1.3 + sin(clock * 6.3 + k * 2.4) * 0.7, 0, (k * 2 - 1) * (0.3 + 0.3 * sin(clock * 4.7 + k)), 0.3)
+				it.turn(8 + k * 2, 0.6 + 0.5 * sin(clock * 7.1 + k * 1.7), 0, 0, 0.3)
+			it.turn(1, -0.1 + 0.15 * sin(clock * 5.7), sin(clock * 3.3) * 0.5, it.tilt * 0.5, 0.25)
+		return
+	# Your fist forces its chin up, and it comes down again to bite.
+	it.turn(1, 0.85 - lunge * 1.0 * (1 - chin), sin(clock * 2.3) * 0.22 * (1 - lunge), it.tilt * 0.35 + sin(clock * 1.7) * 0.12, 0.45)
+	it.turn(0, -0.12 - lunge * 0.3 + it.jolt.x, it.jolt.y + sin(clock * 1.3) * 0.12, sin(clock * 1.9) * 0.06, 0.35)
+	var into: Transform3D = it.body.global_transform.affine_inverse()
+	var eyes: Transform3D = me.camera.global_transform
+	if me.limbs.out > 0.5: # one hand round your forearm
+		it.reach(5, into * (me.limbs.arms[1][1].global_transform * Vector3(-0.03, 0.05, -0.1)), Vector3(0.8, -0.7, 0.3), 0.5)
+	if claw < CLAWS.over: # back, and then right across your face
+		var u: float = claw / CLAWS.winds
+		if u < 1:
+			it.turn(3, 2.5 * smoothstep(0, 0.7, u), 0, -0.6, 0.35)
+			it.turn(8, 1.2, 0, 0, 0.35)
+		else:
+			it.reach(3, into * (eyes * Vector3(lerpf(0.22, -0.16, clampf((claw - CLAWS.winds) / 0.18, 0, 1)), -0.04, -0.2)), Vector3(-0.7, -0.4, 0.2), 0.75)
+	else: # feels for you, and never the same way twice
+		var gropes := eyes * Vector3(-0.05 + sin(clock * 3.7) * 0.08, -0.3 + sin(clock * 4.9 + 1) * 0.08 + lunge * 0.1, -0.5 + sin(clock * 5.7) * 0.06 + lunge * 0.14) # short of your gun, or you'd see nothing of that
+		it.reach(3, into * gropes, Vector3(-0.8, -0.5, 0.2), 0.3)
+
+# --- What it takes for you ---
+
+# A blow from there. True if it hit whoever you're holding.
+func catches(damage: int, at: Vector3) -> bool:
+	if own or over or by_leg or not is_instance_valid(it) or t < CLOSES:
+		return false
+	var off := (at - me.position) * FLAT
+	if at.y - me.position.y > 1.9 and off.length() < 1.6: # from above. If you hold it over you, that's an umbrella
+		if lifted() < 0.5:
+			return false
+	elif off.length() > 0.25 and off.normalized().dot(way()) < COVERS:
+		return false
+	me.safe = maxf(me.safe, 0.22) # so a crowd doesn't take it apart in one go
+	var out := -off.normalized() if off.length() > 0.25 else -way()
+	press.speed += Vector3(1.6, 0.5, 0)
+	lag_speed += randf_range(-1.6, 1.6)
+	me.body.speed += Vector3(randf_range(-0.2, 0.2), -0.2, 0.7)
+	me.arms.speed += Vector3(0.2, -0.2, 0.5)
+	me.shake = maxf(me.shake, 0.4)
+	it.trunk.speed += Vector3(-4, randf_range(-6, 6), randf_range(-3, 3))
+	arena.play("dead_hit", it.position + Vector3.UP, 0.8, 3)
+	if it.frozen > 0: # that's the end of it
+		it.hurt(1)
+		return true
+	var usual := mini(12 + arena.wave / 2, 25)
+	if damage > usual * HARD:
+		ripped_away(off)
+		return true
+	torn += 1
+	smarts()
+	take_apart(out)
+	if not over and it.brood and torn >= OPENS and hatching < 0:
+		cracks_open()
+	return true
+
+# It flinches, and that's all it feels: this isn't what kills it, not even while one hit is enough for everybody else.
+func smarts() -> void:
+	it.flinch = 1.0
+	arena.by_itself(arena.burst.bind(it.middle(), Color("6a0808"), 6, 0.055))
+	it.skin.emission_energy_multiplier = 0.5
+	it.create_tween().tween_property(it.skin, "emission_energy_multiplier", 0.0, 0.15)
+
+# Whether what comes from there meets it first.
+func covers(at: Vector3) -> bool:
+	var off := (at - me.position) * FLAT
+	return not over and not by_leg and t >= CLOSES and is_instance_valid(it) and off.length() > 0.25 and off.normalized().dot(way()) >= COVERS
+
+# Your own shot, on its way past its ear. Or through its face, if that's where you point your gun.
+func shot_through(from_here: Vector3, dir: Vector3, s: Dictionary) -> void:
+	if over or t < CLOSES or not is_instance_valid(it) or it.frozen > 0:
+		return
+	var met: Dictionary = it.struck(from_here, dir)
+	if not met:
+		return
+	it.wound(met.piece, met.on_piece, mini(s.damage, 60) if not s.has("flies") else 10)
+	it.flinch = 1.0
+	press.speed.x -= 0.5
+	arena.spray(met.position, dir, 0.8)
+	if by_leg: # it's full of gas
+		it.hurt(s.damage)
+
+# --- What's in a host ---
+
+# The hump on its chest splits, right in front of you. Now it knows where you are.
+func cracks_open() -> void:
+	hatching = HATCHES
+	var chest: Dictionary = it.pieces[0]
+	it.wound(0, Vector3(0.04, 0.02, -0.18), 20)
+	arena.spray(chest.mesh.global_position, -ahead() + Vector3.UP * 0.3, 1.2)
+	arena.play("hatch", chest.mesh.global_position, 1.25, 2)
+
+func hatches(delta: float) -> void:
+	var before := hatching
+	hatching -= delta
+	if not it.brood:
+		hatching = -1
+		return
+	if fmod(before, 0.38) < fmod(hatching, 0.38): # it throws itself about in there
+		arena.play("birth_pain", it.mouth(), 0.9 + (HATCHES - hatching) * 0.25, 2)
+		it.jolt += Vector3(randf_range(0.2, 0.5), randf_range(-0.3, 0.3), 0)
+		press.speed += Vector3(1.0, 0.2, 0)
+		arena.spray(it.pieces[0].mesh.global_position, -ahead() + Vector3.UP * 0.4, 0.6)
+	if hatching > 0:
+		return
+	var e := it
+	e.brood.queue_free()
+	e.brood = null
+	var bug = arena.hatch(e)
+	if bug:
+		bug.rising = 0.05
+		bug.at_you = true
+	let_go(false)
+	e.kick = ahead() * 3 + Vector3.UP
+	e.hurt(e.health * 20)
+
+# Another piece of it is gone: what sticks out first, then its hips, and its chest only when there's nothing else.
+func take_apart(out: Vector3) -> void:
+	var there := func(i: int) -> bool: return not it.pieces[i].has("gone")
+	var goes: Array = [7, 9, 8].filter(there)
+	for i: int in [2, 4, 3]:
+		if there.call(i) and (not there.call(it.lower_of(i)) or randf() < 0.3):
+			goes.append(i)
+	if not there.call(2) and not there.call(4) and there.call(it.HIPS):
+		goes = goes.filter(func(i: int) -> bool: return i in [3, 8]) + [it.HIPS, it.HIPS]
+	if randf() < 0.6: # and holes, right through to you
+		it.wound(0, Vector3(randf_range(-0.2, 0.2), randf_range(-0.2, 0.15), randf_range(0.05, 0.16)), 20)
+	arena.spray(it.position + Vector3.UP * 1.1, (Vector3.UP * 0.5 - out).normalized(), 1.6)
+	if not goes or it.pieces[0].get("left", 1.0) < 0.46:
+		all_thats_left()
+		return
+	var i: int = goes.pick_random()
+	it.sever(i, out * -2.5 + Vector3(randfn(0, 1.5), randf_range(2, 4), randfn(0, 1.5)))
+	it.lose(i)
+	if not over:
+		press.speed.y -= 0.8 # lighter
+
+# The rest of it is torn away, and what you're holding is an arm. Or its head, if it had none left.
+func all_thats_left() -> void:
+	var e := it
+	var i := 5 if not e.pieces[5].has("gone") and not e.pieces[10].has("gone") else 3 if not e.pieces[3].has("gone") and not e.pieces[8].has("gone") else 1
+	var piece: Dictionary = e.pieces[i]
+	var at: Transform3D = piece.mesh.global_transform.orthonormalized()
+	e.remove_piece(i)
+	arena.spray(at.origin, Vector3.UP, 2.5)
+	arena.play("tear_free", at.origin, 0.9, 2)
+	arena.play("rip", at.origin, 0.8)
+	me.body.speed += Vector3(0, 0.3, 0.8)
+	let_go(false)
+	if e.brood: # what was in there is still there
+		e.brood.queue_free()
+		e.brood = null
+		arena.hatch(e)
+	e.kick = way() * 5 + Vector3.UP * 3
+	e.doomed = true
+	e.sliced = true
+	e.hurt(e.health * 20)
+	if e.health <= 0 and not e.burst and not e.boss:
+		arena.later.append([e.get_instance_id(), "blow_apart", [0.7]])
+	Club.new(me, "head" if i == 1 else "arm%d" % int(i == 5), Club.code_of(e, int(i == 5)), at)
+
+# A brute doesn't care whom you're holding.
+func ripped_away(off: Vector3) -> void:
+	var e := it
+	var aside_of: Vector3 = off.normalized().cross(Vector3.UP) * [-1.0, 1.0].pick_random()
+	arena.play("tear_free", e.position + Vector3.UP, 0.75, 4)
+	arena.play("gut", e.position + Vector3.UP, 0.9)
+	arena.spray(e.position + Vector3.UP * 1.2, aside_of + Vector3.UP * 0.4, 2.6)
+	me.velocity -= off.normalized() * 5
+	me.shake = maxf(me.shake, 1.2)
+	me.body.speed += Vector3(-0.6, -0.8, 1.4)
+	me.neck.speed += Vector3(1.6, 1.0, -1.6)
+	me.arms.speed += Vector3(0.6, 0.6, 1.0)
+	let_go()
+	e.sever([3, 5].pick_random(), off.normalized() * 2 + Vector3.UP * 4)
+	e.launch(aside_of + off.normalized() * -0.2, 16)
+	e.bowls = 0.6
+	e.impact = e.max_health
+
+# --- V ---
+
+# Your boot in its belly.
+func hit() -> void:
+	if t < CLOSES:
+		kick_it = true
+	if t < CLOSES or me.limbs.booted < KICK.over:
+		return
+	arena.hud.learn.call("throw" if by_leg else "kick")
+	me.stamina -= KICK.cost
+	me.rested = 0
+	if by_leg: # that one you throw
+		me.body.speed += Vector3(-0.2, 0.2, 0.6)
+		me.torso.speed.y -= 1.4
+		press.speed += Vector3(2.4, 0.6, 0)
+		thrown_off(it, ahead())
+		arena.play("cast", null, 0.8, 3)
+		return
+	me.limbs.booted = 0.0
+	me.body.speed += Vector3(0.2, 0.25, 0.9)
+	me.neck.speed += Vector3(0.7, 0.2, 0.3)
+	me.torso.speed.y -= 0.8
+	arena.play("butt", null, 0.9)
+	me.get_tree().create_timer(KICK.lands, false).timeout.connect(func() -> void:
+		if not over and still():
+			boot())
+
+func boot() -> void:
+	var e := it
+	var out := ahead()
+	me.body.speed += Vector3(0, -0.7, -2.0)
+	me.neck.speed += Vector3(-1.0, -0.2, -0.3)
+	me.shake = maxf(me.shake, 0.55)
+	me.velocity -= out * 1.5 # it's 70 kilos
+	arena.play("punt", null, 0.86, 3)
+	if arena.coop:
+		arena.coop.net.tell("heard", ["punt", e.position + Vector3.UP, 0.86, 3.0])
+	arena.play("gut_punch", e.position + Vector3.UP, 0.8, 2)
+	arena.spray(e.position + Vector3.UP * 1.2, (out + Vector3.UP * 0.5).normalized(), 1.0)
+	me.scuff(-out, 14)
+	thrown_off(e, out)
+
+# It's off your arm, and flies: into the others, or over the edge.
+func thrown_off(e: CharacterBody3D, out: Vector3) -> void:
+	var bug := rider
+	let_go(false)
+	if is_instance_valid(bug): # and that goes with it
+		bug.falls_off(out * KICK.speed * 0.9 + Vector3.UP * 2.5)
+	if e.health <= 0:
+		return
+	if e.frozen > 0:
+		e.slide(out)
+	elif by_leg:
+		e.tossed = true
+		e.drift = out * KICK.speed * 1.15 + Vector3.UP * clampf(me.camera.rotation.x * 8, -3, 4)
+		e.velocity = e.drift
+	else:
+		e.launch(out, KICK.speed)
+		var high := 7.5 if at_edge(6.0) else 3.4 + clampf(me.camera.rotation.x * 6, -1, 4)
+		e.shove(out * KICK.speed + Vector3.UP * high) # over the edge if there is one, or right into the rest of them
+		e.bowls = 0.8
+		e.impact = e.max_health / 3
+		if e.kind == "host": # what's in it doesn't stay in there for that
+			var id: int = e.get_instance_id()
+			me.get_tree().create_timer(0.55, false).timeout.connect(func() -> void:
+				var host: Variant = instance_from_id(id)
+				if host and host.health > 0:
+					host.hurt(host.max_health * 3))
+
+# --- The right mouse button: your gun under its chin ---
+
+func aim_at_chin(delta: float) -> void:
+	var g: Dictionary = me.weapon()
+	var wants: bool = Input.is_action_pressed("aim") and t > 0.3 and me.reloading <= 0 and not by_leg and not back_to_you and g.stats.get("mode") != "swing" and not g.has("away") and me.drawn > me.DRAW * 0.7
+	chin = move_toward(chin, float(wants), delta / 0.15)
+
+# From where your gun would be to where it is then.
+func under_chin(hip: Transform3D) -> Transform3D:
+	if chin <= 0 or not is_instance_valid(it) or me.one.arrow():
+		return hip
+	var eyes: Transform3D = me.camera.global_transform.affine_inverse()
+	var head: Transform3D = it.pieces[1].mesh.global_transform
+	var jaw := eyes * (head * Vector3(-0.08, -0.17, -0.12))
+	var up := (eyes * (head * Vector3(0.02, 0.2, 0.05)) - jaw).normalized()
+	up = (up + Vector3(-0.1, 0.0, -0.55)).normalized()
+	var turn := Basis.looking_at(up, Vector3(0, 0.4, 1).normalized()) * Basis.from_euler(Vector3(me.kick.at.x * 0.4, 0, 0))
+	var there := Transform3D(turn, jaw - turn * Vector3(0, 0.01, me.weapon().stats.muzzle * 0.65 - 0.03) + me.shove.at * 0.5)
+	return hip.interpolate_with(there, smoothstep(0, 1, chin))
+
+func ready() -> bool:
+	return chin > 0.75 and is_instance_valid(it) and not over
+
+# The shot goes through its head, and what comes out of that hits whoever is behind it.
+func point_blank(s: Dictionary) -> void:
+	var e := it
+	arena.hud.learn.call("chin")
+	var out := (way() + Vector3.UP * 0.35).normalized()
+	var at: Vector3 = e.pieces[1].mesh.global_position
+	var mode: String = s.get("mode", "bullet")
+	if mode == "frost":
+		e.chill(s.chill * 2, s.damage, s.shatter)
+		return
+	if mode == "well": # it hangs on to nothing any more
+		let_go(false)
+		me.caught = [e]
+		me.fling(s)
+		return
+	press.speed += Vector3(-0.8, 0, 0)
+	e.wound(1, Vector3(0.0, -0.08, 0.02), 90)
+	e.hurt(int(s.damage * s.get("pellets", 1) * me.HEADSHOT), true)
+	arena.spray(at, out, 3.0)
+	arena.spray(at, Vector3.UP, 1.6)
+	arena.hud.hit_marker(true)
+	me.land("headshot", s.damage * s.get("pellets", 1))
+	if mode == "arc": # and on through all the others
+		me.lightning(s)
+	if s.has("blast"):
+		arena.blast(at + out * 0.3, s.blast, s.damage, true, "meat")
+	for other in arena.near(me.position + way() * 2.6, 2.3):
+		if other != e and other.health > 0 and not other.boss and other.rising <= 0:
+			other.stagger(way(), 6)
+			other.lose_track(2.0)
+			arena.splat(other.position + Vector3.UP * 0.02, Vector3.UP, randf_range(0.4, 0.8))
+
+# You rack your pistol on its teeth.
+func bites_on_it() -> void:
+	if by_leg or not is_instance_valid(it):
+		return
+	it.jolt += Vector3(0.4, 0.3, 0)
+	Gore.carve(it.pieces[1], Vector3(randf_range(-0.12, 0.12), -0.13, -0.2), 0.05)
+	it.settle(1)
+	arena.spray(it.mouth(), me.basis.z + Vector3.UP, 0.5)
+	var teeth = arena.burst(it.mouth(), Color("e8dcc0"), 7, 0.022)
+	teeth.shine = 0
+	teeth.fastest = 3.5
+	arena.play("fang", it.mouth(), 1.2, 2)

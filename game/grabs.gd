@@ -1,0 +1,130 @@
+extends RefCounted
+# F is your left hand, and it takes hold of whatever matters most right in front of you. This is the list of what there is.
+#
+# Something new is a line in ALL and up to three functions here, named after it:
+#   find_ledge() -> Variant: the one you'd take hold of now, or null. `closest` finds it among many, by how near it is and how much in front of you
+#   says_ledge(it) -> String: what its paper tag says. "[F] ..." if you can take it. "" and it's there, but nobody tells you
+#   take_ledge(it): do it
+# While something has your left hand (holds.gd), F belongs to that.
+
+const Arena := preload("res://game/arena.gd")
+const Holds := preload("res://game/holds.gd")
+const Throat := preload("res://game/throat.gd")
+# The first one that's there is it. near: metres. ahead: how much in front of you: 1 is exactly where you look, 0 beside you. early: how
+# long before that a press of F still counts, in seconds.
+const ALL := {
+	shop = {}, # whatever you walk up to and use: it knows itself how near (shop.gd)
+	coffin = {}, # the iron one, open (mech.gd)
+	cord = {}, # of a generator (goals.gd)
+	throat = {near = 1.8, ahead = 0.72, early = 0.25, door = 2.2}, # somebody's (throat.gd), and how near if there's a shut door between you, because he can't come any nearer
+}
+const TEACHES := 4 # times the tag tells you about somebody's throat
+
+var me: CharacterBody3D
+var arena: Node3D
+var what := "" # what F would take hold of now
+var it: Variant = null
+var pressed := 9.0 # seconds since you last pressed F for nothing
+
+func _init(player: CharacterBody3D) -> void:
+	me = player
+
+# After you and before the zombies, once arena.shop is up to date.
+func step(delta: float) -> void:
+	arena = me.arena
+	pressed += delta
+	var now := Input.is_action_just_pressed("use")
+	what = ""
+	it = null
+	if not me.holds.can_you(Holds.USE):
+		pressed = 9.0
+		if now:
+			me.holds.use() # which may leave your hand free for the next one
+		return
+	if me.down or arena.over:
+		return
+	for kind: String in ALL:
+		var found: Variant = call("find_" + kind)
+		if found == null:
+			continue
+		if what == "" or can_take(kind, found): # one you can take before one you can't, like a crate of ammo when you're full
+			what = kind
+			it = found
+		if can_take(what, it):
+			break
+	if now:
+		pressed = 0.0
+	if what and pressed <= ALL[what].get("early", 0.0):
+		pressed = 9.0
+		call("take_" + what, it)
+
+func can_take(kind: String, thing: Variant) -> bool:
+	var said := says(kind, thing)
+	return said == "" or said.begins_with("[F]")
+
+func says(kind: String, thing: Variant) -> String:
+	return call("says_" + kind, thing) if is_instance_valid(thing) else ""
+
+# What the paper tag says: about this, or about what has you.
+func tag() -> String:
+	var urgent: String = me.holds.says()
+	return urgent if urgent else says(what, it) if what else ""
+
+# A line under that.
+func more() -> Array[String]:
+	var lines: Array[String] = []
+	if not what and me.holds.says():
+		lines.assign(me.holds.more())
+	return lines
+
+# Of all these the nearest that isn't further than this, or too far to the side.
+func closest(all: Array, near: float, ahead: float) -> Node3D:
+	var best: Node3D
+	for n: Node3D in all:
+		var to: Vector3 = (n.global_position - me.global_position) * Vector3(1, 0, 1)
+		var far := to.length()
+		if far < near and to.dot(-me.basis.z) >= far * ahead:
+			near = far
+			best = n
+	return best
+
+# --- What there is ---
+
+func find_shop() -> Variant: return arena.shop
+func says_shop(s: Node3D) -> String: return s.prompt()
+func take_shop(s: Node3D) -> void: s.use()
+
+func find_coffin() -> Variant:
+	for d: Variant in me.kit.flying:
+		if is_instance_valid(d) and d.has_method("prompt") and d.prompt():
+			return d
+	return null
+
+func says_coffin(suit: Node3D) -> String: return suit.prompt()
+func take_coffin(suit: Node3D) -> void: suit.board()
+
+func find_cord() -> Variant:
+	for wants: Variant in [arena.goal, arena.relic]:
+		if wants and wants.at_cord() >= 0:
+			return wants
+	return null
+
+func says_cord(goal: Node3D) -> String: return goal.prompt()
+func take_cord(goal: Node3D) -> void: me.kit.pull_cord(goal, goal.at_cord())
+
+func find_throat() -> Variant:
+	if not me.fall.armed():
+		return null
+	return closest(arena.get_tree().get_nodes_in_group("enemies").filter(func(e: Node3D) -> bool:
+		if not Throat.can_hold(e, me):
+			return false
+		var way: Variant = Throat.way_to(e, me)
+		return way is Vector2i or way == true and ((e.position - me.position) * Vector3(1, 0, 1)).length() < ALL.throat.near), ALL.throat.door, ALL.throat.ahead)
+
+func says_throat(e: Node3D) -> String:
+	if Throat.way_to(e, me) is Vector2i:
+		return "[F] Punch through, and grab him" if arena.hud.learnt("punch") < 3 else ""
+	return "[F] Grab him by the throat" if arena.hud.learnt("throat") < TEACHES else ""
+
+func take_throat(e: Node3D) -> void:
+	Throat.new(me, e)

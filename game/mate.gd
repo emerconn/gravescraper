@@ -6,13 +6,14 @@ extends Node3D
 const Arena := preload("res://game/arena.gd")
 const Gore := preload("res://game/gore.gd")
 const Guns := preload("res://game/guns.gd")
-const LOOSE := ["open left", "open right", "fist left", "fist right", "knife", "blood", "flare", "drone", "kamikaze", "pit", "judge", "cord"] # what hands can be doing off a gun, and hold. After those come the cans
+const LOOSE := ["open left", "open right", "fist left", "fist right", "knife", "blood", "flare", "drone", "kamikaze", "pit", "judge", "cord", "arm", "forearm", "head"] # what hands can be doing off a gun, and hold. After those come the cans
 const Limbs := preload("res://game/limbs.gd")
 const Kit := preload("res://game/kit.gd")
 const Smith := preload("res://game/smith.gd")
 const Soda := preload("res://game/soda.gd")
 const Armory := preload("res://game/armory.gd")
 const Stab := preload("res://game/stab.gd")
+const Club := preload("res://game/club.gd")
 # Who's who: by the number the room gave them.
 const LOOKS := [
 	{name = "THE DIGGER", color = "ffb040", coat = "4a4431", hair = "3a2a1a", skin = "b98a6c"},
@@ -161,6 +162,9 @@ static func snap_hands(p: CharacterBody3D) -> PackedByteArray:
 	if is_instance_valid(p.kit.prop) and p.kit.how:
 		var which: int = LOOSE.size() + Soda.sold().find(p.kit.soda) if p.kit.how == "soda" else {apache = 6, mech = 6, drone = 7, kamikaze = 8, pit = 9, judge = 10, cord = 11}[p.kit.how]
 		all.append([which, clampi(int(p.kit.t * 100), 0, 255), p.kit.prop])
+	if p.holds.has("club"): # somebody's arm
+		for it: Array in p.holds.on.club.seen():
+			all.append([LOOSE.find(it[0]), it[1], it[2]])
 	out.append(all.size())
 	for it: Array in all:
 		var at := out.size()
@@ -427,6 +431,9 @@ func show_loose(was: Dictionary, now: Dictionary, t: float) -> void:
 			add_child(loose[which])
 		var a: Array = was.get(which, b)
 		var it: Node3D = loose[which]
+		if which < LOOSE.size() and LOOSE[which] in ["arm", "forearm", "head"] and it.get_meta("code", -1) != b[0]: # there's less of it now
+			Club.dress(it, "hand" if LOOSE[which] == "forearm" else LOOSE[which], b[0])
+			it.set_meta("code", b[0])
 		it.global_transform = a[1].interpolate_with(b[1], t).translated(global_position).scaled_local(Vector3.ONE * (0.85 if which < 4 else 1.0))
 		var into: float = lerpf(a[0], b[0], t) / 100
 		match which:
@@ -445,7 +452,7 @@ static func loose_one(which: int) -> Node3D:
 		root.get_child(1).visible = which == 5
 	elif which < LOOSE.size():
 		root.add_child(Kit.Gunship.flare_model() if which == 6 else Node3D.new())
-		if which > 6:
+		if which > 6 and LOOSE[which] not in ["arm", "forearm", "head"]:
 			root.free()
 			root = Kit.model(LOOSE[which])
 	else:

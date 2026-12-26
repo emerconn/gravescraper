@@ -681,9 +681,10 @@ func grab_you(before: float) -> void:
 		if now(before, GRAB.follows + GRAB.snaps):
 			does("holds", goal, out(), 0.8)
 			arena.play("handhold", goal)
-			if (me.position - goal).length() < GRAB.wide and me.dodged > me.DODGE.safe and not me.fall.helpless() and not me.down and me.safe <= 0 and not arena.over and not me.leech and me.suit: # too big a mouthful, but it tries
+			var got: bool = (me.position - goal).length() < GRAB.wide and me.dodged > me.DODGE.safe and not me.down and me.safe <= 0 and not arena.over
+			if got and me.suit: # too big a mouthful, but it tries
 				me.hurt(GRAB.bites, goal)
-			elif (me.position - goal).length() < GRAB.wide and me.dodged > me.DODGE.safe and not me.fall.helpless() and not me.down and me.safe <= 0 and not arena.over and not me.leech:
+			elif got and me.holds.take("fist", self):
 				has_you = true
 				had = health
 				me.shake = 1.6
@@ -704,24 +705,23 @@ func grab_you(before: float) -> void:
 		me.dragged = Vector3.UP * 0.05
 	me.shake = maxf(me.shake, 0.3 + 0.4 * to_jaw)
 	if health < had - max_health * GRAB.free or me.down or arena.over or me.leech or me.suit:
-		let_you_go()
+		let_go()
 		does("howls", head_at, -out(), 0.4)
 		trunk_speed += out() * 5
 		done()
 		rest = 1.4
 	elif held_for > GRAB.holds:
-		let_you_go()
+		let_go()
 		head_speed += -out() * 14
 		arena.play("jaw", null, 1.05, 2)
 		me.hurt(GRAB.bites, head_at)
 		me.velocity = -out() * 9 + Vector3.UP * 2
 		done()
 
-func let_you_go() -> void:
-	if has_you:
-		arena.player.dragged = Vector3.ZERO
+func let_go() -> void:
 	has_you = false
 	to_jaw = 0
+	arena.player.holds.end("fist")
 
 # A length of the parapet, torn off, broken in its fist, and thrown.
 func toss_lumps(before: float) -> void:
@@ -861,7 +861,7 @@ func rises(before: float) -> void:
 func lets_go(k: int) -> void:
 	if act in ["falls", "dies", "comes", "travels", "rises"]:
 		return
-	let_you_go()
+	let_go()
 	drop_handful()
 	does("slips", hands[k].at, out(), k)
 	if act == "dangles" or not hands[1 - k].on and hands[1 - k].worn > HOLDS * 0.8:
@@ -900,7 +900,7 @@ func fall_down(before: float, delta: float) -> void:
 	if before <= delta * 1.5 and falling == Vector3.ZERO:
 		falling = out() * (5.0 if act == "falls" else 11.0) + Vector3.UP * 1.0
 		chief.open = 1.0
-		let_you_go()
+		let_go()
 		drop_handful()
 		drop_shade()
 		does("lets_go", head_at, out(), float(act == "dies"))
@@ -1115,7 +1115,7 @@ func die() -> void:
 	if act == "dies":
 		return
 	health = 0
-	let_you_go()
+	let_go()
 	drop_handful()
 	drop_shade()
 	remove_from_group("enemies")
@@ -1141,7 +1141,7 @@ func blow_apart(_chance: float) -> void: pass
 func usual_eyes() -> void: pass
 
 func _exit_tree() -> void:
-	let_you_go()
+	let_go()
 	drop_shade()
 
 # --- What everybody sees and feels of it ---

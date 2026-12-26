@@ -165,7 +165,7 @@ func thickest() -> Node3D:
 static func thickest_of(where: Node3D) -> Node3D:
 	var best: Node3D
 	var most := 0.0
-	var all := where.get_tree().get_nodes_in_group("enemies").filter(func(e: Node3D) -> bool: return e.health > 0 and e.rising <= 0 and e.kind != "crow" and e != where.player.leech)
+	var all := where.get_tree().get_nodes_in_group("enemies").filter(func(e: Node3D) -> bool: return e.health > 0 and e.rising <= 0 and e.kind != "crow" and not where.player.holds.keeps(e))
 	for e: Node3D in all:
 		var worth := 0.0
 		for other: Node3D in all:

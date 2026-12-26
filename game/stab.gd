@@ -130,16 +130,8 @@ func step(delta: float) -> void:
 	t += delta
 	let_be += delta
 	var gone: bool = not is_instance_valid(it) or not it.in_hand
-	if how != "slip" and (arena.over or me.fall.helpless() or gone and (how == "hold" or t < ENDS[end].drops)): # something else got it, or you
-		if not gone:
-			if it.health > 0:
-				it.slip()
-			else:
-				it.drop_dead(Vector3.ZERO)
-		how = "slip"
-		early = false
-		it = null
-		t = 0.0
+	if gone and (how == "hold" or how == "stab" and t < ENDS[end].drops): # something else got it
+		lose()
 	match how:
 		"hold": hold(delta)
 		"stab": call(end, delta)
@@ -149,6 +141,20 @@ func step(delta: float) -> void:
 			let_go(delta)
 			if t > SLIPS:
 				finish()
+
+# Something got you, or it: you lose hold of it.
+func lose() -> void:
+	if how == "slip":
+		return
+	if is_instance_valid(it) and it.in_hand:
+		if it.health > 0:
+			it.slip()
+		else:
+			it.drop_dead(Vector3.ZERO)
+	how = "slip"
+	early = false
+	it = null
+	t = 0.0
 
 # Your left hand opens, and goes down out of sight.
 # After a toss it goes on up first.

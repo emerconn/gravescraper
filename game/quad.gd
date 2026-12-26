@@ -125,7 +125,7 @@ func pick() -> Node3D:
 	var p = arena.player
 	var from := gun.global_position
 	for e: Node3D in get_tree().get_nodes_in_group("enemies"):
-		if e.health <= 0 or e.rising > 0 or e == p.leech:
+		if e.health <= 0 or e.rising > 0 or p.holds.keeps(e):
 			continue
 		var to: Vector3 = e.position - p.position
 		var far := to.length()

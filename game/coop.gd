@@ -480,6 +480,8 @@ func give_up(e: Enemy, to: int) -> void:
 	e.track.clear()
 	e.flags = RISING if buried else 0 # you may have to go on with it
 	e.set_physics_process(false)
+	if e.clutch: # a friend pulled it out of your hand
+		e.clutch.let_go(false)
 	if e.standing:
 		e.standing.kill()
 	if e.kind == "leech":
@@ -892,12 +894,14 @@ func hear(from: int, what: String, v: Array) -> void:
 			if fits(v, [TYPE_VECTOR3]):
 				Kit.Dart.blaze(arena, v[0])
 		"spit":
-			if fits(v, [TYPE_VECTOR3, TYPE_VECTOR3, TYPE_BOOL]) and arena.get_tree().get_node_count_in_group("acid") < SPAT:
+			if fits(v, [TYPE_VECTOR3, TYPE_VECTOR3, TYPE_BOOL, TYPE_BOOL]) and arena.get_tree().get_node_count_in_group("acid") < SPAT:
 				var orb := Orb.new()
 				orb.arena = arena
 				orb.position = v[0]
 				orb.velocity = v[1]
 				orb.flesh = v[2]
+				orb.at_them = v[3]
+				orb.ours = false
 				arena.game.add_child(orb)
 				arena.play("lob" if orb.flesh else "spit", orb.position)
 		"heard":

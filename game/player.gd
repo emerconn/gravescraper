@@ -12,6 +12,9 @@ const Kit := preload("res://game/kit.gd")
 const Smith := preload("res://game/smith.gd")
 const Fall := preload("res://game/fall.gd")
 const Chain := preload("res://game/chain.gd")
+const Holds := preload("res://game/holds.gd")
+const Onehand := preload("res://game/onehand.gd")
+const Grabs := preload("res://game/grabs.gd")
 const SPEED := 5.0
 const SPRINT := 1.5 # times as fast
 const SPRINT_TIME := 4.5 # seconds until you're out of breath
@@ -46,9 +49,11 @@ const SLASHES := [
 	[[Vector3(-0.45, -0.1, -0.35), Vector3(-0.85, 0.3, -0.4), Vector3(0.4, 0, -0.9)], [Vector3(0, -0.2, -0.85), Vector3(0, 0.1, -1), Vector3(1, -0.1, 0)], [Vector3(0.5, -0.25, -0.4), Vector3(0.9, -0.1, -0.4), Vector3(0.4, 0, 0.9)]],
 	[[Vector3(0.15, 0.2, -0.3), Vector3(0.1, 0.85, 0.5), Vector3(0, 0.5, -0.85)], [Vector3(0.05, 0, -0.8), Vector3(0, 0.35, -0.95), Vector3(0, -0.95, -0.35)], [Vector3(-0.05, -0.4, -0.65), Vector3(-0.05, -0.55, -0.85), Vector3(0, -0.85, 0.55)]],
 	[[Vector3(0.45, -0.5, -0.35), Vector3(0.7, -0.6, -0.4), Vector3(-0.3, 0.5, -0.8)], [Vector3(0.05, -0.1, -0.9), Vector3(0, 0.05, -1), Vector3(-0.75, 0.65, 0)], [Vector3(-0.35, 0.15, -0.4), Vector3(-0.7, 0.65, -0.3), Vector3(-0.1, 0.3, 0.95)]],
+	[[Vector3(0.62, -0.3, -0.12), Vector3(0.9, 0.1, 0.1), Vector3(-0.1, 0.1, -1)], [Vector3(0.3, -0.12, -0.72), Vector3(0.25, 0.12, -1), Vector3(-1, 0.2, -0.2)], [Vector3(0.02, 0.1, -0.5), Vector3(-0.75, 0.55, -0.35), Vector3(-0.35, 0.1, 0.9)]],
 ]
 const SLASH_TIMES := [0.07, 0.15, 0.24, 0.32, 0.6] # wound up, in front, followed through, let go, back to carrying
 const CUT_TIME := 0.1 # when the blade is in front of you
+const ONE_ARC := 4 # the slash with one hand: up from behind you, wide and clumsy
 const COMBO := 1.4 # seconds before the slashes start over
 const KICK := {pistol = 0.8, sawed_off = 2.6, smg = 0.42, revolver = 2.0, rifle = 0.6, nail_gun = 0.55, minigun = 0.38, tesla = 1.5, gravity = 1.4, freeze = 0.05, crossbow = 1.5, bow = 0.35} # how hard each gun jumps
 const FOV := 80.0
@@ -159,7 +164,10 @@ var flash := OmniLight3D.new()
 var flash_mesh := Arena.mesh_box(Vector3(0.09, 0.09, 0.09), Arena.glow(Color("ffd070"), 6))
 var flash_time := 0.0
 var fall := Fall.new(self) # thrown off your feet
-var dragged := Vector3.ZERO # by a boss, and how fast
+var dragged := Vector3.ZERO # by whoever has your legs (holds.gd), and how fast
+var holds := Holds.new(self) # who has hold of you
+var one := Onehand.new(self) # your gun, while the other hand is busy
+var grabs := Grabs.new(self) # what F takes hold of
 var down := false # with no health left, and friends who can help you up
 var deaf := false # in the menu, while the game goes on for the others
 var stab := Stab.new(self) # what sat on your face, at the end of your arm
@@ -244,7 +252,7 @@ func _ready() -> void:
 	draw_gun()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion and arena.playing and not arena.over:
+	if event is InputEventMouseMotion and arena.playing and not arena.over and holds.can_you(Holds.LOOK):
 		var turn: Vector2 = event.screen_relative * SENSITIVITY * arena.hud.sensitivity.value * zoom() # slower the further you zoom
 		turned += turn
 		rotate_y(-turn.x)
@@ -254,10 +262,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			carry.at[i] += left[i] * clampf(1 - carry.at[i] * signf(left[i]) / LAGS.end, 0, 1)
 
 func _physics_process(delta: float) -> void:
+	holds.step()
 	if suit: # it moves you
 		suit.drive(delta)
 		return
-	safe = maxf(safe - delta, 0.8 if wrestles() else -1.0) # and a moment after it
+	safe = maxf(safe - delta, 0.8 if holds.has("face") or holds.has("knife") else -1.0) # and a moment after it
 	flash_time -= delta
 	fall.step(delta)
 	var move := Vector2.ZERO
@@ -275,15 +284,16 @@ func _physics_process(delta: float) -> void:
 			move.y *= BACK
 		dodged += delta
 		bare = 0.0 if leech else bare + delta
-		if hands_full():
-			speed *= 0.55
-		else:
-			if Input.is_action_just_pressed("dodge"):
+		speed *= holds.pace()
+		if not hands_full():
+			if Input.is_action_just_pressed("dodge") and holds.can_you(Holds.DODGE):
 				dodge(move)
 			if Input.is_action_just_pressed("melee"):
 				melee()
 			kit.keys()
-		if Input.is_action_pressed("jump") and is_on_floor():
+		if Input.is_action_just_pressed("jump") and is_on_floor():
+			holds.drop("throat") # you don't jump with 70 kilos on your arm
+		if Input.is_action_pressed("jump") and is_on_floor() and holds.can_you(Holds.JUMP):
 			velocity.y = JUMP
 			stamina -= 0.06 * float(sprinting)
 			body.speed.y -= 0.9 # knees bend first
@@ -321,6 +331,7 @@ func _physics_process(delta: float) -> void:
 		velocity *= 1 - 0.35 * minf(hard, 1)
 	jolt()
 	wade()
+	one.step(delta)
 	take_aim(delta)
 	lean_out(delta)
 	move_head(delta, flat.length() / SPEED * (0.5 if dodging > 0 else 1.0)) # one long stride
@@ -352,6 +363,7 @@ func _process(delta: float) -> void:
 		suit.show_at(position + behind, t)
 		return
 	gun.transform = shown_was[3].interpolate_with(shown[3], t)
+	holds.show_at(position + behind, delta)
 	limbs.show_at(position + behind, t)
 	if lens:
 		var way := camera.global_basis.inverse() * aim_way()
@@ -427,6 +439,7 @@ func plant() -> void:
 func dodge(move: Vector2) -> void:
 	if dodged < DODGE.again or not is_on_floor() or winded or stamina < 0.05:
 		return
+	holds.drop("throat") # and you step out of its way
 	if move == Vector2.ZERO:
 		move = Vector2(0, 1)
 	move = move.normalized()
@@ -497,7 +510,7 @@ func scuff(way: Vector3, many: int) -> void:
 
 # While you hold the key, go forwards and have breath left. Shooting, aiming and reloading take both hands, so they end it.
 func sprint(delta: float, move: Vector2) -> void:
-	var wants := Input.is_action_pressed("sprint") and move.y < -0.4 and not winded and not hands_full() and swing <= 0 and dodging <= 0 \
+	var wants := Input.is_action_pressed("sprint") and move.y < -0.4 and not winded and holds.pace() == 1 and swing <= 0 and dodging <= 0 \
 		and not Input.is_action_pressed("shoot") and not Input.is_action_pressed("aim") and not Input.is_action_just_pressed("reload")
 	if wants and reloading > 0 and heat < 1 and Input.is_action_just_pressed("sprint"): # run now, reload later
 		reloading = 0
@@ -557,7 +570,8 @@ func zoom() -> float:
 
 func take_aim(delta: float) -> void:
 	var mode: String = weapon().stats.get("mode", "")
-	var wants: bool = Input.is_action_pressed("aim") and not arena.over and reloading <= 0 and drawn > DRAW * 0.7 and swing < 0.3 and mode != "swing" and not hands_full() and not weapon().has("away") and fall.armed()
+	var wants: bool = Input.is_action_pressed("aim") and not arena.over and reloading <= 0 and drawn > DRAW * 0.7 and swing < 0.3 and mode != "swing" and not hands_full() and not weapon().has("away") and fall.armed() \
+		and (not one.alone() or one.about().has("sights") and not holds.has("throat"))
 	aim = move_toward(aim, float(wants), delta / AIM_TIME)
 	var to: float = Guns.SIGHTS[optic()].fov if optic() else 66.0 # a pair of pistols only pulls in close
 	camera.fov = lerpf(FOV + smoothstep(0, 1, dash) * 8 * arena.hud.movement.value, to, smoothstep(0, 1, aim))
@@ -611,7 +625,7 @@ func move_head(delta: float, run: float) -> void:
 	head.rotation = carry.at * much + (neck.at + Vector3((over - 0.6) * -0.006, cos(bob) * 0.003, sin(bob) * 0.007 * gait.x) * pace + Vector3(sin(breath * 0.7) * 0.0012 + heave * 0.007, 0, 0) + kick.at * Vector3(0.22, 0.2, 0.1)) * much + unsteady() * 0.3 + Vector3(0, 0, lean * LEAN.z)
 	# The gun is a weight at the end of your arms. It stays where it was when you turn, swings against your hips as you walk,
 	# and floats when you fall.
-	var firm := 1 + aim * 1.5 - limbs.out * 0.4 # one hand is weaker
+	var firm := 1 + aim * 1.5 - maxf(limbs.out * 0.4, one.much * lerpf(0.4, 0.6, heft)) # one hand is weaker
 	var left := Vector3(turned.y, turned.x, turned.x * 0.9) * lerpf(0.26, 0.5, heft)
 	var end := Vector3(1, 1, 1.7) * lerpf(0.17, 0.32, heft) # never further than your wrists go
 	for i in 3:
@@ -650,17 +664,19 @@ func move_weapon(delta: float) -> void:
 	var trails := Vector3(-wrist.at.y, wrist.at.x, 0) * 0.55 + Vector3(-torso.at.y * 0.12, torso.at.x * 0.1 - sin(camera.rotation.x) * 0.05, maxf(-camera.rotation.x, 0) * 0.04)
 	var raised := smoothstep(0, 1, aim)
 	# Held in one hand it hangs over a little. Against a wall it goes up and back, instead of into it.
-	var held_by_one := smoothstep(0, 1, limbs.out)
+	var held_by_one := smoothstep(0, 1, limbs.out) * (1 - one.much) # with nothing else to do, or it's onehand.gd's
 	var long: float = 0.65 - weapon().stats.muzzle * 0.65
 	var wall: Dictionary = arena.ray(camera.global_position, camera.global_position - camera.global_basis.z * long, Arena.WORLD)
 	close = lerpf(close, (1 - camera.global_position.distance_to(wall.position) / long) if wall else 0.0, 1 - exp(-delta * 12))
 	drift_was = drift
-	drift = (wrist.at + sway + kick.at) * Vector3(1, 1, 0)
+	drift = (wrist.at + sway + kick.at + one.arm.at) * Vector3(1, 1, 0)
 	var hip := Transform3D(Basis.from_euler(drift + Vector3(0, 0, wrist.at.z + sway.z + kick.at.z) + Vector3(-out * 0.9, out * 0.3, out * 0.4) + moved[1] + Vector3(0.02, 0.05, -0.16) * held_by_one + Vector3(1.1, 0.25, 0.3) * close),
 		GUN_POS + stride + trails + arms.at + shove.at + Vector3(0, -out * 0.34, 0) + moved[0] + Vector3(0.025, -0.01, 0.03) * held_by_one + Vector3(0, -0.06, 0.3) * close)
+	hip = one.hold(hip)
+	one.holster()
 	if optic(): # the sight goes where you look, with a little of all that movement left
 		var sight: Vector3 = hands[0].get_meta("sight") * 0.65
-		var off := wrist.at * 0.4 + sway * 0.2 + kick.at * Vector3(1.3, 1.5, 1.0) + unsteady() * 3.0
+		var off := wrist.at * 0.4 + sway * 0.2 + kick.at * Vector3(1.3, 1.5, 1.0) + one.arm.at + unsteady() * (3.0 + one.much * 3)
 		# It turns around your shoulder, so the sight itself drifts off your eye as well.
 		var up := Transform3D(Basis.from_euler(off),
 			(stride + arms.at) * 0.25 + shove.at * 0.7 + Vector3(-off.y, off.x, 0) * 0.055 - Vector3(0, 0, Guns.SIGHTS[optic()].eye))
@@ -679,9 +695,13 @@ func move_weapon(delta: float) -> void:
 		hip = Transform3D(hip.basis * Basis.from_euler(turn * away), hip.origin + by * away)
 	if blow < BLOW_TIME:
 		hip = strike(hip)
+	if holds.has("throat"):
+		hip = holds.on.throat.under_chin(hip)
 	# Zooming in would make the gun bigger too; this cancels that.
 	var small := Vector3(zoom(), zoom(), 1)
 	gun.transform = Transform3D(Basis.from_scale(small) * hip.basis.scaled_local(Vector3.ONE * 0.65), hip.origin * small)
+	if one.arrow():
+		gun.transform = one.arrow_pose()
 	camera.rotation.z = move_toward(camera.rotation.z, 0, delta * 0.6)
 	if weapon().stats.get("mode") == "swing":
 		hold_scythe(delta)
@@ -696,7 +716,7 @@ func work_parts(delta: float, t: float) -> Array:
 	var firing := held_for > 0 and reloading <= 0
 	spinning = move_toward(spinning, 1.0 if firing else 0.0, delta * (4.0 if firing else 0.9))
 	spun += delta * spinning * 30 if id == "minigun" else 0.0
-	var pair := hands.size() > 1
+	var pair := one.pair()
 	for i in hands.size():
 		moved = Armory.pose(hands[i], id, t if not pair else -1.0, smith.tracks(id))
 		if pair:
@@ -704,7 +724,9 @@ func work_parts(delta: float, t: float) -> Array:
 				Armory.pose_pair(hands[i], i, t)
 			else:
 				hands[i].get_node("mag").show()
-		if weapon().stats.has("flies"):
+		if id == "bow" and (one.arrow() or not hands[i].get_node("limb0").visible):
+			one.show_arrow(hands[i])
+		if weapon().stats.has("flies") and not one.arrow():
 			work_string(id, t, moved)
 		var back: float = recoil[i]
 		var part := func(n: String) -> Node3D: return hands[i].get_node_or_null(n)
@@ -801,6 +823,8 @@ func reload_event(e: Array, id: String) -> void:
 			at = camera.global_position - basis.z * 0.6 + basis.x * (-0.65 if what == "fling_left" else 0.65)
 		arena.play(e[2], at, e[3] if e.size() > 3 else 1.0, e[4] if e.size() > 4 else 0.0)
 	match what:
+		"teeth":
+			one.racks()
 		"seat": # shoved home
 			kick.speed += Vector3(1.1, randf_range(-0.3, 0.3), randf_range(-0.6, 0.6))
 			shove.speed.y += 0.45
@@ -831,7 +855,7 @@ func reload_event(e: Array, id: String) -> void:
 			empty_out(id)
 		"drop":
 			kick.speed += Vector3(0.4, 0, -0.7)
-			for i in hands.size():
+			for i in hands.size() if one.pair() else 1:
 				for n: String in ["mag", "drum"]:
 					var old: Node3D = hands[i].get_node_or_null(n)
 					if old and old.get_child_count() and not (id == "revolver" and n == "drum"):
@@ -886,6 +910,7 @@ func jump_back(id: String) -> void:
 	var k: float = KICK.get(id, 0.5) * (lerpf(2.0, 1.0, aim) if s.has("bloom") else 0.55 if smith.fanning() else 1.0) * s.get("kick", 1.0)
 	kick.speed += Vector3(randf_range(1.9, 2.5), randf_range(-0.9, 0.9), randf_range(-1.6, 1.6)) * k
 	shove.speed += Vector3(0, 0.25, randf_range(1.1, 1.4)) * minf(k, 1.8)
+	one.kicks()
 
 # From hands, handle and blade directions to where the model goes.
 func held(pose: Array) -> Transform3D:
@@ -894,7 +919,7 @@ func held(pose: Array) -> Transform3D:
 	return Transform3D(Basis(right, back.cross(right), back), pose[0])
 
 func hold_scythe(delta: float) -> void:
-	slash += delta
+	slash += delta / one.about().slow if one.alone() else delta
 	# Carried upright at a slant, and swinging with every stride.
 	var run := pace
 	var carry := held(CARRY)
@@ -926,7 +951,7 @@ const RIP := 0.17 # of the way, each time you press
 const SLIPS := 0.28 # a second
 
 func seize(by: Node3D) -> void:
-	kit.cancel()
+	holds.take("face")
 	leech = by
 	grip = 0
 	reloading = 0
@@ -941,13 +966,9 @@ func seize(by: Node3D) -> void:
 		camera.add_child(h)
 		grabbing.append(h)
 
-# With it on your face, or in your hands. Or something from your pockets, or the levers of the iron coffin.
+# Something takes both of them, and your gun is put away. If it's only your left one, you go on shooting (onehand.gd).
 func hands_full() -> bool:
-	return wrestles() or kit.how != "" or suit != null
-
-# With a parasite, so you can't defend yourself.
-func wrestles() -> bool:
-	return leech != null or stab.how != ""
+	return holds.both_hands()
 
 # You can't do anything else until it's off, and it slips back when you rest.
 func struggle(delta: float) -> void:
@@ -1144,9 +1165,16 @@ func update_gun(delta: float) -> void:
 	bloom = move_toward(bloom, float(trigger and reloading <= 0), delta / 1.1)
 	if not trigger:
 		heat = maxf(heat - delta * 0.4, 0)
-	if g.ammo < s.mag and g.reserve > 0 and (Input.is_action_just_pressed("reload") or g.ammo == 0) and not sprinting and not smith.roped():
-		reload_time = s.reload * (0.5 if "hands" in perks else 1.0) * smith.reloads(g)
+	var alone := one.alone()
+	if alone and Input.is_action_just_pressed("reload") and not one.reloads(g) and s.mag:
+		one.fumbles()
+	if g.ammo < s.mag and g.reserve > 0 and (Input.is_action_just_pressed("reload") or g.ammo == 0 or one.again > 0) and not sprinting and not smith.roped() and (not alone or one.reloads(g)):
+		reload_time = s.reload * (0.5 if "hands" in perks else 1.0) * smith.reloads(g) * (one.LONGER if alone else 1.0)
 		reloading = reload_time
+	elif one.arrow():
+		if click > 0:
+			click = 0
+			one.stab(g)
 	elif s.get("mode") == "draw" and g.ammo > 0:
 		if trigger and cooldown <= 0 and dash < 0.3:
 			if draw <= 0:
@@ -1171,7 +1199,10 @@ func update_gun(delta: float) -> void:
 		click = 0
 		if g.ammo == 0 and s.get("mode") != "swing":
 			arena.play("click")
-			melee()
+			if one.alone(): # V is for that, and may do something else now
+				cooldown = 0.25
+			else:
+				melee()
 		else:
 			shoot(g)
 
@@ -1181,15 +1212,15 @@ func shoot(g: Dictionary) -> void:
 	if mode == "well":
 		caught = caught.filter(func(e) -> bool: return is_instance_valid(e) and e.held > 0)
 	var flinging := mode == "well" and (not caught.is_empty() or smith.stone != null)
-	cooldown = s.delay * (lerpf(1.0, 0.4, minf(held_for / 2.5, 1)) if s.has("ramp") else 1.0) if not smith.fanning() else s.fan
+	cooldown = s.delay * (lerpf(1.0, 0.4, minf(held_for / 2.5, 1)) if s.has("ramp") else 1.0) * (one.about().get("slow", 1.0) if one.alone() else 1.0) if not smith.fanning() else s.fan
 	var report: String = "gun_" + (g.fit if g.fit in ["slug", "choke", "pillow", "switch", "snow"] else g.id)
 	if smith.fanning():
 		report = "gun_fan"
 	if flinging:
 		report = "repulse"
 	if mode == "swing":
-		combo = (combo + 1) % SLASHES.size() if slash < COMBO else 0
-		report = ["gun_scythe", "gun_reverse", "gun_cleave", "gun_reap"][combo]
+		combo = ONE_ARC if one.alone() else (combo + 1) % ONE_ARC if slash < COMBO else 0
+		report = ["gun_scythe", "gun_reverse", "gun_cleave", "gun_reap", "gun_reap"][combo]
 	var speed: float = [1.0, 0.93, 0.86][g.level]
 	var gain := -1.5 if s.has("blast") else 0.0
 	arena.play(report, null, speed, gain)
@@ -1198,11 +1229,16 @@ func shoot(g: Dictionary) -> void:
 	if mode == "swing":
 		slash = 0
 		slash_from = Transform3D(gun.basis.orthonormalized(), gun.position)
-		camera.rotation.z = [0.03, -0.03, 0.0, 0.045][combo] * arena.hud.movement.value
-		get_tree().create_timer(CUT_TIME, false).timeout.connect(reap.bind(s, combo))
+		camera.rotation.z = [0.03, -0.03, 0.0, 0.045, 0.07][combo] * arena.hud.movement.value
+		if combo == ONE_ARC: # it swings you as much as you swing it
+			body.speed += Vector3(0.9, -0.5, -0.4)
+			neck.speed += Vector3(-0.4, -1.4, 1.2)
+			torso.speed.y -= 2.4
+			velocity -= basis.x * 1.8
+		get_tree().create_timer(CUT_TIME * (one.about().slow if one.alone() else 1.0), false).timeout.connect(reap.bind(s, combo))
 		smith.swung(s)
 		return
-	hand = (hand + 1) % hands.size() # left, right, left
+	hand = (hand + 1) % hands.size() if one.pair() else 0 # left, right, left
 	recoil[hand] = 1.0
 	jump_back(g.id)
 	flash_time = 0.04 if not s.has("flies") else 0.0
@@ -1224,6 +1260,9 @@ func shoot(g: Dictionary) -> void:
 			reloading = OVERHEAT
 			arena.play("purge", null, 0.74, 3)
 	s = smith.loads(g, s)
+	if holds.has("throat") and holds.on.throat.ready():
+		holds.on.throat.point_blank(s)
+		return
 	match mode:
 		"bullet": bullets(s)
 		"frost": beam(s)
@@ -1373,7 +1412,7 @@ func arrow_hits(hit: Dictionary, g: Dictionary, s: Dictionary, dir: Vector3) -> 
 
 # How far from where the gun points a bullet may go, as a share of the distance.
 func scatter(s: Dictionary) -> float:
-	return s.get("spread", 0.0) * (1 + s.get("bloom", 0.0) * bloom) * (1 - aim * s.get("choke", 0.65))
+	return (s.get("spread", 0.0) * (1 + s.get("bloom", 0.0) * bloom) + one.scatter()) * (1 - aim * s.get("choke", 0.65))
 
 func bullets(s: Dictionary) -> void:
 	var color := Color(s.glow).lerp(Color("ffe08a"), 0.5)
@@ -1389,6 +1428,8 @@ func bullets(s: Dictionary) -> void:
 		var off := Vector2.from_angle(randf() * TAU) * sqrt(randf()) * scatter(s)
 		var dir := (aim_way() + camera.global_basis.x * off.x + camera.global_basis.y * off.y).normalized()
 		var shot := trace(dir, s.get("pierce", 0))
+		if holds.has("throat"):
+			holds.on.throat.shot_through(camera.global_position, dir, s)
 		maul(shot.dead, s, dir)
 		for hit: Dictionary in shot.hits:
 			var e = hit.collider
@@ -1402,6 +1443,7 @@ func bullets(s: Dictionary) -> void:
 				ricochet(e, s, color)
 		if shot.wall:
 			arena.burst(shot.end, Color("ffc060"), 5)
+			one.chews(shot.end, shot.normal)
 			if shot.what.has_meta("lamp"): # the last one there was (memory.gd)
 				shot.what.get_meta("lamp").goes_out()
 			elif arena.shell:
@@ -1428,6 +1470,8 @@ func bullets(s: Dictionary) -> void:
 		var push := -camera.global_basis.z
 		for e in struck.keys():
 			for other in (arena.near(e.position, s.shove) if s.has("shove") else [e]):
+				if holds.keeps(other):
+					continue
 				other.launch(push, s.knock * (1.0 if s.has("heavy") else clampf(struck.get(other, 4) / 5.0, 0.3, 1.0)) * clampf(1.6 - other.position.distance_to(position) / 12, 0.2, 1))
 
 # What a deadly headshot sets off. e is still standing, and dies right after this.
@@ -1523,7 +1567,7 @@ func ricochet(from, s: Dictionary, color: Color) -> void:
 func nearest(to: Vector3, reach: float, skip: Array):
 	var best = null
 	for e in arena.near(to, reach):
-		if e not in skip and (best == null or e.position.distance_to(to) < best.position.distance_to(to)):
+		if e not in skip and not holds.keeps(e) and (best == null or e.position.distance_to(to) < best.position.distance_to(to)):
 			if arena.ray(to + Vector3.UP * 1.3, e.position + Vector3.UP * 1.3, Arena.WORLD).is_empty():
 				best = e
 	return best
@@ -1583,7 +1627,7 @@ func grab(s: Dictionary) -> void:
 	var at := from + aim_way() * maxf(reach - 1.6, 1.5) # clear of the wall it hit
 	at.y = position.y + 2.2
 	var aimed: Vector3 = from + aim_way() * reach + Vector3.DOWN # those overhead come down to it
-	caught = get_tree().get_nodes_in_group("enemies").filter(func(e) -> bool: return minf(e.position.distance_to(at), e.position.distance_to(aimed)) < s.radius) + arena.near(at, s.radius, "bodies").filter(func(e) -> bool: return e.rising <= 0)
+	caught = get_tree().get_nodes_in_group("enemies").filter(func(e) -> bool: return not holds.keeps(e) and minf(e.position.distance_to(at), e.position.distance_to(aimed)) < s.radius) + arena.near(at, s.radius, "bodies").filter(func(e) -> bool: return e.rising <= 0)
 	for e in caught:
 		e.grab(at)
 	arena.burst(at, Color(s.glow), 40)
@@ -1615,11 +1659,15 @@ func fling(s: Dictionary) -> void:
 # Whoever is in front of you, alive ("enemies") or not ("bodies").
 func in_front(group: String, reach: float) -> Array:
 	return get_tree().get_nodes_in_group(group).filter(func(e) -> bool:
+		if holds.keeps(e):
+			return false
 		var to: Vector3 = (e.nearest_to(position) if group == "enemies" and e.boss else e.position) - position
 		return to.length() < reach and (Vector3(to.x, 0, to.z).normalized().dot(-basis.z) > 0.3 or to.length() < 1))
 
 # Hits with whatever is in your hands. Drops a reload to do it.
 func melee() -> void:
+	if holds.hit():
+		return
 	if weapon().has("away"):
 		return
 	if weapon().stats.get("mode") == "swing": # the scythe is one already
@@ -1793,7 +1841,9 @@ func hurt(damage: int, from: Vector3, bite := false) -> void:
 	if suit and not arena.over and not god and not (arena.coop and arena.coop.busy): # it takes that for you
 		suit.hit(damage, from)
 		return
-	if arena.over or god or down or arena.coop and arena.coop.busy or not bite and (safe > 0 or wrestles()):
+	if arena.over or god or down or arena.coop and arena.coop.busy or not bite and (safe > 0 or not holds.can_you(Holds.HURT)):
+		return
+	if holds.has("throat") and holds.on.throat.catches(damage, from): # whoever you're holding got that
 		return
 	damage = smith.blocks(damage, from) if not bite else damage
 	safe = HURT_DELAY
@@ -1810,7 +1860,8 @@ func hurt(damage: int, from: Vector3, bite := false) -> void:
 	neck.speed += Vector3(away.z * 2.0 - 0.3, -away.x * 1.3, -away.x * 1.9)
 	arms.speed += away * lerpf(1.7, 0.9, heft) + Vector3.DOWN * 0.6
 	wrist.speed += Vector3(away.z * 2.5 - 1.2, -away.x * 3.6, -away.x * 3.4)
-	limbs.out *= 0.3
+	if not limbs.place.is_valid(): # what it only touched
+		limbs.out *= 0.3
 	arena.play("wounded" if bite else "gut_punch", null, 1.11 - minf(damage / 100.0, 0.31))
 	if health > 0:
 		arena.play("pain" if damage < 22 else "winded_hit", null, randf_range(0.87, 1.12))
@@ -1827,8 +1878,6 @@ func hurt(damage: int, from: Vector3, bite := false) -> void:
 	if arena.coop and arena.coop.net.others():
 		down = true
 		lose_sodas()
-		if leech:
-			leech.slip()
 		fall.knock_down(position - from)
 		arena.play("down")
 		return

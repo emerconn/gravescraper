@@ -116,7 +116,9 @@ func noted(by: int, at: String) -> Dictionary:
 	for i in 60 * 20:
 		if FileAccess.file_exists(path):
 			await wait(0.1)
-			return str_to_var(FileAccess.get_file_as_string(path))
+			var said: Variant = str_to_var(FileAccess.get_file_as_string(path))
+			if said is Dictionary: # or they're still writing it
+				return said
 		await process_frame
 	return {}
 
@@ -1151,6 +1153,121 @@ func shows() -> void:
 	await all_at("chain")
 	await wait(1)
 	check(a.coop.mates.size() == 1 and not a.over, "and both go on")
+
+# One of them in ONE's fist: TWO sees it there, can shoot it there, and can take it away.
+func grip() -> void:
+	await in_order([0, 1])
+	await enter_room()
+	a.timer = INF
+	for e in a.coop.roll.values():
+		e.hurt(9999)
+	a.to_spawn = 5
+	var p = a.player
+	p.god = true
+	p.position = Vector3(18, 0, 16 + who * 5)
+	p.rotation.y = 0
+	var tap := func(key: String) -> void:
+		Input.action_press(key)
+		await frames(2)
+		Input.action_release(key)
+	var mate := func(): return a.coop.mates.values()[0]
+	var held := func() -> bool: return p.holds.has("throat")
+	await all_at("begin")
+	for k in 3: # whoever had come before the other one was there
+		for e in a.coop.roll.values():
+			e.hurt(99999)
+		await wait(0.5)
+	await all_at("empty")
+	for round in 3:
+		var e = null
+		if who == 0: # they belong to whoever they're after, but that's no reason not to grab one
+			e = put("walker", p.position + Vector3(0, 0, -1.4), round % 2)
+			e.speed = 0
+			e.health = 100000
+			e.max_health = 100000
+		check(await until(func() -> bool: return a.coop.roll.size() == 1, 5), "there's one of them")
+		await all_at("there %d" % round)
+		if who == 0:
+			await wait(0.3)
+			e.position = p.position + Vector3(0, 0, -1.4)
+			await tap.call("use")
+			check(await until(func() -> bool: return held.call() and p.limbs.out >= 1, 3) and a.coop.mine(e), "ONE has it by the throat, whoever it was after")
+			await wait(0.8)
+			await all_at("held %d" % round)
+		else:
+			await all_at("held %d" % round)
+			await wait(0.4)
+			if not a.coop.roll:
+				check(false, "TWO has lost it, %d mates, floor %d" % [a.coop.mates.size(), a.wave])
+				return
+			e = a.coop.roll.values()[0]
+			var fist: Node3D = mate.call().loose.get(2)
+			var off: float = fist.global_position.distance_to(e.pieces[1].node.global_position) if fist and fist.visible else 9.0
+			check(off < 0.28 and not mate.call().guns[0].get_child(-1).get_node("left").visible, "TWO sees it in ONE's fist (%.2f m from its neck), and only one hand on the gun" % off)
+		await all_at("seen %d" % round)
+		match round:
+			0: # shot there
+				if who == 1:
+					e.hurt(999999, true)
+				else:
+					check(await until(func() -> bool: return not held.call(), 4), "TWO shoots it, and it's out of ONE's hand")
+			1: # taken away
+				if who == 1:
+					p.position = Vector3(e.position.x, 0, e.position.z - 1.2)
+					p.rotation.y = PI
+					await wait(0.3)
+					await tap.call("use")
+					check(await until(func() -> bool: return held.call() and a.coop.mine(e), 3), "TWO takes it")
+				else:
+					check(await until(func() -> bool: return not held.call(), 5) and p.one.much < 1.01, "and ONE has it no longer")
+				await all_at("taken")
+				await wait(1.0)
+				check(held.call() == (who == 1) and a.coop.roll.size() == 1, "only one of them holds it (%s, %s)" % [p.holds.now(), a.coop.roll.values().map(func(z) -> String: return "%s of %d" % [z.kind, z.whose])])
+				await all_at("one of them")
+				if who == 1:
+					e.hurt(999999)
+				p.position = Vector3(18, 0, 16 + who * 5)
+				p.rotation.y = 0
+			2: # kicked off
+				if who == 0:
+					await tap.call("melee")
+					await wait(0.5)
+					check(not held.call(), "ONE kicks it off")
+				else:
+					var from: Vector3 = e.position
+					check(await until(func() -> bool: return e.position.distance_to(from) > 2.5, 5), "and TWO sees it fly")
+				await all_at("kicked")
+				if who == 0:
+					e.hurt(999999)
+		await until(func() -> bool: return a.coop.roll.is_empty(), 6)
+		check(a.coop.roll.is_empty(), "it's dead for both")
+		await all_at("over %d" % round)
+	# What's left in a hand
+	var Club: GDScript = load("res://game/club.gd")
+	var club: RefCounted
+	for part: String in ["arm1", "head"]:
+		if who == 0:
+			club = Club.new(p, part, (4 * 4 + 2) * 8 + 4 + 1, p.camera.global_transform)
+			await wait(0.8)
+		await all_at("a club " + part)
+		var m: Node3D = mate.call()
+		var which: int = m.LOOSE.find(part.rstrip("1"))
+		if who == 1:
+			check(await until(func() -> bool: return m.loose.has(which) and m.loose[which].visible and m.loose[which].get_meta("code") == 149, 3), "TWO sees the %s in ONE's hand" % part)
+			var fist: Node3D = m.loose.get(2)
+			check(fist and fist.visible and fist.global_position.distance_to(m.loose[which].global_position) < 0.4, "and the hand is on it")
+		await all_at("seen " + part)
+		if who == 0:
+			club.code += 1
+			club.dress(club.upper, part.rstrip("1"), club.code)
+		else:
+			check(await until(func() -> bool: return m.loose[which].get_meta("code") == 150, 3), "and that there's less of it now")
+		await all_at("less " + part)
+		if who == 0:
+			p.holds.drop("club")
+		else:
+			check(await until(func() -> bool: return not m.loose[which].visible, 3), "and it's gone when they drop it")
+		await all_at("gone " + part)
 
 func join() -> void:
 	if who == 0:

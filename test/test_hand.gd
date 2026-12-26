@@ -1,0 +1,941 @@
+extends "res://test/test_fps.gd"
+# Your left hand: who has hold of you (every pair of them), every gun in one hand, what F takes hold of, and holding one by its throat.
+# docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_hand.gd -- hand    With the name of a function after it, only that.
+
+const Holds := preload("res://game/holds.gd")
+const Throat := preload("res://game/throat.gd")
+const Club := preload("res://game/club.gd")
+
+# Something that has hold of you, and nothing else.
+class Somebody extends RefCounted:
+	var gone := false
+	func let_go() -> void: gone = true
+
+# A generator with a cord, and nothing else.
+class Engine_ extends Node3D:
+	const CORD := Vector3(0, 0.9, 0)
+	var done := false
+	var shares := [0.0]
+	var rigs := []
+	func pull(_i: int) -> void: pass
+
+func _initialize() -> void:
+	var a: Node3D = await new_game(true)
+	a.timer = INF
+	a.wave = 1
+	clear(a)
+	for part: String in OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else ["pairs", "one_handed", "taking_hold", "by_the_throat", "whats_left", "what_it_is", "in_the_middle", "through_a_door"]:
+		await call(part, a, a.player)
+	a.free()
+	await finish()
+
+func you(a, p, at := Vector3(18, 0, 20)) -> void:
+	p.holds.drop("throat")
+	p.holds.drop("club")
+	stand_at(a, p, at)
+	a.alive = 50
+	p.fall.how = ""
+	p.fall.steady = 0.0
+	p.down = false
+	p.stamina = 1.0
+	p.safe = -1.0
+
+func tap(key: String, n := 2) -> void:
+	Input.action_press(key)
+	await frames(n)
+	Input.action_release(key)
+
+# One of them right in front of you, already in your hand.
+func hold(a, p, kind := "walker", health := 100000):
+	var e = dummy(a, p.position - p.basis.z * 1.4, kind)
+	e.health = health
+	e.max_health = health
+	if kind == "floater":
+		e.air = 1.0
+		e.position.y += 1.9
+	await frames(2)
+	await tap("use")
+	await frames(30)
+	return e
+
+func held(p, e) -> bool:
+	return p.holds.has("throat") and p.holds.on.throat.it == e
+
+# --- Every pair ---
+
+func pairs(a, p) -> void:
+	var kit = p.kit
+	you(a, p)
+	kit.have[0] = "mech"
+	await tap("kit1")
+	await frames(400)
+	var suit = kit.flying[0]
+	check(suit.mood == "open", "there's an iron coffin")
+	var engine := Engine_.new()
+	engine.rigs.append(Node3D.new())
+	var handle := Node3D.new()
+	handle.name = "handle"
+	engine.rigs[0].add_child(handle)
+	engine.add_child(engine.rigs[0])
+	a.game.add_child(engine)
+	engine.position = Vector3(18, 0, 15)
+	var bug := func() -> Node3D:
+		var l = a.Leech.new()
+		l.arena = a
+		l.position = p.position - p.basis.z * 2
+		a.game.add_child(l)
+		l.rising = 0
+		p.bare = 99.0
+		return l
+	# Each of them, as it begins in the game: it asks first, or somebody else asks for it.
+	var starts := {
+		suit = func() -> void:
+			if p.holds.can_you(Holds.USE):
+				suit.board(),
+		floored = func() -> void: p.fall.hit("down", p.basis.z) if not p.suit else suit.rocked(p.basis.z),
+		staggered = func() -> void: p.fall.hit("stagger", p.basis.z) if not p.suit else suit.rocked(p.basis.z),
+		knocked = func() -> void: p.fall.knocked(p.basis.z),
+		face = func() -> void:
+			var l = bug.call()
+			if l.can_latch():
+				l.latch(),
+		knife = func() -> void:
+			var l = bug.call()
+			if l.can_latch():
+				l.latch()
+				p.stab.take(l),
+		fist = func() -> void:
+			if p.holds.take("fist", Somebody.new()):
+				p.dragged = Vector3(0, 1, 0),
+		rope = func() -> void:
+			if p.holds.take("rope", Somebody.new()):
+				p.dragged = Vector3(0, -2, 1),
+		leg = func() -> void:
+			if p.holds.take("leg", Somebody.new()):
+				p.dragged = Vector3(0, -0.4, 0),
+		pocket = func() -> void:
+			kit.have[0] = "drone"
+			if not p.fall.helpless() and not p.hands_full():
+				kit.begin(0),
+		soda = func() -> void:
+			if p.holds.can_you(Holds.USE):
+				kit.drink("skull"),
+		cord = func() -> void:
+			if p.holds.can_you(Holds.USE):
+				kit.pull_cord(engine, 0),
+		throat = func() -> void:
+			var e = dummy(a, p.position - p.basis.z * 1.4)
+			if p.holds.can_you(Holds.USE):
+				Throat.new(p, e),
+		club = func() -> void:
+			if p.holds.can_you(Holds.USE):
+				Club.new(p, "arm0", 0, p.global_transform),
+	}
+	check(starts.keys().all(func(k: String) -> bool: return k in Holds.ALL) and starts.size() == Holds.ALL.size(), "each of them is tried")
+	var asks := ["suit", "soda", "cord", "throat", "club"] # what you do yourself, with F
+	var wrong := []
+	var stuck := []
+	var both := 0
+	var beaten := 0
+	var waited := 0
+	for first: String in starts:
+		for second: String in starts:
+			if first == second or first in ["floored", "staggered"] and second in ["floored", "staggered"]: # another KABOOM
+				continue
+			you(a, p)
+			p.holds.on.clear()
+			await physics_frame
+			starts[first].call()
+			await physics_frame
+			var had: bool = p.holds.has(first)
+			var others: Dictionary = p.holds.on.duplicate()
+			var could: bool = p.holds.can_you(Holds.USE) if second in asks else not p.holds.both_hands() and not p.fall.helpless() if second == "pocket" else true
+			var dodges: bool = p.dodged < p.DODGE.safe # so nothing lands on your face
+			starts[second].call()
+			await frames(2)
+			var clash: bool = p.holds.clash(first, second)
+			var wins: bool = could and (not clash or Holds.ALL[second].rank > Holds.ALL[first].rank) and not (dodges and second in ["face", "knife"])
+			var ok := true
+			var now: Array = p.holds.now().filter(func(x: String) -> bool: return x != "knife" or p.stab.how != "slip") # your hands are on their way back then
+			ok = had and p.holds.has(second) == wins and now.has(first) == (not clash or not wins)
+			ok = ok and not now.any(func(x: String) -> bool: return now.any(func(y: String) -> bool: return p.holds.clash(x, y)))
+			if wins and clash and others.has(first):
+				ok = ok and (others[first].gone if others[first] is Somebody else others[first].over)
+			if not p.holds.pulled():
+				ok = ok and p.dragged == Vector3.ZERO
+			both += int(wins and not clash)
+			beaten += int(wins and clash)
+			waited += int(not wins)
+			if not ok:
+				wrong.append("%s, then %s: %s has you, %s" % [first, second, now, wins])
+			# And then it's all over, and you have your hands back
+			if p.suit:
+				suit.get_off()
+				suit.turn_to("open")
+				suit.happened[0.38] = true
+			p.fall.how = ""
+			if p.stab.how:
+				p.stab.finish()
+			clear(a)
+			for id: String in ["fist", "rope", "leg", "throat", "club"]:
+				p.holds.drop(id)
+			kit.cancel()
+			await frames(22)
+			var left: Node3D = p.hands[0].get_node("left")
+			if p.holds.now() or p.leech or not p.grabbing.is_empty() or not left.visible or p.limbs.palm.visible or not p.gun.visible or p.dragged or p.one.much > 0 or not p.holds.can_you(Holds.SHOOT | Holds.USE | Holds.MOVE | Holds.HURT):
+				stuck.append("%s, then %s: %s" % [first, second, p.holds.now()])
+	check(wrong.is_empty(), "of every two that want you the stronger one gets you (%d together, %d let go, %d had to wait) %s" % [both, beaten, waited, wrong.slice(0, 6)])
+	check(stuck.is_empty(), "and when it's over you have both hands again %s" % [stuck.slice(0, 6)])
+	# One that's gone has no hold of you
+	you(a, p)
+	var ghost := Node.new()
+	p.holds.take("rope", ghost)
+	p.dragged = Vector3.ONE
+	ghost.free()
+	await frames(2)
+	check(not p.holds.has("rope") and p.dragged == Vector3.ZERO, "what isn't there any more has no hold of you")
+	suit.queue_free()
+	kit.flying.clear()
+	engine.free()
+	await frames(2)
+
+# --- Guns ---
+
+func one_handed(a, p) -> void:
+	var bad := []
+	var looks := []
+	for id: String in a.Guns.ALL:
+		for level in 3:
+			you(a, p)
+			p.guns.assign([a.Guns.make(id, level)])
+			p.equip(0)
+			var g: Dictionary = p.weapon()
+			await frames(40)
+			var usual: Transform3D = p.gun.transform
+			var e = await hold(a, p)
+			if not held(p, e) or p.one.much < 1:
+				bad.append("%s %d: no hand for it" % [id, level])
+				continue
+			# Exactly one hand is on the gun, the other on its throat, and both arms reach
+			if p.hands[0].get_node("left").visible or not p.limbs.palm.visible or p.hands.size() > 1 and p.one.away < 1:
+				looks.append("%s %d has too many hands" % [id, level])
+			for side in 2:
+				var hand: Node3D = p.limbs.hand_of(side)
+				var fore: Node3D = p.limbs.arms[side][1]
+				var wrist: Vector3 = hand.global_transform * Vector3.ZERO
+				if not fore.visible or fore.global_position.distance_to(wrist) > 0.34 or fore.scale.z > 1.12:
+					looks.append("%s %d: arm %d is %.2f too long" % [id, level, side, fore.scale.z])
+			# Something to shoot at, past it
+			var other = dummy(a, p.position - p.basis.z * (3.5 if id != "bow" else 2.1) + p.basis.x * 0.25)
+			await frames(5)
+			var ammo: int = g.ammo
+			var before: int = other.health
+			var far := 0.0
+			var ways := []
+			for k in 60:
+				if k % 30 == 0:
+					Input.action_press("shoot")
+				if k % 30 == 24:
+					Input.action_release("shoot")
+				await physics_frame
+				far = maxf(far, p.one.arm.at.length())
+				ways.append(p.aim_way())
+			Input.action_release("shoot")
+			var shot: bool = g.ammo < ammo or p.heat > 0 or id in ["scythe", "bow"] and other.health < before
+			if not shot:
+				bad.append("%s %d doesn't fire" % [id, level])
+			if id not in ["pistol", "scythe", "bow", "crossbow"] and far < 0.05:
+				bad.append("%s %d doesn't kick" % [id, level])
+			if not held(p, e) or e.health < 100000 and not g.stats.has("blast") and not g.stats.has("fuse") and id != "freeze": # what bursts next to it hurts it
+				bad.append("%s %d hits whoever you're holding %s %d" % [id, level, held(p, e), e.health])
+			# No reloading, except a pistol
+			if g.stats.mag and not g.stats.has("heat"):
+				g.ammo = mini(g.ammo, g.stats.mag - 1)
+				await tap("reload")
+				await frames(3)
+				if (p.reloading > 0) != (id == "pistol"):
+					bad.append("%s %d: reloading %.1f" % [id, level, p.reloading])
+				if id == "pistol":
+					var secs: float = p.reload_time
+					await frames(int(secs * 60) + 4)
+					if g.ammo != g.stats.mag or secs <= g.stats.reload:
+						bad.append("%s %d isn't reloaded (%d)" % [id, level, g.ammo])
+			# And back
+			p.holds.drop("throat")
+			clear(a)
+			a.alive = 50
+			await frames(90)
+			if p.reloading > 0:
+				await frames(int(p.reloading * 60) + 5)
+			var hidden: Array = p.hands[0].get_children().filter(func(n: Node3D) -> bool: return not n.visible and n.name not in ["fresh", "mag", "fan0", "fan1", "links", "gore", "ash", "black"]).map(func(n: Node3D) -> String: return String(n.name))
+			if hidden.has("left") and p.hands.size() > 1:
+				hidden.erase("left")
+			if p.one.much > 0 or p.one.arm.at.length() > 0.01 or hidden or p.hands.size() > 1 and not p.hands[1].visible or p.gun.transform.origin.distance_to(usual.origin) > 0.06 and id != "bow":
+				looks.append("%s %d isn't back in both hands: %s %.2f" % [id, level, hidden, p.gun.transform.origin.distance_to(usual.origin)])
+	check(bad.is_empty(), "every gun fires with one hand, and only a pistol can be reloaded %s" % [bad.slice(0, 8)])
+	check(looks.is_empty(), "one hand is on it and the other on its throat, and after that it's in both again %s" % [looks.slice(0, 8)])
+	# What makes them different
+	var kicks := {}
+	for id: String in ["pistol", "revolver", "sawed_off", "minigun"]:
+		you(a, p)
+		p.guns.assign([a.Guns.make(id)])
+		p.equip(0)
+		await frames(30)
+		await hold(a, p)
+		await frames(30)
+		var low: float = p.one.arm.at.x
+		var most := low
+		var back: float = p.position.z
+		for k in 70:
+			if k == 0 or id == "minigun":
+				Input.action_press("shoot")
+			if k == 6 and id != "minigun":
+				Input.action_release("shoot")
+			await physics_frame
+			most = maxf(most, p.one.arm.at.x)
+		Input.action_release("shoot")
+		kicks[id] = [low, most, absf(p.position.z - back)]
+		clear(a)
+	check(kicks.revolver[1] > 0.45 and kicks.pistol[1] < 0.15, "a revolver kicks to the sky (%.2f rad) and a pistol doesn't (%.2f)" % [kicks.revolver[1], kicks.pistol[1]])
+	check(kicks.sawed_off[1] > 0.4 and kicks.sawed_off[2] > 0.25, "a sawed-off throws you back (%.2f m)" % kicks.sawed_off[2])
+	check(kicks.minigun[0] < -0.55 and kicks.minigun[1] > -0.1, "the minigun hangs down until it has climbed up (%.2f to %.2f)" % [kicks.minigun[0], kicks.minigun[1]])
+	# A pair: one hits
+	you(a, p)
+	p.guns.assign([a.Guns.make("pistol", 1)])
+	p.equip(0)
+	await frames(30)
+	await hold(a, p)
+	var left_fired := false
+	for k in 5:
+		await click()
+		left_fired = left_fired or p.recoil[1] > 0
+	check(not left_fired, "of a pair only the right one fires")
+	p.guns.assign([a.Guns.make("pistol")])
+	p.equip(0)
+	clear(a)
+
+# --- F ---
+
+func taking_hold(a, p) -> void:
+	you(a, p)
+	a.hud.known = {}
+	var e = dummy(a, p.position - p.basis.z * 1.5)
+	await frames(2)
+	check(p.grabs.what == "throat" and p.grabs.tag().begins_with("[F]"), "the first time a tag tells you (%s)" % p.grabs.tag())
+	a.hud.known = {throat = 99}
+	await frames(2)
+	check(p.grabs.what == "throat" and p.grabs.tag() == "", "and later it doesn't")
+	var ok := true
+	for off: Vector3 in [Vector3(0, 0, -2.4), Vector3(1.4, 0, 0), Vector3(0, 0, 1.2), Vector3(0, 2, -1.2)]:
+		e.position = p.position + p.basis * off
+		await frames(1)
+		ok = ok and p.grabs.what == ""
+	check(ok, "only right in front of you, within arm's reach")
+	var kinds := []
+	for kind: String in ["brute", "gargoyle"]:
+		clear(a)
+		var big = dummy(a, p.position - p.basis.z * 1.5, kind)
+		await frames(1)
+		if p.grabs.what:
+			kinds.append(kind)
+	check(kinds.is_empty(), "nobody holds one of those %s" % [kinds])
+	# A shop comes first, if it has something for you
+	clear(a)
+	a.alive = 50
+	e = dummy(a, p.position - p.basis.z * 1.3)
+	var crate = a.stand("ammo", "", a.level.to_local(p.position - p.basis.z), 0, 0)
+	a.cash = 100000
+	p.weapon().reserve = 0
+	await frames(60)
+	check(a.shop == crate and p.grabs.what == "shop", "what you can buy comes first (%s)" % p.grabs.tag())
+	await tap("use")
+	await frames(2)
+	check(p.weapon().reserve > 0 and not p.holds.has("throat"), "F buys it")
+	check(p.grabs.what == "throat", "and when there's nothing more to buy, F is for its throat")
+	crate.free()
+	clear(a)
+	# A little too early still counts
+	a.alive = 50
+	e = dummy(a, p.position - p.basis.z * 2.3)
+	await tap("use")
+	await frames(3)
+	e.position = p.position - p.basis.z * 1.5
+	await frames(4)
+	await tap("use")
+	check(held(p, e), "F a moment too early still counts, and pressing it twice doesn't let go again")
+	clear(a)
+	await frames(3)
+	check(not p.holds.has("throat") and not p.limbs.place.is_valid(), "and if it's gone your hand is free")
+
+# --- Its throat ---
+
+func by_the_throat(a, p) -> void:
+	# It goes where you go
+	you(a, p)
+	var from: Vector3 = p.position
+	var e = await hold(a, p)
+	check(held(p, e) and e.position.distance_to(p.position) < 1.1 and p.limbs.palm.visible, "F, and you have it by the throat (%.2f m from you)" % e.position.distance_to(p.position))
+	Input.action_press("forward")
+	Input.action_press("sprint")
+	var gap := 0.0
+	var fist := 0.0
+	var slides := []
+	for k in 60:
+		await physics_frame
+		gap = maxf(gap, Vector2(e.position.x - p.position.x, e.position.z - p.position.z).length())
+		var throat: Vector3 = e.pieces[1].node.global_position
+		fist = maxf(fist, throat.distance_to(p.limbs.palm.global_position))
+		slides.append(e.spots[0])
+	Input.action_release("sprint")
+	Input.action_release("forward")
+	var walked: float = p.position.distance_to(from)
+	check(walked > 1.8 and walked < 3.2 and gap < 1.1 and fist < 0.2, "you walk at half speed and it comes along (%.1f m in a second, never more than %.2f m away, your fist %.2f m from its neck)" % [walked, gap, fist])
+	var steps := {}
+	for s: Vector3 in slides:
+		steps[s.snapped(Vector3.ONE * 0.02)] = true
+	check(steps.size() < 12, "its feet step along and don't slide (%d places in a second)" % steps.size())
+	for k in 40: # right round
+		p.rotation.y += PI / 40
+		await physics_frame
+	await frames(20)
+	var to: Vector3 = p.basis.inverse() * (e.position - p.position)
+	check(held(p, e) and to.z < -0.5 and absf(to.x) < 0.6, "and turns with you %s" % to)
+	# Its weight pulls at your arm, and nothing trembles (the user called that fake)
+	var spots := []
+	await frames(30)
+	for k in 180:
+		await process_frame
+		spots.append(p.camera.global_transform.affine_inverse() * p.limbs.palm.global_position)
+	var jerks := []
+	for k in range(1, spots.size() - 1):
+		jerks.append((spots[k + 1] - spots[k] * 2 + spots[k - 1]).length() * 1000)
+	jerks.sort()
+	var goes: float = spots.map(func(v: Vector3) -> float: return v.distance_to(spots[0])).max() * 1000
+	check(jerks[int(jerks.size() * 0.9)] < 9 and jerks[-1] < 90 and goes > 8, "your fist goes with it (%.0f mm) and doesn't shake (%.1f mm, %.1f at most)" % [goes, jerks[int(jerks.size() * 0.9)], jerks[-1]])
+	# From ahead it takes the blows
+	var hp: int = p.health
+	var pieces: int = e.pieces.filter(func(x: Dictionary) -> bool: return x.has("gone")).size()
+	for k in 3:
+		p.safe = 0
+		p.hurt(12, p.position - p.basis.z * 2)
+		await frames(3)
+	var lost: int = e.pieces.filter(func(x: Dictionary) -> bool: return x.has("gone")).size() - pieces
+	check(p.health == hp and lost >= 3 and held(p, e), "blows from ahead hit it, and take pieces off (%d gone)" % lost)
+	p.safe = 0
+	p.hurt(12, p.position + p.basis.z * 2)
+	check(p.health < hp, "and those from behind hit you")
+	hp = p.health
+	p.safe = 0
+	p.hurt(12, p.position + p.basis.x * 2)
+	check(p.health < hp, "and from the side")
+	# Acid
+	hp = p.health
+	p.safe = 0
+	var orb = a.Enemy.Orb.new()
+	orb.arena = a
+	orb.position = p.position - p.basis.z * 5 + Vector3.UP * 1.4
+	orb.aim(p.position + Vector3.UP * 1.1 + p.holds.on.throat.way() * 0.4, 9.0)
+	a.game.add_child(orb)
+	var torn: int = p.holds.on.throat.torn
+	await frames(45)
+	check(p.health == hp and (not p.holds.has("throat") or p.holds.on.throat.torn > torn), "acid too")
+	# While one hit is enough for everybody else
+	you(a, p)
+	e = await hold(a, p, "walker", 80)
+	a.insta = 10.0
+	var cash: int = a.cash
+	p.hurt(12, p.position - p.basis.z * 2)
+	await frames(3)
+	check(held(p, e) and e.health == 80 and a.cash == cash, "with Insta-Kill it still takes the blows for you, and nobody pays you for that")
+	a.insta = 0.0
+	# Over your head it's an umbrella
+	for up: bool in [false, true]:
+		you(a, p)
+		e = await hold(a, p)
+		p.camera.rotation.x = 1.2 if up else 0.0
+		await frames(30)
+		p.health = 100
+		p.safe = -1
+		torn = p.holds.on.throat.torn
+		p.hurt(10, p.position + Vector3.UP * 4)
+		check((p.health == 100 and p.holds.on.throat.torn > torn) == up, "what comes from above hits %s" % ("whoever you hold over your head" if up else "you"))
+		p.camera.rotation.x = 0
+	# Held over a hot grate it burns
+	you(a, p)
+	e = await hold(a, p, "walker", 80)
+	var grates = a.Vents.new()
+	grates.arena = a
+	grates.position = e.position
+	a.game.add_child(grates)
+	grates.scorch(Vector3.ZERO, Vector3.ONE * 50)
+	check(held(p, e) and p.smith.fires.any(func(f: Array) -> bool: return is_same(f[0], e)), "held over a hot grate it's a torch")
+	p.smith.fires.clear()
+	grates.free()
+	# Its limbs are no medicine
+	you(a, p)
+	e = await hold(a, p)
+	p.perks.append("drinker")
+	p.health = 50
+	for k in 3:
+		p.safe = 0
+		p.hurt(12, p.position - p.basis.z * 2)
+		await frames(3)
+	check(p.health == 50, "and what others tear off it doesn't heal you")
+	p.perks.erase("drinker")
+	# Your own shots
+	you(a, p)
+	p.guns.assign([a.Guns.make("rifle")])
+	p.equip(0)
+	await frames(30)
+	e = await hold(a, p)
+	var throat: RefCounted = p.holds.on.throat
+	var whole: float = e.pieces[1].get("left", 1.0)
+	throat.shot_through(p.camera.global_position, (e.pieces[1].mesh.global_position - p.camera.global_position).normalized(), p.weapon().stats)
+	await frames(3)
+	check(e.pieces[1].get("left", 1.0) < whole and held(p, e), "shoot through its face, and there's a hole in it")
+	var across := {}
+	for id: String in ["pistol", "revolver", "smg", "rifle", "nail_gun"]:
+		p.guns.assign([a.Guns.make(id)])
+		p.equip(0)
+		await frames(60)
+		var n := 0
+		for k in 90:
+			await physics_frame
+			var met: Dictionary = e.struck(p.camera.global_position, p.aim_way())
+			n += int(met and met.piece < 2) # its hand comes across now and then, and you may shoot that off
+		across[id] = n * 100 / 90
+	check(held(p, e) and across.values().max() <= 35, "but its face and chest are seldom in the way while you stand still (%% of the time: %s)" % across)
+	p.guns.assign([a.Guns.make("pistol")])
+	p.equip(0)
+	await frames(30)
+	you(a, p)
+	e = await hold(a, p)
+	# Until there's nothing left of it
+	var blows := 0
+	while p.holds.has("throat") and blows < 30:
+		p.safe = 0
+		p.hurt(12, p.position - p.basis.z * 2)
+		await frames(3)
+		blows += 1
+	check(p.holds.has("club") and p.holds.on.club.still() and e.health <= 0, "until all you're holding is an arm (%d more blows)" % blows)
+	# How long one lasts
+	var many := []
+	for k in 6:
+		you(a, p)
+		e = await hold(a, p)
+		var n := 0
+		while p.holds.has("throat") and n < 40:
+			p.safe = 0
+			p.hurt(12, p.position - p.basis.z * 2)
+			await frames(2)
+			n += 1
+		many.append(n)
+		p.holds.drop("throat")
+		p.holds.drop("club")
+		clear(a)
+		await frames(2)
+	check(many.min() >= 4 and many.max() <= 14, "one takes some blows before it comes apart %s" % [many])
+	# V
+	you(a, p)
+	e = await hold(a, p)
+	var behind = dummy(a, p.position - p.basis.z * 3.2)
+	await frames(2)
+	await tap("melee")
+	var fast := 0.0
+	for k in 20:
+		await physics_frame
+		if e.parts:
+			fast = maxf(fast, Vector2(e.parts[0].linear_velocity.x, e.parts[0].linear_velocity.z).length())
+	await frames(10)
+	check(not p.holds.has("throat") and fast > 12 and e.position.distance_to(p.position) > 3, "V kicks it off (%.0f m/s)" % fast)
+	check(not behind.parts.is_empty(), "into whoever is behind it")
+	# In a hurry
+	you(a, p)
+	e = dummy(a, p.position - p.basis.z * 1.4)
+	await frames(2)
+	await tap("use")
+	await tap("melee")
+	await frames(30)
+	check(not p.holds.has("throat") and e.position.distance_to(p.position) > 2.5, "F and V right after each other: grabbed and kicked off")
+	# You jump
+	you(a, p)
+	e = await hold(a, p)
+	await tap("jump")
+	await frames(3)
+	check(not p.holds.has("throat") and p.velocity.y > 1, "Space drops it, and you jump")
+	await frames(50)
+	# Over the edge
+	you(a, p, a.cell_center(a.area.position.x + 8, a.area.position.y) + Vector3(0, 0, 2.0))
+	p.rotation.y = 0
+	e = await hold(a, p)
+	await tap("melee")
+	await frames(90)
+	check(not is_instance_valid(e) or e.position.y < -2, "or over the edge")
+	# Or walked there, and let go
+	you(a, p, a.cell_center(a.area.position.x + 8, a.area.position.y) + Vector3(0, 0, 3.0))
+	p.rotation.y = 0
+	e = await hold(a, p)
+	Input.action_press("forward")
+	await frames(70)
+	Input.action_release("forward")
+	a.hud.known = {}
+	check(p.grabs.tag() == "[F] Tip him over the edge", "at the edge the tag says so (%s)" % p.grabs.tag())
+	await tap("use")
+	await frames(110)
+	check(not is_instance_valid(e) or e.position.y < -2, "walked to the edge and let go, it goes over")
+	# F again
+	you(a, p)
+	e = await hold(a, p)
+	await tap("use")
+	await frames(30)
+	check(not p.holds.has("throat") and e.health > 0 and e.position.distance_to(p.position) < 2.6 and not e.parts.is_empty(), "F again drops it at your feet (%.1f m)" % e.position.distance_to(p.position))
+	await until(func() -> bool: return e.parts.is_empty() and e.getting_up <= 0, 8.0)
+	check(e.parts.is_empty() and e.clutch == null and e.collision_layer == a.ENEMY and e.body.transform.origin == Vector3.ZERO, "and it gets up again")
+	await tap("use")
+	await frames(2)
+	# It's not safe there
+	you(a, p)
+	e = await hold(a, p)
+	e.damage = 14
+	hp = p.health
+	await frames(60 * 6)
+	check(held(p, e) and p.health < hp and p.health >= hp - 25, "its other hand gets at you if you wait too long (%d health)" % (hp - p.health))
+	e.sever(8, Vector3.ZERO)
+	p.health = 100
+	await frames(60 * 6)
+	check(p.health == 100, "unless it hasn't got one")
+	# A brute
+	you(a, p)
+	e = await hold(a, p)
+	p.safe = 0
+	p.hurt(60, p.position - p.basis.z * 2)
+	await frames(20)
+	check(not p.holds.has("throat") and p.health == 100 and e.position.distance_to(p.position) > 1.5, "a brute tears it out of your hand")
+	# Under its chin
+	for id: String in ["pistol", "sawed_off", "crossbow", "tesla"]:
+		you(a, p)
+		p.guns.assign([a.Guns.make(id)])
+		p.equip(0)
+		await frames(30)
+		e = await hold(a, p, "walker", 60)
+		behind = dummy(a, p.position - p.basis.z * 2.4)
+		Input.action_press("aim")
+		await frames(20)
+		var there: bool = p.holds.on.throat.ready()
+		await click()
+		Input.action_release("aim")
+		await frames(3)
+		check(there and e.health <= 0 and not p.holds.has("throat") and behind.lost > 0, "%s: with your gun under its chin it dies of one shot, and whoever is behind it can't see" % id)
+	p.guns.assign([a.Guns.make("pistol")])
+	p.equip(0)
+	# Walls
+	a.tower_seed = 1
+	var close := 9.0
+	you(a, p, a.cell_center(a.area.position.x + 8, a.area.position.y) + Vector3(0, 0, 3.5))
+	p.rotation.y = 0
+	e = await hold(a, p)
+	Input.action_press("forward")
+	await frames(120)
+	Input.action_release("forward")
+	var wall: Dictionary = a.ray(p.position + Vector3.UP * 0.6, p.position + Vector3.UP * 0.6 + Vector3.FORWARD * 4, a.WORLD)
+	close = e.position.z - wall.position.z
+	check(held(p, e) and close > 0.1 and p.position.z - wall.position.z > 0.7, "with its back to a wall it stays out of that, and you give way (%.2f m, you %.2f)" % [close, p.position.z - wall.position.z])
+	clear(a)
+
+func until(what: Callable, most: float) -> bool:
+	for i in int(most * 60):
+		if what.call():
+			return true
+		await physics_frame
+	return false
+
+# --- What's left of it ---
+
+func whats_left(a, p) -> void:
+	for part: String in ["arm0", "head"]:
+		you(a, p)
+		p.guns.assign([a.Guns.make("rifle")])
+		p.equip(0)
+		await frames(30)
+		var club := Club.new(p, part, 0, p.camera.global_transform.translated_local(Vector3(-0.4, -0.3, -0.7)))
+		await frames(30)
+		var at: Vector3 = p.camera.global_transform.affine_inverse() * club.upper.global_position
+		check(p.holds.has("club") and p.limbs.palm.visible and at.x < -0.25 and at.length() < 1.0, "%s: you hold it at your side, and see past it %s" % [part, at])
+		var worn := []
+		for k in Club.WORN + 1:
+			clear(a)
+			var e = dummy(a, p.position - p.basis.z * 1.9)
+			club.slapped = 9.0
+			await tap("melee")
+			await frames(20)
+			worn.append([e.health < 100000, Club.worn_of(club.code), p.holds.has("club")])
+		check(worn == [[true, 1, true], [true, 2, true], [true, 3, true], [true, 3, false]], "%s: V slaps them with it until it breaks %s" % [part, worn])
+		check(not is_instance_valid(club.upper) and not p.limbs.place.is_valid(), "%s: and then your hand is free" % part)
+	# R
+	you(a, p)
+	p.weapon().ammo = 5
+	await frames(20)
+	Club.new(p, "arm1", 4, p.camera.global_transform)
+	await frames(30)
+	await tap("reload")
+	await until(func() -> bool: return p.reloading > 0, 1.0)
+	check(not p.holds.has("club") and p.reloading > 0, "R drops it and reloads")
+	p.reloading = 0
+	# The next one
+	p.guns.assign([a.Guns.make("pistol")])
+	p.equip(0)
+	await frames(30)
+	Club.new(p, "arm1", 4, p.camera.global_transform)
+	var e = dummy(a, p.position - p.basis.z * 1.4)
+	await frames(30)
+	await tap("use")
+	await frames(20)
+	check(held(p, e), "F drops it for the next one")
+	# You can jump and dodge with it
+	you(a, p)
+	Club.new(p, "arm1", 4, p.camera.global_transform)
+	await frames(20)
+	await tap("jump")
+	await frames(3)
+	check(p.holds.has("club") and p.velocity.y > 1, "you can jump with it")
+	await frames(50)
+	await tap("dodge")
+	check(p.holds.has("club") and p.dodging > 0, "and dodge")
+	await frames(60)
+	p.holds.drop("club")
+
+# --- What kind it is ---
+
+func what_it_is(a, p) -> void:
+	# A spitter spits where you look
+	you(a, p)
+	var e = await hold(a, p, "spitter")
+	var crowd := []
+	for k in 3:
+		crowd.append(dummy(a, p.position - p.basis.z * 6 + p.basis.x * (k - 1) * 0.8))
+	await frames(100)
+	check(held(p, e) and e.global_basis.z.dot(p.basis.z) > 0.7 and crowd.any(func(o: Node3D) -> bool: return o.health < 100000) and p.health == 100, "a spitter has its back to you, and spits at whoever you point it at")
+	# The bloated: a bomb
+	you(a, p)
+	e = await hold(a, p, "floater", 70)
+	check(held(p, e) and p.holds.on.throat.by_leg and e.position.y > p.position.y + 1.2, "a bloated one you have by the leg")
+	crowd = [dummy(a, p.position - p.basis.z * 6)]
+	await tap("melee")
+	await until(func() -> bool: return not is_instance_valid(e) or e.burst_open, 2.0)
+	await frames(60)
+	check(not is_instance_valid(e) and crowd[0].health < 100000 and p.health == 100, "you throw it, and it bursts over them")
+	you(a, p)
+	e = await hold(a, p, "floater", 70)
+	check(await until(func() -> bool: return not is_instance_valid(e), 5.0) and not p.holds.has("throat"), "hold on to it, and it bursts over you")
+	await frames(90)
+	check(p.health < 100, "which hurts (%d)" % p.health)
+	for d in a.game.get_children():
+		if d.get_script() and d.get_script().resource_path.get_file() in ["orb.gd", "downpour.gd"]:
+			d.free()
+	# A host hatches among them
+	you(a, p)
+	e = await hold(a, p, "host", 110)
+	crowd = [dummy(a, p.position - p.basis.z * 5)]
+	await tap("melee")
+	await frames(50)
+	var bugs := get_nodes_in_group("enemies").filter(func(o: Node3D) -> bool: return o.kind == "leech")
+	check(bugs.size() == 1 and bugs[0].position.distance_to(p.position) > 2.5, "a host you kick away hatches over there")
+	# Or in your hand, once its chest is open
+	var gone_by := []
+	for quick: bool in [true, false]:
+		you(a, p)
+		p.bare = 99.0
+		e = await hold(a, p, "host", 110)
+		for k in Throat.OPENS:
+			p.safe = 0
+			p.hurt(12, p.position - p.basis.z * 2)
+			await frames(3)
+		check(held(p, e) and p.holds.on.throat.hatching > 0, "blows open a host's chest")
+		check(p.grabs.tag().begins_with("[V]"), "and the tag says what to do (%s)" % p.grabs.tag())
+		if quick:
+			await tap("melee")
+			await frames(50)
+			bugs = get_nodes_in_group("enemies").filter(func(o: Node3D) -> bool: return o.kind == "leech")
+			check(bugs.size() == 1 and not p.leech and bugs[0].position.distance_to(p.position) > 2.5, "kick it off, and it hatches over there")
+		else:
+			await until(func() -> bool: return p.leech != null, Throat.HATCHES + 1.5)
+			check(p.leech != null and not p.holds.has("throat") and e.health <= 0, "wait, and it comes out at your face")
+	clear(a)
+	await frames(30)
+	# A parasite that comes from ahead
+	for does: String in ["waits", "kicks", "shoots", "steps aside"]:
+		you(a, p)
+		p.bare = 99.0
+		e = await hold(a, p)
+		var l = a.Leech.new()
+		l.arena = a
+		l.position = p.position - p.basis.z * 3.2
+		a.game.add_child(l)
+		l.rising = 0
+		l.attack = 0
+		check(await until(func() -> bool: return l.rides != null, 4.0) and held(p, e) and p.leech == null, "a parasite lands on the one you hold")
+		await frames(20)
+		check(l.links[0].global_position.distance_to(e.pieces[1].mesh.global_position) < 0.6 and p.grabs.tag() == "[V] Kick them both off", "and hangs on its back (%.2f m)" % l.links[0].global_position.distance_to(e.pieces[1].mesh.global_position))
+		match does:
+			"waits":
+				await until(func() -> bool: return p.leech != null, 2.5)
+				check(p.leech == l and not p.holds.has("throat"), "then it climbs over to you")
+			"kicks":
+				await tap("melee")
+				await frames(30)
+				check(p.leech == null and not p.holds.has("throat") and (not is_instance_valid(l) or l.rides == null and l.position.distance_to(p.position) > 2), "V kicks both of them off")
+			"shoots":
+				l.hurt(9999)
+				await frames(3)
+				check(held(p, e) and not is_instance_valid(p.holds.on.throat.rider), "shot, it's gone, and you still have the other one")
+			"steps aside":
+				await tap("dodge")
+				await frames(10)
+				check(p.leech == null and l.rides == null and not p.holds.has("throat"), "C, and neither of them has you")
+		if p.leech:
+			p.leech.let_go()
+		clear(a)
+		await frames(40)
+	# One that burns
+	you(a, p)
+	e = await hold(a, p)
+	p.smith.light(e, 9.0, 1)
+	crowd = [dummy(a, p.position - p.basis.z * 1.9)]
+	await until(func() -> bool: return p.smith.fires.size() > 1, 6.0)
+	check(held(p, e) and p.smith.fires.any(func(f: Array) -> bool: return is_same(f[0], crowd[0])), "one that burns sets fire to whoever it touches")
+	p.smith.fires.clear()
+	# A frozen one
+	you(a, p)
+	e = await hold(a, p, "walker", 80)
+	e.chill(2.0, 0, 100)
+	await frames(5)
+	check(held(p, e) and e.frozen > 0, "it freezes in your hand")
+	await tap("melee")
+	await frames(6)
+	check(not is_instance_valid(e) or e.health <= 0 or e.sliding != Vector3.ZERO, "and V sends it across the floor")
+	clear(a)
+
+# --- In the middle of it ---
+
+func in_the_middle(a, p) -> void:
+	# You dodge out of it
+	you(a, p)
+	var e = await hold(a, p)
+	await tap("dodge")
+	check(not p.holds.has("throat") and p.dodging > 0, "C lets go of it and you step away")
+	await frames(60)
+	# It dies in your hand
+	you(a, p)
+	e = await hold(a, p, "walker", 80)
+	e.hurt(500)
+	await frames(3)
+	check(not p.holds.has("throat") and not p.limbs.place.is_valid(), "dead, it slips out of your hand")
+	# You do, by its own hand
+	for by: String in ["its claw", "its fire"]:
+		you(a, p)
+		e = await hold(a, p)
+		var th: RefCounted = p.holds.on.throat
+		p.health = 1
+		p.perks.append("wind")
+		if by == "its fire":
+			p.smith.light(e, 9.0, 1)
+			th.next_burn = 0.0
+		else:
+			th.claw = th.CLAWS.winds + 0.07
+			th.next_claw = 9.0
+		await frames(2)
+		var again: bool = not a.over and not p.holds.has("throat") and p.health > 1
+		var apart := 0.0
+		for k in 10:
+			await physics_frame
+			for x: Dictionary in e.pieces if is_instance_valid(e) else []:
+				if x.has("part") and not x.has("gone"):
+					apart = maxf(apart, x.mesh.global_position.distance_to(x.part.global_position))
+		check(again and apart < 0.1, "%s is the end of you, you get up again, and it doesn't come apart from its own body (%.2f m)" % [by, apart])
+		p.perks.erase("wind")
+		p.smith.fires.clear()
+		p.health = 100
+		clear(a)
+		await frames(60)
+	# An explosion
+	you(a, p)
+	e = await hold(a, p, "walker", 80)
+	a.blast(p.position - p.basis.z * 2 + Vector3.UP, 4.0, 300)
+	await frames(20)
+	check(not p.holds.has("throat") or e.crawling, "blown up, it's gone too, unless it only cost it its legs")
+	# A parasite
+	you(a, p)
+	e = await hold(a, p)
+	var bug = a.Leech.new()
+	bug.arena = a
+	bug.position = p.position - p.basis.z * 2
+	a.game.add_child(bug)
+	bug.rising = 0
+	p.bare = 99.0
+	bug.latch()
+	await frames(20)
+	check(p.leech == bug and not p.holds.has("throat") and p.grabbing.size() == 2 and not p.limbs.palm.visible, "a parasite on your face, and you need both hands")
+	clear(a)
+	bug = null
+	await frames(30)
+	# The wave
+	you(a, p)
+	e = await hold(a, p)
+	a.kaboom(Vector3.BACK)
+	await until(func() -> bool: return not p.holds.has("throat"), 8.0)
+	await frames(30)
+	check(not p.holds.has("throat") and p.fall.how != "", "a KABOOM takes it out of your hand")
+	await until(func() -> bool: return p.fall.how == "", 14.0)
+	check(p.hands[0].get_node("left").visible and p.one.much == 0, "and afterwards your gun is in both of them")
+	# Another floor
+	you(a, p)
+	e = await hold(a, p)
+	a.go_to_floor(2)
+	a.timer = INF
+	await frames(10)
+	check(not p.holds.has("throat") or not held(p, e), "gone with its floor")
+	# You die
+	clear(a)
+	p.fall.how = ""
+	e = dummy(a, p.position - p.basis.z * 1.3)
+	Throat.new(p, e)
+	await frames(20)
+	p.health = 1
+	p.safe = 0
+	p.hurt(50, p.position + p.basis.z * 2)
+	await frames(5)
+	check(a.over and not p.holds.has("throat"), "you die, and it falls")
+	a.over = false
+
+# --- A shut door between you ---
+
+func through_a_door(a, p) -> void:
+	a.go_to_floor(2)
+	a.timer = INF
+	await frames(10)
+	var s = a.shell
+	check(s != null and not s.doors.is_empty(), "there are doors on floor 2")
+	var tried := 0
+	var quiet := 0
+	var bursts := 0
+	for at: Vector2i in s.doors.keys().slice(0, 3):
+		var d: Dictionary = s.doors[at]
+		if d.broken or not d.shut:
+			continue
+		tried += 1
+		you(a, p, d.node.global_position + d.along * 0.8)
+		p.rotation.y = atan2(d.along.x, d.along.z)
+		var e = dummy(a, d.node.global_position - d.along * 0.75)
+		await frames(3)
+		quiet += int(p.grabs.what != "throat" or d.strain > 0)
+		d.strain = 0.2 # he's hammering
+		await frames(2)
+		var knows: bool = p.grabs.what == "throat"
+		await tap("use")
+		await frames(40)
+		bursts += int(knows and d.broken and held(p, e) and (p.position - e.position).dot(d.along) > 0 and e.position.distance_to(p.position) < 1.2)
+		p.holds.drop("throat")
+		clear(a)
+		await frames(2)
+	check(tried > 0 and quiet == tried, "you can't grab one through a shut door that you know nothing about (%d of %d)" % [quiet, tried])
+	check(bursts == tried, "if he's hammering on it, your fist goes through the wood and he comes out by the hole (%d of %d)" % [bursts, tried])
