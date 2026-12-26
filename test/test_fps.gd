@@ -6655,8 +6655,12 @@ func debts() -> void:
 	p.cooldown = 0.0
 	var top: Dictionary = d.climbing[0]
 	for again in 8: # your gun wavers
-		aim(p, top.body.pieces[0].mesh.global_position)
-		p.camera.rotation.x += p.ledge.nod()
+		var there: Vector3 = top.body.pieces[0].mesh.global_position
+		p.position += out.cross(Vector3.UP) * (there - p.position).dot(out.cross(Vector3.UP)) # right over him, or you'd have to turn round to the wall, and that takes you back in
+		look_along(p, out, 1.5)
+		await frames(2)
+		var to: Vector3 = there - p.camera.global_position
+		p.camera.rotation.x = clampf(-PI / 2 - atan2(-to.dot(out), -to.y) - p.drift.x + p.ledge.nod(), -1.5, 1.5) # a little past straight down
 		await frames(2)
 		p.shoot(p.weapon())
 		await frames(1)
@@ -6848,6 +6852,7 @@ func debts() -> void:
 		var were := {}
 		for r in d.climbing:
 			were[[r.kind, r.look, r.gone]] = were.get([r.kind, r.look, r.gone], 0) + 1
+		var owed: Array = d.climbing.map(func(r: Dictionary) -> Array: return [r, [r.kind, r.look, r.gone]])
 		var e = dummy(a, a.player.position + Vector3(0, 0, 0.5))
 		a.alive = 5
 		await frames(30)
@@ -6912,7 +6917,11 @@ func debts() -> void:
 			check(one.state == "falls" and a.to_spawn == 2, "hit one that hangs on the edge, and it lets go (%d to come)" % a.to_spawn)
 			var hung: Array = d.climbing.filter(func(r: Dictionary) -> bool: return r.state == "waits").map(func(r: Dictionary) -> Node3D: return r.body)
 			var feet: Array = hung.map(func(b: Node3D) -> float: return b.position.y) # not his head, which he ducks when he pulls himself up
-			a.slay(back.pop_back())
+			back.sort_custom(func(x: Node3D, y: Node3D) -> bool: return hung.map(func(b: Node3D) -> float: return b.position.distance_to(x.position)).min() < hung.map(func(b: Node3D) -> float: return b.position.distance_to(y.position)).min())
+			var far = back.pop_back() # from them, or he falls over the edge and takes one of them along
+			var who := [far.kind, far.look, a.Coop.gone_of(far)]
+			were[who] = were.get(who, 0) - 1
+			a.slay(far)
 			var drops := 0.0
 			for k in 60:
 				await physics_frame
@@ -6928,7 +6937,10 @@ func debts() -> void:
 					were[key] = were.get(key, 0) - 1
 				a.slay(o)
 			await frames(80)
-		check(were.values().all(func(many: int) -> bool: return many <= 0) or were.values().filter(func(many: int) -> bool: return many > 0).size() < 3, "missing what you'd taken from them (%s)" % where)
+		for o: Array in owed: # a body that went over the edge may have taken some of those along who hung there
+			if o[0].state == "falls":
+				were[o[1]] -= 1
+		check(were.values().all(func(many: int) -> bool: return many == 0), "missing what you'd taken from them (%s) %s" % [where, were.keys().filter(func(k: Array) -> bool: return were[k] != 0)])
 		check(a.next != null and a.alive == 0 and a.to_spawn == 0 and d.climbing.is_empty() and d.phase == "", "and once they're dead the floor is done (%s: %d alive, %d to come)" % [where, a.alive, a.to_spawn])
 
 	# You're leaning out when they come
