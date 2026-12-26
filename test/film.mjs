@@ -5,6 +5,7 @@
 //   await measure("what", 4.0)         prints the frame rate and more over 4 seconds. "late": how many frames took over 8.3 ms, too
 //                                      long for a 120 Hz screen. "step": how long the ones with a physics step take, half of them at 120
 // SIZE=1728x1080x2 node test/film.mjs scene.gd is a MacBook's screen. Always measure like that.
+// WATCH=1 also says what the graphics chip was kept busy with, and which shaders weren't ready (gl_watch.js).
 //   await mouse(0.5, 0.8)              moves the mouse to the middle and most of the way down, for menus. mouse(0.5, 0.8, true) clicks there
 //   var e = put("walker", 0.0, 4.0)    a zombie standing 0 m to the right and 4 m ahead of the player
 import {spawn, spawnSync} from 'node:child_process';
@@ -124,7 +125,7 @@ async function run() {
 			}
 		};
 		for (const [method, params] of [['Runtime.enable'], ['Page.enable'],
-			['Page.addScriptToEvaluateOnNewDocument', {source: readFileSync(join(import.meta.dirname, 'pretend_mouse.js'), 'utf8')}], ['Page.navigate', {url}]])
+			['Page.addScriptToEvaluateOnNewDocument', {source: readFileSync(join(import.meta.dirname, 'pretend_mouse.js'), 'utf8') + (process.env.WATCH ? readFileSync(join(import.meta.dirname, 'gl_watch.js'), 'utf8') : '')}], ['Page.navigate', {url}]])
 			ws.send(JSON.stringify({id: ++id, method, params}));
 	});
 }
