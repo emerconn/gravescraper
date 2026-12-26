@@ -91,7 +91,7 @@ func _init(who: CharacterBody3D, ground: Vector3) -> void:
 	c.radius = 0.42 * me.size
 	c.height = 1.75 * me.size
 	me.hull.transform = Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, 0.42, 0.55 if keys[0] == SUPINE else 0.2) * me.size)
-	arena.play("groan", me.position + Vector3.UP * 0.4, me.throat, -3)
+	arena.play("twitch", me.position + Vector3.UP * 0.4, me.throat, -2)
 
 const Arena := preload("res://game/arena.gd")
 
@@ -154,12 +154,12 @@ func mirrored(v: Vector3) -> Vector3:
 func lands(key: Array) -> void:
 	var at: Vector3 = me.position + Vector3.UP * 0.1
 	if key in [LOOKS, TURNS, ROCKS, SPRINTS]: # a hand slaps down
-		arena.play("knuckle", at, 1.25 / me.size, -7)
+		arena.play("brace", at, 1.07 / me.size)
 	elif key == SLUMPS or key == SITS:
-		arena.play("thud", at, 1.2, -6)
+		arena.play("slump", at, 1.06)
 	elif key == LUNGES or key == HEAVES or key == BOLTS:
 		arena.play("scramble" if me.kind == "runner" else "shuffle", at, 0.85, 1)
 	if key in [PUSHES, HEAVES] and not me.crawling and randf() < 0.6:
-		arena.play("groan", at + Vector3.UP * 0.6, me.throat * 0.92, -5)
+		arena.play("heave_up", at + Vector3.UP * 0.6, me.throat)
 	if key == LUNGES or key == SQUATS or key == SPRINTS: # from here on it's more up than down
 		lets_go()

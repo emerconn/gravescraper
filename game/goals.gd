@@ -308,8 +308,7 @@ func play_power(delta: float) -> void:
 				shares[i] = maxf(shares[i] - delta * 0.04, 0)
 			if shares[i] > heard[i] + 0.05: # somebody pulled: it turns over, coughs, and dies again
 				turns[i] = 26.0
-				arena.play("thud", here, lerpf(0.6, 1.1, shares[i]), 3)
-				arena.play("spin", here, 0.5 + shares[i], -1)
+				arena.play("sputter", here, lerpf(0.71, 1.26, shares[i]))
 				arena.by_itself(cough.bind(it.to_global(Vector3(-0.62, 1.9, 0.2))))
 			heard[i] = shares[i]
 		turns[i] = move_toward(turns[i], 22.0 if on else 0.0, delta * (30.0 if on else lerpf(34, 12, shares[i])))
@@ -327,8 +326,8 @@ func runs(i: int) -> void:
 	rigs[i].get_node("dial").material_override = Arena.glow(Color("60ff70"), 2.4)
 	if arena.shell:
 		arena.shell.restore(here, i, spots.map(to_global))
-	arena.play("ignite", here, 0.6, 6)
-	arena.play("rumble", here, 1.2, 4)
+	arena.play("diesel", here)
+	arena.engine(rigs[i], "idle_motor", 0.88 + 0.065 * i)
 	arena.player.shake = maxf(arena.player.shake, 0.6)
 	arena.hud.announce("%d OF 3 RUNNING" % shares.filter(func(s: float) -> bool: return s >= 1).size() if share() < 0.999 else "LIGHTS")
 	for e in arena.near(here, 7):
@@ -351,8 +350,7 @@ func play_drill(delta: float) -> void:
 	if close:
 		arena.player.shake = maxf(arena.player.shake, 0.13 + 0.12 * shares[0])
 		if fmod(clock, 0.42) < delta:
-			arena.play("grind", here, 0.5 + 0.2 * shares[0], 8)
-			arena.play("gears", here, 0.7, 6)
+			arena.play("bore", here, 0.94 + 0.17 * shares[0], randf_range(-2, 1))
 			var hole: Vector3 = drill_head()
 			arena.by_itself(spit.bind(hole))
 
@@ -415,7 +413,7 @@ func play_marked(_delta: float) -> void:
 				arena.earn(250)
 				if gone < MARKS:
 					arena.hud.announce("%d OF 3 DOWN" % gone)
-				arena.play("sever_rite", arena.player.position, 0.7, 4)
+				arena.play("unmarked", arena.player.position, 0.81 + gone * 0.12)
 
 func mark(e: Node3D) -> void:
 	e.max_health = int(e.max_health * TOUGH)
@@ -467,7 +465,7 @@ func finish(quietly := false) -> void:
 			arena.shell.cut_power(false)
 		return
 	arena.hud.announce({power = "THE CURRENT IS BACK", drill = "IT STRUCK BLOOD", marked = "THE REST FALL WITH THEM"}[kind])
-	arena.play("nuke", null, 1.5, -8)
+	arena.play({power = "current", drill = "gusher", marked = "reckoning"}[kind])
 	arena.player.shake = maxf(arena.player.shake, 1.0)
 	arena.city.flash = 0.8
 
@@ -495,5 +493,5 @@ func finish_off(delta: float) -> void:
 	if kind == "power":
 		arena.tracer(e.middle() + Vector3(randfn(0, 1), 2.4, randfn(0, 1)), e.middle(), Color("a0e0ff"), 0.07, 0.15)
 		arena.burst(e.middle(), Color("c0f0ff"), 30)
-		arena.play("gun_tesla", e.position, randf_range(0.9, 1.2), -4)
+		arena.play("livewire", e.position, randf_range(0.86, 1.17))
 	arena.slay(e)

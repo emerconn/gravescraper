@@ -249,6 +249,22 @@ func encounter(a, which: String) -> bool:
 					d.queue_free()
 			await create_timer(0.22).timeout
 			assert(not get_node_count_in_group("playing_" + motor) and not get_node_count_in_group("playing_siren"))
+		"power":
+			a.go_to_floor(4)
+			a.timer = 1e9
+			var goal = a.goal
+			p.position = goal.rigs[0].to_global(Vector3(0, 0, 1.4))
+			await create_timer(0.4).timeout
+			p.kit.pull_cord(goal, 0)
+			Input.action_press("use")
+			await create_timer(3.3).timeout
+			Input.action_release("use")
+			assert(goal.shares[0] >= 1 and "ripcord" in a.heard and "sputter" in a.heard and "idle_motor" in a.heard, str(a.heard.keys()))
+			for i in [1, 2]:
+				for j in goal.PULLS:
+					goal.pull(i)
+			await create_timer(1.5).timeout
+			assert("current" in a.heard)
 		"archery":
 			p.endless = false
 			for weapon: String in ["bow", "crossbow"]:

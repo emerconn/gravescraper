@@ -205,7 +205,7 @@ func smash_pane(p: Dictionary, way: Vector3) -> void:
 			b.fastest = 9
 			b.life = 1.3
 			b.smallest = 0.3
-	arena.play("shatter", middle, randf_range(0.95, 1.15), 3)
+	arena.play("pane", middle, randf_range(0.84, 1.13))
 	arena.player.shake = maxf(arena.player.shake, clampf(0.5 - middle.distance_to(arena.player.position) / 20, 0, 0.35))
 
 # --- The ceiling ---
@@ -254,7 +254,7 @@ func take_off(cell: Vector2i) -> Array:
 			lamp.off.hide()
 			lamp.light.light_energy = 0
 			arena.burst(lamp.light.global_position, Color("fff0c0"), 40)
-			arena.play("casing", lamp.light.global_position, 0.6, 4)
+			arena.play("bulb", lamp.light.global_position)
 	return all
 
 func bring_down(cell: Vector2i, way: Vector3) -> void:
@@ -272,8 +272,8 @@ func bring_down(cell: Vector2i, way: Vector3) -> void:
 		dust.life = 1.7
 		dust.shrinks = true
 	arena.let_fall(AABB(to_global(middle) - Vector3(1, THICK / 2 + 0.02, 1), Vector3(2, THICK + 0.04, 2)), Vector3.DOWN, true, global_position.y)
-	arena.play("splinter", at, 0.7)
-	arena.play("thud", at + Vector3.DOWN * 3, 0.7)
+	arena.play("ceiling", at)
+	arena.play("plaster", at + Vector3.DOWN * 3)
 	for e in arena.near(at + Vector3.DOWN * 4, 1.3): # on somebody's head
 		if arena.is_ours(e) and e.rising <= 0 and not e.parts:
 			e.stagger(Vector3(randfn(0, 1), 0, randfn(0, 1)).normalized(), 3)
@@ -479,8 +479,7 @@ func burst_door(d: Dictionary, way: Vector3) -> void:
 		b.fastest = 10
 		b.life = 1.1
 		b.smallest = 0.3
-	arena.play("splinter", middle, 0.75, 4)
-	arena.play("thud", middle, 0.6, 4)
+	arena.play("doorburst", middle, randf_range(0.89, 1.08))
 	arena.player.shake = maxf(arena.player.shake, clampf(0.9 - middle.distance_to(arena.player.position) / 10, 0, 0.6))
 
 # None of it stays standing in the doorway, where it would look like half a door.
@@ -530,8 +529,7 @@ func open_door(at: Vector2i, way: Vector3, fast: float, told := true) -> void:
 	d.shut = false
 	d.shape.set_deferred("disabled", true)
 	bare_door(d)
-	arena.play("thud", here + Vector3.UP, 1.25 if fast < 6 else 0.8, -4 if fast < 6 else 3)
-	arena.play("strain", here + Vector3.UP * 2, 1.5, -9)
+	arena.play("door_hinge", here + Vector3.UP, 0.86 if fast < 6 else 1.18, -4 if fast < 6 else 3)
 	if fast < 6 or not told:
 		return
 	arena.player.shake = maxf(arena.player.shake, 0.4) # shouldered open: whoever stands behind it gets it in the face
@@ -560,7 +558,7 @@ func hammer(at: Vector2i, d: Dictionary, delta: float) -> void:
 		if d.knock <= 0: # a blow
 			d.knock = randf_range(0.3, 0.55)
 			d.speed -= signf(far) * randf_range(1.2, 2.2)
-			arena.play("pound" if d.strain > HOLDS * 0.5 else "thud", here + Vector3.UP * 1.3, randf_range(0.9, 1.2), 2)
+			arena.play("giving" if d.strain > HOLDS * 0.5 else "batter", here + Vector3.UP * 1.3, randf_range(0.9, 1.2), 2)
 			var b = arena.burst(here + Vector3(0, randf_range(0.8, 2.0), 0) - d.along * signf(far) * 0.1, Color("6a5a44"), 14)
 			b.direction = -d.along * signf(far)
 			b.slowest = 1
@@ -635,7 +633,7 @@ func restore(from: Vector3, which: int, all: Array) -> void:
 					l.on.show()
 					l.off.hide()
 					l.light.light_energy = 2.1
-					arena.play("clack", here, 0.9, 2))
+					arena.play("breaker", here, randf_range(0.87, 1.14)))
 
 func burn(delta: float) -> void:
 	for l: Dictionary in lamps:
@@ -697,7 +695,7 @@ func let_in(e: Node3D, how: Dictionary) -> void:
 	else:
 		e.limp()
 		e.shove(how.speed)
-	arena.play("scream", how.at, e.throat)
+	arena.play("intruder", how.at, e.throat)
 
 # --- For friends ---
 
@@ -768,7 +766,7 @@ func _physics_process(delta: float) -> void:
 			b.fastest = 1.5
 			b.life = 1.0
 			if randf() < 0.3:
-				arena.play("thud", from, 1.3, -5)
+				arena.play("plaster", from, 1.43, -6)
 
 func _process(delta: float) -> void:
 	if due:

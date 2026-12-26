@@ -335,14 +335,13 @@ func throw_cord(delta: float) -> void:
 	brace.position = brace.position.lerp(there + Vector3(-0.3, 0.02, 0.06) if t < TUG.again else Vector3(-0.36, -0.8, -0.3), 1 - exp(-delta * 16))
 	brace.rotation = Vector3(0.5, -0.4, -0.5)
 	if once(TUG.has):
+		arena.play("ripcord", null, randf_range(0.91, 1.07))
 		me.body.speed += Vector3(0, -0.4, -0.5)
 	if once(TUG.pulled - 0.05): # back, with your whole back
 		me.body.speed += Vector3(0.3, 0.3, 1.7)
 		me.torso.speed.y -= 2.2
 		me.neck.speed += Vector3(0.7, -0.5, 0.3)
 		me.shake = maxf(me.shake, 0.22)
-		arena.play("rack", null, 0.75, 1)
-		arena.play("strain", null, 1.3, -2)
 		cord[0].pull(cord[1])
 	if t >= TUG.again and Input.is_action_pressed("use") and cord[0].shares[cord[1]] < 1: # and again
 		t = TUG.has - 0.02
