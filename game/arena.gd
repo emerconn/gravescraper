@@ -2092,7 +2092,10 @@ func listen(delta: float) -> void:
 
 # Colours and sounds go away when you're badly hurt.
 func drain() -> void:
-	Sfx.muffle(maxf(faint * 0.75, smoothstep(0, 0.7, player.fall.daze) if not over else 0.0))
+	var muffled := maxf(faint * 0.75, smoothstep(0, 0.7, player.fall.daze) if not over else 0.0)
+	if is_instance_valid(player.leech) and player.leech.on:
+		muffled = maxf(muffled, 0.91 * smoothstep(0.54, 0.66, player.leech.bite))
+	Sfx.muffle(muffled)
 	air.adjustment_saturation = 1 - faint * 0.7
 	air.adjustment_contrast = 1 + faint * 0.15
 

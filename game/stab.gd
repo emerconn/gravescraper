@@ -108,8 +108,7 @@ func miss(too_early: bool) -> void:
 	early = too_early
 	how = "slip"
 	t = 0.0
-	arena.play("squirm", null, 1.3, 3)
-	arena.play("swing" if early else "snap", null, 1.2, 3)
+	arena.play("slip", null, 1.2 if early else 0.88)
 	if is_instance_valid(it) and it.in_hand:
 		it.slip()
 	it = null
@@ -172,13 +171,13 @@ func hold(delta: float) -> void:
 		arm.speed += Vector3(randf_range(-0.7, 0.7), randf_range(-0.2, 0.6), randf_range(0.7, 1.3))
 		head.speed += Vector3(randf_range(-4, 2), randf_range(-5, 5), randf_range(-5, 5))
 		me.neck.speed += Vector3(randf_range(-0.2, 0.5), randf_range(-0.4, 0.4), randf_range(-0.5, 0.5))
-		arena.play("snap", null, randf_range(1.15, 1.4), -5)
+		arena.play("clench", null, randf_range(0.91, 1.14))
 	if once(0.2):
 		knife.show()
-		arena.play("lock", null, 1.5, -2)
+		arena.play("unsheathe", null, 1.0)
 	if up > 0 and "rears" not in happened:
 		happened.rears = true
-		arena.play("shriek", null, 1.5, -4)
+		arena.play("rear", null, 1.0)
 	carry(delta, REARS * up + Vector3(0, 0, hangs * (1 - up)) + Vector3(sin(t * 17), sin(t * 13 + 1), sin(t * 11)) * 0.12 * (1 - up), lerpf(1.0, 0.04, up), 0.0)
 	it.gape(lerpf(0.08, 0.24, up), lerpf(bites, 0.3, up), t)
 	var steady := Vector3(sin(t * 5.1), sin(t * 6.7 + 1), 0) * 0.006
@@ -205,12 +204,11 @@ func mouth(delta: float) -> void:
 		me.neck.speed += Vector3(-1.9, 0.6, 0.9)
 		me.body.speed += Vector3(0.1, -0.7, -0.9)
 		me.shake = maxf(me.shake, 0.7)
-		arena.play("slice", null, 0.72, 3)
-		arena.play("gore", null, 0.9, 5)
+		arena.play("skewer")
 	for k in TWISTS.size():
 		if once(TWISTS[k]):
-			arena.play("grind", null, 1.3 - k * 0.12, 7)
-			arena.play("shriek", null, 1.8 - k * 0.2, 5 - k * 2)
+			arena.play("twist", null, 1.1 - k * 0.1)
+			arena.play("whine", null, 1.09 - k * 0.18, 1 - k * 3)
 			me.neck.speed += Vector3(randf_range(-0.5, 0.6), -0.9, -1.8 + k * 0.4)
 			me.shake = maxf(me.shake, 0.55)
 			arm.speed += Vector3(randf_range(-1.8, 1.8), randf_range(-0.6, 1.2), randf_range(-0.6, 0.8))
@@ -222,7 +220,7 @@ func mouth(delta: float) -> void:
 			it.stain(2)
 	dies(e)
 	if once(e.out):
-		arena.play("rip", null, 0.9)
+		arena.play("extract", null, 1.0)
 	if t < e.drops:
 		var stiff := smoothstep(e.ins[0] - 0.02, e.ins[0] + 0.02, t) * (1 - smoothstep(TWISTS[0] - 0.08, TWISTS[0], t))
 		var hurts := 0.0
@@ -287,10 +285,9 @@ func belly(delta: float) -> void:
 			me.neck.speed += Vector3(-1.3, randf_range(-0.4, 0.4), randf_range(-0.7, 0.7))
 			me.body.speed += Vector3(0, -0.3, -0.25)
 			me.shake = maxf(me.shake, 0.5)
-			arena.play("slice", null, randf_range(0.8, 1.0), 2)
-			arena.play("gore", null, randf_range(1.0, 1.25), 2)
+			arena.play("stab%d" % k, null, 1.0, 3.0 - k * 0.47)
 			if k < 4:
-				arena.play("shriek", null, 1.7 + k * 0.1, 3 - k * 4)
+				arena.play("whine", null, 1.18 - k * 0.09, 3 - k * 3)
 	dies(e)
 	if t < e.drops:
 		arm.step(Vector3.ZERO, delta)
@@ -333,17 +330,17 @@ func belly(delta: float) -> void:
 # It's dead, all at once.
 func dies(e: Dictionary) -> void:
 	if once(e.hangs):
-		arena.play("plop", null, 0.7, 12)
+		arena.play("fold", null, 1.0)
 		it.finish()
 	if once(e.drops - 0.34): # you go down with it, and come up with it
 		me.body.speed += Vector3(-0.15, -0.9, 0.1)
 		me.neck.speed += Vector3(-0.8, 0.3, 0.3)
 	if once(e.drops - 0.13):
-		arena.play("swing", null, 0.8, -2)
+		arena.play("toss", null, 1.0)
 		me.body.speed += Vector3(0.1, 1.3, -0.5)
 		me.neck.speed += Vector3(1.3, -0.4, -0.3)
 	if once(e.drops):
-		arena.play("squirm", null, 0.7)
+		arena.play("slip", null, 0.74, -7)
 		it.drop_dead(me.velocity + me.basis * Vector3(randf_range(-0.4, 0.4), 3.3, -2.9))
 		it = null
 

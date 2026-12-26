@@ -377,7 +377,7 @@ func leap() -> void:
 	velocity = Vector3(to.x, to.y + 9 * time * time, to.z) / time
 	flying = true
 	leaping = true
-	arena.play("shriek", position, 1.42)
+	arena.play("unfold", position)
 
 func land(before: Vector3) -> void:
 	dazed = DAZED.missed if leaping else DAZED.thrown if born else DAZED.born
@@ -472,7 +472,19 @@ func latch() -> void:
 func suck(delta: float) -> void:
 	position = arena.player.position + Vector3.UP * 0.9
 	stride += delta
+	var before := bite
 	bite -= delta
+	if not arena.over:
+		# Each lip has its own lead. Follow it across the actual camera.
+		for j in range(maw.off, Maw.LIPS):
+			var i: int = Maw.COMES_OFF[j]
+			var due: float = (0.075 + maw.lead[i]) * SUCK.every
+			if before > due and bite <= due:
+				var side := cos(i * TAU / Maw.LIPS + 0.17)
+				var c: Camera3D = arena.player.camera
+				arena.play("fang", c.global_transform * Vector3(side * 0.28, 0, -0.17), 0.92 + side * 0.22)
+		if before > 0.29 and bite <= 0.29:
+			arena.play("gulp", null, 0.82, -3)
 	if bite <= 0:
 		bite = SUCK.every
 		if not arena.over: # or it eats on in silence
@@ -483,8 +495,8 @@ func suck(delta: float) -> void:
 func tear() -> void:
 	var p = arena.player
 	p.hurt(mini(SUCK.damage, p.health - 1), position - p.basis.z, true) # it wears you down, but never kills you
-	arena.play("snap")
-	arena.play("grind", null, 0.8 + p.grip * 0.5)
+	arena.play("gnaw", null, 0.91 + p.grip * 0.28)
+	arena.play("gulp", null, 1.12)
 	p.neck.speed += Vector3(randf_range(1.4, 2.6), randf_range(-2.2, 2.2), randf_range(-3, 3))
 	p.body.speed += Vector3(0, -0.25, -0.6)
 	p.shake = maxf(p.shake, 0.6)
@@ -516,6 +528,7 @@ func hold_on(much: float) -> void:
 	var had := maw.off
 	maw.chew(clampf(bite / SUCK.every, 0, 1), stride, pulled)
 	if maw.off > had: # one more lip comes off
+		arena.play("lip", null, 0.82 + maw.off * 0.057)
 		arena.player.neck.speed += Vector3(-1.2, randf_range(-1, 1), randf_range(-1.5, 1.5))
 		gush(8, Arena.BLOOD, 0.012)
 		stain(1)
@@ -700,8 +713,7 @@ func halve(_off: Vector3, normal: Vector3, way: Vector3, _hurts: int, _fast: flo
 	var goes := velocity.limit_length(9) * 0.75 + Vector3.UP * 1.8
 	arena.spray(mid, (way + Vector3.UP * 0.5).normalized(), 2.0)
 	arena.burst(mid, Color("a8c040"), 26, 0.05)
-	arena.play("plop", position, 1.1, 4)
-	arena.play("shriek", position, 1.7, 1)
+	arena.play("split", mid)
 	links[0].get_child(0).mesh = meshes.link0
 	if absf(normal.y) > 0.6 or absf(normal.dot(along)) > 0.6:
 		var at := randi_range(2, 4)
@@ -756,7 +768,7 @@ func string_up(which: Array, speed_now: Vector3, side := 0.0) -> Array[RigidBody
 			what = MeshInstance3D.new()
 			what.mesh = meshes["half%d%d" % [k, side]]
 			link.add_child(what)
-		var b: RigidBody3D = arena.toss(what, speed_now, "")
+		var b: RigidBody3D = arena.toss(what, speed_now, "flop" if not all else "")
 		b.angular_velocity = random_direction() * 2.5
 		b.mass = 2.0
 		b.set_meta("flesh", true)
@@ -845,8 +857,7 @@ func die() -> void:
 	collision_layer = 0
 	arena.spray(position + Vector3.UP * 0.2, Vector3.UP, 1.4)
 	arena.burst(position + Vector3.UP * 0.2, Color("a8c040"), 30, 0.07)
-	arena.play("plop", position, 1.2, 3)
-	arena.play("head", position, 1.4)
+	arena.play("split", position, 0.82)
 	links[0].get_child(0).mesh = meshes.link0
 	for link in links:
 		arena.toss(link.get_child(0), (kick if kick else away() * 2) + random_direction() * 2.5 + Vector3.UP * randf_range(1.5, 4), "dead_hit")
