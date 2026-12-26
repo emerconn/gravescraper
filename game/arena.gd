@@ -2952,6 +2952,9 @@ func spray(at: Vector3, dir: Vector3, power: float, how := gushes, across := Vec
 	if how == "arc" and across == Vector3.ZERO: # after the blade, and spread out across your view, or you'd see it from its edge
 		dir = (blade + dir * 0.35 + Vector3.UP * 0.3).normalized()
 		across = (at - player.camera.global_position).cross(blade).normalized()
+	var glass: bool = player.suit != null and player.suit.worn()
+	if glass:
+		dir = player.suit.past_glass(at, dir, power)
 	if coop and not quiet and not apart:
 		coop.show([at, dir, power, how, across])
 	var was := apart
@@ -2967,7 +2970,7 @@ func spray(at: Vector3, dir: Vector3, power: float, how := gushes, across := Vec
 		p.smallest = 0.4
 	apart = was
 	var seen := player.camera.to_local(at)
-	if seen.z < 0 and seen.z > -2.4: # right in front of you
+	if seen.z < 0 and seen.z > -2.4 and not glass: # right in front of you
 		hud.eyes.spatter(Vector2(0.5, 0.5) + Vector2(seen.x * 0.4, -seen.y * 0.6) / -seen.z, power * (1 + seen.z / 2.6))
 	for i in int(clampf(power * 5, 2, 12)):
 		var far := randf_range(1, 2.5 + power * 1.5)

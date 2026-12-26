@@ -257,8 +257,7 @@ func in_the_coffin() -> void:
 			back = maxf(back, p.velocity.z)
 			if e.parts:
 				lay += 1
-				if lay == 60:
-					flat = e.parts[0].global_basis.z.y # its chest points up when it's on its back
+				flat = minf(flat, e.parts[0].global_basis.z.y) # its chest points up when it's on its back
 			elif lay > 0 and e.getting_up <= 0 and up < 0:
 				up = i
 		match kind:

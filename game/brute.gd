@@ -28,6 +28,9 @@ var kneeling := 0.0
 var winded := 0.0 # seconds until it gets its breath back: somebody came at its chest, boots first
 var teeter := 0.0
 var floored := 0.0 # seconds left of lying there, with its legs in the air
+var seized := -1 # which part of it the claw of the iron coffin has (vise.gd), or none
+var seized_at := Vector3.ZERO # and where that claw is
+var pull_to := Vector3.ZERO # where it's made to stand meanwhile
 var over := Vector3.ZERO # which way the edge is
 var guard := -9.0 # seconds left of holding an arm up; below 0, since it did
 var guarding := 0 # with which
@@ -353,6 +356,22 @@ func hurt(amount: int, head := false) -> void:
 
 # --- Losing its temper ---
 
+# With an arm or its head in that claw: it throws itself back, and hammers on the steel.
+func pulls(delta: float) -> void:
+	strike = 9.0
+	attack = maxf(attack, 1.2)
+	guard = 0
+	kneeling = 0
+	face(arena.player.position - position, delta * 3)
+	var to := (pull_to - position) * Vector3(1, 0, 1)
+	going = going.move_toward((to * 5).limit_length(4), 30 * delta)
+	velocity = Vector3(going.x, velocity.y - 18 * delta, going.z)
+	move_and_slide()
+	if Engine.get_physics_frames() % 17 == 0:
+		trunk.speed += Vector3(randf_range(2, 6), randf_range(-6, 6), randf_range(-4, 4))
+	stride += going.length() * delta * 1.2 + delta
+	walk()
+
 # Not at what's beside or behind it.
 func fights() -> bool:
 	return super() and (crawling or absf(off) < 1.0)
@@ -365,6 +384,9 @@ func temper(delta: float) -> bool:
 	guard -= delta
 	if kind != "brute" or crawling:
 		return false
+	if seized >= 0:
+		pulls(delta)
+		return true
 	if teeter > 0:
 		teeter -= delta
 		velocity = Vector3(0, velocity.y - 18 * delta, 0)
@@ -579,8 +601,16 @@ func bearing(seat: Vector3, lean: Vector3, _go: float) -> Array:
 	return [seat, lean]
 
 # And whether it has something to do with this arm.
-func uses_arm(_k: int, _chest: Quaternion, _into: Transform3D) -> bool:
-	return false
+func uses_arm(k: int, _chest: Quaternion, into: Transform3D) -> bool:
+	if seized < 0:
+		return false
+	var side := k * 2 - 1.0
+	var held_there := seized == 8 + k * 2
+	if seized == 1 and k == 1: # or the player wouldn't see its face
+		return false
+	var beat := absf(sin(clock * 7 + k)) * 0.35
+	reach(3 + k * 2, into * seized_at + (Vector3.ZERO if held_there else Vector3(side * 0.3, 0.1 + beat, 0.1)), Vector3(side, 0.4, 0.3), 0.6 if held_there else 0.35)
+	return true
 
 # Dead weight on a rope, unless it does something with it.
 func carry_arm(k: int, chest: Quaternion, s: float, gained: Vector3, delta: float, into: Transform3D, phi: float) -> void:
@@ -833,6 +863,7 @@ func mark_landing(at: Vector3, takes: float) -> void:
 # It's dead, but not done: last_steps goes on from here, and the next floor waits for it.
 func bow_out() -> void:
 	health = 0
+	seized = -1
 	ending = 0.0
 	remove_from_group("enemies")
 	add_to_group("bowing")

@@ -11,6 +11,7 @@ const Fire := preload("res://game/fire.gd")
 const Armory := preload("res://game/armory.gd")
 const Look := preload("res://game/mech_look.gd")
 const Dart := preload("res://game/dart.gd")
+const Vise := preload("res://game/vise.gd")
 const LASTS := 40.0 # seconds of fuel, which only burns while there's somebody to fight
 const HULL := 700.0
 const TOUGHER := 20.0 # and as much more on each floor
@@ -41,14 +42,13 @@ const SPREAD := 0.018
 const HEATS := 0.015 # for each shot
 const JAMS := 2.0 # seconds, once it's too hot
 const PUNCH := {hits = 0.15, over = 0.5, reach = 3.3, hurts = 170, throws = 200}
-const SQUEEZE := 1.1 # seconds it takes to crush somebody
 const SLAM := {reach = 4.6, crush = 1.9, hurts = 90}
 const HURT_DELAY := 0.07
 const LOW := 0.25 # share of its hull, or of its fuel, below which it complains
 const CRITICAL := 1.3 # seconds between "that's it" and the bang, in which you can still walk it into a crowd
 const FUSE := 0.75 # and after it has thrown you out
 const BOMB := {reach = 8.5, hurts = 420}
-const STAINS := 36
+const STAINS := 90
 const LAMP := 0.35
 const SUIT := 64 # the layer it's on while it stands there empty. Only you bump into it
 const SEEN_BY_OTHERS := 12 # the light in its slit would be right before your own eyes, so your camera leaves this layer out
@@ -110,7 +110,7 @@ var reach := 0.0 # how far it's out, 0-1
 var jaws := 0.4 # how far open
 var landed := false
 var gripped: Node3D
-var squeezed := 0.0
+var vise := Vise.new(self) # what the claw does to it
 var brings := 0.0 # 0-1: it holds somebody up before your eyes
 var ramming := 0.0
 var ram_way := Vector3.ZERO
@@ -784,6 +784,7 @@ func pilot(delta: float) -> void:
 		me.velocity = arena.coop.elbow(me.velocity)
 	me.velocity = me.bulk.in_coffin(self, me.velocity, delta)
 	shoves(flat)
+	stays_out()
 	break_through(flat)
 	me.move_and_slide()
 	if me.is_on_floor():
@@ -1234,7 +1235,7 @@ func punch(delta: float, now: bool, holds: bool) -> void:
 	elif fist < 0.26:
 		to = 1.0
 	reach = move_toward(reach, to, delta * (13.0 if to > reach else 4.5))
-	jaws = lerpf(jaws, 0.18 if gripped else 1.0 if fist < PUNCH.hits else 0.0 if fist < 0.4 else 0.4, 1 - exp(-delta * 22))
+	jaws = lerpf(jaws, vise.open() if gripped else 1.0 if fist < PUNCH.hits else 0.0 if fist < 0.4 else 0.4, 1 - exp(-delta * 22))
 	if fist >= PUNCH.hits and not landed:
 		landed = true
 		hits_home(holds)
@@ -1293,83 +1294,88 @@ func hits_home(holds: bool) -> void:
 			arena.later.push_front([e.get_instance_id(), "launch", [flat + (e.position - me.position).normalized() * 0.4, 24.0]])
 
 func take_hold(e: Node3D) -> void:
-	e.grab(claw())
-	if e.held <= 0:
-		return
+	if e.kind == "brute":
+		if arena.coop and not e.lives_here():
+			arena.coop.take(e)
+	else:
+		e.grab(claw())
+		if e.held <= 0:
+			return
+		e.set("orbit", Vector3.ZERO)
+		e.set("orbit_speed", 0.0)
 	gripped = e
-	squeezed = 0
-	e.set("orbit", Vector3.ZERO)
-	e.set("orbit_speed", 0.0)
+	vise.takes(e)
 	arena.play("claw_lock")
 	arena.play("scream", e.position, e.throat, 2)
 
 func hold(delta: float, holds: bool) -> void:
-	var e := gripped
-	if not is_instance_valid(e) or e.health <= 0 or e.held <= 0:
+	if not vise.is_there():
 		gripped = null
+		vise.lets_go()
 		return
-	squeezed += delta
-	e.held = 1.0
-	var at := claw()
-	e.held_at = at
-	if e.parts:
-		var torso: RigidBody3D = e.parts[0]
-		torso.linear_velocity = me.velocity + ((at - torso.position) * 16).limit_length(26)
-		# Face to face.
-		var to_me: Vector3 = (me.camera.global_position - torso.position) * Vector3(1, 0, 1)
-		var want := Basis.looking_at(to_me.normalized() if to_me.length() > 0.1 else -me.basis.z, Vector3.UP)
-		var off := (want * torso.global_basis.orthonormalized().inverse()).get_rotation_quaternion()
-		var thrash := Vector3(sin(squeezed * 19), sin(squeezed * 13), sin(squeezed * 23)) * 2.0
-		e.spin = off.get_axis() * wrapf(off.get_angle(), -PI, PI) * 16 + thrash
-		torso.angular_velocity = e.spin
-		for b: RigidBody3D in e.parts.slice(1):
-			if randf() < 0.12:
-				b.apply_central_impulse(Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)) * 1.8 * b.mass)
-	else:
-		e.position = e.position.lerp(at, 0.4)
-	var u := squeezed / SQUEEZE
-	ram_push.at += Vector3(randfn(0, 0.004), randfn(0, 0.004), 0) * u
-	me.shake = maxf(me.shake, 0.3 * u)
-	if u > 0.45 and randf() < 0.25:
-		arena.drip(at, 0.3)
-		arena.burst(at, Arena.BLOOD, 4, 0.05)
-	if u > 0.4 and not happened.has("cracks"):
-		happened.cracks = true
-		arena.play("squeeze")
-	if u >= 1:
+	vise.step(delta)
+	if not vise.is_there(): # that was too much for it
+		gripped = null
+		vise.lets_go()
+	elif vise.is_done():
 		crush()
-	elif not holds and squeezed > 0.12:
+	elif not holds and vise.t > 0.12:
 		let_go(true)
 
 func crush() -> void:
 	var e := gripped
+	var piece: int = vise.by
+	var at := claw()
 	gripped = null
-	happened.erase("cracks")
 	fist = 0.3
 	arena.play("compact")
-	me.shake = maxf(me.shake, 0.9)
-	cab.speed.z += 0.7
-	splash(18, Color("7a0a0a"))
-	var at := claw()
-	for k in 3:
+	arena.play("compact", null, 0.7, 2)
+	me.shake = maxf(me.shake, 1.1)
+	cab.speed.z += 1.6
+	cab_turn.speed += Vector3(1.2, 0, randf_range(-1.5, 1.5))
+	me.neck.speed.x += 1.2
+	lag.speed.x += 2.0
+	splash(26, Color("7a0a0a"))
+	runs_down(5)
+	for k in 4:
 		arena.spray(at, (me.camera.global_basis * Vector3(randfn(0, 0.8), randf_range(0, 1), 0.7)).normalized(), 2.6)
-	e.held = 0
-	if e.kind == "brute" and e.health > e.max_health * 0.4: # too much of it for one hand
-		e.hurt(int(e.max_health * 0.5))
-		if e.health > 0:
-			e.launch(-me.basis.z, 22)
+	vise.lets_go()
+	if piece >= 0:
+		tears_off(e, piece)
 		return
+	e.held = 0
 	e.kick = -me.basis.z * 2 + Vector3.UP * 2
 	e.hurt(e.health + e.max_health * 2)
 	if e.pieces and e.health <= 0 and not e.burst:
 		arena.later.append([e.get_instance_id(), "blow_apart", [0.95]])
 
+# What the claw had of a brute. Without its head that's it, and without an arm it's on its back.
+func tears_off(e: Node3D, piece: int) -> void:
+	var way: Vector3 = -me.basis.z
+	if piece == 1:
+		e.kick = way * 3
+		e.pop(1)
+		e.hurt(e.health + e.max_health)
+		return
+	if not e.pieces[piece].has("gone"):
+		e.sever(piece, -way * 2 + Vector3.UP * 3)
+		e.lose(piece)
+	e.hurt(int(e.max_health * 0.5))
+	if is_instance_valid(e) and e.health > 0 and not e.parts:
+		e.bowled(way)
+
 # hurls: where you look. Otherwise it only falls out.
 func let_go(hurls: bool) -> void:
 	var e := gripped
+	var heavy: bool = vise.by >= 0
 	gripped = null
-	happened.erase("cracks")
+	vise.lets_go()
 	if not is_instance_valid(e) or e.health <= 0:
+		return
+	if heavy: # it stays where it is
+		if hurls:
+			e.stagger(-me.basis.z, 14)
+			cab.speed.z -= 0.8
 		return
 	if not hurls:
 		e.held = 0.1
@@ -1580,7 +1586,11 @@ func move_arms(delta: float) -> void:
 	var breath := Vector3(0, sin(me.breath * 1.3) * 0.006, 0)
 	held[0] = Transform3D(Basis.from_euler(Vector3(close * 0.5, 0, 0)), Vector3(0, -0.14, -0.26 + close * 0.9) + gun_push.at * 0.5 + breath)
 	var up := smoothstep(0, 1, brings)
-	held[1] = Transform3D(Basis.from_euler(Vector3(close * 0.5 + 0.06 * up, -0.2 * up, 0)), Vector3(0.36 * up, -0.14 + 0.04 * up, -0.26 + close * 0.9 - 0.2 * up) + ram_push.at * 0.6 + breath)
+	held[1] = Transform3D(Basis.from_euler(Vector3(close * 0.5, 0, 0)), Vector3(0, -0.14, -0.26 + close * 0.9) + ram_push.at * 0.6 + breath)
+	if up > 0: # it comes up in front of the glass with whoever hangs in it
+		var sees: Transform3D = me.camera.global_transform.orthonormalized()
+		var shoulder := Transform3D(sees.basis, sees.origin + Basis(Vector3.UP, me.rotation.y) * Vector3(-0.64, -0.36, 0.02))
+		held[1] = held[1].interpolate_with((shoulder.affine_inverse() * sees * vise.grip).translated(ram_push.at * 0.6), up)
 
 func move_cabin(delta: float) -> void:
 	if worn(): # what drives it never runs quite smoothly
@@ -1604,8 +1614,8 @@ func move_cabin(delta: float) -> void:
 			spots.remove_at(i)
 
 # A hand slid down there.
-func smear() -> void:
-	var from_here := Vector3(randf_range(-0.36, 0.36), randf_range(-0.05, 0.16), -0.468)
+func smear(where := Vector2(randf_range(-0.36, 0.36), randf_range(-0.05, 0.16))) -> void:
+	var from_here := Vector3(where.x, where.y, -0.468)
 	var color := Color("6a0808").darkened(randf() * 0.3)
 	for i in 7:
 		if spots.size() >= STAINS:
@@ -1614,6 +1624,45 @@ func smear() -> void:
 			spots.append([from_here, Vector3(0.05, 0.036, 0.004), 6.0, 0.02, color])
 		else:
 			spots.append([from_here + Vector3((i % 3 - 1) * 0.018, -0.03 - (i + 2) / 3 * 0.03 + randf_range(-0.008, 0.008), 0), Vector3(0.011, randf_range(0.02, 0.045), 0.004), randf_range(3.5, 6.0), 0.01, color])
+
+# Whatever flies at the player's face ends on the glass, and none of it comes in: the way blood goes from there.
+func past_glass(at: Vector3, dir: Vector3, power: float) -> Vector3:
+	var to: Vector3 = me.camera.global_position - at
+	if to.length() > 3.2:
+		return dir
+	var into := dir.normalized().dot(to.normalized())
+	if into < -0.35:
+		return dir
+	if into > 0.1:
+		splash(clampi(int(power * 4 * into), 1, 8), Arena.BLOOD.darkened(0.4))
+	var past := dir.normalized() - to.normalized() * (into + 0.45)
+	return past.normalized() if past.length() > 0.05 else Vector3.UP
+
+# Nor does a lump of somebody.
+func stays_out() -> void:
+	var cam: Transform3D = me.camera.global_transform
+	for g: RigidBody3D in get_tree().get_nodes_in_group("gibs"):
+		if g.position.distance_squared_to(cam.origin) > 1.7:
+			continue
+		var at := cam.affine_inverse() * g.position
+		if at.z > 0.2 or at.z < -1.0 or g.linear_velocity.dot(cam.basis.z) < 0.5:
+			continue
+		g.linear_velocity = g.linear_velocity.bounce(cam.basis.z) * 0.4 - cam.basis.z
+		if g.linear_velocity.length() > 1.5:
+			arena.play("hull_hit", g.position, 1.3, -8)
+			splash(2, Arena.BLOOD.darkened(0.45))
+
+# Blood that runs down it, from above, in a line of blocks.
+func runs_down(many: int) -> void:
+	for k in many:
+		var x := clampf(randfn(0, 0.2), -0.5, 0.5)
+		var y := randf_range(0.0, 0.2)
+		var fast := randf_range(0.05, 0.13)
+		var color := Color("7a0a0a").darkened(randf() * 0.35)
+		for i in 4:
+			if spots.size() >= STAINS:
+				spots.pop_front()
+			spots.append([Vector3(x + randf_range(-0.004, 0.004), y + i * 0.028, -0.468), Vector3(0.013 - i * 0.002, 0.034, 0.005), randf_range(5, 8), fast * (1 - i * 0.12), color])
 
 # Blood, or worse, on the glass.
 func splash(many: int, color: Color) -> void:

@@ -2655,6 +2655,69 @@ func iron_coffin() -> void:
 	await frames(110)
 	Input.action_release("aim")
 	check(living.call([one]) == 0 and m.gripped == null and m.spots.size() > 12, "keep on, and it's crushed, all over your window")
+	# Right before the glass, where you see every notch of it
+	await frames(20)
+	one = weak.call(ahead.call(2.4))
+	var hung := []
+	var shares := []
+	Input.action_press("aim")
+	for i in 130:
+		await physics_frame
+		if m.gripped != one:
+			if hung:
+				break
+			continue
+		await process_frame
+		if m.vise.t > 0.4:
+			hung.append(p.camera.global_transform.affine_inverse() * one.pieces[1].mesh.global_position)
+		if m.vise.notch > shares.size():
+			await process_frame
+			shares.append(snappedf(one.pieces[0].left, 0.01))
+	Input.action_release("aim")
+	check(hung.size() > 40 and hung.all(func(at): return absf(at.x) < 0.45 and at.y > -0.1 and at.y < 0.6 and at.z < -0.7 and at.z > -1.5), "it hangs before your eyes all that time (%d steps, its head at %s)" % [hung.size(), hung[-1] if hung else "?"])
+	check(shares.size() == 3 and shares[0] < 1 and shares[1] < shares[0] and shares[2] < shares[1] and shares[2] > 0.36, "and its chest gives way in three notches %s" % [shares])
+	# Let go halfway, and it's thrown with its shape back
+	await frames(20)
+	one = weak.call(ahead.call(2.4))
+	one.health = 100000
+	one.max_health = 100000
+	Input.action_press("aim")
+	await frames(60)
+	var squeezed: Vector3 = one.pieces[0].mesh.scale
+	Input.action_release("aim")
+	await frames(20)
+	check(squeezed.x < 0.99 and one.pieces[0].mesh.scale == Vector3.ONE and m.gripped == null and one.position.distance_to(p.position) > 4, "let go halfway, and it flies (%.1f m)" % one.position.distance_to(p.position))
+	# A brute stays on its feet, and loses what the claw has
+	for hurt in [false, true]:
+		clear(a)
+		a.alive = 50
+		await frames(20)
+		one = dummy(a, ahead.call(2.8), "brute")
+		one.rotation.y = PI
+		if hurt:
+			one.health = 20000
+		Input.action_press("aim")
+		var stood := true
+		var least := 99.0
+		var steps := 0
+		for i in 130:
+			await physics_frame
+			if m.gripped == one:
+				steps += 1
+				stood = stood and one.parts.is_empty()
+				if steps > 30:
+					least = minf(least, ((one.position - p.position) * Vector3(1, 0, 1)).length())
+			elif steps:
+				break
+		Input.action_release("aim")
+		await frames(3)
+		if hurt:
+			check(steps > 60 and stood and (not is_instance_valid(one) or one.health <= 0), "a brute that's badly hurt loses its head to the claw")
+		else:
+			check(steps > 60 and stood and least > 1.4 and one.health < 80000 and one.parts and (one.pieces[8].has("gone") or one.pieces[10].has("gone")), "any other brute loses an arm, a lot of its health and its footing (%.2f m from you, %d left)" % [least, one.health])
+	clear(a)
+	a.alive = 50
+	await frames(20)
 	var big = dummy(a, ahead.call(2.6), "boss")
 	var had: int = big.health
 	await frames(40)
