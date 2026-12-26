@@ -5,6 +5,7 @@ var target := 0.0
 var scan := 0.0
 var beat := 0.0
 var breath := 0.0
+var lying := 0.0
 var steel := 0.0
 var girder: Node
 var quiet := 0.0
@@ -41,7 +42,14 @@ func clear(arena) -> void:
 
 func listen(arena, delta: float, hurt: float) -> void:
 	var p = arena.player
-	if arena.next and arena.alive == 0:
+	if p.down:
+		lying -= delta
+		if lying <= 0:
+			lying = randf_range(1.36, 2.18)
+			arena.play("on_back", null, randf_range(0.77, 1.06))
+	else:
+		lying = 0
+	if arena.next and arena.alive == 0 and not p.down:
 		# A parasite can come out of the mystery box after the floor is clear.
 		if level > 0:
 			clear(arena)
@@ -74,7 +82,7 @@ func listen(arena, delta: float, hurt: float) -> void:
 	if pulse > 0.21 and beat <= 0:
 		beat = randf_range(0.94, 1.06) * lerpf(1.06, 0.42, pulse)
 		arena.play("heart", null, 0.86 + pulse * 0.32, lerpf(-21, -8, pulse))
-	if level > 0.38 and breath <= 0 and not firing and p.stamina >= 0.58 and p.next_breath <= -0.3 and not p.leech:
+	if not p.down and level > 0.38 and breath <= 0 and not firing and p.stamina >= 0.58 and p.next_breath <= -0.3 and not p.leech:
 		breath = lerpf(3.6, 1.8, level) * randf_range(0.78, 1.44)
 		var effort := 2.5 if p.reloading > 0 or pulse > 0.3 else 0.0
 		arena.play("gasp", null, randf_range(0.77, 0.94) + 0.17 * level, lerpf(-15, -3, level) + effort)

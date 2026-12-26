@@ -1939,7 +1939,7 @@ func within(from: Vector3, most: float) -> Array:
 func game_over() -> void:
 	over = true
 	Sfx.vacuum()
-	play("die")
+	play("all_down" if coop and player.down else "die")
 
 func path(from: Vector3, to: Vector3, tall := false) -> Array[Vector2i]:
 	return grid.get_id_path(cell_of(from), cell_of(to), true) if not rig else rig.path(from, to, tall)
@@ -1987,11 +1987,31 @@ func hear_breath(e: Enemy, distance: float) -> void:
 	if not is_instance_valid(pursuer) or distance < player.position.distance_to(pursuer.position):
 		pursuer = e
 
-func play(sound: String, at = null, pitch := 1.0, louder := 0.0, source: Node3D = null) -> Node:
+func hauling_up(before: float, now: float) -> void:
+	if before == 0:
+		play("cloth_grab")
+	if before < 0.43 and now >= 0.43:
+		play("pull_strap")
+	if before < 0.82 and now >= 0.82:
+		play("lift_mate")
+
+# Give each shooter's bursts their own limit. Two friends with the same
+# gun can fire on the same frame and still hear their own shots.
+func outside_shot(report: String, at: Vector3, pitch: float, gain: float, who: int) -> void:
+	var far := smoothstep(3, 21, at.distance_to(player.position))
+	var shot := play(report, at, pitch, gain - 3 + far, null, str(who))
+	if shot is AudioStreamPlayer3D:
+		shot.unit_size = 5.5
+		shot.attenuation_filter_cutoff_hz = lerpf(6800, 1550, far)
+		shot.attenuation_filter_db = -21
+		shot.bus = "Across" if far > 0.15 else "Rooftop"
+
+func play(sound: String, at = null, pitch := 1.0, louder := 0.0, source: Node3D = null, who := "") -> Node:
 	if sound not in Sfx.all: # still being made
 		return null
 	var now := Time.get_ticks_msec()
-	var playing := "playing_" + sound
+	var key := sound if who == "" else sound + "_" + who
+	var playing := "playing_" + key
 	var rear := false
 	var approach := at != null and (sound in Sfx.APPROACH or sound in Sfx.Foley.calls)
 	var urgent := approach and out_of_view(at)
@@ -2000,7 +2020,7 @@ func play(sound: String, at = null, pitch := 1.0, louder := 0.0, source: Node3D 
 		rear = local.z > absf(local.x) * 0.5
 		playing += "_back" if rear else "_left" if local.x < 0 else "_right"
 		louder += 4.5 * (1 - smoothstep(1.5, 7.0, local.length()))
-	elif now - heard.get(sound, -99) < 30:
+	elif now - heard.get(key, -99) < 30:
 		return null
 	elif approach and now - heard.get("rasp", -2000) < 1500:
 		louder -= 2
@@ -2031,8 +2051,8 @@ func play(sound: String, at = null, pitch := 1.0, louder := 0.0, source: Node3D 
 		louder -= danger.hush_db + (2 if Sfx.headphones else -1)
 	elif sound == "dig":
 		louder -= 7 * danger.level
-	heard[sound] = now
-	if coop and at != null and not quiet and (sound in Coop.SPOKEN or sound in Sfx.Foley.calls):
+	heard[key] = now
+	if who == "" and coop and at != null and not quiet and (sound in Coop.SPOKEN or sound in Sfx.Foley.calls):
 		coop.net.tell("heard", [sound, at, pitch, louder])
 	var out: Node = AudioStreamPlayer.new() if at == null else AudioStreamPlayer3D.new()
 	out.stream = Sfx.pick(sound)

@@ -340,6 +340,32 @@ func encounter(a, which: String) -> bool:
 				giant.deed(act, giant.position, Vector3.FORWARD, 0.82)
 				await create_timer(0.85).timeout
 			assert("buried_fist" in a.heard and "stone_lid" in a.heard and "unchained" in a.heard)
+		"company":
+			var start: Vector3 = p.position
+			for x: int in [-20, 10, -3]:
+				a.outside_shot("gun_pistol", start + Vector3(x, 1.3, -2), 1.0, 0.0, 8)
+				await create_timer(0.56).timeout
+			a.outside_shot("gun_pistol", start + Vector3(8, 1.3, -1), 1.0, 0.0, 8)
+			assert(a.play("gun_pistol") and "gun_pistol_8" in a.heard)
+			await create_timer(0.49).timeout
+			a.play("mate_down", start + Vector3(9, 1.0, 3))
+			await create_timer(0.9).timeout
+			p.god = false
+			p.health = 80
+			p.hurt(30, start + Vector3.LEFT)
+			await create_timer(0.72).timeout
+			p.health = 0
+			p.down = true
+			p.fall.knock_down(Vector3.BACK)
+			a.play("down")
+			await create_timer(2.1).timeout
+			for i in 180:
+				a.hauling_up(i / 180.0, (i + 1) / 180.0)
+				await physics_frame
+			p.get_up(40)
+			await create_timer(1.5).timeout
+			for cue in ["winded_hit", "on_back", "out_cold", "heart", "cloth_grab", "pull_strap", "lift_mate", "help_up"]:
+				assert(cue in a.heard, cue)
 		"archery":
 			p.endless = false
 			for weapon: String in ["bow", "crossbow"]:

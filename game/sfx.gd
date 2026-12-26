@@ -20,6 +20,7 @@ const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	mate_down = 19.0, mate_up = 8.0,
 	refrain = 10.0, wake_dead = 10.0,
 	buried_fist = 14.0, stone_lid = 14.0, emerge = 10.0, unchained = 16.0, heart_stops = 13.0, last_roar = 14.0,
 	limbs_rain = 10.0, choir_sheds = 12.0, windup_teeth = 8.0, birth_pain = 6.0,
@@ -63,6 +64,10 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	lost_line = -3.0, back_in = -4.0, comes_in = -4.0, leaves_room = -4.0, all_down = 2.0, mate_down = 5.0,
+	mate_up = 1.0, cloth_grab = 0.0, pull_strap = 0.0, lift_mate = 1.0, gear_slam = 3.0, floored = 1.0,
+	spring_up = 0.0, barge = 2.0, out_cold = 2.0, on_back = -2.0, wounded = 2.0, gut_punch = 4.0, pain = 0.0,
+	winded_hit = 1.0, second_wind = 4.0,
 	buried_fist = 5.0, stone_lid = 7.0, emerge = 5.0, unchained = 5.0, heart_stops = 6.0, last_roar = 6.0,
 	limbs_rain = 1.0, choir_sheds = 6.0, windup_teeth = 4.0, birth_pain = 1.0,
 	steel_leap = 5.0, street_quake = 3.0, from_below = 5.0, disappear = 6.0, claw_stone = 4.0, bull_snort = 5.0,
@@ -156,8 +161,9 @@ const LEVELS := {
 const EASE := 0.25 # the last share of every layer slides to silence; stopping short clicks
 const VOICES := 18 # sounds at once; beyond that the small ones make way
 const SMALL := ["feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
-const APPROACH := ["windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
+const APPROACH := ["mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	lost_line = 1, comes_in = 2, leaves_room = 2, all_down = 1, mate_down = 3, mate_up = 2,
 	limbs_rain = 3, windup_teeth = 2, birth_pain = 2,
 	whip_rage = 2, brood_turn = 2, knee_break = 2, crawls = 3, ice_slide = 2, brittle = 3, retch = 2, belly_hand = 2,
 	choke_back = 2, dig_out = 2, acid_meat = 2, wrath = 2, procession = 2, dirge = 2, restart_lung = 2, pounce = 2,
@@ -472,6 +478,7 @@ static func recipes() -> Dictionary:
 						t = [[0, 0.19 if heavy else 0.065, 0.94, vary(217), 54, 0.001, 21 if heavy else 59]]}
 	Foley.voices(r)
 	Foley.guns(r)
+	Foley.company(r)
 	Foley.awakening(r)
 	Foley.attacks(r)
 	Foley.shockwave(r)
@@ -749,6 +756,18 @@ static func setup_buses() -> void:
 	behind.tap2_pan = 0.85
 	behind.feedback_active = false
 	AudioServer.add_bus_effect(3, behind)
+	AudioServer.add_bus()
+	AudioServer.set_bus_name(4, "Across")
+	AudioServer.set_bus_send(4, "Rooftop")
+	var outside := AudioEffectDelay.new()
+	outside.tap1_delay_ms = 68
+	outside.tap1_level_db = -10
+	outside.tap1_pan = 0.39
+	outside.tap2_delay_ms = 194
+	outside.tap2_level_db = -15
+	outside.tap2_pan = -0.6
+	outside.feedback_active = false
+	AudioServer.add_bus_effect(4, outside)
 	AudioServer.add_bus_effect(1, width)
 	AudioServer.add_bus_effect(0, tone_control)
 	output(false)

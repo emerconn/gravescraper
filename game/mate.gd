@@ -247,7 +247,7 @@ func take(b: PackedByteArray, at: float, floor_here: int, hands := PackedByteArr
 	wave = floor_here + (b[4] - floor_here + 128 & 255) - 128
 	health = b[2] / 255.0
 	if track and is_inside_tree() and arena and down != bool(b[3] & 8):
-		arena.play("help_up" if down else "down", global_position)
+		arena.play("mate_up" if down else "mate_down", global_position + Vector3.UP)
 	down = b[3] & 8
 	away = b[3] & 16
 	up = b[3] & 32

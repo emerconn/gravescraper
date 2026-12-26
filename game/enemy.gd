@@ -189,6 +189,7 @@ var cadence := 0.0 # and how fast it steps, in radians a second
 var turning := 0.0
 var firm := 0.0 # 1 when the legs go exactly there
 var gait := randf() * TAU # like stride, but goes on until both feet are down
+var puppet_stride := 0.0
 var stride_was := 0.0
 var close := false # to you, so it walks properly
 var waited := 0.0 # since it last moved its limbs; far away it doesn't every time

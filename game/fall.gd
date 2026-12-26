@@ -121,7 +121,7 @@ func knocked(way: Vector3) -> void:
 	me.kit.cancel()
 	var flat := (way * Vector3(1, 0, 1)).normalized()
 	hit("knocked" if me.is_on_floor() and me.get_floor_normal().y > 0.98 else "stagger", flat if flat else me.basis.z) # on the stairs you hold on
-	arena.play("shoulder", null, 1.1, 4)
+	arena.play("gear_slam", null)
 
 # A friend pulls you up, or it's over.
 func helped_up() -> void:
@@ -158,7 +158,7 @@ func hit(with: String, way: Vector3, lee := {}) -> void:
 	me.neck.speed += Vector3(1.6 * back, 0, -1.6 * right) * hard
 	me.arms.speed += (local * 1.6 + Vector3.UP * 1.2) * hard
 	me.wrist.speed += Vector3(3, -2 * right, -3 * right) * hard
-	if how != "knocked":
+	if how != "knocked" and not me.down:
 		arena.play("debris", null, 0.7 if how == "stand" else 1.0, -6 if how == "stand" else 0)
 	if how == "stand":
 		arena.play("spall", lee.position)
@@ -274,12 +274,12 @@ func step(delta: float) -> void:
 			me.shake = maxf(me.shake, 1.1)
 			me.arms.speed += Vector3(0.5 * right, 1.2, 0.3)
 			me.wrist.speed += Vector3(2, -1.2, -2.4)
-			arena.play("backfall", null, 1.12, -3)
+			arena.play("floored", null)
 			me.scuff(away, 20)
 		if now.call(PUSHES[0]):
 			planted = me.position + me.basis * Vector3(side() * 0.36, 0.022, -0.45)
 			arena.play("palm", planted)
-			arena.play("effort", null, 1.05)
+			arena.play("spring_up", null)
 		if now.call(PUSHES[1]):
 			planted = null
 	elif how == "stagger" and now.call(0.34):
@@ -358,7 +358,7 @@ func land() -> void:
 	me.shake = maxf(me.shake, 1.5)
 	me.arms.speed += Vector3(0.6 * right, 1.4, 0.3)
 	me.wrist.speed += Vector3(2.5, -1.5, -3)
-	arena.play("backfall")
+	arena.play("out_cold" if me.down else "backfall")
 	for k in 2:
 		var b = arena.burst(me.position + Vector3.UP * 0.08, Color("5a4636"), 24, 0.07)
 		b.direction = Vector3.UP * 0.4 + away

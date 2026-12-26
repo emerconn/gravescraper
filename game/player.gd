@@ -368,7 +368,7 @@ func bump(out: Vector3) -> void:
 	neck.speed += Vector3(-by.z * 1.6, 0, by.x * 1.4)
 	arms.speed += by * 1.8 + Vector3.UP * 0.6
 	wrist.speed += Vector3(2.0, by.x * 2, by.x * 2)
-	arena.play("shoulder", null, 1.0, 3)
+	arena.play("barge")
 
 # It takes a moment to get your weight going, and a step to stop it. Longer with something heavy in your hands.
 func walk(want: Vector3, delta: float) -> Vector3:
@@ -1796,10 +1796,9 @@ func hurt(damage: int, from: Vector3, bite := false) -> void:
 	arms.speed += away * lerpf(1.7, 0.9, heft) + Vector3.DOWN * 0.6
 	wrist.speed += Vector3(away.z * 2.5 - 1.2, -away.x * 3.6, -away.x * 3.4)
 	limbs.out *= 0.3
-	arena.play("gear", null, 0.78, 8)
-	arena.play("hurt")
-	arena.play("hit", null, 0.75)
+	arena.play("wounded" if bite else "gut_punch", null, 1.11 - minf(damage / 100.0, 0.31))
 	if health > 0:
+		arena.play("pain" if damage < 22 else "winded_hit", null, randf_range(0.87, 1.12))
 		return
 	if "wind" in perks:
 		lose_sodas()
@@ -1807,7 +1806,7 @@ func hurt(damage: int, from: Vector3, bite := false) -> void:
 		safe = 3
 		for e in arena.near(position, 7):
 			e.launch(e.position - position, 14)
-		arena.play("boom")
+		arena.play("second_wind")
 		arena.hud.announce("SECOND WIND\nit took every soda you had")
 		return
 	if arena.coop and arena.coop.net.others():

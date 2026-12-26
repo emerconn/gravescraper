@@ -70,6 +70,7 @@ var all_down := 0.0 # seconds since everybody is
 var time_left := 0.0 # and until it's over then
 var all_up := 0.0 # seconds since the first one is upstairs
 var goes_in := 0.0 # and until the others are fetched
+var lost_line := false
 var helped := 0.0 # how close you are to being up again, 0-1
 var helping := 0.0 # and someone you help
 var waited := 0.0 # seconds you've been waiting
@@ -236,7 +237,15 @@ func end() -> void:
 
 func note(n: Array) -> void:
 	match n[0]:
+		"lost":
+			lost_line = true
+			arena.play("lost_line")
+		"came":
+			arena.play("comes_in")
 		"in":
+			if lost_line:
+				arena.play("back_in")
+				lost_line = false
 			for id: int in mates.keys():
 				drop_mate(id)
 			waiting = not net.others().is_empty()
@@ -247,6 +256,7 @@ func note(n: Array) -> void:
 			else:
 				meet_all()
 		"left":
+			arena.play("leaves_room")
 			asking.erase(n[1])
 			arena.hud.announce("%s IS GONE" % name_of(n[1]))
 			drop_mate(n[1])
@@ -371,8 +381,12 @@ func help(delta: float) -> void:
 			continue
 		by = by or not m.down
 		other = other or m.down
+	var before := maxf(helped, helping)
 	helped = move_toward(helped, 1.0 if by else 0.0, delta / HELP) if arena.player.down else 0.0
 	helping = move_toward(helping, 1.0, delta / HELP) if other and not arena.player.down else 0.0
+	var now := maxf(helped, helping)
+	if now > before:
+		arena.hauling_up(before, now)
 	if helped >= 1:
 		helped = 0
 		arena.player.get_up(40)
@@ -651,6 +665,7 @@ func show_puppet(e: Enemy, at: float, delta: float) -> void:
 	if e.holds_still(b[5]):
 		e.show_as(b[5], b[6], delta)
 		return
+	var last_spot := e.position
 	e.position = b[1] if a[1].distance_to(b[1]) > 3 else a[1].lerp(b[1], t)
 	e.rotation.y = lerp_angle(a[2], b[2], t)
 	if not has_body(e):
@@ -660,6 +675,14 @@ func show_puppet(e: Enemy, at: float, delta: float) -> void:
 			e.show_links(a[4], b[4], t)
 		e.show_as(b[5], b[6], delta)
 		return
+	# Interpolate their footsteps locally, without sending more messages.
+	if e.kind in ["walker", "runner", "host", "spitter", "summoner", "necromancer"] and e.position.distance_squared_to(arena.player.position) < 100:
+		var moved := Vector2(e.position.x - last_spot.x, e.position.z - last_spot.z).length()
+		if moved < 0.32 and absf(e.position.y - last_spot.y) < 0.08 and e.rising <= 0 and not e.frozen:
+			e.puppet_stride += moved
+			if e.puppet_stride >= e.two_steps() * 0.5:
+				e.puppet_stride = 0
+				arena.play("crawl" if e.crawling else "scramble" if e.kind == "runner" else "shuffle", e.position, e.throat, -2)
 	e.body.transform = Transform3D(Basis.from_scale(Vector3.ONE * e.size), Vector3.ZERO)
 	e.pieces[Enemy.HIPS].node.position = a[3].lerp(b[3], t) / e.size
 	e.flinch = move_toward(e.flinch, 0, delta * 4)
@@ -936,7 +959,7 @@ func reveal(from: int, what: String, v: Array) -> void:
 		"noise":
 			if fits(v, [TYPE_STRING, TYPE_FLOAT, TYPE_FLOAT]):
 				mates[from].flash()
-				arena.play(v[0], mates[from].global_position + Vector3.UP * 1.3, clampf(v[1], 0.2, 4), clampf(v[2], -30, 6))
+				arena.outside_shot(v[0], mates[from].global_position + Vector3.UP * 1.3, clampf(v[1], 0.2, 4), clampf(v[2], -30, 6), from)
 		"falls":
 			if fits(v, [TYPE_STRING, TYPE_INT, TYPE_VECTOR3]):
 				mates[from].lets_fall(v[0], v[1], v[2].limit_length(20))
