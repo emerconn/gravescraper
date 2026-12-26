@@ -260,6 +260,13 @@ class Site extends Node:
 			arena.game.add_child(root)
 			if arena.level and root.position.y < arena.level.position.y - 1: # the rest of the tower only reaches up to under it, or it would be inside
 				arena.city.raise_to(root.position.y, Arena.ground_plan(tower, number, 99))
+				if Floors.is_inside(tower, number): # and what's between its ceiling and the floor above, or that one hangs in the air
+					var gap := Arena.FLOOR_H - Arena.SLAB_H - Arena.WALL_H - Shell.THICK
+					var neck := Node3D.new()
+					neck.name = "neck"
+					Arena.batch(neck, Arena.ground_plan(tower, number, 99).map(func(r: Rect2) -> Array:
+						return [Transform3D(Basis(), Vector3(r.get_center().x, Arena.FLOOR_H - Arena.SLAB_H - gap / 2, r.get_center().y)), Vector3(r.size.x, gap, r.size.y), Arena.matte(Color(Floors.theme(tower, number).stone).darkened(0.6))]))
+					loose.append(neck)
 		while loose:
 			root.add_child(loose.pop_front())
 			if tired():
@@ -341,6 +348,8 @@ class Site extends Node:
 	# You're on it.
 	func come() -> void:
 		come_back = true
+		if root.has_node("neck"): # the floor above goes, and through a hole in the ceiling you see the sky again
+			root.get_node("neck").queue_free()
 		arena.memory.wake(self) # and those who aren't there yet as they come
 
 	func _notification(what: int) -> void:
