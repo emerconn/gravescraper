@@ -290,7 +290,10 @@ class Site extends Node:
 		for at: Vector2i in arena.memory.which(Floors.area(tower, number), note.get("crates", PackedByteArray())):
 			map[at] = "."
 		var look := Floors.theme(tower, number)
-		var ground: Material = arena.ground_of(number)
+		var ground: Arena.Paint = arena.ground_of(number)
+		if tired(): await go
+		ground = ground.duplicate()
+		ground.set_shader_parameter("about", Arena.Laid.about(plan, Floors.plan_of(tower, number) != "crane"))
 		if tired(): await go
 		var torn := plan # with its holes
 		if how.has("holes"):

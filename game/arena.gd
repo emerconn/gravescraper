@@ -48,6 +48,8 @@ const Memory := preload("res://game/memory.gd")
 const Haunt := preload("res://game/haunt.gd")
 const Debt := preload("res://game/debt.gd")
 const Stage := preload("res://game/stage.gd")
+const Paint := preload("res://game/paint.gd")
+const Laid := Paint.Laid
 const Rush := preload("res://game/rush.gd")
 const Collapse := preload("res://game/collapse.gd")
 const Toll := preload("res://game/toll.gd")
@@ -216,19 +218,20 @@ var rare: Array[String] = [] # still to come on this floor
 var timer := 2.0 # until the next spawn or wave
 var over := false
 var over_time := 0.0
-var stone := grid_material(Color("3b4039"), Color("23271f"))
-var grounds := {} # floor material for each theme
-var brick := grid_material(Color("4a443f"), Color("26221f"))
-var wood := grid_material(Color("4d3521"), Color("24170d"), CRATE_H)
-var low_brick := grid_material(Color("4a443f"), Color("26221f"), PARAPET_H)
+var stone: Paint = Paint.wall("rock", Color("3b4039"))
+var loose_stone: Paint = stone.loose() # for what flies or turns
+var grounds := {} # what each floor is laid out of
+var brick := Paint.wall("brick", Color("4a443f"))
+var wood := Paint.wall("planks", Color("4d3521"))
+var low_brick := Paint.wall("brick", Color("4a443f"), PARAPET_H)
 var dirt := matte(Color("3a2818"))
 var mud := matte(Color("261a10"))
 var planks := matte(Color("3d2a1a"))
 var moss := matte(Color("33401f"))
 var bone := matte(Color("c9bd9a"))
 var wax := matte(Color("d8cfb4"))
-var pale := grid_material(Color("6a6d66"), Color("3a3d38"))
-var slate := grid_material(Color("2e3338"), Color("16191c"))
+var pale := Paint.wall("rock", Color("6a6d66"))
+var slate := Paint.wall("rock", Color("2e3338"))
 var steel := matte(Color("7d8488"))
 var blood := matte(Color("3d0808"))
 var pit := matte(Color("0a0705"))
@@ -267,8 +270,6 @@ func _ready() -> void:
 	build_lighting()
 	player = Player.new()
 	player.arena = self
-	for theme: Dictionary in Floors.THEMES:
-		grounds[theme.name] = grid_material(Color(theme.ground), Color(theme.line))
 	city.setup(self, moon_way)
 	add_child(city)
 	game.add_child(bits)
@@ -942,7 +943,7 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 static var rocks := {}
 static func rock_of(look: Dictionary) -> Material:
 	if look.name not in rocks:
-		rocks[look.name] = grid_material(Color(look.stone), Color(look.line), PARAPET_H)
+		rocks[look.name] = Paint.wall(Laid.OF[look.name][1], Color(look.stone), PARAPET_H)
 	return rocks[look.name]
 
 # What's out on the floor while you fight: ammo, and the mystery box as far from the stairs as it gets. The rest comes up by the
@@ -984,8 +985,15 @@ func add_shops(root: Node3D, plan: Dictionary, floor_number: int) -> Dictionary:
 		root.add_child(it)
 	return taken
 
-func ground_of(floor_number: int) -> Material:
-	return grounds[Floors.theme(tower_seed, floor_number).name]
+# What a floor is laid out of. What stands on it isn't known here: the mason tells its own (Laid.about).
+func ground_of(floor_number: int) -> Paint:
+	if floor_number not in grounds:
+		for n: int in grounds.keys().filter(func(k: int) -> bool: return absi(k - floor_number) > 2): # or their pictures stay for good
+			grounds.erase(n)
+		var look := Floors.theme(tower_seed, floor_number)
+		var rains: bool = look.shell != "inside" and Floors.weather(tower_seed, floor_number) in ["rain", "storm"]
+		grounds[floor_number] = Paint.ground(Laid.OF[look.name][0], Color(look.ground), Color(look.line), float(rains))
+	return grounds[floor_number]
 
 func slab(root: Node3D, area: Rect2, mat: Material) -> void:
 	var c := area.get_center()
@@ -1109,8 +1117,8 @@ static func drawn(copies: MultiMesh, mat: Material) -> MultiMeshInstance3D:
 	return it
 
 # One of a few materials that take their colour from each copy, and the colour that makes it look like this one.
-static func ink(mat: StandardMaterial3D) -> Array:
-	if mat.emission_enabled and mat.emission != Color.BLACK or mat.albedo_texture and mat.albedo_texture != Guns.Armory.grain: # these can't share
+static func ink(mat: Material) -> Array:
+	if mat is Paint or mat.emission_enabled and mat.emission != Color.BLACK or mat.albedo_texture and mat.albedo_texture != Guns.Armory.grain: # these can't share
 		return [mat, Color.WHITE]
 	var shine := snappedf(mat.metallic, 0.2)
 	if shine not in shared:
@@ -1320,25 +1328,6 @@ static func matte(color: Color) -> StandardMaterial3D:
 		mattes[color] = plain()
 		mattes[color].albedo_color = color
 	return mattes[color]
-
-# Lines are a cell apart, and "tall" apart going up; it has to divide FLOOR_H.
-static func grid_material(base: Color, line: Color, tall := CELL) -> StandardMaterial3D:
-	var img := Image.create(128, 128, true, Image.FORMAT_RGB8)
-	for i in 128:
-		for j in 128:
-			img.set_pixel(i, j, base * randf_range(0.8, 1.1))
-	for i in 128:
-		for j: int in [126, 127, 0, 1]: # half on each side of a block's edge, so lines wrap around corners
-			img.set_pixel(i, j, line)
-			img.set_pixel(j, i, line)
-	img.generate_mipmaps()
-	var m := StandardMaterial3D.new()
-	m.albedo_texture = ImageTexture.create_from_image(img)
-	m.uv1_triplanar = true
-	m.uv1_world_triplanar = true
-	m.uv1_scale = Vector3(1 / CELL, 1 / tall, 1 / CELL)
-	m.roughness = 0.95
-	return m
 
 func build_lighting() -> void:
 	var env := Environment.new()

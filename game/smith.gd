@@ -911,7 +911,7 @@ func break_stone(hit: Dictionary, way: Vector3, hurts: int) -> void:
 
 static func rubble(arena: Node3D, at: Vector3, out: Vector3) -> void:
 	for k in 7:
-		var piece := Arena.mesh_box(Vector3(randf_range(0.14, 0.4), randf_range(0.12, 0.34), 0.2), arena.stone)
+		var piece := Arena.mesh_box(Vector3(randf_range(0.14, 0.4), randf_range(0.12, 0.34), 0.2), arena.loose_stone)
 		arena.game.add_child(piece)
 		piece.global_position = at + Vector3(randfn(0, 0.2), randfn(0, 0.2), randfn(0, 0.2))
 		arena.toss(piece, (out.limit_length(1) + Vector3(randfn(0, 0.5), randf_range(0.3, 1), randfn(0, 0.5))) * randf_range(2.5, 6), "")
@@ -1158,7 +1158,7 @@ static func thing(what: String, held: String, arena: Node3D) -> Node3D:
 			chain.multimesh.visible_instance_count = 0
 			root.add_child(chain)
 		"stone":
-			for part: Array in [[Vector3(0.95, 1.05, 0.24), Vector3(0, 0, 0), arena.stone], [Vector3(0.72, 0.18, 0.24), Vector3(0, 0.6, 0), arena.stone], [Vector3(0.42, 0.12, 0.24), Vector3(0, 0.74, 0), arena.stone], [Vector3(0.1, 0.5, 0.02), Vector3(0, 0.16, 0.125), arena.pit], [Vector3(0.34, 0.1, 0.02), Vector3(0, 0.24, 0.125), arena.pit], [Vector3(0.1, 0.5, 0.02), Vector3(0, 0.16, -0.125), arena.pit], [Vector3(0.34, 0.1, 0.02), Vector3(0, 0.24, -0.125), arena.pit],
+			for part: Array in [[Vector3(0.95, 1.05, 0.24), Vector3(0, 0, 0), arena.loose_stone], [Vector3(0.72, 0.18, 0.24), Vector3(0, 0.6, 0), arena.loose_stone], [Vector3(0.42, 0.12, 0.24), Vector3(0, 0.74, 0), arena.loose_stone], [Vector3(0.1, 0.5, 0.02), Vector3(0, 0.16, 0.125), arena.pit], [Vector3(0.34, 0.1, 0.02), Vector3(0, 0.24, 0.125), arena.pit], [Vector3(0.1, 0.5, 0.02), Vector3(0, 0.16, -0.125), arena.pit], [Vector3(0.34, 0.1, 0.02), Vector3(0, 0.24, -0.125), arena.pit],
 				[Vector3(1.05, 0.3, 0.42), Vector3(0, -0.6, 0), arena.dirt], [Vector3(0.6, 0.24, 0.5), Vector3(0.1, -0.78, 0.02), arena.mud]]:
 				root.add_child(Arena.mesh_box(part[0], part[2], part[1]))
 			Arena.merge(root)

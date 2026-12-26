@@ -55,6 +55,7 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 | Note | What it's about | Files |
 |---|---|---|
 | [floors](notes/floors.md) | Floors: how they are planned, built, remembered and won | `arena` `floors` `mason` `memory` `vigil` `dressing` `shell` `rig` `vents` `goals` |
+| [surfaces](notes/surfaces.md) | What everything solid looks like: the one shader for the world, and what floors and walls are laid out of | `paint` `laid` |
 | [crane](notes/crane.md) | The floor that leans, and the one that hangs from a crane | `lean` `crane` `mast` `crane_look` |
 | [outside](notes/outside.md) | Everything outside: the city, the KABOOM and the street | `city` `kaboom` `street` |
 | [edge](notes/edge.md) | The edge of the tower: hanging, leaning out, pushing them over, and those who climb back up | `edge` `tread` `wrist` `ledge` `brink` `peer` `debt` `strewn` |
