@@ -491,7 +491,7 @@ func tilt(to: Transform3D) -> void:
 	sky.basis = to.basis
 	street.air.transform = to
 	arena.moon.position = to * (arena.moon_way * 1250)
-	arena.bits.look.set_shader_parameter("upwards", to.basis.y)
+	arena.bits.tell("upwards", to.basis.y)
 
 func turn_to(name: String) -> void:
 	want = WEATHER[name]

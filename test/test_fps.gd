@@ -3936,6 +3936,36 @@ func guns() -> void:
 			flicker[id] = bad
 	check(flicker.is_empty(), "no gun has flickering surfaces %s" % flicker)
 
+	var fires := {}
+	var plain := []
+	for id: String in a.Guns.ALL:
+		for level in 3:
+			clear(a)
+			p.guns.assign([a.Guns.make(id, level)])
+			p.equip(0)
+			p.reloading = 0
+			var flew: int = a.brass.swarm.next
+			p.shoot(p.weapon())
+			if not (p.arc if id == "scythe" else p.fire).visible:
+				plain.append(id)
+			if p.weapon().stats.has("shells") and a.brass.swarm.next == flew:
+				plain.append(id + " has no shell")
+			fires[(p.arc if id == "scythe" else p.fire).multimesh] = true
+			await frames(12)
+	check(plain.is_empty() and fires.size() == a.Guns.ALL.size() * 3, "every gun has a fire of its own at every level (%d) %s" % [fires.size(), plain])
+	await frames(30)
+	check(not p.fire.visible and not p.arc.visible, "and it's gone in a moment")
+	for how: String in a.Gush.KINDS.slice(0, 3): # each of them thrown, and what friends are told
+		var before: int = a.gush.swarm.next
+		a.spray(ahead + Vector3.UP, Vector3.BACK, 1.5, how, Vector3.RIGHT)
+		await frames(2)
+		check(a.gush.swarm.next != before, "blood flies as a %s" % how)
+	var mass: int = a.gush.swarm.next
+	for k in 10:
+		a.spray(ahead + Vector3.UP + Vector3(k * 0.02, 0, 0), Vector3.BACK, 0.5, "sheet")
+	await frames(2)
+	check(posmod(a.gush.swarm.next - mass, a.Gush.MOST) <= 5, "ten pellets in one place make one big gush (%d)" % (a.gush.swarm.next - mass))
+
 	for id in a.Guns.ALL:
 		var before := 0
 		for level in 3:

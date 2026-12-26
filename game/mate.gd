@@ -6,6 +6,7 @@ extends Node3D
 const Arena := preload("res://game/arena.gd")
 const Gore := preload("res://game/gore.gd")
 const Guns := preload("res://game/guns.gd")
+const Fire := preload("res://game/fire.gd")
 const LOOSE := ["open left", "open right", "fist left", "fist right", "knife", "blood", "flare", "drone", "kamikaze", "pit", "judge", "cord", "arm", "forearm", "head", "rounds", "rag", "hair", "clings", "axe", "graft upper", "graft lower"] # what hands can be doing off a gun, and hold: the last five came out of the mystery box (reach.gd). After those come the cans, and guns out of the box
 const Limbs := preload("res://game/limbs.gd")
 const Kit := preload("res://game/kit.gd")
@@ -42,7 +43,8 @@ var wave := 0 # the floor they're on
 var body: Limbs
 var parts: Array[Node3D] = []
 var guns: Array[Node3D] = [Node3D.new(), Node3D.new()]
-var muzzle := Arena.mesh_box(Vector3.ONE * 0.13, Arena.glow(Color("ffd070"), 6))
+var muzzle := Node3D.new() # where the barrel ends
+var fire := Fire.new()
 var lit := 0.0 # seconds left of a shot's flash
 var held := "" # which gun, its level, and what's fitted to it
 var stats := {}
@@ -86,7 +88,7 @@ func _init(number: int) -> void:
 		g.top_level = true
 		add_child(g)
 	guns[0].add_child(muzzle)
-	muzzle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	guns[0].add_child(fire)
 	muzzle.hide()
 	flare.omni_range = 7
 	muzzle.add_child(flare)
@@ -624,7 +626,17 @@ func shoots(from: Vector3, to: Vector3) -> void:
 		if d[0].has_node("gun") and far < least:
 			least = far
 			by = d
+	for d: Array in drones.values():
+		if d[1] == "mech_gun" and from.distance_to(d[0].global_position) < 2.2:
+			by = d
 	if by and from.distance_to(to) > 0.1:
+		var kind: String = by[1]
+		var barrel: Node3D = by[0].get_node_or_null("gun") if kind != "mech_gun" else by[0]
+		if not barrel.has_meta("fire"):
+			barrel.set_meta("fire", Fire.at_end(barrel, "smg" if kind == "drone" else "minigun", barrel.global_transform.affine_inverse() * from, {drone = 0.7, mech_gun = 1.3}.get(kind, 2.2)))
+		barrel.get_meta("fire").go()
+		Fire.smokes(arena, "smg" if kind == "drone" else "minigun", 0, Color.WHITE, from, from.direction_to(to))
+		arena.brass.out({drone = "drone", mech_gun = "minigun"}.get(kind, "cannon"), barrel.global_position, barrel.global_basis.x.normalized())
 		by[3] = from.direction_to(to)
 		by[4] = 1.0
 
@@ -646,6 +658,11 @@ static func fit_of(what: String) -> String:
 func flash() -> void:
 	if not stats.has("flies") and stats.get("mode") != "swing":
 		lit = FLASH
+	if stats.has("shells"):
+		arena.brass.out(held.get_slice(" ", 0), guns[0].global_transform * Vector3(0.05, 0.03, -0.06), guns[0].global_basis.x.normalized())
+	if fire.kind and not stats.has("hushed"):
+		fire.go()
+		Fire.smokes(arena, fire.kind, int(held.get_slice(" ", 1)), Color(stats.glow), muzzle.global_position, -guns[0].global_basis.z.normalized())
 
 func hold(what: String) -> void:
 	if what == held:
@@ -654,13 +671,15 @@ func hold(what: String) -> void:
 	rests = [[], []]
 	for g in guns:
 		for old in g.get_children():
-			if old != muzzle:
+			if old not in [muzzle, fire]:
 				old.queue_free()
 	var id := what.get_slice(" ", 0)
 	var level := int(what.get_slice(" ", 1))
 	var fit := fit_of(what)
 	stats = Guns.make(id, level, fit).stats
 	muzzle.position = Vector3(0, 0.02, stats.muzzle)
+	fire.position = muzzle.position
+	fire.suits(id, level, Color(stats.glow))
 	for i in 2 if stats.has("dual") else 1:
 		var one := Guns.model(id, level, true, fit)
 		if stats.has("dual"):

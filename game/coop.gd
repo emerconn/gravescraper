@@ -1186,14 +1186,15 @@ func move_bodies(b: PackedByteArray) -> void:
 
 # --- What flies about ---
 
-# A burst (bits.gd), or [where, which way, how much] for blood, or [where, which way it faces, how big, colour, how thin] for a mark.
+# A burst (bits.gd), or [where, which way, how much, how it flies, which way the blade went] for blood, or [where, which way it faces,
+# how big, colour, how thin] for a mark.
 # It's packed when the message goes out, because a burst is told how to fly after it's made.
 func show(it: Variant) -> void:
 	if shown.size() < SHOWS and net.here.size() > 1:
 		shown.append(it)
 
 const BURST := 24 # bytes for each, with the first one saying which it is
-const SPRAY := 11
+const SPRAY := 15
 const MARK := 16
 
 # Between 0 and most in one byte, finer for what's small.
@@ -1217,12 +1218,16 @@ func pack_bits() -> PackedByteArray:
 	for it: Variant in shown:
 		var i := out.size()
 		if it is Array:
-			out.resize(i + (SPRAY if it.size() == 3 else MARK))
-			out[i] = 1 if it.size() == 3 else 2
+			var blood: bool = it[3] is String
+			out.resize(i + (SPRAY if blood else MARK))
+			out[i] = 1 if blood else 2
 			Mate.put_place(out, i + 1, it[0] - ground)
 			put_way(out, i + 7, it[1])
 			out[i + 10] = fine(it[2], 8)
-			if it.size() > 3:
+			if blood:
+				out[i + 11] = Arena.Gush.KINDS.find(it[3])
+				put_way(out, i + 12, it[4])
+			else:
 				out.encode_u32(i + 11, it[3].to_rgba32())
 				out[i + 15] = fine(it[4], 1)
 			continue
@@ -1243,7 +1248,7 @@ func pack_bits() -> PackedByteArray:
 		out.encode_s8(i + 20, clampi(roundi(b.gravity * 9), -127, 127))
 		out[i + 21] = fine(b.life, 6)
 		out[i + 22] = fine(b.smallest, 1)
-		out[i + 23] = int(b.shrinks)
+		out[i + 23] = int(b.shrinks) | int(b.smoke) << 1 | int(b.burns) << 2
 	return out
 
 func show_bits(from: PackedByteArray, ground: Vector3) -> void:
@@ -1256,7 +1261,7 @@ func show_bits(from: PackedByteArray, ground: Vector3) -> void:
 			return
 		var at := Mate.place(from, i + 1) + ground
 		if long == SPRAY:
-			arena.spray(at, way_of(from, i + 7), rough(from[i + 10], 8))
+			arena.spray(at, way_of(from, i + 7), rough(from[i + 10], 8), Arena.Gush.KINDS[mini(from[i + 11], 2)], way_of(from, i + 12))
 		elif long == MARK:
 			var face := way_of(from, i + 7)
 			if face.length() > 0.5:
@@ -1274,7 +1279,9 @@ func show_bits(from: PackedByteArray, ground: Vector3) -> void:
 			b.gravity = from.decode_s8(i + 20) / 9.0
 			b.life = rough(from[i + 21], 6)
 			b.smallest = rough(from[i + 22], 1)
-			b.shrinks = from[i + 23]
+			b.shrinks = from[i + 23] & 1
+			b.smoke = from[i + 23] & 2
+			b.burns = from[i + 23] & 4
 		seen += 1
 		i += long
 

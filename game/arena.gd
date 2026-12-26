@@ -29,6 +29,8 @@ const Floater := preload("res://game/floater.gd")
 const Gargoyle := preload("res://game/gargoyle.gd")
 const Downpour := preload("res://game/downpour.gd")
 const Bits := preload("res://game/bits.gd")
+const Gush := preload("res://game/gush.gd")
+const Brass := preload("res://game/brass.gd")
 const Rites := preload("res://game/rites.gd")
 const Vents := preload("res://game/vents.gd")
 const Shell := preload("res://game/shell.gd")
@@ -97,29 +99,45 @@ const LAMP_REACH := 13.0
 const MOST_LAMPS := 18
 const MOONLIGHT := 0.8
 const STAINS := 10 # that land in one physics step
-# Blood is a wet square. Soot (see-through in its colour) is thick in the middle and crumbles away in blocks like those of the walls.
+# Marks are made of blocks like those of the walls. Blood (or whatever colour it is) is a wet blot, thick and dark in the middle, with
+# fingers and drops around it. Soot (see-through in its colour) is thick in the middle and crumbles away.
 const MARKS := """
 shader_type spatial;
 varying vec3 at;
+varying vec2 inside;
 varying flat vec3 middle;
-varying flat float reach;
+varying flat vec3 long;
+varying flat vec3 wide;
 float rnd(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	inside = VERTEX.xz;
 	middle = MODEL_MATRIX[3].xyz;
-	reach = length(MODEL_MATRIX[0].xyz) * 0.5;
+	long = MODEL_MATRIX[0].xyz;
+	wide = MODEL_MATRIX[2].xyz;
 }
 void fragment() {
-	ALBEDO = COLOR.rgb;
-	ROUGHNESS = 0.25;
 	float far = clamp(length(fwidth(at)) / 0.07 - 0.4, 0.0, 1.0); // blocks smaller than a pixel would flicker
 	if (COLOR.a < 0.9) {
 		vec3 block = floor(at / 0.07);
-		float out_there = distance((block + 0.5) * 0.07, middle) / reach * (0.8 + 0.5 * rnd(floor(block / 3.0)));
+		float out_there = distance((block + 0.5) * 0.07, middle) / (length(long) * 0.5) * (0.8 + 0.5 * rnd(floor(block / 3.0)));
 		float grain = rnd(block);
 		if (mix(grain, 0.5, far) < smoothstep(0.1, 1.0, out_there)) discard;
-		ALBEDO *= 0.5 + 1.3 * mix(rnd(block + 7.0), 0.5, far);
+		ALBEDO = COLOR.rgb * (0.5 + 1.3 * mix(rnd(block + 7.0), 0.5, far));
 		ROUGHNESS = 1.0;
+	} else {
+		vec3 block = floor(at / 0.0625), off = (block + 0.5) * 0.0625 - middle;
+		float l = dot(long, long), w = dot(wide, wide);
+		vec2 p = vec2(l > 0.02 ? dot(off, long) / l : inside.x, w > 0.02 ? dot(off, wide) / w : inside.y) * 2.0; // what's narrower than a block has none
+		float turn = floor(atan(p.y, p.x) * 2.2 + middle.x * 9.0), finger = rnd(vec3(turn, floor(middle.xz * 50.0))), grain = mix(rnd(block), 0.5, far);
+		float edge = 0.42 + 0.58 * finger, reach = length(p) + (grain - 0.5) * 0.35;
+		if (reach > edge) discard;
+		float deep = smoothstep(0.0, 0.7, (edge - reach) * min(sqrt(l), 1.2) * 1.6);
+		ALBEDO = COLOR.rgb * mix(1.5, 0.42, deep) * (0.8 + 0.4 * grain);
+		vec3 tilt = vec3(rnd(block + 3.0), rnd(block + 5.0), rnd(block + 9.0)) - 0.5; // or a big one mirrors a lamp as one white square
+		NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(tilt, 0.0)).xyz * 0.4 * (1.0 - far));
+		ROUGHNESS = mix(0.32, 0.14, deep);
+		SPECULAR = 0.8;
 	}
 }
 """
@@ -248,8 +266,12 @@ var loaded := false # the first picture is there
 var moonlit: Material # what the moon is made of
 var moon := MeshInstance3D.new()
 var later: Array[Array] = [] # heavy work that can wait a frame or two: [whose, function, what with]
-var stains: Array[Array] = [] # drops still in the air: [from, how far they go, power]
+var stains: Array[Array] = [] # drops still in the air: [from, how far they go, power, the step in which they land]
 var bits := Bits.new() # blood, sparks and the like
+var gush := Gush.new() # and blood in one piece
+var gushes := "" # how it leaves whoever is hit just now (gush.gd): what hits them says so
+var brass := Brass.new() # empty shells
+var blade := Vector3.ZERO # and which way that went, if it cuts
 var flock := Flock.new() # every crow
 var debt := Debt.new() # those you threw off, who climb back up
 var stage := Stage.new(self) # which of all that has its turn
@@ -273,6 +295,10 @@ func _ready() -> void:
 	city.setup(self, moon_way)
 	add_child(city)
 	game.add_child(bits)
+	gush.arena = self
+	game.add_child(gush)
+	brass.arena = self
+	game.add_child(brass)
 	flock.arena = self
 	game.add_child(flock)
 	debt.arena = self
@@ -473,7 +499,21 @@ func warm_up() -> void:
 		all.add_child(c)
 		c.remove_from_group("shops")
 	all.add_child(Shop.Hole.warm())
-	burst(player.camera.global_position - player.camera.global_basis.z * 2, Color("6a0808"), 1)
+	for id: String in Player.Fire.ALL:
+		for level in 3:
+			Player.Fire.shape(id, level, Color(Guns.make(id, level).stats.glow))
+	var fire := Player.Fire.new()
+	fire.suits("pistol", 0, Color.WHITE)
+	fire.lasts = 9.0
+	all.add_child(fire)
+	fire.go()
+	var here := player.camera.global_position - player.camera.global_basis.z * 2
+	for smokes: bool in [false, true]: # they fly for longer than this takes
+		var b := burst(here, Color("6a0808"), 1, 0.001)
+		b.smoke = smokes
+		b.life = 6.0
+	gush.throw("jet", here, Vector3.UP * 0.01, 0.0005, 0.1, 6.0)
+	brass.out("pistol", here, Vector3.RIGHT)
 	splat(player.position + Vector3.FORWARD * 3, Vector3.UP, 0.02)
 	var letters := hud.letters()
 	hud.add_child(letters)
@@ -2789,20 +2829,28 @@ func drip(from: Vector3, size: float) -> void:
 
 # Drops the stains on the floor you left.
 func clean_up() -> void:
+	brass.only(floor_y(wave + 1) - 0.1, floor_y(wave + 1) + 5.4)
 	for i in mini(splat_count, SPLATS):
 		if splats.multimesh.get_instance_transform(i).origin.y < floor_y(wave + 1) - 0.1:
 			splats.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 
-# Blood thrown in a direction, which stains the walls and floor it reaches. Power is about 0.3 to 3.
-func spray(at: Vector3, dir: Vector3, power: float) -> void:
+# Blood thrown in a direction, which stains the walls and floor it reaches. Power is about 0.3 to 3. how: what it looks like in the
+# air (gush.gd), and across: which way an arc of it is drawn out.
+func spray(at: Vector3, dir: Vector3, power: float, how := gushes, across := Vector3.ZERO) -> void:
+	if how == "":
+		how = "jet" if power < 1.3 else "sheet"
+	if how == "arc" and across == Vector3.ZERO: # after the blade, and spread out across your view, or you'd see it from its edge
+		dir = (blade + dir * 0.35 + Vector3.UP * 0.3).normalized()
+		across = (at - player.camera.global_position).cross(blade).normalized()
 	if coop and not quiet and not apart:
-		coop.show([at, dir, power])
+		coop.show([at, dir, power, how, across])
 	var was := apart
 	apart = true
+	gush.pour(at, dir, power, how, across)
 	for big: bool in [false, true]:
-		var p := burst(at, BLOOD, int(clampf(power * (9 if big else 22), 4, 70)), 0.1 if big else 0.055)
-		p.direction = dir
-		p.spread = 38
+		var p := burst(at, BLOOD, int(clampf(power * (3 if big else 14), 2, 48)), 0.075 if big else 0.042)
+		p.direction = dir + Vector3.UP * 0.2
+		p.spread = 42
 		p.slowest = 1.5
 		p.fastest = 5 + power * 3
 		p.life = 0.9
@@ -2812,7 +2860,8 @@ func spray(at: Vector3, dir: Vector3, power: float) -> void:
 	if seen.z < 0 and seen.z > -2.4: # right in front of you
 		hud.eyes.spatter(Vector2(0.5, 0.5) + Vector2(seen.x * 0.4, -seen.y * 0.6) / -seen.z, power * (1 + seen.z / 2.6))
 	for i in int(clampf(power * 5, 2, 12)):
-		stains.append([at, (dir + Vector3(randfn(0, 0.3), randfn(-0.1, 0.25), randfn(0, 0.3))).normalized() * randf_range(1, 2.5 + power * 1.5), power])
+		var far := randf_range(1, 2.5 + power * 1.5)
+		stains.append([at, (dir + Vector3(randfn(0, 0.3), randfn(-0.1, 0.25), randfn(0, 0.3))).normalized() * far, power, Engine.get_physics_frames() + int(4 + far * 5)])
 
 # At least one thing each step, and more while there's time. Several bodies coming apart at once are too much for one frame.
 func catch_up() -> void:
@@ -2836,13 +2885,16 @@ func hurl(e: Enemy, way: Vector3, power: float, hurts := 0) -> void:
 
 # Where the blood of a few sprays lands. A body blown apart throws a hundred drops at once, so they take turns.
 func stain() -> void:
-	for s: Array in stains.slice(0, STAINS):
+	var landed := 0
+	while landed < mini(STAINS, stains.size()) and stains[landed][3] <= Engine.get_physics_frames():
+		var s := stains[landed]
+		landed += 1
 		var hit := ray(s[0], s[0] + s[1], WORLD | ROOF)
 		if hit:
 			splat(hit.position, hit.normal, randf_range(0.12, 0.3) * (0.8 + s[2] * 0.4))
 		else:
 			drip(s[0] + s[1], 0.16 + s[2] * 0.08)
-	stains = stains.slice(STAINS)
+	stains = stains.slice(landed)
 
 # A shot meets something loose: a head, an arm, an empty magazine.
 func knock_about(what: RigidBody3D, at: Vector3, dir: Vector3, force: float) -> void:
@@ -2869,12 +2921,15 @@ func bleed(on: Node3D, at: Vector3, dir: Vector3, time: float) -> void:
 	life.tween_callback(func() -> void:
 		var from := on.global_transform * at
 		if on.is_visible_in_tree():
+			var way := (on.global_basis * dir).normalized()
 			var b := drop_of(from)
-			b.direction = on.global_basis * dir
+			b.direction = way
 			b.spread = 14
 			b.slowest = 2.5
 			b.fastest = 4.5
 			b.smallest = 0.5
+			if i[0] % 3 == 0:
+				gush.throw("spurt", from, way * lerpf(4.6, 1.6, i[0] * 0.08 / time) * randf_range(0.85, 1.1), 0.034, 0.1, 0.95)
 		i[0] += 1
 		if i[0] % 3 == 0:
 			drip(from + Vector3(randfn(0, 0.35), 0, randfn(0, 0.35)), 0.3)).set_delay(0.08)
@@ -2882,7 +2937,7 @@ func bleed(on: Node3D, at: Vector3, dir: Vector3, time: float) -> void:
 # Everybody's bodies bleed by themselves.
 func drop_of(from: Vector3) -> Bits.Burst:
 	apart = true
-	var b := burst(from, BLOOD, 5, 0.06)
+	var b := burst(from, BLOOD, 3, 0.05)
 	apart = false
 	return b
 
@@ -2904,30 +2959,40 @@ func show_blast(at: Vector3, reach: float, sound: String) -> void:
 	else: # just after the gun that fired it, or that drowns it out
 		get_tree().create_timer(0.05, false).timeout.connect(play.bind("blast", at))
 	var big := clampf(reach / 3, 0.6, 1.8)
-	var fire := burst(at, Color("ff4a08"), 34, 0.62 * big)
-	fire.shine = 2.2
-	fire.life = 0.55
-	fire.slowest = 0.8 * reach
-	fire.fastest = 2.6 * reach
-	fire.damping = 3.5 * reach
-	var core := burst(at, Color("ffc040"), 10, 0.8 * big)
-	core.shine = 4
-	core.life = 0.26
-	core.fastest = 4
-	var smoke := burst(at, Color("35312e"), 22, 0.6 * big)
-	smoke.life = 2.0
+	# A white heart, a ball that goes from yellow to red to soot as it rises, black smoke that the fire lights from inside, and streaks.
+	var core := burst(at, Color("fff0c8"), 7, 0.75 * big)
+	core.shine = 5
+	core.life = 0.13
+	core.fastest = 3
+	var fire := burst(at, Color("ff7a20"), 24 if reach < 3 else 46, 0.55 * big)
+	fire.burns = true
+	fire.shine = 3.0
+	fire.life = 0.55 if reach < 3 else 0.95
+	fire.slowest = 0.5 * reach
+	fire.fastest = 2.9 * reach
+	fire.damping = 3.8 * reach
+	fire.gravity = 2.5
+	var smoke := burst(at + Vector3.UP * 0.15 * reach, Color("241f1c"), 14 if reach < 3 else 40, 0.55 * big)
+	smoke.smoke = true
+	smoke.shine = 0.1 if reach < 3 else 0.3
+	smoke.life = 1.1 if reach < 3 else 2.4
 	smoke.direction = Vector3.UP
-	smoke.spread = 70
-	smoke.slowest = 0.4 * reach
-	smoke.fastest = 1.4 * reach
-	smoke.damping = 2.2
+	smoke.spread = 75
+	smoke.slowest = 0.5 * reach
+	smoke.fastest = 2.0 * reach
+	smoke.damping = 2.6 * reach
+	smoke.gravity = 1.8
 	for p: Bits.Burst in [fire, core, smoke]:
-		p.gravity = 1.5 if p == smoke else 0.0
 		p.smallest = 0.5
 		p.shrinks = true
-	var sparks := burst(at, Color("ffc060"), 45)
+	core.gravity = 0.0
+	var sparks := burst(at, Color("ffb050"), 40, 0.04)
+	sparks.shine = 4
 	sparks.slowest = 4 * big
-	sparks.fastest = 13 * big
+	sparks.fastest = 17 * big
+	sparks.damping = 5
+	sparks.life = 0.8
+	bits.flare(at, Color("ff8a30"), 5.0, reach * 0.5, 0.35 if reach < 3 else 0.7)
 	if get_tree().get_node_count_in_group("flashes") < 4: # lights cost a lot
 		var light := OmniLight3D.new()
 		light.position = at + Vector3.UP * 0.4
@@ -2959,7 +3024,7 @@ func burst(at: Vector3, color: Color, amount: int, size := 0.045) -> Bits.Burst:
 	b.color = color
 	b.amount = amount
 	b.size = size
-	b.shine = 2.0 if size < 0.05 else 0.0
+	b.shine = 2.0 if size < 0.05 and color.v > 0.75 and color.s > 0.3 else 0.0 # sparks, but no teeth or dust
 	bits.waiting.append(b)
 	if coop and not quiet and not apart:
 		coop.show(b)

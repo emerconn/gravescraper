@@ -2,6 +2,8 @@
 paths:
   - "game/guns.gd"
   - "game/armory.gd"
+  - "game/fire.gd"
+  - "game/brass.gd"
   - "game/lens.gd"
   - "game/fits.gd"
   - "game/smith.gd"
@@ -16,6 +18,7 @@ paths:
 
 - **Guns** are made of boxes in named groups (`armory.gd`). `pose` moves the groups through a reload, `work_parts` in `player.gd` moves them while firing, and `events` throw magazines away and jolt your hands. A hand must always hold something you can see: anything it pulls or twists needs a part on the side facing you. Every gun has its own reload and it should look like nothing else: coffin wood, girders, bone, gravestone. New guns need a `reload`, `grip` and `fore`. A gun with a `swap` has its new magazine in your hand before the old one is out; the rifle knocks one out with the other. Empty shells and cartridges fly out one by one (`empty_out`) and keep up with you, so you can watch them fall: thrown past your head in one piece, the user missed them. A gun in each hand has no hand free, so the pair reloads its own way (`pose_pair`): the left one flings its magazine out to the left, the right one to the right, then both are pushed down onto fresh ones.
 - **Where a shot goes** is always where the barrel points (`aim_way`), also from the hip, and the crosshair goes along with it; the user saw at once that the minigun shot somewhere else. `drift` is how far that is from where you look: the gun comes after a turn, swings past and settles, wobbles with your steps and breath, and climbs as it kicks. Whatever turns the gun while it can shoot belongs in there. Your view has weight too (`carry`): it's a little behind the mouse, goes past and comes back. It's stepped with every frame, like the mouse, or it would stutter.
+- **What a shot looks like** (`fire.gd`): every gun has a fire of its own shape (`ALL`), turned, stretched and thinned out by the shader so no two shots are alike, violet and bigger at level I, and at level II a picture (`SIGNS`): a cross, a coffin, a skull. It goes by frames (`_process`), because the flash comes on with the next step and lasts only two or three. `smokes` lets smoke hang in the air and tells `bits.flare` where it flared up: that lights whatever blood and smoke is near, also from inside. Smoke is see-through and gone in a second, or it hides who comes at you. Everything else that shoots has one too (`at_end`): the iron coffin, drones, the Apache, friends. A blade leaves an arc (`sweeps`) made from the poses of the slash. Empty shells (`brass.gd`) are worked out once as they fly out, and the shader does the rest, so hundreds may lie about.
 - **Aiming** (right click): `Guns.add_sight` puts iron sights on every gun (`IRONS`: most have their own kind, and they must stand on the gun), or an optic once Pack-a-Punched (`OPTICS`), and leaves the point to look through as `sight` on the model. `move_weapon` brings that point to the middle of the view. The gun keeps moving with recoil, breath and steps while aimed; the reticle shows where the barrel points (`aim_way`) and shots go there. Never lock it to the middle of the screen. The reticle glows inside the glass (`lens.gd`), at about its real size, never on the HUD: the user found that flat and too big. The scope magnifies only what's in its lens, from a copy of the screen, so anything see-through is missing in it. Sights zoom only a little (`SIGHTS`), because the user wants to see what comes from the sides. The gun is scaled to cancel the zoom.
 - **Arrows** fly (`flies` in `guns.gd`), unlike bullets, which hit at once. Both go through `trace` and `deal` in `player.gd`. An arrow makes a small hole and never bursts anyone, or it would have nothing to stick in. `string` in `armory.gd` says where a string runs, and `pull` bends the limbs. Each gun has its own shot in `sfx.gd` or `foley.gd`.
 - **Bolts pin the living** (`stake.gd`; the user: they were dead before they ever hung there): with a wall within `FAR` behind it, a bolt to the body leaves a zombie `KEEPS` of its health and nails it up, where it struggles, breaks the bolt and gets off with a hole in it. Heads, bosses, brutes, crawlers and whoever has no wall behind them just take the damage. Everything that throws it tears it off, and dead it stays hanging.
@@ -31,6 +34,8 @@ paths:
 | `game/stake.gd` | A crossbow bolt that pins somebody alive to a wall: the slam, the struggle, breaking the bolt and getting off it. |
 | `game/chain.gd` | The chain between two arrows of the bow at its second Pack-a-Punch: a rope that cuts, and hangs there as a trap. |
 | `game/press.gd` | The Pack-a-Punch machine: what it looks like and its 5 seconds of work. |
+| `game/fire.gd` | What comes out of each gun when it goes off: its fire, its smoke and the light in it. |
+| `game/brass.gd` | Empty shells that fly out, bounce and stay on the floor. |
 | `game/armory.gd` | What guns look like: parts, moving groups, hands, and each gun's own reload as keyframes. |
 | `game/lens.gd` | The glass of optics: reticles, coating, and the scope's magnified picture, in one shader. |
 | `game/guns.gd` | Table of every gun: numbers, specials, looks, sound, Pack-a-Punch changes. Add guns here. |

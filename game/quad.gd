@@ -5,6 +5,7 @@ extends Node3D
 # Its shots go through deal() in player.gd, so they are your shots, with everything your upgrades do.
 
 const Arena := preload("res://game/arena.gd")
+const Fire := preload("res://game/fire.gd")
 const LASTS := 30.0 # seconds of battery, which only runs while there's somebody to shoot
 const LOW := 5.0 # seconds before the end it starts to complain
 const CATCHES := 0.42 # seconds it falls first
@@ -27,6 +28,7 @@ var since := 0.0
 var left := LASTS
 var look: Node3D
 var gun: Node3D
+var blaze: MultiMeshInstance3D # what comes out of it
 var foe: Node3D
 var think := 0.0
 var shots := 0
@@ -43,6 +45,7 @@ func _ready() -> void:
 	look = model()
 	add_child(look)
 	gun = look.get_node("gun")
+	blaze = Fire.at_end(gun, "smg", Vector3(0, 0, -0.24), 0.7)
 	heading = rotation.y
 	laser.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	laser.top_level = true
@@ -183,10 +186,9 @@ func fire(to: Vector3) -> void:
 	if shot.wall:
 		arena.burst(shot.end, Color("ffc060"), 4)
 	arena.tracer(from, shot.end, Color("ffd890"), 0.018, 0.05)
-	arena.burst(from, Color("ffb040"), 3, 0.03)
-	var shell = arena.burst(gun.global_position, Color("c99a3c"), 1, 0.022)
-	shell.direction = gun.global_basis.x
-	shell.life = 1.2
+	blaze.go()
+	Fire.smokes(arena, "smg", 0, Color.WHITE, from, dir)
+	arena.brass.out("drone", gun.global_position, gun.global_basis.x.normalized())
 	arena.play_for_all("burst_fire", position)
 	velocity -= dir * 0.3
 

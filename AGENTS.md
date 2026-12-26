@@ -60,7 +60,7 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 | [outside](notes/outside.md) | Everything outside: the city, the KABOOM and the street | `city` `kaboom` `street` |
 | [edge](notes/edge.md) | The edge of the tower: hanging, leaning out, pushing them over, and those who climb back up | `edge` `tread` `wrist` `ledge` `brink` `peer` `debt` `strewn` |
 | [falling](notes/falling.md) | Dying, falling, and flying through the air | `last` `hauler` `facade` `fall` `flight` |
-| [zombies](notes/zombies.md) | Zombies: their bodies, how they move, how they die, and what throws them | `enemy` `bodies` `gore` `getup` `sidestep` `headlong` `brute` |
+| [zombies](notes/zombies.md) | Zombies: their bodies, how they move, how they die, and what throws them | `enemy` `bodies` `gore` `gush` `getup` `sidestep` `headlong` `brute` |
 | [kinds](notes/kinds.md) | Parasites, crows, the bloated, gargoyles, spitters, summoners and necromancers | `leech` `stab` `maw` `crow` `flock` `floater` `downpour` `gargoyle` `rites` `revival` `orb` |
 | [heap](notes/heap.md) | What you shoot off crawls to a grave, and what climbs out of it | `rest` `heap` |
 | [carriers](notes/carriers.md) | Those who wear what you want: the warhead, the belts, the axe, and what sticks in a boss | `carrier` `gear` `warhead` `belts` `axe` `prize` |
@@ -68,7 +68,7 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 | [waydown](notes/waydown.md) | The way down: a dead boss's bell, and the tower coming down after you | `toll` `collapse` `havoc` `ruins` `wayout` |
 | [fights](notes/fights.md) | The shape of a fight: tides, the bell, the last one, those upstairs, and how hard it is | `rush` `stage` `bell` `above` `danger` |
 | [player](notes/player.md) | You: how you move, your body, your arms | `player` `limbs` |
-| [guns](notes/guns.md) | Guns, aiming, arrows and attachments | `guns` `armory` `lens` `fits` `smith` `arrow` `chain` `stake` `lob` `press` |
+| [guns](notes/guns.md) | Guns, aiming, arrows and attachments | `guns` `armory` `fire` `brass` `lens` `fits` `smith` `arrow` `chain` `stake` `lob` `press` |
 | [left-hand](notes/left-hand.md) | Your left hand: F, who has hold of you, one-handed guns, throats, arms, and the mystery box | `holds` `grabs` `onehand` `throat` `club` `graft` `reach` `dark` `hole` |
 | [shops](notes/shops.md) | Money, shops, upgrades, and what you carry in your pockets (drones, the Apache, the iron coffin) | `shop` `perks` `soda` `offer` `kit` `quad` `dart` `pit` `judge` `gunship` `mech` `mech_look` |
 | [together](notes/together.md) | Playing together | `coop` `net` `mate` `web/worker.js` `test/test_coop.gd` `test/duo.mjs` |

@@ -7,6 +7,7 @@ extends Node3D
 # in the world, so friends see all of it (mate.gd), and what's around your eyes hangs on the camera. What it's made of: mech_look.gd
 
 const Arena := preload("res://game/arena.gd")
+const Fire := preload("res://game/fire.gd")
 const Armory := preload("res://game/armory.gd")
 const Look := preload("res://game/mech_look.gd")
 const Dart := preload("res://game/dart.gd")
@@ -128,7 +129,7 @@ var gloom: StandardMaterial3D # all of it, as bright as there's light
 var lamp: OmniLight3D
 var headlamp := OmniLight3D.new()
 var muzzle := OmniLight3D.new()
-var blaze: MeshInstance3D
+var blaze: MultiMeshInstance3D # what comes out of its gun
 var needles: Array[Node3D] = []
 var shown_fuel := 0.0
 var shown_hull := 0.0
@@ -182,11 +183,8 @@ func _ready() -> void:
 	headlamp.omni_range = 9
 	headlamp.top_level = true
 	add_child(headlamp)
-	blaze = Arena.mesh_box(Vector3(0.24, 0.24, 0.34), Arena.glow(Color("ffd070"), 6))
-	blaze.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	blaze = Fire.at_end(self, "minigun", Vector3.ZERO, 1.3)
 	blaze.top_level = true
-	blaze.hide()
-	add_child(blaze)
 	for i in 2:
 		feet.append({at = Vector3.ZERO, was = Vector3.ZERO, from = Vector3.ZERO, t = 1.0, yaw = 0.0, down = true})
 
@@ -1063,6 +1061,8 @@ func fire() -> void:
 		arena.hud.hit_marker(head)
 	var tip: Vector3 = look.barrels.global_transform * Vector3(0, 0, -0.85)
 	arena.tracer(tip, shot.end, Color("ffc060"), 0.045, 0.05)
+	blaze.go()
+	Fire.smokes(arena, "minigun", 0, Color.WHITE, tip, dir)
 	if shot.wall:
 		arena.burst(shot.end, Color("ffc060"), 7)
 		var chips = arena.burst(shot.end, Color("4a453e"), 5, 0.07)
@@ -1070,13 +1070,7 @@ func fire() -> void:
 		chips.fastest = 5
 		if randf() < 0.3:
 			arena.play("heavy_round", shot.end)
-	var shell = arena.burst(look.gun.global_transform * Vector3(0, 0.22, -0.4), Color("c99a3c"), 1, 0.03)
-	shell.shine = 0
-	shell.direction = cam.basis * Vector3(0.5, 1, -0.3)
-	shell.spread = 12
-	shell.slowest = 2
-	shell.fastest = 3
-	shell.life = 1.0
+	arena.brass.out("minigun", look.gun.global_transform * Vector3(0, 0.22, -0.4), cam.basis.x, me.velocity)
 	gun_push.speed += Vector3(randf_range(-0.4, 0.4), randf_range(0.1, 0.5), 3.6)
 	me.neck.speed += Vector3(0.09, randf_range(-0.07, 0.07), randf_range(-0.05, 0.05))
 	cab.speed += Vector3(randf_range(-0.12, 0.12), randf_range(-0.12, 0.12), 0.18)
@@ -1724,9 +1718,9 @@ func pose(base: Vector3, between: float, eyes: Transform3D) -> void:
 		if i == 0:
 			look.gun.global_transform = arm
 			look.barrels.global_transform = arm * Transform3D(Basis(Vector3.BACK, spun), Vector3(0, 0, -0.62))
-			blaze.visible = flash > 0
+			if blaze.visible:
+				blaze.global_transform = arm * Transform3D(Basis(Vector3.BACK, blaze.rotation.z).scaled(blaze.scale), Vector3(0, 0, -1.55))
 			if flash > 0:
-				blaze.global_transform = arm * Transform3D(Basis(Vector3.BACK, randf() * TAU), Vector3(0, 0, -1.55)).scaled_local(Vector3.ONE * randf_range(0.7, 1.4))
 				muzzle.global_position = arm * Vector3(0, 0.1, -1.7)
 			muzzle.light_energy = 5.0 if flash > 0 else 0.0
 		else:

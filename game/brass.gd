@@ -1,0 +1,104 @@
+extends MultiMeshInstance3D
+# Empty shells: out of the gun, down, two bounces, and then they lie there until there are MOST newer ones. Where and when each comes
+# down is worked out once, as it's thrown, and the shader does the rest, so a floor full of them costs nothing.
+const Bits := preload("res://game/bits.gd")
+const MOST := 360
+const G := 11.0
+const LOOK := """
+shader_type spatial;
+render_mode skip_vertex_transform, shadows_disabled;
+""" + Bits.SHARED + """
+uniform float lowest = -1e6; // those on floors you've left are gone
+uniform float highest = 1e6;
+varying vec3 light;
+void vertex() {
+	mat4 m = MODEL_MATRIX; // [how fast, when, long and thick and how high the ground is, where], and as custom: when it lands, dice, how fast it's still going then
+	float age = now - m[1].x, lands = INSTANCE_CUSTOM.x, dice = INSTANCE_CUSTOM.y;
+	vec3 a = rnd(dice), b = rnd(dice + 5.0), v = m[0].xyz, at;
+	float up = INSTANCE_CUSTOM.z, second = 2.0 * up / 11.0, third = second * 0.4, whole = lands + second + third;
+	vec3 along = vec3(v.x, 0.0, v.z) * 0.38;
+	along = vec3(along.x * cos(a.x - 0.5) - along.z * sin(a.x - 0.5), 0.0, along.z * cos(a.x - 0.5) + along.x * sin(a.x - 0.5)) + vec3(a.y - 0.5, 0.0, a.z - 0.5) * 0.5;
+	at = m[3].xyz + v * min(age, lands) - vec3(0.0, 5.5, 0.0) * min(age, lands) * min(age, lands);
+	float t = age - lands;
+	if (t > 0.0) {
+		at.y = m[2].z;
+		at += along * min(t, second + third);
+		if (t < second) at.y += up * t - 5.5 * t * t;
+		else if (t < second + third) { float s = t - second; at.y += up * 0.4 * s - 5.5 * s * s; }
+		at += along * 0.35 * (1.0 - exp(-max(t - second - third, 0.0) * 6.0)); // it rolls a little
+	}
+	float left = max(whole - age, 0.0), yaw = b.x * TAU + left * 7.0 * (b.y - 0.5), pitch = left * mix(14.0, 26.0, b.z);
+	vec3 z = vec3(cos(yaw) * cos(pitch), sin(pitch), sin(yaw) * cos(pitch)), x = normalize(cross(vec3(0.0, 1.0, 0.0), vec3(cos(yaw), 0.0, sin(yaw)))), y = cross(z, x);
+	light = vec3(0.0);
+	if (age < 0.0 || at.y < lowest || at.y > highest || age > lands && lands > 20.0 || at.y < m[3].y - 25.0) {
+		VERTEX = vec3(0.0, 0.0, 10.0);
+	} else {
+		vec3 n = x * NORMAL.x + y * NORMAL.y + z * NORMAL.z;
+		at.y += m[2].y * 0.5;
+		float near = min(1.0, 0.45 + age * 1.4); // right beside your eyes it would be as big as a bottle
+		at += x * VERTEX.x * m[2].y * near + y * VERTEX.y * m[2].y * near + z * VERTEX.z * m[2].x * near;
+		light = flared(at, n, 0.2);
+		VERTEX = (VIEW_MATRIX * vec4(at, 1.0)).xyz;
+		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+	}
+}
+void fragment() {
+	ALBEDO = COLOR.rgb;
+	EMISSION = COLOR.rgb * light;
+	METALLIC = 0.35;
+	ROUGHNESS = 0.28;
+	SPECULAR = 0.9;
+}
+"""
+# long and thick in metres, colour, how fast it's thrown out. Not their real size, or you'd never see one
+const ALL := {
+	pistol = [0.055, 0.022, "d2a24a", 2.4], smg = [0.055, 0.022, "d2a24a", 3.0], rifle = [0.085, 0.024, "c4954a", 3.2], minigun = [0.1, 0.028, "c4954a", 3.6], drone = [0.05, 0.02, "d2a24a", 2.0], cannon = [0.2, 0.06, "b98b3c", 3.0]}
+var arena: Node3D
+var swarm: Bits.Swarm
+var floor_now := 0
+
+func _ready() -> void:
+	swarm = Bits.Swarm.new(self, LOOK, shell(), MOST)
+	arena.bits.swarms.append(swarm)
+
+# A rim, a body, a neck and a black hole, along z.
+static func shell() -> ArrayMesh:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for part: Array in [[Vector3(1.1, 1.1, 0.1), -0.45, 0.75], [Vector3(0.94, 0.94, 0.66), -0.07, 1.0], [Vector3(0.74, 0.74, 0.22), 0.37, 0.95], [Vector3(0.5, 0.5, 0.03), 0.485, 0.08]]:
+		var box := BoxMesh.new().get_mesh_arrays()
+		for k: int in box[Mesh.ARRAY_INDEX]:
+			tool.set_normal(box[Mesh.ARRAY_NORMAL][k])
+			tool.set_color(Color(part[2], part[2], part[2]))
+			tool.add_vertex(box[Mesh.ARRAY_VERTEX][k] * part[0] + Vector3.BACK * part[1])
+	return tool.commit()
+
+# Out of this gun, at a place, to its right, while whoever holds it moves. Returns when you hear it land, or -1 if it never does.
+func out(id: String, at: Vector3, right: Vector3, speed := Vector3.ZERO) -> float:
+	if arena.wave != floor_now: # up or down
+		floor_now = arena.wave
+		only(arena.floor_y(floor_now) - 4, arena.floor_y(floor_now) + 5.4)
+	var of: Array = ALL.get(id, ALL.pistol)
+	var v: Vector3 = (right * randf_range(0.7, 1.1) + Vector3.UP * randf_range(0.6, 1.0) + right.cross(Vector3.UP) * randf_range(-0.35, 0.15)) * of[3] + speed * 0.8
+	var level := Vector3(v.x, 0, v.z)
+	var wall: Dictionary = arena.ray(at, at + level * 0.9, arena.WORLD)
+	if wall: # it drops at the foot of it
+		v = level * (maxf(at.distance_to(wall.position) - 0.1, 0) / maxf(level.length() * 0.9, 0.01)) + Vector3.UP * v.y
+	var lands := 0.8
+	var ground := {}
+	for i in 2: # where it comes down depends on how high it is there
+		var over := at + Vector3(v.x, 0, v.z) * lands
+		ground = arena.ray(over + Vector3.UP * 0.1, over + Vector3.DOWN * 14, arena.SOLID)
+		if not ground:
+			break
+		lands = (v.y + sqrt(maxf(v.y * v.y + 2 * G * (at.y - ground.position.y), 0.01))) / G
+	if not ground:
+		lands = 99.0
+	var fast: float = absf(v.y - G * minf(lands, 3)) * randf_range(0.2, 0.32)
+	swarm.add(Transform3D(v, Vector3(arena.bits.clock, 0, 0), Vector3(of[0], of[1], ground.position.y + 0.004 if ground else 0.0), at), Color(of[2]), Color(lands, randi() % 1000, fast, 0), INF)
+	return lands if ground else -1.0
+
+# Those that lie between these heights are still there.
+func only(low: float, high: float) -> void:
+	swarm.look.set_shader_parameter("lowest", low)
+	swarm.look.set_shader_parameter("highest", high)

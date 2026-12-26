@@ -4,6 +4,7 @@ extends CharacterBody3D
 const Arena := preload("res://game/arena.gd")
 const Guns := preload("res://game/guns.gd")
 const Armory := preload("res://game/armory.gd")
+const Fire := preload("res://game/fire.gd")
 const Sfx := preload("res://game/sfx.gd")
 const Arrow := preload("res://game/arrow.gd")
 const Limbs := preload("res://game/limbs.gd")
@@ -174,7 +175,9 @@ var gun := Node3D.new()
 var limbs: Limbs
 var flash := OmniLight3D.new()
 var glimmer := OmniLight3D.new() # on a dark floor you still see what you're about to walk into, a few steps around you
-var flash_mesh := Arena.mesh_box(Vector3(0.09, 0.09, 0.09), Arena.glow(Color("ffd070"), 6))
+var flash_mesh := Node3D.new() # where the barrel ends, and the light of a shot
+var fire := Fire.new() # and what comes out of it
+var arc := Fire.new() # what a blade leaves in the air
 var flash_time := 0.0
 var fall := Fall.new(self) # thrown off your feet
 var dragged := Vector3.ZERO # by whoever has your legs (holds.gd), and how fast
@@ -262,7 +265,6 @@ func _ready() -> void:
 	head.add_child(camera)
 	gun.position = GUN_POS
 	gun.scale = Vector3.ONE * 0.65
-	flash_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	flash.omni_range = 7
 	flash_mesh.add_child(flash)
 	glimmer.omni_range = 5.5
@@ -272,7 +274,9 @@ func _ready() -> void:
 	glimmer.position.y = 0.25
 	camera.add_child(glimmer)
 	gun.add_child(flash_mesh)
+	gun.add_child(fire)
 	camera.add_child(gun)
+	camera.add_child(arc)
 	limbs = Limbs.new(self)
 	add_child(limbs)
 	draw_gun()
@@ -400,6 +404,7 @@ func _physics_process(delta: float) -> void:
 	limbs.step(delta)
 	flash_mesh.position.z = weapon().stats.muzzle + hands[hand].position.z
 	flash_mesh.visible = flash_time > 0
+	fire.position = flash_mesh.position
 	shake = move_toward(shake, 0, delta * 3.5)
 	var much: float = shake * shake * 0.07 * arena.hud.movement.value
 	camera.h_offset = randf_range(-1, 1) * much
@@ -1033,8 +1038,6 @@ func hold_scythe(delta: float) -> void:
 	gun.transform = Transform3D(pose.basis.scaled(Vector3.ONE * 0.65), pose.origin)
 	var blade := gun.global_transform * Vector3(-0.5, 0, -0.95)
 	swing_grip = lerpf(swing_grip, 1.0 if slash < SLASH_TIMES[2] else 0.0, 0.25)
-	if slash > SLASH_TIMES[0] and slash < SLASH_TIMES[2] + 0.02: # a streak behind the blade
-		arena.tracer(blade_was, blade, Color(weapon().stats.glow), 0.03, 0.12, null, 0.02)
 	blade_was = blade
 
 # --- Something on your face ---
@@ -1186,7 +1189,7 @@ func equip(to: int) -> void:
 
 func draw_gun() -> void:
 	for old in gun.get_children():
-		if old != flash_mesh:
+		if old not in [flash_mesh, fire]:
 			old.queue_free()
 	var g := weapon()
 	gun.visible = not g.has("away")
@@ -1210,6 +1213,7 @@ func draw_gun() -> void:
 	lens = hands[0].find_child("lens", true, false)
 	flash_mesh.position = Vector3(0, 0.02, g.stats.muzzle)
 	flash.light_color = Color(g.stats.glow).lerp(Color("ffc060"), 0.5)
+	fire.suits(g.id, g.level, Color(g.stats.glow))
 
 func add_perk(id: String) -> void:
 	perks.append(id)
@@ -1338,6 +1342,9 @@ func shoot(g: Dictionary) -> void:
 			velocity -= basis.x * 1.8
 		get_tree().create_timer(CUT_TIME * (one.about().slow if one.alone() else 1.0), false).timeout.connect(reap.bind(s, combo))
 		smith.swung(s)
+		arc.sweeps(combo, g.level, Color(s.glow), SLASHES[combo].map(func(p: Array) -> Transform3D:
+			var at := held(p)
+			return Transform3D(at.basis.scaled(Vector3.ONE * 0.65), at.origin)), 0.4 * (one.about().slow if one.alone() else 1.0))
 		if arena.toll and is_instance_valid(arena.toll) and arena.toll.in_reach(self, s.reach):
 			arena.toll.struck(-basis.z)
 		return
@@ -1350,11 +1357,18 @@ func shoot(g: Dictionary) -> void:
 	flash_time = 0.04 if not s.has("flies") else 0.0
 	var dark := maxf(arena.gloom, arena.rush.dusk * 0.75)
 	flash.omni_range = 7 + 11 * dark # where there's no other light you see by your shots
-	flash.light_energy = 1 + 3.5 * dark
+	flash.light_energy = (0.7 + 0.45 * Fire.ALL.get(g.id, {light = 0.6}).light) * (1 + 3.5 * dark)
 	flash.light_specular = 0.5 - 0.42 * dark
-	if s.has("shells"): # the empty one hits the floor
-		get_tree().create_timer(randf_range(0.35, 0.6), false).timeout.connect(arena.play.bind("casing"))
 	flash_mesh.position.x = hands[hand].position.x
+	if s.has("shells"): # the empty one flies out, and hits the floor
+		var side := 1.0 - 2.0 * hand
+		var lands: float = arena.brass.out(g.id, gun.global_transform * Vector3(flash_mesh.position.x + 0.05 * side, 0.03, -0.06), camera.global_basis.x * side, velocity)
+		if lands > 0:
+			get_tree().create_timer(lands, false).timeout.connect(arena.play.bind("casing"))
+	if fire.kind and not flinging and not s.has("hushed"):
+		fire.position = flash_mesh.position
+		fire.go()
+		Fire.smokes(arena, g.id, g.level, Color(g.stats.glow), flash_mesh.global_position, aim_way())
 	var arrows := maxi(volley(), 1)
 	if not flinging and not endless:
 		g.ammo -= arrows
@@ -1446,10 +1460,16 @@ func trace(dir: Vector3, pierce: int, from := camera.global_position, reach := 1
 
 # What one hit does. Returns whether it saved you the round.
 func deal(hit: Dictionary, s: Dictionary, dir: Vector3, hurts: int) -> bool:
+	hurts = int(hurts * (1 + TROPHY * trophies))
+	arena.gushes = "sheet" if s.get("pellets", 1) > 3 or s.damage > 400 else "jet"
+	var saves := strikes(hit, s, dir, hurts)
+	arena.gushes = ""
+	return saves
+
+func strikes(hit: Dictionary, s: Dictionary, dir: Vector3, hurts: int) -> bool:
 	var e = hit.collider
 	var head: bool = hit.head
 	var was_alive: bool = e.health > 0
-	hurts = int(hurts * (1 + TROPHY * trophies))
 	if not head and e.clings_on(hurts):
 		return false
 	if hit.has("piece"):
@@ -1969,7 +1989,10 @@ func reap(s: Dictionary, cut: int) -> void:
 			await get_tree().physics_frame
 		if is_instance_valid(targets[i]) and not targets[i].is_queued_for_deletion():
 			var before := health
+			arena.gushes = "arc"
+			arena.blade = way
 			cut_down(targets[i], s, normal, way)
+			arena.gushes = ""
 			if not healed and health > before:
 				arena.play("harvest")
 				healed = true
@@ -1985,6 +2008,7 @@ func cut_down(e, s: Dictionary, normal: Vector3, way: Vector3) -> void:
 		return
 	arena.hud.hit_marker(false)
 	arena.play("slice", null, randf_range(0.9, 1.1)) # in your hands, not over there
+	arena.spray(blade_through(e), way, 2.4)
 	body.speed.z -= 0.12
 	kick.speed += Vector3(0.5, 0, randf_range(-0.7, 0.7))
 	if e.kind in ["leech", "crow"]: # right through

@@ -8,6 +8,7 @@ extends Node3D
 # never so far from you that you couldn't see it.
 
 const Arena := preload("res://game/arena.gd")
+const Fire := preload("res://game/fire.gd")
 const Dart := preload("res://game/dart.gd")
 const LASTS := 24.0 # seconds it fights
 const WAITS := 25.0 # and hangs around when there's nobody to shoot. Neither runs while the stairs are open: nobody should have to hurry (the user)
@@ -44,6 +45,7 @@ var left := LASTS
 var idle := 0.0
 var look: Node3D
 var gun: Node3D
+var fire: MultiMeshInstance3D # what comes out of it
 var cone: MeshInstance3D
 var beam: ArrayMesh
 var aimed := Vector3.ZERO # where its light is on its way to
@@ -85,6 +87,7 @@ func _ready() -> void:
 	look.scale = Vector3.ONE * BIG
 	add_child(look)
 	gun = look.get_node("gun")
+	fire = Fire.at_end(gun, "minigun", Vector3(0, -0.1, -1.7), 2.2)
 	cone = look.get_node("cone")
 	beam = cone.mesh
 	spot.light_color = Color("d8ecff")
@@ -301,13 +304,9 @@ func shoot(delta: float, good: bool) -> void:
 		if shots % 3 == 0:
 			arena.play("barrage", shot.end)
 			arena.burst(shot.end, Color("ffc060"), 6, 0.04)
-	var blaze = arena.burst(from, Color("ffb040"), 5, 0.16)
-	blaze.life = 0.07
-	blaze.direction = dir
-	blaze.spread = 30
-	var shell = arena.burst(gun.global_position, Color("c99a3c"), 1, 0.07)
-	shell.life = 2.0
-	shell.fastest = 2.0
+	fire.go()
+	Fire.smokes(arena, "minigun", 0, Color.WHITE, from, dir)
+	arena.brass.out("cannon", gun.global_position, gun.global_basis.x.normalized(), velocity * 0.3)
 	if shots % 2:
 		arena.play_for_all("cannon", position)
 	velocity -= dir * 0.05
