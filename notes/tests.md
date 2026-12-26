@@ -22,6 +22,8 @@ How to run them is in [AGENTS.md](../AGENTS.md). This is what each of them does.
 
 - `--fight=blood` follows three sprays to the ground and checks walls and small drops stay quiet.
 
+- `--fight=shock` records a generator catching seven of them, through the release.
+
 ## Files
 
 | File | What it does |

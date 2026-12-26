@@ -775,6 +775,11 @@ func encounter(a, which: String) -> bool:
 			assert(not a.play("groan", p.position))
 			for cue in ["tower_grind", "crate_slide", "pipe_roll", "fall_wind"]:
 				assert(not get_first_node_in_group("playing_" + cue))
+		"shock":
+			for i in 7:
+				put.call("walker" if i % 2 == 0 else "runner", i % 3 - 1, 2.0 + i * 0.61)
+			a.shock.discharge(p.position + Vector3(0, 1.4, -2.7))
+			await create_timer(5.4).timeout
 		"blood":
 			var at: Vector3 = p.position + Vector3.UP
 			a.blood_lands(at, Vector3.RIGHT, 2.6)

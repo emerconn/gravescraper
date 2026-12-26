@@ -1812,3 +1812,17 @@ static func bloodfall(r: Dictionary) -> void:
 			patter = mix([patter, {t = [[at, 0.026, 0.33, pitch, pitch * 2.2, 0.001, 116]]},
 				sweep(at, 0.042, 0.38, 2830, 571, 0.05)])
 		r.blood_floor.append(take(["grasp", "squelch", "gore"][i], patter, 0.76, i))
+
+static func current_voice(r: Dictionary) -> void:
+	# The current catches his jaw on different parts of a vowel.
+	r.strangled = []
+	for i in 3:
+		var chops := {v = [], n = []}
+		var t := 0.0
+		for j: int in 4 + i:
+			var h: float = randf_range(125, 183) + (j * 37 if i == 0 else -12 * j if i == 1 else randf_range(-44, 52))
+			var duration := randf_range(0.031, 0.085)
+			chops.v.append([t, duration, 1.18, h, h * 0.75, 0.62, 0.25, 0.03])
+			chops.n.append([t, duration, 0.55, 2110, 491, 310, 0.004, 22])
+			t += duration + randf_range(0.008, 0.041)
+		r.strangled.append(take(["hurt", "snarl", "groan"][i], chops, 0.36, i))
