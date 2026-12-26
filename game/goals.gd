@@ -22,7 +22,7 @@ const NEAR := 2.3 # metres
 const CORD := Vector3(-0.1, 1.02, 0.4) # where it comes out
 const DRILLS := 42.0 # seconds in the ring
 const RING := 3.4
-const MANY := 9 # of them at once, and one more every few floors
+const BITES := [0.03, 0.36, 0.7] # how far the drill is when a tide comes for it
 const MARKS := 3
 const TOUGH := 3.2 # times as much as others of their kind
 
@@ -46,6 +46,7 @@ var clock := 0.0
 var told := 0.0
 var next_kill := 0.0
 var close := false # somebody is at one
+var bites := 0 # of the drill, that they've noticed
 
 # Which kind a floor has, or "".
 static func of(tower: int, n: int) -> String:
@@ -344,7 +345,9 @@ func _physics_process(delta: float) -> void:
 	show_line()
 	if not leads():
 		return
-	if arena.alive < MANY + number / 3 + (3 if arena.coop else 0): # they never stop coming
+	if arena.rush.mood != "stream": # a tide, or the breath before it
+		pass
+	elif arena.alive < arena.rush.stream(): # they never stop coming
 		arena.to_spawn = maxi(arena.to_spawn, 1)
 	else:
 		arena.to_spawn = mini(arena.to_spawn, 1)
@@ -365,6 +368,10 @@ func hear(all: Array, dead: int) -> void:
 	gone = clampi(dead, 0, MARKS)
 	if share() >= 0.999 and not done:
 		finish()
+
+# In the tide that every step of it brings (rush.gd), each bigger than the one before.
+func many_come() -> int:
+	return 2 + number / 4 + 2 * (gone if kind == "marked" else maxi(bites, shares.filter(func(s: float) -> bool: return s >= 1).size()))
 
 func play_power(delta: float) -> void:
 	for i in spots.size():
@@ -399,6 +406,8 @@ func runs(i: int) -> void:
 	arena.engine(rigs[i], "idle_motor", 0.88 + 0.065 * i)
 	arena.player.shake = maxf(arena.player.shake, 0.6)
 	arena.hud.announce("%d OF 3 RUNNING" % shares.filter(func(s: float) -> bool: return s >= 1).size() if share() < 0.999 else "LIGHTS")
+	if share() < 0.999: # and they've all heard it
+		arena.rush.surge(many_come(), 2.4)
 	for e in arena.near(here, 7):
 		if arena.is_ours(e) and e.rising <= 0 and not e.boss:
 			arena.tracer(here + Vector3.UP, e.position + Vector3.UP, Color("a0e0ff"), 0.05, 0.2)
@@ -410,6 +419,9 @@ func play_drill(delta: float) -> void:
 	var many := people().filter(func(p: Node3D) -> bool: return absf(p.global_position.y - here.y) < 1.5 and (p.global_position - here).length() < RING + 0.3).size()
 	close = many > 0
 	if leads():
+		if bites < BITES.size() and shares[0] >= BITES[bites]:
+			bites += 1
+			arena.rush.surge(many_come(), 0.4)
 		shares[0] = clampf(shares[0] + (delta / DRILLS * (1 + 0.25 * (many - 1)) if many else -delta / DRILLS * 0.4), 0, 1)
 	rigs[0].get_node("dial").scale.x = maxf(shares[0], 0.05)
 	lights[0].light_color = Color("ffb040") if close else Color("ff3a1a")
@@ -482,6 +494,7 @@ func play_marked(_delta: float) -> void:
 				arena.earn(250)
 				if gone < MARKS:
 					arena.hud.announce("%d OF 3 DOWN" % gone)
+					arena.rush.surge(many_come(), 1.0)
 				arena.play("unmarked", arena.player.position, 0.81 + gone * 0.12)
 
 func mark(e: Node3D) -> void:

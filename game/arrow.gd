@@ -120,6 +120,10 @@ func _physics_process(delta: float) -> void:
 		pierce -= 1
 	if found.wall and chained() and chain.glances(self, found, dir):
 		return
+	if found.wall and found.what.has_meta("bell"): # off it, and down
+		position = found.end + found.normal * 0.06
+		velocity = velocity.bounce(found.normal) * 0.12
+		return
 	if found.wall:
 		arena.play("shaft", found.end, 0.84 if bolt else 1.0, 2)
 		if not theirs:

@@ -14,10 +14,10 @@ inside() {
 suite() {
 	if [ "$1" = web ]; then
 		node test/test_web.mjs
-	elif [ "$1" = climb ] || [ "$1" = fight ] || [ "$1" = join ] || [ "$1" = down ] || [ "$1" = kinds ] || [ "$1" = wings ] || [ "$1" = faces ] || [ "$1" = alone ] || [ "$1" = shows ] || [ "$1" = bang ] || [ "$1" = chiefs ] || [ "$1" = walls ] || [ "$1" = hangs ] || [ "$1" = haunted ] || [ "$1" = grip ] || [ "$1" = owed ] || [ "$1" = reach ] || [ "$1" = brings ] || [ "$1" = over ] || [ "$1" = hoisted ] || [ "$1" = leftovers ] || [ "$1" = heirs ]; then # several games together
+	elif [ "$1" = climb ] || [ "$1" = fight ] || [ "$1" = join ] || [ "$1" = down ] || [ "$1" = kinds ] || [ "$1" = wings ] || [ "$1" = faces ] || [ "$1" = alone ] || [ "$1" = shows ] || [ "$1" = bang ] || [ "$1" = chiefs ] || [ "$1" = walls ] || [ "$1" = hangs ] || [ "$1" = haunted ] || [ "$1" = grip ] || [ "$1" = owed ] || [ "$1" = reach ] || [ "$1" = brings ] || [ "$1" = over ] || [ "$1" = hoisted ] || [ "$1" = leftovers ] || [ "$1" = heirs ] || [ "$1" = tides ] || [ "$1" = called ]; then # several games together
 		if [ "$GODOT" ]; then test/coop.sh "$1"; else inside --cpu-shares 8192 test/coop.sh "$1"; fi # these run in real time, so they go before the rest
 	else
-		case $1 in ram|hurler|climber|wheel) from=test/test_bosses.gd ;; pieces|past|dark) from=test/test_mason.gd ;; hand) from=test/test_hand.gd ;; carry) from=test/test_carriers.gd ;; box) from=test/test_box.gd ;; tower) from=test/test_tower.gd ;; arm) from=test/test_arm.gd ;; ledge) from=test/test_edge.gd ;; rest|heap|fights) from=test/test_heap.gd ;; *) from=test/test_fps.gd ;; esac
+		case $1 in ram|hurler|climber|wheel) from=test/test_bosses.gd ;; pieces|past|dark) from=test/test_mason.gd ;; hand) from=test/test_hand.gd ;; carry) from=test/test_carriers.gd ;; box) from=test/test_box.gd ;; tower) from=test/test_tower.gd ;; arm) from=test/test_arm.gd ;; ledge) from=test/test_edge.gd ;; rest|heap|fights) from=test/test_heap.gd ;; rush|bell) from=test/test_rush.gd ;; *) from=test/test_fps.gd ;; esac
 		if [ "$GODOT" ]; then # as in build.sh
 			$GODOT --headless --fixed-fps 60 --script $from -- "$1"
 		else
@@ -25,7 +25,7 @@ suite() {
 		fi
 	fi
 }
-[ "$SUITES" ] || SUITES="rules high inside rig goals hoist edge debt bot floors guns hand arm carry box ledge ram hurler climber wheel rest heap fights fits fliers bow kaboom mech pieces past dark tower web climb fight join down kinds wings faces alone bang chiefs shows walls haunted grip owed reach brings over hoisted leftovers heirs hangs"
+[ "$SUITES" ] || SUITES="rules high inside rig goals rush bell hoist edge debt bot floors guns hand arm carry box ledge ram hurler climber wheel rest heap fights fits fliers bow kaboom mech pieces past dark tower web climb fight join down kinds wings faces alone bang chiefs shows walls haunted grip owed reach brings over hoisted leftovers heirs hangs tides called"
 # Zombies are random, so once in a while a test fails by chance. Only what fails twice in a row counts.
 run() {
 	for try in 1 2; do
@@ -38,7 +38,10 @@ run() {
 	echo "$said" | awk '!/^SCRIPT ERROR|^ +at: / || !seen[$0]++' # each error once
 	return $ok
 }
-for s in $SUITES; do run "$s" & pids="$pids $!"; [ "$GODOT" ] || sleep 0.3; done
+for s in $SUITES; do
+	while [ ! "$GODOT" ] && [ "$(jobs -r | wc -l)" -ge 12 ]; do sleep 0.5; done # one Docker hears of too late would be one too many
+	run "$s" & pids="$pids $!"
+done
 status=0
 for p in $pids; do wait "$p" || status=1; done
 [ $status = 0 ] && echo "ALL PASSED" || echo "FAILED"

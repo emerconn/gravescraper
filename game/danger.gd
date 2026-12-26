@@ -49,7 +49,7 @@ func listen(arena, delta: float, hurt: float) -> void:
 			arena.play("on_back", null, randf_range(0.77, 1.06))
 	else:
 		lying = 0
-	if arena.is_cleared() and arena.alive == 0 and not p.down:
+	if arena.is_cleared() and arena.alive <= arena.rush.above.waiting() and not p.down:
 		# A parasite can come out of the mystery box after the floor is clear.
 		if level > 0:
 			clear(arena)

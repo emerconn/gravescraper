@@ -5614,14 +5614,15 @@ func high_up() -> void:
 			p.position = Vector3(18, 0, 26)
 			await frames(30)
 			var e = a.make_enemy(kind)
-			e.position = Vector3(18, 0, 20)
+			var spot := Vector3(18 if kind != "leech" else 10, 0, 20) # out of the acid the bloated left there, which killed it before it was out
+			e.position = spot
 			a.game.add_child(e)
 			if kind == "leech": # nothing can hit it before it's out
 				await frames(60)
 				if not is_instance_valid(e): # what the one before left behind got it
 					continue
 			e.rising = 0
-			e.position = Vector3(18, 0, 20)
+			e.position = spot
 			e.speed = 0
 			if kind == "gargoyle":
 				e.be("ground")
@@ -7397,7 +7398,7 @@ func bot() -> void:
 	for i in 60 * 240:
 		await physics_frame
 		low = mini(low, p.health)
-		early = early or (a.next != null and a.alive + a.to_spawn > 0)
+		early = early or (a.next != null and a.alive + a.to_spawn > a.rush.above.waiting()) # some may wait upstairs already
 		if a.over or a.wave > 3:
 			break
 		play(a, i)

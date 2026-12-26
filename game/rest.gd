@@ -841,7 +841,7 @@ func is_open() -> bool:
 
 # Whether they come out of the ground on this floor, if there's enough of them. Elsewhere they only go down.
 func may_rise() -> bool:
-	return not met or arena.wave >= rose + AGAIN
+	return (not met or arena.wave >= rose + AGAIN) and not arena.rush.calls() # while the bell swings it's a bet about those who are there
 
 func needs() -> int:
 	return ENOUGH if met else NEEDS

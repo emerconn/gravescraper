@@ -139,6 +139,9 @@ uniform float scars = 0.0; // share of the furthest towers that burnt out
 uniform vec2 yours; // where your floor is among all that: a crane may have carried it off
 uniform mat4 outside = mat4(1.0); // where the city is while your floor leans (lean.gd), as you see it from there
 uniform mat4 inside = mat4(1.0); // and the way back
+uniform vec2 cut = vec2(0.0, -1.0); // the side they come from (rush.gd): its lights go out from the horizon towards you,
+uniform vec2 cut_too = vec2(0.0); // and sometimes another one,
+uniform float cuts = 0.0; // so far, 0 to 1
 const float EDGE = 430.0; // how far away the ring of fire is
 
 vec4 seen_at(vec3 p) { return outside * vec4(p, 1.0); }
@@ -237,7 +240,9 @@ float passed(vec2 p) { return step(distance(p, zero), front); } // whether the w
 float lit(vec2 p) {
 	vec2 q = p - middle;
 	q = floor(sign(q) * max(abs(q) - 22.0, 0.0) / 54.0 + 0.5);
-	return step(0.02 + 0.96 * hash(q * 1.31 + 3.7), mix(power_was, power, passed(p)));
+	vec2 block_way = normalize(q + vec2(0.001));
+	float out_there = step(0.12 + 0.3 * hash(q * 2.7 + 1.9), max(dot(block_way, cut), dot(block_way, cut_too))) * step(1.0 - cuts * 1.3, length(q) / 9.0 + 0.25 * hash(q * 1.7 + 0.6));
+	return step(0.02 + 0.96 * hash(q * 1.31 + 3.7), mix(power_was, power, passed(p))) * (1.0 - out_there * step(0.001, cuts));
 }
 """
 

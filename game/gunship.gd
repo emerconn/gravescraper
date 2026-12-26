@@ -282,7 +282,7 @@ func shoot(delta: float, good: bool) -> void:
 	var from: Vector3 = gun.global_transform * Vector3(0, -0.1, -1.7)
 	var dir := (to + Vector3(randfn(0, 0.012), randfn(0, 0.012), randfn(0, 0.012))).normalized()
 	var hurts := int(SHOT * sqrt(arena.Enemy.toughness(arena.wave)))
-	var shot: Dictionary = p.trace(dir, 1, from, 110.0)
+	var shot: Dictionary = p.trace(dir, 1, from, 110.0, arena.rush.deaf())
 	p.maul(shot.dead, {damage = hurts}, dir)
 	for hit: Dictionary in shot.hits:
 		p.deal(hit, {damage = hurts}, dir, hurts)
@@ -489,7 +489,7 @@ class Rocket extends Node3D:
 		var hit: Dictionary = arena.ray(position, position + next, Arena.WORLD)
 		if hit or there.length() < next.length() + 0.6 or since > 4:
 			var at: Vector3 = hit.position if hit else to
-			arena.blast(at + Vector3.UP * 0.4, 4.0, int(ROCKET * arena.Enemy.toughness(arena.wave)), true, "rocket")
+			arena.rush.deafened(arena.blast.bind(at + Vector3.UP * 0.4, 4.0, int(ROCKET * arena.Enemy.toughness(arena.wave)), true, "rocket"))
 			queue_free()
 			return
 		if arena.shell:

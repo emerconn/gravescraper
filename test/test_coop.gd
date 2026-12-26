@@ -190,9 +190,11 @@ func climb() -> void:
 		if a.over or a.wave > 2:
 			break
 		play(a, i)
+		if i % 60 == 0 and a.rush.bell and not a.rush.bell.rung and not a.next and a.wave > 0 and a.rush.mood != "": # so it doesn't take long
+			a.rush.bell.struck(a.rush.bell.middle(), Vector3.RIGHT)
 		for tag: int in a.coop.roll:
 			var e = a.coop.roll[tag]
-			jumps += int(places.has(tag) and e.position.distance_to(places[tag]) > 1.0 and e.health > 0 and e.rising <= 0)
+			jumps += int(places.has(tag) and e.position.distance_to(places[tag]) > 2.0 and e.health > 0 and e.rising <= 0) # some run, and with the machine busy a frame may take a quarter second
 			places[tag] = e.position
 	let_go()
 	check(a.wave == 3, "they clear and climb two floors together (floor %d, %d alive, %d to come, score %d)" % [a.wave, a.alive, a.to_spawn, a.score])
@@ -240,6 +242,7 @@ func walls() -> void:
 	a.timer = INF
 	await wait(1)
 	check(a.shell.lamps.all(func(l) -> bool: return l.light.light_energy == 0), "in the dark, both of them")
+	await all_at("in the dark, both") # or one of them has a light on before the other has looked
 	for i in a.goal.PULLS: # one of them each, and the third together
 		a.goal.pull(who)
 		await wait(0.1)
@@ -2457,3 +2460,133 @@ func heirs() -> void:
 	e.hurt(99999)
 	check(await until(func() -> bool: return of_kind("heap").is_empty(), 9), "and can be killed")
 	FileAccess.open(notes + "/done", FileAccess.WRITE).close()
+# A tide is the same for everybody, and so is the last one.
+func tides() -> void:
+	await in_order([0, 1])
+	await enter_room(false)
+	var p = a.player
+	var c = a.coop
+	var R = a.rush
+	a.timer = INF
+	p.god = true
+	if who == 0:
+		a.go_to_floor(3)
+	check(await until(func() -> bool: return a.wave == 3, 10), "both are on a rig")
+	a.timer = INF
+	R = a.rush
+	await wait(1)
+	p.position = a.stairs_foot() - Vector3.UP * 1.5 + Vector3(0, 0, who * 1.5)
+	await all_at("there")
+	for k in 2: # one for each of them
+		if who == 0:
+			var e = put("walker", p.position + Vector3(4, 0, 2 - k * 3), k)
+			e.speed = 0
+	await wait(0.5)
+	if who == 0:
+		a.rare.clear()
+		a.to_spawn = 12
+		R.mood = "lull"
+		R.breathe_in(8)
+		a.timer = 0.0
+	check(await until(func() -> bool: return R.dark, 8), "it breathes in for both")
+	await wait(1.6)
+	check(R.dusk > 0.4 and R.hush > 0.9 and R.lamps.any(func(l): return l.out), "it gets dark (%.2f) and still" % R.dusk)
+	check(get_nodes_in_group("enemies").filter(func(e): return e.lives_here() and e.rising <= 0).all(func(e): return e.harks > 0), "whoever is yours listens")
+	check(await until(func() -> bool: return R.mood == "tide", 8), "and then they come")
+	await wait(4)
+	FileAccess.open(notes + "/%d.lamps" % who, FileAccess.WRITE).store_string(var_to_str([R.lamps.map(func(l): return l.out), R.side.snappedf(0.01), c.roll.size()]))
+	await all_at("in the dark")
+	var other: Array = str_to_var(FileAccess.get_file_as_string(notes + "/%d.lamps" % (1 - who)))
+	check(other[0] == R.lamps.map(func(l): return l.out) and other[0].has(true) and other[1] == R.side.snappedf(0.01) and other[2] >= 8, "the same lamps are out, and they come from the same side %s" % [other])
+	check(c.roll.values().any(func(e): return c.mine(e)) and c.roll.values().any(func(e): return not c.mine(e)), "for both of them")
+	if who == 1: # what somebody is told who comes now
+		var was: Array = R.lamps.map(func(l): return l.out)
+		var s: Dictionary = bytes_to_var(var_to_bytes(R.state()))
+		R.relight()
+		R.settle()
+		R.mood = ""
+		R.hear_state(s)
+		check(R.dark and R.mood == "tide" and R.lamps.map(func(l): return l.out) == was and c.roll.values().any(func(e): return e.storms), "somebody who comes in the middle of it stands in the same dark")
+	if who == 0:
+		a.to_spawn = 0
+		c.net.tell("wave", [3, 0])
+		await wait(0.5)
+	# All but one, and that one has it all
+	await all_at("nearly")
+	a.rest.risen = true # what lies about doesn't hold up the end
+	if who == 0:
+		for e in c.roll.values().slice(1):
+			a.slay(e)
+	check(await until(func() -> bool: return is_instance_valid(R.last_one) and R.last_one.final, 25), "both see who's last")
+	check(await until(func() -> bool: return not R.dark, 5) and is_instance_valid(R.ember), "with its own light")
+	await wait(2.0)
+	if is_instance_valid(R.last_one) and c.mine(R.last_one):
+		check(R.last_one.speed > 3 and R.last_one.frenzy > 0, "whoever it hunts has it on their machine (%.1f)" % R.last_one.speed)
+	await all_at("last")
+	if who == 1 and is_instance_valid(R.last_one):
+		a.slay(R.last_one)
+	check(await until(func() -> bool: return a.next != null, 8), "it's over for both")
+	await all_at("over")
+	await wait(0.5)
+
+# The bell, by whoever didn't make the room, and those over the stairs.
+func called() -> void:
+	await in_order([0, 1])
+	await enter_room(false)
+	var p = a.player
+	var c = a.coop
+	var R = a.rush
+	a.timer = INF
+	p.god = true
+	if who == 0:
+		a.go_to_floor(3)
+	check(await until(func() -> bool: return a.wave == 3 and not a.next and a.rush.bell != null and not a.rush.bell.rung, 10), "both are on a floor with a bell")
+	a.timer = INF
+	await wait(1.2)
+	if who == 0:
+		a.rare.clear()
+		a.to_spawn = 12 # fewer than half, and it would be dumb
+		c.net.tell("wave", [3, 12])
+		a.timer = 0.0
+		R.mood = "calm"
+		R.left_in = 0
+		R.t = -30.0 # nothing by itself
+	await all_at("quiet")
+	await wait(0.4)
+	if who == 1:
+		R.bell.struck(R.bell.middle(), Vector3.RIGHT)
+	check(await until(func() -> bool: return R.bell.rung and R.bell.left > 5, 3), "somebody rings it, and it swings for both (%.1f s)" % R.bell.left)
+	check(await until(func() -> bool: return a.to_spawn == 0 and c.roll.size() >= 10, 14), "and all of them come (%d)" % c.roll.size())
+	await wait(1)
+	await all_at("called")
+	for i in 60:
+		if a.next:
+			break
+		if who == 0:
+			for e in c.roll.values():
+				if e.rising <= 0:
+					a.slay(e)
+		await wait(0.1)
+	check(await until(func() -> bool: return a.next != null, 5), "they're dead in time")
+	await wait(0.5)
+	check(R.won and a.picks == 2, "and each may take one more coffin (%d)" % a.picks)
+	# And over the stairs. The seed says that somebody walks there; here it's made sure
+	if not R.above.stay:
+		R.above.begin(3, 4.5, true)
+	p.position = a.by_stairs(0, 3.4 + who) + Vector3.UP * (a.floor_y(3) + 0.05)
+	check(await until(func() -> bool: return R.above.waiting() >= 2, 26), "both see them over the stairs (%d)" % R.above.waiting())
+	await wait(3)
+	check(a.alive == R.above.waiting() and c.roll.values().all(func(e): return e.pieces[1].node.global_position.y < a.floor_y(4) + 1.0 and e.pieces[1].node.global_position.y > a.floor_y(4) - 1.9), "bent over the edge %s" % [c.roll.values().map(func(e): return snappedf(e.pieces[1].node.global_position.y - a.floor_y(4), 0.01))])
+	await all_at("under them")
+	var many: int = c.roll.size()
+	if who == 1:
+		a.slay(R.above.there[0].it)
+	check(await until(func() -> bool: return c.roll.size() == many - 1 and a.next != null, 4), "one shot down is gone for both")
+	await all_at("one less")
+	a.timer = INF
+	p.position = a.cell_center(a.STAIRS[0].cells.position.x + who, a.STAIRS[0].cells.position.y - 1) + Vector3.UP * (a.floor_y(4) + 0.05)
+	p.velocity = Vector3.ZERO
+	check(await until(func() -> bool: return a.wave == 4, 9), "they go up together")
+	await wait(1)
+	check(c.roll.values().all(func(e): return not e.lurks) and c.roll.size() >= many - 1, "and those are the first of the next floor (%d)" % c.roll.size())
+	await wait(1)

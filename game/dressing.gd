@@ -31,8 +31,15 @@ func paint(color: String, shine := 0.0) -> Material:
 		made[key] = m
 	return made[key]
 
+static var candles := {} # everything small that glows in a theme, as [color, power]: rush.gd lets it go down with the lamps
+
 func lit(color: String, power := 2.0) -> Material:
-	return Arena.glow(Color(color), power)
+	if not look:
+		return Arena.glow(Color(color), power)
+	var key := [color, power]
+	if key not in candles:
+		candles[key] = Arena.glow(Color(color), power).duplicate()
+	return candles[key]
 
 func add(size: Vector3, at: Vector3, mat: Material, turn := Vector3.ZERO) -> void:
 	boxes.append([Transform3D(Basis.from_euler(turn), at), size, mat])

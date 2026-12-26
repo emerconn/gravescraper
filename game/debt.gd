@@ -888,7 +888,7 @@ func unnoticed() -> int:
 # Called by whoever runs the waves, in every step. True while it's their turn, so nobody else comes out of a grave.
 func comes(delta: float) -> bool:
 	if phase == "":
-		if left > 0 or climbing.is_empty() or arena.still_to_come() > 0 or arena.alive > FEW or arena.next or arena.over or arena.goal or arena.is_dark() or arena.get_tree().get_node_count_in_group("bowing") or arena.alive == 0 and arena.rest.unfinished(): # what crawls comes first
+		if left > 0 or climbing.is_empty() or arena.still_to_come() > 0 or arena.alive > FEW or arena.next or arena.over or arena.goal or arena.is_dark() or arena.rush.calls() or arena.get_tree().get_node_count_in_group("bowing") or arena.alive == 0 and arena.rest.unfinished(): # what crawls comes first
 			return false
 		var all := climbing.filter(func(r: Dictionary) -> bool: return r.state == "climbs" and r.wave < arena.wave) # whoever went over just now is still down there
 		if not all or arena.alive > 0 and (arena.player.down or ["face", "knife", "floored", "staggered", "knocked"].any(arena.player.holds.has)): # but if you kill the last one it's now, or the floor would be over

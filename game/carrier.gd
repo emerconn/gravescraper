@@ -18,7 +18,7 @@ const Gear := preload("res://game/gear.gd")
 const ALL := Gear.ALL
 const WHO := Gear.WHO
 const CRACK := {reach = 5.8, hurts = 72, least = 10, them = 260}
-const COMPANY := [6, 5, 4] # so many more come with the warhead on the first floors, or there'd be nobody to burn
+const COMPANY := [3, 3, 2] # so many more come with the warhead on the first floors, or there'd be nobody to burn
 const BEHIND := 5 # and he comes after so many of them, or you'd meet him alone
 
 var arena: Node3D

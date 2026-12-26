@@ -171,7 +171,7 @@ func fire(to: Vector3) -> void:
 	var from: Vector3 = gun.global_transform * Vector3(0, 0, -0.24)
 	var dir := (to + Vector3(randfn(0, 0.022), randfn(0, 0.022), randfn(0, 0.022))).normalized()
 	var hurts := int(DAMAGE * sqrt(arena.Enemy.toughness(arena.wave)))
-	var shot: Dictionary = p.trace(dir, 0, from, 60.0)
+	var shot: Dictionary = p.trace(dir, 0, from, 60.0, arena.rush.deaf())
 	for hit: Dictionary in shot.hits:
 		p.deal(hit, {damage = hurts}, dir, hurts)
 	if shot.wall:

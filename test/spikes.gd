@@ -544,6 +544,7 @@ alive = 0
 to_spawn = 0
 floor_cleared()
 await watch.call("clearing a floor", 3.0)
+await watch.call("somebody walks over your head", 7.0)
 choose_way(Floors.other_way(tower_seed, 3))
 await watch.call("taking the other way", 3.0)
 enter_next()
@@ -560,6 +561,35 @@ player.position = by_stairs(0, 7) + Vector3.UP * floor_y(2)
 await watch.call("being on it, in the dark", 3.0)
 memory.stir(below, 0.2)
 await watch.call("and they get up", 6.0)
+for tower: Array in [[3, 16], [1, 2]]: # tides in the open and inside
+	Floors.made.clear()
+	tower_seed = tower[0]
+	go_to_floor(tower[1])
+	timer = 1e9
+	alive = 0
+	await get_tree().create_timer(2.5).timeout
+	to_spawn = 40
+	rush.breathe_in(14)
+	await watch.call("floor %d breathes in" % wave, 2.8)
+	timer = 0.0
+	await watch.call("and fourteen come", 5.0)
+	for e in get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("bodies"):
+		e.free()
+	alive = 0
+	to_spawn = 20
+	rush.whole = 20
+	rush.bell.dumb = false
+	rush.bell.struck(rush.bell.middle(), Vector3.RIGHT)
+	await watch.call("the bell", 2.0)
+	await watch.call("and twenty who climb over each other", 9.0)
+	for e in get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("bodies"):
+		e.free()
+	timer = 1e9
+	alive = 1
+	rush.turn_last(put("walker", 0, 8))
+	await watch.call("the last one", 3.0)
+	slay(rush.last_one)
+	await watch.call("and what comes out of it", 1.0)
 go_to_floor(1)
 timer = 1e9
 await get_tree().create_timer(2.0).timeout

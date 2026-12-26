@@ -794,7 +794,8 @@ func hear(from: int, what: String, v: Array) -> void:
 				if v[0] == arena.wave:
 					arena.to_spawn = clampi(v[1], 0, MOST)
 		"clear":
-			if fits(v, [TYPE_INT]) and v[0] == arena.wave and not arena.next:
+			if fits(v, [TYPE_INT, TYPE_BOOL]) and v[0] == arena.wave and not arena.next:
+				arena.rush.won = v[1]
 				arena.to_spawn = 0
 				for e: Enemy in roll.values(): # nobody should be left
 					bury(e.tag, 0, 8, Vector3.ZERO)
@@ -841,6 +842,31 @@ func hear(from: int, what: String, v: Array) -> void:
 		"collar":
 			if fits(v, [TYPE_INT]) and v[0] == net.me and mates.has(from) and mates[from].global_position.distance_to(arena.player.position) < 4:
 				arena.player.reach.pulled()
+		"breath": # it gets dark on one side
+			if v.size() == 7 and fits(v.slice(0, 6), [TYPE_INT, TYPE_VECTOR3, TYPE_VECTOR3, TYPE_VECTOR3, TYPE_FLOAT, TYPE_STRING]) and v[0] == arena.wave and are_places(v[6]):
+				arena.rush.mood = "breath"
+				arena.rush.inhale(v[1], v[2], v[3], clampf(v[4], 0.5, 6), v[5], v[6])
+		"hands": # and in other places than they thought
+			if v.size() == 2 and v[0] is int and v[0] == arena.wave and are_places(v[1]) and arena.rush.breathing > 0:
+				arena.rush.reach_up(v[1])
+		"tide":
+			if fits(v, [TYPE_INT, TYPE_STRING]) and v[0] == arena.wave:
+				arena.rush.turns_to(v[1])
+		"dumb":
+			if fits(v, [TYPE_INT]) and v[0] == arena.wave and arena.rush.bell and not arena.next:
+				arena.rush.bell.fall_silent()
+		"last":
+			if fits(v, [TYPE_INT]) and roll.has(v[0]):
+				arena.rush.turn_last(roll[v[0]])
+		"want_bell":
+			if fits(v, [TYPE_INT]) and v[0] == arena.wave and leads():
+				arena.rush.ring()
+		"bell":
+			if fits(v, [TYPE_INT, TYPE_FLOAT]) and v[0] == arena.wave:
+				arena.rush.rings(clampf(v[1], 1, 999))
+		"above":
+			if v.size() == 2 and v[0] is int and v[1] is Array and v[0] == arena.wave and arena.next:
+				arena.rush.above.hear(v[1])
 		"unpress":
 			var machine = arena.press_stand()
 			if fits(v, [TYPE_INT]) and v[0] == arena.wave and machine and machine.press.whose == from:
@@ -1253,6 +1279,7 @@ func raise(v: Array) -> void:
 	e.turns = v[3]
 	if e.position.y > e.ground - 0.05:
 		e.rising = 0
+	arena.rush.came(e)
 	if not mine(e):
 		give_up(e, v[4])
 
@@ -1503,7 +1530,12 @@ func state() -> Dictionary:
 	var machine = arena.press_stand()
 	return {press = [machine.press.whose if machine.press.whose >= 0 else net.me, machine.press.id, machine.press.level, machine.press.at] if machine and machine.press.at >= 0 else [],
 		again = net.again, tower = arena.tower_seed, wave = arena.wave, picked = Floors.picked.duplicate(true), to_spawn = arena.to_spawn, cleared = arena.next != null, over = arena.over,
+		rush = arena.rush.state(), above = arena.rush.above.there.filter(arena.rush.above.waits).map(func(w: Dictionary) -> int: return w.it.tag),
 		broken = broken, wrecks = Wreck.list(arena).slice(0, 60), shell = arena.shell.broken() if arena.shell else [], marks = arena.goal.marks.keys() if arena.goal else [], street = arena.city.street.broken(), crane = arena.crane.about() if arena.crane else [], drops = drops, owed = arena.debt.state(), rest = arena.rest.state(), them = roll.values().map(about), dead = dead.keys(), score = arena.score}
+
+# How somebody comes in, where, and which way is out (rush.gd).
+static func are_places(v: Variant) -> bool:
+	return v is Array and v.size() <= 14 and v.all(func(s: Variant) -> bool: return s is Array and fits(s, [TYPE_STRING, TYPE_VECTOR3, TYPE_VECTOR3]))
 
 static func is_state(s: Dictionary) -> bool:
 	return s.get("again") is int and s.get("tower") is int and s.get("wave") is int and s.get("picked") is Dictionary and s.get("to_spawn") is int and s.get("cleared") is bool and s.get("over") is bool \
@@ -1585,6 +1617,10 @@ func hear_state(from: int, s: Dictionary, forced: bool) -> void:
 			arena.crane.down_now()
 		arena.floor_cleared()
 		arena.quiet = false
+	if arena.next and s.get("above") is Array:
+		arena.rush.above.hear(s.above)
+	if not arena.next and s.get("rush") is Dictionary:
+		arena.rush.hear_state(s.rush)
 	var then := kept.filter(func(k: Array) -> bool: return k[0] != from) # what they said before that is in it
 	kept = []
 	for k: Array in then:

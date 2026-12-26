@@ -26,11 +26,12 @@ kill                kills every zombie
 thrown [how many]   so many of those you threw off are on their way back up
 clear               finishes this floor, so you can see the coffins
 edge [1|-1]         throws you over the nearest edge, on a rig also of the walkways
+tide                they come now, from one side. Or: feint, runners, crawlers, brute, bell, last, above (who waits over the stairs)
 sound <name>        plays a sound
 haunt <lamp, door, rise, roof, sky, slap, hold, dark, knock or off>   what somebody with a phone could do to you. haunt invite: the code
 Names can be shortened: give grav. Tab fills them in."""
 const DROPS := {nuke = {what = "bomb", name = "A warhead"}, ammo = {what = "ammo", name = "Belts and a crate"}, axe = {what = "axe", name = "An axe"}}
-const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "back", "tip", "kill", "thrown", "clear", "edge", "sound", "haunt", "help"]
+const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "back", "tip", "kill", "thrown", "clear", "tide", "feint", "runners", "crawlers", "brute", "bell", "last", "above", "edge", "sound", "haunt", "help"]
 
 var arena: Node3D
 var out := Label.new()
@@ -313,6 +314,8 @@ func run(line: String) -> String:
 			if not arena.next: # there was nobody left to die
 				arena.floor_cleared()
 			return "Cleared. Go to the stairs"
+		"tide", "feint", "runners", "crawlers", "brute", "bell", "last", "above":
+			return arena.rush.cheat(words[0])
 	return "No such command. Type help."
 
 # The first name that starts with, or else contains, what was typed.

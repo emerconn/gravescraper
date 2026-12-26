@@ -16,7 +16,9 @@ func solids(root: Node3D) -> Array:
 			at = up.transform * at
 			up = up.get_parent()
 		var body: CollisionObject3D = s.get_parent()
-		all.append("%s %s %d %s" % [at.origin.snappedf(0.01), s.shape.size.snappedf(0.01) if s.shape is BoxShape3D else s.shape.points.size(), body.collision_layer, s.disabled])
+		if body.has_meta("bell"): # it swings
+			continue
+		all.append("%s %s %d %s" % [at.origin.snappedf(0.01), s.shape.size.snappedf(0.01) if s.shape is BoxShape3D else s.shape.points.size() if s.shape is ConvexPolygonShape3D else snappedf(s.shape.radius, 0.01), body.collision_layer, s.disabled])
 	all.sort()
 	return all
 
@@ -301,6 +303,9 @@ func past(a, p) -> void:
 	check(a.next != null, "when they're dead again, the next floor comes")
 	check(Mason.site_of(a.next).note.get("number", 0) == 3, "and that one remembers you too")
 	await frames(200)
+	var well: Rect2 = a.stairwell(2)
+	var under := Vector3(well.get_center().x, a.floor_y(3) - 1, well.get_center().y)
+	check(a.ray(under, under + Vector3.UP * 2, a.WORLD).is_empty(), "with the hole you came up through")
 	a.enter_next()
 	await frames(5)
 	check(a.wave == 3, "so you can climb back")

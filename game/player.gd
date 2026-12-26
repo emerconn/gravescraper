@@ -1317,9 +1317,10 @@ func shoot(g: Dictionary) -> void:
 	recoil[hand] = 1.0
 	jump_back(g.id)
 	flash_time = 0.04 if not s.has("flies") else 0.0
-	flash.omni_range = 7 + 11 * arena.gloom # where there's no other light you see by your shots
-	flash.light_energy = 1 + 3.5 * arena.gloom
-	flash.light_specular = 0.5 - 0.42 * arena.gloom
+	var dark := maxf(arena.gloom, arena.rush.dusk * 0.75)
+	flash.omni_range = 7 + 11 * dark # where there's no other light you see by your shots
+	flash.light_energy = 1 + 3.5 * dark
+	flash.light_specular = 0.5 - 0.42 * dark
 	if s.has("shells"): # the empty one hits the floor
 		get_tree().create_timer(randf_range(0.35, 0.6), false).timeout.connect(arena.play.bind("casing"))
 	flash_mesh.position.x = hands[hand].position.x
@@ -1393,6 +1394,8 @@ func trace(dir: Vector3, pierce: int, from := camera.global_position, reach := 1
 			found.wall = true
 			found.normal = hit.normal
 			found.what = hit.collider
+			if hit.collider.has_meta("bell"):
+				hit.collider.get_meta("bell").struck(hit.position, dir)
 			if arena.shell:
 				arena.shell.pierce(from, found.end)
 			return found
@@ -1836,6 +1839,7 @@ func blow_lands() -> void:
 	var found: bool = arena.rest.booted() # what crawls at your feet
 	body.speed.z -= 1.0
 	neck.speed += Vector3(-1.2, 0.5, -0.9)
+	arena.rush.swung(MELEE.reach)
 	if weapon().stats.has("bayonet"):
 		smith.stab(tired)
 		return
@@ -1907,6 +1911,7 @@ func reap(s: Dictionary, cut: int) -> void:
 	reach.cut("slice")
 	var way := camera.global_basis * sweep(cut)
 	var normal := (camera.global_basis * sweep(cut).cross(Vector3.FORWARD)).normalized()
+	arena.rush.swung(s.reach)
 	var targets := in_front("enemies", s.reach) + in_front("bodies", s.reach)
 	targets.sort_custom(func(a, b) -> bool: return a.position.dot(way) < b.position.dot(way))
 	for b: RigidBody3D in in_front("gibs", s.reach): # before there are new ones

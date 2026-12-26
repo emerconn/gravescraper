@@ -2064,7 +2064,10 @@ func lamps_on(v: Dictionary) -> Array[Dictionary]:
 
 # Whether there's light in it, as far as the tower can help it: not when the power is out (goals.gd) or it has been shot down.
 func lit(l: Dictionary) -> bool:
-	return is_instance_valid(l.light) and is_instance_valid(l.on) and (not l.of or l.of.mood != "dead" and not l.of.get("cut", false))
+	return is_instance_valid(l.light) and is_instance_valid(l.on) and not arena.rush.held.has(l.light) and (not l.of or l.of.mood != "dead" and not l.of.get("cut", false))
+
+func holds(light: OmniLight3D) -> bool:
+	return lamps.any(func(l: Dictionary) -> bool: return l.touched and l.light == light)
 
 func show_lamp(l: Dictionary, on: bool, much := 1.0) -> void:
 	if not is_instance_valid(l.light) or not is_instance_valid(l.on):
@@ -2088,7 +2091,7 @@ func relight(l: Dictionary) -> void:
 		l.of.gripped = false
 	if not is_instance_valid(l.light) or not is_instance_valid(l.on) or l.of and l.of.mood == "dead":
 		return
-	var burns: bool = not l.of or not l.of.get("cut", false)
+	var burns: bool = (not l.of or not l.of.get("cut", false)) and not arena.rush.is_out(l.light)
 	show_lamp(l, burns)
 	l.touched = false
 	if l.of:

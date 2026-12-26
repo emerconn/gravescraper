@@ -103,7 +103,7 @@ func land() -> void:
 		if hit:
 			arena.splat(hit.position, hit.normal, randf_range(0.3, 0.9), Color("5d8a1a"))
 	if ours and pool:
-		arena.blast(position + Vector3.UP, WIDE + 0.5, int(HURTS.them * arena.Enemy.toughness(arena.wave)), false)
+		arena.rush.deafened(arena.blast.bind(position + Vector3.UP, WIDE + 0.5, int(HURTS.them * arena.Enemy.toughness(arena.wave)), false))
 	var you: Vector3 = arena.player.position # anywhere on its way down, because it goes through grating
 	if Vector2(you.x - top.x, you.z - top.z).length() < WIDE and you.y < top.y and (not pool or you.y > position.y - 1.6):
 		arena.player.hurt(HURTS.you, top)

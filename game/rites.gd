@@ -73,10 +73,10 @@ func _ready() -> void:
 # --- What it does ---
 
 func keeps_back(dist: float) -> bool:
-	return dist < SHOOT_RANGE and not alone() and fierce <= 0
+	return dist < SHOOT_RANGE and not alone() and fierce <= 0 and not final and not storms
 
 func fights() -> bool:
-	return crawling or fierce > 0 or casting < 0 and alone()
+	return crawling or final or storms or fierce > 0 or casting < 0 and alone()
 
 func turn_on_you(delta: float) -> void:
 	if crawling and fierce > 0: # it lost a leg over it
@@ -128,7 +128,7 @@ func _physics_process(delta: float) -> void:
 	if not crawling:
 		if getting_up <= 0:
 			hull.position.y = 0.9 * size + body.position.y
-		if casting < 0 and fierce <= 0 and attack <= 0 and frozen <= 0 and reeling <= 0 and getting_up <= 0 and not arena.over and not alone():
+		if casting < 0 and fierce <= 0 and attack <= 0 and frozen <= 0 and reeling <= 0 and getting_up <= 0 and not arena.over and not storms and not alone():
 			begin_cast()
 
 func begin_cast() -> void:
@@ -198,7 +198,8 @@ func inspire(t: float) -> void:
 
 # See revival.gd.
 func reassemble(delta: float, t: float) -> void:
-	for e in working_on.duplicate():
+	for i in range(working_on.size() - 1, -1, -1):
+		var e = working_on[i]
 		if is_instance_valid(e) and e.can_rise():
 			if e not in revivals:
 				revivals[e] = Revival.new(e)
@@ -206,7 +207,7 @@ func reassemble(delta: float, t: float) -> void:
 					arena.coop.net.tell("raise", [tag, e.tag, revivals[e].base, revivals[e].facing])
 			arena.by_itself(revivals[e].step.bind(t, delta))
 		else: # blown up, or gone
-			working_on.erase(e)
+			working_on.remove_at(i) # by number: what's freed can't be looked for
 			if e in revivals:
 				arena.by_itself(revivals[e].drop)
 				revivals.erase(e)

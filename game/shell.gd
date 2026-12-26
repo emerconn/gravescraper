@@ -685,15 +685,24 @@ func restore(from: Vector3, which: int, all: Array) -> void:
 		if l.get("cut", false) and range(all.size()).all(func(i: int) -> bool: return here.distance_to(all[i]) >= here.distance_to(from)):
 			get_tree().create_timer(0.2 + here.distance_to(from) * 0.07, false).timeout.connect(func() -> void:
 				l.cut = false
-				if l.mood != "dead":
+				if l.mood != "dead" and not l.get("doused", false):
 					l.on.show()
 					l.off.hide()
 					l.light.light_energy = 2.1
 					arena.play("breaker", here, randf_range(0.87, 1.14)))
 
+# One goes out for a while, or flinches, and comes back (rush.gd).
+func douse(l: Dictionary, much: float) -> void:
+	l.doused = much < 0.99
+	if l.mood == "dead" or l.get("cut", false):
+		return
+	l.on.visible = much > 0.4
+	l.off.visible = much <= 0.4
+	l.light.light_energy = 2.1 * much
+
 func burn(delta: float) -> void:
 	for l: Dictionary in lamps:
-		if l.get("cut", false) or l.get("gripped", false): # the power, or the hand of whoever is the tower (haunt.gd)
+		if l.get("cut", false) or l.get("doused", false) or l.get("gripped", false): # the power, a tide, or the hand of whoever is the tower (haunt.gd)
 			continue
 		if l.mood == "candle":
 			l.t += delta

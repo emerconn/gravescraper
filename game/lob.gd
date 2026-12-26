@@ -28,6 +28,8 @@ func _physics_process(delta: float) -> void:
 	if hit or life <= 0:
 		if hit:
 			position = hit.position + hit.normal * 0.1
+			if hit.collider.has_meta("bell"):
+				hit.collider.get_meta("bell").struck(hit.position, velocity.normalized())
 			lands.call(position, hit)
 		queue_free()
 		return

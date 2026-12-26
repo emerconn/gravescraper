@@ -16,6 +16,7 @@ A zombie shooter in the browser. Fight your way up an endless tower with no ceil
 - Floor 7 hangs from a crane on four chains, and leans to where the weight is. Two of the chains are yours to shoot.
 - Every fifth floor has a boss. Zombies get tougher as you climb, but some guns can throw them off the roof.
 - About half of those you throw off climb back up the outside, without whatever you had shot off them. Walk on into the parapet and look down.
+- They come in tides. First everybody stands still and listens, and the lamps on one side go out towards you. Or ring the bell yourself and have all of them at once: dead before it hangs still, and you may take one more coffin.
 - Shots take off chunks, limbs and heads. Zombies that lose a leg crawl.
 - Headshots do extra damage and pay more. Red crosses heal you.
 

@@ -265,6 +265,15 @@ var below := 0.0 # metres it still has to climb up the outside of the tower, bef
 var blends := 0.0 # seconds until it's where it should be, and where it was: off the wall and over the edge
 var blend_from := Transform3D.IDENTITY
 var rushes := 0.0 # seconds until its broken leg gives way
+var haste := 1.0 # how much faster it gets out of there (rush.gd)
+var storms := false # with a tide: straight at you, whatever it would rather do
+var hears := Vector3.INF # what it listens to while it stands still
+var called := Vector3.INF # a bell that it goes to first (bell.gd),
+var at_bell := 0.0 # and for how long it has been there
+var lurks := false # at the edge of the hole over the stairs (above.gd)
+var dusted := 0.0 # when something last came down from there
+var final := false # the last one of a floor: it has everything the others had,
+var swallows := 0.0 # and takes so many seconds to swallow it
 var stride := randf() * TAU
 var groan := randf_range(0, 6)
 var throat := 1.0
@@ -375,9 +384,10 @@ func detail(on: Node3D, dimensions: Vector3, mat: Material, at: Vector3) -> Mesh
 	return m
 
 func glare(color: Color, wider := 1.0) -> void:
+	var dusk: float = arena.rush.dusk * smoothstep(2, 6, position.distance_to(arena.player.position)) # in the dark they're what you see first
 	for e in eyes:
-		e.material_override = Arena.glow(color, 3)
-		e.scale = Vector3.ONE * wider
+		e.material_override = Arena.glow(color, 3) if dusk < 0.4 else Arena.glow(color.lerp(Color("ff8a10"), 0.6), 3.6)
+		e.scale = Vector3.ONE * wider * (1 + dusk * 0.25)
 
 # How much more health zombies have on each floor.
 static func toughness(floor_number: int) -> float:
@@ -552,7 +562,7 @@ func strays(k: int) -> bool:
 # end. What else it does with its upper body (casting, burning, dying) is turned into place after this.
 func walk() -> void:
 	var delta := keep_step()
-	var runs := kind == "runner"
+	var runs := hurries()
 	var go := clampf(flow.length() / 1.5, 0.12, 1)
 	var phi := gait / TAU
 	var s := sin(gait)
@@ -640,6 +650,8 @@ func look_about(chest: Quaternion, delta: float) -> void:
 		return
 	var listens: bool = (pacing == 0 and zest < 0.5 or lost > 0) and not awed and not arena.city.kaboom.stares()
 	var sight := Vector3(-0.12 if not listens else 0.1, gaze if not listens else sin(clock * 1.9) * 1.1, tilt + (0.35 * signf(tilt) if listens else 0.0)) + twitch
+	if harks > 0 and hears != Vector3.INF: # its head goes up, and it doesn't move
+		sight = Vector3(0.5, gaze, 0.3 * signf(tilt)) + twitch * 0.4
 	if kept > 0: # it snaps at you
 		sight.x += 0.3 - pow(maxf(sin(clock * 7.3) * sin(clock * 2.9 + 1), 0), 2) * 0.8
 	bring(1, chest.inverse() * Quaternion.from_euler(sight), 0.25 if not listens else 0.12)
@@ -815,10 +827,10 @@ func climb(delta: float) -> void:
 		arena.debt.scale_wall(self, delta)
 		return
 	var before := 1 - rising / RISE
-	rising -= delta
+	rising -= delta * haste
 	if peeks > 0 and before >= 0.46: # its hands are on the edge, and its face just over it
 		peeks -= delta
-		rising += delta
+		rising += delta * haste
 	var t := 1 - maxf(rising, 0) / RISE
 	var lip := self.lip if vaults else 0.0
 	var stares := smoothstep(0.24, 0.42, t) * (1 - smoothstep(0.46, 0.62, t)) if came_back and vaults else 0.0 # at you
@@ -832,10 +844,11 @@ func climb(delta: float) -> void:
 			transform = blend_from.interpolate_with(upright, smoothstep(0, 1, 1 - maxf(blends, 0) / BLENDS))
 		if rising <= 0:
 			velocity = Vector3.ZERO
-			if randf() < 0.45 and arena.lean.far < 6: # head first. Not where it would roll off again
+			if randf() < 0.45 and arena.lean.far < 6 and ground > arena.floor_y(arena.wave) - 1: # head first. Not where it would roll off again, and not on a narrow walkway
 				limp()
 				shove(-vaults * randf_range(2, 3.5) + Vector3.UP)
 			vaults = Vector3.ZERO
+			ground = maxf(ground, arena.floor_y(arena.wave)) # it may have come up out of a shaft
 			return
 	for k in 4: # the earth moves with every heave
 		var when: float = [0.05, 0.28, 0.52, 0.74][k]
@@ -920,6 +933,9 @@ func _physics_process(delta: float) -> void:
 	if parts:
 		tumble(delta)
 		return
+	if lurks and frozen <= 0:
+		arena.rush.above.hold(self, delta)
+		return
 	if dying > 0:
 		last_moments(delta)
 		return
@@ -988,6 +1004,9 @@ func _physics_process(delta: float) -> void:
 	if rising > 0:
 		climb(delta)
 		return
+	if swallows > 0:
+		arena.rush.rear(self, delta)
+		return
 
 	think -= delta
 	if think <= 0:
@@ -1003,14 +1022,14 @@ func _physics_process(delta: float) -> void:
 
 	# One stuck zombie would keep the next floor from ever appearing.
 	unseen = 0.0 if sees else unseen + delta
-	if unseen > LOST and not arena.over:
+	if unseen > (LOST if not final else 6.0) and not arena.over:
 		unseen = 0
 		rising = RISE
 		velocity = Vector3.ZERO
 		position = arena.pick_grave() + Vector3.DOWN * DEPTH * size
 		return
 
-	if temper(delta):
+	if temper(delta) or called != Vector3.INF and arena.rush.bell and arena.rush.bell.mob(self, delta):
 		return
 	var dir := Vector3.ZERO
 	var business: Variant = errand(delta) if not arena.over else null
@@ -1036,6 +1055,8 @@ func _physics_process(delta: float) -> void:
 	dir.y = 0
 	var keen := maxf(dir.length(), 1) if business != null else 1.0
 	dir = dir.normalized()
+	if final and dist > 2.5: # it doesn't come in a straight line
+		dir = dir.rotated(Vector3.UP, sin(clock * 5.3) * 0.6 * smoothstep(2.5, 7, dist))
 	if kept > 0: # slower the closer it is, or it would tremble there
 		dir *= clampf((dist - PRESSES) * 5, -0.5, 1)
 	if (Engine.get_physics_frames() + shift) % 4 == 0:
@@ -1103,24 +1124,27 @@ func _physics_process(delta: float) -> void:
 			slam(dist)
 
 func find_way(target: Vector3) -> void:
-	route = arena.path(position, target, not crawling and size > 1.1)
+	route = arena.path(position, target if called == Vector3.INF else called, not crawling and size > 1.1)
 	sees = arena.ray(position + Vector3.UP * 1.5, target + Vector3.UP * 1.4, Arena.WORLD).is_empty()
 
 func face(way: Vector3, delta: float) -> void:
 	var light: bool = arena.city.kaboom.stares()
 	var to: Vector3 = arena.city.kaboom.way if light else (awed_by if awed else arena.player.position) - position
-	gaze = clampf(angle_difference(rotation.y, atan2(-to.x, -to.z)), -1.2, 1.2) if sees or light else sin(clock * 0.8) * 0.5
+	var still := harks > 0 and hears != Vector3.INF
+	if still or called != Vector3.INF:
+		to = (hears if still else called) - position
+	gaze = clampf(angle_difference(rotation.y, atan2(-to.x, -to.z)), -1.2, 1.2) if sees or light or still else sin(clock * 0.8) * 0.5
 	off = angle_difference(rotation.y, atan2(-way.x, -way.z))
 	if crawling:
 		rotation.y += off * 10 * delta
 		return
-	var most := 3.6 if kind != "runner" else 6.0
+	var most := 3.6 if not hurries() else 6.0
 	turning = move_toward(turning, clampf(off * 7, -most, most), 32 * delta)
 	rotation.y += turning * delta
 
 func drive(want: Vector3, delta: float) -> void:
 	want = arena.lean.climbs(self, want)
-	var grip := (30.0 if crawling else 13.0 if kind != "runner" else 22.0) * delta
+	var grip := (30.0 if crawling else 13.0 if not hurries() else 22.0) * delta
 	velocity.x = move_toward(velocity.x, want.x, grip)
 	velocity.z = move_toward(velocity.z, want.z, grip)
 	velocity.y -= 18 * delta
@@ -1172,6 +1196,7 @@ func be_moody(delta: float, dist: float) -> void:
 	if harks > 0:
 		return
 	if boss or slams or kind in ["summoner", "necromancer"]:
+		zest = move_toward(zest, 1.0, delta * 3) # or it would never walk again, once it has listened to something
 		return
 	if came_back and kind == "runner": # a rush of two or three metres, and then the leg that the fall broke gives way
 		rushes -= delta
@@ -1193,10 +1218,14 @@ func be_moody(delta: float, dist: float) -> void:
 		else:
 			pacing = [0.8, 1.0, 1.1, 1.3].pick_random() if kind != "runner" else [0.9, 1.0, 1.1, 1.25].pick_random()
 			pacing_left = randf_range(2, 6)
+		if storms:
+			pacing = 1.45
+			pacing_left = INF
 	zest = move_toward(zest, maxf(pacing, 1.0) if dist < 5 else pacing, delta * 3)
 
 # A bell. It stops halfway through whatever it was doing.
 func hark(secs: float) -> void:
+	hears = Vector3.INF
 	if boss or rising > 0 or parts or health <= 0 or frozen > 0:
 		return
 	harks = secs * (0.6 if slams else 1.0)
@@ -1260,7 +1289,7 @@ func disturbed() -> bool:
 
 # Not in the middle of anything, so somebody else can go on with it.
 func calm() -> bool:
-	return not disturbed() and slipping.is_empty() and not clutch and frozen <= 0 and getting_up <= 0 and casting < 0 and rising <= 0 and kept <= 0 and strike > wind_up + STRIKE
+	return not disturbed() and slipping.is_empty() and not clutch and not lurks and swallows <= 0 and frozen <= 0 and getting_up <= 0 and casting < 0 and rising <= 0 and kept <= 0 and strike > wind_up + STRIKE
 
 # It has just become yours, and it may have been in the middle of something you know nothing about.
 func taken_over() -> void:
@@ -1277,22 +1306,36 @@ func reach_out() -> float:
 func strength() -> float:
 	return (1 - 0.3 * int(armless(3)) - 0.3 * int(armless(5))) * (1 + frenzy * 0.5)
 
-# Something else it has to do first (hurler.gd): which way to go for it, or null.
+func hurries() -> bool:
+	return kind == "runner" or final
+
+# Something else it has to do first (hurler.gd, or a bell): which way to go for it, or null.
 func errand(_delta: float) -> Variant:
-	return null
+	if called == Vector3.INF:
+		return null
+	var way := (called - position) * Vector3(1, 0, 1)
+	if route.size() > 2:
+		way = (arena.cell_center(route[1].x, route[1].y) - position) * Vector3(1, 0, 1)
+		if way.length() < 0.5:
+			route.remove_at(0)
+	return way.normalized() * float(way.length() > 1.0 or route.size() > 2)
 
 # It looks where it walks, and only its head is on you. One that keeps its distance walks sideways.
 func facing() -> Vector3:
 	if lost > 0:
 		return position + stray * 3
+	if harks > 0 and hears != Vector3.INF:
+		return hears
+	if called != Vector3.INF and route.size() <= 2:
+		return called
 	return arena.cell_center(route[1].x, route[1].y) if route.size() > 2 and not keeps_back(position.distance_to(arena.player.position)) else arena.player.position
 
 # Whether it would rather stay away from you, and whether it hits.
 func keeps_back(dist: float) -> bool:
-	return kind == "spitter" and dist < SHOOT_RANGE
+	return kind == "spitter" and dist < SHOOT_RANGE and not final and not storms
 
 func fights() -> bool:
-	return kind != "spitter" or crawling
+	return kind != "spitter" or crawling or final or storms
 
 # A summoner's doing: 0 when it's over.
 func excite(much: float) -> void:
@@ -1303,7 +1346,7 @@ func excite(much: float) -> void:
 
 func usual_eyes() -> void:
 	if frenzy > 0 or rage > 0:
-		glare(Color("ff2a14"), 1.5)
+		glare(Color("ff2a14"), 1.5 if not final else 2.2)
 	elif came_back: # red as the lights on the towers, and nothing in the city's windows is
 		glare(Color("ff0a02"), 1.5)
 	else:

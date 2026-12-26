@@ -76,7 +76,7 @@ func above(way: Dictionary) -> Site:
 		if not s.wanted and s.number == arena.wave + 1 and s.tower == arena.tower_seed and s.way == way:
 			return s
 	var been: Dictionary = arena.memory.note(arena.wave + 1)
-	return ask(arena.wave + 1, {ready = true, way = way} if not been or been.way != way else {ready = true, way = way, remembered = true}) # you've been up there before
+	return ask(arena.wave + 1, {ready = true, way = way} if not been or been.way != way else {ready = true, way = way, remembered = true, open = true}) # you've been up there before, and have to get up there again
 
 # Whatever has been made ready and nobody wants any more.
 func forget() -> void:
@@ -172,6 +172,7 @@ class Site extends Node:
 	const Shell := preload("res://game/shell.gd")
 	const Rig := preload("res://game/rig.gd")
 	const Goals := preload("res://game/goals.gd")
+	const Rush := preload("res://game/rush.gd")
 
 	signal go # there's time to go on
 	signal stands
@@ -349,6 +350,8 @@ class Site extends Node:
 			await hung.setup(arena, number, plan, look, taken, self)
 			if note: # it was put back on the tower before you left
 				hung.is_over(note.get("rails", []))
+		if Rush.Bell.hangs(tower, number):
+			Rush.Bell.hang(arena, root, plan, number, taken)
 		if tired(): await go
 		if Goals.of(tower, number):
 			var wants := Goals.new()

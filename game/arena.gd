@@ -46,6 +46,7 @@ const Mason := preload("res://game/mason.gd")
 const Memory := preload("res://game/memory.gd")
 const Haunt := preload("res://game/haunt.gd")
 const Debt := preload("res://game/debt.gd")
+const Rush := preload("res://game/rush.gd")
 
 const COLS := 18 # that every floor has, around the stairs. Floors.area has the real size.
 const ROWS := 16
@@ -172,6 +173,7 @@ var danger := preload("res://game/danger.gd").new()
 var faint := 0.0 # how muffled things sound, 0-1
 var air: Environment
 var city := City.new()
+var rush := Rush.new() # who comes when and from where
 var moon_way := Vector3.UP # towards it
 var rain := AudioStreamPlayer.new()
 var heard := {} # sound: when it last started
@@ -258,6 +260,8 @@ func _ready() -> void:
 	game.add_child(debt)
 	carriers.arena = self
 	game.add_child(carriers)
+	rush.arena = self
+	game.add_child(rush)
 	build_splats()
 	rest = Rest.new(self)
 	rest.smears.material_override = splats.material_override
@@ -682,12 +686,14 @@ func add_edges(root: Node3D, plan: Dictionary, look: Dictionary, inside: Shell, 
 			box(root, at + Vector3.UP * (WALL_H + Shell.THICK - 0.5) / 2, Vector3(1.2, WALL_H + Shell.THICK + 0.5, 1.2), rock)
 			continue
 		box(root, at + Vector3.UP * 1.0, Vector3(1.2, 3.0, 1.2), rock)
-		root.add_child(mesh_box(Vector3(0.4, 0.5, 0.4), glow(Color(look.lamp), 2.6) if not unlit else slate, at + Vector3.UP * 2.75))
+		var shine := mesh_box(Vector3(0.4, 0.5, 0.4), glow(Color(look.lamp), 2.6) if not unlit else slate, at + Vector3.UP * 2.75)
+		root.add_child(shine)
 		lamps.append(at)
-		add_light(root, at + Vector3(-out.x, 3.2, -out.y), look)
+		add_light(root, at + Vector3(-out.x, 3.2, -out.y), look, shine)
 	return lamps
 
-func add_light(root: Node3D, at: Vector3, look: Dictionary) -> void:
+# shine: what you see of it, which goes dark with it (rush.gd).
+func add_light(root: Node3D, at: Vector3, look: Dictionary, shine: MeshInstance3D = null) -> void:
 	Mason.site_of(root).lamps.append(at)
 	if unlit:
 		return
@@ -696,6 +702,8 @@ func add_light(root: Node3D, at: Vector3, look: Dictionary) -> void:
 	lamp.light_color = Color(look.lamp)
 	lamp.light_energy = 2.5
 	lamp.omni_range = LAMP_REACH
+	if shine:
+		lamp.set_meta("shine", shine)
 	root.add_child(lamp)
 
 # More lamps on walls and parapets further in, so big floors aren't dark in the middle.
@@ -719,8 +727,9 @@ func add_lamps(root: Node3D, plan: Dictionary, look: Dictionary, lamps: Array[Ve
 		else:
 			root.add_child(mesh_box(Vector3(0.14, 0.9, 0.14), slate, at + Vector3.UP * 0.45))
 			at.y += 1.1
-		root.add_child(mesh_box(Vector3(0.24, 0.36, 0.24), glow(Color(look.lamp), 2.6) if not unlit else slate, at))
-		add_light(root, at - out * 0.5 + Vector3.UP * 0.2, look)
+		var shine := mesh_box(Vector3(0.24, 0.36, 0.24), glow(Color(look.lamp), 2.6) if not unlit else slate, at)
+		root.add_child(shine)
+		add_light(root, at - out * 0.5 + Vector3.UP * 0.2, look, shine)
 
 # A crate breaks into what it was made of, leaves the way open, and drops whatever was on it.
 func smash(at: Vector2i, way: Vector3) -> void:
@@ -739,7 +748,7 @@ func break_crate(at: Vector2i, way: Vector3) -> void:
 	for shape: CollisionShape3D in level.get_node("solid%d" % WORLD).get_children():
 		if shape.position.is_equal_approx(middle + Vector3.UP * CRATE_H / 2):
 			shape.disabled = true
-	var crates: Dictionary = level.get_meta("crates")
+	var crates: Dictionary = level.get_meta("crates", {}) # {} if it isn't dressed yet
 	crumble(crates.get(at, []), middle, way, level.position.y)
 	crates[at] = []
 	middle.y += level.position.y
@@ -1417,6 +1426,7 @@ func _process(delta: float) -> void:
 	if over: # what being badly hurt did to your eyes and ears is over too, or you'd see your grave like that (the user)
 		over_time += delta
 		if over_time > 1.0:
+			rush.fade(delta)
 			faint = move_toward(faint, 0, delta * 1.2)
 			cover = move_toward(cover, 0, delta * 2)
 			gloom = move_toward(gloom, 0, delta * 2)
@@ -1465,15 +1475,15 @@ func _physics_process(delta: float) -> void:
 	if timer > 0:
 		return
 	if to_spawn > 0:
-		if alive >= CROWD:
+		if alive >= CROWD or waking <= 0 and not rush.lets_in():
 			return
 		var chief_first := boss_due
 		spawn_enemy()
 		to_spawn -= 1
-		timer = randf_range(0.8, 1.9) if waking <= 0 else 0.2 # never in step
+		timer = rush.next_in() if waking <= 0 else 0.2
 		if chief_first: # and it gets the roof to itself for a moment
 			timer = 7.0
-		waking -= 1
+		waking = maxi(waking - 1, 0)
 	elif alive == 0 and (not goal or goal.done) and not rest.unfinished():
 		if wave == 0:
 			start_wave() # only the first; the rest start when you reach their floor
@@ -1482,7 +1492,7 @@ func _physics_process(delta: float) -> void:
 
 func start_wave() -> void:
 	wave += 1
-	to_spawn = (4 + wave * 3) * (3 if twist() == "crowd" else 2) / 2
+	to_spawn = maxi(4 + wave * 3, 13 + wave) * (3 if twist() == "crowd" else 2) / 2 # fewer than that make no tides
 	if coop:
 		to_spawn = coop.more(to_spawn)
 	waking = 0
@@ -1498,6 +1508,7 @@ func start_wave() -> void:
 		rare.append_array(["brute", "brute"])
 	rare.shuffle()
 	mason.due = Mason.AHEAD # the next floor, so it's ready when it's needed
+	to_spawn = rush.begin(to_spawn)
 	if coop and coop.leads():
 		coop.net.tell("wave", [wave, to_spawn])
 	if goal:
@@ -1522,14 +1533,16 @@ func floor_cleared() -> void:
 		return
 	if goal:
 		goal.finish(true)
+	var called := rush.finish()
 	if coop and coop.leads():
-		coop.net.tell("clear", [wave])
+		coop.net.tell("clear", [wave, called])
 	if player.down:
 		player.get_up(player.max_health / 2)
 	var machine := press_stand()
 	if machine:
 		machine.close_down()
 	lower_next()
+	rush.above.begin()
 	build_stairs()
 	if is_dark(): # you've had what this floor has to give: only the way up again, or falling would be the best way to get rich
 		danger.clear(self)
@@ -1541,7 +1554,7 @@ func floor_cleared() -> void:
 	for g in player.guns: # later floors may not sell this gun
 		g.reserve = mini(g.reserve + g.stats.reserve / 2, g.stats.reserve)
 	get_tree().create_timer(0.08, false).timeout.connect(open_market) # the floor above was work enough for one frame
-	hud.announce("FLOOR CLEARED +%d\n%s" % [bonus, "Take a coffin, choose a floor, climb" if not Floors.one_way(wave + 1) else "Take a coffin, then climb"])
+	hud.announce("%s\n%s" % ["FLOOR CLEARED +%d" % bonus if not called else "THE BELL STILL SWINGS", ("Take a coffin" if not called else "Take one more coffin") + (", choose a floor, climb" if not Floors.one_way(wave + 1) else ", then climb")])
 	danger.clear(self)
 	play("rumble")
 	# The weight settles overhead after the last gunshot dies away.
@@ -1609,6 +1622,7 @@ func choose_way(way: Dictionary, told := false) -> void:
 			coop.net.tell("want_way", [way])
 			return
 		coop.net.tell("way", [wave, way])
+	rush.above.leave_with(next)
 	var old := next
 	if way:
 		Floors.picked[wave + 1] = way
@@ -1624,6 +1638,7 @@ func choose_way(way: Dictionary, told := false) -> void:
 	else: # it hadn't come yet
 		mason.clear_away(old)
 	lower_next()
+	rush.above.again()
 	if player.position.y > floor_y(wave) + SLAB_H + 0.5 and (stairwell(wave).grow(1).has_point(Vector2(player.position.x, player.position.z)) or player.position.y > floor_y(wave) + FLOOR_H - 0.5): # you were just going up, or up there already, and not on a walkway
 		player.position = by_stairs(0, 1.5) + Vector3.UP * (floor_y(wave) + 0.05)
 		player.velocity = Vector3.ZERO
@@ -1640,7 +1655,7 @@ func by_stairs(aside: float, out: float) -> Vector3:
 
 # The coffins stand in a row in front of the stairs, looking at them, and the stands along their side.
 func open_market() -> void:
-	picks = (2 if wave % BOSS_EVERY == 0 else 1) + int(twist() == "restless")
+	picks = (2 if wave % BOSS_EVERY == 0 else 1) + int(twist() == "restless") + int(rush.won)
 	deals = 0
 	coffins.clear()
 	deal_coffins()
@@ -1749,6 +1764,7 @@ func come_to(site: Mason.Site) -> Node3D:
 	market.clear()
 	use_map(wave)
 	settle_in()
+	rush.elsewhere()
 	city.raise_to(floor_y(wave), ground_plan(tower_seed, wave, 99))
 	city.turn_to(Floors.weather(tower_seed, wave) if not site.how.has("dark") else "mist")
 	carriers.clear()
@@ -1829,6 +1845,7 @@ func go_to_floor(floor_number: int, starts := true) -> void:
 	memory.leave()
 	for e in get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("bodies"):
 		e.free()
+	rush.above.forget()
 	alive = 0
 	carriers.clear()
 	splat_count = 0
@@ -1852,6 +1869,7 @@ func go_to_floor(floor_number: int, starts := true) -> void:
 	if not starts: # you've come to where the others are
 		wave = floor_number
 		debt.begin()
+		rush.begin(to_spawn)
 		if goal:
 			goal.begin()
 		city.turn_to(Floors.weather(tower_seed, wave) if twist() != "blackout" else "mist")
@@ -1948,6 +1966,10 @@ func spawn_enemy(kind := "") -> void:
 			kind = rare.pop_back()
 			for i in together(kind) - 1:
 				spawn_enemy(kind)
+		elif rush.who():
+			var one := rush.who()
+			kind = one.kind
+			legs = one.legs
 		elif roll < spitters:
 			kind = "spitter"
 		elif roll < spitters + runners:
@@ -1964,15 +1986,16 @@ func spawn_enemy(kind := "") -> void:
 		boss = e
 	var prey: int = coop.next_prey() if coop else 0
 	var near_to: Vector3 = coop.place_of(prey) if coop else player.position
-	e.position = pick_grave(near_to) if kind not in Enemy.BOSSES else Boss.spot(self, near_to, -player.basis.z)
+	var way := rush.way_for(kind, legs, not coop or prey == coop.net.me) # with a tide
+	e.position = (way.at if way else pick_grave(near_to)) if kind not in Enemy.BOSSES else Boss.spot(self, near_to, -player.basis.z)
 	game.add_child(e)
-	var how: Variant = shell.way_in(near_to) if shell and legs and wave > 0 and kind in ["walker", "runner", "spitter", "host"] else null # not by the grave
+	var how: Variant = way.get("how") if way else shell.way_in(near_to) if shell and legs and wave > 0 and kind in ["walker", "runner", "spitter", "host"] else null # not by the grave
 	if not legs and not e.boss and kind not in RARE:
 		e.start_legless()
 	alive += 1
 	var out_there: bool = player.ledge.out_there() and prey == (coop.net.me if coop else 0)
-	var edge: Variant = way_over(near_to, player.ledge.where().out if out_there else Vector3.ZERO) if not shell and not crane and (not coop or prey == coop.net.me) and legs and (wave > 1 or out_there and wave) and kind in ["walker", "runner", "spitter", "host"] and randf() < (0.6 if out_there else 0.28) else null
-	if edge and out_there and player.edge.hangs() and player.edge.high > 1 and randf() < 0.5: # right under your boots
+	var edge: Variant = way.get("edge") if way else way_over(near_to, player.ledge.where().out if out_there else Vector3.ZERO) if not shell and not crane and (not coop or prey == coop.net.me) and legs and (wave > 1 or out_there and wave) and kind in ["walker", "runner", "spitter", "host"] and randf() < (0.6 if out_there else 0.28) else null
+	if edge and not way and out_there and player.edge.hangs() and player.edge.high > 1 and randf() < 0.5: # right under your boots
 		edge = player.edge.way_up()
 	if edge:
 		e.position = edge[0] + Vector3.DOWN * Enemy.DEPTH
@@ -1983,14 +2006,18 @@ func spawn_enemy(kind := "") -> void:
 			debt.starts_below(e)
 	if how:
 		e.whose = prey if coop else -1
-		shell.let_in(e, how)
+		if shell:
+			shell.let_in(e, how)
+		else:
+			rush.drop_in(e, how)
 	elif crane and any and legs and (not coop or prey == coop.net.me):
 		crane.let_in(e)
+	rush.came(e)
 	if coop:
 		coop.born(e, prey, maxi(to_spawn - 1, 0))
 	if e.boss:
 		carriers.arm(e)
-	if shell and to_spawn > 1 and randf() < 0.45:
+	if shell and to_spawn > 1 and not way and randf() < 0.45:
 		shell.warn(near_to)
 
 # A place at the edge of the roof where somebody can climb over: [where they come down, which way is out], or null.
@@ -2056,6 +2083,7 @@ func earn(points: int) -> void:
 func enemy_died(e: Enemy) -> void:
 	alive -= 1
 	rest.died(e)
+	rush.died(e)
 	if coop:
 		coop.gone(e)
 	if has("rob"):
@@ -2146,6 +2174,8 @@ func blast(at: Vector3, reach: float, damage: int, loud := true, sound := "") ->
 	carriers.blasted(at, reach, damage)
 	if crane and damage >= 50:
 		crane.shock(at, reach)
+	if rush.bell and not rush.deafens and rush.bell.middle().distance_to(at) < reach and damage >= 50:
+		rush.bell.struck(rush.bell.middle(), rush.bell.middle() - at)
 	var hit := near(at + Vector3.DOWN * 0.9, reach)
 	hit.sort_custom(func(a: Enemy, b: Enemy) -> bool: return a.position.distance_squared_to(at) < b.position.distance_squared_to(at))
 	for e: Enemy in hit: # the nearest at once, the rest as soon as there's time for it
@@ -2345,7 +2375,7 @@ func listen(delta: float) -> void:
 	if danger.beat > before: # you hear it, so you see it
 		hud.pulse = 1
 	var returning := city.kaboom.returns()
-	var hush_db := 0.0 if city.kaboom.since < City.Kaboom.LEAVES else danger.hush_db * (1 - returning)
+	var hush_db := 0.0 if city.kaboom.since < City.Kaboom.LEAVES else danger.hush_db * (1 - returning) + rush.hush * 26
 	rain.volume_db = linear_to_db(maxf(city.now.rain, 0.001)) + Sfx.LEVELS.rain - hush_db - maxf(cover * 9, dry * 5)
 	rain.volume_db -= 26 * debt.still
 	ambience.volume_db = Sfx.LEVELS.wind - 45 * debt.still + 6 * player.ledge.over + city.now.wind * 5 - hush_db - cover * 7 + (-2 if Sfx.headphones else 1)
@@ -2371,7 +2401,7 @@ func listen(delta: float) -> void:
 	far_time -= delta
 	if far_time <= 0:
 		far_time = randf_range(8.5, 19)
-		if not lights_out and gloom == 0 and danger.level < 0.58 and danger.quiet <= 0 and city.kaboom.since > City.Kaboom.LEAVES:
+		if not lights_out and gloom == 0 and danger.level < 0.58 and danger.quiet <= 0 and rush.hush <= 0 and city.kaboom.since > City.Kaboom.LEAVES:
 			var where := Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * randf_range(6, 10)
 			var voices := ["far", "lonely", "knocking" if shell else "iron_wind"]
 			if city.now.rain > 0.21:

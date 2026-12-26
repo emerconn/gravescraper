@@ -551,11 +551,14 @@ func apply() -> void:
 	# out and the moon is a dead red disc. Only lightning shows you the rest of it, for half a second.
 	var gloom: float = arena.gloom * (1 - fire)
 	var out: float = gloom * (1 - arena.cover)
+	var dusk: float = arena.rush.dusk # a cloud before the moon, when they're about to come (rush.gd)
+	var haze: Color = now.haze.darkened(dusk * 0.72)
 	env.fog_density = thick + gloom * 0.022 + out * 0.035 * (1 - flash * 0.9)
-	env.fog_light_color = now.haze.lerp(Color("8a3a18"), fire * 0.55 + kaboom.murk * 0.3).lerp(Color("030405").lerp(Color("3c4658"), flash * (1 - arena.cover)), maxf(gloom * 0.8, out)) # what's far away in there is only dark
-	env.background_color = now.haze
+	env.fog_light_color = haze.lerp(Color("8a3a18"), fire * 0.55 + kaboom.murk * 0.3).lerp(Color("030405").lerp(Color("3c4658"), flash * (1 - arena.cover)), maxf(gloom * 0.8, out)) # what's far away in there is only dark
+	env.background_color = haze
+	env.glow_intensity = 0.8 + dusk * 0.6 # so that eyes and lamps have a halo in the dark
 	env.ambient_light_color = now.light.lerp(Color("ff8a4a"), fire * 0.55).lerp(Color("ffd9a8"), glare)
-	env.ambient_light_energy = (0.6 + flash * 0.5) * (1 - arena.cover * 0.45) * (1 - gloom * 0.3) * (1 - out * 0.35 * (1 - flash)) + fire * 0.12 + glare * 0.5
+	env.ambient_light_energy = (0.6 * (1 - dusk * lerpf(0.68, 0.3, arena.cover)) + flash * 0.5) * (1 - arena.cover * 0.45) * (1 - gloom * 0.3) * (1 - out * 0.35 * (1 - flash)) + fire * 0.12 + glare * 0.5
 	env.adjustment_brightness = dim * (1 + glare * 0.6) * (1 - 0.3 * arena.debt.still)
 	# There's only one light for all of the outside. The fire has it first, low and long, and then the moon gets it back.
 	var moon: DirectionalLight3D = arena.moonlight
@@ -566,15 +569,18 @@ func apply() -> void:
 			+ arena.MOONLIGHT * (1 - smoothstep(0, kaboom.SWELL, kaboom.since)) # or it gets darker first
 		moon.light_color = Color("ff7a30").lerp(Color("ffd29a"), glare)
 	else:
-		moon.light_energy = arena.MOONLIGHT * smoothstep(MOON_BACK, MOON_BACK + 5, kaboom.since) * (1 - gloom * 0.4) * (1 - out * 0.72) + flash * 2.4
+		moon.light_energy = arena.MOONLIGHT * smoothstep(MOON_BACK, MOON_BACK + 5, kaboom.since) * (1 - gloom * 0.4) * (1 - out * 0.72) * (1 - dusk * 0.78) + flash * 2.4
 		moon.light_color = Color("c4dccb").lerp(Color("c8d4ff"), flash)
 	moon.light_specular = 1 - gloom # or in a flash of lightning every stain on the floor is a white square
-	arena.moonlit.albedo_color = Color("d9e6c4").lerp(Color("c8401c"), minf(fire * 1.6, 1)).lerp(Color("5a2c16"), kaboom.murk).lerp(Color("3a0b06"), gloom) # through the smoke
+	arena.moonlit.albedo_color = Color("d9e6c4").lerp(Color("c8401c"), minf(fire * 1.6, 1)).lerp(Color("5a2c16"), kaboom.murk).lerp(Color("2a3432"), dusk * 0.8).lerp(Color("3a0b06"), gloom) # through the smoke
 	var paint: Dictionary = kaboom.look()
-	paint.haze = now.haze.lerp(Color("5a2c16"), kaboom.murk).lerp(Color("030405").lerp(Color("2c3644"), flash), gloom * 0.92)
+	paint.haze = haze.lerp(Color("5a2c16"), kaboom.murk).lerp(Color("030405").lerp(Color("2c3644"), flash), gloom * 0.92)
 	paint.power *= 1 - gloom * 0.97
 	paint.power_was *= 1 - gloom * 0.97
 	paint.thick = thick
+	paint.cut = Vector2(arena.rush.side.x, arena.rush.side.z)
+	paint.cut_too = Vector2(arena.rush.other_side.x, arena.rush.other_side.z)
+	paint.cuts = arena.rush.cuts * (1 - fire)
 	var carried: Vector3 = arena.lean.gone # the wave meets you where you are, and not where you'd be without the crane
 	paint.zero += Vector2(carried.x, carried.z)
 	paint.yours = Vector2(middle.x + carried.x, middle.z + carried.z)
@@ -592,7 +598,7 @@ func apply() -> void:
 	daze.material_override.set_shader_parameter("much", dazed)
 	daze.material_override.set_shader_parameter("clock", kaboom.clock)
 	var s: ShaderMaterial = sky.material_override
-	s.set_shader_parameter("cover", now.clouds)
+	s.set_shader_parameter("cover", minf(now.clouds + dusk * 0.5, 1))
 	s.set_shader_parameter("flash", flash)
 	s.set_shader_parameter("gloom", gloom)
 	s.set_shader_parameter("wind", now.wind)
@@ -608,6 +614,6 @@ func apply() -> void:
 	d.set_shader_parameter("above", arena.next.position.y if arena.next else -1e6)
 	d.set_shader_parameter("ember", float(hot > 0 and falling < 0.1))
 	d.set_shader_parameter("ash", ash)
-	d.set_shader_parameter("wind", now.wind)
+	d.set_shader_parameter("wind", now.wind * (1 - arena.rush.hush)) # it drops before they come
 	d.set_shader_parameter("gust", gust())
 	d.set_shader_parameter("blown", blown)

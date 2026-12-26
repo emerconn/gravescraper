@@ -1,0 +1,457 @@
+extends Node3D
+# The bell that hangs on every ordinary floor: on a gallows at the parapet, on the wall indoors, on a davit on a rig. Put a bullet
+# in it, or hit it, and everybody this floor has left comes now, and to the bell first, one on top of the other. Its swing is the
+# clock: slower and slower, and with every stroke all the lamps flinch. Everybody dead before it hangs still, and you may take one
+# more coffin. With fewer than half of them still to come it's dumb, or you'd ring it for the last one.
+# rush.gd decides what it does to the floor. This is the thing itself, and what those around it do.
+
+const Arena := preload("res://game/arena.gd")
+const Floors := preload("res://game/floors.gd")
+const LONG := 10.0 # seconds it swings,
+const EACH := 1.3 # and for each one who's left
+const LISTENS := 2.0 # before they come
+const HALF := 0.5 # share of a floor that has to be still to come
+const WIDE := 0.4 # its radius, before it's made bigger
+const BIG := {gallows = 1.32, fire = 1.12, ship = 1.2}
+const PIVOT := {gallows = 3.1, fire = 3.05, ship = 2.95} # how high it hangs
+const DEEP := {gallows = 1.0, fire = 0.66, ship = 0.85} # and how far out over the floor
+const SWINGS := 1.05 # radians, at first
+const REACH := 2.1 # metres from under it: near enough to get hold of it
+const STAYS := 1.6 # seconds each of them does at least,
+const ALL_GO := 9.0 # and until so long after it began, and then they all come for you
+const KNOWS := 3.6 # metres; near enough to read its tag
+
+static var known := false # you've rung one
+
+var arena: Node3D
+var look := "gallows"
+var number := 0
+var stands := false # on the roof itself, and not on the parapet
+var bronze := Node3D.new() # what swings
+var clapper := Node3D.new()
+var rope := Node3D.new()
+var hard := StaticBody3D.new() # what a shot meets
+var lamp := OmniLight3D.new()
+var beacon: MeshInstance3D # the red lamp over the one indoors
+var rung := false
+var dumb := false
+var total := 1.0
+var left := 0.0 # seconds until it hangs still
+var turn := 0.0 # where it is in its swing
+var angle := 0.0
+var wobble := 0.0 # from being hit
+var wobbles := 0.0
+var tongue := 0.0 # the clapper comes after it
+var clock := randf() * 9
+var strokes := 0
+var blown := false # by this KABOOM
+var ranks := [] # the tags of those who are at it,
+var ranked := 0 # and in which step that was
+
+# Whether a floor has one.
+static func hangs(tower: int, n: int) -> bool:
+	return n % Arena.BOSS_EVERY != 0 and not Arena.Goals.of(tower, n) and Floors.plan_of(tower, n) != "crane"
+
+# Hangs it up, where you see it when you come. Takes its cell.
+static func hang(from: Node3D, root: Node3D, plan: Dictionary, n: int, taken: Dictionary) -> void:
+	var shell := Floors.shell(from.tower_seed, n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%d/%d/bell" % [from.tower_seed, n])
+	var frame := Arena.Rig.of(from.tower_seed, n)
+	var gates: Dictionary = frame.get("gates", {})
+	var decks: Dictionary = frame.get("decks", {})
+	var arrive: Vector2 = Vector2(Arena.stairs_of(n - 1).cells.get_center()) if n > 1 else Vector2(8, Arena.ROWS - 2)
+	var best := []
+	var most := -INF
+	for at: Vector2i in plan if n == 1 else {}: # the first one you ever see stands right in front of you
+		var to := Vector2(at) - arrive
+		var worth := -absf(to.length() * Arena.CELL - 9) * 2 - absf(absf(atan2(to.x, -to.y)) - 0.45) * 12 + rng.randf()
+		if worth > most and not Floors.kept_clear(at, n) and range(9).all(func(k: int) -> bool: return plan.get(at + Vector2i(k % 3 - 1, k / 3 - 1), " ") == "."):
+			most = worth
+			best = [at, Vector2i(0, -1)]
+	for at: Vector2i in plan if not best else {}:
+		if plan[at] != "." or at in taken or Floors.kept_clear(at, n):
+			continue
+		for way in Floors.WAYS:
+			var beside := Vector2i(way.y, way.x)
+			if plan.get(at + way, " ") != ("#" if shell == "inside" else " ") or [at, way] in gates or [at + beside, at - beside, at - way].any(func(c: Vector2i) -> bool: return plan.get(c, " ") not in ".S"):
+				continue
+			if [at, at - way].any(func(c: Vector2i) -> bool: return Vector3i(c.x, 1, c.y) in decks): # it would hang in a walkway
+				continue
+			if shell != "inside" and [at + beside + way, at - beside + way].any(func(c: Vector2i) -> bool: return plan.get(c, " ") != " "): # no corners: that's where the lamps are
+				continue
+			var to := Vector2(at) - arrive
+			var worth := -absf(to.length() * Arena.CELL - 12) + rng.randf() * 5 + (4.0 if (Vector2(way)).dot(to.normalized()) > 0.5 else 0.0) # it faces you
+			if range(1, 9).all(func(k: int) -> bool: return plan.get(Vector2i((arrive + to * k / 9.0).round()), " ") not in "#D"): # and nothing is in between
+				worth += 5
+			if worth > most:
+				most = worth
+				best = [at, way]
+	if best.is_empty():
+		return
+	var it = load("res://game/bell.gd").new()
+	it.arena = from
+	it.number = n
+	it.name = "bell"
+	it.look = {open = "gallows", inside = "fire", rig = "ship"}[shell]
+	it.stands = plan.get(best[0] + best[1], " ") == "."
+	it.position = from.cell_center(best[0].x, best[0].y) + Vector3(best[1].x, 0, best[1].y) * (1.0 - DEEP[it.look])
+	it.rotation.y = atan2(-best[1].x, -best[1].y) # it looks into the wall
+	taken[best[0]] = best[1]
+	root.add_child(it)
+	it.build()
+
+# At once, and not when it's shown: some floors are made ready and never come.
+func build() -> void:
+	var paint := Arena.Dressing.new({}, 0)
+	call("build_" + look, paint)
+	Arena.batch(self, paint.boxes)
+	var high: float = PIVOT[look]
+	bronze.position.y = high
+	bronze.scale = Vector3.ONE * BIG[look]
+	add_child(bronze)
+	paint.boxes = []
+	cast(paint)
+	Arena.batch(bronze, paint.boxes)
+	bronze.add_child(clapper)
+	paint.boxes = []
+	paint.add(Vector3(0.05, 0.58, 0.05), Vector3(0, -0.4, 0), paint.paint("2c2a26", 0.7))
+	paint.add(Vector3(0.15, 0.17, 0.15), Vector3(0, -0.72, 0), paint.paint("3a3834", 0.8))
+	Arena.batch(clapper, paint.boxes)
+	rope.position = Vector3(0, -0.8, 0)
+	clapper.add_child(rope)
+	paint.boxes = []
+	for k in 4: # a rope to pull it by, that nobody needs any more
+		paint.add(Vector3(0.045, 0.16, 0.045), Vector3(0, -0.08 - k * 0.15, 0), paint.paint("8a7348"))
+	paint.add(Vector3(0.09, 0.09, 0.09), Vector3(0, -0.68, 0), paint.paint("7a6440"))
+	Arena.batch(rope, paint.boxes)
+	hard.collision_layer = Arena.ROOF # what flies meets it, and you, but none of them: they'd stand there forever
+	hard.set_meta("bell", self)
+	var shape := CollisionShape3D.new()
+	shape.shape = CylinderShape3D.new()
+	shape.shape.radius = WIDE + 0.06
+	shape.shape.height = 0.86
+	shape.position.y = -0.43
+	hard.add_child(shape)
+	bronze.add_child(hard)
+	add_child(lamp)
+
+# Rings of blocks, wider and wider, with a lip.
+func cast(paint: RefCounted) -> void:
+	var colors: Array = {gallows = ["7a5a26", "8c6a2e", "6a5128", "5a6a4c"], fire = ["b01c12", "c22a18", "9a160e", "c22a18"], ship = ["c89a3c", "d8ac4a", "b98a30", "caa04a"]}[look]
+	const RINGS := [[-0.1, 0.15, 0.09], [-0.18, 0.21, 0.1], [-0.28, 0.25, 0.12], [-0.4, 0.27, 0.13], [-0.52, 0.29, 0.13], [-0.63, 0.32, 0.11], [-0.72, 0.36, 0.09], [-0.8, 0.41, 0.09]]
+	for i in RINGS.size():
+		var r: Array = RINGS[i]
+		var many := 12 if i > 1 else 8
+		for k in many:
+			var a := (k + 0.5 * (i % 2)) * TAU / many
+			var color: String = colors[(k * 5 + i * 3) % 4]
+			if look == "fire" and i == 4: # a white band
+				color = "d8d2c0"
+			elif i == 5 and look != "fire":
+				color = colors[2]
+			paint.add(Vector3(TAU * r[1] / many * 1.12, r[2], 0.06), Vector3(sin(a) * r[1], r[0], cos(a) * r[1]), paint.paint(color, 0.75), Vector3(0, a, 0))
+	paint.add(Vector3(0.24, 0.08, 0.24), Vector3(0, -0.05, 0), paint.paint(colors[0], 0.75))
+	for side: float in [-1, 1]:
+		paint.add(Vector3(0.07, 0.2, 0.09), Vector3(side * 0.08, 0.06, 0), paint.paint("2c2a26", 0.7))
+	paint.add(Vector3(0.34, 0.12, 0.16), Vector3(0, 0.16, 0), paint.paint("3a2c1c")) # the yoke it turns with
+
+# -z is outwards, over the parapet. An old gallows, with what it was for still hanging there.
+func build_gallows(paint: RefCounted) -> void:
+	var wood: Array = ["4a3622", "3c2b1a", "54402a"]
+	var out: float = -DEEP.gallows - 0.3
+	paint.add(Vector3(0.28, 4.2, 0.28), Vector3(0, 1.7, out), paint.paint(wood[0]))
+	paint.add(Vector3(0.34, 0.2, 0.34), Vector3(0, Arena.PARAPET_H + 0.1, out), paint.paint("2c2f30", 0.6))
+	paint.add(Vector3(0.22, 0.24, 2.5), Vector3(0, 3.55, out + 1.05), paint.paint(wood[1]))
+	paint.add(Vector3(0.15, 0.15, 1.3), Vector3(0, 3.04, out + 0.52), paint.paint(wood[2]), Vector3(-0.8, 0, 0))
+	paint.add(Vector3(0.32, 0.12, 0.32), Vector3(0, 3.84, out), paint.paint(wood[2]), Vector3(0, 0.3, 0))
+	for z: float in [-0.09, 0.09]:
+		paint.add(Vector3(0.36, 0.07, 0.05), Vector3(0, 3.4, z), paint.paint("2c2a26", 0.7))
+	for side: float in [-1, 1]: # what it turns in
+		paint.add(Vector3(0.06, 0.34, 0.14), Vector3(side * 0.27, 3.28, 0), paint.paint("2c2a26", 0.7))
+	for k in 5: # a noose at the end of the beam
+		paint.add(Vector3(0.04, 0.12, 0.04), Vector3(0, 3.38 - k * 0.11, 1.0), paint.paint("8a7348"))
+	for k in 8:
+		var a := k * TAU / 8
+		paint.add(Vector3(0.1, 0.04, 0.04), Vector3(sin(a) * 0.12, 2.7 + cos(a) * 0.15, 1.0), paint.paint("8a7348"), Vector3(0, 0, -a))
+	lantern(paint, Vector3(0, 2.95, out + 0.34), Color("ffb050"))
+	if not stands:
+		return
+	for k in 4: # its feet, and what holds them down
+		var a := k * PI / 2 + PI / 4
+		var foot := Vector3(sin(a), 0, cos(a))
+		paint.add(Vector3(0.2, 0.18, 1.15), Vector3(0, 0.09, out) + foot * 0.55, paint.paint(wood[k % 3]), Vector3(0, a, 0))
+		paint.add(Vector3(0.13, 0.13, 1.25), Vector3(0, 0.62, out) + foot * 0.42, paint.paint(wood[(k + 1) % 3]), Vector3(0.95, a, 0))
+		paint.add(Vector3(0.3, 0.24, 0.26), Vector3(0, 0.14, out) + foot * 1.05, paint.paint(["6a6a64", "5a5c56"][k % 2]), Vector3(0, a + 0.3 * k, 0))
+	var post := StaticBody3D.new()
+	post.collision_layer = Arena.WORLD
+	var shape := CollisionShape3D.new()
+	shape.shape = CylinderShape3D.new()
+	shape.shape.radius = 0.3
+	shape.shape.height = 3.8
+	shape.position = Vector3(0, 1.9, out)
+	post.add_child(shape)
+	add_child(post)
+
+func build_fire(paint: RefCounted) -> void:
+	var back: float = -DEEP.fire + 0.02
+	paint.add(Vector3(0.7, 1.1, 0.06), Vector3(0, 2.6, back), paint.paint("8a120c", 0.3))
+	paint.add(Vector3(0.56, 0.96, 0.05), Vector3(0, 2.6, back + 0.03), paint.paint("2a1614", 0.2))
+	for y: float in [2.2, 3.02]:
+		paint.add(Vector3(0.6, 0.05, 0.05), Vector3(0, y, back + 0.06), paint.paint("d8d2c0"))
+	paint.add(Vector3(0.12, 0.12, DEEP.fire + 0.3), Vector3(0, 3.32, back + (DEEP.fire + 0.3) / 2), paint.paint("3c4146", 0.8))
+	paint.add(Vector3(0.08, 0.08, 0.62), Vector3(0, 3.07, back + 0.26), paint.paint("3c4146", 0.8), Vector3(-0.72, 0, 0))
+	for side: float in [-1, 1]:
+		paint.add(Vector3(0.05, 0.3, 0.1), Vector3(side * 0.22, 3.15, 0), paint.paint("3c4146", 0.8))
+	lantern(paint, Vector3(0, 3.6, back + 0.2), Color("ff3018"))
+
+func build_ship(paint: RefCounted) -> void:
+	var out: float = -DEEP.ship - 0.3
+	paint.add(Vector3(0.18, 3.5, 0.18), Vector3(0, 1.5, out), paint.paint("c8941c", 0.4))
+	paint.add(Vector3(0.36, 0.1, 0.36), Vector3(0, Arena.PARAPET_H + 0.05, out), paint.paint("2a2e32", 0.6))
+	for k in 4: # its arm bends over
+		var a := k * 0.42
+		paint.add(Vector3(0.16, 0.16, 0.42), Vector3(0, 3.2 + sin(a + 0.2) * 0.2, out + 0.1 + k * 0.33), paint.paint(["c8941c", "1c1e20"][k % 2], 0.4), Vector3(-0.5 + k * 0.17, 0, 0))
+	for side: float in [-1, 1]:
+		paint.add(Vector3(0.05, 0.36, 0.12), Vector3(side * 0.24, 3.12, 0), paint.paint("565d64", 0.8))
+	paint.add(Vector3(0.52, 0.06, 0.1), Vector3(0, 3.32, 0), paint.paint("565d64", 0.8))
+	lantern(paint, Vector3(0, 2.6, out + 0.2), Color("ffc860"))
+
+func lantern(paint: RefCounted, at: Vector3, color: Color) -> void:
+	beacon = Arena.mesh_box(Vector3(0.15, 0.2, 0.15), Arena.glow(color, 3.0), at)
+	add_child(beacon)
+	for y: float in [-0.13, 0.13]:
+		paint.add(Vector3(0.21, 0.04, 0.21), at + Vector3.UP * y, paint.paint("1c1e20", 0.6))
+	lamp.position = at + Vector3(0, -0.1, 0.5)
+	lamp.light_color = color
+	lamp.light_energy = 2.2
+	lamp.omni_range = 7.0
+
+func middle() -> Vector3:
+	return bronze.global_transform * Vector3(0, -0.45, 0)
+
+# Where those stand who want it.
+func under() -> Vector3:
+	return global_position + global_basis.z * 0.25
+
+# What it stands on is in the way of everybody.
+func stands_on() -> Vector3:
+	return global_position - global_basis.z * (DEEP.gallows + 0.3)
+
+# Whether they still come to it.
+func calls() -> bool:
+	return left > 0 and left > total * 0.2
+
+# --- Being hit ---
+
+# A shot, a blade, a fist, or somebody who was thrown.
+func struck(at: Vector3, way: Vector3) -> void:
+	wobbles += (3.4 if not dumb else 1.6) * (1.0 if (global_basis.inverse() * way).x > 0 else -1.0)
+	arena.burst(at, Color("ffd070"), 12)
+	if arena.quiet or arena.rush.bell != self or arena.next:
+		arena.play("ding", at, 0.7)
+		return
+	if dumb:
+		arena.play("dead_hit", at, 0.8, 4)
+		return
+	if not rung and not arena.rush.leads(): # what it does, whoever leads has to say (rings)
+		arena.play("ding", at, 0.6)
+	elif rung:
+		arena.play_for_all("bell", at, 1.3, -6.0)
+	arena.rush.ring()
+
+# It begins to swing.
+func swing(secs: float) -> void:
+	rung = true
+	known = true
+	total = secs
+	left = secs
+	turn = PI / 2 - 0.5
+	strokes = 0
+	arena.play("bell", middle())
+	stroke(1.0)
+
+# There's hardly anybody left to call: its clapper falls out.
+func fall_silent() -> void:
+	if rung or dumb:
+		return
+	dumb = true
+	if not clapper.is_visible_in_tree():
+		return
+	clapper.hide()
+	var iron := Arena.mesh_box(Vector3(0.15, 0.6, 0.15), Arena.matte(Color("3a3834")))
+	arena.gib_body(iron, Transform3D(Basis(), clapper.global_position + Vector3.DOWN * 0.55), AABB(Vector3(-0.08, -0.3, -0.08), Vector3(0.16, 0.6, 0.16)), Vector3(randfn(0, 0.5), -1, 0) + global_basis.z * 0.6, Arena.matte(Color("3a3834")))
+	arena.play("chain_out", clapper.global_position, 0.7)
+
+# The clapper meets it: you hear it, every lamp flinches, and it goes out over the floor.
+func stroke(much: float) -> void:
+	strokes += 1
+	var at := middle()
+	arena.play("coffin_bell", at, lerpf(0.62, 0.74, much), lerpf(-7, 7, much))
+	arena.rush.dip = maxf(arena.rush.dip, 0.35 + 0.65 * much)
+	arena.player.shake = maxf(arena.player.shake, 0.75 * much * clampf(1.3 - at.distance_to(arena.player.position) / 26, 0.25, 1))
+	arena.by_itself(wave.bind(at, much))
+
+func wave(at: Vector3, much: float) -> void:
+	var many := 44 if strokes < 2 else 22
+	for i in many:
+		var way := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / many)
+		var ring = arena.burst(at + way * 0.5, Color("ffc860"), 3, 0.05 + 0.06 * much)
+		ring.shine = 1.8 * much
+		ring.direction = way
+		ring.spread = 3
+		ring.slowest = 13
+		ring.fastest = 15
+		ring.gravity = 0.0
+		ring.life = 0.35 + 0.65 * much
+		ring.shrinks = true
+	for i in 18 if strokes < 2 else 0: # and along the floor, as if the roof had been hit
+		var way := Vector3.FORWARD.rotated(Vector3.UP, TAU * (i + 0.5) / 18)
+		var dust = arena.burst(under() + way * 0.8 + Vector3.UP * 0.12, Color("5a5249").darkened(randf() * 0.4), 11, 0.26)
+		dust.direction = way + Vector3.UP * 0.1
+		dust.spread = 9
+		dust.slowest = 3
+		dust.fastest = 15
+		dust.damping = 13
+		dust.gravity = 0.4
+		dust.life = 1.1
+		dust.shrinks = true
+	for i in 8 if strokes < 2 else 3: # and rust comes down
+		var rust = arena.burst(at + Vector3(randfn(0, 0.2), 0.3, randfn(0, 0.2)), Color("6a4020"), 6, 0.05)
+		rust.direction = Vector3.DOWN
+		rust.slowest = 0.3
+		rust.fastest = 2.5
+
+func _physics_process(delta: float) -> void:
+	clock += delta
+	var due: float = arena.city.kaboom.due(global_position)
+	if due < 0 and due > -1 and not blown:
+		swept()
+	blown = due < 0 and due > -5
+	wobbles += (-wobble * 60 - wobbles * 3.2) * delta
+	wobble += wobbles * delta
+	if left > 0:
+		if arena.city.kaboom.since > arena.City.Kaboom.ARRIVES + arena.player.fall.TIMES.down.over + 1: # nobody comes while you're on your back, so it doesn't count
+			left -= delta
+		var share := clampf(left / total, 0, 1)
+		var before := turn
+		turn += lerpf(2.1, 5.4, share) * delta
+		var most := SWINGS * pow(share, 0.62) + 0.03
+		angle = sin(turn) * most
+		if floori(before / PI - 0.5) != floori(turn / PI - 0.5): # at the end of a swing
+			stroke(share)
+		if left <= 0:
+			hangs_still()
+	else: # a little, in the wind
+		var wind: float = 0.02 + 0.05 * arena.city.now.wind * (1 - arena.cover)
+		angle = lerpf(angle, (sin(clock * 1.13) + 0.5 * sin(clock * 1.9 + 1)) * wind, minf(delta * 3, 1))
+	bronze.rotation = Vector3(0, 0, angle + wobble * 0.05)
+	tongue = lerpf(tongue, -angle * 1.25, 1 - exp(-delta * 7))
+	clapper.rotation.z = clampf(tongue - angle * 0.3, -0.42, 0.42)
+	rope.rotation.z = clampf(-angle - clapper.rotation.z + sin(clock * 1.7) * 0.05, -1.2, 1.2)
+	lamp.light_energy = 2.2 + 3.5 * arena.rush.dip if left > 0 else 2.2
+	if arena.rush.bell == self and not rung and not dumb and not arena.next and Engine.get_physics_frames() % 3 == 0: # somebody you've thrown hits it
+		for e in arena.near(middle() + Vector3.DOWN * 0.9, 1.2):
+			if e.parts and (e.goals or e.thrown) and e.parts[0].linear_velocity.length() > 9:
+				struck(middle(), e.parts[0].linear_velocity.normalized())
+				return
+
+func hangs_still() -> void:
+	left = 0.0
+	arena.play("dead_hit", middle(), 0.6, 4)
+	if not arena.next:
+		arena.play("lonely", middle(), 0.8)
+		arena.hud.announce("IT HANGS STILL")
+
+# A KABOOM gives it a new push. It only counts if it was swinging.
+func swept() -> void:
+	wobbles += 9
+	if left > 0:
+		left = total
+		stroke(1.0)
+
+# --- What it says ---
+
+func can_read() -> bool:
+	var off: Vector3 = arena.player.position - under()
+	return arena.rush.bell == self and Vector2(off.x, off.z).length() < KNOWS and absf(off.y) < 2 and left <= 0 and not arena.next
+
+# Until you've read it once, you're shown the way there.
+func wants_you() -> bool:
+	if can_read():
+		arena.rush.told = true
+	return not known and not arena.rush.told and number < 4 and not dumb and not rung and arena.rush.bell == self and arena.rush.mood in ["calm", "lull"] and not arena.next
+
+func prompt() -> String:
+	if not can_read() or rung:
+		return ""
+	if known: # you only want to hit it
+		var off: Vector3 = middle() - arena.player.camera.global_position
+		return "[V] RING IT" if not dumb and off.length() < 2.6 and off.normalized().dot(-arena.player.camera.global_basis.z) > 0.8 else ""
+	return "TOO LATE. IT'S LOST ITS TONGUE" if dumb else "[V] RING IT, OR SHOOT IT"
+
+func details() -> Array[String]:
+	var all: Array[String] = []
+	if dumb and not known:
+		all.assign(["ring the next one before the last of them come:", "all of them at once, and dead before it hangs still: one more coffin"])
+	elif not known:
+		all.assign(["everybody who's left comes at once, and to the bell first", "all dead before it hangs still: one more coffin"])
+	return all
+
+# --- Those who want it ---
+
+# One of them is under it: it reaches for it, and whoever comes later climbs on top. Moves it instead of its own step. False once it
+# has had enough, or while it's still on its way.
+func mob(e: Node3D, delta: float) -> bool:
+	var off: Vector3 = (under() - e.position) * Vector3(1, 0, 1)
+	var to_you: Vector3 = arena.player.position - e.position
+	if not calls() or e.final or e.health < e.max_health and e.at_bell > 0.4 or to_you.length() < 3.0 or e.at_bell > STAYS and total - left > ALL_GO + (e.tag % 100) / 90.0:
+		lets_go(e)
+		return false
+	if off.length() > REACH or e.crawling and off.length() > 1.4:
+		return false
+	e.at_bell += delta
+	if e.crawling or e.boss or e.kind == "brute":
+		return false
+	var step := Engine.get_physics_frames()
+	if ranked != step: # once for all of them
+		ranked = step
+		var here := under()
+		ranks = arena.get_tree().get_nodes_in_group("enemies").filter(func(o: Node3D) -> bool: return o.called != Vector3.INF and o.rising <= 0 and not o.parts and ((here - o.position) * Vector3(1, 0, 1)).length() < REACH).map(func(o: Node3D) -> int: return o.tag)
+		ranks.sort()
+	var rank := ranks.bsearch(e.tag) # the later ones go higher, and they're never quite agreed about it
+	var layer := 0 if rank < 4 else 1 if rank < 8 else 2
+	var around: float = rank * 2.4 + sin(clock * 0.7 + e.tag % 7) * 0.4
+	var spot: Vector3 = under() + Vector3(sin(around), 0, cos(around)) * [0.95, 0.62, 0.3][layer]
+	spot -= global_basis.z * minf((spot - under()).dot(global_basis.z) + 0.35, 0) # nobody stands in the parapet
+	var high: float = arena.floor_y(number) + [0.0, 0.72, 1.3][layer] + (0.06 * sin(clock * 5 + e.tag % 9) if layer else 0.0)
+	var want: Vector3 = spot - e.position
+	want.y = 0
+	e.velocity = want.limit_length(1) * 3.2 + Vector3.UP * (clampf((high - e.position.y) * 6, -5, 3.4) if layer else e.velocity.y - 18 * delta)
+	e.move_and_slide()
+	var at_it: Vector3 = middle() - e.position
+	if (step + e.tag) % 2: # twenty of them in a heap are enough work: each only moves its arms and legs in every other step
+		return true
+	delta *= 2
+	e.face(at_it, delta)
+	e.shamble(maxf(want.length(), 0.25) * delta * 2)
+	if layer: # knees and elbows into those below
+		e.turn(e.HIPS, -0.5, sin(clock * 3 + e.tag % 5) * 0.2, sin(clock * 4 + e.tag % 6) * 0.2, 0.5)
+		for k in 2:
+			e.turn(2 + k * 2, 0.9 + sin(clock * 6 + k * 3 + e.tag % 8) * 0.5, 0, (k * 2 - 1) * 0.35, 0.5)
+			e.turn(7 + k * 2, -1.2, 0, 0, 0.5)
+	var into: Transform3D = e.body.global_transform.affine_inverse()
+	for k in 2: # both hands for it, one after the other
+		var grabs := middle() + Vector3(sin(clock * 5 + k * 2.6 + e.tag % 10) * 0.35, sin(clock * 7.3 + k * 2 + e.tag % 11) * 0.3 - 0.1, cos(clock * 4.1 + k) * 0.2)
+		e.reach(3 + k * 2, into * grabs, Vector3(k * 2 - 1.0, -0.3, 0.6), 0.6)
+	e.turn(1, clampf(atan2(at_it.y - 1.4, 0.8), -0.3, 0.9), 0, sin(clock * 3 + e.tag % 4) * 0.3, 0.5)
+	if randf() < 0.024:
+		wobbles += randfn(0, 1.0)
+		arena.play("ding", middle(), randf_range(0.5, 0.7), -9)
+	return true
+
+func lets_go(e: Node3D) -> void:
+	e.called = Vector3.INF
+	e.at_bell = 0.0
+	if e.position.y > e.ground + 0.3:
+		e.stumble_on()

@@ -7,7 +7,7 @@ extends RefCounted
 # first what happened (`tell`: a name and some values, never lost, in the order they were sent), then how everything looks right
 # now, where only the newest counts.
 
-const PROTOCOL := "24" # raise it when a message changes, and players with an older version are told to reload
+const PROTOCOL := "25" # raise it when a message changes, and players with an older version are told to reload
 const PACE := 1 / 20.0
 const SILENT := 3.0 # seconds without a word from somebody, and their tab is asleep or their line is dead
 const PATIENCE := 6.0 # seconds you wait for a broken line before you go on alone

@@ -564,6 +564,10 @@ func paint_can(at: Vector2, id: String, big: float, seen: float) -> void:
 # ground. Kill one, and one falls. They lean in when it gets bad, and the last few are big.
 func paint_watchers() -> void:
 	var left := clampi(arena.alive + arena.still_to_come() - arena.debt.unnoticed(), 0, 99)
+	var rush = arena.rush
+	var ahead: Vector3 = arena.player.basis.inverse() * rush.heeds # they hang between you and the world, looking at you. What comes from there they turn round for
+	var looks: float = (PI - absf(atan2(ahead.x, -ahead.z))) * (1.0 if ahead.x >= 0 else -1.0) * float(rush.looks > 0)
+	var rings: float = rush.bell.angle if rush.bell and rush.bell.left > 0 else 0.0
 	var there := watchers.filter(func(w: Dictionary) -> bool: return w.falls < 0)
 	while there.size() < left:
 		var w := {at = fposmod(watchers.size() * 0.618 + randf() * 0.04, 1) * 2 - 1, falls = -1.0, down = 0.0, seed = randi() % 1000, turn = 0.0, spins = randf_range(-5, 5)}
@@ -577,7 +581,7 @@ func paint_watchers() -> void:
 	watchers = watchers.filter(func(w: Dictionary) -> bool: return w.falls < 0.75)
 	if watchers.is_empty():
 		return
-	var near := clampf(maxf(maxf(arena.danger.level * 1.3, 1.5 - killed_for * 0.35), 0.85 if left <= 3 and goal_text == "" else 0.0), 0.34, 1)
+	var near := clampf(maxf(maxf(arena.danger.level * 1.3, 1.5 - killed_for * 0.35), 0.85 if left <= 3 and goal_text == "" or rush.heed > 0 or rings else 0.0), 0.34, 1)
 	shows.watch = move_toward(shows.get("watch", 0.0), near, ago * 2)
 	var close: float = shows.watch
 	var boss: bool = is_instance_valid(arena.boss) and arena.boss.health > 0
@@ -590,16 +594,18 @@ func paint_watchers() -> void:
 	ink.draw_polygon(PackedVector2Array([Vector2(middle - reach - 90, 0), Vector2(middle + reach + 90, 0), Vector2(middle + reach, 40 * big * close), Vector2(middle - reach, 40 * big * close)]), PackedColorArray([black, black, none, none]))
 	var i := 0
 	for w in watchers:
-		var awake: bool = i < arena.alive
+		var awake: bool = i < arena.alive or rush.looks > 0 # then even those in the ground have heard it
 		i += int(w.falls < 0)
 		if w.falls < 0 and i > LOOK_DOWN:
 			continue
 		w.down = move_toward(w.down, 1.0, ago * 3)
+		w.turn = lerpf(w.turn, looks, 1 - exp(-ago * (4 + w.seed % 6))) # not all at once
+		w.rings = rings * (0.7 + w.seed % 4 * 0.12)
 		watcher(Vector2(middle + w.at * reach, 0), w, big * (0.86 + w.seed % 5 * 0.07), close, awake)
 		if w.falls >= 0:
 			w.falls += ago
 	ink.draw_set_transform(Vector2.ZERO)
-	if left > 0 and goal_text == "" and (left <= 5 or killed_for < 1.6): # where they never stop coming it would only mislead you
+	if left > 0 and goal_text == "" and not arena.next and (left <= 5 or killed_for < 1.6): # where they never stop coming it would only mislead you
 		var seen := 1.0 if left <= 5 else clampf((1.6 - killed_for) * 2, 0, 1)
 		text(Vector2(middle + reach + 34 * big, 32), "%d LEFT" % left, 24, Color(BONE, seen * 0.95), -1)
 
@@ -607,7 +613,7 @@ func paint_watchers() -> void:
 func watcher(at: Vector2, w: Dictionary, big: float, close: float, awake: bool) -> void:
 	var t: float = time * (0.6 + w.seed % 7 * 0.13) + w.seed
 	var hang: float = (4 + 15 * close + (w.seed % 9) * 1.1 + sin(t) * 2.2) * big * w.down
-	var lean := sin(t * 0.7) * 0.16 + sin(t * 3.1) * 0.05 * close
+	var lean: float = sin(t * 0.7) * 0.16 + sin(t * 3.1) * 0.05 * close + w.get("rings", 0.0) # they swing with the bell
 	var gone := 0.0
 	if w.falls >= 0:
 		hang += w.falls * 60 + w.falls * w.falls * 620
@@ -626,24 +632,33 @@ func watcher(at: Vector2, w: Dictionary, big: float, close: float, awake: bool) 
 			for k in 3:
 				ink.draw_rect(Rect2(-4 + k * 3, arm - 1, 2, 5 + (w.seed + k) % 3), skin)
 			ink.draw_set_transform(at + Vector2(sin(t * 0.5) * 3, hang), lean, Vector2.ONE * big)
-	ink.draw_rect(Rect2(-9, 0, 18, 16), skin)
-	ink.draw_rect(Rect2(-7, -5 - 3 * close, 14, 4), skin.darkened(0.3)) # its jaw hangs open
+	var narrow := 1 - 0.2 * absf(sin(w.turn)) # from the side
+	ink.draw_rect(Rect2(-9 * narrow, 0, 18 * narrow, 16), skin)
+	ink.draw_rect(Rect2(-7 * narrow + 3 * sin(w.turn), -5 - 3 * close, 14 * narrow, 4), skin.darkened(0.3)) # its jaw hangs open
 	ink.draw_rect(Rect2(-9, 15, 18, 1.5), Color(Color("a8c8ba"), 0.5 * close * (1 - gone))) # some moon on its scalp
 	ink.draw_rect(Rect2(-9, 3, 1.5, 12), Color(Color("a8c8ba"), 0.25 * close * (1 - gone)))
 	var blink := sin(t * 2.3 + w.seed) > 0.985
 	if w.falls >= 0 or not awake or blink:
 		if w.falls < 0:
 			for side: float in [-1.0, 1.0]:
-				ink.draw_rect(Rect2(side * 4 - 2, 7, 4, 1.2), Color("7a6a2a"))
+				var flat := cos(w.turn + side * 0.46)
+				if flat > 0.12:
+					ink.draw_rect(Rect2(sin(w.turn + side * 0.46) * 9 - 2 * flat, 7, 4 * flat, 1.2), Color("7a6a2a"))
 		else:
 			for side: float in [-1.0, 1.0]:
 				ink.draw_line(Vector2(side * 4 - 2, 5), Vector2(side * 4 + 2, 9), Color(Color("ff3a22"), 1 - gone), 1.6)
 		return
-	var glow := Color("ffd23a").lerp(Color("ff5a2a"), clampf(close * 1.4 - 0.7, 0, 1) * 0.7)
+	var last: bool = is_instance_valid(arena.rush.last_one) and arena.rush.last_one.final
+	var glow := Color("ffd23a").lerp(Color("ff5a2a"), clampf(close * 1.4 - 0.7, 0, 1) * 0.7) if not last else Color("ff2412")
 	for side: float in [-1.0, 1.0]:
-		ink.draw_circle(Vector2(side * 4, 7.5), 5.5, Color(glow, 0.16 * close))
-		ink.draw_rect(Rect2(side * 4 - 2.2, 6, 4.4, 2.6 + close), Color(glow, 0.55 + 0.45 * close))
-		ink.draw_rect(Rect2(side * 4 - 0.8 + sin(t * 1.3) * 1.2, 6.4, 1.5, 1.8 + close), Color(0.1, 0.02, 0))
+		var round_it: float = w.turn + side * 0.46 # where that eye is on its head, from the side that you see
+		var flat := cos(round_it)
+		if flat < 0.12: # it's looking the other way
+			continue
+		var x := sin(round_it) * 9.0
+		ink.draw_circle(Vector2(x, 7.5), 5.5 if not last else 8.0, Color(glow, 0.16 * close))
+		ink.draw_rect(Rect2(x - 2.2 * flat, 6, 4.4 * flat, 2.6 + close), Color(glow, 0.55 + 0.45 * close))
+		ink.draw_rect(Rect2(x - 0.8 * flat + sin(t * 1.3) * 1.2 * flat, 6.4, 1.5 * flat, 1.8 + close), Color(0.1, 0.02, 0))
 
 # Another kind of floor: what it wants, and a rope that gets shorter as it burns.
 func paint_goal() -> void:
@@ -677,6 +692,8 @@ func paint_way() -> void:
 	var limb: Variant = arena.player.graft.points_out()
 	if limb: # nobody knows that you can, until they have
 		point_at(limb.global_position + Vector3.UP * 0.5, 2.3, "NAIL HIS ARM ON", BONE)
+	if arena.rush.bell and arena.rush.bell.wants_you():
+		point_at(arena.rush.bell.middle() + Vector3.UP * 0.5, 5.0, "A BELL", AMBER)
 	if arena.next and asked == "": # or it'd be in front of what you're reading
 		point_at(arena.stairs_foot(), 16.0 if arena.coffins else 4.0, "STAIRS", AMBER) # closer than that it would cover their signs
 
@@ -958,6 +975,9 @@ func paint_prompt() -> void:
 		what = arena.debt.prompt()
 	if what == "":
 		what = arena.rest.prompt()
+	var bell: bool = what == "" and arena.rush.bell != null
+	if bell:
+		what = arena.rush.bell.prompt()
 	if what != asked:
 		if asked == "":
 			asked_for = 0
@@ -976,7 +996,7 @@ func paint_prompt() -> void:
 	var size := fitting(what, room, [24, 20, 17])
 	var width := plain.get_string_size(what, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + first
 	var price := heavy.get_string_size(cost, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x + 22 if cost else 0.0
-	var more: Array[String] = arena.shop.details() if not stands else grabs.more()
+	var more: Array[String] = arena.rush.bell.details() if bell else arena.shop.details() if not stands else grabs.more()
 	var wide := width + price
 	for line in more:
 		wide = maxf(wide, plain.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x)
