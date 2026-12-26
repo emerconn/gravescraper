@@ -62,6 +62,9 @@ func until(what: Callable, most: float) -> bool:
 		await physics_frame
 	return false
 
+func in_wall(a, what) -> bool:
+	return a.map.get(a.cell_of(what.position)) == "#" and what.position.y < a.floor_y(a.wave) + a.WALL_H
+
 func ram(a, p) -> void:
 	# Who comes
 	var orders := {}
@@ -242,6 +245,26 @@ func ram(a, p) -> void:
 	await frames(30)
 	b.hurt(1)
 	check(b.frozen == 0 and b.health > b.max_health / 2, "frozen, it breaks out")
+
+	# It jumps over a wall, but never through one, and what it throws doesn't either
+	for of: Array in [["leap", 6.0, 0.0], ["leap", 6.0, 4.0], ["lob", 8.0, 0.0], ["lob", 8.0, 4.0], ["lob", 8.0, 6.0]]:
+		you(a, p, mid + Vector3(0, 0, of[1]))
+		b = chief(a, mid + Vector3(0, 0, -6), "boss")
+		b.rotation.y = PI
+		var cells: Array = range(-3, 4).map(func(k: int) -> Vector2i: return a.cell_of(mid + Vector3(k * a.CELL, 0, of[2])))
+		var were: Array = cells.map(func(c: Vector2i) -> String: return a.map[c])
+		for c: Vector2i in cells:
+			a.map[c] = "#"
+		b.begin(of[0])
+		var inside := 0
+		for i in 100 if of[0] == "leap" else 160:
+			await physics_frame
+			inside += int(in_wall(a, b)) + get_nodes_in_group("boulders").filter(func(r) -> bool: return in_wall(a, r)).size()
+		for k in cells.size():
+			a.map[cells[k]] = were[k]
+		var near: bool = of[1] - of[2] < 3 # you're safe right behind it
+		var gets: bool = b.position.distance_to(p.position) < 2.5 if of[0] == "leap" else p.health < 1000
+		check(inside == 0 and gets != near, "%s with a wall %.0f m in front of you: %s, and it's never in it (%d steps)" % [of[0], of[1] - of[2], "gets you" if gets else "doesn't get you", inside])
 
 	# It never gets stuck, and there's nowhere it doesn't get you
 	for n: int in [5, 25]:

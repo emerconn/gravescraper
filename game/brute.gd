@@ -681,7 +681,7 @@ func leap(before: float, delta: float) -> void:
 	if now(before, LEAP.crouch):
 		var me = arena.player
 		from_at = position
-		to_at = open_near(me.position + (me.velocity * Vector3(1, 0, 1) * 0.4).limit_length(3))
+		to_at = lands_near(me.position + (me.velocity * Vector3(1, 0, 1) * 0.4).limit_length(3))
 		does("jumps", from_at, to_at, LEAP.air)
 	var u := clampf((t - LEAP.crouch) / LEAP.air, 0, 1)
 	if u < 1:
@@ -724,6 +724,25 @@ func open_near(at: Vector3) -> Vector3:
 				least = middle.distance_squared_to(at)
 				best = middle
 	return best
+
+# And the nearest it gets to by jumping, which is in front of a wall that's too close to you.
+func lands_near(at: Vector3) -> Vector3:
+	for k in 7:
+		var there := open_near(at.lerp(position, k / 7.0))
+		if gets_over(there):
+			return there
+	return position
+
+# Whether it's above every wall between here and there when it jumps, with both its shoulders.
+func gets_over(to: Vector3) -> bool:
+	var aside := (to - position).cross(Vector3.UP).normalized() * 0.6
+	for k in range(1, 24):
+		var u := k / 24.0
+		if 4 * LEAP.high * u * (1 - u) < Arena.WALL_H:
+			for side: float in [-1, 0, 1]:
+				if arena.map.get(arena.cell_of(position.lerp(to, u) + aside * side)) == "#":
+					return false
+	return true
 
 func crouched(seat: Vector3, lean: Vector3) -> Array:
 	var low := smoothstep(0, LEAP.crouch, t) if t < LEAP.crouch else 1 - smoothstep(LEAP.crouch + LEAP.air + 0.1, LEAP.crouch + LEAP.over, t)

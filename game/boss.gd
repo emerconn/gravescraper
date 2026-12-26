@@ -257,7 +257,8 @@ class Boulder extends Node3D:
 			dust.fastest = 0.8
 			dust.shrinks = true
 		var p = arena.player
-		if u < 1 and position.distance_to(p.position + Vector3.UP) > 1.1:
+		var walled: bool = arena.map.get(arena.cell_of(position)) == "#" and position.y < to.y + Arena.WALL_H
+		if u < 1 and not walled and position.distance_to(p.position + Vector3.UP) > 1.1:
 			return
 		if p.position.distance_to(position + Vector3.DOWN * 0.4) < REACH * (0.6 + 0.4 * big) and p.dodged > p.DODGE.safe and not p.down:
 			p.hurt(hurts, position)
@@ -287,4 +288,8 @@ func boulder(from: Vector3, to: Vector3, hurts: int, big := 0.9, takes := 0.0) -
 	b.big = big
 	b.takes = takes if takes else clampf(from.distance_to(to) / 13, 0.75, 1.5)
 	b.high = maxf(from.distance_to(to) * 0.12, 0.8)
+	for k in range(1, 20): # over the wall you're behind. Right behind it you're safe: that high it can't throw, and it breaks on the wall
+		var u := k / 20.0
+		if arena.map.get(arena.cell_of(from.lerp(to, u))) == "#":
+			b.high = clampf((to.y + Arena.WALL_H + big * 0.6 - lerpf(from.y, to.y, u)) / (4 * u * (1 - u)), b.high, 7.0)
 	arena.game.add_child(b)
