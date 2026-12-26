@@ -490,7 +490,9 @@ func show(delta: float) -> void:
 	match what:
 		"bomb": show_bomb(delta)
 		"ammo": show_belts(delta)
-		"axe": glow.light_energy = 1.7 + 0.8 * maxf(sin(e.clock * 2.2), 0)
+		"axe":
+			if is_instance_valid(glow): # it goes with his head
+				glow.light_energy = 1.7 + 0.8 * maxf(sin(e.clock * 2.2), 0)
 
 func show_bomb(delta: float) -> void:
 	var piece: Dictionary = e.pieces[mine[0]]
