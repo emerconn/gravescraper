@@ -15,6 +15,7 @@ const Axe := preload("res://game/axe.gd")
 # The first one that's there is it. near: metres. ahead: how much in front of you: 1 is exactly where you look, 0 beside you. early: how
 # long before that a press of F still counts, in seconds.
 const ALL := {
+	rail = {early = 0.4}, # something to hold on to, when the floor leans or is about to (lean.gd)
 	axe = {near = 2.1, ahead = 0.55, early = 0.25}, # in somebody's skull, or standing in the floor (axe.gd)
 	shop = {}, # whatever you walk up to and use: it knows itself how near (shop.gd)
 	coffin = {}, # the iron one, open (mech.gd)
@@ -145,6 +146,10 @@ func more_warhead(w: Node3D) -> Array[String]:
 		return ["he cracked it: one shot, and it's only a grenade now", "V kicks it"]
 	return ["one shot, and the whole city burns", "V kicks it. Over the edge it goes off in the street"]
 func take_warhead(w: Node3D) -> void: arena.carriers.kick_it(w, false)
+
+func find_rail() -> Variant: return arena.crane if arena.crane and arena.lean.may_grab() != null else null
+func says_rail(_crane: Node3D) -> String: return "[F] Hold on"
+func take_rail(_crane: Node3D) -> void: arena.lean.take(arena.lean.may_grab())
 
 func find_shop() -> Variant: return arena.shop
 func says_shop(s: Node3D) -> String: return s.prompt()

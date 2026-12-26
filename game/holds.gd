@@ -43,6 +43,7 @@ const ALL := {
 	pocket = {rank = 2, needs = LEFT | RIGHT, leaves = MOVE | JUMP | LOOK | HURT, pace = 0.55, away = true}, # something on 3 or 4 (kit.gd)
 	soda = {rank = 2, needs = LEFT | RIGHT, leaves = MOVE | JUMP | LOOK | HURT, pace = 0.55, away = true},
 	cord = {rank = 2, needs = LEFT | RIGHT, leaves = MOVE | JUMP | LOOK | HURT, pace = 0.55, away = true}, # of a generator
+	rail = {rank = 3, needs = LEFT, leaves = MOVE | LOOK | SHOOT | HURT}, # you hold on to something, because the floor leans (lean.gd)
 	axe = {rank = 0, needs = LEFT, leaves = MOVE | DODGE | JUMP | LOOK | SHOOT | USE | HURT}, # out of somebody's skull (axe.gd). It goes in your belt for anything else
 	throat = {rank = 1, needs = LEFT, leaves = MOVE | DODGE | LOOK | SHOOT | HURT}, # you have one of them by it (throat.gd)
 	club = {rank = 1, needs = LEFT, leaves = MOVE | DODGE | JUMP | LOOK | SHOOT | HURT}, # and then only their arm (club.gd)

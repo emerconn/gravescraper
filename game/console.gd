@@ -18,8 +18,9 @@ box [rag, rounds, steel, wonder, machine, hair, wet, warm, breath or whole]
 carry <what>        somebody comes who has it on him: bomb, ammo or axe
 drop <what>         puts it in front of you: nuke (the warhead), ammo or axe
 spawn <zombie> [how many]
-floor <number>      go straight to a floor
+floor <number>      go straight to a floor. 7 hangs from a crane
 back [number]       a floor you've been on, as you left it, in the dark. The one below if you don't say
+tip [degrees]       the floor leans the way you look, 14 if you don't say. 0 is level again
 kill                kills every zombie
 thrown [how many]   so many of those you threw off are on their way back up
 clear               finishes this floor, so you can see the coffins
@@ -27,7 +28,7 @@ sound <name>        plays a sound
 haunt <lamp, door, rise, roof, sky, slap, hold, dark, knock or off>   what somebody with a phone could do to you. haunt invite: the code
 Names can be shortened: give grav. Tab fills them in."""
 const DROPS := {nuke = {what = "bomb", name = "A warhead"}, ammo = {what = "ammo", name = "Belts and a crate"}, axe = {what = "axe", name = "An axe"}}
-const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "floor", "back", "kill", "thrown", "clear", "sound", "haunt", "help"]
+const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "floor", "back", "tip", "kill", "thrown", "clear", "sound", "haunt", "help"]
 
 var arena: Node3D
 var out := Label.new()
@@ -246,6 +247,14 @@ func run(line: String) -> String:
 				return "Not with friends" if arena.coop else "You haven't been there in this run, or too long ago"
 			arena.go_back(to)
 			return "Floor %d, as you left it" % to
+		"tip":
+			var degrees := number if number >= 0 else 14
+			if arena.shell:
+				return "Only where you see the sky"
+			if arena.crane:
+				arena.crane.leans = [-p.basis.z, degrees] if degrees else []
+			arena.lean.to(-p.basis.z, degrees)
+			return "It leans %d degrees" % degrees if degrees else "It levels out"
 		"sound":
 			if arg not in Sfx.all:
 				return "Which sound? " + ", ".join(Sfx.all.keys())

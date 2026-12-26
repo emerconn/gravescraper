@@ -129,7 +129,7 @@ func _physics_process(delta: float) -> void:
 	look.get_node("rotor").rotation.y += delta * 27
 	look.get_node("tail").rotation.x += delta * 44
 	call(mood, delta)
-	position += velocity * delta
+	position = arena.lean.drift(position) + velocity * delta # it stays level with the city, whatever your floor does
 	chopping(1.0)
 
 # Where all the other ones are, also those of friends.
@@ -193,7 +193,7 @@ func fly(want: Vector3, facing: Vector3, strong: float, delta: float, nose := 0.
 	var to := facing - position
 	yaw += (angle_difference(heading, atan2(-to.x, -to.z)) * 4.5 - yaw * 3.0) * delta # its tail swings past, and back
 	heading += yaw * delta
-	var up := (Vector3.UP * 9.8 + lean * Vector3(1, 0.3, 1) - velocity * Vector3(1, 0, 1) * 0.12).normalized()
+	var up: Vector3 = (arena.lean.down * -9.8 + lean * Vector3(1, 0.3, 1) - velocity * Vector3(1, 0, 1) * 0.12).normalized()
 	var ahead := Vector3.FORWARD.rotated(Vector3.UP, heading)
 	var x := ahead.cross(up).normalized()
 	basis = basis.slerp(Basis(x, up, x.cross(up)) * Basis(Vector3.RIGHT, -nose), 1 - exp(-delta * 4)).orthonormalized()
@@ -210,13 +210,13 @@ func rise(delta: float) -> void:
 		turn_to("hunt")
 
 func hunt(delta: float) -> void:
-	var fighting: bool = arena.alive > 0 and not arena.next
+	var fighting: bool = arena.alive > 0 and not arena.is_cleared()
 	if fighting:
 		left -= delta
 		idle = 0
 	else:
 		salvo = 0
-		idle += delta * float(not arena.next)
+		idle += delta * float(not arena.is_cleared())
 	if left <= 0 or idle > WAITS or arena.over:
 		turn_to("leave")
 		return

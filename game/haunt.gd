@@ -514,7 +514,7 @@ func ask(what: String, at: Vector3, to := Vector3.ZERO, key := Vector2i.ZERO, fr
 	var no := func(why: int) -> bool:
 		news.append([NO, at, why])
 		return false
-	if arena.over or arena.next or arena.wave < 1 or blind > 0 or arena.city.kaboom.sweeping():
+	if arena.over or arena.is_cleared() or arena.wave < 1 or blind > 0 or arena.city.kaboom.sweeping():
 		return no.call(1)
 	if blood < COSTS[what] and not free:
 		return no.call(2)

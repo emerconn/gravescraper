@@ -119,6 +119,10 @@ var spared := 0 # health that a hit has to leave it
 var frozen := 0.0
 var reddens: Tween # for a moment, when it's hit
 var sliding := Vector3.ZERO # across the floor, as a block of ice
+var slipping := {} # down a floor that leans, on its feet (lean.gd). Empty while it stands
+var fours := false # it has slid all the way down, and comes back up on hands and feet
+var lip := Arena.PARAPET_H # how high what it climbs over is
+var rope := {} # it's on its way down one of the crane's chains (crane.gd). Empty for everybody else
 var snapped := 0 # the last time the cold cost it a limb
 var held := 0.0
 var held_at := Vector3.ZERO
@@ -500,6 +504,9 @@ func shamble(moved: float) -> void:
 		return
 	if crawling:
 		crawl()
+	elif arena.lean.far > arena.lean.PAWS and (kind == "runner" or fours) and strike > wind_up + STRIKE and kept <= 0:
+		keep_step()
+		arena.lean.paws(self, delta)
 	else:
 		walk()
 
@@ -800,6 +807,9 @@ static func height(t: float) -> float:
 
 # One hand bursts out of the earth, then both take hold of the edge and haul the rest up.
 func climb(delta: float) -> void:
+	if rope:
+		arena.crane.climbs_down(self, delta)
+		return
 	if below > 0:
 		arena.debt.scale_wall(self, delta)
 		return
@@ -809,7 +819,7 @@ func climb(delta: float) -> void:
 		peeks -= delta
 		rising += delta
 	var t := 1 - maxf(rising, 0) / RISE
-	var lip := Arena.PARAPET_H if vaults else 0.0
+	var lip := self.lip if vaults else 0.0
 	var stares := smoothstep(0.24, 0.42, t) * (1 - smoothstep(0.46, 0.62, t)) if came_back and vaults else 0.0 # at you
 	position.y = ground + lip - DEPTH * size * (1 - height(t)) + 0.24 * stares * size
 	if vaults:
@@ -821,7 +831,7 @@ func climb(delta: float) -> void:
 			transform = blend_from.interpolate_with(upright, smoothstep(0, 1, 1 - maxf(blends, 0) / BLENDS))
 		if rising <= 0:
 			velocity = Vector3.ZERO
-			if randf() < 0.45: # head first
+			if randf() < 0.45 and arena.lean.far < 6: # head first. Not where it would roll off again
 				limp()
 				shove(-vaults * randf_range(2, 3.5) + Vector3.UP)
 			vaults = Vector3.ZERO
@@ -875,19 +885,22 @@ func _physics_process(delta: float) -> void:
 		chief.step(delta)
 	if goes_down:
 		tumble(delta)
-		if position.y < arena.City.STREET + 1:
+		if position.y < (arena.City.STREET + 1 if not arena.crane else ground - arena.crane.LONG):
 			queue_free()
 		return
 	if position.y < ground - FALL and rising <= 0:
-		goes_down = arena.debt.over(self) # it may be back (debt.gd)
+		goes_down = arena.debt.over(self) or arena.crane != null # it may be back (debt.gd). From a floor that leans you see them fall all the way
 		if not arena.debt.caught(self): # or lands on a car
 			arena.city.street.takes(self)
 		if health > 0:
 			kick = parts[0].linear_velocity if parts else velocity
-			var had := [arena.cash, arena.score, arena.best]
+			var had := [arena.cash, arena.score, arena.best, arena.crane.owed if arena.crane else 0]
 			var pays := 300 if arena.has("evict") else 50
 			if not unpaid:
-				arena.hud.announce("OFF THE ROOF +%d" % pays)
+				if arena.crane:
+					arena.crane.goes_down(pays)
+				else:
+					arena.hud.announce("OFF THE ROOF +%d" % pays)
 				arena.earn(pays)
 				if arena.has("evict"):
 					arena.player.mend(15)
@@ -896,6 +909,8 @@ func _physics_process(delta: float) -> void:
 				arena.cash = had[0]
 				arena.score = had[1]
 				arena.best = had[2]
+				if arena.crane:
+					arena.crane.owed = had[3]
 		if not goes_down or not parts:
 			queue_free()
 		return
@@ -912,10 +927,15 @@ func _physics_process(delta: float) -> void:
 		stake.step(delta)
 		return
 	if upset and frozen <= 0:
+		if arena.lean.pours_out(): # nobody sways at an edge that drops
+			limp()
+			return
 		upset.step(delta)
 		return
 	if toppling > 0:
 		topple(delta)
+		return
+	if arena.lean.far > 0 and pinned <= 0 and not sliding and arena.lean.carries(self, delta):
 		return
 	if getting_up > 0 and frozen <= 0 and pinned <= 0:
 		slow -= delta
@@ -1096,6 +1116,7 @@ func face(way: Vector3, delta: float) -> void:
 	rotation.y += turning * delta
 
 func drive(want: Vector3, delta: float) -> void:
+	want = arena.lean.climbs(self, want)
 	var grip := (30.0 if crawling else 13.0 if kind != "runner" else 22.0) * delta
 	velocity.x = move_toward(velocity.x, want.x, grip)
 	velocity.z = move_toward(velocity.z, want.z, grip)
@@ -1236,7 +1257,7 @@ func disturbed() -> bool:
 
 # Not in the middle of anything, so somebody else can go on with it.
 func calm() -> bool:
-	return not disturbed() and not clutch and frozen <= 0 and getting_up <= 0 and casting < 0 and rising <= 0 and kept <= 0 and strike > wind_up + STRIKE
+	return not disturbed() and slipping.is_empty() and not clutch and frozen <= 0 and getting_up <= 0 and casting < 0 and rising <= 0 and kept <= 0 and strike > wind_up + STRIKE
 
 # It has just become yours, and it may have been in the middle of something you know nothing about.
 func taken_over() -> void:
@@ -1499,9 +1520,11 @@ func die() -> void:
 	add_to_group("bodies")
 	if crawling and arena.has("splash"):
 		arena.blast.call_deferred(position + Vector3.UP * 0.4, 3.4, 90)
+	var fell := not rope.is_empty()
 	if vaults: # it lets go, and it's a long way down
 		rising = 0
 		below = 0
+		rope = {}
 	var buried := rising > 0
 	if buried and not torn_out(): # still in the ground
 		collision_layer = 0
@@ -1509,7 +1532,7 @@ func die() -> void:
 		var sink := create_tween()
 		sink.tween_property(self, "position:y", position.y - DEPTH, 0.6)
 		sink.tween_callback(queue_free)
-	elif not buried and lingers():
+	elif not buried and not fell and lingers():
 		death = "torch" if torch else ["knees", "knees", "back", "spin"].pick_random() if kind != "host" else "knees"
 		dying = DEATHS[death]
 	else:
@@ -2263,6 +2286,8 @@ func tint() -> void:
 
 # Out of the ground right away, so it can be moved.
 func unearth() -> void:
+	if rope:
+		arena.crane.off_rope(self)
 	if rising > 0:
 		rising = 0
 		below = 0
@@ -2274,6 +2299,8 @@ func limp(joined := true) -> void:
 		arena.hush(fire_cry)
 	if parts:
 		return
+	if rope:
+		arena.crane.off_rope(self)
 	if clutch:
 		clutch.let_go(false)
 	if casting >= 0:
@@ -2324,6 +2351,17 @@ func limp(joined := true) -> void:
 		stake.let_go()
 	if upset:
 		upset.lets_go()
+
+# It has slid off its feet, or over the edge (lean.gd).
+func goes_limp() -> void:
+	remove_meta("goes")
+	slipping = {}
+	if parts or health <= 0:
+		return
+	collision_mask |= Arena.FENCE
+	limp()
+	thrown = true
+	resting = 0
 
 func join(b: RigidBody3D, to: RigidBody3D, at: Vector3, bend: float) -> Joint3D:
 	var j := ConeTwistJoint3D.new()
@@ -2589,7 +2627,7 @@ func tumble(delta: float) -> void:
 	if soft and health > 0:
 		Headlong.flies(self)
 	if health <= 0:
-		if not keeps:
+		if not keeps and (not arena.crane or not arena.crane.keeps()): # they count there
 			left -= delta * (0.4 if get_tree().get_node_count_in_group("necromancers") else 1.0) # something to work with
 		drip_time -= delta
 		if drip_time <= 0 and left > BODY_TIME - 2.5 and not keeps: # a trail, then a pool
@@ -2652,6 +2690,7 @@ func tumble(delta: float) -> void:
 	speed_before = torso.linear_velocity
 	if health <= 0:
 		return
+	arena.lean.claws(self, delta)
 	resting = resting + delta if torso.linear_velocity.length() < 1.2 else 0.0
 	if impact and (stopped or resting > 0.2):
 		var landed := impact

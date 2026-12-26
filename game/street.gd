@@ -34,6 +34,7 @@ void vertex() {
 	way = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 	tint = COLOR;
 	look = INSTANCE_CUSTOM;
+	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * seen_at(at);
 }
 void fragment() {
 	float power_on = lit(at.xz) * (1.0 - glare * 0.8);
@@ -44,8 +45,8 @@ void fragment() {
 	if (look.z > 2.5) { color = tint.rgb * (0.06 + 2.6 * power_on); }
 	else if (look.z > 1.5) { color = mix(tint.rgb * 0.12, vec3(3.2, 3.0, 2.4), alarm * (1.0 - blinks)); }
 	else if (look.z > 0.5) { color = mix(tint.rgb * 0.12, vec3(4.2, 1.7, 0.1), alarm * blinks); }
-	vec3 to = at - CAMERA_POSITION_WORLD;
-	ALBEDO = through_air(color, CAMERA_POSITION_WORLD, normalize(to), length(to));
+	vec3 eye = out_there(CAMERA_POSITION_WORLD), to = at - eye;
+	ALBEDO = through_air(color, eye, normalize(to), length(to));
 	FOG = vec4(0.0);
 }
 """
@@ -62,6 +63,7 @@ void vertex() {
 	spot = UV * 2.0 - 1.0;
 	tint = COLOR;
 	look = INSTANCE_CUSTOM;
+	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * seen_at(at);
 }
 void fragment() {
 	float cells = look.z > 0.5 ? 14.0 : 9.0;
@@ -77,10 +79,10 @@ void fragment() {
 	} else {
 		much *= much * lit(at.xz) * (1.0 - glare);
 	}
-	vec3 to = at - CAMERA_POSITION_WORLD;
+	vec3 eye = out_there(CAMERA_POSITION_WORLD), to = at - eye;
 	float long = length(to);
 	float left = exp(-long * thick * 0.7);
-	if (front > 0.0 && front < 1500.0) { left *= wall(CAMERA_POSITION_WORLD, to / long, long).a; }
+	if (front > 0.0 && front < 1500.0) { left *= wall(eye, to / long, long).a; }
 	ALBEDO = tint.rgb * much * left;
 	ALPHA = 1.0;
 }
@@ -98,6 +100,7 @@ var spots: Array[Dictionary] = [] # everything one can land on
 var all := [] # while it's being built: [transform, colour, look]
 var glows := []
 var falling: Array[Dictionary] = []
+var air := Node3D.new() # who's on his way down: these are real, so they lean along with the city (city.gd). All places in here are the city's
 var bodies := 0 # so far
 var first_body := 0 # the box where they begin
 var fell := 0 # so many have been on their way down here
@@ -108,6 +111,7 @@ var near_boxes := [] # towers next to ours
 
 func setup(from: Node3D, city: Node3D) -> void:
 	arena = from
+	add_child(air)
 	middle = city.middle
 	ground = city.STREET
 	boxes.material_override = city.shaded(BOXES, {})
@@ -315,6 +319,8 @@ func takes(e: CharacterBody3D) -> void:
 		return
 	var at: Vector3 = e.parts[0].global_position if e.parts else e.position + Vector3.UP * 0.9
 	var speed: Vector3 = e.parts[0].linear_velocity if e.parts else e.velocity
+	at = arena.lean.out_of(at) # your floor may lean, or hang from a crane somewhere else
+	speed = arena.lean.laid.basis.inverse() * speed
 	var to := where(at, speed)
 	if arena.coop and not arena.quiet:
 		arena.coop.net.tell("plunge", [e.tag, at, speed, to.i, to.at, float(to.secs), e.health > 0])
@@ -389,8 +395,8 @@ func drops(e: CharacterBody3D, at: Vector3, speed: Vector3, to: Dictionary, aliv
 func figure(e: CharacterBody3D, at: Vector3) -> Node3D:
 	var node := Node3D.new()
 	node.position = at
-	add_child(node)
-	var into := Transform3D(Basis.IDENTITY, -at)
+	air.add_child(node)
+	var into: Transform3D = Transform3D(Basis.IDENTITY, -at) * arena.lean.laid.affine_inverse()
 	for piece: Dictionary in e.pieces:
 		if piece.has("gone") or not is_instance_valid(piece.mesh):
 			continue
@@ -438,8 +444,8 @@ func _physics_process(delta: float) -> void:
 func follows(f: Dictionary) -> bool:
 	var there: bool = is_instance_valid(f.body) and not f.body.parts.is_empty()
 	if there:
-		f.at = f.body.parts[0].global_position
-		f.v = clampf(-f.body.parts[0].linear_velocity.y, 0, FALLS.most)
+		f.at = arena.lean.out_of(f.body.parts[0].global_position)
+		f.v = clampf(f.body.parts[0].linear_velocity.dot(arena.lean.down), 0, FALLS.most)
 		if f.at.y > f.small - PASSES:
 			return true
 		f.node = figure(f.body, f.at)
@@ -459,7 +465,7 @@ static func bigger(deep: float, u: float) -> float:
 func comes_down(at: Vector3, kind: String) -> void:
 	if arena.coop:
 		return
-	var to := where(at + Vector3.UP * 3, Vector3.DOWN)
+	var to := where(arena.lean.out_of(at) + Vector3.UP * 3, Vector3.DOWN)
 	fell += 1
 	arena.by_itself(lands.bind({node = null, i = to.i, to = to.at, kind = kind}))
 
@@ -469,7 +475,7 @@ func lands(f: Dictionary) -> void:
 	if f.node:
 		f.node.queue_free()
 	if f.i == -2: # through somebody's window
-		var glass = arena.burst(f.to, Color("ffd9a0"), 40, 0.35)
+		var glass = arena.burst(arena.lean.seen(f.to), Color("ffd9a0"), 40, 0.35)
 		glass.fastest = 9
 		glass.life = 2.0
 		heard("pane", f.to, 0.8, 0)
@@ -570,12 +576,13 @@ func lies(at: Vector3, kind: String, wide: float) -> void:
 
 # It takes its time to get up to you, and there isn't much left of it. It comes over the edge that's nearest to it.
 func heard(sound: String, at: Vector3, pitch: float, louder: float) -> void:
-	var secs: float = maxf(arena.player.position.y - at.y, 0) / 343.0
+	var secs: float = maxf(arena.lean.out_of(arena.player.position).y - at.y, 0) / 343.0
 	get_tree().create_timer(secs, false).timeout.connect(func() -> void:
 		arena.play(sound, from_below(at), pitch, louder - 7))
 
 func from_below(at: Vector3) -> Vector3:
 	var me: Vector3 = arena.player.position
+	at = arena.lean.seen(at)
 	return me + ((at - me) * Vector3(1, 0, 1)).limit_length(7) + Vector3.DOWN * 4
 
 # In time with its lights. After a while you only hear it where you could see it.

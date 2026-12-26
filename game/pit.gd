@@ -251,7 +251,7 @@ func once(what: String) -> bool:
 
 func fly(delta: float) -> void:
 	flown += delta
-	velocity.y -= 16 * delta
+	velocity += arena.lean.down * 16 * delta
 	look.rotation += Vector3(7, 3, 0) * delta
 	look.scale = Vector3.ONE * lerpf(1.0, 2.6, smoothstep(0.05, 0.6, flown))
 	var to := position + velocity * delta

@@ -114,8 +114,12 @@ func _process(delta: float) -> void:
 		loading = p.reloading > 0
 		spin_speed += 13
 	bumped = move_toward(bumped, 0, delta * 9)
+	var hangs := 0.0 # straight down, unless the floor leans
+	if arena.lean.far > 1:
+		var down: Vector3 = p.camera.global_basis.inverse() * arena.lean.down
+		hangs = clampf(atan2(down.x, maxf(-down.y, 0.2)), -0.7, 0.7)
 	for i in 2:
-		speed += (-swing * 90 - speed * 5.0) * delta / 2
+		speed += ((hangs - swing) * 90 - speed * 5.0) * delta / 2
 		swing += speed * delta / 2
 		spin_speed += (-sin(spin) * 70 - spin_speed * 4.2) * delta / 2
 		spin += spin_speed * delta / 2

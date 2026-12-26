@@ -56,6 +56,7 @@ const PARTS := ["hull", "lid", "eye", "thigh0", "thigh1", "shin0", "shin1", "foo
 var arena: Node3D
 var me: CharacterBody3D
 var velocity := Vector3.ZERO # of the flare
+var slid := Vector3.ZERO # how fast it scrapes down a floor that leans, with nobody in it
 var mood := "called" # comes, open, boards, worn, critical, leaves, bomb
 var t := 0.0 # seconds in that
 var left := LASTS
@@ -430,6 +431,7 @@ func stand_open(delta: float) -> void:
 		lean.speed.x += 1.5
 	if t > 0.38:
 		lid = lerpf(lid, LID, 1 - exp(-delta * 9))
+	scrapes(delta)
 	var off := Vector2(me.position.x - position.x, me.position.z - position.z).length()
 	if arena.next and arena.stairwell(arena.wave).grow(1).has_point(Vector2(position.x, position.z)): # never in your way up
 		body.collision_layer = 0
@@ -441,6 +443,31 @@ func stand_open(delta: float) -> void:
 		wisp.direction = Vector3.UP
 		wisp.life = 1.4
 		wisp.gravity = 0.8
+
+# Four tons with nobody in it, on a floor that leans: down it goes, as far as the edge.
+func scrapes(delta: float) -> void:
+	var down: Vector3 = arena.lean.pull * smoothstep(11, 18, arena.lean.far)
+	slid = (slid + down * 0.8 * delta).limit_length(7.0) if down else slid.move_toward(Vector3.ZERO, 14 * delta)
+	if slid.length() < 0.05:
+		return
+	var from_here := position + Vector3.UP * 0.7
+	var hit: Dictionary = arena.ray(from_here, from_here + slid.normalized() * (WIDE + slid.length() * delta), Arena.WORLD | Arena.FENCE)
+	if hit:
+		if slid.length() > 2.5:
+			arena.play("hull_hit", position)
+			lean.speed += Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * slid.length() * 0.4
+		slid = slid.slide(hit.normal * Vector3(1, 0, 1)) * 0.6
+		return
+	position += slid * delta
+	for f in feet:
+		f.was = f.at
+		f.at += slid * delta
+	if Engine.get_physics_frames() % 4 == 0:
+		var grit = arena.burst(position + Vector3.UP * 0.05, Color("ffb050"), 6, 0.04)
+		grit.shine = 2.5
+		grit.direction = Vector3.UP * 0.6 - slid.normalized()
+	if Engine.get_physics_frames() % 24 == 0:
+		arena.play("scrape", position, 0.6)
 
 func steam(many: int) -> void:
 	var turn := Basis(Vector3.UP, facing)
@@ -706,7 +733,7 @@ func pilot(delta: float) -> void:
 	rammed += delta
 	var deaf: bool = arena.over
 	var move := Input.get_vector("left", "right", "forward", "back") if not deaf else Vector2.ZERO
-	var fighting: bool = arena.alive > 0 and not arena.next and not arena.over
+	var fighting: bool = arena.alive > 0 and not arena.is_cleared() and not arena.over
 	if fighting and mood == "worn":
 		left -= delta
 	if not deaf:
@@ -723,7 +750,8 @@ func pilot(delta: float) -> void:
 	var flat := Vector3(me.velocity.x, 0, me.velocity.z)
 	var up: float = me.velocity.y
 	if me.is_on_floor():
-		flat = flat.move_toward(want, (10.0 if want else 15.0) * delta)
+		var firm: float = arena.lean.boots() # where the floor leans it scrapes down it, slowly
+		flat = flat.move_toward(want, (10.0 if want else 15.0) * lerpf(0.25, 1.0, firm) * delta) + arena.lean.pull * (1 - firm) * 0.7 * delta
 		burning = 0
 		if not deaf and Input.is_action_pressed("jump") and ramming <= 0:
 			up = JETS.up

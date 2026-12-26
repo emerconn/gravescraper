@@ -210,7 +210,7 @@ func step(delta: float) -> void:
 	var beat: float = maxf((me.bob - bob_was) / delta, 1) # how fast the steps come
 	bob_was = me.bob
 	var hold := lerpf(PI * 1.15, PI * 0.62, clampf((speed - 1) / 3, 0, 1)) # how long a foot stays down: the faster, the shorter
-	var low := clampf((1.1 - me.head.position.y) / 0.6, 0, 1) * float(me.reach.much <= 0) # on your back, with your feet out in front of you
+	var low := maxf(clampf((1.1 - me.head.position.y) / 0.6, 0, 1) * float(me.reach.much <= 0), me.arena.lean.hung) # on your back, with your feet out in front of you
 	var stairs := signf(me.climb) * float(absf(me.climb) > 0.5)
 	var lead := minf(speed * hold / beat / 2, 0.36 if stairs else 0.5)
 	for i in 2:
@@ -229,7 +229,8 @@ func step(delta: float) -> void:
 		if me.in_air > 0.04 or low > 0: # they hang
 			var hang := under + me.basis.z * (0.02 + 0.2 * i) - flat * 0.03 + Vector3.UP * (0.2 + 0.1 * i)
 			if low > 0:
-				hang = under + me.basis.z * (-0.34 + 0.1 * i) * low + turn.x * side * 0.08 + Vector3.UP * 0.05 * low
+				var ahead: Vector3 = -me.basis.z if me.arena.lean.hung <= 0 else me.arena.lean.way * (2.4 + 0.25 * sin(me.breath * 2.1 + i * 2)) # down the slope, kicking
+				hang = under + ahead * (0.34 - 0.1 * i) * low + turn.x * side * 0.08 + Vector3.UP * 0.05 * low
 			f.from = (f.at - f.was if f.down else f.from).lerp(hang, 1 - exp(-delta * 9)) if not f.down else f.at - here
 			f.down = false
 			f.t = 1.0
@@ -321,6 +322,10 @@ func clenched(at: Vector3, into: Vector3) -> Transform3D:
 func hand_free() -> bool:
 	return me.hands.size() == 1 and (me.weapon().id in LIGHT or me.ledge.over > 0.2 and quiet > 0.8) and me.gun.visible and me.reloading <= 0 and me.blow > me.BLOW_TIME and me.aim <= 0 and me.dash < 0.2 \
 		and not me.hands_full() and not me.smith.busy() and not me.fall.hand and me.drawn > me.DRAW and not me.arena.over and me.in_air < 0.3 and me.head.position.y > 1.2
+
+# Where it is already, if that's something you can hold on to when the floor leans (lean.gd).
+func at_hand() -> Variant:
+	return spot.origin if on in ["rail", "wall"] and out > 0.6 else null
 
 func touch(delta: float) -> void:
 	quiet = 0.0 if me.held_for > 0 or me.flash_time > 0 else quiet + delta

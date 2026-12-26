@@ -94,11 +94,12 @@ func me() -> int:
 
 # Somebody has fallen past the edge, alive or not. Returns whether it should go on falling, because somebody may be looking.
 func over(e: Node3D) -> bool:
-	var watched: bool = arena.player.ledge.over > 0 or homes.values().any(func(h: Dictionary) -> bool: return absf((e.position - h.at).dot(h.along) - h.s) < 5 and absf((e.position - h.at).dot(h.out)) < 5)
+	var wall_there := has_wall(maxi(arena.wave, 1)) # or it falls into the street like everybody else
+	var watched: bool = wall_there and arena.player.ledge.over > 0 or homes.values().any(func(h: Dictionary) -> bool: return absf((e.position - h.at).dot(h.along) - h.s) < 5 and absf((e.position - h.at).dot(h.out)) < 5)
 	if e.pieces.size() >= e.own and not e.boss and not e.giant and e.kind not in ["leech", "crow", "gargoyle", "floater"]:
 		var lives: bool = e.health > 0 and survives(e)
 		var r := record(e, lives, me())
-		r.held = lives and (climbing.is_empty() or hash([e.tag, 9]) % 100 < 40)
+		r.held = lives and wall_there and (climbing.is_empty() or hash([e.tag, 9]) % 100 < 40)
 		note(r)
 		if arena.coop and e.health > 0 and not arena.quiet:
 			arena.coop.net.tell("owed", tell(lying[-1] if not lives else climbing[-1]))
@@ -420,7 +421,7 @@ func _physics_process(delta: float) -> void:
 		if next_home <= 0 and not fallers:
 			next_home = 1.0
 			follow()
-			hint = not met and climbing.any(func(r: Dictionary) -> bool: return r.by == me() and berth(r, 0, 1, homes.get(me(), {s = 0.0, low = 0.0, high = 0.0, at = Vector3.ZERO, along = Vector3.ZERO})).y < 22) and not arena.player.ledge.find(arena.player.position, -arena.player.basis.z, 1.6).is_empty()
+			hint = not met and has_wall(maxi(arena.wave, 1)) and climbing.any(func(r: Dictionary) -> bool: return r.by == me() and berth(r, 0, 1, homes.get(me(), {s = 0.0, low = 0.0, high = 0.0, at = Vector3.ZERO, along = Vector3.ZERO})).y < 22) and not arena.player.ledge.find(arena.player.position, -arena.player.basis.z, 1.6).is_empty()
 			lesson()
 			var bare := climbing.filter(func(r: Dictionary) -> bool: return not r.body) # one at a time, long before anybody looks
 			if bare:

@@ -319,7 +319,7 @@ func step(delta: float) -> void:
 	if not raw: # made before it's needed
 		bleeds()
 		raw.hide()
-	elif raw.visible and arena.next: # it has stopped bleeding
+	elif raw.visible and arena.is_cleared(): # it has stopped bleeding
 		raw.hide()
 	much = move_toward(much, float(in_there() or how == "out" and away <= 0), delta / KNEELS)
 	against = move_toward(against, float(clings() and Input.is_action_pressed("aim") and me.reloading <= 0 and me.drawn > me.DRAW * 0.7 and me.weapon().stats.get("mode") != "swing" and not me.one.arrow() and not me.weapon().has("away")), delta / 0.15)
@@ -354,10 +354,10 @@ func reaching(delta: float) -> void:
 	var holds := Input.is_action_pressed("use")
 	var slept := Engine.get_physics_frames() - stepped > 2 # the game stood still, and whoever let go of F meanwhile didn't want to grab anything
 	stepped = Engine.get_physics_frames()
-	if Input.is_action_just_pressed("back") and t > 0.15 or (slept or me.deaf) and t > 0.1 and not holds or arena.next and not shop.paid: # with friends the game goes on while you're in the menu, where no key does anything
+	if Input.is_action_just_pressed("back") and t > 0.15 or (slept or me.deaf) and t > 0.1 and not holds or arena.is_cleared() and not shop.paid: # with friends the game goes on while you're in the menu, where no key does anything
 		take_out()
 		return
-	if arena.next: # they're all dead, and so is whatever was in there. You get what's nearest
+	if arena.is_cleared(): # they're all dead, and so is whatever was in there. You get what's nearest
 		dark.breath = 0
 		dark.thing = dark.remains(deep)
 		close_hand()
@@ -527,7 +527,7 @@ func escaped() -> void:
 	flees = false
 	arena.hud.learn.call("breath")
 	dark.missed()
-	if not arena.next:
+	if not arena.is_cleared():
 		arena.wake(mini(dark.snaps, 4))
 	hole.says("breathes")
 	me.shake = maxf(me.shake, 0.55)
@@ -642,7 +642,7 @@ func comes_out(delta: float) -> void:
 		_:
 			crumbles(delta)
 			if got.what == "steel" and not given and offers():
-				if swaps or not worse() and away >= SWAPS or arena.next and not worse(): # yes
+				if swaps or not worse() and away >= SWAPS or arena.is_cleared() and not worse(): # yes
 					away = maxf(away, KEEPS.steel - 0.3)
 				elif worse() and away >= ASKS:
 					throw_it()
@@ -824,7 +824,7 @@ func chewed(delta: float) -> void:
 	moves_to = Vector3(fights * 1.5, -0.05, -0.05 + grip * 0.16)
 	tips_to = Vector3(0.12 - grip * 0.2, sin(clock * 3.7) * 0.03, sin(clock * 5.3) * 0.05)
 	roll = lerpf(roll, sin(clock * 6.1) * 0.6, 1 - exp(-delta * 9))
-	if grip >= 1 or arena.next:
+	if grip >= 1 or arena.is_cleared():
 		tears_loose()
 
 # And it comes with your arm.
@@ -833,7 +833,7 @@ func tears_loose() -> void:
 	me.shake = maxf(me.shake, 0.8)
 	arena.play_for_all("extract", rim(), 0.95, 2)
 	gore(arena, rim(), shop.global_basis.z + Vector3.UP * 0.3, 2.4)
-	got = {} if arena.next else {what = "wet"} if dark.lives == "wet" else {what = "arm"}
+	got = {} if arena.is_cleared() else {what = "wet"} if dark.lives == "wet" else {what = "arm"}
 	if got.get("what", "") == "wet":
 		bug = arena.hatch(shop)
 		if bug:
@@ -898,7 +898,7 @@ func tugged(delta: float) -> void:
 	moves_to = Vector3(sin(clock * 19) * 0.012, -0.05, -0.04 + grip * 0.16)
 	deep = move_toward(deep, 0.45 - grip * 0.35, delta * 2.5) # your arm is out already, and you lean back with all your weight
 	stir.step(Vector3(sin(clock * 21) * 0.02, sin(clock * 16) * 0.012, 0), delta)
-	if arena.next or grip >= 1: # and there it comes, with you
+	if arena.is_cleared() or grip >= 1: # and there it comes, with you
 		hole.says("lets_go")
 		arena.play_for_all("extract", rim(), 0.95, 2)
 		how = "out"
@@ -965,7 +965,7 @@ func on_my_arm(delta: float) -> void:
 			arena.play("choke_back", null, 0.8)
 			if not me.god and not arena.over:
 				me.hurt(mini(ARM.damage, me.health - 1), me.position - me.basis.z, true)
-	if arena.next: # everybody's dead, and so is this
+	if arena.is_cleared(): # everybody's dead, and so is this
 		drop_arm(me.velocity)
 		over()
 

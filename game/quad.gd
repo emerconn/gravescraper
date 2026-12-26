@@ -58,14 +58,14 @@ func _physics_process(delta: float) -> void:
 	turn_rotors(look, delta * spin * 1.6)
 	look.scale = Vector3.ONE * lerpf(1, GROWS, smoothstep(0, CATCHES + 0.3, since))
 	if since < CATCHES: # not flying yet
-		velocity.y -= 9.8 * delta
+		velocity += arena.lean.down * 9.8 * delta
 		position += velocity * delta
 		rotation += tumble * delta
 		return
 	if since - delta < CATCHES: # there
 		arena.play_for_all("spool", position, 0.94)
 		velocity.y *= 0.4
-	var fighting: bool = arena.alive > 0 and not arena.next and not arena.over
+	var fighting: bool = arena.alive > 0 and not arena.is_cleared() and not arena.over
 	if fighting:
 		left -= delta
 	if left <= 0 or arena.over:
@@ -78,6 +78,7 @@ func _physics_process(delta: float) -> void:
 		if gets_hit():
 			crash(velocity)
 			return
+	position = arena.lean.drift(position)
 	fly(delta, me)
 	aim(delta)
 	noise(delta)
@@ -107,7 +108,7 @@ func fly(delta: float, me: Vector3) -> void:
 	velocity += push * delta
 	position += velocity * delta
 	# It leans the way it's being pushed. That's what pushes it.
-	var up := (Vector3.UP * 9.8 + push).normalized()
+	var up: Vector3 = (arena.lean.down * -9.8 + push).normalized()
 	var ahead := Vector3.FORWARD.rotated(Vector3.UP, heading)
 	if is_instance_valid(foe):
 		var to := foe.position - position

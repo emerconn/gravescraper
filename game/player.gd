@@ -324,6 +324,7 @@ func _physics_process(delta: float) -> void:
 		flat = lunge(delta)
 	if fall.helpless():
 		flat = fall.push()
+	flat = arena.lean.takes(flat, delta)
 	velocity = Vector3(flat.x, velocity.y - GRAVITY * delta, flat.z)
 	if smith.haul and not fall.helpless() and not arena.over: # on the end of a rope
 		velocity = smith.haul
@@ -355,6 +356,7 @@ func _physics_process(delta: float) -> void:
 	move_weapon(delta)
 	move_grip(delta)
 	fall.pose(delta)
+	arena.lean.pose(delta)
 	shown_was = shown
 	shown = [position, head.position, head.rotation - carry.at * arena.hud.movement.value, gun.transform]
 	limbs.step(delta)
@@ -408,8 +410,9 @@ func walk(want: Vector3, delta: float) -> Vector3:
 	var flat := Vector3(velocity.x, 0, velocity.z)
 	if not is_on_floor():
 		return flat.move_toward(want, AIR_ACCEL * delta)
+	var boots: float = maxf(arena.lean.boots(), 0.12 * float(want != Vector3.ZERO)) # sliding down a floor that leans you can still steer a little
 	var slippery: float = maxf(maxf(arena.city.now.rain, arena.city.now.snow) * (1 - arena.dry), 1.6 * float(smith.on_ice(position)))
-	return flat.move_toward(want, minf(flat.distance_to(want) * lerpf(6, 2.3, heft) * (0.6 if sprinting else 1.0) + 3, GRIP * (1 - slippery * 0.5)) * delta)
+	return flat.move_toward(want, minf(flat.distance_to(want) * lerpf(6, 2.3, heft) * (0.6 if sprinting else 1.0) + 3, GRIP * (1 - slippery * 0.5)) * boots * delta)
 
 # What speeds you up or stops you leaves your head and your gun behind for a moment.
 func jolt() -> void:
@@ -1497,6 +1500,8 @@ func bullets(s: Dictionary) -> void:
 				shot.what.get_meta("lamp").goes_out()
 			elif arena.shell:
 				arena.shell.shot(shot, s, dir)
+			if arena.crane:
+				arena.crane.shot(shot.what, shot.end, s.damage)
 			if i == 0 and not s.has("blast"):
 				get_tree().create_timer(0.085, false).timeout.connect(arena.play.bind("impact", shot.end)) # any sooner and the gun hides it
 		if s.has("blast"):
@@ -1649,6 +1654,8 @@ func lightning(s: Dictionary) -> void:
 		at = nearest(at.position, 7, done)
 	if done:
 		arena.hud.hit_marker(false)
+	if arena.crane and not done:
+		arena.crane.shot(shot.get("what"), shot.end, s.damage)
 	if s.has("sky"):
 		smith.strike_down(done[0].position if done else shot.end, s)
 	for e in arena.near(shot.end, 5, "bodies"): # the dead twitch
@@ -1832,6 +1839,9 @@ func blow_lands() -> void:
 		arena.play("pistol_whip" if weapon().id in WHIPS else "buttstroke")
 		shake = maxf(shake, 0.55)
 		kick.speed += Vector3(-1.5, 0.6, 1.2)
+	found = arena.lean.kicks_off() or found
+	if arena.crane: # you can hammer at a chain too
+		arena.crane.shock(position - basis.z * 1.0 + Vector3.UP * 1.1, 1.0, 0.12 * tired)
 	for e in in_front("bodies", MELEE.reach):
 		if e.rising <= 0:
 			e.limp()

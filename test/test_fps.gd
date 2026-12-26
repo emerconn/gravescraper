@@ -1,6 +1,6 @@
 extends SceneTree
 # "rules" checks the rules, "high" floor 102, "guns" guns, shops, bosses and zombies, "mech" the iron coffin, "fits" what the gunsmith puts on them, "fliers" crows, floaters and gargoyles, "bow" its chain, "kaboom" what it does to everyone,
-# "debt" those you threw off and leaning out to look at them, "floors" generated floors, and "bot" has a bot fight through three of them. ./test.sh runs them all at once, so give anything long a suite of its own:
+# "debt" those you threw off and leaning out to look at them, "floors" generated floors, "hoist" the floor that hangs from a crane and leans, and "bot" has a bot fight through three of them. ./test.sh runs them all at once, so give anything long a suite of its own:
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_fps.gd -- rules
 
 const Brink := preload("res://game/brink.gd")
@@ -25,6 +25,7 @@ func _initialize() -> void:
 			await at_the_wall()
 		["debt"]: await debts()
 		["bot"]: await bot()
+		["hoist"]: await hoist()
 		["guns"]: await guns()
 		["floors"]: await floors()
 		["fliers"]:
@@ -54,7 +55,7 @@ func _initialize() -> void:
 			await kaboom(a, a.player)
 			a.free()
 			await thrown_down()
-		_: check(false, "pass rules, high, inside, rig, goals, edge, debt, guns, bot, floors, fliers, bow, fits, mech or kaboom after --")
+		_: check(false, "pass rules, high, inside, rig, goals, hoist, edge, debt, guns, bot, floors, fliers, bow, fits, mech or kaboom after --")
 	await finish()
 
 func finish() -> void:
@@ -6440,6 +6441,8 @@ func debts() -> void:
 		var what: String = a.Floors.shell(a.tower_seed, n) if n % 5 else "boss"
 		if load("res://game/goals.gd").of(a.tower_seed, n):
 			what = "goal"
+		elif a.Floors.plan_of(a.tower_seed, n) == "crane": # there's no wall under it
+			what = "crane"
 		if not floors.has(what):
 			floors[what] = n
 	for what: String in ["goal", "boss"]:
@@ -6751,6 +6754,629 @@ func floors() -> void:
 
 func corners(at: Transform2D, size: Vector2) -> PackedVector2Array:
 	return at * PackedVector2Array([-size / 2, Vector2(size.x, -size.y) / 2, size / 2, Vector2(-size.x, size.y) / 2])
+
+# --- A floor that leans, and the one that hangs from a crane ---
+
+func hoist() -> void:
+	await hoist_maps()
+	await leaning()
+	await hanging()
+	await cut_loose()
+	await by_the_leg()
+	await wrong_side()
+	await hold_tight()
+	await down_the_chains()
+	await and_home()
+	await in_the_middle_of_it()
+
+func hoist_maps() -> void:
+	var a: Node3D = await new_game()
+	var F = a.Floors
+	F.picked.clear()
+	var wrong := []
+	var hoisted := 0
+	for tower in range(1, 60):
+		if F.plan_of(tower, 7) != "crane" or F.shell(tower, 7) != "open" or a.Goals.of(tower, 7) or not F.one_way(7):
+			wrong.append(tower)
+		for n in range(1, 60):
+			if F.plan_of(tower, n) == "crane":
+				hoisted += 1
+				if n % 5 == 0 or a.Goals.of(tower, n) or F.plan_of(tower, n + 1) == "crane" or F.theme(tower, n).name != "THE HOIST":
+					wrong.append([tower, n])
+			var way: Dictionary = F.other_way(tower, n + 1)
+			if way.plan == "crane" and (n + 1 <= 7 or way.twist == "blackout" or F.plan_of(tower, n) == "crane" or F.plan_of(tower, n + 2) == "crane"):
+				wrong.append([tower, n + 1, way])
+	check(wrong.is_empty(), "floor 7 hangs from a crane in every tower, and later some more, never with a goal, a boss or two in a row %s" % [wrong.slice(0, 3)])
+	check(hoisted > 59 * 3 and hoisted < 59 * 8, "about every other open floor up there (%.1f of 60)" % (hoisted / 59.0))
+	for tower in range(1, 25):
+		var map: Dictionary = F.make(tower, 7)
+		var open: Rect2i = F.area(tower, 7).grow(-1)
+		if map.keys().any(func(c): return (map[c] == " ") == open.has_point(c)) or map.values().count("#") > 7:
+			wrong.append(tower)
+	check(wrong.is_empty(), "it's one deck without holes, and next to nothing that you can't see over")
+	a.free()
+
+func hang(a, k := 0) -> void: # it's out there already
+	a.go_to_floor(7)
+	a.to_spawn = 0
+	a.timer = INF
+	a.alive = 1000
+	a.crane.mood = "goes"
+	a.crane.t = 9.6
+	await frames(20 + k)
+
+func zombie_at(a, kind: String, at: Vector3):
+	a.spawn_enemy(kind)
+	var e = get_nodes_in_group("enemies")[-1]
+	e.vaults = Vector3.ZERO
+	e.rising = 0.0
+	e.ground = a.level.position.y
+	e.position = Vector3(at.x, e.ground, at.z)
+	return e
+
+func leaning() -> void:
+	var a: Node3D = await new_game(true)
+	a.timer = INF
+	clear(a)
+	var p = a.player
+	p.god = true
+	p.position = Vector3(18, 0, 16)
+	p.rotation.y = 0
+	var world: World3D = a.get_world_3d()
+	var walker = zombie_at(a, "walker", Vector3(12, 0, 16))
+	var runner = zombie_at(a, "runner", Vector3(14, 0, 12))
+	var brute = zombie_at(a, "brute", Vector3(22, 0, 12))
+	var body = zombie_at(a, "walker", Vector3(20, 0, 20))
+	a.slay(body)
+	await frames(150)
+	for e in [walker, runner, brute]:
+		e.speed = 0.0
+	var from: float = body.position.x
+	var was := [walker.position.x, runner.position.x, brute.position.x, p.position.x]
+	a.hud.console.run("tip 14") # where you look
+	check(absf(rad_to_deg(a.lean.want.length()) - 14) < 0.1 and a.lean.want.z < 0, "the console leans the floor the way you look")
+	a.lean.to(Vector3.RIGHT, 13)
+	await frames(60)
+	check(a.lean.far > 5 and a.lean.far < 13 and absf(p.position.x - was[3]) < 0.3, "it goes there slowly (%.1f degrees after a second), and your boots hold" % a.lean.far)
+	await frames(200)
+	var down: Vector3 = PhysicsServer3D.area_get_param(world.space, PhysicsServer3D.AREA_PARAM_GRAVITY_VECTOR)
+	check(absf(rad_to_deg(down.angle_to(Vector3.DOWN)) - a.lean.far) < 0.5 and down.x > 0.1, "physics falls that way")
+	check(a.city.outside.basis.x.y > 0.1 and absf(a.moonlight.basis.z.angle_to(a.moon_way) - deg_to_rad(a.lean.far)) < 0.15, "and the city and the moon have turned the other way")
+	check(body.position.x > from + 1.5, "a body slides down it (%.1f m)" % (body.position.x - from))
+	check(walker.position.x > was[0] + 1.5 and runner.position.x < was[1] + 1.0 and absf(brute.position.x - was[2]) < 0.5, "a walker slides, a runner is down on all fours and holds, and so does a brute (%.1f, %.1f and %.1f m)" % [walker.position.x - was[0], runner.position.x - was[1], brute.position.x - was[2]])
+	a.lean.to(Vector3.RIGHT, 24)
+	await frames(80)
+	check(p.position.x > was[3] + 3, "you don't, in the end")
+	var before: float = a.lean.pull.length()
+	a.hud.movement.value = 0
+	await frames(3)
+	check(a.city.outside.basis.is_equal_approx(Basis.IDENTITY) and a.lean.pull.length() > before * 0.8, "with the view movement at nothing the city stands straight, and the slope is as steep as before")
+	a.hud.movement.value = 1
+	a.lean.to(Vector3.ZERO, 0)
+	await frames(60 * 12)
+	check(a.lean.is_level() and a.lean.far == 0 and walker.slipping.is_empty() and walker.collision_mask & a.FENCE != 0, "and level again it's as it was")
+	a.lean.to(Vector3.RIGHT, 14)
+	await frames(60)
+	a.go_to_floor(3)
+	a.timer = INF
+	await frames(3)
+	down = PhysicsServer3D.area_get_param(world.space, PhysicsServer3D.AREA_PARAM_GRAVITY_VECTOR)
+	check(a.lean.is_level() and down.is_equal_approx(Vector3.DOWN) and a.city.outside.is_equal_approx(Transform3D.IDENTITY), "another floor is level, whatever the last one did")
+	await hang(a)
+	a.go_to_floor(8)
+	a.timer = INF
+	await frames(3)
+	var straight := true
+	for ink in a.city.inks: # our own tower too: only a crane takes a floor off that
+		var out: Variant = ink.get_shader_parameter("outside")
+		straight = straight and (out == null or Transform3D(out).is_equal_approx(Transform3D.IDENTITY))
+	check(straight, "and so is everything out there, when you're put on another floor while it hangs")
+	a.free()
+
+func hanging() -> void:
+	var a: Node3D = await new_game()
+	var p = a.player
+	p.god = true
+	a.go_to_floor(7)
+	a.to_spawn = 0
+	a.timer = INF
+	a.alive = 1000
+	var c = a.crane
+	check(c != null and c.chains.size() == 4 and c.chains.filter(func(x): return x.yours).size() == 2 and c.chains[0].yours == c.chains[2].yours, "four chains, and two at opposite corners are yours")
+	check(c.posts.size() >= 8 and c.rails.size() > 60, "plenty to hold on to (%d posts)" % c.posts.size())
+	check(a.path(a.stairs_foot(), a.level.position + c.middle).size() > 0, "and you get everywhere")
+	await frames(60 * 6)
+	check(c.mood == "goes" and a.lean.gone.y > 4, "the crane takes it off the tower")
+	await frames(60 * 9)
+	check(c.mood == "hangs" and a.lean.gone.length() > 50 and a.city.outside.origin.length() > 40, "and swings it out, %.0f m from it" % a.lean.gone.length())
+	var mid: Vector3 = c.middle + a.level.position
+	p.position = mid
+	var them := []
+	for k in 10:
+		var e = zombie_at(a, "walker", mid + Vector3(12, 0, k * 1.2 - 5))
+		e.speed = 0.0
+		them.append(e)
+	await frames(60 * 5)
+	check(a.lean.far > 4 and a.lean.way.x > 0.8, "ten of them on one side and it leans there (%.1f degrees)" % a.lean.far)
+	for e in them:
+		e.position.x = mid.x - 12
+		e.slipping = {}
+	a.lean.reset() # or they'd slide back before it has come round
+	for i in 60 * 12:
+		await physics_frame
+		if a.lean.want.x < -0.05:
+			break
+	check(a.lean.want.x < -0.05, "and over to the other when they go there")
+	# Nobody goes over the edge without you.
+	for e in them:
+		e.speed = 2.0
+	p.position = mid + Vector3(8, 0, 0)
+	var steep := 0.0
+	for i in 60 * 25:
+		await physics_frame
+		steep = maxf(steep, a.lean.far)
+	check(them.filter(func(e): return is_instance_valid(e) and e.health > 0).size() >= 9, "it leans up to %.1f degrees by itself, and nobody goes over the edge without you" % steep)
+	check(them.any(func(e): return e.position.distance_to(p.position) < 4), "and find their way back to you")
+	for e in them.filter(func(x): return is_instance_valid(x)):
+		a.slay(e)
+	await frames(60 * 4)
+	var stay: Array = them.filter(func(e): return is_instance_valid(e) and e.is_in_group("bodies"))
+	check(stay.size() > 4 and stay.all(func(e): return e.left == e.BODY_TIME), "the dead stay, because they count (%d of 10)" % stay.size())
+	await frames(60 * 16)
+	# And home again
+	for e in get_nodes_in_group("enemies"):
+		a.slay(e)
+	a.alive = 0
+	a.timer = 0
+	await frames(30)
+	check(c.mood == "comes" and a.next == null, "when everybody's dead the crane brings it back, before the stairs come")
+	var level_at := -1.0
+	for i in 60 * 14:
+		await physics_frame
+		if c.mood == "lands" and c.t > 0.6 and level_at < 0:
+			level_at = a.lean.far + a.lean.gone.length()
+		if a.next:
+			break
+	check(level_at == 0 and a.next != null and c.mood == "down", "it lands where it was and level, the chains go up, and then the next floor comes")
+	a.free()
+
+func cut_loose() -> void:
+	var a: Node3D = await new_game()
+	var p = a.player
+	p.god = true
+	await hang(a)
+	var c = a.crane
+	check(c.mood == "hangs", "it hangs")
+	var mid: Vector3 = c.middle + a.level.position
+	var hard: Dictionary = c.chains.filter(func(x): return not x.yours)[0]
+	var mine: Dictionary = c.chains.filter(func(x): return x.yours)[0]
+	p.equip(0)
+	await frames(60)
+	# With the pistol, one that's armoured and one that's yours
+	for chain in [hard, mine]:
+		p.position = a.level.position + chain.at * Vector3(1, 0, 1) - chain.way * 6
+		p.fill(p.weapon())
+		await frames(20)
+		var shots := 0
+		while chain.state == "holds" and shots < 12:
+			aim(p, a.level.position + chain.at + chain.line.normalized() * 2.2)
+			p.shoot(p.weapon())
+			p.weapon().ammo = 8
+			shots += 1
+			await frames(14)
+		if chain == hard:
+			check(chain.state == "holds" and chain.left == 1.0, "the armoured ones don't care about bullets")
+		else:
+			check(shots > 3 and shots < 9 and chain.state != "holds", "one of yours gives after %d shots with a pistol" % shots)
+	check(mine.state == "groans" and c.falling.is_empty(), "first it groans")
+	# A crowd below, and you hold on above
+	var spots: Array = c.posts.filter(func(q): return (q - c.middle).dot(mine.way) < 2 and absf((q - c.middle).dot(mine.way.cross(Vector3.UP))) < 14)
+	spots.sort_custom(func(x, y): return x.distance_to(c.middle) < y.distance_to(c.middle))
+	p.position = a.level.position + spots[0] - Vector3.UP * 1.12 - mine.way * 0.6 # above the post, so you have to swing around it
+	p.velocity = Vector3.ZERO
+	var them := []
+	for k in 16:
+		them.append(zombie_at(a, ["walker", "walker", "runner", "host"][k % 4], mid + mine.way * (5 + k / 4 * 2) + mine.way.cross(Vector3.UP) * (k % 4 * 2 - 3)))
+	await frames(2)
+	check(p.grabs.tag() == "[F] Hold on", "it tells you what to do (%s)" % p.grabs.tag())
+	Input.action_press("use")
+	await frames(2)
+	Input.action_release("use")
+	check(a.lean.grip != null, "F takes hold of the post while the chain still groans")
+	await frames(73)
+	check(mine.state == "gone" and not c.falling.is_empty() and a.lean.far > 18, "then the corner drops (%.0f degrees)" % a.lean.far)
+	check(a.lean.grip != null, "and you hang on by one hand")
+	var here: Vector3 = p.position
+	var least: Vector3 = p.head.position
+	for i in 60 * 5:
+		await physics_frame
+		if p.head.position.y < least.y:
+			least = p.head.position
+	check(((p.position - spots[0] - a.level.position) * Vector3(1, 0, 1)).length() < 1.1 and p.position.distance_to(here) < 1.8 and least.y < 1.4 and p.holds.has("rail") and p.limbs.on == "held" and p.limbs.palm.visible, "with your legs out from under you (your eyes at %.1f m)" % least.y)
+	for i in 60 * 4:
+		if them.filter(func(e): return is_instance_valid(e) and e.health > 0).size() < 5:
+			break
+		await physics_frame
+	var left := them.filter(func(e): return is_instance_valid(e) and e.health > 0).size()
+	check(left < 5, "and %d of 16 go down into the city" % (16 - left))
+	check(c.rails.any(func(r): return r.gone) and c.rails.all(func(r): return not r.gone or r.out.dot(mine.way) > 0), "through the railing on that side and no other")
+	clear(a)
+	await frames(60 * 9)
+	Input.action_press("forward") # you may still be holding on
+	await frames(3)
+	Input.action_release("forward")
+	check(c.falling.is_empty() and a.lean.far < 12, "the winch heaves it up again (%.1f degrees)" % a.lean.far)
+	check(a.lean.grip == null and c.crooked.length() > 3, "and you're free, on a floor that stays crooked")
+	mine = c.chains.filter(func(x): return x.yours)[1]
+	a.blast(a.level.position + mine.at + Vector3.UP * 2, 3.0, 100)
+	check(mine.state == "groans", "one explosion is enough")
+	await frames(60 * 15)
+	check(c.chains.filter(func(x): return x.state == "holds").size() == 2 and a.lean.far < 12, "and then the armoured two hold it")
+	a.free()
+
+# While you hang there, one of those who slide past may get hold of your leg.
+func by_the_leg() -> void:
+	var a: Node3D = await new_game()
+	var p = a.player
+	p.god = true
+	await hang(a)
+	var c = a.crane
+	var mine: Dictionary = c.chains.filter(func(x): return x.yours)[0]
+	var spots: Array = c.posts.filter(func(q): return absf((q - c.middle).dot(mine.way)) < 8)
+	for at in a.map: # or a pile of girders gets him off
+		if a.map[at] == "c":
+			a.map[at] = "."
+	for b in c.pipes:
+		b.queue_free()
+	var ends := []
+	for tries in 12:
+		clear(a)
+		mine.state = "holds"
+		mine.left = 1.0
+		c.falling = {}
+		c.crooked = Vector3.ZERO
+		a.lean.reset()
+		var post: Vector3 = spots[tries % spots.size()]
+		p.position = a.level.position + post - Vector3.UP * 1.12 + mine.way * 0.5
+		p.velocity = Vector3.ZERO
+		c.gives(c.chains.find(mine))
+		await frames(90)
+		for k in 6:
+			zombie_at(a, "walker", p.position - mine.way * (3 + k * 0.8) + mine.way.cross(Vector3.UP) * (k % 3 * 0.7 - 0.7))
+		for i in 120:
+			await physics_frame
+			if a.lean.clutch:
+				break
+		var him = a.lean.clutch
+		if not him:
+			continue
+		var how: String = ["shot", "kicked", "nothing"][ends.size()]
+		await frames(40)
+		var near: bool = is_instance_valid(him) and him.position.distance_to(p.position) < 2.4
+		if how == "shot":
+			him.hurt(5)
+		elif how == "kicked":
+			p.rotation.y = atan2(mine.way.x, mine.way.z) # looking the other way
+			p.melee()
+		var holds := true
+		for i in 40 if how != "nothing" else 170:
+			await physics_frame
+			holds = holds and a.lean.grip != null
+		ends.append([how, near, a.lean.clutch != him, holds])
+		if ends.size() == 3:
+			break
+	check(ends.size() == 3 and ends.all(func(e): return e[1] and e[2]) and ends[0][3] and ends[1][3], "one gets hold of your leg, and a shot or a kick gets him off (how, near you, off, and you still hold on: %s)" % [ends])
+	check(ends.size() == 3 and not ends[2][3], "if you do neither he pulls you off what you hold on to")
+	a.free()
+
+func wrong_side() -> void:
+	var a: Node3D = await new_game()
+	var p = a.player
+	await hang(a)
+	var c = a.crane
+	var mine: Dictionary = c.chains.filter(func(x): return x.yours)[0]
+	var worst := 100
+	var sat := 0
+	for tries in 6: # wherever you are, and with some of them coming down on you
+		mine.state = "holds"
+		mine.left = 1.0
+		c.falling = {}
+		c.crooked = Vector3.ZERO
+		a.lean.reset()
+		clear(a)
+		p.health = 100
+		p.safe = 0
+		p.position = c.middle + a.level.position + mine.way * (tries * 3 - 6) + mine.way.cross(Vector3.UP) * (tries % 3 * 5 - 5)
+		p.velocity = Vector3.ZERO
+		for k in 8:
+			zombie_at(a, "walker", p.position - mine.way * (3 + k / 4 * 2) + mine.way.cross(Vector3.UP) * (k % 4 * 1.6 - 2.4))
+		c.gives(c.chains.find(mine))
+		var fastest := 0.0
+		for i in 60 * 8:
+			await physics_frame
+			fastest = maxf(fastest, p.velocity.length())
+			sat = maxi(sat, int(a.lean.grip != null and a.lean.hung > 0.9))
+		worst = mini(worst, p.health)
+		if p.position.y < a.level.position.y - 1 or not a.is_roof(p.position):
+			worst = -1
+	check(worst > 20, "on the wrong side you slide, but it never kills you or throws you off (%d health left at worst)" % worst)
+	check(sat == 1, "and catch hold of something on the way")
+	a.free()
+
+# F has to hold, whatever else you're pressing.
+func hold_tight() -> void:
+	var a: Node3D = await new_game()
+	var p = a.player
+	p.god = true
+	await hang(a)
+	var c = a.crane
+	var mine: Dictionary = c.chains.filter(func(x): return x.yours)[0]
+	var near: Array = c.posts.filter(func(q): return ((q - mine.at) * Vector3(1, 0, 1)).length() < 11)
+	check(near.size() >= 2 and c.chains.filter(func(x): return x.yours).all(func(x): return c.posts.any(func(q): return ((q - x.at) * Vector3(1, 0, 1)).length() < 11)), "there are posts right by both of your chains (%d)" % near.size())
+	var cones: Array = c.pipes.filter(func(b): return b.has_meta("small"))
+	var stood: Vector3 = cones[0].position
+	p.position = a.level.position + near[0] - Vector3.UP * 1.12 - mine.way * 1.6
+	p.rotation.y = atan2(-mine.way.x, -mine.way.z) # looking down it, and running on
+	Input.action_press("forward")
+	c.gives(c.chains.find(mine))
+	await frames(6)
+	Input.action_press("use") # a little too early, as you would
+	await frames(3)
+	Input.action_release("use")
+	for i in 40:
+		if a.lean.grip != null:
+			break
+		await physics_frame
+	check(a.lean.grip != null, "you run up to a post while the chain groans and take hold of it")
+	var held := true
+	for i in 60 * 5:
+		await physics_frame
+		held = held and a.lean.grip != null
+		if i in [30, 90, 150]: # and in your fright you hit F again
+			Input.action_press("use")
+		elif i in [33, 93, 153]:
+			Input.action_release("use")
+	check(held and a.lean.far > 25, "it holds the whole time, with W down and F pressed again and again")
+	check(((p.position - a.level.position - near[0]) * Vector3(1, 0, 1)).length() < 1.1 and p.head.rotation.x < -0.03, "with your arm round it, looking down the slope")
+	check(cones.any(func(b): return not is_instance_valid(b) or b.position.distance_to(stood) > 3), "what nobody tied down is on its way")
+	Input.action_release("forward")
+	await frames(2)
+	Input.action_press("jump")
+	await frames(3)
+	check(a.lean.grip == null, "jump lets go")
+	Input.action_release("jump")
+	c.falling = {}
+	await frames(60 * 6)
+	# The railing in your hand breaks
+	var i: int = c.rails.find(c.rails.filter(func(r): return not r.gone and r.out.dot(mine.way) < 0)[8])
+	p.position = a.level.position + c.rails[i].at - c.rails[i].out * 0.5 - Vector3.UP * 0.5
+	p.velocity = Vector3.ZERO
+	a.lean.take(a.level.position + c.rails[i].at + Vector3.UP * 1.1)
+	a.lean.far = 30.0
+	c.burst(i)
+	check(a.lean.grip != null and absf((a.lean.grip - a.level.position - c.rails[i].at).dot(c.rails[i].along)) > 0.95, "a railing that breaks in your hand leaves you with the post beside it")
+	a.lean.drop_hold()
+	# The dead one lets go of you
+	a.lean.reset()
+	mine = c.chains.filter(func(x): return x.yours)[1]
+	near = c.posts.filter(func(q): return ((q - mine.at) * Vector3(1, 0, 1)).length() < 11)
+	p.position = a.level.position + near[0] - Vector3.UP * 1.12 + mine.way * 0.5
+	p.velocity = Vector3.ZERO
+	c.gives(c.chains.find(mine))
+	await frames(5)
+	a.lean.take(a.lean.may_grab())
+	await frames(100)
+	var him = zombie_at(a, "walker", p.position + mine.way)
+	a.lean.start(him)
+	a.lean.has_your_leg(him)
+	await frames(10)
+	check(a.lean.clutch == him and p.grabs.tag().contains("leg"), "one of them has your leg, and it says so")
+	him.hurt(1000)
+	await frames(2)
+	check(a.lean.clutch == null and not p.grabs.tag().contains("leg") and a.lean.grip != null, "shoot him dead and he's off it at once")
+	check(a.lean.last_grip == him and him.parts, "though his hands hang on for a moment")
+	await frames(50)
+	check(a.lean.last_grip == null, "and then he's gone")
+	a.free()
+
+# How they get to a floor with nothing around it.
+func down_the_chains() -> void:
+	var a: Node3D = await new_game()
+	var p = a.player
+	p.god = true
+	await hang(a)
+	var c = a.crane
+	var mine: Dictionary = c.chains.filter(func(x): return x.yours)[0]
+	var hard: Dictionary = c.chains.filter(func(x): return not x.yours)[0]
+	p.position = c.middle + a.level.position
+	# Any part of a chain can be hit
+	p.equip(0)
+	await frames(60)
+	for far in [3.0, 12.0, 20.0]:
+		var before: float = mine.left
+		p.fill(p.weapon())
+		p.velocity = Vector3.ZERO
+		await frames(25)
+		aim(p, a.level.position + mine.at + mine.line.normalized() * far)
+		p.shoot(p.weapon())
+		await frames(2)
+		check(mine.left < before, "your chain can be hit %d m up" % far)
+	mine.left = 1.0
+	# Down one of them
+	var e = zombie_at(a, "walker", p.position)
+	c.comes_down(e, c.chains.find(hard))
+	var high: float = e.position.y
+	await frames(120)
+	check(e.position.y < high - 3 and e.position.y > a.level.position.y + 3 and e.rising > 0 and not e.parts, "one of them comes down a chain, hand over hand")
+	await frames(60 * 6)
+	check(e.rope.is_empty() and e.rising <= 0 and e.position.y < a.level.position.y + 0.5 and e.health > 0, "and jumps off at its foot")
+	e.free()
+	e = zombie_at(a, "runner", p.position)
+	c.comes_down(e, c.chains.find(hard))
+	await frames(60)
+	e.hurt(1000)
+	await frames(60)
+	check(is_instance_valid(e) and e.parts and e.health <= 0, "shot, it falls off")
+	var other = zombie_at(a, "walker", p.position)
+	c.comes_down(other, c.chains.find(mine))
+	await frames(40)
+	c.gives(c.chains.find(mine))
+	await frames(75)
+	check(other.rope.is_empty() and other.parts, "and when the chain goes, whoever is on it goes too")
+	await frames(60 * 11)
+	clear(a)
+	var high_up = zombie_at(a, "walker", p.position)
+	c.let_fall(high_up)
+	check(high_up.parts and high_up.parts[0].position.y > a.level.position.y + 15, "some are dropped from the arm")
+	for i in 60 * 25:
+		await physics_frame
+		if not is_instance_valid(high_up) or not high_up.parts:
+			break
+	check(is_instance_valid(high_up) and high_up.health > 0 and high_up.position.y < a.level.position.y + 1 and not high_up.parts, "and get up again")
+	# Whoever comes from now on uses these ways
+	clear(a)
+	var ways := {}
+	for n in 80:
+		a.spawn_enemy()
+		var one = get_nodes_in_group("enemies")[-1]
+		ways["rope" if one.rope else "arm" if one.parts else "edge" if one.vaults else "hatch"] = true
+		one.free()
+	check(ways.size() == 3 and not ways.has("edge"), "down a chain, from the arm, or up through a hatch, and never out of thin air %s" % [ways.keys()])
+	a.free()
+
+# Everybody's dead, in the middle of something.
+func and_home() -> void:
+	var a: Node3D = await new_game()
+	var p = a.player
+	p.god = true
+	await hang(a)
+	var c = a.crane
+	var mine: Dictionary = c.chains.filter(func(x): return x.yours)[0]
+	var mid: Vector3 = c.middle + a.level.position
+	p.position = mid - mine.way * 4
+	for k in 6:
+		zombie_at(a, "walker", mid + mine.way * (9 + k % 2) + mine.way.cross(Vector3.UP) * (k - 2.5))
+	a.alive = 6
+	a.timer = 0
+	var cash: int = a.cash
+	c.gives(c.chains.find(mine))
+	var said := ""
+	var paid_early := false
+	for i in 60 * 14:
+		await physics_frame
+		if c.falling and c.falling.t > 4.0: # whoever held on
+			for e in get_nodes_in_group("enemies"):
+				if e.health > 0 and e.position.y > a.level.position.y - 2:
+					a.slay(e)
+		if c.falling and c.falling.t < c.falling.ends:
+			paid_early = paid_early or a.cash != cash
+		if a.hud.banner.contains("WENT DOWN"):
+			said = a.hud.banner
+		if c.mood == "comes":
+			break
+	check(c.mood == "comes" and c.falling.is_empty() and said != "" and not a.next, "when all of them go down at once it's brought up first, and says how many (%s)" % said)
+	check(not paid_early and a.cash > cash, "you're paid when it's over")
+	# Too late to shoot anything now
+	mine = c.chains.filter(func(x): return x.yours)[1]
+	mine.left = 0.05
+	c.strain(c.chains.find(mine), 1.0, a.level.position + mine.at)
+	check(mine.state == "holds" and a.is_cleared(), "on the way home the other chain holds, and the fight is over")
+	var box: Array = get_nodes_in_group("shops").filter(func(s): return s.kind == "box")
+	check(box.all(func(s): return s.blocked() != ""), "so the mystery box stays shut")
+	var jumped := 0.0
+	for i in 60 * 16:
+		await physics_frame
+		jumped = maxf(jumped, rad_to_deg(a.lean.tip.distance_to(a.lean.tip_was)))
+		if a.next:
+			break
+	check(a.next != null and jumped < 3, "it lands, and nothing jumps")
+	check(is_instance_valid(a.mast) and a.mast.number == 7 and a.mast.hook == null, "the crane is still standing there")
+	a.wave = 8
+	a.Mast.looks_ahead(a)
+	await frames(60 * 14)
+	check(a.mast == null, "until you've left, and it goes down again")
+	a.free()
+	# A chain that groans as the last one dies, and you dying on the way home
+	a = await new_game()
+	await hang(a)
+	c = a.crane
+	mine = c.chains.filter(func(x): return x.yours)[0]
+	c.gives(c.chains.find(mine))
+	a.alive = 0
+	a.timer = 0
+	await frames(90)
+	check(c.mood == "comes" and c.falling.is_empty() and mine.state == "holds", "a chain that was about to go holds after all")
+	var score: int = a.score
+	a.player.god = false
+	a.player.safe = 0
+	a.player.health = 1
+	a.player.hurt(50, a.player.position + Vector3.RIGHT)
+	await frames(60 * 12)
+	check(a.over and a.next == null and a.score == score, "and if you die on the way home nobody clears the floor for you")
+	a.free()
+	# The floor before it
+	a = await new_game()
+	a.go_to_floor(6)
+	await frames(30)
+	check(is_instance_valid(a.mast) and a.mast.number == 7, "it waits beside the tower one floor before")
+	a.free()
+
+func in_the_middle_of_it() -> void:
+	var a: Node3D = await new_game()
+	var p = a.player
+	p.god = true
+	await hang(a)
+	var c = a.crane
+	var mine: Array = c.chains.filter(func(x): return x.yours)
+	var mid: Vector3 = c.middle + a.level.position
+	p.position = mid
+	for k in 6:
+		zombie_at(a, ["walker", "brute", "spitter", "floater", "gargoyle", "crow"][k], mid + mine[0].way * (3 + k) + Vector3(k % 3, 0, 0))
+	var cold = zombie_at(a, "walker", mid + mine[0].way * 2)
+	cold.chill(2.0, 0, 50)
+	a.hatch(cold) # a parasite
+	c.gives(c.chains.find(mine[0]))
+	await frames(70)
+	a.power_up("nuke")
+	await frames(60 * 3)
+	c.gives(c.chains.find(mine[1])) # while the other one is still down
+	await frames(60 * 14)
+	check(c.falling.is_empty() and a.lean.far < 20 and p.fall.how == "", "a KABOOM, a parasite, ice and both chains at once, and it comes to rest (%.1f degrees)" % a.lean.far)
+	check(a.is_roof(p.position) and absf(p.position.y - a.level.position.y) < 0.3, "with you on it")
+	for id in ["mech"]: # the iron coffin
+		p.kit.add(id)
+	a.lean.to(Vector3.RIGHT, 24, 13.0)
+	c.leans = [Vector3.RIGHT, 24]
+	await frames(60 * 3)
+	p.health = 1
+	p.god = false
+	p.safe = 0
+	p.hurt(50, p.position + Vector3.RIGHT)
+	await frames(5)
+	check(a.over, "you can die on it")
+	await frames(60 * 4)
+	check(a.lean.shows == 0 and a.city.outside.is_equal_approx(Transform3D.IDENTITY), "and from your grave the city stands straight")
+	a.free()
+	await frames(2)
+	check(PhysicsServer3D.area_get_param(root.world_3d.space, PhysicsServer3D.AREA_PARAM_GRAVITY_VECTOR).is_equal_approx(Vector3.DOWN), "the next game falls straight down")
+	# Whoever comes later sees it as it is.
+	a = await new_game()
+	await hang(a)
+	c = a.crane
+	c.snap(c.chains.find(c.chains.filter(func(x): return x.yours)[0]))
+	c.burst(4)
+	c.burst(9)
+	await frames(60)
+	var told: Array = c.about()
+	var bytes := var_to_bytes(told)
+	a.go_to_floor(7)
+	a.crane.catch_up(bytes_to_var(bytes))
+	check(a.crane.about().slice(2) == told.slice(2) and a.crane.mood == "hangs", "what a friend is told about it is all there is to know")
+	a.crane.catch_up([1, 2])
+	a.crane.catch_up([2, NAN, [1, 2, "x", 4], 9, 0.0, Vector3.INF, ["a", -4, 900], Vector3.ZERO])
+	await frames(30)
+	check(a.lean.tip.is_finite(), "and nonsense does nothing")
+	a.free()
 
 func bot() -> void:
 	var a: Node3D = await new_game()

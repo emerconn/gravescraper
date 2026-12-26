@@ -121,7 +121,7 @@ func _process(delta: float) -> void:
 			var up: int = arena.wave + 1
 			var way := Floors.other_way(arena.tower_seed, up)
 			above(Floors.picked.get(up, {}) if not arena.next else {} if up in Floors.picked else way)
-			if up % Arena.BOSS_EVERY:
+			if not Floors.one_way(up):
 				other = way
 	var steps := Engine.get_physics_frames()
 	var stepped := steps != seen and delta < FAST and not Gore.at_once # everybody has just moved in this frame. The next one is half empty
@@ -306,7 +306,10 @@ class Site extends Node:
 			frame = Rig.new()
 			root.add_child(frame)
 			await frame.setup(arena, number, look, self)
-		var posts: Array[Vector3] = await arena.add_edges(root, plan, look, inside, frame, self)
+		var hoisted := Floors.plan_of(tower, number) == "crane" # that has railings and lamps of its own (crane.gd)
+		var posts: Array[Vector3] = []
+		if not hoisted:
+			posts = await arena.add_edges(root, plan, look, inside, frame, self)
 		if frame:
 			await frame.build(root, self)
 		# dress() makes these look like something.
@@ -329,7 +332,7 @@ class Site extends Node:
 			inside.glaze()
 			await inside.add_lamps(root, self)
 			lamps.assign(inside.lamps.map(func(l: Dictionary) -> Vector3: return l.light.position))
-		else:
+		elif not hoisted:
 			arena.add_lamps(root, plan, look, posts, number)
 		if tired(): await go
 		var taken: Dictionary = arena.add_shops(root, plan, number)
@@ -339,6 +342,13 @@ class Site extends Node:
 					s.waits = true
 					if s.kind == "pap": # it went when they were all dead
 						s.free()
+		if tired(): await go
+		if hoisted:
+			var hung := Arena.Crane.new()
+			root.add_child(hung)
+			await hung.setup(arena, number, plan, look, taken, self)
+			if note: # it was put back on the tower before you left
+				hung.is_over(note.get("rails", []))
 		if tired(): await go
 		if Goals.of(tower, number):
 			var wants := Goals.new()

@@ -40,7 +40,7 @@ void vertex() {
 	if (behind > 0.0 && behind < 260.0 && distance(at.xz, middle) > 60.0) {
 		at.xz += normalize(at.xz - zero) * 9.0 * pow((at.y - street) / 300.0, 2.0) * exp(-behind / 60.0) * sin(behind / 16.0);
 	}
-	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(at, 1.0);
+	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * seen_at(at);
 }
 void fragment() {
 	float seed = look.x * 91.7;
@@ -102,8 +102,8 @@ void fragment() {
 	color *= mix(0.25, 1.0, smoothstep(street - 5.0, street + 130.0, at.y));
 	color += vec3(0.55, 0.26, 0.08) * exp(-(at.y - street) / 20.0) * 0.8 * power_on; // the glow of the streets
 	color = mix(color, vec3(0.2, 0.09, 0.05) + blaze(normalize(vec3(to_us.x, 0.0, to_us.y))) * 0.25, dust * passed(at.xz) * exp(-(at.y - street) / 42.0));
-	vec3 to = at - CAMERA_POSITION_WORLD;
-	ALBEDO = through_air(color, CAMERA_POSITION_WORLD, normalize(to), length(to));
+	vec3 eye = out_there(CAMERA_POSITION_WORLD), to = at - eye;
+	ALBEDO = through_air(color, eye, normalize(to), length(to));
 	FOG = vec4(0.0); // that was it
 }
 """
@@ -114,7 +114,10 @@ uniform float block = 54.0;
 uniform float room;
 varying vec3 at;
 """ + Kaboom.NOISE + Kaboom.LOOK + """
-void vertex() { at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void vertex() {
+	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * seen_at(at);
+}
 vec3 cars(float along, float across, float seed) {
 	float side = sign(across);
 	float lane = floor(abs(across) / 2.6);
@@ -136,12 +139,12 @@ void fragment() {
 	color += vec3(1.0, 0.52, 0.16) * (smoothstep(5.0, 0.0, length(vec2(abs(abs(off.x) - 7.0), lamps.y))) + smoothstep(5.0, 0.0, length(vec2(abs(abs(off.y) - 7.0), lamps.x)))) * 0.9 * power_on;
 	if (abs(off.x) < 6.0) color += cars(at.z, off.x, id.x) * power_on;
 	if (abs(off.y) < 6.0) color += cars(at.x, off.y, id.y + 50.0) * power_on;
-	vec3 to = at - CAMERA_POSITION_WORLD;
+	vec3 eye = out_there(CAMERA_POSITION_WORLD), to = at - eye;
 	vec2 spot = floor(at.xz / 3.0) * 3.0;
 	float cloud = noise(spot * 0.03 + clock * 0.12) * 0.6 + noise(spot * 0.11 - clock * 0.2) * 0.4; // rolling through the streets
 	color = mix(color, vec3(0.2, 0.09, 0.05) * (0.4 + cloud * 1.2) + blaze(normalize(vec3(at.x - middle.x, 0.0, at.z - middle.y))) * 0.25 * cloud, dust * passed(at.xz) * (0.55 + 0.45 * cloud));
 	color += vec3(1.7, 0.75, 0.2) * smoothstep(30.0, 0.0, abs(distance(spot, zero) - front - 34.0 * noise(spot * 0.13 + clock))) * step(1.0, front); // lit by what's coming
-	ALBEDO = through_air(color, CAMERA_POSITION_WORLD, normalize(to), length(to));
+	ALBEDO = through_air(color, eye, normalize(to), length(to));
 	FOG = vec4(0.0);
 }
 """
@@ -177,7 +180,7 @@ void fragment() {
 	puff += (burning * 0.8 + vec3(0.9, 0.17, 0.04) * fire * (0.3 + 0.7 * exp(-up * 1.6))) * (0.45 + 1.1 * c); // lit from below
 	color = mix(color, puff, cloud * 0.92) + flash * vec3(0.1, 0.11, 0.15);
 	color *= 1.0 - gloom * 0.93 * (1.0 - flash);
-	ALBEDO = through_air(color, CAMERA_POSITION_WORLD, d, 1e6);
+	ALBEDO = through_air(color, out_there(CAMERA_POSITION_WORLD), d, 1e6);
 }
 """
 const DROPS := """
@@ -194,6 +197,8 @@ uniform float ceiling = -1e6; // how high it is, over the cells that are white h
 uniform sampler2D covered : filter_nearest;
 uniform float above = -1e6; // the same for the floor that hangs over you: how high its ground is
 uniform sampler2D over : filter_nearest; // red where it has any, green where it has a ceiling of its own
+uniform mat4 outside = mat4(1.0); // it falls straight down out there, however your floor leans (lean.gd)
+uniform mat4 inside = mat4(1.0);
 varying float seen;
 varying flat float hot; // 1 for embers, 0.5 for ash
 void vertex() {
@@ -206,15 +211,16 @@ void vertex() {
 	vec3 p = seed * room + fall * TIME;
 	p += slow * vec3(sin(TIME * 1.3 + seed.x * 40.0), 0.0, cos(TIME * 1.1 + seed.z * 40.0)) * 0.45;
 	p += blown;
-	p = mod(p - CAMERA_POSITION_WORLD + room * 0.5, room) - room * 0.5;
+	p = mod(p - (inside * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz + room * 0.5, room) - room * 0.5;
 	seen = (falls ? 1.0 : step(INSTANCE_CUSTOM.w, amount)) * smoothstep(13.0, 8.0, length(p)) * smoothstep(0.4 + slow * 1.4, 1.4 + slow * 1.8, length(p));
+	p = mat3(outside) * p;
 	vec3 spot = CAMERA_POSITION_WORLD + p;
 	if (spot.y < ceiling) { seen *= 1.0 - step(0.5, texelFetch(covered, clamp(ivec2(floor(spot.xz / 2.0)) + 32, ivec2(0), ivec2(63)), 0).r); }
 	if (spot.y < above + 4.5) {
 		vec2 roof = texelFetch(over, clamp(ivec2(floor(spot.xz / 2.0)) + 32, ivec2(0), ivec2(63)), 0).rg;
 		if (roof.g > 0.5 || roof.r > 0.5 && spot.y < above) { seen = 0.0; }
 	}
-	vec3 along = normalize(fall + gust);
+	vec3 along = mat3(outside) * normalize(fall + gust);
 	vec3 across = normalize(cross(along, normalize(p)));
 	float wide = mix(0.013, 0.05 + seed.y * 0.05, slow), tall = mix(0.8, wide, slow);
 	if (slow > 0.5) { along = normalize(cross(across, normalize(p))); }
@@ -235,10 +241,11 @@ varying flat float when;
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	when = INSTANCE_CUSTOM.x;
+	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * seen_at(at);
 }
 void fragment() {
-	vec3 to = at - CAMERA_POSITION_WORLD;
-	ALBEDO = through_air(vec3(3.0, 0.12, 0.06) * (0.08 + lit(at.xz) * smoothstep(0.75, 0.95, sin(TIME * 2.2 + when * 6.28))), CAMERA_POSITION_WORLD, normalize(to), length(to));
+	vec3 eye = out_there(CAMERA_POSITION_WORLD), to = at - eye;
+	ALBEDO = through_air(vec3(3.0, 0.12, 0.06) * (0.08 + lit(at.xz) * smoothstep(0.75, 0.95, sin(TIME * 2.2 + when * 6.28))), eye, normalize(to), length(to));
 	FOG = vec4(0.0);
 }
 """
@@ -263,6 +270,7 @@ var middle := Vector3.ZERO # of our tower
 var kaboom := Kaboom.new()
 var moon_home := Basis() # how the moon shines
 var blown := Vector3.ZERO
+var outside := Transform3D() # where all of this is while the floor leans, as you see it from there (lean.gd)
 var inks: Array[ShaderMaterial] = [] # of everything the KABOOM paints on
 var street := Street.new() # what lies down there, and who falls on it
 var beacons := MultiMeshInstance3D.new() # the lights on the tips of the towers
@@ -289,7 +297,8 @@ func setup(from: Node3D, moon: Vector3) -> void:
 	ground.position = middle + Vector3.UP * STREET
 	ground.material_override = shaded(STREETS, {block = BLOCK, room = ROOM}) # a block is centred on the tower
 	add(ground)
-	shaft.material_override = towers.material_override
+	shaft.material_override = shaded(TOWERS, {moon = moon}) # by itself: when the floor leans, the tower under it leans along
+	shaft.material_override.shader = towers.material_override.shader
 	add(shaft)
 	raise_to(0, arena.ground_plan(arena.tower_seed, 1, 99))
 	sky.mesh = SphereMesh.new()
@@ -305,7 +314,7 @@ func setup(from: Node3D, moon: Vector3) -> void:
 	drops.multimesh = boxes(streaks, quad)
 	drops.material_override = shaded(DROPS, {})
 	add(drops)
-	inks = [towers.material_override, beacons.material_override, ground.material_override, sky.material_override, Kaboom.bent("air"), Kaboom.bent("wash")]
+	inks = [shaft.material_override, towers.material_override, beacons.material_override, ground.material_override, sky.material_override, Kaboom.bent("air"), Kaboom.bent("wash")]
 	add_child(street)
 	street.setup(arena, self)
 	street.make_way(arena.ground_plan(arena.tower_seed, 1, 99))
@@ -472,6 +481,18 @@ func raise_to(y: float, plan: Array) -> void:
 	if street.spots:
 		street.make_way(plan)
 
+# The floor you're on leans, or a crane has carried it off. It never moves, so all of this goes the other way.
+func tilt(to: Transform3D) -> void:
+	outside = to
+	for ink: ShaderMaterial in inks + [drops.material_override]:
+		var here := to if arena.crane or ink != inks[0] else Transform3D() # our own tower leans along with you, unless a crane has taken the floor off it
+		ink.set_shader_parameter("outside", Projection(here))
+		ink.set_shader_parameter("inside", Projection(here.affine_inverse()))
+	sky.basis = to.basis
+	street.air.transform = to
+	arena.moon.position = to * (arena.moon_way * 1250)
+	arena.bits.look.set_shader_parameter("upwards", to.basis.y)
+
 func turn_to(name: String) -> void:
 	want = WEATHER[name]
 
@@ -539,7 +560,7 @@ func apply() -> void:
 	# There's only one light for all of the outside. The fire has it first, low and long, and then the moon gets it back.
 	var moon: DirectionalLight3D = arena.moonlight
 	var burning: bool = kaboom.since < MOON_BACK
-	moon.basis = Basis.looking_at(-kaboom.shines()) if burning else moon_home
+	moon.basis = Basis.looking_at(-kaboom.shines()) if burning else outside.basis * moon_home # a fire's shadows show where you're safe, and that's worked out on the floor
 	if burning:
 		moon.light_energy = fire * (1.5 + 3 * kaboom.nears()) * (1 - smoothstep(MOON_BACK - 6, MOON_BACK, kaboom.since)) + glare * 7 \
 			+ arena.MOONLIGHT * (1 - smoothstep(0, kaboom.SWELL, kaboom.since)) # or it gets darker first
@@ -554,8 +575,11 @@ func apply() -> void:
 	paint.power *= 1 - gloom * 0.97
 	paint.power_was *= 1 - gloom * 0.97
 	paint.thick = thick
-	paint.roof = arena.floor_y(maxi(arena.wave, 1))
-	paint.high = arena.player.position.y - STREET + 40 # over your roof, however high that is
+	var carried: Vector3 = arena.lean.gone # the wave meets you where you are, and not where you'd be without the crane
+	paint.zero += Vector2(carried.x, carried.z)
+	paint.yours = Vector2(middle.x + carried.x, middle.z + carried.z)
+	paint.roof = arena.floor_y(maxi(arena.wave, 1)) + carried.y
+	paint.high = arena.player.position.y + carried.y - STREET + 40 # over your roof, however high that is
 	for ink in inks:
 		for key: String in paint:
 			ink.set_shader_parameter(key, paint[key])
@@ -573,6 +597,7 @@ func apply() -> void:
 	s.set_shader_parameter("gloom", gloom)
 	s.set_shader_parameter("wind", now.wind)
 	towers.material_override.set_shader_parameter("flash", flash)
+	shaft.material_override.set_shader_parameter("flash", flash)
 	var falling := maxf(now.rain, now.snow * 0.8)
 	var hot := 0.35 if want == WEATHER.ember else 0.0
 	var ash := smoothstep(kaboom.ARRIVES, kaboom.ARRIVES + 2, kaboom.since) * fire * lerpf(0.3, 1, smoothstep(22, 13, kaboom.since))

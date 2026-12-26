@@ -9,6 +9,7 @@ const LOOK := """
 shader_type spatial;
 render_mode skip_vertex_transform, shadows_disabled;
 uniform float now;
+uniform vec3 upwards = vec3(0.0, 1.0, 0.0); // not where the floor leans (lean.gd)
 varying vec3 paint;
 varying float shine;
 vec3 rnd(float n) { // three numbers from 0 to 1
@@ -38,7 +39,7 @@ void vertex() {
 		vec3 dir = way * cos(off) + (side * cos(around) + up * sin(around)) * sin(off);
 		float v = fast * mix(INSTANCE_CUSTOM.y, 1.0, a.z), damp = INSTANCE_CUSTOM.w;
 		float t = damp > 0.0 ? min(age, v / damp) : age;
-		vec3 at = m[3].xyz + dir * (v * t - damp * t * t * 0.5) + vec3(0.0, m[2].z * age * age * 0.5, 0.0);
+		vec3 at = m[3].xyz + dir * (v * t - damp * t * t * 0.5) + upwards * m[2].z * age * age * 0.5;
 		float u = age / mine;
 		float big = size * mix(abs(INSTANCE_CUSTOM.z), 1.0, b.x) * (INSTANCE_CUSTOM.z < 0.0 ? 1.0 - u * u : min(1.0, (1.0 - u) * 5.0));
 		vec3 spin = normalize(b - 0.5 + vec3(0.001)); // each tumbles its own way

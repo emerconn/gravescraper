@@ -364,6 +364,20 @@ func crate_pallet(at: Vector3) -> void:
 	for k: float in [-0.5, 0.5]:
 		add(Vector3(0.06, 1.04, 1.94), at + Vector3(k, 0.68, 0), paint("d8a81c"))
 
+# Three layers of steel beams, tied down with straps.
+func crate_girders(at: Vector3) -> void:
+	for row in 3:
+		for k in 2 + row % 2:
+			var by := (k - (1 + row % 2) / 2.0) * 0.66
+			var up := 0.2 + row * 0.39
+			var rust: String = ["8a3f1c", "7a3519", "a0501f", "6a3a22"][rng.randi() % 4]
+			for y: float in [-0.16, 0.16]:
+				add(Vector3(1.98, 0.055, 0.42), at + Vector3(some(-0.01, 0.01), up + y, by), paint(rust, 0.35))
+			add(Vector3(1.98, 0.3, 0.07), at + Vector3(0, up, by), paint(rust, 0.35))
+	for x: float in [-0.6, 0.6]:
+		add(Vector3(0.09, 1.2, 2.0), at + Vector3(x, 0.6, 0), paint("d8a81c"))
+		add(Vector3(0.16, 0.08, 2.04), at + Vector3(x, 1.18, 0), paint("26282c"))
+
 func crate_planter(at: Vector3) -> void:
 	add(Vector3(2, 0.7, 2), at + Vector3.UP * 0.35, paint("7a7c70"))
 	add(Vector3(1.7, 0.1, 1.7), at + Vector3.UP * 0.7, paint("2c1f14"))
@@ -439,7 +453,9 @@ func clutter(at: Vector3) -> void:
 					for k in 7: # leaves
 						add(Vector3(some(0.06, 0.12), 0.015, some(0.06, 0.12)), spot + Vector3(some(-0.6, 0.6), 0.012 + k * 0.001, some(-0.6, 0.6)), paint(["6a3a18", "7a5a20"][k % 2]), Vector3(0, some(0, 3), 0))
 		"container":
-			if rng.randf() < 0.4: # a cone
+			if look.shell == "crane": # what lies about there slides (crane.gd)
+				pass
+			elif rng.randf() < 0.4: # a cone
 				add(Vector3(0.34, 0.04, 0.34), spot + Vector3.UP * 0.02, paint("c8501a"), turn)
 				add(Vector3(0.2, 0.3, 0.2), spot + Vector3.UP * 0.18, paint("c8501a"), turn)
 				add(Vector3(0.15, 0.08, 0.15), spot + Vector3.UP * 0.36, paint("d8d4c4"), turn)

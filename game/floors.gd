@@ -15,13 +15,16 @@ const MOST := 700
 const REACH := 25 # cells a floor may stretch from the tower's middle, or it runs into the neighbours
 const GRAVES := 60 # one for every so many open cells
 const COURSE := ["open", "inside", "rig", "inside"] # the shells of the floors before each boss. The first floors go in this order, later ones in any
-const ROOMY := {inside = 1.55, rig = 1.6} # walls and shafts take up a lot of it
+const HOIST := 7 # the first floor that hangs from a crane, in every run (crane.gd)
+const HOISTS := 0.45 # and how many of the open ones above the second boss do
+const ROOMY := {inside = 1.55, rig = 1.6, crane = 0.95} # walls and shafts take up a lot of it
 
 # How a theme looks is up to dressing.gd; "wall" and "crate" say which of its builders to use.
 const THEMES := [
 	{name = "THE GRAVEYARD", shell = "open", boss = "THE GRAVEKEEPER", wall = "crypt", crate = "coffin", ground = "3a4030", line = "23271f", stone = "4c4f48", lamp = "ff9a40", weather = ["clear", "mist"]},
 	{name = "THE SCAFFOLD", shell = "open", boss = "THE FOREMAN", wall = "container", crate = "pallet", ground = "4a4844", line = "2e2c29", stone = "57534c", lamp = "fff0c8", weather = ["rain", "clear"]},
 	{name = "THE GARDENS", shell = "open", boss = "THE GROUNDSMAN", wall = "hedge", crate = "planter", ground = "4d5a4c", line = "2f3a2f", stone = "6d6e66", lamp = "ffc873", weather = ["mist", "rain"]},
+	{name = "THE HOIST", shell = "crane", boss = "THE RIGGER", wall = "container", crate = "girders", ground = "57513f", line = "33302a", stone = "5c584c", lamp = "ffe2a8", weather = ["clear", "rain"]},
 	{name = "THE OFFICES", shell = "inside", boss = "THE LANDLORD", wall = "office", crate = "desk", ground = "343b48", line = "272c37", stone = "5a5f68", lamp = "cfe6ff", weather = ["storm", "clear"]},
 	{name = "THE MORGUE", shell = "inside", boss = "THE SURGEON", wall = "tile", crate = "gurney", ground = "5f6b68", line = "3c4846", stone = "717c79", lamp = "a8ffd8", weather = ["snow", "mist"]},
 	{name = "THE BOILERS", shell = "inside", boss = "THE STOKER", wall = "tank", crate = "vent", ground = "37312c", line = "1c1815", stone = "4b4038", lamp = "ff5a28", weather = ["ember", "storm"]},
@@ -49,9 +52,10 @@ const PLANS := {
 	derrick = {wide = 1.1, shell = "rig"}, # one big shaft with a drill in it
 	stacks = {wide = 1.2, shell = "rig"}, # platforms everywhere
 	arena = {wide = 1.1, shell = "open"}, # for bosses
+	crane = {wide = 1.1, shell = "open"}, # nothing but a deck that hangs from a crane, and leans
 }
 # What each is called where you choose your next floor.
-const NAMES := {yard = "OPEN GROUND", streets = "STREETS", rooms = "ROOMS", aisles = "LONG AISLES", maze = "A MAZE", rings = "RINGS", nave = "A GREAT NAVE", islands = "ISLANDS", wards = "CORRIDORS", hall = "HALL AND CHAMBERS", gantry = "GANTRIES", derrick = "THE DRILL", stacks = "HIGH PLATFORMS"}
+const NAMES := {yard = "OPEN GROUND", streets = "STREETS", rooms = "ROOMS", aisles = "LONG AISLES", maze = "A MAZE", rings = "RINGS", nave = "A GREAT NAVE", islands = "ISLANDS", wards = "CORRIDORS", hall = "HALL AND CHAMBERS", gantry = "GANTRIES", derrick = "THE DRILL", stacks = "HIGH PLATFORMS", crane = "FROM A CRANE"}
 # What can be different about the other floor you could climb to: worse in one way, and worth it in another. from: which floor.
 # arena.gd does all of it: search for the name in quotes.
 const TWISTS := {
@@ -99,6 +103,10 @@ static func turn_of(tower: int, floor_number: int) -> Array:
 	var key := Vector2i(tower, block)
 	if key not in courses:
 		courses[key] = COURSE if block == 0 else shuffled(COURSE.duplicate(), "%d course %d" % [tower, block])
+		if block == block_of(HOIST): # out in the open, or you wouldn't see it lean
+			var turns: Array = courses[key]
+			turns[turns.find("open")] = turns[(HOIST - 1) % Arena.BOSS_EVERY]
+			turns[(HOIST - 1) % Arena.BOSS_EVERY] = "open"
 	var shells: Array = courses[key]
 	return [shells[i], block * COURSE.count(shells[i]) + shells.slice(0, i).count(shells[i])]
 
@@ -122,9 +130,11 @@ static func themes_of(what: String) -> Array:
 static func usual_theme(tower: int, floor_number: int) -> Dictionary:
 	if floor_number <= 1: # always out of the graveyard
 		return THEMES[0]
+	if hoisted(tower, floor_number):
+		return themes_of("crane")[0]
 	var turn := turn_of(tower, floor_number)
 	if floor_number % Arena.BOSS_EVERY == 0:
-		return other_theme(tower, floor_number, THEMES)
+		return other_theme(tower, floor_number, THEMES.filter(func(t: Dictionary) -> bool: return t.shell != "crane"))
 	return take_turns(themes_of(turn[0]), turn[1], "%d themes %s" % [tower, turn[0]])
 
 # One that neither of the floors next to it has.
@@ -136,6 +146,8 @@ static func other_theme(tower: int, floor_number: int, from: Array) -> Dictionar
 	return from[0]
 
 static func theme(tower: int, floor_number: int) -> Dictionary:
+	if floor_number in picked and picked[floor_number].plan == "crane":
+		return themes_of("crane")[0]
 	if floor_number in picked:
 		return other_theme(tower, floor_number, themes_of(shell(tower, floor_number)))
 	return usual_theme(tower, floor_number)
@@ -149,11 +161,26 @@ static func other_way(tower: int, floor_number: int) -> Dictionary:
 	var not_these := [plan_of(tower, floor_number), plan_of(tower, floor_number + 1), "arena"]
 	if was:
 		picked[floor_number] = was
-	var plans := PLANS.keys().filter(func(k: String) -> bool: return k not in not_these)
+	var plans := PLANS.keys().filter(func(k: String) -> bool: return k not in not_these and (k != "crane" or floor_number > HOIST and usual_plan(tower, floor_number - 1) != "crane"))
 	if rng.randf() < 0.75: # something else altogether
 		plans = plans.filter(func(k: String) -> bool: return PLANS[k].shell != turn_of(tower, floor_number)[0])
 	var twists := TWISTS.keys().filter(func(k: String) -> bool: return TWISTS[k].from <= floor_number and (k != "brutes" or (floor_number + 1) % Arena.BOSS_EVERY)) # that one has Pack-a-Punch anyway
-	return {plan = plans[rng.randi() % plans.size()], twist = twists[rng.randi() % twists.size()]}
+	var plan: String = plans[rng.randi() % plans.size()]
+	if plan == "crane": # in the fog you wouldn't see it lean
+		twists = twists.filter(func(k: String) -> bool: return k != "blackout")
+	return {plan = plan, twist = twists[rng.randi() % twists.size()]}
+
+# Whether it's one of those that hang from a crane, if you haven't chosen another one.
+static func hoisted(tower: int, floor_number: int) -> bool:
+	if floor_number <= HOIST + Arena.BOSS_EVERY or floor_number % Arena.BOSS_EVERY == 0:
+		return floor_number == HOIST
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%d/%d/hoist" % [tower, floor_number])
+	return turn_of(tower, floor_number)[0] == "open" and rng.randf() < HOISTS
+
+# Some floors everybody has to meet, so there's only one way up to them.
+static func one_way(floor_number: int) -> bool:
+	return floor_number % Arena.BOSS_EVERY == 0 or floor_number == HOIST
 
 # Pack-a-Punch is out there while you fight, on the floor before each boss.
 static func has_press(floor_number: int) -> bool:
@@ -181,16 +208,19 @@ static func as_if(floor_number: int, way: Dictionary, what: Callable) -> Variant
 	return out
 
 static func plan_of(tower: int, floor_number: int) -> String:
-	if floor_number in picked:
-		return picked[floor_number].plan
+	return picked[floor_number].plan if floor_number in picked else usual_plan(tower, floor_number)
+
+static func usual_plan(tower: int, floor_number: int) -> String:
 	if floor_number % Arena.BOSS_EVERY == 0:
 		return "arena"
 	if floor_number == 1: # easy to read, for a start
 		return "yard"
+	if hoisted(tower, floor_number):
+		return "crane"
 	var turn := turn_of(tower, floor_number)
 	if floor_number == 2: # a corridor full of doors, to begin with
 		return "wards"
-	return take_turns(PLANS.keys().filter(func(k: String) -> bool: return k != "arena" and PLANS[k].shell == turn[0]), turn[1], "%d plans %s" % [tower, turn[0]])
+	return take_turns(PLANS.keys().filter(func(k: String) -> bool: return k not in ["arena", "crane"] and PLANS[k].shell == turn[0]), turn[1], "%d plans %s" % [tower, turn[0]])
 
 static func weather(tower: int, floor_number: int) -> String:
 	if floor_number < 3:
@@ -203,7 +233,7 @@ static func area(tower: int, floor_number: int) -> Rect2i:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%d/%d/size" % [tower, floor_number])
 	var plan := plan_of(tower, floor_number)
-	var cells := roundi(mini(START + (floor_number - 1) * GROW, MOST) * ROOMY.get(PLANS[plan].shell, 1.0))
+	var cells := roundi(mini(START + (floor_number - 1) * GROW, MOST) * ROOMY.get(PLANS[plan].shell if plan != "crane" else plan, 1.0))
 	var shape: float = PLANS[plan].wide if rng.randf() < 0.6 else 1 / PLANS[plan].wide
 	var least := Vector2i(Arena.COLS, Arena.ROWS) # with that ring
 	var size := Vector2i(maxi(roundi(sqrt(cells * shape)), least.x - 2), 0)
@@ -218,6 +248,8 @@ static func area(tower: int, floor_number: int) -> Rect2i:
 		from[i] = rng.randi_range(ends[0], ends[1])
 		if plan == "islands" or PLANS[plan].shell == "rig": # needs all the room on one side, and not on the side of the landing
 			from[i] = ends[rng.randi() % 2 if i == 0 else 1 - floor_number % 2]
+		elif plan == "crane": # the same on every side of the hook
+			from[i] = (least[i] - size[i]) / 2
 	return Rect2i(from, size)
 
 # A map is a dictionary from cell to character, so cells can be below zero.
@@ -293,13 +325,14 @@ static func draw(tower: int, floor_number: int, all: Rect2i, plan: String) -> Ar
 		"nave": nave(rng, map, inside)
 		"islands": islands(rng, map, inside, floor_number)
 		"arena": arena(rng, map, inside)
+		"crane": deck(rng, map, inside, floor_number)
 		"wards": wards(rng, map, inside)
 		"hall": hall(rng, map, inside)
 		"gantry", "derrick", "stacks": yard(rng, map, inside)
 	var shafts: Array[Rect2i] = []
 	if PLANS[plan].shell == "rig":
 		shafts = Rig.shafts(rng, map, inside, floor_number, plan)
-	elif plan != "islands" and rng.randf() < 0.4: # the same on both sides
+	elif plan not in ["islands", "crane"] and rng.randf() < 0.4: # the same on both sides
 		for at: Vector2i in map:
 			var other := Vector2i(all.position.x + all.end.x - 1 - at.x, at.y)
 			if at.x < other.x:
@@ -309,7 +342,7 @@ static func draw(tower: int, floor_number: int, all: Rect2i, plan: String) -> Ar
 	fill(map, landing(floor_number), ".")
 	fill(map, lane(floor_number), ".")
 	var indoors: bool = PLANS[plan].shell == "inside"
-	if floor_number > 1 and plan != "islands" and PLANS[plan].shell != "rig" and rng.randf() < (0.7 if not indoors else 0.25):
+	if floor_number > 1 and plan not in ["islands", "crane"] and PLANS[plan].shell != "rig" and rng.randf() < (0.7 if not indoors else 0.25):
 		cut_away(rng, map, inside, floor_number)
 	if floor_number == 1:
 		fill(map, Rect2i(7, Arena.ROWS - 4, 3, 3), ".")
@@ -322,7 +355,7 @@ static func draw(tower: int, floor_number: int, all: Rect2i, plan: String) -> Ar
 	elif PLANS[plan].shell == "rig":
 		laid = Rig.lay(rng, map, inside, floor_number, plan, shafts)
 		join(map, inside)
-	bury(rng, map, floor_number)
+	bury(rng, map, floor_number, inside if plan == "crane" else Rect2i())
 	return [map, laid, roof_of(tower, floor_number, map) if indoors else {}]
 
 # Inside, the stairs and the space for the shops are rooms of their own, with walls around them and ways out every few metres.
@@ -441,10 +474,12 @@ static func flood(map: Dictionary, reached: Dictionary, start: Vector2i) -> void
 				queue.append(at + way)
 
 # Graves all over, so there's always one near the player but not too near, and somewhere the one medkit.
-static func bury(rng: RandomNumberGenerator, map: Dictionary, floor_number: int) -> void:
+# hangs: from chains at its corners, so those have to stay clear
+static func bury(rng: RandomNumberGenerator, map: Dictionary, floor_number: int, hangs := Rect2i()) -> void:
 	var free: Array[Vector2i] = []
 	for at: Vector2i in map:
-		if map[at] == "." and not kept_clear(at, floor_number):
+		var corner := mini(at.x - hangs.position.x, hangs.end.x - 1 - at.x) < 3 and mini(at.y - hangs.position.y, hangs.end.y - 1 - at.y) < 3
+		if map[at] == "." and not kept_clear(at, floor_number) and not (hangs.has_area() and corner):
 			free.append(at)
 	var graves: Array[Vector2i] = []
 	var want := clampi(free.size() / GRAVES, 8, 20)
@@ -766,6 +801,25 @@ static func islands(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i,
 					landing.size[1 - i] = 2
 					fill(map, landing, ".")
 				from = to + 3
+
+# What hangs from a crane has to be easy to see across: girders in piles, two or three containers, and nothing else.
+static func deck(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i, floor_number: int) -> void:
+	var put: Array[Rect2i] = []
+	for i in 11:
+		for tries in 30:
+			var size := Vector2i(2, 1) if i < 3 else Vector2i(rng.randi_range(2, 3), 1)
+			if rng.randf() < 0.5:
+				size = Vector2i(size.y, size.x)
+			var from := inside.position + Vector2i(rng.randi_range(2, inside.size.x - size.x - 2), rng.randi_range(2, inside.size.y - size.y - 2))
+			var here := Rect2i(from, size)
+			var off := Vector2(from) + Vector2(size) / 2 - Vector2(inside.get_center())
+			if i < 3 and absf(absf(off.x) * 2 / inside.size.x - absf(off.y) * 2 / inside.size.y) < 0.4: # you see from one corner to the other: that's where they all go
+				continue
+			if put.any(func(r: Rect2i) -> bool: return r.grow(2).intersects(here)) or range(size.x * size.y).any(func(k: int) -> bool: return kept_clear(from + Vector2i(k % size.x, k / size.x), floor_number)):
+				continue
+			put.append(here)
+			fill(map, here, "#" if i < 3 else "c")
+			break
 
 # Room to run, with things to run around.
 static func arena(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i) -> void:

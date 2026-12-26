@@ -136,7 +136,7 @@ static func takes(e: CharacterBody3D, way: Vector3, power: float) -> bool:
 	if e.upset:
 		e.upset.pushed(way, power)
 		return true
-	if not can(e):
+	if not can(e) or e.arena.lean.far > e.arena.lean.WALKERS: # there he slides
 		return false
 	var found := edge(e, way)
 	if found:

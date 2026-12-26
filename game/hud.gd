@@ -665,7 +665,7 @@ func paint_way() -> void:
 	var machine = arena.press_stand()
 	if machine and (machine.press.at >= 0 and machine.press.whose < 0 or machine.press.at < 0 and arena.cash >= machine.price() and not machine.blocked()): # when it's any use to you
 		point_at(machine.global_position + Vector3.UP * 2.6, 7.0, "YOUR GUN" if machine.press.at >= 0 else "PACK-A-PUNCH", Color(machine.COLORS.pap).lerp(Color.WHITE, 0.25))
-	var to: Variant = arena.goal.next_place() if arena.goal else null
+	var to: Variant = arena.goal.next_place() if arena.goal else arena.crane.next_place() if arena.crane else null
 	if to:
 		point_at(to[0], to[2], to[1], AMBER)
 	var prize: Variant = arena.carriers.prize
@@ -946,6 +946,8 @@ func paint_prompt() -> void:
 	var shove: String = arena.Enemy.Brink.prompt(arena.player)
 	if shove and (what == "" or grabs.what == "throat" and not arena.player.holds.says()): # at an edge that's worth more
 		what = shove
+	if what == "" and arena.crane:
+		what = arena.crane.prompt()
 	if what == "" and arena.player.holds.now().is_empty():
 		what = arena.debt.prompt()
 	if what != asked:

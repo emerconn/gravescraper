@@ -65,7 +65,7 @@ func keys() -> void:
 		if Input.is_action_just_pressed("kit%d" % (i + 1)) and have[i]:
 			if me.hands_full() or not me.holds.free_for("pocket"):
 				me.arena.play("deny")
-			elif have[i] == "mech" and me.arena.next:
+			elif have[i] == "mech" and me.arena.is_cleared():
 				me.arena.play("deny")
 				me.arena.hud.announce("NOT NOW\nthere's a floor over your head")
 			else:

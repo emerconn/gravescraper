@@ -500,7 +500,7 @@ func _physics_process(delta: float) -> void:
 	if kind == "coffin" and not waits:
 		shown.rotation.y += delta * 1.4
 		shown.position.y = 1.28 + sin(Time.get_ticks_msec() / 500.0) * 0.04
-	if paid and (arena.next or hole.wrecked) and not arena.player.reach.how: # you never got anything out of it
+	if paid and (arena.is_cleared() or hole.wrecked) and not arena.player.reach.how: # you never got anything out of it
 		paid = false
 		arena.cash += BOX_PRICE
 
@@ -535,7 +535,7 @@ func blocked() -> String:
 		"box":
 			if hole.wrecked:
 				return "Nobody's in there any more"
-			if arena.next:
+			if arena.is_cleared():
 				return "It only opens while they're after you"
 			if arena.coop and arena.coop.arm_in(global_position):
 				return "%s has an arm in there" % arena.coop.arm_in(global_position)

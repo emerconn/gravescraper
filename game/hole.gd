@@ -560,7 +560,7 @@ func _process(delta: float) -> void:
 		calm()
 	if what and not hushed:
 		goes_on(delta)
-	elif near < 9 and not arena.next and not hushed: # there's something in there, and it hears you
+	elif near < 9 and not arena.is_cleared() and not hushed: # there's something in there, and it hears you
 		idle -= delta
 		if idle <= 0:
 			idle = randf_range(4, 11) * (0.6 if near < 4 else 1.0)
@@ -585,7 +585,7 @@ func _process(delta: float) -> void:
 	for r in rags:
 		for k in 3:
 			r.parts[k].rotation.x = -breath * r.loose * (0.85 if k == 0 else 0.4) + sin(clock * (6.1 + k) + r.by) * 0.07 * (0.15 if hushed else 1.0)
-	burns = lerpf(burns, lerpf(0.06, 0.34, Reach.gloom(arena)) if hushed else 0.3 if arena.next else 1.0, 1 - exp(-delta * (22 if hushed else 5)))
+	burns = lerpf(burns, lerpf(0.06, 0.34, Reach.gloom(arena)) if hushed else 0.3 if arena.is_cleared() else 1.0, 1 - exp(-delta * (22 if hushed else 5)))
 	var flickers := 0.86 + 0.14 * sin(clock * 9.1) * sin(clock * 5.7 + 1)
 	for i in flames.size():
 		var f := flames[i]

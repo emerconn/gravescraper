@@ -16,7 +16,7 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	life -= delta
-	velocity.y -= falls * delta
+	velocity += arena.lean.down * falls * delta
 	rotation += spin * delta
 	var to := position + velocity * delta
 	var hit: Dictionary = arena.ray(position, to, Arena.WORLD | Arena.ENEMY | Arena.ROOF)

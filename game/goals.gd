@@ -49,7 +49,7 @@ var close := false # somebody is at one
 
 # Which kind a floor has, or "".
 static func of(tower: int, n: int) -> String:
-	if n < 4 or n % Arena.BOSS_EVERY == 0 or n in Floors.picked: # what you chose has a twist of its own
+	if n < 4 or n % Arena.BOSS_EVERY == 0 or n in Floors.picked or Floors.hoisted(tower, n): # what you chose has a twist of its own
 		return ""
 	if n == 4:
 		return "power"

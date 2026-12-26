@@ -525,6 +525,7 @@ func give_up(e: Enemy, to: int) -> void:
 	if e.stake:
 		e.stake.let_go()
 	e.kept = 0
+	e.slipping = {}
 	e.rising = 0.5 if buried else 0.0
 	if e.frozen > 0:
 		e.frozen = 0
@@ -793,6 +794,8 @@ func hear(from: int, what: String, v: Array) -> void:
 				arena.to_spawn = 0
 				for e: Enemy in roll.values(): # nobody should be left
 					bury(e.tag, 0, 8, Vector3.ZERO)
+				if arena.crane:
+					arena.crane.down_now()
 				arena.floor_cleared()
 		"enter":
 			if fits(v, [TYPE_INT]):
@@ -874,6 +877,9 @@ func hear(from: int, what: String, v: Array) -> void:
 				arena.quiet = true
 				arena.smash(v[1], v[2])
 				arena.quiet = false
+		"lean", "chain", "chain_goes", "rail", "loosens", "crane_home":
+			if v and v[0] is int and arena.crane and arena.crane.number == v[0]:
+				arena.crane.hear(what, v)
 		"knock": # they ran into somebody, maybe you
 			if fits(v, [TYPE_INT, TYPE_VECTOR3]) and v[0] == net.me and mates.has(from) and mates[from].global_position.distance_to(arena.player.position) < 4:
 				arena.player.fall.knocked(v[1])
@@ -1472,7 +1478,7 @@ func state() -> Dictionary:
 	var machine = arena.press_stand()
 	return {press = [machine.press.whose if machine.press.whose >= 0 else net.me, machine.press.id, machine.press.level, machine.press.at] if machine and machine.press.at >= 0 else [],
 		again = net.again, tower = arena.tower_seed, wave = arena.wave, picked = Floors.picked.duplicate(true), to_spawn = arena.to_spawn, cleared = arena.next != null, over = arena.over,
-		broken = broken, wrecks = Wreck.list(arena).slice(0, 60), shell = arena.shell.broken() if arena.shell else [], marks = arena.goal.marks.keys() if arena.goal else [], street = arena.city.street.broken(), drops = drops, owed = arena.debt.state(), them = roll.values().map(about), dead = dead.keys(), score = arena.score}
+		broken = broken, wrecks = Wreck.list(arena).slice(0, 60), shell = arena.shell.broken() if arena.shell else [], marks = arena.goal.marks.keys() if arena.goal else [], street = arena.city.street.broken(), crane = arena.crane.about() if arena.crane else [], drops = drops, owed = arena.debt.state(), them = roll.values().map(about), dead = dead.keys(), score = arena.score}
 
 static func is_state(s: Dictionary) -> bool:
 	return s.get("again") is int and s.get("tower") is int and s.get("wave") is int and s.get("picked") is Dictionary and s.get("to_spawn") is int and s.get("cleared") is bool and s.get("over") is bool \
@@ -1544,8 +1550,12 @@ func hear_state(from: int, s: Dictionary, forced: bool) -> void:
 	if arena.player.health <= 0:
 		arena.player.get_up(arena.player.max_health)
 	waiting = false
+	if arena.crane and s.get("crane") is Array:
+		arena.crane.catch_up(s.crane)
 	if s.cleared and not arena.next:
 		arena.quiet = true
+		if arena.crane:
+			arena.crane.down_now()
 		arena.floor_cleared()
 		arena.quiet = false
 	var then := kept.filter(func(k: Array) -> bool: return k[0] != from) # what they said before that is in it

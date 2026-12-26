@@ -46,6 +46,8 @@ uniform float front;
 uniform float street;
 uniform float high;
 uniform float clock;
+uniform mat4 outside = mat4(1.0);
+uniform mat4 inside = mat4(1.0);
 varying vec3 at;
 varying vec2 out_of;
 """ + NOISE + """
@@ -55,10 +57,10 @@ void vertex() {
 	vec2 way = vec2(to.x * cos(a) - to.y * sin(a), to.x * sin(a) + to.y * cos(a));
 	at = vec3(zero.x + way.x * r, street + (VERTEX.y + 0.5) * high, zero.y + way.y * r);
 	out_of = way;
-	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(at, 1.0);
+	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * outside * vec4(at, 1.0);
 }
 void fragment() {
-	vec3 to = at - CAMERA_POSITION_WORLD;
+	vec3 to = at - (inside * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
 	float far = length(to);
 	vec4 p = INV_PROJECTION_MATRIX * vec4(vec3(SCREEN_UV, texture(depth, SCREEN_UV).x) * 2.0 - 1.0, 1.0);
 	float behind = length(p.xyz / p.w) - far; // how far beyond it is what you see through it
@@ -113,7 +115,7 @@ void fragment() {
 	vec3 to = (INV_VIEW_MATRIX * vec4(at.xyz / at.w, 0.0)).xyz;
 	float far = length(to);
 	if (far > 70.0) { discard; } // the city paints its own
-	vec4 seen = wall(CAMERA_POSITION_WORLD, to / far, far);
+	vec4 seen = wall(out_there(CAMERA_POSITION_WORLD), mat3(inside) * to / far, far);
 	ALBEDO = seen.rgb / max(1.0 - seen.a, 0.001);
 	ALPHA = 1.0 - seen.a;
 }
@@ -134,7 +136,13 @@ uniform float roof = 0.0; // how high your floor is
 uniform float power = 1.0; // share of the blocks with their lights on, behind the wave
 uniform float power_was = 1.0; // and in front of it
 uniform float scars = 0.0; // share of the furthest towers that burnt out
+uniform vec2 yours; // where your floor is among all that: a crane may have carried it off
+uniform mat4 outside = mat4(1.0); // where the city is while your floor leans (lean.gd), as you see it from there
+uniform mat4 inside = mat4(1.0); // and the way back
 const float EDGE = 430.0; // how far away the ring of fire is
+
+vec4 seen_at(vec3 p) { return outside * vec4(p, 1.0); }
+vec3 out_there(vec3 p) { return (inside * vec4(p, 1.0)).xyz; }
 
 // What the fire and the flash add to the sky and the haze that way.
 vec3 blaze(vec3 d) {
@@ -172,7 +180,7 @@ vec4 ring(vec3 from, vec3 d, float far) {
 vec4 wall(vec3 from, vec3 d, float far) {
 	vec3 seen = vec3(0.0);
 	float left = 1.0; // of what's behind it
-	float near = 1.0 - smoothstep(22.0, 60.0, abs(front - distance(middle, zero)));
+	float near = 1.0 - smoothstep(22.0, 60.0, abs(front - distance(yours, zero)));
 	int layers = near > 0.0 ? 6 : 3;
 	for (int i = 0; i < layers; i++) {
 		if (left < 0.04) { break; }
@@ -529,6 +537,8 @@ func roll(delta: float) -> void:
 		for d in arena.get_tree().get_nodes_in_group("drones"):
 			d.swept(-way)
 		you.fall.struck(way)
+		if arena.crane: # it swings away from it
+			arena.lean.kick(-way, 20)
 		var thrown: bool = you.fall.how == "down"
 		ringing = arena.play("ringing", null, 1.0 if thrown else 1.19, 0 if thrown else -8)
 	var next: Node3D

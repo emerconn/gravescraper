@@ -71,7 +71,7 @@ func _physics_process(delta: float) -> void:
 	if life <= 0:
 		queue_free()
 		return
-	velocity.y -= DROP * delta
+	velocity += arena.lean.down * DROP * delta
 	if stats.has("seeks") and not chained():
 		arena.player.smith.steer(self, delta)
 	if stats.has("burns") and not theirs: # friends get to see that anyway
@@ -124,6 +124,8 @@ func _physics_process(delta: float) -> void:
 		arena.play("shaft", found.end, 0.84 if bolt else 1.0, 2)
 		if not theirs:
 			arena.burst(found.end, Color("c9b48a"), 6)
+			if arena.crane:
+				arena.crane.shot(found.what, found.end, stats.damage)
 		stick({position = found.end, normal = found.normal}, dir)
 		return
 	if not chained() and not theirs: # that glows enough, and starts right in front of your eyes

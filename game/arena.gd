@@ -34,6 +34,9 @@ const Rig := preload("res://game/rig.gd")
 const Goals := preload("res://game/goals.gd")
 const Chain := preload("res://game/chain.gd")
 const Carrier := preload("res://game/carrier.gd")
+const Lean := preload("res://game/lean.gd")
+const Crane := preload("res://game/crane.gd")
+const Mast := preload("res://game/mast.gd")
 const Net := preload("res://game/net.gd")
 const Coop := preload("res://game/coop.gd")
 const Mason := preload("res://game/mason.gd")
@@ -147,6 +150,9 @@ var shell: Shell # what makes it the inside of a building, or null
 var goal: Goals # what this floor wants from you besides killing everybody, or null
 var rig: Rig # what makes it an oil rig, or null
 var carriers := Carrier.new() # who brings something, and what lies about of it
+var crane: Crane # what it hangs from, or null
+var mast: Node3D # and the crane itself, from the floor before to the one after it, or null
+var lean := Lean.new(self) # how far it leans, and which way
 var cover := 0.0 # 1 when there's a ceiling over you
 var gloom := 0.0 # 1 on a floor you've come back to, with its lamps out
 var dry := 0.0 # and 1 when nothing falls on you, also because the next floor hangs over you
@@ -215,6 +221,7 @@ var paused_at := 0
 var moonlight: DirectionalLight3D # and lightning. A second sun would mean compiling every shader again, in the middle of a fight
 var loaded := false # the first picture is there
 var moonlit: Material # what the moon is made of
+var moon := MeshInstance3D.new()
 var later: Array[Array] = [] # heavy work that can wait a frame or two: [whose, function, what with]
 var stains: Array[Array] = [] # drops still in the air: [from, how far they go, power]
 var bits := Bits.new() # blood, sparks and the like
@@ -287,6 +294,8 @@ func from_address(key: String) -> String:
 
 func _exit_tree() -> void:
 	Gore.finish()
+	PhysicsServer3D.area_set_param(get_world_3d().space, PhysicsServer3D.AREA_PARAM_GRAVITY_VECTOR, Vector3.DOWN) # whatever leaned
+	PhysicsServer3D.area_set_param(get_world_3d().space, PhysicsServer3D.AREA_PARAM_GRAVITY, 9.8)
 	for gun: Node3D in Guns.built.values(): # they're in no scene, so nothing else would
 		gun.free()
 	Guns.built.clear()
@@ -832,7 +841,9 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 				if plan[at] in " PHD":
 					continue
 				var sideways := [Vector2i.LEFT, Vector2i.RIGHT].filter(func(way: Vector2i) -> bool: return plan[at + way] == " ")
-				if plan[at] == "S":
+				if plan[at] == "S" and Floors.plan_of(tower_seed, floor_number) == "crane": # there's no earth up there
+					d.boxes.append_array(Crane.Look.hatch(middle, hash([tower_seed, floor_number, at]) % 4 * PI / 2))
+				elif plan[at] == "S":
 					var solid := func(way: Vector2i) -> bool: return plan[at + way] in "#c" or plan[at - way] in "#c"
 					var g := grave(middle, solid.call(Vector2i.RIGHT), solid.call(Vector2i.DOWN), hash([tower_seed, floor_number, at]))
 					gather(g, d.boxes)
@@ -1152,7 +1163,7 @@ func headstone(on: Node3D, rng: RandomNumberGenerator) -> void:
 # Earth thrown up by something underneath.
 func dig(at: Vector3, power: float) -> void:
 	for big: bool in [false, true]:
-		var p := burst(at, Color("2f2015"), int(power * (10 if big else 26)), 0.11 if big else 0.056)
+		var p := burst(at, Color("2f2015") if not crane else Color("5a3420"), int(power * (10 if big else 26)), 0.11 if big else 0.056)
 		p.direction = Vector3.UP
 		p.spread = 48
 		p.slowest = 1.5
@@ -1295,7 +1306,6 @@ func build_lighting() -> void:
 	moonlight.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL # one pass; the default is four
 	moonlight.directional_shadow_max_distance = 45
 	add_child(moonlight)
-	var moon := MeshInstance3D.new()
 	moon.mesh = SphereMesh.new()
 	moon.mesh.radius = 58
 	moon.mesh.height = 116
@@ -1390,6 +1400,7 @@ func _process(delta: float) -> void:
 		haunt.run(delta)
 	player.listen(not busy)
 	get_tree().paused = busy if not coop else busy and coop.alone() or coop.frozen() # nobody stops the game for the others
+	lean.show(delta)
 	hud.refresh(self, paused)
 	if over: # what being badly hurt did to your eyes and ears is over too, or you'd see your grave like that (the user)
 		over_time += delta
@@ -1414,6 +1425,7 @@ func _physics_process(delta: float) -> void:
 		player.position = by_stairs(0, 1.5) + Vector3.UP * (level.position.y + 0.05) # the iron coffin goes along with you
 		player.velocity = Vector3.ZERO
 		play("recovered")
+	lean.step(delta)
 	stain()
 	catch_up()
 	listen(delta)
@@ -1478,13 +1490,23 @@ func start_wave() -> void:
 		coop.net.tell("wave", [wave, to_spawn])
 	if goal:
 		goal.begin()
+	if crane:
+		crane.begin()
+	Mast.looks_ahead(self)
 	hud.announce("FLOOR %d\n%s" % [wave, goal.title() if goal else Floors.TWISTS[twist()].name if twist() else "PACK-A-PUNCH IS OUT THERE" if Floors.has_press(wave) else Floors.theme(tower_seed, wave).name])
 	danger.quiet = 0
 	danger.knock = 0 if boss_due else 1.3
 	debt.begin()
 
+# Whether the fight is over. On the floor that hangs from a crane that's a while before there's another one over you.
+func is_cleared() -> bool:
+	return next != null or crane != null and crane.is_home()
+
 func floor_cleared() -> void:
 	if next:
+		return
+	if crane and not crane.is_down(): # it has to be put back on the tower first, and then this comes again
+		crane.home()
 		return
 	if goal:
 		goal.finish(true)
@@ -1507,7 +1529,7 @@ func floor_cleared() -> void:
 	for g in player.guns: # later floors may not sell this gun
 		g.reserve = mini(g.reserve + g.stats.reserve / 2, g.stats.reserve)
 	get_tree().create_timer(0.08, false).timeout.connect(open_market) # the floor above was work enough for one frame
-	hud.announce("FLOOR CLEARED +%d\n%s" % [bonus, "Take a coffin, choose a floor, climb" if (wave + 1) % BOSS_EVERY else "Take a coffin, then climb"])
+	hud.announce("FLOOR CLEARED +%d\n%s" % [bonus, "Take a coffin, choose a floor, climb" if not Floors.one_way(wave + 1) else "Take a coffin, then climb"])
 	danger.clear(self)
 	play("rumble")
 	# The weight settles overhead after the last gunshot dies away.
@@ -1614,7 +1636,7 @@ func open_market() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%d/%d/market" % [tower_seed, wave])
 	var stands := ["gun", "ammo", "heal", "fit"]
-	if (wave + 1) % BOSS_EVERY: # there's only one way to a boss
+	if not Floors.one_way(wave + 1): # there's only one way to a boss
 		mason.due = Mason.AHEAD
 		for i in 2: # on both sides of the first step, looking at you as you come
 			market.append(["way", ["", "other"][i], by_stairs(3.3 * (i * 2 - 1), 1.3), 0.0 if stairs_of(wave).up < 0 else PI, 0.7 + i * 0.2])
@@ -1730,6 +1752,8 @@ func settle_in() -> void:
 	goal = level.get_node_or_null("goal")
 	relic = level.get_node_or_null("was_goal")
 	vigil = null
+	crane = level.get_node_or_null("crane")
+	lean.reset()
 	if rig:
 		rig.let_down()
 	level.remove_meta("noted")
@@ -1890,6 +1914,7 @@ func make_enemy(kind: String) -> Enemy:
 func spawn_enemy(kind := "") -> void:
 	var legs := kind != "" or randf() >= LEGLESS or wave < 2
 	var carries := ""
+	var any := kind == "" # nobody asked for this one
 	if kind == "":
 		var roll := randf()
 		# Nastier mixes higher up, but always some walkers.
@@ -1934,7 +1959,7 @@ func spawn_enemy(kind := "") -> void:
 		e.start_legless()
 	alive += 1
 	var out_there: bool = player.ledge.over > 0 and prey == (coop.net.me if coop else 0)
-	var edge: Variant = way_over(near_to, player.ledge.edge.out if out_there else Vector3.ZERO) if not shell and (not coop or prey == coop.net.me) and legs and (wave > 1 or out_there and wave) and kind in ["walker", "runner", "spitter", "host"] and randf() < (0.6 if out_there else 0.28) else null
+	var edge: Variant = way_over(near_to, player.ledge.edge.out if out_there else Vector3.ZERO) if not shell and not crane and (not coop or prey == coop.net.me) and legs and (wave > 1 or out_there and wave) and kind in ["walker", "runner", "spitter", "host"] and randf() < (0.6 if out_there else 0.28) else null
 	if edge:
 		e.position = edge[0] + Vector3.DOWN * Enemy.DEPTH
 		e.ground = edge[0].y
@@ -1945,6 +1970,8 @@ func spawn_enemy(kind := "") -> void:
 	if how:
 		e.whose = prey if coop else -1
 		shell.let_in(e, how)
+	elif crane and any and legs and (not coop or prey == coop.net.me):
+		crane.let_in(e)
 	if coop:
 		coop.born(e, prey, maxi(to_spawn - 1, 0))
 	if e.boss:
@@ -2001,7 +2028,7 @@ func hatch(host: Node3D) -> Leech:
 	return l
 
 func earn(points: int) -> void:
-	if quiet or carriers.unpaid > 0:
+	if quiet or carriers.unpaid > 0 or crane and crane.holds_back(points):
 		return
 	if twist() == "crowd" and not next:
 		points *= 2
@@ -2020,7 +2047,7 @@ func enemy_died(e: Enemy) -> void:
 			play("knell", null, 0.73 if e.boss else 1.0)
 		player.smith.killed(e)
 	var bodies := get_tree().get_nodes_in_group("bodies")
-	if bodies.size() > BODIES and bodies[0].parts and not city.kaboom.sweeping(): # those are still flying
+	if bodies.size() > (BODIES if not crane or not crane.keeps() else BODIES * 3 / 2) and bodies[0].parts and not city.kaboom.sweeping(): # those are still flying
 		bodies[0].rot_away()
 	earn(e.points)
 	carriers.died(e)
@@ -2099,6 +2126,8 @@ func blast(at: Vector3, reach: float, damage: int, loud := true, sound := "") ->
 		haunt.blasted(at, reach)
 	debt.blast(at, reach)
 	carriers.blasted(at, reach, damage)
+	if crane and damage >= 50:
+		crane.shock(at, reach)
 	var hit := near(at + Vector3.DOWN * 0.9, reach)
 	hit.sort_custom(func(a: Enemy, b: Enemy) -> bool: return a.position.distance_squared_to(at) < b.position.distance_squared_to(at))
 	for e: Enemy in hit: # the nearest at once, the rest as soon as there's time for it
@@ -2484,6 +2513,8 @@ func splat(at: Vector3, normal: Vector3, size: float, color := Color("6e0606"), 
 	splats.multimesh.set_instance_color(i, color.darkened(randf() * 0.5))
 	splat_count += 1
 	splats.multimesh.visible_instance_count = mini(splat_count, SPLATS)
+	if lean.far > lean.LOOSE and normal.y > 0.9 and size > 0.1 and color.r > 0.2: # blood runs down a floor that leans
+		lean.runs(at, size, color)
 
 # How much of its size a mark can have without sticking out into the air past an edge. 0: there's nothing under it.
 func fit(mark: Transform3D) -> float:

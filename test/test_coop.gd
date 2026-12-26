@@ -373,7 +373,7 @@ func owed() -> void:
 	a.timer = INF
 	a.player.god = true
 	var n := 6
-	while a.Floors.shell(a.tower_seed, n) != "open" or a.Goals.of(a.tower_seed, n) or n % 5 == 0:
+	while a.Floors.shell(a.tower_seed, n) != "open" or a.Goals.of(a.tower_seed, n) or n % 5 == 0 or a.Floors.plan_of(a.tower_seed, n) == "crane":
 		n += 1
 	if who == 0:
 		a.go_to_floor(n)
@@ -480,6 +480,66 @@ func agree(at: String, what: Variant) -> bool:
 	if theirs != what:
 		print("theirs: ", theirs)
 	return theirs == what
+
+# The floor that hangs from a crane leans the same way for everybody, and drops for everybody.
+func hoisted() -> void:
+	await in_order([0, 1])
+	await enter_room(false)
+	a.timer = INF
+	a.player.god = true
+	if who == 0:
+		a.go_to_floor(7)
+	check(await until(func() -> bool: return a.wave == 7 and a.crane != null, 10), "both are on the floor with the crane")
+	a.timer = INF
+	a.to_spawn = 0
+	var c = a.crane
+	var mid: Vector3 = c.middle + a.level.position
+	await all_at("the crane")
+	c.mood = "goes"
+	c.t = 9.4
+	check(await until(func() -> bool: return c.mood == "hangs", 5), "and it's out there")
+	var mine: Dictionary = c.chains.filter(func(x: Dictionary) -> bool: return x.yours)[0]
+	var k: int = c.chains.find(mine)
+	a.player.position = mid + mine.way.cross(Vector3.UP) * (who * 4 - 2)
+	if who == 0:
+		for n in 10:
+			var e := put(["walker", "runner"][n % 2], mid + mine.way * (6 + n / 5 * 2) + mine.way.cross(Vector3.UP) * (n % 5 * 2 - 4), n % 2)
+			e.speed = 0.0
+	await wait(4)
+	await all_at("it leans")
+	leans("it leans")
+	if who == 0:
+		var other := them_leaning(await noted(1, "lean it leans"))
+		check(a.lean.far > 3 and a.lean.tip.distance_to(other) < 0.03, "it leans the same way for both (%.1f degrees, and %.1f apart)" % [a.lean.far, rad_to_deg(a.lean.tip.distance_to(other))])
+	if who == 1: # the one who doesn't lead shoots it
+		for shot in 8:
+			if mine.state == "holds":
+				c.strain(k, 0.25, a.level.position + mine.at)
+				await wait(0.15)
+	check(await until(func() -> bool: return mine.state == "gone", 5), "TWO shoots a chain, and it goes for both")
+	await wait(1.5)
+	leans("it drops")
+	if who == 0:
+		var other := them_leaning(await noted(1, "lean it drops"))
+		check(a.lean.far > 18 and a.lean.tip.distance_to(other) < 0.12, "the corner drops for both at once (%.0f degrees, and %.1f apart)" % [a.lean.far, rad_to_deg(a.lean.tip.distance_to(other))])
+	check(await until(func() -> bool: return c.falling.is_empty(), 15), "and the winch brings it up again")
+	check(a.coop.roll.size() < 7, "whoever stood there is gone (%d of 10 left)" % a.coop.roll.size())
+	await same("after the drop")
+	check(c.rails.any(func(r: Dictionary) -> bool: return r.gone), "through a railing that's broken for both")
+	if who == 0:
+		a.timer = 0
+		a.slay_all()
+	check(await until(func() -> bool: return c.mood in ["comes", "lands", "down"], 8), "when everybody is dead the crane brings it back for both")
+	check(await until(func() -> bool: return a.next != null and c.mood == "down", 16), "and the next floor comes for both")
+	await wait(2)
+
+func leans(at: String) -> void:
+	var f := FileAccess.open(notes + "/%d.lean %s" % [who, at], FileAccess.WRITE)
+	f.store_string(var_to_str({tip = a.lean.tip}))
+	f.close()
+
+func them_leaning(of: Dictionary) -> Vector3:
+	return of.get("tip", Vector3.INF)
 
 func let_go() -> void:
 	for key: String in ["shoot", "forward"]:

@@ -96,7 +96,7 @@ func _physics_process(delta: float) -> void:
 		arena.play_for_all("pillar_down", position)
 		arena.player.shake = maxf(arena.player.shake, 1.2)
 		arena.explode(position + Vector3.UP * 0.5, 4.0)
-	if t > COMES + LASTS + GOES or arena.next and t > COMES + 1:
+	if t > COMES + LASTS + GOES or arena.is_cleared() and t > COMES + 1:
 		queue_free()
 		return
 	if t > COMES + LASTS:
@@ -161,6 +161,7 @@ func _process(_delta: float) -> void:
 	if not look.visible:
 		return
 	var much := smoothstep(COMES + LASTS + GOES, COMES + LASTS, t) * smoothstep(COMES, COMES + 0.15, t)
+	look.basis = arena.lean.turned(arena.lean.tip) # straight out of the sky
 	show_pillar(look, t, much)
 	lamp.light_energy = 9 * much * (0.85 + 0.15 * sin(t * 37))
 

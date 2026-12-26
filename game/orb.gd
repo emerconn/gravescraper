@@ -48,10 +48,10 @@ func _ready() -> void:
 # Sets off so that it comes down on something.
 func aim(at: Vector3, speed: float) -> void:
 	var to := at - position
-	velocity = to.normalized() * speed + Vector3.UP * DROP * to.length() / speed / 2
+	velocity = to.normalized() * speed - arena.lean.down * DROP * to.length() / speed / 2
 
 func _physics_process(delta: float) -> void:
-	velocity.y -= DROP * delta
+	velocity += arena.lean.down * DROP * delta
 	var next := position + velocity * delta
 	var hit: Dictionary = arena.ray(position, next, Arena.WORLD | (Arena.ENEMY if at_them or missed else Arena.PLAYER))
 	life -= delta
