@@ -231,7 +231,7 @@ func take_hold() -> void:
 				take(e)
 	while burden.size() < LEAST + arena.wave / 20 and free_arms() and arena.alive < CROWD:
 		take(dig_up(burden.size()))
-	arena.play("grasp", position, 0.8)
+	arena.play("four_arms", position)
 	if burden.any(func(l: Dictionary) -> bool: return l.alive):
 		arena.play("scream", position + Vector3.UP * 2, 1.1, -5)
 
@@ -249,7 +249,7 @@ func hoist(delta: float) -> void:
 	var before := hoisting
 	hoisting += delta
 	if before < 0.12 and hoisting >= 0.12:
-		arena.play("hoist", position, 0.8)
+		arena.play("haul", position, 0.94)
 		arena.play("heave", position)
 	var last := THROW
 	for l: Dictionary in burden.duplicate():
@@ -314,7 +314,7 @@ func throw_it(e: Node3D) -> void:
 	var time := maxf(from.distance_to(me.position) / FAST, 0.2)
 	var to: Vector3 = me.position + Vector3.UP * 1.0 + Vector3(me.velocity.x, 0, me.velocity.z) * time * 0.5 - from
 	e.hurl(Vector3(to.x / time, to.y / time + 4.9 * time, to.z / time), HURTS)
-	arena.play("hurl", from, randf_range(0.7, 0.84))
+	arena.passing("missile", e, from, randf_range(0.87, 1.14))
 
 func drop() -> void:
 	for l in burden:
@@ -503,8 +503,7 @@ func changes(phase: int, fresh: bool) -> void:
 	steps.tween_callback(bellow).set_delay(0.7)
 
 func bellow() -> void:
-	arena.play("defiance", position + Vector3.UP * 3, 0.8, 6)
-	arena.play("bellow", position + Vector3.UP * 3, 0.85, 6)
+	arena.play("fury", position + Vector3.UP * 3)
 	chief.quake(position, 1.7)
 	chief.dim_lamps(0.4)
 
@@ -553,7 +552,7 @@ func burst_belly(quietly := false) -> void:
 			guts.append(link)
 	if quietly:
 		return
-	arena.play("tear_free", position + Vector3.UP, 0.55, 7)
+	arena.play("gut", position + Vector3.UP, 0.74, 1)
 	arena.play("chest", position + Vector3.UP, 0.7, 6)
 	for k in 5:
 		arena.spray(chest.mesh.global_position + Vector3.DOWN * 0.4, (-basis.z + Vector3(randfn(0, 0.6), randf_range(-0.3, 0.6), randfn(0, 0.6))).normalized(), 2.6)
@@ -685,13 +684,13 @@ func deed(what: String, at: Vector3, to: Vector3, much: float) -> void:
 			for k in 4:
 				arena.splat(at + Vector3(randfn(0, 1), 0.01, randfn(0, 1)), Vector3.UP, randf_range(1.2, 2.4))
 		"whips":
-			arena.play("swing", at, randf_range(0.5, 0.65), 8)
+			arena.play("arc", at, randf_range(0.87, 1.12))
 			puff(at, 0.8)
 			var me = arena.player
 			var off: Vector3 = (me.position - at) * Vector3(1, 0, 1)
 			if off.length() < MILL.reach and absf(me.position.y - at.y) < 1.5 and me.safe <= 0:
 				if chief.strikes(MILL.hurts, at, off.normalized() * 7 + Vector3.UP.cross(off.normalized()) * 5 * spun + Vector3.UP * 2.5):
-					arena.play("collision", null, 0.9, 3)
+					arena.play("shove", null, 1.1)
 			for e in arena.near(at, MILL.reach):
 				if e != self and not e.boss and (not arena.coop or arena.coop.mine(e)):
 					e.launch(e.position - at, 12)
@@ -744,7 +743,7 @@ class Hook extends Node3D:
 		from = at
 		way = to
 		look_at(position + way)
-		arena.play("hurl", at, 1.1, 5)
+		arena.play("hook_cast", at)
 
 	func _physics_process(delta: float) -> void:
 		if not is_instance_valid(who) or who.health <= 0 or who.armless(5) or not who.pieces[10].has("mesh"):
@@ -761,7 +760,7 @@ class Hook extends Node3D:
 				position = who.position + Vector3.UP * 2.35 * who.size + Vector3(cos(a), sin(a * 0.5) * 0.15, sin(a)) * minf(0.6 + t * 1.6, 2.0)
 				look_at(position + Vector3(-sin(a), 0, cos(a)))
 				if int(before * 2.07) != int(t * 2.07):
-					arena.play("swing", position, 0.75 + t * 0.2, 7)
+					arena.play("whirl", position, 0.75 + t * 0.2)
 				if t > 2: # nobody said it was thrown
 					queue_free()
 			"flies":
@@ -774,10 +773,10 @@ class Hook extends Node3D:
 					t = 0
 					had = who.health
 					me.hurt(8 if not me.suit else 30, position)
-					arena.play("clamp", null, 0.8, 5)
+					arena.play("hook_in", null, 0.85)
 				elif hit or from.distance_to(position) > LONG:
 					if hit:
-						arena.play("impact", position, 0.8, 4)
+						arena.play("hook_in", position, 1.19)
 						arena.burst(position, Color("ffc060"), 14)
 						for e in arena.near(position, 1.0):
 							e.stagger(way, 8)
@@ -791,7 +790,7 @@ class Hook extends Node3D:
 				if me.dodged < me.DODGE.safe or who.health < had - who.max_health * LETS_GO or who.act != "hook" and who.lives_here() or t > 2.5 or me.down or arena.over:
 					let_go()
 					arena.spray(position, Vector3.UP, 0.8)
-					arena.play("tear_free", null, 1.2, 0)
+					arena.play("hook_out", null, 1.0)
 				elif to.length() < 2.0 * who.size * 0.7:
 					let_go()
 					who.blow = 1
@@ -802,7 +801,7 @@ class Hook extends Node3D:
 					me.dragged = to.normalized() * REELS * smoothstep(0, 0.2, t) + Vector3.DOWN * 2
 					me.shake = maxf(me.shake, 0.4)
 					if int(before * 9) != int(t * 9):
-						arena.play("clack", null, 0.7, 3)
+						arena.play("snag", null, 0.97, 5)
 			"back":
 				position = position.lerp(hand, 1 - exp(-delta * 7))
 				if position.distance_to(hand) < 0.6:
@@ -867,14 +866,14 @@ func last_steps(before: float, delta: float) -> void:
 			sever(i, side * randf_range(2, 4) + Vector3.UP * 2)
 			trunk.speed += Vector3(0, 0, side.dot(basis.x) * 6)
 			chief.quake(position, 0.6)
-			arena.play("tear_free", position, 0.7 + k * 0.08, 5)
+			arena.play("gut", position, 0.7 + k * 0.08)
 	if before < 2.5 and ending >= 2.5:
 		arena.play("kneel", position, 0.65, 4)
 		puff(position, 1.6)
 		chief.quake(position, 1.2)
 	if ending >= 3.6:
 		arena.play("chest", position, 0.6, 7)
-		arena.play("slam", position, 0.7, 5)
+		arena.play("entomb", position, 0.93)
 		for k in 6:
 			arena.spray(middle(), (Vector3(randfn(0, 1), randf_range(0.2, 1), randfn(0, 1))).normalized(), 3.0)
 		falls_down(-basis.z * 3.5 + Vector3.UP * 2)

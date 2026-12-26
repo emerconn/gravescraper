@@ -261,9 +261,25 @@ func encounter(a, which: String) -> bool:
 			Input.action_release("forward")
 			p.click = 0.08
 			await create_timer(3.8).timeout
+		"bell":
+			var giant = put.call("boss", 1.5, 7)
+			giant.set_physics_process(false)
+			giant.bellow()
+			await create_timer(1.48).timeout
+			giant.ding(giant.position + Vector3.UP * 3.0)
+			await create_timer(0.47).timeout
+			giant.deed("rings", giant.position, Vector3.FORWARD, 0.0)
+			await create_timer(1.84).timeout
+			giant.drop_bell()
+			await create_timer(1.19).timeout
+			assert("bell" in a.heard and "broken_bell" in a.heard)
 		"hurler":
 			var h = put.call("hurler", 0, 6)
 			h.prey = put.call("walker", 0.7, 5)
+			for k in 3:
+				put.call("walker", -0.6 - k * 0.35, 6)
+			h.bellow()
+			await create_timer(1.2).timeout
 			h.take_hold()
 			await create_timer(0.92).timeout
 			p.rotation.y = 0.6

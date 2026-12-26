@@ -260,7 +260,7 @@ func carry_off() -> void:
 	if to.length() > 0.8 * size or to.dot(way) < -0.3 or absf(me.position.y - position.y) > 2.2 or going.length() < CRASH:
 		return
 	if chief.strikes(RAM.hurts, position, way * 9 + basis.x * signf(to.dot(basis.x)) * 4 + Vector3.UP * 3, true):
-		arena.play("ram", null, 0.8, 3)
+		arena.play("shove", null, 0.81)
 		trunk.speed.x -= 4
 
 func struck_wall(at: Vector3, out: Vector3) -> void:
@@ -368,7 +368,7 @@ func changes(phase: int, fresh: bool) -> void:
 		runs = 0
 		going = Vector3.ZERO
 	var steps := create_tween()
-	arena.play("knell", middle(), 0.6, 6)
+	arena.play("bell", middle(), 0.84)
 	chief.quake(position, 1.0)
 	if phase == 1:
 		steps.tween_callback(drop_bell).set_delay(0.55)
@@ -379,8 +379,7 @@ func changes(phase: int, fresh: bool) -> void:
 		steps.tween_callback(bellow).set_delay(0.45)
 
 func bellow() -> void:
-	arena.play("defiance", position + Vector3.UP * 3, 0.75, 6)
-	arena.play("bellow", position + Vector3.UP * 3, 0.7, 6)
+	arena.play("toll" if belled else "roar", position + Vector3.UP * 3, 0.89, 3)
 	chief.quake(position, 1.8)
 	chief.dim_lamps(0.4)
 
@@ -513,7 +512,7 @@ func drop_bell(quietly := false) -> void:
 		var sparks = arena.burst(from.origin, Color("ffc060"), 60, 0.06)
 		sparks.fastest = 11
 		arena.play("wreck", from.origin, 1.25, 5)
-		arena.play("knell", from.origin, 0.8, 8)
+		arena.play("broken_bell", from.origin)
 		arena.spray(from.origin, Vector3.UP, 2.0)
 	bell.queue_free()
 
@@ -564,9 +563,7 @@ func bare_heart(quietly := false) -> void:
 	chest.mesh.add_child(heart)
 	if quietly:
 		return
-	arena.play("rip", position + Vector3.UP * 2, 0.6, 6)
-	arena.play("tear_free", position + Vector3.UP * 2, 0.6, 5)
-	arena.play("crack", position, 0.6, 6)
+	arena.play("open_chest", position + Vector3.UP * 2)
 	for k in 5:
 		arena.spray(chest.mesh.global_position, (-basis.z + Vector3(randfn(0, 0.6), randf_range(0, 0.7), randfn(0, 0.6))).normalized(), 2.6)
 	arena.bleed(chest.mesh, Vector3(0, 0, -0.3), Vector3(0, 0.2, -1), 2.5)
@@ -599,7 +596,7 @@ func wound(i: int, at: Vector3, power: int) -> void:
 		var b = arena.burst(heart.global_position, Color("ff5a20"), 14, 0.06)
 		b.direction = away() * -1
 		b.spread = 50
-		arena.play("gore", heart.global_position, 1.4, 4)
+		arena.play("heart_hit", heart.global_position)
 	super(i, at, power)
 
 func hurt(amount: int, head := false) -> void:
@@ -629,7 +626,7 @@ func chip(at: Vector3, much: float) -> void:
 	grit.spread = 55
 	grit.fastest = 7
 	arena.burst(where, Color("ffc060"), 4)
-	arena.play("impact", where, 0.8, 2)
+	arena.play("chip", where, 0.85, 1)
 	if piece.left < 0.45 and health > 0:
 		drop_stone()
 
@@ -640,7 +637,7 @@ func ding(where: Vector3) -> void:
 	sparks.direction = -away()
 	sparks.spread = 60
 	sparks.fastest = 8
-	arena.play("clack", where, 0.42, 6)
+	arena.play("ding", where)
 	knock(1, Vector3.ZERO, 20)
 
 func show_wound(i: int, at: Vector3, power: int, from: Vector3) -> void:
@@ -686,7 +683,7 @@ func deed(what: String, at: Vector3, to: Vector3, much: float) -> void:
 			bellow()
 			arena.hud.announce(Boss.NAMES[kind])
 		"snorts":
-			arena.play("snarl", position + Vector3.UP * 3, 0.55, 7)
+			arena.play("snort", position + Vector3.UP * 3)
 			for side: float in [-1, 1]:
 				var steam = arena.burst(pieces[1].mesh.global_transform * Vector3(side * 0.2, -0.15, -0.35), Color("a8a49a"), 9, 0.16)
 				steam.direction = -basis.z + basis.x * side * 0.6 + Vector3.DOWN * 0.3
@@ -699,7 +696,7 @@ func deed(what: String, at: Vector3, to: Vector3, much: float) -> void:
 		"draws":
 			arena.play("roar", at, 0.95, 3)
 		"scrapes":
-			arena.play("grind", at, 0.7, 9)
+			arena.play("furrow", at)
 			arena.play("stomp", at, 0.8, 1)
 			var grit = arena.burst(at + Vector3.UP * 0.05, dust, 18, 0.1)
 			grit.direction = to + Vector3.UP * 0.5
@@ -708,10 +705,9 @@ func deed(what: String, at: Vector3, to: Vector3, much: float) -> void:
 			grit.life = 0.8
 			arena.player.shake = maxf(arena.player.shake, 0.5)
 		"rings":
-			arena.play("wreck", at, 0.8, 5)
+			arena.play("headstone", at, 0.93)
 			if belled:
-				arena.play("knell", at, 0.55, 9)
-				arena.play("clack", at, 0.3, 9)
+				arena.play("bell", at)
 			chief.quake(at, 1.6)
 			if much > 0:
 				Wreck.gap(arena, at, 2.8)
@@ -722,13 +718,13 @@ func deed(what: String, at: Vector3, to: Vector3, much: float) -> void:
 			puff(at, 2.0)
 			chief.ring(at, much)
 		"swings":
-			arena.play("swing", at, much, 9)
+			arena.play("arc", at, much)
 		"sweeps":
 			sweep()
 		"digs":
 			Wreck.pit(arena, at, 0.9)
 			Wreck.dust(arena, at, 1.0)
-			arena.play("wreck", at, 1.2, 2)
+			arena.play("uproot", at)
 			rock = Node3D.new()
 			for k in 4:
 				rock.add_child(Arena.mesh_box(Vector3(randf_range(0.2, 0.42), randf_range(0.16, 0.3), randf_range(0.2, 0.42)), Arena.matte((Wreck.rubble_look(arena) * randf_range(0.6, 1.0)).clamp()), Vector3(randfn(0, 0.08), randfn(0, 0.08), randfn(0, 0.08))))
@@ -737,7 +733,7 @@ func deed(what: String, at: Vector3, to: Vector3, much: float) -> void:
 		"throws":
 			if is_instance_valid(rock):
 				rock.queue_free()
-			arena.play("hurl", at, 0.6, 5)
+			arena.play("quarry", at)
 			chief.boulder(at, Vector3(to.x, ground, to.z), LOB.hurts)
 		_:
 			super(what, at, to, much)
@@ -750,7 +746,7 @@ func sweep() -> void:
 	var side: Vector3 = Vector3.UP.cross(off.normalized())
 	if off.length() < SWIPE.reach and absf(me.position.y - position.y) < 2 and off.normalized().dot(-basis.z) > -0.75:
 		if chief.strikes(SWIPE.hurts, position, off.normalized() * 6 + side * 7 + Vector3.UP * 3):
-			arena.play("collision", null, 0.8, 4)
+			arena.play("shove", null, 0.94)
 	for e in arena.near(position, SWIPE.reach):
 		if e != self and not e.boss and (not arena.coop or arena.coop.mine(e)):
 			var out: Vector3 = ((e.position - position) * Vector3(1, 0, 1)).normalized()
@@ -839,7 +835,7 @@ func last_steps(before: float, delta: float) -> void:
 			return
 	if not arena.is_roof(position + last * 1.5) and arena.map.get(arena.cell_of(position + last * 1.5), " ") == " ": # through the parapet
 		Wreck.gap(arena, position + last * 1.4, 3.6)
-		arena.play("wreck", position, 0.62, 9)
+		arena.play("entomb", position, 0.82)
 		arena.play("scream", position, 0.45, 6)
 		chief.quake(position, 2.0)
 		falls_down(last * 9.5 + Vector3.UP * 3.5, true)

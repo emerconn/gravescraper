@@ -182,7 +182,7 @@ class Ring extends Node3D:
 		p.hurt(hurts, global_position)
 		p.velocity += to.normalized() * 5 + Vector3.UP * 5.5
 		p.neck.speed += Vector3(1.6, 0, randf_range(-1.5, 1.5))
-		arena.play("collision", null, 0.8, 3)
+		arena.play("shove", null, 0.76)
 
 	# It rises, stands for a moment and sinks back behind the front.
 	func show_at() -> void:
@@ -210,8 +210,7 @@ func ring(at: Vector3, reach: float, hurts := 22) -> void:
 	quake(at, 1.5)
 	Wreck.cracks(arena, at + Vector3.UP * 0.01, 2.6)
 	Wreck.dust(arena, at + Vector3.UP * 0.1, 1.2)
-	arena.play("slam", at, 0.72, 5)
-	arena.play("wreck", at, 0.7, 2)
+	arena.play("fault", at)
 
 # --- Something heavy that comes flying ---
 
@@ -268,7 +267,7 @@ class Boulder extends Node3D:
 				e.hurt(120)
 				e.launch(e.position - position, 9)
 		p.shake = maxf(p.shake, clampf(1.7 - position.distance_to(p.position) / 9, 0, 1.4))
-		arena.play("wreck", position, 1.1, 3)
+		arena.play("headstone", position)
 		Wreck.dust(arena, position, 1.1)
 		if arena.is_roof(position):
 			Wreck.cracks(arena, Vector3(position.x, to.y + 0.01, position.z), 1.6, 6)
