@@ -117,6 +117,7 @@ func runs_it() -> int:
 # --- Talking ---
 
 func tell(what: String, values := []) -> void:
+	if what in ["born","wave","again","died","returns","loose","hush","state","hello","clear","want_again","over"]: print("%.3f %d SAYS %s %s" % [Time.get_unix_time_from_system(), me, what, str(values).left(150)])
 	if here.size() > 1:
 		said.append([what, values])
 

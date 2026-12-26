@@ -30,6 +30,7 @@ suite() {
 [ "$SUITES" ] || SUITES="notes rules signs threads chaos seams high inside rig goals rush bell turns starts hoist edge debt bot floors guns hand arm carry box ledge dying ram hurler climber wheel rest heap fights fits fliers bow kaboom mech pieces past dark tower flight web climb fight join down kinds wings faces alone bang chiefs shows walls haunted grip owed reach brings over hoisted leftovers heirs fallen hangs tides called lifts ring down1 down2 down3 real trouble again bells late amid amid2"
 # Zombies are random, so once in a while a test fails by chance. Only what fails twice in a row counts.
 run() {
+	case $1 in fight|join|down) bad=0; for try in 1 2 3; do echo "TRY $try"; suite "$1" 2>&1 || bad=1; done; return $bad ;; esac
 	for try in 1 2; do
 		[ "$1" = web ] || [ "$1" = notes ] || room
 		said=$(suite "$1" 2>&1) && ok=0 || ok=1

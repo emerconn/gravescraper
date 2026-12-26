@@ -754,6 +754,7 @@ static func fits(v: Array, kinds: Array) -> bool:
 	return true
 
 func hear(from: int, what: String, v: Array) -> void:
+	if what in ["born","wave","again","died","returns","loose","hush","state","hello","clear","want_again","over"]: print("%.3f %d HEARS %s %s" % [Time.get_unix_time_from_system(), net.me, what, str(v).left(150)])
 	match what:
 		"hello": # someone new, who needs to know everything
 			if fits(v, [TYPE_INT, TYPE_BOOL]):

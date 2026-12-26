@@ -103,6 +103,7 @@ func check_pure() -> void:
 # What this one sees, for the first one to compare.
 func note(at: String) -> void:
 	var c = a.coop
+	print("%.3f %d LOOKS %s, mood %s, tide %d, timer %.2f, left %d, %s" % [Time.get_unix_time_from_system(), who, at, a.rush.mood, a.rush.tide, a.timer, a.to_spawn, c.roll.keys()])
 	var f := FileAccess.open(notes + "/%d.%s" % [who, at], FileAccess.WRITE)
 	var tags: Array = c.roll.keys()
 	tags.sort()
