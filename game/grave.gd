@@ -72,6 +72,10 @@ var plunged := false # you were falling already
 var wind := AudioStreamPlayer.new()
 var beat := 1.0
 var moan := 4.0
+var lid: Node3D # over you, while you set how bright it is
+var lidded := 0.0 # how far it's shut
+var him: Node3D # who lies under it with you
+var leans_in := 0.0
 
 func _init(where: Node3D, on: CanvasLayer) -> void:
 	arena = where
@@ -212,7 +216,7 @@ func hang_title() -> void:
 		one.scale = Vector3.ONE * (0.98 + (i * 7 % 5) * 0.03)
 		var wide: float = one.mesh.get_aabb().size.x * one.scale.x
 		one.position = Vector3(-wide / 2, -1.75 - (i * 5 % 4) * 0.05, 0)
-		one.get_meta("front").albedo_color = RUST
+		one.get_meta("front").albedo_color = RUST.darkened(0.4) # the lamps would bleach it
 		tilt.add_child(one)
 		for side: float in [-1.0, 1.0] if TITLE[i] not in "AVP" else [0.0]:
 			tilt.add_child(Arena.mesh_box(Vector3(0.022, 1.3, 0.022), rope, Vector3(side * wide * 0.3, -0.18, 0.03)))
@@ -292,10 +296,11 @@ func write_walls() -> void:
 		var what := written(k[1], 0.05, CLAY)
 		what.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		put(1, at + Vector2(wide + 0.03, 0), what)
-	# On your left, three things to pull along a groove.
-	slider(0.34, 1.2, hud.sensitivity, "MOUSE", func(v: float) -> String: return "%.1f" % v, "eye")
-	slider(0.34, 0.86, hud.movement, "VIEW MOVEMENT", func(v: float) -> String: return "%d%%" % roundi(v * 100), "coffin")
+	# On your left, four things to pull along a groove.
+	slider(0.34, 1.32, hud.sensitivity, "MOUSE", func(v: float) -> String: return "%.1f" % v, "eye")
+	slider(0.34, 1.055, hud.movement, "VIEW MOVEMENT", func(v: float) -> String: return "%d%%" % roundi(v * 100), "coffin")
 	slider(0.34, 0.52, hud.volume, "VOLUME", func(v: float) -> String: return "%d%%" % roundi(v * 100), "skull")
+	slider(0.34, 0.79, hud.brightness, "BRIGHTNESS", func(v: float) -> String: return "%d%%" % roundi(v * 100), "candle")
 	# On your right, what you can press.
 	button(-0.36, 1.34, func() -> String: return hud.friends(), func() -> void: hud.invite.pressed.emit(), 0.07)
 	button(-0.36, 1.1, tower_says, press_tower, 0.064)
@@ -340,7 +345,7 @@ func button(x: float, y: float, what: Callable, use: Callable, size: float, tall
 	put(2, Vector2(x, y - tall / 2 + 0.005), line, 0.005)
 	spots.append({wall = 2, area = Rect2(x - 0.5, y - tall / 2, 1.0, tall), use = use, text = what, name = name, line = line, warm = 0.0})
 
-# What you pull: an eye that looks where you look, a coffin that rocks, a skull that screams.
+# What you pull: an eye that looks where you look, a coffin that rocks, a skull that screams, a candle that burns higher.
 func make_knob(kind: String) -> Node3D:
 	var on := Node3D.new()
 	var white: Material = Arena.matte(Color("e8dfc8"))
@@ -364,8 +369,54 @@ func make_knob(kind: String) -> Node3D:
 			var jaw := Arena.mesh_box(Vector3(0.1, 0.035, 0.1), white, Vector3(0, -0.045, 0.002))
 			jaw.name = "jaw"
 			on.add_child(jaw)
+		"candle":
+			on.add_child(Arena.mesh_box(Vector3(0.075, 0.11, 0.075), Arena.matte(Color("d8cfb4")), Vector3(0, -0.045, 0)))
+			on.add_child(Arena.mesh_box(Vector3(0.03, 0.05, 0.02), Arena.matte(Color("e8e0c8")), Vector3(0.02, -0.02, 0.04)))
+			var flame := Arena.mesh_box(Vector3(0.036, 0.055, 0.036), Arena.glow(Color("ffa030"), 2.6), Vector3(0, 0.04, 0))
+			flame.name = "flame"
+			on.add_child(flame)
 	on.scale = Vector3.ONE * 0.85
 	return on
+
+# While you set how bright it is, a lid slides over your grave, and you aren't alone under it. You should only just see him.
+func close_lid(shut: bool, delta: float) -> void:
+	if shut and not lid:
+		lid = Node3D.new()
+		eye.add_child(lid)
+		var dark := func(k: float) -> StandardMaterial3D: # the same in any light, or there'd be nothing to go by
+			var m: StandardMaterial3D = arena.moonlit.duplicate()
+			m.albedo_color = Color(k, k, k)
+			return m
+		lid.add_child(Arena.mesh_box(Vector3(2.4, 2.2, 0.04), dark.call(0.0), Vector3(1.2, 0, -0.04)))
+		for k in 7: # its edge, which your lamp still falls on
+			lid.add_child(Arena.mesh_box(Vector3(0.035, 0.3, 0.09), Arena.matte(Color(["4a3322", "3a2a1c", "553b26"][k % 3])), Vector3(0.0, -0.93 + k * 0.31, -0.02)))
+		him = Node3D.new()
+		var part: Dictionary = arena.Bodies.model("walker", 1, "head")
+		var face := MeshInstance3D.new()
+		face.mesh = part.mesh
+		face.material_override = dark.call(0.2)
+		him.add_child(face)
+		for side: float in [-1.0, 1.0]:
+			him.add_child(Arena.mesh_box(Vector3(0.075, 0.05, 0.03), dark.call(0.17), Vector3(side * 0.088, 0.06, -0.197)))
+		lid.add_child(him)
+		var says := written("YOU SHOULD ONLY JUST SEE HIM", 0.034, DIM)
+		says.position = Vector3(0.62, -0.42, 0.02)
+		lid.add_child(says)
+	if not lid:
+		return
+	var was := lidded
+	lidded = move_toward(lidded, float(shut), delta * (3.4 if shut else 5.0))
+	lid.visible = lidded > 0
+	if was == 0 and lidded > 0:
+		noise("lid", 0.8, -5)
+	elif was < 1 and lidded >= 1:
+		shock = maxf(shock, 0.35)
+		noise("stone_lid", 0.9, -4)
+		crumble(8, 0.6)
+	lid.position = Vector3(-0.26 + pow(1 - lidded, 2) * 2.4, 0, -1.1)
+	leans_in = move_toward(leans_in, lidded, delta * 0.25) if shut else 0.0
+	him.position = Vector3(0.62 + sin(clock * 0.31) * 0.03, 0.05 + sin(clock * 0.5) * 0.02, 0.24 + leans_in * 0.16) # and he comes nearer
+	him.rotation = Vector3(0.12 + sin(clock * 0.7) * 0.05, PI - 0.4 + sin(clock * 0.43) * 0.08, 0.2 + sin(clock * 0.37) * 0.12 + (randfn(0, 0.2) if randf() < 0.012 else 0.0))
 
 # What your stone says, for where you are.
 func carve() -> void:
@@ -975,8 +1026,10 @@ func react(delta: float) -> void:
 		match s.knob:
 			"eye": turn = Vector3(look.y * 0.5, look.x * 0.7 + 0.5, 0) * (1.0 + s.warm * 0.3)
 			"coffin": turn = Vector3(0, 0, sin(clock * 3.1) * 0.35 * share)
+			"candle": s.grip.get_node("flame").scale = Vector3(1, 1, 1) * (0.35 + share * (0.95 + 0.12 * sin(clock * 23) * sin(clock * 9.1)))
 			"skull": s.grip.get_node("jaw").position.y = -0.043 - 0.018 * share - 0.014 * share * absf(sin(clock * 9))
 		s.grip.basis = walls[0].basis * Basis.from_euler(turn).scaled(Vector3.ONE * (0.85 + s.warm * 0.2))
+	close_lid(over.get("knob", "") == "candle", delta)
 	# And the way out.
 	var wants: bool = not over and landed
 	go.get_meta("front").emission = (WET if wants else CLAY) * (0.55 + 0.25 * sin(clock * 4)) if wants else CLAY * 0.25

@@ -105,6 +105,7 @@ var known := {} # how often you've done something the tags explain, over all you
 var sensitivity := HSlider.new() # multiplies the player's base sensitivity
 var movement := HSlider.new() # how much of your body's movement the view follows, 0-1
 var volume := HSlider.new() # of everything, 0-1
+var brightness := HSlider.new() # how light the dark is, 0-1. It leaves what's bright alone
 var arrow := Node2D.new() # claw marks towards whatever just hit you
 
 func _ready() -> void:
@@ -181,18 +182,21 @@ func fit_sheet() -> void:
 # The settings, as you left them. What you see of these is in the grave.
 func remember() -> void:
 	config.load(SETTINGS) # missing on the first run, which leaves the default
-	for of: Array in [[sensitivity, "mouse", "sensitivity", 0.1, 3.0], [movement, "view", "movement", 0.0, 1.0], [volume, "sound", "volume", 0.0, 1.0]]:
+	for of: Array in [[sensitivity, "mouse", "sensitivity", 0.1, 3.0], [movement, "view", "movement", 0.0, 1.0], [volume, "sound", "volume", 0.0, 1.0], [brightness, "video", "brightness", 0.0, 1.0]]:
 		var slider: HSlider = of[0]
 		slider.min_value = of[3]
 		slider.max_value = of[4]
-		slider.step = 0.1 if slider != volume else 0.05
-		slider.value = config.get_value(of[1], of[2], 1.0)
+		slider.step = 0.1 if slider not in [volume, brightness] else 0.05
+		slider.value = config.get_value(of[1], of[2], 1.0 if slider != brightness else 0.5)
 		slider.value_changed.connect(func(v: float) -> void:
 			config.set_value(of[1], of[2], v)
 			config.save(SETTINGS))
 	var loud := func(v: float) -> void: AudioServer.set_bus_volume_db(0, linear_to_db(maxf(v * v, 0.00001))) # squared, because that's how ears work
 	loud.call(volume.value)
 	volume.value_changed.connect(loud)
+	var light := func(v: float) -> void: arena.air.tonemap_agx_contrast = arena.city.Film.contrast(v)
+	light.call(brightness.value)
+	brightness.value_changed.connect(light)
 	output.toggle_mode = true
 	output.button_pressed = config.get_value("sound", "headphones", false)
 	arena.Sfx.output(output.button_pressed)
@@ -210,7 +214,7 @@ func remember() -> void:
 	invite.pressed.connect(func() -> void: # while the mouse goes down: browsers only let you copy something in the middle of a click
 		arena.invite()
 		invited = 6.0)
-	for c: Control in [sensitivity, movement, volume, show_fps, output, invite]:
+	for c: Control in [sensitivity, movement, volume, brightness, show_fps, output, invite]:
 		c.hide()
 		add_child(c)
 	arena.best = maxi(arena.best, config.get_value("score", "best", 0))

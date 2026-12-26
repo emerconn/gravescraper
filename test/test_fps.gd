@@ -279,11 +279,14 @@ func rules() -> void:
 	a.hud.sensitivity.value = 2
 	a.hud.movement.value = 0.3
 	a.hud.volume.value = 0.5
+	a.hud.brightness.value = 0.8
 	a.free()
 
 	a = await new_game()
 	check(a.hud.sensitivity.value == 2, "mouse sensitivity is remembered")
 	check(is_equal_approx(a.hud.movement.value, 0.3), "and so is how much the view moves")
+	check(is_equal_approx(a.hud.brightness.value, 0.8) and is_equal_approx(a.air.tonemap_agx_contrast, a.city.Film.contrast(0.8)), "and how light the dark is")
+	a.hud.brightness.value = 0.5
 	a.hud.movement.value = 1
 	check(is_equal_approx(a.hud.volume.value, 0.5) and absf(AudioServer.get_bus_volume_db(0) + 12) < 0.1, "and how loud it is")
 	a.hud.volume.value = 0

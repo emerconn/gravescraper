@@ -79,6 +79,10 @@ static func over(below: Array[Image], thin: Array[Image]) -> Array[Image]:
 		out.append(one)
 	return out
 
+# The slider in the menu: at 0 the dark is black, at 1 you see into every corner, and lamps and faces in the light look the same with all of them.
+static func contrast(slider: float) -> float:
+	return lerpf(1.6, 0.8, slider)
+
 static func bright(c: Color) -> float:
 	return c.r * 0.3 + c.g * 0.55 + c.b * 0.15
 
@@ -127,7 +131,7 @@ static func grade(r: float, g: float, b: float, lamp: Color, shade: Color, left:
 	var l := r * 0.3 + g * 0.55 + b * 0.15
 	var most := maxf(r, maxf(g, b))
 	# Blood is what's red and nothing else. Rust, brick and wood have some yellow in them, and roses some blue.
-	var red := smoothstep(0.66, 0.86, (r - maxf(g, b)) / maxf(r, 0.03)) * smoothstep(0.03, 0.14, r) * (1 - smoothstep(0.03, 0.12, (g - b) / maxf(r, 0.03)))
+	var red := smoothstep(0.76, 0.9, (r - maxf(g, b)) / maxf(r, 0.03)) * smoothstep(0.03, 0.14, r) * (1 - smoothstep(0.05, 0.14, (g - b) / maxf(r, 0.03)))
 	var much := (1 + 0.5 * smoothstep(0.02, 0.25, l) * smoothstep(1.0, 0.6, l)) * left # the film took some away
 	var c := Color(l + (r - l) * much, l + (g - l) * much, l + (b - l) * much)
 	# What has light on it goes one way, and what hasn't the other. A lamp's light is warm, or bright.
@@ -138,5 +142,6 @@ static func grade(r: float, g: float, b: float, lamp: Color, shade: Color, left:
 	if m > 0.001: # and more between dark and bright
 		var by := lerpf(m, smoothstep(0.0, 1.0, m), 0.3) / m
 		c = Color(c.r * by, c.g * by, c.b * by)
+	c.g = maxf(c.g, c.r * 0.3) # what's red without being blood is rust
 	c = c.lerp(Color(r * 1.35, g * 0.55, b * 0.6), red)
 	return Color(clampf(c.r, 0, 1), clampf(c.g, 0, 1), clampf(c.b, 0, 1))

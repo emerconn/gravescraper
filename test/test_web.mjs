@@ -76,7 +76,7 @@ async function run() {
 	console.log('PASS web: it finds out what this computer can do'); // quality.gd
 
 	// Pull the eye on the left wall of your grave all the way back. The view follows the mouse, so try it a little higher and lower.
-	for (let y = 360; y <= 420; y += 20) {
+	for (let y = 330; y <= 390; y += 20) {
 		await mouse('mouseMoved', 240, y);
 		await sleep(700);
 		await mouse('mousePressed', 240, y, true);
