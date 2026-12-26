@@ -66,6 +66,9 @@ var slips := 0.0 # seconds it has been out of reach
 var place: Callable # where it is while something else has it (hold_on)
 var grips := false # and whether it's a fist then
 var booted := 9.0 # seconds since your boot went into somebody (throat.gd)
+var kicked := 9.0 # seconds since your right boot went for something on the floor (rest.gd)
+var stamps := false # on it, and not through it
+var only_boot := false # and the gun has nothing to do with it
 var glued := 0.0 # 1 while your fist goes exactly where its chest goes. A blow shakes it off for a moment
 
 func _init(player: CharacterBody3D) -> void:
@@ -266,8 +269,28 @@ func step(delta: float) -> void:
 		f.at = here + way_there + Vector3.UP * (sin(f.t * PI) * lerpf(0.05, 0.13, minf(speed / me.SPEED, 1)) + sin(minf(f.t * 1.6, 1) * PI) * 0.16 * me.dash)
 		f.tip = lerpf(-0.75, 0.3, f.t) * minf(speed / me.SPEED, 1)
 		f.yaw = lerp_angle(f.yaw, facing - side * 0.12, 1 - exp(-delta * 12))
-
+	kicked += delta
+	if kicked < BOOT[-1][0]:
+		put_boot_in(here)
 	boot(delta)
+
+# When it is where, ahead of you and up: drawn back, there, and home again.
+const BOOT := [[0.0, -0.05, 0.0, 0.0, 0.0], [0.07, -0.22, 0.24, 0.1, 0.34], [0.14, 0.78, 0.3, 0.34, 0.42], [0.2, 0.92, 0.46, 0.44, 0.05], [0.42, 0.05, 0.0, 0.05, 0.0]] # seconds, ahead and up for a kick, ahead and up for a stamp
+
+func put_boot_in(here: Vector3) -> void:
+	var n := 1
+	while kicked > BOOT[n][0]:
+		n += 1
+	var u := inverse_lerp(BOOT[n - 1][0], BOOT[n][0], kicked)
+	u = u * u if n == 2 else smoothstep(0, 1, u)
+	var at := Vector2(BOOT[n - 1][3 if stamps else 1], BOOT[n - 1][4 if stamps else 2]).lerp(Vector2(BOOT[n][3 if stamps else 1], BOOT[n][4 if stamps else 2]), u)
+	var f := feet[0]
+	f.at = here - me.basis.z * at.x + me.basis.x * 0.07 + Vector3.UP * at.y
+	f.down = false
+	f.t = 0.9
+	f.from = f.at - here
+	f.tip = (0.5 if not stamps else -0.15) * sin(PI * minf(kicked / 0.3, 1))
+	f.yaw = me.rotation.y
 
 # Your right foot leaves the floor, and goes up and out in front of you.
 func boot(delta: float) -> void:

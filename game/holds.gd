@@ -33,6 +33,7 @@ const ALL := {
 	face = {rank = 7, needs = LEFT | RIGHT | FACE, leaves = MOVE | JUMP | LOOK, pace = 0.55, away = true}, # a parasite (leech.gd)
 	knife = {rank = 7, needs = LEFT | RIGHT | FACE, leaves = MOVE | JUMP | LOOK, pace = 0.55, away = true}, # and killing it (stab.gd)
 	knocked = {rank = 6, needs = ALL_OF_YOU, leaves = LOOK}, # over, by a friend
+	sewn = {rank = 6, needs = LEGS | FACE, leaves = DODGE | JUMP | LOOK | SHOOT | USE | HURT}, # the arms of the rest of them (heap.gd). V beats it off, and a dodge tears you loose. Parasites wait as long as it has you (leech.gd)
 	fist = {rank = 5, needs = LEGS | FACE, leaves = DODGE | JUMP | LOOK | SHOOT | USE | HURT}, # the climber's
 	rope = {rank = 4, needs = LEGS, leaves = DODGE | JUMP | LOOK | SHOOT | USE | HURT}, # the hurler's hook. A dodge gets you off it
 	leg = {rank = 4, needs = LEGS, leaves = DODGE | JUMP | LOOK | SHOOT | USE | HURT}, # the stone hand of whoever is the tower (haunt.gd). A dodge tears you loose

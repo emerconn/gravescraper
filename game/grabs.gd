@@ -21,6 +21,7 @@ const ALL := {
 	coffin = {}, # the iron one, open (mech.gd)
 	cord = {}, # of a generator (goals.gd)
 	collar = {near = 1.9, ahead = 0.5}, # of a friend whose arm is in the mystery box (reach.gd)
+	gift = {}, # held out to you by a hand in a grave (rest.gd)
 	throat = {near = 1.8, ahead = 0.72, early = 0.25, door = 2.2}, # somebody's (throat.gd), and how near if there's a shut door between you, because he can't come any nearer
 	prize = {near = 2.4, ahead = 0.4}, # what stuck in a boss (prize.gd). After the throat, or you'd swap your best gun when you only wanted him off you
 	warhead = {near = 1.9, ahead = 0.5}, # that lies there (warhead.gd)
@@ -178,6 +179,10 @@ func find_collar() -> Variant:
 
 func says_collar(m: Node3D) -> String: return "[F] Pull %s out by the collar" % m.look().name
 func take_collar(m: Node3D) -> void: me.reach.collar = Reach.Collar.new(me, arena.coop.mates.find_key(m))
+
+func find_gift() -> Variant: return arena.rest if arena.rest.can_take() else null
+func says_gift(_rest: Node3D) -> String: return "[F] Take it out of the hand"
+func take_gift(rest: Node3D) -> void: rest.take()
 
 func find_throat() -> Variant:
 	if not me.fall.armed():

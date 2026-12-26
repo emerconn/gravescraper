@@ -6144,6 +6144,8 @@ func debts() -> void:
 	var a: Node3D = await new_game(true)
 	var p = a.player
 	var d = a.debt
+	a.rest.met = true # nothing climbs out of a grave here (test_heap.gd)
+	a.rest.rose = 99
 	a.timer = INF
 	clear(a)
 	a.wave = 1
@@ -7440,7 +7442,7 @@ func play(a, i: int) -> void:
 			aim(p, Vector3(next_to.x, p.camera.global_position.y, next_to.z))
 			Input.action_press("forward")
 	if target:
-		aim(p, target.position + Vector3.UP * (0.4 if target.crawling else 1.45)) # the head, which shows over crates
+		aim(p, target.position + Vector3.UP * (0.4 if target.crawling else 1.45) if not target.giant else target.middle()) # the head, which shows over crates
 		# Clicks, because the pistol needs it.
 		if i % 12 < 6:
 			Input.action_press("shoot")

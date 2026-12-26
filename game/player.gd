@@ -1257,7 +1257,7 @@ func shoot(g: Dictionary) -> void:
 	var mode: String = s.get("mode", "bullet")
 	if mode == "well":
 		caught = caught.filter(func(e) -> bool: return is_instance_valid(e) and e.held > 0)
-	var flinging := mode == "well" and (not caught.is_empty() or smith.stone != null)
+	var flinging: bool = mode == "well" and (not caught.is_empty() or smith.stone != null or arena.rest.holds_some())
 	cooldown = s.delay * (lerpf(1.0, 0.4, minf(held_for / 2.5, 1)) if s.has("ramp") else 1.0) * (one.about().get("slow", 1.0) if one.alone() else 1.0) if not smith.fanning() else s.fan
 	var report: String = "gun_" + (g.fit if g.fit in ["slug", "choke", "pillow", "switch", "snow"] else g.id)
 	if smith.fanning():
@@ -1688,6 +1688,7 @@ func grab(s: Dictionary) -> void:
 	caught += arena.carriers.to_grab(at, aimed, s.radius)
 	for e in caught:
 		e.grab(at)
+	arena.rest.pulled(at, s.radius)
 	arena.burst(at, Color(s.glow), 40)
 	if not caught and not (ledge.over > 0 and arena.debt.blast(aimed + Vector3.UP, s.radius)) and s.has("stone"): # it plucks them off the wall
 		smith.tear_out(aimed)
@@ -1712,6 +1713,7 @@ func fling(s: Dictionary) -> void:
 	if ledge.over > 0.5:
 		goals = ledge.down(dir)
 		shot.wall = false
+	arena.rest.hurled(goals[0])
 	caught.sort_custom(func(a, b) -> bool: return a.position.distance_squared_to(goals[0]) < b.position.distance_squared_to(goals[0]))
 	for i in caught.size():
 		get_tree().create_timer(i * 0.045, false).timeout.connect(caught[i].throw_to.bind(goals, s.damage, shot.wall, from))
@@ -1722,7 +1724,7 @@ func in_front(group: String, reach: float) -> Array:
 	return (get_tree().get_nodes_in_group(group) + (get_tree().get_nodes_in_group("hanging") if group == "enemies" else [])).filter(func(e) -> bool:
 		if holds.keeps(e):
 			return false
-		var to: Vector3 = (e.nearest_to(position) if group == "enemies" and e.boss else e.position) - position
+		var to: Vector3 = (e.nearest_to(position) if group == "enemies" and (e.boss or e.giant) else e.position) - position
 		return to.length() < reach + (1.1 if group == "enemies" and e.upset is Arena.Enemy.Brink else 0.0) and (Vector3(to.x, 0, to.z).normalized().dot(-basis.z) > 0.3 or to.length() < 1))
 
 # Hits with whatever is in your hands. Drops a reload to do it.
@@ -1736,6 +1738,10 @@ func melee() -> void:
 		return
 	if blow < MELEE.delay or reloading > 0 and heat >= 1:
 		return
+	swing_it(blow_lands)
+
+# With whatever is in your hands. lands: what happens when it gets there.
+func swing_it(lands: Callable) -> void:
 	reloading = 0
 	draw = 0
 	blow = 0
@@ -1745,15 +1751,21 @@ func melee() -> void:
 	rested = 0
 	body.speed += Vector3(0.2, 0.2, 0.5) # back, and then with it
 	neck.speed += Vector3(0.5, -0.4, 0.6)
-	arena.play("whip" if weapon().id in WHIPS else "butt")
+	if arena.rest.for_boots() and lands == blow_lands: # with your boot, if it's on the floor
+		limbs.kicked = 0.0
+		limbs.stamps = arena.rest.looks_down() or arena.rest.at_grave()
+		limbs.only_boot = in_front("enemies", MELEE.reach).is_empty()
+	arena.play("scuff" if limbs.kicked == 0 and limbs.only_boot else "whip" if weapon().id in WHIPS else "butt")
 	for e in in_front("enemies", MELEE.reach):
 		if e.upset is Arena.Enemy.Brink: # you step in and put your weight behind it
 			velocity += ((e.position - position) * Vector3(1, 0, 1)).normalized() * 8
 			break
-	get_tree().create_timer(MELEE.lands, false).timeout.connect(blow_lands)
+	get_tree().create_timer(MELEE.lands, false).timeout.connect(lands)
 
 # Moves the gun, and the hands on it, through a blow. Takes where it would be and returns where it goes.
 func strike(hip: Transform3D) -> Transform3D:
+	if limbs.only_boot and limbs.kicked < BLOW_TIME:
+		return hip
 	var left: Node3D = hands[0].get_node("left")
 	if weapon().id in WHIPS: # the other hand lets go and stays behind, or keeps its own pistol
 		if WHIPS[weapon().id] == "left":
@@ -1791,7 +1803,7 @@ func blow_lands() -> void:
 	if reach.clings():
 		reach.knocked()
 	var tired := 0.5 if winded else 1.0
-	var found := false
+	var found: bool = arena.rest.booted() # what crawls at your feet
 	body.speed.z -= 1.0
 	neck.speed += Vector3(-1.2, 0.5, -0.9)
 	if weapon().stats.has("bayonet"):
@@ -1871,6 +1883,9 @@ func reap(s: Dictionary, cut: int) -> void:
 		if b.has_meta("strung"): # half a parasite
 			arena.spray(b.position, way, 0.6)
 			arena.Leech.cut_loose(b, way)
+	arena.rest.reaped(s.reach, way)
+	if holds.has("sewn"): # its blade counts whichever way you look
+		holds.on.sewn.beaten_off()
 	var healed := false
 	for i in targets.size():
 		if i: # in the order the blade gets there, which also spreads the work out

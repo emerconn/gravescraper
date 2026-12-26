@@ -236,6 +236,7 @@ func burn(i: int, delta: float, me: Vector3) -> void:
 func scorch(at: Vector3, me: Vector3) -> void:
 	if in_fire(at, me):
 		arena.player.hurt(BITE, global_position + at)
+	arena.rest.scorched(global_position + at, WIDE)
 	for e in arena.near(global_position + at, 1.6):
 		if e.rising <= 0 and in_fire(at, e.position - global_position) and (not arena.coop or arena.coop.mine(e)): # everybody has their own fires
 			if e.clutch: # held into it by its throat: a torch

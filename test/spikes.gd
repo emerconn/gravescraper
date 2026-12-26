@@ -421,6 +421,25 @@ await watch.call("looking down at them falling", 2.0)
 await watch.call("and landing", 4.0)
 player.camera.make_current()
 above.free()
+for e in get_tree().get_nodes_in_group("enemies"):
+	e.free()
+await crowd.call(10)
+wave = 3
+for e in get_tree().get_nodes_in_group("enemies"):
+	for i in [3, 4, 5]:
+		e.sever(i, Vector3.UP * 2)
+await watch.call("thirty arms and legs come off, and crawl", 5.0)
+for k in 60:
+	await get_tree().create_timer(0.5).timeout
+	if rest.under() > 17:
+		break
+var heap = rest.rise()
+await watch.call("the rest of them climb out", 4.0)
+heap.wound(heap.links[2].i, Vector3.ZERO, 90)
+heap.hurt(ceili(heap.links[2].strength) + 1)
+await watch.call("and are cut in two", 0.8)
+heap.hurt(9999)
+await watch.call("and come apart", 2.0)
 await crowd.call(0)
 debt.owe(24, 2, false) # those you threw off
 debt.owe(24)

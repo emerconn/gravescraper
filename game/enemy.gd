@@ -38,7 +38,7 @@ const KINDS := {
 	boss = {health = 0, speed = 1.7, points = 1500}, # Boss.health says how strong they are
 	hurler = {health = 0, speed = 1.7, points = 2500},
 }
-const GIANTS := {climber = {points = 3000}, wheel = {points = 3000}} # too big for anything in this file: climber.gd, wheel.gd
+const GIANTS := {climber = {points = 3000}, wheel = {points = 3000}, heap = {points = 300}} # nothing in this file moves these: climber.gd, wheel.gd, heap.gd
 const FLIERS := {crow = {health = 5, speed = 7.5, points = 40}} # crow.gd
 const HEAD_Y := 1.25
 const MELEE_RANGE := 1.9
@@ -95,6 +95,7 @@ var track := [] # its last poses, if somebody else moves it
 var standing: Tween # getting to its feet
 var died := 0 # the physics frame it did
 var burst := false # blown apart already
+var blown := false # by an explosion, which leaves nothing that could crawl (rest.gd)
 var kind := "walker"
 var health := 0
 var max_health := 0
@@ -350,7 +351,7 @@ func part(i: int, name: String, home: Node3D, at: Vector3, offset: Vector3, hing
 	m.material_override = skin
 	m.position = offset
 	joint.add_child(m)
-	piece.merge({node = joint, mesh = m, home = home, at = at, hinge = hinge, mass = mass, bend = bend}, true)
+	piece.merge({node = joint, mesh = m, home = home, at = at, hinge = hinge, mass = mass, bend = bend, what = [kind, look, name]}, true)
 	if ON[i] >= 0:
 		piece.on = ON[i]
 	pieces[i] = piece
@@ -1555,6 +1556,7 @@ func blasted(at: Vector3, amount: int) -> void:
 	if gear and gear.blast(at, amount):
 		return
 	kick = (position + Vector3.UP - at).normalized() * 9 + Vector3.UP * 4
+	blown = true
 	if not clings_on(amount, 0.35):
 		hurt(amount)
 		if health <= 0 and rising <= 0:
@@ -1692,6 +1694,7 @@ func swept(way: Vector3) -> void:
 		return
 	sliced = true # enough happens to it
 	burst = true
+	blown = true
 	var roll := randf()
 	kick = way * randf_range(8, 20) / size + Vector3.UP * randf_range(5, 10)
 	var lee: Dictionary = arena.shelter(position, -way, false)
@@ -2028,7 +2031,8 @@ func cut_limb(i: int, plane: Plane, way: Vector3) -> bool:
 	if not off:
 		return false
 	var with := hanging_from(i).filter(func(j: int) -> bool: return plane.is_point_over(pieces[j].mesh.global_transform * pieces[j].hinge))
-	arena.add_gib(off, off.cells, plane.normal * 1.5 + way * randf_range(2, 4) + Vector3.UP * randf_range(1.5, 3.5), with.map(func(j: int) -> Dictionary: return pieces[j]))
+	var fell = arena.add_gib(off, off.cells, plane.normal * 1.5 + way * randf_range(2, 4) + Vector3.UP * randf_range(1.5, 3.5), with.map(func(j: int) -> Dictionary: return pieces[j]))
+	arena.rest.keep(fell, self, i, [off] + with.map(func(j: int) -> Dictionary: return pieces[j]))
 	for j: int in with:
 		vanish(pieces[j])
 	redraw(i)
@@ -2223,6 +2227,7 @@ func sever(i: int, speed_now: Vector3) -> void:
 		var limb: Node = off.get_child(1)
 		for k in rest.size() + 1: # which each of its meshes is
 			(limb if k == 0 else limb.get_child(k - 1 - rest.size())).set_meta("piece", ([i] + rest)[k])
+	arena.rest.keep(off, self, i, [piece] + rest.map(func(j: int) -> Dictionary: return pieces[j])) # it isn't gone (rest.gd)
 	arena.play("rip", position)
 	remove_piece(i)
 

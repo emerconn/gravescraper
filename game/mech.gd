@@ -990,6 +990,7 @@ func stomp(at: Vector3, hard: float) -> void:
 			me.body.speed.y += 0.3
 		elif far < 1.5 and randf() < 0.45 * hard:
 			e.stagger(out, 6)
+	arena.rest.crushed(at, 0.9)
 	for e: Node3D in arena.near(at, 1.6, "bodies"): # and the dead burst
 		for b: RigidBody3D in e.parts:
 			var off := (b.position - at) * Vector3(1, 0, 1)

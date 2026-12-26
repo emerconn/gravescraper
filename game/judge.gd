@@ -124,6 +124,7 @@ func burn() -> void:
 		if dead and is_instance_valid(e) and e.health <= 0 and not e.boss:
 			burnt += 1
 			arena.later.append([e.get_instance_id(), "blow_apart", [0.5]])
+	arena.rest.scorched(position, WIDE)
 	arena.smash(arena.cell_of(position), velocity.normalized() + Vector3.UP * 0.5)
 	var me = arena.player
 	var far: float = (me.position - position).length()

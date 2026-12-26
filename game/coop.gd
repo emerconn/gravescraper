@@ -905,6 +905,8 @@ func hear(from: int, what: String, v: Array) -> void:
 				arena.quiet = true
 				arena.player.smith.glaze(v[0], clampf(v[1], 0, 30), true)
 				arena.quiet = false
+		"rest": # what crawls to the grave (rest.gd)
+			arena.rest.hear(from, v)
 		"sky":
 			arena.city.lightning()
 		"boom":
@@ -1478,7 +1480,7 @@ func state() -> Dictionary:
 	var machine = arena.press_stand()
 	return {press = [machine.press.whose if machine.press.whose >= 0 else net.me, machine.press.id, machine.press.level, machine.press.at] if machine and machine.press.at >= 0 else [],
 		again = net.again, tower = arena.tower_seed, wave = arena.wave, picked = Floors.picked.duplicate(true), to_spawn = arena.to_spawn, cleared = arena.next != null, over = arena.over,
-		broken = broken, wrecks = Wreck.list(arena).slice(0, 60), shell = arena.shell.broken() if arena.shell else [], marks = arena.goal.marks.keys() if arena.goal else [], street = arena.city.street.broken(), crane = arena.crane.about() if arena.crane else [], drops = drops, owed = arena.debt.state(), them = roll.values().map(about), dead = dead.keys(), score = arena.score}
+		broken = broken, wrecks = Wreck.list(arena).slice(0, 60), shell = arena.shell.broken() if arena.shell else [], marks = arena.goal.marks.keys() if arena.goal else [], street = arena.city.street.broken(), crane = arena.crane.about() if arena.crane else [], drops = drops, owed = arena.debt.state(), rest = arena.rest.state(), them = roll.values().map(about), dead = dead.keys(), score = arena.score}
 
 static func is_state(s: Dictionary) -> bool:
 	return s.get("again") is int and s.get("tower") is int and s.get("wave") is int and s.get("picked") is Dictionary and s.get("to_spawn") is int and s.get("cleared") is bool and s.get("over") is bool \
@@ -1527,6 +1529,8 @@ func hear_state(from: int, s: Dictionary, forced: bool) -> void:
 		arena.quiet = false
 	if s.get("street") is Array:
 		arena.city.street.again(s.street)
+	if s.get("rest") is Dictionary: # first, or it wouldn't know what one of them is made of
+		arena.rest.catch_up(s.rest)
 	for v: Variant in s.them:
 		if v is Array:
 			raise(v)

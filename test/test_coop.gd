@@ -835,6 +835,7 @@ func alone() -> void:
 	c.roll.clear()
 	await frames(2)
 	a.wave = 6
+	a.rest.risen = true # nothing crawls, or that would have to be over too
 	var last = put("walker", Vector3(4, 0, 24), 0) # so the floor isn't done
 	var h = put("host", Vector3(14, 0, 8), 0)
 	h.hurt(h.health)
@@ -2029,3 +2030,182 @@ func down() -> void:
 	await wait(4)
 	await havoc(3)
 	await same("the next game")
+
+# What you shoot off crawls to the same grave for everybody, and what climbs out of it is the same for both of you.
+func leftovers() -> void:
+	await in_order([0, 1])
+	await enter_room()
+	a.timer = INF
+	a.to_spawn = 5 # first, or the floor would be over
+	for e in a.coop.roll.values():
+		e.hurt(9999)
+	a.wave = 3
+	var p = a.player
+	p.god = true
+	p.position = Vector3(10 + who * 14, 0, 26)
+	p.rotation.y = 0
+	a.spawns.assign([Vector3(18, 0, 11)])
+	var r = a.rest
+	await wait(0.5)
+	await all_at("begin")
+	# Each shoots something off one that hunts them
+	if who == 0:
+		for k in 6:
+			put("walker", Vector3(12 + k * 2, 0, 16), k % 2)
+	await wait(1.2)
+	check(a.coop.roll.size() == 6, "everybody has them (%d)" % a.coop.roll.size())
+	await all_at("there")
+	a.wave = 3
+	await wait(0.3)
+	for e in a.coop.roll.values():
+		if a.coop.mine(e):
+			e.sever(3, Vector3.UP * 2)
+			e.sever(5, Vector3.UP * 2)
+	check(await until(func() -> bool: return r.strays.filter(func(s) -> bool: return s.mood == "crawls").size() >= 8, 30), "everybody's arms crawl for both of them (%d, %s on floor %d, open %s, %d left)" % [r.crawling(), r.strays.map(func(s) -> String: return s.mood), a.wave, r.is_open(), a.alive])
+	await all_at("crawling")
+	check(r.hole.is_finite() and r.hole.distance_to(Vector3(18, 0, 11)) < 0.1, "to the same grave")
+	await wait(1.0)
+	var spots := {}
+	for s in r.strays:
+		if is_instance_valid(s.b) and s.mood == "crawls":
+			spots[s.id] = s.at()
+	var f := FileAccess.open(notes + "/%d.spots" % who, FileAccess.WRITE)
+	f.store_string(var_to_str(spots))
+	f.close()
+	var theirs: Dictionary = await noted(1 - who, "spots")
+	var both: Array = spots.keys().filter(func(id: int) -> bool: return theirs.has(id))
+	var off: Array = both.map(func(id: int) -> float: return spots[id].distance_to(theirs[id]))
+	off.sort()
+	check(both.size() >= 6 and off[off.size() * 3 / 4] < 2.2, "the same ones, at about the same places (%d of %d, most of them %.1f m apart or less)" % [both.size(), spots.size(), off[off.size() * 3 / 4]])
+	await all_at("seen")
+	# What one kicks away or shoots to bits, both lose
+	if who == 1:
+		var some: Array = r.strays.filter(func(s) -> bool: return s.mood == "crawls")
+		some[0].kick(Vector3(0, 4, 9))
+		some[1].burst(Vector3.UP)
+		print("TWO kicked %d and burst %d" % [some[0].id, some[1].id])
+		var g := FileAccess.open(notes + "/burst", FileAccess.WRITE)
+		g.store_string(str(some[1].id))
+		g.close()
+	else:
+		await until(func() -> bool: return FileAccess.file_exists(notes + "/burst"), 9)
+		await wait(0.1)
+		var id := int(FileAccess.get_file_as_string(notes + "/burst"))
+		check(await until(func() -> bool: return r.find(id) == null, 9), "what TWO burst is gone for ONE too")
+	check(await until(func() -> bool: return r.inside.size() >= 8, 30), "they get into the grave for both (%d)" % r.inside.size())
+	await all_at("in there")
+	if who == 1:
+		p.position = r.hole + Vector3(0, 0.02, 1.2)
+		await wait(0.3)
+		var had: int = r.inside.size()
+		p.blow_lands()
+		check(r.inside.size() == had - 1, "TWO stamps on it")
+		f = FileAccess.open(notes + "/stamped", FileAccess.WRITE)
+		f.store_string(var_to_str({n = r.inside.size()}))
+		f.close()
+		p.position = Vector3(24, 0, 26)
+	else:
+		await until(func() -> bool: return FileAccess.file_exists(notes + "/stamped"), 9)
+		await wait(0.4)
+		check(r.inside.size() <= 11, "and it's one less for ONE (%d)" % r.inside.size())
+	await all_at("stamped")
+	# It comes
+	if who == 0:
+		r.inside.append_array(a.Rest.scraps(5, 4))
+		r.killed = 99
+	check(await until(func() -> bool: return of_kind("heap").size() == 1, 25), "it climbs out for both")
+	var e = of_kind("heap")[0]
+	check(await until(func() -> bool: return e.act == "hunts", 15), "all of it (%s)" % e.act)
+	await wait(1)
+	await all_at("out")
+	f = FileAccess.open(notes + "/%d.made" % who, FileAccess.WRITE)
+	f.store_string(var_to_str({made = e.pieces.map(func(q: Dictionary) -> Array: return q.what), links = e.links.size(), limbs = e.limbs.size(), health = e.max_health}))
+	f.close()
+	var other: Dictionary = await noted(1 - who, "made")
+	check(other.made == e.pieces.map(func(q: Dictionary) -> Array: return q.what) and other.links == e.links.size() and other.limbs == e.limbs.size() and other.health == e.max_health, "made of the same (%d links, %d limbs, %d)" % [e.links.size(), e.limbs.size(), e.max_health])
+	await wait(1.5)
+	await same("it's after one of you")
+	check(e.links[0].at.distance_to(e.position) < 2.5 and e.links[-1].at.y > -0.2 and e.links[-1].at.y < 2.5, "and it hangs together (%s)" % ("mine" if a.coop.mine(e) else "theirs"))
+	await all_at("whole")
+	# Both cut it
+	if who == 1:
+		e.touched_part = e.links[2].i # or its arms may take it
+		e.hurt(ceili(e.links[2].strength) + 1)
+	check(await until(func() -> bool: return e.links.size() == 2, 9), "cut by one, it's short for both (%d links)" % e.links.size())
+	await all_at("cut")
+	if who == 0 and e.limbs: # and at once the other takes off a limb
+		var limb = e.limbs[0]
+		e.wound(limb.i, Vector3.ZERO, 40)
+		e.hurt(ceili(limb.strength))
+	await wait(0.5)
+	await same("cut in two, and a limb off")
+	if who == 1:
+		e.hurt(99999)
+	check(await until(func() -> bool: return of_kind("heap").is_empty(), 9), "and it dies for both")
+	check(await until(func() -> bool: return get_nodes_in_group("bowing").is_empty(), 9) and p.dragged == Vector3.ZERO, "until nothing is left of it")
+
+# TWO comes when most of it is in the grave already, and has to go on alone with it. And halves are only there once.
+func heirs() -> void:
+	if who == 0:
+		a = load("res://game/arena.tscn").instantiate()
+		a.need_mouse = false
+		a.tower_seed = 77
+		a.Gore.at_once = true
+		root.add_child(a)
+		current_scene = a
+		await frames(3)
+		await until(func() -> bool: return a.coop.leads(), 10)
+		a.go_to_floor(3)
+		a.timer = INF
+		await wait(0.5)
+		a.rest.inside = a.Rest.scraps(13, 5)
+		a.rest.open_up(a.pick_grave())
+		check(await until(func() -> bool: return a.coop.mates.size() == 1, 25), "somebody comes")
+	else:
+		await wait(7)
+		await enter_room(false)
+	var r = a.rest
+	var p = a.player
+	p.god = true
+	a.timer = INF
+	a.to_spawn = 5
+	await all_at("both here")
+	await wait(0.5)
+	check(r.inside.size() == 13 and r.inside.all(func(it: Dictionary) -> bool: return it.bones and it.bones[0].has("cells")) and r.hole.is_finite(), "both know what's in the grave (%d)" % r.inside.size())
+	var f := FileAccess.open(notes + "/%d.hole" % who, FileAccess.WRITE)
+	f.store_string(var_to_str({at = r.hole, parts = r.inside.map(func(it: Dictionary) -> Array: return [it.id, it.bones.map(func(b: Dictionary) -> String: return b.what[2])])}))
+	f.close()
+	var other: Dictionary = await noted(1 - who, "hole")
+	check(other.at.distance_to(r.hole) < 0.1 and other.parts == r.inside.map(func(it: Dictionary) -> Array: return [it.id, it.bones.map(func(b: Dictionary) -> String: return b.what[2])]), "and it's the same grave with the same in it")
+	await all_at("the grave")
+	# Four bodies shot down to a chest and an arm
+	if who == 0:
+		for k in 4:
+			var e = put("walker", p.position + Vector3(k * 1.2 - 2, 0, -3), 0)
+			await wait(0.1)
+			for i: int in [2, 3, 4]:
+				e.sever(i, Vector3.UP * 2)
+			e.hurt(e.health)
+	await wait(1)
+	check(await until(func() -> bool: return get_nodes_in_group("bodies").is_empty(), 4), "no body lies there any more, for either (%d)" % get_nodes_in_group("bodies").size())
+	await wait(1.5)
+	var trunks: Array = r.strays.filter(func(x) -> bool: return x.gait == "trunk") # some may be in the grave by now
+	check(trunks.size() <= 4 and trunks.size() + r.inside.filter(func(it: Dictionary) -> bool: return it.id > 0 and it.id & 63 == 0).size() == 4, "and there are four halves, not more (%d crawl)" % trunks.size())
+	await all_at("halves")
+	# ONE goes
+	if who == 0:
+		a.free()
+		a = null
+		Coop.Net.leave()
+		await until(func() -> bool: return FileAccess.file_exists(notes + "/done"), 60)
+		return
+	check(await until(func() -> bool: return a.coop.leads(), 20), "TWO leads now")
+	r.met = true
+	r.killed = 99
+	check(await until(func() -> bool: return of_kind("heap").size() == 1, 30), "and it climbs out for them")
+	var e = of_kind("heap")[0]
+	check(e.links.size() > 3 and e.health > 500 and e.links.all(func(l) -> bool: return e.pieces[l.i].mesh.mesh != null), "of all that was in there (%d links, %d limbs, %d health)" % [e.links.size(), e.limbs.size(), e.health])
+	check(await until(func() -> bool: return e.act == "hunts", 9), "it's after them")
+	e.hurt(99999)
+	check(await until(func() -> bool: return of_kind("heap").is_empty(), 9), "and can be killed")
+	FileAccess.open(notes + "/done", FileAccess.WRITE).close()

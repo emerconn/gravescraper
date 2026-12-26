@@ -123,6 +123,9 @@ func pairs(a, p) -> void:
 			e.upset.grabs(p),
 		rail = func() -> void:
 			p.holds.take("rail", Somebody.new()),
+		sewn = func() -> void:
+			if p.holds.take("sewn", Somebody.new()):
+				p.dragged = Vector3(0, -1, 0.4),
 		pocket = func() -> void:
 			kit.have[0] = "drone"
 			if not p.fall.helpless() and not p.hands_full() and p.holds.free_for("pocket"):
@@ -212,7 +215,7 @@ func pairs(a, p) -> void:
 			if p.stab.how:
 				p.stab.finish()
 			clear(a)
-			for id: String in ["fist", "rope", "leg", "rail", "throat", "club", "collar", "sleeve"] + arm:
+			for id: String in ["fist", "rope", "leg", "sewn", "rail", "throat", "club", "collar", "sleeve"] + arm:
 				p.holds.drop(id)
 			if p.axe: # it would come back out of your belt
 				p.holds.drop("axe")

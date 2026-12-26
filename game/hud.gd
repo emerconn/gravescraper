@@ -671,6 +671,9 @@ func paint_way() -> void:
 	var prize: Variant = arena.carriers.prize
 	if is_instance_valid(prize) and prize.lying:
 		point_at(prize.global_position + Vector3.UP * 1.7, 4.0, arena.Guns.ALL[prize.weapon].name, prize.color.lerp(Color.WHITE, 0.3))
+	var gather: Variant = arena.rest.next_place()
+	if gather and asked == "":
+		point_at(gather[0], gather[2], gather[1], Color("8aff7a"))
 	if arena.next and asked == "": # or it'd be in front of what you're reading
 		point_at(arena.stairs_foot(), 16.0 if arena.coffins else 4.0, "STAIRS", AMBER) # closer than that it would cover their signs
 
@@ -950,6 +953,8 @@ func paint_prompt() -> void:
 		what = arena.crane.prompt()
 	if what == "" and arena.player.holds.now().is_empty():
 		what = arena.debt.prompt()
+	if what == "":
+		what = arena.rest.prompt()
 	if what != asked:
 		if asked == "":
 			asked_for = 0

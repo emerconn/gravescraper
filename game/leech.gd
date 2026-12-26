@@ -346,7 +346,7 @@ func _physics_process(delta: float) -> void:
 		position = arena.pick_grave() + Vector3.UP * 0.3
 		arena.dig(position, 0.8)
 		return
-	var waiting := waits()
+	var waiting: bool = waits() or arena.player.holds.has("sewn") # somebody else has you
 	if not waiting and dist < 2 and climbs_on(): # whoever you're holding is in its way
 		return
 	if winding > 0 and not waiting: # rears up and shows you its teeth

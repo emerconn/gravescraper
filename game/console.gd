@@ -17,7 +17,7 @@ box [rag, rounds, steel, wonder, machine, hair, wet, warm, breath or whole]
                     to the mystery box, and that's what moves in there next
 carry <what>        somebody comes who has it on him: bomb, ammo or axe
 drop <what>         puts it in front of you: nuke (the warhead), ammo or axe
-spawn <zombie> [how many]
+spawn <zombie> [how many]   spawn heap 14: one, made of 14 pieces
 floor <number>      go straight to a floor. 7 hangs from a crane
 back [number]       a floor you've been on, as you left it, in the dark. The one below if you don't say
 tip [degrees]       the floor leans the way you look, 14 if you don't say. 0 is level again
@@ -233,6 +233,9 @@ func run(line: String) -> String:
 			if arena.next:
 				return "Not while the stairs are open"
 			var count := clampi(number, 1, 50)
+			if id == "heap": # one, made of so many
+				arena.rest.out_of_nothing(count if number > 0 else randi_range(11, 17))
+				return "What you shot off"
 			for i in count:
 				arena.spawn_enemy(id)
 			return "%d %s" % [count, id]

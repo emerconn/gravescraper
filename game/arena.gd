@@ -32,6 +32,8 @@ const Vents := preload("res://game/vents.gd")
 const Shell := preload("res://game/shell.gd")
 const Rig := preload("res://game/rig.gd")
 const Goals := preload("res://game/goals.gd")
+const Rest := preload("res://game/rest.gd")
+const Heap := preload("res://game/heap.gd")
 const Chain := preload("res://game/chain.gd")
 const Carrier := preload("res://game/carrier.gd")
 const Lean := preload("res://game/lean.gd")
@@ -153,6 +155,7 @@ var carriers := Carrier.new() # who brings something, and what lies about of it
 var crane: Crane # what it hangs from, or null
 var mast: Node3D # and the crane itself, from the floor before to the one after it, or null
 var lean := Lean.new(self) # how far it leans, and which way
+var rest: Rest # what becomes of everything you shoot off
 var cover := 0.0 # 1 when there's a ceiling over you
 var gloom := 0.0 # 1 on a floor you've come back to, with its lamps out
 var dry := 0.0 # and 1 when nothing falls on you, also because the next floor hangs over you
@@ -255,6 +258,9 @@ func _ready() -> void:
 	carriers.arena = self
 	game.add_child(carriers)
 	build_splats()
+	rest = Rest.new(self)
+	rest.smears.material_override = splats.material_override
+	game.add_child(rest)
 	Sfx.vacuum()
 	Sfx.muffle(0.0)
 	game.add_child(ambience)
@@ -350,6 +356,11 @@ func warm_up() -> void:
 	ring.arena = self
 	ring.process_mode = PROCESS_MODE_DISABLED
 	all.add_child(ring)
+	Heap.make_thread()
+	for seam: Mesh in Heap.stitches.values().slice(0, 2):
+		var thread := MeshInstance3D.new()
+		thread.mesh = seam
+		all.add_child(thread)
 	var wears := Bodies.Giants.wear()
 	for what: String in wears:
 		all.add_child(Bodies.prop(what, wears[what]))
@@ -1462,7 +1473,7 @@ func _physics_process(delta: float) -> void:
 		if chief_first: # and it gets the roof to itself for a moment
 			timer = 7.0
 		waking -= 1
-	elif alive == 0 and (not goal or goal.done):
+	elif alive == 0 and (not goal or goal.done) and not rest.unfinished():
 		if wave == 0:
 			start_wave() # only the first; the rest start when you reach their floor
 		elif not get_tree().get_node_count_in_group("bowing"): # a boss takes its time to die
@@ -1906,7 +1917,7 @@ func together(kind: String) -> int:
 	return Crow.many(wave) if kind == "crow" else 2 if kind == "floater" else 1
 
 func make_enemy(kind: String) -> Enemy:
-	var e: Enemy = Leech.new() if kind == "leech" else Crow.new() if kind == "crow" else Floater.new() if kind == "floater" else Gargoyle.new() if kind == "gargoyle" else Rites.new() if kind in Rites.RITES else Climber.new() if kind == "climber" else Wheel.new() if kind == "wheel" else Hurler.new() if kind == "hurler" else Ram.new() if kind == "boss" else Brute.new() if kind == "brute" else Enemy.new()
+	var e: Enemy = Leech.new() if kind == "leech" else Crow.new() if kind == "crow" else Floater.new() if kind == "floater" else Gargoyle.new() if kind == "gargoyle" else Rites.new() if kind in Rites.RITES else Climber.new() if kind == "climber" else Wheel.new() if kind == "wheel" else Heap.new() if kind == "heap" else Hurler.new() if kind == "hurler" else Ram.new() if kind == "boss" else Brute.new() if kind == "brute" else Enemy.new()
 	e.arena = self
 	e.kind = kind
 	return e
@@ -2038,6 +2049,7 @@ func earn(points: int) -> void:
 
 func enemy_died(e: Enemy) -> void:
 	alive -= 1
+	rest.died(e)
 	if coop:
 		coop.gone(e)
 	if has("rob"):
@@ -2053,7 +2065,7 @@ func enemy_died(e: Enemy) -> void:
 	carriers.died(e)
 	if coop and not coop.leads():
 		return
-	if alive == 0 and still_to_come() == 0 and not over and (not goal or goal.done) and not get_tree().get_node_count_in_group("bowing") and not debt.comes(0):
+	if alive == 0 and still_to_come() == 0 and not over and (not goal or goal.done) and not get_tree().get_node_count_in_group("bowing") and not rest.unfinished() and not debt.comes(0):
 		later.push_front([get_instance_id(), "floor_cleared", []]) # the last one dying was work enough for this frame
 
 # --- What they carry (carrier.gd) ---
@@ -2116,7 +2128,7 @@ func ray(from: Vector3, to: Vector3, mask: int, skip: Array[RID] = []) -> Dictio
 	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, mask, skip))
 
 func near(at: Vector3, reach: float, group := "enemies") -> Array:
-	return get_tree().get_nodes_in_group(group).filter(func(e: Enemy) -> bool: return e.position.distance_to(at) < reach or e.boss and e.nearest_to(at).distance_to(at) < reach)
+	return get_tree().get_nodes_in_group(group).filter(func(e: Enemy) -> bool: return e.position.distance_to(at) < reach or (e.boss or e.giant) and e.nearest_to(at).distance_to(at) < reach)
 
 # Only hurts zombies.
 func blast(at: Vector3, reach: float, damage: int, loud := true, sound := "") -> void:
@@ -2135,12 +2147,14 @@ func blast(at: Vector3, reach: float, damage: int, loud := true, sound := "") ->
 			e.blasted(at, damage)
 		else:
 			later.append([e.get_instance_id(), "blasted", [at, damage]])
+	rest.blasted(at, reach, damage)
 	for g: RigidBody3D in get_tree().get_nodes_in_group("gibs"):
 		if g.position.distance_to(at) < reach:
 			g.apply_central_impulse(((g.position - at).normalized() * 6 + Vector3.UP * 4) * g.mass)
 	for e: Enemy in get_tree().get_nodes_in_group("bodies"):
 		if e.position.distance_to(at + Vector3.DOWN * 0.9) < reach * 0.75 and damage >= 50 and e.rising <= 0 and not e.burst:
 			later.append([e.get_instance_id(), "blow_apart", [0.5]])
+			e.blown = true
 			e.touched = 2.5
 		for b in e.parts:
 			if b.position.distance_to(at) < reach:
@@ -2437,7 +2451,7 @@ func gib_look() -> Material:
 
 # m is drawn as if it were still at from; box is what it takes up there.
 func gib_body(m: MeshInstance3D, from: Transform3D, box: AABB, speed: Vector3, look: Material = null) -> RigidBody3D:
-	var old := get_tree().get_nodes_in_group("gibs")
+	var old := get_tree().get_nodes_in_group("gibs").filter(func(g: Node) -> bool: return not g.has_meta("stray"))
 	if old.size() >= GIBS:
 		memory.drop(old[0])
 		old[0].remove_from_group("gibs")
@@ -2473,6 +2487,7 @@ func gib_body(m: MeshInstance3D, from: Transform3D, box: AABB, speed: Vector3, l
 	life.tween_callback(func() -> void:
 		memory.drop(b)
 		b.queue_free()).set_delay(GIB_TIME)
+	b.set_meta("life", life)
 	return b
 
 func build_splats() -> void:
@@ -2633,6 +2648,9 @@ func stain() -> void:
 func knock_about(what: RigidBody3D, at: Vector3, dir: Vector3, force: float) -> void:
 	if what.has_meta("warhead"):
 		what.shot(at, dir, force)
+		return
+	if what.has_meta("stray"):
+		what.get_meta("stray").shot(at, dir, force)
 		return
 	what.apply_impulse((dir * force * 1.6 + Vector3.UP * 2) * what.mass, (at - what.global_position) * 0.5)
 	if not what.has_meta("flesh"):

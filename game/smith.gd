@@ -405,6 +405,7 @@ func burn(delta: float) -> void:
 			f[4] = 1
 			f[1] = maxf(f[1], 3.0)
 			e.blacken()
+		arena.rest.scorched(e.position, 1.1)
 		if f[2] <= 0 or e.health <= 0:
 			continue
 		for other in arena.near(e.position, 1.35):
@@ -427,11 +428,14 @@ func smoulder(arrow: Node3D, delta: float) -> void:
 	if randf() < delta * 18:
 		arena.city.kaboom.flame(arrow.global_position, 0.13, 4)
 	if arrow.stuck_in == null and Engine.get_physics_frames() % 10 == 0:
+		arena.rest.scorched(arrow.global_position, 1.0)
 		for e in arena.near(arrow.global_position + Vector3.DOWN * 0.5, 1.3):
 			light(e, arrow.stats.burns, maxi(int(arrow.stats.damage * 0.12), 1))
 
 # A tongue of it, seven metres long. The pellets are only part of it.
 func breathe_fire(s: Dictionary) -> void:
+	for far: float in [1.5, 3.0, 4.5, 6.0]:
+		arena.rest.scorched(me.camera.global_position + me.aim_way() * far, 0.4 + far * 0.25)
 	for e in me.in_front("enemies", 7.0):
 		var off: Vector3 = e.middle() - me.camera.global_position
 		if me.aim_way().angle_to(off) < 0.42 and not arena.ray(me.camera.global_position, e.middle(), Arena.WORLD):
