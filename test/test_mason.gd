@@ -292,6 +292,8 @@ func past(a, p) -> void:
 	a.enter_next()
 	await frames(5)
 	check(a.wave == 3, "so you can climb back")
+	a.Gore.catch_up()
+	check(a.memory.note(2).coffins.size() == 3 and a.memory.note(2).dead.size() >= 5, "and what you left down there is remembered a second time (%d coffins, %d dead)" % [a.memory.note(2).coffins.size(), a.memory.note(2).dead.size()])
 	# A roof that a boss tore up.
 	await on_floor(a, 5)
 	var Wreck = load("res://game/wreck.gd")

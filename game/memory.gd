@@ -46,11 +46,13 @@ func leave() -> void:
 	var whole := Floors.generate(arena.tower_seed, n)
 	var area := Floors.area(arena.tower_seed, n)
 	var walls: Array = arena.shell.broken() if arena.shell else []
+	var site: Node = Arena.Mason.site_of(arena.level)
+	var before: Dictionary = site.note if site else {} # you had been here already
 	var note := {number = n, way = Floors.picked.get(n, {}), crates = cells(area, whole.keys().filter(func(at: Vector2i) -> bool: return whole[at] == "c" and arena.map.get(at) == ".")),
 		wrecks = Wreck.list(arena).duplicate(), panes = PackedByteArray(walls[0]) if walls else PackedByteArray(), walls = walls.slice(1).map(func(all: Array) -> PackedByteArray: return cells(area, all)),
 		medkit = arena.get_tree().get_nodes_in_group("pickups").any(func(p: Node3D) -> bool: return arena.level.is_ancestor_of(p) and not p.is_queued_for_deletion()),
-		coffins = turned_down + arena.coffins.filter(func(c: Variant) -> bool: return is_instance_valid(c) and c.is_in_group("shops") and arena.level.is_ancestor_of(c)).map(what_stands),
-		dead = spread(gone, DEAD), limbs = scraps.slice(-LIMBS).map(func(s: Array) -> PackedByteArray: return s[1])}
+		coffins = (site.coffins.filter(is_instance_valid).map(what_stands) if site else []) + turned_down + arena.coffins.filter(func(c: Variant) -> bool: return is_instance_valid(c) and c.is_in_group("shops") and arena.level.is_ancestor_of(c)).map(what_stands),
+		dead = spread(gone, DEAD), limbs = (before.get("limbs", []) + scraps.map(func(s: Array) -> PackedByteArray: return s[1])).slice(-LIMBS)}
 	gone.clear()
 	scraps.clear()
 	turned_down = []
@@ -61,6 +63,10 @@ func leave() -> void:
 		var wide := at.basis.x.length()
 		if wide > 0.05 and absf(at.origin.y - here.y - 1.5) < 4.2:
 			stains.append([wide * at.basis.z.length(), at.translated(-here), marks.get_instance_color(i)])
+	var old: MultiMeshInstance3D = arena.level.get_node_or_null("stains")
+	for i in old.multimesh.instance_count if old else 0:
+		var at := old.multimesh.get_instance_transform(i)
+		stains.append([at.basis.x.length() * at.basis.z.length(), at, old.multimesh.get_instance_color(i) / DRIED])
 	notes.erase(n) # the newest is the last
 	while notes.size() >= MOST:
 		notes.erase(notes.keys()[0])

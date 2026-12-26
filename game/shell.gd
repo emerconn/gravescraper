@@ -779,6 +779,13 @@ func as_left(all: Array) -> void:
 			for i in 2:
 				d.leaves[i].visible = k > 0
 				d.leaves[i].rotation.y = d.angle * (i * 2 - 1)
+			for bit: Mesh in broken_leaves[look.name] if k == 0 else []: # half of it still lies there
+				var m := MeshInstance3D.new()
+				m.mesh = bit
+				m.material_override = Arena.coat
+				m.basis = Basis(Vector3.UP, randf() * TAU) * Basis(Vector3.RIGHT, PI / 2)
+				m.position = Vector3(randf_range(-1, 1), bit.get_aabb().size.z / 2 + 0.02, randf_range(0.6, 1.8)) - m.basis * bit.get_aabb().get_center()
+				d.node.add_child(m)
 
 # --- Every step ---
 

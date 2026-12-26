@@ -1615,9 +1615,12 @@ func stand(kind: String, item: String, at: Vector3, turn: float, delay: float) -
 	return it
 
 func deal_coffins() -> void:
-	for c in coffins:
+	var site := Mason.site_of(level)
+	for c: Variant in coffins + (site.coffins if site else []): # also those that waited here since you left
 		if is_instance_valid(c):
 			c.sink()
+	if site:
+		site.coffins.clear()
 	coffins.clear()
 	deals += 1
 	var rng := RandomNumberGenerator.new()
