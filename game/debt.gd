@@ -21,7 +21,7 @@ const FEW := 3 # so many are left when it goes quiet
 const HUSH := 3.6 # seconds nothing moves
 const PLANS := 0.25 # and so long before the end of it is worked out where they come over: by where you are and look then
 const SIGHTS := 3 # it stays quiet until you can see so many places where they could come from,
-const PATIENT := 9.0 # but no longer than this, in seconds
+const PATIENT := 4.5 # but no longer than this, in seconds: any more, and nothing happens for too long
 const ALL_IN := 1.3 # and then until the last hand is on the edge
 const LAST := 2.4 # a brute gets there after everybody else, and you hear it
 const DARK := 2.6 # and that long the lamps stay out inside, so you see their eyes in the windows
@@ -38,7 +38,6 @@ const FAST := 1.3 # times as quick as they were. A runner would outrun you with 
 const WORN := 0.6 # and with so much of their health: it was a long way down
 const TOUCH := 1.4 # metres: whoever falls past one takes it along
 const DROP := 15.0 # m/s²
-const FELL := 50 # what one pays who lets go, like anybody who goes off the roof
 const SAYS := 2.4 # seconds after the first one ever that you're told
 const STUCK := ["sign", "door", "light", "railing", "tyre", "hub"] # what they landed on
 const GLARE := Color("ff0a02")
@@ -713,8 +712,6 @@ func neck(r: Dictionary) -> float:
 func hit(e: Node3D, amount: int, head := false, push := Vector3.ZERO) -> void:
 	for r in climbing:
 		if is_same(r.body, e) and r.state != "falls":
-			if head:
-				arena.earn(50)
 			var way: Vector3 = (e.position - arena.player.camera.global_position).normalized()
 			let_go(r, push if push else way * clampf(amount / 30.0, 0.5, 5))
 			return
@@ -761,8 +758,7 @@ func let_go(r: Dictionary, push: Vector3, quietly := false, burst := false) -> v
 			if not r.body.pieces[i].has("gone"):
 				r.body.sever(i, push + Vector3.UP * 3)
 		sound("plummet" if randf() < 0.5 else "scream", r.body.position, randf_range(0.72, 1.12), 2, r.body)
-	if not quietly:
-		arena.earn(FELL)
+	if not quietly: # you've been paid for them once
 		if arena.coop and not arena.quiet:
 			arena.coop.net.tell("loose", [r.tag, push])
 
@@ -892,7 +888,7 @@ func unnoticed() -> int:
 # Called by whoever runs the waves, in every step. True while it's their turn, so nobody else comes out of a grave.
 func comes(delta: float) -> bool:
 	if phase == "":
-		if left > 0 or climbing.is_empty() or arena.still_to_come() > 0 or arena.alive > FEW or arena.next or arena.over or arena.goal or arena.is_dark() or arena.rush.calls() or arena.get_tree().get_node_count_in_group("bowing") or arena.alive == 0 and arena.rest.unfinished(): # what crawls comes first
+		if left > 0 or climbing.is_empty() or arena.still_to_come() > 0 or arena.alive > FEW or arena.next or arena.over or arena.goal or arena.is_dark() or not arena.stage.free_for("owed") or arena.get_tree().get_node_count_in_group("bowing"): # what crawls comes first
 			return false
 		var all := climbing.filter(func(r: Dictionary) -> bool: return r.state == "climbs" and r.wave < arena.wave) # whoever went over just now is still down there
 		if not all or arena.alive > 0 and (arena.player.down or ["face", "knife", "floored", "staggered", "knocked"].any(arena.player.holds.has)): # but if you kill the last one it's now, or the floor would be over
@@ -965,9 +961,11 @@ func quiver(delta: float) -> void:
 			now = true
 			if arena.coop:
 				arena.coop.net.tell("now", [arena.wave])
-	for e: Node3D in arena.get_tree().get_nodes_in_group("enemies"):
-		if e.harks > 0: # for as long as it's quiet
+	for e: Node3D in arena.get_tree().get_nodes_in_group("enemies"): # for as long as it's quiet. Whoever was just climbing out, or flying, as soon as he can
+		if e.harks > 0:
 			e.harks = maxf(e.harks, 1.0)
+		elif arena.is_ours(e):
+			e.hark(1.0)
 	if arena.shell and t - delta < HUSH * 0.35 and t >= HUSH * 0.35:
 		arena.shell.cut_power(true)
 	if t > HUSH * 0.45 and edges and randf() < delta * (4 + 10 * t / HUSH):

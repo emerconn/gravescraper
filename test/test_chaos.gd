@@ -1164,6 +1164,7 @@ func left_alive() -> void:
 # Whatever goes wrong with the counting some day, a floor on which nobody can be found ends by itself.
 func nobody_left() -> void:
 	await on_floor(3)
+	a.rest.risen = true # nothing climbs out of a grave here
 	var e = dummy(a, ahead(6))
 	a.alive += 2
 	a.timer = 0.0

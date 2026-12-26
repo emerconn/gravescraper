@@ -39,6 +39,7 @@ const KINDS := {
 	hurler = {health = 0, speed = 1.7, points = 2500},
 }
 const GIANTS := {climber = {points = 3000}, wheel = {points = 3000}, heap = {points = 300}} # nothing in this file moves these: climber.gd, wheel.gd, heap.gd
+const EVICTION := {pays = 150, heals = 15} # EVICTION BONUS, for each one you throw off the roof
 const FLIERS := {crow = {health = 5, speed = 7.5, points = 40}} # crow.gd
 const HEAD_Y := 1.25
 const MELEE_RANGE := 1.9
@@ -911,15 +912,15 @@ func _physics_process(delta: float) -> void:
 			kick = parts[0].linear_velocity if parts else velocity
 			var had := [arena.cash, arena.score, arena.best, arena.player.edge.owed, arena.crane.owed if arena.crane else 0]
 			var hangs: bool = arena.player.edge.how != "" # you, from the edge: down there you need to see, and you hear him fall
-			var pays := 300 if arena.has("evict") else 50 if not hangs or arena.crane and arena.crane.falling else 0
+			var evicted: bool = arena.has("evict") and not came_back and not (arena.crane and arena.crane.falling) # once each, and a corner that drops isn't your doing
 			if not unpaid:
 				if arena.crane:
-					arena.crane.goes_down(pays)
-				elif not hangs:
-					arena.hud.announce("OFF THE ROOF +%d" % pays)
-				arena.earn(pays)
-				if arena.has("evict"):
-					arena.player.mend(15)
+					arena.crane.goes_down()
+				if evicted:
+					if not hangs:
+						arena.hud.announce("EVICTED")
+					arena.earn(EVICTION.pays, true)
+					arena.player.mend(EVICTION.heals)
 			arena.by_itself(die)
 			if unpaid:
 				arena.cash = had[0]
@@ -1529,7 +1530,7 @@ func hurt(amount: int, head := false) -> void:
 		upset.hit()
 	if health <= 0:
 		if head:
-			arena.earn(arena.per_head(50))
+			arena.earn(arena.per_head(50 if points else 0))
 			if not boss:
 				arena.player.took_head(self)
 		arena.by_itself(die) # friends see it die on their own machine

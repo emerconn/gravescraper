@@ -1,9 +1,12 @@
 extends Node3D
 # Floors that want something else from you than killing everybody (the user: "it's just the same shit over and over"). As long as
-# it isn't done they never stop coming, and when it is, everybody who's left dies of it at once.
+# it isn't done they never stop coming, and when it is, everybody who's left dies of it at once, but for one: all of that runs into him, and
+# he's the last one (rush.gd). These floors breathe like any other: every step of it brings a tide as big as any out of the dark, each
+# bigger than the one before.
 #   power   a building without light. Start three generators: stand by each until it runs, and that part of the floor lights up
 #   drill   on a rig. Somebody has to stay in the ring until the drill is through, and then it strikes blood
-#   marked  three of them wear a light you can see from anywhere. Only they count, and they're worse than the others
+#   marked  three of them wear a light you can see from anywhere. Only they count, and they're worse than the others. Each comes in the
+#           middle of a tide, and the next one only once he's dead
 # One of these hangs on such a floor ("goal"), and arena.goal is the one you're on, or null. With friends, whoever leads keeps
 # count and tells the rest.
 
@@ -14,7 +17,8 @@ const KINDS := {
 	drill = {name = "HOLD THE DRILL", tell = "stay in the ring until it's through", shells = ["rig"]},
 	marked = {name = "THE MARKED", tell = "only the three with the light count", shells = ["open", "inside", "rig"]},
 }
-const OFTEN := 0.6 # share of the later floors that have one
+const OFTEN := 0.42 # share of the later floors that have one, and never two in a row: about one in three. More, and there's hardly a floor left with a bell, a feint or those you threw off
+const STEPS := {power = 2, drill = 3, marked = 3} # tides
 const PULLS := 6 # at the cord of a generator until it runs
 const LAST_PULLS := 3 # when you've come back in the dark, and that gives you so many seconds of light
 const LAST := 6.5
@@ -47,17 +51,22 @@ var told := 0.0
 var next_kill := 0.0
 var close := false # somebody is at one
 var bites := 0 # of the drill, that they've noticed
+var spared := false # one of them is left on purpose, or has been sent
 
 # Which kind a floor has, or "".
 static func of(tower: int, n: int) -> String:
-	if n < 4 or n % Arena.BOSS_EVERY == 0 or n in Floors.picked or Floors.hoisted(tower, n): # what you chose has a twist of its own
+	return "" if n in Floors.picked else usual(tower, n) # what you chose has a twist of its own
+
+# And what it would have, whatever you chose.
+static func usual(tower: int, n: int) -> String:
+	if n < 4 or n % Arena.BOSS_EVERY == 0 or Floors.hoisted(tower, n):
 		return ""
 	if n == 4:
 		return "power"
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%d/%d/goal" % [tower, n])
 	var good := KINDS.keys().filter(func(k: String) -> bool: return Floors.shell(tower, n) in KINDS[k].shells)
-	return good[rng.randi() % good.size()] if rng.randf() < OFTEN else ""
+	return good[rng.randi() % good.size()] if rng.randf() < OFTEN and (n - 1 < 5 or usual(tower, n - 1) == "") else ""
 
 func setup(from: Node3D, floor_number: int, plan: Dictionary, taken: Dictionary) -> void:
 	arena = from
@@ -84,6 +93,8 @@ func setup(from: Node3D, floor_number: int, plan: Dictionary, taken: Dictionary)
 				for x in range(-2, 3):
 					for y in range(-2, 3):
 						free += int(plan.get(at + Vector2i(x, y), " ") in ".S") * (3 if maxi(absi(x), absi(y)) < 2 else 1)
+				if Vector3i(at.x, 1, at.y) in rig.decks: # you'd stand over it on a walkway and wonder
+					free -= 20
 				if free > most or free == most and rng.randf() < 0.2:
 					most = free
 					best = at
@@ -265,7 +276,7 @@ func line() -> String:
 	match kind:
 		"power": return "START THE GENERATORS  %d OF 3 RUNNING" % shares.filter(func(s: float) -> bool: return s >= 1).size()
 		"drill": return "DRILLING. STAY IN THE RING" if close else "GET INTO THE RING"
-	return "KILL THE THREE WITH THE LIGHT  %d OF 3" % gone
+	return ("KILL THE ONE WITH THE LIGHT  %d OF 3" if marks else "ONE WITH A LIGHT IS COMING  %d OF 3") % gone
 
 # The one you should go to, or null: [where, what it's called, how near you are when you don't need to be told].
 func next_place() -> Variant:
@@ -391,9 +402,16 @@ func catch_up(v: Array) -> void:
 			arena.rig.speed = 1.0
 	show_line()
 
-# In the tide that every step of it brings (rush.gd), each bigger than the one before.
+# In the tide that every step of it brings (rush.gd), each bigger than the one before. All of them together are nearly a whole floor. On floor 4
+# you do this for the first time, and in the dark.
 func many_come() -> int:
-	return 2 + number / 4 + 2 * (gone if kind == "marked" else maxi(bites, running()))
+	var step := gone if kind == "marked" else maxi(bites, running()) - 1
+	if number == 4:
+		return 5 + 2 * step
+	var all := 0.0
+	for k: int in STEPS[kind]:
+		all += 1 + k * arena.rush.GAINS
+	return maxi(roundi(arena.usual(number) * 0.85 * (1 + step * arena.rush.GAINS) / all), arena.rush.FEW)
 
 # How many generators do.
 func running() -> int:
@@ -500,7 +518,9 @@ func drill_head() -> Vector3:
 
 func play_marked(_delta: float) -> void:
 	var came := gone + marks.size() # worked out each time, so whoever leads next knows it too
-	if leads() and came < MARKS and clock > 4 + came * 9:
+	if leads() and came == gone and came < MARKS and clock > 4 and arena.rush.mood == "stream" and not arena.rush.swell:
+		arena.rush.surge(many_come(), 0.0 if came == 0 else 4.0)
+	if leads() and came == gone and came < MARKS and arena.rush.mood == "tide" and arena.rush.tide > gone and arena.rush.left_in <= arena.rush.swell / 2: # one for each, with half of them before him
 		var what: String = ["runner", "spitter", "walker", "host"][randi() % 4] if number < 7 or came != MARKS - 1 else "brute"
 		var before := arena.get_tree().get_nodes_in_group("enemies")
 		arena.spawn_enemy(what)
@@ -522,10 +542,8 @@ func play_marked(_delta: float) -> void:
 			gone += 1
 			if gone <= MARKS:
 				shares[gone - 1] = 1.0
-				arena.earn(250)
 				if gone < MARKS:
 					arena.hud.announce("%d OF 3 DOWN" % gone)
-					arena.rush.surge(many_come(), 1.0)
 				arena.play("unmarked", arena.player.position, 0.81 + gone * 0.12)
 
 func mark(e: Node3D) -> void:
@@ -564,8 +582,6 @@ func finish(quietly := false) -> void:
 		gone = MARKS if kind == "marked" else gone
 		arena.coop.net.tell("goal", [number, shares, gone])
 	show_line()
-	if not quietly and not leads(): # the news came before you saw the last one fall, and you'd miss what it pays
-		arena.earn(250 * mini(marks.size(), MARKS))
 	for it: Node3D in marks.values():
 		if is_instance_valid(it):
 			it.queue_free()
@@ -582,7 +598,7 @@ func finish(quietly := false) -> void:
 	arena.player.shake = maxf(arena.player.shake, 1.0)
 	arena.city.flash = 0.8
 
-# Whoever is left dies of it, one after another, each in the way of this floor.
+# Whoever is left dies of it, one after another, each in the way of this floor. All but one, and he gets everything they had.
 func finish_off(delta: float) -> void:
 	ends += delta
 	if kind == "drill" and ends < 6 and arena.rig:
@@ -594,17 +610,40 @@ func finish_off(delta: float) -> void:
 	if next_kill > 0 or ends < 0.5:
 		return
 	next_kill = 0.11
-	var left := arena.get_tree().get_nodes_in_group("enemies")
-	var shows := 5.0 if kind == "drill" else 1.5 # before the next floor comes down over it
+	var left := arena.get_tree().get_nodes_in_group("enemies").filter(func(e: Node3D) -> bool: return e.health > 0 and not e.is_queued_for_deletion())
 	if left.is_empty():
-		if arena.alive == 0 and arena.to_spawn == 0 and ends > shows:
+		if not spared and ends < 9: # nobody was here to be it
+			spared = true
+			arena.spawn_enemy("runner")
+		elif arena.alive == 0 and arena.to_spawn == 0 and lets_go() and not arena.rest.unfinished():
 			arena.floor_cleared()
 		return
-	if left.size() == 1 and ends < shows:
-		return
+	if is_instance_valid(arena.rush.last_one) and arena.rush.last_one in left:
+		left.erase(arena.rush.last_one) # he's yours
+		if left.is_empty():
+			return
+	elif ends < 9:
+		var good := left.filter(func(e: Node3D) -> bool: return e.kind in arena.rush.PLAIN and not e.lurks)
+		if good:
+			spared = true
+			good.sort_custom(func(a: Node3D, b: Node3D) -> bool: return is_near(a) < is_near(b))
+			left.erase(good[0])
+			if left.is_empty():
+				if ends > 1.2: # as soon as he's on his feet
+					arena.rush.pick_last()
+				return
 	var e = left[0]
 	if kind == "power":
 		arena.tracer(e.middle() + Vector3(randfn(0, 1), 2.4, randfn(0, 1)), e.middle(), Color("a0e0ff"), 0.07, 0.15)
 		arena.burst(e.middle(), Color("c0f0ff"), 30)
 		arena.play("livewire", e.position, randf_range(0.86, 1.17))
 	arena.slay(e)
+
+# Whether the last one has been here, and you've seen what there is to see, before the next floor comes down over it.
+func lets_go() -> bool:
+	return done and (spared or ends >= 9) and ends > (5.0 if kind == "drill" else 1.5)
+
+# How good one is to be the last: some way off, and in front of you. Less is better.
+func is_near(e: Node3D) -> float:
+	var off: Vector3 = (e.position - arena.player.position) * Vector3(1, 0, 1)
+	return absf(off.length() - 9) - 5 * off.normalized().dot(-arena.player.basis.z) + 30 * float(not e.parts.is_empty() or e.frozen > 0)

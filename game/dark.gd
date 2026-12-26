@@ -12,7 +12,7 @@ extends RefCounted
 #   warm    it breathes: somebody
 #   lure    it shines like the best things in here, but it doesn't knock and it weighs nothing: what lives here has learned to hold up a light
 # What's alive only takes your hand after it has held its breath ("holds"), which you can see and hear. Get out in time and it snaps shut
-# behind you, and sleeps less deeply from then on: three goes are brave, and five are mad.
+# behind you, and sleeps less deeply from then on. Three goes are brave. After the fourth it comes out (reach.gd).
 
 const Arena := preload("res://game/arena.gd")
 const Guns := preload("res://game/guns.gd")
@@ -43,6 +43,7 @@ var breath := 0.0 # seconds left of holding it
 var holds_on := false # the console wants you to still have it
 var empty := 0 # how often you closed your hand on nothing
 var snaps := 0 # and how often it has snapped shut behind it
+const PATIENCE := 3 # so often, and the next time it doesn't stay in there
 
 func _init(from: Node3D) -> void:
 	arena = from

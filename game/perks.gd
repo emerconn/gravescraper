@@ -13,7 +13,7 @@ const ALL := {
 	# The Evictor: get them off your roof.
 	heavy = {name = "HEAVY HANDS", what = "every fifth hit throws a zombie", build = "evictor", color = "ffb040"},
 	dominoes = {name = "DOMINOES", what = "thrown zombies throw the next", build = "evictor", color = "ffb040"},
-	evict = {name = "EVICTION BONUS", what = "off the roof: $300 and 15 health", build = "evictor", color = "ffb040"},
+	evict = {name = "EVICTION BONUS", what = "off the roof: $150 and 15 health", build = "evictor", color = "ffb040"},
 	boots = {name = "STEEL TOES", what = "sprint to send zombies flying", build = "evictor", color = "ffb040"},
 	dance = {name = "LAST DANCE", what = "dodge into or past them: they fly", build = "evictor", color = "ffb040"},
 	# The Butcher: in pieces, please.

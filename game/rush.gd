@@ -9,8 +9,9 @@ extends Node3D
 #   tide    all of them from that side, until it's broken: until those who came for you are dead, whoever still hangs about
 #   lull    the lamps are back, and one or two still come
 #   end     nobody is left to come
-#   stream  a floor with a goal, or one that hangs from a crane: one after another for as long as it takes, and a tide whenever something was done (surge)
+#   stream  a floor with a goal: a few at a time for as long as it takes, and a tide as big as any whenever something was done (surge)
 #   bell    somebody rang it, and everybody comes at once (bell.gd)
+# Only one big thing happens at a time (stage.gd): as long as something else has its turn, a lull goes on.
 # "" on a boss's floor and in most tests: one after another, as it always was. Stop arena.timer and nothing here moves on.
 
 const Arena := preload("res://game/arena.gd")
@@ -23,7 +24,8 @@ const BREATHS := [2.2, 5.0] # higher up you never know how long it is
 const LIES := [2.0, 4.0] # seconds after one that ended in nothing
 const PATIENCE := [3.0, 7.0] # seconds after the last stray came until it breathes in: on floor 1, and higher up
 const LULL := [6.0, 9.0]
-const ALONE := 50.0 # and how long one may be, as long as you fight what came out of the grave (heap.gd)
+const ALONE := 50.0 # and how long one may be, as long as something else has its turn (stage.gd),
+const AFTER := 4.0 # and when that's over, so long at least
 const FAST := [0.2, 0.35] # seconds between two of a tide
 const SLOW := [0.8, 1.9] # and between two of the others
 const NEAR := 7.5 # metres; nobody of a tide comes in nearer to you than that,
@@ -53,6 +55,7 @@ var t := 0.0 # seconds in it
 var tides := 0 # this floor has,
 var tide := 0 # and how many of them have come
 var left_in := 0 # how many may come now
+var crowd := 0 # and how many this tide had to begin with
 var lasts := 0.0 # how long this lull or calm is
 var broken_at := 1 # with so many left a tide is broken
 var side := Vector3.FORWARD # where the tide comes from,
@@ -68,6 +71,7 @@ var used := 0
 var unproven: Array[Dictionary] = [] # ways nobody has walked yet
 var swell := 0 # how many a surge brings
 var due := 0.0 # and when
+var waited := 0.0 # because something else had its turn
 var later := 0 # and one after that
 var rests := 0.0 # hardly anybody comes for so long
 var whole := 0 # how many this floor had to begin with
@@ -119,6 +123,8 @@ func begin(many: int) -> int:
 	left_in = 0
 	swell = 0
 	later = 0
+	waited = 0.0
+	rests = 0.0
 	whole = 0
 	feints = 0
 	tides = 0
@@ -134,8 +140,9 @@ func begin(many: int) -> int:
 		arena.alive = arena.get_tree().get_nodes_in_group("enemies").filter(func(e: Node3D) -> bool: return e.health > 0 and not e.is_queued_for_deletion()).size()
 	if arena.wave % Arena.BOSS_EVERY == 0:
 		return many
-	mood = "stream" if arena.goal or arena.crane else "calm" # one that hangs from a crane has a story of its own
-	if arena.goal or arena.crane:
+	mood = "stream" if arena.goal else "calm"
+	if arena.goal:
+		tides = arena.goal.STEPS[arena.goal.kind]
 		return many
 	tides = 2 if arena.wave < 4 else 3 if arena.wave < 10 else 4
 	tides = maxi(tides, ceili(many / 17.0)) # or they'd wait in line to get in
@@ -243,7 +250,8 @@ func lead(delta: float) -> void:
 	t += delta
 	match mood:
 		"calm", "lull":
-			if arena.rest.fights() and t < ALONE: # that's enough for you
+			if not arena.stage.free_for("breath") and t < ALONE or arena.crane and not arena.crane.is_out(): # what's going on is enough for you
+				lasts = maxf(lasts, t + AFTER)
 				return
 			if mood == "lull" and t >= 2.6 and t - delta < 2.6: # it's quiet, but not empty
 				var there: Vector3 = arena.player.position + Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * 13
@@ -288,15 +296,21 @@ func lead(delta: float) -> void:
 			rests -= delta
 			if swell and arena.goal and not arena.goal.done:
 				due -= delta
-				if due <= 0: # they fill it up, and don't come on top of all the others
+				if not arena.stage.free_for("breath") and waited < ALONE:
+					waited += delta
+					due = maxf(due, AFTER)
+				elif due <= 0: # they fill it up, and don't come on top of all the others
+					waited = 0.0
 					swell = clampi(swell - maxi(arena.alive - 3, 0), 3, maxi(Arena.CROWD - arena.alive, 3))
 					other_side = Vector3.ZERO
 					flavour = ""
-					breathe_in(swell, QUICK)
+					if arena.wave > 5:
+						plan()
+					breathe_in(swell, QUICK if arena.wave < 6 else breath_of())
 	if arena.goal and arena.goal.done and (dark or mood == "feint"):
 		later = 0
 		breaks()
-	if mood in ["lull", "tide", "bell", "end"] and arena.to_spawn == 0 and arena.alive == 1 and not is_instance_valid(last_one) and not arena.goal:
+	if mood in ["lull", "tide", "bell", "end"] and arena.to_spawn == 0 and arena.alive == 1 and not is_instance_valid(last_one) and not arena.goal and not arena.rest.fights():
 		pick_last()
 
 # Those you haven't met yet come when you can tell them apart from the rest: the first spitter by himself, once the first tide of floor 3 is
@@ -366,6 +380,7 @@ func comes(suddenly := false) -> void:
 	t = 0.0
 	quiet_for = 0.0
 	tide += 1
+	crowd = left_in
 	arena.timer = 0.0
 	if swell: # nobody else was going to come
 		arena.to_spawn = swell
@@ -418,7 +433,7 @@ func surge(many: int, after := 0.0) -> void:
 # How many a floor with a goal may have at once, when there's no tide. After one there's hardly anybody for a while.
 func stream() -> int:
 	var dark_still: bool = arena.wave == 4 and arena.goal and arena.goal.kind == "power" # the first floor of that kind: more of them with every lamp
-	return (2 if rests > 0 else 5 + arena.wave / 4 if not dark_still else 3 + arena.goal.running()) + (3 if arena.coop else 0)
+	return (2 if rests > 0 else 3 + arena.wave / 5 if not dark_still else 3 + arena.goal.running()) + (3 if arena.coop else 0)
 
 # --- Where from ---
 
@@ -439,6 +454,8 @@ func gather(reach := FAR) -> Array[Dictionary]:
 		var far := nearest(s, all)
 		if far > NEAR and far < reach:
 			found.append({how = "grave", at = s})
+	if arena.crane: # up through its hatches, and down its chains (let_in there)
+		return found
 	if arena.shell:
 		for p: Dictionary in arena.shell.panes:
 			var inner: Vector3 = arena.shell.to_global(p.at - p.out * 1.6) * Vector3(1, 0, 1) + Vector3.UP * ground
@@ -541,6 +558,8 @@ func pick_side(all: Array[Dictionary], many: int) -> void:
 		var score := 3.0 * minf(ins / maxf(many, 4.0), 1.0) + 0.3 * mini(lamps.filter(func(l: Dictionary) -> bool: return is_towards(l.at, way)).size(), 5)
 		score += 1.2 if ahead > 0.3 else 0.6 if ahead > -0.2 else -4.0
 		score += randf() * 1.2 - 1.6 * maxf(kept_side.dot(way), 0)
+		if arena.crane and arena.crane.drops_there(way): # all their weight on a corner you can let go
+			score += 3.0
 		var hit: Dictionary = arena.ray(from + Vector3.UP * 1.6, from + Vector3.UP * 1.6 + way * 12, Arena.WORLD)
 		score += 1.8 * (from.distance_to(hit.position) / 12 if hit else 1.0) # where you can see them come
 		if score > best:
@@ -667,7 +686,10 @@ func came(e: Node3D) -> void:
 			e.speed = maxf(e.speed, WILD.scuttle)
 	if dusk > 0.1:
 		e.usual_eyes()
-	if bell and bell.calls():
+	if bell and bell.calls() and not e.has_meta("called"):
+		e.set_meta("called", true)
+		e.speed = maxf(e.speed * Bell.MAD, Bell.HURRY if not e.crawling else 0.0)
+	if bell and bell.calls() and e.tag % 100 < Bell.TO_IT * 100: # the others want whoever rang it
 		e.called = bell.under()
 
 # --- What everybody sees and hears of it ---
@@ -999,7 +1021,8 @@ func light(l: Dictionary, much: float) -> void:
 		arena.shell.douse(l.inside, much)
 	elif is_instance_valid(l.light):
 		l.light.light_energy = l.full * much
-		l.shine.material_override = l.look if much > 0.4 else arena.slate
+		for it_shines: MeshInstance3D in [l.shine] + l.light.get_meta("and", []):
+			it_shines.material_override = l.look if much > 0.4 else arena.slate
 
 func is_out(it: OmniLight3D) -> bool:
 	return lamps.any(func(l: Dictionary) -> bool: return l.out and (l.light if not l.has("inside") else l.inside.light) == it)
@@ -1192,6 +1215,7 @@ func ring() -> void:
 	if not leads():
 		arena.coop.net.tell("want_bell", [arena.wave])
 		return
+	arena.to_spawn += ceili((arena.to_spawn + arena.alive) * Bell.MORE)
 	var many: int = arena.to_spawn + arena.alive
 	var secs := Bell.LONG + Bell.EACH * many
 	if arena.coop:
@@ -1199,6 +1223,7 @@ func ring() -> void:
 	mood = "bell"
 	t = 0.0
 	left_in = arena.to_spawn
+	crowd = left_in
 	broken_at = 1
 	flavour = ""
 	arena.timer = maxf(arena.timer, Bell.LISTENS) # with a KABOOM on its way nobody comes until you're on your feet

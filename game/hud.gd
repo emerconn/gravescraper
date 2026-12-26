@@ -77,7 +77,7 @@ var time := 0.0
 var floor_shown := 0
 var earned := 0 # just now, all of it together
 var earned_for := 9.0
-var score_was := 0
+var made_was := 0
 var marker := 0.0
 var marker_head := false
 var banner := ""
@@ -316,10 +316,10 @@ func refresh(from: Node3D, is_paused: bool) -> void:
 		killed_for = 0
 		floor_for = 0
 		goal("")
-	if arena.score > score_was:
-		earned = arena.score - score_was + (earned if earned_for < 1.1 else 0)
+	if arena.made > made_was: # in money, or it wouldn't fit what you have then
+		earned = arena.made - made_was + (earned if earned_for < 1.1 else 0)
 		earned_for = 0
-	score_was = arena.score
+	made_was = arena.made
 	if p.health != health_was:
 		hurt_for = 0
 		health_was = p.health

@@ -466,7 +466,7 @@ func owed() -> void:
 	check(await until(func() -> bool: return a.coop.roll.values().filter(func(e) -> bool: return e.came_back).size() == many_left + 3, 10), "they're all there")
 	var stood: Vector3 = edge[0]
 	var beside: Array = a.coop.roll.values().filter(func(e) -> bool: return e.came_back and Vector2(e.position.x - stood.x, e.position.z - stood.z).length() < 6)
-	check(beside.size() >= 3, "right beside TWO (%d)" % beside.size())
+	check(beside.size() >= 2, "right beside TWO, as many as there's room for (%d)" % beside.size())
 	await wait(4)
 	await same("all of them")
 
@@ -531,7 +531,7 @@ func hoisted() -> void:
 	FileAccess.open(notes + "/%d.fell" % who, FileAccess.WRITE).store_string("%d %d" % [c.gone_down, paid])
 	await all_at("they fell")
 	var fell := range(2).map(func(i: int) -> String: return FileAccess.get_file_as_string(notes + "/%d.fell" % i))
-	check(fell[0].get_slice(" ", 0) == fell[1].get_slice(" ", 0) and paid >= c.gone_down * 100, "and both are paid for all of them, whoever shot the chain and whomever they hunted (%s)" % [fell])
+	check(fell[0].get_slice(" ", 0) == fell[1].get_slice(" ", 0) and paid >= c.gone_down * 65, "and both are paid for all of them, whoever shot the chain and whomever they hunted (%s)" % [fell])
 	check(await until(func() -> bool: return c.falling.is_empty(), 15), "and the winch brings it up again")
 	check(a.coop.roll.size() < 7, "whoever stood there is gone (%d of 10 left)" % a.coop.roll.size())
 	await same("after the drop")

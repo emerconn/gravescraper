@@ -18,11 +18,12 @@ const Gear := preload("res://game/gear.gd")
 const ALL := Gear.ALL
 const WHO := Gear.WHO
 const CRACK := {reach = 5.8, hurts = 72, least = 10, them = 260}
-const COMPANY := [3, 3, 2] # so many more come with the warhead on the first floors, or there'd be nobody to burn
+const COMPANY := [3, 3, 2, 4] # so many more come with the warhead, there and further up, or there'd be nobody to burn
 const GENTLE := 4 # floors that somebody who has never met one gets to know the rest of it first
 const DRY := 0.3 # share of all your bullets that's left
 const AGAIN := 28.0 # seconds from one who helps you out to the next
 const BEHIND := 5 # and he comes after so many of them, or you'd meet him alone
+const HEAD := 2 # so many of a tide are before him when he has the warhead. The rest come around him and behind him
 
 var arena: Node3D
 var gentle := false # you've never met one, in any run
@@ -103,7 +104,9 @@ func begin() -> void:
 	comes_at = maxi(roundi(arena.to_spawn * randf_range(0.35, 0.6)), 1)
 	comes_with = randi_range(1, 2) if not gentle else 2
 
-# Whether whoever comes now is him: in the middle of a crowd, and never more than one. The warhead comes with the thickest there is.
+# Whether whoever comes now is him: in the middle of a crowd, and never more than one. The warhead comes near the head of the last tide but
+# one. It takes five seconds from the shot to the fire, so whoever sets it off at once burns those who are left of that one. Whoever lets it
+# lie there until the biggest of them all has come gets everybody.
 func due() -> bool:
 	if asked != "":
 		return true
@@ -115,26 +118,28 @@ func due() -> bool:
 	if came or what == "":
 		return false
 	var rush: Variant = arena.get("rush") # which says when a crowd comes, and he's not at its head
-	if rush and rush.mood in ["tide", "bell"] and (rush.tide >= (comes_with if what != "bomb" else rush.tides) or rush.mood == "bell"):
+	if rush and rush.mood in ["tide", "bell"] and (rush.tide >= (comes_with if what != "bomb" else maxi(rush.tides - 1, 1)) or rush.mood == "bell"):
 		if what == "bomb" and not gathered:
-			rush.left_in += gather()
-		return rush.left_in <= 3 or randf() < 0.2 and what != "bomb"
-	if rush and rush.mood != "stream":
-		return arena.to_spawn <= 2
+			var many := gather()
+			rush.left_in += many
+			rush.crowd += many
+		return rush.left_in <= (3 if what != "bomb" else rush.crowd - HEAD) or randf() < 0.2 and what != "bomb"
+	if rush and rush.mood != "":
+		return arena.to_spawn <= 2 and not arena.goal
 	if what == "bomb" and not gathered and arena.to_spawn <= comes_at + maxi(BEHIND - more(), 1):
 		gather()
 		comes_at = maxi(arena.to_spawn - BEHIND, 1)
 		arena.waking = maxi(arena.waking, mini(arena.to_spawn, BEHIND + 4)) # all at once
 	return arena.to_spawn <= comes_at and (what != "bomb" or gathered)
 
-# The first floors have too few of them to be worth a KABOOM. Returns how many more there are now.
+# He brings company, or it wouldn't be worth a KABOOM. Returns how many more there are now.
 func gather() -> int:
 	gathered = true
 	arena.to_spawn += more()
 	return more()
 
 func more() -> int:
-	return COMPANY[arena.wave - 1] if arena.wave <= COMPANY.size() else 0
+	return COMPANY[clampi(arena.wave - 1, 0, COMPANY.size() - 1)]
 
 # The heap has the floor to itself, so he has to be sent for.
 func sent_for() -> void:

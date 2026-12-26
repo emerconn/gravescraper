@@ -281,7 +281,7 @@ func let_go() -> void:
 	if how == "in" and dark:
 		dark.out()
 	if is_instance_valid(hole) and (flees or how == "in" and dark.breath > 0):
-		escaped()
+		escaped(true)
 	settle()
 	if offers() and worse() and is_instance_valid(prop): # you never said you wanted it
 		given = true
@@ -522,13 +522,24 @@ func settle() -> void:
 		shop.paid = false
 		shop.dark = null
 
-# It snaps shut behind your hand. More of them hear that each time, and it sleeps less and less deeply.
-func escaped() -> void:
+# It snaps shut behind your hand. More of them hear that each time, and it sleeps less and less deeply. The fourth time it's had enough of
+# you: it doesn't stay in there, and what you paid is gone. Without that somebody clever could go on like that for ever.
+func escaped(busy := false) -> void:
 	flees = false
 	arena.hud.learn.call("breath")
 	dark.missed()
+	if dark.snaps > dark.PATIENCE and not arena.is_cleared() and not arena.over and not hole.wrecked:
+		shop.paid = false
+		shop.dark = null
+		if busy or got or not me.holds.free_for("throat"): # you've got your hands full
+			var e := breaks_out()
+			e.position = shop.to_global(Vector3(1.5 if randf() < 0.5 else -1.5, 0, 0.9))
+			arena.hud.announce("IT'S HAD ENOUGH OF YOU")
+		else:
+			climbs_out()
+		return
 	if not arena.is_cleared():
-		arena.wake(mini(dark.snaps, 4))
+		arena.wake(dark.snaps)
 	hole.says("breathes")
 	me.shake = maxf(me.shake, 0.55)
 	me.neck.speed += Vector3(0.8, 0, randf_range(-0.8, 0.8))
@@ -603,6 +614,8 @@ func comes_out(delta: float) -> void:
 		arena.city.dim = 1.0
 		if flees:
 			escaped()
+			if how == "":
+				return
 		settle()
 		if not got or not me.holds.take("haul", self):
 			give()
@@ -914,17 +927,7 @@ func tugged(delta: float) -> void:
 
 # You weren't holding on to something in there but to somebody, by the throat. He comes out through the lid, nose to nose with you.
 func climbs_out() -> void:
-	hole.says("breaks")
-	var e = arena.make_enemy(["walker", "runner", "walker"].pick_random())
-	e.position = shop.global_position + Vector3.UP * 0.55
-	e.rotation.y = shop.global_rotation.y
-	arena.game.add_child(e)
-	e.rising = 0.0
-	e.ground = shop.global_position.y
-	arena.alive += 1
-	if arena.coop:
-		arena.coop.born(e, arena.coop.net.me, -1)
-	arena.play_for_all("box_escape", rim() + Vector3.UP * 0.5, e.throat)
+	var e := breaks_out()
 	over()
 	me.shake = maxf(me.shake, 1.4)
 	me.neck.speed += Vector3(2.0, 0.8, -1.4)
@@ -937,6 +940,20 @@ func climbs_out() -> void:
 		arena.hud.announce("YOU'VE GOT HIM")
 	else:
 		e.position = shop.global_position + shop.global_basis.z * 1.15
+
+func breaks_out() -> Node3D:
+	hole.says("breaks")
+	var e = arena.make_enemy(["walker", "runner", "walker"].pick_random())
+	e.position = shop.global_position + Vector3.UP * 0.55
+	e.rotation.y = shop.global_rotation.y
+	arena.game.add_child(e)
+	e.rising = 0.0
+	e.ground = shop.global_position.y
+	arena.alive += 1
+	if arena.coop:
+		arena.coop.born(e, arena.coop.net.me, -1)
+	arena.play_for_all("box_escape", rim() + Vector3.UP * 0.5, e.throat)
+	return e
 
 # --- An arm on your sleeve ---
 

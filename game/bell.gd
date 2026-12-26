@@ -1,14 +1,20 @@
 extends Node3D
 # The bell that hangs on every ordinary floor: on a gallows at the parapet, on the wall indoors, on a davit on a rig. Put a bullet
-# in it, or hit it, and everybody this floor has left comes now, and to the bell first, one on top of the other. Its swing is the
-# clock: slower and slower, and with every stroke all the lamps flinch. Everybody dead before it hangs still, and you may take one
-# more coffin. With fewer than half of them still to come it's dumb, or you'd ring it for the last one.
+# in it, or hit it, and everybody this floor has left comes now, and half as many again who hear it from further down. Half of them go to
+# the bell first, one on top of the other, and the others straight for you. Its swing is the clock: slower and slower, and with every
+# stroke all the lamps flinch. Everybody dead before it hangs still, and you may take one more coffin. It has to be a bet: whoever rings
+# it as soon as he can must die of that more often than not ringing it at all. With fewer than half of them still to come it's dumb, or
+# you'd ring it for the last one.
 # rush.gd decides what it does to the floor. This is the thing itself, and what those around it do.
 
 const Arena := preload("res://game/arena.gd")
 const Floors := preload("res://game/floors.gd")
-const LONG := 10.0 # seconds it swings,
-const EACH := 1.3 # and for each one who's left
+const LONG := 8.0 # seconds it swings,
+const EACH := 0.8 # and for each one who comes
+const MORE := 0.5 # times as many as were left come as well,
+const MAD := 1.35 # times as fast as they'd be otherwise,
+const HURRY := 2.9 # and nobody on two legs any slower than that: with walkers you'd only have to walk away from,
+const TO_IT := 0.6 # and so many of all of them go to the bell first
 const LISTENS := 2.0 # before they come
 const HALF := 0.5 # share of a floor that has to be still to come
 const WIDE := 0.4 # its radius, before it's made bigger
@@ -18,7 +24,7 @@ const DEEP := {gallows = 1.0, fire = 0.66, ship = 0.85} # and how far out over t
 const SWINGS := 1.05 # radians, at first
 const REACH := 2.1 # metres from under it: near enough to get hold of it
 const STAYS := 1.6 # seconds each of them does at least,
-const ALL_GO := 9.0 # and until so long after it began, and then they all come for you
+const ALL_GO := 8.0 # and until so long after it began, and then they all come for you
 const KNOWS := 3.6 # metres; near enough to read its tag
 
 var known: bool: # you've rung one, in any of your games
@@ -395,8 +401,10 @@ func prompt() -> String:
 
 func details() -> Array[String]:
 	var all: Array[String] = []
-	if not known and number > 1: # you've never seen a coffin on the first floor
-		all.assign(["ring the next one before the last of them come" if dumb else "all dead before it hangs still: one more coffin"])
+	if not known and dumb and number > 1:
+		all.append("ring the next one before the last of them come")
+	elif not known and not dumb: # you've never seen a coffin on the first floor
+		all.append("more of them, all at once. Dead before it hangs still: one more coffin" if number > 1 else "all of them at once, and half as many again")
 	return all
 
 # --- Those who want it ---

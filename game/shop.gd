@@ -510,7 +510,8 @@ func _physics_process(delta: float) -> void:
 		shown.position.y = 1.28 + sin(Time.get_ticks_msec() / 500.0) * 0.04
 	if paid and (arena.is_cleared() or hole.wrecked) and not arena.player.reach.how: # you never got anything out of it
 		paid = false
-		arena.cash += BOX_PRICE
+		if not dark or dark.snaps == 0: # and never woke it either, so it had nothing from you
+			arena.cash += BOX_PRICE
 
 # Your hand is in the hole. From now on it's yours, and everybody knows. False if you can't pay.
 func opens() -> bool:
@@ -619,8 +620,8 @@ func details() -> Array[String]:
 		return Guns.about(item, 0)
 	if kind == "box" and not blocked():
 		if not paid:
-			return ["feel what's against your hand, and let go of F to grab it", "it wakes the dead, and something lives in there"]
-		return ["one more try, and you've paid already" if dark and dark.empty else "it sleeps less deeply now" if dark and dark.snaps else "you've paid already"]
+			return ["feel what's against your hand, and let go of F to grab it", "it wakes the dead, and nobody pays you for those. And something lives in there"]
+		return ["one more try, and you've paid already" if dark and dark.empty else "once more, and it won't stay in there" if dark and dark.snaps >= dark.PATIENCE else "it sleeps less deeply now" if dark and dark.snaps else "you've paid already"]
 	if kind == "way" and offers and not blocked():
 		return [Floors.TWISTS[offers.twist].bad + ", but " + Floors.TWISTS[offers.twist].good]
 	if kind == "soda" and not blocked():

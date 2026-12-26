@@ -47,6 +47,7 @@ const Mason := preload("res://game/mason.gd")
 const Memory := preload("res://game/memory.gd")
 const Haunt := preload("res://game/haunt.gd")
 const Debt := preload("res://game/debt.gd")
+const Stage := preload("res://game/stage.gd")
 const Rush := preload("res://game/rush.gd")
 const Collapse := preload("res://game/collapse.gd")
 const Toll := preload("res://game/toll.gd")
@@ -71,6 +72,7 @@ const SEAL_TIME := 1.8 # for the stairs to rise and close the hole behind you
 const HEAL := 35
 const BOSS_EVERY := 5 # floors. Pack-a-Punch is on the one before.
 const CROWD := 20 # most zombies at once
+const RICH := 5 # the last floor on which you're paid in full (earn)
 const BODIES := 12 # most dead ones lying around
 const NOBODY := 4.0 # seconds the floor waits for somebody who isn't there
 const BOWS := 45.0 # and at most for somebody big to be done with dying
@@ -203,6 +205,8 @@ var deals := 0 # how often this floor's were dealt
 var to_spawn := 0
 var unlit := false # the floor that's being built has no lamps
 var waking := 0 # of those, come out one right after another
+var worthless := 0 # and so many pay nothing
+var made := 0 # all the money you ever got
 var alive := 0
 var missing := 0.0 # seconds that more of them have counted than there are
 var bows := 0.0 # and that something big has been dying
@@ -243,6 +247,7 @@ var stains: Array[Array] = [] # drops still in the air: [from, how far they go, 
 var bits := Bits.new() # blood, sparks and the like
 var flock := Flock.new() # every crow
 var debt := Debt.new() # those you threw off, who climb back up
+var stage := Stage.new(self) # which of all that has its turn
 var need_mouse := true # the test turns this off
 
 func _ready() -> void:
@@ -1506,19 +1511,24 @@ func _physics_process(delta: float) -> void:
 		if chief_first: # and it gets the roof to itself for a moment
 			timer = 7.0
 		waking = maxi(waking - 1, 0)
-	elif alive == 0 and (not goal or goal.done) and not rest.unfinished() and player.last.how != "falls": # the last one may have gone over with you
+	elif alive == 0 and (not goal or goal.lets_go()) and not rest.unfinished() and player.last.how != "falls": # the last one may have gone over with you
 		if wave == 0:
 			start_wave() # only the first; the rest start when you reach their floor
 		elif not get_tree().get_node_count_in_group("bowing"): # a boss takes its time to die
 			floor_cleared() # the last one died in this very step
 
+# How many come on a floor. Fewer than that make no tides.
+static func usual(n: int) -> int:
+	return maxi(4 + n * 3, 13 + n)
+
 func start_wave() -> void:
 	wave += 1
-	to_spawn = maxi(4 + wave * 3, 13 + wave) * (3 if twist() == "crowd" else 2) / 2 # fewer than that make no tides
+	to_spawn = usual(wave) * (3 if twist() == "crowd" else 2) / 2
 	if coop:
 		to_spawn = coop.more(to_spawn)
 	to_spawn = player.last.still_owed(to_spawn)
 	waking = 0
+	worthless = 0
 	timer = 3.0 # a breath before it starts
 	boss_due = player.last.boss_waits(wave % BOSS_EVERY == 0)
 	given()
@@ -1591,12 +1601,10 @@ func floor_cleared() -> void:
 		get_tree().create_timer(0.08, false).timeout.connect(open_market.bind(player.last.settled[wave]))
 		return
 	player.last.settled[wave] = 0
-	var bonus := 200 + wave * 50
-	earn(bonus)
 	for g in player.guns: # later floors may not sell this gun
 		g.reserve = mini(g.reserve + g.stats.reserve / 2, g.stats.reserve)
 	get_tree().create_timer(0.08, false).timeout.connect(open_market) # the floor above was work enough for one frame
-	hud.announce("%s\n%s" % ["FLOOR CLEARED +%d" % bonus if not called else "THE BELL STILL SWINGS", ("Take a coffin" if not called else "Take one more coffin") + (", choose a floor, climb" if not Floors.one_way(wave + 1) else ", then climb")])
+	hud.announce("%s\n%s" % ["FLOOR CLEARED" if not called else "THE BELL STILL SWINGS", ("Take a coffin" if not called else "Take one more coffin") + (", choose a floor, climb" if not Floors.one_way(wave + 1) else ", then climb")])
 	danger.clear(self)
 	play("rumble")
 	# The weight settles overhead after the last gunshot dies away.
@@ -2107,6 +2115,9 @@ func spawn_enemy(kind := "") -> void:
 	elif crane and any and legs and (not coop or prey == coop.net.me):
 		crane.let_in(e)
 	rush.came(e)
+	if any and worthless > 0:
+		worthless -= 1
+		e.points = 0
 	if coop:
 		coop.born(e, prey, maxi(to_spawn - 1, 0))
 	if e.boss:
@@ -2170,13 +2181,14 @@ func recount(delta: float) -> void:
 func is_ours(e: Enemy) -> bool:
 	return not coop or coop.mine(e)
 
-# More of them than the floor would have had.
+# More of them than the floor would have had. Nobody pays you for those: you woke them, and with the mystery box you could go on like that for ever.
 func wake(many: int) -> void:
 	if coop and not coop.leads():
 		coop.net.tell("want_more", [many])
 		return
 	to_spawn += many
 	waking += many
+	worthless += many
 	timer = minf(timer, 0.4)
 
 # Something was living in this one, or in the mystery box. It counts as alive from now on, so the floor isn't cleared without it.
@@ -2197,11 +2209,14 @@ func hatch(host: Node3D) -> Leech:
 	return l
 
 # What killing somebody pays. On the first floors there are more of them than 4 + 3 a floor, which would make no tide, and each is
-# worth that much less.
+# worth that much less. Not quite as much: nothing else there pays you any more.
 func per_head(points: int) -> int:
-	return roundi(points * minf((4.0 + wave * 3) / (13 + wave), 1) / 5) * 5 if wave > 0 else points
+	return roundi(points * minf((6.0 + wave * 3) / (13 + wave), 1) / 5) * 5 if wave > 0 else points
 
-func earn(points: int) -> void:
+# From RICH on what you get for it goes down as fast as they become more, so a floor earns you about one thing, however high up you are.
+# Your score knows nothing of that. There are no bonuses: what you did well is there to see.
+# promised: you've been told how much, so that's what it is.
+func earn(points: int, promised := false) -> void:
 	if quiet or carriers.unpaid > 0 or crane and crane.holds_back(points):
 		return
 	if player.edge.how in ["over", "hangs", "up"]: # you get it once you're on your feet again
@@ -2209,7 +2224,9 @@ func earn(points: int) -> void:
 		return
 	if twist() == "crowd" and not next:
 		points *= 2
-	cash += points * 3 / 2 if has("goods") else points
+	var got := roundi(points * (1.5 if has("goods") else 1.0) * (minf(float(RICH) / maxi(wave, 1), 1) if not promised else 1.0))
+	cash += got
+	made += got
 	score += points
 	best = maxi(best, score)
 
@@ -2232,7 +2249,7 @@ func enemy_died(e: Enemy) -> void:
 	carriers.died(e)
 	if coop and not coop.leads():
 		return
-	if alive == 0 and still_to_come() == 0 and not over and player.last.how != "falls" and (not goal or goal.done) and not get_tree().get_node_count_in_group("bowing") and not rest.unfinished() and not debt.comes(0):
+	if alive == 0 and still_to_come() == 0 and not over and player.last.how != "falls" and (not goal or goal.lets_go()) and not get_tree().get_node_count_in_group("bowing") and not rest.unfinished() and not debt.comes(0):
 		later.push_front([get_instance_id(), "floor_cleared", []]) # the last one dying was work enough for this frame
 
 # --- What they carry (carrier.gd) ---

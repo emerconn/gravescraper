@@ -70,8 +70,8 @@ func order() -> void:
 	var pays := []
 	for n in range(1, 6):
 		var many := maxi(4 + n * 3, 13 + n)
-		pays.append(roundi(many * roundi(100 * minf((4.0 + n * 3) / (13 + n), 1) / 5) * 5 / 100.0))
-	check(pays[0] <= 8 and pays[1] <= 11 and pays[2] <= 14, "and more of them don't pay more than there used to be %s" % [pays])
+		pays.append(roundi(many * roundi(100 * minf((6.0 + n * 3) / (13 + n), 1) / 5) * 5 / 100.0))
+	check(pays[0] <= 9 and pays[1] <= 12 and pays[2] <= 15, "and more of them hardly pay more than there used to be, with nothing for the floor itself %s" % [pays])
 
 # Somebody dead holds a gun out to you.
 func offers() -> void:

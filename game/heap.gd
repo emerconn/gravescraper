@@ -726,8 +726,7 @@ func _physics_process(delta: float) -> void:
 		arena.by_itself(die)
 		return
 	if position.y < ground - FALL and act != "rises":
-		arena.hud.announce("OFF THE ROOF +50")
-		arena.earn(50)
+		arena.hud.announce("OFF THE ROOF")
 		arena.by_itself(die)
 		return
 	if frozen > 0:

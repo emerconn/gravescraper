@@ -348,7 +348,7 @@ func as_you_left_it(a, p) -> void:
 	var had: int = a.cash
 	a.floor_cleared()
 	await frames(150)
-	check(a.cash > had and a.picks == 2 and a.coffins.size() == 3, "a boss is dead, and there are two coffins to take")
+	check(a.cash == had and a.picks == 2 and a.coffins.size() == 3, "a boss is dead, and there are two coffins to take")
 	a.picks = 1
 	p.last.fallen = 1
 	await hangs(a, p)

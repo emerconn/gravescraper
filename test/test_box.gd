@@ -450,6 +450,40 @@ func it_bites(a, p) -> void:
 	check(heard == 1 and p.reach.dark.snaps == 1, "but one more of them heard it snap shut, and it sleeps less deeply now")
 	clear(a)
 	a.alive = 50
+	# Somebody clever, who only ever pulls out in time: it never pays, and it doesn't go on for ever
+	for full: bool in [false, true]: # with something in your fist the last time, or without
+		box = await fresh(a, p)
+		var woken := 0
+		for again in 4:
+			check(not box.hole.wrecked and box.price() == (0 if again else 950), "%d times out in time, and you may go in again" % again)
+			await reach_in(a, p, 0.7)
+			if again == 3:
+				check("won't stay" in box.details()[0], "the last time it tells you")
+				if full:
+					await put_there(p, {what = "rounds"})
+			p.reach.dark.wakes = 0.0
+			await frames(2)
+			p.reach.dark.breath = 1.0
+			if again == 3 and full:
+				p.reach.dark.thing = {what = "rounds"}
+			a.to_spawn = 0
+			Input.action_release("use")
+			for i in 120:
+				await frames(1)
+				if p.reach.how == "" or box.hole.wrecked:
+					break
+			await frames(2)
+			woken += a.to_spawn
+		await frames(5)
+		check(box.hole.wrecked and not box.paid and a.cash == 50 and p.reach.how == ("" if not full else p.reach.how), "the fourth time it comes out of there itself, and your money's gone ($%d)" % a.cash)
+		check(woken == 6 and a.worthless >= 6, "it woke %d of them on the way, and nobody pays you for those" % woken)
+		check(p.holds.has("throat") != full, "and he's in your hand, if there's nothing else in it")
+		await frames(200)
+		clear(a)
+		a.alive = 50
+		p.holds.drop("throat")
+		await frames(20)
+	box = await fresh(a, p)
 	# With friends the game goes on while you're in the menu, and there you hold no key
 	await reach_in(a, p)
 	await put_there(p, {what = "warm"})

@@ -3773,7 +3773,7 @@ func two_ways(a, p) -> void:
 			e.free()
 		a.alive = 0
 		a.cash = 0
-		a.earn(10)
+		a.earn(60) # which is 50 up here
 		var pays: int = a.cash
 		a.to_spawn = 0
 		p.perks.clear()
@@ -3784,7 +3784,7 @@ func two_ways(a, p) -> void:
 			if s.get_parent() == a.level:
 				stands[s.kind] = s
 		match id:
-			"crowd": check(many == 33 and pays == 20, "FULL HOUSE: half as many again, and they pay double (%d, $%d)" % [many, pays])
+			"crowd": check(many == 33 and pays == 100, "FULL HOUSE: half as many again, and they pay double (%d, $%d)" % [many, pays])
 			"restless": check(kinds.get("runner", 0) > 40 and a.picks == 2, "THE RESTLESS: most run, and you take two coffins (%d of 80)" % kinds.get("runner", 0))
 			"blackout":
 				a.cash = 0
@@ -3797,7 +3797,7 @@ func two_ways(a, p) -> void:
 				check(kinds.get("host", 0) > 14 and stands.soda.price() == 1250, "INFESTED: parasites in many, and sodas are cheap (%d of 80, $%d)" % [kinds.get("host", 0), stands.soda.price()])
 			"brutes": check(brutes >= 2 and pressed, "HEAVYWEIGHTS: brutes, and Pack-a-Punch")
 		if id != "crowd":
-			check(many == 22 and pays == 10, "%s: as many as ever, for the usual money" % id)
+			check(many == 22 and pays == 50, "%s: as many as ever, for the usual money" % id)
 	a.Floors.picked.clear()
 	a.go_to_floor(4)
 	a.to_spawn = 0
@@ -4149,7 +4149,7 @@ func guns() -> void:
 	await frames(2)
 	flier.launch(Vector3.BACK, 24)
 	await frames(200)
-	check(not is_instance_valid(flier) and a.cash == cash + 50 + a.per_head(100), "a zombie thrown off the roof dies and pays extra")
+	check(not is_instance_valid(flier) and a.cash == cash + a.per_head(100), "a zombie thrown off the roof dies, and pays like any other")
 	var stayer = dummy(a, Vector3(18, 0, 10))
 	stayer.launch(Vector3.BACK, 6)
 	await frames(240)
@@ -4921,7 +4921,7 @@ func guns() -> void:
 	for b in faller.parts:
 		b.global_position.y -= 20
 	await frames(3)
-	check(a.cash >= 300 and p.health == 65, "Eviction Bonus: pays and heals ($%d, %d health)" % [a.cash, p.health])
+	check(a.cash >= 150 and p.health == 65, "Eviction Bonus: pays and heals ($%d, %d health)" % [a.cash, p.health])
 	fresh.call(["drinker"])
 	p.health = 50
 	var armed = dummy(a, Vector3(18, 0, 7))
@@ -6052,14 +6052,18 @@ func goals() -> void:
 	p.god = true
 	var found := {} # kind: [tower, floor]
 	var share := 0
+	var could := 0
+	var in_a_row := 0
 	for tower in range(1, 60):
 		for n in range(1, 16):
 			var kind: String = a.Goals.of(tower * 31, n)
+			could += int(n > 5 and n % 5 and not a.Floors.hoisted(tower * 31, n))
 			if kind:
-				share += 1
+				share += int(n > 5)
+				in_a_row += int(n > 5 and a.Goals.of(tower * 31, n - 1) != "")
 				if not found.has(kind):
 					found[kind] = [tower * 31, n]
-	check(found.size() == 3 and share > 59 * 4 and a.Goals.of(31, 4) == "power" and range(1, 4).all(func(n: int) -> bool: return a.Goals.of(31, n) == "") and a.Goals.of(31, 5) == "", "some floors want something else %s (%d of %d)" % [found, share, 59 * 15])
+	check(found.size() == 3 and share > could * 0.25 and share < could * 0.4 and in_a_row == 0 and a.Goals.of(31, 4) == "power" and range(1, 4).all(func(n: int) -> bool: return a.Goals.of(31, n) == "") and a.Goals.of(31, 5) == "", "about one floor in three wants something else, never two in a row %s (%d of %d)" % [found, share, could])
 	for kind: String in found:
 		a.tower_seed = found[kind][0]
 		var n: int = found[kind][1]
@@ -6075,7 +6079,11 @@ func goals() -> void:
 		check(a.alive > 0 and a.next == null, "%s: they come (%d)" % [kind, a.alive])
 		a.slay_all()
 		await frames(30)
-		check(a.next == null and a.to_spawn > 0, "%s: killing them all isn't enough" % kind)
+		var more := false
+		for k in 60 * 14:
+			await physics_frame
+			more = more or a.to_spawn + a.alive > 0
+		check(a.next == null and more, "%s: killing them all isn't enough" % kind)
 		match kind:
 			"power":
 				check(a.shell.lamps.all(func(l): return l.light.light_energy == 0), "it's dark")
@@ -6131,20 +6139,31 @@ func goals() -> void:
 					if g.done:
 						break
 			"marked":
-				for k in 60 * 90:
+				var together := 0
+				for k in 60 * 150:
 					await physics_frame
+					together = maxi(together, g.marks.size())
 					if k % 60 == 0:
 						for e in get_nodes_in_group("enemies"):
-							if e.tag in g.marks:
+							if e.tag in g.marks or randf() < 0.2:
 								a.slay(e)
 					if g.done:
+						check(a.rush.tide >= 3 and together == 1 and g.clock > 30, "each of them comes with a tide of his own (%d tides, %d at once, %d s)" % [a.rush.tide, together, g.clock])
 						break
 		check(g.done, "%s: it can be done" % kind)
-		for k in 60 * 12:
+		var last := 0
+		for k in 60 * 25:
 			await physics_frame
+			if is_instance_valid(a.rush.last_one) and a.rush.last_one.final and a.rush.last_one.health > 0:
+				last += 1
+				if last == 1:
+					check(get_nodes_in_group("enemies").size() == 1, "%s: the rest die of it, and what they had runs into the one that's left" % kind)
+				if last == 120:
+					a.slay(a.rush.last_one)
 			if a.next:
 				break
-		check(a.next != null and get_nodes_in_group("enemies").is_empty(), "%s: and then the rest die and the stairs come" % kind)
+		check(last >= 120, "%s: he's the last one" % kind)
+		check(a.next != null and get_nodes_in_group("enemies").is_empty(), "%s: and when he's dead the stairs come" % kind)
 	a.free()
 
 # An edge with nothing below it and room in front: [where you stand right at it, which way is out].
@@ -6316,7 +6335,7 @@ func debts() -> void:
 	aim(p, last.body.pieces[0].mesh.global_position)
 	var cash: int = a.cash
 	d.let_go(last, out)
-	check(a.cash == cash + d.FELL and d.climbing.filter(func(r: Dictionary) -> bool: return r.state == "falls").size() == 1, "one that lets go falls, and pays")
+	check(a.cash == cash and d.climbing.filter(func(r: Dictionary) -> bool: return r.state == "falls").size() == 1, "one that lets go falls, and you've been paid for him already")
 	p.guns.assign([a.Guns.make("pistol")])
 	p.equip(0)
 	p.cooldown = 0.0
@@ -8148,7 +8167,7 @@ func over_the_edge() -> void:
 			await physics_frame
 			if not is_instance_valid(e) or e.goes_down: # you look after him
 				break
-		if is_instance_valid(e) and not e.goes_down or a.cash - had != 50 + a.per_head(a.Enemy.KINDS[kind].points) or st.fell != down + 1:
+		if is_instance_valid(e) and not e.goes_down or a.cash - had != a.per_head(a.Enemy.KINDS[kind].points) or st.fell != down + 1:
 			bad.append("%s doesn't go over: %s, %d, %d" % [kind, is_instance_valid(e), a.cash - had, st.fell - down])
 	check(bad.is_empty(), "V sends any of them up on the parapet, and a second one over it %s" % [bad])
 	var broken := 0

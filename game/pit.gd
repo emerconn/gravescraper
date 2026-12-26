@@ -444,8 +444,7 @@ func give_back() -> void:
 	if not theirs:
 		arena.blast(mouth(), BANG.reach, int(BANG.damage * arena.Enemy.toughness(arena.wave)), false)
 		if eaten:
-			arena.earn(eaten * PAYS)
-			arena.hud.announce("SWALLOWED %d\n+%d" % [eaten, eaten * PAYS])
+			arena.hud.announce("SWALLOWED %d" % eaten)
 	queue_free()
 
 func burst_open() -> void:

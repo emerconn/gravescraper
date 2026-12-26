@@ -248,6 +248,8 @@ func put_posts(plan: Dictionary, rng: RandomNumberGenerator, look: Dictionary, t
 		var c: Vector2i = tries[rng.randi() % tries.size()]
 		if spots.size() < 17 and (spots + between).all(func(s: Vector2i) -> bool: return (s - c).length_squared() >= 9.5):
 			spots.append(c)
+	var lit: Array[OmniLight3D] = []
+	var dark: Array[MeshInstance3D] = []
 	for i in spots.size():
 		var at := Vector3(spots[i].x, 0, spots[i].y) * Arena.CELL
 		var tall := i % 3 != 1
@@ -255,8 +257,25 @@ func put_posts(plan: Dictionary, rng: RandomNumberGenerator, look: Dictionary, t
 			all.append([Transform3D(Basis(Vector3.UP, PI / 4 * (i % 4)), at) * b[0], b[1], b[2]])
 		posts.append(at + Vector3.UP * 1.12)
 		arena.box(get_parent(), at + Vector3.UP * 0.7, Vector3(0.2, 1.4, 0.2), null, Arena.GRATE)
-		if i % 3 == 0:
-			arena.add_light(get_parent(), at + Vector3.UP * 3.6, look)
+		if tall:
+			var glass := Look.glass()
+			glass.transform = Transform3D(Basis(Vector3.UP, PI / 4 * (i % 4)), at + Vector3.UP * 3.45)
+			if arena.unlit:
+				glass.material_override = arena.slate
+			get_parent().add_child(glass)
+			if i % 3 == 0:
+				arena.add_light(get_parent(), at + Vector3.UP * 3.6, look, glass)
+				if get_parent().get_child(-1) is OmniLight3D: # not on a floor you've come back to
+					lit.append(get_parent().get_child(-1))
+			else:
+				dark.append(glass)
+	for glass in dark: # those that don't light anything go out with the nearest that does
+		var nearest: OmniLight3D = null
+		for l in lit:
+			if not nearest or l.position.distance_to(glass.position) < nearest.position.distance_to(glass.position):
+				nearest = l
+		if nearest:
+			nearest.set_meta("and", nearest.get_meta("and", []) + [glass])
 	Arena.batch(get_parent(), all)
 
 # Loose steel pipes that roll about as soon as it leans.
@@ -341,6 +360,14 @@ func _ready() -> void:
 # The wave starts: after a moment it takes you up.
 func begin() -> void:
 	t = 0
+
+# Whether it hangs out there, with nothing under it.
+func is_out() -> bool:
+	return mood == "hangs"
+
+# Whether one of your chains still holds the corner over there.
+func drops_there(way: Vector3) -> bool:
+	return chains.any(func(c: Dictionary) -> bool: return c.yours and c.state == "holds" and c.way.dot(way) > 0.85)
 
 func is_down() -> bool:
 	return mood == "down"
@@ -1114,15 +1141,19 @@ func shove_along(l: Dictionary, delta: float) -> void:
 # Out here nobody comes up out of the earth. Those who were on the crane come down the chains, hand over hand, and it drops one on you
 # now and then. The rest hung under the floor when it was torn off, and climb up through the hatches (they're the graves of this floor).
 # A chain that's gone is one way less, and whoever is on it goes with it. Only for those that are yours to move.
+# A tide comes down on the side it comes from, so that's where the floor leans, and you know which chain to shoot.
 func let_in(e: Node3D) -> void:
 	if mood not in ["goes", "hangs"] or e.kind not in DOWN or e.crawling:
 		return
 	var luck := randf()
+	var side: Vector3 = arena.rush.side if arena.rush.mood == "tide" else Vector3.ZERO
 	if luck < ROADS.arm and not falling:
 		let_fall(e)
 	elif luck < ROADS.arm + ROADS.chain:
 		var all := range(4).filter(func(k: int) -> bool: return chains[k].state == "holds")
 		all += all.filter(func(k: int) -> bool: return not chains[k].yours) # most take the ones you can't shoot away
+		if side and all.any(func(k: int) -> bool: return chains[k].way.dot(side) > 0.3):
+			all = all.filter(func(k: int) -> bool: return chains[k].way.dot(side) > 0.3)
 		if all:
 			comes_down(e, all.pick_random())
 
@@ -1130,7 +1161,7 @@ func let_fall(e: Node3D) -> void:
 	var me: Vector3 = arena.player.position
 	var good: Array = arena.map.keys().filter(func(c: Vector2i) -> bool:
 		var off: float = ((arena.cell_center(c.x, c.y) - me) * Vector3(1, 0, 1)).length()
-		return arena.map[c] == "." and off > 5 and off < 13)
+		return arena.map[c] == "." and off > 5 and off < 13 and (arena.rush.mood != "tide" or arena.rush.is_ahead(arena.cell_center(c.x, c.y), 1.2, me)))
 	if not good:
 		return
 	var c: Vector2i = good.pick_random()
@@ -1265,11 +1296,9 @@ func next_place() -> Variant:
 	return best
 
 # Somebody has fallen off it. Whoever goes in a drop is counted, and said all at once.
-func goes_down(pays: int) -> void:
+func goes_down() -> void:
 	if falling:
 		gone_down += 1
-	else:
-		arena.hud.announce("OFF THE FLOOR +%d" % pays)
 
 # --- Friends ---
 

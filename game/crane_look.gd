@@ -6,6 +6,7 @@ const Arena := preload("res://game/arena.gd")
 const YELLOW := "c9971a"
 const RUST := "6a3a20"
 const DARK := "24262a"
+static var panes: ArrayMesh # the glass of a floodlight
 const HOT := Color("ff7414") # the chains that are yours
 const LINK := 0.52 # from one link of a chain to the next
 const JIB := 58.0 # how long the arm is
@@ -219,9 +220,20 @@ static func post(tall: bool) -> Array:
 		box(all, Vector3(0, 3.35, 0), Vector3(1.0, 0.1, 0.1), paint(DARK, 0.4))
 		for x: float in [-0.35, 0.35]:
 			box(all, Vector3(x, 3.45, 0), Vector3(0.42, 0.3, 0.2), paint(DARK, 0.4))
-			for side: float in [-1, 1]:
-				box(all, Vector3(x, 3.45, side * 0.1), Vector3(0.34, 0.22, 0.04), Arena.glow(Color("ffe2a8"), 3.2))
 	return all
+
+# The two of them that shine, on both sides. By themselves, because they go dark with the light (rush.gd).
+static func glass() -> MeshInstance3D:
+	if not panes:
+		var parts := SurfaceTool.new()
+		for x: float in [-0.35, 0.35]:
+			parts.append_from(Arena.box_mesh(Vector3(0.34, 0.22, 0.24)), 0, Transform3D(Basis(), Vector3(x, 0, 0)))
+		panes = parts.commit()
+	var it := MeshInstance3D.new()
+	it.mesh = panes
+	it.material_override = Arena.glow(Color("ffe2a8"), 3.2)
+	it.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return it
 
 # What hangs over the middle on a cable, and swings.
 static func lamp() -> Array:

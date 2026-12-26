@@ -10,6 +10,12 @@ func _initialize() -> void:
 			await lies()
 			await in_the_middle()
 			await last_ones()
+		"turns":
+			await one_at_a_time()
+			await not_for_ever()
+			await quiet_ends()
+			await what_it_pays()
+			await on_the_crane()
 		"bell":
 			await where_bells_hang()
 			await bells()
@@ -116,20 +122,23 @@ func tides() -> void:
 	for k in range(1, 3):
 		for i in a.goal.PULLS:
 			a.goal.pull(k)
-	for i in 60 * 20:
+	for i in 60 * 30:
 		await physics_frame
+		if i % 60 == 0 and is_instance_valid(R.last_one) and R.last_one.health > 0 and R.last_one.swallows <= 0:
+			a.slay(R.last_one)
 		if a.next:
 			break
 	check(a.next != null and not R.dark, "and it ends as always")
-	for of: Array in [[2, 12, "drill"], [5, 8, "marked"]]:
-		a.tower_seed = of[0]
+	for of: Array in [["", 12, "drill"], ["", 8, "marked"]]:
+		a.tower_seed = a_tower(a, of[2], of[1])
 		a.Floors.made.clear()
 		await begin(a, of[1])
 		var g = a.goal
 		var breaths := 0
+		var most := 0
 		var was := ""
 		var kept: Vector3 = a.player.position
-		for i in 60 * 50:
+		for i in 60 * 110:
 			if g.kind == "drill":
 				a.player.position = g.to_global(g.spots[0]) + Vector3(1.6, 0.1, 0)
 				a.player.velocity = Vector3.ZERO
@@ -140,10 +149,11 @@ func tides() -> void:
 				for e in alive_ones():
 					if e.tag in g.marks or R.mood == "tide" and randf() < 0.4:
 						a.slay(e)
+			most = maxi(most, R.crowd)
 			if g.done:
 				break
 		a.player.position = kept
-		check(g.kind == of[2] and breaths >= (2 if of[2] == "drill" else 1), "%s: every step of it brings a tide (%d)" % [of[2], breaths]) # the marked fall fast here
+		check(g.kind == of[2] and breaths >= (2 if of[2] == "drill" else 3) and most >= 8, "%s: every step of it brings a tide (%d, %d in the biggest)" % [of[2], breaths, most])
 	# A boss has it for itself
 	clear(a)
 	a.go_to_floor(5)
@@ -157,6 +167,10 @@ func tides() -> void:
 	await frames(60 * 12)
 	check(a.alive == 0 and R.mood == "calm" and not R.dark, "nothing happens while somebody has stopped the clock")
 	a.free()
+
+# A tower whose floor n wants that of you.
+func a_tower(a, kind: String, n: int) -> int:
+	return range(1, 400).filter(func(t: int) -> bool: return a.Goals.of(t, n) == kind)[0]
 
 # Kills whoever comes until it's in this mood.
 func comes_to(a, mood: String) -> bool:
@@ -583,7 +597,7 @@ func bells() -> void:
 		if a.map[at] == "." and here.distance_to(R.bell.under()) > 14 and here.distance_to(R.bell.under()) < 20:
 			p.position = here
 	R.bell.struck(R.bell.middle(), Vector3.RIGHT)
-	check(R.mood == "bell" and absf(R.bell.left - (10 + 1.3 * 12)) < 0.2, "it swings for %.1f s" % R.bell.left)
+	check(R.mood == "bell" and a.to_spawn == 18 and absf(R.bell.left - (R.Bell.LONG + R.Bell.EACH * 18)) < 0.2, "half as many again hear it, and it swings for %.1f s" % R.bell.left)
 	await frames(60)
 	check(a.alive == 0, "they listen first")
 	var there := 0
@@ -829,4 +843,207 @@ func overhead() -> void:
 	p.position = Vector3(hole.get_center().x, a.floor_y(a.wave) + a.FLOOR_H * 0.6, hole.get_center().y)
 	await frames(3)
 	check(U.there.size() == 1 and U.there[0].it.position.distance_to(U.walks[0][1]) > 1.2, "you go up, and he's where you last heard him")
+	a.free()
+
+# --- Whose turn it is (stage.gd) ---
+
+func floor_of(a, n: int) -> void: # an ordinary one
+	a.tower_seed = range(1, 400).filter(func(t: int) -> bool: return a.Goals.of(t, n) == "" and not a.Floors.hoisted(t, n))[0]
+	a.Floors.made.clear()
+	a.Floors.picked.clear()
+	await begin(a, n)
+
+func one_at_a_time() -> void:
+	var a: Node3D = await new_game()
+	var R = a.rush
+	var p = a.player
+	p.god = true
+	a.rest.met = true
+	await floor_of(a, 8)
+	a.rest.inside = a.rest.scraps(16) # enough of them, and half of the floor is dead
+	a.rest.find_hole(p.position)
+	check(await comes_to(a, "breath"), "it breathes in")
+	a.rest.killed = 200
+	var heap := func() -> Array: return get_nodes_in_group("enemies").filter(func(e): return e.kind == "heap")
+	var too_soon := false
+	var both := false
+	var rose := 0.0
+	var held := 0.0
+	var giant: Node3D
+	for i in 60 * 90:
+		await physics_frame
+		if heap.call():
+			if not giant:
+				giant = heap.call()[0]
+				too_soon = R.mood != "lull"
+			rose += 1 / 60.0
+			both = both or R.mood in ["breath", "tide", "feint"]
+			if rose > 20:
+				break
+		elif i % 20 == 0:
+			var all := alive_ones()
+			if all:
+				a.slay(all.pick_random())
+	check(giant != null and not too_soon and a.stage.now() == "heap", "the rest of them wait for the lull (%s)" % R.mood)
+	check(not both, "and no tide comes on top of it for as long as you fight it")
+	a.slay(giant)
+	for i in 60 * 30:
+		await physics_frame
+		held += 1 / 60.0
+		if R.mood in ["breath", "tide"]:
+			break
+	check(held > 3 and held < 25, "then there's a moment, and the next tide (%.1f s)" % held)
+	# Those you threw off
+	await floor_of(a, 9)
+	clear(a)
+	a.to_spawn = 0
+	a.timer = INF
+	a.debt.owe(6, 3)
+	a.debt.reckon()
+	a.rest.inside = a.rest.scraps(16)
+	a.rest.find_hole(p.position)
+	giant = a.rest.rise()
+	check(a.debt.left == 0 and not a.debt.comes(0.0) and a.debt.phase == "", "with a giant about those you threw off don't come")
+	a.slay(giant)
+	var waited := 0
+	while not a.debt.phase and waited < 60 * 12:
+		await frames(1)
+		a.debt.comes(0.0)
+		waited += 1
+	check(a.debt.phase == "hush", "but once it has fallen to pieces (%.1f s)" % (waited / 60.0))
+	var late = dummy(a, p.position + Vector3(4, 0, 0)) # somebody it had missed
+	late.speed = 3.0
+	var before: Vector3 = late.position
+	await frames(90)
+	check(late.harks > 0 and late.position.distance_to(before) < 1.0, "and while it's quiet nobody at all comes at you (%.2f m)" % late.position.distance_to(before))
+	a.free()
+
+# On a floor with a goal a tide waits for the giant as well, but not for ever.
+func not_for_ever() -> void:
+	var a: Node3D = await new_game()
+	var R = a.rush
+	a.player.god = true
+	a.tower_seed = a_tower(a, "marked", 8)
+	a.Floors.made.clear()
+	a.Floors.picked.clear()
+	await begin(a, 8)
+	a.rest.inside = a.rest.scraps(16)
+	a.rest.find_hole(a.player.position)
+	var giant = a.rest.rise()
+	var took := 0.0
+	for i in 60 * 90:
+		await physics_frame
+		took += 1 / 60.0
+		giant.health = giant.max_health
+		if R.mood == "breath":
+			break
+	check(took > R.ALONE and took < R.ALONE + 20, "a tide waits for the giant, but not for ever (%.0f s)" % took)
+	a.free()
+
+# After the last one something follows at once: either what's left of them, or the stairs.
+func quiet_ends() -> void:
+	var a: Node3D = await new_game()
+	var p = a.player
+	p.god = true
+	for enough: bool in [false, true]:
+		await floor_of(a, 8)
+		clear(a)
+		a.rare.clear()
+		a.rest.met = true
+		a.rest.rose = 0
+		a.to_spawn = 0
+		a.timer = 0.0
+		a.debt.climbing.clear()
+		a.rest.inside = a.rest.scraps(9 if enough else 3)
+		var far: Vector3 = a.spawns.reduce(func(best: Vector3, s: Vector3) -> Vector3: return s if s.distance_to(p.position) > best.distance_to(p.position) else best, a.spawns[0])
+		a.rest.open_up(far)
+		for k in 3: # their arms and legs lie about, as far away as it gets
+			var e = dummy(a, p.position + Vector3(1.5 * k - 1.5, 0, 0))
+			for i in [3, 5]:
+				e.sever(i, Vector3.UP * 2)
+			e.hurt(99999)
+		var took := 0.0
+		var came := false
+		a.alive = 0
+		for i in 60 * 20:
+			await physics_frame
+			took += 1 / 60.0
+			came = get_nodes_in_group("enemies").any(func(e): return e.kind == "heap")
+			if came or a.next:
+				break
+		check(took < 7.5 and came == enough, "%s: %.1f s after the last one %s" % ["enough of them crawl" if enough else "too few", took, "the rest of them climb out" if came else "the stairs come"])
+	a.free()
+
+func what_it_pays() -> void:
+	var a: Node3D = await new_game()
+	var p = a.player
+	p.god = true
+	await floor_of(a, 10 - 1)
+	a.timer = INF
+	clear(a)
+	var paid := []
+	for n in [5, 10, 16]:
+		a.wave = n
+		a.cash = 0
+		a.score = 0
+		a.earn(a.per_head(100))
+		paid.append([a.cash, a.score])
+	check(paid == [[100, 100], [50, 100], [31, 100]], "the higher you are the less there is for each, and your score doesn't care %s" % [paid])
+	a.wave = 9
+	# The floor itself pays nothing
+	a.cash = 0
+	a.to_spawn = 0
+	a.alive = 0
+	a.rest.risen = true
+	a.floor_cleared()
+	await frames(20)
+	check(a.cash == 0, "a floor that's cleared pays nothing by itself ($%d)" % a.cash)
+	a.free()
+	# Eviction: once each, and only your own doing
+	a = await new_game(true)
+	p = a.player
+	p.god = true
+	p.add_perk("evict")
+	var falls := func(back: bool) -> int:
+		a.cash = 0
+		var e = dummy(a, Vector3(18, 0, 7))
+		e.points = 0
+		e.came_back = back
+		e.launch(Vector3.BACK, 1)
+		for b in e.parts:
+			b.global_position.y -= 20
+		await frames(3)
+		return a.cash
+	check(await falls.call(false) == 150 and await falls.call(true) == 0, "EVICTION BONUS pays once for each of them, not again when he's climbed back")
+	# Those the box wakes
+	a.wave = 6
+	a.worthless = 0
+	a.to_spawn = 0
+	a.wake(2)
+	for i in 3:
+		a.spawn_enemy()
+	var worth := get_nodes_in_group("enemies").filter(func(e): return e.health > 0 and e.kind != "crow").map(func(e): return e.points)
+	check(worth.count(0) >= 2 and a.worthless == 0, "whoever the mystery box wakes is worth nothing %s" % [worth])
+	a.free()
+
+# A tide on the floor that hangs from a crane comes down where the weight does most.
+func on_the_crane() -> void:
+	var a: Node3D = await new_game()
+	var R = a.rush
+	var p = a.player
+	p.god = true
+	await begin(a, 7)
+	check(a.crane != null and R.mood == "calm" and R.tides == 3, "the crane's floor breathes, too")
+	check(await comes_to(a, "breath") and a.crane.is_out(), "once it hangs out there")
+	var over: bool = a.crane.drops_there(R.side)
+	check(await comes_to(a, "tide"), "a tide comes")
+	var most := 0.0
+	var many := 0
+	for i in 60 * 12:
+		await physics_frame
+		most = maxf(most, a.lean.far)
+		many = maxi(many, alive_ones().size())
+	check(many >= 5 and (most > 3 or not over), "and the floor leans with all of them (%d, %.1f degrees, a chain of yours there: %s)" % [many, most, over])
+	var s := await fight(a, 0.4, 200)
+	check(a.next != null and s.last != "", "it ends with the last one (%d s, %s)" % [s.took, s.moods])
 	a.free()

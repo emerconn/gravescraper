@@ -96,7 +96,7 @@ func who_comes(a, p) -> void:
 		fresh(a, p)
 		a.wave = n - 1
 		a.start_wave()
-		a.rush.mood = "stream" # or he'd wait for a tide (test_rush.gd)
+		a.rush.mood = "" # or he'd wait for a tide (test_rush.gd)
 		a.boss_due = false
 		a.alive = 0
 		var whole := 0

@@ -30,8 +30,10 @@ const DEEP := 5 # so many stamped to pulp down there, and it caves in once it's 
 const UNDER := 24 # at most
 const WELL := 0.55 # share of the floor that has to be dead by then
 const FULL := 18 # it doesn't wait for more than this
+const BREATHER := 1.5 # seconds that nothing else has its turn before it comes. The next tide waits until it's dead (stage.gd)
 const PATIENT := 9.0 # seconds, if there are more on their way
-const SILENCE := 14.0 # seconds the last of them have, once everybody's dead
+const SILENCE := 6.5 # seconds the last of them have, once everybody's dead. The best end of a floor was followed by its emptiest stretch
+const DIVES := 1.4 # and after so many they no longer crawl: each goes through the floor where it is, and comes up in the grave
 const SMALL := 18 # and it's made of no more than this, the first time in your life: heavy, but you can beat it with what you have on floor 3
 const BONES := 34 # and of no more pieces than these: a chest with everything on it counts for one, but it's heavy
 const LEAST := 14 # nor of less
@@ -207,6 +209,7 @@ class Stray:
 	var hits := 0.0
 	var smeared := Vector3.INF
 	var held_at := Vector3.ZERO
+	var into := Vector3.ZERO # where it goes down
 	var led := Vector3.INF # where it is for whoever leads
 	var speeds := randf_range(0.85, 1.2)
 	var aside := randf_range(-0.7, 0.7) # so they don't go in a line
@@ -680,22 +683,26 @@ class Stray:
 				arrow.global_transform = Transform3D(Basis.from_euler(Vector3(-0.06, randf() * TAU, 0)), (under.position if under else b.position) + Vector3(randfn(0, 0.2), 0.05, randfn(0, 0.2)))
 		b.queue_free()
 
-	func sink() -> void:
+	# dives: not into the grave, but into the floor right where it is.
+	func sink(dives := false) -> void:
 		mood = "sinks"
+		into = rest.hole if not dives else b.position
 		t = 0.0
 		b.freeze = true
 		b.collision_layer = 0
 		b.linear_velocity = Vector3.ZERO
 		stiffen()
 		held_at = b.position
-		arena.dig(rest.hole + Vector3.UP * 0.1, 0.5)
+		arena.dig(into + Vector3.UP * 0.1, 0.5 if not dives else 1.1)
 		speaks("grasp", 0, 0.8)
+		if dives:
+			speaks("soil", 2, 1.1)
 
 	# Feet first, or whatever it has, and the last you see of it is a hand.
 	func sinks(_delta: float) -> bool:
 		var u := t / 0.75
 		var down := smoothstep(0.15, 1, u)
-		var here := held_at.lerp(rest.hole, smoothstep(0, 0.5, u)) + Vector3.DOWN * down * 0.8
+		var here := held_at.lerp(into, smoothstep(0, 0.5, u)) + Vector3.DOWN * down * 0.8
 		if limbs and gait in ["arm", "leg", "stub"]:
 			limbs[0].pose(here + Vector3.UP * 0.1, here + Vector3.UP * limbs[0].long() + Vector3(sin(t * 17), 0, cos(t * 13)) * 0.16, way)
 		else:
@@ -804,6 +811,8 @@ var followed := false # and that they come along
 var named := false # and what comes of all that
 var clock := 0.0
 var next_tear := 0.0
+var next_dive := 0.0
+var eased := 0.0 # seconds that nothing big has been going on
 var tearing: Array = [] # [body, which piece, seconds left]
 var told := 0.0
 var since := 0.0 # there was enough in there
@@ -895,7 +904,7 @@ func haste() -> float:
 # Everybody's dead, and it's quiet. But the floor isn't over yet: what's left of them is still on its way. For so long and no longer,
 # and only if it's enough. Stop it, and that was that.
 func unfinished() -> bool:
-	return leads() and is_open() and digs >= 0 or leads() and is_open() and may_rise() and arena.wave > 0 and silence < SILENCE and coming() + tearing.size() + (givers(false).size() * 2 if is_hungry() else 0) >= needs()
+	return leads() and is_open() and digs >= 0 or leads() and is_open() and may_rise() and arena.wave > 0 and silence < SILENCE + (DIGS + LOOKS if dug else 0.0) and coming() + tearing.size() + (givers(false).size() * 2 if is_hungry() else 0) >= needs()
 
 # Whether everything counts and the dead give up what's missing. Only until you've met what comes of it. After that it's all your
 # own doing, and in later runs it's only like that on some floors, or it would come on the same one every time.
@@ -1035,6 +1044,7 @@ func settle() -> void:
 	seen_for = 0.0
 	beast = null
 	since = 0.0
+	eased = 0.0
 	silence = 0.0
 	pull = 1.0
 	hole = Vector3.INF
@@ -1111,6 +1121,12 @@ func rouse(delta: float) -> void:
 	var many := under()
 	if not may_rise() or digs >= 0:
 		return
+	if silence > DIVES and not is_held_shut() and hole.is_finite(): # one after another, all over the floor
+		next_dive -= delta
+		var all := strays.filter(func(s: Stray) -> bool: return s.mood in ["crawls", "twitches"] and s.hopeful())
+		if next_dive <= 0 and all:
+			next_dive = minf(0.12, 1.2 / all.size())
+			all.pick_random().sink(true)
 	if silence > 0: # they're all it's waiting for
 		var near := strays.any(func(s: Stray) -> bool: return s.hopeful() and (many < needs() + 2 or s.at().distance_to(hole) < 9))
 		if many >= (SCANT if is_hungry() else ENOUGH) and not is_held_shut() and (not near and not tearing or silence > SILENCE - 1 or many >= (FULL if not is_first() else SMALL)):
@@ -1119,7 +1135,8 @@ func rouse(delta: float) -> void:
 			elif is_ready(delta):
 				rise(true)
 		return
-	if is_first() or arena.rush.mood in ["breath", "feint", "tide", "bell"] or is_instance_valid(arena.rush.last_one) and arena.rush.last_one.health > 0: # it's nobody's company
+	eased = eased + delta if not is_first() and arena.stage.free_for("heap") else 0.0
+	if eased < BREATHER: # it's nobody's company
 		return
 	if many >= needs() - 3 and pointing < -40: # it won't be long
 		pointing = 6.0
@@ -1919,7 +1936,7 @@ func hear(from: int, v: Array) -> void:
 			if s:
 				s.led = hole
 				if s.mood != "sinks" and hole.is_finite():
-					s.sink()
+					s.sink(s.at().distance_to(hole) > 2)
 			set_inside(v[3])
 		"along":
 			if not leads():
