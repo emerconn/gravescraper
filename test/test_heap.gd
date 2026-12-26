@@ -802,6 +802,40 @@ func rest(a, p) -> void:
 	await until(func() -> bool: return it[0].act != "rises", 5)
 	check(it[0].pieces.filter(func(q: Dictionary) -> bool: return q.has("from")).size() > 9, "it's made of just that")
 
+	# A scythe in a crowd: more lie there than may, and some of the oldest are gone already
+	await fresh(a)
+	for k in a.rest.LYING:
+		s = await loose(a, Vector3(14 + k % 6, 0, 10 + k / 6), 3)
+		s.waits = 98.0
+	for k in 3: # and in the very step the next one comes off, the oldest one's body is gone
+		var next = dummy(a, Vector3(20, 0, 16 + k))
+		a.rest.strays.filter(func(o): return o.mood == "lies")[0].b.free()
+		next.sever(3, Vector3.UP)
+		next.sever(5, Vector3.UP)
+		next.free()
+	await frames(5)
+	check(a.rest.strays.size() <= a.rest.LYING + 3 and a.rest.strays.all(func(o): return is_instance_valid(o.b)), "only so many lie there and wait, also when some of them are gone already (%d)" % a.rest.strays.size())
+	# They came up along with you, and their grave isn't there yet
+	await fresh(a)
+	for old in get_nodes_in_group("enemies").filter(func(z): return z.kind == "heap"):
+		old.free()
+	a.rest.risen = false
+	a.rest.hole = Vector3.INF
+	a.rest.inside = a.rest.scraps(9)
+	a.rest.follows = 1.0
+	a.alive = 2
+	a.to_spawn = 0
+	await frames(40)
+	var out := get_nodes_in_group("enemies").filter(func(z): return z.kind == "heap")
+	check(out.is_empty() or a.rest.hole.is_finite(), "as long as they have no grave nobody climbs out of one")
+	check(await until(func() -> bool: return a.rest.hole.is_finite(), 3), "then they find one")
+	await until(func() -> bool: return get_nodes_in_group("enemies").any(func(z): return z.kind == "heap"), 40)
+	out = get_nodes_in_group("enemies").filter(func(z): return z.kind == "heap")
+	check(out.all(func(z): return z.position.is_finite() and z.position.length() < 200) and p.position.is_finite(), "and what climbs out of it is somewhere (%s)" % [out.map(func(z): return z.position)])
+	for climber in out:
+		a.slay(climber)
+	a.alive = 0
+
 	# No more than so many
 	await fresh(a, Vector3(4, 0, 4))
 	clear(a)
@@ -819,6 +853,7 @@ func rest(a, p) -> void:
 	await behind_doors(a, p)
 
 # Indoors most of a floor lies behind doors that are shut.
+
 func behind_doors(a, p) -> void:
 	for many: int in [1, 5]:
 		a.rest.inside.clear()

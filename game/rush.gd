@@ -113,6 +113,7 @@ func begin(many: int) -> int:
 	last_one = null
 	mood = ""
 	t = 0.0
+	rests = 0.0
 	tide = 0
 	left_in = 0
 	swell = 0

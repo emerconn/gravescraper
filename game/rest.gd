@@ -916,8 +916,9 @@ func keep(b: RigidBody3D, who: Node3D, i: int, pieces: Array, told_so := false) 
 	b.set_meta("stray", s)
 	strays.append(s)
 	var waiting := strays.filter(func(o: Stray) -> bool: return o.mood == "lies" and not (is_instance_valid(o.b) and o.b.has_meta("worth")))
-	if waiting.size() > LYING:
-		waiting[0].b.queue_free()
+	if waiting.size() > LYING: # its body may be gone already
+		if is_instance_valid(waiting[0].b):
+			waiting[0].b.queue_free()
 		strays.erase(waiting[0])
 
 # Shot down to a chest with no more than two arms or legs on it: that's as good as half of somebody.
@@ -1086,7 +1087,7 @@ func rouse(delta: float) -> void:
 		return
 	if many >= needs() - 3 and pointing < -40: # it won't be long
 		pointing = 6.0
-	if many < needs() or share() < WELL and arena.to_spawn + arena.alive > 2:
+	if many < needs() or share() < WELL and arena.to_spawn + arena.alive > 2 or not hole.is_finite(): # they came along, and haven't got a grave up here yet
 		return
 	since += delta
 	var more := strays.filter(func(s: Stray) -> bool: return s.mood == "crawls" and s.at().distance_to(hole) < 9).size()
@@ -1098,6 +1099,8 @@ func rouse(delta: float) -> void:
 	rise()
 
 func rise() -> Node3D:
+	if not hole.is_finite(): # out of nowhere, it would take the whole world with it
+		return null
 	risen = true
 	met = true
 	rose = arena.wave
@@ -1811,7 +1814,7 @@ func hear(from: int, v: Array) -> void:
 				elif v[3] is String and v[3] == "burst":
 					s.burst(Vector3.UP)
 					strays.erase(s)
-				else:
+				elif is_instance_valid(s.b):
 					s.b.queue_free()
 		"rises":
 			if v[3] is Array and from != arena.coop.net.me:
