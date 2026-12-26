@@ -19,22 +19,23 @@ const HOIST := 7 # the first floor that hangs from a crane, in every run (crane.
 const HOISTS := 0.45 # and how many of the open ones above the second boss do
 const ROOMY := {inside = 1.55, rig = 1.6, crane = 0.95} # walls and shafts take up a lot of it
 
-# How a theme looks is up to dressing.gd; "wall" and "crate" say which of its builders to use.
+# How a theme looks is up to dressing.gd; "wall" and "crate" say which of its builders to use. Each has two colours of its own, so you know
+# it by them alone: lamp is the light, shade is what the moon, the air and the dark are toned with. left: how much of all others is left (film.gd).
 const THEMES := [
-	{name = "THE GRAVEYARD", shell = "open", boss = "THE GRAVEKEEPER", wall = "crypt", crate = "coffin", ground = "3a4030", line = "23271f", stone = "4c4f48", lamp = "ff9a40", weather = ["clear", "mist"]},
-	{name = "THE SCAFFOLD", shell = "open", boss = "THE FOREMAN", wall = "container", crate = "pallet", ground = "4a4844", line = "2e2c29", stone = "57534c", lamp = "fff0c8", weather = ["rain", "clear"]},
-	{name = "THE GARDENS", shell = "open", boss = "THE GROUNDSMAN", wall = "hedge", crate = "planter", ground = "4d5a4c", line = "2f3a2f", stone = "6d6e66", lamp = "ffc873", weather = ["mist", "rain"]},
-	{name = "THE HOIST", shell = "crane", boss = "THE RIGGER", wall = "container", crate = "girders", ground = "57513f", line = "33302a", stone = "5c584c", lamp = "ffe2a8", weather = ["clear", "rain"]},
-	{name = "THE OFFICES", shell = "inside", boss = "THE LANDLORD", wall = "office", crate = "desk", ground = "343b48", line = "272c37", stone = "5a5f68", lamp = "cfe6ff", weather = ["storm", "clear"]},
-	{name = "THE MORGUE", shell = "inside", boss = "THE SURGEON", wall = "tile", crate = "gurney", ground = "5f6b68", line = "3c4846", stone = "717c79", lamp = "a8ffd8", weather = ["snow", "mist"]},
-	{name = "THE BOILERS", shell = "inside", boss = "THE STOKER", wall = "tank", crate = "vent", ground = "37312c", line = "1c1815", stone = "4b4038", lamp = "ff5a28", weather = ["ember", "storm"]},
-	{name = "THE CATHEDRAL", shell = "inside", boss = "THE BISHOP", wall = "arch", crate = "pew", ground = "46413f", line = "2a2626", stone = "5d5753", lamp = "ffb45a", weather = ["snow", "clear"]},
-	{name = "THE NIGHTCLUB", shell = "inside", boss = "THE BOUNCER", wall = "neon", crate = "slot", ground = "1f1a2b", line = "4a2a6a", stone = "2f2a3c", lamp = "ff4ad0", weather = ["storm", "rain"]},
-	{name = "THE CATACOMBS", shell = "inside", boss = "THE SEXTON", wall = "crypt", crate = "coffin", ground = "38352c", line = "1e1c17", stone = "49463c", lamp = "ff8a30", weather = ["mist", "storm"]},
-	{name = "THE GREENHOUSE", shell = "inside", boss = "THE BOTANIST", wall = "hedge", crate = "planter", ground = "4a4436", line = "2c281f", stone = "7a8078", lamp = "c8ff9a", weather = ["clear", "rain"]},
-	{name = "THE RIG", shell = "rig", boss = "THE DRILLER", wall = "container", crate = "pallet", ground = "3a4046", line = "1b1f23", stone = "5e5136", lamp = "ffb84a", weather = ["storm", "rain"]},
-	{name = "THE REFINERY", shell = "rig", boss = "THE REFINER", wall = "tank", crate = "vent", ground = "3b362f", line = "191612", stone = "5a5048", lamp = "ff8a3a", weather = ["ember", "mist"]},
-	{name = "THE GALLOWS", shell = "rig", boss = "THE HANGMAN", wall = "crypt", crate = "coffin", ground = "33372f", line = "1c1f19", stone = "4c4a40", lamp = "ff7030", weather = ["mist", "storm"]},
+	{name = "THE GRAVEYARD", shell = "open", boss = "THE GRAVEKEEPER", wall = "crypt", crate = "coffin", ground = "3a4030", line = "23271f", stone = "4c4f48", lamp = "ff9a40", shade = "2c5a94", weather = ["clear", "mist"]},
+	{name = "THE SCAFFOLD", shell = "open", boss = "THE FOREMAN", wall = "container", crate = "pallet", ground = "4a4844", line = "2e2c29", stone = "57534c", lamp = "ffe88a", shade = "4a3ca0", weather = ["rain", "clear"]},
+	{name = "THE GARDENS", shell = "open", boss = "THE GROUNDSMAN", wall = "hedge", crate = "planter", ground = "4d5a4c", line = "2f3a2f", stone = "6d6e66", lamp = "ffc8a8", shade = "12805a", weather = ["mist", "rain"]},
+	{name = "THE HOIST", shell = "crane", boss = "THE RIGGER", wall = "container", crate = "girders", ground = "57513f", line = "33302a", stone = "5c584c", lamp = "ffd890", shade = "2038c0", weather = ["clear", "rain"]},
+	{name = "THE OFFICES", shell = "inside", boss = "THE LANDLORD", wall = "office", crate = "desk", ground = "343b48", line = "272c37", stone = "5a5f68", lamp = "cfe6ff", shade = "1048c0", left = 0.85, weather = ["storm", "clear"]},
+	{name = "THE MORGUE", shell = "inside", boss = "THE SURGEON", wall = "tile", crate = "gurney", ground = "5f6b68", line = "3c4846", stone = "717c79", lamp = "a8ffd8", shade = "0a6048", left = 0.85, weather = ["snow", "mist"]},
+	{name = "THE BOILERS", shell = "inside", boss = "THE STOKER", wall = "tank", crate = "vent", ground = "37312c", line = "1c1815", stone = "4b4038", lamp = "ff9430", shade = "5a4048", weather = ["ember", "storm"]},
+	{name = "THE CATHEDRAL", shell = "inside", boss = "THE BISHOP", wall = "arch", crate = "pew", ground = "46413f", line = "2a2626", stone = "5d5753", lamp = "ffb84e", shade = "5a28b0", weather = ["snow", "clear"]},
+	{name = "THE NIGHTCLUB", shell = "inside", boss = "THE BOUNCER", wall = "neon", crate = "slot", ground = "1f1a2b", line = "4a2a6a", stone = "2f2a3c", lamp = "ff4ad0", shade = "3a20e8", left = 1.15, weather = ["storm", "rain"]},
+	{name = "THE CATACOMBS", shell = "inside", boss = "THE SEXTON", wall = "crypt", crate = "coffin", ground = "38352c", line = "1e1c17", stone = "49463c", lamp = "ffc070", shade = "7a4a28", left = 0.8, weather = ["mist", "storm"]},
+	{name = "THE GREENHOUSE", shell = "inside", boss = "THE BOTANIST", wall = "hedge", crate = "planter", ground = "4a4436", line = "2c281f", stone = "7a8078", lamp = "d0ff70", shade = "0a7068", weather = ["clear", "rain"]},
+	{name = "THE RIG", shell = "rig", boss = "THE DRILLER", wall = "container", crate = "pallet", ground = "3a4046", line = "1b1f23", stone = "5e5136", lamp = "ffb84a", shade = "0a7890", weather = ["storm", "rain"]},
+	{name = "THE REFINERY", shell = "rig", boss = "THE REFINER", wall = "tank", crate = "vent", ground = "3b362f", line = "191612", stone = "5a5048", lamp = "e8e048", shade = "7a4a18", weather = ["ember", "mist"]},
+	{name = "THE GALLOWS", shell = "rig", boss = "THE HANGMAN", wall = "crypt", crate = "coffin", ground = "33372f", line = "1c1f19", stone = "4c4a40", lamp = "ffe2c0", shade = "4a5a78", left = 0.3, weather = ["mist", "storm"]},
 ]
 # How wide each plan is for its depth, and which shell it needs. The functions further down draw them.
 const PLANS := {

@@ -12,6 +12,7 @@ const BAY := 4.0 # about how wide each is
 const DOOR := Vector3(1.9, 2.95, 0.12) # high enough for the iron coffin
 const HOLDS := 1.3 # how much a door stands: a walker's strength for so many seconds
 const WARNS := 1.25 # seconds of dust before somebody comes through the ceiling
+const LIT := 3.1 # how bright a lamp is
 const FLIES := 3.2 # seconds the roof is in the air when a KABOOM tears it off
 const REACH := 32 # cells from the middle to the edge of the map of what's covered
 const GLASS := """
@@ -651,7 +652,7 @@ func add_lamps(root: Node3D, b: Arena.Mason.Site) -> void:
 		var light := OmniLight3D.new()
 		light.position = here + Vector3.UP * (high - 0.45)
 		light.light_color = Color(look.lamp)
-		light.light_energy = 2.1
+		light.light_energy = LIT
 		light.omni_range = Arena.LAMP_REACH * 0.85
 		root.add_child(light)
 		var mood: String = "dead" if arena.unlit else "flickers" if rng.randf() < 0.24 else "candle" if hangs else "on"
@@ -676,7 +677,7 @@ func cut_power(cut: bool) -> void:
 		if l.mood != "dead":
 			l.on.visible = not cut
 			l.off.visible = cut
-			l.light.light_energy = 0.0 if cut else 2.1
+			l.light.light_energy = 0.0 if cut else LIT
 
 # One of these runs, and those nearest to it come back one by one.
 func restore(from: Vector3, which: int, all: Array, at_once := false) -> void:
@@ -688,7 +689,7 @@ func restore(from: Vector3, which: int, all: Array, at_once := false) -> void:
 				if l.mood != "dead" and not l.get("doused", false):
 					l.on.show()
 					l.off.hide()
-					l.light.light_energy = 2.1
+					l.light.light_energy = LIT
 					arena.play("breaker", here, randf_range(0.87, 1.14)))
 
 # One goes out for a while, or flinches, and comes back (rush.gd).
@@ -698,7 +699,7 @@ func douse(l: Dictionary, much: float) -> void:
 		return
 	l.on.visible = much > 0.4
 	l.off.visible = much <= 0.4
-	l.light.light_energy = 2.1 * much
+	l.light.light_energy = LIT * much
 
 func burn(delta: float) -> void:
 	for l: Dictionary in lamps:
@@ -706,7 +707,7 @@ func burn(delta: float) -> void:
 			continue
 		if l.mood == "candle":
 			l.t += delta
-			l.light.light_energy = 2.1 * (0.9 + 0.1 * sin(l.t * 9) * sin(l.t * 5.3))
+			l.light.light_energy = LIT * (0.9 + 0.1 * sin(l.t * 9) * sin(l.t * 5.3))
 		elif l.mood == "flickers":
 			l.t -= delta
 			if l.t <= 0:
@@ -714,7 +715,7 @@ func burn(delta: float) -> void:
 				l.t = randf_range(0.03, 0.12) if randf() < 0.75 else randf_range(0.8, 5) if l.lit else randf_range(0.2, 0.9)
 				l.on.visible = l.lit
 				l.off.visible = not l.lit
-				l.light.light_energy = 2.1 if l.lit else 0.0
+				l.light.light_energy = LIT if l.lit else 0.0
 
 # --- Coming in ---
 

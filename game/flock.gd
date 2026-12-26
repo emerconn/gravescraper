@@ -28,6 +28,7 @@ func _ready() -> void:
 		if name in ["eyes", "gut", "legs"]:
 			it.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		it.custom_aabb = AABB(Vector3.ONE * -1e4, Vector3.ONE * 2e4)
+		it.layers |= 1 << Arena.Player.SEEN
 		it.hide()
 		add_child(it)
 		parts[name] = it

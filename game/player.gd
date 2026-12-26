@@ -67,6 +67,7 @@ const ONE_ARC := 4 # the slash with one hand: up from behind you, wide and clums
 const COMBO := 1.4 # seconds before the slashes start over
 const KICK := {pistol = 0.8, sawed_off = 2.6, smg = 0.42, revolver = 2.0, rifle = 0.6, nail_gun = 0.55, minigun = 0.38, tesla = 1.5, gravity = 1.4, freeze = 0.05, crossbow = 1.5, bow = 0.35} # how hard each gun jumps
 const FOV := 80.0
+const SEEN := 8 # the layer of everybody who wants to kill you (sheen)
 const LAGS := {least = 0.16, most = 0.3, end = 0.1} # the share of a turn that your view is behind, with a pistol and with a minigun, and how far at most, in radians
 const LEAN := Vector3(0.46, -0.09, -0.24) # how far the head goes sideways and down, and how much it tilts
 const TILT := 1.05 # and how much further you tilt a bow with a chain on it
@@ -174,6 +175,7 @@ var aim := 0.0 # 0 from the hip, 1 looking down the sights
 var gun := Node3D.new()
 var limbs: Limbs
 var flash := OmniLight3D.new()
+var sheen := OmniLight3D.new() # it only ever falls on them: however dark it is, you see what comes for you, and the floor stays black
 var glimmer := OmniLight3D.new() # on a dark floor you still see what you're about to walk into, a few steps around you
 var flash_mesh := Node3D.new() # where the barrel ends, and the light of a shot
 var fire := Fire.new() # and what comes out of it
@@ -273,6 +275,12 @@ func _ready() -> void:
 	glimmer.light_specular = 0
 	glimmer.position.y = 0.25
 	camera.add_child(glimmer)
+	sheen.omni_range = 11
+	sheen.omni_attenuation = 0.25
+	sheen.light_specular = 0
+	sheen.light_cull_mask = 1 << SEEN
+	sheen.position = Vector3(0, 0.6, 0.3)
+	camera.add_child(sheen)
 	gun.add_child(flash_mesh)
 	gun.add_child(fire)
 	camera.add_child(gun)
@@ -424,6 +432,7 @@ func _process(delta: float) -> void:
 	head.rotation = shown_was[2].lerp(shown[2], t) + carry.at * arena.hud.movement.value
 	glimmer.visible = arena.gloom > 0.02
 	glimmer.light_energy = 0.5 * arena.gloom
+	sheen.light_energy = 0.32 * (1 - arena.gloom)
 	if edge.how:
 		edge.show(t, delta)
 	elif edge.helping:

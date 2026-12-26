@@ -4,6 +4,7 @@ extends Node3D
 
 const Kaboom := preload("res://game/kaboom.gd")
 const Street := preload("res://game/street.gd")
+const Film := preload("res://game/film.gd")
 const STREET := -120.0 # how far down it is from the first floor
 const BLOCK := 54.0 # from one street to the next
 const ROOM := 22.0 # how much further away everything is, so our tower can be wide
@@ -257,6 +258,9 @@ var flash := 0.0
 var dim := 1.0 # less with something on your face
 var strike := 6.0 # until the next lightning
 var env: Environment
+var film := Film.new() # what becomes of all colours
+var place := {} # the theme whose colours they are, {of: which floor, name, shade}
+var shade := Color.WHITE # what isn't lit goes towards that
 var towers := MultiMeshInstance3D.new()
 var shaft := MultiMeshInstance3D.new() # our own
 var sky := MeshInstance3D.new()
@@ -332,6 +336,10 @@ func setup(from: Node3D, moon: Vector3) -> void:
 	for ink in inks:
 		ink.set_shader_parameter("middle", Vector2(middle.x, middle.z))
 		ink.set_shader_parameter("street", STREET)
+	look_about()
+	shade = place.shade
+	film.make(Film.YOURS)
+	film.make(place.name)
 	apply()
 
 func lay_out() -> void:
@@ -504,6 +512,9 @@ func _process(delta: float) -> void:
 		now[key] = now[key].lerp(Color(want[key]), k) if want[key] is String else lerpf(now[key], want[key], k)
 	sky.global_position = arena.player.camera.global_position
 	flash = maxf(flash - delta * 3.2, 0)
+	look_about()
+	shade = shade.lerp(place.shade, 1 - exp(-delta * 1.1))
+	film.turn_to(place.name, delta)
 	arena.by_itself(kaboom.step.bind(delta))
 	blown += gust() * delta
 	if now.storm > 0.15 and kaboom.fire < 0.3: # one light at a time
@@ -512,6 +523,16 @@ func _process(delta: float) -> void:
 			strike = randf_range(5, 16) / now.storm
 			lightning()
 	apply()
+
+# Halfway up the stairs you're in the colours of the next floor already.
+func look_about() -> void:
+	var n := maxi(arena.wave, 1)
+	if arena.next and not arena.is_dark() and arena.player.position.y > arena.floor_y(n) + arena.FLOOR_H * 0.4:
+		n += 1
+	var of := [arena.tower_seed, n, Film.Floors.picked.get(n)]
+	if place.get("of") != of:
+		var theme: Dictionary = Film.Floors.theme(arena.tower_seed, n)
+		place = {of = of, name = theme.name, shade = Film.even(Color(theme.shade))}
 
 func _physics_process(delta: float) -> void:
 	if not get_tree().paused:
@@ -562,13 +583,15 @@ func apply() -> void:
 	var gloom: float = arena.gloom * (1 - fire) * up
 	var out: float = gloom * (1 - cover)
 	var dusk: float = arena.rush.dusk * up # a cloud before the moon, when they're about to come (rush.gd)
-	var haze: Color = now.haze.darkened(dusk * 0.72)
+	var tone: Color = shade if not below else Color.WHITE
+	var haze: Color = Film.toned(now.haze, tone, 0.6 * up).darkened(dusk * 0.72)
 	env.fog_density = thick + gloom * 0.022 + out * 0.035 * (1 - bolt * 0.9)
-	env.fog_light_color = haze.lerp(Color("8a3a18"), fire * 0.55 + murk * 0.3).lerp(Color("030405").lerp(Color("3c4658"), bolt * (1 - cover)), maxf(gloom * 0.8, out)) # what's far away in there is only dark
+	env.fog_light_color = haze.darkened(cover * 0.6).lerp(Color("8a3a18"), fire * 0.55 + murk * 0.3).lerp(Color("030405").lerp(Color("3c4658"), bolt * (1 - cover)), maxf(gloom * 0.8, out)) # what's far away in there is only dark
 	env.background_color = haze
 	env.glow_intensity = 0.8 + dusk * 0.6 # so that eyes and lamps have a halo in the dark
-	env.ambient_light_color = now.light.lerp(Color("ff8a4a"), fire * 0.55).lerp(Color("ffd9a8"), glare)
-	env.ambient_light_energy = (0.6 * (1 - dusk * lerpf(0.68, 0.3, cover)) + bolt * 0.5) * (1 - cover * 0.45) * (1 - gloom * 0.3) * (1 - out * 0.35 * (1 - bolt)) + fire * 0.12 + glare * 0.5
+	env.ambient_light_color = Film.toned(now.light, tone, 0.7 * up).lerp(Color("ff8a4a"), fire * 0.55).lerp(Color("ffd9a8"), glare)
+	env.ambient_light_energy = (0.24 * (1 - dusk * lerpf(0.68, 0.3, cover)) + bolt * 0.5) * (1 - cover * 0.45) * (1 - gloom * 0.3) * (1 - out * 0.35 * (1 - bolt)) + fire * 0.12 + glare * 0.5
+	env.adjustment_color_correction = film.here if not below else film.stock[Film.YOURS]
 	env.adjustment_brightness = lerpf(1, dim, up) * (1 + glare * 0.6) * (1 - 0.3 * arena.debt.still * up)
 	# There's only one light for all of the outside. The fire has it first, low and long, and then the moon gets it back.
 	var moon: DirectionalLight3D = arena.moonlight
@@ -580,7 +603,7 @@ func apply() -> void:
 		moon.light_color = Color("ff7a30").lerp(Color("ffd29a"), glare)
 	else:
 		moon.light_energy = arena.MOONLIGHT * smoothstep(MOON_BACK, MOON_BACK + 5, since) * (1 - gloom * 0.4) * (1 - out * 0.72) * (1 - dusk * 0.78) + bolt * 2.4
-		moon.light_color = Color("c4dccb").lerp(Color("c8d4ff"), bolt)
+		moon.light_color = Film.toned(Color("c4dccb"), tone, 0.45 * up).lerp(Color("c8d4ff"), bolt)
 	moon.light_specular = 1 - gloom # or in a bolt of lightning every stain on the floor is a white square
 	arena.moonlit.albedo_color = Color("d9e6c4").lerp(Color("c8401c"), minf(fire * 1.6, 1)).lerp(Color("5a2c16"), murk).lerp(Color("2a3432"), dusk * 0.8).lerp(Color("3a0b06"), gloom) # through the smoke
 	var paint: Dictionary = kaboom.look()

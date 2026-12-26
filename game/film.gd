@@ -1,0 +1,142 @@
+extends RefCounted
+# The film all of this is shot on: bright things burn out to white in the middle and keep their colour around it, the dark is dark,
+# and each theme has two colours, `lamp` for what has light on it and `shade` for what hasn't (floors.gd). The air, the moon and the
+# haze are toned with the second in city.gd. What's left to do is worked out here, once for each theme: a table with every colour there
+# is and what becomes of it, which the graphics chip looks up for each pixel. Blood is left out of all that and only gets redder.
+
+const Gore := preload("res://game/gore.gd")
+const Floors := preload("res://game/floors.gd")
+const N := 32 # steps in a table, for each of red, green and blue
+const SLIDE := 0.16 # how much of the way to the next theme's colours it goes at a time,
+const EVERY := 0.07 # and the seconds between
+const YOURS := "" # the theme of your grave, which has none
+
+var tables := {} # theme: [its slices, and the same nearly see-through, to be laid over another's]
+var asked := {} # those that are being made
+var stock := {} # theme: the table the graphics chip has
+var here := ImageTexture3D.new() # what you see up there, on its way from one to the next
+var mix: Array[Image] = []
+var shows := "" # whose colours that is, or nobody's on the way
+var goes := "" # and whose it's on its way to
+var laid := 0
+var wait := 0.0
+var busy := false
+
+func _init() -> void:
+	var plain: Array[Image] = [] # or everything on the screen would compile again when the first real one comes
+	for b in 2:
+		plain.append(Image.create_from_data(2, 2, false, Image.FORMAT_RGB8, PackedByteArray([0, 0, b * 255, 255, 0, b * 255, 0, 255, b * 255, 255, 255, b * 255])))
+	here.create(Image.FORMAT_RGB8, 2, 2, 2, false, plain)
+	stock[YOURS] = here
+
+# The colours of a theme, made on another thread the first time.
+func make(theme: String) -> void:
+	if theme in asked:
+		return
+	asked[theme] = true
+	var look := {} if theme == YOURS else Floors.THEMES[Floors.THEMES.find_custom(func(t: Dictionary) -> bool: return t.name == theme)] as Dictionary
+	Gore.later(table.bind(Color(look.get("lamp", "ffd8a8")), Color(look.get("shade", "4a5a68")), look.get("left", 1.0), 0.5 if theme != YOURS else 0.12), func(all: Array) -> void:
+		tables[theme] = all
+		if theme == YOURS or not mix: # nothing has been there yet
+			var t := ImageTexture3D.new()
+			t.create(Image.FORMAT_RGBAH, N, N, N, false, all[0])
+			if theme == YOURS:
+				stock[YOURS] = t
+			else:
+				here = t
+				mix = all[0]
+				shows = theme
+				goes = theme)
+
+# Where you are. It slides there in some two seconds.
+func turn_to(theme: String, delta: float) -> void:
+	make(theme)
+	if theme not in tables or not mix or busy:
+		return
+	if goes != theme:
+		goes = theme
+		shows = "" # nobody's, on the way
+		laid = 0
+	wait -= delta
+	if shows == goes or wait > 0:
+		return
+	wait = EVERY
+	laid += 1
+	busy = true
+	var last := laid > 26
+	Gore.later(over.bind(mix, tables[goes][1]) if not last else func() -> Array[Image]: return tables[goes][0], func(all: Array[Image]) -> void:
+		busy = false
+		mix = all
+		here.update(all)
+		if last:
+			shows = goes)
+
+static func over(below: Array[Image], thin: Array[Image]) -> Array[Image]:
+	var out: Array[Image] = []
+	for i in N:
+		var one: Image = below[i].duplicate()
+		one.blend_rect(thin[i], Rect2i(0, 0, N, N), Vector2i.ZERO)
+		out.append(one)
+	return out
+
+static func bright(c: Color) -> float:
+	return c.r * 0.3 + c.g * 0.55 + c.b * 0.15
+
+# That color, as bright as white is, and with something of everything in it, or whatever it falls on would go black.
+static func even(c: Color, most := 2.1) -> Color:
+	var l := bright(c)
+	var out := Color(c.r / l, c.g / l, c.b / l)
+	var top := maxf(out.r, maxf(out.g, out.b))
+	return out.lerp(Color.WHITE, (top - most) / (top - 1)) if top > most else out
+
+# The same brightness in another color. by: from `even`.
+static func toned(c: Color, by: Color, much: float) -> Color:
+	var l := bright(c)
+	return c.lerp(Color(by.r * l, by.g * l, by.b * l), much)
+
+static func table(lamp: Color, shade: Color, left: float, hold: float) -> Array:
+	lamp = even(lamp)
+	shade = even(shade)
+	var solid: Array[Image] = []
+	var thin: Array[Image] = []
+	for b in N:
+		var all := PackedFloat32Array()
+		all.resize(N * N * 4)
+		var i := 0
+		for g in N:
+			for r in N:
+				var c := grade((r + 0.5) / N, (g + 0.5) / N, (b + 0.5) / N, lamp, shade, left, hold)
+				all[i] = c.r
+				all[i + 1] = c.g
+				all[i + 2] = c.b
+				all[i + 3] = 1.0
+				i += 4
+		solid.append(packed(all))
+		for k in N * N:
+			all[k * 4 + 3] = SLIDE
+		thin.append(packed(all))
+	return [solid, thin]
+
+static func packed(all: PackedFloat32Array) -> Image:
+	var out := Image.create_from_data(N, N, false, Image.FORMAT_RGBAF, all.to_byte_array())
+	out.convert(Image.FORMAT_RGBAH) # every chip can draw between the steps of these
+	return out
+
+# What becomes of one color. left: how much of its own it keeps. hold: how much of the theme's it takes on.
+static func grade(r: float, g: float, b: float, lamp: Color, shade: Color, left: float, hold: float) -> Color:
+	var l := r * 0.3 + g * 0.55 + b * 0.15
+	var most := maxf(r, maxf(g, b))
+	# Blood is what's red and nothing else. Rust, brick and wood have some yellow in them, and roses some blue.
+	var red := smoothstep(0.66, 0.86, (r - maxf(g, b)) / maxf(r, 0.03)) * smoothstep(0.03, 0.14, r) * (1 - smoothstep(0.03, 0.12, (g - b) / maxf(r, 0.03)))
+	var much := (1 + 0.5 * smoothstep(0.02, 0.25, l) * smoothstep(1.0, 0.6, l)) * left # the film took some away
+	var c := Color(l + (r - l) * much, l + (g - l) * much, l + (b - l) * much)
+	# What has light on it goes one way, and what hasn't the other. A lamp's light is warm, or bright.
+	var lit := smoothstep(-0.35, 0.75, (l - 0.22) * 1.6 + clampf((r - b) / maxf(most, 0.04), -1, 1) * 0.5)
+	var tint := shade.lerp(lamp, lit)
+	c = c.lerp(Color(tint.r * l, tint.g * l, tint.b * l), hold * (1 - 0.8 * smoothstep(0.65, 0.97, l)))
+	var m := bright(c)
+	if m > 0.001: # and more between dark and bright
+		var by := lerpf(m, smoothstep(0.0, 1.0, m), 0.3) / m
+		c = Color(c.r * by, c.g * by, c.b * by)
+	c = c.lerp(Color(r * 1.35, g * 0.55, b * 0.6), red)
+	return Color(clampf(c.r, 0, 1), clampf(c.g, 0, 1), clampf(c.b, 0, 1))

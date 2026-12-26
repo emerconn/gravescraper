@@ -176,9 +176,9 @@ func wall_crypt(at: Vector3, sides: Array) -> void:
 
 
 func wall_container(at: Vector3, sides: Array) -> void:
-	var color: String = ["7a3420", "2f5a6a", "8a6a24", "4a5a3a"][absi(hash(Vector3i(at / 4))) % 4]
+	var color: String = ["8a5226", "2f5a6a", "8a6a24", "4a5a3a"][absi(hash(Vector3i(at / 4))) % 4]
 	add(Vector3(1.94, 1.9, 1.94), at + Vector3.UP * 0.98, paint(color, 0.3))
-	add(Vector3(1.94, 1.9, 1.94), at + Vector3.UP * 2.98, paint(["2f5a6a", "7a3420", "50545a", "8a6a24"][absi(hash(Vector3i(at / 4) + Vector3i.ONE)) % 4], 0.3))
+	add(Vector3(1.94, 1.9, 1.94), at + Vector3.UP * 2.98, paint(["2f5a6a", "8a5226", "50545a", "8a6a24"][absi(hash(Vector3i(at / 4) + Vector3i.ONE)) % 4], 0.3))
 	for y: float in [0.05, 1.95, 2.05, 3.94]:
 		add(Vector3(2.0, 0.1, 2.0), at + Vector3.UP * y, paint("26282c", 0.5))
 	var each := func(way: Vector3, face: Vector3, turned: bool) -> void:
@@ -272,21 +272,21 @@ func wall_tile(at: Vector3, sides: Array) -> void:
 func wall_tank(at: Vector3, sides: Array) -> void:
 	add(Vector3(1.8, H - 0.3, 1.8), at + Vector3.UP * H / 2, paint("3d342d", 0.4))
 	for y: float in [0.2, 1.4, 2.6, 3.8]:
-		add(Vector3(1.96, 0.16, 1.96), at + Vector3.UP * y, paint("6a4228", 0.6))
+		add(Vector3(1.96, 0.16, 1.96), at + Vector3.UP * y, paint("6a4c2c", 0.6))
 	var each := func(way: Vector3, face: Vector3, turned: bool) -> void:
 		for k in rng.randi_range(1, 3): # pipes
 			var x := some(-0.8, 0.8)
-			add(flat(0.16, H, 0.16, turned), face + aside(x, turned) + Vector3.UP * H / 2, paint(["8a4a26", "5a5a5a", "6a2a1a"][k % 3], 0.7))
+			add(flat(0.16, H, 0.16, turned), face + aside(x, turned) + Vector3.UP * H / 2, paint(["8a5a2a", "5a5a5a", "5c4020"][k % 3], 0.7))
 			for y: float in [0.8, 2.1, 3.3]:
 				add(flat(0.22, 0.12, 0.22, turned), face + aside(x, turned) + Vector3.UP * y, paint("2c2622", 0.6))
 		match rng.randi() % 4:
 			0: # the fire
 				add(flat(1.0, 0.8, 0.08, turned), face + Vector3.UP * 0.8, paint("1c1815", 0.5))
 				for k in 4:
-					add(flat(0.12, 0.5, 0.03, turned), face + way * 0.05 + Vector3.UP * 0.8 + aside(-0.33 + k * 0.22, turned), lit("ff5a18", 3.2))
+					add(flat(0.12, 0.5, 0.03, turned), face + way * 0.05 + Vector3.UP * 0.8 + aside(-0.33 + k * 0.22, turned), lit("ff7a20", 3.2))
 			1: # a valve
-				add(flat(0.5, 0.09, 0.06, turned), face + way * 0.12 + Vector3.UP * 1.5, paint("9a2418"))
-				add(flat(0.09, 0.5, 0.06, turned), face + way * 0.12 + Vector3.UP * 1.5, paint("9a2418"))
+				add(flat(0.5, 0.09, 0.06, turned), face + way * 0.12 + Vector3.UP * 1.5, paint("a8781c"))
+				add(flat(0.09, 0.5, 0.06, turned), face + way * 0.12 + Vector3.UP * 1.5, paint("a8781c"))
 			2: # dials
 				for k: float in [-0.35, 0.05]:
 					add(flat(0.3, 0.3, 0.08, turned), face + Vector3.UP * 2.0 + aside(k, turned), paint("2c2622", 0.6))
@@ -486,10 +486,10 @@ func clutter(at: Vector3) -> void:
 			for k in 6:
 				add(Vector3(1.5, 0.03, 0.06), at + Vector3(0, 0.022, -0.65 + k * 0.26), paint("6a5a4a", 0.7))
 			if rng.randf() < 0.5:
-				add(Vector3(1.2, 0.012, 1.2), at + Vector3.UP * 0.02, lit("ff4a10", 0.9))
+				add(Vector3(1.2, 0.012, 1.2), at + Vector3.UP * 0.02, lit("ff7a18", 0.9))
 				grates.append(at)
 		"arch":
-			add(Vector3(1.5, 0.014, 2.0), at + Vector3.UP * 0.01, paint("5a1018"))
+			add(Vector3(1.5, 0.014, 2.0), at + Vector3.UP * 0.01, paint("3a1650"))
 			for x: float in [-0.68, 0.68]:
 				add(Vector3(0.06, 0.018, 2.0), at + Vector3(x, 0.012, 0), paint("a88642", 0.6))
 		"neon": # dance floor

@@ -24,7 +24,7 @@ const FALLS := [1.0, 2.05] # after you died: when you go over the edge, and when
 const LEANERS := [["walker", Vector2(-1.66, -1.3), 0.7], ["host", Vector2(1.74, -1.35), 0.66], ["runner", Vector2(-1.3, -2.75), 0.36], ["spitter", Vector2(1.45, -2.8), 0.36], ["walker", Vector2(2.75, -0.9), 0.42], ["runner", Vector2(-2.75, -0.85), 0.4]] # who, where they stand, and how far they lean in
 const CRUMBS := 60
 const OUT := {stone = 8.3, line = 0.9, walls = 13.5, sooner = 10.8, click = 7.0} # seconds after you got out: until the first line is on your stone, and each after it; until there's anything on the walls, and how soon that is if you move the mouse, or click
-const GLOOM := 0.2 # how much light there is besides the moon and your lamp
+const GLOOM := 0.3 # how much light there is besides the moon and your lamp
 const CODE := 1.16 # metres across, of the code whoever scans it becomes the tower with (haunt.gd)
 const LAMPS := 1 << 10 # the layer all the lamps of the tower are on, so you don't see them from down here. Only 32 lights are ever drawn: there are more up there once a floor is cleared, and none was left for you
 const LEANS := 1.62 # how near the stone comes with it, so a phone can read it
@@ -761,7 +761,7 @@ func face(quick: float) -> void:
 	var reach := eye.position + (eye.basis * Vector3(look.x * 0.95, -look.y * 0.7, -1)).normalized() * 1.75
 	reach = reach.lerp(eye.position + Vector3(look.x * 0.5, 0.35, -0.35), lies_over) # and between you and the stone when it bends down
 	lamp.position = lamp.position.lerp(Vector3(clampf(reach.x, -1.25, 1.25), clampf(reach.y + 0.2, 0.55, 1.9), clampf(reach.z, -1.45, 0)), quick)
-	lamp.light_energy = lerpf(lamp.light_energy, 1.5 + sin(clock * 13) * 0.08 + sin(clock * 7.1) * 0.12, 0.2)
+	lamp.light_energy = lerpf(lamp.light_energy, 2.0 + sin(clock * 13) * 0.08 + sin(clock * 7.1) * 0.12, 0.2)
 
 func rise(delta: float) -> void:
 	rising += delta

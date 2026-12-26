@@ -97,7 +97,8 @@ const CHAR := Color("2a2220") # what's left of the colours of someone burnt blac
 const TILE := 8 # cells; decoration is drawn in squares this big
 const LAMP_REACH := 13.0
 const MOST_LAMPS := 18
-const MOONLIGHT := 0.8
+const MOONLIGHT := 0.48 # dark enough that you go from lamp to lamp
+const LAMPLIGHT := 3.7 # and what those give, out in the open
 const STAINS := 10 # that land in one physics step
 # Marks are made of blocks like those of the walls. Blood (or whatever colour it is) is a wet blot, thick and dark in the middle, with
 # fingers and drops around it. Soot (see-through in its colour) is thick in the middle and crumbles away.
@@ -767,7 +768,7 @@ func add_light(root: Node3D, at: Vector3, look: Dictionary, shine: MeshInstance3
 	var lamp := OmniLight3D.new()
 	lamp.position = at
 	lamp.light_color = Color(look.lamp)
-	lamp.light_energy = 2.5
+	lamp.light_energy = LAMPLIGHT
 	lamp.omni_range = LAMP_REACH
 	if shine:
 		lamp.set_meta("shine", shine)
@@ -1380,7 +1381,9 @@ func build_lighting() -> void:
 	env.fog_light_color = Color("1a2a22")
 	env.fog_density = 0.008
 	env.glow_enabled = true
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	env.adjustment_enabled = true # colour drains away when you're badly hurt
+	env.adjustment_color_correction = city.film.here
 	air = env
 	var we := WorldEnvironment.new()
 	we.environment = env
@@ -2081,6 +2084,9 @@ func make_enemy(kind: String) -> Enemy:
 	var e: Enemy = Leech.new() if kind == "leech" else Crow.new() if kind == "crow" else Floater.new() if kind == "floater" else Gargoyle.new() if kind == "gargoyle" else Rites.new() if kind in Rites.RITES else Climber.new() if kind == "climber" else Wheel.new() if kind == "wheel" else Heap.new() if kind == "heap" else Hurler.new() if kind == "hurler" else Ram.new() if kind == "boss" else Brute.new() if kind == "brute" else Enemy.new()
 	e.arena = self
 	e.kind = kind
+	e.ready.connect(func() -> void:
+		for part: GeometryInstance3D in e.find_children("*", "GeometryInstance3D", true, false):
+			part.layers |= 1 << Player.SEEN)
 	return e
 
 func spawn_enemy(kind := "") -> void:

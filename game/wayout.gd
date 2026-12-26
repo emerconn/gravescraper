@@ -601,6 +601,7 @@ func morning() -> void:
 	env.ambient_light_color = Color("ffd9b8")
 	env.ambient_light_energy = 0.25 + 0.4 * day
 	env.background_color = Color("d9894e")
+	env.adjustment_color_correction = arena.city.film.stock[arena.city.Film.YOURS] # no floor's colours any more
 	env.fog_density = 0.0
 	env.fog_light_color = Color("e0a878")
 	env.adjustment_brightness = 1.0
