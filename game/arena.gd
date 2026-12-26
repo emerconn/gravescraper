@@ -166,6 +166,7 @@ var gloom := 0.0 # 1 on a floor you've come back to, with its lamps out
 var dry := 0.0 # and 1 when nothing falls on you, also because the next floor hangs over you
 var next: Node3D # the floor above, only once this one is cleared
 var leaving: Node3D # the one you've just come up from, until its stairs have closed behind you
+var sealing: Tween # and how they rise
 var relic: Goals # what this floor once wanted from you, if you've come back to it
 var vigil: Memory.Vigil # the fight on a floor you've come back to in the dark, or null
 var toll: Toll # a dead boss's bell, by the stairs
@@ -1862,6 +1863,7 @@ func seal_hole() -> void:
 	cover.add_to_group("over_hole")
 	next.add_child(cover)
 	var rise := next.create_tween().set_parallel()
+	sealing = rise
 	for step in steps:
 		var top := FLOOR_H - STEP_H / 2
 		var time := (top - step.position.y) / FLOOR_H * SEAL_TIME # all at the same speed
@@ -1875,16 +1877,30 @@ func seal_hole() -> void:
 	play("seal")
 
 func sealed() -> void:
+	if sealing: # the steps go with the floor they belong to, however far up they are
+		sealing.kill()
+	sealing = null
 	if is_instance_valid(leaving):
 		mason.clear_away(leaving) # which lets the tower reach up to under this one
 		get_tree().call_group("over_hole", "show")
 	leaving = null
+
+# The tower isn't coming down after all, because you're put somewhere else.
+func stands_again() -> void:
+	if not collapse:
+		return
+	collapse.free()
+	collapse = null
+	for it: Node3D in [debt, rest]:
+		it.process_mode = PROCESS_MODE_INHERIT
+		it.show()
 
 # For the console.
 func go_to_floor(floor_number: int, starts := true) -> void:
 	if coop and starts and not coop.leads():
 		return
 	player.last.stops()
+	stands_again()
 	player.last.settled.erase(floor_number) # it begins anew
 	player.last.owed.erase(floor_number)
 	memory.leave()
@@ -1925,6 +1941,7 @@ func go_to_floor(floor_number: int, starts := true) -> void:
 
 # For the console: a floor you've been on, as you left it and with its lamps out. Who lay there gets up again.
 func go_back(floor_number: int) -> void:
+	stands_again()
 	memory.leave()
 	for e in get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("bodies") + get_tree().get_nodes_in_group("gibs"):
 		e.free()

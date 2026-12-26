@@ -605,7 +605,7 @@ func rams() -> void:
 
 # With a blade in your hands it goes through everybody you fly past.
 func cuts(e: Node3D, stats: Dictionary, to: Vector3) -> void:
-	if not met.any(func(x: Variant) -> bool: return x is Node3D): # it's held out for that
+	if met.all(func(x: Variant) -> bool: return typeof(x) == TYPE_INT): # it's held out for that. Friends are numbers, and don't ask what the others are: they may be gone
 		me.slash_from = Transform3D(me.gun.basis.orthonormalized(), me.gun.position)
 		me.slash = 0
 		me.combo = me.ONE_ARC

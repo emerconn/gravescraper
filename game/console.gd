@@ -256,12 +256,16 @@ func run(line: String) -> String:
 		"floor":
 			if number < 1:
 				return "Which floor?"
+			if arena.collapse and arena.collapse.how != "run":
+				return "There's nothing left of them"
 			arena.go_to_floor(number)
 			return "Floor %d" % number
 		"back":
 			var to: int = number if number > 0 else arena.wave - 1
 			if arena.coop or to not in arena.memory.notes and to != arena.wave:
 				return "Not with friends" if arena.coop else "You haven't been there in this run, or too long ago"
+			if arena.collapse and arena.collapse.how != "run":
+				return "There's nothing left of them"
 			arena.go_back(to)
 			return "Floor %d, as you left it" % to
 		"tip":
@@ -309,8 +313,10 @@ func run(line: String) -> String:
 			p.done_for(by[0].position if by else p.position - p.basis.z)
 			return "They've got you"
 		"fall": # past your own floors
-			if p.edge.how != "hangs":
+			if p.edge.how != "hangs" and not p.suit:
 				run("edge")
+			if p.suit or not p.edge.how:
+				return "Not now"
 			p.edge.how = "hangs"
 			p.edge.lets_go()
 			return "Down"

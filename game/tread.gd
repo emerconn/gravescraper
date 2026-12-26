@@ -137,7 +137,7 @@ func treads_on() -> bool:
 
 # Near enough for your hand.
 func is_near() -> bool:
-	return absf(x - edge.s) < (0.72 if stands else 0.98 if not heavy else 1.45) and mood not in ["goes", "hops", "back", "falls", "clings", "pulled", "tugged", "heaves"] and e.frozen <= 0 and not (stands and e.is_lost(7) and e.is_lost(9))
+	return is_instance_valid(e) and absf(x - edge.s) < (0.72 if stands else 0.98 if not heavy else 1.45) and mood not in ["goes", "hops", "back", "falls", "clings", "pulled", "tugged", "heaves"] and e.frozen <= 0 and not (stands and e.is_lost(7) and e.is_lost(9))
 
 # And he'd come: he has only one foot on the stone, or he sways, or he lies over it anyway.
 func can_be_pulled() -> bool:

@@ -192,9 +192,10 @@ func slides(it: Dictionary, delta: float) -> void:
 		arena.quiet = false
 		breaks(it)
 	elif there == " ":
-		if arena.map.get(arena.cell_of(front + it.way * 2.5), " ") == " " or run.plans[arena.wave].blocked.has(c): # through the parapet, or down a hole
+		var holes: Dictionary = run.plans[arena.wave].blocked if arena.wave in run.plans else {}
+		if arena.map.get(arena.cell_of(front + it.way * 2.5), " ") == " " or c in holes: # through the parapet, or down a hole
 			it.sinks = 0.5
-			if c not in run.plans[arena.wave].blocked:
+			if c not in holes:
 				through_wall(front - it.way * 0.6, it.way)
 	elif it.t > 6:
 		breaks(it)

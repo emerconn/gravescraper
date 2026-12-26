@@ -230,7 +230,7 @@ func steal(many := 1) -> void:
 	if not begun or over or lots < 1:
 		return
 	var me: Vector3 = arena.player.position
-	var could: Array = (awake.map(func(a: Dictionary) -> Enemy: return a.e) + asleep).filter(func(e: Variant) -> bool:
+	var could: Array = (awake.map(func(a: Dictionary) -> Variant: return a.e) + asleep).filter(func(e: Variant) -> bool:
 		return sleeps(e) and not e.parts[0].freeze and moved.get(e, 0) < 3 and Vector2(e.position.x - me.x, e.position.z - me.z).length() > STEALS.x + 1.2 and e.position.distance_to(me) < STEALS.y)
 	could.shuffle()
 	for e: Enemy in could:
@@ -254,7 +254,9 @@ func steal(many := 1) -> void:
 # --- The one in the coffin ---
 
 func pound(delta: float) -> void:
-	if not is_instance_valid(coffin) or not is_instance_valid(boxed):
+	if not is_instance_valid(coffin) or not sleeps(boxed): # there's too little left of him, or a necromancer has had him up
+		if is_instance_valid(boxed):
+			boxed.show()
 		boxed = null
 		return
 	var here := coffin.global_position + Vector3.UP * 1.3

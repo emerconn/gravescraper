@@ -1071,7 +1071,7 @@ func glaze(at: Vector3, secs: float, theirs := false) -> void:
 	if arena.coop and not theirs:
 		arena.coop.net.tell("ice", [at, secs])
 	for g: Array in glazed:
-		if g[0].position.distance_to(at) < g[2] * 0.42:
+		if is_instance_valid(g[0]) and g[0].position.distance_to(at) < g[2] * 0.42: # it goes with the floor it's on
 			g[1] = secs
 			g[3] = g[3] and theirs
 			g[2] = minf(g[2] + 0.22, ICE.wide)
@@ -1083,7 +1083,9 @@ func glaze(at: Vector3, secs: float, theirs := false) -> void:
 	sheet.rotation.y = randf() * TAU
 	glazed.append([sheet, secs, 1.2, theirs])
 	if glazed.size() > ICE.most:
-		glazed.pop_front()[0].queue_free()
+		var old: Variant = glazed.pop_front()[0]
+		if is_instance_valid(old):
+			old.queue_free()
 	sound("glaze", at)
 
 func melt(delta: float) -> void:

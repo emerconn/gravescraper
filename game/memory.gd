@@ -322,7 +322,7 @@ func haunt(site: Node) -> void:
 
 # One of them isn't where you left him any more: he's in one of the coffins you turned down, and blood leads there.
 func box_up(site: Node) -> void:
-	var could: Array = site.dead.filter(func(e: Enemy) -> bool: return e.kind in ["walker", "runner", "spitter"] and not e.crawling and e.pieces.size() == e.own and [0, 1, 2, 4, Enemy.HIPS, 7, 9].all(func(i: int) -> bool: return not e.pieces[i].has("gone")))
+	var could: Array = site.dead.filter(func(e: Variant) -> bool: return lies(e) and e.kind in ["walker", "runner", "spitter"] and not e.crawling and e.pieces.size() == e.own and [0, 1, 2, 4, Enemy.HIPS, 7, 9].all(func(i: int) -> bool: return not e.pieces[i].has("gone")))
 	if not could or not site.coffins or site.dead.size() < 3: # or you'd notice too much that somebody is missing
 		return
 	var c: Shop = site.coffins[site.coffins.size() / 2]
@@ -373,11 +373,15 @@ static func put_out(boxes: Array) -> void:
 		if m is StandardMaterial3D and m.emission_enabled and m.emission != Color.BLACK and m.emission_energy_multiplier > 0.5:
 			b[2] = Arena.matte(m.albedo_color.darkened(0.8)) if m.emission_energy_multiplier > 1.5 else Arena.glow(m.albedo_color.darkened(0.62), 0.22)
 
+# You may be there already while this goes on, and shoot at them.
+static func lies(e: Variant) -> bool:
+	return is_instance_valid(e) and not e.parts.is_empty()
+
 # What light there is: one lamp that won't die, over the dead, a glow by the stairs, the city through the windows you broke, and flies.
 func light_up(site: Node) -> void:
 	var here: Vector3 = Vector3.UP * site.root.position.y
-	var dead: Array = site.dead.map(func(e: Enemy) -> Vector3: return e.parts[0].position - here)
-	var worst: Vector3 = dead.reduce(func(sum: Vector3, at: Vector3) -> Vector3: return sum + at / site.dead.size(), Vector3.ZERO) if dead else Arena.stairs_of(site.number).cells.get_center().x * Arena.CELL * Vector3.RIGHT
+	var dead: Array = site.dead.filter(lies).map(func(e: Enemy) -> Vector3: return e.parts[0].position - here)
+	var worst: Vector3 = dead.reduce(func(sum: Vector3, at: Vector3) -> Vector3: return sum + at / dead.size(), Vector3.ZERO) if dead else Arena.stairs_of(site.number).cells.get_center().x * Arena.CELL * Vector3.RIGHT
 	dead.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(worst) < b.distance_squared_to(worst))
 	if dead: # among them, and not between two heaps
 		worst = dead[0]
@@ -649,8 +653,11 @@ func lay_body(body: PackedByteArray, here: Vector3) -> Enemy:
 		e.brood = null
 	e.skin.albedo_color = color
 	var there := {}
+	var now := {} # what number each piece had, and has now: what he carried isn't here, so the halves come earlier
+	var hung := {} # and what each hung from, by its old number
 	for k in from.get_u8():
 		var i := from.get_u8()
+		var was := i
 		var on := from.get_8()
 		var half_of := from.get_u8()
 		var at := place(from, 4000).translated(middle)
@@ -674,11 +681,9 @@ func lay_body(body: PackedByteArray, here: Vector3) -> Enemy:
 			half.merge({mesh = m, node = joint, home = e.body}, true)
 			e.pieces.append(half)
 		there[i] = at
+		now[was] = i
+		hung[i] = on
 		var piece := e.pieces[i]
-		if on >= 0:
-			piece.on = on
-		else:
-			piece.erase("on")
 		if blocks or cuts:
 			Gore.split(piece)
 			if blocks:
@@ -690,6 +695,12 @@ func lay_body(body: PackedByteArray, here: Vector3) -> Enemy:
 			for extra in piece.mesh.get_children(): # what it wore there
 				if extra is MeshInstance3D and not piece.cells[Gore.index(piece.dims, Gore.cell_at(piece, extra.position))]:
 					extra.hide()
+	for i: int in hung:
+		var on: int = now.get(hung[i], hung[i] if hung[i] < e.own else -1)
+		if on >= 0:
+			e.pieces[i].on = on
+		else:
+			e.pieces[i].erase("on")
 	for i in e.pieces.size():
 		if i not in there:
 			e.vanish(e.pieces[i])
@@ -734,7 +745,7 @@ func rain(site: Node) -> void:
 
 func wake_one(e: Enemy) -> void:
 	for piece in e.pieces:
-		if piece.has("on") and piece.has("part") and e.pieces[piece.on].has("part"):
+		if piece.has("on") and piece.has("part") and piece.on < e.pieces.size() and e.pieces[piece.on].has("part"):
 			piece.link = e.join(piece.part, e.pieces[piece.on].part, piece.pivot, piece.bend)
 	for b in e.parts:
 		b.linear_velocity = Vector3.ZERO

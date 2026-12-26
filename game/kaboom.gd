@@ -613,7 +613,8 @@ func smoulder(delta: float) -> void:
 			continue
 		it[1] -= delta
 		var hot := clampf((it[1] / it[2] - 0.55) * 4, 0, 1) # flames for the first third
-		var at: Vector3 = it[0].pieces.pick_random().mesh.global_position if "pieces" in it[0] else it[0].position
+		var part: Variant = it[0].pieces.pick_random() if "pieces" in it[0] and it[0].pieces else null
+		var at: Vector3 = part.mesh.global_position if part and is_instance_valid(part.get("mesh")) else it[0].position # it may have lost that one
 		if randf() < delta * lerpf(2, 13, hot):
 			flame(at, lerpf(0.07, 0.2, hot), randi_range(3, 4 + int(hot * 6)))
 		var far := at.distance_to(arena.player.position)

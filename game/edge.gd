@@ -1022,7 +1022,7 @@ func reach_for(delta: float) -> Transform3D:
 				return me.last.palm()
 			return me.camera.global_transform * Transform3D(Basis.from_euler(Vector3(0.9, 0.1, 0.1 + sin(t * 9) * 0.1)), Vector3(-0.14, 0.06 + sin(t * 7) * 0.02, -0.5))
 	me.limbs.grips = by >= 0 or taken != null and taken.t > 0.06 and taken.t < Tread.PULL.sits # a fist round whatever that is
-	if taken:
+	if taken and is_instance_valid(taken.e): # you see this before the next step, and he may have gone in the last one
 		return taken.where_my_hand_is(on)
 	if by >= 0:
 		return hand.interpolate_with(clasp(), 1 - exp(-delta * 16))

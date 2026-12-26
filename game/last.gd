@@ -1932,6 +1932,8 @@ static func sweep_away(from: Node3D, but: Array = []) -> void:
 	for e in from.get_tree().get_nodes_in_group("enemies") + from.get_tree().get_nodes_in_group("bodies") + from.get_tree().get_nodes_in_group("gibs"):
 		if e in but or e.is_queued_for_deletion():
 			continue
+		if e.has_method("stop_casting") and e.casting >= 0: # now, while whoever it's working on is still in one piece
+			e.stop_casting()
 		for group in e.get_groups():
 			e.remove_from_group(group)
 		e.hide()

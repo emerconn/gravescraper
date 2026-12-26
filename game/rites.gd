@@ -112,7 +112,7 @@ func alone() -> bool:
 func subjects() -> Array:
 	if kind == "summoner":
 		return get_tree().get_nodes_in_group("enemies").filter(func(e) -> bool: return e != self and e.kind != "summoner" and e.rising <= 0)
-	var all: Array = arena.near(position, FAR, "bodies").filter(func(e) -> bool: return e.can_rise())
+	var all: Array = arena.near(position, FAR, "bodies").filter(func(e) -> bool: return e.can_rise() and e.visible) # not the one in the coffin (vigil.gd)
 	all.sort_custom(func(a, b) -> bool: return a.position.distance_squared_to(position) < b.position.distance_squared_to(position))
 	return all.slice(0, 3 + maxi(arena.wave - 8, 0) / 4)
 
