@@ -593,7 +593,7 @@ func finish(quietly := false) -> void:
 		if kind == "power" and arena.shell:
 			arena.shell.cut_power(false)
 		return
-	arena.hud.announce({power = "THE CURRENT IS BACK", drill = "IT STRUCK BLOOD", marked = "THE REST FALL WITH THEM"}[kind])
+	arena.hud.announce({power = "THE CURRENT IS BACK", drill = "IT STRUCK BLOOD", marked = "ALL OTHER ENEMIES FALL TOO"}[kind])
 	arena.play({power = "current", drill = "gusher", marked = "reckoning"}[kind])
 	arena.player.shake = maxf(arena.player.shake, 1.0)
 	arena.city.bolt.glow(0.8)

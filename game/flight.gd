@@ -1126,11 +1126,11 @@ func tag() -> String:
 	arena = me.arena
 	var hud = arena.hud
 	if holding >= 0:
-		return "[CLICK] Throw them" if hud.learnt("threw") < 6 else ""
+		return "[CLICK] Throw your friend" if hud.learnt("threw") < 6 else ""
 	if hud.learnt("threw") < 4:
 		var id := whom()
 		if id >= 0:
-			return "[CLICK] Pick up %s and throw them" % arena.coop.name_of(id)
+			return "[CLICK] Pick up and throw %s" % arena.coop.name_of(id)
 	if me.is_on_floor() and me.fall.how == "" and hud.learnt("kicked_off") < 3 and off_what():
 		return "[CLICK] Kick yourself off it"
 	return ""

@@ -198,7 +198,7 @@ func more() -> Array[String]:
 			return []
 		return ["or stab it with your arrow" if me.weapon().id == "bow" else "or hold the right mouse button, and shoot it off"]
 	if offers():
-		return ["or throw it at them with V" if worse() else "or it takes the place of your %s" % name_of(loses())]
+		return ["or throw it at enemies with V" if worse() else "or it takes the place of your %s" % name_of(loses())]
 	if how != "in":
 		return []
 	if dark.breath > 0:
@@ -747,7 +747,7 @@ func give() -> void:
 				if g.stats.mag:
 					g.hot = mini(g.stats.mag * 2, HOT)
 			arena.play("bandolier")
-			arena.hud.announce("THEY BURN\nwhat's in your guns now sets them on fire")
+			arena.hud.announce("YOUR SHOTS BURN\nwhat's in your guns now sets enemies on fire")
 		"rag":
 			if got.id:
 				me.kit.add(got.id)
@@ -946,7 +946,7 @@ func climbs_out() -> void:
 		e.clutch.press.speed.x += 3.0
 		e.clutch.next_snap = 0.35
 		e.clutch.hushes = 1.8 # nothing in front of that face
-		arena.hud.announce("YOU'VE GOT HIM")
+		arena.hud.announce("YOU'VE GOT A LIVE ONE")
 	else:
 		e.position = shop.global_position + shop.global_basis.z * 1.15
 

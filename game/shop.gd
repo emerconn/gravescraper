@@ -547,7 +547,7 @@ func blocked() -> String:
 			if hole.wrecked:
 				return "Nobody's in there any more"
 			if arena.is_cleared():
-				return "It only opens while they're after you"
+				return "It only opens while enemies are after you"
 			if arena.coop and arena.coop.arm_in(global_position):
 				return "%s has an arm in there" % arena.coop.arm_in(global_position)
 		"pap":
@@ -622,7 +622,7 @@ func details() -> Array[String]:
 		return Guns.about(item, 0)
 	if kind == "box" and not blocked():
 		if not paid:
-			return ["feel what's against your hand. Let go of F, and out it comes", "it wakes the dead, and nobody pays you for those. And something lives in there"]
+			return ["feel what's against your hand. Let go of F, and out it comes", "it wakes the dead, and you get no money for killing the dead it wakes. And something lives in there"]
 		return ["one more try, and you've paid already" if dark and dark.heads else "once more, and it won't stay in there" if dark and dark.snaps >= dark.PATIENCE else "it sleeps less deeply now" if dark and dark.snaps else "you've paid already"]
 	if kind == "way" and offers and not blocked():
 		return [Floors.TWISTS[offers.twist].bad + ", but " + Floors.TWISTS[offers.twist].good]

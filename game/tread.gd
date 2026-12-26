@@ -147,7 +147,7 @@ func can_be_pulled() -> bool:
 
 # What the tag says about that.
 func offer() -> String:
-	return "[F] Take that ankle" if stands else "[F] Drag him over" if heavy else "[F] Pull him over by the arm"
+	return "[F] Take that ankle" if stands else "[F] Drag the enemy over" if heavy else "[F] Pull the enemy over by the arm"
 
 # What's coming down on your hand, or on you.
 func warns() -> String:

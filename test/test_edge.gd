@@ -516,7 +516,7 @@ func up_over_them(a, p) -> void:
 		check(p.edge.expected() and p.edge.hangs(), "%s: they wait for you" % how)
 		p.edge.looks = 0.0
 		p.health = 100
-		check(p.edge.says() == "[SPACE] Swing up over them" or how != "crowd", "and the tag says what to do (%s)" % p.edge.says())
+		check(p.edge.says() == "[SPACE] Swing up over the enemies" or how != "crowd", "and the tag says what to do (%s)" % p.edge.says())
 		p.rotation.y = atan2(-p.edge.off.x, -p.edge.off.z) + 0.3 # looking out over the city
 		var in_there: Vector3 = -p.edge.off
 		var edge_at: Vector3 = p.edge.top(p.edge.s)

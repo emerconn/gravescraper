@@ -1114,7 +1114,7 @@ func recognize() -> void:
 		var to: Vector3 = e.position + Vector3.UP * 1.5 - eye.origin
 		if e.came_back and to.length() < 18 and to.normalized().dot(-eye.basis.z) > 0.72 and arena.ray(eye.origin, eye.origin + to, Arena.WORLD).is_empty():
 			told = true
-			arena.hud.announce("YOU KNOW THESE" if climbing.size() + arena.alive != 1 else "YOU KNOW THIS ONE")
+			arena.hud.announce("YOU THREW THESE ENEMIES OFF" if climbing.size() + arena.alive != 1 else "YOU THREW THIS ENEMY OFF")
 			return
 
 # You're leaning out, and one of them comes up right in front of your face. It throws you back in.

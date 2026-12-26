@@ -1380,15 +1380,15 @@ func says() -> String:
 	if swung >= 0:
 		return ""
 	if untold("swung") and expected() and room() != Vector3.INF:
-		return "[SPACE] Swing up over them"
+		return "[SPACE] Swing up over the enemies"
 	if below:
-		return "[V] Kick him off" if untold("kick") else ""
+		return "[V] Kick the enemy off" if untold("kick") else ""
 	var w := in_reach()
 	if w and untold("ankle" if w.stands else "arm"):
 		return w.offer()
 	for one: Tread in above:
 		if one.warns() and untold(one.warns()):
-			return {boot = "[A / D] Move your hand", acid = "[A / D] Get out from under him"}[one.warns()]
+			return {boot = "[A / D] Move your hand", acid = "[A / D] Get out from under the enemy"}[one.warns()]
 	if blocked() or w or not untold("climb"):
 		return ""
 	return "[SPACE] Pull yourself up" if room() != Vector3.INF else "[A / D] There's no way up here"
@@ -1397,7 +1397,7 @@ func untold(what: String) -> bool:
 	return arena.hud.learnt(what) < TEACHES
 
 func more() -> Array:
-	return ["Or shoot whoever stands there"] if above.any(func(w: Tread) -> bool: return w.warns() == "boot") and not in_reach() else []
+	return ["Or shoot the enemy who stands there"] if above.any(func(w: Tread) -> bool: return w.warns() == "boot") and not in_reach() else []
 
 # --- A friend's hand ---
 

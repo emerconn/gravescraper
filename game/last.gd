@@ -1051,10 +1051,10 @@ func says() -> String:
 	if not lead():
 		return ""
 	if held != null:
-		return "Shoot him off your leg" if me.weapon().ammo or me.weapon().stats.mag == 0 else "[V] Kick him in the face"
+		return "Shoot the enemy off your leg" if me.weapon().ammo or me.weapon().stats.mag == 0 else "[V] Kick the enemy in the face"
 	if find_hold():
 		return "[F] Hold on"
-	return "[V] Kick him in the face" if not me.weapon().ammo and me.weapon().stats.mag else "Shoot him off your leg"
+	return "[V] Kick the enemy in the face" if not me.weapon().ammo and me.weapon().stats.mag else "Shoot the enemy off your leg"
 
 func more() -> Array:
 	return ["V  kick   F  hold on   R  reload, slowly"] if how == "drags" and lead() else []
@@ -1063,7 +1063,7 @@ func falls_say() -> String: # at first there's nothing you could do, and nothing
 	if t < LOST or enters or grinding > 0.3:
 		return ""
 	if partner and partner.mood == "clings":
-		return "[V] Kick him off"
+		return "[V] Kick the enemy off"
 	if no_window() or fell() > wall.lowest() - 12:
 		return ""
 	return "[F] Hold on" if touching else "[W] To the wall"
@@ -1591,7 +1591,7 @@ func plunge(note: PackedByteArray, how_often: int, all: Array, spots := []) -> v
 	site = null
 	prepare()
 	me.health = maxi(me.health, 1)
-	arena.hud.announce("THEY HAVE ALL OF YOU")
+	arena.hud.announce("THE DEAD HAVE ALL OF YOU")
 	arena.play("taken_together")
 	if me.edge.how: # you hang there already
 		slips_soon()

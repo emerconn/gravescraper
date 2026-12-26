@@ -636,7 +636,7 @@ func by_the_throat(a, p) -> void:
 	await frames(70)
 	Input.action_release("forward")
 	a.hud.known = {}
-	check(p.grabs.tag() == "[F] Tip him over the edge", "at the edge the tag says so (%s)" % p.grabs.tag())
+	check(p.grabs.tag() == "[F] Tip the enemy over the edge", "at the edge the tag says so (%s)" % p.grabs.tag())
 	await tap("use")
 	await frames(110)
 	check(not is_instance_valid(e) or e.position.y < -2, "walked to the edge and let go, it goes over")
@@ -922,7 +922,7 @@ func what_it_is(a, p) -> void:
 		l.attack = 0
 		check(await until(func() -> bool: return l.rides != null, 4.0) and held(p, e) and p.leech == null, "a parasite lands on the one you hold")
 		await frames(20)
-		check(l.links[0].global_position.distance_to(e.pieces[1].mesh.global_position) < 0.6 and p.grabs.tag() == "[V] Kick them both off", "and hangs on its back (%.2f m)" % l.links[0].global_position.distance_to(e.pieces[1].mesh.global_position))
+		check(l.links[0].global_position.distance_to(e.pieces[1].mesh.global_position) < 0.6 and p.grabs.tag() == "[V] Kick both enemies off", "and hangs on its back (%.2f m)" % l.links[0].global_position.distance_to(e.pieces[1].mesh.global_position))
 		match does:
 			"waits":
 				await until(func() -> bool: return p.leech != null, 2.5)

@@ -224,7 +224,7 @@ func a_few_times(a, p) -> void:
 			break
 	check(p.grabs.what == "throat", "somebody stood there all the time (%d frames)" % (Engine.get_physics_frames() - began))
 	check(shown == 4 and secs < 9 and longest < 2.2, "GRAB HIM BY THE THROAT is there %d times, %.1f seconds in all, and then never again" % [shown, secs])
-	check(a.hud.learnt("saw Grab him by the throat") == 4 and a.hud.learnt("throat") == 0, "and that's remembered, though you never did it")
+	check(a.hud.learnt("saw Grab the enemy by the throat") == 4 and a.hud.learnt("throat") == 0, "and that's remembered, though you never did it")
 	e.free()
 
 func it_waits_its_turn(a, p) -> void:

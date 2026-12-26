@@ -1264,7 +1264,7 @@ func rings(secs: float) -> void:
 	listen_to(bell.middle(), Bell.LISTENS + 0.3)
 	for e in arena.get_tree().get_nodes_in_group("enemies"):
 		came(e)
-	arena.hud.announce("YOU'VE CALLED THEM\nkill them all before it hangs still")
+	arena.hud.announce("YOU'VE CALLED EVERY ENEMY\nkill all enemies before the bell hangs still")
 
 # --- For somebody who comes in the middle of it ---
 
@@ -1325,7 +1325,7 @@ func hear_bell(rings: Variant) -> void:
 
 func cheat(what: String) -> String:
 	if not leads():
-		return "Only whoever has been here longest can do that"
+		return "Only the player who has been here longest can do that"
 	match what:
 		"above":
 			if not arena.next:
@@ -1341,7 +1341,7 @@ func cheat(what: String) -> String:
 			bell.rung = false
 			bell.dumb = false
 			ring()
-			return "All of them"
+			return "All enemies"
 		"last":
 			for e in arena.get_tree().get_nodes_in_group("enemies"):
 				if e.kind in PLAIN:
@@ -1353,9 +1353,9 @@ func cheat(what: String) -> String:
 			if arena.goal:
 				mood = "stream"
 				surge(8)
-				return "They've heard it"
+				return "The enemies have heard it"
 			if arena.next or arena.to_spawn <= 0:
-				return "There's nobody left to come"
+				return "No enemies left to come"
 			mood = "lull"
 			arena.timer = 0.0
 			plan()

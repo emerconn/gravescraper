@@ -455,20 +455,20 @@ func words() -> Array:
 	if waiting and net.others():
 		return ["JOINING", "waiting for the others to tell you what's going on", -1]
 	if arena.player.down and arena.player.last.lead():
-		return ["THEY'VE GOT YOU", "shoot him off your leg, kick him (V), hold on to something (F)", -1]
+		return ["THE DEAD HAVE YOU", "shoot the enemy off your leg, kick (V), hold on to something (F)", -1]
 	if arena.player.down:
 		return ["YOU'RE DOWN", "a friend next to you gets you up, and so does clearing the floor" if all_down <= 0 else "your friend is in the menu, and has %d seconds" % ceili(maxf(time_left, 0)), helped]
 	if helping > 0:
 		return ["HELPING", "stay close", helping]
 	for id: int in mates:
 		if mates[id].hauled and mates[id].visible and mates[id].global_position.distance_to(arena.player.position) < 9:
-			return ["%s IS BEING DRAGGED AWAY" % name_of(id), "shoot him off their leg", -1]
+			return ["%s IS BEING DRAGGED AWAY" % name_of(id), "shoot the enemy off your friend's leg", -1]
 	if arena.next and up:
 		var late := net.others().filter(func(id: int) -> bool: return mates.has(id) and not mates[id].up and not net.silent(id)).map(name_of)
 		if late:
 			return ["WAITING FOR " + " AND ".join(late), "the next floor begins when everybody is up here, or in %d seconds" % ceili(maxf(goes_in, 0)), -1]
 	elif arena.next and all_up > 0 and goes_in < 20 and not arena.shop:
-		return ["THE OTHERS ARE UPSTAIRS", "they go on in %d seconds, and you with them" % ceili(maxf(goes_in, 0)), goes_in / 20]
+		return ["YOUR FRIENDS ARE UPSTAIRS", "the next floor begins in %d seconds, for you too" % ceili(maxf(goes_in, 0)), goes_in / 20]
 	return []
 
 # --- Whose it is ---
@@ -952,7 +952,7 @@ func hear(from: int, what: String, v: Array) -> void:
 		"cradle": # they've fallen, and hang under the edge there
 			if fits(v, [TYPE_VECTOR3, TYPE_VECTOR3]):
 				arena.player.last.hang_cradle(v[0], v[1], from)
-				arena.hud.announce("%s FELL\nHaul them up at the edge" % name_of(from))
+				arena.hud.announce("%s FELL\nHaul your friend up at the edge" % name_of(from))
 		"lift": # somebody's gravity gun has a friend, or lets go of them (flight.gd)
 			if fits(v, [TYPE_INT]) and mates.has(from) and (v[0] < 0 or v[0] == net.me or mates.has(v[0])):
 				arena.player.flight.hear(from, what, v)

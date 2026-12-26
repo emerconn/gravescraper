@@ -778,7 +778,7 @@ func use() -> void:
 		drop_hold()
 
 func says() -> String:
-	return "He has you by the leg. Shoot him, or kick him off with V" if clutch != null and arena.hud.learnt("leg") < 4 else ""
+	return "An enemy has you by the leg. Shoot, or kick with V" if clutch != null and arena.hud.learnt("leg") < 4 else ""
 
 # Your fist round it, with your arm stretched.
 func fist() -> Transform3D:

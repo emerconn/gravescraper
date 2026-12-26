@@ -397,14 +397,14 @@ func prompt() -> String:
 	if known: # you only want to hit it
 		var off: Vector3 = middle() - arena.player.camera.global_position
 		return "[V] RING IT" if not dumb and off.length() < 2.6 and off.normalized().dot(-arena.player.camera.global_basis.z) > 0.8 else ""
-	return "TOO LATE. IT'S LOST ITS TONGUE" if dumb else "SHOOT IT: THEY ALL COME NOW"
+	return "TOO LATE. IT'S LOST ITS TONGUE" if dumb else "SHOOT IT: ALL ENEMIES COME NOW"
 
 func details() -> Array[String]:
 	var all: Array[String] = []
 	if not known and dumb and number > 1:
-		all.append("ring the next one before the last of them come")
+		all.append("ring the next one before the last enemies come")
 	elif not known and not dumb: # you've never seen a coffin on the first floor
-		all.append("more of them, all at once. Dead before it hangs still: one more coffin" if number > 1 else "all of them at once, and half as many again")
+		all.append("more enemies, all at once. All dead before it hangs still: one more coffin" if number > 1 else "all enemies at once, and half as many again")
 	return all
 
 # --- Those who want it ---

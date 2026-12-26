@@ -187,11 +187,11 @@ func says() -> String:
 	if not loose or t < PULL.over or swing < 1.2 or me.grabs.what not in ["", "throat"]: # what's before you comes first, and there F does something else
 		return ""
 	if arena.hud.learnt("cuts") < 3:
-		return "[V] Cut them in half"
+		return "[V] Cut enemies in half"
 	return "[V] Keep it down: into your belt" if arena.hud.learnt("stowed") < 1 and me.grabs.what == "" and arena.near(me.position, 9.0).is_empty() else ""
 
 func more() -> Array:
-	return ["each of them takes a piece out of the blade"] if says().begins_with("[V]") else []
+	return ["each enemy takes a piece out of the blade"] if says().begins_with("[V]") else []
 
 func out() -> bool:
 	return me.holds.has("axe")

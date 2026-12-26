@@ -811,7 +811,7 @@ func shows_rise(before: float) -> void:
 		arena.play("unearth", from_hole, 0.8, 4)
 		if not arena.rest.named: # while there's only earth to see. The letters are gone when it stands there and looks at you
 			arena.rest.named = true
-			arena.hud.announce("THE REST OF THEM" + ("\nshoot it in two" if arena.hud.learnt("heap") < 3 else ""))
+			arena.hud.announce("THE REST OF THE DEAD" + ("\nshoot it in two" if arena.hud.learnt("heap") < 3 else ""))
 			arena.hud.learn.call("heap")
 		arena.player.shake = maxf(arena.player.shake, 0.5)
 	for k in 4:

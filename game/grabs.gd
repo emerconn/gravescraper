@@ -135,7 +135,7 @@ func find_axe() -> Variant:
 			there.append(g.e)
 	return closest(there.filter(in_reach), ALL.axe.near, ALL.axe.ahead)
 
-func says_axe(it: Node3D) -> String: return "[F] Pull it out of his skull" if it is Arena.Enemy else "[F] Take the axe"
+func says_axe(it: Node3D) -> String: return "[F] Pull the axe out of the skull" if it is Arena.Enemy else "[F] Take the axe"
 
 func take_axe(it: Node3D) -> void:
 	if it is Arena.Enemy:
@@ -234,8 +234,8 @@ func says_throat(e: Node3D) -> String:
 	if me.graft.blow or arena.collapse: # not in the way of that, and down there you have to see where you run
 		return ""
 	if Throat.way_to(e, me) is Vector2i:
-		return "[F] Punch through, and grab him" if arena.hud.learnt("punch") < 3 else ""
-	return "[F] Grab him by the throat" if arena.hud.learnt("throat") < TEACHES else ""
+		return "[F] Punch through, and grab the enemy" if arena.hud.learnt("punch") < 3 else ""
+	return "[F] Grab the enemy by the throat" if arena.hud.learnt("throat") < TEACHES else ""
 
 func take_throat(e: Node3D) -> void:
 	Throat.new(me, e)
@@ -249,5 +249,5 @@ func more_arm(b: Node3D) -> Array[String]: return me.graft.quality(b)
 func take_arm(b: Node3D) -> void: me.graft.takes(b)
 
 func find_club() -> Variant: return me.graft.finds_club(ALL.club.near, ALL.club.ahead)
-func says_club(_b: Node3D) -> String: return "[F] Beat them with his arm"
+func says_club(_b: Node3D) -> String: return "[F] Beat enemies with this arm"
 func take_club(b: Node3D) -> void: me.graft.takes_club(b)

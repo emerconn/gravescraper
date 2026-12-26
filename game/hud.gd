@@ -974,7 +974,7 @@ func paint_levers() -> void:
 	var worn: bool = suit.mood == "worn"
 	var seen := clampf(suit.t * 5, 0, 1) if worn else 1.0
 	var at := ink.size - Vector2(16 - 30 * (1 - seen), 20)
-	for it: Array in [["F", "climb out"], ["R", "blow it up"], ["C", "ram them"], ["SPACE", "jets"], ["RIGHT", "grab. Let go: throw. Keep on: crush"], ["CLICK", "cannon"]].slice(0 if worn else 2): # there's no way back once it's going up
+	for it: Array in [["F", "climb out"], ["R", "blow it up"], ["C", "ram enemies"], ["SPACE", "jets"], ["RIGHT", "grab. Let go: throw. Keep on: crush"], ["CLICK", "cannon"]].slice(0 if worn else 2): # there's no way back once it's going up
 		at.y -= label(at, it[0], it[1], AMBER, seen, false)
 	signs.takes("levers", Rect2(at.x - 380, at.y, 396, ink.size.y - at.y))
 	if not worn:

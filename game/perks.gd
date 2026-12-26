@@ -15,23 +15,23 @@ const ALL := {
 	dominoes = {name = "DOMINOES", what = "thrown zombies throw the next", build = "evictor", color = "ffb040"},
 	evict = {name = "EVICTION BONUS", what = "off the roof: $150 and 15 health", build = "evictor", color = "ffb040"},
 	boots = {name = "STEEL TOES", what = "sprint to send zombies flying", build = "evictor", color = "ffb040"},
-	dance = {name = "LAST DANCE", what = "dodge into or past them: they fly", build = "evictor", color = "ffb040"},
+	dance = {name = "LAST DANCE", what = "each dodge hurls enemies away", build = "evictor", color = "ffb040"},
 	# The Butcher: in pieces, please.
 	saw = {name = "BONE SAW", what = "limbs come off twice as easily", build = "butcher", color = "ff4a4a"},
-	drinker = {name = "BLOOD DRINKER", what = "heals you for every limb they lose", build = "butcher", color = "ff4a4a"},
-	splash = {name = "SPLASH ZONE", what = "crawlers explode when they die", build = "butcher", color = "ff4a4a"},
+	drinker = {name = "BLOOD DRINKER", what = "heals you for every limb you shoot off", build = "butcher", color = "ff4a4a"},
+	splash = {name = "SPLASH ZONE", what = "crawlers explode when killed", build = "butcher", color = "ff4a4a"},
 	# The Undertaker: one shot each.
 	kin = {name = "NEXT OF KIN", what = "headshot kills jump to another", build = "undertaker", color = "b06bff"},
 	steady = {name = "STEADY HANDS", what = "1 in 5 headshots costs no ammo", build = "undertaker", color = "b06bff"},
 	words = {name = "LAST WORDS", what = "the last round does 4x the damage", build = "undertaker", color = "b06bff"},
 	# Cold Storage: keep them on ice.
-	frost = {name = "COLD HANDS", what = "your shots slowly freeze them", build = "cold", color = "7adfff"},
+	frost = {name = "COLD HANDS", what = "your shots slowly freeze enemies", build = "cold", color = "7adfff"},
 	shards = {name = "SHARDS", what = "frozen ones burst wide and chill", build = "cold", color = "7adfff"},
 	# These belong to two builds, and are worth most to somebody who has some of both.
 	punt = {name = "PUNT", what = "V kicks crawlers off the roof", build = "evictor", also = "butcher", color = "ff8a3a"},
 	curling = {name = "CURLING", what = "V slides frozen ones into others", build = "evictor", also = "cold", color = "b8d8a8"},
-	sendoff = {name = "SEND-OFF", what = "headshots hurl them at the rest", build = "undertaker", also = "evictor", color = "e07ac0"},
-	chill = {name = "COLD CASE", what = "headshot kills freeze those near", build = "undertaker", also = "cold", color = "8a9aff"},
+	sendoff = {name = "SEND-OFF", what = "headshots hurl enemies at others", build = "undertaker", also = "evictor", color = "e07ac0"},
+	chill = {name = "COLD CASE", what = "headshot kills freeze enemies near", build = "undertaker", also = "cold", color = "8a9aff"},
 	trophies = {name = "TROPHY HUNTER", what = "+5% damage a head, until hurt", build = "butcher", also = "undertaker", color = "e05ac8"},
 	locker = {name = "MEAT LOCKER", what = "cold ones lose a limb every hit", build = "cold", also = "butcher", color = "ff9ab0"},
 }

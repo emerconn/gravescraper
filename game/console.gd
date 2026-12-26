@@ -23,7 +23,7 @@ floor <number>      go straight to a floor. 7 hangs from a crane
 back [number]       a floor you've been on, as you left it, in the dark. The one below if you don't say
 tip [degrees]       the floor leans the way you look, 14 if you don't say. 0 is level again
 kill                kills every zombie
-thrown [how many]   so many of those you threw off are on their way back up
+thrown [how many]   so many of enemies you threw off are climbing back up back up
 see                 everybody who's here, through walls, and what the floor still waits for (again to turn off)
 clear               finishes this floor, so you can see the coffins
 die                 they get you: dragged by the ankle
@@ -243,7 +243,7 @@ func run(line: String) -> String:
 				return "Not while the stairs are open"
 			arena.carriers.asked = id
 			arena.spawn_enemy()
-			return {bomb = "He has a warhead on his back", ammo = "He's hung with belts", axe = "There's an axe in his skull"}[id] + ", and he's coming"
+			return {bomb = "An enemy with a warhead on the back", ammo = "An enemy hung with ammo belts", axe = "An enemy with an axe in the skull"}[id] + " is coming"
 		"spawn":
 			var id := find(arg, Enemy.KINDS.merged(Enemy.FLIERS).merged(Enemy.GIANTS))
 			if not id:
@@ -267,7 +267,7 @@ func run(line: String) -> String:
 			if number < 1:
 				return "Which floor?"
 			if arena.collapse and arena.collapse.how != "run":
-				return "There's nothing left of them"
+				return "That floor has collapsed"
 			arena.go_to_floor(number)
 			return "Floor %d" % number
 		"back":
@@ -275,7 +275,7 @@ func run(line: String) -> String:
 			if arena.coop or to not in arena.memory.notes and to != arena.wave:
 				return "Not with friends" if arena.coop else "You haven't been there in this run, or too long ago"
 			if arena.collapse and arena.collapse.how != "run":
-				return "There's nothing left of them"
+				return "That floor has collapsed"
 			arena.go_back(to)
 			return "Floor %d, as you left it" % to
 		"tip":
@@ -331,13 +331,13 @@ func run(line: String) -> String:
 			return "Done"
 		"thrown":
 			arena.debt.owe(clampi(number, 1, arena.debt.MOST))
-			return "%d on the wall. Lean over the edge. They arrive %s" % [arena.debt.climbing.size(), "once only a few are left here" if arena.debt.left == 0 else "in %d floors" % arena.debt.left]
+			return "%d on the wall. Lean over the edge. The enemies arrive %s" % [arena.debt.climbing.size(), "once only a few are left here" if arena.debt.left == 0 else "in %d floors" % arena.debt.left]
 		"die": # as if the next blow had killed you
 			if p.last.how or p.edge.how or p.down or p.suit:
 				return "Not now"
 			var by: Array = arena.near(p.position, 12)
 			p.done_for(by[0].position if by else p.position - p.basis.z)
-			return "They've got you"
+			return "The dead have you"
 		"fall": # past your own floors
 			if p.edge.how != "hangs" and not p.suit:
 				run("edge")
@@ -428,9 +428,9 @@ class Seer extends Control:
 		if get_tree().get_node_count_in_group("bowing"):
 			all.append("one is still dying")
 		if arena.debt.phase:
-			all.append("those you threw off are on their way")
+			all.append("enemies you threw off are climbing back up")
 		if arena.next == null and arena.rest.unfinished():
-			all.append("what's left of them crawls to a grave")
+			all.append("torn-off limbs crawl to a grave")
 		if arena.goal and not arena.goal.done:
 			all.append("a job to do")
 		if arena.next:

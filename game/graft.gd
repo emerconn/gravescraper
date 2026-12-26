@@ -303,7 +303,7 @@ func finds_club(near: float, ahead: float) -> Node3D:
 
 func prompt(b: Node3D) -> String:
 	var it: Dictionary = b.get_meta("arm")
-	return "[F] Nail this one on instead" if how == "on" else "[F] Nail its claws on" if it.does == "claws" else "[F] Nail the stone arm on" if is_stone(it) else "[F] Nail his arm on"
+	return "[F] Nail this one on instead" if how == "on" else "[F] Nail its claws on" if it.does == "claws" else "[F] Nail the stone arm on" if is_stone(it) else "[F] Nail this arm on"
 
 # What you left of it, and how to do better.
 func quality(b: Node3D) -> Array[String]:
@@ -987,15 +987,15 @@ func says() -> String:
 		return ""
 	if t < 5 or wakes > 0: # until you've really done it, and met somebody with it
 		if arena.hud.learnt("met " + arm.does) < TEACHES:
-			return {fist = "[V] Punch them with his fist", claws = "[V] Slash them with his claws"}[arm.does]
+			return {fist = "[V] Punch enemies with the big fist", claws = "[V] Slash enemies with the claws"}[arm.does]
 		if arm.does == "fist" and arena.hud.learnt("pounds") < POUNDS:
 			return "[V] Keep it down: jump, and slam the floor"
 	if arena.hud.learnt("torn") < 1 and t > 12 and wakes <= 0 and up <= 0.5 and me.grabs.what == "":
-		return "[F] Keep it down: tear his arm off"
+		return "[F] Keep it down: tear the arm off"
 	return ""
 
 func more() -> Array:
-	return ["a head or a leg, wherever you look"] if says() == "[V] Slash them with his claws" else []
+	return ["a head or a leg, wherever you look"] if says() == "[V] Slash enemies with the claws" else []
 
 # --- It comes off again ---
 

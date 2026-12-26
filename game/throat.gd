@@ -138,20 +138,20 @@ func says() -> String:
 		return ""
 	var hud = arena.hud
 	if is_instance_valid(rider):
-		return "[V] Kick them both off"
+		return "[V] Kick both enemies off"
 	if hatching > 0:
-		return "[V] Kick him off, before it's out"
+		return "[V] Kick the enemy off, before it's out"
 	if by_leg:
 		return "[V] Throw it, before it bursts" if hud.learnt("throw") < 3 else ""
 	if hud.learnt("tip") < 3 and at_edge(1.9):
-		return "[F] Tip him over the edge"
+		return "[F] Tip the enemy over the edge"
 	if t < 0.4 or t > 6 or chin > 0:
 		return ""
 	if hud.learnt("kick") < 2:
-		return "[V] Kick him off" if not me.graft.fist() else "[V] Squeeze him"
+		return "[V] Kick the enemy off" if not me.graft.fist() else "[V] Squeeze the enemy"
 	if hud.learnt("chin") < 2 and not back_to_you:
-		return "Right click puts your gun under his chin"
-	return "[F] Let go of him" if hud.learnt("throat") < 8 and hud.learnt("dropped") < 1 else ""
+		return "Right click puts your gun under the chin"
+	return "[F] Let go of the enemy" if hud.learnt("throat") < 8 and hud.learnt("dropped") < 1 else ""
 
 func use() -> void:
 	if t > SURE: # not the same F twice, if you were in a hurry

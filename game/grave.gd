@@ -403,7 +403,7 @@ func close_lid(shut: bool, delta: float) -> void:
 		for side: float in [-1.0, 1.0]:
 			him.add_child(Arena.mesh_box(Vector3(0.075, 0.05, 0.03), dark.call(0.17), Vector3(side * 0.088, 0.06, -0.197)))
 		lid.add_child(him)
-		var says := written("YOU SHOULD ONLY JUST SEE HIM", 0.034, DIM)
+		var says := written("YOU SHOULD ONLY JUST SEE THIS FACE", 0.034, DIM)
 		says.position = Vector3(0.62, -0.42, 0.02)
 		lid.add_child(says)
 	if not lid:

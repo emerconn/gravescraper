@@ -998,7 +998,7 @@ func _physics_process(delta: float) -> void:
 		pointing = SILENCE
 		if not met and arena.hud.learnt("crawls") < 3:
 			arena.hud.learn.call("crawls")
-			arena.hud.announce("NOT ALL OF THEM ARE DEAD\nwhat's left of them still crawls")
+			arena.hud.announce("NOT EVERYTHING IS DEAD\ntorn-off limbs still crawl")
 	if not leads():
 		return
 	if is_open():
@@ -1066,7 +1066,7 @@ func welcome() -> void:
 	if not followed and arena.hud.learnt("came along") < 2:
 		followed = true
 		arena.hud.learn.call("came along")
-		arena.hud.announce("THEY CAME UP WITH YOU\nwhat you let get away below is in this grave")
+		arena.hud.announce("THE LIMBS CAME UP WITH YOU\nwhat you let get away below is in this grave")
 
 func died(_e: Node3D) -> void:
 	killed += 1
@@ -1545,7 +1545,7 @@ func cave_in(what: int) -> void:
 		arena.dig(hole + Vector3(randfn(0, 0.3), 0.1, randfn(0, 0.4)), 2.2)
 	sounds("collapse", hole, 1.2, 2)
 	arena.player.shake = maxf(arena.player.shake, clampf(1.1 - hole.distance_to(arena.player.position) / 12, 0, 0.9))
-	arena.hud.announce("THEY STAY DOWN")
+	arena.hud.announce("THE DEAD STAY DOWN")
 	get_tree().create_timer(0.35, false).timeout.connect(bring_up.bind(what)) # that was enough for one frame
 
 func bring_up(what: int) -> void:
@@ -1661,7 +1661,7 @@ func prompt() -> String:
 	if risen or arena.player.hands_full():
 		return ""
 	if at_grave():
-		return "[V] Stamp them back down"
+		return "[V] Stamp the limbs back down"
 	if arena.hud.learnt("stamp") < 3 and strays and at_boots(looks_down()).any(func(s: Stray) -> bool: return s.mood == "crawls"):
 		return "[V] Stamp on it" if looks_down() else "[V] Kick it away"
 	return ""
@@ -1671,7 +1671,7 @@ func prompt() -> String:
 func next_place() -> Variant:
 	if not is_open() or not hole.is_finite() or pointing <= 0 or arena.goal and arena.goal.next_place():
 		return null
-	return [hole + Vector3.UP * 1.5, "THEY GATHER", 3.0]
+	return [hole + Vector3.UP * 1.5, "THE LIMBS GATHER", 3.0]
 
 func blasted(at: Vector3, reach: float, damage: int) -> void:
 	if damage < 40:

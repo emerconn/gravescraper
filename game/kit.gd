@@ -15,11 +15,11 @@ const Judge := preload("res://game/judge.gd")
 const SLOTS := 2
 # what: for the stand. price: there. go: when it leaves your hands, over: when you have your gun again, in seconds.
 const ALL := {
-	drone = {name = "GUN DRONE", what = "flies around you and shoots them", price = 1500, color = "7adfff", go = 0.86, over = 1.2},
+	drone = {name = "GUN DRONE", what = "flies around you, shoots enemies", price = 1500, color = "7adfff", go = 0.86, over = 1.2},
 	kamikaze = {name = "KAMIKAZE DRONE", what = "dives into the thickest crowd", price = 2000, color = "ff7a4a", go = 0.84, over = 1.2},
 	pit = {name = "BOTTOMLESS GRAVE", what = "drags in everyone around it", price = 2500, color = "b06bff", go = 0.84, over = 1.2},
 	judge = {name = "JUDGEMENT", what = "fire from the sky, where you look", price = 4000, color = "fff0b0", go = 0.86, over = 1.3},
-	apache = {name = "APACHE", what = "circles the tower and tears them up", price = 6000, color = "ff4a3a", go = 0.92, over = 1.25},
+	apache = {name = "APACHE", what = "circles the tower, shreds enemies", price = 6000, color = "ff4a3a", go = 0.92, over = 1.25},
 	mech = {name = "IRON COFFIN", what = "a walking tank from the sky. Climb in", price = 7500, color = "ffb040", go = 0.86, over = 1.2},
 }
 # What's new after which floor. The higher you get, the wilder it is, and the first one of each is a present.

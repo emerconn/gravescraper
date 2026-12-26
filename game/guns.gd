@@ -32,7 +32,7 @@ const ALL := {
 	sawed_off = {
 		weight = 2.6, name = "SAWED-OFF", what = "strong up close, weak far away", floor = 2, price = 500, damage = 26, pellets = 10, spread = 0.11, choke = 0.3, delay = 0.45, mag = 2, reserve = 48, reload = 2.2, knock = 15.0, fade = [5.0, 16.0, 0.08], glow = "ff9a40",
 		muzzle = -0.5,
-		pap = {name = "EVICTION NOTICE", what = "throws everyone near them too", damage = 54, pellets = 14, mag = 4, reserve = 80, knock = 24.0, shove = 4.0},
+		pap = {name = "EVICTION NOTICE", what = "throws nearby enemies too", damage = 54, pellets = 14, mag = 4, reserve = 80, knock = 24.0, shove = 4.0},
 	},
 	smg = {
 		shells = true, weight = 2.4, name = "SMG", what = "light, so you run faster", floor = 3, price = 1000, damage = 22, spread = 0.02, delay = 0.07, auto = true, mag = 32, reserve = 224, reload = 1.8, run = 1.15, glow = "5dff8f",
@@ -50,7 +50,7 @@ const ALL := {
 		pap = {name = "OVERTIME", what = "fires faster the longer you hold it", damage = 75, mag = 50, reserve = 350, ramp = true},
 	},
 	nail_gun = {
-		weight = 3.4, name = "NAIL GUN", what = "slows them and pins them to walls", floor = 6, price = 1750, damage = 65, delay = 0.17, auto = true, mag = 24, reserve = 168, reload = 2.2, nail = true, glow = "d8d8e0",
+		weight = 3.4, name = "NAIL GUN", what = "slows and pins enemies to walls", floor = 6, price = 1750, damage = 65, delay = 0.17, auto = true, mag = 24, reserve = 168, reload = 2.2, nail = true, glow = "d8d8e0",
 		muzzle = -0.36,
 		pap = {name = "COFFIN MAKER", what = "nails explode a second later", damage = 110, mag = 40, reserve = 280, fuse = 3.0},
 	},
@@ -61,7 +61,7 @@ const ALL := {
 	},
 	# Wonder weapons: mystery box only.
 	crossbow = { # flies: how fast its bolts go, in m/s.
-		weight = 4.5, name = "CROSSBOW", what = "bolts pin them to walls", floor = 7, price = 2000, mode = "arrow", bolt = true, flies = 62.0, damage = 330, nail = true, delay = 0.4, mag = 1, reserve = 24, reload = 2.0, glow = "ff6a3a",
+		weight = 4.5, name = "CROSSBOW", what = "bolts pin enemies to walls", floor = 7, price = 2000, mode = "arrow", bolt = true, flies = 62.0, damage = 330, nail = true, delay = 0.4, mag = 1, reserve = 24, reload = 2.0, glow = "ff6a3a",
 		muzzle = -0.55,
 		pap = {name = "HEARTSTOPPER", what = "three bolts at once, through two", damage = 420, pellets = 3, spread = 0.045, pierce = 1, reserve = 36},
 	},
@@ -77,7 +77,7 @@ const ALL := {
 		pap = {name = "THE LAST VOLT", what = "lightning jumps to 14 zombies", damage = 600, chain = 14, mag = 16, reserve = 96},
 	},
 	gravity = {
-		weight = 7.5, name = "GRAVITY GUN", what = "hurls them, a friend, or yourself", wonder = true, mode = "well", damage = 250, radius = 7.0, delay = 0.35, mag = 4, reserve = 24, reload = 2.4, glow = "b06bff",
+		weight = 7.5, name = "GRAVITY GUN", what = "hurls enemies, a friend, or yourself", wonder = true, mode = "well", damage = 250, radius = 7.0, delay = 0.35, mag = 4, reserve = 24, reload = 2.4, glow = "b06bff",
 		muzzle = -0.45,
 		pap = {name = "EVENT HORIZON", what = "pulls from much further away", damage = 800, radius = 11.0, mag = 8, reserve = 40},
 	},
@@ -87,7 +87,7 @@ const ALL := {
 		pap = {name = "THE HARVEST", what = "longer reach, twice the healing", damage = 900, reach = 5.5, heal = 15},
 	},
 	freeze = {
-		weight = 6.0, name = "FREEZE RAY", what = "freezes them, then they shatter", wonder = true, mode = "frost", damage = 6, chill = 0.2, pierce = 1, delay = 0.08, auto = true, mag = 60, reserve = 300, reload = 2.3, glow = "a8f0ff", shatter = 150,
+		weight = 6.0, name = "FREEZE RAY", what = "freezes and shatters enemies", wonder = true, mode = "frost", damage = 6, chill = 0.2, pierce = 1, delay = 0.08, auto = true, mag = 60, reserve = 300, reload = 2.3, glow = "a8f0ff", shatter = 150,
 		muzzle = -0.5,
 		pap = {name = "ABSOLUTE ZERO", what = "freezes twice as fast, through six", damage = 14, chill = 0.4, pierce = 5, mag = 100, reserve = 500, shatter = 500},
 	},

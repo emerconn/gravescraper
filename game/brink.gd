@@ -351,7 +351,7 @@ static func prompt(p: CharacterBody3D) -> String:
 		if e.upset and e.upset.has_method("sway"):
 			return "[V] One more push" if e.upset.mood in ["sways", "hops"] else ""
 		if there == "" and can(e) and not e.upset and edge(e, e.position - p.position):
-			there = "[V] Shove him over the edge"
+			there = "[V] Shove the enemy over the edge"
 	return there
 
 # --- What becomes of him ---
@@ -477,7 +477,7 @@ class Sleeve:
 	func use() -> void:
 		brink.drops_off()
 	func says() -> String:
-		return "[V] Knock him off your arm" if brink.arena.hud.learnt("sleeve") < GRABS else ""
+		return "[V] Knock the enemy off your arm" if brink.arena.hud.learnt("sleeve") < GRABS else ""
 
 func grabs(p: CharacterBody3D) -> void:
 	hangs_on = Sleeve.new(self)
