@@ -1029,14 +1029,17 @@ func add_shops(root: Node3D, plan: Dictionary, floor_number: int) -> Dictionary:
 		root.add_child(it)
 	return taken
 
+# Whether everything up there is wet, and everybody.
+func rains_on(floor_number: int) -> bool:
+	return Floors.theme(tower_seed, floor_number).shell != "inside" and Floors.weather(tower_seed, floor_number) in ["rain", "storm"]
+
 # What a floor is laid out of. What stands on it isn't known here: the mason tells its own (Laid.about).
 func ground_of(floor_number: int) -> Paint:
 	if floor_number not in grounds:
 		for n: int in grounds.keys().filter(func(k: int) -> bool: return absi(k - floor_number) > 2): # or their pictures stay for good
 			grounds.erase(n)
 		var look := Floors.theme(tower_seed, floor_number)
-		var rains: bool = look.shell != "inside" and Floors.weather(tower_seed, floor_number) in ["rain", "storm"]
-		grounds[floor_number] = Paint.ground(Laid.OF[look.name][0], Color(look.ground), Color(look.line), float(rains))
+		grounds[floor_number] = Paint.ground(Laid.OF[look.name][0], Color(look.ground), Color(look.line), float(rains_on(floor_number)))
 	return grounds[floor_number]
 
 func slab(root: Node3D, area: Rect2, mat: Material) -> void:

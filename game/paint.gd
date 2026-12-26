@@ -167,14 +167,15 @@ void fragment() {
 		float far = clamp(length(fwidth(p)) * 0.75 - 0.3, 0.0, 1.0); // too small to see from there
 		float a = mix(rnd(c), 0.5, far), of = like > 0.0 ? like : COLOR.a;
 		if (of > 0.87) { // cloth, leather, hair: threads
-			paint *= dyed.rgb * (0.86 + 0.24 * a) * (1.0 + (mod(c.x + c.y, 2.0) - 0.5) * 0.09 * (1.0 - far));
-			rough = 0.93;
+			paint *= dyed.rgb * (0.86 + 0.24 * a) * (1.0 + (mod(c.x + c.y, 2.0) - 0.5) * 0.09 * (1.0 - far)) * (1.0 - 0.1 * wet);
+			rough = 0.93 - wet * (0.32 + 0.2 * a); // soaked with rain
 		} else if (of > 0.62) { // skin: pores, and veins that come up in places
 			float vein = abs(sin(q.x * 21.0 + sin(q.y * 29.0) * 1.5 + sin(q.y * 13.0 + q.x * 8.0) * 1.9));
 			float here = smoothstep(-0.05, 0.3, sin(q.x * 8.0 + 1.3) * sin(q.y * 7.0 + 0.4));
 			paint *= pale.rgb * (0.9 + 0.17 * a - 0.22 * step(0.95, a));
 			paint = mix(paint, paint * vec3(0.52, 0.42, 0.66), (1.0 - smoothstep(0.05, 0.16, vein)) * here * 0.85);
-			rough = 0.66 - 0.2 * a;
+			rough = 0.62 - 0.2 * a - wet * 0.26; // it runs down them
+			NORMAL = normalize(NORMAL + (right * (a - 0.5) + under * (fract(a * 37.0) - 0.5)) * (0.12 + 0.2 * wet) * (1.0 - far));
 		} else if (of > 0.37) { // wet: clots, and it glistens
 			vec2 lump = floor((c + 2.0 * vec2(sin(c.y * 0.9), sin(c.x * 1.3))) / 3.0); // clots, each as big as three pores or so
 			float b = mix(rnd(lump + 71.0), 0.5, far);

@@ -9,6 +9,7 @@ const Giants := preload("res://game/giants.gd")
 const Faces := preload("res://game/faces.gd")
 const Tint := preload("res://game/tint.gd")
 const LOOKS := 4
+const TWO_FACED := ["walker", "runner", "spitter", "host"] # there are so many of these that each body comes with two heads: "head" and "headb"
 const PARTS := ["chest", "head", "hips", "thigh0", "thigh1", "shin0", "shin1", "arm0", "arm1", "hand0", "hand1"]
 const SHAPES := { # size, and how many blocks
 	chest = [Vector3(0.6, 0.5, 0.34), Vector3i(8, 7, 5)],
@@ -146,7 +147,7 @@ static func model(kind: String, look: int, part: String) -> Dictionary:
 # All of them, on other threads, so none has to be made in the middle of a fight.
 static func make_all(kinds: Array) -> void:
 	for kind: String in kinds:
-		for part: String in PARTS:
+		for part: String in PARTS + (["headb"] if kind in TWO_FACED else []):
 			for look in LOOKS if kind not in GUISES else 1:
 				var key := [kind, look, part]
 				if key not in made:
@@ -176,9 +177,9 @@ static func sculpt(kind: String, look: int, part: String) -> Dictionary:
 	var carved := kind.begins_with("gargoyle")
 	if carved: # no clothes
 		style.merge({trousers = Tint.dim(style.skin, 0.86), sleeves = 0, cuff = [0, 0], bones = 9, rags = 9.0, bib = false}, true)
-	style.face = Faces.style(kind, look, rng)
+	style.face = Faces.style(kind, look, rng, part == "headb")
 	rng.seed = hash([kind, look, part])
-	var name := part.rstrip("01")
+	var name := part.rstrip("01") if part != "headb" else "head"
 	var form := shape(kind, name)
 	var d: Vector3i = form[1]
 	var m := {size = form[0], dims = d, solid = PackedByteArray(), paint = PackedColorArray(), root = Vector3.ZERO if name in ["chest", "hips"] else Vector3.UP}
@@ -188,6 +189,7 @@ static func sculpt(kind: String, look: int, part: String) -> Dictionary:
 		m.root = Vector3.DOWN
 		if kind not in Giants.BUILDS:
 			m.eyes = Faces.eyes(style.face)
+			m.blind = style.face.blind
 			m.fine = 7
 			fine = 0.5
 	m.solid.resize(d.x * d.y * d.z)

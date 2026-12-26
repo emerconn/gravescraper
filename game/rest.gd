@@ -1480,7 +1480,7 @@ static func light_eyes(m: MeshInstance3D, bone: Dictionary, color: Color) -> Arr
 	var cells: PackedByteArray = bone.get("cells", bone.solid)
 	for k in 2:
 		var at: Vector3 = bone.eyes[k] * skull if bone.has("eyes") else Vector3((k * 2 - 1) * 0.088, 0.06, -0.197) * skull
-		if not Gore.around(bone, cells, at) or Gore.is_cut(bone, at): # shot out
+		if not Gore.around(bone, cells, at) or Gore.is_cut(bone, at) or bone.get("blind", -1) == k: # shot out
 			continue
 		var eye := Arena.mesh_box((Arena.Bodies.Faces.EYE if bone.has("eyes") else Vector3(0.075, 0.05, 0.03)) * skull, Arena.glow(color, 1.7 if color.r > 0.5 else 1.1), at)
 		eye.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

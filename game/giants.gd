@@ -152,7 +152,7 @@ static func work_out(name: String, size: Vector3, d: Vector3i, painter: Callable
 		if paint != null:
 			m.solid[i] = 1
 			var shade := rng.randf_range(0.82, 1.12)
-			m.paint[i] = Color(paint.r * shade, paint.g * shade, paint.b * shade, Tint.WET if m.has("wet") else Tint.guess(paint) if m.get("stuff", 3) == 0 else Tint.DRY)
+			m.paint[i] = Color(paint.r * shade, paint.g * shade, paint.b * shade, Tint.WET if m.has("wet") else Tint.DRY if m.get("stuff", 3) else paint.a if paint.a == Tint.BONE else Tint.guess(paint))
 	m.full = m.solid.count(1)
 	m.arrays = Gore.arrays(Gore.snapshot(m, m.solid))
 	return m
@@ -369,7 +369,7 @@ static func titan_block(p: Vector3, c: Vector3i, rng: RandomNumberGenerator, par
 					var off := absf(fposmod(at, 1.0) - 0.5)
 					var long := -0.98 + 0.12 * sin(floorf(at) * 5.0)
 					if p.y < -0.5:
-						return null if off > 0.36 or p.y < long or p.y < long + 0.1 and off > 0.18 else Color("7f7c69") * (0.62 + 0.2 * sin(floorf(at) * 7.0) + 0.25 * (p.y + 1))
+						return null if off > 0.36 or p.y < long or p.y < long + 0.1 and off > 0.18 else Tint.dim(Tint.bone("7f7c69"), 0.62 + 0.2 * sin(floorf(at) * 7.0) + 0.25 * (p.y + 1))
 					return Color("2e0b0a")
 				return Color("150304") if p.y > -0.6 else null
 			if p.z < -0.35:
@@ -403,7 +403,7 @@ static func titan_block(p: Vector3, c: Vector3i, rng: RandomNumberGenerator, par
 				var at := (p.x + 0.86) / 0.43 if front else p.z * 3.2 + 0.5
 				var off := absf(fposmod(at, 1.0) - 0.5)
 				var high := 0.86 + 0.14 * sin(floorf(at) * 4.0 + 1)
-				return null if off > 0.35 or p.y > high or p.y > high - 0.3 and off > 0.17 else Color("7f7c69") * (0.55 + 0.2 * sin(floorf(at) * 7.0) + 0.2 * p.y)
+				return null if off > 0.35 or p.y > high or p.y > high - 0.3 and off > 0.17 else Tint.dim(Tint.bone("7f7c69"), 0.55 + 0.2 * sin(floorf(at) * 7.0) + 0.2 * p.y)
 			if p.y > -0.42:
 				return Color("2e0b0a") if teeth else Color("3d1013") if x < 0.4 and p.z < 0.6 else Color("150304") # and a tongue
 			return hide(p, 4.0, rng) * 0.85
@@ -505,7 +505,7 @@ static func eyeball() -> Dictionary: # it looks along -z
 				return Color("2a0a06")
 		if absf(sin(atan2(p.y, p.x) * 5 + off * 4)) < 0.16 * off + 0.04: # veins
 			return Color("7a1512")
-		return Color("a89f86") * (0.8 - 0.25 * off), {stuff = 0})
+		return Color("a89f86") * (0.8 - 0.25 * off), {stuff = 0, wet = true})
 
 static func lid(up: bool) -> Dictionary: # half a shell. Its hinge is the middle of the eye
 	return sculpt("lid%d" % int(up), LID[0], LID[1], func(p: Vector3, _c: Vector3i, rng: RandomNumberGenerator) -> Variant:

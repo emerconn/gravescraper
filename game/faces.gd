@@ -33,9 +33,11 @@ static func shell() -> PackedByteArray:
 	hull = there
 	return hull
 
-# What this one has been through. shift: so that two kinds don't begin with the same.
-static func style(kind: String, look: int, rng: RandomNumberGenerator) -> Dictionary:
-	var shift := absi(hash(kind)) % 7
+# What this one has been through. other: the second face that goes with the same body (Bodies.TWO_FACED).
+static func style(kind: String, look: int, rng: RandomNumberGenerator, other := false) -> Dictionary:
+	var shift := absi(hash(kind)) % 7 + 3 * int(other) # so that two kinds don't begin with the same
+	if other:
+		look = (look + 2) % 4
 	var s := {mouth = MOUTHS[(look + shift) % MOUTHS.size()], hair = HAIRS[(look + shift * 2) % HAIRS.size()], nose = NOSES[(look + shift) % NOSES.size()],
 		hangs = -1, blind = -1, bone = [-1, 1, 0][rng.randi() % 3], cries = rng.randi() % 3, ears = [rng.randf() < 0.65, rng.randf() < 0.65], brow = [2, 4, 2, 0][(look + shift) % 4], cheek = rng.randi() % 2 * 2 - 1, skew = [-1, 0, 0, 1][rng.randi() % 4]}
 	match (look + shift) % 4:
@@ -45,7 +47,7 @@ static func style(kind: String, look: int, rng: RandomNumberGenerator) -> Dictio
 		"spitter": # they retch all day: nothing holds those mouths shut
 			s.merge({mouth = ["gape", "torn", "jawless", "gape"][look], hair = ["strands", "none", "patches", "none"][look], hangs = -1}, true)
 		"runner":
-			s.merge({mouth = ["grin", "open", "torn", "grin"][look]}, true)
+			s.merge({mouth = (["grin", "open", "torn", "grin"] if not other else ["sewn", "gape", "jawless", "torn"])[look]}, true)
 		"summoner", "necromancer":
 			s.merge({mouth = ["sewn", "grin", "sewn", "open"][look], hair = "none", hangs = -1, blind = -1, bone = -1}, true)
 		"brute":
@@ -58,7 +60,7 @@ static func style(kind: String, look: int, rng: RandomNumberGenerator) -> Dictio
 			s.merge({mouth = "sewn", hair = "none", hangs = 1, blind = -1, nose = "half"}, true)
 	return s
 
-# Where its eyes are, on a head 0.4 wide: [left, right], or null for one that's gone.
+# Where its eyes are, on a head 0.4 wide: [left, right]. `blind` is the one that's gone, if any.
 static func eyes(f: Dictionary) -> Array:
 	var all: Array = EYES.duplicate()
 	if f.hangs >= 0:

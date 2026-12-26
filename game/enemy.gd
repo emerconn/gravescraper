@@ -328,6 +328,7 @@ func _ready() -> void:
 	skin.emission = Color("ff5040")
 	skin.emission_energy_multiplier = 0
 	Bodies.dye(skin, Bodies.guise(kind, look), tag)
+	skin.set_shader_parameter("wet", float(arena.rains_on(maxi(arena.wave, 1))))
 	add_child(body)
 	pieces.resize(11)
 	var chest: Vector3 = Bodies.shape(Bodies.guise(kind, look), "chest")[0]
@@ -342,6 +343,7 @@ func _ready() -> void:
 		var side := i * 2 - 1.0
 		if pieces[1].has("eyes"):
 			eyes.append(detail(neck.get_child(0), Bodies.Faces.EYE * skull, shine, pieces[1].eyes[i] * skull))
+			eyes[i].visible = pieces[1].blind != i
 		else: # a boss has them in front of its sockets
 			eyes.append(detail(neck.get_child(0), Vector3(0.075, 0.05, 0.03) * skull, shine, Vector3(side * 0.088, 0.06, -0.197) * skull))
 		var thigh := part(2 + i * 2, "thigh%d" % i, pelvis, Vector3(side * stance, -0.05, 0), Vector3(0, -0.15, 0), Vector3(0, 0.15, 0), 6, 1.0)
@@ -357,7 +359,8 @@ func _ready() -> void:
 
 # Hangs a piece on a joint. Returns the new joint it turns on.
 func part(i: int, name: String, home: Node3D, at: Vector3, offset: Vector3, hinge: Vector3, mass: float, bend: float) -> Node3D:
-	var piece: Dictionary = Bodies.model(kind, look, name).duplicate()
+	var second: bool = i == 1 and tag & 1 and kind in Bodies.TWO_FACED and look < Bodies.LOOKS
+	var piece: Dictionary = Bodies.model(kind, look, name if not second else "headb").duplicate()
 	var joint := Node3D.new()
 	joint.position = at
 	home.add_child(joint)
