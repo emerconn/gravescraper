@@ -6103,13 +6103,41 @@ func goals() -> void:
 				check(a.shell.lamps.all(func(l): return l.light.light_energy == 0), "it's dark")
 				check(g.spots.size() == 3 and g.spots.all(func(s): return a.path(a.stairs_foot(), g.to_global(s) + Vector3(0, 0.1, 0)).size() > 1), "three generators, and a way to each %s" % [g.spots])
 				for i in 3:
-					p.position = g.to_global(g.spots[i]) + Vector3(1.3, 0.1, 0)
-					for k in 60 * 12:
+					var there: Vector3 = g.to_global(g.spots[i])
+					var side: Vector3 = [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD].filter(func(w): return a.map.get(a.cell_of(there + w * 1.6), " ") == ".")[0]
+					var beside := func() -> void:
 						p.velocity = Vector3.ZERO
-						p.position = g.to_global(g.spots[i]) + Vector3(1.3, 0.1, 0)
+						p.position = there + side * 1.3 + Vector3.UP * 0.1
+						p.rotation.y = atan2(side.x, side.z)
+					beside.call()
+					await frames(10)
+					check(g.prompt() == "[F] PULL THE CORD" and g.at_cord() == i, "you're told what to do with one")
+					check(g.next_place()[0].distance_to(there) < 3, "and which is the next")
+					if i == 0: # tap it, and it needs a few; leave it, and it forgets
+						await frames(60)
+						check(g.shares[0] == 0, "it doesn't start by itself")
+						for k in 2:
+							Input.action_press("use")
+							await frames(3)
+							Input.action_release("use")
+							for f in 80:
+								beside.call()
+								await physics_frame
+						check(absf(g.shares[0] - 2.0 / g.PULLS) < 0.02 and p.kit.how == "" and p.gun.visible, "one tap is one pull, and then you have your gun again (%.2f)" % g.shares[0])
+						await frames(60 * 6)
+						check(g.shares[0] < 2.0 / g.PULLS - 0.03, "it forgets")
+					Input.action_press("use")
+					var pulls := 0
+					for k in 60 * 12:
+						beside.call()
 						await physics_frame
+						pulls = k
 						if g.shares[i] >= 1:
 							break
+					Input.action_release("use")
+					check(g.shares[i] >= 1 and pulls < 60 * 5, "hold it, and you pull until it runs (%.1f s)" % (pulls / 60.0))
+					await frames(50)
+					check(p.kit.how == "" and g.rigs[i].get_node("handle").visible, "and let go of it")
 					if i == 0:
 						await frames(150)
 						var lit: int = a.shell.lamps.filter(func(l): return l.light.light_energy > 0).size()

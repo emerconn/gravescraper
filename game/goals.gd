@@ -10,13 +10,14 @@ extends Node3D
 const Arena := preload("res://game/arena.gd")
 const Floors := preload("res://game/floors.gd")
 const KINDS := {
-	power = {name = "POWER CUT", tell = "start the three generators", shells = ["inside"]},
+	power = {name = "POWER CUT", tell = "pull the cords of the three generators", shells = ["inside"]},
 	drill = {name = "HOLD THE DRILL", tell = "stay in the ring until it's through", shells = ["rig"]},
 	marked = {name = "THE MARKED", tell = "only the three with the light count", shells = ["open", "inside", "rig"]},
 }
 const OFTEN := 0.6 # share of the later floors that have one
-const STARTS := 8.0 # seconds next to a generator, for one of you
-const NEAR := 2.7 # metres
+const PULLS := 6 # at the cord of a generator until it runs
+const NEAR := 2.3 # metres
+const CORD := Vector3(-0.1, 1.02, 0.4) # where it comes out
 const DRILLS := 42.0 # seconds in the ring
 const RING := 3.4
 const MANY := 9 # of them at once, and one more every few floors
@@ -28,6 +29,9 @@ var kind := ""
 var number := 0
 var spots: Array[Vector3] = [] # of the generators, or the middle of the ring
 var shares: Array[float] = []
+var rested: Array[float] = [] # seconds since somebody pulled at each generator
+var heard: Array[float] = [] # how far each was a moment ago
+var turns: Array[float] = [] # how fast its wheel goes round
 var rigs: Array[Node3D] = [] # what stands there
 var lights: Array[OmniLight3D] = []
 var marks := {} # tag: the light on it
@@ -84,6 +88,9 @@ func setup(from: Node3D, floor_number: int, plan: Dictionary, taken: Dictionary)
 			ring(spots[0])
 	shares.resize(spots.size() if spots else MARKS)
 	shares.fill(0.0)
+	for each: Array in [rested, heard, turns]:
+		each.resize(shares.size())
+		each.fill(0.0)
 
 # Free cells beside a wall, as far apart as it gets.
 func places(plan: Dictionary, taken: Dictionary, rng: RandomNumberGenerator, many: int) -> Array[Vector2i]:
@@ -141,6 +148,9 @@ func generator(at: Vector3, turn: float) -> void:
 	var dial := Arena.mesh_box(Vector3(0.4, 0.05, 0.02), Arena.glow(Color("ff3a1a"), 2.4), Vector3(0, 0.62, 0.4))
 	dial.name = "dial"
 	it.add_child(dial)
+	var handle := Arena.mesh_box(Vector3(0.2, 0.045, 0.045), Arena.glow(Color("ffb040"), 1.4), CORD + Vector3(0, -0.02, 0.05)) # of the cord: it wants to be pulled
+	handle.name = "handle"
+	it.add_child(handle)
 	arena.box(self, at + Vector3.UP * 0.6, Vector3(1.0, 1.2, 1.0), null)
 	rigs.append(it)
 	light(at + Vector3.UP * 2.1, Color("ff3a1a"), 6.5)
@@ -186,9 +196,56 @@ func share() -> float:
 
 func line() -> String:
 	match kind:
-		"power": return "GENERATORS %d OF 3" % shares.filter(func(s: float) -> bool: return s >= 1).size()
-		"drill": return "DRILLING" if close else "NOBODY IN THE RING"
-	return "MARKED %d OF 3 DOWN" % gone
+		"power": return "START THE GENERATORS  %d OF 3 RUNNING" % shares.filter(func(s: float) -> bool: return s >= 1).size()
+		"drill": return "DRILLING. STAY IN THE RING" if close else "GET INTO THE RING"
+	return "KILL THE THREE WITH THE LIGHT  %d OF 3" % gone
+
+# The one you should go to, or null: [where, what it's called, how near you are when you don't need to be told].
+func next_place() -> Variant:
+	if done or arena.wave != number:
+		return null
+	var all := []
+	match kind:
+		"power":
+			for i in spots.size():
+				if shares[i] < 1:
+					all.append(to_global(spots[i]) + Vector3.UP * 1.9)
+		"drill":
+			if not close:
+				all.append(to_global(spots[0]) + Vector3.UP * 1.9)
+		"marked":
+			for tag: int in marks:
+				if is_instance_valid(marks[tag]):
+					all.append(marks[tag].global_position + Vector3.UP * 2.2)
+	if all.is_empty():
+		return null
+	all.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_to(arena.player.position) < b.distance_to(arena.player.position))
+	return [all[0], {power = "GENERATOR", drill = "THE RING", marked = "MARKED"}[kind], 3.4]
+
+# Which generator you're standing at, or -1.
+func at_cord() -> int:
+	if done or kind != "power" or arena.wave != number or arena.player.down:
+		return -1
+	for i in spots.size():
+		var to: Vector3 = to_global(spots[i]) - arena.player.global_position
+		if shares[i] < 1 and to.length() < NEAR and (to * Vector3(1, 0, 1)).normalized().dot(-arena.player.basis.z) > 0.3:
+			return i
+	return -1
+
+func prompt() -> String:
+	return "[F] PULL THE CORD" if at_cord() >= 0 and arena.player.kit.how == "" else ""
+
+# You, or somebody else.
+func pull(i: int) -> void:
+	if i < 0 or i >= shares.size() or shares[i] >= 1:
+		return
+	if not leads():
+		arena.coop.net.tell("pull", [number, i])
+		return
+	rested[i] = 0.0
+	shares[i] = minf(shares[i] + 1.0 / PULLS + 0.001, 1)
+	if shares[i] >= 1:
+		runs(i)
 
 func show_line() -> void:
 	if arena.hud.has_method("goal"):
@@ -239,24 +296,25 @@ func hear(all: Array, dead: int) -> void:
 		finish()
 
 func play_power(delta: float) -> void:
-	close = false
+	if Input.is_action_just_pressed("use") and at_cord() >= 0 and not arena.shop and not arena.player.hands_full():
+		arena.player.kit.pull_cord(self, at_cord())
 	for i in spots.size():
 		var here := to_global(spots[i])
 		var it := rigs[i]
 		var on := shares[i] >= 1
+		rested[i] += delta
 		if not on:
-			var many := people().filter(func(p: Node3D) -> bool: return p.global_position.distance_to(here) < NEAR).size()
-			close = close or many > 0
-			if leads():
-				shares[i] = clampf(shares[i] + (delta / STARTS * many if many else -delta / STARTS * 0.25), 0, 1)
-				if shares[i] >= 1:
-					runs(i)
-			if many and fmod(clock, lerpf(0.55, 0.13, shares[i])) < delta: # it coughs, faster and faster
-				arena.play("thud", here, lerpf(0.6, 1.1, shares[i]), 2)
-				arena.play("spin", here, 0.5 + shares[i], -4)
+			if leads() and rested[i] > 4: # it forgets, if you leave it alone
+				shares[i] = maxf(shares[i] - delta * 0.04, 0)
+			if shares[i] > heard[i] + 0.05: # somebody pulled: it turns over, coughs, and dies again
+				turns[i] = 26.0
+				arena.play("thud", here, lerpf(0.6, 1.1, shares[i]), 3)
+				arena.play("spin", here, 0.5 + shares[i], -1)
 				arena.by_itself(cough.bind(it.to_global(Vector3(-0.62, 1.9, 0.2))))
-		it.get_node("wheel").rotation.x += delta * (22.0 if on else 14 * shares[i] * float(shares[i] > 0))
-		var shiver := 0.012 * (1.0 if on else shares[i])
+			heard[i] = shares[i]
+		turns[i] = move_toward(turns[i], 22.0 if on else 0.0, delta * (30.0 if on else lerpf(34, 12, shares[i])))
+		it.get_node("wheel").rotation.x += delta * turns[i]
+		var shiver := 0.012 * (1.0 if on else turns[i] / 20)
 		it.position = spots[i] + Vector3(randfn(0, shiver), 0, randfn(0, shiver))
 		var dial: MeshInstance3D = it.get_node("dial")
 		dial.scale.x = maxf(shares[i], 0.06)

@@ -2499,6 +2499,9 @@ func tracer(from: Vector3, to: Vector3, color := Color("ffe08a"), width := 0.02,
 	life.tween_callback(m.queue_free)
 
 func stretch(m: Node3D, from: Vector3, to: Vector3, shortest := 0.5) -> void:
+	stretch_out(m, from, to, shortest)
+
+static func stretch_out(m: Node3D, from: Vector3, to: Vector3, shortest := 0.05) -> void:
 	var length := from.distance_to(to)
 	m.visible = length > shortest
 	if m.visible:

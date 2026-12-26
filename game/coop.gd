@@ -794,6 +794,9 @@ func hear(from: int, what: String, v: Array) -> void:
 			if fits(v, [TYPE_STRING, TYPE_VECTOR3]) and Arena.DROPS.has(v[0]):
 				arena.drop_due = false
 				arena.add_drop(v[0], v[1])
+		"pull": # somebody at a generator
+			if fits(v, [TYPE_INT, TYPE_INT]) and arena.goal and arena.goal.number == v[0] and arena.goal.kind == "power" and leads():
+				arena.goal.pull(v[1])
 		"goal":
 			if v.size() == 3 and v[0] is int and v[1] is Array and v[2] is int and arena.goal and arena.goal.number == v[0]:
 				arena.goal.hear(v[1], v[2])

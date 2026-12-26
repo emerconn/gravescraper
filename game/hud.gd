@@ -55,6 +55,7 @@ var shows := {} # what's on the screen: how clearly, 0-1
 var health_was := 100
 var hurt_for := 9.0 # seconds since that changed
 var watchers: Array[Dictionary] = [] # those that are left
+var floor_for := 9.0 # seconds on this floor
 var killed_for := 9.0 # seconds since there was one less
 var breathed := 0.0
 var ago := 0.0 # seconds since the sheet was last painted
@@ -217,7 +218,7 @@ func _process(delta: float) -> void:
 	banner_time += delta
 	pulse = move_toward(pulse, 0, delta * 2.6)
 	marker = move_toward(marker, 0, delta * 6)
-	for t: String in ["beaten", "hurt_for", "killed_for", "earned_for", "asked_for", "had_for"]:
+	for t: String in ["beaten", "hurt_for", "killed_for", "floor_for", "earned_for", "asked_for", "had_for"]:
 		set(t, get(t) + delta)
 
 # Makes every letter in every size it's used in. Drawing them without this sends the whole sheet of letters to the graphics
@@ -279,6 +280,7 @@ func refresh(from: Node3D, is_paused: bool) -> void:
 	if floor_shown != arena.wave:
 		floor_shown = arena.wave
 		killed_for = 0
+		floor_for = 0
 		goal("")
 	if arena.score > score_was:
 		earned = arena.score - score_was + (earned if earned_for < 1.1 else 0)
@@ -475,6 +477,7 @@ func paint() -> void:
 			paint_sodas()
 			paint_side()
 		paint_watchers()
+		paint_floor()
 		paint_money()
 		paint_boss()
 		paint_goal()
@@ -650,6 +653,9 @@ func paint_way() -> void:
 	var machine = arena.press_stand()
 	if machine and (machine.press.at >= 0 and machine.press.whose < 0 or machine.press.at < 0 and arena.cash >= machine.price() and not machine.blocked()): # when it's any use to you
 		point_at(machine.global_position + Vector3.UP * 2.6, 7.0, "YOUR GUN" if machine.press.at >= 0 else "PACK-A-PUNCH", Color(machine.COLORS.pap).lerp(Color.WHITE, 0.25))
+	var to: Variant = arena.goal.next_place() if arena.goal else null
+	if to:
+		point_at(to[0], to[2], to[1], AMBER)
 	if arena.next and asked == "": # or it'd be in front of what you're reading
 		point_at(arena.stairs_foot(), 16.0 if arena.coffins else 4.0, "STAIRS", AMBER) # closer than that it would cover their signs
 
@@ -677,6 +683,15 @@ func point_at(goal: Vector3, near: float, what: String, color: Color) -> void:
 	text(at + Vector2(0, 28 + bounce), "%s %d m" % [what, far], 20, color, 0)
 
 # --- Money ---
+
+# How high you are, always (the user had to pause to see it).
+func paint_floor() -> void:
+	if arena.wave < 1 or arena.over:
+		return
+	var fresh := clampf(2.0 - floor_for / 3.0, 0, 1)
+	var at := Vector2(ink.size.x - 24, 54)
+	var wide := text(at, str(arena.wave), 48, Color(BONE.lerp(AMBER, fresh), 0.8), 1)
+	text(at + Vector2(-wide - 8, 0), "FLOOR", 17, Color(BONE, 0.62), 1, plain, 5)
 
 # Only when it's of any use to you.
 func paint_money() -> void:
@@ -932,6 +947,8 @@ func paint_prompt() -> void:
 	for d: Variant in arena.player.kit.flying if stands else []: # something of yours that stands there
 		if is_instance_valid(d) and d.has_method("prompt") and d.prompt():
 			what = d.prompt()
+	if what == "" and arena.goal:
+		what = arena.goal.prompt()
 	if what != asked:
 		if asked == "":
 			asked_for = 0

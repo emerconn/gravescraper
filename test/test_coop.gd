@@ -238,10 +238,13 @@ func walls() -> void:
 	a.timer = INF
 	await wait(1)
 	check(a.shell.lamps.all(func(l) -> bool: return l.light.light_energy == 0), "in the dark, both of them")
-	if who == 0:
-		for i in 3:
-			a.goal.shares[i] = 1.0
-			a.goal.runs(i)
+	for i in a.goal.PULLS: # one of them each, and the third together
+		a.goal.pull(who)
+		await wait(0.1)
+	check(await until(func() -> bool: return a.goal.shares[0] >= 1 and a.goal.shares[1] >= 1, 4), "each starts one, and both see it")
+	for i in a.goal.PULLS / 2:
+		a.goal.pull(2)
+		await wait(0.1)
 	check(await until(func() -> bool: return a.goal == null or a.goal.done, 8), "and when it's done, it's done for both")
 	await wait(2)
 	check(a.shell.lamps.filter(func(l) -> bool: return l.light.light_energy > 0).size() > a.shell.lamps.size() / 2, "and there's light")
@@ -993,6 +996,8 @@ func shows() -> void:
 		e.health = 10
 		e.told = 10
 		for k in 8:
+			if is_instance_valid(e): # it moves on, or lies somewhere else by now
+				p.position = Vector3(e.position.x, p.position.y, e.position.z + 1.5)
 			if e.health > 0 or e.pieces.size() <= 11:
 				p.reap(p.weapon().stats, 0)
 			await wait(0.35)

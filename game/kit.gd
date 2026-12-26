@@ -25,6 +25,9 @@ const ALL := {
 # What's new after which floor. The higher you get, the wilder it is, and the first one of each is a present.
 const UNLOCKS := {1: "drone", 2: "kamikaze", 3: "pit", 4: "judge", 5: "mech", 7: "apache"}
 # Where the thing itself is, as your eyes see it: [when, where, turned]
+# Pulling the cord of a generator: when your hand has it, when you've pulled it all the way, when the next pull may come and when
+# your gun is back.
+const TUG := {has = 0.22, pulled = 0.39, again = 0.66, over = 0.82}
 const MOVES := {
 	drone = [[0.0, Vector3(0, -0.75, -0.36), Vector3(0.6, 0, 0)], [0.24, Vector3(0, -0.19, -0.47), Vector3(0.25, 0.1, 0)], [0.5, Vector3(0, -0.2, -0.46), Vector3(0.2, -0.05, 0)], [0.68, Vector3(0, -0.36, -0.43), Vector3(0.3, 0, 0)], [0.88, Vector3(0, 0.1, -0.52), Vector3(-0.15, 0, 0)]],
 	kamikaze = [[0.0, Vector3(0.6, -0.8, -0.3), Vector3(0.9, 0.3, -0.3)], [0.27, Vector3(0.23, -0.05, -0.58), Vector3(0.12, 0.08, 0.05)], [0.5, Vector3(0.23, -0.05, -0.57), Vector3(0.12, 0.05, 0.03)], [0.7, Vector3(0.31, 0.02, -0.4), Vector3(0.38, 0.1, -0.12)], [0.85, Vector3(0.1, 0.05, -0.85), Vector3(0.1, 0, 0)]],
@@ -44,6 +47,8 @@ var t := 0.0
 var slot := 0
 var prop: Node3D
 var happened := {}
+var cord := [] # whose you're pulling: [goals.gd, which generator]
+var rope: MeshInstance3D
 
 func _init(player: CharacterBody3D) -> void:
 	me = player
@@ -77,6 +82,15 @@ func drink(id: String) -> void:
 	soda = id
 	take_up("soda", Soda.can(id))
 
+func pull_cord(goal: Node3D, i: int) -> void:
+	arena = me.arena
+	cord = [goal, i]
+	var grip := model("cord")
+	rope = Arena.mesh_box(Vector3(0.02, 0.02, 1), Arena.matte(Color("c9b98a")))
+	rope.top_level = true
+	grip.add_child(rope)
+	take_up("cord", grip)
+
 func take_up(what: String, thing: Node3D) -> void:
 	how = what
 	prop = thing
@@ -100,6 +114,8 @@ func cancel() -> void:
 	if how == "":
 		return
 	Soda.give(self)
+	if how == "cord" and is_instance_valid(cord[0]):
+		cord[0].rigs[cord[1]].get_node("handle").show()
 	how = ""
 	if is_instance_valid(prop):
 		prop.queue_free()
@@ -126,7 +142,7 @@ func step(delta: float) -> void:
 		Soda.drink(self, delta)
 	else:
 		call("throw_" + how, delta)
-	if t >= (ALL[how].over if how in ALL else Soda.OVER):
+	if t >= (ALL[how].over if how in ALL else TUG.over if how == "cord" else Soda.OVER):
 		cancel()
 
 # It leaves your hands, where it is right now.
@@ -289,6 +305,49 @@ func throw_pit(delta: float) -> void:
 		if wall:
 			flying[-1].position = wall.position + wall.normal * 0.15
 
+# One foot against it and all your weight: the rope comes out, snaps back in, and your hand goes with it for the next one.
+func throw_cord(delta: float) -> void:
+	if not is_instance_valid(cord[0]) or cord[0].done or cord[0].shares[cord[1]] >= 1 and t < TUG.pulled:
+		cancel()
+		return
+	var engine: Node3D = cord[0].rigs[cord[1]]
+	engine.get_node("handle").hide()
+	var hole: Vector3 = engine.to_global(cord[0].CORD)
+	var there: Vector3 = me.camera.to_local(hole)
+	there = Vector3(clampf(there.x, -0.3, 0.4), clampf(there.y, -0.5, 0.0), minf(there.z, -0.4)).limit_length(0.62)
+	var back := Vector3(0.27, -0.19, -0.27)
+	var hand := there
+	if t < TUG.has:
+		hand = Vector3(0.36, -0.7, -0.3).lerp(there, smoothstep(0, TUG.has * 0.85, t))
+	elif t < TUG.pulled:
+		hand = there.lerp(back, 1 - pow(1 - (t - TUG.has) / (TUG.pulled - TUG.has), 2.2))
+	elif t < TUG.again:
+		hand = back.lerp(there, smoothstep(TUG.pulled + 0.04, TUG.again, t))
+	else:
+		hand = there.lerp(Vector3(0.36, -0.8, -0.3), smoothstep(TUG.again, TUG.over, t))
+	prop.position = hand
+	prop.rotation = Vector3(0.2, 0.1, 0.1)
+	prop.visible = t >= TUG.has * 0.8 and t < TUG.again + 0.04
+	Arena.stretch_out(rope, hole, prop.global_position)
+	me.grabbing[0].position = hand + Vector3(0.02, -0.01, 0.03)
+	me.grabbing[0].rotation = Vector3(0.6, 0.15, 0.2)
+	var brace: Node3D = me.grabbing[1] # the other one holds on to the engine
+	brace.position = brace.position.lerp(there + Vector3(-0.3, 0.02, 0.06) if t < TUG.again else Vector3(-0.36, -0.8, -0.3), 1 - exp(-delta * 16))
+	brace.rotation = Vector3(0.5, -0.4, -0.5)
+	if once(TUG.has):
+		me.body.speed += Vector3(0, -0.4, -0.5)
+	if once(TUG.pulled - 0.05): # back, with your whole back
+		me.body.speed += Vector3(0.3, 0.3, 1.7)
+		me.torso.speed.y -= 2.2
+		me.neck.speed += Vector3(0.7, -0.5, 0.3)
+		me.shake = maxf(me.shake, 0.22)
+		arena.play("rack", null, 0.75, 1)
+		arena.play("strain", null, 1.3, -2)
+		cord[0].pull(cord[1])
+	if t >= TUG.again and Input.is_action_pressed("use") and cord[0].shares[cord[1]] < 1: # and again
+		t = TUG.has - 0.02
+		happened.clear()
+
 # A bell, held up and rung three times.
 func throw_judge(delta: float) -> void:
 	var at: Array = Armory.along(MOVES.judge, minf(t, 0.86))
@@ -318,6 +377,10 @@ static func at_nose(turn: Vector3) -> Vector3:
 	return Basis.from_euler(turn) * Vector3(-0.05, -0.03, -0.36)
 
 static func model(id: String) -> Node3D:
+	if id == "cord": # the wooden grip at its end
+		var grip := Node3D.new()
+		grip.add_child(Arena.mesh_box(Vector3(0.2, 0.045, 0.045), Arena.matte(Color("8a4a1c"))))
+		return grip
 	return {drone = Quad, kamikaze = Dart, apache = Gunship, pit = Pit, judge = Judge}[id].model() if id != "mech" else Mech.Look.toy()
 
 # Every frame of one that a friend flies: only what turns.
