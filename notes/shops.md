@@ -12,6 +12,8 @@ paths:
   - "game/gunship.gd"
   - "game/mech.gd"
   - "game/mech_look.gd"
+  - "game/fits.gd"
+  - "game/smith.gd"
 ---
 
 # Money, shops, upgrades, and what you carry in your pockets (drones, the Apache, the iron coffin)
