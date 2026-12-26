@@ -898,8 +898,9 @@ func _physics_process(delta: float) -> void:
 	if chief:
 		chief.step(delta)
 	if goes_down:
-		tumble(delta)
-		if position.y < (arena.City.STREET + 1 if not arena.crane else ground - arena.crane.LONG):
+		if parts:
+			tumble(delta)
+		if parts.is_empty() or position.y < (arena.City.STREET + 1 if not arena.crane else ground - arena.crane.LONG):
 			queue_free()
 		return
 	if position.y < ground - FALL and rising <= 0:
@@ -2816,13 +2817,15 @@ func stand(time := 0.0) -> void:
 
 # --- Raised by a necromancer ---
 
-# Once each, and only if there's enough left: shoot, blow or cut them up and they stay down.
+# Once each, and only if there's enough left: shoot, blow or cut them up and they stay down. Not on their way down to the street.
 func can_rise() -> bool:
-	return health <= 0 and not parts.is_empty() and not raised and not burst and pieces.size() == own and not boss and kind not in ["summoner", "necromancer"] \
+	return health <= 0 and not parts.is_empty() and not goes_down and not raised and not burst and pieces.size() == own and not boss and kind not in ["summoner", "necromancer"] \
 		and is_in_group("bodies") and not is_lost(0) and not is_lost(HIPS)
 
 # Limbs lying about that belong to it.
 func own_limbs() -> Array:
+	if not is_inside_tree(): # the whole game is going
+		return []
 	return get_tree().get_nodes_in_group("gibs").filter(func(g: Node) -> bool: return g.has_meta("of") and is_instance_valid(g.get_meta("of")) and g.get_meta("of") == self)
 
 # Up again, with every hole you put in it. Without its legs it crawls. revival.gd has put everything in its place.

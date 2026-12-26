@@ -182,9 +182,11 @@ func clean() -> void:
 # Broken off: down it all comes.
 func drop() -> void:
 	clean()
-	if not is_instance_valid(e):
+	if not is_instance_valid(e) or not e.is_inside_tree(): # the whole game is going, or that floor
 		return
-	for b: RigidBody3D in e.parts + limbs().values():
+	for b: Variant in e.parts + limbs().values():
+		if not is_instance_valid(b):
+			continue
 		b.freeze = false
 		b.sleeping = false
 		b.linear_velocity = Vector3(randfn(0, 1.5), randf_range(-1, 2), randfn(0, 1.5))

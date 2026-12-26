@@ -68,7 +68,11 @@ const LIDS := [[0, 1], [LANDS - 0.02, 1], [LANDS, 0], [1.75, 0], [1.95, 0.3], [2
 
 var me: CharacterBody3D
 var arena: Node3D
-var how := "" # stand, stagger or down; empty when it's over
+var how := "": # stand, stagger or down; empty when it's over, however it ends, and then your hand is off the floor
+	set(what):
+		how = what
+		if not how:
+			planted = null
 var pushed := false # by a friend, not by a KABOOM
 var t := 0.0 # seconds since it hit you
 var away := Vector3.ZERO # which way it pushes

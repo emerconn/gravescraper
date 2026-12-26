@@ -257,8 +257,20 @@ func die() -> void:
 	remove_from_group(kind + "s")
 	super()
 
+# It's gone, or the whole game is, or its floor is taken apart (mason.gd), and then even its own parts may be gone already.
 func _exit_tree() -> void:
-	stop_casting()
+	if casting < 0:
+		return
+	casting = -1.0
+	arena.hush(current)
+	arena.hush(incantation)
+	for e: Variant in working_on:
+		if is_instance_valid(e) and e.is_inside_tree() and kind == "summoner":
+			e.excite(0)
+	for revival in revivals.values():
+		revival.drop()
+	revivals.clear()
+	working_on.clear()
 
 # Crooked, trembling lines of light. They go around walls and crates (the user), so each has corners, and one of them is worked
 # out again each time: they reach for one after another.

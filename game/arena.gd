@@ -71,6 +71,7 @@ const HEAL := 35
 const BOSS_EVERY := 5 # floors. Pack-a-Punch is on the one before.
 const CROWD := 20 # most zombies at once
 const BODIES := 12 # most dead ones lying around
+const NOBODY := 4.0 # seconds the floor waits for somebody who isn't there
 const GIBS := 45 # most loose body parts
 const GIB_TIME := 10.0
 const LEGLESS := 0.08 # zombies that crawl from the start
@@ -200,6 +201,7 @@ var to_spawn := 0
 var unlit := false # the floor that's being built has no lamps
 var waking := 0 # of those, come out one right after another
 var alive := 0
+var missing := 0.0 # seconds that more of them have counted than there are
 var rare: Array[String] = [] # still to come on this floor
 var timer := 2.0 # until the next spawn or wave
 var over := false
@@ -248,6 +250,7 @@ func _ready() -> void:
 	if tower_seed == 0:
 		tower_seed = pick_seed()
 	game.process_mode = PROCESS_MODE_PAUSABLE
+	game.child_exiting_tree.connect(uncount)
 	add_child(game)
 	add_child(mason)
 	build_lighting()
@@ -1471,6 +1474,7 @@ func _physics_process(delta: float) -> void:
 	player.grabs.step(delta)
 	if collapse: # nobody comes any more, and nothing is ever cleared
 		return
+	recount(delta)
 	if vigil and vigil.busy() and not next: # nobody else comes, and it isn't over while one of them still lies there
 		return
 	if next:
@@ -2094,6 +2098,35 @@ func way_over(near_to: Vector3, side := Vector3.ZERO) -> Variant:
 			if map.get(at + way, " ") == " " and not (rig and Vector3i(at.x + way.x, -1, at.y + way.y) in rig.rig.decks):
 				found.append([here + Vector3(way.x, 0, way.y) * 0.35, Vector3(way.x, 0, way.y)])
 	return found.pick_random() if found else null
+
+# Everybody who counts is in `game`. Whoever leaves it without having died is taken off the count here and nowhere else: fallen all the
+# way to the street, swallowed, or gone with a floor.
+func uncount(who: Node) -> void:
+	if not who is Enemy or not who.is_in_group("enemies"): # the dead have left that one (enemy.gd, die)
+		return
+	if not coop:
+		alive = maxi(alive - 1, 0)
+	elif coop.roll.has(who.tag) and coop.mine(who): # and friends stop looking for them
+		coop.gone(who)
+
+# And if somebody counts all the same and is nowhere to be found for some seconds, nobody waits for them any longer: a floor that
+# can't end is the end of a run. (In tests and films it isn't supposed to end, and there the timer never runs out.)
+func recount(delta: float) -> void:
+	for e in get_tree().get_nodes_in_group("enemies") if Engine.get_physics_frames() % 30 == 0 else []:
+		if not e.position.is_finite():
+			e.queue_free()
+	var there := get_tree().get_node_count_in_group("enemies")
+	missing = missing + delta if alive != there and (alive > there or alive < 0) and timer < 100 and (not coop or coop.leads()) else 0.0
+	if missing < NOBODY:
+		return
+	missing = 0.0
+	print("%d of them counted and %d were there" % [alive, there])
+	if not coop:
+		alive = there
+		return
+	for e: Variant in coop.roll.values():
+		if is_instance_valid(e) and not e.is_in_group("enemies"):
+			coop.gone(e)
 
 # Whether this machine moves it.
 func is_ours(e: Enemy) -> bool:
