@@ -14,6 +14,8 @@ const Gore := preload("res://game/gore.gd")
 const Bodies := preload("res://game/bodies.gd")
 const Boss := preload("res://game/boss.gd")
 const GetUp := preload("res://game/getup.gd")
+const Brink := preload("res://game/brink.gd")
+const Headlong := preload("res://game/headlong.gd")
 # Pieces: chest, head, then left thigh, left upper arm, right thigh, right upper arm, then the hips, then what hangs
 # from those thighs and arms in the same order: shin with foot, forearm with hand. Slicing adds halves at the end.
 const HIPS := 6
@@ -111,6 +113,8 @@ var stake: RefCounted # stake.gd, while a bolt holds it to a wall
 var brings := false # it has something on it for you,
 var gear: RefCounted # and this is what (gear.gd). Those who come back after they've lost it only look like it
 var bowed := 0.0 # how far that bends it
+var upset: RefCounted # its weight does what it wants with it: brink.gd at an edge, headlong.gd after a blow that met nobody
+var unpaid := false # it went over the edge and you had nothing to do with it
 var spared := 0 # health that a hit has to leave it
 var frozen := 0.0
 var reddens: Tween # for a moment, when it's hit
@@ -135,6 +139,7 @@ var toss_time := 0.0
 var dragged := false # by a chain, until it hits something
 var impact := 0 # damage when it hits something
 var ram := 0 # and what it does to whoever it flies into
+var soft := false # thrown by nothing but its own weight, so it doesn't leave a crater
 var met := [] # who that was
 var goals := [] # the points it flies through
 var lands := false # and whether the last one is where it stops
@@ -225,6 +230,8 @@ var pacing := 1.0 # hurries, dawdles, or stops to listen at 0
 var pacing_left := randf_range(1, 6)
 var zest := 1.0 # and how fast that makes it now
 var harks := 0.0 # seconds left of standing still, because it hears something
+var awed := false # or it saw something, and holds its arms before its face
+var awed_by := Vector3.ZERO
 var lost := 0.0 # and of having no idea where you are
 var stray := Vector3.FORWARD # which way it goes then
 var lame: int = [-1, -1, 0, 1].pick_random() # a leg that drags
@@ -623,7 +630,7 @@ func look_about(chest: Quaternion, delta: float) -> void:
 	if broken:
 		bring(1, Quaternion.from_euler(Vector3(0.3 - trunk.speed.x * 0.09, gaze * 0.35, tilt - trunk.speed.z * 0.12 - trunk.speed.y * 0.05) + twitch), 0.16)
 		return
-	var listens: bool = (pacing == 0 and zest < 0.5 or lost > 0) and not arena.city.kaboom.stares()
+	var listens: bool = (pacing == 0 and zest < 0.5 or lost > 0) and not awed and not arena.city.kaboom.stares()
 	var sight := Vector3(-0.12 if not listens else 0.1, gaze if not listens else sin(clock * 1.9) * 1.1, tilt + (0.35 * signf(tilt) if listens else 0.0)) + twitch
 	if kept > 0: # it snaps at you
 		sight.x += 0.3 - pow(maxf(sin(clock * 7.3) * sin(clock * 2.9 + 1), 0), 2) * 0.8
@@ -668,6 +675,10 @@ func arms_out(k: int, s: float, lean: float, caught: float, runs: bool) -> void:
 		up = 1.5 + sin(clock * 5.1 + k * 2.4) * 0.3
 		bend = 0.4 + maxf(sin(clock * 6.3 + k * 1.7), -0.4) * 0.45
 		out = side * (0.12 + sin(clock * 3.7 + k * 3) * 0.16)
+	if awed:
+		up = 1.75
+		bend = 1.35
+		out = side * -0.3
 	if tic > 0:
 		up += sin(clock * 57 + k) * 0.5
 	if caught > 0 or reeling > 0: # grabs at the air
@@ -869,14 +880,22 @@ func _physics_process(delta: float) -> void:
 		return
 	if position.y < ground - FALL and rising <= 0:
 		goes_down = arena.debt.over(self) # it may be back (debt.gd)
+		if not arena.debt.caught(self): # or lands on a car
+			arena.city.street.takes(self)
 		if health > 0:
 			kick = parts[0].linear_velocity if parts else velocity
+			var had := [arena.cash, arena.score, arena.best]
 			var pays := 300 if arena.has("evict") else 50
-			arena.hud.announce("OFF THE ROOF +%d" % pays)
-			arena.earn(pays)
-			if arena.has("evict"):
-				arena.player.mend(15)
+			if not unpaid:
+				arena.hud.announce("OFF THE ROOF +%d" % pays)
+				arena.earn(pays)
+				if arena.has("evict"):
+					arena.player.mend(15)
 			arena.by_itself(die)
+			if unpaid:
+				arena.cash = had[0]
+				arena.score = had[1]
+				arena.best = had[2]
 		if not goes_down or not parts:
 			queue_free()
 		return
@@ -891,6 +910,9 @@ func _physics_process(delta: float) -> void:
 		return
 	if stake and frozen <= 0:
 		stake.step(delta)
+		return
+	if upset and frozen <= 0:
+		upset.step(delta)
 		return
 	if toppling > 0:
 		topple(delta)
@@ -999,7 +1021,11 @@ func _physics_process(delta: float) -> void:
 	be_moody(delta, dist)
 	if harks > 0:
 		harks -= delta
+		awed = awed and harks > 0
 		dir = Vector3.ZERO
+		if awed and trip <= 0: # away from it, without taking its eyes off it
+			dir = ((position - awed_by) * Vector3(1, 0, 1)).normalized() * 0.75
+			zest = 1.0
 	elif lost > 0:
 		lost -= delta
 		attack = maxf(attack, 0.4)
@@ -1059,7 +1085,7 @@ func find_way(target: Vector3) -> void:
 
 func face(way: Vector3, delta: float) -> void:
 	var light: bool = arena.city.kaboom.stares()
-	var to: Vector3 = arena.player.position - position if not light else arena.city.kaboom.way
+	var to: Vector3 = arena.city.kaboom.way if light else (awed_by if awed else arena.player.position) - position
 	gaze = clampf(angle_difference(rotation.y, atan2(-to.x, -to.z)), -1.2, 1.2) if sees or light else sin(clock * 0.8) * 0.5
 	off = angle_difference(rotation.y, atan2(-way.x, -way.z))
 	if crawling:
@@ -1114,6 +1140,7 @@ func jostle() -> void:
 			other.trunk.speed += Vector3(0, randf_range(-2, 2), signf(away.dot(other.basis.x)) * 4)
 			if randf() < 0.12:
 				stumble_on()
+				Brink.by_them(other, -away, 4) # right at the edge the other one may be the one who pays for it
 	sideways = lerpf(sideways, clampf(beside * 1.2, -0.75, 0.75), 0.4)
 
 # They hurry, dawdle, and now and then stand still and listen.
@@ -1160,6 +1187,22 @@ func hark(secs: float) -> void:
 		gear.spoil()
 	trunk.speed += Vector3(4, randf_range(-3, 3), 0)
 
+# Something happened over there that it has never seen: it stops, stares at it and holds its arms before its face.
+func gapes(at: Vector3, secs: float) -> void:
+	if pieces.size() < 11 or harks > 0 or lost > 0 or strike < wind_up + STRIKE or crawling:
+		return
+	hark(secs)
+	awed = harks > 0
+	awed_by = at
+	trunk.speed += Vector3(9, 0, randf_range(-3, 3)) # its head and its shoulders first
+	if not awed or slams:
+		return
+	var roll := randf()
+	if roll < 0.2: # its legs aren't quick enough, and it sits down
+		arena.later.append([get_instance_id(), "launch", [position - at, 2.6]])
+	elif roll < 0.6:
+		stumble_on()
+
 # It turns on the spot, reaches about it and goes off somewhere.
 func lose_track(secs: float) -> void:
 	if boss or rising > 0 or parts or health <= 0 or frozen > 0:
@@ -1189,7 +1232,7 @@ func holds_still(_a: int) -> bool:
 
 # You've done something to a puppet that needs its own step, so from now on it's yours.
 func disturbed() -> bool:
-	return not parts.is_empty() or held > 0 or pinned > 0 or reeling > 0 or toppling > 0 or frozen > 0 and not flags & arena.Coop.FROZEN
+	return not parts.is_empty() or held > 0 or pinned > 0 or reeling > 0 or toppling > 0 or upset != null or frozen > 0 and not flags & arena.Coop.FROZEN
 
 # Not in the middle of anything, so somebody else can go on with it.
 func calm() -> bool:
@@ -1385,13 +1428,14 @@ func hurt(amount: int, head := false) -> void:
 	recent += amount
 	if health <= 0:
 		return
+	Brink.notice(self)
 	if boss:
 		amount = chief.takes(amount)
 	elif kind == "brute" and not head and not doomed:
 		amount = maxi(int(amount * BRUTE.tough), 1)
 	if frenzy > 0 and not doomed:
 		amount = maxi(int(amount * (1 - frenzy * 0.35)), 1)
-	if spared:
+	if spared and not doomed:
 		amount = clampi(amount, 0, maxi(health - spared, 0))
 	if frozen > 0:
 		frozen = 0
@@ -1411,6 +1455,8 @@ func hurt(amount: int, head := false) -> void:
 	flinch = 1.0
 	if casting >= 0:
 		spoil()
+	if upset and health > 0:
+		upset.hit()
 	if health <= 0:
 		if head:
 			arena.earn(50)
@@ -1467,6 +1513,8 @@ func die() -> void:
 		death = "torch" if torch else ["knees", "knees", "back", "spin"].pick_random() if kind != "host" else "knees"
 		dying = DEATHS[death]
 	else:
+		if upset is Brink and not kick:
+			kick = upset.out * 2.6 + Vector3.UP
 		limp(not shattered)
 		if not kick:
 			kick = (position - arena.player.position).normalized() * 3.5 + Vector3.UP * 1.5
@@ -1475,7 +1523,7 @@ func die() -> void:
 
 # Whether it stays up for a moment before it drops.
 func lingers() -> bool:
-	return torch or not vaults and not stake and not kick and not parts and not crawling and not shattered and getting_up <= 0 and (dragged or randf() < 0.75)
+	return torch or not vaults and not stake and not upset and not kick and not parts and not crawling and not shattered and getting_up <= 0 and (dragged or randf() < 0.75)
 
 # An explosion reached it.
 func blasted(at: Vector3, amount: int) -> void:
@@ -1654,7 +1702,7 @@ func blacken() -> void:
 
 # Whether it can run about in flames before it drops.
 func can_torch() -> bool:
-	return pieces.size() >= own and rising <= 0 and not parts and not crawling and not brood and not slams and not boss and not stake and frozen <= 0 and toppling <= 0 and getting_up <= 0
+	return pieces.size() >= own and rising <= 0 and not parts and not crawling and not brood and not slams and not boss and not stake and frozen <= 0 and toppling <= 0 and getting_up <= 0 and not upset
 
 func burn_clothes() -> void:
 	for piece in pieces:
@@ -2274,6 +2322,8 @@ func limp(joined := true) -> void:
 				piece.link = join(piece.part, pieces[piece.on].part, piece.pivot, piece.bend)
 	if stake:
 		stake.let_go()
+	if upset:
+		upset.lets_go()
 
 func join(b: RigidBody3D, to: RigidBody3D, at: Vector3, bend: float) -> Joint3D:
 	var j := ConeTwistJoint3D.new()
@@ -2326,6 +2376,7 @@ func launch(dir: Vector3, power: float) -> void:
 	unearth()
 	limp()
 	held = 0
+	soft = false
 	thrown = health > 0
 	resting = 0
 	end_flight()
@@ -2352,6 +2403,7 @@ func throw_to(points: Array, power: int, solid := true, eye: Variant = null) -> 
 	resting = 0
 	thrown = health > 0
 	impact = power
+	soft = false
 	ram = maxi(power / 2, 1)
 	met = [self]
 	lands = solid
@@ -2534,6 +2586,8 @@ func tumble(delta: float) -> void:
 	if goals:
 		fly(delta)
 		return
+	if soft and health > 0:
+		Headlong.flies(self)
 	if health <= 0:
 		if not keeps:
 			left -= delta * (0.4 if get_tree().get_node_count_in_group("necromancers") else 1.0) # something to work with
@@ -2567,16 +2621,24 @@ func tumble(delta: float) -> void:
 				me.hurt(hurled, position)
 				me.velocity += speed_before.normalized() * 8 + Vector3.UP * 3
 				arena.play("collision")
+				shove(speed_before * 0.25 + Vector3.UP * 2)
+			else: # it goes on without you, for whoever stands behind you
+				ram = maxi(max_health / 2, 1)
+				soft = true
+				met = [self]
 			hurled = 0
-			shove(speed_before * 0.25 + Vector3.UP * 2)
 	var stopped := (speed_before - torso.linear_velocity).length() > 7
 	var wall_hit: bool = stopped and wave and burst and health <= 0 and not smashed and absf(speed_before.normalized().y) < 0.6
 	if wall_hit:
 		meets_wall(speed_before.normalized())
 	var hit := stopped or speed_before.y < -2.5 and torso.linear_velocity.y > -0.5
-	if hit and ram:
+	if hit and ram and not soft:
 		crash(speed_before.normalized())
 		return
+	if stopped and soft:
+		soft = false
+		ram = 0
+		arena.play("backfall", position, 1.05)
 	var heavy_hit := hit and slams and speed_before.length() > 3
 	if heavy_hit:
 		drops(torso.position)
@@ -2653,6 +2715,7 @@ func stand(time := 0.0) -> void:
 				standing.tween_property(piece.node, "transform", piece.get("rest", piece.node.transform), time)
 	hull.disabled = false
 	thrown = false
+	soft = false
 	ram = 0
 	getting_up = maxf(time, 0.01)
 	think = 0
@@ -2766,7 +2829,7 @@ func rot_away() -> void:
 
 # Knocked off balance: back a few steps, and whatever it was about to do is off.
 func stagger(way: Vector3, power: float) -> void:
-	if clinging or rising > 0 or parts or health <= 0 or frozen > 0 or pinned > 0:
+	if clinging or rising > 0 or parts or health <= 0 or frozen > 0 or pinned > 0 or Brink.takes(self, way, power):
 		return
 	way.y = 0
 	if kind != "brute" or power >= 12:
@@ -2859,3 +2922,7 @@ func chill(amount: float, hit: int, power: int) -> void:
 	if cold >= 1 and rising <= 0 and not parts:
 		frozen = FREEZE_TIME
 		arena.play("freeze", position)
+		if upset: # stiff as a board, with nothing to hold him
+			var goes: Vector3 = upset.out if upset is Brink else upset.way
+			limp()
+			shove(goes * 2)

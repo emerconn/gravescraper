@@ -941,9 +941,13 @@ func paint_prompt() -> void:
 	var grabs = arena.player.grabs
 	var what: String = grabs.tag()
 	var stands: bool = grabs.what != "shop" or not arena.shop or what != arena.shop.prompt() # nothing you'd pay for
-	for wants: Variant in [arena.haunt, arena.debt]:
-		if what == "" and wants:
-			what = wants.prompt()
+	if what == "" and arena.haunt:
+		what = arena.haunt.prompt()
+	var shove: String = arena.Enemy.Brink.prompt(arena.player)
+	if shove and (what == "" or grabs.what == "throat" and not arena.player.holds.says()): # at an edge that's worth more
+		what = shove
+	if what == "" and arena.player.holds.now().is_empty():
+		what = arena.debt.prompt()
 	if what != asked:
 		if asked == "":
 			asked_for = 0

@@ -20,6 +20,7 @@ const UNDER := 0.36 # and how much further you can look than straight down
 const WIDER := 6.0 # degrees more that you see out there, which makes it even deeper,
 const CLOSER := 26.0 # and fewer once you stare straight down, or they'd be too small to be afraid of. Times that slider, both
 const TIMES := [0.36, 0.11] # seconds to get out there, and back
+const GLANCE := {waits = 0.18, lasts = 1.25, near = 1.7, alone = 2.6} # after somebody you pushed: until he's out of your way, how long you look by yourself, how near you have to stand, and not with anybody else this near
 const AFTER := 0.5 # seconds you can't lean out after something hit you
 const THROWN := {push = 5.5, off = 2.2} # when one of them comes up in your face: m/s, and seconds until you dare to again
 const PIPE := Vector2(0.7, -0.42) # where the pipe is: so far out from the stone, and so far below its top
@@ -32,6 +33,7 @@ var pushed := 0.0 # seconds
 var reach := Vector3.ZERO # from your feet to where your eyes go
 var off := 0.0 # seconds until you may again
 var pipe: Node3D
+var glance := 0.0 # seconds left of looking after him, times the view movement slider if you don't look down yourself
 
 func _init(player: CharacterBody3D) -> void:
 	me = player
@@ -66,17 +68,29 @@ func find(from: Vector3, way: Vector3, far := FAR) -> Dictionary:
 				found.pane = p.i
 	return found
 
+# You've just pushed somebody over the edge with all your weight, so you go along with it: up against the stone, and your eyes over it.
+func after_him(who: Node3D) -> void:
+	var here: Dictionary = find(me.position, -me.basis.z, GLANCE.near)
+	if here and here.how != "glass" and me.arena.hud.movement.value > 0.3 and me.arena.near(me.position, GLANCE.alone).all(func(e: Node3D) -> bool: return e == who or e.upset != null or e.rising > 0):
+		glance = GLANCE.waits + GLANCE.lasts
+
 func able() -> bool:
 	return off <= 0 and me.is_on_floor() and me.holds.now().is_empty() and me.fall.armed() and not me.down and not me.arena.over and me.dodging <= 0 and not me.dragged
 
 func step(delta: float) -> void:
 	off -= delta
 	var before := over
+	glance = glance - delta if able() else 0.0
+	var peers := glance > 0 and glance < GLANCE.lasts
+	if glance > 0 and over == 0:
+		var here := find(me.position, -me.basis.z, GLANCE.near)
+		if here and (here.at - me.position).dot(here.out) > FAR - 0.08: # the last step to it
+			me.velocity = here.out * 5
 	var move := Input.get_vector("left", "right", "forward", "back") if not me.arena.over else Vector2.ZERO
 	var down: float = -me.camera.rotation.x
 	var wants := false
 	var leans: bool = absf(Input.get_axis("lean_left", "lean_right")) > 0.5
-	if able() and move.y < 0.1 and (move.y < -0.3 or down > STAYS or over > 0 or leans):
+	if able() and move.y < 0.1 and (move.y < -0.3 or down > STAYS or over > 0 or leans or peers):
 		var now := find(me.position, -me.basis.z if over == 0 or not edge else edge.out) # you may turn to look along the wall
 		if now and -me.basis.z.dot(now.out) > -0.1:
 			edge = now
@@ -88,7 +102,7 @@ func step(delta: float) -> void:
 				if pushed > GLASS:
 					through()
 			else:
-				wants = pushed > PUSH or leans or over > 0 and (pushes or down > STAYS) or down > STEEP and slow
+				wants = pushed > PUSH or leans or peers or over > 0 and (pushes or down > STAYS) or down > STEEP and slow
 				var side: Vector3 = edge.out.cross(Vector3.UP)
 				reach = edge.lip + edge.out * OUT + Vector3.UP * HIGH - me.position
 				reach += side * (-me.basis.z.dot(side) * ASIDE - reach.dot(side))
@@ -115,6 +129,7 @@ func through() -> void:
 
 # Something hit you, or took hold of you.
 func let_go() -> void:
+	glance = 0.0
 	over = minf(over, 0.25)
 	pushed = 0.0
 	off = AFTER

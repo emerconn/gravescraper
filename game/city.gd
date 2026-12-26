@@ -3,6 +3,7 @@ extends Node3D
 # Drawn in a handful of calls: all towers are boxes in one multimesh, and shaders paint the windows, traffic, clouds and rain.
 
 const Kaboom := preload("res://game/kaboom.gd")
+const Street := preload("res://game/street.gd")
 const STREET := -120.0 # how far down it is from the first floor
 const BLOCK := 54.0 # from one street to the next
 const ROOM := 22.0 # how much further away everything is, so our tower can be wide
@@ -263,6 +264,9 @@ var kaboom := Kaboom.new()
 var moon_home := Basis() # how the moon shines
 var blown := Vector3.ZERO
 var inks: Array[ShaderMaterial] = [] # of everything the KABOOM paints on
+var street := Street.new() # what lies down there, and who falls on it
+var beacons := MultiMeshInstance3D.new() # the lights on the tips of the towers
+var laid := 0 # the tower that all of it was made for
 
 func setup(from: Node3D, moon: Vector3) -> void:
 	arena = from
@@ -270,20 +274,15 @@ func setup(from: Node3D, moon: Vector3) -> void:
 	now = want.duplicate()
 	for key: String in ["haze", "light"]:
 		now[key] = Color(want[key])
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(["city", arena.tower_seed])
 	middle = Vector3(arena.COLS, 0, arena.ROWS) * arena.CELL / 2
 	kaboom.middle = middle
 	kaboom.arena = arena
 	moon_home = arena.moonlight.basis
-	skyline(rng)
-	towers.multimesh = boxes(list, BoxMesh.new())
+	lay_out()
 	towers.material_override = shaded(TOWERS, {moon = moon})
 	add(towers)
-	var lights := MultiMeshInstance3D.new()
-	lights.multimesh = boxes(tips, BoxMesh.new())
-	lights.material_override = shaded(BEACONS, {})
-	add(lights)
+	beacons.material_override = shaded(BEACONS, {})
+	add(beacons)
 	var ground := MeshInstance3D.new()
 	ground.mesh = PlaneMesh.new()
 	ground.mesh.size = Vector2.ONE * 1500
@@ -301,12 +300,15 @@ func setup(from: Node3D, moon: Vector3) -> void:
 	add(sky)
 	var streaks := []
 	for i in RAIN:
-		streaks.append([Vector3.ONE, Vector3.ZERO, 0.0, Color(rng.randf(), rng.randf(), rng.randf(), rng.randf())])
+		streaks.append([Vector3.ONE, Vector3.ZERO, 0.0, Color(randf(), randf(), randf(), randf())])
 	var quad := QuadMesh.new()
 	drops.multimesh = boxes(streaks, quad)
 	drops.material_override = shaded(DROPS, {})
 	add(drops)
-	inks = [towers.material_override, lights.material_override, ground.material_override, sky.material_override, Kaboom.bent("air"), Kaboom.bent("wash")]
+	inks = [towers.material_override, beacons.material_override, ground.material_override, sky.material_override, Kaboom.bent("air"), Kaboom.bent("wash")]
+	add_child(street)
+	street.setup(arena, self)
+	street.make_way(arena.ground_plan(arena.tower_seed, 1, 99))
 	kaboom.light.light_color = Color("ff8a30")
 	kaboom.light.omni_range = 8
 	kaboom.light.light_energy = 0
@@ -322,6 +324,24 @@ func setup(from: Node3D, moon: Vector3) -> void:
 		ink.set_shader_parameter("middle", Vector2(middle.x, middle.z))
 		ink.set_shader_parameter("street", STREET)
 	apply()
+
+func lay_out() -> void:
+	laid = arena.tower_seed
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(["city", laid])
+	list.clear()
+	tips.clear()
+	skyline(rng)
+	towers.multimesh = boxes(list, BoxMesh.new())
+	beacons.multimesh = boxes(tips, BoxMesh.new())
+
+# You've joined friends who are on another tower by now, so what's around it is another city.
+func move_to_theirs() -> void:
+	if arena.tower_seed == laid:
+		return
+	lay_out()
+	street.lay_down(self)
+	street.make_way(arena.ground_plan(arena.tower_seed, maxi(arena.wave, 1), 99))
 
 # Fills the list with every tower but ours.
 func skyline(rng: RandomNumberGenerator) -> void:
@@ -449,6 +469,8 @@ func raise_to(y: float, plan: Array) -> void:
 			var high := STREET + (floorf((top - STREET) / ROW) - i) * ROW
 			all.append([Vector3(r.size.x + LEDGE * 2, 0.3, r.size.y + LEDGE * 2), at + Vector3.UP * high, 0.0, Color(0.37, 0.05, 0, 9999)])
 	shaft.multimesh = boxes(all, BoxMesh.new())
+	if street.spots:
+		street.make_way(plan)
 
 func turn_to(name: String) -> void:
 	want = WEATHER[name]

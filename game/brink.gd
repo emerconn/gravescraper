@@ -1,0 +1,730 @@
+extends RefCounted
+# Somebody who was pushed at an edge and doesn't go over it at once: he's thrown up on the parapet, his heels are on the outer rim, his
+# arms go round and he looks at you. Whoever runs into an edge by himself (headlong.gd) folds over it instead, on his belly, and kicks
+# at the air with his head hanging out over the street. Another push, a shot or anybody who bumps into him, and he's gone. Left
+# alone, one in three finds his feet again and jumps back at you, or right on top of you, and the rest go. And pushing him isn't safe
+# either: now and then he gets hold of your arm, and you stand there with him hanging on it over the street. Every small push does this
+# (`stagger` in enemy.gd calls `takes`): the butt of your gun, a dodge, a friend, another zombie, or a brute in a rage.
+# What throws bodies about (shotguns, the gravity gun) goes by none of this: that's the other way off the roof.
+# enemy.gd calls `step` instead of its own, through `upset`. Friends see it in his pose, and whoever pushes him has him from then on.
+
+const Arena := preload("res://game/arena.gd")
+const WHO := ["walker", "runner", "spitter", "host", "summoner", "necromancer", "floater"] # a brute has his own way of doing it
+const NEAR := 1.4 # metres from him to the edge
+const LAMP := 0.8 # metres he keeps from a lamp on the parapet
+const HOP := 0.3 # seconds until his heels are on it
+const HANGS := [1.35, 2.3] # and how long he sways there
+const SAVES := 0.33 # how many of those you leave alone catch themselves
+const DEAF := 0.16 # seconds after he got there in which a hit is still part of the one that sent him
+const BACK := 0.4 # seconds to come down on your side again
+const HEAVE := 0.55 # and if he has to come up first
+const NEXT := 2.4 # metres from where he'd land to you, and he jumps right at you
+const LANDS_ON := {hurts = 8, push = 8.5, room = 1.5} # what that does. room: metres behind you, or he comes down beside you
+const CATCHES := {least = 0.22, grows = 0.02, runner = 0.15, most = 0.55, rest = 12.0} # how often he gets your arm. rest: seconds until the next one may
+const HANGS_ON := 4.6 # seconds until he has climbed up it
+const NEAREST := 0.72 # metres from your middle to his. Any nearer and you'd see him from inside
+const BUMPS := 1.15 # how close somebody has to get to bump into him
+const TIPPED := 1.05 # radians. From there on he's a body in the air
+const HIPS_AT := 0.69 # metres over the feet, which is what he lies on
+const BLIND := 0.4 # seconds in which nothing holds him back once he goes, or he'd catch on the wall
+
+var arena: Node3D
+var who: CharacterBody3D
+var out := Vector3.ZERO # over the edge
+var rim := Vector3.ZERO # where his heels are
+var inside := Vector3.ZERO # and where he comes down if he makes it
+var from := Vector3.ZERO
+var over := 0.0 # how high he has to go to get there
+var back := 1.0 # 1 if he went backwards, -1 if he ran into it and hangs over it on his belly
+var there := Vector3.ZERO # where he is while he sways: his feet, or where they'd be if he stood up in the air
+var turned := 0.0
+var mood := "hops"
+var t := 0.0
+var clock := randf() * 9
+var time := randf_range(HANGS[0], HANGS[1])
+var saves := randf() < SAVES
+var tilt := 0.0 # how far he leans out, in radians
+var spin := 0.0 # and how fast that grows once he goes
+var speed := 1.6 # metres a second away from the building
+var next_grit := 0.0
+var yours := false # you had something to do with it, so it's paid
+var known := false # you've learnt from this one
+var on_you := false # he comes down on top of you
+var beside := Vector3.ZERO # or right next to you, that way
+var struck := false # he's there
+var hangs_on: Sleeve
+var shoved := false # hard, and by you, so you go along with it
+
+# The edge he would go over if he were pushed that way, or nothing: {out, rim, inside, high, pane, over}. over: where his belly
+# would lie on it.
+static func edge(e: CharacterBody3D, way: Vector3, near := NEAR, at := e.position) -> Dictionary:
+	var a: Node3D = e.arena
+	var flat := (way * Vector3(1, 0, 1)).normalized()
+	var ground: float = a.level.position.y
+	var c := Vector2i(floori(at.x / Arena.CELL), floori(at.z / Arena.CELL))
+	var level := 0
+	if a.rig:
+		level = roundi((at.y - ground) / a.rig.HIGH)
+	if absf(at.y - ground - level * Arena.Rig.HIGH) > 0.5 or not stands(a, c, level):
+		return {}
+	var best := {}
+	var most := 0.5
+	for side: Vector2i in Arena.Floors.WAYS:
+		var off := Vector3(side.x, 0, side.y)
+		var middle: Vector3 = a.cell_center(c.x, c.y) + off * Arena.CELL / 2
+		var far := (middle - at).dot(off)
+		if flat.dot(off) < most or far > near or stands(a, c + side, level) or level == 0 and a.map.get(c + side, " ") != " " or a.rig and is_way_on(a, c, side, level):
+			continue
+		var found := look_at_edge(a, at + off * far, off, level)
+		if found:
+			found.merge({out = off, inside = at + off * (far - 0.85)})
+			best = found
+			most = flat.dot(off)
+	return best
+
+# The same for somebody who's on his way there, up to so many metres off.
+static func ahead(e: CharacterBody3D, way: Vector3, far: float) -> Dictionary:
+	for k in int(far / 0.4):
+		var at: Vector3 = e.position + way * 0.4 * (k + 1)
+		if e.arena.map.get(Vector2i(floori(at.x / Arena.CELL), floori(at.z / Arena.CELL)), " ") == " ":
+			return edge(e, way, 2.0, at - way * 0.4)
+	return {}
+
+static func stands(a: Node3D, c: Vector2i, level: int) -> bool:
+	return a.map.get(c, " ") not in " #c" if level == 0 else a.rig and Vector3i(c.x, level, c.y) in a.rig.rig.decks
+
+# A ramp leaves there, or another one arrives, so there's no edge.
+static func is_way_on(a: Node3D, c: Vector2i, side: Vector2i, level: int) -> bool:
+	return level == 0 and [c, side] in a.rig.rig.gates or level != 0 and a.rig.rig.ramps.any(func(r: Dictionary) -> bool:
+		return r.top == c and r.way == side and r.level == level or r.top + r.way * (a.rig.LONG + 1) == c and r.way == -side and r.level - 1 == level)
+
+# What stands there: a parapet, a kerb with a railing, a window or nothing at all. foot: where the floor ends.
+static func look_at_edge(a: Node3D, foot: Vector3, off: Vector3, level: int) -> Dictionary:
+	var along := off.cross(Vector3.UP)
+	if a.level.get_meta("lamps", [-1])[0] != a.level.get_child_count(): # a floor fills up bit by bit
+		a.level.set_meta("lamps", [a.level.get_child_count(), a.level.get_children().filter(func(n: Node) -> bool: return n is OmniLight3D)])
+	for lamp: Variant in a.level.get_meta("lamps")[1]: # not where one stands on the wall
+		if is_instance_valid(lamp):
+			var by: Vector3 = lamp.global_position - foot
+			if absf(by.dot(off)) < 1.3 and absf(by.dot(along)) < LAMP and by.y < 4:
+				foot -= along * (LAMP - absf(by.dot(along))) * (signf(by.dot(along)) if by.dot(along) else 1.0)
+	var rim := foot + off * (Arena.PARAPET_W - 0.08 if level == 0 else 0.0)
+	var top: Dictionary = a.ray(rim + Vector3.UP * 2.1, rim + Vector3.DOWN * 0.4, Arena.WORLD)
+	var high := clampf(top.position.y - foot.y, 0, 9) if top else 0.0
+	if high > Arena.PARAPET_H + 0.2 or a.ray(foot - off * 0.4 + Vector3.UP * 1.7, rim + off * 0.3 + Vector3.UP * 1.7, Arena.WORLD): # a post, or a wall
+		return {}
+	var pane := -1
+	if a.shell and high > Arena.PARAPET_H - 0.2: # only through a window
+		var here: Vector3 = a.shell.to_local(rim)
+		for p: Dictionary in a.shell.panes:
+			if p.out.dot(off) > 0.9 and absf((here - p.at).dot(off)) < 0.6 and absf((here - p.at).dot(off.cross(Vector3.UP))) < p.wide / 2 - 0.3:
+				pane = p.i
+		if pane < 0:
+			return {}
+	return {rim = rim + Vector3.UP * high, high = high, pane = pane, over = Vector3(foot.x, foot.y + (maxf(high, 1.1) if high > 0.2 or level != 0 else 0.0), foot.z) + off * (0.3 if level == 0 else 0.0)}
+
+# What they do to each other: nobody pays you for that.
+static var theirs := false
+static func by_them(e: CharacterBody3D, way: Vector3, power: float) -> void:
+	theirs = true
+	takes(e, way, power)
+	theirs = false
+
+# A push that isn't hard enough to throw him. Returns whether that was all it did.
+static func takes(e: CharacterBody3D, way: Vector3, power: float) -> bool:
+	notice(e)
+	if e.upset:
+		e.upset.pushed(way, power)
+		return true
+	if not can(e):
+		return false
+	var found := edge(e, way)
+	if found:
+		new(e, found)
+	return not found.is_empty()
+
+# A friend's, and he hangs there already: from now on it's you he falls for.
+static func notice(e: CharacterBody3D) -> void:
+	if not e.flags & e.arena.Coop.TEETERS:
+		return
+	e.flags &= ~e.arena.Coop.TEETERS
+	if e.upset or not can(e):
+		return
+	for side: Vector2i in Arena.Floors.WAYS:
+		var off := Vector3(side.x, 0, side.y)
+		if e.arena.is_roof(e.position - off * 1.5) and not e.arena.is_roof(e.position + off * 0.5):
+			var it: RefCounted = new(e, {out = off, rim = e.position, inside = e.position - off * 1.4 + Vector3.DOWN * (e.position.y - e.ground), high = 1.0, pane = -1,
+				over = e.position + Vector3.UP * (HIPS_AT - 0.13) * e.size, lies = off.dot(-e.basis.z) > 0.3})
+			it.mood = "sways"
+			it.t = DEAF + 0.05 # so what you did to him counts
+			return
+
+static func can(e: CharacterBody3D) -> bool:
+	return e.kind in WHO and e.health > 0 and not e.clutch and not (e.gear and e.gear.pulled) and not e.crawling and not e.parts and not e.stake and e.rising <= 0 and e.dying <= 0 and e.toppling <= 0 and e.getting_up <= 0 and e.held <= 0 and e.frozen <= 0 \
+		and not (e.has_method("floats") and e.floats())
+
+func _init(e: CharacterBody3D, found: Dictionary) -> void:
+	who = e
+	arena = e.arena
+	yours = not theirs
+	if arena.coop: # everybody has the same dice, or taking him over would throw them again
+		var dice := RandomNumberGenerator.new()
+		dice.seed = hash([e.tag, "edge"])
+		time = dice.randf_range(HANGS[0], HANGS[1])
+		saves = dice.randf() < SAVES
+	out = found.out
+	rim = found.rim
+	inside = found.inside
+	from = e.position
+	there = rim
+	turned = e.rotation.y
+	over = maxf(rim.y - from.y, 1.15 if found.high < 0.6 else 0.0) + 0.22 - (rim.y - from.y) / 2 # there's a railing on a low one
+	if found.get("lies", out.dot(-e.basis.z) > 0.3 and found.over.y > from.y + 0.9): # belly first
+		back = -1.0
+		there = found.over + Vector3.UP * (0.13 - HIPS_AT) * e.size
+		over = 0.25
+	e.upset = self
+	e.reeling = 0
+	e.trip = 0
+	e.kept = 0
+	e.strike = 9.0
+	e.velocity = Vector3.ZERO
+	e.spared = 1 # he goes over it alive
+	if e.casting >= 0:
+		e.stop_casting()
+	if e.gear:
+		e.gear.spoil()
+	if found.pane >= 0:
+		arena.shell.break_pane(found.pane, out)
+	arena.play("teeter", from, 1.1)
+	stares(rim)
+
+func step(delta: float) -> void:
+	t += delta
+	clock += delta
+	who.velocity = Vector3.ZERO
+	who.flinch = move_toward(who.flinch, 0, 0.07)
+	who.tighten(delta)
+	match mood:
+		"hops": hop()
+		"sways": sway(delta)
+		"tips": tip(delta)
+		"arm": on_your_arm()
+		"drops":
+			if turn_of_mine():
+				falls(1.3)
+		"lands": land()
+
+# Off his feet and up on it, folded around the blow with everything else trailing behind.
+func hop() -> void:
+	var u := clampf(t / HOP, 0, 1)
+	who.position = from.lerp(there, u) + Vector3.UP * over * 4 * u * (1 - u)
+	who.rotation.y = lerp_angle(turned, atan2(out.x, out.z) if back > 0 else atan2(-out.x, -out.z), u)
+	if back < 0:
+		lie(lerpf(0.5, 1.45, u))
+		flail(0.35)
+		if u >= 1:
+			settles()
+		return
+	who.body.rotation.x = -0.25 * sin(u * PI)
+	who.pieces[who.HIPS].node.position = who.pieces[who.HIPS].node.position.lerp(Vector3(0, 0.66, 0), 0.4)
+	who.turn(who.HIPS, 0.15, 0, 0, 0.4)
+	who.turn(0, -0.6, 0, 0, 0.45)
+	who.turn(1, -0.3, 0, who.tilt, 0.4)
+	for k in 2:
+		var side := k * 2 - 1.0
+		who.turn(3 + k * 2, 1.7, 0, side * 0.5, 0.45)
+		who.turn(8 + k * 2, 0.3, 0, 0, 0.4)
+		who.turn(2 + k * 2, 0.95, 0, side * 0.12, 0.45)
+		who.turn(7 + k * 2, -0.7, 0, 0, 0.4)
+	if u >= 1:
+		settles()
+
+func settles() -> void:
+	mood = "sways"
+	t = 0
+	spin = 0
+	arena.play("brace" if back > 0 else "thud", rim, 0.8, 2)
+	grit(14)
+
+# Face down, turned round his hips.
+func lie(pitch: float) -> void:
+	var turned_by := Basis(Vector3.RIGHT, -pitch) * Basis(Vector3.BACK, 0.1 * sin(clock * 6.3))
+	var hips: Vector3 = Vector3.UP * HIPS_AT * who.size
+	who.body.transform = Transform3D(turned_by.scaled(Vector3.ONE * who.size), hips - turned_by * hips)
+
+# Kicking with nothing under his feet, clawing down the outside of the wall, and always one look back at you.
+func flail(speed_of: float) -> void:
+	var pelvis: Node3D = who.pieces[who.HIPS].node
+	pelvis.position = pelvis.position.lerp(Vector3(0, HIPS_AT, 0), 0.4)
+	who.turn(who.HIPS, 0.1, 0.12 * sin(clock * 8.1), 0, speed_of)
+	who.turn(0, -0.35 + 0.25 * sin(clock * 7.3) + who.jolt.x, 0.35 * sin(clock * 5.7), 0, speed_of)
+	var look_back := signf(sin(clock * 1.7))
+	who.turn(1, 0.5, look_back * 1.25, who.tilt * 0.4, 0.25)
+	for k in 2:
+		var side := k * 2 - 1.0
+		who.turn(3 + k * 2, 2.35 + 0.7 * sin(clock * 11 + k * 2.6), 0, side * (0.3 + 0.3 * sin(clock * 8 + k)), speed_of)
+		who.turn(8 + k * 2, 0.45 + 0.4 * sin(clock * 13 + k * 2), 0, 0, speed_of)
+		var kick := sin(clock * 12.5 + k * PI)
+		who.turn(2 + k * 2, 0.1 + 0.55 * kick, 0, side * (0.12 + 0.1 * kick), speed_of)
+		who.turn(7 + k * 2, -0.65 - 0.55 * cos(clock * 12.5 + k * PI), 0, 0, speed_of)
+
+# Whoever goes over next to him takes him along.
+static func falls_by(e: CharacterBody3D) -> bool:
+	return "mood" in e.upset and e.upset.mood in ["tips", "drops"]
+
+# The wrong way up for a pendulum: he goes out, throws his arms round and comes back a little less each time.
+func sway(delta: float) -> void:
+	var u := t / time
+	var lean := 0.32 + 0.27 * sin(clock * 4.7) + 0.07 * sin(clock * 11.3) + (-0.75 if saves else 0.25) * smoothstep(0.55, 1, u)
+	tilt = lerpf(tilt, lean, 0.22)
+	if back > 0:
+		pose()
+	else: # like a plank on a wall, and more and more of it is on the wrong side
+		who.position = there
+		lie(1.3 + tilt * 0.9)
+		flail(0.4)
+	next_grit -= delta
+	if next_grit <= 0:
+		next_grit = randf_range(0.18, 0.4)
+		grit(5)
+		if randf() < 0.4:
+			arena.play("scuff", rim, 1.2)
+	if (Engine.get_physics_frames() + who.shift) % 4 == 0 and t > DEAF:
+		for e in arena.near(who.position + Vector3.DOWN * (there.y - inside.y), 2.0):
+			var off: Vector3 = (e.position - who.position) * Vector3(1, 0, 1)
+			if e != who and off.length() < BUMPS + 0.3 * float(e.slams) and e.rising <= 0 and (falls_by(e) if e.upset else e.velocity.length() > 0.6 or e.flow.length() > 0.6 or e.parts):
+				arena.play("jostle", who.position + Vector3.UP)
+				goes(out, 3)
+				return
+	if t < time:
+		return
+	if saves:
+		comes_back()
+	else:
+		goes(out, 0)
+
+func pose() -> void:
+	who.position = there + out * 0.02 * sin(clock * 6.1)
+	who.rotation.y = lerp_angle(who.rotation.y, atan2(out.x, out.z) + 0.16 * sin(clock * 3.3), 0.3)
+	who.body.rotation = Vector3(tilt, 0, 0.07 * sin(clock * 5.9))
+	var pelvis: Node3D = who.pieces[who.HIPS].node
+	pelvis.position = pelvis.position.lerp(Vector3(0.05 * sin(clock * 5.9), 0.6, -0.1 * tilt), 0.35)
+	who.turn(who.HIPS, -0.35 * tilt, 0, 0.06 * sin(clock * 5.9), 0.35)
+	var chest := Quaternion.from_euler(Vector3(-0.8 * tilt - 0.08 + who.jolt.x, 0.3 * sin(clock * 4.1), 0.16 * sin(clock * 5.3)))
+	who.bring(0, chest, 0.35)
+	var you: Vector3 = who.pieces[1].home.global_basis.inverse() * (who.eyes_of_prey() - who.pieces[1].node.global_position)
+	who.turn(1, clampf(atan2(you.y, Vector2(you.x, you.z).length()), -0.9, 0.7), clampf(atan2(-you.x, -you.z), -1.3, 1.3), who.tilt * 0.4, 0.3)
+	for k in 2: # one after the other, right round
+		var side := k * 2 - 1.0
+		who.bring(3 + k * 2, chest.inverse() * Quaternion.from_euler(Vector3(-clock * 12.5 - k * 2.5, 0, side * (0.75 + 0.25 * sin(clock * 7 + k)))), 0.6)
+		who.turn(8 + k * 2, 0.25 + 0.2 * sin(clock * 9 + k), 0, 0, 0.4)
+		var lifts := maxf(sin(clock * 4.7 + (0.4 if k else PI)), 0) * smoothstep(0.2, 0.5, tilt) # the leg he isn't standing on
+		who.turn(2 + k * 2, 0.42 + 0.5 * tilt + 0.75 * lifts, 0, side * 0.1, 0.35)
+		who.turn(7 + k * 2, -0.62 - 0.7 * lifts, 0, 0, 0.35)
+
+# Small stones from under his heels, and it's a long way down.
+func grit(many: int) -> void:
+	var b = arena.burst(rim + out * 0.06, Color("8a8278"), many, 0.05)
+	b.direction = out + Vector3.UP * 0.3
+	b.spread = 45
+	b.slowest = 0.4
+	b.fastest = 1.8
+	b.smallest = 0.3
+	b.life = 1.3
+
+# --- What you're told ---
+
+const LESSONS := 5 # of them, until you know
+const GRABS := 3 # and how often you're told what to do with one on your arm
+
+static var let_be := -99999 # until then nobody gets your arm, in physics frames
+
+# You pushed him, with your own hands. One of them teaches you one thing.
+static func learnt(e: CharacterBody3D) -> void:
+	if e.upset and e.upset.has_method("sway") and not e.upset.known:
+		e.upset.known = true
+		e.arena.hud.learn.call("shove")
+
+# Somebody stands with his back to an edge, or hangs there already, and he's within your reach.
+static func prompt(p: CharacterBody3D) -> String:
+	if p.arena.hud.learnt("shove") >= LESSONS or p.hands_full() or p.holds.has("throat") or p.holds.has("sleeve") or p.down or p.fall.helpless() or p.weapon().stats.get("mode") == "swing" or p.weapon().has("away"):
+		return ""
+	var there := ""
+	for e in p.in_front("enemies", p.MELEE.reach):
+		if e.upset and e.upset.has_method("sway"):
+			return "[V] One more push" if e.upset.mood in ["sways", "hops"] else ""
+		if there == "" and can(e) and not e.upset and edge(e, e.position - p.position):
+			there = "[V] Shove him over the edge"
+	return there
+
+# --- What becomes of him ---
+
+func pushed(way: Vector3, power: float) -> void:
+	yours = yours or not theirs
+	if mood == "arm":
+		drops_off()
+	elif mood == "sways" or mood == "hops" and t > HOP * 0.6:
+		goes(way, power)
+	elif mood == "lands" and not off_again(way, power): # he's nearly down
+		ends()
+		who.launch(way, maxf(power, 6))
+
+# Any wound will do.
+func hit() -> void:
+	yours = true
+	if mood == "arm":
+		drops_off()
+	elif mood == "sways" and t > DEAF:
+		goes(who.away(), 3.5)
+	elif mood == "lands":
+		off_again(who.away(), 3.5)
+
+# While he's still over the wall on his way back, it's the same again.
+func off_again(way: Vector3, power: float) -> bool:
+	if t > secs() * 0.35:
+		return false
+	if from.y < rim.y - 0.4:
+		drops_off()
+	else:
+		goes(way, power)
+	return true
+
+# He goes. A hard push sends him further out than losing his balance does.
+func goes(way: Vector3, power: float) -> void:
+	mood = "tips"
+	t = 0
+	speed = 1.5 + clampf(power, 0, 12) * 0.24 * maxf(way.dot(out), 0.3)
+	spin = 1.2 + clampf(power, 0, 12) * 0.32
+	tilt = maxf(tilt, 0.1)
+	arena.play("scream" if who.kind != "host" else "groan", who.position + Vector3.UP * 1.4, who.throat * 1.12, 2)
+	arena.play("stumble", rim, 0.9)
+	who.glare(Color("fff0b0"), 1.5)
+	grit(18)
+	stares(rim)
+	shoved = power > 8
+
+func tip(delta: float) -> void:
+	spin += 10 * sin(tilt) * delta
+	tilt += spin * delta
+	var gone := smoothstep(0.2, TIPPED, tilt)
+	who.position = there + out * speed * t * 0.5 + Vector3.DOWN * 0.1 * gone
+	if back < 0: # head first, and his boots are the last you see of him
+		lie(1.3 + tilt)
+		flail(0.45)
+		if tilt > TIPPED and turn_of_mine():
+			falls()
+		return
+	who.body.rotation = Vector3(tilt, 0, 0.1 * sin(clock * 6))
+	who.turn(who.HIPS, 0, 0, 0, 0.2)
+	who.turn(0, -0.55, 0.2 * sin(clock * 9), 0, 0.3)
+	who.turn(1, -0.4, 0, who.tilt, 0.3)
+	for k in 2: # he reaches for you, or for anything
+		var side := k * 2 - 1.0
+		who.turn(3 + k * 2, 1.55 + 0.4 * sin(clock * 23 + k * 2), 0, side * 0.25, 0.4)
+		who.turn(8 + k * 2, 0.15, 0, 0, 0.4)
+		who.turn(2 + k * 2, 0.5 + 0.6 * float(k == who.look % 2), 0, side * 0.15, 0.3)
+		who.turn(7 + k * 2, -0.3, 0, 0, 0.3)
+	if tilt > TIPPED and turn_of_mine():
+		falls()
+
+static var busy := -1 # the step in which the last one went limp, which is a lot of work
+
+# One in each step is enough. The next one hangs in the air for that long.
+static func turn_of_mine() -> bool:
+	if busy == Engine.get_physics_frames():
+		return false
+	busy = Engine.get_physics_frames()
+	return true
+
+func falls(turns := 0.0) -> void:
+	var axis := Vector3.UP.cross(out)
+	var heel: Vector3 = who.position + Vector3.UP * (HIPS_AT * who.size if back < 0 else turns) # what he turned around
+	who.unpaid = not yours
+	who.velocity = out * speed
+	if shoved:
+		arena.player.ledge.after_him(who)
+	who.limp()
+	who.thrown = true
+	who.resting = 0
+	who.met = [who]
+	who.impact = who.max_health * 3 / 5 # where there's only a floor below, a storey down, he feels that
+	for b: RigidBody3D in who.parts:
+		b.linear_velocity = axis.cross(b.position - heel) * minf(spin, 4.0) + out * speed
+		b.angular_velocity = axis * minf(spin, 4.0) + Vector3(randfn(0, 0.6), randfn(0, 0.6), randfn(0, 0.6))
+	who.speed_before = who.parts[0].linear_velocity
+	if who.frozen <= 0:
+		who.usual_eyes()
+
+# --- On your arm ---
+
+# You push him, and he gets hold of you instead. Returns whether he did. Only at a wall you can be pulled against, and only by an arm
+# that has nothing else to do.
+func catches(p: CharacterBody3D) -> bool:
+	var high := rim.y - p.position.y
+	if mood != "sways" or back < 0 or high < 0.7 or high > 1.5 or not p.ledge.able() or not p.holds.free_for("sleeve") or p.weapon().has("away") or (rim - p.position).dot(out) > 2.3 or arena.hud.learnt("shove") < 2 \
+		or Engine.get_physics_frames() < let_be or who.armless(3) and who.armless(5) or randf() > minf(CATCHES.least + CATCHES.grows * arena.wave + CATCHES.runner * float(who.kind == "runner"), CATCHES.most):
+		return false
+	grabs(p)
+	return true
+
+# What holds.gd knows of it. Whatever you do to him knocks him off: V, a shot, F, or C, which tears you loose.
+class Sleeve:
+	var brink: RefCounted
+	var over := false
+	func _init(b: RefCounted) -> void:
+		brink = b
+	func still() -> bool:
+		return is_instance_valid(brink.who) and brink.who.upset == brink and brink.mood == "arm"
+	func let_go() -> void:
+		brink.drops_off()
+	func use() -> void:
+		brink.drops_off()
+	func says() -> String:
+		return "[V] Knock him off your arm" if brink.arena.hud.learnt("sleeve") < GRABS else ""
+
+func grabs(p: CharacterBody3D) -> void:
+	hangs_on = Sleeve.new(self)
+	if not p.holds.take("sleeve", hangs_on):
+		hangs_on = null
+		return
+	p.limbs.hold_on(wrist, "fist")
+	mood = "arm"
+	t = 0
+	yours = true
+	known = true
+	from = who.position
+	p.velocity = out * 3
+	p.neck.speed += Vector3(-4.5, 1.0, 2.6)
+	p.body.speed += Vector3(-0.8, -1.6, -2.4)
+	p.arms.speed += Vector3(-0.8, -1.4, -1.0)
+	p.wrist.speed += Vector3(-3, 3, 3)
+	p.shake = maxf(p.shake, 0.8)
+	arena.play("cloth_grab", rim, 0.8, 5)
+	arena.play("scream" if who.kind != "host" else "groan", who.position + Vector3.UP * 1.4, who.throat * 1.2, 1)
+	who.glare(Color("fff0b0"), 1.6)
+	grit(20)
+
+func has_you() -> bool:
+	return hangs_on and arena.player.holds.on.get("sleeve") == hangs_on
+
+# How far he has pulled you out, 0 to 1.
+func pulls() -> float:
+	return clampf(t / HANGS_ON, 0, 1) + 0.25 * haul()
+
+# He goes up your arm hand over hand, with all of his weight on it each time.
+func haul() -> float:
+	return pow(maxf(sin(t * TAU / 1.15 - 0.9), 0), 2) * smoothstep(0.2, 0.5, t)
+
+# Where your fist is, stretched out over the wall.
+func wrist() -> Transform3D:
+	var side := out.cross(Vector3.UP)
+	var at := rim + out * (0.2 + 0.03 * haul()) + Vector3.UP * (0.16 - 0.1 * haul()) - side * (0.12 + 0.03 * sin(clock * 2.3)) + Vector3.UP * 0.012 * sin(clock * 31)
+	return arena.player.limbs.clenched(at, (out * 0.9 + Vector3.DOWN * 0.45).normalized())
+
+func on_your_arm() -> void:
+	var p: CharacterBody3D = arena.player
+	var stands := inside + out * 0.42 # right up against the wall
+	var off := (stands - p.position) * Vector3(1, 0, 1)
+	if not has_you() or off.length() > 2.4:
+		drops_off()
+		return
+	p.dragged = (off * 9).limit_length(6) + Vector3.DOWN
+	var u := smoothstep(0, 0.32, t)
+	var pull := haul()
+	var climbs := clampf(t / HANGS_ON, 0, 1)
+	var hangs := rim + out * (0.66 - 0.08 * climbs) + Vector3.UP * (lerpf(-1.78, -1.36, climbs) - 0.05 * sin(clock * 5.3) + 0.07 * pull) + out.cross(Vector3.UP) * 0.07 * sin(clock * 1.9)
+	who.position = from.lerp(hangs, u) + Vector3.DOWN * 0.18 * sin(u * PI)
+	who.rotation.y = lerp_angle(who.rotation.y, atan2(out.x, out.z), 0.3)
+	tilt = lerpf(tilt, 0.14 + 0.05 * sin(clock * 3.1), 0.2)
+	who.body.rotation = Vector3(tilt, 0, 0.07 * sin(clock * 1.9))
+	var pelvis: Node3D = who.pieces[who.HIPS].node
+	pelvis.position = pelvis.position.lerp(Vector3(0, 0.66, 0), 0.35)
+	who.turn(who.HIPS, 0.1, 0.1 * sin(clock * 5), 0, 0.3)
+	who.turn(0, 0.05 + 0.12 * pull, 0.12 * sin(clock * 4.1), 0, 0.3)
+	var you: Vector3 = who.pieces[1].home.global_basis.inverse() * (p.camera.global_position - who.pieces[1].node.global_position)
+	who.turn(1, clampf(atan2(you.y, Vector2(you.x, you.z).length()), -0.9, 0.95), clampf(atan2(-you.x, -you.z), -1.3, 1.3), who.tilt * 0.3, 0.4)
+	var fist := wrist()
+	for k in 2: # both of them on your sleeve, one further up than the other, and they change places with each haul
+		var up := fposmod(t / 1.15 + k * 0.5, 1.0)
+		var grip := fist.origin - fist.basis.z * -0.07 + fist.basis.z * 0.17 * (1 - absf(up * 2 - 1)) + Vector3.UP * 0.05
+		if not who.armless(3 + k * 2):
+			who.reach(3 + k * 2, who.body.global_transform.affine_inverse() * grip, Vector3(k * 2 - 1, -0.7, -0.2), 0.75)
+		var kick := sin(clock * 9.5 + k * PI)
+		who.turn(2 + k * 2, 0.45 + 0.6 * kick, 0, (k * 2 - 1) * 0.12, 0.4)
+		who.turn(7 + k * 2, -0.75 - 0.45 * cos(clock * 9.5 + k * PI), 0, 0, 0.4)
+	if pull > 0.5 and not struck: # you feel each of them
+		struck = true
+		p.neck.speed += Vector3(-1.9, 0.5, 0.9)
+		p.body.speed += Vector3(-0.3, -1.1, -1.0)
+		p.arms.speed += Vector3(randf_range(-0.6, 0.2), -0.7, -0.4)
+		p.wrist.speed += Vector3(randf_range(-2, 1), randf_range(-1.5, 1.5), randf_range(-2, 2))
+		p.shake = maxf(p.shake, 0.3)
+		arena.play("struggle", rim, 0.95, 2)
+		grit(8)
+	elif pull < 0.1:
+		struck = false
+	if climbs >= 1:
+		lets_loose()
+		comes_back()
+
+# He's off it, and there's nothing under him.
+func drops_off() -> void:
+	lets_loose()
+	if mood == "drops" or not is_instance_valid(who):
+		return
+	arena.hud.learn.call("sleeve")
+	mood = "drops"
+	speed = 1.5
+	spin = 0.7
+	arena.play("scream" if who.kind != "host" else "groan", who.position + Vector3.UP * 1.4, who.throat * 1.1, 3)
+	arena.player.neck.speed += Vector3(2.4, -0.5, -1.2)
+	arena.player.body.speed += Vector3(0.3, 0.7, 1.4)
+	shoved = true
+
+func lets_loose() -> void:
+	struck = false
+	var p: CharacterBody3D = arena.player
+	if hangs_on:
+		hangs_on.over = true
+		if p.holds.on.get("sleeve") == hangs_on:
+			p.holds.end("sleeve")
+		hangs_on = null # they hold on to each other
+		p.limbs.lets_go()
+		let_be = Engine.get_physics_frames() + int(CATCHES.rest * 60)
+
+# --- Back at you ---
+
+# He made it, and he isn't slow about it. If you still stand there, it's you he comes down on.
+func comes_back() -> void:
+	mood = "lands"
+	t = 0
+	struck = false
+	from = who.position
+	tilt = who.body.rotation.x if back > 0 else 0.0
+	var p: CharacterBody3D = arena.player
+	var off := (p.position - inside) * Vector3(1, 0, 1)
+	on_you = off.length() < NEXT and absf(p.position.y - inside.y) < 0.5 and not arena.over and not p.down and not p.fall.helpless() and p.suit == null and not (arena.coop and arena.coop.busy)
+	beside = Vector3.ZERO
+	if on_you and not has_room(p.position - out * 0.3, -out, LANDS_ON.room): # you can't go anywhere, so he comes down next to you
+		on_you = false
+		for side: Vector3 in [p.basis.x, -p.basis.x, out.cross(Vector3.UP), -out.cross(Vector3.UP)]:
+			if has_room(p.position, side, 1.3):
+				beside = p.position + side
+				break
+	arena.play(Arena.Sfx.Foley.STRIKE.get(who.kind, "snarl"), who.position + Vector3.UP * 1.4, who.throat, 2)
+
+func has_room(at: Vector3, way: Vector3, far: float) -> bool:
+	return arena.is_roof(at + way * far) and arena.ray(at + Vector3.UP * 0.7, at + Vector3.UP * 0.7 + way * far, Arena.WORLD | Arena.FENCE).is_empty()
+
+func secs() -> float:
+	return HEAVE if from.y < rim.y - 0.4 else BACK
+
+# Down off the wall, arms first.
+func land() -> void:
+	var u := clampf(t / secs(), 0, 1)
+	var p: CharacterBody3D = arena.player
+	var to := inside if beside == Vector3.ZERO else Vector3(beside.x, inside.y, beside.z)
+	if on_you:
+		var off := (from - p.position) * Vector3(1, 0, 1)
+		off = off.normalized() if off.length() > 0.1 else out
+		to = Vector3(p.position.x, inside.y, p.position.z) + off * who.PRESSES
+		if not struck and u > 0.5:
+			struck = true
+			lands_on(p, off)
+	var arc := maxf(0.25, rim.y + 0.12 - lerpf(from.y, to.y, 0.4))
+	who.position = from.lerp(to, u) + Vector3.UP * arc * 4 * u * (1 - u)
+	if not arena.over and who.position.y < p.position.y + 1.9: # never into you
+		var off := (who.position - p.position) * Vector3(1, 0, 1)
+		if off.length() < NEAREST:
+			off = off.normalized() if off.length() > 0.05 else out
+			who.position = Vector3(p.position.x, who.position.y, p.position.z) + off * NEAREST
+	tilt = lerpf(tilt, -0.35 * (1 - u), 0.3)
+	if back > 0:
+		who.body.rotation = Vector3(tilt, 0, 0)
+	else:
+		lie(1.3 * (1 - smoothstep(0, 1, u)))
+	who.turn(who.HIPS, -0.1, 0, 0, 0.3)
+	who.turn(0, -0.5 * u, 0, 0, 0.3)
+	who.turn(1, 0.3, 0, who.tilt, 0.3)
+	for k in 2:
+		var side := k * 2 - 1.0
+		who.turn(3 + k * 2, 1.75, 0, side * (0.2 if not on_you else -0.05), 0.35)
+		who.turn(8 + k * 2, 0.5 if not on_you else 0.15, 0, 0, 0.35)
+		who.turn(2 + k * 2, 0.5 - 0.3 * u, 0, side * 0.1, 0.35)
+		who.turn(7 + k * 2, -0.7 + 0.4 * u, 0, 0, 0.35)
+	if u < 1:
+		return
+	ends()
+	arena.play("land", who.position, 0.9)
+	who.velocity = -out * 2.5
+	who.trunk.at = Vector3(-0.5, 0, 0)
+	who.pacing = 1.5
+	who.pacing_left = 2.0
+	who.zest = 1.5
+	who.attack = 0.0 if not on_you else 0.55
+	who.think = 0
+	if on_you:
+		who.kept = 1.0 # face to face, and it wants past your arm
+
+# Both hands on your shoulders and everything he weighs behind them. You go back with him.
+func lands_on(p: CharacterBody3D, off: Vector3) -> void:
+	if p.safe > 0.05: # you were quicker
+		on_you = false
+		inside = Vector3(who.position.x, inside.y, who.position.z) - out * 0.4
+		return
+	p.velocity = -off * LANDS_ON.push + Vector3.UP * 0.8
+	p.hurt(LANDS_ON.hurts, who.position)
+	var by := p.basis.inverse() * -off
+	p.body.speed += Vector3(by.x * 2.2, -1.9, by.z * 2.2)
+	p.neck.speed += Vector3(4.2, randf_range(-1.2, 1.2), randf_range(-2.4, 2.4))
+	p.arms.speed += Vector3(1.3, -1.0, 1.5)
+	p.wrist.speed += Vector3(3.5, -4.5, -5)
+	p.shake = maxf(p.shake, 1.0)
+	arena.play("barge", who.position, 0.9)
+
+func ends() -> void:
+	lets_loose()
+	who.upset = null
+	who.spared = 0
+	who.body.transform = Transform3D(Basis.from_scale(Vector3.ONE * who.size), Vector3.ZERO)
+	who.spots.fill(Vector3.INF)
+	who.firm = 0.1
+
+# He's gone limp, whatever did it. Out there nothing may hold him back.
+func lets_go() -> void:
+	ends()
+	if mood == "lands" or mood == "hops" and t < HOP * 0.5 or who.kick.dot(out) < -1: # that takes him the other way
+		return
+	for b: RigidBody3D in who.parts:
+		b.collision_mask = 0
+	var them: CharacterBody3D = who
+	who.create_tween().tween_callback(func() -> void:
+		for b: RigidBody3D in them.parts:
+			b.collision_mask = Arena.SOLID | Arena.ROOF | (Arena.BODY if b == them.parts[0] else 0)).set_delay(BLIND)
+
+# --- Those who see it ---
+
+const SEES := 10.0 # metres
+const GAPES := 0.95 # seconds they stop for
+const JADED := 14.0 # and until something like that stops them again
+
+static var jaded := 0 # when, in physics frames
+
+# Whoever looks that way stops, holds an arm before its face and stares. Only now and then, or they'd stand about all the time.
+func stares(at: Vector3) -> void:
+	gape(arena, at, who)
+
+static func gape(a: Node3D, at: Vector3, but: Node3D) -> void:
+	var now := Engine.get_physics_frames()
+	if now < jaded and now > jaded - int(JADED * 60):
+		return
+	var many := 0
+	for e in a.near(at, SEES):
+		if e == but or e.upset or e.boss or e.slams or not e.has_method("gapes") or e.position.distance_to(a.player.position) < 2.2 or many > 5:
+			continue
+		if a.ray(e.position + Vector3.UP * 1.5, at + Vector3.UP, Arena.WORLD).is_empty():
+			e.gapes(at, GAPES * randf_range(0.7, 1.3))
+			many += 1
+	if many:
+		jaded = now + int(JADED * 60)

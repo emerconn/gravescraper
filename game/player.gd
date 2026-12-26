@@ -17,6 +17,8 @@ const Onehand := preload("res://game/onehand.gd")
 const Grabs := preload("res://game/grabs.gd")
 const Ledge := preload("res://game/ledge.gd")
 const Reach := preload("res://game/reach.gd")
+const Sidestep := preload("res://game/sidestep.gd")
+const Peer := preload("res://game/peer.gd")
 const SPEED := 5.0
 const SPRINT := 1.5 # times as fast
 const SPRINT_TIME := 4.5 # seconds until you're out of breath
@@ -105,6 +107,9 @@ var blow := 9.0 # seconds since you last hit with your gun
 var dodging := 0.0 # seconds left of a dodge
 var dodge_way := Vector3.ZERO
 var dodged := 9.0 # seconds since the last one began
+var slip := 0.0 # seconds in which only your head is out of the way of a blow (sidestep.gd)
+var jarred: Array[int] = [] # who your shoulder has hit in this one
+var peer := Peer.new(self) # your eyes, where the rest of you isn't
 var slash := 9.0 # seconds since the scythe's last slash
 var combo := -1
 var slash_from := Transform3D() # how it was held when that began
@@ -344,6 +349,7 @@ func _physics_process(delta: float) -> void:
 	take_aim(delta)
 	lean_out(delta)
 	ledge.step(delta)
+	peer.step(delta)
 	move_head(delta, flat.length() / SPEED * (0.5 if dodging > 0 else 1.0)) # one long stride
 	reach.pose()
 	move_weapon(delta)
@@ -456,9 +462,13 @@ func dodge(move: Vector2) -> void:
 		return
 	holds.drop("throat") # and you step out of its way
 	holds.drop("box")
+	holds.drop("sleeve")
 	if move == Vector2.ZERO:
 		move = Vector2(0, 1)
 	move = move.normalized()
+	var late := Sidestep.coming(self) # before anything here gets in their way
+	move = Sidestep.step_aside(self, late, move)
+	jarred.clear()
 	dodge_way = basis * Vector3(move.x, 0, move.y)
 	dodging = DODGE.time
 	dodged = 0
@@ -473,7 +483,9 @@ func dodge(move: Vector2) -> void:
 	arena.play("push_off")
 	scuff(-dodge_way, 12)
 	for e in arena.near(position + dodge_way * 1.2, 1.6):
-		e.stagger(dodge_way + (e.position - position).normalized() * 0.6, 6)
+		if e not in late:
+			e.stagger(dodge_way + (e.position - position).normalized() * 0.6, 6)
+	Sidestep.past(self, late, dodge_way)
 
 # Low and leaning into it, with your gun held in, until your leading foot slams down and takes all of your weight.
 # You're slower with something heavy, and you slide on for a bit.
@@ -484,11 +496,16 @@ func lunge(delta: float) -> Vector3:
 	var way := basis.inverse() * dodge_way
 	if "dance" in perks and t < 0.85:
 		for e in arena.near(position + dodge_way * 0.6, 1.3):
-			if e.rising <= 0 and not e.thrown and not e.boss:
+			if e.rising <= 0 and not e.thrown and not e.boss and not e.upset is Sidestep.Headlong:
 				e.hurt(30)
 				e.launch(dodge_way + basis.x * randf_range(-0.4, 0.4), 10)
 				arena.play("collision", e.position, 1.1)
 				shake = maxf(shake, 0.6)
+	for e in arena.near(position + Vector3.UP * 1.2, 1.4): # your shoulder in the knees of somebody up on the parapet
+		if e.upset is Arena.Enemy.Brink and e.get_instance_id() not in jarred and e.upset.mood != "lands":
+			jarred.append(e.get_instance_id())
+			e.stagger(dodge_way, 8)
+	Sidestep.shoulder(self)
 	var lands: float = DODGE.lands / DODGE.time
 	if t < lands:
 		body.speed += Vector3(way.x * 9, -30, way.z * 7) * delta
@@ -508,6 +525,11 @@ func lunge(delta: float) -> Vector3:
 		body.speed.y -= 0.8
 		arms.speed.y -= 0.7
 		arena.play("step", null, 0.9, 0)
+	slip -= delta
+	if slip > 0 and Sidestep.under: # it's right above you
+		return dodge_way * SPEED * 0.35
+	if slip > 0: # your feet are still coming
+		return dodge_way * SPEED * 0.7
 	return dodge_way * lerpf(DODGE.speed, SPEED * 0.8, smoothstep(0.3, 1, t)) * lerpf(1.04, 0.86, heft)
 
 # Dust and grit from under your boots.
@@ -638,8 +660,8 @@ func move_head(delta: float, run: float) -> void:
 		+ Vector3(sin(bob) * -0.016, -0.08 + (over - 0.6) * 0.035, -0.09) * dash # bent forwards
 	var much: float = arena.hud.movement.value
 	head.position = Vector3(lean * LEAN.x, EYES + absf(lean) * LEAN.y - bent * 0.05, bent * -0.17) + swayed * much
-	head.rotation = carry.at * much + (neck.at + Vector3((over - 0.6) * -0.006, cos(bob) * 0.003, sin(bob) * 0.007 * gait.x) * pace + Vector3(sin(breath * 0.7) * 0.0012 + heave * 0.007, 0, 0) + kick.at * Vector3(0.22, 0.2, 0.1)) * much + unsteady() * 0.3 + Vector3(-ledge.nod(), 0, lean * LEAN.z)
-	head.position += basis.inverse() * ledge.shift()
+	head.rotation = carry.at * much + (neck.at + Vector3((over - 0.6) * -0.006, cos(bob) * 0.003, sin(bob) * 0.007 * gait.x) * pace + Vector3(sin(breath * 0.7) * 0.0012 + heave * 0.007, 0, 0) + kick.at * Vector3(0.22, 0.2, 0.1)) * much + unsteady() * 0.3 + Vector3(-ledge.nod() - peer.nod(), 0, lean * LEAN.z)
+	head.position += basis.inverse() * (ledge.shift() + peer.shift())
 	# The gun is a weight at the end of your arms. It stays where it was when you turn, swings against your hips as you walk,
 	# and floats when you fall.
 	var firm := 1 + aim * 1.5 - maxf(limbs.out * 0.4, one.much * lerpf(0.4, 0.6, heft)) # one hand is weaker
@@ -1694,7 +1716,7 @@ func in_front(group: String, reach: float) -> Array:
 		if holds.keeps(e):
 			return false
 		var to: Vector3 = (e.nearest_to(position) if group == "enemies" and e.boss else e.position) - position
-		return to.length() < reach and (Vector3(to.x, 0, to.z).normalized().dot(-basis.z) > 0.3 or to.length() < 1))
+		return to.length() < reach + (1.1 if group == "enemies" and e.upset is Arena.Enemy.Brink else 0.0) and (Vector3(to.x, 0, to.z).normalized().dot(-basis.z) > 0.3 or to.length() < 1))
 
 # Hits with whatever is in your hands. Drops a reload to do it.
 func melee() -> void:
@@ -1717,6 +1739,10 @@ func melee() -> void:
 	body.speed += Vector3(0.2, 0.2, 0.5) # back, and then with it
 	neck.speed += Vector3(0.5, -0.4, 0.6)
 	arena.play("whip" if weapon().id in WHIPS else "butt")
+	for e in in_front("enemies", MELEE.reach):
+		if e.upset is Arena.Enemy.Brink: # you step in and put your weight behind it
+			velocity += ((e.position - position) * Vector3(1, 0, 1)).normalized() * 8
+			break
 	get_tree().create_timer(MELEE.lands, false).timeout.connect(blow_lands)
 
 # Moves the gun, and the hands on it, through a blow. Takes where it would be and returns where it goes.
@@ -1784,11 +1810,19 @@ func blow_lands() -> void:
 			arena.hud.hit_marker(false)
 			found = true
 			continue
+		if e.upset is Arena.Enemy.Brink: # that's all it takes, unless he gets hold of your arm
+			if not e.upset.catches(self):
+				e.stagger((e.position - position).normalized(), 9 * tired)
+				Arena.Enemy.Brink.learnt(e)
+			arena.hud.hit_marker(false)
+			found = true
+			continue
+		e.stagger((e.position - position).normalized(), 7.5 * tired)
+		Arena.Enemy.Brink.learnt(e)
 		if e.giant:
 			e.bash(position)
-		elif e.rising <= 0 and e.is_ahead(position, -basis.z):
+		elif e.rising <= 0 and not e.upset and e.is_ahead(position, -basis.z): # up on the edge he needs both arms
 			e.wound(3 if randf() < 0.3 else 0, Vector3(randf_range(-0.1, 0.1), randf_range(0, 0.15), -0.1), 45)
-		e.stagger((e.position - position).normalized(), 7.5 * tired)
 		e.hurt(int(MELEE.damage * sqrt(e.toughness(arena.wave)) * tired * (3 if stomp else 1)))
 		if stomp:
 			body.speed.y -= 2.2

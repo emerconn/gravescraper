@@ -51,6 +51,7 @@ const FRENZY := 16
 const RAGE := 32
 const RISING := 64
 const STAKED := 128
+const TEETERS := 256 # on an edge
 const KABOOM := 64 # and how it died: in the wave
 const TORCH := 128 # or in flames, running about
 
@@ -473,6 +474,7 @@ func go_live(e: Enemy) -> void:
 	e.taken_over()
 	if has_body(e):
 		Stake.show_on(e, false)
+	Enemy.Brink.notice(e)
 	if e.disturbed():
 		return
 	if e.flags & RISING:
@@ -500,6 +502,8 @@ func give_up(e: Enemy, to: int) -> void:
 		e.leaping = false
 		e.dazed = 0
 		e.shown = -1
+	if e.upset:
+		e.upset.lets_go()
 	if e.parts:
 		e.gather()
 	if has_body(e):
@@ -563,7 +567,7 @@ func looks() -> PackedByteArray:
 func pack(out: PackedByteArray, at: int, e: Enemy) -> void:
 	out.encode_u32(at, e.tag)
 	out.encode_u16(at + 4, e.turns)
-	out.encode_u16(at + 6, LIMP * int(not e.parts.is_empty()) | FROZEN * int(e.frozen > 0) | CRAWLS * int(e.crawling) | FRENZY * int(e.frenzy > 0) | RAGE * int(e.rage > 0) | RISING * int(e.rising > 0) | STAKED * int(e.stake != null))
+	out.encode_u16(at + 6, LIMP * int(not e.parts.is_empty()) | FROZEN * int(e.frozen > 0) | CRAWLS * int(e.crawling) | FRENZY * int(e.frenzy > 0) | RAGE * int(e.rage > 0) | RISING * int(e.rising > 0) | STAKED * int(e.stake != null) | TEETERS * int(e.upset is Enemy.Brink))
 	Mate.put_place(out, at + 8, e.position - Vector3.UP * Arena.floor_y(arena.wave))
 	out.encode_s16(at + 14, roundi(wrapf(e.rotation.y, -PI, PI) / PI * 32767))
 	var more := e.shows()
@@ -862,6 +866,9 @@ func hear(from: int, what: String, v: Array) -> void:
 				arena.quiet = true
 				arena.shell.hear(v[1], v[2], v[3].limit_length(1))
 				arena.quiet = false
+		"plunge": # over the edge, and that's where he comes down
+			if fits(v, [TYPE_INT, TYPE_VECTOR3, TYPE_VECTOR3, TYPE_INT, TYPE_VECTOR3, TYPE_FLOAT, TYPE_BOOL]) and anyone(v[0]) and has_body(anyone(v[0])) and v[3] >= -2 and v[3] < arena.city.street.spots.size():
+				arena.city.street.drops(anyone(v[0]), v[1], v[2].limit_length(60), {i = v[3], at = v[4], secs = clampf(v[5], 0.1, 20)}, v[6])
 		"smash":
 			if fits(v, [TYPE_INT, TYPE_VECTOR2I, TYPE_VECTOR3]) and v[0] == arena.wave: # not one on a floor that you've left
 				arena.quiet = true
@@ -1335,6 +1342,8 @@ func feel(e: Enemy, much: int) -> void:
 			e.sore = 0
 			if e.casting >= 0:
 				e.spoil()
+			if e.upset and e.health > 0:
+				e.upset.hit()
 	if e.health > 0:
 		return
 	if not mine(e): # its owner decides, and will say so
@@ -1463,7 +1472,7 @@ func state() -> Dictionary:
 	var machine = arena.press_stand()
 	return {press = [machine.press.whose if machine.press.whose >= 0 else net.me, machine.press.id, machine.press.level, machine.press.at] if machine and machine.press.at >= 0 else [],
 		again = net.again, tower = arena.tower_seed, wave = arena.wave, picked = Floors.picked.duplicate(true), to_spawn = arena.to_spawn, cleared = arena.next != null, over = arena.over,
-		broken = broken, wrecks = Wreck.list(arena).slice(0, 60), shell = arena.shell.broken() if arena.shell else [], marks = arena.goal.marks.keys() if arena.goal else [], drops = drops, owed = arena.debt.state(), them = roll.values().map(about), dead = dead.keys(), score = arena.score}
+		broken = broken, wrecks = Wreck.list(arena).slice(0, 60), shell = arena.shell.broken() if arena.shell else [], marks = arena.goal.marks.keys() if arena.goal else [], street = arena.city.street.broken(), drops = drops, owed = arena.debt.state(), them = roll.values().map(about), dead = dead.keys(), score = arena.score}
 
 static func is_state(s: Dictionary) -> bool:
 	return s.get("again") is int and s.get("tower") is int and s.get("wave") is int and s.get("picked") is Dictionary and s.get("to_spawn") is int and s.get("cleared") is bool and s.get("over") is bool \
@@ -1496,6 +1505,7 @@ func hear_state(from: int, s: Dictionary, forced: bool) -> void:
 		arena.tower_seed = s.tower
 		Floors.picked = s.picked
 		arena.go_to_floor(maxi(s.wave, 1), false)
+	arena.city.move_to_theirs()
 	arena.wave = s.wave
 	arena.to_spawn = clampi(s.to_spawn, 0, MOST)
 	arena.debt.recall(s.get("owed"))
@@ -1509,6 +1519,8 @@ func hear_state(from: int, s: Dictionary, forced: bool) -> void:
 		arena.quiet = true
 		arena.shell.catch_up(walls)
 		arena.quiet = false
+	if s.get("street") is Array:
+		arena.city.street.again(s.street)
 	for v: Variant in s.them:
 		if v is Array:
 			raise(v)

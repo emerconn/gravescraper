@@ -1472,6 +1472,105 @@ func reach() -> void:
 			check(box.prompt().begins_with("[F]"), "and the box doesn't think there's still an arm in it (%s)" % box.prompt())
 			check(await until(func() -> bool: return not box.hole.hushed and box.hole.what == "", 3), "and doesn't go on as if there were")
 	await all_at("end")
+# Up on the edge, pushed by a friend, and all the way down: both of you see the same car blink.
+func over() -> void:
+	await in_order([0, 1])
+	await enter_room()
+	a.timer = INF
+	a.to_spawn = 5
+	for e in a.coop.roll.values(): # one was quicker
+		e.hurt(9999)
+	var p = a.player
+	p.god = true
+	p.position = Vector3(16 + who * 4, 0, 14)
+	var st = a.city.street
+	check(await until(func() -> bool: return a.coop.roll.is_empty(), 8), "nobody's there yet")
+	var rims := []
+	for at: Vector2i in a.map:
+		if a.map[at] == "." and a.map.get(at + Vector2i.UP, " ") == " " and not a.Floors.kept_clear(at, 1):
+			rims.append(a.cell_center(at.x, at.y) + Vector3(0, 0, -0.3))
+	check(rims.size() > 5, "there's an edge")
+	await all_at("begin")
+	for k in 5: # whose he is, and who sends him over: 0 the same one, 1 a friend's push, 2 a friend's shot, 3 nobody, 4 he's on ONE's arm and TWO shoots him off it
+		var whose := k % 2
+		if who == 0:
+			var e = put("walker", rims[k + 1], whose)
+			e.speed = 0
+		await until(func() -> bool: return a.coop.roll.size() == 1, 5)
+		var e = a.coop.roll.values()[0]
+		e.speed = 0
+		e.attack = 99
+		e.max_health = 100
+		e.health = 100
+		e.told = 100
+		await all_at("put %d" % k)
+		await wait(0.3)
+		var gone: int = st.fell
+		var its: int = e.tag
+		if who == whose:
+			e.rotation.y = PI if k != 1 else 0.0 # backwards, or on his belly
+			e.stagger(Vector3.FORWARD, 6)
+			check(e.upset != null, "it's up on the edge")
+			e.upset.saves = false
+			e.upset.time = 1.0 if k == 3 else 5.0
+		await wait(0.9)
+		check(is_instance_valid(e) and e.position.y > (0.8 if k != 1 else 0.5), "both see it up there (%.1f m)" % (e.position.y if is_instance_valid(e) else 0.0))
+		await all_at("up %d" % k)
+		var cash: int = a.cash
+		if k == 0 and who == 0 or k == 1 and who == 0:
+			var had: float = e.position.y
+			e.stagger(Vector3.FORWARD, 8)
+			await physics_frame
+			check(e.upset != null and absf(e.position.y - had) < 0.3, "it goes from where it hangs (%.1f and %.1f m)" % [had, e.position.y])
+		elif k == 2 and who == 1:
+			e.hurt(10)
+			await physics_frame
+			check(e.upset != null and e.upset.mood == "tips", "a friend's shot is enough (%s)" % (e.upset.mood if e.upset else "not up there"))
+		elif k == 4 and who == 0:
+			p.position = rims[k + 1] + Vector3(0, 0, 0.9)
+			e.upset.grabs(p)
+			await wait(0.8)
+			check(p.holds.has("sleeve"), "he has hold of ONE")
+			await all_at("arm")
+			check(await until(func() -> bool: return not p.holds.has("sleeve"), 4) and p.dragged == Vector3.ZERO and not p.limbs.place.is_valid(), "and lets go when TWO shoots him")
+		elif k == 4:
+			await all_at("arm")
+			await wait(0.4)
+			check(e.position.y < 0.2, "TWO sees him hang from ONE's arm (%.1f m)" % e.position.y)
+			e.hurt(10)
+		check(await until(func() -> bool: return a.coop.roll.is_empty(), 8), "and it's gone for both")
+		await wait(0.3)
+		var ledge: bool = a.debt.climbing.any(func(r) -> bool: return r.tag == its and r.held) # it caught one on the way
+		check(st.fell == gone + int(not ledge), "both see it fall, once (%d%s)" % [st.fell - gone, ", it holds on to a ledge" if ledge else ""])
+		if k == 1:
+			check((a.cash > cash) == (who == 0), "whoever pushed it is paid for it (%d)" % (a.cash - cash))
+		await until(func() -> bool: return st.falling.is_empty(), 12)
+		await wait(0.3)
+		await all_at("down %d" % k)
+	FileAccess.open(notes + "/%d.street" % who, FileAccess.WRITE).store_string(var_to_str(st.broken()))
+	await all_at("street")
+	var one: Array = str_to_var(FileAccess.get_file_as_string(notes + "/0.street"))
+	var two: Array = str_to_var(FileAccess.get_file_as_string(notes + "/1.street"))
+	check(one == two and one.size() > 0, "and it's the same cars for both (%s and %s)" % [one, two])
+	# A blow that goes on without you, on the other one's screen
+	if who == 0:
+		var e = put("runner", Vector3(16, 0, 15.6), 0)
+		e.max_health = 1000
+		e.health = 1000
+		p.position = Vector3(16, 0, 14)
+		p.velocity = Vector3.ZERO
+		e.rotation.y = 0
+		e.sees = true
+		await wait(0.1)
+		e.attack = 0
+		await until(func() -> bool: return e.strike < e.wind_up and e.wind_up + 0.06 - e.strike < 0.15, 4)
+		p.dodge(Vector2.RIGHT)
+		check(e.upset != null, "ONE slips past a runner")
+	else:
+		var flew := func() -> bool: return not a.coop.roll.is_empty() and a.coop.roll.values()[0].position.z < 11
+		check(await until(flew, 12), "and TWO sees it fly by")
+	await wait(3)
+	await same("after that")
 
 # Those who wear what you want: there's one of each for all of you.
 func brings() -> void:
@@ -1673,6 +1772,9 @@ func join() -> void:
 	check(a.wave == 4 and a.tower_seed == 77, "whoever comes later is on the same floor of the same tower (%d of %d)" % [a.wave, a.tower_seed])
 	await same("someone came")
 	check(a.cash >= 400 or who == 0, "with some money to catch up (%d)" % a.cash)
+	FileAccess.open(notes + "/%d.spots" % who, FileAccess.WRITE).store_string(str(hash(a.city.street.spots.map(func(s) -> Array: return [s.kind, s.at]))) + " %d" % hash(a.city.list))
+	await all_at("the street")
+	check(FileAccess.get_file_as_string(notes + "/0.spots") == FileAccess.get_file_as_string(notes + "/1.spots"), "in the same city, with the same cars at the foot of the tower")
 	# One Pack-a-Punch for both
 	var p = a.player
 	var machine = a.press_stand()

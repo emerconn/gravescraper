@@ -86,7 +86,7 @@ static func way_to(e: Node3D, player: CharacterBody3D) -> Variant:
 # Whether it's somebody you could hold. Your arm decides how near (grabs.gd).
 static func can_hold(e: Node3D, player: CharacterBody3D) -> bool:
 	var off: Vector3 = e.position - player.position
-	if off.length_squared() > 12 or e.kind not in KINDS or e.health <= 0 or e.clutch or e.gear and e.gear.what == "axe": # that one you take by the haft
+	if off.length_squared() > 12 or e.kind not in KINDS or e.health <= 0 or e.clutch or e.upset or e.gear and e.gear.what == "axe": # that one you take by the haft
 		return false
 	if e.kind == "floater" and e.floats():
 		return e.air > 0.5 and not e.burst_open and off.y > 0.8 and off.y < 2.6
@@ -204,6 +204,10 @@ func drop() -> void:
 
 # Up and backwards over the parapet, heels last. For half a second nothing of it catches on that.
 func tip(e: CharacterBody3D) -> void:
+	var there: Dictionary = e.Brink.edge(e, ahead(), 2.0)
+	if there: # and your eyes go after him
+		me.ledge.after_him(e)
+		e.Brink.gape(arena, there.rim, e)
 	e.launch(ahead(), 2.8)
 	arena.play_for_all("kicking", e.position + Vector3.UP, e.throat * 1.1, 2)
 	var ids := []

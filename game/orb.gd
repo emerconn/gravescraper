@@ -12,6 +12,7 @@ var life := 7.0
 var flesh := false # torn off, not spat out
 var at_them := false # somebody holds the one it came out of by its throat, so it's for the others
 var ours := true # and that's you, so it hurts them here and nowhere else
+var missed := false # you slipped past it, so it's for whoever stands behind you (sidestep.gd)
 var blobs: Array[MeshInstance3D] = []
 var drips := CPUParticles3D.new()
 
@@ -52,12 +53,14 @@ func aim(at: Vector3, speed: float) -> void:
 func _physics_process(delta: float) -> void:
 	velocity.y -= DROP * delta
 	var next := position + velocity * delta
-	var hit: Dictionary = arena.ray(position, next, Arena.WORLD | (Arena.ENEMY if at_them else Arena.PLAYER))
+	var hit: Dictionary = arena.ray(position, next, Arena.WORLD | (Arena.ENEMY if at_them or missed else Arena.PLAYER))
 	life -= delta
 	if hit and hit.collider == arena.player:
 		arena.player.hurt(10, position - velocity)
 	elif hit and hit.collider.get("clutch"): # whoever you're holding
 		hit.collider.clutch.catches(10, position - velocity)
+	elif hit and missed and not at_them and (hit.collider is CharacterBody3D or hit.collider.has_meta("zombie")):
+		burns(hit.collider if hit.collider is CharacterBody3D else hit.collider.get_meta("zombie"))
 	if at_them and ours and (hit or life <= 0):
 		eats(hit.position if hit else position)
 	if hit or life <= 0:
@@ -85,6 +88,16 @@ func eats(at: Vector3) -> void:
 		e.hurt(int(45 * e.toughness(arena.wave)))
 		if e.health > 0:
 			e.stagger(velocity, 5)
+
+# What was meant for your face, in somebody else's.
+func burns(e: CharacterBody3D) -> void:
+	if e.pieces.size() >= 11 and not e.giant:
+		for i: int in [0, 1]:
+			if not e.pieces[i].has("gone"):
+				e.wound(i, Vector3(randf_range(-0.08, 0.08), 0.05, -0.12), 60)
+	e.hurt(int(e.max_health * 0.5) if not e.boss else 60)
+	if e.health > 0:
+		e.stagger(velocity, 9)
 
 func splash(hit: Dictionary) -> void:
 	arena.play("acid_meat" if flesh else "acid", position)

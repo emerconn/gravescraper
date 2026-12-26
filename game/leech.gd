@@ -14,6 +14,7 @@ const SUCK := {damage = 5, every = 0.7}
 const REST := 7.0 # seconds your face is left alone after one came off it, so a nest of them can be fought off
 const RIDE := {takes = 1.5, reach = 0.75} # seconds from the back of somebody you're holding to your face
 const OVER := [Vector3(-0.1, -0.62, 0.34), Vector3(-0.3, -0.12, 0.3), Vector3(-0.35, 0.16, 0.1), Vector3(-0.2, 0.5, 0.0), Vector3(0, 0.52, -0.16), Vector3(0, 0.42, -0.4)] # the way it goes, as their head sees it: up their back, past their ear, where it looks at you, and over the top
+const EATS := {most = 3.2, every = 0.42} # seconds on somebody else's face, and from one bite to the next
 const DAZED := {born = 0.35, missed = 0.7, thrown = 2.2} # seconds on its back
 const LINKS := [0.25, 0.29, 0.31, 0.27, 0.2, 0.12] # how wide each piece of it is, head first
 const LINK := 0.13 # and how long
@@ -43,6 +44,9 @@ var in_hand := false # you hold it by the neck, alive or dead
 var cord: Array[Vector3] = [] # where its links are then, and were a step ago
 var cord_was: Array[Vector3] = []
 var holes: Array[Node] = [] # that a knife made
+var missed := false # you slipped past it in the air (sidestep.gd)
+var prey: CharacterBody3D # whose face it gets instead
+var eats := 0.0 # seconds on it
 var shown := -1 # what it does, when somebody else moves it: one of these
 enum {INSIDE, RUNS, LEAPS, WORN, HELD}
 
@@ -196,7 +200,7 @@ static func keep(name: String, root: Node3D) -> void:
 # --- When several play (coop.gd) ---
 
 func shows() -> Array:
-	var now := INSIDE if rising > 0 else WORN if on else HELD if in_hand else LEAPS if leaping and flying else RUNS
+	var now := INSIDE if rising > 0 else WORN if on else HELD if in_hand else LEAPS if leaping and flying or eats > 0 else RUNS
 	return [now, roundi(clampf(bite / SUCK.every, 0, 1) * 255) if on else 100]
 
 # Where each link is, seen from its position. So it shows wherever it hangs: on a face, in a hand, on the floor.
@@ -239,7 +243,7 @@ func disturbed() -> bool:
 	return held > 0 or flying
 
 func calm() -> bool:
-	return rising <= 0 and not (on or in_hand or flying or rides) and winding <= 0 and held <= 0 and dazed <= 0
+	return rising <= 0 and not (on or in_hand or flying or rides or prey) and winding <= 0 and held <= 0 and dazed <= 0
 
 func taken_over() -> void:
 	hull.position.y = 0.32
@@ -260,9 +264,12 @@ func _physics_process(delta: float) -> void:
 		position = arena.player.position + Vector3.UP * 0.9
 		stride += delta
 		return
-	unfold(delta)
+	unfold(delta, on or leaping and flying or eats > 0)
 	if on:
 		suck(delta)
+		return
+	if eats > 0:
+		feed(delta)
 		return
 	if rides:
 		ride(delta)
@@ -290,9 +297,13 @@ func _physics_process(delta: float) -> void:
 		if leaping:
 			var up := clampf(velocity.y * 0.12, -0.7, 0.7)
 			body.rotation = Vector3(lerp_angle(body.rotation.x, up + 0.15, 0.3), 0, 0) # mouth first
-			if climbs_on():
+			if missed:
+				if is_instance_valid(prey) and prey.health > 0 and (position + Vector3.UP * 0.2).distance_to(prey.pieces[1].mesh.global_position) < 0.6:
+					mount()
+					return
+			elif climbs_on():
 				return
-			if can_latch() and (position + Vector3.UP * 0.2).distance_to(arena.player.camera.global_position) < LEAP.reach:
+			elif can_latch() and (position + Vector3.UP * 0.2).distance_to(arena.player.camera.global_position) < LEAP.reach:
 				latch()
 				return
 			if arena.player.suit and arena.player.suit.worn() and (position + Vector3.UP * 0.2).distance_to(arena.player.camera.global_position) < 1.15: # there's glass
@@ -401,10 +412,86 @@ func leap() -> void:
 	velocity = Vector3(to.x, to.y + 9 * time * time, to.z) / time
 	flying = true
 	leaping = true
+	missed = false
 	arena.play("unfold", position)
+
+# You slipped past it. Whoever stands behind you has a head as well.
+func misses() -> void:
+	missed = true
+	prey = null
+	var way := (velocity * Vector3(1, 0, 1)).normalized()
+	var least := 7.0
+	for e in arena.near(position, 8):
+		if e.pieces.size() < 11 or e.giant or e.boss or e.slams or e.crawling or e.parts or e.rising > 0 or e.upset or e.clutch or e.pieces[1].has("gone") or not e.lives_here():
+			continue
+		var to: Vector3 = e.pieces[1].mesh.global_position - position
+		if to.length() < least and (to * Vector3(1, 0, 1)).normalized().dot(way) > 0.55:
+			least = to.length()
+			prey = e
+	if not prey:
+		return
+	var to: Vector3 = prey.pieces[1].mesh.global_position - Vector3.UP * 0.2 - position
+	var time := clampf(Vector2(to.x, to.z).length() / 9, 0.12, 0.7)
+	to += prey.velocity * Vector3(1, 0, 1) * time # where his face will be
+	velocity = Vector3(to.x, to.y + 9 * time * time, to.z) / time
+
+# --- On somebody else's ---
+
+func mount() -> void:
+	eats = 0.001
+	bite = 0.15
+	flying = false
+	leaping = false
+	velocity = Vector3.ZERO
+	prey.strike = 9.0
+	arena.play("clamp", position)
+	arena.spray(position, Vector3.UP, 1.2)
+
+# It eats him alive, and he tears at it and blunders about without seeing a thing.
+func feed(delta: float) -> void:
+	eats += delta
+	stride += delta
+	if not is_instance_valid(prey) or prey.health <= 0 or prey.parts or prey.pieces[1].has("gone") or eats > EATS.most:
+		gets_off()
+		return
+	var head: Transform3D = prey.pieces[1].mesh.global_transform.orthonormalized()
+	position = head * Vector3(0, -0.05, -0.3) + Vector3.DOWN * 0.32
+	rotation = Vector3.ZERO
+	var hugs := head.basis * Basis.from_euler(Vector3(0.9 + 0.12 * sin(stride * 11), PI + 0.15 * sin(stride * 7), 0.2 * sin(stride * 9)))
+	body.transform = Transform3D(hugs, Vector3.UP * 0.32) * Transform3D(Basis.IDENTITY, Vector3(0, -0.15, 1.5 * LINK))
+	wriggle(38, 0.9)
+	prey.lose_track(0.5)
+	prey.awed = true # both hands at its own face
+	prey.awed_by = position
+	bite -= delta
+	if bite > 0:
+		return
+	bite = EATS.every
+	arena.play("gnaw", position, 0.9)
+	arena.spray(position + Vector3.UP * 0.2, (head.basis * Vector3(randfn(0, 0.6), 0.6, -1)).normalized(), 1.5)
+	prey.jolt += Vector3(randf_range(0.2, 0.5), randf_range(-0.5, 0.5), randf_range(-0.3, 0.3))
+	prey.wound(1, Vector3(randf_range(-0.12, 0.12), randf_range(-0.12, 0.14), -0.14), 60)
+	prey.hurt(int(prey.max_health * 0.2))
+
+func gets_off() -> void:
+	leaves()
+	velocity = Vector3(randfn(0, 1.5), 3.5, randfn(0, 1.5))
+	flying = true
+	leaping = false
+
+func leaves() -> void:
+	if is_instance_valid(prey) and eats > 0:
+		prey.awed = false
+		prey.lost = minf(prey.lost, 0.3)
+	prey = null
+	eats = 0
+	body.position = Vector3.ZERO
 
 func land(before: Vector3) -> void:
 	dazed = DAZED.missed if leaping else DAZED.thrown if born else DAZED.born
+	if eats <= 0: # it didn't get him either
+		prey = null
+		missed = false
 	born = true
 	attack = dazed + 0.4
 	flying = false
@@ -806,6 +893,7 @@ func halve(_off: Vector3, normal: Vector3, way: Vector3, _hurts: int, _fast: flo
 		return
 	if arena.coop and not arena.quiet:
 		arena.coop.net.tell("halved", [tag, normal, way])
+	leaves()
 	if rising > 0:
 		rising = 0
 		show()
@@ -960,6 +1048,7 @@ func die() -> void:
 	if rides:
 		rides.rider = null
 		rides = null
+	leaves()
 	if on or in_hand:
 		let_go()
 		position += -arena.player.basis.z * 0.5
@@ -980,6 +1069,7 @@ func launch(dir: Vector3, power: float) -> void:
 		return
 	if rides:
 		falls_off(Vector3.ZERO)
+	leaves()
 	held = 0
 	winding = 0
 	dir.y = 0
@@ -1001,6 +1091,7 @@ func grab(at: Vector3) -> void:
 		return
 	if rides:
 		falls_off(Vector3.ZERO)
+	leaves()
 	flying = false
 	leaping = false
 	winding = 0

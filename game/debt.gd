@@ -107,6 +107,10 @@ func over(e: Node3D) -> bool:
 			return false
 	return watched
 
+# Whether it hangs on a ledge now, and never gets to the street.
+func caught(e: Node3D) -> bool:
+	return climbing.any(func(r: Dictionary) -> bool: return r.tag == e.tag and r.held)
+
 func survives(e: Node3D) -> bool:
 	return climbing.size() < MOST and e.kind in LIVES and (e.gear == null or e.gear.what != "bomb") and not e.pieces[1].has("gone") and not e.is_lost(1) and not (e.armless(3) and e.armless(5)) and hash(e.tag) % 100 < LIVES[e.kind]
 
@@ -803,6 +807,7 @@ func land(r: Dictionary) -> void:
 	if r.body:
 		r.gone = arena.Coop.gone_of(r.body)
 		sound("thud", arena.player.position + (r.body.position - arena.player.position).limit_length(13), 0.6, -2)
+		arena.city.street.comes_down(r.body.position, r.kind) # on a car, maybe
 		r.body.queue_free()
 		r.body = null
 	r.lives = false

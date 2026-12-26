@@ -115,6 +115,12 @@ func pairs(a, p) -> void:
 		leg = func() -> void:
 			if p.holds.take("leg", Somebody.new()):
 				p.dragged = Vector3(0, -0.4, 0),
+		sleeve = func() -> void: # as if there were a wall right in front of you
+			var e = dummy(a, p.position - p.basis.z * 1.2)
+			var out: Vector3 = -p.basis.z
+			e.upset = Brink.new(e, {out = out, rim = p.position + out + Vector3.UP * 1.2, inside = p.position - out * 0.42, high = 1.2, pane = -1, over = p.position + out * 0.7 + Vector3.UP * 1.2, lies = false})
+			e.upset.mood = "sways"
+			e.upset.grabs(p),
 		pocket = func() -> void:
 			kit.have[0] = "drone"
 			if not p.fall.helpless() and not p.hands_full():
@@ -204,7 +210,7 @@ func pairs(a, p) -> void:
 			if p.stab.how:
 				p.stab.finish()
 			clear(a)
-			for id: String in ["fist", "rope", "leg", "throat", "club", "collar"] + arm:
+			for id: String in ["fist", "rope", "leg", "throat", "club", "collar", "sleeve"] + arm:
 				p.holds.drop(id)
 			if p.axe: # it would come back out of your belt
 				p.holds.drop("axe")

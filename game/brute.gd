@@ -12,6 +12,7 @@ const CRASH := 2.8 # running into a wall faster than this knocks it silly
 const DAZED := 1.3
 const TEETER := 1.5 # seconds it hangs over the edge
 const MISSED := 0.9 # seconds to find its balance after a blow that hits nothing
+const HEADLONG := 13.0 # how fast it goes after its fist when you slip past that at the last moment
 const AHEAD := 0.65 # it only hits what's in front of it: the cosine of how far to the side you can be
 const KNEEL := 0.6 # losing its temper: down on one knee, up again, and beating its chest
 const RISEN := 0.85
@@ -39,6 +40,7 @@ var from_at := Vector3.ZERO # of a jump
 var to_at := Vector3.ZERO
 var landing: MeshInstance3D
 var ending := -1.0 # seconds since it died
+var headlong := false # you slipped past its fist at the last moment, so it goes after that with all of its weight (sidestep.gd)
 var outline := AnimatableBody3D.new() # what shots meet first, because it leans and swings far out of its hull
 
 func _ready() -> void:
@@ -71,8 +73,10 @@ func _physics_process(delta: float) -> void:
 	if reeling > 0 and push.length() > CRASH and is_on_wall(): # it was still going
 		var into := push
 		push = push.slide((get_wall_normal() * Vector3(1, 0, 1)).normalized())
-		charging = rage > 0
+		charging = rage > 0 or headlong
 		bump(into)
+	if headlong:
+		ploughs()
 	set_layers()
 
 # On its knuckles most of its hull is empty, so then only its outline stops shots.
@@ -102,7 +106,7 @@ func rams() -> bool:
 
 # Crates don't stop it.
 func breaks_through() -> bool:
-	return rage > TANTRUM
+	return rage > TANTRUM or headlong
 
 func heavy(what: String) -> float:
 	return lerpf(WALKS[what], RUNS[what], wild)
@@ -171,6 +175,8 @@ func bump(was: Vector3) -> void:
 	if breaks_through() and hard > 0.3 and crate_at(solid):
 		arena.smash(arena.cell_of(solid), -out)
 		going = was * 0.75
+		if headlong and reeling > 0:
+			push = was * 0.85
 		trunk.speed += Vector3(-5, 0, randf_range(-3, 3))
 		arena.player.shake = maxf(arena.player.shake, 1.1 * clampf(1.3 - position.distance_to(arena.player.position) / 10, 0, 1))
 		return
@@ -237,9 +243,12 @@ func shoulder() -> void:
 		return
 	var way := going.normalized()
 	for e in arena.near(position + way * 0.7 * size, 1.25 * size):
-		if e == self or e.slams or e.boss or e.rising > 0 or e.parts or e.reeling > 0 or e.getting_up > 0 or e.frozen > 0:
+		if e == self or e.slams or e.boss or e.rising > 0 or e.parts or e.upset or e.reeling > 0 or e.getting_up > 0 or e.frozen > 0:
 			continue
 		var side := 1.0 if (e.position - position).dot(basis.x) > 0 else -1.0
+		var wilds: bool = rage > 0 or charging # then it doesn't care where they go
+		if not wilds and Brink.edge(e, way * 0.4 + basis.x * side): # to the side that has some roof left
+			side = -side
 		trunk.speed.y += side * 4
 		swings[int(side > 0)].speed += Vector3(9, 0, side * 3)
 		arena.play("shoulder", e.position)
@@ -247,7 +256,7 @@ func shoulder() -> void:
 		if (wild > 0.5 or charging) and going.length() > CRASH and [2.5, 5.0].all(func(far: float) -> bool: return arena.map.get(arena.cell_of(e.position + off_to * far), " ") != " "): # not off the roof, that's for you to do
 			e.launch(off_to, 8)
 			return # one at a time: a body that goes limp is a lot of work
-		else:
+		elif wilds or not Brink.edge(e, way * 0.4 + basis.x * side):
 			e.stagger(way * 0.4 + basis.x * side, 6)
 
 # Hanging over the edge, any push is enough.
@@ -358,11 +367,34 @@ func slam(dist: float) -> void:
 	if dist > MELEE_RANGE * size * 1.2 or absf(me.position.y - position.y) > 2 or (position - me.position).normalized().dot(basis.z) < (0.2 if boss else AHEAD) \
 			or me.dodged < me.DODGE.safe: # stepped aside
 		if not boss:
-			stumble(going - basis.z * 3.0, MISSED)
+			stumble(going - basis.z * (3.0 if not headlong else HEADLONG), MISSED if not headlong else MISSED * 1.5)
 		return
 	going = Vector3.ZERO # that stopped it
 	me.hurt(maxi(int(damage * strong), 1), position)
 	me.velocity += ((me.position - position) * Vector3(1, 0, 1)).normalized() * 10 * strong + Vector3.UP * 3.6
+
+# After its own fist, over whoever stands there. They get what was meant for you.
+func ploughs() -> void:
+	if strike < wind_up + STRIKE and reeling <= 0: # it's still coming down
+		return
+	if reeling <= 0 or push.length() < 1.2 or parts or teeter > 0:
+		headlong = false
+		return
+	var way := push.normalized()
+	for e in arena.near(position + way * 0.8 * size, 1.25 * size):
+		if e == self or e.boss or e.slams or e.rising > 0 or e.thrown and e.parts:
+			continue
+		trunk.speed.x -= 4
+		arena.play("ram", e.position)
+		arena.spray(e.middle(), (way + Vector3.UP * 0.6).normalized(), 2.6)
+		if e.pieces.size() >= 11:
+			e.wound(0, Vector3(0, 0, -0.12), 160)
+		e.hurt(e.max_health)
+		if e.health > 0 and not e.parts:
+			arena.later.push_front([e.get_instance_id(), "launch", [way + basis.x * randf_range(-0.4, 0.4), 13]])
+		elif e.parts:
+			e.shove(way * 10 + Vector3.UP * 5)
+		return # one a step
 
 # --- How it moves ---
 

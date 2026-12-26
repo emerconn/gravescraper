@@ -15,7 +15,7 @@ const ALL := {
 	dominoes = {name = "DOMINOES", what = "thrown zombies throw the next", build = "evictor", color = "ffb040"},
 	evict = {name = "EVICTION BONUS", what = "off the roof: $300 and 15 health", build = "evictor", color = "ffb040"},
 	boots = {name = "STEEL TOES", what = "sprint to send zombies flying", build = "evictor", color = "ffb040"},
-	dance = {name = "LAST DANCE", what = "dodge into them to floor them", build = "evictor", color = "ffb040"},
+	dance = {name = "LAST DANCE", what = "dodge into or past them: they fly", build = "evictor", color = "ffb040"},
 	# The Butcher: in pieces, please.
 	saw = {name = "BONE SAW", what = "limbs come off twice as easily", build = "butcher", color = "ff4a4a"},
 	drinker = {name = "BLOOD DRINKER", what = "heals you for every limb they lose", build = "butcher", color = "ff4a4a"},

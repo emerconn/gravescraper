@@ -379,6 +379,48 @@ for e in get_tree().get_nodes_in_group("crows"):
 	else:
 		e.blasted(e.position, 100)
 await watch.call("and all of them shot or blown up at once", 1.0)
+# Slipping past them at the last moment, and over the edge.
+var rim_at := func(k: int) -> Array:
+	var all := []
+	for at: Vector2i in map:
+		for w in Floors.WAYS:
+			if map[at] == "." and map.get(at + w, " ") == " ":
+				all.append([cell_center(at.x, at.y), Vector3(w.x, 0, w.y)])
+	return all[k % all.size()]
+await crowd.call(16)
+for e in get_tree().get_nodes_in_group("enemies").slice(0, 8):
+	Enemy.Headlong.new(e, Vector3.BACK, e.kind == "runner")
+await watch.call("eight of them going on after a blow that met nobody", 1.5)
+await crowd.call(20)
+var them := get_tree().get_nodes_in_group("enemies")
+for k in 4: # into the ones behind you, all at once
+	them[k].position = from + Vector3((k - 1.5) * 1.2, 0, 2.0)
+	for n in 3:
+		them[4 + k * 3 + n].position = from + Vector3((k - 1.5) * 1.2 + (n - 1) * 0.5, 0, 4.4 + n * 0.6)
+	Enemy.Headlong.new(them[k], Vector3.BACK, k % 2 == 1)
+await watch.call("four of them going into a crowd", 1.5)
+await crowd.call(12)
+for k in 12:
+	var e: Enemy = get_tree().get_nodes_in_group("enemies")[k]
+	var r: Array = rim_at.call(k * 3)
+	e.position = r[0] + r[1] * 0.3
+	e.stagger(r[1], 6)
+await watch.call("twelve of them up on the edge", 0.6)
+for e in get_tree().get_nodes_in_group("enemies"):
+	e.stagger(e.upset.out if e.upset else Vector3.BACK, 8)
+await watch.call("and all of them over it", 1.2)
+var above := Camera3D.new()
+above.far = 4000
+above.near = 0.03
+game.add_child(above)
+var over_it: Array = rim_at.call(3)
+above.position = over_it[0] + over_it[1] * 2.4 + Vector3.UP * 1.9
+above.look_at(above.position + over_it[1] * 5 + Vector3.DOWN * 20, over_it[1])
+above.make_current()
+await watch.call("looking down at them falling", 2.0)
+await watch.call("and landing", 4.0)
+player.camera.make_current()
+above.free()
 await crowd.call(0)
 debt.owe(24, 2, false) # those you threw off
 debt.owe(24)
