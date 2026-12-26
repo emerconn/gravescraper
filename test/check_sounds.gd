@@ -626,6 +626,32 @@ func encounter(a, which: String) -> bool:
 				await create_timer(1.0).timeout
 			for cue: String in ["rag_fold", "loose_rounds", "hair_tight", "wet_palm", "hand_breath", "steel_find", "box_holds", "box_nip", "tooth_steel", "gun_gulp", "box_maul", "box_pain", "box_burst"]:
 				assert(cue in a.heard, cue)
+		"sleeve":
+			a.wave = 6
+			a.cash = 9999
+			p.position = Vector3(18.1, 0, 17.5)
+			a.stand("box", "", Vector3(18, 0, 16), 0.0, 0.0)
+			await create_timer(1.1).timeout
+			Input.action_press("use")
+			await create_timer(0.13).timeout
+			p.reach.dark.wakes = 1e6
+			p.reach.dark.wait = 1e6
+			await create_timer(0.75).timeout
+			p.reach.deep = 0.5
+			p.reach.got = {what = "arm"}
+			p.reach.leave()
+			Input.action_release("use")
+			await create_timer(2.5).timeout
+			assert(p.reach.clings() and "climb_sleeve" in a.heard)
+			p.reach.climbs = 0.98
+			p.reach.heave = 0
+			p.reach.choke = 0.3
+			await create_timer(1.1).timeout
+			p.melee()
+			await create_timer(0.81).timeout
+			p.melee()
+			await create_timer(1).timeout
+			assert("windpipe" in a.heard and "club_free" in a.heard)
 		"boots":
 			p.position = a.cell_center(9, 14)
 			Input.action_press("forward")

@@ -129,7 +129,7 @@ func begin(at: Node3D) -> void:
 	me.limbs.hold_on(hand)
 	me.body.speed += Vector3(0, -0.7, -0.4)
 	me.neck.speed += Vector3(-0.4, 0, 0.5)
-	arena.play("sleeve", null, 0.9)
+	arena.play("reach_in")
 
 # Its place in there, as everybody sees it.
 func rim() -> Vector3:
@@ -157,7 +157,7 @@ func use() -> void:
 		climbs = maxf(climbs - 0.05, 0.0)
 		me.arms.speed += Vector3(randf_range(-0.8, 0.8), 0.6, 0)
 		swing.speed += Vector3(randf_range(-6, 6), randf_range(-6, 6), randf_range(-6, 6))
-		arena.play("struggle", null, 1.1, -3)
+		arena.play("arm_yank", null, 1.13, -2)
 
 # V. The scythe and everything else you can swing hit it by themselves (`knocked`).
 func hit() -> bool:
@@ -228,7 +228,7 @@ func throw_it() -> void:
 	var speed: Vector3 = me.velocity + way * 15 + Vector3.UP * 1.6
 	me.torso.speed.y -= 1.8
 	me.body.speed += Vector3(0.1, 0.1, -0.9)
-	arena.play("toss", null, 0.75, 2)
+	arena.play("gun_spin")
 	if arena.coop:
 		arena.coop.net.tell("falls", ["steel", Arena.Coop.Mate.out_of_the_box(got), speed])
 	gun_flies(arena, prop, speed)
@@ -241,7 +241,7 @@ func throw_it() -> void:
 				e.stagger(way * Vector3(1, 0, 1), 9.0)
 				e.hurt(int(me.MELEE.damage * sqrt(e.toughness(arena.wave))))
 				arena.hud.hit_marker(false)
-				arena.play("buttstroke", e.middle()))
+				arena.play("gun_blunt", e.middle()))
 	over()
 
 static func gun_flies(arena: Node3D, what: Node3D, speed: Vector3) -> void:
@@ -263,7 +263,7 @@ static func gun_flies(arena: Node3D, what: Node3D, speed: Vector3) -> void:
 	b.angular_velocity = Vector3(randf_range(-9, 9), randf_range(8, 14), randf_range(-9, 9))
 	b.contact_monitor = true
 	b.max_contacts_reported = 1
-	b.body_entered.connect(func(_on: Node) -> void: arena.play("clack", b.position, 0.6, 2), CONNECT_ONE_SHOT)
+	b.body_entered.connect(func(_on: Node) -> void: arena.play("gun_lands", b.position), CONNECT_ONE_SHOT)
 	b.add_to_group("gibs")
 	arena.game.add_child(b)
 	b.create_tween().tween_callback(b.queue_free).set_delay(Arena.GIB_TIME)
@@ -379,8 +379,8 @@ func reaching(delta: float) -> void:
 			rough *= 0.0 if dark.thing.what == "steel" and felt < 0.35 else 0.35
 		deep = minf(deep + delta / FULL * rough * 1.25, 1.0)
 		if int(before * 6) != int(deep * 6): # the wood creaks, and you're a little further in
-			arena.play("boards", rim(), randf_range(0.7, 0.9), -6)
-			arena.play("sleeve", null, randf_range(0.8, 1.0), -3)
+			arena.play("rim_creak", rim(), randf_range(0.7, 1.09))
+			arena.play("reach_in", null, randf_range(0.79, 0.96), -4)
 			me.body.speed += toward() * 0.35 + Vector3(0, -0.2, 0)
 			me.neck.speed.z += randf_range(-0.3, 0.3)
 	if t < FINDS or deep < SHALLOW:
@@ -546,7 +546,7 @@ func leave() -> void:
 		arena.city.dim = 1.0
 	if got:
 		show_it()
-		arena.play("rebuff", null, 0.75, 2)
+		arena.play("arm_yank", null, 0.78)
 
 # You weren't quick enough, and your hand is still in there.
 func caught() -> void:
@@ -581,7 +581,7 @@ func pulled() -> void:
 		helped = 1.3
 		me.body.speed += -toward() * 1.6
 		me.neck.speed += Vector3(1.0, 0, randf_range(-1, 1))
-		arena.play("pull_strap", null, 0.9)
+		arena.play("arm_yank", null, 0.96)
 
 func comes_out(delta: float) -> void:
 	var before := t
@@ -637,7 +637,7 @@ func comes_out(delta: float) -> void:
 				bug.slip()
 				bug = null
 				me.torso.speed.y -= 1.2
-				arena.play("fling_mag", null, 0.8)
+				arena.play("slick_escape", null, 0.82)
 				over()
 		_:
 			crumbles(delta)
@@ -675,7 +675,7 @@ func into_the_light() -> void:
 		chip.position = Hole.RIM + Vector3(randf_range(-0.15, 0.15), randf_range(-0.15, 0.15), 0.04)
 		arena.toss(chip, n * randf_range(1.5, 3.5) + Vector3.UP * randf_range(1, 3), "").remove_from_group("gibs")
 		chip.free()
-	arena.play_for_all("tear_free" if got.what in ["arm", "wet", "hair"] else "unearth", at, 1.1)
+	arena.play_for_all("haul_wet" if got.what in ["arm", "wet", "hair"] else "haul_out", at, 1.1)
 	match got.what:
 		"steel":
 			var light := Dark.glow(got)
@@ -687,13 +687,12 @@ func into_the_light() -> void:
 				sparks.spread = 70
 				sparks.shine = 1.2
 		"rounds":
-			arena.play_for_all("brass_links", at, 0.9, 2)
-			arena.play_for_all("catch_fire", at, 1.2, -2)
+			arena.play_for_all("hot_links", at)
 		"rag": arena.play_for_all("unpack", at, 0.9)
-		"hair": arena.play_for_all("snarl", at, 1.3)
+		"hair": arena.play_for_all("head_in_hand", at)
 		"earth": arena.play_for_all("soil", at, 0.9, 3)
-		"wet": arena.play_for_all("whine", at, 1.0, 2)
-		"arm": arena.play_for_all("clamp", at, 0.9)
+		"wet": arena.play_for_all("slick_escape", at)
+		"arm": arena.play_for_all("climb_sleeve", at, 0.86)
 
 # Earth falls off it.
 func crumbles(delta: float) -> void:
@@ -791,7 +790,7 @@ func pull_at_it() -> void:
 	tips.speed.x -= 1.2
 	me.neck.speed += Vector3(randf_range(0.2, 1.0), randf_range(-1, 1), randf_range(-1.4, 1.4))
 	me.shake = maxf(me.shake, 0.35)
-	arena.play("squirm", null, 1.0)
+	arena.play("arm_yank", null, 0.8 + grip * 0.4)
 
 # You shoot into the hole, right beside your own arm. It doesn't like that.
 func shot_at(at: Vector3) -> void:
@@ -831,7 +830,7 @@ func chewed(delta: float) -> void:
 func tears_loose() -> void:
 	hole.says("lets_go")
 	me.shake = maxf(me.shake, 0.8)
-	arena.play_for_all("extract", rim(), 0.95, 2)
+	arena.play_for_all("gum_tear", rim())
 	gore(arena, rim(), shop.global_basis.z + Vector3.UP * 0.3, 2.4)
 	got = {} if arena.is_cleared() else {what = "wet"} if dark.lives == "wet" else {what = "arm"}
 	if got.get("what", "") == "wet":
@@ -878,7 +877,7 @@ func tug() -> void:
 		return
 	hole.says("tugs")
 	arena.hud.announce("IT WANTS IT BACK")
-	arena.play("jaw", null, 0.9, 2)
+	arena.play("arm_yank", null, 0.81, 1)
 	me.shake = maxf(me.shake, 0.9)
 	stir.speed.z += 2.6
 	moves.speed += Vector3(0, -0.8, -2.6)
@@ -900,7 +899,7 @@ func tugged(delta: float) -> void:
 	stir.step(Vector3(sin(clock * 21) * 0.02, sin(clock * 16) * 0.012, 0), delta)
 	if arena.is_cleared() or grip >= 1: # and there it comes, with you
 		hole.says("lets_go")
-		arena.play_for_all("extract", rim(), 0.95, 2)
+		arena.play_for_all("gum_tear", rim())
 		how = "out"
 		t = CLOSES + takes - 0.1
 		me.velocity += shop.global_basis.z * 2.0
@@ -925,7 +924,7 @@ func climbs_out() -> void:
 	arena.alive += 1
 	if arena.coop:
 		arena.coop.born(e, arena.coop.net.me, -1)
-	arena.play_for_all("scream", rim() + Vector3.UP * 0.5, e.throat, 3)
+	arena.play_for_all("box_escape", rim() + Vector3.UP * 0.5, e.throat)
 	over()
 	me.shake = maxf(me.shake, 1.4)
 	me.neck.speed += Vector3(2.0, 0.8, -1.4)
@@ -953,8 +952,7 @@ func on_my_arm(delta: float) -> void:
 		swing.speed += Vector3(randf_range(-9, 9), randf_range(-5, 5), randf_range(-7, 7))
 		me.arms.speed += Vector3(randf_range(-0.3, 0.3), -0.5, 0.2)
 		me.body.speed += Vector3(-0.2, -0.2, 0.1)
-		arena.play("clamp" if climbs < 0.9 else "clench", null, randf_range(1.0, 1.2), -3)
-		arena.play("cloth_grab", null, 1.1, -3)
+		arena.play("climb_sleeve", null, 1.14 - climbs * 0.33, -3 + climbs * 5)
 	if climbs >= 1:
 		choke -= delta
 		if choke <= 0:
@@ -962,7 +960,7 @@ func on_my_arm(delta: float) -> void:
 			me.neck.speed += Vector3(1.4, randf_range(-1, 1), randf_range(-1.6, 1.6))
 			me.body.speed += Vector3(0, -0.5, 0.5)
 			me.shake = maxf(me.shake, 0.5)
-			arena.play("choke_back", null, 0.8)
+			arena.play("windpipe")
 			if not me.god and not arena.over:
 				me.hurt(mini(ARM.damage, me.health - 1), me.position - me.basis.z, true)
 	if arena.is_cleared(): # everybody's dead, and so is this
@@ -973,14 +971,14 @@ func on_my_arm(delta: float) -> void:
 func knocked() -> void:
 	blows += 1
 	gore(arena, held_end(), me.basis.z * -1 + Vector3.UP * 0.4, 1.0)
-	arena.play("pistol_whip", null, 0.85, 3)
+	arena.play("gun_blunt", null, 1.11)
 	me.shake = maxf(me.shake, 0.5)
 	climbs = maxf(climbs - ARM.falls_back, 0)
 	swing.speed += Vector3(randf_range(-12, 12), 6, -14)
 	if blows >= ARM.blows: # it lets go, and you don't: now it's yours (club.gd)
 		var at: Transform3D = prop.global_transform
 		over()
-		arena.play("tear_free", null, 1.0, 1)
+		arena.play("club_free")
 		Club.new(me, "arm0", (Bodies.LOOKS * Club.KINDS.find("walker") + 2) * 2 * (Club.WORN + 1), at)
 
 # Its elbow, which is what you hit.
@@ -1046,7 +1044,7 @@ func shoots_it() -> void:
 
 func drop_arm(speed: Vector3) -> void:
 	drop_it(speed)
-	arena.play("tear_free", null, 1.1, -2)
+	arena.play("club_free", null, 1.16, -3)
 	prop.queue_free()
 	prop = null
 
@@ -1329,7 +1327,7 @@ class Collar extends RefCounted:
 		me.limbs.hold_on(fist)
 		me.arena.coop.net.tell("collar", [id])
 		me.body.speed += Vector3(-0.2, -0.1, -0.8)
-		me.arena.play("cloth_grab", null, 0.9)
+		me.arena.play("collar_pull", null, 1.2, -4)
 
 	func still() -> bool:
 		return is_instance_valid(mate)
@@ -1356,7 +1354,7 @@ class Collar extends RefCounted:
 			me.body.speed += Vector3(0.2, -0.3, 1.8)
 			me.neck.speed += Vector3(1.0, 0, 0.5)
 			me.velocity += me.basis.z * 1.8
-			me.arena.play("pull_strap", null, 0.9, 2)
+			me.arena.play("collar_pull", null, 0.9, 1)
 		if t > 0.62:
 			let_go()
 			return false

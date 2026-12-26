@@ -20,6 +20,8 @@ const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	rim_creak = 5.0, haul_out = 6.0, haul_wet = 6.0, hot_links = 8.0, head_in_hand = 6.0, slick_escape = 6.0,
+	gun_spin = 7.0, gun_lands = 8.0, gun_blunt = 7.0, gum_tear = 6.0, box_escape = 9.0,
 	box_wake = 5.0, sifting = 4.0, box_holds = 6.0, rag_fold = 4.0, loose_rounds = 5.0, steel_find = 6.0,
 	steel_shift = 5.0, steel_glow = 4.0, hair_tight = 4.0, wet_palm = 4.0, hand_breath = 4.0, false_light = 5.0,
 	shut_empty = 7.0, box_nip = 5.0, box_maul = 9.0, chew_bone = 6.0, tooth_steel = 8.0, gun_gulp = 8.0,
@@ -84,6 +86,9 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	reach_in = -6.0, rim_creak = -6.0, haul_out = 0.0, haul_wet = 1.0, hot_links = 2.0, head_in_hand = 0.0,
+	slick_escape = 0.0, gun_spin = 0.0, gun_lands = 2.0, gun_blunt = 2.0, arm_yank = -1.0, gum_tear = 2.0,
+	box_escape = 4.0, climb_sleeve = -2.0, windpipe = 1.0, club_free = 1.0, collar_pull = 0.0,
 	box_wake = 1.0, sifting = -9.0, box_holds = 3.0, rag_fold = -7.0, loose_rounds = -4.0, steel_find = 5.0,
 	steel_shift = -3.0, steel_glow = -7.0, hair_tight = -4.0, wet_palm = -3.0, hand_breath = -5.0,
 	false_light = -7.0, shut_empty = 3.0, box_nip = 3.0, box_maul = 5.0, chew_bone = 1.0, tooth_steel = 1.0,
@@ -205,6 +210,9 @@ const VOICES := 18 # sounds at once; beyond that the small ones make way
 const SMALL := ["feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	reach_in = 1, rim_creak = 2, haul_out = 2, haul_wet = 2, hot_links = 2, head_in_hand = 1, slick_escape = 1,
+	gun_spin = 2, gun_lands = 2, gun_blunt = 2, arm_yank = 2, gum_tear = 2, box_escape = 1, climb_sleeve = 2,
+	windpipe = 1, club_free = 2, collar_pull = 2,
 	box_wake = 1, sifting = 2, box_holds = 1, rag_fold = 2, loose_rounds = 3, steel_find = 1, steel_shift = 2,
 	steel_glow = 2, hair_tight = 2, wet_palm = 2, hand_breath = 1, false_light = 1, shut_empty = 2, box_nip = 2,
 	box_maul = 1, chew_bone = 2, tooth_steel = 2, gun_gulp = 1, box_pain = 2, box_burst = 2,
@@ -539,6 +547,7 @@ static func recipes() -> Dictionary:
 						t = [[0, 0.19 if heavy else 0.065, 0.94, vary(217), 54, 0.001, 21 if heavy else 59]]}
 	Foley.voices(r)
 	Foley.guns(r)
+	Foley.haul(r)
 	Foley.box(r)
 	Foley.traps(r)
 	Foley.stone_hand(r)
