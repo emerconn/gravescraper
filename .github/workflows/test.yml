@@ -11,9 +11,9 @@ on:
 permissions:
   contents: read
 
-concurrency: # only the newest push to a branch is worth finishing
+concurrency: # on main a run always gets to its end, and only the newest push waits in line: with several agents hardly one ever did
   group: tests-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env: # git warns about its default branch name otherwise
   GIT_CONFIG_COUNT: 1
