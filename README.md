@@ -36,4 +36,4 @@ npx wrangler@4.177.0 dev -c web/wrangler.jsonc        # then open http://localho
 
 Built with [Godot](https://godotengine.org) 4.8. Every push to `main` is published to Cloudflare.
 
-Working on the code? Read [AGENTS.md](AGENTS.md).
+Working on the code? Read [AGENTS.md](AGENTS.md), and for the part you change its note in [notes/](notes/).

@@ -14,6 +14,8 @@ inside() {
 suite() {
 	if [ "$1" = web ]; then
 		node test/test_web.mjs
+	elif [ "$1" = notes ]; then
+		node test/check_notes.mjs
 	elif [ "$1" = climb ] || [ "$1" = fight ] || [ "$1" = join ] || [ "$1" = down ] || [ "$1" = kinds ] || [ "$1" = wings ] || [ "$1" = faces ] || [ "$1" = alone ] || [ "$1" = shows ] || [ "$1" = bang ] || [ "$1" = chiefs ] || [ "$1" = walls ] || [ "$1" = hangs ] || [ "$1" = haunted ] || [ "$1" = grip ] || [ "$1" = owed ] || [ "$1" = reach ] || [ "$1" = brings ] || [ "$1" = over ] || [ "$1" = hoisted ] || [ "$1" = leftovers ] || [ "$1" = heirs ] || [ "$1" = fallen ] || [ "$1" = tides ] || [ "$1" = called ] || [ "$1" = lifts ] || [ "$1" = bells ] || [ "$1" = late ] || [ "$1" = amid ] || [ "$1" = amid2 ]; then # several games together
 		if [ "$GODOT" ]; then test/coop.sh "$1"; else inside --cpu-shares 8192 test/coop.sh "$1"; fi # these run in real time, so they go before the rest
 	else
@@ -25,11 +27,11 @@ suite() {
 		fi
 	fi
 }
-[ "$SUITES" ] || SUITES="rules signs threads chaos seams high inside rig goals rush bell turns starts hoist edge debt bot floors guns hand arm carry box ledge dying ram hurler climber wheel rest heap fights fits fliers bow kaboom mech pieces past dark tower flight web climb fight join down kinds wings faces alone bang chiefs shows walls haunted grip owed reach brings over hoisted leftovers heirs fallen hangs tides called lifts ring down1 down2 down3 real trouble again bells late amid amid2"
+[ "$SUITES" ] || SUITES="notes rules signs threads chaos seams high inside rig goals rush bell turns starts hoist edge debt bot floors guns hand arm carry box ledge dying ram hurler climber wheel rest heap fights fits fliers bow kaboom mech pieces past dark tower flight web climb fight join down kinds wings faces alone bang chiefs shows walls haunted grip owed reach brings over hoisted leftovers heirs fallen hangs tides called lifts ring down1 down2 down3 real trouble again bells late amid amid2"
 # Zombies are random, so once in a while a test fails by chance. Only what fails twice in a row counts.
 run() {
 	for try in 1 2; do
-		[ "$1" = web ] || room
+		[ "$1" = web ] || [ "$1" = notes ] || room
 		said=$(suite "$1" 2>&1) && ok=0 || ok=1
 		case "$said" in *"SCRIPT ERROR"*) ok=1; break ;; esac # the tests go on after one, but the web build may freeze
 		[ $ok = 0 ] && break
