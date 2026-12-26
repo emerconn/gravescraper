@@ -490,11 +490,12 @@ func gust() -> Vector3:
 func apply() -> void:
 	var fire: float = kaboom.fire
 	var glare: float = kaboom.glare
-	env.fog_density = now.fog + kaboom.murk * 0.035
+	var thick: float = now.fog + kaboom.murk * 0.035
+	env.fog_density = thick + arena.gloom * 0.012
 	env.fog_light_color = now.haze.lerp(Color("8a3a18"), fire * 0.55 + kaboom.murk * 0.3)
 	env.background_color = now.haze
 	env.ambient_light_color = now.light.lerp(Color("ff8a4a"), fire * 0.55).lerp(Color("ffd9a8"), glare)
-	env.ambient_light_energy = (0.6 + flash * 0.5) * (1 - arena.cover * 0.45) + fire * 0.12 + glare * 0.5
+	env.ambient_light_energy = (0.6 + flash * 0.5) * (1 - arena.cover * 0.45) * (1 - arena.gloom * 0.55) + fire * 0.12 + glare * 0.5
 	env.adjustment_brightness = dim * (1 + glare * 0.6)
 	# There's only one light for all of the outside. The fire has it first, low and long, and then the moon gets it back.
 	var moon: DirectionalLight3D = arena.moonlight
@@ -510,7 +511,7 @@ func apply() -> void:
 	arena.moonlit.albedo_color = Color("d9e6c4").lerp(Color("c8401c"), minf(fire * 1.6, 1)).lerp(Color("5a2c16"), kaboom.murk) # through the smoke
 	var paint: Dictionary = kaboom.look()
 	paint.haze = now.haze.lerp(Color("5a2c16"), kaboom.murk)
-	paint.thick = env.fog_density
+	paint.thick = thick
 	paint.roof = arena.floor_y(maxi(arena.wave, 1))
 	paint.high = arena.player.position.y - STREET + 40 # over your roof, however high that is
 	for ink in inks:

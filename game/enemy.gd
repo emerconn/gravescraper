@@ -139,6 +139,7 @@ var getting_up := 0.0
 var resting := 0.0
 var speed_before := Vector3.ZERO
 var left := BODY_TIME
+var keeps := false # it has lain here for a long time (memory.gd), so it stays
 var flinch := 0.0 # jerks back when hit
 var kept := 0.0 # above 0 your hand is on its chest, and it wants past it (limbs.gd)
 var recent := 0 # damage taken in a quarter second, so shotguns and miniguns count as one big hit
@@ -2078,6 +2079,10 @@ func sever(i: int, speed_now: Vector3) -> void:
 	if off and i != HIPS: # whose it was, for a necromancer
 		off.set_meta("of", self)
 		off.set_meta("pieces", [i] + rest)
+		off.set_meta("of_kind", [kind, look])
+		var limb: Node = off.get_child(1)
+		for k in rest.size() + 1: # which each of its meshes is
+			(limb if k == 0 else limb.get_child(k - 1 - rest.size())).set_meta("piece", ([i] + rest)[k])
 	arena.play("rip", position)
 	remove_piece(i)
 
@@ -2434,9 +2439,10 @@ func tumble(delta: float) -> void:
 		fly(delta)
 		return
 	if health <= 0:
-		left -= delta * (0.4 if get_tree().get_node_count_in_group("necromancers") else 1.0) # something to work with
+		if not keeps:
+			left -= delta * (0.4 if get_tree().get_node_count_in_group("necromancers") else 1.0) # something to work with
 		drip_time -= delta
-		if drip_time <= 0 and left > BODY_TIME - 2.5: # a trail, then a pool
+		if drip_time <= 0 and left > BODY_TIME - 2.5 and not keeps: # a trail, then a pool
 			drip_time = 0.12
 			arena.drip(torso.position + Vector3(randfn(0, 0.25), 0, randfn(0, 0.25)), 0.5)
 		if left <= 0:
@@ -2609,7 +2615,8 @@ func rise_again() -> void:
 	left = BODY_TIME
 	arena.alive += 1
 	usual_eyes()
-	stand(0.3)
+	stand(0.0 if keeps else 0.3) # one that lay there all this time gets up by itself
+	keeps = false
 	if arena.coop:
 		arena.coop.back(self)
 
@@ -2651,6 +2658,7 @@ func patch_head() -> void:
 
 # The dead sink into the floor.
 func rot_away() -> void:
+	arena.memory.bury(self)
 	remove_from_group("bodies")
 	set_physics_process(false)
 	var sink := create_tween().set_parallel()

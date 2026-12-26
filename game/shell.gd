@@ -82,6 +82,10 @@ func setup(from: Node3D, floor_number: int, of: Dictionary, b: Arena.Mason.Site)
 			if b.tired(): await b.go
 			hang(at)
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(sheets) and not sheets.get_parent(): # it never got its windows
+		sheets.free()
+
 func shade_at(at: Vector2i, on: bool) -> void:
 	var spot := at + Vector2i.ONE * REACH
 	if Rect2i(Vector2i.ZERO, map.get_size()).has_point(spot):
@@ -186,17 +190,23 @@ func break_pane(i: int, way: Vector3, told := true) -> void:
 		arena.coop.net.tell("shell", [number, "pane", Vector2i(i, 0), way])
 	arena.by_itself(smash_pane.bind(p, way))
 
-func smash_pane(p: Dictionary, way: Vector3) -> void:
+# The hole it leaves, with what stays in the frame.
+func open_pane(p: Dictionary) -> void:
+	p.broken = true
 	var gone := Transform3D(Basis.from_scale(Vector3.ZERO), p.at)
 	sheets.multimesh.set_instance_transform(p.i * 7, gone)
 	for b: Array in p.bars:
 		b[3].set_instance_transform(b[4], gone)
 	var side: Vector3 = p.out.cross(Vector3.UP)
-	for k in 6: # what stays in the frame
+	for k in 6:
 		var up := k % 2 == 0
 		var at: Vector3 = p.at + side * randf_range(-0.48, 0.48) * p.wide + Vector3.UP * (HEAD - SILL) * (0.5 if up else -0.5)
 		var tall := randf_range(0.2, 0.6)
 		sheets.multimesh.set_instance_transform(p.i * 7 + 1 + k, Transform3D(Basis.looking_at(p.out).rotated(p.out, randf_range(-0.5, 0.5)).scaled_local(Vector3(randf_range(0.1, 0.35), tall, 0.03)), at))
+
+func smash_pane(p: Dictionary, way: Vector3) -> void:
+	open_pane(p)
+	var side: Vector3 = p.out.cross(Vector3.UP)
 	var middle := to_global(p.at)
 	for k in 5:
 		var from: Vector3 = middle + side * (k - 2) * p.wide * 0.2 + Vector3.UP * randf_range(-0.8, 0.8)
@@ -735,6 +745,40 @@ func catch_up(all: Array) -> void:
 		for c: Variant in all[3 + k]:
 			if c is Vector2i and c in doors:
 				hear("open", c, doors[c].along * (1 - k * 2))
+
+# A floor that's built again as it was left (memory.gd): all of that happened long ago, so there's no noise and nothing flies.
+func as_left(all: Array) -> void:
+	for i: int in all[0]:
+		if i < panes.size():
+			open_pane(panes[i])
+	for c: Vector2i in all[1]:
+		if c not in covered:
+			continue
+		covered.erase(c)
+		shapes[c].disabled = true
+		shade_at(c, false)
+		for lamp: Dictionary in lamps:
+			if lamp.cell == c:
+				lamp.mood = "dead"
+				lamp.on.hide()
+				lamp.off.hide()
+				lamp.light.light_energy = 0
+				(get_or_add_panels(lamp.light.get_parent(), c) as Array).map(func(b: Array) -> void:
+					if b.size() > 3:
+						b[3].set_instance_transform(b[4], Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO)))
+	for k in 3:
+		for c: Vector2i in all[2 + k]:
+			if c not in doors:
+				continue
+			var d: Dictionary = doors[c]
+			d.shut = false
+			d.shape.disabled = true
+			d.broken = k == 0
+			d.goal = [0.0, 1.75, -1.75][k]
+			d.angle = d.goal
+			for i in 2:
+				d.leaves[i].visible = k > 0
+				d.leaves[i].rotation.y = d.angle * (i * 2 - 1)
 
 # --- Every step ---
 

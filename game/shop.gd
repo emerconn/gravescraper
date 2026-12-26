@@ -46,9 +46,26 @@ var racks: Array[Dictionary] = [] # at the gunsmith's, each with what it is, whe
 var racked := [] # the guns those are for
 var to_rack: Array[Dictionary] = [] # still to come, one after another, because each is a gun to build
 var fate := "" # of the box: a gun, "jackpot" or "bite"
+var waits := false # it has stood here since you left, on a floor you've come back to in the dark: you can't use it any more (memory.gd)
 
 func _ready() -> void:
 	add_to_group("shops")
+	build()
+	if waits:
+		remove_from_group("shops")
+		if lid: # a coffin still stands open, and glows a little
+			lid.rotation.y = -1.35
+		for part: Node3D in find_children("*", "Label3D", false, false) + find_children("*", "OmniLight3D", false, false):
+			if part is Label3D or not lid:
+				part.hide()
+			else:
+				part.light_energy *= 0.55
+		if not lid: # its edges ran on the same power
+			for m: MeshInstance3D in find_children("*", "MeshInstance3D", false, false):
+				if m.material_override is StandardMaterial3D and m.material_override.emission_energy_multiplier > 1.5 and m.material_override.emission != Color.BLACK:
+					m.material_override = arena.slate
+
+func build() -> void:
 	if kind == "coffin":
 		build_coffin()
 		return

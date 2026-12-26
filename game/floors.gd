@@ -72,7 +72,7 @@ const WAYS: Array[Vector2i] = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector
 
 static var made := {} # the last few maps, because each takes a moment
 static var roofed := {} # the same keys: what `covered` says about them
-static var drawing := {} # and those that another thread is working on: [task, its answer]
+static var drawing := {} # and the one that another thread is working on: [task, its answer]. Never two at once, see `ahead`
 static var picked := {} # floor number: {plan, twist}, where you chose the other one
 static var courses := {} # tower and block: the shells of its floors
 
@@ -225,17 +225,14 @@ static func generate(tower: int, floor_number: int) -> Dictionary:
 	var key := key_of(tower, floor_number)
 	if key in made:
 		return made[key]
-	if key in drawing:
-		var task: Array = drawing[key]
-		WorkerThreadPool.wait_for_task_completion(task[0])
-		drawing.erase(key)
-		return keep(key, task[1][0])
-	return make(tower, floor_number)
+	finish()
+	return made[key] if key in made else make(tower, floor_number)
 
 static func key_of(tower: int, floor_number: int) -> Vector3i:
 	return Vector3i(tower, floor_number, int(floor_number in picked))
 
 static func make(tower: int, floor_number: int) -> Dictionary:
+	finish()
 	return keep(key_of(tower, floor_number), draw(tower, floor_number, area(tower, floor_number), plan_of(tower, floor_number)))
 
 static func keep(key: Vector3i, drawn: Array) -> Dictionary:
@@ -248,24 +245,32 @@ static func keep(key: Vector3i, drawn: Array) -> Dictionary:
 	roofed[key] = drawn[2]
 	return drawn[0]
 
-# Works a map out on another thread, so it's there when somebody asks for it.
+# Works a map out on another thread, so it's there when somebody asks for it. Not while that's still busy with another one, so ask
+# again: Godot fills in how to add or compare things the first time a line runs, and two threads that both do it crash the game.
 static func ahead(tower: int, floor_number: int) -> void:
 	var key := key_of(tower, floor_number)
-	if key in made or key in drawing:
+	if drawing and is_free():
+		finish()
+	if key in made or drawing:
 		return
 	var answer := []
 	var work := draw.bind(tower, floor_number, area(tower, floor_number), plan_of(tower, floor_number))
 	drawing[key] = [WorkerThreadPool.add_task(func() -> void: answer.append(work.call()), true), answer]
 
-static func is_drawn(tower: int, floor_number: int) -> bool:
-	var key := key_of(tower, floor_number)
-	return key in made or key in drawing and WorkerThreadPool.is_task_completed(drawing[key][0])
+static func is_free() -> bool:
+	return drawing.values().all(func(task: Array) -> bool: return WorkerThreadPool.is_task_completed(task[0]))
 
-# Leaving while they're busy would hang.
+static func is_drawn(tower: int, floor_number: int) -> bool:
+	ahead(tower, floor_number)
+	return key_of(tower, floor_number) in made
+
+# Whatever is still being drawn, now. Leaving while a thread is busy would hang.
 static func finish() -> void:
-	for task: Array in drawing.values():
+	for key: Vector3i in drawing.keys():
+		var task: Array = drawing[key]
 		WorkerThreadPool.wait_for_task_completion(task[0])
-	drawing.clear()
+		drawing.erase(key)
+		keep(key, task[1][0])
 
 # On any thread, so it may use nothing that changes: which cells there are and the plan come from whoever asks.
 # Returns the map, what a rig puts on it, and which cells have a ceiling.

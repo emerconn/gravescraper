@@ -92,6 +92,13 @@ func setup(from: Node3D, floor_number: int, plan: Dictionary, taken: Dictionary)
 		each.resize(shares.size())
 		each.fill(0.0)
 
+# A floor you've come back to (memory.gd): it was done long ago, so everything only stands there.
+func is_over() -> void:
+	name = "was_goal"
+	done = true
+	for l in lights:
+		l.hide()
+
 # Free cells beside a wall, as far apart as it gets.
 func places(plan: Dictionary, taken: Dictionary, rng: RandomNumberGenerator, many: int) -> Array[Vector2i]:
 	var free := plan.keys().filter(func(at: Vector2i) -> bool:

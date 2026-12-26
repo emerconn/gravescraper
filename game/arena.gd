@@ -36,6 +36,7 @@ const Chain := preload("res://game/chain.gd")
 const Net := preload("res://game/net.gd")
 const Coop := preload("res://game/coop.gd")
 const Mason := preload("res://game/mason.gd")
+const Memory := preload("res://game/memory.gd")
 
 const COLS := 18 # that every floor has, around the stairs. Floors.area has the real size.
 const ROWS := 16
@@ -151,9 +152,11 @@ var shell: Shell # what makes it the inside of a building, or null
 var goal: Goals # what this floor wants from you besides killing everybody, or null
 var rig: Rig # what makes it an oil rig, or null
 var cover := 0.0 # 1 when there's a ceiling over you
+var gloom := 0.0 # 1 on a floor you've come back to, with its lamps out
 var dry := 0.0 # and 1 when nothing falls on you, also because the next floor hangs over you
 var next: Node3D # the floor above, only once this one is cleared
 var mason := Mason.new(self) # builds them
+var memory := Memory.new(self) # what you left on those you've been to
 var steps: Array[MeshInstance3D] = [] # of the stairs up to it, bottom first
 var ambience := AudioStreamPlayer.new()
 var danger := preload("res://game/danger.gd").new()
@@ -429,7 +432,9 @@ func warm_up() -> void:
 			for lamp: Light3D in all.find_children("*", "Light3D", true, false): # some of these things bring their own
 				lamp.hide()
 		if near == 3: # the city is so big that it's always near one, until all of them are out. That stopped the game for half a second
-			lights.map(func(l: Light3D) -> void: l.hide())
+			for l: Variant in lights:
+				if is_instance_valid(l):
+					l.hide()
 		for i in 2:
 			await get_tree().process_frame
 	for l: Variant in lights:
@@ -811,7 +816,11 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 					var above := d.boxes.size()
 					d.ceiling(middle, at, plan[at] != "#")
 					if at not in inside.covered: # it's down already
+						var was := d.boxes.slice(above)
 						d.boxes.resize(above)
+						if b.note and plan[at] in ".S":
+							d.boxes.append_array(Memory.rubble(was, middle, 5))
+							above = d.boxes.size()
 					inside.get_or_add_panels(root, at).append_array(d.boxes.slice(above))
 				if plan[at] in " PHD":
 					continue
@@ -828,7 +837,12 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 					var first := d.boxes.size()
 					d.crate(middle)
 					if at in crates or b.map[at] != "c": # it had been broken before you came
+						var was := d.boxes.slice(first)
 						d.boxes.resize(first)
+						if b.note:
+							d.boxes.append_array(Memory.rubble(was, middle, 9))
+							crates[at] = []
+							continue
 					crates[at] = d.boxes.slice(first)
 				elif Floors.kept_clear(at, floor_number) or at in taken:
 					continue
@@ -839,8 +853,10 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 					d.clutter(middle)
 				elif d.rng.randf() < 0.06: # old blood
 					d.add(Vector3(d.some(0.5, 1.6), 0.02, d.some(0.5, 1.6)), middle, blood)
+		if b.how.has("dark"):
+			Memory.put_out(d.boxes)
 		await batch_slowly(root, d.boxes, b)
-	if d.grates:
+	if d.grates and not b.how.has("dark"):
 		var vents := Vents.new()
 		vents.name = "vents"
 		vents.arena = self
@@ -1371,6 +1387,7 @@ func _process(delta: float) -> void:
 		if over_time > 1.0:
 			faint = move_toward(faint, 0, delta * 1.2)
 			cover = move_toward(cover, 0, delta * 2)
+			gloom = move_toward(gloom, 0, delta * 2)
 			drain()
 
 func _physics_process(delta: float) -> void:
@@ -1503,10 +1520,13 @@ func lower_next() -> void:
 	city.hang_over(Floors.generate(tower_seed, wave + 1), Floors.covered(tower_seed, wave + 1), stairs_of(wave).cells)
 	next.position.y = floor_y(wave + 1) + 30
 	next.hide()
+	site.rests = false
 	site.place()
 	site.when_solid(func() -> void:
 		site.root.show()
-		site.root.create_tween().tween_property(site.root, "position:y", floor_y(site.number), BUILD_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT))
+		var down := site.root.create_tween()
+		down.tween_property(site.root, "position:y", floor_y(site.number), BUILD_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		down.tween_callback(func() -> void: site.rests = true))
 
 # --- Between floors ---
 
@@ -1625,11 +1645,15 @@ func reached_next() -> bool:
 	return clear and player.is_on_floor() and player.position.y > floor_y(wave + 1) - 0.1
 
 func enter_next() -> void:
+	memory.leave()
 	var site := Mason.site_of(next)
-	if site and not site.solid: # you can't have climbed that fast, but with friends you go when they go
-		site.finish(false)
-		next.position.y = floor_y(wave + 1)
-		next.show()
+	if site:
+		if not site.solid: # you can't have climbed that fast, but with friends you go when they go
+			site.finish(false)
+			next.position.y = floor_y(wave + 1)
+			next.show()
+		site.rests = true
+		site.come()
 	seal_hole()
 	clean_up()
 	level = next
@@ -1640,6 +1664,22 @@ func enter_next() -> void:
 	settle_in()
 	start_wave()
 
+# You're on another floor than the one above: one that was built below you, or anywhere (mason.gd). Returns the one you were on,
+# which stays where it is until somebody clears it away. Who lives here, and how it goes on, is up to whoever brought you.
+func come_to(site: Mason.Site) -> Node3D:
+	site.finish(false)
+	memory.leave()
+	var was := level
+	level = site.root
+	wave = site.number
+	mason.forget()
+	market.clear()
+	use_map(wave)
+	settle_in()
+	city.raise_to(floor_y(wave), ground_plan(tower_seed, wave, 99))
+	site.come()
+	return was
+
 # Which building you're in, and what the rain needs to know about it.
 func settle_in() -> void:
 	shell = level.get_node_or_null("shell")
@@ -1647,6 +1687,14 @@ func settle_in() -> void:
 	goal = level.get_node_or_null("goal")
 	if rig:
 		rig.let_down()
+	var site := Mason.site_of(level)
+	if site and site.note: # what was broken when you left
+		for at: Vector2i in site.map:
+			if site.map[at] != map[at]:
+				map[at] = site.map[at]
+				grid.set_point_solid(at, map[at] == " ")
+				if rig:
+					rig.open(at)
 	if goal:
 		goal.block()
 	city.shelter(shell)
@@ -1655,7 +1703,9 @@ func settle_in() -> void:
 func seal_hole() -> void:
 	var hole := stairwell(wave)
 	var ground := ground_of(wave + 1)
-	slab(next, hole, null) # solid at once, so nobody falls in while the steps rise
+	var lid := Node3D.new() # with a body of its own, because adding to one that's in use takes long
+	next.add_child(lid)
+	slab(lid, hole, null) # solid at once, so nobody falls in while the steps rise
 	var cover := mesh_box(Vector3(hole.size.x, SLAB_H, hole.size.y), ground, Vector3(hole.get_center().x, -SLAB_H / 2, hole.get_center().y))
 	cover.visible = false
 	cover.add_to_group("over_hole")
@@ -1678,6 +1728,7 @@ func seal_hole() -> void:
 func go_to_floor(floor_number: int, starts := true) -> void:
 	if coop and starts and not coop.leads():
 		return
+	memory.leave()
 	for e in get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("bodies"):
 		e.free()
 	alive = 0
@@ -1711,6 +1762,31 @@ func go_to_floor(floor_number: int, starts := true) -> void:
 	start_wave()
 	if coop:
 		coop.net.tell("state", [coop.state(), true])
+
+# For the console: a floor you've been on, as you left it and with its lamps out. Who lay there gets up again.
+func go_back(floor_number: int) -> void:
+	memory.leave()
+	for e in get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("bodies") + get_tree().get_nodes_in_group("gibs") + get_tree().get_nodes_in_group("drops"):
+		e.free()
+	alive = 0
+	to_spawn = 0
+	boss_due = false
+	timer = 20.0
+	var site := mason.ask(floor_number, {remembered = true, dark = true, soon = 1.0})
+	site.when_solid(func() -> void:
+		var up := next
+		var was := come_to(site)
+		next = null
+		for old in [was, up]:
+			mason.clear_away(old)
+		mason.due = Mason.AHEAD
+		splat_count = 0
+		splats.multimesh.visible_instance_count = 0
+		player.position = by_stairs(0, 6.5) + Vector3.UP * (floor_y(wave) + 0.05)
+		player.velocity = Vector3.ZERO
+		hud.announce("FLOOR %d\nAS YOU LEFT IT" % wave)
+		site.finish()
+		memory.stir(site, 4.0))
 
 # For the console: everybody dies, however much health they have, and so does what gets out of them.
 func slay_all() -> void:
@@ -2180,6 +2256,8 @@ func listen(delta: float) -> void:
 		rain.play()
 	var hurt := maxf(clampf(1 - (player.health - 10) / 35.0, 0, 1), player.fall.stunned)
 	cover = move_toward(cover, float(shell != null and shell.is_covered(player.position)), delta * 1.6)
+	var site := Mason.site_of(level)
+	gloom = move_toward(gloom, float(site != null and site.how.has("dark")), delta * 1.6)
 	dry = move_toward(dry, float(shell != null and shell.is_covered(player.position) or is_under_next(player.position)), delta * 1.6)
 	var before := danger.beat
 	danger.listen(self, delta, hurt)
@@ -2313,7 +2391,9 @@ func gib_body(m: MeshInstance3D, from: Transform3D, box: AABB, speed: Vector3, l
 			return
 		drip(b.position, 0.25)
 		play("plop", b.position)).set_delay(randf_range(0.5, 0.9))
-	life.tween_callback(b.queue_free).set_delay(GIB_TIME)
+	life.tween_callback(func() -> void:
+		memory.drop(b)
+		b.queue_free()).set_delay(GIB_TIME)
 	return b
 
 func build_splats() -> void:

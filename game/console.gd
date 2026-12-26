@@ -16,11 +16,12 @@ perk <name|all>
 drop <power-up>     puts one in front of you; it stays until you take it
 spawn <zombie> [how many]
 floor <number>      go straight to a floor
+back [number]       a floor you've been on, as you left it, in the dark. The one below if you don't say
 kill                kills every zombie
 clear               finishes this floor, so you can see the coffins
 sound <name>        plays a sound
 Names can be shortened: give grav. Tab fills them in."""
-const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "drop", "spawn", "floor", "kill", "clear", "sound", "help"]
+const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "drop", "spawn", "floor", "back", "kill", "clear", "sound", "help"]
 
 var arena: Node3D
 var out := Label.new()
@@ -208,6 +209,12 @@ func run(line: String) -> String:
 				return "Which floor?"
 			arena.go_to_floor(number)
 			return "Floor %d" % number
+		"back":
+			var to: int = number if number > 0 else arena.wave - 1
+			if arena.coop or to not in arena.memory.notes and to != arena.wave:
+				return "Not with friends" if arena.coop else "You haven't been there in this run, or too long ago"
+			arena.go_back(to)
+			return "Floor %d, as you left it" % to
 		"sound":
 			if arg not in Sfx.all:
 				return "Which sound? " + ", ".join(Sfx.all.keys())

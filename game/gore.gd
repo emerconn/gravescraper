@@ -62,6 +62,14 @@ static func deliver(most: int) -> void:
 		if Time.get_ticks_usec() - from > most and not at_once:
 			return
 
+# Everything that's still being worked out, now.
+static func catch_up() -> void:
+	while jobs:
+		var job: Array = jobs.pop_front()
+		if job[0] >= 0:
+			WorkerThreadPool.wait_for_task_completion(job[0])
+		job[2].call(job[1][0])
+
 # Leaving while they're busy would hang.
 static func finish() -> void:
 	for job in jobs:
