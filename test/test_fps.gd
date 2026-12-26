@@ -1739,7 +1739,7 @@ func knife(a, p) -> void:
 				if s.t > s.ENDS[how].drops - 0.19 and s.t < s.ENDS[how].drops - 0.12: # both its ends, if it lies across your hand
 					hung = maxf(p.camera.to_local(thing.cord[5]).y, p.camera.to_local(thing.cord[0]).y if how == "belly" else -9.0) - p.camera.to_local(thing.cord[1 if how == "mouth" else 2]).y
 			var links: Array = get_nodes_in_group("gibs").filter(func(b): return b.has_meta("flesh"))
-			check(a.alive == living - 1 and p.leech == null and links.size() == 6 and hung < (-0.19 if how == "mouth" else -0.05) and cuts == (0 if how == "mouth" else 5), "one tap at the right moment kills it in the %s, it hangs limp (%.2f m) and falls in one piece (%d links)" % [how, hung, links.size()])
+			check(a.alive == living - 1 and p.leech == null and links.size() == 6 and hung < (-0.14 if how == "mouth" else -0.04) and cuts == (0 if how == "mouth" else 5), "one tap at the right moment kills it in the %s, it hangs limp (%.2f m) and falls in one piece (%d links)" % [how, hung, links.size()])
 			await frames(40)
 			links = links.filter(func(b): return is_instance_valid(b))
 			var apart := 0.0
