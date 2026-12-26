@@ -1977,7 +1977,7 @@ func hear_breath(e: Enemy, distance: float) -> void:
 	if not is_instance_valid(pursuer) or distance < player.position.distance_to(pursuer.position):
 		pursuer = e
 
-func play(sound: String, at = null, pitch := 1.0, louder := 0.0) -> Node:
+func play(sound: String, at = null, pitch := 1.0, louder := 0.0, source: Node3D = null) -> Node:
 	if sound not in Sfx.all: # still being made
 		return null
 	var now := Time.get_ticks_msec()
@@ -2001,7 +2001,7 @@ func play(sound: String, at = null, pitch := 1.0, louder := 0.0) -> Node:
 	var small_sound := not urgent and sound in Sfx.SMALL
 	# Keep the closest warning on each side, even if a crowd steps on the same frame.
 	if urgent and others:
-		if others[0].position.distance_squared_to(player.position) <= player.position.distance_squared_to(at):
+		if others[0].global_position.distance_squared_to(player.position) <= player.position.distance_squared_to(at):
 			return null
 		hush(others[0])
 	elif others.size() >= Sfx.MOST.get(sound, 2 if sound.begins_with("gun_") else 99):
@@ -2033,9 +2033,9 @@ func play(sound: String, at = null, pitch := 1.0, louder := 0.0) -> Node:
 	out.add_to_group("playing")
 	if small_sound:
 		out.add_to_group("playing_small")
-	game.add_child(out)
+	(source if source else game).add_child(out)
 	if at != null:
-		out.position = at
+		out.global_position = at
 		if approach:
 			out.panning_strength = 1.7
 		out.unit_size = Sfx.RANGE.get(sound, 3.5)
@@ -2051,13 +2051,26 @@ func play(sound: String, at = null, pitch := 1.0, louder := 0.0) -> Node:
 
 # Move a short passing sound with its source, including on a friend's machine.
 func passing(sound: String, source: Node3D, at: Vector3, pitch := 1.0) -> void:
-	var it = play(sound, at, pitch)
-	if it:
-		it.reparent(source)
+	play(sound, at, pitch, 0.0, source)
+
+# A motor lives exactly as long as the aircraft it follows. Start on the
+# next frame if the recording isn't ready yet. Mirrors use the same motor.
+func engine(source: Node3D, sound: String, pitch: float, gain := 0.0, at = null) -> void:
+	var motor: AudioStreamPlayer3D = source.get_node_or_null("motor_" + sound)
+	if not motor:
+		motor = play_on(sound, source.global_position if at == null else at, pitch, gain, source)
+		if not motor:
+			return
+		motor.name = "motor_" + sound
+	if at != null:
+		motor.global_position = at
+	motor.pitch_scale = maxf(pitch, 0.21)
+	motor.volume_db = Sfx.LEVELS[sound] + gain
+	motor.max_db = motor.volume_db
 
 # One that goes on for as long as you want: keep it, and `hush` it. The loops among the sounds end by themselves otherwise.
-func play_on(sound: String, at = null, pitch := 1.0, louder := 0.0) -> Node:
-	var it := play(sound, at, pitch, louder)
+func play_on(sound: String, at = null, pitch := 1.0, louder := 0.0, source: Node3D = null) -> Node:
+	var it := play(sound, at, pitch, louder, source)
 	if it and it.has_meta("ends"):
 		it.get_meta("ends").kill()
 	return it

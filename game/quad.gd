@@ -35,7 +35,6 @@ var around := randf() * TAU
 var heading := 0.0
 var spin := 40.0
 var tumble := Vector3(randf_range(-3, 3), randf_range(-2, 2), randf_range(-3, 3))
-var buzz := 0.0
 var blinks := 0.0
 var laser := Arena.mesh_box(Vector3(0.012, 0.012, 1), Arena.glow(Color("ff2a1c"), 3))
 
@@ -64,7 +63,7 @@ func _physics_process(delta: float) -> void:
 		rotation += tumble * delta
 		return
 	if since - delta < CATCHES: # there
-		arena.play("spin", position, 1.9, 2)
+		arena.play_for_all("spool", position, 0.94)
 		velocity.y *= 0.4
 	var fighting: bool = arena.alive > 0 and not arena.next and not arena.over
 	if fighting:
@@ -181,7 +180,7 @@ func fire(to: Vector3) -> void:
 	var shell = arena.burst(gun.global_position, Color("c99a3c"), 1, 0.022)
 	shell.direction = gun.global_basis.x
 	shell.life = 1.2
-	arena.play_for_all("gun_nail_gun" if p.weapon().id != "nail_gun" else "gun_smg", position, 1.5, -7)
+	arena.play_for_all("burst_fire", position)
 	velocity -= dir * 0.3
 
 # A thrown zombie or a diving crow takes it down.
@@ -196,27 +195,23 @@ func swept(way: Vector3) -> void:
 func crash(push: Vector3) -> void:
 	for m: MeshInstance3D in look.find_children("*", "MeshInstance3D", true, false):
 		if m.name != "light":
-			arena.toss(m, velocity + push + Vector3(randf_range(-1.5, 1.5), randf_range(0, 2), randf_range(-1.5, 1.5)), "clack" if m.name == "body" else "")
+			arena.toss(m, velocity + push + Vector3(randf_range(-1.5, 1.5), randf_range(0, 2), randf_range(-1.5, 1.5)), "circuit" if m.name == "body" else "")
 	var sparks = arena.burst(position, Color("ffc060"), 26)
 	sparks.fastest = 6
 	var smoke = arena.burst(position, Color("35312e"), 9, 0.2)
 	smoke.direction = Vector3.UP
 	smoke.life = 1.2
 	smoke.gravity = 1.0
-	arena.play("clack", position, 0.8, 4)
-	arena.play("lock", position, 0.6, 2)
+	arena.play_for_all("shorted", position)
 	queue_free()
 
 func noise(delta: float) -> void:
-	buzz -= delta
-	if buzz <= 0:
-		buzz = 0.42
-		arena.play_for_all("spin", position, 1.75 + velocity.length() * 0.03, -9)
+	arena.engine(self, "quad", (0.87 + minf(velocity.length() * 0.025, 0.5)) * lerpf(0.62, 1.0, smoothstep(0, 1.3, left)))
 	if left < LOW:
 		blinks -= delta
 		if blinks <= 0:
 			blinks = 0.12 + left * 0.09
-			arena.play("click", position, 1.9, 3)
+			arena.play("battery", position, 0.95 + left * 0.04)
 		look.get_node("light").visible = blinks > 0.08
 
 # --- What it looks like ---

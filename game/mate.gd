@@ -465,7 +465,7 @@ func lets_fall(what: String, i: int, speed: Vector3) -> void:
 		var stick := Kit.Gunship.flare_model()
 		add_child(stick)
 		stick.global_position = parts[-1].global_position
-		arena.toss(stick, speed, "clack")
+		arena.toss(stick, speed, "flare_can")
 		stick.free()
 	elif what.begins_with("can "):
 		if what.substr(4) in Soda.sold():
@@ -520,6 +520,16 @@ func fly(delta: float) -> void:
 			d[0].show()
 			d[0].global_transform = now[0][1].interpolate_with(now[1][1], now[2]).scaled_local(d[0].scale)
 			Kit.turn(d[0], d[1], delta)
+			if d[1] in ["drone", "apache", "kamikaze"]:
+				var dt: float = maxf(0.025, now[1][0] - now[0][0])
+				var speed: Vector3 = (now[1][1].origin - now[0][1].origin) / dt
+				match d[1]:
+					"apache": arena.engine(d[0], "rotor", clampf(1 + speed.y * 0.004, 0.75, 1.13), -3)
+					"drone": arena.engine(d[0], "quad", 0.87 + minf(speed.length() * 0.025, 0.5), -3)
+					"kamikaze":
+						arena.engine(d[0], "prop", 0.7 + minf(speed.length() * 0.008, 0.85), -3)
+						if speed.y < -9:
+							arena.engine(d[0], "siren", 0.68 + minf(-speed.y * 0.009, 1.05), -4)
 			tie(d)
 		var gun: Node3D = d[0].get_node_or_null("gun")
 		if gun:

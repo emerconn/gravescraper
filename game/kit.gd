@@ -173,17 +173,17 @@ func throw_drone(delta: float) -> void:
 		h.position = h.position.lerp(to, 1 - exp(-delta * (30 if t < ALL.drone.go else 14)))
 		h.rotation = Vector3(0.35, side * 0.25, side * 0.55)
 	if once(0.28):
-		arena.play("clack", null, 1.35, 2)
+		arena.play("deploy", null, 1.04)
 		me.wrist.speed.x += 0.8
 		me.neck.speed += Vector3(0.3, 0.1, 0.1)
 	if once(0.4):
-		arena.play("spin", null, 1.7, -3)
+		arena.play("spool", null, 1.34, -3)
 	if once(0.66):
 		me.body.speed.y -= 0.7
 	if once(ALL.drone.go):
 		me.body.speed.y += 1.0
 		me.neck.speed.x += 0.9
-		arena.play("swing", null, 1.2, 2)
+		arena.play("cast", null, 1.23, -1)
 		let_go(Quad.new(), Vector3.UP * 4.4 - me.basis.z * 1.3)
 
 # Over your shoulder in one hand. The other pulls the pin out of its nose, the propeller coughs and starts, and you throw it
@@ -202,11 +202,11 @@ func throw_kamikaze(delta: float) -> void:
 	left.position = left.position.lerp(Vector3(-0.3, -0.75, -0.3) if t < 0.14 or t > 0.62 else at[0] + at_nose(at[1]) if t < 0.42 else Vector3(-0.2, -0.16, -0.5), 1 - exp(-delta * (18 if t < 0.42 else 24 if t < 0.62 else 8)))
 	left.rotation = Vector3(0.3, -0.5, -0.5)
 	if once(0.42):
-		arena.play("click", null, 1.3, 5)
+		arena.play("arm", null, 1.0)
 		arena.burst(me.camera.global_transform * left.position, Color("ffd890"), 4, 0.012)
 		me.neck.speed += Vector3(0.2, 0.3, 0)
 	if once(0.52):
-		arena.play("spin", null, 0.8, 3)
+		arena.play("spool", null, 0.82, 1)
 	if once(0.62): # back, and then with it
 		me.body.speed += Vector3(0.1, 0.1, 0.5)
 		me.torso.speed.y -= 1.2
@@ -214,7 +214,7 @@ func throw_kamikaze(delta: float) -> void:
 		me.body.speed += Vector3(-0.2, -0.5, -1.6)
 		me.neck.speed += Vector3(-1.1, 0.5, 0.5)
 		me.velocity -= me.basis.z * 1.5
-		arena.play("swing", null, 0.8, 5)
+		arena.play("cast", null, 0.91, 1)
 		var ahead: Vector3 = -me.camera.global_basis.z
 		ahead.y = clampf(ahead.y, -0.1, 0.4)
 		let_go(Dart.new(), ahead.normalized() * 11 + Vector3.UP * 1.6)
@@ -242,15 +242,15 @@ func throw_apache(delta: float) -> void:
 	left.position = left.position.lerp(Vector3(-0.3, -0.75, -0.3) if t < 0.12 or t > 0.66 else at[0] + Basis.from_euler(at[1]) * Vector3(-0.02, 0.02, -0.15) if t < 0.44 else Vector3(-0.3, -0.02, -0.46), 1 - exp(-delta * (20 if t < 0.44 else 26 if t < 0.66 else 8)))
 	left.rotation = Vector3(0.4, -0.3, -0.7)
 	if once(0.44):
-		arena.play("rip", null, 1.6, 0)
-		arena.play("flame", null, 1.6, 2)
+		arena.play("fuse_pull", null, 1.03)
+		arena.play("flare_light", null, 1.06)
 		me.neck.speed += Vector3(0.2, 0.4, 0.2)
 	if once(0.62):
 		me.body.speed += Vector3(0.1, 0.1, 0.5)
 	if once(ALL.apache.go):
 		me.body.speed += Vector3(-0.1, -0.4, -1.3)
 		me.neck.speed += Vector3(-0.9, 0.4, 0.4)
-		arena.play("swing", null, 0.9, 4)
+		arena.play("cast", null, 0.94)
 		let_go(Gunship.new(), -me.basis.z * 8 + Vector3.UP * 3.2)
 
 # Another flare, but underarm, a few steps ahead of you: that's where it will stand.
@@ -271,15 +271,15 @@ func throw_mech(delta: float) -> void:
 	left.position = left.position.lerp(Vector3(-0.3, -0.75, -0.3) if t < 0.12 or t > 0.62 else at[0] + Basis.from_euler(at[1]) * Vector3(-0.02, 0.02, -0.15) if t < 0.42 else Vector3(-0.32, -0.12, -0.4), 1 - exp(-delta * (20 if t < 0.42 else 26 if t < 0.62 else 8)))
 	left.rotation = Vector3(0.4, -0.3, -0.7)
 	if once(0.42):
-		arena.play("rip", null, 1.6, 0)
-		arena.play("flame", null, 1.6, 2)
+		arena.play("fuse_pull", null, 1.03)
+		arena.play("flare_light", null, 1.06)
 		me.neck.speed += Vector3(0.2, 0.4, 0.2)
 	if once(0.6):
 		me.body.speed += Vector3(0.1, -0.5, 0.3)
 	if once(ALL.mech.go):
 		me.body.speed += Vector3(-0.1, 0.5, -0.7)
 		me.neck.speed.x += 0.7
-		arena.play("swing", null, 1.0, 3)
+		arena.play("cast", null, 1.0)
 		let_go(Mech.new(), -me.basis.z * 6.5 + Vector3.UP * 3.4)
 
 # A small casket, overarm. Something in it hums.
@@ -298,7 +298,7 @@ func throw_pit(delta: float) -> void:
 	if once(ALL.pit.go):
 		me.body.speed += Vector3(-0.1, -0.4, -1.3)
 		me.neck.speed += Vector3(-0.9, 0.4, 0.4)
-		arena.play("swing", null, 0.9, 4)
+		arena.play("cast", null, 0.94)
 		let_go(Pit.new(), -me.camera.global_basis.z * 13 + Vector3.UP * 2.6)
 		var from: Vector3 = me.camera.global_position
 		var wall: Dictionary = arena.ray(from, flying[-1].position, Arena.WORLD) # you may stand right in front of one

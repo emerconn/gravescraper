@@ -20,6 +20,9 @@ const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	quad = 4.0, rotor = 26.0, prop = 13.0, siren = 52.0, burst_fire = 6.0, shorted = 7.0, battery = 6.0,
+	lock_on = 30.0, detonate = 20.0, shrapnel = 13.0, cannon = 28.0, barrage = 8.0, launch = 23.0, rocket = 11.0,
+	tailspin = 26.0,
 	below = 23.0, handhold = 16.0, abyss = 19.0, shade = 14.0, squash = 14.0, sweep_hand = 9.0, finger = 9.0,
 	slips = 15.0, falls = 18.0, street = 17.0, jaw = 9.0, choir = 19.0, wail = 17.0, silenced = 17.0, inhale = 16.0,
 	gale = 13.0, wheel_cut = 9.0, scorch = 8.0, mill = 10.0, ribs = 9.0, coil = 9.0, eye = 16.0, pluck_wing = 8.0,
@@ -39,6 +42,10 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	quad = -13.0, prop = -3.5, rotor = -1.0, siren = -1.0, deploy = -1.0, spool = -3.0, cast = -1.0, burst_fire = 2.5,
+	shorted = 2.5, circuit = 0.5, battery = -6.5, arm = 1.0, ignition = 3.0, lock_on = 3.0, detonate = 10.5,
+	shrapnel = 3.5, fuse_pull = -1.0, flare_light = 0.5, flare_can = -2.0, cannon = 6.5, barrage = 3.0, launch = 5.0,
+	rocket = 7.0, tailspin = 5.0,
 	below = 5.0, handhold = 6.0, abyss = 7.0, shade = 4.0, squash = 8.0, sweep_hand = 5.0, finger = 4.0,
 	slips = 7.0, falls = 7.0, street = 6.0, jaw = 5.0, choir = 5.0, wail = 7.5, silenced = 7.0, inhale = 4.5,
 	gale = 5.0, passage = 2.5, wheel_cut = 5.0, scorch = 2.0, mill = 4.0, ribs = 4.0, coil = 3.5, eye = 7.0, pluck_wing = 4.5,
@@ -89,6 +96,7 @@ const VOICES := 18 # sounds at once; beyond that the small ones make way
 const SMALL := ["feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	cannon = 3, rocket = 3, launch = 2, burst_fire = 3, barrage = 2, shorted = 2, shrapnel = 2,
 	mill = 2, coil = 2, handhold = 2, scorch = 2, ribs = 2, wheel_cut = 2, choir = 2, wail = 2,
 	ding = 3, heart_hit = 3, bell = 2, missile = 4, headstone = 2, fault = 2,
 	fang = 3, lip = 2, flop = 3, split = 2,
@@ -392,6 +400,7 @@ static func recipes() -> Dictionary:
 						t = [[0, 0.19 if heavy else 0.065, 0.94, vary(217), 54, 0.001, 21 if heavy else 59]]}
 	Foley.voices(r)
 	Foley.guns(r)
+	Foley.flight(r)
 	Foley.abyss(r)
 	Foley.giants(r)
 	Foley.maw(r)
@@ -569,11 +578,37 @@ static func start() -> void:
 
 static func make_all() -> void:
 	var list := recipes()
+	var shared := {}
 	var first := ["gun_pistol", "tread", "run", "step", "gore", "groan", "hit", "headshot", "head", "impact", "casing", "rip", "wave", "kill", "wind", "rain", "nuke", "thunder"]
 	for n: String in first + list.keys().filter(func(n: String) -> bool: return n not in first):
 		for one: Dictionary in (list[n] if list[n] is Array else [list[n]]):
 			pending += 1
-			WorkerThreadPool.add_task(func() -> void: add.call_deferred(n, rebuild(one, n in ["wind", "rain", "firefront", "beam", "gears"]) if one.has("shape") else make(one)))
+			if one.has("share"):
+				shared.get_or_add([one.shape, one.drive, one.voicing], []).append([n, one])
+			else:
+				WorkerThreadPool.add_task(func() -> void: add.call_deferred(n, render(n, one)))
+	for group: Array in shared.values():
+		WorkerThreadPool.add_task(render_takes.bind(group))
+
+static func render(n: String, r: Dictionary) -> AudioStreamWAV:
+	if r.has("machine"):
+		return finish(Foley.machine(r.machine, 16000), 16000, 0.93, true)
+	if not r.has("shape"):
+		return make(r)
+	var loops := n in ["wind", "rain", "firefront", "beam", "gears"]
+	var stop := length_of(r.body) if r.has("body") and not r.body.has("under") else INF
+	var surface := rebuild(r, loops, stop)
+	return perform(r, surface[0], surface[1], loops)
+
+# One worker rebuilds the shared surface just once, up to the longest use.
+# Its different movements, voices and resonances are all performed separately.
+static func render_takes(group: Array) -> void:
+	var stop := 0.0
+	for pair: Array in group:
+		stop = maxf(stop, length_of(pair[1].body))
+	var surface := rebuild(group[0][1], false, stop)
+	for pair: Array in group:
+		add.call_deferred(pair[0], perform(pair[1], surface[0], surface[1], false))
 
 static func pick(n: String) -> AudioStreamWAV:
 	var fresh: Array = all[n].filter(func(w: AudioStreamWAV) -> bool: return w != last.get(n))
@@ -651,7 +686,7 @@ static func output(phones: bool) -> void:
 static func bus(sound: String) -> String:
 	if sound in ["ringing", "heart"]: # inside your ears, still clear while the roof sounds muffled
 		return "Master"
-	return "Rooftop" if sound in REPORT or sound in ["boom", "gun_tesla", "roar", "gun_slug", "gun_fan", "gun_choke", "gun_switch", "meat", "masonry", "airburst", "repulse", "bell", "toll", "fury", "fault", "broken_bell", "abyss", "falls", "street", "wail", "choir", "silenced"] else "World"
+	return "Rooftop" if sound in REPORT or sound in ["boom", "gun_tesla", "roar", "gun_slug", "gun_fan", "gun_choke", "gun_switch", "meat", "masonry", "airburst", "repulse", "bell", "toll", "fury", "fault", "broken_bell", "abyss", "falls", "street", "wail", "choir", "silenced", "rocket", "detonate", "cannon", "launch"] else "World"
 
 # 0 is clear, 1 is nearly passed out.
 static func muffle(amount: float) -> void:
@@ -660,13 +695,16 @@ static func muffle(amount: float) -> void:
 static func make(r: Dictionary) -> AudioStreamWAV:
 	return finish(layers(r), r.rate, r.loud)
 
-static func layers(r: Dictionary) -> PackedFloat32Array:
-	var rate: int = r.rate
+static func length_of(r: Dictionary) -> float:
 	var length := 0.0
 	for kind: String in ["n", "t", "m", "v"]:
 		for l: Array in r.get(kind, []):
 			length = maxf(length, l[0] + l[1])
-	var dry := int(length * rate) + 1
+	return length
+
+static func layers(r: Dictionary) -> PackedFloat32Array:
+	var rate: int = r.rate
+	var dry := int(length_of(r) * rate) + 1
 	var out := PackedFloat32Array()
 	var echoes: Array = r.get("echo", [])
 	out.resize(dry + (int(echoes[-1][0] * rate) if echoes else 0) + 1)
@@ -702,7 +740,7 @@ static func layers(r: Dictionary) -> PackedFloat32Array:
 			out[i] = lower
 	return out
 
-static func finish(out: PackedFloat32Array, rate: int, loud: float) -> AudioStreamWAV:
+static func finish(out: PackedFloat32Array, rate: int, loud: float, loops := false) -> AudioStreamWAV:
 	var peak := 0.001
 	for x in out:
 		peak = maxf(peak, absf(x))
@@ -711,11 +749,14 @@ static func finish(out: PackedFloat32Array, rate: int, loud: float) -> AudioStre
 	var gain := loud * 32000 / peak
 	var fade := mini(out.size() / 8, rate / 50)
 	for i in out.size():
-		data.encode_s16(i * 2, int(out[i] * gain * minf(1, float(out.size() - 1 - i) / fade)))
+		data.encode_s16(i * 2, int(out[i] * gain * (1.0 if loops else minf(1, float(out.size() - 1 - i) / fade))))
 	var wav := AudioStreamWAV.new()
 	wav.format = AudioStreamWAV.FORMAT_16_BITS
 	wav.mix_rate = rate
 	wav.data = data
+	if loops:
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		wav.loop_end = out.size()
 	return wav
 
 static func noise(out: PackedFloat32Array, rate: int, l: Array) -> void:
@@ -891,7 +932,7 @@ static func level(shape: String, at: int) -> float:
 	var c := shape.unicode_at(at) - 48
 	return pow(10, (c - 40) * 0.075) if c > 0 else 0.0
 
-static func rebuild(r: Dictionary, loops := false) -> AudioStreamWAV:
+static func rebuild(r: Dictionary, loops: bool, stop: float) -> Array:
 	var shape: String = r.shape
 	var moments := shape.length() / ROW
 	var voiced := false
@@ -900,12 +941,6 @@ static func rebuild(r: Dictionary, loops := false) -> AudioStreamWAV:
 	var rate := RATE / 2 if voiced else RATE
 	# When each moment is, in samples. Never quite the same speed twice.
 	var stretch := 1.0 if loops else randf_range(0.94, 1.07)
-	# No need to synthesise the part beyond a hard cut, e.g. a throat snapping shut.
-	var stop: float = INF if not r.has("body") or r.body.has("under") else 0.0
-	if stop == 0.0:
-		for kind: String in ["n", "t", "m", "v"]:
-			for l: Array in r.body.get(kind, []):
-				stop = maxf(stop, l[0] + l[1])
 	var when := PackedInt32Array()
 	var t := 0.0
 	for k in moments:
@@ -927,6 +962,8 @@ static func rebuild(r: Dictionary, loops := false) -> AudioStreamWAV:
 	var air := 0.0
 	var low := 0.0
 	for k in moments - 1:
+		if not voiced and r.has("body"):
+			continue # the body supplies all bass and there is no buzz to filter
 		var from := k * ROW + BANDS
 		var hz := tune / rate
 		var hz_step := 0.0
@@ -987,6 +1024,9 @@ static func rebuild(r: Dictionary, loops := false) -> AudioStreamWAV:
 	var drive: float = r.drive / most
 	for i in out.size():
 		out[i] = tanh(out[i] * drive)
+	return [out, rate]
+
+static func perform(r: Dictionary, out: PackedFloat32Array, rate: int, loops: bool) -> AudioStreamWAV:
 	if r.has("body"):
 		var body := layers(r.body.merged({rate = rate}, true)) # both at one speed, or the body plays too slow or too fast
 		if r.body.has("under"):
@@ -1015,8 +1055,4 @@ static func rebuild(r: Dictionary, loops := false) -> AudioStreamWAV:
 		var fade := mini(int(r.onset * rate), out.size())
 		for i in fade:
 			out[i] *= smoothstep(0, fade, i)
-	var wav := finish(out, rate, r.loud)
-	if loops:
-		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		wav.loop_end = out.size()
-	return wav
+	return finish(out, rate, r.loud, loops)

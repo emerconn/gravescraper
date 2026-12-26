@@ -10,7 +10,7 @@ static var calls := CALLS.values()
 
 static func take(source: String, body: Dictionary, detail := 0.75, index := 0) -> Dictionary:
 	var shapes: Array = Shapes.ALL[source]
-	return {shape = shapes[index % shapes.size()], drive = 1.65, detail = detail, loud = 0.94,
+	return {share = true, shape = shapes[index % shapes.size()], drive = 1.65, detail = detail, loud = 0.94,
 		voicing = 0.43, body = body.merged({drive = 1.85, broken = true})}
 
 # The walker sometimes tries to draw breath through a collapsed throat, sometimes
@@ -484,3 +484,77 @@ static func abyss(r: Dictionary) -> void:
 			r[name].body.v.append([0.71, 1.2, 0.47, 217, 59, 0.64, 0.85, 0.08])
 	# One straining beam answers the other, a fraction late.
 	r.abyss.body.m = [[0.085, 1.68, 0.52, 157, 1.37], [0.24, 1.42, 0.29, 162, 1.62]]
+
+static func flight(r: Dictionary) -> void:
+	# One second is a whole number of rotor revolutions. Each drive has a
+	# separate motor frequency and blade passage rate.
+	r.rotor = {machine = [18, 57, 344, 0.77]}
+	r.prop = {machine = [81, 143, 295, 0.38]}
+	r.quad = {machine = [137, 249, 511, 0.16]}
+	r.siren = {machine = [37, 427, 902, 0.12]}
+	r.deploy = take("clack", mix([blow(0, 0.074, 1.17, 3270, 179), blow(0.088, 0.087, 1.04, 2510, 135),
+		ticks(0, 0.177, 0.71, 1560, 7)]), 0.92)
+	r.spool = take("gears", mix([sweep(0, 0.3, 1.13, 410, 5200, 0.81), {t = [[0, 0.3, 0.73, 76, 317, 0.17, 1.2]]},
+		{t = [[0.026, 0.26, 0.28, 121, 569, 0.11, 1]]}]), 0.68)
+	r.cast = take("swing", mix([sweep(0, 0.267, 1.13, 610, 5100, 0.66), ticks(0.012, 0.116, 0.53, 1440, 4)]), 0.6)
+	r.burst_fire = take("gun_smg", mix([blow(0, 0.078, 1.22, 4700, 124), ring(0.014, 0.075, 0.54, 1670),
+		ticks(0.039, 0.04, 0.74, 1730, 3)]), 0.54)
+	r.shorted = take("clack", mix([blow(0, 0.093, 1.07, 5110, 148), ticks(0.04, 0.33, 0.91, 1980, 13, 1),
+		{t = [[0.008, 0.43, 0.67, 497, 38, 0.018, 6]]}, sweep(0.057, 0.29, 0.7, 6300, 420, 0.13)]), 0.52)
+	r.circuit = take("impact", mix([blow(0, 0.16, 1, 3140, 114), ring(0.021, 0.34, 0.62, 768),
+		ticks(0.044, 0.36, 0.78, 1680, 9)]), 0.87)
+	r.battery = take("click", mix([{t = [[0, 0.069, 0.51, 1870, 1660, 0.002, 24]]},
+		{t = [[0.078, 0.057, 0.45, 1160, 907, 0.001, 29]]}]), 0.42)
+	r.arm = take("click", mix([blow(0, 0.063, 0.96, 4260, 256), ring(0.017, 0.18, 0.32, 1710),
+		ticks(0.028, 0.063, 0.58, 1960, 3)]), 0.83)
+	r.ignition = take("ignite", mix([sweep(0, 0.47, 1.1, 531, 4940, 0.64), blow(0.03, 0.148, 1.22, 1990, 61),
+		{t = [[0.08, 0.34, 0.59, 75, 228, 0.16, 1.8]]}]), 0.54)
+	r.lock_on = take("gears", mix([ticks(0, 0.17, 0.82, 1170, 7), {t = [[0, 0.21, 0.53, 710, 1230, 0.064, 2]]},
+		{t = [[0.164, 0.163, 0.44, 1460, 620, 0.003, 11]]}]), 0.49)
+	r.detonate = take("blast", mix([blow(0, 0.36, 1.75, 5130, 57), blow(0.021, 0.6, 1.64, 1760, 33),
+		blow(0.167, 0.43, 1.08, 3210, 63), sweep(0.027, 1.31, 1.38, 6940, 365, 0.032),
+		ticks(0.151, 0.87, 0.71, 1070, 24, 1)]), 0.91)
+	r.shrapnel = take("debris", mix([ticks(0, 0.84, 0.91, 1830, 21, 1), ring(0.06, 0.39, 0.55, 710),
+		sweep(0.1, 0.75, 0.77, 3700, 441, 0.21)]), 1.14)
+	r.fuse_pull = take("rip", mix([sweep(0, 0.16, 1, 1410, 5780, 0.67), blow(0.107, 0.084, 0.93, 7140, 184)]), 0.71)
+	r.flare_light = take("flare", mix([blow(0, 0.146, 1.17, 5240, 107), ticks(0.011, 0.49, 0.58, 2310, 18),
+		sweep(0, 0.71, 1.07, 3310, 8100, 0.13)]), 0.61)
+	r.flare_can = take("clack", mix([blow(0, 0.081, 1, 3860, 175), ring(0.006, 0.17, 0.63, 1320),
+		sweep(0.021, 0.65, 0.74, 7720, 2610, 0.12)]), 0.78)
+	r.cannon = take("gun_minigun", mix([blow(0, 0.12, 1.17, 3140, 64), blow(0.053, 0.125, 1.24, 2510, 71),
+		sweep(0.02, 0.18, 0.85, 3560, 370, 0.12)]), 0.69)
+	r.barrage = take("impact", mix([blow(0, 0.087, 1.11, 3290, 99), ticks(0.016, 0.145, 0.62, 1130, 6)]), 0.9)
+	r.launch = take("hurl", mix([blow(0, 0.168, 1.12, 3510, 87), sweep(0.008, 0.44, 1.21, 990, 6720, 0.21),
+		{t = [[0, 0.42, 0.55, 95, 215, 0.18, 2]]}]), 0.61)
+	r.rocket = take("boom", mix([blow(0, 0.21, 1.54, 5810, 65), blow(0.034, 0.41, 1.32, 1410, 44),
+		sweep(0.047, 0.61, 0.89, 3780, 450, 0.087), ticks(0.069, 0.52, 0.64, 1120, 14)]), 0.99)
+	r.tailspin = take("wreck", mix([ring(0, 0.6, 0.63, 345), ticks(0.01, 0.44, 0.78, 1310, 14),
+		{t = [[0, 1.3, 0.8, 693, 81, 0.013, 1.86]]}, sweep(0.039, 1.14, 1.01, 5900, 540, 0.26)]), 0.62)
+	r.detonate.body.echo = [[0.28, 0.32], [0.61, 0.25], [0.96, 0.14]]
+	r.shrapnel.delay = 0.26
+
+# Blade slap with a different load on each blade. Integer cycles meet
+# cleanly at the seam. The fan hiss is crossfaded across the join.
+static func machine(spec: Array, rate: int) -> PackedFloat32Array:
+	var blades: int = spec[0]
+	var engine: int = spec[1]
+	var high: int = spec[2]
+	var weight: float = spec[3]
+	var out := PackedFloat32Array()
+	out.resize(rate)
+	var air := 0.0
+	var rough := 0.0
+	for i in rate + rate / 8:
+		var t := float(i) / rate
+		var angle := TAU * t
+		var blade := fmod(t * blades, 1.0)
+		var pressure := exp(-blade * 6) * sin(TAU * blade * 3) * (0.7 + 0.3 * cos(5 * angle))
+		air += 0.23 * (randf_range(-1, 1) - air)
+		rough += 0.047 * (air - rough)
+		var rasp := 0.27 * sin(engine * angle + 0.86 * sin(angle * 7))
+		rasp += 0.18 * sin(high * angle + 0.45 * sin(angle * 17)) + 0.11 * sin(angle * (high + 9))
+		var mix_in := rasp * (1.04 - weight) + (air - rough) * (0.56 + 0.33 * sin(blades * angle))
+		mix_in += weight * 2.9 * pressure + rough * weight * 2
+		var u := i % rate
+		out[u] = lerpf(out[u], tanh(mix_in), 1.0 if i < rate else 1.0 - float(u * 8) / rate)
+	return out

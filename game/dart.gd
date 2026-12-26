@@ -31,9 +31,7 @@ var goal := Vector3.ZERO # what it's over, or falling on
 var out := Vector3.FORWARD
 var foe: Node3D # the middle of the crowd
 var mark: Node3D
-var hum := 0.0
 var bank := 0.0
-var howl: Node # as it comes down
 var trail := Vector3.INF # where its light was
 
 func _ready() -> void:
@@ -63,7 +61,7 @@ func _physics_process(delta: float) -> void:
 		basis = basis.slerp(Basis.looking_at(ahead, up) * Basis(Vector3.BACK, -bank), 0.35).orthonormalized()
 	blink(look, delta, mood == "dive")
 	draw_trail()
-	noise(delta)
+	noise()
 
 # A line of light behind it, because it's far away and small.
 func draw_trail() -> void:
@@ -76,22 +74,13 @@ func draw_trail() -> void:
 	trail = tail
 
 # A growl that gets smaller as it climbs. On its way down it howls, and that's all you hear.
-func noise(delta: float) -> void:
+func noise() -> void:
 	var comes := clampf((since - TIPS * 0.2) / (TIPS + 0.6), 0, 1) if mood == "dive" and mark else 0.0
-	hum -= delta
-	if hum <= 0:
-		hum = lerpf(0.34, 0.1, comes)
-		arena.play_for_all("spin", position, lerpf(0.6, 1.5, comes), lerpf(5, 9, comes))
+	if mood != "glide":
+		arena.engine(self, "prop", 0.71 + minf(velocity.length() * 0.009, 0.84))
 	if mood != "dive" or not mark:
 		return
-	if not is_instance_valid(howl):
-		howl = arena.play_on("beam", position, 0.4, 0)
-		if not howl:
-			return
-	howl.position = position
-	howl.pitch_scale = lerpf(0.42, 1.9, comes * comes)
-	howl.max_db = 6
-	howl.volume_db = lerpf(4, 24, comes) # it's far away, and has to drown out the rest
+	arena.engine(self, "siren", lerpf(0.56, 1.78, comes * comes), lerpf(-5, 8, comes))
 	arena.player.shake = maxf(arena.player.shake, 0.55 * comes ** 3)
 
 # Turns towards a direction, but only so fast.
@@ -111,7 +100,7 @@ func glide(delta: float) -> void:
 	if position.y < ground:
 		velocity.y = maxf(velocity.y, 1.5)
 	if since > GLIDES:
-		arena.play("hurl", position, 0.8, 0)
+		arena.play_for_all("ignition", position)
 		turn_to("climb")
 
 func climb(delta: float) -> void:
@@ -133,7 +122,7 @@ func circle(delta: float) -> void:
 	if foe:
 		goal = foe.position
 		show_mark()
-		arena.play("awaken", arena.player.position, 1.5, -3)
+		arena.play_for_all("lock_on", position)
 		turn_to("dive")
 	elif left <= 0 or arena.over: # nobody came: off the roof with it
 		foe = null
@@ -203,7 +192,7 @@ func boom() -> void:
 			if randf() < 0.7 and not e.boss:
 				e.sliced = true
 				e.burst = true
-		arena.blast(at, REACH, much)
+		arena.blast(at, REACH, much, true, "detonate")
 		for e: Node3D in arena.near(at + Vector3.DOWN * 0.9, SURE): # nobody this near crawls away
 			arena.later.append([e.get_instance_id(), "hurt", [much]])
 		var here: Vector2i = arena.cell_of(at)
@@ -226,9 +215,8 @@ static func blaze(in_arena: Node3D, at: Vector3) -> void:
 	p.neck.speed += Vector3(randf_range(-3, 1.5), randf_range(-1.5, 1.5), randf_range(-3, 3)) * near
 	p.arms.speed += p.basis.inverse() * away * 2.0 * near + Vector3.UP * 1.5 * near
 	in_arena.faint = maxf(in_arena.faint, 0.55 * clampf(1.5 - far / 16, 0, 1)) # your ears close up for a moment
-	for s: Array in [["nuke", 1.2, 5], ["boom", 0.62, 6], ["blast", 0.5, 5], ["debris", 0.85, 6]]: # it fills the roof, however far away it is
-		in_arena.play(s[0], at, s[1], s[2] + maxf(linear_to_db(far / 3.5), 0) * 0.8)
-	in_arena.play("rumble", null, 1.25, 2)
+	in_arena.play("shrapnel", at)
+	in_arena.play("rumble", null, 0.94, 1)
 	burn(in_arena, at)
 	for i in 14:
 		in_arena.splat(at + Vector3(randfn(0, 2.4), -0.68, randfn(0, 2.4)), Vector3.UP, randf_range(1.6, 3.6), in_arena.SOOT, 1)
@@ -318,8 +306,6 @@ func swept(_way: Vector3) -> void:
 	queue_free()
 
 func _exit_tree() -> void:
-	if is_instance_valid(howl):
-		howl.queue_free()
 	if is_instance_valid(mark):
 		mark.queue_free()
 

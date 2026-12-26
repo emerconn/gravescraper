@@ -64,7 +64,6 @@ var salvo := 0
 var next_rocket := 2.5
 var next_one := 0.0
 var goal: Node3D
-var chop := 0.0
 var wash := 0.0
 var spin_out := 0.0
 var lean := Vector3.ZERO # which way its rotor pulls it, which takes a moment to change
@@ -78,7 +77,7 @@ func _ready() -> void:
 	stick.transform = transform
 	arena.game.add_child(stick)
 	stick.add_child(flare_model())
-	flare = arena.toss(stick.get_child(0), velocity, "clack")
+	flare = arena.toss(stick.get_child(0), velocity, "flare_can")
 	if arena.coop:
 		arena.coop.net.tell("falls", ["flare", 0, velocity])
 	stick.queue_free()
@@ -125,13 +124,13 @@ func _physics_process(delta: float) -> void:
 			cone.show()
 			turn_to("rise")
 		else:
-			chopping(delta, 0.25 * since)
+			chopping(0.25 * since)
 		return
 	look.get_node("rotor").rotation.y += delta * 27
 	look.get_node("tail").rotation.x += delta * 44
 	call(mood, delta)
 	position += velocity * delta
-	chopping(delta, 1.0)
+	chopping(1.0)
 
 # Where all the other ones are, also those of friends.
 func others() -> Array[Vector3]:
@@ -297,7 +296,7 @@ func shoot(delta: float, good: bool) -> void:
 		dirt.slowest = 2
 		dirt.fastest = 7
 		if shots % 3 == 0:
-			arena.play("impact", shot.end, 0.8)
+			arena.play("barrage", shot.end)
 			arena.burst(shot.end, Color("ffc060"), 6, 0.04)
 	var blaze = arena.burst(from, Color("ffb040"), 5, 0.16)
 	blaze.life = 0.07
@@ -307,7 +306,7 @@ func shoot(delta: float, good: bool) -> void:
 	shell.life = 2.0
 	shell.fastest = 2.0
 	if shots % 2:
-		arena.play_for_all("gun_minigun", position, 0.7, 2)
+		arena.play_for_all("cannon", position)
 	velocity -= dir * 0.05
 
 # Two or four at a time, one after the other from each side, to where most of them are. Never at your feet.
@@ -334,8 +333,8 @@ func rockets(delta: float) -> void:
 		r.position = look.global_transform * Vector3(1.7 * (1 if salvo % 2 else -1), -0.55, -1.2)
 		r.way = (-basis.z + Vector3.DOWN * 0.1).normalized()
 		velocity += basis.z * 0.5
-		arena.play_for_all("hurl", r.position, 1.3, 4)
-		arena.play_for_all("flame", r.position, 1.2, 0)
+		arena.play_for_all("launch", r.position)
+		arena.passing("prop", r, r.position, 1.72)
 
 # What its rotor does to the dust on the roof.
 func blow(delta: float) -> void:
@@ -424,7 +423,7 @@ func swept(way: Vector3) -> void:
 	velocity += way * 16 + Vector3.UP * 5
 	cone.hide()
 	spot.hide()
-	arena.play("scream", position, 0.5)
+	arena.play_for_all("tailspin", position)
 	turn_to("fall")
 
 func fall(delta: float) -> void:
@@ -457,13 +456,11 @@ func burn(_delta: float) -> void:
 		var spark = arena.burst(tip, Color("ff6a50"), 3, 0.03)
 		spark.life = 0.3
 
-func chopping(delta: float, loud: float) -> void:
-	chop -= delta
-	if chop > 0:
-		return
-	chop = 0.13
+func chopping(loud: float) -> void:
 	var at: Vector3 = position if mood != "called" else arena.player.position - arena.player.basis.z * 30 + Vector3.DOWN * 20
-	arena.play_for_all("thud", at, 0.42, 9 + linear_to_db(clampf(loud, 0.05, 1)))
+	var approaching: float = velocity.dot(at.direction_to(arena.player.position))
+	var speed := 1.0 + clampf(approaching * 0.004, -0.13, 0.12) - spin_out * 0.028
+	arena.engine(self, "rotor", speed, linear_to_db(clampf(loud, 0.05, 1)), at)
 
 class Rocket extends Node3D:
 	var arena: Node3D
@@ -492,7 +489,7 @@ class Rocket extends Node3D:
 		var hit: Dictionary = arena.ray(position, position + next, Arena.WORLD)
 		if hit or there.length() < next.length() + 0.6 or since > 4:
 			var at: Vector3 = hit.position if hit else to
-			arena.blast(at + Vector3.UP * 0.4, 4.0, int(ROCKET * arena.Enemy.toughness(arena.wave)))
+			arena.blast(at + Vector3.UP * 0.4, 4.0, int(ROCKET * arena.Enemy.toughness(arena.wave)), true, "rocket")
 			queue_free()
 			return
 		if arena.shell:

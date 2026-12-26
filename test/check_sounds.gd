@@ -225,6 +225,23 @@ func encounter(a, which: String) -> bool:
 				assert("rasp" in a.heard)
 				print("SOUND warning %.2f s before hit" % lead)
 				assert(lead > 0.55 and lead < 1.1)
+		"drone", "kamikaze", "apache":
+			for i in 6:
+				var foe = put.call("walker", (i % 3 - 1) * 1.4, 6 + i / 3)
+				foe.health = 1500
+			p.kit.add(which)
+			p.kit.begin(0)
+			await create_timer(5.0 if which == "drone" else 13.5).timeout
+			if which == "drone":
+				p.kit.flying[0].left = 1.1
+				await create_timer(2.6).timeout
+			var motor: String = {drone = "quad", apache = "rotor", kamikaze = "prop"}[which]
+			assert(motor in a.heard, str(a.heard.keys()))
+			for d in p.kit.flying:
+				if is_instance_valid(d):
+					d.queue_free()
+			await create_timer(0.22).timeout
+			assert(not get_node_count_in_group("playing_" + motor) and not get_node_count_in_group("playing_siren"))
 		"archery":
 			p.endless = false
 			for weapon: String in ["bow", "crossbow"]:

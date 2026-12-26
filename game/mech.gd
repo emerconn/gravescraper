@@ -152,7 +152,7 @@ func _ready() -> void:
 	stick.transform = transform
 	arena.game.add_child(stick)
 	stick.add_child(me.Kit.Gunship.flare_model())
-	flare = arena.toss(stick.get_child(0), velocity, "clack")
+	flare = arena.toss(stick.get_child(0), velocity, "flare_can")
 	if arena.coop:
 		arena.coop.net.tell("falls", ["flare", 0, velocity])
 	stick.queue_free()

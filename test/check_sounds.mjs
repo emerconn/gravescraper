@@ -12,7 +12,7 @@ rmSync(dir, {recursive: true, force: true});
 mkdirSync(dir, {recursive: true});
 writeFileSync(join(root, 'reference/.gdignore'), '');
 const flags = process.argv.slice(2).filter(s => s.startsWith('--'));
-const run = spawnSync('docker', ['run', '--rm', '-v', `${root}:/game`, 'godot-arm', '--script', 'test/check_sounds.gd', '--', ...flags], {encoding: 'utf8'});
+const run = spawnSync('docker', ['run', '--rm', '-v', `${root}:/game`, '--entrypoint', 'timeout', 'godot-arm', '180', 'godot', '--headless', '--script', 'test/check_sounds.gd', '--', ...flags], {encoding: 'utf8'});
 const said = run.stdout + run.stderr;
 if (run.status || /SCRIPT ERROR/.test(said)) throw Error(said);
 // The master limiter has a -0.5 dB ceiling. A saturated or silent recording
