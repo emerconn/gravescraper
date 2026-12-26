@@ -311,7 +311,7 @@ func over_with_you(from: Vector3) -> void:
 	fast = Vector3.ZERO
 	turn_to("dives")
 	e.think = 0
-	arena.play("scream", null, e.throat * 1.1, 4)
+	arena.play("falling_cry", null, e.throat)
 
 func flails(much := 1.0) -> void:
 	e.turn(0, 0.15 * sin(clock * 5), 0.2 * sin(clock * 3.7), 0, 0.25)

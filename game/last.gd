@@ -106,6 +106,8 @@ var kicks_left := 1
 var touching := false # the wall
 var slammed := 0.0 # since when you can touch it again, after he went into it with you
 var enters := {} # while you're on your way in: t, w the window, from
+var slipstream: Node
+var rasping: Node
 var grinding := 0.0 # 1 while your hand drags down it
 var scraped := 0.0 # seconds of that
 var passed := -1
@@ -1193,6 +1195,14 @@ func fall(delta: float) -> void:
 	touching = gap < TOUCH + 0.35 and not clung and t > slammed
 	var drags_hand: bool = touching and t > LOST and Input.is_action_pressed("use")
 	var near: Dictionary = wall.next_window(s, e.eyes.y - 0.45)
+	if not is_instance_valid(slipstream):
+		slipstream = arena.play_on("fall_wind")
+	if slipstream:
+		slipstream.pitch_scale = 0.64 + 0.66 * down / FASTEST
+		slipstream.volume_db = Arena.Sfx.LEVELS.fall_wind - 15 * (1 - smoothstep(0, 4.8, t)) - 6 * (1 - down / FASTEST)
+	if not drags_hand and is_instance_valid(rasping):
+		arena.hush(rasping)
+		rasping = null
 	if drags_hand:
 		brakes(delta, down)
 		down = maxf(down - (BRAKES if not no_window() and scraped < GLOVE * (1.5 if tough else 1.0) else 7.0) * delta, 3.4)
@@ -1256,8 +1266,8 @@ func falls_in(delta: float) -> void:
 	me.fall.lids = smoothstep(ground + 1.4, ground + 2.4, e.eyes.y)
 	if e.eyes.y > ground + 1.4:
 		return
-	arena.play("floored", null, 0.85, 6)
-	arena.play("backfall", null, 0.9, 3)
+	arena.play("skull_floor", null, 0.76)
+	Arena.Sfx.stunned(arena.get_tree())
 	me.shake = 2.0
 	if no_window():
 		hits()
@@ -1273,9 +1283,7 @@ func falls_in(delta: float) -> void:
 func scrapes_off() -> void:
 	var at: Vector3 = me.edge.eyes - off * (from_wall(me.edge.eyes) - 0.05) + Vector3.DOWN * 0.7
 	slammed = t + 0.35
-	arena.play("floored", null, 0.9, 5)
-	arena.play("scrape", null, 0.8, 5)
-	arena.play("flop", null, 0.8, 4)
+	arena.play("spine_wall")
 	me.shake = maxf(me.shake, 1.6)
 	me.neck.speed += Vector3(2.0, randf_range(-1, 1), 2.0)
 	for k in 3:
@@ -1288,8 +1296,7 @@ func scrapes_off() -> void:
 func brakes(delta: float, down: float) -> void:
 	if grinding <= 0:
 		me.limbs.hold_on(me.edge.glove, "open")
-		arena.play("slide_hand", null, 0.6, 8)
-		arena.play("struggle_up", null, 1.1, 3)
+		arena.play("dig_glove", null, 0.9, 4)
 		me.shake = maxf(me.shake, 0.8)
 	grinding = 1.0
 	scraped += delta
@@ -1314,9 +1321,11 @@ func brakes(delta: float, down: float) -> void:
 		grit.life = 0.8
 	if Engine.get_physics_frames() % 5 == 0:
 		arena.spray(at, Vector3.UP * 1.0 + off * 0.3, 0.25)
-		arena.play("slide_hand", null, lerpf(0.55, 1.0, down / FASTEST), 6)
-	if Engine.get_physics_frames() % 9 == 0:
-		arena.play("scrape", null, lerpf(0.8, 1.3, down / FASTEST), 4)
+	if not is_instance_valid(rasping):
+		rasping = arena.play_on("wall_glove")
+	if rasping:
+		rasping.pitch_scale = lerpf(0.51, 1.38, down / FASTEST)
+		rasping.volume_db = Arena.Sfx.LEVELS.wall_glove - 5 * (1 - down / FASTEST)
 	me.arms.speed += Vector3(randfn(0, 0.5), randfn(0, 0.5), 0)
 
 func scrape_at() -> Vector3:
@@ -1351,7 +1360,8 @@ func rushes(delta: float, down: float, near: Dictionary) -> void:
 	if floori(at) != passed:
 		passed = floori(at)
 		if at > 0:
-			arena.play("whip", null, 0.55 + 0.02 * down, -7)
+			var lit: bool = not no_window() and passed >= Facade.DARK and passed < Facade.STOREYS
+			arena.play("room_past" if lit else "sill_past", null, 0.69 + 0.018 * down)
 	air_in -= delta
 	if air_in <= 0:
 		air_in = 0.05
@@ -1396,7 +1406,8 @@ func goes_in(w: Dictionary) -> void:
 	me.edge.pitch_left = -0.42 - me.camera.rotation.x
 	me.edge.turned = 0.5
 	me.limbs.hold_on(me.edge.glove, "open")
-	arena.play("struggle_up", null, 1.2, 3)
+	stop_wind()
+	arena.play("window_lunge")
 
 func comes_in(delta: float) -> void:
 	var e: RefCounted = me.edge
@@ -1410,8 +1421,7 @@ func comes_in(delta: float) -> void:
 	light.light_energy = 6.0
 	if not enters.broke and enters.t > INTO.glass:
 		enters.broke = true
-		arena.play("pane", null, 0.9, 6)
-		arena.play("pane", null, 1.2, 4)
+		arena.play("boots_through")
 		me.shake = 2.0
 		me.body.speed += me.basis.inverse() * off * 1.5
 		for k in 4:
@@ -1429,8 +1439,8 @@ func comes_in(delta: float) -> void:
 		b.life = 0.5
 	if not enters.dark and enters.t > INTO.black:
 		enters.dark = true
-		arena.play("floored", null, 0.85, 6)
-		arena.play("backfall", null, 0.9, 3)
+		arena.play("skull_floor")
+		Arena.Sfx.stunned(arena.get_tree())
 		me.shake = 2.0
 	me.fall.lids = 1.0 - smoothstep(INTO.black - 0.04, INTO.black + 0.02, enters.t)
 	if u >= 1:
@@ -1497,16 +1507,14 @@ func in_the_cradle(delta: float) -> bool:
 		if sunk >= CRADLE:
 			sunk = CRADLE
 			sinks_at = 0.0
-			arena.play("cable_snap", null, 0.9, 4)
-			arena.play("chain_snap", null, 0.8, 2)
-			arena.play("gear_slam", null, 0.8, 4)
+			arena.play_for_all("cradle_drop", e.eyes)
 			e.jerks(1.4)
 	elif pullers:
 		e.grip = maxf(e.grip, 0.3) # it isn't your arms any more
 		sunk -= HAULS * pullers.size() * (0.4 + 0.9 * absf(sin(t_up * 4.4))) * delta
 		t_up += delta
 		if absf(sin(t_up * 4.4)) < 0.08:
-			arena.play("lift_mate", null, 0.9, 2)
+			arena.play_for_all("cradle_lift", e.eyes, randf_range(0.9, 1.08))
 			e.swing.speed += e.along * randf_range(-0.5, 0.5)
 		if sunk <= 0.05:
 			sunk = 0.0
@@ -1584,7 +1592,7 @@ func plunge(note: PackedByteArray, how_often: int, all: Array, spots := []) -> v
 	prepare()
 	me.health = maxi(me.health, 1)
 	arena.hud.announce("THEY HAVE ALL OF YOU")
-	arena.play("collapse", null, 0.8, 4)
+	arena.play("taken_together")
 	if me.edge.how: # you hang there already
 		slips_soon()
 		return
@@ -1676,7 +1684,8 @@ func pulled_in() -> void:
 	enters = {}
 	clears_up()
 	how = ""
-	arena.play("pane", null, 0.9, 6)
+	arena.play("boots_through")
+	Arena.Sfx.stunned(arena.get_tree(), 0.28)
 	arrives_below(from, -off)
 
 # What's left of it: a board on one rope, tipped over, and a bucket.
@@ -1722,13 +1731,19 @@ func beside() -> Vector3:
 	return ahead * 0.72 + off * 0.42 + me.basis.x * 0.16 + Vector3.DOWN * 1.02
 
 func grabbed_by(_h: Hauler) -> void:
-	arena.play("cloth_grab", null, 0.8, 5)
-	arena.play("snarl", null, partner.e.throat)
+	arena.play("face_in_wind", null, partner.e.throat)
 	me.shake = maxf(me.shake, 0.9)
 	me.neck.speed += Vector3(1.5, 1.5, -2)
 
+func stop_wind() -> void:
+	arena.hush(slipstream)
+	arena.hush(rasping)
+	slipstream = null
+	rasping = null
+
 # You've missed them all.
 func hits() -> void:
+	stop_wind()
 	me.limbs.lets_go()
 	opens = -1.0
 	if together: # one of the others may still make it
@@ -1745,6 +1760,7 @@ func hits() -> void:
 	clears_up() # but for the wall: it goes on past you, into your grave
 
 func clears_up() -> void:
+	stop_wind()
 	if partner:
 		var e: Variant = partner.e
 		if is_instance_valid(e) and e.clutch == partner: # he goes on falling, and that's him off the tower
@@ -1921,7 +1937,7 @@ func opens_up() -> void:
 	lamp(arena.stairs_foot() + Vector3.UP * 2.7, Color("ff9438"), 7.0, 17.0)
 	arena.lower_next()
 	arena.build_stairs()
-	arena.play("rumble")
+	arena.play("stairs_below")
 	arena.hud.announce("THE STAIRS\nGet back up to %d" % (arena.wave + 1))
 
 # Somewhere before your boots that a trapdoor fits, or INF.
@@ -2067,7 +2083,7 @@ func opens_grave() -> void:
 	arena.level.add_child(tomb)
 	tomb.global_position = goal.at + Vector3.UP * 0.02
 	arena.dig(goal.at, 2.0)
-	arena.play("unearth", goal.at, 0.8, 4)
+	arena.play("grave_mouth", goal.at)
 
 # Feet first. You catch the rim with one hand, they stand all round it and look down at you, and there's earth on your eyes.
 func sinks_in() -> void:
@@ -2113,7 +2129,7 @@ func sinks_in() -> void:
 	candle.position = Vector3(0.0, 0.12, 0.35)
 	pit.add_child(candle)
 	arena.dig(here, 3.0)
-	arena.play("buried", null, 1.1, 3)
+	arena.play("earth_back")
 	me.shake = 1.4
 	look_at_it(way, 0.7)
 
@@ -2133,7 +2149,7 @@ func sinks(delta: float) -> void:
 	if before < 0.3 and t >= 0.3:
 		held = {at = goal.at + way * 0.12 + way.cross(Vector3.UP) * -0.56 + Vector3.UP * 0.12, normal = Vector3.UP}
 		me.limbs.hold_on(glove, "open")
-		arena.play("handhold", null, 0.9, 3)
+		arena.play("dig_glove", null, 0.74)
 		me.shake = maxf(me.shake, 0.6)
 	if t > 0.5 and t < SINKS.bottom and Engine.get_physics_frames() % 7 == 0: # spadefuls
 		var from: Vector3 = goal.at + Vector3(randf_range(-0.6, 0.6), randf_range(0.3, 0.9), randf_range(-0.8, 0.8))
@@ -2146,7 +2162,7 @@ func sinks(delta: float) -> void:
 			b.life = 0.7
 	for at: float in [0.75, 1.25, 1.7]:
 		if before < at and t >= at:
-			arena.play("soil", null, randf_range(0.8, 1.1), 7)
+			arena.play("eyes_full", null, randf_range(0.8, 1.1))
 			me.neck.speed += Vector3(randf_range(-1.5, 0.5), randf_range(-1, 1), randf_range(-1.5, 1.5))
 			me.shake = maxf(me.shake, 0.5)
 	me.fall.lids = minf(1.0, 1.15 - 0.55 * smoothstep(0.6, SINKS.bottom, t) - 0.5 * absf(sin(t * 7)) * smoothstep(0.7, 1.4, t)) * (1 - smoothstep(SINKS.bottom + 0.2, SINKS.bottom + 0.4, t))
@@ -2155,10 +2171,9 @@ func sinks(delta: float) -> void:
 		me.shake = 1.6
 		if no_window(): # it's the same grave
 			buried = true
-			arena.play("lid", null, 0.9, 6)
+			arena.play("grave_seal")
 		else:
-			arena.play("collapse", null, 0.9, 5)
-			arena.play("plunge", null, 1.3)
+			arena.play("earth_gives")
 	if t >= SINKS.over:
 		var here: Vector3 = goal.at
 		fills_in()

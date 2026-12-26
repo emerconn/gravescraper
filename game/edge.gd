@@ -146,7 +146,7 @@ func worn() -> float:
 
 # How much more wind there is out here (arena.listen).
 func wind() -> float:
-	return 0.0 if how in ["", "up"] else 14.0 if how == "falls" else 7.0
+	return 0.0 if how in ["", "up"] else -8.0 if how == "falls" else 7.0
 
 # --- Finding one ---
 
@@ -991,9 +991,8 @@ func lets_go() -> void:
 	yaw_left = 0.0
 	turned = 0.0
 	crumbs(top(s), 30, off, 2.5)
-	arena.play("slips", null, 1.5, -3)
-	arena.play_for_all("pain", eyes, 1.25, 4)
-	arena.play("plunge")
+	arena.play("glove_off", null, 1.15)
+	arena.play_for_all("air_lost", eyes)
 	if last:
 		return
 	if not friends() and me.health <= FELL and not me.god and not arena.collapse: # what becomes of you there is up to the tower (collapse.gd)

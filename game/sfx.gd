@@ -20,6 +20,7 @@ const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	cradle_drop = 7.0, cradle_lift = 6.0, grave_mouth = 9.0,
 	hoist_bell = 25.0, lock_frame = 22.0, wake_bronze = 32.0, toll_reply = 26.0, death_knell = 36.0,
 	answer_dead = 22.0, yield_iron = 26.0, sink_bronze = 28.0,
 	gallows_bell = 25.0, fire_bell = 24.0, ship_bell = 24.0, bell_hammer = 14.0, drop_clapper = 11.0,
@@ -97,6 +98,10 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	fall_wind = 2.0, wall_glove = 1.0, air_lost = 3.0, sill_past = -4.0, room_past = -2.0, window_lunge = 2.0,
+	boots_through = 6.0, skull_floor = 7.0, spine_wall = 5.0, falling_cry = 2.0, face_in_wind = 4.0,
+	stairs_below = 0.0, cradle_drop = 4.0, cradle_lift = 1.0, taken_together = 3.0, grave_mouth = 4.0,
+	earth_back = 4.0, eyes_full = 3.0, grave_seal = 5.0, earth_gives = 4.0,
 	last_blow = 4.0, looks_down = 3.0, ankle_lock = 5.0, body_drag = 2.0, over_bones = 0.0, boot_torn = 4.0,
 	empty_boot = 0.0, boot_teeth = 5.0, dig_glove = 1.0, glove_grit = 0.0, glove_off = 2.0, air_back = 2.0,
 	over_shoulder = 4.0, over_rail = 2.0, deck_spill = 4.0,
@@ -238,6 +243,10 @@ const VOICES := 18 # sounds at once; beyond that the small ones make way
 const SMALL := ["feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	fall_wind = 1, wall_glove = 1, air_lost = 2, sill_past = 2, room_past = 2, window_lunge = 1, boots_through = 1,
+	skull_floor = 1, spine_wall = 1, falling_cry = 2, face_in_wind = 1, stairs_below = 1, cradle_drop = 2,
+	cradle_lift = 2, taken_together = 1, grave_mouth = 1, earth_back = 1, eyes_full = 2, grave_seal = 1,
+	earth_gives = 1,
 	last_blow = 1, looks_down = 2, ankle_lock = 2, body_drag = 2, over_bones = 2, boot_torn = 1, empty_boot = 2,
 	boot_teeth = 2, dig_glove = 2, glove_grit = 2, glove_off = 2, air_back = 1, over_shoulder = 1, over_rail = 1,
 	deck_spill = 1,
@@ -314,6 +323,19 @@ static var headphones := false
 static var width := AudioEffectStereoEnhance.new()
 static var behind := AudioEffectDelay.new()
 static var tone_control := AudioEffectEQ6.new()
+# Cut even your own heartbeat after the thud. The tree owns the fade so
+# a floor being freed can't leave the next game deaf. Leave the slider alone.
+static var blackout := AudioEffectAmplify.new()
+static var waking: Tween
+
+static func stunned(tree: SceneTree, delay := 0.135, hold := 0.48) -> void:
+	if waking and waking.is_valid():
+		waking.kill()
+	blackout.volume_db = 0
+	waking = tree.create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	waking.tween_property(blackout, "volume_db", -80.0, 0.035).set_delay(delay)
+	waking.tween_property(blackout, "volume_db", 0.0, 0.34).set_delay(hold).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
 static var started := false
 static var last := {} # name: the variant played most recently
 
@@ -589,6 +611,7 @@ static func recipes() -> Dictionary:
 							[vary(0.053), 0.08, 0.48, 3100, 760, 360, 0.002, 52]],
 						t = [[0, 0.19 if heavy else 0.065, 0.94, vary(217), 54, 0.001, 21 if heavy else 59]]}
 	Foley.voices(r)
+	Foley.falling(r)
 	Foley.dragged(r)
 	Foley.guns(r)
 	Foley.deathbell(r)
@@ -939,6 +962,7 @@ static func setup_buses() -> void:
 	AudioServer.set_bus_name(5, "Contact")
 	vacuum()
 	AudioServer.add_bus_effect(1, width)
+	AudioServer.add_bus_effect(0, blackout)
 	AudioServer.add_bus_effect(0, tone_control)
 	output(false)
 	var limit := AudioEffectHardLimiter.new()
@@ -961,7 +985,7 @@ static func output(phones: bool) -> void:
 		tone_control.set_band_gain_db(i, 0.0 if phones else [-5.0, -1.5, 2.6, 0.3, 0.0, -0.6][i])
 
 static func bus(sound: String) -> String:
-	if sound in ["ankle_lock", "body_drag", "boot_torn", "boot_teeth", "dig_glove", "glove_grit", "glove_off", "air_back", "over_shoulder"]:
+	if sound in ["boots_through", "skull_floor", "wall_glove", "ankle_lock", "body_drag", "boot_torn", "boot_teeth", "dig_glove", "glove_grit", "glove_off", "air_back", "over_shoulder"]:
 		return "Contact"
 	if sound in ["ringing", "heart", "flinch", "sleeve", "forewarning", "vacancy"]: # inside your ears, still clear while the roof sounds muffled
 		return "Master"

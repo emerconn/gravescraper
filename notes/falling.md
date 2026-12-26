@@ -20,6 +20,8 @@ paths:
 
 - `ankle_lock` and `body_drag` start together. Leave the first tenth of the scrape empty so you hear the grip. Friends hear both at the body. `over_shoulder` lasts as long as the heave.
 
+- `fall_wind` follows speed and builds for five seconds. `wall_glove` plays only while your glove brakes the fall. Stop both on entry, a miss or any interruption. `INTO` leaves a quarter second for the glass before the blow cuts even your heartbeat.
+
 ## Files
 
 | File | What it does |

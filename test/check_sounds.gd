@@ -148,6 +148,31 @@ func encounter(a, which: String) -> bool:
 	p.rotation.y = 0
 	await create_timer(0.2).timeout
 	match which:
+		"window", "plummet":
+			a.go_to_floor(2)
+			a.timer = INF
+			a.to_spawn = 0
+			a.alive = 100
+			await create_timer(0.25).timeout
+			var rim: Array = p.edge.nearest()
+			p.position = rim[0]
+			p.edge.goes(rim[1], "blow")
+			await create_timer(0.87).timeout
+			p.edge.grip = 0.0
+			await create_timer(1.17).timeout
+			if which == "window":
+				p.rotation.y = atan2(p.last.off.x, p.last.off.z)
+				p.edge.turned = 1.0
+				Input.action_press("forward")
+				Input.action_press("use")
+			await create_timer(6.0).timeout
+			Input.action_release("forward")
+			Input.action_release("use")
+			assert("fall_wind" in a.heard)
+			assert(not get_first_node_in_group("playing_wall_glove") and not get_first_node_in_group("playing_fall_wind"))
+			if which == "window":
+				assert("boots_through" in a.heard and "skull_floor" in a.heard)
+				assert(is_zero_approx(a.Sfx.blackout.volume_db))
 		"dragged", "boot":
 			a.go_to_floor(2)
 			a.timer = INF
