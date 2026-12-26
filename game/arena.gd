@@ -98,7 +98,7 @@ const CHAR := Color("2a2220") # what's left of the colours of someone burnt blac
 const TILE := 8 # cells; decoration is drawn in squares this big
 const LAMP_REACH := 13.0
 const MOST_LAMPS := 18
-const MOONLIGHT := 0.48 # dark enough that you go from lamp to lamp
+const MOONLIGHT := 0.56 # dark enough that you go from lamp to lamp
 const LAMPLIGHT := 3.7 # and what those give, out in the open
 const STAINS := 10 # that land in one physics step
 # Marks are made of blocks like those of the walls. Blood (or whatever colour it is) is a wet blot, thick and dark in the middle, with
@@ -143,6 +143,7 @@ void fragment() {
 	}
 }
 """
+const SEEN := 1 << 8 # the render layer of everybody who wants to kill you, and of what you hold (sheen in player.gd)
 const SOOT := Color(0.075, 0.065, 0.058, 0.5)
 const MAX_LINES := 1200.0 # the 3D view is drawn at most this tall, then stretched; the text stays sharp
 
@@ -2134,10 +2135,13 @@ func make_enemy(kind: String) -> Enemy:
 	var e: Enemy = Leech.new() if kind == "leech" else Crow.new() if kind == "crow" else Floater.new() if kind == "floater" else Gargoyle.new() if kind == "gargoyle" else Rites.new() if kind in Rites.RITES else Climber.new() if kind == "climber" else Wheel.new() if kind == "wheel" else Heap.new() if kind == "heap" else Hurler.new() if kind == "hurler" else Ram.new() if kind == "boss" else Brute.new() if kind == "brute" else Enemy.new()
 	e.arena = self
 	e.kind = kind
-	e.ready.connect(func() -> void:
-		for part: GeometryInstance3D in e.find_children("*", "GeometryInstance3D", true, false):
-			part.layers |= 1 << Player.SEEN)
+	e.ready.connect(show_in_the_dark.bind(e))
 	return e
+
+# Whatever this is, `sheen` in player.gd falls on it, and on nothing else.
+static func show_in_the_dark(it: Node) -> void:
+	for part: GeometryInstance3D in it.find_children("*", "GeometryInstance3D", true, false):
+		part.layers |= SEEN
 
 func spawn_enemy(kind := "") -> void:
 	var legs := kind != "" or randf() >= LEGLESS or wave < 2

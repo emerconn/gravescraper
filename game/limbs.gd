@@ -93,6 +93,7 @@ func _init(player: CharacterBody3D) -> void:
 	Armory.shape(palm, "fist", -1, Vector2(0.026, 0), "fist").hide()
 	palm.hide()
 	add_child(palm)
+	Arena.show_in_the_dark(self)
 
 func part(name: String, side: int) -> MeshInstance3D:
 	var d: Vector3i = SHAPES[name][1]
