@@ -2073,6 +2073,8 @@ func play(sound: String, at = null, pitch := 1.0, louder := 0.0, source: Node3D 
 		out.attenuation_filter_cutoff_hz = 9500 # keep nearby threats crisp
 	out.finished.connect(out.queue_free)
 	out.play()
+	if rig and sound in ["scuff", "step", "land", "ally_step", "shuffle", "squelch", "drag", "crawl", "scramble", "stomp", "tread", "knuckle"]:
+		rig.ring_deck(at, pitch, louder + (4 if sound in ["stomp", "tread", "land"] else -6 if sound == "scuff" else 0))
 	if out.stream is AudioStreamWAV and out.stream.loop_mode != AudioStreamWAV.LOOP_DISABLED: # once round, or it would never stop
 		var ends := out.create_tween()
 		ends.tween_callback(hush.bind(out)).set_delay(out.stream.get_length() / out.pitch_scale - 0.06)

@@ -37,6 +37,8 @@ var beacons: Array[Node3D] = []
 var flare: OmniLight3D
 var flare_at := Vector3.ZERO
 var clock := 0.0
+var sounding := false
+var strain_in := 3.5
 var speed := 1.0 # of the drill
 var turned := 0.0
 
@@ -475,10 +477,55 @@ func _process(delta: float) -> void:
 	if flare:
 		flare.light_energy = 5 * (0.8 + 0.2 * sin(clock * 11) * sin(clock * 7.3) + 0.15 * sin(clock * 3.1))
 
-func _physics_process(_delta: float) -> void:
+# A high bridge can cross solid floor or another bridge. Check the actual
+# height at contact, including the ramps that share a cell with a walkway.
+func on_grating(point: Vector3) -> bool:
+	var at: Vector2i = arena.cell_of(point)
+	var y := point.y - global_position.y
+	var level := roundi(y / HIGH)
+	if level != 0 and absf(y - level * HIGH) < 0.52 and Vector3i(at.x, level, at.y) in rig.decks:
+		return true
+	for ramp: Array in slopes.get(at, []):
+		if absf(y - ramp[1]) < 0.66 and (at not in plan or plan[at] == " " or absf(y) > 0.1):
+			return true
+	return false
+
+func ring_deck(at: Variant, pitch: float, volume: float) -> void:
+	var p: Vector3 = arena.player.position
+	if not on_grating(p if at == null else at):
+		return
+	var cue := "deck"
+	if at != null:
+		volume -= 2.5
+		if absf(at.y - p.y) > 1.6:
+			cue = "bridge_step" if at.y > p.y else "underfoot"
+	arena.play(cue, at, pitch, volume)
+
+func rig_noise(delta: float) -> void:
+	if flare:
+		sounding = true
+		arena.engine(self, "gas_jet", 0.94 + flare.light_energy * 0.018, -arena.danger.hush_db, to_global(flare_at))
+		arena.engine(self, "drill_pipe", 0.43 + 0.41 * speed, -8.0 if speed < 0.3 else 0.0, to_global(drills[0].position))
+	strain_in -= delta
+	if strain_in <= 0:
+		strain_in = randf_range(8, 17)
+		var side: Vector3 = arena.player.position + arena.player.basis.x * [-6, 6].pick_random()
+		var anchor: Vector3 = nav.get_point_position(nav.get_closest_point(to_local(side)))
+		arena.play("stay", to_global(anchor), randf_range(0.68, 1.13), -arena.danger.hush_db)
+
+func _physics_process(delta: float) -> void:
 	if not under.visible and arena.player.position.y > global_position.y - 1: # you're up here, and the others aren't yet
 		let_down()
-	if arena.rig != self or not flare or Engine.get_physics_frames() % 4:
+	if arena.rig != self:
+		if sounding:
+			sounding = false
+			arena.hush(get_node_or_null("motor_gas_jet"))
+			arena.hush(get_node_or_null("motor_drill_pipe"))
+		return
+	if Engine.get_physics_frames() % 4:
+		return
+	rig_noise(delta * 4)
+	if not flare:
 		return
 	arena.by_itself(burn)
 

@@ -386,6 +386,45 @@ func encounter(a, which: String) -> bool:
 				Input.action_release("shoot")
 				await create_timer(2.4).timeout
 			assert("taut" in a.heard and "unspool" in a.heard and "bolt" in a.heard, str(a.heard.keys()))
+		"rig":
+			for floor_number in range(1, 101):
+				if a.Floors.shell(a.tower_seed, floor_number) == "rig" and a.Rig.of(a.tower_seed, floor_number).kind != "stacks":
+					a.go_to_floor(floor_number)
+					break
+			a.timer = 1e9
+			var rig = a.rig
+			assert(rig and rig.flare)
+			var high: Vector3 = Vector3.ZERO
+			var low: Vector3 = Vector3.ZERO
+			for d: Vector3i in rig.rig.decks:
+				var at: Vector3 = rig.to_global(rig.nav.get_point_position(rig.ids[d]))
+				if d.y < 0:
+					low = at
+			for d: Vector3i in rig.rig.decks:
+				var at: Vector3 = rig.to_global(rig.nav.get_point_position(rig.ids[d]))
+				if d.y > 0 and (high == Vector3.ZERO or at.distance_to(low) < high.distance_to(low)):
+					high = at
+			assert(rig.on_grating(high) and rig.on_grating(low))
+			assert(not rig.on_grating(low + Vector3.UP * rig.HIGH))
+			p.position = high
+			await create_timer(0.6).timeout
+			for i in 4:
+				p.pace = 1.0
+				p.plant()
+				await create_timer(0.35).timeout
+			for i in 3:
+				a.play("shuffle", low)
+				await create_timer(0.49).timeout
+			p.position = low
+			for i in 4:
+				a.play("scramble", high)
+				await create_timer(0.32).timeout
+			await create_timer(1.7).timeout
+			for cue: String in ["deck", "bridge_step", "underfoot", "drill_pipe", "gas_jet", "stay"]:
+				assert(cue in a.heard, cue)
+			a.go_to_floor(1)
+			await create_timer(0.4).timeout
+			assert(not get_node_count_in_group("playing_drill_pipe") and not get_node_count_in_group("playing_gas_jet"))
 		"boots":
 			p.position = a.cell_center(9, 14)
 			Input.action_press("forward")

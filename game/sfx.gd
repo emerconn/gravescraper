@@ -20,6 +20,7 @@ const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	deck = 4.5, bridge_step = 6.2, underfoot = 6.5, drill_pipe = 6.7, gas_jet = 24.0, stay = 11.0,
 	mate_down = 19.0, mate_up = 8.0,
 	refrain = 10.0, wake_dead = 10.0,
 	buried_fist = 14.0, stone_lid = 14.0, emerge = 10.0, unchained = 16.0, heart_stops = 13.0, last_roar = 14.0,
@@ -64,6 +65,7 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	deck = -9.0, bridge_step = -1.5, underfoot = -1.5, drill_pipe = -11.5, gas_jet = -15.0, stay = -7.0,
 	lost_line = -3.0, back_in = -4.0, comes_in = -4.0, leaves_room = -4.0, all_down = 2.0, mate_down = 5.0,
 	mate_up = 1.0, cloth_grab = 0.0, pull_strap = 0.0, lift_mate = 1.0, gear_slam = 3.0, floored = 1.0,
 	spring_up = 0.0, barge = 2.0, out_cold = 2.0, on_back = -2.0, wounded = 2.0, gut_punch = 4.0, pain = 0.0,
@@ -161,8 +163,9 @@ const LEVELS := {
 const EASE := 0.25 # the last share of every layer slides to silence; stopping short clicks
 const VOICES := 18 # sounds at once; beyond that the small ones make way
 const SMALL := ["feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
-const APPROACH := ["mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
+const APPROACH := ["bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	deck = 3, bridge_step = 3, underfoot = 3, drill_pipe = 1, gas_jet = 1, stay = 1,
 	lost_line = 1, comes_in = 2, leaves_room = 2, all_down = 1, mate_down = 3, mate_up = 2,
 	limbs_rain = 3, windup_teeth = 2, birth_pain = 2,
 	whip_rage = 2, brood_turn = 2, knee_break = 2, crawls = 3, ice_slide = 2, brittle = 3, retch = 2, belly_hand = 2,
@@ -486,6 +489,7 @@ static func recipes() -> Dictionary:
 	Foley.summon(r)
 	Foley.market(r)
 	Foley.smith(r)
+	Foley.offshore(r)
 	Foley.inside(r)
 	Foley.tower(r)
 	Foley.flight(r)

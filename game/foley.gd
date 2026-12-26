@@ -1112,3 +1112,22 @@ static func company(r: Dictionary) -> void:
 		ticks(0.18, 0.52, 0.64, 1910, 17)]), 0.71)
 	r.comes_in.body.echo = [[0.184, 0.34], [0.46, 0.16]]
 	r.leaves_room.body.echo = [[0.163, 0.48], [0.39, 0.19]]
+
+static func offshore(r: Dictionary) -> void:
+	# The boot is the same. The mesh bows under it, then the clips chatter.
+	r.deck = []
+	for hz: int in [581, 737, 495]:
+		r.deck.append(take("clack", mix([blow(0, 0.079, 1.16, 2440, 115), ring(0.008, 0.24, 0.83, hz),
+			ring(0.014, 0.211, 0.53, hz * 2.7), ticks(0.033, 0.094, 0.62, 1830, 4)]), 0.45))
+	# From underneath you hear the frame buckle. From above, the loose clips.
+	r.bridge_step = take("pound", mix([blow(0, 0.19, 1.25, 1250, 67), ring(0.002, 0.39, 1.13, 281),
+		ring(0.052, 0.35, 0.74, 479), ticks(0.073, 0.11, 0.47, 730, 4)]), 0.51)
+	r.underfoot = take("casing", mix([ticks(0, 0.123, 1.26, 2080, 5), blow(0.004, 0.115, 0.98, 5200, 133),
+		ring(0.041, 0.28, 0.88, 1370), ring(0.067, 0.296, 0.71, 1839)]), 0.41)
+	r.stay = take("strain", mix([sweep(0, 1.56, 0.86, 300, 1970, 0.73), ticks(0.43, 0.83, 0.39, 825, 14),
+		{t = [[0, 1.14, 0.29, 162, 185, 0.73, 0.41], [0.47, 0.85, 0.17, 512, 390, 0.51, 0.71]]},
+		blow(1.26, 0.25, 1.05, 1320, 74), ring(1.28, 0.77, 0.62, 347)]), 0.48)
+	r.drill_pipe = {machine = [8, 61, 316, 0.73]}
+	r.gas_jet = {rate = 16000, sustain = true, drive = 1.51, loud = 0.84,
+		n = [[0, 2.63, 1.13, 1290, 690, 154, 0.32, 0.12], [0, 2.63, 0.54, 5060, 3900, 2070, 0.56, 0.23],
+			[0.27, 1.08, 0.48, 540, 2330, 174, 0.57, 0.4]]}
