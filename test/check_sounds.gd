@@ -652,6 +652,33 @@ func encounter(a, which: String) -> bool:
 			p.melee()
 			await create_timer(1).timeout
 			assert("windpipe" in a.heard and "club_free" in a.heard)
+		"throat":
+			a.wave = 1
+			p.endless = false
+			p.position = Vector3(18, 0, 20)
+			p.guns.assign([a.Guns.make("pistol")])
+			p.equip(0)
+			p.weapon().ammo = 5
+			var e = put.call("walker", 0, 1.4)
+			e.crawling = false
+			e.health = 100000
+			e.max_health = e.health
+			await create_timer(0.5).timeout
+			p.grabs.take_throat(e)
+			await create_timer(1.2).timeout
+			assert(p.holds.has("throat") and "neck_slap" in a.heard)
+			Input.action_press("reload")
+			await create_timer(0.15).timeout
+			Input.action_release("reload")
+			await create_timer(2.2).timeout
+			assert("belt_seat" in a.heard and "rack_teeth" in a.heard, str(a.heard.keys()))
+			Input.action_press("aim")
+			await create_timer(0.8).timeout
+			assert(p.holds.on.throat.ready())
+			p.shoot(p.weapon())
+			Input.action_release("aim")
+			await create_timer(1.35).timeout
+			assert("chin_shot" in a.heard)
 		"boots":
 			p.position = a.cell_center(9, 14)
 			Input.action_press("forward")

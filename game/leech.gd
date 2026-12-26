@@ -567,8 +567,8 @@ func climbs_on() -> bool:
 	throat.press.speed += Vector3(2.4, 0.8, 0)
 	throat.it.trunk.speed += Vector3(-6, randf_range(-3, 3), 0)
 	arena.player.shake = maxf(arena.player.shake, 0.5)
-	arena.play("clamp", position, 1.2)
-	arena.play("windup_teeth", position, 1.1, 2)
+	arena.play("ride_back", position)
+	arena.play("rider_cry", position)
 	return true
 
 func ride(delta: float) -> void:
@@ -582,7 +582,7 @@ func ride(delta: float) -> void:
 	position = links[1].global_position - Vector3.UP * 0.2
 	kick_legs(0.8, false)
 	if fmod(before, 0.3) > fmod(rode, 0.3):
-		arena.play("scuttle", position, 1.2, 2)
+		arena.play("ride_up", position, 1.0 + randf_range(-0.06, 0.1))
 	if rode < RIDE.takes:
 		return
 	rides.rider = null

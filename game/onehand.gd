@@ -37,7 +37,7 @@ const BELT := {
 		[0.56, Vector3(-0.06, -0.05, 0.04), Vector3(0.4, 0.2, -0.1)], [0.7, Vector3(-0.1, -0.02, -0.06), Vector3(0.1, 0.45, -0.95)], [0.79, Vector3(-0.13, -0.03, -0.14), Vector3(-0.05, 0.4, -1.05)], [0.86, Vector3(-0.06, 0.0, 0.0), Vector3(0.12, 0.2, -0.5)], [1, Vector3.ZERO, Vector3.ZERO]],
 	mag = [[0, Vector3.ZERO, Vector3.ZERO], [0.13, Vector3.ZERO, Vector3.ZERO], [0.14, Vector3(0.0, -0.6, 0.1), Vector3.ZERO], [0.34, Vector3(0.0, -0.32, 0.05), Vector3.ZERO], [0.46, Vector3.ZERO, Vector3.ZERO]],
 	slide = [[0, Vector3(0, 0, 0.06), Vector3.ZERO], [0.71, Vector3(0, 0, 0.06), Vector3.ZERO], [0.79, Vector3(0, 0, 0.09), Vector3.ZERO], [0.82, Vector3.ZERO, Vector3.ZERO]]}
-const EVENTS := [[0.13, "drop", "mag_out", 1.1], [0.46, "seat", "seat_pair", 1.0, 2], [0.8, "teeth", "rack", 1.05, 2]]
+const EVENTS := [[0.13, "drop", "belt_drop", 1.1], [0.46, "seat", "belt_seat", 1.0, 2], [0.8, "teeth", "belt_rack", 1.05, 2]]
 # Stabbing with an arrow: [when, where your fist is, which way it points], as your eyes see it.
 const STAB := [[0.0, Vector3(0.25, -0.24, -0.38), Vector3(-0.2, 0.42, -0.88)], [0.11, Vector3(0.34, -0.06, -0.2), Vector3(-0.22, 0.02, -0.97)], [0.17, Vector3(0.05, -0.1, -0.66), Vector3(-0.08, -0.06, -1)], [0.27, Vector3(0.03, -0.13, -0.68), Vector3(-0.06, -0.12, -1)], [0.5, Vector3(0.25, -0.24, -0.38), Vector3(-0.2, 0.42, -0.88)]]
 const STABS := {lands = 0.16, again = 0.46, reach = 2.5, share = 0.45} # of what an arrow does when it's shot
@@ -133,7 +133,7 @@ func kicks() -> void:
 		me.torso.speed.y -= g.push * 0.8
 		me.shake = maxf(me.shake, 0.25 * g.push)
 	if me.weapon().id in ["revolver", "sawed_off"]:
-		arena.play("wrench", null, 1.2 if me.weapon().id == "revolver" else 0.9, -5)
+		arena.play("wrist_kick", null, 1.2 if me.weapon().id == "revolver" else 0.9, -5)
 
 # How much further from the barrel a bullet may go.
 func scatter() -> float:
@@ -149,7 +149,7 @@ func fumbles() -> void:
 		me.holds.drop("club")
 		again = 0.6
 		return
-	arena.play("find_gun", null, 1.25, -6)
+	arena.play("no_hand", null, 1.25, -6)
 	me.wrist.speed += Vector3(1.6, 0.6, -1.8)
 	me.arms.speed += Vector3(-0.3, -0.4, 0.4)
 
@@ -182,7 +182,7 @@ func chews(at: Vector3, out: Vector3) -> void:
 	arena.mark(at + Vector3.UP * 0.01, Vector3.UP, randf_range(0.18, 0.4), Color("15130f"))
 	me.shake = maxf(me.shake, 0.32)
 	if randf() < 0.3:
-		arena.play("spall", at, randf_range(1.1, 1.5), -8)
+		arena.play("rake_deck", at, randf_range(1.1, 1.5), -8)
 
 # --- The bow, which is on your back: an arrow in your fist ---
 
@@ -222,7 +222,7 @@ func stab(g: Dictionary) -> void:
 	stabbed = 0
 	me.body.speed += Vector3(0.1, 0.15, 0.5)
 	me.torso.speed.y -= 1.0
-	arena.play("whip", null, 1.2)
+	arena.play("shaft_thrust", null, 1.2)
 	me.get_tree().create_timer(STABS.lands, false).timeout.connect(func() -> void:
 		if arena.over or not arrow():
 			return
@@ -243,6 +243,6 @@ func stab(g: Dictionary) -> void:
 				me.arrow_hits(shot.hits[0], g, s, way)
 				me.kick.speed += Vector3(-0.8, 0.5, 1.2)
 				me.shake = maxf(me.shake, 0.45)
-				arena.play("impale", null, 1.15)
+				arena.play("shaft_stick")
 				return
 			me.maul(shot.dead, s, way))

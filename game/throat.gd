@@ -121,7 +121,7 @@ func _init(player: CharacterBody3D, e: CharacterBody3D) -> void:
 	me.limbs.hold_on(fist, "fist")
 	me.body.speed += Vector3(-0.2, -0.2, -0.9)
 	me.torso.speed.y += 0.8
-	arena.play("cloth_grab", null, 1.15)
+	arena.play("snatch_cloth", null, 1.15)
 
 # --- For holds.gd ---
 
@@ -186,20 +186,20 @@ func let_go(falls := true) -> void:
 
 # Your hand opens.
 func drop() -> void:
-	arena.play("slip", null, 0.85)
+	arena.play("hand_slips", null, 0.85)
 	arena.hud.learn.call("dropped")
 	if at_edge(1.9) and not by_leg and it.frozen <= 0: # over it goes, backwards
 		var e := it
 		let_go(false)
 		me.body.speed += Vector3(0, -0.3, -1.3)
 		me.neck.speed.x -= 0.8
-		arena.play("rebuff", null, 0.75, 2)
+		arena.play("shield_heave", null, 0.82)
 		arena.hud.learn.call("tip")
 		if e.health > 0:
 			tip(e)
 		return
 	else:
-		arena.play("thud", it.position, 1.1, -4)
+		arena.play("shield_slump", it.position, 1.1, -4)
 	let_go()
 
 # Up and backwards over the parapet, heels last. For half a second nothing of it catches on that.
@@ -356,12 +356,13 @@ func step(delta: float) -> void:
 # Your fist closes, and you pull it in.
 func closes() -> void:
 	if door != null and arena.shell and door in arena.shell.doors: # right through the wood, and he comes out by the hole
+		arena.play("door_fist", it.position + Vector3.UP)
 		arena.shell.break_door(door, ahead())
 		arena.hud.learn.call("punch")
 		me.shake = maxf(me.shake, 0.9)
 		me.body.speed += Vector3(0, 0, -1.2)
-	arena.play("rebuff", null, 0.8, 3)
-	arena.play("choke_back", it.mouth(), it.throat)
+	arena.play("neck_slap")
+	arena.play("neck_lock", it.mouth(), it.throat)
 	arena.hud.learn.call("throat")
 	press.speed += Vector3(-1.4, 0.5, 0)
 	it.trunk.speed += Vector3(6, randf_range(-2, 2), randf_range(-2, 2))
@@ -400,7 +401,7 @@ func struggle(delta: float) -> void:
 	next_noise -= delta
 	if next_noise <= 0:
 		next_noise = randf_range(0.8, 1.5)
-		arena.play("struggle", null, randf_range(0.9, 1.1), -3)
+		arena.play("hold_air", null, randf_range(0.9, 1.1), -3)
 		if randf() < 0.6:
 			arena.play(Arena.Sfx.Foley.STRIKE.get(it.kind, "snarl"), it.mouth(), it.throat * randf_range(0.9, 1.05), -4)
 	if me.smith.fires.any(func(f: Array) -> bool: return is_same(f[0], it)): # so does your sleeve
@@ -420,13 +421,13 @@ func struggle(delta: float) -> void:
 		press.speed.x += randf_range(1.3, 2.1)
 		me.body.speed += Vector3(0.05, -0.1, 0.35)
 		me.arms.speed += Vector3(0.1, -0.1, 0.3)
-		arena.play("clench", it.mouth(), randf_range(0.8, 1.0), -2)
+		arena.play("nose_teeth", it.mouth(), randf_range(0.8, 1.0), -2)
 	next_claw -= delta
 	if next_claw <= 0:
 		next_claw = randf_range(CLAWS.again[0], CLAWS.again[1])
 		if not it.armless(3):
 			claw = 0.0
-			arena.play("pounce" if it.kind == "runner" else "lunge", it.position + Vector3.UP, it.throat)
+			arena.play("behind_fist", it.position + Vector3.UP, it.throat * (1.22 if it.kind == "runner" else 1.0))
 	if claw - delta < CLAWS.winds + 0.08 and claw >= CLAWS.winds + 0.08 and not it.armless(3):
 		own = true
 		me.hurt(maxi(it.damage / 2, 5), it.position)
@@ -439,7 +440,7 @@ func spit(delta: float) -> void:
 		if next_spit <= 0:
 			it.casting = 0.0
 			it.throwing = -1
-			it.acid_breath = arena.play("retch", it.mouth(), it.throat * 1.1)
+			it.acid_breath = arena.play("acid_squeeze", it.mouth(), it.throat * 1.1)
 		return
 	var before: float = it.casting
 	it.casting += delta
@@ -453,7 +454,7 @@ func spit(delta: float) -> void:
 		arena.game.add_child(orb)
 		if arena.coop:
 			arena.coop.net.tell("spit", [orb.position, orb.velocity, false, true])
-		arena.play("spit", orb.position, 0.85, 2)
+		arena.play("shield_spit", orb.position, 0.85, 2)
 		press.speed.x += 1.3
 		me.body.speed.z += 0.4
 	if it.casting >= it.CAST.over:
@@ -528,7 +529,7 @@ func catches(damage: int, at: Vector3) -> bool:
 	me.arms.speed += Vector3(0.2, -0.2, 0.5)
 	me.shake = maxf(me.shake, 0.4)
 	it.trunk.speed += Vector3(-4, randf_range(-6, 6), randf_range(-3, 3))
-	arena.play("dead_hit", it.position + Vector3.UP, 0.8, 3)
+	arena.play("shield_hit", it.position + Vector3.UP, 0.8, 3)
 	if it.frozen > 0: # that's the end of it
 		it.hurt(1)
 		return true
@@ -562,6 +563,7 @@ func shot_through(from_here: Vector3, dir: Vector3, s: Dictionary) -> void:
 	var met: Dictionary = it.struck(from_here, dir)
 	if not met:
 		return
+	arena.play("shield_through", met.position)
 	it.wound(met.piece, met.on_piece, mini(s.damage, 60) if not s.has("flies") else 10)
 	it.flinch = 1.0
 	press.speed.x -= 0.5
@@ -577,7 +579,7 @@ func cracks_open() -> void:
 	var chest: Dictionary = it.pieces[0]
 	it.wound(0, Vector3(0.04, 0.02, -0.18), 20)
 	arena.spray(chest.mesh.global_position, -ahead() + Vector3.UP * 0.3, 1.2)
-	arena.play("hatch", chest.mesh.global_position, 1.25, 2)
+	arena.play("host_ribs", chest.mesh.global_position, 1.25, 2)
 
 func hatches(delta: float) -> void:
 	var before := hatching
@@ -586,7 +588,7 @@ func hatches(delta: float) -> void:
 		hatching = -1
 		return
 	if fmod(before, 0.38) < fmod(hatching, 0.38): # it throws itself about in there
-		arena.play("birth_pain", it.mouth(), 0.9 + (HATCHES - hatching) * 0.25, 2)
+		arena.play("hatch_tick", it.mouth(), 0.9 + (HATCHES - hatching) * 0.25, 2)
 		it.jolt += Vector3(randf_range(0.2, 0.5), randf_range(-0.3, 0.3), 0)
 		press.speed += Vector3(1.0, 0.2, 0)
 		arena.spray(it.pieces[0].mesh.global_position, -ahead() + Vector3.UP * 0.4, 0.6)
@@ -632,8 +634,7 @@ func all_thats_left() -> void:
 	var at: Transform3D = piece.mesh.global_transform.orthonormalized()
 	e.remove_piece(i)
 	arena.spray(at.origin, Vector3.UP, 2.5)
-	arena.play("tear_free", at.origin, 0.9, 2)
-	arena.play("rip", at.origin, 0.8)
+	arena.play("club_free", at.origin, 0.87, 2)
 	me.body.speed += Vector3(0, 0.3, 0.8)
 	let_go(false)
 	if e.brood: # what was in there is still there
@@ -652,8 +653,7 @@ func all_thats_left() -> void:
 func ripped_away(off: Vector3) -> void:
 	var e := it
 	var aside_of: Vector3 = off.normalized().cross(Vector3.UP) * [-1.0, 1.0].pick_random()
-	arena.play("tear_free", e.position + Vector3.UP, 0.75, 4)
-	arena.play("gut", e.position + Vector3.UP, 0.9)
+	arena.play("yanked_away", e.position + Vector3.UP)
 	arena.spray(e.position + Vector3.UP * 1.2, aside_of + Vector3.UP * 0.4, 2.6)
 	me.velocity -= off.normalized() * 5
 	me.shake = maxf(me.shake, 1.2)
@@ -684,13 +684,13 @@ func hit() -> bool:
 		me.torso.speed.y -= 1.4
 		press.speed += Vector3(2.4, 0.6, 0)
 		thrown_off(it, ahead())
-		arena.play("cast", null, 0.8, 3)
+		arena.play("shield_heave", null, 0.8, 3)
 		return true
 	me.limbs.booted = 0.0
 	me.body.speed += Vector3(0.2, 0.25, 0.9)
 	me.neck.speed += Vector3(0.7, 0.2, 0.3)
 	me.torso.speed.y -= 0.8
-	arena.play("butt", null, 0.9)
+	arena.play("shield_heave", null, 1.11, -4)
 	me.get_tree().create_timer(KICK.lands, false).timeout.connect(func() -> void:
 		if not over and still():
 			boot())
@@ -703,10 +703,10 @@ func boot() -> void:
 	me.neck.speed += Vector3(-1.0, -0.2, -0.3)
 	me.shake = maxf(me.shake, 0.55)
 	me.velocity -= out * 1.5 # it's 70 kilos
-	arena.play("punt", null, 0.86, 3)
+	arena.play("shield_boot", null, 0.86, 3)
 	if arena.coop:
-		arena.coop.net.tell("heard", ["punt", e.position + Vector3.UP, 0.86, 3.0])
-	arena.play("gut_punch", e.position + Vector3.UP, 0.8, 2)
+		arena.coop.net.tell("heard", ["shield_boot", e.position + Vector3.UP, 0.86, 3.0])
+	arena.play("shield_hit", e.position + Vector3.UP, 0.78)
 	arena.spray(e.position + Vector3.UP * 1.2, (out + Vector3.UP * 0.5).normalized(), 1.0)
 	me.scuff(-out, 14)
 	thrown_off(e, out)
@@ -777,6 +777,7 @@ func point_blank(s: Dictionary) -> void:
 		me.fling(s)
 		return
 	press.speed += Vector3(-0.8, 0, 0)
+	arena.play("chin_shot")
 	e.wound(1, Vector3(0.0, -0.08, 0.02), 90)
 	e.hurt(int(s.damage * s.get("pellets", 1) * me.HEADSHOT), true)
 	arena.spray(at, out, 3.0)
@@ -804,4 +805,4 @@ func bites_on_it() -> void:
 	var teeth = arena.burst(it.mouth(), Color("e8dcc0"), 7, 0.022)
 	teeth.shine = 0
 	teeth.fastest = 3.5
-	arena.play("fang", it.mouth(), 1.2, 2)
+	arena.play("rack_teeth", it.mouth(), 1.2, 2)

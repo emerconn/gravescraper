@@ -20,6 +20,9 @@ const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	neck_lock = 5.0, nose_teeth = 5.0, behind_fist = 6.0, shield_hit = 6.0, shield_through = 5.0, host_ribs = 7.0,
+	hatch_tick = 8.0, ride_back = 5.0, ride_up = 6.0, rider_cry = 6.0, shield_spit = 6.0, acid_squeeze = 5.0,
+	shield_slump = 6.0, door_fist = 6.0, yanked_away = 7.0, rack_teeth = 6.0, rake_deck = 6.0, gun_hook = 8.0,
 	rim_creak = 5.0, haul_out = 6.0, haul_wet = 6.0, hot_links = 8.0, head_in_hand = 6.0, slick_escape = 6.0,
 	gun_spin = 7.0, gun_lands = 8.0, gun_blunt = 7.0, gum_tear = 6.0, box_escape = 9.0,
 	box_wake = 5.0, sifting = 4.0, box_holds = 6.0, rag_fold = 4.0, loose_rounds = 5.0, steel_find = 6.0,
@@ -86,6 +89,12 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	snatch_cloth = -4.0, neck_slap = 3.0, neck_lock = 0.0, hold_air = -3.0, nose_teeth = 1.0, behind_fist = 3.0,
+	shield_hit = 1.0, shield_through = 2.0, host_ribs = 1.0, hatch_tick = 0.0, ride_back = 1.0, ride_up = 0.0,
+	rider_cry = 1.0, shield_spit = 1.0, acid_squeeze = -2.0, hand_slips = -3.0, shield_slump = -2.0, door_fist = 3.0,
+	yanked_away = 4.0, shield_heave = 2.0, shield_boot = 3.0, chin_shot = 5.0, rack_teeth = 1.0, belt_drop = -4.0,
+	belt_seat = 1.0, belt_rack = 0.0, no_hand = -4.0, wrist_kick = 0.0, rake_deck = -2.0, shaft_thrust = -1.0,
+	shaft_stick = 2.0, gun_hook = 5.0,
 	reach_in = -6.0, rim_creak = -6.0, haul_out = 0.0, haul_wet = 1.0, hot_links = 2.0, head_in_hand = 0.0,
 	slick_escape = 0.0, gun_spin = 0.0, gun_lands = 2.0, gun_blunt = 2.0, arm_yank = -1.0, gum_tear = 2.0,
 	box_escape = 4.0, climb_sleeve = -2.0, windpipe = 1.0, club_free = 1.0, collar_pull = 0.0,
@@ -210,6 +219,11 @@ const VOICES := 18 # sounds at once; beyond that the small ones make way
 const SMALL := ["feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	snatch_cloth = 2, neck_slap = 2, neck_lock = 2, hold_air = 2, nose_teeth = 2, behind_fist = 2, shield_hit = 2,
+	shield_through = 2, host_ribs = 2, hatch_tick = 2, ride_back = 2, ride_up = 2, rider_cry = 2, shield_spit = 2,
+	acid_squeeze = 2, hand_slips = 2, shield_slump = 2, door_fist = 2, yanked_away = 2, shield_heave = 2,
+	shield_boot = 2, chin_shot = 2, rack_teeth = 2, belt_drop = 2, belt_seat = 2, belt_rack = 2, no_hand = 2,
+	wrist_kick = 2, rake_deck = 3, shaft_thrust = 2, shaft_stick = 2, gun_hook = 2,
 	reach_in = 1, rim_creak = 2, haul_out = 2, haul_wet = 2, hot_links = 2, head_in_hand = 1, slick_escape = 1,
 	gun_spin = 2, gun_lands = 2, gun_blunt = 2, arm_yank = 2, gum_tear = 2, box_escape = 1, climb_sleeve = 2,
 	windpipe = 1, club_free = 2, collar_pull = 2,
@@ -547,6 +561,7 @@ static func recipes() -> Dictionary:
 						t = [[0, 0.19 if heavy else 0.065, 0.94, vary(217), 54, 0.001, 21 if heavy else 59]]}
 	Foley.voices(r)
 	Foley.guns(r)
+	Foley.throat_grip(r)
 	Foley.haul(r)
 	Foley.box(r)
 	Foley.traps(r)

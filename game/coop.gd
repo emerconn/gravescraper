@@ -944,7 +944,7 @@ func hear(from: int, what: String, v: Array) -> void:
 				orb.at_them = v[3]
 				orb.ours = false
 				arena.game.add_child(orb)
-				arena.play("lob" if orb.flesh else "spit", orb.position)
+				arena.play("lob" if orb.flesh else "shield_spit" if orb.at_them else "spit", orb.position)
 		"graft": # whose arm they have on now
 			wears[from] = arena.Graft.heard(v)
 			if mates.has(from):

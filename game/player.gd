@@ -1294,10 +1294,11 @@ func shoot(g: Dictionary) -> void:
 		report = "repulse"
 	if mode == "swing":
 		combo = ONE_ARC if one.alone() else (combo + 1) % ONE_ARC if slash < COMBO else 0
-		report = ["gun_scythe", "gun_reverse", "gun_cleave", "gun_reap", "gun_reap"][combo]
+		report = ["gun_scythe", "gun_reverse", "gun_cleave", "gun_reap", "gun_hook"][combo]
 	var speed: float = [1.0, 0.93, 0.86][g.level]
 	var gain := -1.5 if s.has("blast") else 0.0
-	arena.play(report, null, speed, gain)
+	var close_shot: bool = holds.has("throat") and holds.on.throat.ready() and mode not in ["well", "frost", "swing"]
+	arena.play(report, null, speed * (0.86 if close_shot else 1.0), gain - (4 if close_shot else 0))
 	if arena.coop:
 		arena.coop.net.tell("noise", [report, speed, gain])
 	if mode == "swing":
