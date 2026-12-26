@@ -52,6 +52,7 @@ func fresh(a, p, wave := 6) -> Node3D:
 	p.down = false
 	var box: Node3D = a.stand("box", "", Vector3(18, 0, 16), 0.0, 0.0)
 	stand_at(a, p, Vector3(18.1, 0, 17.5))
+	p.rotation.y = 0 # looking at it
 	await frames(70)
 	return box
 
@@ -282,11 +283,12 @@ func no_room(a, p) -> void:
 				await frames(3)
 				check(p.guns[0].id == "tesla" and free_again(p), "whatever interrupts you, you keep it")
 			"thrown":
-				var e = dummy(a, p.position + Vector3(3, 0, 3))
+				var e = dummy(a, p.position + Vector3(0.6, 0, 4.2))
 				await frames(3)
 				aim(p, e.pieces[0].mesh.global_position)
-				await frames(3)
+				await frames(40) # the gun comes after you
 				aim(p, e.pieces[0].mesh.global_position)
+				await frames(3)
 				var before: int = e.health
 				var lying := get_nodes_in_group("gibs").size()
 				await tap_key("melee")

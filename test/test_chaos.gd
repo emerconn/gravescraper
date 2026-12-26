@@ -240,7 +240,7 @@ func acts(i: int) -> void:
 					s = it
 			if s and p.holds.now().is_empty():
 				if s.global_position.distance_to(p.position) > 6 and k < 0.02 and p.is_on_floor():
-					p.position = s.to_global(Vector3(0.3, 0.05, 1.7))
+					p.position = s.to_global(Vector3(0.3, 0.05, s.FRONTS[s.kind][1] + 0.95))
 				turn_to(s.global_position + Vector3.UP * 0.8)
 			if k < 0.05:
 				press("use", r.randi_range(2, 200))

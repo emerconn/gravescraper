@@ -12,8 +12,10 @@ const Kit := preload("res://game/kit.gd")
 const Soda := preload("res://game/soda.gd")
 const Hole := preload("res://game/hole.gd")
 const Offer := preload("res://game/offer.gd")
-const REACH := 2.6
-const CLOSE := 1.6 # for the gravestones that choose a floor, and you have to face them: they stand near the coffins, and people chose one by accident
+const NEAR := 1.35 # metres from the front of it, for F to be about it at all (`before_you`)
+const ASIDE := 0.3 # and so far past its sides you may stand and look
+# Half as wide as each of them is, how far its front is from its middle, and how high it is.
+const FRONTS := {gun = [0.9, 0.27, 2.4], heal = [0.9, 0.27, 2.4], redeal = [0.9, 0.27, 2.4], ammo = [0.9, 0.27, 1.3], fit = [1.05, 0.27, 2.4], box = [0.98, 0.32, 1.3], pap = [0.98, 0.39, 2.6], soda = [1.18, 0.42, 2.7], way = [0.77, 0.16, 2.2], kit = [0.62, 0.68, 2.0], coffin = [0.48, 0.25, 2.1]}
 const BOX_PRICE := 950
 const PAP_PRICES := [5000, 10000]
 
@@ -639,12 +641,26 @@ func details() -> Array[String]:
 func p_has_room(i: int) -> bool:
 	return arena.player.kit.have[i] == ""
 
-# Whether you're where you'd be to use this one.
-func within(far: float) -> bool:
-	if kind != "way":
-		return true
+# How far you are from the front of it, if it's right before you: you stand in front of it, close, and that's what you look at. INF if
+# not. Never from behind or from the side, or F buys something while you want something else (the user).
+func before_you() -> float:
 	var p = arena.player
-	return far < CLOSE and ((global_position - p.position) * Vector3(1, 0, 1)).normalized().dot(-p.basis.z) > 0.6
+	var at: Vector3 = to_local(p.global_position)
+	var eyes: Transform3D = p.camera.global_transform
+	if absf(at.y) > 1.6:
+		return INF
+	if offered: # he turns to you, wherever you are
+		var off := Vector2(at.x, at.z)
+		var to: Vector3 = (global_position - p.global_position) * Vector3(1, 0, 1)
+		return off.length() - 0.4 if off.length() < NEAR + 0.55 and to.normalized().dot(-p.basis.z) > 0.8 else INF
+	var front: Array = FRONTS[kind]
+	var far: float = at.z - front[1]
+	var way: Vector3 = global_basis.inverse() * -eyes.basis.z
+	if far < 0 or far > NEAR or absf(at.x) > front[0] + ASIDE or Vector2(way.x, way.z).normalized().y > -0.35: # up against it you look nearly straight down at the hole in the box
+		return INF
+	var from: Vector3 = to_local(eyes.origin)
+	var looks: Vector3 = from + way * ((from.z - front[1]) / maxf(-way.z, 0.01))
+	return far if absf(looks.x) < front[0] + ASIDE and looks.y > -0.2 and looks.y < front[2] + 0.7 else INF
 
 func use() -> void:
 	var cost := price()

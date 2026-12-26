@@ -1487,10 +1487,10 @@ func _physics_process(delta: float) -> void:
 	catch_up()
 	listen(delta)
 	shop = null
-	var nearest := Shop.REACH
+	var nearest := INF
 	for s: Shop in get_tree().get_nodes_in_group("shops"):
-		var far := s.global_position.distance_to(player.position)
-		if far < nearest and s.within(far):
+		var far := s.before_you()
+		if far < nearest:
 			nearest = far
 			shop = s
 	player.grabs.step(delta)

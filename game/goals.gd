@@ -22,7 +22,7 @@ const STEPS := {power = 2, drill = 3, marked = 3} # tides
 const PULLS := 6 # at the cord of a generator until it runs
 const LAST_PULLS := 3 # when you've come back in the dark, and that gives you so many seconds of light
 const LAST := 6.5
-const NEAR := 2.3 # metres
+const NEAR := 1.7 # metres
 const CORD := Vector3(-0.1, 1.02, 0.4) # where it comes out
 const DRILLS := 42.0 # seconds in the ring
 const RING := 3.4
@@ -306,7 +306,7 @@ func at_cord() -> int:
 		return -1
 	for i in spots.size():
 		var to: Vector3 = to_global(spots[i]) - arena.player.global_position
-		if shares[i] < 1 and to.length() < NEAR and (to * Vector3(1, 0, 1)).normalized().dot(-arena.player.basis.z) > 0.3:
+		if shares[i] < 1 and to.length() < NEAR and (to * Vector3(1, 0, 1)).normalized().dot(-arena.player.basis.z) > 0.8:
 			return i
 	return -1
 

@@ -218,7 +218,12 @@ func prompt() -> String:
 
 func can_board() -> bool:
 	return me.holds.can_you(me.Holds.USE) and not me.down and not arena.over and arena.shop == null \
-		and absf(me.position.y - position.y) < 1.5 and Vector2(me.position.x - position.x, me.position.z - position.z).length() < 2.4
+		and absf(me.position.y - position.y) < 1.5 and is_before_you()
+
+# Close enough to climb in, and you're looking at it.
+func is_before_you() -> bool:
+	var to := (position - me.position) * Vector3(1, 0, 1)
+	return to.length() < 2.0 and to.normalized().dot(-me.basis.z) > 0.75
 
 # --- Down from the sky ---
 

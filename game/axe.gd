@@ -184,11 +184,11 @@ func gone() -> void:
 
 # Until you've really done it: first what V does, and once it's quiet where it goes.
 func says() -> String:
-	if not loose or t < PULL.over or swing < 1.2:
+	if not loose or t < PULL.over or swing < 1.2 or me.grabs.what not in ["", "throat"]: # what's before you comes first, and there F does something else
 		return ""
 	if arena.hud.learnt("cuts") < 3:
 		return "[V] Cut them in half"
-	return "[F] Keep it down: into your belt" if arena.hud.learnt("stowed") < 1 and arena.near(me.position, 9.0).is_empty() else ""
+	return "[F] Keep it down: into your belt" if arena.hud.learnt("stowed") < 1 and me.grabs.what == "" and arena.near(me.position, 9.0).is_empty() else ""
 
 func more() -> Array:
 	return ["each of them takes a piece out of the blade"] if says().begins_with("[V]") else []
@@ -217,9 +217,13 @@ func draws() -> void:
 	arena.play("sleeve", null, 1.1, 2)
 	arena.hud.learn.call("drawn")
 
+# Whether that would get it into your hand: not with an arm in it already, or with an arrow.
+func can_draw() -> bool:
+	return loose and not wanted and me.holds.free_for("axe") and not me.one.arrow()
+
 # Until you've done that once (signs.gd).
 func waits() -> String:
-	return "[F] Take your axe out again" if loose and not wanted and arena.hud.learnt("drawn") < 1 else ""
+	return "[F] Take your axe out again" if arena.hud.learnt("drawn") < 1 and me.grabs.what == "" and can_draw() else ""
 
 # You need both hands to reload what you have in the other. Not while you couldn't begin with that anyway, or it would go in and out
 # of your belt as long as you run.

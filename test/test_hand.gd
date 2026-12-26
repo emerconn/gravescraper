@@ -24,7 +24,7 @@ func _initialize() -> void:
 	a.timer = INF
 	a.wave = 1
 	clear(a)
-	for part: String in OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else ["pairs", "one_handed", "taking_hold", "by_the_throat", "whats_left", "what_it_is", "in_the_middle", "through_a_door"]:
+	for part: String in OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else ["pairs", "one_handed", "taking_hold", "by_the_throat", "whats_left", "what_it_is", "right_before_it", "in_the_middle", "through_a_door"]:
 		await call(part, a, a.player)
 	a.free()
 	await finish()
@@ -408,8 +408,8 @@ func taking_hold(a, p) -> void:
 	# A shop comes first, if it has something for you
 	clear(a)
 	a.alive = 50
-	e = dummy(a, p.position - p.basis.z * 1.3)
-	var crate = a.stand("ammo", "", a.level.to_local(p.position - p.basis.z), 0, 0)
+	e = dummy(a, p.position - p.basis.z.rotated(Vector3.UP, 0.45) * 1.15)
+	var crate = a.stand("ammo", "", a.level.to_local(p.position - p.basis.z * 1.55), p.rotation.y, 0)
 	a.cash = 100000
 	p.weapon().reserve = 0
 	await frames(60)
@@ -771,6 +771,85 @@ func whats_left(a, p) -> void:
 	check(p.holds.has("club") and p.dodging > 0, "and dodge")
 	await frames(60)
 	p.holds.drop("club")
+
+# F is only for what's right before you: its front, close up, and you look at it (the user bought things from behind, and things they never meant).
+func right_before_it(a, p) -> void:
+	var wrong := []
+	var tried := {}
+	for n: int in [2, 3, 4, 6, 8, 9, 11, 14]:
+		you(a, p)
+		a.go_to_floor(n)
+		a.timer = INF
+		a.to_spawn = 0
+		await frames(4)
+		if n in [3, 8, 14]: # and all that's for sale once it's over
+			clear(a)
+			a.alive = 0
+			a.floor_cleared()
+			await frames(230)
+		clear(a)
+		a.alive = 50
+		a.cash = 0
+		for s in get_nodes_in_group("shops"):
+			if s.get_parent() != a.level or s.is_queued_for_deletion() or s.waits or s.offered:
+				continue
+			tried[s.kind] = tried.get(s.kind, 0) + 1
+			var deep: float = s.FRONTS[s.kind][1]
+			var half: float = s.FRONTS[s.kind][0]
+			var at := func(x: float, z: float) -> Vector3: return s.to_global(Vector3(x, 0, z)) * Vector3(1, 0, 1) + Vector3.UP * (a.floor_y(n) + 0.05)
+			var there := {
+				front = [at.call(0, deep + 0.8), 0.0, -0.2, true], aside = [at.call(half * 0.7, deep + 0.9), 0.3, -0.1, true],
+				behind = [at.call(0, -deep - 0.7), PI, -0.2, false], behind_too = [at.call(0, -deep - 0.7), 0.0, -0.2, false],
+				its_side = [at.call(half + 0.7, 0), PI / 2, -0.2, false], far = [at.call(0, deep + 1.9), 0.0, -0.2, false],
+				turned = [at.call(0, deep + 0.8), PI * 0.6, -0.2, false], away = [at.call(0, deep + 0.8), PI, -0.2, false], at_your_feet = [at.call(0, deep + 0.9), 0.0, -1.35, false],
+			}
+			for how: String in there:
+				p.position = there[how][0]
+				p.velocity = Vector3.ZERO
+				p.rotation.y = s.global_rotation.y + there[how][1]
+				p.camera.rotation.x = there[how][2]
+				p.head.position = Vector3(0, p.EYES, 0)
+				if (s.before_you() < INF) != there[how][3]:
+					wrong.append([n, s.kind, how])
+			# There has to be room for you there
+			var ask := PhysicsShapeQueryParameters3D.new()
+			ask.shape = CapsuleShape3D.new()
+			ask.shape.radius = 0.36
+			ask.shape.height = 1.5
+			ask.transform.origin = at.call(0, deep + 0.8) + Vector3.UP * 0.95
+			ask.collision_mask = a.WORLD
+			if p.get_world_3d().direct_space_state.intersect_shape(ask, 1):
+				wrong.append([n, s.kind, "no room before it"])
+	p.camera.rotation.x = 0
+	check(wrong.is_empty() and tried.size() >= 9, "you only buy from right before it, whatever it is %s %s" % [tried, wrong.slice(0, 8)])
+	# One of them between you and a stand: F is for him
+	a.go_to_floor(1)
+	a.timer = INF
+	a.to_spawn = 0
+	await frames(4)
+	you(a, p)
+	a.alive = 50
+	a.cash = 100000
+	p.weapon().reserve = 0
+	var crate = a.stand("ammo", "", a.level.to_local(p.position - p.basis.z * 1.55), p.rotation.y, 0)
+	await frames(60)
+	check(p.grabs.what == "shop", "a crate of ammo right before you")
+	var e = dummy(a, p.position - p.basis.z * 0.9)
+	await frames(2)
+	check(p.grabs.what == "throat", "and one of them between you and it")
+	e.position = p.position - p.basis.z * 1.2
+	var other = dummy(a, p.position - p.basis.z.rotated(Vector3.UP, 0.7) * 0.9)
+	await frames(2)
+	check(p.grabs.what == "throat" and p.grabs.it == e, "also with another one nearer, at your side: it's the one you look at")
+	clear(a)
+	a.alive = 50
+	p.position = crate.position + crate.global_basis.z * (0.27 + 0.45) # as near as you get
+	p.camera.rotation.x = -1.3
+	await frames(3)
+	check(p.grabs.what == "shop", "up against it you look down at it")
+	p.camera.rotation.x = 0
+	crate.free()
+	clear(a)
 
 # --- What kind it is ---
 

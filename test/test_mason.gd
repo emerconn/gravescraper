@@ -549,7 +549,7 @@ func dark(a, p) -> void:
 	for w: Vector2i in a.Floors.WAYS:
 		if a.map.get(a.cell_of(engine) + w, " ") == ".":
 			side = Vector3(w.x, 0, w.y)
-	stand_at(a, p, engine + side * 1.7)
+	stand_at(a, p, engine + side * 1.4)
 	p.god = true
 	p.look_at(Vector3(engine.x, p.position.y, engine.z))
 	await frames(3)

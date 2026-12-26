@@ -98,7 +98,7 @@ func offers() -> void:
 	var him = guns.call()[0]
 	var others: Array = get_nodes_in_group("shops").filter(func(s): return s != him and s.get_parent() == a.level)
 	check(others.all(func(s): return ((s.position - him.position) * Vector3(1, 0, 1)).length() > 2.4) and a.map[a.cell_of(him.position)] == "." and not a.Floors.near_stairs(a.cell_of(him.position)), "out of the way of everything else (%s)" % him.position)
-	p.position = him.position + Vector3(0, 0.05, 1.9)
+	p.position = him.position + Vector3(0, 0.05, 1.6)
 	await frames(30)
 	check(a.shop == him, "F is for him")
 	him.use()
@@ -107,7 +107,7 @@ func offers() -> void:
 	check(him.price() <= 500, "somebody who played badly can pay for it ($%d)" % him.price())
 	a.cash = 500
 	var facing: Vector3 = -him.offer.global_basis.z
-	p.position = him.position + Vector3(1.9, 0.05, 0)
+	p.position = him.position + Vector3(1.6, 0.05, 0)
 	await frames(120)
 	check((-him.offer.global_basis.z).dot(Vector3.RIGHT) > 0.9 and facing.dot(Vector3.BACK) > 0.8, "he turns to you wherever you go")
 	him.use()

@@ -319,7 +319,7 @@ m.use()
 await watch.call("Pack-a-Punch", 5.4)
 m.use()
 await watch.call("and taking it back", 0.5)
-var b := stand("box", "", from + Vector3(0, 0, -1.9), 0.0, 0.0)
+var b := stand("box", "", from + Vector3(0, 0, -1.4), 0.0, 0.0)
 await get_tree().create_timer(1.2).timeout
 await crowd.call(8)
 Input.action_press("use")

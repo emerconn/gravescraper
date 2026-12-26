@@ -21,18 +21,18 @@ const Wrist := preload("res://game/wrist.gd")
 const ALL := {
 	wrist = {near = 1.9, ahead = 0.0}, # of a friend who hangs from the edge (wrist.gd)
 	rail = {early = 0.4}, # something to hold on to, when the floor leans or is about to (lean.gd)
-	axe = {near = 2.1, ahead = 0.55, early = 0.25}, # in somebody's skull, or standing in the floor (axe.gd)
+	axe = {near = 2.1, ahead = 0.75, early = 0.25}, # in somebody's skull, or standing in the floor (axe.gd)
 	bell = {}, # a dead boss's. F does nothing to it, but its tag says what V would (toll.gd)
-	shop = {}, # whatever you walk up to and use: it knows itself how near (shop.gd)
+	shop = {}, # whatever you walk up to and use, from right before its front (`before_you` in shop.gd)
 	coffin = {}, # the iron one, open (mech.gd)
 	cord = {}, # of a generator (goals.gd)
 	collar = {near = 1.9, ahead = 0.5}, # of a friend whose arm is in the mystery box (reach.gd)
 	gift = {}, # held out to you by a hand in a grave (rest.gd)
-	arm = {near = 2.3, ahead = 0.35, early = 0.25}, # that you shot off, to nail it on (graft.gd)
+	arm = {near = 2.1, ahead = 0.65, early = 0.25}, # that you shot off, to nail it on (graft.gd)
 	throat = {near = 1.8, ahead = 0.72, early = 0.25, door = 2.2}, # somebody's (throat.gd), and how near if there's a shut door between you, because he can't come any nearer
-	prize = {near = 2.4, ahead = 0.4}, # what stuck in a boss (prize.gd). After the throat, or you'd swap your best gun when you only wanted him off you
+	prize = {near = 2.1, ahead = 0.75}, # what stuck in a boss (prize.gd). After the throat, or you'd swap your best gun when you only wanted him off you
 	club = {near = 2.0, ahead = 0.3}, # or an ordinary one, to beat them with it (club.gd)
-	warhead = {near = 1.9, ahead = 0.5}, # that lies there (warhead.gd)
+	warhead = {near = 1.9, ahead = 0.75}, # that lies there (warhead.gd)
 }
 const TEACHES := 4 # times the tag tells you about somebody's throat
 const LONG := 0.3 # seconds F is down until that's no tap any more
@@ -78,25 +78,26 @@ func step(delta: float) -> void:
 	elif press == "down" and not Input.is_action_pressed("use"):
 		press = "tap" if pressed <= LONG else ""
 	var either: bool = what in ["throat", "club"] and (me.holds.has("axe") or me.holds.has("club")) # it depends on how long you press
-	if what and pressed <= (LONG if either else ALL[what].get("early", 0.0)) and (press == "tap" or not either):
+	var takes := what not in ["", "bell"] # that one's for V
+	if takes and pressed <= (LONG if either else ALL[what].get("early", 0.0)) and (press == "tap" or not either):
 		pressed = 9.0
 		press = ""
 		if what in SMALL and me.holds.has("club"):
 			me.holds.drop("club")
 		call("take_" + what, it)
-	elif press == "down" and pressed >= LONG and (what == "" or either) and puts_away():
+	elif press == "down" and pressed >= LONG and (not takes or either) and puts_away():
 		pressed = 9.0 # and it doesn't go on to that arm
 		press = ""
-	elif press == "tap" and what == "" and (pressed > ALL.throat.early or arena.near(me.position, 4.0).is_empty()):
-		press = ""
-		if me.axe and not me.axe.wanted:
+	elif press == "tap" and (pressed > ALL.throat.early or not takes and arena.near(me.position, 4.0).is_empty()):
+		press = "" # whether there was anything or not, or it would come out by itself later
+		if not takes and me.axe and me.axe.can_draw():
 			me.axe.draws()
 
 # Whether there was anything. An arm that's nailed on takes longer than that (`pulls` in graft.gd).
 func puts_away() -> bool:
 	if me.holds.has("club"):
 		me.holds.drop("club")
-		arena.hud.learn.call("dropped")
+		arena.hud.learn.call("dropped club")
 		return true
 	return me.axe != null and me.axe.stows()
 
@@ -130,15 +131,18 @@ func hands() -> Array:
 			return all
 	return []
 
-# Of all these the nearest that isn't further than this, or too far to the side.
-func closest(all: Array, near: float, ahead: float) -> Node3D:
+# Of all these the nearest that isn't further than this, or too far to the side. turns: how much it counts whether you look at it.
+func closest(all: Array, near: float, ahead: float, turns := 0.0) -> Node3D:
 	var best: Node3D
+	var least := INF
 	for n: Node3D in all:
 		var to: Vector3 = (n.global_position - me.global_position) * Vector3(1, 0, 1)
 		var far := to.length()
 		if far < near and (to.dot(-me.basis.z) >= far * ahead or far < 0.7 and ahead <= 0): # right where you stand is neither before nor behind you
-			near = far
-			best = n
+			var worth := far + to.angle_to(-me.basis.z) * turns
+			if worth < least:
+				least = worth
+				best = n
 	return best
 
 # Whether you could reach it with your arm: not through a floor, and not through a wall.
@@ -197,7 +201,15 @@ func find_wrist() -> Variant:
 func says_wrist(m: Node3D) -> String: return "[F] Take %s by the wrist" % arena.coop.name_of(arena.coop.mates.find_key(m))
 func take_wrist(m: Node3D) -> void: Wrist.new(me, m, arena.coop.mates.find_key(m))
 
-func find_shop() -> Variant: return arena.shop
+# Unless one of them stands between you and it: then F is for him.
+func find_shop() -> Variant:
+	var him: Variant = find_throat() if arena.shop else null
+	if him:
+		var to: Vector3 = (him.global_position - me.global_position) * Vector3(1, 0, 1)
+		if to.length() < arena.shop.before_you() + 0.2 and to.normalized().dot(-me.basis.z) > 0.95:
+			return null
+	return arena.shop
+
 func says_shop(s: Node3D) -> String: return s.prompt()
 func more_shop(s: Node3D) -> Array[String]: return s.details()
 func take_shop(s: Node3D) -> void: s.use()
@@ -241,7 +253,7 @@ func find_throat() -> Variant:
 		if not Throat.can_hold(e, me):
 			return false
 		var way: Variant = Throat.way_to(e, me)
-		return way is Vector2i or way == true and ((e.position - me.position) * Vector3(1, 0, 1)).length() < ALL.throat.near), ALL.throat.door, ALL.throat.ahead)
+		return way is Vector2i or way == true and ((e.position - me.position) * Vector3(1, 0, 1)).length() < ALL.throat.near), ALL.throat.door, ALL.throat.ahead, 1.2)
 
 func says_throat(e: Node3D) -> String:
 	if me.graft.blow or arena.collapse: # not in the way of that, and down there you have to see where you run

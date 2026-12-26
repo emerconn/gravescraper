@@ -120,9 +120,11 @@ func still() -> bool:
 	return is_instance_valid(upper)
 
 func says() -> String:
+	if me.grabs.what not in ["", "throat", "club"]: # what's before you comes first
+		return ""
 	if arena.hud.learnt("slap") < 3:
 		return "[V] Slap somebody with it"
-	return "[F] Keep it down: drop it" if arena.hud.learnt("dropped") < 1 and arena.near(me.position, 9.0).is_empty() else ""
+	return "[F] Keep it down: drop it" if arena.hud.learnt("dropped club") < 1 and me.grabs.what == "" and arena.near(me.position, 9.0).is_empty() else ""
 
 # It falls, with all that's left of it.
 func let_go() -> void:

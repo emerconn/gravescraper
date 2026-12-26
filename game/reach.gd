@@ -598,7 +598,7 @@ func pulled() -> void:
 	if how == "in":
 		quick = 2.0
 		me.shake = maxf(me.shake, 0.5)
-		if dark.thing and dark.thing.what not in ["wet", "warm"]:
+		if dark.thing and not is_alive(dark.thing.what):
 			close_hand()
 		else:
 			take_out()

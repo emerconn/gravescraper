@@ -212,7 +212,7 @@ func run(line: String) -> String:
 			if not it:
 				it = arena.stand("box", "", arena.level.to_local(before_you()), p.rotation.y, 0.0)
 				it.position.y = 0
-			p.position = it.to_global(Vector3(0.3, 0.05, 1.7))
+			p.position = it.to_global(Vector3(0.3, 0.05, 1.35))
 			p.rotation.y = it.global_rotation.y
 			p.camera.rotation.x = -0.4
 			arena.cash = maxi(arena.cash, Shop.BOX_PRICE)

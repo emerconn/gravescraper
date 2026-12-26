@@ -1595,7 +1595,7 @@ func hold_out(delta: float) -> void:
 		arena.by_itself(arena.dig.bind(hole + Vector3.UP * 0.05, 0.6))
 
 func can_take() -> bool:
-	return gift and gift.taken < 0 and gift.t > 1.7 and arena.player.position.distance_to(hole) < 1.9 and not arena.player.hands_full() and not arena.player.down
+	return gift and gift.taken < 0 and gift.t > 1.7 and arena.player.position.distance_to(hole) < 1.9 and ((hole - arena.player.position) * Vector3(1, 0, 1)).normalized().dot(-arena.player.basis.z) > 0.6 and not arena.player.hands_full() and not arena.player.down
 
 func take() -> void:
 	tell_all("taken", 0, hole)
