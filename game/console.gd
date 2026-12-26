@@ -32,10 +32,11 @@ tide                they come now, from one side. Or: feint, runners, crawlers, 
 throw               hangs you on a friend's gravity gun, though nobody's there. Once more and you fly where you look
 ring [number]       the way down, from that floor. 5 if you don't say
 sound <name>        plays a sound
+quality [0-3]       how much is drawn, 3 is everything. auto if you don't say
 haunt <lamp, door, rise, roof, sky, slap, hold, dark, knock or off>   what somebody with a phone could do to you. haunt invite: the code
 Names can be shortened: give grav. Tab fills them in."""
 const DROPS := {nuke = {what = "bomb", name = "A warhead"}, ammo = {what = "ammo", name = "Belts and a crate"}, axe = {what = "axe", name = "An axe"}}
-const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "back", "tip", "kill", "thrown", "clear", "tide", "feint", "runners", "crawlers", "brute", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "sound", "haunt", "help"]
+const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "back", "tip", "kill", "thrown", "clear", "tide", "feint", "runners", "crawlers", "brute", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "sound", "haunt", "quality", "help"]
 
 var arena: Node3D
 var out := Label.new()
@@ -163,6 +164,9 @@ func run(line: String) -> String:
 		"echo": # the web test looks for this
 			print(arg)
 			return arg
+		"quality":
+			arena.quality.force(number if number >= 0 else -1)
+			return "%s, that's %d now" % [arena.quality.says(), arena.Quality.level]
 		"god":
 			p.god = not p.god
 			return "God mode " + ("on" if p.god else "off")

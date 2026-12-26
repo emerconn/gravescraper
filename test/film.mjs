@@ -200,7 +200,7 @@ async function run() {
 	if (!existsSync(join(work, 'build/index.pck'))) throw Error('no build: ' + (built.stdout + built.stderr).slice(-400));
 	if (process.env.BUILD) return;
 	children.push(spawn('npx', ['-y', 'wrangler@4.177.0', 'dev', '-c', join(work, 'web/wrangler.jsonc'), '--port', PORT, '--inspector-port', '0'], {stdio: 'ignore'}));
-	const url = `http://localhost:${PORT}/gravescraper/?seed=1`;
+	const url = `http://localhost:${PORT}/gravescraper/?seed=1&quality=${process.env.QUALITY ?? 3}`; // or it would step down when the chip is busy with something else (quality.gd)
 	while (!await fetch(url).then(r => r.ok, () => false)) await sleep(200);
 	if (!twice) return play(url);
 	if (process.env.PICTURES !== '0') {

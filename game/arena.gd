@@ -55,6 +55,7 @@ const Laid := Paint.Laid
 const Rush := preload("res://game/rush.gd")
 const Collapse := preload("res://game/collapse.gd")
 const Toll := preload("res://game/toll.gd")
+const Quality := preload("res://game/quality.gd")
 
 const COLS := 18 # that every floor has, around the stairs. Floors.area has the real size.
 const ROWS := 16
@@ -175,6 +176,7 @@ var quiet := false # what's happening now is somebody else's doing: you've seen 
 var apart := false # what shows now is also worked out by everybody else, so they aren't told
 var player: Player
 var hud: Hud
+var quality := Quality.new(self) # how much this computer gets to draw
 var grid := AStarGrid2D.new()
 var spawns: Array[Vector3] = []
 var map := {} # the floor being fought on (floors.gd)
@@ -288,6 +290,7 @@ func _ready() -> void:
 		tower_seed = pick_seed()
 	game.process_mode = PROCESS_MODE_PAUSABLE
 	game.child_exiting_tree.connect(uncount)
+	add_child(quality)
 	add_child(game)
 	add_child(mason)
 	build_lighting()
@@ -325,7 +328,6 @@ func _ready() -> void:
 	hud.console.arena = self
 	add_child(hud)
 	get_window().size_changed.connect(fit_view)
-	fit_view()
 	Bodies.Giants.make_all() # the biggest first
 	Bodies.make_all(Enemy.KINDS.keys() + ["gargoyle_raw"] + Bodies.GUISES)
 	warm_up()
@@ -358,7 +360,7 @@ func _exit_tree() -> void:
 	Guns.built.clear()
 
 func fit_view() -> void:
-	get_window().scaling_3d_scale = minf(1, MAX_LINES / get_window().size.y)
+	get_window().scaling_3d_scale = minf(1, MAX_LINES / get_window().size.y) * Quality.sharp
 
 # Browsers stall the first time they draw something new. So draw it all once, tiny, behind the menu.
 func warm_up() -> void:
@@ -1392,7 +1394,7 @@ func build_lighting() -> void:
 	moonlight.rotation_degrees = Vector3(-40, 25, 0)
 	moonlight.light_color = Color("c4dccb")
 	moonlight.light_energy = MOONLIGHT
-	moonlight.shadow_enabled = true
+	moonlight.shadow_enabled = Quality.level >= 1 # almost half of all there is to draw is drawn a second time for it
 	moonlight.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL # one pass; the default is four
 	moonlight.directional_shadow_max_distance = 45
 	add_child(moonlight)

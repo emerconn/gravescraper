@@ -72,6 +72,9 @@ async function run() {
 	await until('game loads', () => js("location.port && document.readyState === 'complete' && !document.getElementById('status')"));
 	await js('new Promise(r => { let n = 30; const f = () => n-- ? requestAnimationFrame(f) : r(); f(); })');
 
+	if (!/^.+\|[1-9]/.test(await js('window.pace?.what'))) throw Error('the game cannot see how long its frames take: ' + await js('window.pace?.what'));
+	console.log('PASS web: it finds out what this computer can do'); // quality.gd
+
 	// Pull the eye on the left wall of your grave all the way back. The view follows the mouse, so try it a little higher and lower.
 	for (let y = 360; y <= 420; y += 20) {
 		await mouse('mouseMoved', 240, y);
@@ -96,15 +99,21 @@ async function run() {
 		};
 	})`);
 	await until('sensitivity is saved in the browser', () => saved('sensitivity=0.1'));
-	const switchOutput = async () => {
-		await mouse('mouseMoved', 872, 512);
+	const press_wall = async (y, times = 1) => { // on your right
+		await mouse('mouseMoved', 872, y);
 		await sleep(850);
-		await mouse('mousePressed', 872, 512, true);
-		await mouse('mouseReleased', 872, 512, false);
-		if (await locked()) throw Error('changing sound output started the game');
+		for (; times; times--) {
+			await mouse('mousePressed', 872, y, true);
+			await mouse('mouseReleased', 872, y, false);
+		}
+		if (await locked()) throw Error('pressing something on the wall started the game');
 	};
-	await switchOutput();
+	await press_wall(484);
 	await until('headphones selected', () => saved('headphones=true'));
+	await press_wall(556);
+	await until('the quality can be fixed', () => saved('quality=3'));
+	await press_wall(556, 4);
+	await until('and be automatic again', () => saved('quality=-1'));
 	if (await locked()) throw Error('using the slider started the game');
 	console.log('PASS web: using the slider does not start the game');
 
@@ -209,7 +218,7 @@ async function run() {
 	await until('a hard refresh starts the game too', () => js("crossOriginIsolated && document.readyState === 'complete' && !document.getElementById('status')"));
 	if (process.env.SHOT) writeFileSync(process.env.SHOT, Buffer.from((await cmd('Page.captureScreenshot')).data, 'base64'));
 	await sleep(500);
-	await switchOutput();
+	await press_wall(484);
 	await until('headphones survived reload and switched back to speakers', () => saved('headphones=false'));
 	if (errors.length) throw Error('browser errors:\n' + errors.join('\n'));
 }

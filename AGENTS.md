@@ -74,7 +74,7 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 | [together](notes/together.md) | Playing together | `coop` `net` `mate` `web/worker.js` `test/test_coop.gd` `test/duo.mjs` |
 | [tower](notes/tower.md) | Somebody with a phone is the tower | `haunt` `stone_hand` `phone` `qr` `web/tower.html` `web/tower.js` `test/test_tower.gd` `test/tower.mjs` |
 | [display](notes/display.md) | What you see that is not the world: the display, tags, the menu in your grave, letters | `hud` `signs` `tag` `eyes` `chest` `grave` `letters` `console` |
-| [speed](notes/speed.md) | Frame rate, loading and threads. Read this before you add an effect, a shader, or anything there are many of | `bits` `export_presets.cfg` `project.godot` `test/film.mjs` `test/load.mjs` `test/gl_watch.js` `test/spikes*.gd` |
+| [speed](notes/speed.md) | Frame rate, loading and threads. Read this before you add an effect, a shader, or anything there are many of | `quality` `bits` `export_presets.cfg` `project.godot` `test/film.mjs` `test/load.mjs` `test/gl_watch.js` `test/spikes*.gd` |
 | [hosting](notes/hosting.md) | Hosting, and the game in a browser | `web/**` `.github/workflows/publish.yml` `test/test_web.mjs` `test/film.mjs` |
 | [tests](notes/tests.md) | The tests: what each suite does, and how to run many | `test/**` `test.sh` `.github/workflows/test.yml` |
 | [SOUND.md](SOUND.md) | All sound (Codex) | `sfx` `foley` `shapes` |

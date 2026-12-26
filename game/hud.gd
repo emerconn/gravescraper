@@ -15,6 +15,7 @@ const Chest := preload("res://game/chest.gd")
 const Tag := preload("res://game/tag.gd")
 const Grave := preload("res://game/grave.gd")
 const Signs := preload("res://game/signs.gd")
+const Quality := preload("res://game/quality.gd")
 const BESIDE := 240.0 # how wide the text beside the menu may be; the tests check that everything fits
 const SETTINGS := "user://settings.cfg"
 const BONE := Color("e9e0c9")
@@ -95,6 +96,7 @@ var output := Button.new()
 var invite := Button.new() # brings a friend into your tower
 var invited := 0.0 # seconds since you copied the link
 var console := Console.new()
+static var config := ConfigFile.new() # all the settings, for quality.gd as well: two of these would each undo what the other saved
 var keep_best: Callable # saves it
 var outs := [] # the floors you've rung the bell on and got out from (collapse.gd), over all your games
 var keep_out: Callable
@@ -178,7 +180,6 @@ func fit_sheet() -> void:
 
 # The settings, as you left them. What you see of these is in the grave.
 func remember() -> void:
-	var config := ConfigFile.new()
 	config.load(SETTINGS) # missing on the first run, which leaves the default
 	for of: Array in [[sensitivity, "mouse", "sensitivity", 0.1, 3.0], [movement, "view", "movement", 0.0, 1.0], [volume, "sound", "volume", 0.0, 1.0]]:
 		var slider: HSlider = of[0]
@@ -241,7 +242,7 @@ func _process(delta: float) -> void:
 	fps_time += delta
 	slowest = maxf(slowest, delta)
 	if fps_time >= 0.5:
-		fps.text = "%d FPS   slowest frame %d ms" % [roundi(fps_frames / fps_time), roundi(slowest * 1000)]
+		fps.text = "%d FPS   slowest frame %d ms   quality %d" % [roundi(fps_frames / fps_time), roundi(slowest * 1000), Quality.level]
 		fps_frames = 0
 		fps_time = 0.0
 		slowest = 0.0

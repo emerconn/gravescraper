@@ -32,7 +32,7 @@ jobs:
         # has four cores: with eight suites on it they took five minutes, with five of them half of that.
         include:
           - name: Basics and first floors
-            suites: notes rules signs starts bot floors
+            suites: notes rules signs quality starts bot floors
           - name: Tides, the bell and jobs
             suites: rush bell turns goals fights
           - name: Crawlers, climbers and falls
