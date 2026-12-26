@@ -766,7 +766,7 @@ func bitten(by: String) -> void:
 		let_go()
 		return
 	deep = maxf(deep, 0.75)
-	arena.hud.announce("IT BITES")
+	arena.hud.announce("IT BITES", true)
 	arena.hud.learn.call("reach")
 	stir.speed += Vector3(randf_range(-1, 1), 0.5, 3.4)
 	moves.speed += Vector3(0, -1.4, -3.4) # face first
@@ -876,7 +876,7 @@ func tug() -> void:
 		let_go()
 		return
 	hole.says("tugs")
-	arena.hud.announce("IT WANTS IT BACK")
+	arena.hud.announce("IT WANTS IT BACK", true)
 	arena.play("arm_yank", null, 0.81, 1)
 	me.shake = maxf(me.shake, 0.9)
 	stir.speed.z += 2.6

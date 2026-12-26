@@ -679,7 +679,7 @@ func deed(what: String, at: Vector3, to: Vector3, much: float) -> void:
 			puff(at, 1.5)
 		"roars":
 			bellow()
-			arena.hud.announce(Boss.NAMES[kind])
+			arena.hud.announce(Boss.NAMES[kind], true)
 		"snorts":
 			arena.play("snort", position + Vector3.UP * 3)
 			for side: float in [-1, 1]:

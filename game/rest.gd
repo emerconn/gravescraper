@@ -811,8 +811,6 @@ var stares: Array = [] # and heads
 var lamp: OmniLight3D
 var swell := 0.0 # how high the earth stands, 0-1
 var shaken := 0.0
-var warned := false # you've been told what this is
-var learnt := 0 # and how often your boot has met one
 var recipes := {} # what a heap that a friend's machine made consists of: tag: list
 var met_wave := 0
 
@@ -956,13 +954,15 @@ func _physics_process(delta: float) -> void:
 	if gift:
 		hold_out(delta)
 	sweep()
-	pointing -= delta
+	if not arena.hud.signs.is_busy(): # it's for when you have time to look
+		pointing -= delta
 	var alone: bool = arena.alive == 0 and arena.to_spawn == 0 and arena.debt.phase == ""
 	silence = silence + delta if alone and is_open() else 0.0
 	if silence > 0.6 and not hushed and may_rise() and coming() >= needs():
 		hushed = true
 		pointing = SILENCE
-		if not met:
+		if not met and arena.hud.learnt("crawls") < 3:
+			arena.hud.learn.call("crawls")
 			arena.hud.announce("NOT ALL OF THEM ARE DEAD\nwhat's left of them still crawls")
 	if not leads():
 		return
@@ -1023,8 +1023,9 @@ func welcome() -> void:
 		show_some(it)
 	shaken = 1.0
 	arena.dig(hole + Vector3.UP * 0.2, 2.0)
-	if not followed:
+	if not followed and arena.hud.learnt("came along") < 2:
 		followed = true
+		arena.hud.learn.call("came along")
 		arena.hud.announce("THEY CAME UP WITH YOU\nwhat you let get away below is in this grave")
 
 func died(_e: Node3D) -> void:
@@ -1215,9 +1216,7 @@ func open_up(at: Vector3) -> void:
 	earth.add_child(lamp)
 	sounds("soil", at, 0.8, 4)
 	pointing = 7.0
-	if not warned:
-		warned = true
-		arena.hud.announce("NOTHING IS GONE\nstop what crawls before it's in the grave")
+	arena.hud.teach("grave", "NOTHING IS GONE\nstop what crawls before it's in the grave", func() -> bool: return is_open() and hole.is_finite())
 
 func close_up() -> void:
 	if is_instance_valid(earth):
@@ -1475,7 +1474,7 @@ func booted() -> bool:
 		else:
 			s.kick((ahead * randf_range(9, 12) + p.basis.x * randfn(0, 0.9) + Vector3.UP * randf_range(5, 6.4)))
 	if near:
-		learnt += 1
+		arena.hud.learn.call("stamp")
 		arena.play("punt" if not down else "stomp", null, 1.15)
 		p.body.speed += Vector3(0, -0.5, -1.0) if not down else Vector3(0, -2.0, 0)
 	return not near.is_empty()
@@ -1509,7 +1508,7 @@ func prompt() -> String:
 		return ""
 	if at_grave():
 		return "[V] Stamp them back down"
-	if learnt < 3 and strays and at_boots(looks_down()).any(func(s: Stray) -> bool: return s.mood == "crawls"):
+	if arena.hud.learnt("stamp") < 3 and strays and at_boots(looks_down()).any(func(s: Stray) -> bool: return s.mood == "crawls"):
 		return "[V] Stamp on it" if looks_down() else "[V] Kick it away"
 	return ""
 

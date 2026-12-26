@@ -1,0 +1,287 @@
+extends "res://test/test_edge.gd"
+# What's written on your view (signs.gd): one tag, one arrow, never on each other or on anything else, and each lesson only a few times.
+# docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_signs.gd -- signs    With the name of a function after it, only that.
+
+# Somebody has you, and says so.
+class Has extends RefCounted:
+	func let_go() -> void: pass
+	func says() -> String: return "[V] BEAT IT OFF YOU"
+
+func _initialize() -> void:
+	var a: Node3D = await new_game()
+	a.timer = INF
+	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["everywhere_at_once", "never_on_each_other", "what_matters_now", "only_its_own_lines", "a_few_times", "it_waits_its_turn", "from_your_grave"]:
+		clear(a)
+		await call(part, a, a.player)
+	a.free()
+	await finish()
+
+func on(a, p, n: int) -> void:
+	a.go_to_floor(n)
+	a.timer = INF
+	a.to_spawn = 0
+	clear(a)
+	a.alive = 50
+	p.god = true
+	p.health = 40 # so your heart and that number are there
+	p.max_health = 100
+	a.hud.known = {}
+	a.hud.signs.rests.clear()
+	a.hud.signs.read.clear()
+	await frames(20)
+
+# What touches a tag or an arrow.
+func touching(a) -> Array:
+	var all: Dictionary = a.hud.signs.all()
+	var bad := []
+	for mine: String in ["tag", "arrow", "friend"]:
+		if mine not in all:
+			continue
+		if not Rect2(Vector2.ZERO, a.hud.slate.size).encloses(all[mine]):
+			bad.append("%s off the screen" % mine)
+		for what: String in all:
+			if what != mine and all[mine].intersects(all[what]) and not (what == "watchers" and all[mine].position.y > 52):
+				bad.append("%s on %s" % [mine, what])
+	return bad
+
+# Everything the game has, at the same time, wherever you look.
+func everywhere_at_once(a, p) -> void:
+	var bad := {}
+	var seen := {}
+	var looked := 0
+	for n: int in [1, 3, 4, 7, 9]:
+		await on(a, p, n)
+		a.cash = 99999
+		p.guns.assign([a.Guns.make("sawed_off", 1), a.Guns.make("pistol")])
+		p.equip(0)
+		p.kit.have.assign(["drone", "drone"])
+		p.guns[0].ammo = 0
+		p.guns[0].reserve = 0
+		if a.rush.bell:
+			a.rush.mood = "lull"
+			a.rush.lasts = INF
+		a.rest.hole = p.position + Vector3(7, 0, 5)
+		for k in 14:
+			a.rest.pointing = 99.0
+			if k % 5 == 0:
+				p.graft.out_of_nothing(a, "brute", p.position + Vector3(2.6, 0.6, 1.2).rotated(Vector3.UP, k))
+				a.hud.announce("SOMETHING HAPPENED\nand this is what it was")
+				a.earn(200)
+			if k == 9:
+				a.floor_cleared()
+				await frames(20)
+				var far: Array = a.map.keys().filter(func(c: Vector2i) -> bool: return a.map[c] == "." and a.cell_center(c.x, c.y).distance_to(a.stairs_foot() * Vector3(1, 0, 1)) > 17)
+				if far:
+					p.position = a.cell_center(far[0].x, far[0].y) + Vector3.UP * (a.floor_y(n) + 0.05)
+			p.rotation.y = k * 0.93
+			p.camera.rotation.x = [0.0, -0.5, 0.35][k % 3]
+			for i in 5:
+				await frames(6)
+				looked += 1
+				for what: String in a.hud.signs.all():
+					seen[what] = seen.get(what, 0) + 1
+				for what: String in touching(a):
+					bad["%s, floor %d" % [what, n]] = [a.hud.signs.said, a.hud.signs.way_said, k]
+				if a.hud.signs.way:
+					seen["to " + a.hud.signs.way] = true
+		clear(a)
+	check(bad.is_empty(), "nothing lies on anything else, in %d looks %s" % [looked, bad])
+	check(seen.get("tag", 0) > 5 and seen.get("arrow", 0) > 60 and seen.has("gun") and seen.has("health") and seen.has("heart") and seen.has("banner") and seen.has("side"), "and there was something to lie on %s" % seen)
+	check(seen.has("to stairs") and seen.has("to goal") and seen.has("to bell") and seen.has("to limb"), "the arrow went to many of them, one after the other")
+
+# Any tag, however long, and an arrow to anywhere, together with a friend who's down.
+func never_on_each_other(a, p) -> void:
+	await on(a, p, 1)
+	var signs = a.hud.signs
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var bad := {}
+	var placed := 0
+	var asked := 0
+	for wide: float in [180.0, 330.0, 470.0, 616.0]:
+		for lines in 4:
+			await frames(3)
+			signs.moving.clear()
+			signs.fixed = false
+			var size := Vector2(wide, 56 + lines * 22)
+			signs.there.tag = signs.place(size)
+			for what: String in touching(a):
+				bad["%s, %s" % [what, size]] = signs.there.tag
+			for i in 60:
+				signs.moving.clear()
+				for which: String in ["arrow", "friend"]:
+					var to: Vector3 = p.position + Vector3(rng.randf_range(-12, 12), rng.randf_range(-1, 3), rng.randf_range(-12, 12))
+					var arrow := Rect2(-rng.randf_range(60, 130), -40, 0, 80)
+					arrow.size.x = -arrow.position.x * 2
+					var at: Variant = signs.point(to, arrow)
+					asked += 1
+					if at != null:
+						placed += 1
+						signs.takes(which, Rect2(at + arrow.position, arrow.size), true)
+				for what: String in touching(a):
+					if not what.begins_with("tag"):
+						bad[what] = [signs.moving, size]
+	check(bad.is_empty(), "wherever it goes %s" % [bad])
+	check(placed > asked * 0.95, "and there's nearly always room (%d of %d)" % [placed, asked])
+	signs.moving.clear()
+	signs.there.clear()
+	signs.fixed = false
+
+func arrow_there(a) -> bool:
+	return a.hud.signs.all().has("arrow")
+
+func what_matters_now(a, p) -> void:
+	await on(a, p, 4)
+	await frames(60)
+	check(arrow_there(a) and a.hud.signs.way == "goal", "the generators have an arrow")
+	a.cash = 99999
+	check(a.hud.signs.arrow_press() == [], "and Pack-a-Punch hasn't, before the lights are on")
+	var e = dummy(a, p.position - p.basis.z * 2.5)
+	await frames(8)
+	check(not arrow_there(a), "none with somebody in front of you")
+	e.free()
+	await frames(30)
+	check(not arrow_there(a), "and not at once when he's gone")
+	await frames(70)
+	check(arrow_there(a), "but soon")
+	p.holds.on.sewn = Has.new()
+	await frames(8)
+	check(not arrow_there(a) and a.hud.asked == "[V] BEAT IT OFF YOU", "none while something has you, and the tag says what to do")
+	p.holds.on.erase("sewn")
+	var leech = a.hatch(dummy(a, p.position - p.basis.z * 4))
+	if leech:
+		p.leech = leech
+		await frames(8)
+		check(a.hud.signs.loud() == "leech" and not arrow_there(a) and a.hud.asked == "", "with a parasite on your face there's only that")
+		p.leech = null
+	clear(a)
+	await on(a, p, 3)
+	var some: Array = a.map.keys().filter(func(c: Vector2i) -> bool: return a.map[c] == "." and absf((a.cell_center(c.x, c.y) - p.position * Vector3(1, 0, 1)).length() - 7) < 1.5)
+	var there: Vector3 = a.cell_center(some[0].x, some[0].y)
+	for mood: String in ["calm", "breath", "tide", "bell", "lull"]:
+		for b in get_nodes_in_group("arms"): # one that's at your feet already needs no arrow
+			b.free()
+		p.graft.out_of_nothing(a, "brute", there + Vector3.UP * (a.floor_y(3) + 0.6)) # it hauls itself to you
+		a.rush.mood = mood
+		await frames(20)
+		if mood in ["calm", "lull"]:
+			check(await until(func() -> bool: return arrow_there(a) and a.hud.signs.way == "limb", 9), "an arrow calls you to an arm in the %s" % mood)
+		else:
+			check(not arrow_there(a), "but nobody does in the %s" % mood)
+	a.rush.mood = ""
+
+func only_its_own_lines(a, p) -> void:
+	await on(a, p, 3)
+	p.graft.out_of_nothing(a, "brute", p.position - p.basis.z * 1.2 + Vector3.UP * 0.4)
+	check(await until(func() -> bool: return p.grabs.what == "arm" and p.grabs.tag().contains("Nail"), 3) and p.grabs.more().size() == 1, "an arm lies at your feet %s" % [p.grabs.more()])
+	p.holds.on.sewn = Has.new()
+	await frames(8)
+	check(p.grabs.what == "arm" and p.grabs.tag() == "[V] BEAT IT OFF YOU" and p.grabs.more() == [] and a.hud.signs.lines == [], "something has you, and nothing about the arm is under that %s" % [a.hud.signs.lines])
+	p.holds.on.erase("sewn")
+	a.rush.mood = ""
+
+# Whether you ever do it or not.
+func a_few_times(a, p) -> void:
+	await on(a, p, 2)
+	var signs = a.hud.signs
+	var e = dummy(a, p.position - p.basis.z * 1.3)
+	var secs := 0.0
+	var shown := 0
+	var longest := 0.0
+	var was := false
+	var began: int = Engine.get_physics_frames()
+	for i in 60 * 70:
+		await physics_frame
+		e.position = p.position - p.basis.z * 1.3
+		e.velocity = Vector3.ZERO
+		var now: bool = "throat" in a.hud.asked
+		shown += int(now and not was)
+		longest = 1 / 60.0 + (longest if was else 0.0) if now else longest
+		was = now
+		secs += float(now) / 60
+		if e.clutch:
+			break
+	check(p.grabs.what == "throat", "somebody stood there all the time (%d frames)" % (Engine.get_physics_frames() - began))
+	check(shown == 4 and secs < 9 and longest < 2.2, "GRAB HIM BY THE THROAT is there %d times, %.1f seconds in all, and then never again" % [shown, secs])
+	check(a.hud.learnt("saw Grab him by the throat") == 4 and a.hud.learnt("throat") == 0, "and that's remembered, though you never did it")
+	e.free()
+
+func it_waits_its_turn(a, p) -> void:
+	await on(a, p, 2)
+	var hud = a.hud
+	hud.banner_time = 9.0
+	hud.waiting.clear()
+	hud.announce("THE CURRENT IS BACK")
+	await frames(30)
+	hud.announce("FLOOR CLEARED +400\nTake a coffin")
+	check(hud.banner == "THE CURRENT IS BACK", "an announcement isn't pushed off by the next one")
+	await frames(110)
+	check(hud.banner.begins_with("FLOOR CLEARED") and hud.banner_time < 0.6, "which comes after it")
+	hud.announce("HOLD ON", true)
+	check(hud.banner == "HOLD ON", "but a danger doesn't wait")
+	var said := [0]
+	a.rush.mood = "tide"
+	hud.teach("a thing", "THIS IS A THING", func() -> bool: return true, func() -> void: said[0] += 1)
+	hud.teach("a thing", "THIS IS A THING", func() -> bool: return true)
+	hud.teach("gone", "THAT'S GONE", func() -> bool: return false)
+	await frames(60 * 6)
+	check(hud.banner == "HOLD ON" and said[0] == 0, "a lesson waits for the end of a tide")
+	a.rush.mood = "lull"
+	a.rush.lasts = INF
+	var other = dummy(a, p.position - p.basis.z * 3)
+	await frames(60)
+	check(hud.banner == "HOLD ON", "and until nobody's near")
+	other.free()
+	check(await until(func() -> bool: return hud.banner == "THIS IS A THING", 4) and said[0] == 1 and hud.learnt("a thing") == 1, "then you're told")
+	await frames(60 * 6)
+	hud.teach("a thing", "THIS IS A THING", func() -> bool: return true)
+	check(hud.lessons.is_empty() and hud.banner == "THIS IS A THING", "once, and what isn't true any more is left out")
+	a.rush.mood = ""
+
+# In the menu your eyes are clear and the light is always the same, whatever happens up there.
+func from_your_grave(a, p) -> void:
+	await on(a, p, 2)
+	a.floor_cleared()
+	await frames(60)
+	a.hud.lie_down()
+	var g = a.hud.grave
+	var seen := func() -> int: return a.find_children("*", "OmniLight3D", true, false).filter(func(l: Light3D) -> bool: return l.is_visible_in_tree() and l.light_energy > 0 and l.layers & get_root().get_camera_3d().cull_mask).size()
+	var up_there: int = seen.call()
+	var env: Environment = a.air
+	var look := func() -> Array: return [env.adjustment_brightness, env.adjustment_saturation, env.adjustment_contrast, env.ambient_light_energy, env.fog_density, a.moonlight.light_energy, a.city.daze.visible, a.city.air.visible, a.city.wash.visible, a.city.sky.material_override.get_shader_parameter("gloom"), a.city.sky.material_override.get_shader_parameter("flash")]
+	var pause := func(on: bool) -> void:
+		a.need_mouse = on
+		a.playing = not on
+		for i in 6:
+			await process_frame
+	await pause.call(true)
+	check(g.eye.current and g.is_in() and seen.call() <= 28 and up_there > seen.call(), "from down there you don't see the lamps of the tower, or none would be left for you (%d, %d from up there)" % [seen.call(), up_there])
+	var clear: Array = look.call()
+	await pause.call(false)
+	check(p.camera.current and seen.call() > up_there - 4, "and back up there they're all lit")
+	a.gloom = 1.0
+	a.cover = 1.0
+	a.faint = 1.0
+	a.rush.dusk = 1.0
+	a.debt.still = 1.0
+	a.city.dim = 0.2
+	a.city.flash = 1.0
+	a.city.kaboom.fire = 1.0
+	a.city.kaboom.glare = 1.0
+	a.city.kaboom.murk = 1.0
+	a.city.kaboom.since = 4.6
+	p.fall.daze = 1.0
+	p.fall.lids = 0.2
+	a.city.apply()
+	a.drain()
+	var before: Array = look.call()
+	await pause.call(true)
+	check(look.call() == clear, "whatever happens to your eyes, the lamps and the city %s, %s" % [look.call(), clear])
+	g.give_back()
+	check(look.call()[0] < 0.7 and look.call()[6] and before[6], "it's still there when you come back %s" % [look.call()])
+	a.city.dim = 1.0
+	a.city.kaboom.since = 999.0
+	a.city.kaboom.fire = 0.0
+	p.fall.daze = 0.0
+	p.fall.lids = 1.0
+	await pause.call(false)

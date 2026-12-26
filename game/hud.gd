@@ -14,6 +14,7 @@ const Eyes := preload("res://game/eyes.gd")
 const Chest := preload("res://game/chest.gd")
 const Tag := preload("res://game/tag.gd")
 const Grave := preload("res://game/grave.gd")
+const Signs := preload("res://game/signs.gd")
 const BESIDE := 240.0 # how wide the text beside the menu may be; the tests check that everything fits
 const SETTINGS := "user://settings.cfg"
 const BONE := Color("e9e0c9")
@@ -26,7 +27,10 @@ const SIZES := [14, 17, 20, 24, 30, 38, 48, 64, 84] # text only comes in these, 
 const KEYS := [["WASD", "move"], ["SHIFT", "sprint"], ["CLICK", "shoot"], ["RIGHT", "aim"], ["R", "reload"], ["SPACE", "jump"], ["C", "dodge"], ["V", "hit"], ["Q E", "lean"], ["1 2", "guns"], ["3 4", "pockets"], ["F", "buy"]]
 const PAPER := Color("d6c79c")
 const WRITING := Color("2b1c12") # on paper
+const FOLDS := 480.0 # no line on a paper tag is wider than this, or there'd be no room for it beside your heart and your gun
 const LOOK_DOWN := 30 # most of those that are left that you see
+const READS := 2.0 # seconds an announcement has before the next one takes its place
+const LESSON := 4.0 # and what teaches you something waits so long after the last one
 
 var heavy := Letters.heavy
 var plain := Letters.plain
@@ -61,7 +65,9 @@ var breathed := 0.0
 var ago := 0.0 # seconds since the sheet was last painted
 var goal_text := "" # what this floor wants from you, if it isn't only killing everybody
 var goal_share := 0.0
-var asked := "" # the prompt that's there
+var signs := Signs.new(self) # which tag and which arrow you see, and where
+var asked: String: # what that tag says
+	get: return signs.said
 var asked_for := 0.0
 var had := [] # what you carried the last time it changed
 var had_for := 0.0
@@ -76,6 +82,8 @@ var marker := 0.0
 var marker_head := false
 var banner := ""
 var banner_time := 9.0
+var waiting: Array[String] = [] # what's announced after that
+var lessons: Array[Dictionary] = [] # and what can wait until there's time to read it
 var fps := Label.new()
 var slowest := 0.0 # longest frame since the counter last changed
 var fps_time := 0.0
@@ -97,6 +105,8 @@ var arrow := Node2D.new() # claw marks towards whatever just hit you
 
 func _ready() -> void:
 	arena = console.arena
+	signs.arena = arena
+	signs.me = arena.player
 	Letters.use()
 	console.theme = Theme.new()
 	console.theme.default_font = Letters.usual
@@ -159,6 +169,7 @@ func fit_sheet() -> void:
 	sheet.size = get_window().size.max(Vector2i.ONE * 2) # as sharp as the screen
 	sheet.size_2d_override = Vector2i(get_viewport().get_visible_rect().size.max(Vector2.ONE * 2))
 	painted = -9.0
+	signs.fixed = false
 	make_letters()
 	if tag:
 		tag.fit(get_viewport().get_oversampling())
@@ -204,7 +215,7 @@ func remember() -> void:
 		known[what] = config.get_value("learnt", what)
 	learn = func(what: String) -> void:
 		known[what] = learnt(what) + 1
-		if known[what] < 12: # by then you do
+		if known[what] < 12 and DisplayServer.get_name() != "headless": # by then you do. And the tests all share one file
 			config.set_value("learnt", what, known[what])
 			config.save(SETTINGS)
 	outs = Array(config.get_value("score", "outs", [])).filter(func(n: Variant) -> bool: return n is int and n > 0)
@@ -236,6 +247,9 @@ func _process(delta: float) -> void:
 	if get_tree().paused:
 		return
 	banner_time += delta
+	if waiting and banner_time > READS:
+		banner = waiting.pop_front()
+		banner_time = 0
 	pulse = move_toward(pulse, 0, delta * 2.6)
 	marker = move_toward(marker, 0, delta * 6)
 	for t: String in ["beaten", "hurt_for", "killed_for", "floor_for", "earned_for", "asked_for", "had_for"]:
@@ -329,6 +343,7 @@ func refresh(from: Node3D, is_paused: bool) -> void:
 	eyes.rinse = arena.over and away or p.last.how != "" and p.last.t > 1.0 # and while they drag you, you have to see it
 	eyes.show_state(bad if not bare and not paused else 0.0, clampf(dread * 0.6 - 0.12, 0, 0.45) if not bare and not paused else 0.0)
 	eyes.visible = eyes.visible and (not away or arena.over)
+	arrow.visible = not away
 	if not arena.loaded: # drawn once before anyone looks, or the first blood and the first heartbeat take a whole frame
 		eyes.show_state(0.01, 0.01)
 		eyes.dab() # and what dries it
@@ -346,6 +361,9 @@ func refresh(from: Node3D, is_paused: bool) -> void:
 	ago = time - painted
 	if ago > REPAINT * 1.6 or ago > REPAINT and not stepped or ago < 0:
 		painted = time
+		if not paused and not arena.over and arena.wave > 0:
+			signs.step(clampf(ago, 0, 0.1))
+			school()
 		slate.queue_redraw()
 		sheet.render_target_update_mode = SubViewport.UPDATE_ONCE
 
@@ -400,9 +418,33 @@ func hurt_flash(angle: float) -> void:
 	create_tween().tween_property(arrow, "modulate:a", 0.0, 0.5).set_delay(0.3)
 	eyes.splash(Vector2.UP.rotated(angle), clampf((health_was - arena.player.health) / 40.0, 0.2, 1))
 
-func announce(text: String) -> void:
-	banner = text
-	banner_time = 0
+# now: it's a danger, or a new floor, and doesn't wait until you've read the last one.
+func announce(text: String, now := false) -> void:
+	if now or banner_time > READS:
+		if now:
+			waiting.clear()
+		banner = text
+		banner_time = 0
+	elif text != banner and text not in waiting:
+		waiting.append(text)
+		if waiting.size() > 3:
+			waiting.pop_front()
+
+# What you have to be told once, in all your games. It waits until nobody's near and no tide is here or about to come. still: whether
+# it's still true by then. then: what else happens at that moment.
+func teach(what: String, text: String, still: Callable, then := Callable()) -> void:
+	if learnt(what) == 0 and lessons.all(func(l: Dictionary) -> bool: return l.what != what):
+		lessons.append({what = what, text = text, still = still, then = then})
+
+func school() -> void:
+	if not lessons or signs.is_busy() or banner_time < LESSON or waiting:
+		return
+	var l: Dictionary = lessons.pop_front()
+	if l.still.is_valid() and l.still.call():
+		learn.call(l.what)
+		announce(l.text)
+		if l.then.is_valid():
+			l.then.call()
 
 # --- Drawing ---
 
@@ -421,6 +463,17 @@ func fitting(what: String, wide: float, sizes: Array, f: Font = plain) -> int:
 		if f.get_string_size(what, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x <= wide:
 			return size
 	return sizes[-1]
+
+# In as many lines as it takes to be no wider than this.
+func folded(what: String, size: int, wide: float) -> Array[String]:
+	var lines: Array[String] = [""]
+	for word in what.split(" "):
+		var longer := (lines[-1] + " " + word).lstrip(" ")
+		if lines[-1] and plain.get_string_size(longer, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > wide:
+			lines.append(word)
+		else:
+			lines[-1] = longer
+	return lines
 
 # A torn strip.
 func strip(area: Rect2, color := INK, torn := 7.0) -> void:
@@ -471,22 +524,21 @@ func paint_glass() -> void:
 	if not arena or arena.over or paused or grave and grave.eye.current:
 		return
 	ink = glass
-	if not arena.player.last.how:
-		paint_way()
-	if arena.coop:
-		for id: int in arena.coop.mates:
-			var m: Node3D = arena.coop.mates[id]
-			if m.down:
-				point_at(m.global_position + Vector3.UP, 2.5, "%s IS DOWN" % m.look().name, Color("ff5a3a"))
+	signs.moving.clear()
 	if arena.player.fall.armed() and not bare:
 		paint_cross()
 	paint_earned()
 	paint_banner()
+	if signs.goes: # after everything they must give way to
+		point_at("arrow", signs.goes[1], signs.goes[0], signs.goes[2])
+	if is_instance_valid(signs.friend):
+		point_at("friend", signs.friend.global_position + Vector3.UP, "%s IS DOWN" % signs.friend.look().name, Color("ff5a3a"))
 
 func paint() -> void:
 	if not arena or arena.over:
 		return
 	ink = slate
+	signs.there.clear()
 	if paused:
 		if arena.wave > 0:
 			paint_build()
@@ -503,10 +555,9 @@ func paint() -> void:
 		paint_boss()
 		if not arena.player.last.how:
 			paint_goal()
-		if arena.coop and arena.coop.words():
-			paint_friends()
-		else:
-			paint_prompt()
+		if shows.get("heart", 0.0) > 0:
+			signs.takes("heart", Rect2(chest.position - Vector2(50, 62), Vector2(100, 124)))
+		paint_prompt()
 
 # How much is left, scratched beside your heart. Not there while you're well.
 func paint_health() -> void:
@@ -516,7 +567,8 @@ func paint_health() -> void:
 	if seen > 0:
 		var bad := damage()
 		var at := Vector2(176, ink.size.y - 58) + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * (bad * 1.4 + pulse * bad * 4)
-		text(at, str(p.health), 64 if share < 0.3 else 48, Color(BONE.lerp(Color("ff3a26"), clampf(bad * 1.4 + pulse * 0.3, 0, 1)), seen))
+		var wide := text(at, str(p.health), 64 if share < 0.3 else 48, Color(BONE.lerp(Color("ff3a26"), clampf(bad * 1.4 + pulse * 0.3, 0, 1)), seen))
+		signs.takes("health", Rect2(at - Vector2(4, 48), Vector2(wide + 8, 54)))
 	if p.trophies and "trophies" in p.perks: # a line for each head, crossed out in fives
 		var color := Color(Color(Shop.PERKS.trophies.color).lerp(BONE, 0.3), 0.85)
 		for k in p.trophies:
@@ -529,6 +581,8 @@ func paint_health() -> void:
 # The cans you've drunk, in a row over your heart for as long as they work. A new one says what it is, and lost ones drop away.
 func paint_sodas() -> void:
 	var at := Vector2(26, ink.size.y - 216)
+	if cans:
+		signs.takes("sodas", Rect2(at - Vector2(2, 2), Vector2(34 * cans.size() + 4, 42)))
 	var newest: float = cans.values().filter(func(t: float) -> bool: return t >= 0).min() if cans.values().any(func(t: float) -> bool: return t >= 0) else 0.0
 	for id: String in Shop.Soda.sold():
 		var had: bool = cans.has(id) and cans[id] >= 0
@@ -597,6 +651,7 @@ func paint_watchers() -> void:
 	var big := lerpf(2.1, 1.35, clampf((left - 1) / 7.0, 0, 1)) * (0.8 if left > 20 else 1.0) if not boss else 1.0
 	var reach := clampf(50 + left * 12.0, 70, minf(350, ink.size.x * 0.32))
 	var middle := ink.size.x / 2
+	signs.takes("watchers", Rect2(middle - reach, 0, reach * 2, 60))
 	# The dark they come out of.
 	var black := Color(0.01, 0.015, 0.015, 0.8 * close)
 	var none := Color(black, 0)
@@ -677,6 +732,7 @@ func paint_goal() -> void:
 	var at := Vector2(ink.size.x / 2, 98 if not is_instance_valid(arena.boss) or arena.boss.health <= 0 else 146)
 	var wide := maxf(heavy.get_string_size(goal_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x, 240.0)
 	text(at, goal_text, 24, Color(BONE, seen), 0)
+	signs.takes("goal", Rect2(at.x - wide / 2 - 6, at.y - 22, wide + 12, 44))
 	var from := at + Vector2(-wide / 2, 13)
 	ink.draw_line(from, from + Vector2(wide, 1), Color(0, 0, 0, 0.6 * seen), 9)
 	ink.draw_line(from, from + Vector2(wide, 1), Color(Color("5a4a34"), seen), 4)
@@ -684,54 +740,24 @@ func paint_goal() -> void:
 	ink.draw_circle(from + Vector2(wide * goal_share, 0), 6 + sin(time * 23) * 1.6, Color(Color("ff7a2a"), 0.8 * seen))
 	ink.draw_circle(from + Vector2(wide * goal_share, 0), 3, Color(Color("fff0c0"), seen))
 
-# Where the stairs are, however far away: over them if they're in view, at the edge of the screen if not.
-func paint_way() -> void:
-	var machine = arena.press_stand()
-	if machine and (machine.press.at >= 0 and machine.press.whose < 0 or machine.press.at < 0 and arena.cash >= machine.price() and not machine.blocked()): # when it's any use to you
-		point_at(machine.global_position + Vector3.UP * 2.6, 7.0, "YOUR GUN" if machine.press.at >= 0 else "PACK-A-PUNCH", Color(machine.COLORS.pap).lerp(Color.WHITE, 0.25))
-	var to: Variant = arena.goal.next_place() if arena.goal else arena.crane.next_place() if arena.crane else null
-	if to:
-		point_at(to[0], to[2], to[1], AMBER)
-	var prize: Variant = arena.carriers.prize
-	if is_instance_valid(prize) and prize.lying:
-		point_at(prize.global_position + Vector3.UP * 1.7, 4.0, arena.Guns.ALL[prize.weapon].name, prize.color.lerp(Color.WHITE, 0.3))
-	var gather: Variant = arena.rest.next_place()
-	if gather and asked == "" and not arena.collapse:
-		point_at(gather[0], gather[2], gather[1], Color("8aff7a"))
-	var limb: Variant = arena.player.graft.points_out()
-	if limb: # nobody knows that you can, until they have
-		point_at(limb.global_position + Vector3.UP * 0.5, 2.3, "NAIL HIS ARM ON", BONE)
-	if arena.rush.bell and arena.rush.bell.wants_you():
-		point_at(arena.rush.bell.middle() + Vector3.UP * 0.5, 5.0, "A BELL", AMBER)
-	if arena.collapse:
-		var out: Array = arena.collapse.next_place()
-		if out:
-			point_at(out[0], out[2], out[1], AMBER)
-	if arena.next and asked == "": # or it'd be in front of what you're reading
-		point_at(arena.stairs_foot(), 16.0 if arena.coffins else 4.0, "STAIRS", AMBER) # closer than that it would cover their signs
-
-# Which way something is, and how far.
-func point_at(goal: Vector3, near: float, what: String, color: Color) -> void:
-	var camera: Camera3D = arena.player.camera
-	var middle := ink.size / 2
-	var seen := camera.to_local(goal)
-	var at := middle + Vector2(seen.x, -seen.y) / maxf(-seen.z, 0.01) * middle.y / tan(deg_to_rad(camera.fov / 2))
-	var room := Rect2(Vector2(150, 150), ink.size - Vector2(300, 330))
-	if seen.z > -0.5 or not room.has_point(at): # slide along to the edge
-		var way := Vector2(seen.x, -seen.y if seen.z < 0 else absf(seen.z)).normalized()
-		var reach := (room.size / 2 / way.abs().max(Vector2.ONE * 0.001))
-		at = room.get_center() + way * minf(reach.x, reach.y)
-	var far := goal.distance_to(arena.player.position)
-	if far < near:
+# Which way something is, and how far. Not at all if there's no room for it.
+func point_at(which: String, goal: Vector3, what: String, color: Color) -> void:
+	what = "%s %d m" % [what, goal.distance_to(arena.player.position)]
+	var wide := maxf(heavy.get_string_size(what, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 8, 52)
+	var size := Rect2(-wide / 2, -40, wide, 80)
+	var where: Variant = signs.point(goal, size)
+	if where == null:
 		return
+	var at: Vector2 = where
+	signs.takes(which, Rect2(at + size.position, size.size), true)
 	var bounce := sin(time * 5) * 4
 	for k in 2: # two quick cuts of a knife
 		var tip := at + Vector2(0, bounce - k * 12)
-		for wide: float in [4.5, 0.0]:
-			var paint := Color(0.02, 0.02, 0.02, 0.7) if wide else color
-			ink.draw_colored_polygon(PackedVector2Array([tip + Vector2(-19 - wide, -14 - wide), tip + Vector2(-13 + wide * 0.3, -14 - wide), tip + Vector2(3 + wide, wide * 0.6), tip + Vector2(-2, 4 + wide)]), paint)
-			ink.draw_colored_polygon(PackedVector2Array([tip + Vector2(17 + wide, -17 - wide), tip + Vector2(20 + wide, -11), tip + Vector2(1, 5 + wide), tip + Vector2(-4 - wide * 0.4, 0)]), paint)
-	text(at + Vector2(0, 28 + bounce), "%s %d m" % [what, far], 20, color, 0)
+		for fat: float in [4.5, 0.0]:
+			var paint := Color(0.02, 0.02, 0.02, 0.7) if fat else color
+			ink.draw_colored_polygon(PackedVector2Array([tip + Vector2(-19 - fat, -14 - fat), tip + Vector2(-13 + fat * 0.3, -14 - fat), tip + Vector2(3 + fat, fat * 0.6), tip + Vector2(-2, 4 + fat)]), paint)
+			ink.draw_colored_polygon(PackedVector2Array([tip + Vector2(17 + fat, -17 - fat), tip + Vector2(20 + fat, -11), tip + Vector2(1, 5 + fat), tip + Vector2(-4 - fat * 0.4, 0)]), paint)
+	text(at + Vector2(0, 28 + bounce), what, 20, color, 0)
 
 # --- Money ---
 
@@ -742,14 +768,16 @@ func paint_floor() -> void:
 	var fresh := clampf(2.0 - floor_for / 3.0, 0, 1)
 	var at := Vector2(ink.size.x - 24, 54)
 	var wide := text(at, str(arena.wave), 48, Color(BONE.lerp(AMBER, fresh), 0.95), 1)
-	text(at + Vector2(-wide - 8, 0), "FLOOR", 20, Color(BONE, 0.85), 1, plain, 5)
+	wide += 8 + text(at + Vector2(-wide - 8, 0), "FLOOR", 20, Color(BONE, 0.85), 1, plain, 5)
+	signs.takes("floor", Rect2(at.x - wide - 4, at.y - 42, wide + 8, 48))
 
 # Always there (the user missed it), and bright when it changes or you can spend it.
 func paint_money() -> void:
 	if arena.wave < 1:
 		return
 	var seen := see("cash", earned_for < 2.2 or arena.next != null or arena.shop != null, ago)
-	text(Vector2(24, 52), "$" + thousands(arena.cash), 38, Color(AMBER, lerpf(0.92, 1.0, seen)))
+	var wide := text(Vector2(24, 52), "$" + thousands(arena.cash), 38, Color(AMBER, lerpf(0.92, 1.0, seen)))
+	signs.takes("money", Rect2(20, 18, wide + 8, 40))
 
 # What you've just made, by the crosshair, all of it in one number that grows until you stop for a second.
 func paint_earned() -> void:
@@ -759,7 +787,8 @@ func paint_earned() -> void:
 	var gone := clampf((earned_for - 1.0) / 0.5, 0, 1)
 	var size: int = 20 if earned < 100 else 24 if earned < 400 else 30 if earned < 1000 else 38
 	ink.draw_set_transform(ink.size / 2 + Vector2(64, 58 - gone * gone * 30), -0.06, Vector2.ONE * slam)
-	text(Vector2.ZERO, "+%d" % earned, size, Color(AMBER.lerp(Color("ff4a2c"), clampf(earned / 900.0, 0, 1)), 1 - gone))
+	var wide := text(Vector2.ZERO, "+%d" % earned, size, Color(AMBER.lerp(Color("ff4a2c"), clampf(earned / 900.0, 0, 1)), 1 - gone))
+	signs.takes("earned", Rect2(ink.size / 2 + Vector2(60, 58 - size - gone * gone * 30), Vector2(wide + 8, size + 6)), true)
 	ink.draw_set_transform(Vector2.ZERO)
 
 static func thousands(n: int) -> String:
@@ -790,6 +819,8 @@ func paint_side() -> void:
 				var thing: Dictionary = Shop.Kit.ALL[p.kit.have[i]]
 				at.y -= label(at, str(i + 3), thing.name, Color(thing.color), seen, false)
 	at.x = ink.size.x - 16
+	if seen > 0 and at.y < ink.size.y - 20:
+		signs.takes("side", Rect2(at.x - 200, at.y, 216, ink.size.y - at.y))
 	var full: Array = p.smith.gauge() if p.gun.visible else []
 	if full: # what's fitted to your gun, and whether it's ready
 		var ready: bool = full[1] >= 0.999
@@ -821,6 +852,7 @@ func paint_levers() -> void:
 	var at := ink.size - Vector2(16 - 30 * (1 - seen), 20)
 	for it: Array in [["F", "climb out"], ["R", "blow it up"], ["C", "ram them"], ["SPACE", "jets"], ["RIGHT", "grab. Let go: throw. Keep on: crush"], ["CLICK", "cannon"]].slice(0 if worn else 2): # there's no way back once it's going up
 		at.y -= label(at, it[0], it[1], AMBER, seen, false)
+	signs.takes("levers", Rect2(at.x - 380, at.y, 396, ink.size.y - at.y))
 	if not worn:
 		text(at + Vector2(-8, -16) + Vector2(randf_range(-2, 2), randf_range(-2, 2)), "IT'S GOING UP", 48, AMBER if fmod(time, 0.24) < 0.12 else Color("ff2a1c"), 1)
 
@@ -866,7 +898,8 @@ func paint_cross() -> void:
 	var empty: bool = s.mag and p.weapon().ammo == 0 and p.reloading <= 0 and s.get("mode") != "swing" and not s.has("heat") and not p.weapon().has("away")
 	if empty: # right where you look
 		var beats := 0.6 + 0.4 * sin(time * 16)
-		var where := at + (Vector2(-13, 62) if asked == "" else Vector2(40, -14)) # not on a paper tag
+		var where := at + (Vector2(-13, 62) if not signs.said or not signs.area.intersects(Rect2(at + Vector2(-20, 56), Vector2(44, 44))) else Vector2(40, -14)) # not on a paper tag
+		signs.takes("empty", Rect2(at + Vector2(-60, 56), Vector2(120, 44)), true)
 		if p.one.alone() and not p.one.reloads(p.weapon()) and not p.holds.has("club"): # you need the other hand for that
 			if p.holds.has("throat"): # and somebody's in it
 				key(where, "V", 20)
@@ -924,6 +957,7 @@ func paint_boss() -> void:
 	gash(at, 286 * share, 9.5 + pulse * 1.2, BLOOD)
 	gash(at, 280 * share, 4.5 + sin(time * 5) * 0.8, Color("ff4a30"))
 	text(at + Vector2(0, 42), arena.Boss.NAMES[arena.boss.kind], 30, BONE, 0)
+	signs.takes("boss", Rect2(at.x - 296, at.y - 18, 592, 66))
 
 # A cut with ragged lips, this far to both sides.
 func gash(at: Vector2, long: float, high: float, color: Color) -> void:
@@ -943,6 +977,7 @@ func paint_stab() -> void:
 	var now: bool = arena.player.stab.ready()
 	var at := Vector2(ink.size.x / 2, ink.size.y * 0.89) + (Vector2(randf_range(-4, 4), randf_range(-4, 4)) if now else Vector2.ZERO)
 	var s = arena.player.stab
+	signs.takes("tag", Rect2(at.x - 142, at.y - 48, 284, 86))
 	strip(Rect2(at.x - 142, at.y - 48, 284, 86), Color(0.25, 0.01, 0.0, 0.9) if now else INK, 14)
 	key(at + Vector2(-116, -31 + (5 if now else 0)), "F", 38)
 	if not now:
@@ -954,6 +989,7 @@ func paint_stab() -> void:
 func paint_leech(says: String, grip: float, or_else := "") -> void:
 	var down := fmod(time, 0.24) < 0.12
 	var at := Vector2(ink.size.x / 2 + randf_range(-3, 3) * (0.3 + grip), ink.size.y * 0.78 + randf_range(-2, 2) * grip)
+	signs.takes("tag", Rect2(at.x - 180, at.y - 46, 370, 132 if or_else else 104))
 	key(at + Vector2(-176, -32 + (6 if down else 0)), "F", 38)
 	text(at + Vector2(-112, 14), says, 64, BONE if down else Color("ff4a34"), -1)
 	for k in 26: # it comes off tooth by tooth
@@ -964,39 +1000,24 @@ func paint_leech(says: String, grip: float, or_else := "") -> void:
 		text(at + Vector2(0, 80), or_else, 24, BONE, 0, plain, 5)
 
 func paint_prompt() -> void:
-	if arena.player.stab.how:
-		if arena.player.stab.how == "hold":
-			paint_stab()
-		return
-	if arena.player.leech:
-		paint_leech("RIP IT OFF", arena.player.grip)
-		return
-	if arena.player.reach.how in ["bitten", "tug"]:
-		paint_leech("TEAR LOOSE" if arena.player.reach.how == "bitten" else "TEAR IT OUT", arena.player.reach.grip, "" if arena.player.reach.how == "bitten" else "S lets it have it")
-		return
-	var grabs = arena.player.grabs
-	var what: String = grabs.tag()
-	var stands: bool = grabs.what != "shop" or not arena.shop or what != arena.shop.prompt() # nothing you'd pay for
-	if what == "" and arena.haunt:
-		what = arena.haunt.prompt()
-	var shove: String = arena.Enemy.Brink.prompt(arena.player)
-	if shove and (what == "" or grabs.what == "throat" and not arena.player.holds.says()): # at an edge that's worth more
-		what = shove
-	if what == "" and arena.crane:
-		what = arena.crane.prompt()
-	if what == "" and arena.player.holds.now().is_empty():
-		what = arena.debt.prompt()
-	if what == "":
-		what = arena.rest.prompt()
-	var bell: bool = what == "" and arena.rush.bell != null
-	if bell:
-		what = arena.rush.bell.prompt()
-	if what != asked:
-		if asked == "":
-			asked_for = 0
-		asked = what
+	match signs.loud():
+		"stab":
+			if arena.player.stab.how == "hold":
+				paint_stab()
+			return
+		"leech":
+			paint_leech("RIP IT OFF", arena.player.grip)
+			return
+		"tear":
+			paint_leech("TEAR LOOSE" if arena.player.reach.how == "bitten" else "TEAR IT OUT", arena.player.reach.grip, "" if arena.player.reach.how == "bitten" else "S lets it have it")
+			return
+		"friends":
+			paint_friends()
+			return
+	var what: String = signs.said
 	if what == "":
 		return
+	var stands: bool = signs.kind != "take" or arena.player.grabs.what != "shop" or not arena.shop # nothing you'd pay for
 	var usable := what.begins_with("[")
 	var button := what.get_slice("]", 0).substr(1) if usable else ""
 	what = what.substr(button.length() + 3) if usable else what
@@ -1005,34 +1026,38 @@ func paint_prompt() -> void:
 	if "  $" in what: # on a corner of its own
 		cost = "$" + thousands(int(what.get_slice("  $", 1)))
 		what = what.get_slice("  $", 0)
-	var room := ink.size.x - 120
-	var size := fitting(what, room, [24, 20, 17])
-	var width := plain.get_string_size(what, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + first
+	var size := fitting(what, FOLDS - first, [24, 20])
+	var said := folded(what, size, FOLDS - first)
 	var price := heavy.get_string_size(cost, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x + 22 if cost else 0.0
-	var more: Array[String] = arena.rush.bell.details() if bell else arena.shop.details() if not stands else grabs.more()
+	var width: float = said.map(func(line: String) -> float: return plain.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x).max() + first
+	var more := []
+	for line: String in signs.lines:
+		more.append_array(folded(line, 17, FOLDS))
 	var wide := width + price
-	for line in more:
+	for line: String in more:
 		wide = maxf(wide, plain.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x)
 	wide += 56
-	var high := 56.0 + more.size() * 22
+	var taller := (said.size() - 1) * (size + 3.0)
+	var high := 56.0 + taller + more.size() * 22
 	var poor: bool = usable and not stands and arena.cash < arena.shop.price()
 	var swings := exp(-asked_for * 7) * cos(asked_for * 19) # it's held up to you
-	var at := Vector2(ink.size.x / 2, ink.size.y * 0.72)
-	if arena.player.edge.how or arena.player.edge.helping or arena.player.last.lies(): # out of the way of your hand, a friend's face, and whoever has your boot
-		at = Vector2(ink.size.x - wide / 2 - 40, ink.size.y * 0.46)
+	var here: Rect2 = signs.place(Vector2(wide, high))
+	signs.takes("tag", here)
+	var at := here.position + Vector2(wide / 2, 36)
 	ink.draw_set_transform(at + Vector2(0, swings * 50), -0.018 + swings * 0.12)
 	paper(Rect2(-wide / 2, -36, wide, high), PAPER if usable else PAPER.darkened(0.22), 3)
 	ink.draw_circle(Vector2(-wide / 2 + 12, -36 + high / 2), 4.5, Color("1a120c"))
 	var x := -(width + price) / 2 + 6
 	if usable:
 		key(Vector2(x, -24), button, 20)
-	text(Vector2(x + first, 0), what, size, WRITING, -1, plain, 0)
+	for i in said.size():
+		text(Vector2(x + first, i * (size + 3)), said[i], size, WRITING, -1, plain, 0)
 	if cost:
 		text(Vector2(x + width + 14, 3), cost, 30, Color("a3130c") if poor else Color("2f5a1c"), -1, heavy, 0)
 		if poor:
 			ink.draw_line(Vector2(x + width + 8, 0), Vector2(x + width + price, -18), Color("a3130c"), 4)
 	for i in more.size():
-		text(Vector2(0, 25 + i * 22), more[i], 17, Color("8a1c10") if i == 0 and more.size() > 1 else Color(WRITING, 0.86), 0, plain, 0)
+		text(Vector2(0, taller + 25 + i * 22), more[i], 17, Color("8a1c10") if i == 0 and more.size() > 1 else Color(WRITING, 0.86), 0, plain, 0)
 	ink.draw_set_transform(Vector2.ZERO)
 
 # When you're down, when you help someone, and when the others aren't there yet.
@@ -1042,8 +1067,8 @@ func paint_friends() -> void:
 	var big := fitting(said[0], ink.size.x - 80, [48, 38, 30, 24], heavy)
 	if arena.player.down:
 		at += Vector2(randf_range(-1, 1), randf_range(-1, 1)) * (1 + pulse * 3)
-	text(at, said[0], big, Color("ff4a34") if arena.player.down else BONE, 0)
-	text(at + Vector2(0, 27), said[1], 17, BONE, 0, plain, 5)
+	var wide := maxf(text(at, said[0], big, Color("ff4a34") if arena.player.down else BONE, 0), text(at + Vector2(0, 27), said[1], 17, BONE, 0, plain, 5))
+	signs.takes("tag", Rect2(at.x - wide / 2 - 4, at.y - big, wide + 8, big + 34 + 26 * float(said[2] >= 0)))
 	if said[2] >= 0:
 		for k in 30: # scratches, one after the other
 			var there: bool = k < said[2] * 30
@@ -1061,6 +1086,8 @@ func paint_banner() -> void:
 	var landed := lines[0].length() * each + 0.09
 	var shakes := maxf(1 - maxf(banner_time - 0.05, 0) / (landed + 0.15), 0) * 7
 	var from := Vector2(ink.size.x / 2 - wide / 2, 204) + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shakes
+	if banner_time < 2.2:
+		signs.takes("banner", Rect2(ink.size.x / 2 - wide / 2 - 8, 204 - size, wide + 16, size + (48 if lines.size() > 1 else 10)), true)
 	for shade: bool in [true, false]:
 		var x := 0.0
 		for i in lines[0].length():

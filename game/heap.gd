@@ -811,7 +811,8 @@ func shows_rise(before: float) -> void:
 		arena.play("unearth", from_hole, 0.8, 4)
 		if not arena.rest.named: # while there's only earth to see. The letters are gone when it stands there and looks at you
 			arena.rest.named = true
-			arena.hud.announce("THE REST OF THEM\nshoot it in two")
+			arena.hud.announce("THE REST OF THEM" + ("\nshoot it in two" if arena.hud.learnt("heap") < 3 else ""))
+			arena.hud.learn.call("heap")
 		arena.player.shake = maxf(arena.player.shake, 0.5)
 	for k in 4:
 		if now(before, 0.15 + k * 0.2):
@@ -1273,7 +1274,9 @@ func deed(what: String, where: Vector3, to: Vector3, much: float) -> void:
 		"slams":
 			if not skulls and not known and act == "hunts":
 				known = true
-				arena.hud.announce("IT HAS NO HEAD\nkeep still, and it can't find you")
+				if arena.hud.learnt("no head") < 3:
+					arena.hud.learn.call("no head")
+					arena.hud.announce("IT HAS NO HEAD\nkeep still, and it can't find you")
 			arena.play("topple", where, 0.7, 4)
 			arena.play("street_quake", where, 1.1, -2)
 			arena.dig(where + Vector3.UP * 0.1, 1.4 * much)

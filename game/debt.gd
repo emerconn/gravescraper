@@ -43,7 +43,6 @@ const SAYS := 2.4 # seconds after the first one ever that you're told
 const STUCK := ["sign", "door", "light", "railing", "tyre", "hub"] # what they landed on
 const GLARE := Color("ff0a02")
 
-static var known := false # you've been told that they come back, since you opened the page
 
 var arena: Node3D
 var climbing: Array[Dictionary] = []
@@ -164,14 +163,13 @@ func catches(r: Dictionary, e: Node3D) -> void:
 
 # The first time ever: how you learn that they come back, and that you can look.
 func lesson() -> void:
-	if known or DisplayServer.get_name() == "headless":
+	if arena.hud.learnt("held on") > 0 or DisplayServer.get_name() == "headless":
 		return
 	for r in climbing:
 		if r.held and r.by == me() and hanging(r) and since - r.when > SAYS:
-			known = true
-			sound("handhold", arena.player.position + Vector3.DOWN * 7, 1.2, 0)
-			sound("answer", arena.player.position + Vector3.DOWN * 6, 0.8, 2)
-			arena.hud.announce("THAT ONE HELD ON\nWalk on into the edge, and look down")
+			arena.hud.teach("held on", "THAT ONE HELD ON\nWalk on into the edge, and look down", func() -> bool: return r in climbing and r.held and hanging(r), func() -> void:
+				sound("handhold", arena.player.position + Vector3.DOWN * 7, 1.2, 0)
+				sound("answer", arena.player.position + Vector3.DOWN * 6, 0.8, 2))
 			return
 
 func lie_down(r: Dictionary) -> void:
@@ -877,7 +875,7 @@ func crumbles(edge: Array, much: float) -> void:
 
 # What the display says when you're at the edge and have never seen one of them.
 func prompt() -> String:
-	return "[W] On into the edge, and look down: something hangs there" if hint and not arena.player.ledge.out_there() and phase == "" else ""
+	return "[W] Look over the edge: something hangs there" if hint and not arena.player.ledge.out_there() and phase == "" else ""
 
 # How many have come up to the edge without anybody noticing yet (hud.gd).
 func unnoticed() -> int:

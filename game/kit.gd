@@ -67,7 +67,7 @@ func keys() -> void:
 				me.arena.play("deny")
 			elif have[i] == "mech" and me.arena.is_cleared():
 				me.arena.play("deny")
-				me.arena.hud.announce("NOT NOW\nthere's a floor over your head")
+				me.arena.hud.announce("NOT NOW\nthere's a floor over your head", true)
 			else:
 				begin(i)
 

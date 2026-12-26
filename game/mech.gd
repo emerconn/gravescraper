@@ -1381,7 +1381,7 @@ func complain(delta: float) -> void:
 func go_critical() -> void:
 	turn_to("critical")
 	beeps = 0
-	arena.hud.announce("IT'S GOING UP")
+	arena.hud.announce("IT'S GOING UP", true)
 	arena.play("meltdown")
 	steam(24)
 

@@ -26,6 +26,7 @@ const CRUMBS := 60
 const OUT := {stone = 8.3, line = 0.9, walls = 13.5, sooner = 10.8, click = 7.0} # seconds after you got out: until the first line is on your stone, and each after it; until there's anything on the walls, and how soon that is if you move the mouse, or click
 const GLOOM := 0.2 # how much light there is besides the moon and your lamp
 const CODE := 1.16 # metres across, of the code whoever scans it becomes the tower with (haunt.gd)
+const LAMPS := 1 << 10 # the layer all the lamps of the tower are on, so you don't see them from down here. Only 32 lights are ever drawn: there are more up there once a floor is cleared, and none was left for you
 const LEANS := 1.62 # how near the stone comes with it, so a phone can read it
 
 var arena: Node3D
@@ -631,6 +632,8 @@ func give_back() -> void:
 	wind.stop()
 	var p = arena.player
 	p.camera.current = true
+	eye.cull_mask = 0xFFFFF
+	arena.city.apply()
 	p.body.speed.y -= 2.2 # you were just lying down
 	p.neck.speed.x += 1.4
 
@@ -651,6 +654,32 @@ func climb() -> void:
 # Whoever doesn't want the view to move by itself isn't flown anywhere either.
 func still() -> bool:
 	return hud.movement.value < 0.15
+
+# Whether you lie in it, and not on your way down or up. Then nothing that happens up there changes what you see: not its lamps, its
+# dark, its fire, or whatever is wrong with your eyes. city.gd asks this as well.
+func is_in() -> bool:
+	return eye.current and landed and rising < 0 and how in ["menu", "pause", "death"]
+
+var looked := 0.0 # seconds until it looks for new lamps up there
+
+# In every frame that you see from here.
+func clear_eyes(delta: float) -> void:
+	var within := is_in()
+	var sees := 0xFFFFF & ~LAMPS if within else 0xFFFFF
+	looked -= delta
+	if within and (sees != eye.cull_mask or looked <= 0 and not get_tree().paused):
+		looked = 1.0
+		for kind: String in ["OmniLight3D", "SpotLight3D"]:
+			for l: Light3D in arena.find_children("*", kind, true, false):
+				if not is_ancestor_of(l):
+					l.layers = LAMPS # everybody else sees that layer too, so it can stay like that
+	if sees != eye.cull_mask:
+		eye.cull_mask = sees
+		arena.city.apply() # which doesn't run while the game stands still
+	if within:
+		arena.air.ambient_light_energy = GLOOM
+		for what: String in ["saturation", "contrast", "brightness"]:
+			arena.air.set("adjustment_" + what, 1.0)
 
 func noise(what: String, pitch := 1.0, louder := 0.0) -> void:
 	if what not in Sfx.all:
@@ -693,9 +722,7 @@ func _process(delta: float) -> void:
 		come_to_light(delta)
 	hear(delta)
 	arena.air.ambient_light_energy = GLOOM # city.gd puts it back
-	if how != "death": # whatever was wrong with your eyes, you can see down here
-		for what: String in ["saturation", "contrast", "brightness"]:
-			arena.air.set("adjustment_" + what, 1.0)
+	clear_eyes(delta)
 	if landed and randf() < delta * (0.9 if how != "death" else 3.5):
 		crumble(2 if how != "death" else 5, 0.4)
 	fall(delta)

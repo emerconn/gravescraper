@@ -59,6 +59,7 @@ const ALL := {
 	club = {rank = 1, needs = LEFT, leaves = MOVE | DODGE | JUMP | LOOK | SHOOT | HURT}, # and then only their arm (club.gd)
 	collar = {rank = 1, needs = LEFT, leaves = MOVE | DODGE | JUMP | LOOK | SHOOT | HURT}, # or a friend, by it, to pull their arm out of the box
 }
+const STRONG := 3 # the rank from which on something has you, and not you something
 # These don't need the same of you, and still can't be both: off your feet you can't pull a cord down there, or hold on to a post.
 const APART := {lifted = ["cord", "rail"]}
 
@@ -188,13 +189,6 @@ func use() -> bool:
 			return true
 	return not can_you(USE)
 
-# Lines under that tag.
-func more() -> Array:
-	for held: String in on:
-		if has(held) and on[held].has_method("more"):
-			return on[held].more()
-	return []
-
 # V, which hits what has you. False if it's your gun that has to do it.
 func hit() -> bool:
 	for held: String in on:
@@ -208,10 +202,11 @@ func show_at(base: Vector3, delta: float) -> void:
 		if has(held) and on[held].has_method("show_at"):
 			on[held].show_at(base, delta)
 
-func says() -> String:
+# What the paper tag says about it, and the lines under that (signs.gd). strong: about what has you, or about what you have in your hand.
+func said(strong: bool) -> Array:
 	for held: String in ALL: # the strongest first
-		if on.has(held) and has(held) and on[held].has_method("says"):
-			var said: String = on[held].says()
-			if said:
-				return said
-	return ""
+		if (ALL[held].rank >= STRONG) == strong and on.has(held) and has(held) and on[held].has_method("says"):
+			var what: String = on[held].says()
+			if what:
+				return [what, on[held].more() if on[held].has_method("more") else []]
+	return []

@@ -85,24 +85,28 @@ func can_take(kind: String, thing: Variant) -> bool:
 func says(kind: String, thing: Variant) -> String:
 	return call("says_" + kind, thing) if is_instance_valid(thing) else ""
 
-# What the paper tag says: about this, or about what has you.
-func tag() -> String:
-	var urgent: String = me.holds.says()
-	if not urgent:
-		urgent = me.flight.risk()
-	var said := urgent if urgent else says(what, it) if what else ""
-	if not said:
-		said = me.edge.offers()
-	return said if said else me.flight.tag()
+# What a paper tag says about this, and the lines under it.
+func said() -> Array:
+	var on_it := says(what, it) if what else ""
+	return [on_it, call("more_" + what, it) if has_method("more_" + what) else []] if on_it else []
 
-# A line under that.
+# What there is to say about your hands, whether or not there's room for it on your view (signs.gd).
+func tag() -> String:
+	var all := hands()
+	return all[0] if all else ""
+
 func more() -> Array[String]:
 	var lines: Array[String] = []
-	if what and has_method("more_" + what) and is_instance_valid(it):
-		lines.assign(call("more_" + what, it))
-	if not what and me.holds.says():
-		lines.assign(me.holds.more())
+	var all := hands()
+	lines.assign(all[1] if all else [])
 	return lines
+
+func hands() -> Array:
+	for about: String in ["held", "risk", "holding", "take", "arm", "throat", "over", "kick"]:
+		var all: Array = me.arena.hud.signs.call("tag_" + about)
+		if all:
+			return all
+	return []
 
 # Of all these the nearest that isn't further than this, or too far to the side.
 func closest(all: Array, near: float, ahead: float) -> Node3D:
@@ -173,6 +177,7 @@ func take_wrist(m: Node3D) -> void: Wrist.new(me, m, arena.coop.mates.find_key(m
 
 func find_shop() -> Variant: return arena.shop
 func says_shop(s: Node3D) -> String: return s.prompt()
+func more_shop(s: Node3D) -> Array[String]: return s.details()
 func take_shop(s: Node3D) -> void: s.use()
 
 func find_coffin() -> Variant:

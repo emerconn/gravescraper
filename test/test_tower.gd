@@ -376,7 +376,7 @@ func in_the_open() -> void:
 		Input.action_press("forward")
 		await secs(0.3)
 		check(t.has("grip") and p.dragged != Vector3.ZERO and flat_to(p.position, mid) < 0.4 and p.head.position.y < 1.4, "it holds you, and pulls you down (%.2f)" % p.head.position.y)
-		check(h.prompt() != "" or Haunt.lessons.rise > 4, "you're told what to do")
+		check(h.prompt() != "" or a.hud.learnt("tower rise") > 4, "you're told what to do")
 		match how:
 			"tears loose":
 				p.stamina = 1.0

@@ -157,13 +157,18 @@ func over_it(a, p) -> void:
 	check(fell.is_empty(), "a dodge backwards or sideways never does %s" % [fell])
 	check(stopped > 2, "the stone holds you, and you feel how close that was (%d)" % stopped)
 	# Cornered, with your back to it, or right in front of it: Space
+	a.debt.climbing.clear()
 	for turn: float in [0.0, PI]:
 		e = await at_edge(a, p, 0.1)
 		p.rotation.y += turn
 		var key := "forward" if turn == 0 else "back"
 		Input.action_press(key)
 		await frames(50)
-		check(p.edge.how == "" and p.grabs.tag() == "[SPACE] Over the edge", "%s, against the parapet, the tag says there's a way out: %s" % [key, p.grabs.tag()])
+		check(p.edge.how == "" and p.grabs.tag() == "", "%s, against the parapet, and with nobody after you no tag sends you over it: %s" % [key, p.grabs.tag()])
+		dummy(a, p.position - e.off * 4)
+		await frames(2)
+		check(p.edge.how == "" and p.grabs.tag().begins_with("[SPACE] Over the edge"), "but when they have you there, it says there's a way out: %s" % p.grabs.tag())
+		clear(a)
 		await tap("jump")
 		await frames(30)
 		Input.action_release(key)
@@ -485,10 +490,13 @@ func all_of_them(a, p) -> void:
 
 # Leaning out (ledge.gd) with somebody behind you, and those who climb up the outside of the tower (debt.gd).
 func from_below(a, p) -> void:
+	a.debt.climbing.clear() # nobody you threw off before this hangs there
 	var e := await at_edge(a, p, 0.1)
 	Input.action_press("forward")
 	await frames(70)
-	check(p.ledge.over > 0.9 and p.grabs.tag() == "[SPACE] Over the edge", "you lean out, and the tag says you could go on: %s" % p.grabs.tag())
+	check(p.ledge.over > 0.9 and p.grabs.tag() == "", "you lean out, and nothing tells you to go on: %s" % p.grabs.tag())
+	await frames(300)
+	check(p.ledge.over > 0.9 and p.grabs.tag().begins_with("[SPACE] Over the edge"), "until you've looked down there for a while: %s" % p.grabs.tag())
 	p.safe = -1
 	p.hurt(5, p.position - e.off)
 	Input.action_release("forward")

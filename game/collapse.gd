@@ -168,7 +168,7 @@ func start(from: Node3D = null) -> void:
 		arena.player.suit.leave()
 	over = arena.next # the crown of the tower is the first to come
 	arena.next = null
-	arena.hud.announce("RUN\nWhere light comes up, jump in")
+	arena.hud.announce("RUN\nWhere light comes up, jump in", true)
 	arena.play("street_quake")
 	arena.play("stonefall", arena.player.position + Vector3.UP * 14, 0.7, 4)
 	arena.play("girder", arena.player.position + Vector3.UP * 9, 0.7, 4)
@@ -1338,6 +1338,8 @@ func _process(delta: float) -> void:
 			wayout.show_step(delta)
 		return
 	arena.gloom = minf(arena.gloom, 0.3)
+	if arena.city.is_below():
+		return
 	# The nearer it is, the less you see, the more shakes.
 	var mine: float = top - n + 0.9 * (goes_at(n, arena.cell_of(arena.player.position)) if n in plans else 0.0)
 	var near := clampf(1.15 - (mine - front) / 1.1, 0, 1) if t > HEAD_START * 0.6 else 0.15

@@ -21,7 +21,8 @@ const STAYS := 1.6 # seconds each of them does at least,
 const ALL_GO := 9.0 # and until so long after it began, and then they all come for you
 const KNOWS := 3.6 # metres; near enough to read its tag
 
-static var known := false # you've rung one
+var known: bool: # you've rung one, in any of your games
+	get: return arena.hud.learnt("bell") > 0
 
 var arena: Node3D
 var look := "gallows"
@@ -263,7 +264,7 @@ func struck(at: Vector3, way: Vector3) -> void:
 # It begins to swing.
 func swing(secs: float) -> void:
 	rung = true
-	known = true
+	arena.hud.learn.call("bell")
 	total = secs
 	left = secs
 	turn = PI / 2 - 0.5
@@ -382,7 +383,7 @@ func can_read() -> bool:
 func wants_you() -> bool:
 	if can_read():
 		arena.rush.told = true
-	return not known and not arena.rush.told and number < 4 and not dumb and not rung and arena.rush.bell == self and arena.rush.mood in ["calm", "lull"] and not arena.next
+	return not known and not arena.rush.told and number < 4 and not dumb and not rung and arena.rush.bell == self and arena.rush.mood == "lull" and not arena.next
 
 func prompt() -> String:
 	if not can_read() or rung:
@@ -390,14 +391,12 @@ func prompt() -> String:
 	if known: # you only want to hit it
 		var off: Vector3 = middle() - arena.player.camera.global_position
 		return "[V] RING IT" if not dumb and off.length() < 2.6 and off.normalized().dot(-arena.player.camera.global_basis.z) > 0.8 else ""
-	return "TOO LATE. IT'S LOST ITS TONGUE" if dumb else "[V] RING IT, OR SHOOT IT"
+	return "TOO LATE. IT'S LOST ITS TONGUE" if dumb else "SHOOT IT: THEY ALL COME NOW"
 
 func details() -> Array[String]:
 	var all: Array[String] = []
-	if dumb and not known:
-		all.assign(["ring the next one before the last of them come:", "all of them at once, and dead before it hangs still: one more coffin"])
-	elif not known:
-		all.assign(["everybody who's left comes at once, and to the bell first", "all dead before it hangs still: one more coffin"])
+	if not known and number > 1: # you've never seen a coffin on the first floor
+		all.assign(["ring the next one before the last of them come" if dumb else "all dead before it hangs still: one more coffin"])
 	return all
 
 # --- Those who want it ---

@@ -43,6 +43,8 @@ const SWAYS := 1.6 # seconds before you sway again at an open edge
 const SLOPE := 20.0 # degrees the floor has to lean, and you slide off it (lean.gd)
 const BIG := 3.4 # metres an explosion reaches that takes you over. Smaller ones only make you sway
 const PINNED := 0.3 # seconds with your weight against the parapet, until the tag says you could go over it
+const STAYS := 5.0 # and until it does without anybody being after you
+const CORNERED := 5.0 # metres; who's that near is after you
 const TEACHES := 2 # times it says what you can do
 
 var me: CharacterBody3D
@@ -349,9 +351,13 @@ func vault() -> bool:
 	arena.hud.learn.call("vault")
 	return true
 
-# What the tag says before that.
+# What the tag says before that: when they've got you with your back to it, or you've looked over it for a while and stay there. Never above
+# somebody who hangs on that wall: you were sent there to look at him, and whoever does what a tag says would jump off the tower.
 func offers() -> String:
-	return "[SPACE] Over the edge" if pinned > PINNED and how == "" and arena.hud.learnt("vault") < TEACHES and me.holds.can_you(me.Holds.JUMP) else ""
+	if pinned < PINNED or how or arena.hud.learnt("vault") >= TEACHES or not me.holds.can_you(me.Holds.JUMP) or arena.debt.climbing.any(func(r: Dictionary) -> bool: return r.by == arena.debt.me()):
+		return ""
+	var after_you: bool = arena.near(me.position, CORNERED).any(func(e: Node3D) -> bool: return e.health > 0 and e.rising <= 0 and not e.parts and not e.upset)
+	return "[SPACE] Over the edge, and hang there by one hand" if after_you or pinned > STAYS else ""
 
 # Something hits you while you stand near an edge: a blast, the wind of a KABOOM, a friend. Returns whether that takes you over it.
 func shoved(way: Vector3, what := "blow", near := 1.5) -> bool:

@@ -1520,7 +1520,7 @@ func start_wave() -> void:
 		coop.net.tell("wave", [wave, to_spawn])
 	if goal:
 		player.last.goes_on()
-	hud.announce("FLOOR %d\n%s" % [wave, goal.title() if goal else Floors.TWISTS[twist()].name if twist() else "PACK-A-PUNCH IS OUT THERE" if Floors.has_press(wave) else Floors.theme(tower_seed, wave).name])
+	hud.announce("FLOOR %d\n%s" % [wave, goal.title() if goal else Floors.TWISTS[twist()].name if twist() else "PACK-A-PUNCH IS OUT THERE" if Floors.has_press(wave) else Floors.theme(tower_seed, wave).name], true)
 	danger.quiet = 0
 	danger.knock = 0 if boss_due else 1.3
 
@@ -1943,7 +1943,7 @@ func go_back(floor_number: int) -> void:
 		splats.multimesh.visible_instance_count = 0
 		player.position = by_stairs(0, 6.5) + Vector3.UP * (floor_y(wave) + 0.05)
 		player.velocity = Vector3.ZERO
-		hud.announce("FLOOR %d\nAS YOU LEFT IT" % wave)
+		hud.announce("FLOOR %d\nAS YOU LEFT IT" % wave, true)
 		site.finish()
 		memory.stir(site, 4.0))
 

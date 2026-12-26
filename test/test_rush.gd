@@ -513,9 +513,9 @@ func bells() -> void:
 		await frames(3)
 		aim(p, b.middle())
 	await fresh.call()
-	R.Bell.known = false
+	a.hud.known.erase("bell")
 	await before.call(2.4)
-	check("RING IT" in R.bell.prompt() and R.bell.details().size() == 2, "a tag says what it does")
+	check("SHOOT IT" in R.bell.prompt() and R.bell.details().size() == 1, "a tag says what it does")
 	# Whatever you shoot with
 	var deaf := []
 	for id: String in a.Guns.ALL:
@@ -624,7 +624,7 @@ func bells() -> void:
 	a.tower_seed = 1
 	a.Floors.made.clear()
 	await begin(a, 1)
-	R.Bell.known = false
+	a.hud.known.erase("bell")
 	R.told = false
 	await comes_to(a, "lull")
 	check(R.tide == 1 and not R.bell.dumb and R.bell.wants_you(), "on floor 1 it's there until the last of them come")
@@ -632,7 +632,7 @@ func bells() -> void:
 	await frames(3)
 	check(R.bell.dumb and a.to_spawn > 0, "and then it's too late")
 	p.position = R.bell.under() + R.bell.global_basis.z * 1.5
-	check("TOO LATE" in R.bell.prompt() and R.bell.details().size() == 2, "which it tells you, and what it's good for")
+	check("TOO LATE" in R.bell.prompt() and R.bell.details().is_empty(), "which it tells you, and nothing about coffins yet")
 	a.tower_seed = 3
 	a.Floors.made.clear()
 	# With a KABOOM on its way

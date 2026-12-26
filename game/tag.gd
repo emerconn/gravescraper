@@ -141,6 +141,18 @@ func _process(delta: float) -> void:
 		pen.queue_redraw()
 		sheet.render_target_update_mode = SubViewport.UPDATE_ONCE
 
+# Where that is on the screen, so nothing is written over it (signs.gd).
+func area() -> Rect2:
+	if not is_visible_in_tree():
+		return Rect2()
+	var eye: Camera3D = arena.player.camera
+	var half: float = WIDE / 2 * 1.04
+	var top: Vector3 = card.position
+	var there := Rect2(eye.unproject_position(global_transform * (top + Vector3(-half, 0.12 * WIDE, 0))), Vector2.ZERO)
+	for corner: Vector2 in [Vector2(half, 0.12 * WIDE), Vector2(-half, -WIDE * 0.83), Vector2(half, -WIDE * 0.83)]:
+		there = there.expand(eye.unproject_position(global_transform * (top + Vector3(corner.x, corner.y, 0))))
+	return there
+
 # 0 with plenty in it, 1 with nothing.
 static func urgent(p, g: Dictionary) -> float:
 	var s: Dictionary = g.stats

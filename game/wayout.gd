@@ -429,7 +429,7 @@ func show_step(delta: float) -> void:
 		buries(delta)
 		morning()
 		return
-	if run.how != "slide":
+	if run.how != "slide" or arena.city.is_below():
 		return
 	var env: Environment = arena.air
 	arena.gloom = 0.0

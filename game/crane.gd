@@ -691,7 +691,7 @@ func gives(k: int) -> void:
 	c.state = "groans"
 	c.left = 0
 	c.t = 0
-	arena.hud.announce("HOLD ON")
+	arena.hud.announce("HOLD ON", true)
 	arena.play("strain", get_parent().position + c.at, 0.7, 6)
 	arena.play("groan_steel" if "groan_steel" in arena.Sfx.all else "teeter", get_parent().position + c.at, 0.6, 5)
 	arena.lean.kick(c.way, 7)

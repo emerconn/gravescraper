@@ -1298,7 +1298,7 @@ func deed(what: String, where: Vector3, to: Vector3, much: float) -> void:
 			if much > 0.9:
 				chief.dim_lamps(1.0)
 				if act == "comes":
-					arena.hud.announce(Boss.NAMES[kind])
+					arena.hud.announce(Boss.NAMES[kind], true)
 		"gust": # from its wings
 			arena.play("gale", where)
 			for k in 10:

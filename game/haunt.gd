@@ -75,7 +75,6 @@ const DEEDS := ["lamp", "door", "rise", "steam", "roof", "sky", "hold", "knock",
 const POKES := 1 << 20 # instead of a cell: one of them
 const PRINTS := 30 # footprints with nobody in them
 
-static var lessons := {} # how often you've been told what to do about something
 
 var arena: Node3D
 var whose := -1 # whose game it's in, if that's a friend's
@@ -736,8 +735,8 @@ func hands_of(t: Dictionary) -> Array:
 	return [t.hand, t.get("other")].filter(func(h: Variant) -> bool: return is_instance_valid(h))
 
 # The first few times you're told what to do about it.
-static func lesson(what: String) -> void:
-	lessons[what] = lessons.get(what, 0) + 1
+func lesson(what: String) -> void:
+	arena.hud.learn.call("tower " + what)
 
 # On a paper tag, by hud.gd.
 func prompt() -> String:
@@ -745,7 +744,7 @@ func prompt() -> String:
 	if p.suit or p.down:
 		return ""
 	for t in touches:
-		if t.spoiled or lessons.get(t.what, 0) > 4:
+		if t.spoiled or arena.hud.learnt("tower " + t.what) > 4:
 			continue
 		if t.has("grip"):
 			return "[C] TEAR YOUR LEG LOOSE"
