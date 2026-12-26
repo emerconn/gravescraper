@@ -373,6 +373,7 @@ func rise(delay: float) -> void:
 	up.tween_callback(func() -> void: arena.by_itself(arena.dig.bind(global_position + Vector3.UP * (DEPTH + 0.1), 0.8))) # everybody has their own
 	up.tween_property(self, "position:y", to, 0.9).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	if lid:
+		up.tween_callback(func() -> void: arena.play("coffin_open", global_position, randf_range(0.83, 1.12)))
 		up.tween_property(lid, "rotation:y", -1.95, 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 # Everybody's dead, and Pack-a-Punch goes. If your gun is in there, you get it back, finished.
@@ -385,7 +386,7 @@ func close_down() -> void:
 func hand_back() -> void:
 	var p = arena.player
 	p.take_back()
-	arena.play("rack", null, 0.8, 3)
+	arena.play("return_gun")
 	arena.burst(global_position + Vector3.UP * 1.5, Color(p.weapon().stats.glow), 40)
 	arena.hud.announce(p.weapon().stats.name)
 
@@ -395,6 +396,7 @@ func sink(delay := 0.0) -> void:
 	var down := create_tween()
 	if lid:
 		down.tween_property(lid, "rotation:y", 0.0, 0.3).set_delay(delay)
+		down.tween_callback(func() -> void: arena.play("coffin_shut", global_position, randf_range(0.86, 1.09)))
 	down.tween_callback(func() -> void: arena.by_itself(arena.dig.bind(global_position + Vector3.UP * 0.1, 0.5)))
 	down.tween_property(self, "position:y", position.y - DEPTH, 0.7).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	down.tween_callback(queue_free)
@@ -449,10 +451,10 @@ func _physics_process(delta: float) -> void:
 			if fate == "jackpot":
 				arena.hud.announce("JACKPOT")
 				arena.burst(global_position + Vector3.UP * 1.5, Color("ffd84a"), 60)
-			arena.play("wonder" if fate or Guns.ALL[item].has("wonder") else "buy")
+			arena.play("jackpot" if fate or Guns.ALL[item].has("wonder") else "prize", global_position)
 		elif int(rolling * 8) != before:
 			show_gun(Guns.ALL.keys().pick_random())
-			arena.play("deny")
+			arena.play("lot", global_position, 0.78 + 0.31 * (ROLL_TIME - rolling))
 	elif offer > 0:
 		offer -= delta
 		if offer <= 0:
@@ -579,7 +581,7 @@ func within(far: float) -> bool:
 func use() -> void:
 	var cost := price()
 	if blocked() or arena.cash < cost:
-		arena.play("deny")
+		arena.play("lot", global_position, 0.78 + 0.31 * (ROLL_TIME - rolling))
 		return
 	arena.cash -= cost
 	var p = arena.player
@@ -588,30 +590,30 @@ func use() -> void:
 			p.add_perk(item)
 			arena.burst(global_position + Vector3.UP * 1.3, Color(PERKS[item].color), 50)
 			arena.hud.announce(PERKS[item].name)
-			arena.play("wonder")
+			arena.play("blessing")
 			arena.coffin_taken(self)
 		"redeal":
 			arena.deal_coffins()
-			arena.play("buy")
+			arena.play("redeal")
 		"ammo":
 			p.guns.map(p.fill)
-			arena.play("mag_in", null, 0.8, 3)
+			arena.play("bandolier")
 		"heal":
 			p.health = p.max_health
-			arena.play("heal")
+			arena.play("transfuse")
 		"box":
 			if offer > 0:
 				p.take(item, int(fate == "jackpot"))
 				offer = 0
 				show_gun("")
-				arena.play("buy")
+				arena.play("claim")
 			else:
 				item = roll()
 				rolling = ROLL_TIME
 				var luck := randf()
 				fate = "jackpot" if luck < JACKPOT else "bite" if luck > 1 - BITES and arena.wave >= BITES_FROM and not p.leech else ""
 				arena.wake(2 + mini(arena.wave / 4, 4))
-				arena.play("roar", global_position, 1.5, -2)
+				arena.play("rouse_box", global_position)
 				arena.dig(global_position + global_basis.z * 0.8, 0.8)
 		"pap":
 			if press.offering:
@@ -627,21 +629,20 @@ func use() -> void:
 					arena.coop.net.tell("press", [arena.wave, g.id, g.level])
 		"gun":
 			p.take(item)
-			arena.play("buy")
+			arena.play("buy_gun")
 		"soda":
-			arena.play("collision", global_position, 1.5, 2) # it drops into the tray
+			arena.play("can_tray", global_position)
 			p.kit.drink(item)
 		"way":
 			arena.choose_way(offers)
 		"fit":
 			p.fit(item)
-			arena.play("rack", null, 0.9, 3)
-			arena.play("clack", null, 1.3)
+			arena.play("install")
 			arena.hud.announce(Guns.FITS[item].name)
 		"kit":
 			gifted = true
 			p.kit.add(item)
-			arena.play("rack", null, 1.1, 2)
+			arena.play("case_latch")
 			arena.hud.announce(Kit.ALL[item].name)
 
 # No gun in there. You get your money back, and a parasite in your face.
@@ -650,7 +651,7 @@ func bite() -> void:
 	fate = ""
 	arena.cash += BOX_PRICE
 	arena.hud.announce("IT BITES")
-	arena.play("shriek", global_position, 1.1, 3)
+	arena.play("bite_box", global_position)
 	arena.spray(global_position + Vector3.UP * 1.2, global_basis.z, 1.5)
 	arena.hatch(self)
 

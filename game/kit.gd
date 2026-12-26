@@ -107,7 +107,7 @@ func take_up(what: String, thing: Node3D) -> void:
 		h.position = Vector3(side * 0.3, -0.8, -0.3)
 		me.camera.add_child(h)
 		me.grabbing.append(h)
-	arena.play("swing", null, 0.7, -2)
+	arena.play("unpack", null, 0.85 if how in ["pit", "drone"] else 1.08)
 
 # Something got hold of you, or knocked you down. You still have it.
 func cancel() -> void:

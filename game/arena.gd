@@ -1369,7 +1369,7 @@ func _physics_process(delta: float) -> void:
 	if player.position.y < level.position.y - FLOOR_H * 2 and not player.dragged: # nobody should ever get there, but it would never end
 		player.position = by_stairs(0, 1.5) + Vector3.UP * (level.position.y + 0.05) # the iron coffin goes along with you
 		player.velocity = Vector3.ZERO
-		play("strain")
+		play("recovered")
 	stain()
 	catch_up()
 	insta -= delta
@@ -1870,15 +1870,14 @@ func power_up(kind: String) -> void:
 	match kind: # each also has a sound of its own, so you know what you got
 		"insta":
 			insta = POWER_TIME
-			play("roar", null, 1.35, 2)
+			play("instant")
 		"double":
 			double = POWER_TIME
 			# Two spills of change after the heavy release.
 			get_tree().create_timer(0.11, false).timeout.connect(play.bind("coins", null, 0.85))
 			get_tree().create_timer(0.24, false).timeout.connect(play.bind("coins", null, 1.1, -2))
 		"ammo":
-			play("mag_in", null, 0.8, 3)
-			get_tree().create_timer(0.28, false).timeout.connect(play.bind("rack", null, 0.8, 3))
+			play("full_load")
 			for g in player.guns:
 				player.fill(g)
 			if player.suit:

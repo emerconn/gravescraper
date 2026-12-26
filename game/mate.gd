@@ -472,7 +472,7 @@ func lets_fall(what: String, i: int, speed: Vector3) -> void:
 			var can := Soda.can(what.substr(4))
 			add_child(can)
 			can.global_position = parts[-1].global_position - global_basis.y * 0.2
-			arena.toss(can, speed, "clack")
+			arena.toss(can, speed, "can_drop")
 			can.free()
 	elif gun:
 		var part: Node3D = gun.get_node_or_null(what)

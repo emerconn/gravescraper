@@ -20,6 +20,8 @@ const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	coffin_open = 5.0, coffin_shut = 5.0, rouse_box = 6.0, forge_open = 6.0, vise = 6.0, die_stamp = 8.0,
+	quench = 6.0,
 	coffin_bell = 13.0, damned = 11.0, lightning = 26.0, discharge = 9.0, catch_fire = 6.0, crackle = 5.0,
 	dragon_breath = 8.0, cable_snap = 7.0, granite = 8.0, blade_turn = 6.0,
 	idle_motor = 2.5, sputter = 6.0, diesel = 8.0, batter = 7.0, giving = 8.0, doorburst = 9.0,
@@ -47,6 +49,11 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	coffin_open = -5.0, coffin_shut = -4.0, blessing = 2.0, redeal = 0.0, bandolier = 2.0, transfuse = 1.0,
+	buy_gun = 1.0, case_latch = 1.0, install = 2.0, unpack = -5.0, rouse_box = 1.0, lot = -6.0, prize = 2.0,
+	jackpot = 4.0, bite_box = 5.0, claim = 1.0, can_tray = 1.0, can_tab = 2.0, drink = 0.0, rush_soda = 0.0,
+	crumple = 2.0, toss_can = -5.0, can_drop = 0.0, forge_open = 0.0, vise = 3.0, die_stamp = 4.0, quench = 0.0,
+	return_gun = 2.0, instant = 3.0, full_load = 3.0, recovered = 0.0,
 	coffin_bell = 3.0, chime = -14.0, damned = 5.0, vane = -12.0, lightning = 11.0, jar_step = -1.0, jar_full = 1.0,
 	discharge = 4.0, mains = -1.0, catch_fire = 1.0, charred = 0.0, crackle = -5.0, dragon_breath = 3.0,
 	ashes = -4.0, urn_full = 2.0, clay_launch = 5.0, pottery = 3.0, impale = 4.0, boards = 1.0, wick = -1.0,
@@ -115,6 +122,7 @@ const VOICES := 18 # sounds at once; beyond that the small ones make way
 const SMALL := ["feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	coffin_open = 2, coffin_shut = 2, rouse_box = 1, lot = 2,
 	coffin_bell = 1, damned = 2, lightning = 1, discharge = 2, mains = 2, catch_fire = 3, charred = 2, crackle = 3,
 	dragon_breath = 2, ashes = 2, pottery = 2, fizzing = 2, hauling = 2, shred = 2, grind_bone = 2, monument_hit = 2,
 	granite = 2, blade_turn = 2, smoked = 2, glaze = 2, skid = 2, ice_fall = 2,
@@ -420,6 +428,7 @@ static func recipes() -> Dictionary:
 						t = [[0, 0.19 if heavy else 0.065, 0.94, vary(217), 54, 0.001, 21 if heavy else 59]]}
 	Foley.voices(r)
 	Foley.guns(r)
+	Foley.market(r)
 	Foley.smith(r)
 	Foley.inside(r)
 	Foley.tower(r)

@@ -284,6 +284,19 @@ func encounter(a, which: String) -> bool:
 			assert("jar_full" in a.heard and "discharge" in a.heard, str(a.heard.keys()))
 			p.smith.strike_down(p.position + Vector3.FORWARD * 5, p.weapon().stats)
 			await create_timer(2.6).timeout
+		"market":
+			a.cash = 99999
+			var box = a.stand("box", "", p.position + Vector3.FORWARD * 2, 0.0, 0.0)
+			await create_timer(0.4).timeout
+			box.use()
+			box.fate = "jackpot"
+			await create_timer(2.7).timeout
+			assert("lot" in a.heard and "jackpot" in a.heard, str(a.heard.keys()))
+			box.use()
+			await create_timer(0.6).timeout
+			p.kit.drink(a.Shop.Soda.sold()[0])
+			await create_timer(3.8).timeout
+			assert("can_tab" in a.heard and "drink" in a.heard and "crumple" in a.heard, str(a.heard.keys()))
 		"archery":
 			p.endless = false
 			for weapon: String in ["bow", "crossbow"]:

@@ -77,21 +77,19 @@ static func drink(kit: RefCounted, delta: float) -> void:
 	right.position = right.position.lerp(Vector3(0.36, -0.8, -0.3) if t < 0.16 or t > 0.62 else where + Vector3(0.045, 0.085, 0.03) if t < OPENS else Vector3(0.16, 0.0, -0.36), 1 - exp(-delta * (20 if t < 0.62 else 9)))
 	right.rotation = Vector3(0.3, 0.5, 0.6)
 	if kit.once(OPENS):
-		arena.play("click", null, 1.5, 6)
-		arena.play("steam", null, 1.8, 2)
+		arena.play("can_tab")
 		foam(me, where + Vector3(0, 0.07, 0), Color("fff4dc"), 14)
 		me.wrist.speed += Vector3(0.5, 0.4, 0)
 	for k in 3:
 		if kit.once(GULPS[k]):
-			arena.play("plop", null, 1.35 - k * 0.1, 4)
+			arena.play("last_drop" if k == 2 else "drink", null, 1.07 - k * 0.14)
 			me.neck.speed += Vector3(0.45, randf_range(-0.2, 0.2), 0)
 			me.body.speed.y -= 0.12
 			foam(me, where + Vector3(0.01, -0.03, -0.02), Color(Perks.ALL[id].color).lightened(0.3), 5)
 	if kit.once(GULPS[2] + 0.12):
 		give(kit)
 	if kit.once(CRUSHED):
-		arena.play("clack", null, 0.8, 4)
-		arena.play("crack", null, 1.7, -4)
+		arena.play("crumple")
 		me.neck.speed.x -= 0.4
 		me.shake = maxf(me.shake, 0.25)
 	if prop and t > CRUSHED:
@@ -99,8 +97,8 @@ static func drink(kit: RefCounted, delta: float) -> void:
 		prop.scale = Vector3(1 + 0.35 * flat, 1 - 0.5 * flat, 1 + 0.15 * flat)
 	if kit.once(THROWN):
 		me.neck.speed += Vector3(-0.3, 0.5, 0)
-		arena.play("swing", null, 1.5, -2)
-		arena.toss(prop, me.camera.global_basis * Vector3(-3.5, 2.2, -5) + me.velocity, "clack")
+		arena.play("toss_can")
+		arena.toss(prop, me.camera.global_basis * Vector3(-3.5, 2.2, -5) + me.velocity, "can_drop")
 		if arena.coop:
 			arena.coop.net.tell("falls", ["can " + id, 0, me.camera.global_basis * Vector3(-3.5, 2.2, -5) + me.velocity])
 		prop.queue_free()
@@ -114,7 +112,7 @@ static func give(kit: RefCounted) -> void:
 	me.add_perk(kit.soda)
 	kit.soda = ""
 	kit.arena.hud.announce(perk.name)
-	kit.arena.play("power", null, 1.2)
+	kit.arena.play("rush_soda")
 	me.neck.speed += Vector3(1.0, 0, 0)
 	me.shake = maxf(me.shake, 0.4)
 	var rush = kit.arena.burst(me.camera.global_position - me.camera.global_basis.z * 0.9 - Vector3.UP * 0.7, Color(perk.color), 40, 0.03)

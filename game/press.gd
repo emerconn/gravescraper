@@ -81,7 +81,7 @@ func take(gun_id: String, gun_level: int, where: Transform3D, by := -1) -> void:
 	for s in steam:
 		s.emitting = true
 	motor = arena.play_on("gears", global_position, 0.68)
-	arena.play("steam", global_position + BED, 0.78)
+	arena.play("forge_open", global_position + BED)
 
 func show_gun(which: int) -> void:
 	for old in held.get_children():
@@ -117,7 +117,7 @@ func _physics_process(delta: float) -> void:
 	if is_instance_valid(motor):
 		motor.pitch_scale = 0.68 + minf(at, DONE) * 0.18
 	if before < IN and at >= IN:
-		arena.play("lock", global_position + BED, 0.6, 5)
+		arena.play("vise", global_position + BED)
 	for hit: float in SIDES + TOP:
 		if before < hit and at >= hit:
 			arena.by_itself(strike.bind(hit in TOP))
@@ -131,7 +131,7 @@ func _physics_process(delta: float) -> void:
 		offering = true
 		for s in steam:
 			s.emitting = false
-		arena.play("steam", global_position + BED, 1.26, 1)
+		arena.play("quench", global_position + BED)
 
 func closeness() -> float:
 	return clampf(1.3 - global_position.distance_to(arena.player.position) / 8, 0, 1)
@@ -144,7 +144,7 @@ func strike(above: bool) -> void:
 		p.direction = global_basis.z + Vector3.UP * 0.5
 		p.spread = 60
 		p.fastest = 5
-	arena.play("hammer", spot, 0.74 if above else 1.06, 1 if above else 0)
+	arena.play("die_stamp" if above else "hammer", spot, randf_range(0.92, 1.08))
 	arena.player.shake = maxf(arena.player.shake, 0.5 * closeness())
 	held.rotation += Vector3(randfn(0, 0.12), randfn(0, 0.05), randfn(0, 0.07))
 
