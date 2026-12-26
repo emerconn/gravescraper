@@ -77,10 +77,15 @@ func made_up() -> void:
 	var hopeless := Computer.new(1000.0 / 60, 300, 20).run(60)
 	check(hopeless.judge.level() == 0 and hopeless.judge.share >= Quality.LEAST and hopeless.went.size() < 9, "one that never gets there draws as little as it can, and no less (%s)" % [hopeless.went])
 	# The main thread
-	var lame := Computer.new(1000.0 / 60, 5, 20).run(40)
+	var idle := Computer.new(1000.0 / 60, 5, 20).run(120)
+	check(Quality.EASES or idle.went.is_empty(), "a slow processor loses nothing as long as that wouldn't help it (%s)" % [idle.went])
+	var lame := Computer.new(1000.0 / 60, 5, 20)
+	lame.judge.eases = true
+	lame.run(40)
 	check(lame.judge.most < 3 and lame.judge.share == 1.0 and lame.judge.why == "processor", "a slow processor beside a good chip has less to do, and stays sharp (%s)" % [lame.went])
 	var stubborn := Computer.new(1000.0 / 60, 5, 20)
 	stubborn.stubborn = true
+	stubborn.judge.eases = true
 	stubborn.run(120)
 	check(stubborn.judge.level() == 3 and stubborn.went.size() == 4, "and if that's no use, it gets everything back (%s)" % [stubborn.went])
 	# Saving power, which looks the same to whoever only counts frames

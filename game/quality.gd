@@ -72,6 +72,7 @@ const SHADOWS := [0.1, 45.0, 45.0, 45.0] # metres to where the moon throws any. 
 const LOOKS := 1.5 # seconds that it looks at, twice, before it does something
 const PROVES := 20.0 # and how long something new has to go well
 const AGAIN := 300.0 # until it tries again what didn't work, and twice as long each time after that
+const EASES := false # whether a lower level is less work for the main thread. Nothing in the game is yet: whoever adds the first (shadows from every lamp, wind) turns it on, and then a slow processor steps down as well
 const AFTER_BLAST := 25.0 # seconds after a KABOOM
 
 static var level := 3
@@ -107,6 +108,7 @@ class Judge:
 	var why := "" # it last went down
 	var hoped := [] # what the main thread had before it was given less, and how long it worked then
 	var innocent := false # it was no use
+	var eases := EASES
 
 	func level() -> int:
 		var n := 3
@@ -173,7 +175,7 @@ class Judge:
 		well = 0
 		# Who is it waiting for? If it's neither, then the browser is saving power, or something else is busy. Less to draw wouldn't help.
 		var by_chip := chip > long and chip - work > long * 0.4 # it still wasn't done with one picture when the next was begun. In Chrome it's five behind by then
-		var by_thread := not innocent and most > 0 and (work > long * 0.85 or long > 17.5 and long < (work + beat) * 1.05)
+		var by_thread := eases and not innocent and most > 0 and (work > long * 0.85 or long > 17.5 and long < (work + beat) * 1.05)
 		slow = slow + 1 if by_chip or by_thread else 0
 		if slow < 2:
 			return false
