@@ -147,6 +147,7 @@ render_mode unshaded, cull_front, depth_draw_never, fog_disabled, shadows_disabl
 uniform float cover = 0.5;
 uniform float flash = 0.0;
 uniform float wind = 0.3;
+uniform float gloom = 0.0;
 uniform vec3 moon = vec3(0.3, 0.6, 0.7);
 varying vec3 dir;
 """ + Kaboom.NOISE + Kaboom.LOOK + """
@@ -171,6 +172,7 @@ void fragment() {
 	puff += vec3(0.75, 0.8, 1.0) * flash * smoothstep(0.35, 0.8, noise(q * 0.7 + floor(TIME * 3.0))) * 1.5;
 	puff += (burning * 0.8 + vec3(0.9, 0.17, 0.04) * fire * (0.3 + 0.7 * exp(-up * 1.6))) * (0.45 + 1.1 * c); // lit from below
 	color = mix(color, puff, cloud * 0.92) + flash * vec3(0.1, 0.11, 0.15);
+	color *= 1.0 - gloom * 0.93 * (1.0 - flash);
 	ALBEDO = through_air(color, CAMERA_POSITION_WORLD, d, 1e6);
 }
 """
@@ -491,11 +493,15 @@ func apply() -> void:
 	var fire: float = kaboom.fire
 	var glare: float = kaboom.glare
 	var thick: float = now.fog + kaboom.murk * 0.035
-	env.fog_density = thick + arena.gloom * 0.022
-	env.fog_light_color = now.haze.lerp(Color("8a3a18"), fire * 0.55 + kaboom.murk * 0.3).lerp(Color("040607"), arena.gloom * 0.8) # what's far away in there is only dark
+	# On a floor you've come back to there's nothing but the dark: out in the open it closes in around you, the whole city has gone
+	# out and the moon is a dead red disc. Only lightning shows you the rest of it, for half a second.
+	var gloom: float = arena.gloom * (1 - fire)
+	var out: float = gloom * (1 - arena.cover)
+	env.fog_density = thick + gloom * 0.022 + out * 0.035 * (1 - flash * 0.9)
+	env.fog_light_color = now.haze.lerp(Color("8a3a18"), fire * 0.55 + kaboom.murk * 0.3).lerp(Color("030405").lerp(Color("3c4658"), flash * (1 - arena.cover)), maxf(gloom * 0.8, out)) # what's far away in there is only dark
 	env.background_color = now.haze
 	env.ambient_light_color = now.light.lerp(Color("ff8a4a"), fire * 0.55).lerp(Color("ffd9a8"), glare)
-	env.ambient_light_energy = (0.6 + flash * 0.5) * (1 - arena.cover * 0.45) * (1 - arena.gloom * 0.3) + fire * 0.12 + glare * 0.5
+	env.ambient_light_energy = (0.6 + flash * 0.5) * (1 - arena.cover * 0.45) * (1 - gloom * 0.3) * (1 - out * 0.35 * (1 - flash)) + fire * 0.12 + glare * 0.5
 	env.adjustment_brightness = dim * (1 + glare * 0.6)
 	# There's only one light for all of the outside. The fire has it first, low and long, and then the moon gets it back.
 	var moon: DirectionalLight3D = arena.moonlight
@@ -506,11 +512,14 @@ func apply() -> void:
 			+ arena.MOONLIGHT * (1 - smoothstep(0, kaboom.SWELL, kaboom.since)) # or it gets darker first
 		moon.light_color = Color("ff7a30").lerp(Color("ffd29a"), glare)
 	else:
-		moon.light_energy = arena.MOONLIGHT * smoothstep(MOON_BACK, MOON_BACK + 5, kaboom.since) * (1 - arena.gloom * 0.4) + flash * 2.4
+		moon.light_energy = arena.MOONLIGHT * smoothstep(MOON_BACK, MOON_BACK + 5, kaboom.since) * (1 - gloom * 0.4) * (1 - out * 0.72) + flash * 2.4
 		moon.light_color = Color("c4dccb").lerp(Color("c8d4ff"), flash)
-	arena.moonlit.albedo_color = Color("d9e6c4").lerp(Color("c8401c"), minf(fire * 1.6, 1)).lerp(Color("5a2c16"), kaboom.murk) # through the smoke
+	moon.light_specular = 1 - gloom # or in a flash of lightning every stain on the floor is a white square
+	arena.moonlit.albedo_color = Color("d9e6c4").lerp(Color("c8401c"), minf(fire * 1.6, 1)).lerp(Color("5a2c16"), kaboom.murk).lerp(Color("3a0b06"), gloom) # through the smoke
 	var paint: Dictionary = kaboom.look()
-	paint.haze = now.haze.lerp(Color("5a2c16"), kaboom.murk)
+	paint.haze = now.haze.lerp(Color("5a2c16"), kaboom.murk).lerp(Color("030405").lerp(Color("2c3644"), flash), gloom * 0.92)
+	paint.power *= 1 - gloom * 0.97
+	paint.power_was *= 1 - gloom * 0.97
 	paint.thick = thick
 	paint.roof = arena.floor_y(maxi(arena.wave, 1))
 	paint.high = arena.player.position.y - STREET + 40 # over your roof, however high that is
@@ -528,6 +537,7 @@ func apply() -> void:
 	var s: ShaderMaterial = sky.material_override
 	s.set_shader_parameter("cover", now.clouds)
 	s.set_shader_parameter("flash", flash)
+	s.set_shader_parameter("gloom", gloom)
 	s.set_shader_parameter("wind", now.wind)
 	towers.material_override.set_shader_parameter("flash", flash)
 	var falling := maxf(now.rain, now.snow * 0.8)

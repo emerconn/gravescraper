@@ -1206,6 +1206,9 @@ func shoot(g: Dictionary) -> void:
 	recoil[hand] = 1.0
 	jump_back(g.id)
 	flash_time = 0.04 if not s.has("flies") else 0.0
+	flash.omni_range = 7 + 11 * arena.gloom # where there's no other light you see by your shots
+	flash.light_energy = 1 + 3.5 * arena.gloom
+	flash.light_specular = 0.5 - 0.42 * arena.gloom
 	if s.has("shells"): # the empty one hits the floor
 		get_tree().create_timer(randf_range(0.35, 0.6), false).timeout.connect(arena.play.bind("casing"))
 	flash_mesh.position.x = hands[hand].position.x
@@ -1396,7 +1399,9 @@ func bullets(s: Dictionary) -> void:
 				ricochet(e, s, color)
 		if shot.wall:
 			arena.burst(shot.end, Color("ffc060"), 5)
-			if arena.shell:
+			if shot.what.has_meta("lamp"): # the last one there was (memory.gd)
+				shot.what.get_meta("lamp").goes_out()
+			elif arena.shell:
 				arena.shell.shot(shot, s, dir)
 			if i == 0 and not s.has("blast"):
 				get_tree().create_timer(0.085, false).timeout.connect(arena.play.bind("impact", shot.end)) # any sooner and the gun hides it

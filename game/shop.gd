@@ -46,24 +46,70 @@ var racks: Array[Dictionary] = [] # at the gunsmith's, each with what it is, whe
 var racked := [] # the guns those are for
 var to_rack: Array[Dictionary] = [] # still to come, one after another, because each is a gun to build
 var fate := "" # of the box: a gun, "jackpot" or "bite"
-var waits := false # it has stood here since you left, on a floor you've come back to in the dark: you can't use it any more (memory.gd)
+var waits := false # it has stood here since you left, on a floor you've come back to: you can't use it any more (memory.gd)
+var boards: Node3D # nailed over the lid of a coffin you turned down
+var gaping := false # and somebody broke out of it (vigil.gd)
 
 func _ready() -> void:
 	add_to_group("shops")
 	build()
 	if waits:
 		remove_from_group("shops")
-		if lid: # a coffin still stands open, and glows a little
-			lid.rotation.y = -1.35
 		for part: Node3D in find_children("*", "Label3D", false, false) + find_children("*", "OmniLight3D", false, false):
-			if part is Label3D or not lid:
-				part.hide()
-			else:
-				part.light_energy *= 0.55
-		if not lid: # its edges ran on the same power
-			for m: MeshInstance3D in find_children("*", "MeshInstance3D", false, false):
-				if m.material_override is StandardMaterial3D and m.material_override.emission_energy_multiplier > 1.5 and m.material_override.emission != Color.BLACK:
-					m.material_override = arena.slate
+			part.hide()
+		for m: MeshInstance3D in find_children("*", "MeshInstance3D", false, false): # its edges ran on the same power
+			if m.material_override is StandardMaterial3D and m.material_override.emission != Color.BLACK:
+				m.material_override = arena.slate
+		if lid:
+			nail_shut()
+
+# You turned it down, so it's shut for good: three boards across it, big nails, and what was in it only as a mark on the lid.
+func nail_shut() -> void:
+	shown.reparent(lid, false)
+	shown.position = Vector3(0.49, 1.56, 0.05)
+	shown.scale = Vector3(0.62, 0.62, 0.2)
+	boards = Node3D.new()
+	boards.position = Vector3(0, 0, 0.31)
+	add_child(boards)
+	var parts := []
+	for b: Array in [[0.52, 0.16, "6e5232"], [1.12, -0.13, "7d5f3a"], [1.74, 0.21, "64492c"]]:
+		var along := Vector2.from_angle(b[1])
+		parts.append([Vector3(0, b[0], 0), Vector3(1.24, 0.17, 0.05), b[2], b[1]])
+		for side: float in [-0.5, -0.4, 0.42, 0.51]:
+			parts.append([Vector3(along.x * side, b[0] + along.y * side + 0.03 * signf(fmod(side * 10, 2) - 0.5), 0.035), Vector3(0.045, 0.045, 0.03), "26282a"])
+	show_boxes(parts, boards)
+
+# Somebody hits the lid from inside.
+func jolt(hard: float) -> void:
+	if not is_instance_valid(boards) or gaping:
+		return
+	var give := create_tween().set_parallel()
+	lid.rotation.y = -0.16 * hard
+	boards.rotation = Vector3(0.07 * hard, 0, randf_range(-0.09, 0.09) * hard)
+	boards.position.z = 0.31 + 0.11 * hard
+	rotation.x = 0.055 * hard
+	give.tween_property(lid, "rotation:y", 0.0, 0.16)
+	give.tween_property(boards, "position:z", 0.31 + 0.03 * hard, 0.16)
+	give.tween_property(self, "rotation:x", 0.0, 0.2)
+
+# And is out.
+func burst_open() -> void:
+	gaping = true
+	var out := global_basis.z
+	for k in 13: # the lid in planks, and the boards
+		var size := Vector3(randf_range(0.12, 0.3), randf_range(0.35, 1.0), 0.06) if k < 7 else Vector3(randf_range(0.3, 0.7), 0.17, 0.05) if k < 11 else Vector3(0.1, 0.12, 0.05)
+		var look := Arena.matte(Color(["5e3a20", "4a2c18", "6e5232"][k % 3]).darkened(randf() * 0.3))
+		arena.gib_body(Arena.mesh_box(size, look), Transform3D(global_basis * Basis(Vector3.BACK, randfn(0, 0.5)), to_global(Vector3(randf_range(-0.35, 0.35), randf_range(0.4, 1.9), 0.4))), AABB(-size / 2, size),
+			out * randf_range(3, 9) + global_basis.x * randfn(0, 2.4) + Vector3.UP * randf_range(1, 4), look)
+	for big: bool in [false, true]:
+		var chips = arena.burst(global_position + Vector3.UP * 1.2 + out * 0.3, Color("6a4c30"), 26 if big else 46, 0.2 if big else 0.07)
+		chips.direction = out + Vector3.UP * 0.3
+		chips.spread = 60
+		chips.slowest = 2
+		chips.fastest = 11
+		chips.life = 1.1
+	lid.hide()
+	boards.hide()
 
 func build() -> void:
 	if kind == "coffin":
@@ -449,7 +495,7 @@ func _physics_process(delta: float) -> void:
 			lamps[k].visible = cans[k].visible and (mine or randf() > 0.015)
 	if kind == "fit":
 		restock(delta)
-	if kind == "coffin":
+	if kind == "coffin" and not waits:
 		shown.rotation.y += delta * 1.4
 		shown.position.y = 1.28 + sin(Time.get_ticks_msec() / 500.0) * 0.04
 	if rolling > 0:

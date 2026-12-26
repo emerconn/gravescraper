@@ -155,6 +155,9 @@ var cover := 0.0 # 1 when there's a ceiling over you
 var gloom := 0.0 # 1 on a floor you've come back to, with its lamps out
 var dry := 0.0 # and 1 when nothing falls on you, also because the next floor hangs over you
 var next: Node3D # the floor above, only once this one is cleared
+var leaving: Node3D # the one you've just come up from, until its stairs have closed behind you
+var relic: Goals # what this floor once wanted from you, if you've come back to it
+var vigil: Memory.Vigil # the fight on a floor you've come back to in the dark, or null
 var mason := Mason.new(self) # builds them
 var memory := Memory.new(self) # what you left on those you've been to
 var steps: Array[MeshInstance3D] = [] # of the stairs up to it, bottom first
@@ -1421,6 +1424,8 @@ func _physics_process(delta: float) -> void:
 			shop = s
 	if shop and Input.is_action_just_pressed("use") and not player.hands_full():
 		shop.use()
+	if vigil and vigil.busy() and not next: # nobody else comes, and it isn't over while one of them still lies there
+		return
 	if next:
 		if coop:
 			coop.up = reached_next() # you go on when everybody is there
@@ -1488,6 +1493,11 @@ func floor_cleared() -> void:
 		machine.close_down()
 	lower_next()
 	build_stairs()
+	if is_dark(): # you've had what this floor has to give: only the way up again, or falling would be the best way to get rich
+		danger.clear(self)
+		play("rumble")
+		hud.announce("DEAD AGAIN\nGo back up")
+		return
 	var bonus := 200 + wave * 50
 	earn(bonus)
 	for g in player.guns: # later floors may not sell this gun
@@ -1499,6 +1509,15 @@ func floor_cleared() -> void:
 	# The weight settles overhead after the last gunshot dies away.
 	var above := player.position + Vector3.UP * FLOOR_H + player.basis.x * randf_range(-3, 3)
 	game.create_tween().bind_node(next).tween_callback(play.bind("strain", above, randf_range(0.72, 0.9), -11)).set_delay(BUILD_TIME) # it waits until the floor is there
+
+# How many are still to come, or to get up.
+func still_to_come() -> int:
+	return to_spawn + (vigil.left() if vigil else 0)
+
+# Whether you're back on a floor you had left, with its lamps out.
+func is_dark() -> bool:
+	var site := Mason.site_of(level)
+	return site != null and site.how.has("dark")
 
 # Pack-a-Punch, if it's out there.
 func press_stand() -> Shop:
@@ -1553,6 +1572,7 @@ func choose_way(way: Dictionary, told := false) -> void:
 	for p in old.find_children("*", "", true, false).filter(func(n: Node) -> bool: return n.is_in_group("shops")): # they'd still be in reach
 		p.remove_from_group("shops")
 	if old.visible:
+		memory.rain(Mason.site_of(old))
 		var off := old.create_tween()
 		off.tween_property(old, "position:y", old.position.y + 60, 1.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 		off.tween_callback(mason.clear_away.bind(old))
@@ -1672,9 +1692,11 @@ func enter_next() -> void:
 # You're on another floor than the one above: one that was built below you, or anywhere (mason.gd). Returns the one you were on,
 # which stays where it is until somebody clears it away. Who lives here, and how it goes on, is up to whoever brought you.
 func come_to(site: Mason.Site) -> Node3D:
+	sealed() # you may have come up only a second ago
 	site.finish(false)
 	memory.leave()
 	var was := level
+	steps.clear()
 	level = site.root
 	wave = site.number
 	mason.forget()
@@ -1683,6 +1705,8 @@ func come_to(site: Mason.Site) -> Node3D:
 	settle_in()
 	city.raise_to(floor_y(wave), ground_plan(tower_seed, wave, 99))
 	city.turn_to(Floors.weather(tower_seed, wave) if not site.how.has("dark") else "mist")
+	if site.how.has("dark"):
+		drop_due = false
 	site.come()
 	return was
 
@@ -1691,6 +1715,8 @@ func settle_in() -> void:
 	shell = level.get_node_or_null("shell")
 	rig = level.get_node_or_null("rig")
 	goal = level.get_node_or_null("goal")
+	relic = level.get_node_or_null("was_goal")
+	vigil = null
 	if rig:
 		rig.let_down()
 	level.remove_meta("noted")
@@ -1702,9 +1728,20 @@ func settle_in() -> void:
 				grid.set_point_solid(at, map[at] == " ")
 				if rig:
 					rig.open(at)
-	if goal:
-		goal.block()
+	if site:
+		for c: Variant in site.coffins:
+			if is_instance_valid(c):
+				in_the_way(c.position)
+	for wants: Goals in [goal, relic]:
+		if wants:
+			wants.block()
 	city.shelter(shell)
+
+# Something solid stands on this floor that isn't on the map, so whoever walks has to go round it.
+func in_the_way(at: Vector3) -> void:
+	grid.set_point_solid(cell_of(at))
+	if rig:
+		rig.close(cell_of(at))
 
 # The stairs rise together to become the floor: the top step locks in first, the bottom one last.
 func seal_hole() -> void:
@@ -1726,9 +1763,15 @@ func seal_hole() -> void:
 			step.material_override = ground
 			step.get_child(0).hide() # its glowing edge
 		).set_delay(time)
-	rise.chain().tween_callback(mason.clear_away.bind(level)) # which lets the tower reach up to under this one
-	rise.tween_callback(get_tree().call_group.bind("over_hole", "show"))
+	leaving = level
+	rise.chain().tween_callback(sealed)
 	play("seal")
+
+func sealed() -> void:
+	if is_instance_valid(leaving):
+		mason.clear_away(leaving) # which lets the tower reach up to under this one
+		get_tree().call_group("over_hole", "show")
+	leaving = null
 
 # For the console.
 func go_to_floor(floor_number: int, starts := true) -> void:
@@ -1744,6 +1787,7 @@ func go_to_floor(floor_number: int, starts := true) -> void:
 	if next:
 		next.free()
 	next = null
+	sealed()
 	mason.forget()
 	market.clear()
 	level = build_floor(floor_number)
@@ -1957,7 +2001,7 @@ func enemy_died(e: Enemy) -> void:
 		add_drop(kind, e.position)
 		if coop:
 			coop.net.tell("drop", [kind, e.position])
-	if alive == 0 and to_spawn == 0 and not over and (not goal or goal.done) and not get_tree().get_node_count_in_group("bowing"):
+	if alive == 0 and still_to_come() == 0 and not over and (not goal or goal.done) and not get_tree().get_node_count_in_group("bowing"):
 		later.push_front([get_instance_id(), "floor_cleared", []]) # the last one dying was work enough for this frame
 
 # --- Power-ups ---
@@ -2595,6 +2639,9 @@ func drop_of(from: Vector3) -> Bits.Burst:
 func explode(at: Vector3, reach: float, sound := "") -> void:
 	if coop and not quiet:
 		coop.net.tell("boom", [at, reach, sound])
+	for lamp in get_tree().get_nodes_in_group("last_lamps"):
+		if lamp.global_position.distance_to(at) < reach:
+			lamp.goes_out()
 	by_itself(show_blast.bind(at, reach, sound))
 
 func show_blast(at: Vector3, reach: float, sound: String) -> void:

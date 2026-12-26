@@ -16,6 +16,8 @@ const KINDS := {
 }
 const OFTEN := 0.6 # share of the later floors that have one
 const PULLS := 6 # at the cord of a generator until it runs
+const LAST_PULLS := 3 # when you've come back in the dark, and that gives you so many seconds of light
+const LAST := 6.5
 const NEAR := 2.3 # metres
 const CORD := Vector3(-0.1, 1.02, 0.4) # where it comes out
 const DRILLS := 42.0 # seconds in the ring
@@ -37,6 +39,8 @@ var lights: Array[OmniLight3D] = []
 var marks := {} # tag: the light on it
 var gone := 0 # of the marked
 var done := false
+var old := false # done long ago, and you're back there in the dark
+var burns: Array[float] = [] # and for how many seconds each generator still runs then
 var ends := 0.0 # seconds since
 var clock := 0.0
 var told := 0.0
@@ -92,12 +96,64 @@ func setup(from: Node3D, floor_number: int, plan: Dictionary, taken: Dictionary)
 		each.resize(shares.size())
 		each.fill(0.0)
 
-# A floor you've come back to (memory.gd): it was done long ago, so everything only stands there.
-func is_over() -> void:
+# A floor you've come back to (memory.gd): it was done long ago, so everything only stands there. In the dark there's a last cough of
+# diesel in each generator: pull it often enough, and for some seconds there's light around it.
+func is_over(dark: bool) -> void:
 	name = "was_goal"
 	done = true
-	for l in lights:
-		l.hide()
+	old = dark
+	for i in rigs.size():
+		lights[i].hide()
+		rigs[i].get_node("dial").material_override = arena.slate
+		if kind == "power" and dark:
+			rigs[i].get_node("handle").material_override = Arena.glow(Color("ffb040").darkened(0.5), 0.5)
+			burns.append(0.0)
+		elif kind == "power":
+			rigs[i].get_node("handle").material_override = arena.slate
+
+func play_old(delta: float) -> void:
+	if Input.is_action_just_pressed("use") and at_cord() >= 0 and not arena.shop and not arena.player.hands_full():
+		arena.player.kit.pull_cord(self, at_cord())
+	for i in burns.size():
+		if burns[i] <= 0:
+			shares[i] = maxf(shares[i] - delta * 0.04, 0)
+			turns[i] = move_toward(turns[i], 0.0, delta * 30)
+		else:
+			burns[i] -= delta
+			turns[i] = 24.0
+			glimmers(i, 0.0 if burns[i] <= 0 or randf() > burns[i] * 1.4 else 1.0 if randf() > 0.08 else 0.35)
+			if burns[i] <= 0:
+				shares[i] = 0.0
+				arena.play("sputter", to_global(spots[i]), 0.62)
+				cough(rigs[i].to_global(Vector3(-0.62, 1.9, 0.2)))
+		rigs[i].get_node("wheel").rotation.x += delta * turns[i]
+		rigs[i].position = spots[i] + Vector3(randfn(0, 0.0006), 0, randfn(0, 0.0006)) * turns[i]
+
+# A pull at one of those. It's loud, and they hear it.
+func sputters(i: int) -> void:
+	var here := to_global(spots[i])
+	shares[i] += 1.0 / LAST_PULLS + 0.05
+	turns[i] = 26.0
+	arena.play("sputter", here, lerpf(0.71, 1.1, shares[i]))
+	cough(rigs[i].to_global(Vector3(-0.62, 1.9, 0.2)))
+	if arena.vigil:
+		arena.vigil.noise(1)
+	if shares[i] >= 0.99:
+		shares[i] = 1.0
+		burns[i] = LAST
+		arena.play("diesel", here, 0.8)
+		arena.play("breaker", here)
+
+func glimmers(i: int, much: float) -> void:
+	lights[i].visible = much > 0
+	lights[i].light_color = Color("ffd890")
+	lights[i].light_energy = 4.5 * much
+	lights[i].omni_range = 13
+	for l: Dictionary in arena.shell.lamps if arena.shell else []:
+		if l.cell in arena.shell.covered and to_global(spots[i]).distance_to(to_global(l.at)) < 13:
+			l.on.visible = much > 0
+			l.off.visible = much <= 0
+			l.light.light_energy = 2.4 * much
 
 # Free cells beside a wall, as far apart as it gets.
 func places(plan: Dictionary, taken: Dictionary, rng: RandomNumberGenerator, many: int) -> Array[Vector2i]:
@@ -231,7 +287,7 @@ func next_place() -> Variant:
 
 # Which generator you're standing at, or -1.
 func at_cord() -> int:
-	if done or kind != "power" or arena.wave != number or arena.player.down:
+	if done and not old or kind != "power" or arena.wave != number or arena.player.down:
 		return -1
 	for i in spots.size():
 		var to: Vector3 = to_global(spots[i]) - arena.player.global_position
@@ -245,6 +301,9 @@ func prompt() -> String:
 # You, or somebody else.
 func pull(i: int) -> void:
 	if i < 0 or i >= shares.size() or shares[i] >= 1:
+		return
+	if old:
+		sputters(i)
 		return
 	if not leads():
 		arena.coop.net.tell("pull", [number, i])
@@ -268,6 +327,8 @@ func people() -> Array:
 	return all
 
 func _physics_process(delta: float) -> void:
+	if old and arena.relic == self and not arena.over:
+		play_old(delta)
 	if arena.goal != self or arena.over:
 		return
 	clock += delta

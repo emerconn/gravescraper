@@ -51,6 +51,8 @@ func ask(number: int, how := {}) -> Site:
 	s.number = number
 	s.tower = arena.tower_seed
 	s.how = how
+	if arena.leaving and site_of(arena.leaving) and site_of(arena.leaving).number == number:
+		arena.sealed() # it can't be there twice
 	if how.get("remembered", false):
 		s.note = arena.memory.note(number)
 	s.way = how.get("way", s.note.get("way", Floors.picked.get(number, {})))
@@ -93,13 +95,13 @@ func clear_away(thing: Node3D) -> void:
 	if s:
 		sites.erase(s)
 		for e: Variant in s.dead:
-			if is_instance_valid(e):
+			if is_instance_valid(e) and e.health <= 0: # who's up again is a zombie like any other, and counts as one
 				e.hide()
 				e.remove_from_group("bodies")
 				rubble.append(e)
 		s.dead.clear()
 	thing.hide()
-	for group: String in ["shops", "pickups"]: # they'd still be in reach
+	for group: String in ["shops", "pickups", "last_lamps"]: # they'd still be in reach
 		for n in get_tree().get_nodes_in_group(group):
 			if thing.is_ancestor_of(n):
 				n.remove_from_group(group)
@@ -188,6 +190,8 @@ class Site extends Node:
 	var note := {} # what you left there, if it's built again
 	var dead: Array = [] # who lies there. They aren't on the floor but in arena.game, like everybody
 	var coffins: Array = [] # that you didn't take
+	var boxed: Node3D # one of the dead, if he's in one of those now, and in which
+	var box: Node3D
 	var lamps: Array[Vector3] = [] # where the light of each comes from, or came from
 	var come_back := false # you're on it again
 	var rests := true # it's where it belongs. The next one still has to come down
@@ -337,7 +341,7 @@ class Site extends Node:
 			root.add_child(wants)
 			wants.setup(arena, number, plan, taken)
 			if note:
-				wants.is_over()
+				wants.is_over(how.has("dark"))
 		if note:
 			arena.memory.break_again(self, inside)
 		built = true
@@ -361,5 +365,5 @@ class Site extends Node:
 			for thing in loose:
 				thing.free()
 			for e: Variant in dead:
-				if is_instance_valid(e) and not e.is_queued_for_deletion():
+				if is_instance_valid(e) and not e.is_queued_for_deletion() and e.health <= 0:
 					e.queue_free()

@@ -306,7 +306,7 @@ func throw_pit(delta: float) -> void:
 
 # One foot against it and all your weight: the rope comes out, snaps back in, and your hand goes with it for the next one.
 func throw_cord(delta: float) -> void:
-	if not is_instance_valid(cord[0]) or cord[0].done or cord[0].shares[cord[1]] >= 1 and t < TUG.pulled:
+	if not is_instance_valid(cord[0]) or cord[0].done and not cord[0].old or cord[0].shares[cord[1]] >= 1 and t < TUG.pulled:
 		cancel()
 		return
 	var engine: Node3D = cord[0].rigs[cord[1]]

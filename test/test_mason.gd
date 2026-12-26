@@ -1,5 +1,6 @@
 extends "res://test/test_bosses.gd"
-# Floors that are built a little each frame ("pieces"), and floors that come back as you left them ("past").
+# Floors that are built a little each frame ("pieces"), floors that come back as you left them ("past"), and what happens on one of
+# those with its lamps out ("dark").
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_mason.gd -- pieces
 
 const Mason := preload("res://game/mason.gd")
@@ -279,13 +280,24 @@ func past(a, p) -> void:
 	p.god = true
 	var can: int = site.dead.filter(func(e): return e.can_rise()).size()
 	a.memory.stir(site, 0.2)
-	await frames(60 * 12)
-	var risen := get_nodes_in_group("enemies")
-	check(can >= 4 and risen.size() == can and a.alive == can, "they get up again (%d of %d, %d alive)" % [risen.size(), can, a.alive])
+	await frames(60)
+	check(can >= 4 and a.vigil.left() == can and a.vigil.busy(), "the display counts whoever will get up, before they do (%d)" % a.vigil.left())
+	var risen := []
+	for i in 60 * 40:
+		await physics_frame
+		for e in get_nodes_in_group("enemies"):
+			if e not in risen:
+				risen.append(e)
+		if risen.size() == can:
+			break
+	await frames(100)
+	check(risen.size() == can and a.alive == can and not a.vigil.busy(), "they get up again (%d of %d, %d alive)" % [risen.size(), can, a.alive])
 	check(risen.any(func(e): return e.kind == "walker" and e.pieces[3].has("gone")) and risen.any(func(e): return e.kind == "spitter" and e.crawling), "still without what you took, and the one without a leg crawls")
 	check(risen.all(func(e): return e.position.y > a.floor_y(2) - 0.3 and e.health > 0), "and stand on the floor (%s)" % [risen.map(func(e): return [e.kind, e.position.y - a.floor_y(2), e.health, e.parts.size(), e.getting_up])])
+	var money: int = a.score
 	a.slay_all()
 	await frames(5)
+	check(a.score - money <= can * 10 and a.market.is_empty() and a.coffins.is_empty(), "they pay next to nothing, and there's nothing to be had (%d)" % (a.score - money))
 	check(a.next != null, "when they're dead again, the next floor comes")
 	check(Mason.site_of(a.next).note.get("number", 0) == 3, "and that one remembers you too")
 	await frames(200)
@@ -293,7 +305,7 @@ func past(a, p) -> void:
 	await frames(5)
 	check(a.wave == 3, "so you can climb back")
 	a.Gore.catch_up()
-	check(a.memory.note(2).coffins.size() == 3 and a.memory.note(2).dead.size() >= 5, "and what you left down there is remembered a second time (%d coffins, %d dead)" % [a.memory.note(2).coffins.size(), a.memory.note(2).dead.size()])
+	check(a.memory.note(2).coffins.size() in [1, 2] and a.memory.note(2).dead.size() >= 5, "and what you left down there is remembered a second time (%d coffins, %d dead)" % [a.memory.note(2).coffins.size(), a.memory.note(2).dead.size()])
 	# A roof that a boss tore up.
 	await on_floor(a, 5)
 	var Wreck = load("res://game/wreck.gd")
@@ -346,4 +358,227 @@ func past(a, p) -> void:
 	a.hud.console.run("back 2")
 	await frames(30)
 	check(a.wave == 2 and absf(p.position.y - a.floor_y(2)) < 0.3 and a.level.visible and a.gloom > 0.3, "\"back 2\" in the console")
+	await frames(60)
+
+# Leaves a floor with these lying on it, and two coffins you turned down, and comes back to it in the dark.
+func leaves(a, p, n: int, kinds: Array, gone := {}) -> Node:
+	await on_floor(a, n)
+	var free := []
+	var stairs := Vector2(a.stairs_foot().x, a.stairs_foot().z)
+	for c: Vector2i in a.map:
+		if a.map[c] == "." and range(9).all(func(k: int) -> bool: return a.map.get(c + Vector2i(k % 3 - 1, k / 3 - 1), " ") in ".S") and Vector2(a.cell_center(c.x, c.y).x, a.cell_center(c.x, c.y).z).distance_to(stairs) > 9:
+			free.append(c)
+	for i in kinds.size():
+		var c: Vector2i = free[i * free.size() / kinds.size()]
+		var e = dummy(a, a.cell_center(c.x, c.y) + Vector3.UP * a.floor_y(n), kinds[i])
+		e.crawling = false
+		if i in gone:
+			e.sever(gone[i], Vector3.UP * 2)
+		e.kick = Vector3.UP
+		a.slay(e)
+	await frames(150)
+	for l in get_nodes_in_group("enemies"):
+		l.free()
+	for i in 2:
+		a.memory.turned_down.append([a.Shop.PERKS.keys()[i], a.by_stairs((i * 2 - 1) * 2.6, 4.9), 0.0 if a.stairs_of(n).up > 0 else PI])
+	a.go_to_floor(n + 1)
+	a.timer = INF
+	a.to_spawn = 0
+	clear(a)
+	var site = a.mason.ask(n, {remembered = true, dark = true})
+	while not whole(site):
+		await process_frame
+	a.mason.clear_away(a.come_to(site))
+	stand_at(a, p, a.by_stairs(0, 7) + Vector3.UP * (a.floor_y(n) + 0.05))
+	p.god = true
+	a.alive = 0
+	a.timer = INF
+	return site
+
+# In seconds, how long until this has happened.
+func waits(most: float, what: Callable) -> float:
+	for i in int(most * 60):
+		if what.call():
+			return i / 60.0
+		await physics_frame
+	return INF
+
+func dark(a, p) -> void:
+	# One after another, and you shoot each as soon as it stands. It isn't over until the last one is down.
+	var site = await leaves(a, p, 3, ["walker", "walker", "walker", "runner", "walker", "spitter", "walker", "walker"], {2: 3})
+	check(site.dead.size() == 8 and site.boxed != null and not site.boxed.visible and site.box in site.coffins, "one of the eight lies in a coffin")
+	check(site.coffins.all(func(c): return c.boards and not c.is_in_group("shops") and c.lid.rotation.y == 0), "which is nailed shut")
+	check(site.coffins.all(func(c): return a.grid.is_point_solid(a.cell_of(c.position))), "and whoever walks goes around both")
+	a.memory.stir(site, 0.5)
+	var early := 0
+	var up := {}
+	var eyes := {}
+	var least := INF
+	for i in 60 * 60:
+		await physics_frame
+		for w in a.vigil.awake:
+			if w.e not in eyes:
+				eyes[w.e] = i
+		for e in get_nodes_in_group("enemies"):
+			if e not in up:
+				up[e] = i
+				if e in eyes:
+					least = minf(least, (i - eyes[e]) / 60.0)
+			elif i - up[e] == 30:
+				a.slay(e)
+		if a.next:
+			early += int(up.size() < 8)
+			break
+	check(up.size() == 8 and early == 0 and a.next != null, "shot half a second after each has moved, it's over when all eight are down (%d)" % up.size())
+	check(least > 2.6, "and between their eyes and their feet were at least %.1f seconds" % least)
+	check(site.box.gaping and not site.box.lid.visible, "one of them out of his coffin")
+	await frames(60)
+	check(a.market.is_empty() and a.coffins.is_empty() and get_nodes_in_group("shops").all(func(s): return not a.level.is_ancestor_of(s)), "there are only the stairs, nothing to buy and no coffins")
+	await frames(120)
+	a.enter_next()
+	a.timer = INF
+	a.to_spawn = 0
+	check(a.memory.note(3).coffins.size() == 1, "the coffin he broke stays gone")
+	# Straight down again, a second after you came up.
+	await frames(30)
+	var again = a.mason.ask(3, {remembered = true, dark = true})
+	again.finish()
+	a.mason.clear_away(a.come_to(again))
+	await frames(200)
+	var floors: Array = a.game.get_children().filter(func(n): return n is Node3D and n.has_node("site") and n.visible)
+	check(floors == [again.root] and a.mason.rubble.is_empty(), "there's one floor 3 and nothing else (%d)" % floors.size())
+	# You leave while two of them are on their feet, and clear the next floor.
+	a.alive = 0
+	a.memory.stir(again, 0.2)
+	await waits(20, func(): return a.alive >= 2)
+	check(a.alive >= 2, "two are up")
+	a.lower_next()
+	a.build_stairs()
+	await frames(140)
+	a.enter_next()
+	a.timer = 0.0
+	a.to_spawn = 0
+	a.wake(0)
+	await waits(12, func(): return a.alive == 0 and a.next != null)
+	check(a.next != null, "whoever was left behind down there doesn't keep the next floor from being cleared (%d alive)" % a.alive)
+	# Quick: nobody has come yet when you land.
+	await on_floor(a, 4)
+	a.mason.forget()
+	var fast = a.mason.ask(3, {remembered = true, dark = true})
+	a.mason.clear_away(a.come_to(fast))
+	stand_at(a, p, a.by_stairs(0, 7) + Vector3.UP * (a.floor_y(3) + 0.05))
+	p.god = true
+	a.alive = 0
+	var there: int = fast.dead.size()
+	a.memory.stir(fast, 0.1)
+	await waits(20, func(): return a.alive >= 1)
+	check(there == 0 and a.alive >= 1 and not a.next, "you land before the dead are there, and they get up all the same")
+	# While their eyes are on and they still lie there, you can shoot their heads off.
+	site = await leaves(a, p, 2, ["walker", "walker", "walker", "walker", "walker"])
+	a.memory.stir(site, 0.2)
+	await waits(10, func(): return not a.vigil.awake.is_empty())
+	var one = a.vigil.awake[0].e
+	var left: int = a.vigil.left()
+	a.player.flash_time = 0.0
+	one.sever(1, Vector3.UP)
+	await frames(3)
+	check(a.vigil.left() == left - 1 and one.raised and not one.can_rise(), "without its head it stays down for good (%d left of %d)" % [a.vigil.left(), left])
+	# Noise.
+	var wait: float = a.vigil.next
+	for i in 3:
+		p.flash_time = 0.04
+		await frames(6)
+	check(wait - a.vigil.next > 1.5, "every shot wakes the next ones sooner (%.1f s for three)" % (wait - a.vigil.next))
+	# Nearer in the dark, never too near.
+	a.vigil.lots = maxi(a.vigil.lots, 1)
+	var far := {}
+	for e in a.vigil.asleep:
+		far[e] = e.parts[0].position
+	for e in far:
+		for w: Vector2i in a.Floors.WAYS:
+			if range(1, 5).all(func(k: int) -> bool: return a.map.get(a.cell_of(far[e]) + w * k, " ") == "."):
+				p.position = a.cell_center(a.cell_of(far[e]).x + w.x * 4, a.cell_of(far[e]).y + w.y * 4) + Vector3.UP * (a.floor_y(2) + 0.05)
+	for i in 12:
+		a.vigil.steal(2)
+		await physics_frame
+	var stole: Array = far.keys().filter(func(e): return e.parts and e.parts[0].position.distance_to(far[e]) > 1)
+	check(stole.size() > 0 and stole.all(func(e): return e.position.distance_to(p.position) > 3.9 and absf(e.parts[0].position.y - far[e].y) < 0.4), "in the dark they come nearer, but not to your feet (%d of %d)" % [stole.size(), far.size()])
+	# The last lamp.
+	var lamp = get_nodes_in_group("last_lamps")[0]
+	check(lamp.inside == a.shell and lamp.cell in a.shell.covered, "one lamp is left, and hangs from the ceiling")
+	a.shell.drop(lamp.cell, Vector3.DOWN)
+	await frames(5)
+	check(lamp.dead and get_nodes_in_group("last_lamps").is_empty(), "with its bit of ceiling it goes out")
+	await frames(300)
+	check(lamp.light_energy < 0.01, "for good (%.2f)" % lamp.light_energy)
+	# And out in the open you can shoot it.
+	site = await leaves(a, p, 3, ["walker", "walker", "walker"])
+	lamp = get_nodes_in_group("last_lamps")[0]
+	var glass: Vector3 = lamp.get_child(0).global_position
+	p.camera.global_position = glass + Vector3(0, 0, 0)
+	var shots := 0
+	for way: Vector3 in [Vector3(3, 1, 0), Vector3(-3, 1, 0), Vector3(0, 1, 3), Vector3(0, 1, -3)]:
+		var hit: Dictionary = a.ray(glass + way, glass - way, a.WORLD | a.ROOF)
+		shots += int(not hit.is_empty() and hit.collider.has_meta("lamp"))
+	check(shots >= 3, "a shot at it hits it (from %d sides)" % shots)
+	a.explode(glass + Vector3.UP, 3.0)
+	check(lamp.dead, "and an explosion takes it as well")
+	# Floor 4: the generators. Nobody walks into them, and there's a last cough in each.
+	site = await leaves(a, p, 4, ["walker", "walker", "walker"])
+	check(a.relic and not a.goal and a.relic.spots.all(func(s): return a.grid.is_point_solid(a.cell_of(s))), "whoever walks goes around the generators")
+	var engine: Vector3 = a.relic.to_global(a.relic.spots[0])
+	var side: Vector3 = Vector3.ZERO
+	for w: Vector2i in a.Floors.WAYS:
+		if a.map.get(a.cell_of(engine) + w, " ") == ".":
+			side = Vector3(w.x, 0, w.y)
+	stand_at(a, p, engine + side * 1.7)
+	p.god = true
+	p.look_at(Vector3(engine.x, p.position.y, engine.z))
+	await frames(3)
+	check(a.relic.prompt() != "", "you can still pull the cord")
+	for i in 3:
+		a.relic.pull(0)
+		await frames(20)
+	check(a.relic.burns[0] > 0 and a.relic.lights[0].visible, "and there's light")
+	await frames(60 * 8)
+	check(a.relic.burns[0] <= 0 and not a.relic.lights[0].visible and a.relic.prompt() != "", "for some seconds, and then you can do it again")
+	# Limbs of those whose bodies don't stay.
+	await on_floor(a, 6)
+	var mid: Vector3 = a.by_stairs(0, 8) + Vector3.UP * a.floor_y(6)
+	for kind: String in ["floater", "boss", "hurler", "gargoyle", "brute"]:
+		var e = dummy(a, mid, kind)
+		if kind == "gargoyle":
+			e.shed()
+		for i: int in [3, 8, 11, 13]:
+			if i < e.own and not e.pieces[i].has("gone"):
+				e.sever(i, Vector3.UP)
+		e.free()
+	a.boss = null
+	a.memory.leave()
+	a.go_to_floor(7)
+	a.timer = INF
+	a.to_spawn = 0
+	clear(a)
+	var limbs: int = a.memory.note(6).limbs.size()
+	site = a.mason.ask(6, {remembered = true, dark = true, high = 90.0})
+	site.finish()
+	check(limbs >= 6 and whole(site), "the limbs of the bloated, a gargoyle and the bosses lie there again (%d)" % limbs)
+	site.root.free()
+	# You climb to a floor you know, and choose the other one. Its dead don't hang in the air.
+	site = await leaves(a, p, 3, ["walker", "walker", "walker", "walker"])
+	clear(a)
+	a.memory.leave()
+	a.go_to_floor(2)
+	a.timer = INF
+	a.to_spawn = 0
+	clear(a)
+	a.floor_cleared()
+	await frames(150)
+	var above = Mason.site_of(a.next)
+	var hang: Array = above.dead.duplicate()
+	check(hang.size() == 4 and hang.all(func(e): return e.parts[0].position.y > a.floor_y(3) - 0.5), "they lie up there")
+	a.choose_way(a.Floors.other_way(1, 3))
+	await frames(150)
+	check(hang.all(func(e): return not is_instance_valid(e) or e.position.y < a.floor_y(3) - 1.5), "and come down when you send their floor away (%s)" % [hang.map(func(e): return snappedf(e.position.y - a.floor_y(2), 0.1) if is_instance_valid(e) else "gone")])
+	check(a.memory.note(3).dead.is_empty(), "so they don't lie up there any more")
 	await frames(60)

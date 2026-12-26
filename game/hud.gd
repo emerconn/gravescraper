@@ -551,7 +551,7 @@ func paint_can(at: Vector2, id: String, big: float, seen: float) -> void:
 # They hang over the top of your view and look down at you, as over the edge of a grave: one for each. Eyes shut are still in the
 # ground. Kill one, and one falls. They lean in when it gets bad, and the last few are big.
 func paint_watchers() -> void:
-	var left := clampi(arena.alive + arena.to_spawn, 0, 99)
+	var left := clampi(arena.alive + arena.still_to_come(), 0, 99)
 	var there := watchers.filter(func(w: Dictionary) -> bool: return w.falls < 0)
 	while there.size() < left:
 		var w := {at = fposmod(watchers.size() * 0.618 + randf() * 0.04, 1) * 2 - 1, falls = -1.0, down = 0.0, seed = randi() % 1000, turn = 0.0, spins = randf_range(-5, 5)}
@@ -946,8 +946,9 @@ func paint_prompt() -> void:
 	for d: Variant in arena.player.kit.flying if stands else []: # something of yours that stands there
 		if is_instance_valid(d) and d.has_method("prompt") and d.prompt():
 			what = d.prompt()
-	if what == "" and arena.goal:
-		what = arena.goal.prompt()
+	for wants: Variant in [arena.goal, arena.relic]:
+		if what == "" and wants:
+			what = wants.prompt()
 	if what != asked:
 		if asked == "":
 			asked_for = 0
