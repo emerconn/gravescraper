@@ -616,6 +616,9 @@ func hang(delta: float) -> void:
 		shuffle(signf(way))
 	elif free and Input.is_action_just_pressed("jump"):
 		pull_up()
+	if arena.collapse and Input.is_action_just_pressed("dodge"): # on the way down that's a way as well (collapse.gd)
+		lets_go()
+		return
 	hunt(delta)
 
 # Your hand slides over the stone, a little at a time.
@@ -835,7 +838,7 @@ func lets_go() -> void:
 	arena.play("slips", null, 1.5, -3)
 	arena.play_for_all("pain", eyes, 1.25, 4)
 	arena.play("plunge")
-	if not friends() and me.health <= FELL and not me.god:
+	if not friends() and me.health <= FELL and not me.god and not arena.collapse: # what becomes of you there is up to the tower (collapse.gd)
 		me.health = 0
 		me.done_for(inside(s)) # and you fall on, all the way (grave.gd)
 
@@ -1197,6 +1200,8 @@ func says() -> String:
 		return ""
 	if by >= 0:
 		return arena.coop.name_of(by) + " has you"
+	if arena.collapse and arena.wave > 1:
+		return "[C] Let go: there's a floor under you"
 	if below:
 		return "[V] Kick him off" if untold("kick") else ""
 	var w := in_reach()

@@ -123,7 +123,7 @@ func knock_down(way: Vector3) -> void:
 # A friend has run into you. way: which way they were going.
 func knocked(way: Vector3) -> void:
 	arena = me.arena
-	if how not in ["", "lands"] or steady > 0 or me.down or arena.over or arena.coop and arena.coop.busy or me.edge.how or me.edge.shoved(way, "push") or not me.holds.take("knocked"):
+	if how not in ["", "lands"] or steady > 0 or me.down or arena.over or arena.coop and arena.coop.busy or me.edge.how or not arena.collapse and me.edge.shoved(way, "push") or not me.holds.take("knocked"):
 		return
 	steady = UPRIGHT
 	var flat := (way * Vector3(1, 0, 1)).normalized()

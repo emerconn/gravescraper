@@ -86,6 +86,8 @@ var invite := Button.new() # brings a friend into your tower
 var invited := 0.0 # seconds since you copied the link
 var console := Console.new()
 var keep_best: Callable # saves it
+var outs := [] # the floors you've rung the bell on and got out from (collapse.gd), over all your games
+var keep_out: Callable
 var learn: Callable # and that you've done this once more
 var known := {} # how often you've done something the tags explain, over all your games
 var sensitivity := HSlider.new() # multiplies the player's base sensitivity
@@ -205,6 +207,11 @@ func remember() -> void:
 		if known[what] < 12: # by then you do
 			config.set_value("learnt", what, known[what])
 			config.save(SETTINGS)
+	outs = Array(config.get_value("score", "outs", [])).filter(func(n: Variant) -> bool: return n is int and n > 0)
+	keep_out = func(from: int) -> void: # a stone for each time you got out of there
+		outs.append(from)
+		config.set_value("score", "outs", outs)
+		config.save(SETTINGS)
 	keep_best = func() -> void:
 		if arena.best > config.get_value("score", "best", 0):
 			config.set_value("score", "best", arena.best)
@@ -348,7 +355,7 @@ func lie(_delta: float) -> bool:
 		lie_down()
 	if not grave:
 		return false
-	var where := "death" if arena.over else "" if not paused else "pause" if arena.wave > 0 else "menu"
+	var where := "out" if arena.over and arena.collapse and arena.collapse.how == "out" else "death" if arena.over else "" if not paused else "pause" if arena.wave > 0 else "menu"
 	if where:
 		if where == "death" and grave.how != where:
 			keep_best.call()
@@ -687,13 +694,17 @@ func paint_way() -> void:
 	if is_instance_valid(prize) and prize.lying:
 		point_at(prize.global_position + Vector3.UP * 1.7, 4.0, arena.Guns.ALL[prize.weapon].name, prize.color.lerp(Color.WHITE, 0.3))
 	var gather: Variant = arena.rest.next_place()
-	if gather and asked == "":
+	if gather and asked == "" and not arena.collapse:
 		point_at(gather[0], gather[2], gather[1], Color("8aff7a"))
 	var limb: Variant = arena.player.graft.points_out()
 	if limb: # nobody knows that you can, until they have
 		point_at(limb.global_position + Vector3.UP * 0.5, 2.3, "NAIL HIS ARM ON", BONE)
 	if arena.rush.bell and arena.rush.bell.wants_you():
 		point_at(arena.rush.bell.middle() + Vector3.UP * 0.5, 5.0, "A BELL", AMBER)
+	if arena.collapse:
+		var out: Array = arena.collapse.next_place()
+		if out:
+			point_at(out[0], out[2], out[1], AMBER)
 	if arena.next and asked == "": # or it'd be in front of what you're reading
 		point_at(arena.stairs_foot(), 16.0 if arena.coffins else 4.0, "STAIRS", AMBER) # closer than that it would cover their signs
 

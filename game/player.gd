@@ -1322,7 +1322,11 @@ func shoot(g: Dictionary) -> void:
 			velocity -= basis.x * 1.8
 		get_tree().create_timer(CUT_TIME * (one.about().slow if one.alone() else 1.0), false).timeout.connect(reap.bind(s, combo))
 		smith.swung(s)
+		if arena.toll and is_instance_valid(arena.toll) and arena.toll.in_reach(self, s.reach):
+			arena.toll.struck(-basis.z)
 		return
+	if arena.toll and is_instance_valid(arena.toll): # a dead boss's bell rings, whatever hits it
+		arena.toll.shot_at(self, aim_way(), s.get("flies", 0.0))
 	hand = (hand + 1) % hands.size() if one.pair() else 0 # left, right, left
 	recoil[hand] = 1.0
 	jump_back(g.id)
@@ -1856,6 +1860,9 @@ func blow_lands() -> void:
 		reach.knocked()
 	var tired := 0.5 if winded else 1.0
 	var found: bool = arena.rest.booted() # what crawls at your feet
+	if arena.toll and is_instance_valid(arena.toll) and arena.toll.in_reach(self):
+		arena.toll.struck(-basis.z)
+		found = true
 	body.speed.z -= 1.0
 	neck.speed += Vector3(-1.2, 0.5, -0.9)
 	arena.rush.swung(MELEE.reach)
@@ -2003,6 +2010,8 @@ func hurt(damage: int, from: Vector3, bite := false) -> void:
 		if damage <= 0:
 			return
 	damage = smith.blocks(damage, from) if not bite else damage
+	if arena.collapse: # down there they cost you time
+		damage = arena.collapse.takes(damage, from)
 	safe = HURT_DELAY
 	trophies = 0
 	health = maxi(health - damage, 0)

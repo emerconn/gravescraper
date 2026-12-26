@@ -10,6 +10,7 @@ extends Node
 #     remembered = true as you left it (memory.gd), with your holes, your stains and your dead
 #     dark = true       with its lamps out, but for one that won't die
 #     open = true       with the hole you once came up through. Otherwise the stairs have closed it, if you've been there
+#     holes = [Rect2i]  cells where it has no ground, and lid = [Rect2i] where the ceiling is gone (collapse.gd)
 #   site.root           the floor itself, a Node3D that's there from the start and fills up
 #   site.solid          you can stand on it: floor, walls, crates, doors. Until then don't let anybody near it
 #   site.done           and it looks like itself, with everybody who lies there. site.when_solid(what) calls what then, or at once
@@ -291,9 +292,15 @@ class Site extends Node:
 		var look := Floors.theme(tower, number)
 		var ground: Material = arena.ground_of(number)
 		if tired(): await go
+		var torn := plan # with its holes
+		if how.has("holes"):
+			torn = plan.duplicate()
+			for r: Rect2i in how.holes:
+				for at: Vector2i in Arena.cells_of(r):
+					torn[at] = "O"
 		# Leave a hole for the stairs coming up. In small slabs, because only a few lamps can light each.
-		for r: Rect2 in Arena.ground_plan(tower, number, 8, Arena.stairs_of(number - 1).cells if number > 1 else Rect2i()):
-			arena.slab(root, r, ground)
+		for r: Rect2i in Arena.pieces(torn, ".#cPSHD/", 8, Arena.stairs_of(number - 1).cells if number > 1 else Rect2i()):
+			arena.slab(root, Rect2(r.position * Arena.CELL, r.size * Arena.CELL), ground)
 		if number > 1 and note and not how.has("open"): # the stairs you came up by are the floor by now
 			arena.slab(root, Arena.stairwell(number - 1), ground)
 		if tired(): await go
@@ -302,6 +309,8 @@ class Site extends Node:
 			inside = Shell.new()
 			root.add_child(inside)
 			await inside.setup(arena, number, look, self)
+			for r: Rect2i in how.get("lid", []):
+				inside.as_left([[], Arena.cells_of(r), [], [], []])
 		var frame: Rig = null
 		if Floors.shell(tower, number) == "rig":
 			frame = Rig.new()
@@ -336,7 +345,8 @@ class Site extends Node:
 		elif not hoisted:
 			arena.add_lamps(root, plan, look, posts, number)
 		if tired(): await go
-		var taken: Dictionary = arena.add_shops(root, plan, number)
+		var falls: bool = how.has("holes") # the tower is coming down, and nothing may stand in the way (collapse.gd)
+		var taken: Dictionary = arena.add_shops(root, plan, number) if not falls else {}
 		if how.has("dark"): # nothing is for sale down there
 			for s in root.get_children():
 				if s is Arena.Shop:
@@ -344,16 +354,18 @@ class Site extends Node:
 					if s.kind == "pap": # it went when they were all dead
 						s.free()
 		if tired(): await go
+		if falls and note:
+			note.coffins = []
 		if hoisted:
 			var hung := Arena.Crane.new()
 			root.add_child(hung)
 			await hung.setup(arena, number, plan, look, taken, self)
-			if note: # it was put back on the tower before you left
+			if note or falls: # it was put back on the tower before you left
 				hung.is_over(note.get("rails", []))
-		if Rush.Bell.hangs(tower, number):
+		if Rush.Bell.hangs(tower, number) and not falls:
 			Rush.Bell.hang(arena, root, plan, number, taken)
 		if tired(): await go
-		if Goals.of(tower, number):
+		if Goals.of(tower, number) and not falls:
 			var wants := Goals.new()
 			root.add_child(wants)
 			wants.setup(arena, number, plan, taken)
@@ -363,7 +375,7 @@ class Site extends Node:
 			arena.memory.break_again(self, inside)
 		built = true
 		await go
-		await arena.dress(root, plan, look, number, taken, inside, self)
+		await arena.dress(root, torn, look, number, taken, inside, self)
 		if note:
 			await arena.memory.haunt(self)
 		done = true

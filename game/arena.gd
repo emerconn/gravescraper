@@ -47,6 +47,8 @@ const Memory := preload("res://game/memory.gd")
 const Haunt := preload("res://game/haunt.gd")
 const Debt := preload("res://game/debt.gd")
 const Rush := preload("res://game/rush.gd")
+const Collapse := preload("res://game/collapse.gd")
+const Toll := preload("res://game/toll.gd")
 
 const COLS := 18 # that every floor has, around the stairs. Floors.area has the real size.
 const ROWS := 16
@@ -165,6 +167,8 @@ var next: Node3D # the floor above, only once this one is cleared
 var leaving: Node3D # the one you've just come up from, until its stairs have closed behind you
 var relic: Goals # what this floor once wanted from you, if you've come back to it
 var vigil: Memory.Vigil # the fight on a floor you've come back to in the dark, or null
+var toll: Toll # a dead boss's bell, by the stairs
+var collapse: Collapse # the way down, once somebody has rung it
 var mason := Mason.new(self) # builds them
 var memory := Memory.new(self) # what you left on those you've been to
 var steps: Array[MeshInstance3D] = [] # of the stairs up to it, bottom first
@@ -423,6 +427,8 @@ func warm_up() -> void:
 		smoke.process_mode = PROCESS_MODE_ALWAYS
 		all.add_child(smoke)
 		smoke.emitting = true
+	for m in Collapse.samples():
+		all.add_child(m)
 	for look: Material in [Vents.heat(), Player.Kit.Pit.abyss(), ground_of(1), rock_of(Floors.theme(tower_seed, 1)), moonlit, Guns.Lens.look("acog", true), City.Kaboom.bent("air"), City.Kaboom.bent("daze"), City.Kaboom.bent("wash")]:
 		all.add_child(mesh_box(Vector3.ONE, look, Vector3.LEFT))
 	var pane := MultiMeshInstance3D.new() # a window, and a glass roof
@@ -601,6 +607,9 @@ static func pieces(map: Dictionary, what: String, most: int, but := Rect2i()) ->
 				left.erase(at + Vector2i(x, y))
 		all.append(Rect2i(at, size))
 	return all
+
+static func cells_of(r: Rect2i) -> Array:
+	return range(r.get_area()).map(func(i: int) -> Vector2i: return r.position + Vector2i(i % r.size.x, i / r.size.x))
 
 # The floor itself, in metres.
 static func ground_plan(tower: int, floor_number: int, most: int, but := Rect2i()) -> Array:
@@ -859,7 +868,7 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 							d.boxes.append_array(Memory.rubble(was, middle, 5))
 							above = d.boxes.size()
 					inside.get_or_add_panels(root, at).append_array(d.boxes.slice(above))
-				if plan[at] in " PHD":
+				if plan[at] in " PHDO":
 					continue
 				var sideways := [Vector2i.LEFT, Vector2i.RIGHT].filter(func(way: Vector2i) -> bool: return plan[at + way] == " ")
 				if plan[at] == "S" and Floors.plan_of(tower_seed, floor_number) == "crane": # there's no earth up there
@@ -1367,7 +1376,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var esc: bool = event is InputEventKey and event.keycode == KEY_ESCAPE
 	if over:
-		if event is InputEventMouseButton and over_time > (1.0 if not coop or not coop.net.others() else 3.5) and event.button_index == MOUSE_BUTTON_LEFT: # some of you were still shooting
+		if event is InputEventMouseButton and over_time > (1.0 if not coop or not coop.net.others() else 3.5) and event.button_index == MOUSE_BUTTON_LEFT and (not collapse or collapse.settled()): # some of you were still shooting
 			if not coop:
 				start_over()
 			elif coop.leads():
@@ -1459,6 +1468,8 @@ func _physics_process(delta: float) -> void:
 			nearest = far
 			shop = s
 	player.grabs.step(delta)
+	if collapse: # nobody comes any more, and nothing is ever cleared
+		return
 	if vigil and vigil.busy() and not next: # nobody else comes, and it isn't over while one of them still lies there
 		return
 	if next:
@@ -1523,10 +1534,10 @@ func start_wave() -> void:
 
 # Whether the fight is over. On the floor that hangs from a crane that's a while before there's another one over you.
 func is_cleared() -> bool:
-	return next != null or crane != null and crane.is_home()
+	return next != null or collapse != null or crane != null and crane.is_home()
 
 func floor_cleared() -> void:
-	if next:
+	if next or collapse:
 		return
 	if crane and not crane.is_down(): # it has to be put back on the tower first, and then this comes again
 		crane.home()
@@ -1676,6 +1687,8 @@ func open_market() -> void:
 			if next:
 				hud.announce("NEW: %s\n%s" % [Player.Kit.ALL[Player.Kit.UNLOCKS[wave]].name, "the first one is free"]))
 	market.append(["soda", "", by_stairs(10.9, 4.9), PI if stairs_of(wave).up < 0 else 0.0, 1.5])
+	if wave % BOSS_EVERY == 0:
+		Toll.hang(self)
 	while Gore.at_once and market:
 		set_up_stand()
 

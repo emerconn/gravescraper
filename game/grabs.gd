@@ -19,6 +19,7 @@ const ALL := {
 	wrist = {near = 1.9, ahead = 0.0}, # of a friend who hangs from the edge (wrist.gd)
 	rail = {early = 0.4}, # something to hold on to, when the floor leans or is about to (lean.gd)
 	axe = {near = 2.1, ahead = 0.55, early = 0.25}, # in somebody's skull, or standing in the floor (axe.gd)
+	bell = {}, # a dead boss's. F does nothing to it, but its tag says what V would (toll.gd)
 	shop = {}, # whatever you walk up to and use: it knows itself how near (shop.gd)
 	coffin = {}, # the iron one, open (mech.gd)
 	cord = {}, # of a generator (goals.gd)
@@ -79,7 +80,7 @@ func step(delta: float) -> void:
 
 func can_take(kind: String, thing: Variant) -> bool:
 	var said := says(kind, thing)
-	return said == "" or said.begins_with("[F]")
+	return said == "" or said.begins_with("[F]") or kind == "bell"
 
 func says(kind: String, thing: Variant) -> String:
 	return call("says_" + kind, thing) if is_instance_valid(thing) else ""
@@ -202,6 +203,10 @@ func find_gift() -> Variant: return arena.rest if arena.rest.can_take() else nul
 func says_gift(_rest: Node3D) -> String: return "[F] Take it out of the hand"
 func take_gift(rest: Node3D) -> void: rest.take()
 
+func find_bell() -> Variant: return arena.toll if arena.toll and is_instance_valid(arena.toll) and arena.toll.in_reach(me) else null
+func says_bell(bell: Node3D) -> String: return bell.prompt()
+func take_bell(_bell: Node3D) -> void: pass
+
 func find_throat() -> Variant:
 	if not me.fall.armed():
 		return null
@@ -212,7 +217,7 @@ func find_throat() -> Variant:
 		return way is Vector2i or way == true and ((e.position - me.position) * Vector3(1, 0, 1)).length() < ALL.throat.near), ALL.throat.door, ALL.throat.ahead)
 
 func says_throat(e: Node3D) -> String:
-	if me.graft.blow: # not in the way of that
+	if me.graft.blow or arena.collapse: # not in the way of that, and down there you have to see where you run
 		return ""
 	if Throat.way_to(e, me) is Vector2i:
 		return "[F] Punch through, and grab him" if arena.hud.learnt("punch") < 3 else ""

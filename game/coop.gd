@@ -1031,6 +1031,13 @@ func hear(from: int, what: String, v: Array) -> void:
 				body_of(v[0]).raised = true # nobody gets up twice
 		"haunt": # somebody is the tower, in one of your games
 			arena.Haunt.of(arena).hear(from, v)
+		"stroke": # of a dead boss's bell
+			if fits(v, [TYPE_INT]) and arena.toll and is_instance_valid(arena.toll):
+				arena.toll.stroke(mini(v[0], 2))
+		"fate":
+			if fits(v, [TYPE_BOOL]) and arena.collapse:
+				arena.collapse.fates[from] = v[0]
+				arena.hud.announce("%s\n%s" % [name_of(from), "is out" if v[0] else "is buried"])
 		"over":
 			if fits(v, [TYPE_INT]) and v[0] == arena.wave and not arena.over:
 				arena.game_over()
@@ -1541,9 +1548,9 @@ func state() -> Dictionary:
 	var drops: Array = arena.carriers.list()
 	var machine = arena.press_stand()
 	return {press = [machine.press.whose if machine.press.whose >= 0 else net.me, machine.press.id, machine.press.level, machine.press.at] if machine and machine.press.at >= 0 else [],
-		again = net.again, tower = arena.tower_seed, wave = arena.wave, picked = Floors.picked.duplicate(true), to_spawn = arena.to_spawn, cleared = arena.next != null, over = arena.over,
+		again = net.again, tower = arena.tower_seed, wave = arena.wave, picked = Floors.picked.duplicate(true), to_spawn = arena.to_spawn, cleared = arena.next != null, over = arena.over or arena.collapse != null, # whoever comes while the tower comes down waits for the next one
 		rush = arena.rush.state(), above = arena.rush.above.there.filter(arena.rush.above.waits).map(func(w: Dictionary) -> int: return w.it.tag),
-		broken = broken, wrecks = Wreck.list(arena).slice(0, 60), shell = arena.shell.broken() if arena.shell else [], marks = arena.goal.marks.keys() if arena.goal else [], street = arena.city.street.broken(), crane = arena.crane.about() if arena.crane else [], drops = drops, owed = arena.debt.state(), rest = arena.rest.state(), them = roll.values().map(about), dead = dead.keys(), score = arena.score}
+		broken = broken, wrecks = Wreck.list(arena).slice(0, 60), shell = arena.shell.broken() if arena.shell else [], marks = arena.goal.marks.keys() if arena.goal else [], street = arena.city.street.broken(), crane = arena.crane.about() if arena.crane else [], drops = drops, owed = arena.debt.state(), rest = arena.rest.state(), them = roll.values().map(about), dead = dead.keys(), fates = arena.collapse.all_fates() if arena.collapse else {}, score = arena.score}
 
 # How somebody comes in, where, and which way is out (rush.gd).
 static func are_places(v: Variant) -> bool:
@@ -1564,6 +1571,9 @@ func hear_state(from: int, s: Dictionary, forced: bool) -> void:
 	if not waiting and not forced and s.wave <= arena.wave:
 		return
 	if s.over:
+		if arena.collapse: # your line broke on the way down, and you're still on it: nobody has to wait for you
+			waiting = false
+			arena.collapse.catch_up(s.get("fates"))
 		return # they'll start again soon, and say so
 	var new: bool = arena.wave == 0 or arena.over
 	net.again = s.again

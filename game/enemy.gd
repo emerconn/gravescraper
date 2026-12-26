@@ -903,10 +903,10 @@ func _physics_process(delta: float) -> void:
 			queue_free()
 		return
 	if position.y < ground - FALL and rising <= 0:
-		goes_down = arena.debt.over(self) or arena.crane != null # it may be back (debt.gd). From a floor that leans you see them fall all the way
+		goes_down = not arena.collapse and (arena.debt.over(self) or arena.crane != null) # it may be back (debt.gd). From a floor that leans you see them fall all the way
 		if not arena.debt.caught(self): # or lands on a car
 			arena.city.street.takes(self)
-		if health > 0:
+		if health > 0 and not arena.collapse:
 			kick = parts[0].linear_velocity if parts else velocity
 			var had := [arena.cash, arena.score, arena.best, arena.player.edge.owed, arena.crane.owed if arena.crane else 0]
 			var hangs: bool = arena.player.edge.how != "" # you, from the edge: down there you need to see, and you hear him fall
@@ -1311,6 +1311,8 @@ func hurries() -> bool:
 
 # Something else it has to do first (hurler.gd, or a bell): which way to go for it, or null.
 func errand(_delta: float) -> Variant:
+	if arena.collapse: # whoever is about to be buried has something better to do
+		return arena.collapse.errand(self)
 	if called == Vector3.INF:
 		return null
 	var way := (called - position) * Vector3(1, 0, 1)

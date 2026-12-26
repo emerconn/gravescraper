@@ -7411,6 +7411,68 @@ func bot() -> void:
 	check(a.score >= 3000, "kills score points")
 	a.free()
 
+# --- The way down (collapse.gd) ---
+
+func release() -> void:
+	for key: String in ["forward", "sprint", "left", "right", "shoot", "dodge", "jump", "melee"]:
+		Input.action_release(key)
+
+# Runs like somebody who sees the lamps: the way they go, looking where they go.
+func run_down(a, p, most := 60 * 150) -> Dictionary:
+	var said := {steps = 0, floors = {}, stuck = 0, deepest = 0.0, kinds = {}, wrong = 0, kept = []}
+	a.hud.keep_out = func(n: int) -> void: said.kept.append(n) # not in the settings, which the other suites use at the same time
+	a.hud.keep_best = func() -> void: pass
+	var was: Vector3 = p.position
+	var still := 0
+	while a.collapse and a.collapse.how in ["run", "slide"] and not a.over and said.steps < most:
+		said.steps += 1
+		var c = a.collapse
+		if c.how == "run" and a.wave in c.plans:
+			said.floors[a.wave] = said.floors.get(a.wave, 0) + 1
+			var plan: Dictionary = c.plans[a.wave]
+			var here: Vector2i = a.cell_of(p.position)
+			var goal: Vector3 = p.position
+			if here in plan.dist:
+				var w: Dictionary = plan.ways[plan.whose[here]]
+				said.kinds[w.kind] = said.kinds.get(w.kind, 0) + 1
+				var best := here
+				for way: Vector2i in a.Floors.WAYS:
+					if plan.dist.get(here + way, 999) < plan.dist[best]:
+						best = here + way
+				goal = a.cell_center(best.x, best.y)
+				if best == here:
+					goal = w.at + Vector3(0, 0, -1) if w.kind == "out" else a.cell_center(here.x, here.y) + Vector3(c.towards(w, here).x, 0, c.towards(w, here).y) * 6
+			elif here in plan.blocked: # on the stairs, or falling
+				for w: Dictionary in plan.ways:
+					if w.cells.has_point(here):
+						goal = p.position + Vector3(w.way.x, 0, w.way.y) * 3
+			else:
+				for near: Vector2i in a.Collapse.around(Rect2i(here, Vector2i.ONE)):
+					if near in plan.dist:
+						goal = a.cell_center(near.x, near.y)
+			if goal.distance_to(p.position) > 0.1 and p.is_on_floor():
+				p.rotation.y = atan2(p.position.x - goal.x, p.position.z - goal.z)
+				p.camera.rotation.x = 0
+			Input.action_press("forward")
+			Input.action_press("sprint")
+			still = still + 1 if p.position.distance_to(was) < 0.01 else 0
+			if still in range(20, 24) or p.edge.how == "hangs" and still % 20 < 10: # over a crate, or back up over the edge
+				Input.action_press("jump")
+			else:
+				Input.action_release("jump")
+			said.stuck = maxi(said.stuck, still)
+			if p.edge.how == "hangs" and still % 60 == 30 and a.wave > 1: # they don't let you up
+				Input.action_press("dodge")
+			else:
+				Input.action_release("dodge")
+			if said.floors[a.wave] == 60 * 9: # by now anybody would have been down
+				print("SLOW on floor %d at %s, cell %s, wants %s, %s, edge '%s', fall '%s'" % [a.wave, p.position, here, goal, a.Floors.theme(a.tower_seed, a.wave).name, p.edge.how, p.fall.how])
+			said.wrong += int(p.position.y < a.floor_y(a.wave) - 9)
+		was = p.position
+		await physics_frame
+	release()
+	return said
+
 var on_stairs := false
 var searching := 0 # steps since it last saw one
 

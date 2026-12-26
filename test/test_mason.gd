@@ -345,11 +345,11 @@ func past(a, p) -> void:
 	check(site.root.get_node("shell").covered.is_empty() and a.memory.notes[2].size() < 9000, "a floor without its roof comes back without it (%d bytes)" % a.memory.notes[2].size())
 	site.root.free()
 	# Only so many.
-	for n in range(1, 14):
+	for n in range(1, Memory.MOST + 4):
 		a.wave = n
 		a.level.remove_meta("noted")
 		a.memory.leave()
-	check(a.memory.notes.size() == Memory.MOST and 13 in a.memory.notes and 3 not in a.memory.notes, "it only remembers the last %d" % a.memory.notes.size())
+	check(a.memory.notes.size() == Memory.MOST and Memory.MOST + 3 in a.memory.notes and 3 not in a.memory.notes, "it only remembers the last %d" % a.memory.notes.size())
 	check(a.memory.note(3).is_empty() and a.memory.note(99).is_empty(), "and nothing of floors you've never seen")
 	site = a.mason.ask(3, {remembered = true, dark = true, high = 100.0})
 	site.finish()

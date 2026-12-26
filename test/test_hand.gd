@@ -181,6 +181,9 @@ func pairs(a, p) -> void:
 			p.flight.kept_out = 0.0
 			p.flight.lifted(-1, p.position + Vector3.UP * 3),
 		landed = func() -> void: p.fall.lands(1.0, Vector3.ZERO),
+		slope = func() -> void:
+			if p.holds.take("slope", Somebody.new()):
+				p.dragged = Vector3(0, -3, 2),
 	}
 	var arm := ["box", "jaws", "haul"] # one after the other, all in reach.gd
 	check(starts.keys().all(func(k: String) -> bool: return k in Holds.ALL) and starts.size() == Holds.ALL.size(), "each of them is tried")
@@ -230,7 +233,7 @@ func pairs(a, p) -> void:
 				p.stab.finish()
 			clear(a)
 			p.flight.ends()
-			for id: String in ["fist", "rope", "leg", "sewn", "rail", "throat", "club", "collar", "sleeve", "edge", "wrist"] + arm:
+			for id: String in ["fist", "rope", "leg", "sewn", "rail", "throat", "club", "collar", "sleeve", "edge", "wrist", "slope"] + arm:
 				p.holds.drop(id)
 			if p.axe: # it would come back out of your belt
 				p.holds.drop("axe")

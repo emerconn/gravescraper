@@ -2788,3 +2788,86 @@ func lifts() -> void:
 				else:
 					check(await until(func() -> bool: return p.flight.how == "", 4) and p.is_on_floor(), "TWO comes down where they hung")
 		await all_at("over %d" % round)
+
+# One of them rings a dead boss's bell, and it's everybody's. One runs, and one stays where they are, whose line breaks meanwhile.
+func bells() -> void:
+	await in_order([0, 1])
+	await enter_room()
+	a.timer = INF
+	a.player.god = true
+	await dead_boss()
+	check(await until(func() -> bool: return is_instance_valid(a.toll) and a.toll.up >= 1, 12), "the bell hangs there for both")
+	await all_at("hung")
+	if who == 1:
+		a.toll.struck(Vector3.FORWARD)
+	check(await until(func() -> bool: return a.toll.strokes == 1, 5), "both hear the first stroke")
+	await all_at("one")
+	await wait(1.2)
+	if who == 0:
+		a.toll.struck(Vector3.FORWARD)
+	check(await until(func() -> bool: return a.collapse != null, 5), "and the second is the end of it for both")
+	var c = a.collapse
+	if who == 0:
+		var said: Dictionary = await run_down(a, a.player)
+		check(c.how == "out", "ONE gets out (%s, floor %d, %.0f s)" % [c.how, a.wave, said.steps / 60.0])
+		check(await until(func() -> bool: return c.fates.get(1) == false, 60), "and hears that TWO is buried")
+		check(await until(func() -> bool: return c.settled(), 10), "then they can climb again")
+	else:
+		a.player.god = false
+		await wait(2)
+		a.coop.net.socket.close()
+		check(await until(func() -> bool: return a.coop.frozen(), 5), "TWO's line breaks, and the game stands still")
+		check(await until(func() -> bool: return a.coop.net.is_in() and not a.coop.frozen(), 25), "it's back, and the tower goes on coming down")
+		check(await until(func() -> bool: return c.how == "buried", 90), "TWO stayed, and is buried")
+		check(await until(func() -> bool: return c.fates.get(0) == true, 90), "and hears that ONE got out")
+	await all_at("over")
+
+func dead_boss() -> void:
+	if who == 0:
+		a.go_to_floor(5)
+	check(await until(func() -> bool: return a.wave == 5, 10), "on floor 5")
+	a.timer = INF
+	a.to_spawn = 0
+	a.boss_due = false
+	await wait(1.0)
+	if who == 0:
+		for e in a.coop.roll.values():
+			e.free()
+		a.coop.roll.clear()
+		a.floor_cleared()
+
+# TWO opens the link while ONE is on the way down: nobody waits for TWO, who comes along to the next tower.
+func late() -> void:
+	if who == 0:
+		a = load("res://game/arena.tscn").instantiate()
+		a.need_mouse = false
+		a.tower_seed = 77
+		a.Gore.at_once = true
+		root.add_child(a)
+		current_scene = a
+		await frames(3)
+		await until(func() -> bool: return a.coop.leads(), 10)
+		a.player.god = true
+		await dead_boss()
+		check(await until(func() -> bool: return is_instance_valid(a.toll) and a.toll.up >= 1, 12), "the bell hangs there")
+		a.toll.struck(Vector3.FORWARD)
+		await wait(1.0)
+		a.toll.struck(Vector3.FORWARD)
+		check(a.collapse != null, "ONE rings it")
+		FileAccess.open(notes + "/rung", FileAccess.WRITE).close()
+		var c = a.collapse
+		await run_down(a, a.player)
+		check(c.how == "out", "and gets out (%s)" % c.how)
+		check(await until(func() -> bool: return a.coop.net.others().size() == 1, 30), "TWO has come meanwhile")
+		check(await until(func() -> bool: return c.settled(), 10), "ONE needn't wait for somebody who never ran")
+		a.coop.start_again()
+		await wait(1)
+	else:
+		await until(func() -> bool: return FileAccess.file_exists(notes + "/rung"), 100)
+		await wait(1)
+		a = await new_game(false)
+		current_scene = a
+		check(await until(func() -> bool: return a.coop.net.is_in(), 20) and a.coop.waiting, "TWO waits for the next tower")
+	check(await until(func() -> bool: return is_instance_valid(current_scene) and current_scene.coop and not current_scene.coop.waiting and not current_scene.over and not current_scene.collapse, 90), "and they're both in it")
+	a = current_scene
+	await all_at("the next one")

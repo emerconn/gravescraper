@@ -617,3 +617,18 @@ playing = true
 await watch.call("and out again", 0.6)
 hud.grave.climb()
 await watch.call("up along the tower", 1.6)
+# The way down, last, because there's nothing left after it. Somebody jumps down the first hole on each floor.
+Toll.from_here(self, 10)
+await watch.call("the bell, and the floor breaking open", 6.5)
+while collapse.how == "run" and wave > 1:
+	var under := wave - 1
+	while under not in collapse.sites or not collapse.sites[under].has_meta("ways"):
+		await get_tree().process_frame
+	var w: Dictionary = collapse.plans[wave].ways[-1]
+	player.position = Vector3((w.lands.x + 0.5) * CELL, floor_y(under) + 0.1, (w.lands.y + 0.5) * CELL)
+	player.velocity = Vector3.ZERO
+	collapse.front = maxf(collapse.front, 10 - under - 0.6)
+	await watch.call("coming down on floor %d" % under, 2.5)
+player.position = collapse.wayout.from + Vector3(0, 0.05, 0.9)
+await watch.call("down the front of the tower", 7.0)
+await watch.call("and out", 4.0)

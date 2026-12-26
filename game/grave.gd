@@ -23,6 +23,7 @@ const ABOVE := 11.0 # metres over your head, where you come over the edge
 const FALLS := [1.0, 2.05] # after you died: when you go over the edge, and when you hit the bottom
 const LEANERS := [["walker", Vector2(-1.66, -1.3), 0.7], ["host", Vector2(1.74, -1.35), 0.66], ["runner", Vector2(-1.3, -2.75), 0.36], ["spitter", Vector2(1.45, -2.8), 0.36], ["walker", Vector2(2.75, -0.9), 0.42], ["runner", Vector2(-2.75, -0.85), 0.4]] # who, where they stand, and how far they lean in
 const CRUMBS := 60
+const OUT := {stone = 8.3, line = 0.9, walls = 13.5, sooner = 10.8, click = 7.0} # seconds after you got out: until the first line is on your stone, and each after it; until there's anything on the walls, and how soon that is if you move the mouse, or click
 const GLOOM := 0.2 # how much light there is besides the moon and your lamp
 const CODE := 1.16 # metres across, of the code whoever scans it becomes the tower with (haunt.gd)
 const LEANS := 1.62 # how near the stone comes with it, so a phone can read it
@@ -54,6 +55,8 @@ var falling: Array[Dictionary] = []
 var walls: Array[Transform3D] = [] # left, foot and right: where on it, up, and out of it towards you
 var landed := false
 var stone_down := 0.0
+var waits := false # it lies there while you come down the front of the tower (wayout.gd)
+var writing: Array[Node3D] = [] # all that's on the walls
 var strewn: Strewn # those you threw off, who lie around it
 var from := Vector3.ZERO # where you died
 var slab: Node3D # the code, cut into the stone
@@ -105,6 +108,7 @@ func _ready() -> void:
 		e.rising = 0.0
 		those.append({it = e, at = Vector3(of[1].x, DEEP, of[1].y), lean = of[2], phase = randf() * 20, near = 0.0, grab = 0.0})
 	write_walls()
+	remember()
 	crumbs.multimesh = MultiMesh.new()
 	crumbs.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	crumbs.multimesh.use_colors = true
@@ -265,6 +269,8 @@ func written(what: String, size: float, color: Color, font: Font = Letters.signs
 func put(side: int, at: Vector2, node: Node3D, out := 0.015) -> void:
 	add_child(node)
 	node.transform = walls[side] * Transform3D(Basis.IDENTITY, Vector3(at.x, at.y, out))
+	node.visible = is_written()
+	writing.append(node)
 
 func write_walls() -> void:
 	say("CLIMB OUT")
@@ -378,11 +384,17 @@ func carve() -> void:
 			engrave(str(maxi(arena.wave, 1)), 0.96, 0.38, red)
 			engrave(hud.thousands(arena.score), 0.62, 0.15)
 			engrave("BEST %s" % hud.thousands(arena.best), 0.43, 0.08)
+		"out": # somebody has scratched it on there meanwhile
+			engrave("GOT OUT", 1.2, 0.2, red)
+			engrave("FROM FLOOR", 0.93, 0.09)
+			engrave(str(arena.collapse.top), 0.58, 0.34, red)
+			for line in engraved:
+				line.hide()
 		"death":
 			if arena.haunt and arena.haunt.here:
 				engrave("%s ATE YOU ON FLOOR" % arena.haunt.called(), 1.29, 0.085 if arena.haunt.called().length() < 7 else 0.06, red)
 			else:
-				engrave("FELL ON FLOOR", 1.29, 0.1)
+				engrave("FELL ON FLOOR" if not arena.collapse else "BURIED ON FLOOR", 1.29, 0.1 if not arena.collapse else 0.088)
 			engrave(str(arena.wave), 0.96, 0.38, red)
 			engrave("0", 0.62, 0.15)
 			engrave("NEW BEST" if arena.score >= arena.best and arena.score > 0 else "BEST %s" % hud.thousands(arena.best), 0.43, 0.09, red if arena.score >= arena.best and arena.score > 0 else Color("120f0d"))
@@ -484,7 +496,7 @@ func lean_stone(delta: float) -> void:
 		return
 	var before := lies_over
 	lies_over = move_toward(lies_over, float(shows_code), delta * (1.5 if shows_code else 2.6))
-	for line in engraved if how != "death" else []:
+	for line in engraved if how not in ["death", "out"] else []:
 		line.visible = lies_over < 0.3
 	if slab:
 		slab.visible = lies_over > 0.1
@@ -507,6 +519,56 @@ func lean_stone(delta: float) -> void:
 			shock = maxf(shock, 0.12)
 		holes.visible_instance_count = many
 
+# --- You got out (wayout.gd) ---
+
+# Down there, with the light of your lamp standing out of it, and whoever you threw off lying around it.
+func waits_for_you() -> void:
+	waits = true
+	show()
+	strewn.open("out")
+	stone.transform = Transform3D(Basis(), Vector3(0, DEEP, -2.35))
+	for l in letters:
+		l.node.get_parent().hide()
+	for w in those:
+		w.it.hide()
+	lamp.position = Vector3(0, 0.9, -0.2)
+	lamp.light_energy = 5.0
+
+# All of it has gone over you.
+func is_over() -> void:
+	strewn.open("out")
+	for w in those:
+		lean(w, 1.0)
+
+func is_written() -> bool:
+	return how != "out" or shown
+
+# Nothing but the sky and your stone for a while. Then somebody scratches that, and only then there's anything you could do.
+var shown := false
+func come_to_light(delta: float) -> void:
+	for i in engraved.size():
+		if not engraved[i].visible and t > OUT.stone + i * OUT.line:
+			engraved[i].show()
+			noise("chisel", 1.1 - i * 0.1, 0 if i != 1 else -5)
+			shock = maxf(shock, 0.3 if i == 2 else 0.16)
+			crumble(5, 0.4)
+	if t > OUT.click and wind.playing:
+		wind.volume_db = move_toward(wind.volume_db, Sfx.LEVELS.wind - 12, delta * 6)
+	elif t > OUT.click and "wind" in Sfx.all:
+		wind.stream = Sfx.all.wind[0]
+		wind.volume_db = -50
+		wind.play()
+	if not shown and t > OUT.walls:
+		write()
+
+func write() -> void:
+	shown = true
+	writing = writing.filter(func(n: Variant) -> bool: return is_instance_valid(n))
+	for n in writing:
+		n.show()
+	noise("carve", 0.9, -9)
+	crumble(20, 0.8)
+
 # --- In and out ---
 
 func open(state: String) -> void:
@@ -515,6 +577,11 @@ func open(state: String) -> void:
 	how = state
 	t = 0.0
 	rising = -1.0
+	waits = false
+	shown = false
+	writing = writing.filter(func(n: Variant) -> bool: return is_instance_valid(n))
+	for n in writing:
+		n.visible = is_written()
 	landed = state != "death"
 	visible = true
 	held = {}
@@ -538,6 +605,8 @@ func open(state: String) -> void:
 	face(1.0)
 	strewn.open(state)
 	for w in those:
+		if state == "out": # nobody's there yet
+			w.it.hide()
 		lean(w, 1.0)
 
 # Back to the fight, at once.
@@ -587,6 +656,8 @@ func noise(what: String, pitch := 1.0, louder := 0.0) -> void:
 	out.play()
 
 func _process(delta: float) -> void:
+	if waits:
+		strewn.run(delta)
 	if how == "" and rising < 0:
 		return
 	delta = minf(delta, 0.05)
@@ -610,6 +681,8 @@ func _process(delta: float) -> void:
 		lean_stone(delta)
 	if how == "death":
 		tell(delta)
+	elif how == "out":
+		come_to_light(delta)
 	hear(delta)
 	arena.air.ambient_light_energy = GLOOM # city.gd puts it back
 	if how != "death": # whatever was wrong with your eyes, you can see down here
@@ -621,6 +694,8 @@ func _process(delta: float) -> void:
 
 # The wind up there, somebody over you, and your own heart.
 func hear(delta: float) -> void:
+	if how == "out": # quiet, for the first time
+		return
 	if not wind.playing and "wind" in Sfx.all and get_tree().paused: # otherwise you hear the game's
 		wind.stream = Sfx.all.wind[0]
 		wind.volume_db = Sfx.LEVELS.wind - 5
@@ -683,7 +758,7 @@ func drop() -> void:
 	if t < FALLS[0]:
 		return
 	eye.current = true
-	if still():
+	if still() or arena.collapse: # buried, you only come to down here
 		t = FALLS[1]
 	var s := (t - FALLS[0]) / (FALLS[1] - FALLS[0])
 	if s >= 1:
@@ -725,6 +800,9 @@ func lean(w: Dictionary, quick: float) -> void:
 	var seen := eye.position.direction_to(Vector3(home.x * 0.62, DEEP + 0.5, home.z * 0.8))
 	var on_it := clampf((seen.dot((eye.basis * Vector3(look.x * 1.2, -look.y * 0.7, -1)).normalized()) - 0.93) / 0.05, 0, 1) if landed and how != "" else 0.0 # you look at it, and it knows
 	w.near = lerpf(w.near, on_it, quick * 0.5)
+	if how == "out": # nobody wants anything from you any more
+		lies(w)
+		return
 	var arrives := smoothstep(0.1, 0.8, t - FALLS[1] - p * 0.025) if how == "death" else smoothstep(-0.8, 0.5, t - p * 0.02) # they come to see
 	var much: float = (w.lean + sin(clock * 0.5 + p) * 0.12 + sin(clock * 1.7 + p * 2) * 0.03 + w.near * 0.28 + (0.18 if how == "death" else 0.0)) * arrives
 	var middle := Vector3(0, 0, clampf(home.z, -1.3, 0.2))
@@ -748,6 +826,48 @@ func lean(w: Dictionary, quick: float) -> void:
 		var edge: Vector3 = in_it * (global_transform * (home + Vector3.UP * (DEEP + 0.03) - (home - middle).normalized() * 0.3)) + Vector3(side * 0.3, 0, 0)
 		var to: Vector3 = edge.lerp(shoulder + way.normalized() * minf(way.length(), 0.67), grabs)
 		e.reach(3 + k * 2, to, Vector3(side, 0.4, 0.5), quick)
+
+# Whoever came down with the tower lies about, half over the edge.
+func lies(w: Dictionary) -> void:
+	var e = w.it
+	var home := (w.at as Vector3) * Vector3(1, 0, 1)
+	var out := (home - Vector3(0, 0, clampf(home.z, -1.3, 0.2))).normalized()
+	e.basis = Basis(Vector3.UP, atan2(out.x, out.z) + sin(w.phase) * 0.6) * Basis(Vector3.RIGHT, -PI / 2 - 0.12)
+	e.position = home + out * 1.3 + Vector3.UP * (DEEP + 0.2)
+	e.turn(0, -0.1, sin(w.phase * 3) * 0.3, 0, 1)
+	e.turn(1, -0.7, sin(w.phase * 2) * 0.7, 0.3, 1)
+	for k in 2:
+		e.turn(3 + k * 2, -2.7 + sin(w.phase * 5 + k) * 0.4, 0, (k * 2 - 1) * 0.3, 1)
+		e.turn(4 + k * 2, -0.2, 0, 0, 1)
+	e.glare(Color("15100c"))
+
+# A stone for each time you got out, the higher you'd rung the taller (collapse.gd). They stand between you and the tower.
+func remember() -> void:
+	var all: Array = hud.outs.duplicate()
+	all.sort()
+	all.reverse()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 31
+	for i in mini(all.size(), 14):
+		var tall := minf(1.9 + all[i] * 0.11, 6.0)
+		var side := 1.0 if i % 2 else -1.0
+		var on := Node3D.new()
+		on.position = Vector3(side * (2.5 + i / 2 * 1.35), DEEP, -4.1 - i / 2 % 3 * 1.1 - tall * 0.25)
+		on.rotation = Vector3(0, -side * 0.35, rng.randfn(0, 0.03))
+		var d: RefCounted = arena.Dressing.new({}, 40 + i)
+		var block := 0.12
+		for j in int(tall / block):
+			var y := (j + 0.5) * block
+			var wide := 0.46 * (1.0 if y < tall - 0.46 else sqrt(maxf(1 - pow((y - tall + 0.46) / 0.46, 2), 0.02)))
+			var many := maxi(roundi(wide * 2 / block), 1)
+			for k in many:
+				d.add(Vector3(block, block, 0.24), Vector3((k - many / 2.0 + 0.5) * block, y, -rng.randf_range(0, 0.02)), d.paint(["b9b09a", "aaa28e", "c4bba6"][rng.randi() % 3]))
+		Arena.batch(on, d.boxes)
+		for line: Array in [["GOT OUT", tall - 0.55, 0.12], [str(all[i]), tall - 0.95, 0.3]]:
+			var cut := written(line[0], line[2], Color("6e0c08"), Letters.heavy)
+			cut.position = Vector3(0, line[1], 0.135)
+			on.add_child(cut)
+		add_child(on)
 
 # --- Earth ---
 
@@ -785,6 +905,8 @@ func on_wall(side: int) -> Vector2:
 func react(delta: float) -> void:
 	var before := over
 	over = {}
+	if not is_written():
+		return
 	var there := [on_wall(0), Vector2.ZERO, on_wall(2)]
 	for s in spots:
 		if held == s or not held and s.area.has_point(there[s.wall]) and s.name.text: # one that says nothing isn't there
@@ -820,14 +942,21 @@ func react(delta: float) -> void:
 	go.get_meta("front").albedo_color = WET if wants else CLAY
 	var together: bool = arena.coop and arena.coop.net.others()
 	var goes_on: bool = arena.coop and not get_tree().paused # for the others
-	say("CLIMB OUT" if how != "death" else "CLIMB AGAIN" if not together else "ALL CLIMB AGAIN")
-	under.text = "click to climb. clear each floor, don't look down" if how == "menu" else "click" if how == "death" else "nobody hunts you in here. click or press Esc" if goes_on else "click or press Esc"
+	var left: int = arena.collapse.still_in_there() if arena.collapse and how in ["death", "out"] else -1
+	say("%s IS STILL IN THERE" % arena.coop.name_of(left) if left >= 0 else "CLIMB OUT" if how not in ["death", "out"] else "CLIMB AGAIN" if not together else "ALL CLIMB AGAIN")
+	under.text = "click to climb. clear each floor, don't look down" if how == "menu" else "click" if how == "death" else "" if left >= 0 else "click. there's another one" if how == "out" else "nobody hunts you in here. click or press Esc" if goes_on else "click or press Esc"
 	hint.text = "after each floor, take an upgrade from a coffin" if how == "menu" else "?seed=%d in the address is this tower" % arena.tower_seed
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouse: # not where it is by now: on a slow computer it has moved on
 		pointer = event.position
 	if how == "":
+		return
+	if not is_written():
+		if event is InputEventMouseMotion and t > OUT.sooner and event.relative.length() > 3 or event is InputEventMouseButton and event.pressed and t > OUT.click:
+			write()
+		if event is InputEventMouseButton:
+			get_viewport().set_input_as_handled()
 		return
 	if event is InputEventMouseMotion and held:
 		react(0)
