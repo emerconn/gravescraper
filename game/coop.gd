@@ -54,6 +54,7 @@ const STAKED := 128
 const TEETERS := 256 # on an edge
 const KABOOM := 64 # and how it died: in the wave
 const TORCH := 128 # or in flames, running about
+const FELL := 256 # or past the edge, which on the floor that hangs from a crane is everybody's doing
 
 var arena: Node3D
 var net: Net
@@ -310,11 +311,12 @@ func enlist(e: Enemy, whose: int) -> void:
 func step(delta: float) -> void:
 	for f: Array in fallen:
 		var e: Enemy = f[1] if is_instance_valid(f[1]) else null
+		var fell: int = FELL * int(f[2] & 8 != 0)
 		if e:
 			e.told_gone = gone_of(e)
-			net.tell("died", [f[0], gone_of(e), int(e.burst) | int(e.shattered) << 1 | int(e.kind == "floater" and e.leaking) << 4 | int(e.kind == "leech" and e.in_hand) << 5 | KABOOM * int(arena.city.kaboom.sweeping()) | TORCH * int(e.torch), e.kick])
+			net.tell("died", [f[0], gone_of(e), int(e.burst) | int(e.shattered) << 1 | int(e.kind == "floater" and e.leaking) << 4 | int(e.kind == "leech" and e.in_hand) << 5 | KABOOM * int(arena.city.kaboom.sweeping()) | TORCH * int(e.torch) | fell, e.kick])
 		else:
-			net.tell("died", [f[0], 0, f[2] | KABOOM * int(arena.city.kaboom.sweeping()), f[3]])
+			net.tell("died", [f[0], 0, f[2] | KABOOM * int(arena.city.kaboom.sweeping()) | fell, f[3]])
 	fallen.clear()
 	for tag: int in roll.keys():
 		if not is_instance_valid(roll[tag]): # one that isn't there would keep the next floor away forever
@@ -933,8 +935,8 @@ func hear(from: int, what: String, v: Array) -> void:
 				else:
 					arena.player.last.wrist(from, v[1])
 		"all_fall": # nobody was left standing
-			if fits(v, [TYPE_INT, TYPE_INT, TYPE_PACKED_BYTE_ARRAY, TYPE_ARRAY]) and v[0] == arena.wave and v[0] > 1 and v[2].size() < 30000 and net.me in v[3]:
-				arena.player.last.plunge(v[2], clampi(v[1], 0, 1), v[3])
+			if fits(v, [TYPE_INT, TYPE_INT, TYPE_PACKED_BYTE_ARRAY, TYPE_ARRAY, TYPE_ARRAY]) and v[0] == arena.wave and v[0] > 1 and v[2].size() < 30000 and net.me in v[3]:
+				arena.player.last.plunge(v[2], clampi(v[1], 0, 1), v[3], v[4])
 		"stairs": # out of the dark, after a fall
 			if fits(v, [TYPE_INT]) and v[0] == arena.wave and arena.is_dark():
 				arena.player.last.opens_up()
@@ -1493,6 +1495,9 @@ func bury(tag: int, gone: int, how: int, kick: Vector3) -> void:
 	arena.alive = roll.size()
 	if how & KABOOM: # that one pays all of you, whoever's wave was first
 		arena.earn(e.points)
+	elif how & FELL and arena.crane and arena.crane.falling: # and so does a corner that drops: one of you was the bait and the other shot the chain
+		arena.crane.goes_down(0)
+		arena.earn(e.points + (300 if arena.has("evict") else 50))
 	arena.quiet = true
 	e.follows = true
 	if not mine(e):

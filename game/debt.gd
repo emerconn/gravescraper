@@ -235,6 +235,10 @@ func owe(many: int, floors_ago := AFTER, lives := true) -> void:
 	for r in climbing:
 		r.when = -999.0
 	reckon()
+	if arena.coop:
+		for r in climbing + lying:
+			if r.by == me():
+				arena.coop.net.tell("owed", tell(r))
 
 # --- What the street left in them ---
 

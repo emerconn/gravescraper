@@ -1890,7 +1890,8 @@ func said_of(bone: Dictionary) -> Array:
 func catch_up(s: Dictionary) -> void:
 	if s.get("there") is not Dictionary or s.get("risen") is not bool or s.get("killed") is not int or s.get("caved") is not bool or s.get("met") is not bool or s.get("rose") is not int or s.get("inside") is not Array or s.get("hole") is not Vector3 or s.get("crawl") is not Array:
 		return
-	level = arena.level
+	if arena.level != level: # or the grave of the floor you were on would stay open
+		settle()
 	killed = maxi(s.killed, 0)
 	for tag: Variant in s.there:
 		if tag is int and s.there[tag] is Array:

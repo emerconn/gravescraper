@@ -911,7 +911,7 @@ func _physics_process(delta: float) -> void:
 			kick = parts[0].linear_velocity if parts else velocity
 			var had := [arena.cash, arena.score, arena.best, arena.player.edge.owed, arena.crane.owed if arena.crane else 0]
 			var hangs: bool = arena.player.edge.how != "" # you, from the edge: down there you need to see, and you hear him fall
-			var pays := 300 if arena.has("evict") else 50 if not hangs else 0
+			var pays := 300 if arena.has("evict") else 50 if not hangs or arena.crane and arena.crane.falling else 0
 			if not unpaid:
 				if arena.crane:
 					arena.crane.goes_down(pays)

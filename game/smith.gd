@@ -786,6 +786,8 @@ func fry(e) -> void:
 
 # --- The bone mill ---
 
+const GRINDS := 20 # cuts a warhead takes, which is a second and a half: enough to see what you're doing
+
 func mill(delta: float) -> void:
 	next_cut -= delta
 	if next_cut > 0 or not me.caught:
@@ -795,6 +797,13 @@ func mill(delta: float) -> void:
 	if not up:
 		return
 	var e = up[int(clock / 0.07) % up.size()]
+	if not e is Arena.Enemy: # a warhead. It grinds on that just the same, until it has had enough of it
+		spark(e.position + Vector3(randfn(0, 0.15), randfn(0, 0.15), randfn(0, 0.15)), 16, 0.05)
+		sound("iron_wall", e.position, randf_range(1.3, 1.7), -4)
+		e.set_meta("ground", e.get_meta("ground", 0) + 1)
+		if e.get_meta("ground") > GRINDS:
+			e.shot()
+		return
 	var hurts := int(me.weapon().stats.damage * 0.3)
 	arena.spray(chest(e), e.random_direction(), 1.6)
 	if e.pieces.size() > 1:

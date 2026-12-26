@@ -5474,6 +5474,21 @@ func wonders(a, p) -> void:
 	await frames(100)
 	check(p.caught.size() >= 2 and floats.all(func(e): return e.health < 100000 - 200), "what floats is ground up %s" % [floats.map(func(e): return 100000 - e.health)])
 	p.caught.clear()
+	clear(a)
+	for e in get_nodes_in_group("bodies"):
+		e.free()
+	await frames(30)
+	var bomb = a.carriers.lays("bomb", Transform3D(Basis(), Vector3(18, 0.4, 9)), Vector3.ZERO)
+	await frames(20)
+	aim(p, bomb.position)
+	p.shoot(p.weapon())
+	await frames(40)
+	check(p.caught == [bomb] and bomb.mood == "held", "it grinds on a warhead as well (%s, %s)" % [bomb.mood, p.caught])
+	await frames(80)
+	check(not is_instance_valid(bomb) or bomb.mood == "up", "until that has had enough")
+	if is_instance_valid(bomb):
+		bomb.queue_free()
+	p.caught.clear()
 
 	# The gravestone
 	await with(a, p, "stone")

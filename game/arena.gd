@@ -1919,6 +1919,7 @@ func go_to_floor(floor_number: int, starts := true) -> void:
 	if coop:
 		coop.roll.clear()
 	start_wave()
+	rest.settle() # what's in the grave down there isn't what's true up here
 	if coop:
 		coop.net.tell("state", [coop.state(), true])
 

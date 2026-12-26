@@ -241,8 +241,9 @@ func room(near := 1.0) -> Vector3:
 	return Vector3.INF
 
 # The nearest one to you, for the console and the tests: where you'd stand, and what `find` says about it.
-func nearest(no := 0) -> Array:
+func nearest(no := 0, from_here := Vector3.INF) -> Array:
 	arena = me.arena
+	var here: Vector3 = from_here if from_here.is_finite() else me.position
 	var best := []
 	var least := INF
 	for c: Vector2i in arena.map:
@@ -251,7 +252,7 @@ func nearest(no := 0) -> Array:
 		for way: Vector2i in Arena.Floors.WAYS:
 			var out := Vector3(way.x, 0, way.y)
 			var at: Vector3 = arena.cell_center(c.x, c.y) + out * 0.5 + Vector3.UP * (arena.level.position.y + no * Arena.Rig.HIGH)
-			var far := at.distance_to(me.position)
+			var far := at.distance_to(here)
 			if far < least and arena.map.get(c + way, " ") == " ":
 				var e := find(at, out)
 				if e:
@@ -463,6 +464,8 @@ func goes(e: Dictionary, what: String) -> bool:
 		glow.omni_attenuation = 0.8
 		glow.light_specular = 0.0
 		me.limbs.add_child(glow)
+	glow.omni_range = 2.6 if not me.last.together else 5.5 # and the face of whoever falls beside you
+	glow.light_energy = 1.7 if not me.last.together else 2.4
 	glow.show()
 	patch.show()
 	for f: Dictionary in me.limbs.feet:
@@ -473,7 +476,7 @@ func goes(e: Dictionary, what: String) -> bool:
 	arena.play("gasp", null, 1.2, 4)
 	arena.play_for_all("whip", foot + Vector3.UP, 0.7, 4)
 	arena.hud.learn.call("edge")
-	if arena.coop:
+	if arena.coop and not me.last.together: # nobody is left up there to take your hand
 		arena.coop.net.tell("hangs", [arena.wave])
 	me.flight.takes_along(his)
 	return true

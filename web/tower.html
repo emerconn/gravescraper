@@ -27,7 +27,7 @@ The code is behind the # in the address, which browsers never send anywhere by t
 const PICTURE = 1, OUT = 2;
 const HELLO = 1, TAP = 2, PRESS = 3, LINE = 4, HOLD = 5, DROP = 6, THERE = 7, LAUGH = 8, FIST = 9;
 const HURT = 1, DIED = 2, BEGAN = 3, SPOILED = 4, NO = 5, OPEN = 6, DONE = 7, FELL = 8, CLEARED = 9, ENDS = 10, JUMPED = 11, SET = 12;
-const DEEDS = ['lamp', 'door', 'rise', 'steam', 'roof', 'sky', 'hold', 'knock', 'slap', 'dark'];
+const DEEDS = ['lamp', 'door', 'rise', 'steam', 'roof', 'sky', 'hold', 'knock', 'slap', 'dark', 'claw'];
 const COSTS = {lamp: 1, door: 1, line: 2, slap: 3, press: 2, sky: 3, hold: 2, knock: 0, dark: 5};
 const KINDS = ['walker', 'runner', 'spitter', 'host', 'brute', 'summoner', 'necromancer', 'floater', 'gargoyle', 'boss', 'hurler', 'climber', 'wheel', 'crow', 'leech'];
 const PUPPETS = ['walker', 'runner', 'spitter', 'host', 'brute', 'summoner', 'necromancer']; // who hangs on strings
@@ -409,13 +409,13 @@ function happens(what, [x, z], much) {
 	} else if (what === DIED) { spill(x, z, .7); chips(u, v, 7, '#7a0f0a', 70, 4); }
 	else if (what === BEGAN) {
 		const deed = DEEDS[much];
-		done.add({steam: 'rise', sky: 'roof'}[deed] ?? deed);
+		done.add({steam: 'rise', claw: 'rise', sky: 'roof'}[deed] ?? deed);
 		began = {deed, x, z};
 		if (deed === 'dark') { night = now; noise('away'); buzz([400, 60, 400]); }
 		if (['lamp', 'door', 'roof', 'sky'].includes(deed)) claws.push({x, z, born: now, life: {lamp: 1.1, door: 1.1, roof: 1.9, sky: 2.4}[deed], deed});
 		if (deed === 'knock') { for (const k of [0, .33, .57]) setTimeout(() => { ring(u, v, s * 1.3, BONE, .5, 2); chips(u, v, 4, plan.stone, 50); noise('knock'); }, k * 1000); }
 	} else if (what === ENDS && began) { // from where it began to where it comes out: the game says which way that really goes
-		const long = hypot(x - began.x, z - began.z), takes = began.deed === 'slap' ? 1.75 : clamp(long / 6.5, .65, 1.4), end = cell(x, z), from = cell(began.x, began.z), rnd = dice(floor(now * 1000)), many = max(2, round(long * 1.6));
+		const long = hypot(x - began.x, z - began.z), takes = began.deed === 'slap' ? 1.75 : began.deed === 'claw' ? 1.6 : clamp(long / 6.5, .65, 1.4), end = cell(x, z), from = cell(began.x, began.z), rnd = dice(floor(now * 1000)), many = max(2, round(long * 1.6));
 		if (began.set) trap = {deed: began.deed, at: [began.x, began.z], to: [x, z]};
 		else cracks.push({line: [...Array(many + 1).keys()].map(k => [lerp(from[0], end[0], k / many) + (k % many ? (rnd() - .5) * .3 : 0), lerp(from[1], end[1], k / many) + (k % many ? (rnd() - .5) * .3 : 0)]), born: now, takes, deed: began.deed, life: began.deed === 'slap' ? 4.2 : 7, x, z, x0: began.x, z0: began.z});
 		if (!began.set) { noise('dig'); buzz(25); }
@@ -514,7 +514,7 @@ const enough = cost => { if (state.blood >= cost - .01 || above()) return true; 
 const floor_at = ([u, v]) => plan.at(floor(u), floor(v));
 const at_edge = ([u, v]) => { const a = floor(u), b = floor(v); return plan.at(a, b) === ' ' || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => plan.at(a + i, b + j) === ' '); };
 // From the edge and inwards, as in game/haunt.gd: a hand comes over it, instead of a crack.
-const from_edge = ([u, v], [x, y]) => { const a = floor(u), b = floor(v), l = hypot(x - u, y - v) || 1; return !plan.inside && !plan.rig && (plan.at(a, b) === ' ' || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => plan.at(a + i, b + j) === ' ' && -((x - u) * i + (y - v) * j) / l > .7)); };
+const from_edge = ([u, v], [x, y]) => { const a = floor(u), b = floor(v), l = hypot(x - u, y - v) || 1; return !plan.inside && !plan.rig && !plan.crane && (plan.at(a, b) === ' ' || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => plan.at(a + i, b + j) === ' ' && -((x - u) * i + (y - v) * j) / l > .7)); };
 const is_open = ([u, v]) => !plan.inside || plan.open.has(floor(u) + ',' + floor(v));
 const on_hand = (x, y) => y > H - low0 - 128 && abs(x - W / 2) < 62;
 
@@ -818,7 +818,7 @@ function map() {
 	for (const c of all) if (c.e.held && touch?.what === 'one') for (const k of [-6, 0, 6]) { ctx.strokeStyle = VEIN; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(c.sx + k, c.sy); ctx.quadraticCurveTo((c.sx + touch.x) / 2 + k * 2, min(c.sy, touch.y) - 26, touch.x, touch.y - 8); ctx.stroke(); }
 	people.forEach(you);
 	if (trap) a_trap();
-	for (const c of cracks) if (c.deed === 'slap') slap_down(c); else if (c.deed === 'rise') comes_out(c);
+	for (const c of cracks) if (c.deed === 'slap') slap_down(c); else if (c.deed === 'rise' || c.deed === 'claw') comes_out(c);
 	for (const c of claws) { const u = (now - c.born) / c.life, [a, b] = spot(c.x, c.z); if (c.deed === 'sky') { for (let k = 0; k < 3; k++) spark(a, b, s * 2.5 * (1.15 - u), k + floor(now * 14)); } else claw(a, b - s * .2, s * lerp(2.2, .8, smooth(0, .8, u)), smooth(.4, 1, u), sin(c.born * 9) * .4, smooth(0, .25, u)); }
 	for (const b of bolts) bolt(b);
 	aims();
@@ -832,8 +832,8 @@ function map() {
 // What waits for them on the floor above: a hand that opens and closes where you put it.
 function a_trap() {
 	const {deed, at, to} = trap, [x, y] = spot(...at), [u, v] = spot(...to), breathes = .5 + .25 * sin(now * 2.6);
-	if (['rise', 'steam', 'slap'].includes(deed)) { ctx.setLineDash([7, 6]); ctx.strokeStyle = VEIN; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(u, v); ctx.stroke(); ctx.setLineDash([]); }
-	const [a, b] = ['rise', 'steam', 'slap'].includes(deed) ? [u, v] : [x, y];
+	if (['rise', 'steam', 'slap', 'claw'].includes(deed)) { ctx.setLineDash([7, 6]); ctx.strokeStyle = VEIN; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(u, v); ctx.stroke(); ctx.setLineDash([]); }
+	const [a, b] = ['rise', 'steam', 'slap', 'claw'].includes(deed) ? [u, v] : [x, y];
 	shine(a, b, s * 1.6, VEIN, .3 + .2 * sin(now * 2.6));
 	claw(a, b, s * .85, breathes, 0, .95);
 }
@@ -993,7 +993,7 @@ function hint() {
 	if (above() && !touch) { const what = trap ? 'WALK ABOUT. THEY HEAR YOU OVERHEAD' : 'SET A TRAP UP HERE, FOR WHEN THEY COME'; write(what, W / 2, y, fits(what, W - 40, 15), '#c8bfa6'); return; }
 	if (!plays() || touch || now - laughed < 1.1) return;
 	const lamp = ['lamp', 'TAP A LAMP', () => lamps().find(l => !l.dark && near_you(l))], rise = ['rise', plan.rig ? 'SCRATCH A LINE INTO THE FLOOR' : 'SCRATCH THE FLOOR TOWARDS THEM', null], hold = ['hold', 'HOLD ONE OF THEM AND PULL', () => crowd().find(c => !c.e.rising && PUPPETS.includes(c.e.kind))], knock = ['knock', 'KNOCK, AND SEE THEM TURN', null], press = ['roof', plan.inside ? 'PRESS, AND THE ROOF COMES DOWN' : 'PRESS, SLIDE, AND LET THE LIGHTNING GO', null];
-	const todo = [...plan.inside || plan.rig ? [lamp, ['door', 'PULL A DOOR SHUT', () => doors().find(d => d.state === 1 || d.state === 2) ?? doors().find(d => d.state === 0 && near_you(d))], rise, knock, hold, press] : [['slap', 'PULL FROM THE EDGE', an_edge], rise, hold, knock, press, lamp],
+	const todo = [...plan.inside || plan.rig ? [lamp, ['door', 'PULL A DOOR SHUT', () => doors().find(d => d.state === 1 || d.state === 2) ?? doors().find(d => d.state === 0 && near_you(d))], rise, knock, hold, press] : [...plan.crane ? [] : [['slap', 'PULL FROM THE EDGE', an_edge]], rise, hold, knock, press, lamp],
 		...state.laugh ? [['laugh', 'TOUCH YOUR HAND TO LAUGH AT THEM', null]] : [], ...state.blood >= FULL - .1 && !plan.rig ? [['dark', 'HOLD YOUR FIST SHUT, AND IT IS NIGHT', null]] : []];
 	const next = todo.find(([what, , where]) => !done.has(what) && (!where || where()));
 	if (!next) return;
@@ -1038,8 +1038,8 @@ function title() {
 	const y = top0 + H * .1, size = fits('THE TOWER', W - 56, 74), dy = min(H * .098, 86);
 	write('YOU ARE', W / 2, y + 8, size * .5, '#14100d', 0, .35);
 	write('THE TOWER', W / 2, y + 16 + size, size, '#8c0f0a', 0, .4);
-	const outside = plan && !plan.inside && !plan.rig, line = ['line', 'SCRATCH THE FLOOR', plan?.rig ? 'STEAM BURSTS OUT OF IT' : 'SOMEBODY CLIMBS OUT'], one = ['one', 'HOLD ONE OF THEM', 'IT GOES WHERE YOU GO'], lamp = ['lamp', 'TAP A LAMP', 'AND IT IS DARK'];
-	const todo = outside ? [['edge', 'PULL FROM THE EDGE', 'A HAND COMES OVER IT'], line, one, ['press', 'PRESS AND SLIDE', 'LIGHTNING TAKES THE TALLEST'], lamp] : [lamp, ['door', 'PULL A DOOR', 'IT SLAMS IN THEIR FACE'], line, ['press', 'PRESS LONG', 'THE ROOF COMES DOWN'], one];
+	const outside = plan && !plan.inside && !plan.rig, line = ['line', 'SCRATCH THE FLOOR', plan?.crane ? 'A CLAW DROPS THERE' : plan?.rig ? 'STEAM BURSTS OUT OF IT' : 'SOMEBODY CLIMBS OUT'], one = ['one', 'HOLD ONE OF THEM', 'IT GOES WHERE YOU GO'], lamp = ['lamp', 'TAP A LAMP', 'AND IT IS DARK'];
+	const todo = plan?.crane ? [line, one, ['press', 'PRESS AND SLIDE', 'LIGHTNING TAKES THE TALLEST'], lamp] : outside ? [['edge', 'PULL FROM THE EDGE', 'A HAND COMES OVER IT'], line, one, ['press', 'PRESS AND SLIDE', 'LIGHTNING TAKES THE TALLEST'], lamp] : [lamp, ['door', 'PULL A DOOR', 'IT SLAMS IN THEIR FACE'], line, ['press', 'PRESS LONG', 'THE ROOF COMES DOWN'], one];
 	todo.forEach(([what, a, b], k) => {
 		const v = y + size + 66 + k * dy;
 		picture(what, 52, v - 2, 24);

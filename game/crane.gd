@@ -35,6 +35,7 @@ const GROANS := 1.05 # seconds from the last hit until it does
 const SLIPS := 3.1 # then it hangs there until the winch slips,
 const FURTHER := 6.0 # that many degrees more,
 const HANGS := 5.4 # and until then
+const SUMS := 0.4 # and a moment later you're told how many went down and what they pay, once friends have said so as well
 const DONE := 4.2 # or no longer than this when nobody's left
 const HEAVES := 3.4 # until the winch has it up again
 const TEARS := 13.5 # metres around that corner in which the railing goes with it
@@ -771,6 +772,7 @@ func hang_down(delta: float) -> void:
 		arena.play("siren" if "siren" in arena.Sfx.all else "alarm", me.position + Vector3.UP * 14, 0.8)
 		arena.play("girder", null, 0.8, 3)
 		crooked += c.way * CROOKED
+	if before < falling.ends + SUMS and falling.t >= falling.ends + SUMS:
 		if gone_down > 0:
 			arena.hud.announce("%s WENT DOWN" % (["ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX", "SEVEN", "EIGHT", "NINE", "TEN", "ELEVEN", "TWELVE"][gone_down - 1] if gone_down < 13 else str(gone_down)))
 		pays_up()
@@ -816,7 +818,7 @@ func slipped(delta: float) -> bool:
 
 # What you're paid for those who went down waits until you can look at it.
 func holds_back(points: int) -> bool:
-	if not falling or falling.t >= falling.ends:
+	if not falling or falling.t >= falling.ends + SUMS:
 		return false
 	owed += points
 	return true

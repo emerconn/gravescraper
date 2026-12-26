@@ -308,6 +308,9 @@ func run(delta: float) -> void:
 	var from: Vector3 = a[1] if a[1].distance_to(b[1]) < 3 else b[1] # put somewhere else
 	var was := global_position
 	global_position = from.lerp(b[1], t)
+	if aloft == 2 and arena.player.last.together and arena.player.last.how == "falls": # at that speed even a tenth of a second is a storey, so you'd never see their face. Whoever holds on to the wall still stays behind
+		var off: float = global_position.y + b[2][PARTS - 1].origin.y - arena.player.edge.eyes.y
+		global_position.y -= off * 0.75 if absf(off) < 3 else 2.25 * signf(off)
 	var moved := Vector2(was.x - global_position.x, was.z - global_position.z).length()
 	if not away and not down and moved < 0.7:
 		travelled += moved

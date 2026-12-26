@@ -38,7 +38,8 @@ const RISES := [6, 8, 10] # how many get up down there, if nobody lies there
 var in_a_grave := 0.4 # how often it's that and not a window, in a building
 const CRADLE := 4.6 # metres under the edge it hangs
 const HAULS := 1.1 # metres a second one of them pulls you up
-const SWEEPS := 1.7 # seconds to the edge when all of you are down
+const SWEEPS := 1.7 # seconds to the edge when all of you are down, however far it is, so that you fall at the same time
+const BESIDE := 1.9 # metres between two of you then: near enough to see each other's face, and not inside each other
 const THROWN := 5.8 # metres a second away from the wall, when your hand comes off
 const LOST := 1.25 # seconds before you can do anything about it
 const BRAKES := 20.0 # how hard your glove does, in m/s²
@@ -1111,6 +1112,7 @@ func fall(delta: float) -> void:
 	if enters:
 		comes_in(delta)
 		return
+	keeps_clear(delta)
 	if partner and not partner.still():
 		partner = null
 	if through:
@@ -1169,6 +1171,13 @@ func fall(delta: float) -> void:
 	speed = flat + Vector3.DOWN * down
 	e.eyes += Vector3.DOWN * down * delta
 	rushes(delta, down, near)
+	if together and t > 0.3 and t - delta <= 0.3: # who else is in this? They look at you as well
+		var m: Node3D = beside_you()
+		if m:
+			var them: Vector3 = m.parts[-1].global_position - e.eyes
+			e.pitch_left = clampf(atan2(them.y, (them * FLAT).length()), -0.6, 0.5) - me.camera.rotation.x
+			e.yaw_left = angle_difference(me.rotation.y, atan2(-them.x, -them.z)) * 0.8 # and the street in the corner of your eye
+			e.turned = 0.0
 	if t > LOST and not turns_down: # you've seen them get small. Now where you're going
 		turns_down = true
 		e.pitch_left = clampf(-0.72 - me.camera.rotation.x, -2.4, 0.4)
@@ -1183,6 +1192,26 @@ func fall(delta: float) -> void:
 				return
 	if fell() > wall.lowest() or no_window() and t > 3.2 or e.eyes.y < arena.City.STREET + 26:
 		hits()
+
+# The friend who falls nearest to you, or null.
+func beside_you() -> Node3D:
+	var best: Node3D = null
+	for m: Node3D in arena.coop.mates.values() if arena.coop and together else []:
+		if m.visible and m.aloft == 2 and m.parts[-1].global_position.distance_to(me.edge.eyes) < (9.0 if not best else best.parts[-1].global_position.distance_to(me.edge.eyes)):
+			best = m
+	return best
+
+# They're somebody to look at, and nobody to be inside of.
+func keeps_clear(delta: float) -> void:
+	for id: int in arena.coop.mates if arena.coop and together else {}:
+		var m: Node3D = arena.coop.mates[id]
+		if not m.visible or m.aloft != 2:
+			continue
+		var to: Vector3 = m.parts[-1].global_position - me.edge.eyes
+		var aside := to.dot(along)
+		if absf(aside) < BESIDE * 0.8 and absf(to.y) < 2.6 and absf(to.dot(off)) < 1.6:
+			var way_off := -signf(aside) if absf(aside) > 0.05 else 1.0 if arena.coop.net.me < id else -1.0
+			speed += along * way_off * (1 - absf(aside) / BESIDE) * 16 * delta
 
 # No wall, no windows: a hole, the dark, and the floor.
 func falls_in(delta: float) -> void:
@@ -1482,13 +1511,34 @@ func takes_all() -> bool:
 	if not arena.memory.note(n - 1):
 		return false
 	var all: Array = arena.coop.net.here.keys()
-	arena.coop.net.tell("all_fall", [n, fallen, arena.memory.notes[n - 1], all])
-	plunge(arena.memory.notes[n - 1], fallen, all)
+	var spots := side_by_side(all)
+	arena.coop.net.tell("all_fall", [n, fallen, arena.memory.notes[n - 1], all, spots])
+	plunge(arena.memory.notes[n - 1], fallen, all, spots)
 	return true
 
+# Where each of you goes over, next to one another along the same edge: [the edge there, which way is out], or nothing if there's no
+# room for that one, who then takes the nearest. Whoever hangs out there already stays where they are, and the others come to them.
+func side_by_side(all: Array) -> Array:
+	var from: Vector3 = me.position
+	var there := {}
+	for id: int in all:
+		var m: Node3D = arena.coop.mates.get(id)
+		if m and m.hanging or id == arena.coop.net.me and me.edge.how:
+			there[id] = m.global_position if m else me.position
+			from = there[id]
+	var one: Array = me.edge.nearest(0, from)
+	var e: Dictionary = one[1] if one else {}
+	var good := []
+	for k: int in [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6] if e else []:
+		var at: Vector3 = e.foot + Vector3.UP.cross(e.off) * BESIDE * k
+		if there.values().all(func(o: Vector3) -> bool: return ((o - at) * FLAT).length() > BESIDE * 0.85) and me.edge.find(at - e.off * 0.75 + Vector3.UP * 0.02, e.off, 1.2):
+			good.append([at, e.off])
+	return all.map(func(id: int) -> Array: return good.pop_front() if not there.has(id) and good else [])
+
 # There's nobody left to keep them off you: they take each of you by the legs and run. note: the floor below as whoever leads
-# remembers it, so all of you come to the same one. all: everybody who's in it. Whoever joins now waits until it's over.
-func plunge(note: PackedByteArray, how_often: int, all: Array) -> void:
+# remembers it, so all of you come to the same one. all: everybody who's in it, and spots: where each goes over (side_by_side). Whoever
+# joins now waits until it's over.
+func plunge(note: PackedByteArray, how_often: int, all: Array, spots := []) -> void:
 	arena = me.arena
 	ends()
 	arena.memory.notes[arena.wave - 1] = note
@@ -1506,7 +1556,14 @@ func plunge(note: PackedByteArray, how_often: int, all: Array) -> void:
 	if me.edge.how: # you hang there already
 		slips_soon()
 		return
-	goal = nearest_edge(level_of(me.position))
+	goal = {}
+	var mine: Variant = spots[all.find(arena.coop.net.me)] if spots.size() == all.size() else []
+	if mine is Array and arena.Coop.fits(mine, [TYPE_VECTOR3, TYPE_VECTOR3]) and absf(mine[0].y - me.position.y) < 1.5: # not from a walkway over it
+		var e: Dictionary = me.edge.find(mine[0] - mine[1] * 0.75 + Vector3.UP * 0.02, mine[1], 1.2)
+		if e:
+			goal = route_to(me.position, e.foot - e.off * 0.75, {what = "edge", e = e, no = e.no})
+	if not goal:
+		goal = nearest_edge(level_of(me.position))
 	if not goal:
 		goal = nearest_edge()
 	if not goal:
@@ -1521,7 +1578,7 @@ func plunge(note: PackedByteArray, how_often: int, all: Array) -> void:
 	way = ((goal.points[0] - me.position) * FLAT).normalized() if (goal.points[0] - me.position) * FLAT else -me.basis.z
 	me.collision_mask = 0
 	me.dragged = Vector3.UP * 0.001
-	pace = maxf(goal.long / SWEEPS, 1.5)
+	pace = goal.long / SWEEPS
 	stain = Vector3.INF
 	for e: CharacterBody3D in arena.near(me.position, 14):
 		if haulers.size() < 2 and arena.is_ours(e) and Hauler.can(e) and absf(e.position.y - me.position.y) < 1.2:
@@ -1557,7 +1614,7 @@ func sweeps(delta: float) -> void:
 	me.position.y = lerpf(me.position.y, ground_at(me.position), 0.3)
 	bleeds()
 	me.fall.lids = 0.45 + 0.35 * sin(t * 13) - 0.25 * smoothstep(0.8, 1.5, t)
-	if goal.points and t < SWEEPS * 2.5:
+	if t < SWEEPS * (2.5 if goal.points else 1.35): # not before the others, or you'd never see each other on the way down
 		return
 	me.collision_mask = me.MEETS
 	arena.play("heave_up" if "heave_up" in Arena.Sfx.all else "heavy_swing", null, 0.9, 3)

@@ -22,6 +22,7 @@ func _initialize() -> void:
 	await inside()
 	await on_strings()
 	await on_a_rig()
+	await on_the_crane()
 	await in_the_middle()
 	await power_cut()
 	await while_you_shop()
@@ -792,6 +793,68 @@ func on_a_rig() -> void:
 	check(h.touches.is_empty() and get_node_count_in_group("enemies") == 0, "and it's over")
 
 # --- In the middle of everything else ---
+
+# Far out over the street nothing of the tower's can be anywhere near you, so it's the crane that takes hold of you.
+func on_the_crane() -> void:
+	a.go_to_floor(7)
+	a.timer = INF
+	await secs(0.5)
+	clear(a)
+	a.to_spawn = 5
+	a.crane.mood = "goes"
+	a.crane.t = 9.7
+	await until(func() -> bool: return a.crane.mood == "hangs", 3)
+	var mid: Vector3 = a.crane.middle + a.level.position
+	var c: Vector2i = a.map.keys().filter(func(k: Vector2i) -> bool: return range(9).all(func(i: int) -> bool: return a.map.get(k + Vector2i(i % 3 - 1, i / 3 - 1), " ") == "."))[0]
+	mid = a.cell_center(c.x, c.y) + a.level.position
+	check(str_to_var(h.floor_plan()).get("crane") == true, "the phone is told what kind of floor that is")
+	for how: String in ["C", "waits", "aside", "shot", "dies"]:
+		clear(a)
+		fresh()
+		p.fall.how = ""
+		p.down = false
+		stand_at(a, p, mid)
+		p.rotation.y = 0
+		says(Phone.LINE, at(mid + Vector3(0, 0, -2.0)) + at(mid))
+		await secs(1.1)
+		check(h.touches.size() == 1 and h.touches[0].what == "claw" and h.touches[0].hand.visible and h.touches[0].hand.limb.is_empty() and h.touches[0].hand.position.y > mid.y + 5 and p.health == 100, "%s: a claw hangs over you, and nothing comes out of the floor or over the edge" % how)
+		if how == "aside":
+			p.position = mid + Vector3(0, 0.05, 2.2)
+		if how == "shot":
+			aim(p, h.touches[0].hand.middle())
+			h.struck(h.touches[0].hand, h.touches[0].hand.middle())
+		await secs(1.3)
+		if how in ["aside", "shot"]:
+			check(p.health == 100 and not p.holds.has("leg"), "%s, and it gets nobody" % how)
+		else:
+			check(p.holds.has("leg") and p.position.y > mid.y + 0.8 and p.health in range(80, 95) and ("[C]" in h.prompt() or a.hud.learnt("tower claw") > 4), "%s: it has you by the collar, off your feet (%.1f m, %d)" % [how, p.position.y - mid.y, p.health])
+			if how == "C":
+				Input.action_press("dodge")
+				await frames(2)
+				Input.action_release("dodge")
+				check(not p.holds.has("leg"), "C tears you loose")
+			elif how == "dies":
+				p.god = false
+				p.safe = -1
+				p.last.lies_there()
+				await frames(3)
+				check(not p.holds.has("leg"), "and it lets go of the dead")
+			await secs(2.0)
+			check(not p.holds.has("leg") and p.dragged == Vector3.ZERO and (p.is_on_floor() or how == "dies"), "%s: and you're down again" % how)
+		await secs(2.5)
+		check(h.touches.is_empty() and left().is_empty(), "%s: and then it's gone" % how)
+	p.last.stops()
+	fresh()
+	a.over = false
+	stand_at(a, p, mid)
+	var one = dummy(a, mid + Vector3(0, 0, -3))
+	says(Phone.HOLD, [h.handle_of(one)] + at(mid + Vector3(2, 0, -3)))
+	await secs(0.8)
+	check(h.touches.any(func(t: Dictionary) -> bool: return t.what == "hold" and t.hand and t.hand.limb.is_empty()), "its strings hang from that, and not from an arm out of the street")
+	says(Phone.DROP)
+	clear(a)
+	await secs(9)
+	check(h.touches.is_empty(), "nothing is left of it")
 
 func in_the_middle() -> void:
 	# Everything at once, and then something happens

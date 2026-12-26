@@ -510,6 +510,7 @@ func hoisted() -> void:
 			e.speed = 0.0
 	await wait(4)
 	await all_at("it leans")
+	var cash: int = a.cash
 	leans("it leans")
 	if who == 0:
 		var other := them_leaning(await noted(1, "lean it leans"))
@@ -525,6 +526,12 @@ func hoisted() -> void:
 	if who == 0:
 		var other := them_leaning(await noted(1, "lean it drops"))
 		check(a.lean.far > 18 and a.lean.tip.distance_to(other) < 0.12, "the corner drops for both at once (%.0f degrees, and %.1f apart)" % [a.lean.far, rad_to_deg(a.lean.tip.distance_to(other))])
+	check(await until(func() -> bool: return c.gone_down >= 4 and c.falling.get("t", 9.0) >= c.falling.get("ends", 0.0) + 2.2, 12), "%d go down, and both of you see that" % c.gone_down)
+	var paid: int = a.cash - cash + a.player.edge.owed # one of them may be hanging out there
+	FileAccess.open(notes + "/%d.fell" % who, FileAccess.WRITE).store_string("%d %d" % [c.gone_down, paid])
+	await all_at("they fell")
+	var fell := range(2).map(func(i: int) -> String: return FileAccess.get_file_as_string(notes + "/%d.fell" % i))
+	check(fell[0].get_slice(" ", 0) == fell[1].get_slice(" ", 0) and paid >= c.gone_down * 100, "and both are paid for all of them, whoever shot the chain and whomever they hunted (%s)" % [fell])
 	check(await until(func() -> bool: return c.falling.is_empty(), 15), "and the winch brings it up again")
 	check(a.coop.roll.size() < 7, "whoever stood there is gone (%d of 10 left)" % a.coop.roll.size())
 	await same("after the drop")
@@ -1749,8 +1756,12 @@ func hangs() -> void:
 	p.last.lies_there()
 	check(await until(func() -> bool: return p.last.together, 10) and p.last.how == "swept" and p.last.lies(), "nobody is left standing, and they have all of you")
 	check(await until(func() -> bool: return p.last.how == "falls", 6) and not a.over and not p.down, "and fall")
+	await wait(0.8)
+	var other = mate.call()
+	var apart: Vector3 = other.parts[-1].global_position - p.edge.eyes
+	check(other.aloft == 2 and absf(apart.dot(p.last.along)) > 1.2 and apart.length() < 5, "side by side: near enough to see each other, and not inside each other %s" % [apart.snappedf(0.1)])
 	if who == 0: # the other one only watches
-		await wait(1.3)
+		await wait(0.5)
 		p.rotation.y = atan2(p.last.off.x, p.last.off.z)
 		p.edge.turned = 1.0
 		Input.action_press("forward")
@@ -3189,6 +3200,10 @@ func they_join(scenes: Array) -> void:
 					least = off
 			check(least.is_empty(), "%s: whoever comes then has all of it%s" % [name, "".join(least)])
 			print("     ", str(sees).left(700))
+		if name == "the first breath": # which has never been wrong but on this floor
+			if who == 1:
+				a.rush.bell.struck(a.rush.bell.middle(), Vector3.RIGHT)
+			check(await until(func() -> bool: return a.rush.bell.rung and a.rush.bell.left > 0, 4), "%s: whoever has just come can ring the bell, for both" % name)
 		if name == "a bell that's won":
 			check(a.picks == 2 and a.coffins.size() == 3, "%s: one more coffin for each (%d)" % [name, a.picks])
 		await all_at("done " + name)

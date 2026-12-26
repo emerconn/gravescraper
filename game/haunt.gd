@@ -12,6 +12,8 @@ extends Node3D
 #   sky     where there's no ceiling: lightning, into whatever is tallest there. The dead it strikes only get up burning, and wild
 #   slap    in the open, pulled in from the edge: a giant's hand comes over it, stands there, and comes down flat
 #   hold    one of them on strings, that goes where the finger goes, and wild when it's let go
+#   claw    instead of all that is made of stone, on a floor that hangs from a crane, far away from the tower: a steel claw on a chain,
+#           down out of the dark over you. It has you off your feet for a moment. Lamps and strings are done by the same one
 #   dark    all of its blood: every lamp dies, one after another towards you, and when they're back everybody stands nearer
 #   knock   behind a wall, steps where there's nobody, or one of them jerks. That's free, but after three you stop listening for a while
 # While you shop it can do nothing to you but walk about overhead. It gets the floor that hangs there, and sets one `trap` in it.
@@ -28,12 +30,13 @@ const Phone := preload("res://game/phone.gd")
 const StoneHand := preload("res://game/stone_hand.gd")
 const Vents := preload("res://game/vents.gd")
 const Wreck := preload("res://game/wreck.gd")
+const Rigging := preload("res://game/crane_look.gd")
 const Qr := preload("res://game/qr.gd")
 const NAMES := ["MOTHER", "NANA", "THE LANDLADY", "OLD BONES", "HUNGER", "UNCLE", "THE CELLAR", "LITTLE SISTER"] # nobody types one, so nobody has to read what they'd type
 const FULL := 5.0 # as many as its hand has fingers
 const FILLS := 3.8 # seconds for one of them
-const COSTS := {lamp = 1.0, door = 1.0, rise = 2.0, steam = 2.0, roof = 2.0, sky = 3.0, hold = 2.0, knock = 0.0, slap = 3.0, dark = 5.0}
-const WARNS := {lamp = 0.95, door = 0.95, roof = 1.6, sky = 2.2, hold = 0.5, steam = 1.3, slap = 1.75, dark = 1.4} # seconds. `rise` takes as long as its crack is
+const COSTS := {lamp = 1.0, door = 1.0, rise = 2.0, steam = 2.0, roof = 2.0, sky = 3.0, hold = 2.0, knock = 0.0, slap = 3.0, dark = 5.0, claw = 2.0}
+const WARNS := {lamp = 0.95, door = 0.95, roof = 1.6, sky = 2.2, hold = 0.5, steam = 1.3, slap = 1.75, dark = 1.4, claw = 1.6} # seconds. `rise` takes as long as its crack is
 const LASTS := {lamp = 10.0, door = 4.5, steam = 3.2, hold = 7.0, dark = 1.9}
 const WILD := 6.0 # seconds one goes on that it let go of
 const REACHES := {lamp = 2.4, door = 1.7, wall = 1.6, one = 1.8} # metres from a finger
@@ -41,6 +44,7 @@ const LONGEST := 9.0 # metres of a crack
 const RUNS := 6.5 # and how fast it goes
 const GRABS := 1.05 # metres around the hand that gets you by the ankle
 const GRIPS := 1.0 # seconds it holds you by it
+const CLAW := {size = 1.0, high = 14.0, from = 7.5, drops = 0.34, lifts = 1.7, holds = 2.2} # how big, how far up it comes from, how high it hangs before it drops, for how long it does, how high it has you, and for how long
 const NEARER := 5.5 # metres from you that they stand after the dark, at least
 const HARD := 3 # shots for a giant's hand
 const LONG := 1.42 # how long one is from its wrist to where its fingers end, when it lies flat, at size 1
@@ -53,7 +57,7 @@ const FALLS_ON := 1.25 # and under a piece of the ceiling
 const STRIKES := 4.0 # metres around a finger that lightning looks for something tall
 const BLIND := 3.0 # seconds, when somebody shot its hand
 const EXTRA := 2 # who may climb out on a floor that has nobody left to come, and one more every few floors
-const HURTS := ["rise", "steam", "roof", "sky", "slap"]
+const HURTS := ["rise", "steam", "roof", "sky", "slap", "claw"]
 const BOTH := 3 # of those at once
 const SHOW := 44 # zombies in one picture
 const PUPPETS := ["walker", "runner", "spitter", "host", "brute", "summoner", "necromancer"] # who can hang on strings
@@ -71,7 +75,7 @@ const CLEARED := 9
 const ENDS := 10 # and where what has begun ends
 const JUMPED := 11 # they were frightened
 const SET := 12 # a trap. how much: which of DEEDS
-const DEEDS := ["lamp", "door", "rise", "steam", "roof", "sky", "hold", "knock", "slap", "dark"]
+const DEEDS := ["lamp", "door", "rise", "steam", "roof", "sky", "hold", "knock", "slap", "dark", "claw"]
 const POKES := 1 << 20 # instead of a cell: one of them
 const PRINTS := 30 # footprints with nobody in them
 
@@ -396,7 +400,7 @@ func plan_ahead(how: int, at: Vector3, to: Vector3) -> void:
 			if v.map.get(cell, " ") not in " #":
 				what = "roof" if v.shell and cell in v.shell.covered else "sky" if not v.shell else ""
 		Phone.LINE:
-			what = "steam" if v.rig else "slap" if not v.shell and from_edge(v.map, at, to) else "rise"
+			what = "steam" if v.rig else "claw" if v.node.get_node_or_null("crane") else "slap" if not v.shell and from_edge(v.map, at, to) else "rise"
 	if what == "" or clock - set_at < 0.5:
 		news.append([NO, at, 0 if what == "" else 1])
 		return
@@ -515,6 +519,8 @@ func ask(what: String, at: Vector3, to := Vector3.ZERO, key := Vector2i.ZERO, fr
 		return false
 	if arena.over or arena.is_cleared() or arena.wave < 1 or blind > 0 or arena.city.kaboom.sweeping():
 		return no.call(1)
+	if arena.crane and what in ["rise", "slap"]: # there's nothing of the tower's under this floor or beside it
+		what = "claw"
 	if blood < COSTS[what] and not free:
 		return no.call(2)
 	if what in HURTS and touches.filter(func(t: Dictionary) -> bool: return t.what in HURTS).size() >= BOTH:
@@ -538,7 +544,9 @@ func ask(what: String, at: Vector3, to := Vector3.ZERO, key := Vector2i.ZERO, fr
 			if d.broken or d.get("held", 0.0) > 0 or touches.any(func(t: Dictionary) -> bool: return t.what == "door" and t.key == key):
 				return no.call(1)
 			at = arena.cell_center(key.x, key.y)
-		"rise", "steam":
+		"rise", "steam", "claw":
+			if what == "claw" and (touches.any(func(t: Dictionary) -> bool: return t.what == "claw") or arena.crane.falling or arena.crane.is_groaning()): # there's only one, and a corner that drops is enough
+				return no.call(1)
 			for i in 40: # a finger that began on a wall means the floor beside it
 				if on_floor(at) != Vector3.INF or flat(at, to) < 0.3:
 					break
@@ -546,7 +554,7 @@ func ask(what: String, at: Vector3, to := Vector3.ZERO, key := Vector2i.ZERO, fr
 			if on_floor(at) == Vector3.INF:
 				return no.call(0)
 			to = runs_to(at, to)
-			if what == "rise" and arena.map.get(arena.cell_of(to), " ") not in ".SPH":
+			if what != "steam" and arena.map.get(arena.cell_of(to), " ") not in ".SPH":
 				return no.call(0)
 		"slap":
 			var land := lands_on(at, to)
@@ -575,7 +583,7 @@ func ask(what: String, at: Vector3, to := Vector3.ZERO, key := Vector2i.ZERO, fr
 	blood -= COSTS[what] * float(not free)
 	many += 1
 	news.append([BEGAN, at, DEEDS.find(what)])
-	if what in ["rise", "steam", "slap"]:
+	if what in ["rise", "steam", "slap", "claw"]:
 		news.append([ENDS, to, DEEDS.find(what)])
 	tell(["starts", many, what, at, to, key])
 	begin(many, what, at, to, key)
@@ -635,7 +643,9 @@ func begin(id: int, what: String, at: Vector3, to: Vector3, key: Vector2i) -> vo
 			var up: bool = l.out.y > 0.5
 			var wall: bool = not up and arena.map.get(arena.cell_of(l.at + l.out * 0.6), " ") == "#"
 			var hand := grow(t, 0.92 if up else 1.0 if wall else 2.3)
-			if up: # out of the ceiling beside it, and around it from below
+			if arena.crane: # from above
+				hand.from_there(l.at + Vector3.UP * 0.9, Vector3.DOWN, Vector3.RIGHT if hash(key) % 2 else Vector3.BACK, CLAW.high)
+			elif up: # out of the ceiling beside it, and around it from below
 				var side: Vector3 = Vector3.RIGHT if hash(key) % 2 else Vector3.BACK
 				hand.from_there(l.at + Vector3.UP * 0.36 + side * 0.36, Vector3.DOWN, -side, 1.4)
 			elif wall: # straight out of it, and down over the lamp
@@ -708,6 +718,27 @@ func begin(id: int, what: String, at: Vector3, to: Vector3, key: Vector2i) -> vo
 			sound("ledge_grip", at)
 			sound("spalling", at + Vector3.UP)
 			lesson("slap")
+		"claw":
+			var hand := grow(t, CLAW.size)
+			t.way = (to - at).normalized() if flat(at, to) > 0.3 else Vector3.RIGHT.rotated(Vector3.UP, hash(id) % 6)
+			t.low = to + Vector3.UP * LONG * CLAW.size * 0.86 # its fingers on the floor
+			t.start = to - t.way * clampf(flat(at, to), 2.0, 5.0) + Vector3.UP * CLAW.from
+			hand.from_there(t.start, Vector3.DOWN, t.way, CLAW.high)
+			hand.spread = 1.0
+			t.shade = Node3D.new() # the dark of an open claw
+			for k in 5:
+				var part := Arena.mesh_box(Vector3(0.22, 0.02, 1.0) if k else Vector3(0.8, 0.02, 0.8), arena.pit, Vector3(0, 0, 0.72) if k else Vector3.ZERO)
+				part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				var arm := Node3D.new()
+				arm.rotation.y = k * PI / 2 + PI / 4
+				arm.add_child(part)
+				t.shade.add_child(arm)
+			t.shade.position = to + Vector3.UP * 0.035
+			t.shade.scale = Vector3.ONE * 0.01
+			add_child(t.shade)
+			sound("chain_out", t.start + Vector3.UP * 4, 0.8, 4)
+			sound("girder", t.start + Vector3.UP * 6, 1.1, 2)
+			lesson("claw")
 		"dark":
 			t.order = lamps.filter(lit)
 			t.order.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return flat(a.at, arena.player.position) > flat(b.at, arena.player.position))
@@ -725,8 +756,15 @@ func begin(id: int, what: String, at: Vector3, to: Vector3, key: Vector2i) -> vo
 
 # as_what: "hand", or "other" if it needs two.
 func grow(t: Dictionary, size: float, as_what := "hand") -> StoneHand:
-	var hand := StoneHand.new(arena, Floors.theme(arena.tower_seed, maxi(arena.wave, 1)), called(), size)
+	var hand := StoneHand.new(arena, Floors.theme(arena.tower_seed, maxi(arena.wave, 1)) if not arena.crane else {stone = "7d5a10"}, called(), size)
 	add_child(hand)
+	if arena.crane: # it hangs on a chain, out of the dark
+		var chain := Node3D.new()
+		chain.position.y = -StoneHand.ARM * 0.9
+		chain.rotation.x = PI / 2
+		Rigging.draw(chain, Rigging.chain(4.0, false))
+		chain.add_child(Arena.mesh_box(Vector3(0.12, 0.12, 40), Rigging.paint(Rigging.DARK, 0.5), Vector3(0, 0, 24)))
+		hand.add_child(chain)
 	hand.visible = false
 	t[as_what] = hand
 	return hand
@@ -747,7 +785,7 @@ func prompt() -> String:
 		if t.spoiled or arena.hud.learnt("tower " + t.what) > 4:
 			continue
 		if t.has("grip"):
-			return "[C] TEAR YOUR LEG LOOSE"
+			return "[C] TEAR YOUR LEG LOOSE" if t.what != "claw" else "[C] TEAR LOOSE"
 		if t.what == "door" and t.step == 1 and arena.shell and arena.shell.doors.has(t.key) and arena.shell.doors[t.key].held > 0:
 			var off: Vector3 = arena.shell.doors[t.key].node.global_position - p.global_position
 			if off.length() < 2.6 and absf(off.y) < 1.5 and turned_away(arena.shell.doors[t.key].node.global_position) < 0.9:
@@ -1584,6 +1622,110 @@ func comes_down(t: Dictionary, size: float) -> void:
 		if arena.is_ours(e) and e.rising <= 0 and not e.boss and not e.giant and under.call(e.position):
 			unpaid(e.blasted.bind(middle + Vector3.UP * 0.2, int(120 * e.toughness(arena.wave))) if e.has_method("blasted") else e.hurt.bind(int(120 * e.toughness(arena.wave))))
 
+# --- The claw ---
+
+# A chain runs out over you, and it hangs there, opens, and drops, in the way the finger went. The dark on the floor says where.
+func do_claw(t: Dictionary, delta: float) -> bool:
+	var hand: StoneHand = t.hand
+	var p = arena.player
+	if t.t < WARNS.claw:
+		var u: float = t.t / WARNS.claw
+		var falls := pow(clampf((t.t - WARNS.claw + CLAW.drops) / CLAW.drops, 0, 1), 1.6)
+		var sways := 0.16 * sin(clock * 3.4) * (1 - falls)
+		hand.out = 1 - pow(1 - clampf(u / 0.55, 0, 1), 2.0)
+		hand.home = StoneHand.pose(t.start.lerp(t.low, falls) + t.way * sways * 2, Vector3.DOWN + t.way * (sways + 0.5 * falls * (1 - falls)), t.way)
+		hand.close = 0.7 - 0.7 * smoothstep(0.5, 0.75, u)
+		t.shade.scale = Vector3.ONE * maxf(CLAW.size * 1.5 * smoothstep(0, 0.8, u), 0.01)
+		if falls > 0 and not t.has("stood"):
+			t.stood = true
+			sound("tower_swing", hand.middle(), 1.2)
+			sound("chain_out", hand.middle(), 1.2, 4)
+		return false
+	if t.step == 0:
+		t.step = 1
+		t.free = t.t
+		t.shade.hide()
+		claws(t)
+	if t.has("grip"):
+		lifts_you(t, delta)
+		t.free = t.t
+		if t.has("grip"):
+			return false
+	var m: Variant = t.get("mate") # a friend of yours it has, on their own machine
+	if m != null and is_instance_valid(m) and t.t - WARNS.claw < CLAW.holds + 0.3 and (t.t - WARNS.claw < 0.6 or m.global_position.y > t.to.y + 0.25):
+		has_there(hand, m.global_position, m.global_basis.z * -1.0)
+		t.free = t.t
+		return false
+	var since: float = t.t - t.free
+	hand.home = hand.home.interpolate_with(StoneHand.pose(hand.home.origin, Vector3.DOWN, t.way), 1 - exp(-delta * 6))
+	hand.close = 0.85 * smoothstep(0, 0.16, since) if not t.has("had") else 0.1
+	hand.out = 1 - smoothstep(0.45, 1.5, since)
+	if since > 0.45 and not t.has("up"):
+		t.up = true
+		sound("chain_out", hand.middle(), 0.7, 2)
+	return since > 1.5
+
+# It's down.
+func claws(t: Dictionary) -> void:
+	var p = arena.player
+	sound("iron_land", t.to, 1.25, -4)
+	sound("ankle_vise", t.to + Vector3.UP)
+	p.shake = maxf(p.shake, clampf(1.3 - t.to.distance_to(p.position) / 14, 0, 1.0))
+	for k in 3:
+		var bits = arena.burst(t.to + Vector3.UP * 0.1, [Color("ffd070"), Color("8a8272"), Color("ffb040")][k], [24, 16, 14][k], [0.045, 0.16, 0.03][k])
+		bits.shine = [3.5, 0.0, 3.5][k]
+		bits.direction = Vector3.UP * 0.5 + t.way * 0.4
+		bits.spread = 85
+		bits.fastest = [10.0, 5.0, 13.0][k]
+		bits.life = 0.8
+	if leads():
+		news.append([DONE, t.to, 4])
+	if flat(p.position, t.to) < GRABS and absf(p.position.y - t.to.y) < 0.6 and p.dodging <= 0 and p.safe <= 0 and not p.down and p.holds.can_you(p.Holds.HURT) and p.holds.take("leg", Leg.new(self, t)):
+		t.grip = CLAW.holds
+		t.had = true
+		p.reloading = 0
+		hurt_you(12, t.to + p.basis.z)
+		blood_at(p.position + Vector3.UP * 1.2 - p.basis.z * 0.4)
+		p.neck.speed += Vector3(2.4, 0, 1.2)
+		sound("cloth_grab", null, 0.7, 5)
+	for id: int in arena.coop.mates if arena.coop else {}:
+		var m: Node3D = arena.coop.mates[id]
+		if m.stands() and m.visible and flat(m.global_position, t.to) < GRABS:
+			t.mate = m
+			t.had = true
+	for e in arena.near(t.to, 1.35):
+		if arena.is_ours(e) and e.rising <= 0 and not e.boss and not e.giant and absf(e.position.y - t.to.y) < 1.5:
+			unpaid(e.hurt.bind(int(60 * e.toughness(arena.wave))))
+			if e.health > 0:
+				e.stagger(((e.position - t.to) * Vector3(1, 0, 1)).normalized(), 7)
+
+# In front of you, with its fingers round your collar, so you see what has you.
+func has_there(hand: StoneHand, at: Vector3, ahead: Vector3) -> void:
+	hand.out = 1.0
+	hand.close = 0.62 + 0.04 * sin(clock * 11)
+	hand.spread = 0.5
+	hand.home = StoneHand.pose(at + ahead * 0.98 + Vector3.UP * (1.42 + LONG * CLAW.size * 0.8), Vector3.DOWN - ahead * 0.3, -ahead)
+
+# Up, with your legs kicking, until you tear loose, somebody shoots it, or it has had enough of you.
+func lifts_you(t: Dictionary, delta: float) -> void:
+	var p = arena.player
+	t.grip -= delta
+	var torn: bool = Input.is_action_just_pressed("dodge") or p.dodging > 0
+	if torn or t.grip <= 0 or p.suit or p.down or arena.over or p.fall.helpless():
+		lets_loose(t)
+		if torn:
+			t.hand.twitch = 1.0
+			sound("wriggle_free")
+			blood_at(t.hand.middle())
+		return
+	var on: float = CLAW.holds - t.grip
+	var to: Vector3 = t.to + Vector3.UP * CLAW.lifts * smoothstep(0.12, 0.7, on) + (t.way * sin(on * 3.1) + t.way.cross(Vector3.UP) * cos(on * 2.3) * 0.4) * 0.35
+	p.dragged = ((to - p.position) * 8).limit_length(5.0) + Vector3.UP * 0.001
+	p.neck.speed += Vector3(-60 * sin(clock * 9), 0, 80 * sin(clock * 6.1)) * delta
+	p.body.speed += Vector3(20 * sin(clock * 8), 14 * sin(clock * 13), 0) * delta
+	p.shake = maxf(p.shake, 0.2)
+	has_there(t.hand, p.position, (-p.camera.global_basis.z * Vector3(1, 0, 1)).normalized())
+
 # --- The dark ---
 
 # Every lamp dies, the furthest first. Then there's nothing, and nobody makes a sound. Fire a shot and it's over at once.
@@ -1734,7 +1876,11 @@ func do_hold(t: Dictionary, delta: float) -> bool:
 	if t.step == 0:
 		t.step = 1
 		t.lines = strings(e)
-		if not arena.shell: # a giant's, from over the edge
+		if arena.crane:
+			var hand := grow(t, 1.1)
+			hand.close = 0.3
+			hand.spread = 0.6
+		elif not arena.shell: # a giant's, from over the edge
 			var hand := grow(t, 1.9)
 			hand.close = 0.3
 			hand.spread = 0.6
@@ -1809,11 +1955,11 @@ func follow(t: Dictionary, e: Node3D, delta: float) -> void:
 	var over: Vector3 = Vector3(e.position.x, e.ground + 16, e.position.z) # out of the night, where there's no ceiling
 	if t.hand:
 		var hand: StoneHand = t.hand
-		var under: bool = t.has("giant") or arena.shell and arena.shell.is_covered(e.position)
+		var under: bool = t.has("giant") or arena.crane != null or arena.shell and arena.shell.is_covered(e.position)
 		t.under = move_toward(t.get("under", float(under)), float(under), delta * 4)
 		var hangs := Vector3(e.position.x, e.ground + (6.6 if t.has("giant") else 4.05), e.position.z)
 		hangs = hand.home.origin.lerp(hangs, 1 - exp(-delta * 7)) if t.has("hung") else hangs
-		hand.from_there(hangs, Vector3.DOWN, e.basis.z, 1.8 if not t.has("giant") else 5.0)
+		hand.from_there(hangs, Vector3.DOWN, e.basis.z, 5.0 if t.has("giant") else CLAW.high if arena.crane else 1.8)
 		t.hung = true
 		hand.out = smoothstep(0, WARNS.hold, t.t) * t.under
 		hand.twitch = maxf(hand.twitch, 0.3)
@@ -2173,7 +2319,7 @@ func floor_plan() -> String:
 			things.append([v.goal.kind, roundi(s.x * 100), roundi(s.z * 100)])
 	var steps: Rect2i = Arena.stairs_of(v.n).cells
 	var burning := lamps if not hangs() else lamps_on(v)
-	return JSON.stringify({id = floor_id(), floor = v.n, theme = look.name, inside = v.shell != null, rig = v.rig != null, x = all.position.x, y = all.position.y, rows = rows, bare = bare,
+	return JSON.stringify({id = floor_id(), floor = v.n, theme = look.name, inside = v.shell != null, rig = v.rig != null, crane = v.node.get_node_or_null("crane") != null, x = all.position.x, y = all.position.y, rows = rows, bare = bare,
 		lamps = burning.map(func(l: Dictionary) -> Array: return [roundi(l.at.x * 100), roundi(l.at.z * 100), roundi((l.at.y - Arena.floor_y(v.n)) * 100)]), lamp = look.lamp, ground = look.ground, stone = look.stone,
 		doors = v.shell.doors.keys().map(func(c: Vector2i) -> Array: return [c.x, c.y, int(absf(v.shell.doors[c].along.x) > 0.5)]) if v.shell else [],
 		decks = v.rig.rig.decks.keys().filter(func(d: Vector3i) -> bool: return d.y == 1).map(func(d: Vector3i) -> Array: return [d.x, d.z]) if v.rig else [],
@@ -2321,7 +2467,7 @@ func hear(from: int, v: Array) -> void:
 				noises.append(clock)
 				above(rest[0], rest[1])
 		"starts":
-			if from == whose and here and Coop.fits(rest, [TYPE_INT, TYPE_STRING, TYPE_VECTOR3, TYPE_VECTOR3, TYPE_VECTOR2I]) and rest[1] in DEEDS and touches.size() < 24 and rest[2].distance_to(rest[3]) < 300 and (rest[1] not in ["rise", "steam", "slap"] or rest[2].distance_to(rest[3]) <= LONGEST + 1) and (rest[1] != "slap" or rest[2].distance_to(rest[3]) > 1):
+			if from == whose and here and Coop.fits(rest, [TYPE_INT, TYPE_STRING, TYPE_VECTOR3, TYPE_VECTOR3, TYPE_VECTOR2I]) and rest[1] in DEEDS and touches.size() < 24 and rest[2].distance_to(rest[3]) < 300 and (rest[1] not in ["rise", "steam", "slap", "claw"] or rest[2].distance_to(rest[3]) <= LONGEST + 1) and (rest[1] != "claw" or arena.crane) and (rest[1] != "slap" or rest[2].distance_to(rest[3]) > 1):
 				begin(rest[0], rest[1], rest[2], rest[3], rest[4])
 		"pull":
 			if from == whose and Coop.fits(rest, [TYPE_INT, TYPE_VECTOR3]):
@@ -2347,6 +2493,8 @@ func hear(from: int, v: Array) -> void:
 # --- For the console and the tests: what a finger would do, near you and for free ---
 
 func try_out(what: String) -> bool:
+	if not here and leads(): # or friends wouldn't see any of it for the first seconds
+		tell(["here", name_now])
 	here = true
 	blood = FULL
 	blind = 0.0
@@ -2371,7 +2519,7 @@ func try_out(what: String) -> bool:
 					far = d
 					best = c
 			return best != Vector2i.MAX and ask(what, p.position, p.position, best)
-		"rise", "steam":
+		"rise", "steam", "claw":
 			return ask("steam" if arena.rig else "rise", ahead - p.basis.z * 4 + p.basis.x * 2.5, ahead + p.basis.z * 1.2)
 		"roof", "sky":
 			return ask("roof" if arena.shell and arena.shell.is_covered(ahead) else "sky", ahead)
