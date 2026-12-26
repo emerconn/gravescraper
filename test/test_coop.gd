@@ -145,7 +145,8 @@ func same(at: String, but := -1) -> void:
 	if who == but:
 		return
 	a.coop.think = INF # nobody hands a zombie over now
-	a.timer = maxf(a.timer, 0) + 2
+	var timer: float = a.timer
+	a.timer = INF # and nobody new comes
 	await wait(0.4)
 	for k in 3: # somebody may just be falling off the roof
 		await wait(0.5)
@@ -165,6 +166,8 @@ func same(at: String, but := -1) -> void:
 		check(best[0].is_empty(), "%s: sees the same as %s, %d zombies%s" % [at, ["ONE", "TWO", "THREE", "FOUR"][i], best[1].tags.size(), "".join(best[0].map(func(key: String) -> String: return "\n     %s: %s and %s" % [key, best[1][key], best[2].get(key)]))])
 	await wait(0.3)
 	a.coop.think = 0.5
+	if a.timer == INF: # or another floor has begun
+		a.timer = timer
 
 # Each comes in when the one before is there.
 func in_order(order: Array) -> void:
