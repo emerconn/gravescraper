@@ -945,6 +945,7 @@ func _physics_process(delta: float) -> void:
 	if dying > 0:
 		last_moments(delta)
 		return
+	kept -= delta * 5 # here, or whoever takes your boot with your hand still on his chest stays as straight as a post, far from it
 	if clutch:
 		clutch.step(delta)
 		return
@@ -981,7 +982,6 @@ func _physics_process(delta: float) -> void:
 			hurt(1) # walk into them to break them
 		return
 	slow -= delta
-	kept -= delta * 5
 	if pinned > 0:
 		pinned -= delta
 		velocity = push * 15

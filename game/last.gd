@@ -20,6 +20,8 @@ const NEAR := 4.5 # metres it should be at least
 const FAR := 17.0
 const TOWED := 1.62 # metres from your hips to the one who has you
 const LEG := 0.77 # from your hips to your ankle
+const SHORTER := 0.55 # metres less of that along the floor for each one it's lifted
+const SLIDES := 5.0 # metres a second, and nobody drags you any faster
 const BACK := 0.5 # and from there to your eyes
 const SEES := 1.5 # seconds until the first of them bends down for your boot. Your eyes are open by then, and he has all the time he needs
 const FREES := 1.75 # seconds with nobody on your leg until you're up
@@ -397,7 +399,11 @@ func sunken() -> float:
 
 # Where your ankle is while he has it.
 func ankle(i: int) -> Vector3:
-	return me.position + way * (0.1 + LEG) + way.cross(Vector3.UP) * (0.12 - 0.24 * i) + Vector3.UP * (0.36 + 0.07 * pull + lift_up())
+	var up := 0.0
+	for h in haulers:
+		if h.k == i:
+			up = maxf(up, h.lifts * Hauler.UP)
+	return me.position + way * (0.1 + LEG - SHORTER * up) + way.cross(Vector3.UP) * (0.12 - 0.24 * i) + Vector3.UP * (0.36 + 0.07 * pull + up + lift_up())
 
 func lift_up() -> float:
 	return 1.1 * smoothstep(0.1, 0.9, t / Hauler.HEAVES) if how == "heaves" else 0.0
@@ -511,13 +517,13 @@ func drags(delta: float) -> void:
 			haulers.append(Hauler.new(self, who, 1 if haulers.any(func(h: Hauler) -> bool: return h.k == 0) else 0))
 	keys()
 	# Your legs swing round to whoever has them, or comes for them.
+	var one := lead()
 	if haulers:
-		var to: Vector3 = ((haulers[0].e.position - me.position) * FLAT).normalized()
+		var to: Vector3 = (((one if one else haulers[0]).e.position - me.position) * FLAT).normalized()
 		if to:
 			var turn := clampf(way.signed_angle_to(to, Vector3.UP), -4.5 * delta, 4.5 * delta)
 			way = way.rotated(Vector3.UP, turn)
 			me.rotate_y(turn) # and your head with them
-	var one := lead()
 	free_for = 0.0 if had or is_coming() else free_for + delta
 	if not one:
 		fast = 0.0
@@ -530,17 +536,23 @@ func drags(delta: float) -> void:
 	var before := sin(beat)
 	beat += delta * (5.4 if one.e.kind != "runner" else 7.4)
 	pull = maxf(sin(beat), 0) ** 2
-	fast = pace * (1 + 0.4 * (on_you() - 1)) * (0.3 + 2.8 * pull) * (0.0 if held != null else GRIPS.slows if rakes > 0 else 1.0)
+	fast = jerky(pace * (1 + 0.1 * (on_you() - 1))) * (0.0 if held != null else GRIPS.slows if rakes > 0 else 1.0)
 	if before <= 0 and sin(beat) > 0:
 		jerks()
 	# You're on the end of his arm.
-	var want: Vector3 = one.e.position + ((me.position - one.e.position) * FLAT).normalized() * TOWED
-	me.dragged = ((want - me.position) * FLAT / delta).limit_length(5) + Vector3.DOWN * 2.5
+	var want: Vector3 = one.e.position + ((me.position - one.e.position) * FLAT).normalized() * one.towed()
+	me.dragged = ((want - me.position) * FLAT / delta).limit_length(SLIDES) + Vector3.DOWN * 2.5
 	if held != null:
 		me.dragged = Vector3.DOWN
 	bleeds()
 	if ((goal.at - one.e.position) * FLAT).length() < 0.5:
 		arrives()
+
+# That fast in jerks. The faster it is, the smaller they are: he was gone with his hand and without you, metres ahead.
+func jerky(much: float) -> float:
+	much = minf(much, SLIDES)
+	var part := clampf((SLIDES / much - 1) / 0.75, 0, 2.8)
+	return much * (1 - part / 4 + part * pull)
 
 # Nobody has your leg, but somebody is nearly there.
 func is_coming() -> bool:

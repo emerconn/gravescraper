@@ -7,7 +7,7 @@ func _initialize() -> void:
 	a.timer = INF
 	clear(a)
 	var began := Time.get_ticks_msec()
-	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["dragged", "getting_off", "from_the_floor", "falling", "both_of_you", "one_floor_down", "as_you_left_it", "no_more_windows", "your_grave", "a_boss", "in_the_way", "on_a_rig", "every_floor"]:
+	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["dragged", "his_hand", "getting_off", "from_the_floor", "falling", "both_of_you", "one_floor_down", "as_you_left_it", "no_more_windows", "your_grave", "a_boss", "in_the_way", "on_a_rig", "every_floor"]:
 		if a.over:
 			a.free()
 			a = await new_game(true)
@@ -72,11 +72,7 @@ func dragged(a, p) -> void:
 	check(await until(func() -> bool: return last.lead() != null, 2.5), "one of them has your ankle")
 	check(await until(func() -> bool: return p.fall.armed(), 1) and not p.fall.legs_away() and last.haulers.size() == 1, "you have your gun, you see your legs, and it's one, the first time")
 	var one: Node3D = last.lead().e
-	await frames(20)
-	var hand_at: Vector3 = one.pieces[8].node.global_transform * Vector3(0, -0.2, 0)
-	var other: Vector3 = one.pieces[10].node.global_transform * Vector3(0, -0.2, 0)
-	check(minf(hand_at.distance_to(last.ankle(0)), other.distance_to(last.ankle(0))) < 0.5, "with his hand round it (%.2f, %.2f, %s from you)" % [hand_at.distance_to(last.ankle(0)), other.distance_to(last.ankle(0)), (one.position - p.position).snappedf(0.1)])
-	await frames(60)
+	await frames(80)
 	check(p.position.distance_to(from) > 0.5, "and drags you (%.1f m)" % p.position.distance_to(from))
 	var near := 9.0
 	for e in a.near(p.position, 9):
@@ -92,6 +88,34 @@ func dragged(a, p) -> void:
 	a.alive = 50
 	await tap("jump")
 	check(await until(func() -> bool: return p.edge.how == "" and last.how == "", 4) and p.health >= 25 and a.is_roof(p.position), "climb out of that, and you're back (%d health)" % p.health)
+
+# Whoever drags you has his hand on your boot, all the way: with his face to you, walking off with it, before the others are there,
+# and when it goes fast. It was most of a metre away from it, because he was still held off by your hand, or gone ahead without you.
+func his_hand(a, p) -> void:
+	for how: String in ["with his face to you", "walking off", "a runner", "with others on their way", "the third time"]:
+		await ready(a, p, 2)
+		var last = p.last
+		last.on_floor = 2
+		last.on_this = 2 * int(how == "the third time")
+		last.times = 2 * int(how == "the third time") + int(how == "with others on their way")
+		for e in some(a, p):
+			e.tag = e.tag / 4 * 4 + int(how != "walking off")
+			if how == "a runner":
+				e.kind = "runner"
+		await frames(20) # until your own hand is on his chest
+		dies(a, p)
+		var off := []
+		var far := 0.0
+		for i in 60 * 6:
+			await frames(1)
+			var h = last.lead()
+			if h and h.t > 0.4 and last.how == "drags":
+				off.append([0, 1].map(func(k: int) -> float: return (h.e.pieces[8 + 2 * k].node.global_transform * Vector3(0, -0.36, 0)).distance_to(last.ankle(h.k))).min())
+				far = maxf(far, h.e.position.distance_to(p.position))
+		off.sort()
+		check(off.size() > 60 and off[off.size() / 2] < 0.22 and off[off.size() * 19 / 20] < 0.45, "his hand is on your boot, %s (%.2f m from it, %.2f at most, in %d steps)" % ([how] + ([off[off.size() / 2], off[off.size() * 19 / 20]] if off else [INF, INF]) + [off.size()]))
+		check(far < 2.2, "and never without you (%.1f m)" % far)
+		last.stops()
 
 func getting_off(a, p) -> void:
 	await ready(a, p, 2)

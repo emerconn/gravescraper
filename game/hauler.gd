@@ -11,7 +11,9 @@ const KINDS := ["walker", "runner", "host", "spitter"]
 const HIP := 0.7 # how high his hips are over his feet
 const BENDS := 0.42 # seconds until he has you
 const LOOKS := 0.62 # seconds the first of them only stands over you
-const LONG := {back = 0.8, away = 0.62} # metres from your ankle to where he stands: with his face to you, and walking off
+const LONG := {back = 0.8, away = 0.36} # metres from your ankle to where he stands: with his face to you, and walking off, when he only has one arm behind him
+const UP := 0.24 # and how much higher he holds it then
+const TWIST := 0.75 # and how far he turns that shoulder back to you, in radians
 const HEAVES := 0.62 # seconds until you're over his shoulder
 const HOLDS_ON := 3 # kicks
 
@@ -35,6 +37,7 @@ var tries := 0
 var through := 0.0 # seconds in which nothing stops him
 var slowly := false # he's the first one, and lets you see it
 var cocks := 0.0 # his head, to one side
+var lifts := 0.0 # how far he has your boot up to where his hand hangs, 0 to 1
 # In the air
 var at := Vector3.ZERO # his hips, as seen from your eyes
 var fast := Vector3.ZERO
@@ -62,6 +65,7 @@ func _init(of: RefCounted, who: CharacterBody3D, leg: int) -> void:
 	e.clutch = self
 	e.strike = 9.0
 	e.trip = 0
+	e.sideways = 0
 
 func still() -> bool:
 	return is_instance_valid(e) and e.clutch == self and e.health > 0 and e.parts.is_empty()
@@ -195,12 +199,16 @@ func goes_to(to: Vector3, fastest: float, delta: float) -> float:
 func turns(way: Vector3, quick := 0.2) -> void:
 	e.rotation.y = lerp_angle(e.rotation.y, atan2(-way.x, -way.z), quick)
 
+# Metres from him to you, on the end of his arm.
+func towed() -> float:
+	return last.TOWED - lifts * (LONG.back - LONG.away - 0.05 + last.SHORTER * UP)
+
 func stands_at() -> Vector3:
 	return last.ankle(k) + last.way * (LONG.back if faces else LONG.away)
 
 # He isn't in a hurry: they have you.
 func comes(delta: float) -> void:
-	var far := goes_to(stands_at(), maxf(e.speed * 1.25, 2.7), delta)
+	var far := goes_to(stands_at(), maxf(e.speed * 1.25, 2.7) + last.fast, delta) # as fast as the others drag you away from him, too
 	turns((last.ankle(k) - e.position) * FLAT)
 	e.walk()
 	if far < 0.3:
@@ -226,7 +234,7 @@ func looms(delta: float) -> void:
 func bends(delta: float) -> void:
 	var u := smoothstep(0, bending(), t)
 	cocks = lerpf(cocks, 0.0, 0.1)
-	goes_to(stands_at(), 3.0, delta)
+	goes_to(stands_at(), 3.0 + last.fast, delta)
 	turns(-last.way if faces or u < 0.7 else last.way)
 	e.hunch = lerpf(hunch, 0.95, u)
 	e.walk()
@@ -253,12 +261,15 @@ func hauls(delta: float) -> void:
 			through = 0.8 * float(tries % 2)
 			tries += 1
 			last.goes_round(e.position)
-		turns(-(way + last.way) if faces else way, 0.12)
+		turns(-(way * 0.35 + last.way) if faces else way, 0.12)
 	else:
-		var beside: Vector3 = stands_at() + last.way * 0.1 + last.way.cross(Vector3.UP) * (0.16 if k == 0 else -0.16)
+		var beside: Vector3 = stands_at() + last.way * (0.1 * float(faces)) + last.way.cross(Vector3.UP) * (0.16 if k == 0 else -0.16)
 		goes_to(beside, 5.0 if last.how == "drags" else 25.0, delta)
 		turns(-last.way if faces else last.way, 0.12)
 	var pull: float = last.pull # 1 in the middle of a jerk
+	if not faces:
+		lifts = move_toward(lifts, 1.0, delta * 3)
+		e.sideways = lerpf(e.sideways, TWIST * (1 - 2 * arm), 0.1)
 	e.hunch = (0.95 if faces else 0.72) - 0.3 * pull * float(faces) + 0.15 * pull * float(not faces) + 0.12 * last.strains
 	e.walk()
 	stares()
