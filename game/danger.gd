@@ -50,7 +50,7 @@ func listen(arena, delta: float, hurt: float) -> void:
 			if quiet <= 7.8 and quiet + delta > 7.8 and p.stamina >= 0.58:
 				arena.play("exhale", null, 0.88)
 			if quiet <= 2.6 and quiet + delta > 2.6:
-				arena.play("wave", p.position + Vector3.DOWN * 4, 0.61, -1)
+				arena.play("answer", p.position + Vector3.DOWN * 4, 0.9, -1)
 		hush_db = 10 + 28 * smoothstep(0, 3, quiet)
 		return
 	if knock > 0:
@@ -74,10 +74,12 @@ func listen(arena, delta: float, hurt: float) -> void:
 	if pulse > 0.21 and beat <= 0:
 		beat = randf_range(0.94, 1.06) * lerpf(1.06, 0.42, pulse)
 		arena.play("heart", null, 0.86 + pulse * 0.32, lerpf(-21, -8, pulse))
-	if level > 0.38 and breath <= 0 and not firing and p.stamina >= 0.58 and p.next_breath <= -0.3:
-		breath = lerpf(2.8, 1.12, level) * randf_range(0.85, 1.21)
-		arena.play("gasp", null, 0.76 + 0.31 * level, lerpf(-14, 3, level))
+	if level > 0.38 and breath <= 0 and not firing and p.stamina >= 0.58 and p.next_breath <= -0.3 and not p.leech:
+		breath = lerpf(3.6, 1.8, level) * randf_range(0.78, 1.44)
+		var effort := 2.5 if p.reloading > 0 or pulse > 0.3 else 0.0
+		arena.play("gasp", null, randf_range(0.77, 0.94) + 0.17 * level, lerpf(-15, -3, level) + effort)
 	if target > 0.2 and steel <= 0:
-		steel = randf_range(8, 15)
-		girder = arena.play("girder", p.position + Vector3.DOWN * 3, randf_range(0.6, 0.77), 1 + 4 * target)
+		steel = randf_range(9, 17)
+		var below: Vector3 = p.position + Vector3.DOWN * 3 + p.basis.x * randf_range(-3, 3)
+		girder = arena.play("cable" if "girder" in arena.heard and randf() < 0.5 else "girder", below, randf_range(0.62, 0.86), 1 + 4 * target)
 	hush_db = 10 + level * 14

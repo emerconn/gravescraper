@@ -144,6 +144,11 @@ func encounter(a, which: String) -> bool:
 			# A minute on floor four. Stage the entrances in the open stairwell, let them hunt and fight.
 			seed(4)
 			a.go_to_floor(4)
+			if a.goal: # The blackout now spawns a never-ending wave. Use the same sixteen entrances.
+				var count: int = a.to_spawn
+				a.goal.finish(true)
+				a.goal.set_physics_process(false)
+				a.to_spawn = count
 			a.timer = 1e9
 			p.position = a.stairs_foot() + Vector3(0, -1.6, 5)
 			p.guns.assign([a.Guns.make("revolver")])
@@ -164,6 +169,8 @@ func encounter(a, which: String) -> bool:
 					a.alive += 1
 					if second == entrances[0]:
 						e.unearth()
+				if frame == 42 * 60: # a fresh injury. A good run may never have needed the heart.
+					p.health = mini(30, p.health)
 				if frame == 5 * 60:
 					assert(a.danger.level == 0 and "wave" in a.heard and "heart" not in a.heard)
 				if frame == 9 * 60:
@@ -190,8 +197,8 @@ func encounter(a, which: String) -> bool:
 					p.rotation.y = atan2(-to.x, -to.z)
 					p.camera.rotation.x = atan2(to.y, Vector2(to.x, to.z).length())
 					p.click = 0.08
-			assert(cleared and "rasp" in a.heard and "gun_revolver" in a.heard)
-			assert(a.danger.level == 0 and a.heard.heart < a.heard.exhale and a.heard.exhale < a.heard.wave)
+			assert(cleared and "rasp" in a.heard and "gun_revolver" in a.heard, str([a.to_spawn, a.alive, a.heard.keys()]))
+			assert(a.danger.level == 0 and a.heard.heart < a.heard.exhale and a.heard.exhale < a.heard.answer)
 		"behind", "surrounded":
 			p.position = a.cell_center(9, 14)
 			p.rotation.y = PI

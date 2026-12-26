@@ -162,7 +162,7 @@ var rain := AudioStreamPlayer.new()
 var heard := {} # sound: when it last started
 var breath := 0.0
 var pursuer: Enemy
-var far_time := 15.0 # until the next sound from the city
+var far_time := 3.8 # until the next sound from the city
 var wave := 0
 var score := 0 # only goes up
 var cash := 0 # the same points, to spend
@@ -1510,8 +1510,7 @@ func choose_way(way: Dictionary, told := false) -> void:
 	if player.position.y > floor_y(wave) + SLAB_H + 0.5 and (stairwell(wave).grow(1).has_point(Vector2(player.position.x, player.position.z)) or player.position.y > floor_y(wave) + FLOOR_H - 0.5): # you were just going up, or up there already, and not on a walkway
 		player.position = by_stairs(0, 1.5) + Vector3.UP * (floor_y(wave) + 0.05)
 		player.velocity = Vector3.ZERO
-	play("rumble")
-	play("strain", player.position + Vector3.UP * FLOOR_H, 0.8)
+	play("settle", player.position + Vector3.UP * FLOOR_H, 0.94)
 	player.shake = maxf(player.shake, 0.7)
 	hud.announce("%s\n%s" % [Floors.NAMES[way.plan], Floors.TWISTS[way.twist].name] if way else Floors.NAMES.get(Floors.plan_of(tower_seed, wave + 1), "THE USUAL"))
 
@@ -1626,7 +1625,7 @@ func seal_hole() -> void:
 	rise.chain().tween_callback(level.queue_free)
 	rise.tween_callback(city.raise_to.bind(floor_y(wave + 1), ground_plan(tower_seed, wave + 1, 99)))
 	rise.tween_callback(get_tree().call_group.bind("over_hole", "show"))
-	play("rumble")
+	play("seal")
 
 # For the console.
 func go_to_floor(floor_number: int, starts := true) -> void:
@@ -2017,7 +2016,7 @@ func play(sound: String, at = null, pitch := 1.0, louder := 0.0, source: Node3D 
 		if now - heard.get(sound, -1000) < 420:
 			louder -= 4
 		breath = maxf(breath, 0.6)
-	if sound in ["far", "thunder"]:
+	if sound in ["far", "thunder", "lonely", "iron_wind", "knocking", "rainpipe"]:
 		louder -= danger.hush_db + (2 if Sfx.headphones else -1)
 	elif sound == "dig":
 		louder -= 7 * danger.level
@@ -2122,8 +2121,13 @@ func listen(delta: float) -> void:
 	ambience.volume_db += 7 * returning
 	far_time -= delta
 	if far_time <= 0:
-		far_time = randf_range(12, 35)
-		play("far", player.position + Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * 9)
+		far_time = randf_range(8.5, 19)
+		if danger.level < 0.58 and danger.quiet <= 0 and city.kaboom.since > City.Kaboom.LEAVES:
+			var where := Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * randf_range(6, 10)
+			var voices := ["far", "lonely", "knocking" if shell else "iron_wind"]
+			if city.now.rain > 0.21:
+				voices.append("rainpipe")
+			play(voices.pick_random(), player.position + where + Vector3.DOWN * 3, randf_range(0.79, 1.14))
 	faint = move_toward(faint, hurt, delta * 1.5)
 	drain()
 

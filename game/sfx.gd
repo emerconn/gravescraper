@@ -20,6 +20,7 @@ const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	knocking = 6.0, lonely = 7.0, iron_wind = 7.0, rainpipe = 5.0, answer = 6.0, settle = 7.0,
 	quad = 4.0, rotor = 26.0, prop = 13.0, siren = 52.0, burst_fire = 6.0, shorted = 7.0, battery = 6.0,
 	lock_on = 30.0, detonate = 20.0, shrapnel = 13.0, cannon = 28.0, barrage = 8.0, launch = 23.0, rocket = 11.0,
 	tailspin = 26.0,
@@ -42,6 +43,9 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	cable = -4.0, knocking = -2.0, lonely = 1.0, iron_wind = -2.0, rainpipe = -1.5, answer = -6.0, settle = 2.0,
+	seal = 1.5, soil = -3.0, lid = -1.0, ascend = -2.0, plunge = -1.0, buried = 1.0, chisel = -4.0, etch = -4.0,
+	carve = -3.0, overhead = -2.0,
 	quad = -13.0, prop = -3.5, rotor = -1.0, siren = -1.0, deploy = -1.0, spool = -3.0, cast = -1.0, burst_fire = 2.5,
 	shorted = 2.5, circuit = 0.5, battery = -6.5, arm = 1.0, ignition = 3.0, lock_on = 3.0, detonate = 10.5,
 	shrapnel = 3.5, fuse_pull = -1.0, flare_light = 0.5, flare_can = -2.0, cannon = 6.5, barrage = 3.0, launch = 5.0,
@@ -96,6 +100,7 @@ const VOICES := 18 # sounds at once; beyond that the small ones make way
 const SMALL := ["feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	chisel = 2, etch = 2, carve = 2, cable = 1,
 	cannon = 3, rocket = 3, launch = 2, burst_fire = 3, barrage = 2, shorted = 2, shrapnel = 2,
 	mill = 2, coil = 2, handhold = 2, scorch = 2, ribs = 2, wheel_cut = 2, choir = 2, wail = 2,
 	ding = 3, heart_hit = 3, bell = 2, missile = 4, headstone = 2, fault = 2,
@@ -359,10 +364,6 @@ static func recipes() -> Dictionary:
 						t = [[0.038, 0.16, 0.91, 105, 53, 0.023, 20], [0.21, 0.28, 0.91, 118, 48, 0.015, 15]],
 						m = [[0.22, 0.14, 0.19, 260, 32]]}
 				elif n == "pant":
-					# The same breath catches halfway in when something's on your heels.
-					r.gasp.append({shape = shape, drive = 1.2, loud = 0.94, detail = 0.35, onset = 0.09,
-						body = {drive = 1.2, v = [[0, 0.27, 0.42, 118, 164, 0.99, 0.17, 0.26], [0.21, 0.3, 0.34, 157, 186, 0.94, 0.28, 0.52]],
-							n = [[0.04, 0.43, 0.72, 1400, 3400, 690, 0.26, 1.35], [0.49, 0.19, 0.32, 2050, 920, 470, 0.064, 3.1]]}})
 					# Mic wind is loud in the original. Keep the mouth and the air, lose the pitched bass.
 					r[n][-1].onset = 0.085
 					r[n][-1].body = {drive = 1.15, under = 0.6,
@@ -400,6 +401,7 @@ static func recipes() -> Dictionary:
 						t = [[0, 0.19 if heavy else 0.065, 0.94, vary(217), 54, 0.001, 21 if heavy else 59]]}
 	Foley.voices(r)
 	Foley.guns(r)
+	Foley.tower(r)
 	Foley.flight(r)
 	Foley.abyss(r)
 	Foley.giants(r)
@@ -579,11 +581,11 @@ static func start() -> void:
 static func make_all() -> void:
 	var list := recipes()
 	var shared := {}
-	var first := ["gun_pistol", "tread", "run", "step", "gore", "groan", "hit", "headshot", "head", "impact", "casing", "rip", "wave", "kill", "wind", "rain", "nuke", "thunder"]
+	var first := ["gun_pistol", "tread", "run", "step", "wind", "ascend", "soil", "etch", "carve", "gore", "groan", "hit", "headshot", "head", "impact", "casing", "rip", "wave", "kill", "rain", "nuke", "thunder"]
 	for n: String in first + list.keys().filter(func(n: String) -> bool: return n not in first):
 		for one: Dictionary in (list[n] if list[n] is Array else [list[n]]):
 			pending += 1
-			if one.has("share"):
+			if one.has("share") and n not in first:
 				shared.get_or_add([one.shape, one.drive, one.voicing], []).append([n, one])
 			else:
 				WorkerThreadPool.add_task(func() -> void: add.call_deferred(n, render(n, one)))

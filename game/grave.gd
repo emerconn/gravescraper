@@ -391,7 +391,7 @@ func open(state: String) -> void:
 		from = arena.player.camera.global_position
 	if state == "pause":
 		crumble(26, 1.0)
-		noise("thud", 0.7, 2)
+		noise("lid", 0.93, -6)
 	face(1.0)
 	for w in those:
 		lean(w, 1.0)
@@ -423,8 +423,8 @@ func climb() -> void:
 	visible = true
 	eye.current = true
 	from = eye.global_position
-	noise("dig", 0.8, 4)
-	noise("swing", 0.4, 10)
+	noise("soil", 0.92, -3)
+	noise("ascend", 1.0, -6)
 	crumble(30, 1.0)
 
 # Whoever doesn't want the view to move by itself isn't flown anywhere either.
@@ -452,6 +452,8 @@ func _process(delta: float) -> void:
 	if rising >= 0:
 		rise(delta)
 	elif how == "death" and not landed:
+		if t - delta < FALLS[0] and t >= FALLS[0] and not still():
+			noise("plunge", 1.0, -6)
 		drop()
 	else:
 		face(1 - exp(-delta * 5))
@@ -486,7 +488,7 @@ func hear(delta: float) -> void:
 	moan -= delta
 	if moan <= 0:
 		moan = randf_range(4, 9)
-		noise("groan", randf_range(0.6, 1.0), -9)
+		noise(["overhead", "knocking", "soil"].pick_random(), randf_range(0.68, 1.04), -11)
 
 # Where your eyes are and what they look at. They follow the mouse a little.
 func face(quick: float) -> void:
@@ -541,8 +543,7 @@ func drop() -> void:
 		landed = true
 		shock = 1.6
 		crumble(50, 1.6)
-		noise("thud", 0.5, 8)
-		noise("backfall", 0.9, 2)
+		noise("buried", 0.84, -3)
 		hud.eyes.wipe() # no blood on your eyes down here (the user)
 		face(1.0)
 		return
@@ -642,7 +643,7 @@ func react(delta: float) -> void:
 		if held == s or not held and s.area.has_point(there[s.wall]):
 			over = s
 	if over and over != before:
-		noise("click", 0.6, -8)
+		noise("etch", 0.94, -11)
 	Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if over else Input.CURSOR_ARROW)
 	for s in spots:
 		s.warm = move_toward(s.warm, float(s == over), delta * 7)
@@ -689,7 +690,7 @@ func _input(event: InputEvent) -> void:
 		return
 	react(0)
 	if over:
-		noise("clack", 0.8, -4)
+		noise("carve", 0.87, -7)
 		shock = maxf(shock, 0.12)
 		if over.has("use"):
 			over.use.call()
@@ -711,13 +712,13 @@ func tell(delta: float) -> void:
 	if was < 1 and stone_down >= 1:
 		shock = 1.0
 		crumble(30, 1.2)
-		noise("thud", 0.6, 6)
+		noise("lid", 0.73, -3)
 	for i in engraved.size():
 		var due: float = 0.35 + i * 0.22
 		var on: bool = since > due
 		if on and not engraved[i].visible:
 			shock = maxf(shock, 0.45 if i == 1 else 0.2)
-			noise("chunk", 1.2 - i * 0.05, 2)
+			noise("chisel", 1.2 - i * 0.05, -6)
 			crumble(6, 0.5)
 		engraved[i].visible = on
 		engraved[i].scale = Vector3.ONE * (1 + pow(maxf(1 - (since - due) / 0.12, 0), 2) * 0.8)
