@@ -30,6 +30,7 @@ var low: Array[int] = [] # the points under the upper end of a ramp, where the b
 var slopes := {} # cell: the points of ramps there, as [point, height]
 var boxes := []
 var lower := [] # the same, for what hangs below the floor
+var rails := {} # the sides of walkways that have one, as [cell, way], while those are built
 var under: Node3D # all of that. It would hang into the floor you're on while this one waits overhead
 var paint: RefCounted
 var drills: Array[Node3D] = []
@@ -278,6 +279,57 @@ func holds(p: Vector3) -> bool:
 			return true
 	return at in slopes
 
+# --- For whoever flies ---
+
+# Whether there's a walkway or a ramp over this point, and not only the sky.
+func covers(p: Vector3) -> bool:
+	var at := Vector2i(floori(p.x / Arena.CELL), floori(p.z / Arena.CELL))
+	var y := p.y - global_position.y
+	return y < HIGH and Vector3i(at.x, 1, at.y) in rig.decks or slopes.get(at, []).any(func(s: Array) -> bool: return s[1] > y)
+
+# How something without a body of its own moves on: along a walkway or a railing, and never through one. room: how near it gets.
+func glances(from: Vector3, velocity: Vector3, delta: float, room := 0.0) -> Vector3:
+	for k in 3:
+		var hit: Dictionary = arena.ray(from, from + velocity * delta + velocity.normalized() * room, Arena.GRATE | Arena.RAILS)
+		if not hit:
+			return velocity
+		velocity = velocity.slide(hit.normal)
+	return Vector3.ZERO
+
+# From here into the open sky: below the walkways to the nearest gap between them, and up through it. fat: it doesn't fit between
+# a crate and the steel.
+func way_up(from: Vector3, fat := false) -> Array[Vector3]:
+	var start := Vector2i(floori(from.x / Arena.CELL), floori(from.z / Arena.CELL))
+	var over := global_position.y + HIGH + RAIL + 1.0
+	if not covers(from):
+		return [Vector3(from.x, over, from.z)]
+	var deep := from.y < global_position.y - 0.3 # in a shaft
+	var low := global_position.y + (1.8 - HIGH if deep else 1.8)
+	var back := {start: start}
+	var queue: Array[Vector2i] = [start]
+	var i := 0
+	while i < queue.size():
+		var at := queue[i]
+		i += 1
+		var here: Vector3 = arena.cell_center(at.x, at.y) + Vector3.UP * low
+		if not covers(here):
+			for way in Floors.WAYS: # further from the edge it goes up past, with its wings out
+				if covers(here + Vector3(way.x, 0, way.y) * Arena.CELL):
+					here -= Vector3(way.x, 0, way.y) * 0.45
+			var all: Array[Vector3] = [here, Vector3(here.x, over, here.z)]
+			at = back[at]
+			while at != start:
+				all.push_front(arena.cell_center(at.x, at.y) + Vector3.UP * low)
+				at = back[at]
+			return all
+		for way in Floors.WAYS:
+			var to: Vector2i = at + way
+			var open: bool = rig.holes.any(func(h: Rect2i) -> bool: return h.has_point(to)) if deep else arena.area.has_point(to) and (arena.map.get(to, " ") not in "#/" if not fat else not arena.grid.is_point_solid(to))
+			if to not in back and open and not (deep and to in slopes):
+				back[to] = at
+				queue.append(to)
+	return []
+
 # --- What it looks like, and what you bump into ---
 
 func add(size: Vector3, at: Vector3, color: String, shine := 0.5, turn := Vector3.ZERO) -> void:
@@ -300,9 +352,12 @@ func build(top: Node3D, b: Arena.Mason.Site) -> void:
 		for r: Rect2i in Arena.pieces(here, "=", 99):
 			var size := Vector2(r.size) * Arena.CELL
 			arena.box(root, Vector3((r.position.x + r.size.x / 2.0) * Arena.CELL, level * HIGH - THICK / 2, (r.position.y + r.size.y / 2.0) * Arena.CELL), Vector3(size.x, THICK, size.y), null, Arena.GRATE)
+		rails.clear()
 		for at: Vector2i in here:
 			if b.tired(): await b.go
 			grating(root, at, level, here)
+		if b.tired(): await b.go
+		rail_off(root, level)
 	for r: Dictionary in rig.ramps:
 		if b.tired(): await b.go
 		ramp(top if r.level > 0 else under, r)
@@ -354,11 +409,25 @@ func grating(root: Node3D, at: Vector2i, level: int, here: Dictionary) -> void:
 		if level < 0 and rig.ramps.any(func(r: Dictionary) -> bool: return r.level == 0 and r.top + r.way == at and r.way == way): # a ramp comes down right over it
 			tall = 1.7
 		arena.box(root, c + out * 1.0 + Vector3.UP * tall / 2, along * 2.0 + out.abs() * 0.12 + Vector3.UP * tall, null, Arena.FENCE)
+		rails[[at, way]] = true
 		for y: float in [0.5, RAIL]:
 			add(along * 2.0 + (Vector3.ONE - along) * 0.05, c + out * 0.96 + Vector3.UP * y, YELLOW if y == RAIL else "4a5056", 0.3)
 		add(along * 2.0 + out.abs() * 0.03 + Vector3.UP * 0.14, c + out * 0.96 + Vector3.UP * 0.08, "2a2e32")
 		for k: float in [-0.96, 0.0]:
 			add(Vector3(0.06, RAIL, 0.06), c + out * 0.96 + along * k + Vector3.UP * RAIL / 2, "4a5056")
+
+# Those railings again, only as high as they look, for whoever flies. In long pieces, because there are hundreds.
+func rail_off(root: Node3D, level: int) -> void:
+	for side: Array in rails:
+		var along := Vector2i(side[1].y, side[1].x).abs()
+		if [side[0] - along, side[1]] in rails:
+			continue
+		var n := 1
+		while [side[0] + along * n, side[1]] in rails:
+			n += 1
+		var out := Vector3(side[1].x, 0, side[1].y)
+		var on := Vector3(along.x, 0, along.y)
+		arena.box(root, arena.cell_center(side[0].x, side[0].y) + on * (n - 1) * Arena.CELL / 2 + out * 0.96 + Vector3.UP * (level * HIGH + RAIL / 2), on * n * Arena.CELL + out.abs() * 0.08 + Vector3.UP * RAIL, null, Arena.RAILS)
 
 # Steps you see, a smooth slope that you walk on, and a railing on both sides.
 func ramp(root: Node3D, r: Dictionary) -> void:
@@ -374,6 +443,16 @@ func ramp(root: Node3D, r: Dictionary) -> void:
 	shape.shape = ConvexPolygonShape3D.new()
 	shape.shape.points = points
 	root.get_node("solid%d" % Arena.GRATE).add_child(shape)
+	for s: float in [-0.96, 0.96]:
+		var rail := CollisionShape3D.new()
+		rail.shape = ConvexPolygonShape3D.new()
+		points.clear()
+		for far: float in [0.0, 1.0]:
+			for y: float in [0.0, RAIL]:
+				for wide: float in [-0.04, 0.04]:
+					points.append(top + side * (s + wide) + way * long * far + Vector3.UP * (y - HIGH * far))
+		rail.shape.points = points
+		root.get_node("solid%d" % Arena.RAILS).add_child(rail)
 	var steps := 15
 	var turned := absf(way.x) > 0
 	for k in steps:

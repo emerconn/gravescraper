@@ -489,7 +489,7 @@ class Rocket extends Node3D:
 		smoke.gravity = 0.3
 		smoke.shrinks = true
 		var next := way * fast * delta
-		var hit: Dictionary = arena.ray(position, position + next, Arena.WORLD)
+		var hit: Dictionary = arena.ray(position, position + next, Arena.SOLID)
 		if hit or there.length() < next.length() + 0.6 or since > 4:
 			var at: Vector3 = hit.position if hit else to
 			arena.rush.deafened(arena.blast.bind(at + Vector3.UP * 0.4, 4.0, int(ROCKET * arena.Enemy.toughness(arena.wave)), true, "rocket"))

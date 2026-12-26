@@ -51,6 +51,13 @@ func _physics_process(delta: float) -> void:
 	call(mood, delta)
 	if is_queued_for_deletion():
 		return
+	if arena.rig and position.y + minf(velocity.y * delta, 0) < floor_here() + 4: # nothing flies through a walkway
+		var hit: Dictionary = arena.ray(position, position + velocity * delta, Arena.GRATE | Arena.RAILS)
+		if hit and mark: # whoever is under there gets it all the same
+			goal = hit.position
+			boom()
+			return
+		velocity = arena.rig.glances(position, velocity, delta)
 	position += velocity * delta
 	# Its nose is where it's going, and it leans into its turns.
 	if velocity.length() > 0.5:
@@ -109,11 +116,15 @@ func glide(delta: float) -> void:
 	var ground: float = arena.player.position.y + 1.3
 	if position.y < ground:
 		velocity.y = maxf(velocity.y, 1.5)
-	if since > GLIDES:
+	if since > GLIDES and not (arena.rig and arena.rig.covers(position) and since < GLIDES * 4): # first out from under the walkway
 		arena.play_for_all("ignition", position)
 		turn_to("climb")
 
 func climb(delta: float) -> void:
+	if arena.rig and position.y < floor_here() + 5: # straight up between the walkways
+		steer(Vector3.UP, 9.0, 13, delta, 6.0)
+		puff(0.5)
+		return
 	var top: Vector3 = arena.city.middle * Vector3(1, 0, 1) + out * OUT + Vector3.UP * (floor_here() + HIGH + 6)
 	steer((top - position).normalized(), 2.0, CLIMBS, delta, 2.4)
 	puff(0.5)

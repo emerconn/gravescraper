@@ -168,7 +168,7 @@ func taken_over() -> void:
 		"dive", "fly":
 			body.rotation.x = 0
 			var perch := pick_perch()
-			fly_to(perch if perch != Vector3.INF else arena.pick_grave())
+			fly_to(perch if perch != Vector3.INF else open_floor())
 
 # --- On its wall ---
 
@@ -180,7 +180,20 @@ func is_watched() -> bool:
 	return eye.is_position_in_frustum(chest()) and eye.global_position.distance_to(chest()) < 45 and arena.ray(eye.global_position, chest(), Arena.WORLD).is_empty()
 
 func can_dive(from := position) -> bool:
-	return arena.ray(from + Vector3.UP * size, arena.player.position + Vector3.UP * 1.2, Arena.WORLD).is_empty()
+	return arena.ray(from + Vector3.UP * size, arena.player.position + Vector3.UP * 1.2, Arena.WORLD).is_empty() \
+		and (not arena.rig or arena.gets_through(from + Vector3.UP * size, arena.player.position + Vector3.UP * 1.2, 0.5, Arena.GRATE | Arena.RAILS))
+
+# Whether it gets there in the air, as glide() goes, with no walkway in between.
+func can_fly(to: Vector3) -> bool:
+	if not arena.rig:
+		return true
+	for k in 6:
+		if not arena.gets_through(on_the_way(position, to, k / 6.0) + Vector3.UP * 1.1, on_the_way(position, to, (k + 1) / 6.0) + Vector3.UP * 1.1, 0.5, Arena.GRATE | Arena.RAILS):
+			return false
+	return true
+
+static func on_the_way(from: Vector3, to: Vector3, u: float) -> Vector3:
+	return from.lerp(to, u) + Vector3.UP * sin(u * PI) * minf(from.distance_to(to) * 0.22, 3)
 
 func sit(delta: float) -> void:
 	velocity = Vector3.ZERO
@@ -307,20 +320,22 @@ func stoop(delta: float) -> void:
 		me.neck.speed += Vector3(randf_range(1.5, 3), randf_range(-2, 2), randf_range(-3, 3))
 		arena.play("stone_hit", position)
 		land(false)
-	elif arena.is_roof(position) and position.y <= ground + 0.05 or arena.ray(chest(), chest() + way * 0.9, Arena.WORLD):
+	elif arena.is_roof(position) and position.y <= ground + 0.05 or arena.ray(chest(), chest() + way * 0.9, Arena.SOLID):
 		land(true)
 	elif since > 1.5: # past the edge
 		body.rotation.x = 0
 		var perch := pick_perch()
-		if perch == Vector3.INF:
-			perch = arena.pick_grave()
-		fly_to(perch)
+		fly_to(perch if perch != Vector3.INF else open_floor())
 
 # missed: it hits the floor with all its weight instead of you.
 func land(missed: bool) -> void:
 	if not arena.is_roof(position): # it hit a wall from outside
 		position = position - way * 1.5
-	position.y = maxf(ground, position.y if not missed else ground)
+	if arena.rig: # on whichever storey that is
+		var under: Dictionary = arena.ray(chest(), chest() + Vector3.DOWN * 9, Arena.SOLID)
+		position.y = under.position.y if missed and under else maxf(under.position.y if under else ground, position.y)
+	else:
+		position.y = maxf(ground, position.y if not missed else ground)
 	body.rotation.x = 0
 	velocity = Vector3.ZERO
 	be("stuck")
@@ -380,7 +395,7 @@ func fly_to(at: Vector3) -> void:
 
 func glide(delta: float) -> void:
 	var u := smoothstep(0, 1, minf(since / takes, 1))
-	var next := from_at.lerp(to_at, u) + Vector3.UP * sin(u * PI) * minf(from_at.distance_to(to_at) * 0.22, 3)
+	var next := on_the_way(from_at, to_at, u)
 	var going := next - position
 	velocity = going / delta
 	position = next
@@ -417,9 +432,20 @@ func glide(delta: float) -> void:
 # Next to you, if it can't get at you from any wall.
 func come_down() -> void:
 	var at: Vector3 = arena.player.position + (position - arena.player.position).normalized() * Vector3(5, 0, 5)
-	var hit: Dictionary = arena.ray(Vector3(at.x, ground + 3.5, at.z), Vector3(at.x, ground - 0.5, at.z), Arena.WORLD)
-	fly_to(hit.position if hit and hit.position.y < ground + 0.3 else arena.pick_grave())
+	var hit: Dictionary = arena.ray(Vector3(at.x, ground + 3.5, at.z), Vector3(at.x, ground - 0.5, at.z), Arena.SOLID)
+	fly_to(hit.position if hit and hit.position.y < ground + 0.3 and can_fly(hit.position) else open_floor())
 	to_at.y = ground
+
+# When there's no wall for it: a grave, or as near to you as it gets without going through a walkway.
+func open_floor() -> Vector3:
+	var best := Vector3.INF
+	var here: Vector2i = arena.cell_of(position)
+	for x in range(-5, 6) if arena.rig else []:
+		for y in range(-5, 6):
+			var p: Vector3 = arena.cell_center(here.x + x, here.y + y) + Vector3.UP * ground
+			if arena.map.get(here + Vector2i(x, y), " ") == "." and not arena.rig.covers(p) and (best == Vector3.INF or p.distance_to(arena.player.position) < best.distance_to(arena.player.position)) and can_fly(p):
+				best = p
+	return best if best != Vector3.INF else arena.pick_grave()
 
 # --- On its feet ---
 
@@ -459,6 +485,8 @@ func pick_perch() -> Vector3:
 		var seen: bool = me.camera.is_position_in_frustum(at + Vector3.UP)
 		found.append([absf(far - 8.5) + (5.0 if seen else 0.0) + randf() * 4, at])
 	found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	if arena.rig and mood != "fly":
+		found = found.slice(0, 20).filter(func(one: Array) -> bool: return can_fly(one[1]))
 	for one: Array in found.slice(0, 14):
 		if can_dive(one[1]):
 			return one[1]

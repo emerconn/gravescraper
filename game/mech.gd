@@ -267,7 +267,7 @@ func lands_at(near: Vector3) -> Vector3:
 		var cell: Vector2i = arena.cell_of(at)
 		if arena.map.get(cell, " ") != "." or arena.Floors.near_stairs(cell) or (at - me.position).length() < 2.4:
 			continue
-		var far := (at - near).length()
+		var far := (at - near).length() + (50.0 if arena.rig and arena.rig.covers(at + Vector3.UP * 0.5) else 0.0) # it can't come down through a walkway
 		if far >= least:
 			continue
 		room.transform.origin = at + Vector3.UP * (0.3 + TALL / 2)
@@ -1393,7 +1393,7 @@ func go_critical() -> void:
 # Out through the lid, high over all of them, and then it goes off.
 func eject() -> void:
 	let_go(true)
-	var over: Dictionary = arena.ray(me.position + Vector3.UP * 2, me.position + Vector3.UP * 4.4, Arena.WORLD)
+	var over: Dictionary = arena.ray(me.position + Vector3.UP * 2, me.position + Vector3.UP * 4.4, Arena.SOLID)
 	turn_to("bomb")
 	get_off()
 	look.lid.hide()

@@ -59,6 +59,8 @@ func _physics_process(delta: float) -> void:
 	look.scale = Vector3.ONE * lerpf(1, GROWS, smoothstep(0, CATCHES + 0.3, since))
 	if since < CATCHES: # not flying yet
 		velocity += arena.lean.down * 9.8 * delta
+		if arena.rig:
+			velocity = arena.rig.glances(position, velocity, delta, 0.2)
 		position += velocity * delta
 		rotation += tumble * delta
 		return
@@ -95,6 +97,8 @@ func fly(delta: float, me: Vector3) -> void:
 		want.y = me.y + OVER
 		if arena.shell and (arena.shell.is_covered(want) or arena.shell.is_covered(position)): # not through the ceiling
 			want = me + Vector3.UP * 2.7
+	if arena.rig and arena.rig.covers(me + Vector3.UP * 1.7): # below the walkway with you
+		want = me + away * 1.5 + Vector3.UP * 2.2
 	if arena.next and me.y > arena.floor_y(arena.wave) + 0.5: # up the stairs with you, through the hole
 		want = me + Vector3.UP * 2.3
 	if left < LOW:
@@ -106,6 +110,8 @@ func fly(delta: float, me: Vector3) -> void:
 	var push := ((want - position) * 6 - velocity * 3.4).limit_length(16)
 	push += Vector3(sin(since * 7.1), sin(since * 5.3), sin(since * 6.4)) * (0.5 if left > LOW else 2.6)
 	velocity += push * delta
+	if arena.rig:
+		velocity = arena.rig.glances(position, velocity, delta, 0.4)
 	position += velocity * delta
 	# It leans the way it's being pushed. That's what pushes it.
 	var up: Vector3 = (arena.lean.down * -9.8 + push).normalized()

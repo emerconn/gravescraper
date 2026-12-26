@@ -622,7 +622,7 @@ func falls_off(speed_now: Vector3) -> void:
 	for link in links:
 		link.scale = Vector3.ONE
 	body.transform = Transform3D.IDENTITY
-	collision_mask = Arena.WORLD
+	collision_mask = Arena.AIR
 	velocity = speed_now + Vector3.UP * 1.5
 	flying = true
 	leaping = false
@@ -1009,7 +1009,7 @@ func slip() -> void:
 	velocity = ahead * 2.6 + p.basis.x * randf_range(-1.6, 1.6) + Vector3.UP * 1.4
 	flying = true
 	leaping = false
-	collision_mask = Arena.WORLD
+	collision_mask = Arena.AIR
 	impact = max_health / 3
 	arena.spray(position, ahead, 0.8)
 
@@ -1076,7 +1076,7 @@ func launch(dir: Vector3, power: float) -> void:
 	velocity = dir.normalized() * power + Vector3.UP * minf(power * 0.5, 7)
 	flying = true
 	leaping = false
-	collision_mask = Arena.WORLD
+	collision_mask = Arena.AIR
 
 func throw_to(points: Array, power: int, solid := true, eye: Variant = null) -> void:
 	if rising <= 0 and not on and not in_hand:

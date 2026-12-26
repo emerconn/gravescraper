@@ -44,13 +44,13 @@ func _physics_process(delta: float) -> void:
 	if gap > 0 or arena.over or arena.player.leech:
 		return
 	gap = 0.2
-	if all.filter(func(c: Node3D) -> bool: return c.mood in ["hover", "dive", "claw"]).size() >= (1 if arena.wave < 9 else 2):
+	if all.filter(func(c: Node3D) -> bool: return c.mood in ["hover", "dive", "claw", "roost"]).size() >= (1 if arena.wave < 9 else 2):
 		return
 	all.shuffle()
 	for c: Node3D in all:
-		if c.may_dive():
-			c.warn()
-			rest()
+		if c.may_dive(): # one at a time, because it has to look for a way
+			if c.comes():
+				rest()
 			return
 
 func rest() -> void:
@@ -59,7 +59,7 @@ func rest() -> void:
 func draw(all: Array) -> void:
 	var count := {}
 	for c: Node3D in all.slice(0, MOST):
-		var lit: float = c.tone * lerpf(1.0, 1.9, clampf((c.position.distance_to(arena.player.position) - 2.5) / 4, 0, 1)) # or they'd be black on black up there
+		var lit: float = c.tone * lerpf(1.0, 1.9, 1.0 if c.perched else clampf((c.position.distance_to(arena.player.position) - 2.5) / 4, 0, 1)) # or they'd be black on black up there
 		for name: String in c.placed:
 			var n: int = count.get(name, 0)
 			count[name] = n + 1

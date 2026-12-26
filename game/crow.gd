@@ -2,13 +2,19 @@ extends "res://game/enemy.gd"
 # Carrion crows, half rotten. One shot kills any of them, but they come as a flock. They circle overhead, and a few at a time
 # drop down in front of you, hang there screeching for a moment, and dive at your face. Shoot it, hit it (V) or dodge (C).
 # One that dives into a wall, or is knocked about, lies flapping on the floor for a while.
+# It never flies through anything. Under a walkway (rig.gd) you're safe from above, so it finds a way in from the side, or comes down on
+# the steel right over your head, looks at you through it, hops to its edge and drops in from there.
 # Everything aims at a zombie's chest, so "position" is MID below the bird: where the feet would be of a zombie with its chest there.
 # They have no body parts, so anything about those does nothing. flock.gd draws all of them at once and says who dives.
 
 const MID := 1.1
 const DAMAGE := 7
 const RING := {near = 4.5, far = 8.0, low = 5.4, high = 7.6} # where they circle: how far from you, and how high above the floor
-const TELL := {ahead = 6.2, up = 3.3, most = 1.5, hang = 0.55} # the warning: where, how long it may take to get there, and seconds it hangs there
+const TELL := {most = 1.5, hang = 0.55} # the warning: how long it may take to get there, and seconds it hangs there
+const HANGS := [[6.2, 3.3], [6.2, 2.4], [5.0, 1.7], [3.4, 1.7], [3.4, 4.6]] # where: how far from you and how high, the first one that has a clear way to your eyes
+const ASIDE := [0.0, 0.4, -0.4, 0.75, -0.75] # and how far from the middle of your view
+const SLIM := 0.5 # the room it needs as it dives
+const OVER := 4.9 # above this there's nothing it could run into
 const STOOP := {fast = 13.0, sure = 2.6, reach = 0.85} # a dive: closer than "sure" it can't turn any more, so you can step aside
 const CLAW := 0.42 # seconds in your face
 const DAZED := 1.5 # seconds on the floor
@@ -18,19 +24,21 @@ const ARM_LONG := 0.4 # to its joint
 const NECK := Vector3(0, 0.1, -0.3)
 const EYE := Vector3(0.1, 0.035, 0.03) # from the middle of its head
 const FEATHERS := ["1c1c24", "5f5a52"]
+const ROOSTS := {often = 0.4, looks = 1.4, most = 6.0, hop = 0.24} # over your head: how often it does that when it could get at you anyway, how long it only looks at you, how long it stays, and seconds a hop takes
 
-const MOODS := ["circle", "hover", "dive", "claw", "climb", "tumble", "down", "sit"]
-const BEATS := {circle = 10.5, hover = 19.0, dive = 6.0, claw = 34.0, climb = 17.0, tumble = 24.0, down = 27.0, sit = 15.0} # of its wings
+const MOODS := ["circle", "hover", "dive", "claw", "climb", "tumble", "down", "sit", "roost"]
+const BEATS := {circle = 10.5, hover = 19.0, dive = 6.0, claw = 34.0, climb = 17.0, tumble = 24.0, down = 27.0, sit = 15.0, roost = 19.0} # of its wings
 
 static var models := {} # built once
 
-var mood := "circle" # hover, dive, claw, climb, tumble, down
+var mood := "circle" # hover, dive, claw, climb, tumble, down, sit, roost
 var since := 0.0 # seconds in it
 var hang := 0.0
 var rest := 0.0 # before it may dive again
 var ring := randf_range(RING.near, RING.far)
 var high := randf_range(RING.low, RING.high)
-var bearing := Vector3.FORWARD # where it hangs, as seen from you
+var bearing := Vector3.FORWARD * 6.2 + Vector3.UP * 3.3 # where it hangs, as seen from your feet
+var trail: Array[Vector3] = [] # what it still has to fly through on its way there, or out
 var way := Vector3.FORWARD # of a dive
 var tone := randf_range(0.8, 1.25)
 var skull := randi() % 3 # 0: nothing left on its head
@@ -42,6 +50,13 @@ var screech := randf_range(0.5, 5)
 var was := Vector3.ZERO # when somebody else moves it: where, and what it did
 var shown := ""
 var seat := [] # on the edge: where, and which way is out
+var perched := false # on the steel over your head
+var from_there := Vector3.ZERO # a hop, and seconds since it began
+var to_there := Vector3.ZERO
+var hop := 0.0
+var over_rail := false # with a railing in its way
+var rests := 0.0 # until the next one
+var brink := [] # where it means to drop from, and where it hangs then
 
 # How many come at once. Floor 7 had 14 of them, which was too many (the user).
 static func many(floor_number: int) -> int:
@@ -59,7 +74,7 @@ func _ready() -> void:
 	rising = 0
 	ground = position.y
 	collision_layer = Arena.ENEMY
-	collision_mask = Arena.WORLD # not the fence, or they couldn't come in
+	collision_mask = Arena.AIR # not the fence, or they couldn't come in
 	hull.shape = SphereShape3D.new()
 	hull.shape.radius = 0.42 # easier to hit than it looks
 	hull.position.y = MID
@@ -89,6 +104,7 @@ func turn_to(what: String) -> void:
 	mood = what
 	since = 0
 	hang = 0
+	perched = false
 
 func _physics_process(delta: float) -> void:
 	since += delta
@@ -109,13 +125,15 @@ func _physics_process(delta: float) -> void:
 		mood = "tumble"
 		since = 0
 	else:
-		if arena.debt.phase == "hush" and mood in ["circle", "climb", "hover", "dive"] and arena.debt.edges:
+		if arena.debt.phase == "hush" and mood in ["circle", "climb", "hover", "dive", "roost"] and arena.debt.edges:
 			sits_down()
 		call(mood, delta)
 	if is_queued_for_deletion():
 		return
-	if position.y + MID > ground + Arena.WALL_H + 0.8 and mood in ["circle", "climb"]:
-		position += velocity * delta # nothing up there to run into
+	if position.y + MID > ground + OVER and mood in ["circle", "climb"]:
+		position += velocity * delta
+	elif perched and mood == "roost":
+		pass # it hops
 	else:
 		var before := velocity
 		move_and_slide()
@@ -126,11 +144,12 @@ func _physics_process(delta: float) -> void:
 	pose(delta)
 
 func shows() -> Array:
-	return [MOODS.find(mood), 0]
+	return [MOODS.find(mood), int(perched)]
 
-func show_as(a: int, _b: int, delta: float) -> void:
+func show_as(a: int, b: int, delta: float) -> void:
 	if MOODS[a % MOODS.size()] != mood:
 		turn_to(MOODS[a % MOODS.size()])
+	perched = b == 1
 	shown = mood
 	since += delta
 	stride += delta * BEATS[mood]
@@ -171,29 +190,77 @@ func circle(delta: float) -> void:
 # Only from in front of you, where you can see it coming.
 func may_dive() -> bool:
 	var to: Vector3 = (position - arena.player.position) * Vector3(1, 0, 1)
-	return mood == "circle" and rest <= 0 and to.length() < RING.far + 3 and to.normalized().dot(-arena.player.basis.z) > 0.6 \
-		and clear(spot(ahead(to)))
+	return mood == "circle" and rest <= 0 and to.length() < RING.far + 3 and to.normalized().dot(-arena.player.basis.z) > 0.6
 
-# Halfway to the middle of your view.
-func ahead(to: Vector3) -> Vector3:
-	return (to.normalized() - arena.player.basis.z).normalized()
-
-func spot(from: Vector3) -> Vector3:
-	return arena.player.position + from * TELL.ahead + Vector3.UP * (TELL.up - MID)
+# Straight at you, or by way of whatever you're standing under. False if there's no getting at you.
+func comes() -> bool:
+	var finds := finds_way()
+	if (not finds or randf() < ROOSTS.often) and lands_over_you():
+		return true
+	if finds:
+		turn_to("hover")
+	return finds
 
 func warn() -> void:
+	finds_way()
 	turn_to("hover")
-	bearing = ahead((position - arena.player.position) * Vector3(1, 0, 1))
+
+# A place to hang, first of all halfway to the middle of your view, with nothing between it and your eyes that a wing could
+# touch, and a way to get there.
+func finds_way() -> bool:
+	var me: Vector3 = arena.player.position
+	var eye: Vector3 = arena.player.camera.global_position
+	var view: Vector3 = -arena.player.basis.z
+	var half := (((position - me) * Vector3(1, 0, 1)).normalized() + view).normalized()
+	trail.clear()
+	for h: Array in HANGS:
+		for turn: float in ASIDE:
+			var out := half if turn == 0 else view.rotated(Vector3.UP, turn)
+			var at: Vector3 = me + out * h[0] + Vector3.UP * h[1]
+			if arena.gets_through(at, eye, SLIM, Arena.AIR) and gets_to(at):
+				bearing = at - me
+				return true
+	bearing = half * HANGS[0][0] + Vector3.UP * HANGS[0][1]
+	return false
+
+# Straight, or down from above, or in from the side below a walkway.
+func gets_to(at: Vector3) -> bool:
+	trail.clear()
+	var here := position + Vector3.UP * MID
+	if arena.gets_through(here, at, SLIM):
+		return true
+	var top := Vector3(at.x, maxf(here.y, ground + OVER), at.z)
+	if arena.gets_through(top, at, SLIM):
+		trail = [top]
+		return true
+	if arena.rig and arena.rig.covers(at):
+		trail = arena.rig.way_up(at)
+		trail.reverse()
+	return not trail.is_empty()
+
+# On to the next place on its way. False when there's none left.
+func follows_trail(delta: float, fast: float) -> bool:
+	while trail and (position + Vector3.UP * MID).distance_to(trail[0]) < minf(0.9, 0.35 + velocity.length() * 0.06):
+		trail.pop_front()
+		since = 0
+	if trail.is_empty():
+		return false
+	velocity = velocity.move_toward((trail[0] - position - Vector3.UP * MID).normalized() * fast, 42 * delta)
+	return true
 
 func hover(delta: float) -> void:
-	var to := spot(bearing) - position
+	if follows_trail(delta, 10):
+		if since > 2.5: # it doesn't get there
+			leave()
+		return
+	var to: Vector3 = arena.player.position + bearing + Vector3.DOWN * MID - position
 	velocity = velocity.move_toward((to * 3.4).limit_length(11), 34 * delta)
 	if to.length() < 1.1 or since > TELL.most:
 		if hang == 0:
 			arena.play("crow_warn", position + Vector3.UP * MID)
 		hang += delta
 	if hang > TELL.hang:
-		if arena.over or arena.player.down or arena.player.leech or not clear(position): # your face is taken
+		if arena.over or arena.player.down or arena.player.leech or not arena.gets_through(position + Vector3.UP * MID, arena.player.camera.global_position, 0.4): # your face is taken, or you've gone where it can't follow
 			leave()
 			return
 		way = (arena.player.camera.global_position - position - Vector3.UP * MID).normalized()
@@ -219,7 +286,7 @@ func claw(_delta: float) -> void:
 	var eye: Transform3D = arena.player.camera.global_transform
 	velocity = Vector3.ZERO
 	var to := eye * Vector3(sin(stride) * 0.1, 0.06 + cos(stride * 0.7) * 0.06, -0.62)
-	var wall: Dictionary = arena.ray(eye.origin, to - eye.basis.z * 0.3, Arena.WORLD)
+	var wall: Dictionary = arena.ray(eye.origin, to - eye.basis.z * 0.3, Arena.SOLID)
 	if wall: # your nose is against it
 		to = eye.origin.lerp(wall.position, 0.5)
 	position = position.lerp(to + Vector3.DOWN * MID, 0.45)
@@ -231,8 +298,17 @@ func claw(_delta: float) -> void:
 func leave() -> void:
 	turn_to("climb")
 	rest = randf_range(2.5, 5.5)
+	trail.clear()
+	if arena.rig and position.y + MID < ground + OVER:
+		trail = arena.rig.way_up(position + Vector3.UP * MID)
 
 func climb(delta: float) -> void:
+	if follows_trail(delta, 7.5):
+		if since > 2.5: # caught on something: it tries again from where it is now
+			var in_a_hurry := rest
+			leave()
+			rest = in_a_hurry
+		return
 	var under := position.y + MID < ground + 0.6 # fell off: straight up the way it came, or it's stuck below the floor
 	var on := Vector3.ZERO if under else (velocity * Vector3(1, 0, 1)).normalized() * 5.5
 	velocity = velocity.move_toward((on + Vector3.UP * 6.5) * pace(), 26 * delta)
@@ -242,7 +318,12 @@ func climb(delta: float) -> void:
 # When it goes quiet (debt.gd) they come down on the parapet and look out over it, at what's on its way up.
 func sits_down() -> void:
 	var near: Array = arena.debt.edges.filter(func(e: Array) -> bool: return Vector2(e[2].x - position.x, e[2].z - position.z).length() < 14)
-	var e: Array = (near if near else arena.debt.edges).pick_random()
+	near.shuffle()
+	var e: Array = arena.debt.edges.pick_random()
+	for one: Array in near.slice(0, 6):
+		if arena.gets_through(position + Vector3.UP * MID, one[2] + Vector3.UP * (Arena.PARAPET_H + 0.7), 0.4):
+			e = one
+			break
 	var out := Vector3(e[1].x, 0, e[1].y)
 	seat = [e[2] + out * 0.3 + out.cross(Vector3.UP) * randf_range(-0.7, 0.7) + Vector3.UP * (Arena.PARAPET_H + 0.24 * size - MID), out]
 	turn_to("sit")
@@ -252,6 +333,132 @@ func sit(delta: float) -> void:
 	velocity = velocity.move_toward((to * 4).limit_length(13), 40 * delta) if to.length() > 0.05 else Vector3.ZERO
 	if arena.debt.phase != "hush":
 		leave()
+
+# --- On the steel over your head ---
+
+# Down on the walkway you're standing under.
+func lands_over_you() -> bool:
+	var me: Vector3 = arena.player.position
+	if not arena.rig or not arena.rig.covers(arena.player.camera.global_position):
+		return false
+	to_there = on_steel(me - arena.player.basis.z * 1.3, 0.45)
+	if to_there == Vector3.INF or not arena.gets_through(Vector3(to_there.x, ground + OVER, to_there.z), to_there + Vector3.UP * 0.4, 0.4):
+		return false
+	turn_to("roost")
+	trail = [Vector3(to_there.x, ground + OVER, to_there.z)]
+	brink = []
+	return true
+
+# The nearest place on a walkway, inside its railing.
+func on_steel(at: Vector3, wide := 0.65) -> Vector3:
+	var best := Vector3.INF
+	var here := Vector2i(floori(at.x / Arena.CELL), floori(at.z / Arena.CELL))
+	for x in range(-1, 2):
+		for y in range(-1, 2):
+			var cell := here + Vector2i(x, y)
+			if Vector3i(cell.x, 1, cell.y) not in arena.rig.rig.decks:
+				continue
+			var middle_of: Vector3 = arena.cell_center(cell.x, cell.y)
+			var p := Vector3(clampf(at.x, middle_of.x - wide, middle_of.x + wide), ground + arena.rig.HIGH + 0.24 * size, clampf(at.z, middle_of.z - wide, middle_of.z + wide))
+			if best == Vector3.INF or (p - at).length_squared() < (best - at).length_squared():
+				best = p
+	return best
+
+# It comes down, claws on steel, and looks at you. Then it hops to the edge, onto the railing, and drops.
+func roost(delta: float) -> void:
+	if not perched:
+		if follows_trail(delta, 9):
+			if since > 2.5:
+				leave()
+			return
+		var to: Vector3 = to_there + Vector3.DOWN * MID - position
+		velocity = velocity.move_toward((to * 5).limit_length(7), 40 * delta)
+		if to.length() < 0.3 or is_on_floor():
+			perched = true
+			since = 0
+			lands_on_steel(1.0)
+			arena.play("crow_warn", position + Vector3.UP * MID, 1.1)
+			hops_to(on_steel(position + Vector3.UP * MID))
+		elif since > 1.5:
+			leave()
+		return
+	velocity = Vector3.ZERO
+	hop += delta
+	var u := clampf(hop / ROOSTS.hop, 0, 1)
+	position = from_there.lerp(to_there, u) + Vector3.UP * (sin(u * PI) * (0.14 + 0.16 * from_there.distance_to(to_there) + 0.3 * absf(from_there.y - to_there.y) + (1.2 if over_rail else 0.0)) - MID)
+	if u < 1:
+		return
+	if hop - delta < ROOSTS.hop:
+		lands_on_steel(0.0)
+	rests -= delta
+	if rests > 0:
+		return
+	var me = arena.player
+	if arena.over or me.down or me.leech or since > ROOSTS.most or not arena.rig or not arena.rig.covers(me.camera.global_position):
+		leave()
+		rest = randf_range(0.5, 1.5) # you've come out from under it
+		return
+	if brink and to_there.distance_to(brink[0]) < 0.05: # up on the railing
+		if arena.gets_through(brink[1], me.camera.global_position, SLIM):
+			bearing = brink[1] - me.position
+			var out: Vector3 = (brink[1] - position) * Vector3(1, 0, 1)
+			turn_to("hover")
+			trail = [Vector3(brink[1].x, position.y + MID, brink[1].z)]
+			velocity = out.normalized() * 5 + Vector3.UP * 1.5
+			return
+		brink = []
+		hops_to(on_steel(to_there)) # you've moved
+		return
+	if since > ROOSTS.looks and not brink:
+		brink = finds_brink()
+	if brink:
+		var to: Vector3 = (brink[0] - to_there) * Vector3(1, 0, 1)
+		hops_to(brink[0] if to.length() < 0.8 else on_steel(to_there + to.normalized() * 0.75))
+	else: # right over your face
+		hops_to(on_steel(me.position + (me.basis * Vector3(randf_range(-0.8, 0.8), 0, randf_range(-1.8, -0.5)))))
+
+func hops_to(at: Vector3) -> void:
+	from_there = position + Vector3.UP * MID
+	to_there = at
+	hop = 0.0
+	over_rail = not arena.ray(from_there, to_there, Arena.RAILS).is_empty()
+	rests = randf_range(0.1, 0.24) if brink else randf_range(0.25, 0.7)
+	if not brink and randf() < 0.4:
+		arena.play("caw", from_there, randf_range(1.1, 1.3))
+
+func lands_on_steel(hard: float) -> void:
+	arena.rig.ring_deck(position + Vector3.UP * (MID - 0.24 * size), randf_range(1.5, 1.8), -5 + hard * 5)
+	if hard > 0:
+		feathers(4, 0.4)
+
+# The edge of the walkway it can drop from: in front of you, open down to the floor, and with a clear way to your eyes.
+func finds_brink() -> Array:
+	var me: Vector3 = arena.player.position
+	var here := Vector2i(floori(me.x / Arena.CELL), floori(me.z / Arena.CELL))
+	var decks: Dictionary = arena.rig.rig.decks
+	var found := []
+	for x in range(-3, 4):
+		for y in range(-3, 4):
+			var cell := here + Vector2i(x, y)
+			if Vector3i(cell.x, 1, cell.y) not in decks:
+				continue
+			for way: Vector2i in Arena.Floors.WAYS:
+				var out := cell + way
+				var at: Vector3 = arena.cell_center(out.x, out.y) + Vector3.UP * (ground + 1.75)
+				var to := (at - me) * Vector3(1, 0, 1)
+				if arena.map.get(out, " ") in "#/" or arena.rig.covers(at) or to.length() < 2 or to.length() > 7 or to.normalized().dot(-arena.player.basis.z) < 0.4:
+					continue
+				var railed: bool = not arena.ray(at + Vector3.UP * (arena.rig.HIGH - 1.75 + 0.8), arena.cell_center(cell.x, cell.y) + Vector3.UP * (ground + arena.rig.HIGH + 0.8), Arena.RAILS).is_empty()
+				var stand: Vector3 = arena.cell_center(cell.x, cell.y) + Vector3(way.x, 0, way.y) * 0.95 + Vector3.UP * (ground + arena.rig.HIGH + 0.24 * size + (arena.rig.RAIL if railed else 0.0))
+				found.append([stand.distance_to(to_there) + absf(to.length() - 4), stand, at])
+	found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for one: Array in found.slice(0, 6):
+		if arena.gets_through(one[2], arena.player.camera.global_position, SLIM) and arena.gets_through(Vector3(one[2].x, one[1].y + 0.3, one[2].z), one[2], SLIM) \
+			and range(1, 5).all(func(k: int) -> bool: # all the way there on steel
+				var p: Vector3 = to_there.lerp(one[1], k / 5.0)
+				return Vector3i(floori(p.x / Arena.CELL), 1, floori(p.z / Arena.CELL)) in decks):
+			return [one[1], one[2]]
+	return []
 
 # Out of control in the air.
 func tumble(delta: float) -> void:
@@ -333,6 +540,17 @@ func pose(delta: float) -> void:
 			fold = there
 			to = turned(heading if there < 0.5 or not seat else seat[1], 0.55 * there, 0)
 			legs = 1.35 * (1 - there)
+		"roost":
+			var flat := facing_you * Vector3(1, 0, 1)
+			if perched: # bent down over the steel, first one eye and then the other
+				var up := sin(clampf(hop / ROOSTS.hop, 0, 1) * PI)
+				work = up
+				fold = 1 - up * 0.6
+				legs = 0.5 * up
+				to = turned(flat if flat.length() > 0.4 else flat_way, -0.42 + 0.3 * up, 0.38 * signf(sin(since * 3.1 + ring * 5)))
+			else:
+				legs = -0.5
+				to = turned(flat_way, 0.35, 0)
 		"down":
 			body.rotation.y += spin.y * delta
 			to = Quaternion.from_euler(Vector3(0.2, body.rotation.y, PI - 0.3))
@@ -340,7 +558,7 @@ func pose(delta: float) -> void:
 			legs = 0.4 + sin(stride * 1.3) * 0.6
 	if mood != "tumble":
 		body.quaternion = body.quaternion.slerp(to, 0.32 if mood != "circle" else 0.2)
-	if work > 0.46 and mood not in ["down", "tumble", "sit"] and facing_you.length_squared() < 49 and fmod(stride, TAU) < delta * BEATS[mood] * (0.6 if slow > 0 else 1.0):
+	if work > 0.46 and mood not in ["down", "tumble", "sit", "roost"] and facing_you.length_squared() < 49 and fmod(stride, TAU) < delta * BEATS[mood] * (0.6 if slow > 0 else 1.0):
 		arena.play("feathers", body.global_position, 1.23 if mood == "claw" else 0.93)
 	var t := stride + 0.45 * sin(stride) # down faster than up
 	var lift := sin(t)
@@ -354,7 +572,7 @@ func pose(delta: float) -> void:
 	look_at_you.z = minf(look_at_you.z, -0.35)
 	var head := here * Transform3D(Basis.looking_at(look_at_you.normalized()), NECK)
 	placed["head%d" % mini(skull, 1)] = head
-	var wide := 1.7 if mood in ["hover", "dive", "claw"] else 1.2
+	var wide := 1.7 if mood in ["hover", "dive", "claw", "roost"] else 1.2
 	placed.eyes = head * Transform3D(Basis.from_scale(Vector3(1.1, wide, wide)), Vector3(0, EYE.y, EYE.z) * (1 - wide))
 	placed.gut = here
 	for side: float in [-1, 1]:

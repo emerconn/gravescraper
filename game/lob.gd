@@ -19,7 +19,7 @@ func _physics_process(delta: float) -> void:
 	velocity += arena.lean.down * falls * delta
 	rotation += spin * delta
 	var to := position + velocity * delta
-	var hit: Dictionary = arena.ray(position, to, Arena.WORLD | Arena.ENEMY | Arena.ROOF)
+	var hit: Dictionary = arena.ray(position, to, Arena.SOLID | Arena.ENEMY | Arena.ROOF)
 	if trail.a > 0:
 		var dust = arena.burst(position, trail, 2, 0.06)
 		dust.life = 0.5

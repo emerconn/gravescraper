@@ -29,6 +29,7 @@ var holes: Array[Array] = [] # [where in the belly, seconds of gas left]
 var lean := Vector3.ZERO # of the whole body
 var rolling := 0.0
 var high := LOW
+var out_by := Vector3.INF # the way out from under a walkway (rig.gd)
 var was := Vector3.ZERO
 var tossed := false # by you, so it bursts on whatever it meets
 var wait_drip := 0.0
@@ -79,7 +80,7 @@ func _physics_process(delta: float) -> void:
 		if parts.is_empty():
 			swell()
 		return
-	collision_mask = Arena.WORLD # over the gaps
+	collision_mask = Arena.AIR # over the gaps
 	slow -= delta
 	reeling = 0
 	stride += delta * (1.5 + fuse * 5)
@@ -103,7 +104,7 @@ func _physics_process(delta: float) -> void:
 		if burst_open:
 			return
 	var pace := speed * (1 + frenzy * 0.55) * (0.4 if slow > 0 or fuse > 0 else 1.0) * float(air > 0.6 and not arena.over)
-	var want := to.limit_length(1) * pace
+	var want := (to if out_by == Vector3.INF else (out_by - position) * Vector3(1, 0, 1)).limit_length(1) * pace
 	velocity.x = move_toward(velocity.x, want.x + drift.x, 14 * delta)
 	velocity.z = move_toward(velocity.z, want.z + drift.z, 14 * delta)
 	var under: float = maxf(ground, arena.player.position.y) if arena.rig else ground # you may be up on a walkway
@@ -161,6 +162,22 @@ func look_around(to: Vector3) -> void:
 		var at := position + off
 		if arena.map.get(Vector2i(floori(at.x / Arena.CELL), floori(at.z / Arena.CELL)), ".") == "#":
 			high = HIGH
+	if not arena.rig:
+		return
+	var below: bool = position.y < ground + arena.rig.HIGH - 1
+	if not below or unseen > 2 or out_by != Vector3.INF and Vector2(out_by.x - position.x, out_by.z - position.z).length() < 0.3:
+		out_by = Vector3.INF
+	if below and arena.rig.covers(belly()): # it's too big to get about below them
+		var up: Array[Vector3] = arena.rig.way_up(belly(), true)
+		if up:
+			out_by = up[0]
+	hull.shape.height = (2.5 if out_by == Vector3.INF else 2.2) * size # it ducks, or it would be stuck between the floor and the steel
+	if out_by != Vector3.INF: # all of it, not only its middle
+		high = 0.05
+		return
+	for off: Vector3 in [Vector3.ZERO, way * 1.4, way * 2.8, way.cross(Vector3.UP) * 1.1, way.cross(Vector3.UP) * -1.1]:
+		if arena.rig.covers(Vector3(position.x + off.x, ground + 1, position.z + off.z)): # over its railing, and it hangs there above you
+			high = maxf(high, ground + arena.rig.HIGH + arena.rig.RAIL + 0.15 - maxf(ground, arena.player.position.y))
 
 func belly() -> Vector3:
 	return position + Vector3.UP * MIDDLE * size

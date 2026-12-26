@@ -134,6 +134,8 @@ const ROOF := 64 # ceilings (shell.gd). Only what moves or shoots meets them: lo
 const GRATE := 128 # walkways (rig.gd): you stand on them, and see and shoot through them
 const SOLID := WORLD | GRATE # whatever can be stood on
 const FENCE := 8 # invisible: keeps everyone on the tower but lets shots out
+const RAILS := 256 # the railings of walkways, as high as you see them. The fences there are taller, and only stop who walks
+const AIR := SOLID | RAILS # what's in the way of whoever flies
 
 static var best := 0
 # Making these anew for every zombie and shot caused stutters. Don't change one: duplicate() it first.
@@ -2321,6 +2323,17 @@ func path(from: Vector3, to: Vector3, tall := false) -> Array[Vector2i]:
 
 func ray(from: Vector3, to: Vector3, mask: int, skip: Array[RID] = []) -> Dictionary:
 	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, mask, skip))
+
+# Whether something this big gets from here to there through the air without touching anything.
+func gets_through(from: Vector3, to: Vector3, room: float, mask := AIR) -> bool:
+	var ball := PhysicsShapeQueryParameters3D.new()
+	ball.shape = SphereShape3D.new()
+	ball.shape.radius = room
+	ball.collision_mask = mask
+	ball.transform.origin = from
+	ball.motion = to - from
+	var space := get_world_3d().direct_space_state
+	return space.intersect_shape(ball, 1).is_empty() and space.cast_motion(ball)[0] >= 1 # it doesn't feel what it starts in
 
 func near(at: Vector3, reach: float, group := "enemies") -> Array:
 	return get_tree().get_nodes_in_group(group).filter(func(e: Enemy) -> bool: return e.position.distance_to(at) < reach or (e.boss or e.giant) and e.nearest_to(at).distance_to(at) < reach)

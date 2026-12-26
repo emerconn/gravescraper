@@ -16,7 +16,9 @@ func _initialize() -> void:
 		["inside"]:
 			await indoors()
 			await gets_up()
-		["rig"]: await rigs()
+		["rig"]:
+			await rigs()
+			await under_walkways()
 		["goals"]: await goals()
 		["edge"]:
 			await slips()
@@ -6043,6 +6045,180 @@ func rigs() -> void:
 	await frames(60 * 6)
 	var stood: int = climbed.filter(func(e): return is_instance_valid(e) and e.rising <= 0 and absf(e.position.y - ground) < 0.6 and a.is_roof(e.position)).size()
 	check(climbed.size() == 6 and stood >= 5, "they climb over the edge and get on their feet (%d of 6)" % stood)
+	a.free()
+
+# Nothing that flies goes through a walkway, a ramp or a railing. (Tower 905298, floor 16: the user stood in the drill's ring, and
+# crows dived at them through the walkway over it.)
+func under_walkways() -> void:
+	var a: Node3D = await new_game()
+	var p = a.player
+	var through := {} # who was doing what
+	var was := {}
+	var watch := func(who, at: Vector3, what: String) -> void:
+		if was.has(who) and a.ray(was[who], at, a.GRATE | a.RAILS):
+			through[what] = through.get(what, 0) + 1
+		was[who] = at
+	var stay := func(at: Vector3) -> void: # nothing ends, whatever happens
+		p.position = at
+		p.velocity = Vector3.ZERO
+		p.rotation.y += 0.004
+		a.alive = 100
+		if a.goal:
+			a.goal.shares.fill(0.0)
+	var empty := func() -> void:
+		for e in get_nodes_in_group("enemies"):
+			e.free()
+		p.leech = null
+		a.alive = 100
+		was.clear()
+	for here: Array in [[905298, 16], [2477, 3]]:
+		a.tower_seed = here[0]
+		a.go_to_floor(here[1])
+		a.timer = INF
+		p.god = true
+		await frames(30)
+		var ground: float = a.floor_y(here[1])
+		var decks: Dictionary = a.rig.rig.decks
+		var under: Array = decks.keys().filter(func(d): return d.y == 1 and a.map[Vector2i(d.x, d.z)] == ".")
+		var open: Array = a.map.keys().filter(func(c): return a.map[c] == "." and range(9).all(func(k): return Vector3i(c.x + k % 3 - 1, 1, c.y + k / 3 - 1) not in decks))
+		var spots := {"under a walkway": under[under.size() / 3], "under another": under[under.size() * 2 / 3], "in the open": open[open.size() / 2], "on one": under[under.size() / 2]}
+		for name: String in spots:
+			var s: Variant = spots[name]
+			spots[name] = (a.cell_center(s.x, s.y) if s is Vector2i else a.cell_center(s.x, s.z)) + Vector3.UP * (ground + (a.rig.HIGH + 0.05 if name == "on one" else 0.0))
+		if a.goal:
+			spots["in the drill's ring"] = a.goal.to_global(a.goal.spots[0]) + Vector3(2, 0, 0)
+		for name: String in spots:
+			empty.call()
+			p.position = spots[name]
+			await frames(2)
+			for i in 6:
+				a.spawn_enemy("crow")
+			var did := {}
+			var before := {}
+			var birds := get_nodes_in_group("crows")
+			for i in 60 * 24:
+				await physics_frame
+				stay.call(spots[name])
+				if i % 60 == 0:
+					a.flock.gap = minf(a.flock.gap, 0.3)
+				for c in birds:
+					if not is_instance_valid(c): # a burning grate got it
+						continue
+					watch.call(c, c.middle(), "crow " + c.mood)
+					if c.mood != before.get(c):
+						did[c.mood] = did.get(c.mood, 0) + 1
+					before[c] = c.mood
+			check(did.get("claw", 0) > 1, "crows get at you %s, on floor %d %s" % [name, here[1], did])
+		check(through.is_empty(), "and never through a walkway on floor %d %s" % [here[1], through])
+		# One on the steel right over you
+		empty.call()
+		var at: Vector3 = spots["under a walkway"]
+		p.position = at
+		await frames(2)
+		var bird := func() -> Node3D:
+			a.spawn_enemy("crow")
+			var c = get_nodes_in_group("crows")[-1]
+			c.position = at + Vector3(0, 5.5, 0)
+			return c if c.has_method("lands_over_you") and c.lands_over_you() else null
+		var c = bird.call()
+		for i in 90:
+			await physics_frame
+			stay.call(at)
+			if c and c.perched and c.since > 0.3:
+				break
+		check(c and c.perched and absf(c.middle().y - ground - a.rig.HIGH) < 0.5 and Vector2(c.position.x - at.x, c.position.z - at.z).length() < 2.5, "one comes down on the walkway over your head")
+		if c:
+			await frames(20)
+			aim(p, c.middle())
+			p.shoot(p.weapon())
+			check(not is_instance_valid(c) or c.health <= 0, "where you can shoot it through the grating")
+			empty.call()
+			c = bird.call()
+			var saw := []
+			for i in 60 * 9:
+				await physics_frame
+				stay.call(at)
+				p.rotation.y -= 0.004
+				if c.mood not in saw:
+					saw.append(c.mood)
+			check(saw.size() > 1, "or it drops in from the side, or gives up %s" % [saw])
+		# The others
+		var tries := {floater = 3, gargoyle = 3, leech = 4, quad = 1, dart = 1, mech = 1}
+		var near := 99.0 # the floaters
+		for kind: String in tries:
+			for name: String in ["under a walkway", "under another"]:
+				empty.call()
+				at = spots[name]
+				p.position = at
+				await frames(2)
+				var things := []
+				for k in tries[kind]:
+					if kind in ["floater", "gargoyle"]:
+						a.spawn_enemy(kind)
+						things.append(get_nodes_in_group("enemies")[-1])
+						if kind == "floater": # out of a grave below the steel
+							things[-1].position = a.cell_center(under[k * 5].x, under[k * 5].z) + Vector3.UP * ground
+							things[-1].rising = 0
+						continue
+					var e = a.Leech.new() if kind == "leech" else load("res://game/%s.gd" % kind).new()
+					e.arena = a
+					e.position = at + Vector3(k - 1.5, 0.3, 1) if kind == "leech" else p.camera.global_position - p.basis.z * 0.6
+					if kind == "dart":
+						e.velocity = -p.basis.z * 11 + Vector3.UP * 1.6
+						dummy(a, at - p.basis.z)
+					a.game.add_child(e)
+					if kind == "mech":
+						e.comes_down(e.lands_at(at - p.basis.z * 3))
+					elif kind == "leech":
+						e.rising = 0.0
+						e.ground = ground
+						a.alive += 1
+					things.append(e)
+				for i in 60 * (24 if kind in ["floater", "gargoyle"] else 8):
+					await physics_frame
+					stay.call(at + (Vector3(sin(i * 0.02) * 5, 0, 0) if kind == "quad" else Vector3.ZERO))
+					for e in things:
+						if not is_instance_valid(e) or e.is_queued_for_deletion():
+							continue
+						if kind == "leech" and i % 90 == 5 and e.health > 0 and not e.on and not e.in_hand:
+							e.launch(Vector3.FORWARD.rotated(Vector3.UP, i + e.get_index()), 16)
+						if kind == "floater":
+							near = minf(near, Vector2(e.position.x - at.x, e.position.z - at.z).length())
+						watch.call(e, e.belly() if kind == "floater" else e.chest() if kind == "gargoyle" else e.position + Vector3.UP * (0.2 if kind == "leech" else 0.0), "%s %s" % [kind, e.get("mood") if e.get("mood") else ""])
+				for e in things:
+					if is_instance_valid(e):
+						e.free()
+		check(near < 1.3, "the bloated get out from under it and over your head (%.1f m)" % near)
+		check(through.is_empty(), "nothing else that flies goes through one on floor %d either %s" % [here[1], through])
+	# And the floor still ends, whoever sits up there.
+	empty.call()
+	a.go_to_floor(3)
+	await frames(30)
+	var here: Vector3i = a.rig.rig.decks.keys().filter(func(d): return d.y == 1 and a.map[Vector2i(d.x, d.z)] == ".")[0]
+	p.position = a.cell_center(here.x, here.z) + Vector3.UP * a.floor_y(3)
+	for e in get_nodes_in_group("enemies"):
+		e.free()
+	a.alive = 0
+	for i in 4:
+		a.spawn_enemy("crow")
+	a.to_spawn = 0
+	a.rest.risen = true # what's left of those from before stays where it is
+	var shots := 0
+	for i in 60 * 60:
+		await physics_frame
+		a.to_spawn = 0
+		var left := get_nodes_in_group("crows")
+		if a.is_cleared() or left.is_empty():
+			break
+		p.rotation.y += 0.01
+		if i % 20 == 0:
+			left.sort_custom(func(x, y): return x.position.distance_to(p.position) < y.position.distance_to(p.position))
+			p.fill(p.weapon())
+			aim(p, left[0].middle())
+			p.shoot(p.weapon())
+			shots += 1
+	await frames(120)
+	check(get_nodes_in_group("crows").is_empty() and a.is_cleared(), "you can shoot all of them from under there, and the floor is over (%d shots)" % shots)
 	a.free()
 
 # Floors that want something else than everybody dead.
