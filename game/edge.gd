@@ -37,6 +37,10 @@ const RESTS := 1.6 # seconds until the next one comes, once you've shot one of t
 const STEADY := 2.0 # and in which nobody throws you over again after you've climbed up
 const FELL := 40 # health it costs you to fall, until falling is a part of the run
 const POST := 0.8 # metres you keep from a lamp on the parapet
+# Up again with somebody waiting there: you kick off the wall, swing out over the street and come up over the stone boots first. far:
+# metres, and he's waiting. winds: seconds, angle: how far out. over: seconds until you're above them, lifts: metres above the roof.
+# up: metres a second from there, and in: how far onto the roof you go, the furthest that has a floor.
+const SWINGS := {far = 4.5, winds = 0.7, angle = 1.3, over = 0.34, lifts = 1.0, up = 3.6, into = [2.1, 1.6, 1.0], costs = 0.14, wide = 1.7}
 const EYES := Vector3(0.22, 0.09, -0.08) # from the shoulder you hang by to your eyes, the way you face
 const HIPS := 0.74 # how far those are under your eyes
 const HOLDS := 1.3 # seconds a friend has you by the wrist before they pull
@@ -89,11 +93,14 @@ var skin: MeshInstance3D # and your wrist, once it has come out of your sleeve
 var yaw_left := 0.0 # radians your arm still turns you round by
 var pitch_left := 0.0
 var turned := 0.0 # share of that
+var turns_in := 0.62 # seconds it takes
 var roll := 0.0 # of what you see, on your way over
 var nod := 0.0
 var spins := 1.0 # to which side
 var legs := [Arena.Player.Spring.new(24, 2.2), Arena.Player.Spring.new(19, 1.9)] # right and left, behind the rest of you
 var kicked := 9.0 # seconds since you kicked with your right one
+var swung := -1.0 # seconds since you kicked off the wall to get up over them. -1: you haven't
+var vaults := false # and you're on your way over the stone
 var struggles := 0.0 # how much your legs work, 0-1
 # Those who are after you
 var above: Array[Tread] = [] # on the stone, or bent over it
@@ -632,12 +639,18 @@ func hang(delta: float) -> void:
 		eyes += (off * 0.2 + Vector3.UP * 0.06) * smoothstep(0, 0.5, by_for) # you hang from them now, out over the street
 		helped(delta)
 		return
+	if swung >= 0:
+		winds(delta)
+		return
 	var free: bool = hopped > TIMES.shuffle and not taken
 	var way := Input.get_axis("left", "right") * (1.0 if me.basis.x.dot(along) > -0.2 else -1.0)
 	if free and absf(way) > 0.5:
 		shuffle(signf(way))
-	elif free and Input.is_action_just_pressed("jump"):
-		pull_up()
+	elif Input.is_action_just_pressed("jump") and (free or taken):
+		if not expected():
+			pull_up()
+		elif not swings_up():
+			jerks(0.4)
 	if arena.collapse and Input.is_action_just_pressed("dodge"): # on the way down that's a way as well (collapse.gd)
 		lets_go()
 		return
@@ -763,6 +776,7 @@ func pull_up(quick := 1.0) -> bool:
 	yaw_left = 0.0
 	pitch_left = -0.3 - me.camera.rotation.x # onto the stone, and over it
 	turned = 0.0
+	turns_in = 0.62
 	drop.speed = Vector3.ZERO
 	if by >= 0:
 		arena.coop.net.tell("wrist", [by, 3])
@@ -772,8 +786,117 @@ func pull_up(quick := 1.0) -> bool:
 	arena.play("cloth_grab", null, 0.8)
 	return true
 
+# Whether somebody waits for you up there, or won't let you up: climbing you'd be right in the middle of them (the user).
+func expected() -> bool:
+	return by < 0 and (blocked() or arena.near(inside(s), SWINGS.far).any(func(e: Node3D) -> bool: return e.health > 0 and e.rising <= 0.6 and e.below <= 0 and not e.lurks and e.frozen <= 0 and not e.parts))
+
+# Both boots against the wall, and off it. Whatever they do meanwhile, you come up.
+func swings_up() -> bool:
+	if by >= 0 or room() == Vector3.INF:
+		return false
+	swung = 0.0
+	taken = null
+	hopped = 9.0
+	grip = maxf(grip - SWINGS.costs, 0.05)
+	struggles = 1.0
+	for l in legs:
+		l.speed += off * 3.6 + Vector3.UP * 1.4
+	me.body.speed += Vector3(0, -0.8, 0.6)
+	arena.play("scuff", null, 0.75, 6)
+	arena.play("struggle_up", null, 0.85, 3)
+	crumbs(eyes - off * 0.3 + Vector3.DOWN * 0.8, 16, off, 3.0)
+	return true
+
+# Out over the street on a straight arm, and back, faster.
+func winds(delta: float) -> void:
+	swung += delta
+	grip = maxf(grip, 0.05)
+	var u: float = clampf(swung / SWINGS.winds, 0, 1)
+	var angle: float = (SWINGS.angle * sin(clampf((u - 0.16) / 0.84, 0, 1) * PI) - 0.14 * sin(clampf(u / 0.3, 0, 1) * PI)) * lerpf(0.55, 1, arena.hud.movement.value)
+	eyes = top(s) + (eyes - top(s)).rotated(Vector3.DOWN.cross(off).normalized(), angle)
+	if swung - delta < SWINGS.winds * 0.5 and swung >= SWINGS.winds * 0.5: # and now all of it goes back in
+		arena.play("whip", null, 0.62, 4)
+		arena.play("effort", null, 0.85, 4)
+		var inwards := angle_difference(me.rotation.y, atan2(off.x, off.z)) # whichever way you looked, now it's at them
+		yaw_left = inwards if absf(inwards) > 0.35 else 0.0
+		pitch_left = 0.12 - me.camera.rotation.x
+		turned = 0.0
+		turns_in = SWINGS.winds * 0.5 + SWINGS.over * 0.8
+	if u >= 1:
+		goes_over_them()
+	else:
+		hunt(delta)
+
+# Whoever stands or lies there has your boots in his face, and goes down past you. Whoever hung on your leg does as well.
+func goes_over_them() -> void:
+	swung = -1.0
+	var at := room()
+	if at == Vector3.INF:
+		return
+	for w: Tread in above.duplicate():
+		if absf(w.x - s) < SWINGS.wide and not w.heavy:
+			w.goes_over()
+			w.hangs_on = false
+			arena.play("gut", w.pivot, 0.9, 3)
+		else:
+			w.struck(0.6)
+	for w: Tread in below.duplicate():
+		w.drops(off * 3.0 + Vector3.DOWN * 5.0)
+	below.clear()
+	how = "up"
+	vaults = true
+	t = 0.0
+	from = eyes
+	to = at
+	pace_up = 1.0
+	drop.speed = Vector3.ZERO
+	me.shake = maxf(me.shake, 0.6)
+	arena.hud.learn.call("swung")
+	arena.play("heavy_swing", null, 0.8, 4)
+	arena.play("push_up", null, 1.25, 3)
+	crumbs(top(s), 26, off, 2.4)
+
+# Over the stone, legs first, and high enough to see who's there. From there you fall among them (flight.gd).
+func vault_over(delta: float) -> void:
+	var u: float = clampf(t / SWINGS.over, 0, 1)
+	var above_you: Dictionary = arena.ray(to + Vector3.UP * 1.5, to + Vector3.UP * (me.EYES + SWINGS.lifts + 0.4), Arena.SOLID | Arena.ROOF)
+	var lifts: float = SWINGS.lifts if not above_you else 0.3 # through a window
+	var home: Vector3 = to + Vector3.UP * (me.EYES + lifts)
+	eyes = from.bezier_interpolate(top(s) + off * 0.8 + Vector3.UP * 0.35, top(s) + off * 0.25 + Vector3.UP * minf(1.3, lifts + 0.4), home, u)
+	roll = sin(u * PI) * 0.2 * arena.hud.movement.value
+	struggles = 0.0
+	for l in legs:
+		l.speed += (Vector3.UP * 34 - off * 40) * delta
+	if u > 0.6 and me.limbs.place.is_valid():
+		me.limbs.lets_go()
+	if u < 1:
+		return
+	vaults = false
+	var there := to
+	var far: float = 0.6
+	for d: float in SWINGS.into:
+		if range(1, int(d / 0.4) + 2).all(func(k: int) -> bool: return stands(Vector2i(floori((there.x - off.x * k * 0.4) / Arena.CELL), floori((there.z - off.z * k * 0.4) / Arena.CELL)), floor_no)):
+			far = d
+			break
+	var way := -off
+	me.position = there + Vector3.UP * lifts
+	ends()
+	steady = STEADY
+	if not me.flight.begins("leaps"):
+		me.position = there + Vector3.UP * 0.02
+		return
+	me.flight.by = -1
+	me.flight.clears = true
+	var up: float = SWINGS.up if lifts > 0.5 else 1.4
+	me.velocity = way * far / ((up + sqrt(up * up + 2 * me.flight.GRAVITY * lifts)) / me.flight.GRAVITY) + Vector3.UP * up
+	me.safe = maxf(me.safe, 1.0)
+	me.flight.turns_to(there + way * far)
+
 # An elbow over the edge, a knee, and you roll onto the roof.
 func rise(delta: float) -> void:
+	if vaults:
+		vault_over(delta)
+		return
 	t += delta * (pace_up - 1)
 	var u := clampf(t / TIMES.up, 0, 1)
 	for w: Tread in above.duplicate():
@@ -800,11 +923,15 @@ func rise(delta: float) -> void:
 		ends()
 		steady = STEADY
 		me.body.speed.y -= 1.2
-		me.safe = maxf(me.safe, 0.7)
+		me.safe = maxf(me.safe, 1.6)
+		if arena.near(me.position, SWINGS.far).any(func(e: Node3D) -> bool: return e.health > 0): # they came while you climbed, or a friend pulled you up among them
+			me.flight.gives_way(me.position)
 
 # You're on your feet, or somewhere else altogether.
 func ends() -> void:
 	how = ""
+	swung = -1.0
+	vaults = false
 	me.last.sunk = 0.0 # wherever you are now, that rope isn't there
 	me.last.sinks_at = 0.0
 	me.last.pullers.clear()
@@ -979,8 +1106,8 @@ func show(part: float, delta: float) -> void:
 			me.camera.rotation.x = lerpf(me.camera.rotation.x, clampf(asin(clampf(face.normalized().y, -1, 1)), -0.2, 1.2), much)
 	elif turned < 1:
 		var before := smoothstep(0, 1, turned)
-		turned = minf(turned + delta / 0.62, 1)
-		if how == "up" and turned == 1 and pitch_left < 0: # and up again
+		turned = minf(turned + delta / turns_in, 1)
+		if how == "up" and not vaults and turned == 1 and pitch_left < 0: # and up again
 			pitch_left = 0.25
 			turned = 0.0
 		var now := smoothstep(0, 1, turned) - before
@@ -1251,6 +1378,10 @@ func says() -> String:
 		return "[C] Let go: there's a floor under you"
 	if me.last.sunk > 0:
 		return "Hold on. Somebody has to haul you up"
+	if swung >= 0:
+		return ""
+	if untold("swung") and expected() and room() != Vector3.INF:
+		return "[SPACE] Swing up over them"
 	if below:
 		return "[V] Kick him off" if untold("kick") else ""
 	var w := in_reach()

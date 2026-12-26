@@ -3396,7 +3396,7 @@ func gargoyles() -> void:
 	var hard := []
 	var again := []
 	var todo: Array = a.Guns.ALL.keys()
-	while todo: # each twice if need be: some blow it up on top of a wall, where you can't see it
+	while todo: # each three times if need be: some blow it up on top of a wall, where you can't see it
 		var id: String = todo.pop_front()
 		g = await fresh.call()
 		p.guns.assign([a.Guns.make(id, 2)])
@@ -3419,7 +3419,7 @@ func gargoyles() -> void:
 			shots += 1
 			await frames(50 if id == "gravity" else 14)
 		if a.alive != 1 or is_instance_valid(g) and g.health > 0:
-			if id not in again:
+			if again.count(id) < 2:
 				again.append(id)
 				todo.append(id)
 			else:

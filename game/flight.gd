@@ -32,6 +32,7 @@ const BOOTS := {flies = 120, leaps = 60, lands = 45, under = 130} # what they do
 const BURSTS := 2 # and the first ones a thrown friend hits come apart, on any floor
 const AROUND := 2.7 # metres from you, and they go over
 const ARMS := 1.9 # metres from the edge, and you still get a hand on it
+const CLEARS := {near = 3.6, far = 7.0, safe = 2.6} # metres: when you come up over the edge among those who waited for you, so many go down and the others back off. And seconds nobody hurts you
 const DENTS := 6 # broken places that stay
 const GLOW := "b06bff"
 const LINKS := 9
@@ -39,6 +40,7 @@ const COILS := 7 # links round your chest
 
 var me: CharacterBody3D
 var arena: Node3D
+var clears := false # you come up over the edge of the tower, and those who waited for you there give way
 var how := ""
 var t := 0.0
 var way := Vector3.ZERO # which way you go
@@ -154,6 +156,17 @@ func looks_there(speed: Vector3) -> void:
 		looks_up = maxf(-0.72, me.camera.rotation.x)
 	elif flat.length() <= 2.0:
 		looks_up = maxf(-0.8, me.camera.rotation.x)
+
+# You come up over the edge and over their heads: most of them are behind you then, and you turn round to them in the air, or you'd
+# never see what your boots do.
+func turns_to(there: Vector3) -> void:
+	var all: Array = arena.near(there, CLEARS.far * 0.8).filter(func(e: Node3D) -> bool: return e.health > 0 and e.rising <= 0 and not e.thrown and not e.clutch)
+	var middle := Vector3.ZERO
+	for e in all:
+		middle += (e.position - there) * FLAT / all.size()
+	turned = 0.0
+	looks_up = maxf(-0.12, me.camera.rotation.x)
+	turn_left = angle_difference(me.rotation.y, atan2(-middle.x, -middle.z)) if middle.length() > 0.5 and arena.hud.movement.value > 0.3 else 0.0
 
 func kicks(off: Dictionary) -> void:
 	var dir: Vector3 = me.aim_way()
@@ -696,7 +709,10 @@ func lands() -> void:
 	var at := me.position
 	var mine := by < 0 and anchor == Vector3.INF
 	var speed := me.velocity
+	var room := clears
 	ends()
+	if room:
+		gives_way(at)
 	if me.holds.has("throat"): # and he comes down under you
 		var e: Node3D = me.holds.on.throat.it
 		me.holds.drop("throat")
@@ -722,6 +738,19 @@ func lands() -> void:
 			e.hurt(int(hurts * sqrt(e.toughness(arena.wave))))
 		else:
 			arena.hurl(e, out if out.length() > 0.1 else speed * FLAT, 10, int(hurts * sqrt(e.toughness(arena.wave))))
+
+# You've come up over the edge, and there's a ring of floor around you with nobody in it.
+func gives_way(at: Vector3) -> void:
+	me.safe = maxf(me.safe, CLEARS.safe)
+	arena.play("rush_out")
+	for e in arena.near(at, CLEARS.far):
+		if e.boss or e.giant or e.clutch or e.rising > 0 or e.lurks or e.thrown or e.parts or e.health <= 0 or e.below > 0:
+			continue
+		var out: Vector3 = (e.position - at) * FLAT
+		if out.length() < CLEARS.near and e.kind != "brute":
+			arena.hurl(e, out.normalized() if out.length() > 0.1 else me.basis.z, lerpf(11, 7, out.length() / CLEARS.near))
+		else:
+			e.stagger(out.normalized(), 8)
 
 # The floor breaks where your knee and your fist hit it: dust in a ring, cracks that bend and branch, and on a solid floor its slabs
 # tip up. Everybody's machine makes its own from the same number.
@@ -819,6 +848,7 @@ func ends() -> void:
 	if how == "":
 		return
 	how = ""
+	clears = false
 	by = -1
 	anchor = Vector3.INF
 	goals.clear()

@@ -9,7 +9,7 @@ func _initialize() -> void:
 	a.timer = INF
 	clear(a)
 	var began := Time.get_ticks_msec()
-	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["not_by_walking", "past_lamps", "over_it", "how_long", "in_every_hand", "their_boots", "by_the_ankle", "all_of_them", "the_brute", "from_below", "on_your_leg", "caught", "holes", "in_the_middle", "the_fall", "everywhere"]:
+	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["not_by_walking", "past_lamps", "over_it", "how_long", "in_every_hand", "their_boots", "by_the_ankle", "up_over_them", "all_of_them", "the_brute", "from_below", "on_your_leg", "caught", "holes", "in_the_middle", "the_fall", "everywhere"]:
 		await call(part, again if again else a, (again if again else a).player)
 		print("TIME ", part, " ", (Time.get_ticks_msec() - began) / 1000)
 	if again:
@@ -36,7 +36,7 @@ func you(a, p, at := Vector3(18, 0, 20)) -> void:
 	p.edge.steady = 0.0
 	p.edge.pinned = 0.0
 	p.edge.owed = 0
-	a.hud.known = {}
+	a.hud.known = {swung = 9} # that hint comes before all the others
 	if p.guns[0].id != "pistol" or p.guns.size() > 1:
 		p.guns.assign([a.Guns.make("pistol")])
 		p.equip(0)
@@ -485,6 +485,105 @@ func by_the_ankle(a, p) -> void:
 	check(p.edge.taken == w, "and whoever lies over the stone goes by his arm")
 	tag = e.get_instance_id()
 	check(await until(func() -> bool: return not is_instance_id_valid(tag), 6) and p.edge.hangs(), "the same way")
+
+# With a crowd waiting up there Space swings you up over them, boots first, and they give you room (the user couldn't get back up).
+func up_over_them(a, p) -> void:
+	await hang_there(a, p)
+	check(not p.edge.expected(), "nobody there")
+	await tap("jump")
+	check(p.edge.how == "up" and not p.edge.vaults, "and you climb, as always")
+	check(await until(func() -> bool: return p.edge.how == "", 2) and p.safe > 1.2, "with a moment before anybody can hurt you (%.1f)" % p.safe)
+	for how: String in ["crowd", "leg", "boot"]:
+		clear(a)
+		await hang_there(a, p)
+		a.hud.known = {}
+		p.health = 100
+		var all := []
+		for k in 9:
+			var e = dummy(a, p.edge.inside(-1.8 + k % 5 * 0.9) - p.edge.off * (0.7 + k / 5 * 1.0))
+			e.health = 300
+			e.max_health = 300
+			e.speed = 1.7
+			e.set_physics_process(true)
+			all.append(e)
+		await until(func() -> bool: return p.edge.above.size() >= 2, 4)
+		if how == "leg":
+			p.edge.below.append(p.edge.Tread.new(p.edge, all[8], p.edge.s, false))
+			p.edge.below[0].takes_your_leg()
+			await frames(10)
+		elif how == "boot":
+			await until(func() -> bool: return p.edge.stood_on(), 8)
+		check(p.edge.expected() and p.edge.hangs(), "%s: they wait for you" % how)
+		p.edge.looks = 0.0
+		p.health = 100
+		check(p.edge.says() == "[SPACE] Swing up over them" or how != "crowd", "and the tag says what to do (%s)" % p.edge.says())
+		p.rotation.y = atan2(-p.edge.off.x, -p.edge.off.z) + 0.3 # looking out over the city
+		var in_there: Vector3 = -p.edge.off
+		var edge_at: Vector3 = p.edge.top(p.edge.s)
+		var grip: float = p.edge.grip
+		await tap("jump")
+		var longest := 0.0
+		var out := 0.0
+		var secs := 0.0
+		while secs < 4 and (p.edge.how or p.flight.how):
+			await frames(1)
+			secs += 1.0 / 60
+			if p.edge.swung >= 0:
+				longest = maxf(longest, p.camera.global_position.distance_to(p.limbs.palm.global_position))
+				out = maxf(out, (p.camera.global_position - edge_at).dot(-in_there))
+		check(secs < 2.4 and p.edge.how == "" and p.flight.how == "", "%s: %.1f s, and you're up there" % [how, secs])
+		await frames(8) # they're thrown one after another
+		check(longest < 1.05 and out > 0.6, "out over the street on the end of your arm (%.2f m out, %.2f m of arm)" % [out, longest])
+		check((p.position - edge_at).dot(in_there) > 1.2 and a.is_roof(p.position) and (-p.basis.z).dot(-in_there) > 0.5, "well away from the edge, and you've turned round to them (%.1f m)" % (p.position - edge_at).dot(in_there))
+		check(grip - p.edge.grip < 0.4, "it costs you some of your grip")
+		var near: int = a.near(p.position, 2.0).filter(func(e) -> bool: return e.health > 0 and not e.thrown and not e.parts and not e.clutch).size()
+		var down: int = all.filter(func(e) -> bool: return not is_instance_valid(e) or e.thrown or e.parts or e.health <= 0 or e.position.y < -1).size()
+		check(near == 0 and down >= 3, "nobody within two metres, %d of them down" % down)
+		await frames(120)
+		check(p.health == 100, "and for two seconds nobody touches you (%d)" % p.health)
+		check(a.hud.learnt("swung") == 1, "learnt")
+	# From everywhere: you always end up on your feet, on a floor
+	var bad := []
+	var tried := 0
+	var plain: Dictionary = a.Floors.generate(a.tower_seed, 1) # the tests' own (new_game), which only the last eleven floors remember
+	for n: int in [1, 3, 8, 16]:
+		clear(a)
+		a.go_to_floor(n)
+		a.timer = INF
+		a.to_spawn = 0
+		await frames(4)
+		clear(a)
+		a.alive = 50
+		var edges := []
+		for c: Vector2i in a.map:
+			for way: Vector2i in a.Floors.WAYS:
+				if a.map[c] == "." and a.map.get(c + way, " ") == " ":
+					edges.append([c, way])
+		for k in 9:
+			var it: Array = edges[k * edges.size() / 9]
+			var out := Vector3(it[1].x, 0, it[1].y)
+			you(a, p, a.cell_center(it[0].x, it[0].y) + out * 0.5 + Vector3.UP * a.level.position.y)
+			await frames(2)
+			var e: Dictionary = p.edge.find(p.position, out)
+			if not e or not p.edge.goes(e, "blow"):
+				continue
+			await frames(50)
+			p.edge.looks = 0.0
+			if p.edge.room() == Vector3.INF or not p.edge.hangs():
+				continue
+			tried += 1
+			var him = dummy(a, p.edge.inside(p.edge.s) - out * 1.2)
+			await frames(2)
+			p.edge.swings_up()
+			if not await until(func() -> bool: return p.edge.how == "" and p.flight.how == "" and p.is_on_floor(), 5) or not a.is_roof(p.position) or absf(p.position.y - a.level.position.y) > 3.4:
+				bad.append([n, it, p.edge.how, p.flight.how, p.position])
+			him.free()
+	check(tried > 14 and bad.is_empty(), "from %d edges you always get back on your feet %s" % [tried, bad])
+	a.Floors.made[a.Floors.key_of(a.tower_seed, 1)] = plain
+	a.go_to_floor(1)
+	a.timer = INF
+	a.to_spawn = 0
+	await frames(4)
 
 # Those who can't stand on the stone, or spit.
 func all_of_them(a, p) -> void:
