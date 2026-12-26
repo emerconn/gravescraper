@@ -26,6 +26,7 @@ var arena: Node3D
 var notes := {} # floor number: its note, packed
 var gone := [] # who has lain on this floor and rotted away: [where, how it lay]
 var scraps := [] # and torn-off limbs: the same
+var turned_down := [] # the coffins that sank when you took another one: [which, where, how it's turned]
 
 func _init(from: Node3D) -> void:
 	arena = from
@@ -48,10 +49,11 @@ func leave() -> void:
 	var note := {number = n, way = Floors.picked.get(n, {}), crates = cells(area, whole.keys().filter(func(at: Vector2i) -> bool: return whole[at] == "c" and arena.map.get(at) == ".")),
 		wrecks = Wreck.list(arena).duplicate(), panes = PackedByteArray(walls[0]) if walls else PackedByteArray(), walls = walls.slice(1).map(func(all: Array) -> PackedByteArray: return cells(area, all)),
 		medkit = arena.get_tree().get_nodes_in_group("pickups").any(func(p: Node3D) -> bool: return arena.level.is_ancestor_of(p) and not p.is_queued_for_deletion()),
-		coffins = arena.coffins.filter(func(c: Variant) -> bool: return is_instance_valid(c) and c.is_in_group("shops") and arena.level.is_ancestor_of(c)).map(func(c: Shop) -> Array: return [c.item, c.position, c.rotation.y]),
+		coffins = turned_down + arena.coffins.filter(func(c: Variant) -> bool: return is_instance_valid(c) and c.is_in_group("shops") and arena.level.is_ancestor_of(c)).map(what_stands),
 		dead = spread(gone, DEAD), limbs = scraps.slice(-LIMBS).map(func(s: Array) -> PackedByteArray: return s[1])}
 	gone.clear()
 	scraps.clear()
+	turned_down = []
 	var stains := []
 	var marks: MultiMesh = arena.splats.multimesh
 	for i in mini(arena.splat_count, Arena.SPLATS):
@@ -82,6 +84,9 @@ func drop(g: RigidBody3D) -> void:
 		scraps.append([g.position, pack_limb(g, Vector3.UP * Arena.floor_y(arena.wave))])
 		if scraps.size() > 60:
 			scraps.pop_front()
+
+static func what_stands(c: Shop) -> Array:
+	return [c.item, c.position, c.rotation.y]
 
 func is_here(at: Vector3) -> bool:
 	return absf(at.y - Arena.floor_y(arena.wave) - 0.5) < 4.0 and arena.is_roof(at)
@@ -323,7 +328,7 @@ static func put_out(boxes: Array) -> void:
 		if m is StandardMaterial3D and m.emission_enabled and m.emission != Color.BLACK and m.emission_energy_multiplier > 0.5:
 			b[2] = Arena.matte(m.albedo_color.darkened(0.8)) if m.emission_energy_multiplier > 1.5 else Arena.glow(m.albedo_color.darkened(0.62), 0.22)
 
-# What light there is: one lamp that won't die, over the dead, the city through the windows you broke, and flies.
+# What light there is: one lamp that won't die, over the dead, a glow by the stairs, the city through the windows you broke, and flies.
 func light_up(site: Node, many: int) -> void:
 	var here: Vector3 = Vector3.UP * site.root.position.y
 	var dead: Array = site.dead.map(func(e: Enemy) -> Vector3: return e.parts[0].position - here)
@@ -331,7 +336,8 @@ func light_up(site: Node, many: int) -> void:
 	dead.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(worst) < b.distance_squared_to(worst))
 	if dead: # among them, and not between two heaps
 		worst = dead[0]
-	var spots: Array = site.lamps.duplicate()
+	var inside: Node3D = site.root.get_node_or_null("shell")
+	var spots: Array = site.lamps.duplicate() if not inside else inside.lamps.filter(func(l: Dictionary) -> bool: return l.cell in inside.covered).map(func(l: Dictionary) -> Vector3: return l.light.position)
 	if spots:
 		spots.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(worst) < b.distance_squared_to(worst))
 		var lamp := LastLamp.new()
@@ -339,8 +345,21 @@ func light_up(site: Node, many: int) -> void:
 		lamp.position = spots[0]
 		lamp.light_color = Color(Floors.theme(site.tower, site.number).lamp)
 		lamp.omni_range = Arena.LAMP_REACH * 0.8
+		lamp.light_specular = 0.35
+		lamp.bulb = bulb_of(site.root, spots[0], lamp.light_color)
 		site.root.add_child(lamp)
-	var inside: Node3D = site.root.get_node_or_null("shell")
+		var steps: Vector2 = Arena.stairwell(site.number).get_center()
+		var way_up := Vector3(steps.x, 2.5, steps.y)
+		spots.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(way_up) < b.distance_squared_to(way_up))
+		if spots[0] != lamp.position: # and one by the stairs that only glows, so you know where they are
+			var ember := OmniLight3D.new()
+			ember.position = spots[0]
+			ember.light_color = Color("ff5a30")
+			ember.light_energy = 1.2
+			ember.light_specular = 0.2
+			ember.omni_range = 9.0
+			site.root.add_child(ember)
+			bulb_of(site.root, spots[0], ember.light_color).call(true)
 	if inside:
 		var open: Array = inside.panes.filter(func(p: Dictionary) -> bool: return p.broken)
 		open.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.at.distance_squared_to(worst) < b.at.distance_squared_to(worst))
@@ -350,6 +369,7 @@ func light_up(site: Node, many: int) -> void:
 			night.light_color = Color("7fa8d8")
 			night.light_energy = 1.3
 			night.omni_range = 7.0
+			night.light_specular = 0.15 # or every stain under it is a white square
 			site.root.add_child(night)
 	if dead:
 		var flies := Flies.new()
@@ -358,19 +378,36 @@ func light_up(site: Node, many: int) -> void:
 			flies.over.append(at)
 		site.root.add_child(flies)
 
+# What glows when the lamp whose light comes from here is on: called with whether it is.
+static func bulb_of(root: Node3D, from: Vector3, color: Color) -> Callable:
+	var inside: Node3D = root.get_node_or_null("shell")
+	if inside:
+		for l: Dictionary in inside.lamps:
+			if l.light.position.is_equal_approx(from):
+				return func(on: bool) -> void:
+					l.on.visible = on
+					l.off.visible = not on
+	var glass: MeshInstance3D = null
+	for m in root.get_children():
+		if m is MeshInstance3D and m.mesh is BoxMesh and m.mesh.size in [Vector3(0.4, 0.5, 0.4), Vector3(0.24, 0.36, 0.24)] and m.position.distance_to(from) < 1.8 and (not glass or m.position.distance_to(from) < glass.position.distance_to(from)):
+			glass = m
+	var out: Material = glass.material_override if glass else null
+	return func(on: bool) -> void:
+		if is_instance_valid(glass):
+			glass.material_override = Arena.glow(color, 2.6) if on else out
+
 # Mostly it's out. Then it catches a few times, and for a moment you see them all.
 class LastLamp extends OmniLight3D:
 	const FULL := 3.2
 	var arena: Node3D
-	var shine: MeshInstance3D
+	var bulb: Callable
 	var t := 0.4
 	var burns := false
+	var was := false
 	var tries := 0 # that are left before it holds or gives up
 
 	func _ready() -> void:
 		light_energy = 0
-		shine = Arena.mesh_box(Vector3(0.24, 0.34, 0.24), Arena.glow(light_color, 2.6), Vector3.UP * 0.2)
-		add_child(shine)
 
 	func _process(delta: float) -> void:
 		t -= delta
@@ -391,7 +428,9 @@ class LastLamp extends OmniLight3D:
 			if tries == 0 and not burns:
 				t = randf_range(1.2, 4.5)
 		light_energy = lerpf(light_energy, FULL if burns else 0.0, 1 - exp(-delta * (45 if burns else 22)))
-		shine.visible = light_energy > 0.5
+		if burns != was:
+			was = burns
+			bulb.call(burns)
 
 class Flies extends MultiMeshInstance3D:
 	const EACH := 9

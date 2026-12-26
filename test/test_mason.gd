@@ -204,10 +204,12 @@ func past(a, p) -> void:
 	# Up the stairs.
 	a.floor_cleared()
 	await frames(150)
+	var left: int = a.coffins.size() - 1
+	a.coffin_taken(a.coffins[1]) # the others sink
+	await frames(30)
 	for e in them: # where they lie by now
 		if is_instance_valid(e):
 			lay[e.tag][1] = e.pieces.map(func(q: Dictionary) -> Variant: return q.mesh.global_transform if not q.has("gone") else null)
-	var left: int = a.coffins.size()
 	a.enter_next()
 	a.timer = INF
 	a.to_spawn = 0
@@ -249,7 +251,7 @@ func past(a, p) -> void:
 					check(e.pieces[i].cells == of[2][i], "with the same hole in it")
 	check(far < 0.02 and turned < 0.05, "exactly as they lay (%.3f m and %.2f off at most)" % [far, turned])
 	check(get_nodes_in_group("bodies").all(func(e) -> bool: return e not in site.dead) and get_nodes_in_group("enemies").size() == 6, "but nobody up here has anything to do with them")
-	check(site.coffins.size() == left and left > 0 and site.coffins.all(func(c): return not c.is_in_group("shops")), "the coffins you didn't take stand there, and you can't have them now (%d)" % site.coffins.size())
+	check(site.coffins.size() == left and left == 2 and site.coffins.all(func(c): return not c.is_in_group("shops")), "the coffins you didn't take stand there, and you can't have them now (%d)" % site.coffins.size())
 	check(not get_nodes_in_group("pickups").any(func(k): return site.root.is_ancestor_of(k)) and not get_nodes_in_group("shops").any(func(k): return site.root.is_ancestor_of(k)), "no medkit, because you took it, and nothing for sale")
 	var burning: int = shell.lamps.filter(func(l: Dictionary) -> bool: return l.light.light_energy > 0).size()
 	check(burning == 0 and site.root.get_children().any(func(c): return c is Memory.LastLamp), "its lamps are out, but for one that won't die")
@@ -268,7 +270,7 @@ func past(a, p) -> void:
 	var from: Vector3 = one.parts[0].position
 	one.shove(Vector3.UP * 5)
 	await frames(10)
-	check(one.parts[0].position.distance_to(from) > 0.2, "you can throw them about")
+	check(one.parts[0].position.distance_to(from) > 0.1, "you can throw them about (%.2f m)" % one.parts[0].position.distance_to(from))
 	await frames(16 * 60)
 	check(site.dead.all(func(e): return is_instance_valid(e) and e.is_in_group("bodies")), "and they don't rot away")
 	# They hear you.

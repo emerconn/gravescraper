@@ -239,11 +239,38 @@ for e in get_tree().get_nodes_in_group("crows"):
 	else:
 		e.blasted(e.position, 100)
 await watch.call("and all of them shot or blown up at once", 1.0)
+go_to_floor(2)
+timer = 1e9
+alive = 1000
+from = by_stairs(0, 7) + Vector3.UP * floor_y(2)
+await watch.call("making the next floor ready while you fight", 5.0)
+await crowd.call(12)
+for e in get_tree().get_nodes_in_group("enemies"):
+	e.hurt(e.health)
+await get_tree().create_timer(2.0).timeout
 alive = 0
 to_spawn = 0
-wave = 4
 floor_cleared()
 await watch.call("clearing a floor", 3.0)
+choose_way(Floors.other_way(tower_seed, 3))
+await watch.call("taking the other way", 3.0)
+enter_next()
+timer = 1e9
+alive = 1000
+await watch.call("leaving a floor", 4.0)
+from = by_stairs(0, 7) + Vector3.UP * floor_y(3)
+await crowd.call(12)
+var below := mason.ask(2, {remembered = true, dark = true})
+await watch.call("the last floor comes back under a fight", 2.0)
+await crowd.call(0)
+mason.clear_away(come_to(below))
+player.position = by_stairs(0, 7) + Vector3.UP * floor_y(2)
+await watch.call("being on it, in the dark", 3.0)
+memory.stir(below, 0.2)
+await watch.call("and they get up", 6.0)
+go_to_floor(1)
+timer = 1e9
+await get_tree().create_timer(2.0).timeout
 hud.lie_down()
 need_mouse = true # the first time everything in it is new, which the real game has behind it by then
 playing = false

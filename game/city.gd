@@ -491,11 +491,11 @@ func apply() -> void:
 	var fire: float = kaboom.fire
 	var glare: float = kaboom.glare
 	var thick: float = now.fog + kaboom.murk * 0.035
-	env.fog_density = thick + arena.gloom * 0.012
-	env.fog_light_color = now.haze.lerp(Color("8a3a18"), fire * 0.55 + kaboom.murk * 0.3)
+	env.fog_density = thick + arena.gloom * 0.022
+	env.fog_light_color = now.haze.lerp(Color("8a3a18"), fire * 0.55 + kaboom.murk * 0.3).lerp(Color("040607"), arena.gloom * 0.8) # what's far away in there is only dark
 	env.background_color = now.haze
 	env.ambient_light_color = now.light.lerp(Color("ff8a4a"), fire * 0.55).lerp(Color("ffd9a8"), glare)
-	env.ambient_light_energy = (0.6 + flash * 0.5) * (1 - arena.cover * 0.45) * (1 - arena.gloom * 0.55) + fire * 0.12 + glare * 0.5
+	env.ambient_light_energy = (0.6 + flash * 0.5) * (1 - arena.cover * 0.45) * (1 - arena.gloom * 0.3) + fire * 0.12 + glare * 0.5
 	env.adjustment_brightness = dim * (1 + glare * 0.6)
 	# There's only one light for all of the outside. The fire has it first, low and long, and then the moon gets it back.
 	var moon: DirectionalLight3D = arena.moonlight
@@ -506,7 +506,7 @@ func apply() -> void:
 			+ arena.MOONLIGHT * (1 - smoothstep(0, kaboom.SWELL, kaboom.since)) # or it gets darker first
 		moon.light_color = Color("ff7a30").lerp(Color("ffd29a"), glare)
 	else:
-		moon.light_energy = arena.MOONLIGHT * smoothstep(MOON_BACK, MOON_BACK + 5, kaboom.since) + flash * 2.4
+		moon.light_energy = arena.MOONLIGHT * smoothstep(MOON_BACK, MOON_BACK + 5, kaboom.since) * (1 - arena.gloom * 0.4) + flash * 2.4
 		moon.light_color = Color("c4dccb").lerp(Color("c8d4ff"), flash)
 	arena.moonlit.albedo_color = Color("d9e6c4").lerp(Color("c8401c"), minf(fire * 1.6, 1)).lerp(Color("5a2c16"), kaboom.murk) # through the smoke
 	var paint: Dictionary = kaboom.look()

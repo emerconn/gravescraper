@@ -661,6 +661,7 @@ func add_edges(root: Node3D, plan: Dictionary, look: Dictionary, inside: Shell, 
 	return lamps
 
 func add_light(root: Node3D, at: Vector3, look: Dictionary) -> void:
+	Mason.site_of(root).lamps.append(at)
 	if unlit:
 		return
 	var lamp := OmniLight3D.new()
@@ -1632,6 +1633,7 @@ func coffin_taken(c: Shop) -> void:
 	coffins.erase(c)
 	c.sink(0.6)
 	if picks == 0:
+		memory.turned_down = coffins.map(Memory.what_stands)
 		for other in coffins:
 			other.sink(0.2)
 		coffins.clear()
@@ -1677,6 +1679,7 @@ func come_to(site: Mason.Site) -> Node3D:
 	use_map(wave)
 	settle_in()
 	city.raise_to(floor_y(wave), ground_plan(tower_seed, wave, 99))
+	city.turn_to(Floors.weather(tower_seed, wave) if not site.how.has("dark") else "mist")
 	site.come()
 	return was
 
@@ -2360,6 +2363,7 @@ func gib_look() -> Material:
 func gib_body(m: MeshInstance3D, from: Transform3D, box: AABB, speed: Vector3, look: Material = null) -> RigidBody3D:
 	var old := get_tree().get_nodes_in_group("gibs")
 	if old.size() >= GIBS:
+		memory.drop(old[0])
 		old[0].remove_from_group("gibs")
 		old[0].queue_free()
 	var size := from.basis.get_scale()

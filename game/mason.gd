@@ -188,7 +188,7 @@ class Site extends Node:
 	var note := {} # what you left there, if it's built again
 	var dead: Array = [] # who lies there. They aren't on the floor but in arena.game, like everybody
 	var coffins: Array = [] # that you didn't take
-	var lamps: Array[Vector3] = [] # where one hangs or hung
+	var lamps: Array[Vector3] = [] # where the light of each comes from, or came from
 	var come_back := false # you're on it again
 	var rests := true # it's where it belongs. The next one still has to come down
 	var built := false # everything solid is made
@@ -292,7 +292,7 @@ class Site extends Node:
 			frame = Rig.new()
 			root.add_child(frame)
 			await frame.setup(arena, number, look, self)
-		lamps = await arena.add_edges(root, plan, look, inside, frame, self)
+		var posts: Array[Vector3] = await arena.add_edges(root, plan, look, inside, frame, self)
 		if frame:
 			await frame.build(root, self)
 		# dress() makes these look like something.
@@ -313,7 +313,7 @@ class Site extends Node:
 			await inside.add_lamps(root, self)
 			lamps.assign(inside.lamps.map(func(l: Dictionary) -> Vector3: return l.light.position))
 		else:
-			arena.add_lamps(root, plan, look, lamps, number)
+			arena.add_lamps(root, plan, look, posts, number)
 		if tired(): await go
 		var taken: Dictionary = arena.add_shops(root, plan, number)
 		if how.has("dark"): # nothing is for sale down there
