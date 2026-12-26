@@ -25,7 +25,7 @@ const JUMP := 32
 const HURT := 64 # and others can still hurt you
 
 # rank: the stronger one wins, and has you at once. Those with the same rank wait for each other. pace: how fast you still walk.
-# away: your gun is put away for it.
+# away: your gun is put away for it. one: it's in your right hand, which does something else with it.
 const ALL := {
 	suit = {rank = 9, needs = ALL_OF_YOU, leaves = LOOK, away = true}, # the iron coffin (mech.gd)
 	floored = {rank = 8, needs = ALL_OF_YOU, leaves = LOOK}, # on your back, after a KABOOM or with no health left (fall.gd). You can shoot once you've found your gun
@@ -48,6 +48,8 @@ const ALL := {
 	cord = {rank = 2, needs = LEFT | RIGHT, leaves = MOVE | JUMP | LOOK | HURT, pace = 0.55, away = true}, # of a generator
 	rail = {rank = 3, needs = LEFT, leaves = MOVE | LOOK | SHOOT | HURT}, # you hold on to something, because the floor leans (lean.gd)
 	axe = {rank = 0, needs = LEFT, leaves = MOVE | DODGE | JUMP | LOOK | SHOOT | USE | HURT}, # out of somebody's skull (axe.gd). It goes in your belt for anything else
+	graft = {rank = -1, needs = LEFT, leaves = MOVE | DODGE | JUMP | LOOK | SHOOT | USE | HURT}, # and then you have it. Whatever else wants your hand gets it, with that arm on
+	nails = {rank = 2, needs = LEFT | RIGHT, leaves = DODGE | LOOK | HURT, pace = 0.3, one = true}, # you're nailing somebody else's arm on, with your gun (graft.gd)
 	throat = {rank = 1, needs = LEFT, leaves = MOVE | DODGE | LOOK | SHOOT | HURT}, # you have one of them by it (throat.gd)
 	club = {rank = 1, needs = LEFT, leaves = MOVE | DODGE | JUMP | LOOK | SHOOT | HURT}, # and then only their arm (club.gd)
 	collar = {rank = 1, needs = LEFT, leaves = MOVE | DODGE | JUMP | LOOK | SHOOT | HURT}, # or a friend, by it, to pull their arm out of the box
@@ -102,7 +104,7 @@ func both_hands() -> bool:
 
 # Your left hand has something else to do and the right one still has the gun.
 func one_hand() -> bool:
-	return ALL.keys().any(func(held: String) -> bool: return ALL[held].needs & (LEFT | RIGHT) == LEFT and has(held))
+	return ALL.keys().any(func(held: String) -> bool: return (ALL[held].needs & (LEFT | RIGHT) == LEFT or ALL[held].has("one")) and has(held))
 
 func clash(a: String, b: String) -> bool:
 	return a != b and ALL[a].needs & ALL[b].needs != 0 and not ("edge" in [a, b] and "face" in [a, b])

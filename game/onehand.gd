@@ -141,7 +141,7 @@ func scatter() -> float:
 
 # Whether you can reload it like that.
 func reloads(g: Dictionary) -> bool:
-	return g.id == "pistol" and not (me.holds.has("throat") and me.holds.on.throat.chin > 0)
+	return me.graft.cradles() or g.id == "pistol" and not (me.holds.has("throat") and me.holds.on.throat.chin > 0)
 
 # R, with no hand for it. An arm isn't worth keeping for that.
 func fumbles() -> void:

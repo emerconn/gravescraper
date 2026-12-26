@@ -92,7 +92,9 @@ func pull_cord(goal: Node3D, i: int) -> void:
 	take_up("cord", grip)
 
 func take_up(what: String, thing: Node3D) -> void:
-	me.holds.take(what if what in ["soda", "cord"] else "pocket")
+	if not me.holds.take(what if what in ["soda", "cord"] else "pocket"): # your hands are in the middle of something else
+		thing.free()
+		return
 	how = what
 	prop = thing
 	t = 0.0

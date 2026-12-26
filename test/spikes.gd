@@ -143,6 +143,23 @@ for kind: String in ["walker", "host", "floater"]:
 await seize.call("spitter")
 await watch.call("a spitter pointed at them", 1.6)
 player.holds.drop("throat")
+for kind: String in ["brute", "runner"]: # somebody else's arm (graft.gd)
+	await crowd.call(16)
+	var arm: RigidBody3D = Graft.out_of_nothing(self, kind, player.position + Vector3(0, 0.4, -1.4))
+	await get_tree().create_timer(0.4).timeout
+	player.graft.takes(arm)
+	await watch.call("a %s's arm, nailed on" % kind, 2.0)
+	for hold: bool in [false, true] if kind == "brute" else [false]:
+		for e in get_tree().get_nodes_in_group("enemies"):
+			e.position = player.position + (e.position - player.position).limit_length(2.7)
+		Input.action_press("melee")
+		if not hold:
+			await get_tree().process_frame
+			await get_tree().physics_frame
+			Input.action_release("melee")
+		await watch.call("%s, and among sixteen of them" % ("jumping with it" if hold else "swinging it"), 1.6)
+		Input.action_release("melee")
+	player.graft.gone()
 player.camera.rotation.x = 0
 player.guns.assign([Guns.make("bow", 2), Guns.make("pistol")])
 player.equip(0)

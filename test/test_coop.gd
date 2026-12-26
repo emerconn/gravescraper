@@ -1340,6 +1340,8 @@ func grip() -> void:
 	a.to_spawn = 5
 	var p = a.player
 	p.god = true
+	if "drop_due" in a: # a KABOOM right where one died would have everybody on their back later
+		a.drop_due = false
 	p.position = Vector3(18, 0, 16 + who * 5)
 	p.rotation.y = 0
 	var tap := func(key: String) -> void:
@@ -1444,6 +1446,100 @@ func grip() -> void:
 		else:
 			check(await until(func() -> bool: return not m.loose[which].visible, 3), "and it's gone when they drop it")
 		await all_at("gone " + part)
+	# Somebody else's arm, that ONE shoots off a brute and nails on
+	var lying := func() -> Array: return get_nodes_in_group("arms").filter(func(b: Node) -> bool: return b.get_meta("arm").kind == "brute" and not b.is_queued_for_deletion())
+	if who == 0:
+		var big = put("brute", p.position + Vector3(0, 0, -7.0), 0)
+		big.speed = 0
+	check(await until(func() -> bool: return a.coop.roll.size() == 1, 5), "there's a brute")
+	await all_at("a brute")
+	if who == 0:
+		await wait(0.3)
+		var big = a.coop.roll.values()[0]
+		big.sever(3, Vector3.UP * 2)
+		big.lose(3)
+	check(await until(func() -> bool: return lying.call().size() == 1, 5), "its arm lies there for both")
+	await all_at("it lies there")
+	if who == 0:
+		lying.call()[0].position = p.position + Vector3(0, 0.4, -1.2)
+		await wait(0.2)
+		var before := [lying.call().size(), p.holds.now(), p.fall.how, p.health]
+		p.graft.takes(lying.call()[0])
+		var began: String = p.graft.how
+		check(await until(func() -> bool: return p.graft.how == "on", 6), "ONE nails it on (%s: %s, and %s, %s, %d)" % [before, began, p.holds.now(), p.fall.how, p.health])
+		p.graft.wakes = 60
+	else:
+		check(await until(func() -> bool: return lying.call().is_empty() and mate.call().arm.has("upper"), 9), "and TWO can't have it any more")
+	await all_at("it's on")
+	await wait(0.6)
+	if who == 1:
+		var fist: Node3D = mate.call().loose.get(mate.call().LOOSE.find("graft lower"))
+		check(fist != null and fist.visible and fist.get_child(0).mesh and fist.global_position.distance_to(mate.call().global_position + Vector3.UP) < 1.8, "TWO sees it on ONE")
+	await all_at("seen on")
+	if who == 0:
+		for k in 3:
+			p.graft.wear(Vector3.UP)
+		await all_at("worn")
+		await wait(0.5)
+		p.graft.gone()
+		a.coop.roll.values()[0].hurt(999999)
+	else:
+		var had: int = mate.call().arm.lower.cells.count(1) if mate.call().arm else 0
+		await all_at("worn")
+		check(await until(func() -> bool: return mate.call().arm.is_empty() or mate.call().arm.lower.cells.count(1) < had, 4), "with less of it after some blows")
+		check(await until(func() -> bool: return mate.call().arm.is_empty(), 5), "and then it's gone")
+	await all_at("no arm")
+	# Shot at the shoulder: whatever is left up there, what falls is one arm, and the same one for both
+	var same := 0
+	var seen := []
+	for round in 5:
+		await until(func() -> bool: return a.coop.roll.is_empty(), 6)
+		for b in get_nodes_in_group("arms"):
+			b.remove_from_group("arms")
+			b.queue_free()
+		await all_at("nobody %d" % round)
+		if who == 0:
+			var e = put("runner", p.position + Vector3(0, 0, -7.0), 0)
+			e.speed = 0
+			e.health = 5000
+			e.max_health = 5000
+		await until(func() -> bool: return a.coop.roll.size() == 1, 5)
+		var tag: int = a.coop.roll.keys()[0] if a.coop.roll else 0
+		await all_at("a runner %d" % round)
+		await wait(0.3)
+		if who == 0:
+			var e = a.coop.roll.values()[0]
+			for k in 12:
+				if e.pieces[8].has("gone"):
+					break
+				e.wound(3, Vector3(randf_range(-0.08, 0.08), e.pieces[3].size.y * randf_range(0.1, 0.4), randf_range(-0.08, 0.08)), 30)
+				await wait(0.1)
+		await wait(1.0)
+		var all := get_nodes_in_group("arms").filter(func(b: Node) -> bool: return b.get_meta("arm").who == tag and b.get_meta("arm").i == 3)
+		var fist: int = all[0].get_meta("arm").lower.cells.count(1) if all else -1
+		if who == 0:
+			for e in a.coop.roll.values():
+				e.hurt(999999)
+		same += int(all.size() == 1 and fist > 0)
+		seen.append([all.size(), fist])
+		await all_at("counted %d" % round)
+	check(same >= 4, "an arm shot off at the shoulder lies there whole for both (%d of 5) %s" % [same, seen])
+	# One that comes off you lies there for the other one too
+	if who == 0:
+		p.graft.puts_on_at_once("brute")
+		await all_at("on again")
+		await wait(0.4)
+		p.graft.falls_off(Vector3.UP * 2)
+	else:
+		await all_at("on again")
+	check(await until(func() -> bool: return lying.call().size() == 1, 5), "one that ONE tears off lies there for both")
+	await all_at("torn off")
+
+func wears_one() -> void:
+	while not a or not a.coop or not a.coop.leads() or a.wave != 4:
+		await wait(0.1)
+	a.player.graft.puts_on_at_once("brute")
+	a.player.graft.tells()
 
 # One hangs from the edge, and the other sees that, takes them by the wrist, pulls them up, or lets go.
 func hangs() -> void:
@@ -1972,12 +2068,18 @@ func brings() -> void:
 
 func join() -> void:
 	if who == 0:
+		wears_one()
 		await enter_alone()
 	else:
 		await wait(9)
 		await enter_room(false)
 	check(a.wave == 4 and a.tower_seed == 77, "whoever comes later is on the same floor of the same tower (%d of %d)" % [a.wave, a.tower_seed])
 	await same("someone came")
+	if who == 1:
+		check(await until(func() -> bool: return not a.coop.mates.is_empty() and a.coop.mates.values()[0].arm.has("upper"), 6), "and sees somebody else's arm on whoever was there")
+	await all_at("the arm")
+	if who == 0:
+		a.player.graft.gone()
 	check(a.cash >= 400 or who == 0, "with some money to catch up (%d)" % a.cash)
 	FileAccess.open(notes + "/%d.spots" % who, FileAccess.WRITE).store_string(str(hash(a.city.street.spots.map(func(s) -> Array: return [s.kind, s.at]))) + " %d" % hash(a.city.list))
 	await all_at("the street")

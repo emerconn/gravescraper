@@ -12,6 +12,7 @@ const REACH := 1.35 # how close it has to get
 const HEARS := 15.0 # metres
 const CRUST := 1.5 # its stone holds this many times its own health
 const HARDEST := 4.5 # and it hardly gets any harder after floor 15, or no gun could crack it on floor 100 (the user found one)
+const SHOULDER := 90 # what one of those takes, times toughness, before the arm breaks off, still stone (graft.gd)
 const EMBER := Color("ff5a1a")
 const STONE := Color("84867f")
 
@@ -22,6 +23,7 @@ static var ledges_of := []
 
 var mood := "fly" # perch, wake, dive, stuck, ground
 var crust := 0
+var cracked := {} # which shoulder: how much it has taken
 var crust_full := 0
 var since := 0.0 # it has been in this mood
 var takes := 1.0 # how long that lasts
@@ -509,6 +511,8 @@ func shed() -> void:
 			continue
 		var fresh: Dictionary = Bodies.model("gargoyle_raw", look, ["chest", "head", "thigh0", "arm0", "thigh1", "arm1", "hips", "shin0", "hand0", "shin1", "hand1"][i])
 		piece.paint = fresh.paint
+		if piece.has("what"):
+			piece.what[0] = "gargoyle_raw"
 		piece.mesh.mesh = fresh.mesh
 		var at: Vector3 = piece.mesh.global_position
 		var chips = arena.burst(at, STONE.darkened(randf() * 0.4), 14, 0.11)
@@ -556,6 +560,13 @@ func wound(i: int, at: Vector3, power: int) -> void:
 	chips.direction = -away()
 	chips.spread = 50
 	chips.fastest = 6
+	if i in [3, 5] and at.y > 0 and health > 0: # stone, but it isn't thick up there
+		cracked[i] = cracked.get(i, 0) + power
+		if cracked[i] > SHOULDER * minf(toughness(arena.wave), HARDEST) and not pieces[i].has("gone"):
+			arena.play("fissure", chest(), 1.2, 2)
+			arena.burst(pieces[i].mesh.global_position, Color("ffd890"), 24)
+			sever(i, away() * 2.5 + Vector3.UP * 2)
+			lose(i)
 
 # A blade doesn't go through stone, but it takes a good piece out of it.
 func gash(plane: Plane, dir: Vector3) -> void:

@@ -2,6 +2,7 @@ extends Node3D
 # Builds the tower floor by floor, runs the waves, and owns pausing, effects and sound.
 
 const Player := preload("res://game/player.gd")
+const Graft := preload("res://game/graft.gd")
 const Enemy := preload("res://game/enemy.gd")
 const Hud := preload("res://game/hud.gd")
 const Sfx := preload("res://game/sfx.gd")
@@ -2456,7 +2457,7 @@ func gib_look() -> Material:
 
 # m is drawn as if it were still at from; box is what it takes up there.
 func gib_body(m: MeshInstance3D, from: Transform3D, box: AABB, speed: Vector3, look: Material = null) -> RigidBody3D:
-	var old := get_tree().get_nodes_in_group("gibs").filter(func(g: Node) -> bool: return not g.has_meta("stray"))
+	var old := get_tree().get_nodes_in_group("gibs").filter(func(g: Node) -> bool: return not g.has_meta("stray") and not g.has_meta("worth"))
 	if old.size() >= GIBS:
 		memory.drop(old[0])
 		old[0].remove_from_group("gibs")
@@ -2661,7 +2662,7 @@ func knock_about(what: RigidBody3D, at: Vector3, dir: Vector3, force: float) -> 
 	if not what.has_meta("flesh"):
 		return
 	spray(at, dir, 0.5)
-	if randf() < 0.3: # that was the end of it
+	if randf() < 0.3 and not what.has_meta("worth"): # that was the end of it
 		spray(what.global_position, dir, 1.4)
 		play("plop", at)
 		what.remove_from_group("gibs")

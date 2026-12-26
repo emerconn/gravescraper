@@ -21,6 +21,7 @@ const Sidestep := preload("res://game/sidestep.gd")
 const Peer := preload("res://game/peer.gd")
 const Edge := preload("res://game/edge.gd")
 const MEETS := Arena.SOLID | Arena.FENCE | Arena.ROOF | Kit.Mech.SUIT # what stops you
+const Graft := preload("res://game/graft.gd")
 const SPEED := 5.0
 const SPRINT := 1.5 # times as fast
 const SPRINT_TIME := 4.5 # seconds until you're out of breath
@@ -188,6 +189,7 @@ var girth := 0.0 # how much of it is around you, which they can't get through
 var smith := Smith.new(self) # what's fitted to your guns
 var ledge := Ledge.new(self) # leaning out over the edge
 var axe: RefCounted # that you pulled out of somebody (axe.gd), in your hand or in your belt
+var graft := Graft.new(self) # somebody else's arm, on yours
 
 # Something with weight on something springy: it lags, overshoots a little and settles.
 class Spring:
@@ -279,6 +281,7 @@ func _physics_process(delta: float) -> void:
 	holds.step()
 	if suit: # it moves you
 		suit.drive(delta)
+		graft.hides()
 		return
 	safe = maxf(safe - delta, 0.8 if holds.has("face") or holds.has("knife") else -1.0) # and a moment after it
 	flash_time -= delta
@@ -358,6 +361,7 @@ func _physics_process(delta: float) -> void:
 	one.step(delta)
 	if axe:
 		axe.step(delta)
+	graft.step(delta)
 	take_aim(delta)
 	lean_out(delta)
 	ledge.step(delta)
@@ -404,6 +408,7 @@ func _process(delta: float) -> void:
 	gun.transform = shown_was[3].interpolate_with(shown[3], t)
 	holds.show_at(position + behind, delta)
 	reach.shown_at(position + behind, t)
+	graft.flow(delta)
 	limbs.show_at(position + behind, t)
 	reach.show_held()
 	if lens:
@@ -755,6 +760,7 @@ func move_weapon(delta: float) -> void:
 		hip = Transform3D(hip.basis * Basis.from_euler(turn * away), hip.origin + by * away)
 	if blow < BLOW_TIME:
 		hip = strike(hip)
+	hip = graft.gun_at(hip)
 	if holds.has("throat"):
 		hip = holds.on.throat.under_chin(hip)
 	hip = reach.aims_at_it(hip)

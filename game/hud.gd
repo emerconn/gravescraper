@@ -674,6 +674,9 @@ func paint_way() -> void:
 	var gather: Variant = arena.rest.next_place()
 	if gather and asked == "":
 		point_at(gather[0], gather[2], gather[1], Color("8aff7a"))
+	var limb: Variant = arena.player.graft.points_out()
+	if limb: # nobody knows that you can, until they have
+		point_at(limb.global_position + Vector3.UP * 0.5, 2.3, "NAIL HIS ARM ON", BONE)
 	if arena.next and asked == "": # or it'd be in front of what you're reading
 		point_at(arena.stairs_foot(), 16.0 if arena.coffins else 4.0, "STAIRS", AMBER) # closer than that it would cover their signs
 

@@ -148,7 +148,7 @@ func says() -> String:
 	if t < 0.4 or t > 6 or chin > 0:
 		return ""
 	if hud.learnt("kick") < 2:
-		return "[V] Kick him off"
+		return "[V] Kick him off" if not me.graft.fist() else "[V] Squeeze him"
 	if hud.learnt("chin") < 2 and not back_to_you:
 		return "Right click puts your gun under his chin"
 	return "[F] Let go of him" if hud.learnt("throat") < 8 and hud.learnt("dropped") < 1 else ""
@@ -242,7 +242,7 @@ func aside() -> float:
 	return lerpf(from.x, ASIDE, smoothstep(CLOSES * 0.6, 0.36, t)) + lag
 
 func distance() -> float:
-	var to := (FAR if not by_leg else 0.62) - 0.2 * lifted() - clampf(press.at.x, -0.04, 0.2) - squeezed
+	var to: float = (FAR + 0.24 * float(me.graft.fist()) if not by_leg else 0.62) - 0.2 * lifted() - clampf(press.at.x, -0.04, 0.2) - squeezed
 	return maxf(lerpf(from.y, to, smoothstep(CLOSES * 0.6, 0.34, t)), LEAST - 0.05)
 
 # Where the neck is, across the floor, from where you are at that moment.
@@ -672,6 +672,8 @@ func ripped_away(off: Vector3) -> void:
 func hit() -> bool:
 	if t < CLOSES:
 		kick_it = true
+	if not by_leg and t > CLOSES and me.graft.squeezes(it): # with a fist like that you don't need your boots
+		return true
 	if t < CLOSES or me.limbs.booted < KICK.over:
 		return true
 	arena.hud.learn.call("throw" if by_leg else "kick")

@@ -24,8 +24,10 @@ const ALL := {
 	cord = {}, # of a generator (goals.gd)
 	collar = {near = 1.9, ahead = 0.5}, # of a friend whose arm is in the mystery box (reach.gd)
 	gift = {}, # held out to you by a hand in a grave (rest.gd)
+	arm = {near = 2.3, ahead = 0.35, early = 0.25}, # that you shot off, to nail it on (graft.gd)
 	throat = {near = 1.8, ahead = 0.72, early = 0.25, door = 2.2}, # somebody's (throat.gd), and how near if there's a shut door between you, because he can't come any nearer
 	prize = {near = 2.4, ahead = 0.4}, # what stuck in a boss (prize.gd). After the throat, or you'd swap your best gun when you only wanted him off you
+	club = {near = 2.0, ahead = 0.3}, # or an ordinary one, to beat them with it (club.gd)
 	warhead = {near = 1.9, ahead = 0.5}, # that lies there (warhead.gd)
 }
 const TEACHES := 4 # times the tag tells you about somebody's throat
@@ -66,7 +68,8 @@ func step(delta: float) -> void:
 	if now:
 		pressed = 0.0
 		toggles = what == "" and me.axe != null
-	if toggles and me.axe and (pressed > ALL.throat.early or arena.near(me.position, 4.0).is_empty()):
+	var tears: bool = me.holds.has("graft") and Input.is_action_pressed("use") # kept down, it means that arm
+	if toggles and me.axe and not tears and (pressed > ALL.throat.early or arena.near(me.position, 4.0).is_empty()):
 		toggles = false
 		me.axe.toggle()
 	if what and pressed <= ALL[what].get("early", 0.0):
@@ -205,9 +208,23 @@ func find_throat() -> Variant:
 		return way is Vector2i or way == true and ((e.position - me.position) * Vector3(1, 0, 1)).length() < ALL.throat.near), ALL.throat.door, ALL.throat.ahead)
 
 func says_throat(e: Node3D) -> String:
+	if me.graft.blow: # not in the way of that
+		return ""
 	if Throat.way_to(e, me) is Vector2i:
 		return "[F] Punch through, and grab him" if arena.hud.learnt("punch") < 3 else ""
 	return "[F] Grab him by the throat" if arena.hud.learnt("throat") < TEACHES and not me.axe else ""
 
 func take_throat(e: Node3D) -> void:
 	Throat.new(me, e)
+
+func find_arm() -> Variant:
+	var b: Variant = me.graft.finds(ALL.arm.near, ALL.arm.ahead)
+	return null if b and me.graft.beside(b) > 0.45 and find_throat() else b # whichever of them you look at
+
+func says_arm(b: Node3D) -> String: return me.graft.prompt(b)
+func more_arm(b: Node3D) -> Array[String]: return me.graft.quality(b)
+func take_arm(b: Node3D) -> void: me.graft.takes(b)
+
+func find_club() -> Variant: return me.graft.finds_club(ALL.club.near, ALL.club.ahead)
+func says_club(_b: Node3D) -> String: return "[F] Beat them with his arm"
+func take_club(b: Node3D) -> void: me.graft.takes_club(b)

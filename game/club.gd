@@ -40,9 +40,12 @@ var over := false
 
 # Whose arm that is, as one number. side: 1 for a right arm.
 static func code_of(e: Node3D, side: int) -> int:
-	var who: int = maxi(KINDS.find(e.kind), 0) * Bodies.LOOKS + e.look
-	if e.look >= Bodies.LOOKS: # those who bring something come after all the others. It has to fit in one byte
-		who = KINDS.size() * Bodies.LOOKS + e.look - Bodies.LOOKS
+	return code_for(e.kind, e.look, side)
+
+static func code_for(kind: String, look: int, side: int) -> int:
+	var who: int = maxi(KINDS.find(kind), 0) * Bodies.LOOKS + look
+	if look >= Bodies.LOOKS: # those who bring something come after all the others. It has to fit in one byte
+		who = KINDS.size() * Bodies.LOOKS + look - Bodies.LOOKS
 	return (who * 2 + side) * (WORN + 1)
 
 static func worn_of(number: int) -> int:

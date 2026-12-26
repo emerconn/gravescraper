@@ -58,6 +58,7 @@ const TORCH := 128 # or in flames, running about
 var arena: Node3D
 var net: Net
 var mates := {} # number: Mate
+var wears := {} # and whose arm they have on (graft.gd)
 var roll := {} # everyone alive, by their tag
 var dead := {}
 var risable := {} # bodies a necromancer could still raise
@@ -288,6 +289,7 @@ func drop_mate(id: int) -> void:
 	if mates.has(id):
 		mates[id].queue_free()
 		mates.erase(id)
+		wears.erase(id)
 
 # There's nobody else here, so every zombie is yours.
 func meet_all() -> void:
@@ -618,6 +620,8 @@ func take_looks(from: int, b: PackedByteArray) -> void:
 		mates[from] = Mate.new(from)
 		mates[from].arena = arena
 		arena.game.add_child(mates[from])
+		mates[from].arm = wears.get(from, {}) # you may have heard of it before you saw them
+		arena.player.graft.tells() # and they may not have heard of yours
 	asking.erase(from)
 	var m: Mate = mates[from]
 	if not m.take(b.slice(4, 4 + Mate.BYTES), at, arena.wave, b.slice(hands, drones)):
@@ -713,7 +717,7 @@ func show_puppet(e: Enemy, at: float, delta: float) -> void:
 
 func take_in(m: Array) -> void: # [from, how often they started again, what happened, how things look]
 	for it: Array in m[2]:
-		if it[0] in ["hello", "state", "again"]:
+		if it[0] in ["hello", "state", "again", "graft"]:
 			hear(m[0], it[0], it[1])
 		elif m[1] != net.again & 255:
 			continue
@@ -941,6 +945,15 @@ func hear(from: int, what: String, v: Array) -> void:
 				orb.ours = false
 				arena.game.add_child(orb)
 				arena.play("lob" if orb.flesh else "spit", orb.position)
+		"graft": # whose arm they have on now
+			wears[from] = arena.Graft.heard(v)
+			if mates.has(from):
+				mates[from].arm = wears[from]
+		"arm": # they've taken one that lay here as well
+			if fits(v, [TYPE_INT, TYPE_INT]):
+				arena.player.graft.somebody_took(v[0], v[1], from)
+		"lies": # and this one has just come off somebody, or off them
+			arena.Graft.lies_too(arena, v)
 		"heard":
 			if fits(v, [TYPE_STRING, TYPE_VECTOR3, TYPE_FLOAT, TYPE_FLOAT]):
 				arena.quiet = true

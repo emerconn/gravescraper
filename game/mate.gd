@@ -6,7 +6,7 @@ extends Node3D
 const Arena := preload("res://game/arena.gd")
 const Gore := preload("res://game/gore.gd")
 const Guns := preload("res://game/guns.gd")
-const LOOSE := ["open left", "open right", "fist left", "fist right", "knife", "blood", "flare", "drone", "kamikaze", "pit", "judge", "cord", "arm", "forearm", "head", "rounds", "rag", "hair", "earth", "clings", "axe"] # what hands can be doing off a gun, and hold: the last five came out of the mystery box (reach.gd). After those come the cans, and guns out of the box
+const LOOSE := ["open left", "open right", "fist left", "fist right", "knife", "blood", "flare", "drone", "kamikaze", "pit", "judge", "cord", "arm", "forearm", "head", "rounds", "rag", "hair", "earth", "clings", "axe", "graft upper", "graft lower"] # what hands can be doing off a gun, and hold: the last five came out of the mystery box (reach.gd). After those come the cans, and guns out of the box
 const Limbs := preload("res://game/limbs.gd")
 const Kit := preload("res://game/kit.gd")
 const Smith := preload("res://game/smith.gd")
@@ -16,6 +16,7 @@ const Stab := preload("res://game/stab.gd")
 const Club := preload("res://game/club.gd")
 const Reach := preload("res://game/reach.gd")
 const Axe := preload("res://game/axe.gd")
+const Graft := preload("res://game/graft.gd")
 # Who's who: by the number the room gave them.
 const LOOKS := [
 	{name = "THE DIGGER", color = "ffb040", coat = "4a4431", hair = "3a2a1a", skin = "b98a6c"},
@@ -55,6 +56,15 @@ var up := false # at the top of the stairs
 var reaches := false # with an arm in the mystery box
 var hanging := false # from the edge, by one hand (edge.gd)
 var sign := Label3D.new()
+var arm := {}: # somebody else's, on theirs (graft.gd)
+	set(new):
+		var pieces := [LOOSE.find("graft upper"), LOOSE.find("graft lower")]
+		var same := Graft.thins(arm, new, pieces.map(func(which: int) -> Node3D: return loose.get(which)))
+		arm = new
+		for which: int in pieces if not same else []: # it's made anew when it's seen again
+			if loose.has(which):
+				loose[which].queue_free()
+				loose.erase(which)
 var drones := {} # which one: [it, its kind, where it was and is, which way it shoots, and for how much longer its gun points there]
 var track: Array = [] # what came from them: [when by their clock, feet, parts, which arms and guns show, gun]
 var clock := -1.0 # and where on it you are
@@ -166,6 +176,9 @@ static func snap_hands(p: CharacterBody3D) -> PackedByteArray:
 		all.append([4 + int(p.stab.knife.get_child(1).visible), 0, p.stab.knife])
 	if p.axe and is_instance_valid(p.axe.look) and p.axe.look.visible:
 		all.append([LOOSE.find("axe"), p.axe.bites, p.axe.look])
+	if p.graft.look and p.graft.look.visible:
+		all.append([LOOSE.find("graft upper"), 0, p.graft.arm.upper.mesh])
+		all.append([LOOSE.find("graft lower"), 0, p.graft.arm.lower.mesh])
 	if is_instance_valid(p.kit.prop) and p.kit.how:
 		var which: int = LOOSE.size() + Soda.sold().find(p.kit.soda) if p.kit.how == "soda" else {apache = 6, mech = 6, drone = 7, kamikaze = 8, pit = 9, judge = 10, cord = 11}[p.kit.how]
 		all.append([which, clampi(int(p.kit.t * 100), 0, 255), p.kit.prop])
@@ -443,7 +456,7 @@ func show_loose(was: Dictionary, now: Dictionary, t: float) -> void:
 	for which: int in now:
 		var b: Array = now[which]
 		if not loose.has(which):
-			loose[which] = loose_one(which)
+			loose[which] = loose_one(which) if which >= LOOSE.size() or not LOOSE[which].begins_with("graft ") else Graft.piece_of(arm, LOOSE[which].get_slice(" ", 1))
 			loose[which].top_level = true
 			add_child(loose[which])
 		var a: Array = was.get(which, b)

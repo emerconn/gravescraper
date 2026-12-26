@@ -172,10 +172,15 @@ func pairs(a, p) -> void:
 			p.position = there[0]
 			p.edge.goes(there[1], "blow"),
 		wrist = func() -> void: p.holds.take("wrist", Somebody.new()),
+		nails = func() -> void:
+			if p.holds.can_you(Holds.USE):
+				p.graft.takes(a.Graft.out_of_nothing(a, "brute", p.position - p.basis.z * 1.4 + Vector3.UP * 0.4)),
+		graft = func() -> void: # it's on, and takes your hand by itself as soon as it can have it
+			p.graft.puts_on_at_once("runner"),
 	}
 	var arm := ["box", "jaws", "haul"] # one after the other, all in reach.gd
 	check(starts.keys().all(func(k: String) -> bool: return k in Holds.ALL) and starts.size() == Holds.ALL.size(), "each of them is tried")
-	var asks := ["suit", "soda", "cord", "throat", "club", "box", "axe"] # what you do yourself, with F
+	var asks := ["suit", "soda", "cord", "throat", "club", "box", "axe", "nails"] # what you do yourself, with F
 	var wrong := []
 	var stuck := []
 	var both := 0
@@ -203,7 +208,7 @@ func pairs(a, p) -> void:
 			ok = had and p.holds.has(second) == wins and now.has(first) == (not clash or not wins)
 			ok = ok and not now.any(func(x: String) -> bool: return now.any(func(y: String) -> bool: return p.holds.clash(x, y)))
 			if wins and clash and others.has(first):
-				ok = ok and (others[first].gone if others[first] is Somebody else p.reach.how == "" if first in arm else p.edge.how == "" if first == "edge" else others[first].over)
+				ok = ok and (others[first].gone if others[first] is Somebody else p.reach.how == "" if first in arm else p.edge.how == "" if first == "edge" else others[first].over or [first, second] == ["graft", "nails"])
 			if not p.holds.pulled():
 				ok = ok and p.dragged == Vector3.ZERO
 			both += int(wins and not clash)
@@ -226,6 +231,7 @@ func pairs(a, p) -> void:
 				p.holds.drop("axe")
 				p.axe.gone()
 			kit.cancel()
+			p.graft.gone()
 			await frames(22)
 			var left: Node3D = p.hands[0].get_node("left")
 			if p.holds.now() or p.leech or not p.grabbing.is_empty() or not left.visible or p.limbs.palm.visible or not p.gun.visible or p.dragged or p.one.much > 0 or not p.holds.can_you(Holds.SHOOT | Holds.USE | Holds.MOVE | Holds.HURT):

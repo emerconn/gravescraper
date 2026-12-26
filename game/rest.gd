@@ -21,6 +21,7 @@ const MOST := 24 # that crawl at once
 const LYING := 22 # and that wait for their turn
 const LIES := [0.9, 2.0] # seconds one lies still first
 const TWITCHES := 0.8
+const YOURS := 14.0 # seconds that an arm you could nail on tries to get to you instead
 const PATIENCE := 16.0 # seconds until one that never got its turn is gone
 const NEEDS := 8 # of them in the grave, before anything can come out. The first time
 const ENOUGH := 14 # and from then on, with those from the floors below
@@ -274,7 +275,13 @@ class Stray:
 			tumble()
 		return true
 
+	# An arm worth nailing on comes to you first (graft.gd). It's only theirs if you don't want it.
+	func is_yours() -> bool:
+		return mood == "lies" and b.has_meta("worth") and (waits > 99 or lived < YOURS and rest.silence <= 0)
+
 	func lies(_delta: float) -> bool:
+		if is_yours() and lived < YOURS * 3:
+			return true
 		if b.linear_velocity.length() > 0.5:
 			t = 0.0
 		if t > waits and rest.may_wake(self):
@@ -283,7 +290,7 @@ class Stray:
 			phase = 0.0
 			speaks("twitch", -3, 1.5)
 			rest.tell("wake", self)
-		elif lived > PATIENCE:
+		elif lived > (PATIENCE if not b.has_meta("worth") else YOURS * 3):
 			be_gone()
 			return false
 		return true
@@ -716,7 +723,7 @@ class Stray:
 			break
 		hits += force / 10
 		arena.spray(from, dir, 0.7)
-		if hits >= 1.5 or randf() < 0.25:
+		if hits >= 1.5 or randf() < 0.25 and not is_yours():
 			burst(dir)
 			return
 		tumble()
@@ -908,7 +915,7 @@ func keep(b: RigidBody3D, who: Node3D, i: int, pieces: Array, told_so := false) 
 	s.sort_out()
 	b.set_meta("stray", s)
 	strays.append(s)
-	var waiting := strays.filter(func(o: Stray) -> bool: return o.mood == "lies")
+	var waiting := strays.filter(func(o: Stray) -> bool: return o.mood == "lies" and not (is_instance_valid(o.b) and o.b.has_meta("worth")))
 	if waiting.size() > LYING:
 		waiting[0].b.queue_free()
 		strays.erase(waiting[0])
@@ -1481,7 +1488,7 @@ func looks_down() -> bool:
 func at_boots(down: bool) -> Array:
 	var p = arena.player
 	var near: Array = strays.filter(func(s: Stray) -> bool:
-		if s.mood in ["sinks", "burnt"] or not is_instance_valid(s.b):
+		if s.mood in ["sinks", "burnt"] or not is_instance_valid(s.b) or s.is_yours(): # that one isn't for your boots
 			return false
 		var off: Vector3 = s.at() - p.position
 		var flat := off * Vector3(1, 0, 1)
@@ -1537,7 +1544,7 @@ func reaped(reach: float, way: Vector3) -> void:
 	if at_grave():
 		stamp()
 	for s in strays.duplicate():
-		if not is_instance_valid(s.b):
+		if not is_instance_valid(s.b) or s.is_yours(): # you may have just cut it off for yourself
 			continue
 		var off: Vector3 = s.at() - p.position
 		if off.length() < reach * 0.85 and (off * Vector3(1, 0, 1)).normalized().dot(-p.basis.z) > 0.4:

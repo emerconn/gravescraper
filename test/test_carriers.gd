@@ -497,8 +497,8 @@ func axes(a, p) -> void:
 	check(not p.holds.has("axe") and p.reloading > 0, "to reload you put it in your belt")
 	await frames(int(p.weapon().stats.reload * 60) + 40)
 	check(p.holds.has("axe") and p.weapon().ammo == p.weapon().stats.mag, "and then it's back in your hand")
-	# F puts it away and takes it out
-	for d in get_nodes_in_group("bodies"):
+	# F puts it away and takes it out, unless there's an arm to nail on
+	for d in get_nodes_in_group("bodies") + get_nodes_in_group("arms"):
 		d.free()
 	await press("use")
 	await frames(20)

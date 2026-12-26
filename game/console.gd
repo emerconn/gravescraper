@@ -18,6 +18,7 @@ box [rag, rounds, steel, wonder, machine, hair, wet, warm, breath or whole]
 carry <what>        somebody comes who has it on him: bomb, ammo or axe
 drop <what>         puts it in front of you: nuke (the warhead), ammo or axe
 spawn <zombie> [how many]   spawn heap 14: one, made of 14 pieces
+arm <whose>         one that came off, in front of you: arm brute, arm runner
 floor <number>      go straight to a floor. 7 hangs from a crane
 back [number]       a floor you've been on, as you left it, in the dark. The one below if you don't say
 tip [degrees]       the floor leans the way you look, 14 if you don't say. 0 is level again
@@ -29,7 +30,7 @@ sound <name>        plays a sound
 haunt <lamp, door, rise, roof, sky, slap, hold, dark, knock or off>   what somebody with a phone could do to you. haunt invite: the code
 Names can be shortened: give grav. Tab fills them in."""
 const DROPS := {nuke = {what = "bomb", name = "A warhead"}, ammo = {what = "ammo", name = "Belts and a crate"}, axe = {what = "axe", name = "An axe"}}
-const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "floor", "back", "tip", "kill", "thrown", "clear", "edge", "sound", "haunt", "help"]
+const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "back", "tip", "kill", "thrown", "clear", "edge", "sound", "haunt", "help"]
 
 var arena: Node3D
 var out := Label.new()
@@ -110,6 +111,7 @@ func names(command: String) -> Array:
 		"spawn": return Enemy.KINDS.keys() + Enemy.FLIERS.keys() + Enemy.GIANTS.keys()
 		"sound": return Sfx.all.keys()
 		"haunt": return ["invite", "off"] + arena.Haunt.DEEDS
+		"arm": return arena.Graft.WAYS.keys() + ["walker"]
 	return []
 
 # Shows what the last word could be, best matches first.
@@ -240,6 +242,12 @@ func run(line: String) -> String:
 			for i in count:
 				arena.spawn_enemy(id)
 			return "%d %s" % [count, id]
+		"arm":
+			var id := find(arg, Enemy.KINDS) if arg else "brute"
+			if id not in names("arm"):
+				return "Whose arm? " + ", ".join(names("arm"))
+			arena.Graft.out_of_nothing(arena, id, before_you() + Vector3.UP * 0.6)
+			return "An arm, in front of you. F takes it"
 		"floor":
 			if number < 1:
 				return "Which floor?"

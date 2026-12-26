@@ -63,19 +63,25 @@ static func drink(kit: RefCounted, delta: float) -> void:
 	var prop: MeshInstance3D = kit.prop
 	var at: Array = Armory.along(MOVES, t)
 	var where: Vector3 = at[0]
+	var turn: Vector3 = at[1]
+	var other := int(me.graft.worn()) # with somebody else's arm on, it's your right hand that drinks, and that one only holds still
+	var flip := Vector3(1 - 2 * other, 1, 1)
+	if other:
+		where *= flip
+		turn *= Vector3(1, -1, -1)
 	if prop:
 		prop.position = where
-		prop.rotation = at[1]
+		prop.rotation = turn
 	for i in range(1, BACK.size()):
 		if t <= BACK[i][0]:
 			me.head.rotation.x += lerpf(BACK[i - 1][1], BACK[i][1], smoothstep(BACK[i - 1][0], BACK[i][0], t)) * arena.hud.movement.value
 			break
-	var left: Node3D = me.grabbing[1]
-	left.position = left.position.lerp(where + Vector3(-0.035, -0.01, 0.025) if t < THROWN else Vector3(-0.3, 0.02, -0.66) if t < THROWN + 0.08 else Vector3(-0.36, -0.8, -0.3), 1 - exp(-delta * (34 if t < THROWN else 13)))
-	left.rotation = Vector3(0.35, -0.35, -0.5) + Vector3(at[1].x * 0.3, 0, 0)
-	var right: Node3D = me.grabbing[0] # to the tab, and away with it
-	right.position = right.position.lerp(Vector3(0.36, -0.8, -0.3) if t < 0.16 or t > 0.62 else where + Vector3(0.045, 0.085, 0.03) if t < OPENS else Vector3(0.16, 0.0, -0.36), 1 - exp(-delta * (20 if t < 0.62 else 9)))
-	right.rotation = Vector3(0.3, 0.5, 0.6)
+	var left: Node3D = me.grabbing[1 - other]
+	left.position = left.position.lerp(where + Vector3(-0.035, -0.01, 0.025) * flip if t < THROWN else (Vector3(-0.3, 0.02, -0.66) if t < THROWN + 0.08 else Vector3(-0.36, -0.8, -0.3)) * flip, 1 - exp(-delta * (34 if t < THROWN else 13)))
+	left.rotation = Vector3(0.35, -0.35 * flip.x, -0.5 * flip.x) + Vector3(turn.x * 0.3, 0, 0)
+	var right: Node3D = me.grabbing[other] # to the tab, and away with it
+	right.position = right.position.lerp(Vector3(0.36, -0.8, -0.3) * flip if t < 0.16 or t > 0.62 else where + Vector3(0.045, 0.085, 0.03) * flip if t < OPENS else Vector3(0.16, 0.0, -0.36) * flip, 1 - exp(-delta * (20 if t < 0.62 else 9)))
+	right.rotation = Vector3(0.3, 0.5 * flip.x, 0.6 * flip.x)
 	if kit.once(OPENS):
 		arena.play("can_tab")
 		foam(me, where + Vector3(0, 0.07, 0), Color("fff4dc"), 14)
@@ -98,9 +104,9 @@ static func drink(kit: RefCounted, delta: float) -> void:
 	if kit.once(THROWN):
 		me.neck.speed += Vector3(-0.3, 0.5, 0)
 		arena.play("toss_can")
-		arena.toss(prop, me.camera.global_basis * Vector3(-3.5, 2.2, -5) + me.velocity, "can_drop")
+		arena.toss(prop, me.camera.global_basis * (Vector3(-3.5, 2.2, -5) * flip) + me.velocity, "can_drop")
 		if arena.coop:
-			arena.coop.net.tell("falls", ["can " + id, 0, me.camera.global_basis * Vector3(-3.5, 2.2, -5) + me.velocity])
+			arena.coop.net.tell("falls", ["can " + id, 0, me.camera.global_basis * (Vector3(-3.5, 2.2, -5) * flip) + me.velocity])
 		prop.queue_free()
 		kit.prop = null
 

@@ -2033,7 +2033,9 @@ func cut_limb(i: int, plane: Plane, way: Vector3) -> bool:
 	if not off:
 		return false
 	var with := hanging_from(i).filter(func(j: int) -> bool: return plane.is_point_over(pieces[j].mesh.global_transform * pieces[j].hinge))
-	var fell = arena.add_gib(off, off.cells, plane.normal * 1.5 + way * randf_range(2, 4) + Vector3.UP * randf_range(1.5, 3.5), with.map(func(j: int) -> Dictionary: return pieces[j]))
+	var goes := plane.normal * 1.5 + way * randf_range(2, 4) + Vector3.UP * randf_range(1.5, 3.5)
+	var fell = arena.add_gib(off, off.cells, goes, with.map(func(j: int) -> Dictionary: return pieces[j]))
+	arena.Graft.comes_off(fell, self, i, [off] + with.map(func(j: int) -> Dictionary: return pieces[j]), goes)
 	arena.rest.keep(fell, self, i, [off] + with.map(func(j: int) -> Dictionary: return pieces[j]))
 	for j: int in with:
 		vanish(pieces[j])
@@ -2159,7 +2161,7 @@ func settle(i: int) -> void:
 	var fell := Gore.loose(piece)
 	if fell.count(1) > 3:
 		arena.play("chunk", position)
-		arena.add_gib(piece, fell, (piece.mesh.global_position - arena.player.position).normalized() * 3 + Vector3.UP * 2)
+		arena.Graft.falls(self, i, fell, (piece.mesh.global_position - arena.player.position).normalized() * 3 + Vector3.UP * 2)
 	redraw(i)
 	if piece.left == 0 and i > 0: # the rest of the ragdoll hangs on the torso
 		for j in hanging_from(i):
@@ -2229,6 +2231,7 @@ func sever(i: int, speed_now: Vector3) -> void:
 		var limb: Node = off.get_child(1)
 		for k in rest.size() + 1: # which each of its meshes is
 			(limb if k == 0 else limb.get_child(k - 1 - rest.size())).set_meta("piece", ([i] + rest)[k])
+		arena.Graft.tag(off, self, i, [piece] + rest.map(func(j: int) -> Dictionary: return pieces[j])) # it may be of use to somebody
 	arena.rest.keep(off, self, i, [piece] + rest.map(func(j: int) -> Dictionary: return pieces[j])) # it isn't gone (rest.gd)
 	arena.play("rip", position)
 	remove_piece(i)
