@@ -855,8 +855,10 @@ func wheel(a, p) -> void:
 		p.position = b.middle_of
 		p.health = 1000
 		b.begin("coils")
+		var hung := false # off the roof, where you hang by one hand
 		for i in 60 * 6:
 			await physics_frame
+			hung = hung or p.edge.how != ""
 			if how == "out" and b.act == "coils" and b.t > b.COIL.gathers * 0.7: # while there's still a way out
 				var off: Vector3 = (p.position - b.goal) * Vector3(1, 0, 1)
 				var to: Vector3 = off.normalized() if off.length() > 0.3 else Vector3.RIGHT
@@ -865,7 +867,9 @@ func wheel(a, p) -> void:
 					p.dodged = 0.0
 			if b.act == "winds" or not a.is_roof(p.position):
 				break
-		check((p.health < 960) == (how == "stay"), "it closes round you: %s (%d health)" % [how, p.health])
+		if p.edge.how:
+			p.edge.ends()
+		check((p.health < 960 or hung) == (how == "stay"), "it closes round you: %s (%d health)" % [how, p.health])
 
 	# Everything you have works on it
 	var useless := []

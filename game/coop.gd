@@ -880,6 +880,16 @@ func hear(from: int, what: String, v: Array) -> void:
 		"lean", "chain", "chain_goes", "rail", "loosens", "crane_home":
 			if v and v[0] is int and arena.crane and arena.crane.number == v[0]:
 				arena.crane.hear(what, v)
+		"hangs": # they went over the edge
+			if fits(v, [TYPE_INT]) and v[0] == arena.wave and mates.has(from) and not arena.next:
+				arena.hud.announce("%s WENT OVER\nF at the edge takes their hand" % name_of(from))
+		"wrist": # a friend's hand at the edge (wrist.gd)
+			if fits(v, [TYPE_INT, TYPE_INT]) and v[0] == net.me and mates.has(from):
+				if v[1] in [3, 4]:
+					if arena.player.edge.helping and arena.player.edge.helping.id == from:
+						arena.player.edge.helping.hears(v[1])
+				else:
+					arena.player.edge.wrist(from, v[1])
 		"knock": # they ran into somebody, maybe you
 			if fits(v, [TYPE_INT, TYPE_VECTOR3]) and v[0] == net.me and mates.has(from) and mates[from].global_position.distance_to(arena.player.position) < 4:
 				arena.player.fall.knocked(v[1])

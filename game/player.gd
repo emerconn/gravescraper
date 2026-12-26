@@ -19,6 +19,8 @@ const Ledge := preload("res://game/ledge.gd")
 const Reach := preload("res://game/reach.gd")
 const Sidestep := preload("res://game/sidestep.gd")
 const Peer := preload("res://game/peer.gd")
+const Edge := preload("res://game/edge.gd")
+const MEETS := Arena.SOLID | Arena.FENCE | Arena.ROOF | Kit.Mech.SUIT # what stops you
 const SPEED := 5.0
 const SPRINT := 1.5 # times as fast
 const SPRINT_TIME := 4.5 # seconds until you're out of breath
@@ -176,6 +178,7 @@ var holds := Holds.new(self) # who has hold of you
 var one := Onehand.new(self) # your gun, while the other hand is busy
 var grabs := Grabs.new(self) # what F takes hold of
 var reach := Reach.new(self) # your arm, in the mystery box
+var edge := Edge.new(self) # going over the edge, and hanging there
 var down := false # with no health left, and friends who can help you up
 var deaf := false # in the menu, while the game goes on for the others
 var stab := Stab.new(self) # what sat on your face, at the end of your arm
@@ -237,7 +240,7 @@ func bind(action: String, event: InputEvent) -> void:
 func _ready() -> void:
 	process_priority = -1 # before what's drawn on the screen, which follows the sights
 	collision_layer = Arena.PLAYER
-	collision_mask = Arena.SOLID | Arena.FENCE | Arena.ROOF | Kit.Mech.SUIT
+	collision_mask = MEETS
 	var shape := CollisionShape3D.new()
 	shape.shape = CapsuleShape3D.new()
 	shape.shape.radius = 0.4
@@ -279,6 +282,7 @@ func _physics_process(delta: float) -> void:
 		return
 	safe = maxf(safe - delta, 0.8 if holds.has("face") or holds.has("knife") else -1.0) # and a moment after it
 	flash_time -= delta
+	edge.watch(delta)
 	fall.step(delta)
 	reach.step(delta)
 	var move := Vector2.ZERO
@@ -305,8 +309,9 @@ func _physics_process(delta: float) -> void:
 			kit.keys()
 		if Input.is_action_just_pressed("jump") and is_on_floor():
 			holds.drop("throat") # you don't jump with 70 kilos on your arm
-		if Input.is_action_pressed("jump") and is_on_floor() and holds.can_you(Holds.JUMP):
+		if Input.is_action_pressed("jump") and is_on_floor() and holds.can_you(Holds.JUMP) and not edge.vault():
 			velocity.y = JUMP
+			edge.jumped = true
 			stamina -= 0.06 * float(sprinting)
 			body.speed.y -= 0.9 # knees bend first
 			arms.speed.y -= 1.1
@@ -319,6 +324,8 @@ func _physics_process(delta: float) -> void:
 		if held_for > 0:
 			speed *= weapon().stats.get("walk", 1.0)
 		speed *= (1 - aim * 0.4) * (0.85 if climb > 0.5 else 1.0)
+		if move and Engine.get_physics_frames() % 4 == 0:
+			edge.sways(basis * Vector3(move.x, 0, move.y))
 	var flat := walk(basis * Vector3(move.x, 0, move.y) * speed, delta)
 	if dodging > 0:
 		flat = lunge(delta)
@@ -333,7 +340,11 @@ func _physics_process(delta: float) -> void:
 	if arena.coop:
 		velocity = arena.coop.elbow(velocity)
 	var falling := velocity.y
-	move_and_slide()
+	if edge.how:
+		edge.step(delta)
+	else:
+		move_and_slide()
+		edge.left_at = velocity
 	climb = lerpf(climb, get_real_velocity().y if is_on_floor() and in_air == 0 else 0.0, 1 - exp(-delta * 12))
 	if is_on_floor() and in_air > 0.1: # landed: your knees give, and it costs you your speed
 		var hard := clampf(-falling / 9.0, 0.2, 1.6)
@@ -357,6 +368,7 @@ func _physics_process(delta: float) -> void:
 	move_grip(delta)
 	fall.pose(delta)
 	arena.lean.pose(delta)
+	edge.pose()
 	shown_was = shown
 	shown = [position, head.position, head.rotation - carry.at * arena.hud.movement.value, gun.transform]
 	limbs.step(delta)
@@ -378,6 +390,12 @@ func _process(delta: float) -> void:
 		behind = Vector3.ZERO
 	head.position = basis.inverse() * behind + shown_was[1].lerp(shown[1], t)
 	head.rotation = shown_was[2].lerp(shown[2], t) + carry.at * arena.hud.movement.value
+	if edge.how:
+		edge.show(t, delta)
+	elif edge.helping:
+		edge.helping.show(delta)
+	elif edge.levels > 0:
+		edge.looks_up(delta)
 	if axe:
 		axe.draw_at()
 	if suit:
@@ -619,7 +637,7 @@ func take_aim(delta: float) -> void:
 
 # Around a corner, but never into a wall.
 func lean_out(delta: float) -> void:
-	var to := 0.0 if arena.over or sprinting or fall.helpless() else Input.get_axis("lean_left", "lean_right")
+	var to := 0.0 if arena.over or sprinting or fall.helpless() or edge.how else Input.get_axis("lean_left", "lean_right")
 	if to:
 		var from := global_position + Vector3.UP * EYES
 		var hit: Dictionary = arena.ray(from, from + basis.x * signf(to) * (LEAN.x + 0.25), Arena.WORLD)
@@ -709,7 +727,7 @@ func move_weapon(delta: float) -> void:
 	var held_by_one := smoothstep(0, 1, limbs.out) * (1 - one.much) # with nothing else to do, or it's onehand.gd's
 	var long: float = 0.65 - weapon().stats.muzzle * 0.65
 	var wall: Dictionary = arena.ray(camera.global_position, camera.global_position - camera.global_basis.z * long, Arena.WORLD)
-	close = lerpf(close, (1 - camera.global_position.distance_to(wall.position) / long) if wall else 0.0, 1 - exp(-delta * 12))
+	close = lerpf(close, (1 - camera.global_position.distance_to(wall.position) / long) if wall and not edge.how else 0.0, 1 - exp(-delta * 12)) # hanging from the edge it has its own way (edge.gd)
 	drift_was = drift
 	drift = (wrist.at + sway + kick.at + one.arm.at) * Vector3(1, 1, 0)
 	var hip := Transform3D(Basis.from_euler(drift + Vector3(0, 0, wrist.at.z + sway.z + kick.at.z) + Vector3(-out * 0.9, out * 0.3, out * 0.4) + moved[1] + Vector3(0.02, 0.05, -0.16) * held_by_one + Vector3(1.1, 0.25, 0.3) * close),
@@ -1008,6 +1026,7 @@ func seize(by: Node3D) -> void:
 		h.position = Vector3(side * 0.4, -0.7, -0.3)
 		camera.add_child(h)
 		grabbing.append(h)
+		h.visible = side > 0 or not edge.how # that one can't leave the stone
 
 # Something takes both of them, and your gun is put away. If it's only your left one, you go on shooting (onehand.gd).
 func hands_full() -> bool:
@@ -1033,6 +1052,9 @@ func struggle(delta: float) -> void:
 		grip = 0
 		neck.speed += Vector3(-3, 0, 1)
 		body.speed.z -= 1.2
+		if edge.how:
+			edge.tears_off(leech)
+			return
 		stab.take(leech)
 
 func move_grip(delta: float) -> void:
@@ -1690,7 +1712,7 @@ func grab(s: Dictionary) -> void:
 		e.grab(at)
 	arena.rest.pulled(at, s.radius)
 	arena.burst(at, Color(s.glow), 40)
-	if not caught and not (ledge.over > 0 and arena.debt.blast(aimed + Vector3.UP, s.radius)) and s.has("stone"): # it plucks them off the wall
+	if not caught and not (ledge.out_there() and arena.debt.blast(aimed + Vector3.UP, s.radius)) and s.has("stone"): # it plucks them off the wall
 		smith.tear_out(aimed)
 
 # Each flies from where it floats to the point you're aiming at. The nearest goes first and they come down one after another.
@@ -1759,6 +1781,7 @@ func swing_it(lands: Callable) -> void:
 	for e in in_front("enemies", MELEE.reach):
 		if e.upset is Arena.Enemy.Brink: # you step in and put your weight behind it
 			velocity += ((e.position - position) * Vector3(1, 0, 1)).normalized() * 8
+			edge.yours()
 			break
 	get_tree().create_timer(MELEE.lands, false).timeout.connect(lands)
 
@@ -1944,6 +1967,10 @@ func hurt(damage: int, from: Vector3, bite := false) -> void:
 		return
 	if holds.has("throat") and holds.on.throat.catches(damage, from): # whoever you're holding got that
 		return
+	if edge.how and not bite:
+		damage = edge.takes(damage, from)
+		if damage <= 0:
+			return
 	damage = smith.blocks(damage, from) if not bite else damage
 	safe = HURT_DELAY
 	trophies = 0
@@ -1961,10 +1988,13 @@ func hurt(damage: int, from: Vector3, bite := false) -> void:
 	wrist.speed += Vector3(away.z * 2.5 - 1.2, -away.x * 3.6, -away.x * 3.4)
 	if not limbs.place.is_valid(): # what it only touched
 		limbs.out *= 0.3
+	var out_there: Dictionary = ledge.edge if ledge.over > 0.55 and not bite else {}
 	ledge.let_go()
 	arena.play("wounded" if bite else "gut_punch", null, 1.11 - minf(damage / 100.0, 0.31))
 	if health > 0:
 		arena.play("pain" if damage < 22 else "winded_hit", null, randf_range(0.87, 1.12))
+		if out_there: # you had your belly on the stone, and somebody behind you
+			edge.shoved(out_there.out, "push")
 		return
 	if "wind" in perks:
 		lose_sodas()
@@ -1975,6 +2005,13 @@ func hurt(damage: int, from: Vector3, bite := false) -> void:
 		arena.play("second_wind")
 		arena.hud.announce("SECOND WIND\nit took every soda you had")
 		return
+	if edge.how and edge.how != "falls":
+		edge.lets_go()
+		return
+	done_for(from)
+
+# With no health left: friends can still help you up. Alone it's over.
+func done_for(from: Vector3) -> void:
 	if arena.coop and arena.coop.net.others():
 		down = true
 		lose_sodas()
@@ -1982,6 +2019,9 @@ func hurt(damage: int, from: Vector3, bite := false) -> void:
 		arena.play("down")
 		return
 	arena.game_over()
+	if edge.how: # you're falling already
+		return
+	var side := to_local(from)
 	var drops := create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN) # onto your side
 	drops.tween_property(camera, "position:y", 0.3 - EYES, 0.5)
 	drops.tween_property(camera, "rotation:z", 1.1 * (1.0 if side.x > 0 else -1.0), 0.5)

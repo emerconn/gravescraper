@@ -479,6 +479,41 @@ for deed: String in ["lamp", "rise", "sky", "slap", "hold", "dark", "knock"]:
 	await watch.call("the tower: " + deed, 3.4)
 haunt.leaves()
 wave = wave_was
+await crowd.call(0)
+var was_at := player.position
+var ledge: Array = player.edge.nearest()
+player.position = ledge[0]
+player.rotation.y = atan2(ledge[1].off.x, ledge[1].off.z)
+await get_tree().create_timer(0.4).timeout
+player.edge.goes(ledge[1], "blow")
+await watch.call("over the edge", 1.4)
+for i in 6:
+	var e := put("walker", 0.0, 1.0)
+	e.position = player.edge.inside(i * 0.6 - 1.5) - player.edge.off * 1.2
+	e.speed = 1.7
+await watch.call("six of them at the edge, with boots and claws", 4.0)
+for i in 3:
+	if player.edge.in_reach():
+		player.edge.in_reach().hangs_on = i < 2
+		player.edge.use()
+	await watch.call("one pulled past you", 1.3)
+player.edge.hit()
+await watch.call("and off your leg", 0.8)
+player.edge.grip = 1.0
+var huge := put("brute", 0.0, 1.0)
+huge.position = player.edge.inside(0.2) - player.edge.off * 1.0
+huge.speed = 1.7
+await watch.call("a brute comes over the stone, and his fist", 5.0)
+player.edge.grip = 1.0
+var spits := put("spitter", 0.0, 1.0)
+huge.hurt(99999)
+spits.position = player.edge.inside(0.2) - player.edge.off * 1.0
+spits.speed = 1.7
+await watch.call("a spitter lets it run down on you", 5.0)
+player.edge.lets_go()
+await watch.call("and down", 3.0)
+player.position = was_at
+player.fall.how = ""
 go_to_floor(2)
 timer = 1e9
 alive = 1000

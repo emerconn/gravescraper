@@ -1969,14 +1969,16 @@ func spawn_enemy(kind := "") -> void:
 	if not legs and not e.boss and kind not in RARE:
 		e.start_legless()
 	alive += 1
-	var out_there: bool = player.ledge.over > 0 and prey == (coop.net.me if coop else 0)
-	var edge: Variant = way_over(near_to, player.ledge.edge.out if out_there else Vector3.ZERO) if not shell and not crane and (not coop or prey == coop.net.me) and legs and (wave > 1 or out_there and wave) and kind in ["walker", "runner", "spitter", "host"] and randf() < (0.6 if out_there else 0.28) else null
+	var out_there: bool = player.ledge.out_there() and prey == (coop.net.me if coop else 0)
+	var edge: Variant = way_over(near_to, player.ledge.where().out if out_there else Vector3.ZERO) if not shell and not crane and (not coop or prey == coop.net.me) and legs and (wave > 1 or out_there and wave) and kind in ["walker", "runner", "spitter", "host"] and randf() < (0.6 if out_there else 0.28) else null
+	if edge and out_there and player.edge.hangs() and player.edge.high > 1 and randf() < 0.5: # right under your boots
+		edge = player.edge.way_up()
 	if edge:
 		e.position = edge[0] + Vector3.DOWN * Enemy.DEPTH
 		e.ground = edge[0].y
 		e.lands_at = edge[0]
 		e.vaults = edge[1]
-		if out_there and e.vaults.dot(player.ledge.edge.out) > 0.5:
+		if out_there and e.vaults.dot(player.ledge.where().out) > 0.5:
 			debt.starts_below(e)
 	if how:
 		e.whose = prey if coop else -1
@@ -2040,6 +2042,9 @@ func hatch(host: Node3D) -> Leech:
 
 func earn(points: int) -> void:
 	if quiet or carriers.unpaid > 0 or crane and crane.holds_back(points):
+		return
+	if player.edge.how in ["over", "hangs", "up"]: # you get it once you're on your feet again
+		player.edge.owed += points
 		return
 	if twist() == "crowd" and not next:
 		points *= 2
@@ -2329,7 +2334,7 @@ func listen(delta: float) -> void:
 		rain.bus = "World"
 		rain.volume_db = -60
 		rain.play()
-	var hurt := maxf(clampf(1 - (player.health - 10) / 35.0, 0, 1), player.fall.stunned)
+	var hurt := maxf(clampf(1 - (player.health - 10) / 35.0, 0, 1), maxf(player.fall.stunned, player.edge.worn()))
 	cover = move_toward(cover, float(shell != null and shell.is_covered(player.position)), delta * 1.6)
 	var site := Mason.site_of(level)
 	gloom = move_toward(gloom, float(site != null and site.how.has("dark")), delta * 1.6)
@@ -2345,7 +2350,7 @@ func listen(delta: float) -> void:
 	ambience.volume_db = Sfx.LEVELS.wind - 45 * debt.still + 6 * player.ledge.over + city.now.wind * 5 - hush_db - cover * 7 + (-2 if Sfx.headphones else 1)
 	if city.kaboom.since < City.Kaboom.LEAVES:
 		ambience.volume_db += 8 * (1 - smoothstep(0, 1.65, absf(city.kaboom.due(player.position))))
-	ambience.volume_db += 7 * returning
+	ambience.volume_db += 7 * returning + player.edge.wind()
 	if gloom > 0 and city.kaboom.since > City.Kaboom.LEAVES:
 		ambience.volume_db -= 36 * gloom
 		rain.volume_db -= 36 * gloom
@@ -2696,6 +2701,7 @@ func explode(at: Vector3, reach: float, sound := "") -> void:
 	by_itself(show_blast.bind(at, reach, sound))
 
 func show_blast(at: Vector3, reach: float, sound: String) -> void:
+	player.edge.blast(at, reach)
 	if sound:
 		play(sound, at)
 	elif reach > 3:

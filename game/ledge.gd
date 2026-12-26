@@ -74,6 +74,13 @@ func after_him(who: Node3D) -> void:
 	if here and here.how != "glass" and me.arena.hud.movement.value > 0.3 and me.arena.near(me.position, GLANCE.alone).all(func(e: Node3D) -> bool: return e == who or e.upset != null or e.rising > 0):
 		glance = GLANCE.waits + GLANCE.lasts
 
+# Whether you're out over the edge and see down the wall: leaning there, or hanging from it by one hand (edge.gd). And where that is.
+func out_there(far := 0.0) -> bool:
+	return over > far or me.edge.how in ["over", "hangs", "falls"]
+
+func where() -> Dictionary:
+	return edge if over > 0 or not me.edge.how else {at = me.edge.top(me.edge.s) - me.edge.off * me.edge.deep - Vector3.UP * me.edge.high, out = me.edge.off, lip = me.edge.top(me.edge.s), how = "stone", pane = -1}
+
 func able() -> bool:
 	return off <= 0 and me.is_on_floor() and me.holds.now().is_empty() and me.fall.armed() and not me.down and not me.arena.over and me.dodging <= 0 and not me.dragged
 
@@ -86,6 +93,7 @@ func step(delta: float) -> void:
 		var here := find(me.position, -me.basis.z, GLANCE.near)
 		if here and (here.at - me.position).dot(here.out) > FAR - 0.08: # the last step to it
 			me.velocity = here.out * 5
+			me.edge.yours()
 	var move := Input.get_vector("left", "right", "forward", "back") if not me.arena.over else Vector2.ZERO
 	var down: float = -me.camera.rotation.x
 	var wants := false

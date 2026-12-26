@@ -34,6 +34,7 @@ const ALL := {
 	knife = {rank = 7, needs = LEFT | RIGHT | FACE, leaves = MOVE | JUMP | LOOK, pace = 0.55, away = true}, # and killing it (stab.gd)
 	knocked = {rank = 6, needs = ALL_OF_YOU, leaves = LOOK}, # over, by a friend
 	sewn = {rank = 6, needs = LEGS | FACE, leaves = DODGE | JUMP | LOOK | SHOOT | USE | HURT}, # the arms of the rest of them (heap.gd). V beats it off, and a dodge tears you loose. Parasites wait as long as it has you (leech.gd)
+	edge = {rank = 6.5, needs = LEGS | LEFT, leaves = LOOK | SHOOT | HURT, pace = 0.0}, # you hang from it by one hand (edge.gd). A parasite gets at your face all the same
 	fist = {rank = 5, needs = LEGS | FACE, leaves = DODGE | JUMP | LOOK | SHOOT | USE | HURT}, # the climber's
 	rope = {rank = 4, needs = LEGS, leaves = DODGE | JUMP | LOOK | SHOOT | USE | HURT}, # the hurler's hook. A dodge gets you off it
 	leg = {rank = 4, needs = LEGS, leaves = DODGE | JUMP | LOOK | SHOOT | USE | HURT}, # the stone hand of whoever is the tower (haunt.gd). A dodge tears you loose
@@ -41,6 +42,7 @@ const ALL := {
 	jaws = {rank = 3, needs = LEGS | LEFT, leaves = LOOK | SHOOT | HURT}, # and something in there has it
 	haul = {rank = 2, needs = LEFT, leaves = MOVE | DODGE | JUMP | LOOK | SHOOT | HURT}, # what you've dragged out of there (reach.gd)
 	sleeve = {rank = 3, needs = LEGS | LEFT, leaves = DODGE | LOOK | SHOOT | HURT}, # somebody you pushed over the edge, and he hangs on it (brink.gd)
+	wrist = {rank = 3, needs = LEGS | LEFT, leaves = LOOK | SHOOT | HURT, pace = 0.0}, # of a friend who hangs there (wrist.gd)
 	pocket = {rank = 2, needs = LEFT | RIGHT, leaves = MOVE | JUMP | LOOK | HURT, pace = 0.55, away = true}, # something on 3 or 4 (kit.gd)
 	soda = {rank = 2, needs = LEFT | RIGHT, leaves = MOVE | JUMP | LOOK | HURT, pace = 0.55, away = true},
 	cord = {rank = 2, needs = LEFT | RIGHT, leaves = MOVE | JUMP | LOOK | HURT, pace = 0.55, away = true}, # of a generator
@@ -103,7 +105,7 @@ func one_hand() -> bool:
 	return ALL.keys().any(func(held: String) -> bool: return ALL[held].needs & (LEFT | RIGHT) == LEFT and has(held))
 
 func clash(a: String, b: String) -> bool:
-	return a != b and ALL[a].needs & ALL[b].needs != 0
+	return a != b and ALL[a].needs & ALL[b].needs != 0 and not ("edge" in [a, b] and "face" in [a, b])
 
 # Whether it could have you now. If not, it has to wait, or miss.
 func free_for(what: String) -> bool:
@@ -135,6 +137,7 @@ func drop(what: String) -> void:
 		"face": me.leech.slip()
 		"knife": me.stab.lose()
 		"pocket", "soda", "cord": me.kit.cancel()
+		"knocked": me.fall.how = ""
 		_:
 			if on.has(what):
 				var who: Variant = on[what]

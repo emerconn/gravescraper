@@ -981,7 +981,10 @@ func paint_prompt() -> void:
 	var high := 56.0 + more.size() * 22
 	var poor: bool = usable and not stands and arena.cash < arena.shop.price()
 	var swings := exp(-asked_for * 7) * cos(asked_for * 19) # it's held up to you
-	ink.draw_set_transform(Vector2(ink.size.x / 2, ink.size.y * 0.72 + swings * 50), -0.018 + swings * 0.12)
+	var at := Vector2(ink.size.x / 2, ink.size.y * 0.72)
+	if arena.player.edge.how or arena.player.edge.helping: # out of the way of your hand, and of a friend's face
+		at = Vector2(ink.size.x - wide / 2 - 40, ink.size.y * 0.46)
+	ink.draw_set_transform(at + Vector2(0, swings * 50), -0.018 + swings * 0.12)
 	paper(Rect2(-wide / 2, -36, wide, high), PAPER if usable else PAPER.darkened(0.22), 3)
 	ink.draw_circle(Vector2(-wide / 2 + 12, -36 + high / 2), 4.5, Color("1a120c"))
 	var x := -(width + price) / 2 + 6

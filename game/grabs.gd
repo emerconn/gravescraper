@@ -12,9 +12,11 @@ const Holds := preload("res://game/holds.gd")
 const Throat := preload("res://game/throat.gd")
 const Reach := preload("res://game/reach.gd")
 const Axe := preload("res://game/axe.gd")
+const Wrist := preload("res://game/wrist.gd")
 # The first one that's there is it. near: metres. ahead: how much in front of you: 1 is exactly where you look, 0 beside you. early: how
 # long before that a press of F still counts, in seconds.
 const ALL := {
+	wrist = {near = 1.9, ahead = 0.0}, # of a friend who hangs from the edge (wrist.gd)
 	rail = {early = 0.4}, # something to hold on to, when the floor leans or is about to (lean.gd)
 	axe = {near = 2.1, ahead = 0.55, early = 0.25}, # in somebody's skull, or standing in the floor (axe.gd)
 	shop = {}, # whatever you walk up to and use: it knows itself how near (shop.gd)
@@ -82,7 +84,8 @@ func says(kind: String, thing: Variant) -> String:
 # What the paper tag says: about this, or about what has you.
 func tag() -> String:
 	var urgent: String = me.holds.says()
-	return urgent if urgent else says(what, it) if what else ""
+	var said := urgent if urgent else says(what, it) if what else ""
+	return said if said else me.edge.offers()
 
 # A line under that.
 func more() -> Array[String]:
@@ -151,6 +154,14 @@ func take_warhead(w: Node3D) -> void: arena.carriers.kick_it(w, false)
 func find_rail() -> Variant: return arena.crane if arena.crane and arena.lean.may_grab() != null else null
 func says_rail(_crane: Node3D) -> String: return "[F] Hold on"
 func take_rail(_crane: Node3D) -> void: arena.lean.take(arena.lean.may_grab())
+
+func find_wrist() -> Variant:
+	if not arena.coop or me.edge.how or not me.fall.armed():
+		return null
+	return closest(arena.coop.mates.values().filter(func(m: Node3D) -> bool: return m.hanging and m.visible and not m.away), ALL.wrist.near, ALL.wrist.ahead)
+
+func says_wrist(m: Node3D) -> String: return "[F] Take %s by the wrist" % arena.coop.name_of(arena.coop.mates.find_key(m))
+func take_wrist(m: Node3D) -> void: Wrist.new(me, m, arena.coop.mates.find_key(m))
 
 func find_shop() -> Variant: return arena.shop
 func says_shop(s: Node3D) -> String: return s.prompt()

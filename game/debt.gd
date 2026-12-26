@@ -95,7 +95,7 @@ func me() -> int:
 # Somebody has fallen past the edge, alive or not. Returns whether it should go on falling, because somebody may be looking.
 func over(e: Node3D) -> bool:
 	var wall_there := has_wall(maxi(arena.wave, 1)) # or it falls into the street like everybody else
-	var watched: bool = wall_there and arena.player.ledge.over > 0 or homes.values().any(func(h: Dictionary) -> bool: return absf((e.position - h.at).dot(h.along) - h.s) < 5 and absf((e.position - h.at).dot(h.out)) < 5)
+	var watched: bool = wall_there and arena.player.ledge.out_there() or homes.values().any(func(h: Dictionary) -> bool: return absf((e.position - h.at).dot(h.along) - h.s) < 5 and absf((e.position - h.at).dot(h.out)) < 5)
 	if e.pieces.size() >= e.own and not e.boss and not e.giant and e.kind not in ["leech", "crow", "gargoyle", "floater"]:
 		var lives: bool = e.health > 0 and survives(e)
 		var r := record(e, lives, me())
@@ -404,7 +404,7 @@ func _physics_process(delta: float) -> void:
 			face_to_face()
 	if awake > 0 or seen or Engine.get_physics_frames() % 3 == 0:
 		fall_past()
-	var looks: bool = arena.player.ledge.over > 0 and has_wall(maxi(arena.wave, 1))
+	var looks: bool = arena.player.ledge.out_there() and has_wall(maxi(arena.wave, 1))
 	if looks and not seen:
 		look_over()
 	elif seen and not looks:
@@ -437,7 +437,7 @@ func _physics_process(delta: float) -> void:
 
 # You lean out: they're under you, wherever that is.
 func look_over() -> void:
-	var edge: Dictionary = arena.player.ledge.edge
+	var edge: Dictionary = arena.player.ledge.where()
 	var at: Vector2i = arena.cell_of(edge.at - edge.out * 0.5)
 	var way := Vector2i(roundi(edge.out.x), roundi(edge.out.z))
 	if arena.map.get(at, " ") != " " and arena.map.get(at + way, " ") == " " and (not homes.has(me()) or homes[me()].cell != at or homes[me()].way != way) and climbing.all(func(r: Dictionary) -> bool: return r.state == "climbs"):
@@ -451,11 +451,11 @@ func look_over() -> void:
 
 func tell_home() -> void:
 	if arena.coop and homes.has(me()):
-		arena.coop.net.tell("wall", [arena.wave, homes[me()].cell, homes[me()].way, homes[me()].s, arena.player.ledge.over > 0])
+		arena.coop.net.tell("wall", [arena.wave, homes[me()].cell, homes[me()].way, homes[me()].s, arena.player.ledge.out_there()])
 
 # Whether somebody is out there over the edge, looking at them.
 func leans(by: int) -> bool:
-	return arena.player.ledge.over > 0.2 if by == me() else homes.has(by) and homes[by].get("leans", false)
+	return arena.player.ledge.out_there(0.2) if by == me() else homes.has(by) and homes[by].get("leans", false)
 
 # Puts everybody where they'd be by now.
 func snap() -> void:
@@ -605,7 +605,7 @@ func starts_below(e: Node3D) -> void:
 func scale_wall(e: Node3D, delta: float) -> void:
 	var r: Dictionary = e.get_meta("scales")
 	var out: Vector3 = e.vaults
-	var up: float = SCALES * (1 if arena.player.ledge.over > 0 else 2.5) * (0.3 + 1.4 * sin(r.stride) ** 2) * delta
+	var up: float = SCALES * (1 if arena.player.ledge.out_there() else 2.5) * (0.3 + 1.4 * sin(r.stride) ** 2) * delta
 	e.below -= up
 	r.stride += up * TAU / 1.5
 	r.sees = minf(r.sees + delta, 1.0) if e.below < 6 else 0.0
@@ -877,7 +877,7 @@ func crumbles(edge: Array, much: float) -> void:
 
 # What the display says when you're at the edge and have never seen one of them.
 func prompt() -> String:
-	return "[W] On into the edge, and look down: something hangs there" if hint and arena.player.ledge.over <= 0 and phase == "" else ""
+	return "[W] On into the edge, and look down: something hangs there" if hint and not arena.player.ledge.out_there() and phase == "" else ""
 
 # How many have come up to the edge without anybody noticing yet (hud.gd).
 func unnoticed() -> int:

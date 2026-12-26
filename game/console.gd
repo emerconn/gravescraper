@@ -24,11 +24,12 @@ tip [degrees]       the floor leans the way you look, 14 if you don't say. 0 is 
 kill                kills every zombie
 thrown [how many]   so many of those you threw off are on their way back up
 clear               finishes this floor, so you can see the coffins
+edge [1|-1]         throws you over the nearest edge, on a rig also of the walkways
 sound <name>        plays a sound
 haunt <lamp, door, rise, roof, sky, slap, hold, dark, knock or off>   what somebody with a phone could do to you. haunt invite: the code
 Names can be shortened: give grav. Tab fills them in."""
 const DROPS := {nuke = {what = "bomb", name = "A warhead"}, ammo = {what = "ammo", name = "Belts and a crate"}, axe = {what = "axe", name = "An axe"}}
-const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "floor", "back", "tip", "kill", "thrown", "clear", "sound", "haunt", "help"]
+const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "floor", "back", "tip", "kill", "thrown", "clear", "edge", "sound", "haunt", "help"]
 
 var arena: Node3D
 var out := Label.new()
@@ -288,6 +289,13 @@ func run(line: String) -> String:
 		"thrown":
 			arena.debt.owe(clampi(number, 1, arena.debt.MOST))
 			return "%d on the wall. Lean over the edge. They arrive %s" % [arena.debt.climbing.size(), "once only a few are left here" if arena.debt.left == 0 else "in %d floors" % arena.debt.left]
+		"edge": # over it, wherever that is
+			var there: Array = p.edge.nearest(int(arg))
+			if not there or p.edge.how:
+				return "Not now"
+			p.position = there[0]
+			p.edge.goes(there[1], "blow")
+			return "Hold on"
 		"clear":
 			if arena.next:
 				return "It's clear already"

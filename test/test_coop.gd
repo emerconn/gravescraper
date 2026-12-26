@@ -1445,6 +1445,152 @@ func grip() -> void:
 			check(await until(func() -> bool: return not m.loose[which].visible, 3), "and it's gone when they drop it")
 		await all_at("gone " + part)
 
+# One hangs from the edge, and the other sees that, takes them by the wrist, pulls them up, or lets go.
+func hangs() -> void:
+	await in_order([0, 1])
+	await enter_room()
+	a.timer = INF
+	for e in a.coop.roll.values():
+		e.hurt(9999)
+	a.to_spawn = 5
+	var p = a.player
+	p.god = true
+	p.position = Vector3(18, 0, 20 + who)
+	var mate := func(): return a.coop.mates.values()[0]
+	var tap := func(key: String) -> void:
+		Input.action_press(key)
+		await frames(3)
+		Input.action_release(key)
+	var there: Array = p.edge.nearest()
+	await wait(0.5)
+	await all_at("begin")
+	for round in 3:
+		if who == 0:
+			p.position = there[0]
+			await wait(0.3)
+			p.edge.grip = 1.0
+			p.edge.goes(there[1], "blow")
+			await wait(1.4)
+			check(p.edge.hangs(), "ONE hangs there")
+		else:
+			p.position = there[0] - there[1].off * 1.0 + there[1].off.cross(Vector3.UP) * 0.2
+			p.rotation.y = atan2(-there[1].off.x, -there[1].off.z)
+			check(await until(func() -> bool: return mate.call().hanging, 5), "TWO knows")
+			await wait(1.2)
+			var m = mate.call()
+			var head: Vector3 = m.parts[-1].global_position
+			var out: float = (head - there[1].foot).dot(there[1].off)
+			check(out > 0.4 and head.y < there[1].foot.y + there[1].high + 0.3 and m.parts[3].global_position.y < head.y - 0.7, "TWO sees ONE hanging outside the wall (%.2f m out)" % out)
+			check("wrist" in p.grabs.tag(), "and what F does: %s" % p.grabs.tag())
+		await all_at("hangs %d" % round)
+		match round:
+			0: # up you come
+				if who == 1:
+					await tap.call("use")
+					check(await until(func() -> bool: return p.edge.helping != null, 2), "TWO takes ONE's wrist")
+					var off := 9.0
+					for k in 90:
+						await physics_frame
+						off = minf(off, p.limbs.palm.global_position.distance_to(p.edge.helping.theirs()) if p.edge.helping else 9.0)
+						if off < 0.2:
+							break
+					check(off < 0.25 and p.holds.one_hand() and p.holds.can_you(p.holds.SHOOT), "and really has it, with the other hand free (%.2f m)" % off)
+					check(await until(func() -> bool: return not mate.call().hanging and p.edge.helping == null, 5), "until ONE is up")
+				else:
+					check(await until(func() -> bool: return p.edge.by >= 0, 5), "ONE feels it")
+					check(await until(func() -> bool: return p.edge.how == "", 4) and p.is_on_floor(), "and is on the roof again")
+			1: # or down you go
+				if who == 1:
+					await tap.call("use")
+					await wait(0.62)
+					await tap.call("use")
+					check(p.edge.helping != null and p.edge.helping.gone >= 0 and not p.limbs.grips, "TWO opens that hand")
+					var high: float = mate.call().parts[-1].global_position.y
+					await wait(1.0)
+					check(mate.call().parts[-1].global_position.y < high - 2 and p.camera.rotation.x < -0.5, "and looks after ONE, on the way down (%.1f m, %.2f, %s)" % [high - mate.call().parts[-1].global_position.y, p.camera.rotation.x, p.edge.helping])
+					check(await until(func() -> bool: return p.edge.helping == null, 2), "and gets up again")
+				else:
+					p.god = false
+					p.health = 100
+					p.safe = 0
+					check(await until(func() -> bool: return p.edge.how == "falls", 5), "and ONE falls")
+					check(await until(func() -> bool: return p.edge.how == "" and p.health == 60, 5), "all the way, and comes to by the stairs")
+					p.fall.how = ""
+					p.god = true
+			2: # torn away
+				if who == 1:
+					await tap.call("use")
+					await wait(0.5)
+					p.fall.how = ""
+					p.holds.take("rope", RefCounted.new())
+					p.holds.on.clear()
+					check(p.edge.helping == null, "something tears TWO away")
+				else:
+					check(await until(func() -> bool: return p.edge.by >= 0, 5), "ONE is held")
+					await until(func() -> bool: return p.edge.by < 0, 5)
+					check(p.edge.hangs() and p.edge.grip > 0.2, "and has the stone in time")
+					await wait(0.3)
+					p.edge.ends()
+					p.position = there[0] - there[1].off * 2
+		await all_at("over %d" % round)
+	# F while ONE is still on the way over: TWO's hand is there when ONE lands
+	if who == 1:
+		await until(func() -> bool: return not mate.call().hanging, 5)
+	await all_at("again")
+	if who == 0:
+		p.position = there[0]
+		p.edge.steady = 0.0
+		p.edge.grip = 1.0
+		await wait(0.6)
+		p.edge.goes(there[1], "push")
+		check(await until(func() -> bool: return p.edge.by >= 0, 2.5), "somebody has ONE as soon as they hang there")
+		check(await until(func() -> bool: return p.edge.how == "", 4) and p.is_on_floor(), "and pulls ONE up")
+	else:
+		p.position = there[0] - there[1].off * 1.0
+		check(await until(func() -> bool: return mate.call().hanging, 6), "TWO sees ONE go over")
+		await tap.call("use")
+		check(p.edge.helping != null and await until(func() -> bool: return p.edge.helping == null or p.edge.helping.sure, 1) and p.edge.helping != null, "and ONE knows about that hand")
+		check(await until(func() -> bool: return p.edge.helping == null, 6), "until ONE is up again")
+	await all_at("caught")
+	# Nobody hunts you while you're in the menu
+	if who == 0:
+		p.god = false
+		p.health = 100
+		p.position = there[0]
+		await wait(0.3)
+		p.edge.goes(there[1], "blow")
+		await wait(1.0)
+		var e = put("walker", p.edge.inside(0.3) - there[1].off * 0.8, 0)
+		await until(func() -> bool: return p.edge.above.any(func(w) -> bool: return w.mood == "looms"), 8)
+		var grip: float = p.edge.grip
+		var health: int = p.health
+		a.hud.console.show()
+		await wait(3)
+		check(p.edge.hangs() and p.edge.grip > grip - 0.01 and p.health >= health and p.edge.above.is_empty(), "in the menu you hang there and nothing happens to you (%.2f, %.2f, %d, %d, %d)" % [grip, p.edge.grip, health, p.health, p.edge.above.size()])
+		a.hud.console.hide()
+		p.god = true
+		p.edge.ends()
+		e.hurt(9999)
+	await all_at("menu")
+	# Somebody who's gone leaves nobody hanging by their hand
+	if who == 0:
+		p.position = there[0]
+		await wait(0.3)
+		p.edge.goes(there[1], "blow")
+		check(await until(func() -> bool: return p.edge.by >= 0, 8), "once more")
+		a.coop.mates.values()[0].hide()
+		a.coop.end()
+		check(await until(func() -> bool: return p.edge.by < 0, 3) and p.edge.how != "falls", "and if the line breaks you have the stone")
+	else:
+		await until(func() -> bool: return mate.call().hanging, 5)
+		await wait(1.6)
+		p.position = there[0] - there[1].off * 1.0
+		await wait(0.2)
+		await tap.call("use")
+		check(p.edge.helping != null, "TWO has ONE again: %s, %s, %.1f m" % [p.holds.now(), p.grabs.tag(), mate.call().global_position.distance_to(p.position)])
+		await wait(1.0)
+	await all_at("end")
+
 # ONE has an arm in the mystery box: TWO sees that, sees what moves in there, can't use it, and pulls ONE out by the collar.
 func reach() -> void:
 	await in_order([0, 1])

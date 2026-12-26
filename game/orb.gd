@@ -57,7 +57,7 @@ func _physics_process(delta: float) -> void:
 	life -= delta
 	if hit and hit.collider == arena.player:
 		arena.player.hurt(10, position - velocity)
-	elif hit and hit.collider.get("clutch"): # whoever you're holding
+	elif hit and hit.collider.get("clutch"): # whoever you're holding, or who stands over you at the edge
 		hit.collider.clutch.catches(10, position - velocity)
 	elif hit and missed and not at_them and (hit.collider is CharacterBody3D or hit.collider.has_meta("zombie")):
 		burns(hit.collider if hit.collider is CharacterBody3D else hit.collider.get_meta("zombie"))

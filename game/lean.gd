@@ -200,7 +200,7 @@ func show(delta: float) -> void:
 func straighten() -> void:
 	var up := turned(tip)
 	for e: Node3D in arena.get_tree().get_nodes_in_group("enemies"):
-		if e.parts or e.rising > 0 or e.boss or e.kind in ["crow", "leech", "floater", "gargoyle"] or not e.is_physics_processing():
+		if e.parts or e.rising > 0 or e.boss or e.kind in ["crow", "leech", "floater", "gargoyle"] or not e.is_physics_processing() or e.clutch and arena.player.edge.how: # that one is on top of you, at the edge (tread.gd)
 			continue
 		e.body.basis = e.basis.inverse() * up * e.basis * Basis.from_scale(Vector3.ONE * e.size)
 

@@ -200,6 +200,15 @@ func step(delta: float) -> void:
 		for n: Node3D in [hips] + legs[0] + legs[1]:
 			n.visible = not me.fall.legs_away()
 	touch(delta)
+	if me.edge.how or me.edge.helping:
+		facing_was = facing
+		facing = lerp_angle(facing, me.rotation.y, 1 - exp(-delta * 7))
+		bob_was = me.bob
+		if me.edge.how:
+			me.edge.dangle(feet, delta)
+		else:
+			me.edge.helping.lies(feet)
+		return
 	var here := me.position
 	var flat := Vector3(me.velocity.x, 0, me.velocity.z)
 	var speed := flat.length()
@@ -481,7 +490,7 @@ func show_hand(t: float) -> void:
 	var at := from.origin.lerp(to.origin, e) + Vector3.UP * sin(e * PI) * 0.05
 	if on in ["rail", "wall"]: # it shakes when you drag it along
 		at.y += randfn(0, 0.0025 * minf(me.velocity.length() / 4, 1))
-	palm.transform = Transform3D(Basis(turn).scaled(Vector3.ONE * lerpf(0.65, 0.9, e)), at)
+	palm.transform = Transform3D(Basis(turn).scaled(Vector3.ONE * lerpf(0.65, 0.9 if not me.edge.how else 1.3, e)), at)
 	palm.position += me.camera.global_basis * short_of(-1, me.camera.global_transform.affine_inverse() * (palm.transform * grip_of(palm).get_meta("wrist")))
 
 # --- Holding one off ---
@@ -563,7 +572,7 @@ func contact() -> Transform3D:
 
 # What each hand is doing at the moment, or null if it isn't there: on a parasite, touching something, or on the gun.
 func hand_of(side: int) -> Node3D:
-	if me.grabbing:
+	if me.grabbing and not (side and me.edge.how):
 		return me.grabbing[side]
 	if me.fall.hand and side == int(me.fall.side() < 0):
 		return me.fall.hand
@@ -580,6 +589,10 @@ func hand_of(side: int) -> Node3D:
 # ends. A shoulder comes along when you reach for something, as long as you don't see it.
 func socket(side: float, wrist: Vector3) -> Vector3:
 	var stance: float = STANCE.get(me.weapon().id, 0.8) * float(me.hands.size() == 1) * (1.0 + me.draw * 0.5)
+	if side < 0 and me.edge.how: # you hang by it, so it's up beside your ear
+		var up: Vector3 = -me.edge.EYES
+		up += (wrist - up).normalized() * clampf(wrist.distance_to(up) - ARM * EASY, 0, GIVES)
+		return Vector3(up.x, up.y, maxf(up.z, -0.02))
 	var root := Vector3(side * (0.21 - 0.05 * stance), -0.25 + 0.03 * stance * -side, SHOULDER)
 	var to := wrist - root
 	root += to.normalized() * clampf(to.length() - ARM * EASY, 0, GIVES)
@@ -644,6 +657,8 @@ func show_arms() -> void:
 				var long: float = collar.distance_to(arm[0])
 				cape.transform = along(collar, arm[0], eyes.basis.y, long)
 				cape.scale.z = long / SHAPES.cape[0].z * 1.1
+		if i and me.edge.how and hand == palm: # your wrist, when your sleeve no longer covers it
+			me.edge.show_wrist(arms[1][1], wrist)
 
 # How an arm folds with the wrist there and the forearm coming from that way: shoulder, elbow, and how many times too long it is.
 # off: away from a wall, or your elbow would be in it.
@@ -695,8 +710,12 @@ func show_at(base: Vector3, t: float) -> void:
 	var turn := Basis(Vector3.UP, lerp_angle(facing_was, facing, t))
 	var high := clampf(minf(me.EYES + me.swayed.y, me.head.position.y + 0.1) + me.camera.position.y - 0.68, 0.14, HIPS + 0.04) # you sit down if your head goes that low
 	var middle: Vector3 = base + me.basis.z * (BEHIND + 0.1 * me.dash + (HIPS - high) * 0.35) + me.basis.x * (me.swayed.x * 0.7 + me.lean * 0.14) + Vector3.UP * high
-	var lies: float = smoothstep(0, 1, me.ledge.over) # on the edge, with your belly on the stone and your legs off the floor
+	var lies: float = smoothstep(0, 1, me.ledge.over) if not me.edge.how and not me.edge.helping else 0.0 # on the edge, with your belly on the stone and your legs off the floor
 	middle += me.ledge.shift() * Vector3(1, 0, 1) * 0.5 + Vector3.UP * 0.42 * lies
+	if me.edge.how:
+		middle = me.edge.hips()
+	elif me.edge.helping:
+		middle = me.edge.helping.hips()
 	hips.transform = Transform3D(turn * Basis(Vector3.RIGHT, -0.14 * me.dash - 1.3 * lies), middle + Vector3.UP * 0.05)
 	show_shade(middle)
 	for i in 2:

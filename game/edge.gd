@@ -1,0 +1,1275 @@
+extends RefCounted
+# The edge of the tower, for you too. A blow with weight behind it, a jump or your own dodge takes you over it, never a step. You always
+# catch it: your left hand slams onto the stone, your whole weight comes down on that arm, and there you hang, 120 metres over the
+# street, with a gun in the other hand (onehand.gd). They come to the edge and lean over it, or climb onto it and lift a boot (tread.gd).
+# F takes one of them by the ankle, V kicks, A and D take you along, Space pulls you up, and when your hand has slid off the stone
+# you fall (`lets_go`).
+#
+# You yourself (`me.position`) never leave the roof: you stay right inside the edge without a body to bump into, so everything that asks
+# which cell you're on, or where to go to get you, finds you there. Only what you see and what's seen of you hangs outside: `eyes`,
+# and with them your arms, your gun and your legs. So use `me.camera` for where you really are.
+#
+# `s` is where your hand is along the edge, in metres from where you went over, `off` points away from the tower, `along` to your right
+# when you look at the wall, and `top(s)` is the outer rim of the stone.
+
+const Arena := preload("res://game/arena.gd")
+const Tread := preload("res://game/tread.gd")
+const Wrist := preload("res://game/wrist.gd")
+const FLAT := Vector3(1, 0, 1)
+const REACH := 0.62 # metres from your middle to where the floor ends, when you meet it
+const HARD := 4.4 # metres a second a blow has to add, to take you over. Being hit by one of them adds up to 2.6
+const FLUNG := 0.85 # seconds you go on flying after that
+const RUN_UP := 0.55 # metres a dodge needs before it carries you over a parapet
+const MEANT := 0.5 # and how much you have to look out over it: the cosine of 60 degrees. If not, the stone holds you
+const TIMES := {over = 0.74, turns = 0.2, catches = 0.5, up = 1.2, falls = 1.7, shuffle = 0.4}
+const SKIDS := 0.16 # metres your hand slides over the stone before it holds
+const LASTS := 23.0 # seconds you can hang still
+const KICKS := [0.0028, 0.0165] # of your grip, times how hard your gun kicks (KICK in player.gd), for each shot: a light gun and a heavy one
+const LAST := 0.34 # of your grip, from where on it shows how bad it is
+const LOOKS := 0.25 # and here your eyes go up to your hand, once
+const COMES_BACK := 14.0 # seconds on your feet until your arm is as good as new
+const LONG := [0.73, 0.61] # from your shoulder to your wrist: worn out it's drawn straight and you hang low, at first you still hold yourself up
+const CLEAR := [0.34, 0.46] # metres from the wall to your eyes, at least: worn out, and at first
+const DEEP := [-0.03, 0.05] # and how far in on the stone your hand is
+const HEAVE := 0.52 # metres each time you move it along
+const COSTS := {stamp = 0.15, claw = 0.03, blow = 0.1, fist = 0.2, acid = 0.02, shuffle = 0.012, ankle = 0.075, arm = 0.045, tug = 0.05} # of your grip. ankle: all of him hangs on it
+const RESTS := 1.6 # seconds until the next one comes, once you've shot one of them down
+const STEADY := 2.0 # and in which nobody throws you over again after you've climbed up
+const FELL := 40 # health it costs you to fall, until falling is a part of the run
+const EYES := Vector3(0.22, 0.09, -0.08) # from the shoulder you hang by to your eyes, the way you face
+const HIPS := 0.74 # how far those are under your eyes
+const HOLDS := 1.3 # seconds a friend has you by the wrist before they pull
+const SWAYS := 1.6 # seconds before you sway again at an open edge
+const SLOPE := 20.0 # degrees the floor has to lean, and you slide off it (lean.gd)
+const BIG := 3.4 # metres an explosion reaches that takes you over. Smaller ones only make you sway
+const PINNED := 0.3 # seconds with your weight against the parapet, until the tag says you could go over it
+const TEACHES := 2 # times it says what you can do
+
+var me: CharacterBody3D
+var arena: Node3D
+var how := "" # over, hangs, up, falls. Empty while you're on your feet
+var t := 0.0
+var why := "" # you went over: blow, jump, dodge, gale, push
+# The edge you hang from, or would go over
+var foot := Vector3.ZERO # where the floor ends
+var off := Vector3.ZERO
+var along := Vector3.ZERO
+var side := Vector2i.ZERO
+var high := 0.0 # of what stands there: a parapet, a kerb, or nothing
+var deep := 0.0
+var floor_no := 0 # of a rig: -1 below, 1 above
+var level: Node3D
+var s := 0.0
+var hop := Vector2.ZERO # your hand on its way along: from, to
+var hopped := 9.0 # seconds since that began
+# Your arm
+var grip := 1.0
+var seen_grip := 1.0 # what you see of it. It goes in jerks
+var shot := 9.0 # seconds since you last fired
+var grunt := 2.0
+var slides := false # your hand does, right now
+var looks := 0.0 # seconds your eyes still go to your hand
+var looked := false
+var owed := 0 # what they paid you while you hung there. You get it on your feet
+var eyes := Vector3.ZERO
+var eyes_was := Vector3.ZERO
+var from := Vector3.ZERO # where they were when it began
+var to := Vector3.ZERO # and where you'll stand
+var pace_up := 1.0 # how much faster you come up, with somebody to pull
+var swing := Arena.Player.Spring.new(15, 1.7) # how far you swing from where you'd hang
+var drop := Arena.Player.Spring.new(130, 11) # your arm gives and takes: y
+var hand := Transform3D() # the glove, and where it was a step ago
+var hand_was := Transform3D()
+var patch: MeshInstance3D # leather on the back of it, which you look at from below
+var glow: OmniLight3D # the street's, from below, or you couldn't tell a black boot from the night
+var skin: MeshInstance3D # and your wrist, once it has come out of your sleeve
+var yaw_left := 0.0 # radians your arm still turns you round by
+var pitch_left := 0.0
+var turned := 0.0 # share of that
+var roll := 0.0 # of what you see, on your way over
+var nod := 0.0
+var spins := 1.0 # to which side
+var legs := [Arena.Player.Spring.new(24, 2.2), Arena.Player.Spring.new(19, 1.9)] # right and left, behind the rest of you
+var kicked := 9.0 # seconds since you kicked with your right one
+var struggles := 0.0 # how much your legs work, 0-1
+# Those who are after you
+var above: Array[Tread] = [] # on the stone, or bent over it
+var below: Array[Tread] = [] # on your leg, the first one on you and the next one on him
+var taken: Tread # whom you have by the ankle
+var look_again := 0.0
+var own := false # it's really you they hit, and not the roof where you stand for everybody else
+# Before you go
+var flung := Vector3.ZERO # a blow threw you that way
+var flung_for := 0.0
+var left_at := Vector3.ZERO # how fast you went after the last step
+var ran := 0.0 # metres into a dodge
+var stopped := false # the stone held you
+var steady := 0.0
+var pinned := 0.0 # seconds you've been pushing against an edge
+var spaced := 0.0 # seconds Space has been down
+var jumped := false
+var swayed := 9.0
+var quiet := 0.0 # seconds until somebody else comes
+var asked := -1 # the friend who reached for you while you were still on your way
+var by := -1 # and the one who has you by the wrist
+var by_for := 0.0
+var helping: Wrist # and the one you have
+var levels := 0.0 # seconds in which your eyes come up again after that
+
+func _init(player: CharacterBody3D) -> void:
+	me = player
+
+# Whether you hang there, and can fight.
+func hangs() -> bool:
+	return how == "hangs"
+
+func top(at: float) -> Vector3:
+	return foot + along * at + off * deep + Vector3.UP * high
+
+# Where you'd stand.
+func inside(at: float) -> Vector3:
+	return foot + along * at - off * 0.46
+
+# How bad it is: your heart pounds and the rest of the world goes quiet (arena.listen).
+func worn() -> float:
+	return 0.0 if how in ["", "up"] else 0.8 if how == "over" else 1.0 if how == "falls" else smoothstep(0.75, 0.15, grip) * 0.95
+
+# How much more wind there is out here (arena.listen).
+func wind() -> float:
+	return 0.0 if how in ["", "up"] else 14.0 if how == "falls" else 7.0
+
+# --- Finding one ---
+
+func stands(c: Vector2i, no: int) -> bool:
+	return arena.map.get(c, " ") not in " #c/" if no == 0 else arena.rig != null and Vector3i(c.x, no, c.y) in arena.rig.rig.decks
+
+# Whether you can hold on to it from outside there. Along a wall you can, though there's no way up.
+func goes_on(c: Vector2i, no: int) -> bool:
+	return arena.map.get(c, " ") != " " if no == 0 else stands(c, no)
+
+# The edge you'd go over from there that way: {foot, off, side, high, deep, no, pane}, or nothing. near: metres to where the floor ends.
+func find(at: Vector3, way: Vector3, near := REACH) -> Dictionary:
+	arena = me.arena
+	var flat := (way * FLAT).normalized()
+	var ground: float = arena.level.position.y
+	var no := roundi((at.y - ground - 0.4) / Arena.Rig.HIGH) if arena.rig else 0
+	var y: float = ground + no * Arena.Rig.HIGH
+	var c := Vector2i(floori(at.x / Arena.CELL), floori(at.z / Arena.CELL))
+	if flat == Vector3.ZERO or at.y - y > 1.9 or at.y - y < -0.3 or not stands(c, no) or arena.next and absf(me.climb) > 0.5:
+		return {}
+	var best := {}
+	var most := 0.5
+	for s_to: Vector2i in Arena.Floors.WAYS:
+		var out := Vector3(s_to.x, 0, s_to.y)
+		var middle: Vector3 = arena.cell_center(c.x, c.y) + out * Arena.CELL / 2
+		var far := (middle - at).dot(out)
+		if flat.dot(out) <= most or far > near or arena.map.get(c + s_to, " ") != " " or no and stands(c + s_to, no) or arena.rig and is_way_on(c, s_to, no):
+			continue
+		var found := look_at_edge((at + out * far) * FLAT + Vector3.UP * y, out)
+		if found:
+			found.merge({off = out, side = s_to, no = no, cell = c})
+			best = found
+			most = flat.dot(out)
+	return best
+
+# A ramp leaves there, or another one arrives.
+func is_way_on(c: Vector2i, way: Vector2i, no: int) -> bool:
+	var r: Dictionary = arena.rig.rig
+	return no == 0 and [c, way] in r.gates or no != 0 and r.ramps.any(func(p: Dictionary) -> bool:
+		return p.top == c and p.way == way and p.level == no or p.top + p.way * (arena.rig.LONG + 1) == c and p.way == -way and p.level - 1 == no)
+
+# What stands there, and whether there's nothing but air behind it.
+func look_at_edge(at: Vector3, out: Vector3) -> Dictionary:
+	var stone: Dictionary = arena.ray(at + out * 0.45 + Vector3.UP * 2.6, at + out * 0.45 + Vector3.DOWN * 0.3, Arena.WORLD)
+	var tall := clampf(stone.position.y - at.y, 0, 9) if stone else 0.0
+	var wide := Arena.PARAPET_W if stone else 0.0
+	if tall > Arena.PARAPET_H + 0.15: # a lamp stands on it, or it's a wall
+		return {}
+	var lip := at + out * wide + Vector3.UP * tall
+	if arena.ray(at - out * 0.3 + Vector3.UP * (tall + 0.6), lip + out * 1.1 + Vector3.UP * 0.6, Arena.WORLD) \
+			or arena.ray(lip + out * 0.1 + Vector3.DOWN * 0.4, lip + out * 1.0 + Vector3.DOWN * 0.4, Arena.SOLID) \
+			or arena.ray(lip + out * 0.5, lip + out * 0.5 + Vector3.DOWN * 4.0, Arena.SOLID):
+		return {} # there's no room out there, or somewhere to land
+	for k: float in [-0.5, 0.5]: # nor beside you
+		var by_you := at + out.cross(Vector3.UP) * k
+		if arena.ray(by_you - out * 0.3 + Vector3.UP * (tall + 0.5), by_you + out * 1.2 + Vector3.UP * (tall + 0.5), Arena.WORLD):
+			return {}
+	var pane := -1
+	if arena.shell and tall > 1.0: # only through a window
+		var here: Vector3 = arena.shell.to_local(at)
+		for p: Dictionary in arena.shell.panes:
+			if p.out.dot(out) > 0.9 and absf((here - p.at).dot(out)) < 1.0 and absf((here - p.at).dot(out.cross(Vector3.UP))) < p.wide / 2:
+				pane = p.i
+		if pane < 0:
+			return {}
+	return {foot = at, high = tall, deep = wide, pane = pane}
+
+# Whether the stone is there, further along, and nothing in the way.
+func holds_at(at: float) -> bool:
+	var c := cell_at(at)
+	if not goes_on(c, floor_no) or arena.map.get(c + side, " ") != " " or floor_no and stands(c + side, floor_no) or arena.rig and is_way_on(c, side, floor_no):
+		return false
+	var lip := top(at)
+	if high > 0:
+		var stone: Dictionary = arena.ray(lip - off * 0.1 + Vector3.UP * 1.0, lip - off * 0.1 + Vector3.DOWN * 0.3, Arena.WORLD)
+		if not stone or absf(stone.position.y - lip.y) > 0.08:
+			return false
+	var here := top(s) + off * 0.4 + Vector3.DOWN * 0.4
+	return not arena.ray(here, lip + off * 0.4 + Vector3.DOWN * 0.4 + along * 0.3 * signf(at - s), Arena.SOLID)
+
+func cell_at(at: float) -> Vector2i:
+	var p := foot + along * at - off * 0.3
+	return Vector2i(floori(p.x / Arena.CELL), floori(p.z / Arena.CELL))
+
+# Where you can stand up again, near your hand: nothing in the way, not even a gravestone. INF if there's nowhere.
+func room(near := 1.0) -> Vector3:
+	var ask := PhysicsShapeQueryParameters3D.new()
+	ask.shape = CapsuleShape3D.new()
+	ask.shape.radius = 0.36
+	ask.shape.height = 1.6
+	ask.collision_mask = Arena.SOLID | Arena.ROOF
+	for k in ceili(near / 0.25) * 2 + 1:
+		var at := s + (k + 1) / 2 * 0.25 * (1 if k % 2 else -1)
+		if not stands(cell_at(at), floor_no):
+			continue
+		for back: float in [0.0, 0.16, 0.45]: # there may be a railing
+			ask.transform.origin = inside(at) - off * back + Vector3.UP * 1.0
+			if me.get_world_3d().direct_space_state.intersect_shape(ask, 1).is_empty():
+				return inside(at) - off * back
+	return Vector3.INF
+
+# The nearest one to you, for the console and the tests: where you'd stand, and what `find` says about it.
+func nearest(no := 0) -> Array:
+	arena = me.arena
+	var best := []
+	var least := INF
+	for c: Vector2i in arena.map:
+		if not stands(c, no):
+			continue
+		for way: Vector2i in Arena.Floors.WAYS:
+			var out := Vector3(way.x, 0, way.y)
+			var at: Vector3 = arena.cell_center(c.x, c.y) + out * 0.5 + Vector3.UP * (arena.level.position.y + no * Arena.Rig.HIGH)
+			var far := at.distance_to(me.position)
+			if far < least and arena.map.get(c + way, " ") == " ":
+				var e := find(at, out)
+				if e:
+					best = [at, e]
+					least = far
+	return best
+
+# --- Before you go over ---
+
+# Sixty times a second, before you move. What isn't you moving yourself is a push.
+func watch(delta: float) -> void:
+	arena = me.arena
+	swayed += delta
+	flung_for -= delta
+	steady -= delta
+	spaced = spaced + delta if Input.is_action_pressed("jump") else 0.0
+	if helping:
+		helping.step(delta)
+	if how == "":
+		grip = minf(grip + delta / COMES_BACK, 1)
+	var push: Vector3 = (me.velocity - left_at) * FLAT
+	if push.length() > HARD and me.dodging <= 0 and me.velocity.dot(push) > push.length() * 2: # it has to move you, not only stop you
+		flung = me.velocity
+		flung_for = FLUNG
+	if me.dodging > 0:
+		ran += left_at.length() * delta
+	else:
+		ran = 0.0
+		stopped = false
+	if me.is_on_floor():
+		jumped = false
+	if how or me.suit or me.down or arena.over:
+		pinned = 0.0
+		return
+	leans_on(delta)
+	if flung_for > 0 and steady <= 0:
+		meets(flung, "blow")
+	elif me.dodging > 0:
+		var e := find(me.position, me.dodge_way)
+		if e and (-me.basis.z).dot(e.off) > MEANT and (e.high < 0.6 or ran > RUN_UP):
+			goes(e, "dodge")
+		elif e and e.high > 0.1 and ran > 0.2 and not stopped:
+			holds_you(e)
+	elif arena.lean.far > SLOPE and arena.lean.grip == null and arena.lean.pours_out() and me.is_on_floor(): # the floor drops, and you had nothing to hold on to
+		var e := find(me.position, arena.lean.way)
+		if e and not arena.ray(e.foot - e.off * 0.5 + Vector3.UP * 0.8, e.foot + Vector3.UP * 0.8, Arena.SOLID): # nor a railing
+			goes(e, "slide")
+	elif jumped and me.velocity.dot(me.velocity_was) > 0 and (me.velocity * FLAT).length() > 1.6 and me.in_air > 0.05:
+		meets(me.velocity, "jump")
+
+# Call this when you've changed `me.velocity` yourself and it was no blow: a step after somebody you've pushed, a lunge.
+func yours() -> void:
+	left_at = me.velocity
+
+func meets(way: Vector3, what: String) -> bool:
+	var e := find(me.position, way, REACH + way.length() / 60)
+	return not e.is_empty() and goes(e, what)
+
+# You went for it without looking, and the stone is in the way. That close.
+func holds_you(e: Dictionary) -> void:
+	stopped = true
+	me.dodging = minf(me.dodging, 0.06)
+	var into: Vector3 = me.basis.inverse() * e.off
+	me.body.speed += into * 3.4 + Vector3.DOWN * 0.8
+	me.neck.speed += Vector3(into.z * 3.6, 0, -into.x * 3.2)
+	me.arms.speed += Vector3(-into.x * 1.2, 2.4, 0.8)
+	me.wrist.speed += Vector3(3.0, randf_range(-2, 2), -into.x * 4.0)
+	me.shake = maxf(me.shake, 0.9)
+	arena.play("shoulder", null, 0.8, 3)
+	arena.play("spall", null, 0.9, -4)
+	crumbs(e.foot + e.off * e.deep + Vector3.UP * e.high, 34, e.off, 3.2)
+
+# Which way you mean to go, by the keys you hold.
+func wish() -> Vector3:
+	var keys := Input.get_vector("left", "right", "forward", "back")
+	return (me.basis * Vector3(keys.x, 0, keys.y)).normalized() if keys.length() > 0.4 else Vector3.ZERO
+
+# You push against it, or they push you, and there's one way left.
+func leans_on(delta: float) -> void:
+	var way := wish()
+	if way == Vector3.ZERO or not me.is_on_floor() or me.dodging > 0 or (me.velocity * FLAT).length() > 2.5:
+		pinned = 0.0
+	elif Engine.get_physics_frames() % 6 == 0:
+		var e := find(me.position, way, REACH + 0.12)
+		pinned = maxf(pinned, delta) if e and way.dot(e.off) > 0.7 else 0.0
+	if pinned > 0:
+		pinned += delta
+
+# Space, while you push towards it: over it you go, also from a standstill, and also backwards. True if that's what happened.
+func vault() -> bool:
+	if how or me.suit or spaced > 0.03: # only when you press it, not while you hold it down
+		return false
+	var way := wish()
+	var e := find(me.position, way, REACH + 0.2)
+	if not e or way.dot(e.off) < 0.6 or not goes(e, "jump"):
+		return false
+	arena.hud.learn.call("vault")
+	return true
+
+# What the tag says before that.
+func offers() -> String:
+	return "[SPACE] Over the edge" if pinned > PINNED and how == "" and arena.hud.learnt("vault") < TEACHES and me.holds.can_you(me.Holds.JUMP) else ""
+
+# Something hits you while you stand near an edge: a blast, the wind of a KABOOM, a friend. Returns whether that takes you over it.
+func shoved(way: Vector3, what := "blow", near := 1.5) -> bool:
+	if how or me.suit or me.down or me.arena.over or steady > 0:
+		return false
+	var e := find(me.position, way, near)
+	return not e.is_empty() and goes(e, what)
+
+# An explosion, if you can see it from where you are. Small ones only make you sway, or your own gun would throw you over.
+func blast(at: Vector3, reach: float, big := false) -> void:
+	var by_it: Vector3 = (me.position - at) * FLAT
+	if how or by_it.length() > reach * 0.85 or absf(me.position.y + 0.9 - at.y) > reach or me.arena.ray(at, me.position + Vector3.UP * 1.1, Arena.WORLD):
+		return
+	var way: Vector3 = by_it if by_it.length() > 0.1 else -me.basis.z
+	if not (big or reach >= BIG) or not shoved(way):
+		var into: Vector3 = me.basis.inverse() * way.normalized()
+		me.body.speed += into * 1.2
+		me.neck.speed += Vector3(into.z * 1.3, 0, -into.x * 1.3)
+
+# You walk up to one with nothing on it: your foot finds where it ends, your arms come up and you sway back.
+func sways(way: Vector3) -> void:
+	if swayed < SWAYS or not me.is_on_floor() or how:
+		return
+	var e := find(me.position, way, 0.56)
+	if not e or e.high > 0.1:
+		return
+	swayed = 0.0
+	var into: Vector3 = me.basis.inverse() * e.off
+	var falls: float = [-1.0, 1.0].pick_random()
+	me.body.speed += into * 1.5 + Vector3.DOWN * 0.7
+	me.neck.speed += Vector3(into.z * 1.9, 0, -into.x * 1.6 + falls * 0.9)
+	me.arms.speed += Vector3(falls * 0.8, 1.9, 0.5)
+	me.wrist.speed += Vector3(3.4, falls * 2.2, falls * 3.2)
+	me.velocity -= e.off * 1.6
+	arena.play("boot_catch", null, 1.1)
+	crumbs(e.foot, 12, e.off)
+
+# --- Over ---
+
+func goes(e: Dictionary, what: String) -> bool:
+	if not me.holds.take("edge", self):
+		return false
+	foot = e.foot
+	off = e.off
+	side = e.side
+	along = Vector3.UP.cross(off)
+	high = e.high
+	deep = e.deep
+	floor_no = e.no
+	level = arena.level
+	why = what
+	how = "over"
+	t = 0.0
+	s = 0.0
+	hop = Vector2.ZERO
+	hopped = 9.0
+	flung_for = 0.0
+	pinned = 0.0
+	stopped = false
+	looks = 0.0
+	looked = false
+	quiet = 0.0
+	asked = -1
+	grip = maxf(grip, 0.4)
+	seen_grip = grip
+	shot = 9.0
+	from = me.camera.global_position
+	eyes = from
+	eyes_was = from
+	swing.at = Vector3.ZERO
+	swing.speed = Vector3.ZERO
+	drop.at = Vector3.ZERO
+	drop.speed = Vector3.ZERO
+	above.clear()
+	below.clear()
+	taken = null
+	by = -1
+	me.position = Vector3(foot.x, me.position.y, foot.z) - off * 0.46
+	me.collision_layer = 0
+	me.collision_mask = 0
+	me.dodging = 0
+	me.velocity = Vector3.ZERO
+	me.sprinting = false
+	me.feet = me.rotation.y
+	# Your arm turns you to the wall, and to your hand.
+	var wants := atan2(off.x, off.z)
+	yaw_left = angle_difference(me.rotation.y, wants)
+	turned = 0.0
+	spins = signf(yaw_left) if absf(yaw_left) > 0.1 else [-1.0, 1.0].pick_random()
+	hand = Transform3D(me.camera.global_basis, me.camera.global_transform * Vector3(-0.25, -0.3, -0.35))
+	hand_was = hand
+	me.limbs.hold_on(glove, "open")
+	if not patch:
+		patch = Arena.mesh_box(Vector3(0.07, 0.012, 0.075), Arena.matte(Color("7a5634")), Vector3(0, 0.02, -0.018))
+		me.limbs.palm.get_child(0).add_child(patch)
+		skin = Arena.mesh_box(Vector3(0.05, 0.046, 0.14), Arena.matte(Color("b98a6c")))
+		me.limbs.add_child(skin)
+		glow = OmniLight3D.new()
+		glow.light_color = Color("ffa45c")
+		glow.light_energy = 1.7
+		glow.omni_range = 2.6
+		glow.omni_attenuation = 0.8
+		glow.light_specular = 0.0
+		me.limbs.add_child(glow)
+	glow.show()
+	patch.show()
+	for f: Dictionary in me.limbs.feet:
+		f.down = false
+	if e.pane >= 0:
+		arena.shell.break_pane(e.pane, off)
+	me.shake = maxf(me.shake, 0.5)
+	arena.play("gasp", null, 1.2, 4)
+	arena.play_for_all("whip", foot + Vector3.UP, 0.7, 4)
+	arena.hud.learn.call("edge")
+	if arena.coop:
+		arena.coop.net.tell("hangs", [arena.wave])
+	return true
+
+# Your hand is on the stone. On your way over it slides first, and then it holds.
+func catches() -> void:
+	var at := top(s) - off * (0.1 if how != "over" else SKIDS)
+	if how == "over":
+		arena.play("slide_hand", null, 0.62, 10)
+	arena.play_for_all("handhold", at, 1.35, -3)
+	arena.play("palm", null, 0.8, 5)
+	crumbs(at, 26, off, 3.0)
+	me.shake = maxf(me.shake, 0.7)
+
+# And all of you is on that hand.
+func jerks(much := 1.0) -> void:
+	drop.speed.y -= 3.6 * much
+	swing.speed += (off * 0.5 + along * spins * 0.5) * much
+	me.neck.speed += Vector3(1.6, 0, -spins * 1.2) * much
+	me.arms.speed += Vector3(0.4, -2.2, 0.3) * much
+	me.wrist.speed += Vector3(-3.0, 1.4 * spins, 2.4) * much
+	me.shake = maxf(me.shake, 1.0 * much)
+	for l in legs:
+		l.speed += (off * randf_range(0.6, 1.4) + Vector3.UP * 1.1) * much
+	struggles = 1.0
+	arena.play("gear_slam", null, 1.05, 2 * much)
+
+# --- Sixty times a second, instead of moving you ---
+
+func step(delta: float) -> void:
+	t += delta
+	shot += delta
+	hopped += delta
+	kicked += delta
+	grunt -= delta
+	if arena.level != level: # you were taken along to another floor
+		ends()
+		return
+	if arena.over and how != "falls":
+		return
+	quiet -= delta
+	if me.recoil.max() > 0.9 and shot > 0.05: # what it costs you is its kick
+		shot = 0.0
+		var hard: float = me.KICK.get(me.weapon().id, 0.5)
+		if hangs() and by < 0:
+			grip = maxf(grip - hard * lerpf(KICKS[0], KICKS[1], me.heft ** 2), 0)
+		swing.speed += me.camera.global_basis.z * hard * 0.4
+		drop.speed.y -= hard * 0.12
+	if not me.smith.haul:
+		swing.speed += (me.velocity * FLAT).limit_length(4) * 0.3 # whatever else pushes you
+	me.velocity = Vector3.ZERO
+	left_at = Vector3.ZERO
+	eyes_was = eyes
+	hand_was = hand
+	if taken and not taken.still():
+		taken = null
+	swing.step(Vector3.ZERO, delta)
+	swing.at = swing.at.limit_length(0.5)
+	drop.step(Vector3.ZERO, delta)
+	struggles = move_toward(struggles, 0, delta * 0.7)
+	match how:
+		"over": fly(delta)
+		"hangs": hang(delta)
+		"up": rise(delta)
+		"falls": fall(delta)
+	if how == "":
+		return
+	hand = reach_for(delta)
+	if eyes.distance_to(eyes_was) > 3:
+		eyes_was = eyes
+
+# Over it, past the stone, and down as far as your arm is long. Your hand hits the stone while you still fall, and slides.
+func fly(delta: float) -> void:
+	me.safe = maxf(me.safe, 0.35)
+	var u := clampf(t / TIMES.catches, 0, 1)
+	var past := top(s) + off * 0.33 + along * 0.17 + Vector3.UP * 0.19 # your elbow is still bent
+	var low := hangs_at() + Vector3.DOWN * 0.14
+	if u < 1:
+		eyes = from.bezier_interpolate(from + off * (past - from).dot(off) * 0.55 + Vector3.UP * 0.62, past + off * 0.55 + Vector3.UP * 0.62, past, u)
+	else:
+		eyes = past.lerp(low, clampf((t - TIMES.catches) / (TIMES.over - TIMES.catches), 0, 1))
+		crumbs(top(s) - off * skids(), 4, off, 2.4)
+	var arc := sin(minf(u * 1.05, 1) * PI)
+	roll = arc * 0.55 * spins
+	nod = arc * (0.45 if absf(yaw_left) < 1.6 else -0.62) # backwards you see the sky, and forwards the street
+	if t >= TIMES.catches and t - delta < TIMES.catches:
+		catches()
+	if t >= TIMES.over:
+		how = "hangs"
+		t = 0.0
+		roll = 0.0
+		nod = 0.0
+		looks = 0.55
+		drop.at.y = -0.14
+		jerks()
+		arena.play("winded_hit", null, 0.95)
+		if asked >= 0:
+			wrist(asked, 1)
+
+# How far your hand still is from where it will hold.
+func skids() -> float:
+	return SKIDS * (1 - smoothstep(TIMES.catches, TIMES.over, t)) if how == "over" else 0.0
+
+# From your hand down to your shoulder, and from there to your eyes. They go round that shoulder when you look about, so your arm
+# is always as long as it is.
+func hangs_at() -> Vector3:
+	var to_eyes: Vector3 = me.basis * EYES
+	var e := smoothstep(0, 1, seen_grip)
+	var in_by := lerpf(DEEP[0], DEEP[1], e) - 0.055 # your wrist is nearer
+	var out := maxf(0.24, lerpf(CLEAR[0], CLEAR[1], e) - to_eyes.dot(off))
+	var down := sqrt(maxf(lerpf(LONG[0], LONG[1], e) ** 2 - (out + in_by) ** 2, 0.05))
+	return top(s_now()) + off * out + Vector3.DOWN * (down + 0.11 * spent()) + to_eyes
+
+# 0 as long as you can still hold on, and 1 when it's over: your hand turns, your wrist comes out of your sleeve, and all that
+# still holds you is the edge of a glove.
+func spent() -> float:
+	return clampf(1 - seen_grip / LAST, 0, 1) if how in ["hangs", "over"] and by < 0 else 0.0
+
+func s_now() -> float:
+	return lerpf(hop.x, hop.y, smoothstep(0.15, 1.2, hopped / TIMES.shuffle)) if hopped < TIMES.shuffle * 1.25 else s
+
+# Where your hand is while it's on its way.
+func hand_now() -> float:
+	return lerpf(hop.x, hop.y, smoothstep(0.1, 0.8, hopped / TIMES.shuffle)) if hopped < TIMES.shuffle else s
+
+func hang(delta: float) -> void:
+	if grip <= 0:
+		lets_go()
+		return
+	if me.smith.haul and pull_up(): # a rope has you
+		return
+	if away():
+		sent_off()
+	tire(delta)
+	eyes = hangs_at() + swing.at * arena.hud.movement.value + Vector3.UP * drop.at.y * lerpf(0.4, 1, arena.hud.movement.value)
+	eyes += off * 0.2 * smoothstep(0.4, 1.2, -me.camera.rotation.x) # you shove yourself off the wall to look down
+	var clear := (eyes - top(s)).dot(off)
+	eyes += off * maxf(0.24 - clear, 0)
+	if by >= 0:
+		eyes += (off * 0.2 + Vector3.UP * 0.06) * smoothstep(0, 0.5, by_for) # you hang from them now, out over the street
+		helped(delta)
+		return
+	var free: bool = hopped > TIMES.shuffle and not taken
+	var way := Input.get_axis("left", "right") * (1.0 if me.basis.x.dot(along) > -0.2 else -1.0)
+	if free and absf(way) > 0.5:
+		shuffle(signf(way))
+	elif free and Input.is_action_just_pressed("jump"):
+		pull_up()
+	hunt(delta)
+
+# Your hand slides over the stone, a little at a time.
+func tire(delta: float) -> void:
+	var fast := (1 + below.size() + float(me.leech != null)) / LASTS
+	if by >= 0 or away(): # a friend has you
+		fast = 0.0
+	if me.god:
+		grip = maxf(grip, 0.3)
+	grip = maxf(grip - fast * delta, 0)
+	var worn_by := seen_grip - grip
+	if slides or worn_by > (lerpf(0.035, 0.075, grip) if grip > LAST else 0.1) or grip <= 0:
+		slides = true
+		seen_grip = move_toward(seen_grip, grip, delta * 1.4)
+		if worn_by > 0.02 and randf() < 0.4:
+			crumbs(top(s) + along * randf_range(-0.08, 0.08), 2, off)
+		if seen_grip == grip:
+			slides = false
+			slips(0.35 + (1 - grip) * 0.5 if grip > LAST else 1.7)
+	if grip < LOOKS and not looked:
+		looked = true
+		looks = 0.55 * arena.hud.movement.value
+	if grunt <= 0:
+		grunt = lerpf(1.6, 3.4, grip) * randf_range(0.8, 1.2)
+		arena.play("effort" if grip > 0.45 else "struggle_up", null, randf_range(0.9, 1.1), lerpf(2, -5, grip))
+		struggles = maxf(struggles, 0.25 + 0.6 * (1 - grip))
+
+func slips(much: float) -> void:
+	arena.play("slide_hand", null, randf_range(0.7, 0.9), 9 * much)
+	drop.speed.y -= 1.1 * much
+	me.arms.speed.y -= 0.8 * much
+	crumbs(top(s), int(5 + 14 * much), off)
+
+# In the menu, while the others play on: nobody hunts you there, and nothing takes your grip.
+func away() -> bool:
+	return arena.coop != null and arena.coop.busy
+
+func sent_off() -> void:
+	for w: Tread in above + below:
+		w.leaves()
+	above.clear()
+	below.clear()
+	taken = null
+
+# Something costs you some of your grip at once.
+func loses(much: float) -> void:
+	if away() or by >= 0:
+		return
+	grip = maxf(grip - much, 0.0)
+	seen_grip = maxf(seen_grip - much, grip)
+	slips(clampf(much * 5, 0.3, 1))
+
+# Grit from the edge, into your eyes.
+func crumbs(at: Vector3, many: int, way := Vector3.ZERO, fast := 1.1) -> void:
+	var grit = arena.burst(at, Color("8d8578").darkened(randf() * 0.4), many, 0.026)
+	grit.shine = 0
+	grit.direction = way + Vector3.DOWN * 0.4
+	grit.spread = 60
+	grit.slowest = 0.2
+	grit.fastest = fast
+	grit.smallest = 0.3
+	grit.life = 1.1
+
+# --- Along the edge ---
+
+func shuffle(way: float) -> void:
+	if below.size() > 1 or not holds_at(s + HEAVE * way) or stood_on():
+		if hopped > 0.7:
+			hopped = 0.0 # it can't
+			hop = Vector2(s, s)
+			swing.speed += along * way * 0.7
+			arena.play("scuff", null, 0.9, 6)
+		return
+	hop = Vector2(s, s + HEAVE * way)
+	s = hop.y
+	hopped = 0.0
+	grip = maxf(grip - COSTS.shuffle, 0)
+	swing.speed -= along * way * 0.9
+	struggles = 0.8
+	for l in legs:
+		l.speed += along * way * randf_range(0.6, 1.4) + Vector3.UP * 0.5
+	me.cooldown = maxf(me.cooldown, TIMES.shuffle * 0.8)
+	var c := cell_at(s)
+	if stands(c, floor_no):
+		me.position = Vector3(foot.x, me.position.y, foot.z) + along * s - off * 0.46
+	arena.play("glove", null, 0.8, 5)
+	arena.get_tree().create_timer(TIMES.shuffle * 0.75, false).timeout.connect(func() -> void:
+		if hangs():
+			crumbs(top(s), 8, off)
+			drop.speed.y -= 0.8
+			arena.play("palm", null, 0.95, 2))
+
+# --- Up ---
+
+# Whether somebody is on your hand, or would push you back down.
+func stood_on() -> bool:
+	return above.any(func(w: Tread) -> bool: return w.treads_on())
+
+func blocked() -> bool:
+	return not below.is_empty() or above.any(func(w: Tread) -> bool: return w.in_the_way())
+
+func pull_up(quick := 1.0) -> bool:
+	var at := room() if by < 0 else room(2.0)
+	if at == Vector3.INF:
+		return false
+	if by < 0 and blocked(): # they don't let you
+		if hopped > 0.6:
+			hopped = 0.0
+			hop = Vector2(s, s)
+			drop.speed.y += 2.2
+			struggles = 1.0
+			grip = maxf(grip - 0.03, 0)
+			arena.play("struggle_up", null, 1.1)
+		return false
+	how = "up"
+	t = 0.0
+	from = eyes
+	to = at
+	pace_up = quick
+	yaw_left = 0.0
+	pitch_left = -0.3 - me.camera.rotation.x # onto the stone, and over it
+	turned = 0.0
+	drop.speed = Vector3.ZERO
+	if by >= 0:
+		arena.coop.net.tell("wrist", [by, 3])
+	else:
+		arena.hud.learn.call("climb")
+	arena.play("push_up", null, 0.9, 3)
+	arena.play("cloth_grab", null, 0.8)
+	return true
+
+# An elbow over the edge, a knee, and you roll onto the roof.
+func rise(delta: float) -> void:
+	t += delta * (pace_up - 1)
+	var u := clampf(t / TIMES.up, 0, 1)
+	for w: Tread in above.duplicate():
+		if by < 0 and u < 0.45 and w.in_the_way():
+			how = "hangs"
+			t = 0.0
+			jerks(0.6)
+			return
+	var e := lerpf(0, 0.4, smoothstep(0, 0.34, u)) + 0.06 * smoothstep(0.34, 0.5, u) + 0.54 * smoothstep(0.5, 1, u)
+	var home: Vector3 = to + Vector3.UP * me.EYES
+	var rail := 0.8 if high < 0.6 else 0.0 # and you go over that
+	eyes = from.bezier_interpolate(top(s) + off * 0.42 + Vector3.UP * (0.5 + rail), top(s) - off * 0.25 + Vector3.UP * (0.62 + rail), home, e)
+	roll = sin(u * PI) * -0.12
+	struggles = 1.0 - u
+	for when: Array in [[0.34, "knee"], [0.52, "struggle_up"], [0.94, "land"]]:
+		if t / TIMES.up >= when[0] and (t - delta * pace_up) / TIMES.up < when[0]:
+			arena.play(when[1], null, 1.05)
+			crumbs(top(s), 10, off)
+			me.body.speed.y -= 0.7
+	if u > 0.7 and me.limbs.place.is_valid():
+		me.limbs.lets_go()
+	if u >= 1:
+		me.position = to + Vector3.UP * 0.02
+		ends()
+		steady = STEADY
+		me.body.speed.y -= 1.2
+		me.safe = maxf(me.safe, 0.7)
+
+# You're on your feet, or somewhere else altogether.
+func ends() -> void:
+	how = ""
+	roll = 0.0
+	nod = 0.0
+	yaw_left = 0.0
+	leave_them()
+	me.collision_layer = Arena.PLAYER
+	me.collision_mask = me.MEETS
+	me.velocity = Vector3.ZERO
+	left_at = Vector3.ZERO
+	me.limbs.lets_go()
+	patch.hide()
+	skin.hide()
+	glow.hide()
+	me.holds.end("edge")
+	me.head.position = Vector3.UP * me.EYES
+	me.in_air = 0.0
+	jumped = false
+	paid()
+
+# What those who went past you were worth, now that you can count it.
+func paid() -> void:
+	var much := owed
+	owed = 0
+	if much:
+		arena.earn(much)
+
+func leave_them() -> void:
+	sent_off()
+	by = -1
+	asked = -1
+
+# For holds.gd: something stronger has you, or it's over.
+func let_go() -> void:
+	if how in ["", "falls"]:
+		return
+	var at := room(3.0)
+	if arena.level == level:
+		me.position = (at if at != Vector3.INF else arena.cell_center(cell_at(s).x, cell_at(s).y) + Vector3.UP * inside(s).y) + Vector3.UP * 0.02
+	ends()
+
+# --- Down ---
+
+# Your hand comes off the stone. This is where the long fall belongs (last.gd, once it's there): until then it's short, dark, and
+# you come to by the stairs, badly hurt.
+func lets_go() -> void:
+	leave_them()
+	how = "falls"
+	t = 0.0
+	from = eyes
+	pitch_left = clampf(1.15 - me.camera.rotation.x, -0.2, 2.0)
+	yaw_left = 0.0
+	turned = 0.0
+	crumbs(top(s), 30, off, 2.5)
+	arena.play("slips", null, 1.5, -3)
+	arena.play_for_all("pain", eyes, 1.25, 4)
+	arena.play("plunge")
+	if not friends() and me.health <= FELL and not me.god:
+		me.health = 0
+		me.done_for(inside(s)) # and you fall on, all the way (grave.gd)
+
+func friends() -> bool:
+	return arena.coop != null and not arena.coop.net.others().is_empty()
+
+func fall(delta: float) -> void:
+	me.safe = maxf(me.safe, 0.5)
+	var gone := smoothstep(0, 1.4, t)
+	eyes = from + off * (0.9 * gone + 1.1 * t) + Vector3.DOWN * minf(8.5 * t * t, 29)
+	roll = 0.4 * gone * spins
+	struggles = 1.0
+	if t > 0.5 and t - delta <= 0.5: # it gets smaller, and then you turn over and see where you're going
+		yaw_left = angle_difference(me.rotation.y, atan2(-off.x, -off.z)) + spins * 0.4
+		pitch_left = -1.12 - me.camera.rotation.x
+		turned = 0.0
+	me.fall.lids = 1 - smoothstep(TIMES.falls - 0.35, TIMES.falls - 0.08, t) if not arena.over else 1.0
+	if t < TIMES.falls or arena.over:
+		return
+	var left: int = me.health if me.god else me.health - FELL
+	ends()
+	me.position = arena.by_stairs(0, 1.5) + Vector3.UP * (arena.level.position.y + 0.05)
+	me.fall.comes_to()
+	if left <= 0:
+		me.health = 0
+		me.done_for(me.position + me.basis.z)
+	else:
+		me.health = left
+		arena.play("collapse")
+
+# --- Where all of that puts you ---
+
+# After your head and your gun have moved, so everything else about them stays as it is.
+func pose() -> void:
+	if helping:
+		helping.pose()
+	if how == "":
+		return
+	var much: float = arena.hud.movement.value
+	me.head.position = me.basis.inverse() * (eyes - me.position)
+	me.head.rotation.z += roll * much
+	me.head.rotation.x = clampf(me.head.rotation.x + nod * lerpf(0.35, 1, much), -1.5 - me.camera.rotation.x, 1.5 - me.camera.rotation.x)
+	var hooks := sin(clampf(hopped / TIMES.shuffle, 0, 1) * PI) if hop.x != hop.y else 0.0 # your other arm holds you meanwhile
+	if how == "up":
+		hooks = maxf(hooks, sin(clampf(t / TIMES.up, 0, 1) * PI) * 0.8)
+	if hooks > 0:
+		me.gun.position += Vector3(-0.02, 0.05, 0.06) * hooks
+		me.gun.rotate_object_local(Vector3.RIGHT, 0.7 * hooks)
+		me.gun.rotate_object_local(Vector3.BACK, 0.4 * hooks)
+	if how in ["hangs", "up"]:
+		clear_of_wall()
+	else: # your stomach
+		me.camera.fov += 11 * (sin(clampf(t / TIMES.over, 0, 1) * PI) if how == "over" else smoothstep(0, 1.2, t)) * much
+
+# The stone is right before you, so your gun can't point at it: it goes up along the wall, and out of it.
+func clear_of_wall() -> void:
+	var view: Basis = me.basis * Basis.from_euler(me.head.rotation) * me.camera.basis
+	var grip_at: Vector3 = eyes + view * me.gun.position
+	var rim := top(s)
+	if grip_at.y > rim.y + 0.05:
+		return
+	var gap := (grip_at - rim).dot(off)
+	grip_at += off * maxf(0.13 - gap, 0)
+	gap = maxf(gap, 0.13)
+	var long: float = 0.65 * absf(me.weapon().stats.muzzle) + 0.06
+	var way: Vector3 = -(view * me.gun.basis).z.normalized()
+	if -way.dot(off) * long > gap and grip_at.y + way.y * long < rim.y + 0.04 and me.weapon().stats.get("mode") != "swing":
+		var aside := clampf(way.dot(along), -0.8, 0.8)
+		var up := -off * gap / long + along * aside
+		up += Vector3.UP * sqrt(maxf(1 - up.length_squared(), 0.0))
+		me.gun.basis = view.inverse() * Basis(Quaternion(way, up.normalized())) * view * me.gun.basis
+	me.gun.position = view.inverse() * (grip_at - eyes)
+
+# Your eyes are on your hand and the stone, whether you want that or not. much: how far they go there now, 0-1.
+# higher: and how far above it you look, in radians.
+func faces_hand(much: float, higher := 0.08) -> void:
+	var to: Vector3 = glove().origin - me.camera.global_position
+	me.camera.rotation.x = clampf(lerpf(me.camera.rotation.x, atan2(to.y, maxf(-to.dot(off), 0.12)) + higher, much), -1.5, 1.5)
+
+func looks_up(delta: float) -> void:
+	levels -= delta
+	me.camera.rotation.x = move_toward(me.camera.rotation.x, maxf(me.camera.rotation.x, -0.1), delta * 2.2)
+
+# Every frame: your arm turns you, and your eyes are on their way.
+func show(part: float, delta: float) -> void:
+	if how == "over":
+		if t > TIMES.turns and turned < 1:
+			var was := smoothstep(0, 1, turned)
+			turned = minf(turned + delta / (TIMES.catches - TIMES.turns), 1)
+			var turn := smoothstep(0, 1, turned) - was
+			me.rotate_y(yaw_left * turn)
+			faces_hand(turn / maxf(1 - was, 0.001))
+		elif turned >= 1:
+			faces_hand(1 - exp(-delta * 16))
+	elif looks > 0 and how == "hangs":
+		looks -= delta
+		var much := 1 - exp(-delta * (14.0 if not looked else 8.0))
+		if looked:
+			me.rotate_y(angle_difference(me.rotation.y, atan2(off.x, off.z)) * much)
+		if by < 0:
+			faces_hand(much, 0.08 if looked else 0.32 * smoothstep(0.4, 0.1, looks)) # then to who comes
+		else: # and to whoever has you by it
+			var face: Vector3 = arena.coop.mates[by].parts[-1].global_position - me.camera.global_position if arena.coop.mates.has(by) else Vector3.UP
+			me.camera.rotation.x = lerpf(me.camera.rotation.x, clampf(asin(clampf(face.normalized().y, -1, 1)), -0.2, 1.2), much)
+	elif turned < 1:
+		var before := smoothstep(0, 1, turned)
+		turned = minf(turned + delta / 0.62, 1)
+		if how == "up" and turned == 1 and pitch_left < 0: # and up again
+			pitch_left = 0.25
+			turned = 0.0
+		var now := smoothstep(0, 1, turned) - before
+		me.rotate_y(yaw_left * now)
+		me.camera.rotation.x = clampf(me.camera.rotation.x + pitch_left * now, -1.5, 1.5)
+	me.head.position = me.basis.inverse() * (eyes_was.lerp(eyes, part) - me.position)
+	glow.global_position = eyes + off * 0.3 + Vector3.DOWN * 0.45
+
+# --- Your hand ---
+
+func glove() -> Transform3D:
+	return hand_was.interpolate_with(hand, clampf(Engine.get_physics_interpolation_fraction(), 0, 1)) if not Engine.is_in_physics_frame() else hand
+
+# Round the rim of the stone, deep at first, and only just hooked over it when it has nearly slid off: then it's turned sideways, with
+# half of it over nothing. The arm trembles, not what you see. in_by: how far in it is while it still slides.
+func on_stone(at: float, in_by := 0.0) -> Transform3D:
+	var e := smoothstep(0, 1, seen_grip)
+	var last := spent()
+	var load := (0.25 + 0.75 * (1 - grip)) * (1.6 if shot < 0.4 else 1.0) + 0.5 * below.size() + 1.4 * last
+	var shaking := sin(t * 61) * 0.6 + sin(t * 47 + 1) * 0.5 + randfn(0, 0.3)
+	var up := lerpf(lerpf(1.2, 0.5, e), 0.1, smoothstep(0, 0.08, in_by)) # how steeply it points
+	var way := -off * cos(up) + Vector3.UP * sin(up)
+	var out := off * sin(up) + Vector3.UP * cos(up) # its back
+	var on: Transform3D = me.limbs.facing_it(top(at) + way * lerpf(-0.05, 0.035, e) + out * 0.02 - off * in_by + (off * 0.025 + Vector3.DOWN * 0.05) * last + along * shaking * 0.0028 * load, -out, way)
+	on.basis = Basis(off, 0.16 + shaking * 0.035 * load) * Basis(out, -1.1 * last) * on.basis
+	return on
+
+# Your wrist comes out of your sleeve when your hand hardly holds any more.
+func show_wrist(sleeve: MeshInstance3D, wrist: Vector3) -> void:
+	var by := 0.075 * smoothstep(0.05, 0.75, spent())
+	skin.visible = by > 0.002
+	var way := sleeve.global_basis.z.normalized()
+	skin.global_transform = Transform3D(sleeve.global_basis.orthonormalized(), wrist - way * 0.05)
+	sleeve.global_position -= way * by
+
+func reach_for(delta: float) -> Transform3D:
+	var on := on_stone(s)
+	match how:
+		"over": # it gropes about in front of you, and then it comes down on the stone
+			var u := smoothstep(0.26, TIMES.catches, t)
+			var open: Transform3D = me.camera.global_transform * Transform3D(Basis.from_euler(Vector3(0.9 + sin(t * 19) * 0.25, 0.25, 0.3)), Vector3(-0.17 + sin(t * 13) * 0.05, 0.03 + sin(t * 17) * 0.04, -0.46))
+			var there := on_stone(s, skids())
+			there = open.interpolate_with(there, u)
+			there.origin += Vector3.UP * 0.12 * sin(u * PI)
+			return there
+		"falls": # it reaches for you
+			return me.camera.global_transform * Transform3D(Basis.from_euler(Vector3(0.9, 0.1, 0.1 + sin(t * 9) * 0.1)), Vector3(-0.14, 0.06 + sin(t * 7) * 0.02, -0.5))
+	me.limbs.grips = by >= 0 or taken != null and taken.t > 0.06 and taken.t < Tread.PULL.sits # a fist round whatever that is
+	if taken:
+		return taken.where_my_hand_is(on)
+	if by >= 0:
+		return hand.interpolate_with(clasp(), 1 - exp(-delta * 16))
+	if hop.x != hop.y and hopped < TIMES.shuffle:
+		var u := clampf(hopped / TIMES.shuffle, 0, 1)
+		var there := on_stone(hand_now())
+		there.origin += Vector3.UP * sin(clampf(inverse_lerp(0.05, 0.85, u), 0, 1) * PI) * 0.13
+		return there
+	return on
+
+# --- Your legs, with 120 metres under them ---
+
+func hips() -> Vector3:
+	return eyes + me.basis * Vector3(0, 0, 0.17 + 0.2 * smoothstep(0.3, 1.2, -me.camera.rotation.x)) + Vector3.DOWN * HIPS
+
+# feet: from limbs.gd. They hang behind whatever the rest of you does, and climb the air when you pull.
+func dangle(feet: Array[Dictionary], delta: float) -> void:
+	var moved := (eyes - eyes_was) / delta
+	var turn: Basis = Basis(Vector3.UP, me.limbs.facing)
+	for i in 2:
+		var f := feet[i]
+		var l = legs[i]
+		l.speed -= (moved * 0.55).limit_length(4) * delta * 9
+		l.step(Vector3.ZERO, delta)
+		l.at = l.at.limit_length(0.42)
+		var one := 1.0 - i * 2
+		var climbs := sin(t * 7.3 + i * PI) * struggles
+		var rest := Vector3(one * 0.1, -0.83 + 0.2 * maxf(climbs, 0) + 0.03 * i, -0.12 + 0.16 * i - 0.2 * maxf(climbs, 0))
+		rest += Vector3(sin(t * 1.1 + i) * 0.03, 0, sin(t * 1.4 + i * 2) * 0.05)
+		if below and i == 1: # he hangs on that one
+			rest = Vector3(-0.07, -0.845, -0.02)
+			l.at *= 0.5
+		if i == 0 and kicked < 0.42: # up, and down on whoever hangs there
+			var up := sin(clampf(kicked / 0.16, 0, 1) * PI * 0.5) * (1 - smoothstep(0.16, 0.23, kicked))
+			rest = rest.lerp(Vector3(-0.02, -0.42, -0.24), up).lerp(Vector3(-0.09, -0.86, -0.1), smoothstep(0.15, 0.23, kicked) * (1 - smoothstep(0.3, 0.42, kicked)))
+		f.was = f.at
+		f.at = hips() + turn * rest + l.at + Vector3.DOWN * 0.08
+		f.down = false
+		f.t = 1.0
+		f.from = f.at - me.position
+		f.tip = lerpf(f.tip, -0.65 + 0.3 * climbs, 1 - exp(-delta * 9))
+		f.yaw = me.limbs.facing - one * 0.1
+
+# --- Them ---
+
+# They come to you: at most two up on the stone and two bent over it, so you can still see who does what.
+func hunt(delta: float) -> void:
+	for all in [above, below]:
+		for w: Tread in all.duplicate():
+			if not w.still():
+				all.erase(w)
+	from_below()
+	look_again -= delta
+	if look_again > 0 or quiet > 0 or by >= 0 or away():
+		return
+	look_again = 0.15
+	var near: Array = arena.near(me.position, 2.2).filter(func(e: Node3D) -> bool: return Tread.can(e, self))
+	near.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.position.distance_squared_to(me.position) < b.position.distance_squared_to(me.position))
+	for e: Node3D in near:
+		var spot := Tread.spot_for(e, self)
+		if spot:
+			above.append(Tread.new(self, e, spot.x, spot.stands))
+			return # one at a time
+
+# Those who climb up the outside of the tower while you're there (`below` in enemy.gd) find you too: some come right up at your boots.
+func from_below() -> void:
+	if below.size() > 1 or by >= 0 or away() or Engine.get_physics_frames() % 3:
+		return
+	for e: Node3D in arena.get_tree().get_nodes_in_group("enemies"):
+		if e.below > 0 and e.below < 2.7 and e.health > 0 and e.lives_here() and not e.clutch and not e.crawling and not (e.armless(3) or e.armless(5)) and e.vaults.dot(off) > 0.5 and absf((e.position - foot).dot(along) - eyes_along()) < 0.8:
+			var w := Tread.new(self, e, s, false)
+			below.append(w)
+			w.takes_your_leg()
+			return
+
+# Where one of those begins: [where he'd come down on the roof, which way is out].
+func way_up() -> Array:
+	return [inside(s + randf_range(-0.1, 0.4)) + off * 0.1, off]
+
+# Whom F would bring down: whoever is on one leg or off his balance, nearest your hand, or else whoever hangs over the stone.
+# sure: false for those who stand too firmly for that.
+func in_reach(sure := true) -> Tread:
+	var best: Tread
+	var least := INF
+	for w: Tread in above:
+		var far := absf(w.x - s) + (0.0 if w.stands else 0.5)
+		if (w.can_be_pulled() if sure else w.is_near()) and far < least:
+			best = w
+			least = far
+	return best
+
+# F. If he stands on both his feet it only makes him sway, and your hand has been off the stone for nothing.
+func use() -> void:
+	if not hangs() or me.leech or taken or by >= 0 or hopped < TIMES.shuffle:
+		return
+	var w := in_reach()
+	var comes := w != null
+	if not comes:
+		w = in_reach(false)
+	if not w:
+		return
+	taken = w
+	if comes:
+		above.erase(w)
+		grip = maxf(grip - (COSTS.ankle if w.stands else COSTS.arm), 0.02)
+		w.pulled()
+		arena.hud.learn.call("ankle" if w.stands else "arm")
+	else:
+		grip = maxf(grip - COSTS.tug, 0.02)
+		w.tugs()
+
+# V: your boot, into whoever hangs on your leg, or your gun, against the shins of whoever stands over you.
+func hit() -> bool:
+	if not hangs() or kicked < 0.45 or me.leech:
+		return true
+	if below:
+		kicked = 0.0
+		struggles = 0.6
+		arena.hud.learn.call("kick")
+		arena.play("whip", null, 0.8)
+		arena.get_tree().create_timer(0.2, false).timeout.connect(func() -> void:
+			if hangs() and below:
+				below[0].kicked())
+		return true
+	if me.weapon().has("away") or me.blow < me.MELEE.delay:
+		return true
+	kicked = 0.43 # nothing for your boot to do
+	me.reloading = 0
+	me.blow = 0
+	me.swing = 1.0
+	me.cooldown = maxf(me.cooldown, me.MELEE.delay * 0.8)
+	swing.speed += off * 0.5
+	arena.play("butt")
+	arena.get_tree().create_timer(me.MELEE.lands, false).timeout.connect(func() -> void:
+		if not hangs():
+			return
+		var w := in_reach(false)
+		if w:
+			w.struck(0.55 if not w.heavy else 0.3)
+			arena.play("buttstroke")
+			me.kick.speed += Vector3(-1.5, 0.6, 1.2)
+		drop.speed.y -= 0.6)
+	return true
+
+# Where along the edge your face is.
+func eyes_along() -> float:
+	return (eyes - foot).dot(along)
+
+# Somebody hits you. What's left of it.
+func takes(damage: int, at: Vector3) -> int:
+	if how in ["over", "falls"]:
+		return damage if how == "over" and t < 0.03 else 0 # what threw you over hurts as well
+	if own:
+		return damage
+	var by_whom: Array = arena.near(at, 0.6)
+	var inside_it := (at - top(s)).dot(off) < 0.1
+	if by_whom.any(func(e: Node3D) -> bool: return e.slams) or not by_whom and inside_it and damage > 20: # the stone jumps under your hand, but you can't see who that was, so it doesn't hurt
+		loses(COSTS.blow)
+		jerks(0.6)
+		return 0
+	if inside_it and (by_whom and not by_whom[0].kind in ["crow", "gargoyle"] or not by_whom): # they hit where you stood
+		return 0
+	loses(COSTS.claw)
+	return damage
+
+# One of those over you has got you. where: the hand he stamped on, or your face.
+func hit_by(w: Tread, damage: int, costs: float) -> void:
+	if away():
+		return
+	own = true
+	me.hurt(damage, w.e.position)
+	own = false
+	if hangs():
+		loses(costs)
+
+# The fire of a KABOOM goes over your head, and everybody up there with it.
+func rolls_over(way: Vector3) -> void:
+	me.shake = 2.0
+	swing.speed += way * FLAT * 1.5
+	drop.speed.y -= 2.0
+	me.neck.speed += Vector3(1.5, randf_range(-1, 1), randf_range(-1.5, 1.5))
+	struggles = 1.0
+	crumbs(top(s), 40, off, 4.0)
+	loses(0.06)
+
+# A parasite, with the only hand you have left: you rip it off and it's gone.
+func tears_off(leech: Node3D) -> void:
+	leech.slip()
+	var aside: Vector3 = me.camera.global_basis.x * [-1.0, 1.0].pick_random()
+	leech.position = me.camera.global_position - me.camera.global_basis.z * 0.45 + aside * 0.15 + Vector3.DOWN * 0.3
+	leech.velocity = aside * 3.4 + off * 2.4 + Vector3.UP * 3.4 # you see it go, turning over
+	leech.collision_mask = 0
+	arena.play("fling_mag", null, 0.7, 4)
+	arena.play("shriek", leech.position)
+	swing.speed -= off * 0.4
+
+# --- For holds.gd ---
+
+# Only until you've done it a few times: down there you need to see. And never what you can't do right now.
+func says() -> String:
+	if not hangs() or me.leech or taken or looks > 0 and not looked:
+		return ""
+	if by >= 0:
+		return arena.coop.name_of(by) + " has you"
+	if below:
+		return "[V] Kick him off" if untold("kick") else ""
+	var w := in_reach()
+	if w and untold("ankle" if w.stands else "arm"):
+		return w.offer()
+	for one: Tread in above:
+		if one.warns() and untold(one.warns()):
+			return {boot = "[A / D] Move your hand", acid = "[A / D] Get out from under him"}[one.warns()]
+	if blocked() or w or not untold("climb"):
+		return ""
+	return "[SPACE] Pull yourself up" if room() != Vector3.INF else "[A / D] There's no way up here"
+
+func untold(what: String) -> bool:
+	return arena.hud.learnt(what) < TEACHES
+
+func more() -> Array:
+	return ["Or shoot whoever stands there"] if above.any(func(w: Tread) -> bool: return w.warns() == "boot") and not in_reach() else []
+
+# --- A friend's hand ---
+
+# Yours is off the stone, and up to theirs: out over the street, so they see your face, and you theirs.
+func clasp() -> Transform3D:
+	var at := top(s) + Vector3.UP * 0.08 + off * 0.2
+	return Transform3D(Basis.looking_at((Vector3.UP - off * 0.25).normalized(), -off), at)
+
+# Where it is, for whoever has you by it.
+func wrist_for(m: Node3D) -> Variant:
+	if by < 0 or not arena.coop or arena.coop.mates.get(by) != m or by_for < 0.12:
+		return null
+	return me.limbs.arms[1][1].global_transform.orthonormalized() * Vector3(0, 0, me.limbs.FORE * 0.3)
+
+# what: 1 they reach for it, 0 they let go of you, 2 something tore them away. While you're still on your way they have to wait,
+# and they're told (4) that you know about them, or they'd stand there with a hand they don't have.
+func wrist(who: int, what: int) -> void:
+	if what == 1 and by < 0 and how in ["over", "hangs", "up"]:
+		arena.coop.net.tell("wrist", [who, 4])
+	elif what != 1 and asked == who:
+		asked = -1
+	match what:
+		1:
+			if how == "over":
+				asked = who
+			elif by < 0 and how in ["hangs", "up"]:
+				asked = -1
+				by = who
+				by_for = 0.0
+				if how == "up":
+					pace_up = maxf(pace_up, 2.2)
+					arena.coop.net.tell("wrist", [by, 3])
+					return
+				for w: Tread in above: # they turn on whoever has you
+					w.leaves()
+				above.clear()
+				taken = null
+				looks = 0.6
+				looked = true
+				arena.play("cloth_grab", null, 0.9, 4)
+				arena.play("palm", null, 1.1)
+				jerks(0.35)
+		0:
+			if by == who and how in ["hangs", "up"]:
+				arena.hud.announce("%s LET GO\nof you" % arena.coop.name_of(who))
+				lets_go()
+		2:
+			if by == who and hangs():
+				by = -1
+				grip = maxf(grip, 0.35)
+				seen_grip = grip
+				catches()
+				jerks(0.8)
+
+func helped(delta: float) -> void:
+	by_for += delta
+	var m = arena.coop.mates.get(by) if arena.coop else null
+	if not m or m.down or not m.visible:
+		wrist(by, 2)
+	elif by_for > HOLDS and me.is_physics_processing():
+		pull_up(3.0)

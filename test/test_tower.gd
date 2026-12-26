@@ -459,7 +459,7 @@ func in_the_open() -> void:
 			check(h.touches[0].spoiled and h.blind > 0, "three shots, and it lets go")
 		await secs(1.1)
 		if how == "under it":
-			check(p.health < 90 and p.fall.how == "knocked" and absf(p.position.z - edge.z) > 1.0, "it comes down on you, and throws you out from under it (%d)" % p.health)
+			check(p.health < 90 and (p.fall.how == "knocked" and absf(p.position.z - edge.z) > 1.0 or p.edge.how != ""), "it comes down on you, and throws you out from under it, or over the edge (%d)" % p.health)
 			check(not is_instance_valid(one) or one.health <= 0 or one.crawling, "one of them was under it as well")
 			check(a.cash == pays, "which pays you nothing")
 		else:

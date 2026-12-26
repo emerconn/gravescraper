@@ -116,13 +116,22 @@ func knock_down(way: Vector3) -> void:
 # A friend has run into you. way: which way they were going.
 func knocked(way: Vector3) -> void:
 	arena = me.arena
-	if how != "" or steady > 0 or me.down or arena.over or arena.coop and arena.coop.busy or not me.holds.take("knocked"):
+	if how != "" or steady > 0 or me.down or arena.over or arena.coop and arena.coop.busy or me.edge.how or me.edge.shoved(way, "push") or not me.holds.take("knocked"):
 		return
 	steady = UPRIGHT
 	var flat := (way * Vector3(1, 0, 1)).normalized()
 	hit("knocked" if me.is_on_floor() and me.get_floor_normal().y > 0.98 else "stagger", flat if flat else me.basis.z) # on the stairs you hold on
 	pushed = true
 	arena.play("gear_slam", null)
+
+# You come to on your back, somewhere else, with your eyes still shut (edge.gd).
+func comes_to() -> void:
+	arena = me.arena
+	hit("down", me.basis.z)
+	far = 0
+	t = 2.35
+	pace = QUICKER.hurt
+	lids = 0.0
 
 # A friend pulls you up, or it's over.
 func helped_up() -> void:
@@ -136,7 +145,12 @@ func struck(from: Vector3) -> void:
 	if me.suit:
 		me.suit.rocked(from)
 		return
+	if me.edge.how:
+		me.edge.rolls_over(-from)
+		return
 	var lee: Dictionary = arena.shelter(me.position, from)
+	if not lee and me.edge.shoved(-from, "gale", 2.2): # and there it goes over your head
+		return
 	var falls := "down" if not lee else "stand" if lee.whole else "stagger"
 	if falls == "down" and me.is_on_floor() and me.get_floor_normal().y < 0.98: # you hold on to the stairs
 		falls = "stagger"

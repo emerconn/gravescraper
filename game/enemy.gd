@@ -895,12 +895,13 @@ func _physics_process(delta: float) -> void:
 			arena.city.street.takes(self)
 		if health > 0:
 			kick = parts[0].linear_velocity if parts else velocity
-			var had := [arena.cash, arena.score, arena.best, arena.crane.owed if arena.crane else 0]
-			var pays := 300 if arena.has("evict") else 50
+			var had := [arena.cash, arena.score, arena.best, arena.player.edge.owed, arena.crane.owed if arena.crane else 0]
+			var hangs: bool = arena.player.edge.how != "" # you, from the edge: down there you need to see, and you hear him fall
+			var pays := 300 if arena.has("evict") else 50 if not hangs else 0
 			if not unpaid:
 				if arena.crane:
 					arena.crane.goes_down(pays)
-				else:
+				elif not hangs:
 					arena.hud.announce("OFF THE ROOF +%d" % pays)
 				arena.earn(pays)
 				if arena.has("evict"):
@@ -910,8 +911,9 @@ func _physics_process(delta: float) -> void:
 				arena.cash = had[0]
 				arena.score = had[1]
 				arena.best = had[2]
+				arena.player.edge.owed = had[3]
 				if arena.crane:
-					arena.crane.owed = had[3]
+					arena.crane.owed = had[4]
 		if not goes_down or not parts:
 			queue_free()
 		return
@@ -1076,7 +1078,7 @@ func _physics_process(delta: float) -> void:
 	if holding:
 		if attack <= 0:
 			begin_cast()
-	elif business == null and fights() and sees and absf(to.y) < 2:
+	elif business == null and fights() and sees and absf(to.y) < 2 and (boss or not arena.player.edge.how): # there's nobody there. They come to the edge (tread.gd)
 		var reach := reach_out()
 		# Start the cry on the last stride. The swing and the hit stay in time with the animation.
 		var lead := maxf(0.7 - wind_up, 0)
@@ -1138,7 +1140,7 @@ func jostle() -> void:
 	var beside := 0.0
 	for other in get_tree().get_nodes_in_group("enemies"):
 		var away: Vector3 = position - other.position
-		if other.clutch and other != self: # whoever is in your fist stays there, so they'd be pushed right into your face
+		if other.clutch and other != self and arena.player.holds.keeps(other): # whoever is in your fist stays there, so they'd be pushed right into your face
 			away = (position - arena.player.position) * Vector3(1, 0, 1)
 			crowding += away.normalized() * clampf((1.8 - away.length()) * 6, 0, 1.6)
 			continue
@@ -1547,7 +1549,7 @@ func die() -> void:
 
 # Whether it stays up for a moment before it drops.
 func lingers() -> bool:
-	return torch or not vaults and not stake and not upset and not kick and not parts and not crawling and not shattered and getting_up <= 0 and (dragged or randf() < 0.75)
+	return torch or not vaults and not stake and not clutch and not upset and not kick and not parts and not crawling and not shattered and getting_up <= 0 and (dragged or randf() < 0.75)
 
 # An explosion reached it.
 func blasted(at: Vector3, amount: int) -> void:

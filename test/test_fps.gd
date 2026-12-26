@@ -488,6 +488,10 @@ func throws(a, p) -> void:
 # Puts you somewhere with nothing going on.
 func stand_at(a, p, at: Vector3) -> void:
 	clear(a)
+	if p.edge.how: # something before this threw you off the roof
+		p.edge.ends()
+	p.edge.flung_for = 0.0
+	p.edge.left_at = Vector3.ZERO
 	p.position = at
 	p.velocity = Vector3.ZERO
 	p.rotation.y = PI
@@ -3263,6 +3267,9 @@ func thrown_down() -> void:
 			p.fall.how = ""
 			p.fall.struck(k.way)
 			k.since = 999.0
+			if p.edge.how: # over the edge right behind you, where you hang while the fire goes over your head (test_edge.gd)
+				p.edge.ends()
+				continue
 			var from: Vector3 = p.position
 			await frames(45)
 			var cell: Vector2i = a.cell_of(p.position)
@@ -5611,6 +5618,8 @@ func high_up() -> void:
 			a.game.add_child(e)
 			if kind == "leech": # nothing can hit it before it's out
 				await frames(60)
+				if not is_instance_valid(e): # what the one before left behind got it
+					continue
 			e.rising = 0
 			e.position = Vector3(18, 0, 20)
 			e.speed = 0
@@ -7406,6 +7415,15 @@ var searching := 0 # steps since it last saw one
 # One step of someone who shoots the nearest zombie they can see in the head, and goes up when the stairs are there.
 func play(a, i: int) -> void:
 	var p = a.player
+	for k in 3: # somebody sent it over the edge: up, or him down
+		var key: String = ["jump", "use", "melee"][k]
+		if p.edge.hangs() and i % 12 == k * 4:
+			Input.action_press(key)
+		elif Input.is_action_pressed(key):
+			Input.action_release(key)
+	if p.edge.how:
+		Input.action_release("shoot")
+		return
 	if a.next:
 		Input.action_release("shoot")
 		var foot := stairs_foot(a, a.wave)

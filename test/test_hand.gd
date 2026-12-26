@@ -167,6 +167,11 @@ func pairs(a, p) -> void:
 				it.taken(true)
 			else:
 				it.free(),
+		edge = func() -> void: # you go over it
+			var there: Array = p.edge.nearest()
+			p.position = there[0]
+			p.edge.goes(there[1], "blow"),
+		wrist = func() -> void: p.holds.take("wrist", Somebody.new()),
 	}
 	var arm := ["box", "jaws", "haul"] # one after the other, all in reach.gd
 	check(starts.keys().all(func(k: String) -> bool: return k in Holds.ALL) and starts.size() == Holds.ALL.size(), "each of them is tried")
@@ -198,7 +203,7 @@ func pairs(a, p) -> void:
 			ok = had and p.holds.has(second) == wins and now.has(first) == (not clash or not wins)
 			ok = ok and not now.any(func(x: String) -> bool: return now.any(func(y: String) -> bool: return p.holds.clash(x, y)))
 			if wins and clash and others.has(first):
-				ok = ok and (others[first].gone if others[first] is Somebody else p.reach.how == "" if first in arm else others[first].over)
+				ok = ok and (others[first].gone if others[first] is Somebody else p.reach.how == "" if first in arm else p.edge.how == "" if first == "edge" else others[first].over)
 			if not p.holds.pulled():
 				ok = ok and p.dragged == Vector3.ZERO
 			both += int(wins and not clash)
@@ -215,7 +220,7 @@ func pairs(a, p) -> void:
 			if p.stab.how:
 				p.stab.finish()
 			clear(a)
-			for id: String in ["fist", "rope", "leg", "sewn", "rail", "throat", "club", "collar", "sleeve"] + arm:
+			for id: String in ["fist", "rope", "leg", "sewn", "rail", "throat", "club", "collar", "sleeve", "edge", "wrist"] + arm:
 				p.holds.drop(id)
 			if p.axe: # it would come back out of your belt
 				p.holds.drop("axe")

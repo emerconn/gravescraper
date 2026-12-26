@@ -53,6 +53,7 @@ var down := false # waiting for someone to help them up
 var away := false # in the menu
 var up := false # at the top of the stairs
 var reaches := false # with an arm in the mystery box
+var hanging := false # from the edge, by one hand (edge.gd)
 var sign := Label3D.new()
 var drones := {} # which one: [it, its kind, where it was and is, which way it shoots, and for how much longer its gun points there]
 var track: Array = [] # what came from them: [when by their clock, feet, parts, which arms and guns show, gun]
@@ -115,6 +116,7 @@ static func snap(p: CharacterBody3D, floor_now: int, is_away: bool, is_up: bool)
 	out[1] = g.level | Guns.FITS.keys().find(g.get("fit", "")) + 1 << 2
 	out[2] = clampi(roundi(255.0 * p.health / p.max_health), 0, 255)
 	out[3] = int(p.gun.visible and p.stowed < 0.5) | int(p.limbs.arms[0][0].visible) << 1 | int(p.limbs.arms[1][0].visible) << 2 | int(p.down) << 3 | int(is_away) << 4 | int(is_up) << 5 | int(p.suit != null and not p.limbs.hips.visible) << 6 | int(p.reach.in_there()) << 7
+	out[5] = int(p.edge.how in ["over", "hangs", "up"])
 	out[4] = floor_now & 255
 	var feet: Vector3 = p.global_position
 	put_place(out, 6, feet - Vector3.UP * Arena.floor_y(floor_now))
@@ -263,6 +265,7 @@ func take(b: PackedByteArray, at: float, floor_here: int, hands := PackedByteArr
 	away = b[3] & 16
 	up = b[3] & 32
 	reaches = b[3] & 128
+	hanging = b[5] & 1
 	var where: Array[Transform3D] = []
 	for i in PARTS + 2:
 		where.append(Transform3D(Basis(turn_of(b, START + i * 12 + 6)), small(b, START + i * 12)))
@@ -302,12 +305,18 @@ func run(delta: float) -> void:
 		guns[i].visible = b[3] & 1 and (i == 0 or guns[1].get_child_count() > 0)
 		for n: Node3D in body.arms[i]:
 			n.visible = b[3] >> (1 + i) & 1
+	var yours: Variant = arena.player.edge.wrist_for(self)
+	if yours != null: # they have you by the wrist, and on your screen it's really there
+		var fore: Node3D = body.arms[1][1]
+		fore.global_position += yours - fore.global_transform.orthonormalized() * Vector3(0, 0, Limbs.FORE / 2)
 	join_arms()
 	work_parts(a[5] if a[4] == b[4] else b[5], b[5], t)
 	show_loose(a[6], b[6] if body.visible else {}, t)
+	if yours != null and loose.has(2):
+		loose[2].global_position = yours
 	fly(delta)
 	sign.position = parts[-1].global_position - global_position + Vector3.UP * 0.42
-	sign.text = look().name + ("\nIS DOWN" if down else "\nIS AWAY" if away else "")
+	sign.text = look().name + ("\nIS DOWN" if down else "\nHANGS FROM THE EDGE" if hanging else "\nIS AWAY" if away else "")
 
 # What you have in the air.
 static func snap_drones(p: CharacterBody3D, floor_now: int) -> PackedByteArray:

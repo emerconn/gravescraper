@@ -325,6 +325,7 @@ func go_off(burnt := false) -> void:
 	acid.fastest = 9
 	acid.life = 1.0
 	arena.play("bladder", at)
+	arena.player.edge.blast(at, 3.4, true)
 	arena.player.shake = maxf(arena.player.shake, 1.3 * clampf(1.3 - at.distance_to(arena.player.position) / 12, 0, 1))
 	var rain := Downpour.new()
 	rain.arena = arena
