@@ -244,9 +244,7 @@ func open_up() -> void:
 		for p: Dictionary in arena.shell.panes:
 			if not p.broken and p.out.z < -0.5 and absf(p.at.x - from.x) < 5 and absf(p.at.z - from.z) < 1.5:
 				arena.shell.break_pane(p.i, Vector3.FORWARD, false)
-	arena.play("wall_crash", middle, 0.7, 6)
-	arena.play("stonefall", middle, 0.6, 5)
-	arena.play("girder", middle, 0.6, 3)
+	arena.play("front_tear", middle)
 	for k in 14:
 		run.ruins.cloud(middle + Vector3(randfn(0, 2.0), randf_range(-2.2, -0.9), randfn(-1.2, 0.5)), Vector3(randfn(0, 2), 0, randf_range(-6, -1)), randf_range(1.4, 2.6))
 	run.ruins.ring(middle, 50, 6.0)
@@ -279,14 +277,11 @@ func go() -> void:
 	me.collision_mask = 0
 	fast = maxf(-me.velocity.z, 6.5)
 	looks = [me.rotation.y, me.camera.rotation.x]
-	arena.play("ascend", null, 0.7, 2)
-	arena.play("gale", null, 0.8, 4)
-	arena.play("street_quake", null, 0.8, 4)
-	arena.play("scream", me.position + Vector3(0, 4, 6), 0.8)
+	arena.play("last_chase", me.position + Vector3(0, 4, 6))
 	arena.city.turn_to("clear")
 	arena.lean.reset() # out there it's you that's going down
 	run.quiet()
-	roar = arena.play_on("firefront", null, 0.7, 5)
+	roar = arena.play_on("fall_wind", null, 0.75, -7)
 	for i in DUSTS:
 		puffs.append({off = randf_range(-26, 0), aside = randfn(0, 9), high = absf(randfn(0, 3.2)), size = randf_range(2.0, 5.5), spin = Vector3(randf(), randf(), randf()) * 6, color = Ruins.dust()})
 	for i in ROCKS:
@@ -373,9 +368,7 @@ func _physics_process(delta: float) -> void:
 			if not me.god:
 				me.health = maxi(me.health - 9, mini(me.health, 1))
 				arena.hud.hurt_flash(randf() * TAU)
-			arena.play("cloth_grab", null, 0.8, 4)
-			arena.play("snatch", null, 0.9, 4)
-			arena.play("gut_punch", null, 0.9)
+			arena.play("last_hand", null, randf_range(0.81, 1.09))
 	chase = maxf(chase + fast * delta * 0.7, s - lerpf(24, 1.0, smoothstep(0.1, 0.95, s / ends)))
 	var turn := lies(s)
 	var to := at(s) + turn.x * aside * float(s > 1)
@@ -390,8 +383,11 @@ func _physics_process(delta: float) -> void:
 		sparks.slowest = 4
 		sparks.fastest = fast
 		sparks.life = 0.6
+	if is_instance_valid(roar):
+		roar.pitch_scale = lerpf(0.7, 1.35, fast / FASTEST)
+		roar.volume_db = lerpf(-6, 4, s / ends)
 	if Engine.get_physics_frames() % 11 == 0:
-		arena.play(["slide_hand", "scrape", "debris", "pane"].pick_random(), null, randf_range(0.6, 0.9), 2)
+		arena.play(["trouser_skid", "window_skim", "floor_folds"].pick_random(), null, randf_range(0.74, 1.06))
 	arena.city.shaft.position.y -= delta * minf(t * 9, 40) # it goes down behind you
 	if s >= ends - 0.6: # nothing under you any more
 		flown = 0.0
@@ -399,8 +395,8 @@ func _physics_process(delta: float) -> void:
 		me.shake = maxf(me.shake, 1.2)
 		me.body.speed += Vector3(0, 3, 0)
 		me.arms.speed += Vector3(0, 3.5, 1)
-		arena.play("wall_crash", me.position, 0.8, 5)
-		arena.play("plunge", null, 1.1, 3)
+		arena.hush(roar)
+		arena.play("last_air")
 
 func look_at_grave(quick: float) -> void:
 	var me = arena.player
@@ -503,10 +499,7 @@ func home_at_last() -> void:
 	me.velocity = Vector3.ZERO
 	me.holds.end("slope")
 	me.fall.how = ""
-	arena.play("belly_slap", null, 0.7, 5)
-	arena.play("buried", null, 0.9, 3)
-	arena.play("meltdown", null, 0.7, 6)
-	arena.play("street_quake", null, 0.6, 6)
+	arena.play("home_earth")
 	arena.over = true
 	arena.over_time = 0.0
 	arena.hud.keep_best.call()
@@ -550,12 +543,11 @@ func buries(delta: float) -> void:
 			tomb.crumble(3, 1.6)
 	run.veil.color = Color(0.012, 0.01, 0.008, smoothstep(DARK[0], DARK[1], since))
 	if since > 0.35 and since - delta <= 0.35:
-		arena.play("collapse", null, 0.7, 7)
+		arena.play("over_grave")
 	if since > 0.9 and since - delta <= 0.9:
-		arena.play("stonefall", null, 0.5, 8)
-		arena.play("wall_crash", null, 0.5, 6)
+		arena.play("front_tear", null, 0.75, -2)
 	if since > 1.6 and since - delta <= 1.6:
-		arena.play("entomb", null, 0.7, 6)
+		arena.play("tower_lid")
 
 # It has all gone over you. In the dark, everything is put where it'll be in the morning.
 func still_now() -> void:

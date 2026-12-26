@@ -608,12 +608,13 @@ func come_to_light(delta: float) -> void:
 	for i in engraved.size():
 		if not engraved[i].visible and t > OUT.stone + i * OUT.line:
 			engraved[i].show()
-			noise("chisel", 1.1 - i * 0.1, 0 if i != 1 else -5)
+			noise("grave_letter", 1.1 - i * 0.1, 0 if i != 1 else -5)
 			shock = maxf(shock, 0.3 if i == 2 else 0.16)
 			crumble(5, 0.4)
 	if t > OUT.click and wind.playing:
 		wind.volume_db = move_toward(wind.volume_db, Sfx.LEVELS.wind - 12, delta * 6)
 	elif t > OUT.click and "wind" in Sfx.all:
+		noise("dawn_dust")
 		wind.stream = Sfx.all.wind[0]
 		wind.volume_db = -50
 		wind.play()

@@ -17,6 +17,8 @@ paths:
 - **Brightness** is one of the things you pull on the left wall. It changes the contrast of the tone mapping (`contrast` in `film.gd`), which lifts or sinks the dark and leaves the bright alone, and costs nothing. While your mouse is on it a lid slides over your grave with a face under it (`close_lid`) that takes no light, so it's a true measure: at the right setting you only just see it. The right wall is full, and on the left one there's no room for a fifth.
 - **Letters** come from `letters.gd`: `heavy` for what's scratched, `plain` for what you have to read, `signs` for every `Label3D`, by itself. They're all capitals; small letters are the same ones cut a second time, a little lower. Never use another font. New sizes have to be made while loading (`make_letters`).
 
+- After the escape, wait for `OUT.click` to bring back the wind and `dawn_dust`. The stone has a short, dry cut of its own. The grave plays straight to Master.
+
 ## Files
 
 | File | What it does |

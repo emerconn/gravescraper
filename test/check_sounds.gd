@@ -769,8 +769,11 @@ func encounter(a, which: String) -> bool:
 			a.Toll.from_here(a, 5)
 			await run_down(a, p, 60 * 85)
 			assert(a.over and a.collapse.how == "out")
+			assert("last_air" in a.heard and "home_earth" in a.heard)
 			await create_timer(7.2).timeout
-			for cue in ["tower_grind", "crate_slide", "pipe_roll"]:
+			assert(a.collapse.wayout.quiet and not a.ambience.playing and not a.rain.playing)
+			assert(not a.play("groan", p.position))
+			for cue in ["tower_grind", "crate_slide", "pipe_roll", "fall_wind"]:
 				assert(not get_first_node_in_group("playing_" + cue))
 		"pursuit":
 			a.go_to_floor(5)

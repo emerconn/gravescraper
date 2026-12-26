@@ -19,6 +19,8 @@ paths:
 
 - `slab_warn` starts 1.30 seconds before the slam. The slab comes loose after 0.65 s. The crate and pipe loops ride the moving objects and stop as soon as they go over the edge or come to rest.
 
+- Out on the face, `fall_wind` follows your speed and cuts out at takeoff. Keep the 1.4 seconds over the stones clear and the first thud soft. The weight arrives 0.35 seconds later. `still_now` stops the lot.
+
 ## Files
 
 | File | What it does |

@@ -2498,6 +2498,8 @@ func outside_shot(report: String, at: Vector3, pitch: float, gain: float, who: i
 		shot.bus = "Across" if far > 0.15 else "Rooftop"
 
 func play(sound: String, at = null, pitch := 1.0, louder := 0.0, source: Node3D = null, who := "") -> Node:
+	if over and collapse and collapse.how == "out" and is_instance_valid(collapse.wayout) and collapse.wayout.quiet:
+		return null # Nothing on the old floor can break the silence in the grave.
 	if sound not in Sfx.all: # still being made, but a friend may have it already
 		if who == "":
 			say_too(sound, at, pitch, louder)
@@ -2624,6 +2626,8 @@ func hush(playing) -> void:
 
 # Wind, the city, and the sound of being hunted.
 func listen(delta: float) -> void:
+	if over and collapse and collapse.how == "out" and is_instance_valid(collapse.wayout) and collapse.wayout.quiet:
+		return
 	breath -= delta
 	if is_instance_valid(pursuer):
 		play("rasp", pursuer.position + Vector3.UP, pursuer.throat)

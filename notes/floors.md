@@ -27,6 +27,8 @@ paths:
 - **Grates:** `dressing.gd` notes where the glowing ones are and `dress` hands them to one `vents.gd` per floor. Each hisses and flickers for a second before it blows, so you can get off it, or lure zombies onto it. Anything see-through that should show in the shimmer must draw after it (`render_priority`).
 - **Two ways up:** by the stairs stand two gravestones with a map of a floor carved in each (`build_way` in `shop.gd`). One is the usual next floor, which already hangs over you. The other has another plan and a twist (`TWISTS` in `floors.gd`): worse in one way, and worth it in another. Taking it (`choose_way`) sends the first away and lowers the other. `Floors.picked` remembers it, and everything that asks for a floor's plan or map gets the one you chose. Never before a boss. A new twist is a line there, what it does wherever that happens (search for `twist() ==`), and a test in `two_ways`.
 
+- After the last slabs pass over the grave, `wayout.quiet` keeps new sounds on the old floor from breaking the silence. The menu plays its own wind.
+
 ## Files
 
 | File | What it does |
