@@ -551,6 +551,52 @@ func encounter(a, which: String) -> bool:
 			h.begin(103, "rise", foot - p.basis.z * 4, foot, Vector2i.MAX)
 			await create_timer(3).timeout
 			assert("fault_split" in a.heard and "grab_ankle" in a.heard)
+		"tower":
+			a.go_to_floor(1)
+			a.timer = 1e9
+			p.position = a.by_stairs(0, 6)
+			var h = a.Haunt.of(a)
+			await create_timer(0.4).timeout
+			assert(h.try_out("lamp"))
+			await create_timer(1.5).timeout
+			assert("glass_fist" in a.heard)
+			h.begin(101, "sky", p.position + Vector3.RIGHT * 2, p.position, Vector2i.MAX)
+			await create_timer(3.35).timeout
+			assert("hair_rise" in a.heard and "ground_strike" in a.heard)
+			var e = put.call("walker", 1, 6)
+			assert(h.try_out("dark"))
+			await create_timer(2).timeout
+			assert("total_dark" in a.heard and a.ambience.volume_db < -45)
+			await create_timer(2.4).timeout
+			assert("surge_back" in a.heard and "closer" in a.heard)
+			if is_instance_valid(e):
+				e.queue_free()
+			a.go_to_floor(2)
+			a.timer = 1e9
+			await create_timer(0.4).timeout
+			var key: Vector2i = a.shell.doors.keys()[0]
+			var d: Dictionary = a.shell.doors[key]
+			p.position = d.node.global_position + d.along * 2.5
+			a.shell.open_door(key, d.along, 3.0)
+			await create_timer(0.63).timeout
+			h.begin(102, "door", d.node.global_position, Vector3.ZERO, key)
+			await create_timer(1.5).timeout
+			assert("sealed_in" in a.heard and "slam_door" in a.heard)
+			var cell: Vector2i = a.shell.covered.keys()[0]
+			var spot: Vector3 = a.cell_center(cell.x, cell.y) + Vector3.UP * a.level.position.y
+			p.position = spot + Vector3.RIGHT * 2
+			h.begin(103, "roof", spot, Vector3.ZERO, cell)
+			await create_timer(2.8).timeout
+			assert("stone_nails" in a.heard)
+			a.go_to_floor(3)
+			a.timer = 1e9
+			await create_timer(0.4).timeout
+			h.begin(104, "steam", p.position + Vector3.RIGHT, p.position + Vector3.RIGHT * 4, Vector2i.MAX)
+			await create_timer(1.8).timeout
+			assert("steam_line" in a.heard and get_node_count_in_group("playing_scaled_pipe"))
+			h.leaves()
+			await create_timer(0.24).timeout
+			assert(not get_node_count_in_group("playing_scaled_pipe"))
 		"boots":
 			p.position = a.cell_center(9, 14)
 			Input.action_press("forward")

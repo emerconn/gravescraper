@@ -644,8 +644,8 @@ func begin(id: int, what: String, at: Vector3, to: Vector3, key: Vector2i) -> vo
 			else: # out of the corner post, or from outside, and over the top of it
 				hand.from_there(l.at + l.out * 0.95 + Vector3.DOWN * 1.75, Vector3.UP - l.out * 0.1, -l.out, 4.4)
 			hand.spread = 1.0
-			sound("unearth", l.at, 1.35, -4)
-			sound("livewire", l.at, 0.7, -3)
+			sound("stone_coil", l.at)
+			sound("wire_bend", l.at)
 		"door":
 			if not arena.shell or not arena.shell.doors.has(key):
 				return
@@ -656,14 +656,13 @@ func begin(id: int, what: String, at: Vector3, to: Vector3, key: Vector2i) -> vo
 				var hand := grow(t, 1.3, "hand" if not k else "other")
 				hand.from_there(d.node.global_position + Vector3.UP * 2.5 + way * 0.38, Vector3.DOWN, -way, 2.1)
 				hand.spread = 0.8
-			sound("door_hinge", at + Vector3.UP, 0.52, 4)
-			sound("unearth", at + Vector3.UP * 3, 1.1, -2)
+			sound("door_fingers", at + Vector3.UP * 2)
 			lesson("door")
 		"rise", "steam":
 			t.long = at.distance_to(to)
 			t.runs = clampf(t.long / RUNS, 0.65, 1.4)
 			t.earth = crack(at, to, what == "steam")
-			sound("hiss" if what == "steam" else "fault_split", at, 0.8 if what == "steam" else 1.1)
+			sound("steam_line" if what == "steam" else "fault_split", at)
 			if what == "steam":
 				t.jets = []
 			else:
@@ -676,15 +675,15 @@ func begin(id: int, what: String, at: Vector3, to: Vector3, key: Vector2i) -> vo
 			hand.from_there(at + Vector3.UP * (Arena.WALL_H + 0.3), Vector3.DOWN, side, 0.8) # its fingers come through
 			hand.close = 0.1
 			hand.spread = 1.0
-			sound("strain", at + Vector3.UP * 4, 0.8, 4)
-			sound("plaster", at + Vector3.UP * 4, 0.9)
+			sound("stone_nails", at + Vector3.UP * 4)
+			sound("gravel_rain", at + Vector3.UP * 4, 0.86)
 		"sky":
 			t.light = OmniLight3D.new()
 			t.light.light_color = Color("8fd0ff")
 			t.light.light_energy = 0.0
 			t.light.omni_range = 9.0
 			add_child(t.light)
-			sound("mains", at + Vector3.UP * 2, 0.6, 2)
+			sound("hair_rise", at + Vector3.UP * 2)
 		"slap":
 			var way := (to - at).normalized()
 			var size := clampf(at.distance_to(to) / 1.6, 2.2, 3.5)
@@ -714,7 +713,7 @@ func begin(id: int, what: String, at: Vector3, to: Vector3, key: Vector2i) -> vo
 			t.order = lamps.filter(lit)
 			t.order.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return flat(a.at, arena.player.position) > flat(b.at, arena.player.position))
 			t.order = t.order.map(func(l: Dictionary) -> Array: return [l, false])
-			sound("inhale", null, 0.5, 4)
+			sound("drain_light")
 		"knock":
 			t.wall = wall_at(at, key) if key != Vector2i.MAX and key.y != POKES else []
 			t.much = to.x
@@ -825,6 +824,10 @@ func bites(at: Vector3, much: int) -> void:
 	news.append([HURT, at, mini(much, 255)])
 
 func end(t: Dictionary) -> void:
+	if t.what == "steam":
+		arena.hush(t.get("voice"))
+	elif t.what == "dark":
+		arena.lights_out = false
 	for hand: StoneHand in hands_of(t):
 		hand.queue_free()
 	for on: Variant in [t.get("earth", {}).get("on"), t.get("light"), t.get("shade"), t.get("roots")] + t.get("jets", []):
@@ -948,8 +951,7 @@ func do_lamp(t: Dictionary, delta: float) -> bool:
 		t.step = 1
 		l.dark = true
 		show_lamp(l, false)
-		sound("bulb", l.at, 0.75, 2)
-		sound("snap_shut", l.at, 0.9, -5)
+		sound("glass_fist", l.at)
 		arena.burst(l.at, Color("fff0c0"), 26)
 	elif t.t < WARNS.lamp + LASTS.lamp:
 		hand.close = 0.6 + 0.05 * sin(clock * 2.6)
@@ -961,7 +963,7 @@ func do_lamp(t: Dictionary, delta: float) -> bool:
 		if t.step == 1:
 			t.step = 2
 			relight(l)
-			sound("breaker", l.at)
+			sound("bulb_back", l.at)
 		hand.close = 0.1
 		hand.out = move_toward(hand.out, 0, delta * 1.8)
 		return hand.out <= 0
@@ -1003,9 +1005,9 @@ func do_door(t: Dictionary, delta: float) -> bool:
 			one.close = 0.12
 			one.twitch = 1.0
 		t.roots = roots(d)
-		sound("stone_lid", here_at + Vector3.UP, 1.25)
+		sound("sealed_in", here_at + Vector3.UP)
 		if stood_open:
-			sound("batter", here_at + Vector3.UP, 0.6, 5)
+			sound("slam_door", here_at + Vector3.UP)
 			arena.player.shake = maxf(arena.player.shake, clampf(0.9 - here_at.distance_to(arena.player.position) / 12, 0, 0.8))
 			slam_dust(here_at, d.along)
 			caught_in(t.key, d, here_at)
@@ -1272,8 +1274,8 @@ func do_steam(t: Dictionary, delta: float) -> bool:
 			add_child(jet)
 			jet.emitting = true
 			t.jets.append(jet)
-		t.voice = arena.play_on("steam", (t.at + t.to) / 2, 0.9, 4)
-		sound("valve", (t.at + t.to) / 2, 0.7, 4)
+		t.voice = arena.play_on("scaled_pipe", (t.at + t.to) / 2, 0.87)
+		sound("blowoff", (t.at + t.to) / 2)
 		arena.player.shake = maxf(arena.player.shake, clampf(0.7 - t.to.distance_to(arena.player.position) / 14, 0, 0.5))
 	if t.t < WARNS.steam + LASTS.steam:
 		t.bite -= delta
@@ -1330,7 +1332,7 @@ func do_roof(t: Dictionary, delta: float) -> bool:
 			dust.fastest = 2.5
 			dust.life = 1.1
 		if randf() < delta * (3 + 8 * share):
-			sound("plaster", up, randf_range(1.0, 1.4), -3)
+			sound("gravel_rain", up, randf_range(0.93, 1.24), -4 + 6 * share)
 		return false
 	if t.step == 0:
 		t.step = 1
@@ -1403,7 +1405,7 @@ func do_sky(t: Dictionary, delta: float) -> bool:
 			if t.top[2] is CharacterBody3D and t.top[2] == arena.player: # it's you: your hair stands up
 				arena.player.shake = maxf(arena.player.shake, 0.12 + 0.35 * share)
 		if randf() < delta * (4 + 10 * share):
-			sound("mains", t.at + Vector3.UP * 2, randf_range(0.8, 1.3) + share * 0.5, -4 + 6 * share)
+			sound("streamer", t.at + Vector3.UP * 2, randf_range(0.73, 1.06) + share * 0.61, -5 + 6 * share)
 		return false
 	if t.step == 0 and leads():
 		var top: Array = tallest(t.at)
@@ -1445,7 +1447,7 @@ func strike(t: Dictionary, top: Vector3, you: bool) -> void:
 	arena.player.smith.spark(top, 60, 0.09)
 	arena.apart = was_apart
 	arena.city.lightning()
-	sound("lightning", top)
+	sound("ground_strike", top)
 	arena.player.shake = maxf(arena.player.shake, clampf(1.6 - top.distance_to(arena.player.position) / 14, 0.3, 1.4))
 	if you:
 		hurt_you(30, top + arena.player.basis.z * 0.3, true)
@@ -1602,14 +1604,14 @@ func do_dark(t: Dictionary, delta: float) -> bool:
 				o[0].dark = true
 				show_lamp(o[0], false)
 				if flat(o[0].at, p.position) < 22:
-					sound("bulb", o[0].at, randf_range(0.6, 0.9), 3)
+					sound("black_glass", o[0].at, 1.28 - u * 0.61, 5 * u - 2)
 					arena.burst(o[0].at, Color("fff0c0"), 12)
 		out.call(lerpf(1.0, 0.45, u * u))
 		return false
 	if t.step == 0:
 		t.step = 1
-		sound("snap_shut", null, 0.5, 6)
-		sound("silenced", null, 0.8, 2)
+		arena.lights_out = true
+		sound("total_dark")
 		for e in get_tree().get_nodes_in_group("enemies"):
 			if arena.is_ours(e):
 				e.hark(LASTS.dark)
@@ -1626,10 +1628,11 @@ func do_dark(t: Dictionary, delta: float) -> bool:
 		if since < LASTS.dark:
 			return false
 		t.step = 3
-		sound("breaker", null, 0.7, 4)
+		arena.lights_out = false
+		sound("surge_back")
 		p.shake = maxf(p.shake, 0.4)
 		if arena.near(p.position, 14).size() > 0:
-			sound("awaken", null, 0.6, 4)
+			sound("closer")
 		for o: Array in t.order:
 			relight(o[0])
 	var u := clampf((since - LASTS.dark) / 0.5, 0, 1)

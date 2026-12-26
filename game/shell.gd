@@ -586,12 +586,12 @@ func shoulder(at: Vector2i, d: Dictionary, far: float) -> void:
 		arena.player.arms.speed.z += 1.2
 		arena.player.shake = maxf(arena.player.shake, 0.3)
 		d.shoved = 1.0
-		arena.play("giving", d.node.global_position + Vector3.UP * 1.3, 0.6, -3)
+		arena.play("push_back", d.node.global_position + Vector3.UP * 1.3)
 	elif runs and fast > 4.0:
 		d.rammed = now + 28
 		arena.player.shake = maxf(arena.player.shake, 0.6)
 		arena.player.body.speed.z += 1.5
-		arena.play_for_all("giving", d.node.global_position + Vector3.UP * 1.3, 0.8, 3)
+		arena.play_for_all("ram_door", d.node.global_position + Vector3.UP * 1.3)
 		arena.player.velocity = d.along * signf(far) * 3.0 # it throws you back, and you come again
 		batter(at, HOLDS * 0.55, d.along * -signf(far))
 

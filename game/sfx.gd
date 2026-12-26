@@ -20,6 +20,9 @@ const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	stone_coil = 10.0, wire_bend = 10.0, glass_fist = 12.0, bulb_back = 8.0, door_fingers = 12.0, sealed_in = 11.0,
+	slam_door = 13.0, push_back = 7.0, ram_door = 8.0, stone_nails = 10.0, gravel_rain = 8.0, hair_rise = 11.0,
+	streamer = 11.0, ground_strike = 17.0, steam_line = 10.0, blowoff = 10.0, scaled_pipe = 7.0, black_glass = 12.0,
 	ledge_grip = 17.0, spalling = 12.0, tower_swing = 15.0, flat_palm = 18.0, slab_return = 17.0,
 	finger_grooves = 10.0, hand_chips = 11.0, stone_scream = 11.0, fault_split = 10.0, fault_run = 8.0,
 	heaves = 11.0, grab_ankle = 10.0, ankle_vise = 6.0, ankle_crack = 6.0,
@@ -77,6 +80,10 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	stone_coil = 0.0, wire_bend = -4.0, glass_fist = 3.0, bulb_back = 0.0, door_fingers = 2.0, sealed_in = 3.0,
+	slam_door = 6.0, push_back = 0.0, ram_door = 4.0, stone_nails = 2.0, gravel_rain = -3.0, hair_rise = 1.0,
+	streamer = -2.0, ground_strike = 7.0, steam_line = 1.0, blowoff = 4.0, scaled_pipe = -6.0, drain_light = 1.0,
+	black_glass = 0.0, total_dark = 5.0, surge_back = 5.0, closer = 2.0,
 	ledge_grip = 6.0, spalling = 2.0, tower_swing = 4.0, flat_palm = 8.0, slab_return = 3.0, finger_grooves = 5.0,
 	hand_chips = 3.0, stone_scream = 3.0, fault_split = 2.0, fault_run = -2.0, heaves = 3.0, grab_ankle = 4.0,
 	ankle_vise = 3.0, ankle_crack = 1.0, wriggle_free = 0.0,
@@ -190,6 +197,10 @@ const VOICES := 18 # sounds at once; beyond that the small ones make way
 const SMALL := ["feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	stone_coil = 2, wire_bend = 2, glass_fist = 2, bulb_back = 2, door_fingers = 3, sealed_in = 2, slam_door = 2,
+	push_back = 2, ram_door = 2, stone_nails = 2, gravel_rain = 4, hair_rise = 2, streamer = 3, ground_strike = 2,
+	steam_line = 2, blowoff = 2, scaled_pipe = 2, drain_light = 1, black_glass = 3, total_dark = 1, surge_back = 1,
+	closer = 1,
 	ledge_grip = 2, spalling = 2, tower_swing = 1, flat_palm = 1, slab_return = 2, finger_grooves = 1,
 	hand_chips = 3, stone_scream = 2, fault_split = 3, fault_run = 4, heaves = 2, grab_ankle = 2, ankle_vise = 1,
 	ankle_crack = 1, wriggle_free = 2,
@@ -517,6 +528,7 @@ static func recipes() -> Dictionary:
 						t = [[0, 0.19 if heavy else 0.065, 0.94, vary(217), 54, 0.001, 21 if heavy else 59]]}
 	Foley.voices(r)
 	Foley.guns(r)
+	Foley.traps(r)
 	Foley.stone_hand(r)
 	Foley.last_diesel(r)
 	Foley.black_room(r)

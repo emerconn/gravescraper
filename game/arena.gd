@@ -167,6 +167,7 @@ var rain := AudioStreamPlayer.new()
 var heard := {} # sound: when it last started
 var breath := 0.0
 var pursuer: Enemy
+var lights_out := false # the tower swallowed the city, but you can still hear your attackers
 var drip_time := 1.2
 var far_time := 3.8 # until the next sound from the city
 var wave := 0
@@ -2312,10 +2313,13 @@ func listen(delta: float) -> void:
 			play("cold_drip" if randf() < 0.72 or "cold_drip" not in heard else "cloth_shift", player.position + at, randf_range(0.83, 1.15))
 	else:
 		drip_time = 1.2
+	if lights_out:
+		ambience.volume_db = -80
+		rain.volume_db = -80
 	far_time -= delta
 	if far_time <= 0:
 		far_time = randf_range(8.5, 19)
-		if gloom == 0 and danger.level < 0.58 and danger.quiet <= 0 and city.kaboom.since > City.Kaboom.LEAVES:
+		if not lights_out and gloom == 0 and danger.level < 0.58 and danger.quiet <= 0 and city.kaboom.since > City.Kaboom.LEAVES:
 			var where := Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * randf_range(6, 10)
 			var voices := ["far", "lonely", "knocking" if shell else "iron_wind"]
 			if city.now.rain > 0.21:
