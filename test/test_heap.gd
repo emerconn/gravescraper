@@ -504,6 +504,7 @@ func fresh(a, hole := Vector3(18, 0, 8)) -> void:
 		e.free()
 	a.rest.inside.clear()
 	a.rest.met = false
+	a.hud.known.erase("heap") # nor in any other run
 	a.rest.rose = 0
 	a.rest.level = null
 	await frames(2)
@@ -792,9 +793,12 @@ func rest(a, p) -> void:
 	check(not a.rest.risen, "it doesn't come before the fight is well under way")
 	a.rest.killed = 16
 	s = await loose(a, Vector3(10, 0, 26))
+	await until(func() -> bool: return a.rest.risen, 10)
+	check(not a.rest.risen, "nor, the first time ever, as long as anybody else is left")
+	a.alive = 0
 	await until(func() -> bool: return a.rest.risen, 14)
 	var it = get_nodes_in_group("enemies").filter(func(x) -> bool: return x.kind == "heap")
-	check(a.rest.risen and it.size() == 1 and a.alive == 12, "then it does, and it's one more of them (%d left)" % a.alive)
+	check(a.rest.risen and it.size() == 1 and a.alive == 1, "then it does, and it's one more of them (%d left)" % a.alive)
 	await frames(60)
 	var lying: int = a.rest.strays.size()
 	await loose(a, MID)

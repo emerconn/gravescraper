@@ -91,7 +91,7 @@ func tides() -> void:
 		var want := 2 if n < 4 else 3 if n < 10 else 4
 		check(s.sizes.size() == want and s.sizes[0] >= R.FEW and range(1, want).all(func(k: int) -> bool: return s.sizes[k] >= s.sizes[k - 1]) and s.sizes[-1] > s.sizes[0], "floor %d: %d tides, each bigger than the one before %s" % [n, want, s.sizes])
 		check(s.early == 0 and s.most <= a.CROWD + 4, "floor %d: nobody comes while it breathes in, and never too many (%d at once)" % [n, s.most]) # a flock counts as one
-		check(s.carried.size() == int(a.Carrier.who(of[0], n) != "") and s.carried.all(func(m: String) -> bool: return m in ["tide", "bell"]), "floor %d: whoever wears something you want comes with a tide %s" % [n, s.carried])
+		check(s.carried.size() == int(a.carriers.brings(n) != "") and s.carried.all(func(m: String) -> bool: return m in ["tide", "bell"]), "floor %d: whoever wears something you want comes with a tide %s" % [n, s.carried])
 		check(s.sides.all(func(d: float) -> bool: return d > -0.3), "floor %d: never from behind %s" % [n, s.sides])
 		check(s.out.all(func(o: Array) -> bool: return o[1] <= maxi(o[0] / 5, 1)) and s.out.any(func(o: Array) -> bool: return o[0] > 0), "floor %d: the lamps on that side are out by then %s" % [n, s.out])
 		check(s.stood.filter(func(v: float) -> bool: return v >= 0.7).size() < 2, "floor %d: and everybody stands still %s" % [n, s.stood])

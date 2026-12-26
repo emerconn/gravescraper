@@ -1494,10 +1494,10 @@ func bury(tag: int, gone: int, how: int, kick: Vector3) -> void:
 	roll.erase(tag)
 	arena.alive = roll.size()
 	if how & KABOOM: # that one pays all of you, whoever's wave was first
-		arena.earn(e.points)
+		arena.earn(arena.per_head(e.points))
 	elif how & FELL and arena.crane and arena.crane.falling: # and so does a corner that drops: one of you was the bait and the other shot the chain
 		arena.crane.goes_down(0)
-		arena.earn(e.points + (300 if arena.has("evict") else 50))
+		arena.earn(arena.per_head(e.points) + (300 if arena.has("evict") else 50))
 	arena.quiet = true
 	e.follows = true
 	if not mine(e):

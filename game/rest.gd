@@ -32,6 +32,14 @@ const WELL := 0.55 # share of the floor that has to be dead by then
 const FULL := 18 # it doesn't wait for more than this
 const PATIENT := 9.0 # seconds, if there are more on their way
 const SILENCE := 14.0 # seconds the last of them have, once everybody's dead
+const SMALL := 18 # and it's made of no more than this, the first time in your life: heavy, but you can beat it with what you have on floor 3
+const BONES := 34 # and of no more pieces than these: a chest with everything on it counts for one, but it's heavy
+const LEAST := 14 # nor of less
+const STURDY := 1.4 # but its back holds, or one good shot at its neck would end it before you had seen it run
+const QUIET := 2.2 # seconds nobody else is there before it comes, then
+const DIGS := 1.5 # seconds until they're where you'll see them come out
+const LOOKS := 4.5 # and as long as that they wait until you look there
+const LUCK := 0.3 # share of the floors on which the dead still give up what's missing, once you've met it in another run
 const SCANT := 5 # and then so few will do, the first time
 const STUCK := 5.0 # seconds without getting any nearer, and nobody waits for that one
 const SPEED := {arm = 0.95, stub = 1.0, leg = 0.85, head = 1.1, trunk = 0.8, slab = 0.55}
@@ -811,6 +819,13 @@ var stares: Array = [] # and heads
 var lamp: OmniLight3D
 var swell := 0.0 # how high the earth stands, 0-1
 var shaken := 0.0
+var beast: Node3D # what came out of it
+var digs := -1.0 # seconds since they left the grave for another one, right in front of you,
+var dug := false # and only once
+var waited := 0.0 # for you to look that way
+var digs_from := Vector3.INF
+var digs_to := Vector3.INF
+var seen_for := 0.0 # and how long you've had their grave in view
 var recipes := {} # what a heap that a friend's machine made consists of: tag: list
 var met_wave := 0
 
@@ -842,7 +857,16 @@ func may_rise() -> bool:
 	return (not met or arena.wave >= rose + AGAIN) and not arena.rush.calls() # while the bell swings it's a bet about those who are there
 
 func needs() -> int:
-	return ENOUGH if met else NEEDS
+	return NEEDS if is_hungry() else ENOUGH
+
+# You've never met what comes of it, in any run. Then it comes on the first floor that has any of this, as the end of it: when everybody
+# else is dead, in front of you, and small. It was wasted in the middle of a tide, behind your back.
+func is_first() -> bool:
+	return not met and arena.hud.learnt("heap") == 0
+
+# It's out, and it's enough for you: no tide on top of it.
+func fights() -> bool:
+	return is_instance_valid(beast) and beast.health > 0 and not beast.is_queued_for_deletion()
 
 func crawling() -> int:
 	return strays.filter(func(s: Stray) -> bool: return s.mood not in ["lies", "burnt", "borrowed"]).size()
@@ -871,12 +895,12 @@ func haste() -> float:
 # Everybody's dead, and it's quiet. But the floor isn't over yet: what's left of them is still on its way. For so long and no longer,
 # and only if it's enough. Stop it, and that was that.
 func unfinished() -> bool:
-	return leads() and is_open() and may_rise() and arena.wave > 0 and silence < SILENCE and coming() + tearing.size() + (givers(false).size() * 2 if is_hungry() else 0) >= needs()
+	return leads() and is_open() and digs >= 0 or leads() and is_open() and may_rise() and arena.wave > 0 and silence < SILENCE and coming() + tearing.size() + (givers(false).size() * 2 if is_hungry() else 0) >= needs()
 
 # Whether everything counts and the dead give up what's missing. Only until you've met what comes of it. After that it's all your
-# own doing.
+# own doing, and in later runs it's only like that on some floors, or it would come on the same one every time.
 func is_hungry() -> bool:
-	return not met
+	return not met and (arena.hud.learnt("heap") == 0 or absi(hash("%d/%d/hungry" % [arena.tower_seed, arena.wave])) % 100 < LUCK * 100)
 
 # Bodies whole enough to lose an arm or a leg. now: those that have lain still for a moment.
 func givers(now := true) -> Array:
@@ -951,6 +975,8 @@ func _physics_process(delta: float) -> void:
 			strays.erase(s)
 	if hole.is_finite():
 		churn(delta)
+	if digs >= 0:
+		burrows(delta)
 	if gift:
 		hold_out(delta)
 	sweep()
@@ -1004,6 +1030,10 @@ func settle() -> void:
 	hushed = false
 	pointing = 0.0
 	follows = 6.0 if inside else INF
+	digs = -1.0
+	dug = false
+	seen_for = 0.0
+	beast = null
 	since = 0.0
 	silence = 0.0
 	pull = 1.0
@@ -1079,12 +1109,17 @@ func feed(delta: float) -> void:
 # Whether it's time.
 func rouse(delta: float) -> void:
 	var many := under()
-	if not may_rise():
+	if not may_rise() or digs >= 0:
 		return
 	if silence > 0: # they're all it's waiting for
 		var near := strays.any(func(s: Stray) -> bool: return s.hopeful() and (many < needs() + 2 or s.at().distance_to(hole) < 9))
-		if many >= (ENOUGH if met else SCANT) and not is_held_shut() and (not near and not tearing or silence > SILENCE - 1 or many >= FULL):
-			rise()
+		if many >= (SCANT if is_hungry() else ENOUGH) and not is_held_shut() and (not near and not tearing or silence > SILENCE - 1 or many >= (FULL if not is_first() else SMALL)):
+			if not is_first():
+				rise()
+			elif is_ready(delta):
+				rise(true)
+		return
+	if is_first() or arena.rush.mood in ["breath", "feint", "tide", "bell"] or is_instance_valid(arena.rush.last_one) and arena.rush.last_one.health > 0: # it's nobody's company
 		return
 	if many >= needs() - 3 and pointing < -40: # it won't be long
 		pointing = 6.0
@@ -1099,7 +1134,104 @@ func rouse(delta: float) -> void:
 		return
 	rise()
 
-func rise() -> Node3D:
+# Whether you're looking at their grave, and it's been quiet for a moment. If you aren't, they dig on to where you are.
+func is_ready(delta: float) -> bool:
+	if silence < QUIET:
+		return false
+	seen_for = seen_for + delta if in_view(hole, 0.72) else 0.0
+	if dug:
+		waited += delta
+		return seen_for > 0.4 or waited > LOOKS
+	if seen_for == 0 and people().size() < 2 and not arena.player.down:
+		var to := in_front()
+		if to.is_finite():
+			dug = true
+			waited = 0.0
+			tell_all("digs", 0, to)
+			digs_on(to)
+			return false
+	return seen_for > 0.7 or silence > SILENCE - 1
+
+# It's quiet, and it's about to come for the first time: the lamps go down.
+func looms() -> bool:
+	return digs >= 0 or silence > 1 and is_first() and under() >= SCANT
+
+func in_view(at: Vector3, wide: float) -> bool:
+	var p = arena.player
+	var off: Vector3 = (at - p.position) * Vector3(1, 0, 1)
+	return off.length() > 4.5 and off.length() < 15 and off.normalized().dot((-p.camera.global_basis.z * Vector3(1, 0, 1)).normalized()) > wide and absf(at.y - p.position.y) < 4 \
+			and arena.ray(p.camera.global_position, at + Vector3.UP * 0.9, Arena.WORLD).is_empty()
+
+# The best place in front of you: a grave, or open floor.
+func in_front() -> Vector3:
+	var p = arena.player
+	var view: Vector3 = (-p.camera.global_basis.z * Vector3(1, 0, 1)).normalized()
+	var ground: float = arena.floor_y(arena.wave)
+	var best := -INF
+	var found := Vector3.INF
+	var all: Array = arena.spawns.duplicate()
+	var graves := all.size()
+	for c: Vector2i in arena.map:
+		if arena.map[c] == "." and not Floors.near_stairs(c) and Floors.WAYS.all(func(way: Vector2i) -> bool: return arena.map.get(c + way, " ") in ".S"):
+			all.append(arena.cell_center(c.x, c.y) + Vector3.UP * ground)
+	for i in all.size():
+		var off: Vector3 = (all[i] - p.position) * Vector3(1, 0, 1)
+		var good: float = 7 * view.dot(off.normalized()) - absf(off.length() - 7.5) * 0.5 + (1.5 if i < graves else 0.0)
+		if off.length() > 5.5 and off.length() < 14 and good > best and arena.ray(p.camera.global_position, all[i] + Vector3.UP * 0.9, Arena.WORLD).is_empty():
+			best = good
+			found = all[i]
+	return found
+
+func digs_on(to: Vector3) -> void:
+	if not hole.is_finite():
+		return
+	digs = 0.0
+	digs_from = hole
+	digs_to = to
+	shaken = 1.0
+	sounds("soil", hole, 0.7, 6)
+
+# All of it at once, under the floor: the earth breaks open along the way to you.
+func burrows(delta: float) -> void:
+	var before := digs
+	digs += delta
+	var k := clampf(digs / DIGS, 0, 1)
+	if int(digs / 0.07) != int(before / 0.07) and digs < DIGS:
+		var at := digs_from.lerp(digs_to, k * k * (3 - 2 * k)) + Vector3(randfn(0, 0.25), 0.1, randfn(0, 0.25))
+		arena.by_itself(arena.dig.bind(at, 1.5))
+		arena.by_itself(arena.mark.bind(at + Vector3.UP * 0.02, Vector3.UP, randf_range(0.8, 1.5), Color("2f2015", 0.5)))
+		sounds("soil", at, randf_range(0.6, 0.8), 5)
+		arena.player.shake = maxf(arena.player.shake, 0.25 + 0.35 * k)
+	if digs < DIGS:
+		return
+	digs = -1.0
+	if risen or caved or arena.next:
+		return
+	open_up(digs_to)
+	for it: Dictionary in inside:
+		if it.bones:
+			show_some(it)
+	shaken = 1.0
+
+# What a small one is made of: some of everything, and bodies first.
+func some_of(all: Array) -> Array:
+	var kinds := {chest = [], leg = [], arm = [], head = []}
+	for it: Dictionary in all:
+		var first := name_of(it.bones[0])
+		kinds["chest" if first in ["chest", "hips"] else "head" if first == "head" else "arm" if first in ["arm", "hand"] else "leg"].append(it)
+	for missing in LEAST - all.size():
+		kinds.leg.append(scraps(1, 0)[0].merged({id = -100 - missing}, true))
+	var chosen := []
+	var many := 0
+	while chosen.size() < mini(SMALL, maxi(all.size(), LEAST)) and (many < BONES or chosen.size() < 5):
+		for kind: String in ["chest", "leg", "arm", "leg", "head", "arm", "leg"]:
+			if kinds[kind] and chosen.size() < SMALL and many < BONES:
+				chosen.append(kinds[kind].pop_front())
+				many += chosen[-1].bones.size()
+	return chosen
+
+# small: with no more of them than SMALL.
+func rise(small := false) -> Node3D:
 	if not hole.is_finite(): # out of nowhere, it would take the whole world with it
 		return null
 	risen = true
@@ -1110,15 +1242,20 @@ func rise() -> Node3D:
 			it.bones = bones_of.get(it.id, [])
 		if not it.bones:
 			it.bones = scraps(1)[0].bones
+	if small:
+		inside = some_of(inside)
 	if inside.size() < 3:
 		return null
 	var plan := arrange(inside)
 	var e: Node3D = arena.make_enemy("heap")
 	e.plan = plan
+	if small and not arena.coop: # friends only know what it's made of
+		e.sturdy = STURDY
 	e.position = hole
 	if arena.coop:
 		arena.coop.net.tell("rest", ["rises", e.tag, hole, recipe(plan)])
 	arena.game.add_child(e)
+	beast = e
 	arena.alive += 1
 	if arena.coop:
 		arena.coop.born(e, arena.coop.net.me, -1)
@@ -1751,6 +1888,9 @@ func hear(from: int, v: Array) -> void:
 		"opens":
 			if not hole.is_finite() and arena.spawns:
 				open_up(v[2])
+		"digs":
+			if not leads() and hole.is_finite():
+				digs_on(v[2])
 		"wake":
 			var e: Node3D = arena.coop.body_of(id >> 6) if not s else null
 			if e and is_open(): # here it's still on the body, or the body is still whole

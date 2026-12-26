@@ -8,6 +8,7 @@ const Hud := preload("res://game/hud.gd")
 const Sfx := preload("res://game/sfx.gd")
 const Floors := preload("res://game/floors.gd")
 const Shop := preload("res://game/shop.gd")
+const Offer := Shop.Offer
 const Perks := preload("res://game/perks.gd")
 const Guns := preload("res://game/guns.gd")
 const Gore := preload("res://game/gore.gd")
@@ -77,7 +78,7 @@ const GIBS := 45 # most loose body parts
 const GIB_TIME := 10.0
 const LEGLESS := 0.08 # zombies that crawl from the start
 const RARE := { # from this floor on there is one of these, and one more every so many floors
-	crow = {floor = 3, every = 4, most = 3}, # a flock of them, but not on boss floors
+	crow = {floor = 6, every = 4, most = 3}, # a flock of them, but not on boss floors
 	brute = {floor = 6, every = 3, most = 4},
 	summoner = {floor = 7, every = 5, most = 2},
 	necromancer = {floor = 8, every = 5, most = 2},
@@ -1710,8 +1711,12 @@ func open_market(left := -1) -> void:
 		mason.due = Mason.AHEAD
 		for i in 2: # on both sides of the first step, looking at you as you come
 			market.append(["way", ["", "other"][i], by_stairs(3.3 * (i * 2 - 1), 1.3), 0.0 if stairs_of(wave).up < 0 else PI, 0.7 + i * 0.2])
+	if Offer.needed(player): # it comes to you instead
+		market.append(["gun", Guns.for_floor(wave + 1, rng), Vector3.INF, 0.0, 0.9])
+		stands[0] = ""
 	for i in stands.size():
-		market.append([stands[i], Guns.for_floor(wave + 1, rng) if stands[i] == "gun" else "", by_stairs(2.3, -1.5 - i * 2.2), PI / 2 * signf(by_stairs(1, 0).x - by_stairs(0, 0).x), 1.0 + i * 0.15])
+		if stands[i]:
+			market.append([stands[i], Guns.for_floor(wave + 1, rng) if stands[i] == "gun" else "", by_stairs(2.3, -1.5 - i * 2.2), PI / 2 * signf(by_stairs(1, 0).x - by_stairs(0, 0).x), 1.0 + i * 0.15])
 	if picks:
 		market.append(["redeal", "", by_stairs(5.8, 4.9), PI if stairs_of(wave).up < 0 else 0.0, 1.2])
 	market.append(["kit", Player.Kit.for_floor(wave, rng), by_stairs(8.2, 4.9), PI if stairs_of(wave).up < 0 else 0.0, 1.35])
@@ -1734,9 +1739,15 @@ func stand(kind: String, item: String, at: Vector3, turn: float, delay: float) -
 	it.arena = self
 	it.kind = kind
 	it.item = item
+	if not at.is_finite(): # whoever holds a gun out to you
+		it.offered = true
+		at = Offer.spot(self)
+		grid.set_point_solid(cell_of(at))
 	it.position = at
 	it.rotation.y = turn
 	level.add_child(it)
+	if it.offer:
+		it.offer.faces(player.position)
 	it.rise(delay)
 	return it
 
@@ -2029,9 +2040,9 @@ func spawn_enemy(kind := "") -> void:
 	if kind == "":
 		var roll := randf()
 		# Nastier mixes higher up, but always some walkers.
-		var spitters := minf(0.1 + wave * 0.03, 0.35) if wave > 2 else 0.0
+		var spitters := minf(0.1 + wave * 0.03, 0.35) if wave > 2 and not rush.too_soon("spitter") else 0.0
 		var runners := minf(0.2 + wave * 0.03, 0.45) if wave > 1 else 0.0
-		var hosts := minf(0.05 + wave * 0.01, 0.14) if wave > 3 else 0.0
+		var hosts := minf(0.05 + wave * 0.01, 0.14) if wave > 3 and not rush.too_soon("host") else 0.0
 		if twist() == "restless":
 			runners = 0.72
 		elif twist() == "infested":
@@ -2185,6 +2196,11 @@ func hatch(host: Node3D) -> Leech:
 		coop.born(l, coop.net.me, -1)
 	return l
 
+# What killing somebody pays. On the first floors there are more of them than 4 + 3 a floor, which would make no tide, and each is
+# worth that much less.
+func per_head(points: int) -> int:
+	return roundi(points * minf((4.0 + wave * 3) / (13 + wave), 1) / 5) * 5 if wave > 0 else points
+
 func earn(points: int) -> void:
 	if quiet or carriers.unpaid > 0 or crane and crane.holds_back(points):
 		return
@@ -2212,7 +2228,7 @@ func enemy_died(e: Enemy) -> void:
 	var bodies := get_tree().get_nodes_in_group("bodies")
 	if bodies.size() > (BODIES if not crane or not crane.keeps() else BODIES * 3 / 2) and bodies[0].parts and not city.kaboom.sweeping(): # those are still flying
 		bodies[0].rot_away()
-	earn(e.points)
+	earn(per_head(e.points))
 	carriers.died(e)
 	if coop and not coop.leads():
 		return

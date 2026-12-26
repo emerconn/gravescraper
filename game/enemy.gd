@@ -1529,7 +1529,7 @@ func hurt(amount: int, head := false) -> void:
 		upset.hit()
 	if health <= 0:
 		if head:
-			arena.earn(50)
+			arena.earn(arena.per_head(50))
 			if not boss:
 				arena.player.took_head(self)
 		arena.by_itself(die) # friends see it die on their own machine

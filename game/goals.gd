@@ -393,7 +393,11 @@ func catch_up(v: Array) -> void:
 
 # In the tide that every step of it brings (rush.gd), each bigger than the one before.
 func many_come() -> int:
-	return 2 + number / 4 + 2 * (gone if kind == "marked" else maxi(bites, shares.filter(func(s: float) -> bool: return s >= 1).size()))
+	return 2 + number / 4 + 2 * (gone if kind == "marked" else maxi(bites, running()))
+
+# How many generators do.
+func running() -> int:
+	return shares.filter(func(s: float) -> bool: return s >= 1).size()
 
 func play_power(delta: float) -> void:
 	for i in spots.size():

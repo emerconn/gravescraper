@@ -620,7 +620,7 @@ func brute(a, p) -> void:
 		var came := {}
 		for e in get_nodes_in_group("enemies"):
 			came[e.kind] = came.get(e.kind, 0) + 1
-		check(due.keys().all(func(kind): return came.get(kind, 0) == due[kind]) and (due.brute > 0) == (n >= 6) and due.crow > 0, "floor %d brings every rare zombie it should %s" % [n, due])
+		check(due.keys().all(func(kind): return came.get(kind, 0) == due[kind]) and (due.brute > 0) == (n >= 6) and (due.crow > 0) == (n >= 6), "floor %d brings every rare zombie it should %s" % [n, due])
 		clear(a)
 	for n: int in [2, 5, 10]:
 		a.wave = n - 1
@@ -4149,7 +4149,7 @@ func guns() -> void:
 	await frames(2)
 	flier.launch(Vector3.BACK, 24)
 	await frames(200)
-	check(not is_instance_valid(flier) and a.cash == cash + 150, "a zombie thrown off the roof dies and pays extra")
+	check(not is_instance_valid(flier) and a.cash == cash + 50 + a.per_head(100), "a zombie thrown off the roof dies and pays extra")
 	var stayer = dummy(a, Vector3(18, 0, 10))
 	stayer.launch(Vector3.BACK, 6)
 	await frames(240)
@@ -6298,6 +6298,7 @@ func debts() -> void:
 	d.lying.clear()
 	await frames(300) # until the last of those is down there
 	a.wave = 3
+	a.hud.known.heap = 1 # or floor 3 would belong to that
 	d.owe(12)
 	a.wave = 1
 	a.alive = 9
@@ -7421,7 +7422,7 @@ func bot() -> void:
 	var p = a.player
 	var low := 100
 	var early := false
-	for i in 60 * 240:
+	for i in 60 * 420:
 		await physics_frame
 		low = mini(low, p.health)
 		early = early or (a.next != null and a.alive + a.to_spawn > a.rush.above.waiting()) # some may wait upstairs already
@@ -7523,7 +7524,7 @@ func play(a, i: int) -> void:
 		if on_stairs:
 			goal = foot + Vector3(0, 0, up * a.CELL * 8)
 		else:
-			var route: Array = a.path(p.position, foot)
+			var route: Array = a.path(p.position, foot + Vector3.UP * a.floor_y(a.wave), true) # up here, not on a walkway below, and not under the low end of a ramp, where it would push on for ever
 			if route.size() > 1:
 				goal = a.cell_center(route[1].x, route[1].y)
 		aim(p, Vector3(goal.x, p.camera.global_position.y, goal.z))
@@ -7543,7 +7544,7 @@ func play(a, i: int) -> void:
 		for e in get_nodes_in_group("enemies"):
 			if e.rising <= 0 and (nearest == null or e.position.distance_to(p.position) < nearest.position.distance_to(p.position)):
 				nearest = e
-		var route: Array = a.path(p.position, nearest.position) if nearest else []
+		var route: Array = a.path(p.position, nearest.position, true) if nearest else []
 		if route.size() > 1:
 			var next_to: Vector3 = a.cell_center(route[1].x, route[1].y)
 			aim(p, Vector3(next_to.x, p.camera.global_position.y, next_to.z))
@@ -8147,7 +8148,7 @@ func over_the_edge() -> void:
 			await physics_frame
 			if not is_instance_valid(e) or e.goes_down: # you look after him
 				break
-		if is_instance_valid(e) and not e.goes_down or a.cash - had != 50 + a.Enemy.KINDS[kind].points or st.fell != down + 1:
+		if is_instance_valid(e) and not e.goes_down or a.cash - had != 50 + a.per_head(a.Enemy.KINDS[kind].points) or st.fell != down + 1:
 			bad.append("%s doesn't go over: %s, %d, %d" % [kind, is_instance_valid(e), a.cash - had, st.fell - down])
 	check(bad.is_empty(), "V sends any of them up on the parapet, and a second one over it %s" % [bad])
 	var broken := 0

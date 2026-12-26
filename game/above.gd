@@ -243,7 +243,7 @@ func fall_of(at: Vector3, much: float) -> void:
 		dust.shrinks = k == 2
 
 func make() -> void:
-	var e: Node3D = arena.make_enemy(["walker", "runner", "walker", "spitter"].pick_random())
+	var e: Node3D = arena.make_enemy(["walker", "runner", "walker", "spitter"].slice(0, 4 if arena.wave > 2 else 3).pick_random()) # you meet the first spitter up there, and not before
 	var at := steps_at(total)
 	e.position = walks[total][1] - walks[total][2] * 1.0 if stepped[total] >= WALKS or not is_floor(at) else at # it was still on its way when you came
 	arena.game.add_child(e)

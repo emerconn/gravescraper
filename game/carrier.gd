@@ -19,9 +19,14 @@ const ALL := Gear.ALL
 const WHO := Gear.WHO
 const CRACK := {reach = 5.8, hurts = 72, least = 10, them = 260}
 const COMPANY := [3, 3, 2] # so many more come with the warhead on the first floors, or there'd be nobody to burn
+const GENTLE := 4 # floors that somebody who has never met one gets to know the rest of it first
+const DRY := 0.3 # share of all your bullets that's left
+const AGAIN := 28.0 # seconds from one who helps you out to the next
 const BEHIND := 5 # and he comes after so many of them, or you'd meet him alone
 
 var arena: Node3D
+var gentle := false # you've never met one, in any run
+var helped := -INF # when somebody was last sent with bullets
 var worn: Array[Gear] = []
 var loose := {} # what lies about: whose it was, and what it is
 var came := false # this floor's
@@ -39,18 +44,43 @@ func _init() -> void:
 
 # --- Who comes, and when ---
 
-# What somebody brings to this floor, or "". A bag of three kinds, dealt out over two of every three floors, and the warhead is
-# always among the first two.
+# What somebody brings to this floor, or "". A bag of three kinds, dealt out over two of every three floors but never the first, and
+# the warhead is always among the first two.
 static func who(tower: int, floor_number: int) -> String:
 	if floor_number < 1 or floor_number % Arena.BOSS_EVERY == 0:
 		return ""
 	var n := floor_number - 1 - floor_number / Arena.BOSS_EVERY
-	if n % 3 == Arena.Floors.shuffled([0, 1, 2], "%d nobody %d" % [tower, n / 3])[0]:
+	if n % 3 == nobody(tower, n / 3):
 		return ""
 	var nth := n / 3 * 2 # and how many came before him
 	for k in range(n / 3 * 3, n):
-		nth += int(k % 3 != Arena.Floors.shuffled([0, 1, 2], "%d nobody %d" % [tower, n / 3])[0])
+		nth += int(k % 3 != nobody(tower, n / 3))
 	return bag(tower, nth / 3)[nth % 3]
+
+# Which of these three floors has none.
+static func nobody(tower: int, k: int) -> int:
+	return Arena.Floors.shuffled([0, 1, 2], "%d nobody %d" % [tower, k])[0] if k else 0
+
+# The same for somebody who has never met one of them: a single one on the first floors, on floor 2, and not the warhead, because you
+# have to know by then that what they wear can be shot. Whoever leads decides who comes, so friends needn't agree.
+func brings(floor_number: int) -> String:
+	if not gentle or floor_number > GENTLE:
+		return who(arena.tower_seed, floor_number)
+	return bag(arena.tower_seed, 0).filter(func(what: String) -> bool: return what != "bomb")[0] if floor_number == 2 else ""
+
+# On a floor where they never stop coming, or alone with what climbed out of a grave, nobody may run out of bullets for good: somebody
+# comes who is hung with them.
+func helps() -> bool:
+	if not arena.rest.fights() and (not arena.goal or arena.goal.done or arena.rush.mood != "stream") or arena.rush.clock < helped + AGAIN or worn.any(func(g: Gear) -> bool: return g.what == "ammo") \
+			or loose.values().any(func(it: Variant) -> bool: return is_instance_valid(it) and it is Belts):
+		return false
+	var left := 0.0
+	var full := 0.0
+	for g: Dictionary in arena.player.guns:
+		if g.has("ammo") and g.has("reserve"):
+			left += g.ammo + g.reserve
+			full += g.stats.mag + g.stats.reserve
+	return full > 0 and left < full * DRY
 
 # The next three, all of them different, and never the same one twice in a row.
 static func bag(tower: int, k: int) -> Array:
@@ -68,14 +98,20 @@ static func look_of(what: String) -> int:
 func begin() -> void:
 	came = false
 	gathered = false
+	if arena.wave == 1:
+		gentle = arena.hud.learnt("carrier") == 0
 	comes_at = maxi(roundi(arena.to_spawn * randf_range(0.35, 0.6)), 1)
-	comes_with = randi_range(1, 2)
+	comes_with = randi_range(1, 2) if not gentle else 2
 
 # Whether whoever comes now is him: in the middle of a crowd, and never more than one. The warhead comes with the thickest there is.
 func due() -> bool:
 	if asked != "":
 		return true
-	var what := who(arena.tower_seed, arena.wave)
+	if arena.goal and helps():
+		helped = arena.rush.clock
+		asked = "ammo"
+		return true
+	var what := brings(arena.wave)
 	if came or what == "":
 		return false
 	var rush: Variant = arena.get("rush") # which says when a crowd comes, and he's not at its head
@@ -100,8 +136,16 @@ func gather() -> int:
 func more() -> int:
 	return COMPANY[arena.wave - 1] if arena.wave <= COMPANY.size() else 0
 
+# The heap has the floor to itself, so he has to be sent for.
+func sent_for() -> void:
+	if arena.goal or arena.to_spawn > 0 or not arena.rest.fights() or arena.rest.beast.t < 3 and arena.rest.beast.act == "rises" or not helps():
+		return
+	helped = arena.rush.clock
+	asked = "ammo"
+	arena.wake(1)
+
 func sends() -> String:
-	var what := asked if asked else who(arena.tower_seed, arena.wave)
+	var what := asked if asked else brings(arena.wave)
 	came = came or asked == ""
 	asked = ""
 	return what
@@ -165,6 +209,7 @@ func died(e: Node3D) -> void:
 		return
 	if e.gear == null or arena.quiet:
 		return
+	arena.hud.learn.call("carrier")
 	var gear: Gear = e.gear
 	var swept: bool = arena.city.kaboom.sweeping() and e.wave == arena.city.kaboom.count
 	match gear.what:

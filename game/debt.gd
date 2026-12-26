@@ -295,6 +295,8 @@ func begin() -> void:
 
 # Whether they come on this floor: an ordinary one, long enough after the first went over.
 func due_on(n: int) -> bool:
+	if n == Arena.Rest.FROM and arena.hud.learnt("heap") == 0: # that one belongs to what climbs out of the grave
+		return false
 	return not climbing.is_empty() and n >= first + AFTER and n % Arena.BOSS_EVERY != 0 and Goals.of(arena.tower_seed, n) == "" and has_wall(n)
 
 # Whether there's a tower under it. One that hangs from a crane has nothing they could climb.

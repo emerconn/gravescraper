@@ -11,6 +11,7 @@ const Press := preload("res://game/press.gd")
 const Kit := preload("res://game/kit.gd")
 const Soda := preload("res://game/soda.gd")
 const Hole := preload("res://game/hole.gd")
+const Offer := preload("res://game/offer.gd")
 const REACH := 2.6
 const CLOSE := 1.6 # for the gravestones that choose a floor, and you have to face them: they stand near the coffins, and people chose one by accident
 const BOX_PRICE := 950
@@ -37,6 +38,8 @@ var lamps: Array[MeshInstance3D] = []
 var hole: Hole # in the mystery box
 var paid := false # it's yours until you've got something out of it, or it has got you
 var dark: RefCounted # and what's in there then (dark.gd)
+var offered := false # the gun isn't on a board: somebody holds it out to you,
+var offer: Offer # and this is him
 var gifted := false # one of them is free after a blackout
 var racks: Array[Dictionary] = [] # at the gunsmith's, each with what it is, where it hangs, the gun it's on, and its light
 var racked := [] # the guns those are for
@@ -129,6 +132,11 @@ func build() -> void:
 		arena.box(self, Vector3(0, 0.55, 0.03), Vector3(1.96, 1.1, 0.58), null)
 		hole = Hole.new(arena)
 		add_child(hole)
+		return
+	if offered:
+		arena.box(self, Vector3(0, 0.6, 0), Vector3(0.8, 1.2, 0.8), null)
+		offer = Offer.new(arena, item)
+		add_child(offer)
 		return
 	var low := kind == "ammo"
 	var tall := 1.1 if low else 2.4
@@ -641,6 +649,8 @@ func use() -> void:
 	var cost := price()
 	if blocked() or arena.cash < cost:
 		arena.play("lot", global_position, 1.4)
+		if offer:
+			offer.refuses()
 		return
 	if kind == "box": # that costs you nothing until your hand is in there
 		arena.player.reach.begin(self)
@@ -678,6 +688,9 @@ func use() -> void:
 		"gun":
 			p.take(item)
 			arena.play("buy_gun")
+			if offer:
+				offer.gives()
+				sink(Offer.GIVES)
 		"soda":
 			arena.play("can_tray", global_position)
 			p.kit.drink(item)

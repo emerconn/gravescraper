@@ -87,7 +87,7 @@ func who_comes(a, p) -> void:
 		empty[all.slice(0, 3).find("")] = true
 		for w: String in all:
 			seen[w] = seen.get(w, 0) + 1
-	check(wrong.is_empty() and seen.size() == 4 and empty.size() == 3, "on two ordinary floors out of three somebody carries something, and everybody meets the warhead by floor 3 %s %s" % [wrong.slice(0, 2), seen])
+	check(wrong.is_empty() and seen.size() == 4 and empty.keys() == [0], "on two ordinary floors out of three somebody carries something, never on floor 1, and everybody meets the warhead by floor 3 %s %s" % [wrong.slice(0, 2), seen])
 	var tower: int = a.tower_seed
 	var many := []
 	var before := []
@@ -111,7 +111,7 @@ func who_comes(a, p) -> void:
 				if e.gear:
 					all += 1
 					at = whole
-		many.append(all == int(Carrier.who(tower, n) != ""))
+		many.append(all == int(a.carriers.brings(n) != ""))
 		if at >= 0:
 			before.append(float(at) / whole)
 	check(many.all(func(ok: bool) -> bool: return ok), "one comes on a floor that has one, and never two")

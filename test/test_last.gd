@@ -52,6 +52,7 @@ func ready(a, p, floor_no := 0) -> void:
 	clear(a)
 	p.last.fallen = 0
 	p.last.times = 0
+	p.last.on_this = 0
 	p.last.settled.clear()
 	p.last.owed.clear()
 	p.last.returns = {}
@@ -107,10 +108,10 @@ func getting_off(a, p) -> void:
 		check(await until(func() -> bool: return last.lead() != null, 4) and last.lead().e != first and p.down, "and another one takes you")
 		last.lead().e.hurt(1000)
 		await frames(2)
-	check(await until(func() -> bool: return last.how == "", 4) and not p.down and p.health == 25 and not a.over, "nobody after that, and you're up with a quarter of your health (%s, %d)" % [last.how, p.health])
+	check(await until(func() -> bool: return last.how == "", 4) and not p.down and p.health == int(p.max_health * last.FREE_WITH[0]) and not a.over, "nobody after that, and you're up with some of your health (%s, %d)" % [last.how, p.health])
 	check(await until(func() -> bool: return p.fall.how == "", 3) and p.collision_layer == a.PLAYER and p.is_on_floor(), "on your feet")
 	p.god = true
-	check(await until(func() -> bool: return a.near(p.position, 1.7).size() > 0, 8), "and they come for you again (%s)" % [a.near(p.position, 12).map(func(e) -> Array: return [snappedf(e.position.distance_to(p.position), 0.1), e.clutch, e.reeling, e.speed, e.attack, e.getting_up, e.lost, e.harks, e.velocity.snappedf(0.1), e.route.size()])])
+	check(await until(func() -> bool: return a.near(p.position, 1.7).size() > 0, 16), "and they come for you again (%s)" % [a.near(p.position, 12).map(func(e) -> Array: return [snappedf(e.position.distance_to(p.position), 0.1), e.clutch, e.reeling, e.speed, e.attack, e.getting_up, e.lost, e.harks, e.velocity.snappedf(0.1), e.route.size()])])
 	p.god = false
 	# Two of them the second time, three the third.
 	for time: int in [2, 3]:

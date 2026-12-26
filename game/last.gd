@@ -27,7 +27,9 @@ const COMING := 5.0 # and nobody this near on his way to it
 const NEXT := [0.4, 0.3, 0.2] # seconds until the next one comes for it, the first time in a run, the second, the third
 const HANDS := [3, 5, 7] # so many of them come, one after another
 const PRINTS := 60 # steps you leave blood behind after you've lost a boot
-const FREE_WITH := 0.25 # of your health
+const FREE_WITH := [0.4, 0.3, 0.25] # of your health, the first time, the second and so on
+const ROOM := {near = 4.5, far = 8.0} # metres: whoever is that close when you tear yourself loose is thrown on his back, and the others stagger
+const ENOUGH := 2 # times on one floor. After that they make it short
 const GRIPS := {holds = [2.0, 1.4, 1.0, 0.7, 0.5], rakes = 0.95, slows = 0.4, again = 0.55} # seconds you can hold on to something, less each time; how long your hand rakes over the floor and how fast you still go; and seconds in between
 const KICKS := 0.55 # seconds between two
 const HANGS := {grip = [0.36, 0.28, 0.22], health = 12} # what you have left at the edge
@@ -57,6 +59,8 @@ var t := 0.0
 var tough := false # with a DEAD MAN'S GRIP. It goes with your other sodas, but not before this is over
 var astray := 0.0 # seconds on your back with nobody there
 var fallen := 0 # how often in this run, until a boss is dead
+var on_floor := 0
+var on_this := 0 # and on this floor
 var times := 0 # how often they've had you by the leg, until a boss is dead
 # While they drag you
 var haulers: Array[Hauler] = []
@@ -155,6 +159,10 @@ func begins(from: Vector3) -> bool:
 		return false
 	var chiefs: bool = arena.boss != null and is_instance_valid(arena.boss) and arena.boss.health > 0
 	times += 1
+	if on_floor != arena.wave:
+		on_floor = arena.wave
+		on_this = 0
+	on_this += 1
 	reset()
 	flung = false
 	me.down = true
@@ -185,7 +193,7 @@ func begins(from: Vector3) -> bool:
 	return true
 
 func sets_pace() -> void:
-	pace = clampf(goal.long / TAKES.usual, TAKES.least, TAKES.most) * (0.6 if friends() else 1.0) * (0.75 if tough else 1.0)
+	pace = clampf(goal.long / TAKES.usual, TAKES.least, TAKES.most) * (0.6 if friends() else 1.0) * (0.75 if tough else 1.0) * (1.0 if friends() else minf(1 + 0.6 * maxi(on_this - ENOUGH, 0), 2.2))
 
 func reset() -> void:
 	t = 0.0
@@ -809,16 +817,29 @@ func gets_free() -> void:
 	me.neck.speed.x -= 2.0
 	arena.play("stand_up")
 	arena.play("spring_up", null)
-	for e in arena.near(me.position, 2.6):
-		if not e.boss and not e.clutch and e.rising <= 0:
-			e.stagger(((e.position - me.position) * FLAT).normalized(), 6.5)
+	gives_room()
+
+# A breath or two, and it's up to you what you do with them. Without that you were on your back again before you had looked round.
+func gives_room() -> void:
+	arena.rush.lets_up()
+	me.safe = maxf(me.safe, 3.0)
+	me.shake = maxf(me.shake, 0.7)
+	arena.play("rush_out")
+	for e in arena.near(me.position, ROOM.far):
+		if e.boss or e.giant or e.clutch or e.rising > 0 or e.lurks:
+			continue
+		var off: Vector3 = (e.position - me.position) * FLAT
+		if off.length() < ROOM.near and e.kind != "brute":
+			arena.hurl(e, off.normalized() if off.length() > 0.1 else me.basis.z, lerpf(11, 6, off.length() / ROOM.near))
+		else:
+			e.stagger(off.normalized(), 6.5)
 
 func gets_off() -> void:
 	if how == "falls": # your own gun has kicked you back up there (flight.gd)
 		me.limbs.lets_go()
 		clears_up()
 	ends()
-	me.health = maxi(me.health, int(me.max_health * FREE_WITH))
+	me.health = maxi(me.health, int(me.max_health * FREE_WITH[clampi(times - 1, 0, 2)]))
 	me.safe = maxf(me.safe, 1.8)
 
 # --- Over the edge ---

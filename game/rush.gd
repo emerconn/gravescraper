@@ -23,6 +23,7 @@ const BREATHS := [2.2, 5.0] # higher up you never know how long it is
 const LIES := [2.0, 4.0] # seconds after one that ended in nothing
 const PATIENCE := [3.0, 7.0] # seconds after the last stray came until it breathes in: on floor 1, and higher up
 const LULL := [6.0, 9.0]
+const ALONE := 50.0 # and how long one may be, as long as you fight what came out of the grave (heap.gd)
 const FAST := [0.2, 0.35] # seconds between two of a tide
 const SLOW := [0.8, 1.9] # and between two of the others
 const NEAR := 7.5 # metres; nobody of a tide comes in nearer to you than that,
@@ -242,6 +243,8 @@ func lead(delta: float) -> void:
 	t += delta
 	match mood:
 		"calm", "lull":
+			if arena.rest.fights() and t < ALONE: # that's enough for you
+				return
 			if mood == "lull" and t >= 2.6 and t - delta < 2.6: # it's quiet, but not empty
 				var there: Vector3 = arena.player.position + Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * 13
 				arena.play_for_all(["wrong_side", "rush_hinge", "many_elbows"].pick_random(), there + Vector3.UP, randf_range(0.8, 1.0), 2)
@@ -279,6 +282,7 @@ func lead(delta: float) -> void:
 			if left_in <= 0 and arena.alive <= broken_at:
 				breaks()
 		"end":
+			arena.carriers.sent_for()
 			left_in = arena.to_spawn # nobody should be, but whoever is may come in
 		"stream":
 			rests -= delta
@@ -294,6 +298,26 @@ func lead(delta: float) -> void:
 		breaks()
 	if mood in ["lull", "tide", "bell", "end"] and arena.to_spawn == 0 and arena.alive == 1 and not is_instance_valid(last_one) and not arena.goal:
 		pick_last()
+
+# Those you haven't met yet come when you can tell them apart from the rest: the first spitter by himself, once the first tide of floor 3 is
+# broken, and the first host once a lamp burns on floor 4.
+func too_soon(kind: String) -> bool:
+	if kind == "spitter":
+		return arena.wave == 3 and mood in ["calm", "breath", "tide"] and tide < 2
+	return arena.wave == 4 and arena.goal != null and arena.goal.kind == "power" and arena.goal.running() == 0
+
+# You've just torn yourself loose, and whoever is left has to begin again.
+func lets_up() -> void:
+	if arena.timer > STOPPED:
+		return
+	if leads():
+		if mood in ["breath", "feint", "tide"]:
+			breaks()
+		if mood == "lull":
+			t = 0.0
+		rests = maxf(rests, 8.0)
+		arena.timer = maxf(arena.timer, 4.5) if arena.to_spawn > 0 else arena.timer
+	calm_down()
 
 # What the next one is like. The first floors always say the same, so that you learn what it means. Then they begin to lie to you.
 func plan() -> void:
@@ -393,7 +417,8 @@ func surge(many: int, after := 0.0) -> void:
 
 # How many a floor with a goal may have at once, when there's no tide. After one there's hardly anybody for a while.
 func stream() -> int:
-	return (2 if rests > 0 else 5 + arena.wave / 4) + (3 if arena.coop else 0)
+	var dark_still: bool = arena.wave == 4 and arena.goal and arena.goal.kind == "power" # the first floor of that kind: more of them with every lamp
+	return (2 if rests > 0 else 5 + arena.wave / 4 if not dark_still else 3 + arena.goal.running()) + (3 if arena.coop else 0)
 
 # --- Where from ---
 
@@ -600,6 +625,10 @@ func way_for(kind: String, legs: bool, ours: bool) -> Dictionary:
 
 # Who the next one of a tide is, if they're all alike: a kind, and whether it has legs. {} if anybody may come.
 func who() -> Dictionary:
+	if mood == "lull" and arena.wave == 3 and tide == 1: # the first spitter, by himself
+		return {kind = "spitter", legs = true}
+	if mood == "tide" and arena.wave == 2 and tide == 1 and left_in == 4: # and the first runner, in the middle of a crowd: luck alone sometimes sent none
+		return {kind = "runner", legs = true}
 	if mood != "tide" or left_in <= 0:
 		return {}
 	match flavour:
@@ -838,6 +867,8 @@ func show_breath(delta: float) -> void:
 		gloom = 0.8
 	elif bell and bell.left > 0:
 		gloom = 0.55
+	elif arena.rest.looms():
+		gloom = 0.6
 	var was := dusk
 	dusk = move_toward(dusk, gloom, delta * (0.42 if gloom > dusk else 0.6))
 	looks -= delta

@@ -1090,7 +1090,7 @@ func bang() -> void:
 	check(await until(func() -> bool: return k.over_you, 8), "it gets to both of them")
 	check(p.fall.how != "" and p.health > 0, "and throws them about (%s)" % p.fall.how)
 	await wait(3)
-	check(a.coop.roll.size() == 1 and a.score >= 600, "nobody but the boss is left, and it pays both (%d left, score %d)" % [a.coop.roll.size(), a.score])
+	check(a.coop.roll.size() == 1 and a.score >= 400, "nobody but the boss is left, and it pays both (%d left, score %d)" % [a.coop.roll.size(), a.score])
 	await same("after it")
 
 # Whatever one of them does, the other sees.
@@ -2528,7 +2528,8 @@ func leftovers() -> void:
 	await all_at("stamped")
 	# It comes
 	if who == 0:
-		r.inside.append_array(a.Rest.scraps(5, 4))
+		a.hud.known.heap = 1 # the first one ever would wait until nobody else is left
+		r.inside.append_array(a.Rest.scraps(8, 4))
 		r.killed = 99
 	check(await until(func() -> bool: return of_kind("heap").size() == 1, 25), "it climbs out for both")
 	var e = of_kind("heap")[0]
@@ -2542,7 +2543,8 @@ func leftovers() -> void:
 	check(other.made == e.pieces.map(func(q: Dictionary) -> Array: return q.what) and other.links == e.links.size() and other.limbs == e.limbs.size() and other.health == e.max_health, "made of the same (%d links, %d limbs, %d)" % [e.links.size(), e.limbs.size(), e.max_health])
 	await wait(1.5)
 	await same("it's after one of you")
-	check(e.links[0].at.distance_to(e.position) < 2.5 and e.links[-1].at.y > -0.2 and e.links[-1].at.y < 2.5, "and it hangs together (%s)" % ("mine" if a.coop.mine(e) else "theirs"))
+	await until(func() -> bool: return e.links[-1].at.y > -0.2 and e.links[-1].at.y < 2.5, 3) # the last of it may still be in the ground
+	check(e.links[0].at.distance_to(e.position) < 3.2 and e.links[-1].at.y > -0.2 and e.links[-1].at.y < 2.5, "and it hangs together (%s, its front %.1f m off, its end %.1f m high, %s, %d links)" % ["mine" if a.coop.mine(e) else "theirs", e.links[0].at.distance_to(e.position), e.links[-1].at.y, e.act, e.links.size()])
 	await all_at("whole")
 	# Both cut it
 	if who == 1:

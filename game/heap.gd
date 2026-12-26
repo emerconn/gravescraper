@@ -114,6 +114,7 @@ var ending := -1.0
 var lamp := OmniLight3D.new()
 var beat := 0.0
 var fast_was := 0.0
+var sturdy := 1.0 # how well its back holds together
 var first_count := 1 # links it began with
 var smeared := Vector3.INF
 var braced := 0.0 # seconds in which it can't be thrown back again
@@ -183,7 +184,7 @@ func _ready() -> void:
 func build() -> void:
 	add({what = ["walker", 0, "chest"], size = Vector3.ONE * 0.1, dims = Vector3i.ONE, solid = PackedByteArray([0]), paint = PackedColorArray([Color.BLACK]), full = 1, root = Vector3.ZERO, hinge = Vector3.ZERO, big = 1.0, shape = null}, -1)
 	var back: Array = plan[0][1]
-	var tough := how_tough() * (1 + 0.05 * maxi(back.size() - 4, 0))
+	var tough := how_tough() * (1 + 0.05 * maxi(back.size() - 4, 0)) * sturdy
 	var skull_bones: Array = plan[3][1]
 	if skull_bones:
 		add(skull_bones[0][0], 2)
