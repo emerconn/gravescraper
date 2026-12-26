@@ -679,6 +679,30 @@ func encounter(a, which: String) -> bool:
 			Input.action_release("aim")
 			await create_timer(1.35).timeout
 			assert("chin_shot" in a.heard)
+		"rush":
+			a.go_to_floor(1)
+			a.timer = 1e9
+			p.position = a.by_stairs(0, 6)
+			var r = a.rush
+			r.inhale(p.position, Vector3.LEFT, Vector3.ZERO, 3.0, "crawlers", [])
+			await create_timer(2.9).timeout
+			r.relent()
+			await create_timer(2.2).timeout
+			r.inhale(p.position, Vector3.RIGHT, Vector3.ZERO, 3.0, "runners", [])
+			await create_timer(2.9).timeout
+			r.slam()
+			await create_timer(0.21).timeout
+			r.flood()
+			await create_timer(1.63).timeout
+			r.exhale()
+			await create_timer(1.41).timeout
+			var last = put.call("walker", 1, 5)
+			r.turn_last(last)
+			await create_timer(2.7).timeout
+			a.slay(last)
+			await create_timer(1.4).timeout
+			for cue: String in ["tide_in", "many_elbows", "false_sigh", "many_boots", "power_cut", "rush_front", "many_throats", "swallows_all", "last_cry", "last_burst"]:
+				assert(cue in a.heard, cue)
 		"boots":
 			p.position = a.cell_center(9, 14)
 			Input.action_press("forward")

@@ -243,7 +243,7 @@ func lead(delta: float) -> void:
 		"calm", "lull":
 			if mood == "lull" and t >= 2.6 and t - delta < 2.6: # it's quiet, but not empty
 				var there: Vector3 = arena.player.position + Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * 13
-				arena.play_for_all(["knocking", "beckon", "scrape", "answer"].pick_random(), there + Vector3.UP, randf_range(0.8, 1.0), 2)
+				arena.play_for_all(["wrong_side", "rush_hinge", "many_elbows"].pick_random(), there + Vector3.UP, randf_range(0.8, 1.0), 2)
 			if left_in <= 0 and (t > lasts or mood == "calm" and arena.alive == 0 and t > 1.5) or t > lasts + 12:
 				plan()
 				breathe_in(tide_size(), breath_of())
@@ -493,7 +493,7 @@ func keep_up() -> void:
 		other_side = Vector3.ZERO
 		heeds = side
 		looks = maxf(looks, 1.5)
-		arena.play("wave", people()[0] + side * 9 + Vector3.UP, 1.1)
+		arena.play("rush_front", people()[0] + side * 9 + Vector3.UP, 1.1)
 		good = choose(all, side, many).filter(is_fair)
 	var fresh := good.filter(func(w: Dictionary) -> bool: return spots.all(func(o: Array) -> bool: return o[1].distance_to(w.at) > 1.0)).slice(0, 8).map(stirs_at)
 	ways = good
@@ -621,7 +621,7 @@ func drop_in(e: Node3D, how: Dictionary) -> void:
 		e.shove(how.speed)
 	else:
 		e.position.y = e.ground
-	arena.play("intruder", how.at, e.throat)
+	arena.play("rush_entry", how.at, e.throat)
 
 # Somebody new is here, on every machine.
 func came(e: Node3D) -> void:
@@ -687,11 +687,11 @@ func inhale(at: Vector3, way: Vector3, second: Vector3, secs: float, who_comes: 
 		there[i].turns = clock + 0.3 + (secs - 0.6) * (i + randf() * 0.4) / maxi(there.size(), 1)
 		there[i].to = false
 	listen_to(at + way * 30 + Vector3.UP * 2, secs)
-	arena.play("inhale", at + way * 12 + Vector3.UP * 2, 0.8)
+	arena.play("tide_in", at + way * 12 + Vector3.UP * 2, clampf(3.0 / secs, 0.79, 1.27))
 	if flavour == "crawlers":
-		arena.play("drag", at + way * 9, 0.7, 4)
+		arena.play("many_elbows", at + way * 9)
 	elif flavour == "runners":
-		arena.play("procession", at + way * 14 + Vector3.UP, 1.3)
+		arena.play("many_boots", at + way * 14 + Vector3.UP)
 
 func lies_there(at: Vector3) -> bool:
 	return (at - from).dot(side) > 1.0 or other_side != Vector3.ZERO and (at - from).dot(other_side) > 1.0
@@ -707,7 +707,7 @@ func relent() -> void:
 		if l.out or l.turns < INF:
 			l.turns = clock + randf_range(0.3, 1.5)
 			l.to = true
-	arena.play("exhale", arena.player.camera.global_position + arena.player.basis.z * 0.9 + Vector3.DOWN * 0.1, 0.7, 3)
+	arena.play("false_sigh", arena.player.camera.global_position + arena.player.basis.z * 0.9 + Vector3.DOWN * 0.1)
 
 # And then all of them go at once.
 func slam() -> void:
@@ -719,7 +719,7 @@ func slam() -> void:
 		if lies_there(l.at):
 			l.turns = clock + randf() * 0.12
 			l.to = false
-	arena.play("breaker", arena.player.position + side * 8 + Vector3.UP * 2, 0.6, 6)
+	arena.play("power_cut", arena.player.position + side * 8 + Vector3.UP * 2)
 	arena.player.neck.speed += Vector3(0.8, randf_range(-0.6, 0.6), 0)
 
 # The living stop where they are and lift their heads.
@@ -779,7 +779,7 @@ func grasp() -> void:
 		if not h.there:
 			h.there = true
 			h.it.show()
-			arena.play("palm", h.at, randf_range(0.7, 0.95), -2)
+			arena.play("rush_palm", h.at, randf_range(0.7, 0.95), -2)
 		var up := minf((on - h.up) / 0.14, 1)
 		var claws := sin(clock * 7 + h.up * 40) * 0.12
 		var turned := Basis(Quaternion(Vector3.DOWN, h.way)) * Basis(Vector3.UP, h.turn if h.way.y > 0.9 else 0.0)
@@ -788,11 +788,11 @@ func grasp() -> void:
 # They come.
 func flood() -> void:
 	breathing = 0.0
-	arena.play("wave", arena.player.position + side * 9 + Vector3.UP)
-	arena.play("scream", arena.player.position + side * 15 + Vector3.UP, 0.72)
+	arena.play("rush_front", arena.player.position + side * 9 + Vector3.UP)
+	arena.play("many_throats", arena.player.position + side * 15 + Vector3.UP)
 	arena.player.shake = maxf(arena.player.shake, 0.55)
 	if flavour == "brute":
-		arena.play("bellow", arena.player.position + side * 13 + Vector3.UP * 2, 0.8, 4)
+		arena.play("rush_brute", arena.player.position + side * 13 + Vector3.UP * 2)
 
 # Nobody else is to come, so whoever is left has nothing to wait for.
 func all_storm() -> void:
@@ -817,7 +817,7 @@ func exhale() -> void:
 	dark = false
 	breathing = 0.0
 	shaken = 1.0
-	arena.play("exhale")
+	arena.play("rush_out")
 	for l in lamps: # those next to you first
 		if l.out or l.turns < INF:
 			l.turns = clock + 0.3 + (l.at - from).length() * 0.07 + randf() * 0.3
@@ -852,7 +852,7 @@ func show_breath(delta: float) -> void:
 		grasp()
 	if breathing > 0 and flavour == "brute" and fmod(breath - breathing, 0.72) < delta: # something heavy is on its way
 		arena.player.shake = maxf(arena.player.shake, 0.2 + 0.35 * (1 - breathing / breath))
-		arena.play("tread", from + side * (9 + 8 * breathing / breath), 0.62, 5)
+		arena.play("rush_heel", from + side * (9 + 8 * breathing / breath), 0.91)
 	if breathing > 0:
 		if Engine.get_physics_frames() % 8 == 0: # and whoever has just got up
 			listen_to(from + heeds * 30 + Vector3.UP * 2, breathing)
@@ -907,14 +907,14 @@ func stir() -> void:
 				dust.fastest = 1.8
 				dust.life = 1.0
 				if randf() < 0.05:
-					arena.play("plaster", from_there, 1.3, -4)
+					arena.play("gravel_rain", from_there, 1.3, -4)
 			"edge": # something has hold of it from the other side
 				var grit = arena.burst(at + Vector3(randf_range(-0.6, 0.6), Arena.PARAPET_H + 0.05, randf_range(-0.6, 0.6)), Color("6a665e"), 5, 0.055)
 				grit.direction = Vector3.UP
 				grit.fastest = 2.2
 				grit.life = 0.6
 				if randf() < 0.05:
-					arena.play("knuckle", at + Vector3.UP, 1.35, -5)
+					arena.play("wrong_side", at + Vector3.UP, 1.35, -5)
 			"deck": # rust, and something heavy crawling up there
 				var rust = arena.burst(at + Vector3(randf_range(-0.7, 0.7), Arena.Rig.HIGH - 0.1, randf_range(-0.7, 0.7)), Color("7a4a26"), 6, 0.05)
 				rust.direction = Vector3.DOWN
@@ -923,14 +923,14 @@ func stir() -> void:
 				rust.fastest = 1.6
 				rust.life = 0.9
 				if randf() < 0.05:
-					arena.play("strain", at + Vector3.UP * 3, 1.3, -6)
+					arena.play("rush_hinge", at + Vector3.UP * 3, 1.3, -6)
 			"window": # hands on the glass
 				if randf() < 0.12:
-					arena.play("palm", at + Vector3.UP * 2, 0.8, 2)
+					arena.play("glass_hands", at + Vector3.UP * 2, 0.8, 2)
 	if randf() < 0.03:
 		var i := randi() % spots.size()
 		if spots[i][0] == "grave":
-			arena.play("dig", spots[i][1], 0.8, -7)
+			arena.play("rush_grave", spots[i][1], 0.8, -7)
 
 # --- Lamps ---
 
@@ -939,7 +939,7 @@ func burn() -> void:
 		if l.turns < clock:
 			var since: float = clock - l.turns
 			if since - get_physics_process_delta_time() <= 0:
-				arena.play("bulb" if not l.to else "breaker", l.at, randf_range(0.8, 1.15), 2 if not l.to else -3)
+				arena.play("light_eaten" if not l.to else "light_finds", l.at, randf_range(0.8, 1.15), 2 if not l.to else -3)
 				if not l.to:
 					arena.by_itself(arena.burst.bind(l.at, Color("ffd890"), 16))
 			if since < 0.4: # it struggles
@@ -997,7 +997,7 @@ func turn_last(e: Node3D) -> void:
 		if l.turns == INF and not l.out:
 			l.turns = clock + randf() * 0.25
 			l.to = true
-	arena.play("wrath", e.position + Vector3.UP * 1.5, 0.8, 3)
+	arena.play("swallows_all", e.position + Vector3.UP * 1.5)
 	if e.kind not in PLAIN:
 		if e.lives_here() and e.kind == "brute":
 			e.health = mini(e.health, int(e.max_health * e.BRUTE.rage)) # it loses its temper
@@ -1041,7 +1041,7 @@ func rear(e: Node3D, delta: float) -> void:
 		e.turn(3 + n * 2, 0.5 + shiver * 2, 0, out * (0.3 + 1.35 * up), 0.5)
 		e.turn(8 + n * 2, 0.35 + shiver * 3, 0, 0, 0.5)
 	if e.swallows <= 0:
-		arena.play_for_all("scream", e.position + Vector3.UP * 1.5, 0.82, 4)
+		arena.play_for_all("last_cry", e.position + Vector3.UP * 1.5, e.throat)
 		e.trunk.speed += Vector3(-9, 0, 0)
 		e.attack = 0.2
 		for i in 20:
@@ -1120,7 +1120,7 @@ func died(e: Node3D) -> void:
 		e.blow_apart.call_deferred(1.0)
 	for k in 5:
 		arena.spray(e.middle(), Vector3(randfn(0, 1), randf_range(0.6, 1.6), randfn(0, 1)).normalized(), 3.0)
-	arena.play("meat", e.position, 0.9)
+	arena.play("last_burst", e.position)
 
 # --- The bell ---
 
