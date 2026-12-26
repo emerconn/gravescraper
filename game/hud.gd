@@ -690,14 +690,15 @@ func paint_floor() -> void:
 		return
 	var fresh := clampf(2.0 - floor_for / 3.0, 0, 1)
 	var at := Vector2(ink.size.x - 24, 54)
-	var wide := text(at, str(arena.wave), 48, Color(BONE.lerp(AMBER, fresh), 0.8), 1)
-	text(at + Vector2(-wide - 8, 0), "FLOOR", 17, Color(BONE, 0.62), 1, plain, 5)
+	var wide := text(at, str(arena.wave), 48, Color(BONE.lerp(AMBER, fresh), 0.95), 1)
+	text(at + Vector2(-wide - 8, 0), "FLOOR", 20, Color(BONE, 0.85), 1, plain, 5)
 
-# Only when it's of any use to you.
+# Always there (the user missed it), and bright when it changes or you can spend it.
 func paint_money() -> void:
+	if arena.wave < 1:
+		return
 	var seen := see("cash", earned_for < 2.2 or arena.next != null or arena.shop != null, ago)
-	if seen > 0:
-		text(Vector2(24, 52), "$" + thousands(arena.cash), 38, Color(AMBER, seen))
+	text(Vector2(24, 52), "$" + thousands(arena.cash), 38, Color(AMBER, lerpf(0.92, 1.0, seen)))
 
 # What you've just made, by the crosshair, all of it in one number that grows until you stop for a second.
 func paint_earned() -> void:
