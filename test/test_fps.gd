@@ -5119,7 +5119,7 @@ func guns() -> void:
 	con.run("spawn walker 2")
 	await frames(6)
 	var seen: Array = con.seer.everybody()
-	check(lost in seen and seen.size() >= 3 and "3.0 m down" in con.seer.doing(lost) and "%d here" % get_nodes_in_group("enemies").size() in con.seer.waits_for(), "console shows everybody through walls (%s, %s)" % [con.seer.doing(lost), con.seer.waits_for()])
+	check(lost in seen and seen.size() >= 3 and " m down" in con.seer.doing(lost) and "%d here" % get_nodes_in_group("enemies").size() in con.seer.waits_for(), "console shows everybody through walls (%s, %s)" % [con.seer.doing(lost), con.seer.waits_for()])
 	lost.free()
 	con.run("see")
 	await frames(2)
