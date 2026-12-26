@@ -100,7 +100,7 @@ static func dress(on: Node3D, name: String, number: int) -> Node3D:
 		made[key] = Gore.mesh_of(Gore.arrays(Gore.snapshot(model, cells)))
 	var m := MeshInstance3D.new()
 	m.mesh = made[key]
-	m.material_override = Arena.coat
+	m.material_override = Arena.flesh
 	on.add_child(m)
 	if name == "head":
 		for at: Vector3 in Bodies.model(kind, who % Bodies.LOOKS if guise < 0 else 0, "head").eyes.slice(0, 2 if worn < 2 else 1):

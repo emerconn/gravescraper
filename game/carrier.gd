@@ -695,6 +695,6 @@ static func samples() -> Array[Node3D]:
 		for guise in Bodies.GUISES:
 			var m := MeshInstance3D.new()
 			m.mesh = Bodies.model("walker", Bodies.LOOKS + Bodies.GUISES.find(guise), part).mesh
-			m.material_override = Arena.coat
+			m.material_override = Arena.flesh
 			all.append(m)
 	return all

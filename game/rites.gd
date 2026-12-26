@@ -62,7 +62,7 @@ func _ready() -> void:
 	for k in 3:
 		var skull := MeshInstance3D.new()
 		skull.mesh = Bodies.model("walker", k, "head").mesh
-		skull.material_override = Arena.coat
+		skull.material_override = Arena.flesh
 		skull.scale = Vector3.ONE * 0.5
 		skull.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		skulls.append(skull)

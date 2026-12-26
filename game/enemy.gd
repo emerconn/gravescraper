@@ -173,7 +173,7 @@ var orbit_axis := Vector3.UP
 var orbit_speed := 0.0
 var speed := 0.0
 var crawling := false
-var skin: StandardMaterial3D
+var skin: Arena.Paint
 var look := randi() % Bodies.LOOKS
 var acid_breath: Node
 var casting := -1.0 # seconds since it began to spit or throw
@@ -323,9 +323,10 @@ func _ready() -> void:
 	hull.position.y = 0.9 * size
 	add_child(hull)
 
-	skin = Arena.coat.duplicate() # it flashes when hit
+	skin = Arena.flesh.duplicate() # it flashes when hit
 	skin.emission = Color("ff5040")
 	skin.emission_energy_multiplier = 0
+	Bodies.dye(skin, Bodies.guise(kind, look), tag)
 	add_child(body)
 	pieces.resize(11)
 	var chest: Vector3 = Bodies.shape(Bodies.guise(kind, look), "chest")[0]
@@ -1874,11 +1875,13 @@ func shatter_piece(piece: Dictionary, lumps: int) -> void:
 	var turned := from.basis.orthonormalized()
 	var off := away()
 	var here := arena.get_instance_id() # this one may be gone by then
+	var worn := skin
 	Gore.later(Gore.shatter.bind(Gore.snapshot(piece, piece.get("cells", piece.solid)), lumps), func(all: Array) -> void:
 		var place := instance_from_id(here)
 		for lump: Array in all if place else []:
 			var m := MeshInstance3D.new()
 			m.mesh = Gore.mesh_of(lump[0])
+			m.set_meta("own", worn)
 			place.gib_body(m, from, lump[1], turned * lump[2] * randf_range(5, 14) + off * randf_range(1, 5) + Vector3.UP * randf_range(1.5, 5)))
 
 # Bursts a part into bits.

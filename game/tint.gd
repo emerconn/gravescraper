@@ -13,6 +13,7 @@ const BLACK := Color(0.045, 0.02, 0.022, DRY)
 const DEEP := Color(0.2, 0.03, 0.04, WET) # nobody sees it until it's shot open, and then `inside` in gore.gd says what's there
 const LIVOR := Color(0.33, 0.19, 0.29) # where the blood sank to, on the side they lay on
 const HOLLOW := Color(0.12, 0.07, 0.12)
+const ACID := Color(0.2, 0.95, 0.03, GLOWS) # so green that no film makes anything else of it
 const LIPS := Color(0.24, 0.27, 0.36)
 const BRUISES := [Color(0.31, 0.17, 0.33), Color(0.2, 0.2, 0.33), Color(0.36, 0.2, 0.2), Color(0.24, 0.25, 0.2)]
 
@@ -27,6 +28,15 @@ static func bone(hex: String) -> Color:
 
 static func dim(c: Color, much: float) -> Color:
 	return Color(c.r * much, c.g * much, c.b * much, c.a)
+
+# What the bosses' colours are the colour of, which nobody wrote down.
+static func guess(c: Color) -> float:
+	var light := c.get_luminance()
+	return WET if c.r > c.g * 2.1 and c.r > 0.09 else DRY if light < 0.19 else BONE if light > 0.52 else SKIN
+
+# And what somebody wears: bone, or anything else.
+static func of_thing(c: Color) -> Color:
+	return Color(c, BONE if c.get_luminance() > 0.42 and c.r > c.b * 1.2 else DRY)
 
 # Smooth lumps that are the same everywhere, for bruises and stains.
 static func lump(p: Vector3, salt: float) -> float:

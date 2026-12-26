@@ -142,7 +142,7 @@ func piece(look: int, part: String) -> Dictionary:
 	var bone: Dictionary = Rest.scrap("walker", look, part)
 	bone.mesh = MeshInstance3D.new()
 	bone.mesh.mesh = bone.shape
-	bone.mesh.material_override = Arena.coat
+	bone.mesh.material_override = Arena.flesh
 	add_child(bone.mesh)
 	return bone
 

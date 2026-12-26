@@ -153,7 +153,7 @@ func _ready() -> void:
 	hull.shape.radius = 0.36
 	hull.position.y = 0.4
 	add_child(hull)
-	skin = Arena.coat.duplicate()
+	skin = Arena.flesh.duplicate()
 	skin.emission = Color("ff5040")
 	skin.emission_energy_multiplier = 0
 	body.top_level = true

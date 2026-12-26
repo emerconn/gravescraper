@@ -7,6 +7,7 @@ extends Node3D
 # bite is rolled anew (`roll`): which way it runs around the lips, which one stops halfway, which one takes a second grip.
 
 const Arena := preload("res://game/arena.gd")
+const Tint := preload("res://game/tint.gd")
 const BLOCK := 0.03
 const LIPS := 9
 const WIDE := Vector2(0.34, 0.27) # from the middle to where the lips are hinged
@@ -71,7 +72,7 @@ func _ready() -> void:
 	spit.multimesh = blocks([])
 	spit.multimesh.instance_count = LIPS * BEADS
 	for i in LIPS * BEADS:
-		spit.multimesh.set_instance_color(i, Color("b8968a") if i % 5 else Color("8a2830"))
+		spit.multimesh.set_instance_color(i, Tint.wet("b8968a") if i % 5 else Tint.wet("8a2830"))
 	spit.custom_aabb = AABB(-Vector3.ONE, Vector3.ONE * 2) # or it's worked out again each time
 	dress(spit, self)
 	chew(0.5, 0, 0)
@@ -83,7 +84,7 @@ func part(shape: String, on: Node3D) -> MultiMeshInstance3D:
 	return m
 
 func dress(m: MultiMeshInstance3D, on: Node3D) -> void:
-	m.material_override = Arena.coat
+	m.material_override = Arena.flesh
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	on.add_child(m)
 
@@ -228,7 +229,7 @@ static func make_shapes() -> void:
 	rng.seed = 23
 	var paint := func(color: String, dark := 1.0) -> Color: # uneven, like the zombies
 		var c := Color(color) * dark * rng.randf_range(0.8, 1.14)
-		return Color(c.r, c.g, c.b)
+		return Color(c, Tint.guess(c)) # so its lips are wet
 	var cube := Vector3.ONE * BLOCK
 	for n in 3: # A lip points to +x from its hinge. -z is the outside, plated like its back, and +z the raw inside.
 		var all := []

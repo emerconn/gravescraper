@@ -669,7 +669,7 @@ func keeps_hand(h: Hauler) -> void:
 	var i := 0 if h.e.armless(3) else 1
 	stub[h.k] = MeshInstance3D.new()
 	stub[h.k].mesh = Arena.Bodies.model(h.e.kind, h.e.look, "hand%d" % i).mesh
-	stub[h.k].material_override = Arena.coat
+	stub[h.k].material_override = Arena.flesh
 	me.limbs.add_child(stub[h.k])
 
 # The others come along on both sides, and keep off: they've got you. For enemy.gd: which way he goes.

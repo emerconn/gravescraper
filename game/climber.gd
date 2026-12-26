@@ -110,7 +110,7 @@ func _ready() -> void:
 	throat = 0.45
 	collision_layer = 0
 	collision_mask = 0
-	skin = Arena.coat.duplicate()
+	skin = Arena.flesh.duplicate()
 	skin.emission = Color("ff5040")
 	skin.emission_energy_multiplier = 0
 	body.top_level = true

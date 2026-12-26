@@ -1252,7 +1252,7 @@ static func thing(it: Dictionary) -> Node3D:
 			var skull := MeshInstance3D.new()
 			skull.name = "skull"
 			skull.mesh = Bodies.model("walker", it.get("look", 1), "head").mesh
-			skull.material_override = Arena.coat
+			skull.material_override = Arena.flesh
 			skull.position = Vector3(0, -0.34, 0.02)
 			skull.scale = Vector3.ONE * 0.8
 			for at: Vector3 in Bodies.model("walker", it.get("look", 1), "head").eyes:
@@ -1267,7 +1267,7 @@ static func thing(it: Dictionary) -> Node3D:
 				var m := MeshInstance3D.new()
 				m.name = n
 				m.mesh = Bodies.model("walker", 2, n + "0").mesh
-				m.material_override = Arena.coat
+				m.material_override = Arena.flesh
 				if n == "hand":
 					m.position.y = 0.17
 					root.add_child(m)

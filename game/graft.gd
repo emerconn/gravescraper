@@ -14,6 +14,7 @@ extends RefCounted
 const Arena := preload("res://game/arena.gd")
 const Gore := preload("res://game/gore.gd")
 const Bodies := preload("res://game/bodies.gd")
+const Tint := preload("res://game/tint.gd")
 const Holds := preload("res://game/holds.gd")
 const Limbs := preload("res://game/limbs.gd")
 const Club := preload("res://game/club.gd")
@@ -401,7 +402,7 @@ func butcher() -> void:
 		var at: Vector3i = Gore.grid(arm.upper.dims).at[i]
 		var runs: float = [0.12, 0.2, 0.32, 0.55, 0.9][clampi(at.y + 5 - arm.upper.dims.y, 0, 4)]
 		if not is_stone(arm) and randf() < runs:
-			arm.upper.paint[i] = Color("5e0c0a") * randf_range(0.7, 1.35)
+			arm.upper.paint[i] = Tint.dim(Tint.wet("5e0c0a"), randf_range(0.7, 1.35))
 	arm.each = maxi(ceili(full / float(way.blows - 2)), 1)
 	arm.whole = [maxi(arm.lower.full, 1), maxi(arm.upper.full, 1)]
 	arm.bone = 0 # blows it has taken with nothing left on it
@@ -423,7 +424,7 @@ static func built(it: Dictionary, at_once := [null, null]) -> Node3D:
 		var m := MeshInstance3D.new()
 		m.name = all[k]
 		m.top_level = true
-		m.material_override = Arena.coat
+		m.material_override = Arena.flesh
 		m.mesh = at_once[k]
 		root.add_child(m)
 		it[all[k]].mesh = m
@@ -1100,7 +1101,7 @@ func breaks(e: Variant) -> void:
 		if not into.has("gone"):
 			var stays := MeshInstance3D.new()
 			stays.mesh = arm.lower.mesh.mesh
-			stays.material_override = Arena.coat
+			stays.material_override = Arena.flesh
 			stays.scale = Vector3.ONE * arm.size * way_of(arm).big / e.size * 0.8
 			into.mesh.add_child(stays)
 			stays.position = Vector3(0.05, 0.03, -into.size.z / 2 - 0.12)
@@ -1721,7 +1722,7 @@ static func piece_of(it: Dictionary, name: String) -> Node3D:
 	var root := Node3D.new()
 	if it:
 		var m := MeshInstance3D.new()
-		m.material_override = Arena.coat
+		m.material_override = Arena.flesh
 		m.scale = Vector3.ONE * it.size
 		m.mesh = it[name].get("mesh")
 		Gore.dress(m, it[name], it[name].cells)

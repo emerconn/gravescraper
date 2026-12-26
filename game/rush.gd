@@ -812,7 +812,7 @@ func reach_up(stirs: Array) -> void:
 					continue
 			var it := MeshInstance3D.new()
 			it.mesh = arena.Bodies.model("walker", randi() % arena.Bodies.LOOKS, "hand%d" % n).mesh
-			it.material_override = Arena.coat
+			it.material_override = Arena.flesh
 			it.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			it.visible = false
 			add_child(it)

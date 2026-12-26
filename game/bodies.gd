@@ -48,32 +48,80 @@ const HAIR := ["1c1612", "4a3420", "6a665e", "2a2220"]
 static var made := {}
 static var props := {}
 
-# What some kinds wear, made once. Boxes: [colour or material, size, middle, turn]
+# What some kinds wear, made once. Boxes: [colour or material, size, middle, turn]. All that has only a colour is one thing to draw, and
+# has threads or cracks in it like the bodies.
 static func prop(name: String, boxes: Array) -> MeshInstance3D:
 	if name not in props:
 		var root := Node3D.new()
+		var made := [PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedInt32Array()]
 		for b: Array in boxes:
-			var part := Arena.mesh_box(b[1], b[0] if b[0] is Material else Arena.matte(Color(b[0])), b[2])
-			if b.size() > 3:
-				part.rotation = b[3]
-			root.add_child(part)
-		props[name] = Arena.merge(root).mesh
+			var turn: Vector3 = b[3] if b.size() > 3 else Vector3.ZERO
+			if b[0] is Material:
+				var part := Arena.mesh_box(b[1], b[0], b[2])
+				part.rotation = turn
+				root.add_child(part)
+			else:
+				add_box(made, Transform3D(Basis.from_euler(turn), b[2]), b[1], Tint.of_thing(Color(b[0])))
+		props[name] = Arena.merge(root).mesh if root.get_child_count() else ArrayMesh.new()
+		if made[0]:
+			var all := []
+			all.resize(Mesh.ARRAY_MAX)
+			for k: Array in [[Mesh.ARRAY_VERTEX, 0], [Mesh.ARRAY_NORMAL, 1], [Mesh.ARRAY_COLOR, 2], [Mesh.ARRAY_INDEX, 3]]:
+				all[k[0]] = made[k[1]]
+			props[name].add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, all)
+			props[name].surface_set_material(props[name].get_surface_count() - 1, Arena.flesh)
 		root.free()
 	var m := MeshInstance3D.new()
 	m.mesh = props[name]
 	return m
 
+static func add_box(to: Array, at: Transform3D, size: Vector3, color: Color) -> void:
+	for side: Vector3i in Gore.SIDES:
+		var out := Vector3(side)
+		var u := Vector3(out.y + out.z, 0, absf(out.x)) if side.y == 0 else Vector3(1, 0, 0)
+		var v := out.cross(u)
+		var first: int = to[0].size()
+		for k: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			to[0].append(at * ((out + u * k.x + v * k.y) * size / 2))
+			to[1].append(at.basis * out)
+			to[2].append(color)
+		to[3].append_array([first, first + 2, first + 1, first, first + 3, first + 2])
+
 # The hump a parasite makes on its host's chest, about to split.
 static func brood() -> Node3D:
 	var root := Node3D.new()
 	root.position = Vector3(0.04, -0.03, -0.2)
-	for b: Array in [["5a1a26", Vector3(0.3, 0.26, 0.2), Vector3.ZERO], ["7a2734", Vector3(0.2, 0.32, 0.17), Vector3(0.03, 0, -0.02)], ["8a3040", Vector3(0.36, 0.14, 0.17), Vector3(0, -0.03, -0.01)],
-			["a07868", Vector3(0.1, 0.1, 0.05), Vector3(-0.06, 0.05, -0.1)], ["2a0b16", Vector3(0.03, 0.3, 0.03), Vector3(0.05, 0, -0.105)], ["2a0b16", Vector3(0.24, 0.03, 0.03), Vector3(0, -0.05, -0.1)]]:
-		var m := Arena.mesh_box(b[1], Arena.matte(Color(b[0])), b[2])
-		m.rotation.z = b[2].x * 4
-		root.add_child(m)
-	root.add_child(Arena.mesh_box(Vector3(0.05, 0.07, 0.03), Arena.glow(Color("ffd23a"), 2.0), Vector3(-0.03, -0.005, -0.11))) # it looks back at you
+	var m := MeshInstance3D.new()
+	m.mesh = Giants.sculpt("brood", Vector3(0.38, 0.36, 0.28), Vector3i(12, 11, 9), func(p: Vector3, c: Vector3i, rng: RandomNumberGenerator) -> Variant:
+		var far := p.length() + 0.12 * Tint.lump(p * 2.0, 1.0)
+		if far > 1.0:
+			return null
+		var split := absf(p.x - 0.32 - 0.12 * sin(p.y * 5)) # where it's going to
+		if p.z < -0.35 and split < 0.09 and absf(p.y) < 0.8:
+			return null if c.z == 0 or p.z < -0.75 else Color("160205")
+		if p.z < -0.3 and split < 0.27 and absf(p.y) < 0.85:
+			return Color("7d1a1c")
+		if Vector2(p.x + 0.18, p.y + 0.02).length() < 0.38 and p.z < -0.4: # it's thin there, round the eye
+			return Color("8c5a4c") if rng.randf() < 0.8 else Color("5a1c22")
+		if absf(sin(p.x * 5 + sin(p.y * 6 + 1) * 1.5 + p.z * 2)) < 0.24:
+			return Color("2a0814")
+		return Color("521522").lerp(Color("7a2c34"), 0.5 + 0.5 * Tint.lump(p * 1.7, 4.0)), {stuff = 0, wet = true}).mesh
+	m.material_override = Arena.flesh
+	root.add_child(m)
+	root.add_child(Arena.mesh_box(Vector3(0.05, 0.07, 0.03), Arena.glow(Color("ffd23a"), 2.0), Vector3(-0.035, -0.005, -0.125))) # it looks back at you
 	return root
+
+# Nobody in a crowd has quite the same skin or clothes as the one beside him, though many have the same blocks. nr: his own (`tag`), so
+# he looks the same to everybody, and when you come back to where he lies.
+const VARIES := {walker = 1.0, runner = 0.7, host = 0.45, spitter = 0.3, brute = 0.3, floater = 0.3}
+const PALES := ["ffffff", "c8d4f0", "f0dcb4", "d8c0e0", "b0aeb4", "e0e8d0", "fff0e8", "a8a0a8"]
+const DYES := ["ffffff", "8a8a96", "c89a7a", "8ab0c8", "c86a5a", "98b078", "706860", "d8c890"]
+static func dye(skin: Material, kind: String, nr: int) -> void:
+	var much: float = VARIES.get(kind, 0.0)
+	if much:
+		var roll := absi(hash(nr))
+		skin.set_shader_parameter("pale", Color.WHITE.lerp(Color(PALES[roll % 8]), much))
+		skin.set_shader_parameter("dyed", Color.WHITE.lerp(Tint.dim(Color(DYES[(roll >> 3) % 8]), 1.25), much))
 
 static func shape(kind: String, part: String) -> Array:
 	if kind in Giants.BUILDS:
@@ -152,6 +200,8 @@ static func sculpt(kind: String, look: int, part: String) -> Dictionary:
 			m.solid[i] = 1
 			if carved:
 				color = stone(color, c, d, rng) if kind == "gargoyle" else raw(color, rng)
+			if kind in Giants.BUILDS:
+				color = Color(color, Tint.guess(color))
 			m.paint[i] = Tint.dim(color, 1 + rng.randf_range(-0.18, 0.12) * fine)
 	if m.has("fine"): # a nose with nothing behind it would fall off at the first shot
 		m.full = 1
@@ -190,13 +240,13 @@ static func at(c: Vector3i, d: Vector3i) -> Vector3:
 
 # Meat, where the skin is gone.
 static func meat(rng: RandomNumberGenerator) -> Color:
-	return Tint.wet(["4a0a0d", "6a1013", "380709", "7d1a18"][rng.randi() % 4])
+	return Tint.wet(["430d0c", "5c1512", "2e0a09", "6b2419"][rng.randi() % 4])
 
 # Cloth that has been in the ground: darker below, and stiff with blood in places.
 static func cloth(color: Color, p: Vector3, s: Dictionary, rng: RandomNumberGenerator) -> Color:
 	var old := Tint.lump(p * 1.3, s.salt * 2.0)
 	if old > 0.4:
-		return Color(color.lerp(Color("2a0d0b"), 0.7), Tint.DRY)
+		return Color(color.lerp(Color("2a130c"), 0.7), Tint.DRY)
 	return Color(Tint.dim(color.lerp(Color("2b2219"), clampf(0.25 - p.y * 0.25, 0, 0.5)), 0.94 if rng.randf() < 0.85 else 0.75), Tint.DRY)
 
 static func chest(c: Vector3i, d: Vector3i, s: Dictionary, rng: RandomNumberGenerator) -> Variant:
@@ -228,7 +278,7 @@ static func chest(c: Vector3i, d: Vector3i, s: Dictionary, rng: RandomNumberGene
 	if s.kind == "host" and c.z < 2 and c.y < 6 and absf(c.x - 4.5) < 3.4 - absf(c.y - 3) * 0.6: # torn open from inside
 		return meat(rng) if rng.randf() < 0.7 else Tint.bone("a2946e")
 	if s.kind == "spitter" and c.z == 0 and c.y < 5 and rng.randf() < 0.26: # full of acid
-		return Color(0.72, 1.0, 0.24, Tint.GLOWS)
+		return Tint.ACID
 	if s.ribs < 2 and c.y > 0 and c.y < 5 and (c.x > d.x / 2 if s.ribs else c.x < d.x / 2 - 1): # you can count them, and look in between
 		if c.z == 0:
 			return (Tint.bone("a2946e") if rng.randf() < 0.85 else Tint.wet("7d1a18")) if c.y % 2 else null
@@ -237,7 +287,7 @@ static func chest(c: Vector3i, d: Vector3i, s: Dictionary, rng: RandomNumberGene
 	if (Vector3(c) - s.stain).length() < 1.9:
 		return meat(rng)
 	if s.bib and c.z == 0 and middle < 0.6 + c.y * 0.3 + rng.randf() * 0.6 and c.y > 1: # what came out of its mouth
-		return Tint.wet("26080a") if rng.randf() < 0.75 else Tint.wet("440a0d")
+		return Tint.dry("24100b") if rng.randf() < 0.55 else Tint.wet("30100b") if rng.randf() < 0.7 else Tint.wet("4a0c0c")
 	if middle < 1.1 and c.y > 4 and c.z == 0 or c.y == 6 and middle < 1.6:
 		return Tint.flesh(p, s)
 	if Tint.lump(p * 1.9, s.salt + 2.0) > s.rags or rng.randf() < (0.3 if c.y == 0 else 0.03):

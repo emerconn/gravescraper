@@ -6,6 +6,7 @@ extends "res://game/enemy.gd"
 # Blades and the bow's chain cut it in two, whatever its health is (halve).
 
 const Maw := preload("res://game/maw.gd")
+const Tint := preload("res://game/tint.gd")
 const Stab := preload("res://game/stab.gd")
 const HEALTH := 34
 const HATCH := 0.6 # seconds it squirms inside the body first
@@ -95,12 +96,12 @@ func show_mesh(at: Node3D, name: String) -> void:
 	at.add_child(m)
 
 static func make_meshes() -> void:
-	var flesh := Arena.matte(Color("6e2432"))
-	var plate := Arena.matte(Color("2a0c16"))
-	var pale := Arena.matte(Color("a87c6c"))
-	var gum := Arena.matte(Color("8a2838"))
-	var tooth := Arena.matte(Color("b9a878"))
-	var old := Arena.matte(Color("7d6a40"))
+	var flesh := Arena.made_of(Tint.wet("64202c"))
+	var plate := Arena.made_of(Tint.wet("260b14"))
+	var pale := Arena.made_of(Color(Color("a07464"), Tint.SKIN))
+	var gum := Arena.made_of(Tint.wet("7e2230"))
+	var tooth := Arena.made_of(Tint.bone("ab9a6c"))
+	var old := Arena.made_of(Tint.bone("7d6a40"))
 	var pit := Arena.matte(Color("120204"))
 	var gullet := Arena.glow(Color("5a0410"), 0.6)
 	var eye := Arena.glow(Color("ffd23a"), 3)
@@ -172,7 +173,7 @@ static func raw(size: Vector2, gullet: bool) -> Node3D:
 				continue
 			var color: String = "120204" if gullet and far < 0.3 else "a8c040" if rng.randf() < 0.1 else "c08878" if far > 0.95 else ["9c1420", "6e0a14", "b8323c"][rng.randi() % 3]
 			var deep := 0.012 + rng.randf() * 0.02 * float(color != "120204")
-			root.add_child(Arena.mesh_box(Vector3(B, B, deep), Arena.matte(Color(color)), Vector3(at.x, at.y, deep / 2)))
+			root.add_child(Arena.mesh_box(Vector3(B, B, deep), Arena.made_of(Tint.wet(color)), Vector3(at.x, at.y, deep / 2)))
 	return root
 
 # The left (-1) or right half of a link, cut open lengthwise.

@@ -212,7 +212,7 @@ func build() -> void:
 					for bit: Array in [["arm0", 0.18, 1.0], ["hand0", 0.62, 1.0]]:
 						var m := MeshInstance3D.new()
 						m.mesh = Bodies.model("walker", look, bit[0]).mesh
-						m.material_override = Arena.coat
+						m.material_override = Arena.flesh
 						m.transform = Transform3D(Basis(Vector3.RIGHT, PI), Vector3(0, bit[1], 0)).scaled_local(Vector3.ONE * 1.35)
 						arm.add_child(m)
 					face.add_child(arm)

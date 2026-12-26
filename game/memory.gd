@@ -624,7 +624,7 @@ func lay_limb(site: Node, limb: PackedByteArray) -> void:
 		var part := MeshInstance3D.new()
 		var which := from.get_u8()
 		part.mesh = Bodies.model(kind, look, NAMES[which]).mesh if kind != "boss" or which != STONE else Bodies.Giants.gravestone().mesh
-		part.material_override = Arena.coat
+		part.material_override = Arena.flesh
 		part.transform = place(from, 400).scaled_local(Vector3.ONE * (Enemy.BRUTE.size if kind == "brute" else 1.0))
 		site.root.add_child(part)
 

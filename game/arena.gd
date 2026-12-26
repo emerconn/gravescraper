@@ -257,7 +257,8 @@ var steel := matte(Color("7d8488"))
 var blood := matte(Color("3d0808"))
 var pit := matte(Color("0a0705"))
 static var coat := painted() # for anything made of painted blocks
-static var burnt := charred()
+static var flesh: Paint = Paint.body() # for anybody
+static var burnt: Paint = charred()
 var amber := glow(Color("ffb040"))
 var splats := MultiMeshInstance3D.new() # all of them at once, because each separate one costs time
 var splat_count := 0
@@ -386,14 +387,14 @@ func warm_up() -> void:
 			for i in e.pieces.size():
 				Gore.carve(e.pieces[i], Vector3.ZERO, 0.1)
 				e.redraw(i)
-			e.pieces[1].mesh.material_override = coat
+			e.pieces[1].mesh.material_override = flesh
 	for k in Carrier.Axe.LASTS: # what's left of the blade after each of them
 		Carrier.Axe.worn(k)
 	Gore.deliver(20000) # what other threads have made by now
 	for part: String in Bodies.Giants.TITAN: # they're big, so getting them to the graphics chip takes a moment
 		var m := MeshInstance3D.new()
 		m.mesh = Bodies.Giants.titan(part if part in ["chest", "head", "jaw", "palm", "finger", "tip", "hips"] else part + "0").mesh
-		m.material_override = coat
+		m.material_override = flesh
 		all.add_child(m)
 	for part: Dictionary in Bodies.Giants.choir() + range(2).map(func(k: int) -> Dictionary: return {mesh = Bodies.Giants.lit_head(k), own = true}):
 		for many: bool in [false, true]: # by itself, and a crowd of it
@@ -405,7 +406,7 @@ func warm_up() -> void:
 				m.multimesh.instance_count = 1
 			else:
 				m.mesh = part.mesh
-			m.material_override = null if part.has("own") else coat
+			m.material_override = null if part.has("own") else flesh
 			all.add_child(m)
 	var ring := Enemy.Boss.Ring.new() # the floor heaves
 	ring.arena = self
@@ -447,10 +448,10 @@ func warm_up() -> void:
 	leech.position = Vector3.ZERO
 	for part: String in Bodies.PARTS: # what's under a gargoyle's stone
 		for look in Bodies.LOOKS:
-			var flesh := MeshInstance3D.new()
-			flesh.mesh = Bodies.model("gargoyle_raw", look, part).mesh
-			flesh.material_override = coat
-			all.add_child(flesh)
+			var under := MeshInstance3D.new()
+			under.mesh = Bodies.model("gargoyle_raw", look, part).mesh
+			under.material_override = flesh
+			all.add_child(under)
 	for raw: bool in [false, true]:
 		for side: float in [-1.0, 1.0]:
 			all.add_child(Gargoyle.wing_half(1, side, raw))
@@ -1346,13 +1347,23 @@ static func plain() -> StandardMaterial3D:
 	m.emission = Color.BLACK
 	return m
 
+# Something that's all skin, all bone or all wet: what it is is in the colour (tint.gd).
+static var bodily := {}
+static func made_of(color: Color) -> Paint:
+	if color not in bodily:
+		var m: Paint = Paint.body()
+		m.albedo_color = Color(color, 1)
+		m.set_shader_parameter("like", color.a)
+		bodily[color] = m
+	return bodily[color]
+
 static func painted() -> StandardMaterial3D:
 	var m := plain()
 	m.roughness = 0.85
 	return m
 
-static func charred() -> StandardMaterial3D:
-	var m := painted()
+static func charred() -> Paint:
+	var m: Paint = Paint.body()
 	m.albedo_color = CHAR
 	return m
 
@@ -2694,15 +2705,17 @@ func add_gib(piece: Dictionary, cells: Variant, speed: Vector3, with := []) -> R
 	for other: Dictionary in with:
 		var o := MeshInstance3D.new()
 		o.mesh = other.mesh.mesh
-		o.material_override = gib_look()
+		o.material_override = gib_look(other.mesh.material_override)
 		o.transform = from.affine_inverse() * other.mesh.global_transform
 		if other.get("stale", 0):
 			Gore.dress(o, other, other.cells)
 		m.add_child(o)
+	m.set_meta("own", piece.mesh.material_override)
 	return gib_body(m, from, box, speed)
 
-func gib_look() -> Material:
-	return burnt if city.kaboom.sweeping() else coat
+# own: his skin and his clothes, if whoever lost it had any.
+func gib_look(own: Material = null) -> Material:
+	return burnt if city.kaboom.sweeping() else own if own else flesh
 
 # m is drawn as if it were still at from; box is what it takes up there.
 func gib_body(m: MeshInstance3D, from: Transform3D, box: AABB, speed: Vector3, look: Material = null) -> RigidBody3D:
@@ -2712,7 +2725,7 @@ func gib_body(m: MeshInstance3D, from: Transform3D, box: AABB, speed: Vector3, l
 		old[0].remove_from_group("gibs")
 		old[0].queue_free()
 	var size := from.basis.get_scale()
-	m.material_override = look if look else gib_look()
+	m.material_override = look if look else gib_look(m.get_meta("own") if m.has_meta("own") else null)
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	m.scale = size
 	m.position = -box.get_center() * size

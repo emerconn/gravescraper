@@ -1466,7 +1466,7 @@ func seen(bone: Dictionary) -> Dictionary:
 	var copy := bone.duplicate()
 	copy.mesh = MeshInstance3D.new()
 	copy.mesh.mesh = bone.shape
-	copy.mesh.material_override = Arena.coat
+	copy.mesh.material_override = Arena.flesh
 	if name_of(bone) == "head":
 		light_eyes(copy.mesh, bone, Color("ffd23a"))
 	earth.add_child(copy.mesh)
@@ -2013,7 +2013,7 @@ func born(id: int, at: Vector3, said: Array) -> Stray:
 	for k in range(1, pieces.size()):
 		var o := MeshInstance3D.new()
 		o.mesh = pieces[k].shape
-		o.material_override = Arena.coat
+		o.material_override = Arena.flesh
 		m.add_child(o)
 		o.position = Vector3(randfn(0, 0.1), -0.25, 0)
 	var b: RigidBody3D = arena.gib_body(m, Transform3D(Basis() * (pieces[0].big as float), at), AABB(-pieces[0].size / 2, pieces[0].size), Vector3.UP)

@@ -4,10 +4,11 @@ extends RefCounted
 
 const Arena := preload("res://game/arena.gd")
 const Gore := preload("res://game/gore.gd")
+const Tint := preload("res://game/tint.gd")
 const BUILDS := {
-	boss = {chest = [Vector3(1.14, 0.8, 0.78), Vector3i(16, 11, 11)], head = [Vector3(0.42, 0.44, 0.44), Vector3i(10, 11, 10)], hips = [Vector3(0.7, 0.32, 0.54), Vector3i(10, 5, 8)],
+	boss = {chest = [Vector3(1.14, 0.8, 0.78), Vector3i(16, 11, 11)], head = [Vector3(0.42, 0.44, 0.44), Vector3i(15, 16, 15)], hips = [Vector3(0.7, 0.32, 0.54), Vector3i(10, 5, 8)],
 		thigh = [Vector3(0.36, 0.42, 0.4), Vector3i(6, 7, 6)], shin = [Vector3(0.32, 0.38, 0.48), Vector3i(5, 7, 8)], arm = [Vector3(0.4, 0.46, 0.42), Vector3i(6, 7, 6)], hand = [Vector3(0.38, 0.62, 0.4), Vector3i(6, 10, 6)]},
-	hurler = {chest = [Vector3(1.12, 0.84, 0.86), Vector3i(16, 12, 12)], head = [Vector3(0.4, 0.44, 0.42), Vector3i(10, 11, 10)], hips = [Vector3(0.74, 0.32, 0.58), Vector3i(10, 5, 8)],
+	hurler = {chest = [Vector3(1.12, 0.84, 0.86), Vector3i(16, 12, 12)], head = [Vector3(0.4, 0.44, 0.42), Vector3i(15, 16, 15)], hips = [Vector3(0.74, 0.32, 0.58), Vector3i(10, 5, 8)],
 		thigh = [Vector3(0.36, 0.42, 0.4), Vector3i(6, 7, 6)], shin = [Vector3(0.3, 0.38, 0.46), Vector3i(5, 7, 8)], arm = [Vector3(0.36, 0.48, 0.38), Vector3i(6, 8, 6)], hand = [Vector3(0.34, 0.6, 0.36), Vector3i(6, 10, 6)]},
 }
 const BONE := Color("cdbf9c")
@@ -151,7 +152,7 @@ static func work_out(name: String, size: Vector3, d: Vector3i, painter: Callable
 		if paint != null:
 			m.solid[i] = 1
 			var shade := rng.randf_range(0.82, 1.12)
-			m.paint[i] = Color(paint.r * shade, paint.g * shade, paint.b * shade)
+			m.paint[i] = Color(paint.r * shade, paint.g * shade, paint.b * shade, Tint.WET if m.has("wet") else Tint.guess(paint) if m.get("stuff", 3) == 0 else Tint.DRY)
 	m.full = m.solid.count(1)
 	m.arrays = Gore.arrays(Gore.snapshot(m, m.solid))
 	return m
@@ -545,7 +546,7 @@ static func lit_head(look: int) -> Mesh:
 		var mesh := ArrayMesh.new()
 		var tool := SurfaceTool.new()
 		tool.append_from(Bodies.model("host", look, "head").mesh, 0, Transform3D())
-		tool.set_material(Arena.coat)
+		tool.set_material(Arena.flesh)
 		tool.commit(mesh)
 		var shine := SurfaceTool.new()
 		for at: Vector3 in Bodies.model("host", look, "head").eyes:

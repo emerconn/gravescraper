@@ -104,7 +104,7 @@ func _ready() -> void:
 	hull.position.y = 1.1
 	hull.disabled = true
 	add_child(hull)
-	skin = Arena.coat.duplicate()
+	skin = Arena.flesh.duplicate()
 	skin.emission = Color("ff5040")
 	skin.emission_energy_multiplier = 0
 	skin.albedo_color = Color(1.45, 1.4, 1.3) # nothing lights it out there but the moon

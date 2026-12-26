@@ -62,7 +62,7 @@ static func style(kind: String, look: int, rng: RandomNumberGenerator) -> Dictio
 static func eyes(f: Dictionary) -> Array:
 	var all: Array = EYES.duplicate()
 	if f.hangs >= 0:
-		all[f.hangs] = Vector3(all[f.hangs].x * 1.05, -0.045, -0.215)
+		all[f.hangs] = Vector3(all[f.hangs].x * 1.05, -0.045, -0.21)
 	return all
 
 # The colour of a block of the face, or null for none.
@@ -229,9 +229,9 @@ static func face_skin(c: Vector3, s: Dictionary, f: Dictionary, rng: RandomNumbe
 	var x := c.x - 6
 	var ax := absf(x)
 	if f.cries and c.z < 2 and c.y < 7 and c.y > 1 and (ax == 3 if f.cries == 1 else x == 2 * f.cheek or x == -4 * f.cheek): # it ran out of its eyes
-		return Tint.wet("3c0609")
+		return Tint.wet("3a100b")
 	if c.y < 6 and c.z < 2 and ax < 4 and f.mouth != "sewn" and rng.randf() < 0.5 - ax * 0.05: # and out of its mouth
-		return Tint.wet("4c0a0d")
+		return Tint.wet("4c0a0d") if rng.randf() < 0.4 else Tint.dry("2c120c")
 	var p := (c + Vector3.ONE / 2) / Vector3(DIMS) * 2 - Vector3.ONE
 	var skin: Color = Tint.flesh(p * 0.9, s, 0.2)
 	if c.y > 3 and c.y < 7 and ax > 3 and c.z < 5: # hollow cheeks
