@@ -6,7 +6,7 @@ port=$((20000 + $$ % 10000))
 dir=$(mktemp -d)
 i=0
 while [ $i -lt $many ]; do
-	timeout 110 "${GODOT:-godot}" --headless --max-fps 60 --script test/test_coop.gd -- $port $i $many $part "$dir" > "$dir/out.$i" 2>&1 &
+	timeout 300 "${GODOT:-godot}" --headless --max-fps 60 --script test/test_coop.gd -- $port $i $many $part "$dir" > "$dir/out.$i" 2>&1 &
 	pids="$pids $!"
 	i=$((i + 1))
 done

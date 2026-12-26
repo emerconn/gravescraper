@@ -126,7 +126,7 @@ func wait(secs: float) -> void:
 func until(what: Callable, most: float) -> bool:
 	var from := Time.get_ticks_msec()
 	while not what.call():
-		if Time.get_ticks_msec() - from > most * 1000:
+		if Time.get_ticks_msec() - from > most * 3000: # three times as long as it takes: other agents test at the same time
 			return false
 		await physics_frame
 	return true

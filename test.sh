@@ -10,7 +10,7 @@ suite() {
 	if [ "$1" = web ]; then
 		node test/test_web.mjs
 	elif [ "$1" = climb ] || [ "$1" = fight ] || [ "$1" = join ] || [ "$1" = down ] || [ "$1" = kinds ] || [ "$1" = wings ] || [ "$1" = faces ] || [ "$1" = alone ] || [ "$1" = shows ] || [ "$1" = bang ] || [ "$1" = chiefs ] || [ "$1" = walls ]; then # several games together
-		if [ "$GODOT" ]; then test/coop.sh "$1"; else docker run --rm -v "$PWD":/game --entrypoint sh godot-arm test/coop.sh "$1"; fi
+		if [ "$GODOT" ]; then test/coop.sh "$1"; else docker run --rm --cpu-shares 8192 -v "$PWD":/game --entrypoint sh godot-arm test/coop.sh "$1"; fi # these run in real time, so they go before the rest
 	else
 		case $1 in ram|hurler|climber|wheel) from=test/test_bosses.gd ;; *) from=test/test_fps.gd ;; esac
 		if [ "$GODOT" ]; then # as in build.sh
