@@ -160,8 +160,8 @@ const LEVELS := {
 	grasp = 3.0, hoist = 3.5, hurl = 4.0, collision = 5.0,
 	run = -1.5, pant = -3.0, gasp = -2.0, exhale = -1.0, girder = -4.0,
 	coins = 3.5, nuke = 14.0, mag_out = -5.0, mag_in = -3.0, rack = -2.5, clack = -3.0, shell_in = -3.5, lock = -3.0, click = -3.5, spin = -1.0, rain = -18.0, thunder = 0.5,
-	gun_revolver = 10.0, gun_sawed_off = 10.0, gun_pistol = 9.0, step = -1.5, shuffle = -1.0, casing = -10.0, impact = 5.5, thud = 0.0, groan = -1.5, hit = 3.5, knell = 0.5,
-	headshot = 5.0, snarl = -1.0, scream = 0.0, slice = 2.5, kill = 0.5, gore = -2.5, chunk = -3.0, plop = -10.5, rip = 2.5, head = 3.5, chest = 3.5, crack = -4.0,
+	gun_revolver = 10.0, gun_sawed_off = 10.0, gun_pistol = 9.0, step = -1.5, shuffle = 0.5, casing = -10.0, impact = 5.5, thud = 0.0, groan = -1.5, hit = 3.5, knell = 0.5,
+	headshot = 5.0, snarl = -1.0, scream = 0.0, slice = 2.5, kill = 0.5, gore = -2.5, chunk = 1.0, plop = -10.5, rip = 2.5, head = 3.5, chest = 3.5, crack = -4.0,
 	roar = 3.5, boom = 7.0, blast = 8.5, dig = 4.0, hurt = -6.5, gun_minigun = 5.5, gun_smg = 7.5, gun_rifle = 8.5, gun_nail_gun = 6.5, gun_freeze = 0.0,
 	buy = -2.5, deny = -2.0, wind = -12.0, strain = 0.5, heart = 0.5, far = 0.5, wonder = 0.0, heal = -0.5, power = 0.5, swing = -8.0, orb = 3.0, die = -7.0, reload_minigun = -13.5,
 	gun_scythe = 6.0, gun_reverse = 5.0, gun_cleave = 7.0, gun_reap = 6.0, harvest = 3.5, gun_gravity = 5.5, gun_tesla = 6.5, shatter = 3.5, freeze = 2.5, wave = -4.0, rumble = 3.0} # dB
@@ -481,7 +481,7 @@ static func recipes() -> Dictionary:
 							[0.21, 0.24, 0.29, 75, 45, 0.86, 0.22, 0.05]],
 						n = [[0.15, 0.14, 0.58, 3250, 800, 680, 0.018, 21]]}
 					r[n][-1].detail = 1.36
-				elif n in ["gore", "chunk", "plop", "thud"]:
+				elif n in ["gore", "plop", "thud"]:
 					var heavy := n == "thud"
 					r[n][-1].body = {drive = 2.0, under = 0.64,
 						n = [[0, 0.057, 1.0, 1450 if heavy else 5700, 510, 210, 0.001, 56],

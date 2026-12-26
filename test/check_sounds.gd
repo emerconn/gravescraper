@@ -165,7 +165,9 @@ func encounter(a, which: String) -> bool:
 			var entrances := [6, 11, 13, 14, 17, 18, 18, 20, 24, 27, 28, 29, 30, 32, 35, 44]
 			assert(a.to_spawn == entrances.size())
 			var cleared := false
-			for frame in 64 * 60:
+			# Leave extra time for a busy headless mixer. Keep exactly
+			# the first 60 seconds of real audio, with no padding.
+			for frame in 78 * 60:
 				await physics_frame
 				var second := frame / 60
 				p.god = p.health <= 40

@@ -181,6 +181,25 @@ static func guns(r: Dictionary) -> void:
 			r[material].append(shot)
 
 static func movement(r: Dictionary) -> void:
+	# The front foot tries to lift. It catches, slides and peels free.
+	# Keep the much wetter warning for a walker you can't see.
+	r.shuffle = [
+		take("shuffle", mix([blow(0, 0.09, 0.92, 1430, 90), sweep(0.028, 0.23, 1.22, 960, 4790, 0.53),
+			ticks(0.121, 0.079, 0.32, 971, 5)]), 0.81),
+		take("shuffle", mix([sweep(0, 0.169, 1.34, 3380, 690, 0.17), blow(0.116, 0.077, 1.21, 2330, 87),
+			sweep(0.145, 0.089, 0.63, 510, 3760, 0.58)]), 0.91, 1),
+		take("shuffle", mix([blow(0, 0.14, 0.94, 910, 121), ticks(0.024, 0.09, 0.49, 690, 7),
+			sweep(0.085, 0.16, 1.1, 4180, 970, 0.43), blow(0.196, 0.07, 0.49, 2610, 104)]), 0.73, 2)]
+	# One piece tearing loose. A wet stretch, a snap, and a short spray
+	# that outlasts the gun. Keep it separate from the first impact.
+	r.chunk = []
+	for i in 3:
+		var at := randf_range(0.042, 0.079)
+		var part := take("chunk", mix([sweep(0, at + 0.037, 0.91, 830, 5670, 0.72), ticks(0.012, at, 0.42, 770, 4),
+			blow(at, 0.137, 1.06, 2510, 88), ticks(at + 0.021, 0.155, 0.51, 1210, 7, 1),
+			sweep(at, 0.181, 0.71, 3930, 590, 0.18)]), 0.51, i)
+		part.delay = 0.048
+		r.chunk.append(part)
 	r.scuff = take("step", sweep(0, 0.162, 0.96, 3400, 540, 0.25), 0.19)
 	r.gear = take("casing", mix([ticks(0.024, 0.091, 0.38, 1240, 3), sweep(0, 0.17, 1.3, 3200, 810)]), 0.23)
 	r.push_off = take("shuffle", mix([blow(0, 0.065, 1.0, 840, 95), sweep(0.012, 0.27, 1.3, 680, 4800, 0.36)]))
