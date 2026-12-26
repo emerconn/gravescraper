@@ -10,12 +10,14 @@ extends RefCounted
 const Arena := preload("res://game/arena.gd")
 const Holds := preload("res://game/holds.gd")
 const Throat := preload("res://game/throat.gd")
+const Reach := preload("res://game/reach.gd")
 # The first one that's there is it. near: metres. ahead: how much in front of you: 1 is exactly where you look, 0 beside you. early: how
 # long before that a press of F still counts, in seconds.
 const ALL := {
 	shop = {}, # whatever you walk up to and use: it knows itself how near (shop.gd)
 	coffin = {}, # the iron one, open (mech.gd)
 	cord = {}, # of a generator (goals.gd)
+	collar = {near = 1.9, ahead = 0.5}, # of a friend whose arm is in the mystery box (reach.gd)
 	throat = {near = 1.8, ahead = 0.72, early = 0.25, door = 2.2}, # somebody's (throat.gd), and how near if there's a shut door between you, because he can't come any nearer
 }
 const TEACHES := 4 # times the tag tells you about somebody's throat
@@ -111,6 +113,12 @@ func find_cord() -> Variant:
 
 func says_cord(goal: Node3D) -> String: return goal.prompt()
 func take_cord(goal: Node3D) -> void: me.kit.pull_cord(goal, goal.at_cord())
+
+func find_collar() -> Variant:
+	return closest(arena.coop.mates.values().filter(func(m: Node3D) -> bool: return m.reaches and m.stands()), ALL.collar.near, ALL.collar.ahead) if arena.coop else null
+
+func says_collar(m: Node3D) -> String: return "[F] Pull %s out by the collar" % m.look().name
+func take_collar(m: Node3D) -> void: me.reach.collar = Reach.Collar.new(me, arena.coop.mates.find_key(m))
 
 func find_throat() -> Variant:
 	if not me.fall.armed():

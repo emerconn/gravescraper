@@ -10,7 +10,7 @@ A zombie shooter in the browser. Fight your way up an endless tower with no ceil
 - **Somebody can be the tower.** INVITE THE TOWER in your grave cuts a code into your headstone. Whoever scans it with a phone sees your floor from above and plays against you with a finger: puts out lamps, slams doors, brings down the ceiling, reaches over the edge with a hand as big as a truck, and pulls the dead about on strings. Shoot that hand.
 - To try things out, press \` for a console (type `help`, Tab completes), or put commands in the address: `?cmd=god;give grav 2`.
 - You start with a pistol. Clear a floor and three coffins rise by the stairs, each with an upgrade: take one for free and build a way to kill. Throw them off the roof, cut them up, chain headshots or freeze them solid.
-- Kills earn money for guns, ammo, healing, other coffins and two rounds of Pack-a-Punch. The gunsmith by the stairs has two or three attachments for every weapon, from a coffin bell to a scythe on a chain. The mystery box, with its wonder weapons, is somewhere on each floor.
+- Kills earn money for guns, ammo, healing, other coffins and two rounds of Pack-a-Punch. The gunsmith by the stairs has two or three attachments for every weapon, from a coffin bell to a scythe on a chain. The mystery box, with its wonder weapons, is somewhere on each floor: a coffin with a hole in it, and you put your arm in.
 - Every fifth floor has a boss. Zombies get tougher as you climb, but some guns can throw them off the roof.
 - About half of those you throw off climb back up the outside, without whatever you had shot off them. Walk on into the parapet and look down.
 - Shots take off chunks, limbs and heads. Zombies that lose a leg crawl.

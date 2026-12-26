@@ -143,6 +143,14 @@ func alone() -> bool:
 func name_of(id: int) -> String:
 	return Mate.LOOKS[id & 3].name
 
+# Whose arm is in the mystery box that's there, or "". It's asked every time, so nobody has to say when it's over.
+# first: only those who go before you, when two of you reach in at once.
+func arm_in(box: Vector3, first := false) -> String:
+	for id: int in mates:
+		if (not first or id < net.me) and mates[id].reaches and mates[id].stands() and not net.silent(id) and mates[id].global_position.distance_to(box) < 3:
+			return name_of(id)
+	return ""
+
 func more(many: int) -> int:
 	return roundi(many * (1 + MORE * maxi(net.here.size() - 1, 0)))
 
@@ -813,6 +821,13 @@ func hear(from: int, what: String, v: Array) -> void:
 		"smothered":
 			if fits(v, [TYPE_INT, TYPE_FLOAT]) and roll.has(v[0]) and mine(roll[v[0]]):
 				roll[v[0]].lose_track(clampf(v[1], 0, 6))
+		"dark": # what moves in the mystery box, while somebody's arm is in there
+			var box = arena.mystery()
+			if fits(v, [TYPE_INT, TYPE_STRING, TYPE_COLOR]) and v[0] == arena.wave and box and v[1] in Arena.Shop.Hole.SAYS:
+				box.hole.shows(v[1], v[2])
+		"collar":
+			if fits(v, [TYPE_INT]) and v[0] == net.me and mates.has(from) and mates[from].global_position.distance_to(arena.player.position) < 4:
+				arena.player.reach.pulled()
 		"unpress":
 			var machine = arena.press_stand()
 			if fits(v, [TYPE_INT]) and v[0] == arena.wave and machine and machine.press.whose == from:

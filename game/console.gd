@@ -13,6 +13,8 @@ money [amount]      10000 if you don't say
 health [amount]     heals you, or adds this much, even past your most
 ammo                endless ammo (again to turn off)
 perk <name|all>
+box [rag, rounds, steel, wonder, machine, hair, wet, warm, breath or whole]
+                    to the mystery box, and that's what moves in there next
 drop <power-up>     puts one in front of you; it stays until you take it
 spawn <zombie> [how many]
 floor <number>      go straight to a floor
@@ -23,7 +25,7 @@ clear               finishes this floor, so you can see the coffins
 sound <name>        plays a sound
 haunt <lamp, door, rise, roof, sky, slap, hold, dark, knock or off>   what somebody with a phone could do to you. haunt invite: the code
 Names can be shortened: give grav. Tab fills them in."""
-const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "drop", "spawn", "floor", "back", "kill", "thrown", "clear", "sound", "haunt", "help"]
+const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "drop", "spawn", "floor", "back", "kill", "thrown", "clear", "sound", "haunt", "help"]
 
 var arena: Node3D
 var out := Label.new()
@@ -99,6 +101,7 @@ func names(command: String) -> Array:
 		"give": return Guns.ALL.keys() + Shop.Kit.ALL.keys() + Guns.FITS.keys()
 		"perk": return ["all"] + Shop.PERKS.keys()
 		"drop": return arena.DROPS.keys()
+		"box": return arena.Player.Reach.DARES
 		"spawn": return Enemy.KINDS.keys() + Enemy.FLIERS.keys() + Enemy.GIANTS.keys()
 		"sound": return Sfx.all.keys()
 		"haunt": return ["invite", "off"] + arena.Haunt.DEEDS
@@ -190,6 +193,19 @@ func run(line: String) -> String:
 				if id not in p.perks:
 					p.add_perk(id)
 			return "Perks: " + ", ".join(p.perks)
+		"box":
+			if arena.next:
+				return "Not while the stairs are open"
+			var it: Node3D = arena.mystery()
+			if not it:
+				it = arena.stand("box", "", arena.level.to_local(before_you()), p.rotation.y, 0.0)
+				it.position.y = 0
+			p.position = it.to_global(Vector3(0.3, 0.05, 1.7))
+			p.rotation.y = it.global_rotation.y
+			p.camera.rotation.x = -0.4
+			arena.cash = maxi(arena.cash, Shop.BOX_PRICE)
+			p.reach.dare = arg if arg in arena.Player.Reach.DARES else ""
+			return "Hold F" if not arg or p.reach.dare else "What? " + ", ".join(arena.Player.Reach.DARES)
 		"drop":
 			var id := find(arg, arena.DROPS)
 			if not id:

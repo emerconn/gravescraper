@@ -234,6 +234,9 @@ func stab(g: Dictionary) -> void:
 		if me.holds.has("throat") and me.holds.on.throat.ready():
 			me.holds.on.throat.point_blank(s)
 			return
+		if me.reach.clings(): # right through it
+			me.reach.cut("impale")
+			return
 		for off: float in [0.0, -0.16, 0.16, -0.32, 0.32]: # you hardly miss at that distance
 			var shot: Dictionary = me.trace(way.rotated(Vector3.UP, off), 0, me.camera.global_position, STABS.reach)
 			if shot.hits:

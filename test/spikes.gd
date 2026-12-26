@@ -254,10 +254,68 @@ m.use()
 await watch.call("Pack-a-Punch", 5.4)
 m.use()
 await watch.call("and taking it back", 0.5)
-var b := stand("box", "", from + Vector3(2, 0, -3), 0.0, 0.0)
+var b := stand("box", "", from + Vector3(0, 0, -1.9), 0.0, 0.0)
 await get_tree().create_timer(1.2).timeout
-b.use()
-await watch.call("the mystery box", 2.5)
+await crowd.call(8)
+Input.action_press("use")
+await watch.call("reaching into the mystery box", 1.2)
+player.reach.dark.wait = INF
+player.reach.dark.wakes = INF
+for what: Dictionary in [{what = "rag", id = ""}, {what = "rounds"}, {what = "steel", id = "tesla", level = 0}, {what = "lure", id = "freeze", level = 0}, {what = "hair"}, {what = "wet"}, {what = "warm"}]:
+	player.reach.dark.chased = what
+	player.reach.dark.chase_at = 0.0
+	player.reach.dark.wait = 0.0
+	await watch.call("something against your hand: " + what.what, 0.6)
+	player.reach.dark.thing = {}
+	player.reach.dark.wait = INF
+player.reach.dark.wakes = 0.0
+await watch.call("it holds its breath", 0.7)
+for by: String in ["wet", "warm"]:
+	if player.reach.how != "in":
+		b.dark = player.reach.Dark.new(self)
+		player.reach.begin(b)
+		await get_tree().create_timer(0.6).timeout
+	player.reach.bitten(by)
+	await watch.call("it bites", 0.9)
+	player.reach.tears_loose()
+	await watch.call("and out comes " + by, 1.0)
+	player.holds.drop("haul")
+	await get_tree().create_timer(0.3).timeout
+for it: Dictionary in [{what = "steel", id = "freeze", level = 1}, {what = "rounds"}, {what = "rag", id = "drone"}, {what = "hair"}, {what = "earth"}]:
+	b.dark = player.reach.Dark.new(self)
+	player.reach.begin(b)
+	await get_tree().create_timer(0.6).timeout
+	player.reach.got = it
+	player.reach.leave()
+	await watch.call("dragging out " + it.what, 1.8)
+b.dark = player.reach.Dark.new(self)
+player.reach.begin(b)
+await get_tree().create_timer(0.6).timeout
+player.reach.got = {what = "steel", id = "tesla", level = 0}
+player.reach.leave()
+await get_tree().create_timer(0.2).timeout
+player.reach.caught()
+await watch.call("it has the other end", 0.9)
+player.reach.grip = 2.0
+await watch.call("and you win", 1.0)
+player.holds.drop("haul")
+b.dark = player.reach.Dark.new(self)
+player.reach.begin(b)
+await get_tree().create_timer(0.6).timeout
+player.reach.leave()
+player.reach.caught()
+await watch.call("it nips your hand", 0.7)
+Input.action_release("use")
+player.holds.drop("box")
+b.dark = player.reach.Dark.new(self)
+player.reach.begin(b)
+await get_tree().create_timer(0.6).timeout
+player.reach.bitten("warm")
+await get_tree().create_timer(0.4).timeout
+player.reach.dare = "whole"
+player.reach.tears_loose()
+await watch.call("somebody comes through the lid, by his throat", 1.2)
+player.holds.drop("throat")
 await crowd.call(8)
 var bag := put("floater", -1.0, 6.0)
 bag.air = 1.0

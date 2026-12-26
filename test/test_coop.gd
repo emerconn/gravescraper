@@ -1384,6 +1384,95 @@ func grip() -> void:
 			check(await until(func() -> bool: return not m.loose[which].visible, 3), "and it's gone when they drop it")
 		await all_at("gone " + part)
 
+# ONE has an arm in the mystery box: TWO sees that, sees what moves in there, can't use it, and pulls ONE out by the collar.
+func reach() -> void:
+	await in_order([0, 1])
+	await enter_room()
+	a.timer = INF
+	for e in a.coop.roll.values():
+		e.hurt(9999)
+	a.to_spawn = 5
+	var p = a.player
+	p.god = true
+	var box: Node3D = a.stand("box", "", Vector3(18, 0, 12), 0.0, 0.0)
+	p.position = Vector3(18.1, 0, 13.5 + who * 6)
+	p.rotation.y = 0
+	var mate := func(): return a.coop.mates.values()[0]
+	await wait(1.4)
+	await until(func() -> bool: return box.position.y > -0.01, 5) # it comes up out of the floor
+	await all_at("begin")
+	a.cash = 2000
+	for round in 2:
+		if who == 0:
+			for k in 4: # until it's noticed
+				Input.action_press("use")
+				if await until(func() -> bool: return p.reach.how == "in", 1):
+					break
+				Input.action_release("use")
+				await wait(0.3)
+			a.timer = INF
+			p.reach.dark.wait = 1e6
+			p.reach.dark.wakes = 1e6
+			await wait(0.6)
+			p.reach.deep = 0.5
+			await wait(0.6)
+		await all_at("in %d" % round)
+		if who == 1:
+			var fist: Node3D = mate.call().loose.get(2)
+			check(await until(func() -> bool: return mate.call().reaches, 3) and fist and fist.visible and box.to_local(fist.global_position).z < 0.4 and absf(box.to_local(fist.global_position).x - 0.21) < 0.25, "TWO sees ONE's arm in the box")
+			check(not box.prompt().begins_with("[F]"), "and can't put another one in there (%s)" % box.prompt())
+		await all_at("seen %d" % round)
+		if round == 0:
+			if who == 0:
+				p.reach.dark.chased = {what = "steel", id = "tesla", level = 0}
+				p.reach.dark.chase_at = 0.0
+				p.reach.dark.wait = 0.0
+				await frames(3)
+				p.reach.dark.left = 1e6
+			check(await until(func() -> bool: return box.hole.what == "steel" and box.hole.glow != Color.BLACK, 3), "both see the light in the cracks")
+			await all_at("light")
+			var hands: int = Coop.Mate.out_of_the_box({what = "steel", id = "tesla", level = 0})
+			if who == 1:
+				p.position = Vector3(18.4, 0, 14.1)
+				p.rotation.y = 0
+				await wait(0.4)
+				check(p.grabs.what == "collar", "TWO could take ONE by the collar (%s)" % p.grabs.what)
+				Input.action_press("use")
+				await frames(2)
+				Input.action_release("use")
+				check(await until(func() -> bool: return mate.call().loose.has(hands) and mate.call().loose[hands].visible, 4), "and out it comes, with what ONE had in there")
+				check(await until(func() -> bool: return mate.call().held.begins_with("tesla"), 5) and p.guns.all(func(g) -> bool: return g.id != "tesla"), "which is ONE's")
+				check(await until(func() -> bool: return p.holds.now().is_empty() and p.reach.collar == null, 2), "and TWO has both hands again")
+				p.position = Vector3(18.1, 0, 19.5)
+			else:
+				check(await until(func() -> bool: return p.weapon().id == "tesla", 6), "ONE has it")
+				Input.action_release("use")
+				p.position = Vector3(18.1, 0, 13.5)
+			await all_at("out")
+			await wait(0.5)
+			continue
+		if who == 0: # it holds its breath
+			p.reach.dark.chased = {what = "steel", id = "tesla", level = 0}
+			p.reach.dark.chase_at = 0.0
+			p.reach.dark.wait = 0.0
+			p.reach.dark.holds_on = true
+			await frames(3)
+			p.reach.dark.wakes = 0.0
+			await frames(3)
+			p.reach.dark.breath = 1e6
+		check(await until(func() -> bool: return box.hole.hushed, 3), "both see it hold its breath")
+		await all_at("hushed")
+		if who == 0: # and then ONE is gone, just like that
+			a.coop.end()
+			await wait(0.5)
+			check(p.reach.how == "in" and a.coop == null, "ONE goes on alone")
+			Input.action_release("use")
+		else:
+			check(await until(func() -> bool: return a.coop.mates.is_empty(), 12), "ONE is gone")
+			check(box.prompt().begins_with("[F]"), "and the box doesn't think there's still an arm in it (%s)" % box.prompt())
+			check(await until(func() -> bool: return not box.hole.hushed and box.hole.what == "", 3), "and doesn't go on as if there were")
+	await all_at("end")
+
 func join() -> void:
 	if who == 0:
 		await enter_alone()

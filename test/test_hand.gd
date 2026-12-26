@@ -79,6 +79,8 @@ func pairs(a, p) -> void:
 	engine.add_child(engine.rigs[0])
 	a.game.add_child(engine)
 	engine.position = Vector3(18, 0, 15)
+	var box: Node3D = a.stand("box", "", Vector3(18, 0, 21.6), PI, 0.0)
+	await frames(70)
 	var bug := func() -> Node3D:
 		var l = a.Leech.new()
 		l.arena = a
@@ -130,9 +132,28 @@ func pairs(a, p) -> void:
 		club = func() -> void:
 			if p.holds.can_you(Holds.USE):
 				Club.new(p, "arm0", 0, p.global_transform),
+		box = func() -> void:
+			if p.holds.can_you(Holds.USE):
+				box.dark = p.reach.Dark.new(a)
+				p.reach.begin(box),
+		jaws = func() -> void:
+			if p.holds.take("jaws", p.reach):
+				p.reach.shop = box
+				p.reach.hole = box.hole
+				p.reach.dark = p.reach.Dark.new(a)
+				p.reach.how = "bitten",
+		haul = func() -> void:
+			if p.holds.take("haul", p.reach):
+				p.reach.shop = box
+				p.reach.got = {what = "arm"}
+				p.reach.show_it()
+				p.reach.away = 1.0
+				p.reach.how = "out",
+		collar = func() -> void: p.holds.take("collar", Somebody.new()),
 	}
+	var arm := ["box", "jaws", "haul"] # one after the other, all in reach.gd
 	check(starts.keys().all(func(k: String) -> bool: return k in Holds.ALL) and starts.size() == Holds.ALL.size(), "each of them is tried")
-	var asks := ["suit", "soda", "cord", "throat", "club"] # what you do yourself, with F
+	var asks := ["suit", "soda", "cord", "throat", "club", "box"] # what you do yourself, with F
 	var wrong := []
 	var stuck := []
 	var both := 0
@@ -140,7 +161,7 @@ func pairs(a, p) -> void:
 	var waited := 0
 	for first: String in starts:
 		for second: String in starts:
-			if first == second or first in ["floored", "staggered"] and second in ["floored", "staggered"]: # another KABOOM
+			if first == second or first in ["floored", "staggered"] and second in ["floored", "staggered"] or first in arm and second in arm: # another KABOOM
 				continue
 			you(a, p)
 			p.holds.on.clear()
@@ -160,7 +181,7 @@ func pairs(a, p) -> void:
 			ok = had and p.holds.has(second) == wins and now.has(first) == (not clash or not wins)
 			ok = ok and not now.any(func(x: String) -> bool: return now.any(func(y: String) -> bool: return p.holds.clash(x, y)))
 			if wins and clash and others.has(first):
-				ok = ok and (others[first].gone if others[first] is Somebody else others[first].over)
+				ok = ok and (others[first].gone if others[first] is Somebody else p.reach.how == "" if first in arm else others[first].over)
 			if not p.holds.pulled():
 				ok = ok and p.dragged == Vector3.ZERO
 			both += int(wins and not clash)
@@ -177,7 +198,7 @@ func pairs(a, p) -> void:
 			if p.stab.how:
 				p.stab.finish()
 			clear(a)
-			for id: String in ["fist", "rope", "leg", "throat", "club"]:
+			for id: String in ["fist", "rope", "leg", "throat", "club", "collar"] + arm:
 				p.holds.drop(id)
 			kit.cancel()
 			await frames(22)
@@ -197,6 +218,7 @@ func pairs(a, p) -> void:
 	suit.queue_free()
 	kit.flying.clear()
 	engine.free()
+	box.free()
 	await frames(2)
 
 # --- Guns ---

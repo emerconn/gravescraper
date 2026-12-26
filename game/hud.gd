@@ -939,16 +939,17 @@ func paint_stab() -> void:
 	text(at + Vector2(-44, 14), "NOW" if now else "WAIT", 64 if now else 48, Color("ff4a2c") if now else DIM_BONE, -1)
 
 # Which key to smash, and how far along you are.
-func paint_leech() -> void:
-	var grip: float = arena.player.grip
+func paint_leech(says: String, grip: float, or_else := "") -> void:
 	var down := fmod(time, 0.24) < 0.12
 	var at := Vector2(ink.size.x / 2 + randf_range(-3, 3) * (0.3 + grip), ink.size.y * 0.78 + randf_range(-2, 2) * grip)
 	key(at + Vector2(-176, -32 + (6 if down else 0)), "F", 38)
-	text(at + Vector2(-112, 14), "RIP IT OFF", 64, BONE if down else Color("ff4a34"), -1)
+	text(at + Vector2(-112, 14), says, 64, BONE if down else Color("ff4a34"), -1)
 	for k in 26: # it comes off tooth by tooth
 		var there := k < grip * 26
 		var x := at.x - 172 + k * 13.6
 		ink.draw_colored_polygon(PackedVector2Array([Vector2(x, at.y + 30), Vector2(x + 11, at.y + 30), Vector2(x + 5 + hash(k) % 3, at.y + (52 if there else 44) + hash(k * 3) % 5)]), Color("ff4a30") if there else Color(BONE, 0.4))
+	if or_else:
+		text(at + Vector2(0, 80), or_else, 24, BONE, 0, plain, 5)
 
 func paint_prompt() -> void:
 	if arena.player.stab.how:
@@ -956,7 +957,10 @@ func paint_prompt() -> void:
 			paint_stab()
 		return
 	if arena.player.leech:
-		paint_leech()
+		paint_leech("RIP IT OFF", arena.player.grip)
+		return
+	if arena.player.reach.how in ["bitten", "tug"]:
+		paint_leech("TEAR LOOSE" if arena.player.reach.how == "bitten" else "TEAR IT OUT", arena.player.reach.grip, "" if arena.player.reach.how == "bitten" else "S lets it have it")
 		return
 	var grabs = arena.player.grabs
 	var what: String = grabs.tag()

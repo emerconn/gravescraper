@@ -44,6 +44,7 @@ var arena: Node3D
 var it: CharacterBody3D
 var t := 0.0
 var over := false
+var hushes := 0.0 # seconds before the tag says anything
 var by_leg := false # a balloon
 var back_to_you := false
 var from := Vector2.ZERO # how far to the side and away it was
@@ -133,6 +134,8 @@ func pace() -> float:
 
 # One line, and one thing at a time: what's urgent, and otherwise whatever you haven't done yet.
 func says() -> String:
+	if t < hushes:
+		return ""
 	var hud = arena.hud
 	if is_instance_valid(rider):
 		return "[V] Kick them both off"
@@ -662,11 +665,11 @@ func ripped_away(off: Vector3) -> void:
 # --- V ---
 
 # Your boot in its belly.
-func hit() -> void:
+func hit() -> bool:
 	if t < CLOSES:
 		kick_it = true
 	if t < CLOSES or me.limbs.booted < KICK.over:
-		return
+		return true
 	arena.hud.learn.call("throw" if by_leg else "kick")
 	me.stamina -= KICK.cost
 	me.rested = 0
@@ -676,7 +679,7 @@ func hit() -> void:
 		press.speed += Vector3(2.4, 0.6, 0)
 		thrown_off(it, ahead())
 		arena.play("cast", null, 0.8, 3)
-		return
+		return true
 	me.limbs.booted = 0.0
 	me.body.speed += Vector3(0.2, 0.25, 0.9)
 	me.neck.speed += Vector3(0.7, 0.2, 0.3)
@@ -685,6 +688,7 @@ func hit() -> void:
 	me.get_tree().create_timer(KICK.lands, false).timeout.connect(func() -> void:
 		if not over and still():
 			boot())
+	return true
 
 func boot() -> void:
 	var e := it

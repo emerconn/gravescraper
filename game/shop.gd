@@ -10,20 +10,15 @@ const Floors := preload("res://game/floors.gd")
 const Press := preload("res://game/press.gd")
 const Kit := preload("res://game/kit.gd")
 const Soda := preload("res://game/soda.gd")
+const Hole := preload("res://game/hole.gd")
 const REACH := 2.6
 const CLOSE := 1.6 # for the gravestones that choose a floor, and you have to face them: they stand near the coffins, and people chose one by accident
 const BOX_PRICE := 950
 const PAP_PRICES := [5000, 10000]
-const WONDER_CHANCE := 0.25
-const ROLL_TIME := 2.0
-const JACKPOT := 0.14 # share of the times the box has a gun that's been Pack-a-Punched already
-const BITES := 0.14 # and a parasite
-const BITES_FROM := 4 # which is the floor where you may have met them
-const OFFER_TIME := 10.0
 
 const PERKS := Perks.ALL
 const COLORS := {gun = "e8e0c8", ammo = "5dff8f", heal = "ff4a5a", box = "ffb040", pap = "c04dff", redeal = "ffd84a", kit = "7adfff", soda = "ff8a5a", way = "e8e0c8", fit = "9fd0e8"}
-const TITLES := {ammo = "AMMO", heal = "PATCH UP", box = "MYSTERY BOX", pap = "PACK-A-PUNCH", redeal = "DIG AGAIN", fit = "GUNSMITH"}
+const TITLES := {ammo = "AMMO", heal = "PATCH UP", pap = "PACK-A-PUNCH", redeal = "DIG AGAIN", fit = "GUNSMITH"}
 const RACK := 2.1 # how wide the gunsmith's wall is
 const FLOATS := 1.34 # how high above its plinth a thing for your pockets turns
 const DEPTH := 2.8 # how far under the floor they start
@@ -39,13 +34,13 @@ var press: Press # Pack-a-Punch
 var offers := {} # the other floor, or nothing for the usual one
 var cans: Array[MeshInstance3D] = [] # in the soda machine, and the light behind each
 var lamps: Array[MeshInstance3D] = []
-var rolling := 0.0
-var offer := 0.0 # seconds left to take what the box rolled
+var hole: Hole # in the mystery box
+var paid := false # it's yours until you've got something out of it, or it has got you
+var dark: RefCounted # and what's in there then (dark.gd)
 var gifted := false # one of them is free after a blackout
 var racks: Array[Dictionary] = [] # at the gunsmith's, each with what it is, where it hangs, the gun it's on, and its light
 var racked := [] # the guns those are for
 var to_rack: Array[Dictionary] = [] # still to come, one after another, because each is a gun to build
-var fate := "" # of the box: a gun, "jackpot" or "bite"
 var waits := false # it has stood here since you left, on a floor you've come back to: you can't use it any more (memory.gd)
 var boards: Node3D # nailed over the lid of a coffin you turned down
 var gaping := false # and somebody broke out of it (vigil.gd)
@@ -62,6 +57,8 @@ func _ready() -> void:
 				m.material_override = arena.slate
 		if lid:
 			nail_shut()
+		if hole:
+			hole.sleeps()
 
 # You turned it down, so it's shut for good: three boards across it, big nails, and what was in it only as a mark on the lid.
 func nail_shut() -> void:
@@ -128,7 +125,12 @@ func build() -> void:
 	if kind == "kit":
 		build_plinth(color)
 		return
-	var low := kind in ["box", "ammo"]
+	if kind == "box":
+		arena.box(self, Vector3(0, 0.55, 0.03), Vector3(1.96, 1.1, 0.58), null)
+		hole = Hole.new(arena)
+		add_child(hole)
+		return
+	var low := kind == "ammo"
 	var tall := 1.1 if low else 2.4
 	var wide := 1.8 if kind != "fit" else RACK
 	arena.box(self, Vector3(0, tall / 2, 0), Vector3(wide, tall, 0.5), arena.wood if low or kind in ["gun", "fit"] else arena.stone)
@@ -498,35 +500,25 @@ func _physics_process(delta: float) -> void:
 	if kind == "coffin" and not waits:
 		shown.rotation.y += delta * 1.4
 		shown.position.y = 1.28 + sin(Time.get_ticks_msec() / 500.0) * 0.04
-	if rolling > 0:
-		var before := int(rolling * 8)
-		rolling -= delta
-		rotation.z = randfn(0, 0.02) # something's in there
-		if rolling <= 0:
-			rotation.z = 0
-			if fate == "bite" and arena.next: # too late for that
-				fate = ""
-			if fate == "bite":
-				bite()
-				return
-			show_gun(item, int(fate == "jackpot"))
-			offer = OFFER_TIME
-			if fate == "jackpot":
-				arena.hud.announce("JACKPOT")
-				arena.burst(global_position + Vector3.UP * 1.5, Color("ffd84a"), 60)
-			arena.play("jackpot" if fate or Guns.ALL[item].has("wonder") else "prize", global_position)
-		elif int(rolling * 8) != before:
-			show_gun(Guns.ALL.keys().pick_random())
-			arena.play("lot", global_position, 0.78 + 0.31 * (ROLL_TIME - rolling))
-	elif offer > 0:
-		offer -= delta
-		if offer <= 0:
-			show_gun("")
+	if paid and (arena.next or hole.wrecked) and not arena.player.reach.how: # you never got anything out of it
+		paid = false
+		arena.cash += BOX_PRICE
+
+# Your hand is in the hole. From now on it's yours, and everybody knows. False if you can't pay.
+func opens() -> bool:
+	if arena.cash < BOX_PRICE:
+		arena.play("lot", global_position, 1.4)
+		return false
+	arena.cash -= BOX_PRICE
+	paid = true
+	arena.wake(2 + mini(arena.wave / 4, 4))
+	hole.says("opens")
+	return true
 
 func price() -> int:
 	match kind:
 		"coffin": return 0
-		"box": return 0 if offer > 0 else BOX_PRICE
+		"box": return 0 if paid else BOX_PRICE
 		"pap": return 0 if press.at >= 0 else PAP_PRICES[mini(arena.player.weapon().level, 1)]
 		"ammo": return 200 + 50 * arena.wave
 		"heal": return 300 + 50 * arena.wave
@@ -541,10 +533,12 @@ func blocked() -> String:
 	var p = arena.player
 	match kind:
 		"box":
-			if rolling > 0:
-				return "..."
-			if offer <= 0 and arena.next:
+			if hole.wrecked:
+				return "Nobody's in there any more"
+			if arena.next:
 				return "It only opens while they're after you"
+			if arena.coop and arena.coop.arm_in(global_position):
+				return "%s has an arm in there" % arena.coop.arm_in(global_position)
 		"pap":
 			if press.whose >= 0:
 				return "%s's gun is in there" % arena.coop.name_of(press.whose)
@@ -596,7 +590,7 @@ func prompt() -> String:
 	var what := ""
 	match kind:
 		"coffin": what = "%s: %s" % [PERKS[item].name, PERKS[item].what]
-		"box": what = "Take %s" % Guns.make(item, int(fate == "jackpot")).stats.name if offer > 0 else "Mystery box"
+		"box": what = "Hold it to reach in"
 		"pap": what = "Take %s" % Guns.make(press.id, press.level + 1).stats.name if press.offering else "Pack-a-Punch your %s (%d of %d)" % [arena.player.weapon().stats.name, arena.player.weapon().level + 1, Guns.MAX_LEVEL]
 		"ammo": what = "Ammo for all your guns"
 		"heal": what = "Back to full health"
@@ -613,10 +607,12 @@ func details() -> Array[String]:
 	var g: Dictionary = arena.player.weapon()
 	if kind == "pap" and press.at < 0 and g.level < Guns.MAX_LEVEL:
 		return Guns.upgrade(g.id, g.level)
-	if kind == "gun" and not blocked() or kind == "box" and offer > 0:
-		return Guns.about(item, int(fate == "jackpot"))
+	if kind == "gun" and not blocked():
+		return Guns.about(item, 0)
 	if kind == "box" and not blocked():
-		return ["opening it wakes the dead, and sometimes it bites"]
+		if not paid:
+			return ["feel what's against your hand, and let go of F to grab it", "it wakes the dead, and something lives in there"]
+		return ["one more try, and you've paid already" if dark and dark.empty else "it sleeps less deeply now" if dark and dark.snaps else "you've paid already"]
 	if kind == "way" and offers and not blocked():
 		return [Floors.TWISTS[offers.twist].bad + ", but " + Floors.TWISTS[offers.twist].good]
 	if kind == "soda" and not blocked():
@@ -644,7 +640,10 @@ func within(far: float) -> bool:
 func use() -> void:
 	var cost := price()
 	if blocked() or arena.cash < cost:
-		arena.play("lot", global_position, 0.78 + 0.31 * (ROLL_TIME - rolling))
+		arena.play("lot", global_position, 1.4)
+		return
+	if kind == "box": # that costs you nothing until your hand is in there
+		arena.player.reach.begin(self)
 		return
 	arena.cash -= cost
 	var p = arena.player
@@ -664,20 +663,6 @@ func use() -> void:
 		"heal":
 			p.health = p.max_health
 			arena.play("transfuse")
-		"box":
-			if offer > 0:
-				p.take(item, int(fate == "jackpot"))
-				offer = 0
-				show_gun("")
-				arena.play("claim")
-			else:
-				item = roll()
-				rolling = ROLL_TIME
-				var luck := randf()
-				fate = "jackpot" if luck < JACKPOT else "bite" if luck > 1 - BITES and arena.wave >= BITES_FROM and not p.leech else ""
-				arena.wake(2 + mini(arena.wave / 4, 4))
-				arena.play("rouse_box", global_position)
-				arena.dig(global_position + global_basis.z * 0.8, 0.8)
 		"pap":
 			if press.offering:
 				hand_back()
@@ -707,19 +692,3 @@ func use() -> void:
 			p.kit.add(item)
 			arena.play("case_latch")
 			arena.hud.announce(Kit.ALL[item].name)
-
-# No gun in there. You get your money back, and a parasite in your face.
-func bite() -> void:
-	show_gun("")
-	fate = ""
-	arena.cash += BOX_PRICE
-	arena.hud.announce("IT BITES")
-	arena.play("bite_box", global_position)
-	arena.spray(global_position + Vector3.UP * 1.2, global_basis.z, 1.5)
-	arena.hatch(self)
-
-func roll() -> String:
-	var wonder := randf() < WONDER_CHANCE
-	var pool := Guns.ALL.keys().filter(func(id: String) -> bool:
-		return id != "pistol" and Guns.ALL[id].has("wonder") == wonder and not arena.player.owned(id))
-	return pool.pick_random()

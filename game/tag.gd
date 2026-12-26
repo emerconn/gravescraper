@@ -131,7 +131,7 @@ func _process(delta: float) -> void:
 	string.transform = Transform3D(Basis(way.normalized().cross(Vector3.BACK).normalized() * 0.004 * FAR, way, Vector3.BACK * 0.004 * FAR), hole + way / 2)
 	card.position = Vector3(0, -HANGS * 0.8, 0)
 	card.rotation = Vector3(0, spin, 0)
-	var now := [g.id, g.level, g.ammo, g.reserve, g.has("away"), g.get("fit", ""), roundi(p.heat * 20), p.smith.black(), roundi(low * 4), count(p, g), gauge(p)]
+	var now := [g.id, g.level, g.ammo, g.reserve, g.has("away"), g.get("fit", ""), roundi(p.heat * 20), p.smith.black(), roundi(low * 4), count(p, g), gauge(p), g.get("hot", 0)]
 	if now != said:
 		said = now
 		pen.queue_redraw()
@@ -190,7 +190,7 @@ func write() -> void:
 		if g.reserve or s.reserve:
 			spare = hud.text(Vector2(PAGE.x - 9, 76), "%d" % g.reserve, 20, LINES if g.reserve else RED, 1, hud.heavy, 0)
 		var wide: float = hud.heavy.get_string_size(str(now), HORIZONTAL_ALIGNMENT_LEFT, -1, 48).x
-		hud.text(Vector2(maxf((PAGE.x - 14 - spare - wide) / 2, 1) + 6, 74), str(now), 48, RED if low > 0.05 else LINES, -1, hud.heavy, 0)
+		hud.text(Vector2(maxf((PAGE.x - 14 - spare - wide) / 2, 1) + 6, 74), str(now), 48, Color("e0480c") if g.get("hot", 0) > 0 and now else RED if low > 0.05 else LINES, -1, hud.heavy, 0)
 		if now == 0 and g.reserve == 0:
 			pen.draw_line(Vector2(12, 74), Vector2(PAGE.x - 14, 40), RED, 5) # crossed out
 		# And one by one, as far as they fit.
@@ -199,7 +199,7 @@ func write() -> void:
 		for k: int in s.mag if each >= 2 else 0:
 			var fat := minf(each - 1.0 if each > 3 else each - 0.4, 7)
 			var there := k < now
-			pen.draw_rect(Rect2(8 + k * each, PAGE.y - 13, fat, 6), RED if k + 1 == black else LINES if there else Color(LINES, 0.2))
+			pen.draw_rect(Rect2(8 + k * each, PAGE.y - 13, fat, 6), RED if k + 1 == black else Color("ff5a10") if there and now - k <= g.get("hot", 0) else LINES if there else Color(LINES, 0.2))
 	var full := gauge(p)
 	if full >= 0:
 		pen.draw_rect(Rect2(8, 32, (PAGE.x - 16) * full, 5), RED if full < 1 else Color("ff6a1a"))

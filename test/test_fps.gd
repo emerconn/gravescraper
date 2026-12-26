@@ -3812,7 +3812,7 @@ func two_ways(a, p) -> void:
 	a.to_spawn = 0
 	await frames(5)
 
-# The upgrades that link two builds, and the mystery box.
+# The upgrades that link two builds.
 func more_upgrades(a, p, fresh: Callable, at_head: Callable) -> void:
 	var rng := RandomNumberGenerator.new()
 	fresh.call(["rob"])
@@ -3900,48 +3900,6 @@ func more_upgrades(a, p, fresh: Callable, at_head: Callable) -> void:
 	for id in a.Perks.ALL:
 		for build in a.Perks.builds(id):
 			check(build in a.Perks.SIGNS, "%s has a sign for %s" % [id, build])
-
-	# The mystery box: a gun, a better gun, or a parasite. And it always wakes some of them.
-	fresh.call([])
-	a.wave = 9
-	var box: Node3D
-	for s in get_nodes_in_group("shops"):
-		if s.kind == "box":
-			box = s
-	if not box:
-		box = a.stand("box", "", Vector3(18, 0, 12), 0.0, 0.0)
-	await frames(80)
-	for fate in ["jackpot", "bite", ""]:
-		clear(a)
-		a.to_spawn = 0
-		a.timer = 99.0
-		a.cash = 1000
-		p.leech = null
-		box.use()
-		var woken: int = a.to_spawn
-		check(a.cash == 50 and woken == 4 and a.timer < 1, "opening the box costs money and wakes the dead (%d)" % woken)
-		a.to_spawn = 0
-		a.timer = INF
-		box.fate = fate
-		var living_now: int = a.alive
-		await frames(125)
-		if fate == "bite":
-			var bug: Array = get_nodes_in_group("enemies").filter(func(e): return e.kind == "leech")
-			check(bug.size() == 1 and a.alive == living_now + 1 and a.cash == 1000 and box.offer <= 0, "sometimes it bites, and you get your money back")
-			await frames(60)
-			check(bug[0].rising <= 0 and absf(bug[0].ground - a.floor_y(a.wave)) < 0.1, "and what jumped out is after you")
-			bug[0].hurt(100000)
-			continue
-		check(box.offer > 0 and box.shown, "it offers a gun")
-		var id: String = box.item
-		box.use()
-		check(p.weapon().id == id and p.weapon().level == int(fate == "jackpot"), "%s" % ["one that's been Pack-a-Punched" if fate else "a plain one"])
-	a.next = Node3D.new()
-	box.use()
-	check(a.to_spawn == 0 and box.rolling <= 0, "once the floor is cleared it stays shut")
-	a.next.free()
-	a.next = null
-	a.wave = 1
 
 func guns() -> void:
 	var a: Node3D = await new_game(true)
@@ -4375,16 +4333,16 @@ func guns() -> void:
 	check(shops.keys().size() == 2 and shops.has("box") and shops.has("ammo"), "only the box and ammo are out while you fight")
 	a.cash = 0
 	shops.box.use()
-	check(shops.box.rolling <= 0, "no money, no box")
+	check(not shops.box.paid and p.reach.how == "", "no money, no box")
 	a.cash = 100000
 	p.weapon().reserve = 0
 	shops.ammo.use()
 	check(p.is_full(p.weapon()) and a.cash < 100000, "the crate fills your guns")
-	shops.box.use()
-	await frames(140)
-	var rolled: String = shops.box.item
-	shops.box.use()
-	check(p.guns.size() == 2 and p.weapon().id == rolled, "the mystery box fills the second slot (%s)" % rolled)
+	p.reach.got = {what = "steel", id = "tesla", level = 0} # the rest of it is in test_box.gd
+	p.reach.given = false
+	p.reach.give()
+	p.reach.got = {}
+	check(p.guns.size() == 2 and p.weapon().id == "tesla", "what you drag out of the mystery box fills the second slot")
 	up.free()
 
 	# Between floors
@@ -4515,7 +4473,7 @@ func guns() -> void:
 	check(a.Perks.deal(a.Perks.ALL.keys(), 3, rng).is_empty(), "nothing is left once you have it all")
 	p.max_health = 100
 	p.health = 100
-	p.guns.assign([a.Guns.make("pistol"), a.Guns.make(rolled)])
+	p.guns.assign([a.Guns.make("pistol"), a.Guns.make("tesla")])
 	p.equip(1)
 	a.level.free()
 	strip(a)
@@ -4999,7 +4957,7 @@ func guns() -> void:
 	p.perks.clear()
 	p.health = p.max_health
 	p.rotation.y = 0
-	p.guns.assign([a.Guns.make("pistol"), a.Guns.make(rolled)])
+	p.guns.assign([a.Guns.make("pistol"), a.Guns.make("tesla")])
 	p.equip(1)
 	clear(a)
 

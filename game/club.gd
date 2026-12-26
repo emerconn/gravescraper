@@ -150,9 +150,9 @@ func falls(speed: Vector3) -> void:
 
 # --- V ---
 
-func hit() -> void:
+func hit() -> bool:
 	if slapped < HITS.again or t < COMES * 0.5:
-		return
+		return true
 	slapped = 0.0
 	me.body.speed += Vector3(0.25, 0.1, 0.5)
 	me.torso.speed.y += 1.6
@@ -160,6 +160,7 @@ func hit() -> void:
 	me.get_tree().create_timer(HITS.lands, false).timeout.connect(func() -> void:
 		if not over and still():
 			lands())
+	return true
 
 # Whoever is nearest to where you look, and one beside them.
 func lands() -> void:

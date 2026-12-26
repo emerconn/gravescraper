@@ -422,14 +422,15 @@ func warm_up() -> void:
 	all.add_child(sign)
 	for kind: String in DROPS:
 		all.add_child(drop_sign(kind))
-	for id: String in ["kin", "deep", "soda"]:
+	for id: String in ["kin", "deep", "soda", "box"]:
 		var c := Shop.new()
 		c.arena = self
-		c.kind = "coffin" if id != "soda" else id
-		c.item = id if id != "soda" else ""
+		c.kind = "coffin" if id not in ["soda", "box"] else id
+		c.item = id if id not in ["soda", "box"] else ""
 		c.process_mode = PROCESS_MODE_DISABLED
 		all.add_child(c)
 		c.remove_from_group("shops")
+	all.add_child(Shop.Hole.warm())
 	burst(player.camera.global_position - player.camera.global_basis.z * 2, Color("6a0808"), 1)
 	splat(player.position + Vector3.FORWARD * 3, Vector3.UP, 0.02)
 	var letters := hud.letters()
@@ -1531,6 +1532,13 @@ func still_to_come() -> int:
 func is_dark() -> bool:
 	var site := Mason.site_of(level)
 	return site != null and site.how.has("dark")
+
+# The mystery box on this floor.
+func mystery() -> Shop:
+	for s: Shop in get_tree().get_nodes_in_group("shops"):
+		if s.hole and s.get_parent() == level:
+			return s
+	return null
 
 # Pack-a-Punch, if it's out there.
 func press_stand() -> Shop:

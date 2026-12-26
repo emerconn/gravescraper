@@ -18,7 +18,7 @@ const REACH := 0.6 # a foot further off than this has to come along
 const SHAPES := { # size, and how many blocks
 	hips = [Vector3(0.35, 0.32, 0.21), Vector3i(8, 7, 5)], thigh = [Vector3(0.18, 0.48, 0.2), Vector3i(4, 11, 5)],
 	shin = [Vector3(0.15, 0.44, 0.17), Vector3i(4, 10, 4)],
-	upper = [Vector3(0.082, 0.082, 0.33), Vector3i(6, 6, 22)], fore = [Vector3(0.068, 0.068, 0.3), Vector3i(5, 5, 21)], boot = [Vector3(0.14, 0.15, 0.32), Vector3i(4, 4, 8)]}
+	upper = [Vector3(0.082, 0.082, 0.33), Vector3i(6, 6, 22)], cape = [Vector3(0.124, 0.112, 0.4), Vector3i(8, 7, 20)], fore = [Vector3(0.068, 0.068, 0.3), Vector3i(5, 5, 21)], boot = [Vector3(0.14, 0.15, 0.32), Vector3i(4, 4, 8)]}
 const LIGHT := ["pistol", "revolver", "sawed_off", "smg"] # guns you can hold in one hand; the rest need both
 const UPPER := 0.3 # from your shoulder to your elbow
 const FORE := 0.28 # and on to your wrist
@@ -46,6 +46,7 @@ const SHADE := {chest = Vector3(0.36, 0.5, 0.24), shoulders = Vector3(0.48, 0.2,
 var shade := {} # what throws the rest of your shadow, never seen itself: your chest, neck and head
 
 var palm := Node3D.new() # your left hand while it isn't on the gun. Its face is down, and it points ahead
+var cape: MeshInstance3D # your left shoulder
 var arms: Array[Array] = [[], []] # right and left: the upper arm and the forearm
 var out := 0.0 # how far it has gone from the gun to what it touches, 0-1
 var on := "" # rail, wall or zombie
@@ -72,6 +73,8 @@ func _init(player: CharacterBody3D) -> void:
 	top_level = true
 	hide() # until you've been put somewhere
 	hips = part("hips", 0)
+	cape = part("cape", 1)
+	cape.hide()
 	for i in 2:
 		for n: String in ["thigh", "shin", "boot"]:
 			legs[i].append(part(n, i))
@@ -105,6 +108,17 @@ func part(name: String, side: int) -> MeshInstance3D:
 	return m
 
 # Each of these gives the colour of a block, or null for none. The front is z 0.
+
+# Your left shoulder, from your collar to where the arm begins. You only see it when it's in front of you (reach.gd).
+func paint_cape(c: Vector3i, d: Vector3i, _out: int, _side: int) -> Variant:
+	var edge := int(c.x in [0, d.x - 1]) + int(c.y in [0, d.y - 1])
+	if edge == 2 or c.z > 15 and edge or c.z > 17 and (c.x in [1, d.x - 2] or c.y in [1, d.y - 2]):
+		return null
+	if c.z == 13 and c.y > 1: # a seam
+		return Color("2a291e")
+	if c.y == d.y - 1 and c.x in [2, 3, 4, 5] and c.z in [5, 6, 7, 8, 9]: # a patch of leather, for the strap of a rifle
+		return LEATHER * (1.0 if c.x in [2, 5] or c.z in [5, 9] else 1.25)
+	return Color("3f3e30")
 
 func paint_hips(c: Vector3i, d: Vector3i, _out: int, _side: int) -> Variant:
 	var edge := (c.x == 0 or c.x == d.x - 1) and (c.z == 0 or c.z == d.z - 1)
@@ -196,7 +210,7 @@ func step(delta: float) -> void:
 	var beat: float = maxf((me.bob - bob_was) / delta, 1) # how fast the steps come
 	bob_was = me.bob
 	var hold := lerpf(PI * 1.15, PI * 0.62, clampf((speed - 1) / 3, 0, 1)) # how long a foot stays down: the faster, the shorter
-	var low := clampf((1.1 - me.head.position.y) / 0.6, 0, 1) # on your back, with your feet out in front of you
+	var low := clampf((1.1 - me.head.position.y) / 0.6, 0, 1) * float(me.reach.much <= 0) # on your back, with your feet out in front of you
 	var stairs := signf(me.climb) * float(absf(me.climb) > 0.5)
 	var lead := minf(speed * hold / beat / 2, 0.36 if stairs else 0.5)
 	for i in 2:
@@ -541,7 +555,8 @@ func socket(side: float, wrist: Vector3) -> Vector3:
 	var root := Vector3(side * (0.21 - 0.05 * stance), -0.25 + 0.03 * stance * -side, SHOULDER)
 	var to := wrist - root
 	root += to.normalized() * clampf(to.length() - ARM * EASY, 0, GIVES)
-	return Vector3(root.x, minf(root.y, -0.2), maxf(root.z, -0.05))
+	root = Vector3(root.x, minf(root.y, -0.2), maxf(root.z, -0.05))
+	return root if side > 0 else me.reach.root(root) # but with your arm in the mystery box it's in front of them, and `cape` hides where it begins
 
 # An arm is as long as it is. What a hand has to come back by to be on one, again as your eyes see it.
 func short_of(side: float, wrist: Vector3) -> Vector3:
@@ -593,6 +608,14 @@ func show_arms() -> void:
 		arms[i][1].transform = along(arm[1], wrist, at.basis.y, FORE * taut)
 		for n: MeshInstance3D in arms[i]:
 			n.scale.z = taut
+		if i:
+			var seen := eyes.affine_inverse() * arm[0] as Vector3
+			cape.visible = me.reach.much > 0 and seen.z < 0.04
+			if cape.visible:
+				var collar := eyes * Vector3(seen.x * 0.5 - 0.1, -0.5, maxf(seen.z, -0.4) + 0.36)
+				var long: float = collar.distance_to(arm[0])
+				cape.transform = along(collar, arm[0], eyes.basis.y, long)
+				cape.scale.z = long / SHAPES.cape[0].z * 1.1
 
 # How an arm folds with the wrist there and the forearm coming from that way: shoulder, elbow, and how many times too long it is.
 # off: away from a wall, or your elbow would be in it.

@@ -63,7 +63,7 @@ func add(id: String) -> void:
 func keys() -> void:
 	for i in SLOTS:
 		if Input.is_action_just_pressed("kit%d" % (i + 1)) and have[i]:
-			if me.hands_full():
+			if me.hands_full() or not me.holds.free_for("pocket"):
 				me.arena.play("deny")
 			elif have[i] == "mech" and me.arena.next:
 				me.arena.play("deny")

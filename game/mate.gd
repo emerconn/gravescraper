@@ -6,7 +6,7 @@ extends Node3D
 const Arena := preload("res://game/arena.gd")
 const Gore := preload("res://game/gore.gd")
 const Guns := preload("res://game/guns.gd")
-const LOOSE := ["open left", "open right", "fist left", "fist right", "knife", "blood", "flare", "drone", "kamikaze", "pit", "judge", "cord", "arm", "forearm", "head"] # what hands can be doing off a gun, and hold. After those come the cans
+const LOOSE := ["open left", "open right", "fist left", "fist right", "knife", "blood", "flare", "drone", "kamikaze", "pit", "judge", "cord", "arm", "forearm", "head", "rounds", "rag", "hair", "earth", "clings"] # what hands can be doing off a gun, and hold: the last five came out of the mystery box (reach.gd). After those come the cans, and guns out of the box
 const Limbs := preload("res://game/limbs.gd")
 const Kit := preload("res://game/kit.gd")
 const Smith := preload("res://game/smith.gd")
@@ -14,6 +14,7 @@ const Soda := preload("res://game/soda.gd")
 const Armory := preload("res://game/armory.gd")
 const Stab := preload("res://game/stab.gd")
 const Club := preload("res://game/club.gd")
+const Reach := preload("res://game/reach.gd")
 # Who's who: by the number the room gave them.
 const LOOKS := [
 	{name = "THE DIGGER", color = "ffb040", coat = "4a4431", hair = "3a2a1a", skin = "b98a6c"},
@@ -50,6 +51,7 @@ var health := 1.0
 var down := false # waiting for someone to help them up
 var away := false # in the menu
 var up := false # at the top of the stairs
+var reaches := false # with an arm in the mystery box
 var sign := Label3D.new()
 var drones := {} # which one: [it, its kind, where it was and is, which way it shoots, and for how much longer its gun points there]
 var track: Array = [] # what came from them: [when by their clock, feet, parts, which arms and guns show, gun]
@@ -111,7 +113,7 @@ static func snap(p: CharacterBody3D, floor_now: int, is_away: bool, is_up: bool)
 	out[0] = Guns.ALL.keys().find(g.id)
 	out[1] = g.level | Guns.FITS.keys().find(g.get("fit", "")) + 1 << 2
 	out[2] = clampi(roundi(255.0 * p.health / p.max_health), 0, 255)
-	out[3] = int(p.gun.visible and p.stowed < 0.5) | int(p.limbs.arms[0][0].visible) << 1 | int(p.limbs.arms[1][0].visible) << 2 | int(p.down) << 3 | int(is_away) << 4 | int(is_up) << 5 | int(p.suit != null and not p.limbs.hips.visible) << 6
+	out[3] = int(p.gun.visible and p.stowed < 0.5) | int(p.limbs.arms[0][0].visible) << 1 | int(p.limbs.arms[1][0].visible) << 2 | int(p.down) << 3 | int(is_away) << 4 | int(is_up) << 5 | int(p.suit != null and not p.limbs.hips.visible) << 6 | int(p.reach.in_there()) << 7
 	out[4] = floor_now & 255
 	var feet: Vector3 = p.global_position
 	put_place(out, 6, feet - Vector3.UP * Arena.floor_y(floor_now))
@@ -165,6 +167,8 @@ static func snap_hands(p: CharacterBody3D) -> PackedByteArray:
 	if p.holds.has("club"): # somebody's arm
 		for it: Array in p.holds.on.club.seen():
 			all.append([LOOSE.find(it[0]), it[1], it[2]])
+	if is_instance_valid(p.reach.prop) and p.reach.prop.visible:
+		all.append([out_of_the_box(p.reach.got), 0, p.reach.prop])
 	out.append(all.size())
 	for it: Array in all:
 		var at := out.size()
@@ -255,6 +259,7 @@ func take(b: PackedByteArray, at: float, floor_here: int, hands := PackedByteArr
 	down = b[3] & 8
 	away = b[3] & 16
 	up = b[3] & 32
+	reaches = b[3] & 128
 	var where: Array[Transform3D] = []
 	for i in PARTS + 2:
 		where.append(Transform3D(Basis(turn_of(b, START + i * 12 + 6)), small(b, START + i * 12)))
@@ -439,11 +444,22 @@ func show_loose(was: Dictionary, now: Dictionary, t: float) -> void:
 		match which:
 			7: Kit.Quad.fold(it, smoothstep(0.27, 0.37, into))
 			8: Kit.Dart.turn_prop(it, 0.4 * float(into > 0.52))
-		if which >= LOOSE.size() and into > Soda.CRUSHED:
+		if which >= LOOSE.size() and which < LOOSE.size() + Soda.sold().size() and into > Soda.CRUSHED:
 			it.basis = it.basis.scaled_local(Vector3(1.35, 0.5, 1.15))
+
+# Which of those it is. Guns come last, each one also as it is when it has been in the machine.
+static func out_of_the_box(it: Dictionary) -> int:
+	match it.what:
+		"steel": return LOOSE.size() + Soda.sold().size() + Guns.ALL.keys().find(it.id) * 2 + it.level
+		"rag": return LOOSE.find("rag") if it.id == "" else LOOSE.find(it.id) if it.id in LOOSE else LOOSE.find("flare")
+	return LOOSE.find(it.what if it.what != "arm" else "clings")
 
 static func loose_one(which: int) -> Node3D:
 	var root := Node3D.new()
+	var gun := which - LOOSE.size() - Soda.sold().size()
+	if gun >= 0 or which < LOOSE.size() and LOOSE[which] in ["rounds", "rag", "hair", "earth", "clings"]:
+		root.free()
+		return Reach.thing({what = "steel", id = Guns.ALL.keys()[gun / 2 % Guns.ALL.size()], level = gun % 2} if gun >= 0 else {what = LOOSE[which] if LOOSE[which] != "clings" else "arm", id = ""})
 	if which < 4:
 		Armory.shape(root, LOOSE[which].get_slice(" ", 0), 1 if which % 2 else -1, Vector2(0.026, 0))
 	elif which < 6:
@@ -478,6 +494,15 @@ func lets_fall(what: String, i: int, speed: Vector3) -> void:
 		stick.global_position = parts[-1].global_position
 		arena.toss(stick, speed, "flare_can")
 		stick.free()
+	elif what == "steel": # they didn't want it
+		if loose.has(i) and i >= LOOSE.size() + Soda.sold().size():
+			Reach.gun_flies(arena, loose[i], speed)
+			loose[i].queue_free()
+			loose.erase(i)
+	elif what in ["arm", "hair"]: # it came out of the mystery box, in their hand or on it
+		var it: int = out_of_the_box({what = what})
+		if loose.has(it):
+			Reach.to_pieces(arena, loose[it], speed)
 	elif what.begins_with("can "):
 		if what.substr(4) in Soda.sold():
 			var can := Soda.can(what.substr(4))

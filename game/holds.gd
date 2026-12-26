@@ -36,11 +36,15 @@ const ALL := {
 	fist = {rank = 5, needs = LEGS | FACE, leaves = DODGE | JUMP | LOOK | SHOOT | USE | HURT}, # the climber's
 	rope = {rank = 4, needs = LEGS, leaves = DODGE | JUMP | LOOK | SHOOT | USE | HURT}, # the hurler's hook. A dodge gets you off it
 	leg = {rank = 4, needs = LEGS, leaves = DODGE | JUMP | LOOK | SHOOT | USE | HURT}, # the stone hand of whoever is the tower (haunt.gd). A dodge tears you loose
+	box = {rank = 3, needs = LEGS | LEFT, leaves = DODGE | LOOK | SHOOT | HURT}, # your arm is in the mystery box (reach.gd)
+	jaws = {rank = 3, needs = LEGS | LEFT, leaves = LOOK | SHOOT | HURT}, # and something in there has it
+	haul = {rank = 2, needs = LEFT, leaves = MOVE | DODGE | JUMP | LOOK | SHOOT | HURT}, # what you've dragged out of there (reach.gd)
 	pocket = {rank = 2, needs = LEFT | RIGHT, leaves = MOVE | JUMP | LOOK | HURT, pace = 0.55, away = true}, # something on 3 or 4 (kit.gd)
 	soda = {rank = 2, needs = LEFT | RIGHT, leaves = MOVE | JUMP | LOOK | HURT, pace = 0.55, away = true},
 	cord = {rank = 2, needs = LEFT | RIGHT, leaves = MOVE | JUMP | LOOK | HURT, pace = 0.55, away = true}, # of a generator
 	throat = {rank = 1, needs = LEFT, leaves = MOVE | DODGE | LOOK | SHOOT | HURT}, # you have one of them by it (throat.gd)
 	club = {rank = 1, needs = LEFT, leaves = MOVE | DODGE | JUMP | LOOK | SHOOT | HURT}, # and then only their arm (club.gd)
+	collar = {rank = 1, needs = LEFT, leaves = MOVE | DODGE | JUMP | LOOK | SHOOT | HURT}, # or a friend, by it, to pull their arm out of the box
 }
 
 var me: CharacterBody3D
@@ -155,7 +159,7 @@ func step() -> void:
 
 # Whether this is somebody who has hold of you, or you of them: your guns and your friends leave them alone.
 func keeps(e: Node3D) -> bool:
-	return e == me.leech or has("throat") and on.throat.it == e
+	return e == me.leech or e == me.reach.bug or has("throat") and on.throat.it == e
 
 # F, while something has you: true if it knew what to do with it.
 func use() -> bool:
@@ -172,12 +176,11 @@ func more() -> Array:
 			return on[held].more()
 	return []
 
-# V, which hits what has you.
+# V, which hits what has you. False if it's your gun that has to do it.
 func hit() -> bool:
 	for held: String in on:
 		if has(held) and on[held].has_method("hit"):
-			on[held].hit()
-			return true
+			return on[held].hit()
 	return false
 
 # Every frame, before your arms are drawn: whatever hangs on you goes where you are at that moment.

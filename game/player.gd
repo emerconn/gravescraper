@@ -16,6 +16,7 @@ const Holds := preload("res://game/holds.gd")
 const Onehand := preload("res://game/onehand.gd")
 const Grabs := preload("res://game/grabs.gd")
 const Ledge := preload("res://game/ledge.gd")
+const Reach := preload("res://game/reach.gd")
 const SPEED := 5.0
 const SPRINT := 1.5 # times as fast
 const SPRINT_TIME := 4.5 # seconds until you're out of breath
@@ -169,6 +170,7 @@ var dragged := Vector3.ZERO # by whoever has your legs (holds.gd), and how fast
 var holds := Holds.new(self) # who has hold of you
 var one := Onehand.new(self) # your gun, while the other hand is busy
 var grabs := Grabs.new(self) # what F takes hold of
+var reach := Reach.new(self) # your arm, in the mystery box
 var down := false # with no health left, and friends who can help you up
 var deaf := false # in the menu, while the game goes on for the others
 var stab := Stab.new(self) # what sat on your face, at the end of your arm
@@ -258,6 +260,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		var turn: Vector2 = event.screen_relative * SENSITIVITY * arena.hud.sensitivity.value * zoom() # slower the further you zoom
 		turned += turn
 		rotate_y(-turn.x)
+		reach.turns()
 		camera.rotation.x = clampf(camera.rotation.x - turn.y, -1.5, 1.5)
 		var left := Vector3(turn.y, turn.x, turn.x * 0.25) * lerpf(LAGS.least, LAGS.most, heft) * (1 - aim * 0.5) * float(suit == null) # the iron coffin has its own
 		for i in 3: # never far behind
@@ -271,6 +274,7 @@ func _physics_process(delta: float) -> void:
 	safe = maxf(safe - delta, 0.8 if holds.has("face") or holds.has("knife") else -1.0) # and a moment after it
 	flash_time -= delta
 	fall.step(delta)
+	reach.step(delta)
 	var move := Vector2.ZERO
 	var speed: float = SPEED * weapon().stats.get("run", 1.0) * (1.2 if "feet" in perks else 1.0)
 	if fall.helpless():
@@ -338,6 +342,7 @@ func _physics_process(delta: float) -> void:
 	lean_out(delta)
 	ledge.step(delta)
 	move_head(delta, flat.length() / SPEED * (0.5 if dodging > 0 else 1.0)) # one long stride
+	reach.pose()
 	move_weapon(delta)
 	move_grip(delta)
 	fall.pose(delta)
@@ -367,7 +372,9 @@ func _process(delta: float) -> void:
 		return
 	gun.transform = shown_was[3].interpolate_with(shown[3], t)
 	holds.show_at(position + behind, delta)
+	reach.shown_at(position + behind, t)
 	limbs.show_at(position + behind, t)
+	reach.show_held()
 	if lens:
 		var way := camera.global_basis.inverse() * aim_way()
 		var look := Guns.Lens.look(optic(), aim > 0.02 or optic() != "acog")
@@ -443,6 +450,7 @@ func dodge(move: Vector2) -> void:
 	if dodged < DODGE.again or not is_on_floor() or winded or stamina < 0.05:
 		return
 	holds.drop("throat") # and you step out of its way
+	holds.drop("box")
 	if move == Vector2.ZERO:
 		move = Vector2(0, 1)
 	move = move.normalized()
@@ -574,7 +582,7 @@ func zoom() -> float:
 func take_aim(delta: float) -> void:
 	var mode: String = weapon().stats.get("mode", "")
 	var wants: bool = Input.is_action_pressed("aim") and not arena.over and reloading <= 0 and drawn > DRAW * 0.7 and swing < 0.3 and mode != "swing" and not hands_full() and not weapon().has("away") and fall.armed() \
-		and (not one.alone() or one.about().has("sights") and not holds.has("throat"))
+		and (not one.alone() or one.about().has("sights") and not holds.has("throat") and not reach.clings())
 	aim = move_toward(aim, float(wants), delta / AIM_TIME)
 	var to: float = Guns.SIGHTS[optic()].fov if optic() else 66.0 # a pair of pistols only pulls in close
 	camera.fov = lerpf(FOV + smoothstep(0, 1, dash) * 8 * arena.hud.movement.value + ledge.wider(), to, smoothstep(0, 1, aim))
@@ -701,6 +709,7 @@ func move_weapon(delta: float) -> void:
 		hip = strike(hip)
 	if holds.has("throat"):
 		hip = holds.on.throat.under_chin(hip)
+	hip = reach.aims_at_it(hip)
 	# Zooming in would make the gun bigger too; this cancels that.
 	var small := Vector3(zoom(), zoom(), 1)
 	gun.transform = Transform3D(Basis.from_scale(small) * hip.basis.scaled_local(Vector3.ONE * 0.65), hip.origin * small)
@@ -1267,6 +1276,9 @@ func shoot(g: Dictionary) -> void:
 	if holds.has("throat") and holds.on.throat.ready():
 		holds.on.throat.point_blank(s)
 		return
+	if reach.ready():
+		reach.shoots_it()
+		return
 	match mode:
 		"bullet": bullets(s)
 		"frost": beam(s)
@@ -1368,6 +1380,8 @@ func deal(hit: Dictionary, s: Dictionary, dir: Vector3, hurts: int) -> bool:
 func loose(g: Dictionary, power := 1.0, many := 1) -> void:
 	var s: Dictionary = g.stats.duplicate()
 	s.damage = int(s.damage * lerpf(0.15, 1, pow(power, 1.6)))
+	if g.get("burning"):
+		s.burns = smith.HOT
 	for i: int in s.get("pellets", 1) if many != 2 else 0:
 		var a := Arrow.new()
 		a.arena = arena
@@ -1448,6 +1462,7 @@ func bullets(s: Dictionary) -> void:
 		if shot.wall:
 			arena.burst(shot.end, Color("ffc060"), 5)
 			one.chews(shot.end, shot.normal)
+			reach.shot_at(shot.end)
 			if shot.what.has_meta("lamp"): # the last one there was (memory.gd)
 				shot.what.get_meta("lamp").goes_out()
 			elif arena.shell:
@@ -1730,6 +1745,8 @@ func ease_blow(t: float, part: int) -> float:
 func blow_lands() -> void:
 	if arena.over:
 		return
+	if reach.clings():
+		reach.knocked()
 	var tired := 0.5 if winded else 1.0
 	var found := false
 	body.speed.z -= 1.0
@@ -1791,6 +1808,7 @@ static func sweep(cut: int) -> Vector3:
 func reap(s: Dictionary, cut: int) -> void:
 	if arena.over:
 		return
+	reach.cut("slice")
 	var way := camera.global_basis * sweep(cut)
 	var normal := (camera.global_basis * sweep(cut).cross(Vector3.FORWARD)).normalized()
 	var targets := in_front("enemies", s.reach) + in_front("bodies", s.reach)

@@ -8,6 +8,7 @@ const Guns := preload("res://game/guns.gd")
 const Chain := preload("res://game/chain.gd")
 const Kit := preload("res://game/kit.gd")
 const Lob := preload("res://game/lob.gd")
+const HOT := 4.0 # seconds that cartridges out of the mystery box set somebody on fire for
 const EARSHOT := 16.0 # metres you hear the bell from
 const STAB := {reach = 3.5, again = 0.3, stays = 14.0} # how far the spike goes, how often it runs someone through, and how long the blood stays on it
 # Where the gun is as you stab: [when, where, turned]
@@ -151,6 +152,13 @@ func loads(g: Dictionary, s: Dictionary) -> Dictionary:
 		g.black = 0
 		g.had = g.ammo
 		s = curse(s)
+	g.burning = g.get("hot", 0) > 0 # cartridges out of the mystery box (reach.gd)
+	if g.burning:
+		g.hot -= 1
+		s = s.duplicate()
+		s.burns = maxf(s.get("burns", 0.0), HOT)
+		s.glow = "ff6a1a"
+		s.wide = maxf(s.get("wide", 0.02), 0.035)
 	return s
 
 # Somebody was hit, and has already been hurt.
