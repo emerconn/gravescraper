@@ -310,6 +310,29 @@ func encounter(a, which: String) -> bool:
 			await create_timer(5.2 if pit else 7.5).timeout
 			assert(get_node_count_in_group("playing_" + loop) == 0)
 			assert(("pit_burst" if pit else "extinct") in a.heard)
+		"mech":
+			p.kit.add("mech")
+			p.kit.begin(0)
+			await create_timer(3.6).timeout
+			var suit = p.kit.flying[0]
+			assert(suit.mood == "open" and "iron_land" in a.heard)
+			suit.board()
+			await create_timer(2.6).timeout
+			assert(suit.worn() and "bolt_lock" in a.heard)
+			Input.action_press("forward")
+			await create_timer(1.4).timeout
+			Input.action_release("forward")
+			Input.action_press("shoot")
+			await create_timer(0.94).timeout
+			suit.heat = 0.99
+			await create_timer(0.3).timeout
+			Input.action_release("shoot")
+			await create_timer(0.46).timeout
+			assert("gatling" in a.heard and "vent_gun" in a.heard, str(a.heard.keys()))
+			suit.go_critical()
+			await create_timer(3.7).timeout
+			assert("ejector" in a.heard and "core_burst" in a.heard)
+			assert("flywheel" in a.heard and get_node_count_in_group("playing_flywheel") == 0)
 		"archery":
 			p.endless = false
 			for weapon: String in ["bow", "crossbow"]:

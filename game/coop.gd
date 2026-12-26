@@ -853,7 +853,7 @@ func hear(from: int, what: String, v: Array) -> void:
 		"sky":
 			arena.city.lightning()
 		"boom":
-			if fits(v, [TYPE_VECTOR3, TYPE_FLOAT, TYPE_STRING]) and v[2] in ["", "meat", "masonry", "airburst", "rocket", "detonate"]:
+			if fits(v, [TYPE_VECTOR3, TYPE_FLOAT, TYPE_STRING]) and v[2] in ["", "meat", "masonry", "airburst", "rocket", "detonate", "core_burst", "plate_rain"]:
 				arena.quiet = true
 				arena.explode(v[0], clampf(v[1], 0.5, 12), v[2])
 				arena.quiet = false

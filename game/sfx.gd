@@ -20,6 +20,8 @@ const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	drop_suit = 10.0, iron_land = 14.0, hydraulic = 7.0, online = 8.0, jets = 9.0, booster = 8.0, iron_wall = 9.0,
+	foot_piston = 8.0, gatling = 10.0, ejector = 10.0, core_burst = 14.0, plate_rain = 11.0,
 	vortex = 8.0, inferno = 7.0,
 	judgement = 10.0, sentence = 15.0, pillar_down = 15.0, extinct = 9.0, plant_pit = 9.0, let_out = 9.0,
 	uncork = 9.0, pulled_under = 8.0, swallow_pit = 8.0, snap_shut = 10.0, pit_burst = 13.0,
@@ -52,6 +54,14 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	flywheel = -17.5,
+	drop_suit = 3.0, iron_land = 8.0, flatten = 3.0, hydraulic = 1.0, open_piston = 1.0, foothold = -1.0,
+	hatch_shut = 4.0, confined = -2.0, bolt_lock = 1.0, crank = 2.0, shutters = 1.0, online = 2.0,
+	release_seal = 1.0, jets = 3.0, jet_roar = 1.0, booster = 3.0, thrust = 0.0, bulldoze = 2.0, iron_wall = 5.0,
+	gravel = 0.0, foot_piston = 3.0, heavy_round = 1.0, gatling = 4.0, vent_gun = 3.0, cock_fist = 1.0, piston = 1.0,
+	hammer_blow = 5.0, claw_lock = 2.0, squeeze = 2.0, compact = 5.0, sling = 2.0, hull_hit = 1.0, visor = 2.0,
+	smear = 1.0, rocked = 5.0, alarm = -3.0, meltdown = 3.0, ejector = 5.0, escape_air = 2.0, core_burst = 10.0,
+	plate_rain = 4.0,
 	vortex = -5.0, inferno = -2.0,
 	judgement = 1.0, sentence = 4.0, pillar_down = 8.0, extinct = 1.0, small_casket = 0.0, casket_skip = -1.0,
 	plant_pit = 5.0, let_out = 2.0, uncork = 4.0, pulled_under = 0.0, swallow_pit = 2.0, snap_shut = 5.0,
@@ -129,6 +139,8 @@ const VOICES := 18 # sounds at once; beyond that the small ones make way
 const SMALL := ["feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	iron_land = 2, bolt_lock = 3, bulldoze = 3, foot_piston = 2, heavy_round = 3, gatling = 3, hull_hit = 3,
+	alarm = 2,
 	judgement = 3, sentence = 1, pillar_down = 1, extinct = 1, let_out = 2, pulled_under = 3, swallow_pit = 3,
 	coffin_open = 2, coffin_shut = 2, rouse_box = 1, lot = 2,
 	coffin_bell = 1, damned = 2, lightning = 1, discharge = 2, mains = 2, catch_fire = 3, charred = 2, crackle = 3,
@@ -436,6 +448,7 @@ static func recipes() -> Dictionary:
 						t = [[0, 0.19 if heavy else 0.065, 0.94, vary(217), 54, 0.001, 21 if heavy else 59]]}
 	Foley.voices(r)
 	Foley.guns(r)
+	Foley.armor(r)
 	Foley.summon(r)
 	Foley.market(r)
 	Foley.smith(r)
@@ -727,7 +740,7 @@ static func output(phones: bool) -> void:
 static func bus(sound: String) -> String:
 	if sound in ["ringing", "heart"]: # inside your ears, still clear while the roof sounds muffled
 		return "Master"
-	return "Rooftop" if sound in REPORT or sound in ["boom", "gun_tesla", "roar", "gun_slug", "gun_fan", "gun_choke", "gun_switch", "meat", "masonry", "airburst", "repulse", "bell", "toll", "fury", "fault", "broken_bell", "abyss", "falls", "street", "wail", "choir", "silenced", "rocket", "detonate", "cannon", "launch", "lightning", "coffin_bell", "damned", "discharge"] else "World"
+	return "Rooftop" if sound in REPORT or sound in ["boom", "gun_tesla", "roar", "gun_slug", "gun_fan", "gun_choke", "gun_switch", "meat", "masonry", "airburst", "repulse", "bell", "toll", "fury", "fault", "broken_bell", "abyss", "falls", "street", "wail", "choir", "silenced", "rocket", "detonate", "cannon", "launch", "core_burst", "iron_land", "gatling", "lightning", "coffin_bell", "damned", "discharge"] else "World"
 
 # 0 is clear, 1 is nearly passed out.
 static func muffle(amount: float) -> void:

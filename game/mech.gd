@@ -190,6 +190,8 @@ func _ready() -> void:
 		feet.append({at = Vector3.ZERO, was = Vector3.ZERO, from = Vector3.ZERO, t = 1.0, yaw = 0.0, down = true})
 
 func turn_to(what: String) -> void:
+	if worn() and what not in ["worn", "critical"]:
+		arena.hush(get_node_or_null("motor_flywheel"))
 	mood = what
 	t = 0.0
 	happened.clear()
@@ -292,7 +294,7 @@ func comes_down(at: Vector3) -> void:
 	for name: String in look:
 		look[name].visible = name != "eye"
 	turn_to("comes")
-	arena.play_for_all("beam", at, 0.55, 14)
+	arena.play_for_all("drop_suit", at)
 
 func stand_feet(at: Vector3) -> void:
 	for i in 2:
@@ -332,7 +334,7 @@ func come(_delta: float) -> void:
 	sink = KNEELS * 1.25 # its knees take it
 	strike(goal, 1.35, 6.2, 2.1)
 	arena.explode(goal + Vector3.UP * 0.3, 2.5)
-	arena.play_for_all("slam", goal, 0.7, 4)
+	arena.play_for_all("iron_land", goal)
 	var to: Vector3 = me.position - goal
 	var near := clampf(1.4 - to.length() / 14, 0, 1)
 	me.body.speed += Vector3(0, -1.6, 0) * near
@@ -411,7 +413,7 @@ func squash(e: Variant, hurts: int) -> void:
 		e.stagger(e.position - me.position, 12)
 		return
 	arena.spray(at + Vector3.UP * 0.15, (Vector3(randfn(0, 1), 0.4, randfn(0, 1))).normalized(), 2.6)
-	arena.play("chest", at, 0.8, 2)
+	arena.play("flatten", at)
 	for i in 3:
 		arena.mark(at + Vector3(randfn(0, 0.4), 0.02, randfn(0, 0.4)), Vector3.UP, randf_range(0.7, 1.4))
 	if e.has_method("blow_apart") and e.pieces and not e.burst:
@@ -424,8 +426,8 @@ func stand_open(delta: float) -> void:
 	lean_was = lean.at
 	lean.step(Vector3.ZERO, delta)
 	if once(0.38):
-		arena.play_for_all("flame", position + Vector3.UP * 1.6, 0.7, 4)
-		arena.play("rack", position + Vector3.UP * 1.5, 0.6, 8)
+		arena.play_for_all("hydraulic", position + Vector3.UP * 1.6)
+		arena.play("open_piston", position + Vector3.UP * 1.5)
 		steam(26)
 		lean.speed.x += 1.5
 	if t > 0.38:
@@ -505,7 +507,7 @@ func board() -> void:
 	me.camera.add_child(cabin)
 	cabin.hide()
 	turn_to("boards")
-	arena.play("step", null, 0.8)
+	arena.play("foothold", null, 1.12, -3)
 
 func wear() -> void:
 	me.girth = GIRTH
@@ -524,10 +526,10 @@ func boarding(delta: float) -> void:
 	if t < BOARD.shuts:
 		lid = LID * (1 - pow(clampf(inverse_lerp(0.5, BOARD.shuts, t), 0, 1), 2.2))
 	if once(0.3):
-		arena.play("step", null, 0.9)
+		arena.play("foothold", null, 1.04)
 		me.body.speed.y -= 0.6
 	if once(BOARD.turned):
-		arena.play("step", null, 0.6, 4)
+		arena.play("foothold", null, 0.87, 2)
 		me.body.speed += Vector3(0, -0.9, 0.5)
 	if once(BOARD.shuts): # right before your nose, and it's dark
 		lid = 0
@@ -536,14 +538,12 @@ func boarding(delta: float) -> void:
 		me.shake = maxf(me.shake, 0.9)
 		me.neck.speed.x += 1.6
 		cab.speed.z += 0.8
-		arena.play("clamp", null, 0.6, 6)
-		arena.play("slam", null, 1.1, -2)
+		arena.play("hatch_shut")
 	if once(1.13): # and in the dark you only hear yourself
-		arena.play("exhale", null, 1.05, 4)
+		arena.play("confined")
 	for i in 4:
 		if once(BOARD.bolts[i]):
-			arena.play("lock", null, 0.7 + i * 0.05, 7)
-			arena.play("clack", null, 0.6, 4)
+			arena.play("bolt_lock", me.camera.global_transform * Vector3(0.55 if i % 2 == 0 else -0.55, 0.19 if i < 2 else -0.22, -0.4), 0.81 + 0.075 * i)
 			cab.speed += Vector3([0.3, -0.3, 0.3, -0.3][i], [0.2, 0.2, -0.2, -0.2][i], 0)
 			var corner := Vector3([0.5, -0.5, 0.45, -0.45][i], [0.2, 0.2, -0.22, -0.22][i], -0.4)
 			var sparks = arena.burst(me.camera.global_transform * corner, Color("ffd070"), 9, 0.008)
@@ -551,8 +551,7 @@ func boarding(delta: float) -> void:
 			sparks.life = 0.35
 	if t > BOARD.starts:
 		if once(BOARD.starts):
-			arena.play("gears", null, 0.7, 12)
-			arena.play("hammer", null, 0.7, 2)
+			arena.play("crank")
 			me.shake = maxf(me.shake, 0.6)
 			look.eye.show()
 			levers.map(func(l: Node3D) -> void: l.show())
@@ -563,8 +562,7 @@ func boarding(delta: float) -> void:
 				me.grabbing.append(h)
 		light_up(clampf((t - BOARD.starts) / 0.4, 0, 1) if fmod(t, 0.09) > 0.035 or t > BOARD.opens else 0.15)
 	if once(BOARD.opens):
-		arena.play("gears", null, 1.0, 10)
-		arena.play("flame", null, 0.6, 0)
+		arena.play("shutters")
 	open_shutters(clampf(inverse_lerp(BOARD.opens, BOARD.opens + 0.3, t), 0, 1))
 	if t > BOARD.opens + 0.06: # and up
 		sink = KNEELS * (1 - smoothstep(BOARD.opens + 0.06, BOARD.ready, t))
@@ -575,7 +573,7 @@ func boarding(delta: float) -> void:
 	if t >= BOARD.ready:
 		wear()
 		sink = 0
-		arena.play_for_all("roar", position + Vector3.UP, 0.55, -4)
+		arena.play_for_all("online", position + Vector3.UP)
 		me.safe = 0.3
 		turn_to("worn")
 
@@ -590,8 +588,7 @@ func leave() -> void:
 	me.velocity = Vector3.ZERO
 	show_inside(false)
 	turn_to("leaves")
-	arena.play("rack", null, 0.6, 8)
-	arena.play("flame", null, 0.8, 2)
+	arena.play("release_seal")
 	steam(20)
 
 # Where there's room for you next to it: before it, or else beside or behind it.
@@ -619,7 +616,7 @@ func leaving(_delta: float) -> void:
 	me.head.position = Vector3(0, lerpf(HIP - sink + EYES.y, me.EYES, out), EYES.z * (1 - out)) + me.body.at * arena.hud.movement.value
 	me.head.rotation = me.neck.at * arena.hud.movement.value
 	if t >= LEAVE.steps + 0.05:
-		arena.play("step", null, 0.7, 3)
+		arena.play("foothold", null, 0.81)
 		me.body.speed.y -= 1.2
 		get_off()
 		lid = LID
@@ -690,6 +687,8 @@ func drive(delta: float) -> void:
 	if mood != "boards":
 		position = me.position if mood != "leaves" else from.origin
 	if worn():
+		var rev: float = minf(me.velocity.length() / SPEED, 1.6)
+		arena.engine(self, "flywheel", 0.88 + rev * 0.19 + heat * 0.1, rev * 2.0)
 		walk(delta)
 		move_head(delta, before)
 	else:
@@ -732,8 +731,8 @@ func pilot(delta: float) -> void:
 			up = JETS.up
 			burning = JETS.holds
 			left -= JETS.cost * float(fighting)
-			arena.play_for_all("ignite", me.position, 0.8, 6)
-			arena.play("flame", null, 0.5, 6)
+			arena.play_for_all("jets", me.position)
+			arena.play("jet_roar")
 			me.body.speed.y -= 1.2
 			cab.speed.y -= 1.0
 			lean.speed.x += 1.5
@@ -794,7 +793,7 @@ func land() -> void:
 	lean.speed.x -= 1.6 * hard
 	me.velocity *= 0.4
 	if hard < 0.5:
-		arena.play("stomp", null, 0.8, 2)
+		arena.play("foot_piston", null, 0.9)
 		return
 	strike(me.position, 0.9 * hard, SLAM.reach, SLAM.crush)
 	for i in 5: # so you see it from in there as well
@@ -808,10 +807,9 @@ func land() -> void:
 		dust.life = 0.9
 		dust.shrinks = true
 		dust.shine = 0
-	arena.play("slam", null, 0.85, 4)
-	arena.play("ram", null, 0.7, 2)
+	arena.play("iron_land")
 	if arena.coop:
-		arena.coop.net.tell("heard", ["slam", me.position, 0.85, 3.0])
+		arena.coop.net.tell("heard", ["iron_land", me.position, 0.93, 1.0])
 
 # C: jets at its back, and it goes straight through whoever is there.
 func ram(move: Vector2) -> void:
@@ -829,8 +827,8 @@ func ram(move: Vector2) -> void:
 	lean.speed.x += 3.0
 	me.body.speed.z += 0.7
 	me.shake = maxf(me.shake, 0.7)
-	arena.play_for_all("ignite", me.position, 1.1, 6)
-	arena.play("ram", null, 0.9, 3)
+	arena.play_for_all("booster", me.position)
+	arena.play("thrust")
 
 func run_down(delta: float) -> Vector3:
 	ramming -= delta
@@ -841,7 +839,7 @@ func run_down(delta: float) -> Vector3:
 			continue
 		ran_over.append(e)
 		arena.spray(e.position + Vector3.UP * 1.1, (ram_way + Vector3.UP * 0.3).normalized(), 1.6)
-		arena.play("collision", e.position, 0.9, 3)
+		arena.play("bulldoze", e.position)
 		me.shake = maxf(me.shake, 0.8)
 		cab.speed.z += 0.5
 		e.hurt(int(RAM.hurts * tough) * (3 if e.boss else 1))
@@ -856,8 +854,8 @@ func run_down(delta: float) -> Vector3:
 		me.shake = maxf(me.shake, 1.2)
 		cab.speed.z -= 2.0
 		me.neck.speed.x -= 1.4
-		arena.play_for_all("wall_crash", me.position + ram_way, 0.8, 4)
-		arena.play("spall", me.position + ram_way)
+		arena.play_for_all("iron_wall", me.position + ram_way)
+		arena.play("gravel", me.position + ram_way)
 		return Vector3.ZERO
 	return ram_way * lerpf(SPEED, RAM.speed, smoothstep(0, 0.3, ramming / RAM.time))
 
@@ -927,10 +925,9 @@ func walk(delta: float) -> void:
 
 func stomp(at: Vector3, hard: float) -> void:
 	var side := 1.0 if stepping == 0 else -1.0
-	arena.play("stomp", null, randf_range(0.78, 0.86), linear_to_db(hard) + 1)
-	arena.play("clack", null, 0.5, -4)
+	arena.play("foot_piston", null, randf_range(0.86, 1.01), linear_to_db(hard) + 1)
 	if arena.coop:
-		arena.coop.net.tell("heard", ["stomp", at, 0.8, 0.0])
+		arena.coop.net.tell("heard", ["foot_piston", at, 0.91, 0.0])
 	me.shake = maxf(me.shake, 0.32 * hard)
 	me.body.speed += Vector3(side * 0.12, -0.75 * hard, 0)
 	me.neck.speed += Vector3(-0.1, 0, -side * 0.09) * hard
@@ -1040,7 +1037,7 @@ func fire() -> void:
 		chips.direction = shot.normal
 		chips.fastest = 5
 		if randf() < 0.3:
-			arena.play("impact", shot.end, 0.8)
+			arena.play("heavy_round", shot.end)
 	var shell = arena.burst(look.gun.global_transform * Vector3(0, 0.22, -0.4), Color("c99a3c"), 1, 0.03)
 	shell.shine = 0
 	shell.direction = cam.basis * Vector3(0.5, 1, -0.3)
@@ -1052,14 +1049,13 @@ func fire() -> void:
 	me.neck.speed += Vector3(0.09, randf_range(-0.07, 0.07), randf_range(-0.05, 0.05))
 	cab.speed += Vector3(randf_range(-0.12, 0.12), randf_range(-0.12, 0.12), 0.18)
 	me.shake = maxf(me.shake, 0.3)
-	arena.play("gun_minigun", null, 0.72, 1)
+	arena.play("gatling", null, 0.94 + heat * 0.1)
 	if arena.coop and Engine.get_physics_frames() % 2 == 0:
-		arena.coop.net.tell("heard", ["gun_minigun", me.position, 0.72, 0.0])
+		arena.coop.net.tell("heard", ["gatling", me.position, 0.95, 0.0])
 	if heat >= 1: # it glows, and has to cool down
 		jammed = JAMS
 		heat = 1.0
-		arena.play("steam", null, 0.8, 14)
-		arena.play("deny", null, 0.6)
+		arena.play("vent_gun")
 		gun_push.speed.y -= 1.5
 
 # Where its arms point, which is only where you look once they've caught up. between: from the last step to this one.
@@ -1093,7 +1089,7 @@ func punch(delta: float, now: bool, holds: bool) -> void:
 		landed = false
 		ram_push.speed += Vector3(0, 0.6, 2.4) # back, first
 		lag.speed.y += 1.5
-		arena.play("hoist", null, 1.2, 0)
+		arena.play("cock_fist")
 	var to := 0.0
 	if gripped:
 		to = 0.0
@@ -1121,7 +1117,7 @@ func hits_home(holds: bool) -> void:
 	me.body.speed.z -= 0.6
 	cab.speed.z -= 0.9
 	me.shake = maxf(me.shake, 0.4)
-	arena.play("ram", null, 1.1, 0)
+	arena.play("piston")
 	var found: Array = []
 	for e: Node3D in arena.near(me.position, PUNCH.reach + 0.8):
 		var to: Vector3 = e.position + Vector3.UP * (0.4 if e.crawling or not e.pieces else 1.1) * e.size - eye
@@ -1137,11 +1133,11 @@ func hits_home(holds: bool) -> void:
 		var wall: Dictionary = arena.ray(eye + Vector3.DOWN * 0.5, eye + Vector3.DOWN * 0.5 + ahead * 2.6, Arena.WORLD)
 		if wall:
 			arena.crater(wall.position, wall.normal, ahead, true)
-			arena.play("wall_crash", wall.position, 0.9)
+			arena.play("iron_wall", wall.position, 1.07)
 			me.shake = maxf(me.shake, 0.8)
 		return
 	arena.hud.hit_marker(false)
-	arena.play("collision", null, 0.75, 5)
+	arena.play("hammer_blow")
 	me.shake = maxf(me.shake, 0.8)
 	var first: Node3D = found[0][1]
 	if holds and not first.boss and first.frozen <= 0:
@@ -1168,7 +1164,7 @@ func take_hold(e: Node3D) -> void:
 	squeezed = 0
 	e.set("orbit", Vector3.ZERO)
 	e.set("orbit_speed", 0.0)
-	arena.play("grasp", null, 0.8, 5)
+	arena.play("claw_lock")
 	arena.play("scream", e.position, e.throat, 2)
 
 func hold(delta: float, holds: bool) -> void:
@@ -1203,8 +1199,7 @@ func hold(delta: float, holds: bool) -> void:
 		arena.burst(at, Arena.BLOOD, 4, 0.05)
 	if u > 0.4 and not happened.has("cracks"):
 		happened.cracks = true
-		arena.play("crack", null, 0.8, 6)
-		arena.play("strain", null, 1.4, -2)
+		arena.play("squeeze")
 	if u >= 1:
 		crush()
 	elif not holds and squeezed > 0.12:
@@ -1215,9 +1210,7 @@ func crush() -> void:
 	gripped = null
 	happened.erase("cracks")
 	fist = 0.3
-	arena.play("chest", null, 0.7, 6)
-	arena.play("rip", null, 0.8, 4)
-	arena.play("clamp", null, 0.7, 2)
+	arena.play("compact")
 	me.shake = maxf(me.shake, 0.9)
 	cab.speed.z += 0.7
 	splash(18, Color("7a0a0a"))
@@ -1254,7 +1247,7 @@ func let_go(hurls: bool) -> void:
 	me.caught = [e]
 	me.fling({damage = int(PUNCH.throws * sqrt(arena.Enemy.toughness(arena.wave)))})
 	me.caught = was
-	arena.play("hurl", null, 0.8, 5)
+	arena.play("sling")
 
 # --- What it takes ---
 
@@ -1281,8 +1274,7 @@ func hit(damage: int, at: Vector3) -> void:
 	var sparks = arena.burst(spot, Color("ffc060"), 16, 0.028)
 	sparks.direction = me.basis * side
 	sparks.fastest = 6
-	arena.play("impact", null, 0.55, 3)
-	arena.play("collision", null, 1.3, -5)
+	arena.play("hull_hit")
 	if side.z < -0.3 and at.distance_to(me.position) < 3 and randf() < 0.6: # its hands leave something on the glass
 		smear()
 	var stage := 4 - int(ceilf(share() * 4.6 - 0.35)) # the first at three quarters or so
@@ -1294,8 +1286,7 @@ func hit(damage: int, at: Vector3) -> void:
 func crack() -> void:
 	cracks[cracked].show()
 	cracked += 1
-	arena.play("shatter", null, 1.25, 1)
-	arena.play("crack", null, 1.3, 4)
+	arena.play("visor")
 	cab_turn.speed.z += randf_range(-2, 2)
 	for k in 2:
 		var chips = arena.burst(me.camera.global_transform * Vector3(randf_range(-0.3, 0.3), randf_range(-0.1, 0.2), -0.42), Color("dcebea"), 9, 0.007)
@@ -1307,8 +1298,7 @@ func crack() -> void:
 func splat(e: Node3D) -> void:
 	splash(16, Color("9ab53a"))
 	splash(6, Color("7a0a0a"))
-	arena.play("plop", null, 0.7, 12)
-	arena.play("clamp", null, 1.4, 0)
+	arena.play("smear")
 	arena.spray(e.position, -me.camera.global_basis.z, 1.0)
 	hit(18, e.position)
 	e.velocity = -me.basis.z * 4 + Vector3.UP * 3
@@ -1324,8 +1314,7 @@ func rocked(way: Vector3) -> void:
 	cab.speed -= side * 3.0
 	cab_turn.speed += Vector3(-side.z, 0, side.x) * 4
 	me.velocity -= way * 9
-	arena.play("wall_crash", null, 0.6, 5)
-	arena.play("debris", null, 0.8)
+	arena.play("rocked")
 	if worn():
 		hull = maxf(hull - whole * 0.35, 1)
 		for k in 2:
@@ -1359,16 +1348,14 @@ func complain(delta: float) -> void:
 	beeps -= delta
 	if beeps <= 0:
 		beeps = 0.16 if mood == "critical" else lerpf(0.4, 0.9, worst)
-		arena.play("click", null, 1.5 if mood == "critical" else 1.0, 7)
-		arena.play("deny", null, 1.6 if mood == "critical" else 1.2, -7)
+		arena.play("alarm", null, 1.34 if mood == "critical" else 0.91, 0 if mood == "critical" else -4)
 
 # R, or no fuel, or no hull: there's no way back from this.
 func go_critical() -> void:
 	turn_to("critical")
 	beeps = 0
 	arena.hud.announce("IT'S GOING UP")
-	arena.play("flame", null, 0.5, 5)
-	arena.play("gears", null, 0.5, 12)
+	arena.play("meltdown")
 	steam(24)
 
 # Out through the lid, high over all of them, and then it goes off.
@@ -1387,8 +1374,8 @@ func eject() -> void:
 	me.shake = 1.4
 	me.neck.speed += Vector3(-2.2, 0, 0.8)
 	me.body.speed.y -= 1.4
-	arena.play_for_all("blast", position + Vector3.UP * 2, 1.2, 2)
-	arena.play("swing", null, 0.6, 8)
+	arena.play_for_all("ejector", position + Vector3.UP * 2)
+	arena.play("escape_air")
 
 func copy_of(name: String) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
@@ -1417,12 +1404,11 @@ func go_off() -> void:
 		var out := (m.global_transform * m.get_aabb().get_center() - at).normalized()
 		arena.gib_body(copy_of(name), m.global_transform, m.get_aabb(), (out + Vector3(randfn(0, 0.4), randf_range(0.5, 1.2), randfn(0, 0.4))) * randf_range(7, 14), Arena.coat)
 	dent(position, 7)
-	arena.blast(at, BOMB.reach, int(BOMB.hurts * arena.Enemy.toughness(arena.wave)))
+	arena.blast(at, BOMB.reach, int(BOMB.hurts * arena.Enemy.toughness(arena.wave)), true, "core_burst")
 	for e: Node3D in arena.near(position, BOMB.reach * 0.65): # and here nobody loses only a leg
 		if e.rising < 0.8:
 			arena.later.append([e.get_instance_id(), "hurt", [int(BOMB.hurts * arena.Enemy.toughness(arena.wave))]])
-	arena.explode(at + Vector3.UP * 1.5, 4.5)
-	arena.play_for_all("boom", at, 0.7, 4)
+	arena.explode(at + Vector3.UP * 1.5, 4.5, "plate_rain")
 	me.shake = maxf(me.shake, clampf(2.2 - at.distance_to(me.position) / 12, 0, 1.9))
 	for k in 3: # it burns on for a while
 		var ember = arena.burst(at, Color(["ff6a18", "ffb040", "2c2826"][k]), 40, [0.3, 0.1, 0.5][k])
