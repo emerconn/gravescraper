@@ -31,6 +31,7 @@ var last_usec := 0
 var deaths := 0
 var climbed := 0
 var cleared := 0
+var volts := {} # who's in the current of a generator, and since when
 
 func _initialize() -> void:
 	var args := Array(OS.get_cmdline_user_args())
@@ -75,6 +76,21 @@ func step() -> void:
 		print("SLOW %d ms at step %d | %s" % [ms, clock, " > ".join(past.slice(-3))])
 	slowest = maxf(slowest, ms)
 	census()
+	if is_instance_valid(a):
+		let_go_of()
+
+# Nobody may stand in it for good, or that floor never ends.
+func let_go_of() -> void:
+	var now := {}
+	for e in get_nodes_in_group("enemies"):
+		if e.volts != null:
+			var id: int = e.get_instance_id()
+			now[id] = volts.get(id, clock)
+			if clock - now[id] == 60 * 14:
+				wrong("the current never lets go of it", "%s %d, %s" % [e.kind, e.tag, [e.volts.t, e.volts.long, e.volts.mine, e.volts.over, e.volts.ends]])
+	volts = now
+	if clock % 60 == 0 and a.shock.visible and a.shock.fields.is_empty() and not a.shock.held.values().any(func(h) -> bool: return is_instance_valid(h.who)):
+		wrong("the current goes on with nobody in it", str(a.shock.held.size()))
 
 # Everybody who's alive has to be somewhere: as soon as one is gone and still counts, who it was and what happened to him.
 var seen := {} # number: what he was doing a step ago
@@ -291,6 +307,7 @@ func something() -> void:
 	elif k < 0.61: order(pick(["tip 14", "tip 25", "tip 35", "tip 0", "tip 5"]))
 	elif k < 0.68: order("haunt " + pick(a.Haunt.DEEDS + ["off"]))
 	elif k < 0.71: order(pick(["back", "back", "back %d" % maxi(a.wave - 2, 1)]))
+	elif k < 0.725: order("shock" if r.randf() < 0.7 else "shock %d" % r.randi_range(1, 8))
 	elif k < 0.735: order("floor %d" % (pick([1, 2, 3, 4, 5, 6, 7, 7, 8, 10, 11, 14, 15, 19, 33]) if r.randf() < 0.6 else a.wave + 1))
 	elif k < 0.755: order(pick(["clear", "clear", "kill"]))
 	elif k < 0.76: order("ring %d" % r.randi_range(1, 12))

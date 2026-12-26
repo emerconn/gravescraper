@@ -26,7 +26,7 @@ const TOPPLES := 10.0 # how fast a board falls over
 const SMOKES := 2.6 # seconds after it
 const FLAT := Vector3(1, 0, 1)
 const LIGHT := Color("4d8cff") # any paler and the film turns it yellow (film.gd)
-const THIN := 0.017 # how wide it is at most for each metre from your eyes, or one right before you is all you see
+const THIN := [0.0045, 0.017] # how wide it is for each metre from your eyes: from across the room you still have to see it, and one right before you isn't all you see
 const EMBER := Color("ffb050")
 
 const SHADES := 170 # boxes of shadow, which are drawn first,
@@ -36,16 +36,16 @@ const ARCS := 460 # and then arcs. Each is gone by itself, or when its place is 
 const STRIKES := 0.5 # seconds at least between two that light up everything: more than three a second make some people ill
 
 # What holds each of them: how far back its chest and its head go, then for the left and the right arm: forwards, out to the side, and
-# how far the elbow is bent.
+# how far the elbow is bent. Head and chest together stay under 1, or from in front there's only a chin, and nothing of its face.
 const CRAMPS := [
-	[0.38, 0.95, [0.35, 1.45, 0.1], [0.3, 1.5, 0.15]], # flung out
-	[0.3, 0.75, [0.75, -0.25, 2.2], [0.7, -0.3, 2.25]], # drawn up against its chest
-	[0.28, 0.9, [2.75, 0.35, 1.0], [2.6, 0.3, 1.2]], # clawing at the ceiling
-	[0.55, 1.05, [-0.95, 0.45, 0.1], [-0.9, 0.5, 0.15]], # behind it
+	[0.38, 0.5, [0.35, 1.45, 0.1], [0.3, 1.5, 0.15]], # flung out
+	[0.3, 0.35, [0.75, -0.25, 2.2], [0.7, -0.3, 2.25]], # drawn up against its chest
+	[0.28, 0.65, [2.75, 0.35, 1.0], [2.6, 0.3, 1.2]], # clawing at the ceiling
+	[0.55, 0.35, [-0.95, 0.45, 0.1], [-0.9, 0.5, 0.15]], # behind it
 	[-0.12, 0.25, [2.15, -0.3, 2.05], [2.2, -0.25, 2.0]], # holding its head
-	[0.35, 0.85, [0.6, -0.25, 2.25], [1.0, 1.35, 0.1]], # one of each
-	[0.3, 1.1, [0.0, 0.1, 0.0], [0.05, 0.12, 0.0]], # like a post
-	[0.1, 0.6, [1.5, 0.05, 0.1], [2.8, 0.4, 0.9]]] # one straight at you
+	[0.35, 0.2, [0.6, -0.25, 2.25], [1.0, 1.35, 0.1]], # one of each
+	[0.3, 0.7, [0.0, 0.1, 0.0], [0.05, 0.12, 0.0]], # like a post
+	[0.1, 0.4, [1.5, 0.05, 0.1], [2.8, 0.4, 0.9]]] # one straight at you
 
 # Where the bones are in each piece, as seen from its middle: [where, how big]
 const SKULL := [[Vector3(0, 0.1, 0.02), Vector3(0.27, 0.12, 0.29)], [Vector3(0, 0.035, 0.09), Vector3(0.25, 0.09, 0.14)], [Vector3(0, 0.045, -0.13), Vector3(0.28, 0.035, 0.05)],
@@ -356,8 +356,8 @@ func lights(delta: float) -> void:
 		var all := held.values()
 		roams.position = (all.pick_random().at + Vector3(randfn(0, 0.3), randf_range(-0.7, 0.9), randfn(0, 0.3))) if all else f.at + Vector3(randfn(0, 2), 0, randfn(0, 2))
 	var fades := smoothstep(0, 0.35, f.lasts - f.t)
-	glare.light_energy = (4.5 + 5.0 * bright * bright + randf_range(-0.4, 0.4)) * fades
-	roams.light_energy = (4.0 + 2.5 * bright + randf_range(-0.4, 0.4)) * fades
+	glare.light_energy = (6.5 + 5.0 * bright * bright + randf_range(-0.4, 0.4)) * fades
+	roams.light_energy = (6.5 + 2.5 * bright + randf_range(-0.4, 0.4)) * fades
 
 # --- What it looks like ---
 
@@ -371,7 +371,8 @@ func strand(from: Vector3, to: Vector3, many: int, wide: float, strays: float, h
 		var next := to
 		if i < many - 1:
 			next = from.lerp(to, (i + 1.0) / many) + Vector3(randfn(0, strays), randfn(0, strays), randfn(0, strays))
-		Bolt.put(multimesh, SHADES + SKELETONS * SPINES + block, at, next, minf(wide * randf_range(0.65, 1.35), minf(eye.distance_to(at), eye.distance_to(next)) * THIN), how, i * 0.7)
+		var off := minf(eye.distance_to(at), eye.distance_to(next))
+		Bolt.put(multimesh, SHADES + SKELETONS * SPINES + block, at, next, clampf(wide * randf_range(0.65, 1.35), off * THIN[0], off * THIN[1]), how, i * 0.7)
 		block = (block + 1) % ARCS
 		at = next
 
@@ -543,8 +544,9 @@ class Held:
 	var bursts := INF # when one of its eyes does
 	var hurts := randf_range(0.7, 1.3) # when it does that
 	var shot := -9 # the last step in which you hit him
-	var heavy := false # goes on through it, slowly
-	var stone := false # doesn't feel it at all
+	var heavy := false # too much to bend: it fights the current on its feet, until its knee gives way,
+	var knee := randf_range(0.7, 1.6) # after so many seconds
+	var stone := false # as still as the statue it was, with light in all of its cracks
 
 	func _init(by: Node3D, f: Vector3, e: CharacterBody3D, over_from: Held) -> void:
 		shock = by
@@ -580,6 +582,8 @@ class Held:
 			return
 		t += delta
 		spasm = move_toward(spasm, 0, delta * 3.5)
+		if stone and who.crust <= 0: # it has burst off, and what's under it feels everything
+			stone = false
 		if who.health <= 0 and not dead: # something else was faster
 			over = true
 		if not arena.is_ours(who) and not dead: # they say when it's over
@@ -609,8 +613,9 @@ class Held:
 		shock.strand(comes_from(), at, 9, 0.1, 0.22, 1.0, 0.2)
 		spasm = 1.0
 		arena.by_itself(shock.sparks.bind(at, 10))
-		if stone: # it only cracks
-			who.arena.by_itself(who.grit.bind(14))
+		if stone: # it cracks
+			who.glare(Color("d8ecff"), 1.9)
+			arena.by_itself(who.grit.bind(14))
 			if arena.is_ours(who):
 				who.chip(maxi(who.crust_full / 10, 1))
 			return
@@ -626,8 +631,8 @@ class Held:
 		next_crawl -= delta
 		var near: bool = at.distance_to(arena.player.position) < 15
 		if next_arc <= 0 and not dead:
-			next_arc = randf_range(0.07, 0.17) * (1.0 if near else 2.0)
-			shock.strand(comes_from(), somewhere(), clampi(int(comes_from().distance_to(at) / 0.45), 4, 10), randf_range(0.035, 0.06), 0.16, 1.0, randf_range(0.07, 0.12))
+			next_arc = randf_range(0.06, 0.14) * (1.0 if near else 1.6)
+			shock.strand(comes_from(), somewhere(), clampi(int(comes_from().distance_to(at) / 0.45), 4, 10), randf_range(0.045, 0.08), 0.16, 1.0, next_arc + 0.03) # it never lets go of him
 		if next_crawl <= 0:
 			next_crawl = randf_range(0.04, 0.09) * (1.0 if near else 2.5)
 			var a := somewhere()
@@ -643,6 +648,11 @@ class Held:
 			if t < long or dead:
 				dances()
 			return
+		if stone and Engine.get_physics_frames() % 4 == 0:
+			for s: MeshInstance3D in who.seams:
+				s.visible = randf() < 0.65
+			if randf() < 0.25:
+				arena.by_itself(who.grit.bind(3))
 		if stone or who.pieces.size() < 11 or who.giant:
 			return
 		if who.skin and who.cold <= 0 and blinks <= 0:
@@ -768,7 +778,7 @@ class Held:
 
 	# Those with a step of their own, which doesn't ask for this one.
 	func outside() -> bool:
-		return who.kind in ["crow", "leech"] or who.giant
+		return who.kind in ["crow", "leech"] or who.giant or who.kind == "gargoyle" and who.mood != "ground" and not who.parts
 
 	func from_outside() -> void:
 		if t >= long:
@@ -782,12 +792,17 @@ class Held:
 			if not who.flying:
 				who.dazed = maxf(who.dazed, 0.35)
 				who.winding = 0
+		elif who.kind == "gargoyle": # on its wall, or still on one knee
+			who.since = minf(who.since, 0.3)
 		else:
 			shudders()
+			if "pace" in who: # what climbed out of a grave in many pieces
+				who.pace = minf(who.pace, 0.12)
+				who.attack = maxf(who.attack, 0.7)
 
 	# Instead of his own step. Returns whether that was all he does.
 	func step(delta: float) -> bool:
-		if over or stone or waits > 0 or outside():
+		if over or waits > 0 or outside():
 			return false
 		if Engine.get_physics_frames() - began > LONGEST * 60 or who.swallows > 0:
 			lets_go()
@@ -801,12 +816,7 @@ class Held:
 		beat = -beat
 		who.attack = maxf(who.attack, 0.7)
 		who.pinned = 0
-		if heavy:
-			shudders()
-			if t >= long:
-				lets_go()
-			return false
-		if who.frozen > 0 or who.upset or who.toppling > 0:
+		if who.frozen > 0 or who.upset or who.toppling > 0 or heavy and who.teeter > 0:
 			if t >= long:
 				lets_go()
 			return false
@@ -831,9 +841,19 @@ class Held:
 			if t >= long:
 				lets_go()
 				return false
-			rattles(0.14, true)
+			if not stone:
+				rattles(0.14, true)
 			return true
 		who.move_and_slide()
+		if (stone or heavy) and not who.crawling:
+			if t >= long:
+				lets_go()
+				return false
+			if heavy:
+				strains(delta)
+			else:
+				who.stay = maxf(who.stay, 0.8) # it can't fly off either
+			return true
 		if t < long and falls == Vector3.ZERO:
 			runs_into_you()
 		if falls != Vector3.ZERO:
@@ -865,7 +885,7 @@ class Held:
 		elif who.vaults and who.rising > 0: # his hands let go of it
 			who.unpaid = true
 			who.loses_hold(Vector3.ZERO)
-		elif who.kind == "gargoyle" and who.mood != "ground":
+		elif who.kind == "gargoyle" and who.mood != "ground" and (not stone or who.mood in ["fly", "dive"]): # like a stone
 			who.launch(who.random_direction(), 20)
 
 	# What it does to him, once. Whoever dies of that had it coming, but it's nobody's money.
@@ -884,11 +904,43 @@ class Held:
 		who.slow = maxf(who.slow, 0.3)
 		if who.giant or who.parts:
 			return
-		who.trunk.speed += Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)) * (2.2 + 4 * spasm)
+		who.trunk.speed += Vector3(randfn(0, 1.3), randfn(0, 1), randfn(0, 0.8)) * (0.8 + 1.5 * spasm) # any more and it rolls about like a drunk
 		who.jolt = Vector3(randfn(0, 0.1), randfn(0, 0.14), randfn(0, 0.1))
 		if "swings" in who:
 			for arm in who.swings:
-				arm.speed += Vector3(randfn(0, 1), 0, randfn(0, 1)) * (3 + 4 * spasm)
+				arm.speed += Vector3(randfn(0, 1), 0, randfn(0, 1)) * (2 + 4 * spasm)
+
+	# 300 kilos. It stands there and fights it with all it has, until one of its knees gives way.
+	func strains(delta: float) -> void:
+		who.going = Vector3.ZERO
+		who.turning = 0
+		who.reeling = 0
+		who.guard = minf(who.guard, 0)
+		var was: float = who.kneeling
+		who.kneeling = move_toward(who.kneeling, float(t > knee), delta * 5)
+		if was < 0.9 and who.kneeling >= 0.9:
+			arena.play("kneel", who.position, 0.78)
+			who.puff(who.position, 1.4)
+			who.sag.speed.y -= 1.5
+			spasm = 1.0
+		if t > turns_at:
+			turns_at = t + randf_range(0.5, 1.2)
+			spasm = 1.0
+			arena.play("strangled", at, who.throat * 0.8)
+		shudders()
+		who.stride += delta * 0.5
+		who.walk()
+		var u := smoothstep(0, 0.3, t)
+		var hard := 0.55 + 0.45 * sin(t * 7.1 + who.shift) + 0.9 * spasm
+		var shakes := beat * (0.03 + 0.05 * hard)
+		who.turn(1, 0.85 + randfn(0, 0.12) * hard, randfn(0, 0.12) * hard, who.tilt * 0.6 + shakes, 0.75 * u)
+		for k in 2:
+			var side := k * 2 - 1.0
+			if who.kneeling > 0.3 and k == 0: # that one props it up
+				continue
+			var up: float = 0.5 + 0.35 * (who.tag >> k & 1) if who.kneeling < 0.3 else 1.1 # both fists come up, or the one that's left
+			who.turn(3 + k * 2, up + randfn(0, 0.09) * hard + shakes, 0, side * (0.75 + randfn(0, 0.07) * hard), 0.6 * u)
+			who.turn(8 + k * 2, 1.7 + randfn(0, 0.12) * hard, 0, 0, 0.6 * u)
 
 	# In the middle of something, with every joint where it was, only that they all tremble.
 	func rattles(much: float, stays: bool) -> void:
@@ -1105,6 +1157,9 @@ class Held:
 			who.tint()
 		for eye: MeshInstance3D in who.eyes:
 			eye.scale = Vector3.ONE
+		if who.kind == "gargoyle": # only the cracks that it really has (chip)
+			for i: int in who.seams.size():
+				who.seams[i].visible = who.crust > 0 and i < ceili((1 - float(who.crust) / who.crust_full) * who.seams.size())
 
 	# He's a body in the air now, or on the floor (limp in enemy.gd).
 	func went_limp() -> void:
@@ -1134,6 +1189,8 @@ class Held:
 		who.volts = null
 		if who.eyes and who.health > 0:
 			who.usual_eyes()
+		if mine and heavy and not who.giant and not who.parts and who.kneeling > 0:
+			who.winded = 1.5 # and gets up again, slowly (temper in brute.gd)
 		if mine and who.pieces.size() >= 11 and not who.parts and not who.upset and not who.giant and not heavy:
 			who.body.transform = Transform3D(Basis.from_scale(Vector3.ONE * who.size), Vector3.ZERO)
 			who.spots.fill(Vector3.INF)

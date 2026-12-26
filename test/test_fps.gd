@@ -6670,21 +6670,27 @@ func shocks() -> void:
 	var rose: float = all["one in the ground"].rising
 	var hips := []
 	var head := []
+	var big = all["a brute"]
+	var knelt := 0.0
+	var lit := {}
 	for k in 100:
 		await physics_frame
+		knelt = maxf(knelt, big.kneeling)
+		lit[all["a gargoyle"].seams.filter(func(it): return it.visible).size()] = true
 		hips.append(all["a walker"].pieces[6].node.position.y)
 		head.append(all["a walker"].pieces[1].node.quaternion.get_euler().x)
 	var moved := func(n: String) -> float: return ((all[n].position - at[n]) * Vector3(1, 0, 1)).length() if is_instance_valid(all[n]) else 0.0
-	var walks := ["a walker", "a runner", "a spitter", "a host", "a summoner", "one without an arm", "a crawler", "one in the ground", "the bloated"].filter(func(n: String) -> bool: return n in at and moved.call(n) > 0.35)
+	var walks := ["a walker", "a runner", "a spitter", "a host", "a summoner", "one without an arm", "a crawler", "one in the ground", "the bloated", "a brute", "a gargoyle"].filter(func(n: String) -> bool: return n in at and moved.call(n) > 0.35)
 	check(walks.is_empty(), "and they can't get away from where they stand %s" % [walks.map(func(n: String) -> String: return "%s %.1f m" % [n, moved.call(n)])])
 	var shakes := 0.0
 	for k in range(1, head.size()):
 		shakes += absf(head[k] - head[k - 1]) / head.size()
-	check(shakes > 0.03 and hips.max() > 0.62 and head.reduce(func(x: float, y: float) -> float: return x + y) / head.size() > 0.3, "up on their toes with their heads thrown back, shaking hard (%.3f a step)" % shakes)
+	check(shakes > 0.03 and hips.max() > 0.62 and head.reduce(func(x: float, y: float) -> float: return x + y) / head.size() > 0.12, "up on their toes with their heads thrown back, shaking hard (%.3f a step)" % shakes)
 	check(all["one in the ground"].rising == rose and rose > 0, "nobody climbs out of his grave in it (%.2f)" % all["one in the ground"].rising)
 	check(not is_instance_valid(all["a crow"]) or all["a crow"].mood in ["down", "tumble"], "a crow lies on the floor")
 	check(not is_instance_valid(bug) or bug.dazed > 0 or bug.flying, "and a parasite on its back")
-	check(all["a gargoyle"].crust < stone and all["a gargoyle"].crust > stone / 2, "stone only cracks")
+	check(all["a gargoyle"].crust < stone and all["a gargoyle"].crust > stone / 2 and lit.size() > 2, "stone cracks, and light comes out of it here and there")
+	check(knelt > 0.9, "a brute fights it until his knee gives way")
 	check(all["one that's nearly dead"].health <= 0 and a.cash == cash, "only who was nearly dead dies of it, and it pays nothing")
 	check(["a walker", "a runner", "a host", "a brute", "a crawler"].all(func(n: String) -> bool: return all[n].health > all[n].max_health * 0.85), "the others hardly feel it")
 	check(p.health == p.max_health, "and nobody touches you")
@@ -6720,6 +6726,9 @@ func shocks() -> void:
 		if all.values().any(func(e) -> bool: return is_instance_valid(e) and e.volts != null):
 			last = k
 	check(last > 40 and last < 60 * 5, "then it lets go of all of them (after %.1f s more)" % (last / 60.0))
+	check(big.winded > 0 or big.kneeling < 0.1, "a brute gets up again (%.1f)" % big.kneeling)
+	var g2 = all["a gargoyle"]
+	check(g2.seams.filter(func(it): return it.visible).size() <= ceili((1 - float(g2.crust) / g2.crust_full) * g2.seams.size()), "and a gargoyle has only the cracks it got")
 	var before := {}
 	for n: String in all:
 		if is_instance_valid(all[n]) and all[n].health > 0 and all[n].pieces.size() >= 11:
