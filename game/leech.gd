@@ -972,7 +972,9 @@ func string_up(which: Array, speed_now: Vector3, side := 0.0) -> Array[RigidBody
 		for extra in link.get_children(): # its legs, and the hole a knife made
 			if extra in holes or extra in legs and extra.position.x * side >= 0:
 				extra.reparent(b)
-		if all:
+		if all: # your fist kept its head further from the rest than it's long, and it would lie there like that, in two pieces
+			var most: float = (b.get_child(0).shape.size.z + all[-1].get_child(0).shape.size.z) * 0.45
+			b.position = all[-1].position + (b.position - all[-1].position).limit_length(most)
 			var joint := PinJoint3D.new()
 			b.add_child(joint)
 			joint.global_position = (b.global_position + all[-1].global_position) / 2
