@@ -171,7 +171,7 @@ func show_state(hurt: float, dread: float) -> void:
 
 func wipe() -> void:
 	drops.clear()
-	fresh.clear()
+	fresh.assign([[Vector2(-3, -3), 0.01, 0.5, Vector2.ZERO]]) # beside the picture, or the first blood on your eyes waits for its shader
 	soaked = 0
 	hit = 0
 	wiped = true

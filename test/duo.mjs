@@ -13,7 +13,7 @@ for (const s of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(s, () => { children.
 
 async function browser(name) {
 	const profile = join(work, name);
-	children.push(spawn(CHROME, ['--headless=new', '--mute-audio', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--remote-debugging-port=0',
+	children.push(spawn(CHROME, ['--headless=new', '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--remote-debugging-port=0',
 		`--user-data-dir=${profile}`, '--no-first-run', '--window-size=1152,700', 'about:blank'], {stdio: 'ignore'}));
 	const file = join(profile, 'DevToolsActivePort');
 	while (!existsSync(file)) await sleep(100);

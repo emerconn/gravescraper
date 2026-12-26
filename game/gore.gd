@@ -17,11 +17,13 @@ const INSIDES := [Color("a81616"), Color("d8cdb0"), Color("d98a92"), Color("8a8c
 # Two threads must never run the same line for the first time at once. That's when Godot looks up how to add or compare what it finds
 # there, and it notes that in the script itself, in two steps. Whoever comes by in between calls a function that isn't there, and the
 # web build stops for good ("null function"). So `later` works through what it's given one after another, on one other thread, and
-# whoever does the same work here goes through `alone`. Only what's in TOGETHER runs on several threads at once: there Godot knows
-# from the script how to work out every line, because all of it is typed and nothing divides whole numbers (`/`, `%`), which it
-# always looks up. A bit or `posmod` does the same.
+# whoever does the same work here goes through `alone`.
+# More threads would only be slower: in the web build all of them share one lock for memory, so ten of them at it kept the game itself
+# waiting, 25 to 70 ms whenever a blade went through a crowd. If something has to run on several at once after all, it goes in
+# TOGETHER, and then all of it must be typed, and nothing may divide whole numbers (`/`, `%`): Godot always looks those up. A bit
+# or `posmod` does the same.
 
-const TOGETHER := [&"arrays", &"shatter"]
+const TOGETHER := []
 const IN_LINE := -2
 
 static var jobs: Array[Array] = [] # [task, where the answer goes, what to do with it]

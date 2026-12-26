@@ -156,13 +156,16 @@ func measure() -> void:
 	rim_of = arena.wave
 	rim.resize(RIMS)
 	var mid := middle()
+	var ends: Array[Vector3] = []
+	for at: Vector2i in arena.map:
+		if arena.map[at] != " " and (arena.map.get(at + Vector2i.LEFT, " ") == " " or arena.map.get(at + Vector2i.RIGHT, " ") == " " or arena.map.get(at + Vector2i.UP, " ") == " " or arena.map.get(at + Vector2i.DOWN, " ") == " "):
+			ends.append(arena.cell_center(at.x, at.y) - mid)
 	for i in RIMS:
 		var dir := Vector3(sin(i * TAU / RIMS), 0, cos(i * TAU / RIMS))
-		var most := 8.0
-		for at: Vector2i in arena.map:
-			if arena.map[at] != " ":
-				most = maxf(most, (arena.cell_center(at.x, at.y) - mid).dot(dir) + 1.0)
-		rim[i] = most
+		var most := 7.0
+		for end in ends:
+			most = maxf(most, end.dot(dir))
+		rim[i] = most + 1.0
 
 # Its place beside the roof, this much further out.
 func place(more := 0.0) -> Vector3:
@@ -514,6 +517,11 @@ static func model() -> Node3D:
 	light.name = "cone"
 	light.mesh = ArrayMesh.new() # light_up works out where it goes
 	light.material_override = made.beam
+	var speck := []
+	speck.resize(Mesh.ARRAY_MAX)
+	speck[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3.ZERO, Vector3.RIGHT, Vector3.UP])
+	speck[Mesh.ARRAY_COLOR] = PackedColorArray([Color.WHITE, Color.WHITE, Color.WHITE])
+	light.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, speck)
 	light.position = Vector3(0, -1.0, -1.2)
 	light.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	light.hide() # until it's up there

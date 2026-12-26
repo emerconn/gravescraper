@@ -347,6 +347,8 @@ func warm_up() -> void:
 				Gore.carve(e.pieces[i], Vector3.ZERO, 0.1)
 				e.redraw(i)
 			e.pieces[1].mesh.material_override = coat
+	for k in Carrier.Axe.LASTS: # what's left of the blade after each of them
+		Carrier.Axe.worn(k)
 	Gore.deliver(20000) # what other threads have made by now
 	for part: String in Bodies.Giants.TITAN: # they're big, so getting them to the graphics chip takes a moment
 		var m := MeshInstance3D.new()
@@ -2550,6 +2552,7 @@ func toss(what: MeshInstance3D, speed: Vector3, landing := "mag_drop") -> RigidB
 	b.add_child(shape)
 	var m := MeshInstance3D.new()
 	m.mesh = what.mesh
+	m.material_override = what.material_override
 	m.scale = size
 	m.position = -box.get_center() * size
 	b.add_child(m)

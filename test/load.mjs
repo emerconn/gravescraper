@@ -15,7 +15,7 @@ const children = [spawn('npx', ['-y', 'wrangler@4.177.0', 'dev', '-c', join(root
 for (const s of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(s, () => { children.forEach(c => c.kill()); process.exit(1); }); // or the browser goes on without us
 const url = process.env.URL ?? `http://localhost:${PORT}/gravescraper/?seed=1&load_sounds`;
 while (!await fetch(url).then(r => r.ok, () => false)) await sleep(200);
-children.push(spawn(CHROME, ['--headless=new', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--remote-debugging-port=0', `--user-data-dir=${join(work, 'profile')}`,
+children.push(spawn(CHROME, ['--headless=new', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--remote-debugging-port=0', `--user-data-dir=${join(work, 'profile')}`,
 	'--no-first-run', `--window-size=${wide},${high}`, `--force-device-scale-factor=${sharp}`, 'about:blank'], {stdio: 'ignore'}));
 const file = join(work, 'profile/DevToolsActivePort');
 while (!existsSync(file)) await sleep(100);
