@@ -5617,6 +5617,20 @@ func indoors() -> void:
 	await frames(60)
 	Input.action_release("forward")
 	check((p.position - at).dot(d.along) > 1.0 and not d.shut, "you just walk through it")
+	var swung := func(o: Dictionary, way: Vector3) -> bool: # both halves are on the far side
+		return o.leaves.all(func(l: Node3D) -> bool: return (l.global_transform * Vector3(s.DOOR.x / 2, 1, 0) - o.node.global_position).dot(way) > 0.8)
+	check(swung.call(d, d.along), "and it opens the way you're going")
+	for k in 2:
+		var o: Dictionary = s.doors.values()[2 + k]
+		var way: Vector3 = o.along * (1 - k * 2)
+		p.position = o.node.global_position - way * 2.0 + Vector3.UP * 0.05
+		p.rotation.y = atan2(-way.x, -way.z)
+		p.velocity = Vector3.ZERO
+		await frames(10)
+		Input.action_press("forward")
+		await frames(60)
+		Input.action_release("forward")
+		check(swung.call(o, way), "from either side (%.2f)" % o.angle)
 	p.position = at + d.along * 3
 	await frames(60 * 5)
 	check(not d.shut and absf(d.angle) > 1.6 and d.shape.disabled, "and it stays open behind you (%.2f)" % d.angle)
@@ -5652,7 +5666,7 @@ func indoors() -> void:
 		for g in get_nodes_in_group("gibs"):
 			for c: Vector2i in s.doors:
 				var off: Vector3 = g.position - s.doors[c].node.global_position
-				if absf(off.x) < 1 and absf(off.z) < 1 and (off.y > 1.0 or absf(g.basis.y.y) > 0.8 and off.dot(s.doors[c].along) < 0.3 and off.y > 0.7):
+				if absf(off.x) < 1 and absf(off.z) < 1 and absf(off.dot(s.doors[c].along)) < 0.4 and off.y > 0.7:
 					stands.append([c, off, g.basis.y.y])
 	check(stands.is_empty(), "nothing of a broken door stays up in its frame %s" % [stands.slice(0, 4)])
 	# The ceiling

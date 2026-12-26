@@ -504,7 +504,7 @@ func work_door(at: Vector2i, d: Dictionary, delta: float) -> void:
 		d.angle = 1.8 * signf(d.angle)
 		d.speed *= -0.25
 	for i in 2:
-		d.leaves[i].rotation.y = d.angle * (1 - i * 2)
+		d.leaves[i].rotation.y = d.angle * (i * 2 - 1) # away from whoever pushes
 
 func open_door(at: Vector2i, way: Vector3, fast: float, told := true) -> void:
 	var d: Dictionary = doors[at]
