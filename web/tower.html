@@ -1,0 +1,1150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>You are the tower</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0a0b0a">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<!--
+Whoever scans the code on somebody's headstone holds this page in their hand and is the tower that person climbs (game/haunt.gd).
+One canvas, no libraries, nothing stored. It shows the floor from above, scratched into stone, and sends only what a finger did:
+the game decides what that does. What goes over the line is in game/phone.gd, and the room both meet in is web/tower.js.
+The code is behind the # in the address, which browsers never send anywhere by themselves.
+-->
+<style>
+	html, body {margin: 0; height: 100%; background: #0a0b0a; overflow: hidden; overscroll-behavior: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent}
+	body {position: fixed; inset: 0; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); box-sizing: border-box}
+	canvas {position: fixed; left: 0; top: 0; width: 100%; height: 100%; display: block; touch-action: none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+'use strict';
+// --- What the game says and hears (game/phone.gd, game/haunt.gd) ---
+const PICTURE = 1, OUT = 2;
+const HELLO = 1, TAP = 2, PRESS = 3, LINE = 4, HOLD = 5, DROP = 6, THERE = 7, LAUGH = 8, FIST = 9;
+const HURT = 1, DIED = 2, BEGAN = 3, SPOILED = 4, NO = 5, OPEN = 6, DONE = 7, FELL = 8, CLEARED = 9, ENDS = 10, JUMPED = 11, SET = 12;
+const DEEDS = ['lamp', 'door', 'rise', 'steam', 'roof', 'sky', 'hold', 'knock', 'slap', 'dark'];
+const COSTS = {lamp: 1, door: 1, line: 2, slap: 3, press: 2, sky: 3, hold: 2, knock: 0, dark: 5};
+const KINDS = ['walker', 'runner', 'spitter', 'host', 'brute', 'summoner', 'necromancer', 'floater', 'gargoyle', 'boss', 'hurler', 'climber', 'wheel', 'crow', 'leech'];
+const PUPPETS = ['walker', 'runner', 'spitter', 'host', 'brute', 'summoner', 'necromancer']; // who hangs on strings
+const NAMES = ['MOTHER', 'NANA', 'THE LANDLADY', 'OLD BONES', 'HUNGER', 'UNCLE', 'THE CELLAR', 'LITTLE SISTER'];
+const FULL = 5, LONGEST = 9, STRIKES = 4; // fingers full of blood, metres of a crack, and how far around a finger lightning looks
+const TALL = {brute: 2.31, summoner: 1.75, necromancer: 1.75, walker: 1.75, runner: 1.75, spitter: 1.75, host: 1.75}; // metres, and a wall is 4
+const BONE = '#e9e0c9', DIM = '#8f8875', BLOOD = '#b3130f', VEIN = '#ff3216', AMBER = '#ffb347', INK = '#0c0d0c';
+
+const canvas = document.getElementById('c'), screen = canvas.getContext('2d', {alpha: false});
+let ctx = screen; // what everything is being drawn on
+let W = 0, H = 0, R = 1, top0 = 0, low0 = 0; // the screen, how sharp it is, and what of it the phone needs for itself
+let now = 0, shake = 0, flash = 0;
+const {PI, sin, cos, abs, min, max, floor, round, hypot, atan2, random} = Math;
+const TAU = PI * 2, clamp = (v, a = 0, b = 1) => min(max(v, a), b), lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, v) => { v = clamp((v - a) / (b - a)); return v * v * (3 - 2 * v); };
+const some = (a, b) => a + random() * (b - a), any = list => list[floor(random() * list.length)];
+const dice = seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const shade = (hex, by, alpha = 1) => { const n = parseInt(hex.replace('#', ''), 16); return `rgba(${[n >> 16, n >> 8 & 255, n & 255].map(v => round(clamp(v * by, 0, 255)))},${alpha})`; };
+const sheet = (w, h, sharp = R) => { const c = document.createElement('canvas'); c.width = max(1, round(w * sharp)); c.height = max(1, round(h * sharp)); const g = c.getContext('2d'); g.scale(sharp, sharp); return g; };
+
+// --- Letters: the same knife cuts as in game/letters.gd ---
+const SHAPES = {'A':[.64,[[0,0,.3,1],[.32,1,.64,0],[.13,.32,.54,.36]]],'B':[.56,[[.05,0,.05,1],[.0,.98,.48,.82,.44,.6,.08,.53],[.08,.53,.56,.36,.5,.1,0,.02]]],'C':[.54,[[.52,.84,.3,1,.04,.78,.04,.24,.27,0,.54,.16]]],'D':[.6,[[.05,0,.05,1],[0,.99,.38,.92,.58,.62,.56,.3,.34,.05,0,.01]]],'E':[.5,[[.05,0,.05,1],[0,.96,.5,.99],[.05,.52,.42,.5],[0,.03,.5,.05]]],'F':[.49,[[.05,0,.05,1],[0,.96,.5,.99],[.05,.5,.42,.48]]],'G':[.6,[[.54,.83,.3,1,.04,.77,.04,.24,.27,0,.56,.14],[.55,.02,.56,.48],[.3,.46,.62,.46]]],'H':[.6,[[.05,0,.05,1],[.55,0,.55,1],[.05,.48,.55,.53]]],'I':[.16,[[.08,0,.08,1]]],'J':[.44,[[.38,1,.38,.22,.2,.01,0,.2]]],'K':[.58,[[.05,0,.05,1],[.54,1,.06,.45],[.2,.55,.58,0]]],'L':[.46,[[.05,1,.05,0],[0,.04,.45,.06]]],'M':[.74,[[.04,0,.07,1],[.05,1,.37,.36],[.35,.36,.67,1],[.67,1,.7,0]]],'N':[.6,[[.05,0,.05,1],[.04,1,.56,0],[.55,0,.55,1]]],'O':[.6,[[.28,1,.04,.76,.04,.24,.28,0],[.28,0,.56,.23,.56,.76,.27,1]]],'P':[.54,[[.05,0,.05,1],[0,.98,.42,.93,.53,.72,.4,.47,.06,.42]]],'Q':[.62,[[.28,1,.04,.76,.04,.24,.28,0],[.28,0,.56,.23,.56,.76,.27,1],[.34,.3,.66,-.1]]],'R':[.57,[[.05,0,.05,1],[0,.98,.42,.93,.52,.73,.4,.5,.06,.45],[.24,.46,.57,0]]],'S':[.52,[[.5,.86,.26,1,.04,.78,.1,.59,.44,.42,.5,.2,.25,0,0,.15]]],'T':[.56,[[0,.95,.56,.98],[.28,.97,.28,0]]],'U':[.58,[[.05,1,.05,.24,.28,0],[.28,0,.53,.24,.53,1]]],'V':[.6,[[0,1,.3,0],[.3,0,.6,1]]],'W':[.84,[[0,1,.2,0],[.2,0,.42,.74],[.42,.74,.63,0],[.63,0,.84,1]]],'X':[.58,[[.02,1,.58,0],[.56,1,0,0]]],'Y':[.56,[[0,1,.28,.48],[.56,1,.27,.46],[.28,.5,.28,0]]],'Z':[.54,[[.02,.96,.54,.97],[.52,.98,.02,.02],[0,.03,.55,.05]]],'0':[.56,[[.27,1,.04,.76,.04,.24,.27,0],[.27,0,.52,.23,.52,.76,.26,1]]],'1':[.34,[[0,.76,.2,1],[.2,1,.2,0]]],'2':[.54,[[.02,.78,.24,1,.5,.8,.44,.52,.02,.03],[0,.04,.55,.05]]],'3':[.52,[[.02,.93,.46,.95],[.46,.96,.22,.58],[.2,.58,.48,.42,.46,.14,.23,0,0,.12]]],'4':[.58,[[.36,1,.02,.32],[0,.32,.6,.33],[.42,.66,.42,0]]],'5':[.52,[[.08,1,.06,.56],[.05,.96,.5,.98],[.06,.57,.36,.6,.5,.36,.42,.1,.2,0,0,.13]]],'6':[.58,[[.46,1,.14,.66,.04,.28],[.05,.36,.28,0,.55,.26,.32,.56,.07,.34]]],'7':[.52,[[0,.95,.52,.98],[.51,.98,.17,0]]],'8':[.6,[[.16,.97,.08,.78,.2,.56],[.16,.97,.44,.98,.52,.78,.42,.56],[.2,.55,.42,.56],[.2,.55,.04,.32,.12,.03],[.42,.55,.56,.32,.48,.03],[.12,.03,.48,.03]]],'9':[.58,[[.52,.66,.3,.44,.03,.72,.3,1,.54,.7],[.54,.76,.42,.3,.14,0]]],'.':[.12,[[.06,.01,.065,.13]]],',':[.14,[[.1,.13,.02,-.14]]],'!':[.14,[[.08,1,.06,.33],[.06,.02,.065,.14]]],'?':[.48,[[.01,.82,.22,1,.46,.82,.4,.6,.22,.46],[.22,.48,.21,.32],[.21,.02,.215,.14]]],"'":[.1,[[.07,1,.03,.74]]]};
+const cut = {};
+function letter(c, second) {
+	const key = c + (second ? 1 : 0);
+	if (cut[key]) return cut[key];
+	const [wide, lines] = SHAPES[c], rnd = dice(c.charCodeAt(0) * 7 + (second ? 3 : 5)), path = new Path2D();
+	const rough = c >= '0' && c <= '9' ? .55 : 1, thick = c >= '0' && c <= '9' ? .16 : .2;
+	for (const line of lines) {
+		const p = [];
+		for (let i = 0; i < line.length; i += 2) p.push([line[i] + (rnd() - .5) * .05 * rough + thick * .35, 1 - line[i + 1] + (rnd() - .5) * .06 * rough]);
+		for (let i = 0; i < p.length - 1; i++) {
+			let [[ax, ay], [bx, by]] = [p[i], p[i + 1]];
+			const l = hypot(bx - ax, by - ay), x = (bx - ax) / l, y = (by - ay) / l, over = min(thick * .3, l * .3);
+			ax -= x * over; ay -= y * over; bx += x * over * (1 + rnd() * rough); by += y * over * (1 + rnd() * rough);
+			const steps = 1 + floor(rough * l * 5), side = [];
+			for (const s of [1, -1]) for (let k = 0; k <= steps; k++) {
+				const t = s > 0 ? k / steps : 1 - k / steps, w = thick * .5 * (lerp(1, .8, t) + rough * (rnd() * .46 - .3)) * s;
+				side.push([lerp(ax, bx, t) - y * w, lerp(ay, by, t) + x * w]);
+			}
+			side.forEach(([u, v], k) => k ? path.lineTo(u, v) : path.moveTo(u, v));
+			path.closePath();
+			if (l > .3 && rnd() < .5) { // the point slipped
+				const o = thick * (.75 + rnd() * .2) * (rnd() < .5 ? 1 : -1), a = rnd() * .35, b = .75 + rnd() * .35;
+				path.moveTo(lerp(ax, bx, a) - y * o, lerp(ay, by, a) + x * o);
+				path.lineTo(lerp(ax, bx, .5) - y * (o + .02), lerp(ay, by, .5) + x * (o + .02));
+				path.lineTo(lerp(ax, bx, b) - y * o, lerp(ay, by, b) + x * o);
+				path.closePath();
+			}
+		}
+	}
+	return cut[key] = {path, wide: wide + thick * .35 + .13};
+}
+const width = (what, size) => [...what].reduce((w, c) => w + (c === ' ' ? .43 : SHAPES[c] ? letter(c).wide : 0) * size, 0);
+// y: the foot of the letters. align: -1 from x on, 0 around it, 1 up to it. With `edge` it's cut into the stone: light on its lower lip.
+function write(what, x, y, size, color = BONE, align = 0, edge = 0) {
+	x -= width(what, size) * (align + 1) / 2;
+	let k = 0;
+	for (const c of what) {
+		if (c === ' ' || !SHAPES[c]) { x += .43 * size; continue; }
+		const l = letter(c, k++ % 2);
+		ctx.save();
+		ctx.translate(x, y - size);
+		ctx.scale(size, size);
+		if (edge) { ctx.save(); ctx.translate(.035, .045); ctx.fillStyle = `rgba(220,226,214,${edge})`; ctx.fill(l.path, 'nonzero'); ctx.restore(); }
+		ctx.fillStyle = color;
+		ctx.fill(l.path, 'nonzero');
+		ctx.restore();
+		x += l.wide * size;
+	}
+}
+// The biggest it can be on so much room.
+const fits = (what, room, most) => min(most, room / max(width(what, 1), .1));
+function lines(what, room, size) {
+	const all = [];
+	for (const word of what.split(' ')) {
+		const with_it = all.length ? all[all.length - 1] + ' ' + word : word;
+		if (all.length && width(with_it, size) <= room) all[all.length - 1] = with_it; else all.push(word);
+	}
+	return all;
+}
+
+// --- Stone, blocks and scratches ---
+function blocks(g, x, y, w, h, size, color, rough, rnd, alpha = 1) {
+	for (let j = 0; j < h; j += size) for (let i = 0; i < w; i += size) {
+		g.fillStyle = shade(color, 1 - rough / 2 + rnd() * rough, alpha);
+		g.fillRect(x + i, y + j, min(size, w - i) + .4, min(size, h - j) + .4);
+	}
+}
+// A line as a knife leaves it: it starts deep, wanders, and has a light lip.
+function scratch(g, from, to, wide, color, rnd = random, lip = .18) {
+	const l = hypot(to[0] - from[0], to[1] - from[1]), steps = max(2, round(l / 9)), x = (to[0] - from[0]) / l, y = (to[1] - from[1]) / l;
+	const at = k => { const o = k && k < steps ? (rnd() - .5) * wide * .9 : 0; return [lerp(from[0], to[0], k / steps) - y * o, lerp(from[1], to[1], k / steps) + x * o]; };
+	const p = [...Array(steps + 1).keys()].map(at), draw = (off, c, w) => {
+		g.fillStyle = c;
+		g.beginPath();
+		p.forEach(([u, v], k) => g.lineTo(u + off - y * w * lerp(.55, .2, k / steps), v + off + x * w * lerp(.55, .2, k / steps)));
+		[...p].reverse().forEach(([u, v], k) => g.lineTo(u + off + y * w * lerp(.2, .55, k / steps), v + off - x * w * lerp(.2, .55, k / steps)));
+		g.fill();
+	};
+	if (lip) draw(wide * .35, `rgba(214,220,206,${lip})`, wide * .7);
+	draw(0, color, wide);
+}
+const glows = {};
+function glow(color) { // a round light, drawn once and then stretched
+	if (glows[color]) return glows[color];
+	const g = sheet(128, 128, 1), r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+	r.addColorStop(0, shade(color, 1)); r.addColorStop(.35, shade(color, .75, .55)); r.addColorStop(1, shade(color, .5, 0));
+	g.fillStyle = r;
+	g.fillRect(0, 0, 128, 128);
+	return glows[color] = g.canvas;
+}
+const shine = (x, y, r, color, much = 1, g = ctx) => { g.globalAlpha = clamp(much); g.drawImage(glow(color), x - r, y - r, r * 2, r * 2); g.globalAlpha = 1; };
+
+// --- Your heart, block by block as in game/chest.gd ---
+function flesh(x, y, z) {
+	const t = (y + 1) / 1.36;
+	if (t >= 0 && t <= 1 && hypot(x - lerp(.34, -.02, t ** .8), z * 1.15) < .13 + .62 * t ** .62 * (1 - .18 * smooth(.75, 1, t))) return abs(x + .12 - (y + .3) * .42) < .085 && z < 0 ? '#c98a4a' : '#b5140f';
+	if (hypot(x + .46, y - .38, z) < .34 || hypot(x - .44, y - .4, z - .05) < .31) return '#8d0d14';
+	if (y > .3) {
+		if (hypot(x - .02 - .32 * smooth(.75, 1.02, y), z + .05) < .2 && y < 1.02) return '#d8463a';
+		if (hypot(x + .42 - .12 * (1 - y), z - .25) < .15 && y < .98 || abs(y - .72 - x * .1) < .11 && x > .1 && x < .82 && abs(z - .2) < .14) return '#4a2348';
+	}
+}
+const hearts = {};
+function heart(dead) {
+	if (hearts[dead]) return hearts[dead];
+	const g = sheet(120, 128, 2), B = 2.2 / 14, S = 48, rnd = dice(4), at = (x, y, z) => [56 + (x + z * .35) * S, 66 - (y + z * .28) * S];
+	for (let k = 8; k >= 0; k--) for (let j = 0; j < 14; j++) for (let i = 0; i < 13; i++) {
+		const x = (i - 6) * B, y = (j - 6.5) * B, z = (k - 4) * B, color = flesh(x, y, z);
+		if (!color) continue;
+		const lit = (.72 + rnd() * .34) * (1 - .3 * k / 9) * (dead ? .3 : 1), [a, b] = at(x, y, z), s = B * S;
+		const paint = (by, p) => { g.fillStyle = shade(color, lit * by); g.beginPath(); p.forEach(q => g.lineTo(...q)); g.fill(); };
+		paint(1.45, [[a, b], [a + s, b], [a + s * 1.35, b - s * .28], [a + s * .35, b - s * .28]]);
+		paint(.55, [[a + s, b], [a + s * 1.35, b - s * .28], [a + s * 1.35, b + s * .72], [a + s, b + s]]);
+		paint(1, [[a, b], [a + s + .3, b], [a + s + .3, b + s + .3], [a, b + s + .3]]);
+	}
+	return hearts[dead] = g.canvas;
+}
+
+// --- The floor ---
+let plan = null; // as the game sent it, and turned so its long side runs up the screen
+let s = 24, cam = [0, 0], came = 0; // pixels of a cell, what's in the middle, and when this floor came
+let stone, gore, dark; // drawings: the floor itself, the blood on it, and how much light there is
+const LIGHT = 3; // one pixel of light for so many of the screen
+let people = [], them = new Map(), lampsDark = 0, lampsHeld = 0, doorState = [];
+const doorsAt = []; // how far each leaf is open right now
+let state = {menu: true, blood: 0, beat: 1, takes: 0, eaten: 0}, started = false, seen = 0;
+
+function take(p) {
+	const same = plan?.id === p.id;
+	p.h = p.rows.length; p.w = p.rows[0].length;
+	p.turned = p.w > p.h * 1.08; // on its side
+	p.gw = p.turned ? p.h : p.w; p.gh = p.turned ? p.w : p.h;
+	p.at = (gx, gy) => p.turned ? (p.rows[p.h - 1 - gx] ?? '')[gy] ?? ' ' : (p.rows[gy] ?? '')[gx] ?? ' ';
+	p.open = new Set(p.bare.map(([x, y]) => p.turned ? (p.h - 1 - (y - p.y)) + ',' + (x - p.x) : (x - p.x) + ',' + (y - p.y)));
+	plan = p;
+	name_now = p.name;
+	trap = p.trap ? {deed: DEEDS[p.trap[0]], at: [p.trap[1] / 100, p.trap[2] / 100], to: [p.trap[3] / 100, p.trap[4] / 100]} : null;
+	if (!same) {
+		came = now;
+		them.clear();
+		tape.length = 0;
+		gore = null;
+		shake = max(shake, 6);
+		noise('lands');
+		cam = null;
+	}
+	fit();
+}
+// Metres in the game to cells on the screen, and back. Then where that is right now.
+const cell = (x, z) => plan.turned ? [plan.y + plan.h - z / 2, x / 2 - plan.x] : [x / 2 - plan.x, z / 2 - plan.y];
+const metres = (u, v) => plan.turned ? [(v + plan.x) * 2, (plan.y + plan.h - u) * 2] : [(u + plan.x) * 2, (v + plan.y) * 2];
+const field = () => ({x: 0, y: top0 + 74, w: W, h: H - low0 - 158 - top0 - 74});
+const drop = () => { const t = clamp((now - came) / .5); return (1 - t * t) * -H * .9 * (t < 1 ? 1 : 0); }; // it comes down from above
+const on = (u, v) => { const f = field(); return [f.w / 2 + (u - cam[0]) * s, f.y + f.h / 2 + (v - cam[1]) * s + drop()]; };
+const under = (x, y) => { const f = field(); return [(x - f.w / 2) / s + cam[0], (y - f.y - f.h / 2 - drop()) / s + cam[1]]; };
+const spot = (x, z) => on(...cell(x, z));
+
+function fit() {
+	if (!plan) return;
+	const f = field();
+	s = clamp(min(f.w / (plan.gw - .6), f.h / (plan.gh - .6)), 17, 36);
+	carve();
+	follow(1);
+}
+function follow(quick) {
+	const f = field(), half = [f.w / 2 / s, f.h / 2 / s], you = people.find(p => p.id === plan.me) ?? people[0], want = you ? cell(you.x, you.z) : [plan.gw / 2, plan.gh / 2];
+	const to = [plan.gw, plan.gh].map((many, i) => half[i] * 2 >= many - 1.4 ? many / 2 : clamp(want[i], half[i] + .4, many - half[i] - .4));
+	cam = cam ? cam.map((c, i) => lerp(c, to[i], quick)) : to;
+}
+
+// All of it that doesn't move, drawn once: a slab of the same stone, chipped at the edges, with the walls standing on it.
+function carve() {
+	const g = stone = sheet(plan.gw * s, plan.gh * s), rnd = dice(plan.floor * 91 + 7), b = max(3, s / 5), high = s * .34;
+	const ground = plan.ground, rock = plan.stone, each = f => { for (let y = 0; y < plan.gh; y++) for (let x = 0; x < plan.gw; x++) f(plan.at(x, y), x, y, x * s, y * s); };
+	each((c, x, y, u, v) => { // the slab, and its edge that goes down into the dark
+		if (c === ' ') return;
+		if (plan.at(x, y + 1) === ' ') for (let k = 0; k < 4; k++) blocks(g, u, v + s + k * s * .17, s, s * .18, b, rock, .4, rnd, .8 - k * .21);
+		blocks(g, u, v, s, s, b, ground, .34, rnd);
+	});
+	each((c, x, y, u, v) => {
+		if (c === ' ') return;
+		if (plan.at(x + 1, y) !== ' ' && rnd() < .8) scratch(g, [u + s, v + s * rnd() * .15], [u + s, v + s * (.8 + rnd() * .2)], 1, 'rgba(0,0,0,.42)', rnd, .05);
+		if (plan.at(x, y + 1) !== ' ' && rnd() < .8) scratch(g, [u + s * rnd() * .15, v + s], [u + s * (.8 + rnd() * .2), v + s], 1, 'rgba(0,0,0,.42)', rnd, .05);
+		if (rnd() < .05 && '.S'.includes(c)) scratch(g, [u + s * rnd(), v + s * rnd()], [u + s * rnd(), v + s * rnd()], 1.4, 'rgba(0,0,0,.5)', rnd, .1);
+		if (plan.open.has(x + ',' + y)) { g.fillStyle = 'rgba(150,190,220,.13)'; g.fillRect(u, v, s, s); } // the moon comes in
+		for (const [i, j] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) if (plan.at(x + i, y + j) === ' ') { // the parapet, or a window
+			const thick = s * .16, inside = plan.inside && !plan.rig;
+			g.fillStyle = inside ? 'rgba(120,170,190,.55)' : shade(rock, 1.35);
+			if (i) g.fillRect(i > 0 ? u + s - thick : u, v, thick, s); else g.fillRect(u, j > 0 ? v + s - thick : v, s, thick);
+			g.fillStyle = shade(rock, .7);
+			if (i) g.fillRect(i > 0 ? u + s - thick : u, v + s * .42, thick, s * .16); else g.fillRect(u + s * .42, j > 0 ? v + s - thick : v, s * .16, thick);
+		}
+		if (c === 'S') { // a grave, dug up
+			for (let k = 0; k < 9; k++) { const a = TAU * k / 9 + rnd(); blocks(g, u + s / 2 + cos(a) * s * .36 - 2, v + s / 2 + sin(a) * s * .42 - 2, s * .2, s * .17, b * .7, '#4a3522', .5, rnd); }
+			g.fillStyle = '#050404';
+			g.beginPath();
+			for (const [i, j] of [[-.18, -.36], [.18, -.36], [.28, -.12], [.18, .36], [-.18, .36], [-.28, -.12]]) g.lineTo(u + s * (.5 + i), v + s * (.5 + j));
+			g.fill();
+		}
+	});
+	for (const [x, y] of plan.decks) { // grating over it, that they walk on as well
+		const [a, b] = cell(x * 2 + 1, y * 2 + 1), u = (a - .5) * s, v = (b - .5) * s;
+		g.fillStyle = 'rgba(200,148,28,.1)'; g.fillRect(u, v, s, s);
+		g.fillStyle = 'rgba(170,180,186,.34)'; for (let k = 0; k < s; k += 4) { g.fillRect(u + k, v, 1, s); if (k % 8 === 0) g.fillRect(u, v + k, s, 1); }
+	}
+	const [sx, sy, sw, sh] = plan.stairs, a = cell(sx * 2, sy * 2), z = cell((sx + sw) * 2, (sy + sh) * 2), x0 = min(a[0], z[0]) * s, y0 = min(a[1], z[1]) * s, sideways = abs(z[0] - a[0]) > abs(z[1] - a[1]);
+	for (let k = 0; k <= 8; k++) scratch(g, sideways ? [x0 + abs(z[0] - a[0]) * s * k / 8, y0] : [x0, y0 + abs(z[1] - a[1]) * s * k / 8], sideways ? [x0 + abs(z[0] - a[0]) * s * k / 8, y0 + abs(z[1] - a[1]) * s] : [x0 + abs(z[0] - a[0]) * s, y0 + abs(z[1] - a[1]) * s * k / 8], 1.6, 'rgba(0,0,0,.6)', rnd, .16);
+	for (const [what, x, y] of plan.things) thing(g, what, ...cell(x / 100, y / 100).map(v => v * s));
+	each((c, x, y, u, v) => { // what stands on it, row by row, so the nearer ones hide what's behind them
+		if (c !== '#' && c !== 'c' && c !== '/') return;
+		const up = c === '#' ? high : s * .16, inset = c === '#' ? 0 : s * .1, color = c === '#' ? rock : c === 'c' ? '#6e4a2a' : '#8a6a24';
+		g.fillStyle = 'rgba(0,0,0,.35)';
+		if (c !== '#' || plan.at(x + 1, y) !== '#') g.fillRect(u + s - inset, v - up + inset + s * .2, s * .16, s - inset * 2 + up * .5);
+		blocks(g, u + inset, v + s - up - inset, s - inset * 2, up, b, color, .3, rnd);
+		g.fillStyle = 'rgba(0,0,0,.45)';
+		g.fillRect(u + inset, v + s - up - inset, s - inset * 2 + .4, up + .4);
+		blocks(g, u + inset, v - up + inset, s - inset * 2, s - inset * 2, b, shade_hex(color, c === '#' ? 1.42 : 1.25), .3, rnd);
+		if (c === '#') { // lit from the upper left
+			g.fillStyle = 'rgba(240,244,228,.3)';
+			if (plan.at(x, y - 1) !== '#') g.fillRect(u, v - up, s + .4, 1.4);
+			if (plan.at(x - 1, y) !== '#') g.fillRect(u, v - up, 1.4, s);
+			if (rnd() < .22) scratch(g, [u + s * rnd(), v - up + s * rnd()], [u + s * rnd(), v - up + s * rnd()], 1.3, 'rgba(0,0,0,.5)', rnd, .15);
+		} else for (const k of [0, 1]) scratch(g, [u + inset + 2, v - up + (k ? inset + 2 : s - inset - 2)], [u + s - inset - 2, v - up + (k ? s - inset - 2 : inset + 2)], 1.8, 'rgba(0,0,0,.6)', rnd, .2);
+	});
+	dark = sheet(W / LIGHT, H / LIGHT, 1);
+	if (!gore || gore.canvas.width !== stone.canvas.width) gore = sheet(plan.gw * s, plan.gh * s);
+}
+const shade_hex = (hex, by) => '#' + [0, 2, 4].map(i => round(clamp(parseInt(hex.replace('#', '').substr(i, 2), 16) * by, 0, 255)).toString(16).padStart(2, '0')).join('');
+
+// What stands about on a floor, each a few cuts.
+function thing(g, what, x, y) {
+	const r = s * .34, k = (a, b, c, d, color, wide = 2.4) => scratch(g, [x + a * r, y + b * r], [x + c * r, y + d * r], wide, color, dice(9), .12);
+	g.fillStyle = 'rgba(0,0,0,.4)';
+	g.fillRect(x - r * 1.1, y - r * 1.1, r * 2.2, r * 2.2);
+	if (what === 'medkit') { k(0, -.9, 0, .9, '#ff3848', 4); k(-.9, 0, .9, 0, '#ff3848', 4); }
+	else if (what === 'box') { k(-.6, -.5, 0, -.9, AMBER); k(0, -.9, .5, -.5, AMBER); k(.5, -.5, 0, .1, AMBER); k(0, .1, 0, .4, AMBER); k(0, .7, 0, .95, AMBER); }
+	else if (what === 'pap') { k(-.9, .5, .9, .5, '#c04dff'); k(-.5, .5, -.5, -.8, '#c04dff'); k(.5, .5, .5, -.8, '#c04dff'); k(-.9, -.8, .9, -.8, '#c04dff'); }
+	else if (what === 'power' || what === 'drill') { k(.3, -1, -.4, .1, AMBER, 3); k(-.4, .1, .4, 0, AMBER, 3); k(.4, 0, -.3, 1, AMBER, 3); }
+	else for (const i of [-.6, 0, .6]) k(i, -.6, i, .7, '#9fe08a', 3);
+}
+
+// Blood stays where it was spilled.
+function spill(x, z, much, way = null) {
+	if (!plan || !gore) return;
+	const [u, v] = cell(x, z).map(c => c * s);
+	for (let k = 0; k < 8 + much * 16; k++) {
+		const a = way === null ? random() * TAU : way + some(-.7, .7), far = random() ** 1.7 * s * (.25 + much * .8), size = some(1.5, 2.5 + much * 4.5) * (1 - far / s / 3);
+		gore.fillStyle = shade('#8a0b08', some(.35, 1.05), .85);
+		gore.fillRect(round((u + cos(a) * far) / 2) * 2, round((v + sin(a) * far) / 2) * 2, size, size * some(.6, 1.2));
+	}
+}
+
+// --- The line ---
+let socket = null, trouble = '', left_at = 0, wait = 0, tries = 0, last_word = 0, name_now = -1, thrown = false;
+const code = location.hash.slice(1), me = [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join('');
+function knock() {
+	if (!/^[a-z0-9]{8,16}$/.test(code)) { trouble = 'nocode'; return; }
+	if (thrown || socket && socket.readyState < 2) return;
+	const line = socket = new WebSocket(new URL(`tower/${code}?as=hand&me=${me}`, location.href).href.replace(/^http/, 'ws'));
+	line.binaryType = 'arraybuffer';
+	line.onopen = () => { tries = 0; };
+	line.onmessage = m => {
+		if (line !== socket) return;
+		if (typeof m.data === 'string') {
+			let it;
+			try { it = JSON.parse(m.data); } catch { return; }
+			if (it.you) { trouble = ''; send(HELLO, name_now); }
+			else if (it.game === false) { trouble = 'broke'; left_at = now; }
+			else if (it.rows) { trouble = ''; take(it); }
+		} else if (new Uint8Array(m.data)[0] === OUT) { thrown = true; trouble = new Uint8Array(m.data)[1] ? 'other' : 'out'; line.close(); }
+		else if (plan) { trouble = ''; look(new DataView(m.data)); }
+	};
+	line.onclose = e => {
+		if (line !== socket || thrown) return;
+		trouble = ['taken', 'nobody'].includes(e.reason) ? e.reason : started || plan ? 'broke' : 'nobody';
+		wait = trouble === 'taken' ? 7 : trouble === 'nobody' ? 12 : min(1 + tries++ * 2, 10);
+	};
+}
+function send(what, ...numbers) {
+	if (!socket || socket.readyState !== 1) return false;
+	const b = new DataView(new ArrayBuffer(1 + numbers.length * 2));
+	b.setUint8(0, what);
+	numbers.forEach((n, i) => b.setInt16(1 + i * 2, clamp(round(n), -32768, 32767), true));
+	socket.send(b.buffer);
+	last_word = now;
+	return true;
+}
+
+// Four times a second: where everybody is. In between they're on their way.
+function look(d) {
+	let i = 1;
+	const byte = () => d.getUint8(i++), place = () => { i += 4; return [d.getInt16(i - 4, true) / 100, d.getInt16(i - 2, true) / 100]; };
+	const bits = byte(), was = state;
+	state = {paused: bits & 1, over: bits & 2, next: bits & 4, menu: bits & 8, blind: bits & 16, empty: bits & 32, laugh: bits & 64, trap: bits & 128, blood: byte() / 40, beat: byte() / 100, takes: byte(), eaten: byte()};
+	shown_blood = was.blood === undefined ? state.blood : shown_blood;
+	seen = now;
+	const all = [];
+	for (let n = byte(); n--;) {
+		const b = byte(), [x, z] = place(), way = -byte() / 256 * TAU, health = byte() / 255, old = people.find(p => p.id === (b & 15));
+		all.push({id: b & 15, down: b & 16, x: old?.x ?? x, z: old?.z ?? z, way: old?.way ?? way, to: [x, z, way], from: old ? [old.x, old.z, old.way] : [x, z, way], health});
+	}
+	people = all;
+	const here = new Set();
+	for (let n = byte(); n--;) {
+		const id = byte(), k = byte(), [x, z] = place(), way = -byte() / 256 * TAU, old = them.get(id);
+		here.add(id);
+		const far = old ? hypot(x - old.x, z - old.z) : 0, e = old && far < 6 ? old : {x, z, way, step: random() * 9, born: now, born_at: random()};
+		Object.assign(e, {kind: KINDS[k & 15], crawls: k & 16, rising: k & 32, held: k & 64, wild: k & 128, from: [e.x, e.z, e.way], to: [x, z, way], fast: far * 4});
+		them.set(id, e);
+	}
+	for (const id of them.keys()) if (!here.has(id)) them.delete(id);
+	lampsDark = d.getUint32(i, true); lampsHeld = d.getUint32(i + 4, true); i += 8;
+	const doors = [];
+	for (let n = byte(); n--;) doors.push(byte());
+	doors.forEach((to, k) => { if (doorState[k] !== to && doorState.length === doors.length) turns(k, doorState[k], to); });
+	doorState = doors;
+	for (let n = byte(); n--;) { const what = byte(), at = place(); happens(what, at, byte()); }
+	if (!state.trap) trap = null;
+	// The last ten seconds, for when they're dead.
+	if (state.over) { if (!was.over && tape.length > 8) rerun = {tape: tape.slice(), from: now + 2.4, them: new Map()}; return; }
+	rerun = null;
+	tape.push({at: now, people: people.map(p => ({id: p.id, down: p.down, health: p.health, spot: p.to})), them: [...them].map(([id, e]) => ({id, kind: e.kind, crawls: e.crawls, rising: e.rising, wild: e.wild, held: e.held, spot: e.to}))});
+	if (tape.length > 40) tape.shift();
+}
+const tape = [];
+let rerun = null, trap = null, began = null, last_set = null, night = -9;
+// How they died, again and again.
+function play_tape() {
+	const {tape: all, them: cast} = rerun, long = all[all.length - 1].at - all[0].at, t = ((now - rerun.from) % (long + 1.8)), i = max(1, all.findIndex(f => f.at - all[0].at >= t)), last = t >= long, b = all[last ? all.length - 1 : i], a = all[last ? all.length - 1 : i - 1], u = last ? 1 : clamp((t + all[0].at - a.at) / max(b.at - a.at, .01));
+	const between = (from, to) => { const f = from ?? to; return [lerp(f[0], to[0], u), lerp(f[1], to[1], u), f[2] + atan2(sin(to[2] - f[2]), cos(to[2] - f[2])) * u]; };
+	for (const p of people) { const x = b.people.find(o => o.id === p.id), w = a.people.find(o => o.id === p.id); if (x) { [p.x, p.z, p.way] = between(w?.spot, x.spot); p.health = x.health; p.down = last; } }
+	const here = new Set();
+	for (const x of b.them) { here.add(x.id); const w = a.them.find(o => o.id === x.id), e = cast.get(x.id) ?? {step: x.id, born_at: x.id * .37}, [ex, ez, way] = between(w?.spot, x.spot); cast.set(x.id, Object.assign(e, {kind: x.kind, crawls: x.crawls, rising: x.rising, wild: x.wild, held: x.held, fast: last ? 0 : hypot(ex - (e.x ?? ex), ez - (e.z ?? ez)) / max(dt, .001), x: ex, z: ez, way})); }
+	for (const id of cast.keys()) if (!here.has(id)) cast.delete(id);
+	if (last && !rerun.bit) { const p = people.find(o => o.id === plan.me) ?? people[0]; rerun.bit = true; if (p) { const [x, y] = spot(p.x, p.z); ring(x, y, s * 3, VEIN, .9, 6); chips(x, y, 26, '#c8140c', 160, 6); shake = 9; noise('bite'); } }
+	if (!last) rerun.bit = false;
+}
+
+// --- What happens: bits of stone that fly, rings, cracks, and what they sound like ---
+const bits = [], rings = [], cracks = [], claws = [];
+let shown_blood = 0, veins = 0, blind = 0, cuts = [], refused = 0, message = '', message_at = -9, beat_at = 0, pulse = 0, deadline = 0;
+const done = new Set(); // what they've tried
+const say = what => { message = what; message_at = now; };
+const buzz = ms => { try { navigator.vibrate?.(ms); } catch {} };
+function chips(x, y, many, color, fast = 90, size = 4) {
+	for (let k = 0; k < many && bits.length < 260; k++) { const a = random() * TAU, v = some(.2, 1) * fast; bits.push({x, y, u: cos(a) * v, v: sin(a) * v, size: some(.4, 1) * size, turn: random() * 6, spin: some(-9, 9), born: now, life: some(.35, .9), color: shade_hex(color, some(.6, 1.2))}); }
+}
+const ring = (x, y, r, color, life = .6, wide = 3) => rings.push({x, y, r, color, born: now, life, wide});
+function happens(what, [x, z], much) {
+	const [u, v] = spot(x, z);
+	if (what === HURT) {
+		spill(x, z, clamp(much / 30, .3, 1.2));
+		chips(u, v, 14, '#c8140c', 120, 5);
+		ring(u, v, s * 2.2, VEIN, .7, 4);
+		veins = 1; pulse = 1; shake = max(shake, 5 + much * .3);
+		buzz(min(20 + much * 3, 120)); noise('bite');
+	} else if (what === DIED) { spill(x, z, .7); chips(u, v, 7, '#7a0f0a', 70, 4); }
+	else if (what === BEGAN) {
+		const deed = DEEDS[much];
+		done.add({steam: 'rise', sky: 'roof'}[deed] ?? deed);
+		began = {deed, x, z};
+		if (deed === 'dark') { night = now; noise('away'); buzz([400, 60, 400]); }
+		if (['lamp', 'door', 'roof', 'sky'].includes(deed)) claws.push({x, z, born: now, life: {lamp: 1.1, door: 1.1, roof: 1.9, sky: 2.4}[deed], deed});
+		if (deed === 'knock') { for (const k of [0, .33, .57]) setTimeout(() => { ring(u, v, s * 1.3, BONE, .5, 2); chips(u, v, 4, plan.stone, 50); noise('knock'); }, k * 1000); }
+	} else if (what === ENDS && began) { // from where it began to where it comes out: the game says which way that really goes
+		const long = hypot(x - began.x, z - began.z), takes = began.deed === 'slap' ? 1.75 : clamp(long / 6.5, .65, 1.4), end = cell(x, z), from = cell(began.x, began.z), rnd = dice(floor(now * 1000)), many = max(2, round(long * 1.6));
+		if (began.set) trap = {deed: began.deed, at: [began.x, began.z], to: [x, z]};
+		else cracks.push({line: [...Array(many + 1).keys()].map(k => [lerp(from[0], end[0], k / many) + (k % many ? (rnd() - .5) * .3 : 0), lerp(from[1], end[1], k / many) + (k % many ? (rnd() - .5) * .3 : 0)]), born: now, takes, deed: began.deed, life: began.deed === 'slap' ? 4.2 : 7, x, z, x0: began.x, z0: began.z});
+		if (!began.set) { noise('dig'); buzz(25); }
+		began = null;
+	} else if (what === SET) {
+		began = {deed: DEEDS[much], x, z, set: true};
+		say('IT WAITS THERE FOR THEM'); done.add('trap'); ring(u, v, s * 2, VEIN, .8, 5); chips(u, v, 18, plan.stone, 110, 5); shake = 7; noise('slam'); buzz(60);
+	} else if (what === JUMPED) {
+		say('THEY JUMPED'); done.add('jump'); ring(u, v, s * 3.4, BONE, .7, 5); ring(u, v, s * 2, VEIN, .5, 4); veins = 1; pulse = 1; shake = max(shake, 6); noise('jump'); buzz([30, 40, 90]);
+	} else if (what === SPOILED) {
+		if (much === 99) { say('THEY CUT THE STRINGS'); noise('snap'); buzz(40); return; }
+		blind = now + 3; shake = 16; flash = .7;
+		cuts = shatter(u, clamp(v, top0 + 90, H - low0 - 180));
+		buzz([80, 40, 160]); noise('shot');
+	} else if (what === NO) { refused = now; say(['NOTHING THERE', 'NOT NOW', 'YOUR HAND IS EMPTY', 'THEY STOPPED LISTENING. WAIT'][much] ?? 'NO'); noise('no'); buzz(15); }
+	else if (what === DONE) {
+		if (much === 1) say(any(['GOT THEM', 'AGAIN', 'THEY FELT THAT', 'HA']));
+		if (much === 3) { flash = 1; shake = 14; noise('thunder'); buzz(120); ring(u, v, s * 4, '#bfe6ff', .6, 6); bolts.push({x: u, y: v, born: now, seed: random() * 1e6}); }
+		if (much === 4) { shake = 18; ring(u, v, s * 3.4, BONE, .6, 7); chips(u, v, 40, plan.stone, 260, 8); noise('slam'); noise('thunder'); buzz(160); }
+		if (much === 2) { chips(u, v, 16, '#4a3522', 80); noise('dig'); }
+		if (state.menu || state.paused) { shake = 6; chips(some(0, W), H * .3, 20, '#4a3522', 160, 7); noise('dig'); buzz(30); }
+	} else if (what === FELL) { say(''); shake = 18; flash = .4; buzz([200, 80, 300]); noise('dies'); for (let k = 0; k < 4; k++) spill(x + some(-1, 1), z + some(-1, 1), 1.6); }
+	else if (what === CLEARED) { noise('away'); buzz(60); }
+}
+const bolts = [];
+function turns(k, from, to) { // a door moved
+	const [cx, cy] = plan.doors[k] ?? [0, 0], [u, v] = spot(cx * 2 + 1, cy * 2 + 1);
+	if (to === 4 || to === 0 && from !== 4) { shake = max(shake, 9); ring(u, v, s * 2, BONE, .45, 5); chips(u, v, 16, '#8a7552', 130, 5); noise('slam'); buzz(50); }
+	else if (to === 3) { chips(u, v, 22, '#6e4a2a', 150, 7); noise('snap'); shake = max(shake, 5); }
+}
+// A pane of stone that something hit: splinters around it, each shifted a little, some of them gone.
+function shatter(x, y) {
+	const all = [], many = 15, rings_ = 7, at = [];
+	for (let i = 0; i <= rings_; i++) { at.push([]); for (let k = 0; k < many; k++) { const a = TAU * k / many + (i ? some(-.16, .16) : 0), far = i ? H * .035 * i ** 1.75 * some(.8, 1.2) : 5; at[i].push([x + cos(a) * far, y + sin(a) * far]); } }
+	for (let i = 0; i < rings_; i++) for (let k = 0; k < many; k++) {
+		const j = (k + 1) % many, p = random() < .3 ? [at[i][k], at[i + 1][k], at[i + 1][j]] : [at[i][k], at[i + 1][k], at[i + 1][j], at[i][j]];
+		all.push({p, lit: random(), gone: random() < .55 - i * .07, fall: some(0, .5)});
+	}
+	return all;
+}
+
+// --- Sounds. Only so that it isn't silent: a heart, stone, and what goes wrong ---
+let audio = null, loud = null, hiss = null;
+function wake_sound() {
+	if (audio) { audio.resume?.(); return; }
+	try {
+		audio = new (window.AudioContext || window.webkitAudioContext)();
+		loud = audio.createGain(); loud.gain.value = .55;
+		const squash = audio.createDynamicsCompressor();
+		loud.connect(squash); squash.connect(audio.destination);
+		hiss = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
+		const d = hiss.getChannelData(0);
+		for (let i = 0; i < d.length; i++) d[i] = random() * 2 - 1;
+	} catch { audio = null; }
+}
+function tone(from, to, time, much, late = 0, type = 'sine') {
+	const t = audio.currentTime + late, o = audio.createOscillator(), g = audio.createGain();
+	o.type = type; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(max(to, 20), t + time);
+	g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(much, t + .006); g.gain.exponentialRampToValueAtTime(.0008, t + time);
+	o.connect(g); g.connect(loud); o.start(t); o.stop(t + time + .02);
+}
+function rasp(pitch, time, much, late = 0, sharp = 1) {
+	const t = audio.currentTime + late, n = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain();
+	n.buffer = hiss; f.type = 'bandpass'; f.frequency.setValueAtTime(pitch, t); f.frequency.exponentialRampToValueAtTime(pitch * .45, t + time); f.Q.value = sharp;
+	g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(much, t + .008); g.gain.exponentialRampToValueAtTime(.0008, t + time);
+	n.connect(f); f.connect(g); g.connect(loud); n.start(t, random() * .4, time + .05);
+}
+const SOUNDS = {
+	heart: () => { tone(62, 38, .16, .8); tone(54, 34, .18, .5, .17); },
+	scrape: () => rasp(some(900, 1600), .12, .25, 0, 3),
+	slam: () => { tone(130, 36, .35, 1); rasp(700, .22, .9); rasp(240, .5, .6, .03); },
+	lands: () => { tone(80, 28, .6, 1); rasp(200, .7, .8); },
+	knock: () => { tone(170, 80, .09, .8); rasp(500, .06, .4); },
+	dig: () => { rasp(320, .4, .8); rasp(180, .6, .6, .1); },
+	bite: () => { rasp(420, .18, .8, 0, 2); tone(210, 60, .25, .5, 0, 'sawtooth'); },
+	shot: () => { rasp(2600, .3, 1); tone(300, 40, .5, .9, 0, 'square'); rasp(5200, .7, .35, .05, 6); },
+	snap: () => { tone(900, 200, .12, .4, 0, 'triangle'); rasp(1800, .1, .6); },
+	thunder: () => { rasp(3000, .15, 1); rasp(160, 1.6, 1, .05); tone(60, 26, 1.2, .8, .05); },
+	no: () => { tone(95, 60, .14, .6); tone(80, 50, .16, .5, .12); },
+	dies: () => { tone(70, 30, 1.6, .9); tone(140, 32, 2.2, .4, .1, 'sawtooth'); rasp(300, 1.4, .5, .1); },
+	jump: () => { tone(420, 900, .1, .5, 0, 'triangle'); tone(62, 38, .16, 1, .1); tone(62, 36, .16, 1, .32); },
+	laugh: () => { tone(105, 62, .13, .9, 0, 'sawtooth'); rasp(420, .12, .5, 0, 2); },
+	away: () => { tone(120, 180, .8, .25, 0, 'triangle'); tone(90, 135, 1.1, .25, .2, 'triangle'); },
+};
+const noise = what => { if (audio && audio.state === 'running') try { SOUNDS[what](); } catch {} };
+
+// --- One finger ---
+let touch = null, laughed = -9;
+const near = (list, x, y, reach) => { let best = null, least = reach; for (const it of list) { const d = hypot(it.sx - x, it.sy - y); if (d < least) { least = d; best = it; } } return best; };
+const lamps = () => plan.lamps.map(([x, z, high], i) => { const [sx, sy] = spot(x / 100, z / 100); return {kind: 'lamp', sx, sy: sy - s * .3, x: x / 100, z: z / 100, high: high / 100, i, dark: lampsDark >> i & 1}; });
+const doors = () => plan.doors.map(([x, y, along], i) => { const [sx, sy] = spot(x * 2 + 1, y * 2 + 1); return {kind: 'door', sx, sy, x: x * 2 + 1, z: y * 2 + 1, i, state: doorState[i] ?? 0, along: plan.turned ? !along : !!along}; });
+const crowd = () => [...(rerun && now > rerun.from ? rerun.them : them)].map(([id, e]) => { const [sx, sy] = spot(e.x, e.z); return {sx, sy, id, e}; });
+const plays = () => plan && !trouble && !state.over && !state.next && !state.paused && !state.menu && blind < now;
+const above = () => plan && !trouble && !state.over && state.next && !state.paused && !state.menu; // they shop, and this is the floor over their heads
+const enough = cost => { if (state.blood >= cost - .01 || above()) return true; refused = now; say('YOUR HAND IS EMPTY'); noise('no'); buzz(15); return false; };
+const floor_at = ([u, v]) => plan.at(floor(u), floor(v));
+const at_edge = ([u, v]) => { const a = floor(u), b = floor(v); return plan.at(a, b) === ' ' || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => plan.at(a + i, b + j) === ' '); };
+// From the edge and inwards, as in game/haunt.gd: a hand comes over it, instead of a crack.
+const from_edge = ([u, v], [x, y]) => { const a = floor(u), b = floor(v), l = hypot(x - u, y - v) || 1; return !plan.inside && !plan.rig && (plan.at(a, b) === ' ' || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => plan.at(a + i, b + j) === ' ' && -((x - u) * i + (y - v) * j) / l > .7)); };
+const is_open = ([u, v]) => !plan.inside || plan.open.has(floor(u) + ',' + floor(v));
+const on_hand = (x, y) => y > H - low0 - 128 && abs(x - W / 2) < 62;
+
+canvas.addEventListener('pointerdown', e => {
+	e.preventDefault();
+	if (!e.isPrimary) return;
+	wake_sound();
+	stay_awake();
+	const x = e.clientX, y = e.clientY;
+	if (trouble) { if (wait > 1 && trouble !== 'out') wait = .2; return; }
+	if (!started) { if (plan && now > deadline) { started = true; started_at = now; shake = 14; noise('lands'); buzz(40); chips(x, y, 40, '#9da7a1', 260, 8); } return; }
+	if (y < top0 + 62 && x > W * .5) { // the tag with your name: another one
+		name_now = (name_now + 1) % NAMES.length; tag_turns = now; noise('scrape'); send(HELLO, name_now); if (state.over || state.menu) done.clear(); return; // and somebody new has to be told what to do
+	}
+	if (!state.menu && !state.paused && on_hand(x, y)) { touch = {x, y, x0: x, y0: y, at: now, what: 'hand', cost: 0}; return; }
+	if (state.over) return;
+	if (state.menu || state.paused) { send(TAP, 0, 0); ring(x, y, 50, BONE); chips(x, y, 10, '#4a3522'); noise('knock'); return; }
+	if (!plays() && !above()) return;
+	const near_it = [...doors().filter(d => d.state !== 3 || above()), ...lamps().filter(l => !l.dark)], it = near(near_it, x, y, 27), one = above() ? null : near(crowd().filter(c => !c.e.rising && PUPPETS.includes(c.e.kind)), x, y, 30);
+	const far = o => o ? hypot(o.sx - x, o.sy - y) : 1e9;
+	// What it is isn't decided yet. A tap is for a lamp or a door, whoever stands in front of it. Holding still is for one of them.
+	touch = {x, y, x0: x, y0: y, at: now, what: 'finger', from: under(x, y), it, it_far: far(it), one, one_far: far(one), sent: 0, cost: it ? 1 : 0};
+	ring(x, y, 26, it || one ? AMBER : DIM, .35, 2);
+}, {passive: false});
+canvas.addEventListener('pointermove', e => {
+	e.preventDefault();
+	if (!touch || !e.isPrimary) return;
+	touch.x = e.clientX; touch.y = e.clientY;
+	const t = touch, far = hypot(t.x - t.x0, t.y - t.y0);
+	if (t.what === 'finger' && far > 13) {
+		if (t.it?.kind === 'door' && t.it_far < s * .72 && t.it_far <= t.one_far + 6) { slam(t.it); touch = null; }
+		else if (t.one && t.one_far < 17) t.what = 'one';
+		else { t.what = 'line'; }
+	}
+	if (touch?.what === 'line') {
+		t.slap = from_edge(t.from, under(t.x, t.y)); t.cost = t.slap ? COSTS.slap : COSTS.line;
+		t.end = runs_to(t);
+		const [x, y] = on(...t.end);
+		if (hypot(x - (t.lx ?? t.x0), y - (t.ly ?? t.y0)) > 8) { t.lx = x; t.ly = y; chips(x, y, 3, plan.stone, 45, 3); if (now - (t.heard ?? 0) > .06) { t.heard = now; noise('scrape'); } }
+	}
+}, {passive: false});
+const lift = e => {
+	if (started) wake_sound(); // an iPhone only lets a page make sound when the finger goes up
+	if (!touch || !e.isPrimary) return;
+	const t = touch, held = now - t.at;
+	touch = null;
+	if (t.what === 'hand') { if (held < .4) laugh(); return; }
+	if (!plays() && !above()) return;
+	const there = metres(...t.from);
+	if (t.what === 'one') { if (t.took) send(DROP); }
+	else if (t.what === 'finger') {
+		if (t.it?.kind === 'door') slam(t.it);
+		else if (t.it) { if (enough(1)) { send(TAP, t.it.x * 100, t.it.z * 100); noise('scrape'); } }
+		else if (t.one) { const c = them.get(t.one.id); if (c) send(TAP, c.x * 100, c.z * 100); }
+		else send(TAP, there[0] * 100, there[1] * 100);
+	} else if (t.what === 'line' && t.end) {
+		if (!enough(t.cost)) return;
+		const b = metres(...t.end);
+		send(LINE, there[0] * 100, there[1] * 100, b[0] * 100, b[1] * 100);
+		drafts.push({from: t.from, end: t.end, slap: t.slap, born: now});
+		done.add(t.slap ? 'slap' : 'rise');
+	} else if (t.what === 'press' && t.hangs) { if (enough(COSTS.sky)) { send(PRESS, there[0] * 100, there[1] * 100); noise('dig'); buzz(30); } }
+};
+canvas.addEventListener('pointerup', lift);
+canvas.addEventListener('pointercancel', () => { if (touch?.took) send(DROP); touch = null; });
+for (const what of ['touchstart', 'touchmove', 'gesturestart', 'contextmenu', 'dblclick']) document.addEventListener(what, e => e.preventDefault(), {passive: false});
+const slam = door => { if (enough(1)) { send(TAP, door.x * 100, door.z * 100); noise('scrape'); buzz(10); } };
+function laugh() {
+	if (now - laughed < 4.2) return;
+	if (!state.laugh) { refused = now; say('BITE THEM FIRST, OR MAKE THEM JUMP'); noise('no'); return; }
+	laughed = now; done.add('laugh'); send(LAUGH); buzz([60, 90, 60, 90, 60, 90, 60]);
+	for (let k = 0; k < 5; k++) setTimeout(() => { noise('laugh'); shake = max(shake, 4); }, k * 210);
+}
+const drafts = []; // where a finger scratched, until the floor breaks open
+// Where a crack would really end, as in game/haunt.gd: straight, not through a wall, and no further than it runs.
+function runs_to(t) {
+	const to = under(t.x, t.y), l = hypot(to[0] - t.from[0], to[1] - t.from[1]) || .01, way = [(to[0] - t.from[0]) / l, (to[1] - t.from[1]) / l];
+	let begun = false, good = null, first = 0;
+	const most = t.slap ? 99 : l;
+	for (let k = 0; k <= most && k - first <= LONGEST / 2; k += .12) {
+		const p = [t.from[0] + way[0] * k, t.from[1] + way[1] * k], c = floor_at(p), solid = c === ' ' || c === '#' || c === '/';
+		if (!begun) { if (!solid) { begun = true; first = k; } else if (k > l) break; else continue; }
+		if (solid) break;
+		if (t.slap && k > max(l, first + 2.6)) break;
+		if (c !== 'c' || t.slap) good = p;
+	}
+	return good ?? t.from;
+}
+// What lightning would hit, as in game/haunt.gd: the tallest there is around a finger. {x, z, sx, sy, them, wall}
+function tallest(at) {
+	const [x, z] = metres(...at), all = [], cu = floor(at[0]), cv = floor(at[1]);
+	for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) if (plan.at(cu + i, cv + j) === '#') { const [wx, wz] = metres(cu + i + .5, cv + j + .5); all.push({x: wx, z: wz, high: 4, wall: true}); }
+	for (const l of plan.lamps) all.push({x: l[0] / 100, z: l[1] / 100, high: l[2] / 100 + .2, wall: true});
+	for (const p of people) if (!p.down) all.push({x: p.x, z: p.z, high: 1.85, you: true});
+	for (const e of them.values()) if (!e.rising && TALL[e.kind]) all.push({x: e.x, z: e.z, high: e.crawls ? .6 : TALL[e.kind]});
+	let best = null, most = -9;
+	for (const a of all) { const far = hypot(a.x - x, a.z - z), high = a.high - far * .02; if (far < STRIKES && high > most) { most = high; best = a; } }
+	if (best) [best.sx, best.sy] = spot(best.x, best.z);
+	return best;
+}
+function holding() { // while a finger stays down
+	if (!touch) return;
+	const t = touch, held = now - t.at;
+	if (t.what === 'hand') { // full, and held: it closes
+		if (held > .4 && state.blood < FULL - .05 && !state.over) { if (!t.said) { t.said = true; refused = now; say('ALL FIVE FULL, AND IT IS NIGHT'); noise('no'); } }
+		else if (held > .4 && plays()) { shake = max(shake, 3 * held); if (random() < .3) chips(W / 2 + some(-40, 40), H - low0 - 70, 2, VEIN, 90, 4); if (held > 1.15) { send(FIST); buzz(200); noise('slam'); touch = null; } }
+		return;
+	}
+	if (!plays() && !above()) { touch = null; return; }
+	if (t.what === 'finger' && held > .16 && t.one) t.what = 'one';
+	else if (t.what === 'finger' && held > .32) { t.what = 'press'; t.open = is_open(t.from); t.cost = t.open ? COSTS.sky : COSTS.press; }
+	if (t.what === 'one') {
+		const e = them.get(t.one.id);
+		if (!e) { touch = null; return; }
+		if (!t.took) { if (!enough(COSTS.hold)) { touch = null; return; } t.took = true; t.cost = COSTS.hold; noise('snap'); buzz(20); }
+		if (now - t.sent > .24) { t.sent = now; const [a, b] = metres(...under(t.x, t.y)); send(HOLD, t.one.id, a * 100, b * 100); }
+	} else if (t.what === 'press') {
+		if (t.open) { t.from = under(t.x, t.y); t.hangs = held > .75; } // it hangs there until you let go, and goes where your finger goes
+		if (random() < .5) chips(t.x + some(-20, 20), t.y + some(-20, 20), 1, t.open ? '#9fdcff' : plan.stone, 30, 3);
+		if (t.open || held < .75) return;
+		const [a, b] = metres(...t.from);
+		if (enough(t.cost)) { send(PRESS, a * 100, b * 100); noise('dig'); buzz(30); }
+		touch = null;
+	}
+}
+let awake = null;
+const stay_awake = async () => { try { if (!awake || awake.released) awake = await navigator.wakeLock?.request('screen'); } catch {} };
+
+// --- Drawing it ---
+let started_at = 0, tag_turns = -9, back = null;
+function backdrop() { // the tomb it's all scratched into, and far down the city
+	const g = back = sheet(W, H), rnd = dice(31);
+	g.fillStyle = '#0a0c0e'; g.fillRect(0, 0, W, H);
+	const street = 58, off = [rnd() * street, rnd() * street];
+	for (let y = -street; y < H + street; y += street) for (let x = -street; x < W + street; x += street) for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { // roofs of the other towers, and between them the streets
+		const w = 17 + rnd() * 5, h = 17 + rnd() * 5, a = x + off[0] + 5 + i * 24, b = y + off[1] + 5 + j * 24, up = rnd();
+		blocks(g, a, b, w, h, 5, '#2b343a', .5, rnd, .5 + up * .5);
+		if (up > .75) { g.fillStyle = 'rgba(255,50,30,.7)'; g.fillRect(a + w / 2, b + h / 2, 2, 2); }
+		for (let k = 0; k < 5; k++) { g.fillStyle = rnd() < .7 ? 'rgba(255,176,86,.55)' : 'rgba(150,205,235,.45)'; g.fillRect(a + (rnd() < .5 ? 0 : w - 1.5), b + rnd() * h, 1.6, 2); }
+	}
+	for (let y = off[1] - street; y < H; y += street) for (let x = 0; x < W; x += 7) if (rnd() < .4) { g.fillStyle = rnd() < .5 ? 'rgba(255,225,160,.32)' : 'rgba(255,50,30,.36)'; g.fillRect(x, y + 1 + rnd() * 3, 2, 1.4); }
+	for (let x = off[0] - street; x < W; x += street) for (let y = 0; y < H; y += 7) if (rnd() < .4) { g.fillStyle = rnd() < .5 ? 'rgba(255,225,160,.32)' : 'rgba(255,50,30,.36)'; g.fillRect(x + 1 + rnd() * 3, y, 1.4, 2); }
+	const r = g.createRadialGradient(W / 2, H * .45, W * .3, W / 2, H * .45, H * .7);
+	r.addColorStop(0, 'rgba(6,8,10,.1)'); r.addColorStop(1, 'rgba(4,5,6,.8)');
+	g.fillStyle = r; g.fillRect(0, 0, W, H);
+}
+function one_of_them(c) {
+	const {e, sx, sy} = c, big = {brute: 1.75, boss: 2.6, hurler: 2.6, climber: 3, wheel: 3, runner: .92, crow: .7, leech: .55, floater: 1.35, gargoyle: 1.3}[e.kind] ?? 1.05, m = max(s, 20) * .43 * big;
+	const skin = {runner: '#d8b89a', spitter: '#a8c47a', host: '#cfa8a0', brute: '#b9b096', summoner: '#c9a0dc', necromancer: '#9adcb0', floater: '#b8c48a', gargoyle: '#8a9294', crow: '#2a2c30', leech: '#c0584a', boss: '#d8c8a8', hurler: '#d8a898'}[e.kind] ?? '#cfd4bd';
+	const [du, dv] = plan.turned ? [cos(e.way), sin(-e.way) * -1] : [sin(e.way), -cos(e.way)];
+	e.step += (e.fast ?? 0) * .05 + .02;
+	ctx.save();
+	ctx.translate(sx, sy);
+	if (e.rising) { // only what's out of the ground yet
+		chips_now(sx, sy);
+		ctx.globalAlpha = .75;
+	}
+	ctx.rotate(atan2(dv, du) + PI / 2);
+	const f = (x, y, w, h, color) => { ctx.fillStyle = color; ctx.fillRect(x * m - w * m / 2, y * m - h * m / 2, w * m, h * m); };
+	const a = sin(e.step * 2.1), jerk = e.wild ? sin(now * 40 + e.born_at * 9) * .06 : 0;
+	if (e.kind === 'crow') {
+		const w = 1.1 + sin(now * 16 + e.born_at * 9) * .5;
+		for (const k of [-1, 1]) { f(k * w * .6, .1, w, .5, '#3a3d44'); f(k * w * 1.05, .3, w * .5, .3, '#24262b'); }
+		f(0, 0, .5, 1.2, skin); f(0, -.8, .25, .35, '#c9a23a');
+	} else if (e.kind === 'leech') for (let k = 0; k < 6; k++) f(sin(now * 9 + k) * .4, k * .42 - 1, .8 - k * .08, .5, k ? skin : '#7a1410');
+	else {
+		ctx.fillStyle = 'rgba(0,0,0,.45)';
+		ctx.beginPath(); ctx.ellipse(m * .12, m * .2, m * 1.15, m * 1.2, 0, 0, TAU); ctx.fill();
+		if (e.kind === 'gargoyle') for (const k of [-1, 1]) { f(k * 1.3, .3, 1.5, .5, '#5a6264'); f(k * 1.9, .7, .7, .8, '#495052'); }
+		const legs = e.crawls ? 1.4 : .75;
+		if (!e.rising) for (const k of [-1, 1]) f(k * .34, .55 + k * a * (e.crawls ? .1 : .45), .34, legs, shade_hex(skin, .42));
+		for (const k of [-1, 1]) { // it feels ahead of it with one hand, then the other
+			const up = e.held ? -1.5 + sin(now * 6 + k) * .2 : -.62 - k * a * .42 - (e.rising ? .4 : 0);
+			f(k * .72 + jerk, up * .5, .3, abs(up) + .3, shade_hex(skin, .72));
+			f(k * .68 + jerk, up - .25, .42, .42, shade_hex(skin, 1.06));
+		}
+		f(jerk, .1, 1.3, .82, shade_hex(skin, .5)); f(jerk, .02, 1.0, .6, shade_hex(skin, .74));
+		if (e.kind === 'host') f(0, .15, .6, .6 + sin(now * 5) * .12, '#a8201a');
+		if (e.kind === 'floater') { ctx.fillStyle = 'rgba(168,196,110,.55)'; ctx.beginPath(); ctx.arc(0, 0, m * (1.1 + sin(now * 2) * .08), 0, TAU); ctx.fill(); }
+		const nod = sin(e.step * 1.3) * .12;
+		f(nod, -.42, .74, .7, shade_hex(skin, 1.1)); f(nod, -.3, .5, .3, shade_hex(skin, .7));
+		c.eyes = [nod, m];
+	}
+	ctx.restore();
+	c.turn = atan2(dv, du) + PI / 2;
+}
+const chips_now = (x, y) => { if (random() < .12) chips(x + some(-6, 6), y + some(-6, 6), 1, '#5a4028', 30, 4); };
+function eyes_of(c) { // over the dark, so you find them there
+	if (!c.eyes) return;
+	const [nod, m] = c.eyes, color = c.e.wild || c.e.held ? '#ff3a20' : '#ffd84a';
+	shine(c.sx, c.sy, s * .55, color, .22);
+	ctx.save(); ctx.translate(c.sx, c.sy); ctx.rotate(c.turn);
+	ctx.fillStyle = color;
+	for (const k of [-1, 1]) ctx.fillRect((nod + k * .2) * m - m * .1, -.68 * m, m * .22, m * .2);
+	ctx.restore();
+}
+const COATS = ['#ffb040', '#5dc8ff', '#ff5a4a', '#7dff8a'];
+function you(p) {
+	const [x, y] = spot(p.x, p.z), big = s * (1.55 + .28 * pulse), dead = p.down || state.over && !rerun;
+	if (state.next) ctx.globalAlpha = .4; // under this floor, somewhere below it
+	shine(x, y, s * (1.6 + pulse * .8), '#ff2a14', dead ? .15 : .5 + pulse * .4);
+	const h = big, w = h * 120 / 128, share = clamp(p.health * .9 + .08);
+	ctx.drawImage(heart(true), x - w / 2, y - h * .56, w, h);
+	if (!dead) { ctx.save(); ctx.beginPath(); ctx.rect(x - w, y - h * .56 + h * (1 - share), w * 2, h * share + 2); ctx.clip(); ctx.drawImage(heart(false), x - w / 2, y - h * .56, w, h); ctx.restore(); }
+	if (people.length > 1) { ctx.fillStyle = COATS[p.id & 3]; ctx.fillRect(x - s * .3, y + h * .52, s * .6, 3); }
+	ctx.globalAlpha = 1;
+}
+function a_door(d) {
+	if (d.state === 3) return;
+	const to = d.state === 0 || d.state === 4 ? 0 : d.state === 1 ? 1.35 : -1.35;
+	doorsAt[d.i] = lerp(doorsAt[d.i] ?? to, to, d.state === 4 ? .55 : .2);
+	const pulls = touch?.what === 'door' && touch.it.i === d.i ? sin(now * 50) * .07 : 0;
+	ctx.save();
+	ctx.translate(d.sx, d.sy - s * .1);
+	if (d.along) ctx.rotate(PI / 2);
+	for (const k of [-1, 1]) {
+		ctx.save();
+		ctx.translate(k * s * .5, 0);
+		ctx.rotate((doorsAt[d.i] + pulls) * k);
+		const a = k > 0 ? -s * .5 : 0, w = s * .5, h = s * .27;
+		ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(a, 0, w, h * 1.1);
+		ctx.fillStyle = '#4a2c12'; ctx.fillRect(a, -h / 2, w, h);
+		ctx.fillStyle = d.state === 4 ? '#e8622c' : '#d09a50'; ctx.fillRect(a + 1, -h / 2 + 1, w - 2, h - 3);
+		ctx.fillStyle = '#5a3a1c'; for (const i of [.14, .36]) ctx.fillRect((k > 0 ? -1 : 1) * s * i - 1, -h / 2, 2.4, h);
+		ctx.restore();
+	}
+	ctx.restore();
+	if (d.state === 4) claw(d.sx, d.sy - s * .1, s * 1.1, .55, 0);
+}
+// Your hand, seen from above it: closing around something. close: 0 open, 1 shut.
+function claw(x, y, size, close, turn, alpha = 1) {
+	ctx.save();
+	ctx.translate(x, y); ctx.rotate(turn); ctx.globalAlpha = alpha;
+	for (let k = 0; k < 5; k++) {
+		const a = (k - 2) * .62 * (1 - close * .35) - PI / 2, r = size * lerp(1.15, .48, close);
+		ctx.strokeStyle = '#6a6a60'; ctx.lineWidth = size * .2; ctx.lineCap = 'butt';
+		ctx.beginPath(); ctx.moveTo(cos(a) * size * .2, sin(a) * size * .2 + size * .25); ctx.lineTo(cos(a) * r, sin(a) * r + size * .25); ctx.lineTo(cos(a) * r * .8 * (1 - close * .5), sin(a) * r + size * .25 + size * .4 * close); ctx.stroke();
+		ctx.strokeStyle = VEIN; ctx.lineWidth = max(1.5, size * .05);
+		ctx.beginPath(); ctx.moveTo(cos(a) * size * .2, sin(a) * size * .2 + size * .25); ctx.lineTo(cos(a) * r * .9, sin(a) * r * .9 + size * .25); ctx.stroke();
+	}
+	ctx.fillStyle = '#77776c'; ctx.fillRect(-size * .3, size * .05, size * .6, size * .46);
+	ctx.restore();
+}
+
+function light() { // what's lit by lamps, by where they look, and by what you do
+	const g = dark, k = 1 / LIGHT;
+	g.globalCompositeOperation = 'source-over';
+	const dead_of_night = now - night > 1.3 && now - night < 3.3; // you've closed your fist
+	g.fillStyle = dead_of_night ? '#050506' : state.next ? '#4f6078' : plan.inside ? '#626972' : '#7a8693';
+	g.fillRect(0, 0, W, H);
+	g.globalCompositeOperation = dead_of_night ? 'destination-over' : 'lighter';
+	g.save(); g.scale(k, k);
+	const breath = 1 + .12 * sin(now * 1.15);
+	for (const l of lamps()) if (!l.dark) { const wobble = 1 + .06 * sin(now * 9 + l.i * 3) * sin(now * 5.3 + l.i); shine(l.sx, l.sy + s * .3, s * 5.4 * breath, '#' + plan.lamp, .85 * wobble, g); }
+	for (const p of people) {
+		const [x, y] = spot(p.x, p.z), [du, dv] = plan.turned ? [cos(p.way), sin(p.way)] : [sin(p.way), -cos(p.way)], a = atan2(dv, du);
+		if (!p.down && (!state.over || rerun) && !state.next) { // where they look, there's light
+			const r = g.createRadialGradient(x, y, 0, x, y, s * 6.5);
+			r.addColorStop(0, 'rgba(255,240,205,.55)'); r.addColorStop(1, 'rgba(255,240,205,0)');
+			g.fillStyle = r;
+			g.beginPath(); g.moveTo(x, y); g.arc(x, y, s * 6.5, a - .62, a + .62); g.fill();
+		}
+		shine(x, y, s * 2.2, '#ff5a30', .5, g);
+	}
+	if (touch) shine(touch.x, touch.y, s * 1.8, '#ff6a30', .5, g);
+	g.restore();
+	g.globalCompositeOperation = 'source-over';
+	ctx.globalCompositeOperation = 'multiply';
+	ctx.imageSmoothingEnabled = true;
+	ctx.drawImage(g.canvas, 0, 0, W, H);
+	ctx.globalCompositeOperation = 'source-over';
+}
+
+function map() {
+	if (!plan) return;
+	follow(1 - .02 ** dt);
+	const t = clamp((now - seen) / .3), again = rerun && now > rerun.from;
+	if (again) play_tape();
+	else for (const p of people) { [p.x, p.z] = [0, 1].map(i => lerp(p.from[i], p.to[i], t)); p.way = p.from[2] + atan2(sin(p.to[2] - p.from[2]), cos(p.to[2] - p.from[2])) * t; }
+	for (const e of them.values()) if (e.to) { [e.x, e.z] = [0, 1].map(i => lerp(e.from[i], e.to[i], t)); e.way = e.from[2] + atan2(sin(e.to[2] - e.from[2]), cos(e.to[2] - e.from[2])) * t; }
+	const [x, y] = on(0, 0), f = field();
+	ctx.save();
+	ctx.drawImage(stone.canvas, x, y, plan.gw * s, plan.gh * s);
+	ctx.drawImage(gore.canvas, x, y, plan.gw * s, plan.gh * s);
+	for (const c of cracks) if (c.deed !== 'slap' && now > c.born) crack(c);
+	for (const d of drafts) scratch(ctx, on(...d.from), on(...d.end), 4, `rgba(233,224,201,${clamp(1 - (now - d.born) / .8)})`, dice(5), 0);
+	const all = crowd().sort((a, b) => a.sy - b.sy);
+	light();
+	doors().forEach(a_door);
+	all.forEach(one_of_them); // pale, wherever they are
+	all.forEach(eyes_of);
+	for (const l of lamps()) {
+		if (l.dark && lampsHeld >> l.i & 1) { claw(l.sx, l.sy, s * .62, 1, 0, .95); continue; }
+		if (l.dark) { ctx.fillStyle = '#0c0b0a'; ctx.fillRect(l.sx - s * .15, l.sy - s * .16, s * .3, s * .34); ctx.fillStyle = '#4b4a44'; ctx.fillRect(l.sx - s * .09, l.sy - s * .1, s * .18, s * .22); continue; }
+		const wobble = sin(now * 11 + l.i * 2) * 1.2;
+		shine(l.sx, l.sy, s * .95, '#' + plan.lamp, .75);
+		ctx.fillStyle = '#' + plan.lamp;
+		ctx.beginPath(); ctx.moveTo(l.sx - s * .15, l.sy + s * .14); ctx.quadraticCurveTo(l.sx - s * .2, l.sy - s * .1, l.sx + wobble, l.sy - s * .36); ctx.quadraticCurveTo(l.sx + s * .2, l.sy - s * .1, l.sx + s * .15, l.sy + s * .14); ctx.fill();
+		ctx.fillStyle = '#fff6dc'; ctx.fillRect(l.sx - s * .06, l.sy - s * .06, s * .12, s * .18);
+	}
+	for (const c of all) if (c.e.held && touch?.what === 'one') for (const k of [-6, 0, 6]) { ctx.strokeStyle = VEIN; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(c.sx + k, c.sy); ctx.quadraticCurveTo((c.sx + touch.x) / 2 + k * 2, min(c.sy, touch.y) - 26, touch.x, touch.y - 8); ctx.stroke(); }
+	people.forEach(you);
+	if (trap) a_trap();
+	for (const c of cracks) if (c.deed === 'slap') slap_down(c); else if (c.deed === 'rise') comes_out(c);
+	for (const c of claws) { const u = (now - c.born) / c.life, [a, b] = spot(c.x, c.z); if (c.deed === 'sky') { for (let k = 0; k < 3; k++) spark(a, b, s * 2.5 * (1.15 - u), k + floor(now * 14)); } else claw(a, b - s * .2, s * lerp(2.2, .8, smooth(0, .8, u)), smooth(.4, 1, u), sin(c.born * 9) * .4, smooth(0, .25, u)); }
+	for (const b of bolts) bolt(b);
+	aims();
+	ctx.restore();
+	for (const [y, h, from, to] of [[0, f.y + 8, .92, 0], [H - low0 - 170, 170 + low0, 0, .92]]) { // your name and your hand are in front of it
+		const r = ctx.createLinearGradient(0, y, 0, y + h);
+		r.addColorStop(0, `rgba(8,9,9,${from})`); r.addColorStop(.6, `rgba(8,9,9,${lerp(from, to, .5) + .15})`); r.addColorStop(1, `rgba(8,9,9,${to})`);
+		ctx.fillStyle = r; ctx.fillRect(-20, y, W + 40, h + 20);
+	}
+}
+// What waits for them on the floor above: a hand that opens and closes where you put it.
+function a_trap() {
+	const {deed, at, to} = trap, [x, y] = spot(...at), [u, v] = spot(...to), breathes = .5 + .25 * sin(now * 2.6);
+	if (['rise', 'steam', 'slap'].includes(deed)) { ctx.setLineDash([7, 6]); ctx.strokeStyle = VEIN; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(u, v); ctx.stroke(); ctx.setLineDash([]); }
+	const [a, b] = ['rise', 'steam', 'slap'].includes(deed) ? [u, v] : [x, y];
+	shine(a, b, s * 1.6, VEIN, .3 + .2 * sin(now * 2.6));
+	claw(a, b, s * .85, breathes, 0, .95);
+}
+// The hand that comes out at the end of a crack.
+function comes_out(c) {
+	const t = now - c.born - c.takes, [x, y] = spot(c.x, c.z);
+	if (t < 0) { const r = s * (.5 + .12 * sin(now * 18)); ctx.strokeStyle = VEIN; ctx.lineWidth = 2.5; ctx.beginPath(); for (let k = 0; k < 9; k++) ctx.lineTo(x + cos(k * TAU / 8) * r * (k % 2 ? 1 : .7), y + sin(k * TAU / 8) * r * (k % 2 ? 1 : .7)); ctx.stroke(); return; }
+	if (!c.out) { c.out = true; shake = max(shake, 7); chips(x, y, 22, '#5a4028', 170, 7); noise('dig'); buzz(35); }
+	if (t < 1.6) claw(x, y, s * 1.1 * smooth(0, .12, t), smooth(.4, .8, t) * .9, sin(c.born * 7) * .3, 1 - smooth(1.2, 1.6, t));
+}
+// A giant's, from above, as in game/stone_hand.gd. x, y: its wrist. u: how many pixels of its size, turn: which way it reaches.
+function giant(x, y, u, turn, close = 0, alpha = 1) {
+	const rnd = dice(12), stone_ = (a, b, w, h) => { for (let k = 0; k < h; k += u * .13) for (let i = 0; i < w - .5; i += u * .15) { ctx.fillStyle = shade('#8b8c80', .6 + rnd() * .45); ctx.fillRect(a + i, b - k - min(u * .13, h - k), min(u * .15, w - i) + .5, min(u * .13, h - k) + .5); } };
+	const vein = (...p) => { ctx.strokeStyle = VEIN; ctx.lineWidth = max(1.6, u * .035); ctx.lineJoin = 'miter'; ctx.beginPath(); for (let i = 0; i < p.length; i += 2) ctx.lineTo(p[i] * u, p[i + 1] * u); ctx.stroke(); };
+	ctx.save(); ctx.translate(x, y); ctx.rotate(turn); ctx.globalAlpha = alpha;
+	stone_(-.36 * u, .04 * u, .72 * u, .66 * u);
+	for (const [a, long, wide] of [[-.27, .8, -.16], [-.09, .95, -.04], [.09, .92, .06], [.27, .72, .18]]) { ctx.save(); ctx.translate(a * u, -.6 * u); ctx.rotate(wide); stone_(-.08 * u, 0, .16 * u, long * u * (1 - close * .45)); vein(0, 0, a * .1, -long * .4 * (1 - close * .45), 0, -long * .75 * (1 - close * .45)); ctx.restore(); }
+	ctx.save(); ctx.translate(.34 * u, -.2 * u); ctx.rotate(.85); stone_(-.08 * u, 0, .17 * u, .5 * u); ctx.restore();
+	for (const a of [-.27, -.09, .09, .27]) vein(a * .3, 0, a * .4, -.25, a, -.42, a, -.6);
+	ctx.restore();
+}
+// The big one: over the edge, up, and flat down on them.
+function slap_down(c) {
+	const t = now - c.born, from = spot(c.x0, c.z0), to = spot(c.x, c.z), a = atan2(to[1] - from[1], to[0] - from[0]), long = hypot(to[0] - from[0], to[1] - from[1]), u = clamp(long / s * 2 / 1.6, 2.2, 3.5) * s / 2, turn = a + PI / 2;
+	const down = smooth(1.55, 1.75, t), back = smooth(2.7, 3.9, t), up = smooth(.95, 1.5, t) * (1 - down), lies = (long - u * 1.42) / long, at = lerp(lerp(-u * .75 / long, lies, max(up * .45, down)), -u * 1.3 / long, back);
+	const x = lerp(from[0], to[0], at), y = lerp(from[1], to[1], at), size = u * (1 + .3 * up);
+	if (t < 1.75) { ctx.globalAlpha = .7; ctx.save(); ctx.translate(to[0] - cos(a) * u * 1.42, to[1] - sin(a) * u * 1.42); ctx.rotate(turn); const g = smooth(0, 1.5, t) * u; ctx.fillStyle = '#000'; ctx.fillRect(-.38 * g, -.66 * g, .76 * g, .7 * g); for (const [b, l] of [[-.32, .8], [-.11, .95], [.1, .92], [.32, .72]]) ctx.fillRect((b - .08) * g, -(.6 + l) * g, .17 * g, l * g); ctx.restore(); ctx.globalAlpha = 1; }
+	// Its arm, from far below.
+	const x0 = from[0] - cos(a) * u * 2.6, y0 = from[1] - sin(a) * u * 2.6, many = 9, rnd = dice(3);
+	for (let k = 0; k <= many; k++) { const w = u * lerp(.62, .4, k / many); ctx.save(); ctx.translate(lerp(x0, x, k / many), lerp(y0, y, k / many)); ctx.rotate(turn); ctx.fillStyle = shade('#7f8075', .55 + rnd() * .4); ctx.fillRect(-w / 2, -hypot(x - x0, y - y0) / many * .6, w, hypot(x - x0, y - y0) / many * 1.2); ctx.restore(); }
+	for (const k of [-.12, .02, .13]) { ctx.strokeStyle = VEIN; ctx.lineWidth = 2; ctx.beginPath(); for (let i = 0; i <= many; i++) { const o = (k + (rnd() - .5) * .06) * u; ctx.lineTo(lerp(x0, x, i / many) - sin(a) * o, lerp(y0, y, i / many) + cos(a) * o); } ctx.stroke(); }
+	giant(x, y, size, turn, t < .95 ? .7 : .1 + .4 * back);
+}
+const spark = (x, y, r, seed) => { const rnd = dice(seed * 77), a = rnd() * TAU; ctx.strokeStyle = '#bfe8ff'; ctx.lineWidth = 2; ctx.beginPath(); for (let k = 0; k < 5; k++) ctx.lineTo(x + cos(a + k * .3) * r * (.8 + rnd() * .4), y + sin(a + k * .3) * r * (.8 + rnd() * .4)); ctx.stroke(); };
+function bolt(b) {
+	const rnd = dice(b.seed), u = (now - b.born) / .5;
+	for (const [wide, color] of [[9, 'rgba(120,190,255,.5)'], [3.5, '#fff']]) {
+		const r2 = dice(b.seed);
+		ctx.strokeStyle = color; ctx.lineWidth = wide * (1 - u); ctx.beginPath(); ctx.moveTo(b.x + 40, 0);
+		for (let k = 1; k <= 9; k++) ctx.lineTo(lerp(b.x + 40, b.x, k / 9) + (k < 9 ? (r2() - .5) * 60 : 0), b.y * k / 9);
+		ctx.stroke();
+	}
+}
+// The floor breaks open along where the finger went.
+function crack(c) {
+	const u = clamp((now - c.born) / c.takes), many = max(2, ceil_(c.line.length * u)), fade = 1 - smooth(5, 7, now - c.born), rnd = dice(floor(c.born * 1000));
+	ctx.globalAlpha = fade;
+	const p = c.line.slice(0, many).map(q => on(...q));
+	for (const [wide, color] of [[s * .42, '#0a0806'], [s * .2, '#6a1408'], [s * .08, VEIN]]) { ctx.strokeStyle = color; ctx.lineWidth = wide; ctx.lineJoin = 'miter'; ctx.beginPath(); p.forEach(([x, y], k) => ctx.lineTo(x + (k % 2 ? 1 : -1) * s * .07, y + (k % 3 - 1) * s * .06)); ctx.stroke(); }
+	for (const [x, y] of p) for (let k = 0; k < 2; k++) { const size = s * (.14 + rnd() * .22); ctx.fillStyle = shade('#5a4028', .5 + rnd() * .8); ctx.fillRect(x + (rnd() - .5) * s * .9 - size / 2, y + (rnd() - .5) * s * .9 - size / 2, size, size); }
+	ctx.globalAlpha = 1;
+	if (u < 1) { const [x, y] = p[p.length - 1]; if (random() < .6) chips(x, y, 3, '#5a4028', 110, 5); shake = max(shake, 2); }
+}
+const ceil_ = Math.ceil;
+
+// What your finger is about to do.
+function aims() {
+	if (!touch) return;
+	const t = touch, held = now - t.at, can = state.blood >= t.cost || above();
+	if (t.what === 'line' && t.end) {
+		const [a, b] = on(...t.from), [x, y] = on(...t.end), rnd = dice(3), many = max(2, round(hypot(x - a, y - b) / 11)), p = [...Array(many + 1).keys()].map(k => [lerp(a, x, k / many) + (k % many ? (rnd() - .5) * 9 : 0), lerp(b, y, k / many) + (k % many ? (rnd() - .5) * 9 : 0)]);
+		if (t.slap) { ctx.save(); ctx.translate(a, b); ctx.rotate(atan2(y - b, x - a) + PI / 2); ctx.restore(); const long = hypot(x - a, y - b), u = clamp(long / s * 2 / 1.6, 2.2, 3.5) * s / 2, w = atan2(y - b, x - a); giant(x - cos(w) * u * 1.42, y - sin(w) * u * 1.42, u, w + PI / 2, .1, can ? .7 : .3); }
+		if (!t.slap) for (const [wide, color] of [[10, '#0a0806'], [4, can ? VEIN : '#6a645a']]) { ctx.strokeStyle = color; ctx.lineWidth = wide; ctx.beginPath(); p.forEach(q => ctx.lineTo(...q)); ctx.stroke(); }
+		if (!t.slap && !plan.rig) claw(x, y, s * .9, .35 + .15 * sin(now * 9), 0, can ? .9 : .35); // here it comes out
+	} else if (t.what === 'press') {
+		const u = clamp((held - .3) / .45), g = t.from.map(floor), [x, y] = t.open ? [t.x, t.y] : on(g[0] + .5, g[1] + .5);
+		if (!t.open) { ctx.strokeStyle = BONE; ctx.lineWidth = 3; const r = s * lerp(1.5, .55, u); ctx.save(); ctx.translate(x, y); ctx.rotate((1 - u) * .8); ctx.strokeRect(-r, -r, r * 2, r * 2); ctx.restore(); return; }
+		for (let k = 0; k < 4; k++) spark(x, y, lerp(s * STRIKES / 2 + 26, s * STRIKES / 2, u), k + floor(now * 16) * 5);
+		const hits = tallest(t.from);
+		if (!hits) return;
+		const r = s * (.75 + .1 * sin(now * 22)), color = hits.you ? '#ff3a20' : '#bfe8ff';
+		shine(hits.sx, hits.sy, s * 1.8, color, .7); spark(hits.sx, hits.sy, s * .6, floor(now * 20)); spark(hits.sx, hits.sy, s * .8, floor(now * 20) + 7);
+		ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.strokeRect(hits.sx - r, hits.sy - r, r * 2, r * 2);
+		if (t.hangs) say(hits.you ? 'IT TAKES THEM. LET GO' : hits.wall ? 'THE WALL TAKES IT' : 'ONE OF YOURS. IT GOES WILD');
+	} else if (t.what === 'finger' && t.it) { const r = 24 + sin(now * 20) * 2; ctx.strokeStyle = AMBER; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(t.it.sx, t.it.sy, r, now * 3, now * 3 + 4.6); ctx.stroke(); }
+}
+
+// --- Your hand, at the bottom: five fingers, each full of blood is one thing you can do. Full, it's a fist ---
+function hand() {
+	const x = W / 2, y = H - low0 - 8, u = 1.0, full = shown_blood >= FULL - .05, no = max(0, 1 - (now - refused) / .4), cost = above() ? 0 : touch?.cost ?? 0;
+	const ha = max(0, 1 - (now - laughed) / 1.1), wobble = no * sin(now * 60) * 7, beats = 1 + pulse * .03 + (full ? .02 * sin(now * 9) : 0);
+	ctx.save();
+	ctx.translate(x + wobble, y - abs(sin((now - laughed) * 15)) * 9 * ha); ctx.scale(u * beats, u * beats);
+	shine(0, -62, 110 + 20 * pulse, '#ff2a10', .1 + .34 * shown_blood / FULL + .3 * veins);
+	const stone_ = (a, b, w, h) => { // each piece is made once and then squeezed
+		const key = 'stone' + round(a) + ',' + round(w);
+		if (!glows[key]) { const g = sheet(w, 60); blocks(g, 0, 0, w, 60, 7, '#8d8f86', .42, dice(round(a * 7 + w))); glows[key] = g.canvas; }
+		ctx.drawImage(glows[key], 0, 0, glows[key].width, glows[key].height * min(h / 60, 1), a, b, w, h);
+	};
+	const vein = (p, share, wide = 4) => { // dark while it's empty, and it fills from the wrist
+		ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+		for (const [color, to, w] of [['#24110e', 1, wide + 2], [shade_hex('#c81a0c', .8 + .5 * veins + .25 * pulse), share, wide], ['#ff7a50', share, wide * .35]]) {
+			if (to <= 0) continue;
+			ctx.strokeStyle = color; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(...p[0]);
+			const whole = p.slice(1).reduce((l, q, i) => l + hypot(q[0] - p[i][0], q[1] - p[i][1]), 0);
+			let left = whole * to;
+			for (let i = 1; i < p.length && left > 0; i++) { const l = hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]), k = min(1, left / l); ctx.lineTo(lerp(p[i - 1][0], p[i][0], k), lerp(p[i - 1][1], p[i][1], k)); left -= l; }
+			ctx.stroke();
+		}
+	};
+	if (touch?.what === 'hand' && full) shine(0, -62, 60 + 260 * clamp(now - touch.at), VEIN, .8);
+	stone_(-27, -34, 54, 48);
+	const BASE = [[-40, -46, -1.05, 34], [-26, -86, -.24, 47], [-8, -90, -.06, 53], [10, -88, .1, 50], [26, -80, .27, 40]]; // the thumb first
+	BASE.forEach(([a, b, turn, long], i) => { // a finger folds down as it fills
+		const f = clamp(shown_blood - i), fold = smooth(.75, 1, f), spent = cost && i >= floor(state.blood + .01) - cost && i < floor(state.blood + .01), l = long * lerp(1, .42, fold), feel = sin(now * 1.7 + i * 1.3) * .05 * (1 - fold);
+		ctx.save();
+		ctx.translate(a, b + (i ? 0 : 6)); ctx.rotate(turn * (1 - fold * .5) + feel + (spent ? sin(now * 34 + i) * .08 : 0));
+		const w = i ? 15 : 17;
+		stone_(-w / 2, -l, w, l + 6); ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(w / 2 - 4, -l, 4, l + 6);
+		for (const k of [.36, .68]) if (fold < .5) { ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillRect(-w / 2, -l * k, w, 2); }
+		if (fold < .6) { ctx.fillStyle = '#3c3d38'; ctx.fillRect(-w * .28, -l - 5, w * .56, 7); }
+		if (fold > .3) { ctx.fillStyle = `rgba(255,255,240,${.18 * fold})`; ctx.fillRect(-w / 2, -l, w, 4); }
+		vein([[0, 6], [sin(i * 7) * 3, -l * .45], [0, -l * .86]], f, 4);
+		if (spent) { ctx.fillStyle = `rgba(255,190,90,${.35 + .25 * sin(now * 20)})`; ctx.fillRect(-w / 2 - 1, -l - 1, w + 2, l + 6); }
+		ctx.restore();
+	});
+	stone_(-37, -88, 72, 58); ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.fillRect(-37, -36, 72, 6); ctx.fillRect(29, -88, 6, 58);
+	BASE.forEach(([a, b], i) => vein([[(i - 2) * 5, 6], [(i - 2) * 6, -34], [lerp((i - 2) * 6, a, .6), -56], [a, b + (i ? 4 : 8)]], clamp((shown_blood - i) * 2.2 + (i ? 0 : .3)), 3.5));
+	ctx.restore();
+	if (full) for (let k = 0; k < 1; k++) if (random() < .25) bits.push({x: x + some(-34, 34), y: y - some(40, 95), u: some(-12, 12), v: some(-50, -20), size: some(2, 4), turn: 0, spin: 3, born: now, life: some(.5, 1), color: VEIN});
+	// What you've had of them, scratched beside it: a line for every bite, crossed out in fives, and a skull for each time you got all of them.
+	const mine = state.takes % 256, from = max(0, mine - 45);
+	for (let k = from; k < mine; k++) { const j = k - from, row = floor(j / 15), i = j % 15, x0 = 18 + i * 7 + floor(i / 5) * 5, y0 = H - low0 - 92 + row * 27; k % 5 === 4 ? scratch(ctx, [x0 - 31, y0 + 14], [x0 + 3, y0 + 3], 3, '#c8281a', dice(k), 0) : scratch(ctx, [x0 + k % 3 - 1, y0], [x0 + k * 7 % 3 - 1, y0 + 18], 3, '#a8a08a', dice(k), 0); }
+	for (let k = 0; k < min(state.eaten, 6); k++) skull(W - 32 - k % 3 * 34, H - low0 - 74 + floor(k / 3) * 38, 13);
+}
+function skull(x, y, r) {
+	ctx.fillStyle = BONE; ctx.fillRect(x - r, y - r, r * 2, r * 1.5); ctx.fillRect(x - r * .62, y + r * .45, r * 1.24, r * .55);
+	ctx.fillStyle = '#120a08'; ctx.fillRect(x - r * .66, y - r * .3, r * .5, r * .55); ctx.fillRect(x + r * .16, y - r * .3, r * .5, r * .55); ctx.fillRect(x - r * .1, y + r * .3, r * .2, r * .25);
+	for (const k of [-.3, 0, .3]) ctx.fillRect(x + r * k - 1, y + r * .62, 1.6, r * .4);
+}
+
+function heading() {
+	const y = top0 + 48;
+	if (plan) {
+		if (state.next) { write('THEY SHOP BELOW YOU', 17, y + 30, 11, '#8fb4c8', -1); }
+		const a = 'FLOOR ' + plan.floor, size = 30;
+		write(a, 16, y - 6, size, BONE, -1);
+		write(plan.theme.replace('THE ', ''), 17, y + 12, 11, AMBER, -1);
+	}
+	if (name_now >= 0) { // your tag: tap it to be somebody else
+		const what = NAMES[name_now], size = fits(what, 120, 17), w = width(what, size) + 38, swings = sin(now * 1.3) * .02 + .3 * Math.exp(-(now - tag_turns) * 5) * sin((now - tag_turns) * 22);
+		ctx.save(); ctx.translate(W - 14 - w / 2, top0 + 4); ctx.rotate(swings);
+		ctx.strokeStyle = '#8a7a5a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -30); ctx.lineTo(0, 16); ctx.stroke();
+		ctx.fillStyle = '#6a5c3c'; tag_shape(-w / 2 - 1.5, 9, w + 3, 40); ctx.fillStyle = '#d6c79c'; tag_shape(-w / 2, 10.5, w, 37);
+		ctx.fillStyle = '#1a120c'; ctx.beginPath(); ctx.arc(0, 17, 3, 0, TAU); ctx.fill();
+		write(what, 0, 40, size, '#2b1c12');
+		ctx.restore();
+	}
+}
+const tag_shape = (x, y, w, h) => { const c = 9; ctx.beginPath(); for (const [a, b] of [[x + c, y], [x + w - c, y], [x + w, y + c], [x + w - 1, y + h], [x, y + h - 1], [x, y + c]]) ctx.lineTo(a, b); ctx.fill(); };
+
+// One thing they haven't tried yet, with a mark where they could.
+function hint() {
+	const y = H - low0 - 158;
+	if (now - message_at < 1.5 && message) { const u = (now - message_at) / .12, size = fits(message, W - 40, 24) * (1 + max(0, 1 - u) * .8); ctx.globalAlpha = clamp((1.5 - now + message_at) * 3); write(message, W / 2, y, size, message.startsWith('THEY') ? '#ff5a3a' : BONE); ctx.globalAlpha = 1; return; }
+	if (now - laughed < 1.1) for (let k = 0; k < min(3, (now - laughed) * 5); k++) write('HA', W / 2 + (k - 1) * 92 + sin(now * 30 + k) * 3, y - (k % 2) * 16, 34, '#ff5a3a');
+	if (above() && !touch) { const what = trap ? 'WALK ABOUT. THEY HEAR YOU OVERHEAD' : 'SET A TRAP UP HERE, FOR WHEN THEY COME'; write(what, W / 2, y, fits(what, W - 40, 15), '#c8bfa6'); return; }
+	if (!plays() || touch || now - laughed < 1.1) return;
+	const lamp = ['lamp', 'TAP A LAMP', () => lamps().find(l => !l.dark && near_you(l))], rise = ['rise', plan.rig ? 'SCRATCH A LINE INTO THE FLOOR' : 'SCRATCH THE FLOOR TOWARDS THEM', null], hold = ['hold', 'HOLD ONE OF THEM AND PULL', () => crowd().find(c => !c.e.rising && PUPPETS.includes(c.e.kind))], knock = ['knock', 'KNOCK, AND SEE THEM TURN', null], press = ['roof', plan.inside ? 'PRESS, AND THE ROOF COMES DOWN' : 'PRESS, SLIDE, AND LET THE LIGHTNING GO', null];
+	const todo = [...plan.inside || plan.rig ? [lamp, ['door', 'PULL A DOOR SHUT', () => doors().find(d => d.state === 1 || d.state === 2) ?? doors().find(d => d.state === 0 && near_you(d))], rise, knock, hold, press] : [['slap', 'PULL FROM THE EDGE', an_edge], rise, hold, knock, press, lamp],
+		...state.laugh ? [['laugh', 'TOUCH YOUR HAND TO LAUGH AT THEM', null]] : [], ...state.blood >= FULL - .1 && !plan.rig ? [['dark', 'HOLD YOUR FIST SHUT, AND IT IS NIGHT', null]] : []];
+	const next = todo.find(([what, , where]) => !done.has(what) && (!where || where()));
+	if (!next) return;
+	write(next[1], W / 2, y, fits(next[1], W - 40, 15), '#c8bfa6');
+	const at = next[2]?.();
+	if (at) { const r = 20 + 4 * sin(now * 5); ctx.strokeStyle = AMBER; ctx.lineWidth = 2; for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.arc(at.sx, at.sy, r, now * 1.5 + k * TAU / 3, now * 1.5 + k * TAU / 3 + 1.3); ctx.stroke(); } }
+}
+// The edge that's nearest to them, with some floor behind it.
+function an_edge() {
+	const p = people[0];
+	if (!p) return null;
+	const [u, v] = cell(p.x, p.z);
+	let best = null, least = 1e9;
+	for (let y = 0; y < plan.gh; y++) for (let x = 0; x < plan.gw; x++) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+		if (plan.at(x, y) !== '.' || plan.at(x + i, y + j) !== ' ' || ![1, 2].every(k => '.SPHc'.includes(plan.at(x - i * k, y - j * k)))) continue;
+		const far = hypot(x + .5 - u, y + .5 - v);
+		if (far > 2 && far < least) { least = far; const [sx, sy] = on(x + .5 + i * .35, y + .5 + j * .35); best = {sx, sy, in: [-i, -j]}; }
+	}
+	return best;
+}
+const near_you = at => people.length && hypot(at.x - people[0].x, at.z - people[0].z) < 16;
+
+// Whole words over everything.
+function words(big, small, color = BONE, y = H * .4) {
+	const dim = ctx.createLinearGradient(0, y - 190, 0, y + 190);
+	for (const [at, much] of [[0, 0], [.25, .8], [.75, .8], [1, 0]]) dim.addColorStop(at, `rgba(6,7,6,${much})`);
+	ctx.fillStyle = dim; ctx.fillRect(-20, y - 190, W + 40, 380);
+	const rows = big.split('/'), size = min(...rows.map(r => fits(r, W - 44, 58)));
+	rows.forEach((r, k) => write(r, W / 2, y + (k - rows.length + 1) * size * 1.18, size, color, 0, .16));
+	lines(small, W - 60, 15).forEach((r, k) => write(r, W / 2, y + 36 + k * 23, 15, '#c8bfa6'));
+}
+const TROUBLES = {nocode: ['NO CODE', 'PRESS INVITE THE TOWER IN YOUR GRAVE, AND SCAN THE STONE'], nobody: ['NOBODY/IS HOME', 'THEIR GAME IS SHUT, OR THEY MADE A NEW CODE. TAP TO KNOCK AGAIN'], taken: ['SOMEBODY IS/THE TOWER', 'WAIT YOUR TURN. YOU ARE LET IN WHEN THEY LET GO'], broke: ['THE LINE/BROKE', 'KNOCKING AGAIN'], out: ['THEY THREW/YOU OUT', 'ASK THEM NICELY FOR A NEW CODE'], other: ['SOMEBODY/WAS FASTER', 'THE FRIEND THEY PLAY WITH HAS A TOWER ALREADY']};
+
+// The first thing you see: what you are, and the five things a finger does.
+function title() {
+	const u = started ? clamp((now - started_at) / .55) : 0;
+	if (u >= 1) return;
+	ctx.save();
+	ctx.globalAlpha = 1 - u * .2;
+	ctx.translate(0, u * u * H * 1.1);
+	ctx.drawImage(slab(), 0, 0, W, H);
+	const y = top0 + H * .1, size = fits('THE TOWER', W - 56, 74), dy = min(H * .098, 86);
+	write('YOU ARE', W / 2, y + 8, size * .5, '#14100d', 0, .35);
+	write('THE TOWER', W / 2, y + 16 + size, size, '#8c0f0a', 0, .4);
+	const outside = plan && !plan.inside && !plan.rig, line = ['line', 'SCRATCH THE FLOOR', plan?.rig ? 'STEAM BURSTS OUT OF IT' : 'SOMEBODY CLIMBS OUT'], one = ['one', 'HOLD ONE OF THEM', 'IT GOES WHERE YOU GO'], lamp = ['lamp', 'TAP A LAMP', 'AND IT IS DARK'];
+	const todo = outside ? [['edge', 'PULL FROM THE EDGE', 'A HAND COMES OVER IT'], line, one, ['press', 'PRESS AND SLIDE', 'LIGHTNING TAKES THE TALLEST'], lamp] : [lamp, ['door', 'PULL A DOOR', 'IT SLAMS IN THEIR FACE'], line, ['press', 'PRESS LONG', 'THE ROOF COMES DOWN'], one];
+	todo.forEach(([what, a, b], k) => {
+		const v = y + size + 66 + k * dy;
+		picture(what, 52, v - 2, 24);
+		write(a, 96, v - 3, fits(a, W - 112, 23), '#14100d', -1, .35);
+		write(b, 96, v + 19, fits(b, W - 112, 14.5), '#33312b', -1, .22);
+	});
+	const v = H - low0 - 74, ready = plan && !trouble;
+	if (H - v < 200) write('THEY CAN SHOOT YOUR HAND', W / 2, v - 30, fits('THEY CAN SHOOT YOUR HAND', W - 80, 13), '#5c130d', 0, .25);
+	const what = ready ? 'TOUCH THE STONE' : 'KNOCKING';
+	write(what, W / 2, v + 12, fits(what, W - 90, 27), ready ? (sin(now * 5) > 0 ? '#b3130f' : '#8c0f0a') : '#4a4840', 0, .4);
+	ctx.restore();
+}
+let slab_now = null;
+function slab() { // a gravestone as big as the screen
+	if (slab_now?.width === round(W * R) && slab_now.height === round(H * R)) return slab_now;
+	const g = sheet(W, H), rnd = dice(5);
+	blocks(g, 0, 0, W, H, 12, '#8f9992', .2, rnd);
+	for (let k = 0; k < 40; k++) { const x = rnd() * W, y = rnd() < .5 ? rnd() * 60 : H - rnd() * 90; blocks(g, floor(x / 12) * 12, floor(y / 12) * 12, 12 * ceil_(rnd() * 3), 12, 12, '#5a6e44', .4, rnd, .8); }
+	for (let k = 0; k < 7; k++) { let a = [rnd() * W, rnd() * H]; for (let i = 0; i < 5; i++) { const b = [a[0] + (rnd() - .5) * 60, a[1] + (rnd() - .3) * 60]; scratch(g, a, b, 1.6, 'rgba(20,18,15,.4)', rnd, .2); a = b; } }
+	const r = g.createRadialGradient(W / 2, H * .4, W * .3, W / 2, H * .45, H * .75);
+	r.addColorStop(0, 'rgba(0,0,0,0)'); r.addColorStop(1, 'rgba(10,8,4,.78)');
+	g.fillStyle = r; g.fillRect(0, 0, W, H);
+	return slab_now = g.canvas;
+}
+function picture(what, x, y, r) { // cut into the stone, each a few lines
+	const k = (...p) => { for (let i = 0; i < p.length - 2; i += 2) scratch(ctx, [x + p[i] * r, y + p[i + 1] * r], [x + p[i + 2] * r, y + p[i + 3] * r], 3.4, '#14100d', dice(i + what.length), .3); };
+	if (what === 'lamp') { k(-.45, .9, .45, .9); k(-.5, .3, -.1, -.95, .5, .3, .2, .7, -.25, .7, -.5, .3); }
+	if (what === 'door') { k(-.7, .9, -.7, -.9, .7, -.9, .7, .9); k(-.7, -.9, .2, -.45, .2, 1.1, -.7, .9); k(0, .25, 0, .45); }
+	if (what === 'edge') { k(-1, .9, 1, .9); k(-1, .45, -.45, .45, -.45, .9); k(-.6, .35, -.5, -.5, -.1, -.75, .5, -.6); k(-.2, -.3, .75, -.25); k(-.25, .05, .7, .1); k(-.5, .3, .1, .45, .45, .5); }
+	if (what === 'line') { k(-1, .8, -.5, .4, -.3, .65, .1, .2); k(.15, .5, .2, -.8); k(-.1, -.3, .2, .1); k(.55, -.5, .25, .1); }
+	if (what === 'press') { k(-.8, -.9, .8, -.9); k(-.8, -.9, -.6, -.2, -.1, -.45, .3, 0, .8, -.9); k(-.3, .4, -.3, .7); k(.2, .5, .2, .95); k(.6, .2, .6, .5); }
+	if (what === 'one') { k(0, -1, 0, -.4); k(-.5, -1, -.5, .1); k(.5, -1, .5, .1); k(-.5, .1, 0, 0, .5, .1); k(0, -.3, 0, .5); k(0, .5, -.35, 1); k(0, .5, .35, 1); }
+}
+
+// --- Every frame ---
+let dt = .016, before = 0;
+function frame(t) {
+	requestAnimationFrame(frame);
+	now = t / 1000; dt = clamp(now - before, 0, .05); before = now;
+	if (canvas.clientWidth !== W || canvas.clientHeight !== H || !back) size_up();
+	shown_blood = lerp(shown_blood, state.blood ?? 0, 1 - .01 ** dt); veins = max(veins - dt * 1.2, 0); pulse = max(pulse - dt * 3.4, 0);
+	shake = max(shake - dt * 26, 0); flash = max(flash - dt * 2.4, 0);
+	if (plan && started && now - beat_at > (state.beat ?? 1) && !state.over && !trouble) { beat_at = now; pulse = 1; noise('heart'); const p = people[0]; if (p && !state.menu) { const [x, y] = spot(p.x, p.z); ring(x, y, s * 1.7, '#ff3a20', .55, 1.6); } }
+	if (trouble && !thrown && trouble !== 'nocode') { wait -= dt; if (wait <= 0) { wait = 5; if (!socket || socket.readyState > 1) knock(); } }
+	if (trouble === 'broke' && socket?.readyState === 1 && now - left_at > 15) { const line = socket; socket = null; line.close(); trouble = 'nobody'; wait = 12; } // they shut the game
+	if (!trouble && now - last_word > 10) send(THERE);
+	holding();
+	ctx = screen;
+	ctx.setTransform(R, 0, 0, R, 0, 0);
+	ctx.drawImage(back.canvas, 0, 0, W, H);
+	ctx.translate(some(-1, 1) * shake, some(-1, 1) * shake);
+	if (plan && started) {
+		map();
+		hand();
+		heading();
+		if (trouble) ; else if (state.over && rerun && now > rerun.from) {
+			const what = floor(now / 3.4) % 2 ? 'HAND THE PHONE TO SOMEBODY' : 'THIS IS HOW THEY DIED', y = H - low0 - 158;
+			write(what, W / 2, y, fits(what, W - 40, 21), floor(now / 3.4) % 2 ? BONE : '#ff5a3a');
+			if (now - message_at < 1.5 && message) write(message, W / 2, y - 30, fits(message, W - 40, 15), BONE);
+		} else if (state.over) words('YOU ATE/THEM', 'THEY WILL CLIMB AGAIN', '#e0281a');
+		else if (state.menu || state.paused) words(state.menu ? 'THEY LIE IN/THEIR GRAVE' : 'THEY HID IN/THEIR GRAVE', 'TAP, AND EARTH FALLS ON THEM', BONE);
+		else hint();
+	}
+	for (let i = rings.length - 1; i >= 0; i--) { const r = rings[i], u = (now - r.born) / r.life; if (u >= 1) { rings.splice(i, 1); continue; } ctx.globalAlpha = 1 - u; ctx.strokeStyle = r.color; ctx.lineWidth = r.wide * (1 - u * .6); ctx.beginPath(); const many = 11; for (let k = 0; k <= many; k++) { const a = TAU * k / many, far = r.r * (.2 + .8 * u) * (1 + .09 * sin(k * 5 + r.born * 9)); ctx.lineTo(r.x + cos(a) * far, r.y + sin(a) * far); } ctx.stroke(); ctx.globalAlpha = 1; }
+	for (let i = bits.length - 1; i >= 0; i--) { const b = bits[i], u = (now - b.born) / b.life; if (u >= 1) { bits.splice(i, 1); continue; } b.x += b.u * dt; b.y += b.v * dt; b.u *= .97; b.v = b.v * .97 + 60 * dt; ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.turn + b.spin * u); ctx.globalAlpha = 1 - u * u; ctx.fillStyle = b.color; ctx.fillRect(-b.size / 2, -b.size / 2, b.size, b.size); ctx.restore(); }
+	for (const list of [claws, cracks, bolts, drafts]) for (let i = list.length - 1; i >= 0; i--) if (now - list[i].born > (list[i].life ?? (list === bolts ? .5 : list === drafts ? .8 : 7))) list.splice(i, 1);
+	title();
+	if (trouble) { if (started || trouble !== 'broke') { ctx.fillStyle = 'rgba(5,6,5,.6)'; ctx.fillRect(0, 0, W, H); words(...TROUBLES[trouble]); } }
+	if (blind > now) broken((blind - now) / 3);
+	if (W > H && H < 480) { ctx.fillStyle = 'rgba(5,6,5,.9)'; ctx.fillRect(-20, -20, W + 40, H + 40); words('A TOWER/STANDS UP', 'TURN YOUR PHONE', BONE, H * .5); }
+	if (flash > 0) { ctx.fillStyle = `rgba(235,245,255,${flash * .8})`; ctx.fillRect(-20, -20, W + 40, H + 40); }
+}
+// They shot your hand: the stone in front of your eyes breaks, and for a moment you see nothing.
+function broken(left) {
+	const since = 1 - left;
+	ctx.fillStyle = `rgba(4,3,3,${clamp(left * 2.2, 0, .9)})`; ctx.fillRect(-20, -20, W + 40, H + 40);
+	for (const c of cuts) {
+		const falls = max(0, since * 1.5 - .5 - c.fall) * 3, mid = [0, 1].map(i => c.p.reduce((t, q) => t + q[i], 0) / c.p.length);
+		ctx.save();
+		ctx.globalAlpha = clamp(left * 3);
+		ctx.translate(mid[0] + sin(c.lit * 40) * 4, mid[1] + falls * falls * H * .5); ctx.rotate(sin(c.lit * 70) * (.03 + falls * .5)); ctx.translate(-mid[0], -mid[1]);
+		ctx.beginPath(); c.p.forEach(q => ctx.lineTo(...q)); ctx.closePath();
+		ctx.fillStyle = c.gone ? 'rgba(110,8,4,.62)' : `rgba(${round(120 + c.lit * 60)},${round(128 + c.lit * 58)},${round(120 + c.lit * 55)},${.16 + c.lit * .3})`; ctx.fill();
+		ctx.strokeStyle = c.gone ? '#e0301a' : '#0a0605'; ctx.lineWidth = c.gone ? 1.6 : 2.6; ctx.stroke();
+		ctx.restore();
+	}
+	ctx.globalAlpha = clamp(left * 4);
+	for (const [k, r] of ['THEY SHOT', 'YOUR HAND'].entries()) { const size = fits(r, W - 50, 60); ctx.save(); ctx.translate(W / 2, H * .62 + k * size * 1.15); ctx.rotate(-.05); write(r, 3, 4, size, '#1a0604'); write(r, 0, 0, size, '#f0341c'); ctx.restore(); }
+	ctx.globalAlpha = 1;
+}
+function size_up() {
+	R = min(devicePixelRatio || 1, 2.5);
+	W = canvas.clientWidth; H = canvas.clientHeight;
+	canvas.width = round(W * R); canvas.height = round(H * R);
+	const pad = getComputedStyle(document.body);
+	top0 = parseFloat(pad.paddingTop) || 0; low0 = parseFloat(pad.paddingBottom) || 0;
+	backdrop();
+	fit();
+}
+document.addEventListener('visibilitychange', () => { // nobody is holding it, or it's back
+	if (document.hidden) { if (socket) { const line = socket; socket = null; line.close(); } trouble = plan ? 'broke' : ''; wait = 0; }
+	else { knock(); if (started) stay_awake(); }
+});
+knock();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

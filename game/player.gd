@@ -1256,6 +1256,9 @@ func trace(dir: Vector3, pierce: int, from := camera.global_position, reach := 1
 			return found
 		skip.append(hit.rid)
 		var who = hit.collider.get_meta("zombie") if hit.collider.has_meta("zombie") else hit.collider
+		if hit.collider.has_meta("stone_hand"): # of whoever is the tower
+			arena.haunt.struck(hit.collider.get_meta("stone_hand"), hit.position)
+			continue
 		if hit.collider.collision_layer & Arena.DEAD: # these never stop a shot
 			hit.collider = who
 			if who is Arena.Enemy:

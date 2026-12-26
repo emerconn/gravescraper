@@ -937,6 +937,8 @@ func hear(from: int, what: String, v: Array) -> void:
 		"ruined":
 			if fits(v, [TYPE_INT]) and body_of(v[0]):
 				body_of(v[0]).raised = true # nobody gets up twice
+		"haunt": # somebody is the tower, in one of your games
+			arena.Haunt.of(arena).hear(from, v)
 		"over":
 			if fits(v, [TYPE_INT]) and v[0] == arena.wave and not arena.over:
 				arena.game_over()

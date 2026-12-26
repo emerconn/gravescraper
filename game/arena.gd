@@ -37,6 +37,7 @@ const Net := preload("res://game/net.gd")
 const Coop := preload("res://game/coop.gd")
 const Mason := preload("res://game/mason.gd")
 const Memory := preload("res://game/memory.gd")
+const Haunt := preload("res://game/haunt.gd")
 
 const COLS := 18 # that every floor has, around the stairs. Floors.area has the real size.
 const ROWS := 16
@@ -139,6 +140,7 @@ var tower_seed := 0 # which tower this is; 0 picks one
 
 var game := Node3D.new() # everything that stops when paused
 var coop: Coop # the others, if you don't play alone
+var haunt: Haunt # somebody with a phone who is the tower, once you've invited one
 var quiet := false # what's happening now is somebody else's doing: you've seen it before, and it pays you nothing
 var apart := false # what shows now is also worked out by everybody else, so they aren't told
 var player: Player
@@ -269,6 +271,8 @@ func _ready() -> void:
 		Net.join(from_address("room"))
 	if Net.us:
 		coop = Coop.new(self, Net.us)
+	if Haunt.Phone.us: # it's still the tower
+		Haunt.of(self)
 	for line in from_address("cmd").split(";"):
 		if line:
 			print(hud.console.run(line))
@@ -1383,6 +1387,8 @@ func _process(delta: float) -> void:
 	var busy: bool = paused or hud.console.visible
 	if coop:
 		coop.run(delta, busy)
+	if haunt:
+		haunt.run(delta)
 	player.listen(not busy)
 	get_tree().paused = busy if not coop else busy and coop.alone() or coop.frozen() # nobody stops the game for the others
 	hud.refresh(self, paused)
@@ -2119,6 +2125,8 @@ func near(at: Vector3, reach: float, group := "enemies") -> Array:
 func blast(at: Vector3, reach: float, damage: int, loud := true, sound := "") -> void:
 	if shell and damage >= 50:
 		shell.shock(at, reach)
+	if haunt:
+		haunt.blasted(at, reach)
 	var hit := near(at + Vector3.DOWN * 0.9, reach)
 	hit.sort_custom(func(a: Enemy, b: Enemy) -> bool: return a.position.distance_squared_to(at) < b.position.distance_squared_to(at))
 	for e: Enemy in hit: # the nearest at once, the rest as soon as there's time for it

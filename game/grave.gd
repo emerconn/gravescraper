@@ -23,6 +23,8 @@ const FALLS := [1.0, 2.05] # after you died: when you go over the edge, and when
 const LEANERS := [["walker", Vector2(-1.66, -1.3), 0.7], ["host", Vector2(1.74, -1.35), 0.66], ["runner", Vector2(-1.3, -2.75), 0.36], ["spitter", Vector2(1.45, -2.8), 0.36], ["walker", Vector2(2.75, -0.9), 0.42], ["runner", Vector2(-2.75, -0.85), 0.4]] # who, where they stand, and how far they lean in
 const CRUMBS := 60
 const GLOOM := 0.2 # how much light there is besides the moon and your lamp
+const CODE := 1.16 # metres across, of the code whoever scans it becomes the tower with (haunt.gd)
+const LEANS := 1.62 # how near the stone comes with it, so a phone can read it
 
 var arena: Node3D
 var hud: CanvasLayer
@@ -52,6 +54,13 @@ var walls: Array[Transform3D] = [] # left, foot and right: where on it, up, and 
 var landed := false
 var stone_down := 0.0
 var from := Vector3.ZERO # where you died
+var slab: Node3D # the code, cut into the stone
+var holes: MultiMesh
+var pits: Array[Transform3D] = [] # where the holes are, in the order they're cut
+var shows_code := false
+var lies_over := 0.0 # how far the stone leans over you with it
+var chipped := 0.0
+var tower_was := false
 var wind := AudioStreamPlayer.new()
 var beat := 1.0
 var moan := 4.0
@@ -274,12 +283,14 @@ func write_walls() -> void:
 	slider(0.34, 1.2, hud.sensitivity, "MOUSE", func(v: float) -> String: return "%.1f" % v, "eye")
 	slider(0.34, 0.86, hud.movement, "VIEW MOVEMENT", func(v: float) -> String: return "%d%%" % roundi(v * 100), "coffin")
 	slider(0.34, 0.52, hud.volume, "VOLUME", func(v: float) -> String: return "%d%%" % roundi(v * 100), "skull")
-	# On your right, three to press.
-	button(-0.36, 1.26, func() -> String: return hud.friends(), func() -> void: hud.invite.pressed.emit(), 0.075)
-	button(-0.36, 0.87, func() -> String: return "SOUND: HEADPHONES" if hud.output.button_pressed else "SOUND: SPEAKERS",
-		func() -> void: hud.output.button_pressed = not hud.output.button_pressed, 0.061)
-	put(2, Vector2(-0.36, 0.77), written("BEST WITH HEADPHONES", 0.039, DIM))
-	button(-0.36, 0.52, func() -> String: return "FPS COUNTER: " + ("ON" if hud.fps.visible else "OFF"), func() -> void: hud.show_fps.button_pressed = not hud.show_fps.button_pressed, 0.055)
+	# On your right, what you can press.
+	button(-0.36, 1.32, func() -> String: return hud.friends(), func() -> void: hud.invite.pressed.emit(), 0.07)
+	button(-0.36, 1.03, tower_says, press_tower, 0.064)
+	button(-0.36, 0.27, new_code_says, new_code, 0.05)
+	button(-0.36, 0.76, func() -> String: return "SOUND: HEADPHONES" if hud.output.button_pressed else "SOUND: SPEAKERS",
+		func() -> void: hud.output.button_pressed = not hud.output.button_pressed, 0.058)
+	put(2, Vector2(-0.36, 0.695), written("BEST WITH HEADPHONES", 0.036, DIM))
+	button(-0.36, 0.5, func() -> String: return "FPS COUNTER: " + ("ON" if hud.fps.visible else "OFF"), func() -> void: hud.show_fps.button_pressed = not hud.show_fps.button_pressed, 0.055)
 
 # CLIMB OUT, or whatever gets you out of here.
 func say(what: String) -> void:
@@ -310,10 +321,10 @@ func button(x: float, y: float, what: Callable, use: Callable, size: float) -> v
 	var name := written("", size, CLAY)
 	name.width = 0.95 / name.pixel_size
 	name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	put(2, Vector2(x, y), name)
+	put(2, Vector2(x, y), name, 0.05) # clear of what sticks out of the wall
 	var line := Arena.mesh_box(Vector3(0.86, 0.018, 0.01), Arena.glow(Color("b0140c"), 0.6))
-	put(2, Vector2(x, y - 0.16), line, 0.005)
-	spots.append({wall = 2, area = Rect2(x - 0.5, y - 0.17, 1.0, 0.32), use = use, text = what, name = name, line = line, warm = 0.0})
+	put(2, Vector2(x, y - 0.12), line, 0.005)
+	spots.append({wall = 2, area = Rect2(x - 0.5, y - 0.13, 1.0, 0.25), use = use, text = what, name = name, line = line, warm = 0.0})
 
 # What you pull: an eye that looks where you look, a coffin that rocks, a skull that screams.
 func make_knob(kind: String) -> Node3D:
@@ -352,7 +363,9 @@ func carve() -> void:
 		"menu":
 			engrave("HERE LIES", 1.17, 0.13)
 			engrave("YOU", 0.79, 0.33, red)
-			if arena.best > 0:
+			if arena.haunt and arena.haunt.here:
+				engrave("%s IS THE TOWER" % arena.haunt.called(), 0.45, 0.085 if arena.haunt.called().length() < 7 else 0.06, red)
+			elif arena.best > 0:
 				engrave("BEST %s" % hud.thousands(arena.best), 0.45, 0.1)
 			else:
 				engrave("FOR NOW", 0.45, 0.11)
@@ -362,10 +375,133 @@ func carve() -> void:
 			engrave(hud.thousands(arena.score), 0.62, 0.15)
 			engrave("BEST %s" % hud.thousands(arena.best), 0.43, 0.08)
 		"death":
-			engrave("FELL ON FLOOR", 1.29, 0.1)
+			if arena.haunt and arena.haunt.here:
+				engrave("%s ATE YOU ON FLOOR" % arena.haunt.called(), 1.29, 0.085 if arena.haunt.called().length() < 7 else 0.06, red)
+			else:
+				engrave("FELL ON FLOOR", 1.29, 0.1)
 			engrave(str(arena.wave), 0.96, 0.38, red)
 			engrave("0", 0.62, 0.15)
 			engrave("NEW BEST" if arena.score >= arena.best and arena.score > 0 else "BEST %s" % hud.thousands(arena.best), 0.43, 0.09, red if arena.score >= arena.best and arena.score > 0 else Color("120f0d"))
+
+# --- The code for whoever wants to be the tower ---
+
+func tower_says() -> String:
+	var h = arena.haunt
+	if h and h.here:
+		return "%s IS THE TOWER. THROW IT OUT" % h.called() if h.leads() else "%s IS THE TOWER" % h.called()
+	return "INVITE THE TOWER" if not arena.Haunt.Phone.us else "THE LINK IS COPIED TOO. PUT THE STONE BACK" if shows_code else "NOBODY SCANNED IT YET. SHOW THE CODE"
+
+# Only while there's one that nobody has used.
+func new_code_says() -> String:
+	return "NEW CODE. THE OLD ONE DIES" if shows_code and arena.Haunt.Phone.us and not (arena.haunt and arena.haunt.here) else ""
+
+func new_code() -> void:
+	if new_code_says() == "":
+		return
+	arena.Haunt.of(arena).throw_out()
+	arena.Haunt.invite(arena)
+	cut_code(arena.Haunt.Phone.us.page)
+
+func press_tower() -> void:
+	var h = arena.haunt
+	if h and h.here:
+		if h.leads():
+			h.throw_out()
+			crumble(30, 1.2)
+			carve()
+		return
+	arena.Haunt.invite(arena) # which copies the link, each time
+	shows_code = not shows_code # the code stays good: you may have sent it to somebody who isn't here yet
+	if shows_code:
+		cut_code(arena.Haunt.Phone.us.page)
+
+# In rows of holes, with a red eye in three of its corners.
+func cut_code(what: String) -> void:
+	if slab:
+		slab.queue_free()
+	slab = Node3D.new()
+	slab.position = Vector3(0, 0.73, 0.12)
+	stone.add_child(slab)
+	var dark: Array[PackedByteArray] = arena.Haunt.Qr.make(what)
+	var border: int = arena.Haunt.Qr.BORDER
+	var size := dark.size()
+	var each := CODE / (size + border * 2 - 2)
+	pits.clear()
+	var middle := (size - 1) / 2.0
+	var pale := [[], [], []] # rubbed clean around them, or no phone could read it
+	for y in range(-border, size + border):
+		for x in range(-border, size + border):
+			var deep := randf_range(0.0, 0.007)
+			pale.pick_random().append([Transform3D(Basis(), Vector3((x - middle) * each, (middle - y) * each, -deep)), Vector3(each * 1.02, each * 1.02, 0.03)])
+	for k in 3:
+		for block: Array in pale[k]:
+			block.append(Arena.glow(Color(["d9d2be", "cdc6b0", "e4decc"][k]), 0.6))
+		Arena.batch(slab, pale[k])
+	for y in size:
+		for x in size:
+			if dark[y][x]:
+				pits.append(Transform3D(Basis.from_scale(Vector3(each * 1.02, each * 1.02, 0.02)), Vector3((x - middle) * each, (middle - y) * each, 0.012)))
+	pits.shuffle()
+	holes = MultiMesh.new()
+	holes.transform_format = MultiMesh.TRANSFORM_3D
+	holes.mesh = Arena.box_mesh(Vector3.ONE)
+	holes.instance_count = pits.size()
+	holes.visible_instance_count = 0
+	for i in pits.size():
+		holes.set_instance_transform(i, pits[i])
+	var cuts := MultiMeshInstance3D.new()
+	cuts.multimesh = holes
+	cuts.material_override = Arena.matte(Color("0b0705"))
+	slab.add_child(cuts)
+	for corner: Vector2 in [Vector2(3, 3), Vector2(size - 4, 3), Vector2(3, size - 4)]:
+		slab.add_child(Arena.mesh_box(Vector3(each * 2.7, each * 2.7, 0.022), Arena.glow(Color("5c0a06"), 0.8), Vector3((corner.x - middle) * each, (middle - corner.y) * each, 0.014)))
+	for text: Array in [["BE THE TOWER", 0.72, 0.085, Color("8c0f0a")], ["POINT A PHONE AT IT", -0.665, 0.052, Color("120f0d")]]:
+		var line := written(text[0], text[2], text[3], Letters.heavy)
+		line.position = Vector3(0, text[1], 0.02)
+		slab.add_child(line)
+	chipped = 0.0
+	shock = 0.8
+	noise("lid", 0.7, 1)
+	crumble(30, 1.2)
+
+# It bends down to you with the code on it, which is cut into it as you look, and goes back when somebody has come.
+func lean_stone(delta: float) -> void:
+	var here: bool = arena.haunt != null and arena.haunt.here
+	if here != tower_was:
+		tower_was = here
+		if here:
+			shows_code = false
+			shock = 1.2
+			crumble(50, 1.5)
+			noise("lid", 0.6, 2)
+		if how != "death":
+			carve()
+	if how == "death" and not landed:
+		return
+	var before := lies_over
+	lies_over = move_toward(lies_over, float(shows_code), delta * (1.5 if shows_code else 2.6))
+	for line in engraved if how != "death" else []:
+		line.visible = lies_over < 0.3
+	if slab:
+		slab.visible = lies_over > 0.1
+	if lies_over <= 0 and before <= 0:
+		return
+	if before < 1 and lies_over >= 1:
+		shock = maxf(shock, 0.7)
+		noise("stone_lid", 0.8)
+	var u := smoothstep(0, 1, lies_over)
+	var home := Transform3D(Basis(), Vector3(0, DEEP, -2.35))
+	var face_you := Basis.from_euler(Vector3(UP - 0.02, 0, 0))
+	var near := Transform3D(face_you, EYE + face_you * Vector3(0, 0.06, -LEANS)) * Transform3D(Basis(), Vector3(0, -0.73, -0.12))
+	stone.transform = home.interpolate_with(near, u)
+	if lies_over >= 0.6 and holes and holes.visible_instance_count < pits.size():
+		chipped += delta
+		var many := mini(int(chipped / 1.3 * pits.size()) + 1, pits.size())
+		if int(chipped * 14) != int((chipped - delta) * 14):
+			noise("chisel", randf_range(0.9, 1.5), -4)
+			crumble(3, 0.5)
+			shock = maxf(shock, 0.12)
+		holes.visible_instance_count = many
 
 # --- In and out ---
 
@@ -380,6 +516,9 @@ func open(state: String) -> void:
 	held = {}
 	carve()
 	stone_down = 0.0 if state == "death" else 1.0
+	shows_code = false
+	lies_over = 0.0
+	stone.transform = Transform3D(Basis(), Vector3(0, DEEP, -2.35))
 	for l in letters:
 		l.node.get_parent().visible = state == "menu"
 	for w in those:
@@ -462,6 +601,7 @@ func _process(delta: float) -> void:
 		lean(w, 1 - exp(-delta * 9))
 	if how != "":
 		react(delta)
+		lean_stone(delta)
 	if how == "death":
 		tell(delta)
 	hear(delta)
@@ -503,6 +643,7 @@ func face(quick: float) -> void:
 	eye.position = EYE + Vector3(look.x * 0.07, breath * 0.008 + shock * shock * 0.32, 0)
 	eye.rotation = Vector3(UP - look.y * 0.07 + breath * 0.004 + shock * sin(clock * 60) * 0.03, -look.x * 0.13, sin(clock * 0.37) * 0.008 + shock * sin(clock * 47) * 0.04)
 	var reach := eye.position + (eye.basis * Vector3(look.x * 0.95, -look.y * 0.7, -1)).normalized() * 1.75
+	reach = reach.lerp(eye.position + Vector3(look.x * 0.5, 0.35, -0.35), lies_over) # and between you and the stone when it bends down
 	lamp.position = lamp.position.lerp(Vector3(clampf(reach.x, -1.25, 1.25), clampf(reach.y + 0.2, 0.55, 1.9), clampf(reach.z, -1.45, 0)), quick)
 	lamp.light_energy = lerpf(lamp.light_energy, 1.5 + sin(clock * 13) * 0.08 + sin(clock * 7.1) * 0.12, 0.2)
 
@@ -640,7 +781,7 @@ func react(delta: float) -> void:
 	over = {}
 	var there := [on_wall(0), Vector2.ZERO, on_wall(2)]
 	for s in spots:
-		if held == s or not held and s.area.has_point(there[s.wall]):
+		if held == s or not held and s.area.has_point(there[s.wall]) and s.name.text: # one that says nothing isn't there
 			over = s
 	if over and over != before:
 		noise("etch", 0.94, -11)
@@ -651,6 +792,7 @@ func react(delta: float) -> void:
 		if s.has("use"):
 			s.name.text = s.text.call()
 			s.line.scale.x = 0.55 + 0.45 * s.warm
+			s.line.visible = s.name.text != ""
 			continue
 		if held == s:
 			var share := clampf((there[0].x - s.x) / s.long, 0, 1)
@@ -708,7 +850,8 @@ func tell(delta: float) -> void:
 	var since := t - FALLS[1] - 0.25
 	var was := stone_down
 	stone_down = clampf(since / 0.22, 0, 1)
-	stone.position.y = DEEP + pow(1 - stone_down, 2) * 5 * float(landed) + 60 * float(not landed)
+	if lies_over <= 0:
+		stone.position.y = DEEP + pow(1 - stone_down, 2) * 5 * float(landed) + 60 * float(not landed)
 	if was < 1 and stone_down >= 1:
 		shock = 1.0
 		crumble(30, 1.2)

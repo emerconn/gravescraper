@@ -1,7 +1,10 @@
 // Cloudflare serves the files in build/ by itself. This only runs for what isn't there:
 // index.wasm is over its 25 MiB limit per file, so it is uploaded compressed as index.wasm.br.
-// And /gravescraper/room/<code>, where people who play together meet (game/net.gd).
+// And /gravescraper/room/<code>, where people who play together meet (game/net.gd), and /gravescraper/tower/<code>, where a game
+// meets the phone of whoever is its tower (tower.js).
 import {DurableObject} from 'cloudflare:workers';
+
+export {Tower} from './tower.js';
 
 const MOST = 4; // players
 const LONGEST = 64 * 1024; // bytes in a message
@@ -11,14 +14,14 @@ const PATIENCE = 15; // seconds. What a bad line held up for that long may come 
 export default {
 	async fetch(request, env) {
 		const url = new URL(request.url);
-		const room = url.pathname.match(/^\/gravescraper\/room\/([a-z0-9]{8,16})$/);
+		const room = url.pathname.match(/^\/gravescraper\/(room|tower)\/([a-z0-9]{8,16})$/);
 		if (room) {
 			if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return new Response('Expected a WebSocket', {status: 426});
 			// Browsers always say which page is asking, and only ours may.
 			if (request.headers.get('Origin') !== url.origin) return new Response('Not from here', {status: 403});
 			const {success} = await env.KNOCKS.limit({key: request.headers.get('CF-Connecting-IP') ?? ''}); // or one script uses up the free plan for everybody
 			if (!success) return new Response('Too often', {status: 429});
-			return env.ROOMS.getByName(room[1]).fetch(request);
+			return (room[1] === 'tower' ? env.TOWERS : env.ROOMS).getByName(room[2]).fetch(request);
 		}
 		if (url.pathname !== '/gravescraper/index.wasm') return new Response('Not found', {status: 404});
 		url.pathname += '.br';

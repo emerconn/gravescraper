@@ -507,11 +507,16 @@ func tip_over(planks: Array[RigidBody3D], way: Vector3) -> void:
 # the others, and how it swings each works out by itself.
 func work_door(at: Vector2i, d: Dictionary, delta: float) -> void:
 	var here: Vector3 = d.node.global_position
+	var held: float = d.get("held", 0.0)
+	d.held = maxf(held - delta, 0)
 	if d.shut:
 		var off: Vector3 = arena.player.global_position - here
 		var far := off.dot(d.along)
 		var fast := Vector2(arena.player.velocity.x, arena.player.velocity.z).length()
-		if absf(off.y) < 2.5 and absf(far) < 1.15 and (off - d.along * far).length() < 1.5 and fast > 0.7:
+		var at_it: bool = absf(off.y) < 2.5 and absf(far) < 1.15 and (off - d.along * far).length() < 1.5
+		if at_it and held > 0:
+			shoulder(at, d, far)
+		elif at_it and fast > 0.7:
 			open_door(at, d.along * (-1.0 if far > 0 else 1.0), fast)
 		else:
 			hammer(at, d, delta)
@@ -523,7 +528,11 @@ func work_door(at: Vector2i, d: Dictionary, delta: float) -> void:
 	if absf(d.goal - d.angle) < 0.002 and absf(d.speed) < 0.01: # it stands open
 		return
 	d.speed += ((d.goal - d.angle) * 70 - d.speed * (9 if d.goal else 6)) * delta
+	var was: float = d.angle
 	d.angle += d.speed * delta
+	if held > 0 and was * d.angle < 0: # slammed: it stops dead
+		d.angle = 0.0
+		d.speed = 0.0
 	if absf(d.angle) > 1.8:
 		d.angle = 1.8 * signf(d.angle)
 		d.speed *= -0.25
@@ -551,6 +560,40 @@ func open_door(at: Vector2i, way: Vector3, fast: float, told := true) -> void:
 			e.hurt(25)
 			if e.health > 0:
 				e.stagger(way, 7)
+
+# The tower throws it shut and leans on it (haunt.gd). You can't push it open then, but it breaks like any other.
+func slam(at: Vector2i, secs: float) -> void:
+	var d: Dictionary = doors[at]
+	d.held = secs
+	if d.shut:
+		return
+	d.shut = true
+	d.goal = 0.0
+	d.speed = -signf(d.angle) * 24.0
+	d.shape.set_deferred("disabled", false)
+
+# You against that door: walk into it and it shoves you back, run into it and it breaks, the second time at the latest.
+func shoulder(at: Vector2i, d: Dictionary, far: float) -> void:
+	var now := Engine.get_physics_frames()
+	var runs: bool = arena.player.sprinting or arena.player.dodging > 0
+	var fast: float = arena.player.velocity.dot(d.along) * -signf(far)
+	if now < d.get("rammed", 0):
+		return
+	if not runs and fast > 0.7:
+		d.rammed = now + 27
+		arena.player.velocity = d.along * signf(far) * 3.4
+		arena.player.body.speed.z += 1.0
+		arena.player.arms.speed.z += 1.2
+		arena.player.shake = maxf(arena.player.shake, 0.3)
+		d.shoved = 1.0
+		arena.play("giving", d.node.global_position + Vector3.UP * 1.3, 0.6, -3)
+	elif runs and fast > 4.0:
+		d.rammed = now + 28
+		arena.player.shake = maxf(arena.player.shake, 0.6)
+		arena.player.body.speed.z += 1.5
+		arena.play_for_all("giving", d.node.global_position + Vector3.UP * 1.3, 0.8, 3)
+		arena.player.velocity = d.along * signf(far) * 3.0 # it throws you back, and you come again
+		batter(at, HOLDS * 0.55, d.along * -signf(far))
 
 func hammer(at: Vector2i, d: Dictionary, delta: float) -> void:
 	var here: Vector3 = d.node.global_position
@@ -650,7 +693,7 @@ func restore(from: Vector3, which: int, all: Array) -> void:
 
 func burn(delta: float) -> void:
 	for l: Dictionary in lamps:
-		if l.get("cut", false):
+		if l.get("cut", false) or l.get("gripped", false): # the power, or the hand of whoever is the tower (haunt.gd)
 			continue
 		if l.mood == "candle":
 			l.t += delta

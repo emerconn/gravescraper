@@ -20,8 +20,9 @@ back [number]       a floor you've been on, as you left it, in the dark. The one
 kill                kills every zombie
 clear               finishes this floor, so you can see the coffins
 sound <name>        plays a sound
+haunt <lamp, door, rise, roof, sky, slap, hold, dark, knock or off>   what somebody with a phone could do to you. haunt invite: the code
 Names can be shortened: give grav. Tab fills them in."""
-const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "drop", "spawn", "floor", "back", "kill", "clear", "sound", "help"]
+const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "drop", "spawn", "floor", "back", "kill", "clear", "sound", "haunt", "help"]
 
 var arena: Node3D
 var out := Label.new()
@@ -99,6 +100,7 @@ func names(command: String) -> Array:
 		"drop": return arena.DROPS.keys()
 		"spawn": return Enemy.KINDS.keys() + Enemy.FLIERS.keys() + Enemy.GIANTS.keys()
 		"sound": return Sfx.all.keys()
+		"haunt": return ["invite", "off"] + arena.Haunt.DEEDS
 	return []
 
 # Shows what the last word could be, best matches first.
@@ -231,6 +233,14 @@ func run(line: String) -> String:
 			out.finished.connect(out.queue_free)
 			out.play()
 			return arg
+		"haunt": # rise is steam on a rig, and roof is sky where there's no ceiling
+			if arg == "invite":
+				arena.Haunt.invite(arena)
+				return arena.Haunt.Phone.us.page
+			if arg == "off":
+				arena.Haunt.of(arena).throw_out()
+				return "Gone"
+			return "Look out" if arena.Haunt.of(arena).try_out(arg) else "Not here. One of: " + ", ".join(names("haunt"))
 		"kill":
 			arena.slay_all()
 			return "Done"

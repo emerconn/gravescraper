@@ -239,6 +239,17 @@ for e in get_tree().get_nodes_in_group("crows"):
 	else:
 		e.blasted(e.position, 100)
 await watch.call("and all of them shot or blown up at once", 1.0)
+var wave_was := wave # whoever is the tower only does anything on a floor that has begun
+wave = 1
+Haunt.of(self)
+for deed: String in ["lamp", "rise", "sky", "slap", "hold", "dark", "knock"]:
+	await crowd.call(8)
+	alive = 8
+	to_spawn = 3
+	haunt.try_out(deed)
+	await watch.call("the tower: " + deed, 3.4)
+haunt.leaves()
+wave = wave_was
 go_to_floor(2)
 timer = 1e9
 alive = 1000

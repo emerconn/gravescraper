@@ -65,7 +65,9 @@ try {
 	const [a, b] = await Promise.all([browser('ONE'), browser('TWO')]);
 	const both = async what => rows.push([what, ...await Promise.all([a, b].map(async p => (await p.cmd('Page.captureScreenshot')).data))]);
 	await a.open(url + '?seed=1' + asks);
-	await a.click(480, 552); // PLAY WITH FRIENDS
+	await a.mouse('mouseMoved', 850, 392); // PLAY WITH FRIENDS, on the right wall of your grave. The view follows the mouse
+	await sleep(800);
+	await a.click(850, 392);
 	await sleep(700);
 	const link = await a.js('location.href');
 	console.log('the link:', link);

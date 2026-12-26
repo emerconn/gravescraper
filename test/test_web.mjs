@@ -97,10 +97,10 @@ async function run() {
 	})`);
 	await until('sensitivity is saved in the browser', () => saved('sensitivity=0.1'));
 	const switchOutput = async () => {
-		await mouse('mouseMoved', 879, 478);
+		await mouse('mouseMoved', 872, 512);
 		await sleep(850);
-		await mouse('mousePressed', 879, 478, true);
-		await mouse('mouseReleased', 879, 478, false);
+		await mouse('mousePressed', 872, 512, true);
+		await mouse('mouseReleased', 872, 512, false);
 		if (await locked()) throw Error('changing sound output started the game');
 	};
 	await switchOutput();
@@ -122,6 +122,37 @@ async function run() {
 	})`);
 	if (met !== 'you came left came 1,1,42') throw Error('players do not meet in a room: ' + met);
 	console.log('PASS web: players meet in a room');
+
+	// A game and the phone of whoever is its tower, in the room for the two of them (web/tower.js): nobody else gets in, and a code is no proof of being the game.
+	const haunted = await js(`(async () => {
+		const secret = 'a secret nobody knows', letters = 'abcdefghjkmnpqrstuvwxyz23456789', said = [];
+		const code = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret))).slice(0, 10)].map(b => letters[b % letters.length]).join('');
+		const dial = (as, me, to = code) => new Promise(done => {
+			const line = new WebSocket(new URL('tower/' + to + '?as=' + as + '&me=' + encodeURIComponent(me), location.href).href.replace('http', 'ws'));
+			line.binaryType = 'arraybuffer';
+			line.heard = [];
+			line.onmessage = m => { line.heard.push(typeof m.data === 'string' ? m.data : [...new Uint8Array(m.data)].join()); done(line); };
+			line.onclose = e => done(e.reason);
+			setTimeout(() => done('nothing'), 4000);
+		});
+		said.push(await dial('hand', 'an early phone'), await dial('game', 'somebody else'));
+		const game = await dial('game', secret), hand = await dial('hand', 'the phone');
+		said.push(await dial('hand', 'another phone'));
+		hand.send(new Uint8Array([2, 9, 9]));
+		game.send(new Uint8Array([1, 5]));
+		await new Promise(r => setTimeout(r, 400));
+		said.push(game.heard.join(' '), hand.heard.join(' '));
+		const again = await dial('hand', 'the phone'); // its line broke, and nobody has noticed
+		said.push(again.heard[0]);
+		again.send(new Uint8Array(200)); // too long
+		await new Promise(r => setTimeout(r, 300));
+		said.push(again.readyState > 1 ? 'thrown out' : 'still there');
+		game.close();
+		return said.join(' | ');
+	})()`);
+	const should = 'nobody | nobody | taken | {"you":"game","hand":false} {"hand":true} 2,9,9 | {"you":"hand","hand":true} 1,5 | {"you":"hand","hand":true} | thrown out';
+	if (haunted !== should) throw Error('the room of the tower:\n' + haunted + '\n' + should);
+	console.log('PASS web: only whoever has the code can be the tower, one at a time');
 
 	// Does the browser get to act on a key, or does Godot swallow it?
 	const reaches = keys => js(`document.getElementById('canvas').dispatchEvent(

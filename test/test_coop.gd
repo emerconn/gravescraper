@@ -250,6 +250,120 @@ func walls() -> void:
 	check(a.shell.lamps.filter(func(l) -> bool: return l.light.light_energy > 0).size() > a.shell.lamps.size() / 2, "and there's light")
 	await wait(2)
 
+# Somebody with a phone is the tower, in ONE's game: what it does happens to both.
+func haunted() -> void:
+	await in_order([0, 1])
+	await enter_room(false)
+	a.timer = INF
+	a.player.god = true
+	if who == 0:
+		a.go_to_floor(2)
+	check(await until(func() -> bool: return a.wave == 2 and a.shell != null, 10), "both are inside")
+	a.timer = INF
+	await wait(1)
+	await all_at("inside")
+	for e in get_nodes_in_group("enemies"):
+		if who == 0:
+			a.slay(e)
+	await wait(1)
+	if who == 1: # with a code of their own on the stone, that nobody has scanned
+		a.Haunt.invite(a)
+	await all_at("invited")
+	if who == 0:
+		a.to_spawn = 6
+		a.Haunt.of(a).comes(1)
+	check(await until(func() -> bool: return a.haunt != null and a.haunt.here and a.haunt.called() == a.Haunt.NAMES[1], 12), "both know who it is")
+	var h = a.haunt
+	var s = a.shell
+	check(a.Haunt.Phone.us == null, "and nobody else can be it now")
+	h.look_about()
+	a.player.position = a.stairs_foot() - Vector3.UP * 1.5 + Vector3(0, 0, who)
+	var door: Vector2i = s.doors.keys()[0]
+	if who == 0:
+		s.open_door(door, s.doors[door].along, 4.0)
+	await wait(1)
+	check(not s.doors[door].shut, "a door is open for both")
+	if who == 0:
+		h.blood = 5.0
+		h.ask("door", s.doors[door].node.global_position, Vector3.ZERO, door)
+		h.ask("lamp", h.lamps[2].at, Vector3.ZERO, Vector2i(2, 0))
+	check(await until(func() -> bool: return h.touches.size() == 2 and h.touches.all(func(t) -> bool: return t.hand and t.hand.visible), 12), "a hand comes for a door and one for a lamp, for both")
+	check(await until(func() -> bool: return s.doors[door].shut and h.lamps[2].dark, 12), "the door is shut and the lamp is out, for both")
+	await all_at("dark")
+	if who == 1: # whoever shoots it, it lets go for both
+		for t in h.touches:
+			if t.what == "lamp":
+				h.struck(t.hand, t.hand.middle())
+	check(await until(func() -> bool: return not h.lamps[2].dark and h.lamps[2].light.light_energy > 1, 12), "one shoots its hand, and there's light for both")
+	if who == 0:
+		check(h.blind > 0 or await until(func() -> bool: return h.blind > 0, 2), "and it's blind")
+	await all_at("shot")
+	# Somebody climbs out, once
+	h.blind = 0.0
+	var free: Array = a.map.keys().filter(func(k: Vector2i) -> bool: return range(3).all(func(i: int) -> bool: return a.map.get(k + Vector2i(i, 0), " ") == "." and k + Vector2i(i, 0) in s.covered))
+	var at: Vector3 = a.cell_center(free[9].x, free[9].y) + Vector3.UP * a.floor_y(2)
+	if who == 0:
+		h.blood = 5.0
+		h.ask("rise", at, at + Vector3(4, 0, 0))
+	check(await until(func() -> bool: return a.coop.roll.size() == 1, 12), "one climbs out, for both")
+	await wait(3)
+	var e = a.coop.roll.values()[0]
+	check(a.coop.roll.size() == 1 and e.position.distance_to(at + Vector3(4, 0, 0)) < 6, "not two, and there")
+	await all_at("out")
+	# One on strings, whoever it hunts
+	var to: Vector3 = e.position + (at - e.position).normalized() * 3
+	var was: float = e.position.distance_to(at)
+	for i in 14:
+		if who == 0:
+			h.blood = 5.0
+			h.pull(e, at)
+		await wait(0.25)
+	check(h.touches.any(func(t) -> bool: return t.what == "hold" and t.get("lines") != null), "both see it on strings")
+	check(e.position.distance_to(at) < maxf(was - 1.0, 1.5), "and it goes where it's pulled (%.1f m from there, was %.1f)" % [e.position.distance_to(at), was])
+	# The ceiling and the sky
+	var over: Vector3 = a.cell_center(free[30].x, free[30].y) + Vector3.UP * a.floor_y(2)
+	if who == 0:
+		h.blood = 5.0
+		h.ask("roof", over)
+	check(await until(func() -> bool: return a.cell_of(over) not in s.covered, 12), "a piece of the ceiling comes down for both")
+	if who == 0:
+		h.blood = 5.0
+		h.ask("sky", over)
+	check(await until(func() -> bool: return h.touches.any(func(t) -> bool: return t.what == "sky" and t.step == 1), 12), "and lightning strikes through the hole, for both")
+	await all_at("struck")
+	# One feeds it with their blood
+	if who == 0:
+		h.blood = 0.0
+	await all_at("hungry")
+	if who == 1:
+		a.player.god = false
+		a.player.health = 100
+		a.player.safe = -1
+		a.player.hurt(40, a.player.position + Vector3.LEFT)
+	if who == 0:
+		check(await until(func() -> bool: return h.blood > 2.0, 1.5), "it feeds on both of you (%.1f)" % h.blood)
+	else:
+		await wait(1.5)
+	await all_at("fed")
+	if who == 0:
+		h.leaves()
+	check(await until(func() -> bool: return not h.here, 12), "it's gone for both")
+	await wait(1)
+	check(h.get_children().filter(func(n) -> bool: return n.name != "prints").is_empty() and s.lamps.all(func(l) -> bool: return not l.get("gripped", false)), "and everything is as it was")
+	await wait(1)
+	# Both have somebody with a phone, at the same moment
+	await all_at("two of them")
+	a.Haunt.Phone.us = a.Haunt.Phone.new()
+	a.Haunt.Phone.us.held = true
+	h.comes(who + 3)
+	var first: int = a.coop.net.here.keys().min() if a.coop.net.here is Dictionary else a.coop.net.here.min()
+	first = mini(first, a.coop.net.me)
+	check(await until(func() -> bool: return h.here and (h.leads() if first == a.coop.net.me else h.whose == first), 12), "two at once: whoever was here first keeps theirs")
+	await wait(2)
+	check((a.Haunt.Phone.us != null) == (first == a.coop.net.me) and h.name_now == (who if first == a.coop.net.me else 1 - who) + 3, "and the other phone is sent away")
+	await all_at("one of them")
+	a.Haunt.Phone.us = null
+
 func let_go() -> void:
 	for key: String in ["shoot", "forward"]:
 		Input.action_release(key)

@@ -946,7 +946,7 @@ func paint_prompt() -> void:
 	for d: Variant in arena.player.kit.flying if stands else []: # something of yours that stands there
 		if is_instance_valid(d) and d.has_method("prompt") and d.prompt():
 			what = d.prompt()
-	for wants: Variant in [arena.goal, arena.relic]:
+	for wants: Variant in [arena.goal, arena.relic, arena.haunt]:
 		if what == "" and wants:
 			what = wants.prompt()
 	if what != asked:

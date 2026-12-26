@@ -8,10 +8,10 @@
 	"preview_urls": false,
 	"assets": {"directory": "../build", "base_path": "/gravescraper", "binding": "ASSETS"},
 	"durable_objects": {
-		"bindings": [{"name": "ROOMS", "class_name": "Room"}], // one for each group playing together
+		"bindings": [{"name": "ROOMS", "class_name": "Room"}, {"name": "TOWERS", "class_name": "Tower"}], // one for each group playing together, and one for each phone that plays against somebody
 		"code_update_strategy": {"mode": "deferred", "max_delay": 86400} // or every push would end the games being played, 5 minutes later
 	},
-	"exports": {"Room": {"type": "durable-object", "storage": "sqlite"}}, // the only kind the free plan has
+	"exports": {"Room": {"type": "durable-object", "storage": "sqlite"}, "Tower": {"type": "durable-object", "storage": "sqlite"}}, // the only kind the free plan has
 	"ratelimits": [{"name": "KNOCKS", "namespace_id": "1001", "simple": {"limit": 40, "period": 60}}], // lines from one address in a minute: four friends at home, whose Wi-Fi comes and goes
 	"dev": {"port": 8000}
 }

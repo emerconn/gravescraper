@@ -12,4 +12,4 @@ else
 	# On a copy inside the container: through the folder it shares with the Mac this takes five times as long.
 	docker run --rm --init --cpu-shares 4096 -v "$PWD":/game --entrypoint sh godot-arm -c "mkdir -p /tmp/g/build && cp -r game web project.godot export_presets.cfg /tmp/g && cd /tmp/g && touch build/.gdignore && godot $export && cp build/* /game/build/"
 fi
-cp web/_headers web/.assetsignore build/
+cp web/_headers web/.assetsignore web/tower.html build/
