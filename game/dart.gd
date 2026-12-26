@@ -77,11 +77,21 @@ func draw_trail() -> void:
 func noise() -> void:
 	var comes := clampf((since - TIPS * 0.2) / (TIPS + 1.0), 0, 1) if mood == "dive" and mark else 0.0
 	if mood != "glide":
-		arena.engine(self, "prop", 0.71 + minf(velocity.length() * 0.009, 0.84))
-	if mood != "dive" or not mark:
+		flyby(arena, self, velocity, since if mood == "dive" and mark else -1, goal)
+	if mood == "dive" and mark:
+		arena.player.shake = maxf(arena.player.shake, 0.55 * comes ** 3)
+
+# Leave a hole in the wind at the top. The first note bends as the nose
+# tips over. The rest of the climb in pitch follows distance to the mark.
+static func flyby(where: Node3D, drone: Node3D, speed: Vector3, tipped: float, target: Vector3, gain := 0.0) -> void:
+	var high := smoothstep(22, HIGH * 0.87, drone.global_position.y - where.player.position.y)
+	var pitch := 0.71 + minf(speed.length() * 0.009, 0.84)
+	where.engine(drone, "prop", pitch * (1 - 0.21 * high), gain - (22.0 if tipped >= 0 else 17.0 * high))
+	if tipped < 0:
 		return
-	arena.engine(self, "siren", lerpf(0.56, 1.78, comes * comes), lerpf(-5, 8, comes))
-	arena.player.shake = maxf(arena.player.shake, 0.55 * comes ** 3)
+	var tip := smoothstep(0, TIPS + 0.19, tipped)
+	var closing := clampf(1 - drone.global_position.distance_to(target) / HIGH, 0, 1)
+	where.engine(drone, "siren", 0.48 + 0.31 * tip + 1.12 * closing, gain - 9 + 10 * tip + 7 * closing)
 
 # Turns towards a direction, but only so fast.
 func steer(to: Vector3, fast: float, speed: float, delta: float, pulls := 1.6) -> void:

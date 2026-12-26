@@ -246,7 +246,22 @@ func encounter(a, which: String) -> bool:
 				foe.health = 1500
 			p.kit.add(which)
 			p.kit.begin(0)
-			await create_timer(5.0 if which == "drone" else 13.5).timeout
+			if which == "kamikaze":
+				var quietest := 0.0
+				var lowest := INF
+				var highest := 0.0
+				for i in 13 * 60:
+					await physics_frame
+					var motor = get_first_node_in_group("playing_prop")
+					var siren = get_first_node_in_group("playing_siren")
+					if motor and not siren:
+						quietest = minf(quietest, motor.volume_db)
+					if siren:
+						lowest = minf(lowest, siren.pitch_scale)
+						highest = maxf(highest, siren.pitch_scale)
+				assert(quietest < -18 and lowest < 0.56 and highest > 1.79, str([quietest, lowest, highest]))
+			else:
+				await create_timer(5.0 if which == "drone" else 13.5).timeout
 			if which == "drone":
 				p.kit.flying[0].left = 1.1
 				await create_timer(2.6).timeout

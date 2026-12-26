@@ -340,6 +340,10 @@ func take_drones(b: PackedByteArray, at: float) -> void:
 			add_child(it)
 			drones[id] = [it, kind, [], Vector3.FORWARD, 0.0]
 		drones[id][2].append([at, Transform3D(Basis(turn_of(b, i + 9)), place(b, i + 3) + Vector3.UP * Arena.floor_y(wave))])
+		# snap_drones puts the red mark immediately after the drone it
+		# belongs to. Give each dive its own siren even if two are in flight.
+		if kind == "mark" and i > DRONE and AIR[b[i - DRONE] % AIR.size()] == "kamikaze":
+			drones[b.decode_u16(i - DRONE + 1)][0].set_meta("siren_target", id)
 	for id: int in drones.keys():
 		if not there.has(id):
 			if drones[id][1] == "drone": # it has come down
@@ -528,9 +532,10 @@ func fly(delta: float) -> void:
 					"apache": arena.engine(d[0], "rotor", clampf(1 + speed.y * 0.004, 0.75, 1.13), -3)
 					"drone": arena.engine(d[0], "quad", 0.87 + minf(speed.length() * 0.025, 0.5), -3)
 					"kamikaze":
-						arena.engine(d[0], "prop", 0.7 + minf(speed.length() * 0.008, 0.85), -3)
-						if speed.y < -9:
-							arena.engine(d[0], "siren", 0.68 + minf(-speed.y * 0.009, 1.05), -4)
+						var mark: Array = drones.get(d[0].get_meta("siren_target", -1), [])
+						var diving: bool = not mark.is_empty() and mark[0].visible
+						d[4] = d[4] + delta if diving else 0.0
+						Kit.Dart.flyby(arena, d[0], speed, d[4] if diving else -1.0, mark[0].global_position if diving else Vector3.ZERO, -3)
 			tie(d)
 		var gun: Node3D = d[0].get_node_or_null("gun")
 		if gun:
