@@ -7696,6 +7696,9 @@ func run_down(a, p, most := 60 * 150) -> Dictionary:
 
 var on_stairs := false
 var searching := 0 # steps since it last saw one
+var was_at := Vector3.ZERO
+var held_up := 0 # steps it walked against something, and below 0 those it still steps aside
+var aside := "left"
 
 # One step of someone who shoots the nearest zombie they can see in the head, and goes up when the stairs are there.
 func play(a, i: int) -> void:
@@ -7723,8 +7726,24 @@ func play(a, i: int) -> void:
 			if route.size() > 1:
 				goal = a.cell_center(route[1].x, route[1].y)
 		aim(p, Vector3(goal.x, p.camera.global_position.y, goal.z))
-		Input.action_press("forward")
+		if held_up >= 0: # the coffins and machines that come up then aren't on any map: it walked into one until its time was over
+			held_up = held_up + 1 if p.position.distance_to(was_at) < 0.02 else 0
+			if held_up > 20:
+				held_up = -40
+				aside = ["left", "right"].pick_random()
+				Input.action_press(aside)
+				Input.action_release("forward")
+		else:
+			held_up += 1
+			if held_up == 0:
+				Input.action_release(aside)
+		was_at = p.position
+		if held_up >= 0:
+			Input.action_press("forward")
 		return
+	if held_up < 0:
+		Input.action_release(aside)
+	held_up = 0
 	on_stairs = false
 	Input.action_release("forward")
 	var target = null
