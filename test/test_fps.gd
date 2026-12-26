@@ -2083,7 +2083,7 @@ func drones() -> void:
 		took += 1 / 60.0
 	await frames(60)
 	var dead := crowd.filter(func(e): return not is_instance_valid(e) or e.health <= 0).size()
-	check(top > 50 and took < 8 and dead >= 6 and lone.health > 0, "a kamikaze drone climbs (%d m) and comes down on the crowd (%.1f s, %d of 7 dead)" % [top, took, dead])
+	check(top > 130 and top < 163 and took < 8 and dead >= 6 and lone.health > 0, "a kamikaze drone climbs into the sky (%d m, friends see it up to 163) and comes down on the crowd (%.1f s, %d of 7 dead)" % [top, took, dead])
 	check(out < 46 and fastest > 100, "it stays clear of the towers (%d m out) and slams down (%d m/s)" % [out, fastest])
 	await doomed(a, p)
 	# The Apache: a flare, up from below, round the roof, and away. Once until its time is up, and once until a KABOOM.

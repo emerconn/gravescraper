@@ -1,17 +1,17 @@
 extends Node3D
-# The kamikaze drone: a flying wedge with a propeller at the back, thrown like a paper plane. It dips, climbs until it's only
-# flashing lights and a whine, turns around and looks for the thickest crowd. Then it tips over and howls, louder and higher all the
+# The kamikaze drone: a flying wedge with a propeller at the back, thrown like a paper plane. It dips, climbs far up into the sky, until
+# it's only flashing lights and a whine, turns around and looks for the thickest crowd. Then it tips over and howls, louder and higher all the
 # way down, and a red ring on the floor shows where. It flies by turning only so fast, so it always comes round in an arc.
 # Its bang hurts more the higher you are, like the zombies.
 
 const Arena := preload("res://game/arena.gd")
 const LASTS := 25.0 # seconds it waits up there for somebody to come
 const GLIDES := 0.5 # seconds before the engine pulls
-const HIGH := 56.0
+const HIGH := 135.0 # higher than the tower. It overshoots, and more than 160 m can't be told to friends (`put_place` in mate.gd)
 const OUT := 20.0 # how far from you it flies before it turns around
-const CLIMBS := 42.0 # metres a second
+const CLIMBS := 95.0 # metres a second
 const TIPS := 0.95 # seconds it hangs there, nose down, and begins to howl
-const FALLS := {pull = 190.0, most = 150.0} # how fast it gets faster after that, and how fast at most
+const FALLS := {pull = 200.0, most = 210.0} # how fast it gets faster after that, and how fast at most
 const REACH := 10.0
 const DAMAGE := 1100 # on floor 1. Every one near it is gone
 const SURE := 6.5 # nearer than this nobody lives
@@ -75,7 +75,7 @@ func draw_trail() -> void:
 
 # A growl that gets smaller as it climbs. On its way down it howls, and that's all you hear.
 func noise() -> void:
-	var comes := clampf((since - TIPS * 0.2) / (TIPS + 0.6), 0, 1) if mood == "dive" and mark else 0.0
+	var comes := clampf((since - TIPS * 0.2) / (TIPS + 1.0), 0, 1) if mood == "dive" and mark else 0.0
 	if mood != "glide":
 		arena.engine(self, "prop", 0.71 + minf(velocity.length() * 0.009, 0.84))
 	if mood != "dive" or not mark:
