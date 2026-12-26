@@ -600,19 +600,25 @@ func bells() -> void:
 	check(R.mood == "bell" and a.to_spawn == 18 and absf(R.bell.left - (R.Bell.LONG + R.Bell.EACH * 18)) < 0.2, "half as many again hear it, and it swings for %.1f s" % R.bell.left)
 	await frames(60)
 	check(a.alive == 0, "they listen first")
-	var there := 0
+	var there := {} # who has been at the bell, and who came to you instead
+	var straight := {}
 	var high := 0.0
 	for i in 60 * 11:
 		await physics_frame
-		var at_it := alive_ones().filter(func(e): return e.at_bell > 0)
-		there = maxi(there, at_it.size())
-		for e in at_it:
-			high = maxf(high, e.position.y - a.floor_y(a.wave))
-	check(a.to_spawn == 0 and there >= 4, "all of them come at once, and to the bell first (%d under it, up to %.1f m high)" % [there, high])
-	var sank: bool = alive_ones().any(func(e): return e.position.y < a.floor_y(a.wave) - 0.3)
+		for e in alive_ones():
+			if e.at_bell > 0:
+				there[e.tag] = true
+				high = maxf(high, e.position.y - a.floor_y(a.wave))
+			elif e.tag not in there and e.position.distance_to(p.position) < 4:
+				straight[e.tag] = true
+	# In 48 tries 2 to 9 of the 18 went to the bell, and 4 to 13 to you. When nearly all of them stood at the bell, ringing it was no risk
+	check(a.to_spawn == 0 and there.size() >= 2 and straight.size() >= 3, "all of them come at once, some to the bell first (%d, up to %.1f m high) and the others straight for you (%d)" % [there.size(), high, straight.size()])
+	var off := func(low: float, high_up: float) -> Array: # who isn't on the floor. On the edge of it or over it, pushed there by the others, is another matter
+		return alive_ones().filter(func(e): return not e.upset and not e.parts and a.is_roof(e.position) and (e.position.y < a.floor_y(a.wave) + low or e.position.y > a.floor_y(a.wave) + high_up)).map(func(e): return [e.kind, (e.position - Vector3.UP * a.floor_y(a.wave)).snappedf(0.1), e.vaults, e.is_on_floor()])
+	var sank: Array = off.call(-0.3, INF)
 	await frames(60 * 6)
 	var close := alive_ones().filter(func(e): return e.position.distance_to(p.position) < 5).size()
-	check(close >= 4 and not sank and alive_ones().all(func(e): return e.position.y < a.floor_y(a.wave) + 0.5 or e.parts), "and then for you (%d)" % close)
+	check(close >= 4 and not sank and not off.call(-INF, 0.5), "and then for you (%d, not on the floor: %s, then %s)" % [close, sank, off.call(-0.3, 0.5)])
 	# In time
 	a.slay_all()
 	await frames(90)
