@@ -3,6 +3,7 @@
 //   node test/check_notes.mjs                              whether everything is in order (the suite `notes`)
 // Claude Code loads a note by itself when it opens a file in the note's `paths`, through .claude/rules, which is a link to notes/.
 // Codex reads only AGENTS.md by itself, and once got no more than its first 32 kB of 164, so that has to stay short.
+import {groups} from './groups.mjs';
 import {existsSync, readFileSync, readdirSync, readlinkSync, statSync} from 'node:fs';
 import {relative, resolve} from 'node:path';
 const MAIN = 20000, NOTE = 24000; // bytes
@@ -47,9 +48,9 @@ for (const f of files.filter(f => /^game\/[^/]+\.gd$|^web\/[^/]+\.(js|html)$/.te
 }
 // And every suite runs on GitHub after a push, once: publishing only ran 7 of 81 for two days, because nobody had added the new ones.
 const suites = readFileSync('test.sh', 'utf8').match(/\|\| SUITES="([^"]+)"/)[1].split(' ').filter(s => s !== 'web');
-const there = [...readFileSync('.github/workflows/test.yml', 'utf8').matchAll(/^ {12}suites: (.+)$/gm)].flatMap(m => m[1].split(' '));
-for (const s of suites) if (there.filter(t => t === s).length !== 1) wrong.push(`the suite ${s} has to be in exactly one group of .github/workflows/test.yml`);
-for (const t of there) if (!suites.includes(t)) wrong.push(`.github/workflows/test.yml runs ${t}, which isn't in test.sh`);
+const there = Object.values(groups).flatMap(g => g.split(' '));
+for (const s of suites) if (there.filter(t => t === s).length !== 1) wrong.push(`the suite ${s} has to be in exactly one group of test/groups.mjs`);
+for (const t of there) if (!suites.includes(t)) wrong.push(`test/groups.mjs runs ${t}, which isn't in test.sh`);
 for (const w of wrong) console.log('FAIL notes: ' + w);
 if (!wrong.length) console.log(`PASS notes: AGENTS.md has ${size('AGENTS.md')} bytes, and every file its note (${notes.length})`);
 process.exit(wrong.length ? 1 : 0);
