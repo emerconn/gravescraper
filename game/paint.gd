@@ -180,9 +180,9 @@ void fragment() {
 			vec2 lump = floor((c + 2.0 * vec2(sin(c.y * 0.9), sin(c.x * 1.3))) / 3.0); // clots, each as big as three pores or so
 			float b = mix(rnd(lump + 71.0), 0.5, far);
 			paint *= 0.52 + 0.45 * a + 0.55 * b * b;
-			rough = 0.2 + 0.3 * a;
-			SPECULAR = 0.65;
-			vec2 slope = (vec2(b, fract(b * 57.0)) - 0.5) * 0.42 + (vec2(a, fract(a * 37.0)) - 0.5) * 0.13;
+			rough = 0.2 + 0.26 * b + 0.06 * a;
+			SPECULAR = 0.6;
+			vec2 slope = (vec2(b, fract(b * 57.0)) - 0.5) * 0.42 + (vec2(a, fract(a * 37.0)) - 0.5) * 0.07;
 			NORMAL = normalize(NORMAL + (right * slope.x + under * slope.y) * (1.0 - far));
 		} else if (of > 0.17) { // bone: cracks, and what stuck in them
 			float crack = abs(sin(q.x * 47.0 + sin(q.y * 61.0) * 1.3));
@@ -192,6 +192,24 @@ void fragment() {
 		} else { // it glows by itself
 			paint *= 0.75 + 0.5 * a;
 			shine = max(shine, paint * 0.85);
+		}
+		// What's done to them shows in what they glow with: fire is only in the cracks, and blue is ice.
+		if ((emission.r + emission.b) * emission_energy_multiplier > 0.01) {
+			float line = abs(sin(q.x * 33.0 + sin(q.y * 23.0) * 2.1) * sin(q.y * 35.0 + sin(q.x * 19.0) * 1.7));
+			float ice = smoothstep(0.05, 0.42, (emission.b - emission.r) * emission_energy_multiplier);
+			if (emission.r > 0.7 && emission.b < 0.1 && emission.g > 0.2) {
+				float where = smoothstep(-0.35, 0.45, sin(q.x * 9.0 + 2.0) * sin(q.y * 7.0 + q.x * 3.0));
+				shine *= mix(0.2 + 3.2 * (1.0 - smoothstep(0.0, 0.08 + 0.2 * where, line)) * (0.3 + 0.7 * where) * (0.5 + a), 0.9, far * 0.7);
+			} else if (ice > 0.0) {
+				float facet = rnd(floor((c + 1.5 * a) / 7.0) + 13.0), split = 1.0 - smoothstep(0.0, 0.07, line);
+				paint = mix(paint, vec3(0.4, 0.62, 0.78) * (0.55 + 0.5 * facet + 0.12 * a), ice * 0.72);
+				paint = mix(paint, vec3(0.86, 0.95, 1.0), split * ice * 0.75 * (1.0 - far * 0.7));
+				rough = mix(rough, 0.1 + 0.12 * a, ice);
+				SPECULAR = mix(0.5, 0.95, ice);
+				vec2 tilt = vec2(facet, fract(facet * 57.0)) - 0.5;
+				NORMAL = normalize(NORMAL + (right * tilt.x + under * tilt.y) * 0.7 * ice * (1.0 - far));
+				shine *= 1.0 - 0.72 * ice;
+			}
 		}
 	}
 	ALBEDO = paint;
