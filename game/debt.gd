@@ -522,6 +522,7 @@ func set_wall() -> void:
 	var top: float = -Arena.SLAB_H - 0.03
 	wall.get_child(0).shape.size = Vector3(long, 160, 1) if absf(h.along.x) > 0.5 else Vector3(1, 160, long)
 	wall.position = h.at + h.along * (h.high + h.low) / 2 - h.out * 0.5 + Vector3.UP * (top - 80)
+	wall.force_update_transform() # or it's solid for a step where it was before, and pushes you back from the edge
 	wall.collision_layer = Arena.WORLD
 
 func sleep() -> void:

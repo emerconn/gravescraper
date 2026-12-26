@@ -6533,6 +6533,29 @@ func debts() -> void:
 	Input.action_release("forward")
 	check(most_out == 0 and p.position.distance_to(at - out.cross(Vector3.UP) * 3) > 2, "running along the parapet you don't lean over it")
 
+	# The wall they climb is only solid while you look, and it isn't where it was before for even one step
+	d.owe(2, 0)
+	p.position = at - out * 4
+	await frames(5)
+	d.sleep()
+	d.wall.position = at
+	d.wall.get_child(0).shape.size = Vector3(4, 4, 4)
+	d.wall.force_update_transform()
+	p.position = at
+	p.velocity = Vector3.ZERO
+	look_along(p, out, 1.3)
+	await frames(60)
+	check(d.wall.collision_layer and p.ledge.over == 1 and p.position.distance_to(at) < 0.1, "lean out over them, and nothing pushes you back in (%.2f m)" % p.position.distance_to(at))
+	for r in d.climbing:
+		if r.body:
+			r.body.queue_free()
+	d.climbing.clear()
+	d.homes.clear()
+	d.crept = 0.0
+	d.sleep()
+	p.position = at - out * 4
+	await frames(30)
+
 	# Who's on the list
 	var tags := [0]
 	var over := func(kind: String, does: Callable, lives: bool) -> void:
