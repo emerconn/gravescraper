@@ -265,6 +265,25 @@ func encounter(a, which: String) -> bool:
 					goal.pull(i)
 			await create_timer(1.5).timeout
 			assert("current" in a.heard)
+		"fits":
+			p.endless = false
+			p.guns.assign([a.Guns.make("pistol", 0, "bell")])
+			p.equip(0)
+			p.weapon().ammo = 1
+			await create_timer(0.62).timeout
+			p.click = 0.12
+			await create_timer(3.12).timeout
+			assert("coffin_bell" in a.heard, str(a.heard.keys()))
+			p.guns.assign([a.Guns.make("tesla", 0, "jar")])
+			p.equip(0)
+			await create_timer(0.6).timeout
+			Input.action_press("shoot")
+			await create_timer(1.65).timeout
+			Input.action_release("shoot")
+			await create_timer(0.71).timeout
+			assert("jar_full" in a.heard and "discharge" in a.heard, str(a.heard.keys()))
+			p.smith.strike_down(p.position + Vector3.FORWARD * 5, p.weapon().stats)
+			await create_timer(2.6).timeout
 		"archery":
 			p.endless = false
 			for weapon: String in ["bow", "crossbow"]:

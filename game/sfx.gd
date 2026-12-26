@@ -20,6 +20,8 @@ const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	coffin_bell = 13.0, damned = 11.0, lightning = 26.0, discharge = 9.0, catch_fire = 6.0, crackle = 5.0,
+	dragon_breath = 8.0, cable_snap = 7.0, granite = 8.0, blade_turn = 6.0,
 	idle_motor = 2.5, sputter = 6.0, diesel = 8.0, batter = 7.0, giving = 8.0, doorburst = 9.0,
 	intruder = 7.0, ceiling = 7.0, pane = 6.0, twitch = 5.0, bore = 5.0,
 	knocking = 6.0, lonely = 7.0, iron_wind = 7.0, rainpipe = 5.0, answer = 6.0, settle = 7.0,
@@ -45,6 +47,13 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	coffin_bell = 3.0, chime = -14.0, damned = 5.0, vane = -12.0, lightning = 11.0, jar_step = -1.0, jar_full = 1.0,
+	discharge = 4.0, mains = -1.0, catch_fire = 1.0, charred = 0.0, crackle = -5.0, dragon_breath = 3.0,
+	ashes = -4.0, urn_full = 2.0, clay_launch = 5.0, pottery = 3.0, impale = 4.0, boards = 1.0, wick = -1.0,
+	fizzing = -7.0, payout = 0.0, cable_snap = 3.0, hauling = -4.0, rope_slam = 3.0, wrench = 2.0, saw_up = -1.0,
+	shred = 1.0, grind_bone = 1.0, roots = 3.0, burden = -3.0, fling_stone = 4.0, monument_hit = 3.0, granite = 5.0,
+	chain_out = 2.0, catch_chain = 2.0, blade_turn = 0.0, blade_hit = 4.0, censer = 0.0, brass_links = -10.0,
+	smoked = -1.0, glaze = -2.0, skid = 1.0, ice_fall = 1.0,
 	ripcord = -4.5, sputter = -1.0, diesel = 4.5, idle_motor = -20.0, breaker = -3.0, bore = -1.5, livewire = 1.0,
 	current = 5.5, gusher = 6.0, unmarked = 1.5, reckoning = 5.5, pane = 3.0, bulb = -1.0, ceiling = 3.0,
 	plaster = -0.5, door_hinge = -2.0, batter = 2.0, giving = 3.0, doorburst = 5.0, intruder = 3.0,
@@ -106,6 +115,9 @@ const VOICES := 18 # sounds at once; beyond that the small ones make way
 const SMALL := ["feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	coffin_bell = 1, damned = 2, lightning = 1, discharge = 2, mains = 2, catch_fire = 3, charred = 2, crackle = 3,
+	dragon_breath = 2, ashes = 2, pottery = 2, fizzing = 2, hauling = 2, shred = 2, grind_bone = 2, monument_hit = 2,
+	granite = 2, blade_turn = 2, smoked = 2, glaze = 2, skid = 2, ice_fall = 2,
 	breaker = 3, plaster = 3, ceiling = 2, pane = 3, livewire = 2, twitch = 2, brace = 3,
 	chisel = 2, etch = 2, carve = 2, cable = 1,
 	cannon = 3, rocket = 3, launch = 2, burst_fire = 3, barrage = 2, shorted = 2, shrapnel = 2,
@@ -408,6 +420,7 @@ static func recipes() -> Dictionary:
 						t = [[0, 0.19 if heavy else 0.065, 0.94, vary(217), 54, 0.001, 21 if heavy else 59]]}
 	Foley.voices(r)
 	Foley.guns(r)
+	Foley.smith(r)
 	Foley.inside(r)
 	Foley.tower(r)
 	Foley.flight(r)
@@ -696,7 +709,7 @@ static func output(phones: bool) -> void:
 static func bus(sound: String) -> String:
 	if sound in ["ringing", "heart"]: # inside your ears, still clear while the roof sounds muffled
 		return "Master"
-	return "Rooftop" if sound in REPORT or sound in ["boom", "gun_tesla", "roar", "gun_slug", "gun_fan", "gun_choke", "gun_switch", "meat", "masonry", "airburst", "repulse", "bell", "toll", "fury", "fault", "broken_bell", "abyss", "falls", "street", "wail", "choir", "silenced", "rocket", "detonate", "cannon", "launch"] else "World"
+	return "Rooftop" if sound in REPORT or sound in ["boom", "gun_tesla", "roar", "gun_slug", "gun_fan", "gun_choke", "gun_switch", "meat", "masonry", "airburst", "repulse", "bell", "toll", "fury", "fault", "broken_bell", "abyss", "falls", "street", "wail", "choir", "silenced", "rocket", "detonate", "cannon", "launch", "lightning", "coffin_bell", "damned", "discharge"] else "World"
 
 # 0 is clear, 1 is nearly passed out.
 static func muffle(amount: float) -> void:

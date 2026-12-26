@@ -51,6 +51,9 @@ var next_cut := 0.0
 var jar := 0.0 # shots in the jar
 var veers := 0.0 # which way the vane points, and how fast it turns
 var veering := 0.0
+var next_squeak := 0.0
+var next_clink := 0.0
+var saw_pitch := 0.0
 var stone: Node3D # what floats in front of you, and once it's thrown:
 var stone_for := 0.0
 var flying := [] # stones on their way: [what, how fast, what it does, who it hit, metres left]
@@ -103,6 +106,10 @@ func step(delta: float) -> void:
 	var g: Dictionary = me.weapon()
 	if g.has("away") or me.suit:
 		return
+	var spin: float = me.spinning if has("grinds") else 0.0
+	if spin > 0.14 and saw_pitch <= 0.14:
+		sound("saw_up")
+	saw_pitch = spin
 	if has("grinds"):
 		grind(delta)
 	if has("mills"):
@@ -166,8 +173,7 @@ func killed(e: Node3D) -> void:
 			g.ash = g.get("ash", 0) + 1
 			gather(e.middle())
 			if g.ash == g.stats.urn:
-				sound("skull", null, 1.2, 3)
-				sound("ignite", null, 1.6, 2)
+				sound("urn_full")
 				me.kick.speed += Vector3(0.6, 0, 0.5)
 				if not g.has("knows"): # once, so you know what it's for
 					g.knows = true
@@ -268,8 +274,7 @@ func run_through(e, hurts: float) -> void:
 		e.limp()
 		e.shove(-me.basis.z * 8 + Vector3.UP * 2.5)
 	arena.hud.hit_marker(false)
-	sound("slice", null, 0.72, 1)
-	sound("rip", null, 1.1, -2)
+	sound("impale", null, 0.96)
 	me.land("hit", 200)
 	me.shake = maxf(me.shake, 0.7)
 	me.kick.speed += Vector3(-1.6, 0.5, 1.6)
@@ -290,6 +295,7 @@ func charge() -> void:
 
 # What's left of someone you've killed drifts over to you.
 func gather(from: Vector3) -> void:
+	sound("ashes", null, randf_range(0.84, 1.17))
 	var to: Vector3 = me.camera.global_transform * Vector3(0.15, -0.2, -0.7) - from
 	for k in 2:
 		var ash = arena.burst(from, Color("ff8a2a") if k else Color("8a847a"), 14 - k * 5, 0.05 if k else 0.09)
@@ -315,8 +321,7 @@ func launch() -> void:
 	it.lands = scatter
 	arena.game.add_child(it)
 	lobs.append(it)
-	sound("lob", null, 0.7, 6)
-	sound("gun_sawed_off", null, 0.7, -6)
+	sound("clay_launch")
 	me.recoil[0] = 1.0
 	me.kick.speed += Vector3(3.6, randf_range(-1, 1), randf_range(-1.5, 1.5))
 	me.shove.speed.z += 2.6
@@ -326,7 +331,7 @@ func launch() -> void:
 # It breaks, and what was in it is still hot. Whoever lives through it can't see a thing.
 func scatter(at: Vector3, _hit: Dictionary) -> void:
 	arena.blast(at, ASH, int(420 * sqrt(maxf(1, arena.Enemy.toughness(arena.wave)))))
-	sound("shatter", at, 0.7, 4)
+	sound("pottery", at)
 	for k in 3:
 		var ash = arena.burst(at + Vector3.UP * (0.3 + k * 0.4), [Color("a39c90"), Color("6e685f"), Color("ff8a2a")][k], [46, 30, 40][k], [0.42, 0.6, 0.06][k])
 		ash.shine = 2.6 * float(k == 2)
@@ -352,6 +357,7 @@ func light(e, secs: float, hurts: int, jumped := 0) -> void:
 			return
 	if e.rising > 0 or e.health <= 0:
 		return
+	arena.play("catch_fire", e.middle(), randf_range(0.84, 1.16), 0.0, e)
 	fires.append([e, secs, hurts, TICK * randf_range(0.5, 1), jumped])
 	arena.by_itself(arena.city.kaboom.kindle.bind(e, secs * 1.8)) # everybody lights it by themselves
 	arena.by_itself(arena.city.kaboom.flame.bind(e.middle(), 0.24, 12))
@@ -379,7 +385,7 @@ func burn(delta: float) -> void:
 				e.skin.emission_energy_multiplier = randf_range(0.1, 0.45)
 		if next_crackle <= 0 and at.distance_to(me.position) < 14:
 			next_crackle = 0.42
-			sound("embers", at, randf_range(0.9, 1.2), 3)
+			arena.play("crackle", at, randf_range(0.81, 1.21), minf(fires.size() - 1, 5), e)
 		if f[3] > 0:
 			continue
 		f[3] = TICK
@@ -394,7 +400,7 @@ func burn(delta: float) -> void:
 				light(other, f[1] + 1.5, f[2], f[4] + 1)
 		if e.health <= f[2] and e.can_torch() and randf() < 0.6: # runs about in flames
 			e.torch = true
-			sound("burning", e.middle(), clampf(e.throat, 0.8, 1.05))
+			sound("charred", e.middle(), clampf(e.throat, 0.8, 1.05))
 		e.sliced = true # it doesn't burst
 		e.hurt(f[2])
 		if e.health <= 0:
@@ -432,7 +438,7 @@ func breathe_fire(s: Dictionary) -> void:
 		fire.life = [0.4, 0.5, 0.6, 1.3][k]
 		fire.smallest = 0.4
 		fire.shrinks = true
-	sound("flame", null, 1.2, 1)
+	sound("dragon_breath")
 	for spot in 2: # and what falls out of it burns on the floor for a moment
 		var on: Vector3 = me.position + Vector3(way.x, 0, way.z).normalized() * randf_range(3, 7) + me.basis.x * randf_range(-1, 1)
 		me.get_tree().create_timer(0.25 + spot * 0.1, false).timeout.connect(func() -> void: arena.city.kaboom.flame(on + Vector3.UP * 0.1, 0.18, 9))
@@ -441,7 +447,7 @@ func breathe_fire(s: Dictionary) -> void:
 
 func lay(bolt: Node3D, s: Dictionary) -> void:
 	charges.append([bolt, bolt.global_position, FUSE * randf_range(0.9, 1.1), s])
-	sound("ignite", bolt.global_position, 1.6, -3)
+	sound("wick", bolt.global_position)
 
 func fizz(delta: float) -> void:
 	for c: Array in charges.duplicate():
@@ -451,8 +457,9 @@ func fizz(delta: float) -> void:
 		var spark = arena.burst(c[1], Color("ffd070"), 2, 0.03)
 		spark.fastest = 3.5
 		spark.life = 0.35
-		if int(c[2] * 9) != int((c[2] + delta) * 9):
-			sound("casing", c[1], 2.0 - c[2] * 0.4, 2)
+		# Sparks get closer together near the charge.
+		if int(c[2] * (14 - c[2] * 2.6)) != int((c[2] + delta) * (14 - (c[2] + delta) * 2.6)):
+			sound("fizzing", c[1], 1.54 - c[2] * 0.47)
 		if c[2] <= 0:
 			charges.erase(c)
 			arena.blast(c[1], c[3].tnt, c[3].damage)
@@ -489,6 +496,7 @@ func steer(arrow: Node3D, delta: float) -> void:
 # --- The winch ---
 
 func pay_out(bolt: Node3D) -> void:
+	sound("payout")
 	cut()
 	line = bolt
 	hooked = null
@@ -527,23 +535,25 @@ func wind(delta: float) -> void:
 	if there and not line.stuck:
 		reel -= delta * 60
 		return
+	if reeled == 0:
+		sound("cable_snap", end)
 	reeled += delta
 	reel += delta * 26
 	if int(reeled * 11) != int((reeled - delta) * 11):
-		sound("spin", null, 1.5 + reeled * 0.15, 1)
+		sound("hauling", null, 0.86 + reeled * 0.15)
 	me.wrist.speed += Vector3(randfn(0, 0.5), randfn(0, 0.5), randfn(0, 0.8))
 	var e = hooked if held else null
 	if e and not e.boss and not e.slams:
 		var to: Vector3 = me.position - me.basis.z * 1.5 - e.position
 		if Vector2(to.x, to.z).length() < 0.9:
 			e.hurt(int(60 * sqrt(e.toughness(arena.wave))))
-			sound("thud", e.position, 0.9, 3)
+			sound("rope_slam", e.position)
 			me.shake = maxf(me.shake, 0.5)
 			me.arms.speed += Vector3(0, -0.8, 1.4)
 			cut()
 			return
 		if not e.parts: # off its feet, or off the wall
-			sound("rip", e.position, 0.9, 2)
+			sound("wrench", e.position)
 			e.launch(to, 12)
 			me.arms.speed.z += 1.5
 			return
@@ -635,7 +645,7 @@ func arc(from: Vector3, to: Vector3, wide := 0.06, color := Color("8fdcff"), tim
 			next += Vector3(randfn(0, 0.2), randfn(0, 0.2), randfn(0, 0.2))
 		arena.tracer(at, next, color, wide * randf_range(0.6, 1.3), time, null, 0.02)
 		at = next
-	sound("gun_tesla", (from + to) / 2, randf_range(1.8, 2.3), -7)
+	sound("mains", (from + to) / 2, randf_range(0.92, 1.09))
 
 # --- The coffin lid ---
 
@@ -647,8 +657,7 @@ func blocks(damage: int, from: Vector3) -> int:
 	battered = Vector3(randf_range(0.35, 0.6), randf_range(-0.3, 0.3), randf_range(-0.35, 0.35))
 	me.shove.speed.z += 1.6
 	me.kick.speed += Vector3(0.8, randf_range(-1, 1), randf_range(-1.5, 1.5))
-	sound("splinter", null, randf_range(1.0, 1.3), -1)
-	sound("shoulder", null, 1.2, 1)
+	sound("boards", null, randf_range(0.86, 1.12))
 	var chips = arena.burst(me.gun.global_transform * Vector3(-0.28, 0.0, -0.4), Color("6b4a2a"), 14, 0.035)
 	chips.shine = 0
 	chips.fastest = 4.0
@@ -689,8 +698,7 @@ func grind(delta: float) -> void:
 	if found:
 		me.shake = maxf(me.shake, 0.45)
 		me.wrist.speed += Vector3(randfn(0, 1.6), randfn(0, 1.6), randfn(0, 2.2))
-		sound("grind", null, randf_range(0.8, 1.2), 5)
-		sound("gore", null, randf_range(0.8, 1.2), -2)
+		sound("shred", null, randf_range(0.83, 1.11))
 		arena.burst(me.gun.global_transform * Vector3(0, 0.1, -0.7), Color("ffc060"), 5)
 
 # --- The weather vane ---
@@ -712,8 +720,7 @@ func strike_down(at: Vector3, s: Dictionary) -> void:
 	arena.city.lightning()
 	if arena.coop:
 		arena.coop.net.tell("sky")
-	sound("nuke", at, 1.9, -9)
-	sound("thunder", null, 1.35, 5)
+	sound("lightning", at)
 	arena.blast(at + Vector3.UP * 0.6, 5.5, s.damage * 2)
 	spark(at + Vector3.UP * 0.4, 50, 0.09)
 	for e in arena.near(at, 4):
@@ -727,7 +734,7 @@ func charge_up(most: int, delta: float) -> void:
 	var before := int(jar)
 	jar = minf(maxf(jar, 1.0) + delta / 0.4, most)
 	if int(jar) != before:
-		sound("gun_tesla", null, 1.5 + jar * 0.2, -11 + jar * 2)
+		sound("jar_full" if jar >= most else "jar_step", null, 0.72 + jar * 0.13, -7 + jar * 1.7)
 		me.kick.speed += Vector3(0.3, randf_range(-0.5, 0.5), 0) * jar
 
 func discharge(g: Dictionary, s: Dictionary) -> Dictionary:
@@ -745,7 +752,7 @@ func discharge(g: Dictionary, s: Dictionary) -> Dictionary:
 	me.kick.speed += Vector3(1.1, 0, randf_range(-1, 1)) * many
 	me.shove.speed.z += 0.7 * many
 	spark(me.flash_mesh.global_position, 10 * many, 0.02)
-	sound("boom", null, 1.5, -6 + many * 2)
+	sound("discharge", null, 0.94, -5 + many * 1.7)
 	return s
 
 # Black and smoking.
@@ -784,7 +791,7 @@ func mill(delta: float) -> void:
 	if e.health > 0:
 		e.sliced = true
 		e.hurt(hurts)
-	sound("grind", chest(e), randf_range(0.7, 1.0), 3)
+	sound("grind_bone", chest(e), randf_range(0.81, 1.14))
 
 # --- The gravestone ---
 
@@ -798,8 +805,7 @@ func tear_out(at: Vector3) -> void:
 	stone.position = from + Vector3.DOWN * 0.9
 	stone_for = 0
 	arena.dig(from + Vector3.UP * 0.1, 1.2)
-	sound("dig", from, 0.8, 3)
-	sound("wreck", from, 0.8, -2)
+	sound("roots", from)
 	me.shake = maxf(me.shake, 0.6)
 
 func drop_stone() -> void:
@@ -811,6 +817,8 @@ func drop_stone() -> void:
 func carry_stone(delta: float) -> void:
 	if not stone:
 		return
+	if int(stone_for * 0.72) != int((stone_for + delta) * 0.72):
+		arena.play("burden", stone.position, randf_range(0.72, 0.94), -3, stone)
 	stone_for += delta
 	if not has("stone") or stone_for > STONE.lasts or me.weapon().has("away") or me.hands_full():
 		drop_stone()
@@ -826,8 +834,7 @@ func carry_stone(delta: float) -> void:
 func hurl_stone(s: Dictionary) -> void:
 	flying.append([stone, me.aim_way() * STONE.fast + Vector3.UP * 0.8, s.damage * 2, [], 60.0])
 	stone = null
-	sound("hurl", null, 0.8, 3)
-	sound("boom", null, 1.1, -4)
+	sound("fling_stone")
 	me.shake = maxf(me.shake, 0.7)
 
 func fly_stones(delta: float) -> void:
@@ -843,7 +850,7 @@ func fly_stones(delta: float) -> void:
 				continue
 			f[3].append(e)
 			e.hurt(f[2])
-			sound("collision", e.position, 0.8, 3)
+			sound("monument_hit", e.position)
 			arena.spray(chest(e), way, 2.4)
 			if e.health > 0 or e.parts or e.dying > 0:
 				e.launch(way, 24)
@@ -860,7 +867,7 @@ func fly_stones(delta: float) -> void:
 func break_stone(hit: Dictionary, way: Vector3, hurts: int) -> void:
 	var at: Vector3 = hit.position + hit.normal * 0.3
 	arena.blast(at, 3.6, hurts / 2, false)
-	sound("wall_crash", at, 0.9, 3)
+	sound("granite", at)
 	arena.mark(hit.position + hit.normal * 0.02, hit.normal, 1.5, Arena.SOOT, 1)
 	rubble(arena, at, way.bounce(hit.normal))
 	if arena.coop:
@@ -896,8 +903,7 @@ func throw_scythe(g: Dictionary) -> void:
 	me.arms.speed += Vector3(-1.4, 0.4, -4.5)
 	me.wrist.speed += Vector3(-2, 5, -3)
 	me.body.speed.z -= 1.3
-	sound("gun_scythe", null, 0.8, 3)
-	sound("hurl", null, 1.3, -4)
+	sound("chain_out")
 	reel_in(0.0)
 
 func caught_scythe(gently := true) -> void:
@@ -911,8 +917,7 @@ func caught_scythe(gently := true) -> void:
 		me.wrist.speed += Vector3(2.5, -2.5, 2)
 		me.body.speed.z += 0.9
 		me.shake = maxf(me.shake, 0.35)
-		sound("clack", null, 0.75, 4)
-		sound("casing", null, 0.6, 3)
+		sound("catch_chain")
 
 func reel_in(delta: float) -> void:
 	if not sickle:
@@ -937,13 +942,12 @@ func reel_in(delta: float) -> void:
 		away.done = [] # and once more on the way home
 		if hit:
 			arena.burst(hit.position, Color("ffc060"), 30, 0.03)
-			sound("clack", hit.position, 0.6, 5)
-			sound("impact", hit.position)
+			sound("blade_hit", hit.position)
 	away.turn += delta * 21
 	var up := Vector3.UP.rotated(me.camera.global_basis.z, away.tilt)
 	sickle.transform = Transform3D(Basis(up, away.turn), away.at)
 	if int(away.turn / PI) != int((away.turn - delta * 21) / PI):
-		sound("swing", away.at, 1.1, 8)
+		sound("blade_turn", away.at, 1.19 if away.back else 0.94, 3 if away.back else 0)
 	var tip: Vector3 = sickle.global_transform * Vector3(-0.5, 0, -0.2)
 	arena.tracer(tip, tip - sickle.global_basis * Vector3(0.1, 0, 0.8), Color(s.glow), 0.05, 0.1, null, 0.02)
 	if Engine.get_physics_frames() % 2 == 0:
@@ -974,7 +978,7 @@ func swung(s: Dictionary) -> void:
 	clouds.append([me.position - me.basis.z * 2.1, s.incense, maxi(int(s.damage * 0.07), 1), 0.2])
 	if clouds.size() > 5:
 		clouds.pop_front()
-	sound("steam", null, 1.4, 2)
+	sound("censer")
 
 func smoke(delta: float) -> void:
 	for c: Array in clouds.duplicate():
@@ -1004,6 +1008,7 @@ func smoke(delta: float) -> void:
 			e.lose_track(0.9)
 			e.hurt(c[2])
 			if randf() < 0.4 and e.health > 0: # doubled up, coughing
+				sound("smoked", e.middle(), e.throat)
 				e.jolt = Vector3(-0.8, randf_range(-0.3, 0.3), 0)
 
 # --- Snow ---
@@ -1054,7 +1059,7 @@ func glaze(at: Vector3, secs: float, theirs := false) -> void:
 	glazed.append([sheet, secs, 1.2, theirs])
 	if glazed.size() > ICE.most:
 		glazed.pop_front()[0].queue_free()
-	sound("freeze", at, 1.6, -8)
+	sound("glaze", at)
 
 func melt(delta: float) -> void:
 	for g: Array in glazed.duplicate():
@@ -1077,7 +1082,7 @@ func melt(delta: float) -> void:
 			continue
 		slipped[e.get_instance_id()] = clock
 		var way: Vector3 = e.velocity if e.velocity.length() > 0.3 else -e.basis.z
-		sound("swing", e.position, 1.5, 6)
+		sound("skid", e.position, randf_range(0.91, 1.1))
 		if e.slams: # that one goes down on nothing, but it slides
 			e.stagger(way, 13)
 			continue
@@ -1086,7 +1091,7 @@ func melt(delta: float) -> void:
 			var leg: RigidBody3D = e.pieces[i].get("part")
 			if leg:
 				leg.linear_velocity += way.normalized() * 5 + Vector3.UP * 2.5
-		sound("backfall", e.position, 1.2, -3)
+		sound("ice_fall", e.position)
 
 func on_ice(at: Vector3, only_yours := false) -> bool:
 	return glazed.any(func(g: Array) -> bool: return is_instance_valid(g[0]) and not (only_yours and g[3]) and absf(g[0].global_position.y - at.y) < 0.5 and Vector2(g[0].global_position.x - at.x, g[0].global_position.z - at.z).length() < g[0].scale.x * 0.55)
@@ -1151,9 +1156,8 @@ static func thing(what: String, held: String, arena: Node3D) -> Node3D:
 # They all stop where they are and turn their heads. Just long enough to reload.
 func toll(secs: float) -> void:
 	swings += Vector3(26, 0, 12)
-	sound("hammer", null, 1.9, 5)
-	sound("wonder", null, 0.6, 1)
-	sound("thunder", null, 1.7, -9)
+	next_clink = clock + secs
+	sound("coffin_bell")
 	me.shake = maxf(me.shake, 0.5)
 	me.kick.speed += Vector3(1.0, 0.4, 0.6)
 	for i in 72: # you see it go out over the floor, and past their heads
@@ -1187,8 +1191,7 @@ func curse(s: Dictionary) -> Dictionary:
 	s.heavy = true
 	s.wide = 0.09
 	s.glow = "ff2412"
-	sound("boom", null, 0.8, -3)
-	sound("roar", null, 0.62, 2)
+	sound("damned")
 	me.shake = maxf(me.shake, 1.3)
 	me.kick.speed += Vector3(4.2, randf_range(-1, 1), randf_range(-2, 2))
 	me.shove.speed.z += 2.4
@@ -1240,6 +1243,9 @@ func pose(delta: float, t: float) -> void:
 			var volts: float = float(me.weapon().get("volts", 0)) / (s.storms - 1)
 			veering += (sin(clock * 0.7) * 1.5 * (1 + arena.city.now.wind) + sin(clock * 2.3) - angle_difference(0, veers) * 1.2 - veering * (1.6 - volts) + volts * 14) * delta
 			veers += veering * delta
+			if absf(veering) > 2.1 and clock > next_squeak:
+				next_squeak = clock + randf_range(0.53, 0.99)
+				arena.play("vane", null, clampf(absf(veering) * 0.25, 0.7, 1.25))
 			gun.get_node("vane").rotation.y = veers - me.camera.global_rotation.y * float(volts < 1)
 			if volts >= 1 and randf() < delta * 14:
 				spark(gun.global_transform * Vector3(-0.064, 0.2, 0), 3, 0.009)
@@ -1306,5 +1312,8 @@ func dangle(thing: Node3D, delta: float) -> void:
 	var down: Vector3 = (thing.get_parent().global_basis.orthonormalized().inverse() * Vector3.DOWN).normalized()
 	swings += Vector3(me.wrist.speed.x * 1.6 + me.arms.speed.z * 5, 0, me.wrist.speed.y * -1.8 + me.arms.speed.x * 5) * delta * 9
 	swings += (swing * -120 - swings * 3.2) * delta
+	if swing.x * (swing.x + swings.x * delta) < 0 and swings.length() > 0.55 and clock > next_clink:
+		next_clink = clock + 0.32
+		arena.play("chime" if thing.name == "bell" else "brass_links", null, randf_range(0.91, 1.13))
 	swing = (swing + swings * delta).limit_length(1.2)
 	thing.basis = Basis.from_euler(swing) * (Basis(Quaternion(Vector3.DOWN, down)) if down.y < 0.9 else Basis.IDENTITY)
