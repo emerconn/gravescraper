@@ -765,6 +765,25 @@ func encounter(a, which: String) -> bool:
 				assert(b.strokes >= 5 and "stop_bell" in a.heard)
 			for name in ["gallows_bell", "fire_bell", "ship_bell"]:
 				assert(name in a.heard, name)
+		"pursuit":
+			a.go_to_floor(5)
+			a.timer = INF
+			a.to_spawn = 0
+			a.boss_due = false
+			var run = preload("res://game/collapse.gd").new(a, 5)
+			run.start()
+			var slow := INF
+			var quick := 0.0
+			for i in 1800:
+				await physics_frame
+				if is_instance_valid(run.roar):
+					slow = minf(slow, run.roar.pitch_scale)
+					quick = maxf(quick, run.roar.pitch_scale)
+				if a.over:
+					break
+			assert("tower_grind" in a.heard and quick > slow + 0.3)
+			assert("tomb_weight" in a.heard and not is_instance_valid(run.roar))
+			await create_timer(1.8).timeout
 		"deathbell":
 			a.go_to_floor(5)
 			a.timer = 1e9

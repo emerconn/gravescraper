@@ -18,6 +18,8 @@ How to run them is in [AGENTS.md](../AGENTS.md). This is what each of them does.
 - `node test/check_sounds.mjs --fight=dragged` records the player being dragged to the edge. `--fight=boot` kicks the first one in the face. `--fight=window` brakes into the room below and checks both loops stop and hearing comes back. `--fight=plummet` misses every window.
 - **Shooting at somebody on the wall while you lean out:** `aim` turns you round to the wall, and that takes you back in. Stand right over him and look a little past straight down, as `debts` does. And a body that goes over the edge takes along whoever hangs there, so kill somebody far from them.
 
+- `--fight=pursuit` waits for the tower to bury you and checks the speed and end of its rumble.
+
 ## Files
 
 | File | What it does |

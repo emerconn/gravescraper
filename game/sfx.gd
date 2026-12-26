@@ -20,6 +20,7 @@ const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	crown_break = 14.0, floor_rips = 7.0, floor_folds = 5.0, above_gives = 8.0,
 	cradle_drop = 7.0, cradle_lift = 6.0, grave_mouth = 9.0,
 	hoist_bell = 25.0, lock_frame = 22.0, wake_bronze = 32.0, toll_reply = 26.0, death_knell = 36.0,
 	answer_dead = 22.0, yield_iron = 26.0, sink_bronze = 28.0,
@@ -98,6 +99,8 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	tower_grind = 1.0, crown_break = 6.0, floor_rips = 3.0, floor_folds = -1.0, above_gives = 3.0, smothers = 4.0,
+	dust_cough = 1.0, tomb_weight = 6.0,
 	fall_wind = 2.0, wall_glove = 1.0, air_lost = 3.0, sill_past = -4.0, room_past = -2.0, window_lunge = 2.0,
 	boots_through = 6.0, skull_floor = 7.0, spine_wall = 5.0, falling_cry = 2.0, face_in_wind = 4.0,
 	stairs_below = 0.0, cradle_drop = 4.0, cradle_lift = 1.0, taken_together = 3.0, grave_mouth = 4.0,
@@ -243,6 +246,8 @@ const VOICES := 18 # sounds at once; beyond that the small ones make way
 const SMALL := ["feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	tower_grind = 1, crown_break = 1, floor_rips = 2, floor_folds = 3, above_gives = 2, smothers = 1, dust_cough = 2,
+	tomb_weight = 1,
 	fall_wind = 1, wall_glove = 1, air_lost = 2, sill_past = 2, room_past = 2, window_lunge = 1, boots_through = 1,
 	skull_floor = 1, spine_wall = 1, falling_cry = 2, face_in_wind = 1, stairs_below = 1, cradle_drop = 2,
 	cradle_lift = 2, taken_together = 1, grave_mouth = 1, earth_back = 1, eyes_full = 2, grave_seal = 1,
@@ -611,6 +616,7 @@ static func recipes() -> Dictionary:
 							[vary(0.053), 0.08, 0.48, 3100, 760, 360, 0.002, 52]],
 						t = [[0, 0.19 if heavy else 0.065, 0.94, vary(217), 54, 0.001, 21 if heavy else 59]]}
 	Foley.voices(r)
+	Foley.pursuit(r)
 	Foley.falling(r)
 	Foley.dragged(r)
 	Foley.guns(r)

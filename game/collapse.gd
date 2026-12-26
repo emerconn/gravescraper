@@ -169,9 +169,7 @@ func start(from: Node3D = null) -> void:
 	over = arena.next # the crown of the tower is the first to come
 	arena.next = null
 	arena.hud.announce("RUN\nWhere light comes up, jump in", true)
-	arena.play("street_quake")
-	arena.play("stonefall", arena.player.position + Vector3.UP * 14, 0.7, 4)
-	arena.play("girder", arena.player.position + Vector3.UP * 9, 0.7, 4)
+	arena.play("crown_break", arena.player.position + Vector3.UP * 12 + way_down * 7)
 	arena.player.shake = maxf(arena.player.shake, 1.4)
 	ruins.new_floor(arena.level.position.y, [])
 	fell = arena.player.position.y
@@ -756,7 +754,7 @@ func open_up(n: int) -> void:
 					var c: Vector2i = w.cells.position + Vector2i(x, y)
 					arena.map[c] = " "
 					arena.grid.set_point_solid(c)
-			arena.play("stonefall", middle, 0.85, 3)
+			arena.play("floor_rips", middle, randf_range(0.82, 1.08))
 			glows(root, w, n)
 			for k in 5:
 				ruins.cloud(middle + Vector3(randfn(0, 1.0), randf_range(-1.6, -0.6), randfn(0, 1.0)), Vector3(randfn(0, 1.0), 0, randfn(0, 1.0)), randf_range(1.0, 1.9), ruins.clock + randf() * 0.4)
@@ -889,7 +887,7 @@ func come_down(c: Vector2i, n: int) -> void:
 				arena.shell.break_pane(p.i, p.out, false)
 				break
 	if randf() < 0.2:
-		arena.play(["masonry", "stonefall", "debris", "crumple"].pick_random(), middle, randf_range(0.7, 1.0), 2)
+		arena.play("floor_folds", middle, randf_range(0.74, 1.2))
 	for e: Enemy in arena.near(middle, 1.5): # those who weren't fast enough
 		crush(e)
 
@@ -977,8 +975,7 @@ func arrive() -> void:
 	threats = 1.0
 	posted.erase(n)
 	ask(n - 2)
-	arena.play("strain", arena.player.position + Vector3.UP * 6, randf_range(0.6, 0.8), 2)
-	arena.play("rumble", null, randf_range(0.8, 1.0), 2)
+	arena.play("above_gives", arena.player.position + Vector3.UP * 6, randf_range(0.83, 1.1))
 	ruins.new_floor(Arena.floor_y(n), site.root.get_meta("guides", []) + site.root.get_meta("glows", []))
 	ruins.ring(arena.player.position * Vector3(1, 0, 1) + Vector3.UP * Arena.floor_y(n), 24, 4.0) # what comes through with you, along the floor: you want to see where to go
 	havoc.new_floor()
@@ -1092,7 +1089,7 @@ func drown(delta: float) -> void:
 		return
 	if drowned <= 0:
 		hits = 0.25
-		arena.play("collapse", null, 0.9, 4)
+		arena.play("smothers")
 	drowned += delta
 	hits -= delta
 	if hits <= 0:
@@ -1101,8 +1098,8 @@ func drown(delta: float) -> void:
 		me.velocity *= 0.4
 		me.neck.speed += Vector3(-2.5, 0, randf_range(-3, 3))
 		me.body.speed.y -= 3
-		arena.play("gut_punch", null, 0.8)
-		arena.play("stonefall", me.position + Vector3.UP * 2, 0.9, 3)
+		arena.play("dust_cough", null, randf_range(0.82, 1.15))
+		arena.play("floor_folds", me.position + Vector3.UP * 2, 0.63)
 		if not me.god:
 			me.health = maxi(me.health - 6, mini(me.health, 1)) # it wants you slow, not dead
 			arena.hud.hurt_flash(randf() * TAU)
@@ -1296,8 +1293,8 @@ func next_place() -> Array:
 func bury() -> void:
 	how = "buried"
 	veil.color = Color(0.02, 0.018, 0.015, 1)
-	arena.play("buried", null, 0.7, 4)
-	arena.play("entomb", null, 0.8, 4)
+	arena.play("tomb_weight")
+	arena.Sfx.stunned(get_tree(), 0.24, 1.1)
 	if arena.coop:
 		arena.coop.net.tell("fate", [false])
 	var me = arena.player
@@ -1353,9 +1350,10 @@ func _process(delta: float) -> void:
 	var lean := LEANS * clampf(front / maxf(top, 1), 0, 1) if t > HEAD_START else 0.0
 	arena.lean.to(way_down, lean)
 	if not is_instance_valid(roar) or not roar.is_inside_tree():
-		roar = arena.play_on("firefront", null, 0.55, -4)
+		roar = arena.play_on("tower_grind", null, 0.71, -14)
 	if roar is AudioStreamPlayer:
-		roar.volume_db = lerpf(-16, 4, near)
+		roar.pitch_scale = lerpf(0.68, 1.26, near) - deep * 0.66
+		roar.volume_db = lerpf(-12, 3, near) - deep * 8
 
 func _exit_tree() -> void:
 	if is_instance_valid(roar):

@@ -15,6 +15,8 @@ paths:
 - **The front of the tower** (`wayout.gd`) is a curve you're moved along (`at`, `lies`), with everything on it placed the same way. Your view is turned down it at first and to your grave at the end (less with the view movement slider), and in between it's yours. The grave is the real one from the menu (`waits_for_you` in `grave.gd`), so whatever changes there shows here. You're flung off the end, over your own headstone, and in (`flies`). Then the times at the top of the file: all of it goes over you, black, `HUSH` stops every sound, it gets light, and only when the stone has been scratched is there anything on the walls you could click (`OUT` in `grave.gd`). `morning` lays a sky of its own over the city's. `hud.outs` keeps the floors you got out from, and each is a stone in the menu's cemetery (`remember` in `grave.gd`). That's all you ever bring home.
 - **With friends** a stroke is one message (`stroke`), everybody runs through a tower of their own with their own zombies, and `fate` says who got out. Nobody starts again before all of that is known (`settled`), but only those count who were there when it was rung (`crew`): whoever comes later waits for the next tower, and whoever's line breaks for a moment runs on (`catch_up`). The grave says who's still in there.
 
+- `tower_grind` gets faster as well as louder with `near`. Under the dust it drops an octave so you can hear yourself choking. `quiet` stops it on the way out or when buried.
+
 ## Files
 
 | File | What it does |

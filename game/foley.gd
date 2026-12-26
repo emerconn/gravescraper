@@ -1700,3 +1700,36 @@ static func falling(r: Dictionary) -> void:
 	r.grave_seal = take("slam", mix([blow(0, 0.4, 1, 1130, 48), blow(0.121, 0.21, 0.79, 780, 81), ring(0, 0.48, 0.45, 159)]))
 	r.earth_gives = take("splinter", mix([ticks(0, 0.22, 0.92, 856, 8), blow(0.09, 0.19, 1.15, 2910, 62),
 		sweep(0.11, 0.51, 1.05, 2400, 225)]))
+
+static func pursuit(r: Dictionary) -> void:
+	# Girders at uneven spacings fold into a continuous growl. At a distance
+	# the knocks are slow and separate. The same loop races as it catches you.
+	var parts := [{n = [[0, 4.5, 1.24, 284, 427, 42, 0.23, 0.026], [0, 4.5, 0.61, 728, 480, 152, 0.16, 0.03]]}]
+	for i in 21:
+		var at := 0.2 * i + randf_range(0, 0.14)
+		var h := randf_range(62, 118)
+		parts.append(blow(at, randf_range(0.16, 0.46), randf_range(0.52, 1.23), h * 6.5, h))
+		if i % 3 == 1:
+			parts.append(ring(at, 0.58, 0.54, h * 2.8))
+	for at: float in [0.13, 1.93, 3.14]:
+		parts.append(sweep(at, 1.1, 0.76, 375, 1090, 0.57))
+		parts.append({v = [[at, 1.19, 0.52, 105, 46, 0.75, 0.45, 0.06]]})
+	r.tower_grind = mix(parts).merged({rate = 12000, drive = 1.91, loud = 0.92, sustain = true, dull = 1450})
+	r.crown_break = take("wreck", mix([blow(0, 0.43, 1.14, 2570, 55), ring(0.043, 1.83, 0.77, 174),
+		ring(0.127, 1.49, 0.64, 381), ticks(0.143, 0.81, 0.63, 840, 13, 1), blow(0.59, 0.59, 1.32, 1640, 47),
+		sweep(0.46, 1.67, 1.2, 1890, 240, 0.18)]), 0.69)
+	r.floor_rips = take("wall_crash", mix([sweep(0, 0.43, 0.94, 572, 2120, 0.53), ticks(0.02, 0.3, 0.89, 675, 8),
+		blow(0.21, 0.61, 1.3, 2760, 58), ring(0.24, 0.72, 0.62, 215), sweep(0.26, 0.87, 1, 1650, 229)]), 0.68)
+	r.floor_folds = []
+	for i in 3:
+		var t := 0.085 + 0.061 * i
+		r.floor_folds.append(take(["debris", "wreck", "spall"][i], mix([blow(0, 0.23, 1, 1170 + 580 * i, 61 + i * 21),
+			blow(t, 0.27, 0.81, 833, 47), ticks(t, 0.34, 0.51, 617 + i * 281, 9, 1), sweep(t, 0.45, 0.69, 1820, 361)]), 0.68, i))
+	r.above_gives = take("strain", mix([ring(0, 1.17, 0.64, 283), sweep(0, 1.37, 1.07, 1290, 241),
+		{v = [[0, 0.92, 0.73, 131, 47, 0.61, 0.78, 0.12]]}, blow(0.57, 0.51, 1.02, 1300, 58)]), 0.54)
+	r.smothers = take("kneel", mix([blow(0, 0.41, 1.18, 761, 52), sweep(0, 0.6, 1, 3110, 165, 0.09),
+		{v = [[0.031, 0.41, 0.83, 137, 51, 0.67, 0.78, 0.03]]}]))
+	r.dust_cough = take("pant", mix([{v = [[0.01, 0.18, 0.96, 125, 66, 0.6, 0.9, 0.12], [0.22, 0.13, 0.79, 101, 54, 0.7, 0.76, 0.1]]},
+		sweep(0.013, 0.32, 1.07, 2840, 590, 0.12)]), 0.61)
+	r.tomb_weight = take("slam", mix([blow(0, 0.39, 1.37, 1880, 56), blow(0.081, 0.33, 1.05, 950, 42),
+		ticks(0.05, 0.18, 0.72, 572, 9), ring(0.04, 0.49, 0.47, 191)]))
