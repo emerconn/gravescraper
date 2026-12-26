@@ -115,6 +115,7 @@ var stake: RefCounted # stake.gd, while a bolt holds it to a wall
 var brings := false # it has something on it for you,
 var gear: RefCounted # and this is what (gear.gd). Those who come back after they've lost it only look like it
 var bowed := 0.0 # how far that bends it
+var volts: RefCounted # shock.gd, while there's current in it
 var upset: RefCounted # its weight does what it wants with it: brink.gd at an edge, headlong.gd after a blow that met nobody
 var unpaid := false # it went over the edge and you had nothing to do with it
 var spared := 0 # health that a hit has to leave it
@@ -949,6 +950,8 @@ func _physics_process(delta: float) -> void:
 	if dying > 0:
 		last_moments(delta)
 		return
+	if volts and volts.step(delta):
+		return
 	kept -= delta * 5 # here, or whoever takes your boot with your hand still on his chest stays as straight as a post, far from it
 	if clutch:
 		clutch.step(delta)
@@ -1299,7 +1302,7 @@ func disturbed() -> bool:
 
 # Not in the middle of anything, so somebody else can go on with it.
 func calm() -> bool:
-	return not disturbed() and slipping.is_empty() and not clutch and not lurks and swallows <= 0 and frozen <= 0 and getting_up <= 0 and casting < 0 and rising <= 0 and kept <= 0 and strike > wind_up + STRIKE
+	return not disturbed() and not volts and slipping.is_empty() and not clutch and not lurks and swallows <= 0 and frozen <= 0 and getting_up <= 0 and casting < 0 and rising <= 0 and kept <= 0 and strike > wind_up + STRIKE
 
 # It has just become yours, and it may have been in the middle of something you know nothing about.
 func taken_over() -> void:
@@ -1532,6 +1535,8 @@ func hurt(amount: int, head := false) -> void:
 		health -= amount
 	arena.by_itself(arena.burst.bind(middle(), Color("6a0808"), 6, 0.055))
 	flinch = 1.0
+	if volts:
+		volts.hit()
 	if casting >= 0:
 		spoil()
 	if upset and health > 0:
@@ -1561,6 +1566,8 @@ func pours_out(at: Vector3, dir: Vector3, power: float) -> void:
 
 func die() -> void:
 	health = 0
+	if volts:
+		volts.goes_off()
 	pours_out(middle(), away(), 1.2)
 	if not (wave and burst and arena.city.kaboom.sweeping()):
 		arena.play("kill", position, throat)
@@ -2421,6 +2428,8 @@ func limp(joined := true) -> void:
 		stake.let_go()
 	if upset:
 		upset.lets_go()
+	if volts:
+		volts.went_limp()
 
 # It has slid off its feet, or over the edge (lean.gd).
 func goes_limp() -> void:

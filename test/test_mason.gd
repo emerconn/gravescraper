@@ -560,6 +560,14 @@ func dark(a, p) -> void:
 	check(a.relic.burns[0] > 0 and a.relic.lights[0].visible, "and there's light")
 	await frames(60 * 8)
 	check(a.relic.burns[0] <= 0 and not a.relic.lights[0].visible and a.relic.prompt() != "", "for some seconds, and then you can do it again")
+	var shocks: Array[float] = []
+	for k in 2:
+		for i in 3:
+			a.relic.pull(0)
+			await frames(20)
+		shocks.append(a.shock.fields[0].lasts if a.shock.fields else 0.0)
+		await frames(60 * 7)
+	check(a.relic.spent[0] == 3 and shocks[0] > 1.5 and shocks[1] > 0.7 and shocks[1] < shocks[0] * 0.7 and not a.shock.visible, "what jumps out of it gets weaker each time (%s)" % [shocks])
 	# Limbs of those whose bodies don't stay.
 	await on_floor(a, 6)
 	var mid: Vector3 = a.by_stairs(0, 8) + Vector3.UP * a.floor_y(6)

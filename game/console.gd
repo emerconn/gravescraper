@@ -33,13 +33,14 @@ tide                they come now, from one side. Or: feint, runners, crawlers, 
 throw               hangs you on a friend's gravity gun, though nobody's there. Once more and you fly where you look
 ring [number]       the way down, from that floor. 5 if you don't say
 bolt [near|glow]    lightning: into a tower, down on your own roof, or only behind the clouds
+shock [seconds]     what a generator does to everybody near it when it catches. With nobody here some come for it
 sky <weather>       clear, rain, storm, mist, snow or ember
 sound <name>        plays a sound
 quality [0-3]       how much is drawn, 3 is everything. auto if you don't say
 haunt <lamp, door, rise, roof, sky, slap, hold, dark, knock or off>   what somebody with a phone could do to you. haunt invite: the code
 Names can be shortened: give grav. Tab fills them in."""
 const DROPS := {nuke = {what = "bomb", name = "A warhead"}, ammo = {what = "ammo", name = "Belts and a crate"}, axe = {what = "axe", name = "An axe"}}
-const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "back", "tip", "kill", "thrown", "see", "clear", "tide", "feint", "runners", "crawlers", "brute", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "sky", "sound", "haunt", "quality", "help"]
+const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "back", "tip", "kill", "thrown", "see", "clear", "tide", "feint", "runners", "crawlers", "brute", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "shock", "sky", "sound", "haunt", "quality", "help"]
 
 var arena: Node3D
 var out := Label.new()
@@ -294,6 +295,23 @@ func run(line: String) -> String:
 					arena.city.bolt.home(rod if rod != null else before_you() + Vector3.UP * 0.1)
 				_: arena.city.lightning()
 			return "It strikes"
+		"shock":
+			var at := before_you()
+			if arena.near(at, 9).is_empty() and not arena.coop and not arena.next:
+				for k in 9: # some of everything, all round it
+					var kind: String = ["walker", "runner", "walker", "spitter", "walker", "host", "runner", "walker", "brute"][k]
+					var before := get_tree().get_nodes_in_group("enemies")
+					arena.spawn_enemy(kind)
+					for e: Node3D in get_tree().get_nodes_in_group("enemies"):
+						var there: Vector3 = at + p.basis * Vector3([-1.5, 1.4, 0.2, -3.0, 2.9, -0.9, 1.0, -2.2, 3.6][k], 0, [-1.0, -0.8, -1.9, -2.2, -2.4, -3.3, -3.6, -4.3, -4.6][k])
+						if e not in before and not e.parts and arena.map.get(arena.cell_of(there), " ") == ".":
+							e.unearth()
+							e.vaults = Vector3.ZERO
+							e.position = Vector3(there.x, p.position.y, there.z)
+							e.ground = p.position.y
+							e.rotation.y = p.rotation.y + PI
+			arena.shock.discharge(at + Vector3.UP * 1.4, float(number) if number > 0 else arena.Shock.LASTS)
+			return "Run"
 		"sky":
 			var wanted := find(arg, arena.City.WEATHER)
 			if not wanted:

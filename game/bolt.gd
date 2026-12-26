@@ -59,18 +59,35 @@ vec2 dark_from(vec2 p) {
 """
 const LOOK := """
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, shadows_disabled, fog_disabled;
+render_mode unshaded, blend_premul_alpha, depth_draw_never, shadows_disabled, fog_disabled;
 uniform float heat = 0.0;
 uniform float side = 0.0; // how much of that its branches have
 uniform float grown = 1.0; // how far down it has come
+uniform float now = 0.0; // for what's only there until a time of its own (shock.gd)
+uniform float rim = 0.0; // 1: only the middle of each block is white, and the rest of it blue
+// INSTANCE_CUSTOM: how hot, or less than 0: how dark a shadow it is. How far down. How many metres nearer to your eyes than it is, so that
+// bones shine through somebody's skin. And until when: 0 is for good.
 varying flat float hot;
+varying flat float shade;
+varying flat float around;
+varying vec3 cube;
 void vertex() {
-	hot = heat * (INSTANCE_CUSTOM.x > 0.9 ? 1.0 : INSTANCE_CUSTOM.x * side);
-	VERTEX *= step(INSTANCE_CUSTOM.y, grown) * step(0.004, hot);
-	VERTEX.xz *= 0.55 + 0.45 * min(hot, 1.0); // it cools and gets thinner
+	cube = VERTEX;
+	around = step(INSTANCE_CUSTOM.z, 0.3); // bones are white all over
+	float left = INSTANCE_CUSTOM.w > 0.0 ? INSTANCE_CUSTOM.w - now : 1.0;
+	shade = max(-INSTANCE_CUSTOM.x, 0.0) * step(0.0, left);
+	hot = heat * (INSTANCE_CUSTOM.x > 0.9 ? 1.0 : max(INSTANCE_CUSTOM.x, 0.0) * side) * clamp(left * 18.0, 0.0, 1.0);
+	VERTEX *= step(INSTANCE_CUSTOM.y, grown) * step(0.004, hot + shade);
+	VERTEX.xz *= shade > 0.0 ? 1.0 : 0.55 + 0.45 * min(hot, 1.0); // it cools and gets thinner
+	vec4 seen = VIEW_MATRIX * MODEL_MATRIX * vec4(VERTEX, 1.0);
+	vec4 there = PROJECTION_MATRIX * seen;
+	vec4 nearer = PROJECTION_MATRIX * vec4(seen.xyz * (1.0 - INSTANCE_CUSTOM.z / max(length(seen.xyz), 0.01)), 1.0);
+	POSITION = vec4(there.xy, nearer.z / nearer.w * there.w, there.w);
 }
 void fragment() {
-	ALBEDO = mix(vec3(0.3, 0.38, 1.0), vec3(1.0), smoothstep(0.08, 0.5, hot)) * hot * 3.4;
+	float out_there = rim * around * step(0.17, min(abs(cube.x), abs(cube.z)));
+	ALBEDO = mix(mix(vec3(0.3, 0.38, 1.0), vec3(1.0), smoothstep(0.08, 0.5, hot)) * 3.4, vec3(0.05, 0.3, 1.0) * 1.7, out_there) * hot;
+	ALPHA = shade; // nothing of it covers what's behind, but for a shadow
 }
 """
 
@@ -400,15 +417,16 @@ func build(eye: Vector3) -> void:
 		branch(all, from, from + out * long, thick * randf_range(0.35, 0.6), float(i) / trunk.size(), 3)
 	var n := mini(all.size(), BOXES)
 	for i in n:
-		var a: Vector3 = all[i][0]
-		var to: Vector3 = all[i][1] - a
-		var long := to.length()
-		var up := to / long
-		var side := up.cross(Vector3.RIGHT if absf(up.x) < 0.9 else Vector3.BACK).normalized().rotated(up, i * 0.7)
-		var wide: float = all[i][2] * randf_range(0.75, 1.25)
-		multimesh.set_instance_transform(i, Transform3D(Basis(side * wide, up * (long + wide * 0.7), side.cross(up) * wide), a + to / 2))
-		multimesh.set_instance_custom_data(i, Color(all[i][3], all[i][4], 0, 0))
+		put(multimesh, i, all[i][0], all[i][1], all[i][2] * randf_range(0.75, 1.25), Color(all[i][3], all[i][4], 0, 0), i * 0.7)
 	multimesh.visible_instance_count = n
+
+# One block of it, from here to there.
+static func put(into: MultiMesh, i: int, from: Vector3, to: Vector3, wide: float, how: Color, turned := 0.0) -> void:
+	var long := maxf(from.distance_to(to), 0.001)
+	var up := (to - from) / long
+	var side := up.cross(Vector3.RIGHT if absf(up.x) < 0.9 else Vector3.BACK).normalized().rotated(up, turned)
+	into.set_instance_transform(i, Transform3D(Basis(side * wide, up * (long + wide * 0.7), side.cross(up) * wide), (from + to) / 2))
+	into.set_instance_custom_data(i, how)
 
 func branch(all: Array, from: Vector3, to: Vector3, thick: float, when: float, times: int) -> void:
 	var points := crooked(from, to, times, 0.2)

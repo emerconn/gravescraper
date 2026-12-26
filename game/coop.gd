@@ -524,6 +524,8 @@ func give_up(e: Enemy, to: int) -> void:
 		e.shown = -1
 	if e.upset:
 		e.upset.lets_go()
+	if e.volts:
+		e.volts.given_up()
 	if e.parts:
 		e.gather()
 	if has_body(e):
@@ -894,6 +896,9 @@ func hear(from: int, what: String, v: Array) -> void:
 		"pull": # somebody at a generator
 			if fits(v, [TYPE_INT, TYPE_INT]) and arena.goal and arena.goal.number == v[0] and arena.goal.kind == "power" and leads():
 				arena.goal.pull(v[1])
+		"catches": # an old one, on a floor you've been on before
+			if fits(v, [TYPE_INT, TYPE_INT]) and arena.relic and arena.relic.number == v[0] and arena.relic.old:
+				arena.relic.catches(v[1])
 		"goal":
 			if v.size() == 3 and v[0] is int and v[1] is Array and v[2] is int and arena.goal and arena.goal.number == v[0]:
 				arena.goal.hear(v[1], v[2])
@@ -1461,6 +1466,8 @@ func feel(e: Enemy, much: int) -> void:
 	if much < 0:
 		arena.burst(e.middle(), Color("6a0808"), 6, 0.055)
 		e.flinch = 1.0
+		if e.volts and -much > e.max_health / 10:
+			e.volts.hit()
 		if mine(e):
 			e.sore = 0
 			if e.casting >= 0:

@@ -37,6 +37,11 @@ await watch.call("lightning", 0.8)
 await watch.call("and the tower goes dark", 1.6)
 city.bolt.home(from + Vector3(1, 3, -9))
 await watch.call("lightning on your own roof", 1.2)
+await crowd.call(14)
+shock.discharge(from + Vector3(0, 1.4, -6))
+await watch.call("a generator catches", 0.6)
+await watch.call("fourteen of them in its current", 3.2)
+await watch.call("and it lets go of them", 2.5)
 var carry := func(what: String) -> Enemy: # those who wear what you want
 	carriers.asked = what
 	spawn_enemy()

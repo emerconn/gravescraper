@@ -604,6 +604,8 @@ func hurt(amount: int, _head := false) -> void:
 
 func die() -> void:
 	health = 0
+	if volts:
+		volts.goes_off()
 	remove_from_group("enemies")
 	remove_from_group("crows")
 	arena.flock.rest() # you get a moment before the next one

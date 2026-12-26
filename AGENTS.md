@@ -61,7 +61,7 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 | [outside](notes/outside.md) | Everything outside: the city, lightning, the KABOOM and the street. And how all colours come out | `city` `bolt` `kaboom` `street` `film` |
 | [edge](notes/edge.md) | The edge of the tower: hanging, leaning out, pushing them over, and those who climb back up | `edge` `tread` `wrist` `ledge` `brink` `peer` `debt` `strewn` |
 | [falling](notes/falling.md) | Dying, falling, and flying through the air | `last` `hauler` `facade` `fall` `flight` |
-| [zombies](notes/zombies.md) | Zombies: their bodies, how they move, how they die, and what throws them | `enemy` `bodies` `faces` `tint` `gore` `gush` `getup` `sidestep` `headlong` `brute` |
+| [zombies](notes/zombies.md) | Zombies: their bodies, how they move, how they die, and what throws them | `enemy` `bodies` `faces` `tint` `gore` `gush` `getup` `sidestep` `headlong` `brute` `shock` |
 | [kinds](notes/kinds.md) | Parasites, crows, the bloated, gargoyles, spitters, summoners and necromancers | `leech` `stab` `maw` `crow` `flock` `floater` `downpour` `gargoyle` `rites` `revival` `orb` |
 | [heap](notes/heap.md) | What you shoot off crawls to a grave, and what climbs out of it | `rest` `heap` |
 | [carriers](notes/carriers.md) | Those who wear what you want: the warhead, the belts, the axe, and what sticks in a boss | `carrier` `gear` `warhead` `belts` `axe` `prize` |

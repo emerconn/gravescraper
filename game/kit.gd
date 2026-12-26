@@ -28,6 +28,7 @@ const UNLOCKS := {1: "drone", 2: "kamikaze", 3: "pit", 4: "judge", 5: "mech", 7:
 # Pulling the cord of a generator: when your hand has it, when you've pulled it all the way, when the next pull may come and when
 # your gun is back.
 const TUG := {has = 0.22, pulled = 0.39, again = 0.66, over = 0.82}
+const FLUNG := 0.62 # seconds until you have your hands back, once it has caught
 const MOVES := {
 	drone = [[0.0, Vector3(0, -0.75, -0.36), Vector3(0.6, 0, 0)], [0.24, Vector3(0, -0.19, -0.47), Vector3(0.25, 0.1, 0)], [0.5, Vector3(0, -0.2, -0.46), Vector3(0.2, -0.05, 0)], [0.68, Vector3(0, -0.36, -0.43), Vector3(0.3, 0, 0)], [0.88, Vector3(0, 0.1, -0.52), Vector3(-0.15, 0, 0)]],
 	kamikaze = [[0.0, Vector3(0.6, -0.8, -0.3), Vector3(0.9, 0.3, -0.3)], [0.27, Vector3(0.23, -0.05, -0.58), Vector3(0.12, 0.08, 0.05)], [0.5, Vector3(0.23, -0.05, -0.57), Vector3(0.12, 0.05, 0.03)], [0.7, Vector3(0.31, 0.02, -0.4), Vector3(0.38, 0.1, -0.12)], [0.85, Vector3(0.1, 0.05, -0.85), Vector3(0.1, 0, 0)]],
@@ -49,6 +50,7 @@ var prop: Node3D
 var happened := {}
 var cord := [] # whose you're pulling: [goals.gd, which generator]
 var rope: MeshInstance3D
+var flung := 0.0 # seconds since that generator threw your hand off it, or 0
 
 func _init(player: CharacterBody3D) -> void:
 	me = player
@@ -86,6 +88,7 @@ func pull_cord(goal: Node3D, i: int) -> void:
 	arena = me.arena
 	cord = [goal, i]
 	var grip := model("cord")
+	flung = 0.0
 	rope = Arena.mesh_box(Vector3(0.02, 0.02, 1), Arena.matte(Color("c9b98a")))
 	rope.top_level = true
 	grip.add_child(rope)
@@ -306,6 +309,9 @@ func throw_pit(delta: float) -> void:
 
 # One foot against it and all your weight: the rope comes out, snaps back in, and your hand goes with it for the next one.
 func throw_cord(delta: float) -> void:
+	if flung > 0:
+		flies_off(delta)
+		return
 	if not is_instance_valid(cord[0]) or cord[0].done and not cord[0].old or cord[0].shares[cord[1]] >= 1 and t < TUG.pulled:
 		cancel()
 		return
@@ -345,6 +351,40 @@ func throw_cord(delta: float) -> void:
 	if t >= TUG.again and Input.is_action_pressed("use") and cord[0].shares[cord[1]] < 1: # and again
 		t = TUG.has - 0.02
 		happened.clear()
+
+# It has caught, and all of it goes through your hand as well. It doesn't hurt you, but you can't hold on.
+func thrown_off(goal: Node3D, i: int) -> void:
+	if how != "cord" or cord[0] != goal or cord[1] != i or flung > 0:
+		return
+	flung = 0.001
+	var much: float = arena.hud.movement.value
+	me.neck.speed += Vector3(3.4, randf_range(-1.5, 1.5), 1.6) * much
+	me.body.speed += Vector3(-0.3, 0.7, 2.4)
+	me.torso.speed.y -= 1.5
+	me.shake = maxf(me.shake, 1.1)
+	arena.shock.tingles = 1.1
+	arena.play("shorted", null, 1.2, -2)
+
+func flies_off(delta: float) -> void:
+	if flung == 0.001:
+		cord[0].rigs[cord[1]].get_node("handle").show()
+		prop.hide()
+	flung += delta
+	var u := flung / FLUNG
+	var out := 1 - pow(1 - minf(u * 2.6, 1), 3)
+	var down := smoothstep(0.5, 1, u)
+	for k in 2:
+		var side := 1.0 if k == 0 else -1.0
+		var hand: Node3D = me.grabbing[k]
+		var from := Vector3(0.29, -0.2, -0.24) if k == 0 else Vector3(-0.14, -0.14, -0.42)
+		var to := Vector3(0.4, 0.13, -0.42) if k == 0 else Vector3(-0.42, 0.0, -0.44)
+		var trembles := Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)) * 0.011 * (1 - down)
+		hand.position = from.lerp(to, out).lerp(Vector3(side * 0.42, -0.85, -0.3), down) + trembles
+		hand.rotation = Vector3(0.6 + 0.9 * out, side * 0.3, side * (0.2 - 0.9 * out)) + trembles * 9
+	if u < 0.45 and randf() < 0.5 and arena.shock.is_on(): # it doesn't want to let go of you
+		arena.shock.strand(cord[0].rigs[cord[1]].to_global(cord[0].CORD), me.grabbing[0].global_position, 6, 0.016, 0.05, 1.0, 0.06)
+	if u >= 1:
+		cancel()
 
 # A bell, held up and rung three times.
 func throw_judge(delta: float) -> void:

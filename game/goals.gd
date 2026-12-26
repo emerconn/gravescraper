@@ -22,6 +22,8 @@ const STEPS := {power = 2, drill = 3, marked = 3} # tides
 const PULLS := 6 # at the cord of a generator until it runs
 const LAST_PULLS := 3 # when you've come back in the dark, and that gives you so many seconds of light
 const LAST := 6.5
+const SPARK := 1.42 # metres over the floor, where it jumps out of one that catches (shock.gd)
+const WEAKER := 0.62 # those old ones have less left in them each time, or you could hold them all up for ever
 const NEAR := 1.7 # metres
 const CORD := Vector3(-0.1, 1.02, 0.4) # where it comes out
 const DRILLS := 42.0 # seconds in the ring
@@ -45,6 +47,7 @@ var gone := 0 # of the marked
 var done := false
 var old := false # done long ago, and you're back there in the dark
 var burns: Array[float] = [] # and for how many seconds each generator still runs then
+var spent: Array[int] = [] # and how often it has already
 var ends := 0.0 # seconds since
 var clock := 0.0
 var told := 0.0
@@ -120,6 +123,7 @@ func is_over(dark: bool) -> void:
 		if kind == "power" and dark:
 			rigs[i].get_node("handle").material_override = Arena.glow(Color("ffb040").darkened(0.5), 0.5)
 			burns.append(0.0)
+			spent.append(0)
 		elif kind == "power":
 			rigs[i].get_node("handle").material_override = arena.slate
 
@@ -155,9 +159,20 @@ func sputters(i: int) -> void:
 	if arena.vigil:
 		arena.vigil.noise(1)
 	if shares[i] >= 0.99:
-		shares[i] = 1.0
-		burns[i] = LAST
-		arena.play("afterfire", here)
+		if arena.coop:
+			arena.coop.net.tell("catches", [number, i])
+		catches(i)
+
+# It goes for a moment, and what's left in it jumps out, weaker each time.
+func catches(i: int) -> void:
+	if i < 0 or i >= burns.size() or burns[i] > 0:
+		return
+	shares[i] = 1.0
+	burns[i] = LAST
+	arena.play("afterfire", to_global(spots[i]))
+	arena.shock.discharge(to_global(spots[i]) + Vector3.UP * SPARK, maxf(arena.Shock.LASTS * 0.85 * pow(WEAKER, spent[i]), 0.8), 7.0)
+	arena.player.kit.thrown_off(self, i)
+	spent[i] += 1
 
 func glimmers(i: int, much: float) -> void:
 	lights[i].visible = much > 0
@@ -446,7 +461,7 @@ func is_on(i: int, long_since := false) -> void:
 		arena.shell.restore(to_global(spots[i]), i, spots.map(to_global), long_since)
 	arena.engine(rigs[i], "idle_motor", 0.88 + 0.065 * i)
 
-# One of them runs: light, and a shock for whoever stands near.
+# One of them runs: light, and everything it has goes into whoever stands near (shock.gd), so you can get out of there.
 func runs(i: int) -> void:
 	var here := to_global(spots[i])
 	is_on(i)
@@ -455,11 +470,9 @@ func runs(i: int) -> void:
 	arena.hud.announce("%d OF 3 RUNNING" % shares.filter(func(s: float) -> bool: return s >= 1).size() if share() < 0.999 else "LIGHTS")
 	if share() < 0.999: # and they've all heard it
 		arena.rush.surge(many_come(), 2.4)
-	for e in arena.near(here, 7):
-		if arena.is_ours(e) and e.rising <= 0 and not e.boss:
-			arena.tracer(here + Vector3.UP, e.position + Vector3.UP, Color("a0e0ff"), 0.05, 0.2)
-			e.stagger((e.position - here).normalized(), 6)
-			e.hurt(40)
+	if clock > 0.5: # not one that ran already when you came back to this floor
+		arena.shock.discharge(here + Vector3.UP * SPARK)
+		arena.player.kit.thrown_off(self, i)
 
 func play_drill(delta: float) -> void:
 	var here := to_global(spots[0])
@@ -607,7 +620,7 @@ func finish_off(delta: float) -> void:
 	if arena.next or not leads():
 		return
 	next_kill -= delta
-	if next_kill > 0 or ends < 0.5:
+	if next_kill > 0 or ends < (0.5 if kind != "power" else 1.3): # they're in the current of the third one, and you want to see that
 		return
 	next_kill = 0.11
 	var left := arena.get_tree().get_nodes_in_group("enemies").filter(func(e: Node3D) -> bool: return e.health > 0 and not e.is_queued_for_deletion())
@@ -633,7 +646,7 @@ func finish_off(delta: float) -> void:
 					arena.rush.pick_last()
 				return
 	var e = left[0]
-	if kind == "power":
+	if kind == "power" and not e.volts: # who's in it goes off by himself
 		arena.tracer(e.middle() + Vector3(randfn(0, 1), 2.4, randfn(0, 1)), e.middle(), Color("a0e0ff"), 0.07, 0.15)
 		arena.burst(e.middle(), Color("c0f0ff"), 30)
 		arena.play("livewire", e.position, randf_range(0.86, 1.17))

@@ -36,6 +36,7 @@ const Vents := preload("res://game/vents.gd")
 const Shell := preload("res://game/shell.gd")
 const Rig := preload("res://game/rig.gd")
 const Goals := preload("res://game/goals.gd")
+const Shock := preload("res://game/shock.gd")
 const Rest := preload("res://game/rest.gd")
 const Heap := preload("res://game/heap.gd")
 const Chain := preload("res://game/chain.gd")
@@ -276,6 +277,7 @@ var bits := Bits.new() # blood, sparks and the like
 var gush := Gush.new() # and blood in one piece
 var gushes := "" # how it leaves whoever is hit just now (gush.gd): what hits them says so
 var brass := Brass.new() # empty shells
+var shock := Shock.new() # current that has hold of everybody
 var blade := Vector3.ZERO # and which way that went, if it cuts
 var flock := Flock.new() # every crow
 var debt := Debt.new() # those you threw off, who climb back up
@@ -305,6 +307,8 @@ func _ready() -> void:
 	game.add_child(gush)
 	brass.arena = self
 	game.add_child(brass)
+	shock.arena = self
+	game.add_child(shock)
 	flock.arena = self
 	game.add_child(flock)
 	debt.arena = self

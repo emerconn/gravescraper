@@ -63,6 +63,8 @@ func _physics_process(delta: float) -> void:
 	if clutch and floats():
 		clutch.step(delta)
 		return
+	if volts and floats() and volts.step(delta):
+		return
 	if not floats() or pinned > 0 or frozen > 0:
 		if not leaking and (rising > 0 or parts or empty):
 			air = move_toward(air, 0.0, delta * 2)

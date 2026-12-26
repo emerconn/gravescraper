@@ -19,7 +19,9 @@ func _initialize() -> void:
 		["rig"]:
 			await rigs()
 			await under_walkways()
-		["goals"]: await goals()
+		["goals"]:
+			await goals()
+			await shocks()
 		["edge"]:
 			await slips()
 			await near_misses()
@@ -6448,6 +6450,153 @@ func goals() -> void:
 				break
 		check(last >= 120, "%s: he's the last one" % kind)
 		check(a.next != null and get_nodes_in_group("enemies").is_empty(), "%s: and when he's dead the stairs come" % kind)
+	a.free()
+
+# A generator that catches holds up everybody near it (shock.gd), each in his own way, and lets go of all of them again.
+func shocks() -> void:
+	var a: Node3D = await new_game()
+	var p = a.player
+	a.rest.met = true
+	a.rest.rose = 99
+	a.go_to_floor(4)
+	await frames(60 * 3)
+	var g = a.goal
+	clear(a)
+	a.timer = INF
+	a.to_spawn = 0
+	# The one with the most room around it, and everybody somewhere he can be seen from there.
+	var free := func(i: int, far: float) -> Array:
+		var from: Vector3 = g.to_global(g.spots[i]) + Vector3.UP * 1.4
+		return a.map.keys().filter(func(c) -> bool:
+			var at: Vector3 = a.cell_center(c.x, c.y) + Vector3.UP * a.floor_y(4)
+			return a.map[c] == "." and a.cell_of(from) != c and at.distance_to(from) < far and a.ray(from, at + Vector3.UP * 1.1, a.WORLD).is_empty() and a.ray(from, at + Vector3.UP * 0.4, a.WORLD).is_empty()).map(func(c) -> Vector3: return a.cell_center(c.x, c.y) + Vector3.UP * (a.floor_y(4) + 0.02))
+	var best := range(3)
+	best.sort_custom(func(x: int, y: int) -> bool: return free.call(x, 7.5).size() > free.call(y, 7.5).size())
+	var gen: int = best[0]
+	var engine: Vector3 = g.to_global(g.spots[gen])
+	var places: Array = free.call(gen, 7.5)
+	places.sort_custom(func(x: Vector3, y: Vector3) -> bool: return x.distance_to(engine) < y.distance_to(engine))
+	var side: Vector3 = [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD].filter(func(w): return a.map.get(a.cell_of(engine + w * 1.6), " ") == ".")[0]
+	var all := {}
+	var who := func(name: String, kind := "walker") -> Node3D:
+		var e = a.make_enemy(kind)
+		a.game.add_child(e)
+		a.alive += 1
+		e.unearth()
+		e.rising = 0
+		e.position = places[(all.size() * 3 + 2) % places.size()] + Vector3(all.size() % 3 * 0.35 - 0.35, 0, all.size() % 4 * 0.3 - 0.45)
+		e.ground = a.floor_y(4)
+		all[name] = e
+		return e
+	who.call("a walker")
+	who.call("a runner", "runner")
+	who.call("a spitter", "spitter").begin_cast()
+	who.call("a host", "host")
+	who.call("a brute", "brute")
+	who.call("a summoner", "summoner")
+	who.call("one without an arm").sever(3, Vector3.UP)
+	who.call("a crawler").start_legless()
+	who.call("one that's nearly dead").health = 1
+	who.call("one in the ground").rising = 1.2
+	who.call("one of ice").chill(9.0, 0, 50)
+	who.call("one that's thrown").launch(Vector3.FORWARD, 3)
+	who.call("one that gets up").launch(Vector3.BACK, 1)
+	who.call("a crow", "crow")
+	all["a crow"].position = engine + side * 2.5 + Vector3.UP
+	who.call("the bloated", "floater")
+	who.call("a gargoyle", "gargoyle").be("ground")
+	var bug = who.call("a parasite", "leech")
+	bug.rising = 0
+	bug.show()
+	var away = who.call("one far off")
+	var far: Array = a.map.keys().filter(func(c) -> bool: return a.map[c] == "." and (a.cell_center(c.x, c.y) + Vector3.UP * a.floor_y(4)).distance_to(engine) > 17)
+	away.position = a.cell_center(far[0].x, far[0].y) + Vector3.UP * (a.floor_y(4) + 0.02)
+	await frames(6)
+	for i in g.PULLS - 1:
+		g.pull(gen)
+	p.god = false
+	p.health = p.max_health
+	p.position = engine + side * 1.3 + Vector3.UP * 0.1
+	p.rotation.y = atan2(side.x, side.z)
+	p.velocity = Vector3.ZERO
+	var cash: int = a.cash
+	var stone: int = all["a gargoyle"].crust
+	Input.action_press("use")
+	for i in 60:
+		await physics_frame
+		if g.shares[gen] >= 1:
+			break
+	Input.action_release("use")
+	check(g.shares[gen] >= 1 and p.kit.flung > 0 and a.shock.visible, "the last pull, and it goes through your hand as well")
+	for e in all.values(): # whatever the engine's start has brought is no part of this
+		if is_instance_valid(e) and e.health > 0:
+			e.attack = 0.0
+	a.to_spawn = 0
+	await frames(24)
+	var caught := all.keys().filter(func(n: String) -> bool: return is_instance_valid(all[n]) and all[n].volts != null)
+	check(caught.size() >= 15 and "one far off" not in caught, "it jumps to everybody near it, from one to the next, and no further (%d of %d, not %s)" % [caught.size(), all.size(), all.keys().filter(func(n: String) -> bool: return n not in caught)])
+	check(all["a spitter"].casting < 0 and all["a summoner"].casting < 0, "whoever was casting something isn't any more")
+	check(a.shock.multimesh.instance_count < 900 and a.shock.glare.visible, "there's light")
+	var at := {}
+	for n: String in caught:
+		at[n] = all[n].position
+	var rose: float = all["one in the ground"].rising
+	var hips := []
+	var head := []
+	for k in 100:
+		await physics_frame
+		hips.append(all["a walker"].pieces[6].node.position.y)
+		head.append(all["a walker"].pieces[1].node.quaternion.get_euler().x)
+	var moved := func(n: String) -> float: return ((all[n].position - at[n]) * Vector3(1, 0, 1)).length() if is_instance_valid(all[n]) else 0.0
+	var walks := ["a walker", "a runner", "a spitter", "a host", "a summoner", "one without an arm", "a crawler", "one in the ground", "the bloated"].filter(func(n: String) -> bool: return n in at and moved.call(n) > 0.35)
+	check(walks.is_empty(), "and they can't get away from where they stand %s" % [walks.map(func(n: String) -> String: return "%s %.1f m" % [n, moved.call(n)])])
+	var shakes := 0.0
+	for k in range(1, head.size()):
+		shakes += absf(head[k] - head[k - 1]) / head.size()
+	check(shakes > 0.03 and hips.max() > 0.62 and head.reduce(func(x: float, y: float) -> float: return x + y) / head.size() > 0.3, "up on their toes with their heads thrown back, shaking hard (%.3f a step)" % shakes)
+	check(all["one in the ground"].rising == rose and rose > 0, "nobody climbs out of his grave in it (%.2f)" % all["one in the ground"].rising)
+	check(not is_instance_valid(all["a crow"]) or all["a crow"].mood in ["down", "tumble"], "a crow lies on the floor")
+	check(not is_instance_valid(bug) or bug.dazed > 0 or bug.flying, "and a parasite on its back")
+	check(all["a gargoyle"].crust < stone and all["a gargoyle"].crust > stone / 2, "stone only cracks")
+	check(all["one that's nearly dead"].health <= 0 and a.cash == cash, "only who was nearly dead dies of it, and it pays nothing")
+	check(["a walker", "a runner", "a host", "a brute", "a crawler"].all(func(n: String) -> bool: return all[n].health > all[n].max_health * 0.85), "the others hardly feel it")
+	check(p.health == p.max_health, "and nobody touches you")
+	# Somebody comes near it, and you shoot one who's in it.
+	var late = who.call("one who comes later")
+	await frames(20)
+	check(late.volts != null, "whoever gets there meanwhile is caught as well")
+	var shot = all["a walker"]
+	shot.hurt(shot.health / 2)
+	shot.hurt(shot.health)
+	check(shot.health <= 0 and a.cash > cash, "you may use it, and that pays")
+	await frames(10)
+	check(not shot.parts.is_empty(), "he goes off, and is thrown (%s)" % [shot.kick])
+	# It's over.
+	p.god = true # they'd drag you away by now
+	var last := 0
+	for k in 60 * 6:
+		await physics_frame
+		if all.values().any(func(e) -> bool: return is_instance_valid(e) and e.volts != null):
+			last = k
+	check(last > 40 and last < 60 * 5, "then it lets go of all of them (after %.1f s more)" % (last / 60.0))
+	var before := {}
+	for n: String in all:
+		if is_instance_valid(all[n]) and all[n].health > 0 and all[n].pieces.size() >= 11:
+			before[n] = all[n].position
+			check(all[n].body.rotation.length() < 0.1 or all[n].upset or n in ["a gargoyle", "the bloated", "a brute"], "%s stands straight again (%s)" % [n, all[n].body.rotation])
+	p.god = true
+	p.position += side * 0.5
+	await frames(60 * 4)
+	var still := before.keys().filter(func(n: String) -> bool: return is_instance_valid(all[n]) and all[n].health > 0 and all[n].position.distance_to(before[n]) < 0.3 and all[n].position.distance_to(p.position) > 3 and n not in ["one far off", "a gargoyle", "a spitter", "a summoner"])
+	check(still.is_empty(), "and they come for you again %s" % [still])
+	check(a.shock.held.is_empty() and a.shock.fields.is_empty() and not a.shock.visible and not a.shock.glare.visible, "nothing of it is left (%d)" % a.shock.held.size())
+	# Gone in the middle of it, with the floor and everybody on it.
+	a.hud.console.run("shock 2")
+	await frames(30)
+	check(a.shock.visible, "`shock` in the console shows it")
+	a.go_to_floor(2)
+	await frames(60 * 6)
+	check(a.shock.held.is_empty() and not a.shock.visible, "and it's over on another floor as well")
 	a.free()
 
 # An edge with nothing below it and room in front: [where you stand right at it, which way is out].

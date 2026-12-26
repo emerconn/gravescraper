@@ -1048,6 +1048,8 @@ func hurt(amount: int, _head := false) -> void:
 
 func die() -> void:
 	health = 0
+	if volts:
+		volts.goes_off()
 	if rides:
 		rides.rider = null
 		rides = null
