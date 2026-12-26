@@ -5666,7 +5666,8 @@ func indoors() -> void:
 		for g in get_nodes_in_group("gibs"):
 			for c: Vector2i in s.doors:
 				var off: Vector3 = g.position - s.doors[c].node.global_position
-				if absf(off.x) < 1 and absf(off.z) < 1 and absf(off.dot(s.doors[c].along)) < 0.4 and off.y > 0.7:
+				var far := off.dot(s.doors[c].along)
+				if absf(far) < 0.4 and (off - s.doors[c].along * far - Vector3.UP * off.y).length() < 0.8 and off.y > 0.7: # one may lean on the wall beside it
 					stands.append([c, off, g.basis.y.y])
 	check(stands.is_empty(), "nothing of a broken door stays up in its frame %s" % [stands.slice(0, 4)])
 	# The ceiling
