@@ -1522,7 +1522,7 @@ func lower_next() -> void:
 	next.position.y = floor_y(wave + 1) + 30
 	next.hide()
 	site.rests = false
-	site.place()
+	site.place(0.7) # it has to be down before anybody can be up there
 	site.when_solid(func() -> void:
 		site.root.show()
 		var down := site.root.create_tween()
@@ -1690,6 +1690,7 @@ func settle_in() -> void:
 	goal = level.get_node_or_null("goal")
 	if rig:
 		rig.let_down()
+	level.remove_meta("noted")
 	var site := Mason.site_of(level)
 	if site and site.note: # what was broken when you left
 		for at: Vector2i in site.map:

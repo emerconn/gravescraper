@@ -129,7 +129,7 @@ func _process(delta: float) -> void:
 	for s: Variant in sites.duplicate():
 		if not is_instance_valid(s): # whoever was told about the last one threw it away
 			continue
-		s.work(from + (MOST if not s.by or s.solid else int(lerpf(HURRIED, MOST, clampf((s.by - Time.get_ticks_msec()) / 1000.0, 0, 1)))))
+		s.work(from + (MOST if not s.by or s.solid else int(lerpf(HURRIED, MOST, clampf((s.by - Time.get_ticks_msec()) / 500.0, 0, 1)))))
 		if s.done and s.solid:
 			sites.erase(s)
 		if Time.get_ticks_usec() - from > MOST or Gore.at_once and rests < 0:
@@ -208,8 +208,10 @@ class Site extends Node:
 			return mason.rests < 0
 		return Time.get_ticks_usec() > until
 
-	func place() -> void:
+	# Into the world with one that was only made ready. soon: how many seconds that may take, if it matters.
+	func place(soon := 0.0) -> void:
 		wanted = true
+		by = Time.get_ticks_msec() + int(soon * 1000) if soon else 0
 
 	func when_solid(what: Callable) -> void:
 		if told > 0:

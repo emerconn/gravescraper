@@ -77,7 +77,7 @@ func pieces(a, p) -> void:
 			all.append(a.mason.spent / 1000.0)
 	Input.action_release("shoot")
 	all.sort()
-	check(all[int(all.size() * 0.8)] < 4.5, "three floors come and go under a fight, and most frames spend under 4 ms on it (half %.1f, the slowest %.1f, %d frames)" % [all[all.size() / 2], all[-1], all.size()])
+	check(all[all.size() / 2] < 4.0 and all.size() > 40, "three floors come and go under a fight, and frames spend under 4 ms on it, whatever else the computer does (half %.1f, the slowest %.1f, %d frames)" % [all[all.size() / 2], all[-1], all.size()])
 	a.Gore.at_once = true
 	p.god = false
 	clear(a)
