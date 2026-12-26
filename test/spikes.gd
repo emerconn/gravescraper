@@ -29,8 +29,14 @@ power_up("nuke")
 await watch.call("kaboom, everyone burning", 9.0)
 await watch.call("the wave gets here", 1.5)
 await watch.call("the city burning", 1.0)
+city.kaboom.since = 99.0 # one light at a time
+city.kaboom.fire = 0.0
+await crowd.call(16)
 city.lightning()
 await watch.call("lightning", 0.8)
+await watch.call("and the tower goes dark", 1.6)
+city.bolt.home(from + Vector3(1, 3, -9))
+await watch.call("lightning on your own roof", 1.2)
 var carry := func(what: String) -> Enemy: # those who wear what you want
 	carriers.asked = what
 	spawn_enemy()

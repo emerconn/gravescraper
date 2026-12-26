@@ -5,6 +5,7 @@ extends Node3D
 const Kaboom := preload("res://game/kaboom.gd")
 const Street := preload("res://game/street.gd")
 const Film := preload("res://game/film.gd")
+const Bolt := preload("res://game/bolt.gd")
 const STREET := -120.0 # how far down it is from the first floor
 const BLOCK := 54.0 # from one street to the next
 const ROOM := 22.0 # how much further away everything is, so our tower can be wide
@@ -17,7 +18,7 @@ const MOON_BACK := 19.0 # seconds from a KABOOM until the moon shines again
 # clouds: how much of the sky. fog: how thick. rain, snow, storm and wind: 0-1. The colours are the haze and the light from the sky.
 const WEATHER := {
 	clear = {clouds = 0.35, fog = 0.0016, rain = 0.0, snow = 0.0, storm = 0.0, wind = 0.3, haze = "16232c", light = "93a9b0"},
-	rain = {clouds = 0.85, fog = 0.0034, rain = 0.6, snow = 0.0, storm = 0.0, wind = 0.5, haze = "1b262b", light = "8398a0"},
+	rain = {clouds = 0.85, fog = 0.0034, rain = 0.6, snow = 0.0, storm = 0.35, wind = 0.5, haze = "1b262b", light = "8398a0"},
 	storm = {clouds = 1.0, fog = 0.0042, rain = 1.0, snow = 0.0, storm = 1.0, wind = 1.0, haze = "141c24", light = "7486a0"},
 	mist = {clouds = 0.7, fog = 0.0105, rain = 0.0, snow = 0.0, storm = 0.0, wind = 0.1, haze = "2a3a36", light = "93aaa0"},
 	snow = {clouds = 0.75, fog = 0.0048, rain = 0.0, snow = 1.0, storm = 0.0, wind = 0.45, haze = "2c3843", light = "a9bccb"},
@@ -27,16 +28,17 @@ const WEATHER := {
 const TOWERS := """
 shader_type spatial;
 render_mode unshaded;
-uniform float flash = 0.0;
 uniform vec3 moon = vec3(0.3, 0.6, 0.7);
 varying vec3 at;
 varying vec3 way;
 varying flat vec4 look; // seed, style, how much is lit, how high the top is
-""" + Kaboom.NOISE + Kaboom.LOOK + """
+varying flat vec2 out_from; // lightning has put it out (bolt.gd)
+""" + Kaboom.NOISE + Kaboom.LOOK + Bolt.DARK + """
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	way = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 	look = INSTANCE_CUSTOM;
+	out_from = dark_from((MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xz);
 	float behind = front - distance(at.xz, zero); // they reel when the wave goes through them
 	if (behind > 0.0 && behind < 260.0 && distance(at.xz, middle) > 60.0) {
 		at.xz += normalize(at.xz - zero) * 9.0 * pow((at.y - street) / 300.0, 2.0) * exp(-behind / 60.0) * sin(behind / 16.0);
@@ -52,7 +54,7 @@ void fragment() {
 	float burnt = step(260.0, far) * step(hash(vec2(seed, 21.0)), scars); // in an earlier one
 	stone *= 1.0 - burnt * 0.75;
 	float ablaze = fire * smoothstep(0.15, 0.7, (far - 270.0) / 200.0 + (hash(vec2(seed, 13.0)) - 0.5) * 0.7);
-	float face = (0.32 + 0.68 * max(dot(way, moon), 0.0)) * (1.0 - glare * 0.9) + flash * 1.6;
+	vec3 face = vec3((0.32 + 0.68 * max(dot(way, moon), 0.0)) * (1.0 - glare * 0.9) * (1.0 - flash * 0.8)) + struck_by(at, way);
 	vec3 color = stone * face;
 	float facing = max(dot(way, normalize(vec3(zero.x - at.x, 60.0, zero.y - at.z))), 0.0); // the side towards the fire
 	vec3 heat = facing * (vec3(1.5, 0.42, 0.1) * fire + vec3(9.0, 6.2, 3.4) * glare);
@@ -65,6 +67,10 @@ void fragment() {
 		float blur = clamp(max(fwidth(p.x), fwidth(p.y)) * 1.7 - 0.35, 0.0, 1.0);
 		vec2 edge = style == 1 ? vec2(0.12, 0.05) : style == 3 ? vec2(0.03, 0.3) : style == 4 ? vec2(0.28, 0.12) : vec2(0.2, 0.22);
 		float glass = step(edge.x, f.x) * step(f.x, 1.0 - edge.x) * step(edge.y, f.y) * step(f.y, 1.0 - edge.y);
+		float row = floor((at.y - street) / size.y);
+		float gone = step(out_from.x, at.y) * step(max(out_from.y, 0.0), hash(vec2(row, seed + 5.0)));
+		float surges = (0.45 * step(0.3, hash(cell * 1.3 + seed)) + smoothstep(14.0, 0.0, abs(at.y - out_from.x))) * step(out_from.y, -0.5) * (1.0 - gone); // every lamp flares up before it goes
+		power_on *= 1.0 - gone;
 		float late = step(0.955, hash(vec2(cell.y, seed))); // a whole floor working late
 		// Some lights stay as they are all night. In most, somebody is up, and a few times a minute turns theirs on or off, each at
 		// their own times. A third of them every minute or two was "too subtle" (the user, 2026-12-24). The number of times an hour is whole, because TIME starts over after one.
@@ -75,9 +81,14 @@ void fragment() {
 		vec2 dice_before = cell + seed + vec2(17.3, 5.1) * mod(floor(moment) - awake, often);
 		float dark = 1.0 - look.z - late * 0.6;
 		float on = mix(step(dark, hash(dice_before)), step(dark, hash(dice)), smoothstep(0.0, 0.25 * often / 3600.0, fract(moment))) * power_on;
+		on = max(on, min(surges * 3.0, 1.0) * (1.0 - burnt));
 		vec3 lamp = mix(vec3(1.0, 0.66, 0.3), vec3(0.72, 0.88, 1.0), step(0.72, hash(cell * 1.7 + seed)));
-		lamp *= 0.35 + 0.9 * hash(cell * 3.1 + seed);
-		vec3 pane = vec3(0.022, 0.034, 0.042) * (0.6 + 1.4 * smoothstep(street, street + 260.0, at.y)) * (1.0 + flash * 5.0) + stone * 0.15 * face + heat * vec3(0.06);
+		lamp *= 0.35 + 0.9 * hash(cell * 3.1 + seed) + surges * 2.6;
+		vec3 pane = vec3(0.022, 0.034, 0.042) * (0.6 + 1.4 * smoothstep(street, street + 260.0, at.y)) * (1.0 + flash * 2.0) + stone * 0.15 * face + heat * vec3(0.06);
+		if (flash > 0.0) { // glass shows you the bolt
+			vec2 back = reflect(at.xz - out_there(CAMERA_POSITION_WORLD).xz, normalize(way.xz + vec2(0.0001)));
+			pane += PALE * flash * 1.6 * pow(max(dot(normalize(back), normalize(struck.xz - at.xz)), 0.0), 40.0);
+		}
 		if (ablaze > 0.0) { // rooms on fire
 			float room_burns = step(1.0 - ablaze, hash(cell * 1.9 + seed)) * (0.45 + 0.8 * noise(vec2(cell.x * 0.9 + seed, cell.y * 0.7 - clock * 1.7)));
 			pane = mix(pane, vec3(2.8, 0.95, 0.16) * room_burns, step(0.01, room_burns));
@@ -153,7 +164,6 @@ const SKY := """
 shader_type spatial;
 render_mode unshaded, cull_front, depth_draw_never, fog_disabled, shadows_disabled;
 uniform float cover = 0.5;
-uniform float flash = 0.0;
 uniform float wind = 0.3;
 uniform float gloom = 0.0;
 uniform vec3 moon = vec3(0.3, 0.6, 0.7);
@@ -177,11 +187,16 @@ void fragment() {
 	float c = noise(q * 1.1 + drift) * 0.55 + noise(q * 2.7 - drift * 0.6 + 7.0) * 0.28 + noise(q * 6.3 + drift * 1.6) * 0.17;
 	float cloud = smoothstep(1.02 - cover * 0.8, 1.18 - cover * 0.55, c + 0.22) * smoothstep(0.0, 0.16, d.y);
 	vec3 puff = haze * (0.55 + c * 0.7) + vec3(0.6, 0.68, 0.66) * pow(to_moon, 5.0) * (1.0 - c) * 0.35;
-	puff += vec3(0.75, 0.8, 1.0) * flash * smoothstep(0.35, 0.8, noise(q * 0.7 + floor(TIME * 3.0))) * 1.5;
+	vec3 eye = out_there(CAMERA_POSITION_WORLD);
+	vec3 air = lit_air(eye, d, 1e6);
+	if (flash > 0.0) { // where it comes out of the clouds, and what they look like from inside
+		float at_it = max(dot(d, normalize(struck + vec3(0.0, 260.0, 0.0) - eye)), 0.0);
+		puff += PALE * flash * (pow(at_it, 40.0) * 1.3 + pow(at_it, 3.0) * 0.4) * (0.2 + 1.1 * smoothstep(0.3, 0.75, c));
+	}
 	puff += (burning * 0.8 + vec3(0.9, 0.17, 0.04) * fire * (0.3 + 0.7 * exp(-up * 1.6))) * (0.45 + 1.1 * c); // lit from below
-	color = mix(color, puff, cloud * 0.92) + flash * vec3(0.1, 0.11, 0.15);
+	color = mix(color, puff, cloud * 0.92) + air * exp(-up * 2.2);
 	color *= 1.0 - gloom * 0.93 * (1.0 - flash);
-	ALBEDO = through_air(color, out_there(CAMERA_POSITION_WORLD), d, 1e6);
+	ALBEDO = through_air(color, eye, d, 1e6);
 }
 """
 const DROPS := """
@@ -238,15 +253,15 @@ shader_type spatial;
 render_mode unshaded;
 varying vec3 at;
 varying flat float when;
-""" + Kaboom.NOISE + Kaboom.LOOK + """
+""" + Kaboom.NOISE + Kaboom.LOOK + Bolt.DARK + """
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	when = INSTANCE_CUSTOM.x;
+	when = INSTANCE_CUSTOM.x + 2.0 * step(dark_from(at.xz).y, 0.97); // over 1 it's out
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * seen_at(at);
 }
 void fragment() {
 	vec3 eye = out_there(CAMERA_POSITION_WORLD), to = at - eye;
-	ALBEDO = through_air(vec3(3.0, 0.12, 0.06) * (0.08 + lit(at.xz) * smoothstep(0.75, 0.95, sin(TIME * 2.2 + when * 6.28))), eye, normalize(to), length(to));
+	ALBEDO = through_air(vec3(3.0, 0.12, 0.06) * (0.08 + lit(at.xz) * step(when, 1.0) * smoothstep(0.75, 0.95, sin(TIME * 2.2 + when * 6.28))), eye, normalize(to), length(to));
 	FOG = vec4(0.0);
 }
 """
@@ -254,9 +269,10 @@ void fragment() {
 var arena: Node3D
 var now := {} # the weather at the moment, sliding towards what it should be
 var want: Dictionary = WEATHER.clear
-var flash := 0.0
+var flash := 0.0 # how bright lightning is right now
 var dim := 1.0 # less with something on your face
 var strike := 6.0 # until the next lightning
+var bolt := Bolt.new()
 var env: Environment
 var film := Film.new() # what becomes of all colours
 var place := {} # the theme whose colours they are, {of: which floor, name, shade}
@@ -270,6 +286,7 @@ var daze := MeshInstance3D.new() # and what it does to your eyes
 var drops := MultiMeshInstance3D.new()
 var list := [] # every box: [size, middle, turn, look]
 var tips := [] # where the red lights go
+var tops: Array[Dictionary] = [] # every tower: where it stands, how wide half of it is, and what lightning would hit
 var middle := Vector3.ZERO # of our tower
 var kaboom := Kaboom.new()
 var moon_home := Basis() # how the moon shines
@@ -319,6 +336,8 @@ func setup(from: Node3D, moon: Vector3) -> void:
 	drops.material_override = shaded(DROPS, {})
 	add(drops)
 	inks = [shaft.material_override, towers.material_override, beacons.material_override, ground.material_override, sky.material_override, Kaboom.bent("air"), Kaboom.bent("wash")]
+	add_child(bolt)
+	bolt.setup(self)
 	add_child(street)
 	street.setup(arena, self)
 	street.make_way(arena.ground_plan(arena.tower_seed, 1, 99))
@@ -348,6 +367,7 @@ func lay_out() -> void:
 	rng.seed = hash(["city", laid])
 	list.clear()
 	tips.clear()
+	tops.clear()
 	skyline(rng)
 	towers.multimesh = boxes(list, BoxMesh.new())
 	beacons.multimesh = boxes(tips, BoxMesh.new())
@@ -422,6 +442,7 @@ func fill_block(at: Vector3, far: int, rng: RandomNumberGenerator) -> void:
 
 func building(at: Vector3, wide: float, deep: float, tall: float, rng: RandomNumberGenerator) -> void:
 	var look := Color(rng.randf(), rng.randf() * 0.999, rng.randf_range(0.06, 0.32), STREET + tall)
+	var tip := tips.size()
 	match rng.randi() % (8 if tall > 190 else 5):
 		0, 1: # stepped back again and again, like the old ones
 			var base := 0.0
@@ -472,6 +493,7 @@ func building(at: Vector3, wide: float, deep: float, tall: float, rng: RandomNum
 				tier(at + Vector3(side * wide * 0.27, 0, 0), wide * 0.16, deep * 0.45, tall * 0.84, tall * 0.96, look)
 			tier(at, wide * 0.7, deep * 0.45, tall * 0.96, tall, look)
 			tips.append([Vector3.ONE * 1.5, Vector3(at.x, STREET + tall + 1, at.z), 0.0, Color(rng.randf(), 0, 0, 0)])
+	tops.append({at = at, half = wide / 2, foot = tips[tip][1] if tips.size() > tip else Vector3(at.x, STREET + tall, at.z)})
 
 # Our own tower reaches up to just under the floor you're on. A ledge runs around it under every row
 # of windows (3.6 m, like style 0 in TOWERS): whoever climbs it needs something to hold on to (debt.gd).
@@ -511,17 +533,18 @@ func _process(delta: float) -> void:
 	for key: String in want:
 		now[key] = now[key].lerp(Color(want[key]), k) if want[key] is String else lerpf(now[key], want[key], k)
 	sky.global_position = arena.player.camera.global_position
-	flash = maxf(flash - delta * 3.2, 0)
+	bolt.step(delta)
+	flash = bolt.level
 	look_about()
 	shade = shade.lerp(place.shade, 1 - exp(-delta * 1.1))
 	film.turn_to(place.name, delta)
 	arena.by_itself(kaboom.step.bind(delta))
 	blown += gust() * delta
-	if now.storm > 0.15 and kaboom.fire < 0.3: # one light at a time
+	if now.storm > 0.12 and kaboom.fire < 0.3 and not (arena.collapse and arena.collapse.wayout): # one light at a time, and none in the morning
 		strike -= delta
 		if strike <= 0:
 			strike = randf_range(5, 16) / now.storm
-			lightning()
+			bolt.comes()
 	apply()
 
 # Halfway up the stairs you're in the colours of the next floor already.
@@ -538,13 +561,9 @@ func _physics_process(delta: float) -> void:
 	if not get_tree().paused:
 		arena.by_itself(kaboom.roll.bind(delta))
 
-func lightning() -> void:
-	flash = 1.0
-	var again := create_tween()
-	again.tween_callback(func() -> void: flash = 0.8).set_delay(0.13)
-	if randf() < 0.5:
-		again.tween_callback(func() -> void: flash = 0.6).set_delay(0.1)
-	get_tree().create_timer(randf_range(0.4, 1.8), false).timeout.connect(func() -> void: arena.play("thunder", null, randf_range(0.85, 1.1)))
+# Into one of the towers, or down on your own roof if you say where. (bolt.gd)
+func lightning(at: Variant = null) -> void:
+	bolt.strike(at)
 
 # Rain stays out of a building, except where its ceiling is gone.
 func shelter(shell: Node3D) -> void:
@@ -576,7 +595,7 @@ func apply() -> void:
 	var murk: float = kaboom.murk * up
 	var since: float = kaboom.since if not below else 999.0
 	var cover: float = arena.cover * up
-	var bolt: float = flash * up # the game may stand still in the middle of one
+	var lit: float = flash * up # the game may stand still in the middle of one
 	var thick: float = now.fog + murk * 0.035
 	# On a floor you've come back to there's nothing but the dark: out in the open it closes in around you, the whole city has gone
 	# out and the moon is a dead red disc. Only lightning shows you the rest of it, for half a second.
@@ -585,12 +604,12 @@ func apply() -> void:
 	var dusk: float = arena.rush.dusk * up # a cloud before the moon, when they're about to come (rush.gd)
 	var tone: Color = shade if not below else Color.WHITE
 	var haze: Color = Film.toned(now.haze, tone, 0.6 * up).darkened(dusk * 0.72)
-	env.fog_density = thick + gloom * 0.022 + out * 0.035 * (1 - bolt * 0.9)
-	env.fog_light_color = haze.darkened(cover * 0.6).lerp(Color("8a3a18"), fire * 0.55 + murk * 0.3).lerp(Color("030405").lerp(Color("3c4658"), bolt * (1 - cover)), maxf(gloom * 0.8, out)) # what's far away in there is only dark
+	env.fog_density = thick + gloom * 0.022 + out * 0.035 * (1 - lit * 0.9)
+	env.fog_light_color = haze.darkened(cover * 0.6).lerp(Color("8a3a18"), fire * 0.55 + murk * 0.3).lerp(Color("030405").lerp(Color("3c4658"), lit * (1 - cover)), maxf(gloom * 0.8, out)) # what's far away in there is only dark
 	env.background_color = haze
 	env.glow_intensity = 0.8 + dusk * 0.6 # so that eyes and lamps have a halo in the dark
 	env.ambient_light_color = Film.toned(now.light, tone, 0.7 * up).lerp(Color("ff8a4a"), fire * 0.55).lerp(Color("ffd9a8"), glare)
-	env.ambient_light_energy = (0.24 * (1 - dusk * lerpf(0.68, 0.3, cover)) + bolt * 0.5) * (1 - cover * 0.45) * (1 - gloom * 0.3) * (1 - out * 0.35 * (1 - bolt)) + fire * 0.12 + glare * 0.5
+	env.ambient_light_energy = 0.24 * (1 - dusk * lerpf(0.68, 0.3, cover)) * (1 - cover * 0.45) * (1 - gloom * 0.3) * (1 - out * 0.35) + fire * 0.12 + glare * 0.5
 	env.adjustment_color_correction = film.here if not below else film.stock[Film.YOURS]
 	env.adjustment_brightness = lerpf(1, dim, up) * (1 + glare * 0.6) * (1 - 0.3 * arena.debt.still * up)
 	# There's only one light for all of the outside. The fire has it first, low and long, and then the moon gets it back.
@@ -602,17 +621,20 @@ func apply() -> void:
 			+ arena.MOONLIGHT * (1 - smoothstep(0, kaboom.SWELL, since)) # or it gets darker first
 		moon.light_color = Color("ff7a30").lerp(Color("ffd29a"), glare)
 	else:
-		moon.light_energy = arena.MOONLIGHT * smoothstep(MOON_BACK, MOON_BACK + 5, since) * (1 - gloom * 0.4) * (1 - out * 0.72) * (1 - dusk * 0.78) + bolt * 2.4
-		moon.light_color = Film.toned(Color("c4dccb"), tone, 0.45 * up).lerp(Color("c8d4ff"), bolt)
+		moon.light_energy = arena.MOONLIGHT * smoothstep(MOON_BACK, MOON_BACK + 5, since) * (1 - gloom * 0.4) * (1 - out * 0.72) * (1 - dusk * 0.78)
+		moon.light_color = Film.toned(Color("c4dccb"), tone, 0.45 * up)
+	bolt.shine(env, moon, up, burning)
 	moon.light_specular = 1 - gloom # or in a bolt of lightning every stain on the floor is a white square
 	arena.moonlit.albedo_color = Color("d9e6c4").lerp(Color("c8401c"), minf(fire * 1.6, 1)).lerp(Color("5a2c16"), murk).lerp(Color("2a3432"), dusk * 0.8).lerp(Color("3a0b06"), gloom) # through the smoke
 	var paint: Dictionary = kaboom.look()
 	if below:
 		paint.merge({glare = 0.0, fire = 0.0, dust = 0.0, power = 1.0, power_was = 1.0, front = 9999.0}, true)
-	paint.haze = haze.lerp(Color("5a2c16"), murk).lerp(Color("030405").lerp(Color("2c3644"), bolt), gloom * 0.92)
+	paint.haze = haze.lerp(Color("5a2c16"), murk).lerp(Color("030405").lerp(Color("2c3644"), lit), gloom * 0.92)
 	paint.power *= 1 - gloom * 0.97
 	paint.power_was *= 1 - gloom * 0.97
 	paint.thick = thick
+	paint.flash = lit
+	paint.struck = bolt.foot
 	paint.cut = Vector2(arena.rush.side.x, arena.rush.side.z)
 	paint.cut_too = Vector2(arena.rush.other_side.x, arena.rush.other_side.z)
 	paint.cuts = arena.rush.cuts * (1 - fire) * up
@@ -634,11 +656,8 @@ func apply() -> void:
 	daze.material_override.set_shader_parameter("clock", kaboom.clock)
 	var s: ShaderMaterial = sky.material_override
 	s.set_shader_parameter("cover", minf(now.clouds + dusk * 0.5, 1))
-	s.set_shader_parameter("flash", bolt)
 	s.set_shader_parameter("gloom", gloom)
 	s.set_shader_parameter("wind", now.wind)
-	towers.material_override.set_shader_parameter("flash", bolt)
-	shaft.material_override.set_shader_parameter("flash", bolt)
 	var falling := maxf(now.rain, now.snow * 0.8)
 	var hot := 0.35 if want == WEATHER.ember else 0.0
 	var ash := smoothstep(kaboom.ARRIVES, kaboom.ARRIVES + 2, since) * fire * lerpf(0.3, 1, smoothstep(22, 13, since))

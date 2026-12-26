@@ -31,12 +31,14 @@ edge [1|-1]         throws you over the nearest edge, on a rig also of the walkw
 tide                they come now, from one side. Or: feint, runners, crawlers, brute, bell, last, above (who waits over the stairs)
 throw               hangs you on a friend's gravity gun, though nobody's there. Once more and you fly where you look
 ring [number]       the way down, from that floor. 5 if you don't say
+bolt [near|glow]    lightning: into a tower, down on your own roof, or only behind the clouds
+sky <weather>       clear, rain, storm, mist, snow or ember
 sound <name>        plays a sound
 quality [0-3]       how much is drawn, 3 is everything. auto if you don't say
 haunt <lamp, door, rise, roof, sky, slap, hold, dark, knock or off>   what somebody with a phone could do to you. haunt invite: the code
 Names can be shortened: give grav. Tab fills them in."""
 const DROPS := {nuke = {what = "bomb", name = "A warhead"}, ammo = {what = "ammo", name = "Belts and a crate"}, axe = {what = "axe", name = "An axe"}}
-const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "back", "tip", "kill", "thrown", "clear", "tide", "feint", "runners", "crawlers", "brute", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "sound", "haunt", "quality", "help"]
+const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "back", "tip", "kill", "thrown", "clear", "tide", "feint", "runners", "crawlers", "brute", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "sky", "sound", "haunt", "quality", "help"]
 
 var arena: Node3D
 var out := Label.new()
@@ -116,6 +118,8 @@ func names(command: String) -> Array:
 		"drop": return DROPS.keys()
 		"spawn": return Enemy.KINDS.keys() + Enemy.FLIERS.keys() + Enemy.GIANTS.keys()
 		"sound": return Sfx.all.keys()
+		"bolt": return ["near", "glow"]
+		"sky": return arena.City.WEATHER.keys()
 		"haunt": return ["invite", "off"] + arena.Haunt.DEEDS
 		"arm": return arena.Graft.WAYS.keys() + ["walker"]
 	return []
@@ -280,6 +284,22 @@ func run(line: String) -> String:
 				arena.crane.leans = [-p.basis.z, degrees] if degrees else []
 			arena.lean.to(-p.basis.z, degrees)
 			return "It leans %d degrees" % degrees if degrees else "It levels out"
+		"bolt":
+			match arg:
+				"glow": arena.city.bolt.glow()
+				"near":
+					var rod: Variant = arena.city.bolt.rod()
+					arena.city.bolt.home(rod if rod != null else before_you() + Vector3.UP * 0.1)
+				_: arena.city.lightning()
+			return "It strikes"
+		"sky":
+			var wanted := find(arg, arena.City.WEATHER)
+			if not wanted:
+				return "Which one? " + ", ".join(arena.City.WEATHER.keys())
+			arena.city.turn_to(wanted)
+			for key: String in arena.city.want:
+				arena.city.now[key] = Color(arena.city.want[key]) if arena.city.want[key] is String else arena.city.want[key]
+			return "It's " + wanted
 		"sound":
 			if arg not in Sfx.all:
 				return "Which sound? " + ", ".join(Sfx.all.keys())

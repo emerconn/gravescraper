@@ -993,7 +993,11 @@ func hear(from: int, what: String, v: Array) -> void:
 		"rest": # what crawls to the grave (rest.gd)
 			arena.rest.hear(from, v)
 		"sky":
-			arena.city.lightning()
+			if fits(v, [TYPE_VECTOR3, TYPE_BOOL]): # whether it's one that hits what's there, or somebody's weather vane called it
+				if v[1]:
+					arena.city.bolt.home(v[0])
+				else:
+					arena.city.lightning(v[0])
 		"boom":
 			if fits(v, [TYPE_VECTOR3, TYPE_FLOAT, TYPE_STRING]) and v[2] in ["", "meat", "masonry", "airburst", "rocket", "detonate", "core_burst", "plate_rain"]:
 				arena.quiet = true

@@ -1459,22 +1459,7 @@ func strike(t: Dictionary, top: Vector3, you: bool) -> void:
 	t.step = 1
 	var was_apart: bool = arena.apart
 	arena.apart = true
-	for k in 3: # down from the clouds, more and more crooked the nearer it gets, and two that miss
-		var end := top if k == 0 else top + Vector3(randf_range(-4, 4), 0, randf_range(-4, 4))
-		if k:
-			end.y = t.at.y
-		var from := end + Vector3(randf_range(-7, 7), 75, randf_range(-7, 7))
-		var was := from
-		var lines := []
-		for i in 13:
-			var next := from.lerp(end, 1 - pow(1 - (i + 1) / 13.0, 2.0))
-			if i < 12:
-				next += Vector3(randfn(0, 1), randfn(0, 0.3), randfn(0, 1)) * (0.35 + 0.05 * (next.y - end.y)) * (1 + k * 0.5)
-			lines.append([was, next, [0.26, 0.09, 0.07][k]])
-			if k == 0 and i > 6 and randf() < 0.6: # and side shoots
-				crooked(lines, next, next + Vector3(randfn(0, 2), -randf_range(0.5, 2.5), randfn(0, 2)), 0.07)
-			was = next
-		strokes(lines, [0.26, 0.17, 0.3][k])
+	arena.city.lightning(top)
 	t.light.light_energy = 16.0
 	t.light.position = top + Vector3.UP * 0.5
 	t.light.omni_range = 16.0
@@ -1483,7 +1468,6 @@ func strike(t: Dictionary, top: Vector3, you: bool) -> void:
 	arena.splat(Vector3(top.x, t.at.y, top.z), Vector3.UP, 2.4, Arena.SOOT, 1.0)
 	arena.player.smith.spark(top, 60, 0.09)
 	arena.apart = was_apart
-	arena.city.lightning()
 	sound("ground_strike", top)
 	arena.player.shake = maxf(arena.player.shake, clampf(1.6 - top.distance_to(arena.player.position) / 14, 0.3, 1.4))
 	if you:

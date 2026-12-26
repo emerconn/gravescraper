@@ -8,6 +8,7 @@ extends RefCounted
 # on, 11 to 34 the sky fades. Where it meets you everything happens at once: shockwave, bang, push and light. Nothing may get
 # there before it, or it feels like three small things instead of one big one.
 
+const Bolt := preload("res://game/bolt.gd")
 const SWELL := 0.12
 const FADES := 1.0
 const SETS_OFF := 0.8
@@ -120,7 +121,7 @@ void fragment() {
 	ALPHA = 1.0 - seen.a;
 }
 """
-const LOOK := """
+const LOOK := Bolt.LIGHT + """
 uniform vec2 middle; // of our tower
 uniform float street = -120.0;
 uniform vec3 haze : source_color = vec3(0.1, 0.14, 0.17);
@@ -223,7 +224,7 @@ vec4 wall(vec3 from, vec3 d, float far) {
 // Everything between you and what's there.
 vec3 through_air(vec3 color, vec3 from, vec3 d, float far) {
 	if (far < 1e5) { // not the sky
-		color = mix(color, haze + blaze(d), (1.0 - exp(-far * thick)) * (1.0 - glare * 0.8));
+		color = mix(color, haze + blaze(d) + lit_air(from, d, far), (1.0 - exp(-far * thick)) * (1.0 - glare * 0.8));
 	}
 	if (fire > 0.01) {
 		vec4 r = ring(from, d, far);

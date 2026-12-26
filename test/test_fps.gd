@@ -54,6 +54,7 @@ func _initialize() -> void:
 		["kaboom"]:
 			var a: Node3D = await new_game(true)
 			clear(a)
+			await lightning(a, a.player)
 			await kaboom(a, a.player)
 			a.free()
 			await thrown_down()
@@ -2939,6 +2940,60 @@ func crows() -> void:
 	check(them.call().size() == 4 and them.call().all(func(o): return o.mood == "circle" and o.position.y > 3) and a.flock.parts.body.multimesh.visible_instance_count == 4, "and they all circle over your body")
 	a.free()
 	await crows_among_walls()
+
+# It comes from a tower, so that's where the light is. Then the tower goes dark, and the moon is back where it was.
+func lightning(a, p) -> void:
+	stand_at(a, p, Vector3(18, 0, 18))
+	a.city.strike = INF
+	var timer = a.timer
+	a.timer = INF # nobody else comes meanwhile
+	var bolt = a.city.bolt
+	await frames(90)
+	var moon: Array = [a.moonlight.basis, a.moonlight.light_energy, a.air.ambient_light_energy]
+	var flashes := []
+	var was := 0.0
+	var low := 90.0
+	var white := 0
+	for n in 6: # somebody can't get enough
+		a.city.lightning()
+		for i in 12:
+			await process_frame
+			if a.city.flash > was + 0.1:
+				flashes.append(n * 12 + i)
+			was = a.city.flash
+			if was > 0:
+				low = minf(low, rad_to_deg(asin(a.moonlight.basis.z.y)))
+				white += int(was > 0.95)
+	check(flashes.size() > 0 and flashes.size() <= 4 and bolt.pulses.size() <= 3, "never more than three flashes a second, whoever asks for how many %s" % [flashes])
+	check(low < 30 and low > 5 and white < 7 * flashes.size(), "with a low light behind them (%.0f degrees), and it's all white for an instant (%d frames)" % [low, white])
+	check(bolt.dark.size() > 0 and bolt.dark.all(func(d): return a.city.tops.any(func(t): return t.at == d.at)), "towers go dark")
+	await frames(60 * 3)
+	check(a.moonlight.basis.is_equal_approx(moon[0]) and is_equal_approx(a.moonlight.light_energy, moon[1]) and is_equal_approx(a.air.ambient_light_energy, moon[2]) and not bolt.visible, "and then it's night again %s" % [[a.moonlight.light_energy, moon[1], a.air.ambient_light_energy, moon[2]]])
+	await frames(60 * 45)
+	check(bolt.dark.is_empty(), "and the towers have their lights back")
+	bolt.glow(1.0, Vector3(18, 0, 10))
+	await process_frame
+	await process_frame
+	check(a.city.flash > 0.5 and not bolt.visible, "some flashes have no bolt")
+	await frames(120)
+	# One hits a lamp, right here
+	var them := [dummy(a, p.position + Vector3(0, 0, -4)), dummy(a, p.position + Vector3(2, 0, -5), "runner")]
+	var lamps: Array = a.level.get_children().filter(func(n): return n is OmniLight3D and n.has_meta("shine"))
+	lamps.sort_custom(func(x, y): return x.global_position.distance_to(p.position) < y.global_position.distance_to(p.position))
+	var l: OmniLight3D = lamps[0]
+	var shine: MeshInstance3D = l.get_meta("shine")
+	bolt.home(shine.global_position + Vector3.UP * 0.2)
+	check(them.all(func(e): return e.flinch > 0.5) and p.health == 100, "one on your own roof makes everybody flinch, and hurts nobody %s" % [[them.map(func(e): return e.flinch), p.health]])
+	await frames(5)
+	check(not is_instance_valid(l) and shine.material_override == a.slate, "and the lamp it hits is done for")
+	a.rush.settle()
+	await frames(60)
+	check(a.rush.lamps.size() == lamps.size() - 1, "for good")
+	var rods := range(60).map(func(_i): return bolt.rod()).filter(func(r): return r != null)
+	check(rods.all(func(r): return r.distance_to(p.position) > bolt.REACH.x - 1), "never right on top of you (%d)" % rods.size())
+	await frames(240)
+	a.timer = timer
+	clear(a)
 
 # A nuke at the edge of the city. Nobody minds the light, but the wave takes everyone along.
 func kaboom(a, p) -> void:

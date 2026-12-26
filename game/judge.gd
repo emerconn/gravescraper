@@ -59,7 +59,7 @@ func _ready() -> void:
 	rotation = Vector3.ZERO # it was in your hand
 	var spot: Variant = goal()
 	position = spot if spot != null else arena.player.position - arena.player.basis.z * 7
-	arena.city.flash = 1.0
+	arena.city.bolt.glow(1.0, position)
 	arena.play_for_all("sentence", position)
 
 # Where you look, if there's something to stand on.

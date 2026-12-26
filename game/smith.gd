@@ -724,18 +724,9 @@ func strike_down(at: Vector3, s: Dictionary) -> void:
 	var under: Dictionary = arena.ray(at + Vector3.UP, at + Vector3.DOWN * 6, Arena.SOLID)
 	if under:
 		at = under.position
-	var from := at + Vector3(randf_range(-14, 14), 75, randf_range(-14, 14))
-	for k in 3: # the bolt, and two weaker ones beside it
-		var was := from
-		for i in 9:
-			var next := from.lerp(at, (i + 1) / 9.0)
-			if i < 8:
-				next += Vector3(randfn(0, 1.7), 0, randfn(0, 1.7)) * (1 + k * 0.8)
-			arena.tracer(was, next, Color("cfeaff") if k == 0 else Color("7ab8ff"), [0.42, 0.13, 0.09][k], [0.2, 0.15, 0.26][k], null, 0.1)
-			was = next
-	arena.city.lightning()
+	arena.city.lightning(at)
 	if arena.coop:
-		arena.coop.net.tell("sky")
+		arena.coop.net.tell("sky", [at, false])
 	sound("lightning", at)
 	arena.blast(at + Vector3.UP * 0.6, 5.5, s.damage * 2)
 	spark(at + Vector3.UP * 0.4, 50, 0.09)

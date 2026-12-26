@@ -596,7 +596,7 @@ func finish(quietly := false) -> void:
 	arena.hud.announce({power = "THE CURRENT IS BACK", drill = "IT STRUCK BLOOD", marked = "THE REST FALL WITH THEM"}[kind])
 	arena.play({power = "current", drill = "gusher", marked = "reckoning"}[kind])
 	arena.player.shake = maxf(arena.player.shake, 1.0)
-	arena.city.flash = 0.8
+	arena.city.bolt.glow(0.8)
 
 # Whoever is left dies of it, one after another, each in the way of this floor. All but one, and he gets everything they had.
 func finish_off(delta: float) -> void:

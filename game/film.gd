@@ -10,6 +10,7 @@ const N := 32 # steps in a table, for each of red, green and blue
 const SLIDE := 0.16 # how much of the way to the next theme's colours it goes at a time,
 const EVERY := 0.07 # and the seconds between
 const YOURS := "" # the theme of your grave, which has none
+const STARK := "lightning" # and as long as that lasts there's only black, white and blood (bolt.gd)
 
 var tables := {} # theme: [its slices, and the same nearly see-through, to be laid over another's]
 var asked := {} # those that are being made
@@ -34,6 +35,13 @@ func make(theme: String) -> void:
 	if theme in asked:
 		return
 	asked[theme] = true
+	if theme == STARK:
+		stock[STARK] = here
+		Gore.later(starkly, func(all: Array[Image]) -> void:
+			var t := ImageTexture3D.new()
+			t.create(Image.FORMAT_RGBAH, N, N, N, false, all)
+			stock[STARK] = t)
+		return
 	var look := {} if theme == YOURS else Floors.THEMES[Floors.THEMES.find_custom(func(t: Dictionary) -> bool: return t.name == theme)] as Dictionary
 	Gore.later(table.bind(Color(look.get("lamp", "ffd8a8")), Color(look.get("shade", "4a5a68")), look.get("left", 1.0), 0.5 if theme != YOURS else 0.12), func(all: Array) -> void:
 		tables[theme] = all
@@ -120,6 +128,27 @@ static func table(lamp: Color, shade: Color, left: float, hold: float) -> Array:
 			all[k * 4 + 3] = SLIDE
 		thin.append(packed(all))
 	return [solid, thin]
+
+# What lightning leaves of all that. The white is cold, and what's as red as blood stays that way.
+static func starkly() -> Array[Image]:
+	var out: Array[Image] = []
+	for b in N:
+		var all := PackedFloat32Array()
+		all.resize(N * N * 4)
+		var i := 0
+		for g in N:
+			for r in N:
+				var from := Vector3((r + 0.5) / N, (g + 0.5) / N, (b + 0.5) / N)
+				var l := from.x * 0.3 + from.y * 0.5 + from.z * 0.2
+				l = lerpf(l, smoothstep(0.05, 0.72, l), 0.85) # and hardly anything between
+				var red := smoothstep(0.62, 0.8, (from.x - maxf(from.y, from.z)) / maxf(from.x, 0.03)) * smoothstep(0.17, 0.34, from.x) * (1 - smoothstep(0.04, 0.14, (from.y - from.z) / maxf(from.x, 0.03))) # no brick and no rust
+				all[i] = lerpf(l * 0.95, minf(from.x * 1.5, 1.0), red)
+				all[i + 1] = lerpf(l * 0.985, from.y * 0.3, red)
+				all[i + 2] = lerpf(minf(l * 1.09 + 0.01, 1.0), from.z * 0.3, red)
+				all[i + 3] = 1.0
+				i += 4
+		out.append(packed(all))
+	return out
 
 static func packed(all: PackedFloat32Array) -> Image:
 	var out := Image.create_from_data(N, N, false, Image.FORMAT_RGBAF, all.to_byte_array())
