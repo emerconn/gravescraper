@@ -7,6 +7,25 @@ const Brink := preload("res://game/brink.gd")
 
 var failed := false
 
+# Making all the sounds is two thirds of what a suite costs a processor, and all the suites on a machine wait for each other. So only those
+# that check them do. For the rest each sound is a second of nothing: the game plays it, stops it and counts it as ever.
+const HEARS := ["guns", "threads", "mech"]
+func _init() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args and args[0] in HEARS or not get_script().resource_path.get_file().begins_with("test_"): # check_sounds.gd builds on this one, too
+		return
+	var sfx = load("res://game/sfx.gd")
+	var nothing := AudioStreamWAV.new()
+	nothing.format = AudioStreamWAV.FORMAT_16_BITS
+	nothing.mix_rate = 11025
+	var still := PackedByteArray()
+	still.resize(22050)
+	nothing.data = still
+	sfx.started = true
+	sfx.setup_buses()
+	for n: String in sfx.recipes():
+		sfx.all[n] = [nothing]
+
 func _initialize() -> void:
 	match Array(OS.get_cmdline_user_args()):
 		["rules"]:
@@ -73,7 +92,7 @@ func finish() -> void:
 	while sfx.started and (sfx.all.is_empty() or sfx.pending > 0):
 		OS.delay_msec(20)
 		await process_frame
-	for i in 200: # and the last variants
+	for i in 200 if sfx.bands_ready else 0: # and the last variants
 		OS.delay_msec(5)
 		await process_frame
 	quit(1 if failed else 0)

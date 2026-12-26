@@ -37,7 +37,7 @@ jobs:
   tests:
     needs: choose
     name: ${{ matrix.name }}
-    runs-on: ubuntu-24.04-arm # the Dockerfile installs arm64 Godot
+    runs-on: ubuntu-24.04-arm # the Dockerfile installs arm64 Godot. Not 26.04: GitHub ran that on older processors, and the same tests took half as long again (2026-12-26)
     timeout-minutes: 15
     strategy: # GitHub gives us 20 machines at once. Nobody waits for the run on main, so it takes half of them and leaves the rest for publishing and tries
       fail-fast: false
