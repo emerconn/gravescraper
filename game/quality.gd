@@ -2,8 +2,8 @@ extends Node
 # How much this computer gets to draw. It finds that out by itself, and nobody should ever notice.
 #   3  everything
 #   2  a little less sharp, without what's only there for a strong chip (use_hdr_2d, crowd shadows, wet mirrors)
-#   1  an ordinary laptop with nothing but its processor to draw with: half as sharp, no smoothed edges (MSAA), nothing that draws the crowd twice
-#   0  whatever still runs: as little as you can play with, not even the moon's shadow. What you have to see to stay alive is never less
+#   1  an ordinary laptop with nothing but its processor to draw with: half as sharp, no smoothed edges (MSAA)
+#   0  whatever still runs: as little as you can play with, not even shadows. What you have to see to stay alive is never less
 # How something new joins in:
 #   const Quality := preload("res://game/quality.gd"), and then `if Quality.level >= 2`, as often as you like: it's only a number.
 #   Whatever stands there already hears of a change: `arena.quality.changed.connect(...)`. It comes in the middle of a fight, so it may only show, hide, thin out or shorten.
@@ -68,6 +68,7 @@ const LINES := 360.0 # and never fewer than these, or you'd read nothing on your
 const IN_GRAVE := 0.7 # the menu is written on its walls
 const SLOW := [19.0, 13.5, 11.5, 10.0]
 const WINDOW := [900, 1100, 1500, MOST] # the lines of the whole window, with the display on it: twice as dear as all of the world behind it
+const SHADOWS := [0.1, 45.0, 45.0, 45.0] # metres to where the moon throws any. In a crowd almost half of what's drawn is drawn for them. Switched off, they'd need other shaders
 const LOOKS := 1.5 # seconds that it looks at, twice, before it does something
 const PROVES := 20.0 # and how long something new has to go well
 const AGAIN := 300.0 # until it tries again what didn't work, and twice as long each time after that
@@ -113,9 +114,6 @@ class Judge:
 			n -= 1
 		return mini(n, most)
 
-	func sharp() -> float: # a processor that weak never sits beside a strong chip
-		return minf(share, [0.55, 0.75, 1.0, 1.0][most])
-
 	func rest(secs: float) -> void:
 		resting = maxf(resting, secs)
 		forget()
@@ -160,12 +158,12 @@ class Judge:
 		var quick := maxf(frames[frames.size() / 10], 1000.0 / 240)
 		beat = minf(beat, quick) if beat else quick
 		forget()
-		if hoped: # there's no sense in drawing less if that doesn't help
-			var was_most: int = hoped[0]
+		if hoped and (most == 0 or long <= allowed()): # there's no sense in drawing less if that doesn't help
+			var had: int = hoped[0]
 			innocent = work > hoped[1] * 0.95
 			hoped = []
 			if innocent:
-				most = was_most
+				most = had
 				rest(1.0)
 				return true
 		if long <= allowed():
@@ -188,7 +186,7 @@ class Judge:
 		elif by_chip:
 			share = snappedf(clampf(share * clampf(sqrt(allowed() * 0.85 / long), 0.6, 0.92), LEAST, 1.0), 0.01)
 		else:
-			hoped = [most, work]
+			hoped = hoped if hoped else [most, work]
 			most -= 1
 		why = "chip" if by_chip else "processor"
 		patience = AGAIN * pow(2, fails)
@@ -236,9 +234,10 @@ func _ready() -> void:
 		wish = clampi(int(asked), -1, 3) if asked.is_valid_int() else arena.Hud.config.get_value("video", "quality", -1)
 		kept = arena.Hud.config.get_value("video", "manages", [])
 		var chip := watch()
-		if kept.size() == 2:
+		if kept.size() == 3:
 			judge.share = kept[0]
 			judge.most = kept[1]
+			judge.innocent = today() - kept[2] < 7 # a new version may have more for it to do
 		else:
 			judge.share = first_guess(chip)
 	apply()
@@ -287,9 +286,11 @@ func apply() -> void:
 	var was := [level, sharp]
 	level = judge.level() if auto() else wish
 	var high := minf(get_window().size.y, arena.MAX_LINES)
-	sharp = clampf(judge.sharp() if auto() else SHARES[wish], minf(maxf(LINES / high, IN_GRAVE if in_grave() else 0.0), 1.0), 1.0)
+	sharp = clampf(judge.share if auto() else SHARES[wish], minf(maxf(LINES / high, IN_GRAVE if in_grave() else 0.0), 1.0), 1.0)
 	if was != [level, sharp] or not arena.loaded:
 		arena.fit_view()
+		if arena.moonlight:
+			arena.moonlight.directional_shadow_max_distance = SHADOWS[level]
 		changed.emit()
 
 # Only while you lie in your grave, or while loading: every letter has to be made again.
@@ -341,9 +342,13 @@ func _process(delta: float) -> void:
 func is_play() -> bool:
 	return arena.loaded and not arena.over and not get_tree().paused and not in_grave()
 
+func today() -> int:
+	return int(Time.get_unix_time_from_system() / 86400)
+
 func remember() -> void:
-	if kept == judge.proven():
+	var now := judge.proven() + [today() if judge.innocent else 0]
+	if kept == now:
 		return
-	kept = judge.proven().duplicate()
+	kept = now
 	arena.Hud.config.set_value("video", "manages", kept)
 	arena.Hud.config.save(arena.Hud.SETTINGS)

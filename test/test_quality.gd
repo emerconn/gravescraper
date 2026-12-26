@@ -31,7 +31,7 @@ class Computer:
 		var till := start + secs * 1000
 		while start < till:
 			var level := judge.level()
-			var draws: float = chip * (0.2 + 0.8 * pow(judge.sharp(), 2)) * [0.7, 0.8, 0.9, 1.0][level] * rng.randf_range(0.92, 1.08)
+			var draws: float = chip * (0.2 + 0.8 * pow(judge.share, 2)) * [0.7, 0.8, 0.9, 1.0][level] * rng.randf_range(0.92, 1.08)
 			var works: float = thread * ([0.7, 0.8, 0.9, 1.0][level] if not stubborn else 1.0) * (1.3 if n % 2 else 0.7)
 			free = maxf(free, start + works * 0.5) + draws
 			var done: float = start + works
@@ -79,11 +79,10 @@ func made_up() -> void:
 	# The main thread
 	var lame := Computer.new(1000.0 / 60, 5, 20).run(40)
 	check(lame.judge.most < 3 and lame.judge.share == 1.0 and lame.judge.why == "processor", "a slow processor beside a good chip has less to do, and stays sharp (%s)" % [lame.went])
-	check(lame.judge.sharp() == 1.0 or lame.judge.most < 2, "as long as there's any sense in that")
 	var stubborn := Computer.new(1000.0 / 60, 5, 20)
 	stubborn.stubborn = true
 	stubborn.run(120)
-	check(stubborn.judge.level() == 3 and stubborn.went.size() == 2, "and if that's no use, it gets everything back (%s)" % [stubborn.went])
+	check(stubborn.judge.level() == 3 and stubborn.went.size() == 4, "and if that's no use, it gets everything back (%s)" % [stubborn.went])
 	# Saving power, which looks the same to whoever only counts frames
 	for c: Array in [[120.0, 30.0], [60.0, 30.0], [120.0, 60.0], [60.0, 20.0]]:
 		var tired := Computer.new(1000 / c[0], 5, 5)

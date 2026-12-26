@@ -1442,9 +1442,9 @@ func build_lighting() -> void:
 	moonlight.rotation_degrees = Vector3(-40, 25, 0)
 	moonlight.light_color = Color("c4dccb")
 	moonlight.light_energy = MOONLIGHT
-	moonlight.shadow_enabled = Quality.level >= 1 # almost half of all there is to draw is drawn a second time for it
+	moonlight.shadow_enabled = true
 	moonlight.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL # one pass; the default is four
-	moonlight.directional_shadow_max_distance = 45
+	moonlight.directional_shadow_max_distance = Quality.SHADOWS[Quality.level]
 	add_child(moonlight)
 	moon.mesh = SphereMesh.new()
 	moon.mesh.radius = 58
