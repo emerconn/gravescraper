@@ -2313,6 +2313,9 @@ func listen(delta: float) -> void:
 			play("cold_drip" if randf() < 0.72 or "cold_drip" not in heard else "cloth_shift", player.position + at, randf_range(0.83, 1.15))
 	else:
 		drip_time = 1.2
+	if player.reach and is_instance_valid(player.reach.hole) and player.reach.hole.hushed:
+		ambience.volume_db -= 24
+		rain.volume_db -= 24
 	if lights_out:
 		ambience.volume_db = -80
 		rain.volume_db = -80

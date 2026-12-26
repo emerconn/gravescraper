@@ -367,18 +367,17 @@ func shows(something: String, light := Color.BLACK) -> void:
 			calm()
 			lifts.speed.y += 3.4
 			rock.speed += Vector3(-1.6, 0, 2.2)
-			arena.play("rouse_box", global_position)
+			arena.play("box_wake", at)
 			dust(at, 16, 1.0)
 		"rustle":
 			rock.speed += Vector3(randf_range(-0.3, 0.3), 0, randf_range(-0.5, 0.5))
-			var noise: Array = [["buried_fist", 1.15, -7], ["soil", 0.9, -3], ["boards", 0.85, -7], ["glove", 0.7, -2], ["settle", 1.2, -4]].pick_random()
-			arena.play(noise[0], at, noise[1] * randf_range(0.9, 1.1), noise[2])
+			arena.play("sifting", at, randf_range(0.75, 1.27))
 			if randf() < 0.4:
 				dust(at, 3, 0.5)
 		"holds": # its breath
 			hushed = true
 			breath = maxf(breath, 0.35)
-			arena.play("inhale", at, 1.5, 2)
+			arena.play("box_holds", at)
 			var motes = arena.burst(at + global_basis.z * 0.42, Color("b8a888"), 26, 0.016) # drawn in
 			motes.shine = 0.4
 			motes.direction = -global_basis.z
@@ -395,8 +394,7 @@ func shows(something: String, light := Color.BLACK) -> void:
 			rock.speed += Vector3(-2.2, 0, 0)
 			bites = 0.3 # right behind your hand
 			chomps.speed.y += 14
-			arena.play("snap_shut", at, 1.15)
-			arena.play("clench", at, 0.8)
+			arena.play("shut_empty", at)
 			dust(at, 14, 1.6)
 		"bites":
 			hushed = false
@@ -406,7 +404,7 @@ func shows(something: String, light := Color.BLACK) -> void:
 			hops.speed.y += 2.6
 			bites = INF
 			chomps.speed.y += 16
-			arena.play("bite_box", at)
+			arena.play("box_maul", at)
 			spill(at, 2.0)
 		"chews":
 			breath = 0.8
@@ -415,8 +413,7 @@ func shows(something: String, light := Color.BLACK) -> void:
 			hops.speed.y += randf_range(1.4, 2.6)
 			bites = INF
 			chomps.speed.y += randf_range(12, 18)
-			arena.play("gnaw", at, randf_range(0.8, 0.95), 2)
-			arena.play("gulp", at, 0.8, -2)
+			arena.play("chew_bone", at, randf_range(0.78, 1.09))
 			spill(at, 1.0)
 		"nips": # you got away, but not all of you
 			hushed = false
@@ -426,8 +423,7 @@ func shows(something: String, light := Color.BLACK) -> void:
 			rock.speed += Vector3(3.4, 0, 2.0)
 			lifts.speed.y += 2.2
 			hops.speed.y += 2.0
-			arena.play("snap_shut", at, 0.9, 2)
-			arena.play("gnaw", at, 1.1, 1)
+			arena.play("box_nip", at)
 			spill(at, 1.7)
 		"tugs": # it has the other end
 			hushed = false
@@ -436,8 +432,7 @@ func shows(something: String, light := Color.BLACK) -> void:
 			rock.speed += Vector3(randf_range(1.6, 2.8), 0, randf_range(-2.4, 2.4))
 			lifts.speed.y += randf_range(0.6, 1.6)
 			hops.speed.y += randf_range(0.8, 1.6)
-			arena.play("jaw", at, randf_range(0.85, 1.0), 1)
-			arena.play("wrench", at, randf_range(0.7, 0.85), -2)
+			arena.play("tooth_steel", at, randf_range(0.79, 1.09))
 			var scrapes = arena.burst(at, Color("ffb050"), 14, 0.018)
 			scrapes.direction = global_basis.z
 			scrapes.spread = 60
@@ -449,14 +444,12 @@ func shows(something: String, light := Color.BLACK) -> void:
 			breath = -1.0
 			rock.speed += Vector3(3.0, 0, 1.5)
 			lifts.speed.y += 2.4
-			arena.play("gulp", at, 0.7, 4)
-			arena.play("belch", at, 0.8, 1)
+			arena.play("gun_gulp", at)
 			dust(at, 14, 1.6)
 		"shot":
 			rock.speed += Vector3(-2.4, 0, randf_range(-2, 2))
 			lifts.speed.y += 1.6
-			arena.play("dead_hit", at, 0.8, 2)
-			arena.play("shriek", at, 1.3, -2)
+			arena.play("box_pain", at)
 			spill(at, 1.8)
 		"lets_go":
 			calm()
@@ -540,9 +533,7 @@ func breaks() -> void:
 	calm()
 	for n: Node3D in gums + [eye] as Array[Node3D]:
 		n.hide()
-	arena.play("splinter", global_position + Vector3.UP, 0.8, 3)
-	arena.play("coffin_open", global_position + Vector3.UP, 0.8, 3)
-	arena.play("wreck", global_position + Vector3.UP, 1.1)
+	arena.play("box_burst", global_position + Vector3.UP)
 	for i in 9:
 		var one := board(i)
 		look.add_child(one)
@@ -650,7 +641,7 @@ func goes_on(delta: float) -> void:
 	match what:
 		"rag": # it slides, and gives
 			beat = randf_range(0.42, 0.6)
-			arena.play("cloth_grab" if first else "slide_hand", at, randf_range(0.8, 0.95), 0 if first else -2)
+			arena.play("rag_fold", at, randf_range(0.8, 0.95), 0 if first else -2)
 			var lint = arena.burst(at, Color("8a8070"), 6, 0.018)
 			lint.shine = 0
 			lint.direction = global_basis.z
@@ -659,7 +650,7 @@ func goes_on(delta: float) -> void:
 			lint.life = 1.1
 		"rounds": # they rattle, and roll away
 			beat = randf_range(0.09, 0.3)
-			arena.play("brass_links" if first else "brass", at, randf_range(0.95, 1.3), 1 if first else -2)
+			arena.play("loose_rounds", at, randf_range(0.95, 1.3), 1 if first else -2)
 			rock.speed.z += randf_range(-0.5, 0.5)
 			for i in 2 if first else int(randf() < 0.35):
 				var one := cartridge()
@@ -669,9 +660,10 @@ func goes_on(delta: float) -> void:
 				one.free()
 		"steel": # it knocks, and it's heavy
 			beat = randf_range(0.45, 0.85)
-			arena.play("clack", at, 0.6 if first else randf_range(0.48, 0.56), 4 if first else -4)
 			if first:
-				arena.play("rail", at, 0.72, 2)
+				arena.play("steel_find", at)
+			else:
+				arena.play("steel_shift", at, randf_range(0.77, 0.95))
 			rock.speed += Vector3(-2.6 if first else -0.6, 0, randf_range(-0.7, 0.7))
 			lifts.speed.y += 1.0 if first else 0.2
 			dust(at, 9 if first else 3, 1.0)
@@ -682,14 +674,14 @@ func goes_on(delta: float) -> void:
 			sparks.fastest = 2.2
 			sparks.life = 0.75
 			if glow != Color.BLACK:
-				arena.play("current" if first else "crackle", at, 1.25, -3)
+				arena.play("steel_glow", at, 1.25, -3)
 		"hair": # it pulls
 			beat = randf_range(0.4, 0.62)
-			arena.play("taut", at, randf_range(1.0, 1.25), 2 if first else -1)
+			arena.play("hair_tight", at, randf_range(1.0, 1.25), 2 if first else -1)
 			rock.speed.x += 0.8
 		"wet": # it closes softly
 			beat = randf_range(0.5, 0.75)
-			arena.play("squelch" if first else ["lip", "gulp"].pick_random(), at, randf_range(0.7, 0.85), 1 if first else -2)
+			arena.play("wet_palm", at, randf_range(0.7, 0.85), 1 if first else -2)
 			var slime = arena.burst(at + global_basis * Vector3(randf_range(-0.12, 0.12), -HIGH * 0.8, 0.02), Color("5a7a20") if randf() < 0.5 else Color("6a1420"), 7, 0.026)
 			slime.shine = 0
 			slime.direction = Vector3.DOWN + global_basis.z * 0.6
@@ -700,8 +692,7 @@ func goes_on(delta: float) -> void:
 				arena.drip(at + global_basis * Vector3(randf_range(-0.1, 0.1), 0, 0.12), 0.12)
 		"lure": # it doesn't knock. All you hear is something soft, and very close
 			beat = SWELL
-			arena.play("hum" if arena.Sfx.all.has("hum") else "lip", at, 0.62, -4)
-			arena.play("lip", at, 0.6, -3)
+			arena.play("false_light", at)
 			var glows = arena.burst(at + global_basis.z * 0.03, glow, 5, 0.013) # like spores: they hang there
 			glows.direction = global_basis.z
 			glows.spread = 60
@@ -711,7 +702,7 @@ func goes_on(delta: float) -> void:
 			glows.life = 1.8
 		"warm": # it breathes on you
 			beat = 1.25
-			arena.play("exhale" if first else "rasp", at, 0.8, 1)
+			arena.play("hand_breath", at, 0.8, 1)
 			var air = arena.burst(at, Color("c8c4bc"), 12, 0.09)
 			air.shine = 0
 			air.direction = global_basis.z + Vector3.UP * 0.35

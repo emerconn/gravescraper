@@ -315,17 +315,24 @@ func encounter(a, which: String) -> bool:
 			await create_timer(2.6).timeout
 		"market":
 			a.cash = 99999
-			var box = a.stand("box", "", p.position + Vector3.FORWARD * 2, 0.0, 0.0)
-			await create_timer(0.4).timeout
-			box.use()
-			box.fate = "jackpot"
-			await create_timer(2.7).timeout
-			assert("lot" in a.heard and "jackpot" in a.heard, str(a.heard.keys()))
-			box.use()
-			await create_timer(0.6).timeout
 			p.kit.drink(a.Shop.Soda.sold()[0])
 			await create_timer(3.8).timeout
 			assert("can_tab" in a.heard and "drink" in a.heard and "crumple" in a.heard, str(a.heard.keys()))
+			a.wave = 6
+			p.position = Vector3(18.1, 0, 17.5)
+			a.stand("box", "", Vector3(18, 0, 16), 0.0, 0.0)
+			await create_timer(1.1).timeout
+			Input.action_press("use")
+			await create_timer(0.12).timeout
+			assert(p.reach.dark)
+			p.reach.dark.wakes = 1e6
+			p.reach.dark.wait = 1e6
+			await create_timer(0.88).timeout
+			p.reach.dark.brings("wonder")
+			await create_timer(0.3).timeout
+			Input.action_release("use")
+			await create_timer(1.7).timeout
+			assert("steel_find" in a.heard and "jackpot" in a.heard and "claim" in a.heard, str(a.heard.keys()))
 		"pit", "judge":
 			for i in 4:
 				var target = put.call("walker", (i - 2) * 1.4, 6)
@@ -597,6 +604,28 @@ func encounter(a, which: String) -> bool:
 			h.leaves()
 			await create_timer(0.24).timeout
 			assert(not get_node_count_in_group("playing_scaled_pipe"))
+		"box":
+			var box = a.stand("box", "", p.position + Vector3.FORWARD * 1.55, 0.0, 0.0)
+			var hole = box.hole
+			hole.shows("opens")
+			await create_timer(0.7).timeout
+			for what: String in ["rag", "rounds", "hair", "wet", "warm", "lure", "steel"]:
+				hole.shows(what, Color("62ffff"))
+				await create_timer(1.85 if what == "lure" else 0.92).timeout
+				if what == "lure":
+					assert("false_light" in a.heard and "steel_find" not in a.heard)
+			hole.shows("")
+			hole.shows("rustle")
+			await create_timer(0.62).timeout
+			hole.shows("holds")
+			await create_timer(1.2).timeout
+			hole.shows("nips")
+			await create_timer(0.75).timeout
+			for what: String in ["tugs", "gulps", "bites", "chews", "shot", "breaks"]:
+				hole.shows(what)
+				await create_timer(1.0).timeout
+			for cue: String in ["rag_fold", "loose_rounds", "hair_tight", "wet_palm", "hand_breath", "steel_find", "box_holds", "box_nip", "tooth_steel", "gun_gulp", "box_maul", "box_pain", "box_burst"]:
+				assert(cue in a.heard, cue)
 		"boots":
 			p.position = a.cell_center(9, 14)
 			Input.action_press("forward")
