@@ -2752,7 +2752,20 @@ func add_gib(piece: Dictionary, cells: Variant, speed: Vector3, with := []) -> R
 
 # own: his skin and his clothes, if whoever lost it had any.
 func gib_look(own: Material = null) -> Material:
-	return burnt if city.kaboom.sweeping() else own if own else flesh
+	return burnt if city.kaboom.sweeping() else shed(own) if own else flesh
+
+# His skin and clothes as they are now, for what he loses. What he still wears goes on: it flashes, freezes, burns, and gets paler all the
+# way down to the street (street.gd), and his arm up here lit up like a lamp when it was the same.
+static func shed(own: Material) -> Material:
+	if own in [flesh, burnt]:
+		return own
+	var now: Material = own.get_meta("shed") if own.has_meta("shed") else null
+	if not now or now.albedo_color != own.albedo_color:
+		own.remove_meta("shed")
+		now = own.duplicate()
+		now.emission_energy_multiplier = 0.0
+		own.set_meta("shed", now)
+	return now
 
 # m is drawn as if it were still at from; box is what it takes up there.
 func gib_body(m: MeshInstance3D, from: Transform3D, box: AABB, speed: Vector3, look: Material = null) -> RigidBody3D:

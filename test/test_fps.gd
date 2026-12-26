@@ -877,6 +877,15 @@ func rites(a, p) -> void:
 	stand_at(a, p, Vector3(18, 0, 3))
 	get_nodes_in_group("bodies").map(func(e): e.free())
 	get_nodes_in_group("gibs").map(func(g): g.free())
+	var torn = dummy(a, Vector3(18, 0, 12))
+	torn.hurt(10)
+	torn.sever(3, Vector3(1, 2, 0))
+	torn.skin.emission_energy_multiplier = 1.0 # as when he falls down to the street
+	var lost := get_nodes_in_group("gibs")
+	var wears = lost[0].find_children("*", "MeshInstance3D", true, false)[0].material_override if lost else null
+	check(wears and wears != torn.skin and wears.emission_energy_multiplier == 0 and wears.get_shader_parameter("pale") == torn.skin.get_shader_parameter("pale"), "his arm has the skin he has, and doesn't shine when he does")
+	lost.map(func(g): g.free())
+	torn.free()
 	var fallen := []
 	for k in 4:
 		var e = dummy(a, Vector3(13 + k * 3, 0, 12))
