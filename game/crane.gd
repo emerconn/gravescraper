@@ -1299,19 +1299,25 @@ const MOODS := ["rests", "goes", "hangs", "comes", "lands", "down"]
 
 # For whoever comes later.
 func about() -> Array:
-	return [MOODS.find(mood), float(t), chains.map(func(c: Dictionary) -> float: return float(c.left) if c.state == "holds" else -1.0), falling.get("k", -1), float(falling.get("t", 0.0)), crooked, torn(), told]
+	return [MOODS.find(mood), float(t), chains.map(func(c: Dictionary) -> float: return float(c.left) if c.state == "holds" else -1.0), falling.get("k", -1), float(falling.get("t", 0.0)), crooked, torn(), told, float(from_out), homeward]
 
 func catch_up(v: Array) -> void:
-	if v.size() != 8 or not arena.Coop.fits([v[0], v[1], v[3], v[4], v[5], v[7]], [TYPE_INT, TYPE_FLOAT, TYPE_INT, TYPE_FLOAT, TYPE_VECTOR3, TYPE_VECTOR3]) or v[2] is not Array or v[2].size() != 4 or v[6] is not Array:
+	if v.size() != 10 or not arena.Coop.fits([v[0], v[1], v[3], v[4], v[5], v[7], v[8], v[9]], [TYPE_INT, TYPE_FLOAT, TYPE_INT, TYPE_FLOAT, TYPE_VECTOR3, TYPE_VECTOR3, TYPE_FLOAT, TYPE_BOOL]) or v[2] is not Array or v[2].size() != 4 or v[6] is not Array:
 		return
 	arena.quiet = true
 	mood = MOODS[clampi(v[0], 0, MOODS.size() - 1)]
-	if mood in ["comes", "lands", "down"]: # it'll be there in a moment
-		mood = "hangs"
 	t = v[1]
+	if mood in ["lands", "down"]: # it's there already, so it comes down in this very step
+		mood = "comes"
+		t = TIMES.back + TIMES.down
 	if mood == "hangs":
 		out = 1
 		up = 1
+	elif mood == "comes": # it's on its way home, and you with it
+		from_out = clampf(v[8], 0, 1)
+		out = from_out
+		up = 1
+	homeward = v[9]
 	for k in 4:
 		var left: Variant = v[2][k]
 		if left is not float or not chains[k].yours:

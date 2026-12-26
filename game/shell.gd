@@ -679,11 +679,11 @@ func cut_power(cut: bool) -> void:
 			l.light.light_energy = 0.0 if cut else 2.1
 
 # One of these runs, and those nearest to it come back one by one.
-func restore(from: Vector3, which: int, all: Array) -> void:
+func restore(from: Vector3, which: int, all: Array, at_once := false) -> void:
 	for l: Dictionary in lamps:
 		var here := to_global(l.at)
 		if l.get("cut", false) and range(all.size()).all(func(i: int) -> bool: return here.distance_to(all[i]) >= here.distance_to(from)):
-			get_tree().create_timer(0.2 + here.distance_to(from) * 0.07, false).timeout.connect(func() -> void:
+			get_tree().create_timer(0.2 + here.distance_to(from) * 0.07 if not at_once else 0.05, false).timeout.connect(func() -> void:
 				l.cut = false
 				if l.mood != "dead" and not l.get("doused", false):
 					l.on.show()

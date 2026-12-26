@@ -681,17 +681,21 @@ func inhale(at: Vector3, way: Vector3, second: Vector3, secs: float, who_comes: 
 	dark = true
 	heeds = way
 	looks = secs + 2.0
-	var there := lamps.filter(func(l: Dictionary) -> bool: return not l.out and lies_there(l.at))
-	there.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.at.distance_to(at) > b.at.distance_to(at))
-	for i in there.size(): # the furthest first, and the last one right before they come
-		there[i].turns = clock + 0.3 + (secs - 0.6) * (i + randf() * 0.4) / maxi(there.size(), 1)
-		there[i].to = false
+	eats_light()
 	listen_to(at + way * 30 + Vector3.UP * 2, secs)
 	arena.play("tide_in", at + way * 12 + Vector3.UP * 2, clampf(3.0 / secs, 0.79, 1.27))
 	if flavour == "crawlers":
 		arena.play("many_elbows", at + way * 9)
 	elif flavour == "runners":
 		arena.play("many_boots", at + way * 14 + Vector3.UP)
+
+# The furthest first, and the last one right before they come.
+func eats_light() -> void:
+	var there := lamps.filter(func(l: Dictionary) -> bool: return not l.out and lies_there(l.at))
+	there.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.at.distance_to(from) > b.at.distance_to(from))
+	for i in there.size():
+		there[i].turns = began + 0.3 + (breath - 0.6) * (i + randf() * 0.4) / maxi(there.size(), 1)
+		there[i].to = false
 
 func lies_there(at: Vector3) -> bool:
 	return (at - from).dot(side) > 1.0 or other_side != Vector3.ZERO and (at - from).dot(other_side) > 1.0
@@ -1208,22 +1212,21 @@ func rings(secs: float) -> void:
 
 func state() -> Dictionary:
 	return {mood = mood, tide = tide, whole = whole, from = from, side = side, other = other_side, dark = dark, flavour = flavour,
-		last = last_one.tag if is_instance_valid(last_one) and last_one.health > 0 else 0, bell = [bell.rung, bell.dumb, bell.left, bell.total] if bell else []}
+		last = last_one.tag if is_instance_valid(last_one) and last_one.health > 0 else 0, bell = [bell.rung, bell.dumb, bell.left, bell.total] if bell else [], won = won,
+		tides = tides, feints = feints, breath = [breath, breathing], stirs = spots if breathing > 0 else []}
 
 func hear_state(s: Dictionary) -> void:
+	hear_bell(s.get("bell"))
+	if arena.next: # it's over, and what's left is the bell
+		return
 	if not Arena.Coop.fits([s.get("mood"), s.get("tide"), s.get("whole"), s.get("from"), s.get("side"), s.get("other"), s.get("dark"), s.get("flavour"), s.get("last")], [TYPE_STRING, TYPE_INT, TYPE_INT, TYPE_VECTOR3, TYPE_VECTOR3, TYPE_VECTOR3, TYPE_BOOL, TYPE_STRING, TYPE_INT]):
 		return
 	mood = s.mood
 	tide = s.tide
 	whole = s.whole
-	var rings: Variant = s.get("bell")
-	if bell and rings is Array and Arena.Coop.fits(rings, [TYPE_BOOL, TYPE_BOOL, TYPE_FLOAT, TYPE_FLOAT]):
-		if rings[2] > 0:
-			bell.swing(clampf(rings[3], 1, 999))
-			bell.left = clampf(rings[2], 0.1, rings[3])
-		bell.rung = rings[0]
-		bell.dumb = rings[1]
-		bell.clapper.visible = not bell.dumb
+	if Arena.Coop.fits([s.get("tides"), s.get("feints")], [TYPE_INT, TYPE_INT]): # you may have to go on with it
+		tides = clampi(s.tides, 0, 40)
+		feints = s.feints
 	from = s.from
 	side = s.side
 	other_side = s.other
@@ -1231,6 +1234,17 @@ func hear_state(s: Dictionary) -> void:
 	if s.dark:
 		dark = true
 		heeds = side
+	var secs: Variant = s.get("breath")
+	if s.dark and secs is Array and Arena.Coop.fits(secs, [TYPE_FLOAT, TYPE_FLOAT]) and secs[1] > 0 and Arena.Coop.are_places(s.get("stirs")): # they're about to come
+		breath = clampf(secs[0], 0.5, 6)
+		breathing = clampf(secs[1], 0, breath)
+		began = clock - (breath - breathing)
+		looks = breathing + 2.0
+		spots = []
+		let_go()
+		reach_up(s.stirs)
+		eats_light()
+	elif s.dark:
 		for l in lamps:
 			if lies_there(l.at):
 				l.out = true
@@ -1239,6 +1253,15 @@ func hear_state(s: Dictionary) -> void:
 		came(e)
 	if s.last and arena.coop.roll.has(s.last):
 		turn_last(arena.coop.roll[s.last])
+
+func hear_bell(rings: Variant) -> void:
+	if bell and rings is Array and Arena.Coop.fits(rings, [TYPE_BOOL, TYPE_BOOL, TYPE_FLOAT, TYPE_FLOAT]):
+		if rings[2] > 0:
+			bell.swing(clampf(rings[3], 1, 999))
+			bell.left = clampf(rings[2], 0.1, rings[3])
+		bell.rung = rings[0]
+		bell.dumb = rings[1]
+		bell.clapper.visible = not bell.dumb
 
 # --- For the console ---
 

@@ -255,14 +255,33 @@ func make() -> void:
 	hold_back(e, total)
 	total += 1
 	if arena.coop:
-		arena.coop.net.tell("above", [arena.wave, there.map(func(w: Dictionary) -> int: return w.it.tag if is_instance_valid(w.it) else 0)])
+		arena.coop.net.tell("above", [arena.wave, there.map(func(w: Dictionary) -> int: return w.it.tag if is_instance_valid(w.it) else 0), many])
 
-# Friends hear who they are, each time there's one more.
-func hear(tags: Array) -> void:
+# Friends hear who they are, each time there's one more, and how many there will be: whoever came in the middle of it, or if it's the
+# console that wants them, may not have known that anybody walks there.
+func hear(tags: Array, of := many) -> void:
+	of = clampi(of, 0, PLACES.size())
+	if of > many or tags and not stay:
+		begin(of, BEGINS, true)
+		t = arrives(0)
 	for k in range(there.size(), mini(tags.size(), many)):
 		if tags[k] is int and arena.coop.roll.has(tags[k]):
 			hold_back(arena.coop.roll[tags[k]], k)
 	total = there.size()
+
+# For whoever comes while they wait there: who they are, and since when.
+func state() -> Array:
+	return [there.filter(waits).map(func(w: Dictionary) -> int: return w.it.tag), float(t), many, stay]
+
+func joins(v: Array) -> void:
+	if not arena.Coop.fits(v, [TYPE_ARRAY, TYPE_FLOAT, TYPE_INT, TYPE_BOOL]):
+		return
+	if v[3]:
+		begin(clampi(v[2], 0, PLACES.size()), BEGINS, true)
+	t = clampf(v[1], 0, 600)
+	for k in many: # they've been walking about up there for a while
+		stepped[k] = clampi(ceili((t - sets_out(k)) / (PACE * GAITS[k])), 0, WALKS if stay else WALKS * 3)
+	hear(v[0])
 
 func hold_back(e: Node3D, k: int) -> void:
 	e.lurks = true

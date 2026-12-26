@@ -1511,6 +1511,19 @@ func start_wave() -> void:
 	waking = 0
 	timer = 3.0 # a breath before it starts
 	boss_due = player.last.boss_waits(wave % BOSS_EVERY == 0)
+	given()
+	if coop and coop.leads():
+		coop.net.tell("wave", [wave, to_spawn])
+	if goal:
+		player.last.goes_on()
+	hud.announce("FLOOR %d\n%s" % [wave, goal.title() if goal else Floors.TWISTS[twist()].name if twist() else "PACK-A-PUNCH IS OUT THERE" if Floors.has_press(wave) else Floors.theme(tower_seed, wave).name])
+	danger.quiet = 0
+	danger.knock = 0 if boss_due else 1.3
+
+# All that a floor has from its first second on: weather, bell, lamps that go out, whoever brings something. Somebody who comes in the
+# middle of it gets the same, and is told after that how far each of them is (`state` and `hear_state` in coop.gd). So anything new
+# that begins with a floor belongs in here, and if it changes while you play, in there.
+func given() -> void:
 	city.turn_to(Floors.weather(tower_seed, wave) if twist() != "blackout" else "mist")
 	carriers.begin()
 	rare.clear()
@@ -1522,17 +1535,11 @@ func start_wave() -> void:
 	rare.shuffle()
 	mason.due = Mason.AHEAD # the next floor, so it's ready when it's needed
 	to_spawn = rush.begin(to_spawn)
-	if coop and coop.leads():
-		coop.net.tell("wave", [wave, to_spawn])
 	if goal:
 		goal.begin()
-		player.last.goes_on()
 	if crane:
 		crane.begin()
 	Mast.looks_ahead(self)
-	hud.announce("FLOOR %d\n%s" % [wave, goal.title() if goal else Floors.TWISTS[twist()].name if twist() else "PACK-A-PUNCH IS OUT THERE" if Floors.has_press(wave) else Floors.theme(tower_seed, wave).name])
-	danger.quiet = 0
-	danger.knock = 0 if boss_due else 1.3
 	debt.begin()
 
 # Whether the fight is over. On the floor that hangs from a crane that's a while before there's another one over you, and on one you fell
@@ -1902,12 +1909,7 @@ func go_to_floor(floor_number: int, starts := true) -> void:
 	player.velocity = Vector3.ZERO
 	if not starts: # you've come to where the others are
 		wave = floor_number
-		debt.begin()
-		rush.begin(to_spawn)
-		if goal:
-			goal.begin()
-		city.turn_to(Floors.weather(tower_seed, wave) if twist() != "blackout" else "mist")
-		mason.due = Mason.AHEAD
+		given()
 		return
 	wave = floor_number - 1
 	if coop:

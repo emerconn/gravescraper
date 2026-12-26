@@ -1262,9 +1262,15 @@ func wrist_for(m: Node3D) -> Variant:
 		return null
 	return me.limbs.arms[1][1].global_transform.orthonormalized() * Vector3(0, 0, me.limbs.FORE * 0.3)
 
-# what: 1 they reach for it, 0 they let go of you, 2 something tore them away. While you're still on your way they have to wait,
+# what: 1 they reach for it, 0 they let go of you, 2 something tore them away, 5 their hand is opening. While you're still on your way they have to wait,
 # and they're told (4) that you know about them, or they'd stand there with a hand they don't have.
 func wrist(who: int, what: int) -> void:
+	if what == 5:
+		if by == who and hangs():
+			jerks(0.7)
+			arena.play("slip", null, 1.2, 3)
+			arena.play("effort", null, 1.1)
+		return
 	if what == 1 and by < 0 and how in ["over", "hangs", "up"]:
 		arena.coop.net.tell("wrist", [who, 4])
 	elif what != 1 and asked == who:

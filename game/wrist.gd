@@ -1,12 +1,14 @@
 extends RefCounted
 # Your left hand round the wrist of a friend who hangs from the edge (edge.gd). You lie over the stone with your head out over the street,
 # and look right into their face. Both of you still have a hand to shoot with, and a moment later they come up, three times as fast as
-# alone. Until then F again lets go of them, and you see them fall. They'll ask you about that for years. The one who hangs says where
-# the hand is, and yours goes there.
+# alone. However much you hammer F meanwhile, you hold on. Only if you let go of the key and then keep it down for a whole second does
+# your hand open, a little at a time, which they feel, and you see them fall. They'll ask you about that for years. The one who hangs
+# says where the hand is, and yours goes there.
 
 const Arena := preload("res://game/arena.gd")
 const FAR := 1.9 # metres from you to where they went over
-const DEAF := 0.45 # seconds until F counts again
+const OPENS := 1.0 # seconds you have to keep F down until your hand opens: nobody does that in a panic, but everybody hammers it
+const WARNS := 0.3 # and from when on they feel it
 const FLAT := Vector3(1, 0, 1)
 const ANSWERS := 0.9 # seconds until they've said that they know. If not, you have nothing in your hand
 const OUT := 0.2 # metres your eyes are further out than their wrist
@@ -21,6 +23,8 @@ var t := 0.0
 var sure := false # they know that you have them
 var done := false
 var gone := -1.0 # seconds since you let go of them
+var meant := false # F has been up since you took hold of them, so when you keep it down now you mean it,
+var opens := 0.0 # and so many seconds you have
 var out := Vector3.ZERO # which way the street is
 var over := Vector3.ZERO # how far your head is from where it would be if you stood there
 var looks := 0.6 # seconds your eyes still go to their face
@@ -76,17 +80,31 @@ func ends(what: int) -> void:
 	if gone < 0 and is_instance_valid(who) and who.hanging:
 		arena.coop.net.tell("wrist", [id, what])
 
-# F again. You open your hand, and look after them.
-func use() -> void:
-	if t < DEAF or gone >= 0:
+# F, kept down. They slide through your fist, and then it's open, and you look after them.
+func loosens(delta: float) -> void:
+	if not Input.is_action_pressed("use"):
+		meant = true
+		opens = 0.0
+		return
+	if not meant:
+		return
+	var before := opens
+	opens += delta
+	if before < WARNS and opens >= WARNS:
+		arena.play("cloth_grab", null, 0.7)
+		arena.coop.net.tell("wrist", [id, 5])
+	if opens > WARNS:
+		me.arms.speed += Vector3(randf_range(-0.4, 0.4), randf_range(-0.5, 0.2), 0) * opens
+	if opens < OPENS:
 		return
 	arena.play("slip", null, 0.8)
 	arena.coop.net.tell("wrist", [id, 0])
+	me.limbs.grips = false
 	gone = 0.0
 	looks = FALLS
 
 func says() -> String:
-	return "[F] Let go of %s" % arena.coop.name_of(id) if gone < 0 else ""
+	return "[F] Keep it down to let go of %s" % arena.coop.name_of(id) if gone < 0 else ""
 
 # From them: 4 they know, 3 they're on their way up, and that takes all of you.
 func hears(what: int) -> void:
@@ -107,6 +125,9 @@ func step(delta: float) -> void:
 		me.limbs.grips = false # open
 		hand.origin += Vector3.DOWN * 0.05 * delta
 		return
+	loosens(delta)
+	if gone >= 0:
+		return
 	var to: Vector3 = (who.global_position - me.position) * FLAT
 	if to.length() > 0.2:
 		me.move_and_collide(to.normalized() * minf(to.length() - 0.2, 2.6 * delta))
@@ -114,7 +135,8 @@ func step(delta: float) -> void:
 	over = over.lerp((there - me.position - Vector3.UP * me.EYES).limit_length(2.0), 1 - exp(-delta * 9))
 	var shoulder: Vector3 = me.camera.global_transform * Vector3(-0.2, -0.2, 0.05)
 	var fore := (theirs() - shoulder).normalized()
-	hand = hand.interpolate_with(Transform3D(Basis.looking_at(fore, me.basis.x), theirs()), 1 - exp(-delta * 18))
+	var slid := Vector3.DOWN * 0.2 if low() else who.body.arms[1][1].global_basis.z.normalized() as Vector3 * 0.13 # towards the end of what you have of them
+	hand = hand.interpolate_with(Transform3D(Basis.looking_at(fore, me.basis.x), theirs() + slid * smoothstep(WARNS, OPENS, opens)), 1 - exp(-delta * 18))
 
 func pose() -> void:
 	me.head.position += me.basis.inverse() * over

@@ -1544,6 +1544,13 @@ func wears_one() -> void:
 	a.player.graft.puts_on_at_once("brute")
 	a.player.graft.tells()
 
+# F, F, F, F, as anybody does who sees a friend hang there.
+var hammers := false
+func hammer(tap: Callable) -> void:
+	while hammers:
+		await tap.call("use")
+		await wait(0.12)
+
 # One hangs from the edge, and the other sees that, takes them by the wrist, pulls them up, or lets go.
 func hangs() -> void:
 	await in_order([0, 1])
@@ -1621,6 +1628,8 @@ func hangs() -> void:
 				if who == 1:
 					await tap.call("use")
 					check(await until(func() -> bool: return p.edge.helping != null, 2), "TWO takes ONE's wrist")
+					hammers = true
+					hammer(tap)
 					var off := 9.0
 					for k in 90:
 						await physics_frame
@@ -1628,16 +1637,20 @@ func hangs() -> void:
 						if off < 0.2:
 							break
 					check(off < 0.25 and p.holds.one_hand() and p.holds.can_you(p.holds.SHOOT), "and really has it, with the other hand free (%.2f m)" % off)
-					check(await until(func() -> bool: return not mate.call().hanging and p.edge.helping == null, 5), "until ONE is up")
+					check(await until(func() -> bool: return p.edge.helping == null or p.edge.helping.gone >= 0, 5) and p.edge.helping == null and not mate.call().hanging, "until ONE is up, however much TWO hammers F")
+					hammers = false
 				else:
 					check(await until(func() -> bool: return p.edge.by >= 0, 5), "ONE feels it")
 					check(await until(func() -> bool: return p.edge.how == "", 4) and p.is_on_floor(), "and is on the roof again")
 			1: # or down you go
 				if who == 1:
 					await tap.call("use")
-					await wait(0.62)
-					await tap.call("use")
-					check(p.edge.helping != null and p.edge.helping.gone >= 0 and not p.limbs.grips, "TWO opens that hand")
+					await wait(0.3)
+					Input.action_press("use")
+					await wait(0.6)
+					check(p.edge.helping != null and p.edge.helping.gone < 0 and p.limbs.grips, "TWO still has ONE while F is only down for a moment")
+					check(await until(func() -> bool: return p.edge.helping == null or p.edge.helping.gone >= 0, 1.2) and p.edge.helping != null and not p.limbs.grips, "keep it down, and TWO opens that hand")
+					Input.action_release("use")
 					var high: float = mate.call().parts[-1].global_position.y
 					await wait(1.0)
 					check(mate.call().parts[-1].global_position.y < high - 2 and p.camera.rotation.x < -0.5, "and looks after ONE, on the way down (%.1f m, %.2f, %s)" % [high - mate.call().parts[-1].global_position.y, p.camera.rotation.x, p.edge.helping])
@@ -1646,9 +1659,11 @@ func hangs() -> void:
 					await wait(0.8)
 					var m2 = mate.call()
 					var said := "%s, %s, %s from you, before you %.1f" % [p.grabs.tag(), m2.hanging, (m2.global_position - p.global_position).snappedf(0.1), (m2.global_position - p.global_position).dot(-p.basis.z)]
-					await tap.call("use")
+					hammers = true
+					hammer(tap)
 					check(await until(func() -> bool: return p.edge.helping != null, 2) and p.limbs.palm.global_position.y > there[1].foot.y - 1, "TWO has the rope (%s, hand %.1f)" % [said, p.limbs.palm.global_position.y - there[1].foot.y])
-					check(await until(func() -> bool: return not mate.call().hanging and p.edge.helping == null, 12), "and hauls until ONE is up")
+					check(await until(func() -> bool: return p.edge.helping == null or p.edge.helping.gone >= 0, 12) and p.edge.helping == null and not mate.call().hanging, "and hauls until ONE is up, hammering F all the while")
+					hammers = false
 				else:
 					check(await until(func() -> bool: return p.last.sunk > 4, 5) and p.edge.hangs(), "ONE falls onto a cradle, and hangs from its rope")
 					check(await until(func() -> bool: return p.last.pullers.size() == 1, 6), "somebody has the other end")
@@ -3011,3 +3026,189 @@ func late() -> void:
 	check(await until(func() -> bool: return is_instance_valid(current_scene) and current_scene.coop and not current_scene.coop.waiting and not current_scene.over and not current_scene.collapse, 90), "and they're both in it")
 	a = current_scene
 	await all_at("the next one")
+
+# TWO comes in the middle of each of them, and has all of it, as far as it is: [what it's called, on which floor, how ONE gets there].
+func amid() -> void:
+	await they_join([
+		["the first tide", 1, func() -> void:
+			await until(func() -> bool: return a.rush.mood == "calm", 5)
+			a.timer = 0.0
+			a.rush.cheat("tide")
+			await until(func() -> bool: return a.rush.mood == "tide", 8)],
+		["the first breath", 1, func() -> void:
+			a.timer = 0.0
+			a.rush.cheat("tide")
+			await until(func() -> bool: return a.rush.dark, 8)
+			a.timer = INF],
+		["the bell", 3, func() -> void:
+			a.timer = 0.0
+			a.rush.cheat("bell")
+			await wait(1.0)],
+		["a bell that's won", 3, func() -> void:
+			a.timer = 0.0
+			a.to_spawn = 2
+			a.rush.cheat("bell")
+			for i in 300:
+				if a.next:
+					break
+				a.slay_all()
+				await wait(0.1)],
+		["over the stairs", 3, func() -> void:
+			a.floor_cleared()
+			if not a.rush.above.stay:
+				a.rush.above.begin(3, 4.5, true)
+			await until(func() -> bool: return a.rush.above.waiting() > 0, 15)],
+		["the last one", plain(6), func() -> void:
+			a.to_spawn = 0
+			put("walker", a.player.position + Vector3(0, 0, 4), 0)
+			await wait(0.3)
+			a.rush.cheat("last")],
+		["those you threw off", plain(6), func() -> void:
+			a.debt.owe(8)
+			a.debt.forecast()
+			a.to_spawn = 0
+			put("walker", a.player.position + Vector3(0, 0, 4), 0).speed = 0
+			a.timer = 0.0
+			a.debt.left = 0
+			check(await until(func() -> bool: return a.debt.phase == "hush", 6), "they're on their way")],
+	])
+
+func amid2() -> void:
+	await they_join([
+		["one generator runs", 4, func() -> void:
+			a.goal.shares[1] = 1.0
+			a.goal.runs(1)
+			await wait(1)],
+		["the current is back", 4, func() -> void:
+			for k in 24:
+				put("walker", a.player.position + Vector3(k % 6 - 3, 0, 4 + k / 6), 0)
+			for i in 3:
+				a.goal.shares[i] = 1.0
+				a.goal.runs(i)
+			a.goal.finish()
+			await wait(0.7)
+			a.goal.next_kill = 4.0],
+		["the drill", with_goal("drill"), func() -> void:
+			a.goal.shares[0] = 0.5
+			await wait(0.5)],
+		["the marked", with_goal("marked"), func() -> void:
+			for k in 2:
+				var e = put("walker", a.player.position + Vector3(k, 0, 4), 0)
+				a.goal.mark(e)
+			await wait(0.3)
+			a.slay(a.coop.roll.values()[0])
+			await wait(0.3)],
+		["the crane goes", 7, func() -> void:
+			await until(func() -> bool: return a.crane.mood == "goes" and a.crane.t > 2, 9)],
+		["a corner is down", 7, func() -> void:
+			await until(func() -> bool: return a.crane.mood == "goes", 9)
+			a.crane.t = 9.7
+			await until(func() -> bool: return a.crane.mood == "hangs", 3)
+			var k: int = range(4).filter(func(i: int) -> bool: return a.crane.chains[i].yours)[0]
+			a.crane.strain(k, 1.0, a.level.position + a.crane.chains[k].at)
+			await until(func() -> bool: return not a.crane.falling.is_empty(), 4)],
+		["the crane comes home", 7, func() -> void:
+			await until(func() -> bool: return a.crane.mood == "goes", 9)
+			a.crane.t = 9.7
+			await until(func() -> bool: return a.crane.mood == "hangs", 3)
+			a.crane.home()],
+		["a blackout", 2, func() -> void: await wait(0.3)],
+		["the grave for the limbs", plain(6), func() -> void:
+			var e = put("walker", a.player.position + Vector3(0, 0, 4), 0)
+			await wait(0.2)
+			for i in [3, 5, 7]:
+				e.sever(i, Vector3.UP * 2)
+			a.slay(e)
+			await wait(1)
+			a.rest.find_hole(a.player.position)
+			check(a.rest.hole.is_finite(), "a grave opens for them")
+			await wait(1)],
+	])
+
+# An ordinary floor, from this one on.
+func plain(n: int) -> int:
+	while a_goal(n) or n % 5 == 0 or load("res://game/floors.gd").plan_of(1, n) == "crane":
+		n += 1
+	return n
+
+func with_goal(what: String) -> int:
+	var n := 6
+	while a_goal(n) != what:
+		n += 1
+	return n
+
+func a_goal(n: int) -> String:
+	return load("res://game/goals.gd").of(1, n)
+
+func they_join(scenes: Array) -> void:
+	for s: Array in scenes:
+		var name: String = s[0]
+		if who == 0:
+			if not a:
+				a = await new_game(false)
+				current_scene = a
+				await until(func() -> bool: return a.coop.leads(), 20)
+				a.player.god = true
+			check(await until(func() -> bool: return a.coop.mates.is_empty(), 30), "%s: ONE is alone" % name)
+			if name == "a blackout":
+				a.Floors.picked[2] = {plan = "yard" if a.Floors.NAMES.has("yard") else a.Floors.NAMES.keys()[1], twist = "blackout"}
+			if name != "the first tide":
+				a.go_to_floor(s[1])
+			a.rare.clear()
+			await until(func() -> bool: return a.wave == s[1], 9)
+			a.timer = INF
+			await wait(0.6)
+			await s[2].call()
+			FileAccess.open(notes + "/ready " + name, FileAccess.WRITE).close()
+		else:
+			check(await until(func() -> bool: return FileAccess.file_exists(notes + "/ready " + name), 60), "%s: it's time" % name)
+			Coop.Net.join("testroom", "ws://127.0.0.1:%d/" % port)
+			a = await new_game(false)
+			current_scene = a
+		check(await until(func() -> bool: return a.coop.net.is_in() and a.coop.mates.size() == 1 and a.wave > 0 and not a.coop.waiting, 25), "%s: somebody joins" % name)
+		a.player.god = true
+		a.coop.think = INF
+		if who == 0:
+			a.timer = maxf(a.timer, 9.0)
+		await wait(0.9)
+		await all_at("in " + name)
+		await wait(0.2)
+		var sees := {}
+		for k in 3: # something may just be on its way
+			sees = all_of_it()
+			FileAccess.open(notes + "/%d.%s %d" % [who, name, k], FileAccess.WRITE).store_string(var_to_str(sees))
+			await wait(0.4)
+		await all_at("seen " + name)
+		if who == 0:
+			var least: Array = []
+			for k in 3:
+				var mine: Dictionary = str_to_var(FileAccess.get_file_as_string(notes + "/0.%s %d" % [name, k]))
+				var theirs: Dictionary = str_to_var(FileAccess.get_file_as_string(notes + "/1.%s %d" % [name, k]))
+				var off := mine.keys().filter(func(key: String) -> bool: return str(mine[key]) != str(theirs[key])).map(func(key: String) -> String: return "\n     %s: %s and %s" % [key, str(mine[key]).left(300), str(theirs[key]).left(300)])
+				if k == 0 or off.size() < least.size():
+					least = off
+			check(least.is_empty(), "%s: whoever comes then has all of it%s" % [name, "".join(least)])
+			print("     ", str(sees).left(700))
+		if name == "a bell that's won":
+			check(a.picks == 2 and a.coffins.size() == 3, "%s: one more coffin for each (%d)" % [name, a.picks])
+		await all_at("done " + name)
+		if who == 1:
+			a.free()
+			a = null
+			Coop.Net.leave()
+			await wait(0.3)
+
+func all_of_it() -> Dictionary:
+	var R = a.rush
+	var c = a.coop
+	var tags: Array = c.roll.keys()
+	tags.sort()
+	return {
+		wave = a.wave, alive = a.alive, to_spawn = a.to_spawn, who = tags.map(func(t: int) -> String: return c.roll[t].kind), last = is_instance_valid(R.last_one) and R.last_one.final, storms = tags.map(func(t: int) -> bool: return c.roll[t].storms),
+		bell = [R.bell.rung, R.bell.dumb, R.bell.left > 0, R.bell.is_visible_in_tree()] if R.bell else [], won = R.won, lamps = R.lamps.map(func(l: Dictionary) -> bool: return l.out), mood = R.mood, dark = R.dark, tides = [R.tides, R.tide],
+		over = [R.above.waiting(), R.above.many, R.above.stepped], night = [a.debt.phase, a.debt.coming.size(), a.debt.climbing.size()],
+		goal = [a.goal.kind, a.goal.done, a.goal.gone, a.goal.shares.map(func(x: float) -> float: return snappedf(x, 0.25)), a.goal.marks.size(), a.goal.bites if not a.coop.leads() or a.goal.kind != "drill" else a.goal.bites] if a.goal else [],
+		cut = a.shell.lamps.map(func(l: Dictionary) -> bool: return l.get("cut", false)) if a.shell else [],
+		crane = [a.crane.mood, snappedf(a.crane.out, 0.34), a.crane.chains.map(func(x: Dictionary) -> String: return x.state), a.crane.falling.get("k", -1), a.crane.homeward] if a.crane else [],
+		twist = a.twist(), brought = a.carriers.came, boss = a.boss_due, grave = a.rest.hole.snappedf(0.1) if a.rest.hole.is_finite() else null, strays = a.rest.strays.filter(func(s) -> bool: return s.mood in ["crawls", "squeezes"]).size(), next = a.next != null, picks = a.picks if a.next else 0,
+	}

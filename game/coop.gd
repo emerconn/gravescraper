@@ -877,8 +877,8 @@ func hear(from: int, what: String, v: Array) -> void:
 			if fits(v, [TYPE_INT, TYPE_FLOAT]) and v[0] == arena.wave:
 				arena.rush.rings(clampf(v[1], 1, 999))
 		"above":
-			if v.size() == 2 and v[0] is int and v[1] is Array and v[0] == arena.wave and arena.next:
-				arena.rush.above.hear(v[1])
+			if v.size() == 3 and v[0] is int and v[1] is Array and v[2] is int and v[0] == arena.wave and arena.next:
+				arena.rush.above.hear(v[1], v[2])
 		"unpress":
 			var machine = arena.press_stand()
 			if fits(v, [TYPE_INT]) and v[0] == arena.wave and machine and machine.press.whose == from:
@@ -1326,6 +1326,8 @@ func raise(v: Array) -> void:
 	if e.position.y > e.ground - 0.05:
 		e.rising = 0
 	arena.rush.came(e)
+	if roll.values().filter(func(o: Enemy) -> bool: return o.kind == e.kind).size() == 1: # the first of its flock
+		arena.rare.erase(e.kind) # used up here as well, or they'd all come again when it's you who leads
 	if not mine(e):
 		give_up(e, v[4])
 
@@ -1576,8 +1578,8 @@ func state() -> Dictionary:
 	var machine = arena.press_stand()
 	return {press = [machine.press.whose if machine.press.whose >= 0 else net.me, machine.press.id, machine.press.level, machine.press.at] if machine and machine.press.at >= 0 else [],
 		note = arena.memory.notes.get(arena.wave, PackedByteArray()) if arena.is_dark() else PackedByteArray(), settled = arena.player.last.settled.keys(), again = net.again, tower = arena.tower_seed, wave = arena.wave, picked = Floors.picked.duplicate(true), to_spawn = arena.to_spawn, cleared = arena.next != null, over = arena.over or arena.collapse != null, # whoever comes while the tower comes down waits for the next one
-		rush = arena.rush.state(), above = arena.rush.above.there.filter(arena.rush.above.waits).map(func(w: Dictionary) -> int: return w.it.tag),
-		broken = broken, wrecks = Wreck.list(arena).slice(0, 60), shell = arena.shell.broken() if arena.shell else [], marks = arena.goal.marks.keys() if arena.goal else [], street = arena.city.street.broken(), crane = arena.crane.about() if arena.crane else [], drops = drops, owed = arena.debt.state(), rest = arena.rest.state(), them = roll.values().map(about), dead = dead.keys(), fates = arena.collapse.all_fates() if arena.collapse else {}, score = arena.score}
+		rush = arena.rush.state(), above = arena.rush.above.state(),
+		broken = broken, wrecks = Wreck.list(arena).slice(0, 60), shell = arena.shell.broken() if arena.shell else [], marks = arena.goal.marks.keys() if arena.goal else [], goal = arena.goal.about() if arena.goal else [], boss_due = arena.boss_due, rare = arena.rare.duplicate(), brought = arena.carriers.came, night = arena.debt.about(), street = arena.city.street.broken(), crane = arena.crane.about() if arena.crane else [], drops = drops, owed = arena.debt.state(), rest = arena.rest.state(), them = roll.values().map(about), dead = dead.keys(), fates = arena.collapse.all_fates() if arena.collapse else {}, score = arena.score}
 
 # How somebody comes in, where, and which way is out (rush.gd).
 static func are_places(v: Variant) -> bool:
@@ -1613,21 +1615,28 @@ func hear_state(from: int, s: Dictionary, forced: bool) -> void:
 	dead.clear()
 	for tag: Variant in s.dead:
 		dead[tag] = true
-	if s.tower != arena.tower_seed or maxi(s.wave, 1) != maxi(arena.wave, 1) or (arena.next != null) != s.cleared or Floors.picked != s.picked:
+	if forced or s.tower != arena.tower_seed or maxi(s.wave, 1) != maxi(arena.wave, 1) or (arena.next != null) != s.cleared or Floors.picked != s.picked:
 		arena.tower_seed = s.tower
 		Floors.picked = s.picked
 		if s.get("note") is PackedByteArray and s.note.size() in range(1, 30000): # they fell to one they had been on
 			arena.goes_dark(s.wave, s.note)
 		else:
 			arena.go_to_floor(maxi(s.wave, 1), false)
+	elif new and s.wave > 0: # the first floor is there already, but nothing on it has begun
+		arena.wave = s.wave
+		arena.given()
 	if s.get("settled") is Array:
 		for n: Variant in s.settled.slice(0, 200):
-			if n is int:
+			if n is int and not arena.player.last.settled.has(n) and not (s.cleared and n == s.wave): # you haven't been paid for this one yet, or had your coffins
 				arena.player.last.settled[n] = 0
 	arena.city.move_to_theirs()
 	arena.wave = s.wave
 	arena.to_spawn = clampi(s.to_spawn, 0, MOST)
+	if s.get("boss_due") is bool and s.get("brought") is bool: # in case it's you who has to go on with it
+		arena.boss_due = s.boss_due
+		arena.carriers.came = s.brought
 	arena.debt.recall(s.get("owed"))
+	arena.debt.joins(s.get("night"))
 	for at: Variant in s.broken:
 		if at is Vector2i:
 			arena.smash(at, Vector3.UP)
@@ -1647,6 +1656,10 @@ func hear_state(from: int, s: Dictionary, forced: bool) -> void:
 			raise(v)
 	for d: Variant in s.drops.slice(0, 20): # after the boss, because something may stick in it
 		arena.carriers.again(d)
+	if s.get("rare") is Array:
+		arena.rare.assign(s.rare.slice(0, 20).filter(func(kind: Variant) -> bool: return kind is String and Arena.RARE.has(kind)))
+	if arena.goal and s.get("goal") is Array:
+		arena.goal.catch_up(s.goal)
 	if arena.goal and s.get("marks") is Array:
 		for tag: Variant in s.marks.slice(0, 3):
 			if tag is int:
@@ -1667,6 +1680,8 @@ func hear_state(from: int, s: Dictionary, forced: bool) -> void:
 	waiting = false
 	if arena.crane and s.get("crane") is Array:
 		arena.crane.catch_up(s.crane)
+	if s.get("rush") is Dictionary:
+		arena.rush.won = s.rush.get("won") is bool and s.rush.won # one more coffin, for you as well
 	if s.cleared and not arena.next:
 		arena.quiet = true
 		if arena.crane:
@@ -1674,8 +1689,8 @@ func hear_state(from: int, s: Dictionary, forced: bool) -> void:
 		arena.floor_cleared()
 		arena.quiet = false
 	if arena.next and s.get("above") is Array:
-		arena.rush.above.hear(s.above)
-	if not arena.next and s.get("rush") is Dictionary:
+		arena.rush.above.joins(s.above)
+	if s.get("rush") is Dictionary:
 		arena.rush.hear_state(s.rush)
 	var then := kept.filter(func(k: Array) -> bool: return k[0] != from) # what they said before that is in it
 	kept = []

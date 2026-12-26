@@ -1201,6 +1201,21 @@ func untell(v: Array) -> Dictionary:
 func state() -> Array:
 	return (climbing.filter(func(r: Dictionary) -> bool: return r.state != "falls") + lying).map(tell)
 
+# And of the night they arrive: how far it is, and who comes.
+func about() -> Array:
+	return [phase, float(t), coming.map(func(r: Dictionary) -> int: return r.tag)] if phase else []
+
+func joins(v: Variant) -> void:
+	if not v is Array or not arena.Coop.fits(v, [TYPE_STRING, TYPE_FLOAT, TYPE_ARRAY]) or v[0] not in ["hush", "over"]:
+		return
+	var many: int = arena.to_spawn
+	hush(climbing.filter(func(r: Dictionary) -> bool: return r.tag in v[2] and r.state == "climbs"))
+	arena.to_spawn = many # they're in it already
+	phase = v[0]
+	t = clampf(v[1], 0, 99)
+	if arena.shell and t >= HUSH * 0.35:
+		arena.shell.cut_power(true)
+
 func recall(v: Variant) -> void:
 	if not v is Array:
 		return

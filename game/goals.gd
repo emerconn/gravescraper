@@ -369,6 +369,28 @@ func hear(all: Array, dead: int) -> void:
 	if share() >= 0.999 and not done:
 		finish()
 
+# For whoever comes in the middle of it: how far it is, and nothing of what it was like.
+func about() -> Array:
+	return [shares, gone, done, float(clock), float(ends)]
+
+func catch_up(v: Array) -> void:
+	if not arena.Coop.fits(v, [TYPE_ARRAY, TYPE_INT, TYPE_BOOL, TYPE_FLOAT, TYPE_FLOAT]):
+		return
+	gone = clampi(v[1], 0, MARKS)
+	clock = v[3]
+	for i in mini(v[0].size(), shares.size()):
+		if v[0][i] is float:
+			shares[i] = clampf(v[0][i], 0, 1)
+			heard[i] = shares[i]
+			if kind == "power" and shares[i] >= 1:
+				is_on(i, true)
+	if v[2] and not done: # whoever is left is dying of it at this moment
+		done = true
+		ends = v[4]
+		if arena.rig:
+			arena.rig.speed = 1.0
+	show_line()
+
 # In the tide that every step of it brings (rush.gd), each bigger than the one before.
 func many_come() -> int:
 	return 2 + number / 4 + 2 * (gone if kind == "marked" else maxi(bites, shares.filter(func(s: float) -> bool: return s >= 1).size()))
@@ -395,15 +417,18 @@ func play_power(delta: float) -> void:
 		dial.scale.x = maxf(shares[i], 0.06)
 		lights[i].light_energy = 3.0 if on else 1.2 + 1.2 * float(fmod(clock, 0.9) < 0.45)
 
-# One of them runs: light, and a shock for whoever stands near.
-func runs(i: int) -> void:
-	var here := to_global(spots[i])
+func is_on(i: int, long_since := false) -> void:
 	lights[i].light_color = Color("ffe0a0")
 	rigs[i].get_node("dial").material_override = Arena.glow(Color("60ff70"), 2.4)
 	if arena.shell:
-		arena.shell.restore(here, i, spots.map(to_global))
-	arena.play("diesel", here)
+		arena.shell.restore(to_global(spots[i]), i, spots.map(to_global), long_since)
 	arena.engine(rigs[i], "idle_motor", 0.88 + 0.065 * i)
+
+# One of them runs: light, and a shock for whoever stands near.
+func runs(i: int) -> void:
+	var here := to_global(spots[i])
+	is_on(i)
+	arena.play("diesel", here)
 	arena.player.shake = maxf(arena.player.shake, 0.6)
 	arena.hud.announce("%d OF 3 RUNNING" % shares.filter(func(s: float) -> bool: return s >= 1).size() if share() < 0.999 else "LIGHTS")
 	if share() < 0.999: # and they've all heard it
@@ -418,6 +443,8 @@ func play_drill(delta: float) -> void:
 	var here := to_global(spots[0])
 	var many := people().filter(func(p: Node3D) -> bool: return absf(p.global_position.y - here.y) < 1.5 and (p.global_position - here).length() < RING + 0.3).size()
 	close = many > 0
+	while not leads() and bites < BITES.size() and shares[0] >= BITES[bites]: # those have been, in case you have to go on with it
+		bites += 1
 	if leads():
 		if bites < BITES.size() and shares[0] >= BITES[bites]:
 			bites += 1
