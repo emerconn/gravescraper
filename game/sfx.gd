@@ -20,6 +20,9 @@ const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	ledge_grip = 17.0, spalling = 12.0, tower_swing = 15.0, flat_palm = 18.0, slab_return = 17.0,
+	finger_grooves = 10.0, hand_chips = 11.0, stone_scream = 11.0, fault_split = 10.0, fault_run = 8.0,
+	heaves = 11.0, grab_ankle = 10.0, ankle_vise = 6.0, ankle_crack = 6.0,
 	spent_motor = 5.0,
 	rust_start = 8.0, afterfire = 11.0, starved = 9.0, fuel_cut = 10.0,
 	tube = 5.0, bluebottle = 1.0,
@@ -74,6 +77,9 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	ledge_grip = 6.0, spalling = 2.0, tower_swing = 4.0, flat_palm = 8.0, slab_return = 3.0, finger_grooves = 5.0,
+	hand_chips = 3.0, stone_scream = 3.0, fault_split = 2.0, fault_run = -2.0, heaves = 3.0, grab_ankle = 4.0,
+	ankle_vise = 3.0, ankle_crack = 1.0, wriggle_free = 0.0,
 	spent_motor = -15.0,
 	rust_start = 1.5, afterfire = 5.0, starved = 0.0, fuel_cut = 1.0,
 	tube = -24.0, bluebottle = -24.0,
@@ -184,6 +190,9 @@ const VOICES := 18 # sounds at once; beyond that the small ones make way
 const SMALL := ["feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	ledge_grip = 2, spalling = 2, tower_swing = 1, flat_palm = 1, slab_return = 2, finger_grooves = 1,
+	hand_chips = 3, stone_scream = 2, fault_split = 3, fault_run = 4, heaves = 2, grab_ankle = 2, ankle_vise = 1,
+	ankle_crack = 1, wriggle_free = 2,
 	rust_start = 3, afterfire = 3, starved = 3, fuel_cut = 3,
 	starter_tick = 2, tube_out = 2, flashover = 1, arc_fall = 1, filament = 1, cold_drip = 2, cloth_shift = 1,
 	let_go = 1, settling = 1, falling_dead = 4,
@@ -508,6 +517,7 @@ static func recipes() -> Dictionary:
 						t = [[0, 0.19 if heavy else 0.065, 0.94, vary(217), 54, 0.001, 21 if heavy else 59]]}
 	Foley.voices(r)
 	Foley.guns(r)
+	Foley.stone_hand(r)
 	Foley.last_diesel(r)
 	Foley.black_room(r)
 	Foley.vigil(r)

@@ -530,6 +530,27 @@ func encounter(a, which: String) -> bool:
 			await create_timer(1.4).timeout
 			assert("fuel_cut" in a.heard and not get_node_count_in_group("playing_spent_motor"))
 			assert("idle_motor" not in a.heard)
+		"stone_hand":
+			a.go_to_floor(1)
+			a.timer = 1e9
+			p.position = a.by_stairs(0, 6)
+			var h = a.Haunt.of(a)
+			await create_timer(0.45).timeout
+			assert(h.try_out("slap"))
+			await create_timer(4.8).timeout
+			for cue: String in ["ledge_grip", "tower_swing", "flat_palm", "slab_return", "finger_grooves"]:
+				assert(cue in a.heard, cue)
+			assert(h.try_out("slap"))
+			for i in 3:
+				await create_timer(0.28).timeout
+				var hand = h.touches[0].hand
+				h.struck(hand, hand.middle())
+			await create_timer(1.4).timeout
+			assert("hand_chips" in a.heard and "stone_scream" in a.heard)
+			var foot: Vector3 = p.position
+			h.begin(103, "rise", foot - p.basis.z * 4, foot, Vector2i.MAX)
+			await create_timer(3).timeout
+			assert("fault_split" in a.heard and "grab_ankle" in a.heard)
 		"boots":
 			p.position = a.cell_center(9, 14)
 			Input.action_press("forward")

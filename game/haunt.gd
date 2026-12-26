@@ -663,11 +663,11 @@ func begin(id: int, what: String, at: Vector3, to: Vector3, key: Vector2i) -> vo
 			t.long = at.distance_to(to)
 			t.runs = clampf(t.long / RUNS, 0.65, 1.4)
 			t.earth = crack(at, to, what == "steam")
-			sound("hiss" if what == "steam" else "furrow", at, 0.8 if what == "steam" else 1.1)
+			sound("hiss" if what == "steam" else "fault_split", at, 0.8 if what == "steam" else 1.1)
 			if what == "steam":
 				t.jets = []
 			else:
-				sound("soil", at, 0.7, 4)
+				sound("heaves", at)
 		"roof":
 			if not arena.shell:
 				return
@@ -707,8 +707,8 @@ func begin(id: int, what: String, at: Vector3, to: Vector3, key: Vector2i) -> vo
 			t.shade.rotation.y = atan2(way.x, way.z)
 			t.shade.scale = Vector3.ONE * 0.01
 			add_child(t.shade)
-			sound("unearth", at, 0.6, 5)
-			sound("handhold", at + Vector3.UP, 0.7, 5)
+			sound("ledge_grip", at)
+			sound("spalling", at + Vector3.UP)
 			lesson("slap")
 		"dark":
 			t.order = lamps.filter(lit)
@@ -875,7 +875,7 @@ func struck(hand: Node3D, at: Vector3, told := false) -> void:
 		arena.player.shake = maxf(arena.player.shake, clampf(0.6 - at.distance_to(arena.player.position) / 20, 0, 0.5))
 		if t.get("hard", 1) > 1:
 			t.hard -= 1
-			hand.hit(at, true)
+			hand.hit(at, true, t.hard)
 			continue
 		t.spoiled = true
 		hand.hit(at)
@@ -1119,7 +1119,7 @@ func do_rise(t: Dictionary, delta: float) -> bool:
 		var p = arena.player
 		var way: Vector3 = (t.to - t.at).normalized() if t.long > 0.3 else -p.basis.z
 		arena.dig(t.to + Vector3.UP * 0.1, 1.6)
-		sound("buried_fist", t.to, 1.05)
+		sound("grab_ankle", t.to)
 		p.shake = maxf(p.shake, clampf(0.9 - t.to.distance_to(p.position) / 12, 0, 0.7))
 		if flat(p.position, t.to) < GRABS and absf(p.position.y - t.to.y) < 0.6 and p.is_on_floor() and p.dodging <= 0 and p.safe <= 0 and not p.down and p.holds.can_you(p.Holds.HURT) and p.holds.take("leg", Leg.new(self, t)): # by the leg
 			var ahead: Vector3 = (-p.camera.global_basis.z * Vector3(1, 0, 1)).normalized()
@@ -1129,8 +1129,8 @@ func do_rise(t: Dictionary, delta: float) -> bool:
 			t.grip = GRIPS
 			p.reloading = 0
 			hurt_you(10, t.to + ahead)
-			sound("grasp", t.to, 1.1, 3)
-			sound("clamp", t.to, 0.7, 4)
+			sound("ankle_vise", t.to)
+			sound("ankle_crack", t.to)
 			lesson("rise")
 			blood_at(t.to + ahead * 0.4 + Vector3.UP * 0.4)
 		else:
@@ -1171,7 +1171,7 @@ func has_you(t: Dictionary, delta: float) -> void:
 		if torn:
 			t.hand.twitch = 1.0
 			p.shake = maxf(p.shake, 0.6)
-			sound("wounded", null, 1.1)
+			sound("wriggle_free")
 			blood_at(t.hand.middle())
 		return
 	p.dragged = Vector3.DOWN * 0.4
@@ -1504,7 +1504,7 @@ func do_slap(t: Dictionary, delta: float) -> bool:
 		var u: float = (t.t - raises) / (drops - raises)
 		if t.step == 0 and not t.has("stood"):
 			t.stood = true
-			sound("sweep_hand", hand.middle(), 0.8, 5)
+			sound("tower_swing", hand.middle())
 		hand.home = t.waits.interpolate_with(t.stands, smoothstep(0, 0.75, u))
 		hand.close = lerpf(0.5, 0.02, smoothstep(0, 0.6, u))
 		hand.spread = 1.0
@@ -1532,7 +1532,7 @@ func do_slap(t: Dictionary, delta: float) -> bool:
 			grit.life = 0.8
 		if t.step == 1:
 			t.step = 2
-			sound("claw_stone", t.to, 0.6, 5)
+			sound("finger_grooves", t.to)
 		if u > 1:
 			hand.out = move_toward(hand.out, 0, delta * 2.4)
 			return hand.out <= 0
@@ -1549,9 +1549,8 @@ func comes_down(t: Dictionary, size: float) -> void:
 	var from: Vector3 = t.to - t.way * minf(long, LONG * size)
 	var middle := from.lerp(t.to, 0.55)
 	var p = arena.player
-	sound("stone_lid", middle, 0.55, 8)
-	sound("palm", middle, 0.8, 6)
-	sound("rumble", middle, 0.8, 2)
+	sound("flat_palm", middle)
+	sound("slab_return", middle)
 	p.shake = maxf(p.shake, clampf(1.7 - middle.distance_to(p.position) / 16, 0.2, 1.5))
 	Wreck.cracks(arena, middle, 0.8 * size, 12)
 	for k in 26: # everything flies out from under it
@@ -2015,7 +2014,7 @@ func rumble(t: Dictionary, delta: float) -> void:
 		b.smallest = 0.4
 	arena.player.shake = maxf(arena.player.shake, clampf(0.45 - front.distance_to(arena.player.position) / 16, 0, 0.35))
 	if fmod(t.t, 0.3) < delta:
-		sound("dig", front, randf_range(1.0, 1.3), 1)
+		sound("fault_run", front, randf_range(0.84, 1.29))
 
 # --- Lamps ---
 

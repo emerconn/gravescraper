@@ -272,7 +272,7 @@ func place() -> void:
 		follow_arm()
 
 # There's a hole in it, and whoever it belongs to felt that. holds: it doesn't let go yet.
-func hit(at: Vector3, holds := false) -> void:
+func hit(at: Vector3, holds := false, left := 0) -> void:
 	hurt = 1.0 if not holds else 0.6
 	twitch = 1.0
 	if not holds:
@@ -285,8 +285,8 @@ func hit(at: Vector3, holds := false) -> void:
 		chips.fastest = 9.0
 		chips.life = 1.1
 		chips.smallest = 0.35
-	arena.play("stone_hit", at, randf_range(0.7, 0.86), 3)
-	arena.play("granite", at, 0.9)
+	arena.play("hand_chips", at, 0.91 + left * 0.12)
+	arena.play("stone_scream", at, 1.11 - left * 0.15, -3 * left)
 
 # The middle of it, for whoever wants to hit it.
 func middle() -> Vector3:
