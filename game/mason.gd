@@ -98,6 +98,7 @@ func clear_away(thing: Node3D) -> void:
 			if is_instance_valid(e) and e.health <= 0: # who's up again is a zombie like any other, and counts as one
 				e.hide()
 				e.remove_from_group("bodies")
+				e.process_mode = PROCESS_MODE_DISABLED # or it goes on moving while half of it is gone
 				rubble.append(e)
 		s.dead.clear()
 	thing.hide()

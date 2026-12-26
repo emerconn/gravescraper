@@ -2615,7 +2615,7 @@ func catch_up() -> void:
 			return
 		var job: Array = later.pop_front()
 		var who := instance_from_id(job[0])
-		if who and not who.is_queued_for_deletion():
+		if who and not who.is_queued_for_deletion() and not (who is Node and who.process_mode == PROCESS_MODE_DISABLED): # what the mason takes apart is still there, but not all of it
 			who.callv(job[1], job[2])
 
 # Hurts somebody and throws them, one or two each step: a whole crowd going limp at once takes a frame.

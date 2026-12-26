@@ -447,6 +447,19 @@ func dark(a, p) -> void:
 	await frames(200)
 	var floors: Array = a.game.get_children().filter(func(n): return n is Node3D and n.has_node("site") and n.visible)
 	check(floors == [again.root] and a.mason.rubble.is_empty(), "there's one floor 3 and nothing else (%d)" % floors.size())
+	# Whoever lies there goes with the floor, a piece at a time, and may not move meanwhile: half of him is gone already.
+	var gone = a.mason.ask(2, {remembered = true, dark = true}) if a.memory.note(2) else a.mason.ask(3, {remembered = true, dark = true})
+	gone.finish()
+	for i in 200:
+		if gone.dead.size() > 2:
+			break
+		await process_frame
+	var lay: Array = gone.dead.duplicate()
+	a.mason.clear_away(gone.root)
+	check(lay.size() > 2 and lay.all(func(e): return not e.can_process()), "whoever lies on a floor that goes doesn't move any more (%d)" % lay.size())
+	a.later.append([lay[0].get_instance_id(), "blow_apart", [0.5]])
+	await frames(120)
+	check(lay.all(func(e): return not is_instance_valid(e)) and a.mason.rubble.is_empty(), "and is gone with it")
 	# You leave while two of them are on their feet, and clear the next floor.
 	a.alive = 0
 	a.memory.stir(again, 0.2)
