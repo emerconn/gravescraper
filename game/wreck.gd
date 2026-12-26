@@ -22,6 +22,28 @@ static func again(arena: Node3D, all: Array) -> void:
 					if lump:
 						lump.queue_free()
 
+# What's put back where something was torn out. It has a body of its own: whatever is added to the one of the whole floor
+# makes physics put all of that together again, which took 4 ms.
+static func patches(arena: Node3D) -> Node3D:
+	var root: Node3D = arena.level.get_node_or_null("patches")
+	if not root:
+		root = Node3D.new()
+		root.name = "patches"
+		arena.level.add_child(root)
+	return root
+
+# All the solid things of this floor, and all you see of them.
+static func shapes(arena: Node3D) -> Array:
+	var all := []
+	for root: Node3D in [arena.level, patches(arena)]:
+		var solid: Node3D = root.get_node_or_null("solid%d" % Arena.WORLD)
+		if solid:
+			all.append_array(solid.get_children())
+	return all
+
+static func boxes(arena: Node3D) -> Array:
+	return arena.level.get_children() + patches(arena).get_children()
+
 static func rubble_look(arena: Node3D) -> Color:
 	return Color(arena.Floors.theme(arena.tower_seed, maxi(arena.wave, 1)).stone)
 
@@ -36,17 +58,16 @@ static func can_tear(arena: Node3D, c: Vector2i) -> bool:
 # Tears a cell out of the floor, and returns the lump. What's left is a hole you can see down, and throw them into.
 static func hole(arena: Node3D, at: Vector3) -> Node3D:
 	var c: Vector2i = arena.cell_of(at)
-	var solid: Node3D = arena.level.get_node_or_null("solid%d" % Arena.WORLD)
-	if not solid or arena.map.get(c) != ".":
+	if arena.map.get(c) != ".":
 		return null
 	var middle: Vector3 = arena.cell_center(c.x, c.y)
-	for shape: CollisionShape3D in solid.get_children():
+	for shape: CollisionShape3D in shapes(arena):
 		var size: Vector3 = shape.shape.size
 		var off := (middle - shape.position).abs()
 		if shape.disabled or absf(size.y - Arena.SLAB_H) > 0.01 or absf(shape.position.y + Arena.SLAB_H / 2) > 0.01 or off.x > size.x / 2 or off.z > size.z / 2:
 			continue
 		var look: Material
-		for m in arena.level.get_children():
+		for m in boxes(arena):
 			if m is MeshInstance3D and m.position.is_equal_approx(shape.position) and m.mesh is BoxMesh and m.mesh.size.is_equal_approx(size):
 				look = m.material_override
 				m.queue_free()
@@ -60,10 +81,10 @@ static func hole(arena: Node3D, at: Vector3) -> Node3D:
 		for r: Rect2 in [Rect2(whole.position, Vector2(out.position.x - whole.position.x, whole.size.y)), Rect2(out.end.x, whole.position.y, whole.end.x - out.end.x, whole.size.y),
 				Rect2(out.position.x, whole.position.y, out.size.x, out.position.y - whole.position.y), Rect2(out.position.x, out.end.y, out.size.x, whole.end.y - out.end.y)]:
 			if r.size.x > 0.01 and r.size.y > 0.01:
-				arena.slab(arena.level, r, look)
+				arena.slab(patches(arena), r, look)
 		arena.map[c] = " "
 		arena.grid.set_point_solid(c)
-		arena.box(arena.level, middle + Vector3.UP * Arena.FLOOR_H / 2, Vector3(Arena.CELL, Arena.FLOOR_H, Arena.CELL), null, Arena.FENCE)
+		arena.box(patches(arena), middle + Vector3.UP * Arena.FLOOR_H / 2, Vector3(Arena.CELL, Arena.FLOOR_H, Arena.CELL), null, Arena.FENCE)
 		var stone := rubble_look(arena)
 		var all := [[Transform3D(Basis(), middle + Vector3.DOWN * (Arena.SLAB_H - 0.03)), Vector3(Arena.CELL, 0.02, Arena.CELL), arena.pit]]
 		var rng := RandomNumberGenerator.new()
@@ -124,11 +145,8 @@ static func pit(arena: Node3D, at: Vector3, wide: float) -> void:
 
 # Tears a piece out of the parapet near here. Returns whether there was one.
 static func gap(arena: Node3D, at: Vector3, wide: float, flies := true) -> bool:
-	var solid: Node3D = arena.level.get_node_or_null("solid%d" % Arena.WORLD)
-	if not solid:
-		return false
 	var here: Vector3 = at - arena.level.position
-	for shape: CollisionShape3D in solid.get_children():
+	for shape: CollisionShape3D in shapes(arena):
 		var size: Vector3 = shape.shape.size
 		if shape.disabled or absf(size.y - Arena.PARAPET_H - Arena.SLAB_H) > 0.01 or minf(size.x, size.z) > Arena.PARAPET_W + 0.01:
 			continue
@@ -138,7 +156,7 @@ static func gap(arena: Node3D, at: Vector3, wide: float, flies := true) -> bool:
 			continue
 		list(arena).append(["gap", at, wide])
 		var look: Material
-		for m in arena.level.get_children():
+		for m in boxes(arena):
 			if m is MeshInstance3D and m.position.is_equal_approx(shape.position) and m.mesh is BoxMesh and m.mesh.size.is_equal_approx(size):
 				look = m.material_override
 				m.queue_free()
@@ -153,7 +171,7 @@ static func gap(arena: Node3D, at: Vector3, wide: float, flies := true) -> bool:
 			part[axis] = long
 			var middle := shape.position
 			middle[axis] += (ends[k] + ends[k + 1]) / 2
-			arena.box(arena.level, middle, part, look)
+			arena.box(patches(arena), middle, part, look)
 		var stone := rubble_look(arena)
 		var teeth := []
 		var from := Vector3(shape.position.x, 0, shape.position.z)
@@ -188,7 +206,7 @@ static func gap(arena: Node3D, at: Vector3, wide: float, flies := true) -> bool:
 
 # A lamp or whatever else stood on it goes too.
 static func clear_away(arena: Node3D, at: Vector3, reach: float, axis: int) -> void:
-	for n in arena.level.get_children():
+	for n in boxes(arena):
 		if n is OmniLight3D or n is MeshInstance3D and n.mesh is BoxMesh and maxf(n.mesh.size.x, n.mesh.size.z) < 0.7 and n.position.y > Arena.PARAPET_H - 0.1:
 			var off: Vector3 = n.position - at
 			if absf(off[axis]) < reach and absf(off[2 - axis]) < 1.1 and off.y < 3:

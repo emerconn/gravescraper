@@ -250,6 +250,10 @@ func _process(delta: float) -> void:
 		d.left -= by.y
 		d.big = maxf(d.big - by.y * 0.012, 0.004)
 	drops = drops.filter(func(d: Dictionary) -> bool: return d.left > 0 and d.at.y < 1.1)
+	dab()
+
+# Paints what has landed.
+func dab() -> void:
 	pen.queue_redraw()
 	wet.render_target_update_mode = SubViewport.UPDATE_ONCE
 

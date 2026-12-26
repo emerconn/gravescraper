@@ -55,12 +55,13 @@ func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	if not meshes:
 		meshes = {heart = heart(), back = cage(true), front = cage(false)}
+	var shader := Shader.new() # one for all three, or it takes three times as long to prepare
+	shader.code = LOOK
 	for n: String in ["back", "heart", "front"]:
 		var c := Control.new()
 		c.mouse_filter = MOUSE_FILTER_IGNORE
 		var look := ShaderMaterial.new()
-		look.shader = Shader.new()
-		look.shader.code = LOOK
+		look.shader = shader
 		look.set_shader_parameter("bone", n != "heart")
 		c.material = look
 		c.draw.connect(func() -> void: c.draw_mesh(meshes[n], null, Transform2D.IDENTITY.scaled(Vector2.ONE * (HIGH if n != "heart" else HIGH * 0.72))))

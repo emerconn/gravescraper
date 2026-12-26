@@ -309,6 +309,22 @@ func warm_up() -> void:
 		m.mesh = Bodies.Giants.titan(part if part in ["chest", "head", "jaw", "palm", "finger", "tip", "hips"] else part + "0").mesh
 		m.material_override = coat
 		all.add_child(m)
+	for part: Dictionary in Bodies.Giants.choir() + range(2).map(func(k: int) -> Dictionary: return {mesh = Bodies.Giants.lit_head(k), own = true}):
+		for many: bool in [false, true]: # by itself, and a crowd of it
+			var m: GeometryInstance3D = MultiMeshInstance3D.new() if many else MeshInstance3D.new()
+			if many:
+				m.multimesh = MultiMesh.new()
+				m.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+				m.multimesh.mesh = part.mesh
+				m.multimesh.instance_count = 1
+			else:
+				m.mesh = part.mesh
+			m.material_override = null if part.has("own") else coat
+			all.add_child(m)
+	var ring := Enemy.Boss.Ring.new() # the floor heaves
+	ring.arena = self
+	ring.process_mode = PROCESS_MODE_DISABLED
+	all.add_child(ring)
 	var wears := Bodies.Giants.wear()
 	for what: String in wears:
 		all.add_child(Bodies.prop(what, wears[what]))
@@ -395,10 +411,14 @@ func warm_up() -> void:
 	splat(player.position + Vector3.FORWARD * 3, Vector3.UP, 0.02)
 	var letters := hud.letters()
 	hud.add_child(letters)
-	for lit: bool in [true, false]: # lamps change how things are drawn
-		player.flash_mesh.visible = lit
+	for near: int in 3: # lamps change how things are drawn: right under one, with fewer, and far from any
+		player.flash_mesh.visible = near == 0
 		if hud.grave:
-			hud.grave.lamp.visible = lit
+			hud.grave.lamp.visible = near == 0
+		if near == 2:
+			all.position.z = -300
+			for lamp: Light3D in all.find_children("*", "Light3D", true, false): # some of these things bring their own
+				lamp.hide()
 		for i in 2:
 			await get_tree().process_frame
 	all.queue_free()

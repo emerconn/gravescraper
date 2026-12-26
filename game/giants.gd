@@ -122,7 +122,12 @@ static func gravestone() -> Dictionary:
 
 # A part of its own that isn't in bodies.gd, made once.
 static var made := {}
+static var ahead := false # while the game loads: they're made on other threads, and nobody waits for them
 static func sculpt(name: String, size: Vector3, d: Vector3i, painter: Callable, more := {}) -> Dictionary:
+	if ahead and name not in made:
+		Gore.grid(d)
+		Gore.later(work_out.bind(name, size, d, painter, more), func(m: Dictionary) -> void: keep(name, m))
+		return {mesh = null}
 	if name not in made:
 		keep(name, work_out(name, size, d, painter, more))
 	return made[name]
@@ -154,13 +159,15 @@ static func work_out(name: String, size: Vector3, d: Vector3i, painter: Callable
 
 # The biggest ones, on other threads while the game loads, because each takes too long for the moment it's needed.
 static func make_all() -> void:
-	for n in 3:
-		Gore.grid(KNOT[1])
-		Gore.later(work_out.bind("knot%d" % n, KNOT[0], KNOT[1], knot_block.bind(n), {stuff = 0}), func(m: Dictionary) -> void: keep("knot%d" % n, m))
+	ahead = true
+	choir()
 	for part: String in ["chest", "head", "jaw", "palm", "finger", "tip", "fore0", "fore1", "upper0", "upper1", "thigh0", "thigh1", "shin0", "shin1", "hips"]:
-		var form: Array = TITAN[part.rstrip("01")]
-		Gore.grid(form[1])
-		Gore.later(work_out.bind("titan_" + part, form[0], form[1], titan_block.bind(part.rstrip("01")), titan_root(part)), func(m: Dictionary) -> void: keep("titan_" + part, m))
+		titan(part)
+	ahead = false
+
+# Everything the Choir is made of.
+static func choir() -> Array:
+	return range(3).map(knot) + [eyeball(), lid(true), lid(false)] + range(4).map(func(k: int) -> Dictionary: return {mesh = limb_mesh(k > 1, k % 2)})
 
 # --- The one that throws: a butcher with somebody else's arms, and a sack over what's left of its face ---
 

@@ -249,6 +249,14 @@ func letters() -> Control:
 	for i in range(33, 127):
 		text += char(i)
 	all.draw.connect(func() -> void:
+		var faint := Color(1, 1, 1, 0.01)
+		all.draw_rect(Rect2(0, 0, 2, 2), faint)
+		all.draw_rect(Rect2(0, 0, 9, 9), faint, false, 1.0)
+		all.draw_line(Vector2.ZERO, Vector2(3, 5), faint, 2.0)
+		all.draw_line(Vector2.ZERO, Vector2(3, 5), faint)
+		all.draw_circle(Vector2(2, 2), 2, faint)
+		all.draw_arc(Vector2(5, 5), 4, 0, 3, 8, faint, 2.0)
+		all.draw_colored_polygon([Vector2.ZERO, Vector2(3, 0), Vector2(0, 3)], faint)
 		for f: Font in [heavy, plain]:
 			for size: int in SIZES if f == heavy else SIZES.slice(0, 5):
 				for outline: int in outlines(f, size):
@@ -256,9 +264,8 @@ func letters() -> Control:
 						all.draw_string_outline(f, Vector2(0, 90), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, outline, Color(0, 0, 0, 0.01))
 				all.draw_string(f, Vector2(0, 90), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(1, 1, 1, 0.01)))
 	eyes.splash(Vector2.UP, 0.1)
-	eyes.show_state(0.01, 0.01)
+	eyes.dab()
 	all.tree_exited.connect(eyes.wipe)
-	chest.show_state(1, 1, false, 0, 0, 0.02, 0.02, 0.1)
 	return all
 
 # How badly hurt you look, 0-1. Nothing until a quarter is gone, then faster and faster.
@@ -300,11 +307,13 @@ func refresh(from: Node3D, is_paused: bool) -> void:
 	eyes.rinse = arena.over and away
 	eyes.show_state(bad if not bare and not paused else 0.0, clampf(dread * 0.6 - 0.12, 0, 0.45) if not bare and not paused else 0.0)
 	eyes.visible = eyes.visible and (not away or arena.over)
+	if not arena.loaded: # drawn once before anyone looks, or the first blood and the first heartbeat take a whole frame
+		eyes.show_state(0.01, 0.01)
 	var hidden: bool = bare or p.suit != null or paused or arena.over or away
 	var heart := see("heart", not hidden and (share < 0.7 or hurt_for < 4 or dread > 0.3 or p.down), delta)
 	var ribs := see("ribs", not hidden and p.stamina < 0.98, delta)
 	chest.position = Vector2(104, ink.size.y - 92)
-	chest.show_state(share, p.stamina, p.winded, clampf(maxf(bad, dread * 0.7), 0, 1), pulse, heart, ribs, delta)
+	chest.show_state(share, p.stamina, p.winded, clampf(maxf(bad, dread * 0.7), 0, 1), pulse, heart if arena.loaded else 0.02, ribs if arena.loaded else 0.02, delta)
 	if not visible:
 		return
 	glass.queue_redraw()
