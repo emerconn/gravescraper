@@ -573,7 +573,7 @@ func circles(before: float, delta: float) -> void:
 	rest -= delta
 	if rest > 0 or arena.over:
 		return
-	if arena.player.fall.helpless():
+	if arena.player.fall.spared():
 		rest = 0.4
 		return
 	if randf() < 0.3:
@@ -908,7 +908,7 @@ func winds(before: float, delta: float) -> void:
 	if int(before * 5) != int(t * 5):
 		does("brushes", at, way)
 	rest -= delta
-	if rest > 0 or arena.over or arena.player.fall.helpless():
+	if rest > 0 or arena.over or arena.player.fall.spared():
 		return
 	var roll := randf()
 	if roll < 0.55 and arena.is_roof(you()) and has_room(you()):

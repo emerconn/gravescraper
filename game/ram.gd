@@ -179,7 +179,7 @@ func temper(delta: float) -> bool:
 	var to: Vector3 = (arena.player.position - position) * Vector3(1, 0, 1)
 	if act == "walk":
 		charge -= delta
-		if charge > 0 or not sees or arena.over or arena.player.fall.helpless():
+		if charge > 0 or not sees or arena.over or arena.player.fall.spared():
 			return false
 		var what := choose(to)
 		if what == "":

@@ -15,6 +15,7 @@ const TIMES := {
 	stand = {free = 0.0, armed = 0.0, over = 1.6},
 	stagger = {free = 2.3, armed = 1.3, over = 3.1},
 	down = {free = 9.8, armed = 4.95, over = 10.5},
+	lands = {free = 0.85, armed = 0.3, over = 1.15}, # out of the air (flight.gd), on one knee and a fist
 	knocked = {free = 2.15, armed = 2.2, over = 2.5}, # a friend ran into you
 }
 const BACK := {down = LANDS, knocked = 0.46} # when you're on your back
@@ -40,6 +41,7 @@ const QUICKER := {hurt = 1.45, helped = 1.9} # how much faster it goes when it w
 const VIEW := {
 	stand = [[0, Vector3.ZERO, Vector3.ZERO], [0.1, Vector3(-0.16, 0, 0.07), Vector3(0, -0.26, 0.14)], [0.7, Vector3(-0.1, 0, 0.04), Vector3(0, -0.2, 0.08)], [1.6, Vector3.ZERO, Vector3.ZERO]],
 	stagger = [[0, Vector3.ZERO, Vector3.ZERO], [0.12, Vector3(0.3, 0, 0.08), Vector3(0, -0.1, 0.15)], [0.34, Vector3(-0.2, 0, 0.18), Vector3(0, -0.78, 0)], [0.8, Vector3(-0.32, 0, 0.12), Vector3(0, -0.72, 0)], [1.6, Vector3(-0.24, 0, 0.05), Vector3(0, -0.7, 0)], [2.2, Vector3(-0.12, 0, -0.06), Vector3(0, -0.5, 0)], [3.1, Vector3.ZERO, Vector3.ZERO]],
+	lands = [[0, Vector3.ZERO, Vector3.ZERO], [0.07, Vector3(-0.3, 0, 0.05), Vector3(0, -0.72, 0.02)], [0.15, Vector3(-0.52, 0, 0.09), Vector3(0, -0.98, -0.06)], [0.3, Vector3(-0.4, 0, 0.06), Vector3(0, -0.88, -0.04)], [0.52, Vector3(-0.28, 0, 0.03), Vector3(0, -0.84, -0.02)], [0.8, Vector3(-0.12, 0, -0.05), Vector3(0, -0.3, 0)], [1.1, Vector3.ZERO, Vector3.ZERO]],
 	knocked = [[0, Vector3.ZERO, Vector3.ZERO], [0.12, Vector3(0.4, 0, 0.22), Vector3(0, 0.1, 0)], [0.3, Vector3(1.0, 0, 0.42), Vector3(0, -0.55, 0)], [0.46, Vector3(0.85, 0, 0.36), Vector3(0, -1.34, 0)], [0.58, Vector3(0.55, 0, 0.16), Vector3(0, -1.14, 0)], [0.74, Vector3(0.7, 0, 0.26), Vector3(0, -1.31, 0)],
 		[1.05, Vector3(0.4, 0, 0.1), Vector3(0, -1.27, 0)], [1.4, Vector3(-0.1, 0, -0.32), Vector3(0, -1.02, -0.05)], [1.75, Vector3(-0.34, 0, 0.02), Vector3(0, -0.68, 0)], [2.1, Vector3(-0.14, 0, 0.16), Vector3(0.05, -0.18, 0)], [2.45, Vector3.ZERO, Vector3.ZERO]],
 	down = [[0, Vector3.ZERO, Vector3.ZERO], [0.14, Vector3(0.55, 0, 0.2), Vector3(0, 0.26, 0)], [0.4, Vector3(1.15, 0, 0.5), Vector3(0, -0.5, 0)], [LANDS, Vector3(0.95, 0, 0.42), Vector3(0, -1.36, 0)], [0.77, Vector3(0.62, 0, 0.2), Vector3(0, -1.12, 0)], [0.98, Vector3(0.8, 0, 0.3), Vector3(0, -1.32, 0)],
@@ -54,6 +56,7 @@ const VIEW := {
 const GUN := {
 	stand = [[0, Vector3.ZERO, Vector3.ZERO], [0.1, Vector3(0.04, -0.07, 0.07), Vector3(-0.12, 0.1, -0.18)], [0.9, Vector3(0.03, -0.05, 0.05), Vector3(-0.08, 0.06, -0.12)], [1.5, Vector3.ZERO, Vector3.ZERO]],
 	stagger = [[0, Vector3.ZERO, Vector3.ZERO], [0.13, Vector3(0.06, 0.15, 0.08), Vector3(0.8, 0.2, -0.3)], [0.36, Vector3(0.05, -0.14, 0.05), Vector3(-0.35, 0.1, -0.3)], [1.0, Vector3(0.05, -0.12, 0.05), Vector3(-0.3, 0.1, -0.25)], [1.6, Vector3.ZERO, Vector3.ZERO]],
+	lands = [[0, Vector3.ZERO, Vector3.ZERO], [0.1, Vector3(0.05, 0.12, 0.05), Vector3(0.55, 0.15, -0.25)], [0.26, Vector3(0.07, -0.05, 0.04), Vector3(0.12, 0.1, -0.4)], [0.55, Vector3(0.06, -0.03, 0.04), Vector3(0.05, 0.08, -0.35)], [1.05, Vector3.ZERO, Vector3.ZERO]],
 	knocked = [[0, Vector3.ZERO, Vector3.ZERO], [0.14, Vector3(0.1, 0.22, 0.04), Vector3(1.0, 0.35, -0.5)], [0.46, Vector3(0.26, 0.02, -0.06), Vector3(0.4, -0.7, -1.2)], [0.62, Vector3(0.3, -0.2, -0.02), Vector3(0.0, -0.6, -1.4)], [1.1, Vector3(0.3, -0.22, 0), Vector3(0.05, -0.65, -1.4)], [1.75, Vector3(0.12, -0.16, 0.04), Vector3(-0.3, 0.1, -0.6)], [2.4, Vector3.ZERO, Vector3.ZERO]],
 	down = [[0, Vector3.ZERO, Vector3.ZERO], [0.16, Vector3(0.1, 0.24, 0.04), Vector3(1.1, 0.35, -0.5)], [LANDS, Vector3(0.26, 0.06, -0.06), Vector3(0.5, -0.7, -1.2)], [0.8, Vector3(0.3, -0.16, -0.02), Vector3(0.0, -0.6, -1.4)], [1.0, Vector3(0.32, -0.24, 0), Vector3(0.05, -0.7, -1.5)], # beside you
 		[3.4, Vector3(0.32, -0.25, 0), Vector3(0.05, -0.7, -1.5)], [4.1, Vector3(0.24, -0.16, 0), Vector3(0.1, -0.4, -1.1)], [SINKS + 0.14, Vector3(0.3, -0.24, 0), Vector3(0.0, -0.6, -1.4)],
@@ -99,6 +102,10 @@ func _init(player: CharacterBody3D) -> void:
 func helpless() -> bool:
 	return how != "" and t < TIMES[how].free
 
+# Whether they leave you alone until you're up. Not when it's you who came down on them.
+func spared() -> bool:
+	return helpless() and how != "lands"
+
 # You roll over them and get up, so they aren't before your eyes. And lying there you have a gun to look at.
 func legs_away() -> bool:
 	return me.down or how == "down" and t > SINKS + 0.15 and t < KNEE + 0.25 or how == "knocked" and t > 1.15 and t < 2.0
@@ -116,13 +123,34 @@ func knock_down(way: Vector3) -> void:
 # A friend has run into you. way: which way they were going.
 func knocked(way: Vector3) -> void:
 	arena = me.arena
-	if how != "" or steady > 0 or me.down or arena.over or arena.coop and arena.coop.busy or me.edge.how or me.edge.shoved(way, "push") or not me.holds.take("knocked"):
+	if how not in ["", "lands"] or steady > 0 or me.down or arena.over or arena.coop and arena.coop.busy or me.edge.how or me.edge.shoved(way, "push") or not me.holds.take("knocked"):
 		return
 	steady = UPRIGHT
 	var flat := (way * Vector3(1, 0, 1)).normalized()
 	hit("knocked" if me.is_on_floor() and me.get_floor_normal().y > 0.98 else "stagger", flat if flat else me.basis.z) # on the stairs you hold on
 	pushed = true
 	arena.play("gear_slam", null)
+
+# Out of the air, and hard: a knee and a fist hit the floor, and it's a second until you get going. speed: how you came.
+func lands(hard: float, speed: Vector3) -> void:
+	arena = me.arena
+	if how != "" and how != "stand" or me.down or not me.holds.take("landed"):
+		return
+	how = "lands"
+	pushed = false
+	t = 0
+	pace = lerpf(1.4, 0.95, clampf(hard, 0, 1))
+	planted = null
+	away = Vector3.ZERO
+	far = 0
+	back = 0
+	right = 0.15 * [-1, 1].pick_random()
+	slides = (speed * Vector3(1, 0, 1)).limit_length(9) * 0.32
+	me.draw = 0
+	me.safe = maxf(me.safe, 0.15)
+	arena.play("knee", null, 0.85, 4)
+	arena.play("gear_slam", null, 0.9)
+	arena.play("winded_hit", null, 1.1, -5)
 
 # You come to on your back, somewhere else, with your eyes still shut (edge.gd).
 func comes_to() -> void:
@@ -287,6 +315,13 @@ func step(delta: float) -> void:
 			me.neck.speed.z += side() * 1.6
 			me.arms.speed += Vector3(side() * -0.9, -1.2, 0)
 			arena.play("boot_catch")
+	elif how == "lands":
+		if now.call(0.05):
+			planted = me.position + me.basis * Vector3(side() * 0.3, 0.05, -0.5)
+			arena.play("palm", planted, 0.75, 3)
+		if now.call(0.56):
+			planted = null
+			arena.play("stand_up", null, 1.25, -5)
 	elif how == "knocked":
 		if now.call(BACK.knocked):
 			me.shake = maxf(me.shake, 1.1)
@@ -304,8 +339,9 @@ func step(delta: float) -> void:
 		me.body.speed.y -= 1.0
 		me.shake = maxf(me.shake, 0.6)
 		arena.play("knee")
-	me.safe = maxf(me.safe, CARE if t < TIMES[how].over else 0.0)
-	me.dodged = 0.0 if t < TIMES[how].over else 9.0 # what doesn't ask if you're safe asks this
+	if how != "lands": # that's no hiding place
+		me.safe = maxf(me.safe, CARE if t < TIMES[how].over else 0.0)
+		me.dodged = 0.0 if t < TIMES[how].over else 9.0 # what doesn't ask if you're safe asks this
 	if helpless():
 		me.sprinting = false
 		me.dash = move_toward(me.dash, 0, delta * 6)
@@ -405,6 +441,8 @@ func pose(delta: float) -> void:
 		var over := smoothstep(BACK[how], BACK[how] + 0.48, t) if how in BACK else 0.0 # thrown forwards, you still end up on your back
 		to[0].x *= lerpf(lerpf(0.45, 1.0 if back > 0 else -0.5, absf(back)), 1, over) if to[0].x > 0 else 1.0
 		to[0].z *= -signf(right) * (0.6 + 0.6 * absf(right))
+		if how == "lands": # looking at them, not at your own knee
+			to[0].x = maxf(to[0].x, minf(-0.6 - me.camera.rotation.x, 0))
 		if how == "down" and t > LANDS: # you breathe hard, and hold on to what you can
 			var gasp := sin((t - LANDS) * 4.6) * smoothstep(TIMES.down.over, 5.0, t)
 			to[0].x += gasp * 0.024
@@ -438,7 +476,7 @@ func hold_up(delta: float) -> void:
 	var busy: bool = me.hands.size() > 1 or me.reloading > 0 or me.draw > 0 or me.blow <= me.BLOW_TIME or arena.over or me.hands_full() or me.holds.one_hand()
 	if busy:
 		to = 0.0
-	raised = move_toward(raised, to, delta * (1 / SHIELDS.takes if to and planted == null else 5.0 if busy or planted != null or how in ["down", "stagger", "knocked"] else 0.8))
+	raised = move_toward(raised, to, delta * (1 / SHIELDS.takes if to and planted == null else 14.0 if how == "lands" and to else 5.0 if busy or planted != null or how in ["down", "stagger", "knocked", "lands"] else 0.8))
 	if raised <= 0:
 		if hand:
 			hand.queue_free()
@@ -451,12 +489,14 @@ func hold_up(delta: float) -> void:
 	var fresh := hand == null
 	if fresh:
 		hand = Node3D.new()
-		Armory.shape(hand, "open", side())
+		Armory.shape(hand, "open" if how != "lands" else "fist", side())
 		me.limbs.add_child(hand)
 	held_was = held
 	var s := side()
 	if planted != null: # flat, under your weight, turned out a little
 		held = me.limbs.facing_it(planted, Vector3.DOWN, Basis(Vector3.UP, me.rotation.y + s * -0.35) * Vector3.FORWARD)
+		if how == "lands": # knuckles down
+			held.basis = held.basis * Basis(Vector3.RIGHT, -0.9)
 	elif to:
 		# Between your eyes and the light, wherever you look, but never right across your view.
 		var light: Vector3 = me.camera.global_basis.inverse() * (bomb.way + Vector3.UP * 0.3)

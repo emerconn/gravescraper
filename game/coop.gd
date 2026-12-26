@@ -920,6 +920,18 @@ func hear(from: int, what: String, v: Array) -> void:
 						arena.player.edge.helping.hears(v[1])
 				else:
 					arena.player.edge.wrist(from, v[1])
+		"lift": # somebody's gravity gun has a friend, or lets go of them (flight.gd)
+			if fits(v, [TYPE_INT]) and mates.has(from) and (v[0] < 0 or v[0] == net.me or mates.has(v[0])):
+				arena.player.flight.hear(from, what, v)
+		"throw":
+			if fits(v, [TYPE_INT, TYPE_VECTOR3, TYPE_BOOL, TYPE_VECTOR3]) and mates.has(from):
+				arena.player.flight.hear(from, what, v)
+		"shook":
+			if fits(v, [TYPE_INT]):
+				arena.player.flight.hear(from, what, v)
+		"breaks": # they came down there, and the floor didn't like it
+			if fits(v, [TYPE_VECTOR3, TYPE_VECTOR3, TYPE_FLOAT, TYPE_INT]) and v[1].length() > 0.5:
+				arena.player.flight.hear(from, what, v)
 		"knock": # they ran into somebody, maybe you
 			if fits(v, [TYPE_INT, TYPE_VECTOR3]) and v[0] == net.me and mates.has(from) and mates[from].global_position.distance_to(arena.player.position) < 4:
 				arena.player.fall.knocked(v[1])

@@ -27,11 +27,12 @@ thrown [how many]   so many of those you threw off are on their way back up
 clear               finishes this floor, so you can see the coffins
 edge [1|-1]         throws you over the nearest edge, on a rig also of the walkways
 tide                they come now, from one side. Or: feint, runners, crawlers, brute, bell, last, above (who waits over the stairs)
+throw               hangs you on a friend's gravity gun, though nobody's there. Once more and you fly where you look
 sound <name>        plays a sound
 haunt <lamp, door, rise, roof, sky, slap, hold, dark, knock or off>   what somebody with a phone could do to you. haunt invite: the code
 Names can be shortened: give grav. Tab fills them in."""
 const DROPS := {nuke = {what = "bomb", name = "A warhead"}, ammo = {what = "ammo", name = "Belts and a crate"}, axe = {what = "axe", name = "An axe"}}
-const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "back", "tip", "kill", "thrown", "clear", "tide", "feint", "runners", "crawlers", "brute", "bell", "last", "above", "edge", "sound", "haunt", "help"]
+const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "back", "tip", "kill", "thrown", "clear", "tide", "feint", "runners", "crawlers", "brute", "bell", "last", "above", "edge", "throw", "sound", "haunt", "help"]
 
 var arena: Node3D
 var out := Label.new()
@@ -305,6 +306,12 @@ func run(line: String) -> String:
 			p.position = there[0]
 			p.edge.goes(there[1], "blow")
 			return "Hold on"
+		"throw":
+			if p.flight.how == "lifted":
+				p.flight.sent(p.camera.global_position, p.aim_way())
+				return "Off you go"
+			p.flight.kept_out = 0.0
+			return "Again, and you fly where you look" if p.flight.lifted(-1, p.position + Vector3.UP * 3.4) else "Not now"
 		"clear":
 			if arena.next:
 				return "It's clear already"

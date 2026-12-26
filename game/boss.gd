@@ -108,7 +108,7 @@ func dim_lamps(secs: float) -> void:
 # A blow of theirs meets you, if you haven't dodged it. flat: it knocks you off your feet.
 func strikes(hurts: int, from: Vector3, way: Vector3, flat := false) -> bool:
 	var p = arena.player
-	if p.dodged < p.DODGE.safe or p.fall.helpless() or p.down or arena.over:
+	if p.dodged < p.DODGE.safe or p.fall.spared() or p.down or arena.over:
 		return false
 	p.hurt(hurts, from)
 	p.velocity += way

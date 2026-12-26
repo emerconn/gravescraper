@@ -209,6 +209,18 @@ func step(delta: float) -> void:
 		else:
 			me.edge.helping.lies(feet)
 		return
+	if me.flight.how:
+		facing_was = facing
+		facing = lerp_angle(facing, me.rotation.y, 1 - exp(-delta * 6))
+		bob_was = me.bob
+		me.flight.dangle(feet, delta)
+		return
+	if me.fall.how == "lands" and me.fall.helpless():
+		facing_was = facing
+		facing = lerp_angle(facing, me.rotation.y, 1 - exp(-delta * 9))
+		bob_was = me.bob
+		me.flight.kneels(feet, delta)
+		return
 	var here := me.position
 	var flat := Vector3(me.velocity.x, 0, me.velocity.z)
 	var speed := flat.length()
@@ -222,7 +234,7 @@ func step(delta: float) -> void:
 	var beat: float = maxf((me.bob - bob_was) / delta, 1) # how fast the steps come
 	bob_was = me.bob
 	var hold := lerpf(PI * 1.15, PI * 0.62, clampf((speed - 1) / 3, 0, 1)) # how long a foot stays down: the faster, the shorter
-	var low := maxf(clampf((1.1 - me.head.position.y) / 0.6, 0, 1) * float(me.reach.much <= 0), me.arena.lean.hung) # on your back, with your feet out in front of you
+	var low := maxf(clampf((1.1 - me.head.position.y) / 0.6, 0, 1) * float(me.reach.much <= 0 and me.fall.how != "lands"), me.arena.lean.hung) # on your back, with your feet out in front of you
 	var stairs := signf(me.climb) * float(absf(me.climb) > 0.5)
 	var lead := minf(speed * hold / beat / 2, 0.36 if stairs else 0.5)
 	for i in 2:
@@ -718,7 +730,9 @@ func show_at(base: Vector3, t: float) -> void:
 		middle = me.edge.hips()
 	elif me.edge.helping:
 		middle = me.edge.helping.hips()
-	hips.transform = Transform3D(turn * Basis(Vector3.RIGHT, -0.14 * me.dash - 1.3 * lies), middle + Vector3.UP * 0.05)
+	elif me.flight.how:
+		middle = me.flight.hips(base)
+	hips.transform = Transform3D(turn * Basis(Vector3.RIGHT, -0.14 * me.dash - 1.3 * lies + me.flight.leans()), middle + Vector3.UP * 0.05)
 	show_shade(middle)
 	for i in 2:
 		var f := feet[i]

@@ -20,6 +20,7 @@ const Reach := preload("res://game/reach.gd")
 const Sidestep := preload("res://game/sidestep.gd")
 const Peer := preload("res://game/peer.gd")
 const Edge := preload("res://game/edge.gd")
+const Flight := preload("res://game/flight.gd")
 const MEETS := Arena.SOLID | Arena.FENCE | Arena.ROOF | Kit.Mech.SUIT # what stops you
 const Graft := preload("res://game/graft.gd")
 const SPEED := 5.0
@@ -180,6 +181,7 @@ var one := Onehand.new(self) # your gun, while the other hand is busy
 var grabs := Grabs.new(self) # what F takes hold of
 var reach := Reach.new(self) # your arm, in the mystery box
 var edge := Edge.new(self) # going over the edge, and hanging there
+var flight := Flight.new(self) # thrown through the air, by a friend or by your own gun
 var down := false # with no health left, and friends who can help you up
 var deaf := false # in the menu, while the game goes on for the others
 var stab := Stab.new(self) # what sat on your face, at the end of your arm
@@ -288,6 +290,7 @@ func _physics_process(delta: float) -> void:
 	edge.watch(delta)
 	fall.step(delta)
 	reach.step(delta)
+	flight.step(delta)
 	var move := Vector2.ZERO
 	var speed: float = SPEED * weapon().stats.get("run", 1.0) * (1.2 if "feet" in perks else 1.0)
 	if fall.helpless():
@@ -329,6 +332,7 @@ func _physics_process(delta: float) -> void:
 		speed *= (1 - aim * 0.4) * (0.85 if climb > 0.5 else 1.0)
 		if move and Engine.get_physics_frames() % 4 == 0:
 			edge.sways(basis * Vector3(move.x, 0, move.y))
+	var flies := velocity
 	var flat := walk(basis * Vector3(move.x, 0, move.y) * speed, delta)
 	if dodging > 0:
 		flat = lunge(delta)
@@ -340,13 +344,16 @@ func _physics_process(delta: float) -> void:
 		velocity = smith.haul
 	if dragged and not arena.over:
 		velocity = dragged
-	if arena.coop:
+	if flight.how:
+		velocity = flight.moves(flies, basis * Vector3(move.x, 0, move.y), delta)
+	elif arena.coop:
 		velocity = arena.coop.elbow(velocity)
 	var falling := velocity.y
 	if edge.how:
 		edge.step(delta)
 	else:
 		move_and_slide()
+		flight.after(delta)
 		edge.left_at = velocity
 	climb = lerpf(climb, get_real_velocity().y if is_on_floor() and in_air == 0 else 0.0, 1 - exp(-delta * 12))
 	if is_on_floor() and in_air > 0.1: # landed: your knees give, and it costs you your speed
@@ -373,6 +380,7 @@ func _physics_process(delta: float) -> void:
 	fall.pose(delta)
 	arena.lean.pose(delta)
 	edge.pose()
+	flight.pose(delta)
 	shown_was = shown
 	shown = [position, head.position, head.rotation - carry.at * arena.hud.movement.value, gun.transform]
 	limbs.step(delta)
@@ -392,6 +400,7 @@ func _process(delta: float) -> void:
 	var behind: Vector3 = (shown_was[0] - position) * (1 - t)
 	if behind.length() > 1: # you've been put somewhere else
 		behind = Vector3.ZERO
+	flight.show(delta)
 	head.position = basis.inverse() * behind + shown_was[1].lerp(shown[1], t)
 	head.rotation = shown_was[2].lerp(shown[2], t) + carry.at * arena.hud.movement.value
 	if edge.how:
@@ -816,7 +825,7 @@ func work_parts(delta: float, t: float) -> Array:
 				part.call("orb").scale = Vector3.ONE * (1 + sin(breath * 7) * 0.08 + back * 0.6)
 			elif id == "gravity":
 				part.call("core").rotation = Vector3(breath, breath * 1.7, 0)
-				var wide := (0.35 if caught else 0.0) + back * 0.3 + sin(breath * 1.3) * 0.02
+				var wide := (0.35 if caught or flight.holding >= 0 else 0.0) + back * 0.3 + sin(breath * 1.3) * 0.02
 				part.call("prong0").rotation.y = wide
 				part.call("prong1").rotation.y = -wide
 				part.call("prong2").rotation.x = -wide
@@ -1285,12 +1294,13 @@ func shoot(g: Dictionary) -> void:
 	var mode: String = s.get("mode", "bullet")
 	if mode == "well":
 		caught = caught.filter(func(e) -> bool: return is_instance_valid(e) and e.held > 0)
-	var flinging: bool = mode == "well" and (not caught.is_empty() or smith.stone != null or arena.rest.holds_some())
+	var off: Dictionary = flight.off_what() if mode == "well" else {} # what you kick yourself off
+	var flinging: bool = mode == "well" and (not caught.is_empty() or smith.stone != null or flight.holding >= 0 or arena.rest.holds_some())
 	cooldown = s.delay * (lerpf(1.0, 0.4, minf(held_for / 2.5, 1)) if s.has("ramp") else 1.0) * (one.about().get("slow", 1.0) if one.alone() else 1.0) if not smith.fanning() else s.fan
 	var report: String = "gun_" + (g.fit if g.fit in ["slug", "choke", "pillow", "switch", "snow"] else g.id)
 	if smith.fanning():
 		report = "gun_fan"
-	if flinging:
+	if flinging or off:
 		report = "repulse"
 	if mode == "swing":
 		combo = ONE_ARC if one.alone() else (combo + 1) % ONE_ARC if slash < COMBO else 0
@@ -1316,6 +1326,7 @@ func shoot(g: Dictionary) -> void:
 	hand = (hand + 1) % hands.size() if one.pair() else 0 # left, right, left
 	recoil[hand] = 1.0
 	jump_back(g.id)
+	flight.recoils(g.id)
 	flash_time = 0.04 if not s.has("flies") else 0.0
 	var dark := maxf(arena.gloom, arena.rush.dusk * 0.75)
 	flash.omni_range = 7 + 11 * dark # where there's no other light you see by your shots
@@ -1352,7 +1363,11 @@ func shoot(g: Dictionary) -> void:
 			loosed = draw
 			draw = 0
 		"well":
-			if smith.stone:
+			if flight.holding >= 0:
+				flight.throws()
+			elif off:
+				flight.kicks(off)
+			elif smith.stone:
 				smith.hurl_stone(s)
 			elif flinging:
 				fling(s)
@@ -1710,6 +1725,10 @@ func beam(s: Dictionary) -> void:
 		smith.glaze(shot.end, s.glazes)
 
 func grab(s: Dictionary) -> void:
+	var friend: int = flight.whom()
+	if friend >= 0:
+		flight.picks_up(friend)
+		return
 	var from := camera.global_position
 	var shot := trace(aim_way(), 0)
 	var reach := minf(from.distance_to(shot.end), 22)

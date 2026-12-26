@@ -2590,3 +2590,201 @@ func called() -> void:
 	await wait(1)
 	check(c.roll.values().all(func(e): return not e.lurks) and c.roll.size() >= many - 1, "and those are the first of the next floor (%d)" % c.roll.size())
 	await wait(1)
+
+
+# ONE's gravity gun picks TWO up, and throws them: through somebody, over the edge, and catches them out of the air (flight.gd).
+func lifts() -> void:
+	await in_order([0, 1])
+	await enter_room()
+	a.timer = INF
+	for e in a.coop.roll.values():
+		e.hurt(9999)
+	a.to_spawn = 5
+	var p = a.player
+	p.god = true
+	p.max_health = 100
+	var mate := func(): return a.coop.mates.values()[0]
+	# What the other one says about themselves, through a file
+	var says := func(what: String, v: Vector3) -> void:
+		var f := FileAccess.open(notes + "/%s.tmp" % what, FileAccess.WRITE)
+		f.store_string(var_to_str(v))
+		f.close()
+		DirAccess.rename_absolute(notes + "/%s.tmp" % what, notes + "/" + what)
+	var asked := func(what: String) -> Vector3:
+		await until(func() -> bool: return FileAccess.file_exists(notes + "/" + what), 10)
+		return str_to_var(FileAccess.get_file_as_string(notes + "/" + what)) if FileAccess.file_exists(notes + "/" + what) else Vector3.INF
+	var at := Vector3(18, 0, 14)
+	var fire := func() -> void:
+		p.click = 0.2
+		await frames(3)
+	var look := func(to: Vector3) -> void:
+		var off: Vector3 = to - p.camera.global_position
+		p.rotation.y = atan2(-off.x, -off.z)
+		p.camera.rotation.x = atan2(off.y, Vector2(off.x, off.z).length())
+		await frames(25)
+	var there: Array = p.edge.nearest()
+	if who == 0:
+		p.guns.assign([a.Guns.make("gravity")])
+		p.equip(0)
+		p.position = at
+	else:
+		p.guns.assign([a.Guns.make("smg")])
+		p.equip(0)
+		p.position = at + Vector3(0, 0, 6)
+	p.rotation.y = PI if who == 0 else 0.0
+	await wait(1.0)
+	await all_at("lifts")
+	for round in 6:
+		p.fall.how = ""
+		p.flight.kept_out = 0.0
+		if p.flight.how:
+			p.flight.ends()
+		if p.edge.how:
+			p.edge.ends()
+		p.position = (at if who == 0 else at + Vector3(0, 0, 6)) + Vector3.UP * 0.02
+		p.velocity = Vector3.ZERO
+		if who == 0:
+			p.weapon().ammo = 4
+			p.cooldown = 0
+		await wait(0.7)
+		await all_at("ready %d" % round)
+		if round == 4: # one of them in between is whom you mean, and nobody hangs there for ever
+			if who == 0:
+				var took := []
+				for far: float in [6.5, 9.0]:
+					p.position = at + Vector3(0, 0.02, 6 - far)
+					for high: float in [1.55, 1.15, 0.75]:
+						var e: Node3D = put("walker", p.position + Vector3(0.05, 0, 3.4), 0)
+						e.speed = 0.0
+						e.attack = 999.0
+						await look.call(e.position + Vector3.UP * high)
+						p.weapon().ammo = 4
+						p.cooldown = 0
+						await fire.call()
+						took.append(p.flight.holding < 0 and e in p.caught)
+						p.caught = []
+						e.hurt(9999)
+						await wait(0.2)
+				check(took.all(func(ok: bool) -> bool: return ok), "the gun takes the one you point at, not the friend behind him %s" % [took])
+				p.position = at + Vector3.UP * 0.02
+				await all_at("nobody between")
+				await look.call(mate.call().parts[11].global_position)
+				p.weapon().ammo = 4
+				p.cooldown = 0
+				await fire.call()
+				check(p.flight.holding >= 0, "with nobody there it's the friend")
+				var from := Time.get_ticks_msec()
+				check(await until(func() -> bool: return p.flight.holding < 0, 12), "and the rope wears out by itself")
+				check(Time.get_ticks_msec() - from > 5000, "after a while (%d ms)" % (Time.get_ticks_msec() - from))
+			else:
+				await all_at("nobody between")
+				check(await until(func() -> bool: return p.flight.how == "lifted", 8), "TWO has her turn")
+				p.god = false
+				await wait(1.0)
+				p.safe = -1.0
+				p.hurt(10, p.position + Vector3.RIGHT)
+				check(p.health == 90 and p.flight.how == "lifted", "up there they can still get at you")
+				p.god = true
+				p.health = 100
+				check(await until(func() -> bool: return p.flight.how != "lifted", 12), "and drops when it breaks")
+			await all_at("broke")
+			continue
+		if round == 5: # already on the way down
+			if who == 1:
+				p.position = there[0]
+				p.edge.goes(there[1], "blow")
+				await wait(1.2)
+				p.edge.lets_go()
+				check(await until(func() -> bool: return p.flight.how == "lifted", 2), "a gravity gun has TWO out of the air (%.1f m down)" % (there[0].y - p.edge.eyes.y))
+				await wait(1.2)
+				check(p.edge.how == "" and p.position.y > 0.5, "and back up here")
+				p.flight.shakes_loose()
+			else:
+				p.position = there[0] + there[1].off.cross(Vector3.UP) * 1.4
+				var m = mate.call()
+				await until(func() -> bool: return m.hanging, 5)
+				for k in 400: # with an eye on them, until they fall
+					var off: Vector3 = m.parts[11].global_position - p.camera.global_position
+					p.rotation.y = atan2(-off.x, -off.z)
+					p.camera.rotation.x = atan2(off.y, Vector2(off.x, off.z).length())
+					if m.aloft == 2:
+						p.click = 0.2
+					await physics_frame
+					if p.flight.holding >= 0:
+						break
+				check(p.flight.holding >= 0, "ONE catches them")
+				await wait(0.4)
+				p.rotation.y = atan2(there[1].off.x, there[1].off.z) # and brings them in
+				p.camera.rotation.x = 0.1
+			await all_at("caught")
+			break
+		if who == 0:
+			await look.call(mate.call().parts[11].global_position)
+			check("throw" in p.grabs.tag().to_lower(), "looking at a friend with it, the tag says so: %s" % p.grabs.tag())
+			await fire.call()
+			check(p.flight.holding >= 0 and p.weapon().ammo == 3, "ONE has TWO in it, for one charge")
+			check(await until(func() -> bool: return mate.call().aloft == 1, 3), "and TWO is off the floor")
+			await wait(0.9)
+			check(mate.call().global_position.y > 0.7 and p.flight.holding >= 0, "%.1f m up" % mate.call().global_position.y)
+			check(p.flight.beams.size() == 1 and p.flight.beams.values()[0][0].is_visible_in_tree(), "on a rope of light")
+		else:
+			check(await until(func() -> bool: return p.flight.how == "lifted", 5), "TWO is lifted")
+			check(p.grabs.tag().contains("has you"), "and told by whom: %s" % p.grabs.tag())
+			await wait(0.9)
+			check(p.flight.beams.size() == 1 and p.holds.can_you(p.holds.SHOOT), "on the same rope, and can shoot")
+		await all_at("up %d" % round)
+		match round:
+			0: # turned, and thrown
+				if who == 0:
+					p.rotation.y += 0.7
+					await wait(1.0)
+					var m = mate.call()
+					var off: Vector3 = m.global_position - p.position
+					check(absf(angle_difference(atan2(-off.x, -off.z), p.rotation.y)) < 0.35, "they go where you turn")
+					var to: Vector3 = p.position + Vector3(0, 0, 13)
+					await look.call(Vector3(to.x, 0, to.z))
+					await wait(0.8)
+					await fire.call()
+					check(p.flight.holding < 0, "and off they go")
+					check(await until(func() -> bool: return m.aloft == 2, 2), "through the air")
+					await until(func() -> bool: return m.aloft == 0, 5)
+					await wait(0.5)
+					var lies: Vector3 = await asked.call("lands")
+					check(m.global_position.distance_to(lies) < 0.4 and lies.distance_to(to) < 4.0, "and both see them come down in the same place, where ONE aimed (%.1f m off)" % lies.distance_to(to))
+				else:
+					check(await until(func() -> bool: return p.flight.how == "flies", 8), "TWO flies")
+					await until(func() -> bool: return p.flight.how == "", 5)
+					check(p.fall.how == "lands" and p.health == 100, "and lands on a knee")
+					await wait(0.5)
+					says.call("lands", p.position)
+			1: # they don't want to
+				if who == 1:
+					Input.action_press("left")
+					check(await until(func() -> bool: return p.flight.how != "lifted", 3), "TWO kicks free")
+					Input.action_release("left")
+				else:
+					check(await until(func() -> bool: return p.flight.holding < 0, 4), "and ONE's gun is empty")
+					await wait(0.3)
+					check(p.flight.beams.is_empty() or p.flight.ropes.is_empty(), "with no rope left")
+			2: # missed
+				if who == 0:
+					p.position = there[0] - there[1].off * 5.5
+					p.rotation.y = atan2(-there[1].off.x, -there[1].off.z)
+					p.camera.rotation.x = 0.02
+					await wait(1.4)
+					await fire.call()
+					check(await until(func() -> bool: return mate.call().hanging, 4), "over the edge, and ONE sees them hang there")
+				else:
+					check(await until(func() -> bool: return p.edge.how == "hangs", 8), "TWO gets a hand on the stone")
+					await wait(0.4)
+			3: # and you can put your gun away
+				if who == 0:
+					p.guns.append(a.Guns.make("pistol"))
+					p.equip(1)
+					await wait(0.3)
+					check(p.flight.holding < 0, "with another gun in your hand they drop")
+					p.guns.pop_back()
+					p.equip(0)
+				else:
+					check(await until(func() -> bool: return p.flight.how == "", 4) and p.is_on_floor(), "TWO comes down where they hung")
+		await all_at("over %d" % round)

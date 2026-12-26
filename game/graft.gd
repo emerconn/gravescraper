@@ -721,7 +721,7 @@ func step(delta: float) -> void:
 	if arena.over:
 		return
 	if not me.holds.has("graft"): # something else had your hand
-		if me.holds.free_for("graft") and me.reloading <= 0 and not me.suit and not me.fall.helpless() and me.stowed < 0.3:
+		if me.holds.free_for("graft") and me.reloading <= 0 and not me.suit and not me.fall.spared() and me.stowed < 0.3:
 			me.holds.take("graft", self)
 			me.limbs.hold_on(palm, "fist")
 			hand.at = me.camera.global_transform.affine_inverse() * me.limbs.arms[1][1].global_position

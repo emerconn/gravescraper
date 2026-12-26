@@ -55,6 +55,7 @@ var away := false # in the menu
 var up := false # at the top of the stairs
 var reaches := false # with an arm in the mystery box
 var hanging := false # from the edge, by one hand (edge.gd)
+var aloft := 0 # off their feet (flight.gd): 1 a gravity gun has them, 2 through the air
 var sign := Label3D.new()
 var arm := {}: # somebody else's, on theirs (graft.gd)
 	set(new):
@@ -126,8 +127,8 @@ static func snap(p: CharacterBody3D, floor_now: int, is_away: bool, is_up: bool)
 	out[1] = g.level | Guns.FITS.keys().find(g.get("fit", "")) + 1 << 2
 	out[2] = clampi(roundi(255.0 * p.health / p.max_health), 0, 255)
 	out[3] = int(p.gun.visible and p.stowed < 0.5) | int(p.limbs.arms[0][0].visible) << 1 | int(p.limbs.arms[1][0].visible) << 2 | int(p.down) << 3 | int(is_away) << 4 | int(is_up) << 5 | int(p.suit != null and not p.limbs.hips.visible) << 6 | int(p.reach.in_there()) << 7
-	out[5] = int(p.edge.how in ["over", "hangs", "up"])
 	out[4] = floor_now & 255
+	out[5] = int(p.edge.how in ["over", "hangs", "up"]) | (1 if p.flight.how == "lifted" else 2 if p.flight.how or p.edge.how == "falls" else 0) << 1
 	var feet: Vector3 = p.global_position
 	put_place(out, 6, feet - Vector3.UP * Arena.floor_y(floor_now))
 	var i := START
@@ -169,7 +170,7 @@ static func snap_hands(p: CharacterBody3D) -> PackedByteArray:
 	if palm.visible:
 		all.append([2 if palm.get_child(1).visible else 0, 0, palm])
 	if p.fall.hand:
-		all.append([int(p.fall.side() > 0), 0, p.fall.hand])
+		all.append([int(p.fall.side() > 0) + 2 * int(p.fall.how == "lands"), 0, p.fall.hand])
 	for i: int in p.grabbing.size():
 		all.append([3 - i, 0, p.grabbing[i]])
 	if p.stab.how and is_instance_valid(p.stab.knife) and p.stab.knife.is_visible_in_tree():
@@ -279,6 +280,7 @@ func take(b: PackedByteArray, at: float, floor_here: int, hands := PackedByteArr
 	up = b[3] & 32
 	reaches = b[3] & 128
 	hanging = b[5] & 1
+	aloft = b[5] >> 1 & 3
 	var where: Array[Transform3D] = []
 	for i in PARTS + 2:
 		where.append(Transform3D(Basis(turn_of(b, START + i * 12 + 6)), small(b, START + i * 12)))

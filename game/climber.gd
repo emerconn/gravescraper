@@ -543,7 +543,7 @@ func hangs(delta: float) -> void:
 	far_off = far_off + delta if not can_reach(me) else 0.0
 	if rest > 0 or arena.over:
 		return
-	if arena.player.fall.helpless(): # it lets you get up
+	if arena.player.fall.spared(): # it lets you get up
 		rest = 0.3
 		return
 	if here_for > PATIENCE or far_off > 2.5 and randf() < 0.6:

@@ -347,7 +347,7 @@ func temper(delta: float) -> bool:
 			idle -= delta
 		elif not prey and hoisting < 0:
 			idle -= delta
-		if idle > 0 or prey or hoisting >= 0 or not sees or arena.over or arena.player.fall.helpless():
+		if idle > 0 or prey or hoisting >= 0 or not sees or arena.over or arena.player.fall.spared():
 			return false
 		var what := choose(to.length())
 		if what == "":
@@ -767,7 +767,7 @@ class Hook extends Node3D:
 				var hit: Dictionary = arena.ray(position, next + way * 0.2, Arena.WORLD)
 				position = next if not hit else hit.position
 				var chest: Vector3 = me.position + Vector3.UP * 1.0
-				if chest.distance_to(position) < 0.95 and me.dodged > me.DODGE.safe and not me.down and not me.fall.helpless() and not arena.over:
+				if chest.distance_to(position) < 0.95 and me.dodged > me.DODGE.safe and not me.down and not me.fall.spared() and not arena.over:
 					mood = "has" if me.holds.take("rope", self) else "back" # nobody reels the iron coffin in
 					t = 0
 					had = who.health

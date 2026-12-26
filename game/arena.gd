@@ -2381,7 +2381,7 @@ func listen(delta: float) -> void:
 	ambience.volume_db = Sfx.LEVELS.wind - 45 * debt.still + 6 * player.ledge.over + city.now.wind * 5 - hush_db - cover * 7 + (-2 if Sfx.headphones else 1)
 	if city.kaboom.since < City.Kaboom.LEAVES:
 		ambience.volume_db += 8 * (1 - smoothstep(0, 1.65, absf(city.kaboom.due(player.position))))
-	ambience.volume_db += 7 * returning + player.edge.wind()
+	ambience.volume_db += 7 * returning + player.edge.wind() + player.flight.wind()
 	if gloom > 0 and city.kaboom.since > City.Kaboom.LEAVES:
 		ambience.volume_db -= 36 * gloom
 		rain.volume_db -= 36 * gloom

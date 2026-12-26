@@ -177,6 +177,10 @@ func pairs(a, p) -> void:
 				p.graft.takes(a.Graft.out_of_nothing(a, "brute", p.position - p.basis.z * 1.4 + Vector3.UP * 0.4)),
 		graft = func() -> void: # it's on, and takes your hand by itself as soon as it can have it
 			p.graft.puts_on_at_once("runner"),
+		lifted = func() -> void: # as a friend's gravity gun has you
+			p.flight.kept_out = 0.0
+			p.flight.lifted(-1, p.position + Vector3.UP * 3),
+		landed = func() -> void: p.fall.lands(1.0, Vector3.ZERO),
 	}
 	var arm := ["box", "jaws", "haul"] # one after the other, all in reach.gd
 	check(starts.keys().all(func(k: String) -> bool: return k in Holds.ALL) and starts.size() == Holds.ALL.size(), "each of them is tried")
@@ -208,7 +212,7 @@ func pairs(a, p) -> void:
 			ok = had and p.holds.has(second) == wins and now.has(first) == (not clash or not wins)
 			ok = ok and not now.any(func(x: String) -> bool: return now.any(func(y: String) -> bool: return p.holds.clash(x, y)))
 			if wins and clash and others.has(first):
-				ok = ok and (others[first].gone if others[first] is Somebody else p.reach.how == "" if first in arm else p.edge.how == "" if first == "edge" else others[first].over or [first, second] == ["graft", "nails"])
+				ok = ok and (others[first].gone if others[first] is Somebody else p.reach.how == "" if first in arm else p.edge.how == "" if first == "edge" else p.flight.how != "lifted" if first == "lifted" else others[first].over or [first, second] == ["graft", "nails"])
 			if not p.holds.pulled():
 				ok = ok and p.dragged == Vector3.ZERO
 			both += int(wins and not clash)
@@ -225,6 +229,7 @@ func pairs(a, p) -> void:
 			if p.stab.how:
 				p.stab.finish()
 			clear(a)
+			p.flight.ends()
 			for id: String in ["fist", "rope", "leg", "sewn", "rail", "throat", "club", "collar", "sleeve", "edge", "wrist"] + arm:
 				p.holds.drop(id)
 			if p.axe: # it would come back out of your belt

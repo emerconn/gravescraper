@@ -35,6 +35,8 @@ const ALL := {
 	knocked = {rank = 6, needs = ALL_OF_YOU, leaves = LOOK}, # over, by a friend
 	sewn = {rank = 6, needs = LEGS | FACE, leaves = DODGE | JUMP | LOOK | SHOOT | USE | HURT}, # the arms of the rest of them (heap.gd). V beats it off, and a dodge tears you loose. Parasites wait as long as it has you (leech.gd)
 	edge = {rank = 6.5, needs = LEGS | LEFT, leaves = LOOK | SHOOT | HURT, pace = 0.0}, # you hang from it by one hand (edge.gd). A parasite gets at your face all the same
+	lifted = {rank = 6.6, needs = LEGS, leaves = LOOK | SHOOT | HURT}, # off your feet: a friend's gravity gun has you, or you're flying (flight.gd). It gets you out of nearly everything
+	landed = {rank = 2.5, needs = LEGS, leaves = LOOK | SHOOT | HURT}, # and down again, on one knee (fall.gd)
 	fist = {rank = 5, needs = LEGS | FACE, leaves = DODGE | JUMP | LOOK | SHOOT | USE | HURT}, # the climber's
 	rope = {rank = 4, needs = LEGS, leaves = DODGE | JUMP | LOOK | SHOOT | USE | HURT}, # the hurler's hook. A dodge gets you off it
 	leg = {rank = 4, needs = LEGS, leaves = DODGE | JUMP | LOOK | SHOOT | USE | HURT}, # the stone hand of whoever is the tower (haunt.gd). A dodge tears you loose
@@ -54,6 +56,8 @@ const ALL := {
 	club = {rank = 1, needs = LEFT, leaves = MOVE | DODGE | JUMP | LOOK | SHOOT | HURT}, # and then only their arm (club.gd)
 	collar = {rank = 1, needs = LEFT, leaves = MOVE | DODGE | JUMP | LOOK | SHOOT | HURT}, # or a friend, by it, to pull their arm out of the box
 }
+# These don't need the same of you, and still can't be both: off your feet you can't pull a cord down there, or hold on to a post.
+const APART := {lifted = ["cord", "rail"]}
 
 var me: CharacterBody3D
 var on := {} # those that said so with `take`: what, and who it is. The others are asked where they live
@@ -68,6 +72,7 @@ func has(what: String) -> bool:
 		"floored": return me.fall.how == "down" and me.fall.helpless()
 		"staggered": return me.fall.how == "stagger" and not me.fall.pushed and me.fall.helpless()
 		"knocked": return (me.fall.how == "knocked" or me.fall.how == "stagger" and me.fall.pushed) and me.fall.helpless()
+		"landed": return me.fall.how == "lands" and me.fall.helpless()
 		"face": return me.leech != null and me.stab.how == ""
 		"knife": return me.stab.how != ""
 		"soda", "cord": return me.kit.how == what
@@ -107,7 +112,7 @@ func one_hand() -> bool:
 	return ALL.keys().any(func(held: String) -> bool: return (ALL[held].needs & (LEFT | RIGHT) == LEFT or ALL[held].has("one")) and has(held))
 
 func clash(a: String, b: String) -> bool:
-	return a != b and ALL[a].needs & ALL[b].needs != 0 and not ("edge" in [a, b] and "face" in [a, b])
+	return a != b and (ALL[a].needs & ALL[b].needs != 0 or a in APART.get(b, []) or b in APART.get(a, [])) and not ("edge" in [a, b] and "face" in [a, b])
 
 # Whether it could have you now. If not, it has to wait, or miss.
 func free_for(what: String) -> bool:
@@ -139,7 +144,7 @@ func drop(what: String) -> void:
 		"face": me.leech.slip()
 		"knife": me.stab.lose()
 		"pocket", "soda", "cord": me.kit.cancel()
-		"knocked": me.fall.how = ""
+		"knocked", "landed": me.fall.how = ""
 		_:
 			if on.has(what):
 				var who: Variant = on[what]

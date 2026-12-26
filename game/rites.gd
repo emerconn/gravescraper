@@ -86,7 +86,7 @@ func turn_on_you(delta: float) -> void:
 		return
 	var off: Vector3 = arena.player.position - position
 	var far := Vector2(off.x, off.z).length()
-	if far < CORNERED and absf(off.y) < 2 and sees and not arena.player.fall.helpless():
+	if far < CORNERED and absf(off.y) < 2 and sees and not arena.player.fall.spared():
 		if fierce <= 0:
 			if casting >= 0:
 				stop_casting()

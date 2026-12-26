@@ -346,7 +346,7 @@ func runs_at_you(delta: float) -> bool:
 	var ahead := (to * Vector3(1, 0, 1)).normalized()
 	if act < 0:
 		e.speed = lerpf(w.most, w.speed, clampf((far - 4) / 13, 0, 1)) + minf(arena.wave * 0.04, 0.7) + 1.4 * float(fuse > 0)
-		if far > (BEAT.near if not e.crawling else 2.2) or rest > 0 or absf(to.y) > 1.2 or not e.sees or arena.over or p.fall.helpless() or p.down:
+		if far > (BEAT.near if not e.crawling else 2.2) or rest > 0 or absf(to.y) > 1.2 or not e.sees or arena.over or p.fall.spared() or p.down:
 			return false
 		act = 0.0
 		arena.play_for_all("scream", e.position + Vector3.UP, 0.8, 4)

@@ -864,7 +864,7 @@ func hunts(_before: float, delta: float) -> void:
 			unseen = LOST / 2
 			stuck_for = 0.0
 		return
-	var helpless: bool = arena.player.fall.helpless() and dist < KEEPS_OFF
+	var helpless: bool = arena.player.fall.spared() and dist < KEEPS_OFF
 	var full := fastest()
 	var stalks: bool = there and sees and dist < NEAR and not is_blind() and absf(prey.y - position.y) < 1.7 and links.size() > 1 and not helpless
 	rear = move_toward(rear, (STANDS + 0.05 * sin(clock * 1.7)) if stalks else 0.0, delta * (1.5 if stalks else 1.0))
@@ -1091,7 +1091,7 @@ func holds(_before: float, delta: float) -> void:
 		p.rotation.y += clampf(turn, -1, 1) * minf(9 * delta, absf(turn)) * arena.hud.movement.value
 	p.camera.rotation.x = lerpf(p.camera.rotation.x, clampf(atan2(it.y, Vector2(it.x, it.z).length()), -0.3, 0.3), 1 - exp(-5 * delta * arena.hud.movement.value))
 	var off: Vector3 = (p.position - position) * Vector3(1, 0, 1)
-	if hands_left() < 1 or grip <= 0 or t > HOLDS.most or p.dodging > 0 or p.suit or p.down or p.fall.helpless() or off.length() > reach_out() + 1.6 or arena.over:
+	if hands_left() < 1 or grip <= 0 or t > HOLDS.most or p.dodging > 0 or p.suit or p.down or p.fall.spared() or off.length() > reach_out() + 1.6 or arena.over:
 		lets_go(true)
 		return
 	face_prey(6 * delta)

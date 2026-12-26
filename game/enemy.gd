@@ -1044,7 +1044,7 @@ func _physics_process(delta: float) -> void:
 		dir = flat.normalized().cross(Vector3.UP) * strafe
 		if dist < shy:
 			dir -= flat.normalized()
-	elif arena.player.fall.helpless(): # what's left of them after a KABOOM waits until you're on your feet
+	elif arena.player.fall.spared(): # what's left of them after a KABOOM waits until you're on your feet
 		dir = -flat * float(dist < KEEPS_OFF)
 	elif dist > MELEE_RANGE * 0.7 or not sees or kept > 0 or absf(to.y) > 1.7: # it may stand right above you, or below
 		dir = flat

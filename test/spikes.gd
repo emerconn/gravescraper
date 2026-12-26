@@ -80,6 +80,18 @@ for id: String in ["pistol", "sawed_off", "smg", "revolver", "rifle", "nail_gun"
 		player.shoot(player.weapon())
 		await get_tree().create_timer(0.12).timeout
 	await watch.call("firing the " + id, 0.7)
+await crowd.call(16) # you're the one who's thrown: off the floor and down among them, and by a friend, through all of them
+player.camera.rotation.x = -1.35
+player.shoot(player.guns[0])
+await watch.call("kicking yourself off the floor", 0.5)
+player.velocity = -player.basis.z * 9 + Vector3.DOWN * 9
+await watch.call("and down among them", 1.6)
+await crowd.call(16)
+player.flight.lifted(-1, player.position + Vector3.UP * 3)
+await watch.call("a friend's gun has you", 1.0)
+player.flight.thrown([player.position * Vector3(1, 0, 1) + Vector3(0, 0.95, -11)], true, player.position + player.basis.z * 4)
+await watch.call("through all of them", 1.6)
+player.camera.rotation.x = 0
 for fit: String in Guns.FITS: # and with everything the gunsmith has
 	await crowd.call(12)
 	player.guns.assign([Guns.make(Guns.FITS[fit].gun, 0, fit), Guns.make("pistol")])

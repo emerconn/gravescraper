@@ -24,6 +24,7 @@ var going := Vector3.ZERO # how fast it means to go; every step adds and takes s
 var wild := 0.0 # 1 when it runs on its knuckles
 var charging := false
 var kneeling := 0.0
+var winded := 0.0 # seconds until it gets its breath back: somebody came at its chest, boots first
 var teeter := 0.0
 var over := Vector3.ZERO # which way the edge is
 var guard := -9.0 # seconds left of holding an arm up; below 0, since it did
@@ -285,6 +286,14 @@ func stagger(way: Vector3, power: float) -> void:
 		push *= 0.5
 		going = Vector3.ZERO
 
+# Down on a knee for two seconds, with all its air gone. It doesn't make it any wilder.
+func buckles() -> void:
+	if kind == "brute" and not crawling and health > 0 and not parts:
+		winded = 2.4
+		strike = 9.0
+		attack = maxf(attack, 2.6)
+		guard = 0
+
 func hurt(amount: int, head := false) -> void:
 	super(amount, head)
 	if head and health > 0 and kind == "brute" and rage <= 0 and guard < -GUARD.rest and not crawling:
@@ -312,6 +321,20 @@ func temper(delta: float) -> bool:
 		walk()
 		if teeter <= 0:
 			stumble(-over * 2.2, 0.8)
+		return true
+	if winded > 0:
+		winded -= delta
+		var was := kneeling
+		kneeling = move_toward(kneeling, float(winded > 0.45), delta * (7 if winded > 0.45 else 3))
+		if was < 0.9 and kneeling >= 0.9:
+			arena.play("kneel", position, 0.78)
+			puff(position, 1.4)
+			sag.speed.y -= 1.5
+		going = going.move_toward(Vector3.ZERO, 8 * delta)
+		velocity = Vector3(going.x, velocity.y - 18 * delta, going.z)
+		move_and_slide()
+		stride += delta
+		walk()
 		return true
 	var before := rage
 	if rage <= 0:
@@ -618,7 +641,7 @@ func rattle(at: Vector3, reach_of: float, hard: float) -> void:
 # --- What bosses of this weight share ---
 
 func calm() -> bool:
-	return act == "walk" and super()
+	return act == "walk" and winded <= 0 and super()
 
 func taken_over() -> void:
 	act = "walk"

@@ -281,7 +281,7 @@ func watch(delta: float) -> void:
 		stopped = false
 	if me.is_on_floor():
 		jumped = false
-	if how or me.suit or me.down or arena.over:
+	if how or me.suit or me.down or arena.over or me.flight.how: # that has its own way of getting you here
 		pinned = 0.0
 		return
 	leans_on(delta)
@@ -392,6 +392,7 @@ func sways(way: Vector3) -> void:
 # --- Over ---
 
 func goes(e: Dictionary, what: String) -> bool:
+	var his: Node3D = me.flight.throat_you_had() # he comes along
 	if not me.holds.take("edge", self):
 		return false
 	foot = e.foot
@@ -468,6 +469,7 @@ func goes(e: Dictionary, what: String) -> bool:
 	arena.hud.learn.call("edge")
 	if arena.coop:
 		arena.coop.net.tell("hangs", [arena.wave])
+	me.flight.takes_along(his)
 	return true
 
 # Your hand is on the stone. On your way over it slides first, and then it holds.

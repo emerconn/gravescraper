@@ -490,6 +490,7 @@ func stand_at(a, p, at: Vector3) -> void:
 	clear(a)
 	if p.edge.how: # something before this threw you off the roof
 		p.edge.ends()
+	p.flight.ends()
 	p.edge.flung_for = 0.0
 	p.edge.left_at = Vector3.ZERO
 	p.position = at

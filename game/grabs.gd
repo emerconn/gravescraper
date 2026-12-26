@@ -87,8 +87,12 @@ func says(kind: String, thing: Variant) -> String:
 # What the paper tag says: about this, or about what has you.
 func tag() -> String:
 	var urgent: String = me.holds.says()
+	if not urgent:
+		urgent = me.flight.risk()
 	var said := urgent if urgent else says(what, it) if what else ""
-	return said if said else me.edge.offers()
+	if not said:
+		said = me.edge.offers()
+	return said if said else me.flight.tag()
 
 # A line under that.
 func more() -> Array[String]:

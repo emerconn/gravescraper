@@ -77,7 +77,7 @@ const ALL := {
 		pap = {name = "THE LAST VOLT", what = "lightning jumps to 14 zombies", damage = 600, chain = 14, mag = 16, reserve = 96},
 	},
 	gravity = {
-		weight = 7.5, name = "GRAVITY GUN", what = "pulls them in, then hurls them", wonder = true, mode = "well", damage = 250, radius = 7.0, delay = 0.35, mag = 4, reserve = 24, reload = 2.4, glow = "b06bff",
+		weight = 7.5, name = "GRAVITY GUN", what = "hurls them, a friend, or yourself", wonder = true, mode = "well", damage = 250, radius = 7.0, delay = 0.35, mag = 4, reserve = 24, reload = 2.4, glow = "b06bff",
 		muzzle = -0.45,
 		pap = {name = "EVENT HORIZON", what = "pulls from much further away", damage = 800, radius = 11.0, mag = 8, reserve = 40},
 	},
