@@ -1839,3 +1839,19 @@ static func current_voice(r: Dictionary) -> void:
 			chops.n.append([t, duration, 0.55, 2110, 491, 310, 0.004, 22])
 			t += duration + randf_range(0.008, 0.041)
 		r.strangled.append(take(["hurt", "snarl", "groan"][i], chops, 0.36, i))
+
+static func empties(r: Dictionary) -> void:
+	# Rim, hollow wall, then the mouth. The small ones lose their ring first.
+	for shell: Array in [["cannon_brass", 647.0, 0.42, 91.0], ["belt_brass", 1142.0, 0.26, 155.0], ["drone_brass", 2340.0, 0.16, 271.0]]:
+		var hz: float = shell[1]
+		var tail: float = shell[2]
+		var weight: float = shell[3]
+		var choices := []
+		for i in 3:
+			var tilt := randf_range(0.94, 1.07)
+			var lip := randf_range(0.012, 0.031)
+			choices.append(take("casing", mix([blow(0, 0.11, 1.14, 4870, weight),
+				ring(0, tail, 0.82, hz * tilt), ring(0.002, tail * 0.63, 0.57, hz * tilt * 1.84),
+				blow(lip, 0.054, 0.72, 6670, weight * 1.48), ring(lip, tail * 0.68, 0.71, hz * 1.28),
+				ticks(lip + 0.021, tail * 0.5, 0.27, hz * 1.72, 4, 1)]), 0.41 + i * 0.12, i))
+		r[shell[0]] = choices

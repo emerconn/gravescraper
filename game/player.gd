@@ -1381,9 +1381,7 @@ func shoot(g: Dictionary) -> void:
 	flash_mesh.position.x = hands[hand].position.x
 	if s.has("shells"): # the empty one flies out, and hits the floor
 		var side := 1.0 - 2.0 * hand
-		var lands: float = arena.brass.out(g.id, gun.global_transform * Vector3(flash_mesh.position.x + 0.05 * side, 0.03, -0.06), camera.global_basis.x * side, velocity)
-		if lands > 0:
-			get_tree().create_timer(lands, false).timeout.connect(arena.play.bind("casing"))
+		arena.brass.out(g.id, gun.global_transform * Vector3(flash_mesh.position.x + 0.05 * side, 0.03, -0.06), camera.global_basis.x * side, velocity)
 	if fire.kind and not flinging and not s.has("hushed"):
 		fire.position = flash_mesh.position
 		fire.go()

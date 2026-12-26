@@ -27,6 +27,8 @@ How to run them is in [AGENTS.md](../AGENTS.md). This is what each of them does.
 
 - `--fight=pillow` compares the SMG with and without Dead Man's Pillow. It checks the shot ends before the next, even at level II, and a friend's shot stays dry.
 
+- `--fight=brass` listens for the four sizes at first contact and checks the one thrown off the roof stays quiet.
+
 ## Files
 
 | File | What it does |

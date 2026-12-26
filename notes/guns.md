@@ -27,6 +27,8 @@ paths:
 - **The bow** comes up first, then the string comes back to your cheek. `loosed` is how far it was drawn when you let go: the string hand flies open from there, back over your shoulder for the next arrow.
 - **What attachments do to zombies**, for anything else that wants it: `smith.light` sets somebody on fire, which hurts, spreads and ends in a black body (it uses the KABOOM's flames and its one light), `electrify` puts them in the circuit, `e.hark` makes them stand still and listen, and `e.lose_track` lets them wander off without knowing where you are. The last two only work on the machine that moves the zombie, so friends are told (`toll`, `smothered`, `lit` in `coop.gd`). Planned next: a skill tree that unlocks options more than power.
 
+- `brass.out` schedules the sound at first contact for every gun, including friends. The shader and the sound share the flight time and velocity. No ground, no clink. The Apache, belt and drone have different cases.
+
 ## Files
 
 | File | What it does |

@@ -525,7 +525,7 @@ func warm_up() -> void:
 		b.smoke = smokes
 		b.life = 6.0
 	gush.throw("jet", here, Vector3.UP * 0.01, 0.0005, 0.1, 6.0)
-	brass.out("pistol", here, Vector3.RIGHT)
+	brass.out("pistol", here, Vector3.RIGHT, Vector3.ZERO, false)
 	splat(player.position + Vector3.FORWARD * 3, Vector3.UP, 0.02)
 	var letters := hud.letters()
 	hud.add_child(letters)

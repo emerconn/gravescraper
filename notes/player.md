@@ -15,6 +15,8 @@ paths:
 - **The free hand** (`touch`) by itself lets go only of the guns in `LIGHT`, never of one that needs both hands (that takes F, see `holds.gd`): on a railing or a wall when nobody's shooting, or against a zombie that's nearly on you (`hold_off`). That one (`kept` in `enemy.gd`) comes right up to you, leans on your fist and snaps past it, and your fist goes exactly where its jaw or shoulder goes (`contact`). No random shaking and no wrist bent back: the user called both fake. It's only for show, it can still hit you. The hand on the gun hides while it's out, so you never have three. Whatever needs both hands goes in `hand_free`.
 - **Getting out of trouble:** C dodges (`dodge`, then `lunge`: one long, low stride of over 4 m that ends with a foot slamming down; nothing hits you for most of it) and V hits with the gun (`melee`; `strike` moves the gun: pistols whip with the right hand alone, everything longer drives its butt into them, as the user asked). Both cost stamina, like sprinting, because the user wants the game tense, not run and gun. `stagger` in `enemy.gd` knocks a zombie off balance and spoils what it was about to do. In a browser never use Ctrl for anything: Ctrl and W closes the tab.
 
+- `brass.out` owns the sound of spent cases. Never schedule another one from the trigger.
+
 ## Files
 
 | File | What it does |

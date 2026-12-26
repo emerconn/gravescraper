@@ -33,6 +33,8 @@ paths:
 
 - `outside_shot` keeps a friend's `gun_pillow` on World. The rooftop and street echoes would fill the gaps between shots.
 
+- The empty case thrown to warm the shader is silent.
+
 ## Files
 
 | File | What it does |

@@ -74,7 +74,7 @@ static func shell() -> ArrayMesh:
 	return tool.commit()
 
 # Out of this gun, at a place, to its right, while whoever holds it moves. Returns when you hear it land, or -1 if it never does.
-func out(id: String, at: Vector3, right: Vector3, speed := Vector3.ZERO) -> float:
+func out(id: String, at: Vector3, right: Vector3, speed := Vector3.ZERO, audible := true) -> float:
 	if arena.wave != floor_now: # up or down
 		floor_now = arena.wave
 		only(arena.floor_y(floor_now) - 4, arena.floor_y(floor_now) + 5.4)
@@ -96,7 +96,18 @@ func out(id: String, at: Vector3, right: Vector3, speed := Vector3.ZERO) -> floa
 		lands = 99.0
 	var fast: float = absf(v.y - G * minf(lands, 3)) * randf_range(0.2, 0.32)
 	swarm.add(Transform3D(v, Vector3(arena.bits.clock, 0, 0), Vector3(of[0], of[1], ground.position.y + 0.004 if ground else 0.0), at), Color(of[2]), Color(lands, randi() % 1000, fast, 0), INF)
+	if audible and ground:
+		var cue: String = {cannon = "cannon_brass", minigun = "belt_brass", drone = "drone_brass"}.get(id, "casing")
+		var contact := at + Vector3(v.x, 0, v.z) * lands
+		contact.y = ground.position.y
+		get_tree().create_timer(lands, false).timeout.connect(clink.bind(cue, contact, arena.wave))
 	return lands if ground else -1.0
+
+func clink(cue: String, at: Vector3, floor_number: int) -> void:
+	if arena.wave != floor_number or arena.over or not is_inside_tree():
+		return
+	if at.distance_squared_to(arena.player.camera.global_position) < 484:
+		arena.play(cue, at)
 
 # Those that lie between these heights are still there.
 func only(low: float, high: float) -> void:

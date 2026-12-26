@@ -804,6 +804,20 @@ func encounter(a, which: String) -> bool:
 				put.call("walker" if i % 2 == 0 else "runner", i % 3 - 1, 2.0 + i * 0.61)
 			a.shock.discharge(p.position + Vector3(0, 1.4, -2.7))
 			await create_timer(5.4).timeout
+		"brass":
+			var at: Vector3 = a.by_stairs(0, 6.5) + Vector3.UP * 1.3
+			p.position = at - Vector3.UP * 1.3
+			for pair in [["pistol", "casing"], ["drone", "drone_brass"], ["minigun", "belt_brass"], ["cannon", "cannon_brass"]]:
+				a.heard.erase(pair[1])
+				var lands: float = a.brass.out(pair[0], at, Vector3.RIGHT)
+				assert(lands > 0 and pair[1] not in a.heard)
+				await create_timer(lands + 0.13).timeout
+				assert(pair[1] in a.heard)
+				await create_timer(0.43).timeout
+			a.heard.erase("cannon_brass")
+			assert(a.brass.out("cannon", at + Vector3.RIGHT * 300, Vector3.RIGHT) < 0)
+			await create_timer(0.97).timeout
+			assert("cannon_brass" not in a.heard)
 		"blood":
 			var at: Vector3 = p.position + Vector3.UP
 			a.blood_lands(at, Vector3.RIGHT, 2.6)
