@@ -11,7 +11,9 @@ func _initialize() -> void:
 			await rules()
 			await edges()
 		["high"]: await high_up()
-		["inside"]: await indoors()
+		["inside"]:
+			await indoors()
+			await gets_up()
 		["rig"]: await rigs()
 		["goals"]: await goals()
 		["bot"]: await bot()
@@ -2259,6 +2261,77 @@ func toys() -> void:
 	check(stand.price() == 0 and stand.item == "pit", "and the first one is free")
 	stand.use()
 	check(kit.have.has("pit") and stand.price() == kit.ALL.pit.price, "but only the first ($%d)" % stand.price())
+	a.free()
+
+# Off the floor again, however they came to lie there.
+func gets_up() -> void:
+	var a: Node3D = await new_game(true)
+	var p = a.player
+	a.timer = INF
+	p.god = true
+	p.position = Vector3(30, 0, 30)
+	var bad := []
+	var ways := {}
+	for kind: String in ["walker", "runner", "spitter", "host", "brute", "summoner", "floater", "walker without legs"]:
+		for lies: String in ["belly", "back", "side", "sits"]:
+			clear(a)
+			a.alive = 100
+			for b in get_nodes_in_group("bodies") + get_nodes_in_group("gibs"):
+				b.free()
+			var e = dummy(a, Vector3(16, 0, 14), kind.split(" ")[0])
+			e.rotation.y = randf() * TAU
+			if "without" in kind:
+				e.sever(2, Vector3.UP)
+				e.lose(2)
+			await frames(3)
+			e.limp()
+			var turned: Basis = {belly = Basis(Vector3.RIGHT, -PI / 2), back = Basis(Vector3.RIGHT, PI / 2), side = Basis(Vector3.BACK, PI / 2), sits = Basis()}[lies].rotated(Vector3.UP, randf() * TAU)
+			for b in e.parts: # laid down like that, all of it
+				b.transform = Transform3D(turned, Vector3(16, 0.45, 14)) * (Transform3D(Basis(), -e.position - Vector3.UP * 0.9) * b.transform)
+				b.linear_velocity = Vector3.ZERO
+			var hull_was := [e.hull.position.y, e.hull.shape.height]
+			var health: int = e.health
+			var secs := 0.0
+			var jumps := 0.0
+			var worst := []
+			var was := []
+			for i in 60 * 9:
+				await physics_frame
+				if e.rouse:
+					ways[e.rouse.keys[0] == e.GetUp.SUPINE] = true
+					secs += 1.0 / 60
+					var now := [1, 8, 10, 7, 9].map(func(k: int) -> Vector3: return e.pieces[k].mesh.global_position if not e.pieces[k].has("gone") else Vector3.ZERO)
+					if was:
+						for k in now.size():
+							if now[k].distance_to(was[k]) / e.size > jumps:
+								jumps = now[k].distance_to(was[k]) / e.size
+								worst = [k, e.rouse.n, snappedf(e.rouse.t, 0.01)]
+					was = now
+				elif secs > 0:
+					break
+			await frames(40)
+			var ok: bool = e.parts.is_empty() and e.getting_up <= 0 and e.health == health and secs > (0.5 if "without" in kind or kind == "runner" else 1.0) and secs < 5.0 and jumps < 0.2 \
+				and absf(e.position.y) < 0.2 and Vector2(e.position.x - 16, e.position.z - 14).length() < 2.5
+			if "without" not in kind:
+				ok = ok and (e.pieces[1].mesh.global_position.y > 1.0 * e.size) and absf(e.hull.position.y - hull_was[0]) < 0.01 and absf(e.hull.shape.height - hull_was[1]) < 0.01
+			if not ok:
+				bad.append([kind, lies, "%.1f s" % secs, "%.2f m at once" % jumps, worst, e.position, e.pieces[1].mesh.global_position.y, e.hull.position.y, hull_was])
+	check(bad.is_empty() and ways.size() == 2, "whoever lies there gets up, off the belly or the back, and nothing of them jumps %s" % [bad.slice(0, 9)])
+	# Hit while it's at it
+	clear(a)
+	a.alive = 100
+	var e = dummy(a, Vector3(16, 0, 14))
+	e.limp()
+	for i in 300:
+		await physics_frame
+		if e.rouse and e.rouse.n > 1:
+			break
+	check(e.rouse != null and e.hull.rotation.x > 1, "what shots meet lies on the floor as well")
+	e.launch(Vector3.BACK, 7)
+	await frames(3)
+	check(e.rouse == null and not e.parts.is_empty() and absf(e.hull.rotation.x) < 0.01, "and it can be thrown halfway up")
+	await frames(60 * 7)
+	check(e.parts.is_empty() and e.rouse == null and e.getting_up <= 0 and e.pieces[1].mesh.global_position.y > 1.0, "and gets up again")
 	a.free()
 
 # Three in the air at once.

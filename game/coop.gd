@@ -487,6 +487,9 @@ func give_up(e: Enemy, to: int) -> void:
 	e.impact = 0
 	e.ram = 0
 	e.getting_up = 0
+	if e.rouse:
+		e.rouse.lets_go()
+		e.rouse = null
 	e.toppling = 0
 	e.reeling = 0
 	e.pinned = 0

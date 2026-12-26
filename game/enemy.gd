@@ -13,6 +13,7 @@ const Orb := preload("res://game/orb.gd")
 const Gore := preload("res://game/gore.gd")
 const Bodies := preload("res://game/bodies.gd")
 const Boss := preload("res://game/boss.gd")
+const GetUp := preload("res://game/getup.gd")
 # Pieces: chest, head, then left thigh, left upper arm, right thigh, right upper arm, then the hips, then what hangs
 # from those thighs and arms in the same order: shin with foot, forearm with hand. Slicing adds halves at the end.
 const HIPS := 6
@@ -54,7 +55,6 @@ const LOSE := [0.35, 0.45, 0.65, 0.6, 0.65, 0.6, 0.4, 0.6, 0.5, 0.6, 0.5, 0.6, 0
 const BOSS_LEAST := 0.7 # bosses keep this much of everything but their arms, or you'd shoot off a leg and that would be it
 const TOSS_TIME := 0.5 # a throw keeps pushing this long, so it gets over the edge
 const FLUNG := 38.0 # how fast the gravity gun throws them, in m/s
-const GET_UP := 0.4
 const BODY_TIME := 16.0 # how long the dead lie around
 const FALL := 6.0 # this far below the floor counts as thrown off the roof
 const OVERKILL := 1.2 # this many times its full health in a quarter second blows it apart
@@ -102,6 +102,7 @@ var brood: Node3D # what moves about inside a host
 var charge := 3.0 # seconds until a boss does something special
 var slow := 0.0 # seconds left of each of these
 var pinned := 0.0
+var rouse: RefCounted # getup.gd, while it gets off the floor
 var stake: RefCounted # stake.gd, while a bolt holds it to a wall
 var spared := 0 # health that a hit has to leave it
 var frozen := 0.0
@@ -848,7 +849,11 @@ func _physics_process(delta: float) -> void:
 		topple(delta)
 		return
 	if getting_up > 0:
-		getting_up -= delta
+		if rouse:
+			clock += delta
+			rouse.step(delta)
+		else:
+			getting_up -= delta
 		return
 	if frozen > 0 and sliding:
 		glide(delta)
@@ -2137,6 +2142,9 @@ func limp(joined := true) -> void:
 	dying = 0
 	toppling = 0
 	getting_up = 0
+	if rouse:
+		rouse.lets_go()
+		rouse = null
 	pinned = 0
 	for piece in pieces:
 		if piece.has("gone"):
@@ -2501,8 +2509,8 @@ func gather() -> void:
 	parts.clear()
 	joints.clear()
 
-# Its body parts swing back into place while it gets to its feet.
-func stand(time := GET_UP) -> void:
+# It gets to its feet (getup.gd). With a time, its body parts only swing back into place for so long.
+func stand(time := 0.0) -> void:
 	var floor_hit: Dictionary = arena.ray(parts[0].position, parts[0].position + Vector3.DOWN * 6, Arena.SOLID | Arena.ROOF) # that far, because it may hang over the edge of a hole in the ceiling
 	if not floor_hit:
 		return
@@ -2510,19 +2518,22 @@ func stand(time := GET_UP) -> void:
 		arena.shell.drop(arena.cell_of(floor_hit.position), Vector3(0.01, -1, 0))
 		resting = 0
 		return
-	position = floor_hit.position
 	set_hull()
+	if time > 0:
+		position = floor_hit.position
+	else:
+		rouse = GetUp.new(self, floor_hit.position)
 	gather() # after moving, so the parts stay where they lie
 	velocity = Vector3.ZERO
-	standing = create_tween().set_parallel()
-	for piece in pieces:
-		if piece.has("gone"):
-			continue
-		standing.tween_property(piece.node, "transform", piece.get("rest", piece.node.transform), time)
+	if time > 0:
+		standing = create_tween().set_parallel()
+		for piece in pieces:
+			if not piece.has("gone"):
+				standing.tween_property(piece.node, "transform", piece.get("rest", piece.node.transform), time)
 	hull.disabled = false
 	thrown = false
 	ram = 0
-	getting_up = time
+	getting_up = maxf(time, 0.01)
 	think = 0
 
 # --- Raised by a necromancer ---
