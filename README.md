@@ -15,6 +15,9 @@ A zombie shooter in the browser. Fight your way up an endless tower with no ceil
 - From floor 3 on, what you shoot off isn't gone: it crawls to a grave, and goes up the tower with you. Stamp on it, or what climbs out is made of all of it.
 - Floor 7 hangs from a crane on four chains, and leans to where the weight is. Two of the chains are yours to shoot.
 - Every fifth floor has a boss. Zombies get tougher as you climb, but some guns can throw them off the roof.
+- **There is a way out.** A dead boss leaves its bell by the stairs. Hit it twice and the tower comes down, with you running ahead of it, floor by floor, down to your own grave. The higher you ring it, the longer the way.
+- Running out of health isn't the end yet: they drag you to the edge by your leg. Shoot them off it, or fall past your own floors and get in through a window, one floor down, in the dark.
+- Some of them wear what you want: a warhead that burns the city, belts of ammunition, an axe in the skull. The gravity gun throws them, your friends, and you.
 - About half of those you throw off climb back up the outside, without whatever you had shot off them. Walk on into the parapet and look down.
 - They come in tides. First everybody stands still and listens, and the lamps on one side go out towards you. Or ring the bell yourself and have all of them at once: dead before it hangs still, and you may take one more coffin.
 - Shots take off chunks, limbs and heads. Zombies that lose a leg crawl.

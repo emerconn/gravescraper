@@ -173,6 +173,7 @@ var aim := 0.0 # 0 from the hip, 1 looking down the sights
 var gun := Node3D.new()
 var limbs: Limbs
 var flash := OmniLight3D.new()
+var glimmer := OmniLight3D.new() # on a dark floor you still see what you're about to walk into, a few steps around you
 var flash_mesh := Arena.mesh_box(Vector3(0.09, 0.09, 0.09), Arena.glow(Color("ffd070"), 6))
 var flash_time := 0.0
 var fall := Fall.new(self) # thrown off your feet
@@ -264,6 +265,12 @@ func _ready() -> void:
 	flash_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	flash.omni_range = 7
 	flash_mesh.add_child(flash)
+	glimmer.omni_range = 5.5
+	glimmer.omni_attenuation = 0.35
+	glimmer.light_color = Color("8fb0e0")
+	glimmer.light_specular = 0
+	glimmer.position.y = 0.25
+	camera.add_child(glimmer)
 	gun.add_child(flash_mesh)
 	camera.add_child(gun)
 	limbs = Limbs.new(self)
@@ -410,6 +417,8 @@ func _process(delta: float) -> void:
 	flight.show(delta)
 	head.position = basis.inverse() * behind + shown_was[1].lerp(shown[1], t)
 	head.rotation = shown_was[2].lerp(shown[2], t) + carry.at * arena.hud.movement.value
+	glimmer.visible = arena.gloom > 0.02
+	glimmer.light_energy = 0.5 * arena.gloom
 	if edge.how:
 		edge.show(t, delta)
 	elif edge.helping:

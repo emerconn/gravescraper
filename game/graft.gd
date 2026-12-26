@@ -256,7 +256,9 @@ class Loose extends Node:
 			var way: Vector3 = who.position - b.position
 			if absf(way.y) < 1.6 and way.length() < HEARS and (to == Vector3.ZERO or way.length() < to.length()):
 				to = way
-		if to == Vector3.ZERO or (to * FLAT).length() < 1.3: # it has you, or nobody's there
+		if arena.player.last.lies() and to and (to * FLAT).length() < 2.4: # they're dragging you: on your lap it would be between you and them
+			to = -to
+		if to == Vector3.ZERO or (to * FLAT).length() < 1.3 and not arena.player.last.lies(): # it has you, or nobody's there
 			b.apply_impulse(Vector3(randfn(0, 0.4), randf_range(0.6, 1.3), randfn(0, 0.4)) * b.mass, Vector3(randf_range(-0.2, 0.2), 0, randf_range(-0.2, 0.2)))
 			return
 		var way := (to * FLAT).normalized()
@@ -510,6 +512,11 @@ func dress() -> void:
 	var a: Transform3D
 	var b: Transform3D
 	var root: Vector3 = eyes * ROOT # it always goes on to where you can't see it any more
+	if me.reach.much > 0: # with your shoulder against the mystery box: from there, and over all of your own arm
+		var yours: Vector3 = eyes.affine_inverse() * me.limbs.arms[1][0].global_transform * Vector3(0, 0, -Limbs.UPPER / 2)
+		root = root.lerp(eyes * Vector3(yours.x * 0.5 - 0.16, -0.62, maxf(yours.z, -0.4) + 0.62), me.reach.much)
+		me.limbs.arms[1][0].hide()
+		me.limbs.cape.hide()
 	a = sleeve(root, joint, right, big)
 	b = along(joint - way * 0.05 * big, joint + way * (longer - 0.05 * big), right, big)
 	if bent > 0: # its fist where yours is, and the rest of it behind that
@@ -576,7 +583,7 @@ func flow(delta: float) -> void:
 	delta = minf(delta, 0.05)
 	var way := way_of(arm)
 	bent = move_toward(bent, float(not own()), delta / 0.16)
-	small = move_toward(small, 0.56 if me.holds.both_hands() else 0.86, delta * 3)
+	small = move_toward(small, 0.56 if me.holds.both_hands() or me.reach.much > 0 else 0.86, delta * 3)
 	braced = move_toward(braced, float(cradling()), delta / 0.16)
 	var eyes: Transform3D = me.camera.global_transform
 	var to: Array = REST[arm.does].duplicate()
@@ -594,6 +601,11 @@ func flow(delta: float) -> void:
 	elif cradling():
 		to = CRADLE.duplicate()
 		firm = 1.6
+	elif me.last.lies(): # out to your left on the floor, and it comes along behind: anywhere else it would bury your gun
+		var turn := Basis(Vector3.UP, eyes.basis.get_euler().y)
+		var low: float = me.position.y + 0.14 - eyes.origin.y
+		to = [eyes.affine_inverse() * (eyes.origin + turn * Vector3(-0.42, low + 0.1, -0.16)), eyes.basis.inverse() * (turn * Vector3(-0.8, -0.06, -0.42 + sin(clock * 5) * 0.06))]
+		firm = 2.0
 	elif shields():
 		to = [Vector3.ZERO, against_the_light(eyes)]
 		to[0] = to[1] * 0.98 + Vector3(-0.16, -0.02, 0) # where its fist goes
@@ -721,7 +733,7 @@ func step(delta: float) -> void:
 	if arena.over:
 		return
 	if not me.holds.has("graft"): # something else had your hand
-		if me.holds.free_for("graft") and me.reloading <= 0 and not me.suit and not me.fall.spared() and me.stowed < 0.3:
+		if me.holds.free_for("graft") and me.reloading <= 0 and not me.suit and (not me.fall.spared() or me.last.lies()) and me.stowed < 0.3:
 			me.holds.take("graft", self)
 			me.limbs.hold_on(palm, "fist")
 			hand.at = me.camera.global_transform.affine_inverse() * me.limbs.arms[1][1].global_position
@@ -749,7 +761,7 @@ func step(delta: float) -> void:
 		drags(delta)
 
 func lives(delta: float) -> void:
-	if wakes > 0 or since < 2 or me.held_for > 0 or me.aim > 0 or me.reloading > 0 or pulling > 0 or me.dash > 0.4 or shields() or me.grabs.what in ["shop", "arm"]:
+	if wakes > 0 or since < 2 or me.held_for > 0 or me.aim > 0 or me.reloading > 0 or pulling > 0 or me.dash > 0.4 or shields() or me.last.lies() or me.grabs.what in ["shop", "arm"]:
 		mood = ""
 		next_mood = maxf(next_mood, 3.5)
 		return
@@ -797,7 +809,7 @@ func finds_kin() -> bool:
 
 # F, kept down: you pull out the nails, one by one, and it lies there again.
 func pulls(delta: float) -> void:
-	if not Input.is_action_pressed("use") or me.grabs.what != "" or me.grabs.pressed < 0.24 or me.grabs.pressed > 3 or me.held_for > 0:
+	if not Input.is_action_pressed("use") or me.last.lies() or me.grabs.what != "" or me.grabs.pressed < 0.24 or me.grabs.pressed > 3 or me.held_for > 0:
 		pulling = 0.0
 		return
 	pulling += delta
@@ -969,7 +981,7 @@ func let_go() -> void:
 
 # When there's somebody to hit, or you've just got it, and never over what F is about to buy.
 func says() -> String:
-	if how != "on" or me.blow < 1 or blow or mood or shields() or pulling > 0 or me.aim > 0 or me.grabs.what not in ["", "throat"]:
+	if how != "on" or me.last.lies() or me.blow < 1 or blow or mood or shields() or pulling > 0 or me.aim > 0 or me.grabs.what not in ["", "throat"]:
 		return ""
 	if arena.hud.learnt("graft " + arm.does) < TEACHES and (t < 5 or wakes > 0):
 		return {fist = "[V] Hit them with it", claws = "[V] Slash them"}[arm.does]

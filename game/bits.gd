@@ -42,6 +42,8 @@ void vertex() {
 		vec3 at = m[3].xyz + dir * (v * t - damp * t * t * 0.5) + upwards * m[2].z * age * age * 0.5;
 		float u = age / mine;
 		float big = size * mix(abs(INSTANCE_CUSTOM.z), 1.0, b.x) * (INSTANCE_CUSTOM.z < 0.0 ? 1.0 - u * u : min(1.0, (1.0 - u) * 5.0));
+		// The big ones are smaller right before your eyes, or a single one is all you see of an explosion.
+		big *= mix(1.0, smoothstep(0.25 + big, 0.9 + big * 1.6, length(at - CAMERA_POSITION_WORLD)), smoothstep(0.1, 0.24, big));
 		vec3 spin = normalize(b - 0.5 + vec3(0.001)); // each tumbles its own way
 		float turn = (a.x + age * (b.y * 9.0 - 4.5)) * TAU * 0.5, c = cos(turn), s = sin(turn);
 		vec3 p = VERTEX * c + cross(spin, VERTEX) * s + spin * dot(spin, VERTEX) * (1.0 - c);

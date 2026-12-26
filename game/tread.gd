@@ -78,7 +78,7 @@ static func spot_for(who: Node3D, at: RefCounted) -> Dictionary:
 		up += int(w.stands)
 	if who.kind == "brute": # there's only room for one of those, and he doesn't care who else is there
 		var here: float = at.s + 0.16
-		var free: bool = not at.above.any(func(w: RefCounted) -> bool: return w.heavy) and at.stands(at.cell_at(here), at.floor_no) and at.holds_at(here)
+		var free: bool = not at.above.any(func(w: RefCounted) -> bool: return w.heavy) and at.stands(at.cell_at(here), at.floor_no) and at.has_room(here)
 		return {x = here, stands = false} if free and ((who.position - at.inside(here)) * FLAT).length() < 2.2 else {}
 	if at.above.any(func(w: RefCounted) -> bool: return w.heavy):
 		return {}
@@ -97,7 +97,7 @@ static func spot_for(who: Node3D, at: RefCounted) -> Dictionary:
 		var far: float = ((who.position - at.inside(it[0])) * FLAT).length()
 		if it[1]:
 			far *= 0.55
-		if far < least and at.stands(at.cell_at(it[0]), at.floor_no) and at.holds_at(it[0]):
+		if far < least and at.stands(at.cell_at(it[0]), at.floor_no) and at.has_room(it[0]):
 			best = {x = it[0], stands = it[1]}
 			least = far * 0.9 # the first ones are better
 	return best
@@ -358,7 +358,7 @@ func hops(_delta: float) -> void:
 # Both feet on the rim, bent over you. He follows your hand.
 func stands_there(delta: float, lifted := -1) -> void:
 	var want: float = clampf(edge.s + 0.27 * signf(x - edge.s), x - 1, x + 1)
-	if lifted < 0 and edge.holds_at(want):
+	if lifted < 0 and edge.has_room(want):
 		x = move_toward(x, want, delta * 0.6)
 	var sways := sin(clock * 2.3) * 0.05 + wobble * sin(clock * 11) * 0.2
 	var back := smoothstep(0, 0.35, rocks) # you've hit him
@@ -459,7 +459,7 @@ func lies_there(delta: float) -> void:
 	var into := smoothstep(0, comes, t) if mood == "leans" and not lies else 1.0
 	lies = lies or into >= 1
 	var want: float = edge.s + 0.55 * signf(x - edge.s)
-	if lies and absf(x - want) > 0.05 and mood == "leans" and absf(x - edge.s) > 0.6 and edge.holds_at(want) and not edge.above.any(func(w: RefCounted) -> bool: return w != self and absf(w.x - x) < 0.6 and signf(w.x - x) == signf(edge.s - x)):
+	if lies and absf(x - want) > 0.05 and mood == "leans" and absf(x - edge.s) > 0.6 and edge.has_room(want) and not edge.above.any(func(w: RefCounted) -> bool: return w != self and absf(w.x - x) < 0.6 and signf(w.x - x) == signf(edge.s - x)):
 		x = move_toward(x, want, delta * 0.4 * (0.4 + absf(sin(clock * 3.1))))
 	var heaves := sin(clock * 2.6) * 0.03
 	var at := on_top(x, minf(edge.deep, 0.6) + 0.16 - wobble * 0.2) + Vector3.UP * (0.15 + heaves)
@@ -565,7 +565,7 @@ func heaves(delta: float) -> void:
 # He leans over the stone on his fists. up: how far he has come. lifted: the fist that's in the air, how high (0-1) or coming down.
 func hulks_there(delta: float, up := 1.0, lifted := -1, height := 0.0) -> void:
 	var want: float = edge.s + 0.16
-	if lifted < 0 and edge.holds_at(want):
+	if lifted < 0 and edge.has_room(want):
 		x = move_toward(x, want, delta * 0.5)
 	var breath := sin(clock * 2.2) * 0.03
 	var back := smoothstep(0, 0.35, rocks)

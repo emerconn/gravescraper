@@ -750,10 +750,21 @@ func add_lamps(root: Node3D, plan: Dictionary, look: Dictionary, lamps: Array[Ve
 			root.add_child(mesh_box(Vector3(0.12, 0.12, 0.12) + out.abs() * 0.3, slate, at + out * 0.05 + Vector3.DOWN * 0.24))
 		else:
 			root.add_child(mesh_box(Vector3(0.14, 0.9, 0.14), slate, at + Vector3.UP * 0.45))
+			root.set_meta("posts", root.get_meta("posts", []) + [at])
 			at.y += 1.1
 		var shine := mesh_box(Vector3(0.24, 0.36, 0.24), glow(Color(look.lamp), 2.6) if not unlit else slate, at)
 		root.add_child(shine)
 		add_light(root, at - out * 0.5 + Vector3.UP * 0.2, look, shine)
+
+# Where the edge is out from there, how far along it the nearest lamp post stands: to the right of whoever looks out, or left if it's
+# less than nothing. Nobody goes over the edge, stands on it or is pushed off it with one through his chest.
+func post_by(at: Vector3, out: Vector3) -> float:
+	var nearest := 99.0
+	for post: Vector3 in level.get_meta("posts", []):
+		var by := level.position + post - at
+		if absf(by.dot(out)) < 1.3 and absf(by.y) < 2.5 and absf(by.dot(out.cross(Vector3.UP))) < absf(nearest):
+			nearest = by.dot(out.cross(Vector3.UP))
+	return nearest
 
 # A crate breaks into what it was made of, leaves the way open, and drops whatever was on it.
 func smash(at: Vector2i, way: Vector3) -> void:

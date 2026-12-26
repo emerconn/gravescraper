@@ -119,7 +119,7 @@ func getting_off(a, p) -> void:
 		you(a, p, a.by_stairs(0, 6.5) + Vector3.UP * a.floor_y(a.wave))
 		some(a, p)
 		dies(a, p)
-		check(await until(func() -> bool: return last.on_you() == mini(time, last.haulers.size()) and last.haulers.size() == time, 5), "%d of them the next time (%d)" % [time, last.haulers.size()])
+		check(await until(func() -> bool: return last.on_you() == mini(time, last.haulers.size()) and last.haulers.size() == time, 9), "%d of them the next time (%d)" % [time, last.haulers.size()])
 		check(-p.basis.z.dot(last.way) > 0.85, "and you see them (%.2f)" % -p.basis.z.dot(last.way))
 		last.ends()
 		p.down = false

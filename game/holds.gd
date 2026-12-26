@@ -63,7 +63,7 @@ const STRONG := 3 # the rank from which on something has you, and not you someth
 # These don't need the same of you, and still can't be both: off your feet you can't pull a cord down there, or hold on to a post.
 const APART := {lifted = ["cord", "rail"]}
 
-const ON_YOUR_BACK := ["ankle", "claw", "pocket"] # what can have you while they drag you
+const ON_YOUR_BACK := ["ankle", "claw", "pocket", "graft"] # what can have you while they drag you
 
 var me: CharacterBody3D
 var on := {} # those that said so with `take`: what, and who it is. The others are asked where they live

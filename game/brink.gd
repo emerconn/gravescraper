@@ -101,13 +101,9 @@ static func is_way_on(a: Node3D, c: Vector2i, side: Vector2i, level: int) -> boo
 # What stands there: a parapet, a kerb with a railing, a window or nothing at all. foot: where the floor ends.
 static func look_at_edge(a: Node3D, foot: Vector3, off: Vector3, level: int) -> Dictionary:
 	var along := off.cross(Vector3.UP)
-	if a.level.get_meta("lamps", [-1])[0] != a.level.get_child_count(): # a floor fills up bit by bit
-		a.level.set_meta("lamps", [a.level.get_child_count(), a.level.get_children().filter(func(n: Node) -> bool: return n is OmniLight3D)])
-	for lamp: Variant in a.level.get_meta("lamps")[1]: # not where one stands on the wall
-		if is_instance_valid(lamp):
-			var by: Vector3 = lamp.global_position - foot
-			if absf(by.dot(off)) < 1.3 and absf(by.dot(along)) < LAMP and by.y < 4:
-				foot -= along * (LAMP - absf(by.dot(along))) * (signf(by.dot(along)) if by.dot(along) else 1.0)
+	var post: float = a.post_by(foot, off) if level == 0 else 99.0
+	if absf(post) < LAMP:
+		foot -= along * (LAMP - absf(post)) * (signf(post) if post else 1.0)
 	var rim := foot + off * (Arena.PARAPET_W - 0.08 if level == 0 else 0.0)
 	var top: Dictionary = a.ray(rim + Vector3.UP * 2.1, rim + Vector3.DOWN * 0.4, Arena.WORLD)
 	var high := clampf(top.position.y - foot.y, 0, 9) if top else 0.0

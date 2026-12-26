@@ -336,6 +336,8 @@ func run(delta: float) -> void:
 		loose[2].global_position = yours
 	fly(delta)
 	sign.position = parts[-1].global_position - global_position + Vector3.UP * 0.42
+	var near: float = parts[-1].global_position.distance_to(arena.player.camera.global_position)
+	sign.visible = near > 1.3 # right before your eyes, by the wrist or by the collar, you see who it is, and it would be all over their face
 	sign.text = look().name + ("\nIS DOWN" if down else "\nHANGS FROM THE EDGE" if hanging else "\nIS AWAY" if away else "")
 
 # What you have in the air.

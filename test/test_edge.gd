@@ -9,7 +9,7 @@ func _initialize() -> void:
 	a.timer = INF
 	clear(a)
 	var began := Time.get_ticks_msec()
-	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["not_by_walking", "over_it", "how_long", "in_every_hand", "their_boots", "by_the_ankle", "all_of_them", "the_brute", "from_below", "on_your_leg", "caught", "holes", "in_the_middle", "the_fall", "everywhere"]:
+	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["not_by_walking", "past_lamps", "over_it", "how_long", "in_every_hand", "their_boots", "by_the_ankle", "all_of_them", "the_brute", "from_below", "on_your_leg", "caught", "holes", "in_the_middle", "the_fall", "everywhere"]:
 		await call(part, again if again else a, (again if again else a).player)
 		print("TIME ", part, " ", (Time.get_ticks_msec() - began) / 1000)
 	if again:
@@ -111,6 +111,39 @@ func not_by_walking(a, p) -> void:
 				if p.edge.how:
 					p.edge.ends()
 	check(over.is_empty() and tried == 32, "walking, sprinting and backing into %d edges never takes you over %s" % [tried, over])
+	a.go_to_floor(1)
+	a.timer = INF
+	a.to_spawn = 0
+	await frames(4)
+
+# There are lamps on the parapet: you go over beside one, never through it, and nobody stands there with its post through his chest.
+func past_lamps(a, p) -> void:
+	var asked := 0
+	var found := 0
+	var through := []
+	for n: int in [1, 3]:
+		if n > 1:
+			a.go_to_floor(n)
+			a.timer = INF
+			a.to_spawn = 0
+			await frames(4)
+		clear(a)
+		a.alive = 50
+		for post: Vector3 in a.level.get_meta("posts", []):
+			for way: Vector2i in a.Floors.WAYS:
+				var out := Vector3(way.x, 0, way.y)
+				var foot: Vector3 = (a.level.position + post) * Vector3(1, 0, 1) + Vector3.UP * a.level.position.y - out * 0.3
+				var c := Vector2i(floori((foot.x - out.x * 0.5) / a.CELL), floori((foot.z - out.z * 0.5) / a.CELL))
+				if not p.edge.stands(c, 0) or a.map.get(c + way, " ") != " ":
+					continue
+				for off: float in [-0.5, 0.0, 0.3]:
+					asked += 1
+					var e: Dictionary = p.edge.find(foot - out * 0.3 + out.cross(Vector3.UP) * off, out)
+					if e:
+						found += 1
+						if absf(a.post_by(e.foot, out)) < p.edge.POST - 0.01:
+							through.append([n, post, off])
+	check(asked > 10 and found > asked / 2 and through.is_empty(), "beside a lamp there's still a way over the edge (%d of %d), and never through it %s" % [found, asked, through])
 	a.go_to_floor(1)
 	a.timer = INF
 	a.to_spawn = 0

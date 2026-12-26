@@ -672,6 +672,16 @@ func in_the_middle(a, p) -> void:
 	p.hurt(50, p.position + p.basis.z * 2)
 	await frames(30)
 	check(p.last.how != "" and p.graft.how == "on", "they get you with it on (%s, %s)" % [p.last.how, p.graft.how])
+	var on_gun := 0
+	var seen := 0
+	for k in 240:
+		await frames(1)
+		if p.last.how == "drags" and p.holds.has("graft"):
+			seen += 1
+			var eyes: Transform3D = p.camera.global_transform.affine_inverse()
+			on_gun += int([p.graft.arm.upper.mesh, p.graft.arm.lower.mesh].any(func(m: Node3D) -> bool: return (eyes * m.global_position).x > -0.1) or (eyes * p.graft.tip).x > 0)
+	print("dragged with it on: ", seen, " frames, before the gun in ", on_gun)
+	check(on_gun <= seen / 20, "and it lies beside you, not on your gun (%d of %d)" % [on_gun, seen])
 	p.last.stops()
 	p.fall.how = ""
 	p.graft.gone()

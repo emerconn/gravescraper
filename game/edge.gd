@@ -36,6 +36,7 @@ const COSTS := {stamp = 0.15, claw = 0.03, blow = 0.1, fist = 0.2, acid = 0.02, 
 const RESTS := 1.6 # seconds until the next one comes, once you've shot one of them down
 const STEADY := 2.0 # and in which nobody throws you over again after you've climbed up
 const FELL := 40 # health it costs you to fall, until falling is a part of the run
+const POST := 0.8 # metres you keep from a lamp on the parapet
 const EYES := Vector3(0.22, 0.09, -0.08) # from the shoulder you hang by to your eyes, the way you face
 const HIPS := 0.74 # how far those are under your eyes
 const HOLDS := 1.3 # seconds a friend has you by the wrist before they pull
@@ -182,6 +183,12 @@ func is_way_on(c: Vector2i, way: Vector2i, no: int) -> bool:
 
 # What stands there, and whether there's nothing but air behind it.
 func look_at_edge(at: Vector3, out: Vector3) -> Dictionary:
+	var post: float = arena.post_by(at, out)
+	if absf(post) < POST: # past it, and not through it
+		at -= out.cross(Vector3.UP) * (POST - absf(post)) * (signf(post) if post else 1.0)
+		var c := Vector2i(floori((at.x - out.x * 0.3) / Arena.CELL), floori((at.z - out.z * 0.3) / Arena.CELL))
+		if not stands(c, 0) or arena.map.get(c + Vector2i(roundi(out.x), roundi(out.z)), " ") != " ":
+			return {}
 	var stone: Dictionary = arena.ray(at + out * 0.45 + Vector3.UP * 2.6, at + out * 0.45 + Vector3.DOWN * 0.3, Arena.WORLD)
 	var tall := clampf(stone.position.y - at.y, 0, 9) if stone else 0.0
 	var wide := Arena.PARAPET_W if stone else 0.0
@@ -218,6 +225,10 @@ func holds_at(at: float) -> bool:
 			return false
 	var here := top(s) + off * 0.4 + Vector3.DOWN * 0.4
 	return not arena.ray(here, lip + off * 0.4 + Vector3.DOWN * 0.4 + along * 0.3 * signf(at - s), Arena.SOLID)
+
+# The same for whoever stands or lies on it: not where a lamp is.
+func has_room(at: float) -> bool:
+	return holds_at(at) and (floor_no != 0 or absf(arena.post_by(top(at), off)) > POST / 2)
 
 func cell_at(at: float) -> Vector2i:
 	var p := foot + along * at - off * 0.3
