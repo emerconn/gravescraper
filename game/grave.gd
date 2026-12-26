@@ -133,6 +133,8 @@ func dig() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 13
 	var d: RefCounted = arena.Dressing.new({}, 5)
+	d.stuff = "worn"
+	d.edge = 0.012
 	var soil := ["241a12", "2c2016", "33251a", "1e1610", "3a2a1c"]
 	var clay := ["4a3322", "553b26", "3f2c1d"]
 	var size := 0.15
@@ -226,6 +228,8 @@ func hang_title() -> void:
 func build_stone() -> void:
 	stone.position = Vector3(0, DEEP, -2.35)
 	var d: RefCounted = arena.Dressing.new({}, 7)
+	d.stuff = "worn"
+	d.edge = 0.0
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
 	var block := 0.1
@@ -947,6 +951,7 @@ func remember() -> void:
 		on.position = Vector3(side * (2.5 + i / 2 * 1.35), DEEP, -4.1 - i / 2 % 3 * 1.1 - tall * 0.25)
 		on.rotation = Vector3(0, -side * 0.35, rng.randfn(0, 0.03))
 		var d: RefCounted = arena.Dressing.new({}, 40 + i)
+		d.edge = 0.0
 		var block := 0.12
 		for j in int(tall / block):
 			var y := (j + 0.5) * block

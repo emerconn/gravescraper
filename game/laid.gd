@@ -7,8 +7,9 @@ extends RefCounted
 const BLOCK := 0.03125 # metres
 const FLOORS := 1024 # blocks to a floor's picture, 32 m
 const WALLS := 512 # and to a wall's
+const THINGS := 256 # and to what single things are made of
 const KEEP := 4 # floors' pictures, for this one, the next and what you could take instead. They're 11 MB each
-const KINDS := ["flags", "poured", "setts", "mats", "carpet", "tiles", "firebrick", "marble", "dancefloor", "earth", "clay", "plates", "asphalt", "boards", "ashlar", "brick", "planks", "rock"]
+const KINDS := ["flags", "poured", "setts", "mats", "carpet", "tiles", "firebrick", "marble", "dancefloor", "earth", "clay", "plates", "asphalt", "boards", "ashlar", "brick", "planks", "rock", "worn", "steel", "timber", "leaves", "plaster", "tiled", "boiler", "gunmetal"]
 const OF := { # theme: what's on its floor, and what the walls around it are made of
 	"THE GRAVEYARD": ["flags", "ashlar"], "THE SCAFFOLD": ["poured", "rock"], "THE GARDENS": ["setts", "ashlar"], "THE HOIST": ["mats", "rock"], "THE OFFICES": ["carpet", "rock"],
 	"THE MORGUE": ["tiles", "ashlar"], "THE BOILERS": ["firebrick", "brick"], "THE CATHEDRAL": ["marble", "ashlar"], "THE NIGHTCLUB": ["dancefloor", "rock"], "THE CATACOMBS": ["earth", "ashlar"],
@@ -32,7 +33,7 @@ static func pictures(kind: String, base := GREY, line := DARK) -> Array:
 			press.shader = Shader.new()
 			press.shader.code = DRAWN.replace("//LOOKS", LOOKS)
 			blank = ImageTexture.create_from_image(Image.create_empty(1, 1, false, Image.FORMAT_RGBA8))
-		var wide := FLOORS if base != GREY else WALLS
+		var wide := FLOORS if base != GREY else THINGS if kind in ["worn", "steel", "timber", "leaves", "gunmetal"] else WALLS
 		for k in 2:
 			made.append(DrawableTexture2D.new())
 			made[k].setup(wide, wide, DrawableTexture2D.DRAWABLE_FORMAT_RGBA8, Color.GRAY, true)
@@ -87,7 +88,7 @@ struct Spot {
 	vec3 tint;
 	float high; // 0 at the bottom of a seam, 1 on top
 	float rough;
-	float metal;
+	float metal; // on floors. On everything else: how much it has a colour of its own, whatever it's painted
 };
 struct Piece { // one slab, plank or tile
 	ivec2 from;
@@ -560,7 +561,9 @@ Spot ashlar(ivec2 c, vec3 base, vec3 line) {
 	if (e == 1) { s.tint *= 1.15; }
 	if (fines > 0.965) { s.tint *= 0.65; s.high -= 0.12; }
 	if (cracks(c, 32, 9) < 0.7 && of(p.id, 10) > 0.6) { s.tint *= 0.4; s.high = 0.25; }
-	if (e < 1 || float(corner(c, p)) < 1.0 + 7.0 * grain(c, 3, 8) * of(p.id, 11)) { s = Spot(line * (0.6 + 0.4 * fines), 0.1, 1.0, 0.0); }
+	bool open = e < 1 || float(corner(c, p)) < 1.0 + 7.0 * grain(c, 3, 8) * of(p.id, 11);
+	if (open) { s = Spot(line * (0.6 + 0.4 * fines), 0.1, 1.0, 0.0); }
+	if (smoothstep(0.52, 0.74, patches(c, 64, 15)) * (open ? 1.5 : 0.95 - float(e) * 0.1) > 0.3 + 0.6 * fine) { s = Spot(moss(c), min(s.high, 0.5) + 0.25 * fines, 0.95, 0.85); }
 	float runs = hills(vec2(float(c.x), float(c.y) * 0.25), 32, 13) * 0.75 + hills(vec2(float(c.x), 40.0), 4, 12) * 0.35;
 	s.tint *= mix(1.06, 0.7, smoothstep(0.6, 1.0, runs));
 	return s;
@@ -599,6 +602,94 @@ Spot rock(ivec2 c, vec3 base, vec3 line) {
 	return s;
 }
 
+// --- What single things are made of. The first block is at the corner of each box, and x runs along it ---
+
+// Whatever has no look of its own: stone, cloth, bone
+Spot worn(ivec2 c, vec3 base, vec3 line) {
+	float fine = grain(c, 2, 1), fines = grain(c, 1, 2), lump = grain(c, 5, 3);
+	Spot s = Spot(base * (0.64 + 0.18 * fine + 0.1 * fines + 0.12 * lump) * mix(1.07, 0.84, smoothstep(0.4, 0.68, patches(c, 64, 4))), 0.45 + 0.25 * fine + 0.2 * lump, 0.8 + 0.2 * fine, 0.0);
+	if (fines > 0.965) { s.tint *= 0.6; s.high = 0.2; }
+	return s;
+}
+
+// Painted once, scratched since, and rusty where that went through
+Spot steel(ivec2 c, vec3 base, vec3 line) {
+	float fine = grain(c, 2, 1), fines = grain(c, 1, 2), eaten = patches(c, 64, 3) + 0.14 * (fine - 0.5) + 0.05 * fines;
+	Spot s = Spot(base * (0.76 + 0.1 * fine + 0.05 * grain(c, 7, 4)) * mix(1.06, 0.88, patches(c, 32, 5)), 0.55 + 0.12 * fine, 0.75 + 0.2 * fine, 0.0);
+	if (rnd(ivec2(c.y, (c.x + c.y * 11) / 28), 6) > 0.955 && fines > 0.2) { s.tint *= 1.35; s.rough *= 0.8; }
+	if (eaten > 0.71) { s = Spot(rust(c) * mix(1.15, 0.7, smoothstep(0.71, 0.84, eaten)), 0.4 + 0.2 * fines, 1.0, 0.85); }
+	else if (eaten > 0.685) { s.tint *= 0.72; }
+	return s;
+}
+
+Spot timber(ivec2 c, vec3 base, vec3 line) {
+	float fines = grain(c, 1, 2), along = rnd(ivec2((c.x + c.y * 5) / 9, c.y), 3), streak = rnd(ivec2(c.x / 64, c.y), 4);
+	Spot s = Spot(base * (0.58 + 0.22 * along + 0.26 * streak + 0.06 * fines), 0.5 + 0.3 * streak + 0.1 * along, 0.85 + 0.15 * along, 0.0);
+	if (streak > 0.86 && along > 0.2) { s.tint *= 0.48; s.high = 0.15; } // split
+	ivec2 k = down(c, 32);
+	float ring = length((vec2(c - k * 32) - vec2(8.0 + 16.0 * rnd(k, 5), 8.0 + 16.0 * rnd(k, 6))) * vec2(0.55, 1.0));
+	if (rnd(k, 7) > 0.55 && ring < 3.4) { s.tint *= ring < 1.5 ? 0.42 : 0.74; }
+	return s;
+}
+
+Spot leaves(ivec2 c, vec3 base, vec3 line) {
+	ivec2 k = down(c + ivec2(down(c, 4).y % 2 * 2, 0), 4), here = (c + ivec2(down(c, 4).y % 2 * 2, 0)) % 4;
+	float one = rnd(wrap(k, wide / 4), 1), fines = grain(c, 1, 2);
+	bool cut_ = here.x + here.y == 0 || here.x + here.y == 6 || one < 0.16;
+	Spot s = Spot(base * (0.45 + 0.75 * one) * mix(vec3(0.85, 1.0, 0.9), vec3(1.2, 1.02, 0.75), rnd(wrap(k, wide / 4), 3)) * (0.9 + 0.2 * fines), 0.4 + 0.6 * one, 0.7 + 0.2 * fines, 0.0);
+	if (here.x == here.y) { s.tint *= 1.18; }
+	if (cut_) { s.tint = base * 0.2; s.high = 0.05; s.rough = 1.0; }
+	return s;
+}
+
+// Painted plaster, damp from above, come off in places
+Spot plaster(ivec2 c, vec3 base, vec3 line) {
+	float fine = grain(c, 2, 1), fines = grain(c, 1, 2), off = patches(c, 64, 3) + 0.05 * fine;
+	Spot s = Spot(base * (0.84 + 0.06 * fine + 0.05 * grain(c, 6, 4)), 0.7 + 0.05 * fine, 0.85, 0.0);
+	s.tint *= mix(1.05, 0.66, smoothstep(0.5, 0.95, hills(vec2(float(c.x), float(c.y) * 0.2), 32, 5) * 0.7 + hills(vec2(float(c.x), 9.0), 4, 6) * 0.4));
+	if (off > 0.68) { s = Spot(vec3(0.27, 0.25, 0.225) * (0.72 + 0.4 * grain(c, 3, 7)), 0.3 + 0.12 * fine, 1.0, 0.8); }
+	else if (off > 0.655) { s.tint *= 1.25; s.high = 0.95; }
+	else if (cracks(c, 64, 9) < 0.6 && hills(vec2(c), 64, 11) > 0.5) { s.tint *= 0.45; s.high = 0.3; }
+	return s;
+}
+
+Spot tiled(ivec2 c, vec3 base, vec3 line) {
+	ivec2 k = down(c, 16), here = c - k * 16;
+	float fine = grain(c, 2, 1), fines = grain(c, 1, 2), gone = rnd(k, 3), run = hills(vec2(float(c.x), float(c.y) * 0.2), 32, 5);
+	Spot s = Spot(base * (0.86 + 0.16 * rnd(k, 6)) * (0.96 + 0.06 * fine), 0.8 + 0.1 * rnd(k, 7), 0.32 + 0.2 * rnd(k, 8), 0.0);
+	if (here.x == 1 || here.y == 1) { s.tint *= 1.1; }
+	s.tint *= mix(vec3(1.0), vec3(0.62, 0.58, 0.42), smoothstep(0.62, 0.9, run));
+	if (gone > 0.9) {
+		float way = dot(vec2(here) - 8.0, vec2(cos(gone * 700.0), sin(gone * 700.0))) + 2.0 * grain(c, 2, 9) - 1.0;
+		if (abs(way) < 0.9) { s.tint *= 0.35; s.high = 0.3; s.rough = 1.0; }
+		else if (way > 0.0 && gone > 0.955) { s = Spot(vec3(0.2, 0.19, 0.165) * (0.7 + 0.5 * fine), 0.2, 1.0, 0.85); }
+	}
+	if (here.x == 0 || here.y == 0) { s = Spot(mix(line * 1.1, line * 0.3, smoothstep(0.4, 0.8, run + 0.3 * fine)) * (0.8 + 0.3 * fines), 0.3, 1.0, 0.0); }
+	return s;
+}
+
+// Big plates with rivets round them, and rust running down from every one
+Spot boiler(ivec2 c, vec3 base, vec3 line) {
+	Piece p = rows(c, 64, 32, 32);
+	int e = inside(c, p);
+	ivec2 here = c - p.from;
+	float fine = grain(c, 2, 1), fines = grain(c, 1, 2), run = hills(vec2(float(c.x), float(c.y) * 0.15), 8, 5) * 0.6 + hills(vec2(c), 64, 6) * 0.55;
+	Spot s = Spot(base * (0.68 + 0.3 * of(p.id, 4) + 0.1 * fine), 0.6 + 0.2 * of(p.id, 7), 0.75 + 0.2 * fine, 0.0);
+	if (run + 0.1 * fine > 0.7) { s = Spot(rust(c) * mix(1.1, 0.7, smoothstep(0.7, 0.95, run)), 0.45 + 0.15 * fines, 1.0, 0.85); }
+	if ((e == 2 || e == 3) && ((here.y < 5 || here.y > 26 ? here.x : here.y) % 8 == 3 || (here.y < 5 || here.y > 26 ? here.x : here.y) % 8 == 4)) { s.tint = base * (here.y % 2 == 0 ? 1.15 : 0.7); s.high = 1.0; s.metal = 0.0; }
+	if (e < 1) { s = Spot(line * (0.35 + 0.25 * fines), 0.08, 1.0, 0.0); }
+	return s;
+}
+
+// Oiled and brushed, and dull where hands have been
+Spot gunmetal(ivec2 c, vec3 base, vec3 line) {
+	float fine = grain(c, 2, 1), fines = grain(c, 1, 2), brushed = rnd(ivec2(c.x / 12, c.y), 3), held = patches(c, 32, 4);
+	Spot s = Spot(base * (0.62 + 0.2 * brushed + 0.18 * fine + 0.1 * fines) * mix(1.08, 0.78, smoothstep(0.35, 0.65, held)), 0.45 + 0.2 * brushed + 0.1 * fine, 0.62 + 0.24 * brushed + 0.35 * smoothstep(0.45, 0.65, held), 0.0);
+	if (fines > 0.975) { s.tint *= 0.6; }
+	if (rnd(ivec2((c.x + c.y * 3) / 20, c.y), 6) > 0.965) { s.tint *= 1.4; }
+	return s;
+}
+
 Spot at(int kind, ivec2 c, vec3 base, vec3 line) {
 	Spot s = Spot(vec3(0.0), 0.5, 1.0, 0.0);
 	switch (kind) {
@@ -619,7 +710,15 @@ Spot at(int kind, ivec2 c, vec3 base, vec3 line) {
 		case 14: s = ashlar(c, base, line); break;
 		case 15: s = brick(c, base, line); break;
 		case 16: s = planks(c, base, line); break;
-		default: s = rock(c, base, line); break;
+		case 17: s = rock(c, base, line); break;
+		case 18: s = worn(c, base, line); break;
+		case 19: s = steel(c, base, line); break;
+		case 20: s = timber(c, base, line); break;
+		case 21: s = leaves(c, base, line); break;
+		case 22: s = plaster(c, base, line); break;
+		case 23: s = tiled(c, base, line); break;
+		case 24: s = boiler(c, base, line); break;
+		default: s = gunmetal(c, base, line); break;
 	}
 	return s;
 }
@@ -637,6 +736,8 @@ vec2 lean(int kind, ivec2 c) {
 		case 10: id = down(c, 16).x + down(c, 16).y * 1024; break;
 		case 13: id = rows(c, 128, 8, 40).id; break;
 		case 14: id = rows(c, 32, 16, 16).id; break;
+		case 23: id = down(c, 16).x + down(c, 16).y * 1024; break;
+		case 24: id = rows(c, 64, 32, 32).id; break;
 	}
 	return (vec2(of(id, 60), of(id, 61)) - 0.5) * (id == 0 ? 0.0 : 0.085) + (vec2(grain(c, 2, 62), grain(c, 2, 63)) - 0.5) * 0.045;
 }

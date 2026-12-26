@@ -16,23 +16,28 @@ uniform float emission_energy_multiplier = 1.0;
 uniform float metallic = 0.0;
 uniform float roughness = 1.0;
 uniform sampler2D laid : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white; // colour, and how rough
-uniform sampler2D relief : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_black; // which way it slopes, how high it is and how much metal
+uniform sampler2D relief : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_black; // which way it slopes, how high it is, and how much metal, or of its own colour
 uniform sampler2D about : filter_linear, repeat_enable, hint_default_transparent; // what stands near, a dot for each cell: walls, graves, puddles
-uniform float wide = 0.0; // metres the pictures cover. 0: there are none
+uniform float wide = 0.0; // blocks the pictures cover. 0: there are none
+uniform float blocks = 32.0; // to a metre
 uniform float still = 1.0; // 1: they stay where they are in the world, 0: they go with what they're on
 uniform float top = 0.0; // how high up a wall they start, in metres
-uniform float grey = 1.0; // for pictures that are only as grey as this
+uniform float grey = 1.0; // more than 1: for pictures that are only as grey as this, because the colour comes from what they're on
+uniform float edge = 0.0; // metres of a box's edges that are worn
+uniform float stands = 0.0; // 1: on a floor, so there's dirt at its foot
 uniform float wet = 0.0;
 uniform float flesh = 0.0; // 1: it's somebody, and COLOR.a says what it's the colour of (tint.gd)
 uniform float like = 0.0; // or this says it, for something that's all one thing
 uniform vec4 pale : source_color = vec4(1.0); // this one's own skin,
 uniform vec4 dyed : source_color = vec4(1.0); // and cloth
 varying vec2 at;
+varying vec2 in_face; // from the middle of this side of the box, in metres
+varying flat vec2 half_face; // and how far that goes
 varying flat vec3 right;
 varying flat vec3 under;
 varying flat float up;
-const float BLOCK = 32.0; // to a metre
-const float PORE = 160.0; // and on skin
+varying float high_up;
+const float PORE = 160.0; // blocks to a metre of skin
 
 float rnd(vec2 c) {
 	uvec2 k = uvec2(ivec2(c) + 4096);
@@ -45,33 +50,61 @@ float rnd(vec2 c) {
 
 void vertex() {
 	vec3 big = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
-	vec3 n = NORMAL, p = VERTEX * big + 0.37 * (big.yzx + big.zxy) * float(still < 0.5);
-	if (flesh > 0.5) { // however big he is or swells
-		p = big.x > 0.3 ? VERTEX : p + 0.137 * float(INSTANCE_ID % 512); // and not the same on every one of many small blocks
-	}
 	mat3 turn = mat3(MODEL_MATRIX[0].xyz / big.x, MODEL_MATRIX[1].xyz / big.y, MODEL_MATRIX[2].xyz / big.z);
-	if (still > 0.5) {
-		n = turn * n;
-		p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-		turn = mat3(1.0);
+	vec3 p = VERTEX * big, world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, n = NORMAL;
+	if (flesh > 0.5) { // however big he is or swells, and not the same on every one of many small blocks
+		p = big.x > 0.3 ? VERTEX : p + 0.37 * (big.yzx + big.zxy) + 0.137 * float(INSTANCE_ID % 512);
 	}
-	vec3 a = abs(n);
-	up = n.y;
-	if (a.y >= max(a.x, a.z) - 0.01) {
-		at = p.xz;
-		right = vec3(1.0, 0.0, 0.0);
-		under = vec3(0.0, 0.0, 1.0);
-	} else if (a.x > a.z) {
-		at = vec2(p.z, top - p.y);
-		right = vec3(0.0, 0.0, 1.0);
-		under = vec3(0.0, -1.0, 0.0);
+	high_up = world.y;
+	up = (turn * n).y;
+	if (UV2.x > 0.0) { // one of many boxes in one mesh (merge in arena.gd): it says itself where on it this is
+		in_face = UV * big.x;
+		half_face = UV2 * big.x;
+		at = in_face;
+		right = TANGENT;
+		under = BINORMAL;
 	} else {
-		at = vec2(p.x, top - p.y);
-		right = vec3(1.0, 0.0, 0.0);
-		under = vec3(0.0, -1.0, 0.0);
+		if (still > 0.5) {
+			n = turn * n;
+		}
+		vec3 a = abs(n);
+		if (a.y >= max(a.x, a.z) - 0.01) {
+			in_face = p.xz;
+			at = world.xz;
+			right = vec3(1.0, 0.0, 0.0);
+			under = vec3(0.0, 0.0, 1.0);
+		} else if (a.x > a.z) {
+			in_face = vec2(p.z, -p.y);
+			at = vec2(world.z, top - world.y);
+			right = vec3(0.0, 0.0, 1.0);
+			under = vec3(0.0, -1.0, 0.0);
+		} else {
+			in_face = vec2(p.x, -p.y);
+			at = vec2(world.x, top - world.y);
+			right = vec3(1.0, 0.0, 0.0);
+			under = vec3(0.0, -1.0, 0.0);
+		}
+		half_face = UV2.x < 0.0 ? vec2(100.0) : abs(in_face); // every corner is as far from the middle. Less than 0: it's no box
 	}
-	right = mat3(VIEW_MATRIX) * (turn * right);
-	under = mat3(VIEW_MATRIX) * (turn * under);
+	if (still < 0.5) {
+		if (flesh > 0.5) {
+			at = in_face;
+		} else if (half_face.y > half_face.x + 0.0001) { // along it, as wood grows
+			in_face = in_face.yx;
+			half_face = half_face.yx;
+			vec3 was = right;
+			right = under;
+			under = was;
+		}
+		vec2 other = fract(half_face * vec2(37.7, 91.3) + up * 0.37 + float(INSTANCE_ID & 1023) * vec2(0.618, 0.755)); // no two the same
+		if (flesh < 0.5) {
+			at = in_face + half_face + floor(other * wide) / blocks; // the first block begins at its corner
+		}
+		right = turn * right;
+		under = turn * under;
+	}
+	right = mat3(VIEW_MATRIX) * right;
+	under = mat3(VIEW_MATRIX) * under;
 }
 
 void fragment() {
@@ -79,30 +112,51 @@ void fragment() {
 	float rough = roughness, metal = metallic;
 	if (wide > 0.0) {
 		// Blocks with sharp edges, however near: the picture is only smoothed over the width of a pixel.
-		vec2 p = at * BLOCK, along = dFdx(p), down = dFdy(p), one = 1.0 / vec2(wide * BLOCK);
-		vec2 edge = floor(p + 0.5);
-		vec2 q = (edge + clamp((p - edge) / max(sqrt(along * along + down * down), vec2(0.0001)), -0.5, 0.5)) * one;
+		vec2 p = at * blocks, along = dFdx(p), down = dFdy(p), one = vec2(1.0 / wide), pixel = max(sqrt(along * along + down * down), vec2(0.0001));
+		vec2 seam = floor(p + 0.5);
+		vec2 q = (seam + clamp((p - seam) / pixel, -0.5, 0.5)) * one;
 		vec4 skin = textureGrad(laid, q, along * one, down * one), form = textureGrad(relief, q, along * one, down * one);
-		paint *= skin.rgb * grey;
-		rough = skin.a;
-		metal = form.a;
 		vec2 slope = form.xy * 2.0 - 1.0;
 		float high = form.z;
-		if (up > 0.5) { // underfoot
-			vec4 near = texture(about, at / 128.0);
-			vec3 earth = vec3(0.14, 0.107, 0.075) * (0.6 + 0.6 * high);
-			paint = mix(paint, earth, clamp((near.g - 0.32 - high * 0.35) * 7.0, 0.0, 1.0)); // dug out of a grave
-			float dirt = clamp((near.r - 0.1 - high * 0.36) * 5.0, 0.0, 1.0) * 0.55; // it's never swept along the walls
-			paint = mix(paint, vec3(0.06, 0.052, 0.042), dirt);
-			rough = mix(rough, 1.0, dirt);
-			metal *= 1.0 - dirt;
-			float pool = wet * clamp((near.b - 0.3 - high * 0.42) * 24.0, 0.0, 1.0); // water stands in what lies low
-			paint *= 1.0 - wet * 0.15 - pool * 0.3;
-			rough = mix(rough * (1.0 - wet * 0.35), 0.17, pool);
-			metal *= 1.0 - pool;
-			slope *= 1.0 - pool * 0.7;
-		} else { // broken off at the side of a slab, and in its own shade underneath
-			paint *= up < -0.5 ? 0.55 : 1.0;
+		if (grey > 1.0) { // laid over something that has a colour
+			paint = mix(paint * skin.rgb * grey, skin.rgb, form.a);
+			rough = clamp(roughness * skin.a * 1.2, 0.05, 1.0);
+			metal *= 1.0 - form.a;
+			if (edge > 0.0) {
+				vec2 off = half_face - abs(in_face);
+				float to_edge = min(off.x, off.y), wide_ = min(edge, min(half_face.x, half_face.y) * 0.18), dot_ = max(pixel.x, pixel.y) / blocks;
+				float worn = clamp((wide_ * (0.35 + 1.1 * high) - to_edge) / dot_ + 0.5, 0.0, 1.0) * clamp(wide_ / dot_, 0.0, 1.0);
+				paint *= 1.0 + worn * mix(0.32, 0.85, metallic); // rubbed bare
+				rough *= 1.0 - worn * 0.25;
+				slope += (off.x < off.y ? vec2(sign(in_face.x), 0.0) : vec2(0.0, sign(in_face.y))) * worn * 0.5; // and round, so it catches the light
+			}
+			if (stands > 0.5 && abs(up) < 0.5) { // splashed and kicked, all along the floor
+				float foot = mod(high_up + 0.03, 6.0);
+				float dirt = clamp((0.62 - foot) * 1.7 - high * 0.55, 0.0, 1.0) * 0.6;
+				paint = mix(paint, vec3(0.06, 0.052, 0.042), dirt);
+				rough = mix(rough, 1.0, dirt);
+				metal *= 1.0 - dirt;
+			}
+		} else {
+			paint *= skin.rgb;
+			rough = skin.a;
+			metal = form.a;
+			if (up > 0.5) { // underfoot
+				vec4 near = texture(about, at / 128.0);
+				vec3 earth = vec3(0.14, 0.107, 0.075) * (0.6 + 0.6 * high);
+				paint = mix(paint, earth, clamp((near.g - 0.32 - high * 0.35) * 7.0, 0.0, 1.0)); // dug out of a grave
+				float dirt = clamp((near.r - 0.1 - high * 0.36) * 5.0, 0.0, 1.0) * 0.55; // it's never swept along the walls
+				paint = mix(paint, vec3(0.06, 0.052, 0.042), dirt);
+				rough = mix(rough, 1.0, dirt);
+				metal *= 1.0 - dirt;
+				float pool = wet * clamp((near.b - 0.3 - high * 0.42) * 24.0, 0.0, 1.0); // water stands in what lies low
+				paint *= 1.0 - wet * 0.15 - pool * 0.3;
+				rough = mix(rough * (1.0 - wet * 0.35), 0.17, pool);
+				metal *= 1.0 - pool;
+				slope *= 1.0 - pool * 0.7;
+			} else if (up < -0.5) { // in its own shade
+				paint *= 0.55;
+			}
 		}
 		// NEXT: blood that stays (a map of the floor from above) goes here. It fills what lies low first: high is 0 at the bottom of a seam.
 		NORMAL = normalize(NORMAL + (right * slope.x + under * slope.y) * 1.2);
@@ -172,6 +226,7 @@ static var one: Shader
 		roughness = v
 		set_shader_parameter("roughness", v)
 @export var kind := "" # what it's laid out of, or nothing
+@export var how := {} # everything else that's set
 
 func _init() -> void:
 	if not one:
@@ -179,19 +234,33 @@ func _init() -> void:
 		one.code = LOOK
 	shader = one
 
-# A floor in its own colours. about: Laid.about, once it's known what stands on it.
+func sets(what: Dictionary) -> void:
+	how = how.merged(what, true) # a copy may still have the same one
+	for k: String in what:
+		set_shader_parameter(k, what[k])
+
+# A floor in its own colours. The mason also says what stands on it (Laid.about).
 static func ground(what: String, base: Color, line: Color, wet := 0.0) -> ShaderMaterial:
 	var m: ShaderMaterial = new()
 	m.lay(what, base, line)
-	m.set_shader_parameter("wet", wet)
+	m.sets({wet = wet})
 	return m
 
-# Something made of stone, brick or wood. top: how high it is, so that it begins with a whole one there.
-static func wall(what: String, color: Color, top := 0.0) -> ShaderMaterial:
+# A wall or a parapet, laid out of one thing from end to end. top: how high it is, so that it begins with a whole stone there.
+static func wall(what: String, color: Color, top := 0.0, more := {}) -> ShaderMaterial:
 	var m: ShaderMaterial = new()
 	m.lay(what)
 	m.albedo_color = color
-	m.set_shader_parameter("top", top)
+	m.sets({top = top})
+	m.sets(more)
+	return m
+
+# A single thing: its grain goes with it, and its edges are worn.
+static func thing(what: String, color: Color, metal := 0.0, rough := 1.0, more := {}) -> ShaderMaterial:
+	var m := wall(what, color, 0.0, {still = 0.0, edge = 0.022, stands = 1.0})
+	m.metallic = metal
+	m.roughness = rough
+	m.sets(more)
 	return m
 
 func lay(what: String, base := Laid.GREY, line := Laid.DARK) -> void:
@@ -199,7 +268,7 @@ func lay(what: String, base := Laid.GREY, line := Laid.DARK) -> void:
 	var made := Laid.pictures(what, base, line)
 	set_shader_parameter("laid", made[0])
 	set_shader_parameter("relief", made[1])
-	set_shader_parameter("wide", made[0].get_width() * Laid.BLOCK)
+	set_shader_parameter("wide", float(made[0].get_width())) # a whole number is forgotten by duplicate()
 	set_shader_parameter("grey", 1.0 if base != Laid.GREY else 1 / Laid.GREY.r)
 
 # Somebody's body: every corner of it says what it's made of. Skin of your own and cloth of your own: `pale` and `dyed`.
@@ -212,5 +281,23 @@ static func body() -> ShaderMaterial:
 # The same for something that moves: what it's made of goes with it.
 func loose() -> ShaderMaterial:
 	var m: ShaderMaterial = duplicate()
-	m.set_shader_parameter("still", 0.0)
+	m.sets({still = 0.0, edge = 0.022})
 	return m
+
+# Everything but its colour. What has the same can be drawn together (ink in arena.gd).
+func alike() -> Array:
+	return [kind, snappedf(metallic, 0.2), how.get("top", 0.0), how.get("still", 1.0), how.get("edge", 0.0), how.get("stands", 0.0), how.get("blocks", 32.0)]
+
+static func like_a_thing(what: String, metal: float) -> Array: # the same for one of those, without making it
+	return [what, snappedf(metal, 0.2), 0.0, 0.0, 0.022, 1.0, 32.0]
+
+# What it's probably made of, by its colour.
+static func guess(color: Color, metal: float) -> String:
+	if metal > 0.12:
+		return "steel"
+	if color.s > 0.36 and color.v > 0.2 and color.v < 0.75:
+		if color.h > 0.04 and color.h < 0.12:
+			return "timber"
+		if color.h > 0.2 and color.h < 0.45:
+			return "leaves"
+	return "worn"

@@ -245,15 +245,15 @@ var grounds := {} # what each floor is laid out of
 var brick := Paint.wall("brick", Color("4a443f"))
 var wood := Paint.wall("planks", Color("4d3521"))
 var low_brick := Paint.wall("brick", Color("4a443f"), PARAPET_H)
-var dirt := matte(Color("3a2818"))
-var mud := matte(Color("261a10"))
-var planks := matte(Color("3d2a1a"))
-var moss := matte(Color("33401f"))
-var bone := matte(Color("c9bd9a"))
-var wax := matte(Color("d8cfb4"))
+var dirt := Paint.thing("worn", Color("3a2818"))
+var mud := Paint.thing("worn", Color("261a10"))
+var planks := Paint.thing("timber", Color("3d2a1a"))
+var moss := Paint.thing("worn", Color("33401f"))
+var bone := Paint.thing("worn", Color("c9bd9a"))
+var wax := Paint.thing("worn", Color("d8cfb4"))
 var pale := Paint.wall("rock", Color("6a6d66"))
 var slate := Paint.wall("rock", Color("2e3338"))
-var steel := matte(Color("7d8488"))
+var steel := Paint.thing("steel", Color("7d8488"), 0.35, 0.6)
 var blood := matte(Color("3d0808"))
 var pit := matte(Color("0a0705"))
 static var coat := painted() # for anything made of painted blocks
@@ -1162,16 +1162,20 @@ static func drawn(copies: MultiMesh, mat: Material) -> MultiMeshInstance3D:
 
 # One of a few materials that take their colour from each copy, and the colour that makes it look like this one.
 static func ink(mat: Material) -> Array:
-	if mat is Paint or mat.emission_enabled and mat.emission != Color.BLACK or mat.albedo_texture and mat.albedo_texture != Guns.Armory.grain: # these can't share
+	var own := mat is Paint
+	if mat.emission != Color.BLACK or own and (not mat.kind or mat.how.has("wet")): # these can't share, and no floor does
 		return [mat, Color.WHITE]
-	var shine := snappedf(mat.metallic, 0.2)
-	if shine not in shared:
-		shared[shine] = Dressing.new({}, 0).paint("ffffff", shine / 0.7).duplicate()
-		shared[shine].albedo_color = Color.WHITE
-	return [shared[shine], mat.albedo_color] # as it is: this renderer turns it into light by itself
+	var key: Array = mat.alike() if own else Paint.like_a_thing(Paint.guess(mat.albedo_color, mat.metallic), mat.metallic)
+	if key not in shared:
+		shared[key] = mat.duplicate() if own else Paint.thing(key[0], Color.WHITE)
+		shared[key].albedo_color = Color.WHITE
+		shared[key].metallic = key[1]
+		shared[key].roughness = 0.95 - key[1] * 0.78
+	return [shared[key], mat.albedo_color] # as it is: this renderer turns it into light by itself
 
 # Turns everything under a node into one mesh, because each separate thing takes time to draw.
 static var unit_box := []
+static var sides := [] # of that box, in pairs, eight points each: [which way it faces, which way x and y go on it, where on it each point is, and which of the two]
 static func merge(root: Node3D) -> MeshInstance3D:
 	var all := {} # material: [points, which way they face, texture coordinates, colours if any, and the order]
 	for m: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
@@ -1181,10 +1185,20 @@ static func merge(root: Node3D) -> MeshInstance3D:
 			at = up.transform * at
 			up = up.get_parent()
 		if m.material_override not in all:
-			all[m.material_override] = [PackedVector3Array(), PackedVector3Array(), PackedVector2Array(), PackedColorArray(), PackedInt32Array()]
+			all[m.material_override] = [PackedVector3Array(), PackedVector3Array(), PackedVector2Array(), PackedColorArray(), PackedInt32Array(), PackedVector2Array(), PackedFloat32Array()]
 		var to: Array = all[m.material_override]
 		if not unit_box:
 			unit_box = BoxMesh.new().surface_get_arrays(0)
+			for k in 3:
+				var n: Vector3 = unit_box[Mesh.ARRAY_NORMAL][k * 8].abs()
+				var axes: Array = [0, 2, 1.0] if n.y > 0.5 else [2, 1, -1.0] if n.x > 0.5 else [0, 1, -1.0]
+				var on := PackedVector2Array()
+				var which := []
+				for i in range(k * 8, k * 8 + 8):
+					var v: Vector3 = unit_box[Mesh.ARRAY_VERTEX][i]
+					on.append(Vector2(v[axes[0]], v[axes[1]] * axes[2]))
+					which.append(signf(unit_box[Mesh.ARRAY_NORMAL][i].dot(n)) * (1.0 if n.x > 0.5 else -1.0))
+				sides.append([axes, on, which])
 		var from: Array = unit_box if m.mesh is BoxMesh else m.mesh.surface_get_arrays(0) # a mesh comes back from the graphics chip, which takes long
 		var first: int = to[0].size()
 		var many: int = from[Mesh.ARRAY_VERTEX].size()
@@ -1195,7 +1209,24 @@ static func merge(root: Node3D) -> MeshInstance3D:
 			for i in many:
 				faces[i] = faces[i].normalized()
 		to[1].append_array(faces)
-		if from[Mesh.ARRAY_TEX_UV] != null:
+		if m.material_override is Paint: # each box says where on it a point is, or nobody would know any more where its edges are
+			to[5].resize(first)
+			to[6].resize(first * 4)
+			if m.mesh is BoxMesh:
+				var size: Vector3 = m.mesh.size * at.basis.get_scale()
+				for side: Array in sides:
+					var across := Vector2(size[side[0][0]], size[side[0][1]])
+					to[2].append_array(Transform2D(0, across, 0, Vector2.ZERO) * side[1])
+					var way := at.basis[side[0][0]].normalized()
+					for w: float in side[2]:
+						to[5].append(across / 2)
+						to[6].append_array([way.x, way.y, way.z, w])
+			else:
+				for i in many:
+					to[2].append(Vector2.ZERO)
+					to[5].append(-Vector2.ONE)
+					to[6].append_array([1.0, 0.0, 0.0, 1.0])
+		elif from[Mesh.ARRAY_TEX_UV] != null:
 			to[2].resize(first)
 			to[2].append_array(from[Mesh.ARRAY_TEX_UV])
 		if from[Mesh.ARRAY_COLOR] != null:
@@ -1218,6 +1249,9 @@ static func merge(root: Node3D) -> MeshInstance3D:
 				while all[mat][k[1]].size() < many: # none of it in the last ones
 					all[mat][k[1]].append(Color.WHITE if k[1] == 3 else Vector2.ZERO)
 				made[k[0]] = all[mat][k[1]]
+		if mat is Paint:
+			made[Mesh.ARRAY_TEX_UV2] = all[mat][5]
+			made[Mesh.ARRAY_TANGENT] = all[mat][6]
 		made[Mesh.ARRAY_INDEX] = all[mat][4]
 		whole.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, made)
 		whole.mesh.surface_set_material(whole.mesh.get_surface_count() - 1, mat)

@@ -16,18 +16,26 @@ func _init(theme: Dictionary, random_seed: int) -> void:
 	rng.seed = random_seed
 
 static var made := {}
+var stuff := "" # what all of it is made of (laid.gd), or by its colour
+var edge := 0.022 # how much of each box's edges is worn. 0 for many that make up one thing
 
-# Painted, with the same worn grain as the guns.
-func paint(color: String, shine := 0.0) -> Material:
-	var key := [color, shine]
+# what: what it's made of (laid.gd), if that isn't plain from its colour.
+func paint(color: String, shine := 0.0, what := stuff) -> Material:
+	if not what and shine and look.get("wall") in ["neon", "tile"]: # lacquer and chrome don't rust
+		what = "gunmetal"
+	var key := [color, shine, what, look.is_empty(), edge]
 	if key not in made:
-		var m: StandardMaterial3D = Arena.Guns.Armory.material("t", Color.WHITE, 0).duplicate()
-		m.albedo_color = Color(color) * 1.15
+		var hue := Color(color)
+		made[key] = Arena.Paint.thing(what if what else Arena.Paint.guess(hue, shine), hue * 1.15, shine * 0.7, 0.95 - shine * 0.55, {edge = edge, stands = 0.0 if look.is_empty() else 1.0})
+	return made[key]
+
+# The body of a wall. Its stones are where they are in the world, so they go on from one cell to the next.
+func built(color: String, what: String, shine := 0.0) -> Material:
+	var key := [color, shine, what]
+	if key not in made:
+		var m := Arena.Paint.wall(what, Color(color) * 1.15, H, {stands = 1.0})
 		m.metallic = shine * 0.7
 		m.roughness = 0.95 - shine * 0.55
-		m.uv1_world_triplanar = true
-		m.vertex_color_use_as_albedo = true # so it's the same shader as the ones that are drawn as copies
-		m.uv1_scale = Vector3.ONE * 0.45
 		made[key] = m
 	return made[key]
 
@@ -142,7 +150,12 @@ func ceiling(at: Vector3, cell: Vector2i, open: bool) -> void:
 static var panes := {}
 func glass(color: String, thick: float) -> Material:
 	if color not in panes:
-		var m: StandardMaterial3D = Arena.glow(Color(color), 0.05).duplicate()
+		var m := StandardMaterial3D.new()
+		m.emission_enabled = true
+		m.emission = Color(color)
+		m.emission_energy_multiplier = 0.05
+		m.vertex_color_use_as_albedo = true
+		m.vertex_color_is_srgb = true
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.albedo_color = Color(color, thick)
 		m.roughness = 0.1
@@ -152,7 +165,7 @@ func glass(color: String, thick: float) -> Material:
 # --- Walls ---
 
 func wall_crypt(at: Vector3, sides: Array) -> void:
-	add(Vector3(2, H - 0.3, 2), at + Vector3.UP * (H - 0.3) / 2, paint("4d5049"))
+	add(Vector3(2, H - 0.3, 2), at + Vector3.UP * (H - 0.3) / 2, built("4d5049", "ashlar"))
 	add(Vector3(2.16, 0.16, 2.16), at + Vector3.UP * (H - 0.22), paint("666a60"))
 	add(Vector3(1.9, 0.2, 1.9), at + Vector3.UP * (H - 0.06), paint("3b3e38"))
 	add(Vector3(2.1, 0.36, 2.1), at + Vector3.UP * 0.18, paint("3b3e38"))
@@ -210,7 +223,7 @@ func wall_hedge(at: Vector3, sides: Array) -> void:
 
 
 func wall_office(at: Vector3, sides: Array) -> void:
-	add(Vector3(1.9, H - 0.4, 1.9), at + Vector3.UP * (H - 0.4) / 2, paint("49505c"))
+	add(Vector3(1.9, H - 0.4, 1.9), at + Vector3.UP * (H - 0.4) / 2, built("49505c", "plaster"))
 	add(Vector3(2, 0.4, 2), at + Vector3.UP * (H - 0.2), paint("2b3038"))
 	add(Vector3(1.98, 0.14, 1.98), at + Vector3.UP * 0.07, paint("20242a"))
 	var each := func(way: Vector3, face: Vector3, turned: bool) -> void:
@@ -242,15 +255,11 @@ func wall_office(at: Vector3, sides: Array) -> void:
 
 
 func wall_tile(at: Vector3, sides: Array) -> void:
-	add(Vector3(1.94, H, 1.94), at + Vector3.UP * H / 2, paint("a9b5b0", 0.3))
+	add(Vector3(1.94, H, 1.94), at + Vector3.UP * H / 2, built("a9b5b0", "tiled", 0.3))
 	add(Vector3(2.0, 0.24, 2.0), at + Vector3.UP * 0.12, paint("3f5a54", 0.3))
 	add(Vector3(2.0, 0.12, 2.0), at + Vector3.UP * 1.5, paint("3f6a60", 0.3))
 	add(Vector3(2.0, 0.14, 2.0), at + Vector3.UP * (H - 0.07), paint("5f6b68"))
 	var each := func(way: Vector3, face: Vector3, turned: bool) -> void:
-		for k in 3: # joints
-			add(flat(0.02, H, 0.02, turned), face - way * 0.025 + Vector3.UP * H / 2 + aside(-0.5 + k * 0.5, turned), paint("6f7b77"))
-		for k in 7:
-			add(flat(1.94, 0.02, 0.02, turned), face - way * 0.026 + Vector3.UP * (0.5 + k * 0.5), paint("6f7b77"))
 		match rng.randi() % 5:
 			0, 1: # cold drawers
 				for row in 3:
@@ -270,7 +279,7 @@ func wall_tile(at: Vector3, sides: Array) -> void:
 
 
 func wall_tank(at: Vector3, sides: Array) -> void:
-	add(Vector3(1.8, H - 0.3, 1.8), at + Vector3.UP * H / 2, paint("3d342d", 0.4))
+	add(Vector3(1.8, H - 0.3, 1.8), at + Vector3.UP * H / 2, built("3d342d", "boiler", 0.4))
 	for y: float in [0.2, 1.4, 2.6, 3.8]:
 		add(Vector3(1.96, 0.16, 1.96), at + Vector3.UP * y, paint("6a4c2c", 0.6))
 	var each := func(way: Vector3, face: Vector3, turned: bool) -> void:
@@ -295,7 +304,7 @@ func wall_tank(at: Vector3, sides: Array) -> void:
 
 
 func wall_arch(at: Vector3, sides: Array) -> void:
-	add(Vector3(1.8, H, 1.8), at + Vector3.UP * H / 2, paint("554f4b"))
+	add(Vector3(1.8, H, 1.8), at + Vector3.UP * H / 2, built("554f4b", "ashlar"))
 	add(Vector3(2.0, 0.5, 2.0), at + Vector3.UP * 0.25, paint("6a635e"))
 	add(Vector3(2.0, 0.3, 2.0), at + Vector3.UP * (H - 0.15), paint("6a635e"))
 	var each := func(way: Vector3, face: Vector3, turned: bool) -> void:

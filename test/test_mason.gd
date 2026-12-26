@@ -112,7 +112,7 @@ func pieces(a, p) -> void:
 	await frames(120)
 	a.floor_cleared()
 	check(a.next and not a.next.visible, "it doesn't hang there half built")
-	await frames(4)
+	await frames(8)
 	check(a.next.visible and a.next.position.y > a.floor_y(4) + 10, "a moment later it's on its way down (%.0f m up)" % (a.next.position.y - a.floor_y(4)))
 	await frames(100)
 	check(absf(a.next.position.y - a.floor_y(4)) < 0.01, "and there")

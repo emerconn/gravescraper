@@ -252,9 +252,8 @@ const MODELS := {
 }
 
 static var mats := {}
-static var grain: ImageTexture
 
-# Every material has the same worn, blocky grain as the zombies. A Pack-a-Punched gun is stained with its own light.
+# Worn at the edges, like everything else (paint.gd), only that its blocks are smaller. A Pack-a-Punched gun is stained with its own light.
 static func material(code: String, glow: Color, level: int) -> Material:
 	if code == "g":
 		return Arena.glow(glow, 2.0 + level * 0.6)
@@ -263,22 +262,9 @@ static func material(code: String, glow: Color, level: int) -> Material:
 	var stained := level > 0 and code not in ["glove", "sleeve", "skin", "o", "p", "v", "x"]
 	var key := [code, glow if stained else Color.BLACK]
 	if key not in mats:
-		if not grain:
-			var img := Image.create(32, 32, true, Image.FORMAT_RGB8)
-			for x in 32:
-				for y in 32:
-					img.set_pixel(x, y, Color.WHITE * randf_range(0.66, 1.0) * (0.82 if randf() < 0.06 else 1.0))
-			img.generate_mipmaps()
-			grain = ImageTexture.create_from_image(img)
-		var m := StandardMaterial3D.new()
 		var color := Color(LOOKS[code][0]) * 1.15
-		m.albedo_color = color.lerp(glow.darkened(0.55), 0.62) if stained else color
-		m.metallic = LOOKS[code][1] * 0.6
-		m.roughness = LOOKS[code][2]
-		m.albedo_texture = grain
-		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
-		m.uv1_triplanar = true
-		m.uv1_scale = Vector3.ONE * 2.4 # blocks of about 1.3 cm
+		var what: String = "gunmetal" if LOOKS[code][1] > 0.3 else "timber" if code == "w" else "worn"
+		var m := Arena.Paint.thing(what, color.lerp(glow.darkened(0.55), 0.62) if stained else color, LOOKS[code][1] * 0.6, LOOKS[code][2], {blocks = 77.0, edge = 0.0024, stands = 0.0})
 		mats[key] = m
 	return mats[key]
 
