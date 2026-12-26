@@ -483,6 +483,31 @@ func encounter(a, which: String) -> bool:
 			await create_timer(6.9).timeout
 			for cue: String in ["blood_trail", "lid_taps", "lid_blow", "nail_slip", "nailstorm", "unboxed", "dead_air"]:
 				assert(cue in a.heard, cue)
+		"black_room":
+			a.go_to_floor(3)
+			a.timer = 1e9
+			a.go_back(3)
+			for i in 600:
+				if a.vigil and get_node_count_in_group("last_lamps"):
+					break
+				await physics_frame
+			var lamp = get_first_node_in_group("last_lamps")
+			assert(lamp)
+			a.vigil.after = 30
+			p.position = lamp.global_position + Vector3.RIGHT - Vector3.UP * (lamp.position.y - 0.05)
+			await create_timer(2.3).timeout
+			assert(a.gloom == 1 and "starter_tick" in a.heard and "cold_drip" in a.heard)
+			lamp.goes_out()
+			await create_timer(2.1).timeout
+			assert("flashover" in a.heard and "filament" in a.heard and not get_node_count_in_group("playing_tube"))
+			a.vigil.over = true
+			a.floor_cleared()
+			await create_timer(4.2).timeout
+			assert("settling" in a.heard and "let_go" in a.heard)
+			a.go_to_floor(1)
+			a.timer = 1e9
+			await create_timer(1.1).timeout
+			assert(a.gloom == 0)
 		"boots":
 			p.position = a.cell_center(9, 14)
 			Input.action_press("forward")

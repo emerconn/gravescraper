@@ -20,6 +20,9 @@ const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	tube = 5.0, bluebottle = 1.0,
+	starter_tick = 8.0, tube_out = 7.0, flashover = 11.0, arc_fall = 9.0, filament = 9.0, cold_drip = 6.0,
+	cloth_shift = 5.0, settling = 12.0, falling_dead = 10.0,
 	eyes_open = 15.0, floor_claw = 7.0, dead_air = 8.0, blood_trail = 10.0, lid_taps = 14.0, lid_blow = 12.0,
 	nail_slip = 11.0, nailstorm = 14.0, unboxed = 11.0,
 	mill_arm = 9.0, unravel = 11.0,
@@ -69,6 +72,9 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	tube = -24.0, bluebottle = -24.0,
+	starter_tick = -9.0, tube_out = -12.0, flashover = 5.0, arc_fall = 0.0, filament = -1.0, cold_drip = -10.0,
+	cloth_shift = -11.0, let_go = -4.0, settling = 0.0, falling_dead = 2.0,
 	eyes_open = -4.0, rest_easy = 1.0, floor_claw = -6.0, dead_air = 1.0, blood_trail = 0.0, lid_taps = -1.0,
 	lid_blow = 4.0, nail_slip = -1.0, nailstorm = 6.0, unboxed = 4.0,
 	hook_link = 1.5, mill_arm = 4.0, hook_blow = 5.0, hand_slam = 6.5, unravel = 5.5, lock_ribs = 5.5,
@@ -174,6 +180,8 @@ const VOICES := 18 # sounds at once; beyond that the small ones make way
 const SMALL := ["feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	starter_tick = 2, tube_out = 2, flashover = 1, arc_fall = 1, filament = 1, cold_drip = 2, cloth_shift = 1,
+	let_go = 1, settling = 1, falling_dead = 4,
 	eyes_open = 3, rest_easy = 2, floor_claw = 3, dead_air = 3, blood_trail = 2, lid_taps = 1, lid_blow = 3,
 	nail_slip = 2, nailstorm = 2, unboxed = 2,
 	hook_link = 3, mill_arm = 2, hook_blow = 2, hand_slam = 2, unravel = 2, lock_ribs = 2, wing_rake = 2,
@@ -495,6 +503,7 @@ static func recipes() -> Dictionary:
 						t = [[0, 0.19 if heavy else 0.065, 0.94, vary(217), 54, 0.001, 21 if heavy else 59]]}
 	Foley.voices(r)
 	Foley.guns(r)
+	Foley.black_room(r)
 	Foley.vigil(r)
 	Foley.contact(r)
 	Foley.company(r)

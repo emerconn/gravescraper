@@ -173,6 +173,7 @@ var rain := AudioStreamPlayer.new()
 var heard := {} # sound: when it last started
 var breath := 0.0
 var pursuer: Enemy
+var drip_time := 1.2
 var far_time := 3.8 # until the next sound from the city
 var wave := 0
 var score := 0 # only goes up
@@ -1500,7 +1501,7 @@ func floor_cleared() -> void:
 	build_stairs()
 	if is_dark(): # you've had what this floor has to give: only the way up again, or falling would be the best way to get rich
 		danger.clear(self)
-		play("rumble")
+		play("settling", player.position + Vector3.UP * FLOOR_H)
 		hud.announce("DEAD AGAIN\nGo back up")
 		return
 	var bonus := 200 + wave * 50
@@ -2232,6 +2233,8 @@ func play(sound: String, at = null, pitch := 1.0, louder := 0.0, source: Node3D 
 	out.pitch_scale = pitch * randf_range(0.95, 1.05)
 	out.volume_db = Sfx.LEVELS.get(sound, 0.0) + louder
 	out.bus = "Behind" if rear else Sfx.bus(sound)
+	if gloom > 0.5 and out.bus == "Rooftop":
+		out.bus = "World" # the city has gone silent, even the echoes
 	out.add_to_group(playing)
 	out.add_to_group("playing")
 	if small_sound:
@@ -2328,10 +2331,20 @@ func listen(delta: float) -> void:
 	if city.kaboom.since < City.Kaboom.LEAVES:
 		ambience.volume_db += 8 * (1 - smoothstep(0, 1.65, absf(city.kaboom.due(player.position))))
 	ambience.volume_db += 7 * returning
+	if gloom > 0 and city.kaboom.since > City.Kaboom.LEAVES:
+		ambience.volume_db -= 36 * gloom
+		rain.volume_db -= 36 * gloom
+		drip_time -= delta
+		if drip_time <= 0:
+			drip_time = randf_range(2.7, 5.8)
+			var at := Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU) * randf_range(2.5, 6.0)
+			play("cold_drip" if randf() < 0.72 or "cold_drip" not in heard else "cloth_shift", player.position + at, randf_range(0.83, 1.15))
+	else:
+		drip_time = 1.2
 	far_time -= delta
 	if far_time <= 0:
 		far_time = randf_range(8.5, 19)
-		if danger.level < 0.58 and danger.quiet <= 0 and city.kaboom.since > City.Kaboom.LEAVES:
+		if gloom == 0 and danger.level < 0.58 and danger.quiet <= 0 and city.kaboom.since > City.Kaboom.LEAVES:
 			var where := Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * randf_range(6, 10)
 			var voices := ["far", "lonely", "knocking" if shell else "iron_wind"]
 			if city.now.rain > 0.21:

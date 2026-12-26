@@ -468,6 +468,7 @@ class LastLamp extends OmniLight3D:
 	var waking := false # it's trying to come on, and not on its way out
 	var dark := 0.0 # for how long
 	var dead := false
+	var humming: Node
 
 	func _ready() -> void:
 		light_energy = 0
@@ -506,12 +507,18 @@ class LastLamp extends OmniLight3D:
 				if dark > 0.9:
 					catches.emit()
 				if arena.player.position.distance_to(global_position) < 18:
-					arena.play("mains", global_position, randf_range(1.2, 1.5), -9)
+					arena.play("starter_tick", global_position, randf_range(0.9, 1.2))
 		dark = dark + delta if not burns else 0.0
 		light_energy = lerpf(light_energy, full if burns else 0.0, 1 - exp(-delta * (45 if burns else 22)))
 		if burns != was:
 			was = burns
 			bulb.call(burns)
+			if not burns:
+				arena.hush(humming)
+				if not tries or not waking:
+					arena.play("tube_out", global_position)
+			else:
+				humming = arena.play_on("tube", global_position, 1.0, 0.0, self)
 
 	# The last light there was. A white flash, a shower of sparks, and what's left of it falls to the floor and dies there.
 	func goes_out() -> void:
@@ -522,8 +529,9 @@ class LastLamp extends OmniLight3D:
 		get_child(0).queue_free()
 		bulb.call(false)
 		if not inside or cell in inside.covered: # or that has made its own noise
-			arena.play("bulb", global_position)
-		arena.play("livewire", global_position)
+			arena.play("flashover", global_position)
+		arena.hush(humming)
+		arena.play("arc_fall", global_position, 1.0, 0.0, self)
 		for k in 3:
 			var sparks = arena.burst(global_position, Color(["fff4d8", "ffb040", "ff7020"][k]), [40, 60, 34][k], [0.03, 0.045, 0.04][k])
 			sparks.direction = Vector3.DOWN
@@ -538,6 +546,7 @@ class LastLamp extends OmniLight3D:
 		down.tween_property(self, "light_energy", full * 0.5, 0.12)
 		down.parallel().tween_property(self, "light_color", Color("ff9a40"), 0.3)
 		down.parallel().tween_property(self, "position:y", 0.35, 0.62).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		down.tween_callback(func(): arena.play("filament", global_position))
 		for k in 7: # it sputters there
 			down.tween_property(self, "light_energy", full * randf_range(0.05, 0.5) * (1 - k / 8.0), randf_range(0.05, 0.2))
 		down.tween_property(self, "light_color", Color("ff3010"), 0.1)
@@ -562,6 +571,7 @@ class Flies extends MultiMeshInstance3D:
 	var arena: Node3D
 	var over: Array[Vector3] = []
 	var clock := randf() * 99
+	var buzz: AudioStreamPlayer3D
 
 	func _ready() -> void:
 		multimesh = MultiMesh.new()
@@ -574,6 +584,24 @@ class Flies extends MultiMeshInstance3D:
 		_process(0)
 
 	func _process(delta: float) -> void:
+		# One swarm, the nearest. Fall silent at three metres.
+		var close := 3.0
+		var here := Vector3.ZERO
+		for at in over:
+			var d: float = arena.player.global_position.distance_to(global_position + at)
+			if d < close:
+				close = d
+				here = global_position + at
+		if close < 3.0:
+			if not is_instance_valid(buzz):
+				buzz = arena.play_on("bluebottle", here, 1.0, 0.0, self)
+			if is_instance_valid(buzz):
+				buzz.global_position = here + Vector3(sin(clock * 8), 0.9, cos(clock * 6)) * 0.46
+				buzz.pitch_scale = 0.97 + sin(clock * 17) * 0.06 + sin(clock * 6.2) * 0.09
+				buzz.volume_db = Arena.Sfx.LEVELS.bluebottle - smoothstep(1.5, 3, close) * 32
+		elif is_instance_valid(buzz):
+			arena.hush(buzz)
+			buzz = null
 		visible = arena.player.global_position.distance_to(global_position + over[0]) < 24
 		if not visible:
 			return
@@ -696,6 +724,7 @@ func rain(site: Node) -> void:
 			e.create_tween().tween_callback(func() -> void:
 				if not e.is_in_group("bodies"):
 					wake_one(e)
+				arena.play("falling_dead", e.position, randf_range(0.8, 1.28))
 				e.shove(Vector3(randfn(0, 1.5), -3, randfn(0, 1.5)))).set_delay(0.42 + i * 0.05)
 	site.dead.clear()
 	var left := note(site.number)

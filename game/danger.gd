@@ -56,8 +56,11 @@ func listen(arena, delta: float, hurt: float) -> void:
 		if quiet > 0:
 			quiet -= delta
 			if quiet <= 7.8 and quiet + delta > 7.8 and p.stamina >= 0.58:
-				arena.play("exhale", null, 0.88)
-			if quiet <= 2.6 and quiet + delta > 2.6:
+				if arena.is_dark():
+					arena.play("let_go")
+				else:
+					arena.play("exhale", null, 0.88)
+			if quiet <= 2.6 and quiet + delta > 2.6 and not arena.is_dark():
 				arena.play("answer", p.position + Vector3.DOWN * 4, 0.9, -1)
 		hush_db = 10 + 28 * smoothstep(0, 3, quiet)
 		return
