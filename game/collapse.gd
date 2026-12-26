@@ -911,7 +911,7 @@ func crush(e: Enemy) -> void:
 		return
 	arena.spray(e.position + Vector3.UP, Vector3.UP, 1.6)
 	arena.splat(e.position + Vector3.UP * 0.02, Vector3.UP, 1.9)
-	arena.play("squash", e.position, randf_range(0.8, 1.1))
+	arena.play("slab_crush", e.position, randf_range(0.8, 1.1))
 	gone_for_good(e)
 
 # Whatever had hold of him, or he of it, has to know first: the display looks at those who stand over you before the next step.
@@ -1012,8 +1012,7 @@ func land() -> void:
 		return
 	me.fall.lands(clampf((far - 4) / 6, 0, 1), me.velocity) # on one knee and a fist, and that's what it costs you: time
 	me.shake = maxf(me.shake, 1.1)
-	arena.play("body_fall" if "body_fall" in arena.Sfx.all else "belly_slap", me.position, 0.8)
-	arena.play("land", null, 0.75, 5)
+	arena.play("body_fall", me.position, clampf(1.18 - far * 0.04, 0.7, 1.0))
 	if not me.god:
 		me.health = maxi(me.health - DROP_HURTS, mini(me.health, 1))
 	ruins.ring(me.position, 26, 3.5)
@@ -1044,13 +1043,12 @@ func slide(delta: float) -> void:
 			me.body.speed.y -= 2.5
 			me.arms.speed.y -= 1.5
 			me.shake = maxf(me.shake, 0.6)
-			arena.play("brake")
+			arena.play("boot_brake")
 			fell = me.position.y
 		return
 	if not was:
 		fast = clampf(me.velocity.dot(slope.down), 4.5, SLIDES)
-		arena.play("scrape", me.position, 0.8)
-		arena.play("cloth_grab", null, 0.7)
+		arena.play("trouser_skid", null, 0.77)
 	if not me.holds.has("slope") and not me.holds.take("slope", self):
 		return
 	fast = minf(fast + 13 * delta, SLIDES)
@@ -1067,7 +1065,7 @@ func slide(delta: float) -> void:
 		grit.fastest = 5
 		grit.life = 0.5
 	if Engine.get_physics_frames() % 16 == 0:
-		arena.play("slide_hand", null, 0.7, 4)
+		arena.play("trouser_skid", null, 0.58 + fast * 0.058)
 
 func let_go() -> void:
 	slope = {}
@@ -1155,7 +1153,7 @@ func falls_past(_delta: float) -> void:
 	me.position = arena.cell_center(best.x, best.y) + Vector3.UP * (Arena.floor_y(n) + 1.2)
 	me.velocity = Vector3.DOWN * 9
 	fell = me.position.y + 5 # as hard as any jump, and on your back
-	arena.play("wall_crash", me.position, 0.9, 3)
+	arena.play("through_stone", me.position)
 	arrive()
 	floors_you(me.position - foot)
 	if not me.god:
@@ -1173,8 +1171,7 @@ func threaten(delta: float) -> void:
 		var c: Vector2i = arena.cell_of(at)
 		if arena.map.get(c, " ") in ".SPH" and arena.is_roof(at):
 			loose.append({at = Vector3(at.x, Arena.floor_y(arena.wave), at.z), t = 0.85})
-			arena.play("plaster", at + Vector3.UP * 3, 1.1, 3)
-			arena.play("crackle", at + Vector3.UP * 3, 0.7)
+			arena.play("slab_warn", at + Vector3.UP * 3)
 	for l in loose.duplicate():
 		var was: float = l.t
 		l.t -= delta
@@ -1194,7 +1191,7 @@ func threaten(delta: float) -> void:
 			open_ceiling(arena.cell_of(l.at))
 		if l.t <= -0.45:
 			loose.erase(l)
-			arena.play("wall_crash", l.at, randf_range(0.8, 1.0), 2)
+			arena.play("slab_slam", l.at, randf_range(0.81, 1.04))
 			ruins.ring(l.at, 30, 4.0)
 			ruins.cloud(l.at + Vector3.DOWN * 0.3, Vector3.ZERO, 1.7)
 			var far: float = (me.position - l.at).length()

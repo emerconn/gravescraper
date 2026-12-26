@@ -122,8 +122,7 @@ func begin_slide() -> bool:
 	node.position = best.at
 	arena.game.add_child(node)
 	all.append({what = "slides", node = node, boxes = boxes, t = 0.0, way = way, fast = 0.0, at = best.at, hit = false, wide = 1.05})
-	arena.play("strain", best.at, 0.8, 4)
-	arena.play("crackle", best.at, 0.7, 3)
+	arena.play("crate_loose", best.at)
 	return true
 
 # Nothing may come at you from behind.
@@ -163,7 +162,6 @@ func slides(it: Dictionary, delta: float) -> void:
 			run.ruins.grit(it.at + Vector3(randfn(0, 0.8), 0.1, randfn(0, 0.8)), it.way * randf() * 2, 0.12)
 		return
 	if it.fast == 0:
-		arena.play("scrape", node.position, 0.6, 6, node)
 		arena.player.shake = maxf(arena.player.shake, 0.4)
 	it.fast = minf(it.fast + PULLS * delta, TOP)
 	if it.has("sinks"): # out in the air
@@ -172,6 +170,7 @@ func slides(it: Dictionary, delta: float) -> void:
 		if node.position.y < arena.level.position.y - 30:
 			it.over = true
 		return
+	arena.engine(node, "crate_slide", 0.58 + 0.7 * it.fast / TOP)
 	node.rotate_y(sin(it.t * 9 + it.at.x) * 0.25 * delta)
 	for k in 2: # it ploughs through the floor
 		run.ruins.grit(node.position + it.way.cross(Vector3.UP) * randf_range(-1, 1) + Vector3.UP * 0.08, -it.way * randf_range(0, 3) + it.way.cross(Vector3.UP) * randfn(0, 2), randf_range(0.08, 0.24))
@@ -195,6 +194,7 @@ func slides(it: Dictionary, delta: float) -> void:
 		var holes: Dictionary = run.plans[arena.wave].blocked if arena.wave in run.plans else {}
 		if arena.map.get(arena.cell_of(front + it.way * 2.5), " ") == " " or c in holes: # through the parapet, or down a hole
 			it.sinks = 0.5
+			arena.hush(node.get_node_or_null("motor_crate_slide"))
 			if c not in holes:
 				through_wall(front - it.way * 0.6, it.way)
 	elif it.t > 6:
@@ -206,7 +206,7 @@ func through_wall(at: Vector3, way: Vector3) -> void:
 	arena.quiet = true
 	Wreck.gap(arena, at + side * 0.4, 2.8)
 	arena.quiet = false
-	arena.play("wall_crash", at, 0.85, 5)
+	arena.play("through_stone", at, 0.86)
 	run.ruins.ring(at, 30, 4.0)
 	run.ruins.cloud(at + Vector3.UP * 0.3, way * 2, 2.0)
 	arena.player.shake = maxf(arena.player.shake, clampf(1.2 - arena.player.position.distance_to(at) / 16, 0, 1))
@@ -218,8 +218,7 @@ func breaks(it: Dictionary) -> void:
 	for b: Array in it.boxes:
 		b[0] = Transform3D(node.basis, at - Vector3.UP * ground) * b[0]
 	arena.crumble(it.boxes, at - Vector3.UP * ground, -it.way * 0.4, ground)
-	arena.play("wall_crash", at, 0.9, 4)
-	arena.play("splinter", at)
+	arena.play("crate_burst", at)
 	run.ruins.ring(at, 36, 4.5)
 	arena.player.shake = maxf(arena.player.shake, clampf(1.1 - arena.player.position.distance_to(at) / 14, 0, 0.9))
 	it.over = true
@@ -246,7 +245,7 @@ func meets(it: Dictionary, hurts: int) -> void:
 				run.crush(e)
 
 func throws(me: Node3D, way: Vector3, hurts: int, at: Vector3) -> void:
-	arena.play("belly_slap", me.position, 0.8, 4)
+	arena.play("crate_blow", me.position)
 	me.shake = maxf(me.shake, 1.5)
 	me.hurt(hurts, at)
 	run.floors_you(way)
@@ -291,8 +290,7 @@ func peel(foot: Vector2i, way: Vector2i) -> void:
 	arena.game.add_child(node)
 	all.append({what = "falls", node = node, boxes = boxes, t = 0.0, out = out, side = side, angle = 0.0, speed = 0.0, hit = false, color = color})
 	var top := node.position + Vector3.UP * 3
-	arena.play("strain", top, 0.6, 6)
-	arena.play("plaster", top, 0.8, 5)
+	arena.play("wall_peel", top)
 
 func falls(it: Dictionary, delta: float) -> void:
 	var node: Node3D = it.node
@@ -315,8 +313,7 @@ func falls(it: Dictionary, delta: float) -> void:
 		run.ruins.grit(middle + it.side * randf_range(-3, 3) + it.out * randf_range(-1.6, 2) + Vector3.UP * 0.1, it.out * randf_range(-1, 6) + it.side * randfn(0, 3), randf_range(0.1, 0.35))
 	for k in 5:
 		run.ruins.cloud(middle + it.side * (k - 2) * 1.3 + it.out * 1.6, it.out * randf_range(1, 3), randf_range(0.9, 1.6))
-	arena.play("wall_crash", middle, 0.7, 7)
-	arena.play("masonry", middle, 0.8, 4)
+	arena.play("wall_flat", middle)
 	var me = arena.player
 	me.shake = maxf(me.shake, clampf(1.7 - me.position.distance_to(middle) / 9, 0, 1.5))
 	var off: Vector3 = me.position - node.position
@@ -357,27 +354,28 @@ func begin_pipes() -> bool:
 		node.position = from - way * k * 1.7 + Vector3.UP * 0.22 + side * randf_range(-0.3, 0.3)
 		arena.game.add_child(node)
 		all.append({what = "rolls", node = node, t = -0.12 * k, way = way, axis = Vector3.UP.cross(way).normalized(), fast = 0.0, spin = true, at = node.position, hit = false, wide = 2.3, deep = 0.1, high = 0.36})
-	arena.play("girder", from, 1.1, 5)
+	arena.play("pipe_rack", from)
 	return true
 
 func rolls(it: Dictionary, delta: float) -> void:
 	if it.t < WARNS.rolls:
 		return
-	if it.fast == 0:
-		arena.play("girder", it.node.position, randf_range(1.2, 1.5), 1)
 	it.fast = minf(it.fast + PULLS * 0.8 * delta, 9)
 	if it.has("sinks"):
 		it.sinks += 18 * delta
 		if it.node.position.y < arena.level.position.y - 30:
 			it.over = true
 		return
+	arena.engine(it.node, "pipe_roll", 0.57 + it.fast * 0.076)
 	meets(it, 10)
 	var c: Vector2i = arena.cell_of(it.node.position + it.way * 0.3)
 	var there: String = arena.map.get(c, " ")
 	if there == " ":
 		it.sinks = 0.5
+		arena.hush(it.node.get_node_or_null("motor_pipe_roll"))
 	elif there in "#cD/" or it.t > 7:
-		arena.play("girder", it.node.position, 1.4, 1)
+		arena.hush(it.node.get_node_or_null("motor_pipe_roll"))
+		arena.play("pipe_stop", it.node.position, randf_range(0.87, 1.13))
 		run.ruins.ring(it.node.position, 10, 2.0)
 		it.what = "rests"
 

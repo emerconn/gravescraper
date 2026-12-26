@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://test/test_fps.gd"
 # Run by check_sounds.mjs. Saves every sound the game makes, then measures how loud a fight gets.
 
 const CRATE := Vector2i(10, 13)
@@ -765,6 +765,13 @@ func encounter(a, which: String) -> bool:
 				assert(b.strokes >= 5 and "stop_bell" in a.heard)
 			for name in ["gallows_bell", "fire_bell", "ship_bell"]:
 				assert(name in a.heard, name)
+		"escape":
+			a.Toll.from_here(a, 5)
+			await run_down(a, p, 60 * 85)
+			assert(a.over and a.collapse.how == "out")
+			await create_timer(7.2).timeout
+			for cue in ["tower_grind", "crate_slide", "pipe_roll"]:
+				assert(not get_first_node_in_group("playing_" + cue))
 		"pursuit":
 			a.go_to_floor(5)
 			a.timer = INF

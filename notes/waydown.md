@@ -17,6 +17,8 @@ paths:
 
 - `tower_grind` gets faster as well as louder with `near`. Under the dust it drops an octave so you can hear yourself choking. `quiet` stops it on the way out or when buried.
 
+- `slab_warn` starts 1.30 seconds before the slam. The slab comes loose after 0.65 s. The crate and pipe loops ride the moving objects and stop as soon as they go over the edge or come to rest.
+
 ## Files
 
 | File | What it does |
