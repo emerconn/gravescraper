@@ -270,6 +270,7 @@ func hold_back(e: Node3D, k: int) -> void:
 	e.kick = walks[k][2] * 3.0 + Vector3.UP * 0.6 # dead, it comes down through the hole
 	e.screamed = true
 	e.glare(Color("ffc030"), 1.6)
+	e.body.visible = stepped[k] < WALKS # until it lies down there (lean)
 	var w := {it = e, at = walks[k][1], inn = walks[k][2], how = "hangs" if (k + arena.wave) % 2 else "kneels", phase = randf() * 20, near = 0.0, came = 0.0, hands = 0, rips = randf_range(1.5, 3.5) if k == many - 1 and randf() < 0.6 else INF, slides = 0.0, hide = hiding_place(walks[k][1], k)}
 	e.set_meta("place", there.size())
 	there.append(w)
