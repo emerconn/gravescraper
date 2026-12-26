@@ -1,6 +1,6 @@
 # How Gravescraper sounds
 
-For whoever works on sound. You're the sound director, not someone working through a list. Where issue #26 describes a sound in another way than this file, this file counts.
+Codex directs the sound. [Issue #40](https://github.com/emerconn/gravescraper/issues/40) holds the full record of shipped work, current work, open questions and new feedback.
 
 The player should be afraid before anything attacks, feel their heart race, feel unstoppable when they hit back, and know this game with their eyes closed. As of 2026-12-25 the sounds are good, but the user says they aren't immersive, terrifying, powerful or unique enough yet. They were made to be correct, one at a time, and nobody asked what they make you feel.
 
@@ -36,7 +36,9 @@ It has to work on laptop speakers as well, where there's no deep bass and hardly
 
 ## Where to work
 
-- Use #26 for ideas and feedback. Publish each improvement as soon as it works.
+- Start with the body and new comments on [#40](https://github.com/emerconn/gravescraper/issues/40). Use only the emerconn account. Keep the log in that issue.
+- After syncing with main, run `node test/sound_changes.mjs <reviewed-commit>` with the revision recorded there. It compares playback calls by function, shows changed game files for review and lists cues that appear in more than one place with `--map`. Check timing, computed names, new silent actions and co-op by hand. A shared cue can be intentional.
+- Record new findings in the issue, including the action, temporary cue or silence, and a way to hear it. Focus on the changed events and leave unrelated work in place. Publish each clear improvement and check its workflow. Then update the issue with its commit, listening check and remaining gaps. Advance the reviewed revision only after checking the intervening game changes.
 - Work in `.worktrees/sound-design` and never remove it: some recordings are only in its `reference/`. Another worktree has none. Copy it from there with `cp -Rc`, which takes no extra space.
 
 ## Making sounds

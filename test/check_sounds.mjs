@@ -6,6 +6,7 @@ import {spawnSync} from 'node:child_process';
 import {mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {picture} from './picture.mjs';
+import {checkCalls} from './sound_changes.mjs';
 
 const root = join(import.meta.dirname, '..'), dir = join(root, 'reference/.game');
 rmSync(dir, {recursive: true, force: true});
@@ -15,6 +16,7 @@ const flags = process.argv.slice(2).filter(s => s.startsWith('--'));
 const run = spawnSync('docker', ['run', '--rm', '-v', `${root}:/game`, '--entrypoint', 'timeout', 'godot-arm', '180', 'godot', '--headless', '--script', 'test/check_sounds.gd', '--', ...flags], {encoding: 'utf8'});
 const said = run.stdout + run.stderr;
 if (run.status || /SCRIPT ERROR/.test(said)) throw Error(said);
+checkCalls(new Set(readdirSync(dir).map(file => file.split('.')[0])));
 // The master limiter has a -0.5 dB ceiling. A saturated or silent recording
 // can still pass the timing checks, particularly when changing output modes.
 const scene = flags.find(f => f.startsWith('--fight='))?.slice(8);
