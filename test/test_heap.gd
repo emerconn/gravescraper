@@ -538,12 +538,13 @@ func rest(a, p) -> void:
 	for part: Array in [["an arm", 3], ["a hand", 8], ["a leg", 4], ["a foot", 9], ["a head", 1]]:
 		await fresh(a)
 		s = await loose(a, Vector3(18, 0, 14), part[1])
+		var wet: int = a.pools.fell.size()
 		var began: bool = await until(func() -> bool: return s.mood == "crawls", 6)
 		var from: Vector3 = s.at()
 		await frames(180)
 		gaits[part[0]] = "%s %.2f m/s" % [s.gait, from.distance_to(s.at()) / 3 if is_instance_valid(s.b) else -1.0]
 		check(began and is_instance_valid(s.b) and s.at().distance_to(a.rest.hole) < from.distance_to(a.rest.hole) - 0.7, "%s crawls to the grave (%s)" % [part[0], gaits[part[0]]])
-		check(a.rest.smeared > 2 and s.at().y < 0.3, "and leaves a trail (%d)" % a.rest.smeared)
+		check(a.pools.fell.size() - wet > 2 and s.at().y < 0.3, "and leaves a trail (%d)" % (a.pools.fell.size() - wet))
 		check(await until(func() -> bool: return a.rest.under() == 1, 20) and a.rest.strays.is_empty(), "until the part is in the grave")
 	await fresh(a)
 	s = await loose(a, Vector3(18, 0, 14), 3)

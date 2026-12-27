@@ -213,7 +213,9 @@ func past(a, p) -> void:
 	for e in fighters: # where the bodies lie by now
 		if is_instance_valid(e):
 			lay[e.tag][1] = e.pieces.map(func(q: Dictionary) -> Variant: return q.mesh.global_transform if not q.has("gone") else null)
+	var soaked: int = a.pools.fell.size()
 	a.enter_next()
+	check(soaked > 20 and a.pools.fell.is_empty(), "the floor has soaked up the blood of the fight (%d stains), and the next floor is clean" % soaked)
 	a.timer = INF
 	a.to_spawn = 0
 	a.Gore.catch_up()
@@ -263,7 +265,10 @@ func past(a, p) -> void:
 	check(a.alive >= 0 and site.dead.all(func(e): return e.parts[0].freeze), "the bodies stay as the bodies are")
 	# Down there.
 	clear(a)
+	check(site.blood.size() > 20, "the floor remembers the blood (%d stains)" % site.blood.size())
+	var old_blood: int = site.blood.size()
 	var up: Node3D = a.come_to(site)
+	check(a.pools.fell.size() == old_blood and site.blood.is_empty(), "and the blood is there again when the player arrives (%d)" % a.pools.fell.size())
 	check(a.wave == 2 and a.level == site.root and a.map == was and a.shell == shell and not a.grid.is_point_solid(crate) and up != a.level, "now the player is on floor 2, and zombies can walk where the crate was")
 	a.mason.clear_away(up)
 	stand_at(a, p, home)

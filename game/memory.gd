@@ -21,6 +21,7 @@ const BLOOD := 220 # stains
 const KINDS := ["walker", "runner", "spitter", "host", "brute", "summoner", "necromancer"] # who stays. The rest burst, fly away or turn to stone
 const LEFT := KINDS + ["floater", "gargoyle_raw", "boss", "hurler"] # kinds whose limbs stay. A gargoyle can only lose limbs once the stone is off
 const STONE := 11 # the gravestone on the ram's arm
+const FLOORS := 0.2 # how see-through a stain is that belongs to the floor (pools.gd)
 const DRIED := 0.62 # how dark blood is by then
 const OUT := Color("15100c") # the eyes of the dead
 const NAMES := ["chest", "head", "thigh0", "arm0", "thigh1", "arm1", "hips", "shin0", "hand0", "shin1", "hand1", "arm0", "arm1", "hand0", "hand1"] # of the pieces, as in enemy.gd and hurler.gd
@@ -66,6 +67,8 @@ func leave() -> void:
 		var wide := at.basis.x.length()
 		if wide > 0.05 and absf(at.origin.y - here.y - 1.5) < 4.2:
 			stains.append([wide * at.basis.z.length(), at.translated(-here), marks.get_instance_color(i)])
+	for s: Array in arena.pools.fell: # what the floor soaked up. See-through, so `haunt` knows the floor's blood from a stain
+		stains.append([s[1] * s[1] * s[2], Transform3D(Basis(Vector3.UP, s[3] * TAU) * Basis.from_scale(Vector3(s[1], 1, s[1] * s[2])), Vector3(s[0].x, 0, s[0].y)), Color(s[4], 0, 0, FLOORS)])
 	var old: MultiMeshInstance3D = arena.level.get_node_or_null("stains")
 	for i in old.multimesh.instance_count if old else 0:
 		var at := old.multimesh.get_instance_transform(i)
@@ -272,6 +275,18 @@ func haunt(site: Node) -> void:
 	var blood := StreamPeerBuffer.new()
 	blood.data_array = note.blood
 	var many := blood.get_size() / 20
+	var stuck := []
+	for i in many:
+		var at := place(blood, 400)
+		var wide := blood.get_u8() / 50.0
+		var deep := blood.get_u8() / 50.0
+		var color := Color.hex(blood.get_u32())
+		if color.a < 0.4: # on the floor
+			site.blood.append([Vector2(at.origin.x, at.origin.z), wide, deep / maxf(wide, 0.02), fposmod(at.basis.get_euler().y / TAU, 1.0), color.r])
+		else:
+			stuck.append([at, wide, deep, color])
+	arena.pools.recalls(site)
+	many = stuck.size()
 	if many:
 		var stains := MultiMeshInstance3D.new()
 		stains.name = "stains"
@@ -284,11 +299,9 @@ func haunt(site: Node) -> void:
 		stains.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for i in many:
 			if site.tired(): await site.go
-			var at := place(blood, 400)
-			var wide := blood.get_u8() / 50.0
-			var deep := blood.get_u8() / 50.0
-			var color := Color.hex(blood.get_u32())
-			stains.multimesh.set_instance_transform(i, at.scaled_local(Vector3(wide, 1, deep)))
+			var at: Transform3D = stuck[i][0]
+			var color: Color = stuck[i][3]
+			stains.multimesh.set_instance_transform(i, at.scaled_local(Vector3(stuck[i][1], 1, stuck[i][2])))
 			stains.multimesh.set_instance_color(i, Color(color.r * DRIED, color.g * DRIED * 0.9, color.b * DRIED * 0.9, color.a))
 		site.root.add_child(stains)
 	for limb: PackedByteArray in note.limbs:

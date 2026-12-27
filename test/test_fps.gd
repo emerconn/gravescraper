@@ -4612,6 +4612,35 @@ func noises() -> void:
 func gore() -> void:
 	var a: Node3D = await on_the_range()
 	var p = a.player
+	# The floor remembers the blood (pools.gd)
+	clear(a)
+	var pools = a.pools
+	var there := Vector3(18, 0, 16)
+	var had: Array = [pools.fell.size(), a.splat_count]
+	a.splat(there, Vector3.UP, 0.8)
+	check(pools.fell.size() == had[0] + 1 and a.splat_count == had[1], "blood on the floor goes into the picture of the floor")
+	a.splat(there, Vector3.UP, 0.8, a.SOOT, 1.0)
+	a.splat(there, Vector3.UP, 0.8, Color("5d8a1a"), 1.0)
+	a.splat(there + Vector3.UP, Vector3.RIGHT, 0.4)
+	a.splat(there + Vector3.UP, Vector3.UP, 0.4)
+	check(pools.fell.size() == had[0] + 1 and a.splat_count == had[1] + 4, "soot, acid and blood on walls and crates are stains as before")
+	for k in 12:
+		a.splat(there + Vector3(randfn(0, 0.4), 0, randfn(0, 0.4)), Vector3.UP, 0.8)
+	stand_at(a, p, there + Vector3(0, 0.05, 1.5))
+	p.rotation.y = 0
+	await frames(20)
+	var before: int = pools.fell.size()
+	Input.action_press("forward")
+	await frames(110)
+	Input.action_release("forward")
+	var prints: Array = pools.fell.slice(before).filter(func(s: Array) -> bool: return absf(s[1] - 0.36) < 0.02)
+	check(prints.size() >= 3 and prints.size() < 16 and prints[-1][0].y < there.z - 2.0 and prints[0][4] > prints[-1][4], "out of a pool the player's boots leave prints, fainter and fainter (%d)" % prints.size())
+	before = pools.fell.size()
+	var legless = zombie_at(a, "walker", there + Vector3(3, 0, -9))
+	legless.start_legless()
+	await frames(240)
+	var dragged: Array = pools.fell.slice(before).filter(func(s: Array) -> bool: return s[2] < 0.75 and s[1] > 0.4)
+	check(dragged.size() >= 2, "an enemy without legs draws a trail (%d)" % dragged.size())
 	# Gore
 	clear(a)
 	p.guns.assign([a.Guns.make("revolver")])

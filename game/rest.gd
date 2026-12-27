@@ -1765,6 +1765,8 @@ func sounds(sound: String, at: Vector3, pitch := 1.0, louder := 0.0) -> void:
 
 # Wet, and drawn out along the way the part went, so the trail shows the player where the part went.
 func smear(at: Vector3, way: Vector3, wide: float) -> void:
+	if arena.pools.drags(at, way, 0.5, wide * 1.3):
+		return
 	var i := smeared % SMEARS
 	var b := Basis(way.cross(Vector3.UP) * wide * randf_range(0.7, 1.4), Vector3.UP, -way * randf_range(0.36, 0.56))
 	smears.multimesh.set_instance_transform(i, Transform3D(b, at + Vector3.UP * randf_range(0.002, 0.014)))

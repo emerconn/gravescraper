@@ -352,6 +352,7 @@ func step(delta: float) -> void:
 		if f.t >= 1 or walking and came_round:
 			f.at = ground
 			f.down = true
+			me.arena.pools.treads(me, f.at, Basis(Vector3.UP, f.yaw) * Vector3.FORWARD) # out of a pool the boots leave prints
 			f.tip = 0.2 * float(walking)
 			f.yaw = facing - side * 0.12
 			continue

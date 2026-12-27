@@ -182,6 +182,8 @@ class Site extends Node:
 	var mason: Node
 	var arena: Node3D
 	var root: Node3D
+	var ground: ShaderMaterial # what the floor is made of (pools.gd paints the blood into the ground)
+	var blood := [] # that the player left on this floor once (memory.gd), as pools.gd writes the stains down
 	var number := 0
 	var tower := 0
 	var way := {}
@@ -293,6 +295,7 @@ class Site extends Node:
 		var ground: Arena.Paint = arena.ground_of(number)
 		if tired(): await go
 		ground = ground.duplicate()
+		self.ground = ground
 		ground.set_shader_parameter("about", Arena.Laid.about(plan, Floors.plan_of(tower, number) != "crane"))
 		if tired(): await go
 		var torn := plan # the map with the holes

@@ -58,6 +58,7 @@ const Rush := preload("res://game/rush.gd")
 const Collapse := preload("res://game/collapse.gd")
 const Toll := preload("res://game/toll.gd")
 const Target := preload("res://game/target.gd")
+const Pools := preload("res://game/pools.gd")
 const Quality := preload("res://game/quality.gd")
 const Feud := preload("res://game/feud.gd")
 
@@ -272,6 +273,7 @@ static var burnt: Paint = charred()
 var amber := glow(Color("ffb040"))
 var splats := MultiMeshInstance3D.new() # all splats at once, because each separate splat costs time
 var splat_count := 0
+var pools := Pools.new(self) # the blood on this floor
 var playing := false # not paused
 var had_mouse := false
 var paused_at := 0
@@ -1620,6 +1622,7 @@ func _process(delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	if get_tree().paused or over:
 		return
+	pools.step(delta)
 	if coop:
 		coop.step(delta)
 	for p in get_tree().get_nodes_in_group("pickups"):
@@ -2026,6 +2029,7 @@ func come_to(site: Mason.Site) -> Node3D:
 
 # Which building the player is in, and what the rain needs to know about the building.
 func settle_in() -> void:
+	pools.moves_in()
 	shell = level.get_node_or_null("shell")
 	rig = level.get_node_or_null("rig")
 	goal = level.get_node_or_null("goal")
@@ -2968,6 +2972,12 @@ func mark(at: Vector3, normal: Vector3, size: float, color := Color("6e0606"), t
 		coop.show([at, normal, size, color, thin])
 
 func splat(at: Vector3, normal: Vector3, size: float, color := Color("6e0606"), thin := randf_range(0.5, 1)) -> void:
+	if pools.lands(at, normal, size, color, thin): # the floor remembers blood
+		return
+	sticks(at, normal, size, color, thin)
+
+# A stain on whatever isn't the floor.
+func sticks(at: Vector3, normal: Vector3, size: float, color: Color, thin: float) -> void:
 	var flat := Basis(Quaternion(Vector3.UP, normal)) if normal.y > -0.99 else Basis(Vector3.RIGHT, PI)
 	flat = flat * Basis(Vector3.UP, randf() * TAU) * Basis.from_scale(Vector3(size, 1, size * thin))
 	if size > 0.5:

@@ -18,6 +18,8 @@ uniform float roughness = 1.0;
 uniform sampler2D laid : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white; // colour, and how rough
 uniform sampler2D relief : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_black; // which way the block slopes, how high the block is, and how much metal, or of the block's own colour
 uniform sampler2D about : filter_linear, repeat_enable, hint_default_transparent; // what stands near, a dot for each cell: walls, graves, puddles
+uniform sampler2D blood : filter_linear, repeat_enable, hint_default_black; // this floor from above: how much blood lies there, and how fresh the blood is (pools.gd)
+uniform float bled = 0.0; // 1: the floor the player is on
 uniform float wide = 0.0; // blocks the pictures cover. 0: there are none
 uniform float blocks = 32.0; // to a metre
 uniform float still = 1.0; // 1: the blocks stay in place in the world, 0: the blocks go with the thing
@@ -121,6 +123,7 @@ void vertex() {
 void fragment() {
 	vec3 paint = COLOR.rgb * albedo_color.rgb;
 	float rough = roughness, metal = metallic;
+	vec3 glint = vec3(0.0);
 	if (wide > 0.0) {
 		// Blocks with sharp edges, however near: the picture is only smoothed over the width of a pixel.
 		vec2 p = at * blocks, along = dFdx(p), down = dFdy(p), one = vec2(1.0 / wide), pixel = max(sqrt(along * along + down * down), vec2(0.0001));
@@ -165,14 +168,28 @@ void fragment() {
 				rough = mix(rough * (1.0 - wet * 0.35), 0.17, pool);
 				metal *= 1.0 - pool;
 				slope *= 1.0 - pool * 0.7;
+				if (bled > 0.5) { // the seams fill first, then the hollows, and in a pool the stones are gone
+					float small = clamp(max(pixel.x, pixel.y) * 1.2 - 0.4, 0.0, 1.0); // blocks smaller than a pixel
+					vec2 mine = floor(p) + 0.5;
+					vec4 lies = texture(blood, (mix(mine, p, small) / blocks + 32.0) / 128.0);
+					float grain = mix(rnd(mine), 0.5, small);
+					float deep = lies.r - 0.06 - high * 0.2 - grain * 0.12;
+					float there = clamp(deep * 40.0 + 0.5, 0.0, 1.0);
+					float old = clamp(1.0 - lies.g + (0.14 - deep) * 1.6 * (1.0 - lies.g * 0.6), 0.0, 1.0); // dry from the edges on
+					vec3 red = mix(mix(vec3(0.5, 0.002, 0.004), vec3(0.3, 0.0, 0.004), clamp(deep * 2.0, 0.0, 1.0)), vec3(0.13, 0.024, 0.014), old) * (0.75 + 0.5 * grain);
+					paint = mix(paint, red, there);
+					glint = red * there * mix(0.035, 0.012, old); // or on a dark floor blood would be black, and blood is the strongest red there is
+					rough = mix(rough, mix(0.1, 0.8, old), there);
+					metal *= 1.0 - there;
+					slope *= 1.0 - there * (1.0 - old) * clamp(deep * 5.0, 0.0, 0.9);
+				}
 			} else if (up < -0.5) { // in the shade of the box
 				paint *= 0.55;
 			}
 		}
-		// NEXT: blood that stays (a map of the floor from above) goes here. Blood fills what lies low first: high is 0 at the bottom of a seam.
 		NORMAL = normalize(NORMAL + (right * slope.x + under * slope.y) * 1.2);
 	}
-	vec3 shine = emission.rgb * emission_energy_multiplier;
+	vec3 shine = emission.rgb * emission_energy_multiplier + glint;
 	if (forged > 0.5) {
 		paint *= COLOR.rgb; // written as the player sees the colour, or there would be only three kinds of black
 		metal = max(in_face.x, 0.0); // less than 0: how much the block glows

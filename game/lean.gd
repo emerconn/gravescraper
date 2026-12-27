@@ -610,7 +610,7 @@ func runs(at: Vector3, size: float, color: Color) -> void:
 	if streams.size() >= RUNS or randf() < 0.3:
 		return
 	streams.append({at = at, size = clampf(size * 0.3, 0.05, 0.16), color = color, long = 0.0, most = clampf(size * randf_range(2.0, 6.0), 0.5, 3.5), slot = arena.splat_count % Arena.SPLATS, way = way.rotated(Vector3.UP, randf_range(-0.1, 0.1))})
-	arena.splat(at, Vector3.UP, 0.01, color, 1.0)
+	arena.sticks(at, Vector3.UP, 0.01, color, 1.0)
 
 func run_down(delta: float) -> void:
 	for s: Dictionary in streams.duplicate():
