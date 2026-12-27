@@ -438,12 +438,8 @@ static func landing(floor_number: int) -> Rect2i:
 static func lane(floor_number: int) -> Rect2i:
 	return Rect2i(5, 4, 3, 8) if floor_number & 1 else Rect2i(10, 4, 3, 8)
 
-# And in front of the coffins, the pocket item and the soda machine, which stand at the corner of the stairs and face the floor (`beside_stairs` in arena.gd).
-static func market_yard(floor_number: int) -> Rect2i:
-	return Rect2i(5, 8, 6, 3) if floor_number & 1 else Rect2i(7, 5, 6, 3)
-
 static func kept_clear(at: Vector2i, floor_number: int) -> bool:
-	return near_stairs(at) or landing(floor_number).has_point(at) or lane(floor_number).has_point(at) or market_yard(floor_number).has_point(at)
+	return near_stairs(at) or landing(floor_number).has_point(at) or lane(floor_number).has_point(at)
 
 # Opens a way to every place that is walled off. Over a gap that makes a bridge.
 static func join(map: Dictionary, inside: Rect2i) -> void:

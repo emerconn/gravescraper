@@ -69,7 +69,7 @@ const CELL := 2.0
 const WALL_H := 4.0
 const CRATE_H := 1.2
 const PARAPET_H := 1.2
-const ALTAR := Vector2(5.6, 0.3) # where the middle coffin stands: metres beside the way to the steps, and in front of the first step. Right at the front corner of the stairs (the user), so the coffins and the stands along the side of the stairs make one yard
+const ALTAR := Vector2(0.5, 5.2) # where the middle coffin stands: metres beside the way to the steps, and in front of the first step. Coffins, shovel, pocket item and sodas stand in front of the stairs in an arc and face the stairs (the user), and the stairs' corner and the stands along the side of the stairs close the yard
 const PARAPET_W := 0.6
 const KERB_H := 0.35
 const FLOOR_H := 6.0
@@ -1875,9 +1875,9 @@ func before_stairs(aside: float, out: float, turned := 0.0) -> Array:
 func beside_stairs(aside: float, out: float, turned := 0.0) -> Array:
 	return [by_stairs(aside, out), (PI if stairs_of(wave).up < 0 else 0.0) + turned]
 
-# The way to the steps is open, with a headstone for each next floor on either side of the foot of the steps, like gateposts. Beside the way stand the coffins,
-# close together like an altar, with the shovel leaning against the last one, and then what's for your pockets and the sodas. The other stands
-# are along the side of the stairs.
+# The way to the steps is open, with a headstone for each next floor right at the two corners of the first step, like gateposts. In front of the stairs, facing
+# the steps in an arc, stand the coffins, close together like an altar, with the shovel leaning against the last one, and then what's for your pockets and
+# the sodas. The other stands are along the side of the stairs.
 # left: how many you hadn't taken yet when you fell from here.
 func open_market(left := -1) -> void:
 	picks = (2 if wave % BOSS_EVERY == 0 else 1) + int(twist() == "restless") + int(rush.won) if left < 0 else left
@@ -1892,7 +1892,7 @@ func open_market(left := -1) -> void:
 	if not Floors.one_way(wave + 1) and not memory.note(wave + 1): # there's only one way to a boss, or back to a floor you've been on
 		mason.due = Mason.AHEAD
 		for i in 2:
-			market.append(["way", ["", "other"][i]] + before_stairs(2.95 * (i * 2 - 1), 2.2, 0.5 * (i * 2 - 1)) + [0.7 + i * 0.2])
+			market.append(["way", ["", "other"][i]] + before_stairs(2.8 * (i * 2 - 1), 0.7, 0.35 * (i * 2 - 1)) + [0.7 + i * 0.2])
 	if Offer.needed(player): # the gun comes to the player instead
 		market.append(["gun", Guns.for_floor(wave + 1, rng), Vector3.INF, 0.0, 0.9])
 		stands[0] = ""
@@ -1901,12 +1901,12 @@ func open_market(left := -1) -> void:
 			market.append([stands[i], Guns.for_floor(wave + 1, rng) if stands[i] == "gun" else "", by_stairs(2.3, -1.5 - i * 2.2), PI / 2 * signf(by_stairs(1, 0).x - by_stairs(0, 0).x), 1.0 + i * 0.15])
 	if picks:
 		market.append(["redeal", ""] + beside_stairs(ALTAR.x + 2.35, ALTAR.y - 0.45, 0.3) + [1.4])
-	market.append(["kit", Player.Kit.for_floor(wave, rng)] + beside_stairs(ALTAR.x + 4.4, ALTAR.y) + [1.5])
+	market.append(["kit", Player.Kit.for_floor(wave, rng)] + beside_stairs(ALTAR.x + 4.4, ALTAR.y - 0.5, 0.25) + [1.5])
 	if wave in Player.Kit.UNLOCKS: # once the floor's own announcement has been read
 		get_tree().create_timer(3.4, false).timeout.connect(func() -> void:
 			if next:
 				hud.announce("NEW: %s\n%s" % [Player.Kit.ALL[Player.Kit.UNLOCKS[wave]].name, "the first one is free"]))
-	market.append(["soda", ""] + beside_stairs(ALTAR.x + 6.9, ALTAR.y - 0.1) + [1.65])
+	market.append(["soda", ""] + beside_stairs(ALTAR.x + 6.8, ALTAR.y - 1.5, 0.6) + [1.65])
 	if wave % BOSS_EVERY == 0:
 		Toll.hang(self)
 	while Gore.at_once and market:
