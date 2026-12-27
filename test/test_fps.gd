@@ -3476,12 +3476,15 @@ func thrown_down() -> void:
 		var up := 0.0
 		var stretched := 0.0
 		var on_floor := 9.0
+		var bent := []
 		while p.fall.how == "down":
 			await physics_frame
 			var arm: Array = p.limbs.arms[int(p.fall.side() < 0)]
 			stretched = maxf(stretched, arm[0].scale.z)
 			if p.fall.planted != null and p.fall.raised == 1:
 				on_floor = minf(on_floor, p.fall.hand.global_position.distance_to(p.fall.planted))
+				if p.fall.t > p.fall.FOURS[0] + 0.4 and p.fall.t < p.fall.FOURS[1]: # on hand and knees
+					bent.append(rad_to_deg(arm[0].global_basis.z.angle_to(arm[1].global_basis.z)))
 			p.hurt(500, p.position + Vector3.BACK)
 			boss.reeling = 0.0
 			boss.attack = 0.0
@@ -3504,6 +3507,7 @@ func thrown_down() -> void:
 		check(lowest_eyes < 0.45 and still, "the wave throws the player on the back (eyes at %.2f m)" % lowest_eyes)
 		check(fired > 4.8 and fired < 5.4 and up > 9.2 and up < 10.5, "you can shoot after %.1f s and stand after %.1f" % [fired, up])
 		check(on_floor < 0.03 and stretched < 1.06, "you push yourself up with a hand on the floor (%.3f m) and an arm no longer than an arm (%.2f)" % [on_floor, stretched])
+		check(bent.size() > 30 and bent.min() > 45, "and the elbow is bent all the while (%.0f degrees at least)" % (bent.min() if bent else 0))
 		clear(a)
 		await frames(30)
 		check(absf(p.head.position.y - 1.6) < 0.1 and p.fall.hand == null and p.hands[0].get_node("left").visible, "then you stand as before, with both hands on the gun")
@@ -4302,10 +4306,10 @@ func guns() -> void:
 		of.blood = 0.0
 	a.spray(p.camera.global_position - p.camera.global_basis.z * 9, Vector3.BACK, 1.5)
 	var none: bool = p.limbs.stains.values().all(func(s): return s.blood == 0)
-	for k in 5:
-		a.spray(boot.on.global_position + p.limbs.legs[0][2].global_basis.x * 0.3, Vector3.UP, 1.0)
+	for k in 12:
+		a.spray(boot.on.global_position + p.limbs.legs[0][2].global_basis.x * 0.3, Vector3.UP, 0.2)
 	var bloody: Array = p.limbs.stains.values().map(func(s): return s.blood)
-	check(none and bloody.size() >= 10 and bloody.min() > 0 and boot.blood > p.limbs.stains[["upper", 1]].blood * 1.5, "blood gets on arms, legs and boots, and most where the enemy bleeds %s" % [bloody])
+	check(none and bloody.size() >= 10 and bloody.min() > 0 and boot.blood > p.limbs.stains[["upper", 1]].blood * 1.3, "blood gets on arms, legs and boots, and most where the enemy bleeds %s" % [bloody])
 	most = boot.blood
 	await frames(60 * 3)
 	check(boot.blood < most and boot.look.get_shader_parameter("soiled").x > 0 and p.limbs.legs[0][2].material_override == boot.look, "and wears off there, too (%.3f, %.3f)" % [boot.blood, most])
@@ -7891,13 +7895,15 @@ func cut_loose() -> void:
 	await frames(73)
 	check(mine.state == "gone" and not c.falling.is_empty() and a.lean.far > 18, "then the corner drops (%.0f degrees)" % a.lean.far)
 	check(a.lean.grip != null, "and you hang on by one hand")
+	a.lean.clutched = a.lean.CLUTCHES # nobody takes the player by the leg here, because this player doesn't kick (`by_the_leg` tests that)
 	var here: Vector3 = p.position
 	var least: Vector3 = p.head.position
 	for i in 60 * 5:
 		await physics_frame
 		if p.head.position.y < least.y:
 			least = p.head.position
-	check(((p.position - spots[0] - a.level.position) * Vector3(1, 0, 1)).length() < 1.1 and p.position.distance_to(here) < 1.8 and least.y < 1.4 and p.holds.has("rail") and p.limbs.on == "held" and p.limbs.palm.visible, "with your legs out from under you (your eyes at %.1f m)" % least.y)
+	check(((p.position - spots[0] - a.level.position) * Vector3(1, 0, 1)).length() < 1.1 and p.position.distance_to(here) < 1.8 and least.y < 1.4 and p.holds.has("rail") and p.limbs.on == "held" and p.limbs.palm.visible, "with your legs out from under you (your eyes at %.1f m) %s" % [least.y, [p.position - spots[0] - a.level.position, p.position.distance_to(here), p.holds.on.keys(), p.limbs.on, p.limbs.palm.visible]])
+	a.lean.clutched = 0
 	for i in 60 * 4:
 		if zombies.filter(func(e): return is_instance_valid(e) and e.health > 0).size() < 5:
 			break

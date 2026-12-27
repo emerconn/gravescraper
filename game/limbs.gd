@@ -27,6 +27,8 @@ const SHOULDER := 0.12 # how far your shoulders are behind your eyes
 const GIVES := 0.17 # and how far one comes along when you reach for something
 const TAUT := 1.05 # the arm may be drawn this much longer than the real length before the gun has to come nearer
 const EASY := 0.95 # share of your arm you use to lean on something, so the elbow stays bent
+const PROPS := 0.77 # and share of your arm between you and the floor while you push yourself up: a straight arm looks like a pole (the user)
+const LEANS_ON := Vector3(0.21, -0.2, -0.05) # and the shoulder over that arm, pushed ahead by your weight, so you see the elbow. Any further ahead and you'd see where the arm ends
 const NEAR := 1.7 # a zombie this near, in front of you, and your hand comes up
 const BENDS := 0.42 # how far your wrist does, at most, in radians
 # How far you turn into what you hold. A pistol you hold square in front of you.
@@ -679,7 +681,12 @@ func socket(side: float, wrist: Vector3) -> Vector3:
 	var to := wrist - root
 	root += to.normalized() * clampf(to.length() - ARM * EASY, 0, GIVES)
 	root = Vector3(root.x, minf(root.y, -0.2), maxf(root.z, -0.05))
+	root = root.lerp(LEANS_ON * Vector3(side, 1, 1), props(side))
 	return root if side > 0 else me.reach.root(root) # but with the player's arm in the mystery box the shoulder is in front of the eyes, and `cape` hides where the arm begins
+
+# How much of your weight is on that arm, with the hand flat on the floor (fall.gd).
+func props(side: float) -> float:
+	return me.fall.raised if me.fall.planted != null and side == me.fall.side() else 0.0
 
 # An arm never stretches. How far a hand has to come back to be on an arm, again as the player's eyes see the place.
 func short_of(side: float, wrist: Vector3) -> Vector3:
@@ -725,7 +732,7 @@ func show_arms() -> void:
 		var at := grip.global_transform
 		var wrist: Vector3 = at * grip.get_meta("wrist")
 		var way: Vector3 = (at.basis * grip.get_meta("way")).normalized()
-		var arm := fold(side, wrist, way, palm.basis.y.normalized() if hand == palm and on == "wall" else Vector3.ZERO)
+		var arm := fold(side, wrist, way, palm.basis.y.normalized() if hand == palm and on == "wall" else eyes.basis.x * side * 3 * props(side)) # the elbow points outwards when the player pushes up from the floor
 		var taut: float = arm[2]
 		arms[i][0].transform = along(arm[0], arm[1], eyes.basis.y, UPPER * taut)
 		arms[i][1].transform = along(arm[1], wrist, at.basis.y, FORE * taut)

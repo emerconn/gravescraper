@@ -20,6 +20,8 @@ const TIMES := {
 }
 const BACK := {down = LANDS, knocked = 0.46} # when you're on your back
 const PUSHES := [1.05, 1.8] # then: your hand is on the floor, from, to
+const UNDER := Vector2(0.03, -0.4) # where the hand stands then: metres to the hand's side, and ahead
+const TURNS_IN := 0.8 # and how far the hand turns
 const UPRIGHT := 3.0 # seconds before anybody can knock you over again
 const LANDS := 0.62 # on your back
 const TRIES := 3.55 # your hand finds the floor, and you push
@@ -98,6 +100,7 @@ var held_was := Transform3D()
 var follows := Vector3.ZERO # the player's arms and wrist, without the trembling
 var bends := Vector3.ZERO
 var planted: Variant # where the hand is on the floor, or null
+var leant_at := Vector3.ZERO # and where the player was a step ago
 var stoops := 0.0 # how much further down the player has to be for the hand to reach that place
 
 func _init(player: CharacterBody3D) -> void:
@@ -296,7 +299,7 @@ func step(delta: float) -> void:
 				ember.gravity = -0.6
 				ember.life = 2.6
 		if now.call(TRIES) or now.call(HAND): # on the floor beside you, on the side of your free hand
-			planted = me.position + me.basis * Vector3(side() * 0.36, 0.022, -0.42 if t < HAND else -0.52)
+			planted = me.position + me.basis * Vector3(side() * UNDER.x, 0.022, UNDER.y)
 			arena.play("palm", planted)
 			arena.play("struggle_up" if t < HAND else "push_up")
 		if now.call(TIMES.down.armed - 0.21):
@@ -329,7 +332,7 @@ func step(delta: float) -> void:
 			arena.play("boot_catch")
 	elif how == "lands":
 		if now.call(0.05):
-			planted = me.position + me.basis * Vector3(side() * 0.3, 0.05, -0.5)
+			planted = me.position + me.basis * Vector3(side() * 0.12, 0.05, -0.46)
 			arena.play("palm", planted, 0.75, 3)
 		if now.call(0.56):
 			planted = null
@@ -342,7 +345,7 @@ func step(delta: float) -> void:
 			arena.play("floored", null)
 			me.scuff(away, 20)
 		if now.call(PUSHES[0]):
-			planted = me.position + me.basis * Vector3(side() * 0.36, 0.022, -0.45)
+			planted = me.position + me.basis * Vector3(side() * UNDER.x, 0.022, UNDER.y - 0.14)
 			arena.play("palm", planted)
 			arena.play("spring_up", null)
 		if now.call(PUSHES[1]):
@@ -505,8 +508,11 @@ func hold_up(delta: float) -> void:
 		me.limbs.add_child(hand)
 	held_was = held
 	var s := side()
-	if planted != null: # flat, under your weight, turned out a little
-		held = me.limbs.facing_point(planted, Vector3.DOWN, Basis(Vector3.UP, me.rotation.y + s * -0.35) * Vector3.FORWARD)
+	if planted != null and not fresh: # when the roof slides the player along, the hand slides, too, or the arm would be pulled straight
+		planted += (me.position - leant_at) * Vector3(1, 0, 1)
+	leant_at = me.position
+	if planted != null: # flat, under your weight, and turned in, or the player would see no elbow
+		held = me.limbs.facing_point(planted, Vector3.DOWN, Basis(Vector3.UP, me.rotation.y + s * TURNS_IN) * Vector3.FORWARD)
 		if how == "lands": # knuckles down
 			held.basis = held.basis * Basis(Vector3.RIGHT, -0.9)
 	elif to:
@@ -544,6 +550,7 @@ func show_hand(between: float) -> void:
 	var low := eyes.basis * Vector3(side() * 0.05, -0.16, 0.05) * sin(e * PI) if planted == null else Vector3.UP * sin(e * PI) * 0.12
 	hand.global_transform = Transform3D(Basis(turn).scaled(Vector3.ONE * lerpf(0.65, 0.92, e)), from.origin.lerp(to.origin, e) + low)
 	# An arm has a fixed length: against the light the hand stays nearer, and to the floor the player goes further down.
-	var short: Vector3 = me.limbs.short_of(side(), eyes.affine_inverse() * (hand.global_transform * me.limbs.grip_of(hand).get_meta("wrist")))
-	hand.global_position += eyes.basis * short
-	stoops = clampf(stoops + (short.length() - 0.004) * 0.3, 0, 0.35) if planted != null and raised >= 1 else move_toward(stoops, 0, 0.01)
+	var wrist: Vector3 = eyes.affine_inverse() * (hand.global_transform * me.limbs.grip_of(hand).get_meta("wrist"))
+	hand.global_position += eyes.basis * me.limbs.short_of(side(), wrist)
+	var straight: float = me.limbs.socket(side(), wrist).distance_to(wrist) - me.limbs.ARM * me.limbs.PROPS # the elbow stays bent under the player's weight
+	stoops = clampf(stoops + straight * 0.2, 0, 0.35) if planted != null and raised >= 1 else move_toward(stoops, 0, 0.01)
