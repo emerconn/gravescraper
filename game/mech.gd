@@ -193,6 +193,7 @@ func _ready() -> void:
 func turn_to(what: String) -> void:
 	if worn() and what not in ["worn", "critical"]:
 		arena.hush(get_node_or_null("motor_flywheel"))
+		pane.hush()
 	mood = what
 	t = 0.0
 	happened.clear()
@@ -1412,11 +1413,11 @@ func hit(damage: int, at: Vector3) -> void:
 	var sparks = arena.burst(spot, Color("ffc060"), 16, 0.028)
 	sparks.direction = me.basis * side
 	sparks.fastest = 6
-	arena.play("hull_hit")
+	arena.play("hull_hit", null, 0.91, -6 if side.z < -0.3 else 0)
 	if side.z < -0.3 and at.distance_to(me.position) < 3 and damage > 5: # its hands leave something on the glass
 		var hand := spot_of(at + Vector3.UP * 1.9)
 		smear(hand)
-		arena.play("glass_hands", me.camera.global_transform * Vector3(hand.x, hand.y, -0.5), randf_range(0.8, 0.95))
+		arena.play("pane_hand", me.camera.global_transform * Vector3(hand.x, hand.y, -0.5))
 	var stage := 4 - int(ceilf(share() * 4.6 - 0.35)) # the first at three quarters or so
 	var spot_on := Vector2(clampf(side.x * 0.45 + randfn(0, 0.12), -0.52, 0.52), randf_range(-0.2, 0.24)) # on the side the blow came from
 	if spot_on.length() < 0.16: # never right in the middle
@@ -1442,7 +1443,7 @@ func burnt(at: Vector3) -> void:
 	if worn() and (me.global_transform.affine_inverse() * at).z < 0:
 		pane.blot(spot_of(at), 0.05, Pane.SLIME)
 		pane.splash(8, Pane.SLIME, spot_of(at))
-		arena.play("smear", null, 0.9)
+		arena.play("pane_bite")
 
 # They're a head shorter than it is. So whoever hits it from ahead jumps up at the glass for that, and the player sees a face and two hands there.
 func climb_up(delta: float) -> void:
@@ -1467,7 +1468,7 @@ func climb_up(delta: float) -> void:
 func crack(at := Vector2(randf_range(0.2, 0.5) * (-1.0 if randf() < 0.5 else 1.0), randf_range(-0.2, 0.24))) -> void:
 	pane.crack(at, 0.45 + 0.18 * cracked)
 	cracked += 1
-	arena.play("visor")
+	arena.play("pane_split", me.camera.global_transform * Vector3(at.x, at.y, -0.5), 1.41 - 0.16 * cracked)
 	cab_turn.speed.z += randf_range(-2, 2)
 	for k in 2:
 		var chips = arena.burst(me.camera.global_transform * Vector3(randf_range(-0.3, 0.3), randf_range(-0.1, 0.2), -0.42), Color("dcebea"), 9, 0.007)
@@ -1483,7 +1484,7 @@ func splat(e: Node3D) -> void:
 	pane.splash(18, Pane.SLIME, there)
 	splash(6)
 	pane.crack(there, 0.12)
-	arena.play("smear")
+	arena.play("pane_bug")
 	arena.spray(e.position, -me.camera.global_basis.z, 1.0)
 	hit(18, e.position)
 	e.velocity = -me.basis.z * 4 + Vector3.UP * 3
@@ -1689,7 +1690,7 @@ func stays_out() -> void:
 			b.linear_velocity += ahead * (least - fast)
 		b.position += ahead * minf(at.z + PANE_KEEPS, 0.15)
 		if fast - least < -4:
-			arena.play("hull_hit", b.position, 1.3, -8)
+			arena.play("pane_lump", b.position, randf_range(0.84, 1.15))
 			splash(2)
 
 # Blood that runs down it, from above.

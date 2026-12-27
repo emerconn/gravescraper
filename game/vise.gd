@@ -130,7 +130,7 @@ func hand(k: int, cam: Transform3D, _delta: float) -> void:
 		beats[k] = t
 		var at := cam.affine_inverse() * b.position
 		m.smear(Vector2(clampf(at.x / -at.z * 0.468, -0.4, 0.4), clampf(at.y / -at.z * 0.468, -0.2, 0.22)))
-		arena().play("glass_hands", cam * Vector3(at.x, at.y, -0.5), randf_range(0.9, 1.1))
+		arena().play("pane_hand", cam * Vector3(at.x, at.y, -0.5), randf_range(0.9, 1.1))
 		m.cab.speed.z += 0.25
 
 # --- One more notch ---

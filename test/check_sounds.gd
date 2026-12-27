@@ -34,7 +34,7 @@ func _initialize() -> void:
 		var a: Node3D = load("res://game/arena.tscn").instantiate()
 		a.need_mouse = false
 		a.tower_seed = 1
-		if scenes[i] in ["miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "talons", "strangle", "bare_arm"]:
+		if scenes[i] in ["miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "talons", "strangle", "bare_arm", "pane"]:
 			strip(a) # the same clear lane as slips in test_fps.gd
 		if scenes[i] == "brute_rush":
 			a.Floors.generate(a.tower_seed, 1)[CRATE] = "c" # this floor has no crates
@@ -696,7 +696,7 @@ func encounter(a, which: String) -> bool:
 			await create_timer(5.2 if pit else 7.5).timeout
 			assert(get_node_count_in_group("playing_" + loop) == 0)
 			assert(("pit_burst" if pit else "extinct") in a.heard)
-		"mech":
+		"mech", "pane":
 			p.kit.add("mech")
 			p.kit.begin(0)
 			await create_timer(3.6).timeout
@@ -705,6 +705,28 @@ func encounter(a, which: String) -> bool:
 			suit.board()
 			await create_timer(2.6).timeout
 			assert(suit.worn() and "bolt_lock" in a.heard)
+			if which == "pane":
+				p.position = Vector3(18, 0, 26)
+				p.rotation.y = 0
+				p.camera.rotation.x = 0
+				await frames(15)
+				a.city.want = a.city.WEATHER.rain
+				a.city.now.rain = 1.0
+				await frames(68)
+				suit.hit(25, p.position - p.basis.z * 1.8)
+				await frames(48)
+				suit.burnt(p.position - p.basis.z * 2.5 + Vector3.UP)
+				await frames(49)
+				for k in 4:
+					suit.crack(Vector2(0.31, -0.12))
+					await frames(37)
+				for cue in ["pane_rain", "pane_hand", "pane_bite", "pane_split", "pane_breath"]:
+					assert(cue in a.heard, cue)
+				suit.leave()
+				await frames(32)
+				for cue in ["pane_rain", "pane_breath"]:
+					assert(not get_first_node_in_group("playing_" + cue))
+				return true
 			Input.action_press("forward")
 			await create_timer(1.4).timeout
 			Input.action_release("forward")

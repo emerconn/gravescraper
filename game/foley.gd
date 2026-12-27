@@ -2236,3 +2236,28 @@ static func generator(r: Dictionary) -> void:
 			[0.20, 0.106, 1.02, 127, 69, 0.61, 0.27, 0.02]]}, sweep(0.04, 0.23, 0.67, 1120, 405),
 			blow(0.27, 0.075, 0.72, 2190, 121)])
 		r.locked_jaw.append(take("groan", jaw, 0.26, i))
+
+static func windshield(r: Dictionary) -> void:
+	r.pane_hand = take("palm", mix([blow(0, 0.191, 1.32, 3967, 131), blow(0.009, 0.082, 0.63, 3648, 332),
+		ring(0.004, 0.24, 0.72, 542), {t = [[0.095, 0.26, 0.3, 1694, 801, 0.031, 9]]},
+		sweep(0.084, 0.34, 0.71, 3115, 1044, 0.18)]), 0.64)
+	r.pane_bite = take("squelch", mix([blow(0, 0.196, 0.84, 2623, 189), ring(0.014, 0.15, 0.49, 483),
+		sweep(0.033, 0.72, 1.02, 8775, 2804, 0.15), ticks(0.043, 0.55, 0.63, 2643, 13),
+		sweep(0.17, 0.94, 0.52, 6246, 341)]), 0.71)
+	r.pane_bug = take("squirm", mix([blow(0, 0.161, 1.23, 2220, 149), ring(0, 0.18, 0.77, 504),
+		ticks(0.012, 0.32, 0.91, 1010, 6), sweep(0.08, 0.51, 0.75, 2512, 416)]), 0.66)
+	r.pane_lump = take("thud", mix([blow(0, 0.154, 1.22, 871, 158), ring(0.001, 0.16, 0.71, 491),
+		blow(0.032, 0.094, 0.5, 1921, 115)]), 0.53)
+	r.pane_split = take("shatter", mix([blow(0, 0.12, 1.12, 6702, 308), ring(0.016, 0.34, 0.81, 1131),
+		ring(0.11, 0.21, 0.59, 2247), ticks(0.018, 0.16, 1.31, 4251, 9),
+		ticks(0.174, 0.18, 1.33, 2141, 5), blow(0.22, 0.07, 0.62, 7981, 398), ring(0.26, 0.17, 0.56, 2963)]), 0.6)
+	r.pane_breath = take("pant", mix([sweep(0, 0.48, 0.85, 1881, 551, 0.22),
+		{v = [[0.041, 0.3, 0.31, 201, 102, 0.42, 0.52, 0.14]]}, sweep(0.59, 0.53, 0.87, 521, 2242, 0.5),
+		ring(0.15, 0.19, 0.09, 628)]), 0.63)
+	var drops := []
+	for i in 74:
+		var at := randf_range(0, 2.12)
+		var hz := randf_range(232, 716)
+		drops.append(blow(at, randf_range(0.019, 0.062), randf_range(0.26, 1.0), hz * 4.0, hz))
+		drops.append(ring(at, 0.056, 0.59, 498))
+	r.pane_rain = mix(drops).merged({rate = 12000, drive = 1.86, loud = 0.83, dull = 1674, sustain = true})

@@ -30,6 +30,8 @@ paths:
 - **What shoots by itself** aims at `Quad.chest(e)`, the middle of an enemy however low it is, and takes a parasite before anybody else: the user asked why the Apache doesn't shoot parasites. It could hit one, but it went on shooting at whoever was nearest, and with a crowd around the player 38 of 40 parasites got to the player's face. Now it breaks off its burst, and it's one or two (tested).
 - **A flare** (`flare.gd`) isn't red smoke. That was made of the same red blocks as blood, gave no light, and the user said it looked like neither smoke nor a flare. A real one is a white-hot tip that lights everything around it, and grey smoke that's only red where that light gets into it.
 
+- Inside the iron coffin, drops follow the rain that reaches the pane. A hard hit makes the player breathe on the glass. Leaving silences both, even if the suit stays on the floor.
+
 ## Files
 
 | File | What it does |

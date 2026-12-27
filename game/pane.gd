@@ -188,6 +188,9 @@ var stained := PackedByteArray() # 1 for each row that has something on it
 var runs: Array[Array] = [] # what runs down it: [x, y, how fast, how much is left, what it is]
 var growing: Array[Array] = [] # cracks that aren't done yet: [cells, how far they are]
 var cracks := 0
+var drops: Node
+var huff: Node
+var breathing_out := false
 var breath := 0.0
 var scared := 0.0 # seconds the player still breathes hard
 var blinks := 3.0
@@ -453,8 +456,24 @@ func dries() -> void:
 	stained[row] = int(left)
 	changed = changed or left
 
+func hush() -> void:
+	m.arena.hush(drops)
+	m.arena.hush(huff)
+	drops = null
+	huff = null
+	breathing_out = false
+
 func rains(delta: float) -> void:
 	var arena: Node3D = m.arena
+	var wet: float = arena.city.now.rain * (1 - arena.dry)
+	if m.worn() and wet >= 0.05:
+		if not is_instance_valid(drops):
+			drops = arena.play_on("pane_rain", null, 1.0, 0.0, self)
+		if is_instance_valid(drops):
+			drops.volume_db = arena.Sfx.LEVELS.pane_rain + linear_to_db(sqrt(wet))
+	elif is_instance_valid(drops):
+		arena.hush(drops)
+		drops = null
 	if arena.city.now.rain * (1 - arena.dry) < 0.05:
 		return
 	for k in 2:
@@ -478,6 +497,12 @@ func show_it(delta: float, lit: float, needles: Vector2, candle: Color) -> void:
 	scared = maxf(scared - delta, 0)
 	# Out it goes, on the glass, and off it again. It's always there, and thick when the player is afraid.
 	var out := smoothstep(0.1, 0.8, sin(m.since * (4.6 if scared > 0 else 1.9)))
+	if m.worn() and scared > 0 and out > 0.2:
+		if not breathing_out:
+			huff = arena.play("pane_breath", null, randf_range(0.94, 1.1), -3 * (1 - minf(scared, 1)), self)
+		breathing_out = true
+	else:
+		breathing_out = false
 	breath = move_toward(breath, out * (0.2 + 0.7 * minf(scared / 1.5, 1.0)), delta * (2.6 if out > 0.2 else 0.55))
 	blinks -= delta
 	if blinks < -0.13:
