@@ -16,7 +16,7 @@ const DRIVE := {gun_pistol = 1.6, gun_sawed_off = 1.8, gun_smg = 1.5, gun_revolv
 const REPORT := {
 	gun_pistol = [1150, 58, 0.056], gun_smg = [1850, 95, 0.029], gun_rifle = [2600, 67, 0.043],
 	gun_sawed_off = [780, 32, 0.0], gun_revolver = [1450, 43, 0.0], gun_minigun = [940, 86, 0.018]}
-const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in = 0.4, lock = 0.9} # how heavy the metal under each is
+const LATCH := ["mag_out", "mag_in", "rack", "clack", "shell_in", "lock"]
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
@@ -339,7 +339,7 @@ const LEVELS := {
 	stomp = 3.5, pound = 4.0, slam = 6.0,
 	grasp = 3.0, hoist = 3.5, hurl = 4.0, collision = 5.0,
 	run = -1.5, pant = -3.0, gasp = -2.0, exhale = -1.0, girder = -4.0,
-	coins = 3.5, nuke = 14.0, mag_out = -5.0, mag_in = -3.0, rack = -2.5, clack = -3.0, shell_in = -3.5, lock = -3.0, click = -3.5, spin = -1.0, rain = -18.0, thunder = 0.5,
+	coins = 3.5, nuke = 14.0, mag_out = -1.0, mag_in = 1.0, slide_back = 0.5, rack = 2.0, clack = 0.0, shell_in = -1.5, lock = -2.0, click = -3.5, spin = -1.0, rain = -18.0, thunder = 0.5,
 	gun_revolver = 10.0, gun_sawed_off = 10.0, gun_pistol = 9.0, step = -1.5, shuffle = 0.5, casing = -10.0, impact = 5.5, thud = 0.0, groan = -1.5, hit = 3.5, knell = 0.5,
 	headshot = 5.0, snarl = -1.0, scream = 0.0, slice = 2.5, kill = 0.5, gore = -2.5, chunk = 1.0, plop = -10.5, rip = 2.5, head = 3.5, chest = 3.5, crack = -4.0,
 	roar = 3.5, boom = 7.0, blast = 8.5, dig = 4.0, hurt = -6.5, gun_minigun = 5.5, gun_smg = 7.5, gun_rifle = 8.5, gun_nail_gun = 6.5, gun_freeze = 0.0,
@@ -568,6 +568,9 @@ static func recipes() -> Dictionary:
 		r[n] = []
 		for take in takes:
 			for shape: String in Shapes.ALL[n]:
+				if n in LATCH:
+					r[n].append(Foley.latch(n))
+					continue
 				r[n].append({shape = shape, drive = DRIVE.get(n, 1.6), loud = 0.95})
 				if n in ["power", "wonder"]:
 					r[n][-1].body = {drive = 2.3, under = 0.8,
@@ -635,8 +638,6 @@ static func recipes() -> Dictionary:
 				elif n == "nuke":
 					r[n][-1].body = cataclysm()
 					r[n][-1].shock = true
-				elif n in LATCH:
-					r[n][-1].body = latch(LATCH[n])
 				elif n == "impact":
 					r[n][-1].body = chip()
 				elif n in ["chant", "invoke"]:
@@ -860,6 +861,7 @@ static func recipes() -> Dictionary:
 	Foley.maw(r)
 	Foley.wings(r)
 	Foley.strings(r)
+	r.slide_back = many(4, Foley.draw_slide)
 	Foley.handling(r)
 	Foley.movement(r)
 	return r
@@ -944,12 +946,6 @@ static func bang() -> Dictionary:
 			[0.06, 1.1, 0.22, 5000, 1400, 900, 0.03, 4]], # debris
 		t = [[0, 0.75, 1.2, vary(115), 33, 0.001, 5], [0, 0.22, 0.55, vary(280), 85, 0.001, 15]],
 		echo = [[vary(0.17), 0.2], [vary(0.36), 0.12]]}
-
-# The recording supplies the slide, spring and metal. Only the seat needs more weight.
-static func latch(heavy: float) -> Dictionary:
-	return {drive = 1.8, under = 0.28 + heavy * 0.26,
-		n = [[0.002, 0.045, 1.0, vary(1900 - heavy * 800), 470, 180, 0.0004, 92]],
-		t = [[0.002, 0.042, heavy, vary(360 - heavy * 120), 145, 0.0003, 85]]}
 
 # A drum spinning: ticks that slow down.
 static func ratchet() -> Dictionary:
@@ -1206,6 +1202,8 @@ static func output(phones: bool) -> void:
 		tone_control.set_band_gain_db(i, 0.0 if phones else [-5.0, -1.5, 2.6, 0.3, 0.0, -0.6][i])
 
 static func bus(sound: String) -> String:
+	if sound in LATCH or sound in ["slide_back", "belt_rack", "belt_seat", "belt_drop", "mag_strike", "mag_slap", "seat_pair", "fling_mag", "flip", "hinge", "eject", "feed", "cylinder", "drum"]:
+		return "Contact"
 	if sound in ["arm_shock", "ear_claws", "coat_over"]:
 		return "Contact"
 	if sound in ["seam_catch", "seam_strain", "seam_fails", "sleeve_free"]:

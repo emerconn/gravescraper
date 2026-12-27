@@ -113,20 +113,32 @@ func record_scene(a: Node3D, tape: AudioEffectRecord, only: String, phones: bool
 	p.god = true
 	assert(a.Sfx.headphones == phones)
 	var captured := false
-	for gun: String in ["pistol", "sawed_off", "revolver", "rifle", "pair"]:
+	var reloads := ["pistol", "sawed_off", "revolver", "rifle", "pair"]
+	if only in ["reload_belt", "reload_tape", "reload_smg", "reload_minigun", "reload_nail_gun", "reload_tesla", "reload_gravity", "reload_freeze"]:
+		reloads.append(only.trim_prefix("reload_"))
+	for gun: String in reloads:
 		if only and only != "reload_" + gun:
 			continue
-		p.guns.assign([a.Guns.make("pistol", 1) if gun == "pair" else a.Guns.make(gun)])
+		var id: String = "pistol" if gun in ["pair", "belt"] else "smg" if gun == "tape" else gun
+		p.guns.assign([a.Guns.make(id, int(gun == "pair"), "tape" if gun == "tape" else "")])
+		if gun == "belt":
+			p.holds.take("club", p)
 		p.equip(0)
 		p.weapon().ammo = 1
 		await create_timer(0.5).timeout
 		tape.set_recording_active(true)
 		p.click = 0.08
-		await create_timer(p.weapon().stats.reload + 0.7).timeout
+		await create_timer(p.weapon().stats.reload * (p.one.LONGER if gun == "belt" else 1.0) + 0.7).timeout
 		tape.set_recording_active(false)
 		save_wave(tape.get_recording(), "reload_" + gun)
 		captured = true
 		assert(p.weapon().ammo == p.weapon().stats.mag)
+		if gun == "belt":
+			assert(a.heard.slide_back < a.heard.belt_rack)
+		if gun == "tape":
+			assert("flip" in a.heard)
+		if gun in ["pistol", "smg", "rifle", "tape"]:
+			assert("slide_back" in a.heard and "rack" in a.heard and a.heard.slide_back < a.heard.rack, str(a.heard.keys()))
 	p.endless = true
 	for g: String in ["nail_gun", "freeze", "pistol", "pistol I", "pistol II", "minigun", "sawed_off", "revolver", "rifle", "smg", "tesla", "gravity", "scythe"]:
 		if only and only != g:

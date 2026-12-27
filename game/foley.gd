@@ -236,19 +236,59 @@ static func movement(r: Dictionary) -> void:
 		{v = [[0.11, 0.43, 0.44, 118, 73, 0.76, 0.15, 0.47]]}, ticks(0.32, 0.11, 0.54, 1960, 3)]))
 	r.ally_step = take("step", mix([blow(0, 0.095, 1.14, 1250, 87), ring(0.039, 0.073, 0.41, 1330)]))
 
+# A short strike on machined steel. The frame, slide and small spring
+# stop ringing at different rates. No falling pitch or long noise tail.
+static func steel(at: float, gain: float, hz: float) -> Dictionary:
+	return {n = [[at, 0.007, gain * 1.13, 14500, 6800, 2300, 0.00006, 535],
+			[at + 0.001, 0.031, gain * 1.14, 4980, 2910, 690, 0.0001, 206]],
+		t = [[at, 0.031, gain * 0.94, hz * 0.57, hz * 0.25, 0.00012, 116]],
+		m = [[at, 0.051, gain * 1.14, hz, 91], [at + 0.0007, 0.08, gain * 0.82, hz * 2.31, 73],
+			[at + 0.0016, 0.106, gain * 0.38, hz * 3.76, 69]]}
+
+static func hardware(parts: Array) -> Dictionary:
+	return mix(parts).merged({rate = 44100, loud = 0.94, drive = 2.09})
+
+static func latch(kind: String) -> Dictionary:
+	var pitch := randf_range(0.93, 1.07)
+	var gap := randf_range(0.88, 1.12)
+	match kind:
+		"rack":
+			return hardware([steel(0, 1.38, 749 * pitch), steel(0.003, 0.89, 1327 * pitch),
+				steel(0.011 * gap, 0.89, 1532), ring(0.003, 0.136, 0.77, 1109),
+				steel(0.032 * gap, 0.51, 1951)])
+		"mag_out":
+			return hardware([steel(0, 0.95, 1843 * pitch), steel(0.022 * gap, 1.14, 980),
+				sweep(0.026, 0.072, 0.49, 7120, 3522), steel(0.083 * gap, 0.44, 1356)])
+		"mag_in":
+			return hardware([steel(0, 0.82, 1462 * pitch), sweep(0, 0.041, 0.54, 3725, 6614),
+				steel(0.034 * gap, 1.31, 698), steel(0.047 * gap, 0.79, 1712 * pitch)])
+		"shell_in":
+			return hardware([steel(0, 0.7, 2362 * pitch), sweep(0, 0.033, 0.54, 6751, 3259),
+				steel(0.029 * gap, 1.17, 1143), steel(0.046 * gap, 0.64, 1851)])
+		"lock":
+			return hardware([steel(0, 1, 1673 * pitch), steel(0.011 * gap, 0.56, 977)])
+	return hardware([steel(0, 1.34, 755 * pitch), steel(0.012 * gap, 0.95, 1433),
+		steel(0.043 * gap, 0.47, 2044)])
+
+static func draw_slide() -> Dictionary:
+	var pull := randf_range(0.062, 0.073)
+	return hardware([steel(0, 0.78, 1440), sweep(0.002, pull, 0.69, 3930, 7910, 0.47),
+		{n = [[0.004, pull, 0.44, 8300, 5220, 3760, 0.011, 18]]},
+		steel(pull * 0.26, 0.47, 2137), steel(pull, 1.14, 941), steel(pull + 0.008, 0.47, 1972)])
+
 static func handling(r: Dictionary) -> void:
 	# A thrown magazine passes the ear before the fresh one slams home.
-	r.fling_mag = take("mag_out", mix([ticks(0, 0.042, 0.76, 1970, 3), sweep(0.016, 0.17, 1.14, 3350, 490)]))
-	r.seat_pair = take("mag_in", mix([blow(0, 0.098, 1.27, 2040, 88), ring(0.021, 0.094, 0.43, 1060)]))
-	r.mag_drop = take("clack", mix([blow(0, 0.089, 1.1, 1560, 117), blow(0.077, 0.057, 0.74, 2760, 150), ticks(0.119, 0.14, 0.54, 1210, 4)]))
-	r.mag_strike = take("clack", mix([ring(0, 0.098, 1.03, 1300), ticks(0.006, 0.064, 0.92, 2180, 3, 0.17)]))
-	r.mag_slap = take("palm", mix([blow(0, 0.097, 1.25, 1360, 85), ticks(0.017, 0.06, 0.65, 1960, 3)]))
-	r.flip = take("mag_out", mix([sweep(0, 0.213, 1.32, 2700, 480), ring(0.085, 0.095, 0.24, 855), ticks(0.115, 0.064, 0.44, 1910, 2)]), 0.41)
-	r.hinge = take("clack", mix([blow(0, 0.065, 1.0, 2500, 136), sweep(0.024, 0.127, 0.71, 1300, 4860), ring(0.11, 0.098, 0.42, 773)]))
+	r.fling_mag = hardware([steel(0, 0.98, 1202), steel(0.019, 0.85, 1840), sweep(0.024, 0.116, 0.38, 3920, 1090)])
+	r.seat_pair = latch("mag_in")
+	r.mag_drop = hardware([steel(0, 1, 723), steel(0.057, 0.83, 1339), steel(0.098, 0.53, 1062), steel(0.119, 0.34, 1692)])
+	r.mag_strike = hardware([steel(0, 1.33, 1263), steel(0.007, 0.97, 1792), ring(0, 0.124, 0.59, 2301)])
+	r.mag_slap = hardware([blow(0, 0.057, 1.17, 2360, 136), steel(0.008, 1.14, 987), steel(0.019, 0.94, 1431)])
+	r.flip = hardware([steel(0, 1.09, 923), sweep(0, 0.13, 0.63, 5300, 1741), steel(0.096, 0.91, 1433)])
+	r.hinge = hardware([steel(0, 1.14, 933), sweep(0.003, 0.066, 0.61, 2924, 4650), steel(0.061, 1.21, 854)])
 	r.shell = take("casing", mix([blow(0, 0.052, 1.22, 2870, 315), ring(0.005, 0.11, 0.49, 2280),
 		blow(0.093, 0.054, 0.63, 3410, 358), blow(0.147, 0.042, 0.38, 3150, 380)]), 0.33)
 	r.brass = take("casing", mix([ring(0, 0.18, 0.93, 2620), ticks(0.071, 0.118, 0.58, 3210, 3)]), 1.14)
-	r.feed = take("shell_in", mix([ticks(0, 0.116, 0.92, 1600, 7, 0.12), blow(0.104, 0.11, 1.21, 1950, 95)]))
+	r.feed = hardware([ticks(0, 0.145, 0.98, 1581, 6, 0.1), steel(0.136, 1.23, 913), steel(0.151, 0.94, 1981)])
 	r.cell = take("lock", mix([blow(0, 0.09, 1.07, 2620, 92), ticks(0.052, 0.133, 0.71, 2940, 6),
 		{t = [[0.011, 0.33, 0.33, 94, 319, 0.09, 5]]}]))
 	r.purge = take("steam", mix([blow(0, 0.075, 1.12, 4810, 149), sweep(0.008, 0.32, 1.47, 7400, 1550, 0.09)]))
@@ -266,9 +306,9 @@ static func handling(r: Dictionary) -> void:
 	r.down = take("hurt", mix([blow(0.16, 0.26, 1.23, 1080, 48), ticks(0.17, 0.21, 0.45, 1620, 6),
 		{v = [[0, 0.61, 0.67, 178, 59, 0.65, 0.83, 0.04]]}]))
 	r.help_up = take("effort", mix([sweep(0, 0.39, 1.04, 620, 3120, 0.72), blow(0.33, 0.122, 0.93, 2190, 116), ticks(0.365, 0.094, 0.36, 1380, 3)]))
-	r.eject = take("lock", mix([sweep(0, 0.101, 0.94, 540, 6900, 0.13), ring(0, 0.066, 0.44, 1370), ring(0.047, 0.085, 0.55, 1840)]))
-	r.cylinder = take("gears", mix([ticks(0, 0.31, 0.9, 2300, 12, 0.11), sweep(0, 0.31, 0.73, 4950, 1200, 0.13)]), 0.43)
-	r.drum = take("gears", mix([ticks(0, 0.154, 0.87, 1070, 4, 0.21), blow(0.103, 0.107, 1.12, 3040, 87), ring(0, 0.25, 0.51, 654)]))
+	r.eject = hardware([steel(0, 1.2, 1117), steel(0.018, 0.91, 1610), ring(0.039, 0.123, 0.57, 1840)])
+	r.cylinder = hardware([ticks(0, 0.235, 1.1, 2250, 10, 0.08), steel(0.239, 1.06, 882), steel(0.25, 0.85, 2163)])
+	r.drum = hardware([ticks(0, 0.138, 0.82, 1593, 4, 0.2), steel(0.114, 1.25, 698), steel(0.131, 0.85, 913)])
 	r.valve = take("hiss", mix([ticks(0, 0.152, 0.61, 1340, 5, 0.11), sweep(0, 0.177, 0.99, 1710, 5480, 0.55)]))
 
 static func strings(r: Dictionary) -> void:
@@ -1540,12 +1580,9 @@ static func throat_grip(r: Dictionary) -> void:
 		sweep(0.058, 0.3, 0.93, 3480, 673, 0.18)]), 0.93)
 	r.rack_teeth = take("grind", mix([ticks(0, 0.128, 0.92, 2970, 6, 0.87), sweep(0.003, 0.124, 0.92, 5700, 1340, 0.27),
 		blow(0.11, 0.098, 1.13, 3680, 110), ring(0.12, 0.219, 0.47, 1563)]), 0.63)
-	r.belt_drop = take("mag_out", mix([blow(0, 0.087, 1.11, 2810, 117), sweep(0.028, 0.244, 0.82, 2180, 610, 0.31),
-		ticks(0.049, 0.136, 0.47, 2110, 4, 0.8)]), 0.72)
-	r.belt_seat = take("mag_in", mix([sweep(0, 0.15, 0.98, 1560, 4100, 0.61), blow(0.071, 0.136, 1.18, 2590, 79),
-		blow(0.123, 0.127, 0.89, 1480, 61), ticks(0.085, 0.134, 0.76, 1170, 5, 0.91)]), 0.83)
-	r.belt_rack = take("rack", mix([sweep(0, 0.144, 0.89, 1620, 4970, 0.54), ticks(0.02, 0.149, 0.72, 2070, 5, 0.86),
-		blow(0.096, 0.129, 1.31, 3450, 114)]), 0.77)
+	r.belt_drop = latch("mag_out")
+	r.belt_seat = hardware([steel(0, 1.08, 806), steel(0.035, 1.24, 684), steel(0.051, 0.91, 1627)])
+	r.belt_rack = latch("rack")
 	r.no_hand = take("lock", mix([blow(0, 0.072, 1.11, 2900, 133), blow(0.126, 0.086, 0.87, 1870, 107),
 		ticks(0.111, 0.114, 0.53, 1090, 3, 0.9)]), 0.69)
 	r.wrist_kick = take("strain", mix([ticks(0.02, 0.125, 0.76, 1420, 5, 0.93), blow(0.059, 0.136, 0.89, 1860, 84),

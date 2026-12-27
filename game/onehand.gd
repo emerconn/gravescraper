@@ -37,7 +37,7 @@ const BELT := {
 		[0.56, Vector3(-0.06, -0.05, 0.04), Vector3(0.4, 0.2, -0.1)], [0.7, Vector3(-0.1, -0.02, -0.06), Vector3(0.1, 0.45, -0.95)], [0.79, Vector3(-0.13, -0.03, -0.14), Vector3(-0.05, 0.4, -1.05)], [0.86, Vector3(-0.06, 0.0, 0.0), Vector3(0.12, 0.2, -0.5)], [1, Vector3.ZERO, Vector3.ZERO]],
 	mag = [[0, Vector3.ZERO, Vector3.ZERO], [0.13, Vector3.ZERO, Vector3.ZERO], [0.14, Vector3(0.0, -0.6, 0.1), Vector3.ZERO], [0.34, Vector3(0.0, -0.32, 0.05), Vector3.ZERO], [0.46, Vector3.ZERO, Vector3.ZERO]],
 	slide = [[0, Vector3(0, 0, 0.06), Vector3.ZERO], [0.71, Vector3(0, 0, 0.06), Vector3.ZERO], [0.79, Vector3(0, 0, 0.09), Vector3.ZERO], [0.82, Vector3.ZERO, Vector3.ZERO]]}
-const EVENTS := [[0.13, "drop", "belt_drop", 1.1], [0.46, "seat", "belt_seat", 1.0, 2], [0.8, "teeth", "belt_rack", 1.05, 2]]
+const EVENTS := [[0.13, "drop", "belt_drop", 1.1], [0.46, "seat", "belt_seat", 1.0, 2], [0.71, "", "slide_back", 0.89], [0.8, "teeth", "belt_rack", 1.05, 2]]
 # Stabbing with an arrow: [when, where the player's fist is, which way the arrow points], as the player's eyes see the fist.
 const STAB := [[0.0, Vector3(0.25, -0.24, -0.38), Vector3(-0.2, 0.42, -0.88)], [0.11, Vector3(0.34, -0.06, -0.2), Vector3(-0.22, 0.02, -0.97)], [0.17, Vector3(0.05, -0.1, -0.66), Vector3(-0.08, -0.06, -1)], [0.27, Vector3(0.03, -0.13, -0.68), Vector3(-0.06, -0.12, -1)], [0.5, Vector3(0.25, -0.24, -0.38), Vector3(-0.2, 0.42, -0.88)]]
 const STABS := {lands = 0.16, again = 0.46, reach = 2.5, share = 0.45} # of what an arrow does when the arrow is shot
