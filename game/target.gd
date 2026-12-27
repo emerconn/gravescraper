@@ -117,8 +117,8 @@ func struck(at: Vector3, way: Vector3) -> void:
 		var bits = arena.burst(at, Color("b08a5a"), 7, 0.03)
 		bits.direction = -way + Vector3.UP * 0.4
 		bits.spread = 50)
-	if head:
-		arena.play("chime", at, 1.3)
+	if given != Engine.get_physics_frames() or head:
+		get_tree().create_timer(0.085, false).timeout.connect(arena.play.bind("lid_skull" if head else "lid_body", at))
 	if given != Engine.get_physics_frames(): # the player tries the gun for nothing
 		given = Engine.get_physics_frames()
 		me.weapon().reserve = mini(me.weapon().reserve + 1, stats.reserve)

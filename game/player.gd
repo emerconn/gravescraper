@@ -1635,7 +1635,7 @@ func bullets(s: Dictionary) -> void:
 				arena.shell.shot(shot, s, dir)
 			if arena.crane:
 				arena.crane.shot(shot.what, shot.end, s.damage)
-			if i == 0 and not s.has("blast"):
+			if i == 0 and not s.has("blast") and not shot.what.has_meta("target"):
 				get_tree().create_timer(0.085, false).timeout.connect(arena.play.bind("impact", shot.end)) # any sooner and the gun hides the impact
 		if s.has("blast"):
 			arena.blast(shot.end, s.blast, s.damage, true, "meat" if shot.hits else "masonry" if shot.wall else "airburst")

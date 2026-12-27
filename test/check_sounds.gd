@@ -1215,6 +1215,32 @@ func encounter(a, which: String) -> bool:
 			assert("buy_gun" in a.heard and p.guns.size() == 2)
 			for cue in ["soldier_in", "soldier_out", "shaking_stock", "gun_withheld", "empty_gloves"]:
 				assert(cue in a.heard and cue not in a.Sfx.APPROACH, cue)
+		"target":
+			a.go_to_floor(3)
+			a.timer = INF
+			a.to_spawn = 0
+			await frames(5)
+			a.open_market()
+			await frames(187)
+			var lid = a.level.get_node("target")
+			p.guns.assign([a.Guns.make("rifle")])
+			p.equip(0)
+			p.position = lid.global_position + lid.global_basis.z * 4
+			p.velocity = Vector3.ZERO
+			await frames(50)
+			for height: float in [0.9, 1.68]:
+				p.kick.at = Vector3.ZERO
+				aim(p, lid.global_position + Vector3.UP * height)
+				p.shoot(p.weapon())
+				await frames(96)
+				assert(lid.sum == (40 if height < 1 else 80))
+				assert(("lid_body" if height < 1 else "lid_skull") in a.heard)
+			assert("impact" not in a.heard)
+			for n in 5:
+				aim(p, lid.global_position + Vector3.UP * 1.05)
+				p.shoot(p.weapon())
+				await frames(9)
+			await frames(54)
 		"bench":
 			p.guns.assign([a.Guns.make("rifle", 0, "urn")])
 			p.equip(0)
