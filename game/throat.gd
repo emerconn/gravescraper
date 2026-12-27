@@ -209,7 +209,7 @@ func tip(e: CharacterBody3D) -> void:
 		me.ledge.looks_after(e)
 		e.Brink.gape(arena, there.rim, e)
 	e.launch(ahead(), 2.8)
-	arena.play_for_all("kicking", e.position + Vector3.UP, e.throat * 1.1, 2)
+	arena.play_for_all("tip_cry", e.position + Vector3.UP, e.throat)
 	for b: RigidBody3D in e.parts:
 		b.linear_velocity = ahead() * (0.8 + 3.2 * clampf((b.position.y - me.position.y) / 1.5, 0, 1)) + Vector3.UP * 4.7 # the zombie's head goes first
 	if e.parts:

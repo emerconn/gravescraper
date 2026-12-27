@@ -962,7 +962,7 @@ func takes_along(e: Node3D) -> void:
 	var w = me.edge.Tread.new(me.edge, e, 0.0, false)
 	w.turn_to("clings")
 	me.edge.below.append(w)
-	arena.play("scream", null, e.throat, 2)
+	arena.play("tip_cry", null, e.throat)
 
 # --- You have a friend in your gun ---
 

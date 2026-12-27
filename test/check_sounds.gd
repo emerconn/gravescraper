@@ -38,7 +38,7 @@ func _initialize() -> void:
 		var a: Node3D = load("res://game/arena.tscn").instantiate()
 		a.need_mouse = false
 		a.tower_seed = 1
-		if scenes[i] in ["miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd", "braced", "hull_slope", "below"]:
+		if scenes[i] in ["miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd", "braced", "hull_slope", "below", "tip_over"]:
 			strip(a) # the same clear lane as slips in test_fps.gd
 		if scenes[i] == "brute_rush":
 			a.Floors.generate(a.tower_seed, 1)[CRATE] = "c" # this floor has no crates
@@ -1903,6 +1903,54 @@ func encounter(a, which: String) -> bool:
 			p.melee()
 			await create_timer(1).timeout
 			assert("windpipe" in a.heard and "club_free" in a.heard)
+		"arm_club", "head_club", "stone_club", "club_drop":
+			const Club := preload("res://game/club.gd")
+			stand_at(a, p, Vector3(18, 0, 20))
+			a.alive = 50
+			p.guns.assign([a.Guns.make("rifle")])
+			p.equip(0)
+			await frames(30)
+			var code := Club.code_for("gargoyle" if which == "stone_club" else "walker", 0, 0)
+			var part := "head" if which == "head_club" else "arm0"
+			var club := Club.new(p, part, code, p.camera.global_transform.translated_local(Vector3(-0.4, -0.3, -0.7)))
+			await frames(26)
+			p.melee()
+			await frames(46)
+			assert(Club.worn_of(club.code) == 0 and p.holds.has("club"))
+			if which == "club_drop":
+				p.holds.drop("club")
+			else:
+				for n in Club.WORN + 1:
+					clear(a)
+					var e = dummy(a, p.position - p.basis.z * 1.9)
+					e.attack = 99
+					p.melee()
+					await frames(48)
+					assert(e.health < 100000 and Club.worn_of(club.code) == mini(n + 1, Club.WORN))
+			await frames(59)
+			assert(not p.holds.has("club"))
+			assert(("loose_club" in a.heard) == (which == "club_drop"))
+			if which != "club_drop":
+				var cue: String = {"head_club": "jaw_club", "stone_club": "club_stone", "arm_club": "arm_flop"}[which]
+				assert(cue in a.heard and "club_bone" in a.heard and "club_split" in a.heard)
+				assert(("club_peel" in a.heard) == (which != "stone_club"))
+		"tip_over":
+			a.wave = 1
+			stand_at(a, p, a.cell_center(a.area.position.x + 8, a.area.position.y) + Vector3(0, 0, 3))
+			p.rotation.y = 0
+			a.alive = 50
+			var e = dummy(a, p.position - p.basis.z * 1.45)
+			e.attack = 99
+			await frames(14)
+			p.grabs.take_throat(e)
+			await frames(35)
+			Input.action_press("forward")
+			await frames(70)
+			Input.action_release("forward")
+			assert(p.holds.has("throat") and p.holds.on.throat.at_edge(1.9))
+			p.holds.on.throat.drop()
+			await frames(204)
+			assert("tip_cry" in a.heard and (not is_instance_valid(e) or e.position.y < -2))
 		"throat":
 			a.wave = 1
 			p.endless = false

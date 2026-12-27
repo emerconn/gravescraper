@@ -20,6 +20,8 @@ const LATCH := ["mag_out", "mag_in", "rack", "clack", "shell_in", "lock"]
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	arm_flop = 6.0, jaw_club = 6.0, club_peel = 5.0, club_stone = 6.0, club_bone = 6.0, club_split = 7.0,
+	tip_cry = 8.0,
 	wall_load = 10.0, still_alive = 9.0, wall_fingers = 9.0, sill_dust = 11.0, wall_chain = 12.0, street_end = 9.0,
 	wall_cry = 10.0, glass_elbow = 6.0, face_over = 7.0, crow_stone = 9.0,
 	sole_blast = 8.0, slab_knee = 10.0, brace_fist = 6.0, back_sack = 10.0, crown_stop = 6.0, back_stone = 9.0,
@@ -164,6 +166,8 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	flail = 2.0, teeth_air = 2.0, arm_flop = 6.0, jaw_club = 6.0, club_peel = 2.0, club_stone = 6.0, club_bone = 6.0,
+	club_split = 4.0, loose_club = 0.0, tip_cry = 4.0,
 	wall_load = 6.0, still_alive = 3.0, wall_fingers = 1.0, sill_dust = 2.0, wall_chain = 5.0, street_end = 2.0,
 	wall_cry = 6.0, look_over = 2.0, glass_elbow = 6.0, hands_over = 7.0, face_over = 5.0, crow_stone = 0.0,
 	grave_lip = 4.0, hearse_roof = 3.0, horn_dies = -3.0,
@@ -396,6 +400,8 @@ const VOICES := 18 # sounds at once; beyond 18 the small sounds make way
 const SMALL := ["cannon_brass", "belt_brass", "drone_brass", "blood_floor", "feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["convict_chain", "bomb_catch", "fuse_burn", "convict_roar", "false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	flail = 2, teeth_air = 2, arm_flop = 2, jaw_club = 2, club_peel = 2, club_stone = 2, club_bone = 2, club_split = 1,
+	loose_club = 1, tip_cry = 3,
 	wall_load = 3, still_alive = 2, wall_fingers = 3, sill_dust = 3, wall_chain = 3, street_end = 2, wall_cry = 3,
 	look_over = 1, glass_elbow = 1, hands_over = 1, face_over = 2, crow_stone = 3, grave_lip = 1, hearse_roof = 1,
 	horn_dies = 1,
@@ -871,6 +877,7 @@ static func recipes() -> Dictionary:
 							[vary(0.053), 0.08, 0.48, 3100, 760, 360, 0.002, 52]],
 						t = [[0, 0.19 if heavy else 0.065, 0.94, vary(217), 54, 0.001, 21 if heavy else 59]]}
 	Foley.voices(r)
+	Foley.loose_limbs(r)
 	Foley.returning_hands(r)
 	Foley.fired_player(r)
 	Foley.gravity_rope(r)

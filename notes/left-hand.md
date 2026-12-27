@@ -43,6 +43,8 @@ paths:
 
 - `--fight=staff_drop,staff` checks the hum on the floor, in the hand and gone after V. The wood hits when the fall stops. The call belongs to the staff and ends when the staff breaks.
 
+- `--fight=arm_club,head_club,stone_club,club_drop,tip_over` starts with a miss, then four V hits. An arm slaps twice, a head bites, stone sheds chips, bare bone cracks. Dropping with a free hand gets a flop. Tipping a captive over the parapet with F starts a long cry.
+
 ## Files
 
 | File | What the file does |

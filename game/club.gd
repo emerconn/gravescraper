@@ -138,6 +138,11 @@ func says() -> String:
 
 # The limb falls, with what's left of the limb.
 func let_go() -> void:
+	if not over:
+		if code - worn_of(code) == GARGOYLE * 2 * (WORN + 1):
+			arena.play("club_stone", null, 0.81, -6)
+		else:
+			arena.play("loose_club", null, 0.87 if is_head() else 1.06)
 	falls(me.velocity + -me.basis.z * 1.5 + Vector3.UP)
 
 func falls(speed: Vector3) -> void:
@@ -161,7 +166,6 @@ func falls(speed: Vector3) -> void:
 		m.add_child(f)
 		fore.queue_free()
 	arena.gib_body(m, upper.global_transform, whole.get_aabb(), speed)
-	arena.play("slip", null, 1.0, -4)
 	upper.queue_free()
 
 # --- V ---
@@ -172,7 +176,7 @@ func hit() -> bool:
 	slapped = 0.0
 	me.body.speed += Vector3(0.25, 0.1, 0.5)
 	me.torso.speed.y += 1.6
-	arena.play("whip", null, 0.85, 2)
+	arena.play("teeth_air" if is_head() else "flail", null, 0.91 + worn_of(code) * 0.08)
 	me.get_tree().create_timer(HITS.lands, false).timeout.connect(func() -> void:
 		if not over and still():
 			lands())
@@ -191,6 +195,7 @@ func lands() -> void:
 		return
 	arena.hud.learn.call("slap")
 	var broken := worn_of(code) >= WORN
+	var sounds_like_stone := code - worn_of(code) == GARGOYLE * 2 * (WORN + 1)
 	for e: Node3D in met.slice(0, HITS.many):
 		var at := face_of(e)
 		var way := ((out + right * 0.9) * Vector3(1, 0, 1)).normalized()
@@ -200,7 +205,12 @@ func lands() -> void:
 		if e.health > 0:
 			e.stagger(way, 11)
 		arena.spray(at, way + Vector3.UP * 0.5, 1.5)
-		arena.play("fang" if is_head() else "pistol_whip", at, 0.75, 4)
+		if broken:
+			arena.play_for_all("club_bone", at)
+		elif sounds_like_stone:
+			arena.play_for_all("club_stone", at)
+		else:
+			arena.play_for_all("jaw_club" if is_head() else "arm_flop", at, 0.93 + worn_of(code) * 0.09)
 	arena.hud.hit_marker(true)
 	me.shake = maxf(me.shake, 0.45)
 	tip_was = tip + right * 0.12 # the limb's hand bounces off
@@ -211,7 +221,8 @@ func lands() -> void:
 	dress(upper, "head" if is_head() else "arm", code)
 	if fore:
 		dress(fore, "hand", code)
-	arena.play("rip", upper.global_position, 1.2, -2)
+	if not sounds_like_stone:
+		arena.play("club_peel", upper.global_position, 0.87 + 0.12 * worn_of(code), 2 - 2 * worn_of(code))
 	var bits = arena.burst((fore if fore else upper).global_position, Color("8a1410"), 14, 0.05)
 	bits.direction = right + out * 0.5
 	bits.fastest = 6
@@ -219,7 +230,7 @@ func lands() -> void:
 # That was the bone.
 func snaps() -> void:
 	var at: Vector3 = (fore if fore else upper).global_position
-	arena.play("knee_break", at, 1.15, 3)
+	arena.play_for_all("club_split", at)
 	var bits = arena.burst(at, Color("d8cdb0"), 22, 0.035)
 	bits.shine = 0
 	bits.direction = -me.camera.global_basis.z + Vector3.UP * 0.4
