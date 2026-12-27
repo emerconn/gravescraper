@@ -535,6 +535,9 @@ func work_door(at: Vector2i, d: Dictionary, delta: float) -> void:
 		d.angle = 0.0
 		d.speed = 0.0
 	if absf(d.angle) > 1.8:
+		if not d.shut:
+			var hard := smoothstep(4.0, 10.0, absf(d.speed))
+			arena.play("door_stop", here + Vector3.UP + d.along * signf(d.angle) * 0.85, lerpf(1.05, 0.84, hard), lerpf(-18, 1, hard))
 		d.angle = 1.8 * signf(d.angle)
 		d.speed *= -0.25
 	for i in 2:
@@ -552,7 +555,10 @@ func open_door(at: Vector2i, way: Vector3, fast: float, told := true) -> void:
 	d.shut = false
 	d.shape.set_deferred("disabled", true)
 	bare_door(d)
-	arena.play("door_hinge", here + Vector3.UP, 0.86 if fast < 6 else 1.18, -4 if fast < 6 else 3)
+	if fast >= 6 or (told and arena.player.sprinting and fast > 4):
+		arena.play("door_latch", here + Vector3.UP)
+	else:
+		arena.play("door_hinge", here + Vector3.UP, 0.86, -4)
 	if fast < 6 or not told:
 		return
 	arena.player.shake = maxf(arena.player.shake, 0.4) # shouldered open: a zombie that stands behind the door gets the door in the face

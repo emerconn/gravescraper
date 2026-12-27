@@ -826,6 +826,28 @@ func encounter(a, which: String) -> bool:
 			await frames(152)
 			for cue in ["prize_tear", "prize_spin", "prize_roof", "prize_draw", "old_gun_back", "trade_in", "swallowed_load"]:
 				assert(cue in a.heard, cue)
+		"door_run", "door_walk", "door_charge":
+			a.go_to_floor(2)
+			a.timer = INF
+			await frames(12)
+			var door: Dictionary = a.shell.doors.values()[0]
+			stand_at(a, p, door.node.global_position - door.along * 2.5 + Vector3.UP * 0.05)
+			p.rotation.y = atan2(-door.along.x, -door.along.z)
+			await frames(85)
+			assert(door.shut)
+			Input.action_press("forward")
+			if which != "door_walk":
+				Input.action_press("sprint")
+				if which == "door_charge":
+					p.velocity = door.along * p.SPEED * p.SPRINT
+			await frames(35)
+			Input.action_release("sprint")
+			Input.action_release("forward")
+			await frames(85)
+			assert(not door.shut and not door.broken)
+			var opening := "door_latch" if which != "door_walk" else "door_hinge"
+			assert(opening in a.heard and "door_stop" in a.heard, str(a.heard.keys()))
+			assert(a.heard[opening] < a.heard.door_stop and "doorburst" not in a.heard)
 		"axe_door":
 			a.go_to_floor(2)
 			a.timer = INF

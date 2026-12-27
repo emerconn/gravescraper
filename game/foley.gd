@@ -772,8 +772,20 @@ static func inside(r: Dictionary) -> void:
 	r.ceiling = take("splinter", mix([blow(0, 0.21, 1, 3210, 73), sweep(0.04, 0.43, 0.84, 3300, 470),
 		ticks(0.08, 0.32, 0.52, 760, 19)]))
 	r.plaster = take("debris", mix([blow(0, 0.11, 1, 3400, 118), ticks(0.02, 0.34, 0.59, 1290, 13)]))
-	r.door_hinge = take("strain", mix([blow(0, 0.085, 0.99, 3930, 140), ring(0.003, 0.28, 0.46, 391),
-		{t = [[0.07, 0.44, 0.35, 309, 512, 0.12, 6]]}, sweep(0.04, 0.44, 0.65, 2540, 670)]), 0.58)
+	# The shoulder frees the latch. The two leaves hit the stops a few milliseconds apart.
+	for latch_part: Dictionary in r.door_latch:
+		latch_part.body = {drive = 2.2, under = 0.46,
+			n = [[0, 0.089, 1.08, 2710, 513, 174, 0.0003, 39], [0.023, 0.115, 0.51, 630, 273, 83, 0.004, 32]],
+			t = [[0, 0.132, 0.86, 222, 77, 0.002, 25]]}
+	for stop: Dictionary in r.door_stop:
+		var second := randf_range(0.024, 0.042)
+		stop.body = {drive = 2.14, under = 0.66,
+			n = [[0, 0.07, 0.85, 4270, 1100, 150, 0.00034, 66],
+				[second, 0.23, 1.0, 1250, 339, 105, 0.0006, 18]],
+			t = [[0, 0.21, 0.95, 181, 74, 0.001, 19], [second, 0.32, 0.97, 142, 69, 0.002, 16]],
+			m = [[0.003, 0.25, 0.81, 239, 18], [second, 0.19, 0.62, 376, 22], [0.083, 0.12, 0.27, 1307, 39]]}
+	r.door_hinge = take("door_latch", mix([blow(0, 0.069, 1.14, 3390, 161),
+		sweep(0.025, 0.185, 0.52, 1800, 475), ring(0.017, 0.091, 0.36, 823)]), 1.24)
 	r.batter = take("pound", mix([blow(0, 0.18, 1, 1940, 74), ring(0, 0.3, 0.64, 185), ticks(0.037, 0.14, 0.52, 930, 5)]), 0.62)
 	r.giving = take("splinter", mix([blow(0, 0.17, 1.03, 2570, 85), blow(0.054, 0.14, 0.9, 4220, 132),
 		ticks(0.04, 0.27, 0.56, 1150, 12)]), 0.79)

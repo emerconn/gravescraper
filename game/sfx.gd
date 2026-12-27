@@ -295,6 +295,7 @@ const LEVELS := {
 	smoked = -1.0, glaze = -2.0, skid = 1.0, ice_fall = 1.0,
 	ripcord = -4.5, sputter = -1.0, diesel = 4.5, idle_motor = -20.0, breaker = -3.0, bore = -1.5, livewire = 1.0,
 	current = 5.5, gusher = 6.0, unmarked = 1.5, reckoning = 5.5, pane = 3.0, bulb = -1.0, ceiling = 3.0,
+	door_latch = 4.5, door_stop = 8.5,
 	plaster = -0.5, door_hinge = -2.0, batter = 2.0, giving = 3.0, doorburst = 5.0, intruder = 3.0,
 	twitch = -2.0, brace = -5.0, slump = -4.5, heave_up = -3.0,
 	cable = -4.0, knocking = -2.0, lonely = 1.0, iron_wind = -2.0, rainpipe = -1.5, answer = -6.0, settle = 2.0,
