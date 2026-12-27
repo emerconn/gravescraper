@@ -144,7 +144,7 @@ func pull(e: Node3D) -> bool:
 	me.axe = self
 	me.limbs.hold_on(fist, "fist")
 	me.body.speed += Vector3(-0.2, 0.1, -0.7)
-	arena.play("grasp", null, 1.1)
+	arena.play("haft_grip")
 	return true
 
 # Up off the floor.
@@ -158,8 +158,7 @@ func pick_up(it: Node3D) -> bool:
 	me.axe = self
 	me.limbs.hold_on(fist, "fist")
 	me.body.speed.y -= 1.0
-	arena.play("unsheathe", null, 0.7, 2)
-	arena.play("clack", null, 0.8)
+	arena.play("axe_unstick")
 	return true
 
 # --- For holds.gd ---
@@ -206,7 +205,7 @@ func stows() -> bool:
 	if out():
 		me.holds.end("axe")
 		me.limbs.lets_go()
-	arena.play("sleeve", null, 1.1, 2)
+	arena.play("belt_axe")
 	arena.hud.learn.call("stowed")
 	return true
 
@@ -214,7 +213,7 @@ func stows() -> bool:
 func draws() -> void:
 	wanted = true
 	loading = 0.0
-	arena.play("sleeve", null, 1.1, 2)
+	arena.play("belt_free")
 	arena.hud.learn.call("drawn")
 
 # Whether V would get the axe into the player's hand: not with an arm in the hand already, or with an arrow.
@@ -260,7 +259,7 @@ func step(delta: float) -> void:
 	if wanted and not out() and loading <= 0 and me.reloading <= 0 and not me.one.arrow() and me.holds.free_for("axe") and not me.suit and me.blow > 0.6:
 		me.holds.take("axe", self)
 		me.limbs.hold_on(fist, "fist")
-		arena.play("sleeve", null, 0.9)
+		arena.play("haft_catch")
 	up = move_toward(up, float(out()), delta / 0.2)
 	lag.step(Vector3(me.wrist.at.x, me.wrist.at.y, me.wrist.at.z) * 0.9 + Vector3(me.velocity.y * -0.01, 0, 0), delta)
 	var lands: float = SWINGS[which].lands
@@ -272,13 +271,12 @@ func wrench() -> void:
 	var e := from
 	var before := t - get_step()
 	if before < PULL.grips and t >= PULL.grips:
-		arena.play("impale", null, 0.8, 1)
+		arena.play("axe_stuck")
 		me.body.speed += Vector3(0, -0.3, 0.8)
 		e.trunk.speed += Vector3(-4, 0, 2)
 		arena.spray(head_top(e), Vector3.UP, 0.8)
 	if before < PULL.wrench and t >= PULL.wrench:
-		arena.play("knee_break", null, 1.2)
-		arena.play("grind_bone", null, 1.0, 2)
+		arena.play("skull_lever")
 		me.body.speed += Vector3(0.1, 0.3, 1.2)
 		me.neck.speed += Vector3(-0.6, 0.6, 0.5)
 		me.shake = maxf(me.shake, 0.4)
@@ -303,7 +301,7 @@ func decided(yours: bool) -> void:
 	if yours:
 		comes_out(from)
 		return
-	arena.play("extract", null, 1.2, 1)
+	arena.play("skull_slip")
 	arena.spray(head_top(from), Vector3.UP, 1.5)
 	me.body.speed += Vector3(0.2, 0.3, 2.2)
 	me.neck.speed += Vector3(1.6, 0.5, -0.8)
@@ -323,9 +321,7 @@ func comes_out(e: Node3D) -> void:
 	var head: Dictionary = e.pieces[1]
 	var turned: Transform3D = began
 	e.gear.takes_off()
-	arena.play("extract", null, 0.8, 3)
-	arena.play("split_wood", null, 0.7)
-	arena.play("crack", e.position)
+	arena.play("skull_splits")
 	me.body.speed += Vector3(0, 0.6, 1.8)
 	me.neck.speed += Vector3(1.4, -0.4, -0.6)
 	me.shake = maxf(me.shake, 0.8)
@@ -353,8 +349,7 @@ func hit() -> bool:
 	me.body.speed += Vector3(-way.x * 0.4, 0.2, 0.5)
 	me.torso.speed.y += way.x * 1.6
 	me.neck.speed += Vector3(0.4, way.x * 0.5, way.x * 0.5)
-	arena.play("heavy_swing", null, 1.25, 1)
-	arena.play("whip", null, 0.75, 1)
+	arena.play("axe_arc", null, [1.08, 1.0, 0.91][which])
 	return true
 
 # The swing gets there: everybody in front of the player, in the order the blade meets the bodies.
@@ -385,7 +380,7 @@ func strike() -> void:
 			hit = true
 			continue
 		if not hit:
-			arena.play("blade_hit", null, 0.8, 3)
+			arena.play("axe_bite", null, 1.14 - bites * 0.029)
 			me.shake = maxf(me.shake, 0.5)
 		if not hit:
 			arena.hud.learn.call("cuts")
@@ -435,14 +430,14 @@ func chop(way: Vector3, nobody: bool) -> bool:
 		if arena.shell and cell in arena.shell.doors and arena.shell.doors[cell].shut and not arena.shell.doors[cell].broken:
 			done.append(cell)
 			arena.shell.break_door(cell, dir)
-			arena.play("split_wood", hit.position, 0.8, 4)
+			arena.play("axe_timber", hit.position, 0.88, 3)
 			for e in arena.near(arena.shell.doors[cell].node.global_position + dir * 1.0, 1.7):
 				if arena.is_ours(e) and e.rising <= 0 and not e.boss and not e.giant:
 					arena.hurl(e, dir + Vector3.UP * 0.25, 13, 40)
 		elif arena.map.get(cell) == "c":
 			done.append(cell)
 			arena.smash(cell, dir + way * 0.4)
-			arena.play("split_wood", hit.position, 0.7, 3)
+			arena.play("axe_timber", hit.position, 1.13, 2)
 		elif turned == 0 and hit.position.distance_to(from) < 2.1:
 			stone = hit
 	if stone and nobody and not done:
@@ -454,8 +449,7 @@ func chop(way: Vector3, nobody: bool) -> bool:
 
 # Off stone, right up into your elbow.
 func rings(hit: Dictionary) -> void:
-	arena.play("blade_hit", hit.position, 1.15, 4)
-	arena.play("monument_hit", hit.position, 1.5, 1)
+	arena.play("axe_stone", hit.position, 1.16 - bites * 0.021, 3)
 	var sparks = arena.burst(hit.position + hit.normal * 0.05, Color("ffd890"), 34, 0.045)
 	sparks.direction = hit.normal
 	sparks.spread = 60
@@ -478,7 +472,7 @@ func rings(hit: Dictionary) -> void:
 
 func cut(e: Node3D, plane: Plane, normal: Vector3, way: Vector3) -> void:
 	arena.hud.hit_marker(false)
-	arena.play("slice", null, randf_range(0.7, 0.85), 1)
+	arena.play("axe_through", null, randf_range(1.0, 1.14) - bites * 0.025)
 	if e.giant or e.boss or e.slams or e.kind == "gargoyle" and e.crust > 0:
 		if e.giant:
 			e.bash(me.position)
@@ -508,7 +502,7 @@ func cut(e: Node3D, plane: Plane, normal: Vector3, way: Vector3) -> void:
 func notch(e: Node3D) -> void:
 	if look:
 		look.get_node("blade").mesh = worn(bites)
-	arena.play("chip", null, randf_range(1.1, 1.5), -2)
+	arena.play("blade_shard", null, 1.2 - bites * 0.036, 2 - bites * 0.8)
 	var sparks = arena.burst(at * HEAD_AT, Color("ffd890"), 5, 0.018)
 	sparks.fastest = 5
 	if is_instance_valid(e):
@@ -519,8 +513,7 @@ func notch(e: Node3D) -> void:
 # What's left of the blade stays in the last body, and the player is holding a stick.
 func breaks(e: Node3D) -> void:
 	broken = true
-	arena.play("split_wood", null, 1.1, 4)
-	arena.play("cable_snap", null, 1.3)
+	arena.play("axe_breaks")
 	me.body.speed += Vector3(0.3, -0.3, -0.8)
 	me.wrist.speed += Vector3(-1, 1.5, 1)
 	var splinters = arena.burst(at * Vector3(0, 0.4, 0), Color("a07a4c"), 26, 0.05)
@@ -535,7 +528,7 @@ func breaks(e: Node3D) -> void:
 		stays.rotation = Vector3(0.4, 0.6, 1.2)
 	if look: # and the stick goes after the blade
 		look.get_node("blade").hide()
-		arena.toss(look.get_node("haft"), me.basis * Vector3(-1.5, 2.4, -2.6) + me.velocity, "clack")
+		arena.toss(look.get_node("haft"), me.basis * Vector3(-1.5, 2.4, -2.6) + me.velocity, "haft_floor")
 	me.holds.end("axe")
 	me.limbs.lets_go()
 	gone()
@@ -658,7 +651,7 @@ class Lying extends Node3D:
 			sticks(hit.position)
 		elif hit:
 			speed = speed.bounce(hit.normal) * 0.3
-			arena.play("blade_hit", global_position, 1.2)
+			arena.play("axe_stone", global_position, 1.2, -3)
 		else:
 			global_position = to
 		if global_position.y < arena.floor_y(maxi(arena.wave, 1)) - 30:
@@ -684,8 +677,7 @@ class Lying extends Node3D:
 		global_basis = Self.turned(leans, Vector3.DOWN + aside * 0.4)
 		global_position = at - global_basis * (HEAD_AT + Vector3(0, 0.02, -0.08))
 		speed = Vector3.ZERO
-		arena.play("monument_hit", at, 1.25, 2)
-		arena.play("blade_hit", at, 0.9, 1)
+		arena.play("axe_planted", at)
 		arena.by_itself(func() -> void:
 			var sparks = arena.burst(at, Color("ffd890"), 18, 0.04)
 			sparks.fastest = 7

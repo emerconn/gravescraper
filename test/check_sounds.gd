@@ -732,6 +732,73 @@ func encounter(a, which: String) -> bool:
 			assert("jar_full" in a.heard and "discharge" in a.heard, str(a.heard.keys()))
 			p.smith.strike_down(p.position + Vector3.FORWARD * 5, p.weapon().stats)
 			await create_timer(2.6).timeout
+		"axe_door":
+			a.go_to_floor(2)
+			a.timer = INF
+			await frames(12)
+			for cell: Vector2i in a.shell.doors:
+				var door: Dictionary = a.shell.doors[cell]
+				var step := Vector2i(roundi(door.along.x), roundi(door.along.z))
+				if door.shut and a.map.get(cell + step) == "." and a.map.get(cell - step) == ".":
+					stand_at(a, p, door.node.global_position - door.along * 1.15)
+					p.rotation.y = atan2(-door.along.x, -door.along.z)
+					break
+			var axe = a.carriers.lays("axe", Transform3D(Basis(), p.position), Vector3.ZERO)
+			axe.taken(true)
+			await frames(51)
+			p.axe.hit()
+			await frames(86)
+			assert("axe_timber" in a.heard and p.axe.bites == 0)
+			for cell: Vector2i in a.map:
+				if a.map[cell] == "#" and a.map.get(cell + Vector2i.DOWN) == "." and a.map.get(cell + Vector2i.DOWN * 2) == ".":
+					p.position = a.cell_center(cell.x, cell.y + 1) + Vector3.UP * a.floor_y(2)
+					p.rotation.y = 0
+					break
+			await frames(18)
+			p.axe.hit()
+			await frames(67)
+			assert("axe_stone" in a.heard and p.axe.bites == 1)
+		"axe":
+			stand_at(a, p, Vector3(18, 0, 16))
+			p.guns.assign([a.Guns.make("rifle")])
+			p.equip(0)
+			a.alive = 100
+			a.carriers.asked = "axe"
+			a.spawn_enemy()
+			var carrier = get_nodes_in_group("enemies").back()
+			carrier.rising = 0.0
+			carrier.position = p.position + Vector3.BACK * 1.8
+			carrier.ground = 0.0
+			carrier.velocity = Vector3.ZERO
+			carrier.frozen = 0
+			carrier.speed = 0
+			carrier.attack = INF
+			await frames(6)
+			var took: bool = a.carriers.Axe.new(p).pull(carrier)
+			assert(took, str(p.holds.now()))
+			await frames(84)
+			assert(p.axe and p.axe.loose, str([p.position, p.holds.now(), a.heard.keys()]))
+			p.axe.stows()
+			await frames(55)
+			p.axe.draws()
+			await frames(53)
+			p.axe.hit()
+			await frames(50)
+			for wear in [0, 9, 13]:
+				p.axe.bites = wear
+				dummy(a, p.position + Vector3.BACK * 2.0)
+				await frames(4)
+				p.axe.hit()
+				await frames(65)
+			assert(p.axe == null)
+			var fallen = a.carriers.lays("axe", Transform3D(Basis(), p.position + Vector3(0, 2, 1.5)), Vector3.ZERO)
+			await frames(78)
+			assert(fallen.stuck)
+			fallen.taken(true)
+			await frames(51)
+			for cue in ["haft_grip", "axe_stuck", "skull_lever", "skull_splits", "belt_axe", "belt_free", "haft_catch",
+					"axe_arc", "axe_bite", "axe_through", "blade_shard", "axe_breaks", "axe_planted", "axe_unstick"]:
+				assert(cue in a.heard, cue)
 		"above":
 			a.go_to_floor(2)
 			await frames(3)

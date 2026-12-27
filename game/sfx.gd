@@ -20,6 +20,7 @@ const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	axe_timber = 12.0, axe_stone = 14.0, haft_floor = 8.0, axe_planted = 11.0,
 	slab_heel = 24.0, slab_dust = 17.0, lip_grab = 14.0, over_lip = 16.0, mouth_water = 13.0, pull_back = 13.0,
 	reach_rip = 15.0, arm_on_steps = 14.0, upstairs_cry = 22.0,
 	soldier_in = 5.0, soldier_out = 5.0, shaking_stock = 4.0, gun_withheld = 6.0, empty_gloves = 5.0,
@@ -139,6 +140,9 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	haft_grip = 1.0, axe_stuck = 0.0, skull_lever = 2.0, skull_splits = 3.0, skull_slip = 2.0, belt_axe = 2.0,
+	belt_free = 0.0, haft_catch = 1.0, axe_arc = -1.0, axe_bite = 2.0, axe_through = 0.0, blade_shard = 2.0,
+	axe_timber = 1.0, axe_stone = 2.0, axe_breaks = 3.0, haft_floor = 0.0, axe_planted = 2.0, axe_unstick = 1.0,
 	slab_heel = 1.0, slab_dust = -5.0, lip_grab = 0.0, over_lip = 1.0, mouth_water = 1.0, pull_back = 1.0,
 	reach_rip = 2.0, arm_on_steps = 2.0, upstairs_cry = 1.0,
 	soldier_in = -1.0, soldier_out = 0.0, shaking_stock = -5.0, gun_withheld = 2.0, empty_gloves = 2.0,
@@ -339,6 +343,9 @@ const VOICES := 18 # sounds at once; beyond 18 the small sounds make way
 const SMALL := ["cannon_brass", "belt_brass", "drone_brass", "blood_floor", "feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	haft_grip = 1, axe_stuck = 1, skull_lever = 1, skull_splits = 1, skull_slip = 1, belt_axe = 1, belt_free = 1,
+	haft_catch = 1, axe_arc = 1, axe_bite = 1, axe_through = 3, blade_shard = 2, axe_timber = 2, axe_stone = 2,
+	axe_breaks = 1, haft_floor = 2, axe_planted = 2, axe_unstick = 1,
 	slab_heel = 4, slab_dust = 2, lip_grab = 3, over_lip = 2, mouth_water = 2, pull_back = 2, reach_rip = 2,
 	arm_on_steps = 2, upstairs_cry = 3,
 	soldier_in = 1, soldier_out = 1, shaking_stock = 1, gun_withheld = 1, empty_gloves = 1,
@@ -759,6 +766,7 @@ static func recipes() -> Dictionary:
 							[vary(0.053), 0.08, 0.48, 3100, 760, 360, 0.002, 52]],
 						t = [[0, 0.19 if heavy else 0.065, 0.94, vary(217), 54, 0.001, 21 if heavy else 59]]}
 	Foley.voices(r)
+	Foley.executioner(r)
 	Foley.upstairs(r)
 	Foley.offering(r)
 	Foley.lifting_floor(r)
