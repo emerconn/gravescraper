@@ -1268,10 +1268,14 @@ func ritual() -> void:
 	check(n.casting > 0 and n.revivals.size() > 0, "you're dead, and he's still at it")
 	current_scene = a
 	a.start_over()
+	var veil = a.veil
 	await steps(5)
 	a = current_scene
 	p = a.player
 	check(not a.over and a.wave < 2, "and you can start again")
+	check(is_instance_valid(veil) and veil.is_inside_tree() and veil.get_child(0).modulate.a == 1, "while the next game is built the last picture stays over it")
+	await steps(90)
+	check(a.loaded and not is_instance_valid(veil), "and then it's gone")
 	a.free()
 
 # You land on one knee, and are taken over the edge at that moment, or off your feet.

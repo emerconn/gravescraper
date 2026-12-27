@@ -271,6 +271,7 @@ var had_mouse := false
 var paused_at := 0
 var moonlight: DirectionalLight3D # and lightning. A second sun would mean compiling every shader again, in the middle of a fight
 var loaded := false # the first picture is there
+static var veil: CanvasLayer # what's over the picture while the next game is built (start_over)
 var moonlit: Material # what the moon is made of
 var moon := MeshInstance3D.new()
 var later: Array[Array] = [] # heavy work that can wait a frame or two: [whose, function, what with]
@@ -370,7 +371,7 @@ func _exit_tree() -> void:
 func fit_view() -> void:
 	get_window().scaling_3d_scale = minf(1, MAX_LINES / get_window().size.y) * Quality.sharp
 
-# Browsers stall the first time they draw something new. So draw it all once, tiny, behind the menu.
+# Browsers stall the first time they draw something new. So draw it all once, tiny, behind the loading screen or the veil.
 func warm_up() -> void:
 	var all := Node3D.new()
 	all.position.z = -1
@@ -553,6 +554,14 @@ func warm_up() -> void:
 	if hud.grave:
 		hud.grave.lamp.show()
 	loaded = true
+	for i in 2: # without all that
+		await get_tree().process_frame
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.uncover && uncover()", true)
+	if is_instance_valid(veil):
+		var fades := veil.create_tween()
+		fades.tween_property(veil.get_child(0), "modulate:a", 0.0, 0.6)
+		fades.tween_callback(veil.queue_free)
 
 # --- Level ---
 
@@ -1512,7 +1521,23 @@ func _unhandled_input(event: InputEvent) -> void:
 		playing = true
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
+# Everything is built and drawn once again, for a second or so. Until then you see the last picture there was.
 func start_over() -> void:
+	if not is_instance_valid(veil):
+		veil = CanvasLayer.new()
+		veil.layer = 100
+		veil.process_mode = PROCESS_MODE_ALWAYS
+		var last: Image = get_viewport().get_texture().get_image() if DisplayServer.get_name() != "headless" else null
+		var picture: Control = ColorRect.new() if not last else TextureRect.new()
+		if last:
+			picture.texture = ImageTexture.create_from_image(last)
+			picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		else:
+			picture.color = Color.BLACK
+		picture.set_anchors_preset(Control.PRESET_FULL_RECT)
+		picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		veil.add_child(picture)
+		get_tree().root.add_child(veil) # it outlives this game
 	get_tree().reload_current_scene()
 
 # Playing with friends: a room of your own, and the link to it. From here on it's in your address bar too.

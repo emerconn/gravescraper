@@ -176,6 +176,9 @@ func film() -> void:
 	Gore.at_once = still
 	RenderingServer.render_loop_enabled = not still # only the pictures are drawn, so what a shader reads as TIME stays 0 until \`again\`
 	player.god = true
+	while not loaded:
+		await get_tree().process_frame
+	JavaScriptBridge.eval("document.getElementById('status')?.style.setProperty('display', 'none')", true) # it only fades away
 	await get_tree().create_timer(1.5).timeout
 	timer = 1e9
 	alive = 1000
