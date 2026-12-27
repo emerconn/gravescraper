@@ -3360,6 +3360,13 @@ func amid2() -> void:
 			a.holes.falls(walls[-1], Vector3.LEFT)
 			await wait(0.4)
 			check(a.holes.gone.size() > 0 and a.map[walls[-1]] == ".", "a wall has holes, and another wall is down")],
+		["a fire", 2, func() -> void:
+			await until(func() -> bool: return a.level.has_meta("dressed"), 9)
+			var pews: Array = a.map.keys().filter(func(c: Vector2i) -> bool: return a.map[c] == "c" and a.blaze.what(c) != "")
+			check(pews.size() > 1 and a.blaze.catches(pews[0], a.blaze.spot(pews[0]) + Vector3.UP, 99), "a pew burns (%d pews)" % pews.size())
+			await wait(3.0)
+			a.blaze.catches(pews[-1], a.blaze.spot(pews[-1]) + Vector3.UP, 99)
+			await wait(0.4)],
 		["the grave for the limbs", plain(6), func() -> void:
 			var e = put("walker", a.player.position + Vector3(0, 0, 4), 0)
 			await wait(0.2)
@@ -3463,8 +3470,11 @@ func whole_game() -> Dictionary:
 	tags.sort()
 	var broken: Array = a.holes.gone.keys()
 	broken.sort()
+	var burnt: Array = a.blaze.black.keys()
+	burnt.sort()
 	return {
-		holes = broken.map(func(c: Vector2i) -> Array: return [c, a.map[c], hash(a.holes.gone[c])]), walls = a.map.values().count("#"),
+		burnt = burnt.map(func(c: Vector2i) -> Array: return [c, c in a.blaze.cells]),
+		holes = broken.filter(func(c: Vector2i) -> bool: return c not in burnt).map(func(c: Vector2i) -> Array: return [c, a.map[c], hash(a.holes.gone[c])]), walls = a.map.values().count("#"),
 		wave = a.wave, alive = a.alive, to_spawn = a.to_spawn, who = tags.map(func(t: int) -> String: return c.roll[t].kind), last = is_instance_valid(R.last_one) and R.last_one.final, storms = tags.map(func(t: int) -> bool: return c.roll[t].storms),
 		bell = [R.bell.rung, R.bell.dumb, R.bell.left > 0, R.bell.is_visible_in_tree()] if R.bell else [], won = R.won, lamps = R.lamps.map(func(l: Dictionary) -> bool: return l.out), mood = R.mood, dark = R.dark, tides = [R.tides, R.tide],
 		over = [R.above.waiting(), R.above.many, R.above.stepped], night = [a.debt.phase, a.debt.coming.size(), a.debt.climbing.size()],

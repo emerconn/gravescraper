@@ -437,7 +437,7 @@ func smoulder(arrow: Node3D, delta: float) -> void:
 # A tongue of fire, seven metres long. The pellets are only part of the shot.
 func breathe_fire(s: Dictionary) -> void:
 	for far: float in [1.5, 3.0, 4.5, 6.0]:
-		arena.rest.scorched(me.camera.global_position + me.aim_way() * far, 0.4 + far * 0.25)
+		arena.rest.scorched(me.camera.global_position + me.aim_way() * far, 0.4 + far * 0.25, 0.4)
 	for e in me.in_front("enemies", 7.0):
 		var off: Vector3 = e.middle() - me.camera.global_position
 		if me.aim_way().angle_to(off) < 0.42 and not arena.ray(me.camera.global_position, e.middle(), Arena.WORLD):

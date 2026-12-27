@@ -24,6 +24,8 @@ uniform float deep = 0.1;
 uniform float ground = 0.0;
 uniform vec4 edge = vec4(0.0); // the floor from above: from x, z to x, z
 uniform vec3 drift = vec3(0.0);
+uniform vec4 fires[6]; // what burns (blaze.gd): where, and how strong: 0 for nothing
+uniform float murky = 0.0; // smoke that hangs under the ceiling
 uniform float swept = 0.0; // 1: the wave of a KABOOM has blown everything away
 
 float rnd(vec3 c) { return fract(sin(dot(c, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
@@ -58,8 +60,20 @@ void fog() {
 		}
 	}
 	lies *= mix(1.0, 0.25, smoothstep(0.0, 0.6, past)) * smoothstep(5.0, 1.0, past); // hardly any past the edge, or a player who hangs there sees nothing else
-	DENSITY = (air * (0.7 + 0.6 * puffs) * step(past, 0.3) + deep * lies) * much * (1.0 - swept);
-	ALBEDO = vec3(0.9, 0.95, 1.0);
+	float smoke = 0.0, glow = 0.0;
+	for (int i = 0; i < 6; i++) {
+		if (fires[i].w <= 0.0) { break; }
+		vec3 off = p - fires[i].xyz;
+		float up = off.y + 0.6, wide = 0.75 + max(up, 0.0) * 0.5, bend = up * 0.22;
+		off.xz += vec2(sin(drift.y * 40.0 + up * 1.3), cos(drift.y * 31.0 + up * 1.1)) * bend;
+		float column = smoothstep(wide, wide * 0.25, length(off.xz)) * smoothstep(-0.6, 0.9, up) * fires[i].w / (1.0 + up * 0.35);
+		smoke += column;
+		glow += column * exp(-max(up, 0.0) * 1.1);
+	}
+	smoke = smoke * (0.4 + 1.1 * puffs) * 0.34 + murky * 0.05 * smoothstep(1.0, 3.6, high) * (0.5 + puffs) * step(past, 0.3);
+	DENSITY = ((air * (0.7 + 0.6 * puffs) * step(past, 0.3) + deep * lies) * much + smoke) * (1.0 - swept);
+	ALBEDO = mix(vec3(0.9, 0.95, 1.0), vec3(0.3, 0.27, 0.25), clamp(smoke / max(DENSITY, 0.0001), 0.0, 1.0));
+	EMISSION = vec3(1.0, 0.26, 0.04) * glow * 0.16;
 }
 """
 

@@ -13,6 +13,7 @@ paths:
   - "game/flutter.gd"
   - "game/holes.gd"
   - "game/burrow.gd"
+  - "game/blaze.gd"
 ---
 
 # Floors: how floors are planned, built, remembered and won
@@ -35,6 +36,14 @@ paths:
   - *Friends and memory:* messages `hole`, `fell` and `torn`, and `about` packs everything for a friend who comes later and for the floor's note.
   - *Enemies come through* (`burrow.gd`): a hole a metre wide and high, up to a metre over the floor, is a way (`bores`, `tunnels`). An enemy near the hole who saves three cells of walking goes down on both hands and crawls through head first, claws up to three times at a player who stands at the mouth, tumbles out and gets up. Inside the wall the enemy follows a line by the clock, so nothing holds the enemy up. The map never knows about holes, and brutes, bosses and rigs don't use holes. `stoops` sets the hull and `crawling` for so long, and friends hear of that (`STOOPS`).
   - What hangs on a wall (`hangs`) and the candles there go with the blocks. The parapet, windows, doors and railings don't break this way yet.
+- **Fire eats what the fire touches** (`blaze.gd`, issue 39): `FUEL` says what burns and for how long. Explosions, burning enemies, burning arrows, the dragon's breath, grates, a KABOOM and torches the player shoots off a wall all end in `heat(where, how far, odds)`. The burnt blocks are the blocks of the walls (`holes.gd`), in the second channel of the same picture: glowing seams, then black, then gone. `burn` in the console lights what the player looks at.
+  - The game that leads decides what catches (`catches`) and tells the others. From there every game burns the cell by the cell's own dice (`order`), so all players see nearly the same blocks go.
+  - Every fire ends: each cell has fuel for 8 to 20 seconds, each jump counts (`JUMPS`), 24 cells burn at once and 70 on a floor in all. Nothing burns twice.
+  - What has fallen apart burns on low for some seconds (`rubble`). A floor of carpet or boards burns too, and one cell in five gives way, by the same rule as for explosions (`Wreck.can_tear`).
+  - Everybody who touches the fire burns. For enemies that is `light` in `smith.gd`, so burning enemies carry the fire on. Enemies rather walk around a fire (`weigh`), but no fire ever shuts a way.
+  - Rain puts a fire out after three seconds, also where the ceiling has a hole.
+  - Flames are tongues of 24 blocks in one MultiMesh that only the shader moves. All fires share four lamps, and `mist.gd` draws six columns of smoke and the smoke under the ceiling. Work goes round the cells, one cell in each step.
+  - Tests: suite `blaze`, "a fire" in `amid2`.
 - **Grates:** `dressing.gd` notes where the glowing grates are and `dress` hands the grates to one `vents.gd` per floor. Each grate hisses and flickers for a second before the steam blows, so the player can get off the grate, or lure zombies onto the grate. Anything see-through that should show in the shimmer must draw after the shimmer (`render_priority`).
 - **The wind, and what hangs in the wind** (`flutter.gd`, issue #39): rags and hair on zombies, banners, strips on parapets and lamp posts, torn tape, plastic, chains, and nooses on the gallows, all rows of hard little blocks. No script moves any of that: the shader works out for each block where the block hangs, from the block's own numbers (metres down from the nail, how light, any number, how long the whole thing is, less than 0 for a thing on a wall) and from the wind, which is a set of numbers that all shaders share (`wind`, `wind_pull`, `puff0` to `puff3`, `puffs` in `project.godot`).
   - The wind blows the way the rain slants, as hard as the weather in `city.gd` says, drops before the enemies come (`rush.hush`), and is weak under a ceiling. A gust is a front that runs over the floor at 8 to 21 m/s, so the player sees the gust come. Mist drifts with the same wind (`drift`).
@@ -70,6 +79,7 @@ paths:
 | `game/vigil.gd` | The fight on a floor you've come back to in the dark: who gets up when, who comes nearer while you can't see, and the one in the coffin. |
 | `game/holes.gd` | Walls, crates and floors that break block by block. |
 | `game/burrow.gd` | Enemies who come through a hole in a wall. |
+| `game/blaze.gd` | Fire that eats coffins, pews, desks, hedges, carpet and boards, and jumps on. |
 | `game/dressing.gd` | Makes each theme look like somewhere: walls, ceilings, crates, clutter, landmarks. |
 | `game/goals.gd` | Floors that want something else than every enemy dead: three generators in the dark, a drill to hold, three marked zombies to find. |
 | `game/shell.gd` | What makes a floor the inside of a building: ceiling panels, windows, doors, lamps, and which enemies come through doors, windows and ceiling. |

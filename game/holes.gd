@@ -12,7 +12,7 @@ const ROUGH := Vector3i(4, 8, 4) # the same cell in lumps of 8 blocks, half a me
 const FALLS := 0.45 # of the lower two metres gone, and the whole cell comes down. A crate breaks when so much of the crate is gone
 const ACROSS := 16 # cells next to each other in the picture of the blocks, each 64 dots wide and 16 high
 
-static var blocks := Image.create_empty(ACROSS * 64, 256, false, Image.FORMAT_R8) # white: gone
+static var blocks := Image.create_empty(ACROSS * 64, 256, false, Image.FORMAT_RG8) # red: gone. green: burnt (blaze.gd), up to a half while the block glows, and more than a half once the block is cold
 static var plan := Image.create_empty(64, 64, false, Image.FORMAT_R8) # for each cell 0 for nothing, 1 for a whole wall, and from 2 on where the cell's blocks are in the other picture
 static var blocks_shown: ImageTexture
 static var plan_shown: ImageTexture
@@ -184,6 +184,28 @@ func puts(d: Dictionary, i: int) -> void:
 	d.copies.set_instance_transform(i, d.all[i][0])
 	d.copies.set_instance_color(i, d.all[i][1])
 	d.copies.set_instance_custom_data(i, Color(middle.x, middle.z, 0))
+
+# --- What burns (blaze.gd) ---
+
+func dot(cell: Vector2i, i: int) -> Vector2i:
+	var s: int = slot[cell]
+	return Vector2i(s % ACROSS * 64 + i % N.x + N.x * (i / (N.x * N.y)), s / ACROSS * 16 + i / N.x % N.y)
+
+# Fire has eaten a block. True if a lump of half a metre is gone with the block, so that what is solid has to be worked out again.
+func eats(cell: Vector2i, i: int) -> bool:
+	if gone[cell][i]:
+		return false
+	gone[cell][i] = 1
+	blocks.set_pixelv(dot(cell, i), Color.WHITE)
+	var l := lump_of(Vector3i(i % N.x, i / N.x % N.y, i / (N.x * N.y)))
+	lumps[cell][l] -= 1
+	if lumps[cell][l] == 1:
+		unsettled[cell] = Vector3.ZERO
+	return lumps[cell][l] == 1
+
+func singes(cell: Vector2i, i: int, much: float) -> void:
+	if not gone[cell][i]:
+		blocks.set_pixelv(dot(cell, i), Color(0, much, 0))
 
 # --- What is solid ---
 
@@ -386,7 +408,7 @@ func falls(cell: Vector2i, way: Vector3) -> void:
 	arena.batch(arena.level, Arena.Memory.rubble(boxes, middle, 12))
 	if not way: # the wall came down long ago
 		return
-	arena.crumble(boxes, middle + Vector3.UP, way, ground)
+	arena.crumble(boxes, middle + Vector3.UP, way, ground, arena.blaze.dark(cell))
 	arena.play("splinter", middle + Vector3.UP * (ground + 1))
 	arena.let_fall(AABB(middle + Vector3(-1, ground, -1), Vector3(2, Arena.WALL_H, 2)), way)
 	for k in 3:
@@ -430,7 +452,7 @@ func lump(cell: Vector2i, at: Vector3, big: float, way: Vector3) -> void:
 	var boxes := boxes_of(cell)
 	var color: Color = Arena.ink(boxes[0][2])[1] if boxes else Color("4d5049")
 	var size := Vector3(big, big, big) * randf_range(0.6, 1.0)
-	var look: Material = Arena.matte((color * randf_range(0.6, 0.95)).clamp())
+	var look: Material = Arena.matte((color * randf_range(0.6, 0.95) * arena.blaze.dark(cell)).clamp())
 	var from: Vector3 = Vector3(cell.x, 0, cell.y) * Arena.CELL + at + Vector3.UP * arena.level.global_position.y
 	arena.gib_body(Arena.mesh_box(size, look), Transform3D(Basis(Vector3(randf(), randf(), randf()).normalized(), randf() * TAU), from), AABB(-size / 2, size), way * randf_range(1, 5) + Vector3(randfn(0, 1), randf_range(0.5, 2.5), randfn(0, 1)), look)
 
@@ -438,6 +460,7 @@ func lump(cell: Vector2i, at: Vector3, big: float, way: Vector3) -> void:
 
 # A shot meets a wall or a crate.
 func shot(at: Vector3, big: float, way: Vector3) -> void:
+	arena.blaze.knocks(at)
 	if hits(at, big, way) and arena.coop and not arena.quiet:
 		arena.coop.net.tell("hole", [arena.wave, at, big, way])
 

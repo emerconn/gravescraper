@@ -308,6 +308,7 @@ func something() -> void:
 	elif k < 0.68: order("haunt " + pick(a.Haunt.DEEDS + ["off"]))
 	elif k < 0.71: order(pick(["back", "back", "back %d" % maxi(a.wave - 2, 1)]))
 	elif k < 0.725: order("shock" if r.randf() < 0.7 else "shock %d" % r.randi_range(1, 8))
+	elif k < 0.745: order("burn")
 	elif k < 0.735: order("floor %d" % (pick([1, 2, 3, 4, 5, 6, 7, 7, 8, 10, 11, 14, 15, 19, 33]) if r.randf() < 0.6 else a.wave + 1))
 	elif k < 0.755: order(pick(["clear", "clear", "kill"]))
 	elif k < 0.76: order("ring %d" % r.randi_range(1, 12))

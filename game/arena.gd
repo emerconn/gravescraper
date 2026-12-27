@@ -34,6 +34,7 @@ const Floater := preload("res://game/floater.gd")
 const Gargoyle := preload("res://game/gargoyle.gd")
 const Downpour := preload("res://game/downpour.gd")
 const Bits := preload("res://game/bits.gd")
+const Blaze := preload("res://game/blaze.gd")
 const Gush := preload("res://game/gush.gd")
 const Clots := preload("res://game/clots.gd")
 const Brass := preload("res://game/brass.gd")
@@ -289,6 +290,7 @@ var splat_count := 0
 var pools := Pools.new(self) # the blood on this floor
 var bounce := Bounce.new(self) # the light that bounces there
 var holes := Holes.new(self) # what is gone from the walls
+var blaze := Blaze.new() # and what burns
 var album := Album.new() # photographs of the best moments, for the player's grave
 var playing := false # not paused
 var moonlight: DirectionalLight3D # and lightning. A second sun would mean compiling every shader again, in the middle of a fight
@@ -333,6 +335,8 @@ func _ready() -> void:
 	game.add_child(mist)
 	flutter.arena = self
 	game.add_child(flutter)
+	blaze.arena = self
+	game.add_child(blaze)
 	sight.arena = self
 	game.add_child(sight)
 	bleeds.arena = self
@@ -532,6 +536,7 @@ func warm_up() -> void:
 	all.add_child(pane)
 	batch(all, [[Transform3D.IDENTITY, Vector3.ONE, Dressing.new({}, 0).glass("a8d8c0", 0.16)]])
 	all.add_child(Holes.sample(rock_of(Floors.THEMES[0]))) # a wall with holes
+	all.add_child(Blaze.sample())
 	for worn: bool in [false, true]: # what hangs in the wind
 		all.add_child(Flutter.sample(worn))
 	var rope := MultiMeshInstance3D.new()
@@ -907,14 +912,14 @@ func break_crate(at: Vector2i, way: Vector3) -> void:
 		if shape.position.is_equal_approx(middle + Vector3.UP * CRATE_H / 2):
 			shape.disabled = true
 	var crates: Dictionary = level.get_meta("crates", {}) # {} if the floor isn't dressed yet
-	crumble(crates.get(at, []), middle, way, level.position.y)
+	crumble(crates.get(at, []), middle, way, level.position.y, blaze.dark(at))
 	crates[at] = []
 	middle.y += level.position.y
 	play("splinter", middle)
 	let_fall(AABB(middle - Vector3(CELL / 2, 0, CELL / 2), Vector3(CELL, CRATE_H, CELL)), way)
 
 # The given boxes (from Dressing) stop being drawn in place and fly apart. ground: how high the floor under the boxes is.
-func crumble(boxes: Array, middle: Vector3, way: Vector3, ground: float) -> void:
+func crumble(boxes: Array, middle: Vector3, way: Vector3, ground: float, dark := 1.0) -> void: # dark: less than 1 for what has burnt
 	var broken := []
 	var lit := [] # the boxes that glow
 	for b: Array in boxes:
@@ -935,7 +940,7 @@ func crumble(boxes: Array, middle: Vector3, way: Vector3, ground: float) -> void
 		else:
 			from += b[0].basis * Vector3(randf_range(-0.4, 0.4), 0, randf_range(-0.4, 0.4))
 			size = (size * randf_range(0.5, 0.9)).clamp(Vector3.ONE * 0.05, Vector3(randf_range(0.2, 0.55), randf_range(0.14, 0.34), randf_range(0.2, 0.55)))
-			look = matte((b[2] * [0.65, 0.8, 0.95, 1.1].pick_random()).clamp())
+			look = matte((b[2] * [0.65, 0.8, 0.95, 1.1].pick_random() * dark).clamp())
 		gib_body(mesh_box(size, look), Transform3D(b[0].basis.orthonormalized(), from), AABB(-size / 2, size),
 			way * randf_range(2, 9) + (from - middle) * randf_range(1, 4) + Vector3.UP * randf_range(1.5, 5), look)
 	for k in mini(broken.size(), 3):
@@ -1707,6 +1712,7 @@ func _physics_process(delta: float) -> void:
 	pools.step(delta)
 	bounce.step(delta)
 	holes.step()
+	blaze.step(delta)
 	if coop:
 		coop.step(delta)
 	for p in get_tree().get_nodes_in_group("pickups"):
@@ -2116,6 +2122,7 @@ func settle_in() -> void:
 	pools.moves_in()
 	bounce.moves_in()
 	holes.moves_in()
+	blaze.moves_in()
 	bleeds.moves_in()
 	clots.moves_in()
 	shell = level.get_node_or_null("shell")
@@ -3273,6 +3280,7 @@ func explode(at: Vector3, reach: float, sound := "") -> void:
 func show_blast(at: Vector3, reach: float, sound: String) -> void:
 	holes.hits(at, reach * 0.45)
 	holes.tears(at, reach)
+	blaze.heat(at, reach * 0.9, 0.45 if reach > 3 else 0.12)
 	mist.sweep(at, reach * 1.3)
 	flutter.blast(at, reach)
 	album.bang(at, reach)

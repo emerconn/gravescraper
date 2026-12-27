@@ -372,11 +372,12 @@ uniform sampler2D slots : filter_nearest;
 uniform float ground = 0.0; // how high the floor lies
 varying flat vec2 cell_at; // the middle of the cell that this box belongs to
 varying flat mat4 into_box;
-bool is_gone(vec3 w) { // w: where, over the floor. What sticks out of the cell goes with the nearest block in the cell
+vec2 block_at(vec3 w) { // gone, and how burnt. w: where, over the floor. What sticks out of the cell goes with the nearest block in the cell
 	vec3 c = floor(vec3(clamp(w.x, cell_at.x - 0.99, cell_at.x + 0.99), clamp(w.y, 0.01, 3.99), clamp(w.z, cell_at.y - 0.99, cell_at.y + 0.99)) * 4.0);
 	int s = int(texelFetch(slots, ivec2(floor(cell_at * 0.5)) & ivec2(63), 0).r * 255.0 + 0.5) - 2;
-	return s >= 0 && texelFetch(gone, ivec2((s & 15) * 64 + (int(c.x) & 7) + 8 * (int(c.z) & 7), (s >> 4) * 16 + int(c.y)), 0).r > 0.5;
+	return s >= 0 ? texelFetch(gone, ivec2((s & 15) * 64 + (int(c.x) & 7) + 8 * (int(c.z) & 7), (s >> 4) * 16 + int(c.y)), 0).rg : vec2(0.0);
 }
+bool is_gone(vec3 w) { return block_at(w).r > 0.5; }
 """
 const HOLE_SEEN := """
 	vec3 from_here = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz - vec3(0.0, ground, 0.0), broken = vec3(0.0), broken_way = vec3(0.0);
@@ -419,6 +420,28 @@ const HOLE_SHOWN := """
 		LIGHT_VERTEX = (VIEW_MATRIX * vec4(here_, 1.0)).xyz;
 		vec4 seen_there = PROJECTION_MATRIX * vec4(LIGHT_VERTEX, 1.0);
 		DEPTH = seen_there.z / seen_there.w;
+	}
+	vec3 on_ = here_ - vec3(0.0, ground, 0.0) - faces * 0.006;
+	vec3 burnt_ = vec3(block_at(on_).g, block_at(on_ + 0.11).g, block_at(on_ - 0.11).g); // and of the blocks beside, so the edge between burnt and whole is ragged
+	if (max(burnt_.x, max(burnt_.y, burnt_.z)) > 0.004) { // fire (blaze.gd): first the seams glow, then everything is black, block by block
+		vec2 q = abs(faces.y) > 0.5 ? here_.xz : abs(faces.x) > 0.5 ? here_.zy : here_.xy;
+		vec2 c = floor(q * 32.0);
+		float fine = rnd(c + 3.0), rough_ = rnd(floor(c / 4.0) + 11.0);
+		float cold = step(0.501, burnt_.x), far = (burnt_.x - cold * 0.5) * 2.0;
+		far = mix(far, max(far, max(fract(burnt_.y * 2.0), fract(burnt_.z * 2.0)) * 0.8), 0.6 * step(0.5, fine));
+		float done = step(0.12 + 0.3 * rough_ + 0.18 * fine, far);
+		paint = mix(paint * (1.0 - 0.5 * smoothstep(0.0, 0.3, far)), vec3(0.05, 0.044, 0.04) * (0.45 + 0.9 * fine), done);
+		rough = mix(rough, 0.97, done);
+		metal *= 1.0 - done;
+		shine *= 1.0 - done;
+		vec2 plank = c + vec2(floor(rnd(vec2(floor(c.y / 7.0), 5.0)) * 9.0), 0.0); // charred wood splits into squares
+		vec2 seam = abs(fract(plank / vec2(9.0, 7.0)) - 0.5) * vec2(9.0, 7.0);
+		float split = max(step(4.0, seam.x), step(3.0, seam.y));
+		float breath = 0.55 + 0.45 * sin(TIME * (1.3 + rough_ * 2.6) + rough_ * 40.0);
+		float hot = (1.0 - cold) * (1.0 - smoothstep(0.75, 1.0, far) * 0.3);
+		paint *= 1.0 - 0.6 * split * done;
+		shine += hot * done * (split * breath * (0.35 + 0.65 * fine) * vec3(1.9, 0.5, 0.05) + step(0.9, fine) * breath * vec3(0.8, 0.2, 0.02));
+		shine += hot * (1.0 - done) * step(0.3, fine) * smoothstep(0.1, 0.45, far) * vec3(1.5, 0.5, 0.07) * (0.4 + 0.6 * breath); // where the fire is eating now
 	}
 """
 

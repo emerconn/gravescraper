@@ -1691,7 +1691,8 @@ func blasted(at: Vector3, reach: float, damage: int) -> void:
 		lose_some(ceili(inside.size() * clampf(damage / 260.0, 0.2, 0.8)))
 		shaken = 1.0
 
-func scorched(at: Vector3, reach: float) -> void:
+func scorched(at: Vector3, reach: float, odds := 0.12) -> void: # odds: that the fire also lights a coffin, or whatever else burns there
+	arena.blaze.heat(at, reach, odds)
 	for s in strays:
 		if is_instance_valid(s.b) and s.mood != "sinks" and s.at().distance_to(at) < reach:
 			s.burn()
