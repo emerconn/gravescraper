@@ -49,6 +49,7 @@ const ALL := {
 	slope = {rank = 4, needs = LEGS, leaves = LOOK | SHOOT | USE | HURT}, # you slide down a slab, or the front of the tower (collapse.gd)
 	wrist = {rank = 3, needs = LEGS | LEFT, leaves = LOOK | SHOOT | HURT, pace = 0.0}, # of a friend who hangs there (wrist.gd)
 	pocket = {rank = 2, needs = LEFT | RIGHT, leaves = MOVE | JUMP | LOOK | HURT, pace = 0.55, away = true}, # something on 3 or 4 (kit.gd)
+	bench = {rank = 2, needs = LEGS | LEFT | RIGHT, leaves = LOOK | HURT, pace = 0.0, away = true}, # the player's gun lies on the workbench (bench.gd)
 	soda = {rank = 2, needs = LEFT | RIGHT, leaves = MOVE | JUMP | LOOK | HURT, pace = 0.55, away = true},
 	cord = {rank = 2, needs = LEFT | RIGHT, leaves = MOVE | JUMP | LOOK | HURT, pace = 0.55, away = true}, # of a generator
 	rail = {rank = 3, needs = LEFT, leaves = MOVE | LOOK | SHOOT | HURT}, # you hold on to something, because the floor leans (lean.gd)

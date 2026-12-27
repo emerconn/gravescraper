@@ -94,6 +94,8 @@ func pairs(a, p) -> void:
 		p.bare = 99.0
 		return l
 	# Each hold, as the hold begins in the game: the hold asks first, or other code asks for the hold.
+	you(a, p)
+	var smith: Node3D = a.stand("bench", "", p.position - p.basis.z * 1.5, p.rotation.y, 0.0)
 	var starts := {
 		suit = func() -> void:
 			if p.holds.can_you(Holds.USE):
@@ -134,6 +136,9 @@ func pairs(a, p) -> void:
 			kit.have[0] = "drone"
 			if not p.fall.helpless() and not p.hands_full() and p.holds.free_for("pocket"):
 				kit.begin(0),
+		bench = func() -> void: # the player's gun lies on the gunsmith's bench
+			if p.holds.can_you(Holds.USE):
+				smith.use(),
 		soda = func() -> void:
 			if p.holds.can_you(Holds.USE):
 				kit.drink("skull"),
@@ -198,7 +203,7 @@ func pairs(a, p) -> void:
 	}
 	var arm := ["box", "jaws", "haul"] # one after the other, all in reach.gd
 	check(starts.keys().all(func(k: String) -> bool: return k in Holds.ALL) and starts.size() == Holds.ALL.size(), "each of the holds is tried")
-	var asks := ["suit", "soda", "cord", "throat", "club", "staff", "box", "axe", "stump"] # what you do yourself, with F
+	var asks := ["suit", "soda", "cord", "throat", "club", "staff", "box", "bench", "axe", "stump"] # what you do yourself, with F
 	var wrong := []
 	var stuck := []
 	var both := 0
@@ -244,7 +249,7 @@ func pairs(a, p) -> void:
 				p.stab.finish()
 			clear(a)
 			p.flight.ends()
-			for id: String in ["fist", "rope", "leg", "sewn", "rail", "throat", "club", "staff", "collar", "sleeve", "edge", "wrist", "slope", "ankle", "claw"] + arm:
+			for id: String in ["fist", "rope", "leg", "sewn", "rail", "throat", "club", "staff", "collar", "sleeve", "edge", "wrist", "slope", "ankle", "claw", "bench"] + arm:
 				p.holds.drop(id)
 			if p.axe: # the axe would come back out of the player's belt
 				p.holds.drop("axe")
@@ -267,6 +272,7 @@ func pairs(a, p) -> void:
 	check(not p.holds.has("rope") and p.dragged == Vector3.ZERO, "what isn't there any more has no hold of you")
 	suit.queue_free()
 	kit.flying.clear()
+	smith.free()
 	engine.free()
 	box.free()
 	await frames(2)

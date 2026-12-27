@@ -4762,7 +4762,7 @@ func gore() -> void:
 				clear_of = clear_of and spots.all(func(o): return o[0].distance_to(s.position) > (0.9 if together and o[1] else 1.7))
 				spots.append([s.position, together])
 		check(clear_of, "floor %d: coffins and stands have room and leave the stairs free" % n)
-		check(stands.coffin.size() == 3 and stands.has("gun") and stands.has("redeal") and stands.has("soda") and stands.has("pap") == (n == 4) and stands.has("fit"), "floor %d offers three coffins%s" % [n, ", and Pack-a-Punch is out there before the boss" if n == 4 else ""])
+		check(stands.coffin.size() == 3 and stands.has("gun") and stands.has("redeal") and stands.has("soda") and stands.has("pap") == (n == 4) and stands.has("bench"), "floor %d offers three coffins%s" % [n, ", and Pack-a-Punch is out there before the boss" if n == 4 else ""])
 		var foot: Vector3 = a.by_stairs(0, 0)
 		check(get_nodes_in_group("shops").all(func(s): return s.get_parent() != a.level or s.offer or absf(s.position.x - foot.x) > 1.8 or (s.position - foot).dot(a.by_stairs(0, 1) - foot) < 0 or s.position.distance_to(foot) > 9), "and nothing stands on the way to the steps")
 		var builds: Array = stands.coffin.map(func(s): return a.Perks.ALL[s.item].build).filter(func(b): return b != "")
@@ -5177,24 +5177,28 @@ func wares() -> void:
 	p.equip(1)
 	p.guns[0].ammo = 1
 	p.guns[0].reserve = 7
-	var smith = a.stand("fit", "", p.position + Vector3(0, 0, 2.2), PI, 0.0)
+	p.equip(0)
+	var smith = a.stand("bench", "", p.position + Vector3(0, 0, 1.55), PI, 0.0)
 	a.cash = 5000
-	await frames(40)
-	check(smith.racks.size() == a.Guns.FITS.values().filter(func(f): return f.gun in ["sawed_off", "pistol"]).size(), "the gunsmith has what fits your guns (%d)" % smith.racks.size())
 	p.rotation.y = PI
-	var offered := []
-	for want: String in ["slug", "bell", "choke"]:
-		aim(p, smith.to_global(Vector3(smith.racks.filter(func(r): return r.id == want)[0].at.x, smith.racks.filter(func(r): return r.id == want)[0].at.y, 0.42)))
-		await frames(3)
-		offered.append(smith.item)
-	check(offered == ["slug", "bell", "choke"], "you look at what you want %s" % [offered])
-	p.rotation.y = PI
-	p.camera.rotation = Vector3.ZERO
+	await frames(60)
+	var on_top := func() -> Array: return smith.racks.map(func(r): return r.id).filter(func(id): return id in a.Guns.FITS)
+	check(on_top.call().size() == a.Guns.FITS.values().filter(func(f): return f.gun == "sawed_off").size() and smith.racks.size() == on_top.call().size() + a.Guns.Extras.ALL.size(), "the gunsmith has what only your gun has, and the parts for every gun %s" % [on_top.call()])
 	smith.use()
-	aim(p, smith.to_global(Vector3(smith.racks[0].at.x, smith.racks[0].at.y, 0.42)))
-	await frames(3)
-	check(smith.details().size() == 2 and "$1500" in smith.prompt(), "the smith says what comes off for another part %s" % [smith.details()])
-	check(p.guns[0].fit == "choke" and p.guns[0].ammo == 1 and p.guns[0].reserve == 7 and a.cash == 3800 and smith.item == "slug", "and the choke is on the player's gun, with the shells still in the gun")
+	await frames(40)
+	var offered := []
+	for want: String in ["slug", "choke"]:
+		var r: Dictionary = smith.racks.filter(func(rack): return rack.id == want)[0]
+		aim(p, smith.to_global(Vector3(r.at.x, r.at.y - 0.08, 0.42)))
+		await frames(4)
+		offered.append(smith.item)
+	check(offered == ["slug", "choke"], "you look at what you want %s" % [offered])
+	p.holds.on.bench.use()
+	await frames(90)
+	check(p.guns[0].fit == "choke" and p.guns[0].ammo == 1 and p.guns[0].reserve == 7 and a.cash == 3800, "and the choke is on the player's gun, with the shells still in the gun")
+	p.holds.drop("bench")
+	await frames(20)
+	p.guns[0].fit = "choke"
 	p.hand_over()
 	p.take_back()
 	check(p.weapon().fit == "choke" and p.weapon().level == 1 and p.weapon().stats.pellets == 14, "Pack-a-Punch leaves the choke on")
@@ -9245,19 +9249,40 @@ func extras(a, p) -> void:
 	var bench = a.stand("bench", "", Vector3(18, 0, 4.55), PI, 0.0)
 	await frames(60)
 	a.cash = 10000
-	for part: String in ["laser", "drum", "foregrip", "brake"]:
+	check(a.shop == bench and "Work on your" in bench.prompt(), "F at the bench is for the gun in your hands (%s)" % bench.prompt())
+	bench.use()
+	await frames(40)
+	var work = p.holds.on.get("bench")
+	check(work and is_instance_valid(work.gun) and p.hands_full() and work.marks.size() == 4, "the gun lies on the bench, and four places glow")
+	var pick := func(part: String) -> void:
 		var r: Dictionary = bench.racks.filter(func(rack): return rack.id == part)[0]
 		aim(p, bench.to_global(Vector3(r.at.x, r.at.y - 0.08, 0.42)))
 		await frames(4)
-		if a.shop != bench or bench.item != part:
+		if bench.item != part:
 			wrong.append([part, bench.item])
+		work.use()
+		await frames(90)
+	for part: String in ["laser", "drum", "foregrip", "brake"]:
 		var cash: int = a.cash
-		bench.use()
-		await frames(3)
+		await pick.call(part)
 		if a.cash != cash - E.ALL[part].price or p.weapon().extras.get(E.ALL[part].place, "") != part:
 			wrong.append([part, a.cash, p.weapon().extras])
-	check(wrong.is_empty() and p.weapon().fit == special and p.weapon().extras.size() == 4, "look at a part, F, and the part is on the gun in your hands, beside the special attachment %s" % [wrong])
-	check("There's one" in bench.blocked() and p.hands[0].has_node("laser") and p.hands[0].get_node("mag").has_node("drum"), "you see the parts on the gun, and can't buy the same part twice")
+	check(wrong.is_empty() and p.weapon().fit == special and p.weapon().extras.size() == 4 and work.marks.is_empty(), "look at a part, F, and your hand puts the part on, beside the special attachment %s" % [wrong])
+	await pick.call("brake")
+	check(not p.weapon().extras.has("muzzle") and p.drawer.brake == 1 and work.marks.has("muzzle"), "F again takes the part off, and the part stays yours")
+	var had: int = a.cash
+	await pick.call("choked")
+	await pick.call("brake")
+	check(a.cash == had - E.ALL.choked.price and p.weapon().extras.muzzle == "brake" and p.drawer.choked == 1 and p.drawer.brake == 0, "a part you own goes on for nothing, and the other part comes off (%d)" % (had - a.cash))
+	a.cash = 10
+	await pick.call("torch")
+	check(p.weapon().extras.rail == "laser" and a.cash == 10, "without the money nothing happens")
+	Input.action_press("jump")
+	await frames(3)
+	Input.action_release("jump")
+	await frames(40)
+	check(not p.holds.has("bench") and not p.hands_full() and p.gun.visible and p.grabbing.is_empty(), "Space, and the gun is in your hands again")
+	check(p.hands[0].has_node("laser") and p.hands[0].get_node("mag").has_node("drum"), "with every part on the gun")
 	aim(p, Vector3(18, 1.5, 4.4))
 	await frames(20)
 	var way: Vector3 = p.aim_way()

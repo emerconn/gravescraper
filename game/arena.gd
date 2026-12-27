@@ -1884,7 +1884,7 @@ func open_market(left := -1) -> void:
 	market.clear()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%d/%d/market" % [tower_seed, wave])
-	var stands := ["gun", "ammo", "heal", "fit", "bench"]
+	var stands := ["gun", "ammo", "heal", "bench"]
 	if not Floors.one_way(wave + 1) and not memory.note(wave + 1): # there's only one way to a boss, or back to a floor you've been on
 		mason.due = Mason.AHEAD
 		for i in 2:

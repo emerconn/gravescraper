@@ -1,0 +1,311 @@
+extends RefCounted
+# Working on a gun by hand at the gunsmith's bench (issue 43). F puts the gun down on the bench, big, with the left side up. On the board hang the special
+# attachments that only this gun has (fits.gd), and below the standard parts for every gun (extras.gd). The player looks at a part, F, and the
+# player's hand takes the part from the board, brings the part to the gun and screws or knocks the part on. F on a part that is on the gun takes the part
+# off again. A part that the player has paid for stays the player's (`drawer` in player.gd) and goes on for nothing. S, Space, C or V: the player takes the
+# gun and is done. shop.gd builds the bench and the board.
+
+const Arena := preload("res://game/arena.gd")
+const Armory := preload("res://game/armory.gd")
+const Guns := preload("res://game/guns.gd")
+const Extras := preload("res://game/extras.gd")
+const COMES := 0.45 # seconds until the gun lies there
+const STANDS := 1.2 # metres from the bench's middle
+const LIES := Vector3(-0.12, 1.0, 0.34) # the gun's middle, as the bench sees the gun
+const LONG := 0.95 # metres. Small guns lie there bigger than big guns do
+const TILT := -0.5 # towards the player
+const TAKES := 0.32 # seconds until the hand has the part,
+const BRINGS := 0.66 # until the part is at the gun,
+const TURNS := 1.24 # and until the part is on
+const AMBER := "ffb46a"
+
+var shop: Node3D
+var me: CharacterBody3D
+var arena: Node3D
+var over := false
+var t := 0.0
+var gun: Node3D # on the bench
+var big := 1.0
+var middle := Vector3.ZERO # of the gun, as the gun sees that point
+var marks := {} # place: a light where a part could go
+var job := {} # the part on the way: {part, node, off, t}
+var hearts := {} # part: the middle of the part's blocks
+var denied := 0.0 # seconds that the tag still says why not
+var why := ""
+
+func _init(at: Node3D) -> void:
+	shop = at
+	arena = shop.arena
+	me = arena.player
+	if not me.holds.take("bench", self):
+		over = true
+		return
+	me.reloading = 0
+	for h in me.grabbing:
+		h.queue_free()
+	me.grabbing.clear()
+	for side: int in [1, -1]:
+		var h := Node3D.new()
+		Armory.shape(h, "fist", side, Vector2(0.018, 0))
+		h.position = Vector3(side * 0.3, -0.7, -0.35)
+		me.camera.add_child(h)
+		me.grabbing.append(h)
+	lay_down()
+	arena.play("case_latch", shop.global_position + Vector3.UP, 0.9)
+	arena.hud.learn.call("bench")
+
+# --- Special attachments and standard parts, told apart here and nowhere else ---
+
+static func special(part: String) -> bool:
+	return part in Guns.FITS
+
+# Name, price and what the part does.
+static func about(part: String) -> Dictionary:
+	return Guns.FITS[part] if special(part) else Extras.ALL[part]
+
+static func goes_on(id: String, part: String) -> bool:
+	return Guns.FITS[part].gun == id if special(part) else Extras.fits_on(id, part)
+
+# Whether anything here goes on that gun.
+static func has_for(id: String) -> bool:
+	return (Guns.FITS.keys() + Extras.ALL.keys()).any(func(part: String) -> bool: return goes_on(id, part))
+
+func is_on(part: String) -> bool:
+	var g: Dictionary = me.weapon()
+	return g.get("fit", "") == part if special(part) else g.get("extras", {}).get(Extras.ALL[part].place, "") == part
+
+# The part is on the gun, or off the gun and in the player's drawer.
+func change(part: String, on: bool) -> void:
+	var g: Dictionary = me.weapon()
+	var fit: String = g.get("fit", "")
+	var parts: Dictionary = g.get("extras", {}).duplicate()
+	var old: String = fit if special(part) else parts.get(Extras.ALL[part].place, "")
+	if old:
+		me.drawer[old] = me.drawer.get(old, 0) + 1
+	if on:
+		me.drawer[part] -= 1
+	if special(part):
+		fit = part if on else ""
+	elif on:
+		parts[Extras.ALL[part].place] = part
+	else:
+		parts.erase(Extras.ALL[part].place)
+	me.refit(fit, parts)
+	lay_down()
+
+# --- The gun on the bench ---
+
+# The gun as the gun is now, with every part.
+func lay_down() -> void:
+	if is_instance_valid(gun):
+		gun.queue_free()
+	var g: Dictionary = me.weapon()
+	gun = Guns.model(g.id, g.level, false, g.get("fit", ""))
+	var size := Guns.extent(gun)
+	big = clampf(LONG / size.size.z, 0.8, 1.9)
+	middle = size.get_center()
+	marks.clear()
+	if g.id in Extras.ORDINARY:
+		Extras.put_on(gun, g.id, g.get("extras", {}))
+		var at := Extras.spots(g.id)
+		for place: String in at:
+			if Extras.ALL.keys().any(func(part: String) -> bool: return Extras.ALL[part].place == place and Extras.fits_on(g.id, part)) and not g.get("extras", {}).has(place):
+				var mark := Arena.mesh_box(Vector3.ONE * 0.02, Arena.glow(Color(AMBER), 4), at[place])
+				gun.add_child(mark)
+				marks[place] = mark
+	shop.add_child(gun)
+	place_gun()
+
+func place_gun() -> void:
+	var look: float = angle_difference(shop.global_rotation.y, me.rotation.y)
+	var turned := Basis(Vector3.RIGHT, TILT) * Basis(Vector3.UP, PI / 2 + clampf(look, -0.5, 0.5) * 0.5)
+	gun.basis = turned.scaled_local(Vector3.ONE * big)
+	gun.position = LIES - gun.basis * middle
+
+# --- For holds.gd ---
+
+func still() -> bool:
+	return is_instance_valid(shop) and shop.is_inside_tree()
+
+func pace() -> float:
+	return 0.0
+
+func let_go() -> void:
+	ends()
+
+func says() -> String:
+	if t < COMES or job:
+		return ""
+	if denied > 0:
+		return why
+	var part: String = shop.item
+	if not part:
+		return ""
+	var one := about(part)
+	if not goes_on(me.weapon().id, part):
+		return "The %s doesn't go on the %s" % [one.name, me.weapon().stats.name]
+	if is_on(part):
+		return "[F] Take off: %s" % one.name
+	return "[F] Put on: %s%s" % [one.name, "" if me.drawer.get(part, 0) else "  $%d" % one.price]
+
+func more() -> Array:
+	if t < COMES or job or not shop.item:
+		return []
+	return [about(shop.item).what, "[SPACE] Take your gun and go"]
+
+func hit() -> bool:
+	leaves()
+	return true
+
+# F
+func use() -> void:
+	if t < COMES or job or not shop.item:
+		return
+	var part: String = shop.item
+	var g: Dictionary = me.weapon()
+	var on := is_on(part)
+	if not goes_on(g.id, part):
+		refuses("The %s doesn't go on the %s" % [about(part).name, g.stats.name])
+		return
+	if not on and not me.drawer.get(part, 0):
+		if arena.cash < about(part).price:
+			refuses("The %s costs $%d" % [about(part).name, about(part).price])
+			return
+		arena.cash -= about(part).price
+		me.drawer[part] = me.drawer.get(part, 0) + 1
+		arena.play("buy_gun", null, 1.3, -4)
+	job = {part = part, off = on, t = 0.0, node = Guns.loose(part, g.level) if special(part) else Extras.model(part)}
+	job.node.top_level = true
+	shop.add_child(job.node)
+	job.node.hide()
+	if on: # the part comes off the gun, so the gun on the bench is one without that part
+		change(part, false)
+	arena.play("rack", null, 1.3, -4)
+
+func refuses(what: String) -> void:
+	why = what
+	denied = 1.6
+	arena.play("lot", shop.global_position, 1.4)
+
+func leaves() -> void:
+	if t >= COMES and not job:
+		me.holds.drop("bench")
+
+func ends() -> void:
+	if over:
+		return
+	over = true
+	if job: # the hand lets go of the part, and the part is where the part was going
+		if not job.off:
+			change(job.part, true)
+		job.node.queue_free()
+		job = {}
+	me.holds.end("bench")
+	if is_instance_valid(gun):
+		gun.queue_free()
+	for h in me.grabbing:
+		h.queue_free()
+	me.grabbing.clear()
+	me.equip(me.slot)
+	arena.play("case_latch", null, 1.2)
+
+# --- Every frame ---
+
+func show_at(_base: Vector3, delta: float) -> void:
+	if over or not still() or arena.get_tree().paused:
+		return
+	var before := t
+	t += delta
+	denied -= delta
+	if before < COMES: # to the bench, face the bench, and down to the gun
+		var u := smoothstep(0, COMES, t) - smoothstep(0, COMES, before)
+		var share := u / maxf(1 - smoothstep(0, COMES, before), 0.001)
+		var to: Vector3 = shop.global_transform * Vector3(LIES.x, 0, STANDS)
+		me.position += ((to - me.position) * Vector3(1, 0, 1)) * share
+		me.rotation.y = lerp_angle(me.rotation.y, shop.global_rotation.y, share)
+		me.camera.rotation.x = lerpf(me.camera.rotation.x, -0.06, share)
+	elif not job and ["jump", "back", "dodge"].any(Input.is_action_just_pressed):
+		leaves()
+		return
+	place_gun()
+	for place: String in marks:
+		var wanted: bool = shop.item and not special(shop.item) and Extras.ALL[shop.item].place == place
+		marks[place].scale = Vector3.ONE * (1.0 + 0.35 * sin(t * 7)) * (1.7 if wanted else 0.8)
+	if job:
+		works(delta)
+	hands_go(delta)
+
+# Where the part hangs on the board, and where the part belongs on the gun: both in the world. A special attachment is drawn around the gun's own
+# middle, so the place of the whole gun is the attachment's place.
+func on_board(part: String) -> Transform3D:
+	for r: Dictionary in shop.racks:
+		if r.id == part:
+			return r.gun.get_child(0).global_transform
+	return shop.global_transform
+
+func on_gun(part: String) -> Transform3D:
+	return gun.global_transform if special(part) else gun.global_transform * Transform3D(Basis(), Extras.spots(me.weapon().id)[Extras.ALL[part].place])
+
+# The point the hand is at: the middle of the part's blocks.
+func heart(part: String, at: Transform3D) -> Vector3:
+	return at * middle_of(part)
+
+func middle_of(part: String) -> Vector3:
+	if part not in hearts:
+		hearts[part] = Guns.extent(job.node).get_center() if job else Vector3.ZERO
+	return hearts[part]
+
+func works(delta: float) -> void:
+	job.t += delta
+	var u: float = job.t if not job.off else TURNS + TAKES - job.t # the same, backwards
+	var part: String = job.part
+	var board := on_board(part)
+	var there := on_gun(part)
+	var node: Node3D = job.node
+	var to: Vector3 = heart(part, there) - me.camera.global_position # the player's eyes follow the part to the gun
+	var follows := (1 - exp(-delta * 7)) * smoothstep(TAKES * 0.6, BRINGS * 0.8, u)
+	me.rotation.y = lerp_angle(me.rotation.y, atan2(-to.x, -to.z), follows)
+	me.camera.rotation.x = lerpf(me.camera.rotation.x, atan2(to.y, Vector2(to.x, to.z).length()) + 0.05, follows)
+	node.visible = u > TAKES * 0.8
+	var way: Vector3 = Vector3(-0.12, 0.04, 0) if special(part) else {muzzle = Vector3(0, 0, -0.12), rail = Vector3(-0.1, 0, 0), grip = Vector3(0, -0.12, 0), mag = Vector3(0, -0.12, 0)}[Extras.ALL[part].place]
+	var close := there * Transform3D(Basis(), way) # just before the place
+	if u < BRINGS:
+		var s := smoothstep(TAKES, BRINGS, u)
+		node.global_transform = board.interpolate_with(close, s)
+		node.global_position += Vector3.UP * sin(s * PI) * 0.08
+	else: # screwed on with a turn of the wrist, or pushed home in two knocks
+		var s := clampf((u - BRINGS) / (TURNS - BRINGS), 0, 1)
+		var spins: bool = not special(part) and Extras.ALL[part].place == "muzzle"
+		var far := s if spins else floorf(s * 2.999) / 2
+		node.global_transform = there * Transform3D(Basis(Vector3.BACK, (1 - s) * TAU * 1.5 if spins else 0.0), way * (1 - far))
+		if int(s * 3) != int(clampf((u - delta - BRINGS) / (TURNS - BRINGS), 0, 1) * 3): # each turn and each knock
+			arena.play("rack" if spins else "mag_in", null, 1.2 + s * 0.3, -3)
+			me.shake = maxf(me.shake, 0.12)
+	if job.t < TURNS:
+		return
+	var on: bool = not job.off
+	node.queue_free()
+	job = {}
+	if on:
+		change(part, true)
+		arena.play("install", shop.global_position + Vector3.UP)
+		var sparks = arena.burst(heart(part, on_gun(part)), Color("ffd890"), 22, 0.012)
+		sparks.fastest = 1.6
+		sparks.life = 0.4
+
+# The left hand lies on the gun, and the right hand waits beside the gun or has the part.
+func hands_go(delta: float) -> void:
+	if me.grabbing.size() < 2:
+		return
+	var eyes: Transform3D = me.camera.global_transform.affine_inverse()
+	var hold: Vector3 = shop.global_transform * (LIES + Vector3(0.27, -0.05, 0.12))
+	var right: Vector3 = shop.global_transform * (LIES + Vector3(0.42, -0.06, 0.3))
+	if job:
+		var u: float = job.t if not job.off else TURNS + TAKES - job.t
+		right = heart(job.part, job.node.global_transform if u > TAKES else on_board(job.part))
+		right += me.camera.global_basis * Vector3(0.05, -0.05, 0.05)
+	var goals := [right, hold]
+	for i in 2:
+		var h: Node3D = me.grabbing[i]
+		h.position = h.position.lerp(eyes * goals[i], 1 - exp(-delta * 16))
+		h.rotation = Vector3(0.5, [0.35, -0.5][i], [0.4, -0.7][i])

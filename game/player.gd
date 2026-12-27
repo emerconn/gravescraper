@@ -194,6 +194,7 @@ var grabs := Grabs.new(self) # what F takes hold of
 var reach := Reach.new(self) # your arm, in the mystery box
 var edge := Edge.new(self) # going over the edge, and hanging there
 var flight := Flight.new(self) # thrown through the air, by a friend or by your own gun
+var drawer := {} # standard attachments the player has paid for that are on no gun now: how many of each
 var extras := Guns.Extras.new(self) # standard attachments on the gun in the player's hands
 var hook := Kit.Hook.new(self) # out of a fall and back up (hook.gd)
 var last := Last.new(self) # how you die: dragged, over the edge, falling
@@ -1123,7 +1124,7 @@ func move_grip(delta: float) -> void:
 	gun.position.y -= smoothstep(0, 1, stowed) * 0.7
 	stab.step(delta)
 	kit.step(delta)
-	if stab.how or kit.how:
+	if stab.how or kit.how or holds.has("bench"):
 		return
 	if not leech:
 		for h in grabbing: # the parasite died on the player
@@ -1168,14 +1169,18 @@ func fit(what: String) -> void:
 
 # A standard attachment goes on the gun in the player's hands (extras.gd).
 func add_extra(part: String) -> void:
-	var g := weapon()
-	var parts: Dictionary = g.get("extras", {}).duplicate()
+	var parts: Dictionary = weapon().get("extras", {}).duplicate()
 	parts[Guns.Extras.ALL[part].place] = part
-	guns[slot] = Guns.make(g.id, g.level, g.get("fit", ""), parts)
+	refit(weapon().get("fit", ""), parts)
+	equip(slot)
+
+# From now on the gun in the player's hands has this special attachment (or none, "") and the standard parts `parts`, by place, and no others.
+func refit(special: String, parts: Dictionary) -> void:
+	var g := weapon()
+	guns[slot] = Guns.make(g.id, g.level, special, parts)
 	stock(guns[slot])
 	guns[slot].ammo = mini(g.ammo, guns[slot].stats.mag)
 	guns[slot].reserve = g.reserve + g.ammo - guns[slot].ammo
-	equip(slot)
 
 # Goes in an empty slot, or replaces the gun in your hands.
 func take(id: String, level := 0) -> void:

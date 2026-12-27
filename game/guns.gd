@@ -212,6 +212,17 @@ static func meshes(id: String, level: int) -> Dictionary:
 		keep([id, level], Gore.alone(forge.bind(id, level)))
 	return made[[id, level]]
 
+# A special attachment without the gun, drawn as if the gun were there (bench.gd).
+static func loose(fit: String, level: int) -> Node3D:
+	var root := Node3D.new()
+	var own: Dictionary = Armory.MODELS[FITS[fit].gun].get("pivots", {})
+	var all := meshes(fit, level)
+	for n: String in all:
+		var part := Armory.shown(all[n])
+		part.position = own.get(n, FITS[fit].get("pivots", {}).get(n, Vector3.ZERO))
+		root.add_child(part)
+	return root
+
 static func keep(key: Array, all: Dictionary) -> void:
 	if key in made:
 		return
