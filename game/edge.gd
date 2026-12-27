@@ -319,6 +319,8 @@ func watch(delta: float) -> void:
 		jumped = false
 		if lands and falls_for > 0.1: # on one knee. Before that the player's body still remembers the floor from before the ledge
 			lands = false
+			if arena.rig:
+				arena.play("grate_drop")
 			me.fall.lands(0.8, me.velocity)
 	falls_for = falls_for + delta if lands else 0.0
 	if how or me.suit or me.down or arena.over or me.flight.how: # flight.gd has another way of getting the player here
@@ -1059,8 +1061,9 @@ func in_shaft(from_cell: Vector2i) -> bool:
 # The player lets go on purpose.
 func drops() -> void:
 	crumbs(top(s), 14, off, 2.0)
-	arena.play("glove_off", null, 1.15)
+	arena.play("palm_free")
 	if below_hand() == "floor":
+		arena.play("shaft_draft")
 		chosen = true
 		me.last.falls_from(self)
 		leave_enemies()

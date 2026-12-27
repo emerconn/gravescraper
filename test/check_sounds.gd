@@ -518,6 +518,39 @@ func encounter(a, which: String) -> bool:
 				"vault":
 					await create_timer(1.56).timeout
 					assert("vault_air" in a.heard and "vault_land" in a.heard)
+		"shaft", "deck_drop":
+			a.go_to_floor(3)
+			a.timer = INF
+			a.to_spawn = 0
+			clear(a)
+			await frames(8)
+			a.alive = 50
+			var want := "floor" if which == "shaft" else "deck"
+			for spot: Vector3i in a.rig.rig.decks:
+				if spot.y != 1:
+					continue
+				for way: Vector2i in a.Floors.WAYS:
+					var out := Vector3(way.x, 0, way.y)
+					var at: Vector3 = a.cell_center(spot.x, spot.z) + out * 0.5 + Vector3.UP * (a.floor_y(3) + a.Rig.HIGH)
+					var ledge: Dictionary = p.edge.find(at, out)
+					if not ledge or not p.edge.in_shaft(Vector2i(spot.x, spot.z) + way):
+						continue
+					p.position = at
+					p.edge.goes(ledge, "jump")
+					if p.edge.below_hand() == want:
+						break
+					p.edge.ends()
+				if p.edge.how:
+					break
+			assert(p.edge.how != "", want)
+			await frames(80)
+			Input.action_press("dodge")
+			await frames(2)
+			Input.action_release("dodge")
+			await frames(201)
+			assert(a.wave == (2 if which == "shaft" else 3) and "knee" in a.heard, str(a.heard.keys()))
+			assert("palm_free" in a.heard and "glove_off" not in a.heard)
+			assert(("ceiling_in" if which == "shaft" else "grate_drop") in a.heard, str(a.heard.keys()))
 		"ledge":
 			var rim: Array = p.edge.nearest()
 			p.position = rim[0]

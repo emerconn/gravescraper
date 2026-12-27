@@ -1795,6 +1795,7 @@ func drops_in(from: Vector3, into: Vector3) -> void:
 	var health: int = me.health
 	var falls := fallen
 	arrives_below(from, into, true, true)
+	arena.play("ceiling_in")
 	fallen = falls
 	me.health = health if me.god else maxi(health - DROP, mini(health, 10))
 	me.velocity = Vector3.DOWN * 9

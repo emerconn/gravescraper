@@ -148,6 +148,7 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	palm_free = 3.0, shaft_draft = 2.0, ceiling_in = 4.0, grate_drop = 5.0,
 	under_tiles = 3.0, breathing_grave = -9.0, hole_wakes = 2.0, hole_swallows = 1.0, burrow_in = 4.0,
 	came_along = 3.0, grave_buckles = 5.0, grave_splits = 6.0, heap_wakes = 5.0, neck_stumps = 5.0,
 	convict_chain = 2.0, bomb_catch = 1.0, fuse_burn = 0.0, convict_roar = 6.0, bomb_lift = 3.0, bomb_knee = 6.0,
@@ -360,6 +361,7 @@ const VOICES := 18 # sounds at once; beyond 18 the small sounds make way
 const SMALL := ["cannon_brass", "belt_brass", "drone_brass", "blood_floor", "feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["convict_chain", "bomb_catch", "fuse_burn", "convict_roar", "false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	palm_free = 1, shaft_draft = 1, ceiling_in = 1, grate_drop = 1,
 	under_tiles = 1, breathing_grave = 1, hole_wakes = 2, hole_swallows = 3, burrow_in = 1, came_along = 1,
 	grave_buckles = 1, grave_splits = 1, heap_wakes = 1, neck_stumps = 1,
 	stone_step = 3, paving = 2,
@@ -816,6 +818,7 @@ static func recipes() -> Dictionary:
 							[vary(0.053), 0.08, 0.48, 3100, 760, 360, 0.002, 52]],
 						t = [[0, 0.19 if heavy else 0.065, 0.94, vary(217), 54, 0.001, 21 if heavy else 59]]}
 	Foley.voices(r)
+	Foley.let_go(r)
 	Foley.grave_earth(r)
 	Foley.dress_wound(r)
 	Foley.tread_stone(r)
@@ -1229,7 +1232,7 @@ static func bus(sound: String) -> String:
 		return "Contact"
 	if sound in ["raised_boot", "fist_high", "crush_glove", "acid_swells", "leg_latch", "leg_bite"]:
 		return "Contact"
-	if sound in ["rim_slap", "rim_grind", "arm_catch", "hand_creep", "hand_skids", "next_hold", "wrist_lock", "grip_opens", "wrist_gone"]:
+	if sound in ["palm_free", "shaft_draft", "grate_drop", "rim_slap", "rim_grind", "arm_catch", "hand_creep", "hand_skids", "next_hold", "wrist_lock", "grip_opens", "wrist_gone"]:
 		return "Contact"
 	if sound in ["boots_through", "skull_floor", "wall_glove", "ankle_lock", "body_drag", "boot_torn", "boot_teeth", "dig_glove", "glove_grit", "glove_off", "air_back", "over_shoulder"]:
 		return "Contact"
