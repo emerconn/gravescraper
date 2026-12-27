@@ -1359,6 +1359,11 @@ static func setup_buses() -> void:
 	# The scrape against your back stays close while the crowd goes dull.
 	add_bus()
 	AudioServer.set_bus_name(5, "Contact")
+	# Share the hearing filter with World, without room echoes on the slide.
+	add_bus()
+	AudioServer.set_bus_name(6, "Reload")
+	AudioServer.set_bus_send(6, "Contact")
+	AudioServer.add_bus_effect(6, ears)
 	vacuum()
 	AudioServer.add_bus_effect(1, width)
 	AudioServer.add_bus_effect(0, blackout)
@@ -1387,7 +1392,7 @@ static func bus(sound: String) -> String:
 	if sound in ["gun_down", "peg_free", "part_loose", "thread_turn", "rail_tap", "peg_back", "install", "gun_up"]:
 		return "Contact"
 	if sound in LATCH or sound in ["slide_back", "belt_rack", "belt_seat", "belt_drop", "mag_strike", "mag_slap", "seat_pair", "fling_mag", "flip", "hinge", "eject", "feed", "cylinder", "drum"]:
-		return "Contact"
+		return "Reload"
 	if sound in ["post_grip", "post_slip", "post_lost", "soles_slide", "ankle_jolt", "boot_pull", "boot_clear"]:
 		return "Contact"
 	if sound in ["coat_fists", "jaw_heel", "face_in_wind", "spine_wall", "spin_away"]:

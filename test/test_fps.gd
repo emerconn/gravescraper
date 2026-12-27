@@ -4688,6 +4688,17 @@ func noises() -> void:
 				missing.append(m.get_string(1))
 	check(missing.is_empty() and sfx.all.size() > 35, "%d sounds, none missing %s" % [sfx.all.size(), missing])
 
+	# Every reload follows the player's hearing, even with one hand or taped magazines.
+	var events := [p.Armory.PAIR_EVENTS, p.one.EVENTS, a.Guns.FITS.tape.events]
+	for gun: Dictionary in p.Armory.MODELS.values():
+		events.append(gun.get("events", []))
+	for sequence: Array in events:
+		for event: Array in sequence:
+			if event.size() > 2:
+				check(sfx.bus(event[2]) in ["World", "Reload"], "%s follows hearing" % event[2])
+	var reload_bus := AudioServer.get_bus_index("Reload")
+	check(reload_bus > 0 and AudioServer.get_bus_send(reload_bus) == "Contact" and AudioServer.get_bus_effect(reload_bus, 0) == AudioServer.get_bus_effect(1, 1), "reloads share the hearing filter without room echoes")
+
 	# Layers have to fade, also with whole numbers. The layers once droned on until the sound was cut off.
 	for layer: Dictionary in [{t = [[0, 0.2, 1, 100, 100, 0, 40]]}, {n = [[0, 0.2, 1, 3000, 3000, 100, 0, 40]]}, {m = [[0, 0.2, 1, 900, 40]]}]:
 		var x: PackedFloat32Array = sfx.layers(layer.merged({rate = 22050, drive = 0.1}))

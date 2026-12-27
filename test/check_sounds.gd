@@ -2921,6 +2921,23 @@ func encounter(a, which: String) -> bool:
 			await create_timer(0.64).timeout
 			p.click = 0.08
 			await create_timer(2.0).timeout
+		"hurt_reload":
+			p.guns.assign([a.Guns.make("pistol")])
+			p.equip(0)
+			for health in [p.max_health, 10, p.max_health]:
+				p.health = health
+				p.weapon().ammo = 1
+				await frames(55)
+				var ears := AudioServer.get_bus_effect(1, 1) as AudioEffectLowPassFilter
+				assert(ears.cutoff_hz < 2100 if health == 10 else ears.cutoff_hz >= 19990)
+				a.heard.clear()
+				Input.action_press("reload")
+				await frames(3)
+				Input.action_release("reload")
+				await create_timer(p.weapon().stats.reload + 0.3).timeout
+				assert(p.weapon().ammo == p.weapon().stats.mag)
+				for sound in ["mag_out", "mag_in", "slide_back", "rack"]:
+					assert(sound in a.heard, sound)
 		"hearing":
 			a.go_to_floor(5)
 			a.timer = INF
