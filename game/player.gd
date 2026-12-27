@@ -1630,6 +1630,8 @@ func bullets(s: Dictionary) -> void:
 		if shot.wall:
 			arena.burst(shot.end, Color("ffc060"), 5)
 			one.chews(shot.end, shot.normal)
+			if not s.has("blast"):
+				arena.holes.hits(shot.end + dir * 0.04, clampf(sqrt(s.damage) * 0.03, 0.15, 0.55), dir)
 			reach.shot_at(shot.end)
 			if shot.what.has_meta("lamp"): # the last one there was (memory.gd)
 				shot.what.get_meta("lamp").goes_out()

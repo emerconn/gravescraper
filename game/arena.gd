@@ -1001,6 +1001,7 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 	root.set_meta("crates", crates)
 	var walls := {} # and the same for each cell of the walls
 	root.set_meta("walls", walls)
+	root.set_meta("taken", taken)
 	var marks := 0
 	for tile in all.get_area() / TILE / TILE * 2 + 99: # patch by patch, because what's out of view isn't drawn
 		var across := ceili(float(all.size.x) / TILE)
@@ -1703,6 +1704,7 @@ func _physics_process(delta: float) -> void:
 		return
 	pools.step(delta)
 	bounce.step(delta)
+	holes.step()
 	if coop:
 		coop.step(delta)
 	for p in get_tree().get_nodes_in_group("pickups"):
@@ -3267,6 +3269,7 @@ func explode(at: Vector3, reach: float, sound := "") -> void:
 	only_here(show_blast.bind(at, reach, sound))
 
 func show_blast(at: Vector3, reach: float, sound: String) -> void:
+	holes.hits(at, reach * 0.42)
 	mist.sweep(at, reach * 1.3)
 	flutter.blast(at, reach)
 	album.bang(at, reach)

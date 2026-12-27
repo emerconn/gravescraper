@@ -9,7 +9,7 @@ export const groups = {
 	'Guns and attachments': 'guns aims gore wares fits bow kaboom topple',
 	'Your hands and the box': 'hand arm staff box carry noises',
 	'Crows and bosses': 'fliers drones ram hurler climber wheel',
-	'Kinds of floors': 'inside rig hoist pieces past dark bulk',
+	'Kinds of floors': 'inside rig hoist pieces past dark bulk holes',
 	'Hanging, flying and dying': 'ledge hook edge dying flight ring lost',
 	'The way down': 'down1 down2 down3 real trouble again',
 	'Chaos, threads and the phone': 'chaos seams threads tower mech',
