@@ -502,9 +502,12 @@ func strong(f: Dictionary) -> float:
 # A few lamps for all fires: each lamp stands among the fires nearest to the player, moves with the fire, and flickers.
 func shine(delta: float) -> void:
 	var groups := [] # [place, how strong]
+	var smokes := PackedVector4Array() # of the nearest fires, one column each
 	for cell: Vector2i in by_distance():
 		var much := strong(cells[cell]) * (0.55 if is_low(cell) else 1.0)
 		var at: Vector3 = spot(cell) + Vector3.UP * (FUEL[cells[cell].what][2] + 1.4)
+		if smokes.size() < SMOKES:
+			smokes.append(Vector4(at.x, at.y, at.z, much))
 		var found := false
 		for g: Array in groups:
 			if g[0].distance_to(at) < 4.5:
@@ -512,15 +515,11 @@ func shine(delta: float) -> void:
 				g[1] += much
 				found = true
 				break
-		if not found and groups.size() < SMOKES:
+		if not found and groups.size() < LAMPS:
 			groups.append([at, much])
-	var smokes := PackedVector4Array()
-	for g: Array in groups:
-		smokes.append(Vector4(g[0].x, g[0].y, g[0].z, minf(g[1], 2.5)))
 	smokes.resize(SMOKES)
 	arena.mist.material.set_shader_parameter("fires", smokes)
 	arena.mist.material.set_shader_parameter("murky", clampf(cells.size() / 14.0, 0, 1))
-	groups.resize(mini(groups.size(), LAMPS))
 	while lamps.size() < groups.size():
 		var l := OmniLight3D.new()
 		l.light_color = Color("ff7a26")

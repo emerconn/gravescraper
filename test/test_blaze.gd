@@ -95,15 +95,6 @@ func blaze() -> void:
 	var e = dummy(a, beside, "walker")
 	await frames(40)
 	check(a.player.smith.fires.any(func(f: Array) -> bool: return is_same(f[0], e)), "an enemy who touches the fire burns")
-	var next: Array = fuel(a, "c").filter(func(at: Vector2i) -> bool: return at not in b.black)
-	if next:
-		e.position = b.spot(next[0]) + Vector3(1.35, 0, 0)
-		for k in 60 * 12:
-			e.position = b.spot(next[0]) + Vector3(1.35, 0, 0)
-			await physics_frame
-			if next[0] in b.cells:
-				break
-		check(next[0] in b.cells, "and carries the fire on")
 	clear(a)
 	a.player.god = false
 	a.player.health = 100
@@ -115,6 +106,18 @@ func blaze() -> void:
 	a.player.god = true
 	check(b.weighed.size() > 0 and b.weighed.keys().all(func(at: Vector2i) -> bool: return not a.grid.is_in_boundsv(at) or a.grid.get_point_weight_scale(at) > 1), "enemies would rather walk around the fire")
 	check(open.size() > 50 and open.all(gets), "but a fire shuts nobody in")
+	var next: Array = fuel(a, "c").filter(func(at: Vector2i) -> bool: return at not in b.black)
+	if next:
+		e = dummy(a, b.spot(next[0]) + Vector3(1.35, 0, 0), "walker")
+		e.position = b.spot(next[0]) + Vector3(1.35, 0, 0)
+		for k in 60 * 12:
+			e.position = b.spot(next[0]) + Vector3(1.35, 0, 0)
+			a.player.smith.light(e, 3.0, 1)
+			await physics_frame
+			if next[0] in b.cells:
+				break
+		check(next[0] in b.cells, "and carries the fire on")
+	clear(a)
 	# The floor remembers
 	for k in 200:
 		await frames(10)
