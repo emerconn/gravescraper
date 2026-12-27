@@ -34,7 +34,7 @@ func _initialize() -> void:
 		var a: Node3D = load("res://game/arena.tscn").instantiate()
 		a.need_mouse = false
 		a.tower_seed = 1
-		if scenes[i] in ["miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "talons", "strangle", "bare_arm", "pane", "vise"]:
+		if scenes[i] in ["miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise"]:
 			strip(a) # the same clear lane as slips in test_fps.gd
 		if scenes[i] == "brute_rush":
 			a.Floors.generate(a.tower_seed, 1)[CRATE] = "c" # this floor has no crates
@@ -221,18 +221,18 @@ func encounter(a, which: String) -> bool:
 	p.rotation.y = 0
 	await create_timer(0.2).timeout
 	match which:
-		"haymaker", "arm_slam", "talons", "strangle", "bare_arm":
+		"haymaker", "arm_slam", "strangle", "bare_arm":
 			stand_at(a, p, Vector3(18, 0, 16))
-			p.graft.puts_on_at_once("runner" if which == "talons" else "brute")
+			p.graft.puts_on_at_once("brute")
 			await frames(6)
 			if which == "bare_arm":
 				p.graft.wear(Vector3.UP, 50.0)
 				await create_timer(0.93).timeout
-			for k in (2 if which in ["talons", "bare_arm"] else 1):
+			for k in (2 if which == "bare_arm" else 1):
 				clear(a)
 				a.alive = 100
 				var e = dummy(a, p.position - p.basis.z * (1.4 if which == "strangle" else 1.8))
-				e.health = 5000 if which == "talons" and k == 0 else 100
+				e.health = 100
 				e.max_health = e.health
 				p.stamina = 1.0
 				await frames(3)
@@ -245,22 +245,33 @@ func encounter(a, which: String) -> bool:
 				await frames(40 if which == "arm_slam" else 2)
 				Input.action_release("melee")
 				await create_timer(1.4).timeout
-				if which == "talons" and k == 0:
-					assert("claw_score" in a.heard and "claw_sever" not in a.heard)
 			var checks := {haymaker = ["wind_fist", "fist_stop", "fist_go"], arm_slam = ["arm_leap", "fist_floor"],
-				talons = ["claw_in", "claw_out", "claw_sever"], strangle = ["throat_closes", "throat_bursts"],
+				strangle = ["throat_closes", "throat_bursts"],
 				bare_arm = ["last_meat", "bare_bone", "bone_splits"]}
 			for cue in checks[which]:
 				assert(cue in a.heard and cue not in a.Sfx.APPROACH, cue)
-		"nails", "unpin":
-			var arm = a.Graft.out_of_nothing(a, "runner" if which == "unpin" else "brute", p.position - p.basis.z * 1.4 + Vector3.UP * 0.5)
+		"graft", "wrist_free", "half_on":
+			var arm = a.Graft.out_of_nothing(a, "brute", p.position - p.basis.z * 1.4 + Vector3.UP * 0.5)
 			await create_timer(0.66).timeout
 			p.graft.takes(arm)
-			await create_timer(2.3).timeout
-			assert(p.graft.struck == 3 and p.graft.worn())
-			for cue in ["flip_arm", "catch_arm", "socket_drink", "socket_pop", "nail_in", "nail_home", "first_fist"]:
+			if which == "half_on":
+				await frames(29)
+				p.health -= 1
+				await frames(46)
+				assert("half_on" in a.heard and "past_elbow" not in a.heard and "first_fist" not in a.heard and not p.graft.worn())
+				return true
+			await create_timer(1.5).timeout
+			assert(p.graft.worn())
+			for cue in ["flip_arm", "catch_arm", "socket_drink", "wrist_well", "past_elbow", "socket_pop", "own_tendon", "first_fist"]:
 				assert(cue in a.heard and cue not in a.Sfx.APPROACH, cue)
-			if which == "nails":
+			if which == "wrist_free":
+				Input.action_press("use")
+				await frames(23)
+				assert(get_first_node_in_group("playing_unseal_arm"))
+				Input.action_release("use")
+				await frames(15)
+				assert(not get_first_node_in_group("playing_unseal_arm") and p.graft.worn())
+			if which == "graft":
 				p.graft.wakes = 0
 				p.graft.next_twitch = 0.1
 				p.graft.next_mood = 0.73
@@ -270,7 +281,7 @@ func encounter(a, which: String) -> bool:
 			await create_timer(1.23).timeout
 			Input.action_release("use")
 			await create_timer(0.78).timeout
-			assert("nail_back" in a.heard and "unseal_arm" in a.heard)
+			assert("unseal_arm" in a.heard and not p.graft.worn())
 		"miss", "duck", "plough":
 			var kind: String = {"miss": "walker", "duck": "runner", "plough": "brute"}[which]
 			var place := Vector3(18, 0, 14 if which == "duck" else 10 if which == "plough" else 8)

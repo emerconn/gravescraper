@@ -108,6 +108,7 @@ var met := false
 var broke := false # that blow has gone through something already
 var tired := false # you had no breath for it
 var top := 0.0 # how high up you've been, before you bring it down
+var pull_sound: Node
 var pulling := 0.0 # seconds that you've been pulling your hand out
 
 func _init(player: CharacterBody3D) -> void:
@@ -745,6 +746,8 @@ func step(delta: float) -> void:
 		if not me.holds.has("graft"):
 			blow = ""
 			mood = ""
+			if pulling > 0:
+				arena.hush(pull_sound)
 			pulling = 0.0
 			return
 	wakes -= delta
@@ -811,12 +814,14 @@ func finds_kin() -> bool:
 # F, kept down: you pull your hand out of it, and it lies there again.
 func pulls(delta: float) -> void:
 	if not Input.is_action_pressed("use") or me.holds.has("axe") or me.last.lies() or me.grabs.what != "" or me.grabs.pressed < 0.24 or me.grabs.pressed > 3 or me.held_for > 0:
+		if pulling > 0:
+			arena.hush(pull_sound)
 		pulling = 0.0
 		return
+	if pulling == 0:
+		pull_sound = arena.play("unseal_arm")
 	pulling += delta
 	me.shake = maxf(me.shake, 0.35 * pulling / PULLS)
-	if pulling >= PULLS - 0.17 and pulling - delta < PULLS - 0.17: # that's how long it takes to tear, in the sound
-		arena.play("unseal_arm")
 	if pulling < PULLS:
 		return
 	arena.spray(arm.lower.mesh.global_transform * Vector3(0, arm.lower.size.y / 2, 0), Vector3.UP + ahead() * 0.4, 1.6)
@@ -896,9 +901,11 @@ func put_on() -> void:
 		me.body.speed += Vector3(-0.3, 0.1, -0.7)
 		me.neck.speed += Vector3(-0.5, 0.4, 0.5)
 	if reached(STEPS.first[1]):
+		arena.play("wrist_well")
 		me.shake = maxf(me.shake, 0.35)
 		points.speed += Vector3(1.0, 2.5, 0)
 	if reached(STEPS.second[0]): # with all of you behind it
+		arena.play("past_elbow")
 		me.body.speed += Vector3(-0.5, 0.2, -1.6)
 		me.torso.speed.y -= 1.6
 		me.neck.speed += Vector3(-0.9, 0.7, 0.9)

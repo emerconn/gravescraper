@@ -32,6 +32,7 @@ paths:
   - Your gun is in one hand meanwhile (`onehand.gd`), but it's never locked: it's laid across that arm to reload, and your right hand does what the left one always did (`cradling`, `swaps_hands`), with the gun's own reload. Your right hand drinks, too.
   - Friends are told what it's made of (`said`) only when that changes, and keep it for whoever they can't see yet (`wears` in `coop.gd`). Where both pieces are goes with your hands (`graft upper`, `graft lower` in `mate.gd`). What falls whole is sent as it is (`tells_lies`, `lies_too`), because from the pieces that are missing they'd only get half of it. Two people can't have the same one (`somebody_took`).
 
+- `--fight=graft,wrist_free,half_on` checks both shoves, the fist, and letting go halfway through a pull or after the first shove. Blood starts at the wrist stop. The grunt starts with the second shove.
 - `--fight=haymaker,arm_slam,strangle,bare_arm` covers the hits and the break. Keep the sounds of the graft out of `APPROACH`. Keep the fist stopping in a face separate from the body flying off, 75 ms later. Missing meat changes contact to the sound of bone.
 
 ## Files
