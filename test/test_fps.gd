@@ -4802,12 +4802,65 @@ func gore() -> void:
 			break
 	await frames(30)
 	check(loser.parts.is_empty() and loser.crawling and loser.pieces.all(func(l) -> bool: return is_instance_valid(l.node)), "losing a leg in the air is safe")
+	# What is inside (innards.gd)
+	clear(a)
+	var opened = dummy(a, Vector3(18, 0, 9))
+	await frames(5)
+	check(not opened.pieces[0].mesh.has_node("innards"), "a body nobody has shot has no organs")
+	opened.wound(0, Vector3(0, 0.06, -0.17), 60)
+	await frames(8)
+	var inside = opened.pieces[0].mesh.get_node_or_null("innards")
+	check(inside != null and inside.organs.has("cage") and inside.organs.has("heart") and inside.beats > 0, "a hole in the chest shows ribs and a heart that beats")
+	var bones: int = inside.organs.cage.cells.count(1)
+	for x: float in [-0.14, 0.14]:
+		opened.wound(0, Vector3(x, 0.05, -0.08), 160)
+		await frames(5)
+	var fewer: int = inside.organs.cage.cells.count(1)
+	check(fewer < bones and fewer > bones / 5, "shots break ribs, and not the whole cage at once (%d of %d blocks left)" % [fewer, bones])
+	check(inside.sunk.size() > 0, "a torn lung sinks in")
+	check(opened.struck(opened.pieces[0].mesh.global_transform * Vector3(0, 0.06, -3), opened.pieces[0].mesh.global_basis.z).has("piece"), "a shot through the hole meets what is behind the hole")
+	opened.hurt(opened.health)
+	await frames(30)
+	check(inside.beats > 4 and opened.health <= 0, "the heart of the dead goes on")
+	await frames(900)
+	check(not is_instance_valid(inside) or inside.beats == 0 and inside.sunk.values().all(func(t: float) -> bool: return t >= 1), "until the heart stops, and the lungs are empty")
+	clear(a)
+	var apart = dummy(a, Vector3(18, 0, 12))
+	apart.hurt(apart.health)
+	apart.slice(Plane(Vector3.UP, apart.pieces[0].mesh.global_position), Vector3.RIGHT)
+	await frames(12)
+	check(apart.pieces[0].mesh.has_node("innards") and apart.pieces[11].mesh.has_node("innards"), "a blade opens both halves of a chest")
+	check(apart.pieces.any(func(x) -> bool: return x.mesh.has_node("innards") and x.mesh.get_node("innards").guts != null), "and guts hang out of the belly")
+	for sort: String in a.Enemy.KINDS:
+		if sort in a.Enemy.BOSSES or sort == "gargoyle":
+			continue
+		clear(a)
+		var other = dummy(a, Vector3(18, 0, 12), sort)
+		await frames(3)
+		other.wound(0, Vector3(0, 0.05, -other.pieces[0].size.z / 2 + 0.02), 120)
+		other.wound(1, Vector3(0, 0.1, -other.pieces[1].size.z / 2 + 0.02), 10)
+		await frames(8)
+		check([0, 1].all(func(i: int) -> bool: return other.pieces[i].has("gone") or other.pieces[i].mesh.has_node("innards")), "%s: chest and head have an inside" % sort)
+	clear(a)
 	var e = dummy(a, Vector3(10, 0, 12))
 	var began := Time.get_ticks_usec()
 	for i in 20:
 		e.wound(0, Vector3(0, 0, -0.17), 35)
 		e.settle(0)
 	print("INFO one torso wound takes %d us" % ((Time.get_ticks_usec() - began) / 20))
+	var opening := 0
+	var moving := 0
+	for i in 12:
+		var fresh = dummy(a, Vector3(4 + i * 2, 0, 12))
+		fresh.wound(0, Vector3(0, -0.06, -0.17), 60)
+		began = Time.get_ticks_usec()
+		fresh.opens_up(fresh.pieces[0])
+		opening += Time.get_ticks_usec() - began
+		began = Time.get_ticks_usec()
+		for k in 10:
+			fresh.pieces[0].mesh.get_node("innards")._physics_process(1.0 / 60)
+		moving += Time.get_ticks_usec() - began
+	print("INFO the first look inside a chest takes %d us, and what moves in there %d us a step" % [opening / 12, moving / 120])
 	clear(a)
 
 	# Frozen zombies shatter

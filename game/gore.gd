@@ -12,7 +12,7 @@ extends RefCounted
 const Tint := preload("res://game/tint.gd")
 const BLOCK := 0.055 # about how big the blocks are
 const SIDES := [Vector3i.RIGHT, Vector3i.LEFT, Vector3i.UP, Vector3i.DOWN, Vector3i.BACK, Vector3i.FORWARD]
-const INSIDES := [Color(0.5, 0.055, 0.06, Tint.WET), Color(0.66, 0.59, 0.44, Tint.BONE), Color(0.56, 0.3, 0.34, Tint.WET), Color(0.54, 0.55, 0.52, Tint.DRY), Color(0.17, 0.125, 0.08, Tint.DRY), Color(0.5, 0.2, 0.0, Tint.GLOWS)] # flesh, bone, brain, stone, linen, and what's in an eye, which shines
+const INSIDES := [Color(0.5, 0.055, 0.06, Tint.WET), Color(0.66, 0.59, 0.44, Tint.BONE), Color(0.6, 0.26, 0.28, Tint.WET), Color(0.54, 0.55, 0.52, Tint.DRY), Color(0.17, 0.125, 0.08, Tint.DRY), Color(0.5, 0.2, 0.0, Tint.GLOWS)] # flesh, bone, brain, stone, linen, and what's in an eye, which shines
 const LINEN := 4 # for `stuff`
 const JELLY := 5
 const DARK := [0.45, 0.62, 0.8, 1.0, 1.25, 0.55, 0.9, 0.7, 1.1, 0.5, 0.85] # and flesh isn't the same all the way through
@@ -235,6 +235,8 @@ static func meet(piece: Dictionary, from: Vector3, dir: Vector3) -> Variant:
 # Knocks out an uneven lump around a point. Returns how many blocks.
 static func carve(piece: Dictionary, at: Vector3, radius: float) -> int:
 	split(piece)
+	if piece.has("what") and piece.root.y <= 0: # what is behind the hole hears of the hole too (innards.gd)
+		piece.get_or_add("holes", []).append(Vector4(at.x, at.y, at.z, radius))
 	if not piece.has("torn"):
 		piece.torn = PackedByteArray()
 		piece.torn.resize(piece.cells.size())
@@ -307,7 +309,7 @@ static func cut(piece: Dictionary, world_plane: Plane) -> Dictionary:
 	if most.min() < 3:
 		return {}
 	var off := piece.duplicate()
-	for key in ["dirty", "torn", "stale"]:
+	for key in ["dirty", "torn", "stale", "holes"]:
 		off.erase(key)
 	off.cells = over
 	off.cuts = piece.cuts + [-plane]

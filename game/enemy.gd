@@ -12,6 +12,7 @@ const Arena := preload("res://game/arena.gd")
 const Orb := preload("res://game/orb.gd")
 const Gore := preload("res://game/gore.gd")
 const Bodies := preload("res://game/bodies.gd")
+const Innards := preload("res://game/innards.gd")
 const Boss := preload("res://game/boss.gd")
 const GetUp := preload("res://game/getup.gd")
 const Brink := preload("res://game/brink.gd")
@@ -1978,7 +1979,7 @@ func struck(from: Vector3, dir: Vector3) -> Dictionary:
 	for i in pieces.size():
 		if pieces[i].has("gone"):
 			continue
-		var at: Variant = Gore.meet(pieces[i], from, dir)
+		var at: Variant = Innards.meet(pieces[i], from, dir, Gore.meet(pieces[i], from, dir))
 		if at == null:
 			continue
 		var where: Vector3 = pieces[i].mesh.global_transform * at
@@ -2226,6 +2227,7 @@ func cut_limb(i: int, plane: Plane, way: Vector3) -> bool:
 		vanish(pieces[j])
 	redraw(i)
 	bleed_from_cut(pieces[i])
+	Innards.cut_through(self, pieces[i], fell)
 	return true
 
 # A chain between two arrows goes through the zombie. off: where, from the zombie's position. normal and way: the cut, and where the chain goes on to.
@@ -2382,6 +2384,11 @@ func draw_again(piece: Dictionary) -> void:
 	for extra in piece.mesh.get_children(): # eyes, mouth
 		if extra is MeshInstance3D and Gore.is_cut(piece, extra.position):
 			extra.hide()
+	Innards.changed(self, piece)
+
+# What the hole shows.
+func opens_up(piece: Dictionary) -> void:
+	Innards.look(self, piece)
 
 func lose(i: int) -> void:
 	arena.play("crack", position)
@@ -2426,6 +2433,8 @@ func sever(i: int, speed_now: Vector3) -> void:
 			(limb if k == 0 else limb.get_child(k - 1 - rest.size())).set_meta("piece", ([i] + rest)[k])
 		arena.Graft.tag(off, self, i, [piece] + rest.map(func(j: int) -> Dictionary: return pieces[j])) # the limb may be of use to a player
 	arena.rest.keep(off, self, i, [piece] + rest.map(func(j: int) -> Dictionary: return pieces[j])) # the limb isn't gone (rest.gd)
+	if off:
+		Innards.ends(off.get_child(1), piece, self)
 	arena.play("rip", position)
 	remove_piece(i)
 
@@ -2440,6 +2449,8 @@ func remove_piece(i: int) -> void:
 		var from: Node3D = pieces[piece.on].mesh
 		var stump := from.to_local(piece.mesh.global_transform * piece.hinge)
 		arena.bleed(from, stump, stump.normalized(), 2.5)
+		if not piece.has("gone"):
+			Innards.stub(self, i)
 	for j in hanging_from(i):
 		for k in hanging_from(j):
 			vanish(pieces[k])

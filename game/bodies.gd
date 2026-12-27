@@ -8,6 +8,7 @@ const Gore := preload("res://game/gore.gd")
 const Giants := preload("res://game/giants.gd")
 const Faces := preload("res://game/faces.gd")
 const Tint := preload("res://game/tint.gd")
+const Innards := preload("res://game/innards.gd")
 const LOOKS := 4
 const TWO_FACED := ["walker", "runner", "spitter", "host"] # there are so many zombies of the four kinds that each body comes with two heads: "head" and "headb"
 const PARTS := ["chest", "head", "hips", "thigh0", "thigh1", "shin0", "shin1", "arm0", "arm1", "hand0", "hand1"]
@@ -146,6 +147,7 @@ static func model(kind: String, look: int, part: String) -> Dictionary:
 
 # All models, on other threads, so no model has to be made in the middle of a fight.
 static func make_all(kinds: Array) -> void:
+	Innards.make_all()
 	for kind: String in kinds:
 		for part: String in PARTS + (["headb"] if kind in TWO_FACED else []):
 			for look in LOOKS if kind not in GUISES else 1:
@@ -184,6 +186,8 @@ static func sculpt(kind: String, look: int, part: String) -> Dictionary:
 	var d: Vector3i = form[1]
 	var m := {size = form[0], dims = d, solid = PackedByteArray(), paint = PackedColorArray(), root = Vector3.ZERO if name in ["chest", "hips"] else Vector3.UP}
 	var fine := 1.0 # small blocks that differ this much only look like noise
+	if name == "chest" and kind not in Giants.BUILDS:
+		m.stuff = 0 # muscle all the way through, and the organs are separate (innards.gd)
 	if name == "head":
 		m.brain = true
 		m.root = Vector3.DOWN
