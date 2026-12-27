@@ -3,7 +3,9 @@ extends RefCounted
 # tears at it as it would have torn at the player, and comes along between fights. An enemy that meets one fights that instead of the player.
 # Both have one of these as `feud` in enemy.gd, and `step` runs instead of their own way of hunting.
 # A friendly zombie isn't in the group "enemies", isn't counted in `alive` and is on no layer, so nothing that asks for enemies finds it, no
-# shot meets it, and no floor waits for it. It's in the group "allies". It lasts until it's torn apart or its floor is over.
+# shot meets it, and no floor waits for it. It's in the group "allies". It lasts until it's torn apart, on whatever floor that is (the user: the player has earned
+# it). It climbs the stairs behind the player, the steps lift it up there when they close, and if it was too late for that, or the player got
+# to another floor in any other way, it digs itself out there.
 
 const Arena := preload("res://game/arena.gd")
 const Revival := preload("res://game/revival.gd")
@@ -20,7 +22,7 @@ const TAKES := 34.0 # and what a blow costs them
 const EVERY := 1.05 # seconds between two blows
 const FAST := 4.2 # metres a second. They have to get there before the enemy gets to you
 const KEEPS := 3.4 # metres from the player, between fights
-const LEAVES := 1.6 # seconds they look at you when it's over
+const LEAVES := 1.6 # seconds they look at you when your run is over
 
 var e: Enemy
 var foe: Variant = null
@@ -29,6 +31,11 @@ var life := LIFE
 var think := 0.0
 var bye := -1.0
 var wave := 0
+var wedged := 0.0 # seconds since it was at `was_at`: if it's still there, something is in its way
+var was_at := Vector3.INF
+var slips := 0.0 # seconds that it still goes past that
+var lifts := false
+var climbs := false # the stairs, behind the player
 var place := 0.0 # where round the player it walks
 var lamp: OmniLight3D
 
@@ -73,7 +80,7 @@ class Raising extends Node3D:
 		threads.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		threads.top_level = true
 		add_child(threads)
-		var spots := spots_near(MANY - bodies.size())
+		var spots := spots_near(arena, MANY - bodies.size())
 		for at: Vector3 in spots:
 			var one: Enemy = arena.make_enemy(["walker", "walker", "runner"].pick_random())
 			one.position = at
@@ -85,14 +92,14 @@ class Raising extends Node3D:
 			arena.Feud.befriend(one)
 			diggers.append([one, at])
 	# Open floor around you, not right under your feet.
-	func spots_near(many: int) -> Array:
+	static func spots_near(arena: Node3D, many: int) -> Array:
 		var me: Vector3 = arena.player.position
 		var all := []
 		for c: Vector2i in arena.map:
 			if arena.map[c] == ".":
 				var at: Vector3 = arena.cell_center(c.x, c.y) + Vector3.UP * arena.floor_y(maxi(arena.wave, 1))
 				var far := (at - me).length()
-				if far > 2.6 and far < 9 and absf(at.y - me.y) < 2 and arena.ray(me + Vector3.UP, at + Vector3.UP, Arena.WORLD).is_empty():
+				if far > 2.6 and far < 9 and absf(at.y - me.y) < 2 and arena.get_tree().get_nodes_in_group("allies").all(func(o: Node3D) -> bool: return (o.position - at).slide(Vector3.UP).length() > 1.5) and arena.ray(me + Vector3.UP, at + Vector3.UP, Arena.WORLD).is_empty():
 					all.append(at)
 		all.shuffle()
 		var out := []
@@ -198,7 +205,18 @@ func step(delta: float) -> bool:
 	if e.doomed or life <= 0:
 		falls()
 		return true
-	if bye < 0 and (arena.next or arena.collapse or arena.wave != wave or arena.over or arena.city.kaboom.sweeping()):
+	if arena.city.kaboom.sweeping() and arena.city.kaboom.due(e.position) <= 0: # that leaves nobody
+		falls()
+		return true
+	if arena.wave != wave:
+		moves_on()
+		return true
+	if lifts: # the step it stood on becomes the floor (seal_hole)
+		e.position.y = minf(e.position.y + Arena.FLOOR_H / Arena.SEAL_TIME * delta, e.ground)
+		e.velocity = Vector3.ZERO
+		lifts = e.position.y < e.ground
+		return true
+	if bye < 0 and (arena.collapse or arena.over):
 		bye = LEAVES * randf_range(0.7, 1.4)
 	if bye >= 0:
 		bye -= delta
@@ -214,10 +232,59 @@ func step(delta: float) -> bool:
 	if is_instance_valid(foe) and foe.health > 0:
 		goes(foe.position, true, delta)
 	else:
-		var me: Vector3 = arena.player.position
-		var beside := me + Vector3(sin(place), 0, cos(place)) * KEEPS * 0.8
-		goes(beside if arena.is_roof(beside) else me, false, delta, 1.0 if e.position.distance_to(me) > KEEPS else 0.0)
+		goes(comes_along(), false, delta, 1.0 if climbs or e.position.distance_to(arena.player.position) > KEEPS else 0.0)
 	return true
+
+# Beside the player, and up the stairs when the player is on them or up there: to their foot, up the middle, and off at the top.
+func comes_along() -> Vector3:
+	var arena := e.arena
+	var me: Vector3 = arena.player.position
+	var ground: float = arena.floor_y(maxi(wave, 1))
+	var well := Arena.stairwell(maxi(wave, 1))
+	var up: float = Arena.stairs_of(maxi(wave, 1)).up
+	var there: bool = me.y > ground + Arena.FLOOR_H - 0.5
+	climbs = arena.next != null and (there or well.has_point(Vector2(me.x, me.z)) and me.y > ground + 0.3) and e.position.y < ground + Arena.FLOOR_H - 0.3
+	if not climbs:
+		var beside := me + Vector3(sin(place), 0, cos(place)) * KEEPS * 0.8
+		return beside if arena.is_roof(beside) and not (there and well.grow(0.6).has_point(Vector2(beside.x, beside.z))) else me
+	var foot := Vector3(well.get_center().x + sin(place) * (well.size.x / 2 - 0.7), 0, (well.position.y if up > 0 else well.end.y) - up * 0.9)
+	var in_front := (e.position - foot) * FLAT
+	if on_steps(0.0) > 0 or absf(in_front.x) < 1.0 and absf(in_front.z) < 0.9:
+		e.route.clear()
+		return foot + Vector3(0, 0, up * (well.size.y + 2.4))
+	return foot
+
+# How high the steps are where it stands, if it's on them and not under them. nowhere: what to say if it isn't.
+func on_steps(nowhere: float) -> float:
+	var well := Arena.stairwell(maxi(wave, 1))
+	if not e.arena.next or not well.has_point(Vector2(e.position.x, e.position.z)):
+		return nowhere
+	var ground: float = e.arena.floor_y(maxi(wave, 1))
+	var along := absf(e.position.z - (well.position.y if Arena.stairs_of(maxi(wave, 1)).up > 0 else well.end.y)) / well.size.y * Arena.FLOOR_H
+	return ground + along if e.position.y > ground + along - 0.7 else nowhere
+
+# The player is on another floor.
+func moves_on() -> void:
+	var arena := e.arena
+	wave = arena.wave
+	foe = null
+	think = 0.0
+	climbs = false
+	e.route.clear()
+	e.ground = arena.floor_y(maxi(wave, 1))
+	var low: float = e.ground - e.position.y
+	lifts = low > 0.05 and low < Arena.FLOOR_H - 0.3 and Arena.stairwell(maxi(wave - 1, 1)).has_point(Vector2(e.position.x, e.position.z))
+	if not lifts and (absf(low) > 0.6 or not arena.is_roof(e.position)):
+		digs_out()
+
+# Out of the ground, near the player.
+func digs_out() -> void:
+	var at: Vector3 = Raising.spots_near(e.arena, 1)[0]
+	e.ground = at.y
+	e.position = at + Vector3.DOWN * Enemy.DEPTH * e.size
+	e.velocity = Vector3.ZERO
+	e.haste = randf_range(1.0, 1.5)
+	e.rising = Enemy.RISE
 
 # The nearest enemy to it, but the ones that are at the player's throat first.
 func picks() -> void:
@@ -237,7 +304,9 @@ func picks() -> void:
 			least = far
 			best = o
 	foe = best
-	e.route = arena.path(e.position, best.position if best else arena.player.position, false)
+	e.route = arena.path(e.position, best.position if best else comes_along(), false)
+	if climbs and on_steps(0.0) > 0:
+		e.route.clear()
 	for o: Enemy in arena.near(e.position, NOTICES):
 		angers(o)
 
@@ -253,7 +322,7 @@ func goes(there: Vector3, hits: bool, delta: float, keen := 1.0) -> void:
 	var dir := Vector3.ZERO
 	if far > (reach * 0.65 if hits else 0.8) and keen > 0:
 		dir = to
-		if friend and e.route.size() > 2:
+		if friend and e.route.size() > (1 if climbs else 2): # what stands by the stairs leaves no room to cut a corner
 			dir = (e.arena.cell_center(e.route[1].x, e.route[1].y) - e.position) * FLAT
 			if dir.length() < 0.6:
 				e.route.remove_at(0)
@@ -261,7 +330,20 @@ func goes(there: Vector3, hits: bool, delta: float, keen := 1.0) -> void:
 	e.face(dir if dir and far > reach else to, delta)
 	e.gaze = clampf(angle_difference(e.rotation.y, atan2(-to.x, -to.z)), -1.2, 1.2)
 	var pace := maxf(e.speed, FAST) if friend else e.speed
-	pace *= (0.45 if e.crawling else 1.0) * (0.4 if e.slow > 0 else 1.0) * clampf(far / 2.0, 0.5, 1)
+	pace *= (1.6 if climbs else 1.0) * (0.45 if e.crawling else 1.0) * (0.4 if e.slow > 0 else 1.0) * clampf(far / 2.0, 0.5, 1)
+	slips -= delta
+	if friend and e.arena.next and dir and keen > 0 and slips <= 0: # it squeezes past the coffins and whatever else stands by the stairs
+		wedged += delta
+		if wedged > 0.35:
+			wedged = 0.0
+			slips = 0.8 if e.position.distance_to(was_at) < 0.5 else 0.0
+			was_at = e.position
+	if slips > 0 and e.arena.next:
+		e.position += dir.normalized() * pace * delta
+		e.position.y = on_steps(e.position.y)
+		e.velocity = Vector3.ZERO
+		e.shamble(pace * delta)
+		return
 	e.drive(dir.normalized() * pace * keen, delta)
 	e.shamble(Vector2(e.velocity.x, e.velocity.z).length() * delta)
 	if not hits:

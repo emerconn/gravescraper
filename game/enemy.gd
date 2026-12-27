@@ -919,6 +919,8 @@ func _physics_process(delta: float) -> void:
 		if parts.is_empty() or position.y < (arena.City.STREET + 1 if not arena.crane else ground - arena.crane.LONG):
 			queue_free()
 		return
+	if position.y < ground - 1.5 and rising <= 0 and feud and feud.friend and not feud.lifts and not parts and not arena.collapse: # a friendly zombie always finds its way back
+		feud.digs_out()
 	if position.y < ground - FALL and rising <= 0:
 		goes_down = not arena.collapse and (arena.debt.over(self) or arena.crane != null) # it may be back (debt.gd). From a floor that leans you see them fall all the way
 		if not arena.debt.caught(self): # or lands on a car

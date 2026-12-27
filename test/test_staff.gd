@@ -5,7 +5,7 @@ extends "res://test/test_fps.gd"
 const Staff := preload("res://game/staff.gd")
 
 func _initialize() -> void:
-	for part: String in OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else ["falling", "carrying", "lifting", "cleared", "another_floor", "dying"]:
+	for part: String in OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else ["falling", "carrying", "lifting", "whole_floor", "cleared", "another_floor", "below", "bombed", "dying"]:
 		var a: Node3D = await new_game(true)
 		a.timer = INF
 		a.wave = 1
@@ -176,23 +176,89 @@ func over(how: String) -> void:
 		await physics_frame
 	check(allies().is_empty(), "%s: the friendly zombies fall apart (%d left)" % [how, allies().size()])
 
+# A real floor, with everybody who comes there: it ends as ever, and the friendly zombies go upstairs with the player.
+func whole_floor(a, p) -> void:
+	await three(a, p)
+	clear(a)
+	a.alive = 0
+	a.to_spawn = 9
+	a.waking = 9
+	a.timer = 0.0
+	var most := 0
+	var i := 0
+	while i < 60 * 100 and not a.next:
+		i += 1
+		await physics_frame
+		most = maxi(most, a.alive)
+		p.health = 100
+		for e in allies(): # so there are some left to go upstairs with
+			e.feud.life = maxf(e.feud.life, 200)
+		if i % 240 == 0: # the player kills one now and then
+			for e in get_nodes_in_group("enemies"):
+				if e.rising <= 0 and e.health > 0:
+					e.hurt(1000000)
+					break
+	check(most > 3 and a.next != null and a.alive == 0, "with friendly zombies there a floor still ends (%d s, %d at once, %d alive, %d to come)" % [i / 60, most, a.alive, a.to_spawn])
+
 func cleared(a, p) -> void:
 	await three(a, p)
 	a.to_spawn = 0
 	a.alive = 0
 	a.floor_cleared()
 	check(a.next != null, "with them there the floor still ends")
-	await over("the floor is cleared")
+	var lives: Array = allies().map(func(e): return e.feud.life)
+	await frames(60 * 6)
+	check(allies().size() == 3, "and they stay with the player (%d)" % allies().size())
+	# Up the stairs, as the player goes
+	var well: Rect2 = a.stairwell(1)
+	var up: float = a.stairs_of(1).up
+	p.position = a.by_stairs(0, 1.5) + Vector3.UP * 0.1
+	await frames(60 * 4)
+	for k in 90:
+		p.position = a.by_stairs(0, -well.size.y * k / 90.0) + Vector3.UP * (a.FLOOR_H * k / 90.0 + 0.1)
+		p.velocity = Vector3.ZERO
+		await physics_frame
+	p.position = a.by_stairs(0, -well.size.y - 0.3) + Vector3.UP * (a.FLOOR_H + 0.1)
+	await frames(170)
+	var climbed: Array = allies().map(func(e): return snappedf(e.position.y, 0.1))
+	check(climbed.all(func(y): return y > a.FLOOR_H - 0.6), "they climb the stairs behind the player %s" % [climbed])
+	allies()[0].position = a.by_stairs(0, 3) # one was left behind, and one is still on the steps
+	allies()[1].position = a.by_stairs(0, -well.size.y * 0.6) + Vector3.UP * a.FLOOR_H * 0.62
+	p.position = a.by_stairs(0, -well.size.y - 3) + Vector3.UP * (a.FLOOR_H + 0.1)
+	await frames(3)
+	if a.wave == 1:
+		a.enter_next()
+	a.timer = INF
+	await frames(5)
+	check(allies().filter(func(e): return e.rising > 0).size() == 1 and allies().any(func(e): return e.feud.lifts), "whoever is left behind digs itself out up there, and the steps lift the one who stands on them %s" % [allies().map(func(e): return [snapped(e.position, Vector3.ONE * 0.1), snappedf(e.rising, 0.1), e.feud.lifts, e.feud.wave])])
+	await frames(60 * 5)
+	check(a.wave == 2 and allies().size() == 3 and allies().all(func(e): return absf(e.position.y - a.floor_y(2)) < 0.3 and e.rising <= 0), "and all three are on the next floor %s" % [allies().map(func(e): return [snapped(e.position, Vector3.ONE * 0.1), e.rising])])
+	check(allies().map(func(e): return e.feud.life) == lives, "as torn up as they were")
+	var foe = dummy(a, p.position + Vector3(0, 0, 4 * up), "walker")
+	foe.health = 150
+	await frames(60 * 6)
+	check(not is_instance_valid(foe) or foe.health <= 0, "and they fight there")
 
 func another_floor(a, p) -> void:
 	await three(a, p)
 	a.go_to_floor(3)
-	await frames(5)
-	for e in get_nodes_in_group("enemies"):
-		e.free()
-	a.alive = 50
 	a.timer = INF
-	await over("the player goes to another floor")
+	a.alive = 50
+	await frames(60 * 5)
+	check(allies().size() == 3 and allies().all(func(e): return e.position.distance_to(p.position) < 14 and e.rising <= 0 and e.position.y > a.floor_y(3) - 0.5), "the player goes to another floor, and they come along %s" % [allies().map(func(e): return snapped(e.position - p.position, Vector3.ONE * 0.1))])
+
+# One that falls off, or through the floor, isn't lost, and isn't counted.
+func below(a, p) -> void:
+	await three(a, p)
+	var alive: int = a.alive
+	allies()[0].position.y -= 30
+	await frames(60 * 5)
+	check(allies().size() == 3 and allies().all(func(e): return absf(e.position.y) < 0.3) and a.alive == alive, "one that falls comes back (%d alive)" % a.alive)
+
+func bombed(a, p) -> void:
+	await three(a, p)
+	a.kaboom(Vector3.FORWARD)
+	await over("a KABOOM")
 
 func dying(a, p) -> void:
 	await three(a, p)
