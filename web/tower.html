@@ -193,7 +193,7 @@ function take(p) {
 		tape.length = 0;
 		gore = null;
 		shake = max(shake, 6);
-		noise('lands');
+		cutChain(); noise('lands');
 		cam = null;
 	}
 	fit();
@@ -418,7 +418,7 @@ function happens(what, [x, z], much) {
 		const long = hypot(x - began.x, z - began.z), takes = began.deed === 'slap' ? 1.75 : began.deed === 'claw' ? 1.6 : clamp(long / 6.5, .65, 1.4), end = cell(x, z), from = cell(began.x, began.z), rnd = dice(floor(now * 1000)), many = max(2, round(long * 1.6));
 		if (began.set) trap = {deed: began.deed, at: [began.x, began.z], to: [x, z]};
 		else cracks.push({line: [...Array(many + 1).keys()].map(k => [lerp(from[0], end[0], k / many) + (k % many ? (rnd() - .5) * .3 : 0), lerp(from[1], end[1], k / many) + (k % many ? (rnd() - .5) * .3 : 0)]), born: now, takes, deed: began.deed, life: began.deed === 'slap' ? 4.2 : 7, x, z, x0: began.x, z0: began.z});
-		if (!began.set) { noise('dig'); buzz(25); }
+		if (!began.set) { noise(began.deed === 'claw' ? 'chain' : 'dig'); buzz(25); }
 		began = null;
 	} else if (what === SET) {
 		began = {deed: DEEDS[much], x, z, set: true};
@@ -429,12 +429,12 @@ function happens(what, [x, z], much) {
 		if (much === 99) { say('THE PLAYER CUT THE STRINGS'); noise('snap'); buzz(40); return; }
 		blind = now + 3; shake = 16; flash = .7;
 		cuts = shatter(u, clamp(v, top0 + 90, H - low0 - 180));
-		buzz([80, 40, 160]); noise('shot');
+		buzz([80, 40, 160]); noise(DEEDS[much] === 'claw' ? 'cut' : 'shot');
 	} else if (what === NO) { refused = now; say(['NOTHING THERE', 'NOT NOW', 'YOUR HAND IS EMPTY', 'THE DEAD STOPPED LISTENING. WAIT'][much] ?? 'NO'); noise('no'); buzz(15); }
 	else if (what === DONE) {
 		if (much === 1) say(any(['GOT THE PLAYER', 'AGAIN', 'THE PLAYER FELT THAT', 'HA']));
 		if (much === 3) { flash = 1; shake = 14; noise('thunder'); buzz(120); ring(u, v, s * 4, '#bfe6ff', .6, 6); bolts.push({x: u, y: v, born: now, seed: random() * 1e6}); }
-		if (much === 4) { shake = 18; ring(u, v, s * 3.4, BONE, .6, 7); chips(u, v, 40, plan.stone, 260, 8); noise('slam'); noise('thunder'); buzz(160); }
+		if (much === 4) { shake = 18; ring(u, v, s * 3.4, BONE, .6, 7); chips(u, v, 40, plan.stone, 260, 8); if (plan.crane) noise('jaws'); else { noise('slam'); noise('thunder'); } buzz(160); }
 		if (much === 2) { chips(u, v, 16, '#4a3522', 80); noise('dig'); }
 		if (state.menu || state.paused) { shake = 6; chips(some(0, W), H * .3, 20, '#4a3522', 160, 7); noise('dig'); buzz(30); }
 	} else if (what === FELL) { say(''); shake = 18; flash = .4; buzz([200, 80, 300]); noise('dies'); for (let k = 0; k < 4; k++) spill(x + some(-1, 1), z + some(-1, 1), 1.6); }
@@ -457,7 +457,7 @@ function shatter(x, y) {
 	return all;
 }
 
-// --- Sounds. Only so that the page isn't silent: a heart, stone, and what goes wrong ---
+// --- Sounds on the phone ---
 let audio = null, loud = null, hiss = null;
 function wake_sound() {
 	if (audio) { audio.resume?.(); return; }
@@ -466,7 +466,7 @@ function wake_sound() {
 		loud = audio.createGain(); loud.gain.value = .55;
 		const squash = audio.createDynamicsCompressor();
 		loud.connect(squash); squash.connect(audio.destination);
-		hiss = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
+		hiss = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate);
 		const d = hiss.getChannelData(0);
 		for (let i = 0; i < d.length; i++) d[i] = random() * 2 - 1;
 	} catch { audio = null; }
@@ -483,7 +483,48 @@ function rasp(pitch, time, much, late = 0, sharp = 1) {
 	g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(much, t + .008); g.gain.exponentialRampToValueAtTime(.0008, t + time);
 	n.connect(f); f.connect(g); g.connect(loud); n.start(t, random() * .4, time + .05);
 }
+// The motor feeds links for the 1.6 s warning. The game alone confirms a hit or a shot through the claw.
+let chainGain = null;
+function cutChain() {
+	if (!chainGain) return;
+	chainGain.gain.setTargetAtTime(0, audio.currentTime, .006);
+	chainGain = null;
+}
+function link(at, hz, force) {
+	rasp(5500, .087, force * 1.4, at);
+	rasp(hz * 2.38, .22, force * 2.2, at + .005, 4);
+	rasp(hz, .13, force * 2.9, at + .009, 3);
+	tone(hz * 1.01, hz, .18, force * .097, at);
+	tone(hz * 3.16, hz * 3.13, .23, force * .046, at + .006);
+}
+function feedChain() {
+	cutChain();
+	chainGain = audio.createGain();
+	chainGain.connect(loud);
+	const out = loud;
+	loud = chainGain;
+	try {
+		rasp(820, .63, .89);
+		for (const at of [0, .04, .17, .23, .255, .39, .45, .48, .59, .71]) link(at, some(600, 980), some(.41, .69));
+		rasp(2700, .47, .7, .8, 5);
+		link(.81, 445, .9);
+		link(.93, 780, .6);
+		for (let i = 0; i < 6; i++) rasp(600 + i * 430, .24, .31 + i * .15, 1.26 + .049 * i, 2);
+	} finally { loud = out; }
+}
+function closeClaw() {
+	cutChain();
+	rasp(1860, .33, 1.23);
+	tone(286, 51, .42, .96);
+	link(0, 332, 1);
+	link(.062, 874, 1.28);
+	link(.147, 1430, .49);
+	link(.254, 990, .38);
+}
 const SOUNDS = {
+	chain: feedChain,
+	jaws: closeClaw,
+	cut: () => { cutChain(); rasp(3800, .24, 1.6); tone(195, 49, .32, .92); link(.046, 1620, 1.13); link(.19, 1290, .8); },
 	heart: () => { tone(62, 38, .16, .8); tone(54, 34, .18, .5, .17); },
 	scrape: () => rasp(some(900, 1600), .12, .25, 0, 3),
 	slam: () => { tone(130, 36, .35, 1); rasp(700, .22, .9); rasp(240, .5, .6, .03); },
@@ -841,7 +882,7 @@ function a_trap() {
 function comes_out(c) {
 	const t = now - c.born - c.takes, [x, y] = spot(c.x, c.z);
 	if (t < 0) { const r = s * (.5 + .12 * sin(now * 18)); ctx.strokeStyle = VEIN; ctx.lineWidth = 2.5; ctx.beginPath(); for (let k = 0; k < 9; k++) ctx.lineTo(x + cos(k * TAU / 8) * r * (k % 2 ? 1 : .7), y + sin(k * TAU / 8) * r * (k % 2 ? 1 : .7)); ctx.stroke(); return; }
-	if (!c.out) { c.out = true; shake = max(shake, 7); chips(x, y, 22, '#5a4028', 170, 7); noise('dig'); buzz(35); }
+	if (!c.out) { c.out = true; shake = max(shake, 7); chips(x, y, 22, '#5a4028', 170, 7); if (c.deed !== 'claw') noise('dig'); buzz(35); }
 	if (t < 1.6) claw(x, y, s * 1.1 * smooth(0, .12, t), smooth(.4, .8, t) * .9, sin(c.born * 7) * .3, 1 - smooth(1.2, 1.6, t));
 }
 // A giant's hand, from above, as in game/stone_hand.gd. x, y: the wrist. u: how many pixels of the hand's size, turn: which way the hand reaches.
