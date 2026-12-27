@@ -15,7 +15,7 @@ const Offer := preload("res://game/offer.gd")
 const NEAR := 1.35 # metres from the front of it, for F to be about it at all (`before_you`)
 const ASIDE := 0.3 # and so far past its sides you may stand and look
 # Half as wide as each of them is, how far its front is from its middle, and how high it is.
-const FRONTS := {gun = [0.9, 0.27, 2.4], heal = [0.9, 0.27, 2.4], redeal = [0.9, 0.27, 2.4], ammo = [0.9, 0.27, 1.3], fit = [1.05, 0.27, 2.4], box = [0.98, 0.32, 1.3], pap = [0.98, 0.39, 2.6], soda = [1.18, 0.42, 2.7], way = [0.77, 0.16, 2.2], kit = [0.62, 0.68, 2.0], coffin = [0.48, 0.25, 2.1]}
+const FRONTS := {gun = [0.9, 0.27, 2.4], heal = [0.9, 0.27, 2.4], redeal = [0.5, 0.3, 1.9], ammo = [0.9, 0.27, 1.3], fit = [1.05, 0.27, 2.4], box = [0.98, 0.32, 1.3], pap = [0.98, 0.39, 2.6], soda = [1.18, 0.42, 2.7], way = [0.77, 0.16, 2.2], kit = [0.62, 0.68, 2.0], coffin = [0.48, 0.25, 2.1]}
 const BOX_PRICE := 950
 const PAP_PRICES := [5000, 10000]
 
@@ -49,6 +49,7 @@ var racks: Array[Dictionary] = [] # at the gunsmith's, each with what it is, whe
 var racked := [] # the guns those are for
 var to_rack: Array[Dictionary] = [] # still to come, one after another, because each is a gun to build
 var waits := false # it has stood here since you left, on a floor you've come back to: you can't use it any more (memory.gd)
+var says: Label3D # what a coffin does, while you look at it
 var boards: Node3D # nailed over the lid of a coffin you turned down
 var gaping := false # and somebody broke out of it (vigil.gd)
 var seeps: Node3D # the light through its back
@@ -144,6 +145,12 @@ func build() -> void:
 		offer = Offer.new(arena, item)
 		add_child(offer)
 		return
+	if kind == "redeal":
+		build_shovel()
+		return
+	if kind == "heal":
+		build_cabinet(color)
+		return
 	var low := kind == "ammo"
 	var tall := 1.1 if low else 2.4
 	var wide := 1.8 if kind != "fit" else RACK
@@ -155,25 +162,75 @@ func build() -> void:
 	light(color, Vector3(0, 1.6, 1.2))
 	if kind == "gun":
 		show_gun(item)
-	elif kind in ["ammo", "heal", "redeal"]:
+	elif kind == "ammo":
 		var parts := []
-		match kind:
-			"ammo":
-				for k in 6:
-					parts.append([Vector3(-0.5 + k * 0.2, 1.24, 0), Vector3(0.09, 0.22, 0.09), "c89a3c"])
-					parts.append([Vector3(-0.5 + k * 0.2, 1.38, 0), Vector3(0.06, 0.08, 0.06), "a85a32"])
-			"heal":
-				parts = [[Vector3(0, 1.25, 0.28), Vector3(0.6, 0.6, 0.1), "e8e0c8"], [Vector3(0, 1.25, 0.34), Vector3(0.12, 0.42, 0.04), "c01824"], [Vector3(0, 1.25, 0.34), Vector3(0.42, 0.12, 0.05), "c01824"]]
-			"redeal": # a shovel
-				parts = [[Vector3(0, 1.3, 0.3), Vector3(0.06, 1.1, 0.06), "6a4a2a"], [Vector3(0, 1.86, 0.3), Vector3(0.26, 0.06, 0.06), "6a4a2a"], [Vector3(0, 0.66, 0.3), Vector3(0.3, 0.4, 0.05), "8a9096"]]
+		for k in 6:
+			parts.append([Vector3(-0.5 + k * 0.2, 1.24, 0), Vector3(0.09, 0.22, 0.09), "c89a3c"])
+			parts.append([Vector3(-0.5 + k * 0.2, 1.38, 0), Vector3(0.06, 0.08, 0.06), "a85a32"])
 		show_boxes(parts, self)
+
+# A gravedigger's shovel that leans against the last coffin, its blade in the earth he threw up, his lantern on it, and a tag on its grip.
+func build_shovel() -> void:
+	arena.box(self, Vector3(0, 0.8, 0), Vector3(0.34, 1.6, 0.3), null)
+	var heap := []
+	for k in 16:
+		var a := k * 2.4
+		var far := 0.1 + 0.035 * k
+		heap.append([Vector3(cos(a) * far, 0.05 + 0.2 * (1 - far / 0.7), sin(a) * far * 0.8), Vector3(0.24, 0.16 + 0.03 * (k % 3), 0.22), ["2e2419", "3a2d1f", "251d14"][k % 3], a])
+	show_boxes(heap, self)
+	shown = Node3D.new()
+	shown.position = Vector3(0.1, 0.1, 0.05)
+	shown.rotation = Vector3(-0.1, 0.3, 0.3) # onto the coffin beside it
+	add_child(shown)
+	var parts := [[Vector3(0, 0.02, 0), Vector3(0.3, 0.34, 0.035), "8a9096"], [Vector3(0, -0.17, 0), Vector3(0.22, 0.08, 0.035), "a4aab0"], [Vector3(0, 0.2, 0), Vector3(0.32, 0.035, 0.07), "6b7176"], [Vector3(0, 0.27, 0), Vector3(0.07, 0.16, 0.06), "6b7176"]]
+	for k in 7: # an old handle, worn pale where hands have been
+		parts.append([Vector3(0, 0.42 + k * 0.17, 0), Vector3(0.052, 0.172, 0.052), ["6a4a2a", "5c3f23", "7a5732"][k % 3]])
+	parts.append_array([[Vector3(0, 1.58, 0), Vector3(0.26, 0.055, 0.06), "7a5732"], [Vector3(-0.12, 1.68, 0), Vector3(0.035, 0.18, 0.045), "5c3f23"], [Vector3(0.12, 1.68, 0), Vector3(0.035, 0.18, 0.045), "5c3f23"], [Vector3(0, 1.77, 0), Vector3(0.28, 0.05, 0.05), "7a5732"]])
+	show_boxes(parts, shown)
+	var lantern := Node3D.new()
+	lantern.position = Vector3(0.42, 0.12, 0.3)
+	lantern.rotation.y = 0.5
+	add_child(lantern)
+	show_boxes([[Vector3(0, 0.03, 0), Vector3(0.2, 0.05, 0.2), "2b2620"], [Vector3(0, 0.3, 0), Vector3(0.2, 0.04, 0.2), "2b2620"], [Vector3(0, 0.36, 0), Vector3(0.1, 0.08, 0.1), "3b342b"], [Vector3(0, 0.46, 0), Vector3(0.14, 0.02, 0.02), "3b342b"],
+		[Vector3(-0.085, 0.165, -0.085), Vector3(0.02, 0.24, 0.02), "2b2620"], [Vector3(0.085, 0.165, -0.085), Vector3(0.02, 0.24, 0.02), "2b2620"], [Vector3(-0.085, 0.165, 0.085), Vector3(0.02, 0.24, 0.02), "2b2620"], [Vector3(0.085, 0.165, 0.085), Vector3(0.02, 0.24, 0.02), "2b2620"]], lantern)
+	lantern.add_child(Arena.mesh_box(Vector3(0.09, 0.14, 0.09), Arena.glow(Color(COLORS.redeal), 4), Vector3(0, 0.13, 0)))
+	label(TITLES.redeal, Color(COLORS.redeal), Vector3(0.1, 2.12, 0.1), true).billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	light(Color("ffb850"), Vector3(0.42, 0.6, 0.6))
+	get_child(-1).omni_range = 3.5
+
+# Out of a morgue: drawers of cold steel, bottles behind glass, a red cross that glows, and somebody's blood on a stand.
+func build_cabinet(color: Color) -> void:
+	arena.box(self, Vector3(0, 1.1, 0), Vector3(1.8, 2.2, 0.5), null)
+	var parts := [[Vector3(0, 0.44, 0), Vector3(1.8, 0.88, 0.48), "b9c0bd"], [Vector3(0, 0.05, 0.01), Vector3(1.72, 0.1, 0.48), "3b4143"], [Vector3(0, 0.91, 0.02), Vector3(1.88, 0.06, 0.54), "dfe5e2"], # the drawers, and what lies on top
+		[Vector3(0, 1.5, -0.2), Vector3(1.8, 1.14, 0.06), "8f9896"], [Vector3(-0.88, 1.5, 0), Vector3(0.05, 1.14, 0.42), "cfd6d3"], [Vector3(0.88, 1.5, 0), Vector3(0.05, 1.14, 0.42), "cfd6d3"], [Vector3(0, 2.1, 0), Vector3(1.84, 0.08, 0.46), "dfe5e2"], [Vector3(0, 1.52, 0), Vector3(1.72, 0.03, 0.36), "aab2af"]]
+	for row in 3:
+		for side in 2:
+			var at := Vector3(side * 0.88 - 0.44, 0.22 + row * 0.26, 0.245)
+			parts.append_array([[at, Vector3(0.82, 0.22, 0.02), ["a7afac", "c3cac7"][(row + side) % 2]], [at + Vector3(0, 0.02, 0.025), Vector3(0.24, 0.03, 0.03), "4a5254"]])
+	parts.append([Vector3(-0.3, 0.2, 0.262), Vector3(0.07, 0.3, 0.006), "5e0c0a"]) # it ran out of there
+	for k in 13: # bottles
+		var high: float = [0.2, 0.3, 0.16, 0.26][k % 4]
+		var at := Vector3(-0.72 + (k % 7) * 0.24, (0.94 if k < 7 else 1.535) + high / 2, -0.04 + 0.05 * (k % 2))
+		parts.append_array([[at, Vector3(0.1, high, 0.1), ["7a1410", "2d5a4a", "c9b27a", "35506e", "8a8f8c"][k % 5]], [at + Vector3(0, high / 2 + 0.025, 0), Vector3(0.05, 0.05, 0.05), "e8e0c8"]])
+	for k in 3: # bandages
+		parts.append([Vector3(0.52 + k * 0.12, 1.6, 0.08), Vector3(0.1, 0.11, 0.1), "efe9da"])
+	parts.append_array([[Vector3(-0.5, 0.95, 0.12), Vector3(0.4, 0.015, 0.05), "c9d2d6"], [Vector3(-0.72, 0.955, 0.12), Vector3(0.12, 0.03, 0.05), "5c3f23"]]) # a bone saw
+	parts.append_array([[Vector3(-1.1, 1.05, 0.1), Vector3(0.04, 2.1, 0.04), "aab2af"], [Vector3(-1.1, 0.03, 0.1), Vector3(0.42, 0.04, 0.06), "4a5254"], [Vector3(-1.1, 0.03, 0.1), Vector3(0.06, 0.04, 0.42), "4a5254"], [Vector3(-1.1, 2.1, 0.1), Vector3(0.34, 0.03, 0.03), "aab2af"],
+		[Vector3(-1.23, 1.88, 0.1), Vector3(0.2, 0.3, 0.07), "7c0e0c"], [Vector3(-1.23, 1.76, 0.1), Vector3(0.16, 0.08, 0.075), "a01612"], [Vector3(-1.23, 1.45, 0.1), Vector3(0.018, 0.56, 0.018), "8a1210"]])
+	show_boxes(parts, self)
+	add_child(Arena.mesh_box(Vector3(0.64, 0.64, 0.08), Arena.matte(Color("c9c4b6")), Vector3(0, 2.48, 0.02)))
+	for size: Vector3 in [Vector3(0.17, 0.5, 0.05), Vector3(0.5, 0.17, 0.051)]:
+		add_child(Arena.mesh_box(size, Arena.glow(Color("e01208"), 1.5), Vector3(0, 2.48, 0.08)))
+	label(TITLES.heal, Color("b01a16"), Vector3(0, 0.915, 0.3), true).pixel_size = 0.0034
+	get_child(-1).outline_size = 0
+	light(color.lerp(Color("fff0e6"), 0.45), Vector3(0, 2.1, 1.2))
 
 # A thing for your pockets, as in a museum: a stepped plinth with a plaque, a rope behind it, and the thing itself floating over it in
 # the light that comes out of the stone. You can walk all around it.
 func build_plinth(color: Color) -> void:
 	color = Color(Kit.ALL[item].color)
 	arena.box(self, Vector3(0, 0.33, 0), Vector3(1.16, 0.66, 1.16), null)
-	var parts := [[Vector3(0, 0.05, 0), Vector3(1.7, 0.1, 1.7), "3b413e"], [Vector3(0, 0.14, 0), Vector3(1.42, 0.1, 1.42), "4b5350"], [Vector3(0, 0.38, 0), Vector3(1.08, 0.42, 1.08), "2a2f2d"], [Vector3(0, 0.62, 0), Vector3(1.22, 0.08, 1.22), "565d58"], [Vector3(0, 0.215, 0), Vector3(1.14, 0.05, 1.14), "b8892f"], [Vector3(0, 0.565, 0), Vector3(1.14, 0.03, 1.14), "b8892f"]]
+	var parts := [[Vector3(0, 0.05, 0), Vector3(1.7, 0.1, 1.7), "3b413e"], [Vector3(0, 0.14, 0), Vector3(1.42, 0.1, 1.42), "4b5350"], [Vector3(0, 0.38, 0), Vector3(1.08, 0.42, 1.08), "2a2f2d"], [Vector3(0, 0.62, 0), Vector3(1.22, 0.08, 1.22), "565d58"], [Vector3(0, 0.215, 0), Vector3(-1.1, 0.05, 1.14), "b8892f"], [Vector3(0, 0.565, 0), Vector3(-1.1, 0.03, 1.14), "b8892f"]]
 	for x: float in [-0.88, 0.88]: # brass posts
 		for z: float in [-0.88, 0.5]:
 			parts.append_array([[Vector3(x, 0.02, z), Vector3(0.24, 0.05, 0.24), "8a6420"], [Vector3(x, 0.46, z), Vector3(0.055, 0.88, 0.055), "b8892f"], [Vector3(x, 0.93, z), Vector3(0.12, 0.1, 0.12), "d8a848"]])
@@ -431,7 +488,7 @@ func build_coffin() -> void:
 		for side: float in [-1, 1]:
 			shell.append([Vector3(side * (wide / 2 - 0.035), y + high / 2, 0.01), Vector3(0.07, high, 0.44), "7a5c36"])
 		cover.append([Vector3(0.49, y + high / 2, 0), Vector3(wide + 0.04, high, 0.07), "7a5c36"])
-		add_child(Arena.mesh_box(Vector3(wide - 0.14, high, 0.02), Arena.glow(color.darkened(0.45), 0.7), Vector3(0, y + high / 2, -0.165)))
+		add_child(Arena.mesh_box(Vector3(wide - 0.14, high - 0.02, 0.02), Arena.glow(color.darkened([0.62, 0.7][int(y * 10) % 2]), 0.55), Vector3(0, y + high / 2, -0.165)))
 		if y > 0:
 			through.append([Transform3D(Basis(), Vector3(0, y, -0.247)), Vector3(minf(wide, was) - 0.12, 0.026, 0.012), shines])
 		was = wide
@@ -446,7 +503,8 @@ func build_coffin() -> void:
 	Arena.batch(seeps, through)
 	add_child(seeps)
 	shown = Node3D.new()
-	shown.position = Vector3(0, 1.28, 0.04)
+	shown.position = Vector3(0, 1.28, 0.1)
+	shown.scale = Vector3.ONE * 1.35
 	add_child(shown)
 	show_boxes(Perks.SIGNS[PERKS[item].build], shown)
 	if PERKS[item].has("also"): # one above the other
@@ -458,13 +516,18 @@ func build_coffin() -> void:
 		shown.get_child(0).position.y = 0.2
 		shown.get_child(0).scale = Vector3.ONE * 0.75
 	light(color, Vector3(0, 1.4, 0.9))
-	for text: Label3D in [label(PERKS[item].name, vivid(color), Vector3(0, 2.86, 0.1)), label(PERKS[item].what, Color("e8e0c8"), Vector3(0, 2.48, 0.1), true)]:
-		text.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y # so you can read it from anywhere
-		text.outline_size = 24 # the bright steps are right behind it
-		if text.autowrap_mode: # as soon as you're near enough to read it
-			text.visibility_range_end = READS
-		if text.pixel_size > 0.0045:
-			text.pixel_size = 0.0075
+	var name_of := label(PERKS[item].name, vivid(color), Vector3(0, 2.36, 0.12)) # no wider than it is, or it would lie on the next one's
+	name_of.pixel_size = minf(0.0062, 1.24 / (name_of.text.length() * 23.0))
+	says = label(PERKS[item].what, Color("e8e0c8"), Vector3(0, 2.72, 0.3), true) # only the one you look at
+	says.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	for text: Label3D in [name_of, says]:
+		text.outline_size = 24
+	says.hide()
+	for k in 5: # candles at its foot, burnt down to different heights
+		var high: float = [0.2, 0.11, 0.16, 0.08, 0.24][(k + hash(item)) % 5]
+		var at := Vector3([-0.46, -0.3, 0.02, 0.27, 0.48][k], 0, 0.5 + 0.13 * (k * 3 % 4) / 3.0)
+		show_boxes([[at + Vector3(0, high / 2, 0), Vector3(0.065, high, 0.065), "d9ccb0"], [at + Vector3(0, 0.012, 0), Vector3(0.13, 0.024, 0.12), "c4b698"]], self)
+		add_child(Arena.mesh_box(Vector3(0.028, 0.06, 0.028), Arena.glow(Color("ffb050"), 5), at + Vector3(0, high + 0.035, 0)))
 
 # Comes up out of the floor, throwing earth about.
 func rise(delay: float) -> void:
@@ -476,7 +539,7 @@ func rise(delay: float) -> void:
 	up.tween_property(self, "position:y", to, 0.9).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	if lid:
 		up.tween_callback(func() -> void: arena.play("coffin_open", global_position, randf_range(0.83, 1.12)))
-		up.tween_property(lid, "rotation:y", -1.95, 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		up.tween_property(lid, "position:y", -2.3, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN) # into the floor: open, it hid the next one
 
 # Everybody's dead, and Pack-a-Punch goes. If your gun is in there, you get it back, finished.
 func close_down() -> void:
@@ -497,7 +560,7 @@ func sink(delay := 0.0) -> void:
 	arena.wipe(global_transform * AABB(Vector3(-1.1, 0, -0.36), Vector3(2.2, 2.9, 0.8)))
 	var down := create_tween()
 	if lid:
-		down.tween_property(lid, "rotation:y", 0.0, 0.3).set_delay(delay)
+		down.tween_property(lid, "position:y", 0.0, 0.25).set_delay(delay)
 		down.tween_callback(func() -> void: arena.play("coffin_shut", global_position, randf_range(0.86, 1.09)))
 	down.tween_callback(func() -> void: arena.by_itself(arena.dig.bind(global_position + Vector3.UP * 0.1, 0.5)))
 	down.tween_property(self, "position:y", position.y - DEPTH, 0.7).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
@@ -535,12 +598,19 @@ func _physics_process(delta: float) -> void:
 	if kind == "fit":
 		restock(delta)
 	if kind == "coffin" and not waits:
-		shown.rotation.y += delta * 1.4
+		shown.rotation.y = sin(Time.get_ticks_msec() / 900.0 + position.x) * 0.5 # it turns to you and away, and never shows you only its edge
 		shown.position.y = 1.28 + sin(Time.get_ticks_msec() / 500.0) * 0.04
+		says.visible = is_looked_at()
 	if paid and (arena.is_cleared() or hole.wrecked) and not arena.player.reach.how: # you never got anything out of it
 		paid = false
 		if not dark or dark.snaps == 0: # and never woke it either, so it had nothing from you
 			arena.cash += BOX_PRICE
+
+# Whether it's the one of the coffins that's nearest to the middle of your view, and near enough to read.
+func is_looked_at() -> bool:
+	var eye: Transform3D = arena.player.camera.global_transform
+	var off := func(c: Node3D) -> float: return (c.global_position + Vector3.UP * 1.5 - eye.origin).angle_to(-eye.basis.z)
+	return eye.origin.distance_to(global_position) < READS and off.call(self) < 0.7 and arena.coffins.all(func(c: Variant) -> bool: return not is_instance_valid(c) or c == self or off.call(c) >= off.call(self))
 
 # Your hand is in the hole. From now on it's yours, and everybody knows. False if you can't pay.
 func opens() -> bool:

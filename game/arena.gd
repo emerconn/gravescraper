@@ -68,6 +68,7 @@ const CELL := 2.0
 const WALL_H := 4.0
 const CRATE_H := 1.2
 const PARAPET_H := 1.2
+const ALTAR := Vector2(6.1, 3.9) # where the middle coffin stands: metres beside the way to the steps, and in front of the first one
 const PARAPET_W := 0.6
 const KERB_H := 0.35
 const FLOOR_H := 6.0
@@ -1839,7 +1840,13 @@ func by_stairs(aside: float, out: float) -> Vector3:
 	var middle: float = s.cells.get_center().x * CELL
 	return Vector3(middle + aside * signf(COLS * CELL / 2 - middle), 0, (s.cells.position.y if s.up > 0 else s.cells.end.y) * CELL - s.up * out)
 
-# The coffins stand in a row in front of the stairs, looking at them, and the stands along their side.
+# A stand in front of the stairs, looking at whoever comes: [where, how it's turned]. turned: that much more towards the way to the steps.
+func before_stairs(aside: float, out: float, turned := 0.0) -> Array:
+	return [by_stairs(aside, out), (0.0 if stairs_of(wave).up < 0 else PI) - turned]
+
+# The way to the steps is open, with a headstone for each next floor on either side of its foot, like gateposts. Beside it stand the coffins,
+# close together like an altar, with the shovel leaning against the last one, and then what's for your pockets and the sodas. The other stands
+# are along the side of the stairs.
 # left: how many you hadn't taken yet when you fell from here.
 func open_market(left := -1) -> void:
 	picks = (2 if wave % BOSS_EVERY == 0 else 1) + int(twist() == "restless") + int(rush.won) if left < 0 else left
@@ -1853,8 +1860,8 @@ func open_market(left := -1) -> void:
 	var stands := ["gun", "ammo", "heal", "fit"]
 	if not Floors.one_way(wave + 1) and not memory.note(wave + 1): # there's only one way to a boss, or back to a floor you've been on
 		mason.due = Mason.AHEAD
-		for i in 2: # on both sides of the first step, looking at you as you come
-			market.append(["way", ["", "other"][i], by_stairs(3.3 * (i * 2 - 1), 1.3), 0.0 if stairs_of(wave).up < 0 else PI, 0.7 + i * 0.2])
+		for i in 2:
+			market.append(["way", ["", "other"][i]] + before_stairs(3.05 * (i * 2 - 1), 0.75, 0.5 * (i * 2 - 1)) + [0.7 + i * 0.2])
 	if Offer.needed(player): # it comes to you instead
 		market.append(["gun", Guns.for_floor(wave + 1, rng), Vector3.INF, 0.0, 0.9])
 		stands[0] = ""
@@ -1862,13 +1869,13 @@ func open_market(left := -1) -> void:
 		if stands[i]:
 			market.append([stands[i], Guns.for_floor(wave + 1, rng) if stands[i] == "gun" else "", by_stairs(2.3, -1.5 - i * 2.2), PI / 2 * signf(by_stairs(1, 0).x - by_stairs(0, 0).x), 1.0 + i * 0.15])
 	if picks:
-		market.append(["redeal", "", by_stairs(5.8, 4.9), PI if stairs_of(wave).up < 0 else 0.0, 1.2])
-	market.append(["kit", Player.Kit.for_floor(wave, rng), by_stairs(8.2, 4.9), PI if stairs_of(wave).up < 0 else 0.0, 1.35])
+		market.append(["redeal", ""] + before_stairs(ALTAR.x + 2.35, ALTAR.y + 0.5, 0.3) + [1.4])
+	market.append(["kit", Player.Kit.for_floor(wave, rng)] + before_stairs(ALTAR.x + 4.7, ALTAR.y) + [1.5])
 	if wave in Player.Kit.UNLOCKS: # once the floor's own announcement has been read
 		get_tree().create_timer(3.4, false).timeout.connect(func() -> void:
 			if next:
 				hud.announce("NEW: %s\n%s" % [Player.Kit.ALL[Player.Kit.UNLOCKS[wave]].name, "the first one is free"]))
-	market.append(["soda", "", by_stairs(10.9, 4.9), PI if stairs_of(wave).up < 0 else 0.0, 1.5])
+	market.append(["soda", ""] + before_stairs(ALTAR.x + 7.6, ALTAR.y) + [1.65])
 	if wave % BOSS_EVERY == 0:
 		Toll.hang(self)
 	while Gore.at_once and market:
@@ -1908,8 +1915,10 @@ func deal_coffins() -> void:
 	rng.seed = hash("%d/%d/coffins %d" % [tower_seed, wave, deals])
 	var dealt := Perks.deal(player.perks, 3, rng)
 	for i in dealt.size():
-		var at := by_stairs((i - (dealt.size() - 1) / 2.0) * 2.6, 4.9) # the middle one right in front of the steps
-		coffins.append(stand("coffin", dealt[i], at, PI if stairs_of(wave).up < 0 else 0.0, 0.5 + i * 0.3 if deals == 1 else 0.9 + i * 0.15))
+		var off := i - (dealt.size() - 1) / 2.0
+		var place := before_stairs(ALTAR.x + off * 1.42, ALTAR.y + absf(off) * 0.42, off * 0.44) # the outer ones look at the same place as the middle one
+		var at: Vector3 = place[0]
+		coffins.append(stand("coffin", dealt[i], at, place[1], 0.5 + i * 0.3 if deals == 1 else 0.9 + i * 0.15))
 		grid.set_point_solid(cell_of(at))
 
 func coffin_taken(c: Shop) -> void:

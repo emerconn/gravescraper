@@ -6187,7 +6187,7 @@ func indoors() -> void:
 		came.window = came.get("window", 0) + int(s.panes.filter(func(w: Dictionary) -> bool: return not w.broken).size() < shut_panes)
 		await frames(20)
 	await frames(60 * 4)
-	var astray := get_nodes_in_group("enemies").filter(func(e) -> bool: return e.health > 0 and (absf(e.position.y - ground) > 0.5 and e.rising <= 0 and not e.parts))
+	var astray := get_nodes_in_group("enemies").filter(func(e) -> bool: return e.health > 0 and (absf(e.position.y - ground) > 0.5 and e.rising <= 0 and not e.parts) and e.position.distance_to(p.position) > 3) # in such a crowd one stands on the windowsill and hits you from there
 	check(came.roof > 5 and astray.is_empty(), "they come through the ceiling (%s), and get to their feet %s" % [came, astray.map(func(e): return e.position)])
 	# A KABOOM takes the roof off
 	clear(a)
