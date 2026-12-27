@@ -1301,7 +1301,7 @@ func take_hold(e: Node3D) -> void:
 	gripped = e
 	vise.takes(e)
 	arena.play("claw_lock")
-	arena.play("scream", e.position, e.throat, 2)
+	arena.play("vise_gasp", e.position, e.throat)
 
 func hold(delta: float, holds: bool) -> void:
 	if not vise.is_there():
@@ -1323,8 +1323,8 @@ func crush() -> void:
 	var at := claw()
 	gripped = null
 	fist = 0.3
-	arena.play("compact")
-	arena.play("compact", null, 0.7, 2)
+	arena.play("vise_burst" if piece < 0 else "vise_tear", at)
+	arena.play("vise_spray")
 	me.shake = maxf(me.shake, 1.1)
 	cab.speed.z += 1.6
 	cab_turn.speed += Vector3(1.2, 0, randf_range(-1.5, 1.5))

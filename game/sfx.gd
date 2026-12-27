@@ -20,6 +20,8 @@ const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	claw_bite = 6.0, cage_gives = 7.0, vise_gasp = 6.0, vise_cry = 6.0, vise_choke = 6.0, vise_wet = 6.0,
+	vise_burst = 5.0, vise_spray = 4.0, vise_fury = 7.0, vise_pain = 7.0, vise_panic = 7.0, vise_tear = 6.0,
 	pane_hand = 4.0, pane_bite = 4.0, pane_bug = 4.0, pane_lump = 4.0, pane_split = 4.0,
 	cord_hum = 6.0, arc_jump = 6.0, locked_jaw = 6.0, cord_fault = 10.0, cord_burn = 7.0, arc_pod = 5.0, arc_eye = 5.0,
 	arc_wound = 6.0, body_fuse = 7.0, statue_strain = 5.0, arc_grit = 4.0, locked_knee = 7.0, arc_shove = 5.0,
@@ -127,6 +129,8 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	claw_bite = -1.5, cage_gives = 0.5, vise_gasp = 0.0, vise_cry = 6.0, vise_choke = 5.0, vise_wet = 6.0,
+	vise_burst = 3.0, vise_spray = 1.0, vise_fury = 5.0, vise_pain = 5.5, vise_panic = 6.0, vise_tear = 3.0,
 	pane_rain = -8.0, pane_hand = 3.0, pane_bite = 2.0, pane_bug = 2.0, pane_lump = -1.0, pane_split = 2.0,
 	pane_breath = 0.0,
 	cord_hum = -0.5, arc_jump = -3.0, locked_jaw = 3.5, cord_fault = 7.0, cord_burn = -3.0, cord_hand = 1.0,
@@ -314,6 +318,8 @@ const VOICES := 18 # sounds at once; beyond that the small ones make way
 const SMALL := ["cannon_brass", "belt_brass", "drone_brass", "blood_floor", "feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	claw_bite = 1, cage_gives = 2, vise_gasp = 1, vise_cry = 1, vise_choke = 1, vise_wet = 1, vise_burst = 1,
+	vise_spray = 1, vise_fury = 1, vise_pain = 1, vise_panic = 1, vise_tear = 1,
 	pane_rain = 1, pane_hand = 2, pane_bite = 2, pane_bug = 1, pane_lump = 2, pane_split = 2, pane_breath = 1,
 	cord_hum = 3, arc_jump = 2, locked_jaw = 2, cord_fault = 2, cord_burn = 1, cord_hand = 1, arc_pod = 2, arc_eye = 2,
 	arc_wound = 2, body_fuse = 3, statue_strain = 2, arc_grit = 2, locked_knee = 2, arc_shove = 2, stiff_knees = 2,
@@ -721,6 +727,7 @@ static func recipes() -> Dictionary:
 							[vary(0.053), 0.08, 0.48, 3100, 760, 360, 0.002, 52]],
 						t = [[0, 0.19 if heavy else 0.065, 0.94, vary(217), 54, 0.001, 21 if heavy else 59]]}
 	Foley.voices(r)
+	Foley.iron_claw(r)
 	Foley.windshield(r)
 	Foley.generator(r)
 	Foley.borrowed_fist(r)

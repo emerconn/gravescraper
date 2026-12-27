@@ -149,13 +149,12 @@ func closes() -> void:
 			piece.mesh.scale = FLAT[notch]
 	for eye: MeshInstance3D in foe.eyes:
 		eye.scale = Vector3.ONE * BULGE[notch]
-	arena().play("squeeze", null, [1.0, 0.92, 0.84][n], 1)
-	arena().play("crack", at, [0.95, 0.8, 0.66][n], 3)
-	arena().play_for_all("ankle_crack", at, [1.0, 0.85, 0.7][n], 2)
+	arena().play("claw_bite", null, 1.09 - n * 0.09)
+	arena().play_for_all("cage_gives", at, 1.12 - n * 0.18)
 	if by < 0:
-		arena().play(["scream", "choke_back", "gurgle"][n], foe.mouth(), foe.throat * [1.15, 1.1, 0.9][n], 3)
+		arena().play(["vise_cry", "vise_choke", "vise_wet"][n], foe.mouth(), foe.throat)
 	else:
-		arena().play("bellow", foe.mouth(), foe.throat * (1.2 + 0.1 * n), 1)
+		arena().play(["vise_fury", "vise_pain", "vise_panic"][n], foe.mouth(), foe.throat * 1.52)
 	m.me.shake = maxf(m.me.shake, 0.5 + 0.12 * n)
 	m.cab.speed += Vector3(randfn(0, 0.3), -0.3, 0.7 + 0.2 * n)
 	m.cab_turn.speed += Vector3(0.6, 0, randf_range(-1, 1))
