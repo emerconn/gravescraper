@@ -63,6 +63,14 @@ void vertex() { // INSTANCE_CUSTOM: how hot it is, which one, which part of the 
 		VERTEX *= late < 0.0 ? 0.0 : max(1.0 - late * 2.0, 0.0) / (1.0 - age * age * 0.75);
 		heat -= late * 1.2;
 	}
+	if (part > 199.5 && part < 200.5) { // a picture: it leaves the barrel, grows, and burns apart block by block. far: which block of it this is
+		vec2 cell = vec2(mod(far, 32.0), floor(far / 32.0)) - 12.0;
+		float gone = age * age * 1.1 + 0.02;
+		VERTEX *= step(gone, rnd(id + 60.0)) * (1.0 + age * 0.5);
+		VERTEX.xy += cell * (0.75 * age + 0.1 * rnd(id + 21.0) * age);
+		VERTEX.z -= age * (5.0 + 5.0 * rnd(id + 33.0));
+		far = 0.0;
+	}
 	VERTEX.z += abs(far) * (grow - 1.0);
 	VERTEX.xy += (vec2(rnd(id), rnd(id + 1.0)) - 0.5) * 0.7 * (1.0 - heat);
 	heat = clamp(heat - age * 0.45 + (rnd(id + 5.0) - 0.5) * 0.25, 0.0, 1.0);
@@ -72,6 +80,7 @@ void vertex() { // INSTANCE_CUSTOM: how hot it is, which one, which part of the 
 }
 void fragment() { ALBEDO = paint; }
 """
+const Quality := preload("res://game/quality.gd")
 const HOT := "ff5a0c"
 static var look: ShaderMaterial
 static var made := {}
@@ -80,6 +89,12 @@ var kind := ""
 var age := 1.0
 var lasts := 0.05
 var size := 1.0
+var since := 9.0 # seconds since the last shot
+var picture: MultiMesh
+var other: MultiMesh # what a gun that never stops shows most of the time, instead of the picture of its last level: that stood there like a ring
+var air: Node3D # the arena, if its smoke goes on when the shots are over
+var warm := 0.0 # how hot the barrel is, from 0 to 1
+var next_wisp := 0.0
 
 func _init() -> void:
 	if not look:
@@ -144,11 +159,22 @@ func suits(id: String, level: int, glow: Color) -> void:
 	if not kind:
 		return
 	multimesh = shape(id, level, glow)
+	other = shape(id, 1, glow) if has_sign() and ALL[id].lasts < 0.06 else null
+	picture = multimesh
 	lasts = ALL[id].lasts * [1.0, 1.15, 1.5][level]
+	since = 9.0
+	warm = 0.0
 
-func go() -> void:
+# into: the arena, for a gun somebody holds. Then a thread of smoke curls up out of the barrel when it's over.
+func go(into: Node3D = null) -> void:
 	if not kind:
 		return
+	if other:
+		multimesh = picture if since > 0.3 or randf() < 0.2 else other
+	since = 0.0
+	air = into
+	var puffs: Array = ALL[kind].get("smoke", [0, 0])
+	warm = minf(warm + puffs[0] * puffs[1] * 1.3, 1.0)
 	age = 0.0
 	set_instance_shader_parameter("shot", randf() * 40)
 	set_instance_shader_parameter("age", 0.0)
@@ -160,6 +186,9 @@ func has_sign() -> bool:
 	return multimesh.has_meta("sign")
 
 func _process(delta: float) -> void:
+	since += delta
+	if warm > 0.0:
+		smoulder(delta)
 	if not visible:
 		return
 	age += delta / lasts
@@ -230,7 +259,7 @@ static func build(id: String, level: int, glow: Color) -> MultiMesh:
 			for x: int in rows[y].length():
 				if rows[y][x] != ".":
 					var at := Vector3((x - (rows[y].length() - 1) / 2.0) * step, ((rows.size() - 1) / 2.0 - y) * step + step * 2, -of.sign[2] * 2.2)
-					add.call(at, Basis(), Vector3.ONE * step * 0.94, 0.7 if rows[y][x] == "#" else 0.32, 200)
+					add.call(at, Basis(), Vector3.ONE * step * 0.94, 0.7 if rows[y][x] == "#" else 0.32, 200, x - floori(rows[y].length() / 2.0) + 12 + 32 * (floori(rows.size() / 2.0) - y + 12))
 	var m := MultiMesh.new()
 	m.transform_format = MultiMesh.TRANSFORM_3D
 	m.use_colors = true
@@ -256,15 +285,50 @@ static func smokes(arena: Node3D, id: String, level: int, glow: Color, at: Vecto
 		arena.bits.flare(at + way * 0.25, light, of.light * 2.2, 0.35 + 0.25 * of.light, 0.07 + 0.02 * of.light)
 	if not of.has("smoke"):
 		return
+	var of_that := Color("a09a90") if not of.has("dust") else Color(of.dust)
+	var gun := Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.95 else Vector3.RIGHT)
+	var fast: float = of.smoke[2] * randf_range(0.6, 1.35)
 	arena.by_itself(func() -> void:
-		var s = arena.burst(at + way * 0.1, Color("8f8a82") if not of.has("dust") else Color(of.dust), of.smoke[0], of.smoke[1])
-		s.shine = 0.06
-		s.smoke = true
-		s.direction = way + Vector3.UP * 0.12
-		s.spread = 16
-		s.slowest = of.smoke[2] * 0.15
-		s.fastest = of.smoke[2]
-		s.damping = of.smoke[2] * 1.7
-		s.gravity = 0.55
-		s.life = of.smoke[3]
-		s.smallest = 0.5)
+		var jet = puff(arena, at + way * 0.05, of_that, of.smoke[0] + 1, of.smoke[1] * randf_range(0.8, 1.35), way.rotated(gun.y, randf_range(-0.1, 0.1)) + Vector3.UP * randf_range(0.02, 0.14), fast)
+		jet.spread = 9
+		jet.life = of.smoke[3] * randf_range(0.8, 1.3)
+		for j: Array in of.get("jet", []).slice(1): # out of its other barrel, or out of its sides
+			var out: Vector3 = gun * (j[0] as Vector3).normalized()
+			var side = puff(arena, at + gun * (j[1] as Vector3) * 0.5 + out * 0.04, of_that, 2, of.smoke[1] * 0.55, out, fast * (0.5 + 0.5 * maxf(-j[0].z, 0.0)))
+			side.spread = 16
+			side.life = of.smoke[3] * 0.7)
+
+# They leave as fast as each other or hardly at all, and air stops them soon: that's what fills the whole way from the barrel to where they stop.
+static func puff(arena: Node3D, at: Vector3, color: Color, many: int, big: float, way: Vector3, fast: float) -> Variant:
+	var s = arena.burst(at, color, many, big)
+	s.smoke = true
+	s.shine = 0.22
+	s.direction = way
+	s.slowest = fast * 0.08
+	s.fastest = fast
+	s.damping = fast * 2.6
+	s.gravity = 0.5
+	s.smallest = 0.45
+	return s
+
+# The barrel is hot, and what's left in it comes out in a thread that leans with the wind and with you.
+func smoulder(delta: float) -> void:
+	warm = maxf(warm - delta * (0.3 + 0.25 * warm), 0.0)
+	next_wisp -= delta
+	if since < 0.13 or next_wisp > 0 or warm < 0.05 or not is_instance_valid(air) or not is_visible_in_tree_but_for_itself():
+		return
+	next_wisp = lerpf(0.07, 0.022, warm) * (1.0 if Quality.level > 1 else 2.0)
+	air.by_itself(func() -> void:
+		var s = puff(air, global_position + Vector3.UP * 0.012, Color("b4aea4"), 1, lerpf(0.008, 0.016, warm) * randf_range(0.8, 1.2), Vector3.UP - global_basis.z.normalized() * 0.25, randf_range(0.3, 0.42))
+		s.spread = 5
+		s.slowest = s.fastest * 0.8
+		s.damping = 0.12
+		s.gravity = 0.1
+		s.smallest = 0.8
+		s.shine = 0.15 + 0.35 * warm
+		s.life = lerpf(0.9, 2.1, warm))
+
+# It hides itself between shots, but its gun may be away as well.
+func is_visible_in_tree_but_for_itself() -> bool:
+	var on := get_parent() as Node3D
+	return on and on.is_visible_in_tree()

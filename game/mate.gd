@@ -671,7 +671,7 @@ func flash() -> void:
 	if stats.has("shells"):
 		arena.brass.out(held.get_slice(" ", 0), guns[0].global_transform * Vector3(0.05, 0.03, -0.06), guns[0].global_basis.x.normalized())
 	if fire.kind and not stats.has("hushed"):
-		fire.go()
+		fire.go(arena)
 		Fire.smokes(arena, fire.kind, int(held.get_slice(" ", 1)), Color(stats.glow), muzzle.global_position, -guns[0].global_basis.z.normalized())
 
 func hold(what: String) -> void:

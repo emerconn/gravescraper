@@ -8,7 +8,8 @@ extends MultiMeshInstance3D
 const Quality := preload("res://game/quality.gd")
 const EACH := 24 # blocks in one instance
 const MOST := 512 # instances
-const PUFFS := 256 # instances of smoke
+const PUFF := 8 # and in one of smoke, because a thread of it is many times a single one
+const PUFFS := 448 # instances of smoke
 const BURNS := 32.0 # added to how many blocks an instance has
 const FLARES := 4
 # For everything here and in gush.gd: the time, which way is up, dice, and the light of the last shots and blasts, because the engine
@@ -18,6 +19,7 @@ uniform float now;
 uniform vec3 upwards = vec3(0.0, 1.0, 0.0); // not where the floor leans (lean.gd)
 uniform vec4 flares[4]; // where, and how bright it still is
 uniform vec4 flare_colors[4]; // and how quickly it gets dark around it
+uniform vec3 wind = vec3(0.16, 0.0, 0.07); // what smoke drifts with
 vec3 rnd(float n) { // three numbers from 0 to 1
 	uvec3 k = uvec3(uint(int(n)), uint(int(n)) * 747796405u + 2891336453u, uint(int(n)) ^ 277803737u);
 	k = k * 1664525u + 1013904223u;
@@ -96,11 +98,18 @@ void vertex() {
 		float big = size * mix(abs(INSTANCE_CUSTOM.z), 1.0, b.x) * (INSTANCE_CUSTOM.z < 0.0 ? 1.0 - u * u : min(1.0, (1.0 - u) * 5.0));
 		float turn = (a.x + age * (b.y * 9.0 - 4.5)) * TAU * 0.5;
 #ifdef SMOKE
-		// It wells up, thins out as it spreads and is drawn out sideways. Right before your eyes there's none.
-		at += (side * sin(a.y * 40.0 + age * 2.3) + up * sin(a.x * 40.0 + age * 1.9)) * 0.12 * size * age * 6.0;
-		big = size * mix(abs(INSTANCE_CUSTOM.z), 1.0, b.x) * (0.45 + 1.5 * sqrt(u));
-		turn *= 0.25;
-		paint.a = min(1.0, u * 14.0) * pow(1.0 - u, 1.4) * smoothstep(0.35, 1.3, length(at - CAMERA_POSITION_WORLD));
+		// It wells up, thins out as it spreads, and curls: what left one place at nearly the same time curls the same way, so a thread stays a thread.
+		// Right before your eyes there's none, unless it's as thin as what comes out of a barrel.
+		float born = m[1].x, loose = min(age * 0.9, 1.0);
+		vec3 curl = vec3(sin(born * 3.1 + age * 2.6) + 0.5 * sin(born * 7.3 - age * 4.1), 0.25 * sin(born * 5.0 + age * 3.0), cos(born * 2.7 + age * 2.2) + 0.5 * cos(born * 6.1 + age * 3.7));
+		at += curl * 0.075 * loose * loose + (b - 0.5) * size * 5.0 * sqrt(u) + wind * age * loose;
+		big = size * mix(abs(INSTANCE_CUSTOM.z), 1.0, b.x) * (0.4 + 1.6 * sqrt(u));
+		turn *= 0.22;
+		coal = u;
+		float fine = smoothstep(0.03, 0.12, size), far = length(at - CAMERA_POSITION_WORLD);
+		paint.a = min(1.0, u * 14.0) * (1.0 - u * u) * smoothstep(mix(0.16, 0.35, fine), mix(0.42, 1.3, fine), far);
+		vec3 seen = (VIEW_MATRIX * vec4(at, 1.0)).xyz; // and where you aim it's thin, or you'd shoot at your own smoke
+		paint.a *= mix(mix(0.22, 1.0, smoothstep(0.05, 0.24, length(seen.xy) / max(-seen.z, 0.01))), 1.0, smoothstep(2.0, 4.0, far));
 #else
 		// The big ones are smaller right before your eyes, or a single one is all you see of an explosion.
 		big *= mix(1.0, smoothstep(0.25 + big, 0.9 + big * 1.6, length(at - CAMERA_POSITION_WORLD)), smoothstep(0.1, 0.24, big));
@@ -141,7 +150,7 @@ void vertex() {
 		}
 		VERTEX = (VIEW_MATRIX * vec4(at + cube_at * big, 1.0)).xyz;
 #ifdef SMOKE
-		shine += COLOR.rgb * flared(at, n, 1.0);
+		shine += COLOR.rgb * flared(at, n, 1.0) * 0.75;
 #else
 		vec3 near = flared(at, n, 0.25);
 		shine += paint.rgb * (wet > 0.5 ? vec3(near.r / (1.0 + near.r)) : near);
@@ -154,9 +163,12 @@ void fragment() {
 	// Each face is made of smaller blocks that aren't all there.
 	vec3 k = floor((cube + 0.5) * 3.999);
 	float grain = fract(sin(dot(k, vec3(12.9898, 78.233, 37.719)) + paint.r * 91.0) * 43758.5453);
+	// It goes block by block, from its edges and the thin ones first, and never only fades.
+	float left = grain * 1.15 + 0.12 - coal * coal * 1.2;
+	if (left < 0.0) discard;
 	ALBEDO = paint.rgb;
-	EMISSION = shine;
-	ALPHA = clamp(paint.a * thick * (0.35 + 0.9 * grain), 0.0, 1.0);
+	EMISSION = shine + paint.rgb * 0.035;
+	ALPHA = clamp(paint.a * thick * (0.45 + 0.75 * floor(grain * 3.0) / 2.0), 0.0, 1.0);
 }
 #else
 void fragment() {
@@ -240,7 +252,7 @@ var flares: Array[Array] = [] # shots and blasts that still light up what's near
 func _ready() -> void:
 	solid = Swarm.new(self, "shader_type spatial;\nrender_mode skip_vertex_transform, shadows_disabled;\n" + SHARED + LOOK, blocks(EACH), MOST)
 	var haze := MultiMeshInstance3D.new()
-	smoke = Swarm.new(haze, "shader_type spatial;\nrender_mode skip_vertex_transform, shadows_disabled, vertex_lighting, depth_draw_never;\n#define SMOKE\n" + SHARED + LOOK, blocks(EACH), PUFFS)
+	smoke = Swarm.new(haze, "shader_type spatial;\nrender_mode skip_vertex_transform, shadows_disabled, vertex_lighting, depth_draw_never;\n#define SMOKE\n" + SHARED + LOOK, blocks(PUFF), PUFFS)
 	add_child(haze)
 	swarms = [solid, smoke]
 	stay_near(Vector3.ZERO)
@@ -328,6 +340,7 @@ func throw(b: Burst) -> void:
 	paint.a = b.shine
 	var to := smoke if b.smoke else solid
 	var custom := Color(deg_to_rad(b.spread), b.slowest / maxf(b.fastest, 0.001), maxf(b.smallest, 0.01) * (-1.0 if b.shrinks else 1.0), b.damping)
+	var each := PUFF if b.smoke else EACH
 	while left > 0:
-		to.add(Transform3D(way, Vector3(clock, b.life, b.size), Vector3(randi() % 100000, minf(left, EACH) + BURNS * float(b.burns), b.gravity), b.at), paint, custom, clock + b.life)
-		left -= EACH
+		to.add(Transform3D(way, Vector3(clock, b.life, b.size), Vector3(randi() % 100000, minf(left, each) + BURNS * float(b.burns), b.gravity), b.at), paint, custom, clock + b.life)
+		left -= each

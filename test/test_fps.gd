@@ -4150,6 +4150,31 @@ func guns() -> void:
 	check(plain.is_empty() and fires.size() == a.Guns.ALL.size() * 3, "every gun has a fire of its own at every level (%d) %s" % [fires.size(), plain])
 	await frames(30)
 	check(not p.fire.visible and not p.arc.visible, "and it's gone in a moment")
+	# A hot barrel goes on smoking, and then it's cold
+	for of: Array in [["revolver", 1], ["smg", 12], ["tesla", 1]]:
+		p.guns.assign([a.Guns.make(of[0])])
+		p.equip(0)
+		for k: int in of[1]:
+			p.shoot(p.weapon())
+			await frames(4)
+		var hot: float = p.fire.warm
+		await frames(12)
+		var smoke: int = a.bits.smoke.next
+		await frames(20)
+		var wisps: int = posmod(a.bits.smoke.next - smoke, a.Bits.PUFFS)
+		check(hot > 0.3 and wisps > 4 if of[0] != "tesla" else hot == 0 and wisps == 0, "%s: %s when you let go (%.2f, %d)" % [of[0], "its barrel smokes" if hot else "nothing burns in it, so there's no smoke", hot, wisps])
+		await frames(60 * 4)
+		check(p.fire.warm == 0, "%s: and then it's cold" % of[0])
+	# At the last level it shows a picture. A gun that never stops shows it now and then, or it stands there like a ring
+	p.guns.assign([a.Guns.make("smg", 2)])
+	p.equip(0)
+	var shown := []
+	for k in 40:
+		p.weapon().ammo = 30
+		p.shoot(p.weapon())
+		shown.append(p.fire.has_sign())
+		await frames(4)
+	check(shown[0] and shown.count(true) < 22 and shown.count(true) > 1, "the first shot of the SMG II is a honeycomb, and only some of the others (%d of 40)" % shown.count(true))
 	for how: String in a.Gush.KINDS.slice(0, 3): # each of them thrown, and what friends are told
 		var before: int = a.gush.swarm.next
 		a.spray(ahead + Vector3.UP, Vector3.BACK, 1.5, how, Vector3.RIGHT)

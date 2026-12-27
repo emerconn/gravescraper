@@ -1384,7 +1384,7 @@ func shoot(g: Dictionary) -> void:
 		arena.brass.out(g.id, gun.global_transform * Vector3(flash_mesh.position.x + 0.05 * side, 0.03, -0.06), camera.global_basis.x * side, velocity)
 	if fire.kind and not flinging and not s.has("hushed"):
 		fire.position = flash_mesh.position
-		fire.go()
+		fire.go(arena)
 		Fire.smokes(arena, g.id, g.level, Color(g.stats.glow), flash_mesh.global_position, aim_way())
 	var arrows := maxi(volley(), 1)
 	if not flinging and not endless:
