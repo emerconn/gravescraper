@@ -10,6 +10,7 @@ paths:
   - "game/pit.gd"
   - "game/judge.gd"
   - "game/gunship.gd"
+  - "game/flare.gd"
   - "game/mech.gd"
   - "game/mech_look.gd"
   - "game/vise.gd"
@@ -26,6 +27,9 @@ paths:
 - **Money:** `earn` adds to both `cash` (spent) and `score` (kept). There are no bonuses, neither for a floor nor for throwing somebody off (issue #38: the reward is what you see happen), and no number on the display that says so. On the first floors there are more of them than there would be without tides, so each pays less (`per_head`: use it for whatever is paid for a kill). Up to floor `RICH` you get all of that, and from there on less for each as they become more: a floor earns you about one thing, on 6 as on 16. Bots used to have $80,000 left up there. What a coffin has promised (`EVICTION`) is paid in full, once for each body, and not for those who go when a corner of the crane's floor drops. Whoever the mystery box wakes is worth nothing (`worthless`). Clearing a floor also gives back half of each gun's spare ammo.
 - **Pickups** are kept rare on purpose, because more made the game too easy: one medkit a floor, and what they wear.
 
+- **What shoots by itself** aims at `Quad.chest(e)`, the middle of an enemy however low it is, and takes a parasite before anybody else: the user asked why the Apache doesn't shoot parasites. It could hit one, but it went on shooting at whoever was nearest, and with a crowd around the player 38 of 40 parasites got to the player's face. Now it breaks off its burst, and it's one or two (tested).
+- **A flare** (`flare.gd`) isn't red smoke. That was made of the same red blocks as blood, gave no light, and the user said it looked like neither smoke nor a flare. A real one is a white-hot tip that lights everything around it, and grey smoke that's only red where that light gets into it.
+
 ## Files
 
 | File | What it does |
@@ -35,6 +39,7 @@ paths:
 | `game/dart.gd` | The kamikaze drone: thrown like a paper plane, up, around, and howling down on the thickest crowd. It goes up past the tops of the skyscrapers (`HIGH`; the user wanted it even higher, but friends are told no place further than 160 m). `blink` is its lights, which grow with the distance so you never lose it (the user did), and `blaze` all you see, hear and feel of its bang. |
 | `game/pit.gd` | The bottomless grave: a small coffin you throw. It slams down full size, its lid flies open, and everyone around is dragged across the floor and down a shaft without a bottom (`ABYSS` works that out from where your eyes are). Then it bursts. |
 | `game/judge.gd` | Judgement: a pillar of fire from the sky that goes where you look. |
+| `game/flare.gd` | The flare that calls the Apache or the iron coffin: its core, sparks, smoke and light, in your hand, on the floor and in a friend's game. |
 | `game/gunship.gd` | The Apache: up from below the roof, round it with a minigun and rockets, away between the towers. It stays 24 to 32 m from you and never over the roof (the user). Several spread out around the tower and keep clear of each other, also those of friends (`others`; the user). |
 | `game/mech.gd` | The iron coffin you climb into: coming down, getting in and out, walking, cannon, fist, jets, what it takes and how it blows up. |
 | `game/vise.gd` | What its claw does to an enemy it holds: lifted before the glass, crushed notch by notch, or a brute's arm or head. |

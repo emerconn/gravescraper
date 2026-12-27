@@ -103,7 +103,7 @@ void vertex() {
 		// Right before your eyes there's none, unless it's as thin as what comes out of a barrel.
 		float born = m[1].x, loose = min(age * 0.9, 1.0);
 		vec3 curl = vec3(sin(born * 3.1 + age * 2.6) + 0.5 * sin(born * 7.3 - age * 4.1), 0.25 * sin(born * 5.0 + age * 3.0), cos(born * 2.7 + age * 2.2) + 0.5 * cos(born * 6.1 + age * 3.7));
-		at += curl * 0.075 * loose * loose + (b - 0.5) * size * 5.0 * sqrt(u) + wind * age * loose;
+		at += curl * 0.075 * loose * loose + (b - 0.5) * size * 5.0 * sqrt(u) + wind * age * loose * (1.0 + age * 0.45);
 		big = size * mix(abs(INSTANCE_CUSTOM.z), 1.0, b.x) * (0.4 + 1.6 * sqrt(u));
 		turn *= 0.22;
 		coal = u;

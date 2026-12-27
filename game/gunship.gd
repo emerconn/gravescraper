@@ -10,6 +10,8 @@ extends Node3D
 const Arena := preload("res://game/arena.gd")
 const Fire := preload("res://game/fire.gd")
 const Dart := preload("res://game/dart.gd")
+const Quad := preload("res://game/quad.gd")
+const Flare := preload("res://game/flare.gd")
 const LASTS := 24.0 # seconds it fights
 const WAITS := 25.0 # and hangs around when there's nobody to shoot. Neither runs while the stairs are open: nobody should have to hurry (the user)
 const COMES := 1.3 # seconds after the flare
@@ -80,6 +82,7 @@ func _ready() -> void:
 	arena.game.add_child(stick)
 	stick.add_child(flare_model())
 	flare = arena.toss(stick.get_child(0), velocity, "flare_can")
+	Flare.lit(flare, arena, "red")
 	if arena.coop:
 		arena.coop.net.tell("falls", ["flare", 0, velocity])
 	stick.queue_free()
@@ -117,7 +120,6 @@ func turn_to(what: String) -> void:
 
 func _physics_process(delta: float) -> void:
 	since += delta
-	burn(delta)
 	if mood == "called":
 		if since > COMES:
 			position = place(6.0) + Vector3.DOWN * DEEP
@@ -228,9 +230,13 @@ func hunt(delta: float) -> void:
 		return
 	think -= delta
 	if think <= 0:
-		think = 0.35
+		think = 0.12
+		var next := pick()
 		if not is_instance_valid(foe) or foe.health <= 0 or firing <= 0:
-			foe = pick()
+			foe = next
+		elif next and next.kind == "leech" and foe.kind != "leech": # it has two seconds until that one is on your face: it breaks off, and is on it at once
+			foe = next
+			firing = BURST
 	var good: bool = is_instance_valid(foe) and foe.health > 0
 	var you: Vector3 = (arena.player.position - middle()) * Vector3(1, 0, 1)
 	if you.length() > 4 and (place() - arena.player.position).length() > SEEN - 1: # back to your side of the roof, or it would have to cross it
@@ -249,15 +255,17 @@ func hunt(delta: float) -> void:
 	rockets(delta)
 	blow(delta)
 
-# Whoever is nearest to you, if it can be seen from out there.
+# The parasite, or whoever is nearest to you, if it can be seen from out there.
 func pick() -> Node3D:
 	var best: Node3D
 	var least := INF
 	for e: Node3D in get_tree().get_nodes_in_group("enemies"):
 		if e.health <= 0 or e.rising > 0 or arena.player.holds.keeps(e):
 			continue
-		var far: float = e.position.distance_to(arena.player.position) + randf() * 4
-		if far < least and arena.ray(gun.global_position, e.position + Vector3.UP * 1.2, Arena.WORLD).is_empty():
+		var far: float = e.position.distance_to(arena.player.position) + (randf() * 4 if e != foe else 0.0)
+		if e.kind == "leech": # before anybody else: it's the fastest, and hard to hit for you
+			far -= 30
+		if far < least and arena.ray(gun.global_position, Quad.chest(e), Arena.WORLD).is_empty():
 			least = far
 			best = e
 	return best
@@ -266,18 +274,19 @@ func pick() -> Node3D:
 func shoot(delta: float, good: bool) -> void:
 	wait -= delta
 	if firing <= 0:
-		rest -= delta
+		rest -= delta * (4.0 if good and foe.kind == "leech" else 1.0)
 		if rest <= 0 and good:
 			firing = BURST
 			rest = randf_range(REST[0], REST[1])
-	var at := (foe.position if good else middle() + Vector3.UP * ground()) + Vector3.UP * 0.9
+	var at: Vector3 = Quad.chest(foe) + foe.velocity * 0.1 if good else middle() + Vector3.UP * (ground() + 0.9) # its gun turns a little late
 	if not good: # it died in the middle of a burst
 		firing = 0
 	if firing > 0:
 		firing -= delta
 		var along := ((at - gun.global_position) * Vector3(1, 0, 1)).normalized()
 		var u := 1 - firing / BURST
-		at += along * lerpf(-5.5, 3.5, u) + Vector3.DOWN * 0.9 * absf(u - 0.6) * 1.4
+		var small: bool = foe.kind in ["leech", "crow"] # it has to stay on one of those, or not one shot in twenty meets it
+		at += (along * lerpf(-5.5, 3.5, u) + Vector3.DOWN * clampf(at.y - foe.position.y, 0, 0.9) * absf(u - 0.6) * 1.4) * (0.3 if small else 1.0)
 	var to := (at - gun.global_position).normalized()
 	gun.global_basis = gun.global_basis.orthonormalized().slerp(Basis.looking_at(to, Vector3.UP), 1 - exp(-delta * 10)).scaled_local(Vector3.ONE * BIG)
 	if firing <= 0 or wait > 0 or (-gun.global_basis.z.normalized()).angle_to(to) > 0.2:
@@ -443,20 +452,6 @@ func fall(delta: float) -> void:
 	if position.y < ground() - 75:
 		arena.explode(position, 9)
 		queue_free()
-
-# Red smoke where you threw it.
-func burn(_delta: float) -> void:
-	if is_instance_valid(flare) and mood in ["called", "rise"] and Engine.get_physics_frames() % 3 == 0:
-		var tip := flare.global_transform * Vector3(0, 0, -0.16)
-		var smoke = arena.burst(tip, Color("c0241c").darkened(randf() * 0.25), 3, 0.2)
-		smoke.direction = Vector3.UP
-		smoke.spread = 25
-		smoke.slowest = 0.5
-		smoke.fastest = 1.8
-		smoke.gravity = 0.7
-		smoke.life = 1.7
-		var spark = arena.burst(tip, Color("ff6a50"), 3, 0.03)
-		spark.life = 0.3
 
 func chopping(loud: float) -> void:
 	var at: Vector3 = position if mood != "called" else arena.player.position - arena.player.basis.z * 30 + Vector3.DOWN * 20

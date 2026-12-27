@@ -2454,6 +2454,43 @@ func gunships() -> void:
 			leans = maxf(leans, rad_to_deg(all[k].basis.y.angle_to(Vector3.UP)))
 	check(least > 14 and most < 45, "three Apaches keep out of each other's way (%.0f m at least) and near you (%.0f m at most)" % [least, most])
 	check(leans > 8 and leans < 52, "and lean into where they go (%.0f degrees)" % leans)
+	# A parasite comes at you out of a crowd: it got to your face 38 times out of 40, because they went on shooting at whoever was nearest
+	for h in all.slice(1):
+		h.free()
+	var h = all[0]
+	var got := 0
+	for k in 6:
+		clear(a)
+		h.left = 99
+		h.next_rocket = 99
+		h.salvo = 0
+		a.alive = 50
+		for i in 9:
+			var w = dummy(a, p.position + Vector3(sin(i * 0.7) * (4 + i % 4), 0, cos(i * 0.7) * (4 + i % 4)))
+			w.attack = 99
+		await frames(90 + k * 7)
+		var bug = a.Leech.new()
+		bug.arena = a
+		bug.position = p.position + Vector3(k * 2 - 5, 0.1, -9)
+		a.game.add_child(bug)
+		for i in 60 * 6:
+			await physics_frame
+			if not is_instance_valid(bug) or bug.health <= 0 or bug.on:
+				break
+		got += int(not is_instance_valid(bug) or bug.health <= 0)
+	check(got >= 4, "an Apache shoots a parasite before anybody else, before it's on your face (%d of 6)" % got)
+	# What calls it burns, sputters, and is gone
+	clear(a)
+	var stick := Node3D.new()
+	stick.position = p.position + Vector3(0, 0.1, -4)
+	a.game.add_child(stick)
+	var flare = p.kit.Gunship.Flare.lit(stick, a, "red")
+	var puffs: int = a.bits.smoke.next
+	await frames(60)
+	check(flare.light.light_energy > 2 and posmod(a.bits.smoke.next - puffs, a.Bits.PUFFS) > 10, "a flare lights up what's around it, and smokes (%.1f)" % flare.light.light_energy)
+	await frames(int(60 * (flare.BURNS + flare.DIES + flare.AFTER)))
+	check(not is_instance_valid(flare), "and burns out")
+	stick.free()
 	a.free()
 
 # A walking tank from the sky: getting in, what its arms and feet do, what it takes, and how it ends.

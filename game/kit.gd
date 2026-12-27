@@ -229,15 +229,6 @@ func throw_apache(delta: float) -> void:
 	if prop:
 		prop.position = at[0]
 		prop.rotation = at[1]
-		if t > 0.45 and Engine.get_physics_frames() % 2 == 0:
-			var spark = arena.burst(prop.global_transform * Vector3(0, 0, -0.16), Color("ff5a40"), 4, 0.012)
-			spark.life = 0.25
-			spark.fastest = 1.6
-			var smoke = arena.burst(prop.global_transform * Vector3(0, 0, -0.18), Color("b0241c"), 1, 0.05)
-			smoke.direction = Vector3.UP
-			smoke.life = 0.7
-			smoke.fastest = 0.7
-			smoke.gravity = 0.6
 	var right: Node3D = me.grabbing[0]
 	right.position = right.position.lerp(at[0] + Basis.from_euler(at[1]) * Vector3(0, 0, 0.09) if not gone else Vector3(-0.02, -0.2, -0.6) if t < 1.02 else Vector3(0.36, -0.8, -0.3), 1 - exp(-delta * (36 if not gone else 13)))
 	right.rotation = Vector3(0.5, 0.25, 0.4)
@@ -247,6 +238,8 @@ func throw_apache(delta: float) -> void:
 	if once(0.44):
 		arena.play("fuse_pull", null, 1.03)
 		arena.play("flare_light", null, 1.06)
+		if prop:
+			Gunship.Flare.lit(prop, arena, "red", true)
 		me.neck.speed += Vector3(0.2, 0.4, 0.2)
 	if once(0.62):
 		me.body.speed += Vector3(0.1, 0.1, 0.5)
@@ -263,10 +256,6 @@ func throw_mech(delta: float) -> void:
 	if prop:
 		prop.position = at[0]
 		prop.rotation = at[1]
-		if t > 0.42 and Engine.get_physics_frames() % 2 == 0:
-			var spark = arena.burst(prop.global_transform * Vector3(0, 0, -0.16), Color("ffb850"), 4, 0.012)
-			spark.life = 0.25
-			spark.fastest = 1.6
 	var right: Node3D = me.grabbing[0]
 	right.position = right.position.lerp(at[0] + Basis.from_euler(at[1]) * Vector3(0, 0, 0.09) if not gone else Vector3(0.05, 0.02, -0.62) if t < 0.98 else Vector3(0.36, -0.8, -0.3), 1 - exp(-delta * (36 if not gone else 13)))
 	right.rotation = Vector3(0.5, 0.25, 0.4)
@@ -276,6 +265,8 @@ func throw_mech(delta: float) -> void:
 	if once(0.42):
 		arena.play("fuse_pull", null, 1.03)
 		arena.play("flare_light", null, 1.06)
+		if prop:
+			Gunship.Flare.lit(prop, arena, "orange", true)
 		me.neck.speed += Vector3(0.2, 0.4, 0.2)
 	if once(0.6):
 		me.body.speed += Vector3(0.1, -0.5, 0.3)

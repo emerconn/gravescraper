@@ -143,6 +143,8 @@ func pick() -> Node3D:
 			continue
 		if to.normalized().dot(-p.basis.z) < 0.4:
 			far *= 0.6
+		if e.kind == "leech": # before anybody else
+			far *= 0.2
 		if get_tree().get_nodes_in_group("drones").any(func(d: Node3D) -> bool: return d != self and d.get("foe") == e and d.get("gun")): # somebody's on that one already
 			far = far * 2 + 6
 		if far < least and arena.ray(from, chest(e), Arena.WORLD | Arena.ROOF).is_empty():
@@ -150,7 +152,8 @@ func pick() -> Node3D:
 			best = e
 	return best
 
-func chest(e: Node3D) -> Vector3:
+# The middle of somebody, however low or small: what crawls, a parasite, a crow. Whatever aims by itself has to aim there.
+static func chest(e: Node3D) -> Vector3:
 	return e.middle() if e.giant else e.pieces[0].mesh.global_position if e.pieces and is_instance_valid(e.pieces[0].get("mesh")) else e.position + Vector3.UP * (1.1 if e.kind == "crow" else 0.3)
 
 # The gun turns to it first, and only then it shoots.

@@ -532,7 +532,7 @@ func lets_fall(what: String, i: int, speed: Vector3) -> void:
 		var stick := Kit.Gunship.flare_model()
 		add_child(stick)
 		stick.global_position = parts[-1].global_position
-		arena.toss(stick, speed, "flare_can")
+		Kit.Gunship.Flare.lit(arena.toss(stick, speed, "flare_can"), arena, "orange" if i else "red")
 		stick.free()
 	elif what == "steel": # they didn't want it
 		if loose.has(i) and i >= LOOSE.size() + Soda.sold().size():

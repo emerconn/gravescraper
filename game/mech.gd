@@ -156,8 +156,9 @@ func _ready() -> void:
 	arena.game.add_child(stick)
 	stick.add_child(me.Kit.Gunship.flare_model())
 	flare = arena.toss(stick.get_child(0), velocity, "flare_can")
+	me.Kit.Gunship.Flare.lit(flare, arena, "orange")
 	if arena.coop:
-		arena.coop.net.tell("falls", ["flare", 0, velocity])
+		arena.coop.net.tell("falls", ["flare", 1, velocity])
 	stick.queue_free()
 	basis = Basis.IDENTITY
 	for name: String in PARTS:
@@ -237,7 +238,6 @@ func _physics_process(delta: float) -> void:
 	place_was = position
 	match mood:
 		"called":
-			burn()
 			if once(0.4): # now, when nothing else is going on
 				build_cabin()
 			if t > WAITS:
@@ -485,18 +485,6 @@ func steam(many: int) -> void:
 		s.gravity = 0.8
 		s.life = 0.9
 		s.shine = 0
-
-func burn() -> void:
-	if not is_instance_valid(flare) or Engine.get_physics_frames() % 3:
-		return
-	var tip := flare.global_transform * Vector3(0, 0, -0.16)
-	var smoke = arena.burst(tip, Color("d08a20").darkened(randf() * 0.25), 3, 0.2)
-	smoke.direction = Vector3.UP
-	smoke.spread = 25
-	smoke.fastest = 1.8
-	smoke.gravity = 0.7
-	smoke.life = 1.7
-	arena.burst(tip, Color("ffb04a"), 3, 0.03).life = 0.3
 
 # --- In and out ---
 
