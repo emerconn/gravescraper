@@ -998,7 +998,10 @@ func burn() -> void:
 		if l.turns < clock:
 			var since: float = clock - l.turns
 			if since - get_physics_process_delta_time() <= 0:
-				arena.play("light_eaten" if not l.to else "light_finds", l.at, randf_range(0.8, 1.15), 2 if not l.to else -3)
+				if arena.crane:
+					arena.play("cage_spark" if l.to else "cage_dark", l.at, randf_range(0.89, 1.13))
+				else:
+					arena.play("light_eaten" if not l.to else "light_finds", l.at, randf_range(0.8, 1.15), 2 if not l.to else -3)
 				if not l.to:
 					arena.only_here(arena.burst.bind(l.at, Color("ffd890"), 16))
 			if since < 0.4: # the lamp struggles

@@ -1387,6 +1387,52 @@ func encounter(a, which: String) -> bool:
 			Input.action_release("aim")
 			await create_timer(1.35).timeout
 			assert("chin_shot" in a.heard)
+		"power_tide":
+			a.go_to_floor(4)
+			p.god = true
+			a.timer = 0.6
+			var goal = a.goal
+			p.position = goal.rigs[0].to_global(Vector3(0, 0, 1.4))
+			await frames(45)
+			for pull in goal.PULLS:
+				goal.pull(0)
+			for frame in 950:
+				await physics_frame
+				if "many_throats" in a.heard:
+					break
+			for cue in ["diesel", "idle_motor", "cord_fault", "tide_in", "rush_front", "many_throats"]:
+				assert(cue in a.heard, str([cue, a.rush.mood, a.heard.keys()]))
+			assert(a.heard.tide_in > a.heard.diesel and a.heard.many_throats > a.heard.tide_in)
+			await frames(84)
+			a.go_to_floor(1)
+			a.timer = INF
+			await frames(81)
+			assert(not a.rush.dark and not get_first_node_in_group("playing_idle_motor"))
+		"crane_tide":
+			await hang(a)
+			var r = a.rush
+			var side: Vector3 = (r.lamps[0].at - p.position) * Vector3(1, 0, 1)
+			r.inhale(p.position, side.normalized(), Vector3.ZERO, 3.0, "runners", [])
+			await frames(173)
+			r.slam()
+			await frames(17)
+			r.flood()
+			await frames(95)
+			r.exhale()
+			await frames(151)
+			for cue in ["tide_in", "cage_dark", "many_boots", "power_cut", "many_throats", "cage_spark", "rush_out"]:
+				assert(cue in a.heard, str([cue, r.lamps.size(), a.heard.keys()]))
+		"returning":
+			a.go_to_floor(3)
+			a.timer = 0.2
+			await frames(3)
+			clear(a)
+			a.to_spawn = 0
+			a.debt.owe(5)
+			a.debt.hush(a.debt.climbing)
+			await frames(436)
+			assert("vacancy" in a.heard and "handhold" in a.heard, str([a.debt.phase, a.heard.keys()]))
+			assert(a.heard.handhold - a.heard.vacancy >= (a.debt.HUSH - 0.25) * 1000)
 		"rush":
 			a.go_to_floor(1)
 			a.timer = 1e9
