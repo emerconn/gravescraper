@@ -411,7 +411,8 @@ func pick_part(delta: float) -> void:
 		var chosen: bool = arena.player.holds.has("bench") and arena.player.holds.on.bench.shop == self and r.id == item
 		r.lamp.visible = chosen
 		if not Bench.special(r.id):
-			r.gun.visible = arena.player.weapon().get("extras", {}).get(Guns.Extras.ALL[r.id].place, "") != r.id or not arena.player.holds.has("bench") # on the gun, and not on the board
+			var bench: Variant = arena.player.holds.on.get("bench")
+			r.gun.visible = not bench or not bench.is_on(r.id) and not bench.has_in_hand(r.id) # on the gun or in the hand, and not on the board
 		r.gun.position.z = lerpf(r.gun.position.z, 0.1 if chosen else -0.04, 1 - exp(-delta * 12))
 		r.gun.rotation.y += delta * 1.6 if chosen and not Bench.special(r.id) else 0.0
 

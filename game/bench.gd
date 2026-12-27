@@ -2,8 +2,8 @@ extends RefCounted
 # Working on a gun by hand at the gunsmith's bench (issue 43). F puts the gun down on the bench, big, with the left side up. On the board hang the special
 # attachments that only this gun has (fits.gd), and below the standard parts for every gun (extras.gd). The player looks at a part, F, and the
 # player's hand takes the part from the board, brings the part to the gun and screws or knocks the part on. F on a part that is on the gun takes the part
-# off again. A part that the player has paid for stays the player's (`drawer` in player.gd) and goes on for nothing. S, Space, C or V: the player takes the
-# gun and is done. shop.gd builds the bench and the board.
+# off again. If another part is in that place, the hand takes off that part first and hangs that part back. A part that the player has paid for stays
+# the player's (`drawer` in player.gd) and goes on for nothing. S, Space, C or V: the player takes the gun and is done. shop.gd builds the bench and the board.
 
 const Arena := preload("res://game/arena.gd")
 const Armory := preload("res://game/armory.gd")
@@ -17,6 +17,7 @@ const TILT := -0.5 # towards the player
 const TAKES := 0.32 # seconds until the hand has the part,
 const BRINGS := 0.66 # until the part is at the gun,
 const TURNS := 1.24 # and until the part is on
+const HURRIES := 1.5 # how much faster the old part comes off when another part is to go there
 const AMBER := "ffb46a"
 
 var shop: Node3D
@@ -110,7 +111,7 @@ func lay_down() -> void:
 		var at := Extras.spots(g.id)
 		for place: String in at:
 			if Extras.ALL.keys().any(func(part: String) -> bool: return Extras.ALL[part].place == place and Extras.fits_on(g.id, part)) and not g.get("extras", {}).has(place):
-				var mark := Arena.mesh_box(Vector3.ONE * 0.02, Arena.glow(Color(AMBER), 4), at[place])
+				var mark := Arena.mesh_box(Vector3.ONE * 0.012, Arena.glow(Color(AMBER), 1.3), at[place])
 				gun.add_child(mark)
 				marks[place] = mark
 	shop.add_child(gun)
@@ -174,13 +175,32 @@ func use() -> void:
 		arena.cash -= about(part).price
 		me.drawer[part] = me.drawer.get(part, 0) + 1
 		arena.play("buy_gun", null, 1.3, -4)
-	job = {part = part, off = on, t = 0.0, node = Guns.loose(part, g.level) if special(part) else Extras.model(part)}
+	var old := in_place_of(part)
+	if on or not old:
+		begin(part, on)
+	else: # first the hand takes off what is there, and hangs that part back on the board (the user)
+		begin(old, true)
+		job.then = part
+
+# The part that is on the gun where this part goes, or "".
+func in_place_of(part: String) -> String:
+	var g: Dictionary = me.weapon()
+	return g.get("fit", "") if special(part) else g.get("extras", {}).get(Extras.ALL[part].place, "")
+
+func begin(part: String, off: bool) -> void:
+	var g: Dictionary = me.weapon()
+	job = {part = part, off = off, t = 0.0, then = "", node = Guns.loose(part, g.level) if special(part) else Extras.model(part, g.id)}
 	job.node.top_level = true
 	shop.add_child(job.node)
 	job.node.hide()
-	if on: # the part comes off the gun, so the gun on the bench is one without that part
+	hearts.erase(part)
+	if off: # the part comes off the gun, so the gun on the bench is one without that part
 		change(part, false)
 	arena.play("rack", null, 1.3, -4)
+
+# Whether the player's hand has that part, so the part doesn't hang on the board.
+func has_in_hand(part: String) -> bool:
+	return not job.is_empty() and job.part == part and job.node.visible
 
 func refuses(what: String) -> void:
 	why = what
@@ -196,8 +216,8 @@ func ends() -> void:
 		return
 	over = true
 	if job: # the hand lets go of the part, and the part is where the part was going
-		if not job.off:
-			change(job.part, true)
+		if job.then or not job.off:
+			change(job.then if job.then else job.part, true)
 		job.node.queue_free()
 		job = {}
 	me.holds.end("bench")
@@ -230,6 +250,7 @@ func show_at(_base: Vector3, delta: float) -> void:
 	place_gun()
 	for place: String in marks:
 		var wanted: bool = shop.item and not special(shop.item) and Extras.ALL[shop.item].place == place
+		marks[place].visible = not job or special(job.part) or Extras.ALL[job.part].place != place # no light where the hand is at work
 		marks[place].scale = Vector3.ONE * (1.0 + 0.35 * sin(t * 7)) * (1.7 if wanted else 0.8)
 	if job:
 		works(delta)
@@ -244,7 +265,7 @@ func on_board(part: String) -> Transform3D:
 	return shop.global_transform
 
 func on_gun(part: String) -> Transform3D:
-	return gun.global_transform if special(part) else gun.global_transform * Transform3D(Basis(), Extras.spots(me.weapon().id)[Extras.ALL[part].place])
+	return gun.global_transform if special(part) else gun.global_transform * Extras.seat(me.weapon().id, part)
 
 # The point the hand is at: the middle of the part's blocks.
 func heart(part: String, at: Transform3D) -> Vector3:
@@ -256,7 +277,7 @@ func middle_of(part: String) -> Vector3:
 	return hearts[part]
 
 func works(delta: float) -> void:
-	job.t += delta
+	job.t += delta * (HURRIES if job.then else 1.0)
 	var u: float = job.t if not job.off else TURNS + TAKES - job.t # the same, backwards
 	var part: String = job.part
 	var board := on_board(part)
@@ -284,9 +305,12 @@ func works(delta: float) -> void:
 	if job.t < TURNS:
 		return
 	var on: bool = not job.off
+	var next: String = job.then
 	node.queue_free()
 	job = {}
-	if on:
+	if next:
+		begin(next, false)
+	elif on:
 		change(part, true)
 		arena.play("install", shop.global_position + Vector3.UP)
 		var sparks = arena.burst(heart(part, on_gun(part)), Color("ffd890"), 22, 0.012)

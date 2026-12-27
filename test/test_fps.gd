@@ -9261,6 +9261,16 @@ func extras(a, p) -> void:
 			if not better:
 				wrong.append([id, part])
 	check(wrong.is_empty() and not E.fits_on("scythe", "torch") and E.fits_on("rifle", "drum") and not E.fits_on("crossbow", "drum"), "every standard part changes every gun the part goes on %s" % [wrong])
+	# A bigger magazine goes on with the slant of the gun's own magazine, right where that magazine ends
+	var askew := []
+	for id: String in E.ORDINARY:
+		if E.fits_on(id, "drum") and not E.beside(id):
+			var foot: Array = E.foot_of_mag(id)
+			var seat: Transform3D = E.seat(id, "drum")
+			var turn := Basis.from_euler(foot[4]) if foot.size() > 4 else Basis.IDENTITY
+			if seat.basis.y.normalized().angle_to(turn.y) > 0.01 or seat.origin.distance_to(foot[2] - turn.y * foot[1].y / 2) > 0.02:
+				askew.append([id, seat, foot])
+	check(askew.is_empty(), "a bigger magazine follows the slant of the grip %s" % [askew])
 	# The left hand holds the foregrip, on every gun, but for the time of a reload
 	var loose := []
 	for id: String in E.ORDINARY:
@@ -9318,7 +9328,17 @@ func extras(a, p) -> void:
 	check(not p.weapon().extras.has("muzzle") and p.drawer.brake == 1 and work.marks.has("muzzle"), "F again takes the part off, and the part stays yours")
 	var had: int = a.cash
 	await pick.call("choked")
-	await pick.call("brake")
+	var pulls := []
+	var r: Dictionary = bench.racks.filter(func(rack): return rack.id == "brake")[0]
+	aim(p, bench.to_global(Vector3(r.at.x, r.at.y - 0.08, 0.42)))
+	await frames(4)
+	work.use()
+	for i in 150: # what the hand has, and what is on the gun meanwhile
+		var now := [work.job.get("part", ""), work.job.get("off", false), p.weapon().extras.get("muzzle", "")]
+		if not pulls or pulls[-1] != now:
+			pulls.append(now)
+		await physics_frame
+	check(pulls == [["choked", true, ""], ["brake", false, ""], ["", false, "brake"]], "the hand first takes the old part off, and then puts the new part on: never one part over the other %s" % [pulls])
 	check(a.cash == had - E.ALL.choked.price and p.weapon().extras.muzzle == "brake" and p.drawer.choked == 1 and p.drawer.brake == 0, "a part you own goes on for nothing, and the other part comes off (%d)" % (had - a.cash))
 	a.cash = 10
 	await pick.call("torch")
@@ -9333,6 +9353,15 @@ func extras(a, p) -> void:
 	await frames(20)
 	var way: Vector3 = p.aim_way()
 	check(p.extras.dot.visible and (p.extras.dot.global_position - p.camera.global_position).normalized().angle_to(way) < 0.02, "the laser's dot lies where the next shot goes %s" % [[p.extras.dot.visible, p.extras.dot.global_position, p.camera.global_position, way, p.reloading, p.stowed, p.gun.visible]])
+	Input.action_press("forward")
+	Input.action_press("sprint")
+	p.rotation.y += PI
+	await frames(40)
+	var barrel: Vector3 = -p.extras.laser.global_basis.z.normalized()
+	var beam: Vector3 = -p.extras.beam.global_basis.z.normalized()
+	check(barrel.angle_to(p.aim_way()) > 0.2 and beam.angle_to(barrel) < 0.03, "and while the player sprints, the laser goes where the barrel points (%.2f off the crosshair, %.3f off the barrel)" % [barrel.angle_to(p.aim_way()), beam.angle_to(barrel)])
+	Input.action_release("forward")
+	Input.action_release("sprint")
 	p.guns[0] = a.Guns.make(p.guns[0].id, 1, p.guns[0].fit, p.guns[0].extras)
 	p.equip(0)
 	check(p.weapon().stats.mag > a.Guns.make("rifle", 1, special).stats.mag, "the parts stay on through Pack-a-Punch")
