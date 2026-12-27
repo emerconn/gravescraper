@@ -62,7 +62,7 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 | [surfaces](notes/surfaces.md) | What everything solid looks like: the one shader for the world, and what floors and walls are laid out of | `paint` `laid` |
 | [crane](notes/crane.md) | The floor that leans, and the one that hangs from a crane | `lean` `crane` `mast` `crane_look` |
 | [outside](notes/outside.md) | Everything outside: the city, lightning, the KABOOM and the street. And how all colours come out | `city` `bolt` `kaboom` `street` `film` |
-| [edge](notes/edge.md) | The edge of the tower: hanging, leaning out, pushing enemies over, and enemies who climb back up | `edge` `tread` `wrist` `ledge` `brink` `peer` `debt` `strewn` |
+| [edge](notes/edge.md) | The edge of the tower: hanging, leaning out, pushing enemies over, and enemies who climb back up | `edge` `tread` `wrist` `ledge` `brink` `peer` `debt` `strewn` `hook` |
 | [falling](notes/falling.md) | Dying, falling, and flying through the air | `last` `hauler` `facade` `fall` `flight` |
 | [zombies](notes/zombies.md) | Zombies: bodies, how zombies move and die, and what throws zombies | `enemy` `bodies` `faces` `tint` `gore` `gush` `getup` `sidestep` `headlong` `bulk` `brute` `shock` |
 | [kinds](notes/kinds.md) | Parasites, crows, the bloated, gargoyles, spitters, summoners and necromancers | `leech` `stab` `maw` `crow` `flock` `floater` `downpour` `gargoyle` `rites` `revival` `feud` `orb` |

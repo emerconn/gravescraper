@@ -137,6 +137,7 @@ var under := "" # "deck": a walkway, "floor": the next floor down, through a sha
 var under_at := Vector3.INF # the place on the edge that `under` was asked for
 var chosen := false # the player let go on purpose
 var lands := false # and is on the way down
+var higher := 0.0 # metres that the player flies higher over the edge than after a swing, on the rope of the hook (hook.gd)
 var falls_for := 0.0 # seconds since then
 var levels := 0.0 # seconds in which your eyes come up again after that
 
@@ -897,8 +898,8 @@ func goes_over_enemies() -> void:
 # Over the stone, legs first, and high enough to see which zombies wait there. From there the player falls among the zombies (flight.gd).
 func vault_over(delta: float) -> void:
 	var u: float = clampf(t / SWINGS.over, 0, 1)
-	var above_you: Dictionary = arena.ray(to + Vector3.UP * 1.5, to + Vector3.UP * (me.EYES + SWINGS.lifts + 0.4), Arena.SOLID | Arena.ROOF)
-	var lifts: float = SWINGS.lifts if not above_you else 0.3 # through a window
+	var above_you: Dictionary = arena.ray(to + Vector3.UP * 1.5, to + Vector3.UP * (me.EYES + SWINGS.lifts + higher + 0.4), Arena.SOLID | Arena.ROOF)
+	var lifts: float = SWINGS.lifts + higher if not above_you else 0.3 # through a window
 	var home: Vector3 = to + Vector3.UP * (me.EYES + lifts)
 	eyes = from.bezier_interpolate(top(s) + off * 0.8 + Vector3.UP * 0.35, top(s) + off * 0.25 + Vector3.UP * minf(1.3, lifts + 0.4), home, u)
 	roll = sin(u * PI) * 0.2 * arena.hud.movement.value
@@ -973,6 +974,9 @@ func ends() -> void:
 		arena.hush(draught)
 		draught = null
 	how = ""
+	higher = 0.0
+	if me.hook.mood:
+		me.hook.gone()
 	swung = -1.0
 	vaults = false
 	me.last.sunk = 0.0 # wherever you are now, that rope isn't there
@@ -1101,6 +1105,8 @@ func friends() -> bool:
 	return arena.coop != null and not arena.coop.net.others().is_empty()
 
 func fall(delta: float) -> void:
+	if me.hook.step(delta):
+		return
 	if me.last.how == "falls":
 		me.last.fall(delta)
 		return
@@ -1477,6 +1483,8 @@ func tears_off(leech: Node3D) -> void:
 
 # Only until the player has done the action a few times: down there the player needs to see. And never what the player can't do right now.
 func says() -> String:
+	if how == "falls" and (me.hook.mood or me.hook.says()):
+		return me.hook.says()
 	if me.last.how == "falls":
 		return me.last.says()
 	if not hangs() or me.leech or taken or looks > 0 and not looked or scene >= 0 and scene < SCENE.down:

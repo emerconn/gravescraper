@@ -194,6 +194,7 @@ var grabs := Grabs.new(self) # what F takes hold of
 var reach := Reach.new(self) # your arm, in the mystery box
 var edge := Edge.new(self) # going over the edge, and hanging there
 var flight := Flight.new(self) # thrown through the air, by a friend or by your own gun
+var hook := Kit.Hook.new(self) # out of a fall and back up (hook.gd)
 var last := Last.new(self) # how you die: dragged, over the edge, falling
 var bulk := Bulk.new(self) # nobody walks through anybody
 var down := false # with no health left, on your back

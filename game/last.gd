@@ -483,6 +483,13 @@ func let_go() -> void:
 	ends()
 
 # You're somewhere else altogether: none of this goes on. For the console and the tests.
+# The hook has the player (hook.gd): the wall that flew by and everything else about the fall is gone, and the player is still on this floor.
+func hauled_out() -> void:
+	clears_up()
+	enters = {}
+	grinding = 0.0
+	how = ""
+
 func stops() -> void:
 	opens = -1.0
 	enters = {}
@@ -1194,7 +1201,7 @@ func fall(delta: float) -> void:
 		flat += off * 1.6
 		clung = false
 	touching = gap < TOUCH + 0.35 and not clung and t > slammed
-	var drags_hand: bool = touching and t > LOST and Input.is_action_pressed("use")
+	var drags_hand: bool = touching and me.hook.mood == "" and t > LOST and Input.is_action_pressed("use")
 	var near: Dictionary = wall.next_window(s, e.eyes.y - 0.45)
 	if not is_instance_valid(slipstream):
 		slipstream = arena.play_on("fall_wind")

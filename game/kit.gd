@@ -12,18 +12,20 @@ const Mech := preload("res://game/mech.gd")
 const Soda := preload("res://game/soda.gd")
 const Pit := preload("res://game/pit.gd")
 const Judge := preload("res://game/judge.gd")
+const Hook := preload("res://game/hook.gd")
 const SLOTS := 2
 # what: for the stand. price: there. go: when the item leaves the player's hands, over: when the player has the gun again, in seconds.
 const ALL := {
 	drone = {name = "GUN DRONE", what = "flies around you, shoots enemies", price = 1500, color = "7adfff", go = 0.86, over = 1.2},
 	kamikaze = {name = "KAMIKAZE DRONE", what = "dives into the thickest crowd", price = 2000, color = "ff7a4a", go = 0.84, over = 1.2},
+	hook = {name = "ZIPLINE HOOK", what = "thrown off the tower, get back up", price = 2000, color = "ffd36b", go = 0.0, over = 0.0}, # only in a fall (hook.gd)
 	pit = {name = "BOTTOMLESS GRAVE", what = "drags in every enemy around", price = 2500, color = "b06bff", go = 0.84, over = 1.2},
 	judge = {name = "JUDGEMENT", what = "fire from the sky, where you look", price = 4000, color = "fff0b0", go = 0.86, over = 1.3},
 	apache = {name = "APACHE", what = "circles the tower, shreds enemies", price = 6000, color = "ff4a3a", go = 0.92, over = 1.25},
 	mech = {name = "IRON COFFIN", what = "a walking tank from the sky. Climb in", price = 7500, color = "ffb040", go = 0.86, over = 1.2},
 }
 # What's new after which floor. The higher the player gets, the wilder the item is, and the first item of each kind is a present.
-const UNLOCKS := {1: "drone", 2: "kamikaze", 3: "pit", 4: "judge", 5: "mech", 7: "apache"}
+const UNLOCKS := {1: "drone", 2: "kamikaze", 3: "pit", 4: "judge", 5: "mech", 6: "hook", 7: "apache"}
 # Where the item in the player's hands is, as the player's eyes see the item: [when, where, turned]
 # Pulling the cord of a generator: when the player's hand has the cord, when the player has pulled the cord all the way, when the next pull may come and when
 # your gun is back.
@@ -65,7 +67,11 @@ func add(id: String) -> void:
 func keys() -> void:
 	for i in SLOTS:
 		if Input.is_action_just_pressed("kit%d" % (i + 1)) and have[i]:
-			if me.hands_full() or not me.holds.free_for("pocket"):
+			if have[i] == "hook": # hook.gd asks for the key while the player falls
+				if me.edge.how != "falls":
+					me.arena.play("deny")
+					me.arena.hud.announce("NOT YET\nthe hook is for when you fall off the tower", true)
+			elif me.hands_full() or not me.holds.free_for("pocket"):
 				me.arena.play("deny")
 			elif have[i] == "mech" and me.arena.is_cleared():
 				me.arena.play("deny")
@@ -409,7 +415,7 @@ static func model(id: String) -> Node3D:
 		var grip := Node3D.new()
 		grip.add_child(Arena.mesh_box(Vector3(0.2, 0.045, 0.045), Arena.matte(Color("8a4a1c"))))
 		return grip
-	return {drone = Quad, kamikaze = Dart, apache = Gunship, pit = Pit, judge = Judge}[id].model() if id != "mech" else Mech.Look.toy()
+	return {drone = Quad, kamikaze = Dart, apache = Gunship, pit = Pit, judge = Judge, hook = Hook}[id].model() if id != "mech" else Mech.Look.toy()
 
 # Every frame of one that a friend flies: only what turns.
 static func turn(machine: Node3D, id: String, delta: float) -> void:
