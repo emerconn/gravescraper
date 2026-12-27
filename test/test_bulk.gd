@@ -6,6 +6,7 @@ const Bulk := preload("res://game/bulk.gd")
 
 func _initialize() -> void:
 	await on_foot()
+	await elsewhere()
 	await in_the_coffin()
 	await finish()
 
@@ -192,6 +193,89 @@ func on_foot() -> void:
 	await frames(60)
 	check(nearest(p, one) > 0.7 and p.position.distance_to(Vector3(18, p.position.y, 26)) < 0.5, "one that comes up inside you goes, not you (%.2f m, you moved %.2f)" % [nearest(p, one), p.position.distance_to(Vector3(18, p.position.y, 26))])
 	await go(a, p)
+	a.free()
+
+# Right at an edge, on a floor that leans, on the stairs, and those that aren't on the floor at all.
+func elsewhere() -> void:
+	var a: Node3D = await new_game(true)
+	var p = a.player
+	a.timer = INF
+	p.god = true
+	await go(a, p)
+	var one = dummy(a, ahead(p, 2.0) + Vector3.UP * 2.2, "floater")
+	Input.action_press("forward")
+	await frames(50)
+	check(p.position.z < 23.5, "you walk under the bloated (%.1f m)" % (26 - p.position.z))
+	await go(a, p)
+	one = dummy(a, ahead(p, 2.0), "crow")
+	Input.action_press("forward")
+	await frames(50)
+	check(p.position.z < 23.5, "a crow doesn't hold you up (%.1f m)" % (26 - p.position.z))
+	# With its back to the edge
+	var there: Array = p.edge.nearest(0)
+	var out: Vector3 = there[1].off if there[1] is Dictionary and "off" in there[1] else Vector3.ZERO
+	for runs in [false, true]:
+		await go(a, p, there[0] - out * 3.2)
+		p.rotation.y = atan2(-out.x, -out.z)
+		one = dummy(a, there[0] - out * 0.7)
+		one.attack = 999
+		var least := 99.0
+		Input.action_press("forward")
+		if runs:
+			Input.action_press("sprint")
+		for i in 100:
+			await physics_frame
+			least = minf(least, nearest(p, one))
+		check(least > 0.6 and p.edge.how == "" and p.is_on_floor(), "at the edge you never end up in it, nor over it (%.2f m, %s)" % [least, "running" if runs else "walking"])
+	# On the way up, with somebody on the steps
+	await go(a, p)
+	a.wave = 1
+	a.to_spawn = 0
+	a.floor_cleared()
+	await frames(150)
+	var st: Dictionary = a.stairs_of(1)
+	p.position = stairs_foot(a, 1) + Vector3(1, 0, 0)
+	p.rotation.y = 0 if st.up < 0 else PI
+	var on: Vector3 = p.position - p.basis.z * 5
+	var step: Dictionary = a.ray(on + Vector3.UP * 5, on + Vector3.DOWN, a.SOLID)
+	if step:
+		one = dummy(a, step.position + Vector3.UP * 0.05)
+		one.attack = 999
+	await frames(10)
+	Input.action_press("forward")
+	var secs := 0.0
+	while a.next and secs < 12:
+		await physics_frame
+		secs += 1 / 60.0
+	check(step and a.wave == 2, "nobody on the stairs keeps you down there (%.1f s, %s)" % [secs, step.get("position", "no step")])
+	Input.action_release("forward")
+	a.free()
+	# On a floor that leans
+	a = await new_game()
+	p = a.player
+	p.god = true
+	await hang(a)
+	var worst := 0.0
+	for way in [Vector3.FORWARD, Vector3.RIGHT]:
+		clear(a)
+		a.alive = 50
+		p.position = Vector3(18, 0, 16)
+		p.velocity = Vector3.ZERO
+		a.crane.leans = [Vector3.RIGHT, 9] # and it stays like that
+		a.lean.to(Vector3.RIGHT, 9)
+		await frames(200)
+		p.position = Vector3(18, 0, 16)
+		p.rotation.y = atan2(-way.x, -way.z)
+		one = dummy(a, p.position + way * 2.0)
+		one.attack = 999
+		var least := 99.0
+		Input.action_press("forward")
+		for i in 90:
+			await physics_frame
+			least = minf(least, nearest(p, one))
+		Input.action_release("forward")
+		worst = maxf(worst, 1.0 - least)
+	check(a.lean.far > 6 and worst < 0.4, "nor through one on a floor that leans (%.1f degrees, %.2f m)" % [a.lean.far, 1.0 - worst])
 	a.free()
 
 func in_the_coffin() -> void:

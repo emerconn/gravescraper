@@ -703,6 +703,36 @@ func put(kind: String, at: Vector3, whom: int) -> Node3D:
 	a.coop.born(e, whom, a.to_spawn)
 	return e
 
+# Each of them runs into one that hunts the other (bulk.gd), and it's down for both.
+func runs_into_one() -> void:
+	var p = a.player
+	var open := func(c: Vector2i) -> bool: return range(5).all(func(k: int) -> bool: return a.map.get(c - Vector2i(0, k), " ") == "." and not a.Floors.near_stairs(c - Vector2i(0, k)))
+	var from: Array = a.map.keys().filter(open)
+	from.sort_custom(func(b: Vector2i, c: Vector2i) -> bool: return b.x < c.x)
+	var c: Vector2i = from[0] if who == 0 else from[-1]
+	await all_at("one in each way")
+	var one := put("walker", a.cell_center(c.x, c.y - 2) + Vector3.UP * a.floor_y(a.wave), 1 - who)
+	one.speed = 0.0
+	await wait(0.2)
+	p.god = false # or he'd never be out of breath
+	p.velocity = Vector3.ZERO
+	p.position = one.position + Vector3(0, 0.05, 2.6)
+	p.rotation.y = 0
+	p.stamina = 1.0
+	Input.action_press("forward")
+	Input.action_press("sprint")
+	var down := await until(func() -> bool: return not one.parts.is_empty(), 3)
+	Input.action_release("forward")
+	Input.action_release("sprint")
+	p.god = true
+	check(down and p.stamina < 0.95, "run into one that hunts your friend, and it goes down (%.2f breath left)" % p.stamina)
+	await all_at("both are down")
+	await wait(3)
+	await same("and get up again")
+	one.hurt(9999)
+	await until(func() -> bool: return a.coop.roll.is_empty(), 6)
+	await all_at("and gone")
+
 # The ones that are more than a pose.
 func kinds() -> void:
 	await in_order([0, 1])
@@ -816,6 +846,8 @@ func kinds() -> void:
 	for e in a.coop.roll.values():
 		if e.whose == who:
 			e.hurt(99999)
+	await until(func() -> bool: return a.coop.roll.is_empty(), 6)
+	await runs_into_one()
 	await wait(0.6)
 	check(await until(func() -> bool: return a.coop.roll.is_empty(), 6), "and can be killed again (%d left)" % a.coop.roll.size())
 	await all_at("killed")

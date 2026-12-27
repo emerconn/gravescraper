@@ -69,10 +69,13 @@ func step(delta: float) -> void:
 	m.me.shake = maxf(m.me.shake, 0.22 * u)
 	if by >= 0:
 		wrestles()
-	elif foe.parts:
+	elif foe.parts and foe.pieces.size() > 10:
 		hangs(delta)
 	else:
-		foe.position = foe.position.lerp(m.claw() - Vector3.UP * 0.2, 0.5)
+		foe.held = 1.0
+		foe.held_at = m.claw()
+		if not foe.parts:
+			foe.position = foe.position.lerp(m.claw() - Vector3.UP * 0.2, 0.5)
 	if notch < 3 and t > NOTCHES[notch] and (foe.parts or by >= 0):
 		closes()
 	if notch > 0 and randf() < delta * 5 * notch: # it runs out between the hooks

@@ -1281,7 +1281,7 @@ func hits_home(holds: bool) -> void:
 	arena.play("hammer_blow")
 	me.shake = maxf(me.shake, 0.8)
 	var first: Node3D = found[0][1]
-	if holds and not first.boss and first.frozen <= 0:
+	if holds and not first.boss and first.frozen <= 0 and not (first.kind == "brute" and (first.parts or first.crawling)): # it can't lift one that lies there
 		take_hold(first)
 		found.pop_front()
 	for k in mini(found.size(), 5):
@@ -1350,6 +1350,8 @@ func crush() -> void:
 	e.held = 0
 	e.kick = -me.basis.z * 2 + Vector3.UP * 2
 	e.hurt(e.health + e.max_health * 2)
+	if is_instance_valid(e) and e.health > 0: # that was only its stone (gargoyle.gd)
+		e.hurt(e.health + e.max_health * 2)
 	if e.pieces and e.health <= 0 and not e.burst:
 		arena.later.append([e.get_instance_id(), "blow_apart", [0.95]])
 

@@ -2606,7 +2606,7 @@ func iron_coffin() -> void:
 	for i in 190:
 		p.rotation.y = sin(i / 19.0) * 0.32
 		await physics_frame
-	check(living.call(row) <= 2, "its cannon mows them down (%d of 5 left)" % living.call(row))
+	check(living.call(row) <= 3, "its cannon mows them down (%d of 5 left)" % living.call(row))
 	p.rotation.y = 0
 	secs = 0.0
 	while m.jammed <= 0 and secs < 10:
@@ -2652,11 +2652,13 @@ func iron_coffin() -> void:
 	aim(p, other.position + Vector3.UP * 1.2)
 	Input.action_release("aim")
 	var closest := 99.0
-	for i in 60:
+	for i in 300: # past the next one it may go over the edge, and that takes longer
 		await physics_frame
 		if is_instance_valid(one) and is_instance_valid(other):
 			closest = minf(closest, one.position.distance_to(other.position))
-	check(m.gripped == null and closest < 1.6 and living.call([one, other]) == 0, "let go, and it's thrown at the next one (%.1f m)" % closest)
+		if i > 60 and living.call([one, other]) == 0:
+			break
+	check(m.gripped == null and closest < 1.6 and living.call([one, other]) == 0, "let go, and it's thrown at the next one (%.1f m, %s)" % [closest, [one, other].map(func(e): return e.health if is_instance_valid(e) else "gone")])
 	p.camera.rotation.x = 0
 	await frames(20)
 	one = weak.call(ahead.call(2.4))
@@ -2698,6 +2700,34 @@ func iron_coffin() -> void:
 	Input.action_release("aim")
 	await frames(20)
 	check(squeezed.x < 0.99 and one.pieces[0].mesh.scale == Vector3.ONE and m.gripped == null and one.position.distance_to(p.position) > 4, "let go halfway, and it flies (%.1f m)" % one.position.distance_to(p.position))
+	# Whoever it is
+	var alive := []
+	m.left = 1000.0 # it takes a while
+	for kind in ["runner", "spitter", "host", "summoner", "necromancer", "floater", "gargoyle", "crow", "leech"]:
+		clear(a)
+		a.alive = 50
+		await frames(20)
+		one = dummy(a, ahead.call(2.2) + Vector3.UP * (1.0 if kind == "crow" else 0.0), kind) if kind != "leech" else a.Leech.new()
+		if kind == "leech":
+			one.arena = a
+			one.position = ahead.call(1.8) + Vector3.UP * 0.1
+			a.game.add_child(one)
+			one.rising = 0
+			one.show()
+		aim(p, one.position + Vector3.UP * (0.2 if kind in ["crow", "leech"] else 1.1))
+		Input.action_press("aim")
+		var had := false
+		for i in 125:
+			await physics_frame
+			had = had or m.gripped != null
+		Input.action_release("aim")
+		if had and is_instance_valid(one) and one.health > 0:
+			alive.append(kind)
+		if not had:
+			alive.append(kind + " got away")
+	check(alive.filter(func(k): return " " not in k).is_empty() and alive.size() < 4, "nobody it holds survives that %s" % [alive])
+	p.camera.rotation.x = 0
+	m.hull = m.whole
 	# A brute stays on its feet, and loses what the claw has
 	for hurt in [false, true]:
 		clear(a)

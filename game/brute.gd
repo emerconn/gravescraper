@@ -722,7 +722,7 @@ func rattle(at: Vector3, reach_of: float, hard: float) -> void:
 # --- What bosses of this weight share ---
 
 func calm() -> bool:
-	return act == "walk" and winded <= 0 and super()
+	return act == "walk" and winded <= 0 and seized < 0 and super()
 
 func taken_over() -> void:
 	act = "walk"
