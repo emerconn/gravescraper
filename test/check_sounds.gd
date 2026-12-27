@@ -34,7 +34,7 @@ func _initialize() -> void:
 		var a: Node3D = load("res://game/arena.tscn").instantiate()
 		a.need_mouse = false
 		a.tower_seed = 1
-		if scenes[i] in ["miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop"]:
+		if scenes[i] in ["miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd"]:
 			strip(a) # the same clear lane as slips in test_fps.gd
 		if scenes[i] == "brute_rush":
 			a.Floors.generate(a.tower_seed, 1)[CRATE] = "c" # this floor has no crates
@@ -518,6 +518,33 @@ func encounter(a, which: String) -> bool:
 				"vault":
 					await create_timer(1.56).timeout
 					assert("vault_air" in a.heard and "vault_land" in a.heard)
+		"mill", "mill_crowd":
+			await with(a, p, "teeth")
+			a.alive = 50
+			var bomb = a.carriers.lays("bomb", Transform3D(Basis(), Vector3(18, 0.4, 9)), Vector3.ZERO)
+			await frames(24)
+			aim(p, bomb.position)
+			p.shoot(p.weapon())
+			var low := INF
+			var high := 0.0
+			for i in 39:
+				await physics_frame
+				var cut = get_first_node_in_group("playing_mill_steel")
+				if cut:
+					low = minf(low, cut.pitch_scale)
+			assert(p.caught.has(bomb) and bomb.mood == "held", str(p.caught, bomb.mood, p.position, bomb.position, a.heard.keys()))
+			if which == "mill_crowd":
+				for i in 10:
+					put.call("walker", (i % 2 * 2 - 1) * (2.2 + i * 0.14), -3 - i * 0.51)
+			for i in 167:
+				await physics_frame
+				assert(get_node_count_in_group("playing_mill_steel") <= 3)
+				var cut = get_first_node_in_group("playing_mill_steel")
+				if cut:
+					high = maxf(high, cut.pitch_scale)
+			assert(low < 0.89 and high > 1.32, str([low, high]))
+			assert("cut_through" in a.heard and "ignition" in a.heard)
+			assert(not get_first_node_in_group("playing_mill_steel"))
 		"blade_bomb", "blade_load", "chain_bomb", "tight_chain":
 			await with(a, p, "tether")
 			a.alive = 50

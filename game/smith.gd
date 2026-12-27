@@ -792,7 +792,11 @@ func mill(delta: float) -> void:
 	var e = up[int(clock / 0.07) % up.size()]
 	if not e is Arena.Enemy: # a warhead. The saw grinds on the warhead just the same, until the warhead has had enough
 		spark(e.position + Vector3(randfn(0, 0.15), randfn(0, 0.15), randfn(0, 0.15)), 16, 0.05)
-		sound("iron_wall", e.position, randf_range(1.3, 1.7), -4)
+		var depth := clampf(float(e.get_meta("ground", 0)) / GRINDS, 0, 1)
+		if depth < 1:
+			sound("mill_steel", e.position, lerpf(0.69, 1.57, depth), lerpf(-6, 2, depth))
+		else:
+			sound("cut_through", e.position)
 		e.set_meta("ground", e.get_meta("ground", 0) + 1)
 		if e.get_meta("ground") > GRINDS:
 			e.shot()

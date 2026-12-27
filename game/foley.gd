@@ -2725,3 +2725,14 @@ static func chain_cuts(r: Dictionary) -> void:
 		blow(0.06, 0.124, 1.12, 2370, 103), ring(0.063, 0.174, 1.22, 721), ring(0.068, 0.227, 0.99, 1411),
 		ring(0.096, 0.154, 0.86, 2611), ring(0.123, 0.23, 1.16, 1230)]), 0.47)
 	r.links_taut.delay = 0.042
+
+static func saw_teeth(r: Dictionary) -> void:
+	r.cut_through = take("shatter", mix([blow(0, 0.15, 1.48, 6120, 158), ring(0, 0.21, 0.93, 964),
+		ticks(0.01, 0.21, 0.71, 2702, 12, 1), sweep(0.015, 0.31, 1.15, 5860, 734, 0.12), ring(0.03, 0.321, 0.86, 1914)]), 0.61)
+	r.mill_steel = []
+	for tooth in 4:
+		var hz := randf_range(701, 877)
+		r.mill_steel.append(take("grind", mix([sweep(0, 0.171, 1.14, 1370, 4410, 0.42),
+			ring(0.008, 0.168, 0.88, hz), ring(0.046, 0.148, 0.93, hz * 1.83),
+			ticks(0, 0.14, 0.68, 2840, 16, 0.89),
+			{t = [[0, 0.164, 0.62, 294, 363, 0.012, 11]]}]), 0.54))
