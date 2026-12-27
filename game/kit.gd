@@ -47,6 +47,8 @@ var flying: Array[Node3D] = [] # what's out there, as many as you like
 var how := "" # what you're setting off, or "soda", and empty when your hands are free
 var soda := "" # which can the player is drinking, until the drink is down
 var t := 0.0
+var pulls := INF # seconds the player's hand has been in the soda machine (soda.gd)
+var stood := Transform3D() # and where the can stood
 var slot := 0
 var prop: Node3D
 var happened := {}
@@ -84,11 +86,15 @@ func begin(i: int) -> void:
 	slot = i
 	take_up(have[i], Gunship.flare_model() if have[i] in ["apache", "mech"] else model(have[i]))
 
-# A can from the machine.
-func drink(id: String) -> void:
+# A can from the machine. stood_at: where that can stands in the machine, if there is a machine.
+func drink(id: String, stood_at: Variant = null) -> void:
 	arena = me.arena
 	soda = id
+	pulls = 0.0 if stood_at is Transform3D else INF
 	take_up("soda", Soda.can(id))
+	if stood_at is Transform3D and how == "soda":
+		stood = stood_at
+		prop.global_transform = stood
 
 func pull_cord(goal: Node3D, i: int) -> void:
 	arena = me.arena

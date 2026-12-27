@@ -4843,9 +4843,14 @@ func gore() -> void:
 			sodas.use()
 			check(a.cash == 2499 and p.kit.how == "", "too dear")
 			a.cash = 6000
+			var shelf: Vector3 = sodas.cans[0].global_position
 			sodas.use()
 			check(a.cash == 3500 and p.hands_full() and p.perks.is_empty(), "the player pays, and drinks the soda before the soda does anything")
-			await frames(170)
+			await frames(12)
+			check(p.kit.prop.global_position.distance_to(shelf) < 0.02 and not sodas.cans[0].visible and sodas.cans[1].visible, "the can the hand reaches for is the can on the shelf, and there is no second one (%.2f m off)" % p.kit.prop.global_position.distance_to(shelf))
+			await frames(30)
+			check(p.grabbing[1].global_position.distance_to(p.kit.prop.global_position) < 0.2 or p.grabbing[0].global_position.distance_to(p.kit.prop.global_position) < 0.2, "and a hand pulls the can out")
+			await frames(155)
 			check(p.perks == ["skull"] and p.max_health == 175 and p.health == 175 and not p.hands_full() and p.grabbing.is_empty(), "three gulps later the soda works, and the player's hands are free")
 			sodas.use()
 			check(a.cash == 3500, "one of each is enough")
@@ -4858,6 +4863,8 @@ func gore() -> void:
 			p.perks.clear()
 			p.max_health = 100
 			p.health = 100
+			await frames(2)
+			check(not sodas.cans[3].visible and sodas.blocked() == "That can is gone", "a can once taken never comes back into the machine")
 			stands.redeal[0].use()
 			check(a.deals == 1, "nothing to dig for once you've chosen")
 	p.perks.clear()

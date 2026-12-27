@@ -25,6 +25,12 @@ const MOVES := [[0.0, Vector3(-0.2, -0.7, -0.3), Vector3(0.5, 0, 0.4)], [0.26, V
 	[1.55, Vector3(-0.012, -0.045, -0.205), Vector3(1.75, 0, 0)], [1.85, Vector3(-0.06, -0.12, -0.42), Vector3(0.15, 0.3, 0.1)], [CRUSHED, Vector3(-0.06, -0.13, -0.43), Vector3(0.1, 0.2, 0.15)], [2.16, Vector3(-0.2, -0.05, -0.36), Vector3(0.6, 0.4, 0.4)], [THROWN, Vector3(-0.28, 0.06, -0.62), Vector3(-0.6, 0.4, 0.2)]]
 const BACK := [[0.0, 0.0], [0.6, 0.0], [AT_MOUTH, 0.16], [1.5, 0.42], [1.9, 0.0]] # how far your head goes
 
+# Before all that the player's hand reaches into the machine, closes round the can that stands there, and pulls that can out (the user: the real can, no
+# copy). Seconds in all, and the share of that until the hand has the can. In the machine the cans are big, so the can gets smaller on the way.
+const PULLS := 0.75
+const GRABS := 0.45
+const PULLED := 0.26 # and there in MOVES the player goes on
+
 static var made := {} # built once
 
 static func sold() -> Array:
@@ -56,6 +62,9 @@ static func can(id: String) -> MeshInstance3D:
 
 # Two hands and a can. The perk is yours with the last gulp, or when something stops you before that.
 static func drink(kit: RefCounted, delta: float) -> void:
+	if kit.pulls < PULLS:
+		pull_out(kit, delta)
+		return
 	var me: CharacterBody3D = kit.me
 	var arena: Node3D = kit.arena
 	var t: float = kit.t
@@ -109,6 +118,31 @@ static func drink(kit: RefCounted, delta: float) -> void:
 			arena.coop.net.tell("falls", ["can " + id, 0, me.camera.global_basis * (Vector3(-3.5, 2.2, -5) * flip) + me.velocity])
 		prop.queue_free()
 		kit.prop = null
+
+static func pull_out(kit: RefCounted, delta: float) -> void:
+	var me: CharacterBody3D = kit.me
+	kit.pulls += delta
+	kit.t = PULLED
+	var u: float = clampf(kit.pulls / PULLS, 0, 1)
+	var eyes: Transform3D = me.camera.global_transform
+	var other := int(me.graft.worn())
+	var flip := Vector3(1 - 2 * other, 1, 1)
+	var at: Array = Armory.along(MOVES, PULLED)
+	var home := eyes * Transform3D(Basis.from_euler(at[1] * Vector3(1, flip.x, flip.x)), at[0] * flip)
+	var s := smoothstep(GRABS, 1.0, u)
+	var can_at: Transform3D = kit.stood.interpolate_with(home, s)
+	kit.prop.global_transform = can_at
+	var big := can_at.basis.get_scale().y
+	var left: Node3D = me.grabbing[1 - other]
+	var grip: Vector3 = eyes.affine_inverse() * can_at.origin + Vector3(-0.035, -0.01, 0.025) * flip * lerpf(big, 1.0, s * s)
+	left.position = left.position.lerp(grip, 1 - exp(-delta * (13 if u < GRABS else 40)))
+	left.rotation = Vector3(0.35, -0.35 * flip.x, -0.5 * flip.x)
+	var right: Node3D = me.grabbing[other]
+	right.position = Vector3(0.36, -0.8, -0.3) * flip
+	if u >= GRABS and kit.pulls - delta < GRABS * PULLS: # the can comes off the shelf
+		me.arena.play("can_tray", kit.stood.origin)
+		me.wrist.speed += Vector3(0.4, -0.5, 0)
+		me.body.speed.z += 0.25
 
 static func give(kit: RefCounted) -> void:
 	if kit.soda == "":

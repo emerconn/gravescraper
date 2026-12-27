@@ -40,6 +40,7 @@ var press: Press # Pack-a-Punch
 var offers := {} # the other floor, or nothing for the usual one
 var cans: Array[MeshInstance3D] = [] # in the soda machine, and the light behind each
 var lamps: Array[MeshInstance3D] = []
+var taken: Array[String] = [] # sodas that the player has pulled out of this machine
 var hole: Hole # in the mystery box
 var paid := false # the box is the player's until the player has got something out of the box, or the box has got the player
 var dark: RefCounted # and what's in there then (dark.gd)
@@ -767,7 +768,7 @@ func _physics_process(delta: float) -> void:
 			var mine: bool = arena.shop == self and item == sold[k]
 			cans[k].rotation.y = cans[k].rotation.y + delta * 2.4 if mine else lerp_angle(cans[k].rotation.y, 0.25 * (1.5 - k), 0.1)
 			cans[k].scale = cans[k].scale.lerp(Vector3.ONE * (5.0 if mine else 4.4), 0.2)
-			cans[k].visible = sold[k] not in arena.player.perks
+			cans[k].visible = sold[k] not in arena.player.perks and sold[k] not in taken
 			lamps[k].visible = cans[k].visible and (mine or randf() > 0.015)
 	if kind == "bench":
 		restock()
@@ -850,6 +851,8 @@ func blocked() -> String:
 		"soda":
 			if item in p.perks:
 				return "You've had a %s" % PERKS[item].name
+			if item in taken:
+				return "That can is gone"
 		"bench":
 			var held: Dictionary = p.weapon()
 			if held.has("away"):
@@ -978,8 +981,10 @@ func use() -> void:
 				offer.gives()
 				sink(Offer.GIVES)
 		"soda":
-			arena.play("can_tray", global_position)
-			p.kit.drink(item)
+			var k: int = Soda.sold().find(item)
+			taken.append(item)
+			p.kit.drink(item, cans[k].global_transform)
+			cans[k].hide()
 		"way":
 			arena.choose_way(offers)
 		"kit":
