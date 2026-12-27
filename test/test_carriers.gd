@@ -155,6 +155,12 @@ func blades(a, p) -> void:
 		else:
 			p.shoot(p.weapon())
 			await frames(25)
+		# A waist cut can leave a live crawler. The shell must still be on the
+		# carrier. Finish the kill to check the same intact drop in both cases.
+		if how == "front" and is_instance_valid(e) and e.health > 0:
+			check(e.crawling and e.pieces[e.HIPS].has("gone") and e.gear and e.gear.still_worn() and not warhead(a), "the cut took only the legs and left the warhead on the carrier")
+			a.slay(e)
+			await frames(2)
 		var w = warhead(a)
 		said.append(w.mood if w else "gone" if a.awe <= 0 else "up")
 		a.awe = 0.0
@@ -239,22 +245,29 @@ func warheads(a, p) -> void:
 	check(w != null and e.gear == null and e.pieces[11].has("gone"), "kill the carrier and the warhead falls off the carrier's back")
 	await frames(200)
 	check(is_instance_valid(w) and w.mood == "lies" and w.linear_velocity.length() < 0.15 and w.position.y < 1.1 and w.position.y > 0.1 and a.city.kaboom.count == kabooms, "the warhead comes to rest on the floor (%.2f m/s, %.2f m high) and waits" % [w.linear_velocity.length(), w.position.y])
+	# An arm left by the scythe can take F before the warhead.
+	for limb in get_nodes_in_group("arms"):
+		limb.free()
 	# Roll the warhead, kick the warhead
 	p.position = w.position * Vector3(1, 0, 1) + Vector3(0, 0, -1.5)
 	aim(p, w.position)
 	await frames(3)
 	check("Roll" in p.grabs.tag() and p.grabs.more().size() == 2, "the tag says what you can do with the warhead (%s)" % p.grabs.tag())
 	var was: Vector3 = w.position
+	a.heard.erase("shell_push")
 	await press("use")
 	await frames(40)
+	check("shell_push" in a.heard, "F sounds a shove against the casing")
 	check(w.position.distance_to(was) > 1.0, "F rolls the warhead (%.1f m)" % w.position.distance_to(was))
 	await frames(100)
 	p.position = w.position * Vector3(1, 0, 1) + Vector3(0, 0, -1.5)
 	aim(p, w.position)
 	await frames(2)
 	was = w.position
+	a.heard.erase("shell_boot")
 	await press("melee")
 	await frames(40)
+	check("shell_boot" in a.heard, "V sounds a boot striking the casing")
 	check(w.position.distance_to(was) > 2.0 and w.mood == "lies" and a.city.kaboom.count == kabooms, "V kicks the warhead (%.1f m), and that doesn't set the warhead off" % w.position.distance_to(was))
 	await frames(120)
 	# One shot

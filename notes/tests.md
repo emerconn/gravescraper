@@ -41,6 +41,8 @@ How to run the suites is in [AGENTS.md](../AGENTS.md). This note says what each 
 
 - `--fight=leave_fire,leave_coffin,leave_stairs,stair_seal` changes floor during a burning cry, a moving lid and rising stone, then finishes the climb normally. No more callbacks from a discarded floor.
 
+- In `carry` a horizontal scythe cut can take just the legs. Check that the crawler still has the warhead before finishing the kill. Clear loose arms before checking F and V on the dropped shell, since a club in reach can take F. The suite checks both sound calls and both distances. Listen with `--fight=bomb_boot,blade_bomb,blade_load`.
+
 ## Files
 
 | File | What the file does |
