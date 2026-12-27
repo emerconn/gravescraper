@@ -125,6 +125,12 @@ var asked := -1 # the friend who reached for you while you were still on your wa
 var by := -1 # and the one who has you by the wrist
 var by_for := 0.0
 var helping: Wrist # and the one you have
+# Letting go, where the tower is still under the player
+var under := "" # "deck": a walkway, "floor": the next floor down, through a shaft. Empty over the street
+var under_at := Vector3.INF # the place on the edge that `under` was asked for
+var chosen := false # the player let go on purpose
+var lands := false # and is on the way down
+var falls_for := 0.0 # seconds since then
 var levels := 0.0 # seconds in which your eyes come up again after that
 
 func _init(player: CharacterBody3D) -> void:
@@ -303,6 +309,10 @@ func watch(delta: float) -> void:
 		stopped = false
 	if me.is_on_floor():
 		jumped = false
+		if lands and falls_for > 0.1: # on one knee. Before that the player's body still remembers the floor from before the ledge
+			lands = false
+			me.fall.lands(0.8, me.velocity)
+	falls_for = falls_for + delta if lands else 0.0
 	if how or me.suit or me.down or arena.over or me.flight.how: # flight.gd has another way of getting the player here
 		pinned = 0.0
 		return
@@ -424,6 +434,9 @@ func goes(e: Dictionary, what: String) -> bool:
 	off = e.off
 	side = e.side
 	along = Vector3.UP.cross(off)
+	under_at = Vector3.INF
+	chosen = false
+	lands = false
 	high = e.high
 	deep = e.deep
 	floor_no = e.no
@@ -658,6 +671,9 @@ func hang(delta: float) -> void:
 			pull_up()
 		elif not swings_up():
 			jerks(0.4)
+	if t > 0.3 and by < 0 and Input.is_action_just_pressed("dodge") and below_hand() != "":
+		drops()
+		return
 	if arena.collapse and Input.is_action_just_pressed("dodge"): # on the way down letting go is a way as well (collapse.gd)
 		lets_go()
 		return
@@ -982,6 +998,61 @@ func let_go() -> void:
 	ends()
 
 # --- Down ---
+
+# What is under the player's hand: a walkway of this floor, the floor below at the bottom of a shaft, or only the street. The user: inside
+# the tower the player must be able to let go and fall, on the outside never. With friends only onto a walkway, because floors change for
+# everybody together.
+func below_hand() -> String:
+	if under_at.is_finite() and under_at.distance_to(top(s)) < 0.3:
+		return under
+	under_at = top(s)
+	under = ""
+	if arena.collapse or arena.crane or arena.over or not in_shaft(cell_at(s) + side):
+		return under
+	if arena.ray(top(s) + off * 0.6, top(s) + off * 0.6 + Vector3.DOWN * (Arena.Rig.HIGH * 2 + 1), Arena.SOLID):
+		under = "deck"
+	elif arena.wave > 1 and not arena.coop:
+		under = "floor"
+	return under
+
+# Whether that empty cell is a hole with floor all around, and not the air beside the tower.
+func in_shaft(from_cell: Vector2i) -> bool:
+	var seen := {from_cell: true}
+	var next: Array[Vector2i] = [from_cell]
+	while next:
+		var c: Vector2i = next.pop_back()
+		if arena.map.get(c, " ") != " ":
+			continue
+		if not arena.area.has_point(c):
+			return false
+		for way: Vector2i in Arena.Floors.WAYS:
+			if c + way not in seen:
+				seen[c + way] = true
+				next.append(c + way)
+	return true
+
+# The player lets go on purpose.
+func drops() -> void:
+	crumbs(top(s), 14, off, 2.0)
+	arena.play("glove_off", null, 1.15)
+	if below_hand() == "floor":
+		chosen = true
+		me.last.falls_from(self)
+		leave_them()
+		how = "falls"
+		t = 0.0
+		from = eyes
+		pitch_left = clampf(-0.9 - me.camera.rotation.x, -1.2, 0.4) # down, where the player is going
+		yaw_left = 0.0
+		turned = 0.0
+		return
+	var at: Vector3 = eyes - Vector3.UP * me.EYES
+	var out := off
+	ends()
+	me.position = at
+	me.velocity = out * 0.6 + Vector3.DOWN * 1.5
+	yours()
+	lands = true
 
 # The player's hand comes off the stone. The long fall belongs here (last.gd, once the long fall is there): until then the fall is short, dark, and
 # you come to by the stairs, badly hurt.
@@ -1395,13 +1466,19 @@ func says() -> String:
 		if one.warns() and untold(one.warns()):
 			return {boot = "[A / D] Move your hand", acid = "[A / D] Get out from under the enemy"}[one.warns()]
 	if blocked() or w or not untold("climb"):
-		return ""
+		return down_there()
 	return "[SPACE] Pull yourself up" if room() != Vector3.INF else "[A / D] There's no way up here"
 
 func untold(what: String) -> bool:
 	return arena.hud.learnt(what) < TEACHES
 
+# The same way out for the paper tag.
+func down_there() -> String:
+	return {deck = "[C] Let go: a walkway is under you", floor = "[C] Let go: the next floor is under you"}.get(below_hand(), "")
+
 func more() -> Array:
+	if below_hand() != "" and says() != down_there():
+		return [down_there()]
 	return ["Or shoot the enemy who stands there"] if above.any(func(w: Tread) -> bool: return w.warns() == "boot") and not in_reach() else []
 
 # --- A friend's hand ---

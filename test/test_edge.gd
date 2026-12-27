@@ -9,7 +9,7 @@ func _initialize() -> void:
 	a.timer = INF
 	clear(a)
 	var began := Time.get_ticks_msec()
-	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["not_by_walking", "past_lamps", "over_it", "how_long", "in_every_hand", "their_boots", "by_the_ankle", "up_over_them", "all_of_them", "the_brute", "from_below", "on_your_leg", "caught", "holes", "in_the_middle", "the_fall", "everywhere"]:
+	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["not_by_walking", "past_lamps", "over_it", "how_long", "in_every_hand", "their_boots", "by_the_ankle", "up_over_them", "all_of_them", "the_brute", "from_below", "on_your_leg", "caught", "holes", "letting_go", "in_the_middle", "the_fall", "everywhere"]:
 		await call(part, again if again else a, (again if again else a).player)
 		print("TIME ", part, " ", (Time.get_ticks_msec() - began) / 1000)
 	if again:
@@ -971,3 +971,73 @@ func everywhere(before, _p) -> void:
 					p.edge.ends()
 	check(none.is_empty(), "every floor has edges to go over %s" % [none])
 	check(tried > 50 and bad.is_empty(), "over %d edges on 14 floors and up again %s" % [tried, bad.slice(0, 5)])
+
+# Inside the tower the player lets go of a ledge with C: onto a walkway below, or down the shaft to the next floor. Never on the outside.
+func letting_go(a, p) -> void:
+	var seen := {deck = 0, floor = 0, "" = 0}
+	var wrong := []
+	var tested := {}
+	for n: int in [3, 7, 11, 13]:
+		a.go_to_floor(n)
+		a.timer = INF
+		a.to_spawn = 0
+		clear(a)
+		await frames(4)
+		if not a.rig:
+			continue
+		for d: Vector3i in a.rig.rig.decks.keys().filter(func(d: Vector3i) -> bool: return d.y == 1) + a.map.keys().filter(func(c: Vector2i) -> bool: return p.edge.stands(c, 0)).map(func(c: Vector2i) -> Vector3i: return Vector3i(c.x, 0, c.y)):
+			for way: Vector2i in a.Floors.WAYS:
+				if a.map.get(Vector2i(d.x, d.z) + way, " ") != " " or p.edge.stands(Vector2i(d.x, d.z) + way, d.y):
+					continue
+				var out := Vector3(way.x, 0, way.y)
+				var at: Vector3 = a.cell_center(d.x, d.z) + out * 0.5 + Vector3.UP * (a.floor_y(n) + a.Rig.HIGH * d.y)
+				var e: Dictionary = p.edge.find(at, out)
+				if not e:
+					continue
+				p.edge.ends()
+				p.position = at
+				p.edge.goes(e, "jump")
+				var what: String = p.edge.below_hand()
+				seen[what] += 1
+				var hole: bool = a.rig.rig.holes.any(func(h: Rect2i) -> bool: return h.has_point(Vector2i(d.x, d.z) + way))
+				if hole != (what != ""):
+					wrong.append([n, d, way, what])
+				if tested.get(what, 0) < 2 and not tested.has([n, what]):
+					tested[what] = tested.get(what, 0) + 1
+					tested[[n, what]] = true
+					await drops_from(a, p, n, what)
+					if a.wave != n:
+						a.go_to_floor(n)
+						a.timer = INF
+						a.to_spawn = 0
+						clear(a)
+						await frames(4)
+	p.edge.ends()
+	check(wrong.is_empty() and seen.floor > 5 and seen[""] > 5, "C is offered over every shaft and never over the street %s %s" % [seen, wrong.slice(0, 4)])
+
+func drops_from(a, p, n: int, what: String) -> void:
+	p.health = 100
+	p.god = false
+	p.last.fallen = 0
+	a.alive = 50
+	await frames(80)
+	var tag: String = " ".join([p.edge.says()] + p.edge.more())
+	var high: float = p.position.y
+	Input.action_press("dodge")
+	await frames(2)
+	Input.action_release("dodge")
+	if what == "":
+		check(p.edge.hangs() and "Let go" not in tag, "floor %d: over the street C does nothing, and no tag says so (%s)" % [n, tag])
+		return
+	for i in 60 * 5:
+		await physics_frame
+		if i > 40 and p.edge.how == "" and p.is_on_floor() and not p.edge.lands: # right after a ledge the player's body still remembers the floor
+			break
+	await frames(5)
+	check("[C] Let go" in tag, "floor %d: the tag says so (%s)" % [n, tag])
+	if what == "deck":
+		check(a.wave == n and p.edge.how == "" and p.is_on_floor() and p.position.y < high - 2 and p.health == 100, "and C drops the player onto the walkway below (%.1f m, %d health)" % [high - p.position.y, p.health])
+	else:
+		check(a.wave == n - 1 and p.edge.how == "" and p.is_on_floor() and p.health == 100 - p.last.DROP and p.last.fallen == 0 and p.fall.how in ["", "lands"], "and C drops the player down the shaft, onto the next floor, on one knee (floor %d, %d health, %s, %.1f)" % [a.wave, p.health, p.fall.how, p.position.y - a.floor_y(a.wave)])
+	await frames(80)
+	check(p.fall.how == "" and p.holds.can_you(p.Holds.MOVE) and p.holds.can_you(p.Holds.SHOOT), "and the player can walk and shoot again")

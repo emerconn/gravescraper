@@ -35,6 +35,7 @@ const ENOUGH := 2 # times on one floor. After that the zombies make the dragging
 const GRIPS := {holds = [2.0, 1.4, 1.0, 0.7, 0.5], rakes = 0.95, slows = 0.4, again = 0.55} # seconds you can hold on to something, less each time; how long your hand rakes over the floor and how fast you still go; and seconds in between
 const KICKS := 0.55 # seconds between two
 const HANGS := {grip = [0.36, 0.28, 0.22], health = 12} # what you have left at the edge
+const DROP := 15 # health the player loses by dropping down a shaft on purpose
 const PRICE := [0.34, 0.2] # of your health you come to with: after the first fall, and the second
 const SINKS := {bottom = 2.1, over = 2.75, deep = 0.42} # seconds in the grave until the bottom gives way, and until the player is out of the grave, and metres the player lies under the floor. Any deeper and the player would see the floor from below
 const LIES_SHUT := 2.1 # of what fall.gd does when you land on your back: from there your eyes are shut for another moment
@@ -233,7 +234,7 @@ func drop_stubs() -> void:
 # The floor below is built while the zombies have the player, or while the player hangs there, so the floor is there when the player falls into the floor.
 func prepare() -> void:
 	arena = me.arena
-	if arena.wave < 2 or no_window() or friends() and not together or is_instance_valid(site) and site.number == arena.wave - 1:
+	if arena.wave < 2 or no_window() and not me.edge.chosen or friends() and not together or is_instance_valid(site) and site.number == arena.wave - 1:
 		return
 	site = arena.mason.ask(arena.wave - 1, {remembered = true, dark = true, ready = true}) # the floor below isn't there before the player can't see the floor below any more
 
@@ -1093,7 +1094,7 @@ func falls_from(e: RefCounted) -> bool:
 	enters = {}
 	turns_down = false
 	prepare()
-	through = is_hole(start, off)
+	through = is_hole(start, off) or e.chosen
 	if is_instance_valid(wall):
 		wall.queue_free()
 	wall = Facade.new(arena, start, e.foot, off, along, no_window(), fallen)
@@ -1265,6 +1266,12 @@ func falls_in(delta: float) -> void:
 	var ground: float = Arena.floor_y(arena.wave - 1)
 	me.fall.lids = smoothstep(ground + 1.4, ground + 2.4, e.eyes.y)
 	if e.eyes.y > ground + 1.4:
+		return
+	if e.chosen: # the player let go on purpose, and lands on one knee
+		var where: Vector3 = e.eyes
+		clears_up()
+		how = ""
+		drops_in(where, off)
 		return
 	arena.play("skull_floor", null, 0.76)
 	Arena.Sfx.stunned(arena.get_tree())
@@ -1775,8 +1782,21 @@ func clears_up() -> void:
 
 # --- One floor down ---
 
+# The player let go of a ledge inside the tower on purpose (edge.gd), and is on the floor below: hurt a little, awake and armed. A fall like
+# that isn't one of the falls that cost a whole share of the player's health, and never the last fall.
+func drops_in(from: Vector3, into: Vector3) -> void:
+	var health: int = me.health
+	var falls := fallen
+	arrives_below(from, into, true, true)
+	fallen = falls
+	me.health = health if me.god else maxi(health - DROP, mini(health, 10))
+	me.velocity = Vector3.DOWN * 9
+	me.edge.yours()
+	me.edge.lands = true
+	me.shake = maxf(me.shake, 0.8)
+
 # You're on the floor below. into: which way you were flung.
-func arrives_below(from: Vector3, into: Vector3, by_the_ceiling := false) -> void:
+func arrives_below(from: Vector3, into: Vector3, by_the_ceiling := false, on_purpose := false) -> void:
 	var share: float = PRICE[mini(fallen, PRICE.size() - 1)]
 	if tough:
 		share = maxf(share, 0.5 - 0.15 * fallen)
@@ -1810,17 +1830,20 @@ func arrives_below(from: Vector3, into: Vector3, by_the_ceiling := false) -> voi
 	var spot := inside_near(from, into, by_the_ceiling)
 	me.position = spot + Vector3.UP * (0.05 if not by_the_ceiling else 2.6)
 	me.velocity = Vector3.ZERO
-	me.lose_sodas()
+	if not on_purpose:
+		me.lose_sodas()
 	me.health = maxi(int(me.max_health * share), 8)
 	me.down = false
 	me.stamina = 1.0
-	me.fall.crashes_in(into)
-	me.fall.t = LIES_SHUT # you've been out for a moment
-	me.fall.pace = 1.65
-	me.fall.lids = 0.0
+	if not on_purpose:
+		me.fall.crashes_in(into)
+		me.fall.t = LIES_SHUT # you've been out for a moment
+		me.fall.pace = 1.65
+		me.fall.lids = 0.0
 	var ahead := most_room(spot, into) # you end up with as much of the floor before you as there is
-	me.rotation.y = atan2(-ahead.x, -ahead.z)
-	me.camera.rotation.x = -0.12
+	if not on_purpose: # else nothing turns the player's view
+		me.rotation.y = atan2(-ahead.x, -ahead.z)
+		me.camera.rotation.x = -0.12
 	me.shown.clear()
 	me.shown_was.clear()
 	if by_the_ceiling: # what light there is up there comes down with you
