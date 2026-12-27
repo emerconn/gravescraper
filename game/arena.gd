@@ -69,7 +69,7 @@ const CELL := 2.0
 const WALL_H := 4.0
 const CRATE_H := 1.2
 const PARAPET_H := 1.2
-const ALTAR := Vector2(6.1, 3.4) # where the middle coffin stands: metres beside the way to the steps, and in front of the first step. The whole coffin in one row of cells, or nobody could walk in front of the coffin
+const ALTAR := Vector2(5.6, 0.3) # where the middle coffin stands: metres beside the way to the steps, and in front of the first step. Right at the front corner of the stairs (the user), so the coffins and the stands along the side of the stairs make one yard
 const PARAPET_W := 0.6
 const KERB_H := 0.35
 const FLOOR_H := 6.0
@@ -1877,7 +1877,7 @@ func open_market(left := -1) -> void:
 	if not Floors.one_way(wave + 1) and not memory.note(wave + 1): # there's only one way to a boss, or back to a floor you've been on
 		mason.due = Mason.AHEAD
 		for i in 2:
-			market.append(["way", ["", "other"][i]] + before_stairs(3.05 * (i * 2 - 1), 0.75, 0.5 * (i * 2 - 1)) + [0.7 + i * 0.2])
+			market.append(["way", ["", "other"][i]] + before_stairs(2.95 * (i * 2 - 1), 2.2, 0.5 * (i * 2 - 1)) + [0.7 + i * 0.2])
 	if Offer.needed(player): # the gun comes to the player instead
 		market.append(["gun", Guns.for_floor(wave + 1, rng), Vector3.INF, 0.0, 0.9])
 		stands[0] = ""
@@ -1885,13 +1885,13 @@ func open_market(left := -1) -> void:
 		if stands[i]:
 			market.append([stands[i], Guns.for_floor(wave + 1, rng) if stands[i] == "gun" else "", by_stairs(2.3, -1.5 - i * 2.2), PI / 2 * signf(by_stairs(1, 0).x - by_stairs(0, 0).x), 1.0 + i * 0.15])
 	if picks:
-		market.append(["redeal", ""] + beside_stairs(ALTAR.x + 2.35, ALTAR.y - 0.5, 0.3) + [1.4])
-	market.append(["kit", Player.Kit.for_floor(wave, rng)] + beside_stairs(ALTAR.x + 4.7, ALTAR.y) + [1.5])
+		market.append(["redeal", ""] + beside_stairs(ALTAR.x + 2.35, ALTAR.y - 0.45, 0.3) + [1.4])
+	market.append(["kit", Player.Kit.for_floor(wave, rng)] + beside_stairs(ALTAR.x + 4.4, ALTAR.y) + [1.5])
 	if wave in Player.Kit.UNLOCKS: # once the floor's own announcement has been read
 		get_tree().create_timer(3.4, false).timeout.connect(func() -> void:
 			if next:
 				hud.announce("NEW: %s\n%s" % [Player.Kit.ALL[Player.Kit.UNLOCKS[wave]].name, "the first one is free"]))
-	market.append(["soda", ""] + beside_stairs(ALTAR.x + 7.6, ALTAR.y) + [1.65])
+	market.append(["soda", ""] + beside_stairs(ALTAR.x + 6.9, ALTAR.y - 0.1) + [1.65])
 	if wave % BOSS_EVERY == 0:
 		Toll.hang(self)
 	while Gore.at_once and market:

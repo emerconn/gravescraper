@@ -565,6 +565,8 @@ func brute(a, p) -> void:
 		else:
 			check(p.health < 80 and p.position.z < 2.6, "and the blow sends the player flying (%d health, %.1f m)" % [p.health, 3 - p.position.z])
 	# The weight of the brute
+	for stand in get_nodes_in_group("shops"): # left over from a cleared floor, and in the brute's way
+		stand.free()
 	stand_at(a, p, Vector3(18, 0, 3))
 	b = dummy(a, Vector3(18, 0, 20), "brute")
 	b.speed = 1.6

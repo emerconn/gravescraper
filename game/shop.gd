@@ -619,6 +619,7 @@ func label(text: String, color: Color, at: Vector3, small := false) -> Label3D:
 	s.text = text
 	s.font_size = 40
 	s.outline_size = 12
+	s.double_sided = false # or the player reads the names mirrored from behind
 	s.modulate = color
 	s.position = at
 	if small: # the same letters, only smaller, because each new size stalls the browser
