@@ -34,7 +34,7 @@ func _initialize() -> void:
 		var a: Node3D = load("res://game/arena.tscn").instantiate()
 		a.need_mouse = false
 		a.tower_seed = 1
-		if scenes[i] in ["miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd", "braced"]:
+		if scenes[i] in ["miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd", "braced", "hull_slope"]:
 			strip(a) # the same clear lane as slips in test_fps.gd
 		if scenes[i] == "brute_rush":
 			a.Floors.generate(a.tower_seed, 1)[CRATE] = "c" # this floor has no crates
@@ -1458,7 +1458,24 @@ func encounter(a, which: String) -> bool:
 			assert(c.gone_down > 0 and c.owed == 0 and a.cash > cash)
 			assert(a.heard.winch_horn < a.heard.corner_tally and a.heard.corner_tally < a.heard.brake_seats)
 			assert(not get_first_node_in_group("playing_winch"))
-		"chain":
+		"hull_slope":
+			stand_at(a, p, Vector3(18, 0, 17))
+			p.kit.add("mech")
+			p.kit.begin(0)
+			await frames(235)
+			var suit = p.kit.flying[0]
+			assert(suit.mood == "open")
+			a.box(a.game, suit.position + Vector3(0, 2, -5.5), Vector3(9, 4, 0.5), null)
+			a.lean.to(Vector3.FORWARD, 22.0, 13.0, 3.3)
+			for frame in 240:
+				await physics_frame
+				if "steel_bump" in a.heard:
+					break
+			assert("steel_bump" in a.heard and a.heard.hull_slide < a.heard.steel_bump)
+			a.lean.to(Vector3.ZERO, 0, 13.0, 5.0)
+			await frames(145)
+			assert(not get_first_node_in_group("playing_hull_slide"))
+		"chain", "heel_free", "heel_lost":
 			await hang(a)
 			var c = a.crane
 			var mine: Dictionary = c.chains.filter(func(x): return x.yours)[0]
@@ -1474,11 +1491,28 @@ func encounter(a, which: String) -> bool:
 			await frames(114)
 			assert(a.lean.grip != null and c.falling and "shackle_burst" in a.heard and "corner_gives" in a.heard)
 			Input.action_release("forward")
+			assert("post_grip" in a.heard)
+			if which in ["heel_free", "heel_lost"]:
+				var e = dummy(a, p.position + mine.way)
+				a.lean.has_your_leg(e)
+				await frames(62)
+				assert(a.heard.ankle_jolt < a.heard.boot_pull and "post_slip" in a.heard)
+				if which == "heel_free":
+					p.melee()
+					await frames(30)
+					assert(a.lean.clutch == null and a.lean.grip != null and "boot_clear" in a.heard)
+				else:
+					await frames(141)
+					assert("post_lost" in a.heard and "boot_clear" not in a.heard)
+					await frames(30)
+					assert("soles_slide" in a.heard)
 			await frames(524)
 			assert(not c.falling and not get_node_count_in_group("playing_winch"))
 			for cue in ["groan_steel", "drum_slips", "winch_horn", "winch", "brake_seats"]:
 				assert(cue in a.heard, cue)
-			assert("siren" not in a.heard and "gears" not in a.heard and "corner_tally" not in a.heard)
+			assert("siren" not in a.heard and "gears" not in a.heard)
+			if which == "chain":
+				assert("corner_tally" not in a.heard)
 		"rig":
 			for floor_number in range(1, 101):
 				if a.Floors.shell(a.tower_seed, floor_number) == "rig" and a.Rig.of(a.tower_seed, floor_number).kind != "stacks":

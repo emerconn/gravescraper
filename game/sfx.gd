@@ -20,6 +20,8 @@ const LATCH := ["mag_out", "mag_in", "rack", "clack", "shell_in", "lock"]
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	post_grip = 4.0, post_slip = 4.0, post_lost = 5.0, sliding_dead = 8.0, shoulder_post = 6.0, ankle_jolt = 4.0,
+	boot_pull = 4.0, boot_clear = 5.0, slide_bump = 5.0,
 	shackle_burst = 16.0,
 	claw_feed = 14.0, claw_yawn = 13.0, claw_plunge = 10.0, claw_crash = 10.0, claw_shut = 7.0, claw_load = 8.0,
 	claw_reel = 9.0, claw_spall = 10.0,
@@ -45,7 +47,7 @@ const RANGE := {
 	grate_claws = 5.0, wings_fold = 6.0, crow_peers = 6.0,
 	brute_flat = 11.0,
 	hull_grind = 7.0, hull_stop = 9.0, hull_body = 7.0, hull_glance = 6.0, hull_bowl = 6.0, brute_cut = 8.0,
-	brute_empty = 7.0, hull_slide = 10.0,
+	brute_empty = 7.0, steel_bump = 12.0, hull_slide = 10.0,
 	claw_bite = 6.0, cage_gives = 7.0, vise_gasp = 6.0, vise_cry = 6.0, vise_choke = 6.0, vise_wet = 6.0,
 	vise_burst = 5.0, vise_spray = 4.0, vise_fury = 7.0, vise_pain = 7.0, vise_panic = 7.0, vise_tear = 6.0,
 	pane_hand = 4.0, pane_bite = 4.0, pane_bug = 4.0, pane_lump = 4.0, pane_split = 4.0,
@@ -155,6 +157,8 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	post_grip = 3.0, post_slip = 2.0, post_lost = 3.0, soles_slide = 3.0, sliding_dead = 0.0, shoulder_post = 2.0,
+	ankle_jolt = 5.0, boot_pull = 3.0, boot_clear = 5.0, slide_bump = 3.0,
 	shackle_burst = 6.0, corner_gives = 5.0, corner_tally = 2.0,
 	coat_fists = 0.0, knee_whirl = -2.0, jaw_heel = 6.0, spin_away = 5.0,
 	claw_feed = 4.0, claw_yawn = 2.0, claw_plunge = 1.0, claw_crash = 5.0, claw_shut = 2.0, collar_hook = 4.0,
@@ -184,7 +188,7 @@ const LEVELS := {
 	grate_claws = 1.0, wings_fold = 3.0, crow_peers = 1.0,
 	brute_flat = 5.0,
 	hull_grind = 1.5, hull_stop = 5.5, cab_shake = 2.0, hull_body = 3.0, hull_glance = 2.0, hull_bowl = 1.0,
-	brute_cut = 7.5, brute_empty = 3.0, hull_slide = 2.0,
+	brute_cut = 7.5, brute_empty = 3.0, steel_bump = 3.0, hull_slide = 2.0,
 	wrist_well = -1.0, past_elbow = 5.0,
 	claw_bite = -1.5, cage_gives = 0.5, vise_gasp = 0.0, vise_cry = 6.0, vise_choke = 5.0, vise_wet = 6.0,
 	vise_burst = 3.0, vise_spray = 1.0, vise_fury = 5.0, vise_pain = 5.5, vise_panic = 6.0, vise_tear = 3.0,
@@ -376,6 +380,8 @@ const VOICES := 18 # sounds at once; beyond 18 the small sounds make way
 const SMALL := ["cannon_brass", "belt_brass", "drone_brass", "blood_floor", "feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["convict_chain", "bomb_catch", "fuse_burn", "convict_roar", "false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	post_grip = 2, post_slip = 2, post_lost = 2, soles_slide = 1, sliding_dead = 4, shoulder_post = 3, ankle_jolt = 2,
+	boot_pull = 2, boot_clear = 2, slide_bump = 3,
 	shackle_burst = 3, corner_gives = 2, corner_tally = 1,
 	coat_fists = 2, knee_whirl = 1, jaw_heel = 2, spin_away = 2,
 	claw_feed = 2, claw_yawn = 2, claw_plunge = 2, claw_crash = 3, claw_shut = 2, collar_hook = 1, claw_load = 2,
@@ -405,7 +411,7 @@ const MOST := {
 	grate_claws = 3, wings_fold = 2, crow_peers = 2,
 	brute_flat = 2,
 	hull_grind = 1, hull_stop = 2, cab_shake = 1, hull_body = 2, hull_glance = 2, hull_bowl = 1, brute_cut = 1,
-	brute_empty = 1, hull_slide = 2,
+	brute_empty = 1, steel_bump = 2, hull_slide = 2,
 	wrist_well = 1, past_elbow = 1,
 	claw_bite = 1, cage_gives = 2, vise_gasp = 1, vise_cry = 1, vise_choke = 1, vise_wet = 1, vise_burst = 1,
 	vise_spray = 1, vise_fury = 1, vise_pain = 1, vise_panic = 1, vise_tear = 1,
@@ -841,6 +847,7 @@ static func recipes() -> Dictionary:
 							[vary(0.053), 0.08, 0.48, 3100, 760, 360, 0.002, 52]],
 						t = [[0, 0.19 if heavy else 0.065, 0.94, vary(217), 54, 0.001, 21 if heavy else 59]]}
 	Foley.voices(r)
+	Foley.on_the_slope(r)
 	Foley.broken_corner(r)
 	Foley.face_to_face(r)
 	Foley.hanging_claw(r)
@@ -1259,6 +1266,8 @@ static func bus(sound: String) -> String:
 	if sound in ["gun_down", "peg_free", "part_loose", "thread_turn", "rail_tap", "peg_back", "install", "gun_up"]:
 		return "Contact"
 	if sound in LATCH or sound in ["slide_back", "belt_rack", "belt_seat", "belt_drop", "mag_strike", "mag_slap", "seat_pair", "fling_mag", "flip", "hinge", "eject", "feed", "cylinder", "drum"]:
+		return "Contact"
+	if sound in ["post_grip", "post_slip", "post_lost", "soles_slide", "ankle_jolt", "boot_pull", "boot_clear"]:
 		return "Contact"
 	if sound in ["coat_fists", "jaw_heel", "face_in_wind", "spine_wall", "spin_away"]:
 		return "Contact"

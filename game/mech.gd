@@ -463,7 +463,7 @@ func scrapes(delta: float) -> void:
 	var hit: Dictionary = arena.ray(from_here, from_here + slid.normalized() * (WIDE + slid.length() * delta), Arena.WORLD | Arena.FENCE)
 	if hit:
 		if slid.length() > 2.5:
-			arena.play("hull_hit", position)
+			arena.play("steel_bump", position, clampf(1.18 - slid.length() * 0.04, 0.85, 1.1))
 			lean.speed += Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * slid.length() * 0.4
 		slid = slid.slide(hit.normal * Vector3(1, 0, 1)) * 0.6
 		return

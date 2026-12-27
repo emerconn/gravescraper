@@ -24,6 +24,8 @@ paths:
 
 - `--fight=chain,corner_paid` compares a falling corner empty and with a crowd. The shackle snaps where the chain goes, the floor drops under both boots. A single tally only after the winch horn and only with money owed. `hoisted` checks both players hear the break and the payout.
 
+- `--fight=heel_free,heel_lost` tests a kick after the first pull and losing the post after five pulls. `hull_slope` uses a straight wall to hear a sliding empty coffin strike once and come to rest.
+
 ## Files
 
 | File | What the file does |

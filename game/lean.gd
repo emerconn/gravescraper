@@ -268,7 +268,7 @@ func start(e: Node3D) -> void:
 	e.strike = 9.0
 	e.attack = maxf(e.attack, 0.8)
 	if e.position.distance_to(arena.player.position) < 16:
-		arena.play(["slip", "groan", "scuff", "snarl"].pick_random(), e.position + Vector3.UP, e.throat)
+		arena.play("sliding_dead", e.position + Vector3.UP, e.throat)
 
 # Standing, with the arms going round, or clawing at the floor on all fours. A zombie that goes over the edge goes limp there and no sooner,
 # because thirty bodies in pieces that hang together are more than a frame has time for.
@@ -309,7 +309,7 @@ func slip(e: Node3D, delta: float) -> void:
 			if arena.crane and pours_out(): # every zombie behind this zombie pushes too
 				arena.crane.rammed(e.position, -out, 25.0)
 			if hard > 2.5:
-				arena.play("jostle" if hard < 5 else "thud", e.position)
+				arena.play("shoulder_post", e.position, 0.95 if hard > 5 else 1.11, clampf(hard - 6, -5, 4))
 				if arena.crane:
 					arena.crane.rammed(e.position, before, 80.0 if not e.slams else 300.0)
 				if hard > 6.5 and not e.slams and not pours_out(): # the blow knocks the zombie down, and the zombie comes back up on hands and feet
@@ -362,8 +362,7 @@ func has_your_leg(e: Node3D) -> void:
 	clutched += 1
 	clutch = e
 	e.slipping = {v = Vector3.ZERO, t = 0.0, falls = false, spin = 0.0, beat = 0.0, hp = e.health, missed = true}
-	arena.play("lunge", e.position, e.throat)
-	arena.play("grasp", e.position)
+	arena.play("ankle_jolt", e.position, e.throat)
 	arena.player.shake = maxf(arena.player.shake, 0.9)
 	arena.player.body.speed += Vector3(0, -2.4, 0) + arena.player.basis.inverse() * way * 1.8
 
@@ -423,7 +422,7 @@ func clings(e: Node3D, delta: float) -> void:
 func kicks_off() -> bool:
 	if clutch == null or not is_instance_valid(clutch) or clutch.health <= 0:
 		return false
-	arena.play("punt", clutch.position)
+	arena.play("boot_clear", clutch.position)
 	arena.hud.learn.call("leg")
 	clutch.wound(1, Vector3(0, 0.02, -0.15), 45)
 	if is_instance_valid(clutch) and clutch.health > 0:
@@ -462,14 +461,14 @@ func hang_on(e: Node3D, delta: float) -> void:
 		e.turn(2 + k * 2, -0.3 + sin(e.clock * 6 + k * PI) * 0.35, 0, side * 0.15, 0.3)
 		e.turn(7 + k * 2, -0.3 + cos(e.clock * 6 + k * PI) * 0.3, 0, 0, 0.3)
 	if int(s.t / PULLS) != int((s.t + delta) / PULLS): # hand over hand, and each time your fist slips a little
-		arena.play("struggle", null)
-		arena.play("effort", null)
+		arena.play("boot_pull", null, 1.13 - s.t * 0.12)
+		arena.play("post_slip", null, 0.81 + s.t * 0.1, -4)
 		me.shake = maxf(me.shake, 0.55)
 		me.body.speed += Vector3(0, -1.5, 0) + me.basis.inverse() * way * 1.2
 		me.neck.speed += Vector3(-0.6, 0, randf_range(-1, 1))
 	s.t += delta
 	if s.t > PULLS * 5: # you couldn't hold both of you
-		arena.play("slips", null)
+		arena.play("post_lost")
 		drop_hold()
 		lets = 0.8
 		me.velocity += way * 4
@@ -486,7 +485,7 @@ func bowl_over(e: Node3D) -> void:
 	me.velocity += s.v * 0.45
 	me.body.speed += me.basis.inverse() * s.v.normalized() * 1.6
 	me.neck.speed += Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-2, 2))
-	arena.play("collision", e.position)
+	arena.play("slide_bump", e.position)
 	s.v *= 0.6
 
 # The zombie slips at the edge, hangs there by both hands and climbs back up. No zombie goes for good without the player's doing.
@@ -663,7 +662,7 @@ func takes(flat: Vector3, delta: float) -> Vector3:
 	skids = now.dot(way)
 	slid = slid + delta if skids > 2.5 and boots() < 0.6 else 0.0
 	if slid > 0 and slid <= delta:
-		arena.play("boot_catch")
+		arena.play("soles_slide")
 		me.body.speed += me.basis.inverse() * way * 1.2 + Vector3.DOWN * 1.4
 	if slid > 0.2 and randf() < delta * 14:
 		me.scuff(-way, 5)
@@ -734,7 +733,7 @@ func take(at: Vector3) -> void:
 	me.body.speed += me.basis.inverse() * way * 1.5 * hard + Vector3.DOWN * hard
 	me.neck.speed += Vector3(-0.8, 0, 1.4 * signf(way.dot(me.basis.x))) * hard
 	me.shake = maxf(me.shake, 0.5 * hard)
-	arena.play("rail")
+	arena.play("post_grip", null, 1.12 - hard * 0.2, 5 * (hard - 0.75))
 	if hard > 0.6:
 		arena.play("effort")
 
@@ -746,8 +745,8 @@ func slides_to(at: Vector3) -> void:
 	me.shake = maxf(me.shake, 1.2)
 	me.body.speed += me.basis.inverse() * (along * 2.2 + way * 1.4) + Vector3.DOWN * 2.0
 	me.neck.speed += Vector3(-1.6, 0, 2.2 * signf(along.dot(me.basis.x) + 0.01))
-	arena.play("scrape", at, 1.4)
-	arena.play("rail")
+	arena.play("post_slip", at)
+	arena.play("post_grip", null, 0.81)
 	arena.play("effort")
 
 func moving() -> bool:
