@@ -21,7 +21,7 @@ const MOST := 24 # that crawl at once
 const LYING := 22 # and that wait for their turn
 const LIES := [0.9, 2.0] # seconds one lies still first
 const TWITCHES := 0.8
-const YOURS := 14.0 # seconds that an arm you could nail on tries to get to you instead
+const YOURS := 14.0 # seconds that a brute's arm, which you could put on, tries to get to you instead
 const PATIENCE := 16.0 # seconds until one that never got its turn is gone
 const NEEDS := 8 # of them in the grave, before anything can come out. The first time
 const ENOUGH := 14 # and from then on, with those from the floors below
@@ -286,7 +286,7 @@ class Stray:
 			tumble()
 		return true
 
-	# An arm worth nailing on comes to you first (graft.gd). It's only theirs if you don't want it.
+	# An arm you can put on comes to you first (graft.gd). It's only theirs if you don't want it.
 	func is_yours() -> bool:
 		return mood == "lies" and b.has_meta("worth") and (waits > 99 or lived < YOURS and rest.silence <= 0)
 

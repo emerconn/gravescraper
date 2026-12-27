@@ -11,6 +11,7 @@ const Arena := preload("res://game/arena.gd")
 const Gore := preload("res://game/gore.gd")
 const Bodies := preload("res://game/bodies.gd")
 const KINDS := ["walker", "runner", "spitter", "host", "summoner", "necromancer", "floater"]
+const GARGOYLE := 31 # comes after all of those
 const WORN := 3 # after so many slaps it's a bone, and one more breaks it
 const UPPER := 0.31 # metres, from its shoulder to its elbow
 const LOWER := 0.38 # and on to the end of its hand
@@ -41,11 +42,18 @@ var over := false
 static func code_of(e: Node3D, side: int) -> int:
 	return code_for(e.kind, e.look, side)
 
+# A gargoyle's is still stone, or raw flesh. It has the one number that's left, and what would say which arm says that.
 static func code_for(kind: String, look: int, side: int) -> int:
+	if kind.begins_with("gargoyle"):
+		return (GARGOYLE * 2 + int(kind != "gargoyle")) * (WORN + 1)
 	var who: int = maxi(KINDS.find(kind), 0) * Bodies.LOOKS + look
 	if look >= Bodies.LOOKS: # those who bring something come after all the others. It has to fit in one byte
 		who = KINDS.size() * Bodies.LOOKS + look - Bodies.LOOKS
 	return (who * 2 + side) * (WORN + 1)
+
+# Whose arm you can beat enemies with. A brute's goes on yours, and a boss's is too big for you.
+static func fits(kind: String) -> bool:
+	return kind in KINDS or kind == "gargoyle"
 
 static func worn_of(number: int) -> int:
 	return number % (WORN + 1)
@@ -83,6 +91,9 @@ static func dress(on: Node3D, name: String, number: int) -> Node3D:
 	var who := number / (WORN + 1) / 2
 	var guise := who - KINDS.size() * Bodies.LOOKS
 	var kind: String = KINDS[who / Bodies.LOOKS] if guise < 0 else Bodies.GUISES[guise % Bodies.GUISES.size()]
+	if who == GARGOYLE:
+		kind = ["gargoyle", "gargoyle_raw"][side]
+		side = 0
 	var key := [name, number]
 	if key not in made:
 		var model: Dictionary = Bodies.model(kind, who % Bodies.LOOKS if guise < 0 else 0, name + (str(side) if name != "head" else ""))

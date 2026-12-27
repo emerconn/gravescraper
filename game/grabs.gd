@@ -1,7 +1,7 @@
 extends RefCounted
 # F is your left hand, and it takes hold of whatever matters most right in front of you. This is the list of what there is.
 # It only ever takes. Whatever you hit with is V's: a tap hits, and V kept down puts it away or gets the axe out (`v` in player.gd; the
-# user). Only an arm you've nailed on comes off with F kept down, because V does something else with it (graft.gd).
+# user). Only a brute's arm on yours comes off with F kept down, because V does something else with it (graft.gd).
 #
 # Something new is a line in ALL and up to three functions here, named after it:
 #   find_ledge() -> Variant: the one you'd take hold of now, or null. `closest` finds it among many, by how near it is and how much in front of you
@@ -27,7 +27,7 @@ const ALL := {
 	cord = {}, # of a generator (goals.gd)
 	collar = {near = 1.9, ahead = 0.5}, # of a friend whose arm is in the mystery box (reach.gd)
 	gift = {}, # held out to you by a hand in a grave (rest.gd)
-	arm = {near = 2.1, ahead = 0.65, early = 0.25}, # that you shot off, to nail it on (graft.gd)
+	arm = {near = 2.1, ahead = 0.65, early = 0.25}, # a brute's that you shot off, to put it on (graft.gd)
 	throat = {near = 1.8, ahead = 0.72, early = 0.25, door = 2.2}, # somebody's (throat.gd), and how near if there's a shut door between you, because he can't come any nearer
 	prize = {near = 2.1, ahead = 0.75}, # what stuck in a boss (prize.gd). After the throat, or you'd swap your best gun when you only wanted him off you
 	club = {near = 2.0, ahead = 0.3}, # or an ordinary one, to beat them with it (club.gd)

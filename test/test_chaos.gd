@@ -750,7 +750,7 @@ func pairs(part: int, parts: int) -> void:
 	seed(part)
 	r.seed = part
 	var all := []
-	var firsts: Array = ["suit", "floored", "staggered", "knocked", "face", "knife", "fist", "rope", "leg", "sleeve", "rail", "sewn", "pocket", "soda", "cord", "throat", "club", "box", "jaws", "haul", "tug", "axe", "edge", "over", "falls", "nails", "graft", "lifted", "flies", "leaps", "landed", "slope", "apache", "lean", "aim", "reload", "dodge", "brink", "dragged", "past the floors"]
+	var firsts: Array = ["suit", "floored", "staggered", "knocked", "face", "knife", "fist", "rope", "leg", "sleeve", "rail", "sewn", "pocket", "soda", "cord", "throat", "club", "box", "jaws", "haul", "tug", "axe", "edge", "over", "falls", "stump", "graft", "lifted", "flies", "leaps", "landed", "slope", "apache", "lean", "aim", "reload", "dodge", "brink", "dragged", "past the floors"]
 	for x: String in firsts:
 		for y: String in firsts + EVENTS:
 			if x != y:
@@ -1024,9 +1024,9 @@ func into(what: String) -> void:
 				if what == "falls" and p.edge.how:
 					p.edge.grip = 0.0
 					await steps(20)
-		"nails", "graft":
+		"stump", "graft":
 			if what == "graft":
-				p.graft.puts_on_at_once(pick(["runner", "brute"]))
+				p.graft.puts_on_at_once("brute")
 			elif p.holds.can_you(p.Holds.USE):
 				p.graft.takes(a.Graft.out_of_nothing(a, "brute", ahead(1.4) + Vector3.UP * 0.4))
 				await steps(30)

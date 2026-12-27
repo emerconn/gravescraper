@@ -26,7 +26,7 @@ const TAGS := {
 	over = HAND, # the edge
 	boot = HAND, # what crawls at your feet
 	belt = NICE, # your axe is in there
-	arm = NICE, # one you could nail on. Not in a fight: it takes both your hands, and any blow stops it
+	arm = NICE, # a brute's, that you could put on. Not in a fight: you can't shoot meanwhile, and any blow stops it
 	chain = NICE, # of the crane
 	climbers = NICE, # somebody hangs on the wall under you
 	bell = NICE,
@@ -40,7 +40,7 @@ const ARROWS := {
 	prize = WAY,
 	stairs = WAY,
 	press = NICE,
-	limb = NICE, # one you could nail on
+	limb = NICE, # a brute's arm you could put on
 	gather = NICE,
 	bell = NICE,
 }
@@ -65,14 +65,11 @@ const TEACHES := {
 	"Kick it away": [4, 2.5],
 	"Kick yourself off it": [4, 3.0],
 	"Throw your friend": [5, 3.0],
-	"Nail this arm on": [12, 8.0],
-	"Nail its claws on": [12, 8.0],
-	"Nail the stone arm on": [12, 8.0],
+	"Shove your hand into the brute's": [12, 8.0],
 	# What you have in your left hand says so until you've really used it (the user didn't understand the axe and the arm), which is what
 	# their own scripts ask. This only keeps it from standing there for ever, for somebody who never will.
 	"Cut enemies in half": [30, 12.0],
 	"Punch enemies with the big fist": [30, 12.0],
-	"Slash enemies with the claws": [30, 12.0],
 	"Keep it down: jump, and slam the floor": [20, 10.0],
 	"Slap somebody with it": [20, 10.0],
 	"Keep it down: into your belt": [10, 8.0],

@@ -194,7 +194,7 @@ func what_matters_now(a, p) -> void:
 func only_its_own_lines(a, p) -> void:
 	await on(a, p, 3)
 	p.graft.out_of_nothing(a, "brute", p.position - p.basis.z * 1.2 + Vector3.UP * 0.4)
-	check(await until(func() -> bool: return p.grabs.what == "arm" and p.grabs.tag().contains("Nail"), 3) and p.grabs.more().size() == 1, "an arm lies at your feet %s" % [p.grabs.more()])
+	check(await until(func() -> bool: return p.grabs.what == "arm" and p.grabs.tag().contains("Shove your hand"), 3) and p.grabs.more().size() == 1, "an arm lies at your feet %s" % [p.grabs.more()])
 	p.holds.on.sewn = Has.new()
 	await frames(8)
 	check(p.grabs.what == "arm" and p.grabs.tag() == "[V] BEAT IT OFF YOU" and p.grabs.more() == [] and a.hud.signs.lines == [], "something has you, and nothing about the arm is under that %s" % [a.hud.signs.lines])

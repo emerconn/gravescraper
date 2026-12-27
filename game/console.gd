@@ -124,7 +124,7 @@ func names(command: String) -> Array:
 		"bolt": return ["near", "sky", "glow"]
 		"sky": return arena.City.WEATHER.keys()
 		"haunt": return ["invite", "off"] + arena.Haunt.DEEDS
-		"arm": return arena.Graft.WAYS.keys() + ["walker"]
+		"arm": return arena.Graft.WAYS.keys() + arena.Graft.Club.KINDS + ["gargoyle"]
 	return []
 
 # Shows what the last word could be, best matches first.
