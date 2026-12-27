@@ -57,6 +57,7 @@ const Laid := Paint.Laid
 const Rush := preload("res://game/rush.gd")
 const Collapse := preload("res://game/collapse.gd")
 const Toll := preload("res://game/toll.gd")
+const Target := preload("res://game/target.gd")
 const Quality := preload("res://game/quality.gd")
 const Feud := preload("res://game/feud.gd")
 
@@ -1915,6 +1916,8 @@ func open_market(left := -1) -> void:
 	market.append(["soda", ""] + beside_stairs(ALTAR.x + 6.8, ALTAR.y - 1.5, 0.6) + [1.65])
 	if wave % BOSS_EVERY == 0:
 		Toll.hang(self)
+	var bench: Array = market.filter(func(m: Array) -> bool: return m[0] == "bench")[0]
+	Target.stands(self, bench[2], bench[3])
 	while Gore.at_once and market:
 		set_up_stand()
 

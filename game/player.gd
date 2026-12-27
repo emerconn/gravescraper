@@ -1489,6 +1489,8 @@ func trace(dir: Vector3, pierce: int, from := camera.global_position, reach := 1
 			found.what = hit.collider
 			if hit.collider.has_meta("bell"):
 				hit.collider.get_meta("bell").struck(hit.position, dir)
+			if hit.collider.has_meta("target"): # opposite the gunsmith
+				hit.collider.get_meta("target").struck(hit.position, dir)
 			if arena.shell:
 				arena.shell.pierce(from, found.end)
 			return found

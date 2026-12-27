@@ -4812,6 +4812,25 @@ func gore() -> void:
 		check(here.all(func(s): return absf(s.position.x - foot.x) > 1.8 or (s.position - foot).dot(out) < 0 or (s.position - foot).dot(out) > 3.5), "and nothing stands on the way to the steps")
 		check(here.filter(func(s): return s.kind in ["coffin", "kit", "soda", "redeal"]).all(func(s): return (s.position - foot).dot(out) > 3 and (s.position - foot).dot(out) < 6.5 and s.global_basis.z.dot(out) < -0.6), "coffins, shovel, pocket item and sodas stand in front of the stairs and face the steps (the user)")
 		check(here.filter(func(s): return s.kind == "way").all(func(s): return absf(s.position.x - foot.x) < 3.2 and (s.position - foot).dot(out) < 1.2), "and the headstones for the next floor stand right at the corners of the first step")
+		var dummy_lid: Node3D = a.level.get_node_or_null("target")
+		check(dummy_lid != null and dummy_lid.position.distance_to(stands.bench.position if stands.bench is Node3D else stands.bench[0].position) < 9.2 and here.all(func(s): return s.position.distance_to(dummy_lid.position) > 2), "a target stands opposite the gunsmith")
+		if dummy_lid:
+			await frames(180)
+			p.guns.assign([a.Guns.make("rifle")])
+			p.equip(0)
+			p.position = dummy_lid.global_position + dummy_lid.global_basis.z * 4
+			p.velocity = Vector3.ZERO
+			await frames(30)
+			var full: int = p.weapon().reserve
+			var counts := []
+			for height: float in [0.9, 1.68]: # the belly, and the head
+				await frames(100)
+				p.kick.at = Vector3.ZERO
+				aim(p, dummy_lid.global_position + Vector3.UP * height)
+				p.weapon().reserve = full - 5
+				p.bullets(p.weapon().stats)
+				counts.append([dummy_lid.sum, dummy_lid.counter.text, p.weapon().reserve - full + 5])
+			check(counts == [[40, "40", 1], [80, "80", 1]] and dummy_lid.speed != 0, "the target counts what a shot does, a hit on the head twice, and gives the round back %s" % [counts])
 		var builds: Array = stands.coffin.map(func(s): return a.Perks.ALL[s.item].build).filter(func(b): return b != "")
 		check(builds.all(func(b): return builds.count(b) == 1) and stands.coffin.all(func(s): return not a.Perks.ALL[s.item].has("price")), "from different builds, and no sodas")
 		a.cash = 0
