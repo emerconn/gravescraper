@@ -2469,7 +2469,7 @@ func encounter(a, which: String) -> bool:
 			await frames(247)
 			for cue in ["look_over", "wall_load", "wall_chain", "wall_cry", "street_end"]:
 				assert(cue in a.heard, str([cue, a.heard.keys()]))
-		"elbow":
+		"elbow", "glass_shot":
 			a.go_to_floor(4)
 			a.timer = INF
 			a.to_spawn = 0
@@ -2481,13 +2481,27 @@ func encounter(a, which: String) -> bool:
 					p.position = at
 					p.velocity = Vector3.ZERO
 					look_along(p, pane.out)
-					Input.action_press("forward")
-					await frames(106)
-					Input.action_release("forward")
+					if which == "glass_shot":
+						await frames(12)
+						p.shoot(p.weapon())
+						await frames(105)
+						assert(pane.broken and "pane" in a.heard)
+						a.heard.erase("pane")
+						a.heard.erase("gun_pistol")
+						p.shoot(p.weapon())
+						await frames(40)
+						assert("gun_pistol" in a.heard and "pane" not in a.heard)
+					else:
+						Input.action_press("forward")
+						await frames(106)
+						Input.action_release("forward")
 					assert(pane.broken)
 					break
 			await frames(40)
-			assert("glass_elbow" in a.heard and "pane" in a.heard)
+			if which == "elbow":
+				assert("glass_elbow" in a.heard and "pane" in a.heard)
+			else:
+				assert("gun_pistol" in a.heard)
 		"hearse":
 			a.hud.lie_down()
 			a.wave = 3

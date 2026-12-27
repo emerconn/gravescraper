@@ -125,6 +125,31 @@ static func mix(parts: Array) -> Dictionary:
 			body[key].append_array(part[key])
 	return body
 
+# The sheet cracks in a few milliseconds. Each chip keeps the same two pitches
+# across successively shorter bounces. A fall cuts to black before the chips land.
+static func broken_window(boots := false) -> Dictionary:
+	var d := blow(0, 0.057, 1.3, 12500, 265)
+	if boots:
+		d = mix([d, blow(0, 0.16, 1.6, 3170, 72)])
+	var land := [0.17, 0.31, 0.43, 0.54, 0.73, 1.03]
+	for i in (34 if boots else 94):
+		var flying := i < 34
+		var u := randf()
+		var at := 0.004 + u * u * 0.195 if flying else float(land[i % land.size()]) + u * 0.115
+		var hz := randf_range(1470, 5950)
+		var upper := hz * randf_range(1.42, 2.08)
+		var weight := randf_range(0.19, 0.54) * (1.0 if flying else 1.02 - at * 0.61)
+		var life := randf_range(0.03, 0.115)
+		var hop := randf_range(0.033, 0.135)
+		for hit in (1 if flying else 3):
+			d.n.append([at, 0.013, weight * 2.15, 13400, 5900, 2450, 0.0001, 325])
+			d.t.append([at, life, weight, hz, hz, 0.0001, 4.2 / life])
+			d.t.append([at, life * 0.65, weight * 0.71, upper, upper, 0.0001, 6.5 / life])
+			at += hop
+			hop *= 0.54
+			weight *= 0.51
+	return take("shatter", d, 0.66, 1)
+
 static func guns(r: Dictionary) -> void:
 	r.gun_bow = take("swing", mix([sweep(0, 0.24, 1.2, 7600, 820, 0.08), blow(0, 0.07, 0.93, 4100, 135),
 		{t = [[0.006, 0.23, 0.54, 375, 148, 0.001, 19], [0.009, 0.19, 0.39, 650, 298, 0.001, 24]]}]))
@@ -765,8 +790,7 @@ static func inside(r: Dictionary) -> void:
 		{t = [[0, 0.4, 0.48, 720, 69, 0.05, 12]]}]))
 	r.reckoning = take("invoke", mix([blow(0, 0.24, 1.2, 3700, 42), ring(0, 1.28, 0.58, 212), ring(0.03, 1.5, 0.41, 421),
 		{v = [[0, 1.06, 0.78, 151, 53, 0.42, 0.97, 0.1]]}]), 0.6)
-	r.pane = take("shatter", mix([blow(0, 0.071, 0.95, 7900, 230), ticks(0.012, 0.35, 0.7, 2980, 19),
-		ticks(0.24, 0.74, 0.42, 1750, 23), ring(0.009, 0.46, 0.56, 4311)]), 1.38)
+	r.pane = [broken_window(), broken_window(), broken_window()]
 	r.bulb = take("casing", mix([blow(0, 0.084, 1.2, 5450, 424), ticks(0.029, 0.21, 0.6, 2800, 12),
 		{t = [[0.008, 0.08, 0.45, 1900, 310, 0.007, 44]]}]), 0.43)
 	r.ceiling = take("splinter", mix([blow(0, 0.21, 1, 3210, 73), sweep(0.04, 0.43, 0.84, 3300, 470),
@@ -1776,9 +1800,7 @@ static func falling(r: Dictionary) -> void:
 		take("hiss", mix([sweep(0, 0.22, 1, 2520, 295), {v = [[0.024, 0.126, 0.93, 124, 93, 0.39, 0.73, 0.18]]},
 			{t = [[0, 0.156, 0.29, 921, 607, 0.04, 3]]}]), 0.35)]
 	r.window_lunge = take("effort", sweep(0, 0.185, 1, 451, 2790, 0.55), 0.71)
-	r.boots_through = take("shatter", mix([blow(0, 0.16, 1.4, 6820, 78), blow(0.022, 0.1, 0.87, 8600, 159),
-		sweep(0.013, 0.2, 0.91, 8890, 1700, 0.15), ticks(0.009, 0.2, 0.88, 2790, 24, 1),
-		ticks(0.026, 0.177, 0.65, 4360, 19, 1), ring(0.025, 0.18, 0.6, 1370)]), 0.92)
+	r.boots_through = broken_window(true)
 	r.skull_floor = take("backfall", mix([blow(0, 0.16, 1.47, 1840, 48), blow(0.026, 0.1, 0.94, 740, 87),
 		{t = [[0.005, 0.149, 1.12, 138, 34, 0.003, 17]]}]), 0.61)
 	r.spine_wall = take("crack", mix([blow(0, 0.26, 1.3, 3110, 64), ticks(0.023, 0.12, 1, 1320, 6),
