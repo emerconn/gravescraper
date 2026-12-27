@@ -39,7 +39,7 @@ const MODELS := {
 			left = [[0, Vector3.ZERO, Vector3.ZERO], [0.2, Vector3(-0.08, -0.4, 0.2), Vector3(0.3, 0, 0)], [0.4, Vector3(-0.03, -0.34, 0.14), Vector3(0.3, 0, 0)], [0.53, Vector3(0, -0.09, 0.02), Vector3.ZERO], [0.6, Vector3(0, -0.09, 0.02), Vector3.ZERO], [0.72, Vector3(0, 0.18, 0.02), Vector3(0, 0, -0.4)], [0.8, Vector3(0, 0.18, 0.09), Vector3(0, 0, -0.4)], [0.86, Vector3(-0.05, 0.14, 0.12), Vector3(0, 0, -0.4)], [1, Vector3.ZERO, Vector3.ZERO]],
 			mag = [[0, Vector3.ZERO, Vector3.ZERO], [0.13, Vector3.ZERO, Vector3.ZERO], [0.14, Vector3(-0.03, -0.5, 0.2), Vector3.ZERO], [0.4, Vector3(-0.03, -0.26, 0.1), Vector3(0.3, 0, 0)], [0.53, Vector3.ZERO, Vector3.ZERO]],
 			slide = [[0, Vector3(0, 0, 0.06), Vector3.ZERO], [0.74, Vector3(0, 0, 0.06), Vector3.ZERO], [0.8, Vector3(0, 0, 0.085), Vector3.ZERO], [0.83, Vector3.ZERO, Vector3.ZERO]]},
-		events = [[0.13, "drop", "mag_out", 1.1], [0.54, "seat", "mag_in", 1.1], [0.74, "", "slide_back", 1.14], [0.83, "rack", "rack", 1.15]],
+		events = [[0.13, "drop", "mag_out", 1.0], [0.49, "", "mag_in", 0.98], [0.54, "seat"], [0.74, "", "slide_back", 1.0], [0.83, "rack", "rack", 0.93]],
 	},
 	sawed_off = {
 		pivots = {barrels = Vector3(0, -0.03, -0.02), mag = Vector3(0, -0.03, -0.02), hammer = Vector3(0, 0.02, 0.04)}, grip = Vector3(0, -0.085, 0.1), fore = Vector3(0, -0.055, -0.24),

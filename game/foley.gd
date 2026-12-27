@@ -237,7 +237,7 @@ static func movement(r: Dictionary) -> void:
 	r.ally_step = take("step", mix([blow(0, 0.095, 1.14, 1250, 87), ring(0.039, 0.073, 0.41, 1330)]))
 
 # A short strike on machined steel. The frame, slide and small spring
-# stop ringing at different rates. No falling pitch or long noise tail.
+# stop ringing at different rates. Keep the noise tail short.
 static func steel(at: float, gain: float, hz: float) -> Dictionary:
 	return {n = [[at, 0.007, gain * 1.13, 14500, 6800, 2300, 0.00006, 535],
 			[at + 0.001, 0.031, gain * 1.14, 4980, 2910, 690, 0.0001, 206]],
@@ -252,16 +252,9 @@ static func latch(kind: String) -> Dictionary:
 	var pitch := randf_range(0.93, 1.07)
 	var gap := randf_range(0.88, 1.12)
 	match kind:
-		"rack":
-			return hardware([steel(0, 1.38, 749 * pitch), steel(0.003, 0.89, 1327 * pitch),
-				steel(0.011 * gap, 0.89, 1532), ring(0.003, 0.136, 0.77, 1109),
-				steel(0.032 * gap, 0.51, 1951)])
-		"mag_out":
-			return hardware([steel(0, 0.95, 1843 * pitch), steel(0.022 * gap, 1.14, 980),
-				sweep(0.026, 0.072, 0.49, 7120, 3522), steel(0.083 * gap, 0.44, 1356)])
-		"mag_in":
-			return hardware([steel(0, 0.82, 1462 * pitch), sweep(0, 0.041, 0.54, 3725, 6614),
-				steel(0.034 * gap, 1.31, 698), steel(0.047 * gap, 0.79, 1712 * pitch)])
+		"mag_out": return pistol(0)
+		"mag_in": return pistol(1)
+		"rack": return pistol(3)
 		"shell_in":
 			return hardware([steel(0, 0.7, 2362 * pitch), sweep(0, 0.033, 0.54, 6751, 3259),
 				steel(0.029 * gap, 1.17, 1143), steel(0.046 * gap, 0.64, 1851)])
@@ -270,17 +263,23 @@ static func latch(kind: String) -> Dictionary:
 	return hardware([steel(0, 1.34, 755 * pitch), steel(0.012 * gap, 0.95, 1433),
 		steel(0.043 * gap, 0.47, 2044)])
 
-static func draw_slide() -> Dictionary:
-	var pull := randf_range(0.062, 0.073)
-	return hardware([steel(0, 0.78, 1440), sweep(0.002, pull, 0.69, 3930, 7910, 0.47),
-		{n = [[0.004, pull, 0.44, 8300, 5220, 3760, 0.011, 18]]},
-		steel(pull * 0.26, 0.47, 2137), steel(pull, 1.14, 941), steel(pull + 0.008, 0.47, 1972)])
+# The four contacts have different spectra and force. Keep the tiny gaps between strikes.
+static func pistol(index: int) -> Dictionary:
+	var at: float = [0.004, 0.069, 0.072, 0.008][index]
+	var edge: float = [4650, 1940, 2430, 1930][index]
+	var weight: float = [0.24, 0.39, 0.33, 0.53][index]
+	return {shape = Shapes.ALL.handgun[index], fine = true, drive = 1.74, loud = 0.94,
+		body = {under = weight, drive = 1.54,
+			n = [[at, 0.036, 0.98, edge, edge * 0.78, 231, 0.00012, 109],
+				[at + 0.006, 0.041, 0.5, edge * 0.43, 510, 110, 0.0007, 89]],
+			m = [[at, 0.028, 0.61, edge * 0.46, 175], [at + 0.004, 0.051, 0.45, 1261, 133]]}}
 
 static func handling(r: Dictionary) -> void:
 	# A thrown magazine passes the ear before the fresh one slams home.
 	r.fling_mag = hardware([steel(0, 0.98, 1202), steel(0.019, 0.85, 1840), sweep(0.024, 0.116, 0.38, 3920, 1090)])
 	r.seat_pair = latch("mag_in")
-	r.mag_drop = hardware([steel(0, 1, 723), steel(0.057, 0.83, 1339), steel(0.098, 0.53, 1062), steel(0.119, 0.34, 1692)])
+	r.mag_drop = take("mag_out", mix([blow(0, 0.036, 1.3, 2250, 268), steel(0.018, 0.64, 1327),
+		steel(0.076, 0.39, 867), steel(0.116, 0.23, 1344)]), 0.83, 2)
 	r.mag_strike = hardware([steel(0, 1.33, 1263), steel(0.007, 0.97, 1792), ring(0, 0.124, 0.59, 2301)])
 	r.mag_slap = hardware([blow(0, 0.057, 1.17, 2360, 136), steel(0.008, 1.14, 987), steel(0.019, 0.94, 1431)])
 	r.flip = hardware([steel(0, 1.09, 923), sweep(0, 0.13, 0.63, 5300, 1741), steel(0.096, 0.91, 1433)])
@@ -1581,7 +1580,7 @@ static func throat_grip(r: Dictionary) -> void:
 	r.rack_teeth = take("grind", mix([ticks(0, 0.128, 0.92, 2970, 6, 0.87), sweep(0.003, 0.124, 0.92, 5700, 1340, 0.27),
 		blow(0.11, 0.098, 1.13, 3680, 110), ring(0.12, 0.219, 0.47, 1563)]), 0.63)
 	r.belt_drop = latch("mag_out")
-	r.belt_seat = hardware([steel(0, 1.08, 806), steel(0.035, 1.24, 684), steel(0.051, 0.91, 1627)])
+	r.belt_seat = latch("mag_in")
 	r.belt_rack = latch("rack")
 	r.no_hand = take("lock", mix([blow(0, 0.072, 1.11, 2900, 133), blow(0.126, 0.086, 0.87, 1870, 107),
 		ticks(0.111, 0.114, 0.53, 1090, 3, 0.9)]), 0.69)

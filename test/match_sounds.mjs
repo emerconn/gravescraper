@@ -36,11 +36,11 @@ function load(part) {
 
 // The moments that get measured: close together at the start, where sounds change fastest. Voices stay close together,
 // because what makes a growl rough happens dozens of times a second. Same as in sfx.gd.
-export function moments(secs, voice) {
+export function moments(secs, voice, fine = false) {
 	const all = [0];
 	while (all.at(-1) < secs) {
 		const t = all.at(-1);
-		all.push(t + (t < 0.008 ? 0.001 : t < 0.04 ? 0.003 : voice ? 0.005 : t < 0.2 ? 0.007 : t < 1 ? 0.012 : t < 4 ? 0.03 : 0.1));
+		all.push(t + (fine || t < 0.008 ? 0.001 : t < 0.04 ? 0.003 : voice ? 0.005 : t < 0.2 ? 0.007 : t < 1 ? 0.012 : t < 4 ? 0.03 : 0.1));
 	}
 	return all;
 }
@@ -154,7 +154,9 @@ function match([part, start = 0, secs = 1, voice = false]) {
 	}
 	x = x.subarray(Math.round(start * RATE));
 	if (x.length < 100) throw Error(`${part} is shorter than ${start} s`);
-	const seen = start ? x.subarray(0, Math.round((secs + 0.6) * RATE)) : x;
+	// Isolate the catch, magazine, pull and stop. The next strike can be much louder.
+	const fine = only[1] === 'handgun';
+	const seen = start ? x.subarray(0, Math.round((fine ? secs : secs + 0.6) * RATE)) : x;
 	let top = seen.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
 	const first = seen.findIndex(v => Math.abs(v) > top * (voice ? 0.05 : start ? 0.12 : 0.25));
 	x = Float64Array.from(x.subarray(Math.max(0, first - 40), first + Math.round(secs * RATE)));
@@ -162,7 +164,7 @@ function match([part, start = 0, secs = 1, voice = false]) {
 	if (top < 0.01) throw Error(`${part} is silent at ${start} s`);
 	x = x.map((v, i) => v / top * Math.min(1, (x.length - i) / (0.04 * RATE)));
 	// (a voice is never marked 0, which is how sfx.gd can tell)
-	const ts = moments(x.length / RATE, voice), want = measure(x, ts), low = lowpass(x, voice ? 500 : 150);
+	const ts = moments(x.length / RATE, voice, fine), want = measure(x, ts), low = lowpass(x, voice ? 500 : 150);
 	const s = {bands: want.bands.map(r => [...r]), bass: [...want.bass], hz: [], voice: voice ? [] : null};
 	for (const t of ts) {
 		const [f, sure] = only[1] === "roar" ? pitch(low, t, 32, 65) : pitch(low, t, voice ? 45 : 32, voice ? 400 : 150);

@@ -339,7 +339,7 @@ const LEVELS := {
 	stomp = 3.5, pound = 4.0, slam = 6.0,
 	grasp = 3.0, hoist = 3.5, hurl = 4.0, collision = 5.0,
 	run = -1.5, pant = -3.0, gasp = -2.0, exhale = -1.0, girder = -4.0,
-	coins = 3.5, nuke = 16.5, mag_out = -1.0, mag_in = 1.0, slide_back = 0.5, rack = 2.0, clack = 0.0, shell_in = -1.5, lock = -2.0, click = -3.5, spin = -1.0, rain = -18.0, thunder = 0.5,
+	coins = 3.5, nuke = 16.5, mag_out = -1.5, mag_in = 3.0, slide_back = 2.5, rack = 3.5, clack = 0.0, shell_in = -1.5, lock = -2.0, click = -3.5, spin = -1.0, rain = -18.0, thunder = 0.5,
 	gun_revolver = 10.0, gun_sawed_off = 10.0, gun_pistol = 9.0, step = -1.5, shuffle = 0.5, casing = -10.0, impact = 5.5, thud = 0.0, groan = -1.5, hit = 3.5, knell = 0.5,
 	headshot = 5.0, snarl = -1.0, scream = 0.0, slice = 2.5, kill = 0.5, gore = -2.5, chunk = 1.0, plop = -10.5, rip = 2.5, head = 3.5, chest = 3.5, crack = -4.0,
 	roar = 3.5, boom = 7.0, blast = 8.5, dig = 4.0, hurt = -6.5, gun_minigun = 5.5, gun_smg = 7.5, gun_rifle = 8.5, gun_nail_gun = 6.5, gun_freeze = 0.0,
@@ -562,6 +562,8 @@ static func recipes() -> Dictionary:
 		freeze = {rate = 32000, drive = 1.3, loud = 0.7, n = [[0, 0.7, 0.5, 3000, 9000, 2200, 0.15, 5], [0.12, 0.02, 0.8, 12000, 7000, 2500, 0.0005, 200], [0.21, 0.02, 0.9, 12000, 6000, 2000, 0.0005, 180], [0.33, 0.03, 1.0, 11000, 5000, 1800, 0.0005, 140]], m = [[0.2, 0.4, 0.2, 3300, 12]]},
 	}
 	for n: String in Shapes.ALL:
+		if n == "handgun":
+			continue # four parts of the same reload
 		# Distinct recordings already give us variation. Spend the extra pass on short single takes.
 		var twice: bool = Shapes.ALL[n].size() == 1 and Shapes.ALL[n][0].length() < 2000
 		var takes := 2 if twice or n.begins_with("gun_") else 1
@@ -861,7 +863,7 @@ static func recipes() -> Dictionary:
 	Foley.maw(r)
 	Foley.wings(r)
 	Foley.strings(r)
-	r.slide_back = many(4, Foley.draw_slide)
+	r.slide_back = many(4, Foley.pistol.bind(2))
 	Foley.handling(r)
 	Foley.movement(r)
 	return r
@@ -1486,6 +1488,7 @@ static func rebuild(r: Dictionary, loops: bool, stop: float) -> Array:
 	var rate := RATE >> 1 if voiced else RATE
 	# When each moment is, in samples. Never quite the same speed twice.
 	var stretch := 1.0 if loops else randf_range(0.94, 1.07)
+	var fine := r.has("fine")
 	var when := PackedInt32Array()
 	var t := 0.0
 	for k in moments:
@@ -1493,7 +1496,7 @@ static func rebuild(r: Dictionary, loops: bool, stop: float) -> Array:
 		if t * stretch >= stop:
 			moments = k + 1
 			break
-		t += 0.001 if t < 0.008 else 0.003 if t < 0.04 else 0.005 if voiced else 0.007 if t < 0.2 else 0.012 if t < 1 else 0.03 if t < 4 else 0.1
+		t += 0.001 if fine or t < 0.008 else 0.003 if t < 0.04 else 0.005 if voiced else 0.007 if t < 0.2 else 0.012 if t < 1 else 0.03 if t < 4 else 0.1
 	var out := PackedFloat32Array()
 	out.resize(when[-1])
 	# The bass, and the buzz of a voice, which share the same pitch.
