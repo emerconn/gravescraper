@@ -71,7 +71,7 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 | [player](notes/player.md) | You: how you move, your body, your arms | `player` `limbs` |
 | [guns](notes/guns.md) | Guns, aiming, arrows and attachments | `guns` `armory` `fire` `brass` `lens` `fits` `smith` `ice` `arrow` `chain` `stake` `lob` `press` |
 | [left-hand](notes/left-hand.md) | Your left hand: F, who has hold of you, one-handed guns, throats, arms, and the mystery box | `holds` `grabs` `onehand` `throat` `club` `graft` `reach` `dark` `hole` |
-| [shops](notes/shops.md) | Money, shops, upgrades, and what you carry in your pockets (drones, the Apache, the iron coffin) | `shop` `perks` `soda` `offer` `kit` `quad` `dart` `pit` `judge` `gunship` `mech` `mech_look` `vise` |
+| [shops](notes/shops.md) | Money, shops, upgrades, and what you carry in your pockets (drones, the Apache, the iron coffin) | `shop` `perks` `soda` `offer` `kit` `quad` `dart` `pit` `judge` `gunship` `mech` `mech_look` `vise` `pane` |
 | [together](notes/together.md) | Playing together | `coop` `net` `mate` `web/worker.js` `test/test_coop.gd` `test/duo.mjs` |
 | [tower](notes/tower.md) | Somebody with a phone is the tower | `haunt` `stone_hand` `phone` `qr` `web/tower.html` `web/tower.js` `test/test_tower.gd` `test/tower.mjs` |
 | [display](notes/display.md) | What you see that is not the world: the display, tags, the menu in your grave, letters | `hud` `signs` `eyes` `chest` `grave` `letters` `console` |

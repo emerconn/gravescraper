@@ -2585,7 +2585,7 @@ func iron_coffin() -> void:
 	bug.show()
 	bug.leap()
 	await frames(40)
-	check(p.leech == null and m.spots.size() > 8 and m.hull < hull - 40, "a parasite finds a window where your face would be")
+	check(p.leech == null and m.pane.many(m.Pane.SLIME) > 60 and m.hull < hull - 40, "a parasite finds a window where your face would be")
 	clear(a)
 	a.alive = 50
 	# The cannon
@@ -2659,7 +2659,7 @@ func iron_coffin() -> void:
 	Input.action_press("aim")
 	await frames(110)
 	Input.action_release("aim")
-	check(living.call([one]) == 0 and m.gripped == null and m.spots.size() > 12, "keep on, and it's crushed, all over your window")
+	check(living.call([one]) == 0 and m.gripped == null and m.pane.many() > 150, "keep on, and it's crushed, all over your window")
 	# Right before the glass, where you see every notch of it
 	await frames(20)
 	one = weak.call(ahead.call(2.4))
@@ -2806,6 +2806,21 @@ func iron_coffin() -> void:
 	hull = m.hull
 	p.fall.struck(Vector3.FORWARD)
 	check(p.fall.how == "" and m.hull < hull - 200 and m.dark > 0 and m.cracked >= 2, "a KABOOM rocks it, and costs it a third of its hull")
+	# What's on the glass: blood runs down and dries, cracks stay
+	m.left = 1000.0
+	m.pane.wipe()
+	m.pane.crack(Vector2(0.3, 0.1))
+	await frames(30)
+	var broken: int = m.pane.many(m.Pane.CRACK)
+	m.runs_down(6)
+	await frames(6)
+	var fresh: int = m.pane.many()
+	await frames(60)
+	check(broken > 200 and fresh > 0 and m.pane.many() > fresh * 2, "blood runs down the glass (%d blocks of it, then %d), beside its cracks (%d)" % [fresh, m.pane.many(), broken])
+	m.splash(60)
+	await frames(1500)
+	check(m.pane.many() == 0 and m.pane.many(m.Pane.CRACK) >= broken, "it dries, and the cracks stay (%d and %d)" % [m.pane.many(), m.pane.many(m.Pane.CRACK)])
+	m.left = m.LASTS
 	await frames(60)
 	m.hull = 5
 	p.hurt(20, ahead.call(1.0))

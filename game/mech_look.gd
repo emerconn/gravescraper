@@ -7,6 +7,7 @@ const Arena := preload("res://game/arena.gd")
 const Gore := preload("res://game/gore.gd")
 const BLOCK := 0.07 # metres, outside
 const FINE := 0.028 # and inside, right before your eyes
+const RIM := 0.0105 # around the glass
 const IRON := Color("41474a")
 const DARK := Color("1f2326")
 const RUST := Color("6e3f25")
@@ -19,7 +20,7 @@ const BONE := Color("d9cfae")
 const HAZARD := Color("c99a22")
 const AMBER := Color("ffb040")
 const OUTSIDE := ["hull", "lid", "thigh", "shin", "foot", "upper", "gun", "barrels", "ram", "fist", "jaw_up", "jaw_low", "eye"]
-const INSIDE := ["frame", "dash", "gauge", "needle", "charm", "links", "candle", "flame", "lever", "shutter"]
+const INSIDE := ["frame", "rim", "dash", "gauge", "needle", "charm", "links", "candle", "flame", "lever", "shutter"]
 const LETTERS := ["###.#.###", "#.#.#.#.#", "##..#.###", "#.#.#.#..", "#.#.#.#.."] # on the lid, from the top
 const SKULL := [" ##### ", "#######", "#######", "#oo#oo#", "#oo#oo#", " ##o## ", " #o#o# "] # o: a hole
 
@@ -152,6 +153,24 @@ static func paint_frame(c: Vector3i, d: Vector3i) -> Variant:
 	var lip := x < wide + FINE * 1.5 and y > -0.3 - FINE * 1.5 and y < 0.305 + FINE * 1.5
 	return BRASS if lip and (c.x + c.y) % 5 == 0 else DARK * 1.5 if lip else worn(IRON, c, d, 0.35)
 
+# The steel that holds the glass, screwed onto that: a ring of blocks half as big, with bolts all around.
+static func paint_rim(c: Vector3i, d: Vector3i) -> Variant:
+	var x := absf(c.x - (d.x - 1) / 2.0) * RIM
+	var y := (c.y - (d.y - 1) / 2.0) * RIM + 0.0025
+	var wide := lerpf(0.47, 0.645, (y + 0.3) / 0.42) if y < 0.12 else lerpf(0.645, 0.48, (y - 0.12) / 0.19)
+	var out := maxf(maxf(x - wide, -0.3 - y), y - 0.305) # how far from the opening
+	if out < 0.0 or out > RIM * 3:
+		return null
+	var along := roundi(c.x + c.y * 0.8) if absf(y) > 0.28 else c.y
+	var bolt := posmod(along, 11)
+	if bolt < 2 and out > RIM * 0.6 and out < RIM * 2.6:
+		return STEEL * (1.05 if c.z == d.z - 1 else 0.6)
+	if c.z == d.z - 1: # only the bolts stand out
+		return null
+	if out < RIM: # rubber
+		return Color("0d0e0e")
+	return worn(IRON * 1.25, c, d, 0.42)
+
 static func paint_gauge(c: Vector3i, d: Vector3i) -> Variant:
 	var off := Vector2(c.x - (d.x - 1) / 2.0, c.y - (d.y - 1) / 2.0)
 	var far := off.length()
@@ -217,6 +236,7 @@ static func chunks() -> Dictionary:
 	all.jaw_low = [[Vector3(0.21, 0.09, 0.24), Vector3(0, -0.02, -0.11), paint(STEEL * 0.8, 0.3), 0.03], [Vector3(0.15, 0.15, 0.075), Vector3(0, 0.05, -0.25), paint_claw, 0.025]]
 	# What you see from in there.
 	all.frame = [[Vector3(70, 40, 4) * FINE, Vector3.ZERO, paint_frame, FINE]]
+	all.rim = [[Vector3(132, 66, 2) * RIM, Vector3.ZERO, paint_rim, RIM]]
 	all.dash = [[Vector3(0.98, 0.112, 0.168), Vector3.ZERO, paint_dash, FINE]]
 	all.gauge = [[Vector3(0.126, 0.126, 0.027), Vector3.ZERO, paint_gauge, 0.009]]
 	all.charm = [[Vector3(7, 7, 6) * 0.0115, Vector3(0, -0.03, 0), paint_skull, 0.0115]]

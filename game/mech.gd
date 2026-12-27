@@ -12,6 +12,7 @@ const Armory := preload("res://game/armory.gd")
 const Look := preload("res://game/mech_look.gd")
 const Dart := preload("res://game/dart.gd")
 const Vise := preload("res://game/vise.gd")
+const Pane := preload("res://game/pane.gd")
 const LASTS := 40.0 # seconds of fuel, which only burns while there's somebody to fight
 const HULL := 700.0
 const TOUGHER := 20.0 # and as much more on each floor
@@ -48,7 +49,6 @@ const LOW := 0.25 # share of its hull, or of its fuel, below which it complains
 const CRITICAL := 1.3 # seconds between "that's it" and the bang, in which you can still walk it into a crowd
 const FUSE := 0.75 # and after it has thrown you out
 const BOMB := {reach = 8.5, hurts = 420}
-const STAINS := 90
 const LAMP := 0.35
 const SUIT := 64 # the layer it's on while it stands there empty. Only you bump into it
 const SEEN_BY_OTHERS := 12 # the light in its slit would be right before your own eyes, so your camera leaves this layer out
@@ -141,9 +141,7 @@ var charm: Node3D
 var swings := Vector2.ZERO
 var swing_speed := Vector2.ZERO
 var flame: Node3D
-var cracks: Array[Node3D] = []
-var stains: MultiMeshInstance3D
-var spots: Array[Array] = [] # what's on the glass: [where, how big, seconds left, how fast it runs down]
+var pane: Pane # the glass, and all that's on it
 
 func _ready() -> void:
 	add_to_group("drones")
@@ -977,7 +975,7 @@ func bowls_over(e: Node3D) -> void:
 	clang(e, -ram_way, RAM.speed * 0.75)
 	arena.play("hammer_blow")
 	arena.play("gravel", e.position, 0.8)
-	splash(14, Color("7a0a0a"))
+	splash(14)
 	for side: float in [-1, 1]: # past the glass on both sides, so you see it fall
 		arena.spray(e.middle() + Vector3.UP * 0.3, (ram_way.cross(Vector3.UP) * side + Vector3.UP * 0.5 - ram_way * 0.4).normalized(), 1.6)
 	if e.pieces and e.rising <= 0:
@@ -1167,7 +1165,7 @@ func fire() -> void:
 		head = head or hit.head
 		me.deal(hit, s, dir, hurts)
 		if hit.position.distance_to(cam.origin) < 2.6:
-			splash(2, Color("7a0a0a"))
+			splash(2)
 	if shot.hits:
 		arena.hud.hit_marker(head)
 	var tip: Vector3 = look.barrels.global_transform * Vector3(0, 0, -0.85)
@@ -1335,7 +1333,7 @@ func crush() -> void:
 	cab_turn.speed += Vector3(1.2, 0, randf_range(-1.5, 1.5))
 	me.neck.speed.x += 1.2
 	lag.speed.x += 2.0
-	splash(26, Color("7a0a0a"))
+	splash(26)
 	runs_down(5)
 	for k in 4:
 		arena.spray(at, (me.camera.global_basis * Vector3(randfn(0, 0.8), randf_range(0, 1), 0.7)).normalized(), 2.6)
@@ -1420,13 +1418,21 @@ func hit(damage: int, at: Vector3) -> void:
 	if side.z < -0.3 and at.distance_to(me.position) < 3 and randf() < 0.6: # its hands leave something on the glass
 		smear()
 	var stage := 4 - int(ceilf(share() * 4.6 - 0.35)) # the first at three quarters or so
+	var spot_on := Vector2(clampf(side.x * 0.45 + randfn(0, 0.12), -0.52, 0.52), randf_range(-0.2, 0.24)) # on the side the blow came from
+	if spot_on.length() < 0.16: # never right in the middle
+		spot_on = Vector2(signf(side.x) * 0.24, spot_on.y)
 	while cracked < clampi(stage, 0, 4):
-		crack()
+		crack(spot_on)
+		spot_on *= Vector2(-0.8, -0.7)
+	if damage > 12:
+		pane.scared = maxf(pane.scared, 2.5 * hard)
+		if side.z < 0.2 and randf() < 0.5:
+			pane.crack(spot_on, 0.08 * hard)
 	if hull <= 0 and mood == "worn":
 		go_critical()
 
-func crack() -> void:
-	cracks[cracked].show()
+func crack(at := Vector2(randf_range(0.2, 0.5) * (-1.0 if randf() < 0.5 else 1.0), randf_range(-0.2, 0.24))) -> void:
+	pane.crack(at, 0.45 + 0.18 * cracked)
 	cracked += 1
 	arena.play("visor")
 	cab_turn.speed.z += randf_range(-2, 2)
@@ -1438,8 +1444,12 @@ func crack() -> void:
 
 # A parasite that jumps at your face finds a window there.
 func splat(e: Node3D) -> void:
-	splash(16, Color("9ab53a"))
-	splash(6, Color("7a0a0a"))
+	var where: Vector3 = me.camera.global_transform.affine_inverse() * (e.position + Vector3.UP * 0.2)
+	var there := Vector2(clampf(where.x, -0.3, 0.3), clampf(where.y, -0.15, 0.15))
+	pane.blot(there, 0.045, Pane.SLIME)
+	pane.splash(18, Pane.SLIME, there)
+	splash(6)
+	pane.crack(there, 0.12)
 	arena.play("smear")
 	arena.spray(e.position, -me.camera.global_basis.z, 1.0)
 	hit(18, e.position)
@@ -1605,25 +1615,12 @@ func move_cabin(delta: float) -> void:
 	swing_speed += (-swings * 70 - swing_speed * 1.6 + push * 60) * delta
 	swings = (swings + swing_speed * delta).limit_length(1.0)
 	dark -= delta
-	for i in range(spots.size() - 1, -1, -1):
-		var s := spots[i]
-		s[2] -= delta
-		s[0].y -= s[3] * delta
-		s[3] = maxf(s[3] - delta * 0.05, 0.002)
-		if s[2] <= 0:
-			spots.remove_at(i)
+	if cabin.visible:
+		pane.step(delta)
 
 # A hand slid down there.
 func smear(where := Vector2(randf_range(-0.36, 0.36), randf_range(-0.05, 0.16))) -> void:
-	var from_here := Vector3(where.x, where.y, -0.468)
-	var color := Color("6a0808").darkened(randf() * 0.3)
-	for i in 7:
-		if spots.size() >= STAINS:
-			spots.pop_front()
-		if i == 0: # the heel of it, and what trails after it in three lines
-			spots.append([from_here, Vector3(0.05, 0.036, 0.004), 6.0, 0.02, color])
-		else:
-			spots.append([from_here + Vector3((i % 3 - 1) * 0.018, -0.03 - (i + 2) / 3 * 0.03 + randf_range(-0.008, 0.008), 0), Vector3(0.011, randf_range(0.02, 0.045), 0.004), randf_range(3.5, 6.0), 0.01, color])
+	pane.smear(where)
 
 # Whatever flies at the player's face ends on the glass, and none of it comes in: the way blood goes from there.
 func past_glass(at: Vector3, dir: Vector3, power: float) -> Vector3:
@@ -1634,7 +1631,7 @@ func past_glass(at: Vector3, dir: Vector3, power: float) -> Vector3:
 	if into < -0.35:
 		return dir
 	if into > 0.1:
-		splash(clampi(int(power * 4 * into), 1, 8), Arena.BLOOD.darkened(0.4))
+		splash(clampi(int(power * 4 * into), 1, 8))
 	var past := dir.normalized() - to.normalized() * (into + 0.45)
 	return past.normalized() if past.length() > 0.05 else Vector3.UP
 
@@ -1650,27 +1647,15 @@ func stays_out() -> void:
 		g.linear_velocity = g.linear_velocity.bounce(cam.basis.z) * 0.4 - cam.basis.z
 		if g.linear_velocity.length() > 1.5:
 			arena.play("hull_hit", g.position, 1.3, -8)
-			splash(2, Arena.BLOOD.darkened(0.45))
+			splash(2)
 
-# Blood that runs down it, from above, in a line of blocks.
+# Blood that runs down it, from above.
 func runs_down(many: int) -> void:
 	for k in many:
-		var x := clampf(randfn(0, 0.2), -0.5, 0.5)
-		var y := randf_range(0.0, 0.2)
-		var fast := randf_range(0.05, 0.13)
-		var color := Color("7a0a0a").darkened(randf() * 0.35)
-		for i in 4:
-			if spots.size() >= STAINS:
-				spots.pop_front()
-			spots.append([Vector3(x + randf_range(-0.004, 0.004), y + i * 0.028, -0.468), Vector3(0.013 - i * 0.002, 0.034, 0.005), randf_range(5, 8), fast * (1 - i * 0.12), color])
+		pane.run(Pane.cell(Vector2(clampf(randfn(0, 0.22), -0.55, 0.55), randf_range(0.05, 0.28))), randf_range(25, 80))
 
-# Blood, or worse, on the glass.
-func splash(many: int, color: Color) -> void:
-	for i in many:
-		if spots.size() >= STAINS:
-			spots.pop_front()
-		var big := randf_range(0.008, 0.03) if randf() < 0.75 else randf_range(0.03, 0.06)
-		spots.append([Vector3(clampf(randfn(0, 0.22), -0.5, 0.5), clampf(randfn(0.02, 0.13), -0.24, 0.26), -0.47 + randf() * 0.006), Vector3(big, big * randf_range(0.7, 1.6), 0.006), randf_range(4, 9), randf_range(0.01, 0.12), color.darkened(randf() * 0.4)])
+func splash(many: int) -> void:
+	pane.splash(many)
 
 func light_up(much: float) -> void:
 	gloom.albedo_color = Color(1, 1, 1) * lerpf(0.035, 1.0, much)
@@ -1690,7 +1675,6 @@ func open_shutters(much: float) -> void:
 func build_cabin() -> void:
 	cabin = Node3D.new()
 	lamp = OmniLight3D.new()
-	stains = MultiMeshInstance3D.new()
 	gloom = Arena.coat.duplicate()
 	var put := func(name: String, at: Vector3, on: Node3D = cabin) -> MeshInstance3D:
 		var m := Look.part(name)
@@ -1701,6 +1685,7 @@ func build_cabin() -> void:
 		on.add_child(m)
 		return m
 	put.call("frame", Vector3(0, 0, -0.45))
+	put.call("rim", Vector3(0, 0, -0.446))
 	put.call("dash", Vector3(0, -0.352, -0.39)).rotation.x = 0.16
 	for i in 2:
 		var side := i * 2 - 1.0
@@ -1740,38 +1725,8 @@ func build_cabin() -> void:
 	lamp.omni_range = 1.1
 	lamp.position = Vector3(0, -0.06, -0.2)
 	cabin.add_child(lamp)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = randi()
-	for at: Vector2 in [Vector2(0.33, 0.12), Vector2(-0.36, -0.04), Vector2(0.12, 0.23), Vector2(-0.12, -0.12)]:
-		var web := Node3D.new()
-		for i in 9:
-			var spot := at
-			var way := i * TAU / 9 + rng.randf_range(-0.25, 0.25)
-			for k in rng.randi_range(2, 5):
-				var long := rng.randf_range(0.02, 0.07)
-				var piece := Arena.mesh_box(Vector3(long, 0.0038 - k * 0.0006, 0.001), Arena.glow(Color("a9c4c8"), 0.35), Vector3(spot.x + cos(way) * long / 2, spot.y + sin(way) * long / 2, -0.468))
-				piece.rotation.z = way
-				web.add_child(piece)
-				spot += Vector2.from_angle(way) * long
-				way += rng.randf_range(-0.35, 0.35)
-				if k > 1 and rng.randf() < 0.35: # across, to the next one
-					var over := Arena.mesh_box(Vector3(long, 0.002, 0.001), Arena.glow(Color("a9c4c8"), 0.35), Vector3(spot.x, spot.y, -0.468))
-					over.rotation.z = way + PI / 2
-					web.add_child(over)
-		Arena.merge(web).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		web.hide()
-		cabin.add_child(web)
-		cracks.append(web)
-	var m := MultiMesh.new()
-	m.transform_format = MultiMesh.TRANSFORM_3D
-	m.use_colors = true
-	m.mesh = Arena.box_mesh(Vector3.ONE)
-	m.instance_count = STAINS
-	m.visible_instance_count = 0
-	stains.multimesh = m
-	stains.material_override = Arena.coat
-	stains.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	cabin.add_child(stains)
+	pane = Pane.new(self)
+	cabin.add_child(pane)
 	open_shutters(0.0)
 	light_up(0.0)
 
@@ -1831,12 +1786,7 @@ func show_gauges() -> void:
 		lamp.light_color = Color("ff1a10") if red else Color("ffae5a")
 		light_up(0.08 if dark > 0 and randf() < 0.8 else 1.0)
 		lamp.light_energy = 1.4 if red else LAMP * randf_range(0.93, 1.0) * (0.3 if dark > 0 else 1.0)
-	var m := stains.multimesh
-	m.visible_instance_count = spots.size()
-	for i in spots.size():
-		var s := spots[i]
-		m.set_instance_transform(i, Transform3D(Basis.from_scale(s[1] * clampf(s[2], 0.1, 1)), s[0]))
-		m.set_instance_color(i, s[4])
+	pane.show_it(delta, gloom.albedo_color.r, Vector2(needles[0].rotation.z, needles[1].rotation.z), lamp.light_color * (lamp.light_energy / LAMP))
 
 # Puts every part where it belongs, for it standing there. eyes: what its arms follow.
 func pose(base: Vector3, between: float, eyes: Transform3D) -> void:

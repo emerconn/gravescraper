@@ -419,7 +419,8 @@ func hurt_flash(angle: float) -> void:
 	arrow.rotation = angle
 	arrow.modulate.a = 1
 	create_tween().tween_property(arrow, "modulate:a", 0.0, 0.5).set_delay(0.3)
-	eyes.splash(Vector2.UP.rotated(angle), clampf((health_was - arena.player.health) / 40.0, 0.2, 1))
+	if not arena.player.suit: # there's glass before them
+		eyes.splash(Vector2.UP.rotated(angle), clampf((health_was - arena.player.health) / 40.0, 0.2, 1))
 
 # now: it's a danger, or a new floor, and doesn't wait until you've read the last one.
 func announce(text: String, now := false) -> void:

@@ -440,6 +440,7 @@ func warm_up() -> void:
 		all.add_child(thing)
 		for part in thing.get_children(): # also its searchlight, or that's a shader in the middle of a fight
 			part.show()
+	all.add_child(Player.Kit.Mech.Pane.sample())
 	for part: String in Player.Kit.Mech.Look.INSIDE:
 		all.add_child(Player.Kit.Mech.Look.part(part))
 	var mark := MeshInstance3D.new() # where a kamikaze drone comes down

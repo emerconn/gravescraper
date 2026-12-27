@@ -160,7 +160,7 @@ func closes() -> void:
 	m.me.neck.speed.x += 0.4
 	for side: float in [-1, 1]: # out at both sides, and not at the pane, or the player wouldn't see what the claw does
 		arena().spray(at + across * side * 0.2, (across * side - Vector3.UP * 0.2).normalized(), 0.45 + 0.15 * n)
-	m.splash(4 + 5 * n, Color("7a0a0a"))
+	m.splash(4 + 4 * n)
 	m.runs_down(1 + n)
 
 # --- A brute ---
