@@ -4634,6 +4634,25 @@ func gore() -> void:
 	var had: Array = [pools.fell.size(), a.splat_count]
 	a.splat(there, Vector3.UP, 0.8)
 	check(pools.fell.size() == had[0] + 1 and a.splat_count == had[1], "blood on the floor goes into the picture of the floor")
+	a.bleeds.moves_in()
+	var hangs: int = a.bleeds.hung.get(a.wave, 0)
+	for i in 30:
+		a.bleeds.takes(p.position, 1.0)
+	check(a.bleeds.hung.get(a.wave, 0) > hangs and a.bleeds.count > 0 and a.bleeds.hung[a.wave] <= a.bleeds.EACH, "and runs down the outside of the tower (%d streaks)" % a.bleeds.hung.get(a.wave, 0))
+	a.bleeds.moves_in()
+	check(a.bleeds.count >= a.bleeds.hung[a.wave] - 3, "where the streaks still hang when the player comes back (%d of %d)" % [a.bleeds.count, a.bleeds.hung[a.wave]])
+	var falls = a.RedRain.new() # a boss is dead
+	falls.arena = a
+	falls.from = p.position + Vector3.UP * 2
+	a.game.add_child(falls)
+	await frames(100)
+	var wrote: int = pools.fell.size() # of the fountain
+	await frames(100)
+	check(falls.amount() > 0.9 and pools.fell.size() < wrote + 20, "blood rains when a boss is dead, and the floor writes down none of the drops (%.1f, %d and %d stains)" % [falls.amount(), wrote, pools.fell.size()])
+	falls.t = falls.ENDS
+	await frames(3)
+	check(not is_instance_valid(falls), "and stops")
+	had = [pools.fell.size() - 1, a.splat_count]
 	a.splat(there, Vector3.UP, 0.8, a.SOOT, 1.0)
 	a.splat(there, Vector3.UP, 0.8, Color("5d8a1a"), 1.0)
 	a.splat(there + Vector3.UP, Vector3.RIGHT, 0.4)

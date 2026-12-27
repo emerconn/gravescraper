@@ -27,6 +27,7 @@ var storey := 0
 var rng := RandomNumberGenerator.new()
 var turn := Basis()
 var boxes := []
+var streaks := Arena.Bleeds.new()
 
 func _init(from: Node3D, at: Vector3, foot: Vector3, out: Vector3, way: Vector3, nailed: bool, times: int) -> void:
 	arena = from
@@ -42,6 +43,8 @@ func _init(from: Node3D, at: Vector3, foot: Vector3, out: Vector3, way: Vector3,
 		front = (foot - origin).dot(off) - DEEP
 	front += DEEP
 	top = Arena.floor_y(arena.wave) - 4.0 - Arena.FLOOR_H / 2
+	streaks.ours = false
+	add_child(streaks)
 
 func under() -> int:
 	return maxi(arena.wave - 1, 1)
@@ -128,6 +131,12 @@ func build(i: int) -> void:
 				put(middle, Vector3(rng.randf_range(-0.1, 0.1), -0.8 + b * 0.75, 0.09), Vector3(1.7, 0.24, 0.06), arena.planks)
 	Arena.batch(self, boxes)
 	boxes = []
+	var dice := RandomNumberGenerator.new() # the blood of that floor
+	dice.seed = hash([arena.tower_seed, n - i])
+	for k in arena.bleeds.many(n - i):
+		var s := dice.randf_range(-SIDES, SIDES) * APART
+		if absf(stone_at(s) - front) < 6:
+			streaks.runs(origin + along * s + off * (stone_at(s) + 0.05) + Vector3.UP * (y + Arena.FLOOR_H / 2), off, dice.randf_range(2.2, 6.0), dice.randf_range(0.5, 1.8), arena.bleeds.clock - 60.0)
 
 # A room, and the zombies at home there. The room glows without a lamp: a lamp for each room would be far too many.
 func furnish(m: Vector3) -> void:

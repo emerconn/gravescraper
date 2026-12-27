@@ -3,6 +3,7 @@ paths:
   - "game/paint.gd"
   - "game/laid.gd"
   - "game/pools.gd"
+  - "game/bleeds.gd"
   - "game/light.gdshaderinc"
 ---
 
@@ -15,6 +16,7 @@ paths:
 - **Make a new look, or change a look,** as a function in `LOOKS` that says for one block of 3 cm what's there. Large shapes first, then chips, then dirt. 64 blocks are a cell, so the size of a stone or tile has to divide 64, or the seams don't meet the walls. The picture repeats after 1,024 blocks, 512 for walls, so ask `grain`, `hills`, `patches`, `cracks` and `rnd`, which wrap round. Whatever has spread or run goes through `patches`, which is in blocks of two: smooth edges look as if from another game. On floors that shine each block leans more than elsewhere (`lean`), or the reflection of a lamp is a smooth round spot, the only smooth thing in the picture. `LOOKS` is plain GLSL, no `long`, no `cast`, no `?:` between two `Spot`s, and no function may use a uniform's name for a variable.
 - **The floor remembers the blood** (`pools.gd`, issue 39): one picture of the floor from above, a dot for every 12 cm, red for how much blood lies there and green for how fresh the blood is. `splat` in `arena.gd` gives every red stain on the floor to `lands`; soot, acid, and blood on walls, crates and steps stay stains. The graphics chip paints each drop into the picture (`DROP`), and three times a second lets the blood run into the neighbouring dots and dry (`RUN`), downhill when the floor leans. The shader lays the picture over the floor block by block (`bled` in `paint.gd`): the seams fill first, a pool covers the stones, and blood dries from the edges. Boots that step into a fresh pool leave prints (`treads`), and enemies without legs, limbs and the heap draw trails (`drags`). The main thread can't read the picture, so `wet` keeps a rough map for the boots, and `fell` writes down every stain for the day the player comes back (`recalls`; `memory.gd` keeps the biggest 220).
   - **A trap in the engine**: after `blit_rect_multi` with two pictures (`laid.gd`) the second picture stays attached, and every later `blit_rect` is cut off at the size of that second picture. Blood vanished in the seconds after a wall was laid out. So paint with `blit_rect_multi` and an equally big `spare`.
+- **The tower bleeds** (`bleeds.gd`, issue 39): `leaves` tells the outside of the tower about every stain, and the more blood on a floor, the more streaks run down the wall below that floor's edge (`many`, 44 at most), nearest to where the blood lies. The streaks of all floors the player has been on hang there, laid out anew whenever the tower gets the outline of another floor (`moves_in`). The wall a player falls along (`facade.gd`) has a copy. One draw for all streaks, and the shader cuts each streak into drips of different length.
 - **Colours**: about as bright on average as `base`, which is the theme's `ground`, or zombies get harder to see. Blood has to stay the strongest red, so rust and brick are brown. Metal over 0.4 is black wherever no lamp shines on the metal, because only wet things mirror the city.
 - **How the blocks stay sharp and still don't flicker**: the pictures are read smoothly but only over the width of one pixel, with `textureGrad`, and further off the graphics chip's own smaller copies take over. That method is better than any `floor()` in the shader, and three reads are cheaper than one random number.
 - **What stands near** (`Laid.about`) is one dot for each cell, smoothed by the chip: dirt along walls and into corners, earth around graves, and puddles on floors with rain (`wet`). The dots come with the material the mason makes for the mason's own floor. The dots say where the walls were when the floor was built, so a crate's dirt stays when the crate has gone.
@@ -28,4 +30,5 @@ paths:
 | `game/paint.gd` | The material everything solid is made of, and the material's shader. |
 | `game/light.gdshaderinc` | Colours as on the screen into light, and back. In every shader. |
 | `game/laid.gd` | What each floor and wall is laid out of, block by block, drawn once by the graphics chip. |
+| `game/bleeds.gd` | The blood that runs down the outside of the tower, below every floor. |
 | `game/pools.gd` | The blood on the floor: painting drops into the floor's picture, letting blood run and dry, boot prints and trails, and what a floor recalls. |

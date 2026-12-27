@@ -15,6 +15,8 @@ const Gore := preload("res://game/gore.gd")
 const Dressing := preload("res://game/dressing.gd")
 const City := preload("res://game/city.gd")
 const Mist := preload("res://game/mist.gd")
+const Bleeds := preload("res://game/bleeds.gd")
+const RedRain := preload("res://game/redrain.gd")
 const Sight := preload("res://game/sight.gd")
 const Bodies := preload("res://game/bodies.gd")
 const Orb := preload("res://game/orb.gd")
@@ -220,6 +222,7 @@ var danger := preload("res://game/danger.gd").new()
 var faint := 0.0 # how muffled things sound, 0-1
 var air: Environment
 var mist := Mist.new() # the air on this floor, which bodies push aside
+var bleeds := Bleeds.new() # the blood that runs down the outside of the tower
 var sight := Sight.new() # nearly dead, the player sees by the heartbeat
 var city := City.new()
 var rush := Rush.new() # who comes when and from where
@@ -322,6 +325,8 @@ func _ready() -> void:
 	game.add_child(mist)
 	sight.arena = self
 	game.add_child(sight)
+	bleeds.arena = self
+	game.add_child(bleeds)
 	game.add_child(bits)
 	gush.arena = self
 	game.add_child(gush)
@@ -2074,6 +2079,7 @@ func come_to(site: Mason.Site) -> Node3D:
 func settle_in() -> void:
 	pools.moves_in()
 	bounce.moves_in()
+	bleeds.moves_in()
 	shell = level.get_node_or_null("shell")
 	rig = level.get_node_or_null("rig")
 	goal = level.get_node_or_null("goal")
@@ -2506,6 +2512,11 @@ func enemy_died(e: Enemy) -> void:
 		bodies[0].rot_away()
 	earn(per_head(e.points))
 	carriers.died(e)
+	if e.boss:
+		var rain_ := RedRain.new()
+		rain_.arena = self
+		rain_.from = e.position + Vector3.UP * e.size
+		game.add_child(rain_)
 	if coop and not coop.leads():
 		return
 	if alive == 0 and still_to_come() == 0 and not over and not is_awed() and player.last.how != "falls" and (not goal or goal.lets_go()) and not get_tree().get_node_count_in_group("bowing") and not rest.unfinished() and not debt.comes(0):

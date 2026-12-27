@@ -146,6 +146,7 @@ static func cell_of(at: Vector3) -> Vector2i:
 
 func leaves(at: Vector3, size: float, thin: float, turned: float, much: float) -> void:
 	paint(at, size, thin, turned, much)
+	arena.bleeds.takes(at, size * size * thin)
 	fell.append([Vector2(at.x, at.z), size, thin, turned, much])
 	if fell.size() > KEEPS:
 		fell.pop_front()
