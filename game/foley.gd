@@ -2774,3 +2774,10 @@ static func bench(r: Dictionary) -> void:
 		ring(0, 0.21, 0.4, 1182)])
 	r.gun_up = take("shuffle", mix([sweep(0, 0.082, 0.61, 780, 3040), steel(0.063, 0.6, 1012),
 		steel(0.072, 0.85, 832), blow(0.14, 0.063, 0.88, 1430, 162), steel(0.148, 0.53, 1398)]), 0.33)
+
+static func brace_for_wave(r: Dictionary) -> void:
+	r.chest_palm = take("palm", mix([blow(0, 0.084, 1.28, 3530, 136), blow(0.009, 0.144, 1.31, 1410, 65),
+		sweep(0.025, 0.153, 0.73, 2040, 690), ticks(0.025, 0.117, 0.38, 1280, 5)]), 0.62)
+	r.glove_skid = take("shuffle", mix([sweep(0, 0.319, 1.15, 2760, 510, 0.21),
+		ticks(0.018, 0.219, 0.34, 731, 18, 1), sweep(0.114, 0.167, 0.78, 580, 2140, 0.23),
+		blow(0.226, 0.084, 0.49, 1160, 125)]), 0.31)

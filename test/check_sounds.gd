@@ -34,7 +34,7 @@ func _initialize() -> void:
 		var a: Node3D = load("res://game/arena.tscn").instantiate()
 		a.need_mouse = false
 		a.tower_seed = 1
-		if scenes[i] in ["miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd"]:
+		if scenes[i] in ["miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd", "braced"]:
 			strip(a) # the same clear lane as slips in test_fps.gd
 		if scenes[i] == "brute_rush":
 			a.Floors.generate(a.tower_seed, 1)[CRATE] = "c" # this floor has no crates
@@ -1828,6 +1828,13 @@ func encounter(a, which: String) -> bool:
 				assert("statue_strain" in a.heard and "strangled" not in a.heard)
 		"storm":
 			var bolt = a.city.bolt
+			var heard: Dictionary = a.heard.duplicate()
+			a.city.shooting_star()
+			assert(a.heard == heard and a.city.flight == 0.0)
+			bolt.strike(p.position + Vector3.RIGHT * (bolt.NEAR + 1))
+			assert(not bolt.is_near() and "roof_bolt" not in a.heard)
+			await create_timer(3.1).timeout
+			assert("city_crack" in a.heard)
 			bolt.thunder(0.21, 4, "city_crack", Vector3.ZERO, Vector3.LEFT)
 			await create_timer(3.2).timeout
 			bolt.thunder(0.94, -2, "city_roll", Vector3.ZERO, Vector3.RIGHT)
@@ -1836,6 +1843,7 @@ func encounter(a, which: String) -> bool:
 			await create_timer(4.5).timeout
 			var rod: Variant = bolt.rod()
 			bolt.home(rod if rod != null else p.position + Vector3.RIGHT * 6)
+			assert(bolt.is_near() == (bolt.landed.distance_to(p.global_position) < bolt.NEAR))
 			await create_timer(5.4).timeout
 			for cue in ["sky_tear", "city_roll", "city_crack", "roof_bolt", "lamp_sag"]:
 				assert(cue in a.heard)
@@ -2125,22 +2133,31 @@ func encounter(a, which: String) -> bool:
 			await create_timer(0.64).timeout
 			p.click = 0.08
 			await create_timer(2.0).timeout
-		"kaboom", "open", "crate", "wall":
+		"kaboom", "open", "braced", "crate", "wall":
+			var exposed := which in ["open", "braced"]
 			if which == "kaboom":
 				for i in 12:
 					put.call("walker", i % 6 * 1.4 - 3.4, 4 + i / 6 * 1.8)
 				p.click = 0.08
-			elif which != "open":
+			elif which == "braced":
+				stand_at(a, p, Vector3(18, 0, 5))
+			elif not exposed:
 				var height := 4.0 if which == "wall" else 1.2
 				a.box(a.game, p.position + Vector3(0, height / 2, -2), Vector3(3, height, 3), null)
 			await create_timer(0.5).timeout
 			a.power_up("nuke")
 			var k = a.city.kaboom
 			k.point(Vector3.FORWARD)
+			var last_slide := -1
+			var slides := 0
 			var peak := 0.0
 			var frames := 0
-			while k.since < (16 if which == "open" else 9):
+			while k.since < (16 if exposed else 9):
 				await physics_frame
+				if a.heard.get("glove_skid", -1) != last_slide:
+					assert(p.fall.planted != null and p.fall.slides.length() > 0.0)
+					last_slide = a.heard.glove_skid
+					slides += 1
 				if frames == 90:
 					assert(get_node_count_in_group("playing_firefront") == 1 and "nuke" not in a.heard)
 					assert(AudioServer.get_bus_volume_db(1) < -55 and "flinch" in a.heard)
@@ -2155,9 +2172,12 @@ func encounter(a, which: String) -> bool:
 			if which == "kaboom":
 				assert("ignite" in a.heard and "embers" in a.heard)
 			else:
-				assert({"open": "backfall", "crate": "knee", "wall": "spall"}[which] in a.heard)
-			if which == "open":
+				assert({"open": "backfall", "braced": "backfall", "crate": "knee", "wall": "spall"}[which] in a.heard)
+			if exposed:
 				assert(get_node_count_in_group("playing_firefront") == 1)
+				if which == "braced":
+					assert(slides == 2)
+				assert(a.heard.struggle_up < a.heard.chest_palm and a.heard.chest_palm <= a.heard.push_up)
 				for cue in ["vacancy", "collapse", "find_gun", "cough", "cough_blood", "backdraft", "boot_catch"]:
 					assert(cue in a.heard, cue)
 				k.since = k.OVER - 0.05

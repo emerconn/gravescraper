@@ -300,7 +300,7 @@ func step(delta: float) -> void:
 				ember.life = 2.6
 		if now.call(TRIES) or now.call(HAND): # on the floor beside you, on the side of your free hand
 			planted = me.position + me.basis * Vector3(side() * UNDER.x, 0.022, UNDER.y)
-			arena.play("palm", planted)
+			arena.play("chest_palm", planted, 1.07 if t < HAND else 0.88)
 			arena.play("struggle_up" if t < HAND else "push_up")
 		if now.call(TIMES.down.armed - 0.21):
 			arena.play("find_gun")
@@ -371,6 +371,8 @@ func aftershock() -> void:
 	me.neck.speed += Vector3(randf_range(-0.8, 0.8), 0, randf_range(-1.2, 1.2))
 	if room(0.5) > 0.4:
 		slides = away * 1.7
+		if planted != null:
+			arena.play("glove_skid", planted, 1.03 if t < FOURS[0] else 0.83)
 	arena.play("aftershock", me.position + away * 4, randf_range(0.74, 1.07))
 	for b: RigidBody3D in arena.get_tree().get_nodes_in_group("gibs"):
 		if not b.freeze:
