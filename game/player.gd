@@ -300,6 +300,7 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and arena.playing and not arena.over and holds.can_you(Holds.LOOK):
 		var turn: Vector2 = event.screen_relative * SENSITIVITY * arena.hud.sensitivity.value * zoom() # slower the further you zoom
+		turn = smith.ties(turn)
 		turned += turn
 		rotate_y(-turn.x)
 		reach.turns()

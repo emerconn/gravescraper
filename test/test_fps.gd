@@ -5913,12 +5913,28 @@ func wonders(a, p) -> void:
 	await frames(2)
 	Input.action_release("aim")
 	check(p.smith.sickle != null, "right click throws the scythe")
+	var looks := []
+	var mouse := func(by: Vector2) -> void:
+		var e := InputEventMouseMotion.new()
+		e.screen_relative = by
+		p._unhandled_input(e)
+	a.playing = true
+	for side: int in [1, -1]: # all the way round, first slowly and then in one go
+		for k in 30:
+			mouse.call(Vector2(side * 40, side * 20))
+		mouse.call(Vector2(side * 3000, side * 1500))
+		looks.append([absf(angle_difference(p.rotation.y, PI)), absf(p.camera.rotation.x)])
+	check(looks.all(func(l): return l[0] > 0.3 and l[0] < 0.75 and l[1] < 0.75), "and you can't turn your back on it while it's out there %s" % [looks])
+	p.rotation.y = PI
+	p.camera.rotation.x = 0
 	Input.action_press("shoot")
 	await frames(10)
 	check(p.slash > 1, "and you can't cut with it until it's back")
 	Input.action_release("shoot")
 	await frames(110)
 	check(p.smith.sickle == null and reached.all(func(e): return e.health < 100000 - 300), "it cuts everyone on its way and comes back %s" % [reached.map(func(e): return 100000 - e.health)])
+	mouse.call(Vector2(700, 0))
+	check(absf(angle_difference(p.rotation.y, PI)) > 0.8, "and then you turn as you like")
 
 	# Incense
 	await with(a, p, "censer")

@@ -22,6 +22,7 @@ const ARCS := {reach = 7.5, every = 0.24, lasts = 8.0, most = 12}
 const SAW := {reach = 2.3, every = 0.085}
 const STONE := {lasts = 7.0, fast = 38.0, wide = 1.5}
 const THROW := {out = 23.0, back = 29.0, wide = 1.75}
+const TIED := {free = 0.12, most = 0.6} # radians you can look away from the scythe while it's out there: easily, and at all
 const LINKS := 130
 const SMOKE := 2.3 # metres
 const ICE := {most = 26, wide = 2.8, again = 2.6} # patches, how big one gets, and seconds before somebody can slip again
@@ -914,7 +915,7 @@ static func rubble(arena: Node3D, at: Vector3, out: Vector3) -> void:
 func throw_scythe(g: Dictionary) -> void:
 	sickle = thing("sickle", "scythe %d %d" % [g.level, Guns.FITS.keys().find(g.fit) + 1], arena)
 	arena.game.add_child(sickle)
-	away = {at = me.camera.global_transform * Vector3(0.25, -0.25, -0.8), way = me.aim_way(), left = g.stats.thrown, back = false, done = [], turn = 0.0, tilt = randf_range(-0.25, 0.25)}
+	away = {at = me.camera.global_transform * Vector3(0.25, -0.25, -0.8), way = me.aim_way(), faces = Vector2(me.rotation.y, me.camera.rotation.x), left = g.stats.thrown, back = false, done = [], turn = 0.0, tilt = randf_range(-0.25, 0.25)}
 	links = sickle.get_node("links")
 	me.combo = -1
 	me.arms.speed += Vector3(-1.4, 0.4, -4.5)
@@ -922,6 +923,23 @@ func throw_scythe(g: Dictionary) -> void:
 	me.body.speed.z -= 1.3
 	sound("chain_out")
 	reel_in(0.0)
+
+# Your arm is on the other end of that chain, so you look about where the scythe is until you have it back (the user: turning right round
+# with it out there isn't real, and isn't fair). turn: how far the mouse wants to turn you. How far it does.
+func ties(turn: Vector2) -> Vector2:
+	if not sickle:
+		return turn
+	var off := Vector2(angle_difference(away.faces.x, me.rotation.y), angle_difference(away.faces.y, me.camera.rotation.x))
+	var gets := turn
+	for i in 2:
+		var wants := off[i] - turn[i]
+		if absf(wants) > absf(off[i]) or wants * off[i] < 0: # away from it
+			var most := maxf(TIED.most, absf(off[i]) * float(wants * off[i] > 0))
+			gets[i] = off[i] - clampf(off[i] - turn[i] * (1 - smoothstep(TIED.free, TIED.most, absf(off[i])) * 0.9), -most, most)
+	var held := (turn - gets).limit_length(0.12) # the chain pulls at your hand instead
+	me.wrist.speed += Vector3(held.y, held.x, 0) * 9
+	me.arms.speed += Vector3(-held.x, held.y, 0) * 3
+	return gets
 
 func caught_scythe(gently := true) -> void:
 	sickle.queue_free()
@@ -954,6 +972,10 @@ func reel_in(delta: float) -> void:
 	var hit: Dictionary = arena.ray(away.at, away.at + way * (fast * delta + 0.5), Arena.WORLD) if not away.back else {}
 	away.at += way * fast * delta
 	away.left -= fast * delta
+	var off: Vector3 = away.at - me.camera.global_position
+	var flat := Vector2(off.x, off.z).length()
+	if flat > 2.5: # closer, it's just your hand
+		away.faces = Vector2(lerp_angle(away.faces.x, atan2(-off.x, -off.z), 1 - exp(-delta * 9)), lerpf(away.faces.y, atan2(off.y, flat), 1 - exp(-delta * 9)))
 	if not away.back and (hit or away.left <= 0):
 		away.back = true
 		away.done = [] # and once more on the way home
