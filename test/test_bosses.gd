@@ -372,7 +372,7 @@ func hurler(a, p) -> void:
 			worst = mini(worst, p.health)
 		check(thrown == 2 and (worst == 100 if moves else worst < 80), "you can get out of the way of both" if moves else "and they hit you if you stay (%d health)" % worst)
 		await frames(120)
-		check(w.health > 0 and w.parts.is_empty() and w.is_in_group("enemies"), "the thrown one gets up again")
+		check(not is_instance_valid(w) or w.health > 0 and w.parts.is_empty() and w.is_in_group("enemies"), "the thrown one gets up again, or has gone over the edge")
 	stand_at(a, p, Vector3(18, 0, 3))
 	var h = thrower(a)
 	var living: int = a.alive

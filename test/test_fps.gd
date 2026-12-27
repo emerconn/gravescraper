@@ -8199,10 +8199,13 @@ func bot() -> void:
 	var p = a.player
 	var low := 100
 	var early := false
+	var came := false
 	for i in 60 * 420:
 		await physics_frame
 		low = mini(low, p.health)
-		early = early or (a.next != null and a.alive + a.to_spawn > a.rush.above.waiting()) # some may wait upstairs already
+		if a.next != null and not came: # some may wait upstairs already, and one of them may fall down to you later
+			early = early or a.alive + a.to_spawn > a.rush.above.waiting()
+		came = a.next != null
 		if a.over or a.wave > 3:
 			break
 		play(a, i)
