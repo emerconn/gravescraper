@@ -531,6 +531,7 @@ func warm_up() -> void:
 	pane.material_override = Shell.glass_look()
 	all.add_child(pane)
 	batch(all, [[Transform3D.IDENTITY, Vector3.ONE, Dressing.new({}, 0).glass("a8d8c0", 0.16)]])
+	all.add_child(Holes.sample(rock_of(Floors.THEMES[0]))) # a wall with holes
 	for worn: bool in [false, true]: # what hangs in the wind
 		all.add_child(Flutter.sample(worn))
 	var rope := MultiMeshInstance3D.new()

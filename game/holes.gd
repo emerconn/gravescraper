@@ -8,7 +8,7 @@ const Wreck := preload("res://game/wreck.gd")
 const N := Vector3i(8, 16, 8) # blocks to a cell
 const SIZE := 0.25 # metres to a block
 const SLOTS := 254 # broken cells that the chip can look up at the same time
-const ROUGH := Vector3i(4, 8, 4) # the same cell in lumps of 8 blocks, half a metre each: that's what everything solid meets
+const ROUGH := Vector3i(4, 8, 4) # the same cell in lumps of 8 blocks, half a metre each, for everything solid
 const FALLS := 0.45 # of the lower two metres gone, and the whole cell comes down. A crate breaks when so much of the crate is gone
 const PITS := 5 # cells of the floor that explosions tear out, on one floor
 const ACROSS := 16 # cells next to each other in the picture of the blocks, each 64 dots wide and 16 high
@@ -25,6 +25,7 @@ var lumps := {} # cell: how many blocks of each lump are left, 0 to 8
 var shapes := {} # cell: what the cell is made of for everything solid
 var unsettled := {} # cells that were hit: {cell: which way the hit went}
 var alone := false # every wall of this floor has a shape for each cell
+var nails := {} # cell: what hangs there in the wind, [copies, which copy, which block the nail is in]
 var was := {} # what the player had broken here before, until the floor is dressed
 var drawn := {} # material: {copies, all: [transform, colour, cell]}
 var holder: Node3D
@@ -40,6 +41,7 @@ func moves_in() -> void:
 	lumps.clear()
 	shapes.clear()
 	unsettled.clear()
+	nails.clear()
 	alone = false
 	holder = null
 	var site: Node = Arena.Mason.site_of(arena.level)
@@ -128,6 +130,15 @@ func opens(cell: Vector2i) -> bool:
 	slot[cell] = slot.size()
 	plan.set_pixel(posmod(cell.x, 64), posmod(cell.y, 64), Color8(slot[cell] + 2, 0, 0))
 	var boxes := boxes_of(cell)
+	nails[cell] = []
+	var here := AABB(Vector3(cell.x, 0, cell.y) * Arena.CELL, Vector3(Arena.CELL, Arena.WALL_H + 0.3, Arena.CELL)).grow(0.12)
+	for m: Node in arena.get_tree().get_nodes_in_group("hangs"):
+		if m.get_parent() == arena.level and m.custom_aabb.intersects(here):
+			for i: int in m.multimesh.instance_count:
+				var nail: Vector3 = m.multimesh.get_instance_transform(i).origin
+				if here.has_point(nail):
+					var block := Vector3i(((nail - here.position - Vector3.ONE * 0.12) / SIZE).floor()).clamp(Vector3i.ZERO, N - Vector3i.ONE)
+					nails[cell].append([m.multimesh, i, block.x + N.x * (block.y + N.y * block.z)])
 	for b: Array in boxes:
 		if b.size() > 3: # else the box hasn't been drawn yet
 			b[3].set_instance_transform(b[4], Transform3D(Basis.from_scale(Vector3.ZERO), b[0].origin))
@@ -193,6 +204,7 @@ func step() -> void:
 		return
 	if drops(cell, way):
 		shows()
+	unhangs(cell)
 	var low := 0
 	var most := 0
 	for i in lumps[cell].size():
@@ -335,9 +347,16 @@ func falls(cell: Vector2i, way: Vector3) -> void:
 	arena.grid.set_point_solid(cell, false)
 	if arena.rig:
 		arena.rig.open(cell)
+	if cell not in slot: # the wall came down in one go
+		arena.map[cell] = "#"
+		opens(cell)
+		arena.map[cell] = "."
 	clears(cell)
 	var middle: Vector3 = arena.cell_center(cell.x, cell.y)
 	var ground: float = arena.level.global_position.y
+	for l: Node in arena.level.get_children(): # candles, torches and window light on that wall
+		if l is Light3D and l.is_in_group("candles") and AABB(middle - Vector3(1, 0, 1), Vector3(2, Arena.WALL_H, 2)).grow(0.65).has_point(l.position):
+			l.queue_free()
 	arena.batch(arena.level, Arena.Memory.rubble(boxes, middle, 12))
 	if not way: # the wall came down long ago
 		return
@@ -355,6 +374,12 @@ func falls(cell: Vector2i, way: Vector3) -> void:
 		if cell + to in lumps and arena.map.get(cell + to) == "#":
 			unsettled[cell + to] = way
 
+# What hung on a block that is gone. all: on the whole cell.
+func unhangs(cell: Vector2i, all := false) -> void:
+	for n: Array in nails.get(cell, []):
+		if all or gone[cell][n[2]]:
+			n[0].set_instance_transform(n[1], Transform3D(Basis.from_scale(Vector3.ZERO), n[0].get_instance_transform(n[1]).origin))
+
 # Nothing is left of that cell.
 func clears(cell: Vector2i) -> void:
 	if not alone and arena.map[cell] != "c":
@@ -366,6 +391,7 @@ func clears(cell: Vector2i) -> void:
 	plan.set_pixel(posmod(cell.x, 64), posmod(cell.y, 64), Color8(0, 0, 0))
 	if cell not in slot:
 		return
+	unhangs(cell, true)
 	shows()
 	for d: Dictionary in drawn.values():
 		for i in d.all.size():
@@ -448,3 +474,14 @@ func recalls(all: Dictionary) -> void:
 		solid(cell)
 	shows()
 	arena.quiet = quiet
+
+# Drawn once while the game loads (`warm_up` in arena.gd), or the first shot at a wall would wait for the shader.
+static func sample(mat: ShaderMaterial) -> MultiMeshInstance3D:
+	var copies := MultiMesh.new()
+	copies.transform_format = MultiMesh.TRANSFORM_3D
+	copies.use_colors = true
+	copies.use_custom_data = true
+	copies.mesh = Arena.box_mesh(Vector3.ONE)
+	copies.instance_count = 1
+	copies.set_instance_transform(0, Transform3D())
+	return Arena.drawn(copies, mat.holed())

@@ -11,6 +11,7 @@ paths:
   - "game/vents.gd"
   - "game/goals.gd"
   - "game/flutter.gd"
+  - "game/holes.gd"
 ---
 
 # Floors: how floors are planned, built, remembered and won
@@ -25,6 +26,13 @@ paths:
 - **A new plan** is a shape in `PLANS` and a function that puts walls and crates in the map. The function doesn't need to care about the stairs or closed-off places: `make` clears the first and `join` opens the second. Parapets, lamps, shops and graves find places alone. To look at a plan, print the map or film the floor from above.
 - **A new theme** is a line in `THEMES` with the theme's shell, plus a `wall_`, a `crate_`, clutter, a landmark, and for inside a ceiling in `dressing.gd` and a door in `leaf_of`. All of that is only for show; the mason makes the collision. `dress` works a few cells each frame, because clearing a floor must not stutter.
 - **Pathfinding** uses one grid, for the current floor only (`use_map`). `map` is a copy, because crates break (`smash`): the cell opens, the crate's shape goes, and the boxes fly. `dress` notes which boxes each crate is made of, so whatever a `crate_` function adds breaks with the crate, and `let_fall` brings down what lies on the crate or sticks in the crate. Anything solid that isn't in the map is invisible to pathfinding, so zombies will walk into the obstacle.
+- **Walls, crates and floors break block by block** (`holes.gd`, issue 39): a cell of wall is 8 x 16 x 8 blocks of a quarter of a metre, and `hits(where, how far, which way)` takes blocks out: a shot some, an explosion hundreds. The same hit takes the same blocks on every machine.
+  - *Look:* the first hit takes the cell's boxes (`walls` and `crates` of the floor, from `dress`) out of what is drawn together, and draws the boxes with a second version of the world's shader (`holed` in `paint.gd`). That shader follows the line of sight into the box from block to block until one stands there, moves the point there (`DEPTH`, `LIGHT_VERTEX`), and draws nothing where the line comes out on the other side. So light and shadows go through holes too, and no mesh is made in a fight. Which blocks are gone is a picture of 256 kB. Only damaged cells use that shader, because a shader that can draw nothing is slower.
+  - *Solid:* bullets and bodies meet lumps of half a metre (`lumps`, `solid`), one cell in each step. `drops` lets lumps fall that no longer hang on the floor or on a wall beside.
+  - *Coming down:* when 45% of the lower two metres are gone, the whole cell falls (`falls`), the map gets a `.`, and the way is open, like after a crate. Smaller holes never change a path, so no enemy gets stuck: enemies walk by the map, but see and strike through holes. Cells beside the stairs and behind shops lose blocks and never fall (`may_fall`).
+  - *Floors:* an explosion of more than 3.5 m on the ground tears a cell out with `Wreck.hole`, five at most on a floor, and only where everybody still gets past.
+  - *Friends and memory:* messages `hole`, `fell` and `torn`, and `about` packs everything for a friend who comes later and for the floor's note.
+  - What hangs on a wall (`hangs`) and the candles there go with the blocks. The parapet, windows, doors and railings don't break this way yet.
 - **Grates:** `dressing.gd` notes where the glowing grates are and `dress` hands the grates to one `vents.gd` per floor. Each grate hisses and flickers for a second before the steam blows, so the player can get off the grate, or lure zombies onto the grate. Anything see-through that should show in the shimmer must draw after the shimmer (`render_priority`).
 - **The wind, and what hangs in the wind** (`flutter.gd`, issue #39): rags and hair on zombies, banners, strips on parapets and lamp posts, torn tape, plastic, chains, and nooses on the gallows, all rows of hard little blocks. No script moves any of that: the shader works out for each block where the block hangs, from the block's own numbers (metres down from the nail, how light, any number, how long the whole thing is, less than 0 for a thing on a wall) and from the wind, which is a set of numbers that all shaders share (`wind`, `wind_pull`, `puff0` to `puff3`, `puffs` in `project.godot`).
   - The wind blows the way the rain slants, as hard as the weather in `city.gd` says, drops before the enemies come (`rush.hush`), and is weak under a ceiling. A gust is a front that runs over the floor at 8 to 21 m/s, so the player sees the gust come. Mist drifts with the same wind (`drift`).
@@ -58,6 +66,7 @@ paths:
 | `game/mason.gd` | Builds floors a little each frame, over the player or under the player while the player fights, and throws floors away the same way. |
 | `game/memory.gd` | What the tower remembers of the floors the player left, and how a floor comes back: broken things, blood, the dead as the bodies lay, coffins, the lamps out. |
 | `game/vigil.gd` | The fight on a floor you've come back to in the dark: who gets up when, who comes nearer while you can't see, and the one in the coffin. |
+| `game/holes.gd` | Walls, crates and floors that break block by block. |
 | `game/dressing.gd` | Makes each theme look like somewhere: walls, ceilings, crates, clutter, landmarks. |
 | `game/goals.gd` | Floors that want something else than every enemy dead: three generators in the dark, a drill to hold, three marked zombies to find. |
 | `game/shell.gd` | What makes a floor the inside of a building: ceiling panels, windows, doors, lamps, and which enemies come through doors, windows and ceiling. |

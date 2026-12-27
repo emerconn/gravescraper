@@ -417,6 +417,7 @@ class Hangs:
 		var m: MultiMeshInstance3D = Arena.Flutter.shown(many)
 		m.custom_aabb = box.grow(reach) # the engine only knows where the nails are
 		m.visibility_range_end = 55
+		m.add_to_group("hangs") # what hangs on a wall goes with the wall (holes.gd)
 		root.add_child(m)
 
 static func room_for(blocks: int) -> MultiMesh:
