@@ -349,7 +349,7 @@ func runs_at_you(delta: float) -> bool:
 		if far > (BEAT.near if not e.crawling else 2.2) or rest > 0 or absf(to.y) > 1.2 or not e.sees or arena.over or p.fall.spared() or p.down:
 			return false
 		act = 0.0
-		arena.play_for_all("scream", e.position + Vector3.UP, 0.8, 4)
+		arena.play_for_all("convict_roar", e.position + Vector3.UP)
 	var before := act
 	act += delta * (0.4 if act < BEAT.leaps and p.basis.z.dot(ahead) < 0.3 else 1.0) # you're not even looking
 	e.face(to, delta)
@@ -357,7 +357,7 @@ func runs_at_you(delta: float) -> bool:
 		var off: Vector3 = (to + p.velocity * 0.2) * Vector3(1, 0, 1) - ahead * BEAT.lands
 		leap = off.limit_length(4.5) / (BEAT.slams[0] - BEAT.leaps) if off.dot(ahead) > 0 else Vector3.ZERO
 		e.velocity.y = 2.7
-		arena.play_for_all("whip", e.position + Vector3.UP, 0.6, 3)
+		arena.play_for_all("bomb_lift", lamp.global_position)
 	if act < BEAT.leaps or act >= BEAT.slams[0]:
 		leap = leap.lerp(Vector3.ZERO, 0.25)
 	e.velocity = Vector3(leap.x, e.velocity.y - 18 * delta, leap.z)
@@ -425,8 +425,8 @@ func clang() -> void:
 		p.body.speed += Vector3(0, 1.3, 1.2)
 		p.neck.speed += Vector3(1.7, randfn(0, 0.8), [-1.4, 1.4].pick_random())
 		p.wrist.speed += Vector3(4.5, randfn(0, 3.0), randfn(0, 3.0))
-	arena.play("hammer_blow", at, 1.25, 3)
-	arena.play("iron_wall", at, 1.1, 3)
+	arena.play("bomb_knee", at, 1.0 if first else 0.88)
+	arena.play("bomb_shell", at, 0.94 if first else 1.15)
 	var sparks = arena.burst(at, Color("ffc860"), 34, 0.05)
 	sparks.direction = Vector3.UP
 	sparks.spread = 80
@@ -506,7 +506,7 @@ func show_bomb(delta: float) -> void:
 	if act < 0 and acted: # the bomb swings back
 		back = 0.0
 		if not e.parts and e.health > 0:
-			arena.play("iron_wall", e.position + Vector3.UP * 1.3, 1.25, 3)
+			arena.play("convict_chain", lamp.global_position, 0.83, 2)
 	acted = act >= 0
 	if act >= 0 and not e.parts:
 		was_at = place(act)
@@ -526,8 +526,11 @@ func show_bomb(delta: float) -> void:
 	beat += delta / every
 	Warhead.shine(lamp, float(fposmod(beat, 1.0) < 0.42 and e.health > 0))
 	var here: float = arena.player.position.distance_to(e.position)
-	if int(beat) != int(before) and here < 30:
-		arena.play("lock_on", e.position + Vector3.UP * 1.6, lerpf(1.25, 0.72, clampf((far - 2) / 14, 0, 1)), lerpf(-3, -9, clampf(here / 22, 0, 1)))
+	if int(beat) != int(before) and e.health > 0 and e.rising <= 0:
+		if fuse > 0 and here < 16:
+			arena.play("fuse_burn", lamp.global_position, randf_range(0.94, 1.12))
+		elif fuse <= 0 and act < 0 and here < 10 and absf(e.position.y - arena.player.position.y) < 1.6:
+			arena.play("bomb_catch", lamp.global_position, lerpf(1.14, 0.8, here / 10), -smoothstep(6, 10, here) * 12)
 	drag_chain(delta)
 
 var leaks: Node3D
@@ -609,7 +612,7 @@ func drag_chain(delta: float) -> void:
 		sparks.life = 0.45
 		if clinks <= 0:
 			clinks = randf_range(0.5, 0.7)
-			arena.play("haul", trail[-1], randf_range(1.15, 1.35), -5)
+			arena.play("convict_chain", trail[-1], randf_range(0.81, 1.21), -8 if absf(e.position.y - arena.player.position.y) > 1.6 else 0)
 
 func show_belts(delta: float) -> void:
 	var step: float = sin(e.stride)

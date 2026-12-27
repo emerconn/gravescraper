@@ -20,6 +20,8 @@ const LATCH := ["mag_out", "mag_in", "rack", "clack", "shell_in", "lock"]
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	convict_chain = 5.0, bomb_catch = 4.0, fuse_burn = 5.0, convict_roar = 8.0, bomb_lift = 6.0, bomb_knee = 7.0,
+	bomb_shell = 6.0,
 	cage_dark = 18.0, cage_spark = 17.0,
 	prize_pulse = 11.0, prize_tear = 22.0, prize_spin = 18.0, prize_roof = 19.0, trade_in = 6.0, swallowed_load = 14.0,
 	body_wall = 14.0,
@@ -143,6 +145,8 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	convict_chain = 2.0, bomb_catch = 1.0, fuse_burn = 0.0, convict_roar = 6.0, bomb_lift = 3.0, bomb_knee = 6.0,
+	bomb_shell = 3.0,
 	cage_dark = 1.0, cage_spark = 1.0,
 	prize_pulse = -7.0, prize_tear = 6.0, prize_spin = 1.0, prize_roof = 5.0, prize_draw = 2.0, old_gun_back = 1.0,
 	trade_in = -1.0, swallowed_load = 3.0,
@@ -348,8 +352,9 @@ const LEVELS := {
 const EASE := 0.25 # the last share of every layer slides to silence; stopping short clicks
 const VOICES := 18 # sounds at once; beyond 18 the small sounds make way
 const SMALL := ["cannon_brass", "belt_brass", "drone_brass", "blood_floor", "feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
-const APPROACH := ["false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
+const APPROACH := ["convict_chain", "bomb_catch", "fuse_burn", "convict_roar", "false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	convict_chain = 2, bomb_catch = 2, fuse_burn = 2, convict_roar = 1, bomb_lift = 1, bomb_knee = 2, bomb_shell = 2,
 	cage_dark = 3, cage_spark = 3,
 	prize_pulse = 1, prize_tear = 1, prize_spin = 1, prize_roof = 2, prize_draw = 1, old_gun_back = 1, trade_in = 1,
 	swallowed_load = 2,
@@ -802,6 +807,7 @@ static func recipes() -> Dictionary:
 							[vary(0.053), 0.08, 0.48, 3100, 760, 360, 0.002, 52]],
 						t = [[0, 0.19 if heavy else 0.065, 0.94, vary(217), 54, 0.001, 21 if heavy else 59]]}
 	Foley.voices(r)
+	Foley.convict(r)
 	Foley.cage_lamps(r)
 	Foley.boss_gun(r)
 	Foley.against_stone(r)

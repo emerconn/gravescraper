@@ -852,6 +852,44 @@ func encounter(a, which: String) -> bool:
 			p.axe.hit()
 			await frames(67)
 			assert("axe_stone" in a.heard and p.axe.bites == 1)
+		"floor_beep":
+			a.tower_seed = 541946
+			a.go_to_floor(3)
+			a.carriers.gentle = false
+			await frames(9)
+			p.god = true
+			assert(a.carriers.who(a.tower_seed, 3) == "bomb")
+			for frame in 1140:
+				await physics_frame
+				if frame % 35 == 0:
+					for e in get_nodes_in_group("enemies"):
+						if not e.gear and e.rising <= 0 and e.health > 0:
+							a.slay(e)
+			assert("lock_on" not in a.heard)
+			assert("convict_chain" in a.heard or "bomb_catch" in a.heard, str(a.heard.keys()))
+		"loose_bomb":
+			stand_at(a, p, Vector3(18, 0, 16))
+			var bomb = a.carriers.lays("bomb", Transform3D(Basis(), p.position + Vector3(-2, 0.6, -3)), Vector3.ZERO)
+			await frames(155)
+			assert("lock_on" not in a.heard and "fuse_burn" not in a.heard and "bomb_catch" not in a.heard)
+			bomb.fuse = 2.0
+			await frames(83)
+			assert("fuse_burn" in a.heard)
+		"convict":
+			stand_at(a, p, Vector3(18, 0, 16))
+			a.alive = 100
+			a.carriers.asked = "bomb"
+			a.spawn_enemy()
+			var carrier = get_nodes_in_group("enemies").back()
+			carrier.rising = 0.0
+			carrier.position = p.position + Vector3(7, 0, -4)
+			carrier.ground = 0.0
+			carrier.velocity = Vector3.ZERO
+			carrier.frozen = 0
+			await frames(327)
+			assert("lock_on" not in a.heard)
+			for cue in ["bomb_catch", "convict_roar", "bomb_lift", "bomb_knee", "bomb_shell"]:
+				assert(cue in a.heard, str(cue, a.heard.keys()))
 		"axe":
 			stand_at(a, p, Vector3(18, 0, 16))
 			p.guns.assign([a.Guns.make("rifle")])

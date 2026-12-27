@@ -228,8 +228,8 @@ func _physics_process(delta: float) -> void:
 			return
 	var every := 1.1 if fuse <= 0 else 0.12
 	shine(beacon, float(fposmod(t, every) < maxf(every * 0.15, 0.06)))
-	if fposmod(t, every) < delta and (t < 7 or fuse > 0) and position.distance_to(arena.player.position) < 20:
-		arena.play("lock_on", position, 0.62 if fuse <= 0 else 1.25, -9 if fuse <= 0 else -4)
+	if fuse > 0 and fposmod(t, every) < delta and position.distance_to(arena.player.position) < 16:
+		arena.play("fuse_burn", beacon.global_position, randf_range(0.94, 1.12))
 	if split:
 		arena.only_here(leak.bind(arena, global_transform, delta))
 	if fuse > 0:
