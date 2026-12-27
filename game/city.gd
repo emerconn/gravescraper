@@ -6,6 +6,7 @@ const Kaboom := preload("res://game/kaboom.gd")
 const Street := preload("res://game/street.gd")
 const Film := preload("res://game/film.gd")
 const Bolt := preload("res://game/bolt.gd")
+const Clouds := preload("res://game/clouds.gd")
 const STREET := -120.0 # how far down the street is from the first floor
 const BLOCK := 54.0 # from one street to the next
 const ROOM := 22.0 # how much further away everything is, so our tower can be wide
@@ -25,6 +26,61 @@ const WEATHER := {
 	ember = {clouds = 0.6, fog = 0.0036, rain = 0.0, snow = 0.0, storm = 0.25, wind = 0.4, haze = "35180f", light = "b58a74"},
 }
 
+# What is behind a window of the nearest towers: a room of blocks with a ceiling lamp and furniture, sometimes a body, sometimes a television. Nothing of
+# the room is really there: the line of sight goes on behind the glass, and the first thing the line meets is what the player sees. So rooms shift as the
+# player moves, and cost only where a window is.
+const ROOMS := """
+// How far along the line a box begins, or a million.
+float meets(vec3 from, vec3 d, vec3 near_corner, vec3 far_corner) {
+	vec3 a = (near_corner - from) / d, b = (far_corner - from) / d;
+	vec3 begins = min(a, b), ends = max(a, b);
+	float t = max(max(begins.x, begins.y), begins.z);
+	return t > 0.0 && t < min(min(ends.x, ends.y), ends.z) ? t : 1e6;
+}
+// from: where on the window, in metres from the room's lower corner. d: x along the wall, y up, z into the house. id: which room. on: how much the lamp is on.
+vec3 room(vec3 from, vec3 d, vec2 size, vec2 id, vec3 lamp, float on) {
+	d += vec3(0.00001);
+	float a = hash(id + 0.7), b = hash(id * 1.3 + 2.9), c = hash(id * 1.7 + 5.3), e = hash(id * 2.1 + 8.1);
+	vec3 big = vec3(size, 3.0 + 2.5 * a);
+	vec3 paper = b < 0.25 ? vec3(0.6, 0.52, 0.4) : b < 0.5 ? vec3(0.38, 0.47, 0.42) : b < 0.75 ? vec3(0.36, 0.44, 0.54) : vec3(0.62, 0.6, 0.56);
+	vec3 ends = mix(-from, big - from, step(0.0, d)) / d;
+	float t = min(min(ends.x, ends.y), ends.z);
+	vec3 paint = t == ends.y ? (d.y < 0.0 ? vec3(0.36, 0.27, 0.17) : vec3(0.7)) : t == ends.z ? paper : paper * 0.55;
+	vec3 tint = c < 0.5 ? vec3(0.4, 0.31, 0.2) : vec3(0.24, 0.32, 0.36);
+	// Along the back wall something wide, on one side something tall, and a picture. A window begins 0.8 m over the floor, so nothing is lower than that.
+	float left = b * (big.x - 1.2), hit = meets(from, d, vec3(left, 0.0, big.z - 1.0), vec3(left + 1.2 + c, 1.1 + 0.6 * a, big.z));
+	if (hit < t) { t = hit; paint = tint; }
+	float side = c < 0.5 ? 0.0 : big.x - 0.5;
+	hit = meets(from, d, vec3(side, 0.0, 1.0 + a), vec3(side + 0.5, 1.8 + 0.7 * b, 2.0 + a));
+	if (hit < t) { t = hit; paint = tint.zyx * 0.9; }
+	hit = meets(from, d, vec3(big.x * 0.5 - 0.4, 1.9, big.z - 0.1), vec3(big.x * 0.5 + 0.4, 2.5, big.z));
+	if (hit < t && e > 0.5) { t = hit; paint = vec3(e, 0.5, a) * 0.7; }
+	vec3 glows = vec3(0.0);
+	vec3 bulb = vec3(big.x * 0.5, size.y - 0.25, big.z * 0.5);
+	hit = meets(from, d, bulb - vec3(0.35, 0.1, 0.35), bulb + vec3(0.35, 0.25, 0.35));
+	if (hit < t) { t = hit; glows = lamp * on * 1.5; }
+	// A television: the light of the picture jumps a few times a second.
+	float tv = step(0.93, hash(id * 6.1)) * (0.35 + 0.65 * hash(vec2(floor(TIME * 3.0), id.x + id.y * 3.0)));
+	vec3 screen = vec3(big.x * 0.5, 1.6, big.z - 1.3);
+	if (tv > 0.0) {
+		hit = meets(from, d, screen - vec3(0.6, 0.35, 0.1), screen + vec3(0.6, 0.35, 0.1));
+		if (hit < t) { t = hit; glows = vec3(0.45, 0.7, 1.0) * tv; paint = vec3(0.0); }
+	}
+	// A body in one room of five: a black shape that stands there, or walks past from one wall to the other and back.
+	if (e < 0.2) {
+		float walks = step(0.1, e) * (abs(fract(TIME / 3600.0 * floor(120.0 + 120.0 * a) + b) * 2.0 - 1.0) * (big.x + 3.0) - 1.5 - big.x * 0.5);
+		vec3 feet = vec3(big.x * 0.5 + walks, 0.0, 0.8 + c);
+		hit = min(meets(from, d, feet + vec3(-0.25, 0.0, -0.15), feet + vec3(0.25, 1.4, 0.15)), meets(from, d, feet + vec3(-0.14, 1.4, -0.14), feet + vec3(0.14, 1.72, 0.14)));
+		if (hit < t) { t = hit; paint = vec3(0.05); glows = vec3(0.0); }
+	}
+	vec3 spot = floor((from + d * (t - 0.01)) / 0.25) * 0.25 + 0.125; // light and paint in blocks
+	vec3 to_bulb = spot - bulb, to_screen_there = spot - screen;
+	paint *= 0.85 + 0.3 * hash(spot.xy * 3.1 + spot.z * 1.7 + id);
+	vec2 corner = min(spot.xy, big.xy - spot.xy);
+	paint *= t == ends.z && min(corner.x, corner.y) < 0.3 ? 0.55 : 1.0; // dark where the walls meet
+	return glows + paint * (lamp * on * 2.7 / (1.0 + 0.22 * dot(to_bulb, to_bulb)) + vec3(0.35, 0.6, 1.0) * tv * 0.8 / (1.0 + dot(to_screen_there, to_screen_there)));
+}
+"""
 const TOWERS := """
 shader_type spatial;
 #include "res://game/light.gdshaderinc"
@@ -34,12 +90,15 @@ varying vec3 at;
 varying vec3 way;
 varying flat vec4 look; // seed, style, how much is lit, how high the top is
 varying flat vec2 out_from; // lightning has put the building out (bolt.gd)
-""" + Kaboom.NOISE + Kaboom.LOOK + Bolt.DARK + """
+varying flat float close; // 1 for the towers in the two nearest rings of blocks: there are rooms behind the windows
+""" + Kaboom.NOISE + Kaboom.LOOK + Bolt.DARK + ROOMS + """
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	way = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 	look = INSTANCE_CUSTOM;
-	out_from = dark_from((MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xz);
+	vec2 stands = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xz;
+	out_from = dark_from(stands);
+	close = step(max(abs(stands.x - middle.x), abs(stands.y - middle.y)), 155.0);
 	float behind = front - distance(at.xz, zero); // the buildings reel when the wave goes through the city
 	if (behind > 0.0 && behind < 260.0 && distance(at.xz, middle) > 60.0) {
 		at.xz += normalize(at.xz - zero) * 9.0 * pow((at.y - street) / 300.0, 2.0) * exp(-behind / 60.0) * sin(behind / 16.0);
@@ -85,6 +144,12 @@ void fragment() {
 		on = max(on, min(surges * 3.0, 1.0) * (1.0 - burnt));
 		vec3 lamp = mix(vec3(1.0, 0.66, 0.3), vec3(0.72, 0.88, 1.0), step(0.72, hash(cell * 1.7 + seed)));
 		lamp *= 0.35 + 0.9 * hash(cell * 3.1 + seed) + surges * 2.6;
+		if (close * glass * (1.0 - blur) > 0.0) {
+			vec3 look_in = normalize(at - out_there(CAMERA_POSITION_WORLD));
+			vec3 inside_room = room(vec3(f * size, 0.0), vec3(dot(look_in.xz, normalize(vec2(-way.z, way.x))), look_in.y, max(-dot(look_in, way), 0.001)), size, cell + seed, lamp, on);
+			on = max(on, step(0.93, hash((cell + seed) * 6.1)) * power_on); // a television in a dark room
+			lamp = inside_room;
+		}
 		vec3 pane = vec3(0.022, 0.034, 0.042) * (0.6 + 1.4 * smoothstep(street, street + 260.0, at.y)) * (1.0 + flash * 2.0) + stone * 0.15 * face + heat * vec3(0.06);
 		if (flash > 0.0) { // glass shows you the bolt
 			vec2 back = reflect(at.xz - out_there(CAMERA_POSITION_WORLD).xz, normalize(way.xz + vec2(0.0001)));
@@ -301,7 +366,7 @@ var streak := 1.0 # how many seconds the shooting star takes
 var bolt := Bolt.new()
 var env: Environment
 var film := Film.new() # what becomes of all colours
-var place := {} # the theme whose colours the film shows, {of: which floor, name, shade}
+var place := {} # the theme whose colours the film shows, {of: which floor, name, shade, lamp}
 var shade := Color.WHITE # what isn't lit goes towards that
 var airy := 1.0 # and how much light the theme has without lamps
 var towers := MultiMeshInstance3D.new()
@@ -320,6 +385,7 @@ var moon_home := Basis() # how the moon shines
 var blown := Vector3.ZERO
 var outside := Transform3D() # where the whole city is while the floor leans, as the player sees the city from there (lean.gd)
 var inks: Array[ShaderMaterial] = [] # of everything the KABOOM paints on
+var clouds := Clouds.new() # the sea of clouds around floor 12
 var street := Street.new() # what lies down there, and who falls on the street
 var beacons := MultiMeshInstance3D.new() # the lights on the tips of the towers
 var laid := 0 # the tower that the whole city was made for
@@ -348,6 +414,8 @@ func setup(from: Node3D, moon: Vector3) -> void:
 	shaft.material_override = shaded(TOWERS, {moon = moon}) # a separate mesh: when the floor leans, the tower under the floor leans along
 	shaft.material_override.shader = towers.material_override.shader
 	add(shaft)
+	clouds.setup(self, moon)
+	add(clouds)
 	raise_to(0, arena.ground_plan(arena.tower_seed, 1, 99))
 	sky.mesh = SphereMesh.new()
 	sky.mesh.radius = 1400
@@ -362,7 +430,7 @@ func setup(from: Node3D, moon: Vector3) -> void:
 	drops.multimesh = boxes(streaks, quad)
 	drops.material_override = shaded(DROPS, {})
 	add(drops)
-	inks = [shaft.material_override, towers.material_override, beacons.material_override, ground.material_override, sky.material_override, Kaboom.bent("air"), Kaboom.bent("wash")]
+	inks = [shaft.material_override, towers.material_override, beacons.material_override, ground.material_override, sky.material_override, clouds.material_override, Kaboom.bent("air"), Kaboom.bent("wash")]
 	add_child(bolt)
 	bolt.setup(self) # needs everything added above
 	add_child(street)
@@ -536,6 +604,7 @@ func raise_to(y: float, plan: Array) -> void:
 			var high := STREET + (floorf((top - STREET) / ROW) - i) * ROW
 			all.append([Vector3(r.size.x + LEDGE * 2, 0.3, r.size.y + LEDGE * 2), at + Vector3.UP * high, 0.0, Color(0.37, 0.05, 0, 9999)])
 	shaft.multimesh = boxes(all, BoxMesh.new())
+	clouds.stands_on(plan)
 	if street.spots:
 		street.make_way(plan)
 
@@ -558,8 +627,9 @@ func _process(delta: float) -> void:
 	if not env or get_tree().paused:
 		return
 	var k := 1 - exp(-delta * 0.35)
-	for key: String in want:
-		now[key] = now[key].lerp(Color(want[key]), k) if want[key] is String else lerpf(now[key], want[key], k)
+	var aim := clouds.within(want)
+	for key: String in aim:
+		now[key] = now[key].lerp(Color(aim[key]), k) if aim[key] is String else lerpf(now[key], aim[key], k)
 	sky.global_position = arena.player.camera.global_position
 	bolt.step(delta)
 	flash = bolt.level * (1.0 if bolt.is_near() else 0.45) # far away the city gets less light and less contrast
@@ -606,7 +676,7 @@ func look_about() -> void:
 	var of := [arena.tower_seed, n, Film.Floors.picked.get(n)]
 	if place.get("of") != of:
 		var theme: Dictionary = Film.Floors.theme(arena.tower_seed, n)
-		place = {of = of, name = theme.name, shade = Film.even(Color(theme.shade)), airy = theme.get("air", 1.0)}
+		place = {of = of, name = theme.name, shade = Film.even(Color(theme.shade)), lamp = Color(theme.lamp), airy = theme.get("air", 1.0)}
 
 func _physics_process(delta: float) -> void:
 	if not get_tree().paused:
@@ -701,6 +771,7 @@ func apply() -> void:
 	for ink in inks:
 		for key: String in paint:
 			ink.set_shader_parameter(key, paint[key])
+	clouds.step(get_process_delta_time(), place.lamp * (1 - dusk) * (1 - gloom), (1 - dusk * 0.78) * (1 - gloom * 0.85) * (1 - fire * 0.7))
 	air.visible = since > 2.4 and since < kaboom.ARRIVES + kaboom.CROSSES + 0.3
 	wash.visible = since > 3.0 and since < kaboom.ARRIVES + kaboom.CROSSES + 0.7
 	var dazed: float = arena.player.fall.daze

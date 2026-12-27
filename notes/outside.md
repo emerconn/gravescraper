@@ -1,6 +1,7 @@
 ---
 paths:
   - "game/city.gd"
+  - "game/clouds.gd"
   - "game/bolt.gd"
   - "game/kaboom.gd"
   - "game/burnt.gd"
@@ -11,6 +12,14 @@ paths:
 # Everything outside: the city, lightning, the KABOOM, the street, and how all colours come out
 
 - **The city** should be New York or Dubai: tall, detailed, far down. Towers are boxes in one multimesh (`building` has the shapes) and `TOWERS` paints the windows, so more towers cost nothing. `WEATHER` lists the kinds; `weather_of` picks a kind for a floor and `now` slides towards the picked weather. The player's own tower's `shaft` grows as the player climbs.
+- **Rooms behind the windows** (`ROOMS` in `city.gd`, issue #39): behind each window of the two nearest rings of blocks, and of the player's own tower, the shader follows the line of sight into a box and paints the first thing the line meets: walls, ceiling lamp, two pieces of furniture, a picture, a body in one room of five (half of the bodies walk past), a television in one of fourteen, also in dark rooms. Nothing is built, so more rooms cost only the dots of lit windows. A room is as wide as one window, because each window has a separate lamp. A room must stay darker than the flat window was: the crowd on the player's floor is the most noticeable thing. Where a window is only a few dots wide the old mixed colour takes over (`blur`).
+- **The sea of clouds** (`clouds.gd`, issue #39) lies around 64 m, so floor 10 is right below, floor 11 inside, floor 12 just above. 16,000 columns in five rings, each ring of blocks twice as big, stay where the columns are, and the noise that sets the height of the columns drifts through. That looks like slow waves, and nothing jumps.
+  - The columns are solid and hide what's behind the columns, so the sea costs no more than the streets the sea covers, and whatever stands in the sea is cut off cleanly.
+  - `gaps`: on floor 1 there are only single clouds between the towers, so the moon, the stars and the tops of the towers stay in sight, and the gaps close as the player climbs to floor 10.
+  - Around the player's floor the sea lies lower like a bowl, so no cloud ever stands on the floor and no fight goes blind. `stands` slides from floor to floor. On floor 10 the bowl is only a gap overhead, a few metres wider than the floor.
+  - Frame rates are not measured yet (2026-12-27): compare moments 1 and 7 of `moments.gd` with the version before.
+  - `within` gives floors 10 to 13 thicker, paler haze, never thicker than on a floor with mist, and half as much in rooms. The haze goes through `now`, because `mist.gd` reads `now.fog` for the moon.
+  - The player's grave and the morning have no sea.
 - **Lightning** (`bolt.gd`, `arena.city.bolt`; `bolt`, `bolt near`, `bolt sky`, `bolt glow` and `sky storm` in the console) is the only light there is while the lightning lasts. The bolt borrows the moon and puts the moon where the bolt stands, `LOW` over the horizon, so every zombie is a black shape with a shadow down to the player's feet; the ambient light goes down instead of up (the ambient light once went up, and made everything flat). For as long as the flash is bright there's only black, white and blood: a colour table for lightning alone (`STARK` in `film.gd`), so the look costs nothing. Don't add contrast to the table, or brown turns red first. So what's behind the zombies has to be light: `lit_air` whitens the air around the bolt and leaves what stands before the bolt dark, and `struck_by` lights the walls that face the bolt, for everything outside. The moon goes home in the dark after the flash (`after`).
   - **Only a bolt near the player turns the picture black and white** (`is_near` in `bolt.gd`: on the player's own roof, within `NEAR` metres; the user: a flash far away shouldn't make the screen black). A bolt out in the city only lights the sky and lifts the light on the floor a little, the moon stays where the moon is, and nothing gets darker, not even after the flash.
   - **The bolt picks a tower so that the player sees the bolt** (`aim`): ahead, near, with nothing in front of the tower's top, and where the bolt's light gets to the floor the player looks at (`reaches`: six rays). With a wall behind the zombies the light comes from the side. Inside, the bolt goes by a window near the player (`pane_in_sight`), and with no window in sight hardly anything changes (`seen`): without this rule the flash made such rooms darker.
@@ -37,6 +46,7 @@ paths:
 | File | What the file does |
 |---|---|
 | `game/city.gd` | Everything outside: skyscrapers, streets, sky, weather. Shaders do nearly all the work. |
+| `game/clouds.gd` | The sea of clouds around floor 12. |
 | `game/bolt.gd` | Lightning: which tower, what the bolt looks like, the bolt's light, the tower that goes dark, and the bolts that hit the player's own roof. |
 | `game/burnt.gd` | The shapes of the crowd that a KABOOM burns into floor and walls. |
 | `game/kaboom.gd` | The KABOOM: the KABOOM's clock, and the shader code that burns the city. |
