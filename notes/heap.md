@@ -14,6 +14,8 @@ paths:
 
 - `--fight=strays,heel_grave,stray_kick,stray_stamp` checks the claws, teeth, shin, stub, sinking, both directions of V, the cave-in and the gift hand rising. The boot sounds higher on the first stamp than on the last.
 
+- The heap's feet drum faster through the 0.8 second warning. In full stride, every hand and foot sounds where the limb lands. The staggered gasps after a collision mark the opening to shoot. Listen with `--fight=heap_run,heap_blind`.
+
 ## Files
 
 | File | What the file does |

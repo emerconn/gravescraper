@@ -38,7 +38,7 @@ func _initialize() -> void:
 		var a: Node3D = load("res://game/arena.tscn").instantiate()
 		a.need_mouse = false
 		a.tower_seed = 1
-		if scenes[i] in ["miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd", "braced", "hull_slope", "below", "tip_over", "strays", "heel_grave", "stray_kick", "stray_stamp"]:
+		if scenes[i] in ["miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd", "braced", "hull_slope", "below", "tip_over", "strays", "heel_grave", "stray_kick", "stray_stamp", "heap_run", "heap_blind"]:
 			strip(a) # the same clear lane as slips in test_fps.gd
 		if scenes[i] == "brute_rush":
 			a.Floors.generate(a.tower_seed, 1)[CRATE] = "c" # this floor has no crates
@@ -2081,6 +2081,39 @@ func encounter(a, which: String) -> bool:
 					p.melee()
 					await frames(93)
 					assert(("heel_pulp" if which == "stray_stamp" else "heel_flick") in a.heard)
+		"heap_run", "heap_blind":
+			stand_at(a, p, Vector3(18, 0, 18))
+			p.god = true
+			a.wave = 3
+			a.alive = 80
+			a.rest.met = true
+			var all := []
+			var counts := [4, 6, 4, 3]
+			if which == "heap_blind":
+				counts[3] = 0
+			var groups := [["chest"], ["thigh0", "shin0"], ["arm1", "hand1"], ["head"]]
+			for j in groups.size():
+				for k in counts[j]:
+					var bones: Array = groups[j].map(func(part: String): return a.rest.scrap("walker", k % 4, part))
+					all.append({id = all.size(), worth = 1, bones = bones})
+			var e = a.make_enemy("heap")
+			e.plan = a.rest.arrange(all)
+			e.position = Vector3(18, 0, 11)
+			a.game.add_child(e)
+			e.t = e.COMES.slams - 0.02
+			await frames(4)
+			e.groan = 0.1
+			e.next_run = 99.0
+			e.way = Vector3.BACK
+			await frames(85)
+			e.begin("paws")
+			e.warn_of_rush()
+			await frames(95)
+			e.deed("crashes", e.position, e.way, 1.0)
+			e.begin("heaves")
+			await frames(94)
+			for cue in ["heap_rush", "heap_wall", "heap_pile", "heap_winded" if e.skulls else "heap_leaks"]:
+				assert(cue in a.heard, str([cue, a.heard.keys()]))
 		"burrow", "no_skulls":
 			a.go_to_floor(3)
 			a.timer = INF

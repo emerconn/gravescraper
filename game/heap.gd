@@ -575,9 +575,10 @@ func place(delta: float) -> void:
 				bone.mesh.visible = m.visible
 	for s in skulls:
 		turn_head(s, delta)
-	if act == "paws" and limbs and int(clock * 15) != int((clock - delta) * 15): # the drumming is what the player hears before the heap runs, wherever the player looks
+	# From nine to twenty-one beats a second over the warning, ending on the first stride.
+	if act == "paws" and limbs and drum_beats(t) != drum_beats(t - delta):
 		var foot: Grown = limbs.pick_random()
-		arena.rest.sounds("scramble" if not foot.limb.arm else "knuckle", foot.limb.tip, randf_range(0.85, 1.25), -3 + 7 * minf(t, 1))
+		arena.rest.sounds("palm_roll" if foot.limb.arm else "sole_roll", foot.limb.tip, randf_range(0.85, 1.25), -3 + 7 * minf(t, 1))
 	if links and act == "hunts" and smeared.distance_to(links[-1].base) > 0.34: # what the heap drags behind is wet
 		smeared = links[-1].base
 		arena.rest.smear(smeared, (links[-1].frame.y * Vector3(1, 0, 1)).normalized() if absf(links[-1].frame.y.y) < 0.9 else way, 0.3)
@@ -676,10 +677,16 @@ func grasps(g: Grown, root: Vector3, out: Vector3) -> Vector3:
 	var to := (prey + Vector3.DOWN * 0.35 - root)
 	return root + to.limit_length(long * 0.98) + out * 0.08
 
+func warn_of_rush() -> void:
+	cries("heap_warn" if skulls else "heap_coil", links[0].at, 1.0, 3)
+
+func drum_beats(seconds: float) -> int:
+	return int(seconds * (9.0 + 6.0 * seconds / RUSH.paws))
+
 func touches_down(g: Grown) -> void:
 	if g.link.shape and position.distance_squared_to(arena.player.position) < (900 if pace > 4 else 300): # from far off when the heap runs
 		if limbs.find(g) % 2 == 0 or act == "gallops":
-			arena.rest.sounds("scramble" if not g.limb.arm else "knuckle", g.limb.spot, randf_range(0.75, 0.95) + 0.2 * float(act == "gallops"), -7 + 6 * float(act == "gallops"))
+			arena.rest.sounds("palm_roll" if g.limb.arm else "sole_roll", g.limb.spot, randf_range(0.75, 0.95) + 0.2 * float(act == "gallops"), -7 + 6 * float(act == "gallops"))
 		if g.link.limbs.size() < 3:
 			g.link.rises -= 0.5
 
@@ -762,9 +769,9 @@ func _physics_process(delta: float) -> void:
 	if groan <= 0 and act != "rises":
 		groan = randf_range(2.2, 4.6)
 		if skulls:
-			cries("infested" if skulls.size() > 1 else "mourn", links[0].at, randf_range(0.75, 0.95))
+			cries("heap_chorus" if skulls.size() > 1 else "heap_groan", links[0].at, randf_range(0.75, 0.95))
 		else:
-			cries("brood_turn", links[0].at, randf_range(0.6, 0.8), 3)
+			cries("heap_air", links[0].at, randf_range(0.6, 0.8), 3)
 
 # The player can't walk through the heap's back.
 func in_your_way() -> void:
@@ -922,7 +929,7 @@ func hunts(_before: float, delta: float) -> void:
 		next_run = randf_range(2.6, 4.2)
 		if legs_left() > 1 and room_for[2] and near > RUSH.near and randf() < (0.8 if legs_left() > 3 and not (may_hold() and goes_in < -7) else 0.4):
 			begin("paws")
-			cries("infested" if skulls else "brood_turn", links[0].at, 1.25, 5)
+			warn_of_rush()
 			return
 		goes_in = 4.0
 	if not hears or helpless or attack > 0 or arena.over:
@@ -965,7 +972,7 @@ func paws(_before: float, delta: float) -> void:
 	if t >= RUSH.paws:
 		begin("gallops")
 		struck_you = false
-		cries("pounce", links[0].at, 0.8, 5)
+		cries("heap_rush", links[0].at, 1.0, 4)
 
 # Faster than you can run, and hardly able to turn.
 func gallops(_before: float, delta: float) -> void:
@@ -1004,7 +1011,7 @@ func heaves(_before: float, delta: float) -> void:
 	pace = move_toward(pace, 0, delta * 11)
 	go(way * pace, delta)
 	if t > 0 and int((t - delta) * 2.4) != int(t * 2.4):
-		cries("restart_lung" if skulls else "leak", links[0].at, randf_range(0.7, 0.8), 1)
+		cries("heap_winded" if skulls else "heap_leaks", links[0].at, randf_range(0.7, 0.8), 1)
 	if t > BREATH * (0.6 if fury > 0 else 1.0):
 		begin("hunts")
 		attack = 0.25
@@ -1311,8 +1318,8 @@ func deed(what: String, where: Vector3, to: Vector3, much: float) -> void:
 				chips.spread = 50
 				chips.fastest = 6
 		"crashes": # into the wall, and the rest of the heap into the front
-			arena.play("collision", where, 0.75, 5)
-			arena.play("topple", where, 0.85, 3)
+			arena.play("heap_wall", where, 0.9, 5)
+			arena.play("heap_pile", where, 1.0, 3)
 			arena.spray(where + Vector3.UP * 0.5, -to, 2.0)
 			me.shake = maxf(me.shake, clampf(1.1 - off.length() / 12, 0, 0.9))
 			for l in links:
@@ -1325,7 +1332,7 @@ func deed(what: String, where: Vector3, to: Vector3, much: float) -> void:
 				bits.life = 1.0
 		"hits":
 			if off.length() < 1.7 and level and me.dodged > me.DODGE.safe:
-				arena.play("collision", where, 0.8, 4)
+				arena.play("heap_trample", where, 0.9, 4)
 				me.hurt(int(FLINGS.hurts * much), where)
 				me.velocity += (to * Vector3(1, 0, 1)).normalized() * 9 * much + Vector3.UP * 3 * much
 		_:
