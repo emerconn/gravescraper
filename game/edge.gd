@@ -808,8 +808,7 @@ func swings_up() -> bool:
 	for l in legs:
 		l.speed += off * 3.6 + Vector3.UP * 1.4
 	me.body.speed += Vector3(0, -0.8, 0.6)
-	arena.play("scuff", null, 0.75, 6)
-	arena.play("struggle_up", null, 0.85, 3)
+	arena.play("vault_push")
 	crumbs(eyes - off * 0.3 + Vector3.DOWN * 0.8, 16, off, 3.0)
 	return true
 
@@ -821,8 +820,7 @@ func winds(delta: float) -> void:
 	var angle: float = (SWINGS.angle * sin(clampf((u - 0.16) / 0.84, 0, 1) * PI) - 0.14 * sin(clampf(u / 0.3, 0, 1) * PI)) * lerpf(0.55, 1, arena.hud.movement.value)
 	eyes = top(s) + (eyes - top(s)).rotated(Vector3.DOWN.cross(off).normalized(), angle)
 	if swung - delta < SWINGS.winds * 0.5 and swung >= SWINGS.winds * 0.5: # and now all of it goes back in
-		arena.play("whip", null, 0.62, 4)
-		arena.play("effort", null, 0.85, 4)
+		arena.play("vault_air")
 		var inwards := angle_difference(me.rotation.y, atan2(off.x, off.z)) # whichever way you looked, now it's at them
 		yaw_left = inwards if absf(inwards) > 0.35 else 0.0
 		pitch_left = 0.12 - me.camera.rotation.x
@@ -843,7 +841,7 @@ func goes_over_them() -> void:
 		if absf(w.x - s) < SWINGS.wide and not w.heavy:
 			w.goes_over()
 			w.hangs_on = false
-			arena.play("gut", w.pivot, 0.9, 3)
+			arena.play("vault_boots", w.pivot)
 		else:
 			w.struck(0.6)
 	for w: Tread in below.duplicate():
@@ -858,8 +856,7 @@ func goes_over_them() -> void:
 	drop.speed = Vector3.ZERO
 	me.shake = maxf(me.shake, 0.6)
 	arena.hud.learn.call("swung")
-	arena.play("heavy_swing", null, 0.8, 4)
-	arena.play("push_up", null, 1.25, 3)
+	arena.play("vault_clear")
 	crumbs(top(s), 26, off, 2.4)
 
 # Over the stone, legs first, and high enough to see who's there. From there you fall among them (flight.gd).
@@ -1293,7 +1290,7 @@ func hit() -> bool:
 		kicked = 0.0
 		struggles = 0.6
 		arena.hud.learn.call("kick")
-		arena.play("whip", null, 0.8)
+		arena.play("boot_arc", null, 0.64)
 		arena.get_tree().create_timer(0.2, false).timeout.connect(func() -> void:
 			if hangs() and below:
 				below[0].kicked())
@@ -1306,14 +1303,14 @@ func hit() -> bool:
 	me.swing = 1.0
 	me.cooldown = maxf(me.cooldown, me.MELEE.delay * 0.8)
 	swing.speed += off * 0.5
-	arena.play("butt")
+	arena.play("stock_arc")
 	arena.get_tree().create_timer(me.MELEE.lands, false).timeout.connect(func() -> void:
 		if not hangs():
 			return
 		var w := in_reach(false)
 		if w:
 			w.struck(0.55 if not w.heavy else 0.3)
-			arena.play("buttstroke")
+			arena.play("steel_shin", w.pivot)
 			me.kick.speed += Vector3(-1.5, 0.6, 1.2)
 		drop.speed.y -= 0.6)
 	return true
@@ -1368,8 +1365,7 @@ func tears_off(leech: Node3D) -> void:
 	leech.position = me.camera.global_position - me.camera.global_basis.z * 0.45 + aside * 0.15 + Vector3.DOWN * 0.3
 	leech.velocity = aside * 3.4 + off * 2.4 + Vector3.UP * 3.4 # you see it go, turning over
 	leech.collision_mask = 0
-	arena.play("fling_mag", null, 0.7, 4)
-	arena.play("shriek", leech.position)
+	arena.play("leech_cast", leech.position, 1.0, 0, leech)
 	swing.speed -= off * 0.4
 
 # --- For holds.gd ---

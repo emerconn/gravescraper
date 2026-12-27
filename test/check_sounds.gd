@@ -219,6 +219,54 @@ func encounter(a, which: String) -> bool:
 	p.rotation.y = 0
 	await create_timer(0.2).timeout
 	match which:
+		"stamp", "missed_boot", "ankle", "hammer", "drip", "vault":
+			var edge = p.edge
+			var rim: Array = edge.nearest()
+			p.position = rim[0]
+			edge.goes(rim[1], "blow")
+			await create_timer(0.93).timeout
+			var kind: String = {"hammer": "brute", "drip": "spitter"}.get(which, "walker")
+			var e = dummy(a, edge.inside(0.21) - edge.off * 0.65, kind)
+			var w = edge.Tread.new(edge, e, 0.21, kind == "walker")
+			edge.above.append(w)
+			for i in 460:
+				await physics_frame
+				if which == "drip" and w.mood == "runs":
+					break
+				if which == "hammer" and w.mood == "raises" and w.t > 0.53:
+					edge.shuffle(1.0 if edge.holds_at(edge.HEAVE) else -1.0)
+					break
+				if w.mood == "lifts" and w.t > 0.31:
+					if which == "missed_boot":
+						edge.shuffle(1.0 if edge.holds_at(edge.HEAVE) else -1.0)
+					if which == "ankle":
+						edge.use()
+						w.hangs_on = true
+					elif which == "vault":
+						edge.swings_up()
+					break
+			await create_timer(1.1).timeout
+			match which:
+				"missed_boot":
+					assert("sole_stone" in a.heard and "crush_glove" not in a.heard)
+				"stamp":
+					assert("raised_boot" in a.heard and "crush_glove" in a.heard and "sole_stone" not in a.heard)
+				"ankle":
+					assert("snatch_ankle" in a.heard and "past_ear" in a.heard and "leg_latch" in a.heard)
+					await create_timer(5.7).timeout
+					edge.hit()
+					await create_timer(0.95).timeout
+					assert("leg_climb" in a.heard and "leg_bite" in a.heard and "boot_face" in a.heard)
+				"hammer":
+					assert("fist_high" in a.heard and "rim_quake" in a.heard and "crush_glove" not in a.heard)
+					edge.use()
+					await create_timer(2.1).timeout
+					assert("brute_over" in a.heard)
+				"drip":
+					assert("acid_swells" in a.heard and "rim_acid" in a.heard)
+				"vault":
+					await create_timer(1.56).timeout
+					assert("vault_air" in a.heard and "vault_land" in a.heard)
 		"ledge":
 			var rim: Array = p.edge.nearest()
 			p.position = rim[0]

@@ -29,6 +29,8 @@ paths:
 
 - `--fight=ledge` follows the glove. Keep the slap and grit on Contact while the roof goes dull. The 240 ms before the shoulder takes your weight belong to the slide. Wind under your boots lasts only while hanging.
 
+- `--fight=stamp,missed_boot,ankle,hammer,drip,vault` follows a boot, a walker dragged over, a brute who misses, a spitter and a swing up. Keep the warning on Contact. The boot gives 0.74 s to move, the fist 0.9. The cry follows the body past your ear.
+
 ## Files
 
 | File | What it does |

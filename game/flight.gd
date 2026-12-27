@@ -726,7 +726,8 @@ func lands() -> void:
 		turn_left = 0.0
 		turned = 0.45
 	me.shake = maxf(me.shake, 1.0 + 0.6 * hard)
-	arena.play_for_all("crater", at, 0.95 if not mine else 1.1, -4)
+	if not room:
+		arena.play_for_all("crater", at, 0.95 if not mine else 1.1, -4)
 	ring(at + me.basis * Vector3(me.fall.side() * 0.12, 0, -0.75), Vector3.UP, hard) # before you, where you see it
 	for e in arena.near(at, AROUND * minf(hard, 1.15)):
 		if e.giant or not can_hit(e):
@@ -742,7 +743,7 @@ func lands() -> void:
 # You've come up over the edge, and there's a ring of floor around you with nobody in it.
 func gives_way(at: Vector3) -> void:
 	me.safe = maxf(me.safe, CLEARS.safe)
-	arena.play("rush_out")
+	arena.play_for_all("vault_land", at)
 	for e in arena.near(at, CLEARS.far):
 		if e.boss or e.giant or e.clutch or e.rising > 0 or e.lurks or e.thrown or e.parts or e.health <= 0 or e.below > 0:
 			continue

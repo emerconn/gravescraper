@@ -266,14 +266,14 @@ func struck(much: float) -> void:
 		goes_over()
 	elif mood in ["lifts", "draws", "brews"] or mood == "raises" and much > 0.12:
 		turn_to("looms" if stands else "leans" if not heavy else "hulks")
-	arena.play("teeter", pivot, 1.15 if not heavy else 0.85)
+	arena.play("rim_stagger", pivot, 1.07 if not heavy else 0.74)
 
 # Head first over yours, and he takes hold of whoever stands beside him.
 func goes_over() -> void:
 	hangs_on = will_grab(GRABS)
 	stands = true
 	turn_to("falls")
-	arena.play("scream", pivot, e.throat * (1.1 if not heavy else 0.75), 3)
+	arena.play("brute_over" if heavy else "past_ear", pivot, e.throat, 0, e)
 	edge.quiet = maxf(edge.quiet, edge.RESTS)
 	for w: RefCounted in edge.above.duplicate():
 		if w != self and w.stands and absf(w.x - x) < 0.95 and w.mood not in ["goes", "hops"]:
@@ -316,9 +316,9 @@ func goes(delta: float) -> void:
 		turn_to("hops" if stands else "leans" if not heavy else "heaves")
 		if heavy:
 			e.going = Vector3.ZERO
-			arena.play("lunge", pivot, e.throat)
+			arena.play("brute_reach", pivot, e.throat)
 		else:
-			arena.play("knuckle", pivot, 1.25, -1)
+			arena.play("rim_knuckles", on_top(x, 0.1))
 		return
 	var fast: float = maxf(e.speed, 1.5)
 	e.velocity = to / maxf(far, 0.01) * minf(fast, far / delta)
@@ -351,7 +351,7 @@ func hops(_delta: float) -> void:
 	if u >= 1:
 		turn_to("looms")
 		next = randf_range(0.45, 0.8)
-		arena.play("tread", pivot, 1.3, -6)
+		arena.play("sole_up", on_top(x, 0.08))
 		edge.crumbs(on_top(x, 0.0), 14, edge.off, 1.6)
 		arena.play(Arena.Sfx.Foley.STRIKE.get(e.kind, "snarl"), e.mouth(), e.throat * 0.95)
 
@@ -384,7 +384,7 @@ func looms(delta: float) -> void:
 	if next <= 0 and rocks <= 0 and absf(x - edge.s) < 0.5 and not edge.above.any(func(w: RefCounted) -> bool: return w.mood in ["lifts", "stamps", "grinds"]): # one boot at a time
 		turn_to("lifts")
 		foot = 0 if x < edge.s else 1 # the one that's nearer to your hand. His left is your right
-		arena.play("lunge", e.mouth(), e.throat)
+		arena.play("raised_boot", e.mouth())
 	elif t > 6: # you've gone where he can't follow
 		turn_to("back")
 
@@ -396,13 +396,13 @@ func tugs() -> void:
 func tugged(delta: float) -> void:
 	stands_there(delta) if stands else lies_there(delta) if not heavy else hulks_there(delta)
 	if t - delta < PULL.hand and t >= PULL.hand:
-		arena.play("cloth_grab", null, 1.1, 5)
+		arena.play("snatch_ankle", null, 1.12)
 		me.body.speed.y -= 0.8
 		edge.drop.speed.y -= 1.8
 		wobble = minf(wobble + 0.4, 0.95)
 		rocks = 0.8
 		e.flinch = 1.0
-		arena.play("teeter", pivot, 1.15)
+		arena.play("rim_stagger", pivot, 1.15)
 	if t >= PULL.back:
 		if edge.taken == self:
 			edge.taken = null
@@ -421,7 +421,7 @@ func lifts(delta: float) -> void:
 	puts(2 + foot * 2, over, Vector3(0, 0.2, -1), 0.3)
 	if u >= 1:
 		turn_to("stamps")
-		arena.play("heavy_swing", pivot, 1.5, -3)
+		arena.play("boot_arc", pivot)
 
 func stamps(delta: float) -> void:
 	stands_there(delta, foot)
@@ -431,8 +431,7 @@ func stamps(delta: float) -> void:
 	var at := on_top(aims, 0.05)
 	edge.crumbs(at, 16, edge.off, 2.6)
 	if absf(edge.hand_now() - aims) < 0.2 and edge.hangs() and not edge.taken and edge.by < 0:
-		arena.play("stomp", at, 1.2, 2)
-		arena.play("knee_break", at, 1.3, -2)
+		arena.play("crush_glove", at)
 		arena.spray(at + Vector3.UP * 0.05, edge.off, 0.5)
 		edge.hit_by(self, HURTS.stamp + arena.wave / 3, edge.COSTS.stamp)
 		if edge.hangs():
@@ -441,7 +440,7 @@ func stamps(delta: float) -> void:
 		turn_to("grinds")
 	else: # only stone, and he put all of himself into it
 		arena.hud.learn.call("boot")
-		arena.play("spall", at, 0.9, 2)
+		arena.play("sole_stone", at)
 		turn_to("looms")
 		wobble = maxf(wobble, 0.55)
 		next = randf_range(RESTS[0], RESTS[1]) + 0.4
@@ -482,7 +481,7 @@ func leans(delta: float) -> void:
 	if next <= 0 and lies and t > 0.5 and rocks <= 0 and e.kind == "spitter":
 		turn_to("brews")
 		was_hit = false
-		arena.play("retch", e.mouth(), e.throat, 3)
+		arena.play("acid_swells", e.mouth())
 	elif next <= 0 and lies and t > 0.5 and rocks <= 0:
 		turn_to("draws")
 		claw = 0 if not e.armless(3) and (e.armless(5) or randf() < 0.5) else 1
@@ -521,7 +520,7 @@ func brews(delta: float) -> void:
 		arena.burst(mouth, Arena.Enemy.Orb.ACID, 1 + int(3 * u), 0.03 + 0.03 * u).fastest = 0.6
 	if u >= 1:
 		turn_to("runs")
-		arena.play("gusher", mouth, 1.3, -4)
+		arena.play("rim_acid", mouth)
 
 func runs(delta: float) -> void:
 	lies_there(delta)
@@ -551,7 +550,7 @@ func heaves(delta: float) -> void:
 	var u := clampf(t / FIST.heaves, 0, 1)
 	hulks_there(delta, smoothstep(0, 1, u))
 	if t - delta < FIST.heaves * 0.55 and t >= FIST.heaves * 0.55: # they come down on it, and whoever is there goes over
-		arena.play("fists", on_top(x, 0.1), 1.0, 2)
+		arena.play("brute_grip", on_top(x, 0.1))
 		edge.crumbs(on_top(x, 0.0), 40, edge.off, 3.4)
 		edge.jerks(0.5)
 		me.shake = maxf(me.shake, 1.2)
@@ -587,7 +586,7 @@ func hulks(delta: float) -> void:
 	if next <= 0 and rocks <= 0 and not (e.armless(3) and e.armless(5)):
 		turn_to("raises")
 		claw = 1 if e.armless(3) or randf() < 0.5 and not e.armless(5) else 0
-		arena.play("lunge", e.mouth(), e.throat * 0.8, 4)
+		arena.play("fist_high", e.mouth())
 	elif absf(x - edge.s) > 2.0:
 		turn_to("back")
 
@@ -601,7 +600,7 @@ func raises(delta: float) -> void:
 	puts(3 + claw * 2, on_top(aims, 0.1 + 0.2 * high) + edge.along * (0.5 - claw) * 1.1 * high + Vector3.UP * (0.2 + 0.85 * high + 0.05 * sin(clock * 26) * smoothstep(0.6, 1, u)), Vector3(claw * 2 - 1, 0.6, 0.6), 0.35)
 	if u >= 1:
 		turn_to("pounds")
-		arena.play("heavy_swing", pivot, 0.8, 4)
+		arena.play("fist_arc", pivot)
 
 func pounds(delta: float) -> void:
 	hulks_there(delta, 1.0, claw, 0.0)
@@ -609,8 +608,7 @@ func pounds(delta: float) -> void:
 	if t < FIST.down:
 		return
 	var at := on_top(aims, 0.04)
-	arena.play("slam", at, 1.0, 5)
-	arena.play("spall", at, 0.7, 4)
+	arena.play("rim_quake", at)
 	edge.crumbs(at, 60, edge.off + Vector3.UP * 0.4, 5.0)
 	var lumps = arena.burst(at, Color("8d8578").darkened(0.3), 16, 0.13) # a piece of it goes down past you
 	lumps.shine = 0
@@ -623,7 +621,7 @@ func pounds(delta: float) -> void:
 		arena.splat(at + edge.along * randf_range(-0.4, 0.4) - edge.off * randf_range(0, 0.35) + Vector3.UP * 0.01, Vector3.UP, randf_range(0.3, 0.6), Color("0b0a09"), 0.03)
 	me.shake = maxf(me.shake, 2.0)
 	if absf(edge.hand_now() - aims) < FIST.wide and edge.hangs() and not edge.taken and edge.by < 0:
-		arena.play("knee_break", at, 0.9, 2)
+		arena.play("crush_glove", at, 0.86, 1)
 		arena.spray(at + Vector3.UP * 0.05, edge.off, 0.9)
 		edge.hit_by(self, FIST.hurts + arena.wave / 2, edge.COSTS.fist)
 		if edge.hangs():
@@ -634,7 +632,7 @@ func pounds(delta: float) -> void:
 		arena.hud.learn.call("boot")
 		edge.jerks(0.5)
 		turn_to("hangs")
-		arena.play("teeter", pivot, 0.8, 4)
+		arena.play("rim_stagger", pivot, 0.62, 3)
 
 # He lies over the stone beside you, as far out as he can be without falling, with his feet off the roof, and anything brings him down.
 func hangs(delta: float) -> void:
@@ -656,7 +654,7 @@ func hangs(delta: float) -> void:
 	if u >= 1:
 		turn_to("heaves")
 		t = FIST.heaves * 0.6 # his fists are there already
-		arena.play("lunge", e.mouth(), e.throat * 0.8)
+		arena.play("brute_reach", e.mouth(), e.throat * 0.8)
 
 func sees_you(quick: float) -> void:
 	var to: Vector3 = e.pieces[1].node.global_position.direction_to(me.camera.global_position)
@@ -680,8 +678,7 @@ func pulled(_delta := 0.0) -> void:
 	if heavy: # there's no room for him and you
 		beside = edge.eyes_along() + BESIDE * (1.05 if x > edge.s else -1.05)
 	if t - _delta < PULL.hand and t >= PULL.hand:
-		arena.play("cloth_grab", null, 1.1, 5)
-		arena.play("grasp", pivot, 1.4, -2)
+		arena.play("snatch_ankle" if stands else "wrist_lock", null, 0.74 if heavy else 1.0, 3 if heavy else 0)
 		me.body.speed.y -= 1.2
 		edge.drop.speed.y -= 2.4 * (1.0 if not heavy else 1.7)
 		edge.swing.speed += edge.off * 0.9
@@ -689,8 +686,8 @@ func pulled(_delta := 0.0) -> void:
 			edge.swing.speed += edge.along * signf(edge.s - x) * 2.8 + edge.off * 0.6
 		me.shake = maxf(me.shake, 0.6 if not heavy else 1.6)
 	if t - _delta < PULL.sits and t >= PULL.sits:
-		arena.play("backfall" if stands else "thud", pivot, 1.2, -2)
-		arena.play("scream", pivot, e.throat * 1.15, 5)
+		arena.play("rim_quake" if heavy else "rim_tailbone", pivot, 1.0 if stands else 0.87)
+		arena.play("brute_over" if heavy else "past_ear", pivot, e.throat, 0, e)
 		edge.crumbs(on_top(x, 0.0), 26, edge.off, 3.0)
 	if stands: # his leg goes from under him, he sits down hard, and slides over the rim, past your face
 		var sits: Vector3 = on_top(x, 0.3) + Vector3.UP * 0.16
@@ -763,8 +760,7 @@ func falls_on() -> void:
 		turn_to("clings")
 		rung = 0.0
 		knocks = 0
-		arena.play("cloth_grab", null, 0.8, 6)
-		arena.play("snarl", pivot, e.throat)
+		arena.play("leg_latch", pivot, e.throat, 0, e)
 		edge.jerks(0.7)
 		edge.loses(0.06)
 		return
@@ -784,8 +780,7 @@ func takes_your_leg() -> void:
 	pelvis.position = Vector3(0, HIP - 0.02, 0)
 	e.rotation = Vector3(0, atan2(edge.off.x, edge.off.z), 0) # facing the wall
 	turn_to("clings")
-	arena.play("cloth_grab", null, 0.7, 6)
-	arena.play("lunge", pivot, e.throat)
+	arena.play("leg_latch", pivot, e.throat * 0.85, 2, e)
 	edge.jerks(0.8)
 	edge.loses(0.05)
 
@@ -814,7 +809,7 @@ func clings(delta: float) -> void:
 	if first and rung < most:
 		rung = minf(rung + delta / CLIMBS * 2.4 * sin(u * PI) ** 4, most)
 		if t - delta > 0 and int(t / CLIMBS) != int((t - delta) / CLIMBS):
-			arena.play("struggle", pivot, 0.8, 2)
+			arena.play("leg_climb", e.mouth(), e.throat, 2 * rung, e)
 			edge.drop.speed.y -= 0.9
 			edge.swing.speed += edge.along * randf_range(-0.5, 0.5)
 	yaw = me.rotation.y + PI # face to face
@@ -836,13 +831,12 @@ func clings(delta: float) -> void:
 		next -= delta
 		if next <= 0:
 			next = BITES
-			arena.play("gnaw", null, 0.9)
+			arena.play("leg_bite", e.mouth(), e.throat)
 			edge.hit_by(self, maxi(int(e.damage * HURTS.bite), 1), 0.03)
 
 # Your boot in his face.
 func kicked() -> void:
-	arena.play("punt", pivot, 1.1)
-	arena.play("dead_hit", e.mouth(), 1.1)
+	arena.play("boot_face", e.mouth())
 	if e.pieces.size() >= 11 and not e.pieces[1].has("gone"):
 		e.wound(1, Vector3(randf_range(-0.08, 0.08), 0.02, -0.16), 50)
 	e.hurt(30)
@@ -852,7 +846,7 @@ func kicked() -> void:
 	lost_grip = 1.0
 	edge.drop.speed.y -= 0.8
 	if rung < -0.1 or knocks > 1:
-		arena.play("scream", pivot, e.throat, 4)
+		arena.play("past_ear", pivot, e.throat, 0, e)
 		drops()
 	rung = maxf(rung, 0)
 	knocks += 1

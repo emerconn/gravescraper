@@ -20,6 +20,11 @@ const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	rim_knuckles = 6.0, sole_up = 5.0, raised_boot = 5.0, boot_arc = 5.0, crush_glove = 5.0, sole_stone = 5.0,
+	rim_stagger = 6.0, snatch_ankle = 5.0, rim_tailbone = 5.0, past_ear = 3.1, acid_swells = 5.0, rim_acid = 5.0,
+	brute_reach = 7.0, brute_grip = 6.0, fist_high = 6.0, fist_arc = 6.0, rim_quake = 7.0, brute_over = 3.0,
+	leg_latch = 4.0, leg_climb = 4.0, leg_bite = 4.0, boot_face = 5.0, steel_shin = 4.0, leech_cast = 3.0,
+	vault_boots = 6.0, vault_land = 9.0,
 	feet_out = 8.0, rim_slap = 7.0,
 	roof_bolt = 19.0, lamp_shards = 12.0, rod_spit = 9.0, lamp_return = 7.0, sky_tear = 13.0, tower_trip = 15.0,
 	cannon_brass = 8.0, belt_brass = 5.0, drone_brass = 5.0,
@@ -108,8 +113,13 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	rim_knuckles = 2.0, sole_up = 1.0, raised_boot = 6.0, boot_arc = 1.0, crush_glove = 5.0, sole_stone = 4.0,
+	rim_stagger = 2.0, snatch_ankle = 4.0, rim_tailbone = 5.0, past_ear = 7.0, acid_swells = 4.0, rim_acid = 3.0,
+	brute_reach = 3.0, brute_grip = 5.0, fist_high = 5.0, fist_arc = 2.0, rim_quake = 7.0, brute_over = 6.0,
+	leg_latch = 4.0, leg_climb = 2.0, leg_bite = 4.0, boot_face = 5.0, steel_shin = 3.0, leech_cast = 3.0,
+	vault_push = 3.0, vault_air = 2.0, vault_boots = 3.0, vault_land = 6.0, stock_arc = 1.0, vault_clear = 1.0,
 	rim_grind = 0.0, ledge_wind = -7.0, drop_breath = 2.0, feet_out = 1.0, heel_check = 0.0, hip_stone = 5.0,
-	rim_slap = 8.0, arm_catch = 3.0, air_punched = 1.0, hand_creep = -4.0, hand_skids = 2.0, arm_tight = -1.0,
+	rim_slap = 8.0, arm_catch = 3.0, air_punched = 1.0, hand_creep = -8.0, hand_skids = 2.0, arm_tight = -1.0,
 	arm_shaking = 1.0, rim_block = 1.0, reach_wide = 0.0, next_hold = 2.0, elbow_up = 3.0, knee_over = 2.0,
 	safe_boots = 3.0, wake_stone = 2.0, wrist_lock = 3.0, grip_opens = 0.0, wrist_gone = -3.0, friend_heave = 3.0,
 	city_crack = 2.0, city_roll = 1.0, cloud_roll = -1.0, fork_reply = 1.0, roof_bolt = 7.0, lamp_shards = 1.0,
@@ -269,6 +279,11 @@ const VOICES := 18 # sounds at once; beyond that the small ones make way
 const SMALL := ["cannon_brass", "belt_brass", "drone_brass", "blood_floor", "feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	rim_knuckles = 2, sole_up = 2, raised_boot = 2, boot_arc = 2, crush_glove = 1, sole_stone = 2, rim_stagger = 2,
+	snatch_ankle = 2, rim_tailbone = 2, past_ear = 3, acid_swells = 1, rim_acid = 2, brute_reach = 1, brute_grip = 1,
+	fist_high = 1, fist_arc = 1, rim_quake = 1, brute_over = 1, leg_latch = 2, leg_climb = 2, leg_bite = 2,
+	boot_face = 2, steel_shin = 2, leech_cast = 1, vault_push = 1, vault_air = 1, vault_boots = 2, vault_land = 1,
+	stock_arc = 1, vault_clear = 1,
 	rim_grind = 1, ledge_wind = 1, drop_breath = 1, feet_out = 2, heel_check = 2, hip_stone = 2, rim_slap = 2,
 	arm_catch = 2, air_punched = 1, hand_creep = 2, hand_skids = 2, arm_tight = 1, arm_shaking = 1, rim_block = 1,
 	reach_wide = 1, next_hold = 2, elbow_up = 1, knee_over = 1, safe_boots = 1, wake_stone = 1, wrist_lock = 1,
@@ -653,6 +668,7 @@ static func recipes() -> Dictionary:
 							[vary(0.053), 0.08, 0.48, 3100, 760, 360, 0.002, 52]],
 						t = [[0, 0.19 if heavy else 0.065, 0.94, vary(217), 54, 0.001, 21 if heavy else 59]]}
 	Foley.voices(r)
+	Foley.above_your_hand(r)
 	Foley.on_the_rim(r)
 	Foley.storm(r)
 	Foley.empties(r)
@@ -1035,6 +1051,8 @@ static func output(phones: bool) -> void:
 		tone_control.set_band_gain_db(i, 0.0 if phones else [-5.0, -1.5, 2.6, 0.3, 0.0, -0.6][i])
 
 static func bus(sound: String) -> String:
+	if sound in ["raised_boot", "fist_high", "crush_glove", "acid_swells", "leg_latch", "leg_bite"]:
+		return "Contact"
 	if sound in ["rim_slap", "rim_grind", "arm_catch", "hand_creep", "hand_skids", "next_hold", "wrist_lock", "grip_opens", "wrist_gone"]:
 		return "Contact"
 	if sound in ["boots_through", "skull_floor", "wall_glove", "ankle_lock", "body_drag", "boot_torn", "boot_teeth", "dig_glove", "glove_grit", "glove_off", "air_back", "over_shoulder"]:

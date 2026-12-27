@@ -22,6 +22,8 @@ paths:
 
 - `fall_wind` follows speed and builds for five seconds. `wall_glove` plays only while your glove brakes the fall. Stop both on entry, a miss or any interruption. `INTO` leaves a quarter second for the glass before the blow cuts even your heartbeat.
 
+- When you swing up off the edge, `gives_way` plays `vault_land` even after a short drop. Leave out the second crater on a hard landing.
+
 ## Files
 
 | File | What it does |
