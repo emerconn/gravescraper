@@ -37,6 +37,8 @@ paths:
 
 - The empty case thrown to warm the shader is silent.
 
+- On a mid-floor join, restored lamps stay quiet. Every running generator needs a motor even after the goal ends. A join can precede sound generation and the 30 ms sound limit splits simultaneous starts across frames (`--fight=join_loading,join_power,power_tide`).
+
 ## Files
 
 | File | What the file does |

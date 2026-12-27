@@ -2288,6 +2288,29 @@ func encounter(a, which: String) -> bool:
 			for cue in ["cloth_grab", "pull_strap", "lift_mate", "help_up"]:
 				assert(cue in a.heard, cue)
 			assert("rush_out" not in a.heard)
+		"join_power", "join_loading":
+			a.go_to_floor(4)
+			a.timer = INF
+			var goal = a.goal
+			p.position = goal.rigs[1].to_global(Vector3(0, 0, 1.4))
+			await frames(22)
+			var bank: Dictionary = a.Sfx.all
+			var idle: Array = bank.idle_motor
+			if which == "join_loading":
+				bank.erase("idle_motor")
+			goal.catch_up([[0.0, 1.0, 0.0], 0, false, 4.0, 0.0])
+			await frames(12)
+			bank.idle_motor = idle
+			await frames(74)
+			assert(get_node_count_in_group("playing_idle_motor") == 1, str(a.heard.keys()))
+			assert("breaker" not in a.heard and "diesel" not in a.heard and "sputter" not in a.heard, str(a.heard.keys()))
+			goal.catch_up([[1.0, 1.0, 1.0], 0, true, 8.0, 0.0])
+			await frames(68)
+			assert(get_node_count_in_group("playing_idle_motor") == 3 and "breaker" not in a.heard)
+			a.go_to_floor(1)
+			a.timer = INF
+			await frames(76)
+			assert(not get_first_node_in_group("playing_idle_motor"))
 		"power_tide":
 			a.go_to_floor(4)
 			p.god = true
@@ -2649,6 +2672,29 @@ func encounter(a, which: String) -> bool:
 			await create_timer(3.2).timeout
 			priest.hurt(1)
 			await create_timer(1.5).timeout
+		"chant_cut", "chant_floor", "priest_cut":
+			var summoner := which == "priest_cut"
+			var body = put.call("walker", 0, 4)
+			if not summoner:
+				body.hurt(body.health)
+				await frames(84)
+			var priest = put.call("summoner" if summoner else "necromancer", 1, 6)
+			priest.attack = 0
+			priest.begin_cast()
+			await frames(74)
+			var chants := ["procession", "refrain"] if summoner else ["dirge", "wake_dead"]
+			assert(chants[1] in a.heard and get_node_count_in_group("playing_beam") == 1, str(a.heard.keys()))
+			if which == "chant_floor":
+				a.go_to_floor(2)
+				a.timer = INF
+			elif summoner:
+				priest.hurt(1)
+			else:
+				priest.queue_free()
+			await frames(12)
+			for cue in chants + ["beam"]:
+				assert(not get_first_node_in_group("playing_" + cue), "lingering " + cue)
+			await frames(92)
 		"revival":
 			var body = put.call("walker", 0, 4)
 			body.hurt(body.health)

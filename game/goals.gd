@@ -361,6 +361,12 @@ func _physics_process(delta: float) -> void:
 		play_old(delta)
 	if arena.goal != self or arena.over:
 		return
+	# The player can arrive before the sound is ready, or while several motors
+	# start on the same frame. Retry starts missed by the 30 ms sound limit.
+	if kind == "power" and "idle_motor" in arena.Sfx.all:
+		for i in rigs.size():
+			if shares[i] >= 1 and not rigs[i].has_node("motor_idle_motor"):
+				arena.engine(rigs[i], "idle_motor", 0.88 + 0.065 * i)
 	clock += delta
 	if done:
 		finish_off(delta)
@@ -459,7 +465,6 @@ func is_on(i: int, long_since := false) -> void:
 	rigs[i].get_node("dial").material_override = Arena.glow(Color("60ff70"), 2.4)
 	if arena.shell:
 		arena.shell.restore(to_global(spots[i]), i, spots.map(to_global), long_since)
-	arena.engine(rigs[i], "idle_motor", 0.88 + 0.065 * i)
 
 # A generator runs: light, and everything the generator has goes into every enemy near the generator (shock.gd), so the player can get out of there.
 func runs(i: int) -> void:

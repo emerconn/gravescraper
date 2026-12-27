@@ -37,6 +37,8 @@ How to run the suites is in [AGENTS.md](../AGENTS.md). This note says what each 
 
 - `--fight=hearing,braced` checks the World filter through a blast, standing, low health, healing and a change of floor during the ram's death. `faint` can stay high while the heart pounds. Check the actual filter too, as `chaos` does.
 
+- `--fight=chant_cut,chant_floor,priest_cut` interrupts a cast just after the reply begins. Check both voices and the beam. `amid`, `amid2` and `hangs` also check the bell, running motors and the sounds of the rescuer's grip.
+
 ## Files
 
 | File | What the file does |

@@ -1781,6 +1781,7 @@ func hangs() -> void:
 					check(off < 0.25 and p.holds.one_hand() and p.holds.can_you(p.holds.SHOOT), "and really has the wrist, with the other hand free (%.2f m)" % off)
 					check(await until(func() -> bool: return p.edge.helping == null or p.edge.helping.gone >= 0, 5) and p.edge.helping == null and not mate.call().hanging, "until ONE is up, however much TWO hammers F")
 					hammers = false
+					check("wrist_lock" in a.heard and "friend_heave" in a.heard, "the grip closes and TWO strains to lift ONE")
 				else:
 					check(await until(func() -> bool: return p.edge.by >= 0, 5), "ONE feels the hand")
 					check(await until(func() -> bool: return p.edge.how == "", 4) and p.is_on_floor(), "and is on the roof again")
@@ -1793,6 +1794,7 @@ func hangs() -> void:
 					check(p.edge.helping != null and p.edge.helping.gone < 0 and p.limbs.grips, "TWO still has ONE while F is only down for a moment")
 					check(await until(func() -> bool: return p.edge.helping == null or p.edge.helping.gone >= 0, 1.2) and p.edge.helping != null and not p.limbs.grips, "keep F down, and TWO opens that hand")
 					Input.action_release("use")
+					check("grip_opens" in a.heard and "wrist_gone" in a.heard and a.heard.grip_opens < a.heard.wrist_gone, "TWO hears the warning before releasing ONE")
 					var high: float = mate.call().parts[-1].global_position.y
 					await wait(1.0)
 					check(mate.call().parts[-1].global_position.y < high - 2 and p.camera.rotation.x < -0.5, "and looks after ONE, on the way down (%.1f m, %.2f, %s)" % [high - mate.call().parts[-1].global_position.y, p.camera.rotation.x, p.edge.helping])
@@ -3432,6 +3434,11 @@ func friends_join(scenes: Array) -> void:
 			if who == 1:
 				a.rush.bell.struck(a.rush.bell.middle(), Vector3.RIGHT)
 			check(await until(func() -> bool: return a.rush.bell.rung and a.rush.bell.left > 0, 4), "%s: a player who has just come can ring the bell, for both" % name)
+			check(await until(func() -> bool: return "fire_bell" in a.heard or "ship_bell" in a.heard or "gallows_bell" in a.heard, 3), "both players hear the bell after joining")
+		if name == "one generator runs":
+			check(await until(func() -> bool: return get_node_count_in_group("playing_idle_motor") == 1, 20), "one generator hum on each machine")
+		if name == "the current is back":
+			check(await until(func() -> bool: return get_node_count_in_group("playing_idle_motor") == 3, 4), "all three generators hum on each machine")
 		if name == "a won bell":
 			check(a.picks == 2 and a.coffins.size() == 3, "%s: one more coffin for each (%d)" % [name, a.picks])
 		await all_at("done " + name)

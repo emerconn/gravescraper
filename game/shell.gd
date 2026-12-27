@@ -699,7 +699,8 @@ func restore(from: Vector3, which: int, all: Array, at_once := false) -> void:
 					l.on.show()
 					l.off.hide()
 					l.light.light_energy = LIT
-					arena.play("breaker", here, randf_range(0.87, 1.14)))
+					if not at_once:
+						arena.play("breaker", here, randf_range(0.87, 1.14)))
 
 # One goes out for a while, or flinches, and comes back (rush.gd).
 func douse(l: Dictionary, much: float) -> void:
