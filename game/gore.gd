@@ -24,8 +24,7 @@ const STAIN := Color(0.27, 0.025, 0.035, Tint.WET) # what's left of the skin aro
 # there, and notes the answer in the script, in two steps. A thread that comes by in between calls a function that isn't there, and the
 # game freezes for good ("null function"). So `later` works through the given jobs one after another, on one other thread, and
 # a caller that does the same work here goes through `alone`.
-# More threads were only slower in the browser version, where all threads shared one lock for memory: ten threads at work kept the game
-# waiting, 25 to 70 ms whenever a blade went through a crowd. If something has to run on several threads at once after all, the function goes in
+# Nobody has tried yet whether more threads would be faster. If something has to run on several threads at once after all, the function goes in
 # TOGETHER, and then all of the function must be typed, and nothing may divide whole numbers (`/`, `%`): Godot always looks up a division. A bit
 # or `posmod` does the same.
 

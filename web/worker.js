@@ -1,8 +1,8 @@
-// Cloudflare serves the files in build/ alone. This worker only runs for what isn't there:
-// index.wasm is over Cloudflare's 25 MiB limit per file, so index.wasm is uploaded compressed as index.wasm.br.
-// And /gravescraper/room/<code>, where people who play together meet (game/net.gd), and /gravescraper/tower/<code>, where a game
-// meets the phone of the friend who is the game's tower (tower.js).
+// The small server of the game, for what a game on one computer can't do alone:
+// /gravescraper/room/<code>, where people who play together meet (game/net.gd), /gravescraper/tower/<code>, where a game meets the phone of the friend who
+// is the game's tower (tower.js), and /gravescraper/tower, the page for that phone. Everybody else is sent to where the game is.
 import {DurableObject} from 'cloudflare:workers';
+import page from './tower.html';
 
 export {Tower} from './tower.js';
 
@@ -17,19 +17,15 @@ export default {
 		const room = url.pathname.match(/^\/gravescraper\/(room|tower)\/([a-z0-9]{8,16})$/);
 		if (room) {
 			if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return new Response('Expected a WebSocket', {status: 426});
-			// Browsers always say which page is asking, and only ours may.
+			// The game and the phone's page say where the request comes from (net.gd), and nothing else may come in.
 			if (request.headers.get('Origin') !== url.origin) return new Response('Not from here', {status: 403});
 			const {success} = await env.KNOCKS.limit({key: request.headers.get('CF-Connecting-IP') ?? ''}); // or one script uses up the free plan for everybody
 			if (!success) return new Response('Too often', {status: 429});
 			return (room[1] === 'tower' ? env.TOWERS : env.ROOMS).getByName(room[2]).fetch(request);
 		}
-		if (url.pathname !== '/gravescraper/index.wasm') return new Response('Not found', {status: 404});
-		url.pathname += '.br';
-		const file = await env.ASSETS.fetch(new Request(url, request));
-		const headers = new Headers(file.headers);
-		headers.set('Content-Type', 'application/wasm'); // lets the browser compile the file during the download
-		headers.set('Content-Encoding', 'br');
-		return new Response(file.body, {status: file.status, headers, encodeBody: 'manual'});
+		if (/^\/gravescraper\/tower(\.html)?$/.test(url.pathname)) return new Response(page, {headers: {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache'}});
+		if (/^\/gravescraper(\/(index\.html)?)?$/.test(url.pathname)) return Response.redirect('https://github.com/emerconn/gravescraper', 302); // the browser version lived here until 2026-12-27
+		return new Response('Not found', {status: 404});
 	},
 };
 

@@ -2,7 +2,7 @@
 
 A zombie shooter for Mac, Windows and Linux. Fight your way up an endless tower with no ceiling: clear a floor, and the next one drops in above you.
 
-**Play:** the newest apps are under [Actions](https://github.com/emerconn/gravescraper/actions/workflows/build.yml), at the bottom of the newest run (needs a GitHub account, a mouse and a keyboard). An older version stays playable in the browser: https://emerconn.com/gravescraper/
+**Play:** the newest apps are under [Actions](https://github.com/emerconn/gravescraper/actions/workflows/build.yml), at the bottom of the newest run (needs a GitHub account, a mouse and a keyboard).
 
 - Every run is a new tower, generated from a seed. The death screen shows the number of the tower. Start the game with `-- --seed=123456` to climb the same tower again.
 - WASD to move, mouse to aim, left click to shoot, right click to aim down sights, Shift to sprint, C to dodge, V to hit with your gun (and to kick or stamp on what crawls), Space to jump, R to reload, Q and E to lean (around a corner, or out over the edge), 1 and 2 for your guns, 3 and 4 for what's in your pockets (drones, an Apache, a walking iron coffin), G for some attachments, hold the left button to draw a bow, F to buy, to grab a zombie by the throat (V kicks the zombie off, F lets go, right click puts your gun under the zombie's chin), to shove your hand into a brute's arm you've shot off (V hits with the brute's arm, keep V down to pound the floor), and to rip off what sits on your face. A tap of F takes, and F kept down puts away what's in your left hand. Esc to pause.
