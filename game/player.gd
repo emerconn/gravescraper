@@ -194,6 +194,7 @@ var grabs := Grabs.new(self) # what F takes hold of
 var reach := Reach.new(self) # your arm, in the mystery box
 var edge := Edge.new(self) # going over the edge, and hanging there
 var flight := Flight.new(self) # thrown through the air, by a friend or by your own gun
+var extras := Guns.Extras.new(self) # standard attachments on the gun in the player's hands
 var hook := Kit.Hook.new(self) # out of a fall and back up (hook.gd)
 var last := Last.new(self) # how you die: dragged, over the edge, falling
 var bulk := Bulk.new(self) # nobody walks through anybody
@@ -461,6 +462,7 @@ func _process(delta: float) -> void:
 		return
 	gun.transform = shown_was[3].interpolate_with(shown[3], t)
 	grime.step(delta)
+	extras.show()
 	holds.show_at(position + behind, delta)
 	reach.shown_at(position + behind, t)
 	graft.flow(delta)
@@ -1158,11 +1160,22 @@ func fit(what: String) -> void:
 	for i in guns.size():
 		var g := guns[i]
 		if g.id == Guns.FITS[what].gun and not g.has("away"):
-			guns[i] = Guns.make(g.id, g.level, what)
+			guns[i] = Guns.make(g.id, g.level, what, g.get("extras", {}))
 			stock(guns[i])
 			guns[i].ammo = mini(g.ammo, guns[i].stats.mag)
 			guns[i].reserve = g.reserve + g.ammo - guns[i].ammo
 			equip(i)
+
+# A standard attachment goes on the gun in the player's hands (extras.gd).
+func add_extra(part: String) -> void:
+	var g := weapon()
+	var parts: Dictionary = g.get("extras", {}).duplicate()
+	parts[Guns.Extras.ALL[part].place] = part
+	guns[slot] = Guns.make(g.id, g.level, g.get("fit", ""), parts)
+	stock(guns[slot])
+	guns[slot].ammo = mini(g.ammo, guns[slot].stats.mag)
+	guns[slot].reserve = g.reserve + g.ammo - guns[slot].ammo
+	equip(slot)
 
 # Goes in an empty slot, or replaces the gun in your hands.
 func take(id: String, level := 0) -> void:
@@ -1194,7 +1207,7 @@ func keep_gun() -> void:
 func take_back() -> void:
 	for i in guns.size():
 		if guns[i].has("away"):
-			guns[i] = Guns.make(guns[i].id, guns[i].level + 1, guns[i].get("fit", ""))
+			guns[i] = Guns.make(guns[i].id, guns[i].level + 1, guns[i].get("fit", ""), guns[i].get("extras", {}))
 			equip(i)
 			stock(weapon())
 			fill(weapon())
@@ -1235,6 +1248,7 @@ func draw_gun() -> void:
 				hands[i].get_node(n).scale.x = -1
 		if g.stats.has("dual"):
 			hands[i].get_node("left").hide()
+	extras.wear()
 	Arena.show_in_the_dark(gun)
 	lens = hands[0].find_child("lens", true, false)
 	flash_mesh.position = Vector3(0, 0.02, g.stats.muzzle)

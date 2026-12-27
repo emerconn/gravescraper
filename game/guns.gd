@@ -15,6 +15,7 @@ const Arena := preload("res://game/arena.gd")
 const Armory := preload("res://game/armory.gd")
 const Lens := preload("res://game/lens.gd")
 const Fits := preload("res://game/fits.gd")
+const Extras := preload("res://game/extras.gd")
 const Gore := preload("res://game/gore.gd")
 const MAX_LEVEL := 2
 # What the player looks through once a gun is Pack-a-Punched. fov: how far the optic zooms. eye: how close the player holds the optic.
@@ -97,7 +98,7 @@ const ALL := {
 const FITS := Fits.ALL # what the gunsmith can put on guns
 
 # A gun the player can hold. "stats" is what the gun can do at the gun's Pack-a-Punch level.
-static func make(id: String, level := 0, fit := "") -> Dictionary:
+static func make(id: String, level := 0, fit := "", extras := {}) -> Dictionary:
 	var stats: Dictionary = ALL[id].duplicate()
 	if level > 0:
 		stats.merge(ALL[id].pap, true)
@@ -119,7 +120,9 @@ static func make(id: String, level := 0, fit := "") -> Dictionary:
 		stats.merge(ALL[id].get("again", {}), true)
 	if fit:
 		Fits.alter(stats, fit)
-	return {id = id, level = level, stats = stats, ammo = stats.mag, reserve = stats.reserve, fit = fit}
+	if extras:
+		Extras.alter(stats, extras)
+	return {id = id, level = level, stats = stats, ammo = stats.mag, reserve = stats.reserve, fit = fit, extras = extras.duplicate()}
 
 # The wall gun for a floor: each new gun as the gun unlocks, then a random gun.
 static func for_floor(n: int, rng: RandomNumberGenerator) -> String:

@@ -75,6 +75,8 @@ func _initialize() -> void:
 			var a: Node3D = await new_game(true)
 			a.timer = INF
 			clear(a)
+			await extras(a, a.player)
+			clear(a)
 			await attachments(a, a.player)
 			a.free()
 		["kaboom"]:
@@ -9192,3 +9194,57 @@ func over_the_edge() -> void:
 		if a.shell:
 			check(a.shell.panes.filter(func(w): return not w.broken).size() < whole, "through the glass, first")
 		a.free()
+
+# Standard attachments (extras.gd): one for each place on every ordinary gun, on top of the special attachment, bought at the workbench.
+func extras(a, p) -> void:
+	var E = a.Guns.Extras
+	var wrong := []
+	for id: String in a.Guns.ALL:
+		var plain: Dictionary = a.Guns.make(id).stats
+		for part: String in E.ALL:
+			if not E.fits_on(id, part):
+				continue
+			var stats: Dictionary = a.Guns.make(id, 0, "", {E.ALL[part].place: part}).stats
+			var better: bool = {torch = true, laser = stats.get("spread", 0.0) <= plain.get("spread", 0.0), foregrip = stats.get("kick", 1.0) < plain.get("kick", 1.0), brake = stats.get("kick", 1.0) < plain.get("kick", 1.0), choked = stats.damage > plain.damage, drum = stats.mag > plain.mag and stats.reload > plain.reload, quick = stats.reload < plain.reload}[part]
+			if not better:
+				wrong.append([id, part])
+	check(wrong.is_empty() and not E.fits_on("scythe", "torch") and E.fits_on("rifle", "drum") and not E.fits_on("crossbow", "drum"), "every standard part changes every gun the part goes on %s" % [wrong])
+	# At the bench
+	clear(a)
+	p.guns.assign([a.Guns.make("rifle", 0, a.Guns.FITS.keys().filter(func(f): return a.Guns.FITS[f].gun == "rifle")[0])])
+	p.equip(0)
+	var special: String = p.weapon().fit
+	p.position = Vector3(18, 0, 3)
+	p.rotation.y = PI
+	p.camera.rotation.x = 0
+	var bench = a.stand("bench", "", Vector3(18, 0, 4.55), PI, 0.0)
+	await frames(60)
+	a.cash = 10000
+	for part: String in ["laser", "drum", "foregrip", "brake"]:
+		var r: Dictionary = bench.racks.filter(func(rack): return rack.id == part)[0]
+		aim(p, bench.to_global(Vector3(r.at.x, r.at.y - 0.08, 0.42)))
+		await frames(4)
+		if a.shop != bench or bench.item != part:
+			wrong.append([part, bench.item])
+		var cash: int = a.cash
+		bench.use()
+		await frames(3)
+		if a.cash != cash - E.ALL[part].price or p.weapon().extras.get(E.ALL[part].place, "") != part:
+			wrong.append([part, a.cash, p.weapon().extras])
+	check(wrong.is_empty() and p.weapon().fit == special and p.weapon().extras.size() == 4, "look at a part, F, and the part is on the gun in your hands, beside the special attachment %s" % [wrong])
+	check("There's one" in bench.blocked() and p.hands[0].has_node("laser") and p.hands[0].get_node("mag").has_node("drum"), "you see the parts on the gun, and can't buy the same part twice")
+	aim(p, Vector3(18, 1.5, 4.4))
+	await frames(20)
+	var way: Vector3 = p.aim_way()
+	check(p.extras.dot.visible and (p.extras.dot.global_position - p.camera.global_position).normalized().angle_to(way) < 0.02, "the laser's dot lies where the next shot goes %s" % [[p.extras.dot.visible, p.extras.dot.global_position, p.camera.global_position, way, p.reloading, p.stowed, p.gun.visible]])
+	p.guns[0] = a.Guns.make(p.guns[0].id, 1, p.guns[0].fit, p.guns[0].extras)
+	p.equip(0)
+	check(p.weapon().stats.mag > a.Guns.make("rifle", 1, special).stats.mag, "the parts stay on through Pack-a-Punch")
+	p.add_extra("torch")
+	await frames(2)
+	check(is_instance_valid(p.extras.lamp) and not is_instance_valid(p.extras.dot), "a flashlight takes the place of the laser")
+	p.guns.assign([a.Guns.make("pistol")])
+	p.equip(0)
+	await frames(2)
+	check(not is_instance_valid(p.extras.lamp), "and another gun has no light")
+	bench.free()

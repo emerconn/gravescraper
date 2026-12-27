@@ -200,13 +200,19 @@ func run(line: String) -> String:
 					p.take(Guns.FITS[fit].gun)
 				p.fit(fit)
 				return "%s, on your %s" % [Guns.FITS[fit].name, p.weapon().stats.name]
+			var part := find(arg, Guns.Extras.ALL)
+			if part and not find(arg, Guns.ALL):
+				if not Guns.Extras.fits_on(p.weapon().id, part):
+					return "The %s doesn't go on the %s" % [Guns.Extras.ALL[part].name, p.weapon().stats.name]
+				p.add_extra(part)
+				return "%s, on your %s" % [Guns.Extras.ALL[part].name, p.weapon().stats.name]
 			var id := find(arg, Guns.ALL)
 			if not id:
 				return "Which gun? " + ", ".join(Guns.ALL.keys())
 			p.take(id, clampi(number, 0, Guns.MAX_LEVEL))
 			return "You have the " + p.weapon().stats.name
 		"pap":
-			p.guns[p.slot] = Guns.make(p.weapon().id, clampi(number, 0, Guns.MAX_LEVEL) if number >= 0 else mini(p.weapon().level + 1, Guns.MAX_LEVEL), p.weapon().get("fit", ""))
+			p.guns[p.slot] = Guns.make(p.weapon().id, clampi(number, 0, Guns.MAX_LEVEL) if number >= 0 else mini(p.weapon().level + 1, Guns.MAX_LEVEL), p.weapon().get("fit", ""), p.weapon().get("extras", {}))
 			p.equip(p.slot)
 			return "You have the " + p.weapon().stats.name
 		"perk":

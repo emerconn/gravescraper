@@ -8,6 +8,7 @@ paths:
   - "game/brass.gd"
   - "game/lens.gd"
   - "game/fits.gd"
+  - "game/extras.gd"
   - "game/smith.gd"
   - "game/ice.gd"
   - "game/arrow.gd"
@@ -31,6 +32,7 @@ paths:
 - **The bow's chain** (LONG GOODBYE II, `chain.gd`): `volley` in `guns.gd` nocks three arrows at once, each arrow costs ammo. The middle arrow flies as before. The outer two are pulled apart until the chain is taut, and what the chain goes through is cut along the chain (`halve` in `enemy.gd`, one body a step through `later`). The outer arrows scrape along walls for a while before the arrows bite, further the more the player drew, so in a hall the chain goes from wall to wall and then hangs across the hall (`trap`: walkers trip, runners are cut). A post between the arrows catches the chain (`snag`), and an arrow still in flight swings around whatever holds the other end (`leash`). The player holds the bow flat (`bow_roll`), the chain flies in the plane of the bow's limbs, and leaning tilts both. Nobody can have the chain's arrows until the chain lets go. `again` in `guns.gd` is what only the second Pack-a-Punch changes, and `second` in `armory.gd` the parts the second Pack-a-Punch adds. Packed arrays are shared, not copied, when assigned: `duplicate()` to keep the old array.
 - **The scythe on a chain** (`tether`, `throw_scythe` in `smith.gd`): right click throws the scythe out and the scythe cuts once more on the way home. Until the player has the scythe back the player looks about where the scythe is (`ties`): turning away from the scythe gets heavier and stops at 35 degrees, and the chain pulls at the player's hand. Turning right round with the scythe out there wasn't real, and wasn't fair (the user). `faces` follows the scythe, so walking round the scythe also turns the place the player can look at.
 - **The bow** comes up first, then the string comes back to the player's cheek. `loosed` is how far the bow was drawn when the player let go: the string hand flies open from there, back over the player's shoulder for the next arrow.
+- **Standard attachments** (`extras.gd`; `give laser` in the console; issue 43): one part for each place on the gun (rail, grip, muzzle, magazine), on every ordinary gun, on top of the special attachment. `extras` in the gun's dictionary says what is on, and whatever makes a gun again (`Guns.make`) has to pass `extras` along. The workbench by the stairs (`build_bench` in `shop.gd`) sells the parts for the gun in the player's hands. Where a part sits is worked out from the gun's boxes (`spots`). The laser's dot lies where the next shot goes, because shots go where the barrel points. Friends don't see the parts yet.
 - **What attachments do to zombies**, for anything else that wants the same effects: `smith.light` sets a zombie on fire, which hurts, spreads and ends in a black body (the fire uses the KABOOM's flames and one light), `electrify` puts zombies in the circuit, `e.hark` makes a zombie stand still and listen, and `e.lose_track` lets a zombie wander off without knowing where the player is. The last two only work on the machine that moves the zombie, so friends are told (`toll`, `smothered`, `lit` in `coop.gd`). Planned next: a skill tree that unlocks options more than power.
 
 - `brass.out` schedules the sound at first contact for every gun, including friends. The shader and the sound share the flight time and velocity. No ground, no clink. The Apache, belt and drone have different cases.
@@ -51,6 +53,7 @@ paths:
 | `game/lens.gd` | The glass of optics: reticles, coating, and the scope's magnified picture, in one shader. |
 | `game/guns.gd` | Table of every gun: numbers, specials, looks, sound, Pack-a-Punch changes. Add guns here. |
 | `game/fits.gd` | Table of every attachment the gunsmith has: price, what the attachment changes, looks. Add attachments here. |
+| `game/extras.gd` | Standard attachments for every ordinary gun: what goes where, the numbers a part changes, the looks, the flashlight's light and the laser's dot. |
 | `game/ice.gd` | A patch of BLACK ICE on the floor: the plates, crystals and crumbs, and how the ice freezes and melts. What the ice looks like inside is `frost` in `paint.gd`. |
 | `game/smith.gd` | What attachments do while the player plays, and how attachments move: fire, current, ropes, ice, smoke. |
 | `game/lob.gd` | Something thrown that flies in a curve until the throw hits something. |
