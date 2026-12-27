@@ -30,6 +30,7 @@ renderer/rendering_method="forward_plus"
 rendering_device/driver.windows="d3d12"
 lights_and_shadows/positional_shadow/atlas_size=2048
 rendering_device/vsync/frame_queue_size=3
+textures/decals/filter=0
 textures/light_projectors/filter=0
 environment/glow/upscale_mode=0
 textures/vram_compression/import_etc2_astc=true
@@ -41,6 +42,14 @@ mirrored={
 "value": Vector4(0, 0, 0, 0)
 }
 bounce_at={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+heart_at={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+heart_rings={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }

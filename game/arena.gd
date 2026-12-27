@@ -15,6 +15,7 @@ const Gore := preload("res://game/gore.gd")
 const Dressing := preload("res://game/dressing.gd")
 const City := preload("res://game/city.gd")
 const Mist := preload("res://game/mist.gd")
+const Sight := preload("res://game/sight.gd")
 const Bodies := preload("res://game/bodies.gd")
 const Orb := preload("res://game/orb.gd")
 const Brute := preload("res://game/brute.gd")
@@ -219,6 +220,7 @@ var danger := preload("res://game/danger.gd").new()
 var faint := 0.0 # how muffled things sound, 0-1
 var air: Environment
 var mist := Mist.new() # the air on this floor, which bodies push aside
+var sight := Sight.new() # nearly dead, the player sees by the heartbeat
 var city := City.new()
 var rush := Rush.new() # who comes when and from where
 var moon_way := Vector3.UP # towards the moon
@@ -318,6 +320,8 @@ func _ready() -> void:
 	add_child(city)
 	mist.arena = self
 	game.add_child(mist)
+	sight.arena = self
+	game.add_child(sight)
 	game.add_child(bits)
 	gush.arena = self
 	game.add_child(gush)
@@ -2294,7 +2298,7 @@ func make_enemy(kind: String) -> Enemy:
 # Whatever node is given, `sheen` in player.gd falls on the node, and on nothing else.
 static func show_in_the_dark(model: Node) -> void:
 	for part: GeometryInstance3D in model.find_children("*", "GeometryInstance3D", true, false):
-		part.layers |= SEEN
+		part.layers = part.layers & ~1 | SEEN # not the walls' layer, or what's burnt into the walls (burnt.gd) would lie on every enemy who walks by
 
 func spawn_enemy(kind := "") -> void:
 	var legs := kind != "" or randf() >= LEGLESS or wave < 2

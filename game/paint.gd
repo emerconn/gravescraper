@@ -42,6 +42,8 @@ uniform vec4 pale = vec4(1.0); // this body's own skin,
 uniform vec4 dyed = vec4(1.0); // and cloth
 global uniform sampler2D bounced : filter_linear, repeat_disable; // this floor from above: the light that comes from all sides there, and how much of the sky (bounce.gd)
 global uniform vec4 bounce_at; // y: how high this floor lies, w: how much of that counts
+global uniform vec4 heart_at; // where the player's heart beats, and how dark everything has gone (sight.gd)
+global uniform vec4 heart_rings; // how far the last two beats have run out, and how strong each ring is
 global uniform vec4 mirrored; // how much of the city wet things here mirror, and how much of the city burns (city.gd)
 varying vec2 at;
 varying vec2 in_face; // from the middle of this side of the box, in metres
@@ -334,11 +336,17 @@ void fragment() {
 		float glint = step(0.92, grain) * pow(max(sin(when + dot(slant, vec2(cos(when * 3.0), sin(when * 3.0))) * 7.0 + TIME * (0.5 + fract(grain * 13.0))), 0.0), 20.0) * (1.0 - far * 0.6);
 		shine = paint * 0.24 + vec3(0.75, 0.93, 1.0) * glint * 1.9; // a little light from the ice, or nobody would see the ice on a dark floor
 	}
+	vec3 here_ = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, faces = mat3(INV_VIEW_MATRIX) * NORMAL;
+	if (heart_at.w > 0.0) { // nearly dead: each heartbeat runs out as a ring of light, block by block
+		vec3 off = (floor(here_ * 6.0 + faces * 0.1) + 0.5) / 6.0 - heart_at.xyz;
+		vec2 late = heart_rings.xz - length(off); // metres that each ring is past this block
+		vec2 light = step(vec2(0.0), late) * (exp(-late * 0.35) + 1.6 * exp(-late * late * 5.0)) * heart_rings.yw;
+		shine += (paint * 1.3 + 0.09 + 0.16 * flesh) * smoothstep(0.7, 1.5, length(off)) * vec3(0.72, 0.86, 1.0) * (light.x + light.y) * (0.45 + 0.55 * max(dot(faces, -normalize(off)), 0.0)) * heart_at.w;
+	}
 	ALBEDO = paint;
 	EMISSION = shine;
 	METALLIC = metal;
 	ROUGHNESS = rough;
-	vec3 here_ = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, faces = mat3(INV_VIEW_MATRIX) * NORMAL;
 	float counts = bounce_at.w * step(abs(here_.y - bounce_at.y - 2.8), 3.1);
 	if (counts > 0.0) { // light that bounces, instead of the air's light where no sky is
 		vec4 around = texture(bounced, (here_.xz + faces.xz * 0.6 + 32.0) / 128.0);

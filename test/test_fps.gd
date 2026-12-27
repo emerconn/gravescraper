@@ -3319,6 +3319,21 @@ func kaboom(a, p) -> void:
 		if gone[e] < due - 0.35 or gone[e] > due + 0.5:
 			late.append([from[e], due, gone[e]])
 	check(gone.size() == victims.size() and late.is_empty(), "each enemy when the wave gets there %s" % [late])
+	var burnt: Array = a.level.get_children().filter(func(c: Node) -> bool: return c is Decal)
+	check(burnt.size() >= mini(victims.size(), 4) / 2 and burnt.all(func(d: Decal) -> bool: return d.basis.y.y > 0 and absf(d.global_position.y - a.floor_y(a.wave)) < 9), "the crowd's shapes are burnt into the floor and the walls (%d of %d)" % [burnt.size(), victims.size()])
+	check(a.sight.sunk == 0 or p.health < 36, "the player sees as ever")
+	var well: int = p.health
+	p.health = 10
+	await frames(100)
+	check(a.sight.sunk > 0.95 or p.last.how != "" or p.down, "nearly dead, everything sinks into the dark (%.2f)" % a.sight.sunk)
+	a.hud.pulse = 0.0
+	await process_frame
+	a.hud.pulse = 1.0
+	await frames(20)
+	check(a.sight.rings[0][0] > 2 and a.sight.rings[0][0] < 9 or a.sight.sunk == 0, "and a ring of light runs out with every heartbeat (%.1f m)" % a.sight.rings[0][0])
+	p.health = well
+	await frames(80)
+	check(a.sight.sunk == 0 and not a.sight.visible, "and with more life the light comes back")
 	check(chief.health < strong * 3 / 4 and chief.health >= strong - strong / 3 and chief.position.z < chief_was.z - 1.5, "a boss loses a third and is thrown back (%d of %d, %.1f m)" % [strong - chief.health, strong, chief_was.z - chief.position.z])
 	check(k.fire == 1 and k.power == 0 and a.moonlight.basis != moon[0], "the horizon burns, and the city is dark")
 	await frames(60 * 11)

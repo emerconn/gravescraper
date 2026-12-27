@@ -9,6 +9,7 @@ extends RefCounted
 # there before the wave, or the blow feels like three small blows instead of one big blow.
 
 const Bolt := preload("res://game/bolt.gd")
+const Burnt := preload("res://game/burnt.gd")
 const SWELL := 0.12
 const FADES := 1.0
 const SETS_OFF := 0.8
@@ -558,6 +559,8 @@ func roll(delta: float) -> void:
 		if arena.crane: # the floor swings away from the wave
 			arena.lean.kick(-way, 20)
 		var thrown: bool = you.fall.how == "down"
+		if thrown: # the player's shape too
+			Burnt.burns(arena, you.position, 1.05, shines())
 		ringing = arena.play("ringing", null, 1.0 if thrown else 1.19, 0 if thrown else -8)
 	var next: Node3D
 	var least := 0.0
@@ -570,6 +573,8 @@ func roll(delta: float) -> void:
 			next = e if not next else next
 	if next:
 		next.wave = count
+		if next.is_in_group("enemies") and next.kind not in ["crow", "leech", "floater", "gargoyle"]:
+			Burnt.burns(arena, next.position, next.size, shines())
 		next.swept(-way)
 	else:
 		for c: Vector2i in fragile:

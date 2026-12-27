@@ -311,7 +311,7 @@ async function run() {
 let apps = 0;
 const USER = 'Library/Application Support/Godot/app_userdata/Gravescraper', prepared = join(shared, 'film-shaders');
 async function play(engine, game) {
-	while (hidden && spawnSync('docker', ['ps', '-q', '--filter', 'name=^film-'], {encoding: 'utf8'}).stdout.trim().split('\n').filter(Boolean).length > 1) await sleep(1000 + Math.random() * 2000); // two pictures at once, for all agents together
+	while (hidden && spawnSync('docker', ['ps', '-q', '--filter', 'name=^film-'], {encoding: 'utf8'}).stdout.trim().split('\n').filter(Boolean).length >= (process.env.DRAWS ?? 2)) await sleep(1000 + Math.random() * 2000); // two pictures at once, for all agents together
 	const home = join(mine, 'home' + apps++), measured = [], from = Date.now();
 	mkdirSync(join(home, USER), {recursive: true});
 	if (existsSync(prepared)) cpSync(prepared, join(home, USER), {recursive: true});
