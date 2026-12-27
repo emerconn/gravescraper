@@ -2,14 +2,25 @@ extends "res://test/test_fps.gd"
 # "holes": walls that break block by block (holes.gd).
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_holes.gd -- holes
 
+const Floors := preload("res://game/floors.gd")
 const Wreck := preload("res://game/wreck.gd")
 
 func _initialize() -> void:
 	await holes()
 	finish()
 
+# Not every floor has walls that stand free, or crates: the first tower that has both.
+func tower() -> int:
+	for tower_seed in range(1, 200):
+		var first: Dictionary = Floors.generate(tower_seed, 1)
+		var free := first.keys().filter(func(c: Vector2i) -> bool: return first[c] == "#" and first.get(c + Vector2i.LEFT) == "." and first.get(c + Vector2i.RIGHT) == ".")
+		if free.size() >= 8 and Floors.generate(tower_seed, 3).values().count("c") >= 4:
+			return tower_seed
+	return 1
+
 func holes() -> void:
 	var a: Node3D = load("res://game/arena.tscn").instantiate()
+	a.tower_seed = tower()
 	root.add_child(a)
 	while not a.loaded:
 		await process_frame
