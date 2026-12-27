@@ -1124,7 +1124,7 @@ func encounter(a, which: String) -> bool:
 				await create_timer(1.0).timeout
 			for cue: String in ["rag_fold", "loose_rounds", "hair_tight", "wet_palm", "hand_breath", "steel_find", "box_holds", "box_nip", "tooth_steel", "gun_gulp", "box_maul", "box_pain", "box_burst"]:
 				assert(cue in a.heard, cue)
-		"sleeve":
+		"box_sleeve", "fourth", "full_hand":
 			a.wave = 6
 			a.cash = 9999
 			p.position = Vector3(18.1, 0, 17.5)
@@ -1136,6 +1136,19 @@ func encounter(a, which: String) -> bool:
 			p.reach.dark.wait = 1e6
 			await create_timer(0.75).timeout
 			p.reach.deep = 0.5
+			if which != "box_sleeve":
+				var dark = p.reach.dark
+				dark.snaps = dark.PATIENCE
+				dark.wakes = 0.0
+				await frames(2)
+				dark.breath = 1.0
+				if which == "full_hand":
+					dark.thing = {what = "rounds"}
+				Input.action_release("use")
+				await frames(128)
+				assert(dark.snaps == 4 and "box_burst" in a.heard and "box_escape" in a.heard)
+				assert(p.holds.has("throat") == (which == "fourth"))
+				return true
 			p.reach.got = {what = "arm"}
 			p.reach.leave()
 			Input.action_release("use")

@@ -211,7 +211,7 @@ const LEVELS := {
 	shaft_stick = 2.0, gun_hook = 5.0,
 	reach_in = -6.0, rim_creak = -6.0, haul_out = 0.0, haul_wet = 1.0, hot_links = 2.0, head_in_hand = 0.0,
 	slick_escape = 0.0, gun_spin = 0.0, gun_lands = 2.0, gun_blunt = 2.0, arm_yank = -1.0, gum_tear = 2.0,
-	box_escape = 4.0, climb_sleeve = -2.0, windpipe = 1.0, club_free = 1.0, collar_pull = 0.0,
+	box_escape = 5.5, climb_sleeve = -2.0, windpipe = 1.0, club_free = 1.0, collar_pull = 0.0,
 	box_wake = 1.0, sifting = -9.0, box_holds = 3.0, rag_fold = -7.0, loose_rounds = -4.0, steel_find = 5.0,
 	steel_shift = -3.0, steel_glow = -7.0, hair_tight = -4.0, wet_palm = -3.0, hand_breath = -5.0,
 	false_light = -7.0, shut_empty = 3.0, box_nip = 3.0, box_maul = 5.0, chew_bone = 1.0, tooth_steel = 1.0,

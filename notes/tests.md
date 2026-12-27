@@ -19,6 +19,7 @@ How to run them is in [AGENTS.md](../AGENTS.md). This is what each of them does.
 
 - `node test/check_sounds.mjs --fight=blood,shock,pillow` runs the real mixer in real time. One render, a fresh arena for each name, 180 seconds per name. A failed check names the scene at the end. Run one command at a time because each run replaces `reference/.game`. Add `gun_pillow` to save all takes of that sound. Without `--fight`, every take is saved. The shockwave peak is checked in memory on every run.
 - `--fight=behind,brute_rush,pistol_II,reload_pistol,stairs,black_room --headphones --stress` checks both master peaks, the temporary crate and pressing and releasing keys across scenes. `--fight=ledge,rig` checks that the wind stops and footsteps below the grating still sound.
+- `--fight=box_sleeve,fourth,full_hand,sleeve` checks the arm climbing your sleeve out of the box, the fourth escape with each hand state, then the enemy hanging from your sleeve at the edge.
 - `node test/check_sounds.mjs --fight=dragged` records the player being dragged to the edge. `--fight=boot` kicks the first one in the face. `--fight=window` brakes into the room below and checks both loops stop and hearing comes back. `--fight=plummet` misses every window.
 - **Shooting at somebody on the wall while you lean out:** `aim` turns you round to the wall, and that takes you back in. Stand right over him and look a little past straight down, as `debts` does. And a body that goes over the edge takes along whoever hangs there, so kill somebody far from them.
 
