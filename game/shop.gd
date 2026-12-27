@@ -154,6 +154,9 @@ func build() -> void:
 	if kind == "bench":
 		build_bench(color)
 		return
+	if kind == "ammo":
+		build_ammo(color)
+		return
 	var low := kind == "ammo"
 	var tall := 1.1 if low else 2.4
 	var wide := 1.8 if kind != "fit" else RACK
@@ -165,12 +168,127 @@ func build() -> void:
 	light(color, Vector3(0, 1.6, 1.2))
 	if kind == "gun":
 		show_gun(item)
-	elif kind == "ammo":
-		var parts := []
-		for k in 6:
-			parts.append([Vector3(-0.5 + k * 0.2, 1.24, 0), Vector3(0.09, 0.22, 0.09), "c89a3c"])
-			parts.append([Vector3(-0.5 + k * 0.2, 1.38, 0), Vector3(0.06, 0.08, 0.06), "a85a32"])
-		show_boxes(parts, self)
+
+# --- Ammo ---
+
+# Crates off a truck (the user: stacked ammo crates with loose ammo and belts, realistic): a pallet with two long crates, a crate across the crates, an
+# open crate full of cartridges with a belt that runs out over the edge and down to the floor, steel cans, and loose rounds everywhere.
+func build_ammo(color: Color) -> void:
+	arena.box(self, Vector3(0, 0.52, -0.02), Vector3(1.8, 1.04, 0.56), null)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var pallet := []
+	for k in 5:
+		pallet.append([Vector3(0, 0.085, -0.28 + k * 0.14), Vector3(1.86, 0.03, 0.11), ["6e5636", "5f4a2e", "7a6040"][k % 3]])
+	for x: float in [-0.8, 0.0, 0.8]:
+		pallet.append([Vector3(x, 0.035, 0), Vector3(0.1, 0.07, 0.66), "4f3d26"])
+	show_boxes(pallet, self)
+	crate(Vector3(-0.45, 0.1, 0.0), Vector3(0.84, 0.4, 0.52), 0.03, "7.62", rng)
+	crate(Vector3(0.46, 0.1, -0.01), Vector3(0.8, 0.4, 0.5), -0.05, "12 GA", rng)
+	crate(Vector3(-0.42, 0.5, -0.04), Vector3(0.74, 0.32, 0.44), 0.14, "9 MM", rng)
+	var open := crate(Vector3(0.44, 0.5, -0.02), Vector3(0.72, 0.3, 0.44), -0.1, "", rng)
+	var brass := []
+	for x in 9: # upright cartridges, row by row, and some are gone
+		for z in 5:
+			if rng.randf() > 0.1:
+				standing(brass, Transform3D(Basis(Vector3(rng.randf_range(-0.08, 0.08), 0, rng.randf_range(-0.08, 0.08)).normalized(), 0.06), Vector3(-0.29 + x * 0.072, 0.2 + rng.randf_range(-0.01, 0.01), -0.15 + z * 0.072)), 1.5)
+	Arena.batch(open, brass)
+	show_boxes([[Vector3(0.0, 0.17, -0.27), Vector3(0.74, 0.44, 0.03), "7a6040", 0.04], [Vector3(-0.2, 0.17, -0.25), Vector3(0.06, 0.4, 0.02), "5f4a2e", 0.04], [Vector3(0.2, 0.17, -0.25), Vector3(0.06, 0.4, 0.02), "5f4a2e", 0.04]], open) # the lid leans behind the crate
+	can(Vector3(-0.5, 0.82, 0.0), 0.3)
+	can(Vector3(-0.24, 0.82, -0.08), -0.12)
+	can(Vector3(-0.74, 0.0, 0.47), 0.5)
+	# The belt: out of the open crate, over the edge, down the front, and in a curl on the floor.
+	var way := PackedVector3Array([Vector3(0.2, 0.78, -0.05), Vector3(0.2, 0.84, 0.1), Vector3(0.19, 0.83, 0.23), Vector3(0.18, 0.72, 0.29), Vector3(0.16, 0.45, 0.3), Vector3(0.17, 0.2, 0.33), Vector3(0.2, 0.05, 0.4), Vector3(0.34, 0.025, 0.52), Vector3(0.56, 0.025, 0.56), Vector3(0.72, 0.03, 0.46), Vector3(0.66, 0.035, 0.36)])
+	var second := PackedVector3Array([Vector3(-0.08, 0.85, 0.12), Vector3(-0.06, 0.84, 0.22), Vector3(-0.06, 0.74, 0.27), Vector3(-0.08, 0.55, 0.285), Vector3(-0.05, 0.42, 0.29)])
+	var links := []
+	for line: PackedVector3Array in [way, second]:
+		belt(links, line)
+	for k in 34: # loose rounds: on the floor before the crates, and on top of the crates
+		var low := k < 22
+		var at := Vector3(rng.randf_range(-0.85, 0.85), 0.014, rng.randf_range(0.36, 0.62)) if low else Vector3(rng.randf_range(-0.75, 0.05), 0.836, rng.randf_range(-0.2, 0.15))
+		standing(links, Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, PI / 2), at), 1.35)
+	for k in 7: # and shells for the sawed-off
+		var lies := Transform3D(Basis(Vector3.UP, rng.randf() * TAU), Vector3(0.3 + rng.randf_range(-0.2, 0.5), 0.02, rng.randf_range(0.36, 0.64)))
+		links.append([lies, Vector3(0.036, 0.036, 0.08), Arena.matte(Color("a3201a"))])
+		links.append([lies * Transform3D(Basis(), Vector3(0, 0, 0.045)), Vector3(0.039, 0.039, 0.022), metal("c89a3c")])
+	Arena.batch(self, links)
+	label(TITLES.ammo, color, Vector3(-0.42, 1.24, 0.12), true).pixel_size = 0.006
+	light(color.lerp(Color("ffe6b8"), 0.75), Vector3(0.1, 1.5, 0.9))
+	get_child(-1).omni_range = 3.6
+
+static func metal(color: String) -> Material:
+	return Arena.matte(Color(color))
+
+# A crate of planks: battens on the corners, rope handles, black iron corners, and what's in the crate stencilled on the front. at: the middle of the bottom.
+func crate(at: Vector3, size: Vector3, turn: float, says_front: String, rng: RandomNumberGenerator) -> Node3D:
+	var root := Node3D.new()
+	root.position = at
+	root.rotation.y = turn
+	add_child(root)
+	var parts := []
+	var open := says_front == ""
+	var woods := ["6b6a3c", "5e5d34", "757444", "62603a"] # army green over pale wood
+	var rows := roundi(size.y / 0.1)
+	for k in rows:
+		var y := (k + 0.5) * size.y / rows
+		for side: float in [-1.0, 1.0]:
+			parts.append([Vector3(0, y, side * (size.z / 2 - 0.012)), Vector3(size.x, size.y / rows - 0.008, 0.024), woods[rng.randi() % 4]])
+			parts.append([Vector3(side * (size.x / 2 - 0.012), y, 0), Vector3(0.024, size.y / rows - 0.008, size.z - 0.04), woods[rng.randi() % 4]])
+	parts.append([Vector3(0, 0.03, 0), Vector3(size.x - 0.03, 0.05, size.z - 0.03), "2e2c1c"])
+	if open:
+		parts.append([Vector3(0, size.y * 0.35, 0), Vector3(size.x - 0.05, 0.04, size.z - 0.05), "3a2d1c"])
+	else:
+		for k in 4:
+			parts.append([Vector3(0, size.y - 0.01, (k - 1.5) * size.z / 4), Vector3(size.x, 0.026, size.z / 4 - 0.008), woods[rng.randi() % 4]])
+	for x: float in [-1.0, 1.0]:
+		parts.append([Vector3(x * size.x * 0.32, size.y / 2, size.z / 2 + 0.008), Vector3(0.06, size.y, 0.022), "4c4a2a"]) # battens
+		parts.append([Vector3(x * size.x * 0.32, size.y - 0.03, size.z / 2 + 0.024), Vector3(0.05, 0.05, 0.014), "23262a"]) # and clasps
+		for z: float in [-1.0, 1.0]:
+			for y: float in [0.03, size.y - 0.03]:
+				parts.append([Vector3(x * (size.x / 2 - 0.02), y, z * (size.z / 2 - 0.02)), Vector3(0.056, 0.062, 0.056), "23262a"])
+		for k in 3: # rope handles
+			parts.append([Vector3(x * (size.x / 2 + 0.02), size.y * 0.55 - 0.03 * float(k == 1), (k - 1) * 0.06), Vector3(0.024, 0.024, 0.07), "b59a62"])
+	show_boxes(parts, root)
+	if not open:
+		var stencil := label(says_front, Color("e6dfc4"), Vector3.ZERO, true)
+		remove_child(stencil)
+		stencil.position = Vector3(0, size.y * 0.5, size.z / 2 + 0.003)
+		stencil.pixel_size = 0.0034
+		stencil.outline_size = 0
+		root.add_child(stencil)
+	return root
+
+# A steel can with a lid, a latch and a handle.
+func can(at: Vector3, turn: float) -> void:
+	var root := Node3D.new()
+	root.position = at
+	root.rotation.y = turn
+	add_child(root)
+	show_boxes([[Vector3(0, 0.09, 0), Vector3(0.13, 0.17, 0.28), "3e4a30"], [Vector3(0, 0.185, 0), Vector3(0.142, 0.03, 0.292), "4a5838"], [Vector3(0, 0.205, 0), Vector3(0.02, 0.014, 0.16), "2a2e28"], [Vector3(0, 0.16, 0.147), Vector3(0.05, 0.06, 0.014), "8a8f86"], [Vector3(0.067, 0.1, 0.0), Vector3(0.004, 0.05, 0.16), "d8b23a"], [Vector3(-0.067, 0.1, 0.0), Vector3(0.004, 0.05, 0.16), "d8b23a"]], root)
+
+# One cartridge that stands on the end: brass, neck, and a copper bullet.
+static func standing(all: Array, at: Transform3D, big := 1.0) -> void:
+	all.append([at * Transform3D(Basis(), Vector3(0, 0, 0)), Vector3(0.018, 0.05, 0.018) * big, metal("c89a3c")])
+	all.append([at * Transform3D(Basis(), Vector3(0, -0.024, 0) * big), Vector3(0.0205, 0.005, 0.0205) * big, metal("9a7226")])
+	all.append([at * Transform3D(Basis(), Vector3(0, 0.033, 0) * big), Vector3(0.0125, 0.02, 0.0125) * big, metal("b5663a")])
+
+# Cartridges side by side along a line, each lying across the line, held by black links.
+static func belt(all: Array, line: PackedVector3Array) -> void:
+	var left := 0.0
+	for k in line.size() - 1:
+		var from := line[k]
+		var to := line[k + 1]
+		var far := from.distance_to(to)
+		var way := (to - from) / far
+		var out := Vector3.RIGHT.slide(way).normalized() if absf(way.x) < 0.8 else Vector3.BACK.slide(way).normalized() # which way each cartridge points
+		var turned := Basis(way.cross(out).normalized(), out, Vector3.ZERO)
+		turned.z = turned.x.cross(turned.y)
+		while left < far:
+			var at := Transform3D(turned, from + way * left)
+			standing(all, at, 1.45)
+			all.append([at * Transform3D(Basis(), Vector3(0, -0.006, 0)), Vector3(0.034, 0.016, 0.033), metal("1f2224")])
+			left += 0.034
+		left -= far
 
 # A gravedigger's shovel that leans against the last coffin, the blade in the dug-up earth, the gravedigger's lantern on the shovel, and a tag on the grip.
 func build_shovel() -> void:
