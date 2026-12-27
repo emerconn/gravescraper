@@ -517,7 +517,8 @@ func up_over_them(a, p) -> void:
 		p.edge.looks = 0.0
 		p.health = 100
 		check(p.edge.says() == "[SPACE] Swing up over the enemies" or how != "crowd", "and the tag says what to do (%s)" % p.edge.says())
-		p.rotation.y = atan2(-p.edge.off.x, -p.edge.off.z) + 0.3 # looking out over the city
+		var faces: float = {crowd = atan2(-p.edge.off.x, -p.edge.off.z) + 0.3, leg = atan2(p.edge.off.x, p.edge.off.z) + 0.8, boot = atan2(p.edge.off.x, p.edge.off.z) - 0.5}[how] # looking out over the city, or in, aside
+		p.rotation.y = faces
 		var in_there: Vector3 = -p.edge.off
 		var edge_at: Vector3 = p.edge.top(p.edge.s)
 		var grip: float = p.edge.grip
@@ -534,7 +535,12 @@ func up_over_them(a, p) -> void:
 		check(secs < 2.4 and p.edge.how == "" and p.flight.how == "", "%s: %.1f s, and you're up there" % [how, secs])
 		await frames(8) # they're thrown one after another
 		check(longest < 1.05 and out > 0.6, "out over the street on the end of your arm (%.2f m out, %.2f m of arm)" % [out, longest])
-		check((p.position - edge_at).dot(in_there) > 1.2 and a.is_roof(p.position) and (-p.basis.z).dot(-in_there) > 0.5, "well away from the edge, and you've turned round to them (%.1f m)" % (p.position - edge_at).dot(in_there))
+		check((p.position - edge_at).dot(in_there) > 1.2 and a.is_roof(p.position), "well away from the edge (%.1f m)" % (p.position - edge_at).dot(in_there))
+		check(absf(angle_difference(p.rotation.y, faces)) < 0.03, "and you still look where you looked (%.0f degrees off)" % rad_to_deg(angle_difference(p.rotation.y, faces)))
+		if how != "crowd":
+			var went: Vector3 = (p.position - edge_at) * Vector3(1, 0, 1)
+			var side: float = went.dot(p.edge.off.cross(Vector3.UP).normalized()) * signf((-p.basis.z).dot(p.edge.off.cross(Vector3.UP)))
+			check(side > 0.2, "and went that way (%.1f m aside)" % side)
 		check(grip - p.edge.grip < 0.4, "it costs you some of your grip")
 		var near: int = a.near(p.position, 2.0).filter(func(e) -> bool: return e.health > 0 and not e.thrown and not e.parts and not e.clutch).size()
 		var down: int = all.filter(func(e) -> bool: return not is_instance_valid(e) or e.thrown or e.parts or e.health <= 0 or e.position.y < -1).size()

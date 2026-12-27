@@ -157,16 +157,11 @@ func looks_there(speed: Vector3) -> void:
 	elif flat.length() <= 2.0:
 		looks_up = maxf(-0.8, me.camera.rotation.x)
 
-# You come up over the edge and over their heads: most of them are behind you then, and you turn round to them in the air, or you'd
-# never see what your boots do.
-func turns_to(there: Vector3) -> void:
-	var all: Array = arena.near(there, CLEARS.far * 0.8).filter(func(e: Node3D) -> bool: return e.health > 0 and e.rising <= 0 and not e.thrown and not e.clutch)
-	var middle := Vector3.ZERO
-	for e in all:
-		middle += (e.position - there) * FLAT / all.size()
+# You come up over the edge and over their heads. Your body doesn't turn you round to them: it did, and that felt wrong (the user).
+func keeps_looking() -> void:
 	turned = 0.0
+	turn_left = 0.0
 	looks_up = maxf(-0.12, me.camera.rotation.x)
-	turn_left = angle_difference(me.rotation.y, atan2(-middle.x, -middle.z)) if middle.length() > 0.5 and arena.hud.movement.value > 0.3 else 0.0
 
 func kicks(off: Dictionary) -> void:
 	var dir: Vector3 = me.aim_way()

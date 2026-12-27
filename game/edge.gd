@@ -821,9 +821,8 @@ func winds(delta: float) -> void:
 	eyes = top(s) + (eyes - top(s)).rotated(Vector3.DOWN.cross(off).normalized(), angle)
 	if swung - delta < SWINGS.winds * 0.5 and swung >= SWINGS.winds * 0.5: # and now all of it goes back in
 		arena.play("vault_air")
-		var inwards := angle_difference(me.rotation.y, atan2(off.x, off.z)) # whichever way you looked, now it's at them
-		yaw_left = inwards if absf(inwards) > 0.35 else 0.0
-		pitch_left = 0.12 - me.camera.rotation.x
+		yaw_left = 0.0 # you look where you like, and nothing turns you (the user). Only not straight up or down any more
+		pitch_left = clampf(me.camera.rotation.x, -0.35, 0.2) - me.camera.rotation.x
 		turned = 0.0
 		turns_in = SWINGS.winds * 0.5 + SWINGS.over * 0.8
 	if u >= 1:
@@ -876,11 +875,13 @@ func vault_over(delta: float) -> void:
 	vaults = false
 	var there := to
 	var far: float = 0.6
-	for d: float in SWINGS.into:
-		if range(1, int(d / 0.4) + 2).all(func(k: int) -> bool: return stands(Vector2i(floori((there.x - off.x * k * 0.4) / Arena.CELL), floori((there.z - off.z * k * 0.4) / Arena.CELL)), floor_no)):
-			far = d
-			break
 	var way := -off
+	var sight := (-me.basis.z * Vector3(1, 0, 1)).normalized()
+	for to_there: Vector3 in [sight, -off] if sight.dot(-off) > 0.35 else [-off]: # where you look, as far as that's back in
+		for d: float in SWINGS.into:
+			if far == 0.6 and range(1, int(d / 0.4) + 2).all(func(k: int) -> bool: return stands(Vector2i(floori((there.x + to_there.x * k * 0.4) / Arena.CELL), floori((there.z + to_there.z * k * 0.4) / Arena.CELL)), floor_no)):
+				far = d
+				way = to_there
 	me.position = there + Vector3.UP * lifts
 	ends()
 	steady = STEADY
@@ -892,7 +893,7 @@ func vault_over(delta: float) -> void:
 	var up: float = SWINGS.up if lifts > 0.5 else 1.4
 	me.velocity = way * far / ((up + sqrt(up * up + 2 * me.flight.GRAVITY * lifts)) / me.flight.GRAVITY) + Vector3.UP * up
 	me.safe = maxf(me.safe, 1.0)
-	me.flight.turns_to(there + way * far)
+	me.flight.keeps_looking()
 
 # An elbow over the edge, a knee, and you roll onto the roof.
 func rise(delta: float) -> void:
