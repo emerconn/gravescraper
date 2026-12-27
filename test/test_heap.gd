@@ -301,7 +301,7 @@ func fights(a, p) -> void:
 				break
 		check(hit == (how == "stands"), "%s: and then it comes down on you (%d)" % [how, p.max_health - p.health])
 	# With arms it holds you, once
-	for how: String in ["waits", "hits it", "hits it with its back turned", "cuts at it with its back turned", "tears away", "shoots its arms", "kills it", "is thrown", "it's gone", "a parasite comes"]:
+	for how: String in ["waits", "hits it", "hits it with its back turned", "cuts at it with its back turned", "tears away", "shoots its arms", "kills it", "is thrown", "it's gone", "a generator catches", "a parasite comes"]:
 		you(a, p, MID)
 		var e = await made_of(a, 4, 4, 2, 1, Vector3(18, 0, 13))
 		comes_in(e)
@@ -357,6 +357,15 @@ func fights(a, p) -> void:
 			"kills it": e.hurt(100000)
 			"is thrown": p.fall.knock_down(Vector3.BACK)
 			"it's gone": e.free()
+			"a generator catches":
+				a.shock.discharge(e.links[0].at + Vector3(1.5, 1, 1.5), 2.0)
+				await frames(20)
+				var stood: Vector3 = e.position
+				var stays := true
+				for k in 80:
+					await physics_frame
+					stays = stays and e.act in ["recovers", "hunts"] and e.position.distance_to(stood) < 0.7
+				check(e.volts != null and stays, "%s: and it stands there in the current (%.2f m)" % [how, e.position.distance_to(stood)])
 			_:
 				while e.act == "holds" and secs < 400:
 					await physics_frame

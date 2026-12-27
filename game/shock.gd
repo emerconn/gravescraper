@@ -796,7 +796,11 @@ class Held:
 			who.since = minf(who.since, 0.3)
 		else:
 			shudders()
-			if "pace" in who: # what climbed out of a grave in many pieces
+			if who.kind == "heap": # its arms let go of the player, and it neither runs nor strikes
+				if who.act == "holds":
+					who.lets_go(true)
+				elif who.act in ["paws", "gallops", "rears", "strikes", "gathers"]:
+					who.begin("recovers")
 				who.pace = minf(who.pace, 0.12)
 				who.attack = maxf(who.attack, 0.7)
 
