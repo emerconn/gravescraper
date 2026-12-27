@@ -55,6 +55,17 @@ func chief(a, at: Vector3, kind: String):
 	e.chief.age = 1.0
 	return e
 
+# Shot in the face for as long as you like, it still has one (scars.gd). least: how much of its head is left then, eyes: how many you see.
+func keeps_face(b, least: float, eyes: int, when: String) -> void:
+	var head: Dictionary = b.pieces[1]
+	for i in 150:
+		b.wound(1, Vector3(randf_range(-0.4, 0.4), randf_range(-0.4, 0.4), -0.45) * head.size, [22, 60, 200][i % 3])
+		if i % 10 == 0:
+			await physics_frame
+	await frames(3)
+	var seen: int = b.eyes.filter(func(e) -> bool: return e.visible).size()
+	check(head.get("left", 1.0) > least and seen == eyes and head.has("sore") and head.sore.count(0) < head.sore.size(), "%s it still has its face, after 150 shots at it (%.0f%% of its head, %d eyes)" % [when, head.get("left", 1.0) * 100, seen])
+
 func until(what: Callable, most: float) -> bool:
 	for i in int(most * 60):
 		if what.call():
@@ -136,10 +147,13 @@ func ram(a, p) -> void:
 	check(b.chief.phase == 1 and was - b.health <= 25, "it changes, and hardly feels anything meanwhile (%d of 100)" % (was - b.health))
 	await frames(180)
 	check(not b.belled and b.pieces[b.STONE].has("gone") and b.act == "walk", "its bell and its stone are gone")
+	await keeps_face(b, 0.88, 2, "after its first change")
 	b.chief.lately = 0.0
 	b.hurt(b.max_health * 5)
 	await frames(190)
 	check(b.chief.phase == 2 and is_instance_valid(b.heart) and b.wild > 0.5, "then its heart lies bare, and it goes on its knuckles")
+	await keeps_face(b, 0.7, 2, "nearly dead, one of them on its nerve,")
+	check(b.eyes[1].get_parent() == b.nerve and b.pieces[1].left < 0.9, "and part of its head is gone")
 	var costs := func(at: Vector3) -> int:
 		b.chief.lately = 0.0
 		var before: int = b.health
@@ -163,6 +177,7 @@ func ram(a, p) -> void:
 	b.hurt(Boss.FINAL)
 	check(b.health <= 0, "what the console does ends it for good")
 	await until(func() -> bool: return get_node_count_in_group("bowing") == 0, 9)
+	check(not is_instance_valid(b) or b.pieces[1].has("gone"), "and then its head bursts")
 
 	# Its charge. Stay and it runs you over, step aside and it runs on.
 	for aside in [false, true]:
@@ -457,6 +472,8 @@ func hooked(a, p) -> void:
 	you(a, p, mid + Vector3(0, 0, 9))
 	b = chief(a, mid, "hurler")
 	b.idle = INF
+	await keeps_face(b, 0.97, 2, "at first")
+	check(b.sack.visible and b.linen.sore.count(0) < b.linen.sore.size() - 10, "its sack stays on, and soaks it up")
 	b.hurt(b.max_health * 5)
 	await frames(180)
 	check(b.chief.phase == 1 and not is_instance_valid(b.sack) and b.can_throw(), "at two thirds the sack comes off")
@@ -475,6 +492,7 @@ func hooked(a, p) -> void:
 				feet.append((b.pieces[13 + k].node.global_transform * Vector3(0, -b.HAND, 0)).distance_to(b.spots[4 + k]))
 	feet.sort()
 	check(feet[feet.size() / 2] < 0.6, "all of them on the floor (%.2f m off)" % feet[feet.size() / 2])
+	await keeps_face(b, 0.7, 1, "nearly dead")
 	for far in [2.0, 9.0]:
 		you(a, p, mid + Vector3(0, 0, far))
 		b = chief(a, mid, "hurler")
@@ -642,6 +660,7 @@ func climber(a, p) -> void:
 	b.rest = INF
 	b.here_for = -INF
 	check(b.pieces.slice(b.DIGITS).filter(func(it) -> bool: return it.has("gone")).size() >= 6 and not b.eyes[1].visible, "with fingers missing, and an eye")
+	await keeps_face(b, 0.8, 1, "after its first fall")
 	# Without its hands it's the same
 	b.chief.lately = 0.0
 	b.hurt(b.max_health * 5)
@@ -880,6 +899,7 @@ func wheel(a, p) -> void:
 	b.hurt(b.max_health * 5)
 	await frames(10)
 	check(b.chief.phase == 1 and range(12).filter(b.is_there).size() == 10, "at two thirds two of them have let go")
+	await keeps_face(b, 0.9, 0, "behind its lids")
 	b.chief.lately = 0.0
 	b.chief.turning = 0.0
 	b.hurt(b.max_health * 5)

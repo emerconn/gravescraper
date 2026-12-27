@@ -31,6 +31,9 @@ static func prepare(piece: Dictionary) -> void:
 	piece.clean = piece.paint
 	piece.paint = piece.paint.duplicate()
 
+# For which of these patterns a face gives way evenly, and not one half of it first. Worked out by trying a hundred for each.
+const SALTS := {"boss head": 80, "hurler head": 17, "climber head": 80, "wheel eye": 17}
+
 # How much a block stands, 0 to 1. mid: where it is, -0.5 to 0.5.
 static func grain(mid: Vector3, i: int, salt: float) -> float:
 	var v := sin(mid.x * 11 + salt + 1.7 * sin(mid.y * 7 + salt)) + sin(mid.y * 10 + 2.1 + 1.5 * sin(mid.z * 8 + salt * 1.3)) + sin(mid.z * 9 + salt * 0.7 + 1.6 * sin(mid.x * 6 + 1.0))
@@ -38,13 +41,13 @@ static func grain(mid: Vector3, i: int, salt: float) -> float:
 
 # How bad a block may get, with this share of its health lost.
 static func most(grain_of: float, i: int, lost: float) -> int:
-	if grain_of < lost * 0.5 - 0.08 and posmod(i * 53, 9) < 7:
+	if grain_of < lost * 0.45 - 0.08 and posmod(i * 53, 9) < 7:
 		return HOLE
-	if grain_of < lost * 0.8 - 0.1:
+	if grain_of < lost * 0.75 - 0.08:
 		return BARE
-	if grain_of < 0.02 + lost * 0.9:
+	if grain_of < 0.03 + lost * 0.92:
 		return RAW
-	return BLOODY if grain_of < 0.1 + lost * 1.2 else 0
+	return BLOODY if grain_of < 0.1 + lost * 1.15 else 0
 
 # A hit. kind and part say whose it is. Returns how many blocks look worse than before; those that came off are in `torn`, and what tore
 # along with them is in `shed`, for a scrap that flies off.
@@ -68,7 +71,7 @@ static func hit(piece: Dictionary, kind: String, part: String, at: Vector3, radi
 	for key in ["cells", "sore", "paint", "torn"]: # changed in here and handed back, or each change copies all of it
 		piece.erase(key)
 	var size: Vector3 = piece.size
-	var salt := float(hash(kind + part) % 100)
+	var salt := float(SALTS.get(kind + " " + part, hash(kind + part) % 100))
 	var worse := 0
 	var cloth: bool = piece.get("stuff", -1) == Gore.LINEN
 	for z in range(low.z, high.z + 1):
@@ -126,7 +129,7 @@ static func look(piece: Dictionary, i: int, bad: int) -> Color:
 		Gore.LINEN:
 			return [clean, Color(clean.lerp(Color(0.24, 0.02, 0.02), 0.62), Tint.WET), Tint.dim(Color(0.27, 0.022, 0.026, Tint.WET), 0.6 + much * 0.4), Tint.dim(Color(0.14, 0.012, 0.016, Tint.WET), 0.6 + much * 0.4)][bad]
 		Gore.JELLY: # an eye: first it's bloodshot
-			return [clean, Color(clean.lerp(Color(0.62, 0.05, 0.03), 0.4 + 0.3 * float(i & 1)), Tint.WET), Tint.dim(Color(0.44, 0.03, 0.035, Tint.WET), much), Tint.dim(Color(0.2, 0.015, 0.02, Tint.WET), much)][bad]
+			return [clean, Color(clean.lerp(Color(0.5, 0.04, 0.03), 0.8 if posmod(i * 29, 5) < 2 else 0.12), Tint.WET), Tint.dim(Color(0.36, 0.025, 0.03, Tint.WET), 0.5 + much * 0.5), Tint.dim(Color(0.13, 0.01, 0.014, Tint.WET), much)][bad]
 	match bad:
 		BLOODY:
 			return Color(clean.lerp(Gore.STAIN, 0.45 + 0.4 * float(i & 1)), Tint.WET)
@@ -162,20 +165,41 @@ static func is_face(kind: String, part: String, p: Vector3) -> bool:
 
 # --- What comes off at set moments ---
 
+# What becomes of each block then is the same for all of a kind. It takes too long for the frame it's needed in, so whoever comes has it
+# worked out on the other thread (`plan`).
+static var plans := {}
+
+static func plan(kind: String, part: String, d: Vector3i) -> void:
+	for phase: int in [1, 2, 3]:
+		var key := "%s %s %d" % [kind, part, phase]
+		if key not in plans:
+			Gore.later(planned.bind(kind + " " + part, phase, d), func(made: PackedByteArray) -> void: plans[key] = made)
+
+static func planned(whose: String, phase: int, d: Vector3i) -> PackedByteArray:
+	var made := PackedByteArray()
+	var middles: PackedVector3Array = Gore.grid(d).mid
+	for i in middles.size():
+		made.append(by_hand(whose, phase, middles[i] * 2, i))
+	return made
+
 # phase: 1 at two thirds of its health, 2 at one third. Changes the piece and returns the blocks that came off, for whoever wants to throw
 # them.
 static func loses(piece: Dictionary, kind: String, part: String, phase: int) -> PackedByteArray:
 	prepare(piece)
-	var middles: PackedVector3Array = Gore.grid(piece.dims).mid
+	var key := "%s %s %d" % [kind, part, phase]
+	if key not in plans:
+		plans[key] = Gore.alone(planned.bind(kind + " " + part, phase, piece.dims))
+	var plan_of: PackedByteArray = plans[key]
 	var cells: PackedByteArray = piece.cells.duplicate()
 	var paint: PackedColorArray = piece.paint.duplicate()
 	var sore: PackedByteArray = piece.sore
 	var under: Dictionary = piece.get("under", {}).duplicate()
 	var off := PackedByteArray()
 	off.resize(cells.size())
-	var i := cells.find(1)
-	while i >= 0:
-		var bad := by_hand(kind + " " + part, phase, middles[i] * 2, i)
+	for i in plan_of.size():
+		var bad := plan_of[i]
+		if not bad or not cells[i]:
+			continue
 		if bad == GONE:
 			cells[i] = 0
 			off[i] = 1
@@ -185,7 +209,6 @@ static func loses(piece: Dictionary, kind: String, part: String, phase: int) -> 
 		elif bad > sore[i]:
 			sore[i] = bad
 			paint[i] = look(piece, i, bad)
-		i = cells.find(1, i + 1)
 	piece.cells = cells
 	piece.paint = paint
 	piece.sore = sore
@@ -210,8 +233,8 @@ static func by_hand(whose: String, phase: int, p: Vector3, i: int) -> int:
 		"boss head":
 			var crown := lump(p, Vector3(-0.35, 1.05, 0.15), Vector3(0.85, 0.52, 0.95), i)
 			if phase == 1: # the bell split on it, and it broke its own gravestone over its skull: the crown is stove in on one side
-				var hole := lump(p, Vector3(-0.66, 0.95, -0.55), Vector3(0.62, 0.52, 0.85), i)
-				if hole < 1:
+				var hole := lump(p, Vector3(-0.66, 0.95, -0.55), Vector3(0.74, 0.58, 0.95), i)
+				if hole < 1 and p.y > 0.44:
 					return GONE
 				if hole < 1.35 and p.y > 0.4:
 					return RAW if chips < 3 else BARE
@@ -281,6 +304,8 @@ static func by_hand(whose: String, phase: int, p: Vector3, i: int) -> int:
 				var socket := lump(p, Vector3(0.44, 0.24, -0.85), Vector3(0.44, 0.42, 0.42), i)
 				if socket < 1:
 					return GONE
+				if socket < 1.7 and p.z > -0.76: # you look right into its head
+					return UNDER + 3
 				if socket < 1.35:
 					return RAW if chips < 3 else BLOODY
 				if p.z < -0.5 and p.x > 0.1 and p.x < 0.8 and ran(p, p.x, 0.0, 0.7):
@@ -305,17 +330,19 @@ static func by_hand(whose: String, phase: int, p: Vector3, i: int) -> int:
 			if phase == 1: # a gash, and half of it full of blood
 				var gash := absf((p.y - 0.62) + (p.x + 0.1) * 0.62 + 0.05 * sin(p.x * 14)) # how far off that line
 				if p.z < 0.1 and p.x < 0.72 and p.x > -0.85 and gash < 0.1:
-					return GONE if out > 0.84 else UNDER
+					return GONE if out > 0.84 else 0
 				if p.z < 0.2 and gash < 0.24:
 					return RAW if chips < 4 else BLOODY
 				if p.z < 0.3 and p.y - 0.4 + p.x * 0.5 > -0.25 and Vector2(p.x, p.y).length() > 0.52 and chips < 4:
 					return BLOODY
 			elif phase == 2: # something has burst in there, and it runs out
-				var bite := lump(p, Vector3(-0.62, -0.5, -0.72), Vector3(0.46, 0.44, 0.55), i)
+				var bite := lump(p, Vector3(-0.66, -0.42, -0.68), Vector3(0.5, 0.52, 0.6), i)
 				if bite < 1:
 					return GONE if out > 0.72 else 0
 				if bite < 1.4:
 					return RAW if chips < 3 else BARE
+				if p.y < -0.42 and p.z < 0.1 and p.x < -0.1 and ran(p, p.x - p.z, -0.4, 1.0): # and down it
+					return RAW
 				if p.z < 0 and absf(p.y + 0.02 - p.x * 0.4) < 0.06 and p.x > 0.05: # and the slit has torn
 					return GONE if out > 0.86 else UNDER + 3
 				if p.z < 0.4 and Vector2(p.x, p.y).length() > 0.52 and chips < 3:

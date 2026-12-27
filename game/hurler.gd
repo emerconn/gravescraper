@@ -77,6 +77,7 @@ func _ready() -> void:
 		e.position.z = -0.272
 		e.scale = Vector3(1.2, 1.4, 1)
 	pieces[0].mesh.add_child(Bodies.prop("hooks", Giants.hooks()))
+	Scars.plan(kind, "head", pieces[1].dims)
 	apron = Bodies.prop("apron", Giants.apron())
 	pieces[0].mesh.add_child(apron)
 

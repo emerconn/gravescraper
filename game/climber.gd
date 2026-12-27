@@ -145,6 +145,8 @@ func build() -> void:
 		for n in 5:
 			piece(DIGITS + k * 10 + n * 2, "finger", Vector3(0, 0, -0.21))
 			piece(DIGITS + k * 10 + n * 2 + 1, "tip", Vector3(0, 0, -0.2))
+	for i: int in [HEAD, JAW]:
+		Scars.plan(kind, part_name(i), pieces[i].dims)
 	var shine := Arena.glow(Color("ffa628"), 3.5)
 	for side: float in [-1, 1]: # small, and far back in there
 		eyes.append(detail(pieces[HEAD].mesh, Vector3(0.075, 0.06, 0.05), shine, Vector3(side * 0.17, 0.05, -0.285)))

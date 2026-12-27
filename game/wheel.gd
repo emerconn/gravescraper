@@ -128,6 +128,8 @@ func build() -> void:
 	for k in 2:
 		piece(LID + k, Giants.lid(k == 0))
 		pieces[LID + k].mesh.position.y = Giants.LID[0].y / 2 * (1 - k * 2)
+	for i: int in [EYE, LID]:
+		Scars.plan(kind, part_name(i), pieces[i].dims)
 	var web := {size = Vector3(1.9, 1.5, 0.35), dims = Vector3i(19, 15, 4), solid = PackedByteArray(), paint = PackedColorArray(), root = Vector3.ZERO, stuff = 0}
 	web.solid.resize(19 * 15 * 4)
 	web.solid.fill(1)
@@ -136,7 +138,7 @@ func build() -> void:
 	web.mesh = null
 	for w in 4: # you see arms, but this is what a shot meets
 		piece(WING + w, web)
-	eyes.append(detail(pieces[EYE].mesh, Vector3(0.16, 0.62, 0.05), Arena.glow(Color("ff5a10"), 4), Vector3(0, 0, -0.52)))
+	eyes.append(detail(pieces[EYE].mesh, Vector3(0.085, 0.6, 0.05), Arena.glow(Color("ff5a10"), 4), Vector3(0, 0, -0.537)))
 	for look in 2:
 		arms.append(copies(Giants.limb_mesh(false, look), (4 * FINGERS * CHAIN + RINGERS + HOLDERS) / 2))
 		heads.append(copies(Giants.lit_head(look), KNOTS))

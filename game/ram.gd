@@ -65,6 +65,7 @@ func _ready() -> void:
 	for e in eyes:
 		e.scale = Vector3(1.4, 1.6, 1)
 	hull.shape.radius = 0.62
+	Scars.plan(kind, "head", pieces[1].dims)
 
 func _physics_process(delta: float) -> void:
 	super(delta)
