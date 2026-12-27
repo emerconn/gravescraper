@@ -86,6 +86,7 @@ shader_type spatial;
 #include "res://game/light.gdshaderinc"
 render_mode unshaded;
 uniform vec3 moon = vec3(0.3, 0.6, 0.7);
+uniform float stares = 0.0; // the windows go out until only pairs of eyes are left
 varying vec3 at;
 varying vec3 way;
 varying flat vec4 look; // seed, style, how much is lit, how high the top is
@@ -149,6 +150,20 @@ void fragment() {
 			vec3 inside_room = room(vec3(f * size, 0.0), vec3(dot(look_in.xz, normalize(vec2(-way.z, way.x))), look_in.y, max(-dot(look_in, way), 0.001)), size, cell + seed, lamp, on);
 			on = max(on, step(0.93, hash((cell + seed) * 6.1)) * power_on); // a television in a dark room
 			lamp = inside_room;
+		}
+		if (stares > 0.0) { // when a fight goes badly, the city looks at the player
+			float big = floor(clamp(far / 62.0, 1.0, 7.0)); // far away an eye is several windows wide
+			vec2 head = floor(cell / (big * vec2(7.0, 6.0))), spot = cell / big - head * vec2(7.0, 6.0), who = floor(spot);
+			float eye = step(0.52, hash(head * 1.9 + seed + 4.0)) * float(who.y == floor(hash(head * 2.7 + seed) * 5.0) && (who.x == 1.0 || who.x == 3.0));
+			on *= step(stares * 1.3, hash(cell * 7.7 + seed) + 0.25 * eye);
+			vec3 to_you = normalize(out_there(CAMERA_POSITION_WORLD) - at);
+			vec2 gaze = vec2(dot(to_you.xz, normalize(vec2(-way.z, way.x))), to_you.y);
+			vec2 in_eye = abs(spot + f / big - who - 0.5 - gaze * 0.2);
+			eye *= step(in_eye.x, 0.32) * step(in_eye.y, 0.36) * step(0.035, fract(TIME * 0.17 + hash(head + 7.0))); // and every pair blinks alone
+			eye *= smoothstep(0.35 + 0.5 * hash(head * 3.3 + 2.0), 0.45 + 0.5 * hash(head * 3.3 + 2.0), stares);
+			lamp = mix(lamp, vec3(2.6, 1.75, 0.35), eye);
+			on = max(on, eye);
+			blur *= 1.0 - eye;
 		}
 		vec3 pane = vec3(0.022, 0.034, 0.042) * (0.6 + 1.4 * smoothstep(street, street + 260.0, at.y)) * (1.0 + flash * 2.0) + stone * 0.15 * face + heat * vec3(0.06);
 		if (flash > 0.0) { // glass shows you the bolt
@@ -363,6 +378,7 @@ var strike := 6.0 # until the next lightning
 var wish := 12.0 # until the next shooting star
 var flight := -1.0 # how much of the way the shooting star has behind the star, below 0 for none
 var streak := 1.0 # how many seconds the shooting star takes
+var stares := 0.0 # how much the city looks at the player
 var bolt := Bolt.new()
 var env: Environment
 var film := Film.new() # what becomes of all colours
@@ -631,6 +647,8 @@ func _process(delta: float) -> void:
 	for key: String in aim:
 		now[key] = now[key].lerp(Color(aim[key]), k) if aim[key] is String else lerpf(now[key], aim[key], k)
 	sky.global_position = arena.player.camera.global_position
+	var bad: bool = arena.wave > 0 and not arena.over and not is_below() and (arena.danger.level > 0.72 or arena.player.health < arena.player.max_health * 0.3)
+	stares = move_toward(stares, float(bad), delta / (5.0 if bad else 9.0))
 	bolt.step(delta)
 	flash = bolt.level * (1.0 if bolt.is_near() else 0.45) # far away the city gets less light and less contrast
 	look_about()
@@ -768,6 +786,8 @@ func apply() -> void:
 	paint.yours = Vector2(middle.x + carried.x, middle.z + carried.z)
 	paint.roof = arena.floor_y(maxi(arena.wave, 1)) + carried.y
 	paint.high = arena.player.position.y + carried.y - STREET + 40 # over your roof, however high that is
+	for ink: ShaderMaterial in [towers.material_override, shaft.material_override]:
+		ink.set_shader_parameter("stares", smoothstep(0.0, 1.0, stares))
 	for ink in inks:
 		for key: String in paint:
 			ink.set_shader_parameter(key, paint[key])
