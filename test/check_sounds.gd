@@ -1023,6 +1023,19 @@ func encounter(a, which: String) -> bool:
 			assert("buy_gun" in a.heard and p.guns.size() == 2)
 			for cue in ["soldier_in", "soldier_out", "shaking_stock", "gun_withheld", "empty_gloves"]:
 				assert(cue in a.heard and cue not in a.Sfx.APPROACH, cue)
+		"patch_up":
+			var cabinet = a.stand("heal", "", p.position + Vector3(0, 0, -1.6), 0.0, 0.0)
+			await frames(82)
+			p.health = p.max_health - 58
+			a.cash = cabinet.price()
+			cabinet.use()
+			await frames(121)
+			assert(p.health == p.max_health and a.cash == 0 and "bandage" in a.heard)
+			var patched: int = a.heard.bandage
+			a.cash = cabinet.price()
+			cabinet.use()
+			await frames(21)
+			assert(a.heard.bandage == patched and "lot" in a.heard)
 		"market":
 			a.cash = 99999
 			p.kit.drink(a.Shop.Soda.sold()[0])

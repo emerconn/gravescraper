@@ -281,7 +281,7 @@ const LEVELS := {
 	judgement = 1.0, sentence = 4.0, pillar_down = 8.0, extinct = 1.0, small_casket = 0.0, casket_skip = -1.0,
 	plant_pit = 5.0, let_out = 2.0, uncork = 4.0, pulled_under = 0.0, swallow_pit = 2.0, snap_shut = 5.0,
 	pit_burst = 9.0,
-	coffin_open = -5.0, coffin_shut = -4.0, blessing = 2.0, redeal = 0.0, bandolier = 2.0, transfuse = 1.0,
+	coffin_open = -5.0, coffin_shut = -4.0, blessing = 2.0, redeal = 0.0, bandolier = 2.0, bandage = 1.5,
 	buy_gun = 1.0, case_latch = 1.0, install = 2.0, unpack = -5.0, rouse_box = 1.0, lot = -6.0, prize = 2.0,
 	jackpot = 4.0, bite_box = 5.0, claim = 1.0, can_tray = 1.0, can_tab = 2.0, drink = 0.0, rush_soda = 0.0,
 	crumple = 2.0, toss_can = -5.0, can_drop = 0.0, forge_open = 0.0, vise = 3.0, die_stamp = 4.0, quench = 0.0,
@@ -810,6 +810,7 @@ static func recipes() -> Dictionary:
 							[vary(0.053), 0.08, 0.48, 3100, 760, 360, 0.002, 52]],
 						t = [[0, 0.19 if heavy else 0.065, 0.94, vary(217), 54, 0.001, 21 if heavy else 59]]}
 	Foley.voices(r)
+	Foley.dress_wound(r)
 	Foley.tread_stone(r)
 	Foley.convict(r)
 	Foley.cage_lamps(r)
@@ -1215,7 +1216,7 @@ static func output(phones: bool) -> void:
 static func bus(sound: String) -> String:
 	if sound in LATCH or sound in ["slide_back", "belt_rack", "belt_seat", "belt_drop", "mag_strike", "mag_slap", "seat_pair", "fling_mag", "flip", "hinge", "eject", "feed", "cylinder", "drum"]:
 		return "Contact"
-	if sound in ["arm_shock", "ear_claws", "coat_over"]:
+	if sound in ["bandage", "arm_shock", "ear_claws", "coat_over"]:
 		return "Contact"
 	if sound in ["seam_catch", "seam_strain", "seam_fails", "sleeve_free"]:
 		return "Contact"

@@ -961,7 +961,7 @@ func use() -> void:
 			arena.play("bandolier")
 		"heal":
 			p.health = p.max_health
-			arena.play("transfuse")
+			arena.play("bandage")
 		"pap":
 			if press.offering:
 				hand_back()

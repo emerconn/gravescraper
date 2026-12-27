@@ -906,8 +906,6 @@ static func market(r: Dictionary) -> void:
 		ring(0.183, 0.46, 0.6, 671)]), 0.67)
 	r.bandolier = take("mag_in", mix([ticks(0, 0.2, 0.67, 1670, 14), blow(0.13, 0.088, 0.97, 2600, 158),
 		blow(0.196, 0.12, 1.25, 3620, 84)]), 0.84)
-	r.transfuse = take("hiss", mix([blow(0, 0.068, 0.92, 2450, 141), sweep(0.017, 0.43, 0.91, 6110, 967, 0.2),
-		{t = [[0.18, 0.31, 0.63, 169, 80, 0.016, 9]]}, blow(0.37, 0.14, 0.77, 1610, 65)]), 0.47)
 	r.buy_gun = take("buy", mix([ticks(0, 0.124, 0.68, 1770, 6), blow(0.102, 0.087, 0.86, 3600, 185),
 		blow(0.176, 0.12, 1.1, 2600, 91)]), 0.94)
 	r.case_latch = take("lock", mix([blow(0, 0.073, 0.84, 4210, 184), sweep(0.04, 0.22, 0.66, 1720, 650),
@@ -2643,3 +2641,27 @@ static func tread_stone(r: Dictionary) -> void:
 		ticks(0.04, 0.19, 0.44, 1720, 7, 0.95)]), 0.53)
 	r.paving = take("spall", mix([blow(0, 0.08, 1.35, 963, 107), ticks(0, 0.124, 0.66, 1560, 7, 0.98),
 		ring(0.044, 0.12, 0.69, 570), sweep(0.014, 0.136, 0.59, 2710, 650)]), 0.54)
+
+# The adhesive pulls fibres free faster and faster until the strip snaps off.
+static func tear_strip(at: float, length: float, gain: float, count: int) -> Dictionary:
+	var strip := sweep(at, length, gain * 0.29, 1470, 3960, 0.65)
+	for i in count:
+		var u := (i + randf() * 0.29) / count
+		var start := at + length * u * (1.68 - u * 0.68)
+		var edge := randf_range(3100, 6400)
+		var force := gain * randf_range(0.45, 0.98)
+		strip.n.append([start, 0.014, force, edge, edge * 0.61, 542, 0.00019, 374])
+		strip.n.append([start, 0.023, force * 1.31, 1820, 830, 215, 0.00042, 216])
+		strip.get_or_add("m", []).append([start, 0.027, force * 1.28, randf_range(457, 769) * (1 + u), 207])
+	return strip
+
+static func dress_wound(r: Dictionary) -> void:
+	for packet: Dictionary in r.bandage:
+		var pull := randf_range(0.37, 0.48)
+		var rip := pull + randf_range(0.31, 0.39)
+		packet.detail = 0.86
+		packet.body = mix([tear_strip(0.039, 0.113, 0.48, 8), tear_strip(pull, rip - pull, 1.09, 21),
+			blow(rip, 0.044, 0.83, 4610, 284), sweep(rip + 0.066, 0.139, 0.6, 3760, 980),
+			blow(rip + 0.233, 0.093, 0.77, 2180, 121), sweep(rip + 0.217, 0.199, 0.71, 4170, 790, 0.2),
+			blow(rip + 0.47, 0.092, 0.7, 1740, 102), sweep(rip + 0.456, 0.255, 0.62, 3010, 620, 0.15)])
+		packet.body.drive = 1.46
