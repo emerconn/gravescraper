@@ -20,6 +20,7 @@ const LATCH := ["mag_out", "mag_in", "rack", "clack", "shell_in", "lock"]
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	stone_step = 10.0, seal = 15.0,
 	convict_chain = 5.0, bomb_catch = 4.0, fuse_burn = 5.0, convict_roar = 8.0, bomb_lift = 6.0, bomb_knee = 7.0,
 	bomb_shell = 6.0,
 	cage_dark = 18.0, cage_spark = 17.0,
@@ -297,7 +298,7 @@ const LEVELS := {
 	plaster = -0.5, door_hinge = -2.0, batter = 2.0, giving = 3.0, doorburst = 5.0, intruder = 3.0,
 	twitch = -2.0, brace = -5.0, slump = -4.5, heave_up = -3.0,
 	cable = -4.0, knocking = -2.0, lonely = 1.0, iron_wind = -2.0, rainpipe = -1.5, answer = -6.0, settle = 2.0,
-	seal = 1.5, soil = -3.0, lid = -1.0, ascend = -2.0, plunge = -1.0, buried = 1.0, chisel = -4.0, etch = -4.0,
+	paving = -3.5, stone_step = 0.0, seal = 5.0, soil = -3.0, lid = -1.0, ascend = -2.0, plunge = -1.0, buried = 1.0, chisel = -4.0, etch = -4.0,
 	carve = -3.0, overhead = -2.0,
 	exhaust = 1.5, concussion = 4.5, belly_slap = 1.0,
 	quad = -13.0, prop = -3.5, rotor = -1.0, siren = 1.0, dive_air = 0.0, deploy = -1.0, spool = -3.0, cast = -1.0, burst_fire = 2.5,
@@ -354,6 +355,7 @@ const VOICES := 18 # sounds at once; beyond 18 the small sounds make way
 const SMALL := ["cannon_brass", "belt_brass", "drone_brass", "blood_floor", "feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["convict_chain", "bomb_catch", "fuse_burn", "convict_roar", "false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	stone_step = 3, paving = 2,
 	convict_chain = 2, bomb_catch = 2, fuse_burn = 2, convict_roar = 1, bomb_lift = 1, bomb_knee = 2, bomb_shell = 2,
 	cage_dark = 3, cage_spark = 3,
 	prize_pulse = 1, prize_tear = 1, prize_spin = 1, prize_roof = 2, prize_draw = 1, old_gun_back = 1, trade_in = 1,
@@ -556,7 +558,7 @@ static func recipes() -> Dictionary:
 				m = [[0.48, 1.11, 0.09, 867, 4], [0.83, 1.29, 0.095, 892, 3.4], [1.38, 1.29, 0.56, 150, 2.9], [1.45, 1.29, 0.48, 446, 3.4]],
 				echo = [[0.34, 0.32]]}},
 		# Let the gun speak first. A stone blow underneath the gun, then the same split in the steel.
-		rumble = {shape = Shapes.ALL.kneel[0], drive = 1.65, loud = 0.95, detail = 0.68, delay = 0.18,
+		rumble = {shape = Shapes.ALL.spall[0], drive = 1.65, loud = 0.95, detail = 0.37, delay = 0.18,
 			body = {drive = 2.25, n = [[0, 0.32, 1.45, 1450, 125, 90, 0.004, 19], [0.1, 1.43, 0.64, 500, 110, 46, 0.08, 2.4]],
 				t = [[0, 0.49, 1.4, 174, 43, 0.001, 12]], m = [[0.075, 2.3, 0.64, 137, 1.67], [0.083, 2.2, 0.56, 139, 1.06], [0.13, 1.8, 0.23, 395, 2.5]],
 				echo = [[0.19, 0.4], [0.45, 0.25]]}},
@@ -807,6 +809,7 @@ static func recipes() -> Dictionary:
 							[vary(0.053), 0.08, 0.48, 3100, 760, 360, 0.002, 52]],
 						t = [[0, 0.19 if heavy else 0.065, 0.94, vary(217), 54, 0.001, 21 if heavy else 59]]}
 	Foley.voices(r)
+	Foley.tread_stone(r)
 	Foley.convict(r)
 	Foley.cage_lamps(r)
 	Foley.boss_gun(r)

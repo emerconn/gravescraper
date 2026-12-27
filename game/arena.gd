@@ -1357,7 +1357,10 @@ func dig(at: Vector3, power: float) -> void:
 		p.fastest = 2.5 + power * 2.5
 		p.smallest = 0.4
 		p.life = 0.9
-	play("dig", at, randf_range(0.85, 1.1))
+	if apart and next: # Stalls rising beside the steps on each machine.
+		play("paving", at, randf_range(0.76, 1.02))
+	else:
+		play("dig", at, randf_range(0.85, 1.1))
 
 
 func build_stairs() -> void:
@@ -1375,6 +1378,7 @@ func build_stairs() -> void:
 		level.add_child(step)
 		steps.append(step)
 		build.tween_callback(step.show).set_delay(BUILD_TIME / STEPS)
+		build.tween_callback(play.bind("stone_step", step.global_position, lerpf(0.81, 1.23, float(i) / STEPS), -1))
 	build.tween_callback(open_stairs)
 
 # You walk on a smooth, thin ramp; the steps are only for show.
@@ -2062,14 +2066,18 @@ func seal_hole() -> void:
 	for step in steps:
 		var top := FLOOR_H - STEP_H / 2
 		var time := (top - step.position.y) / FLOOR_H * SEAL_TIME # all at the same speed
+		var last_sound: bool = step == steps.front()
 		rise.tween_property(step, "position:y", top, time)
 		rise.tween_callback(func() -> void:
 			step.material_override = ground
 			step.get_child(0).hide() # the step's glowing edge
+			if last_sound:
+				play("seal", step.global_position)
+			else:
+				play("stone_step", step.global_position, lerpf(1.22, 0.76, time / SEAL_TIME))
 		).set_delay(time)
 	leaving = level
 	rise.chain().tween_callback(sealed)
-	play("seal")
 
 func sealed() -> void:
 	if sealing: # the steps go with the floor the steps belong to, however far up the steps are

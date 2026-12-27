@@ -852,6 +852,28 @@ func encounter(a, which: String) -> bool:
 			p.axe.hit()
 			await frames(67)
 			assert("axe_stone" in a.heard and p.axe.bites == 1)
+		"stair_seal":
+			a.go_to_floor(1)
+			await frames(9)
+			a.timer = 1e9
+			p.position = a.stairs_foot() + Vector3(0, -1.5, 2)
+			p.rotation.y = 0
+			await frames(16)
+			a.floor_cleared()
+			await frames(118)
+			assert("stone_step" in a.heard and "seal" not in a.heard)
+			var built: int = a.heard.stone_step
+			assert("paving" in a.heard)
+			Input.action_press("forward")
+			for frame in 323:
+				await physics_frame
+				if a.wave == 2:
+					break
+			Input.action_release("forward")
+			a.timer = 1e9
+			await frames(154)
+			assert(a.wave == 2 and "seal" in a.heard, str(p.position, a.heard.keys()))
+			assert(built < a.heard.stone_step and a.heard.stone_step < a.heard.seal)
 		"floor_beep":
 			a.tower_seed = 541946
 			a.go_to_floor(3)

@@ -711,8 +711,6 @@ static func tower(r: Dictionary) -> void:
 		blow(0.463, 0.143, 0.63, 2150, 94), ring(0.47, 0.73, 0.36, 312)]), 0.31)
 	r.settle = take("strain", mix([sweep(0, 1.37, 1.14, 420, 2330, 0.49), ticks(0.12, 1.05, 0.51, 631, 11),
 		blow(0.835, 0.42, 1.29, 1370, 43), ring(0.87, 1.42, 0.43, 176)]), 0.92)
-	r.seal = take("gears", mix([sweep(0, 0.79, 1, 641, 3260, 0.67), ticks(0.11, 0.71, 0.61, 741, 12, 0.21),
-		blow(0.742, 0.27, 1.37, 1860, 51), ring(0.75, 0.51, 0.61, 314)]), 0.91)
 	r.soil = take("dig", mix([sweep(0, 0.28, 1.17, 960, 4130, 0.32), ticks(0.14, 0.45, 0.56, 1090, 12, 1),
 		blow(0.046, 0.14, 0.81, 820, 89)]), 0.84)
 	r.lid = take("backfall", mix([blow(0, 0.27, 1.47, 1540, 52), ring(0.009, 0.57, 0.73, 174),
@@ -2618,3 +2616,18 @@ static func convict(r: Dictionary) -> void:
 		ticks(0.023, 0.16, 0.66, 1490, 6, 0.88), ring(0.012, 0.26, 0.66, 483)]), 0.71)
 	r.bomb_shell = take("wall_crash", mix([blow(0, 0.127, 1.06, 5810, 105), ring(0, 0.29, 0.95, 768),
 		ring(0.002, 0.18, 0.84, 1823), ticks(0.009, 0.17, 0.69, 2930, 8, 0.88), sweep(0.02, 0.24, 0.64, 5654, 1410)]), 0.78)
+
+# A corner hits first, then the broad face of the block. Keep a gap before the next stone.
+static func tread_stone(r: Dictionary) -> void:
+	r.stone_step = []
+	for i in 6:
+		var seat := randf_range(0.009, 0.018)
+		var hz := randf_range(812, 934)
+		r.stone_step.append(take("impact", mix([ring(0, 0.031, 1.1, hz * 1.8),
+			ring(0.001, 0.048, 1.39, hz), ring(0.003, 0.05, 0.94, hz * 0.51),
+			blow(seat, 0.043, 0.89, 1780, 140), ring(seat, 0.047, 1.16, hz * 0.68)]), 0.63, i % 2))
+	r.seal = take("spall", mix([blow(0, 0.085, 1.39, 5200, 161), ring(0.003, 0.13, 0.92, 745),
+		blow(0.019, 0.33, 1.51, 1670, 58), ring(0.024, 0.35, 0.94, 272),
+		ticks(0.04, 0.19, 0.44, 1720, 7, 0.95)]), 0.53)
+	r.paving = take("spall", mix([blow(0, 0.08, 1.35, 963, 107), ticks(0, 0.124, 0.66, 1560, 7, 0.98),
+		ring(0.044, 0.12, 0.69, 570), sweep(0.014, 0.136, 0.59, 2710, 650)]), 0.54)
