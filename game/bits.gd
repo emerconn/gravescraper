@@ -20,6 +20,7 @@ uniform vec3 upwards = vec3(0.0, 1.0, 0.0); // not where the floor leans (lean.g
 uniform vec4 flares[4]; // where, and how bright it still is
 uniform vec4 flare_colors[4]; // and how quickly it gets dark around it
 uniform vec3 wind = vec3(0.16, 0.0, 0.07); // what smoke drifts with
+uniform float glass = 0.0; // metres from the eyes that nothing gets nearer than, because the player sits behind a pane (mech.gd)
 vec3 rnd(float n) { // three numbers from 0 to 1
 	uvec3 k = uvec3(uint(int(n)), uint(int(n)) * 747796405u + 2891336453u, uint(int(n)) ^ 277803737u);
 	k = k * 1664525u + 1013904223u;
@@ -147,6 +148,9 @@ void vertex() {
 			fire = mix(fire, vec3(1.0, 0.72, 0.3), smoothstep(0.72, 0.97, heat));
 			shine = fire * smoothstep(0.1, 0.45, heat) * mix(1.1, 1.0 + COLOR.a, smoothstep(0.62, 0.98, heat)) * (0.6 + 0.4 * abs(n.y)); // or its blocks melt into one
 			paint.rgb = vec3(0.05, 0.043, 0.04);
+		}
+		if (size > 0.012 && length(at - CAMERA_POSITION_WORLD) < glass) { // what's smaller comes from the pane itself
+			big = 0.0;
 		}
 		VERTEX = (VIEW_MATRIX * vec4(at + cube_at * big, 1.0)).xyz;
 #ifdef SMOKE

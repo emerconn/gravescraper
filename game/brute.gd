@@ -237,7 +237,7 @@ func carry_off() -> void:
 	var me = arena.player
 	var to: Vector3 = (me.position - position) * Vector3(1, 0, 1)
 	var into := going.dot(to.normalized())
-	if to.length() > 0.95 * size + (0.4 if me.suit else 0.0) or into <= 0 or absf(me.position.y - position.y) > 2:
+	if to.length() > 0.95 * size + (0.55 if me.suit else 0.0) or into <= 0 or absf(me.position.y - position.y) > 2:
 		return
 	going -= to.normalized() * into
 	if me.suit:

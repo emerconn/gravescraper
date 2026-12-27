@@ -7,7 +7,7 @@ extends RefCounted
 
 const Arena := preload("res://game/arena.gd")
 const YOU := 0.4 # metres from the player's middle to where he ends,
-const COFFIN := 0.8 # and the iron coffin
+const COFFIN := 0.95 # and the iron coffin, with room for the arms of whoever stands before its glass
 const ENEMY := 0.38 # and an enemy of his size. Together that's how near sidestep.gd lets one come
 const HEAVY := 0.65 # a brute or a boss, for each metre of its size
 const GIVES := 0.8 # metres a second that an enemy moves back when it's leaned on
@@ -47,7 +47,7 @@ func body_of(e: Node3D, wide: float) -> Array:
 		return [e.nearest_to(me.position), 0.35 + wide]
 	if e.volts and e.volts.falls: # stiff as a board, and on its way down (shock.gd)
 		return []
-	if e.upset and not e.upset is Arena.Enemy.Brink or e.slams and e.headlong or e.kind == "floater" and e.floats() \
+	if e.upset and not e.upset is Arena.Enemy.Brink or e.slams and (e.headlong or e.seized >= 0) or e.kind == "floater" and e.floats() \
 			or e.kind == "gargoyle" and e.mood not in ["ground", "perch"]:
 		return [] # it flies, or it's on its way past the player
 	var up: float = me.position.y - e.position.y

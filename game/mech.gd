@@ -35,6 +35,7 @@ const GIRTH := 0.68 # they stop in front of it, where you see them
 const SPEED := 3.7
 const RAM := {speed = 13.5, time = 0.4, again = 1.3, cost = 0.8, hurts = 90, back = 6.0, costs = 15} # back: how fast a boss throws it back, and costs what that does to its hull
 const JETS := {up = 6.4, holds = 0.36, cost = 1.0, ahead = 7.5}
+const PANE_KEEPS := 0.95 # metres before the player's eyes, and nearer than that comes no body
 const STEP := 0.37 # seconds a foot is in the air
 const PLANTED := 0.06 # and both of them are down
 const SHOT := 40
@@ -691,6 +692,7 @@ func get_off() -> void:
 # From inside you don't see its box, only the shadow it throws, but its arms and legs.
 func show_inside(on: bool) -> void:
 	cabin.visible = on
+	arena.bits.tell("glass", 0.85 if on else 0.0) # what flies about out there stays out there
 	for name: String in ["hull", "lid", "upper0", "upper1"]:
 		look[name].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if on else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	if not on:
@@ -972,7 +974,7 @@ func tramples(e: Node3D, way: Vector3, fast: float) -> void:
 		arena.spray(e.middle(), (way + Vector3.UP * 0.3).normalized(), 0.9)
 		e.hurt(int(12 * sqrt(arena.Enemy.toughness(arena.wave))))
 		if not e.parts:
-			arena.later.push_front([e.get_instance_id(), "launch", [way + side * 0.25, 2.2 + fast * 0.5]])
+			me.bulk.floors(e, (way + side * 0.25).normalized(), 2.0 + fast * 0.6)
 	else:
 		e.stagger(side + way * 0.4, 9)
 
@@ -1678,18 +1680,28 @@ func past_glass(at: Vector3, dir: Vector3, power: float) -> Vector3:
 	var past := dir.normalized() - to.normalized() * (into + 0.45)
 	return past.normalized() if past.length() > 0.05 else Vector3.UP
 
-# Nor does a lump of somebody.
+# Nor does a lump of somebody, or an arm of an enemy that goes down before it: they're pushed along ahead of the pane.
 func stays_out() -> void:
-	var cam: Transform3D = me.camera.global_transform
-	for g: RigidBody3D in get_tree().get_nodes_in_group("gibs"):
-		if g.position.distance_squared_to(cam.origin) > 1.7:
+	var cam: Transform3D = me.camera.global_transform.orthonormalized()
+	var ahead := -cam.basis.z
+	var loose: Array = get_tree().get_nodes_in_group("gibs")
+	for group: String in ["enemies", "bodies"]:
+		for e: Node3D in arena.near(me.position, 3.2, group):
+			if e != gripped:
+				loose += e.parts
+	for b: RigidBody3D in loose:
+		if b.position.distance_squared_to(cam.origin) > 1.9 or b.freeze:
 			continue
-		var at := cam.affine_inverse() * g.position
-		if at.z > 0.2 or at.z < -1.0 or g.linear_velocity.dot(cam.basis.z) < 0.5:
+		var at := cam.affine_inverse() * b.position
+		if at.z > 0.4 or at.z < -PANE_KEEPS or absf(at.x) > 0.9 or absf(at.y) > 0.8:
 			continue
-		g.linear_velocity = g.linear_velocity.bounce(cam.basis.z) * 0.4 - cam.basis.z
-		if g.linear_velocity.length() > 1.5:
-			arena.play("hull_hit", g.position, 1.3, -8)
+		var fast := b.linear_velocity.dot(ahead)
+		var least: float = me.velocity.dot(ahead) + 1.5
+		if fast < least:
+			b.linear_velocity += ahead * (least - fast)
+		b.position += ahead * minf(at.z + PANE_KEEPS, 0.15)
+		if fast - least < -4:
+			arena.play("hull_hit", b.position, 1.3, -8)
 			splash(2)
 
 # Blood that runs down it, from above.

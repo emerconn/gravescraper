@@ -81,7 +81,7 @@ void vertex() {
 	lit = vec3(0.0);
 	thin = 0.0;
 	wet = 1.0;
-	if (!out_yet || age < 0.0 || u > 1.0 || far < 0.0005 || dot(mid, way) > reach || dot(mid, upwards) < ground) {
+	if (!out_yet || age < 0.0 || u > 1.0 || far < 0.0005 || dot(mid, way) > reach || dot(mid, upwards) < ground || length(m[3].xyz + mid - CAMERA_POSITION_WORLD) < glass) {
 		VERTEX = vec3(0.0, 0.0, 10.0);
 	} else {
 		vec3 z = along / far;
