@@ -10,7 +10,7 @@ give <gun> [0-2]    replaces the gun in your hands; number is Pack-a-Punch level
 give drone          a gun drone for 3 or 4. Or: give kamikaze, give apache, give mech
 pap [0-2]           Pack-a-Punch the gun in your hands
 money [amount]      10000 if you don't say
-health [amount]     heals you, or adds this much, even past your most
+health [amount]     heals you, or adds this much, even past your most. health -90 leaves next to nothing
 ammo                endless ammo (again to turn off)
 perk <name|all>
 box [rag, rounds, steel, wonder, machine, hair, wet, warm, breath or whole]
@@ -180,7 +180,7 @@ func run(line: String) -> String:
 			arena.cash += number if number >= 0 else 10000
 			return "You have $%d" % arena.cash
 		"health":
-			p.health = p.health + number if number > 0 else p.max_health
+			p.health = maxi(p.health + int(arg), 1) if arg.is_valid_int() else p.max_health
 			p.max_health = maxi(p.max_health, p.health)
 			return "You have %d health" % p.health
 		"give":
