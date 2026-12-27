@@ -39,6 +39,8 @@ How to run the suites is in [AGENTS.md](../AGENTS.md). This note says what each 
 
 - `--fight=chant_cut,chant_floor,priest_cut` interrupts a cast just after the reply begins. Check both voices and the beam. `amid`, `amid2` and `hangs` also check the bell, running motors and the sounds of the rescuer's grip.
 
+- `--fight=leave_fire,leave_coffin,leave_stairs,stair_seal` changes floor during a burning cry, a moving lid and rising stone, then finishes the climb normally. No more callbacks from a discarded floor.
+
 ## Files
 
 | File | What the file does |

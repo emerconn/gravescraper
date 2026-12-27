@@ -1136,6 +1136,38 @@ func encounter(a, which: String) -> bool:
 			p.axe.hit()
 			await frames(67)
 			assert("axe_stone" in a.heard and p.axe.bites == 1)
+		"leave_fire":
+			a.city.kaboom.over_you = true
+			var e = put.call("walker", 0.7, 2.5)
+			e.torch = true
+			e.hurt(e.health)
+			await frames(31)
+			assert(get_first_node_in_group("playing_burning"))
+			a.go_to_floor(2)
+			a.timer = INF
+			await frames(7)
+			assert(not get_first_node_in_group("playing_burning"), "a fire went upstairs")
+			await frames(90)
+		"leave_stairs", "leave_coffin":
+			a.go_to_floor(1)
+			a.timer = INF
+			p.position = a.by_stairs(0, 3)
+			if which == "leave_stairs":
+				a.build_stairs()
+				await frames(27)
+				assert("stone_step" in a.heard)
+			else:
+				a.deal_coffins()
+				await frames(105)
+				assert("coffin_open" in a.heard)
+				a.coffins.front().sink()
+			var step: int = a.heard.get("stone_step", -1)
+			var lid: int = a.heard.get("coffin_open", -1)
+			a.go_to_floor(2)
+			a.timer = INF
+			await frames(113)
+			assert(a.heard.get("stone_step", -1) == step and a.heard.get("coffin_open", -1) == lid)
+			assert("coffin_shut" not in a.heard and "seal" not in a.heard)
 		"stair_seal":
 			a.go_to_floor(1)
 			await frames(9)

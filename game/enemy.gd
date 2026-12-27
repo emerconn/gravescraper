@@ -1710,9 +1710,9 @@ func last_moments(delta: float) -> void:
 	match death:
 		"torch": # runs about blindly, beating at the flames, and then the legs give way
 			if is_instance_valid(fire_cry):
-				fire_cry.position = middle()
+				fire_cry.global_position = middle()
 			elif t >= 0.2 and t - delta / DEATHS.torch < 0.2 and arena.city.kaboom.over_you:
-				fire_cry = arena.play("burning", middle(), clampf(throat, 0.8, 1.05))
+				fire_cry = arena.play("burning", middle(), clampf(throat, 0.8, 1.05), 0, self)
 			spun = lerpf(spun, randf_range(-1, 1), 0.06)
 			rotation.y += (spun * 7 + sin(dying * 5) * 3) * delta
 			velocity -= basis.z * 4.2 * (1 - t * t)

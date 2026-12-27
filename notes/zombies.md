@@ -44,6 +44,8 @@ paths:
 
 - Each live generator keeps a hum on `shock.gd` until the generator's field runs out. The hum slows in the last 0.63 s. The short snaps follow the crowd. Only grit and strain come from a gargoyle still in stone.
 
+- The burning cry belongs to the zombie. A floor change can free a burning zombie before `limp` has time to stop the cry. Keep the voice at the chest in world coordinates.
+
 ## Files
 
 | File | What the file does |
