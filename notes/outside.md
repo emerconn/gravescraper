@@ -27,7 +27,7 @@ paths:
 
 - The delay to the thunder is the distance divided by `SOUND`. Keep the direction from the flash, even if another bolt comes first. At 180 m the tear gives way to a roll. A fork has a second answer. `bolt sky` tears across in `RUNS` and rolls back the other way. `bolt near` leaves the burst lamp spitting. Each surviving lamp buzzes once as the lamp comes on.
 
-- `--fight=street` checks a lamp, stall and car. The fall travels with the body. The impact takes time to reach the roof. The two horn notes share a pitch set by the blink rate of each car.
+- `--fight=street` checks a lamp, stall and car. The fall travels with the body. The impact takes time to reach the roof. `--fight=car_alarm` puts a body on a car below floor 3 on seed 541946. The alarm alternates double sweeps and rapid yelps at the blink rate of the car. Only the edge facing the car brings the alarm up close. The lights can keep flashing after the sound fades (22 seconds at most).
 
 ## Files
 

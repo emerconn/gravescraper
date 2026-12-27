@@ -54,7 +54,7 @@ const RANGE := {
 	ear_claws = 4.0, coat_over = 6.0, diving_cry = 6.0, fast_feet = 6.0, cheek_slide = 7.0, skull_wall = 8.0,
 	wrong_chest = 7.0, brute_through = 9.0, side_brush = 5.0, crowd_gasp = 6.0, face_trap = 7.0, blind_bite = 7.0,
 	acid_face = 7.0, elbow_past = 5.0, meat_wall = 5.0, chest_check = 6.0, run_flat = 6.0,
-	car_horn = 9.0, ledge_gust = 5.0, up_on_wall = 7.0, rim_heels = 6.0, belly_rim = 7.0, rim_pebbles = 6.0,
+	car_horn = 9.0, car_yelp = 9.0, ledge_gust = 5.0, up_on_wall = 7.0, rim_heels = 6.0, belly_rim = 7.0, rim_pebbles = 6.0,
 	last_heel = 6.0, horror_back = 8.0, seam_catch = 5.0, mouth_at_wrist = 6.0, rim_leap = 6.0, shoulders_down = 5.0,
 	long_drop = 23.0, street_glass = 9.0, street_body = 8.0, car_caves = 9.0, pole_folds = 8.0, stall_roof = 9.0,
 	rim_knuckles = 6.0, sole_up = 5.0, raised_boot = 5.0, boot_arc = 5.0, crush_glove = 5.0, sole_stone = 5.0,
@@ -194,7 +194,7 @@ const LEVELS := {
 	wrong_chest = 4.0, brute_through = 6.0, side_brush = 2.0, crowd_gasp = 0.0, face_trap = 3.0, blind_bite = 1.0,
 	acid_face = 4.0, make_room = 3.0, elbow_past = 1.0, meat_wall = 4.0, air_out = 2.0, chest_check = 3.0,
 	run_flat = 4.0,
-	car_horn = 1.0, ledge_gust = -6.0, up_on_wall = 3.0, rim_heels = 3.0, belly_rim = 4.0, rim_pebbles = -1.0,
+	car_horn = -1.0, car_yelp = -2.0, ledge_gust = -6.0, up_on_wall = 3.0, rim_heels = 3.0, belly_rim = 4.0, rim_pebbles = -1.0,
 	last_heel = 3.0, horror_back = 3.0, seam_catch = 5.0, mouth_at_wrist = 1.0, seam_strain = 1.0, seam_fails = 3.0,
 	sleeve_free = 5.0, rim_leap = 5.0, shoulders_down = 5.0, long_drop = 2.0, street_glass = 3.0, street_body = 4.0,
 	car_caves = 5.0, pole_folds = 4.0, stall_roof = 4.0,
@@ -406,7 +406,7 @@ const MOST := {
 	ear_claws = 2, coat_over = 2, diving_cry = 3, fast_feet = 3, cheek_slide = 3, skull_wall = 2, wrong_chest = 3,
 	brute_through = 2, side_brush = 3, crowd_gasp = 3, face_trap = 2, blind_bite = 2, acid_face = 3, make_room = 2,
 	elbow_past = 2, meat_wall = 2, air_out = 1, chest_check = 2, run_flat = 2,
-	car_horn = 5, ledge_gust = 2, up_on_wall = 3, rim_heels = 3, belly_rim = 2, rim_pebbles = 2, last_heel = 2,
+	car_horn = 3, car_yelp = 3, ledge_gust = 2, up_on_wall = 3, rim_heels = 3, belly_rim = 2, rim_pebbles = 2, last_heel = 2,
 	horror_back = 2, seam_catch = 1, mouth_at_wrist = 2, seam_strain = 1, seam_fails = 1, sleeve_free = 1,
 	rim_leap = 2, shoulders_down = 1, long_drop = 3, street_glass = 2, street_body = 3, car_caves = 3, pole_folds = 2,
 	stall_roof = 2,
@@ -1098,6 +1098,8 @@ static func make_all() -> void:
 # Several workers enter the functions below for the first time together. Keep the
 # operands typed so the VM never has to patch the same operator on two threads.
 static func render(n: String, r: Dictionary) -> AudioStreamWAV:
+	if r.has("alarm_sweeps"):
+		return finish(Foley.car_alarm(r.alarm_sweeps, 22050), 22050, 0.9)
 	if r.has("airframe"):
 		var cry := Foley.airframe(22050)
 		wrap_audio(cry, 22050)

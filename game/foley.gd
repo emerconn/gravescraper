@@ -2143,10 +2143,31 @@ static func at_the_brink(r: Dictionary) -> void:
 		ticks(0.04, 0.52, 0.86, 1430, 21), ring(0.214, 0.64, 0.71, 935), ticks(0.27, 0.49, 0.64, 2350, 13)]), 0.78)
 	r.ledge_gust = mix([sweep(0, 0.86, 1.1, 340, 2240, 0.45), ticks(0.16, 0.62, 0.65, 1210, 7, 1),
 		sweep(0.19, 0.7, 0.82, 1370, 290)]).merged({rate = 16000, drive = 1.4, loud = 0.86})
-	r.car_horn = {rate = 16000, loud = 0.89, drive = 2.1,
-		t = [[0, 0.34, 1, 395, 396, 0.012, 1.6], [0.013, 0.34, 0.91, 482, 486, 0.015, 1.7],
-			[0, 0.338, 0.51, 790, 792, 0.008, 2], [0.014, 0.32, 0.37, 1446, 1458, 0.021, 2],
-			[0.35, 0.23, 0.23, 484, 479, 0.012, 13], [0.4, 0.24, 0.12, 396, 393, 0.01, 12]]}
+	r.car_horn = {alarm_sweeps = 2}
+	r.car_yelp = {alarm_sweeps = 5}
+
+# One blink of an aftermarket car alarm. The piezo driver clips hard, then
+# two buildings send a thinner copy of the sweep back across the street.
+static func car_alarm(sweeps: int, rate: int) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(int(0.89 * rate))
+	var phase := 0.0
+	var air := 0.0
+	var far := 0.0
+	for i in int(0.68 * rate):
+		var t := float(i) / rate
+		var u := fposmod(t * sweeps / 0.68, 1.0)
+		var lift := minf(u / 0.42, (1 - u) / 0.58)
+		var hz := 815.0 + 920.0 * smoothstep(0, 1, lift)
+		phase += TAU * hz / rate
+		var horn := tanh(4.0 * sin(phase) + 1.6 * sin(phase * 2.0 + 0.4))
+		var gate := smoothstep(0, 0.013, t) * (1 - smoothstep(0.65, 0.68, t))
+		air += 0.57 * (horn * gate - air)
+		far += 0.49 * (air - far)
+		out[i] += air * (0.82 + 0.18 * lift)
+		out[i + int(rate * 0.089)] += far * 0.36
+		out[i + int(rate * 0.198)] += far * 0.22
+	return out
 
 static func sideways(r: Dictionary) -> void:
 	r.ear_claws = take("swing", mix([sweep(0.021, 0.125, 1.16, 1230, 7040, 0.47),

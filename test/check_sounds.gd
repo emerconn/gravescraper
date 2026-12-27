@@ -461,6 +461,38 @@ func encounter(a, which: String) -> bool:
 			else:
 				await create_timer(2.25).timeout
 				assert("rim_leap" in a.heard)
+		"car_alarm":
+			a.tower_seed = 541946
+			a.go_to_floor(3)
+			a.timer = INF
+			await frames(12)
+			var road = a.city.street
+			var rim: Array = rims(a)[0]
+			stand_at(a, p, rim[0])
+			var near: Vector3 = p.position + rim[1] * 8
+			var cars: Array = road.spots.filter(func(s): return s.kind == "car" and not s.hidden)
+			cars.sort_custom(func(x, y): return x.at.origin.distance_squared_to(near) < y.at.origin.distance_squared_to(near))
+			var car: Dictionary = cars[0]
+			aim(p, car.at.origin)
+			await frames(15)
+			road.lands({node = null, i = car.i, to = car.at.origin, kind = "walker"})
+			var calls := 0
+			var heard := -1
+			for i in 396:
+				await physics_frame
+				if i == 206:
+					p.rotation.y += PI / 2
+				var last := maxi(a.heard.get("car_horn", -1), a.heard.get("car_yelp", -1))
+				if last != heard:
+					heard = last
+					calls += 1
+			var at: Vector3 = road.from_below(car.at.origin)
+			assert(road.at_edge(at) > road.at_edge(2 * p.position - at))
+			assert("car_caves" in a.heard and "car_horn" in a.heard and "car_yelp" in a.heard)
+			assert(calls == int(car.alarm * (1.2 + car.blink * 0.5)))
+			car.alarm = road.RINGS + 6
+			await frames(5)
+			assert(car.alarm < 0 and heard == maxi(a.heard.car_horn, a.heard.car_yelp))
 		"street":
 			var road = a.city.street
 			for kind in ["lamp", "stall", "car"]:

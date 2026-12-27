@@ -18,7 +18,7 @@ const AT_ONCE := 9 # falling, that you can see
 const LIE := 44 # bodies down there, before the oldest goes
 const PER_BODY := 13 # boxes: the body and the blood
 const AIMS := 8.5 # metres: the nearest thing worth hitting this close to where a body would land is where the body lands
-const RINGS := 16.0 # seconds a car can be heard anywhere on the roof. After that only at the edge
+const RINGS := 16.0 # seconds a car can be heard anywhere on the roof. then six more by the edge facing the car
 const PASSES := 46.0 # metres below the player, while the player looks: until then the enemy's real body falls, and takes along any zombie that climbs there (debt.gd)
 
 const BOXES := """
@@ -585,23 +585,30 @@ func from_below(at: Vector3) -> Vector3:
 func ring(s: Dictionary, delta: float) -> void:
 	var before: float = s.alarm
 	s.alarm += delta
+	if s.alarm >= RINGS + 6.0:
+		s.alarm = -1.0
+		return
 	var often: float = 1.2 + s.blink * 0.5
 	if int(before * often) == int(s.alarm * often):
 		return
-	var edge := at_edge()
-	var much := maxf(1 - s.alarm / RINGS, 0) * 0.6 + edge
-	if much > 0.05:
-		arena.play("car_horn", from_below(s.at.origin), 0.84 + s.blink * 0.38, linear_to_db(minf(much, 1)) - 10)
+	var at := from_below(s.at.origin)
+	var edge := at_edge(at)
+	var much := maxf(1 - s.alarm / RINGS, 0) * 0.54 + edge * (1 - smoothstep(RINGS, RINGS + 6.0, s.alarm))
+	if much > 0.05 and not s.hidden:
+		var yelp := int(s.alarm * often) % 8 >= 5
+		var call: Node = arena.play("car_yelp" if yelp else "car_horn", at, often / 1.45, linear_to_db(minf(much, 1)) - 14)
+		if call is AudioStreamPlayer3D:
+			call.pitch_scale = often / 1.45 # The same sweep on every flash of this car.
+			call.panning_strength = 1.8
 
-# How close the player is to an edge: 1 right at the edge.
-func at_edge() -> float:
+# Only the edge on the car's side brings the alarm into the foreground.
+func at_edge(at: Vector3) -> float:
 	var me: Vector3 = arena.player.position
-	var near := 0.0
-	for way: Vector2i in Arena.Floors.WAYS:
-		for far: float in [1.2, 2.6]:
-			if not arena.is_roof(me + Vector3(way.x, 0, way.y) * far):
-				near = maxf(near, 1.0 if far < 2 else 0.4)
-	return near
+	var way := ((at - me) * Vector3(1, 0, 1)).normalized()
+	for far: float in [1.2, 2.6]:
+		if not arena.is_roof(me + way * far):
+			return 1.0 if far < 2 else 0.4
+	return 0.0
 
 # --- For friends who come later ---
 
