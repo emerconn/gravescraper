@@ -43,6 +43,8 @@ How to run the suites is in [AGENTS.md](../AGENTS.md). This note says what each 
 
 - In `carry` a horizontal scythe cut can take just the legs. Check that the crawler still has the warhead before finishing the kill. Clear loose arms before checking F and V on the dropped shell, since a club in reach can take F. The suite checks both sound calls and both distances. Listen with `--fight=bomb_boot,blade_bomb,blade_load`.
 
+- The playback map and `checkCalls` also follow `toss`, `on_landing`, `show_blast`, `blast` and `engine`. Count commas outside nested calls, lists, strings and dictionaries. Check computed choices in a recorded scene.
+
 ## Files
 
 | File | What the file does |

@@ -9,7 +9,7 @@ const cwd = join(import.meta.dirname, '..');
 const git = (...args) => execFileSync('git', args, {cwd, encoding: 'utf8'}).trimEnd();
 const phone = 'web/tower.html';
 const files = () => readdirSync(join(cwd, 'game')).filter(f => f.endsWith('.gd')).map(f => 'game/' + f).concat(phone);
-const synthesis = new Set(['game/sfx.gd', 'game/foley.gd', 'game/shapes.gd']);
+const synthesis = new Set(['game/foley.gd', 'game/shapes.gd']);
 const read = file => readFileSync(join(cwd, file), 'utf8');
 
 // Follow the simple choices we can check without playing a scene. Don't
@@ -47,6 +47,24 @@ function tower(source) {
 	}
 	return rows;
 }
+// Vectors and nested calls in front of a sound name can contain commas.
+const soundIndex = new Map([['engine', 1], ['toss', 2], ['on_landing', 2], ['Sfx.on_landing', 2], ['show_blast', 2], ['blast', 4]]);
+function soundChoices(method, args) {
+	let skip = soundIndex.get(method) ?? 0;
+	if (!skip) return choices(args);
+	let depth = 0;
+	for (const m of args.matchAll(/"(?:\\.|[^"\\])*"|[()[\]{},]/g)) {
+		const token = m[0];
+		if (token.startsWith('"')) continue;
+		if (token === ',') {
+			if (!depth && --skip === 0) return choices(args.slice(m.index + 1).trimStart());
+		} else if ('([{'.includes(token)) depth++;
+		else if (depth) depth--;
+		else return method === 'toss' && skip === 1 ? ['mag_drop'] : [];
+	}
+	return [];
+}
+
 function events(file, source) {
 	if (file === phone) return tower(source);
 	const rows = [];
@@ -57,9 +75,9 @@ function events(file, source) {
 		if (/^(?:static )?func /.test(code)) continue;
 		if (/\b(?:report|sound|cue|foot|noise|toll|landing|callout|voices)(?:: \w+)?\s*:?=\s*.*"|\.tell\("(?:heard|noise)"|\bFoley\.(?:CALLS|STRIKE)/.test(code))
 			rows.push({at: file + ' ' + fn, code});
-		for (const m of code.matchAll(/\b(play(?:_on|_for_all)?|passing|sounds?|speaks|cries|heard|land|reach\.cut|noise|engine|outside_shot|hush|Sfx\.\w+)(?:\.bind)?\(/g)) {
+		for (const m of code.matchAll(/\b(play(?:_on|_for_all)?|passing|sounds?|speaks|cries|heard|land|reach\.cut|noise|engine|outside_shot|toss|on_landing|show_blast|blast|hush|Sfx\.\w+)(?:\.bind)?\(/g)) {
 			const args = code.slice(m.index + m[0].length).trimStart();
-			const names = choices(m[1] === 'engine' ? args.replace(/^[^,]+,\s*/, '') : args);
+			const names = soundChoices(m[1], args);
 			rows.push({at: file + ' ' + fn, code, names});
 		}
 	}
