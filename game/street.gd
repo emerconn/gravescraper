@@ -48,7 +48,6 @@ void fragment() {
 	else if (look.z > 0.5) { color = mix(tint.rgb * 0.12, vec3(4.2, 1.7, 0.1), alarm * blinks); }
 	vec3 eye = out_there(CAMERA_POSITION_WORLD), to = at - eye;
 	ALBEDO = through_air(color, eye, normalize(to), length(to));
-	FOG = vec4(0.0);
 	ALBEDO = to_light(ALBEDO);
 }
 """

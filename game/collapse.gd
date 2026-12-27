@@ -1344,8 +1344,8 @@ func _process(delta: float) -> void:
 	var near := clampf(1.15 - (mine - front) / 1.1, 0, 1) if t > HEAD_START * 0.6 else 0.15
 	var deep := smoothstep(0, 0.35, drowned)
 	var env: Environment = arena.air
-	env.fog_density = lerpf(env.fog_density + 0.012 + 0.03 * near * near, 0.5, deep)
-	env.fog_light_color = env.fog_light_color.lerp(Color("4a4238"), 0.35 + 0.35 * near).lerp(Color("2a241e"), deep)
+	env.volumetric_fog_density = lerpf(env.volumetric_fog_density + 0.012 + 0.03 * near * near, 0.5, deep)
+	env.volumetric_fog_emission = env.volumetric_fog_emission.lerp(Color("4a4238"), 0.35 + 0.35 * near).lerp(Color("2a241e"), deep)
 	env.ambient_light_energy += 0.42
 	env.ambient_light_color = env.ambient_light_color.lerp(Color("d8b894"), 0.6)
 	arena.player.shake = maxf(arena.player.shake, 0.12 + 0.42 * near * near + deep * 0.8)

@@ -233,10 +233,10 @@ vec4 wall(vec3 from, vec3 d, float far) {
 	}
 	return vec4(seen, left);
 }
-// Everything between you and what's there.
+// Everything between the player and what's there. The first 64 metres are the engine's own fog (city.gd).
 vec3 through_air(vec3 color, vec3 from, vec3 d, float far) {
 	if (far < 1e5) { // not the sky
-		color = mix(color, haze + blaze(d) + lit_air(from, d, far), (1.0 - exp(-far * thick)) * (1.0 - glare * 0.8));
+		color = mix(color, haze + blaze(d) + lit_air(from, d, far), (1.0 - exp(-max(far - 64.0, 0.0) * thick)) * (1.0 - glare * 0.8));
 	}
 	if (fire > 0.01) {
 		vec4 r = ring(from, d, far);

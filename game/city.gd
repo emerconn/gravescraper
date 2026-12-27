@@ -117,7 +117,6 @@ void fragment() {
 	color = mix(color, vec3(0.2, 0.09, 0.05) + blaze(normalize(vec3(to_us.x, 0.0, to_us.y))) * 0.25, dust * passed(at.xz) * exp(-(at.y - street) / 42.0));
 	vec3 eye = out_there(CAMERA_POSITION_WORLD), to = at - eye;
 	ALBEDO = through_air(color, eye, normalize(to), length(to));
-	FOG = vec4(0.0); // the air is done already
 	ALBEDO = to_light(ALBEDO);
 }
 """
@@ -160,14 +159,13 @@ void fragment() {
 	color = mix(color, vec3(0.2, 0.09, 0.05) * (0.4 + cloud * 1.2) + blaze(normalize(vec3(at.x - middle.x, 0.0, at.z - middle.y))) * 0.25 * cloud, dust * passed(at.xz) * (0.55 + 0.45 * cloud));
 	color += vec3(1.7, 0.75, 0.2) * smoothstep(30.0, 0.0, abs(distance(spot, zero) - front - 34.0 * noise(spot * 0.13 + clock))) * step(1.0, front); // lit by what's coming
 	ALBEDO = through_air(color, eye, normalize(to), length(to));
-	FOG = vec4(0.0);
 	ALBEDO = to_light(ALBEDO);
 }
 """
 const SKY := """
 shader_type spatial;
 #include "res://game/light.gdshaderinc"
-render_mode unshaded, cull_front, depth_draw_never, fog_disabled, shadows_disabled;
+render_mode unshaded, cull_front, depth_draw_never, shadows_disabled;
 uniform float cover = 0.5;
 uniform float wind = 0.3;
 uniform float gloom = 0.0;
@@ -287,7 +285,6 @@ void vertex() {
 void fragment() {
 	vec3 eye = out_there(CAMERA_POSITION_WORLD), to = at - eye;
 	ALBEDO = through_air(vec3(3.0, 0.12, 0.06) * (0.08 + lit(at.xz) * step(when, 1.0) * smoothstep(0.75, 0.95, sin(TIME * 2.2 + when * 6.28))), eye, normalize(to), length(to));
-	FOG = vec4(0.0);
 	ALBEDO = to_light(ALBEDO);
 }
 """
@@ -657,8 +654,8 @@ func apply() -> void:
 	var dusk: float = arena.rush.dusk * up # a cloud before the moon, when the enemies are about to come (rush.gd)
 	var tone: Color = shade if not below else Color.WHITE
 	var haze: Color = Film.toned(now.haze, tone, 0.6 * up).darkened(dusk * 0.72)
-	env.fog_density = thick + gloom * 0.022 + out * 0.035 * (1 - lit * 0.9)
-	env.fog_light_color = haze.darkened(cover * 0.6).lerp(Color("8a3a18"), fire * 0.55 + murk * 0.3).lerp(Color("030405").lerp(Color("3c4658"), lit * (1 - cover)), maxf(gloom * 0.8, out)) # what's far away in there is only dark
+	env.volumetric_fog_density = thick + gloom * 0.022 + out * 0.035 * (1 - lit * 0.9)
+	env.volumetric_fog_emission = haze.darkened(cover * 0.6).lerp(Color("8a3a18"), fire * 0.55 + murk * 0.3).lerp(Color("030405").lerp(Color("3c4658"), lit * (1 - cover)), maxf(gloom * 0.8, out)) # what's far away in there is only dark
 	env.background_color = haze
 	env.glow_intensity = 0.55 + dusk * 0.1 # so that eyes and lamps have a halo in the dark
 	env.ambient_light_color = Film.toned(now.light, tone, 0.7 * up).lerp(Color("ff8a4a"), fire * 0.55).lerp(Color("ffd9a8"), glare)

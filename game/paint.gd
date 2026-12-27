@@ -179,7 +179,7 @@ void fragment() {
 					float old = clamp(1.0 - lies.g + (0.14 - deep) * 1.6 * (1.0 - lies.g * 0.6), 0.0, 1.0); // dry from the edges on
 					vec3 red = mix(mix(vec3(0.5, 0.002, 0.004), vec3(0.3, 0.0, 0.004), clamp(deep * 2.0, 0.0, 1.0)), vec3(0.13, 0.024, 0.014), old) * (0.75 + 0.5 * grain);
 					paint = mix(paint, red, there);
-					glint = red * there * mix(0.035, 0.012, old); // or on a dark floor blood would be black, and blood is the strongest red there is
+					glint = red * there * mix(0.12, 0.03, old); // or on a dark floor blood would be black, and blood is the strongest red there is
 					rough = mix(rough, mix(0.1, 0.8, old), there);
 					metal *= 1.0 - there;
 					slope *= 1.0 - there * (1.0 - old) * clamp(deep * 5.0, 0.0, 0.9);

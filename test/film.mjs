@@ -119,6 +119,8 @@ func shot(what: String) -> void:
 	for i in 4: # what hasn't been drawn all the while catches up: the display is a separate picture
 		await get_tree().process_frame
 		RenderingServer.force_draw(false, 1e-8)
+	for i in 60: # the engine smooths fog and bounced light over many frames
+		RenderingServer.force_draw(false, 1e-8)
 	var picture := get_viewport().get_texture().get_image()
 	if picture.get_format() > Image.FORMAT_RGBA8:
 		picture.linear_to_srgb()

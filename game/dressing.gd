@@ -75,6 +75,7 @@ static func light(l: Array) -> Light3D:
 		out.spot_angle = 36
 		out.spot_attenuation = 0.5
 		out.light_projector = picture(l[5])
+		out.light_volumetric_fog_energy = 0.1 # fog knows nothing of the picture, and would be white
 	else:
 		out.omni_range = l[3]
 	return out

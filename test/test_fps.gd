@@ -3324,7 +3324,7 @@ func kaboom(a, p) -> void:
 	await frames(60 * 11)
 	check(k.fire < 0.9 and k.power > 0, "the lights come back while the fire fades")
 	var worst := 0.0
-	var values := func() -> Array: return [k.fire, k.power, k.dust, k.murk, a.air.fog_density, a.air.ambient_light_energy]
+	var values := func() -> Array: return [k.fire, k.power, k.dust, k.murk, a.air.volumetric_fog_density, a.air.ambient_light_energy]
 	var now: Array = values.call()
 	a.power_up("nuke") # in the middle of that
 	check(k.since == 0, "another one starts again")

@@ -624,7 +624,7 @@ func shine(env: Environment, moon: DirectionalLight3D, shown: float, burning: bo
 		var pale := minf(now * 1.4, 1.0) * seen
 		env.ambient_light_energy *= 1 + 0.4 * pale
 		env.ambient_light_color = env.ambient_light_color.lerp(PALE, pale * 0.45)
-		env.fog_light_color = env.fog_light_color.lerp(PALE * 0.5, pale * 0.35)
+		env.volumetric_fog_emission = env.volumetric_fog_emission.lerp(PALE * 0.5, pale * 0.35)
 		moon.light_energy *= 1 + 0.7 * pale
 		return
 	if hits and shown > 0 and t >= 0 and t < HOLDS: # right here, everything is white
@@ -642,7 +642,7 @@ func shine(env: Environment, moon: DirectionalLight3D, shown: float, burning: bo
 	# Out there the bolt is the only light. In here the bolt's light only comes in by the windows, and the rest of the room gets some of the light.
 	env.ambient_light_energy = lerpf(env.ambient_light_energy * (1 - 0.45 * after * shown * seen), 0.1 if not inside else 0.3, instead)
 	env.ambient_light_color = env.ambient_light_color.lerp(PALE, instead)
-	env.fog_light_color = env.fog_light_color.lerp(PALE * 0.55, now * seen * 0.6)
+	env.volumetric_fog_emission = env.volumetric_fog_emission.lerp(PALE * 0.55, now * seen * 0.6)
 	if now * seen > STARK: # the stark film has all the contrast there is. More contrast here would turn dark brown into red first
 		env.adjustment_contrast = 1.0
 		env.adjustment_saturation = 1.0 # arena.gd sets both again sixty times a second

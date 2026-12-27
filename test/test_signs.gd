@@ -275,7 +275,7 @@ func from_your_grave(a, p) -> void:
 	var seen := func() -> int: return a.find_children("*", "OmniLight3D", true, false).filter(func(l: Light3D) -> bool: return l.is_visible_in_tree() and l.light_energy > 0 and l.layers & get_root().get_camera_3d().cull_mask).size()
 	var up_there: int = seen.call()
 	var env: Environment = a.air
-	var look := func() -> Array: return [env.adjustment_brightness, env.adjustment_saturation, env.adjustment_contrast, env.ambient_light_energy, env.fog_density, a.moonlight.light_energy, a.city.daze.visible, a.city.air.visible, a.city.wash.visible, a.city.sky.material_override.get_shader_parameter("gloom"), a.city.sky.material_override.get_shader_parameter("flash")]
+	var look := func() -> Array: return [env.adjustment_brightness, env.adjustment_saturation, env.adjustment_contrast, env.ambient_light_energy, env.volumetric_fog_density, a.moonlight.light_energy, a.city.daze.visible, a.city.air.visible, a.city.wash.visible, a.city.sky.material_override.get_shader_parameter("gloom"), a.city.sky.material_override.get_shader_parameter("flash")]
 	var pause := func(on: bool) -> void:
 		a.need_mouse = on
 		a.playing = not on

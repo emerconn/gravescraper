@@ -14,6 +14,7 @@ const Guns := preload("res://game/guns.gd")
 const Gore := preload("res://game/gore.gd")
 const Dressing := preload("res://game/dressing.gd")
 const City := preload("res://game/city.gd")
+const Mist := preload("res://game/mist.gd")
 const Bodies := preload("res://game/bodies.gd")
 const Orb := preload("res://game/orb.gd")
 const Brute := preload("res://game/brute.gd")
@@ -216,6 +217,7 @@ var ambience := AudioStreamPlayer.new()
 var danger := preload("res://game/danger.gd").new()
 var faint := 0.0 # how muffled things sound, 0-1
 var air: Environment
+var mist := Mist.new() # the air on this floor, which bodies push aside
 var city := City.new()
 var rush := Rush.new() # who comes when and from where
 var moon_way := Vector3.UP # towards the moon
@@ -312,6 +314,8 @@ func _ready() -> void:
 	player.arena = self
 	city.setup(self, moon_way)
 	add_child(city)
+	mist.arena = self
+	game.add_child(mist)
 	game.add_child(bits)
 	gush.arena = self
 	game.add_child(gush)
@@ -1498,9 +1502,12 @@ func build_lighting() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("8fa898")
 	env.ambient_light_energy = 0.6
-	env.fog_enabled = true
-	env.fog_light_color = Color("1a2a22")
-	env.fog_density = 0.008
+	env.volumetric_fog_enabled = true # the haze here, and what lies on the floor in mist.gd
+	env.volumetric_fog_emission = Color("1a2a22")
+	env.volumetric_fog_density = 0.008
+	env.volumetric_fog_albedo = Color("202020") # the haze has a colour already, and only the mist nearby shines in the moon
+	env.volumetric_fog_length = 64.0 # kaboom.gd (through_air) goes on from there
+	env.volumetric_fog_anisotropy = 0.45 # a lamp is brightest behind a zombie
 	env.glow_enabled = true
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	env.adjustment_enabled = true # colour drains away when you're badly hurt
@@ -3210,6 +3217,7 @@ func explode(at: Vector3, reach: float, sound := "") -> void:
 	only_here(show_blast.bind(at, reach, sound))
 
 func show_blast(at: Vector3, reach: float, sound: String) -> void:
+	mist.sweep(at, reach * 1.3)
 	player.edge.blast(at, reach)
 	if sound:
 		play(sound, at)
