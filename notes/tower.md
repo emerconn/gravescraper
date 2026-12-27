@@ -22,6 +22,8 @@ paths:
   - Out in the open there's nothing to come out of, so there the hand is a giant's hand with an arm that comes over the edge (`stretch` in `stone_hand.gd`), for the strings and for `slap`. On a floor that hangs from a crane the tower isn't there at all: `ask` turns `rise` and `slap` into `claw`, and `grow` makes every hand a hand of steel, on a chain out of the dark above. The claw lifts the player up by the collar until the player tears loose (C), and a friend sees the claw on the player (`has_there`).
   - A new deed for the tower is a line in `COSTS`, `WARNS` and `DEEDS` (also in the page, in the same order), a branch in `ask` and `begin`, a `do_` function, a gesture on the page, and a test in `tower`. A finger takes what's nearest: a tap is for lamps and doors, whatever zombie stands in front, and holding still is for a zombie. The page writes with a copy of the cuts in `letters.gd`, draws the page's heart with the cuts of `chest.gd`, and has separate sounds, which are placeholders. The page must look scratched into a tomb, never like an app. Look at the page with `./build.sh && node test/tower.mjs 3` (which floor), from both sides.
 
+- `--fight=crane_claw,claw_shot,claw_miss,stone_hand` checks steel on floor 7 against stone on floor 1. Listen for links, jaws opening, the drop and the stop. Only a loaded chain strains. The collar and the tear belong to the player caught.
+
 ## Files
 
 | File | What the file does |

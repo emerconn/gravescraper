@@ -285,8 +285,11 @@ func hit(at: Vector3, holds := false, left := 0) -> void:
 		chips.fastest = 9.0
 		chips.life = 1.1
 		chips.smallest = 0.35
-	arena.play("hand_chips", at, 0.91 + left * 0.12)
-	arena.play("stone_scream", at, 1.11 - left * 0.15, -3 * left)
+	if arena.crane:
+		arena.play("claw_spall", at, 0.91 + left * 0.12)
+	else:
+		arena.play("hand_chips", at, 0.91 + left * 0.12)
+		arena.play("stone_scream", at, 1.11 - left * 0.15, -3 * left)
 
 # The middle of the hand, for whatever wants to hit the hand.
 func middle() -> Vector3:

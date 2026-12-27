@@ -736,8 +736,7 @@ func begin(id: int, what: String, at: Vector3, to: Vector3, key: Vector2i) -> vo
 			t.shade.position = to + Vector3.UP * 0.035
 			t.shade.scale = Vector3.ONE * 0.01
 			add_child(t.shade)
-			sound("chain_out", t.start + Vector3.UP * 4, 0.8, 4)
-			sound("girder", t.start + Vector3.UP * 6, 1.1, 2)
+			sound("claw_feed", t.start)
 			lesson("claw")
 		"dark":
 			t.order = lamps.filter(lit)
@@ -1617,16 +1616,20 @@ func do_claw(t: Dictionary, delta: float) -> bool:
 		hand.home = StoneHand.pose(t.start.lerp(t.low, falls) + t.way * sways * 2, Vector3.DOWN + t.way * (sways + 0.5 * falls * (1 - falls)), t.way)
 		hand.close = 0.7 - 0.7 * smoothstep(0.5, 0.75, u)
 		t.shade.scale = Vector3.ONE * maxf(CLAW.size * 1.5 * smoothstep(0, 0.8, u), 0.01)
+		if t.t >= WARNS.claw * 0.5 and t.t - delta < WARNS.claw * 0.5:
+			sound("claw_yawn", hand.middle())
 		if falls > 0 and not t.has("stood"):
 			t.stood = true
-			sound("tower_swing", hand.middle(), 1.2)
-			sound("chain_out", hand.middle(), 1.2, 4)
+			sound("claw_plunge", hand.middle())
 		return false
 	if t.step == 0:
 		t.step = 1
 		t.free = t.t
 		t.shade.hide()
 		claws(t)
+	var lifts: float = WARNS.claw + 0.12
+	if t.t >= lifts and t.t - delta < lifts and (t.has("grip") or is_instance_valid(t.get("mate"))):
+		sound("claw_load", t.to + Vector3.UP * 2)
 	if t.has("grip"):
 		lifts_you(t, delta)
 		t.free = t.t
@@ -1643,14 +1646,14 @@ func do_claw(t: Dictionary, delta: float) -> bool:
 	hand.out = 1 - smoothstep(0.45, 1.5, since)
 	if since > 0.45 and not t.has("up"):
 		t.up = true
-		sound("chain_out", hand.middle(), 0.7, 2)
+		sound("claw_reel", hand.middle())
 	return since > 1.5
 
 # The claw is down.
 func claws(t: Dictionary) -> void:
 	var p = arena.player
-	sound("iron_land", t.to, 1.25, -4)
-	sound("ankle_vise", t.to + Vector3.UP)
+	sound("claw_crash", t.to)
+	sound("claw_shut", t.to + Vector3.UP)
 	p.shake = maxf(p.shake, clampf(1.3 - t.to.distance_to(p.position) / 14, 0, 1.0))
 	for k in 3:
 		var bits = arena.burst(t.to + Vector3.UP * 0.1, [Color("ffd070"), Color("8a8272"), Color("ffb040")][k], [24, 16, 14][k], [0.045, 0.16, 0.03][k])
@@ -1668,7 +1671,7 @@ func claws(t: Dictionary) -> void:
 		hurt_you(12, t.to + p.basis.z)
 		blood_at(p.position + Vector3.UP * 1.2 - p.basis.z * 0.4)
 		p.neck.speed += Vector3(2.4, 0, 1.2)
-		sound("cloth_grab", null, 0.7, 5)
+		sound("collar_hook")
 	for id: int in arena.coop.mates if arena.coop else {}:
 		var m: Node3D = arena.coop.mates[id]
 		if m.stands() and m.visible and flat(m.global_position, t.to) < GRABS:
@@ -1696,7 +1699,7 @@ func lifts_you(t: Dictionary, delta: float) -> void:
 		lets_loose(t)
 		if torn:
 			t.hand.twitch = 1.0
-			sound("wriggle_free")
+			sound("collar_torn")
 			blood_at(t.hand.middle())
 		return
 	var on: float = CLAW.holds - t.grip

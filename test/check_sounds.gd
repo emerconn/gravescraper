@@ -1533,6 +1533,39 @@ func encounter(a, which: String) -> bool:
 			await create_timer(1.4).timeout
 			assert("fuel_cut" in a.heard and not get_node_count_in_group("playing_spent_motor"))
 			assert("idle_motor" not in a.heard)
+		"crane_claw", "claw_miss", "claw_shot":
+			await hang(a, 35)
+			var h = a.Haunt.of(a)
+			var c: Vector2i = a.map.keys().filter(func(k: Vector2i) -> bool:
+				return range(9).all(func(i: int) -> bool: return a.map.get(k + Vector2i(i % 3 - 1, i / 3 - 1), " ") == "."))[0]
+			var mid: Vector3 = a.cell_center(c.x, c.y) + a.level.position
+			stand_at(a, p, mid)
+			await frames(33)
+			p.safe = 0
+			h.begin(101, "claw", mid + Vector3.FORWARD * 2.0, mid, Vector2i.MAX)
+			await frames(66)
+			var hand = h.touches[0].hand
+			assert(hand.middle().y > mid.y + 4.0)
+			if which == "claw_shot":
+				h.struck(hand, hand.middle())
+			elif which == "claw_miss":
+				stand_at(a, p, mid + Vector3.BACK * 2.2)
+			await frames(78)
+			if which == "crane_claw":
+				assert(p.holds.has("leg") and p.position.y > mid.y + 0.8)
+				Input.action_press("dodge")
+				await frames(3)
+				Input.action_release("dodge")
+			await frames(125)
+			assert(not p.holds.has("leg") and h.touches.is_empty())
+			assert(a.heard.claw_feed < a.heard.claw_yawn and "stone_scream" not in a.heard)
+			if which == "claw_shot":
+				assert(a.heard.claw_yawn < a.heard.claw_spall and "claw_crash" not in a.heard)
+			else:
+				assert(a.heard.claw_yawn < a.heard.claw_plunge and a.heard.claw_plunge < a.heard.claw_crash)
+				assert(a.heard.claw_shut < a.heard.claw_reel)
+			for cue in ["claw_load", "collar_hook", "collar_torn"]:
+				assert((cue in a.heard) == (which == "crane_claw"), cue)
 		"stone_hand":
 			a.go_to_floor(1)
 			a.timer = 1e9
