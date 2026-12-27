@@ -370,36 +370,35 @@ const HOLES := """
 uniform sampler2D gone : filter_nearest;
 uniform sampler2D slots : filter_nearest;
 uniform float ground = 0.0; // how high the floor lies
-varying flat vec2 cell_at; // the middle of the wall's cell
-int wall_there(ivec3 c) { // c: which block, from the middle of the tower and over the floor. 0: nothing, 1: a block, 2: below the floor
-	if (c.y < 0) { return 2; }
-	if (c.y > 15) { return 0; }
-	int s = int(texelFetch(slots, ivec2(c.x >> 3, c.z >> 3) & ivec2(63), 0).r * 255.0 + 0.5);
-	if (s < 2) { return s; }
-	s -= 2;
-	return texelFetch(gone, ivec2((s & 15) * 64 + (c.x & 7) + 8 * (c.z & 7), (s >> 4) * 16 + c.y), 0).r > 0.5 ? 0 : 1;
+varying flat vec2 cell_at; // the middle of the cell that this box belongs to
+varying flat mat4 into_box;
+bool is_gone(vec3 w) { // w: where, over the floor. What sticks out of the cell goes with the nearest block in the cell
+	vec3 c = floor(vec3(clamp(w.x, cell_at.x - 0.99, cell_at.x + 0.99), clamp(w.y, 0.01, 3.99), clamp(w.z, cell_at.y - 0.99, cell_at.y + 0.99)) * 4.0);
+	int s = int(texelFetch(slots, ivec2(floor(cell_at * 0.5)) & ivec2(63), 0).r * 255.0 + 0.5) - 2;
+	return s >= 0 && texelFetch(gone, ivec2((s & 15) * 64 + (int(c.x) & 7) + 8 * (int(c.z) & 7), (s >> 4) * 16 + int(c.y)), 0).r > 0.5;
 }
 """
 const HOLE_SEEN := """
 	vec3 from_here = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz - vec3(0.0, ground, 0.0), broken = vec3(0.0), broken_way = vec3(0.0);
 	bool in_hole = false;
 	DEPTH = FRAGCOORD.z;
-	if (wall_there(ivec3(floor(vec3(clamp(from_here.x, cell_at.x - 0.99, cell_at.x + 0.99), clamp(from_here.y, 0.01, 3.99), clamp(from_here.z, cell_at.y - 0.99, cell_at.y + 0.99)) * 4.0))) != 1) {
+	if (is_gone(from_here - mat3(INV_VIEW_MATRIX) * NORMAL * 0.004)) {
 		vec3 dir = PROJECTION_MATRIX[3][3] > 0.5 ? -INV_VIEW_MATRIX[2].xyz : normalize(from_here + vec3(0.0, ground, 0.0) - INV_VIEW_MATRIX[3].xyz);
 		dir += vec3(0.00001);
 		vec3 p = from_here + dir * 0.003, c = floor(p * 4.0), way = sign(dir), next = ((c + step(vec3(0.0), dir)) * 0.25 - p) / dir, each = 0.25 / abs(dir);
 		float t = 0.0;
-		int there = 0;
-		for (int i = 0; i < 44; i++) {
-			there = wall_there(ivec3(c));
-			if (there != 0 || t > 6.0) { break; }
+		bool there = false;
+		for (int i = 0; i < 40; i++) {
+			vec3 now_at = p + dir * (t + 0.004);
+			if (any(greaterThan(abs((into_box * vec4(now_at + vec3(0.0, ground, 0.0), 1.0)).xyz), vec3(0.5)))) { break; } // out on the other side of this box
+			there = !is_gone(now_at);
+			if (there) { break; }
 			vec3 which = step(next, min(next.yzx, next.zxy)); // the side the line leaves the block by
 			t = dot(next * which, vec3(1.0)) / max(dot(which, vec3(1.0)), 1.0);
 			next += each * which;
-			c += way * which;
 			broken_way = -way * which;
 		}
-		if (there != 1) { discard; }
+		if (!there) { discard; }
 		in_hole = true;
 		broken = p + dir * t;
 		broken_way = normalize(broken_way + vec3(0.0, 0.0001, 0.0));
@@ -457,7 +456,7 @@ func _init() -> void:
 func holed() -> ShaderMaterial:
 	if not cut:
 		cut = Shader.new()
-		cut.code = LOOK.replace("//HOLES", HOLES).replace("//HOLE_OF", "cell_at = INSTANCE_CUSTOM.xy;").replace("//HOLE_SEEN", HOLE_SEEN).replace("//HOLE_SHOWN", HOLE_SHOWN)
+		cut.code = LOOK.replace("//HOLES", HOLES).replace("//HOLE_OF", "cell_at = INSTANCE_CUSTOM.xy;\n	into_box = inverse(MODEL_MATRIX);").replace("//HOLE_SEEN", HOLE_SEEN).replace("//HOLE_SHOWN", HOLE_SHOWN)
 	var m: ShaderMaterial = duplicate()
 	m.shader = cut
 	return m
