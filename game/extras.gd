@@ -110,6 +110,14 @@ static func put_on(gun: Node3D, id: String, parts: Dictionary) -> void:
 		var on: Node3D = gun.get_node_or_null("mag") if place == "mag" else null
 		part.position = at[place] - (on.position if on else Vector3.ZERO)
 		(on if on else gun).add_child(part)
+		if place == "grip" and gun.has_node("left") and gun.get_node("left").has_node("rest"): # the player's left hand closes round the foregrip (the user), on every gun
+			var left: Node3D = gun.get_node("left")
+			left.set_meta("foregrip", at.grip + Vector3(0, -0.055, 0.008))
+			left.position = left.get_meta("foregrip")
+			var usual := left.get_node("rest")
+			left.remove_child(usual)
+			usual.free()
+			Armory.shape(left, "fist", -1, Vector2(0.024, 0))
 
 # The gun in the player's hands is a new model. Puts the parts on, and lights the lamp.
 func wear() -> void:
@@ -124,6 +132,9 @@ func wear() -> void:
 	var parts: Dictionary = g.get("extras", {})
 	if not parts:
 		return
+	if g.stats.has("dual"): # with a pistol in each hand no hand is left for a foregrip
+		parts = parts.duplicate()
+		parts.erase("grip")
 	for gun: Node3D in me.hands:
 		put_on(gun, g.id, parts)
 	match parts.get("rail", ""):

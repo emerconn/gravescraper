@@ -499,6 +499,8 @@ static func pose(gun: Node3D, id: String, t: float, tracks: Dictionary = MODELS[
 			continue
 		var by: Array = along(tracks[String(g.name)], t) if t >= 0 and String(g.name) in tracks else [Vector3.ZERO, Vector3.ZERO]
 		g.position = g.get_meta("rest") + by[0]
+		if g.has_meta("foregrip"): # the hand rests there (extras.gd), and does everything else from where the hand usually is
+			g.position = g.get_meta("foregrip").lerp(g.position, smoothstep(0.0, 0.08, by[0].length()))
 		g.rotation = by[1]
 		if g.name == "left":
 			grasp(g, by[0].length() > 0.02 or by[1].length() > 0.15)

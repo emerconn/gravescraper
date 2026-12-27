@@ -9209,6 +9209,29 @@ func extras(a, p) -> void:
 			if not better:
 				wrong.append([id, part])
 	check(wrong.is_empty() and not E.fits_on("scythe", "torch") and E.fits_on("rifle", "drum") and not E.fits_on("crossbow", "drum"), "every standard part changes every gun the part goes on %s" % [wrong])
+	# The left hand holds the foregrip, on every gun, but for the time of a reload
+	var loose := []
+	for id: String in E.ORDINARY:
+		p.guns.assign([a.Guns.make(id, 0, "", {grip = "foregrip"})])
+		p.equip(0)
+		await frames(50)
+		var left: Node3D = p.hands[0].get_node("left")
+		var foregrip: Node3D = p.hands[0].get_node("foregrip")
+		if left.position.distance_to(foregrip.position + Vector3(0, -0.055, 0)) > 0.02 or not left.get_node("rest").visible:
+			loose.append([id, left.position, foregrip.position])
+		if id in ["pistol", "smg", "rifle"]:
+			p.weapon().ammo = 1
+			Input.action_press("reload")
+			await frames(2)
+			Input.action_release("reload")
+			var furthest := 0.0
+			for i in int(p.weapon().stats.reload * 60) + 20:
+				await physics_frame
+				await process_frame
+				furthest = maxf(furthest, left.position.distance_to(foregrip.position))
+			if furthest < 0.12 or left.position.distance_to(foregrip.position + Vector3(0, -0.055, 0)) > 0.02:
+				loose.append([id, "reload", furthest, left.position])
+	check(loose.is_empty(), "the left hand holds the foregrip on every gun, and leaves the foregrip only to reload %s" % [loose])
 	# At the bench
 	clear(a)
 	p.guns.assign([a.Guns.make("rifle", 0, a.Guns.FITS.keys().filter(func(f): return a.Guns.FITS[f].gun == "rifle")[0])])
