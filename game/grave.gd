@@ -546,7 +546,7 @@ func cut_code(what: String) -> void:
 		slab.add_child(line)
 	chipped = 0.0
 	shock = 0.8
-	noise("lid", 0.7, 1)
+	noise("code_opens")
 	crumble(30, 1.2)
 
 # The stone bends down to the player with the code, which is cut into the stone as the player looks, and goes back when a friend has come.
@@ -558,7 +558,7 @@ func lean_stone(delta: float) -> void:
 			shows_code = false
 			shock = 1.2
 			crumble(50, 1.5)
-			noise("lid", 0.6, 2)
+			noise("code_stop", 0.84)
 		if how != "death":
 			carve()
 	if how == "death" and not landed:
@@ -573,7 +573,7 @@ func lean_stone(delta: float) -> void:
 		return
 	if before < 1 and lies_over >= 1:
 		shock = maxf(shock, 0.7)
-		noise("stone_lid", 0.8)
+		noise("code_stop")
 	var u := smoothstep(0, 1, lies_over)
 	var home := Transform3D(Basis(), Vector3(0, DEEP, -2.35))
 	var face_you := Basis.from_euler(Vector3(UP - 0.02, 0, 0))
@@ -583,7 +583,7 @@ func lean_stone(delta: float) -> void:
 		chipped += delta
 		var many := mini(int(chipped / 1.3 * pits.size()) + 1, pits.size())
 		if int(chipped * 14) != int((chipped - delta) * 14):
-			noise("chisel", randf_range(0.9, 1.5), -4)
+			noise("code_chip", randf_range(0.88, 1.39))
 			crumble(3, 0.5)
 			shock = maxf(shock, 0.12)
 		holes.visible_instance_count = many

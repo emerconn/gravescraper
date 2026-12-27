@@ -1790,6 +1790,62 @@ func encounter(a, which: String) -> bool:
 			h.begin(103, "rise", foot - p.basis.z * 4, foot, Vector2i.MAX)
 			await create_timer(3).timeout
 			assert("fault_split" in a.heard and "grab_ankle" in a.heard)
+		"tower_name":
+			a.hud.lie_down()
+			var g = a.hud.grave
+			a.playing = false
+			await frames(18)
+			a.set_process(false) # headless play would close the menu every frame
+			g.open("menu")
+			g.shows_code = true
+			g.cut_code("https://example.invalid/#tower")
+			await frames(158)
+			assert(g.holes.visible_instance_count == g.pits.size(), str([g.how, g.lies_over, g.chipped, g.pits.size(), g.holes.visible_instance_count]))
+			var h = a.Haunt.of(a)
+			h.comes(2)
+			await frames(85)
+			h.rattle()
+			await frames(63)
+			h.leaves()
+			await frames(99)
+		"tower_voice", "tower_steps", "tower_above":
+			a.go_to_floor(1)
+			a.timer = INF
+			a.to_spawn = 0
+			await frames(6)
+			stand_at(a, p, Vector3(18, 0, 18))
+			a.alive = 100
+			var h = a.Haunt.of(a)
+			h.comes(1)
+			await frames(90)
+			if which == "tower_voice":
+				h.laughs()
+				await frames(128)
+				var e = dummy(a, p.position - p.basis.z * 4)
+				assert(h.try_out("hold"))
+				await frames(55)
+				e.hurt(20)
+				await frames(125)
+			elif which == "tower_steps":
+				h.begin(301, "knock", p.position + p.basis.z * 7, Vector3.RIGHT, Vector2i.MAX)
+				await frames(200)
+				h.begin(302, "knock", p.position, Vector3.RIGHT, Vector2i.MAX)
+				h.touches[-1].wall = [p.position + p.basis.x * 3 + Vector3.UP, -p.basis.x]
+				await frames(108)
+			else:
+				a.alive = 0
+				a.floor_cleared()
+				await frames(132)
+				h.above(p.position + p.basis.x * 4, false)
+				await frames(160)
+				h.above(p.position, true)
+				await frames(80)
+			h.leaves()
+			await frames(98)
+			var deeds := {"tower_steps": ["false_heel", "false_toe", "hollow_knock"], "tower_above": ["ceiling_walk", "trap_set"],
+				"tower_voice": ["tower_laugh", "strings_in", "strings_out"]}
+			for cue in deeds[which] + ["tower_wakes", "tower_chest", "tower_air", "tower_leaves"]:
+				assert(cue in a.heard, str([cue, a.heard.keys()]))
 		"tower":
 			a.go_to_floor(1)
 			a.timer = 1e9

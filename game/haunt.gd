@@ -173,8 +173,8 @@ func comes(who: int) -> void:
 		tell(["here", name_now])
 		return
 	arena.hud.announce("%s IS THE TOWER\nshoot the hand" % called())
-	sound("stone_lid", null, 0.7)
-	sound("strain", arena.player.position + Vector3.UP * 5, 0.6, 3)
+	sound("tower_wakes")
+	sound("tower_chest", arena.player.position + Vector3.UP * 5)
 	blink = 2.5
 	stirs = 1.3
 	arena.player.shake = maxf(arena.player.shake, 0.8)
@@ -199,7 +199,7 @@ func leaves() -> void:
 			w[0].excite(0.0)
 	wild.clear()
 	arena.hud.announce("%s LETS GO" % called())
-	sound("answer", arena.player.position + Vector3.DOWN * 4, 0.8)
+	sound("tower_leaves", arena.player.position + Vector3.DOWN * 4)
 	if leads():
 		tell(["gone"])
 	whose = -1
@@ -318,7 +318,7 @@ func rattle() -> void:
 	dirt = 0.4
 	g.crumble(26, 1.3)
 	g.shock = maxf(g.shock, 0.7)
-	g.noise(["knocking", "soil", "overhead"].pick_random(), randf_range(0.6, 0.8), 2)
+	g.noise("earth_rattle", randf_range(0.82, 1.12))
 	g.lamp.light_energy = 0.1
 	news.append([DONE, Vector3.ZERO, 0])
 
@@ -330,7 +330,8 @@ func laughs() -> void:
 	startle(arena.player.position + arena.player.basis.z * 4) # from behind you
 	for k in 5:
 		get_tree().create_timer(0.05 + k * 0.21, false).timeout.connect(func() -> void:
-			sound("choke", arena.player.position + Vector3(sin(k * 2.1) * 5, 4, cos(k * 2.1) * 5), 0.62 - k * 0.035, 4)
+			if here:
+				sound("tower_laugh", arena.player.position + Vector3(sin(k * 2.1) * 5, 4, cos(k * 2.1) * 5), [0.95, 1.06, 0.97, 0.88, 0.75][k])
 			arena.player.shake = maxf(arena.player.shake, 0.3))
 
 # A tap: whatever is nearest there. A lamp or a door, or else a zombie, a wall, or the floor.
@@ -428,7 +429,8 @@ func above(at: Vector3, heavy: bool) -> void:
 	for k in 1 if heavy else 5:
 		get_tree().create_timer(0.05 + k * 0.47, false).timeout.connect(func() -> void:
 			var foot: Vector3 = under + goes.limit_length(1).normalized() * minf(k * 0.8, goes.length()) if not heavy else under
-			sound("stone_lid" if heavy else "overhead", foot, 0.7 if heavy else 0.8 + 0.06 * (k % 2), (4 if heavy else 6 if fresh else -2))
+			if here and arena.next:
+				sound("trap_set" if heavy else "ceiling_walk", foot, 0.91 + 0.13 * (k % 2), 3 if fresh else -3)
 			arena.player.shake = maxf(arena.player.shake, 0.55 if heavy else 0.32)
 			var was: bool = arena.apart
 			arena.apart = true
@@ -1874,7 +1876,7 @@ func do_hold(t: Dictionary, delta: float) -> bool:
 			var hand := grow(t, 0.92)
 			hand.close = 0.3
 			hand.spread = 0.6
-		sound("taut", e.position + Vector3.UP * 2, 0.7, 3)
+		sound("strings_in", e.position + Vector3.UP * 2)
 		sound(Arena.Sfx.Foley.CALLS.get(e.kind, "groan"), e.position + Vector3.UP, e.throat * 1.25, 3)
 	if t.get("health", e.health) - e.health >= 12 and t.t < LASTS.hold: # cut loose
 		t.t = LASTS.hold + WILD
@@ -1985,7 +1987,7 @@ func snap_strings(t: Dictionary) -> void:
 		t.lines = null
 		var e = t.get("who")
 		if is_instance_valid(e):
-			sound("cable_snap", e.position + Vector3.UP * 2, 1.2)
+			sound("strings_out", e.position + Vector3.UP * 2)
 	if t.hand and is_instance_valid(t.hand) and not t.spoiled:
 		t.hand.queue_free()
 		t.hand = null
@@ -2016,7 +2018,7 @@ func do_knock(t: Dictionary, _delta: float) -> bool:
 			t.step += 1
 			var to: Vector3 = (arena.player.position - t.at) * Vector3(1, 0, 1)
 			var foot: Vector3 = t.at + to.limit_length(1).normalized() * minf(t.step * lerpf(0.7, 1.1, much), maxf(to.length() - 1.4, 0) * lerpf(0.5, 1.0, much))
-			sound("drag" if t.step % 2 else "shuffle", foot, 0.72, -6 + 15 * much)
+			sound("false_heel" if t.step % 2 else "false_toe", foot, 0.9 + 0.03 * t.step, -7 + 10 * much)
 			var dust = arena.burst(foot + Vector3.UP * 0.05, Color("6f685b"), 8, 0.05)
 			dust.direction = Vector3.UP
 			dust.fastest = 1.6
@@ -2028,7 +2030,7 @@ func do_knock(t: Dictionary, _delta: float) -> bool:
 		if t.step > 3:
 			return true
 		var at: Vector3 = t.wall[0]
-		sound("knocking" if t.step < 3 else "batter", at, [0.8, 0.86, 0.7][t.step - 1], [1, 2, 5][t.step - 1] - 9 + 13 * much)
+		sound("hollow_knock", at, [0.96, 1.05, 0.66][t.step - 1], [0, 1, 4][t.step - 1] - 9 + 11 * much)
 		var dust = arena.burst(at + Vector3(randfn(0, 0.2), randfn(0, 0.3), randfn(0, 0.2)), Color("6f685b"), int(6 + 20 * much), 0.06)
 		dust.direction = t.wall[1]
 		dust.spread = 60
@@ -2246,7 +2248,7 @@ func breathe(delta: float) -> void:
 	breathed += delta
 	if breathed > TAU / 1.15:
 		breathed = 0.0
-		sound("inhale" if randf() < 0.5 else "strain", arena.player.position + Vector3(randfn(0, 4), 5, randfn(0, 4)), 0.55, -14 + 5 * deep)
+		sound("tower_air", arena.player.position + Vector3(randfn(0, 4), 5, randfn(0, 4)), 1.11 - 0.2 * deep, -6 + 6 * deep)
 		if arena.shell:
 			for d: Dictionary in arena.shell.doors.values():
 				if not d.shut and not d.broken:

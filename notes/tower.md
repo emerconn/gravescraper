@@ -23,6 +23,8 @@ paths:
 
 - `--fight=crane_claw,claw_shot,claw_miss,stone_hand` checks steel on floor 7 against stone on floor 1. Listen for links, jaws opening, the drop and the stop. Only a loaded chain strains. On the phone a swipe starts links and the drop. A floor strike waits for `DONE` 4 on a crane. `SPOILED` cuts the chain sound short, even before the jaws open. The collar and the tear belong to the player caught.
 
+- `--fight=tower_name,tower_voice,tower_steps,tower_above` hears the headstone, earth, five laughs, puppet strings and six false steps. The headstone test cuts a dummy code with no connection or clipboard access. False footsteps approach along the floor. Five heavy steps sound through the slab above the shops.
+
 ## Files
 
 | File | What the file does |
