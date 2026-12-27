@@ -1393,11 +1393,11 @@ func kicks() -> void:
 		return
 	kicked = 0.0
 	me.edge.kicked = 0.0
-	arena.play("whip", null, 0.8)
+	arena.play("knee_whirl")
 	arena.get_tree().create_timer(0.14, false).timeout.connect(func() -> void:
 		if how != "falls" or not partner or partner.mood != "clings":
 			return
-		arena.play("boot_teeth", null, randf_range(0.9, 1.1))
+		arena.play("jaw_heel", null, randf_range(0.9, 1.1))
 		me.shake = maxf(me.shake, 0.8)
 		arena.spray(partner.e.mouth(), partner.at.normalized(), 0.8)
 		kicks_left -= 1
@@ -1745,6 +1745,7 @@ func beside() -> Vector3:
 	return ahead * 0.72 + off * 0.42 + me.basis.x * 0.16 + Vector3.DOWN * 1.02
 
 func grabbed_by(_h: Hauler) -> void:
+	arena.play("coat_fists")
 	arena.play("face_in_wind", null, partner.e.throat)
 	me.shake = maxf(me.shake, 0.9)
 	me.neck.speed += Vector3(1.5, 1.5, -2)

@@ -154,6 +154,7 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	coat_fists = 0.0, knee_whirl = -2.0, jaw_heel = 6.0, spin_away = 5.0,
 	claw_feed = 4.0, claw_yawn = 2.0, claw_plunge = 1.0, claw_crash = 5.0, claw_shut = 2.0, collar_hook = 4.0,
 	claw_load = -2.0, collar_torn = 3.0, claw_reel = 1.0, claw_spall = 5.0,
 	chest_palm = 4.0, glove_skid = -1.0,
@@ -373,6 +374,7 @@ const VOICES := 18 # sounds at once; beyond 18 the small sounds make way
 const SMALL := ["cannon_brass", "belt_brass", "drone_brass", "blood_floor", "feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["convict_chain", "bomb_catch", "fuse_burn", "convict_roar", "false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	coat_fists = 2, knee_whirl = 1, jaw_heel = 2, spin_away = 2,
 	claw_feed = 2, claw_yawn = 2, claw_plunge = 2, claw_crash = 3, claw_shut = 2, collar_hook = 1, claw_load = 2,
 	collar_torn = 2, claw_reel = 2, claw_spall = 3,
 	chest_palm = 2, glove_skid = 2,
@@ -836,6 +838,7 @@ static func recipes() -> Dictionary:
 							[vary(0.053), 0.08, 0.48, 3100, 760, 360, 0.002, 52]],
 						t = [[0, 0.19 if heavy else 0.065, 0.94, vary(217), 54, 0.001, 21 if heavy else 59]]}
 	Foley.voices(r)
+	Foley.face_to_face(r)
 	Foley.hanging_claw(r)
 	Foley.brace_for_wave(r)
 	Foley.bench(r)
@@ -1252,6 +1255,8 @@ static func bus(sound: String) -> String:
 	if sound in ["gun_down", "peg_free", "part_loose", "thread_turn", "rail_tap", "peg_back", "install", "gun_up"]:
 		return "Contact"
 	if sound in LATCH or sound in ["slide_back", "belt_rack", "belt_seat", "belt_drop", "mag_strike", "mag_slap", "seat_pair", "fling_mag", "flip", "hinge", "eject", "feed", "cylinder", "drum"]:
+		return "Contact"
+	if sound in ["coat_fists", "jaw_heel", "face_in_wind", "spine_wall", "spin_away"]:
 		return "Contact"
 	if sound in ["collar_hook", "collar_torn", "chest_palm", "glove_skid", "bandage", "arm_shock", "ear_claws", "coat_over"]:
 		return "Contact"

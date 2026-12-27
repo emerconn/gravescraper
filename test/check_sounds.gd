@@ -672,6 +672,52 @@ func encounter(a, which: String) -> bool:
 			await create_timer(2.15).timeout
 			assert("knee_over" in a.heard and "safe_boots" in a.heard)
 			assert(not get_first_node_in_group("playing_ledge_wind"))
+		"pair_kick", "pair_wall":
+			a.go_to_floor(3)
+			a.timer = INF
+			a.to_spawn = 0
+			a.alive = 100
+			await frames(15)
+			var rim: Array = p.edge.nearest()
+			p.position = rim[0]
+			p.edge.goes(rim[1], "blow")
+			await frames(51)
+			var e = dummy(a, rim[0] - p.edge.off * 1.2)
+			e.speed = 1.6
+			for i in 480:
+				if p.edge.above:
+					break
+				await physics_frame
+			assert(p.edge.above)
+			p.edge.grip = 0.0
+			await frames(3)
+			assert(p.last.partner != null)
+			Input.action_press("forward")
+			Input.action_press("use")
+			for i in 180:
+				if p.last.partner and p.last.partner.mood == "clings":
+					break
+				await physics_frame
+			assert("falling_cry" in a.heard and "face_in_wind" in a.heard)
+			p.rotation.y = atan2(p.last.off.x, p.last.off.z)
+			p.edge.turned = 1.0
+			if which == "pair_kick":
+				Input.action_press("melee")
+				await frames(3)
+				Input.action_release("melee")
+			for i in 375:
+				if a.wave == 2 or a.over:
+					break
+				await physics_frame
+			Input.action_release("forward")
+			Input.action_release("use")
+			assert(a.wave == 2 and not a.over)
+			assert(("spine_wall" in a.heard) == (which == "pair_wall"))
+			assert(("jaw_heel" in a.heard) == (which == "pair_kick"))
+			assert(a.heard.falling_cry < a.heard.coat_fists and a.heard.coat_fists < a.heard.spin_away)
+			assert(a.heard.spin_away < a.heard.boots_through)
+			await frames(75)
+			assert(not get_first_node_in_group("playing_wall_glove") and not get_first_node_in_group("playing_fall_wind"))
 		"window", "plummet":
 			a.go_to_floor(2)
 			a.timer = INF

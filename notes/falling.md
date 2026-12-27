@@ -25,6 +25,8 @@ paths:
 
 - When you swing up off the edge, `gives_way` plays `vault_land` even after a short drop. Leave out the second crater on a hard landing.
 
+- `--fight=pair_kick,pair_wall,window` drops a zombie after the player on floor 3. The cry comes first, then the fists in the coat, then the face at the ear. V breaks the hold with a heel. Otherwise the wall takes the spine. The last cry needs a live zombie leaving the grip and the wind must stop on entry.
+
 ## Files
 
 | File | What the file does |

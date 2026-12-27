@@ -78,6 +78,8 @@ func bending() -> float:
 	return BENDS * (2.0 if slowly else 1.0)
 
 func turn_to(what: String) -> void:
+	if what == "spins" and mood == "clings" and is_instance_valid(e) and e.health > 0:
+		arena.play("spin_away", null, e.throat)
 	mood = what
 	t = 0.0
 
