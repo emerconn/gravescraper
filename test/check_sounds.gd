@@ -245,9 +245,9 @@ func encounter(a, which: String) -> bool:
 				await frames(40 if which == "arm_slam" else 2)
 				Input.action_release("melee")
 				await create_timer(1.4).timeout
-			var checks := {haymaker = ["wind_fist", "fist_stop", "fist_go"], arm_slam = ["arm_leap", "fist_floor"],
+			var checks := {haymaker = ["wind_fist", "arm_shock", "fist_stop", "fist_go"], arm_slam = ["arm_leap", "fist_floor"],
 				strangle = ["throat_closes", "throat_bursts"],
-				bare_arm = ["last_meat", "bare_bone", "bone_splits"]}
+				bare_arm = ["last_meat", "arm_shock", "bare_bone", "bone_splits"]}
 			for cue in checks[which]:
 				assert(cue in a.heard and cue not in a.Sfx.APPROACH, cue)
 		"staff", "staff_drop":

@@ -1246,6 +1246,7 @@ func meets() -> void:
 	var at: Vector3 = prey.middle() + Vector3.UP * 0.3
 	lands(1.0)
 	arena.hud.hit_marker(true)
+	arena.play("arm_shock", null, 1.18 - 0.24 * strength())
 	arena.play_for_all("bare_bone" if meat() == 0 else "fist_stop", at)
 	if prey.pieces.size() >= 11 and not prey.giant and prey.rising <= 0:
 		prey.jolt += Vector3(-0.7, randf_range(-0.4, 0.4), randf_range(-0.3, 0.3)) # the enemy's head goes back first

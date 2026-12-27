@@ -39,7 +39,7 @@ paths:
   - With friends in the game V does nothing yet, and the tag says so: no machine tells the friends' games about the three friendly zombies. Friends see the staff in the player's hand, and once one player has taken the staff, the staff is gone for all players.
 
 - `--fight=graft,wrist_free,half_on` checks both shoves, the fist, and letting go halfway through a pull or after the first shove. Blood starts at the wrist stop. The grunt starts with the second shove.
-- `--fight=haymaker,arm_slam,strangle,bare_arm` covers the hits and the break. Keep the sounds of the graft out of `APPROACH`. Keep the fist stopping in a face separate from the body flying off, 75 ms later. Missing meat changes contact to the sound of bone.
+- `--fight=haymaker,arm_slam,strangle,bare_arm` covers the hits and the break. Keep the sounds of the graft out of `APPROACH`. The player feels `arm_shock` through the forearm on Contact, only on a hit. Friends hear the knuckle crack at the enemy, then ribs giving way 75 ms later on launch. Keep the wind-up short. Missing meat changes contact to the sound of bone.
 
 - `--fight=staff_drop,staff` checks the hum on the floor, in the hand and gone after V. The wood hits when the fall stops. The call belongs to the staff and ends when the staff breaks.
 

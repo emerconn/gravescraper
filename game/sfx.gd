@@ -161,8 +161,8 @@ const LEVELS := {
 	cord_hum = -0.5, arc_jump = -3.0, locked_jaw = 3.5, cord_fault = 7.0, cord_burn = -3.0, cord_hand = 1.0,
 	arc_pod = 0.0, arc_eye = 2.0, arc_wound = 4.0, body_fuse = 3.0, statue_strain = 3.0, arc_grit = -1.5,
 	locked_knee = 4.0, arc_shove = 2.0, stiff_knees = 1.0, board_fall = 3.0,
-	last_meat = 4.0, bone_splits = 6.0, spent_arm = 1.0, wind_fist = 2.0, fist_away = 2.0, fist_stop = 7.0,
-	fist_go = 5.0, stone_knock = 5.0, bare_bone = 5.0, arm_leap = 2.0, arm_high = 3.0, fist_floor = 7.0,
+	last_meat = 4.0, bone_splits = 6.0, spent_arm = 1.0, wind_fist = 2.0, fist_away = -2.0, arm_shock = 4.0, fist_stop = 9.0,
+	fist_go = 4.0, stone_knock = 5.0, bare_bone = 5.0, arm_leap = 2.0, arm_high = 3.0, fist_floor = 7.0,
 	throat_closes = 3.0, throat_bursts = 5.0,
 	loose_hand = 0.0, flip_arm = 2.0, catch_arm = 3.0, socket_drink = 4.0, socket_pop = 4.0,
 	first_fist = 3.0, half_on = 1.0, unseal_arm = 4.0,
@@ -363,7 +363,7 @@ const MOST := {
 	cord_hum = 3, arc_jump = 2, locked_jaw = 2, cord_fault = 2, cord_burn = 1, cord_hand = 1, arc_pod = 2, arc_eye = 2,
 	arc_wound = 2, body_fuse = 3, statue_strain = 2, arc_grit = 2, locked_knee = 2, arc_shove = 2, stiff_knees = 2,
 	board_fall = 2,
-	last_meat = 1, bone_splits = 1, spent_arm = 1, wind_fist = 1, fist_away = 1, fist_stop = 2, fist_go = 2,
+	last_meat = 1, bone_splits = 1, spent_arm = 1, wind_fist = 1, fist_away = 1, arm_shock = 1, fist_stop = 2, fist_go = 2,
 	stone_knock = 2, bare_bone = 2, arm_leap = 1, arm_high = 1, fist_floor = 1,
 	throat_closes = 1, throat_bursts = 2,
 	loose_hand = 3, flip_arm = 1, catch_arm = 1, socket_drink = 1, socket_pop = 1,
@@ -1170,7 +1170,7 @@ static func output(phones: bool) -> void:
 		tone_control.set_band_gain_db(i, 0.0 if phones else [-5.0, -1.5, 2.6, 0.3, 0.0, -0.6][i])
 
 static func bus(sound: String) -> String:
-	if sound in ["ear_claws", "coat_over"]:
+	if sound in ["arm_shock", "ear_claws", "coat_over"]:
 		return "Contact"
 	if sound in ["seam_catch", "seam_strain", "seam_fails", "sleeve_free"]:
 		return "Contact"
