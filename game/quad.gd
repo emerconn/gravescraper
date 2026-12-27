@@ -187,6 +187,7 @@ func fire(to: Vector3) -> void:
 	for hit: Dictionary in shot.hits:
 		p.deal(hit, {damage = hurts}, dir, hurts)
 	if shot.wall:
+		arena.hits_wall(shot, 12, dir)
 		arena.burst(shot.end, Color("ffc060"), 4)
 	arena.tracer(from, shot.end, Color("ffd890"), 0.018, 0.05)
 	blaze.go()

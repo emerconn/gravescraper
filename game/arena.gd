@@ -651,6 +651,15 @@ func warm_up() -> void:
 		fades.tween_property(veil.get_child(0), "modulate:a", 0.0, 0.6)
 		fades.tween_callback(veil.queue_free)
 
+# A shot of a machine ends in a wall: the shot does what a shot from the player's hands does. chain: whether the shot may also wear down a chain of the crane.
+# Only what the player aims may do that, or a stray shot of a drone drops a corner of the floor.
+func hits_wall(shot: Dictionary, damage: float, dir: Vector3, chain := false) -> void:
+	holes.shot(shot.end + dir * 0.04, clampf(sqrt(damage) * 0.03, 0.15, 0.55), dir)
+	if shell:
+		shell.shot(shot, {damage = damage}, dir)
+	if crane and chain:
+		crane.shot(shot.what, shot.end, damage)
+
 # --- Level ---
 
 # The stairs leading up from a floor.

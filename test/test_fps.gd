@@ -7989,6 +7989,19 @@ func hoist() -> void:
 	await and_home()
 	await in_mid_reload()
 
+# What a machine shoots at a chain (hits_wall in arena.gd): the iron coffin's cannon counts, a stray shot of a drone doesn't.
+func machines_at_chains(a) -> void:
+	var c = a.crane
+	var k: int = c.chains.find(c.chains.filter(func(x): return x.yours)[0])
+	var chain: Dictionary = c.chains[k]
+	var shot := {what = chain.body, end = a.level.position + chain.at + chain.line * 0.3, normal = Vector3.UP, wall = true}
+	var left: float = chain.left
+	a.hits_wall(shot, 60, Vector3.FORWARD)
+	check(chain.left == left, "a drone's stray shot leaves the chain alone")
+	a.hits_wall(shot, 60, Vector3.FORWARD, true)
+	check(chain.left < left, "the coffin's cannon wears the chain down (%.2f)" % chain.left)
+	chain.left = left
+
 func hoist_maps() -> void:
 	var a: Node3D = await new_game()
 	var F = a.Floors
@@ -8106,6 +8119,7 @@ func hanging() -> void:
 	check(c.posts.size() >= 8 and c.rails.size() > 60, "plenty to hold on to (%d posts)" % c.posts.size())
 	check(a.path(a.stairs_foot(), a.level.position + c.middle).size() > 0, "and you get everywhere")
 	await frames(60 * 6)
+	machines_at_chains(a)
 	check(c.mood == "goes" and a.lean.gone.y > 4, "the crane takes the floor off the tower")
 	await frames(60 * 9)
 	check(c.mood == "hangs" and a.lean.gone.length() > 50 and a.city.outside.origin.length() > 40, "and swings the floor out, %.0f m from the tower" % a.lean.gone.length())
@@ -8515,11 +8529,28 @@ func and_home() -> void:
 	var box: Array = get_nodes_in_group("shops").filter(func(s): return s.kind == "box")
 	check(box.all(func(s): return s.blocked() != ""), "so the mystery box stays shut")
 	var jumped := 0.0
-	for i in 60 * 16:
+	var drags := 0 # steps in which the lower end of a chain lies on the floor while the hook is on the way up
+	var moved := 0.0
+	var ends := {}
+	var stretched := 1.0
+	for i in 60 * 20:
 		await physics_frame
 		jumped = maxf(jumped, rad_to_deg(a.lean.tip.distance_to(a.lean.tip_was)))
+		var up: float = c.rigging.position.y
+		if up > 1 and c.whips:
+			for k in c.whips.size():
+				var w: Dictionary = c.whips[k]
+				var low: Vector3 = w.points[-1] + Vector3.UP * up
+				drags += int(low.y < 0.5)
+				if low.y < 0.5 and ends.has(k):
+					moved = maxf(moved, Vector2(low.x - ends[k].x, low.z - ends[k].z).length())
+				elif low.y < 0.5:
+					ends[k] = low
+				for n in range(1, w.points.size()):
+					stretched = maxf(stretched, w.points[n].distance_to(w.points[n - 1]) / w.long)
 		if a.next:
 			break
+	check(ends.size() == 4 and drags > 60 and moved > 1.0 and stretched < 1.6, "all four chains drag over the floor while the hook goes up (%d chains, %d steps, %.1f m, links at most %.2f times as long)" % [ends.size(), drags, moved, stretched])
 	check(a.next != null and jumped < 3, "the floor lands, and nothing jumps")
 	check(is_instance_valid(a.mast) and a.mast.number == 7 and a.mast.hook == null, "the crane is still standing there")
 	a.wave = 8

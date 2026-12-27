@@ -23,6 +23,7 @@ uniform vec3 moon = vec3(0.3, 0.6, 0.7);
 uniform float shines = 1.0; // how much of the moon is left
 uniform vec3 lamp = vec3(1.0, 0.7, 0.4); // of the player's floor
 uniform float wind = 0.3;
+uniform vec3 crane = vec3(0.0); // x and z of a floor that hangs from a crane under the clouds, and how far the hole over the floor has opened
 varying vec3 at;
 varying flat vec3 self; // which column, and how far down the column goes
 """ + Kaboom.NOISE + Kaboom.LOOK + """
@@ -33,6 +34,7 @@ void vertex() {
 	float n = noise((p + drift) * 0.013) * 0.55 + noise((p - drift * 0.5) * 0.034 + 7.0) * 0.3 + noise((p + drift * 1.4) * 0.09 + 3.0) * 0.15;
 	float top = sea + (n - 0.5) * 18.0 + (hash(p) - 0.5) * 1.6;
 	float full = clamp((n - gaps) / 0.14, 0.0, 1.0);
+	full *= 1.0 - crane.z * smoothstep(135.0, 85.0, length(p - crane.xy) + (n - 0.5) * 90.0); // or nobody sees the crane (the user)
 	float bottom = sea - 4.0 - hash(p + 5.0) * 2.5 * full;
 	top = mix(bottom + 0.5, max(top, bottom + 1.0), full);
 	// Around the player's floor the sea lies lower, so nobody ever fights in a cloud. A floor far below has the whole sea overhead, and floor 10 only a gap.
@@ -70,6 +72,7 @@ void fragment() {
 """
 
 var city: Node3D
+var opens := 0.0 # how far the hole around a crane has opened
 var stands := 0.0 # how high the player's floor is, sliding from one floor to the next
 
 func setup(from: Node3D, moon: Vector3) -> void:
@@ -122,6 +125,9 @@ func step(delta: float, lamp: Color, shines: float) -> void:
 	var s: ShaderMaterial = material_override
 	s.set_shader_parameter("stands", stands)
 	s.set_shader_parameter("gaps", maxf(lerpf(GAPS, 0.0, clampf(stands / 54, 0, 1)), city.topple.opens * 0.95)) # a falling tower tears the sea open
+	opens = move_toward(opens, float((arena.crane != null or arena.next != null and arena.Floors.plan_of(arena.tower_seed, arena.wave + 1) == "crane") and stands < LEVEL), delta * 0.5)
+	var middle_of: Vector3 = arena.crane.middle if arena.crane else arena.player.position
+	s.set_shader_parameter("crane", Vector3(middle_of.x, middle_of.z, opens))
 	s.set_shader_parameter("lamp", Vector3(lamp.r, lamp.g, lamp.b))
 	s.set_shader_parameter("shines", shines)
 	s.set_shader_parameter("wind", city.now.wind)

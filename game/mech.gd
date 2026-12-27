@@ -1181,6 +1181,7 @@ func fire() -> void:
 	blaze.go()
 	Fire.smokes(arena, "minigun", 0, Color.WHITE, tip, dir)
 	if shot.wall:
+		arena.hits_wall(shot, hurts, dir, true)
 		arena.burst(shot.end, Color("ffc060"), 7)
 		var chips = arena.burst(shot.end, Color("4a453e"), 5, 0.07)
 		chips.direction = shot.normal
@@ -1272,10 +1273,13 @@ func hits_home(holds: bool) -> void:
 	var cell: Vector2i = arena.cell_of(tip)
 	if arena.map.get(cell) == "c" and tip.y < ground() + 1.6:
 		arena.smash(cell, flat)
+	if arena.crane: # the fist can tear at a chain too
+		arena.crane.shock(eye + ahead * 1.8, 1.5, 0.35)
 	if not found:
 		var wall: Dictionary = arena.ray(eye + Vector3.DOWN * 0.5, eye + Vector3.DOWN * 0.5 + ahead * 2.6, Arena.WORLD)
 		if wall:
 			arena.crater(wall.position, wall.normal, ahead, true)
+			arena.holes.shot(wall.position + ahead * 0.1, 0.8, ahead)
 			arena.play("iron_wall", wall.position, 1.07)
 			me.shake = maxf(me.shake, 0.8)
 		return

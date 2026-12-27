@@ -45,7 +45,7 @@ const BURSTS := 300.0 # kilos times metres a second that a railing takes
 const SHEET := 0.23 # how high each of the five strips of a tarpaulin is
 const LET_GO := 9 # piles of girders in one drop
 const LONG := 130.0 # how far the player sees enemies fall
-const TIMES := {waits = 3.6, up = 2.6, out = 8.5, back = 4.4, down = 1.2, slack = 1.1, leaves = 3.4}
+const TIMES := {waits = 3.6, up = 2.6, out = 8.5, back = 4.4, down = 1.2, slack = 1.1, leaves = 6.4}
 const ROADS := {chain = 0.55, arm = 0.17} # how many come down a chain, and how many are dropped on you from the arm. The rest hung under the floor all along, and come up through the hatches
 const DOWN := {walker = 5.4, runner = 8.5, spitter = 5.4, host = 4.8} # metres a second, down a chain
 const FROM := 27.0 # how high over the floor a zombie is let go
@@ -593,7 +593,7 @@ func leave() -> void:
 	if t > 0.5 and not arena.lean.is_level():
 		arena.lean.reset()
 	var gone := clampf((t - TIMES.slack) / (TIMES.leaves - TIMES.slack), 0, 1)
-	rigging.position.y = gone * gone * 60
+	rigging.position.y = pow(gone, 2.3) * 60 # slowly at first, so the player sees the chains drag
 	if t > TIMES.slack and gone < 1:
 		pulls(0.8, 14.0)
 		if t - get_physics_process_delta_time() <= TIMES.slack:
@@ -1439,7 +1439,7 @@ func flap(s: Dictionary, delta: float) -> void:
 
 # --- The end of a chain that has snapped ---
 
-const BEADS := 16
+const BEADS := 20
 
 func loose_end(c: Dictionary, kicks := 0.18) -> Dictionary:
 	c.node.hide()
@@ -1462,25 +1462,31 @@ func loose_end(c: Dictionary, kicks := 0.18) -> Dictionary:
 	Look.draw(node, links)
 	for m in node.get_children():
 		m.material_override = c.heat if c.yours else Look.paint("6f767a", 0.8)
-	return {node = node, mesh = node.get_child(0).multimesh, points = points, before = before, long = c.line.length() * 0.92 / (BEADS - 1.0), links = n, age = 0.0, due = 0.0, shapes = Look.link(Transform3D(), true)}
+	return {node = node, mesh = node.get_child(0).multimesh, points = points, before = before, long = c.line.length() * 0.92 / (BEADS - 1.0), links = n, age = 0.0, due = 0.0, risen = rigging.position.y, shapes = Look.link(Transform3D(), true)}
 
 # The end of the chain flies up, comes back and goes on swinging from the hook.
 func whip(w: Dictionary, delta: float) -> void:
 	w.age += delta
 	w.due += delta
-	if w.due < (0.0 if w.age < 3 else 0.03) or w.age > 14 and arena.lean.speed.length() < 0.01: # so many links take a while, and the chain is calmer by then
+	var leaves := mood == "lands"
+	if w.due < (0.0 if w.age < 3 or leaves else 0.03) or w.age > 14 and arena.lean.speed.length() < 0.01 and not leaves: # so many links take a while, and the chain is calmer by then
 		return
 	delta = minf(w.due, 0.03)
 	w.due = 0.0
 	if delta <= 0:
 		return
 	var fall: Vector3 = arena.lean.down * 14 * delta * delta
+	var rose: float = rigging.position.y - w.risen # the hook goes up, and the links stay behind until the chain pulls
+	w.risen = rigging.position.y
+	for i in range(1, BEADS) if rose else []:
+		w.points[i].y -= rose
+		w.before[i].y -= rose
 	for i in range(1, BEADS):
 		var now: Vector3 = w.points[i]
 		w.points[i] += (now - w.before[i]) * (1 - 0.6 * delta) + fall
 		w.before[i] = now
 	var ground := -rigging.position.y + 0.08
-	for again in 6:
+	for again in 6 if not leaves else 14:
 		w.points[0] = middle + Vector3.UP * HOOK
 		for i in range(1, BEADS):
 			if w.points[i].y < ground and deck.has_point(Vector2(w.points[i].x, w.points[i].z)):

@@ -249,4 +249,6 @@ func stab(g: Dictionary) -> void:
 				me.shake = maxf(me.shake, 0.45)
 				arena.play("shaft_stick")
 				return
+			if off == 0 and shot.wall and arena.crane:
+				arena.crane.shot(shot.what, shot.end, s.damage)
 			me.maul(shot.dead, s, way))
