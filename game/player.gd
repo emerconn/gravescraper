@@ -474,7 +474,7 @@ func bump(out: Vector3) -> void:
 	neck.speed += Vector3(-by.z * 1.6, 0, by.x * 1.4)
 	arms.speed += by * 1.8 + Vector3.UP * 0.6
 	wrist.speed += Vector3(2.0, by.x * 2, by.x * 2)
-	arena.play("barge")
+	arena.play("air_out")
 
 # It takes a moment to get your weight going, and a step to stop it. Longer with something heavy in your hands.
 func walk(want: Vector3, delta: float) -> Vector3:

@@ -59,9 +59,9 @@ func _init(e: CharacterBody3D, to: Vector3, level: bool, much := 1.0, over := fa
 		if there: # high enough to clear it
 			var secs: float = maxf((there.rim - e.position).dot(there.out), 0.4) / maxf(fast * way.dot(there.out), 1.0)
 			up = clampf((maxf(there.high, 1.1) + 0.55 - 1.1 + 9 * secs * secs) / secs, up, 7.6)
-		arena.play("pounce", chest, e.throat * 1.1, 2)
+		arena.play("diving_cry", chest, e.throat, 0, e)
 	else:
-		arena.play("stumble", e.position, e.throat)
+		arena.play("fast_feet", e.position, e.throat, 0, e)
 
 func step(delta: float) -> void:
 	t += delta
@@ -116,7 +116,7 @@ func run_on(delta: float) -> void:
 		Brink.new(who, there)
 		return
 	if who.is_on_wall() and who.get_wall_normal().dot(way) < -0.4:
-		arena.play("thud", who.position + Vector3.UP)
+		arena.play("skull_wall", who.position + Vector3.UP, 0.84, -4)
 		runs_into(arena, who, who.position + Vector3.UP * 1.3, 0.15, -way)
 		goes_down(-1.0 if arena.map.get(arena.cell_of(who.position + way * 1.2), "#") != "c" else 3.2) # off a wall, but over a crate
 		return
@@ -140,7 +140,7 @@ func drop() -> void:
 		who.parts[0].linear_velocity += way * 1.5
 		who.parts[0].angular_velocity = Vector3.UP.cross(way) * 3.5
 		who.speed_before = who.parts[0].linear_velocity
-	arena.play("backfall", who.position, 1.15)
+	arena.play("cheek_slide", who.position)
 
 # --- Head first ---
 
@@ -237,15 +237,13 @@ static func runs_into(arena: Node3D, who: CharacterBody3D, at: Vector3, hurts: f
 	for k in 3 if hurts > 0.4 else 1:
 		arena.splat(at + normal * 0.03 + Vector3.UP * randf_range(-0.35, 0.2) + normal.cross(Vector3.UP) * randf_range(-0.3, 0.3), normal, randf_range(0.5, 1.1))
 	if hurts > 0.4:
-		arena.play("skull", at, 0.9)
-		arena.play("collision", at)
+		arena.play("skull_wall", at)
 	who.hurt(int(who.max_health * hurts), hurts > 0.4)
 
 func hits(e: CharacterBody3D, share: float) -> void:
 	met.append(e)
 	var at: Vector3 = e.middle()
-	arena.play("plough", e.position, 1.1)
-	arena.play("gore", at)
+	arena.play("wrong_chest", at)
 	arena.spray(at, (way + Vector3.UP * 0.5).normalized(), 2.0)
 	if e.pieces.size() >= 11 and not e.giant: # with its claws, where they'd have gone in your face
 		var back: Vector3 = (who.position - e.position).normalized()

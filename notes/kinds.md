@@ -21,6 +21,8 @@ paths:
 - **Gargoyles** (`gargoyle.gd`) are zombies with every body part, plus wings. `mood` says what they do; only on `ground` does `enemy.gd` move them. While you look at one on its wall (`is_watched`) nothing about it may move, not even its wings: that's the whole fright. It always warns you before it dives (`WAKES`), longer when you aren't looking. `crust` takes all damage before `health` (and hardly grows after floor 15: zombies up there die of what they lose, but stone can't lose anything, and one on floor 102 couldn't be killed), and `shed` swaps every part for its raw twin (`gargoyle_raw` in `bodies.gd`), so don't carve it before that. `pick_perch` finds the walls around you; without any it stays on its feet, so it can't keep a floor from ending.
 - **Rituals** (`rites.gd`, both use `casting` for how far along they are): a summoner sets `frenzy` on every living zombie, a necromancer puts bodies that `can_rise` back together piece by piece (`revival.gd`), then calls `rise_again`. Everyone gets some kind of head back (`patch_head`), because the user wants headshots to work on them. Any hit calls `spoil`. They keep away from you while there's something to do, but come within `CORNERED` and they turn on you (`turn_on_you`; the user). The raised keep every hole and stump. A severed limb knows whose it was (`of` and `pieces` in its meta), and flies back on if it still lies about.
 
+- `--fight=spat,ridden` puts a walker behind the dodge. Acid hisses on the victim. A mouth under a parasite tries to cry out with each bite.
+
 ## Files
 
 | File | What it does |

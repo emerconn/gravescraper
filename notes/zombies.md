@@ -38,6 +38,8 @@ paths:
 - **Rare zombies:** `RARE` in `arena.gd` says from which floor and how many; they're spread over the wave and none are left out. The brute feels little of a body shot, can only be thrown by the strongest guns, and its blows push you away.
 - **The brute** (`brute.gd`) must look like 300 kilos. `going` is how fast it means to go and only changes slowly (`WALKS`, `RUNS`), `surge` lets it fall onto each step, and it only turns so fast, so stepping aside works: it runs into the wall (`bump`), hangs over an edge where any push sends it down (`teeter`), or goes after its own fist (`stumble`). The chest, the knees and both arms hang on springs (`torso`, `sag`, `swings`) and follow late: to make it react, add to their `speed`. `walk` first finds the feet, then sets the hips no higher than the legs reach, then everything above. Hit in the head it holds an arm in front (`guard`), which really stops shots. Shots meet its `outline` first, a roomy box, and only count when `struck` finds a block, because it leans far out of its hull. Badly hurt it goes down on one knee, beats its chest and comes on its knuckles (`wild` goes to 1), straight through crates (`Arena.smash`) and other zombies (`shoulder`).
 
+- In `--fight=miss,duck,plough,barge` the claw crosses your ear in 0.17 s. The body and voice move with the runner. Keep the grunt on the player when a sprint stops at a brute.
+
 ## Files
 
 | File | What it does |

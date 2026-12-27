@@ -20,6 +20,10 @@ const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	acid_past = 4.0, leech_past = 5.0,
+	ear_claws = 4.0, coat_over = 6.0, diving_cry = 6.0, fast_feet = 6.0, cheek_slide = 7.0, skull_wall = 8.0,
+	wrong_chest = 7.0, brute_through = 9.0, side_brush = 5.0, crowd_gasp = 6.0, face_trap = 7.0, blind_bite = 7.0,
+	acid_face = 7.0, elbow_past = 5.0, meat_wall = 5.0, chest_check = 6.0, run_flat = 6.0,
 	car_horn = 9.0, ledge_gust = 5.0, up_on_wall = 7.0, rim_heels = 6.0, belly_rim = 7.0, rim_pebbles = 6.0,
 	last_heel = 6.0, horror_back = 8.0, seam_catch = 5.0, mouth_at_wrist = 6.0, rim_leap = 6.0, shoulders_down = 5.0,
 	long_drop = 23.0, street_glass = 9.0, street_body = 8.0, car_caves = 9.0, pole_folds = 8.0, stall_roof = 9.0,
@@ -116,6 +120,11 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	acid_past = 2.0, leech_past = 3.0,
+	ear_claws = 4.0, coat_over = 4.0, diving_cry = 2.0, fast_feet = 2.0, cheek_slide = 3.0, skull_wall = 5.0,
+	wrong_chest = 4.0, brute_through = 6.0, side_brush = 2.0, crowd_gasp = 0.0, face_trap = 3.0, blind_bite = 1.0,
+	acid_face = 4.0, make_room = 3.0, elbow_past = 1.0, meat_wall = 4.0, air_out = 2.0, chest_check = 3.0,
+	run_flat = 4.0,
 	car_horn = 1.0, ledge_gust = -6.0, up_on_wall = 3.0, rim_heels = 3.0, belly_rim = 4.0, rim_pebbles = -1.0,
 	last_heel = 3.0, horror_back = 3.0, seam_catch = 5.0, mouth_at_wrist = 1.0, seam_strain = 1.0, seam_fails = 3.0,
 	sleeve_free = 5.0, rim_leap = 5.0, shoulders_down = 5.0, long_drop = 2.0, street_glass = 3.0, street_body = 4.0,
@@ -286,6 +295,10 @@ const VOICES := 18 # sounds at once; beyond that the small ones make way
 const SMALL := ["cannon_brass", "belt_brass", "drone_brass", "blood_floor", "feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	acid_past = 2, leech_past = 2,
+	ear_claws = 2, coat_over = 2, diving_cry = 3, fast_feet = 3, cheek_slide = 3, skull_wall = 2, wrong_chest = 3,
+	brute_through = 2, side_brush = 3, crowd_gasp = 3, face_trap = 2, blind_bite = 2, acid_face = 3, make_room = 2,
+	elbow_past = 2, meat_wall = 2, air_out = 1, chest_check = 2, run_flat = 2,
 	car_horn = 5, ledge_gust = 2, up_on_wall = 3, rim_heels = 3, belly_rim = 2, rim_pebbles = 2, last_heel = 2,
 	horror_back = 2, seam_catch = 1, mouth_at_wrist = 2, seam_strain = 1, seam_fails = 1, sleeve_free = 1,
 	rim_leap = 2, shoulders_down = 1, long_drop = 3, street_glass = 2, street_body = 3, car_caves = 3, pole_folds = 2,
@@ -679,6 +692,8 @@ static func recipes() -> Dictionary:
 							[vary(0.053), 0.08, 0.48, 3100, 760, 360, 0.002, 52]],
 						t = [[0, 0.19 if heavy else 0.065, 0.94, vary(217), 54, 0.001, 21 if heavy else 59]]}
 	Foley.voices(r)
+	Foley.missed_face(r)
+	Foley.sideways(r)
 	Foley.at_the_brink(r)
 	Foley.above_your_hand(r)
 	Foley.on_the_rim(r)
@@ -1063,6 +1078,8 @@ static func output(phones: bool) -> void:
 		tone_control.set_band_gain_db(i, 0.0 if phones else [-5.0, -1.5, 2.6, 0.3, 0.0, -0.6][i])
 
 static func bus(sound: String) -> String:
+	if sound in ["ear_claws", "coat_over"]:
+		return "Contact"
 	if sound in ["seam_catch", "seam_strain", "seam_fails", "sleeve_free"]:
 		return "Contact"
 	if sound in ["raised_boot", "fist_high", "crush_glove", "acid_swells", "leg_latch", "leg_bite"]:

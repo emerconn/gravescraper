@@ -1263,6 +1263,7 @@ func gapes(at: Vector3, secs: float) -> void:
 	trunk.speed += Vector3(9, 0, randf_range(-3, 3)) # its head and its shoulders first
 	if not awed or slams:
 		return
+	arena.play("crowd_gasp", mouth(), throat)
 	var roll := randf()
 	if roll < 0.2: # its legs aren't quick enough, and it sits down
 		arena.later.append([get_instance_id(), "launch", [position - at, 2.6]])

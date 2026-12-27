@@ -93,6 +93,7 @@ func eats(at: Vector3) -> void:
 
 # What was meant for your face, in somebody else's.
 func burns(e: CharacterBody3D) -> void:
+	arena.play("acid_face", position)
 	if e.pieces.size() >= 11 and not e.giant:
 		for i: int in [0, 1]:
 			if not e.pieces[i].has("gone"):

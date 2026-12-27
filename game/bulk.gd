@@ -141,7 +141,7 @@ func on_foot(speed: Vector3, wants: bool, delta: float) -> Vector3:
 			free = 0.8
 			for e: Node3D in arena.near(me.position, 1.5):
 				e.stagger(e.position - me.position, 5)
-			arena.play("barge", null, 1.1)
+			arena.play("make_room")
 	return flat + up
 
 # Slowly back it goes, and then to the side it's on already.
@@ -165,7 +165,7 @@ func leans(e: Node3D, out: Vector3, into: float, delta: float) -> float:
 		me.neck.speed.z -= by.x * 0.9
 		me.arms.speed += Vector3(by.x * 0.9, 0.3, 0.5)
 		me.wrist.speed.z -= by.x * 1.8
-		arena.play("shoulder", e.position, 1.08)
+		arena.play("elbow_past", e.position)
 	return GIVES
 
 # To which side of the player's way it is, or the side with more room.
@@ -188,7 +188,7 @@ func runs_into(e: Node3D, out: Vector3, into: float) -> Variant:
 		me.stamina = maxf(me.stamina - BREATH.wall, 0)
 		me.bump(out)
 		me.dash = 0
-		arena.play("thud", e.position, 0.85)
+		arena.play("meat_wall", e.position)
 		e.jolt += Vector3(0.12, randf_range(-0.15, 0.15), 0)
 		return out * 2.2
 	var side := side_of(e, -out)
@@ -208,8 +208,7 @@ func runs_into(e: Node3D, out: Vector3, into: float) -> Variant:
 	me.neck.speed += Vector3(-by.z * 1.5, 0, (me.basis.inverse() * side).x * 1.3) * hard
 	me.arms.speed += (by * 1.6 + Vector3.UP * 0.5) * hard
 	me.wrist.speed += Vector3(1.8, by.x * 2, by.x * 2) * hard
-	arena.play("barge", null, 1.0 if falls else 1.12)
-	arena.play("collision", e.position, 1.1, 0 if falls else -5)
+	arena.play("run_flat" if falls else "chest_check", e.position)
 	return 0.8 if me.dodging > 0 else 0.42 if falls else 0.6
 
 # Off its feet, and over backwards.

@@ -445,7 +445,7 @@ func mount() -> void:
 	leaping = false
 	velocity = Vector3.ZERO
 	prey.strike = 9.0
-	arena.play("clamp", position)
+	arena.play("face_trap", position, prey.throat)
 	arena.spray(position, Vector3.UP, 1.2)
 
 # It eats him alive, and he tears at it and blunders about without seeing a thing.
@@ -468,7 +468,7 @@ func feed(delta: float) -> void:
 	if bite > 0:
 		return
 	bite = EATS.every
-	arena.play("gnaw", position, 0.9)
+	arena.play("blind_bite", position, prey.throat * (1.14 - 0.28 * eats / EATS.most))
 	arena.spray(position + Vector3.UP * 0.2, (head.basis * Vector3(randfn(0, 0.6), 0.6, -1)).normalized(), 1.5)
 	prey.jolt += Vector3(randf_range(0.2, 0.5), randf_range(-0.5, 0.5), randf_range(-0.3, 0.3))
 	prey.wound(1, Vector3(randf_range(-0.12, 0.12), randf_range(-0.12, 0.14), -0.14), 60)

@@ -134,7 +134,7 @@ static func shoulder(p: CharacterBody3D) -> void:
 		if e.get_instance_id() not in p.jarred:
 			p.jarred.append(e.get_instance_id())
 			e.stagger(away, 7)
-			p.arena.play("shoulder", e.position, 1.1)
+			p.arena.play("side_brush", e.middle())
 			p.shake = maxf(p.shake, 0.35)
 
 # How close that was. Your head goes one way and its hand the other, the air of it goes past your ears, and a drop or two gets on
@@ -152,8 +152,7 @@ static func feel(p: CharacterBody3D, it: Node3D, to: Vector3) -> void:
 		p.neck.speed += Vector3(5.5, 0, side * 1.2)
 		p.arms.speed += Vector3(0, -1.6, 1.2)
 		p.shake = maxf(p.shake, 0.5)
-		a.play("whip", eye * Vector3(0, 0.6, -0.4), 0.7, 5)
-		a.play("gale", eye * Vector3(0, 0.6, 0.2), 1.3, -7)
+		a.play("coat_over", eye * Vector3(0, 0.6, -0.4), 1.0, 0, it)
 		a.hud.eyes.land(Vector2(a.hud.eyes.wide * randf_range(0.35, 0.65), randf_range(0.05, 0.3)), randf_range(0.015, 0.03), 0.8, Vector2(0, 0.08))
 		return
 	p.neck.speed += Vector3(1.4, side * 0.8, side * 3.4) # away from it
@@ -162,8 +161,12 @@ static func feel(p: CharacterBody3D, it: Node3D, to: Vector3) -> void:
 	p.wrist.speed += Vector3(1.5, side * 2.2, side * 3.0)
 	p.shake = maxf(p.shake, 0.45)
 	var at := eye * Vector3(side * 0.3, 0.05, -0.35)
-	a.play("whip", at, 0.8, 5)
-	a.play("gale", at, 1.5, -9)
+	if it.is_in_group("acid"):
+		a.play("acid_past", at)
+	elif it.kind == "leech":
+		a.play("leech_past", at)
+	else:
+		a.play("ear_claws", at)
 	var across := eye.basis * Vector3(-side, -0.35, 0.15)
 	var air = a.burst(eye * Vector3(side * 0.45, 0.16, -0.5), Color("8d9296"), 9, 0.007)
 	air.shine = 0

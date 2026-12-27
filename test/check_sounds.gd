@@ -34,6 +34,8 @@ func _initialize() -> void:
 		var a: Node3D = load("res://game/arena.tscn").instantiate()
 		a.need_mouse = false
 		a.tower_seed = 1
+		if scenes[i] in ["miss", "duck", "plough", "spat", "ridden", "barge"]:
+			strip(a) # the same clear lane as slips in test_fps.gd
 		if scenes[i] == "brute_rush":
 			a.Floors.generate(a.tower_seed, 1)[CRATE] = "c" # this floor has no crates
 		root.add_child(a)
@@ -219,6 +221,59 @@ func encounter(a, which: String) -> bool:
 	p.rotation.y = 0
 	await create_timer(0.2).timeout
 	match which:
+		"miss", "duck", "plough":
+			var kind: String = {"miss": "walker", "duck": "runner", "plough": "brute"}[which]
+			var place := Vector3(18, 0, 14 if which == "duck" else 10 if which == "plough" else 8)
+			await dodge_blow(a, p, kind, 0.15 if which == "plough" else 0.12, Vector2.UP if which == "duck" else Vector2.RIGHT, place)
+			if which != "duck":
+				var victim = dummy(a, place + Vector3.FORWARD * (2.8 if which == "plough" else 2.4))
+				victim.health = 100
+				victim.max_health = 100
+			await create_timer(2.4).timeout
+			var expected: Array = {"miss": ["ear_claws", "fast_feet", "wrong_chest"], "duck": ["coat_over", "diving_cry"],
+				"plough": ["brute_through"]}[which]
+			for cue in expected:
+				assert(cue in a.heard, cue)
+		"spat", "ridden":
+			stand_at(a, p, Vector3(18, 0, 8))
+			p.stamina = 1.0
+			p.bare = 99.0
+			var victim = dummy(a, Vector3(18, 0, 5.4))
+			victim.max_health = 100
+			victim.health = 100
+			if which == "spat":
+				var orb = a.Orb.new()
+				orb.arena = a
+				orb.position = p.position + Vector3(0, 1.25, 1.3)
+				orb.aim(p.position + Vector3.UP * 1.25, 6.5)
+				a.game.add_child(orb)
+				await frames(2)
+			else:
+				var bug = a.Leech.new()
+				bug.arena = a
+				bug.position = Vector3(18, 0, 10.6)
+				a.game.add_child(bug)
+				a.alive += 1
+				bug.rising = 0
+				bug.attack = 0.0
+				for i in 200:
+					await physics_frame
+					if bug.flying and bug.leaping:
+						break
+				await frames(4)
+			p.dodge(Vector2.RIGHT)
+			await create_timer(3.24).timeout
+			if which == "spat":
+				assert("acid_past" in a.heard and "acid_face" in a.heard)
+			else:
+				assert("leech_past" in a.heard and "face_trap" in a.heard and "blind_bite" in a.heard)
+		"barge":
+			stand_at(a, p, Vector3(18, 0, 8))
+			for kind in ["walker", "brute"]:
+				var e = dummy(a, p.position + Vector3.BACK, kind)
+				p.bulk.runs_into(e, Vector3.FORWARD, 8)
+				await create_timer(1.4).timeout
+			assert("run_flat" in a.heard and "air_out" in a.heard and "meat_wall" in a.heard)
 		"sleeve", "leap_back":
 			var found: Array = []
 			for rim: Array in rims(a):

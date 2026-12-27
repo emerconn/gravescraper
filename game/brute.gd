@@ -481,7 +481,7 @@ func ploughs() -> void:
 		if e == self or e.boss or e.slams or e.rising > 0 or e.thrown and e.parts:
 			continue
 		trunk.speed.x -= 4
-		arena.play("ram", e.position)
+		arena.play("brute_through", e.position)
 		arena.spray(e.middle(), (way + Vector3.UP * 0.6).normalized(), 2.6)
 		if e.pieces.size() >= 11:
 			e.wound(0, Vector3(0, 0, -0.12), 160)
