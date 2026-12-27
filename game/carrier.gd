@@ -191,7 +191,7 @@ func lays(what: String, at: Transform3D, speed: Vector3, much := 0, id := 0, tol
 	if loot is Belts:
 		loot.scatter(speed)
 	elif loot is Warhead:
-		arena.play("cable_snap", at.origin, 0.8, 2)
+		arena.play("shackle_drops", at.origin)
 	if not told:
 		tell(["lies", what, id, at, speed, much])
 	return loot
@@ -289,7 +289,7 @@ func crack(at: Vector3, ours: bool) -> void:
 		arena.later.append([arena.get_instance_id(), "blast", [at, CRACK.reach, int(CRACK.enemies * arena.Enemy.toughness(maxi(arena.wave, 1))), false]])
 	var off: Vector3 = (at - p.camera.global_position).normalized() * 1.3 # right before the player's eyes the blast would hide everything
 	arena.only_here(func() -> void:
-		arena.show_blast(at, 4.6, "detonate")
+		arena.show_blast(at, 4.6, "dirty_blast")
 		var hot = arena.burst(at + off, Color("ffb347"), 40, 0.42)
 		hot.shine = 3.5
 		hot.fastest = 15
@@ -299,8 +299,7 @@ func crack(at: Vector3, ours: bool) -> void:
 		hot.shrinks = true)
 	for i in 14: # the warhead's filth, soot and shell, piece after piece, because the rest was work enough for this frame
 		arena.later.append([get_instance_id(), "filth_flies" if i < 5 else "shell_flies", [at + off * float(i < 5), i]])
-	arena.play("shrapnel", at)
-	arena.play("wreck", at, 1.1, 3)
+	arena.play("shell_scraps", at)
 	var away: Vector3 = p.position + Vector3.UP - at
 	var far := away.length()
 	p.shake = maxf(p.shake, 2.0 * clampf(1.5 - far / 14, 0, 1))
@@ -372,8 +371,8 @@ func kick_bomb(w: Warhead, hard: bool) -> void:
 			w.collision_mask = 0 # the warhead clears the parapet by a hair, and nothing stops the warhead any more
 			break
 	w.shove(speed)
-	arena.play("punt" if hard else "rebuff", null, 0.8, 2)
-	arena.play("iron_wall", w.position, 1.4, -2)
+	arena.play("shell_boot" if hard else "shell_push")
+	arena.play("shell_knock", w.position, 0.92, -2)
 	arena.player.body.speed += Vector3(0, -0.4, -0.8 if hard else -0.4)
 
 func _physics_process(delta: float) -> void:
@@ -672,7 +671,7 @@ func wade(speed: Vector3) -> void:
 		var off: Vector3 = w.position - arena.player.position
 		if w.mood == "lies" and absf(off.x) < 0.75 and absf(off.z) < 0.75 and off.y < 0.9 and off.y > -0.4 and off.dot(speed) > 0 and w.linear_velocity.length() < speed.length() * 0.7:
 			w.shove(speed * 0.75 + Vector3.UP * 0.2)
-			arena.play("iron_wall", w.position, 1.6, -9)
+			arena.play("shell_knock", w.position, 1.1, -7)
 
 # One of each, to be drawn once while the game loads.
 static func samples() -> Array[Node3D]:

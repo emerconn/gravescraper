@@ -1181,7 +1181,28 @@ func encounter(a, which: String) -> bool:
 			bomb.fuse = 2.0
 			await frames(83)
 			assert("fuse_burn" in a.heard)
-		"convict":
+		"bomb_boot", "split_bomb":
+			stand_at(a, p, Vector3(18, 0, 16))
+			var bomb = a.carriers.lays("bomb", Transform3D(Basis(Vector3.BACK, PI / 2), p.position + Vector3(0, 2.7, -1.3)), Vector3.ZERO, int(which == "split_bomb"))
+			# A flat drop gives one hard blow. A tumbling shell can land in several softer knocks.
+			bomb.knocks = 0.8 # the impact must sound even during a roll
+			bomb.shove(Vector3.DOWN * 4.0)
+			await frames(87)
+			if which == "split_bomb":
+				await frames(75)
+				assert("casing_hiss" in a.heard)
+				bomb.shot()
+				await frames(110)
+				assert("dirty_blast" in a.heard and not get_first_node_in_group("playing_casing_hiss"))
+			else:
+				a.carriers.kick_bomb(bomb, false)
+				await frames(59)
+				a.carriers.kick_bomb(bomb, true)
+				await frames(110)
+				for cue in ["shackle_drops", "shell_push", "shell_boot", "shell_knock", "shell_falls", "shell_roll"]:
+					assert(cue in a.heard, str([cue, a.heard.keys()]))
+				assert("casing_hiss" not in a.heard)
+		"convict", "bomb_fire", "bomb_stop":
 			stand_at(a, p, Vector3(18, 0, 16))
 			a.alive = 100
 			a.carriers.asked = "bomb"
@@ -1192,9 +1213,24 @@ func encounter(a, which: String) -> bool:
 			carrier.ground = 0.0
 			carrier.velocity = Vector3.ZERO
 			carrier.frozen = 0
+			if which == "bomb_fire":
+				carrier.gear.light_fuse()
+				await frames(148)
+				for cue in ["convict_panic", "fuse_flare", "fuse_burn"]:
+					assert(cue in a.heard, str([cue, a.heard.keys()]))
+				return true
+			if which == "bomb_stop":
+				for k in 300:
+					if carrier.gear.split:
+						break
+					await physics_frame
+				carrier.gear.spoil()
+				await frames(58)
+				assert("bomb_returns" in a.heard and "casing_hiss" in a.heard)
+				return true
 			await frames(327)
 			assert("lock_on" not in a.heard)
-			for cue in ["bomb_catch", "convict_roar", "bomb_lift", "bomb_knee", "bomb_shell"]:
+			for cue in ["bomb_catch", "convict_roar", "bomb_lift", "bomb_knee", "bomb_shell", "dirty_blast", "shell_scraps"]:
 				assert(cue in a.heard, str(cue, a.heard.keys()))
 		"axe":
 			stand_at(a, p, Vector3(18, 0, 16))

@@ -506,7 +506,7 @@ func show_bomb(delta: float) -> void:
 	if act < 0 and acted: # the bomb swings back
 		back = 0.0
 		if not e.parts and e.health > 0:
-			arena.play("convict_chain", lamp.global_position, 0.83, 2)
+			arena.play("bomb_returns", lamp.global_position)
 	acted = act >= 0
 	if act >= 0 and not e.parts:
 		was_at = place(act)
@@ -520,6 +520,7 @@ func show_bomb(delta: float) -> void:
 			piece.node.global_transform = e.body.global_transform * was_at.interpolate_with(on_back(), u) * Transform3D(piece.mesh.basis.inverse(), Vector3.ZERO)
 	if split:
 		Warhead.leak(arena, piece.mesh.global_transform, delta)
+		Warhead.hiss(arena, lamp.global_position, back, delta)
 	var far := prey_at().distance_to(e.position)
 	var every := lerpf(0.13, 0.95, clampf((far - 2.2) / 14, 0, 1)) if act < 0 and fuse <= 0 else 0.1
 	var before := beat
@@ -575,8 +576,8 @@ func hears(b: int) -> void:
 # The convict knows what a lit fuse means as well as the player does.
 func light_fuse() -> void:
 	fuse = FUSE
-	arena.play("fizzing", e.position + Vector3.UP * 1.5, 1.2, 4)
-	arena.play("scream", e.position + Vector3.UP, 1.05, 4)
+	arena.play("fuse_flare", e.position + Vector3.UP * 1.5)
+	arena.play("convict_panic", e.position + Vector3.UP, 1.05, 3)
 
 # The chain hangs from under the bomb, and the end of the chain scrapes over the floor behind the convict.
 func drag_chain(delta: float) -> void:

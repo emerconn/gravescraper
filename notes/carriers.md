@@ -22,6 +22,8 @@ paths:
   - `--fight=prize` checks the pulse through a boss, the tear and four sweeps in 1.25 seconds of flight, stone breaking, taking and swapping back, and the swallowed ammunition. A gun jumping from a broken roof has no second tear.
   - What lies about is in `loose`, by the tag of the carrier, and stays until the player climbs on (`leave`): nothing blinks away. What stands in a crate or in the roof falls when the crate or roof breaks (`holds` in `axe.gd`). With friends, whatever takes the gear off the carrier has to use the carrier's tag and tell which pieces are gone (`unload` in `coop.gd`), or there's a second copy left on the dead carrier, and the copy goes off.
 
+- A split casing hisses within eight metres on the back and on the ground. The roll has a cooldown shared with dust and shake. The hard impact still sounds during that cooldown. Short overlapping jets die away when the shell disappears. `--fight=convict,split_bomb,bomb_boot,bomb_fire` checks the dirty blast, a split shell, a loose one and fire.
+
 ## Files
 
 | File | What the file does |

@@ -232,6 +232,7 @@ func _physics_process(delta: float) -> void:
 		arena.play("fuse_burn", beacon.global_position, randf_range(0.94, 1.12))
 	if split:
 		arena.only_here(leak.bind(arena, global_transform, delta))
+		hiss(arena, position, t, delta)
 	if fuse > 0:
 		fuse -= delta
 		if fuse <= 0 and mine():
@@ -267,21 +268,34 @@ func _physics_process(delta: float) -> void:
 		set_off(flat_from(arena.player.position))
 		if mood in ["up", "over"]:
 			return
+	# A roll can still be audible when the shell hits a wall or lands hard.
+	if lost > 5 and knocks > 0 and mood != "held":
+		impact_sound(lost)
 	if lost > 2.2 and knocks <= 0 and mood != "held":
 		knocks = 0.16
 		lands(lost)
 	elif is_rolling() and knocks <= 0:
 		knocks = randf_range(0.3, 0.42)
-		arena.play("casket_skip", position, randf_range(0.65, 0.8), -9)
+		if absf(linear_velocity.y) < 0.7:
+			arena.play("shell_roll", position, randf_range(0.85, 1.05), -4)
 	follow(delta)
+
+# Overlap short jets. A casing can change hands, break or fall between any two jets.
+static func hiss(room: Node3D, at: Vector3, clock: float, delta: float) -> void:
+	if fposmod(clock, 0.227) < delta and room.player.position.distance_squared_to(at) < 64:
+		room.play("casing_hiss", at, randf_range(0.96, 1.04))
 
 func is_rolling() -> bool:
 	return linear_velocity.length() > 0.8 and angular_velocity.length() > 1.2 and mood == "lies"
 
+func impact_sound(hard: float) -> void:
+	var level := linear_to_db(clampf(hard / 9, 0.25, 1.2)) - 1
+	arena.play("shell_falls" if hard > 5 else "shell_knock", position, 0.93 if hard > 5 else 1.08, level)
+
 # The warhead weighs as much as the player does, and the roof knows.
 func lands(hard: float) -> void:
 	var much := clampf(hard / 9, 0.25, 1.2)
-	arena.play("iron_land" if hard > 5 else "iron_wall", position, 1.35 if hard > 5 else 1.5, linear_to_db(much) - 1)
+	impact_sound(hard)
 	arena.only_here(func() -> void:
 		var dust = arena.burst(position + Vector3.DOWN * 0.25, Color("6f675b"), int(12 * much) + 3, 0.16 * much + 0.04)
 		dust.direction = Vector3.UP
@@ -314,7 +328,7 @@ func grab(at: Vector3) -> void:
 	touched = Arena.Enemy.HELD_TIME + 4
 	mood = "held"
 	sleeping = false
-	arena.play("wrench", position, 0.7)
+	arena.play("shell_lift", position)
 
 func throw_to(points: Array, _power: int, stops := true, eye: Variant = null) -> void:
 	held = 0
