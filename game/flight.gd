@@ -205,8 +205,8 @@ func splash(off: Dictionary, much: float) -> void:
 	me.neck.speed += Vector3(1.8, 0, randf_range(-1.2, 1.2))
 	me.arms.speed += Vector3(0, -1.6, 1.4)
 	me.wrist.speed += Vector3(3.2, randf_range(-1, 1), randf_range(-1.5, 1.5))
-	arena.play_for_all("crater", off.at, 1.25, -7)
-	arena.play("whip", null, 0.75, 2)
+	arena.play_for_all("sole_blast", off.at)
+	arena.play("updraft")
 	if much > 0:
 		ring(off.at, off.normal, much)
 	var flash = arena.burst(off.at + off.normal * 0.15, Color(GLOW), 34, 0.09)
@@ -532,8 +532,7 @@ func after(delta: float) -> void:
 
 # Like a sack.
 func drops_dead() -> void:
-	arena.play_for_all("crater", me.position, 0.85)
-	arena.play("collapse")
+	arena.play_for_all("back_sack", me.position)
 	arena.spray(me.position + Vector3.UP * 0.2, Vector3.UP + me.velocity * FLAT * 0.1, 2.0)
 	broken(me.position, Vector3.UP, 0.8)
 	me.shake = maxf(me.shake, 1.4)
@@ -559,14 +558,14 @@ func bumps() -> void:
 	me.shake = maxf(me.shake, 0.8)
 	me.body.speed.y -= 2.0
 	me.neck.speed += Vector3(-2.0, 0, randf_range(-1, 1))
-	arena.play("duct", null, 1.0, -2)
+	arena.play("crown_stop")
 	if arena.shell:
 		arena.shell.wear(me.position + Vector3.UP * 2.2, 70)
 
 # A wall, a crate, the floor: the stone breaks where the player hits, and the player comes down.
 func crash(at: Vector3, normal: Vector3) -> void:
-	arena.play_for_all("crater", at, 1.05, -2)
 	if normal.y <= 0.6: # or `lands` does the ring
+		arena.play_for_all("back_stone", at)
 		ring(at, normal, 1.0)
 	me.shake = maxf(me.shake, 1.6)
 	for e in arena.near(me.position, 2.1):
@@ -582,7 +581,7 @@ func crash(at: Vector3, normal: Vector3) -> void:
 		return
 	me.body.speed += me.basis.inverse() * way * 3.0
 	me.neck.speed += Vector3(-2.6, 0, randf_range(-1.5, 1.5))
-	arena.play("winded_hit", null, 1.0)
+	arena.play("air_lost")
 	goes_on(normal * 2.6 + Vector3.UP * 1.2)
 
 # --- Enemies in the player's way ---
@@ -616,6 +615,7 @@ func rams() -> void:
 # With a blade in the player's hands the blade goes through every enemy the player flies past.
 func cuts(e: Node3D, stats: Dictionary, to: Vector3) -> void:
 	if met.all(func(x: Variant) -> bool: return typeof(x) == TYPE_INT): # the blade is held out for the cut. Friends are numbers, and don't ask what the other entries are: the enemies may be gone
+		arena.play_for_all("blade_flight", middle())
 		me.slash_from = Transform3D(me.gun.basis.orthonormalized(), me.gun.position)
 		me.slash = 0
 		me.combo = me.ONE_ARC
@@ -630,7 +630,7 @@ func cuts(e: Node3D, stats: Dictionary, to: Vector3) -> void:
 func blow(e: Node3D, to: Vector3, hurts: int, bounces := true) -> void:
 	met.append(e)
 	hurts = int(hurts * sqrt(e.toughness(arena.wave)))
-	arena.play("plough", e.position, 1.1)
+	arena.play("heel_row", e.position, randf_range(0.92, 1.14))
 	arena.spray(e.middle(), (to + Vector3.UP * 0.4).normalized(), 1.8)
 	arena.hud.hit_marker(false)
 	me.shake = maxf(me.shake, 0.7)
@@ -650,13 +650,13 @@ func blow(e: Node3D, to: Vector3, hurts: int, bounces := true) -> void:
 		if bursts: # two boots at that speed
 			e.kick = to * 11 + Vector3.UP * 5 + e.random_direction() * 2
 			hurts = e.max_health * 2
-			arena.play_for_all("chest", e.position, 0.9)
+			arena.play_for_all("heel_burst", e.position)
 		arena.later.append([e.get_instance_id(), "hurt", [hurts]])
 		if not bursts: # not in the same step: both are a lot of work
 			arena.later.append([e.get_instance_id(), "launch", [to + e.random_direction() * 0.4, 9 if how == "flies" else 7]])
 		return
 	if bounces and how == "flies" or bounces and how == "leaps" and (me.velocity * FLAT).length() > 6:
-		arena.play_for_all("collision", e.position, 0.8, 2)
+		arena.play_for_all("rib_stop", e.position)
 		me.shake = maxf(me.shake, 1.4)
 		goes_on(-to * 4.2 + Vector3.UP * 4.5)
 
@@ -724,7 +724,7 @@ func lands() -> void:
 		turned = 0.45
 	me.shake = maxf(me.shake, 1.0 + 0.6 * hard)
 	if not room:
-		arena.play_for_all("crater", at, 0.95 if not mine else 1.1, -4)
+		arena.play_for_all("slab_knee", at, lerpf(1.14, 0.91, hard), 6 * (hard - 1))
 	ring(at + me.basis * Vector3(me.fall.side() * 0.12, 0, -0.75), Vector3.UP, hard) # before the player, where the player sees the ring
 	for e in arena.near(at, AROUND * minf(hard, 1.15)):
 		if e.giant or not can_hit(e):

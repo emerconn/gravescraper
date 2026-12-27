@@ -237,6 +237,46 @@ func encounter(a, which: String) -> bool:
 	p.rotation.y = 0
 	await create_timer(0.2).timeout
 	match which:
+		"self_kick", "flight_dead", "ceiling_hit", "flight_wall", "boot_row", "blade_row", "brute_stop":
+			stand_at(a, p, Vector3(18, 0, 20))
+			a.alive = 50
+			p.guns.assign([a.Guns.make("scythe" if which == "blade_row" else "gravity")])
+			p.equip(0)
+			await frames(50)
+			if which in ["self_kick", "flight_dead", "ceiling_hit"]:
+				if which == "ceiling_hit":
+					a.box(a.game, p.position + Vector3.UP * 3.7, Vector3(9, 0.4, 9), null)
+				p.camera.rotation.x = -1.45
+				await frames(8)
+				p.shoot(p.weapon())
+				assert(p.flight.how == "leaps")
+				await frames(12)
+				if which == "flight_dead":
+					a.over = true
+			else:
+				assert(p.flight.lifted(-1, p.position + Vector3.UP * 2.2))
+				await frames(60)
+				if which == "brute_stop":
+					dummy(a, Vector3(18, 0, 28), "brute")
+				elif which == "flight_wall":
+					a.box(a.game, Vector3(18, 2, 26), Vector3(10, 4, 0.4), null)
+				else:
+					for n in 4:
+						dummy(a, Vector3(18, 0, 23 + n * 1.6)).health = 300
+				p.flight.thrown([Vector3(18, 0.95, 30)], true, Vector3(18, 1.6, 16))
+			await frames(174)
+			assert(p.flight.how == "")
+			var expected: Dictionary = {
+				"self_kick": ["sole_blast", "updraft", "slab_knee", "brace_fist", "gear_fall", "knees_up"],
+				"flight_dead": ["back_sack"], "ceiling_hit": ["crown_stop"], "flight_wall": ["back_stone", "air_lost"],
+				"boot_row": ["heel_row", "heel_burst"], "blade_row": ["blade_flight", "blade_tick"],
+				"brute_stop": ["rib_stop", "heavy_knee"]}
+			for cue: String in expected[which]:
+				assert(cue in a.heard, cue + str(a.heard.keys()))
+			if which == "flight_dead":
+				assert("gear_fall" not in a.heard and "knees_up" not in a.heard)
+			if which == "blade_row":
+				assert("heel_burst" not in a.heard)
 		"rope", "rope_fails", "rope_drop", "hurled":
 			stand_at(a, p, Vector3(18, 0, 20))
 			a.alive = 50

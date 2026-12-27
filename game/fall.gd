@@ -155,9 +155,9 @@ func lands(hard: float, speed: Vector3) -> void:
 	slides = (speed * Vector3(1, 0, 1)).limit_length(9) * 0.32
 	me.draw = 0
 	me.safe = maxf(me.safe, 0.15)
-	arena.play("knee", null, 0.85, 4)
-	arena.play("gear_slam", null, 0.9)
-	arena.play("winded_hit", null, 1.1, -5)
+	arena.play("knee", null, pace, -1)
+	arena.play("gear_fall", null, pace, 4 * (hard - 1))
+	arena.play("air_lost", null, pace, -4)
 
 # You come to on your back, somewhere else, with your eyes still shut (edge.gd).
 func comes_to() -> void:
@@ -333,10 +333,10 @@ func step(delta: float) -> void:
 	elif how == "lands":
 		if now.call(0.05):
 			planted = me.position + me.basis * Vector3(side() * 0.12, 0.05, -0.46)
-			arena.play("palm", planted, 0.75, 3)
+			arena.play("brace_fist", planted)
 		if now.call(0.56):
 			planted = null
-			arena.play("stand_up", null, 1.25, -5)
+			arena.play("knees_up", null, pace)
 	elif how == "knocked":
 		if now.call(BACK.knocked):
 			me.shake = maxf(me.shake, 1.1)

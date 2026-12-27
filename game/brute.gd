@@ -398,7 +398,7 @@ func temper(delta: float) -> bool:
 		var was := kneeling
 		kneeling = move_toward(kneeling, float(winded > 0.45), delta * (7 if winded > 0.45 else 3))
 		if was < 0.9 and kneeling >= 0.9:
-			arena.play("kneel", position, 0.78)
+			arena.play("heavy_knee", position)
 			puff(position, 1.4)
 			sag.speed.y -= 1.5
 		going = going.move_toward(Vector3.ZERO, 8 * delta)

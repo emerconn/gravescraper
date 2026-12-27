@@ -29,6 +29,8 @@ paths:
 
 - The gravity rope sounds at the chest. On a friend the glow carries the hum. The light and sound flicker together from 5 s to the break at 7.5 s. `--fight=rope,rope_fails,rope_drop,hurled` checks kicking loose, wearing out, releasing and throwing.
 
+- `--fight=self_kick,ceiling_hit,flight_dead,flight_wall,boot_row,blade_row,brute_stop` covers hard landings and collisions. The first cut starts one whistle. Each body adds a short tear. After a shot into the floor, only the landing breaks the slab.
+
 ## Files
 
 | File | What the file does |

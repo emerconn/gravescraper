@@ -2119,7 +2119,7 @@ func cut_down(e, s: Dictionary, normal: Vector3, way: Vector3) -> void:
 	if e == leech or cuts_load(e, normal):
 		return
 	arena.hud.hit_marker(false)
-	arena.play("slice", null, randf_range(0.9, 1.1)) # in your hands, not over there
+	arena.play("blade_tick" if flight.how in ["leaps", "flies"] else "slice", null, randf_range(0.9, 1.1))
 	arena.spray(blade_through(e), way, 2.4)
 	body.speed.z -= 0.12
 	kick.speed += Vector3(0.5, 0, randf_range(-0.7, 0.7))
