@@ -159,7 +159,7 @@ func past(a, p) -> void:
 	await on_floor(a, 2)
 	var home: Vector3 = p.position
 	# A fight: who lay where, without what.
-	var them := []
+	var fighters := []
 	var spots := []
 	for c: Vector2i in a.map:
 		if a.map[c] == "." and Vector2(c - a.cell_of(home)).length() > 2 and range(9).all(func(k: int) -> bool: return a.map.get(c + Vector2i(k % 3 - 1, k / 3 - 1), " ") in ".S"):
@@ -167,7 +167,7 @@ func past(a, p) -> void:
 	for i in 6:
 		var c: Vector2i = spots[i * spots.size() / 6]
 		var e = dummy(a, a.cell_center(c.x, c.y) + Vector3.UP * a.floor_y(2), ["walker", "runner", "spitter", "brute", "host", "walker"][i])
-		them.append(e)
+		fighters.append(e)
 		if i in [0, 2]:
 			e.sever([3, 0, 4][i], Vector3.UP * 2)
 		e.wound(0, e.pieces[0].mesh.to_global(Vector3(0.1, 0.1, -0.1)), 60)
@@ -195,11 +195,11 @@ func past(a, p) -> void:
 	for k in get_nodes_in_group("pickups"):
 		if a.level.is_ancestor_of(k):
 			k.queue_free()
-	them[1].left = 0.01 # and one body has already sunk into the floor when the player leaves
+	fighters[1].left = 0.01 # and one body has already sunk into the floor when the player leaves
 	await frames(100)
-	check(not is_instance_valid(them[1]) and a.memory.gone.size() == 1, "who has rotted away is remembered (%d)" % a.memory.gone.size())
+	check(not is_instance_valid(fighters[1]) and a.memory.gone.size() == 1, "who has rotted away is remembered (%d)" % a.memory.gone.size())
 	var lay := {}
-	for e in them:
+	for e in fighters:
 		if is_instance_valid(e):
 			lay[e.tag] = [lost(e), e.pieces.map(func(q: Dictionary) -> Variant: return q.mesh.global_transform if not q.has("gone") else null), e.pieces.map(func(q: Dictionary) -> Variant: return q.get("cells"))]
 	var broken: Array = s.broken()
@@ -210,7 +210,7 @@ func past(a, p) -> void:
 	var left: int = a.coffins.size() - 1
 	a.coffin_taken(a.coffins[1]) # the others sink
 	await frames(30)
-	for e in them: # where the bodies lie by now
+	for e in fighters: # where the bodies lie by now
 		if is_instance_valid(e):
 			lay[e.tag][1] = e.pieces.map(func(q: Dictionary) -> Variant: return q.mesh.global_transform if not q.has("gone") else null)
 	a.enter_next()

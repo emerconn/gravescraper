@@ -8,7 +8,7 @@ const WIDE := 3.1 # metres to each side
 const FALLS := 0.35 # seconds until the acid is down
 const POURS := 1.0
 const LASTS := 6.5
-const HURTS := {you = 30, them = 140, bite = 4, bites = 16} # at once, and then every half second in the pool. The zombies' numbers grow with the floor
+const HURTS := {you = 30, zombies = 140, bite = 4, bites = 16} # at once, and then every half second in the pool. The zombies' numbers grow with the floor
 
 static var pools: Array[Mesh] = []
 
@@ -48,10 +48,10 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	time += delta
 	if time < POURS:
-		arena.by_itself(pour)
+		arena.only_here(pour)
 	if time >= FALLS and not landed:
 		landed = true
-		arena.by_itself(land)
+		arena.only_here(land)
 	if not pool:
 		if time > POURS:
 			queue_free()
@@ -103,7 +103,7 @@ func land() -> void:
 		if hit:
 			arena.splat(hit.position, hit.normal, randf_range(0.3, 0.9), Color("5d8a1a"))
 	if ours and pool:
-		arena.rush.deafened(arena.blast.bind(position + Vector3.UP, WIDE + 0.5, int(HURTS.them * arena.Enemy.toughness(arena.wave)), false))
+		arena.rush.deafened(arena.blast.bind(position + Vector3.UP, WIDE + 0.5, int(HURTS.zombies * arena.Enemy.toughness(arena.wave)), false))
 	var you: Vector3 = arena.player.position # anywhere on the acid's way down, because the acid goes through grating
 	if Vector2(you.x - top.x, you.z - top.z).length() < WIDE and you.y < top.y and (not pool or you.y > position.y - 1.6):
 		arena.player.hurt(HURTS.you, top)

@@ -117,11 +117,11 @@ func setup(from: Node3D, city: Node3D) -> void:
 	boxes.material_override = city.shaded(BOXES, {})
 	lights.material_override = city.shaded(LIGHT, {})
 	lights.sorting_offset = -100
-	for it: MultiMeshInstance3D in [boxes, lights]:
-		it.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		it.custom_aabb = AABB(Vector3.ONE * -3000, Vector3.ONE * 6000) # always drawn, or the browser needs another shader for the street the first time the player looks down
-		add_child(it)
-		city.inks.append(it.material_override)
+	for mesh: MultiMeshInstance3D in [boxes, lights]:
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mesh.custom_aabb = AABB(Vector3.ONE * -3000, Vector3.ONE * 6000) # always drawn, or the browser needs another shader for the street the first time the player looks down
+		add_child(mesh)
+		city.inks.append(mesh.material_override)
 	lay_down(city)
 
 # The whole street, for this tower. The numbers of the spots mean the same for every player on the tower.
@@ -435,7 +435,7 @@ func _physics_process(delta: float) -> void:
 			f.node.scale = Vector3.ONE * bigger(f.small - f.at.y, u)
 		if u >= 1:
 			falling.erase(f)
-			arena.by_itself(lands.bind(f))
+			arena.only_here(lands.bind(f))
 	for s in spots:
 		if s.alarm >= 0:
 			ring(s, delta)
@@ -467,7 +467,7 @@ func comes_down(at: Vector3, kind: String) -> void:
 		return
 	var to := where(arena.lean.out_of(at) + Vector3.UP * 3, Vector3.DOWN)
 	fell += 1
-	arena.by_itself(lands.bind({node = null, i = to.i, to = to.at, kind = kind}))
+	arena.only_here(lands.bind({node = null, i = to.i, to = to.at, kind = kind}))
 
 # --- And lands ---
 

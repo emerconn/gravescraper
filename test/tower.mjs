@@ -78,7 +78,7 @@ try {
 	await game.cmd('Page.navigate', {url: url + '?seed=1&cmd=god'});
 	await until('the game loads', () => game.js("location.host && document.readyState === 'complete' && !document.getElementById('status')"), 60000);
 	await sleep(1500);
-	await game.click(1000, 505); // INVITE THE TOWER, on the right wall of your grave
+	await game.click(955, 485); // INVITE THE TOWER, on the right wall of your grave
 	await sleep(3300);
 	const stone = await game.picture();
 	const link = await phone.js(`(async () => { const i = new Image(); i.src = 'data:image/png;base64,${stone}'; await i.decode(); return (await new BarcodeDetector({formats: ['qr_code']}).detect(i))[0]?.rawValue; })()`);
@@ -138,13 +138,13 @@ try {
 	}
 	await sleep(3200);
 	await full();
-	const before = await phone.js('them.size');
+	const before = await phone.js('enemies.size');
 	await phone.drag(from, [you[0] + ahead[0] * 2.4, you[1] + ahead[1] * 2.4], 500);
 	await sleep(1350);
 	await both('a zombie climbs out');
 	await sleep(700);
 	await both('and here the zombies come');
-	if (!slaps && !await phone.js('plan.rig')) await until('there is one more zombie', () => phone.js(`them.size > ${before}`), 4000);
+	if (!slaps && !await phone.js('plan.rig')) await until('there is one more zombie', () => phone.js(`enemies.size > ${before}`), 4000);
 	await full();
 	await phone.finger('touchStart', you[0] + ahead[0] * 2.2, you[1] + ahead[1] * 2.2);
 	await sleep(620);
@@ -197,12 +197,12 @@ try {
 		await until('and slams the door', () => phone.js(`doorState[${door[2]}] === 4`), 4000);
 		await both('the door');
 	}
-	await until('a zombie is out of the ground', () => phone.js("[...them.values()].some(e => !e.rising)"), 20000);
+	await until('a zombie is out of the ground', () => phone.js("[...enemies.values()].some(e => !e.rising)"), 20000);
 	await full();
 	const one = await phone.js("(() => { const c = crowd().filter(c => !c.e.rising)[0]; return [c.sx, c.sy, c.id]; })()");
 	await phone.finger('touchStart', one[0], one[1]);
 	for (let k = 0; k < 8; k++) { await sleep(180); await phone.finger('touchMove', one[0] + k * 7, one[1] - k * 5); }
-	await until('one hangs on strings', () => phone.js(`them.get(${one[2]})?.held`), 4000);
+	await until('one hangs on strings', () => phone.js(`enemies.get(${one[2]})?.held`), 4000);
 	await both('a zombie on strings');
 	await phone.finger('touchEnd');
 	// While the players shop
@@ -237,7 +237,7 @@ try {
 	await game.js('document.exitPointerLock()');
 	await sleep(1500);
 	await both('in the menu');
-	await game.click(1000, 505);
+	await game.click(955, 485);
 	await until('the tower can be thrown out', () => phone.js("trouble === 'out'"), 6000);
 	await sleep(500);
 	await both('thrown out');

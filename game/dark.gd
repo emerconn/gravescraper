@@ -92,9 +92,9 @@ func step(delta: float, deep: float, extra := 0.0) -> String:
 		return "rustle"
 	return ""
 
-func touch(it: Dictionary) -> void:
-	thing = it
-	left = randf_range(STAYS[it.what][0], STAYS[it.what][1])
+func touch(prize: Dictionary) -> void:
+	thing = prize
+	left = randf_range(STAYS[prize.what][0], STAYS[prize.what][1])
 
 # For the console: the named find comes now.
 func brings(what: String) -> void:
@@ -181,9 +181,9 @@ func gun(sort: String) -> Dictionary:
 
 # The lure looks just like a real gun's light.
 func lie() -> Dictionary:
-	var it := gun("packed" if randf() < 0.4 else "wonder")
-	it.what = "lure"
-	return it
+	var lure_gun := gun("packed" if randf() < 0.4 else "wonder")
+	lure_gun.what = "lure"
+	return lure_gun
 
 # The enemies are all dead, and so is whatever was in there: what the player's hand finds then. Never the best, or everybody would wait for the end of the fight.
 func remains(deep: float) -> Dictionary:
@@ -199,7 +199,7 @@ func pocket() -> String:
 	return Kit.UNLOCKS[open.pick_random()] if open and not arena.player.kit.full() else ""
 
 # The light the find gives, or black.
-static func glow(it: Dictionary) -> Color:
-	if it.get("what", "") not in ["steel", "lure"] or it.level == 0 and not Guns.ALL[it.id].has("wonder"):
+static func glow(prize: Dictionary) -> Color:
+	if prize.get("what", "") not in ["steel", "lure"] or prize.level == 0 and not Guns.ALL[prize.id].has("wonder"):
 		return Color.BLACK
-	return Color(Guns.LEVEL_COLORS[it.level]) if it.level else Color(Guns.ALL[it.id].glow)
+	return Color(Guns.LEVEL_COLORS[prize.level]) if prize.level else Color(Guns.ALL[prize.id].glow)

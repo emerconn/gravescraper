@@ -11,12 +11,12 @@ func _initialize() -> void:
 			await lies()
 		"ends":
 			await in_the_middle()
-			await last_ones()
+			await last_zombies()
 		"turns":
 			await one_at_a_time()
 			await not_for_ever()
 			await quiet_ends()
-			await what_it_pays()
+			await reward()
 			await on_the_crane()
 		"bell":
 			await where_bells_hang()
@@ -24,7 +24,7 @@ func _initialize() -> void:
 			await overhead()
 	await finish()
 
-func alive_ones(all := false) -> Array:
+func alive_zombies(all := false) -> Array:
 	return get_nodes_in_group("enemies").filter(func(e): return e.health > 0 and not e.is_queued_for_deletion() and (all or e.rising <= 0))
 
 # Goes to a floor where nobody has come yet.
@@ -68,7 +68,7 @@ func fight(a, every: float, secs := 200.0) -> Dictionary:
 			if R.t > R.breath - 0.1 and seen.out.size() < R.tide + 1:
 				var there: Array = R.lamps.filter(func(l): return R.lies_there(l.at))
 				seen.out.append([there.size(), there.filter(func(l): return burns(l)).size(), R.lamps.filter(func(l): return not R.lies_there(l.at) and burns(l)).size()])
-				seen.stood.append_array(alive_ones().filter(func(e): return e.kind in ["walker", "runner"] and not e.parts and e.getting_up <= 0 and e.reeling <= 0).map(func(e): return Vector2(e.velocity.x, e.velocity.z).length()))
+				seen.stood.append_array(alive_zombies().filter(func(e): return e.kind in ["walker", "runner"] and not e.parts and e.getting_up <= 0 and e.reeling <= 0).map(func(e): return Vector2(e.velocity.x, e.velocity.z).length()))
 		if is_instance_valid(R.last_one) and R.last_one.health > 0 and (R.last_one.final or R.last_one.kind not in R.PLAIN):
 			seen.last = R.last_one.kind
 		next -= 1 / 60.0
@@ -76,7 +76,7 @@ func fight(a, every: float, secs := 200.0) -> Dictionary:
 			alone += 1 / 60.0
 			continue
 		if next <= 0 and R.mood != "breath":
-			var all := alive_ones()
+			var all := alive_zombies()
 			all.sort_custom(func(x, y): return x.position.distance_to(a.player.position) < y.position.distance_to(a.player.position))
 			if all and all[0].position.distance_to(a.player.position) < 16 or all and seen.took > 90:
 				a.slay(all[0])
@@ -152,7 +152,7 @@ func tides() -> void:
 			breaths += int(R.mood == "breath" and was != "breath")
 			was = R.mood
 			if i % 60 == 0 and i > 60 * 12:
-				for e in alive_ones():
+				for e in alive_zombies():
 					if e.tag in g.marks or R.mood == "tide" and randf() < 0.4:
 						a.slay(e)
 			most = maxi(most, R.crowd)
@@ -185,7 +185,7 @@ func comes_to(a, mood: String) -> bool:
 		if a.rush.mood == mood:
 			return true
 		if i % 40 == 0:
-			for e in alive_ones().slice(int(mood == "end" and a.to_spawn == 0)): # with nobody left there's no end, only the next floor
+			for e in alive_zombies().slice(int(mood == "end" and a.to_spawn == 0)): # with nobody left there's no end, only the next floor
 				a.slay(e)
 	return false
 
@@ -246,7 +246,7 @@ func where_you_go() -> void:
 	await begin(a, 6)
 	await comes_to(a, "tide")
 	await frames(60 * 4)
-	for e in alive_ones(true):
+	for e in alive_zombies(true):
 		a.slay(e)
 	var s = dummy(a, p.position + R.side * 10, "summoner")
 	a.alive += 1
@@ -283,7 +283,7 @@ func where_you_go() -> void:
 	await frames(20)
 	R.breaks()
 	await frames(60 * 6)
-	check(R.mood == "end" and alive_ones().any(func(e): return e.kind in ["summoner", "necromancer"] and (e.position.distance_to(p.position) < 5 or e.final)), "at the end nobody stands about any more %s" % [alive_ones().map(func(e): return [e.kind, e.position.distance_to(p.position)])])
+	check(R.mood == "end" and alive_zombies().any(func(e): return e.kind in ["summoner", "necromancer"] and (e.position.distance_to(p.position) < 5 or e.final)), "at the end nobody stands about any more %s" % [alive_zombies().map(func(e): return [e.kind, e.position.distance_to(p.position)])])
 	a.free()
 
 # A breath doesn't always mean the same.
@@ -327,8 +327,8 @@ func lies() -> void:
 		R.cheat(flavour)
 		R.feint = false
 		var came := await watch_tide(a, func() -> void: pass, 14)
-		var them := came.map(func(c: Array): return c[2]).filter(func(e): return is_instance_valid(e))
-		check(came.size() >= R.FEW and them.filter(func(e): return e.kind == {runners = "runner", crawlers = "walker", brute = "brute"}[flavour]).size() == (them.size() if flavour != "brute" else 1) and them.all(func(e): return e.crawling == (flavour == "crawlers")), "a tide of %s (%s)" % [flavour, them.map(func(e): return e.kind)])
+		var arrivals := came.map(func(c: Array): return c[2]).filter(func(e): return is_instance_valid(e))
+		check(came.size() >= R.FEW and arrivals.filter(func(e): return e.kind == {runners = "runner", crawlers = "walker", brute = "brute"}[flavour]).size() == (arrivals.size() if flavour != "brute" else 1) and arrivals.all(func(e): return e.crawling == (flavour == "crawlers")), "a tide of %s (%s)" % [flavour, arrivals.map(func(e): return e.kind)])
 		check(came.all(func(c: Array) -> bool: return c[1] < R.BESIDE + 0.15 or c[0] > 13), "in front of you as well %s" % [came.map(func(c: Array) -> String: return "%.0f m %d" % [c[0], rad_to_deg(c[1])])])
 		s = await fight(a, 0.35, 150)
 		check(a.next != null, "and the floor ends %s" % [s.moods])
@@ -411,7 +411,7 @@ func in_the_middle() -> void:
 	check(a.next != null and not R.dark, "killing all enemies at once ends the floor too")
 	a.free()
 
-func last_ones() -> void:
+func last_zombies() -> void:
 	var a: Node3D = await new_game(true)
 	var R = a.rush
 	var p = a.player
@@ -611,7 +611,7 @@ func bells() -> void:
 	var high := 0.0
 	for i in 60 * 11:
 		await physics_frame
-		for e in alive_ones():
+		for e in alive_zombies():
 			if e.at_bell > 0:
 				there[e.tag] = true
 				high = maxf(high, e.position.y - a.floor_y(a.wave))
@@ -620,10 +620,10 @@ func bells() -> void:
 	# In 48 tries 2 to 9 of the 18 enemies went to the bell, and 4 to 13 to the player. When nearly all 18 stood at the bell, ringing the bell was no risk
 	check(a.to_spawn == 0 and there.size() >= 2 and straight.size() >= 3, "all the enemies come at once, some to the bell first (%d, up to %.1f m high) and the others straight for the player (%d)" % [there.size(), high, straight.size()])
 	var off := func(low: float, high_up: float) -> Array: # who isn't on the floor. An enemy on the edge of the floor or over the edge, pushed there by other enemies, is another matter
-		return alive_ones().filter(func(e): return not e.upset and not e.parts and a.is_roof(e.position) and (e.position.y < a.floor_y(a.wave) + low or e.position.y > a.floor_y(a.wave) + high_up)).map(func(e): return [e.kind, (e.position - Vector3.UP * a.floor_y(a.wave)).snappedf(0.1), e.vaults, e.is_on_floor()])
+		return alive_zombies().filter(func(e): return not e.upset and not e.parts and a.is_roof(e.position) and (e.position.y < a.floor_y(a.wave) + low or e.position.y > a.floor_y(a.wave) + high_up)).map(func(e): return [e.kind, (e.position - Vector3.UP * a.floor_y(a.wave)).snappedf(0.1), e.vaults, e.is_on_floor()])
 	var sank: Array = off.call(-0.3, INF)
 	await frames(60 * 6)
-	var close := alive_ones().filter(func(e): return e.position.distance_to(p.position) < 5).size()
+	var close := alive_zombies().filter(func(e): return e.position.distance_to(p.position) < 5).size()
 	check(close >= 4 and not sank and not off.call(-INF, 0.5), "and then for you (%d, not on the floor: %s, then %s)" % [close, sank, off.call(-0.3, 0.5)])
 	# In time
 	a.slay_all()
@@ -751,35 +751,35 @@ func overhead() -> void:
 		check(not early, "each zombie when the zombie's steps have got there")
 		p.rotation.y = 0
 		await frames(60 * 20)
-		check(U.waiting() == many and alive_ones().all(func(e): return absf(e.position.y - up) < 0.3), "the zombies stay up there for as long as the player likes")
+		check(U.waiting() == many and alive_zombies().all(func(e): return absf(e.position.y - up) < 0.3), "the zombies stay up there for as long as the player likes")
 		check(a.next != null and p.health == 100, "and you can shop")
 		for w in U.there:
-			var head: Vector3 = w.it.pieces[1].mesh.global_position
+			var head: Vector3 = w.zombie.pieces[1].mesh.global_position
 			check(a.stairwell(a.wave).grow(0.25).has_point(Vector2(head.x, head.z)) and head.y < up + 0.7, "one looks down at you from %s" % [(head - Vector3.UP * up).snappedf(0.01)])
 		# Shoot one from below
 		p.guns.assign([a.Guns.make("pistol")])
 		p.endless = true
 		p.equip(0)
 		await frames(40)
-		var it = U.there[1].it
+		var zombie_above = U.there[1].zombie
 		var well: Rect2 = a.stairwell(a.wave)
 		for i in 60 * 8:
 			p.position = Vector3(well.get_center().x, a.floor_y(a.wave) + 0.05, (well.position.y if a.stairs_of(a.wave).up > 0 else well.end.y) - a.stairs_of(a.wave).up * 1.0)
 			p.velocity = Vector3.ZERO
-			aim(p, it.pieces[1].mesh.global_position if is_instance_valid(it) and not it.pieces[1].has("gone") else it.middle())
+			aim(p, zombie_above.pieces[1].mesh.global_position if is_instance_valid(zombie_above) and not zombie_above.pieces[1].has("gone") else zombie_above.middle())
 			if i % 20 < 10:
 				Input.action_press("shoot")
 			else:
 				Input.action_release("shoot")
 			await physics_frame
 			p.fill(p.weapon())
-			if not is_instance_valid(it) or it.health <= 0:
+			if not is_instance_valid(zombie_above) or zombie_above.health <= 0:
 				break
 		Input.action_release("shoot")
-		check(not is_instance_valid(it) or it.health <= 0, "the player can shoot the zombies from below")
+		check(not is_instance_valid(zombie_above) or zombie_above.health <= 0, "the player can shoot the zombies from below")
 		await frames(60 * 2)
 		check(a.next != null and a.alive == many - 1, "and the floor has one enemy less (%d)" % a.alive)
-		check(not is_instance_valid(it) or it.parts and it.parts[0].position.y < up - 0.6, "the dead zombie comes down through the hole (%.1f m)" % (it.parts[0].position.y - up if is_instance_valid(it) and it.parts else -9.0))
+		check(not is_instance_valid(zombie_above) or zombie_above.parts and zombie_above.parts[0].position.y < up - 0.6, "the dead zombie comes down through the hole (%.1f m)" % (zombie_above.parts[0].position.y - up if is_instance_valid(zombie_above) and zombie_above.parts else -9.0))
 		# Going up
 		var foot: float = well.position.y if a.stairs_of(a.wave).up > 0 else well.end.y
 		var way: int = a.stairs_of(a.wave).up
@@ -795,7 +795,7 @@ func overhead() -> void:
 			if a.next == null:
 				break
 			if p.position.y > up - 1.7: # your eyes are over the edge
-				for e in alive_ones():
+				for e in alive_zombies():
 					least = minf(least, e.position.distance_to(p.position))
 		Input.action_release("forward")
 		Input.action_release("sprint")
@@ -806,9 +806,9 @@ func overhead() -> void:
 		var met := false
 		for i in 60 * 9:
 			await physics_frame
-			met = met or alive_ones().any(func(e): return e.position.distance_to(p.position) < 2.4)
-		check(met and U.there.is_empty(), "and then the zombies come %s" % [alive_ones().map(func(e): return "%s %s, %.1f m off, going %.1f m/s%s%s" % [e.kind, (e.position - p.position).snappedf(0.1), e.position.distance_to(p.position), e.velocity.length(), " crawling" if e.crawling else "", " can't see" if not e.sees else ""])])
-		check(alive_ones().all(func(e): return not e.lurks and (e.crawling or absf(e.hull.rotation.x) < 0.1)), "like anybody else")
+			met = met or alive_zombies().any(func(e): return e.position.distance_to(p.position) < 2.4)
+		check(met and U.there.is_empty(), "and then the zombies come %s" % [alive_zombies().map(func(e): return "%s %s, %.1f m off, going %.1f m/s%s%s" % [e.kind, (e.position - p.position).snappedf(0.1), e.position.distance_to(p.position), e.velocity.length(), " crawling" if e.crawling else "", " can't see" if not e.sees else ""])])
+		check(alive_zombies().all(func(e): return not e.lurks and (e.crawling or absf(e.hull.rotation.x) < 0.1)), "like anybody else")
 	# The other floor comes down instead
 	a.tower_seed = 1
 	a.Floors.made.clear()
@@ -822,7 +822,7 @@ func overhead() -> void:
 	p.position = a.by_stairs(0, 3.4) + Vector3.UP * (a.floor_y(a.wave) + 0.05)
 	await frames(60 * 22)
 	var were: int = U.waiting()
-	var gone: Array = U.there.map(func(w: Dictionary): return w.it)
+	var gone: Array = U.there.map(func(w: Dictionary): return w.zombie)
 	a.choose_way(a.Floors.other_way(a.tower_seed, 3))
 	await frames(5)
 	check(were > 1 and a.alive == 0, "the zombies fly off with the floor the zombies wait on (%d)" % were)
@@ -831,7 +831,7 @@ func overhead() -> void:
 	await frames(60 * 22)
 	check(U.waiting() == were and a.alive == were, "and as many wait on the other one (%d)" % U.waiting())
 	# Pulled down here, one is like anybody else
-	var pulled = U.there[0].it
+	var pulled = U.there[0].zombie
 	pulled.grab(p.position + Vector3(0, 2, 0))
 	await frames(60)
 	pulled.held = 0.01
@@ -854,7 +854,7 @@ func overhead() -> void:
 	var hole: Rect2 = a.stairwell(a.wave)
 	p.position = Vector3(hole.get_center().x, a.floor_y(a.wave) + a.FLOOR_H * 0.6, hole.get_center().y)
 	await frames(3)
-	check(U.there.size() == 1 and U.there[0].it.position.distance_to(U.walks[0][1]) > 1.2, "the player goes up, and the zombie is where the player last heard steps")
+	check(U.there.size() == 1 and U.there[0].zombie.position.distance_to(U.walks[0][1]) > 1.2, "the player goes up, and the zombie is where the player last heard steps")
 	a.free()
 
 # --- Which big moment has the turn (stage.gd) ---
@@ -893,7 +893,7 @@ func one_at_a_time() -> void:
 			if rose > 20:
 				break
 		elif i % 20 == 0:
-			var all := alive_ones()
+			var all := alive_zombies()
 			if all:
 				a.slay(all.pick_random())
 	check(giant != null and not too_soon and a.stage.now() == "heap", "the heap waits for the lull (%s)" % R.mood)
@@ -986,7 +986,7 @@ func quiet_ends() -> void:
 		check(took < 7.5 and came == enough, "%s: %.1f s after the last one %s" % ["enough limbs crawl" if enough else "too few", took, "the heap climbs out" if came else "the stairs come"])
 	a.free()
 
-func what_it_pays() -> void:
+func reward() -> void:
 	var a: Node3D = await new_game()
 	var p = a.player
 	p.god = true
@@ -1054,7 +1054,7 @@ func on_the_crane() -> void:
 	for i in 60 * 12:
 		await physics_frame
 		most = maxf(most, a.lean.far)
-		many = maxi(many, alive_ones().size())
+		many = maxi(many, alive_zombies().size())
 	check(many >= 5 and (most > 3 or not over), "and the floor leans with all the enemies (%d, %.1f degrees, a chain of the player's there: %s)" % [many, most, over])
 	var s := await fight(a, 0.4, 200)
 	check(a.next != null and s.last != "", "the floor ends with the last enemy (%d s, %s, %s)" % [s.took, s.last, s.moods])

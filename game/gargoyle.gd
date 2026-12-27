@@ -137,12 +137,12 @@ func show_as(a: int, b: int, delta: float) -> void:
 			thud()
 	since += delta
 	to_at = position
-	look_at_it()
+	look_at_statue()
 	watched = seen
 	flutter(delta)
 
 # While a player looks at the gargoyle, the gargoyle may not move, whichever player the gargoyle is after. So all machines have to know.
-func look_at_it() -> void:
+func look_at_statue() -> void:
 	if Engine.get_process_frames() % 4:
 		return
 	var now := mood == "perch" and is_watched()
@@ -515,14 +515,14 @@ func chip(amount: int) -> void:
 	flinch = 0.5
 	jolt = (jolt + Vector3(0.08, randf_range(-0.12, 0.12), 0)).limit_length(0.4)
 	arena.play("chip", position, randf_range(0.87, 1.11))
-	arena.by_itself(grit.bind(10))
+	arena.only_here(grit.bind(10))
 	var show := ceili((1 - float(maxi(crust, 0)) / crust_full) * seams.size())
 	for i in seams.size():
 		if i < show and not seams[i].visible:
 			seams[i].show()
 			arena.play("fissure", position)
 	if crust <= 0:
-		arena.by_itself(shed)
+		arena.only_here(shed)
 
 # All the stone bursts off at once.
 func shed() -> void:
@@ -628,12 +628,12 @@ func nail(dir: Vector3, fuse: float, power: int) -> void:
 
 func smash(hurts: int) -> void:
 	if crust > 0:
-		arena.by_itself(shed)
+		arena.only_here(shed)
 	super(hurts)
 
 func swept(dir: Vector3) -> void:
 	if crust > 0 and health > 0:
-		arena.by_itself(shed)
+		arena.only_here(shed)
 	super(dir)
 
 func clings_on(amount: int, chance := CLING, waist := false, dir := Vector3.ZERO) -> bool:

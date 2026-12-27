@@ -167,10 +167,10 @@ func _process(_delta: float) -> void:
 	lamp.light_energy = 9 * much * (0.85 + 0.15 * sin(t * 37))
 
 # How the pillar flickers, here and on friends' screens.
-static func show_pillar(it: Node3D, clock: float, much: float) -> void:
+static func show_pillar(light_pillar: Node3D, clock: float, much: float) -> void:
 	for k in 3:
-		var shell: Node3D = it.get_node("shell%d" % k)
+		var shell: Node3D = light_pillar.get_node("shell%d" % k)
 		shell.rotation.y = clock * [2.3, -1.7, 1.1][k]
 		var wide := (1 + 0.12 * sin(clock * [41, 29, 19][k])) * much
 		shell.scale = Vector3(wide, 1, wide)
-	it.get_child(0).scale = Vector3(much, 1, much)
+	light_pillar.get_child(0).scale = Vector3(much, 1, much)

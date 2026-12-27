@@ -156,8 +156,8 @@ static func lying(player: CharacterBody3D) -> Array:
 	return player.get_tree().get_nodes_in_group("staffs").filter(func(b: Lying) -> bool: return not b.is_queued_for_deletion())
 
 static func takes(player: CharacterBody3D, b: Lying) -> void:
-	var it := new(player, b.code, b.global_transform, b.who)
-	if it.over:
+	var ritual := new(player, b.code, b.global_transform, b.who)
+	if ritual.over:
 		return
 	b.queue_free()
 	if player.arena.coop and b.who: # one for everybody
@@ -252,9 +252,9 @@ func hit() -> bool:
 
 func begins() -> void:
 	arena.hud.learn.call("raised")
-	var it := self # the ritual goes on without the player, and then the ritual still has to know where the light was
+	var ritual := self # the ritual goes on without the player, and then the ritual still has to know where the light was
 	begun = true
-	Feud.raises(arena, func() -> Vector3: return it.light)
+	Feud.raises(arena, func() -> Vector3: return ritual.light)
 	me.shake = maxf(me.shake, 0.4)
 
 # The light goes out, the wood and the bones fly apart, and the dead hand falls.

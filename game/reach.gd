@@ -152,7 +152,7 @@ func pace() -> float: # with your arm in there you kneel, and with something in 
 
 func use() -> void:
 	if how in ["bitten", "tug"]:
-		pull_at_it()
+		pull_at_find()
 	elif offers():
 		swaps = true
 	elif got.get("what", "") == "arm" and climbs > 0.05: # the player shakes the arm
@@ -164,7 +164,7 @@ func use() -> void:
 # V. The scythe and everything else the player can swing hit the arm without this function (`knocked`).
 func hit() -> bool:
 	if offers():
-		throw_it()
+		throw_find()
 		return true
 	if clings() and me.weapon().has("away"): # with nothing but your fist
 		if tore > 0.45:
@@ -179,8 +179,8 @@ func says() -> String:
 	if clings():
 		return "[V] %s the hand off your arm" % ("Tear" if me.weapon().has("away") else "Cut" if me.weapon().stats.get("mode") == "swing" else "Knock") if away > 0.4 else ""
 	if offers():
-		var it := name_of(got)
-		return "[F] Take the %s for your %s" % [it, name_of(loses())] if worse() else "[V] Throw the %s away" % it
+		var prize := name_of(got)
+		return "[F] Take the %s for your %s" % [prize, name_of(loses())] if worse() else "[V] Throw the %s away" % prize
 	if how != "in":
 		return ""
 	var what: String = dark.thing.get("what", "")
@@ -232,7 +232,7 @@ func worse() -> bool:
 	return Dark.worth(loses().id, loses().level) > Dark.worth(got.id, got.level)
 
 # At the enemies.
-func throw_it() -> void:
+func throw_find() -> void:
 	given = true
 	var way: Vector3 = me.aim_way()
 	var speed: Vector3 = me.velocity + way * 15 + Vector3.UP * 1.6
@@ -514,16 +514,16 @@ func take_out() -> void:
 
 # You've let go of F: with whatever is there.
 func close_hand() -> void:
-	var it: Dictionary = dark.thing
-	var alive := is_alive(it.get("what", ""))
-	if not it or alive and dark.breath > 0: # all you want now is your arm
+	var prize: Dictionary = dark.thing
+	var alive := is_alive(prize.get("what", ""))
+	if not prize or alive and dark.breath > 0: # all you want now is your arm
 		take_out()
 		return
 	if alive:
-		bitten(it.what if it.what != "lure" else dark.lives)
+		bitten(prize.what if prize.what != "lure" else dark.lives)
 		return
-	got = it
-	if it.what == "hair":
+	got = prize
+	if prize.what == "hair":
 		dark.heads += 1
 	else:
 		arena.hud.learn.call("took")
@@ -571,7 +571,7 @@ func leave() -> void:
 	if not flees:
 		arena.city.dim = 1.0
 	if got:
-		show_it()
+		show_arm()
 		arena.play("arm_yank", null, 0.78)
 
 # You weren't quick enough, and your hand is still in there.
@@ -672,7 +672,7 @@ func comes_out(delta: float) -> void:
 				if swaps or not worse() and away >= SWAPS or arena.is_cleared() and not worse(): # yes
 					away = maxf(away, KEEPS.steel - 0.3)
 				elif worse() and away >= ASKS:
-					throw_it()
+					throw_find()
 					return
 				else:
 					return
@@ -764,7 +764,7 @@ func lets_fall() -> void:
 	if not is_instance_valid(prop):
 		return
 	if got.what == "hair": # the head goes on looking at the player
-		drop_it(me.velocity - me.camera.global_basis.z * 4.5 + Vector3.UP * 1.6)
+		drop_find(me.velocity - me.camera.global_basis.z * 4.5 + Vector3.UP * 1.6)
 		arena.play("toss", null, 0.8)
 		me.torso.speed.y -= 1.0
 
@@ -805,7 +805,7 @@ func hurt() -> void:
 		me.hurt(mini(CHEWS.damage, me.health - 1), rim(), true) # the biting wears the player down, but never kills the player
 
 # F, again and again.
-func pull_at_it() -> void:
+func pull_at_find() -> void:
 	grip += RIP
 	stir.speed += Vector3(randf_range(-0.8, 0.8), randf_range(-0.4, 0.8), -1.9)
 	moves.speed += Vector3(randf_range(-0.3, 0.3), 0.3, 1.5)
@@ -1057,7 +1057,7 @@ func cut(sound: String) -> void:
 	over()
 
 # Right through the arm, and the arm is off.
-func shoots_it() -> void:
+func shoots_into_box() -> void:
 	var out: Vector3 = -me.gun.global_basis.z.normalized()
 	gore(arena, held_end(), out, 3.0)
 	arena.spray(held_end() + out * 1.1, out, 1.8)
@@ -1069,13 +1069,13 @@ func shoots_it() -> void:
 	over()
 
 func drop_arm(speed: Vector3) -> void:
-	drop_it(speed)
+	drop_find(speed)
 	arena.play("club_free", null, 1.16, -3)
 	prop.queue_free()
 	prop = null
 
 # The arm or the head lies about like any other, for friends too.
-func drop_it(speed: Vector3) -> void:
+func drop_find(speed: Vector3) -> void:
 	to_pieces(arena, prop, speed)
 	if arena.coop:
 		arena.coop.net.tell("falls", [got.what, 0, speed])
@@ -1091,7 +1091,7 @@ static func to_pieces(arena: Node3D, what: Node3D, speed: Vector3) -> void:
 			arena.gib_body(m, part.global_transform, part.get_aabb(), speed + Vector3(randfn(0, 0.8), 0, randfn(0, 0.8)))
 
 # From where the player's gun would be to where the gun is then: on that arm.
-func aims_at_it(hip: Transform3D) -> Transform3D:
+func aims_into_box(hip: Transform3D) -> Transform3D:
 	if against <= 0 or not clings() or not is_instance_valid(prop):
 		return hip
 	var eyes: Transform3D = me.camera.global_transform.affine_inverse()
@@ -1209,7 +1209,7 @@ func spot() -> Transform3D:
 
 # --- What's in the box ---
 
-func show_it() -> void:
+func show_arm() -> void:
 	prop = thing(got)
 	if not prop:
 		return
@@ -1218,11 +1218,11 @@ func show_it() -> void:
 	me.add_child(prop)
 
 # What's visible of the find, for the player and for friends (mate.gd).
-static func thing(it: Dictionary) -> Node3D:
+static func thing(prize: Dictionary) -> Node3D:
 	var root := Node3D.new()
-	match it.what:
+	match prize.what:
 		"steel":
-			var gun := Guns.displayed(it.id, it.level, 0.66)
+			var gun := Guns.displayed(prize.id, prize.level, 0.66)
 			gun.position.x = 0.2 # the player has the gun by the end of the barrel
 			root.add_child(gun)
 		"rounds":
@@ -1234,11 +1234,11 @@ static func thing(it: Dictionary) -> Node3D:
 					one.add_child(Arena.mesh_box(part[0], Arena.matte(Color(part[1])) if part[1] else Arena.glow(Color("ff6a1a"), 1.6), Vector3(0, 0, part[2])))
 				root.add_child(one)
 		"rag":
-			if it.id:
-				var toy := Kit.model(it.id) if it.id not in ["apache", "mech"] else Kit.Gunship.flare_model()
+			if prize.id:
+				var toy := Kit.model(prize.id) if prize.id not in ["apache", "mech"] else Kit.Gunship.flare_model()
 				toy.position = Vector3(0.08, 0.09, 0)
 				toy.scale *= 0.75
-				if it.id == "drone":
+				if prize.id == "drone":
 					Kit.Quad.fold(toy, 0)
 				root.add_child(toy)
 			else:
@@ -1251,11 +1251,11 @@ static func thing(it: Dictionary) -> Node3D:
 		"hair":
 			var skull := MeshInstance3D.new()
 			skull.name = "skull"
-			skull.mesh = Bodies.model("walker", it.get("look", 1), "head").mesh
+			skull.mesh = Bodies.model("walker", prize.get("look", 1), "head").mesh
 			skull.material_override = Arena.flesh
 			skull.position = Vector3(0, -0.34, 0.02)
 			skull.scale = Vector3.ONE * 0.8
-			for at: Vector3 in Bodies.model("walker", it.get("look", 1), "head").eyes:
+			for at: Vector3 in Bodies.model("walker", prize.get("look", 1), "head").eyes:
 				skull.add_child(Arena.mesh_box(Bodies.Faces.EYE, Arena.glow(Color("ffd23a"), 3), at))
 			root.add_child(skull)
 			for i in 7:

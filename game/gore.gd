@@ -166,9 +166,9 @@ static func mesh_of(arrays: Array) -> ArrayMesh:
 static func dress(m: MeshInstance3D, piece: Dictionary, cells: PackedByteArray) -> void:
 	var id := m.get_instance_id()
 	later(arrays.bind(snapshot(piece, cells)), func(made: Array) -> void:
-		var it: MeshInstance3D = instance_from_id(id)
-		if it:
-			it.mesh = mesh_of(made))
+		var mesh_node: MeshInstance3D = instance_from_id(id)
+		if mesh_node:
+			mesh_node.mesh = mesh_of(made))
 
 # --- Blocks ---
 

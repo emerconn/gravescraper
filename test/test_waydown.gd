@@ -57,9 +57,9 @@ func up_again(a, p) -> void:
 	a.city.shaft.position.y = 0
 	a.city.sky.show()
 	a.lean.reset()
-	for it: Node in [a.debt, a.rest]:
-		it.process_mode = Node.PROCESS_MODE_INHERIT
-		it.show()
+	for system: Node in [a.debt, a.rest]:
+		system.process_mode = Node.PROCESS_MODE_INHERIT
+		system.show()
 	a.level.show()
 	p.collision_mask = a.SOLID | a.FENCE
 	p.dragged = Vector3.ZERO

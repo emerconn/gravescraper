@@ -205,24 +205,24 @@ static func lump() -> ArrayMesh:
 func _init(from: Node3D) -> void:
 	arena = from
 	name = "ruins"
-	for it: Array in [[shards, "shard", SHARDS, null], [clouds, "cloud", CLOUDS, lump()], [grits, "grit", GRITS, null]]:
-		it[0].multimesh = many(it[2], it[3])
-		it[0].material_override = look(it[1])
-		it[0].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		it[0].custom_aabb = AABB(Vector3.ONE * -500, Vector3.ONE * 1000)
-		add_child(it[0])
+	for swarm: Array in [[shards, "shard", SHARDS, null], [clouds, "cloud", CLOUDS, lump()], [grits, "grit", GRITS, null]]:
+		swarm[0].multimesh = many(swarm[2], swarm[3])
+		swarm[0].material_override = look(swarm[1])
+		swarm[0].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		swarm[0].custom_aabb = AABB(Vector3.ONE * -500, Vector3.ONE * 1000)
+		add_child(swarm[0])
 
 # What the browser has to have drawn once before the drawing is needed (warm_up in arena.gd).
 static func samples() -> Array:
 	var all := []
 	for of: Array in [["shard", null], ["cloud", lump()], ["grit", null]]:
-		var it := MultiMeshInstance3D.new()
-		it.multimesh = many(1, of[1])
-		it.multimesh.visible_instance_count = 1
-		it.multimesh.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 0.1), Vector3.ZERO))
-		it.multimesh.set_instance_color(0, Color.GRAY)
-		it.material_override = look(of[0], {clock = 1.0})
-		all.append(it)
+		var sample := MultiMeshInstance3D.new()
+		sample.multimesh = many(1, of[1])
+		sample.multimesh.visible_instance_count = 1
+		sample.multimesh.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 0.1), Vector3.ZERO))
+		sample.multimesh.set_instance_color(0, Color.GRAY)
+		sample.material_override = look(of[0], {clock = 1.0})
+		all.append(sample)
 	all.append(Arena.mesh_box(Vector3.ONE * 0.1, look("shaft")))
 	return all
 
@@ -273,14 +273,14 @@ func new_floor(y: float, lights: Array) -> void:
 # Light that comes up out of a hole. at: the middle of the hole, on the floor, and how far down and up the light goes.
 func shaft(on: Node3D, at: Vector3, size: Vector2, down: float, up: float, much := 1.0, color := Color(1, 0.72, 0.36)) -> MeshInstance3D:
 	var m := look("shaft", {sill = down / (down + up), much = much, color = Vector3(color.r, color.g, color.b)})
-	var it := Arena.mesh_box(Vector3.ONE, m, at + Vector3.UP * (up - down) / 2)
-	it.scale = Vector3(size.x, down + up, size.y)
-	it.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	on.add_child(it)
+	var beam := Arena.mesh_box(Vector3.ONE, m, at + Vector3.UP * (up - down) / 2)
+	beam.scale = Vector3(size.x, down + up, size.y)
+	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	on.add_child(beam)
 	shafts.append(m)
 	if shafts.size() > 14: # floors that are long gone
 		shafts.pop_front()
-	return it
+	return beam
 
 func lit_by(material: ShaderMaterial) -> void:
 	material.set_shader_parameter("clock", clock)
@@ -301,7 +301,7 @@ func _process(delta: float) -> void:
 		all.sort_custom(func(a: Vector4, b: Vector4) -> bool: return here.distance_squared_to(Vector3(a.x, a.y, a.z)) < here.distance_squared_to(Vector3(b.x, b.y, b.z)))
 		all.resize(LAMPS)
 		near_you = PackedVector4Array(all.map(func(l: Variant) -> Vector4: return l if l is Vector4 else Vector4.ZERO))
-	for it in [shards, clouds, grits]:
-		lit_by(it.material_override)
+	for swarm in [shards, clouds, grits]:
+		lit_by(swarm.material_override)
 	for m in shafts:
 		m.set_shader_parameter("clock", clock)

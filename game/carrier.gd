@@ -17,7 +17,7 @@ const Prize := preload("res://game/prize.gd")
 const Gear := preload("res://game/gear.gd")
 const ALL := Gear.ALL
 const WHO := Gear.WHO
-const CRACK := {reach = 5.8, hurts = 72, least = 10, them = 260}
+const CRACK := {reach = 5.8, hurts = 72, least = 10, enemies = 260}
 const COMPANY := [3, 3, 2, 4] # so many more come with the warhead, there and further up, or there'd be nobody to burn
 const GENTLE := 4 # floors on which a player who has never met a carrier gets to know the rest of the game first
 const DRY := 0.3 # share of all the player's bullets still left
@@ -73,7 +73,7 @@ func brings(floor_number: int) -> String:
 # hung with bullets comes.
 func helps() -> bool:
 	if not arena.rest.fights() and (not arena.goal or arena.goal.done or arena.rush.mood != "stream") or arena.rush.clock < helped + AGAIN or worn.any(func(g: Gear) -> bool: return g.what == "ammo") \
-			or loose.values().any(func(it: Variant) -> bool: return is_instance_valid(it) and it is Belts):
+			or loose.values().any(func(loot: Variant) -> bool: return is_instance_valid(loot) and loot is Belts):
 		return false
 	var left := 0.0
 	var full := 0.0
@@ -163,41 +163,41 @@ func lays(what: String, at: Transform3D, speed: Vector3, much := 0, id := 0, tol
 		id = randi()
 	if loose.has(id) and is_instance_valid(loose[id]):
 		return null
-	var it: Node3D
+	var loot: Node3D
 	at = Transform3D(at.basis.orthonormalized(), at.origin)
 	match what:
 		"bomb":
-			it = Warhead.new()
-			it.transform = at
-			it.linear_velocity = speed
-			it.angular_velocity = Vector3(randfn(0, 2), randfn(0, 1), randfn(0, 2))
-			it.touched = 0.0 if told else 4.0
-			it.split = much & 1 == 1
-			it.fuse = clampf((much >> 1) / 10.0, 0, Gear.FUSE)
+			loot = Warhead.new()
+			loot.transform = at
+			loot.linear_velocity = speed
+			loot.angular_velocity = Vector3(randfn(0, 2), randfn(0, 1), randfn(0, 2))
+			loot.touched = 0.0 if told else 4.0
+			loot.split = much & 1 == 1
+			loot.fuse = clampf((much >> 1) / 10.0, 0, Gear.FUSE)
 		"axe":
-			it = Axe.Lying.new()
-			it.bites = clampi(much, 0, Axe.LASTS - 1)
-			it.transform = at
-			it.speed = speed
+			loot = Axe.Lying.new()
+			loot.bites = clampi(much, 0, Axe.LASTS - 1)
+			loot.transform = at
+			loot.speed = speed
 		"ammo", "heap":
-			it = Belts.new()
-			it.share = 1.0 if much == 0 else 0.5
-			it.swallowed = what == "heap"
-			it.position = at.origin
-	it.arena = arena
-	it.id = id
-	loose[id] = it
-	arena.game.add_child(it)
-	if it is Belts:
-		it.scatter(speed)
-	elif it is Warhead:
+			loot = Belts.new()
+			loot.share = 1.0 if much == 0 else 0.5
+			loot.swallowed = what == "heap"
+			loot.position = at.origin
+	loot.arena = arena
+	loot.id = id
+	loose[id] = loot
+	arena.game.add_child(loot)
+	if loot is Belts:
+		loot.scatter(speed)
+	elif loot is Warhead:
 		arena.play("cable_snap", at.origin, 0.8, 2)
 	if not told:
 		tell(["lies", what, id, at, speed, much])
-	return it
+	return loot
 
-func gone(it: Node3D) -> void:
-	loose.erase(it.id)
+func gone(loot: Node3D) -> void:
+	loose.erase(loot.id)
 
 # What a warhead is like, as one number.
 static func state(split: bool, fuse: float) -> int:
@@ -219,14 +219,14 @@ func died(e: Node3D) -> void:
 	var swept: bool = arena.city.kaboom.sweeping() and e.wave == arena.city.kaboom.count
 	match gear.what:
 		"bomb":
-			if gear.on_him():
+			if gear.still_worn():
 				var at := gear.at_rest()
 				var speed: Vector3 = e.parts[0].linear_velocity if e.parts else e.velocity
 				gear.takes_off()
 				if not swept:
 					lays("bomb", at, speed + Vector3.UP * 1.5, state(gear.split, gear.fuse), e.tag)
 		"axe":
-			if gear.on_him():
+			if gear.still_worn():
 				var at := gear.at_rest()
 				gear.takes_off()
 				lays("axe", at, e.away() * 1.5 + Vector3.UP * 4 + Vector3(randfn(0, 1), 0, randfn(0, 1)), 0, e.tag)
@@ -286,9 +286,9 @@ func cook(id: int, at: Vector3, on: Node3D, told := false) -> void:
 func crack(at: Vector3, ours: bool) -> void:
 	var p = arena.player
 	if ours:
-		arena.later.append([arena.get_instance_id(), "blast", [at, CRACK.reach, int(CRACK.them * arena.Enemy.toughness(maxi(arena.wave, 1))), false]])
+		arena.later.append([arena.get_instance_id(), "blast", [at, CRACK.reach, int(CRACK.enemies * arena.Enemy.toughness(maxi(arena.wave, 1))), false]])
 	var off: Vector3 = (at - p.camera.global_position).normalized() * 1.3 # right before the player's eyes the blast would hide everything
-	arena.by_itself(func() -> void:
+	arena.only_here(func() -> void:
 		arena.show_blast(at, 4.6, "detonate")
 		var hot = arena.burst(at + off, Color("ffb347"), 40, 0.42)
 		hot.shine = 3.5
@@ -319,7 +319,7 @@ func crack(at: Vector3, ours: bool) -> void:
 		p.fall.knocked(away)
 
 func filth_flies(at: Vector3, i: int) -> void:
-	arena.by_itself(func() -> void:
+	arena.only_here(func() -> void:
 		if i < 3:
 			var filth = arena.burst(at + Vector3.UP * 0.4, [Color("1c1815"), Color("3a3322"), Color("6a5a1c")][i], 34, [0.48, 0.34, 0.2][i])
 			filth.direction = Vector3.UP
@@ -351,18 +351,18 @@ func flash(way: Vector3) -> void:
 
 # An explosion, near whatever lies there.
 func blasted(at: Vector3, reach: float, damage: int) -> void:
-	for it in loose.values():
-		if is_instance_valid(it) and it is Warhead and damage >= Warhead.TOUGH and it.position.distance_to(at) < reach:
-			it.shot()
-		elif is_instance_valid(it) and it is Belts and damage >= 50 and it.middle_of().distance_to(at) < reach:
-			it.burns()
+	for loot in loose.values():
+		if is_instance_valid(loot) and loot is Warhead and damage >= Warhead.TOUGH and loot.position.distance_to(at) < reach:
+			loot.shot()
+		elif is_instance_valid(loot) and loot is Belts and damage >= 50 and loot.middle_of().distance_to(at) < reach:
+			loot.burns()
 
 # Loose things the gravity gun takes along.
 func to_grab(at: Vector3, aimed: Vector3, reach: float) -> Array:
 	return get_tree().get_nodes_in_group("warheads").filter(func(w: Node3D) -> bool: return w.mood in ["lies", "held"] and minf(w.position.distance_to(at), w.position.distance_to(aimed)) < reach)
 
 # Your boot, or your hand. hard: over a parapet, if you're right in front of one.
-func kick_it(w: Warhead, hard: bool) -> void:
+func kick_bomb(w: Warhead, hard: bool) -> void:
 	var way: Vector3 = -arena.player.basis.z
 	var speed := way * (7.5 if hard else 5.2) + Vector3.UP * (2.6 if hard else 0.3)
 	for far: float in [0.8, 1.6, 2.4] if hard else []:
@@ -383,7 +383,7 @@ func _physics_process(delta: float) -> void:
 			worn.erase(g)
 		else:
 			g.ticks(delta)
-	arena.by_itself(func() -> void:
+	arena.only_here(func() -> void:
 		for g in worn:
 			g.show(delta))
 
@@ -397,10 +397,10 @@ func leave() -> void:
 # Nothing lies about any more. Returns whether there was a warhead.
 func clear() -> bool:
 	var left := false
-	for it in loose.values():
-		if is_instance_valid(it):
-			left = left or it is Warhead
-			it.queue_free()
+	for loot in loose.values():
+		if is_instance_valid(loot):
+			left = left or loot is Warhead
+			loot.queue_free()
 	loose.clear()
 	cooking.clear()
 	skulls.clear()
@@ -428,7 +428,7 @@ func below() -> void:
 	for k in 26:
 		var at: Vector3 = p.position + Vector3(randfn(0, 6), 0.05, randfn(0, 6))
 		if arena.is_roof(at):
-			arena.by_itself(func() -> void:
+			arena.only_here(func() -> void:
 				var dust = arena.burst(at, Color("6f675b"), 6, 0.2)
 				dust.direction = Vector3.UP
 				dust.spread = 20
@@ -494,13 +494,13 @@ func stands(id: int, at: Transform3D, gun: Dictionary, told := false) -> void:
 # --- Only one player can have the gear ---
 
 # The player wants what lies there. The leading player's machine decides, or two players would have the gear.
-func wants(it: Node3D) -> void:
+func wants(loot: Node3D) -> void:
 	if not arena.coop:
-		it.taken(true)
+		loot.taken(true)
 	elif arena.coop.leads():
-		give(it, arena.coop.net.me)
+		give(loot, arena.coop.net.me)
 	else:
-		tell(["wants", it.id])
+		tell(["wants", loot.id])
 
 # The same for an axe still in the executioner's skull.
 func wants_skull(tag: int) -> void:
@@ -521,9 +521,9 @@ func pulls(tag: int, who: int) -> void:
 	if axe and not axe.loose and is_instance_valid(axe.from) and axe.from.tag == tag:
 		axe.decided(who == arena.coop.net.me)
 
-func give(it: Node3D, to: int) -> void:
-	tell(["given", it.id, to])
-	it.taken(to == arena.coop.net.me)
+func give(loot: Node3D, to: int) -> void:
+	tell(["given", loot.id, to])
+	loot.taken(to == arena.coop.net.me)
 
 # --- For friends ---
 
@@ -545,23 +545,23 @@ func hear(from: int, v: Array) -> void:
 				var e: Node3D = arena.coop.anyone(rest[1])
 				if e and e.gear:
 					e.gear.takes_off()
-				var it := lays(rest[0], rest[2], rest[3].limit_length(40), rest[4], rest[1], true)
-				if it is Warhead and e: # the convict may still be chained to the warhead
-					it.tow = e
+				var loot := lays(rest[0], rest[2], rest[3].limit_length(40), rest[4], rest[1], true)
+				if loot is Warhead and e: # the convict may still be chained to the warhead
+					loot.tow = e
 		"goes":
-			var it: Node3D = loose.get(rest[0]) if rest.size() == 3 and rest[0] is int else null
-			if it is Warhead and is_place(rest[1]) and fits.call([rest[2]], [TYPE_VECTOR3]):
-				it.goes = {at = rest[1], speed = rest[2].limit_length(60)}
-				it.touched = 0.0
+			var warhead: Node3D = loose.get(rest[0]) if rest.size() == 3 and rest[0] is int else null
+			if warhead is Warhead and is_place(rest[1]) and fits.call([rest[2]], [TYPE_VECTOR3]):
+				warhead.goes = {at = rest[1], speed = rest[2].limit_length(60)}
+				warhead.touched = 0.0
 		"up", "over":
-			var it: Node3D = loose.get(rest[0]) if rest.size() == 3 and rest[0] is int else null
-			if it is Warhead and is_place(rest[1]) and fits.call([rest[2]], [TYPE_VECTOR3]):
-				it.global_transform = rest[1]
+			var warhead: Node3D = loose.get(rest[0]) if rest.size() == 3 and rest[0] is int else null
+			if warhead is Warhead and is_place(rest[1]) and fits.call([rest[2]], [TYPE_VECTOR3]):
+				warhead.global_transform = rest[1]
 				if v[0] == "over":
-					it.linear_velocity = rest[2].limit_length(60)
-					it.over_the_edge()
+					warhead.linear_velocity = rest[2].limit_length(60)
+					warhead.over_the_edge()
 				elif (rest[2] * Vector3(1, 0, 1)).length() > 0.5:
-					it.goes_up((rest[2] * Vector3(1, 0, 1)).normalized())
+					warhead.goes_up((rest[2] * Vector3(1, 0, 1)).normalized())
 		"cooks":
 			if fits.call(rest, [TYPE_INT, TYPE_VECTOR3]):
 				var e: Node3D = arena.coop.anyone(rest[0])
@@ -571,7 +571,7 @@ func hear(from: int, v: Array) -> void:
 		"clang":
 			var e: Node3D = arena.coop.anyone(rest[0]) if fits.call(rest, [TYPE_INT]) else null
 			if e and e.gear:
-				arena.by_itself(e.gear.clang)
+				arena.only_here(e.gear.clang)
 		"fuse":
 			var e: Node3D = arena.coop.anyone(rest[0]) if fits.call(rest, [TYPE_INT]) else null
 			if e and e.gear and e.gear.what == "bomb":
@@ -579,10 +579,10 @@ func hear(from: int, v: Array) -> void:
 		"crack":
 			if fits.call(rest, [TYPE_VECTOR3]) or fits.call(rest, [TYPE_VECTOR3, TYPE_INT]):
 				crack(rest[0], false)
-				var it: Variant = loose.get(rest[1]) if rest.size() == 2 else null
-				if is_instance_valid(it) and it is Warhead: # the convict cracked this warhead
-					gone(it)
-					it.queue_free()
+				var warhead: Variant = loose.get(rest[1]) if rest.size() == 2 else null
+				if is_instance_valid(warhead) and warhead is Warhead: # the convict cracked this warhead
+					gone(warhead)
+					warhead.queue_free()
 		"armed":
 			if fits.call(rest, [TYPE_INT, TYPE_STRING]) and rest[1] in Prize.wonders() and arena.coop.roll.has(rest[0]) and arena.coop.roll[rest[0]].boss:
 				arm(arena.coop.roll[rest[0]], rest[1])
@@ -590,15 +590,15 @@ func hear(from: int, v: Array) -> void:
 			if fits.call(rest, [TYPE_VECTOR3]) and is_instance_valid(prize):
 				prize.flies_to(rest[0])
 		"wants":
-			var it: Node3D = found(rest[0]) if fits.call(rest, [TYPE_INT]) and arena.coop.leads() else null
-			if it:
-				give(it, from)
+			var pickup: Node3D = found(rest[0]) if fits.call(rest, [TYPE_INT]) and arena.coop.leads() else null
+			if pickup:
+				give(pickup, from)
 			elif fits.call(rest, [TYPE_INT]) and arena.coop.leads() and (skulls.has(rest[0]) or arena.coop.roll.has(rest[0])):
 				give_skull(rest[0], from)
 		"given":
-			var it: Node3D = found(rest[0]) if fits.call(rest, [TYPE_INT, TYPE_INT]) else null
-			if it:
-				it.taken(rest[1] == arena.coop.net.me)
+			var pickup: Node3D = found(rest[0]) if fits.call(rest, [TYPE_INT, TYPE_INT]) else null
+			if pickup:
+				pickup.taken(rest[1] == arena.coop.net.me)
 			elif fits.call(rest, [TYPE_INT, TYPE_INT]):
 				pulls(rest[0], rest[1])
 		"stands":
@@ -611,16 +611,16 @@ func hear(from: int, v: Array) -> void:
 func found(id: int) -> Node3D:
 	if is_instance_valid(prize) and prize.id == id and prize.on == null:
 		return prize
-	var it: Variant = loose.get(id)
-	return it if is_instance_valid(it) and it is Axe.Lying else null
+	var loot: Variant = loose.get(id)
+	return loot if is_instance_valid(loot) and loot is Axe.Lying else null
 
 # For a friend who comes in later.
 func list() -> Array:
 	var all := []
 	for id: int in loose:
-		var it: Variant = loose[id]
-		if is_instance_valid(it):
-			all.append(["bomb" if it is Warhead else "axe" if it is Axe.Lying else "heap" if it.swallowed else "ammo", id, it.global_transform if not it is Belts else Transform3D(Basis(), it.middle_of()), Vector3.ZERO, it.bites if it is Axe.Lying else state(it.split, it.fuse) if it is Warhead else int(it.share < 1)])
+		var loot: Variant = loose[id]
+		if is_instance_valid(loot):
+			all.append(["bomb" if loot is Warhead else "axe" if loot is Axe.Lying else "heap" if loot.swallowed else "ammo", id, loot.global_transform if not loot is Belts else Transform3D(Basis(), loot.middle_of()), Vector3.ZERO, loot.bites if loot is Axe.Lying else state(loot.split, loot.fuse) if loot is Warhead else int(loot.share < 1)])
 	if is_instance_valid(prize):
 		var g: Dictionary = prize.gun
 		all.append(["prize", prize.id, prize.global_transform, prize.global_position, prize.weapon] if not g else ["stands", prize.id, prize.global_transform, Vector3.ZERO, [g.id, g.level, g.get("fit", ""), g.ammo, g.reserve]])
@@ -664,7 +664,7 @@ func boots() -> bool:
 func meets_boot(id: int) -> void:
 	var w: Variant = loose.get(id)
 	if is_instance_valid(w) and w.mood == "lies":
-		kick_it(w, true)
+		kick_bomb(w, true)
 
 # The player walks into a warhead, and the warhead rolls out of the way.
 func wade(speed: Vector3) -> void:

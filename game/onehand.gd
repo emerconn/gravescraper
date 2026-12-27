@@ -162,7 +162,7 @@ func racks() -> void:
 	me.kick.speed += Vector3(0.6, 1.0, 1.6)
 	me.shove.speed += Vector3(0.3, 0.2, 0.8)
 	if me.holds.has("throat"):
-		me.holds.on.throat.bites_on_it()
+		me.holds.on.throat.bites_captive()
 
 # The minigun hangs down and tears up what's in front of you.
 func chews(at: Vector3, out: Vector3) -> void:

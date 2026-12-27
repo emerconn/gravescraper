@@ -604,7 +604,7 @@ func paint_ammo() -> void:
 	var p = arena.player
 	var g: Dictionary = p.weapon()
 	var s: Dictionary = g.stats
-	var now := in_it()
+	var now := in_magazine()
 	fired = fired * exp(-ago * 11)
 	if g.id != gun_was:
 		gun_was = g.id
@@ -676,7 +676,7 @@ func runs_low() -> float:
 	return clampf(1 - float(g.ammo) / maxf(g.stats.mag * 0.3, 1.01), 0, 1)
 
 # What's in the magazine, which fills up as you reload.
-func in_it() -> int:
+func in_magazine() -> int:
 	var p = arena.player
 	var g: Dictionary = p.weapon()
 	if p.reloading <= 0:
@@ -845,11 +845,11 @@ func watcher(at: Vector2, w: Dictionary, big: float, close: float, awake: bool) 
 	var last: bool = is_instance_valid(arena.rush.last_one) and arena.rush.last_one.final
 	var glow := Color("ffd23a").lerp(Color("ff5a2a"), clampf(close * 1.4 - 0.7, 0, 1) * 0.7) if not last else Color("ff2412")
 	for side: float in [-1.0, 1.0]:
-		var round_it: float = w.turn + side * 0.46 # where that eye is on the head, from the side that the player sees
-		var flat := cos(round_it)
+		var round_head: float = w.turn + side * 0.46 # where that eye is on the head, from the side that the player sees
+		var flat := cos(round_head)
 		if flat < 0.12: # the head is looking the other way
 			continue
-		var x := sin(round_it) * 9.0
+		var x := sin(round_head) * 9.0
 		ink.draw_circle(Vector2(x, 7.5), 5.5 if not last else 8.0, Color(glow, 0.16 * close))
 		ink.draw_rect(Rect2(x - 2.2 * flat, 6, 4.4 * flat, 2.6 + close), Color(glow, 0.55 + 0.45 * close))
 		ink.draw_rect(Rect2(x - 0.8 * flat + sin(t * 1.3) * 1.2 * flat, 6.4, 1.5 * flat, 1.8 + close), Color(0.1, 0.02, 0))
@@ -951,8 +951,8 @@ func paint_side() -> void:
 	var under: float = ink.size.y - 20 - 98 * shows.get("ammo", 0.0) # over what's in your gun
 	var at := Vector2(ink.size.x - 16 + 30 * (1 - seen), under)
 	if seen > 0:
-		for it: Array in carried():
-			at.y -= label(at, it[0], it[1], it[2], seen, low and it[3])
+		for row: Array in carried():
+			at.y -= label(at, row[0], row[1], row[2], seen, low and row[3])
 	at.x = ink.size.x - 16
 	if seen > 0 and at.y < under:
 		signs.takes("side", Rect2(at.x - 200, at.y, 216, under - at.y))
@@ -967,15 +967,15 @@ func paint_side() -> void:
 			ink.draw_rect(Rect2(at.x - width - 92, at.y - 17, 82, 7), INK)
 			ink.draw_rect(Rect2(at.x - width - 91, at.y - 16, 80 * full[1], 5), Color("ff8a2a") if ready else Color("b0522a"))
 			at.y -= 26
-	for it: Array in lasting(): # what's still up there for you
-		var d: Node3D = it[0]
+	for helper: Array in lasting(): # what's still up there for you
+		var d: Node3D = helper[0]
 		var id: String = d.name.rstrip("0123456789")
 		var share := clampf(d.left / d.LASTS, 0, 1)
 		var short := share < 0.2 and fmod(time, 0.4) < 0.2
-		var width := text(at - Vector2(0, 8), Shop.Kit.ALL[id].name, 14, Color(BONE, it[1]), 1, plain, 5)
-		ink.draw_rect(Rect2(at.x - width - 92, at.y - 17, 82, 7), Color(INK, INK.a * it[1]))
-		ink.draw_rect(Rect2(at.x - width - 91, at.y - 16, 80 * share, 5), Color(Color("ff4a38") if short else Color(Shop.Kit.ALL[id].color), it[1]))
-		at.y -= 26 * it[1]
+		var width := text(at - Vector2(0, 8), Shop.Kit.ALL[id].name, 14, Color(BONE, helper[1]), 1, plain, 5)
+		ink.draw_rect(Rect2(at.x - width - 92, at.y - 17, 82, 7), Color(INK, INK.a * helper[1]))
+		ink.draw_rect(Rect2(at.x - width - 91, at.y - 16, 80 * share, 5), Color(Color("ff4a38") if short else Color(Shop.Kit.ALL[id].color), helper[1]))
+		at.y -= 26 * helper[1]
 
 # What the levers of the iron coffin do, for as long as the player is inside (the user). How the coffin is doing is on the coffin's gauges.
 func paint_levers() -> void:
@@ -985,8 +985,8 @@ func paint_levers() -> void:
 	var worn: bool = suit.mood == "worn"
 	var seen := clampf(suit.t * 5, 0, 1) if worn else 1.0
 	var at := ink.size - Vector2(16 - 30 * (1 - seen), 20)
-	for it: Array in [["F", "climb out"], ["R", "blow up the coffin"], ["C", "ram enemies"], ["SPACE", "jets"], ["RIGHT", "grab. Let go: throw. Keep on: crush"], ["CLICK", "cannon"]].slice(0 if worn else 2): # there's no way back once the coffin is going up
-		at.y -= label(at, it[0], it[1], AMBER, seen, false)
+	for lever: Array in [["F", "climb out"], ["R", "blow up the coffin"], ["C", "ram enemies"], ["SPACE", "jets"], ["RIGHT", "grab. Let go: throw. Keep on: crush"], ["CLICK", "cannon"]].slice(0 if worn else 2): # there's no way back once the coffin is going up
+		at.y -= label(at, lever[0], lever[1], AMBER, seen, false)
 	signs.takes("levers", Rect2(at.x - 380, at.y, 396, ink.size.y - at.y))
 	if not worn:
 		text(at + Vector2(-8, -16) + Vector2(randf_range(-2, 2), randf_range(-2, 2)), "THE COFFIN IS GOING UP", 48, AMBER if fmod(time, 0.24) < 0.12 else Color("ff2a1c"), 1)

@@ -1,7 +1,7 @@
 // Nouns only: no comment, note, test message or text in the game may say a pronoun, because the user can't tell who or what a pronoun means.
 //   node test/check_words.mjs                 every pronoun in the repo, with the file and the line (part of the suite `notes`)
 //   node test/check_words.mjs game/edge.gd    only in these files
-// Code itself is left alone: the test looks at comments, at sentences in quotes and at Markdown. Words in `backticks` are names, and don't count.
+// The test looks at comments, at sentences in quotes, at Markdown, and at the names of variables and functions: no `over_it`, no `them`.
 import {execFileSync} from 'node:child_process';
 import {lstatSync, readFileSync} from 'node:fs';
 import {relative, resolve} from 'node:path';
@@ -43,8 +43,9 @@ export function texts(file, t) {
 		if (!js && c === '#' && (gd || !i || /\s/.test(t[i - 1]))) { all.push([i + 1, end(i)]); i = end(i); continue; }
 		if (js && t.startsWith('//', i) && t[i - 1] !== ':') { all.push([i + 2, end(i)]); i = end(i); continue; }
 		if (js && t.startsWith('/*', i)) { const e = t.indexOf('*/', i); lines(i + 2, t.slice(i + 2, e)); i = e + 2; continue; }
-		if (t.startsWith('"""', i)) { // a shader
+		if (t.startsWith('"""', i)) { // a long text, or a shader
 			const e = t.indexOf('"""', i + 3);
+			if (!/[{;]/.test(t.slice(i, e))) { lines(i + 3, t.slice(i + 3, e)); i = e + 3; continue; }
 			for (const m of t.slice(i + 3, e).matchAll(/\/\/([^\n]*)/g)) all.push([i + 5 + m.index, i + 5 + m.index + m[1].length]);
 			i = e + 3; continue;
 		}
@@ -76,16 +77,23 @@ if (import.meta.filename === process.argv[1]) {
 	process.chdir(root);
 	const ignored = /\.(uid|tscn|import)$|assetsignore|_headers$|^test\/check_words\.mjs$/;
 	const files = asked.length ? asked : ['game', 'web', 'test', 'notes', '.github', '.codex', '.'].flatMap(d => list(d));
+	const alone = new Set(words.replaceAll("'", '_').split('|'));
 	let wrong = 0;
 	for (const f of files) {
 		if (ignored.test(f) || lstatSync(f).isSymbolicLink()) continue;
 		const t = readFileSync(f, 'utf8');
+		const code = [...Array(t.length)].map((_, k) => t[k]);
 		for (const [a, b] of texts(f, t)) {
 			const bad = pronouns(t.slice(a, b));
+			for (let k = a; k < b; k++) if (code[k] !== '\n') code[k] = ' ';
 			if (bad.length && wrong++ < (process.env.ALL ? 1e9 : 40)) console.log(`FAIL words: ${f}:${t.slice(0, a).split('\n').length} says "${bad.join('", "')}", so nobody knows who or what is meant. Write the noun: ${t.slice(a, b).trim().slice(0, 120)}`);
 		}
+		if (!/\.(gd|m?js|html)$/.test(f) || f.endsWith('shapes.gd')) continue;
+		for (const m of code.join('').matchAll(/(?<![\w$%@])[A-Za-z_]\w*/g)) {
+			if (m[0].toLowerCase().split('_').some(part => alone.has(part)) && wrong++ < (process.env.ALL ? 1e9 : 40)) console.log(`FAIL words: ${f}:${t.slice(0, m.index).split('\n').length} has a name with a pronoun: ${m[0]}. Name the variable or function after a noun`);
+		}
 	}
-	console.log(wrong ? `FAIL words: ${wrong} texts with pronouns` : 'PASS words: no pronoun in any comment, note or text');
+	console.log(wrong ? `FAIL words: ${wrong} texts and names with pronouns` : 'PASS words: no pronoun in any comment, note, text or name');
 	process.exit(wrong ? 1 : 0);
 }
 // Every file git knows or would take.

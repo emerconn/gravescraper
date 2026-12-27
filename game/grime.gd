@@ -45,7 +45,7 @@ func step(delta: float) -> void:
 	tells(me.flash_mesh.global_position, me.aim_way(), 1 - arena.cover * 0.85)
 
 func tells(muzzle: Vector3, way: Vector3, sky: float) -> void:
-	var it := Armory.paint()
-	it.set_shader_parameter("muzzle", Vector4(muzzle.x, muzzle.y, muzzle.z, hot))
-	it.set_shader_parameter("barrel", way)
-	it.set_shader_parameter("been", Vector4(blood, old, rain, sky))
+	var paint := Armory.paint()
+	paint.set_shader_parameter("muzzle", Vector4(muzzle.x, muzzle.y, muzzle.z, hot))
+	paint.set_shader_parameter("barrel", way)
+	paint.set_shader_parameter("been", Vector4(blood, old, rain, sky))

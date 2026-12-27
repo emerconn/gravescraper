@@ -180,7 +180,7 @@ func step() -> void:
 
 # Whether this is an enemy that has hold of the player, or that the player has hold of: the player's guns and friends leave that enemy alone.
 func keeps(e: Node3D) -> bool:
-	return e == me.leech or e == me.reach.bug or has("throat") and on.throat.it == e
+	return e == me.leech or e == me.reach.bug or has("throat") and on.throat.captive == e
 
 # F, while something has the player: true if the holder knew what to do with F.
 func use() -> bool:

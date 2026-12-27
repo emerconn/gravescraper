@@ -213,11 +213,11 @@ func reassemble(delta: float, t: float) -> void:
 				revivals[e] = Revival.new(e)
 				if arena.coop:
 					arena.coop.net.tell("raise", [tag, e.tag, revivals[e].base, revivals[e].facing])
-			arena.by_itself(revivals[e].step.bind(t, delta))
+			arena.only_here(revivals[e].step.bind(t, delta))
 		else: # blown up, or gone
 			working_on.remove_at(i) # by number: what's freed can't be looked for
 			if e in revivals:
-				arena.by_itself(revivals[e].drop)
+				arena.only_here(revivals[e].drop)
 				revivals.erase(e)
 	if not lives_here():
 		return
@@ -227,7 +227,7 @@ func reassemble(delta: float, t: float) -> void:
 		return
 	if t >= 1:
 		for e in working_on:
-			arena.by_itself(revivals[e].finish)
+			arena.only_here(revivals[e].finish)
 		revivals.clear()
 		arena.play("unearth", mouth(), throat)
 		stop_casting()

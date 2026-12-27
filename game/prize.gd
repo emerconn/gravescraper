@@ -42,11 +42,11 @@ static func wonders() -> Array:
 
 # The gun alone. The back end is stuck in something, and what the player knows the gun by, the muzzle or the blade, points out along z.
 func build() -> void:
-	var it := Guns.model(weapon, gun.get("level", 0), false, gun.get("fit", ""))
-	var size := Guns.extent(it)
+	var model := Guns.model(weapon, gun.get("level", 0), false, gun.get("fit", ""))
+	var size := Guns.extent(model)
 	var big := minf(LONG / size.size.z, 2.0)
-	it.transform = Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * big), Vector3(0, -size.get_center().y, size.end.z) * big + Vector3.FORWARD * 0.14) # that far in
-	look.add_child(it)
+	model.transform = Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * big), Vector3(0, -size.get_center().y, size.end.z) * big + Vector3.FORWARD * 0.14) # that far in
+	look.add_child(model)
 	add_child(look)
 	long = size.size.z * big
 	color = Color(Guns.ALL[weapon].glow) if not gun else Color(gun.stats.get("glow", Guns.ALL[weapon].get("glow", "ffd8a0")))
@@ -97,7 +97,7 @@ func _physics_process(delta: float) -> void:
 	elif lying and Engine.get_physics_frames() % 20 == 0:
 		still_stands()
 	if Engine.get_physics_frames() % 8 == 0:
-		arena.by_itself(glows)
+		arena.only_here(glows)
 
 # While the gun is in the boss.
 func sticks(delta: float) -> void:
@@ -148,7 +148,7 @@ func flies_to(spot: Vector3) -> void:
 	was_big = global_basis.get_scale().x
 	to = spot
 	if is_instance_valid(on):
-		arena.by_itself(arena.spray.bind(global_position, (spot - global_position).normalized() + Vector3.UP, 4.0))
+		arena.only_here(arena.spray.bind(global_position, (spot - global_position).normalized() + Vector3.UP, 4.0))
 	arena.play("rip_down", global_position, 1.0, 4)
 	arena.play("extract", global_position, 0.7, 4)
 	on = null
@@ -164,7 +164,7 @@ func fly(delta: float) -> void:
 	position = from.origin.lerp(to, u) + Vector3.UP * 4 * high * u * (1 - u)
 	turned += delta * 11
 	basis = (from.basis * Basis(Vector3(1, 0.3, 0.2).normalized(), turned)).scaled_local(Vector3.ONE * lerpf(was_big, 1.0, smoothstep(0.2, 1, u)))
-	arena.by_itself(func() -> void:
+	arena.only_here(func() -> void:
 		var tail = arena.burst(position, color, 4, 0.07)
 		tail.shine = 3.0
 		tail.life = 0.5
@@ -175,7 +175,7 @@ func fly(delta: float) -> void:
 		arena.play("monument_hit", to, 0.9, 4)
 		arena.play("jar_full", to, 0.9)
 		arena.player.shake = maxf(arena.player.shake, 0.7)
-		arena.by_itself(func() -> void:
+		arena.only_here(func() -> void:
 			arena.Enemy.Boss.Wreck.cracks(arena, to + Vector3.UP * 0.01, 1.3)
 			var ring = arena.burst(to + Vector3.UP * 0.1, color, 40, 0.07)
 			ring.shine = 3

@@ -18,7 +18,7 @@ func carry(a, p) -> void:
 	await ugly(a, p)
 	await awed(a, p)
 	await left_behind(a, p) # from here on on other floors, with walls
-	await indoors_with_it(a, p)
+	await indoors_with_bomb(a, p)
 	await prizes(a, p)
 	await swaps(a, p)
 
@@ -38,9 +38,9 @@ func carrier(a, at: Vector3, what: String, stands := true):
 	return e
 
 func fresh(a, p, at := HERE) -> void:
-	for it in a.carriers.loose.values():
-		if is_instance_valid(it):
-			it.free()
+	for loot in a.carriers.loose.values():
+		if is_instance_valid(loot):
+			loot.free()
 	a.carriers.loose.clear()
 	a.carriers.cooking.clear()
 	for w in get_nodes_in_group("warheads") + get_nodes_in_group("axes") + get_nodes_in_group("piles"):
@@ -221,12 +221,12 @@ func warheads(a, p) -> void:
 	kabooms = a.city.kaboom.count
 	var cracked = warhead(a)
 	await frames(60)
-	var near_it = dummy(a, cracked.position * Vector3(1, 0, 1) + Vector3(1.5, 0, 0))
+	var near_zombie = dummy(a, cracked.position * Vector3(1, 0, 1) + Vector3(1.5, 0, 0))
 	p.position = Vector3(18, 0, -9)
 	var leaks: bool = cracked.split
 	cracked.shot()
 	await frames(20)
-	check(leaks and a.city.kaboom.count == kabooms and warhead(a) == null and near_it.health < 100000, "but the carrier has split the warhead, and a split warhead is only good for a dirty bang")
+	check(leaks and a.city.kaboom.count == kabooms and warhead(a) == null and near_zombie.health < 100000, "but the carrier has split the warhead, and a split warhead is only good for a dirty bang")
 	# A clean kill: the warhead falls off, rolls, and lies there
 	fresh(a, p)
 	kabooms = a.city.kaboom.count
@@ -466,7 +466,7 @@ func cooked(a, p) -> void:
 	fresh(a, p)
 	use_up(p)
 	var e = carrier(a, Vector3(18, 0, 10), "ammo")
-	var near_him = dummy(a, Vector3(19.5, 0, 10.5))
+	var near_zombie = dummy(a, Vector3(19.5, 0, 10.5))
 	var far_off = dummy(a, Vector3(16, 0, 12))
 	await frames(2)
 	e.wound(11, Vector3(0, 0, -0.2), 35)
@@ -478,7 +478,7 @@ func cooked(a, p) -> void:
 		if p.health == 100:
 			a.carriers.cook(900 + i, p.position + Vector3(0.6, 1.0, 1.2), null)
 			await frames(140)
-	check(near_him.health + far_off.health < 200000 and p.health < 100 and p.health > 40, "the bullets fly everywhere: that hurts the zombies (%d) and you (%d)" % [200000 - near_him.health - far_off.health, 100 - p.health])
+	check(near_zombie.health + far_off.health < 200000 and p.health < 100 and p.health > 40, "the bullets fly everywhere: that hurts the zombies (%d) and you (%d)" % [200000 - near_zombie.health - far_off.health, 100 - p.health])
 	p.position = HERE # or the player would have the ammo before the ammo lies there
 	use_up(p)
 	await frames(20)
@@ -634,8 +634,8 @@ func axes(a, p) -> void:
 	# A zombie right before the player: a tap cuts the zombie at once, and with V kept down the axe is away after that
 	await keeps.call(0.5)
 	check(p.holds.has("axe"), "and the axe is still there")
-	var him = dummy(a, p.position + Vector3(0, 0, 1.4))
-	him.health = 100000
+	var zombie = dummy(a, p.position + Vector3(0, 0, 1.4))
+	zombie.health = 100000
 	await frames(3)
 	p.axe.swing = 9.0
 	Input.action_press("melee")
@@ -645,7 +645,7 @@ func axes(a, p) -> void:
 	Input.action_release("melee")
 	await frames(20)
 	check(not p.holds.has("throat") and not p.holds.has("axe"), "and with V kept down the axe is in your belt after that")
-	him.free()
+	zombie.free()
 	await keeps.call(0.5)
 	# Whatever else wants that hand
 	var throat = dummy(a, p.position + Vector3(0, 0, 1.4))
@@ -730,8 +730,8 @@ func axes(a, p) -> void:
 
 # An axe in your hand, whole.
 func armed(a, p) -> void:
-	var it = a.carriers.lays("axe", Transform3D(Basis(), p.position + Vector3(0, 1, 1)), Vector3.ZERO)
-	it.taken(true)
+	var laid_axe = a.carriers.lays("axe", Transform3D(Basis(), p.position + Vector3(0, 1, 1)), Vector3.ZERO)
+	laid_axe.taken(true)
 	await frames(40)
 
 func chops(a, p) -> void:
@@ -780,10 +780,10 @@ func chops(a, p) -> void:
 	await frames(2)
 	# Through the floor
 	fresh(a, p)
-	var it = a.carriers.lays("axe", Transform3D(Basis(), p.position + Vector3(0, 1, 1.0)), Vector3.ZERO)
+	var laid_axe = a.carriers.lays("axe", Transform3D(Basis(), p.position + Vector3(0, 1, 1.0)), Vector3.ZERO)
 	await frames(60)
-	check(it.stuck and p.grabs.what == "axe", "one that stands before you, you can take (%s, %s, %s)" % [it.stuck, p.grabs.what, it.global_position - p.position])
-	it.global_position.y -= 3
+	check(laid_axe.stuck and p.grabs.what == "axe", "one that stands before you, you can take (%s, %s, %s)" % [laid_axe.stuck, p.grabs.what, laid_axe.global_position - p.position])
+	laid_axe.global_position.y -= 3
 	await frames(1)
 	check(p.grabs.what != "axe", "but not through the floor")
 
@@ -877,7 +877,7 @@ func left_behind(a, p) -> void:
 	check(shook > 1.4 and a.city.kaboom.count == kabooms and p.health == 100, "the warhead goes off in the empty floor below, which you only feel (%.1f)" % shook)
 
 # Where there are doors, crates and walls.
-func indoors_with_it(a, p) -> void:
+func indoors_with_bomb(a, p) -> void:
 	fresh(a, p)
 	p.guns.assign([a.Guns.make("pistol")])
 	p.equip(0)
@@ -986,8 +986,8 @@ func swaps(a, p) -> void:
 	check(name in "".join(p.grabs.more()), "the tag says which gun you'd leave here (%s)" % [p.grabs.more()])
 	await press("use")
 	await frames(3)
-	var it = a.carriers.prize
-	check(p.weapon().id == "scythe" and it and it.gun and it.gun.level == 2 and it.lying, "F swaps the guns, and yours stands there now")
+	var prize = a.carriers.prize
+	check(p.weapon().id == "scythe" and prize and prize.gun and prize.gun.level == 2 and prize.lying, "F swaps the guns, and yours stands there now")
 	check(name in p.grabs.tag(), "and the tag names your gun (%s)" % p.grabs.tag())
 	var said: Array = a.carriers.list()
 	await press("use")
@@ -1008,22 +1008,22 @@ func prizes(a, p) -> void:
 		var b = chief(a, mid, kind)
 		a.boss = b
 		a.carriers.arm(b)
-		var it = a.carriers.prize
+		var prize = a.carriers.prize
 		await frames(3)
-		var seen: bool = it.is_visible_in_tree() and it.on == b and it.global_position.distance_to(b.middle() if b.giant else b.position + Vector3.UP * 2) < 14
-		check(seen and it.weapon in Prize.wonders() and it.weapon != "scythe", "a %s sticks in the %s, and you don't have one" % [it.weapon, kind])
+		var seen: bool = prize.is_visible_in_tree() and prize.on == b and prize.global_position.distance_to(b.middle() if b.giant else b.position + Vector3.UP * 2) < 14
+		check(seen and prize.weapon in Prize.wonders() and prize.weapon != "scythe", "a %s sticks in the %s, and you don't have one" % [prize.weapon, kind])
 		b.health = b.max_health / 4
 		b.chief.sure = false
-		await until(func() -> bool: return it.lying, 6)
-		check(it.lying and a.is_roof(it.global_position) and it.on == null and absf(it.global_basis.get_scale().x - 1) < 0.05, "the prize is torn loose at the last change and stands on the roof (%s)" % it.global_position)
-		check(p.position.distance_to(it.global_position) < 11, "near you (%.1f m)" % p.position.distance_to(it.global_position))
+		await until(func() -> bool: return prize.lying, 6)
+		check(prize.lying and a.is_roof(prize.global_position) and prize.on == null and absf(prize.global_basis.get_scale().x - 1) < 0.05, "the prize is torn loose at the last change and stands on the roof (%s)" % prize.global_position)
+		check(p.position.distance_to(prize.global_position) < 11, "near you (%.1f m)" % p.position.distance_to(prize.global_position))
 		if kind == "boss":
 			clear(a)
-			p.position = it.global_position + Vector3(0, 0, -1.6)
+			p.position = prize.global_position + Vector3(0, 0, -1.6)
 			p.rotation.y = PI
 			await frames(2)
-			check(p.grabs.tag() == "[F] Take the " + a.Guns.ALL[it.weapon].name and p.grabs.more().size() > 0, "the tag says what the prize is (%s)" % p.grabs.tag())
-			var id: String = it.weapon
+			check(p.grabs.tag() == "[F] Take the " + a.Guns.ALL[prize.weapon].name and p.grabs.more().size() > 0, "the tag says what the prize is (%s)" % p.grabs.tag())
+			var id: String = prize.weapon
 			await press("use")
 			check(p.weapon().id == id and a.carriers.prize.gun, "F takes the prize, and the gun you had stands there now")
 			await frames(3)
@@ -1035,12 +1035,12 @@ func prizes(a, p) -> void:
 	you(a, p, mid + Vector3(0, 0, 6))
 	var b = chief(a, mid, "hurler")
 	a.carriers.arm(b)
-	var it = a.carriers.prize
+	var prize = a.carriers.prize
 	p.guns[0].reserve = 0
 	p.guns[0].ammo = 0
 	a.slay(b)
 	await frames(110)
-	check(is_instance_valid(it) and it.lying, "kill the boss before that and you still get the prize")
+	check(is_instance_valid(prize) and prize.lying, "kill the boss before that and you still get the prize")
 	var heap = get_first_node_in_group("piles")
 	check(heap and heap.swallowed and heap.share == 1.0, "and everything the boss had swallowed falls out of the boss")
 	p.position = heap.things[0].position * Vector3(1, 0, 1) + Vector3.UP * a.floor_y(5)

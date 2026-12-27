@@ -783,7 +783,7 @@ func rest(a, p) -> void:
 	a.rest.inside.clear()
 	a.rest.close_up()
 	a.rest.catch_up(told)
-	check(a.rest.inside.size() == 5 and a.rest.inside.all(func(it: Dictionary) -> bool: return not it.bones.is_empty()) and a.rest.strays.size() == 1 and a.rest.strays[0].id == s.id and a.rest.hole == Vector3(18, 0, 8), "a friend who comes in late sees what's in the grave and what's on the way (%d bytes)" % size)
+	check(a.rest.inside.size() == 5 and a.rest.inside.all(func(buried: Dictionary) -> bool: return not buried.bones.is_empty()) and a.rest.strays.size() == 1 and a.rest.strays[0].id == s.id and a.rest.hole == Vector3(18, 0, 8), "a friend who comes in late sees what's in the grave and what's on the way (%d bytes)" % size)
 	check(await until(func() -> bool: return a.rest.strays[0].mood == "crawls", 5), "and there the part crawls")
 	told.inside = [[1, 1, [["nobody", 0, "chest", 1.0]]], 7]
 	told.crawl = [3]
@@ -804,14 +804,14 @@ func rest(a, p) -> void:
 	check(not a.rest.risen, "nor, the first time ever, as long as anybody else is left")
 	a.alive = 0
 	await until(func() -> bool: return a.rest.risen, 14)
-	var it = get_nodes_in_group("enemies").filter(func(x) -> bool: return x.kind == "heap")
-	check(a.rest.risen and it.size() == 1 and a.alive == 1, "then the heap does, and the heap is one more enemy (%d left)" % a.alive)
+	var heaps = get_nodes_in_group("enemies").filter(func(x) -> bool: return x.kind == "heap")
+	check(a.rest.risen and heaps.size() == 1 and a.alive == 1, "then the heap does, and the heap is one more enemy (%d left)" % a.alive)
 	await frames(60)
 	var lying: int = a.rest.strays.size()
 	await loose(a, MID)
 	check(not a.rest.is_open() and a.rest.crawling() == 0 and a.rest.strays.size() <= lying, "and nothing else moves on this floor any more")
-	await until(func() -> bool: return it[0].act != "rises", 5)
-	check(it[0].pieces.filter(func(q: Dictionary) -> bool: return q.has("from")).size() > 9, "the heap is made of just the parts in the grave")
+	await until(func() -> bool: return heaps[0].act != "rises", 5)
+	check(heaps[0].pieces.filter(func(q: Dictionary) -> bool: return q.has("from")).size() > 9, "the heap is made of just the parts in the grave")
 
 	# A scythe in a crowd: more lie there than may, and some of the oldest are gone already
 	await fresh(a)

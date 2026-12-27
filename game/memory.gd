@@ -296,17 +296,17 @@ func haunt(site: Node) -> void:
 		lay_limb(site, limb)
 	for coffin: Array in note.coffins:
 		if site.tired(): await site.go
-		var it := Shop.new()
-		it.arena = arena
-		it.kind = "coffin"
-		it.item = coffin[0]
-		it.position = coffin[1]
-		it.rotation.y = coffin[2]
-		it.waits = true
-		site.coffins.append(it)
-		site.root.add_child(it)
+		var shop_coffin := Shop.new()
+		shop_coffin.arena = arena
+		shop_coffin.kind = "coffin"
+		shop_coffin.item = coffin[0]
+		shop_coffin.position = coffin[1]
+		shop_coffin.rotation.y = coffin[2]
+		shop_coffin.waits = true
+		site.coffins.append(shop_coffin)
+		site.root.add_child(shop_coffin)
 		if site.come_back:
-			arena.in_the_way(it.position)
+			arena.in_the_way(shop_coffin.position)
 	for body: PackedByteArray in note.dead:
 		while not site.solid or not site.rests: # the dead lie in the world, and not on the floor
 			await site.go

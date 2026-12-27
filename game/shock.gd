@@ -149,13 +149,13 @@ func discharge(at: Vector3, lasts := LASTS, reach := REACH) -> void:
 	arena.bits.flare(at, LIGHT, 3.0, 5.0, 0.5)
 	arena.play("cord_fault", at)
 	f.hum = arena.play_on("cord_hum", at, 1.0, 0.0, self)
-	arena.by_itself(bursts_out.bind(at))
+	arena.only_here(bursts_out.bind(at))
 	for k in 7: # and into the floor and the walls around the source
 		var out := Vector3(randfn(0, 1), randf_range(-0.6, 0.5), randfn(0, 1)).normalized()
 		var hit: Dictionary = arena.ray(at, at + out * 6, Arena.WORLD)
 		strand(at, hit.position if hit else at + out * 4, 9, 0.075, 0.3, 1.0, randf_range(0.16, 0.34))
 		if hit and k < 4:
-			arena.by_itself(arena.splat.bind(hit.position, hit.normal, randf_range(0.5, 1.0), Arena.SOOT, 1))
+			arena.only_here(arena.splat.bind(hit.position, hit.normal, randf_range(0.5, 1.0), Arena.SOOT, 1))
 	var off: float = at.distance_to(arena.player.position)
 	if off < reach + 6:
 		arena.city.bolt.glow(0.9, at)
@@ -304,7 +304,7 @@ func source(f: Field, _delta: float) -> void:
 		var out := Vector3(randfn(0, 1), 0, randfn(0, 1)).normalized() * randf_range(0.5, 1.7)
 		strand(from, Vector3(f.at.x + out.x, f.at.y - 1.42, f.at.z + out.z), 5, 0.035, 0.12, 0.8, 0.09)
 	if randf() < 0.2:
-		arena.by_itself(sparks.bind(f.at + Vector3(randfn(0, 0.3), randf_range(-0.7, 0.1), randfn(0, 0.3)), 7))
+		arena.only_here(sparks.bind(f.at + Vector3(randfn(0, 0.3), randf_range(-0.7, 0.1), randfn(0, 0.3)), 7))
 
 # The dead aren't done, as always.
 func twitch() -> void:
@@ -413,7 +413,7 @@ func bursts_out(at: Vector3) -> void:
 	smoke(at + Vector3.DOWN * 0.3, 14, 0.3)
 
 func blows_out(at: Vector3) -> void:
-	arena.by_itself(func() -> void:
+	arena.only_here(func() -> void:
 		sparks(at, 14, 0.045, 5.0, EMBER)
 		smoke(at, 8, 0.26))
 
@@ -585,7 +585,7 @@ class Held:
 		if waits > 0:
 			waits -= delta
 			if waits <= 0:
-				strikes_him()
+				strikes_zombie()
 			return
 		t += delta
 		spasm = move_toward(spasm, 0, delta * 3.5)
@@ -613,17 +613,17 @@ class Held:
 		next_smoke -= delta
 		if next_smoke <= 0 and not stone:
 			next_smoke = randf_range(0.3, 0.6) if t < long + 1 else 0.7
-			arena.by_itself(shock.smoke.bind(at + Vector3(randfn(0, 0.15), randf_range(0.0, 0.5) * float(not who.crawling), randfn(0, 0.15)), 5 if t < long else 9, 0.17))
+			arena.only_here(shock.smoke.bind(at + Vector3(randfn(0, 0.15), randf_range(0.0, 0.5) * float(not who.crawling), randfn(0, 0.15)), 5 if t < long else 9, 0.17))
 
 	# The current gets to the enemy.
-	func strikes_him() -> void:
+	func strikes_zombie() -> void:
 		shock.strand(comes_from(), at, 9, 0.1, 0.22, 1.0, 0.2)
 		spasm = 1.0
-		arena.by_itself(shock.sparks.bind(at, 10))
+		arena.only_here(shock.sparks.bind(at, 10))
 		if stone: # the stone cracks
 			who.glare(Color("d8ecff"), 1.9)
 			arena.play("statue_strain", at)
-			arena.by_itself(who.grit.bind(14))
+			arena.only_here(who.grit.bind(14))
 			if arena.is_ours(who):
 				who.chip(maxi(who.crust_full / 10, 1))
 			return
@@ -651,7 +651,7 @@ class Held:
 				var foot: Vector3 = a if who.parts or who.crawling or who.pieces.size() < 11 else who.pieces[[7, 9].pick_random()].mesh.global_position
 				shock.strand(foot, Vector3(foot.x + randfn(0, 0.6), low, foot.z + randfn(0, 0.6)), 4, 0.03, 0.08, 0.8, 0.1)
 		if randf() < 0.05:
-			arena.by_itself(shock.sparks.bind(somewhere(), 5))
+			arena.only_here(shock.sparks.bind(somewhere(), 5))
 		if who.parts:
 			if t < long or dead:
 				dances()
@@ -661,7 +661,7 @@ class Held:
 				s.visible = randf() < 0.65
 			if randf() < 0.25:
 				arena.play("arc_grit", at, randf_range(0.74, 1.26))
-				arena.by_itself(who.grit.bind(3))
+				arena.only_here(who.grit.bind(3))
 		if stone or who.pieces.size() < 11 or who.giant:
 			return
 		if who.skin and who.cold <= 0 and blinks <= 0:
@@ -678,7 +678,7 @@ class Held:
 		if who.brood:
 			who.brood.scale = Vector3.ONE * (1.1 + 0.25 * randf())
 		if who.kind == "spitter" and randf() < 0.12: # the acid boils
-			arena.by_itself(boils)
+			arena.only_here(boils)
 		next_blink -= delta
 		if next_blink <= 0 and near and shock.blinking.size() < SKELETONS and not dead:
 			next_blink = randf_range(0.45, 1.3)
@@ -708,7 +708,7 @@ class Held:
 		var eye: MeshInstance3D = seen.pick_random()
 		var here := eye.global_position
 		eye.hide()
-		arena.by_itself(func() -> void:
+		arena.only_here(func() -> void:
 			shock.sparks(here, 16, 0.035, 4.5)
 			arena.spray(here, -who.global_basis.z + Vector3.UP * 0.3, 0.5))
 		arena.play("arc_eye", here)
@@ -751,7 +751,7 @@ class Held:
 				shock.strand(at, h.at, 7, 0.07, 0.2, 1.0, 0.13)
 		shock.strand(at, Vector3(at.x + randfn(0, 1), who.position.y + 0.05, at.z + randfn(0, 1)), 6, 0.06, 0.15, 1.0, 0.13)
 		arena.bits.flare(at, LIGHT, 1.5, 2.0, 0.15)
-		arena.by_itself(func() -> void:
+		arena.only_here(func() -> void:
 			shock.sparks(at, 24, 0.05, 9.0)
 			shock.sparks(at, 10, 0.045, 6.0, EMBER))
 		arena.play("arc_wound", at, randf_range(0.95, 1.18))
@@ -772,7 +772,7 @@ class Held:
 			var hit: Dictionary = arena.ray(at, at + out * 3.5, Arena.WORLD)
 			shock.strand(at, hit.position if hit else at + out * randf_range(1.2, 2.6), 7, 0.08, 0.2, 1.0, randf_range(0.12, 0.3))
 		arena.bits.flare(at, LIGHT, 3.0, 3.5, 0.35)
-		arena.by_itself(func() -> void:
+		arena.only_here(func() -> void:
 			shock.sparks(at, 46, 0.06, 12.0)
 			shock.sparks(at, 34, 0.05, 8.0, EMBER)
 			shock.smoke(at, 9, 0.3))
@@ -1078,7 +1078,7 @@ class Held:
 		who.usual_eyes()
 		quiets()
 		chars(randf_range(0.2, 0.55))
-		arena.by_itself(arena.splat.bind(who.position + Vector3.UP * 0.02, Vector3.UP, randf_range(0.35, 0.7), Arena.SOOT, 1)) # where the current went into the floor
+		arena.only_here(arena.splat.bind(who.position + Vector3.UP * 0.02, Vector3.UP, randf_range(0.35, 0.7), Arena.SOOT, 1)) # where the current went into the floor
 		if who.crawling:
 			ends = "flat"
 			return

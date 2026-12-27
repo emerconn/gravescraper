@@ -231,7 +231,7 @@ func _physics_process(delta: float) -> void:
 	if fposmod(t, every) < delta and (t < 7 or fuse > 0) and position.distance_to(arena.player.position) < 20:
 		arena.play("lock_on", position, 0.62 if fuse <= 0 else 1.25, -9 if fuse <= 0 else -4)
 	if split:
-		arena.by_itself(leak.bind(arena, global_transform, delta))
+		arena.only_here(leak.bind(arena, global_transform, delta))
 	if fuse > 0:
 		fuse -= delta
 		if fuse <= 0 and mine():
@@ -282,7 +282,7 @@ func is_rolling() -> bool:
 func lands(hard: float) -> void:
 	var much := clampf(hard / 9, 0.25, 1.2)
 	arena.play("iron_land" if hard > 5 else "iron_wall", position, 1.35 if hard > 5 else 1.5, linear_to_db(much) - 1)
-	arena.by_itself(func() -> void:
+	arena.only_here(func() -> void:
 		var dust = arena.burst(position + Vector3.DOWN * 0.25, Color("6f675b"), int(12 * much) + 3, 0.16 * much + 0.04)
 		dust.direction = Vector3.UP
 		dust.spread = 75
@@ -385,7 +385,7 @@ func goes_up(where: Vector3) -> void:
 	arena.play("missile", position, 0.8, 4)
 	arena.play("release_seal", position, 1.1, 2)
 	arena.player.shake = maxf(arena.player.shake, 1.2 * clampf(1.4 - position.distance_to(arena.player.position) / 16, 0.3, 1))
-	arena.by_itself(func() -> void:
+	arena.only_here(func() -> void:
 		var out = arena.burst(global_position, Color("ff8a20"), 60, 0.4)
 		out.shine = 3
 		out.fastest = 13
@@ -419,9 +419,9 @@ func fly(delta: float) -> void:
 	var x := nose.cross(way.cross(Vector3.UP)).normalized()
 	global_transform = Transform3D(Basis(x, nose, x.cross(nose)), was + ahead * fast * delta)
 	if arena.shell and was.y < arena.shell.top() and global_position.y >= arena.shell.top():
-		arena.by_itself(arena.shell.open_roof.bind(global_position, 1.3, Vector3.UP + way))
+		arena.only_here(arena.shell.open_roof.bind(global_position, 1.3, Vector3.UP + way))
 	drag(delta, ahead * fast)
-	arena.by_itself(exhaust.bind(was))
+	arena.only_here(exhaust.bind(was))
 	if t >= FLIES:
 		var where := way
 		queue_free()
@@ -520,7 +520,7 @@ class Plume extends Node3D:
 		if u >= 1:
 			queue_free()
 			return
-		arena.by_itself(feed.bind(u))
+		arena.only_here(feed.bind(u))
 
 	func feed(u: float) -> void:
 		for n in 3 if out else 6:

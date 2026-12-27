@@ -405,7 +405,7 @@ func can_latch() -> bool:
 func leap() -> void:
 	var p = arena.player
 	var to: Vector3 = p.camera.global_position - Vector3.UP * 0.25 - position
-	var before: Node3D = p.holds.on.throat.it if p.holds.has("throat") and p.holds.on.throat.covers(position) else null
+	var before: Node3D = p.holds.on.throat.captive if p.holds.has("throat") and p.holds.on.throat.covers(position) else null
 	if before: # the parasite gets no further than the held zombie
 		to = before.pieces[1].mesh.global_position - position
 	var time := clampf(Vector2(to.x, to.z).length() / 8, 0.3, 0.5)
@@ -554,8 +554,8 @@ func climbs_on() -> bool:
 	if not holds.has("throat") or is_instance_valid(holds.on.throat.rider) or not holds.on.throat.covers(position - velocity * 0.1):
 		return false
 	var throat: RefCounted = holds.on.throat
-	var leg: bool = not flying and is_on_floor() and ((position - throat.it.position) * Vector3(1, 0, 1)).length() < 0.75
-	if not leg and position.distance_to(throat.it.pieces[1].mesh.global_position) > RIDE.reach:
+	var leg: bool = not flying and is_on_floor() and ((position - throat.captive.position) * Vector3(1, 0, 1)).length() < 0.75
+	if not leg and position.distance_to(throat.captive.pieces[1].mesh.global_position) > RIDE.reach:
 		return false
 	got_on = 0.1 if leg else 0.6
 	rides = throat
@@ -566,20 +566,20 @@ func climbs_on() -> bool:
 	velocity = Vector3.ZERO
 	body.transform = Transform3D.IDENTITY
 	throat.press.speed += Vector3(2.4, 0.8, 0)
-	throat.it.trunk.speed += Vector3(-6, randf_range(-3, 3), 0)
+	throat.captive.trunk.speed += Vector3(-6, randf_range(-3, 3), 0)
 	arena.player.shake = maxf(arena.player.shake, 0.5)
 	arena.play("ride_back", position)
 	arena.play("rider_cry", position)
 	return true
 
 func ride(delta: float) -> void:
-	if not is_instance_valid(rides.it) or rides.over:
+	if not is_instance_valid(rides.captive) or rides.over:
 		falls_off(Vector3.ZERO)
 		return
 	var before := rode
 	rode += delta
 	stride += delta
-	sit(rides.it.pieces[1].node.global_transform)
+	sit(rides.captive.pieces[1].node.global_transform)
 	position = links[1].global_position - Vector3.UP * 0.2
 	kick_legs(0.8, false)
 	if fmod(before, 0.3) > fmod(rode, 0.3):
@@ -937,18 +937,18 @@ func cap(b: RigidBody3D, link: Node3D, end: float) -> void:
 	arena.bleed(m, Vector3.ZERO, Vector3.BACK, 0.9)
 
 # The parasite doesn't know yet that the parasite is dead. to: the player or zombie the front half still comes for, for a second or two. Nothing but a show.
-static func twitch(them: Array[RigidBody3D], to: Node3D = null) -> void:
+static func twitch(segments: Array[RigidBody3D], to: Node3D = null) -> void:
 	var many := 22 if to else 13
 	var done := [0]
-	var life := them[0].create_tween().set_loops(many)
+	var life := segments[0].create_tween().set_loops(many)
 	life.tween_callback(func() -> void:
 		done[0] += 1
 		var much: float = 1 - done[0] / float(many)
-		for b in them:
+		for b in segments:
 			if is_instance_valid(b):
 				b.apply_central_impulse(Vector3(randf_range(-1, 1), randf_range(0, 1.2), randf_range(-1, 1)) * b.mass * much)
 				b.angular_velocity += Vector3(randf_range(-5, 5), randf_range(-5, 5), randf_range(-5, 5)) * much
-		var head := them[0]
+		var head := segments[0]
 		if to and is_instance_valid(to): # the front half hauls the links along, in jerks
 			head.apply_central_impulse(((to.position - head.position) * Vector3(1, 0, 1)).limit_length(1) * head.mass * (2.4 if done[0] % 3 == 0 else 0.4))
 		if done[0] == many and head.get_child(1) is MeshInstance3D and head.get_child(1).mesh == meshes.link0:
@@ -1044,7 +1044,7 @@ func hurt(amount: int, _head := false) -> void:
 	arena.burst(position + Vector3.UP * 0.2, Color("a8c040"), 8, 0.05)
 	arena.burst(position + Vector3.UP * 0.2, Color("6a0808"), 6, 0.055)
 	if health <= 0:
-		arena.by_itself(die)
+		arena.only_here(die)
 
 func die() -> void:
 	health = 0

@@ -139,7 +139,7 @@ func scatter(speed: Vector3) -> void:
 		things.append(b)
 	if swallowed: # and the load was in the boss for a while
 		arena.play("gut", position, 0.9, 3)
-		arena.by_itself(func() -> void:
+		arena.only_here(func() -> void:
 			arena.spray(position, Vector3.UP, 3.5)
 			for i in 6:
 				arena.splat(Vector3(position.x + randfn(0, 1.0), arena.floor_y(maxi(arena.wave, 1)) + 0.01, position.z + randfn(0, 1.0)), Vector3.UP, randf_range(1.0, 2.4)))
@@ -249,16 +249,16 @@ func take() -> void:
 	for i in things.size():
 		var m: MeshInstance3D = things[i].get_child(1)
 		var at := m.global_transform
-		var it := MeshInstance3D.new()
-		it.mesh = m.mesh
-		it.material_override = m.material_override
-		p.camera.add_child(it)
-		it.global_transform = at
+		var belt_part := MeshInstance3D.new()
+		belt_part.mesh = m.mesh
+		belt_part.material_override = m.material_override
+		p.camera.add_child(belt_part)
+		belt_part.global_transform = at
 		things[i].queue_free()
 		var there := Vector3(randf_range(-0.3, 0.3), -0.6, -0.35)
-		comes.tween_property(it, "position", there, 0.34 + i * 0.03).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
-		comes.tween_property(it, "scale", Vector3.ONE * 0.5, 0.34 + i * 0.03)
-		comes.tween_callback(it.queue_free).set_delay(0.36 + i * 0.03)
+		comes.tween_property(belt_part, "position", there, 0.34 + i * 0.03).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+		comes.tween_property(belt_part, "scale", Vector3.ONE * 0.5, 0.34 + i * 0.03)
+		comes.tween_callback(belt_part.queue_free).set_delay(0.36 + i * 0.03)
 		if i % 2 == 0:
 			comes.tween_callback(arena.play.bind("brass_links", null, randf_range(0.9, 1.3), -2)).set_delay(0.2 + i * 0.03)
 	things.clear()
@@ -284,7 +284,7 @@ func middle_of() -> Vector3:
 # zombies that the machine moves.
 class Cookoff extends Node3D:
 	const EVERY := 0.035
-	const HURTS := {them = 45, you = 7}
+	const HURTS := {enemy = 45, you = 7}
 	const NEAR := 4.5
 	var arena: Node3D
 	var on: Node3D # the soldier who still wears the load, or null
@@ -334,7 +334,7 @@ class Cookoff extends Node3D:
 		arena.quiet = true
 		arena.tracer(from, to, Color("ffd27a"), 0.022, 0.06)
 		arena.quiet = was
-		arena.by_itself(func() -> void:
+		arena.only_here(func() -> void:
 			var flash = arena.burst(from, Color("ffd890"), 5, 0.12)
 			flash.shine = 4
 			flash.life = 0.1
@@ -363,5 +363,5 @@ class Cookoff extends Node3D:
 		elif who is Arena.Enemy and who != on and arena.is_ours(who):
 			var met: Dictionary = who.struck(from, dir)
 			if met:
-				who.wound(met.piece, met.on_piece, HURTS.them)
-			who.hurt(int(HURTS.them * sqrt(Arena.Enemy.toughness(maxi(arena.wave, 1)))))
+				who.wound(met.piece, met.on_piece, HURTS.enemy)
+			who.hurt(int(HURTS.enemy * sqrt(Arena.Enemy.toughness(maxi(arena.wave, 1)))))

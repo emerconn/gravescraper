@@ -16,22 +16,22 @@ func _ready() -> void:
 	process_physics_priority = 1 # after the crows have moved
 	Crow.make_models()
 	for name: String in Crow.models:
-		var it := MultiMeshInstance3D.new()
-		it.multimesh = MultiMesh.new()
-		it.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		it.multimesh.use_colors = true
-		it.multimesh.mesh = Crow.models[name].mesh
-		it.multimesh.instance_count = MOST
-		it.multimesh.visible_instance_count = 0
+		var birds := MultiMeshInstance3D.new()
+		birds.multimesh = MultiMesh.new()
+		birds.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		birds.multimesh.use_colors = true
+		birds.multimesh.mesh = Crow.models[name].mesh
+		birds.multimesh.instance_count = MOST
+		birds.multimesh.visible_instance_count = 0
 		if name not in ["eyes", "gut"]:
-			it.material_override = Arena.coat
+			birds.material_override = Arena.coat
 		if name in ["eyes", "gut", "legs"]:
-			it.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		it.custom_aabb = AABB(Vector3.ONE * -1e4, Vector3.ONE * 2e4)
-		it.layers |= Arena.SEEN
-		it.hide()
-		add_child(it)
-		parts[name] = it
+			birds.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		birds.custom_aabb = AABB(Vector3.ONE * -1e4, Vector3.ONE * 2e4)
+		birds.layers |= Arena.SEEN
+		birds.hide()
+		add_child(birds)
+		parts[name] = birds
 
 func _physics_process(delta: float) -> void:
 	var all := get_tree().get_nodes_in_group("crows")

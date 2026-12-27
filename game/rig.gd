@@ -244,10 +244,10 @@ func close(at: Vector2i) -> void:
 
 # A crate broke.
 func open(at: Vector2i) -> void:
-	var it := Vector3i(at.x, 0, at.y)
-	if it not in ids:
-		add_point(it)
-		join(it)
+	var spot := Vector3i(at.x, 0, at.y)
+	if spot not in ids:
+		add_point(spot)
+		join(spot)
 
 func point_at(p: Vector3) -> int:
 	var local := p - global_position
@@ -617,7 +617,7 @@ func _physics_process(delta: float) -> void:
 	rig_noise(delta * 4)
 	if not flare:
 		return
-	arena.by_itself(burn)
+	arena.only_here(burn)
 
 func burn() -> void:
 	var at := to_global(flare_at)

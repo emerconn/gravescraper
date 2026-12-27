@@ -120,11 +120,11 @@ static func look_at_edge(a: Node3D, foot: Vector3, off: Vector3, level: int) -> 
 	return {rim = rim + Vector3.UP * high, high = high, pane = pane, over = Vector3(foot.x, foot.y + (maxf(high, 1.1) if high > 0.2 or level != 0 else 0.0), foot.z) + off * (0.3 if level == 0 else 0.0)}
 
 # What zombies do to one another: the player gets no money for that.
-static var theirs := false
-static func by_them(e: CharacterBody3D, way: Vector3, power: float) -> void:
-	theirs = true
+static var enemy_pushes := false
+static func by_enemies(e: CharacterBody3D, way: Vector3, power: float) -> void:
+	enemy_pushes = true
 	takes(e, way, power)
-	theirs = false
+	enemy_pushes = false
 
 # A push that isn't hard enough to throw the zombie. Returns whether the push did nothing more.
 static func takes(e: CharacterBody3D, way: Vector3, power: float) -> bool:
@@ -149,10 +149,10 @@ static func notice(e: CharacterBody3D) -> void:
 	for side: Vector2i in Arena.Floors.WAYS:
 		var off := Vector3(side.x, 0, side.y)
 		if e.arena.is_roof(e.position - off * 1.5) and not e.arena.is_roof(e.position + off * 0.5):
-			var it: RefCounted = new(e, {out = off, rim = e.position, inside = e.position - off * 1.4 + Vector3.DOWN * (e.position.y - e.ground), high = 1.0, pane = -1,
+			var brink: RefCounted = new(e, {out = off, rim = e.position, inside = e.position - off * 1.4 + Vector3.DOWN * (e.position.y - e.ground), high = 1.0, pane = -1,
 				over = e.position + Vector3.UP * (HIPS_AT - 0.13) * e.size, lies = off.dot(-e.basis.z) > 0.3})
-			it.mood = "sways"
-			it.t = DEAF + 0.05 # so what the player did to the zombie counts
+			brink.mood = "sways"
+			brink.t = DEAF + 0.05 # so what the player did to the zombie counts
 			return
 
 static func can(e: CharacterBody3D) -> bool:
@@ -162,7 +162,7 @@ static func can(e: CharacterBody3D) -> bool:
 func _init(e: CharacterBody3D, found: Dictionary) -> void:
 	who = e
 	arena = e.arena
-	yours = not theirs
+	yours = not enemy_pushes
 	if arena.coop: # every player's game has the same dice, or taking the zombie over would throw the dice again
 		var dice := RandomNumberGenerator.new()
 		dice.seed = hash([e.tag, "edge"])
@@ -357,7 +357,7 @@ static func prompt(p: CharacterBody3D) -> String:
 # --- What becomes of the zombie ---
 
 func pushed(way: Vector3, power: float) -> void:
-	yours = yours or not theirs
+	yours = yours or not enemy_pushes
 	if mood == "arm":
 		drops_off()
 	elif mood == "sways" or mood == "hops" and t > HOP * 0.6:
@@ -439,7 +439,7 @@ func falls(turns := 0.0) -> void:
 	who.unpaid = not yours
 	who.velocity = out * speed
 	if shoved:
-		arena.player.ledge.after_him(who)
+		arena.player.ledge.looks_after(who)
 	who.limp()
 	who.thrown = true
 	who.resting = 0

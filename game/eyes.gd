@@ -57,9 +57,9 @@ void fragment() {
 		float grain = hash(floor(q));
 		float full = clamp((deep - 0.2) / 0.7, 0.0, 1.0);
 		vec3 blood = mix(vec3(0.62, 0.018, 0.012), vec3(0.17, 0.0, 0.002), sqrt(full)) * (0.82 + 0.3 * grain);
-		vec2 in_it = fract(q);
-		float lip = max(step(up, 0.2) * step(in_it.y, 0.38), step(left, 0.2) * step(in_it.x, 0.3)); // light on the edges towards the moon
-		float under = max(step(down, 0.2) * step(0.6, in_it.y), step(right, 0.2) * step(0.66, in_it.x));
+		vec2 in_cell = fract(q);
+		float lip = max(step(up, 0.2) * step(in_cell.y, 0.38), step(left, 0.2) * step(in_cell.x, 0.3)); // light on the edges towards the moon
+		float under = max(step(down, 0.2) * step(0.6, in_cell.y), step(right, 0.2) * step(0.66, in_cell.x));
 		blood = mix(blood, vec3(0.88, 0.1, 0.06), lip * 0.75);
 		blood *= 1.0 - under * 0.6;
 		float slope = (down - up) + (right - left) * 0.5;

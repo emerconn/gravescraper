@@ -91,12 +91,12 @@ func carrying(a, p) -> void:
 	await tap("use")
 	check(p.holds.has("staff") and lying().is_empty(), "and does")
 	await frames(30)
-	var it = p.holds.on.staff
+	var held_staff = p.holds.on.staff
 	var eyes: Transform3D = p.camera.global_transform.affine_inverse()
-	var light: Vector3 = eyes * it.light
+	var light: Vector3 = eyes * held_staff.light
 	check(light.x < -0.2 and light.y > 0 and light.z < -0.8, "the staff's light is in the upper left of the view %s" % light)
 	check(p.holds.can_you(p.Holds.SHOOT) and p.holds.one_hand(), "and the gun is in the other hand")
-	check("V" in it.says(), "the tag says what V does: %s" % it.says())
+	check("V" in held_staff.says(), "the tag says what V does: %s" % held_staff.says())
 	# V kept down puts the staff down, and the staff can be taken again
 	await tap("melee", 30)
 	check(not p.holds.has("staff") and lying().size() == 1 and allies().is_empty(), "V kept down drops the staff")

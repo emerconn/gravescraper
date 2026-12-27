@@ -131,7 +131,7 @@ func steps(n: int) -> void:
 	for i in n:
 		await step()
 
-func game_of_its_own() -> void:
+func separate_game() -> void:
 	a = load("res://game/arena.tscn").instantiate()
 	a.need_mouse = false
 	a.tower_seed = r.randi_range(1, 99999)
@@ -155,7 +155,7 @@ func chaos(which: int, minutes: int) -> void:
 	wrongs = {}
 	r.seed = which
 	seed(which)
-	await game_of_its_own()
+	await separate_game()
 	dress_up()
 	var first: int = [1, 2, 3, 4, 5, 6, 7, 7, 8, 9, 10, 12, 13, 15, 17, 20, 25, 30, 42][r.randi() % 19]
 	order("floor %d" % first)
@@ -251,9 +251,9 @@ func acts(i: int) -> void:
 				press(pick(["forward", "forward", "sprint", "jump", "melee", "use", "shoot", "left", "right"]), r.randi_range(5, 40))
 		"box", "shop":
 			var s: Node3D
-			for it: Node3D in get_nodes_in_group("shops"):
-				if it.is_inside_tree() and (intent != "box" or it.kind == "box") and absf(it.global_position.y - p.position.y) < 1 and (not s or it.global_position.distance_to(p.position) < s.global_position.distance_to(p.position)):
-					s = it
+			for near_shop: Node3D in get_nodes_in_group("shops"):
+				if near_shop.is_inside_tree() and (intent != "box" or near_shop.kind == "box") and absf(near_shop.global_position.y - p.position.y) < 1 and (not s or near_shop.global_position.distance_to(p.position) < s.global_position.distance_to(p.position)):
+					s = near_shop
 			if s and p.holds.now().is_empty():
 				if s.global_position.distance_to(p.position) > 6 and k < 0.02 and p.is_on_floor():
 					p.position = s.to_global(Vector3(0.3, 0.05, s.FRONTS[s.kind][1] + 0.95))
@@ -363,7 +363,7 @@ func dies() -> void:
 	a.free()
 	await steps(2)
 	left_behind("after dying")
-	await game_of_its_own()
+	await separate_game()
 	dress_up()
 	order("floor %d" % r.randi_range(1, 16))
 	next_order = clock + 60
@@ -378,7 +378,7 @@ func left_behind(when: String) -> void:
 
 # --- After the chaos: is everything as everything should be? ---
 
-func tap_it(k: String, n := 3) -> void:
+func tap_key(k: String, n := 3) -> void:
 	Input.action_press(k)
 	await steps(n)
 	Input.action_release(k)
@@ -419,7 +419,7 @@ func settles() -> void:
 		await step()
 	if not await free_again(): # the game had the player again
 		return
-	await as_it_was()
+	await back_to_normal()
 	await climbs()
 
 # Zombies drag the player, or the player falls: the player fights, and the fight ends one way or the other.
@@ -523,7 +523,7 @@ func free_again() -> bool:
 		if (clock - from) % 20 == 0:
 			if p.suit or p.leech or p.stab.how or p.reach.how in ["bitten", "tug"]:
 				for k in 5:
-					await tap_it("use", 2)
+					await tap_key("use", 2)
 					await steps(4)
 			else:
 				tap_free()
@@ -541,7 +541,7 @@ func look(dx: float) -> void:
 	e.relative = e.screen_relative
 	root.push_input(e)
 
-func as_it_was(also := false) -> void:
+func back_to_normal(also := false) -> void:
 	if a.over or not a.next and not also:
 		return
 	p.fill(p.weapon())
@@ -705,7 +705,7 @@ func climbs() -> void:
 			await lives_again()
 			return
 		if p.suit:
-			await tap_it("use")
+			await tap_key("use")
 			continue
 		if p.edge.how or not p.holds.now().filter(func(h: String) -> bool: return h not in FINE).is_empty():
 			if i % 30 == 0:
@@ -735,7 +735,7 @@ func climbs() -> void:
 
 # --- Everything that can have hold of you, in the middle of everything else ---
 
-class Somebody extends RefCounted:
+class Holder extends RefCounted:
 	func let_go() -> void: pass
 
 const FROM := Vector3(18, 0, 20)
@@ -777,7 +777,7 @@ func pairs(part: int, parts: int) -> void:
 			await steps(60)
 			for k: String in ["dodge", "melee", "use", "shoot"]:
 				if not a.over:
-					await tap_it(k, 6)
+					await tap_key(k, 6)
 					await steps(20)
 			await steps(200 if y != "kaboom" else 60 * 15)
 			if not a.collapse:
@@ -797,7 +797,7 @@ func pairs(part: int, parts: int) -> void:
 				if await free_again():
 					await steps(120)
 					if not a.over:
-						await as_it_was(true)
+						await back_to_normal(true)
 			let_all_go()
 			a.free()
 			await steps(2)
@@ -872,7 +872,7 @@ func into(what: String) -> void:
 				if p.holds.now():
 					p.kit.begin(0) if p.holds.free_for("pocket") and not p.hands_full() and not p.fall.helpless() else null
 				else:
-					await tap_it("kit1")
+					await tap_key("kit1")
 				await until_so(func() -> bool: return p.kit.flying.any(func(d) -> bool: return is_instance_valid(d) and d.has_method("board") and d.mood == "open"), 9)
 				for d in p.kit.flying:
 					if is_instance_valid(d) and d.has_method("board"):
@@ -945,7 +945,7 @@ func into(what: String) -> void:
 			var e = dummy(a, ahead(1.0))
 			e.health = 80
 			await steps(3)
-			await tap_it("melee")
+			await tap_key("melee")
 			await steps(26)
 			if what == "sleeve" and is_instance_valid(e) and e.upset is Brink:
 				e.upset.mood = "sways"
@@ -966,7 +966,7 @@ func into(what: String) -> void:
 				e.takes_hold()
 		"pocket", "apache":
 			p.kit.have[0] = "drone" if what == "pocket" else "apache"
-			await tap_it("kit1")
+			await tap_key("kit1")
 			if what == "apache":
 				await steps(200)
 		"soda":
@@ -985,7 +985,7 @@ func into(what: String) -> void:
 		"throat":
 			dummy(a, ahead(1.3))
 			await steps(2)
-			await tap_it("use")
+			await tap_key("use")
 			await steps(20)
 		"club":
 			if p.holds.can_you(p.Holds.USE):
@@ -1015,9 +1015,9 @@ func into(what: String) -> void:
 				Input.action_release("use")
 				await steps(10)
 		"axe":
-			var it = a.carriers.lays("axe", Transform3D(Basis(), p.position + Vector3(0, 1, -1)), Vector3.ZERO)
+			var laid_axe = a.carriers.lays("axe", Transform3D(Basis(), p.position + Vector3(0, 1, -1)), Vector3.ZERO)
 			if p.holds.can_you(p.Holds.USE):
-				it.taken(true)
+				laid_axe.taken(true)
 		"edge", "over", "falls":
 			var there: Array = p.edge.nearest()
 			if there and not p.suit:
@@ -1045,7 +1045,7 @@ func into(what: String) -> void:
 			await steps(45)
 			p.camera.rotation.x = -1.2
 			await steps(8)
-			await tap_it("shoot", 4)
+			await tap_key("shoot", 4)
 			await steps(10)
 		"dragged":
 			order("die")
@@ -1057,17 +1057,17 @@ func into(what: String) -> void:
 			p.fall.lands(1.0, Vector3.ZERO)
 			await steps(6)
 		"slope":
-			if p.holds.take("slope", Somebody.new()):
+			if p.holds.take("slope", Holder.new()):
 				p.dragged = Vector3(0, -3, 2)
-				var it = p.holds.on.slope
+				var slope_holder = p.holds.on.slope
 				create_timer(0.6).timeout.connect(func() -> void:
-					if is_instance_valid(p) and p.holds.on.get("slope") == it:
+					if is_instance_valid(p) and p.holds.on.get("slope") == slope_holder:
 						p.holds.end("slope"))
 		"aim": press("aim", 100)
 		"reload":
 			p.weapon().ammo = 1
-			await tap_it("reload")
-		"dodge": await tap_it("dodge")
+			await tap_key("reload")
+		"dodge": await tap_key("dodge")
 
 func happens(what: String) -> void:
 	note(what)

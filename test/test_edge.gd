@@ -9,7 +9,7 @@ func _initialize() -> void:
 	a.timer = INF
 	clear(a)
 	var began := Time.get_ticks_msec()
-	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["not_by_walking", "past_lamps", "over_it", "how_long", "in_every_hand", "their_boots", "by_the_ankle", "up_over_them", "all_of_them", "the_brute", "from_below", "on_your_leg", "caught", "holes", "letting_go", "in_the_middle", "the_fall", "everywhere"]:
+	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["not_by_walking", "past_lamps", "over_edge", "how_long", "in_every_hand", "enemy_boots", "by_the_ankle", "up_over_enemies", "whole_crowd", "the_brute", "from_below", "on_your_leg", "caught", "holes", "letting_go", "in_the_middle", "the_fall", "everywhere"]:
 		await call(part, again if again else a, (again if again else a).player)
 		print("TIME ", part, " ", (Time.get_ticks_msec() - began) / 1000)
 	if again:
@@ -87,12 +87,12 @@ func not_by_walking(a, p) -> void:
 				if a.map[c] in ".S" and a.map.get(c + way, " ") == " ":
 					all.append([c, way])
 		for k in 8:
-			var it: Array = all[k * all.size() / 8]
-			var out := Vector3(it[1].x, 0, it[1].y)
+			var rim: Array = all[k * all.size() / 8]
+			var out := Vector3(rim[1].x, 0, rim[1].y)
 			clear(a)
 			a.alive = 50
 			p.god = true
-			p.position = a.cell_center(it[0].x, it[0].y) - out * 0.6 + Vector3.UP * a.level.position.y
+			p.position = a.cell_center(rim[0].x, rim[0].y) - out * 0.6 + Vector3.UP * a.level.position.y
 			p.velocity = Vector3.ZERO
 			p.stamina = 1.0
 			p.winded = false
@@ -107,7 +107,7 @@ func not_by_walking(a, p) -> void:
 			Input.action_release("sprint")
 			tried += 1
 			if p.edge.how or p.position.y < a.level.position.y - 0.5:
-				over.append([n, it])
+				over.append([n, rim])
 				if p.edge.how:
 					p.edge.ends()
 	check(over.is_empty() and tried == 32, "walking, sprinting and backing into %d edges never takes you over %s" % [tried, over])
@@ -150,7 +150,7 @@ func past_lamps(a, p) -> void:
 	await frames(4)
 
 # What does.
-func over_it(a, p) -> void:
+func over_edge(a, p) -> void:
 	var e := await at_edge(a, p)
 	p.hurt(20, p.position - e.off)
 	await frames(30)
@@ -368,7 +368,7 @@ func until(what: Callable, secs: float) -> bool:
 		await frames(1)
 	return false
 
-func their_boots(a, p) -> void:
+func enemy_boots(a, p) -> void:
 	await hang_there(a, p)
 	var health: int = p.health
 	var e = one(a, p, 0.3)
@@ -432,11 +432,11 @@ func their_boots(a, p) -> void:
 	check(p.edge.above.size() <= 5 and most <= 2 and p.edge.hangs(), "never more than two up on the stone (%d there in all)" % p.edge.above.size())
 	clear(a)
 	await frames(2)
-	var one_of_them = dummy(a, p.position - p.edge.off * 1.2, "brute")
+	var near_brute = dummy(a, p.position - p.edge.off * 1.2, "brute")
 	p.safe = 0
 	health = p.health
 	p.edge.grip = 1.0
-	p.hurt(40, one_of_them.position)
+	p.hurt(40, near_brute.position)
 	check(p.edge.hangs() and p.edge.grip < 0.95 and health == p.health, "a fist out of the player's sight makes the stone jump under the player's hand, and does nothing else")
 	p.edge.ends()
 
@@ -487,7 +487,7 @@ func by_the_ankle(a, p) -> void:
 	check(await until(func() -> bool: return not is_instance_id_valid(tag), 6) and p.edge.hangs(), "the same way")
 
 # With a crowd waiting up there Space swings the player up over the zombies, boots first, and the zombies give the player room (the user couldn't get back up).
-func up_over_them(a, p) -> void:
+func up_over_enemies(a, p) -> void:
 	await hang_there(a, p)
 	check(not p.edge.expected(), "nobody there")
 	await tap("jump")
@@ -566,9 +566,9 @@ func up_over_them(a, p) -> void:
 				if a.map[c] == "." and a.map.get(c + way, " ") == " ":
 					edges.append([c, way])
 		for k in 9:
-			var it: Array = edges[k * edges.size() / 9]
-			var out := Vector3(it[1].x, 0, it[1].y)
-			you(a, p, a.cell_center(it[0].x, it[0].y) + out * 0.5 + Vector3.UP * a.level.position.y)
+			var rim: Array = edges[k * edges.size() / 9]
+			var out := Vector3(rim[1].x, 0, rim[1].y)
+			you(a, p, a.cell_center(rim[0].x, rim[0].y) + out * 0.5 + Vector3.UP * a.level.position.y)
 			await frames(2)
 			var e: Dictionary = p.edge.find(p.position, out)
 			if not e or not p.edge.goes(e, "blow"):
@@ -578,12 +578,12 @@ func up_over_them(a, p) -> void:
 			if p.edge.room() == Vector3.INF or not p.edge.hangs():
 				continue
 			tried += 1
-			var him = dummy(a, p.edge.inside(p.edge.s) - out * 1.2)
+			var zombie = dummy(a, p.edge.inside(p.edge.s) - out * 1.2)
 			await frames(2)
 			p.edge.swings_up()
 			if not await until(func() -> bool: return p.edge.how == "" and p.flight.how == "" and p.is_on_floor(), 5) or not a.is_roof(p.position) or absf(p.position.y - a.level.position.y) > 3.4:
-				bad.append([n, it, p.edge.how, p.flight.how, p.position])
-			him.free()
+				bad.append([n, rim, p.edge.how, p.flight.how, p.position])
+			zombie.free()
 	check(tried > 14 and bad.is_empty(), "from %d edges you always get back on your feet %s" % [tried, bad])
 	a.Floors.made[a.Floors.key_of(a.tower_seed, 1)] = plain
 	a.go_to_floor(1)
@@ -592,7 +592,7 @@ func up_over_them(a, p) -> void:
 	await frames(4)
 
 # Zombies that can't stand on the stone, or that spit.
-func all_of_them(a, p) -> void:
+func whole_crowd(a, p) -> void:
 	await hang_there(a, p)
 	var e = one(a, p, 0.4)
 	e.sever(2, Vector3.DOWN)
@@ -732,7 +732,7 @@ func caught(a, p) -> void:
 	await until(func() -> bool: return p.edge.above.size() == 1 and p.edge.above[0].mood == "looms", 6)
 	var o = a.Enemy.Orb.new()
 	o.arena = a
-	o.at_them = true
+	o.at_enemies = true
 	o.ours = false
 	o.position = e.position + Vector3.UP - p.edge.off * 3
 	o.velocity = p.edge.off * 12
@@ -943,15 +943,15 @@ func everywhere(before, _p) -> void:
 		if all.size() < 8:
 			none.append([n, all.size()])
 		for k in 4:
-			var it: Array = all[(k * 2 + 1) * all.size() / 8]
-			p.position = it[0]
+			var ledge: Array = all[(k * 2 + 1) * all.size() / 8]
+			p.position = ledge[0]
 			p.velocity = Vector3.ZERO
 			p.edge.left_at = Vector3.ZERO
 			p.fall.how = ""
 			await frames(1)
 			p.edge.grip = 1.0
-			if not p.edge.goes(it[1], "blow"):
-				bad.append([n, it[0], "no hold"])
+			if not p.edge.goes(ledge[1], "blow"):
+				bad.append([n, ledge[0], "no hold"])
 				continue
 			await frames(50)
 			var stuck: bool = p.edge.room() == Vector3.INF
@@ -964,9 +964,9 @@ func everywhere(before, _p) -> void:
 			await frames(85)
 			await frames(25)
 			tried += 1
-			var high: float = p.position.y - a.level.position.y - it[2] * a.Rig.HIGH
+			var high: float = p.position.y - a.level.position.y - ledge[2] * a.Rig.HIGH
 			if p.edge.how or absf(high) > 0.35 or not a.is_roof(p.position):
-				bad.append([n, it[0], it[1].off, p.edge.how, high, stuck])
+				bad.append([n, ledge[0], ledge[1].off, p.edge.how, high, stuck])
 				if p.edge.how:
 					p.edge.ends()
 	check(none.is_empty(), "every floor has edges to go over %s" % [none])

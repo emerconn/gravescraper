@@ -1220,7 +1220,7 @@ func let_go_of_each_other(delta: float) -> void:
 		var n := int((ending - 1.0) / 0.33)
 		if n != int((before - 1.0) / 0.33) and n < KNOTS:
 			lose_knot((n * 5) % KNOTS)
-			drop_somebody()
+			drop_zombie()
 	if before < 5.2 and ending >= 5.2: # nobody holds the eye any more
 		going = Vector3.DOWN * 2
 	if ending > 5.2:
@@ -1232,7 +1232,7 @@ func let_go_of_each_other(delta: float) -> void:
 	place()
 
 # A body that comes down is dead already.
-func drop_somebody() -> void:
+func drop_zombie() -> void:
 	var e: Node3D = arena.make_enemy("walker")
 	e.position = Vector3(at.x, ground, at.z)
 	arena.game.add_child(e)
@@ -1256,7 +1256,7 @@ func bursts() -> void:
 	shatter_piece(pieces[EYE], 11)
 	shatter_piece(pieces[LID], 3)
 	chief.quake(at, 2.0)
-	arena.by_itself(func() -> void:
+	arena.only_here(func() -> void:
 		Wreck.dust(arena, at, 2.0)
 		Wreck.cracks(arena, Vector3(at.x, ground + 0.01, at.z), 3.5, 11)
 		for k in 9:

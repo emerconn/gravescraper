@@ -41,7 +41,7 @@ var look := Vector2.ZERO # where the mouse is, -1 to 1
 var pointer := Vector2.INF # and on the screen
 var shock := 0.0
 var letters: Array[Dictionary] = [] # of the title, each letter on a rope
-var those: Array[Dictionary] = [] # who lean over the edge
+var leaners: Array[Dictionary] = [] # who lean over the edge
 var stone := Node3D.new()
 var engraved: Array[Node3D] = []
 var spots: Array[Dictionary] = [] # what you can do something with: {on: which wall, area, node, use, slider, text}
@@ -74,7 +74,7 @@ var beat := 1.0
 var moan := 4.0
 var lid: Node3D # over the player, while the player sets the brightness
 var lidded := 0.0 # how far the lid is shut
-var him: Node3D # the walker who lies under the lid with the player
+var lid_walker: Node3D # the walker who lies under the lid with the player
 var leans_in := 0.0
 
 func _init(where: Node3D, on: CanvasLayer) -> void:
@@ -113,7 +113,7 @@ func _ready() -> void:
 		e.remove_from_group("enemies")
 		e.hull.disabled = true
 		e.rising = 0.0
-		those.append({it = e, at = Vector3(of[1].x, DEEP, of[1].y), lean = of[2], phase = randf() * 20, near = 0.0, grab = 0.0})
+		leaners.append({zombie = e, at = Vector3(of[1].x, DEEP, of[1].y), lean = of[2], phase = randf() * 20, near = 0.0, grab = 0.0})
 	write_walls()
 	remember()
 	crumbs.multimesh = MultiMesh.new()
@@ -394,15 +394,15 @@ func close_lid(shut: bool, delta: float) -> void:
 		lid.add_child(Arena.mesh_box(Vector3(2.4, 2.2, 0.04), dark.call(0.0), Vector3(1.2, 0, -0.04)))
 		for k in 7: # the lid's edge, which the player's lamp still falls on
 			lid.add_child(Arena.mesh_box(Vector3(0.035, 0.3, 0.09), Arena.matte(Color(["4a3322", "3a2a1c", "553b26"][k % 3])), Vector3(0.0, -0.93 + k * 0.31, -0.02)))
-		him = Node3D.new()
+		lid_walker = Node3D.new()
 		var part: Dictionary = arena.Bodies.model("walker", 1, "head")
 		var face := MeshInstance3D.new()
 		face.mesh = part.mesh
 		face.material_override = dark.call(0.2)
-		him.add_child(face)
+		lid_walker.add_child(face)
 		for side: float in [-1.0, 1.0]:
-			him.add_child(Arena.mesh_box(Vector3(0.075, 0.05, 0.03), dark.call(0.17), Vector3(side * 0.088, 0.06, -0.197)))
-		lid.add_child(him)
+			lid_walker.add_child(Arena.mesh_box(Vector3(0.075, 0.05, 0.03), dark.call(0.17), Vector3(side * 0.088, 0.06, -0.197)))
+		lid.add_child(lid_walker)
 		var says := written("YOU SHOULD ONLY JUST SEE THIS FACE", 0.034, DIM)
 		says.position = Vector3(0.62, -0.42, 0.02)
 		lid.add_child(says)
@@ -419,8 +419,8 @@ func close_lid(shut: bool, delta: float) -> void:
 		crumble(8, 0.6)
 	lid.position = Vector3(-0.26 + pow(1 - lidded, 2) * 2.4, 0, -1.1)
 	leans_in = move_toward(leans_in, lidded, delta * 0.25) if shut else 0.0
-	him.position = Vector3(0.62 + sin(clock * 0.31) * 0.03, 0.05 + sin(clock * 0.5) * 0.02, 0.24 + leans_in * 0.16) # and the walker comes nearer
-	him.rotation = Vector3(0.12 + sin(clock * 0.7) * 0.05, PI - 0.4 + sin(clock * 0.43) * 0.08, 0.2 + sin(clock * 0.37) * 0.12 + (randfn(0, 0.2) if randf() < 0.012 else 0.0))
+	lid_walker.position = Vector3(0.62 + sin(clock * 0.31) * 0.03, 0.05 + sin(clock * 0.5) * 0.02, 0.24 + leans_in * 0.16) # and the walker comes nearer
+	lid_walker.rotation = Vector3(0.12 + sin(clock * 0.7) * 0.05, PI - 0.4 + sin(clock * 0.43) * 0.08, 0.2 + sin(clock * 0.37) * 0.12 + (randfn(0, 0.2) if randf() < 0.012 else 0.0))
 
 # What your stone says, for where you are.
 func carve() -> void:
@@ -588,15 +588,15 @@ func waits_for_you() -> void:
 	stone.transform = Transform3D(Basis(), Vector3(0, DEEP, -2.35))
 	for l in letters:
 		l.node.get_parent().hide()
-	for w in those:
-		w.it.hide()
+	for w in leaners:
+		w.zombie.hide()
 	lamp.position = Vector3(0, 0.9, -0.2)
 	lamp.light_energy = 5.0
 
 # The whole tower has come down over the player.
 func is_over() -> void:
 	strewn.open("out")
-	for w in those:
+	for w in leaners:
 		lean(w, 1.0)
 
 func is_written() -> bool:
@@ -652,7 +652,7 @@ func open(state: String) -> void:
 	stone.transform = Transform3D(Basis(), Vector3(0, DEEP, -2.35))
 	for l in letters:
 		l.node.get_parent().visible = state == "menu"
-	for w in those:
+	for w in leaners:
 		w.near = 0.0
 	if state != "death":
 		eye.current = true
@@ -670,9 +670,9 @@ func open(state: String) -> void:
 		noise("lid", 0.93, -6)
 	face(1.0)
 	strewn.open(state)
-	for w in those:
+	for w in leaners:
 		if state == "out": # nobody's there yet
-			w.it.hide()
+			w.zombie.hide()
 		lean(w, 1.0)
 
 # Back to the fight, at once.
@@ -767,7 +767,7 @@ func _process(delta: float) -> void:
 	else:
 		face(1 - exp(-delta * 5))
 	swing(delta)
-	for w in those:
+	for w in leaners:
 		lean(w, 1 - exp(-delta * 9))
 	strewn.run(delta)
 	if how != "":
@@ -891,12 +891,12 @@ func swing(delta: float) -> void:
 
 # A zombie on both knees at the edge, bent over the player.
 func lean(w: Dictionary, quick: float) -> void:
-	var e = w.it
+	var e = w.zombie
 	var p: float = w.phase
 	var home := (w.at as Vector3) * Vector3(1, 0, 1)
 	var seen := eye.position.direction_to(Vector3(home.x * 0.62, DEEP + 0.5, home.z * 0.8))
-	var on_it := clampf((seen.dot((eye.basis * Vector3(look.x * 1.2, -look.y * 0.7, -1)).normalized()) - 0.93) / 0.05, 0, 1) if landed and how != "" else 0.0 # the player looks at the zombie, and the zombie knows
-	w.near = lerpf(w.near, on_it, quick * 0.5)
+	var gaze := clampf((seen.dot((eye.basis * Vector3(look.x * 1.2, -look.y * 0.7, -1)).normalized()) - 0.93) / 0.05, 0, 1) if landed and how != "" else 0.0 # the player looks at the zombie, and the zombie knows
+	w.near = lerpf(w.near, gaze, quick * 0.5)
 	if how == "out": # nobody wants anything from you any more
 		lies(w)
 		return
@@ -913,20 +913,20 @@ func lean(w: Dictionary, quick: float) -> void:
 	var to_you: Vector3 = head.get_parent().global_transform.affine_inverse() * eye.global_position - head.position
 	var stare := Basis.looking_at(to_you, Vector3.UP) * Basis.from_euler(Vector3(0, 0, e.tilt * 0.9 + sin(clock * 0.37 + p) * 0.4) + twitch)
 	head.quaternion = head.quaternion.slerp(stare.get_rotation_quaternion(), minf(quick * 1.4, 1))
-	var in_it: Transform3D = e.body.global_transform.affine_inverse()
+	var to_body: Transform3D = e.body.global_transform.affine_inverse()
 	for k in 2:
 		var side := k * 2 - 1.0
 		var grabs := clampf(maxf(sin(clock * (0.6 + k * 0.17) + p * 1.7 + k * 2.4) * 1.4, w.near), 0, 1) * arrives # down at you, or holding on to the edge
-		var shoulder: Vector3 = in_it * e.pieces[3 + k * 2].node.global_position
+		var shoulder: Vector3 = to_body * e.pieces[3 + k * 2].node.global_position
 		var paws := Vector3(home.x * 0.5 + sin(clock * 1.9 + p + k * 2) * 0.22, 0.75 + sin(clock * 2.7 + p * 2 + k) * 0.16, home.z * 0.62 + 0.3 + side * 0.16) # at the air over you
-		var way: Vector3 = in_it * (global_transform * paws) - shoulder
-		var edge: Vector3 = in_it * (global_transform * (home + Vector3.UP * (DEEP + 0.03) - (home - middle).normalized() * 0.3)) + Vector3(side * 0.3, 0, 0)
+		var way: Vector3 = to_body * (global_transform * paws) - shoulder
+		var edge: Vector3 = to_body * (global_transform * (home + Vector3.UP * (DEEP + 0.03) - (home - middle).normalized() * 0.3)) + Vector3(side * 0.3, 0, 0)
 		var to: Vector3 = edge.lerp(shoulder + way.normalized() * minf(way.length(), 0.67), grabs)
 		e.reach(3 + k * 2, to, Vector3(side, 0.4, 0.5), quick)
 
 # A zombie who came down with the tower lies about, half over the edge.
 func lies(w: Dictionary) -> void:
-	var e = w.it
+	var e = w.zombie
 	var home := (w.at as Vector3) * Vector3(1, 0, 1)
 	var out := (home - Vector3(0, 0, clampf(home.z, -1.3, 0.2))).normalized()
 	e.basis = Basis(Vector3.UP, atan2(out.x, out.z) + sin(w.phase) * 0.6) * Basis(Vector3.RIGHT, -PI / 2 - 0.12)

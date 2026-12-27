@@ -24,8 +24,8 @@ var open := 1.0 # how much more the boss feels right now: dazed, kneeling
 var sure := false # this one counts in full: a KABOOM
 var age := 0.0
 
-func _init(who_it_is: CharacterBody3D) -> void:
-	me = who_it_is
+func _init(body: CharacterBody3D) -> void:
+	me = body
 	arena = me.arena
 
 # On floor 5 and every fifth floor after floor 5.
@@ -71,7 +71,7 @@ func step(delta: float) -> void:
 		phase += 1
 		if age > 0.5:
 			turning = CHANGES
-		arena.by_itself(me.changes.bind(phase, age < 0.5))
+		arena.only_here(me.changes.bind(phase, age < 0.5))
 
 func takes(amount: int) -> int:
 	if sure or amount >= FINAL:

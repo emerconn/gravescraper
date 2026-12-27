@@ -233,7 +233,7 @@ async function run() {
 		const numbers = same.map(l => l.slice(what.length).match(/\d+(\.\d+)?/g).map(Number));
 		let i = 0;
 		if (same.length > 1) say('MIDDLE ' + what + line.slice(what.length).replace(/\d+(\.\d+)?/g, n => {
-			const its = numbers.map(k => k[i]).sort((a, b) => a - b);
+			const values = numbers.map(k => k[i]).sort((a, b) => a - b);
 			i++;
 			return n === '99' ? n : `${its[its.length >> 1]} (${its[0]}-${its.at(-1)})`;
 		}));

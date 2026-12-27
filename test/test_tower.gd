@@ -156,22 +156,22 @@ func at(where: Vector3) -> Array:
 
 # What the page makes of a picture.
 func seen(b: PackedByteArray) -> Dictionary:
-	var it := {state = b[1], blood = b[2] / 40.0, hearts = [], them = [], news = []}
+	var picture := {state = b[1], blood = b[2] / 40.0, hearts = [], enemies = [], news = []}
 	var i := 6
 	for n in b[i]:
-		it.hearts.append([b[i + 1 + n * 7] & 15, b.decode_s16(i + 2 + n * 7) / 100.0, b.decode_s16(i + 4 + n * 7) / 100.0])
+		picture.hearts.append([b[i + 1 + n * 7] & 15, b.decode_s16(i + 2 + n * 7) / 100.0, b.decode_s16(i + 4 + n * 7) / 100.0])
 	i += 1 + b[i] * 7
 	for n in b[i]:
-		it.them.append([b[i + 1 + n * 7], b[i + 2 + n * 7], b.decode_s16(i + 3 + n * 7) / 100.0, b.decode_s16(i + 5 + n * 7) / 100.0])
+		picture.enemies.append([b[i + 1 + n * 7], b[i + 2 + n * 7], b.decode_s16(i + 3 + n * 7) / 100.0, b.decode_s16(i + 5 + n * 7) / 100.0])
 	i += 1 + b[i] * 7
-	it.dark = b.decode_u32(i)
+	picture.dark = b.decode_u32(i)
 	i += 8
-	it.doors = b.slice(i + 1, i + 1 + b[i])
+	picture.doors = b.slice(i + 1, i + 1 + b[i])
 	i += 1 + b[i]
 	for n in b[i]:
-		it.news.append([b[i + 1 + n * 6], b.decode_s16(i + 2 + n * 6) / 100.0, b.decode_s16(i + 4 + n * 6) / 100.0, b[i + 6 + n * 6]])
-	it.whole = i + 1 + b[i] * 6 == b.size()
-	return it
+		picture.news.append([b[i + 1 + n * 6], b.decode_s16(i + 2 + n * 6) / 100.0, b.decode_s16(i + 4 + n * 6) / 100.0, b[i + 6 + n * 6]])
+	picture.whole = i + 1 + b[i] * 6 == b.size()
+	return picture
 
 func pictures() -> Array:
 	return Phone.us.outbox.filter(func(m) -> bool: return m is PackedByteArray and m[0] == Phone.PICTURE).map(seen)
@@ -193,7 +193,7 @@ func the_line() -> void:
 	check(sent.size() <= 17 and sent.size() >= 12, "%d messages in four seconds" % sent.size())
 	check(pictures().all(func(s: Dictionary) -> bool: return s.whole), "all pictures whole")
 	var last: Dictionary = pictures()[-1]
-	check(Vector2(last.hearts[0][1] - p.position.x, last.hearts[0][2] - p.position.z).length() < 0.02 and Vector2(last.them[0][2] - one.position.x, last.them[0][3] - one.position.z).length() < 0.1, "with the player and the enemies in the right places")
+	check(Vector2(last.hearts[0][1] - p.position.x, last.hearts[0][2] - p.position.z).length() < 0.02 and Vector2(last.enemies[0][2] - one.position.x, last.enemies[0][3] - one.position.z).length() < 0.1, "with the player and the enemies in the right places")
 	for i in 60:
 		dummy(a, p.position + Vector3(i % 10 - 5, 0, -i / 10 - 3))
 	Phone.us.outbox.clear()

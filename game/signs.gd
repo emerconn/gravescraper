@@ -175,12 +175,12 @@ func loud() -> String:
 func first(all: Dictionary, prefix: String, most: int, delta := 0.0) -> Array:
 	if prefix == "tag_" and loud() or prefix == "tag_" and me.suit:
 		return []
-	for it: String in all:
-		if all[it] > most:
+	for sign_name: String in all:
+		if all[sign_name] > most:
 			break
-		var says: Array = call(prefix + it)
-		if says and may(says[0], delta, all[it]):
-			return [it, says]
+		var says: Array = call(prefix + sign_name)
+		if says and may(says[0], delta, all[sign_name]):
+			return [sign_name, says]
 	return []
 
 # Whether a text may still be shown, if the text only explains something.
@@ -201,8 +201,8 @@ func may(text: String, delta: float, rank: int) -> bool:
 func plain(text: String) -> String:
 	return text.substr(text.find("] ") + 2) if text.begins_with("[") else text
 
-func settle(it: Array, delta: float) -> void:
-	if not it:
+func settle(tag: Array, delta: float) -> void:
+	if not tag:
 		ended += delta
 		if said and (ended > LINGERS or loud() or me.suit):
 			forget(plain(said))
@@ -210,7 +210,7 @@ func settle(it: Array, delta: float) -> void:
 			kind = ""
 		return
 	ended = 0.0
-	var text: String = it[1][0]
+	var text: String = tag[1][0]
 	if text != said:
 		if said:
 			forget(plain(said))
@@ -219,10 +219,10 @@ func settle(it: Array, delta: float) -> void:
 		said = text
 		up = 0.0
 		fixed = false
-	if kind != it[0] or lines != it[1][1]:
+	if kind != tag[0] or lines != tag[1][1]:
 		fixed = false
-	kind = it[0]
-	lines = it[1][1]
+	kind = tag[0]
+	lines = tag[1][1]
 	count(plain(said), up, delta)
 
 func count(what: String, seconds: float, delta: float) -> void:
@@ -284,8 +284,8 @@ func pointed(to: Variant, color: Color) -> Array:
 	return at_least([to[1], to[0], color, to[2]]) if to else []
 
 # Not if you're there already: then the next one may say something.
-func at_least(it: Array) -> Array:
-	return it if it[1].distance_to(me.position) >= it[3] else []
+func at_least(tag: Array) -> Array:
+	return tag if tag[1].distance_to(me.position) >= tag[3] else []
 
 func machine() -> Node3D:
 	return arena.press_stand()

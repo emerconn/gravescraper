@@ -190,8 +190,8 @@ void fragment() {
 	vec3 eye = out_there(CAMERA_POSITION_WORLD);
 	vec3 air = lit_air(eye, d, 1e6);
 	if (flash > 0.0) { // where the lightning comes out of the clouds, and what the clouds look like from inside
-		float at_it = max(dot(d, normalize(struck + vec3(0.0, 260.0, 0.0) - eye)), 0.0);
-		puff += PALE * flash * (pow(at_it, 40.0) * 1.3 + pow(at_it, 3.0) * 0.4) * (0.2 + 1.1 * smoothstep(0.3, 0.75, c));
+		float at_bolt = max(dot(d, normalize(struck + vec3(0.0, 260.0, 0.0) - eye)), 0.0);
+		puff += PALE * flash * (pow(at_bolt, 40.0) * 1.3 + pow(at_bolt, 3.0) * 0.4) * (0.2 + 1.1 * smoothstep(0.3, 0.75, c));
 	}
 	puff += (burning * 0.8 + vec3(0.9, 0.17, 0.04) * fire * (0.3 + 0.7 * exp(-up * 1.6))) * (0.45 + 1.1 * c); // lit from below
 	color = mix(color, puff, cloud * 0.92) + air * exp(-up * 2.2);
@@ -349,11 +349,11 @@ func setup(from: Node3D, moon: Vector3) -> void:
 	kaboom.light.light_energy = 0
 	kaboom.light.hide()
 	add_child(kaboom.light)
-	for it: MeshInstance3D in [air, wash, daze]:
-		it.mesh = QuadMesh.new()
-		it.material_override = Kaboom.bent({air: "air", wash: "wash", daze: "daze"}[it])
-		it.hide()
-		add(it)
+	for pane: MeshInstance3D in [air, wash, daze]:
+		pane.mesh = QuadMesh.new()
+		pane.material_override = Kaboom.bent({air: "air", wash: "wash", daze: "daze"}[pane])
+		pane.hide()
+		add(pane)
 	air.mesh.subdivide_width = 40
 	for ink in inks:
 		ink.set_shader_parameter("middle", Vector2(middle.x, middle.z))
@@ -377,7 +377,7 @@ func lay_out() -> void:
 	beacons.multimesh = boxes(tips, BoxMesh.new())
 
 # The player has joined friends who are on another tower by now, so what's around the tower is another city.
-func move_to_theirs() -> void:
+func move_to_friends() -> void:
 	if arena.tower_seed == laid:
 		return
 	lay_out()
@@ -543,7 +543,7 @@ func _process(delta: float) -> void:
 	shade = shade.lerp(place.shade, 1 - exp(-delta * 1.1))
 	airy = lerpf(airy, place.airy, 1 - exp(-delta * 1.1))
 	film.turn_to(place.name, delta)
-	arena.by_itself(kaboom.step.bind(delta))
+	arena.only_here(kaboom.step.bind(delta))
 	blown += gust() * delta
 	if now.storm > 0.12 and kaboom.fire < 0.3 and not (arena.collapse and arena.collapse.wayout): # one light at a time, and none in the morning
 		strike -= delta
@@ -564,7 +564,7 @@ func look_about() -> void:
 
 func _physics_process(delta: float) -> void:
 	if not get_tree().paused:
-		arena.by_itself(kaboom.roll.bind(delta))
+		arena.only_here(kaboom.roll.bind(delta))
 
 # Into one of the towers, or down on your own roof if you say where. (bolt.gd)
 func lightning(at: Variant = null) -> void:

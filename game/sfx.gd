@@ -772,7 +772,7 @@ static func recipes() -> Dictionary:
 	Foley.lifting_floor(r)
 	Foley.raise_friends(r)
 	Foley.on_steel(r)
-	Foley.on_its_back(r)
+	Foley.on_back(r)
 	Foley.steel_on_flesh(r)
 	Foley.brute_glove(r)
 	Foley.iron_claw(r)

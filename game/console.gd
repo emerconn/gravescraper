@@ -14,13 +14,13 @@ health [amount]     heals you, or adds this much, even past your most
 ammo                endless ammo (again to turn off)
 perk <name|all>
 box [rag, rounds, steel, wonder, machine, hair, wet, warm, breath or whole]
-                    to the mystery box, and that's what moves in there next
-carry <what>        an enemy comes who wears it: bomb, ammo or axe
-drop <what>         puts it in front of you: nuke (the warhead), ammo or axe
+                    to the mystery box. The next player who reaches in finds that
+carry <what>        an enemy comes who wears a bomb, ammo or an axe
+drop <what>         puts loot in front of you: nuke (the warhead), ammo or axe
 spawn <enemy> [how many]   spawn heap 14: one, made of 14 pieces
-arm <whose>         an arm that came off, in front of you: arm brute, arm runner. arm necromancer: his staff
+arm <whose>         an arm that came off, in front of you: arm brute, arm runner. arm necromancer: the necromancer's staff
 floor <number>      go straight to a floor. 7 hangs from a crane
-back [number]       a floor you've been on, as you left it, in the dark. The one below if you don't say
+back [number]       a floor you've been on, just as you left that floor, in the dark. The floor below if you don't say
 tip [degrees]       the floor leans the way you look, 14 if you don't say. 0 is level again
 raise               three friendly zombies, as with the necromancer's staff
 kill                kills every zombie
@@ -34,12 +34,12 @@ tide                a crowd of enemies comes now, from one side. Or: feint, runn
 throw               hangs you on a friend's gravity gun, though nobody's there. Once more and you fly where you look
 ring [number]       the way down, from that floor. 5 if you don't say
 bolt [near|sky|glow] lightning: into a tower, down on your own roof, across the sky, or only behind the clouds
-shock [seconds]     what a generator does to every enemy near it when it starts. With no enemy here, some come for it
+shock [seconds]     what a generator does to every enemy near the generator when the generator starts. With no enemy here, some enemies come for the generator
 sky <weather>       clear, rain, storm, mist, snow or ember
 sound <name>        plays a sound
 quality [0-3]       how much is drawn, 3 is everything. auto if you don't say
-haunt <lamp, door, rise, roof, sky, slap, hold, dark, knock or off>   what somebody with a phone could do to you. haunt invite: the code
-Names can be shortened: give grav. Tab fills them in."""
+haunt <lamp, door, rise, roof, sky, slap, hold, dark, knock or off>   what a friend with a phone could do to you. haunt invite: the code
+Names can be shortened: give grav. Tab fills in the names."""
 const DROPS := {nuke = {what = "bomb", name = "A warhead"}, ammo = {what = "ammo", name = "Belts and a crate"}, axe = {what = "axe", name = "An axe"}}
 const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "back", "tip", "raise", "kill", "thrown", "see", "clear", "tide", "feint", "runners", "crawlers", "brute", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "shock", "sky", "sound", "haunt", "quality", "help"]
 
@@ -220,12 +220,12 @@ func run(line: String) -> String:
 		"box":
 			if arena.next:
 				return "Not while the stairs are open"
-			var it: Node3D = arena.mystery()
-			if not it:
-				it = arena.stand("box", "", arena.level.to_local(before_you()), p.rotation.y, 0.0)
-				it.position.y = 0
-			p.position = it.to_global(Vector3(0.3, 0.05, 1.35))
-			p.rotation.y = it.global_rotation.y
+			var mystery_box: Node3D = arena.mystery()
+			if not mystery_box:
+				mystery_box = arena.stand("box", "", arena.level.to_local(before_you()), p.rotation.y, 0.0)
+				mystery_box.position.y = 0
+			p.position = mystery_box.to_global(Vector3(0.3, 0.05, 1.35))
+			p.rotation.y = mystery_box.global_rotation.y
 			p.camera.rotation.x = -0.4
 			arena.cash = maxi(arena.cash, Shop.BOX_PRICE)
 			p.reach.dare = arg if arg in arena.Player.Reach.DARES else ""
@@ -234,8 +234,8 @@ func run(line: String) -> String:
 			var id := find(arg, DROPS)
 			if not id:
 				return "Drop what? " + ", ".join(DROPS.keys())
-			var on_its_side := Transform3D(Basis(Vector3.BACK, PI / 2 * 0.9).rotated(Vector3.UP, p.rotation.y), before_you() + Vector3.UP * 1.1)
-			arena.carriers.lays(DROPS[id].what, on_its_side, Vector3.ZERO)
+			var sideways := Transform3D(Basis(Vector3.BACK, PI / 2 * 0.9).rotated(Vector3.UP, p.rotation.y), before_you() + Vector3.UP * 1.1)
+			arena.carriers.lays(DROPS[id].what, sideways, Vector3.ZERO)
 			return DROPS[id].name + ", in front of you"
 		"carry":
 			var id := find(arg, arena.Carrier.WHO)

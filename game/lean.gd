@@ -317,7 +317,7 @@ func slip(e: Node3D, delta: float) -> void:
 					recover(e)
 					return
 	if off and e.position.y < e.ground - 0.15 or s.falls and s.t > 0.35 and s.v.length() > 3 and e.is_on_floor():
-		if not e.has_meta("goes") and (off or limp_ones() < 7):
+		if not e.has_meta("goes") and (off or limp_zombies() < 7):
 			e.set_meta("goes", true)
 			if off and arena.get_tree().get_node_count_in_group("playing_scream") < 2 and randf() < 0.5: # all the way down
 				arena.passing("scream", e, e.position, e.throat * 0.9)
@@ -512,7 +512,7 @@ func claws(e: Node3D, delta: float) -> void:
 	for b: RigidBody3D in e.parts:
 		b.linear_velocity = b.linear_velocity.move_toward(Vector3(0, b.linear_velocity.y, 0), 26 * delta)
 
-func limp_ones() -> int:
+func limp_zombies() -> int:
 	return arena.get_tree().get_nodes_in_group("enemies").filter(func(e: Node3D) -> bool: return not e.parts.is_empty()).size()
 
 func recover(e: Node3D) -> void:

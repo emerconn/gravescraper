@@ -295,8 +295,8 @@ static func shown(mesh: Mesh) -> MeshInstance3D:
 static func model(id: String, level: int, gun: Dictionary, more := {}, fitted := {}) -> Node3D:
 	var look: Dictionary = MODELS[id]
 	var root := Node3D.new()
-	var its: Dictionary = look.get("pivots", {})
-	var pivots: Dictionary = its.merged(fitted.get("pivots", {}), true)
+	var own_pivots: Dictionary = look.get("pivots", {})
+	var pivots: Dictionary = own_pivots.merged(fitted.get("pivots", {}), true)
 	for n: String in gun.keys() + more.keys().filter(func(n: String) -> bool: return n not in gun):
 		if n.begins_with("empty") or n in ["sights", "link"]:
 			continue
@@ -307,7 +307,7 @@ static func model(id: String, level: int, gun: Dictionary, more := {}, fitted :=
 		if n in gun and n in more: # inside the gun's own part, so the fitted part goes wherever the gun's part is thrown
 			whole.add_child(shown(more[n]))
 		if n in gun:
-			whole.position = its.get(n, Vector3.ZERO) - g.position
+			whole.position = own_pivots.get(n, Vector3.ZERO) - g.position
 		g.add_child(whole)
 		g.set_meta("rest", g.position)
 		root.add_child(g)

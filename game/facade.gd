@@ -154,7 +154,7 @@ func furnish(m: Vector3) -> void:
 	match what:
 		0, 1, 5: # with both hands on the glass, right before you
 			var x := rng.randf_range(-0.3, 0.3)
-			somebody(m, Vector3(x, bottom, -0.24), 1.0)
+			person(m, Vector3(x, bottom, -0.24), 1.0)
 			if what == 5: # blood all over the pane
 				for k in 7:
 					put(m, Vector3(rng.randf_range(-0.6, 0.6), rng.randf_range(-0.9, 0.5), -0.02), Vector3(rng.randf_range(0.05, 0.2), rng.randf_range(0.1, 0.7), 0.01), Arena.glow(Color("7a0a06"), 0.35))
@@ -163,22 +163,22 @@ func furnish(m: Vector3) -> void:
 			for side: float in [-1.0, 1.0]:
 				put(m, Vector3(side * 0.6, -0.85, -0.85), Vector3(0.07, 0.7, 0.07), wood)
 			for x: float in [-0.52, 0.0, 0.52]:
-				somebody(m, Vector3(x, bottom + 0.18 - 0.4, -1.18), 0.0)
+				person(m, Vector3(x, bottom + 0.18 - 0.4, -1.18), 0.0)
 		3: # and the back of an armchair, with a zombie in the chair who has turned round
 			put(m, Vector3(-0.45, -0.3, -1.3), Vector3(0.7, 0.46, 0.05), Arena.glow(Color("a8d0ff"), 2.2))
 			put(m, Vector3(0.35, -0.75, -0.55), Vector3(0.7, 0.8, 0.5), dark)
-			somebody(m, Vector3(0.35, bottom - 0.35, -0.5), 0.0)
+			person(m, Vector3(0.35, bottom - 0.35, -0.5), 0.0)
 		4: # a zombie is eating another zombie
 			put(m, Vector3(-0.1, bottom + 0.16, -0.7), Vector3(1.25, 0.24, 0.34), Arena.glow(Color("6a4a3a"), 0.3))
 			put(m, Vector3(-0.1, bottom + 0.05, -0.45), Vector3(1.0, 0.03, 0.5), Arena.glow(Color("8a0c06"), 0.4))
-			somebody(m, Vector3(0.1, bottom - 0.32, -0.95), 0.45)
+			person(m, Vector3(0.1, bottom - 0.32, -0.95), 0.45)
 		6: # nobody. A chair lies there, and a door stands open
 			put(m, Vector3(-0.55, -0.35, -deep + 0.05), Vector3(0.7, 1.7, 0.04), dark)
 			put(m, Vector3(0.4, bottom + 0.25, -0.7), Vector3(0.44, 0.42, 0.06), wood)
 			put(m, Vector3(0.4, bottom + 0.08, -0.45), Vector3(0.42, 0.06, 0.44), wood)
 
 # feet: where the zombie stands. hands: 1 on the glass, 0 down.
-func somebody(m: Vector3, feet: Vector3, hands: float) -> void:
+func person(m: Vector3, feet: Vector3, hands: float) -> void:
 	var cloth := Arena.glow(Color(["34302a", "2a3038", "3c2420", "2c3426"][rng.randi() % 4]), 0.22)
 	var skin := Arena.glow(Color(["9a9a72", "8a8468", "a08a70"][rng.randi() % 3]), 0.32)
 	put(m, feet + Vector3(0, 0.95, 0), Vector3(0.44, 1.05, 0.24), cloth)

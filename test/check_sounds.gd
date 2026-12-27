@@ -832,17 +832,17 @@ func encounter(a, which: String) -> bool:
 			a.alive = 0
 			a.floor_cleared()
 			await frames(156)
-			var him = get_nodes_in_group("shops").filter(func(s): return s.get_parent() == a.level and s.offered)[0]
-			var side: Vector3 = [Vector3.BACK, Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD].filter(func(w): return a.map.get(a.cell_of(him.position + w * 1.6), " ") == ".")[0]
-			p.position = him.position + side * 1.6 + Vector3.UP * 0.05
+			var stand = get_nodes_in_group("shops").filter(func(s): return s.get_parent() == a.level and s.offered)[0]
+			var side: Vector3 = [Vector3.BACK, Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD].filter(func(w): return a.map.get(a.cell_of(stand.position + w * 1.6), " ") == ".")[0]
+			p.position = stand.position + side * 1.6 + Vector3.UP * 0.05
 			p.rotation.y = atan2(side.x, side.z)
 			a.cash = 0
 			await frames(198)
-			him.use()
+			stand.use()
 			await frames(112)
 			assert("lot" in a.heard and p.guns.size() == 1)
-			a.cash = him.price()
-			him.use()
+			a.cash = stand.price()
+			stand.use()
 			await frames(193)
 			assert("buy_gun" in a.heard and p.guns.size() == 2)
 			for cue in ["soldier_in", "soldier_out", "shaking_stock", "gun_withheld", "empty_gloves"]:

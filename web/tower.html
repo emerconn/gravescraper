@@ -104,8 +104,8 @@ const fits = (what, room, most) => min(most, room / max(width(what, 1), .1));
 function lines(what, room, size) {
 	const all = [];
 	for (const word of what.split(' ')) {
-		const with_it = all.length ? all[all.length - 1] + ' ' + word : word;
-		if (all.length && width(with_it, size) <= room) all[all.length - 1] = with_it; else all.push(word);
+		const longer = all.length ? all[all.length - 1] + ' ' + word : word;
+		if (all.length && width(longer, size) <= room) all[all.length - 1] = longer; else all.push(word);
 	}
 	return all;
 }
@@ -173,7 +173,7 @@ let plan = null; // as the game sent the plan, and turned so the plan's long sid
 let s = 24, cam = [0, 0], came = 0; // pixels of a cell, what's in the middle, and when this floor came
 let stone, gore, dark; // drawings: the floor, the blood on the floor, and how much light there is
 const LIGHT = 3; // one pixel of light for so many of the screen
-let people = [], them = new Map(), lampsDark = 0, lampsHeld = 0, doorState = [];
+let people = [], enemies = new Map(), lampsDark = 0, lampsHeld = 0, doorState = [];
 const doorsAt = []; // how far each leaf is open right now
 let state = {menu: true, blood: 0, beat: 1, takes: 0, eaten: 0}, started = false, seen = 0;
 
@@ -189,7 +189,7 @@ function take(p) {
 	trap = p.trap ? {deed: DEEDS[p.trap[0]], at: [p.trap[1] / 100, p.trap[2] / 100], to: [p.trap[3] / 100, p.trap[4] / 100]} : null;
 	if (!same) {
 		came = now;
-		them.clear();
+		enemies.clear();
 		tape.length = 0;
 		gore = null;
 		shake = max(shake, 6);
@@ -314,11 +314,11 @@ function knock() {
 	line.onmessage = m => {
 		if (line !== socket) return;
 		if (typeof m.data === 'string') {
-			let it;
-			try { it = JSON.parse(m.data); } catch { return; }
-			if (it.you) { trouble = ''; send(HELLO, name_now); }
-			else if (it.game === false) { trouble = 'broke'; left_at = now; }
-			else if (it.rows) { trouble = ''; take(it); }
+			let message;
+			try { message = JSON.parse(m.data); } catch { return; }
+			if (message.you) { trouble = ''; send(HELLO, name_now); }
+			else if (message.game === false) { trouble = 'broke'; left_at = now; }
+			else if (message.rows) { trouble = ''; take(message); }
 		} else if (new Uint8Array(m.data)[0] === OUT) { thrown = true; trouble = new Uint8Array(m.data)[1] ? 'other' : 'out'; line.close(); }
 		else if (plan) { trouble = ''; look(new DataView(m.data)); }
 	};
@@ -354,13 +354,13 @@ function look(d) {
 	people = all;
 	const here = new Set();
 	for (let n = byte(); n--;) {
-		const id = byte(), k = byte(), [x, z] = place(), way = -byte() / 256 * TAU, old = them.get(id);
+		const id = byte(), k = byte(), [x, z] = place(), way = -byte() / 256 * TAU, old = enemies.get(id);
 		here.add(id);
 		const far = old ? hypot(x - old.x, z - old.z) : 0, e = old && far < 6 ? old : {x, z, way, step: random() * 9, born: now, born_at: random()};
 		Object.assign(e, {kind: KINDS[k & 15], crawls: k & 16, rising: k & 32, held: k & 64, wild: k & 128, from: [e.x, e.z, e.way], to: [x, z, way], fast: far * 4});
-		them.set(id, e);
+		enemies.set(id, e);
 	}
-	for (const id of them.keys()) if (!here.has(id)) them.delete(id);
+	for (const id of enemies.keys()) if (!here.has(id)) enemies.delete(id);
 	lampsDark = d.getUint32(i, true); lampsHeld = d.getUint32(i + 4, true); i += 8;
 	const doors = [];
 	for (let n = byte(); n--;) doors.push(byte());
@@ -369,20 +369,20 @@ function look(d) {
 	for (let n = byte(); n--;) { const what = byte(), at = place(); happens(what, at, byte()); }
 	if (!state.trap) trap = null;
 	// The last ten seconds, for when the players are dead.
-	if (state.over) { if (!was.over && tape.length > 8) rerun = {tape: tape.slice(), from: now + 2.4, them: new Map()}; return; }
+	if (state.over) { if (!was.over && tape.length > 8) rerun = {tape: tape.slice(), from: now + 2.4, enemies: new Map()}; return; }
 	rerun = null;
-	tape.push({at: now, people: people.map(p => ({id: p.id, down: p.down, health: p.health, spot: p.to})), them: [...them].map(([id, e]) => ({id, kind: e.kind, crawls: e.crawls, rising: e.rising, wild: e.wild, held: e.held, spot: e.to}))});
+	tape.push({at: now, people: people.map(p => ({id: p.id, down: p.down, health: p.health, spot: p.to})), enemies: [...enemies].map(([id, e]) => ({id, kind: e.kind, crawls: e.crawls, rising: e.rising, wild: e.wild, held: e.held, spot: e.to}))});
 	if (tape.length > 40) tape.shift();
 }
 const tape = [];
 let rerun = null, trap = null, began = null, last_set = null, night = -9;
 // How the players died, again and again.
 function play_tape() {
-	const {tape: all, them: cast} = rerun, long = all[all.length - 1].at - all[0].at, t = ((now - rerun.from) % (long + 1.8)), i = max(1, all.findIndex(f => f.at - all[0].at >= t)), last = t >= long, b = all[last ? all.length - 1 : i], a = all[last ? all.length - 1 : i - 1], u = last ? 1 : clamp((t + all[0].at - a.at) / max(b.at - a.at, .01));
+	const {tape: all, enemies: cast} = rerun, long = all[all.length - 1].at - all[0].at, t = ((now - rerun.from) % (long + 1.8)), i = max(1, all.findIndex(f => f.at - all[0].at >= t)), last = t >= long, b = all[last ? all.length - 1 : i], a = all[last ? all.length - 1 : i - 1], u = last ? 1 : clamp((t + all[0].at - a.at) / max(b.at - a.at, .01));
 	const between = (from, to) => { const f = from ?? to; return [lerp(f[0], to[0], u), lerp(f[1], to[1], u), f[2] + atan2(sin(to[2] - f[2]), cos(to[2] - f[2])) * u]; };
 	for (const p of people) { const x = b.people.find(o => o.id === p.id), w = a.people.find(o => o.id === p.id); if (x) { [p.x, p.z, p.way] = between(w?.spot, x.spot); p.health = x.health; p.down = last; } }
 	const here = new Set();
-	for (const x of b.them) { here.add(x.id); const w = a.them.find(o => o.id === x.id), e = cast.get(x.id) ?? {step: x.id, born_at: x.id * .37}, [ex, ez, way] = between(w?.spot, x.spot); cast.set(x.id, Object.assign(e, {kind: x.kind, crawls: x.crawls, rising: x.rising, wild: x.wild, held: x.held, fast: last ? 0 : hypot(ex - (e.x ?? ex), ez - (e.z ?? ez)) / max(dt, .001), x: ex, z: ez, way})); }
+	for (const x of b.enemies) { here.add(x.id); const w = a.enemies.find(o => o.id === x.id), e = cast.get(x.id) ?? {step: x.id, born_at: x.id * .37}, [ex, ez, way] = between(w?.spot, x.spot); cast.set(x.id, Object.assign(e, {kind: x.kind, crawls: x.crawls, rising: x.rising, wild: x.wild, held: x.held, fast: last ? 0 : hypot(ex - (e.x ?? ex), ez - (e.z ?? ez)) / max(dt, .001), x: ex, z: ez, way})); }
 	for (const id of cast.keys()) if (!here.has(id)) cast.delete(id);
 	if (last && !rerun.bit) { const p = people.find(o => o.id === plan.me) ?? people[0]; rerun.bit = true; if (p) { const [x, y] = spot(p.x, p.z); ring(x, y, s * 3, VEIN, .9, 6); chips(x, y, 26, '#c8140c', 160, 6); shake = 9; noise('bite'); } }
 	if (!last) rerun.bit = false;
@@ -504,10 +504,10 @@ const noise = what => { if (audio && audio.state === 'running') try { SOUNDS[wha
 
 // --- One finger ---
 let touch = null, laughed = -9;
-const near = (list, x, y, reach) => { let best = null, least = reach; for (const it of list) { const d = hypot(it.sx - x, it.sy - y); if (d < least) { least = d; best = it; } } return best; };
+const near = (list, x, y, reach) => { let best = null, least = reach; for (const mark of list) { const d = hypot(mark.sx - x, mark.sy - y); if (d < least) { least = d; best = mark; } } return best; };
 const lamps = () => plan.lamps.map(([x, z, high], i) => { const [sx, sy] = spot(x / 100, z / 100); return {kind: 'lamp', sx, sy: sy - s * .3, x: x / 100, z: z / 100, high: high / 100, i, dark: lampsDark >> i & 1}; });
 const doors = () => plan.doors.map(([x, y, along], i) => { const [sx, sy] = spot(x * 2 + 1, y * 2 + 1); return {kind: 'door', sx, sy, x: x * 2 + 1, z: y * 2 + 1, i, state: doorState[i] ?? 0, along: plan.turned ? !along : !!along}; });
-const crowd = () => [...(rerun && now > rerun.from ? rerun.them : them)].map(([id, e]) => { const [sx, sy] = spot(e.x, e.z); return {sx, sy, id, e}; });
+const crowd = () => [...(rerun && now > rerun.from ? rerun.enemies : enemies)].map(([id, e]) => { const [sx, sy] = spot(e.x, e.z); return {sx, sy, id, e}; });
 const plays = () => plan && !trouble && !state.over && !state.next && !state.paused && !state.menu && blind < now;
 const above = () => plan && !trouble && !state.over && state.next && !state.paused && !state.menu; // the players shop, and this is the floor over the players' heads
 const enough = cost => { if (state.blood >= cost - .01 || above()) return true; refused = now; say('YOUR HAND IS EMPTY'); noise('no'); buzz(15); return false; };
@@ -533,11 +533,11 @@ canvas.addEventListener('pointerdown', e => {
 	if (state.over) return;
 	if (state.menu || state.paused) { send(TAP, 0, 0); ring(x, y, 50, BONE); chips(x, y, 10, '#4a3522'); noise('knock'); return; }
 	if (!plays() && !above()) return;
-	const near_it = [...doors().filter(d => d.state !== 3 || above()), ...lamps().filter(l => !l.dark)], it = near(near_it, x, y, 27), one = above() ? null : near(crowd().filter(c => !c.e.rising && PUPPETS.includes(c.e.kind)), x, y, 30);
+	const fixtures = [...doors().filter(d => d.state !== 3 || above()), ...lamps().filter(l => !l.dark)], fixture = near(fixtures, x, y, 27), one = above() ? null : near(crowd().filter(c => !c.e.rising && PUPPETS.includes(c.e.kind)), x, y, 30);
 	const far = o => o ? hypot(o.sx - x, o.sy - y) : 1e9;
 	// What the touch is isn't decided yet. A tap is for a lamp or a door, whatever zombie stands in front. Holding still is for a zombie.
-	touch = {x, y, x0: x, y0: y, at: now, what: 'finger', from: under(x, y), it, it_far: far(it), one, one_far: far(one), sent: 0, cost: it ? 1 : 0};
-	ring(x, y, 26, it || one ? AMBER : DIM, .35, 2);
+	touch = {x, y, x0: x, y0: y, at: now, what: 'finger', from: under(x, y), fixture, fixture_far: far(fixture), one, one_far: far(one), sent: 0, cost: fixture ? 1 : 0};
+	ring(x, y, 26, fixture || one ? AMBER : DIM, .35, 2);
 }, {passive: false});
 canvas.addEventListener('pointermove', e => {
 	e.preventDefault();
@@ -545,7 +545,7 @@ canvas.addEventListener('pointermove', e => {
 	touch.x = e.clientX; touch.y = e.clientY;
 	const t = touch, far = hypot(t.x - t.x0, t.y - t.y0);
 	if (t.what === 'finger' && far > 13) {
-		if (t.it?.kind === 'door' && t.it_far < s * .72 && t.it_far <= t.one_far + 6) { slam(t.it); touch = null; }
+		if (t.fixture?.kind === 'door' && t.fixture_far < s * .72 && t.fixture_far <= t.one_far + 6) { slam(t.fixture); touch = null; }
 		else if (t.one && t.one_far < 17) t.what = 'one';
 		else { t.what = 'line'; }
 	}
@@ -566,9 +566,9 @@ const lift = e => {
 	const there = metres(...t.from);
 	if (t.what === 'one') { if (t.took) send(DROP); }
 	else if (t.what === 'finger') {
-		if (t.it?.kind === 'door') slam(t.it);
-		else if (t.it) { if (enough(1)) { send(TAP, t.it.x * 100, t.it.z * 100); noise('scrape'); } }
-		else if (t.one) { const c = them.get(t.one.id); if (c) send(TAP, c.x * 100, c.z * 100); }
+		if (t.fixture?.kind === 'door') slam(t.fixture);
+		else if (t.fixture) { if (enough(1)) { send(TAP, t.fixture.x * 100, t.fixture.z * 100); noise('scrape'); } }
+		else if (t.one) { const c = enemies.get(t.one.id); if (c) send(TAP, c.x * 100, c.z * 100); }
 		else send(TAP, there[0] * 100, there[1] * 100);
 	} else if (t.what === 'line' && t.end) {
 		if (!enough(t.cost)) return;
@@ -609,7 +609,7 @@ function tallest(at) {
 	for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) if (plan.at(cu + i, cv + j) === '#') { const [wx, wz] = metres(cu + i + .5, cv + j + .5); all.push({x: wx, z: wz, high: 4, wall: true}); }
 	for (const l of plan.lamps) all.push({x: l[0] / 100, z: l[1] / 100, high: l[2] / 100 + .2, wall: true});
 	for (const p of people) if (!p.down) all.push({x: p.x, z: p.z, high: 1.85, you: true});
-	for (const e of them.values()) if (!e.rising && TALL[e.kind]) all.push({x: e.x, z: e.z, high: e.crawls ? .6 : TALL[e.kind]});
+	for (const e of enemies.values()) if (!e.rising && TALL[e.kind]) all.push({x: e.x, z: e.z, high: e.crawls ? .6 : TALL[e.kind]});
 	let best = null, most = -9;
 	for (const a of all) { const far = hypot(a.x - x, a.z - z), high = a.high - far * .02; if (far < STRIKES && high > most) { most = high; best = a; } }
 	if (best) [best.sx, best.sy] = spot(best.x, best.z);
@@ -627,7 +627,7 @@ function holding() { // while a finger stays down
 	if (t.what === 'finger' && held > .16 && t.one) t.what = 'one';
 	else if (t.what === 'finger' && held > .32) { t.what = 'press'; t.open = is_open(t.from); t.cost = t.open ? COSTS.sky : COSTS.press; }
 	if (t.what === 'one') {
-		const e = them.get(t.one.id);
+		const e = enemies.get(t.one.id);
 		if (!e) { touch = null; return; }
 		if (!t.took) { if (!enough(COSTS.hold)) { touch = null; return; } t.took = true; t.cost = COSTS.hold; noise('snap'); buzz(20); }
 		if (now - t.sent > .24) { t.sent = now; const [a, b] = metres(...under(t.x, t.y)); send(HOLD, t.one.id, a * 100, b * 100); }
@@ -661,7 +661,7 @@ function backdrop() { // the tomb the whole page is scratched into, and far down
 	r.addColorStop(0, 'rgba(6,8,10,.1)'); r.addColorStop(1, 'rgba(4,5,6,.8)');
 	g.fillStyle = r; g.fillRect(0, 0, W, H);
 }
-function one_of_them(c) {
+function an_enemy(c) {
 	const {e, sx, sy} = c, big = {brute: 1.75, boss: 2.6, hurler: 2.6, climber: 3, wheel: 3, runner: .92, crow: .7, leech: .55, floater: 1.35, gargoyle: 1.3}[e.kind] ?? 1.05, m = max(s, 20) * .43 * big;
 	const skin = {runner: '#d8b89a', spitter: '#a8c47a', host: '#cfa8a0', brute: '#b9b096', summoner: '#c9a0dc', necromancer: '#9adcb0', floater: '#b8c48a', gargoyle: '#8a9294', crow: '#2a2c30', leech: '#c0584a', boss: '#d8c8a8', hurler: '#d8a898'}[e.kind] ?? '#cfd4bd';
 	const [du, dv] = plan.turned ? [cos(e.way), sin(-e.way) * -1] : [sin(e.way), -cos(e.way)];
@@ -726,7 +726,7 @@ function a_door(d) {
 	if (d.state === 3) return;
 	const to = d.state === 0 || d.state === 4 ? 0 : d.state === 1 ? 1.35 : -1.35;
 	doorsAt[d.i] = lerp(doorsAt[d.i] ?? to, to, d.state === 4 ? .55 : .2);
-	const pulls = touch?.what === 'door' && touch.it.i === d.i ? sin(now * 50) * .07 : 0;
+	const pulls = touch?.what === 'door' && touch.fixture.i === d.i ? sin(now * 50) * .07 : 0;
 	ctx.save();
 	ctx.translate(d.sx, d.sy - s * .1);
 	if (d.along) ctx.rotate(PI / 2);
@@ -794,7 +794,7 @@ function map() {
 	const t = clamp((now - seen) / .3), again = rerun && now > rerun.from;
 	if (again) play_tape();
 	else for (const p of people) { [p.x, p.z] = [0, 1].map(i => lerp(p.from[i], p.to[i], t)); p.way = p.from[2] + atan2(sin(p.to[2] - p.from[2]), cos(p.to[2] - p.from[2])) * t; }
-	for (const e of them.values()) if (e.to) { [e.x, e.z] = [0, 1].map(i => lerp(e.from[i], e.to[i], t)); e.way = e.from[2] + atan2(sin(e.to[2] - e.from[2]), cos(e.to[2] - e.from[2])) * t; }
+	for (const e of enemies.values()) if (e.to) { [e.x, e.z] = [0, 1].map(i => lerp(e.from[i], e.to[i], t)); e.way = e.from[2] + atan2(sin(e.to[2] - e.from[2]), cos(e.to[2] - e.from[2])) * t; }
 	const [x, y] = on(0, 0), f = field();
 	ctx.save();
 	ctx.drawImage(stone.canvas, x, y, plan.gw * s, plan.gh * s);
@@ -804,7 +804,7 @@ function map() {
 	const all = crowd().sort((a, b) => a.sy - b.sy);
 	light();
 	doors().forEach(a_door);
-	all.forEach(one_of_them); // pale, wherever the zombies are
+	all.forEach(an_enemy); // pale, wherever the zombies are
 	all.forEach(eyes_of);
 	for (const l of lamps()) {
 		if (l.dark && lampsHeld >> l.i & 1) { claw(l.sx, l.sy, s * .62, 1, 0, .95); continue; }
@@ -908,7 +908,7 @@ function aims() {
 		shine(hits.sx, hits.sy, s * 1.8, color, .7); spark(hits.sx, hits.sy, s * .6, floor(now * 20)); spark(hits.sx, hits.sy, s * .8, floor(now * 20) + 7);
 		ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.strokeRect(hits.sx - r, hits.sy - r, r * 2, r * 2);
 		if (t.hangs) say(hits.you ? 'LIGHTNING TAKES THE PLAYER. LET GO' : hits.wall ? 'THE WALL TAKES THE LIGHTNING' : 'YOUR OWN ZOMBIE. THE ZOMBIE GOES WILD');
-	} else if (t.what === 'finger' && t.it) { const r = 24 + sin(now * 20) * 2; ctx.strokeStyle = AMBER; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(t.it.sx, t.it.sy, r, now * 3, now * 3 + 4.6); ctx.stroke(); }
+	} else if (t.what === 'finger' && t.fixture) { const r = 24 + sin(now * 20) * 2; ctx.strokeStyle = AMBER; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(t.fixture.sx, t.fixture.sy, r, now * 3, now * 3 + 4.6); ctx.stroke(); }
 }
 
 // --- The tower's hand, at the bottom: five fingers, each finger full of blood is one deed the tower can do. The full hand is a fist ---
@@ -988,7 +988,7 @@ const tag_shape = (x, y, w, h) => { const c = 9; ctx.beginPath(); for (const [a,
 // One deed the tower hasn't tried yet, with a mark where the deed would work.
 function hint() {
 	const y = H - low0 - 158;
-	if (now - message_at < 1.5 && message) { const u = (now - message_at) / .12, size = fits(message, W - 40, 24) * (1 + max(0, 1 - u) * .8); ctx.globalAlpha = clamp((1.5 - now + message_at) * 3); write(message, W / 2, y, size, message.startsWith('THEY') ? '#ff5a3a' : BONE); ctx.globalAlpha = 1; return; }
+	if (now - message_at < 1.5 && message) { const u = (now - message_at) / .12, size = fits(message, W - 40, 24) * (1 + max(0, 1 - u) * .8); ctx.globalAlpha = clamp((1.5 - now + message_at) * 3); write(message, W / 2, y, size, message.startsWith('THE PLAYER') ? '#ff5a3a' : BONE); ctx.globalAlpha = 1; return; }
 	if (now - laughed < 1.1) for (let k = 0; k < min(3, (now - laughed) * 5); k++) write('HA', W / 2 + (k - 1) * 92 + sin(now * 30 + k) * 3, y - (k % 2) * 16, 34, '#ff5a3a');
 	if (above() && !touch) { const what = trap ? 'WALK ABOUT. THE PLAYERS HEAR YOU OVERHEAD' : 'SET A TRAP UP HERE, FOR WHEN THE PLAYERS COME'; write(what, W / 2, y, fits(what, W - 40, 15), '#c8bfa6'); return; }
 	if (!plays() || touch || now - laughed < 1.1) return;

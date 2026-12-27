@@ -372,7 +372,7 @@ func floor_at(at: Vector3, here: Vector3) -> Vector3:
 # --- Your left hand ---
 
 # Something has the hand (holds.gd): the hand goes there, off whatever gun the player holds, and stays exactly there until lets_go. where: returns a
-# Transform3D in the world, and is asked before every frame. `facing_it` makes one from a spot on something. shape: "fist" or "open".
+# Transform3D in the world, and is asked before every frame. `facing_point` makes one from a spot on something. shape: "fist" or "open".
 func hold_on(where: Callable, shape := "fist") -> void:
 	place = where
 	grips = shape == "fist"
@@ -465,12 +465,12 @@ func find() -> void:
 			var top: Dictionary = arena.ray(hit.position + into * 0.12 + Vector3.UP * 0.85, hit.position + into * 0.12 + Vector3.DOWN * 0.15, Arena.SOLID)
 			if top and top.position.y > hit.position.y - 0.1: # something low: a hand on top
 				what = "rail"
-				there = facing_it(top.position - into * 0.05, Vector3.DOWN, (into + way * 0.4).normalized())
+				there = facing_point(top.position - into * 0.05, Vector3.DOWN, (into + way * 0.4).normalized())
 			elif arena.ray(from, from + way * 1.1, Arena.WORLD): # a wall
 				what = "wall"
 				var high: Vector3 = hit.position + Vector3.UP * (0.36 + clampf(me.camera.rotation.x, -0.4, 0.4) * 0.5)
-				var along_it := (high - shoulder).slide(into).normalized() # the way your arm goes, so the wrist hardly bends
-				there = facing_it(high - into * 0.03, into, (Vector3.UP * 0.7 + along_it * Vector3(1, 0, 1)).slide(into).normalized())
+				var along_arm := (high - shoulder).slide(into).normalized() # the way your arm goes, so the wrist hardly bends
+				there = facing_point(high - into * 0.03, into, (Vector3.UP * 0.7 + along_arm * Vector3(1, 0, 1)).slide(into).normalized())
 				if not arena.ray(high - into * 0.2, high + into * 0.35, Arena.WORLD): # a window over a low wall
 					what = ""
 			else: # only the invisible fence. In a gap a real railing stands there, on a kerb, but not above the railing or above a parapet
@@ -479,10 +479,10 @@ func find() -> void:
 				var storey: float = (me.position.y - ground) / Arena.Rig.HIGH
 				if arena.rig and absf(storey) > 0.5 and absf(storey - roundf(storey)) < 0.08: # on a walkway there's one wherever there's a fence
 					what = "rail"
-					there = facing_it(Vector3(hit.position.x, me.position.y + Arena.Rig.RAIL + 0.04, hit.position.z), Vector3.DOWN, (into + way * 0.4).normalized())
+					there = facing_point(Vector3(hit.position.x, me.position.y + Arena.Rig.RAIL + 0.04, hit.position.z), Vector3.DOWN, (into + way * 0.4).normalized())
 				elif kerb and kerb.position.y < ground + Arena.KERB_H + 0.1 and absf(me.position.y - ground) < 0.25:
 					what = "rail"
-					there = facing_it(Vector3(hit.position.x, ground + 1.14, hit.position.z) + into * 0.3, Vector3.DOWN, (into + way * 0.4).normalized())
+					there = facing_point(Vector3(hit.position.x, ground + 1.14, hit.position.z) + into * 0.3, Vector3.DOWN, (into + way * 0.4).normalized())
 			if what and too_far(there) < (0.04 if what == was else 0.005):
 				on = what
 				ideal = there
@@ -501,7 +501,7 @@ func too_far(at: Transform3D) -> float:
 	return wrist.distance_to(socket(-1, wrist)) - ARM * EASY
 
 # A hand here, with the palm this way and the fingers pointing that way.
-func facing_it(at: Vector3, way: Vector3, ahead: Vector3) -> Transform3D:
+func facing_point(at: Vector3, way: Vector3, ahead: Vector3) -> Transform3D:
 	var x := way.cross(ahead).normalized()
 	return Transform3D(Basis(x, -way, -x.cross(way).normalized()), at)
 

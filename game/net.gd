@@ -107,7 +107,7 @@ func silent(id: int) -> bool:
 	return id != me and quiet.get(id, 0.0) > SILENT
 
 # The player who has been here longest, and is awake, decides about the waves.
-func runs_it() -> int:
+func runs_room() -> int:
 	var best := me
 	for id: int in here:
 		if not silent(id) and here[id] < here.get(best, INF):
@@ -163,19 +163,19 @@ func poll(delta: float) -> void:
 func next() -> Array:
 	if not inbox:
 		return []
-	var it: Variant = inbox.pop_front()
-	if it is String:
-		hear(JSON.parse_string(it))
-	elif it.size() >= 6 and it[0] in here and it[0] != me:
-		var long: int = it.decode_u32(2)
-		if long <= it.size() - 6:
-			var events: Variant = bytes_to_var(it.slice(6, 6 + long)) if long else []
-			quiet[int(it[0])] = 0.0
-			return [int(it[0]), it[1], events.slice(0, 300).filter(is_event) if events is Array else [], it.slice(6 + long)]
+	var packet: Variant = inbox.pop_front()
+	if packet is String:
+		hear(JSON.parse_string(packet))
+	elif packet.size() >= 6 and packet[0] in here and packet[0] != me:
+		var long: int = packet.decode_u32(2)
+		if long <= packet.size() - 6:
+			var events: Variant = bytes_to_var(packet.slice(6, 6 + long)) if long else []
+			quiet[int(packet[0])] = 0.0
+			return [int(packet[0]), packet[1], events.slice(0, 300).filter(is_event) if events is Array else [], packet.slice(6 + long)]
 	return [-1]
 
-static func is_event(it: Variant) -> bool:
-	return it is Array and it.size() == 2 and it[0] is String and it[1] is Array
+static func is_event(event: Variant) -> bool:
+	return event is Array and event.size() == 2 and event[0] is String and event[1] is Array
 
 func hang_on() -> void:
 	if socket.get_close_reason() in ["full", "old"]:
@@ -192,25 +192,25 @@ func hang_on() -> void:
 		dial()
 
 # What the room says.
-func hear(it: Variant) -> void:
-	if not it is Dictionary:
+func hear(message: Variant) -> void:
+	if not message is Dictionary:
 		return
-	if it.has("full") or it.has("old"):
-		refused = "full" if it.has("full") else "old"
-	elif it.has("you"):
-		me = int(it.you)
+	if message.has("full") or message.has("old"):
+		refused = "full" if message.has("full") else "old"
+	elif message.has("you"):
+		me = int(message.you)
 		lost = -1.0
 		here.clear()
 		quiet.clear()
-		for p: Dictionary in it.here:
+		for p: Dictionary in message.here:
 			here[int(p.id)] = int(p.since)
 			quiet[int(p.id)] = 0.0
 		news.append(["in", me])
-	elif it.has("came"):
-		here[int(it.came.id)] = int(it.came.since)
-		quiet[int(it.came.id)] = 0.0
-		news.append(["came", int(it.came.id)])
-	elif it.has("left"):
-		here.erase(int(it.left))
-		quiet.erase(int(it.left))
-		news.append(["left", int(it.left)])
+	elif message.has("came"):
+		here[int(message.came.id)] = int(message.came.since)
+		quiet[int(message.came.id)] = 0.0
+		news.append(["came", int(message.came.id)])
+	elif message.has("left"):
+		here.erase(int(message.left))
+		quiet.erase(int(message.left))
+		news.append(["left", int(message.left)])

@@ -121,14 +121,14 @@ func peep(root: Node3D, n: int) -> void:
 
 # What the browser has to have drawn once before the collapse needs the pictures (warm_up in arena.gd).
 static func samples() -> Array:
-	var it := MultiMeshInstance3D.new()
-	it.multimesh = Ruins.many(1)
-	it.multimesh.visible_instance_count = 1
-	it.multimesh.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 0.1), Vector3.ZERO))
-	it.material_override = lamps_look()
+	var lamps := MultiMeshInstance3D.new()
+	lamps.multimesh = Ruins.many(1)
+	lamps.multimesh.visible_instance_count = 1
+	lamps.multimesh.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 0.1), Vector3.ZERO))
+	lamps.material_override = lamps_look()
 	var dawn := Arena.mesh_box(Vector3.ONE * 0.1, Wayout.dawn_look())
 	dawn.material_override.render_priority = 0
-	return Ruins.samples() + [it, dawn]
+	return Ruins.samples() + [lamps, dawn]
 
 # Every player has heard the bell. From here on nothing holds. from: the bell, if a player really rang the bell.
 func start(from: Node3D = null) -> void:
@@ -150,17 +150,17 @@ func start(from: Node3D = null) -> void:
 	arena.hud.goal("")
 	arena.to_spawn = 0
 	for w: Dictionary in arena.rush.above.there.duplicate(): # the enemies that waited over the stairs go with that floor
-		if is_instance_valid(w.it):
-			arena.rush.above.gone(w.it)
-			w.it.queue_free()
+		if is_instance_valid(w.zombie):
+			arena.rush.above.gone(w.zombie)
+			w.zombie.queue_free()
 	arena.rush.elsewhere() # and no tide comes any more
 	arena.waking = 0
 	arena.boss_due = false
 	arena.carriers.clear()
 	arena.carriers.came = true
-	for it: Node in [arena.debt, arena.rest]: # nobody climbs up any more, and nothing crawls together
-		it.process_mode = PROCESS_MODE_DISABLED
-		it.hide()
+	for system: Node in [arena.debt, arena.rest]: # nobody climbs up any more, and nothing crawls together
+		system.process_mode = PROCESS_MODE_DISABLED
+		system.hide()
 	for s in get_tree().get_nodes_in_group("shops"):
 		s.remove_from_group("shops")
 	arena.shop = null

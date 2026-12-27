@@ -39,7 +39,7 @@ func _init(player: CharacterBody3D, friend: Node3D, number: int) -> void:
 		done = true
 		return
 	me.edge.helping = self
-	out = ((theirs() - who.global_position) * FLAT).normalized()
+	out = ((from_friend() - who.global_position) * FLAT).normalized()
 	var e: Dictionary = me.edge.find(who.global_position + Vector3.UP * 0.02, out, 1.2)
 	if e:
 		out = e.off
@@ -49,7 +49,7 @@ func _init(player: CharacterBody3D, friend: Node3D, number: int) -> void:
 	arena.play("wrist_lock")
 	arena.coop.net.tell("wrist", [id, 1])
 
-func theirs() -> Vector3:
+func from_friend() -> Vector3:
 	if low(): # far under the player: the player has the rope
 		var down: Vector3 = (who.body.arms[1][1].global_position - who.global_position) * FLAT
 		return who.global_position + down.normalized() * 0.75 + Vector3.UP * (1.15 + 0.1 * sin(t * 5))
@@ -130,12 +130,12 @@ func step(delta: float) -> void:
 	var to: Vector3 = (who.global_position - me.position) * FLAT
 	if to.length() > 0.2:
 		me.move_and_collide(to.normalized() * minf(to.length() - 0.2, 2.6 * delta))
-	var there := theirs() + out * OUT + Vector3.UP * UP + me.basis.x * 0.16
+	var there := from_friend() + out * OUT + Vector3.UP * UP + me.basis.x * 0.16
 	over = over.lerp((there - me.position - Vector3.UP * me.EYES).limit_length(2.0), 1 - exp(-delta * 9))
 	var shoulder: Vector3 = me.camera.global_transform * Vector3(-0.2, -0.2, 0.05)
-	var fore := (theirs() - shoulder).normalized()
+	var fore := (from_friend() - shoulder).normalized()
 	var slid := Vector3.DOWN * 0.2 if low() else who.body.arms[1][1].global_basis.z.normalized() as Vector3 * 0.13 # towards the end of what the player has of the friend
-	hand = hand.interpolate_with(Transform3D(Basis.looking_at(fore, me.basis.x), theirs() + slid * smoothstep(WARNS, OPENS, opens)), 1 - exp(-delta * 18))
+	hand = hand.interpolate_with(Transform3D(Basis.looking_at(fore, me.basis.x), from_friend() + slid * smoothstep(WARNS, OPENS, opens)), 1 - exp(-delta * 18))
 
 func pose() -> void:
 	me.head.position += me.basis.inverse() * over

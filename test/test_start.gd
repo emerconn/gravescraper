@@ -27,7 +27,7 @@ func until(what: Callable, most: float) -> bool:
 		await physics_frame
 	return false
 
-func them() -> Array:
+func enemies_now() -> Array:
 	return get_nodes_in_group("enemies").filter(func(e): return e.health > 0 and not e.is_queued_for_deletion())
 
 # What comes on which floor.
@@ -53,9 +53,9 @@ func order() -> void:
 		came[n] = {}
 		for i in 60 * 80:
 			await physics_frame
-			var spits: bool = them().any(func(e): return e.kind == "spitter")
+			var spits: bool = enemies_now().any(func(e): return e.kind == "spitter")
 			early += int(n == 3 and spits and not came[n].has("spitter") and a.rush.tide < 2 and a.rush.mood != "lull")
-			for e in them():
+			for e in enemies_now():
 				came[n][e.kind] = true
 				if i % 40 == 0 and e.rising <= 0 and e.position.distance_to(a.player.position) < 9:
 					a.slay(e)
@@ -95,28 +95,28 @@ func offers() -> void:
 	check(guns.call().size() == 1 and guns.call()[0].offer != null, "after floor 1 there's one gun, and the dead seller holds the gun out to the player")
 	if guns.call().is_empty():
 		return
-	var him = guns.call()[0]
-	var others: Array = get_nodes_in_group("shops").filter(func(s): return s != him and s.get_parent() == a.level)
-	check(others.all(func(s): return ((s.position - him.position) * Vector3(1, 0, 1)).length() > 2.4) and a.map[a.cell_of(him.position)] == "." and not a.Floors.near_stairs(a.cell_of(him.position)), "out of the way of everything else (%s)" % him.position)
-	var sides: Array = [Vector3.BACK, Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD].filter(func(w: Vector3) -> bool: return a.map.get(a.cell_of(him.position + w * 1.6), " ") == "." and a.map.get(a.cell_of(him.position + w * 2.2), " ") == ".")
+	var seller = guns.call()[0]
+	var others: Array = get_nodes_in_group("shops").filter(func(s): return s != seller and s.get_parent() == a.level)
+	check(others.all(func(s): return ((s.position - seller.position) * Vector3(1, 0, 1)).length() > 2.4) and a.map[a.cell_of(seller.position)] == "." and not a.Floors.near_stairs(a.cell_of(seller.position)), "out of the way of everything else (%s)" % seller.position)
+	var sides: Array = [Vector3.BACK, Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD].filter(func(w: Vector3) -> bool: return a.map.get(a.cell_of(seller.position + w * 1.6), " ") == "." and a.map.get(a.cell_of(seller.position + w * 2.2), " ") == ".")
 	var side: Vector3 = sides[0]
-	p.position = him.position + side * 1.6 + Vector3.UP * 0.05
+	p.position = seller.position + side * 1.6 + Vector3.UP * 0.05
 	p.rotation.y = atan2(side.x, side.z)
 	await frames(30)
-	check(a.shop == him, "F is for the dead seller")
-	him.use()
+	check(a.shop == seller, "F is for the dead seller")
+	seller.use()
 	await frames(20)
-	check(p.guns.size() == 1 and him.offer.shrinks > 0 and a.cash == 400, "too little money, and the dead seller pulls the gun back")
-	check(him.price() <= 500, "a player who played badly can pay for the gun ($%d)" % him.price())
+	check(p.guns.size() == 1 and seller.offer.shrinks > 0 and a.cash == 400, "too little money, and the dead seller pulls the gun back")
+	check(seller.price() <= 500, "a player who played badly can pay for the gun ($%d)" % seller.price())
 	a.cash = 500
-	var facing: Vector3 = -him.offer.global_basis.z
-	p.position = him.position + sides[1] * 1.6 + Vector3.UP * 0.05
+	var facing: Vector3 = -seller.offer.global_basis.z
+	p.position = seller.position + sides[1] * 1.6 + Vector3.UP * 0.05
 	await frames(120)
-	check((-him.offer.global_basis.z).dot(sides[1]) > 0.9 and facing.dot(side) > 0.8, "the dead seller turns to the player wherever the player goes")
-	him.use()
-	check(p.guns.size() == 2 and p.weapon().id == him.item and a.cash == 0, "and the gun is the player's")
+	check((-seller.offer.global_basis.z).dot(sides[1]) > 0.9 and facing.dot(side) > 0.8, "the dead seller turns to the player wherever the player goes")
+	seller.use()
+	check(p.guns.size() == 2 and p.weapon().id == seller.item and a.cash == 0, "and the gun is the player's")
 	await frames(220)
-	check(guns.call().is_empty() and not is_instance_valid(him), "the dead seller's hands are empty, and the seller goes back down")
+	check(guns.call().is_empty() and not is_instance_valid(seller), "the dead seller's hands are empty, and the seller goes back down")
 	check(not a.Offer.needed(p), "nobody holds one out to you again")
 	for k in 60: # wherever the fight ended, and in any tower
 		if k % 6 == 0:
@@ -155,10 +155,10 @@ func first_heap() -> void:
 		var quiet := 0.0
 		for i in 60 * 150:
 			await physics_frame
-			for e in them():
+			for e in enemies_now():
 				if e.kind == "heap":
 					if others.is_empty():
-						others = [them().size() + a.to_spawn - 1]
+						others = [enemies_now().size() + a.to_spawn - 1]
 						at = a.rest.hole if a.rest.hole.is_finite() else e.position
 						big = e.pieces.size() - 1
 						quiet = a.rest.silence
@@ -181,7 +181,7 @@ func first_heap() -> void:
 			a.free()
 			continue
 		met += 1
-		check(others == [0] and quiet > 1.5, "tower %d: the first one comes when nobody else is left %s, %.1f s after the last%s" % [tower, others, quiet, "" if others else " (%d alive, %d to come, %s, quiet for %.1f s, %d in the grave, %s)" % [a.alive, a.to_spawn, a.rush.mood, a.rest.silence, a.rest.under(), them().map(func(e): return [e.kind, e.position.round(), e.lost])]])
+		check(others == [0] and quiet > 1.5, "tower %d: the first one comes when nobody else is left %s, %.1f s after the last%s" % [tower, others, quiet, "" if others else " (%d alive, %d to come, %s, quiet for %.1f s, %d in the grave, %s)" % [a.alive, a.to_spawn, a.rush.mood, a.rest.silence, a.rest.under(), enemies_now().map(func(e): return [e.kind, e.position.round(), e.lost])]])
 		check(sees, "in front of you (%s, you %s)" % [at, p.position])
 		check(big >= 12 and big <= a.rest.BONES + 6, "and small (%d pieces)" % big)
 		check(a.next != null and a.hud.learnt("heap") == 1, "then the floor is over, and the player knows the heap from now on")
@@ -241,6 +241,6 @@ func bullets() -> void:
 	await frames(60 * 5)
 	check(not a.carriers.helps(), "with bullets left nobody helps you")
 	p.guns[0].reserve = 5
-	check(await until(func() -> bool: return them().any(func(e): return e.gear and e.gear.what == "ammo"), 25), "without any bullets the next zombie is hung with bullets")
+	check(await until(func() -> bool: return enemies_now().any(func(e): return e.gear and e.gear.what == "ammo"), 25), "without any bullets the next zombie is hung with bullets")
 	check(not a.carriers.helps(), "one is enough")
 	a.free()

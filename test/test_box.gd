@@ -7,14 +7,14 @@ const Reach := preload("res://game/reach.gd")
 const Holds := preload("res://game/holds.gd")
 
 # Something that has hold of you, and nothing else.
-class Somebody extends RefCounted:
+class Holder extends RefCounted:
 	func let_go() -> void: pass
 
 func _initialize() -> void:
 	var a: Node3D = await new_game(true)
 	a.timer = INF
 	clear(a)
-	for part: String in OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else ["odds", "what_you_get", "no_room", "out_empty", "it_lies", "it_bites", "too_slow", "on_your_sleeve", "left_alone", "in_the_middle", "at_the_end", "by_console"]:
+	for part: String in OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else ["odds", "what_you_get", "no_room", "out_empty", "arm_lies", "box_bites", "too_slow", "on_your_sleeve", "left_alone", "in_the_middle", "at_the_end", "by_console"]:
 		await call(part, a, a.player)
 	a.free()
 	await finish()
@@ -71,8 +71,8 @@ func reach_in(a, p, deep := 0.4) -> void:
 	p.reach.deep = deep
 	await frames(2)
 
-func put_there(p, it: Dictionary) -> void:
-	p.reach.dark.chased = it
+func put_there(p, loot: Dictionary) -> void:
+	p.reach.dark.chased = loot
 	p.reach.dark.chase_at = 0.0
 	p.reach.dark.wait = 0.0
 	await frames(2)
@@ -209,35 +209,35 @@ func what_you_get(a, p) -> void:
 	check(p.health == 80 and p.reach.how == "in" and p.limbs.out > 0.9, "a blow doesn't get your arm out of there")
 	e.hurt(1000000)
 	# Each find, and what the find is
-	for it: Dictionary in [{what = "rounds"}, {what = "steel", id = "rifle", level = 0}, {what = "steel", id = "tesla", level = 0}, {what = "steel", id = "revolver", level = 1}, {what = "rag", id = "drone"}, {what = "rag", id = ""}]:
+	for loot: Dictionary in [{what = "rounds"}, {what = "steel", id = "rifle", level = 0}, {what = "steel", id = "tesla", level = 0}, {what = "steel", id = "revolver", level = 1}, {what = "rag", id = "drone"}, {what = "rag", id = ""}]:
 		box = await fresh(a, p)
 		p.weapon().reserve = 0
 		p.health = 30
 		await reach_in(a, p)
-		await put_there(p, it)
-		check(box.hole.what == it.what and (box.hole.glow != Color.BLACK) == (it.what == "steel" and (it.id == "tesla" or it.level > 0)), "%s: the player feels the find, and only the best finds shine" % [it.values()])
+		await put_there(p, loot)
+		check(box.hole.what == loot.what and (box.hole.glow != Color.BLACK) == (loot.what == "steel" and (loot.id == "tesla" or loot.level > 0)), "%s: the player feels the find, and only the best finds shine" % [loot.values()])
 		Input.action_release("use")
 		await frames(40)
-		if it.what == "steel": # the gun is heavy
+		if loot.what == "steel": # the gun is heavy
 			await frames(20)
 		var seen: bool = is_instance_valid(p.reach.prop) and p.reach.prop.visible
-		if it.what == "steel" and it.id == "rifle":
+		if loot.what == "steel" and loot.id == "rifle":
 			await frames(10)
 			check(p.reach.offers() and not p.reach.worse() and p.grabs.tag().begins_with("[V]") and p.grabs.more()[0].contains(p.weapon().stats.name), "  with no room for the gun, the tag says which gun goes (%s, %s)" % [p.grabs.tag(), p.grabs.more()])
 			await frames(120)
 			check(p.weapon().id == "pistol", "  and leaves the player time to throw the gun away")
 			await frames(90)
-		elif it.what == "steel":
+		elif loot.what == "steel":
 			await frames(10)
 			await tap_f(2)
 			await frames(60)
 		else:
 			await frames(100)
 		var mine := false
-		match it.what:
+		match loot.what:
 			"rounds": mine = p.is_full(p.guns[0]) and p.guns[0].hot == 16 and p.guns[1].hot == Reach.HOT
-			"steel": mine = p.weapon().id == it.id and p.weapon().level == it.level and p.guns.size() == 2 and p.guns[1].id == "smg"
-			"rag": mine = p.kit.have[0] == it.id and p.health == (30 if it.id else 100 + Reach.BANDAGE) and p.max_health == (100 if it.id else 100 + Reach.BANDAGE)
+			"steel": mine = p.weapon().id == loot.id and p.weapon().level == loot.level and p.guns.size() == 2 and p.guns[1].id == "smg"
+			"rag": mine = p.kit.have[0] == loot.id and p.health == (30 if loot.id else 100 + Reach.BANDAGE) and p.max_health == (100 if loot.id else 100 + Reach.BANDAGE)
 		check(seen and mine and free_again(p) and not box.paid and a.cash == 50, "  let go of F, the find comes out in the player's fist, and belongs to the player (%s %s %s)" % [seen, mine, p.reach.how])
 
 	# What's in your guns then burns
@@ -298,7 +298,7 @@ func no_room(a, p) -> void:
 				e.hurt(1000000)
 
 # A light without a knock.
-func it_lies(a, p) -> void:
+func arm_lies(a, p) -> void:
 	var box: Node3D = await fresh(a, p)
 	a.hud.known.erase("light")
 	await reach_in(a, p, 0.8)
@@ -455,7 +455,7 @@ func tap_key(key: String) -> void:
 
 # --- What lives in there ---
 
-func it_bites(a, p) -> void:
+func box_bites(a, p) -> void:
 	# In time
 	var box: Node3D = await fresh(a, p)
 	await reach_in(a, p, 0.7)
@@ -727,7 +727,7 @@ func in_the_middle(a, p) -> void:
 						l.latch()
 				"kaboom": p.fall.hit("down", p.basis.z)
 				"knocked": p.fall.knocked(p.basis.z)
-				"rope": p.holds.take("rope", Somebody.new())
+				"rope": p.holds.take("rope", Holder.new())
 				"dead": p.hurt(1000, p.position + Vector3.RIGHT, true)
 				"gone": box.free()
 				"drop":

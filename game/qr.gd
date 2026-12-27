@@ -39,7 +39,7 @@ static func make(what: String) -> Array[PackedByteArray]:
 				if not taken[y][x] and masks(mask, x, y):
 					row[x] = 1 - row[x]
 			one.append(row)
-		sign_it(one, mask)
+		sign_code(one, mask)
 		var bad := ugly(one)
 		if bad < least:
 			least = bad
@@ -168,7 +168,7 @@ static func signs(i: int, size: int) -> Array[Vector2i]:
 	var one := Vector2i(8, i if i < 6 else i + 1) if i < 8 else Vector2i(7 if i == 8 else 14 - i, 8)
 	return [one, Vector2i(size - 1 - i, 8) if i < 8 else Vector2i(8, size - 15 + i)]
 
-static func sign_it(dark: Array[PackedByteArray], mask: int) -> void:
+static func sign_code(dark: Array[PackedByteArray], mask: int) -> void:
 	var size := dark.size()
 	var what := LEVEL << 3 | mask
 	var rest := what

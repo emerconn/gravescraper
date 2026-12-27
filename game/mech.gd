@@ -1842,7 +1842,7 @@ func show_gauges() -> void:
 		lamp.light_color = Color("ff1a10") if red else Color("ffae5a")
 		light_up(0.08 if dark > 0 and randf() < 0.8 else 1.0)
 		lamp.light_energy = 1.4 if red else LAMP * randf_range(0.93, 1.0) * (0.3 if dark > 0 else 1.0)
-	pane.show_it(delta, gloom.albedo_color.r, Vector2(needles[0].rotation.z, needles[1].rotation.z), lamp.light_color * (lamp.light_energy / LAMP))
+	pane.show_pane(delta, gloom.albedo_color.r, Vector2(needles[0].rotation.z, needles[1].rotation.z), lamp.light_color * (lamp.light_energy / LAMP))
 
 # Puts every part where the part belongs, for the coffin standing there. eyes: what the coffin's arms follow.
 func pose(base: Vector3, between: float, eyes: Transform3D) -> void:

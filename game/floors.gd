@@ -160,10 +160,10 @@ static func other_way(tower: int, floor_number: int) -> Dictionary:
 	rng.seed = hash("%d/%d/other way" % [tower, floor_number])
 	var was: Variant = picked.get(floor_number)
 	picked.erase(floor_number)
-	var not_these := [plan_of(tower, floor_number), plan_of(tower, floor_number + 1), "arena"]
+	var taken_plans := [plan_of(tower, floor_number), plan_of(tower, floor_number + 1), "arena"]
 	if was:
 		picked[floor_number] = was
-	var plans := PLANS.keys().filter(func(k: String) -> bool: return k not in not_these and (k != "crane" or floor_number > HOIST and usual_plan(tower, floor_number - 1) != "crane"))
+	var plans := PLANS.keys().filter(func(k: String) -> bool: return k not in taken_plans and (k != "crane" or floor_number > HOIST and usual_plan(tower, floor_number - 1) != "crane"))
 	if rng.randf() < 0.75: # something else altogether
 		plans = plans.filter(func(k: String) -> bool: return PLANS[k].shell != turn_of(tower, floor_number)[0])
 	var twists := TWISTS.keys().filter(func(k: String) -> bool: return TWISTS[k].from <= floor_number and (k != "brutes" or (floor_number + 1) % Arena.BOSS_EVERY)) # that one has Pack-a-Punch anyway

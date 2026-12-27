@@ -848,7 +848,7 @@ func smash(at: Vector2i, way: Vector3) -> void:
 		return
 	if coop and not quiet:
 		coop.net.tell("smash", [wave, at, way])
-	by_itself(break_crate.bind(at, way))
+	only_here(break_crate.bind(at, way))
 
 func break_crate(at: Vector2i, way: Vector3) -> void:
 	map[at] = "."
@@ -1050,12 +1050,12 @@ func add_shops(root: Node3D, plan: Dictionary, floor_number: int) -> Dictionary:
 				best_spot = spot
 		var way: Vector2i = best_spot[1]
 		taken[best_spot[0]] = way
-		var it := Shop.new()
-		it.arena = self
-		it.kind = what
-		it.position = cell_center(best_spot[0].x, best_spot[0].y) + Vector3(way.x, 0, way.y) * (0.75 if what != "pap" else 0.61) # Pack-a-Punch is deeper
-		it.rotation.y = atan2(-way.x, -way.y)
-		root.add_child(it)
+		var new_shop := Shop.new()
+		new_shop.arena = self
+		new_shop.kind = what
+		new_shop.position = cell_center(best_spot[0].x, best_spot[0].y) + Vector3(way.x, 0, way.y) * (0.75 if what != "pap" else 0.61) # Pack-a-Punch is deeper
+		new_shop.rotation.y = atan2(-way.x, -way.y)
+		root.add_child(new_shop)
 	return taken
 
 # Whether everything up there is wet, and everybody.
@@ -1187,10 +1187,10 @@ static func put_box(copies: MultiMesh, i: int, b: Array) -> void:
 	b.append_array([copies, i])
 
 static func drawn(copies: MultiMesh, mat: Material) -> MultiMeshInstance3D:
-	var it := MultiMeshInstance3D.new()
-	it.multimesh = copies
-	it.material_override = mat
-	return it
+	var instances := MultiMeshInstance3D.new()
+	instances.multimesh = copies
+	instances.material_override = mat
+	return instances
 
 # A shared material that takes the colour from each copy, and the colour that makes the shared material look like the given material.
 static func ink(mat: Material) -> Array:
@@ -1897,21 +1897,21 @@ func set_up_stand() -> void:
 	stand.callv(market.pop_front())
 
 func stand(kind: String, item: String, at: Vector3, turn: float, delay: float) -> Shop:
-	var it := Shop.new()
-	it.arena = self
-	it.kind = kind
-	it.item = item
+	var new_shop := Shop.new()
+	new_shop.arena = self
+	new_shop.kind = kind
+	new_shop.item = item
 	if not at.is_finite(): # the hand that holds a gun out to the player
-		it.offered = true
+		new_shop.offered = true
 		at = Offer.spot(self)
 		grid.set_point_solid(cell_of(at))
-	it.position = at
-	it.rotation.y = turn
-	level.add_child(it)
-	if it.offer:
-		it.offer.faces(player.position)
-	it.rise(delay)
-	return it
+	new_shop.position = at
+	new_shop.rotation.y = turn
+	level.add_child(new_shop)
+	if new_shop.offer:
+		new_shop.offer.faces(player.position)
+	new_shop.rise(delay)
+	return new_shop
 
 func deal_coffins() -> void:
 	var site := Mason.site_of(level)
@@ -1952,7 +1952,7 @@ func reached_next() -> bool:
 
 func enter_next() -> void:
 	memory.leave()
-	player.last.leaves_them()
+	player.last.leaves_enemies()
 	var site := Mason.site_of(next)
 	if site:
 		if not site.solid: # a player alone can't have climbed that fast, but with friends the player goes when the friends go
@@ -2070,9 +2070,9 @@ func stands_again() -> void:
 		return
 	collapse.free()
 	collapse = null
-	for it: Node3D in [debt, rest]:
-		it.process_mode = PROCESS_MODE_INHERIT
-		it.show()
+	for system: Node3D in [debt, rest]:
+		system.process_mode = PROCESS_MODE_INHERIT
+		system.show()
 
 # For the console.
 func go_to_floor(floor_number: int, starts := true) -> void:
@@ -2172,7 +2172,7 @@ func slay_all() -> void:
 
 func slay(e: Enemy) -> void:
 	if e is Gargoyle and e.crust > 0:
-		by_itself(e.shed)
+		only_here(e.shed)
 	e.unearth()
 	e.spared = 0
 	e.doomed = true
@@ -2222,8 +2222,8 @@ func throws_no_shadow(of: Node3D) -> void:
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 # Whatever node is given, `sheen` in player.gd falls on the node, and on nothing else.
-static func show_in_the_dark(it: Node) -> void:
-	for part: GeometryInstance3D in it.find_children("*", "GeometryInstance3D", true, false):
+static func show_in_the_dark(model: Node) -> void:
+	for part: GeometryInstance3D in model.find_children("*", "GeometryInstance3D", true, false):
 		part.layers |= SEEN
 
 func spawn_enemy(kind := "") -> void:
@@ -2278,7 +2278,7 @@ func spawn_enemy(kind := "") -> void:
 	if not legs and not e.boss and kind not in RARE:
 		e.start_legless()
 	if e == boss:
-		player.last.hurts_him(e)
+		player.last.hurts_boss(e)
 	alive += 1
 	var out_there: bool = player.ledge.out_there() and prey == (coop.net.me if coop else 0)
 	var edge: Variant = way.get("edge") if way else way_over(near_to, player.ledge.where().out if out_there else Vector3.ZERO) if not shell and not crane and (not coop or prey == coop.net.me) and legs and (wave > 1 or out_there and wave) and kind in ["walker", "runner", "spitter", "host"] and randf() < (0.6 if out_there else 0.28) else null
@@ -2685,10 +2685,10 @@ func engine(source: Node3D, sound: String, pitch: float, gain := 0.0, at = null)
 
 # A sound that goes on for as long as the caller wants: keep the returned node, and `hush` the node. Otherwise the loops among the sounds end without a `hush`.
 func play_on(sound: String, at = null, pitch := 1.0, louder := 0.0, source: Node3D = null) -> Node:
-	var it := play(sound, at, pitch, louder, source)
-	if it and it.has_meta("ends"):
-		it.get_meta("ends").kill()
-	return it
+	var speaker := play(sound, at, pitch, louder, source)
+	if speaker and speaker.has_meta("ends"):
+		speaker.get_meta("ends").kill()
+	return speaker
 
 # One that friends hear as well, from the same place.
 func play_for_all(sound: String, at: Vector3, pitch := 1.0, louder := 0.0) -> Node:
@@ -3137,7 +3137,7 @@ func explode(at: Vector3, reach: float, sound := "") -> void:
 	for lamp in get_tree().get_nodes_in_group("last_lamps"):
 		if lamp.global_position.distance_to(at) < reach:
 			lamp.goes_out()
-	by_itself(show_blast.bind(at, reach, sound))
+	only_here(show_blast.bind(at, reach, sound))
 
 func show_blast(at: Vector3, reach: float, sound: String) -> void:
 	player.edge.blast(at, reach)
@@ -3200,7 +3200,7 @@ func show_blast(at: Vector3, reach: float, sound: String) -> void:
 	player.shake = maxf(player.shake, big * clampf(1.3 - at.distance_to(player.position) / 14, 0, 1))
 
 # For what happens on every friend's machine anyway, like an explosion the friends have been told about: the friends don't get the explosion's bursts as well.
-func by_itself(what: Callable) -> void:
+func only_here(what: Callable) -> void:
 	var was := apart
 	apart = true
 	what.call()

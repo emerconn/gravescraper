@@ -148,13 +148,13 @@ func pull(e: Node3D) -> bool:
 	return true
 
 # Up off the floor.
-func pick_up(it: Node3D) -> bool:
+func pick_up(lying_axe: Node3D) -> bool:
 	if not me.holds.take("axe", self):
 		return false
-	bites = it.bites
+	bites = lying_axe.bites
 	loose = true
 	t = PULL.out
-	began = it.global_transform
+	began = lying_axe.global_transform
 	me.axe = self
 	me.limbs.hold_on(fist, "fist")
 	me.body.speed.y -= 1.0
@@ -622,9 +622,9 @@ class Lying extends Node3D:
 
 	func _ready() -> void:
 		add_to_group("axes")
-		var it := Self.model(bites)
-		it.name = "look"
-		add_child(it)
+		var axe_look := Self.model(bites)
+		axe_look.name = "look"
+		add_child(axe_look)
 		gleam.light_color = Color("bcdcff")
 		gleam.omni_range = 3.2
 		gleam.light_energy = 1.6
@@ -678,7 +678,7 @@ class Lying extends Node3D:
 		global_position = at - global_basis * (HEAD_AT + Vector3(0, 0.02, -0.08))
 		speed = Vector3.ZERO
 		arena.play("axe_planted", at)
-		arena.by_itself(func() -> void:
+		arena.only_here(func() -> void:
 			var sparks = arena.burst(at, Color("ffd890"), 18, 0.04)
 			sparks.fastest = 7
 			var dust = arena.burst(at, Color("6f675b"), 9, 0.14)

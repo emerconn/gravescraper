@@ -282,9 +282,9 @@ func lead(delta: float) -> void:
 				t = 0.0 # zombies are still coming
 				quiet_for = 0.0
 			else:
-				var them := storming()
-				quiet_for = 0.0 if them.any(func(e: Node3D) -> bool: return nearest(e.position, people()) < ON_YOU) else quiet_for + delta
-				if them.size() <= broken_at or t > TOO_LONG or t > 6 and quiet_for > FOR:
+				var stormers := storming()
+				quiet_for = 0.0 if stormers.any(func(e: Node3D) -> bool: return nearest(e.position, people()) < ON_YOU) else quiet_for + delta
+				if stormers.size() <= broken_at or t > TOO_LONG or t > 6 and quiet_for > FOR:
 					breaks()
 		"bell":
 			left_in = arena.to_spawn
@@ -626,13 +626,13 @@ func way_for(kind: String, legs: bool, ours: bool) -> Dictionary:
 		if w.how == "grave" or (legs or w.how == "edge") and kind in ["walker", "runner", "spitter", "host"] and (w.how != "edge" or ours) and (w.how != "roof" or w.cell in arena.shell.covered):
 			used += 1
 			w.used = used
-			var it := {at = w.at + (Vector3(randf_range(-0.2, 0.2), 0, randf_range(-0.2, 0.2)) if w.how == "grave" else Vector3.ZERO)}
+			var entry := {at = w.at + (Vector3(randf_range(-0.2, 0.2), 0, randf_range(-0.2, 0.2)) if w.how == "grave" else Vector3.ZERO)}
 			match w.how:
-				"edge": it.edge = [w.at, w.out]
-				"deck": it.how = {how = "deck", at = w.at - w.out * 0.2 + Vector3.UP * (Arena.Rig.HIGH + 0.9), speed = w.out * randf_range(1.8, 3.4) + Vector3.UP}
-				"roof": it.how = {how = "roof", cell = w.cell, at = w.at + Vector3.UP * (Arena.WALL_H - 0.6), speed = Vector3(randfn(0, 0.6), -4, randfn(0, 0.6))}
-				"window": it.how = {how = "window", pane = w.pane, at = arena.shell.to_global(w.pane.at + w.pane.out * 0.5) + Vector3.DOWN * 0.7, speed = -w.pane.out * randf_range(5.5, 8) + Vector3.UP * 2.5}
-			return it
+				"edge": entry.edge = [w.at, w.out]
+				"deck": entry.how = {how = "deck", at = w.at - w.out * 0.2 + Vector3.UP * (Arena.Rig.HIGH + 0.9), speed = w.out * randf_range(1.8, 3.4) + Vector3.UP}
+				"roof": entry.how = {how = "roof", cell = w.cell, at = w.at + Vector3.UP * (Arena.WALL_H - 0.6), speed = Vector3(randfn(0, 0.6), -4, randfn(0, 0.6))}
+				"window": entry.how = {how = "window", pane = w.pane, at = arena.shell.to_global(w.pane.at + w.pane.out * 0.5) + Vector3.DOWN * 0.7, speed = -w.pane.out * randf_range(5.5, 8) + Vector3.UP * 2.5}
+			return entry
 	var graves: Array = arena.spawns.filter(func(g: Vector3) -> bool: return is_fair({at = g})) # so the zombie has to come from a grave
 	if graves:
 		graves.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_to(from) < b.distance_to(from))
@@ -690,7 +690,7 @@ func came(e: Node3D) -> void:
 	if bell and bell.calls() and not e.has_meta("called"):
 		e.set_meta("called", true)
 		e.speed = maxf(e.speed * Bell.MAD, Bell.HURRY if not e.crawling else 0.0)
-	if bell and bell.calls() and e.tag % 100 < Bell.TO_IT * 100: # the other zombies want the player who rang the bell
+	if bell and bell.calls() and e.tag % 100 < Bell.TO_BELL * 100: # the other zombies want the player who rang the bell
 		e.called = bell.under()
 
 # --- What every player sees and hears of the tide ---
@@ -811,17 +811,17 @@ func reach_up(stirs: Array) -> void:
 					way = Vector3(randfn(0, 0.25), 1, randfn(0, 0.25)).normalized()
 				_:
 					continue
-			var it := MeshInstance3D.new()
-			it.mesh = arena.Bodies.model("walker", randi() % arena.Bodies.LOOKS, "hand%d" % n).mesh
-			it.material_override = Arena.flesh
-			it.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			it.visible = false
-			add_child(it)
-			hands.append({it = it, at = at, way = way, turn = randf() * TAU if way.y > 0.9 else atan2(-out.x, -out.z), up = breath * (0.28 + 0.5 * (k + n * 0.35) / spots.size()) if not first else on + 0.1 + (k - first + n * 0.4) * 0.15, goes = breath + 0.5 + k * 0.29, there = false})
+			var claw := MeshInstance3D.new()
+			claw.mesh = arena.Bodies.model("walker", randi() % arena.Bodies.LOOKS, "hand%d" % n).mesh
+			claw.material_override = Arena.flesh
+			claw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			claw.visible = false
+			add_child(claw)
+			hands.append({claw = claw, at = at, way = way, turn = randf() * TAU if way.y > 0.9 else atan2(-out.x, -out.z), up = breath * (0.28 + 0.5 * (k + n * 0.35) / spots.size()) if not first else on + 0.1 + (k - first + n * 0.4) * 0.15, goes = breath + 0.5 + k * 0.29, there = false})
 
 func let_go() -> void:
 	for h in hands:
-		h.it.queue_free()
+		h.claw.queue_free()
 	hands.clear()
 
 # Each hand slams down, feels about, and goes when the rest of the zombie comes.
@@ -831,16 +831,16 @@ func grasp() -> void:
 		if on < h.up:
 			continue
 		if on > h.goes or not dark and mood != "feint":
-			h.it.hide()
+			h.claw.hide()
 			continue
 		if not h.there:
 			h.there = true
-			h.it.show()
+			h.claw.show()
 			arena.play("rush_palm", h.at, randf_range(0.7, 0.95), -2)
 		var up := minf((on - h.up) / 0.14, 1)
 		var claws := sin(clock * 7 + h.up * 40) * 0.12
 		var turned := Basis(Quaternion(Vector3.DOWN, h.way)) * Basis(Vector3.UP, h.turn if h.way.y > 0.9 else 0.0)
-		h.it.global_transform = Transform3D(turned.rotated(Vector3(h.way.z, 0, -h.way.x + 0.001).normalized(), claws), h.at - h.way * (0.26 + 0.5 * (1 - up * up))).scaled_local(Vector3.ONE * 1.4)
+		h.claw.global_transform = Transform3D(turned.rotated(Vector3(h.way.z, 0, -h.way.x + 0.001).normalized(), claws), h.at - h.way * (0.26 + 0.5 * (1 - up * up))).scaled_local(Vector3.ONE * 1.4)
 
 # The zombies come.
 func flood() -> void:
@@ -916,7 +916,7 @@ func show_breath(delta: float) -> void:
 		if Engine.get_physics_frames() % 8 == 0: # and a zombie that has just got up
 			listen_to(from + heeds * 30 + Vector3.UP * 2, breathing)
 		breathing -= delta
-		arena.by_itself(stir)
+		arena.only_here(stir)
 	burn()
 	if is_instance_valid(last_one):
 		show_last()
@@ -1000,7 +1000,7 @@ func burn() -> void:
 			if since - get_physics_process_delta_time() <= 0:
 				arena.play("light_eaten" if not l.to else "light_finds", l.at, randf_range(0.8, 1.15), 2 if not l.to else -3)
 				if not l.to:
-					arena.by_itself(arena.burst.bind(l.at, Color("ffd890"), 16))
+					arena.only_here(arena.burst.bind(l.at, Color("ffd890"), 16))
 			if since < 0.4: # the lamp struggles
 				light(l, float(sin(since * 61 + l.at.x) > (0.1 if l.to else -0.2)))
 			else:
@@ -1011,22 +1011,22 @@ func burn() -> void:
 			light(l, 1 - dip * 0.75)
 
 func light(l: Dictionary, much: float) -> void:
-	var it: Variant = l.light if not l.has("inside") else l.inside.light
-	if not is_instance_valid(it) or arena.haunt and arena.haunt.holds(it): # the tower has a hand around the lamp
+	var lamp: Variant = l.light if not l.has("inside") else l.inside.light
+	if not is_instance_valid(lamp) or arena.haunt and arena.haunt.holds(lamp): # the tower has a hand around the lamp
 		return
 	if much < 0.99:
-		held[it] = true
+		held[lamp] = true
 	else:
-		held.erase(it)
+		held.erase(lamp)
 	if l.has("inside"):
 		arena.shell.douse(l.inside, much)
 	elif is_instance_valid(l.light):
 		l.light.light_energy = l.full * much
-		for it_shines: MeshInstance3D in [l.shine] + l.light.get_meta("and", []):
-			it_shines.material_override = l.look if much > 0.4 else arena.slate
+		for shine_mesh: MeshInstance3D in [l.shine] + l.light.get_meta("and", []):
+			shine_mesh.material_override = l.look if much > 0.4 else arena.slate
 
-func is_out(it: OmniLight3D) -> bool:
-	return lamps.any(func(l: Dictionary) -> bool: return l.out and (l.light if not l.has("inside") else l.inside.light) == it)
+func is_out(lamp: OmniLight3D) -> bool:
+	return lamps.any(func(l: Dictionary) -> bool: return l.out and (l.light if not l.has("inside") else l.inside.light) == lamp)
 
 # All lamps at once, because the player is elsewhere.
 func relight() -> void:
@@ -1139,7 +1139,7 @@ func show_last() -> void:
 	var step := Engine.get_physics_frames()
 	var heart: Vector3 = e.middle()
 	if taking and step % 3 == 0:
-		arena.by_itself(func() -> void:
+		arena.only_here(func() -> void:
 			var all: Array = arena.get_tree().get_nodes_in_group("bodies").filter(func(b: Node3D) -> bool: return b.parts and b.position.distance_to(heart) < 30).map(func(b: Node3D) -> Vector3: return b.parts[0].position)
 			while all.size() < 5: # and out of the floor
 				all.append(heart + Vector3(randfn(0, 3), -1.0, randfn(0, 3)))
@@ -1155,7 +1155,7 @@ func show_last() -> void:
 					run.gravity = 0.0
 					run.shine = 1.6)
 	elif not taking and step % 4 == 0:
-		arena.by_itself(func() -> void: # the zombie steams
+		arena.only_here(func() -> void: # the zombie steams
 			var smoke = arena.burst(heart + e.basis.z * 0.25 + Vector3.UP * randf_range(-0.4, 0.4), Color("5a0a06"), 5, 0.13)
 			smoke.direction = Vector3.UP + e.basis.z
 			smoke.fastest = 1.6

@@ -938,7 +938,7 @@ func _physics_process(delta: float) -> void:
 						arena.hud.announce("EVICTED")
 					arena.earn(EVICTION.pays, true)
 					arena.player.mend(EVICTION.heals)
-			arena.by_itself(die)
+			arena.only_here(die)
 			if unpaid:
 				arena.cash = had[0]
 				arena.score = had[1]
@@ -1162,7 +1162,7 @@ func goes_under(at: Vector3) -> void:
 	position = at + Vector3.DOWN * DEPTH * size
 
 # On two feet again, whatever the zombie was doing, whatever has hold of the zombie and wherever the zombie is stuck. The caller then puts the zombie somewhere else.
-func is_itself_again() -> void:
+func recovers_fully() -> void:
 	limp() # which ends nearly everything there is
 	if parts:
 		gather()
@@ -1261,7 +1261,7 @@ func jostle() -> void:
 			other.trunk.speed += Vector3(0, randf_range(-2, 2), signf(away.dot(other.basis.x)) * 4)
 			if randf() < 0.12:
 				stumble_on()
-				Brink.by_them(other, -away, 4) # right at the edge the other zombie may be the zombie who pays for the bump
+				Brink.by_enemies(other, -away, 4) # right at the edge the other zombie may be the zombie who pays for the bump
 	sideways = lerpf(sideways, clampf(beside * 1.2, -0.75, 0.75), 0.4)
 
 # Zombies hurry, dawdle, and now and then stand still and listen.
@@ -1546,7 +1546,7 @@ func does(what: String, at := Vector3.ZERO, way := Vector3.ZERO, much := 0.0) ->
 func happen(what: String, at: Vector3, way: Vector3, much: float) -> void:
 	var was: bool = arena.quiet
 	arena.quiet = true
-	arena.by_itself(deed.bind(what, at, way, much))
+	arena.only_here(deed.bind(what, at, way, much))
 	arena.quiet = was
 
 func deed(what: String, at: Vector3, _way: Vector3, much: float) -> void:
@@ -1596,7 +1596,7 @@ func hurt(amount: int, head := false) -> void:
 				e.chill(0.5, 0, shatter)
 	else:
 		health -= amount
-	arena.by_itself(arena.burst.bind(middle(), Color("6a0808"), 6, 0.055))
+	arena.only_here(arena.burst.bind(middle(), Color("6a0808"), 6, 0.055))
 	flinch = 1.0
 	if volts:
 		volts.hit()
@@ -1609,7 +1609,7 @@ func hurt(amount: int, head := false) -> void:
 			arena.earn(arena.per_head(50 if points else 0))
 			if not boss:
 				arena.player.took_head(self)
-		arena.by_itself(die) # friends see the zombie die on the friends' own machines
+		arena.only_here(die) # friends see the zombie die on the friends' own machines
 		if head and not boss:
 			ruin_head(float(recent) / max_health)
 			if dying > 0 and pieces[1].has("gone"): # the rest hasn't noticed yet
@@ -1625,7 +1625,7 @@ func hurt(amount: int, head := false) -> void:
 
 # Blood that every player's machine makes alone, because every machine has been told what the zombie lost.
 func pours_out(at: Vector3, dir: Vector3, power: float) -> void:
-	arena.by_itself(arena.spray.bind(at, dir, power))
+	arena.only_here(arena.spray.bind(at, dir, power))
 
 func die() -> void:
 	health = 0
@@ -2866,7 +2866,7 @@ func tumble(delta: float) -> void:
 			is_solid_again()
 	limp_for = limp_for + delta if health > 0 and held <= 0 and not goals and toss_time <= 0 and not goes_down and arena.lean.far <= 0 else 0.0
 	if limp_for > WEDGED.digs and not arena.off_edge(position): # the zombie can't get up, whatever the reason. A zombie that hangs over the edge falls
-		is_itself_again()
+		recovers_fully()
 		goes_under(arena.way_back())
 		return
 	if arena.shell and torso.linear_velocity.length() > 4:

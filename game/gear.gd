@@ -111,18 +111,18 @@ static func link() -> Mesh:
 
 # --- What the gear is made of ---
 
-func _init(who_it_is: Node3D) -> void:
-	e = who_it_is
+func _init(wearer: Node3D) -> void:
+	e = wearer
 	arena = e.arena
 	what = ALL[mini(e.look - Bodies.LOOKS, ALL.size() - 1)]
 	match what:
 		"bomb":
 			add(Warhead.piece(), 0, AT, TILT, {hinge = Vector3(0, 0.1, -0.3), mass = 22.0, bend = 0.12}) # the bomb's nose is over the convict's shoulder, so the player sees from the front what's coming
 			e.pieces[0].mesh.add_child(Bodies.prop("chains", chains()))
-			var it: Node3D = e.pieces[mine[0]].mesh
-			it.add_child(Bodies.prop("hoops", hoops()))
+			var torso: Node3D = e.pieces[mine[0]].mesh
+			torso.add_child(Bodies.prop("hoops", hoops()))
 			lamp = Warhead.lamp()
-			it.add_child(lamp)
+			torso.add_child(lamp)
 			links = MultiMeshInstance3D.new()
 			links.multimesh = MultiMesh.new()
 			links.multimesh.transform_format = MultiMesh.TRANSFORM_3D
@@ -189,7 +189,7 @@ func add(made: Dictionary, on: int, at: Vector3, turn: Vector3, more := {}) -> v
 	e.pieces[i] = piece
 	mine.append(i)
 
-func on_him() -> bool:
+func still_worn() -> bool:
 	return is_instance_valid(e) and mine.any(func(i: int) -> bool: return not e.pieces[i].has("gone"))
 
 # --- What happens to the gear ---
@@ -255,7 +255,7 @@ func goes_off() -> void:
 
 # Something blew up near the carrier. True if the gear has dealt with the blast.
 func blast(at: Vector3, amount: int) -> bool:
-	if what == "bomb" and amount >= Warhead.TOUGH and on_him() and e.health > 0 and (split or not arena.carriers.busy()):
+	if what == "bomb" and amount >= Warhead.TOUGH and still_worn() and e.health > 0 and (split or not arena.carriers.busy()):
 		if split:
 			cracks()
 		else:
@@ -267,7 +267,7 @@ func blast(at: Vector3, amount: int) -> bool:
 
 # The carrier was thrown against something, hard.
 func slams() -> void:
-	if what != "bomb" or not on_him() or e.health <= 0:
+	if what != "bomb" or not still_worn() or e.health <= 0:
 		return
 	if split:
 		cracks()
@@ -275,13 +275,13 @@ func slams() -> void:
 		goes_off()
 
 # The bomb's shell breaks on the spot, and the bomb does nothing more.
-func cracks(by_himself := false) -> void:
+func cracks(alone := false) -> void:
 	var at: Vector3 = at_rest().origin if act < BEAT.slams[0] else e.position - e.basis.z * 0.75 + Vector3.UP * 0.4
 	takes_off()
 	e.sliced = false
 	e.spared = 0
 	e.doomed = true
-	if by_himself: # nobody pays you for that
+	if alone: # nobody pays you for that
 		e.points = 0
 		arena.carriers.unpaid = 0.5
 	if e.rising > 0:
@@ -303,7 +303,7 @@ func spoil() -> void:
 # What the gear hung on is gone.
 func lost_home(piece: Dictionary) -> void:
 	if piece.has("gear"): # or the gear is gone alone, as a friend who joins later is told
-		if not on_him():
+		if not still_worn():
 			takes_off()
 		return
 	if what == "axe" and piece == e.pieces[1] and not e.pieces[mine[0]].has("gone"):
@@ -325,7 +325,7 @@ func at_rest() -> Transform3D:
 
 # Instead of what any other zombie would do now, 60 times a second, on the machine that moves the carrier. True if the carrier does nothing else.
 func acts(delta: float) -> bool:
-	if not on_him():
+	if not still_worn():
 		return false
 	match what:
 		"bomb": return runs_at_you(delta)
@@ -538,7 +538,7 @@ func show_split() -> void:
 
 # On every machine, 60 times a second. Fire gets into what the carrier wears, and the machine that moves the carrier says so.
 func ticks(delta: float) -> void:
-	if not on_him() or what == "axe":
+	if not still_worn() or what == "axe":
 		return
 	if fuse > 0 and e.frozen <= 0:
 		fuse -= delta

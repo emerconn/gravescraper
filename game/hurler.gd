@@ -280,18 +280,18 @@ func hoist(delta: float) -> void:
 		last = maxf(last, l.goes)
 		if hoisting >= l.goes:
 			l.gone = true
-			throw_it(e)
+			throw_zombie(e)
 			continue
 		e.held = 1.0
 		e.held_at = grip(l.arm)
-		carry_it(e)
+		carry_zombie(e)
 	if hoisting >= last + REST:
 		hoisting = -1
 		burden.clear()
 		charge = EVERY
 
 # Dangling from the hurler's fist by the neck, kicking while the zombie is alive.
-func carry_it(e: Node3D) -> void:
+func carry_zombie(e: Node3D) -> void:
 	if not e.parts:
 		return
 	var torso: RigidBody3D = e.parts[0]
@@ -313,7 +313,7 @@ func let_loose(e: Variant) -> void:
 			b.gravity_scale = 1
 
 # At where the player will be if the player just keeps going, and the zombie comes down on the player.
-func throw_it(e: Node3D) -> void:
+func throw_zombie(e: Node3D) -> void:
 	let_loose(e)
 	var me = arena.player
 	var from: Vector3 = e.parts[0].position if e.parts else e.position
@@ -415,7 +415,7 @@ func club(before: float, delta: float) -> void:
 	if is_instance_valid(clubbed) and clubbed.health > 0 and t < CLUB.lands:
 		clubbed.held = 1.0
 		clubbed.held_at = hands + Vector3.UP * 0.5
-		carry_it(clubbed)
+		carry_zombie(clubbed)
 	if now(before, CLUB.lands):
 		var at := position - basis.z * 1.0 * size
 		sag.speed.y -= 2

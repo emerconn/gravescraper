@@ -188,21 +188,21 @@ static func snap_hands(p: CharacterBody3D) -> PackedByteArray:
 		var which: int = LOOSE.size() + Soda.sold().find(p.kit.soda) if p.kit.how == "soda" else {apache = 6, mech = 6, drone = 7, kamikaze = 8, pit = 9, judge = 10, cord = 11}[p.kit.how]
 		all.append([which, clampi(int(p.kit.t * 100), 0, 255), p.kit.prop])
 	if p.holds.has("club"): # a zombie's arm
-		for it: Array in p.holds.on.club.seen():
-			all.append([LOOSE.find(it[0]), it[1], it[2]])
+		for held_prop: Array in p.holds.on.club.seen():
+			all.append([LOOSE.find(held_prop[0]), held_prop[1], held_prop[2]])
 	if p.holds.has("staff"):
-		for it: Array in p.holds.on.staff.seen():
-			all.append([LOOSE.find(it[0]), it[1], it[2]])
+		for held_prop: Array in p.holds.on.staff.seen():
+			all.append([LOOSE.find(held_prop[0]), held_prop[1], held_prop[2]])
 	if is_instance_valid(p.reach.prop) and p.reach.prop.visible:
 		all.append([out_of_the_box(p.reach.got), 0, p.reach.prop])
 	out.append(all.size())
-	for it: Array in all:
+	for held_prop: Array in all:
 		var at := out.size()
 		out.resize(at + 14)
-		out[at] = maxi(it[0], 0)
-		out[at + 1] = it[1]
-		put_small(out, at + 2, it[2].global_position - p.global_position)
-		put_turn(out, at + 8, it[2].global_basis.orthonormalized().get_rotation_quaternion())
+		out[at] = maxi(held_prop[0], 0)
+		out[at + 1] = held_prop[1]
+		put_small(out, at + 2, held_prop[2].global_position - p.global_position)
+		put_turn(out, at + 8, held_prop[2].global_basis.orthonormalized().get_rotation_quaternion())
 	return out
 
 # Unpacked: [each part by the part's number, each hand or thing by the number in LOOSE].
@@ -381,12 +381,12 @@ func take_drones(b: PackedByteArray, at: float) -> void:
 		var kind: String = AIR[b[i] % AIR.size()]
 		there[id] = true
 		if not drones.has(id):
-			var it: Node3D = Kit.Judge.pillar() if kind == "judge" else Kit.model(kind) if kind in Kit.ALL else Kit.Mech.Look.part(kind.trim_prefix("mech_")) if kind.begins_with("mech_") else Smith.thing(kind, held, arena)
-			it.top_level = true
-			it.scale = Vector3.ONE * {drone = Kit.Quad.GROWS, kamikaze = Kit.Dart.GROWS, apache = Kit.Gunship.BIG}.get(kind, 1.0)
-			it.hide()
-			add_child(it)
-			drones[id] = [it, kind, [], Vector3.FORWARD, 0.0]
+			var machine: Node3D = Kit.Judge.pillar() if kind == "judge" else Kit.model(kind) if kind in Kit.ALL else Kit.Mech.Look.part(kind.trim_prefix("mech_")) if kind.begins_with("mech_") else Smith.thing(kind, held, arena)
+			machine.top_level = true
+			machine.scale = Vector3.ONE * {drone = Kit.Quad.GROWS, kamikaze = Kit.Dart.GROWS, apache = Kit.Gunship.BIG}.get(kind, 1.0)
+			machine.hide()
+			add_child(machine)
+			drones[id] = [machine, kind, [], Vector3.FORWARD, 0.0]
 		drones[id][2].append([at, Transform3D(Basis(turn_of(b, i + 9)), place(b, i + 3) + Vector3.UP * Arena.floor_y(wave))])
 		# snap_drones puts the red mark immediately after the drone that the mark
 		# belongs to. Give each dive a separate siren even if two are in flight.
@@ -474,29 +474,29 @@ func show_loose(was: Dictionary, now: Dictionary, t: float) -> void:
 			loose[which].top_level = true
 			add_child(loose[which])
 		var a: Array = was.get(which, b)
-		var it: Node3D = loose[which]
-		if which < LOOSE.size() and LOOSE[which] in ["arm", "forearm", "head"] and it.get_meta("code", -1) != b[0]: # there's less of the limb now
-			Club.dress(it, "hand" if LOOSE[which] == "forearm" else LOOSE[which], b[0])
-			it.set_meta("code", b[0])
-		if which == LOOSE.find("staff") and it.get_meta("code", -1) != b[0]:
-			it.wears(b[0])
-			it.set_meta("code", b[0])
-		it.global_transform = a[1].interpolate_with(b[1], t).translated(global_position).scaled_local(Vector3.ONE * (0.85 if which < 4 else 1.0))
+		var prop: Node3D = loose[which]
+		if which < LOOSE.size() and LOOSE[which] in ["arm", "forearm", "head"] and prop.get_meta("code", -1) != b[0]: # there's less of the limb now
+			Club.dress(prop, "hand" if LOOSE[which] == "forearm" else LOOSE[which], b[0])
+			prop.set_meta("code", b[0])
+		if which == LOOSE.find("staff") and prop.get_meta("code", -1) != b[0]:
+			prop.wears(b[0])
+			prop.set_meta("code", b[0])
+		prop.global_transform = a[1].interpolate_with(b[1], t).translated(global_position).scaled_local(Vector3.ONE * (0.85 if which < 4 else 1.0))
 		var into: float = lerpf(a[0], b[0], t) / 100
 		if which == LOOSE.find("axe"):
-			it.get_node("blade").mesh = Axe.worn(mini(b[0], Axe.LASTS))
+			prop.get_node("blade").mesh = Axe.worn(mini(b[0], Axe.LASTS))
 		match which:
-			7: Kit.Quad.fold(it, smoothstep(0.27, 0.37, into))
-			8: Kit.Dart.turn_prop(it, 0.4 * float(into > 0.52))
+			7: Kit.Quad.fold(prop, smoothstep(0.27, 0.37, into))
+			8: Kit.Dart.turn_prop(prop, 0.4 * float(into > 0.52))
 		if which >= LOOSE.size() and which < LOOSE.size() + Soda.sold().size() and into > Soda.CRUSHED:
-			it.basis = it.basis.scaled_local(Vector3(1.35, 0.5, 1.15))
+			prop.basis = prop.basis.scaled_local(Vector3(1.35, 0.5, 1.15))
 
 # Which number in the list the thing out of the box has. Guns come last, each gun also as the gun is after the machine.
-static func out_of_the_box(it: Dictionary) -> int:
-	match it.what:
-		"steel": return LOOSE.size() + Soda.sold().size() + Guns.ALL.keys().find(it.id) * 2 + it.level
-		"rag": return LOOSE.find("rag") if it.id == "" else LOOSE.find(it.id) if it.id in LOOSE else LOOSE.find("flare")
-	return LOOSE.find(it.what if it.what != "arm" else "clings")
+static func out_of_the_box(loot: Dictionary) -> int:
+	match loot.what:
+		"steel": return LOOSE.size() + Soda.sold().size() + Guns.ALL.keys().find(loot.id) * 2 + loot.level
+		"rag": return LOOSE.find("rag") if loot.id == "" else LOOSE.find(loot.id) if loot.id in LOOSE else LOOSE.find("flare")
+	return LOOSE.find(loot.what if loot.what != "arm" else "clings")
 
 static func loose_one(which: int) -> Node3D:
 	var root := Node3D.new()
@@ -550,9 +550,9 @@ func lets_fall(what: String, i: int, speed: Vector3) -> void:
 			loose[i].queue_free()
 			loose.erase(i)
 	elif what in ["arm", "hair"]: # the arm or hair came out of the mystery box, in the friend's hand or on the hand
-		var it: int = out_of_the_box({what = what})
-		if loose.has(it):
-			Reach.to_pieces(arena, loose[it], speed)
+		var slot: int = out_of_the_box({what = what})
+		if loose.has(slot):
+			Reach.to_pieces(arena, loose[slot], speed)
 	elif what.begins_with("can "):
 		if what.substr(4) in Soda.sold():
 			var can := Soda.can(what.substr(4))
@@ -575,7 +575,7 @@ func looses(at: Vector3, speed: Vector3) -> void:
 		return
 	var a := Arrow.new()
 	a.arena = arena
-	a.theirs = true
+	a.from_friend = true
 	a.by = self
 	a.stats = stats
 	a.bolt = stats.has("bolt")
@@ -589,7 +589,7 @@ func looses_chain(at: Vector3, way: Vector3, across: Vector3, power: float) -> v
 		return
 	chain = Chain.new()
 	chain.arena = arena
-	chain.theirs = true
+	chain.from_friend = true
 	chain.stats = stats
 	chain.power = power
 	chain.way = way

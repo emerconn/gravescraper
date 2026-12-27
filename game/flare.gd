@@ -70,10 +70,10 @@ func _process(delta: float) -> void:
 	spit -= delta
 	if next <= 0:
 		next = EVERY * (1.6 if arena.Quality.level < 2 else 1.0) * (1.4 if in_hand else 1.0)
-		arena.by_itself(smokes if strong > 0.15 else dies)
+		arena.only_here(smokes if strong > 0.15 else dies)
 	if spit <= 0 and strong > 0.15:
 		spit = 0.04
-		arena.by_itself(sparks)
+		arena.only_here(sparks)
 
 func tip() -> Vector3:
 	return global_position - global_basis.z.normalized() * 0.03

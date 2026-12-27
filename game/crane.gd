@@ -487,7 +487,7 @@ func _physics_process(delta: float) -> void:
 	creak(delta)
 	roll(delta)
 	press(delta)
-	land_them()
+	land_zombies()
 
 # The motor, up there. hard: how much work the motor has, 0-1.
 func pulls(hard: float, high: float) -> void:
@@ -560,7 +560,7 @@ func touch_down() -> void:
 			c.state = "gone"
 			if not c.yours: # the plates fall off
 				var plates := Look.armour(6.5).slice(0, 12).map(func(b: Array) -> Array: return [c.node.transform * b[0], b[1], b[2]])
-				arena.by_itself(arena.crumble.bind(plates, c.at + c.line.normalized() * 2, -c.way * 0.3, get_parent().position.y))
+				arena.only_here(arena.crumble.bind(plates, c.at + c.line.normalized() * 2, -c.way * 0.3, get_parent().position.y))
 			whips.append(loose_end(c, 0.0))
 	var me: CharacterBody3D = arena.player
 	me.shake = 2.0
@@ -890,7 +890,7 @@ func burst(i: int, told := false) -> void:
 	if arena.coop and not arena.quiet and not told:
 		arena.coop.net.tell("rail", [number, i])
 	r.shape.disabled = true
-	arena.by_itself(arena.crumble.bind(r.boxes, r.at + Vector3.UP * 0.6, r.out, get_parent().position.y))
+	arena.only_here(arena.crumble.bind(r.boxes, r.at + Vector3.UP * 0.6, r.out, get_parent().position.y))
 	arena.play("rebar", get_parent().position + r.at, randf_range(0.8, 1.2), 2)
 	for k: int in [i - 1, i + 1]: # and the next pieces of railing don't hold as well any more
 		if k >= 0 and k < rails.size() and rails[k].out == r.out:
@@ -1012,7 +1012,7 @@ func trip(b: RigidBody3D, at: Vector3, fast: Vector3) -> void:
 		var off: Vector3 = (e.position - at) * Vector3(1, 0, 1)
 		if absf(off.dot(along)) < 1.7 and absf(off.dot(along.cross(Vector3.UP).normalized())) < 0.5:
 			e.set_meta("tripped", Engine.get_physics_frames())
-			if fast.length() > 3.5 and falling and arena.lean.limp_ones() < 8: # or the zombie could roll over the edge without the player having anything to do with the fall
+			if fast.length() > 3.5 and falling and arena.lean.limp_zombies() < 8: # or the zombie could roll over the edge without the player having anything to do with the fall
 				e.hurt(15)
 				e.launch(fast, 2.5)
 			else:
@@ -1130,7 +1130,7 @@ func shove_along(l: Dictionary, delta: float) -> void:
 		loose.erase(l)
 		var where := body.transform
 		var boxes: Array = l.boxes.map(func(b: Array) -> Array: return [where * b[0], b[1], b[2]])
-		arena.by_itself(arena.crumble.bind(boxes, body.position, arena.lean.way, get_parent().position.y))
+		arena.only_here(arena.crumble.bind(boxes, body.position, arena.lean.way, get_parent().position.y))
 		arena.play("splinter", at, 0.7)
 		body.queue_free()
 
@@ -1172,7 +1172,7 @@ func let_fall(e: Node3D) -> void:
 	dropped.append(e)
 
 # 80 kilos from that high up.
-func land_them() -> void:
+func land_zombies() -> void:
 	for e: Variant in dropped.duplicate():
 		if not is_instance_valid(e) or not e.parts:
 			dropped.erase(e)
@@ -1372,18 +1372,18 @@ func _process(delta: float) -> void:
 		place(delta)
 
 func place(delta: float) -> void:
-	var on_it: bool = arena.level == get_parent()
-	out_there.global_transform = arena.lean.laid if on_it else Transform3D()
-	if mood != "down" and (on_it or arena.next == get_parent()):
+	var on_crane: bool = arena.level == get_parent()
+	out_there.global_transform = arena.lean.laid if on_crane else Transform3D()
+	if mood != "down" and (on_crane or arena.next == get_parent()):
 		if not is_instance_valid(mast):
 			mast = Mast.of(arena, number)
-			if on_it: # you were put here
+			if on_crane: # you were put here
 				mast.up = 1.0
 				mast.aside = 0.0
-		came = move_toward(came, 1.0, delta / 4.0) if not on_it else 1.0 # the hook comes down to the floor once the hook is over the player
+		came = move_toward(came, 1.0, delta / 4.0) if not on_crane else 1.0 # the hook comes down to the floor once the hook is over the player
 		if keeps():
 			rigging.position.y = 70 * pow(1 - came, 2)
-		mast.hook = hook_at(on_it) if came > 0.05 else null
+		mast.hook = hook_at(on_crane) if came > 0.05 else null
 	rigging.visible = mood != "down" and came > 0
 	bed.visible = up > 0.08
 	swing_lamp(delta)
@@ -1404,9 +1404,9 @@ func place(delta: float) -> void:
 			flap(s, delta)
 
 # Where the hook hangs, in the city.
-func hook_at(on_it: bool) -> Vector3:
+func hook_at(on_crane: bool) -> Vector3:
 	var gone := Vector3.ZERO
-	if on_it and keeps():
+	if on_crane and keeps():
 		gone = arena.lean.gone_was.lerp(arena.lean.gone, Engine.get_physics_interpolation_fraction()) * arena.lean.shows
 	return Vector3.UP * Arena.floor_y(number) + middle + gone + Vector3.UP * (HOOK + get_parent().position.y - Arena.floor_y(number) + rigging.position.y)
 

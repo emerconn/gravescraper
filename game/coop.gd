@@ -99,7 +99,7 @@ func _init(from: Node3D, line: Net) -> void:
 # --- Who's here ---
 
 func leads() -> bool:
-	return net.runs_it() == net.me and not waiting
+	return net.runs_room() == net.me and not waiting
 
 func mine(e: Enemy) -> bool:
 	return e.whose == net.me
@@ -224,7 +224,7 @@ func wait(delta: float) -> void:
 	waited += delta
 	if int(waited / 2) != int(before / 2):
 		ask()
-	if waited > 7 and net.runs_it() == net.me and net.others().all(func(id: int) -> bool: return net.silent(id) or asking.has(id)):
+	if waited > 7 and net.runs_room() == net.me and net.others().all(func(id: int) -> bool: return net.silent(id) or asking.has(id)):
 		waiting = false
 		meet_all()
 
@@ -631,8 +631,8 @@ static func after_mate(b: PackedByteArray) -> int:
 	return at if at <= b.size() else -1
 
 func take_looks(from: int, b: PackedByteArray) -> void:
-	var them := after_mate(b) # where the zombies begin
-	if them < 0 or (b.size() - them) % BYTES:
+	var zombies_at := after_mate(b) # where the zombies begin
+	if zombies_at < 0 or (b.size() - zombies_at) % BYTES:
 		return
 	var hands := 6 + Mate.BYTES
 	var drones := hands + b.decode_u16(hands - 2)
@@ -647,8 +647,8 @@ func take_looks(from: int, b: PackedByteArray) -> void:
 	var m: Mate = mates[from]
 	if not m.take(b.slice(4, 4 + Mate.BYTES), at, arena.wave, b.slice(hands, drones)):
 		return
-	m.take_drones(b.slice(drones, them), at)
-	for i in range(them, b.size(), BYTES):
+	m.take_drones(b.slice(drones, zombies_at), at)
+	for i in range(zombies_at, b.size(), BYTES):
 		var e: Enemy = roll.get(b.decode_u32(i))
 		if not e or not claim(e, from, b.decode_u16(i + 4)):
 			continue
@@ -737,15 +737,15 @@ func show_puppet(e: Enemy, at: float, delta: float) -> void:
 # --- What happens ---
 
 func take_in(m: Array) -> void: # [from, how often the friend started again, what happened, how things look]
-	for it: Array in m[2]:
-		if it[0] in ["hello", "state", "again", "graft"]:
-			hear(m[0], it[0], it[1])
+	for message: Array in m[2]:
+		if message[0] in ["hello", "state", "again", "graft"]:
+			hear(m[0], message[0], message[1])
 		elif m[1] != net.again & 255:
 			continue
 		elif waiting:
-			kept.append([m[0], it])
+			kept.append([m[0], message])
 		else:
-			hear(m[0], it[0], it[1])
+			hear(m[0], message[0], message[1])
 		if finished:
 			return
 	if not waiting and m[1] == net.again & 255 and m[3]:
@@ -914,7 +914,7 @@ func hear(from: int, what: String, v: Array) -> void:
 			if fits(v, [TYPE_VECTOR3, TYPE_FLOAT]):
 				var hole := Kit.Pit.new()
 				hole.arena = arena
-				hole.theirs = true
+				hole.from_friend = true
 				hole.position = v[0] # first, because the pit opens at once
 				hole.rotation.y = v[1]
 				arena.game.add_child(hole)
@@ -1022,17 +1022,17 @@ func hear(from: int, what: String, v: Array) -> void:
 				orb.position = v[0]
 				orb.velocity = v[1]
 				orb.flesh = v[2]
-				orb.at_them = v[3]
+				orb.at_enemies = v[3]
 				orb.ours = false
 				arena.game.add_child(orb)
-				arena.play("lob" if orb.flesh else "shield_spit" if orb.at_them else "spit", orb.position)
+				arena.play("lob" if orb.flesh else "shield_spit" if orb.at_enemies else "spit", orb.position)
 		"graft": # whose arm the friend has on now
 			wears[from] = arena.Graft.heard(v)
 			if mates.has(from):
 				mates[from].arm = wears[from]
 		"arm": # the friend has taken an arm that lay here as well
 			if fits(v, [TYPE_INT, TYPE_INT]):
-				arena.player.graft.somebody_took(v[0], v[1], from)
+				arena.player.graft.friend_took(v[0], v[1], from)
 		"staff": # and a necromancer's staff
 			if fits(v, [TYPE_INT]):
 				for b: Node in arena.get_tree().get_nodes_in_group("staffs"):
@@ -1208,9 +1208,9 @@ func move_bodies(b: PackedByteArray) -> void:
 # A burst (bits.gd), or [where, which way, how much, how the blood flies, which way the blade went] for blood, or [where, which way the mark faces,
 # how big, colour, how thin] for a mark.
 # The burst is packed when the message goes out, because a burst is told how to fly after the burst is made.
-func show(it: Variant) -> void:
+func show(effect: Variant) -> void:
 	if shown.size() < SHOWS and net.here.size() > 1:
-		shown.append(it)
+		shown.append(effect)
 
 const BURST := 24 # bytes for each, with the first byte saying which kind of burst
 const SPRAY := 15
@@ -1234,23 +1234,23 @@ static func way_of(from: PackedByteArray, i: int) -> Vector3:
 func pack_bits() -> PackedByteArray:
 	var out := PackedByteArray()
 	var ground := Vector3.UP * Arena.floor_y(arena.wave)
-	for it: Variant in shown:
+	for effect: Variant in shown:
 		var i := out.size()
-		if it is Array:
-			var blood: bool = it[3] is String
+		if effect is Array:
+			var blood: bool = effect[3] is String
 			out.resize(i + (SPRAY if blood else MARK))
 			out[i] = 1 if blood else 2
-			Mate.put_place(out, i + 1, it[0] - ground)
-			put_way(out, i + 7, it[1])
-			out[i + 10] = fine(it[2], 8)
+			Mate.put_place(out, i + 1, effect[0] - ground)
+			put_way(out, i + 7, effect[1])
+			out[i + 10] = fine(effect[2], 8)
 			if blood:
-				out[i + 11] = Arena.Gush.KINDS.find(it[3])
-				put_way(out, i + 12, it[4])
+				out[i + 11] = Arena.Gush.KINDS.find(effect[3])
+				put_way(out, i + 12, effect[4])
 			else:
-				out.encode_u32(i + 11, it[3].to_rgba32())
-				out[i + 15] = fine(it[4], 1)
+				out.encode_u32(i + 11, effect[3].to_rgba32())
+				out[i + 15] = fine(effect[4], 1)
 			continue
-		var b: Arena.Bits.Burst = it
+		var b: Arena.Bits.Burst = effect
 		out.resize(i + BURST)
 		Mate.put_place(out, i + 1, b.at - ground)
 		out[i + 7] = b.color.r8
@@ -1366,14 +1366,14 @@ static func gone_of(e: Enemy) -> int:
 	return all
 
 # A new zombie has come out of a grave here. The leader says which player the zombie hunts.
-func born(e: Enemy, whom: int, left: int) -> void:
+func born(e: Enemy, player_id: int, left: int) -> void:
 	enlist(e, net.me)
-	if whom != net.me:
+	if player_id != net.me:
 		e.turns = 1
-	e.whose = whom
+	e.whose = player_id
 	net.tell("born", [about(e), left])
-	if whom != net.me:
-		give_up(e, whom)
+	if player_id != net.me:
+		give_up(e, player_id)
 
 # A player already stands on the floor above, so that floor can't be changed for another floor.
 func anyone_up() -> bool:
@@ -1612,7 +1612,7 @@ func state() -> Dictionary:
 	return {press = [machine.press.whose if machine.press.whose >= 0 else net.me, machine.press.id, machine.press.level, machine.press.at] if machine and machine.press.at >= 0 else [],
 		note = arena.memory.notes.get(arena.wave, PackedByteArray()) if arena.is_dark() else PackedByteArray(), settled = arena.player.last.settled.keys(), again = net.again, tower = arena.tower_seed, wave = arena.wave, picked = Floors.picked.duplicate(true), to_spawn = arena.to_spawn, cleared = arena.next != null, over = arena.over or arena.collapse != null, # a friend who comes while the tower comes down waits for the next tower
 		rush = arena.rush.state(), above = arena.rush.above.state(),
-		broken = broken, wrecks = Wreck.list(arena).slice(0, 60), shell = arena.shell.broken() if arena.shell else [], marks = arena.goal.marks.keys() if arena.goal else [], goal = arena.goal.about() if arena.goal else [], boss_due = arena.boss_due, rare = arena.rare.duplicate(), brought = arena.carriers.came, night = arena.debt.about(), street = arena.city.street.broken(), crane = arena.crane.about() if arena.crane else [], drops = drops, owed = arena.debt.state(), rest = arena.rest.state(), them = roll.values().map(about), dead = dead.keys(), fates = arena.collapse.all_fates() if arena.collapse else {}, score = arena.score}
+		broken = broken, wrecks = Wreck.list(arena).slice(0, 60), shell = arena.shell.broken() if arena.shell else [], marks = arena.goal.marks.keys() if arena.goal else [], goal = arena.goal.about() if arena.goal else [], boss_due = arena.boss_due, rare = arena.rare.duplicate(), brought = arena.carriers.came, night = arena.debt.about(), street = arena.city.street.broken(), crane = arena.crane.about() if arena.crane else [], drops = drops, owed = arena.debt.state(), rest = arena.rest.state(), enemy_list = roll.values().map(about), dead = dead.keys(), fates = arena.collapse.all_fates() if arena.collapse else {}, score = arena.score}
 
 # How a zombie comes in, where, and which way is out (rush.gd).
 static func are_places(v: Variant) -> bool:
@@ -1620,7 +1620,7 @@ static func are_places(v: Variant) -> bool:
 
 static func is_state(s: Dictionary) -> bool:
 	return s.get("again") is int and s.get("tower") is int and s.get("wave") is int and s.get("picked") is Dictionary and s.get("to_spawn") is int and s.get("cleared") is bool and s.get("over") is bool \
-		and s.get("broken") is Array and s.get("drops") is Array and s.get("them") is Array and s.get("dead") is Array and s.get("score") is int and s.wave in range(0, 1000) and s.them.size() < 100 \
+		and s.get("broken") is Array and s.get("drops") is Array and s.get("enemy_list") is Array and s.get("dead") is Array and s.get("score") is int and s.wave in range(0, 1000) and s.enemy_list.size() < 100 \
 		and s.picked.keys().all(func(n: Variant) -> bool: return n is int and s.picked[n] is Dictionary and is_way(s.picked[n]))
 
 func hear_state(from: int, s: Dictionary, forced: bool) -> void:
@@ -1662,7 +1662,7 @@ func hear_state(from: int, s: Dictionary, forced: bool) -> void:
 		for n: Variant in s.settled.slice(0, 200):
 			if n is int and not arena.player.last.settled.has(n) and not (s.cleared and n == s.wave): # you haven't been paid for this one yet, or had your coffins
 				arena.player.last.settled[n] = 0
-	arena.city.move_to_theirs()
+	arena.city.move_to_friends()
 	arena.wave = s.wave
 	arena.to_spawn = clampi(s.to_spawn, 0, MOST)
 	if s.get("boss_due") is bool and s.get("brought") is bool: # in case this player has to go on with the wave
@@ -1684,7 +1684,7 @@ func hear_state(from: int, s: Dictionary, forced: bool) -> void:
 		arena.city.street.again(s.street)
 	if s.get("rest") is Dictionary: # first, or the game wouldn't know what a zombie from the heap is made of
 		arena.rest.catch_up(s.rest)
-	for v: Variant in s.them:
+	for v: Variant in s.enemy_list:
 		if v is Array:
 			raise(v)
 	for d: Variant in s.drops.slice(0, 20): # after the boss, because something may stick in the boss

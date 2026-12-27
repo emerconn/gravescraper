@@ -336,9 +336,9 @@ func laughs() -> void:
 # A tap: whatever is nearest there. A lamp or a door, or else a zombie, a wall, or the floor.
 func touch(at: Vector3) -> void:
 	look_about()
-	var it := thing_at(at, lamps, arena.shell)
-	if it:
-		ask(it[0], at, at, it[1])
+	var target := thing_at(at, lamps, arena.shell)
+	if target:
+		ask(target[0], at, at, target[1])
 		return
 	var who: Node3D = null
 	for e in arena.near(at, 3.0):
@@ -391,11 +391,11 @@ func plan_ahead(how: int, at: Vector3, to: Vector3) -> void:
 	to.y = 0
 	match how:
 		Phone.TAP:
-			var it := thing_at(at, lamps_on(v), v.shell)
-			if not it:
+			var target := thing_at(at, lamps_on(v), v.shell)
+			if not target:
 				overhead(at)
 				return
-			what = it[0]
+			what = target[0]
 		Phone.PRESS:
 			if v.map.get(cell, " ") not in " #":
 				what = "roof" if v.shell and cell in v.shell.covered else "sky" if not v.shell else ""
@@ -459,10 +459,10 @@ func watch_trap() -> void:
 		var there := Geometry3D.get_closest_point_to_segment(at, from, to) if trap.what in ["steam", "slap"] else to if trap.what == "rise" else from
 		if flat(at, there) < SPRINGS[trap.what] and absf(at.y - from.y) < 2:
 			var what: String = trap.what
-			var it := thing_at(from, lamps, arena.shell) if what in ["lamp", "door"] else [what, Vector2i.ZERO]
+			var target := thing_at(from, lamps, arena.shell) if what in ["lamp", "door"] else [what, Vector2i.ZERO]
 			trap = {}
-			if it:
-				ask(it[0], from, to, it[1], true)
+			if target:
+				ask(target[0], from, to, target[1], true)
 			return
 
 # --- Noises, and what noises do to the player ---
@@ -1122,10 +1122,10 @@ func caught_in(key: Vector2i, d: Dictionary, at: Vector3) -> void:
 	var across: Vector3 = d.along.cross(Vector3.UP)
 	var p = arena.player
 	var off: Vector3 = p.global_position - at
-	var in_it: bool = absf(off.dot(d.along)) < 0.95 and absf(off.dot(across)) < 1.1 and absf(off.y) < 1.5
-	if in_it and p.suit: # no door is any good against that
+	var in_doorway: bool = absf(off.dot(d.along)) < 0.95 and absf(off.dot(across)) < 1.1 and absf(off.y) < 1.5
+	if in_doorway and p.suit: # no door is any good against that
 		arena.shell.break_door(key, d.along)
-	elif in_it:
+	elif in_doorway:
 		var way: Vector3 = d.along * (signf(off.dot(d.along)) if absf(off.dot(d.along)) > 0.05 else 1.0)
 		p.position += way * (1.0 - absf(off.dot(d.along)) if absf(off.dot(d.along)) < 1.0 else 0.0) # out of the leaves, and of the hand
 		p.velocity = way * 7.0
@@ -1793,21 +1793,21 @@ func crooked(into: Array, from: Vector3, to: Vector3, wide: float, many := 3) ->
 
 # Lines of light, all drawn as one mesh: a mesh for each line took too long when lightning strikes.
 func strokes(all: Array, time: float) -> void:
-	var it := MultiMeshInstance3D.new()
-	it.multimesh = MultiMesh.new()
-	it.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	it.multimesh.mesh = Arena.box_mesh(Vector3.ONE)
-	it.multimesh.instance_count = all.size()
+	var bars := MultiMeshInstance3D.new()
+	bars.multimesh = MultiMesh.new()
+	bars.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	bars.multimesh.mesh = Arena.box_mesh(Vector3.ONE)
+	bars.multimesh.instance_count = all.size()
 	for i in all.size():
 		var way: Vector3 = all[i][1] - all[i][0]
 		var side := way.cross(Vector3.UP if absf(way.normalized().y) < 0.98 else Vector3.RIGHT).normalized()
-		it.multimesh.set_instance_transform(i, Transform3D(Basis(side * all[i][2], way, side.cross(way).normalized() * all[i][2]), all[i][0] + way / 2))
-	it.material_override = Arena.glow(Color("c4e8ff"), 3)
-	it.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	it.custom_aabb = AABB(Vector3.ONE * -1e4, Vector3.ONE * 2e4)
-	add_child(it)
-	var life := it.create_tween()
-	life.tween_callback(it.queue_free).set_delay(time)
+		bars.multimesh.set_instance_transform(i, Transform3D(Basis(side * all[i][2], way, side.cross(way).normalized() * all[i][2]), all[i][0] + way / 2))
+	bars.material_override = Arena.glow(Color("c4e8ff"), 3)
+	bars.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bars.custom_aabb = AABB(Vector3.ONE * -1e4, Vector3.ONE * 2e4)
+	add_child(bars)
+	var life := bars.create_tween()
+	life.tween_callback(bars.queue_free).set_delay(time)
 
 # Every machine makes the tower's sounds without help.
 func sound(what: String, at: Variant = null, pitch := 1.0, louder := 0.0) -> void:
@@ -2319,9 +2319,9 @@ func handle_of(e: Node3D) -> int:
 
 # Some 300 bytes, four times a second: everybody's place, what's dark, which doors are how, and what has happened.
 func picture() -> PackedByteArray:
-	var them := get_tree().get_nodes_in_group("enemies")
+	var near_enemies := get_tree().get_nodes_in_group("enemies")
 	var ids := {}
-	for e: Node3D in them:
+	for e: Node3D in near_enemies:
 		ids[e.get_instance_id()] = true
 	for id: int in handles.keys():
 		if not ids.has(id):
@@ -2366,10 +2366,10 @@ func picture() -> PackedByteArray:
 		place.call(h[1])
 		turned.call(h[2])
 		out.append(clampi(roundi(h[3] * 255), 0, 255))
-	them.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.position.distance_squared_to(you.position) < b.position.distance_squared_to(you.position))
-	them = them.slice(0, SHOW)
-	out.append(them.size())
-	for e: Node3D in them:
+	near_enemies.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.position.distance_squared_to(you.position) < b.position.distance_squared_to(you.position))
+	near_enemies = near_enemies.slice(0, SHOW)
+	out.append(near_enemies.size())
+	for e: Node3D in near_enemies:
 		var held := touches.any(func(t: Dictionary) -> bool: return t.what == "hold" and t.get("who") == e and t.step == 1)
 		out.append(handle_of(e))
 		out.append(maxi(KINDS.find(e.kind), 0) | int(e.crawling) << 4 | int(e.rising > 0) << 5 | int(held) << 6 | int(e.frenzy > 0) << 7)

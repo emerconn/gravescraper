@@ -41,9 +41,9 @@ for (const n of notes) {
 for (const m of main.matchAll(/\]\((notes\/[^)]+)\)/g)) if (!existsSync(m[1])) wrong.push(`AGENTS.md lists ${m[1]}, which isn't there`);
 for (const f of files.filter(f => /^game\/[^/]+\.gd$|^web\/[^/]+\.(js|html)$/.test(f))) {
 	if (/(sfx|foley|shapes)\.gd$/.test(f)) continue; // SOUND.md
-	const its = of(f);
-	if (!its.length) wrong.push(`${f} belongs to no note: add the file to the paths of a note, with a line in the note's table`);
-	else if (f.startsWith('game/') && !its.some(n => n.text.includes('`' + f + '`'))) wrong.push(`${f} has no line in the table of ${its.map(n => n.file).join(' or ')}`);
+	const owners = of(f);
+	if (!owners.length) wrong.push(`${f} belongs to no note: add the file to the paths of a note, with a line in the note's table`);
+	else if (f.startsWith('game/') && !owners.some(n => n.text.includes('`' + f + '`'))) wrong.push(`${f} has no line in the table of ${its.map(n => n.file).join(' or ')}`);
 	else if (f.startsWith('game/') && !main.includes('`' + f.slice(5, -3) + '`')) wrong.push(`${f} isn't in the list in AGENTS.md`);
 }
 // And every suite runs on GitHub after a push, once: publishing only ran 7 of 81 for two days, because nobody had added the new suites.

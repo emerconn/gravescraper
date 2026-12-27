@@ -189,7 +189,7 @@ func break_pane(i: int, way: Vector3, told := true) -> void:
 	p.broken = true
 	if arena.coop and told and not arena.quiet:
 		arena.coop.net.tell("shell", [number, "pane", Vector2i(i, 0), way])
-	arena.by_itself(smash_pane.bind(p, way))
+	arena.only_here(smash_pane.bind(p, way))
 
 # The hole a broken pane leaves, with the splinters that stay in the frame.
 func open_pane(p: Dictionary) -> void:
@@ -252,7 +252,7 @@ func drop(cell: Vector2i, way: Vector3, told := true) -> void:
 		return
 	if arena.coop and told and not arena.quiet:
 		arena.coop.net.tell("shell", [number, "panel", cell, way])
-	arena.by_itself(bring_down.bind(cell, way))
+	arena.only_here(bring_down.bind(cell, way))
 
 func take_off(cell: Vector2i) -> Array:
 	covered.erase(cell)
@@ -455,7 +455,7 @@ func break_door(at: Vector2i, way: Vector3, told := true) -> void:
 	d.broken = true
 	if arena.coop and told and not arena.quiet:
 		arena.coop.net.tell("shell", [number, "door", at, way])
-	arena.by_itself(burst_door.bind(d, way))
+	arena.only_here(burst_door.bind(d, way))
 
 # What stuck to the door or in the door while the door was shut.
 func bare_door(d: Dictionary) -> void:
@@ -514,10 +514,10 @@ func work_door(at: Vector2i, d: Dictionary, delta: float) -> void:
 		var off: Vector3 = arena.player.global_position - here
 		var far := off.dot(d.along)
 		var fast := Vector2(arena.player.velocity.x, arena.player.velocity.z).length()
-		var at_it: bool = absf(off.y) < 2.5 and absf(far) < 1.15 and (off - d.along * far).length() < 1.5
-		if at_it and held > 0:
+		var at_door: bool = absf(off.y) < 2.5 and absf(far) < 1.15 and (off - d.along * far).length() < 1.5
+		if at_door and held > 0:
 			shoulder(at, d, far)
-		elif at_it and fast > 0.7:
+		elif at_door and fast > 0.7:
 			open_door(at, d.along * (-1.0 if far > 0 else 1.0), fast)
 		else:
 			hammer(at, d, delta)

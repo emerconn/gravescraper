@@ -14,7 +14,7 @@ const EACH := 0.8 # and for each one who comes
 const MORE := 0.5 # times as many as were left come as well,
 const MAD := 1.35 # times as fast as the enemies would be otherwise,
 const HURRY := 2.9 # and nobody on two legs any slower than that: with walkers you'd only have to walk away from,
-const TO_IT := 0.6 # and so many of all the enemies go to the bell first
+const TO_BELL := 0.6 # and so many of all the enemies go to the bell first
 const LISTENS := 2.0 # before the enemies come
 const HALF := 0.5 # share of a floor that has to be still to come
 const WIDE := 0.4 # the bell's radius, before the bell is made bigger
@@ -96,17 +96,17 @@ static func hang(from: Node3D, root: Node3D, plan: Dictionary, n: int, taken: Di
 				best = [at, way]
 	if best.is_empty():
 		return
-	var it = load("res://game/bell.gd").new()
-	it.arena = from
-	it.number = n
-	it.name = "bell"
-	it.look = {open = "gallows", inside = "fire", rig = "ship"}[shell]
-	it.stands = plan.get(best[0] + best[1], " ") == "."
-	it.position = from.cell_center(best[0].x, best[0].y) + Vector3(best[1].x, 0, best[1].y) * (1.0 - DEEP[it.look])
-	it.rotation.y = atan2(-best[1].x, -best[1].y) # the bell looks into the wall
+	var new_bell = load("res://game/bell.gd").new()
+	new_bell.arena = from
+	new_bell.number = n
+	new_bell.name = "bell"
+	new_bell.look = {open = "gallows", inside = "fire", rig = "ship"}[shell]
+	new_bell.stands = plan.get(best[0] + best[1], " ") == "."
+	new_bell.position = from.cell_center(best[0].x, best[0].y) + Vector3(best[1].x, 0, best[1].y) * (1.0 - DEEP[new_bell.look])
+	new_bell.rotation.y = atan2(-best[1].x, -best[1].y) # the bell looks into the wall
 	taken[best[0]] = best[1]
-	root.add_child(it)
-	it.build()
+	root.add_child(new_bell)
+	new_bell.build()
 
 # At once, and not when the bell is shown: some floors are made ready and never come.
 func build() -> void:
@@ -299,7 +299,7 @@ func stroke(much: float) -> void:
 	arena.play(toll, at, lerpf(0.96, 1.01, much), lerpf(-3, 4, much))
 	arena.rush.dip = maxf(arena.rush.dip, 0.35 + 0.65 * much)
 	arena.player.shake = maxf(arena.player.shake, 0.75 * much * clampf(1.3 - at.distance_to(arena.player.position) / 26, 0.25, 1))
-	arena.by_itself(wave.bind(at, much))
+	arena.only_here(wave.bind(at, much))
 
 func wave(at: Vector3, much: float) -> void:
 	var many := 44 if strokes < 2 else 22
@@ -438,11 +438,11 @@ func mob(e: Node3D, delta: float) -> bool:
 	want.y = 0
 	e.velocity = want.limit_length(1) * 3.2 + Vector3.UP * (clampf((high - e.position.y) * 6, -5, 3.4) if layer else e.velocity.y - 18 * delta)
 	e.move_and_slide()
-	var at_it: Vector3 = middle() - e.position
+	var at_bell: Vector3 = middle() - e.position
 	if (step + e.tag) % 2: # twenty enemies in a heap are enough work: each enemy only moves the arms and legs in every other step
 		return true
 	delta *= 2
-	e.face(at_it, delta)
+	e.face(at_bell, delta)
 	e.shamble(maxf(want.length(), 0.25) * delta * 2)
 	if layer: # knees and elbows into the enemies below
 		e.turn(e.HIPS, -0.5, sin(clock * 3 + e.tag % 5) * 0.2, sin(clock * 4 + e.tag % 6) * 0.2, 0.5)
@@ -453,7 +453,7 @@ func mob(e: Node3D, delta: float) -> bool:
 	for k in 2: # both hands for the bell, one after the other
 		var grabs := middle() + Vector3(sin(clock * 5 + k * 2.6 + e.tag % 10) * 0.35, sin(clock * 7.3 + k * 2 + e.tag % 11) * 0.3 - 0.1, cos(clock * 4.1 + k) * 0.2)
 		e.reach(3 + k * 2, into * grabs, Vector3(k * 2 - 1.0, -0.3, 0.6), 0.6)
-	e.turn(1, clampf(atan2(at_it.y - 1.4, 0.8), -0.3, 0.9), 0, sin(clock * 3 + e.tag % 4) * 0.3, 0.5)
+	e.turn(1, clampf(atan2(at_bell.y - 1.4, 0.8), -0.3, 0.9), 0, sin(clock * 3 + e.tag % 4) * 0.3, 0.5)
 	if randf() < 0.024:
 		wobbles += randfn(0, 1.0)
 		arena.play("bell_scuff", middle(), randf_range(0.78, 1.1))

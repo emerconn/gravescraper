@@ -230,14 +230,14 @@ static func build(id: String, level: int, glow: Color) -> MultiMesh:
 			var a: float = TAU * (k + 0.5) / many
 			jets.append([Vector3(cos(a), sin(a), -of.star[3]), Vector3.ZERO, of.star[1], of.star[2], of.star[4]])
 	for j in jets.size():
-		var it: Array = jets[j]
-		var way: Vector3 = it[0].normalized()
+		var nozzle: Array = jets[j]
+		var way: Vector3 = nozzle[0].normalized()
 		var turned := Basis.looking_at(-way, Vector3.UP if absf(way.y) < 0.9 else Vector3.RIGHT) # the block's z goes out
-		for k: int in it[4]:
-			var u: float = (k + 0.5) / it[4]
-			var thick: float = it[3] * lerpf(1.0, 0.28, u) * (1.0 + 0.18 * (k % 2))
-			var long: float = it[2] / it[4] * 1.1
-			add.call(it[1] + way * it[2] * u, turned * Basis(Vector3.BACK, k * 0.8), Vector3(thick, thick, long), 1.0 - u * 0.95, j, it[2] * u / long * (-1.0 if of.has("draws_in") else 1.0))
+		for k: int in nozzle[4]:
+			var u: float = (k + 0.5) / nozzle[4]
+			var thick: float = nozzle[3] * lerpf(1.0, 0.28, u) * (1.0 + 0.18 * (k % 2))
+			var long: float = nozzle[2] / nozzle[4] * 1.1
+			add.call(nozzle[1] + way * nozzle[2] * u, turned * Basis(Vector3.BACK, k * 0.8), Vector3(thick, thick, long), 1.0 - u * 0.95, j, nozzle[2] * u / long * (-1.0 if of.has("draws_in") else 1.0))
 	if of.has("ring"):
 		for k: int in of.ring[0]:
 			var a: float = TAU * k / of.ring[0]
@@ -288,7 +288,7 @@ static func smokes(arena: Node3D, id: String, level: int, glow: Color, at: Vecto
 	var of_that := Color("a09a90") if not of.has("dust") else Color(of.dust)
 	var gun := Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.95 else Vector3.RIGHT)
 	var fast: float = of.smoke[2] * randf_range(0.6, 1.35)
-	arena.by_itself(func() -> void:
+	arena.only_here(func() -> void:
 		var jet = puff(arena, at + way * 0.05, of_that, of.smoke[0] + 1, of.smoke[1] * randf_range(0.8, 1.35), way.rotated(gun.y, randf_range(-0.1, 0.1)) + Vector3.UP * randf_range(0.02, 0.14), fast)
 		jet.spread = 9
 		jet.life = of.smoke[3] * randf_range(0.8, 1.3)
@@ -315,10 +315,10 @@ static func puff(arena: Node3D, at: Vector3, color: Color, many: int, big: float
 func smoulder(delta: float) -> void:
 	warm = maxf(warm - delta * (0.3 + 0.25 * warm), 0.0)
 	next_wisp -= delta
-	if since < 0.13 or next_wisp > 0 or warm < 0.05 or not is_instance_valid(air) or not is_visible_in_tree_but_for_itself():
+	if since < 0.13 or next_wisp > 0 or warm < 0.05 or not is_instance_valid(air) or not visible_but_for_fire():
 		return
 	next_wisp = lerpf(0.07, 0.022, warm) * (1.0 if Quality.level > 1 else 2.0)
-	air.by_itself(func() -> void:
+	air.only_here(func() -> void:
 		var s = puff(air, global_position + Vector3.UP * 0.012, Color("b4aea4"), 1, lerpf(0.008, 0.016, warm) * randf_range(0.8, 1.2), Vector3.UP - global_basis.z.normalized() * 0.25, randf_range(0.3, 0.42))
 		s.spread = 5
 		s.slowest = s.fastest * 0.8
@@ -329,6 +329,6 @@ func smoulder(delta: float) -> void:
 		s.life = lerpf(0.9, 2.1, warm))
 
 # The fire hides between shots, but the fire's gun may be away as well.
-func is_visible_in_tree_but_for_itself() -> bool:
+func visible_but_for_fire() -> bool:
 	var on := get_parent() as Node3D
 	return on and on.is_visible_in_tree()

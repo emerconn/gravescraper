@@ -136,13 +136,13 @@ func _ready() -> void:
 	add_child(face)
 	face.hide()
 	build()
-	for it: Array in [[clouds, "cloud", DUSTS, Ruins.lump()], [slabs, "shard", ROCKS, null]]:
-		it[0].multimesh = Ruins.many(it[2], it[3])
-		it[0].material_override = Ruins.look(it[1])
-		it[0].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		it[0].custom_aabb = AABB(Vector3.ONE * -500, Vector3.ONE * 1000)
-		add_child(it[0])
-		it[0].hide()
+	for batch: Array in [[clouds, "cloud", DUSTS, Ruins.lump()], [slabs, "shard", ROCKS, null]]:
+		batch[0].multimesh = Ruins.many(batch[2], batch[3])
+		batch[0].material_override = Ruins.look(batch[1])
+		batch[0].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		batch[0].custom_aabb = AABB(Vector3.ONE * -500, Vector3.ONE * 1000)
+		add_child(batch[0])
+		batch[0].hide()
 	sky = MeshInstance3D.new()
 	sky.mesh = SphereMesh.new()
 	sky.mesh.radius = 1390
@@ -433,7 +433,7 @@ func show_step(delta: float) -> void:
 	env.fog_light_color = Color("3a3a3c")
 	env.ambient_light_energy = 1.25
 	env.ambient_light_color = Color("a8b4bc")
-	light_them()
+	light_windows()
 	var all := clouds.multimesh
 	all.visible_instance_count = DUSTS
 	for i in DUSTS:
@@ -475,15 +475,15 @@ func put(all: MultiMesh, i: int, where: Transform3D, color: Color) -> void:
 	all.set_instance_color(i, color)
 	all.set_instance_custom_data(i, Color(0, 0, 0, 0))
 
-func light_them(below := 0.0) -> void:
-	for it in [clouds, slabs]:
-		run.ruins.lit_by(it.material_override)
-		it.material_override.set_shader_parameter("clock", 1.9)
+func light_windows(below := 0.0) -> void:
+	for batch in [clouds, slabs]:
+		run.ruins.lit_by(batch.material_override)
+		batch.material_override.set_shader_parameter("clock", 1.9)
 		if below: # by the lamp in your grave
 			var lamps := PackedVector4Array()
 			lamps.resize(run.ruins.LAMPS)
 			lamps[0] = Vector4(grave.x, grave.y + 1.0, grave.z - 0.5, below)
-			it.material_override.set_shader_parameter("lamps", lamps)
+			batch.material_override.set_shader_parameter("lamps", lamps)
 	if not below: # the lamps only light stone, and the street is far off
 		slabs.material_override.set_shader_parameter("air", Vector3(0.45, 0.48, 0.5))
 
@@ -526,7 +526,7 @@ func home_at_last() -> void:
 func buries(delta: float) -> void:
 	if since > HUSH:
 		return
-	light_them(lerpf(3.2, 1.0, since / HUSH))
+	light_windows(lerpf(3.2, 1.0, since / HUSH))
 	clouds.show()
 	slabs.show()
 	for set: Array in [[clouds.multimesh, puffs], [slabs.multimesh, rocks]]:

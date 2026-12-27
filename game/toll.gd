@@ -25,14 +25,14 @@ var falls := -1.0 # metres a second, once the bell has broken loose
 var starers := {} # who looks at you, and for how long
 
 static func hang(from: Node3D) -> void:
-	var it: Node3D = load("res://game/toll.gd").new()
-	it.arena = from
-	it.position = place(from)
-	it.rotation.y = PI if Arena.stairs_of(from.wave).up < 0 else 0.0
-	from.level.add_child(it)
-	from.toll = it
+	var bell: Node3D = load("res://game/toll.gd").new()
+	bell.arena = from
+	bell.position = place(from)
+	bell.rotation.y = PI if Arena.stairs_of(from.wave).up < 0 else 0.0
+	from.level.add_child(bell)
+	from.toll = bell
 	for side: Vector3 in [Vector3(-1, 0, -1), Vector3(1, 0, -1), Vector3(-1, 0, 1), Vector3(1, 0, 1)]:
-		from.in_the_way(it.position + side)
+		from.in_the_way(bell.position + side)
 
 # As near the stairs as there's room for the bell, and if there is, where nothing is in the bell's way on the floor below either.
 static func place(from: Node3D) -> Vector3:
@@ -147,7 +147,7 @@ func stroke(n: int) -> void:
 	quiet_for = 0.0
 	speed -= way * (1.0 if n == 1 else 1.7) # away from you first
 	var here := global_position + Vector3.UP * 1.8
-	arena.by_itself(func() -> void:
+	arena.only_here(func() -> void:
 		arena.play("wake_bronze" if n == 1 else "death_knell", here)
 		if n == 1:
 			arena.play("answer_dead"))

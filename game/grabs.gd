@@ -41,7 +41,7 @@ const SMALL := ["throat", "axe", "collar", "club", "staff"] # what doesn't push 
 var me: CharacterBody3D
 var arena: Node3D
 var what := "" # what F would take hold of now
-var it: Variant = null
+var target: Variant = null
 var pressed := 9.0 # seconds since you last pressed F for nothing
 
 func _init(player: CharacterBody3D) -> void:
@@ -53,7 +53,7 @@ func step(delta: float) -> void:
 	pressed += delta
 	var now := Input.is_action_just_pressed("use")
 	what = ""
-	it = null
+	target = null
 	if not me.holds.can_you(Holds.USE):
 		pressed = 9.0
 		if now:
@@ -67,8 +67,8 @@ func step(delta: float) -> void:
 			continue
 		if what == "" or can_take(kind, found): # one you can take before one you can't, like a crate of ammo when you're full
 			what = kind
-			it = found
-		if can_take(what, it):
+			target = found
+		if can_take(what, target):
 			break
 	if now:
 		pressed = 0.0
@@ -78,7 +78,7 @@ func step(delta: float) -> void:
 			for small: String in ["club", "staff"]:
 				if me.holds.has(small):
 					me.holds.drop(small)
-		call("take_" + what, it)
+		call("take_" + what, target)
 
 func can_take(kind: String, thing: Variant) -> bool:
 	var said := says(kind, thing)
@@ -89,8 +89,8 @@ func says(kind: String, thing: Variant) -> String:
 
 # What a paper tag says about what F would take, and the lines under the tag.
 func said() -> Array:
-	var on_it := says(what, it) if what else ""
-	return [on_it, call("more_" + what, it) if has_method("more_" + what) else []] if on_it else []
+	var label := says(what, target) if what else ""
+	return [label, call("more_" + what, target) if has_method("more_" + what) else []] if label else []
 
 # What there is to say about the player's hands, whether or not there's room for the tag on the player's view (signs.gd).
 func tag() -> String:
@@ -135,28 +135,28 @@ func find_axe() -> Variant:
 		return null
 	var there: Array = arena.get_tree().get_nodes_in_group("axes").filter(func(a: Node3D) -> bool: return a.stuck)
 	for g in arena.carriers.worn:
-		if g.what == "axe" and g.on_him() and g.e.health > 0 and g.e.rising <= 0 and not g.e.parts and g.e.frozen <= 0 and g.e.getting_up <= 0 and not g.e.clutch:
+		if g.what == "axe" and g.still_worn() and g.e.health > 0 and g.e.rising <= 0 and not g.e.parts and g.e.frozen <= 0 and g.e.getting_up <= 0 and not g.e.clutch:
 			there.append(g.e)
 	return closest(there.filter(in_reach), ALL.axe.near, ALL.axe.ahead)
 
-func says_axe(it: Node3D) -> String: return "[F] Pull the axe out of the skull" if it is Arena.Enemy else "[F] Take the axe"
+func says_axe(target: Node3D) -> String: return "[F] Pull the axe out of the skull" if target is Arena.Enemy else "[F] Take the axe"
 
-func take_axe(it: Node3D) -> void:
-	if it is Arena.Enemy:
-		Axe.new(me).pull(it)
+func take_axe(target: Node3D) -> void:
+	if target is Arena.Enemy:
+		Axe.new(me).pull(target)
 	else:
-		arena.carriers.wants(it)
+		arena.carriers.wants(target)
 
 func find_prize() -> Variant:
-	var it: Variant = arena.carriers.prize
-	return closest([it].filter(in_reach), ALL.prize.near, ALL.prize.ahead) if is_instance_valid(it) and it.lying else null
+	var target: Variant = arena.carriers.prize
+	return closest([target].filter(in_reach), ALL.prize.near, ALL.prize.ahead) if is_instance_valid(target) and target.lying else null
 
-func says_prize(it: Node3D) -> String: return it.prompt()
-func more_prize(it: Node3D) -> Array[String]: return it.about()
+func says_prize(target: Node3D) -> String: return target.prompt()
+func more_prize(target: Node3D) -> Array[String]: return target.about()
 
-func take_prize(it: Node3D) -> void:
-	if not me.owned(it.weapon):
-		arena.carriers.wants(it)
+func take_prize(target: Node3D) -> void:
+	if not me.owned(target.weapon):
+		arena.carriers.wants(target)
 
 func find_warhead() -> Variant:
 	return closest(arena.get_tree().get_nodes_in_group("warheads").filter(func(w: Node3D) -> bool: return w.mood == "lies" and absf(w.position.y - me.position.y) < 1.5), ALL.warhead.near, ALL.warhead.ahead)
@@ -166,7 +166,7 @@ func more_warhead(w: Node3D) -> Array[String]:
 	if w.split:
 		return ["a zombie cracked the warhead: one shot, and the warhead is only a grenade now", "V kicks the warhead"]
 	return ["one shot, and the whole city burns", "V kicks the warhead. Over the edge the warhead goes off in the street"]
-func take_warhead(w: Node3D) -> void: arena.carriers.kick_it(w, false)
+func take_warhead(w: Node3D) -> void: arena.carriers.kick_bomb(w, false)
 
 func find_rail() -> Variant: return arena.crane if arena.crane and arena.lean.may_grab() != null else null
 func says_rail(_crane: Node3D) -> String: return "[F] Hold on"
@@ -182,9 +182,9 @@ func take_wrist(m: Node3D) -> void: Wrist.new(me, m, arena.coop.mates.find_key(m
 
 # Unless an enemy stands between the player and the stand: then F is for the enemy.
 func find_shop() -> Variant:
-	var him: Variant = find_throat() if arena.shop else null
-	if him:
-		var to: Vector3 = (him.global_position - me.global_position) * Vector3(1, 0, 1)
+	var throat_zombie: Variant = find_throat() if arena.shop else null
+	if throat_zombie:
+		var to: Vector3 = (throat_zombie.global_position - me.global_position) * Vector3(1, 0, 1)
 		if to.length() < arena.shop.before_you() + 0.2 and to.normalized().dot(-me.basis.z) > 0.95:
 			return null
 	return arena.shop

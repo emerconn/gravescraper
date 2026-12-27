@@ -175,9 +175,9 @@ if moment(8): # over the edge: down into the street, and then up at who stands t
 	looks.call(PI + 0.5, -1.0)
 	await shot("8 over the edge, and the street")
 	come.call([["walker", 0, 0], ["runner", 0, 0], ["walker", 0, 0], ["spitter", 0, 0], ["walker", 0, 0]])
-	var them := get_tree().get_nodes_in_group("enemies")
+	var enemies := get_tree().get_nodes_in_group("enemies")
 	for k in 5:
-		them[k].position = player.edge.inside(-1.8 + k * 0.9) - player.edge.off * (1.2 + k % 2 * 0.5)
+		enemies[k].position = player.edge.inside(-1.8 + k * 0.9) - player.edge.off * (1.2 + k % 2 * 0.5)
 	for k in 3:
 		looks.call(0.0, 0.7)
 		await wait.call(0.3)

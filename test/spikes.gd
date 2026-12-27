@@ -357,13 +357,13 @@ for by: String in ["wet", "warm"]:
 	await watch.call("and out comes " + by, 1.0)
 	player.holds.drop("haul")
 	await get_tree().create_timer(0.3).timeout
-for it: Dictionary in [{what = "steel", id = "freeze", level = 1}, {what = "rounds"}, {what = "rag", id = "drone"}, {what = "hair"}]:
+for loot: Dictionary in [{what = "steel", id = "freeze", level = 1}, {what = "rounds"}, {what = "rag", id = "drone"}, {what = "hair"}]:
 	b.dark = player.reach.Dark.new(self)
 	player.reach.begin(b)
 	await get_tree().create_timer(0.6).timeout
-	player.reach.got = it
+	player.reach.got = loot
 	player.reach.leave()
-	await watch.call("dragging out " + it.what, 1.8)
+	await watch.call("dragging out " + loot.what, 1.8)
 b.dark = player.reach.Dark.new(self)
 player.reach.begin(b)
 await get_tree().create_timer(0.6).timeout
@@ -432,12 +432,12 @@ for e in get_tree().get_nodes_in_group("enemies").slice(0, 8):
 	Enemy.Headlong.new(e, Vector3.BACK, e.kind == "runner")
 await watch.call("eight zombies going on after a blow that met nobody", 1.5)
 await crowd.call(20)
-var them := get_tree().get_nodes_in_group("enemies")
+var zombies := get_tree().get_nodes_in_group("enemies")
 for k in 4: # into the zombies behind the player, all at once
-	them[k].position = from + Vector3((k - 1.5) * 1.2, 0, 2.0)
+	zombies[k].position = from + Vector3((k - 1.5) * 1.2, 0, 2.0)
 	for side in 3:
-		them[4 + k * 3 + side].position = from + Vector3((k - 1.5) * 1.2 + (side - 1) * 0.5, 0, 4.4 + side * 0.6)
-	Enemy.Headlong.new(them[k], Vector3.BACK, k % 2 == 1)
+		zombies[4 + k * 3 + side].position = from + Vector3((k - 1.5) * 1.2 + (side - 1) * 0.5, 0, 4.4 + side * 0.6)
+	Enemy.Headlong.new(zombies[k], Vector3.BACK, k % 2 == 1)
 await watch.call("four zombies going into a crowd", 1.5)
 await crowd.call(12)
 for k in 12:
@@ -453,9 +453,9 @@ var above := Camera3D.new()
 above.far = 4000
 above.near = 0.03
 game.add_child(above)
-var over_it: Array = rim_at.call(3)
-above.position = over_it[0] + over_it[1] * 2.4 + Vector3.UP * 1.9
-above.look_at(above.position + over_it[1] * 5 + Vector3.DOWN * 20, over_it[1])
+var rim: Array = rim_at.call(3)
+above.position = rim[0] + rim[1] * 2.4 + Vector3.UP * 1.9
+above.look_at(above.position + rim[1] * 5 + Vector3.DOWN * 20, rim[1])
 above.make_current()
 await watch.call("looking down at the falling zombies", 2.0)
 await watch.call("and landing", 4.0)

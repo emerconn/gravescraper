@@ -10,7 +10,7 @@ func _initialize() -> void:
 	a.timer = INF
 	a.wave = 1
 	clear(a)
-	for part: String in OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else ["coming_off", "putting_on", "fists", "walls", "clubs", "off_again", "by_itself", "to_the_grave", "with_guns", "in_the_middle"]:
+	for part: String in OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else ["coming_off", "putting_on", "fists", "walls", "clubs", "off_again", "only_here", "to_the_grave", "with_guns", "in_the_middle"]:
 		await call(part, a, a.player)
 	a.free()
 	await finish()
@@ -47,8 +47,8 @@ func wears(a, p, kind := "brute") -> void:
 	p.graft.puts_on_at_once(kind)
 	await frames(4)
 
-func blocks(it: Dictionary) -> int:
-	return it.upper.cells.count(1) + it.lower.cells.count(1)
+func blocks(arm: Dictionary) -> int:
+	return arm.upper.cells.count(1) + arm.lower.cells.count(1)
 
 # --- How the arm comes off ---
 
@@ -65,8 +65,8 @@ func coming_off(a, p) -> void:
 	var off := arms()
 	check(off.size() == 1 and e.pieces[8].has("gone"), "shot at the shoulder (%d times), a brute's arm falls in one piece, hand and all (%d)" % [shots, off.size()])
 	if off:
-		var it: Dictionary = off[0].get_meta("arm")
-		check(it.kind == "brute" and it.does == "fist" and it.lower.cells.count(1) == it.lower.full and it.upper.cells.count(1) < it.upper.full, "the arm's fist is whole and the arm's shoulder isn't (%d of %d blocks up there)" % [it.upper.cells.count(1), it.upper.full])
+		var arm_info: Dictionary = off[0].get_meta("arm")
+		check(arm_info.kind == "brute" and arm_info.does == "fist" and arm_info.lower.cells.count(1) == arm_info.lower.full and arm_info.upper.cells.count(1) < arm_info.upper.full, "the arm's fist is whole and the arm's shoulder isn't (%d of %d blocks up there)" % [arm_info.upper.cells.count(1), arm_info.upper.full])
 		check("you shot" not in p.graft.quality(off[0])[0], "and the tag doesn't scold you for that: %s" % [p.graft.quality(off[0])])
 	# With the brute's hand shot full of holes first
 	you(a, p)
@@ -418,7 +418,7 @@ func off_again(a, p) -> void:
 	p.grabs.what = "shop"
 	check(p.graft.says() == "", "the arm's tag says nothing while you're at a stand")
 
-func by_itself(a, p) -> void:
+func only_here(a, p) -> void:
 	await wears(a, p)
 	a.splat_count = 0
 	p.graft.wakes = 0
@@ -455,11 +455,11 @@ func to_the_grave(a, p) -> void:
 		e.sever(3, Vector3.UP)
 		e.hurt(999999)
 	await frames(60 * 6)
-	var his: Array = arms().filter(func(b: Node) -> bool: return b.has_meta("worth") and b.get_meta("arm").i == 3)
-	check(his.size() == 1 and his[0].has_meta("stray") and his[0].get_meta("stray").is_yours() and his[0].position.distance_to(p.position) < 4.0, "the brute's arm crawls like any part, but the brute's arm comes to you (%s)" % [his.map(func(b: Node) -> float: return b.position.distance_to(p.position))])
+	var brute_arms: Array = arms().filter(func(b: Node) -> bool: return b.has_meta("worth") and b.get_meta("arm").i == 3)
+	check(brute_arms.size() == 1 and brute_arms[0].has_meta("stray") and brute_arms[0].get_meta("stray").is_yours() and brute_arms[0].position.distance_to(p.position) < 4.0, "the brute's arm crawls like any part, but the brute's arm comes to you (%s)" % [brute_arms.map(func(b: Node) -> float: return b.position.distance_to(p.position))])
 	check(a.rest.strays.any(func(s) -> bool: return s.mood == "crawls" and not s.b.has_meta("worth")), "and the other parts are on the way to the grave")
-	if his:
-		var s = his[0].get_meta("stray")
+	if brute_arms:
+		var s = brute_arms[0].get_meta("stray")
 		check(s not in a.rest.at_boots(false), "your boot doesn't go for the arm")
 		await frames(60 * 12)
 		check(s.mood in ["crawls", "sinks"] or not is_instance_valid(s.b), "you don't want the arm, and off the arm goes (%s)" % s.mood)

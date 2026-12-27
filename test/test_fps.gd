@@ -970,26 +970,26 @@ func rites(a, p) -> void:
 			if kind == "necromancer":
 				one.hurt(100001) # not blown apart
 		await frames(150)
-		var it = dummy(a, Vector3(18, 0, 19), kind)
-		it.speed = 1.6
-		it.attack = 99
+		var caster = dummy(a, Vector3(18, 0, 19), kind)
+		caster.speed = 1.6
+		caster.attack = 99
 		await frames(90)
-		var shy: float = it.position.distance_to(p.position)
+		var shy: float = caster.position.distance_to(p.position)
 		var hurt_by: int = p.health
-		p.position = it.position + Vector3(0, 0, 3)
-		it.attack = 0
+		p.position = caster.position + Vector3(0, 0, 3)
+		caster.attack = 0
 		await frames(110)
-		check(shy > 7.2 and p.health < hurt_by and it.casting < 0, "a %s keeps away (%.1f m), but come near and the caster goes for the player (%d health left)" % [kind, shy, p.health])
+		check(shy > 7.2 and p.health < hurt_by and caster.casting < 0, "a %s keeps away (%.1f m), but come near and the caster goes for the player (%d health left)" % [kind, shy, p.health])
 		p.health = 100
 		p.position = Vector3(18, 0, 28)
-		it.position = Vector3(18, 0, 14)
+		caster.position = Vector3(18, 0, 14)
 		var worked := false
 		for i in 60 * 10:
 			await physics_frame
-			worked = it.casting > 1
+			worked = caster.casting > 1
 			if worked: # when all the work is done the caster comes for the player again
 				break
-		check(it.fierce <= 0 and absf(it.speed - 1.6) < 0.01 and worked, "and once the player is away the caster is back at work %s" % [[it.fierce, it.speed, worked, it.attack, it.position]])
+		check(caster.fierce <= 0 and absf(caster.speed - 1.6) < 0.01 and worked, "and once the player is away the caster is back at work %s" % [[caster.fierce, caster.speed, worked, caster.attack, caster.position]])
 	clear(a)
 	stand_at(a, p, Vector3(18, 0, 3))
 
@@ -2948,10 +2948,10 @@ func crows() -> void:
 	a.wave = 3
 	stand_at(a, p, Vector3(18, 0, 3))
 	a.carriers.came = true
-	var them := func() -> Array: return get_nodes_in_group("crows")
+	var all_crows := func() -> Array: return get_nodes_in_group("crows")
 	var bird := func(at: Vector3, mood := "circle"): # a crow with the crow's middle there
 		a.spawn_enemy("crow")
-		var c = them.call()[-1]
+		var c = all_crows.call()[-1]
 		c.position = at + Vector3.DOWN * c.MID
 		c.velocity = Vector3.ZERO
 		c.rest = 99.0
@@ -2960,7 +2960,7 @@ func crows() -> void:
 	p.god = true
 	for i in 6:
 		a.spawn_enemy("crow")
-	var far: float = them.call().map(func(c): return c.position.distance_to(p.position)).min()
+	var far: float = all_crows.call().map(func(c): return c.position.distance_to(p.position)).min()
 	var behind := []
 	var aside := 0.0 # of where the player looks, where the crows hang before a dive
 	var dives := 0
@@ -2972,7 +2972,7 @@ func crows() -> void:
 		if i > 60 * 30:
 			a.flock.gap = 0 # as eager as crows get
 		var busy := 0
-		for c in them.call():
+		for c in all_crows.call():
 			busy += int(c.mood in ["hover", "dive", "claw"])
 			if c.mood == "hover" and was.get(c) != "hover":
 				dives += 1
@@ -2985,14 +2985,14 @@ func crows() -> void:
 	check(far > 20 and dives > 7, "crows come in from far away and dive (%d m, %d dives in 40 s)" % [far, dives])
 	check(behind.is_empty() and together == 1, "never from behind you, and one at a time on low floors %s" % [behind])
 	check(aside < 1, "the crows hang where the player is looking first (%d degrees aside at most)" % rad_to_deg(aside))
-	check(them.call().size() == 6 and them.call().all(func(c): return c.position.distance_to(p.position) < 16), "and none gets lost")
+	check(all_crows.call().size() == 6 and all_crows.call().all(func(c): return c.position.distance_to(p.position) < 16), "and none gets lost")
 
 	var waited := 0 # until the next one comes, when you've just killed one
 	a.flock.gap = 0
-	for c in them.call():
+	for c in all_crows.call():
 		c.turn_to("circle")
-	them.call()[0].hurt(100)
-	while them.call().all(func(c): return c.mood not in ["hover", "dive"]) and waited < 900:
+	all_crows.call()[0].hurt(100)
+	while all_crows.call().all(func(c): return c.mood not in ["hover", "dive"]) and waited < 900:
 		waited += 1
 		await physics_frame
 	check(waited > 60 * 3 and waited < 900, "kill a crow and the next crow takes a while (%.1f s)" % (waited / 60.0))
@@ -3088,7 +3088,7 @@ func crows() -> void:
 		bird.call(Vector3(17 + k, 4, 8))
 	a.blast(Vector3(18, 4, 8), 3, 100)
 	await frames(10)
-	check(them.call().is_empty(), "an explosion kills all the crows")
+	check(all_crows.call().is_empty(), "an explosion kills all the crows")
 	c = bird.call(Vector3(18, 1.4, 7))
 	c.stagger(Vector3.BACK, 6)
 	check(c.mood == "tumble", "shoved, the crow tumbles")
@@ -3125,7 +3125,7 @@ func crows() -> void:
 	await frames(20)
 	check(c.mood == "climb", "the crow lets go at once")
 	await frames(240)
-	check(them.call().size() == 4 and them.call().all(func(o): return o.mood == "circle" and o.position.y > 3) and a.flock.parts.body.multimesh.visible_instance_count == 4, "and all the crows circle over the player's body")
+	check(all_crows.call().size() == 4 and all_crows.call().all(func(o): return o.mood == "circle" and o.position.y > 3) and a.flock.parts.body.multimesh.visible_instance_count == 4, "and all the crows circle over the player's body")
 	a.free()
 	await crows_among_walls()
 
@@ -3180,13 +3180,13 @@ func lightning(a, p) -> void:
 	check(a.city.flash > 0.5 and not bolt.visible, "some flashes have no bolt")
 	await frames(120)
 	# One hits a lamp, right here
-	var them := [dummy(a, p.position + Vector3(0, 0, -4)), dummy(a, p.position + Vector3(2, 0, -5), "runner")]
+	var zombies := [dummy(a, p.position + Vector3(0, 0, -4)), dummy(a, p.position + Vector3(2, 0, -5), "runner")]
 	var lamps: Array = a.level.get_children().filter(func(n): return n is OmniLight3D and n.has_meta("shine"))
 	lamps.sort_custom(func(x, y): return x.global_position.distance_to(p.position) < y.global_position.distance_to(p.position))
 	var l: OmniLight3D = lamps[0]
 	var shine: MeshInstance3D = l.get_meta("shine")
 	bolt.home(shine.global_position + Vector3.UP * 0.2)
-	check(them.all(func(e): return e.flinch > 0.5) and p.health == 100, "one on your own roof makes everybody flinch, and hurts nobody %s" % [[them.map(func(e): return e.flinch), p.health]])
+	check(zombies.all(func(e): return e.flinch > 0.5) and p.health == 100, "one on your own roof makes everybody flinch, and hurts nobody %s" % [[zombies.map(func(e): return e.flinch), p.health]])
 	await frames(5)
 	check(not is_instance_valid(l) and shine.material_override == a.slate, "and the lamp the lightning hits is done for")
 	check(bolt.doused.size() == lamps.size() - 1 and bolt.doused.all(func(o): return not o[0].visible), "the others go out for a moment (%d)" % bolt.doused.size())
@@ -3219,22 +3219,22 @@ func kaboom(a, p) -> void:
 	a.city.strike = INF
 	await frames(3)
 	var moon: Array = [a.moonlight.basis, a.moonlight.light_energy, a.air.ambient_light_energy]
-	var them := []
+	var victims := []
 	for kind in ["walker", "runner", "spitter", "host", "brute", "summoner", "necromancer"]:
-		them.append(dummy(a, Vector3(18 + randf_range(-2, 2), 0, 6 + them.size()), kind))
-	them[0].position = p.position + Vector3(1.2, 0, 0.6) # close enough to hit
-	them[1].speed = 4.0
-	them[1].position = Vector3(18, 0, 13)
-	them[5].begin_cast()
-	them.append(dummy(a, Vector3(16, 0, 5)))
-	them[-1].start_legless()
-	them.append(dummy(a, Vector3(20, 0, 5)))
-	them[-1].launch(Vector3.RIGHT, 4)
-	them.append(dummy(a, Vector3(21, 0, 5)))
-	them[-1].cold = 0.9
-	them[-1].chill(0.5, 0, 50)
-	them.append(dummy(a, Vector3(22, 0, 5)))
-	them[-1].rising = 2.5 # still in the grave
+		victims.append(dummy(a, Vector3(18 + randf_range(-2, 2), 0, 6 + victims.size()), kind))
+	victims[0].position = p.position + Vector3(1.2, 0, 0.6) # close enough to hit
+	victims[1].speed = 4.0
+	victims[1].position = Vector3(18, 0, 13)
+	victims[5].begin_cast()
+	victims.append(dummy(a, Vector3(16, 0, 5)))
+	victims[-1].start_legless()
+	victims.append(dummy(a, Vector3(20, 0, 5)))
+	victims[-1].launch(Vector3.RIGHT, 4)
+	victims.append(dummy(a, Vector3(21, 0, 5)))
+	victims[-1].cold = 0.9
+	victims[-1].chill(0.5, 0, 50)
+	victims.append(dummy(a, Vector3(22, 0, 5)))
+	victims[-1].rising = 2.5 # still in the grave
 	var l = a.Leech.new()
 	l.arena = a
 	l.position = p.position
@@ -3242,11 +3242,11 @@ func kaboom(a, p) -> void:
 	a.alive += 1
 	await frames(40)
 	l.latch()
-	them.append(l)
+	victims.append(l)
 	a.spawn_enemy("crow")
-	them.append(get_nodes_in_group("crows")[-1])
-	them.append(dummy(a, Vector3(12, 2, 9), "floater"))
-	them[-1].air = 1.0
+	victims.append(get_nodes_in_group("crows")[-1])
+	victims.append(dummy(a, Vector3(12, 2, 9), "floater"))
+	victims[-1].air = 1.0
 	var chief = dummy(a, Vector3(18, 0, 15), "boss")
 	chief.charge = INF # the boss just stands there
 	var strong: int = chief.health
@@ -3254,7 +3254,7 @@ func kaboom(a, p) -> void:
 	a.to_spawn = 5
 	a.timer = 0.0
 	var before := get_node_count_in_group("enemies")
-	var ran: Vector3 = them[1].position
+	var ran: Vector3 = victims[1].position
 	a.power_up("nuke")
 	k.point(Vector3.BACK)
 	var steady := true
@@ -3263,13 +3263,13 @@ func kaboom(a, p) -> void:
 		await physics_frame
 		steady = steady and absf(k.fire - was) < 0.05
 		was = k.fire
-	check(get_node_count_in_group("enemies") == before and them.all(func(e): return is_instance_valid(e) and e.health > 0), "in the light of a KABOOM nobody dies yet, and nobody new comes")
-	check(p.health < health and them[1].position.distance_to(ran) > 3 and them[5].casting > 0, "the enemies go on hunting the player (%d health, %.1f m)" % [p.health, them[1].position.distance_to(ran)])
-	check(steady and them.slice(0, 7).all(func(e): return e.skin.albedo_color == Color.WHITE), "and don't burn yet")
+	check(get_node_count_in_group("enemies") == before and victims.all(func(e): return is_instance_valid(e) and e.health > 0), "in the light of a KABOOM nobody dies yet, and nobody new comes")
+	check(p.health < health and victims[1].position.distance_to(ran) > 3 and victims[5].casting > 0, "the enemies go on hunting the player (%d health, %.1f m)" % [p.health, victims[1].position.distance_to(ran)])
+	check(steady and victims.slice(0, 7).all(func(e): return e.skin.albedo_color == Color.WHITE), "and don't burn yet")
 	p.health = 100
 	var from := {}
 	var gone := {} # who died when
-	for e in them:
+	for e in victims:
 		from[e] = e.position
 	var chief_was: Vector3 = chief.position
 	var banged := [] # when, and how far the wave still was from you
@@ -3281,14 +3281,14 @@ func kaboom(a, p) -> void:
 			if e not in gone and (not is_instance_valid(e) or e.health <= 0):
 				gone[e] = k.since
 	check(banged and absf(banged[1]) < 0.06, "the bang comes with the shockwave, not before %s" % [banged])
-	var left := get_nodes_in_group("enemies").filter(func(e): return e in them or e.wave or e.rising < 2) # not who only just came
+	var left := get_nodes_in_group("enemies").filter(func(e): return e in victims or e.wave or e.rising < 2) # not who only just came
 	check(left == [chief] and p.leech == null, "the wave kills all enemies, also the parasite on the player's face, and nothing gets out of a host %s" % [left.map(func(e): return [e.kind, e.health, e.rising, e.wave])])
 	var late := []
 	for e in gone:
 		var due: float = k.ARRIVES + (k.gap(from[e]) - k.starts) / (k.ends - k.starts) * k.CROSSES
 		if gone[e] < due - 0.35 or gone[e] > due + 0.5:
 			late.append([from[e], due, gone[e]])
-	check(gone.size() == them.size() and late.is_empty(), "each enemy when the wave gets there %s" % [late])
+	check(gone.size() == victims.size() and late.is_empty(), "each enemy when the wave gets there %s" % [late])
 	check(chief.health < strong * 3 / 4 and chief.health >= strong - strong / 3 and chief.position.z < chief_was.z - 1.5, "a boss loses a third and is thrown back (%d of %d, %.1f m)" % [strong - chief.health, strong, chief_was.z - chief.position.z])
 	check(k.fire == 1 and k.power == 0 and a.moonlight.basis != moon[0], "the horizon burns, and the city is dark")
 	await frames(60 * 11)
@@ -3566,9 +3566,9 @@ func thrown_down() -> void:
 # Something to hide behind, that can be taken away again.
 func what_stands(a) -> Node3D:
 	if not a.game.has_node("stands"):
-		var it := Node3D.new()
-		it.name = "stands"
-		a.game.add_child(it)
+		var stands_root := Node3D.new()
+		stands_root.name = "stands"
+		a.game.add_child(stands_root)
 	return a.game.get_node("stands")
 
 # A statue that only moves when you don't look.
@@ -5148,7 +5148,7 @@ func wares() -> void:
 	await frames(40)
 
 	# What the gunsmith fits to the sawed-off
-	var far_ones := {}
+	var far_zombies := {}
 	for fit: String in ["", "slug", "choke"]:
 		for metres: float in [3.0, 9.0, 20.0]:
 			p.guns.assign([a.Guns.make("sawed_off", 0, fit)])
@@ -5164,10 +5164,10 @@ func wares() -> void:
 				aim(p, there.pieces[0].mesh.global_position)
 				p.bullets(p.weapon().stats)
 				total += 100000 - there.health
-			far_ones["%s %d" % [fit, metres]] = total / 6
-	check(far_ones["slug 20"] > 120 and far_ones[" 20"] < 20, "a slug hits hard from far away %s" % [far_ones])
-	check(far_ones["choke 9"] > far_ones[" 9"] * 1.7 and far_ones["choke 20"] < 40, "a choke holds buckshot together, up to a point")
-	check(far_ones[" 3"] > far_ones["slug 3"] * 0.8, "up close buckshot is still worth having")
+			far_zombies["%s %d" % [fit, metres]] = total / 6
+	check(far_zombies["slug 20"] > 120 and far_zombies[" 20"] < 20, "a slug hits hard from far away %s" % [far_zombies])
+	check(far_zombies["choke 9"] > far_zombies[" 9"] * 1.7 and far_zombies["choke 20"] < 40, "a choke holds buckshot together, up to a point")
+	check(far_zombies[" 3"] > far_zombies["slug 3"] * 0.8, "up close buckshot is still worth having")
 	clear(a)
 	p.guns.assign([a.Guns.make("sawed_off"), a.Guns.make("pistol")])
 	p.equip(1)
@@ -5949,12 +5949,12 @@ func wonders(a, p) -> void:
 
 	# Snow
 	await with(a, p, "snow")
-	var cold_ones := range(4).map(func(k): return dummy(a, Vector3(16.5 + k, 0, 7)))
+	var cold_zombies := range(4).map(func(k): return dummy(a, Vector3(16.5 + k, 0, 7)))
 	var too_far = dummy(a, Vector3(18, 0, 15))
 	Input.action_press("shoot")
 	await frames(100)
 	Input.action_release("shoot")
-	check(cold_ones.all(func(e): return e.frozen > 0 or e.health < 99000) and too_far.cold <= 0, "a blizzard freezes everyone in front of you, close up %s" % [cold_ones.map(func(e): return snappedf(e.frozen, 0.1))])
+	check(cold_zombies.all(func(e): return e.frozen > 0 or e.health < 99000) and too_far.cold <= 0, "a blizzard freezes everyone in front of you, close up %s" % [cold_zombies.map(func(e): return snappedf(e.frozen, 0.1))])
 
 	# Ice
 	await with(a, p, "ice")
@@ -6148,19 +6148,19 @@ func indoors() -> void:
 	check((z.position - at).dot(d.along) > -0.8, "and comes in")
 	# A zombie nailed to a door comes off the door
 	var nailed: Vector2i = s.doors.keys()[12]
-	var it: Dictionary = s.doors[nailed]
-	var side: Vector3 = it.along.cross(Vector3.UP) * 0.7
-	var hung = dummy(a, it.node.global_position - it.along * 0.45 + side)
+	var nailed_door: Dictionary = s.doors[nailed]
+	var side: Vector3 = nailed_door.along.cross(Vector3.UP) * 0.7
+	var hung = dummy(a, nailed_door.node.global_position - nailed_door.along * 0.45 + side)
 	hung.limp()
 	hung.health = 10
 	hung.hurt(10)
 	for b in hung.parts:
 		b.linear_velocity = Vector3.ZERO
-	hung.parts[0].position = it.node.global_position - it.along * 0.35 + side + Vector3.UP * 1.3
+	hung.parts[0].position = nailed_door.node.global_position - nailed_door.along * 0.35 + side + Vector3.UP * 1.3
 	hung.parts[0].freeze = true
 	await frames(10)
 	check(hung.parts[0].freeze, "a zombie hangs on a door")
-	s.open_door(nailed, it.along, 3.0)
+	s.open_door(nailed, nailed_door.along, 3.0)
 	await frames(5)
 	check(not is_instance_valid(hung) or not hung.parts or not hung.parts[0].freeze, "and comes down when the door opens, also near the door's edge")
 	# Nothing of a broken door stays standing in the frame, where the rest would look like a shut door
@@ -6427,11 +6427,11 @@ func rigs() -> void:
 	p.god = true
 	# One that waits overhead doesn't hang into yours
 	var waits: Node3D = a.build_floor(7) if a.Floors.shell(a.tower_seed, 7) == "rig" else a.build_floor(3)
-	var its = waits.get_node("rig")
-	check(not its.under.visible and its.under.process_mode == Node.PROCESS_MODE_DISABLED and r.under.visible, "one that waits overhead doesn't hang into yours")
+	var waiting_rig = waits.get_node("rig")
+	check(not waiting_rig.under.visible and waiting_rig.under.process_mode == Node.PROCESS_MODE_DISABLED and r.under.visible, "one that waits overhead doesn't hang into yours")
 	p.position = Vector3(p.position.x, waits.position.y + 0.1, p.position.z)
 	await frames(2)
-	check(its.under.visible and its.under.process_mode == Node.PROCESS_MODE_INHERIT, "but the underside is there for the player who is up first")
+	check(waiting_rig.under.visible and waiting_rig.under.process_mode == Node.PROCESS_MODE_INHERIT, "but the underside is there for the player who is up first")
 	waits.free()
 	# Over the edge: zombies climb up from outside
 	clear(a)
@@ -6845,7 +6845,7 @@ func shocks() -> void:
 	for k in 100:
 		await physics_frame
 		knelt = maxf(knelt, big.kneeling)
-		lit[all["a gargoyle"].seams.filter(func(it): return it.visible).size()] = true
+		lit[all["a gargoyle"].seams.filter(func(seam): return seam.visible).size()] = true
 		hips.append(all["a walker"].pieces[6].node.position.y)
 		head.append(all["a walker"].pieces[1].node.quaternion.get_euler().x)
 	var moved := func(n: String) -> float: return ((all[n].position - at[n]) * Vector3(1, 0, 1)).length() if is_instance_valid(all[n]) else 0.0
@@ -6897,7 +6897,7 @@ func shocks() -> void:
 	check(last > 40 and last < 60 * 5, "then the current lets go of all the enemies (after %.1f s more)" % (last / 60.0))
 	check(big.winded > 0 or big.kneeling < 0.1, "a brute gets up again (%.1f)" % big.kneeling)
 	var g2 = all["a gargoyle"]
-	check(g2.seams.filter(func(it): return it.visible).size() <= ceili((1 - float(g2.crust) / g2.crust_full) * g2.seams.size()), "and a gargoyle has only the cracks from the current")
+	check(g2.seams.filter(func(seam): return seam.visible).size() <= ceili((1 - float(g2.crust) / g2.crust_full) * g2.seams.size()), "and a gargoyle has only the cracks from the current")
 	var before := {}
 	for n: String in all:
 		if is_instance_valid(all[n]) and all[n].health > 0 and all[n].pieces.size() >= 11:
@@ -7175,11 +7175,11 @@ func debts() -> void:
 		usual = get_nodes_in_group("enemies")[-1]
 	check(usual.below > 6 and usual.position.y < a.floor_y(1) - 5 and usual.vaults.dot(out) > 0.9 and usual.position.distance_to(at) < 14, "the usual zombies start far down on the wall under the player, not in thin air")
 	var jumps := 0.0
-	var before_it: Vector3 = usual.position
+	var last_place: Vector3 = usual.position
 	for k in 60 * 9:
 		await physics_frame
-		jumps = maxf(jumps, usual.position.distance_to(before_it))
-		before_it = usual.position
+		jumps = maxf(jumps, usual.position.distance_to(last_place))
+		last_place = usual.position
 		if usual.rising <= 0:
 			break
 	check(usual.rising <= 0 and usual.below <= 0 and a.is_roof(usual.position) and jumps < 0.45, "climb up to the edge and over the edge, and never jump (%.2f m in a step at most)" % jumps)
@@ -7205,12 +7205,12 @@ func debts() -> void:
 	look_along(p, out, 1.42)
 	await until_out(p)
 	for off: float in [0.6, 0.75, 0.9]:
-		var on_it = dummy(a, at + out * off + Vector3.UP * 0.55)
-		on_it.throw_to(p.ledge.down(-p.camera.global_basis.z).slice(1), 100, false)
+		var on_stone = dummy(a, at + out * off + Vector3.UP * 0.55)
+		on_stone.throw_to(p.ledge.down(-p.camera.global_basis.z).slice(1), 100, false)
 		await frames(300)
-		check(not is_instance_valid(on_it), "a zombie on the stone when the player throws the zombie down goes over the stone (%.2f m out)" % off)
-		if is_instance_valid(on_it):
-			on_it.free()
+		check(not is_instance_valid(on_stone), "a zombie on the stone when the player throws the zombie down goes over the stone (%.2f m out)" % off)
+		if is_instance_valid(on_stone):
+			on_stone.free()
 	look_along(p, out)
 	await frames(30)
 
@@ -7493,7 +7493,7 @@ func debts() -> void:
 	root.add_child(a)
 	await frames(5)
 	var g = a.hud.grave
-	check(g.strewn.there.is_empty() and g.those[0].it.visible, "a new climb starts clean")
+	check(g.strewn.there.is_empty() and g.leaners[0].zombie.visible, "a new climb starts clean")
 	a.wave = 3
 	a.debt.owe(9, 2, false)
 	a.debt.owe(4)
@@ -7501,7 +7501,7 @@ func debts() -> void:
 	await frames(5)
 	a.playing = false
 	await frames(40)
-	check(g.how == "pause" and g.strewn.there.size() == 9 and not g.those[2].it.visible, "pause, and the zombies the player threw off lie around the player (%d)" % g.strewn.there.size())
+	check(g.how == "pause" and g.strewn.there.size() == 9 and not g.leaners[2].zombie.visible, "pause, and the zombies the player threw off lie around the player (%d)" % g.strewn.there.size())
 	check(g.strewn.eyes.multimesh.visible_instance_count == 8, "and the eyes of the rest are on the tower")
 	a.playing = true
 	await frames(5)
@@ -7598,10 +7598,10 @@ func floors() -> void:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = hash(["city", tower])
 		a.city.skyline(rng)
-		for it: Array in a.city.list:
-			if absf(it[1].x - a.city.middle.x) < 120 and absf(it[1].z - a.city.middle.z) < 120 \
-				and Geometry2D.intersect_polygons(ours, corners(Transform2D(-it[2], Vector2(it[1].x, it[1].z)), Vector2(it[0].x, it[0].z))):
-				inside.append([tower, it[0]])
+		for house: Array in a.city.list:
+			if absf(house[1].x - a.city.middle.x) < 120 and absf(house[1].z - a.city.middle.z) < 120 \
+				and Geometry2D.intersect_polygons(ours, corners(Transform2D(-house[2], Vector2(house[1].x, house[1].z)), Vector2(house[0].x, house[0].z))):
+				inside.append([tower, house[0]])
 	check(inside.is_empty(), "no neighbour reaches into our tower (%d do) %s" % [inside.size(), inside.slice(0, 3)])
 	a.free()
 
@@ -7620,7 +7620,7 @@ func hoist() -> void:
 	await hold_tight()
 	await down_the_chains()
 	await and_home()
-	await in_the_middle_of_it()
+	await in_mid_reload()
 
 func hoist_maps() -> void:
 	var a: Node3D = await new_game()
@@ -7744,14 +7744,14 @@ func hanging() -> void:
 	check(c.mood == "hangs" and a.lean.gone.length() > 50 and a.city.outside.origin.length() > 40, "and swings the floor out, %.0f m from the tower" % a.lean.gone.length())
 	var mid: Vector3 = c.middle + a.level.position
 	p.position = mid
-	var them := []
+	var zombies := []
 	for k in 10:
 		var e = zombie_at(a, "walker", mid + Vector3(12, 0, k * 1.2 - 5))
 		e.speed = 0.0
-		them.append(e)
+		zombies.append(e)
 	await frames(60 * 5)
 	check(a.lean.far > 4 and a.lean.way.x > 0.8, "ten zombies on one side and the floor leans there (%.1f degrees)" % a.lean.far)
-	for e in them:
+	for e in zombies:
 		e.position.x = mid.x - 12
 		e.slipping = {}
 	a.lean.reset() # or the zombies would slide back before the floor has come round
@@ -7761,23 +7761,23 @@ func hanging() -> void:
 			break
 	check(a.lean.want.x < -0.05, "and over to the other side when the zombies go there")
 	# Nobody goes over the edge without you.
-	for e in them:
+	for e in zombies:
 		e.speed = 2.0
 	p.position = mid + Vector3(8, 0, 0)
 	var steep := 0.0
 	for i in 60 * 25:
 		await physics_frame
 		steep = maxf(steep, a.lean.far)
-	check(them.filter(func(e): return is_instance_valid(e) and e.health > 0).size() >= 9, "without the player the floor leans up to %.1f degrees, and nobody goes over the edge" % steep)
+	check(zombies.filter(func(e): return is_instance_valid(e) and e.health > 0).size() >= 9, "without the player the floor leans up to %.1f degrees, and nobody goes over the edge" % steep)
 	for i in 60 * 25: # the way is uphill
-		if them.any(func(e): return is_instance_valid(e) and e.position.distance_to(p.position) < 4):
+		if zombies.any(func(e): return is_instance_valid(e) and e.position.distance_to(p.position) < 4):
 			break
 		await physics_frame
-	check(them.any(func(e): return is_instance_valid(e) and e.position.distance_to(p.position) < 4), "and find the way back to the player")
-	for e in them.filter(func(x): return is_instance_valid(x)):
+	check(zombies.any(func(e): return is_instance_valid(e) and e.position.distance_to(p.position) < 4), "and find the way back to the player")
+	for e in zombies.filter(func(x): return is_instance_valid(x)):
 		a.slay(e)
 	await frames(60 * 4)
-	var stay: Array = them.filter(func(e): return is_instance_valid(e) and e.is_in_group("bodies"))
+	var stay: Array = zombies.filter(func(e): return is_instance_valid(e) and e.is_in_group("bodies"))
 	check(stay.size() > 4 and stay.all(func(e): return e.left == e.BODY_TIME), "the dead stay, because the dead count as weight (%d of 10)" % stay.size())
 	await frames(60 * 16)
 	# And home again
@@ -7831,9 +7831,9 @@ func cut_loose() -> void:
 	spots.sort_custom(func(x, y): return x.distance_to(c.middle) < y.distance_to(c.middle))
 	p.position = a.level.position + spots[0] - Vector3.UP * 1.12 - mine.way * 0.6 # above the post, so the player has to swing around the post
 	p.velocity = Vector3.ZERO
-	var them := []
+	var zombies := []
 	for k in 16:
-		them.append(zombie_at(a, ["walker", "walker", "runner", "host"][k % 4], mid + mine.way * (5 + k / 4 * 2) + mine.way.cross(Vector3.UP) * (k % 4 * 2 - 3)))
+		zombies.append(zombie_at(a, ["walker", "walker", "runner", "host"][k % 4], mid + mine.way * (5 + k / 4 * 2) + mine.way.cross(Vector3.UP) * (k % 4 * 2 - 3)))
 	await frames(2)
 	check(p.grabs.tag() == "[F] Hold on", "the tag tells the player what to do (%s)" % p.grabs.tag())
 	Input.action_press("use")
@@ -7851,10 +7851,10 @@ func cut_loose() -> void:
 			least = p.head.position
 	check(((p.position - spots[0] - a.level.position) * Vector3(1, 0, 1)).length() < 1.1 and p.position.distance_to(here) < 1.8 and least.y < 1.4 and p.holds.has("rail") and p.limbs.on == "held" and p.limbs.palm.visible, "with your legs out from under you (your eyes at %.1f m)" % least.y)
 	for i in 60 * 4:
-		if them.filter(func(e): return is_instance_valid(e) and e.health > 0).size() < 5:
+		if zombies.filter(func(e): return is_instance_valid(e) and e.health > 0).size() < 5:
 			break
 		await physics_frame
-	var left := them.filter(func(e): return is_instance_valid(e) and e.health > 0).size()
+	var left := zombies.filter(func(e): return is_instance_valid(e) and e.health > 0).size()
 	check(left < 5, "and %d of 16 go down into the city" % (16 - left))
 	check(c.rails.any(func(r): return r.gone) and c.rails.all(func(r): return not r.gone or r.out.dot(mine.way) > 0), "through the railing on that side and no other")
 	clear(a)
@@ -7904,14 +7904,14 @@ func by_the_leg() -> void:
 			await physics_frame
 			if a.lean.clutch:
 				break
-		var him = a.lean.clutch
-		if not him:
+		var zombie = a.lean.clutch
+		if not zombie:
 			continue
 		var how: String = ["shot", "kicked", "nothing"][ends.size()]
 		await frames(40)
-		var near: bool = is_instance_valid(him) and him.position.distance_to(p.position) < 2.4
+		var near: bool = is_instance_valid(zombie) and zombie.position.distance_to(p.position) < 2.4
 		if how == "shot":
-			him.hurt(5)
+			zombie.hurt(5)
 		elif how == "kicked":
 			p.rotation.y = atan2(mine.way.x, mine.way.z) # looking the other way
 			p.melee()
@@ -7919,7 +7919,7 @@ func by_the_leg() -> void:
 		for i in 40 if how != "nothing" else 170:
 			await physics_frame
 			holds = holds and a.lean.grip != null
-		ends.append([how, near, a.lean.clutch != him, holds])
+		ends.append([how, near, a.lean.clutch != zombie, holds])
 		if ends.size() == 3:
 			break
 	check(ends.size() == 3 and ends.all(func(e): return e[1] and e[2]) and ends[0][3] and ends[1][3], "a zombie gets hold of the player's leg, and a shot or a kick gets the zombie off (how, near the player, off, and the player still holds on: %s)" % [ends])
@@ -8027,15 +8027,15 @@ func hold_tight() -> void:
 	await frames(5)
 	a.lean.take(a.lean.may_grab())
 	await frames(100)
-	var him = zombie_at(a, "walker", p.position + mine.way)
-	a.lean.start(him)
-	a.lean.has_your_leg(him)
+	var zombie = zombie_at(a, "walker", p.position + mine.way)
+	a.lean.start(zombie)
+	a.lean.has_your_leg(zombie)
 	await frames(10)
-	check(a.lean.clutch == him and p.grabs.tag().contains("leg"), "a zombie has the player's leg, and the tag says so")
-	him.hurt(1000)
+	check(a.lean.clutch == zombie and p.grabs.tag().contains("leg"), "a zombie has the player's leg, and the tag says so")
+	zombie.hurt(1000)
 	await frames(2)
 	check(a.lean.clutch == null and not p.grabs.tag().contains("leg") and a.lean.grip != null, "shoot the zombie dead and the zombie is off the leg at once")
-	check(a.lean.last_grip == him and him.parts, "though the zombie's hands hang on for a moment")
+	check(a.lean.last_grip == zombie and zombie.parts, "though the zombie's hands hang on for a moment")
 	await frames(50)
 	check(a.lean.last_grip == null, "and then the zombie is gone")
 	a.free()
@@ -8183,7 +8183,7 @@ func and_home() -> void:
 	check(is_instance_valid(a.mast) and a.mast.number == 7, "the crane waits beside the tower one floor before")
 	a.free()
 
-func in_the_middle_of_it() -> void:
+func in_mid_reload() -> void:
 	var a: Node3D = await new_game()
 	var p = a.player
 	p.god = true
@@ -8710,18 +8710,18 @@ func at_the_wall() -> void:
 		var r: Array = long[round_of * (long.size() - 1)]
 		stand_at(a, p, r[0] - r[1] * 3)
 		p.god = true
-		var them := []
+		var walkers := []
 		for k in 8:
 			var e = dummy(a, r[0] - r[1] * (0.2 + (k % 2) * 0.7) + r[1].cross(Vector3.UP) * (k - 3.5) * 0.7)
 			e.max_health = 100
 			e.health = 100
-			them.append(e)
+			walkers.append(e)
 		var b = dummy(a, r[0] - r[1] * 0.4 + r[1].cross(Vector3.UP) * 5.0, "brute")
 		b.speed = 1.35
 		for i in 60 * 6:
 			p.position = r[0] - r[1] * 0.6 - r[1].cross(Vector3.UP) * 4.0
 			await physics_frame
-		gone += them.filter(func(e) -> bool: return not is_instance_valid(e) or e.upset != null and e.upset.mood == "tips").size()
+		gone += walkers.filter(func(e) -> bool: return not is_instance_valid(e) or e.upset != null and e.upset.mood == "tips").size()
 	check(gone <= 2 and a.cash == cash, "a brute that only walks pushes nobody off the roof for you (%d of 16, $%d)" % [gone, a.cash - cash])
 	# A zombie that gets back comes down on the player
 	for near: float in [0.75, 1.5]:
@@ -9018,18 +9018,18 @@ func over_the_edge() -> void:
 	check(a.debt.climbing.size() == 1 and a.debt.climbing[0].held and st.fell == before, "one that catches a ledge on the way hits nothing (%d)" % (st.fell - before))
 	a.debt.climbing.clear()
 	# Left alone
-	for makes_it in [true, false]:
+	for survives in [true, false]:
 		var e = await on_rim(a, p, "walker", good[3])
 		p.position -= good[3][1] * 6
 		e.stagger(good[3][1], 6)
-		e.upset.saves = makes_it
+		e.upset.saves = survives
 		var ends := 0
 		for i in 220:
 			await physics_frame
 			ends = i
 			if not is_instance_valid(e) or not e.upset and e.parts.is_empty():
 				break
-		check(ends > 60 and (is_instance_valid(e) and a.is_roof(e.position) and absf(e.position.y - a.level.position.y) < 0.5 and e.body.rotation == Vector3.ZERO) if makes_it else not is_instance_valid(e) or e.position.y < -1, "left alone the zombie %s" % ("comes back" if makes_it else "falls"))
+		check(ends > 60 and (is_instance_valid(e) and a.is_roof(e.position) and absf(e.position.y - a.level.position.y) < 0.5 and e.body.rotation == Vector3.ZERO) if survives else not is_instance_valid(e) or e.position.y < -1, "left alone the zombie %s" % ("comes back" if survives else "falls"))
 	# Whatever else happens to the zombie up there
 	bad.clear()
 	for what: String in ["shot", "bump", "freeze", "grab", "blast", "die", "leg", "hold", "throw", "burn", "halve", "dodge", "swept"]:
@@ -9167,7 +9167,7 @@ func over_the_edge() -> void:
 		var ups := 0
 		var stuck := []
 		for round_of in 3:
-			var them := []
+			var zombies := []
 			for k in 12:
 				var r: Array = places[(k * 7 + round_of * 31) % places.size()]
 				var e = dummy(a, r[0], ["walker", "runner", "host"][k % 3])
@@ -9176,13 +9176,13 @@ func over_the_edge() -> void:
 				e.health = 100
 				e.stagger(r[1], 6)
 				ups += int(e.upset != null)
-				them.append([e, r])
+				zombies.append([e, r])
 			await frames(40)
-			for t: Array in them:
+			for t: Array in zombies:
 				if is_instance_valid(t[0]) and randf() < 0.5:
 					t[0].stagger(t[1][1], 7)
 			await frames(260)
-			for t: Array in them:
+			for t: Array in zombies:
 				if is_instance_valid(t[0]) and t[0].health > 0 and t[0].parts.is_empty() and t[0].getting_up <= 0 and not a.is_roof(t[0].position):
 					stuck.append([t[1][0].snappedf(0.1), t[0].position.snappedf(0.1), t[0].upset])
 			clear(a)

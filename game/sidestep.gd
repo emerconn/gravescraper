@@ -38,7 +38,7 @@ static func coming(p: CharacterBody3D) -> Array:
 		if left > 0 and left <= (BEHIND if a.out_of_view(e.position) else WINDOW) and Vector2(off.x, off.z).length() < e.MELEE_RANGE * e.size * 1.25:
 			all.append(e)
 	for orb in a.get_tree().get_nodes_in_group("acid"):
-		if orb.at_them:
+		if orb.at_enemies:
 			continue
 		var off: Vector3 = p.position + Vector3.UP * 1.1 - orb.position
 		var ahead: float = off.dot(orb.velocity.normalized())
@@ -71,36 +71,36 @@ static func past(p: CharacterBody3D, all: Array, to: Vector3) -> void:
 	p.slip = SLIP
 	var helped: bool = "dance" in p.perks # with the player's hand in the enemy's back the enemy flies, whatever the kind
 	var goes := room(p, to, 4.0)
-	for it in all:
-		var way: Vector3 = (p.position - it.position) * Vector3(1, 0, 1)
-		way = way.normalized() if way.length() > 0.1 else -it.basis.z
-		if it.is_in_group("acid"):
-			it.missed = true
-		elif it.boss or it.kind == "gargoyle" and it.crust > 0: # nothing carries bosses or a gargoyle in a stone crust along
+	for threat in all:
+		var way: Vector3 = (p.position - threat.position) * Vector3(1, 0, 1)
+		way = way.normalized() if way.length() > 0.1 else -threat.basis.z
+		if threat.is_in_group("acid"):
+			threat.missed = true
+		elif threat.boss or threat.kind == "gargoyle" and threat.crust > 0: # nothing carries bosses or a gargoyle in a stone crust along
 			pass
-		elif it.kind == "leech":
-			it.misses()
-		elif it.slams:
-			it.headlong = true # brute.gd: the brute goes after the brute's own fist
-		elif it.crawling:
-			it.launch(way, 5)
+		elif threat.kind == "leech":
+			threat.misses()
+		elif threat.slams:
+			threat.headlong = true # brute.gd: the brute goes after the brute's own fist
+		elif threat.crawling:
+			threat.launch(way, 5)
 		else:
-			if it.upset: # the enemy was on the way down at the player from the wall
-				it.upset.ends()
-			var dives: bool = it.kind == "runner" or helped
+			if threat.upset: # the enemy was on the way down at the player from the wall
+				threat.upset.ends()
+			var dives: bool = threat.kind == "runner" or helped
 			var over: bool = dives and way.dot(to) < -0.75 and goes > 1.0 # the player goes in under the enemy
 			if over:
 				under = true
 				p.slip = UNDER
 			else:
-				way = clear_of(it, p, way, to, goes, dives)
-			Headlong.new(it, way, dives, Headlong.PUSHED if helped else 1.0, over)
+				way = clear_of(threat, p, way, to, goes, dives)
+			Headlong.new(threat, way, dives, Headlong.PUSHED if helped else 1.0, over)
 	feel(p, all[0], to)
 
 # The enemy's way, turned only as little as needed to go by next to the player and not through the player, wherever the player is going and however far the player gets.
-static func clear_of(it: Node3D, p: CharacterBody3D, way: Vector3, to: Vector3, goes: float, dives: bool) -> Vector3:
-	var off: Vector3 = (p.position - it.position) * Vector3(1, 0, 1)
-	var hand := 1.0 if it.basis.x.dot(p.basis.x) * (it.blow * 2 - 1) > 0 else -1.0
+static func clear_of(threat: Node3D, p: CharacterBody3D, way: Vector3, to: Vector3, goes: float, dives: bool) -> Vector3:
+	var off: Vector3 = (p.position - threat.position) * Vector3(1, 0, 1)
+	var hand := 1.0 if threat.basis.x.dot(p.basis.x) * (threat.blow * 2 - 1) > 0 else -1.0
 	var best := way
 	var most := 0.0
 	for k in 16:
@@ -139,10 +139,10 @@ static func shoulder(p: CharacterBody3D) -> void:
 
 # How close the blow was. The player's head goes one way and the enemy's hand the other, the air of the blow goes past the player's ears, and a drop or two gets on
 # the player's eyes. Every movement goes through the springs, so the view movement slider turns the movement down.
-static func feel(p: CharacterBody3D, it: Node3D, to: Vector3) -> void:
+static func feel(p: CharacterBody3D, threat: Node3D, to: Vector3) -> void:
 	var a: Node3D = p.arena
 	var eye: Transform3D = p.camera.global_transform
-	var seen := eye.affine_inverse() * (it.position + Vector3.UP * 1.3)
+	var seen := eye.affine_inverse() * (threat.position + Vector3.UP * 1.3)
 	var side := 1.0 if seen.x > 0 else -1.0
 	var step := p.basis.inverse() * to
 	if absf(step.x) > 0.3:
@@ -152,7 +152,7 @@ static func feel(p: CharacterBody3D, it: Node3D, to: Vector3) -> void:
 		p.neck.speed += Vector3(5.5, 0, side * 1.2)
 		p.arms.speed += Vector3(0, -1.6, 1.2)
 		p.shake = maxf(p.shake, 0.5)
-		a.play("coat_over", eye * Vector3(0, 0.6, -0.4), 1.0, 0, it)
+		a.play("coat_over", eye * Vector3(0, 0.6, -0.4), 1.0, 0, threat)
 		a.hud.eyes.land(Vector2(a.hud.eyes.wide * randf_range(0.35, 0.65), randf_range(0.05, 0.3)), randf_range(0.015, 0.03), 0.8, Vector2(0, 0.08))
 		return
 	p.neck.speed += Vector3(1.4, side * 0.8, side * 3.4) # away from the enemy
@@ -161,9 +161,9 @@ static func feel(p: CharacterBody3D, it: Node3D, to: Vector3) -> void:
 	p.wrist.speed += Vector3(1.5, side * 2.2, side * 3.0)
 	p.shake = maxf(p.shake, 0.45)
 	var at := eye * Vector3(side * 0.3, 0.05, -0.35)
-	if it.is_in_group("acid"):
+	if threat.is_in_group("acid"):
 		a.play("acid_past", at)
-	elif it.kind == "leech":
+	elif threat.kind == "leech":
 		a.play("leech_past", at)
 	else:
 		a.play("ear_claws", at)
@@ -177,13 +177,13 @@ static func feel(p: CharacterBody3D, it: Node3D, to: Vector3) -> void:
 	air.gravity = 0
 	air.life = 0.16
 	air.smallest = 0.4
-	var sheds: Color = Color("a6ff3a") if it.is_in_group("acid") else Color("8a0c0c")
+	var sheds: Color = Color("a6ff3a") if threat.is_in_group("acid") else Color("8a0c0c")
 	var drops = a.burst(eye * Vector3(side * 0.4, 0.14, -0.45), sheds, 10, 0.016)
 	drops.direction = across
 	drops.spread = 30
 	drops.slowest = 2
 	drops.fastest = 5
 	drops.life = 0.3
-	if not it.is_in_group("acid"):
+	if not threat.is_in_group("acid"):
 		for k in 2: # and what lands on the player's eyes
 			a.hud.eyes.land(Vector2(a.hud.eyes.wide * (0.5 + side * randf_range(0.2, 0.42)), randf_range(0.22, 0.75)), randf_range(0.012, 0.026), 0.8, Vector2(-side, 0.3) * randf_range(0.03, 0.1))

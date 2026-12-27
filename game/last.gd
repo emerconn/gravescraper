@@ -423,12 +423,12 @@ func bleeds_on() -> void:
 func loses_boot(i: int) -> void:
 	if me.limbs.bare[i] or stub[i]:
 		return
-	var it: MeshInstance3D = me.limbs.legs[i][2]
+	var shin: MeshInstance3D = me.limbs.legs[i][2]
 	var boot := MeshInstance3D.new()
-	boot.mesh = it.mesh
+	boot.mesh = shin.mesh
 	boot.material_override = Arena.coat
 	arena.game.add_child(boot)
-	boot.global_transform = it.global_transform
+	boot.global_transform = shin.global_transform
 	arena.toss(boot, way * randf_range(2.0, 3.4) + Vector3.UP * 2.6 + way.cross(Vector3.UP) * randf_range(-1, 1), "empty_boot")
 	me.limbs.bares(i)
 	steps_left = PRINTS
@@ -654,10 +654,10 @@ func taken_by(h: Hauler) -> void:
 	if lead() == h:
 		goes_round(h.e.position)
 	if not had_you: # the player looks at the zombie that has the boot. Once: after that the player decides where to look
-		look_at_it(way, -0.17)
+		look_to(way, -0.17)
 	had_you = true
 
-func look_at_it(to: Vector3, pitch: float) -> void:
+func look_to(to: Vector3, pitch: float) -> void:
 	yaw_left = angle_difference(me.rotation.y, atan2(-to.x, -to.z))
 	pitch_left = pitch - me.camera.rotation.x
 	turned = 0.0
@@ -813,14 +813,14 @@ func glove() -> Transform3D:
 
 func puts_hand() -> void:
 	if how == "sinks" and held != null: # over the rim of your grave
-		hand = me.limbs.facing_it(held.at, Vector3.DOWN, way.cross(Vector3.UP) * -1.0)
+		hand = me.limbs.facing_point(held.at, Vector3.DOWN, way.cross(Vector3.UP) * -1.0)
 	elif held != null:
 		var ahead: Vector3 = (held.at - me.camera.global_position).normalized()
-		hand = me.limbs.facing_it(held.at + held.normal * 0.03, -held.normal, (Vector3.UP * 0.6 + ahead).slide(held.normal).normalized())
+		hand = me.limbs.facing_point(held.at + held.normal * 0.03, -held.normal, (Vector3.UP * 0.6 + ahead).slide(held.normal).normalized())
 	elif rakes > 0:
 		var beside: Vector3 = me.camera.global_position - way * 0.22 + way.cross(Vector3.UP) * -0.34
 		beside.y = ground_at(me.position) + 0.03
-		hand = me.limbs.facing_it(beside + way * 0.12 * sin(rakes * 23), Vector3.DOWN, (-way + way.cross(Vector3.UP) * 0.3).normalized())
+		hand = me.limbs.facing_point(beside + way * 0.12 * sin(rakes * 23), Vector3.DOWN, (-way + way.cross(Vector3.UP) * 0.3).normalized())
 
 # Nobody has you for a moment, and you're up on one knee.
 func gets_free() -> void:
@@ -879,7 +879,7 @@ func arrives() -> void:
 	for h in haulers:
 		if h.mood == "hauls":
 			h.turn_to("heaves")
-	look_at_it(way, 0.3)
+	look_to(way, 0.3)
 	arena.play("over_shoulder")
 
 # Under the railing, and the player drops onto the floor below the railing. A zombie is there already.
@@ -971,7 +971,7 @@ func thrown_over() -> void:
 	lifted = me.camera.global_position
 	me.shake = 2.0
 	arena.play("over_shoulder", null, 0.78, 2)
-	look_at_it(-over_way, 0.2)
+	look_to(-over_way, 0.2)
 
 # --- Where that puts you (after fall.gd) ---
 
@@ -1127,7 +1127,7 @@ func bring_along(e: RefCounted) -> void:
 			partner = Hauler.new(self, who, 0)
 			partner.over_with_you(from)
 			break
-	e.leave_them()
+	e.leave_enemies()
 
 func fell() -> float:
 	return start.y - me.edge.eyes.y
@@ -1217,9 +1217,9 @@ func fall(delta: float) -> void:
 	if together and t > 0.3 and t - delta <= 0.3: # which friends fall too? The friends look at the player as well
 		var m: Node3D = beside_you()
 		if m:
-			var them: Vector3 = m.parts[-1].global_position - e.eyes
-			e.pitch_left = clampf(atan2(them.y, (them * FLAT).length()), -0.6, 0.5) - me.camera.rotation.x
-			e.yaw_left = angle_difference(me.rotation.y, atan2(-them.x, -them.z)) * 0.8 # and the street in the corner of your eye
+			var to_mate: Vector3 = m.parts[-1].global_position - e.eyes
+			e.pitch_left = clampf(atan2(to_mate.y, (to_mate * FLAT).length()), -0.6, 0.5) - me.camera.rotation.x
+			e.yaw_left = angle_difference(me.rotation.y, atan2(-to_mate.x, -to_mate.z)) * 0.8 # and the street in the corner of your eye
 			e.turned = 0.0
 	if t > LOST and not turns_down: # the player has seen the zombies get small. Now where the player is going
 		turns_down = true
@@ -1346,7 +1346,7 @@ func palm() -> Transform3D:
 		return me.camera.global_transform * Transform3D(Basis.from_euler(Vector3(1.2, 0.5, 0.5)), Vector3(-0.1, 0.02, -0.36))
 	if grinding > 0.5:
 		var shakes := Vector3(randfn(0, 0.004), randfn(0, 0.004), randfn(0, 0.004))
-		return me.limbs.facing_it(scrape_at() + shakes, -off, (Vector3.UP * 0.7 + (-me.basis.z).slide(off)).normalized())
+		return me.limbs.facing_point(scrape_at() + shakes, -off, (Vector3.UP * 0.7 + (-me.basis.z).slide(off)).normalized())
 	return me.camera.global_transform * Transform3D(Basis.from_euler(Vector3(0.9, 0.1, 0.1 + sin(t * 9) * 0.1)), Vector3(-0.16, 0.05 + sin(t * 7) * 0.03, -0.5))
 
 # What goes past: windows, the light of the windows, and what hangs in the air.
@@ -1486,7 +1486,7 @@ func catches_rope(e: RefCounted) -> bool:
 		spent = true # the rope is used up until the next floor
 		return false
 	how = ""
-	e.leave_them()
+	e.leave_enemies()
 	e.how = "hangs" # also if a friend has thrown the player past the edge (flight.gd)
 	sunk = 0.01
 	sinks_at = 1.0
@@ -1633,7 +1633,7 @@ func plunge(note: PackedByteArray, how_often: int, all: Array, spots := []) -> v
 			haulers.append(h)
 			e.position = me.position + way * (TOWED + 0.1) + way.cross(Vector3.UP) * (0.3 - 0.6 * h.k)
 			h.turn_to("hauls")
-	look_at_it(way, -0.17)
+	look_to(way, -0.17)
 
 # Boots first, faster than you could count, and over.
 func sweeps(delta: float) -> void:
@@ -1928,13 +1928,13 @@ func glimmers() -> void:
 		lamp(me.position + out + Vector3.UP * 3.4, Color("6f93c0"), 4.5, 16.0)
 
 func lamp(at: Vector3, color: Color, bright: float, reach: float) -> void:
-	var it := OmniLight3D.new()
-	it.light_color = color
-	it.light_energy = bright
-	it.omni_range = reach
-	it.light_specular = 0.15
-	arena.level.add_child(it)
-	it.global_position = at
+	var street_lamp := OmniLight3D.new()
+	street_lamp.light_color = color
+	street_lamp.light_energy = bright
+	street_lamp.omni_range = reach
+	street_lamp.light_specular = 0.15
+	arena.level.add_child(street_lamp)
+	street_lamp.global_position = at
 
 # The player has to last down there for a while, or put half of the enemies down again. With friends the player who leads says when.
 func waits_for_stairs(delta: float) -> void:
@@ -2021,7 +2021,7 @@ static func sweep_away(from: Node3D, but: Array = []) -> void:
 		from.coop.risable.clear()
 
 # The player goes back up, and leaves the enemies that are still about down there. (arena.enter_next)
-func leaves_them() -> void:
+func leaves_enemies() -> void:
 	arena = me.arena
 	if arena.is_dark():
 		sweep_away(arena)
@@ -2078,7 +2078,7 @@ func still_owed(many: int) -> int:
 func boss_waits(due: bool) -> bool:
 	return due and not settled.has(me.arena.wave) and returns.get("boss", 1.0) > 0
 
-func hurts_him(boss: CharacterBody3D) -> void:
+func hurts_boss(boss: CharacterBody3D) -> void:
 	if not returns.has("boss"):
 		return
 	boss.health = clampi(int(boss.max_health * returns.boss), 1, boss.max_health)
@@ -2154,7 +2154,7 @@ func sinks_in() -> void:
 	arena.dig(here, 3.0)
 	arena.play("earth_back")
 	me.shake = 1.4
-	look_at_it(way, 0.7)
+	look_to(way, 0.7)
 
 func sinks(delta: float) -> void:
 	if not me.down and t < SINKS.bottom: # the last enemy is dead: the player climbs out

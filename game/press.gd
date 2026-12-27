@@ -120,10 +120,10 @@ func _physics_process(delta: float) -> void:
 		arena.play("vise", global_position + BED)
 	for hit: float in SIDES + TOP:
 		if before < hit and at >= hit:
-			arena.by_itself(strike.bind(hit in TOP))
+			arena.only_here(strike.bind(hit in TOP))
 	if before < DONE and at >= DONE:
 		show_gun(level + 1)
-		arena.by_itself(arena.burst.bind(global_transform * BED, COLOR, 60, 0.048))
+		arena.only_here(arena.burst.bind(global_transform * BED, COLOR, 60, 0.048))
 		arena.hush(motor)
 		arena.play("flare", global_position + BED)
 		arena.player.shake = maxf(arena.player.shake, 0.9 * closeness())

@@ -7,7 +7,7 @@ func _initialize() -> void:
 	a.timer = INF
 	clear(a)
 	var began := Time.get_ticks_msec()
-	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["kicking", "onto_them", "off_the_side", "hanging_there", "being_thrown", "over_it", "in_the_middle", "with_him", "sawed", "up_there", "fair", "seen", "with_boots", "anywhere", "killed"]:
+	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["kicking", "onto_enemies", "off_the_side", "hanging_there", "being_thrown", "over_edge", "in_the_middle", "with_captive", "sawed", "up_there", "fair", "seen", "with_boots", "anywhere", "killed"]:
 		await call(part, a, a.player)
 		print("TIME ", part, " ", (Time.get_ticks_msec() - began) / 1000)
 	a.free()
@@ -106,7 +106,7 @@ func kicking(a, p) -> void:
 	clear(a)
 	p.caught = []
 
-func onto_them(a, p) -> void:
+func onto_enemies(a, p) -> void:
 	you(a, p)
 	var all := []
 	for k in 6:
@@ -176,11 +176,11 @@ func off_the_side(a, p) -> void:
 				if key:
 					Input.action_press(key)
 				await frames(3)
-				var over_it: bool = "over the edge" in p.grabs.tag()
+				var over_edge: bool = "over the edge" in p.grabs.tag()
 				await fire(p)
 				await flown(p)
 				Input.action_release(key if key else "back")
-				where.append([near, key, pitch, p.edge.how, over_it])
+				where.append([near, key, pitch, p.edge.how, over_edge])
 				if p.edge.how:
 					p.edge.ends()
 	check(where.all(func(w: Array) -> bool: return w[3] != "falls"), "your own gun never throws you to your death %s" % [where.filter(func(w: Array) -> bool: return w[3] == "falls")])
@@ -340,7 +340,7 @@ func being_thrown(a, p) -> void:
 	clear(a)
 
 # The friend's throw missed.
-func over_it(a, p) -> void:
+func over_edge(a, p) -> void:
 	for n: int in [1, 4]:
 		if n > 1:
 			a.go_to_floor(n)
@@ -458,7 +458,7 @@ func tap(key: String, n := 2) -> void:
 	Input.action_release(key)
 
 # With a zombie by the throat: the zombie flies with the player, and goes over the edge with the player.
-func with_him(a, p) -> void:
+func with_captive(a, p) -> void:
 	you(a, p)
 	p.guns.assign([a.Guns.make("gravity")])
 	var e = dummy(a, p.position - p.basis.z * 1.4)

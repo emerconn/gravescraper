@@ -120,9 +120,9 @@ func _init(from: Node3D, item: String) -> void:
 	lantern.add_child(Arena.mesh_box(Vector3(0.17, 0.23, 0.17), Arena.glow(Color("ffc870"), 3.0), Vector3(0, -0.42, 0)))
 	add_child(lantern)
 	var beam := func(from_here: Vector3, to_there: Vector3, thick: float) -> void:
-		var it := Arena.mesh_box(Vector3(thick, thick, from_here.distance_to(to_there)), Arena.matte(Color("4a3524")), (from_here + to_there) / 2)
-		it.basis = Basis.looking_at(to_there - from_here, Vector3.UP if absf((to_there - from_here).normalized().y) < 0.95 else Vector3.RIGHT)
-		add_child(it)
+		var plank := Arena.mesh_box(Vector3(thick, thick, from_here.distance_to(to_there)), Arena.matte(Color("4a3524")), (from_here + to_there) / 2)
+		plank.basis = Basis.looking_at(to_there - from_here, Vector3.UP if absf((to_there - from_here).normalized().y) < 0.95 else Vector3.RIGHT)
+		add_child(plank)
 	beam.call(Vector3(0.85, 0, 0.5), Vector3(0.8, 2.98, 0.42), 0.13)
 	beam.call(Vector3(0.98, 2.92, 0.62), Vector3(-0.08, 2.9, -0.58), 0.1)
 	beam.call(Vector3(0.81, 2.35, 0.43), Vector3(0.42, 2.9, -0.02), 0.07)
@@ -131,9 +131,9 @@ func _init(from: Node3D, item: String) -> void:
 	for k in 22: # the ground the dead man came up through
 		var a := k * 2.399
 		var far := rng.randf_range(0.5, 0.85)
-		var it := Arena.mesh_box(Vector3.ONE * rng.randf_range(0.1, 0.24), Arena.matte(Color(["3a2818", "261a10", "4a3420"][k % 3])), Vector3(cos(a) * far, 0.03, sin(a) * far + 0.1))
-		it.rotation = Vector3(rng.randf(), rng.randf() * TAU, rng.randf())
-		add_child(it)
+		var clod := Arena.mesh_box(Vector3.ONE * rng.randf_range(0.1, 0.24), Arena.matte(Color(["3a2818", "261a10", "4a3420"][k % 3])), Vector3(cos(a) * far, 0.03, sin(a) * far + 0.1))
+		clod.rotation = Vector3(rng.randf(), rng.randf() * TAU, rng.randf())
+		add_child(clod)
 	for k in 6: # and the candles that burn around the dead man
 		var a := PI + (k - 2.5) * 0.42
 		var at := Vector3(sin(a) * 0.92, 0, cos(a) * 0.92)

@@ -506,7 +506,7 @@ func hold_up(delta: float) -> void:
 	held_was = held
 	var s := side()
 	if planted != null: # flat, under your weight, turned out a little
-		held = me.limbs.facing_it(planted, Vector3.DOWN, Basis(Vector3.UP, me.rotation.y + s * -0.35) * Vector3.FORWARD)
+		held = me.limbs.facing_point(planted, Vector3.DOWN, Basis(Vector3.UP, me.rotation.y + s * -0.35) * Vector3.FORWARD)
 		if how == "lands": # knuckles down
 			held.basis = held.basis * Basis(Vector3.RIGHT, -0.9)
 	elif to:
@@ -521,7 +521,7 @@ func hold_up(delta: float) -> void:
 		var goes: Vector3 = Vector3(sin(breath * 0.45) * 0.006 + cos(me.bob) * -0.016 * me.pace, sin(breath - 0.6) * 0.009 + me.heave * 0.03 + (absf(sin(me.bob)) - 0.6) * 0.016 * me.pace, me.heave * -0.012) \
 			+ Vector3(-bends.y, bends.x, 0) * 0.4 + Vector3(-me.torso.at.y * 0.16, me.torso.at.x * 0.12, 0) + follows * 1.4
 		var turns: Vector3 = bends + Vector3(sin(breath * 0.8) * 0.03, sin(breath * 0.37) * 0.04, cos(me.bob) * 0.035 * me.pace)
-		held = me.limbs.facing_it(shields + goes, Vector3(0, 0.1, -1).normalized(), Vector3(-s * 0.42, 1, 0.12).normalized())
+		held = me.limbs.facing_point(shields + goes, Vector3(0, 0.1, -1).normalized(), Vector3(-s * 0.42, 1, 0.12).normalized())
 		held.basis = Basis.from_euler(turns) * held.basis
 	if fresh:
 		held_was = held

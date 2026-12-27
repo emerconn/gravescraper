@@ -89,7 +89,7 @@ var falling := Vector3.ZERO
 var touched_part := -1 # what this shot hit
 var shapes: Array = [] # what shots meet first: [body, piece, where the body's middle is]
 var neck: MeshInstance3D
-var stuck_in_it: Array[MeshInstance3D] = []
+var stuck_arrows: Array[MeshInstance3D] = []
 var gone_eye := -1
 var dying_for := -1.0
 var clock_of := randf() * 9
@@ -969,7 +969,7 @@ func changes(phase: int, fresh: bool) -> void:
 		lose_finger((phase + n) % 2, [1, 3, 0, 2][(phase * 2 + n) % 4], fresh)
 	var left_in := Bodies.prop("girders" if phase == 1 else "spike", Giants.girders() if phase == 1 else Giants.spike())
 	pieces[CHEST if phase == 1 else HEAD].mesh.add_child(left_in)
-	stuck_in_it.append(left_in)
+	stuck_arrows.append(left_in)
 	if gone_eye < 0:
 		gone_eye = 1
 		eyes[1].hide()

@@ -14,7 +14,7 @@ func _initialize() -> void:
 	p = a.player
 	a.tower_seed = TOWER
 	p.god = true
-	for part: String in Array(args).filter(has_method) if args.size() > 1 else ["swung_over", "let_go_of", "hit_on_the_way_in", "tipped_at_a_corner", "stuck_anywhere", "long_ways", "under_ramps", "nobody_is_lost", "takes_its_time"]:
+	for part: String in Array(args).filter(has_method) if args.size() > 1 else ["swung_over", "let_go_of", "hit_on_the_way_in", "tipped_at_a_corner", "stuck_anywhere", "long_ways", "under_ramps", "nobody_is_lost", "slow_climber"]:
 		var began := Time.get_ticks_msec()
 		await call(part)
 		print("TIME ", part, " ", (Time.get_ticks_msec() - began) / 1000)
@@ -71,12 +71,12 @@ func brinks() -> Array:
 	all.shuffle()
 	return all
 
-func hangs_at(it: Array) -> bool:
+func hangs_at(brink: Array) -> bool:
 	ready_again()
-	p.position = it[0] - it[1] * 0.5 + Vector3.UP * 0.02
-	p.rotation.y = atan2(-it[1].x, -it[1].z)
+	p.position = brink[0] - brink[1] * 0.5 + Vector3.UP * 0.02
+	p.rotation.y = atan2(-brink[1].x, -brink[1].z)
 	await frames(3)
-	var e: Dictionary = p.edge.find(p.position, it[1])
+	var e: Dictionary = p.edge.find(p.position, brink[1])
 	if not e or not p.edge.goes(e, "blow"):
 		return false
 	await frames(50)
@@ -104,10 +104,10 @@ func swung_over() -> void:
 		var all := []
 		var met := 0
 		var ends := brinks()
-		for it: Array in ends.slice(0, 16):
-			if met >= 4 or not await hangs_at(it):
+		for brink: Array in ends.slice(0, 16):
+			if met >= 4 or not await hangs_at(brink):
 				continue
-			var e = puts(p.edge.inside(p.edge.s + randf_range(-0.6, 0.6)) - it[1] * randf_range(0.7, 1.3))
+			var e = puts(p.edge.inside(p.edge.s + randf_range(-0.6, 0.6)) - brink[1] * randf_range(0.7, 1.3))
 			for i in 90:
 				await frames(1)
 				if e.clutch and e.clutch.mood in ["goes", "hops"]:
@@ -117,7 +117,7 @@ func swung_over() -> void:
 			met += 1
 			all.append(e)
 			await frames(randi_range(0, 12))
-			p.edge.goes_over_them()
+			p.edge.goes_over_enemies()
 			for i in 90:
 				await frames(1)
 				if not p.edge.how and not p.flight.how:
@@ -131,10 +131,10 @@ func let_go_of() -> void:
 	await floor_of(2)
 	var all := []
 	var moods := {}
-	for it: Array in brinks().slice(0, 30):
-		if all.size() >= 18 or not await hangs_at(it):
+	for brink: Array in brinks().slice(0, 30):
+		if all.size() >= 18 or not await hangs_at(brink):
 			continue
-		var e = puts(p.edge.inside(p.edge.s + 0.3) - it[1] * 0.3)
+		var e = puts(p.edge.inside(p.edge.s + 0.3) - brink[1] * 0.3)
 		var w = p.edge.Tread.new(p.edge, e, p.edge.s + 0.3, true)
 		var mood: String = ["pulled", "falls", "clings"][all.size() % 3]
 		all.append(e)
@@ -170,12 +170,12 @@ func hit_on_the_way_in() -> void:
 			await floor_of(2 if other else 1, other)
 			all = []
 			var when := {}
-			for it: Array in brinks().slice(0, 45):
-				var e = puts(it[0], ["walker", "walker", "runner"].pick_random())
-				e.lands_at = it[0] - it[1] * 0.65
-				e.ground = it[0].y
+			for brink: Array in brinks().slice(0, 45):
+				var e = puts(brink[0], ["walker", "walker", "runner"].pick_random())
+				e.lands_at = brink[0] - brink[1] * 0.65
+				e.ground = brink[0].y
 				e.position = e.lands_at + Vector3.DOWN * e.DEPTH
-				e.vaults = it[1]
+				e.vaults = brink[1]
 				e.rising = e.RISE
 				when[e] = randi_range(118, 156)
 				all.append(e)
@@ -199,20 +199,20 @@ func hit_on_the_way_in() -> void:
 func tipped_at_a_corner() -> void:
 	await floor_of(2)
 	var all := []
-	var corners := brinks().filter(func(it: Array) -> bool:
-		var side: Vector3 = it[1].cross(Vector3.UP) * 2
-		return not a.is_roof(it[0] - it[1] + side) or not a.is_roof(it[0] - it[1] - side))
+	var corners := brinks().filter(func(brink: Array) -> bool:
+		var side: Vector3 = brink[1].cross(Vector3.UP) * 2
+		return not a.is_roof(brink[0] - brink[1] + side) or not a.is_roof(brink[0] - brink[1] - side))
 	for k in TIPS:
-		var it: Array = corners[k % corners.size()]
-		var side: Vector3 = it[1].cross(Vector3.UP)
-		if a.is_roof(it[0] - it[1] + side * 2):
+		var brink: Array = corners[k % corners.size()]
+		var side: Vector3 = brink[1].cross(Vector3.UP)
+		if a.is_roof(brink[0] - brink[1] + side * 2):
 			side = -side
 		ready_again()
 		p.holds.drop("throat")
-		var facing: Vector3 = it[1].rotated(Vector3.UP, randf_range(-0.9, 0.9))
-		p.position = it[0] - it[1] * randf_range(0.42, 1.2) + side * randf_range(0.2, 0.75)
+		var facing: Vector3 = brink[1].rotated(Vector3.UP, randf_range(-0.9, 0.9))
+		p.position = brink[0] - brink[1] * randf_range(0.42, 1.2) + side * randf_range(0.2, 0.75)
 		p.rotation.y = atan2(-facing.x, -facing.z)
-		var e = puts(p.position + facing * minf(0.9, maxf((it[0] - p.position).dot(it[1]) - 0.3, 0.35)), ["walker", "runner"].pick_random())
+		var e = puts(p.position + facing * minf(0.9, maxf((brink[0] - p.position).dot(brink[1]) - 0.3, 0.35)), ["walker", "runner"].pick_random())
 		await frames(2)
 		var held := Throat.new(p, e)
 		await frames(randi_range(22, 60))
@@ -231,11 +231,11 @@ func stuck_anywhere() -> void:
 		var all := []
 		var puts_in := brinks()
 		for k in mini(puts_in.size(), 40):
-			var it: Array = puts_in[k]
-			var side: Vector3 = it[1].cross(Vector3.UP) * [randf_range(-0.8, 0.8), 1.0, -1.0].pick_random()
-			var e = puts(it[0] + side)
+			var brink: Array = puts_in[k]
+			var side: Vector3 = brink[1].cross(Vector3.UP) * [randf_range(-0.8, 0.8), 1.0, -1.0].pick_random()
+			var e = puts(brink[0] + side)
 			e.rotation.y = randf() * TAU
-			e.position += [it[1] * 0.2 + Vector3.DOWN * randf_range(0.2, 1.7), it[1] * -0.4 + Vector3.DOWN * randf_range(1.2, 1.7), it[1] * 0.2 + Vector3.UP * randf_range(1.8, 3.0), it[1] * 0.2 + Vector3.DOWN * 0.4][k % 4]
+			e.position += [brink[1] * 0.2 + Vector3.DOWN * randf_range(0.2, 1.7), brink[1] * -0.4 + Vector3.DOWN * randf_range(1.2, 1.7), brink[1] * 0.2 + Vector3.UP * randf_range(1.8, 3.0), brink[1] * 0.2 + Vector3.DOWN * 0.4][k % 4]
 			e.body.rotation.x = randf_range(-1.6, 1.6) if k % 4 != 1 else 0.0
 			e.limp()
 			e.thrown = true
@@ -341,13 +341,13 @@ func two_left(kinds: Array, keeps: Array, for_ever := false, n := 2) -> Dictiona
 	a.debt.phase = ""
 	a.timer = 0.0
 	a.rare.clear()
-	var them := []
+	var zombies := []
 	var far: Array = a.map.keys().filter(func(c: Vector2i) -> bool: return a.map[c] == "." and a.cell_center(c.x, c.y).distance_to(p.position * Vector3(1, 0, 1)) > (24 if n == 2 else 15))
 	a.alive = 0
 	for k in 2:
 		var c: Vector2i = far[k * (far.size() - 1)]
-		them.append(puts(a.cell_center(c.x, c.y) + Vector3.UP * a.floor_y(n), kinds[k]))
-	var at: Array = them.map(func(e) -> Vector3: return e.position + Vector3.DOWN * 2.4) # under the floor
+		zombies.append(puts(a.cell_center(c.x, c.y) + Vector3.UP * a.floor_y(n), kinds[k]))
+	var at: Array = zombies.map(func(e) -> Vector3: return e.position + Vector3.DOWN * 2.4) # under the floor
 	var astray = a.get("astray") # not there before 2026-12-26
 	if astray:
 		astray.met()
@@ -358,7 +358,7 @@ func two_left(kinds: Array, keeps: Array, for_ever := false, n := 2) -> Dictiona
 	var secs := 0.0
 	while secs < 60 and not a.next:
 		for k in 2:
-			var e: Variant = them[k]
+			var e: Variant = zombies[k]
 			if is_instance_valid(e) and not e.is_queued_for_deletion() and (for_ever or sent < 0):
 				keeps[k].call(e, at[k])
 		await frames(1)
@@ -367,7 +367,7 @@ func two_left(kinds: Array, keeps: Array, for_ever := false, n := 2) -> Dictiona
 			sent = secs
 		if sent > 0 and there < 0 and not for_ever and Engine.get_physics_frames() % 10 == 0:
 			p.rotation.y += 0.3 # the player looks round for the enemies
-			for e: Variant in them:
+			for e: Variant in zombies:
 				if is_instance_valid(e) and e not in seen and astray.is_met(e):
 					seen.append(e)
 			if seen.size() == 2:
@@ -441,7 +441,7 @@ func nobody_is_lost() -> void:
 	check(came > 0, "an enemy who is still to come and never does comes now (%.1f s)" % came)
 
 # What astray.gd has to leave alone.
-func takes_its_time() -> void:
+func slow_climber() -> void:
 	if not a.get("astray"):
 		return
 	for what: String in ["nothing", "the clock is stopped", "three are left", "more are to come", "a boss", "the heap", "the last one screams", "the zombie is in the player's fist", "the player sees the zombie", "the zombie is right behind the player", "the zombie was just hit", "a job to do", "a dark floor", "zombies climb back", "the player hangs from the edge", "the crane has the floor"]:

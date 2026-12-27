@@ -115,7 +115,7 @@ class Raising extends Node3D:
 		var n := 0
 		for b: Variant in bodies:
 			if is_instance_valid(b) and b.can_rise():
-				arena.by_itself(bodies[b].step.bind(minf(t, 1), delta))
+				arena.only_here(bodies[b].step.bind(minf(t, 1), delta))
 				thread(n, tip, bodies[b].base + Vector3.UP * (0.4 + t))
 			n += 1
 		for d: Array in diggers:
@@ -125,7 +125,7 @@ class Raising extends Node3D:
 			return
 		for b: Variant in bodies:
 			if is_instance_valid(b) and b.can_rise():
-				arena.by_itself(bodies[b].finish)
+				arena.only_here(bodies[b].finish)
 				arena.Feud.befriend(b)
 			else:
 				bodies[b].drop()
@@ -397,7 +397,7 @@ func falls() -> void:
 	e.remove_from_group("allies")
 	e.health = 0
 	e.skin.emission_energy_multiplier = 0.0
-	arena.by_itself(func() -> void:
+	arena.only_here(func() -> void:
 		var out = arena.burst(e.middle(), COLOR, 40, 0.05)
 		out.fastest = 6.0
 		out.life = 0.6)

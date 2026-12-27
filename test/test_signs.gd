@@ -10,7 +10,7 @@ class Has extends RefCounted:
 func _initialize() -> void:
 	var a: Node3D = await new_game()
 	a.timer = INF
-	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["everywhere_at_once", "those_who_hang", "never_on_each_other", "what_matters_now", "only_its_own_lines", "a_few_times", "it_waits_its_turn", "from_your_grave"]:
+	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["everywhere_at_once", "hanging_enemies", "never_on_each_other", "what_matters_now", "own_lines_only", "a_few_times", "tag_waits", "from_your_grave"]:
 		clear(a)
 		await call(part, a, a.player)
 	a.free()
@@ -90,7 +90,7 @@ func everywhere_at_once(a, p) -> void:
 	check(seen.has("to stairs") and seen.has("to goal") and seen.has("to bell") and seen.has("to limb"), "the arrow went to many places, one after the other")
 
 # The enemies that are left hang over the top of the player's view. Where a new enemy comes for each enemy that dies, all the hanging figures once hung in the same place.
-func those_who_hang(a, p) -> void:
+func hanging_enemies(a, p) -> void:
 	await on(a, p, 1)
 	var least := {}
 	for what: String in ["", "GET INTO THE RING"]:
@@ -191,7 +191,7 @@ func what_matters_now(a, p) -> void:
 			check(not arrow_there(a), "but nobody does in the %s" % mood)
 	a.rush.mood = ""
 
-func only_its_own_lines(a, p) -> void:
+func own_lines_only(a, p) -> void:
 	await on(a, p, 3)
 	p.graft.out_of_nothing(a, "brute", p.position - p.basis.z * 1.2 + Vector3.UP * 0.4)
 	check(await until(func() -> bool: return p.grabs.what == "arm" and p.grabs.tag().contains("Shove your hand"), 3) and p.grabs.more().size() == 1, "an arm lies at your feet %s" % [p.grabs.more()])
@@ -227,7 +227,7 @@ func a_few_times(a, p) -> void:
 	check(a.hud.learnt("saw Grab the enemy by the throat") == 4 and a.hud.learnt("throat") == 0, "and the count is remembered, though you never grabbed a throat")
 	e.free()
 
-func it_waits_its_turn(a, p) -> void:
+func tag_waits(a, p) -> void:
 	await on(a, p, 2)
 	var hud = a.hud
 	hud.banner_time = 9.0

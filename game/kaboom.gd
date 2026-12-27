@@ -19,7 +19,7 @@ const LEAVES := 9.0
 const FASTEST := 140.0 # metres a second beyond that
 const OVER := 34.0
 const FAR := 640.0 # metres to where the KABOOM went off
-const NEAR_IT := 110.0 # the wave starts this far from there
+const WAVE_FROM := 110.0 # the wave starts this far from there
 const LIGHT := 0.24 # how high the light stands: what throws a shadow in the light has a place behind that is out of the wind
 const GUSTS := {sucks = 0.55, after = 0.9, every = 0.09} # seconds before the wave gets to the player that dust flies towards the wave, seconds after the wave that rubble flies past, and how often
 const BREAKS := 8 # crates on your roof, at most
@@ -155,8 +155,8 @@ vec3 blaze(vec3 d) {
 	float side = dot(normalize(d.xz + vec2(0.0001)), to) * 0.5 + 0.5;
 	float low = exp(-(sqrt(d.y * d.y + 0.015) - 0.12) * (d.y > 0.0 ? 3.6 : 1.8)); // without a sharp line at the horizon
 	vec3 burning = mix(vec3(0.72, 0.26, 0.05), vec3(2.0, 0.86, 0.16), low * side * side) * low * (0.42 + 0.75 * side * side);
-	float at_it = max(dot(d, normalize(vec3(to.x, 0.06, to.y))), 0.0);
-	vec3 white = vec3(5.0, 3.6, 2.0) * pow(at_it, 9.0) + vec3(1.5, 0.85, 0.42) * low * (0.35 + 0.65 * side);
+	float at_blast = max(dot(d, normalize(vec3(to.x, 0.06, to.y))), 0.0);
+	vec3 white = vec3(5.0, 3.6, 2.0) * pow(at_blast, 9.0) + vec3(1.5, 0.85, 0.42) * low * (0.35 + 0.65 * side);
 	return burning * fire + white * glare;
 }
 // How far along a line of sight a round wall is, or less than 0. From outside the wall the near side, from inside the far side.
@@ -378,7 +378,7 @@ func step(delta: float) -> void:
 		dust = 1 - smoothstep(10, 29, since)
 		var u := (since - SETS_OFF) / (ARRIVES - SETS_OFF) # slower and slower, but the wave still seems to come faster and faster
 		var over := (since - ARRIVES) / CROSSES
-		front = NEAR_IT if u < 0 else lerpf(NEAR_IT, starts, u * (1.75 - 0.75 * u)) if u < 1 else lerpf(starts, ends, over) if over < 1 else ends + (over - 1) * CROSSES * FASTEST
+		front = WAVE_FROM if u < 0 else lerpf(WAVE_FROM, starts, u * (1.75 - 0.75 * u)) if u < 1 else lerpf(starts, ends, over) if over < 1 else ends + (over - 1) * CROSSES * FASTEST
 		if since > LEAVES:
 			front = 9999.0
 	if (past > -GUSTS.sucks and past < GUSTS.after or returns() > 0.3) and int(before / GUSTS.every) != int(since / GUSTS.every):
@@ -608,21 +608,21 @@ func smoulder(delta: float) -> void:
 	var left := 0.0
 	var nearest := INF
 	var spot := Vector3.ZERO
-	for it: Array in burning.duplicate():
-		if not is_instance_valid(it[0]) or it[0].is_queued_for_deletion() or it[1] <= 0:
-			burning.erase(it)
+	for burning_body: Array in burning.duplicate():
+		if not is_instance_valid(burning_body[0]) or burning_body[0].is_queued_for_deletion() or burning_body[1] <= 0:
+			burning.erase(burning_body)
 			continue
-		it[1] -= delta
-		var hot := clampf((it[1] / it[2] - 0.55) * 4, 0, 1) # flames for the first third
-		var part: Variant = it[0].pieces.pick_random() if "pieces" in it[0] and it[0].pieces else null
-		var at: Vector3 = part.mesh.global_position if part and is_instance_valid(part.get("mesh")) else it[0].position # the body may have lost the picked piece
+		burning_body[1] -= delta
+		var hot := clampf((burning_body[1] / burning_body[2] - 0.55) * 4, 0, 1) # flames for the first third
+		var part: Variant = burning_body[0].pieces.pick_random() if "pieces" in burning_body[0] and burning_body[0].pieces else null
+		var at: Vector3 = part.mesh.global_position if part and is_instance_valid(part.get("mesh")) else burning_body[0].position # the body may have lost the picked piece
 		if randf() < delta * lerpf(2, 13, hot):
 			flame(at, lerpf(0.07, 0.2, hot), randi_range(3, 4 + int(hot * 6)))
 		var far := at.distance_to(arena.player.position)
 		if crackle and far < close:
 			close = far
 			ember = at
-			left = it[1] / it[2]
+			left = burning_body[1] / burning_body[2]
 		if hot > 0 and far < nearest:
 			nearest = far
 			spot = at

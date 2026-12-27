@@ -222,7 +222,7 @@ func boom() -> void:
 		var here: Vector2i = arena.cell_of(at)
 		for c: Vector2i in arena.map.keys().filter(func(c: Vector2i) -> bool: return arena.map[c] == "c" and Vector2(c - here).length() * Arena.CELL < BREAKS):
 			arena.later.append([arena.get_instance_id(), "smash", [c, (arena.cell_center(c.x, c.y) - at * Vector3(1, 0, 1)).normalized()]])
-		arena.by_itself(blaze.bind(arena, at))
+		arena.only_here(blaze.bind(arena, at))
 		if arena.coop:
 			arena.coop.net.tell("blaze", [at])
 	queue_free()

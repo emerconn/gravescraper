@@ -91,14 +91,14 @@ static func spot_for(who: Node3D, at: RefCounted) -> Dictionary:
 			all.append([at.s + 0.24, false])
 	var best := {}
 	var least := 1.6
-	for it: Array in all:
-		if at.above.any(func(w: RefCounted) -> bool: return absf(w.x - it[0]) < (0.5 if w.stands or it[1] else 0.62)):
+	for perch: Array in all:
+		if at.above.any(func(w: RefCounted) -> bool: return absf(w.x - perch[0]) < (0.5 if w.stands or perch[1] else 0.62)):
 			continue
-		var far: float = ((who.position - at.inside(it[0])) * FLAT).length()
-		if it[1]:
+		var far: float = ((who.position - at.inside(perch[0])) * FLAT).length()
+		if perch[1]:
 			far *= 0.55
-		if far < least and at.stands(at.cell_at(it[0]), at.floor_no) and at.has_room(it[0]):
-			best = {x = it[0], stands = it[1]}
+		if far < least and at.stands(at.cell_at(perch[0]), at.floor_no) and at.has_room(perch[0]):
+			best = {x = perch[0], stands = perch[1]}
 			least = far * 0.9 # the first places are better
 	return best
 

@@ -397,10 +397,10 @@ func shoved(way: Vector3, what := "blow", near := 1.5) -> bool:
 
 # An explosion, if the player can see the explosion from where the player is. Small explosions only make the player sway, or the player's own gun would throw the player over.
 func blast(at: Vector3, reach: float, big := false) -> void:
-	var by_it: Vector3 = (me.position - at) * FLAT
-	if how or by_it.length() > reach * 0.85 or absf(me.position.y + 0.9 - at.y) > reach or me.arena.ray(at, me.position + Vector3.UP * 1.1, Arena.WORLD):
+	var from_blast: Vector3 = (me.position - at) * FLAT
+	if how or from_blast.length() > reach * 0.85 or absf(me.position.y + 0.9 - at.y) > reach or me.arena.ray(at, me.position + Vector3.UP * 1.1, Arena.WORLD):
 		return
-	var way: Vector3 = by_it if by_it.length() > 0.1 else -me.basis.z
+	var way: Vector3 = from_blast if from_blast.length() > 0.1 else -me.basis.z
 	if not (big or reach >= BIG) or not shoved(way):
 		var into: Vector3 = me.basis.inverse() * way.normalized()
 		me.body.speed += into * 1.2
@@ -427,7 +427,7 @@ func sways(way: Vector3) -> void:
 # --- Over ---
 
 func goes(e: Dictionary, what: String) -> bool:
-	var his: Node3D = me.flight.throat_you_had() # the zombie held by the throat comes along
+	var held_zombie: Node3D = me.flight.throat_you_had() # the zombie held by the throat comes along
 	if not me.holds.take("edge", self):
 		return false
 	foot = e.foot
@@ -509,7 +509,7 @@ func goes(e: Dictionary, what: String) -> bool:
 	arena.hud.learn.call("edge")
 	if arena.coop and not me.last.together: # nobody is left up there to take your hand
 		arena.coop.net.tell("hangs", [arena.wave])
-	me.flight.takes_along(his)
+	me.flight.takes_along(held_zombie)
 	return true
 
 # The player's hand is on the stone. On the way over the edge the hand slides first, and then the hand holds.
@@ -842,12 +842,12 @@ func winds(delta: float) -> void:
 		turned = 0.0
 		turns_in = SWINGS.winds * 0.5 + SWINGS.over * 0.8
 	if u >= 1:
-		goes_over_them()
+		goes_over_enemies()
 	else:
 		hunt(delta)
 
 # A zombie who stands or lies there gets the player's boots in the face, and goes down past the player. A zombie who hung on the player's leg does as well.
-func goes_over_them() -> void:
+func goes_over_enemies() -> void:
 	swung = -1.0
 	var at := room()
 	if at == Vector3.INF:
@@ -960,7 +960,7 @@ func ends() -> void:
 	roll = 0.0
 	nod = 0.0
 	yaw_left = 0.0
-	leave_them()
+	leave_enemies()
 	me.collision_layer = Arena.PLAYER
 	me.collision_mask = me.MEETS
 	me.velocity = Vector3.ZERO
@@ -983,7 +983,7 @@ func paid() -> void:
 	if much:
 		arena.earn(much)
 
-func leave_them() -> void:
+func leave_enemies() -> void:
 	sent_off()
 	by = -1
 	asked = -1
@@ -1038,7 +1038,7 @@ func drops() -> void:
 	if below_hand() == "floor":
 		chosen = true
 		me.last.falls_from(self)
-		leave_them()
+		leave_enemies()
 		how = "falls"
 		t = 0.0
 		from = eyes
@@ -1060,7 +1060,7 @@ func lets_go() -> void:
 	if me.last.catches_rope(self):
 		return
 	var last: bool = me.last.falls_from(self)
-	leave_them()
+	leave_enemies()
 	how = "falls"
 	t = 0.0
 	from = eyes
@@ -1207,7 +1207,7 @@ func on_stone(at: float, in_by := 0.0) -> Transform3D:
 	var up := lerpf(lerpf(1.2, 0.5, e), 0.1, smoothstep(0, 0.08, in_by)) # how steeply the hand points
 	var way := -off * cos(up) + Vector3.UP * sin(up)
 	var out := off * sin(up) + Vector3.UP * cos(up) # the back of the hand
-	var on: Transform3D = me.limbs.facing_it(top(at) + way * lerpf(-0.05, 0.035, e) + out * 0.02 - off * in_by + (off * 0.025 + Vector3.DOWN * 0.05) * last + along * shaking * 0.0028 * load, -out, way)
+	var on: Transform3D = me.limbs.facing_point(top(at) + way * lerpf(-0.05, 0.035, e) + out * 0.02 - off * in_by + (off * 0.025 + Vector3.DOWN * 0.05) * last + along * shaking * 0.0028 * load, -out, way)
 	on.basis = Basis(off, 0.16 + shaking * 0.035 * load) * Basis(out, -1.1 * last) * on.basis
 	return on
 
@@ -1398,13 +1398,13 @@ func takes(damage: int, at: Vector3) -> int:
 		return 0
 	if own:
 		return damage
-	var by_whom: Array = arena.near(at, 0.6)
-	var inside_it := (at - top(s)).dot(off) < 0.1
-	if by_whom.any(func(e: Node3D) -> bool: return e.slams) or not by_whom and inside_it and damage > 20: # the stone jumps under the player's hand, but the player can't see which enemy hit the stone, so the blow doesn't hurt
+	var attackers: Array = arena.near(at, 0.6)
+	var inside_edge := (at - top(s)).dot(off) < 0.1
+	if attackers.any(func(e: Node3D) -> bool: return e.slams) or not attackers and inside_edge and damage > 20: # the stone jumps under the player's hand, but the player can't see which enemy hit the stone, so the blow doesn't hurt
 		loses(COSTS.blow)
 		jerks(0.6)
 		return 0
-	if inside_it and (by_whom and not by_whom[0].kind in ["crow", "gargoyle"] or not by_whom): # the zombies hit where the player stood
+	if inside_edge and (attackers and not attackers[0].kind in ["crow", "gargoyle"] or not attackers): # the zombies hit where the player stood
 		return 0
 	loses(COSTS.claw)
 	return damage

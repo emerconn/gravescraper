@@ -42,5 +42,5 @@ func now() -> String:
 	return "limbs" if arena.alive == 0 and arena.to_spawn == 0 and arena.rest.unfinished() else ""
 
 func free_for(what: String) -> bool:
-	var it := now()
-	return it in ["", what] or what in FOLLOWS.get(it, [])
+	var act := now()
+	return act in ["", what] or what in FOLLOWS.get(act, [])

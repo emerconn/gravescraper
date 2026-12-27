@@ -38,9 +38,9 @@ vec3 lit_air(vec3 from, vec3 d, float far) {
 	float along = dot(to, d.xz) / level;
 	float aside = length(to - d.xz / level * max(along, 0.0));
 	float beyond = smoothstep(0.5, 1.15, far * level / max(along, 1.0));
-	float near_it = 1.0 / (1.0 + aside * aside / 900.0);
+	float near_bolt = 1.0 / (1.0 + aside * aside / 900.0);
 	float blinds = smoothstep(0.82, 1.0, flash); // all white for an instant, and then the player sees the bolt in the white
-	return PALE * flash * (0.12 + (near_it * mix(0.45, 4.0, blinds) + exp(-aside / 300.0) * mix(0.72, 1.5, blinds)) * beyond);
+	return PALE * flash * (0.12 + (near_bolt * mix(0.45, 4.0, blinds) + exp(-aside / 300.0) * mix(0.72, 1.5, blinds)) * beyond);
 }
 // How much of the bolt's light falls on a wall there. The bolt is a line and not a point, so the bolt is always level with the player.
 vec3 struck_by(vec3 p, vec3 n) {
@@ -182,7 +182,7 @@ func strike(at: Variant = null) -> void:
 		thunder(0.25, 3.0, "city_crack")
 	else:
 		thunder(far / SOUND, lerpf(5, -2, smoothstep(FAR.x, FAR.y, far)), "city_crack" if far < 180 else "city_roll")
-		arena.by_itself(knock_off.bind(city.outside * foot, clampf(far * 0.008, 0.6, 2.4)))
+		arena.only_here(knock_off.bind(city.outside * foot, clampf(far * 0.008, 0.6, 2.4)))
 
 # What the bolt breaks off the top of a tower, burning, and that falls down the tower's side.
 func knock_off(at: Vector3, big: float) -> void:
@@ -266,11 +266,11 @@ func thunder(late: float, louder: float, cue: String, across := Vector3.ZERO, di
 		if not is_instance_valid(arena) or not arena.is_inside_tree() or arena.over:
 			return
 		var sky: Vector3 = arena.player.camera.global_position + there * 7 + Vector3.UP * 4
-		var it: Node = arena.play(cue, sky + across, randf_range(0.87, 1.08), louder)
-		if it is AudioStreamPlayer3D:
-			it.unit_size = 40.0
+		var sound: Node = arena.play(cue, sky + across, randf_range(0.87, 1.08), louder)
+		if sound is AudioStreamPlayer3D:
+			sound.unit_size = 40.0
 			if across != Vector3.ZERO:
-				it.create_tween().tween_property(it, "global_position", sky - across, 1.85)) # the thunder is just as loud wherever the player goes
+				sound.create_tween().tween_property(sound, "global_position", sky - across, 1.85)) # the thunder is just as loud wherever the player goes
 
 # --- On your own roof ---
 
@@ -300,7 +300,7 @@ func rod() -> Variant:
 func home(at: Vector3) -> void:
 	strike(at)
 	hits = true
-	arena.by_itself(burst.bind(at))
+	arena.only_here(burst.bind(at))
 	var me: CharacterBody3D = arena.player
 	var far := at.distance_to(me.position)
 	var hard := clampf(1.5 - far / 24, 0.35, 1.2)
@@ -410,16 +410,16 @@ func aim(eye: Vector3) -> Dictionary:
 		behind = false
 	var some := []
 	for k in 90:
-		var it: Dictionary = city.tops.pick_random()
-		var to: Vector3 = (it.foot - eye) * Vector3(1, 0, 1)
+		var tower: Dictionary = city.tops.pick_random()
+		var to: Vector3 = (tower.foot - eye) * Vector3(1, 0, 1)
 		var far := to.length()
-		if far < FAR.x or far > FAR.y or dark.any(func(d: Dictionary) -> bool: return d.at == it.at):
+		if far < FAR.x or far > FAR.y or dark.any(func(d: Dictionary) -> bool: return d.at == tower.at):
 			continue
 		var facing := to.dot(ahead) / far
-		var steep: float = (it.foot.y - eye.y) / far # the player looks straight ahead, so the best towers end a little above that
+		var steep: float = (tower.foot.y - eye.y) / far # the player looks straight ahead, so the best towers end a little above that
 		var score := randf() * 0.4 - far / 330 - 2.4 * minf(absf(steep - 0.3), 0.7) + (3 * facing if window != null else 0.0)
 		score += float(facing < 0.0) if behind else 1.2 * smoothstep(0.1, 0.85, facing)
-		some.append([score, it, to / far])
+		some.append([score, tower, to / far])
 	some.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
 	var best := {}
 	var most := -INF
@@ -459,8 +459,8 @@ func reaches(to: Vector3) -> float:
 	return lit / 6.0
 
 # Whether nothing nearer stands before the tower's top.
-func is_seen(eye: Vector3, it: Dictionary) -> bool:
-	var to: Vector3 = it.foot - eye
+func is_seen(eye: Vector3, tower: Dictionary) -> bool:
+	var to: Vector3 = tower.foot - eye
 	var far := Vector2(to.x, to.z).length()
 	var steep := to.y / far
 	for o: Dictionary in city.tops:
@@ -490,14 +490,14 @@ func build(eye: Vector3) -> void:
 	for i in trunk.size() - 1:
 		all.append([trunk[i], trunk[i + 1], thick * lerpf(1.15, 0.8, float(i) / trunk.size()), 1.0, float(i) / trunk.size()])
 	if not close and randf() < FORKS: # the bolt hits a second tower
-		var it := beside(foot)
-		if it:
+		var tower := beside(foot)
+		if tower:
 			var i := randi_range(7, 14)
-			var leg := crooked(trunk[i], it.foot, 4, 0.16)
+			var leg := crooked(trunk[i], tower.foot, 4, 0.16)
 			for k in leg.size() - 1:
 				all.append([leg[k], leg[k + 1], thick * 0.7, 1.0, float(i + k) / trunk.size()])
-			goes_dark(it)
-			var other: Vector3 = city.outside.basis * (it.foot - eye)
+			goes_dark(tower)
+			var other: Vector3 = city.outside.basis * (tower.foot - eye)
 			thunder(other.length() / SOUND + 0.1, -3, "fork_reply", Vector3.ZERO, other.normalized())
 	for k in randi_range(6, 9):
 		var i := randi_range(2, 26)
@@ -549,10 +549,10 @@ static func crooked(from: Vector3, to: Vector3, times: int, much: float) -> Arra
 
 # --- The tower the bolt hit ---
 
-func goes_dark(it: Dictionary) -> void:
-	var to: Vector3 = city.outside * it.foot - arena.player.camera.global_position
+func goes_dark(tower: Dictionary) -> void:
+	var to: Vector3 = city.outside * tower.foot - arena.player.camera.global_position
 	thunder(to.length() / SOUND + 0.24, -2, "tower_trip", Vector3.ZERO, to.normalized())
-	dark.append({at = it.at, top = it.foot.y, t = -0.1, stays = randf_range(STAYS.x, STAYS.y)})
+	dark.append({at = tower.at, top = tower.foot.y, t = -0.1, stays = randf_range(STAYS.x, STAYS.y)})
 	if dark.size() > MOST_DARK:
 		dark.pop_front()
 
@@ -592,7 +592,7 @@ func step(delta: float) -> void:
 	if dark:
 		put_out(delta)
 	if spits > 0:
-		arena.by_itself(spit.bind(delta))
+		arena.only_here(spit.bind(delta))
 	if doused:
 		light_up(delta)
 

@@ -69,7 +69,7 @@ func find(from: Vector3, way: Vector3, far := FAR) -> Dictionary:
 	return found
 
 # The player has just pushed an enemy over the edge with all the player's weight, so the player goes along with the push: up against the stone, eyes over the stone.
-func after_him(who: Node3D) -> void:
+func looks_after(who: Node3D) -> void:
 	var here: Dictionary = find(me.position, -me.basis.z, GLANCE.near)
 	if here and here.how != "glass" and me.arena.hud.movement.value > 0.3 and me.arena.near(me.position, GLANCE.alone).all(func(e: Node3D) -> bool: return e == who or e.upset != null or e.rising > 0):
 		glance = GLANCE.waits + GLANCE.lasts
@@ -203,5 +203,5 @@ func hand() -> Transform3D:
 	var left: Vector3 = side * signf(-me.basis.x.dot(side)) if absf(me.basis.x.dot(side)) > 0.2 else Vector3.ZERO
 	var at: Vector3 = me.position + reach
 	at = Vector3(at.x, edge.lip.y, at.z) + edge.out * (PIPE.x - OUT) + Vector3.UP * (PIPE.y + 0.04) + left * 0.36
-	return me.limbs.facing_it(at, Vector3.DOWN, edge.out)
+	return me.limbs.facing_point(at, Vector3.DOWN, edge.out)
 

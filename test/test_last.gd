@@ -7,7 +7,7 @@ func _initialize() -> void:
 	a.timer = INF
 	clear(a)
 	var began := Time.get_ticks_msec()
-	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["dragged", "his_hand", "getting_off", "from_the_floor", "falling", "both_of_you", "one_floor_down", "as_you_left_it", "no_more_windows", "your_grave", "a_boss", "in_the_way", "on_a_rig", "every_floor"]:
+	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["dragged", "hauler_hand", "getting_off", "from_the_floor", "falling", "both_of_you", "one_floor_down", "floor_you_left", "no_more_windows", "your_grave", "a_boss", "in_the_way", "on_a_rig", "every_floor"]:
 		if a.over:
 			a.free()
 			a = await new_game(true)
@@ -91,7 +91,7 @@ func dragged(a, p) -> void:
 
 # The zombie that drags the player has a hand on the player's boot, all the way: facing the player, walking off with the boot, before the other zombies are there,
 # and when the dragging goes fast. The hand was most of a metre away from the boot, because the zombie was still held off by the player's hand, or gone ahead without the player.
-func his_hand(a, p) -> void:
+func hauler_hand(a, p) -> void:
 	for how: String in ["facing the player", "walking off", "a runner", "with other zombies on the way", "the third time"]:
 		await ready(a, p, 2)
 		var last = p.last
@@ -306,8 +306,8 @@ func one_floor_down(a, p) -> void:
 	var late: int = a.alive
 	p.last.grudge = [["runner", 1, [5, 10], 50]]
 	p.last.come_back()
-	var him = get_nodes_in_group("enemies")[-1]
-	check(a.alive == late + 1 and him.kind == "runner" and him.armless(5) and not him.armless(3) and p.last.grudge.is_empty(), "and the zombie that dragged the player is there, without the arm the player shot off")
+	var dragger = get_nodes_in_group("enemies")[-1]
+	check(a.alive == late + 1 and dragger.kind == "runner" and dragger.armless(5) and not dragger.armless(3) and p.last.grudge.is_empty(), "and the zombie that dragged the player is there, without the arm the player shot off")
 
 # To the stairs and up, like anybody.
 func climbs(a, p) -> bool:
@@ -364,7 +364,7 @@ func both_of_you(a, p) -> void:
 		await frames(60)
 
 # Up there nothing is done twice, and nothing you did is gone.
-func as_you_left_it(a, p) -> void:
+func floor_you_left(a, p) -> void:
 	# Cleared, and one of your coffins still there
 	await ready(a, p, 5)
 	a.boss_due = false

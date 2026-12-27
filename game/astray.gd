@@ -120,7 +120,7 @@ func brings(e: Node3D) -> void:
 			e.position = at + Vector3.UP * 0.3
 			arena.dig(at, 0.8)
 		"gargoyle": # the way the gargoyle came the first time
-			e.is_itself_again()
+			e.recovers_fully()
 			e.rising = 0.0
 			var perch: Vector3 = e.pick_perch() if not e.crawling else Vector3.INF
 			if perch == Vector3.INF:
@@ -130,7 +130,7 @@ func brings(e: Node3D) -> void:
 				e.position = perch + Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * 26 + Vector3.UP * 6
 				e.fly_to(perch)
 		_:
-			e.is_itself_again()
+			e.recovers_fully()
 			if e.kind == "floater":
 				e.air = 0.0
 				e.fuse = 0.0

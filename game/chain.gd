@@ -46,7 +46,7 @@ var ends_at := INF
 var hung := false
 var calm := 0 # steps since the chain moved
 var light: OmniLight3D
-var theirs := false # a friend's: the chain only shows here, and the friend's machine says when the chain breaks
+var from_friend := false # a friend's: the chain only shows here, and the friend's machine says when the chain breaks
 
 func launch(gun: Dictionary, from: Vector3) -> void:
 	longest = lerpf(WIDE[0], WIDE[1], power)
@@ -59,7 +59,7 @@ func launch(gun: Dictionary, from: Vector3) -> void:
 		a.gun = gun
 		a.stats = stats
 		a.chain = self
-		a.theirs = theirs
+		a.from_friend = from_friend
 		a.velocity = way * lerpf(FAST[0], FAST[1], power) + Vector3.UP * 0.9
 		a.position = from + across * side * 0.12
 		a.hide()
@@ -145,7 +145,7 @@ func _physics_process(delta: float) -> void:
 			for end in ends:
 				if is_instance_valid(end):
 					end.show()
-	if broken < 0 and not arena.over and not theirs:
+	if broken < 0 and not arena.over and not from_friend:
 		var fast := 0.0
 		for k: int in FEW:
 			fast = maxf(fast, at[k].distance_to(before[k]) / delta)
@@ -226,7 +226,7 @@ func leash(i: int, tips: Array) -> void:
 	if pull <= 0:
 		return
 	ends[i].velocity -= out * pull
-	if snag < 0 and not yanked and pull > 6 and not theirs: # the enemy the other arrow is stuck in goes along
+	if snag < 0 and not yanked and pull > 6 and not from_friend: # the enemy the other arrow is stuck in goes along
 		yanked = true
 		var e = ends[1 - i].stuck_in
 		if is_instance_valid(e) and e is Arena.Enemy:
@@ -375,7 +375,7 @@ func hang(tips: Array, delta: float) -> void:
 		long = move_toward(long, gap * 1.06 + 0.02, delta * 5)
 	for i in 2:
 		var e = ends[i].stuck_in # an enemy on a chain gets no further than the chain reaches
-		if not is_instance_valid(e) or not e is Arena.Enemy or theirs:
+		if not is_instance_valid(e) or not e is Arena.Enemy or from_friend:
 			continue
 		calm = 0
 		ends_at = minf(ends_at, age + 4)
@@ -429,7 +429,7 @@ func trap(delta: float) -> void:
 # --- The end of the chain ---
 
 func snap(point: int) -> void:
-	if arena.coop and not theirs:
+	if arena.coop and not from_friend:
 		arena.coop.net.tell("snapped", [point])
 	broken = clampi(point, 1, POINTS - 3)
 	calm = 0
@@ -441,12 +441,12 @@ func snap(point: int) -> void:
 func crumble() -> void:
 	for i in range(0, POINTS, 2):
 		sparks(at[i], Vector3.UP, 5)
-		if not theirs:
+		if not from_friend:
 			arena.burst(at[i], Color("3a2a26"), 5, 0.07)
 	queue_free()
 
 func sparks(where: Vector3, dir: Vector3, many: int) -> void:
-	if theirs: # the sparks come over the line
+	if from_friend: # the sparks come over the line
 		return
 	var b = arena.burst(where, Color(stats.glow).lerp(Color("ffe08a"), 0.4), many)
 	b.direction = dir.normalized()

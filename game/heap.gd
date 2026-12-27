@@ -670,8 +670,8 @@ func grasps(g: Grown, root: Vector3, out: Vector3) -> Vector3:
 			return root + (out * 0.95 + Vector3.UP * (0.35 + 0.5 * t / REARS) + way * 0.35).normalized() * long * 0.96 + wild
 		"holds": # one hand on each of the player's shoulders, where the player can see the hands
 			var me: Node3D = arena.player
-			var to_it := (position - prey) * Vector3(1, 0, 1)
-			var you: Vector3 = prey + to_it.normalized() * 0.3 + to_it.normalized().cross(Vector3.UP) * g.side * 0.27 + Vector3.DOWN * 0.27 if lives_here() else prey + Vector3.DOWN * 0.4
+			var to_heap := (position - prey) * Vector3(1, 0, 1)
+			var you: Vector3 = prey + to_heap.normalized() * 0.3 + to_heap.normalized().cross(Vector3.UP) * g.side * 0.27 + Vector3.DOWN * 0.27 if lives_here() else prey + Vector3.DOWN * 0.4
 			return you + wild * 0.4 + (me.velocity * 0.03 if lives_here() else Vector3.ZERO)
 	var to := (prey + Vector3.DOWN * 0.35 - root)
 	return root + to.limit_length(long * 0.98) + out * 0.08
@@ -723,11 +723,11 @@ func _physics_process(delta: float) -> void:
 	clock += delta
 	if not links: # nothing is left of the heap, and no player could ever kill a heap without links
 		health = 0
-		arena.by_itself(die)
+		arena.only_here(die)
 		return
 	if position.y < ground - FALL and act != "rises":
 		arena.hud.announce("OFF THE ROOF")
-		arena.by_itself(die)
+		arena.only_here(die)
 		return
 	if frozen > 0:
 		frozen -= delta
@@ -1086,11 +1086,11 @@ func takes_hold() -> void:
 # tear yourself away with a dodge.
 func holds(_before: float, delta: float) -> void:
 	var p = arena.player
-	var it: Vector3 = links[0].at + Vector3.UP * 0.35 - p.camera.global_position
-	var turn: float = wrapf(atan2(-it.x, -it.z) - p.rotation.y, -PI, PI)
+	var to_head: Vector3 = links[0].at + Vector3.UP * 0.35 - p.camera.global_position
+	var turn: float = wrapf(atan2(-to_head.x, -to_head.z) - p.rotation.y, -PI, PI)
 	if absf(turn) > 0.3:
 		p.rotation.y += clampf(turn, -1, 1) * minf(9 * delta, absf(turn)) * arena.hud.movement.value
-	p.camera.rotation.x = lerpf(p.camera.rotation.x, clampf(atan2(it.y, Vector2(it.x, it.z).length()), -0.3, 0.3), 1 - exp(-5 * delta * arena.hud.movement.value))
+	p.camera.rotation.x = lerpf(p.camera.rotation.x, clampf(atan2(to_head.y, Vector2(to_head.x, to_head.z).length()), -0.3, 0.3), 1 - exp(-5 * delta * arena.hud.movement.value))
 	var off: Vector3 = (p.position - position) * Vector3(1, 0, 1)
 	if hands_left() < 1 or grip <= 0 or t > HOLDS.most or p.dodging > 0 or p.suit or p.down or p.fall.spared() or off.length() > reach_out() + 1.6 or arena.over:
 		lets_go(true)
@@ -1147,7 +1147,7 @@ func hit() -> bool: # V
 	if p.weapon().stats.get("mode") == "swing" and not p.weapon().has("away"):
 		p.click = p.CLICK
 	elif p.blow >= p.MELEE.delay:
-		p.swing_it(beaten_off)
+		p.swing_weapon(beaten_off)
 	return true
 
 func says() -> String:
@@ -1450,7 +1450,7 @@ func settle(i: int) -> void:
 func hurt(amount: int, head := false) -> void:
 	if health > 0 and doomed: # by the end of the floor, or the console
 		health = 0
-		arena.by_itself(die)
+		arena.only_here(die)
 		return
 	if health <= 0 or act == "rises" and t < COMES.bursts:
 		return
@@ -1472,7 +1472,7 @@ func hurt(amount: int, head := false) -> void:
 		arena.burst(pieces[i].mesh.global_position, Color("a8f0ff"), 40)
 		part = part if part is Link else part.link
 		amount = maxi(amount, ceili(part.strength))
-	arena.by_itself(arena.burst.bind(pieces[i].mesh.global_position, Color("6a0808"), 6, 0.055))
+	arena.only_here(arena.burst.bind(pieces[i].mesh.global_position, Color("6a0808"), 6, 0.055))
 	give_way(part, amount)
 	if health > 0 and cold <= 0:
 		skin.emission_energy_multiplier = 0.4
@@ -1494,7 +1494,7 @@ func give_way(part: Variant, amount: float) -> void:
 	health -= int(ceilf(before - sum()))
 	if health <= max_health * LAST or not links: # what's left can't hold the heap together
 		health = 0
-		arena.by_itself(die) # friends see the heap die on the friends' own machines
+		arena.only_here(die) # friends see the heap die on the friends' own machines
 
 # The part comes off, with everything that only held on to the part.
 func drop(part: Variant, quietly := false) -> void:
@@ -1589,7 +1589,7 @@ func snap_thread(at: Vector3, many := 34) -> void:
 
 # The link doesn't know yet that the link is dead.
 func breaks_away(l: Link) -> void:
-	arena.by_itself(func() -> void:
+	arena.only_here(func() -> void:
 		var b := fall_off(l)
 		if b:
 			var one: Array[RigidBody3D] = [b]
@@ -1632,7 +1632,7 @@ func sever(i: int, _speed_now: Vector3) -> void:
 	if not links or health <= 0:
 		health = 1 if arena.quiet else 0
 		if not arena.quiet:
-			arena.by_itself(die)
+			arena.only_here(die)
 
 func blasted(at: Vector3, amount: int) -> void:
 	if health <= 0:
@@ -1732,7 +1732,7 @@ func swept(to: Vector3) -> void:
 	arena.city.kaboom.kindle(self, 5.0)
 	blacken()
 	kick = to * 12 + Vector3.UP * 5
-	arena.by_itself(die)
+	arena.only_here(die)
 
 func disturbed() -> bool:
 	return frozen > 0 and not flags & arena.Coop.FROZEN
@@ -1797,7 +1797,7 @@ func comes_apart(delta: float) -> void:
 	twist = sin(ending * 31) * 0.14
 	lunges = 0
 	if not links:
-		if ending > 0.1 and not arena.later.any(func(it: Array) -> bool: return it[0] == get_instance_id()): # some links may have yet to fall
+		if ending > 0.1 and not arena.later.any(func(task: Array) -> bool: return task[0] == get_instance_id()): # some links may have yet to fall
 			end()
 		return
 	place(delta)
@@ -1817,7 +1817,7 @@ func comes_apart(delta: float) -> void:
 		for l in links.duplicate():
 			links.erase(l)
 			come_off_with(l)
-		arena.by_itself(func() -> void:
+		arena.only_here(func() -> void:
 			for k in 3:
 				arena.spray(position + Vector3.UP * 0.4, Vector3(randfn(0, 1), randf_range(0.3, 1), randfn(0, 1)).normalized(), 2.6))
 		arena.play("reckoning", position, 1.2, -2)

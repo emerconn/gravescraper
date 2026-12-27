@@ -123,20 +123,20 @@ static func tag(b: RigidBody3D, e: Node3D, i: int, with: Array) -> void:
 		return
 	if e.tag and b.get_tree().get_nodes_in_group("arms").any(func(o: Node) -> bool: return o.get_meta("arm").who == e.tag and o.get_meta("arm").i == i): # a friend has said so already
 		return
-	var it := {kind = e.kind, who = e.tag, i = i, size = e.size, does = does_of(e.kind), upper = copy(with[0]), lower = copy(with[1])}
-	if it.does == "fist" and share(it) < RAGS or it.does == "":
+	var limb := {kind = e.kind, who = e.tag, i = i, size = e.size, does = does_of(e.kind), upper = copy(with[0]), lower = copy(with[1])}
+	if limb.does == "fist" and share(limb) < RAGS or limb.does == "":
 		return
-	lie_there(e.arena, b, it)
+	lie_there(e.arena, b, limb)
 
 # What the arm is good for: to put on, to beat enemies with, or nothing.
 static func does_of(kind: String) -> String:
 	return "fist" if kind in WAYS else "club" if Club.fits(kind) else ""
 
-static func lie_there(where: Node3D, b: RigidBody3D, it: Dictionary) -> void:
-	b.set_meta("arm", it)
+static func lie_there(where: Node3D, b: RigidBody3D, limb: Dictionary) -> void:
+	b.set_meta("arm", limb)
 	b.set_meta("fore", b.get_child(1).get_child(-1)) # before anything else hangs on the arm
 	b.add_to_group("arms")
-	if it.does == "club":
+	if limb.does == "club":
 		return
 	var all := b.get_tree().get_nodes_in_group("arms").filter(func(o: Node) -> bool: return o.has_meta("worth"))
 	if all.size() >= MOST: # the one that has been there longest is as good as any other bit now
@@ -156,35 +156,35 @@ static func lie_there(where: Node3D, b: RigidBody3D, it: Dictionary) -> void:
 	b.add_child(lives)
 
 # What an arm that lies there is now: shots have made holes in crawling arms (rest.gd).
-static func it_of(b: Node3D) -> Dictionary:
-	var it: Dictionary = b.get_meta("arm")
+static func look_of(b: Node3D) -> Dictionary:
+	var limb: Dictionary = b.get_meta("arm")
 	if b.has_meta("stray") and b.get_meta("stray").bones.size() > 1:
 		for k in 2:
 			var cells: PackedByteArray = b.get_meta("stray").bones[k].get("cells", PackedByteArray())
-			var piece: Dictionary = it[["upper", "lower"][k]]
+			var piece: Dictionary = limb[["upper", "lower"][k]]
 			if cells.size() == piece.cells.size():
 				piece.cells = cells.duplicate()
-	return it
+	return limb
 
 static func copy(piece: Dictionary) -> Dictionary:
-	var it := {}
+	var twin := {}
 	for key: String in ["what", "size", "dims", "solid", "paint", "root", "full", "stuff"]:
 		if piece.has(key):
-			it[key] = piece[key]
-	it.paint = piece.paint.duplicate() # the paint gets blood on
-	it.cells = piece.get("cells", piece.solid).duplicate()
-	it.cuts = piece.get("cuts", []).duplicate()
-	return it
+			twin[key] = piece[key]
+	twin.paint = piece.paint.duplicate() # the paint gets blood on
+	twin.cells = piece.get("cells", piece.solid).duplicate()
+	twin.cuts = piece.get("cuts", []).duplicate()
+	return twin
 
 # How much of the arm there is, 0-1. The fist counts for more than where the player's hand goes in.
-static func share(it: Dictionary) -> float:
-	return (it.lower.cells.count(1) * 2.0 / it.lower.full + it.upper.cells.count(1) * 1.0 / it.upper.full) / 3
+static func share(limb: Dictionary) -> float:
+	return (limb.lower.cells.count(1) * 2.0 / limb.lower.full + limb.upper.cells.count(1) * 1.0 / limb.upper.full) / 3
 
 static func part_of(piece: Dictionary) -> float:
 	return float(piece.cells.count(1)) / maxi(piece.full, 1)
 
-static func way_of(it: Dictionary) -> Dictionary:
-	return WAYS[it.kind]
+static func way_of(limb: Dictionary) -> Dictionary:
+	return WAYS[limb.kind]
 
 # An arm that lies there hasn't understood yet. The arm gropes about, and comes when the arm hears the player: turns the hand to the player, takes hold of the
 # floor and hauls along, with the blood still inside pumping out behind.
@@ -302,10 +302,10 @@ func prompt(_b: Node3D) -> String:
 
 # What the player left of the arm, and how to do better.
 func quality(b: Node3D) -> Array[String]:
-	var it := it_of(b)
-	var hand := part_of(it.lower)
+	var limb := look_of(b)
+	var hand := part_of(limb.lower)
 	if hand > 0.93:
-		return ["clean off at the shoulder" if part_of(it.upper) > 0.3 else "not much of a shoulder, but the fist is whole"]
+		return ["clean off at the shoulder" if part_of(limb.upper) > 0.3 else "not much of a shoulder, but the fist is whole"]
 	return ["you shot holes in the fist. Aim for the shoulder" if hand > 0.6 else "you've left little of the fist. Aim for the shoulder"]
 
 # Until the player has put an arm on once, the player is shown where an arm lies.
@@ -315,10 +315,10 @@ func points_out() -> Node3D:
 	return me.grabs.closest(lying(false), CALLS, -1.0)
 
 func takes_club(b: RigidBody3D) -> void:
-	var it := it_of(b)
-	var left := share(it)
+	var limb := look_of(b)
+	var left := share(limb)
 	var worn := 0 if left > 0.75 else 1 if left > 0.5 else 2
-	var club := Club.new(me, "arm%d" % int(it.i == 5), Club.code_for(it.upper.what[0], it.upper.what[1], int(it.i == 5)) + worn, b.get_child(1).global_transform.orthonormalized())
+	var club := Club.new(me, "arm%d" % int(limb.i == 5), Club.code_for(limb.upper.what[0], limb.upper.what[1], int(limb.i == 5)) + worn, b.get_child(1).global_transform.orthonormalized())
 	if club.over:
 		return
 	arena.play("cloth_grab", null, 1.1)
@@ -326,17 +326,17 @@ func takes_club(b: RigidBody3D) -> void:
 
 # The arm is the player's now, for all players.
 func off_the_floor(b: RigidBody3D) -> void:
-	var it: Dictionary = b.get_meta("arm")
+	var limb: Dictionary = b.get_meta("arm")
 	b.remove_from_group("arms")
 	b.remove_from_group("gibs")
 	b.queue_free()
 	if arena.coop:
-		arena.coop.net.tell("arm", [it.who, it.i])
+		arena.coop.net.tell("arm", [limb.who, limb.i])
 
 func takes(b: RigidBody3D) -> void:
 	if not me.holds.free_for("stump"):
 		return
-	var it := it_of(b)
+	var limb := look_of(b)
 	var m: Node3D = b.get_child(1)
 	var fore := fore_of(b)
 	if arm:
@@ -344,7 +344,7 @@ func takes(b: RigidBody3D) -> void:
 	me.holds.take("stump", self)
 	if me.axe: # the axe stays in the player's belt until the player asks for the axe
 		me.axe.wanted = false
-	arm = it.duplicate()
+	arm = limb.duplicate()
 	began.clear()
 	began.append(m.global_transform)
 	began.append(fore.global_transform)
@@ -412,10 +412,10 @@ func strength() -> float:
 
 # Both pieces of the arm: "upper" and "lower", which dress puts in place. at_once: meshes that are there already.
 # open: without the part of the fist that closes, which opens() hangs on the piece.
-static func built(it: Dictionary, at_once := [null, null], open := false) -> Node3D:
+static func built(limb: Dictionary, at_once := [null, null], open := false) -> Node3D:
 	var root := Node3D.new()
 	for k in 2:
-		var piece: Dictionary = it[["upper", "lower"][k]]
+		var piece: Dictionary = limb[["upper", "lower"][k]]
 		var m := MeshInstance3D.new()
 		m.top_level = true
 		m.material_override = Arena.flesh
@@ -450,9 +450,9 @@ func curl(at: float) -> void:
 		var shut: float = smoothstep(STEPS.closes[0] + k * 0.03, STEPS.closes[1] - 0.09 + k * 0.03, at)
 		var jerks := 0.0
 		for n in 3:
-			var since_it: float = at - STEPS.twitches - n * 0.05 - (k * 7 + n * 5) % 4 * 0.012
-			if since_it > 0:
-				jerks += sin(minf(since_it / 0.09, 1) * PI) * [0.5, -0.34, 0.42][n]
+			var since_twitch: float = at - STEPS.twitches - n * 0.05 - (k * 7 + n * 5) % 4 * 0.012
+			if since_twitch > 0:
+				jerks += sin(minf(since_twitch / 0.09, 1) * PI) * [0.5, -0.34, 0.42][n]
 		var turn := clampf(OPEN[k] - jerks, 0, 1) * (1 - shut) * PI / 2
 		fingers[k].transform = Transform3D(Basis(Vector3.RIGHT, turn), knuckle + Vector3(0, 0, thick * sin(turn))) * Transform3D(Basis(), -knuckle)
 
@@ -931,7 +931,7 @@ func put_on() -> void:
 		me.shake = maxf(me.shake, 0.3)
 		points.speed += Vector3(0, 2.0, 1.0)
 	if t >= STEPS.done:
-		has_it()
+		has_arm()
 
 # Blood comes up round the player's wrist. In small drops: the blood is right before the player's eyes.
 func wells() -> void:
@@ -943,7 +943,7 @@ func wells() -> void:
 	drops.fastest = 1.3
 	drops.life = 0.6
 
-func has_it() -> void:
+func has_arm() -> void:
 	me.holds.end("stump")
 	how = "on"
 	t = 0.0
@@ -1007,9 +1007,9 @@ func falls_off(speed: Vector3) -> void:
 		if arm.upper.cells.count(1) and arm.lower.cells.count(1):
 			var b: RigidBody3D = arena.add_gib(arm.upper, arm.upper.cells, speed, [arm.lower])
 			if b and share(arm) >= RAGS * 0.5:
-				var it := {kind = arm.kind, who = arm.who, i = arm.i, size = arm.size, does = "fist", upper = copy(arm.upper), lower = copy(arm.lower)}
-				lie_there(arena, b, it)
-				tells_lies(arena, it, arm.upper.mesh.global_transform, speed)
+				var limb := {kind = arm.kind, who = arm.who, i = arm.i, size = arm.size, does = "fist", upper = copy(arm.upper), lower = copy(arm.lower)}
+				lie_there(arena, b, limb)
+				tells_lies(arena, limb, arm.upper.mesh.global_transform, speed)
 	gone()
 
 func gone() -> void:
@@ -1032,10 +1032,10 @@ func gone() -> void:
 	tells()
 
 # A friend was faster. If both players have the arm in hand, the arm goes to the player who came first into the game.
-func somebody_took(who: int, i: int, from := 0) -> void:
+func friend_took(who: int, i: int, from := 0) -> void:
 	for b: Node in me.get_tree().get_nodes_in_group("arms"):
-		var it: Dictionary = b.get_meta("arm")
-		if it.who == who and it.i == i:
+		var limb: Dictionary = b.get_meta("arm")
+		if limb.who == who and limb.i == i:
 			b.remove_from_group("arms")
 			b.queue_free()
 	if how == "taking" and arm.who == who and arm.i == i and from < arena.coop.net.me:
@@ -1345,17 +1345,17 @@ func knocks_away(e: Node3D, out: Vector3, far: bool) -> void:
 	e.impact = e.max_health
 	var id: int = e.get_instance_id()
 	me.get_tree().create_timer(0.1, false).timeout.connect(func() -> void: # and every enemy that stands behind goes over like a skittle
-		var it: Variant = instance_from_id(id)
-		if it:
-			it.bowls = 0.8)
+		var zombie: Variant = instance_from_id(id)
+		if zombie:
+			zombie.bowls = 0.8)
 
 # One after the other, as the blow gets to each enemy. All at once would take a frame.
 func after(secs: float, e: Node3D, way: Vector3, power: float, hurts: int) -> void:
 	var id: int = e.get_instance_id()
 	me.get_tree().create_timer(secs, false).timeout.connect(func() -> void:
-		var it: Variant = instance_from_id(id)
-		if it and it.health > 0:
-			arena.hurl(it, way, power, mini(hurts, int(it.max_health * 1.1)) if not it.slams else hurts)) # whole, or there's nothing to see fly
+		var zombie: Variant = instance_from_id(id)
+		if zombie and zombie.health > 0:
+			arena.hurl(zombie, way, power, mini(hurts, int(zombie.max_health * 1.1)) if not zombie.slams else hurts)) # whole, or there's nothing to see fly
 
 # Down on everybody around you. hard: 1 from a jump, more from further up.
 func pounds(hard: float) -> void:
@@ -1423,11 +1423,11 @@ func squeezes(e: Variant) -> bool:
 func squeeze(delta: float) -> void:
 	var before := squeezing
 	squeezing += delta
-	if not me.holds.has("throat") or not is_instance_valid(me.holds.on.throat.it):
+	if not me.holds.has("throat") or not is_instance_valid(me.holds.on.throat.captive):
 		squeezing = -1.0
 		return
 	var th: RefCounted = me.holds.on.throat
-	var e: Node3D = th.it
+	var e: Node3D = th.captive
 	e.jolt += Vector3(randfn(0, 0.12), randfn(0, 0.12), randfn(0, 0.12))
 	me.shake = maxf(me.shake, 0.25)
 	if before < SQUEEZES and squeezing >= SQUEEZES:
@@ -1492,20 +1492,20 @@ func tells() -> void:
 func said() -> Array:
 	return [] if how == "" else said_of(arm, arm.size * way_of(arm).big)
 
-static func said_of(it: Dictionary, big: float) -> Array:
-	return [it.upper.what, it.lower.what, big, bits_of(it.upper.cells), bits_of(it.lower.cells)]
+static func said_of(limb: Dictionary, big: float) -> Array:
+	return [limb.upper.what, limb.lower.what, big, bits_of(limb.upper.cells), bits_of(limb.lower.cells)]
 
 # An arm lies here in one piece, so the arm lies at the friends' too, with the same holes: friends would only have found bits of the arm.
-static func tells_lies(where: Node3D, it: Dictionary, at: Transform3D, speed: Vector3) -> void:
+static func tells_lies(where: Node3D, limb: Dictionary, at: Transform3D, speed: Vector3) -> void:
 	if where.coop and not where.quiet:
-		where.coop.net.tell("lies", said_of(it, it.size) + [it.who, it.i, at.origin, at.basis.orthonormalized().get_euler(), speed.limit_length(20)])
+		where.coop.net.tell("lies", said_of(limb, limb.size) + [limb.who, limb.i, at.origin, at.basis.orthonormalized().get_euler(), speed.limit_length(20)])
 
 # And the friends' games do this with the message.
 static func lies_too(where: Node3D, v: Array) -> void:
 	if v.size() != 10 or not where.coop.fits(v.slice(5), [TYPE_INT, TYPE_INT, TYPE_VECTOR3, TYPE_VECTOR3, TYPE_VECTOR3]):
 		return
-	var it := heard(v.slice(0, 5))
-	if not it or v[6] not in [3, 5, 11, 12] or where.get_tree().get_nodes_in_group("arms").any(func(o: Node) -> bool: return o.get_meta("arm").who == v[5] and o.get_meta("arm").i == v[6]):
+	var limb := heard(v.slice(0, 5))
+	if not limb or v[6] not in [3, 5, 11, 12] or where.get_tree().get_nodes_in_group("arms").any(func(o: Node) -> bool: return o.get_meta("arm").who == v[5] and o.get_meta("arm").i == v[6]):
 		return
 	var e: Node3D = where.coop.anyone(v[5])
 	var whole := []
@@ -1515,36 +1515,36 @@ static func lies_too(where: Node3D, v: Array) -> void:
 		if not lower.has("gone"):
 			e.vanish(lower)
 		var piece: Dictionary = e.pieces[v[6]]
-		it.upper.hinge = piece.hinge
-		it.lower.hinge = lower.hinge
-		whole = [it.upper, it.lower]
-		if not piece.has("gone") and piece.has("cells") and piece.cells.size() == it.upper.cells.size():
+		limb.upper.hinge = piece.hinge
+		limb.lower.hinge = lower.hinge
+		whole = [limb.upper, limb.lower]
+		if not piece.has("gone") and piece.has("cells") and piece.cells.size() == limb.upper.cells.size():
 			for i: int in piece.cells.size():
-				piece.cells[i] = piece.cells[i] & ~it.upper.cells[i] & 1
+				piece.cells[i] = piece.cells[i] & ~limb.upper.cells[i] & 1
 			Gore.measure(piece)
 			e.redraw(v[6])
-	it.merge({who = v[5], i = v[6], kind = it.kind.trim_suffix("_raw")}, true)
-	it.does = does_of(it.kind)
-	if it.does:
-		var b := lay(where, it, Transform3D(Basis.from_euler(v[8]).scaled_local(Vector3.ONE * it.size), v[7]), v[9])
-		lie_there(where, b, it)
+	limb.merge({who = v[5], i = v[6], kind = limb.kind.trim_suffix("_raw")}, true)
+	limb.does = does_of(limb.kind)
+	if limb.does:
+		var b := lay(where, limb, Transform3D(Basis.from_euler(v[8]).scaled_local(Vector3.ONE * limb.size), v[7]), v[9])
+		lie_there(where, b, limb)
 		if whole:
 			whole.map(Gore.measure)
 			where.rest.keep(b, e, v[6], whole)
 	where.quiet = false
 
 # Both pieces of the arm, as a falling body. at: where the upper piece is.
-static func lay(where: Node3D, it: Dictionary, at: Transform3D, speed: Vector3) -> RigidBody3D:
+static func lay(where: Node3D, limb: Dictionary, at: Transform3D, speed: Vector3) -> RigidBody3D:
 	var root := Node3D.new()
 	where.game.add_child(root)
 	root.transform = at
 	for name: String in ["upper", "lower"]:
-		it[name].mesh = MeshInstance3D.new()
-		root.add_child(it[name].mesh)
-	it.lower.mesh.position.y = -(it.upper.size.y + it.lower.size.y) / 2
-	it.lower.stale = 1 # so that the lower piece is drawn from the piece's blocks
-	var b: RigidBody3D = where.add_gib(it.upper, it.upper.cells, speed, [it.lower])
-	it.lower.erase("stale")
+		limb[name].mesh = MeshInstance3D.new()
+		root.add_child(limb[name].mesh)
+	limb.lower.mesh.position.y = -(limb.upper.size.y + limb.lower.size.y) / 2
+	limb.lower.stale = 1 # so that the lower piece is drawn from the piece's blocks
+	var b: RigidBody3D = where.add_gib(limb.upper, limb.upper.cells, speed, [limb.lower])
+	limb.lower.erase("stale")
 	root.queue_free()
 	return b
 
@@ -1559,7 +1559,7 @@ static func bits_of(cells: PackedByteArray) -> PackedByteArray:
 static func heard(v: Array) -> Dictionary:
 	if v.size() != 5 or not v[0] is Array or not v[1] is Array or not v[2] is float or not v[3] is PackedByteArray or not v[4] is PackedByteArray:
 		return {}
-	var it := {size = clampf(v[2], 0.3, 2.5), kind = str(v[0][0]) if v[0] else "", does = ""}
+	var limb := {size = clampf(v[2], 0.3, 2.5), kind = str(v[0][0]) if v[0] else "", does = ""}
 	for k in 2:
 		var what: Array = v[k]
 		if what.size() != 3 or not what[0] is String or not what[1] is int or not what[2] is String or what[2].rstrip("01") != ["arm", "hand"][k]:
@@ -1572,8 +1572,8 @@ static func heard(v: Array) -> Dictionary:
 			return {}
 		for i: int in piece.cells.size():
 			piece.cells[i] = piece.solid[i] & (v[3 + k][i / 8] >> (i % 8) & 1)
-		it[["upper", "lower"][k]] = piece
-	return it
+		limb[["upper", "lower"][k]] = piece
+	return limb
 
 # The same arm, with less of the arm left: the pieces are only drawn again. False for another arm.
 static func thins(from: Dictionary, to: Dictionary, loose: Array) -> bool:
@@ -1585,14 +1585,14 @@ static func thins(from: Dictionary, to: Dictionary, loose: Array) -> bool:
 	return true
 
 # One of the arm's two pieces, as friends see the piece.
-static func piece_of(it: Dictionary, name: String) -> Node3D:
+static func piece_of(limb: Dictionary, name: String) -> Node3D:
 	var root := Node3D.new()
-	if it:
+	if limb:
 		var m := MeshInstance3D.new()
 		m.material_override = Arena.flesh
-		m.scale = Vector3.ONE * it.size
-		m.mesh = it[name].get("mesh")
-		Gore.dress(m, it[name], it[name].cells)
+		m.scale = Vector3.ONE * limb.size
+		m.mesh = limb[name].get("mesh")
+		Gore.dress(m, limb[name], limb[name].cells)
 		root.add_child(m)
 	return root
 
@@ -1622,14 +1622,14 @@ static func comes_off(b: RigidBody3D, e: Node3D, i: int, with: Array, speed: Vec
 
 # An arm out of nothing, for the console and the tests: the arm comes down there as if the arm had just been shot off.
 static func out_of_nothing(where: Node3D, kind: String, at: Vector3, speed := Vector3.UP * 2) -> RigidBody3D:
-	var it := {kind = kind, who = 0, i = 3, size = 1.32 if kind == "brute" else 1.0, does = does_of(kind)}
+	var limb := {kind = kind, who = 0, i = 3, size = 1.32 if kind == "brute" else 1.0, does = does_of(kind)}
 	var what := randi() % Bodies.LOOKS
 	for k in 2:
 		var piece := copy(Bodies.model(kind, what, ["arm0", "hand0"][k]))
 		piece.what = [kind, what, ["arm0", "hand0"][k]]
-		it[["upper", "lower"][k]] = piece
-	var b := lay(where, it, Transform3D(Basis.from_euler(Vector3(PI / 2, randf() * TAU, 0)).scaled_local(Vector3.ONE * it.size), at), speed)
-	lie_there(where, b, it)
+		limb[["upper", "lower"][k]] = piece
+	var b := lay(where, limb, Transform3D(Basis.from_euler(Vector3(PI / 2, randf() * TAU, 0)).scaled_local(Vector3.ONE * limb.size), at), speed)
+	lie_there(where, b, limb)
 	return b
 
 # The player has the arm on already. Only for tests and pictures.

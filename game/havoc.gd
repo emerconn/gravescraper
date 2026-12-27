@@ -33,19 +33,19 @@ func new_floor() -> void:
 	panes = 0.8
 
 func clear() -> void:
-	for it in all:
-		it.node.queue_free()
+	for hazard in all:
+		hazard.node.queue_free()
 	all.clear()
 
 func step(delta: float) -> void:
-	for it: Dictionary in all.duplicate():
-		it.t += delta
-		call(it.what, it, delta)
-		if it.has("over"):
-			it.node.queue_free()
-			all.erase(it)
+	for hazard: Dictionary in all.duplicate():
+		hazard.t += delta
+		call(hazard.what, hazard, delta)
+		if hazard.has("over"):
+			hazard.node.queue_free()
+			all.erase(hazard)
 	next -= delta
-	if next <= 0 and run.t > 2.0 and all.filter(func(it: Dictionary) -> bool: return it.what != "rests").size() < 3:
+	if next <= 0 and run.t > 2.0 and all.filter(func(hazard: Dictionary) -> bool: return hazard.what != "rests").size() < 3:
 		next = randf_range(EVERY[0], EVERY[1]) if begin() else 0.4
 	panes -= delta
 	if panes <= 0 and arena.shell:
@@ -54,11 +54,11 @@ func step(delta: float) -> void:
 
 # Where the dangers are between two steps. t: how far into the step, in steps
 func show_step(delta: float) -> void:
-	for it in all:
-		if it.has("way"):
-			it.node.position += it.way * it.fast * delta + Vector3.DOWN * it.get("sinks", 0.0) * delta
-			if it.has("spin"):
-				it.node.basis = Basis(it.axis, it.fast * delta / 0.2) * it.node.basis
+	for hazard in all:
+		if hazard.has("way"):
+			hazard.node.position += hazard.way * hazard.fast * delta + Vector3.DOWN * hazard.get("sinks", 0.0) * delta
+			if hazard.has("spin"):
+				hazard.node.basis = Basis(hazard.axis, hazard.fast * delta / 0.2) * hazard.node.basis
 
 func begin() -> bool:
 	var kinds := ["wall", "slide"]
@@ -154,51 +154,51 @@ func open_cell(c: Vector2i) -> void:
 			shape.disabled = true
 	arena.let_fall(AABB(middle + Vector3.UP * arena.level.position.y - Vector3(1, 0, 1), Vector3(2, Arena.CRATE_H, 2)), run.way_down)
 
-func slides(it: Dictionary, delta: float) -> void:
-	var node: Node3D = it.node
-	if it.t < WARNS.slides: # the crate shakes loose
-		node.position = it.at + Vector3(randfn(0, 0.02), randf() * 0.03, randfn(0, 0.02))
+func slides(hazard: Dictionary, delta: float) -> void:
+	var node: Node3D = hazard.node
+	if hazard.t < WARNS.slides: # the crate shakes loose
+		node.position = hazard.at + Vector3(randfn(0, 0.02), randf() * 0.03, randfn(0, 0.02))
 		if Engine.get_physics_frames() % 5 == 0:
-			run.ruins.grit(it.at + Vector3(randfn(0, 0.8), 0.1, randfn(0, 0.8)), it.way * randf() * 2, 0.12)
+			run.ruins.grit(hazard.at + Vector3(randfn(0, 0.8), 0.1, randfn(0, 0.8)), hazard.way * randf() * 2, 0.12)
 		return
-	if it.fast == 0:
+	if hazard.fast == 0:
 		arena.player.shake = maxf(arena.player.shake, 0.4)
-	it.fast = minf(it.fast + PULLS * delta, TOP)
-	if it.has("sinks"): # out in the air
-		it.sinks += 18 * delta
-		node.rotate(it.way.cross(Vector3.UP).normalized(), -1.4 * delta)
+	hazard.fast = minf(hazard.fast + PULLS * delta, TOP)
+	if hazard.has("sinks"): # out in the air
+		hazard.sinks += 18 * delta
+		node.rotate(hazard.way.cross(Vector3.UP).normalized(), -1.4 * delta)
 		if node.position.y < arena.level.position.y - 30:
-			it.over = true
+			hazard.over = true
 		return
-	arena.engine(node, "crate_slide", 0.58 + 0.7 * it.fast / TOP)
-	node.rotate_y(sin(it.t * 9 + it.at.x) * 0.25 * delta)
+	arena.engine(node, "crate_slide", 0.58 + 0.7 * hazard.fast / TOP)
+	node.rotate_y(sin(hazard.t * 9 + hazard.at.x) * 0.25 * delta)
 	for k in 2: # the crate ploughs through the floor
-		run.ruins.grit(node.position + it.way.cross(Vector3.UP) * randf_range(-1, 1) + Vector3.UP * 0.08, -it.way * randf_range(0, 3) + it.way.cross(Vector3.UP) * randfn(0, 2), randf_range(0.08, 0.24))
-	if Engine.get_physics_frames() % 4 == 0 and it.fast > 3:
-		var sparks = arena.burst(node.position + it.way * 0.9 + Vector3.UP * 0.06, Color("ffb050"), 8, 0.04)
-		sparks.direction = Vector3.UP - it.way
+		run.ruins.grit(node.position + hazard.way.cross(Vector3.UP) * randf_range(-1, 1) + Vector3.UP * 0.08, -hazard.way * randf_range(0, 3) + hazard.way.cross(Vector3.UP) * randfn(0, 2), randf_range(0.08, 0.24))
+	if Engine.get_physics_frames() % 4 == 0 and hazard.fast > 3:
+		var sparks = arena.burst(node.position + hazard.way * 0.9 + Vector3.UP * 0.06, Color("ffb050"), 8, 0.04)
+		sparks.direction = Vector3.UP - hazard.way
 		sparks.slowest = 2
 		sparks.fastest = 8
 		sparks.life = 0.4
-	meets(it, 26)
-	var front: Vector3 = node.position + it.way * 1.05
+	meets(hazard, 26)
+	var front: Vector3 = node.position + hazard.way * 1.05
 	var c: Vector2i = arena.cell_of(front)
 	var there: String = arena.map.get(c, " ")
 	if there in "#cD": # and into what's there
 		arena.quiet = true
 		if there == "c":
-			arena.smash(c, it.way)
+			arena.smash(c, hazard.way)
 		arena.quiet = false
-		breaks(it)
+		breaks(hazard)
 	elif there == " ":
 		var holes: Dictionary = run.plans[arena.wave].blocked if arena.wave in run.plans else {}
-		if arena.map.get(arena.cell_of(front + it.way * 2.5), " ") == " " or c in holes: # through the parapet, or down a hole
-			it.sinks = 0.5
+		if arena.map.get(arena.cell_of(front + hazard.way * 2.5), " ") == " " or c in holes: # through the parapet, or down a hole
+			hazard.sinks = 0.5
 			arena.hush(node.get_node_or_null("motor_crate_slide"))
 			if c not in holes:
-				through_wall(front - it.way * 0.6, it.way)
-	elif it.t > 6:
-		breaks(it)
+				through_wall(front - hazard.way * 0.6, hazard.way)
+	elif hazard.t > 6:
+		breaks(hazard)
 
 # The crate hits the parapet at the edge, and takes the parapet along.
 func through_wall(at: Vector3, way: Vector3) -> void:
@@ -211,36 +211,36 @@ func through_wall(at: Vector3, way: Vector3) -> void:
 	run.ruins.cloud(at + Vector3.UP * 0.3, way * 2, 2.0)
 	arena.player.shake = maxf(arena.player.shake, clampf(1.2 - arena.player.position.distance_to(at) / 16, 0, 1))
 
-func breaks(it: Dictionary) -> void:
-	var node: Node3D = it.node
+func breaks(hazard: Dictionary) -> void:
+	var node: Node3D = hazard.node
 	var ground: float = arena.level.position.y
 	var at: Vector3 = node.position
-	for b: Array in it.boxes:
+	for b: Array in hazard.boxes:
 		b[0] = Transform3D(node.basis, at - Vector3.UP * ground) * b[0]
-	arena.crumble(it.boxes, at - Vector3.UP * ground, -it.way * 0.4, ground)
+	arena.crumble(hazard.boxes, at - Vector3.UP * ground, -hazard.way * 0.4, ground)
 	arena.play("crate_burst", at)
 	run.ruins.ring(at, 36, 4.5)
 	arena.player.shake = maxf(arena.player.shake, clampf(1.1 - arena.player.position.distance_to(at) / 14, 0, 0.9))
-	it.over = true
+	hazard.over = true
 
 # Anybody in the way of the danger.
-func meets(it: Dictionary, hurts: int) -> void:
-	if it.fast < 1.5:
+func meets(hazard: Dictionary, hurts: int) -> void:
+	if hazard.fast < 1.5:
 		return
 	var me = arena.player
-	var node: Node3D = it.node
+	var node: Node3D = hazard.node
 	var off: Vector3 = me.position - node.position
-	var side: Vector3 = it.way.cross(Vector3.UP).normalized()
-	if not it.hit and absf(off.dot(side)) < it.wide + 0.3 and absf(off.dot(it.way)) < it.get("deep", it.wide) + 0.35 and off.y < it.get("high", 1.0) and off.y > -1 and not me.edge.how:
-		it.hit = true
-		throws(me, it.way, hurts, node.position)
+	var side: Vector3 = hazard.way.cross(Vector3.UP).normalized()
+	if not hazard.hit and absf(off.dot(side)) < hazard.wide + 0.3 and absf(off.dot(hazard.way)) < hazard.get("deep", hazard.wide) + 0.35 and off.y < hazard.get("high", 1.0) and off.y > -1 and not me.edge.how:
+		hazard.hit = true
+		throws(me, hazard.way, hurts, node.position)
 	if Engine.get_physics_frames() % 3 == 0:
-		for e in arena.near(node.position + it.way * 0.7, it.wide + 0.5):
-			if e.boss or e == me.leech or e.position.y > node.position.y + 1.2 or absf((e.position - node.position).dot(side)) > it.wide + 0.3:
+		for e in arena.near(node.position + hazard.way * 0.7, hazard.wide + 0.5):
+			if e.boss or e == me.leech or e.position.y > node.position.y + 1.2 or absf((e.position - node.position).dot(side)) > hazard.wide + 0.3:
 				continue
-			if it.wide > 1.2 or it.fast < 4: # the enemy's feet slip away
+			if hazard.wide > 1.2 or hazard.fast < 4: # the enemy's feet slip away
 				if e.rising <= 0 and not e.parts:
-					e.stagger(it.way, 4)
+					e.stagger(hazard.way, 4)
 			else:
 				run.crush(e)
 
@@ -292,38 +292,38 @@ func peel(foot: Vector2i, way: Vector2i) -> void:
 	var top := node.position + Vector3.UP * 3
 	arena.play("wall_peel", top)
 
-func falls(it: Dictionary, delta: float) -> void:
-	var node: Node3D = it.node
-	if it.t < WARNS.falls: # the slab comes away from the wall
-		it.angle = 0.09 * smoothstep(0, WARNS.falls, it.t) + randf() * 0.006
+func falls(hazard: Dictionary, delta: float) -> void:
+	var node: Node3D = hazard.node
+	if hazard.t < WARNS.falls: # the slab comes away from the wall
+		hazard.angle = 0.09 * smoothstep(0, WARNS.falls, hazard.t) + randf() * 0.006
 		if Engine.get_physics_frames() % 2 == 0:
-			run.ruins.grit(node.position + it.side * randf_range(-2.8, 2.8) + Vector3.UP * randf_range(1, 3.8) + it.out * 0.4, it.out * randf() * 1.5, randf_range(0.08, 0.25))
+			run.ruins.grit(node.position + hazard.side * randf_range(-2.8, 2.8) + Vector3.UP * randf_range(1, 3.8) + hazard.out * 0.4, hazard.out * randf() * 1.5, randf_range(0.08, 0.25))
 	else:
-		it.speed = maxf(it.speed, 0.35) + 7.2 * sin(it.angle) * delta
-		it.angle += it.speed * delta
-	node.basis = Basis(Vector3.UP.cross(it.out).normalized(), minf(it.angle, PI / 2))
-	if it.angle < PI / 2 - 0.02:
+		hazard.speed = maxf(hazard.speed, 0.35) + 7.2 * sin(hazard.angle) * delta
+		hazard.angle += hazard.speed * delta
+	node.basis = Basis(Vector3.UP.cross(hazard.out).normalized(), minf(hazard.angle, PI / 2))
+	if hazard.angle < PI / 2 - 0.02:
 		return
-	var middle: Vector3 = node.position + it.out * 1.95
-	for b: Array in it.boxes: # the slab lies there in pieces
+	var middle: Vector3 = node.position + hazard.out * 1.95
+	for b: Array in hazard.boxes: # the slab lies there in pieces
 		var at: Transform3D = Transform3D(node.basis, node.position) * b[0]
 		at.origin.y = arena.level.position.y + randf_range(0.06, 0.16)
 		run.ruins.shard(Transform3D(at.basis.rotated(Vector3.UP, randfn(0, 0.12)) * Basis.from_euler(Vector3(randfn(0, 0.09), randfn(0, 0.09), 0)), at.origin + Vector3(randfn(0, 0.1), 0, randfn(0, 0.1))), b[1], b[2].albedo_color, 0.0)
 	for k in 34:
-		run.ruins.grit(middle + it.side * randf_range(-3, 3) + it.out * randf_range(-1.6, 2) + Vector3.UP * 0.1, it.out * randf_range(-1, 6) + it.side * randfn(0, 3), randf_range(0.1, 0.35))
+		run.ruins.grit(middle + hazard.side * randf_range(-3, 3) + hazard.out * randf_range(-1.6, 2) + Vector3.UP * 0.1, hazard.out * randf_range(-1, 6) + hazard.side * randfn(0, 3), randf_range(0.1, 0.35))
 	for k in 5:
-		run.ruins.cloud(middle + it.side * (k - 2) * 1.3 + it.out * 1.6, it.out * randf_range(1, 3), randf_range(0.9, 1.6))
+		run.ruins.cloud(middle + hazard.side * (k - 2) * 1.3 + hazard.out * 1.6, hazard.out * randf_range(1, 3), randf_range(0.9, 1.6))
 	arena.play("wall_flat", middle)
 	var me = arena.player
 	me.shake = maxf(me.shake, clampf(1.7 - me.position.distance_to(middle) / 9, 0, 1.5))
 	var off: Vector3 = me.position - node.position
-	if absf(off.dot(it.side)) < 3.2 and off.dot(it.out) > 0 and off.dot(it.out) < 4.2 and off.y < 2 and off.y > -1 and not me.edge.how:
-		throws(me, it.out, 30, node.position)
+	if absf(off.dot(hazard.side)) < 3.2 and off.dot(hazard.out) > 0 and off.dot(hazard.out) < 4.2 and off.y < 2 and off.y > -1 and not me.edge.how:
+		throws(me, hazard.out, 30, node.position)
 	for e in arena.near(middle, 3.4):
 		off = e.position - node.position
-		if absf(off.dot(it.side)) < 3.1 and off.dot(it.out) > 0 and off.dot(it.out) < 4.1:
+		if absf(off.dot(hazard.side)) < 3.1 and off.dot(hazard.out) > 0 and off.dot(hazard.out) < 4.1:
 			run.crush(e)
-	it.over = true
+	hazard.over = true
 
 # --- A rig's drill pipes ---
 
@@ -357,31 +357,31 @@ func begin_pipes() -> bool:
 	arena.play("pipe_rack", from)
 	return true
 
-func rolls(it: Dictionary, delta: float) -> void:
-	if it.t < WARNS.rolls:
+func rolls(hazard: Dictionary, delta: float) -> void:
+	if hazard.t < WARNS.rolls:
 		return
-	it.fast = minf(it.fast + PULLS * 0.8 * delta, 9)
-	if it.has("sinks"):
-		it.sinks += 18 * delta
-		if it.node.position.y < arena.level.position.y - 30:
-			it.over = true
+	hazard.fast = minf(hazard.fast + PULLS * 0.8 * delta, 9)
+	if hazard.has("sinks"):
+		hazard.sinks += 18 * delta
+		if hazard.node.position.y < arena.level.position.y - 30:
+			hazard.over = true
 		return
-	arena.engine(it.node, "pipe_roll", 0.57 + it.fast * 0.076)
-	meets(it, 10)
-	var c: Vector2i = arena.cell_of(it.node.position + it.way * 0.3)
+	arena.engine(hazard.node, "pipe_roll", 0.57 + hazard.fast * 0.076)
+	meets(hazard, 10)
+	var c: Vector2i = arena.cell_of(hazard.node.position + hazard.way * 0.3)
 	var there: String = arena.map.get(c, " ")
 	if there == " ":
-		it.sinks = 0.5
-		arena.hush(it.node.get_node_or_null("motor_pipe_roll"))
-	elif there in "#cD/" or it.t > 7:
-		arena.hush(it.node.get_node_or_null("motor_pipe_roll"))
-		arena.play("pipe_stop", it.node.position, randf_range(0.87, 1.13))
-		run.ruins.ring(it.node.position, 10, 2.0)
-		it.what = "rests"
+		hazard.sinks = 0.5
+		arena.hush(hazard.node.get_node_or_null("motor_pipe_roll"))
+	elif there in "#cD/" or hazard.t > 7:
+		arena.hush(hazard.node.get_node_or_null("motor_pipe_roll"))
+		arena.play("pipe_stop", hazard.node.position, randf_range(0.87, 1.13))
+		run.ruins.ring(hazard.node.position, 10, 2.0)
+		hazard.what = "rests"
 
 # The slab lies there. The player steps over the slab.
-func rests(it: Dictionary, _delta: float) -> void:
-	it.fast = 0.0
+func rests(hazard: Dictionary, _delta: float) -> void:
+	hazard.fast = 0.0
 
 # --- The windows ---
 

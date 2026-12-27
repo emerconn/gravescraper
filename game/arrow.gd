@@ -24,7 +24,7 @@ var lit := 5.0 # seconds a burning arrow goes on, once the arrow is stuck
 var look_again := 0.4
 var chain: Node3D # what the arrow pulls along, if anything (chain.gd)
 var by: Node3D # the friend who shot the arrow, and then the arrow does nothing to any enemy here
-var theirs := false
+var from_friend := false
 
 static func looking(is_bolt: bool, tail: Color) -> Mesh:
 	var key := [is_bolt, tail]
@@ -74,7 +74,7 @@ func _physics_process(delta: float) -> void:
 	velocity += arena.lean.down * DROP * delta
 	if stats.has("seeks") and not chained():
 		arena.player.smith.steer(self, delta)
-	if stats.has("burns") and not theirs: # friends get to see that anyway
+	if stats.has("burns") and not from_friend: # friends get to see that anyway
 		arena.city.kaboom.flame(position, 0.13, 3)
 	var step := velocity.length() * delta
 	var dir := velocity.normalized()
@@ -82,7 +82,7 @@ func _physics_process(delta: float) -> void:
 	for hit: Dictionary in found.dead:
 		if hit.collider not in done:
 			done.append(hit.collider)
-			if not theirs:
+			if not from_friend:
 				arena.player.maul([hit], stats, dir)
 			# A body lying against something stops the arrow. A body that is only in the way doesn't.
 			if hit.has("piece") and arena.ray(hit.position, hit.position + dir * 0.9, Arena.WORLD):
@@ -93,7 +93,7 @@ func _physics_process(delta: float) -> void:
 			continue
 		done.append(hit.collider)
 		var wall := Stake.behind(arena, hit, dir) if bolt else {}
-		if theirs:
+		if from_friend:
 			if wall: # the enemy will be pinned with a separate arrow in a moment
 				queue_free()
 				return
@@ -126,13 +126,13 @@ func _physics_process(delta: float) -> void:
 		return
 	if found.wall:
 		arena.play("shaft", found.end, 0.84 if bolt else 1.0, 2)
-		if not theirs:
+		if not from_friend:
 			arena.burst(found.end, Color("c9b48a"), 6)
 			if arena.crane:
 				arena.crane.shot(found.what, found.end, stats.damage)
 		stick({position = found.end, normal = found.normal}, dir)
 		return
-	if not chained() and not theirs: # that glows enough, and starts right in front of your eyes
+	if not chained() and not from_friend: # that glows enough, and starts right in front of your eyes
 		arena.tracer(position, position + dir * step, Color(stats.glow), 0.008, 0.09, null, 0.01)
 	position += dir * step
 	look_at(position + dir, Vector3.UP if absf(dir.y) < 0.98 else Vector3.RIGHT)
@@ -140,7 +140,7 @@ func _physics_process(delta: float) -> void:
 # The arrow is stuck in something, and won't come out alone.
 func settled() -> void:
 	life = arena.player.smith.FUSE * 1.1 if stats.has("tnt") else 40.0
-	if stats.has("tnt") and not theirs:
+	if stats.has("tnt") and not from_friend:
 		arena.player.smith.lay(self, stats)
 
 func stick(hit: Dictionary, dir: Vector3) -> void:
@@ -168,7 +168,7 @@ func chained() -> bool:
 
 # The player's again when the player walks over the arrow.
 func wait(delta: float) -> void:
-	if theirs:
+	if from_friend:
 		life -= delta
 		if life <= 0 or not chained() and is_instance_valid(by) and by.global_position.distance_to(global_position) < 1.6: # the friend has the arrow back
 			queue_free()

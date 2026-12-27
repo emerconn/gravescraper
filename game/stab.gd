@@ -43,7 +43,7 @@ static var made := {} # built once
 
 var me: CharacterBody3D
 var arena: Node3D
-var it: Node3D
+var parasite: Node3D
 var how := "" # hold, stab or slip; empty when your hands are free
 var end := "mouth" # or belly
 var t := 0.0 # seconds since that began
@@ -67,7 +67,7 @@ func _init(player: CharacterBody3D) -> void:
 # The parasite is off. grabbing: the player's hands are still where the hands pulled.
 func take(leech: Node3D) -> void:
 	arena = me.arena
-	it = leech
+	parasite = leech
 	how = "hold"
 	t = 0.0
 	opens = randf_range(OPENS[0], OPENS[1])
@@ -86,7 +86,7 @@ func take(leech: Node3D) -> void:
 	knife = blade()
 	knife.hide()
 	me.grabbing[0].get_child(0).add_child(knife)
-	it.taken()
+	parasite.taken()
 
 # Whether now is the moment.
 func ready() -> bool:
@@ -109,9 +109,9 @@ func miss(too_early: bool) -> void:
 	how = "slip"
 	t = 0.0
 	arena.play("slip", null, 1.2 if early else 0.88)
-	if is_instance_valid(it) and it.in_hand:
-		it.slip()
-	it = null
+	if is_instance_valid(parasite) and parasite.in_hand:
+		parasite.slip()
+	parasite = null
 	var side: float = [-1.0, 1.0].pick_random() # the parasite pulled the player off balance
 	me.neck.speed += Vector3(-2.2, side * 1.4, side * 2.6)
 	me.body.speed += Vector3(side * 1.1, -0.7, -0.9)
@@ -129,7 +129,7 @@ func step(delta: float) -> void:
 		return
 	t += delta
 	let_be += delta
-	var gone: bool = not is_instance_valid(it) or not it.in_hand
+	var gone: bool = not is_instance_valid(parasite) or not parasite.in_hand
 	if gone and (how == "hold" or how == "stab" and t < ENDS[end].drops): # something else got the parasite
 		lose()
 	match how:
@@ -146,14 +146,14 @@ func step(delta: float) -> void:
 func lose() -> void:
 	if how == "slip":
 		return
-	if is_instance_valid(it) and it.in_hand:
-		if it.health > 0:
-			it.slip()
+	if is_instance_valid(parasite) and parasite.in_hand:
+		if parasite.health > 0:
+			parasite.slip()
 		else:
-			it.drop_dead(Vector3.ZERO)
+			parasite.drop_dead(Vector3.ZERO)
 	how = "slip"
 	early = false
-	it = null
+	parasite = null
 	t = 0.0
 
 # Your left hand opens, and goes down out of sight.
@@ -185,7 +185,7 @@ func hold(delta: float) -> void:
 		happened.rears = true
 		arena.play("rear", null, 1.0)
 	carry(delta, REARS * up + Vector3(0, 0, hangs * (1 - up)) + Vector3(sin(t * 17), sin(t * 13 + 1), sin(t * 11)) * 0.12 * (1 - up), lerpf(1.0, 0.04, up), 0.0)
-	it.gape(lerpf(0.08, 0.24, up), lerpf(bites, 0.3, up), t)
+	parasite.gape(lerpf(0.08, 0.24, up), lerpf(bites, 0.3, up), t)
 	var steady := Vector3(sin(t * 5.1), sin(t * 6.7 + 1), 0) * 0.006
 	if t < 0.19:
 		move(BELT, Vector3(0, 0.6, -0.8), delta, 16)
@@ -202,8 +202,8 @@ func mouth(delta: float) -> void:
 		var from: Vector3 = me.camera.global_transform * jaws()
 		spurt(from, me.camera.global_basis * Vector3(0.4, 0.8, 0.5).normalized(), 50)
 		spurt(from + me.camera.global_basis * way * 0.3, me.camera.global_basis * way, 22) # and out the other side
-		it.gush(18, Arena.BLOOD, 0.011)
-		it.stain(4)
+		parasite.gush(18, Arena.BLOOD, 0.011)
+		parasite.stain(4)
 		bloody()
 		arm.speed += way * 2.2
 		head.speed += Vector3(-7, randf_range(-3, 3), randf_range(-3, 3))
@@ -223,7 +223,7 @@ func mouth(delta: float) -> void:
 			var from: Vector3 = me.camera.global_transform * jaws()
 			spurt(from, me.camera.global_basis * Vector3(randf_range(-0.6, 0.8), 0.7, 0.4), 22)
 			spurt(from, me.camera.global_basis * Vector3(randf_range(-0.7, 0.3), 0.8, 0.3), 9, Color("7c1c26"), 0.026)
-			it.stain(2)
+			parasite.stain(2)
 	dies(e)
 	if once(e.out):
 		arena.play("extract", null, 1.0)
@@ -239,18 +239,18 @@ func mouth(delta: float) -> void:
 			head.speed += Vector3(sin(t * 29 + 1), sin(t * 37), sin(t * 25 + 3)) * delta * 45 * wild
 		carry(delta, REARS * (1 - smoothstep(e.out, e.out + 0.25, t)) + Vector3(-0.5, 0.1, signf(hangs) * 0.7) * smoothstep(e.out + 0.05, e.out + 0.35, t), wild, stiff)
 		if not dead: # the parasite bites on steel
-			it.gape(0.24, 0.3 if t < e.ins[0] else 0.12 + 0.12 * absf(sin(t * 23)), t * (0.4 if stiff > 0 else 1.5))
+			parasite.gape(0.24, 0.3 if t < e.ins[0] else 0.12 + 0.12 * absf(sin(t * 23)), t * (0.4 if stiff > 0 else 1.5))
 			if t > TWISTS[0]: # the light in the parasite's eyes goes
-				it.blink(fmod(t * 14, 1) > remap(t, TWISTS[0], e.hangs, 0.1, 0.95))
+				parasite.blink(fmod(t * 14, 1) > remap(t, TWISTS[0], e.hangs, 0.1, 0.95))
 		elif t > e.out:
-			it.slacken(delta)
+			parasite.slacken(delta)
 	else:
 		let_go(delta)
 	turned = 0.0
 	for when: float in TWISTS:
 		turned += 0.75 * smoothstep(when, when + 0.1, t)
-	var into: Vector3 = -it.facing() if it else way
-	var inside: Vector3 = jaws() - into * 0.16 if it else at
+	var into: Vector3 = -parasite.facing() if parasite else way
+	var inside: Vector3 = jaws() - into * 0.16 if parasite else at
 	if t < e.ins[0] * 0.45: # a little further back first
 		move(jaws() - into * 0.5, into, delta, 30)
 	elif t < e.ins[0]:
@@ -279,14 +279,14 @@ func belly(delta: float) -> void:
 		hurts = maxf(hurts, FEELS[k] * exp((when - t) * 7))
 		if once(when):
 			var on: Vector3 = cut(k)
-			it.stabbed(CUTS[k][0], on, 1.0 + 0.2 * float(k == 4))
+			parasite.stabbed(CUTS[k][0], on, 1.0 + 0.2 * float(k == 4))
 			var from: Vector3 = me.camera.global_transform * on
 			spurt(from, me.camera.global_basis * Vector3(randf_range(-0.5, 0.6), 0.8, 0.45), 34 - k * 3)
 			spurt(from, me.camera.global_basis * Vector3(randf_range(-0.6, 0.6), 0.9, 0.2), 6, Color("7c1c26"), 0.024)
-			it.gush(6, Arena.BLOOD, 0.01)
-			it.stain(1 + k % 2)
+			parasite.gush(6, Arena.BLOOD, 0.01)
+			parasite.stain(1 + k % 2)
 			bloody()
-			it.jerk(FEELS[k])
+			parasite.jerk(FEELS[k])
 			arm.speed += Vector3(randf_range(-0.4, 0.4), -1.5, -0.7)
 			me.neck.speed += Vector3(-1.3, randf_range(-0.4, 0.4), randf_range(-0.7, 0.7))
 			me.body.speed += Vector3(0, -0.3, -0.25)
@@ -302,13 +302,13 @@ func belly(delta: float) -> void:
 		var here := NECK.lerp(LAP, laid) + arm.at + swing()
 		me.grabbing[1].position = me.grabbing[1].position.lerp(here + Vector3(0.0, -0.075, -0.035) * laid, 1 - exp(-delta * 30))
 		me.grabbing[1].rotation = Vector3(0.45, -0.15, -0.55).lerp(Vector3(0.9, -0.5, -1.2), laid)
-		it.cradle(here, laid, 0.0 if dead else maxf(hurts, 0.12), dead, delta)
+		parasite.cradle(here, laid, 0.0 if dead else maxf(hurts, 0.12), dead, delta)
 		if not dead:
-			it.gape(0.1, clampf(1 - hurts, 0, 1), t * (0.5 + hurts))
+			parasite.gape(0.1, clampf(1 - hurts, 0, 1), t * (0.5 + hurts))
 			if t > e.ins[2]:
-				it.blink(fmod(t * 14, 1) > remap(t, e.ins[2], e.hangs, 0.1, 0.95))
+				parasite.blink(fmod(t * 14, 1) > remap(t, e.ins[2], e.hangs, 0.1, 0.95))
 		else:
-			it.slacken(delta)
+			parasite.slacken(delta)
 	else:
 		let_go(delta)
 	turned = 0.0
@@ -337,7 +337,7 @@ func belly(delta: float) -> void:
 func dies(e: Dictionary) -> void:
 	if once(e.hangs):
 		arena.play("fold", null, 1.0)
-		it.finish()
+		parasite.finish()
 	if once(e.drops - 0.34): # the player goes down with the parasite, and comes up with the parasite
 		me.body.speed += Vector3(-0.15, -0.9, 0.1)
 		me.neck.speed += Vector3(-0.8, 0.3, 0.3)
@@ -347,8 +347,8 @@ func dies(e: Dictionary) -> void:
 		me.neck.speed += Vector3(1.3, -0.4, -0.3)
 	if once(e.drops):
 		arena.play("slip", null, 0.74, -7)
-		it.drop_dead(me.velocity + me.basis * Vector3(randf_range(-0.4, 0.4), 3.3, -2.9))
-		it = null
+		parasite.drop_dead(me.velocity + me.basis * Vector3(randf_range(-0.4, 0.4), 3.3, -2.9))
+		parasite = null
 
 # The knife comes out, the player looks at the knife for a moment, and puts the knife away.
 func after(e: Dictionary, delta: float, into: Vector3) -> void:
@@ -361,23 +361,23 @@ func after(e: Dictionary, delta: float, into: Vector3) -> void:
 
 # Where the blade goes in, as the player's eyes see the place: the parasite's mouth, or the next place on the belly.
 func jaws() -> Vector3:
-	return it.links[0].position + it.facing() * 0.09
+	return parasite.links[0].position + parasite.facing() * 0.09
 
 func cut(k: int) -> Vector3:
-	if not is_instance_valid(it):
+	if not is_instance_valid(parasite):
 		return LAP
-	var link: Node3D = it.links[CUTS[k][0]]
-	return link.transform * Vector3(CUTS[k][1], -it.LINKS[CUTS[k][0]] * 0.4, 0)
+	var link: Node3D = parasite.links[CUTS[k][0]]
+	return link.transform * Vector3(CUTS[k][1], -parasite.LINKS[CUTS[k][0]] * 0.4, 0)
 
 # Holds the parasite there. to: how the parasite's head is turned. wild: how hard the parasite fights, 0 when the parasite is dead. stiff: straight as a rod.
 func carry(delta: float, to: Vector3, wild: float, stiff: float) -> void:
-	var dead: bool = it.health <= 0
+	var dead: bool = parasite.health <= 0
 	arm.step(Vector3.ZERO if not dead else Vector3(0, -0.12, 0) if t < ENDS[end].hangs + 0.13 else Vector3(-0.02, 0.12, 0.02), delta, 0.6 if dead else 1.0) # all the parasite's weight at once, and then the player holds the parasite up
 	arm.at = arm.at.limit_length(0.16)
 	head.step(to, delta, 0.35 if dead else 1.0)
 	me.grabbing[1].position = me.grabbing[1].position.lerp(neck() + Vector3(-0.13, -0.02, 0.035), 1 - exp(-delta * 30))
 	me.grabbing[1].rotation = Vector3(0.45, -0.15, -0.55) + Vector3(0, 0, head.at.z * 0.4)
-	it.dangle(neck(), head.at, wild, stiff, delta)
+	parasite.dangle(neck(), head.at, wild, stiff, delta)
 
 func neck() -> Vector3:
 	return NECK + arm.at + swing()

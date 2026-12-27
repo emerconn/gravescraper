@@ -7,7 +7,7 @@ const Throat := preload("res://game/throat.gd")
 const Club := preload("res://game/club.gd")
 
 # Something that has hold of you, and nothing else.
-class Somebody extends RefCounted:
+class Holder extends RefCounted:
 	var gone := false
 	func let_go() -> void: gone = true
 
@@ -24,7 +24,7 @@ func _initialize() -> void:
 	a.timer = INF
 	a.wave = 1
 	clear(a)
-	for part: String in OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else ["pairs", "one_handed", "taking_hold", "by_the_throat", "whats_left", "what_it_is", "right_before_it", "in_the_middle", "through_a_door"]:
+	for part: String in OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else ["pairs", "one_handed", "taking_hold", "by_the_throat", "whats_left", "which_target", "right_before_wall", "in_the_middle", "through_a_door"]:
 		await call(part, a, a.player)
 	a.free()
 	await finish()
@@ -63,7 +63,7 @@ func hold(a, p, kind := "walker", health := 100000):
 	return e
 
 func held(p, e) -> bool:
-	return p.holds.has("throat") and p.holds.on.throat.it == e
+	return p.holds.has("throat") and p.holds.on.throat.captive == e
 
 # --- Every pair ---
 
@@ -111,13 +111,13 @@ func pairs(a, p) -> void:
 				l.latch()
 				p.stab.take(l),
 		fist = func() -> void:
-			if p.holds.take("fist", Somebody.new()):
+			if p.holds.take("fist", Holder.new()):
 				p.dragged = Vector3(0, 1, 0),
 		rope = func() -> void:
-			if p.holds.take("rope", Somebody.new()):
+			if p.holds.take("rope", Holder.new()):
 				p.dragged = Vector3(0, -2, 1),
 		leg = func() -> void:
-			if p.holds.take("leg", Somebody.new()):
+			if p.holds.take("leg", Holder.new()):
 				p.dragged = Vector3(0, -0.4, 0),
 		sleeve = func() -> void: # as if there were a wall right in front of you
 			var e = dummy(a, p.position - p.basis.z * 1.2)
@@ -126,9 +126,9 @@ func pairs(a, p) -> void:
 			e.upset.mood = "sways"
 			e.upset.grabs(p),
 		rail = func() -> void:
-			p.holds.take("rail", Somebody.new()),
+			p.holds.take("rail", Holder.new()),
 		sewn = func() -> void:
-			if p.holds.take("sewn", Somebody.new()):
+			if p.holds.take("sewn", Holder.new()):
 				p.dragged = Vector3(0, -1, 0.4),
 		pocket = func() -> void:
 			kit.have[0] = "drone"
@@ -164,23 +164,23 @@ func pairs(a, p) -> void:
 			if p.holds.take("haul", p.reach):
 				p.reach.shop = box
 				p.reach.got = {what = "arm"}
-				p.reach.show_it()
+				p.reach.show_arm()
 				p.reach.away = 1.0
 				p.reach.how = "out",
-		collar = func() -> void: p.holds.take("collar", Somebody.new()),
+		collar = func() -> void: p.holds.take("collar", Holder.new()),
 		axe = func() -> void:
-			var it = a.carriers.lays("axe", Transform3D(Basis(), p.position + Vector3(0, 1, -1)), Vector3.ZERO)
+			var axe_body = a.carriers.lays("axe", Transform3D(Basis(), p.position + Vector3(0, 1, -1)), Vector3.ZERO)
 			if p.holds.can_you(Holds.USE):
-				it.taken(true)
+				axe_body.taken(true)
 			else:
-				it.free(),
+				axe_body.free(),
 		edge = func() -> void: # the player goes over the edge
 			var there: Array = p.edge.nearest()
 			if not p.holds.free_for("edge"): # or your hand would lie on the parapet
 				return
 			p.position = there[0]
 			p.edge.goes(there[1], "blow"),
-		wrist = func() -> void: p.holds.take("wrist", Somebody.new()),
+		wrist = func() -> void: p.holds.take("wrist", Holder.new()),
 		stump = func() -> void:
 			if p.holds.can_you(Holds.USE):
 				p.graft.takes(a.Graft.out_of_nothing(a, "brute", p.position - p.basis.z * 1.4 + Vector3.UP * 0.4)),
@@ -191,10 +191,10 @@ func pairs(a, p) -> void:
 			p.flight.lifted(-1, p.position + Vector3.UP * 3),
 		landed = func() -> void: p.fall.lands(1.0, Vector3.ZERO),
 		slope = func() -> void:
-			if p.holds.take("slope", Somebody.new()):
+			if p.holds.take("slope", Holder.new()):
 				p.dragged = Vector3(0, -3, 2),
-		ankle = func() -> void: p.holds.take("ankle", Somebody.new()),
-		claw = func() -> void: p.holds.take("claw", Somebody.new()),
+		ankle = func() -> void: p.holds.take("ankle", Holder.new()),
+		claw = func() -> void: p.holds.take("claw", Holder.new()),
 	}
 	var arm := ["box", "jaws", "haul"] # one after the other, all in reach.gd
 	check(starts.keys().all(func(k: String) -> bool: return k in Holds.ALL) and starts.size() == Holds.ALL.size(), "each of the holds is tried")
@@ -226,7 +226,7 @@ func pairs(a, p) -> void:
 			ok = had and p.holds.has(second) == wins and now.has(first) == (not clash or not wins)
 			ok = ok and not now.any(func(x: String) -> bool: return now.any(func(y: String) -> bool: return p.holds.clash(x, y)))
 			if wins and clash and others.has(first):
-				ok = ok and (others[first].gone if others[first] is Somebody else p.reach.how == "" if first in arm else p.edge.how == "" if first == "edge" else p.flight.how != "lifted" if first == "lifted" else others[first].over or [first, second] == ["graft", "stump"])
+				ok = ok and (others[first].gone if others[first] is Holder else p.reach.how == "" if first in arm else p.edge.how == "" if first == "edge" else p.flight.how != "lifted" if first == "lifted" else others[first].over or [first, second] == ["graft", "stump"])
 			if not p.holds.pulled():
 				ok = ok and p.dragged == Vector3.ZERO
 			both += int(wins and not clash)
@@ -779,7 +779,7 @@ func whats_left(a, p) -> void:
 	p.holds.drop("club")
 
 # F is only for what's right before the player: the front, close up, with the player looking at the front (the user bought things from behind, and things the user never meant).
-func right_before_it(a, p) -> void:
+func right_before_wall(a, p) -> void:
 	var wrong := []
 	var tried := {}
 	for n: int in [2, 3, 4, 6, 8, 9, 11, 14]:
@@ -806,7 +806,7 @@ func right_before_it(a, p) -> void:
 			var there := {
 				front = [at.call(0, deep + 0.8), 0.0, -0.2, true], aside = [at.call(half * 0.7, deep + 0.9), 0.3, -0.1, true],
 				behind = [at.call(0, -deep - 0.7), PI, -0.2, false], behind_too = [at.call(0, -deep - 0.7), 0.0, -0.2, false],
-				its_side = [at.call(half + 0.7, 0), PI / 2, -0.2, false], far = [at.call(0, deep + 1.9), 0.0, -0.2, false],
+				stand_side = [at.call(half + 0.7, 0), PI / 2, -0.2, false], far = [at.call(0, deep + 1.9), 0.0, -0.2, false],
 				turned = [at.call(0, deep + 0.8), PI * 0.6, -0.2, false], away = [at.call(0, deep + 0.8), PI, -0.2, false], at_your_feet = [at.call(0, deep + 0.9), 0.0, -1.35, false],
 			}
 			for how: String in there:
@@ -846,7 +846,7 @@ func right_before_it(a, p) -> void:
 	e.position = p.position - p.basis.z * 1.2
 	var other = dummy(a, p.position - p.basis.z.rotated(Vector3.UP, 0.7) * 0.9)
 	await frames(2)
-	check(p.grabs.what == "throat" and p.grabs.it == e, "also with another zombie nearer, at your side: F takes the zombie you look at")
+	check(p.grabs.what == "throat" and p.grabs.target == e, "also with another zombie nearer, at your side: F takes the zombie you look at")
 	clear(a)
 	a.alive = 50
 	p.position = crate.position + crate.global_basis.z * (0.27 + 0.45) # as near as you get
@@ -859,7 +859,7 @@ func right_before_it(a, p) -> void:
 
 # --- What kind the held enemy is ---
 
-func what_it_is(a, p) -> void:
+func which_target(a, p) -> void:
 	# A spitter spits where you look
 	you(a, p)
 	var e = await hold(a, p, "spitter")

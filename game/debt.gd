@@ -782,7 +782,7 @@ func fall(r: Dictionary, delta: float) -> void:
 			e.turn(8 + k * 2, 0.5 + sin(clock * 13 + k) * 0.5, 0, 0, 0.3)
 			e.turn(2 + k * 2, sin(clock * 9 + k * 3 + r.stride) * 0.9, 0, (k * 2 - 1) * 0.3, 0.25)
 			e.turn(7 + k * 2, -0.6 - sin(clock * 12 + k) * 0.5, 0, 0, 0.25)
-	if r.body.health == 0 and not r.get("theirs", false):
+	if r.body.health == 0 and not r.get("from_friend", false):
 		knock_down(e.position, r.speed, TOUCH, r)
 	if e.position.y < arena.City.STREET + 1:
 		land(r)
@@ -864,7 +864,7 @@ func crumbles(edge: Array, much: float) -> void:
 	var out := Vector3(edge[1].x, 0, edge[1].y)
 	var at: Vector3 = edge[2] + out * 0.3
 	sound(["claw_stone", "scrape", "finger", "from_below"].pick_random(), at + out * 0.5 + Vector3.DOWN, randf_range(0.74, 1.1), 1 + 3 * much)
-	arena.by_itself(func() -> void:
+	arena.only_here(func() -> void:
 		for k in 3:
 			var b = arena.burst(at + out.cross(Vector3.UP) * randf_range(-0.8, 0.8) + Vector3.UP * Arena.PARAPET_H, Color("7d766a"), int(10 + 8 * much), 0.07 if k else 0.12)
 			b.shine = 0
@@ -1227,8 +1227,8 @@ func recall(v: Variant) -> void:
 			r.body.queue_free()
 	climbing.clear()
 	lying.clear()
-	for it: Variant in v.slice(0, MOST * 2):
-		var r := untell(it) if it is Array else {}
+	for entry: Variant in v.slice(0, MOST * 2):
+		var r := untell(entry) if entry is Array else {}
 		if r:
 			note(r, true)
 
@@ -1256,7 +1256,7 @@ func hear(from: int, what: String, v: Array) -> void:
 		"loose":
 			var r := find(v[0]) if fits.call(v, [TYPE_INT, TYPE_VECTOR3]) else {}
 			if r and r.state != "falls":
-				r.theirs = true
+				r.from_friend = true
 				if not seen and awake <= 0:
 					snap()
 				let_go(r, v[1].limit_length(40), true)

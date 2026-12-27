@@ -120,14 +120,14 @@ func poll(delta: float) -> bool:
 func hear(what: String) -> void:
 	if what == "pong":
 		return
-	var it: Variant = JSON.parse_string(what)
-	if not it is Dictionary:
+	var message: Variant = JSON.parse_string(what)
+	if not message is Dictionary:
 		return
-	if it.has("you"):
+	if message.has("you"):
 		up = true
 		tries = 0
-	if it.get("hand") is bool:
-		held = it.hand
+	if message.get("hand") is bool:
+		held = message.hand
 		quiet = 0
 
 # The next thing a finger did: [what, numbers ...], or nothing.

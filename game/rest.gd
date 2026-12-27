@@ -178,11 +178,11 @@ static func name_of(bone: Dictionary) -> String:
 
 # What a piece needs to go on without the body the piece came from.
 static func bone_of(piece: Dictionary, mesh: MeshInstance3D, big: float) -> Dictionary:
-	var it := {big = big, mesh = mesh}
+	var bone := {big = big, mesh = mesh}
 	for key: String in ["size", "dims", "solid", "paint", "full", "root", "hinge", "brain", "stuff", "cells", "cuts", "left", "box", "what"]:
 		if piece.has(key):
-			it[key] = piece[key].duplicate() if key in ["cells", "cuts"] else piece[key]
-	return it
+			bone[key] = piece[key].duplicate() if key in ["cells", "cuts"] else piece[key]
+	return bone
 
 # --- One that crawls ---
 
@@ -217,7 +217,7 @@ class Stray:
 	var nearest := INF # steps the part still had to go, at best
 	var idle := 0.0 # seconds the part hasn't been any nearer than `nearest`
 	var door := Vector2i(-99, -99) # the shut door the part is at
-	var at_it := 0.0 # seconds
+	var door_time := 0.0 # seconds
 	var through := Vector3.ZERO # which way the part goes underneath
 	var thread: MeshInstance3D # the thread that sews the heap together hangs on the part already
 
@@ -315,7 +315,7 @@ class Stray:
 			b.apply_central_impulse(Vector3(randfn(0, 0.35), randf_range(0.5, 1.3), randfn(0, 0.35)) * b.mass)
 			b.angular_velocity = Vector3(randfn(0, 5), randfn(0, 5), randfn(0, 5))
 			if randf() < 0.4:
-				arena.by_itself(arena.spray.bind(b.position, Vector3.UP, 0.3))
+				arena.only_here(arena.spray.bind(b.position, Vector3.UP, 0.3))
 				speaks("spasm", -9, 1.4)
 		if t > TWITCHES:
 			set_off()
@@ -329,7 +329,7 @@ class Stray:
 		said = Vector3.ZERO
 		nearest = INF
 		idle = 0.0
-		at_it = 0.0
+		door_time = 0.0
 		way = (rest.hole - b.position).slide(Vector3.UP).normalized()
 		if way == Vector3.ZERO:
 			way = Vector3.FORWARD
@@ -476,7 +476,7 @@ class Stray:
 	func meets_door(delta: float) -> float:
 		var d: Dictionary = arena.shell.doors.get(door, {})
 		if not d or d.broken or not d.shut or b.position.distance_to(d.node.global_position) > 1.9:
-			at_it = 0.0
+			door_time = 0.0
 			door = Vector2i(-99, -99)
 			for c: Vector2i in route.slice(0, 2):
 				if arena.shell.doors.has(c) and arena.shell.doors[c].shut and not arena.shell.doors[c].broken:
@@ -486,11 +486,11 @@ class Stray:
 		var far := off.dot(d.along)
 		if absf(far) > 0.62:
 			return 1.0
-		at_it += delta
-		idle = 0.0 if at_it < 9 else idle
-		var many: int = rest.strays.filter(func(s: Stray) -> bool: return s.door == door and s.at_it > 0).size()
+		door_time += delta
+		idle = 0.0 if door_time < 9 else idle
+		var many: int = rest.strays.filter(func(s: Stray) -> bool: return s.door == door and s.door_time > 0).size()
 		if gait in ["arm", "leg", "stub"] and many < 3:
-			if at_it > 1.3:
+			if door_time > 1.3:
 				through = d.along * -signf(far)
 				mood = "squeezes"
 				t = 0.0
@@ -504,7 +504,7 @@ class Stray:
 			var dust = arena.burst(where, Color("6a5a44"), 6)
 			dust.direction = d.along * signf(far) + Vector3.UP * 0.4
 			dust.fastest = 3
-		if rest.leads() and at_it * minf(many, 4) > 4.2:
+		if rest.leads() and door_time * minf(many, 4) > 4.2:
 			arena.shell.open_door(door, d.along * -signf(far), 5.9)
 			rest.sounds("doorburst", d.node.global_position + Vector3.UP * 0.6, 1.25, -5)
 		return 0.25
@@ -526,7 +526,7 @@ class Stray:
 			mood = "crawls"
 			t = 1.0
 			b.collision_mask = Arena.SOLID
-			at_it = 0.0
+			door_time = 0.0
 			said = Vector3.ZERO
 			b.linear_velocity = Vector3.ZERO
 			think = 0.0
@@ -632,11 +632,11 @@ class Stray:
 			heave += sin(PI * minf(l.u, 1)) * 0.5
 		var frame := Basis(right, way, Vector3.UP) * Basis(Vector3.RIGHT, 0.24 + heave * 0.14) * Basis(Vector3.UP, sin(phase * 4) * 0.12)
 		var mid := b.position + Vector3.UP * (0.04 + heave * 0.05)
-		var it := Transform3D(frame * big(), mid - frame * Gore.bounds(bones[0]).get_center() * big())
+		var pose := Transform3D(frame * big(), mid - frame * Gore.bounds(bones[0]).get_center() * big())
 		drift(func() -> void:
-			bones[0].mesh.global_transform = it
+			bones[0].mesh.global_transform = pose
 			for f: Array in fixed:
-				f[0].mesh.global_transform = it * f[1]
+				f[0].mesh.global_transform = pose * f[1]
 			for l in limbs:
 				var root: Vector3 = bones[0].mesh.global_transform * l.get_meta("on")
 				var out := signf((l.get_meta("on") as Vector3).x)
@@ -653,10 +653,10 @@ class Stray:
 		var right := way.cross(Vector3.UP)
 		var frame := Basis(right, way, Vector3.UP) * Basis(Vector3.RIGHT, hump * 0.3)
 		drift(func() -> void:
-			var it := Transform3D(frame * Basis.from_scale(Vector3(1, 1 - hump * 0.12, 1 + hump * 0.14)) * big(), b.position + Vector3.UP * maxf(hump, 0) * 0.07 - frame * Gore.bounds(bones[0]).get_center() * big())
-			bones[0].mesh.global_transform = it
+			var pose := Transform3D(frame * Basis.from_scale(Vector3(1, 1 - hump * 0.12, 1 + hump * 0.14)) * big(), b.position + Vector3.UP * maxf(hump, 0) * 0.07 - frame * Gore.bounds(bones[0]).get_center() * big())
+			bones[0].mesh.global_transform = pose
 			for f: Array in fixed:
-				f[0].mesh.global_transform = it * f[1])
+				f[0].mesh.global_transform = pose * f[1])
 		return maxf(cos(phase * TAU), 0) * 2.6
 
 	# In the first moments the part comes out of however the part lay.
@@ -781,7 +781,7 @@ class Stray:
 
 	func burnt(delta: float) -> bool:
 		if randf() < delta * 22 and t < 2.4:
-			arena.by_itself(arena.city.kaboom.flame.bind(b.position + Vector3.UP * 0.1, randf_range(0.1, 0.2), 4))
+			arena.only_here(arena.city.kaboom.flame.bind(b.position + Vector3.UP * 0.1, randf_range(0.1, 0.2), 4))
 		if t < 1.2 and randf() < delta * 9: # the part still tries
 			b.apply_central_impulse(Vector3(randfn(0, 1), 1.6, randfn(0, 1)) * b.mass)
 		if t > 6:
@@ -881,7 +881,7 @@ func crawling() -> int:
 	return strays.filter(func(s: Stray) -> bool: return s.mood not in ["lies", "burnt", "borrowed"]).size()
 
 func under() -> int:
-	return inside.reduce(func(sum: int, it: Dictionary) -> int: return sum + it.worth, 0)
+	return inside.reduce(func(sum: int, remains: Dictionary) -> int: return sum + remains.worth, 0)
 
 # The parts in the grave or on the way.
 func coming() -> int:
@@ -916,7 +916,7 @@ func givers(now := true) -> Array:
 	return get_tree().get_nodes_in_group("bodies").filter(func(e: Node3D) -> bool:
 		if e.blown or e.stake or e.kind in ["floater", "gargoyle"] or e.own != 11 or e.pieces.size() != 11 or e.rising > 0 or [2, 3, 4, 5].all(func(i: int) -> bool: return e.pieces[i].has("gone")):
 			return false
-		return not now or e.parts and e.left < e.BODY_TIME - 1.8 and e.parts[0].linear_velocity.length() < 0.4 and not tearing.any(func(it: Array) -> bool: return is_same(it[0], e)))
+		return not now or e.parts and e.left < e.BODY_TIME - 1.8 and e.parts[0].linear_velocity.length() < 0.4 and not tearing.any(func(tear: Array) -> bool: return is_same(tear[0], e)))
 
 # --- From a body to a stray ---
 
@@ -1028,8 +1028,8 @@ func settle() -> void:
 		inside.clear()
 	tearing.clear()
 	var there := {}
-	for it: Dictionary in inside:
-		there[it.id] = it.bones
+	for remains: Dictionary in inside:
+		there[remains.id] = remains.bones
 	bones_of = there
 	recipes.clear()
 	killed = 0
@@ -1059,8 +1059,8 @@ func come_along() -> void:
 		welcome()
 
 func welcome() -> void:
-	for it: Dictionary in inside:
-		show_some(it)
+	for remains: Dictionary in inside:
+		show_some(remains)
 	shaken = 1.0
 	arena.dig(hole + Vector3.UP * 0.2, 2.0)
 	if not followed and arena.hud.learnt("came along") < 2:
@@ -1074,23 +1074,23 @@ func died(_e: Node3D) -> void:
 # Bodies that lie about cut in half get going too. And when there are too few parts altogether, the dead give something up: an arm of a
 # body that has lain there for a while starts to jerk, and tears loose from the shoulder.
 func feed(delta: float) -> void:
-	for it: Array in tearing.duplicate():
-		it[2] -= delta
-		var e: Node3D = it[0] if is_instance_valid(it[0]) else null
-		if not e or not e.parts or e.pieces[it[1]].has("gone") or not e.pieces[it[1]].has("part") or not e.is_in_group("bodies"):
-			tearing.erase(it)
+	for tear: Array in tearing.duplicate():
+		tear[2] -= delta
+		var e: Node3D = tear[0] if is_instance_valid(tear[0]) else null
+		if not e or not e.parts or e.pieces[tear[1]].has("gone") or not e.pieces[tear[1]].has("part") or not e.is_in_group("bodies"):
+			tearing.erase(tear)
 			continue
-		var limb: RigidBody3D = e.pieces[it[1]].part
+		var limb: RigidBody3D = e.pieces[tear[1]].part
 		limb.sleeping = false
 		if randf() < 0.3:
 			limb.apply_central_impulse(Vector3(randfn(0, 1.2), randf_range(0.6, 2.4), randfn(0, 1.2)) * limb.mass)
 			if randf() < 0.3:
 				arena.play("twitch", limb.position, randf_range(1.2, 1.5), -4)
-		if it[2] <= 0:
-			tearing.erase(it)
+		if tear[2] <= 0:
+			tearing.erase(tear)
 			var off: Vector3 = (limb.position - e.parts[0].position).normalized()
 			e.touched = 2.5
-			e.sever(it[1], off * 2.2 + Vector3.UP * 2.4)
+			e.sever(tear[1], off * 2.2 + Vector3.UP * 2.4)
 			arena.spray(limb.position, off, 1.2)
 			if strays:
 				strays[-1].waits = 0.35
@@ -1215,8 +1215,8 @@ func burrows(delta: float) -> void:
 	var k := clampf(digs / DIGS, 0, 1)
 	if int(digs / 0.07) != int(before / 0.07) and digs < DIGS:
 		var at := digs_from.lerp(digs_to, k * k * (3 - 2 * k)) + Vector3(randfn(0, 0.25), 0.1, randfn(0, 0.25))
-		arena.by_itself(arena.dig.bind(at, 1.5))
-		arena.by_itself(arena.mark.bind(at + Vector3.UP * 0.02, Vector3.UP, randf_range(0.8, 1.5), Color("2f2015", 0.5)))
+		arena.only_here(arena.dig.bind(at, 1.5))
+		arena.only_here(arena.mark.bind(at + Vector3.UP * 0.02, Vector3.UP, randf_range(0.8, 1.5), Color("2f2015", 0.5)))
 		sounds("soil", at, randf_range(0.6, 0.8), 5)
 		arena.player.shake = maxf(arena.player.shake, 0.25 + 0.35 * k)
 	if digs < DIGS:
@@ -1225,17 +1225,17 @@ func burrows(delta: float) -> void:
 	if risen or caved or arena.next:
 		return
 	open_up(digs_to)
-	for it: Dictionary in inside:
-		if it.bones:
-			show_some(it)
+	for remains: Dictionary in inside:
+		if remains.bones:
+			show_some(remains)
 	shaken = 1.0
 
 # What a small one is made of: some of everything, and bodies first.
 func some_of(all: Array) -> Array:
 	var kinds := {chest = [], leg = [], arm = [], head = []}
-	for it: Dictionary in all:
-		var first := name_of(it.bones[0])
-		kinds["chest" if first in ["chest", "hips"] else "head" if first == "head" else "arm" if first in ["arm", "hand"] else "leg"].append(it)
+	for remains: Dictionary in all:
+		var first := name_of(remains.bones[0])
+		kinds["chest" if first in ["chest", "hips"] else "head" if first == "head" else "arm" if first in ["arm", "hand"] else "leg"].append(remains)
 	for missing in LEAST - all.size():
 		kinds.leg.append(scraps(1, 0)[0].merged({id = -100 - missing}, true))
 	var chosen := []
@@ -1254,11 +1254,11 @@ func rise(small := false) -> Node3D:
 	risen = true
 	met = true
 	rose = arena.wave
-	for it: Dictionary in inside: # another player led until now, and this machine never saw some of the parts
-		if not it.bones:
-			it.bones = bones_of.get(it.id, [])
-		if not it.bones:
-			it.bones = scraps(1)[0].bones
+	for remains: Dictionary in inside: # another player led until now, and this machine never saw some of the parts
+		if not remains.bones:
+			remains.bones = bones_of.get(remains.id, [])
+		if not remains.bones:
+			remains.bones = scraps(1)[0].bones
 	if small:
 		inside = some_of(inside)
 	if inside.size() < 3:
@@ -1431,35 +1431,35 @@ func churn(delta: float) -> void:
 
 func takes_in(s: Stray) -> void:
 	var led := s.led.is_finite()
-	var it := {id = s.id, worth = s.worth(), bones = s.bones.map(func(p: Dictionary) -> Dictionary:
+	var remains := {id = s.id, worth = s.worth(), bones = s.bones.map(func(p: Dictionary) -> Dictionary:
 		var kept := p.duplicate()
 		kept.shape = p.mesh.mesh
 		kept.erase("mesh")
 		return kept)}
-	bones_of[s.id] = it.bones
+	bones_of[s.id] = remains.bones
 	if not led: # the leader's machine says what's in the grave
-		inside.append(it)
+		inside.append(remains)
 		tell_all("in", s.id, hole)
 	shaken = maxf(shaken, 0.7)
 	arena.dig(hole + Vector3.UP * 0.25, 1.7)
 	sounds("buried", hole, randf_range(0.9, 1.2))
-	show_some(it)
+	show_some(remains)
 
 # A few of the parts stay in sight.
-func show_some(it: Dictionary) -> void:
+func show_some(remains: Dictionary) -> void:
 	if not is_instance_valid(earth):
 		return
-	var first := name_of(it.bones[0])
+	var first := name_of(remains.bones[0])
 	var limb := []
-	for bone: Dictionary in it.bones:
+	for bone: Dictionary in remains.bones:
 		if name_of(bone) in ["arm", "hand"] and (not limb or name_of(limb[0]) == "arm" and name_of(bone) == "hand" and limb.size() < 2 and limb[0].what[2].right(1) == bone.what[2].right(1)):
 			limb.append(bone)
 	if limb and gropes.size() < 8:
 		var a := gropes.size() * 2.4 + 0.6
-		gropes.append({id = it.id, limb = Limb.new(limb.map(seen)), at = Vector3(cos(a) * 0.36, 0, sin(a) * 0.5), seed = randf() * 9, up = 0.0, tip = hole})
+		gropes.append({id = remains.id, limb = Limb.new(limb.map(seen)), at = Vector3(cos(a) * 0.36, 0, sin(a) * 0.5), seed = randf() * 9, up = 0.0, tip = hole})
 	elif first == "head" and stares.size() < 3:
 		var a := stares.size() * 2.1 + 2.0
-		stares.append({id = it.id, bone = seen(it.bones[0]), at = Vector3(cos(a) * 0.42, 0, sin(a) * 0.52), seed = randf() * 9})
+		stares.append({id = remains.id, bone = seen(remains.bones[0]), at = Vector3(cos(a) * 0.42, 0, sin(a) * 0.52), seed = randf() * 9})
 
 # A copy of a bone, that you can see.
 func seen(bone: Dictionary) -> Dictionary:
@@ -1505,9 +1505,9 @@ func lose_some(many: int) -> void:
 	give_in()
 
 func lose_one(id: int) -> void:
-	for it: Dictionary in inside:
-		if it.id == id:
-			inside.erase(it)
+	for remains: Dictionary in inside:
+		if remains.id == id:
+			inside.erase(remains)
 			break
 	for all: Array in [gropes, stares]:
 		for g: Dictionary in all.duplicate():
@@ -1592,7 +1592,7 @@ func hold_out(delta: float) -> void:
 	gift.box.global_position = gift.tip + Vector3.UP * 0.05
 	gift.box.rotation.y = sin(clock * 0.7) * 0.3
 	if int((gift.t - delta) / 0.2) != int(gift.t / 0.2) and gift.t > 1.0 and gift.t < 2.0:
-		arena.by_itself(arena.dig.bind(hole + Vector3.UP * 0.05, 0.6))
+		arena.only_here(arena.dig.bind(hole + Vector3.UP * 0.05, 0.6))
 
 func can_take() -> bool:
 	return gift and gift.taken < 0 and gift.t > 1.7 and arena.player.position.distance_to(hole) < 1.9 and ((hole - arena.player.position) * Vector3(1, 0, 1)).normalized().dot(-arena.player.basis.z) > 0.6 and not arena.player.hands_full() and not arena.player.down
@@ -1775,11 +1775,11 @@ static func arrange(all: Array) -> Array:
 	var legs := []
 	var arms := []
 	var heads := []
-	for it: Dictionary in all:
+	for remains: Dictionary in all:
 		var uppers := {}
-		for k in it.bones.size():
-			var bone: Dictionary = it.bones[k]
-			bone.from = [it.id, k]
+		for k in remains.bones.size():
+			var bone: Dictionary = remains.bones[k]
+			bone.from = [remains.id, k]
 			match name_of(bone):
 				"chest", "hips": back.append([bone])
 				"head": heads.append([bone])
@@ -1842,20 +1842,20 @@ static func scrap(kind: String, look: int, part: String, big := 1.0) -> Dictiona
 	var model: Dictionary = Bodies.model(kind, look, part)
 	var name := part.rstrip("01")
 	var hinge: Vector3 = {chest = Vector3(0, 0.01 - model.size.y / 2, 0), head = Vector3(0, -0.2, 0), hips = Vector3(0, 0.12, 0), thigh = Vector3(0, 0.15, 0), shin = Vector3(0, 0.15, 0.064), arm = Vector3(0, 0.14, 0), hand = Vector3(0, 0.19, 0)}[name]
-	var it := model.duplicate()
-	it.merge({hinge = hinge, what = [kind, look, part], big = big, shape = model.mesh}, true)
-	it.erase("mesh")
-	Gore.split(it)
-	it.cells = it.solid.duplicate()
-	it.mesh = Node3D.new() # carving asks the mesh for the eyes
+	var bone := model.duplicate()
+	bone.merge({hinge = hinge, what = [kind, look, part], big = big, shape = model.mesh}, true)
+	bone.erase("mesh")
+	Gore.split(bone)
+	bone.cells = bone.solid.duplicate()
+	bone.mesh = Node3D.new() # carving asks the mesh for the eyes
 	for k in randi_range(0, 2):
-		Gore.carve(it, Vector3(randf_range(-0.4, 0.4), randf_range(-0.4, 0.1), randf_range(-0.5, 0.2)) * it.size, randf_range(0.07, 0.13))
-	it.mesh.free()
-	it.erase("mesh")
-	it.erase("torn")
-	Gore.loose(it)
-	it.undrawn = true
-	return it
+		Gore.carve(bone, Vector3(randf_range(-0.4, 0.4), randf_range(-0.4, 0.1), randf_range(-0.5, 0.2)) * bone.size, randf_range(0.07, 0.13))
+	bone.mesh.free()
+	bone.erase("mesh")
+	bone.erase("torn")
+	Gore.loose(bone)
+	bone.undrawn = true
+	return bone
 
 # For the console and tests: so many parts, as if the player had shot the parts off. chests: how many of the parts are chests.
 static func scraps(many: int, chests := -1) -> Array:
@@ -1874,7 +1874,7 @@ static func scraps(many: int, chests := -1) -> Array:
 
 func tell_all(what: String, id: int, at: Vector3) -> void:
 	if arena.coop and not arena.quiet:
-		arena.coop.net.tell("rest", [what, id, at, inside.map(func(it: Dictionary) -> int: return it.id) if what in ["in", "stamped", "along"] else 0])
+		arena.coop.net.tell("rest", [what, id, at, inside.map(func(remains: Dictionary) -> int: return remains.id) if what in ["in", "stamped", "along"] else 0])
 
 func tell(what: String, s: Stray, extra: Variant = 0) -> void:
 	if not arena.coop or arena.quiet:
@@ -1990,11 +1990,11 @@ func find(id: int) -> Stray:
 func set_inside(ids: Variant) -> void:
 	if ids is not Array or leads():
 		return
-	for it: Dictionary in inside.duplicate():
-		if it.id not in ids:
-			lose_one(it.id)
+	for remains: Dictionary in inside.duplicate():
+		if remains.id not in ids:
+			lose_one(remains.id)
 	for id: Variant in ids.slice(0, UNDER):
-		if id is int and not inside.any(func(it: Dictionary) -> bool: return it.id == id):
+		if id is int and not inside.any(func(remains: Dictionary) -> bool: return remains.id == id):
 			inside.append({id = id, worth = 1, bones = bones_of.get(id, [])})
 			if inside[-1].bones:
 				show_some(inside[-1])
@@ -2037,7 +2037,7 @@ func state() -> Dictionary:
 		if e.kind == "heap":
 			there[e.tag] = recipe(e.plan)
 	return {risen = risen, caved = caved, met = met, rose = rose, killed = killed, there = there, hole = hole if hole.is_finite() and not risen else Vector3.ZERO,
-		inside = inside.map(func(it: Dictionary) -> Array: return [it.id, it.worth, it.bones.map(said_of)]),
+		inside = inside.map(func(remains: Dictionary) -> Array: return [remains.id, remains.worth, remains.bones.map(said_of)]),
 		crawl = strays.filter(func(s: Stray) -> bool: return s.mood in ["crawls", "squeezes", "twitches", "flies"] and is_instance_valid(s.b)).map(func(s: Stray) -> Array: return [s.id, s.at(), s.bones.map(said_of)])}
 
 func said_of(bone: Dictionary) -> Array:
@@ -2059,22 +2059,22 @@ func catch_up(s: Dictionary) -> void:
 	met = s.met
 	rose = s.rose
 	inside.clear()
-	for it: Variant in s.inside.slice(0, UNDER):
-		if it is Array and arena.Coop.fits(it, [TYPE_INT, TYPE_INT, TYPE_ARRAY]):
-			var bones: Array = it[2].slice(0, 11).filter(is_bone).map(func(p: Array) -> Dictionary: return scrap(p[0], p[1], p[2], clampf(p[3], 0.5, 1.6)))
+	for remains: Variant in s.inside.slice(0, UNDER):
+		if remains is Array and arena.Coop.fits(remains, [TYPE_INT, TYPE_INT, TYPE_ARRAY]):
+			var bones: Array = remains[2].slice(0, 11).filter(is_bone).map(func(p: Array) -> Dictionary: return scrap(p[0], p[1], p[2], clampf(p[3], 0.5, 1.6)))
 			if bones:
-				inside.append({id = it[0], worth = clampi(it[1], 1, 9), bones = bones})
-				bones_of[it[0]] = bones
+				inside.append({id = remains[0], worth = clampi(remains[1], 1, 9), bones = bones})
+				bones_of[remains[0]] = bones
 	if s.hole != Vector3.ZERO and not risen and not caved and arena.spawns:
 		open_up(s.hole)
-		for it: Dictionary in inside:
-			show_some(it)
-		for it: Variant in s.crawl.slice(0, MOST):
-			if it is Array and arena.Coop.fits(it, [TYPE_INT, TYPE_VECTOR3, TYPE_ARRAY]) and not find(it[0]):
-				var one := born(it[0], it[1], it[2])
+		for remains: Dictionary in inside:
+			show_some(remains)
+		for crawler: Variant in s.crawl.slice(0, MOST):
+			if crawler is Array and arena.Coop.fits(crawler, [TYPE_INT, TYPE_VECTOR3, TYPE_ARRAY]) and not find(crawler[0]):
+				var one := born(crawler[0], crawler[1], crawler[2])
 				if one:
 					one.mood = "twitches"
-					one.led = it[1]
+					one.led = crawler[1]
 
 # Whether p is a piece as a piece comes over the line: kind, look, part, how big.
 func is_bone(p: Variant) -> bool:

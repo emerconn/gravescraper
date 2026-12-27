@@ -263,13 +263,13 @@ static func dab(all: PackedByteArray, x: int, y: int, what: int, much: int) -> v
 # One to draw while the game loads, or the first real one would make a late frame.
 static func sample() -> MeshInstance3D:
 	prepare()
-	var it := MeshInstance3D.new()
-	it.mesh = QuadMesh.new()
+	var sheet := MeshInstance3D.new()
+	sheet.mesh = QuadMesh.new()
 	var mat := ShaderMaterial.new()
 	mat.shader = shader
 	mat.render_priority = 20
-	it.material_override = mat
-	return it
+	sheet.material_override = mat
+	return sheet
 
 func _init(coffin: Node3D) -> void:
 	m = coffin
@@ -492,7 +492,7 @@ func rains(delta: float) -> void:
 
 # --- Every frame ---
 
-func show_it(delta: float, lit: float, needles: Vector2, candle: Color) -> void:
+func show_pane(delta: float, lit: float, needles: Vector2, candle: Color) -> void:
 	var arena: Node3D = m.arena
 	scared = maxf(scared - delta, 0)
 	# The breath goes out, on the glass, and off the glass again. The breath is always there, and thick when the player is afraid.

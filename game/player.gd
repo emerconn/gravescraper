@@ -816,7 +816,7 @@ func move_weapon(delta: float) -> void:
 	hip = graft.gun_at(hip)
 	if holds.has("throat"):
 		hip = holds.on.throat.under_chin(hip)
-	hip = reach.aims_at_it(hip)
+	hip = reach.aims_into_box(hip)
 	# Zooming in would make the gun bigger too; this cancels that.
 	var small := Vector3(zoom(), zoom(), 1)
 	gun.transform = Transform3D(Basis.from_scale(small) * hip.basis.scaled_local(Vector3.ONE * 0.65), hip.origin * small)
@@ -1407,7 +1407,7 @@ func shoot(g: Dictionary) -> void:
 		holds.on.throat.point_blank(s)
 		return
 	if reach.ready():
-		reach.shoots_it()
+		reach.shoots_into_box()
 		return
 	match mode:
 		"bullet": bullets(s)
@@ -1787,7 +1787,7 @@ func beam(s: Dictionary) -> void:
 		smith.glaze(shot.end, s.glazes)
 
 func grab(s: Dictionary) -> void:
-	var friend: int = flight.whom()
+	var friend: int = flight.aimed_friend()
 	if friend >= 0:
 		flight.picks_up(friend)
 		return
@@ -1887,10 +1887,10 @@ func melee() -> void:
 		return
 	if blow < MELEE.delay or reloading > 0 and heat >= 1:
 		return
-	swing_it(blow_lands)
+	swing_weapon(blow_lands)
 
 # With whatever is in the player's hands. lands: what happens when the blow gets there.
-func swing_it(lands: Callable) -> void:
+func swing_weapon(lands: Callable) -> void:
 	reloading = 0
 	draw = 0
 	blow = 0
@@ -2071,7 +2071,7 @@ func cuts_bomb(w: Node3D) -> void:
 # And the warhead a zombie carries: only if the blade gets to the warhead before the blade gets to the zombie, so from behind, or when the player looks right at the warhead. Cut the zombie
 # down from the front and the warhead is the player's. Returns whether the blade got to the warhead.
 func cuts_load(e: Node3D, normal: Vector3) -> bool:
-	if e.health <= 0 or not e.gear or e.gear.what != "bomb" or not e.gear.on_him():
+	if e.health <= 0 or not e.gear or e.gear.what != "bomb" or not e.gear.still_worn():
 		return false
 	var eye := camera.global_position
 	var bomb: Vector3 = e.gear.at_rest().origin - eye

@@ -556,8 +556,8 @@ func climber(a, p) -> void:
 		for tower in [1, 2, 3]:
 			a.tower_seed = tower
 			await on_floor(a, n)
-			var it = await hangs(a, p)
-			check(it.perches.size() > 8 and it.perches.all(func(at: Array) -> bool: return a.is_roof(at[0] - at[1]) and not a.is_roof(at[0] + at[1] * 3)), "tower %d, floor %d: the climber can hang in %d places" % [tower, n, it.perches.size()])
+			var hanging_boss = await hangs(a, p)
+			check(hanging_boss.perches.size() > 8 and hanging_boss.perches.all(func(at: Array) -> bool: return a.is_roof(at[0] - at[1]) and not a.is_roof(at[0] + at[1] * 3)), "tower %d, floor %d: the climber can hang in %d places" % [tower, n, hanging_boss.perches.size()])
 	a.tower_seed = 1
 	await on_floor(a, 15)
 	# How the climber comes
@@ -659,7 +659,7 @@ func climber(a, p) -> void:
 	check(await until(func() -> bool: return b.act == "hangs", 9) and b.chief.phase == 1, "and the climber climbs back up, still in the second phase")
 	b.rest = INF
 	b.here_for = -INF
-	check(b.pieces.slice(b.DIGITS).filter(func(it) -> bool: return it.has("gone")).size() >= 6 and not b.eyes[1].visible, "with fingers missing, and an eye")
+	check(b.pieces.slice(b.DIGITS).filter(func(digit) -> bool: return digit.has("gone")).size() >= 6 and not b.eyes[1].visible, "with fingers missing, and an eye")
 	await keeps_face(b, 0.8, 1, "after the climber's first fall")
 	# Without shots at the hands the same happens
 	b.chief.lately = 0.0

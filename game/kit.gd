@@ -412,16 +412,16 @@ static func model(id: String) -> Node3D:
 	return {drone = Quad, kamikaze = Dart, apache = Gunship, pit = Pit, judge = Judge}[id].model() if id != "mech" else Mech.Look.toy()
 
 # Every frame of one that a friend flies: only what turns.
-static func turn(it: Node3D, id: String, delta: float) -> void:
+static func turn(machine: Node3D, id: String, delta: float) -> void:
 	match id:
-		"drone": Quad.turn_rotors(it, delta * 64)
+		"drone": Quad.turn_rotors(machine, delta * 64)
 		"kamikaze":
-			Dart.turn_prop(it, delta * 55)
-			Dart.blink(it, delta)
-		"judge": Judge.show_pillar(it, Time.get_ticks_msec() / 1000.0, 1.0)
+			Dart.turn_prop(machine, delta * 55)
+			Dart.blink(machine, delta)
+		"judge": Judge.show_pillar(machine, Time.get_ticks_msec() / 1000.0, 1.0)
 		"apache":
-			it.get_node("rotor").rotation.y += delta * 27
-			it.get_node("tail").rotation.x += delta * 44
+			machine.get_node("rotor").rotation.y += delta * 27
+			machine.get_node("tail").rotation.x += delta * 44
 
 # Which one the stand has after this floor.
 static func for_floor(floor_number: int, rng: RandomNumberGenerator) -> String:

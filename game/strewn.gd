@@ -165,7 +165,7 @@ func spot(p: int) -> Transform3D:
 func open(how: String) -> void:
 	show()
 	for k: int in ASIDE:
-		grave.those[k].it.visible = how == "menu" or arena.debt.lying.size() < ASIDE[k]
+		grave.leaners[k].zombie.visible = how == "menu" or arena.debt.lying.size() < ASIDE[k]
 	if how == "menu":
 		eyes.multimesh.visible_instance_count = 0
 		for p: int in there.keys():

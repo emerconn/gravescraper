@@ -167,9 +167,9 @@ func puts(i: int, to: Vector3, bend: Vector3, quick := 0.45) -> void:
 	e.reach(i, e.body.global_transform.affine_inverse() * to, bend, quick)
 
 # The zombie's head, on the player. A zombie that walks off looks back over the shoulder, as far as the neck goes.
-func stares(quick := 0.25, at_it: Variant = null) -> void:
+func stares(quick := 0.25, target: Variant = null) -> void:
 	var skull: Node3D = e.pieces[1].node
-	var to: Vector3 = skull.global_position.direction_to(me.camera.global_position if at_it == null else at_it)
+	var to: Vector3 = skull.global_position.direction_to(me.camera.global_position if target == null else target)
 	var mine: Vector3 = (e.body.global_basis.orthonormalized() * e.pieces[e.HIPS].node.basis.orthonormalized() * e.pieces[0].node.basis.orthonormalized()).inverse() * to
 	var looks := 1.0 if faces or sin(clock * 0.9) > -0.2 else 0.0
 	e.turn(1, clampf(asin(clampf(mine.y, -1, 1)), -0.7, 0.9) + e.flinch * 0.8, clampf(atan2(-mine.x, -mine.z), -1.5, 1.5) * looks, e.tilt * 0.5 + cocks, quick)
@@ -225,9 +225,9 @@ func looms(delta: float) -> void:
 	turns(-last.way)
 	e.hunch = lerpf(e.hunch, 0.22, 0.1)
 	e.walk()
-	var sees_it: bool = t > LOOKS * 0.6 and last.t > last.SEES - 0.35
-	cocks = lerpf(cocks, 0.0 if sees_it else 0.42 * (1 - 2 * (e.tag % 2)), 0.09)
-	stares(0.14, last.ankle(k) if sees_it else null)
+	var sees_ankle: bool = t > LOOKS * 0.6 and last.t > last.SEES - 0.35
+	cocks = lerpf(cocks, 0.0 if sees_ankle else 0.42 * (1 - 2 * (e.tag % 2)), 0.09)
+	stares(0.14, last.ankle(k) if sees_ankle else null)
 	if t > LOOKS and last.t > last.SEES:
 		turn_to("bends")
 

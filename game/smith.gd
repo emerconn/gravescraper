@@ -26,7 +26,7 @@ const TIED := {free = 0.12, most = 0.6} # radians the player can look away from 
 const LINKS := 130
 const SMOKE := 2.3 # metres
 const ICE := {most = 26, wide = 2.8, again = 2.6} # patches, how big a patch gets, and seconds before an enemy can slip again
-const REELS := {them = 17.0, you = 19.0, most = 3.0} # m/s, and seconds before the winch gives up
+const REELS := {enemy = 17.0, you = 19.0, most = 3.0} # m/s, and seconds before the winch gives up
 
 var me: CharacterBody3D
 var arena: Node3D
@@ -94,7 +94,7 @@ func step(delta: float) -> void:
 	clock += delta
 	stabbed += delta
 	lobbed += delta
-	arena.by_itself(burn.bind(delta))
+	arena.only_here(burn.bind(delta))
 	fizz(delta)
 	wind(delta)
 	conduct(delta)
@@ -324,17 +324,17 @@ func gather(from: Vector3) -> void:
 
 func launch() -> void:
 	lobbed = 0
-	var it := Lob.new()
-	it.arena = arena
-	it.add_child(thing("urn", "", arena))
-	it.position = me.camera.global_transform * Vector3(0.1, -0.16, -0.75)
-	it.rotation = me.gun.global_rotation
-	it.velocity = me.aim_way() * 27 + Vector3.UP * 2.2
-	it.spin = Vector3(-9, 0, 2)
-	it.trail = Color("b0a898")
-	it.lands = scatter
-	arena.game.add_child(it)
-	lobs.append(it)
+	var flying_urn := Lob.new()
+	flying_urn.arena = arena
+	flying_urn.add_child(thing("urn", "", arena))
+	flying_urn.position = me.camera.global_transform * Vector3(0.1, -0.16, -0.75)
+	flying_urn.rotation = me.gun.global_rotation
+	flying_urn.velocity = me.aim_way() * 27 + Vector3.UP * 2.2
+	flying_urn.spin = Vector3(-9, 0, 2)
+	flying_urn.trail = Color("b0a898")
+	flying_urn.lands = scatter
+	arena.game.add_child(flying_urn)
+	lobs.append(flying_urn)
 	sound("clay_launch")
 	me.recoil[0] = 1.0
 	me.kick.speed += Vector3(3.6, randf_range(-1, 1), randf_range(-1.5, 1.5))
@@ -373,8 +373,8 @@ func light(e, secs: float, hurts: int, jumped := 0) -> void:
 		return
 	arena.play("catch_fire", e.middle(), randf_range(0.84, 1.16), 0.0, e)
 	fires.append([e, secs, hurts, TICK * randf_range(0.5, 1), jumped])
-	arena.by_itself(arena.city.kaboom.kindle.bind(e, secs * 1.8)) # every player's game lights the fire alone
-	arena.by_itself(arena.city.kaboom.flame.bind(e.middle(), 0.24, 12))
+	arena.only_here(arena.city.kaboom.kindle.bind(e, secs * 1.8)) # every player's game lights the fire alone
+	arena.only_here(arena.city.kaboom.flame.bind(e.middle(), 0.24, 12))
 	e.cold = 0.0
 	if e.skin and e.kind != "floater": # a floater has a light of the floater's own
 		e.skin.emission = Color("ff4a08")
@@ -503,7 +503,7 @@ func steer(arrow: Node3D, delta: float) -> void:
 	if to:
 		var speed: float = arrow.velocity.length()
 		arrow.velocity = way.slerp(to, minf(arrow.stats.seeks * delta / maxf(way.angle_to(to), 0.001), 1)).normalized() * speed + Vector3.UP * arrow.DROP * delta
-	if arrow.theirs:
+	if arrow.from_friend:
 		return
 	var black = arena.burst(arrow.position, Color("0c0c12"), 1, 0.05)
 	black.shine = 0
@@ -575,8 +575,8 @@ func wind(delta: float) -> void:
 			e.launch(to, 12)
 			me.arms.speed.z += 1.5
 			return
-		var fly := (to.normalized() * REELS.them + Vector3.UP * 1.2)
-		e.toss = Vector3(to.x, 0, to.z).normalized() * REELS.them
+		var fly := (to.normalized() * REELS.enemy + Vector3.UP * 1.2)
+		e.toss = Vector3(to.x, 0, to.z).normalized() * REELS.enemy
 		for b: RigidBody3D in e.parts:
 			b.freeze = false
 			b.sleeping = false
@@ -857,13 +857,13 @@ func hurl_stone(s: Dictionary) -> void:
 
 func fly_stones(delta: float) -> void:
 	for f: Array in flying.duplicate():
-		var it: Node3D = f[0]
+		var flying_stone: Node3D = f[0]
 		f[1] += Vector3.DOWN * 5 * delta
 		f[4] -= f[1].length() * delta
-		it.rotation += Vector3(-11, 1.5, 0.8) * delta
+		flying_stone.rotation += Vector3(-11, 1.5, 0.8) * delta
 		var way: Vector3 = f[1].normalized()
-		var to: Vector3 = it.position + f[1] * delta
-		for e in arena.near(it.position + Vector3.DOWN * 0.9, STONE.wide) + arena.near(it.position + Vector3.DOWN * 0.9, STONE.wide, "bodies"):
+		var to: Vector3 = flying_stone.position + f[1] * delta
+		for e in arena.near(flying_stone.position + Vector3.DOWN * 0.9, STONE.wide) + arena.near(flying_stone.position + Vector3.DOWN * 0.9, STONE.wide, "bodies"):
 			if e in f[3] or e.rising > 0:
 				continue
 			f[3].append(e)
@@ -873,14 +873,14 @@ func fly_stones(delta: float) -> void:
 			if e.health > 0 or e.parts or e.dying > 0:
 				e.launch(way, 24)
 			break # the next one in the next step
-		var hit: Dictionary = arena.ray(it.position, to + way * 0.4, Arena.WORLD)
+		var hit: Dictionary = arena.ray(flying_stone.position, to + way * 0.4, Arena.WORLD)
 		if hit or f[4] <= 0:
 			flying.erase(f)
 			if hit:
 				break_stone(hit, way, f[2])
-			it.queue_free()
+			flying_stone.queue_free()
 			continue
-		it.position = to
+		flying_stone.position = to
 
 func break_stone(hit: Dictionary, way: Vector3, hurts: int) -> void:
 	var at: Vector3 = hit.position + hit.normal * 0.3
@@ -1083,21 +1083,21 @@ func blizzard(s: Dictionary) -> void:
 
 # --- Black ice ---
 
-# `theirs`: a friend made the ice. The player and the friend both slide on the ice, but only on the friend's machine does the ice trip enemies.
-func glaze(at: Vector3, secs: float, theirs := false) -> void:
-	if arena.coop and not theirs:
+# `from_friend`: a friend made the ice. The player and the friend both slide on the ice, but only on the friend's machine does the ice trip enemies.
+func glaze(at: Vector3, secs: float, from_friend := false) -> void:
+	if arena.coop and not from_friend:
 		arena.coop.net.tell("ice", [at, secs])
 	for g: Array in glazed:
 		if is_instance_valid(g[0]) and g[0].position.distance_to(at) < g[2] * 0.42: # the ice goes with the floor the ice is on
 			g[1] = secs
-			g[3] = g[3] and theirs
+			g[3] = g[3] and from_friend
 			g[2] = minf(g[2] + 0.22, ICE.wide)
 			return
 	var sheet := Ice.new(arena)
 	arena.level.add_child(sheet)
 	sheet.global_position = at + Vector3.UP * 0.004
 	sheet.rotation.y = randf() * TAU
-	glazed.append([sheet, secs, 1.2, theirs])
+	glazed.append([sheet, secs, 1.2, from_friend])
 	if glazed.size() > ICE.most:
 		var old: Variant = glazed.pop_front()[0]
 		if is_instance_valid(old):
@@ -1151,8 +1151,8 @@ func in_air() -> Array:
 	var all := []
 	if sickle:
 		all.append(["sickle", sickle.get_instance_id(), sickle.global_transform])
-	for it: Node3D in ([stone] if stone else []) + flying.map(func(f: Array) -> Node3D: return f[0]):
-		all.append(["stone", it.get_instance_id(), it.global_transform])
+	for flying_stone: Node3D in ([stone] if stone else []) + flying.map(func(f: Array) -> Node3D: return f[0]):
+		all.append(["stone", flying_stone.get_instance_id(), flying_stone.global_transform])
 	lobs = lobs.filter(func(l: Variant) -> bool: return is_instance_valid(l) and not l.is_queued_for_deletion())
 	for l: Node3D in lobs:
 		all.append(["urn", l.get_instance_id(), l.global_transform])

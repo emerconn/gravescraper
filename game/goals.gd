@@ -221,50 +221,50 @@ func light(at: Vector3, color: Color, reach: float) -> OmniLight3D:
 
 # A diesel on a skid, that hasn't run for years: tank, cylinders, a flywheel, a pipe, and a lamp that says the diesel does not run.
 func generator(at: Vector3, turn: float) -> void:
-	var it := Node3D.new()
-	it.position = at
-	it.rotation.y = snappedf(turn, PI / 2)
-	add_child(it)
+	var machine := Node3D.new()
+	machine.position = at
+	machine.rotation.y = snappedf(turn, PI / 2)
+	add_child(machine)
 	var paint := Arena.Dressing.new({}, 0)
 	for b: Array in [[Vector3(1.5, 0.14, 0.9), Vector3(0, 0.07, 0), "1c1e20"], [Vector3(1.0, 0.62, 0.66), Vector3(-0.1, 0.46, 0), "8a5a1c"], [Vector3(0.8, 0.26, 0.5), Vector3(-0.1, 0.9, 0), "3c4146"], [Vector3(0.12, 0.3, 0.12), Vector3(-0.36, 1.14, 0), "565d64"], [Vector3(0.12, 0.3, 0.12), Vector3(-0.1, 1.14, 0), "565d64"], [Vector3(0.12, 0.3, 0.12), Vector3(0.16, 1.14, 0), "565d64"],
 			[Vector3(0.1, 1.1, 0.1), Vector3(-0.62, 1.2, 0.2), "2a2e32"], [Vector3(0.16, 0.12, 0.16), Vector3(-0.62, 1.78, 0.2), "2a2e32"], [Vector3(0.3, 0.5, 0.3), Vector3(0.62, 0.4, 0.22), "5a6230"], [Vector3(0.5, 0.36, 0.06), Vector3(0.0, 0.56, 0.36), "15181a"]]:
 		paint.add(b[0], b[1], paint.paint(b[2], 0.4))
-	Arena.batch(it, paint.boxes)
+	Arena.batch(machine, paint.boxes)
 	var wheel := Node3D.new()
 	wheel.name = "wheel"
 	wheel.position = Vector3(0.5, 0.56, 0)
-	it.add_child(wheel)
+	machine.add_child(wheel)
 	for k in 4:
 		var spoke := Arena.mesh_box(Vector3(0.08, 0.86, 0.14), paint.paint("565d64", 0.8))
 		spoke.rotation.x = k * PI / 4
 		wheel.add_child(spoke)
 	var dial := Arena.mesh_box(Vector3(0.4, 0.05, 0.02), Arena.glow(Color("ff3a1a"), 2.4), Vector3(0, 0.62, 0.4))
 	dial.name = "dial"
-	it.add_child(dial)
+	machine.add_child(dial)
 	var handle := Arena.mesh_box(Vector3(0.2, 0.045, 0.045), Arena.glow(Color("ffb040"), 1.4), CORD + Vector3(0, -0.02, 0.05)) # of the cord: the handle wants to be pulled
 	handle.name = "handle"
-	it.add_child(handle)
+	machine.add_child(handle)
 	arena.box(self, at + Vector3.UP * 0.6, Vector3(1.0, 1.2, 1.0), null)
-	rigs.append(it)
+	rigs.append(machine)
 	light(at + Vector3.UP * 2.1, Color("ff8a30"), 6.5)
 
 # A ring painted on the floor, with posts of light, and the engine of the drill inside the ring.
 func ring(at: Vector3) -> void:
-	var it := Node3D.new()
-	it.position = at
-	add_child(it)
+	var drill := Node3D.new()
+	drill.position = at
+	add_child(drill)
 	var paint := Arena.Dressing.new({}, 0)
 	for k in 28:
 		var way := TAU * k / 28
 		paint.add(Vector3(0.5, 0.03, 0.18), Vector3(cos(way) * RING, 0.02, sin(way) * RING), paint.paint("d8a01c" if k % 2 else "1c1e20"), Vector3(0, -way + PI / 2, 0))
 	for b: Array in [[Vector3(0.9, 0.7, 0.6), Vector3(0, 0.35, 0), "8a4a1c"], [Vector3(0.5, 0.5, 0.4), Vector3(0, 0.95, 0), "3c4146"], [Vector3(0.08, 1.4, 0.08), Vector3(0.36, 1.3, 0), "565d64"]]:
 		paint.add(b[0], b[1], paint.paint(b[2], 0.5))
-	Arena.batch(it, paint.boxes)
+	Arena.batch(drill, paint.boxes)
 	var dial := Arena.mesh_box(Vector3(0.6, 0.08, 0.02), Arena.glow(Color("ffb040"), 2.4), Vector3(0, 0.95, 0.21))
 	dial.name = "dial"
-	it.add_child(dial)
+	drill.add_child(dial)
 	arena.box(self, at + Vector3.UP * 0.6, Vector3(0.9, 1.2, 0.7), null)
-	rigs.append(it)
+	rigs.append(drill)
 	light(at + Vector3.UP * 2.4, Color("ffb040"), 9)
 
 # --- Playing the goal ---
@@ -435,7 +435,7 @@ func running() -> int:
 func play_power(delta: float) -> void:
 	for i in spots.size():
 		var here := to_global(spots[i])
-		var it := rigs[i]
+		var machine := rigs[i]
 		var on := shares[i] >= 1
 		rested[i] += delta
 		if not on:
@@ -444,13 +444,13 @@ func play_power(delta: float) -> void:
 			if shares[i] > heard[i] + 0.05: # a player pulled: the generator turns over, coughs, and dies again
 				turns[i] = 26.0
 				arena.play("sputter", here, lerpf(0.71, 1.26, shares[i]))
-				arena.by_itself(cough.bind(it.to_global(Vector3(-0.62, 1.9, 0.2))))
+				arena.only_here(cough.bind(machine.to_global(Vector3(-0.62, 1.9, 0.2))))
 			heard[i] = shares[i]
 		turns[i] = move_toward(turns[i], 22.0 if on else 0.0, delta * (30.0 if on else lerpf(34, 12, shares[i])))
-		it.get_node("wheel").rotation.x += delta * turns[i]
+		machine.get_node("wheel").rotation.x += delta * turns[i]
 		var shiver := 0.012 * (1.0 if on else turns[i] / 20)
-		it.position = spots[i] + Vector3(randfn(0, shiver), 0, randfn(0, shiver))
-		var dial: MeshInstance3D = it.get_node("dial")
+		machine.position = spots[i] + Vector3(randfn(0, shiver), 0, randfn(0, shiver))
+		var dial: MeshInstance3D = machine.get_node("dial")
 		dial.scale.x = maxf(shares[i], 0.06)
 		lights[i].light_energy = 3.0 if on else 1.2 + 1.2 * float(fmod(clock, 0.9) < 0.45)
 
@@ -495,7 +495,7 @@ func play_drill(delta: float) -> void:
 		if fmod(clock, 0.42) < delta:
 			arena.play("bore", here, 0.94 + 0.17 * shares[0], randf_range(-2, 1))
 			var hole: Vector3 = drill_head()
-			arena.by_itself(spit.bind(hole))
+			arena.only_here(spit.bind(hole))
 
 # Every player's machine shows the smoke, the mud and the blood alone.
 func cough(at: Vector3) -> void:
@@ -570,17 +570,17 @@ func mark(e: Node3D) -> void:
 func wear(tag: int) -> void:
 	if tag in marks:
 		return
-	var it := Node3D.new()
-	it.top_level = true
-	it.add_child(Arena.mesh_box(Vector3(0.1, 70, 0.1), Arena.glow(Color("fff0b0"), 2.0), Vector3(0, 36, 0)))
-	it.get_child(0).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var beacon := Node3D.new()
+	beacon.top_level = true
+	beacon.add_child(Arena.mesh_box(Vector3(0.1, 70, 0.1), Arena.glow(Color("fff0b0"), 2.0), Vector3(0, 36, 0)))
+	beacon.get_child(0).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var lamp := OmniLight3D.new()
 	lamp.light_color = Color("ffe08a")
 	lamp.omni_range = 6
 	lamp.light_energy = 3
-	it.add_child(lamp)
-	add_child(it)
-	marks[tag] = it
+	beacon.add_child(lamp)
+	add_child(beacon)
+	marks[tag] = beacon
 
 # --- The end ---
 
@@ -595,9 +595,9 @@ func finish(quietly := false) -> void:
 		gone = MARKS if kind == "marked" else gone
 		arena.coop.net.tell("goal", [number, shares, gone])
 	show_line()
-	for it: Node3D in marks.values():
-		if is_instance_valid(it):
-			it.queue_free()
+	for beacon: Node3D in marks.values():
+		if is_instance_valid(beacon):
+			beacon.queue_free()
 	marks.clear()
 	if arena.rig:
 		arena.rig.speed = 1.0
@@ -615,7 +615,7 @@ func finish(quietly := false) -> void:
 func finish_off(delta: float) -> void:
 	ends += delta
 	if kind == "drill" and ends < 6 and arena.rig:
-		arena.by_itself(gush.bind(drill_head()))
+		arena.only_here(gush.bind(drill_head()))
 		arena.player.shake = maxf(arena.player.shake, 0.35)
 	if arena.next or not leads():
 		return

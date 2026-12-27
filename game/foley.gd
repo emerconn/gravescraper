@@ -2354,7 +2354,7 @@ static func steel_on_flesh(r: Dictionary) -> void:
 		drag.append(ring(i * 0.15, 0.27, 0.78, randf_range(382, 471)))
 	r.hull_grind = mix(drag).merged({rate = 16000, drive = 1.9, loud = 0.92, sustain = true})
 
-static func on_its_back(r: Dictionary) -> void:
+static func on_back(r: Dictionary) -> void:
 	r.brute_flat = take("backfall", mix([blow(0, 0.42, 1.46, 1775, 67), blow(0.038, 0.31, 1.11, 3680, 147),
 		{v = [[0.024, 0.38, 1.18, 171, 49, 0.66, 0.41, 0.04]]}, sweep(0.079, 0.43, 0.81, 3114, 428)]), 0.61)
 

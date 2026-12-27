@@ -103,7 +103,7 @@ func off_what() -> Dictionary:
 		return {}
 	var from := eyes()
 	var outside: bool = me.edge.how != "" or how != "" and not over_roof(from)
-	if how == "leaps" and not outside or me.edge.how in ["over", "up"] or how == "" and not me.holds.free_for("lifted") or me.ledge.over > 0 or whom() >= 0: # leaning out the gravity gun plucks climbers off the wall (debt.gd)
+	if how == "leaps" and not outside or me.edge.how in ["over", "up"] or how == "" and not me.holds.free_for("lifted") or me.ledge.over > 0 or aimed_friend() >= 0: # leaning out the gravity gun plucks climbers off the wall (debt.gd)
 		return {}
 	var dir: Vector3 = me.aim_way()
 	if me.smith.has("stone") and not outside and dir.y > -0.9 and dir.y < -0.1: # the floor is where the gun with the stone part gets the gravestones. Steeper than this and the player points at the player's own boots
@@ -709,7 +709,7 @@ func lands() -> void:
 	if room:
 		gives_way(at)
 	if me.holds.has("throat"): # and the enemy held by the throat comes down under the player
-		var e: Node3D = me.holds.on.throat.it
+		var e: Node3D = me.holds.on.throat.captive
 		me.holds.drop("throat")
 		arena.hurl(e, -me.basis.z, 6, int(BOOTS.under * sqrt(e.toughness(arena.wave))))
 	if hard < 0.42: # the friend only let the player down
@@ -758,7 +758,7 @@ func ring(at: Vector3, normal: Vector3, much: float) -> void:
 
 func breaks(at: Vector3, normal: Vector3, much: float, seed: int) -> void:
 	arena = me.arena
-	arena.by_itself(raise_dust.bind(at, normal, much))
+	arena.only_here(raise_dust.bind(at, normal, much))
 	broken(at, normal, much, seed)
 
 func broken(at: Vector3, normal: Vector3, much: float, seed := randi()) -> void:
@@ -950,7 +950,7 @@ func goes_down() -> void:
 func throat_you_had() -> Node3D:
 	if not me.holds.has("throat") or not me.holds.free_for("edge"):
 		return null
-	var e: Node3D = me.holds.on.throat.it
+	var e: Node3D = me.holds.on.throat.captive
 	me.holds.on.throat.let_go(false)
 	return e
 
@@ -965,7 +965,7 @@ func takes_along(e: Node3D) -> void:
 # --- You have a friend in your gun ---
 
 # The friend the player points the gun at, or -1. Easier if the friend is in the air: this may be the last chance the friend has.
-func whom() -> int:
+func aimed_friend() -> int:
 	if not arena.coop or me.weapon().id != "gravity" or me.weapon().has("away") or how == "lifted":
 		return -1
 	var from := eyes()
@@ -1002,7 +1002,7 @@ func picks_up(id: int) -> void:
 	seen = false
 	ropes[arena.coop.net.me] = id
 	arena.coop.net.tell("lift", [id])
-	arena.by_itself(arena.burst.bind(arena.coop.mates[id].parts[11].global_position, Color(GLOW), 40)) # on the friend's screen the burst would be right before the friend's eyes
+	arena.only_here(arena.burst.bind(arena.coop.mates[id].parts[11].global_position, Color(GLOW), 40)) # on the friend's screen the burst would be right before the friend's eyes
 	me.arms.speed.z += 1.0
 
 func gives_up(tell := true) -> void:
@@ -1124,7 +1124,7 @@ func tag() -> String:
 	if holding >= 0:
 		return "[CLICK] Throw your friend" if hud.learnt("threw") < 6 else ""
 	if hud.learnt("threw") < 4:
-		var id := whom()
+		var id := aimed_friend()
 		if id >= 0:
 			return "[CLICK] Pick up and throw %s" % arena.coop.name_of(id)
 	if me.is_on_floor() and me.fall.how == "" and hud.learnt("kicked_off") < 3 and off_what():
@@ -1293,7 +1293,7 @@ func show(delta: float) -> void:
 				if yours: # the coil is right under the player's chin
 					link.scale *= Vector3(0.4, 0.4, 1)
 		if randf() < delta * 14:
-			me.arena.by_itself(func() -> void:
+			me.arena.only_here(func() -> void:
 				var spark = me.arena.burst(to + Vector3(randfn(0, 0.2), randfn(0, 0.3), randfn(0, 0.2)) + Vector3.DOWN * 0.9 * float(yours), Color(GLOW), 3, 0.05 if not yours else 0.02)
 				spark.fastest = 2.0
 				spark.gravity = 0.4)

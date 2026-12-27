@@ -535,7 +535,7 @@ func rise(delay: float) -> void:
 	position.y = to - DEPTH
 	var up := create_tween()
 	up.tween_interval(delay)
-	up.tween_callback(func() -> void: arena.by_itself(arena.dig.bind(global_position + Vector3.UP * (DEPTH + 0.1), 0.8))) # every player's machine digs separately
+	up.tween_callback(func() -> void: arena.only_here(arena.dig.bind(global_position + Vector3.UP * (DEPTH + 0.1), 0.8))) # every player's machine digs separately
 	up.tween_property(self, "position:y", to, 0.9).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	if lid:
 		up.tween_callback(func() -> void: arena.play("coffin_open", global_position, randf_range(0.83, 1.12)))
@@ -562,7 +562,7 @@ func sink(delay := 0.0) -> void:
 	if lid:
 		down.tween_property(lid, "position:y", 0.0, 0.25).set_delay(delay)
 		down.tween_callback(func() -> void: arena.play("coffin_shut", global_position, randf_range(0.86, 1.09)))
-	down.tween_callback(func() -> void: arena.by_itself(arena.dig.bind(global_position + Vector3.UP * 0.1, 0.5)))
+	down.tween_callback(func() -> void: arena.only_here(arena.dig.bind(global_position + Vector3.UP * 0.1, 0.5)))
 	down.tween_property(self, "position:y", position.y - DEPTH, 0.7).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	down.tween_callback(queue_free)
 

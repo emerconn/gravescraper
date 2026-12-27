@@ -94,11 +94,11 @@ static func stuff(code: String, glow: Color, level: int) -> Array:
 	if code == "g" or code[0] == "!": # the stuff shines, and "!ff2a1a 0.9" says how much
 		var much := 2.0 + level * 0.6 if code == "g" else float(code.get_slice(" ", 1)) if " " in code else 2.2
 		return [glow if code == "g" else Color(code.substr(1, 6)), Color.WHITE, Color.BLACK, 0.0, 1.0, "glow", 0.0, much]
-	var it: Dictionary = STUFF[code]
-	var color := Color(it.color)
-	if level > 0 and it.metal > 0.2: # stained with the gun's own light
+	var material: Dictionary = STUFF[code]
+	var color := Color(material.color)
+	if level > 0 and material.metal > 0.2: # stained with the gun's own light
 		color = color.lerp(glow.darkened(0.4), 0.55)
-	return [color, Color(it.bare), Color(it.dirt), it.metal, it.rough, it.how, it.wears, 0.0]
+	return [color, Color(material.bare), Color(material.dirt), material.metal, material.rough, material.how, material.wears, 0.0]
 
 # One box.
 static func cut(to: Array, part: Array, others: Array, pivot: Vector3, stuffs: Dictionary, glow: Color, level: int, cell: float, salt: int) -> void:
@@ -292,9 +292,9 @@ static func cut(to: Array, part: Array, others: Array, pivot: Vector3, stuffs: D
 		var here: int = o[1]
 		if gone[here]:
 			continue
-		var its: Array = look if o[2] == "" else stuff_of(o[2], stuffs, glow, level)
-		dab(here, n, layer, long, its, streaks, rng, paint, shine)
-		var color := paint[here].lerp(its[1], 0.4) if its[7] == 0 else paint[here] # every hand goes over a block that stands out
+		var part_look: Array = look if o[2] == "" else stuff_of(o[2], stuffs, glow, level)
+		dab(here, n, layer, long, part_look, streaks, rng, paint, shine)
+		var color := paint[here].lerp(part_look[1], 0.4) if part_look[7] == 0 else paint[here] # every hand goes over a block that stands out
 		var gloss := shine[here]
 		var face := Vector3(SIDES[s])
 		var middle := Vector3((here % n.x + 0.5) * one.x, (here / n.x % n.y + 0.5) * one.y, (here / layer + 0.5) * one.z) - size / 2
@@ -337,9 +337,9 @@ static func stamp(w: Array, n: Vector3i, level: int, gone: PackedByteArray, hole
 	if writes:
 		rows = PackedStringArray(["", "", "", "", ""])
 		for letter: String in text.substr(1 if text[1] < "a" else 2):
-			var its: PackedStringArray = String(DIGITS[letter]).split("/")
+			var digit_rows: PackedStringArray = String(DIGITS[letter]).split("/")
 			for k in 5:
-				rows[k] += ("." if rows[k] else "") + its[k]
+				rows[k] += ("." if rows[k] else "") + digit_rows[k]
 	else:
 		rows = text.split("/")
 	var wide := 0

@@ -10,7 +10,7 @@ var arena: Node3D
 var velocity := Vector3.ZERO
 var life := 7.0
 var flesh := false # torn off, not spat out
-var at_them := false # a player holds the spitter by the throat, so the orb is for the other enemies
+var at_enemies := false # a player holds the spitter by the throat, so the orb is for the other enemies
 var ours := true # and the player here holds the spitter, so the orb hurts enemies here and nowhere else
 var missed := false # the player slipped past the orb, so the orb is for the enemy behind the player (sidestep.gd)
 var blobs: Array[MeshInstance3D] = []
@@ -53,7 +53,7 @@ func aim(at: Vector3, speed: float) -> void:
 func _physics_process(delta: float) -> void:
 	velocity += arena.lean.down * DROP * delta
 	var next := position + velocity * delta
-	var hit: Dictionary = arena.ray(position, next, Arena.WORLD | (Arena.ENEMY if at_them or missed else Arena.PLAYER))
+	var hit: Dictionary = arena.ray(position, next, Arena.WORLD | (Arena.ENEMY if at_enemies or missed else Arena.PLAYER))
 	life -= delta
 	if hit and hit.collider == arena.player:
 		if arena.player.suit:
@@ -61,12 +61,12 @@ func _physics_process(delta: float) -> void:
 		arena.player.hurt(10, position - velocity)
 	elif hit and hit.collider.get("clutch"): # the enemy the player is holding, or the enemy who stands over the player at the edge
 		hit.collider.clutch.catches(10, position - velocity)
-	elif hit and missed and not at_them and (hit.collider is CharacterBody3D or hit.collider.has_meta("zombie")):
+	elif hit and missed and not at_enemies and (hit.collider is CharacterBody3D or hit.collider.has_meta("zombie")):
 		burns(hit.collider if hit.collider is CharacterBody3D else hit.collider.get_meta("zombie"))
-	if at_them and ours and (hit or life <= 0):
+	if at_enemies and ours and (hit or life <= 0):
 		eats(hit.position if hit else position)
 	if hit or life <= 0:
-		arena.by_itself(splash.bind(hit)) # everybody has this one
+		arena.only_here(splash.bind(hit)) # everybody has this one
 		queue_free()
 		return
 	position = next
