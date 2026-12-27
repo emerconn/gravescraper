@@ -73,8 +73,6 @@ var gun_was := "" # what you had in your hands,
 var gun_for := 0.0 # for how long,
 var shots := 0 # how much was in it
 var fired := 0.0 # and 1 right after a shot
-var had := [] # what you carried the last time it changed
-var had_for := 0.0
 var arena: Node3D
 var paused := true
 var time := 0.0
@@ -262,7 +260,7 @@ func _process(delta: float) -> void:
 		slams(waiting.pop_front())
 	pulse = move_toward(pulse, 0, delta * 2.6)
 	marker = move_toward(marker, 0, delta * 6)
-	for t: String in ["beaten", "hurt_for", "killed_for", "floor_for", "earned_for", "asked_for", "had_for"]:
+	for t: String in ["beaten", "hurt_for", "killed_for", "floor_for", "earned_for", "asked_for"]:
 		set(t, get(t) + delta)
 
 # Makes every letter in every size it's used in. Drawing them without this sends the whole sheet of letters to the graphics
@@ -615,7 +613,10 @@ func paint_ammo() -> void:
 		fired = 1.0
 	shots = g.ammo
 	gun_for += ago
-	var seen := see("ammo", not p.hands_full() and p.fall.armed() and p.stowed < 0.5 and p.gun.visible, ago)
+	if g.has("away"): # it's in the machine, and not yours until you take it out (the user)
+		shows.ammo = 0.0
+		return
+	var seen := see("ammo", p.suit == null, ago) # always, also while you run or your hands are busy, or you don't know what you have (the user). The iron coffin has gauges of its own
 	if seen <= 0:
 		return
 	var low := runs_low()
@@ -625,9 +626,7 @@ func paint_ammo() -> void:
 	var known := lerpf(1.0, 0.5, smoothstep(3.0, 4.0, gun_for)) # its name matters when you've just got it out
 	signs.takes("gun", Rect2(right - 194, ink.size.y - 122, 208, 116))
 	text(Vector2(right, ink.size.y - 100), s.name, 17, Color(Color(s.glow).lerp(BONE, 0.55), seen * known), 1, plain, 5)
-	if g.has("away"):
-		text(at + Vector2(0, 14), "IN THE MACHINE", 30, Color("ff3a26", seen), 1)
-	elif s.has("heat"):
+	if s.has("heat"):
 		text(at, "TOO HOT" if p.reloading > 0 else "%d%%" % roundi(p.heat * 100), 48, Color(BONE.lerp(Color("ff6a1a"), p.heat), seen), 1)
 		bar(right, p.heat, Color("ff6a1a"), seen)
 	elif s.get("mode") == "swing":
@@ -930,26 +929,30 @@ static func thousands(n: int) -> String:
 
 # --- What you carry ---
 
-# Your other gun and your pockets, on tags at the right: when that has just changed, when you can buy more, and when the gun in
-# your hands is about to leave you alone.
+# What you could use right now, from below: [its key, its name, its colour, whether that would help you out of ammo]. A gun in the machine isn't yours
+# until you've taken it out.
+func carried() -> Array:
+	var p = arena.player
+	var all := []
+	if p.guns.size() > 1 and not p.guns[1 - p.slot].has("away"):
+		var other: Dictionary = p.guns[1 - p.slot]
+		all.append([str(2 - p.slot), other.stats.name, Color(other.stats.glow), other.ammo > 0])
+	for i: int in [1, 0]:
+		if p.kit.have[i]:
+			var thing: Dictionary = Shop.Kit.ALL[p.kit.have[i]]
+			all.append([str(i + 3), thing.name, Color(thing.color), false])
+	return all
+
+# Your other gun and your pockets, on tags at the right. They stay there, too (the user).
 func paint_side() -> void:
 	var p = arena.player
-	var now := [p.slot, p.guns.map(func(g: Dictionary) -> String: return g.id), p.kit.have.duplicate()]
-	if now != had:
-		had = now
-		had_for = 0
 	var low: bool = runs_low() > 0.6
-	var seen := see("side", had_for < 3.5 or arena.next != null or low or arena.danger.level > 0.75, ago)
+	var seen := see("side", p.suit == null, ago)
 	var under: float = ink.size.y - 20 - 98 * shows.get("ammo", 0.0) # over what's in your gun
 	var at := Vector2(ink.size.x - 16 + 30 * (1 - seen), under)
 	if seen > 0:
-		if p.guns.size() > 1:
-			var other: Dictionary = p.guns[1 - p.slot]
-			at.y -= label(at, str(2 - p.slot), other.stats.name, Color(other.stats.glow), seen, low and other.ammo > 0)
-		for i: int in [1, 0]:
-			if p.kit.have[i]:
-				var thing: Dictionary = Shop.Kit.ALL[p.kit.have[i]]
-				at.y -= label(at, str(i + 3), thing.name, Color(thing.color), seen, false)
+		for it: Array in carried():
+			at.y -= label(at, it[0], it[1], it[2], seen, low and it[3])
 	at.x = ink.size.x - 16
 	if seen > 0 and at.y < under:
 		signs.takes("side", Rect2(at.x - 200, at.y, 216, under - at.y))

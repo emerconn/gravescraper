@@ -96,6 +96,7 @@ var mood_for := 0.0
 var next_mood := 5.0
 var kin: Node3D # whom it means
 var dragged := 0.0 # metres, since it last left something on the floor
+var knocks := 0.0 # when you may hear that again
 var wet := 0.0 # how many marks there's still blood for
 var scrapes := 0.0
 var squeezing := -1.0 # seconds since your fist began to close round a throat
@@ -872,7 +873,10 @@ func drags(delta: float) -> void:
 	if not under:
 		return
 	stains(under.position + Vector3.UP * 0.01, Vector3.UP, randf_range(0.16, 0.34))
-	arena.play("graft_floor", null, randf_range(0.93, 1.09)) # at your own side. Never "drag" or "scrape" (APPROACH in sfx.gd): those are somebody coming up behind you
+	if clock > knocks: # when it comes down there, and then only now and then: with each half metre it went on and on while you ran (the user)
+		arena.play("graft_floor", null, randf_range(0.93, 1.09))
+	knocks = maxf(knocks, clock + 1.5) if clock <= knocks else clock + randf_range(7, 12)
+	# At your own side. Never "drag" or "scrape" (APPROACH in sfx.gd): those are somebody coming up behind you
 	points.speed += Vector3(randfn(0, 0.6), randf_range(0.2, 1.0), 0)
 	var dust = arena.burst(under.position + Vector3.UP * 0.05, Color("6f675b"), 5, 0.07)
 	dust.direction = Vector3.UP

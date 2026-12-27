@@ -4781,6 +4781,7 @@ func gore() -> void:
 				p.weapon().ammo = 0
 				machine.use()
 				check(p.weapon().id == other and p.guns[1].has("away"), "the machine takes your gun, and you still have the other")
+				check(a.hud.carried().is_empty(), "and that one isn't on the display until you have it back")
 				p.equip(1)
 				machine.use()
 				check(p.weapon().id == other and p.guns[1].level == i, "you can't have it back early")
@@ -4789,6 +4790,7 @@ func gore() -> void:
 				await frames(40)
 				machine.use()
 				check(p.weapon().level == i + 1 and p.weapon().ammo == p.weapon().stats.mag and not p.weapon().has("away"), "after 5 seconds you take it back, better")
+				check(a.hud.carried().map(func(c): return c[1]) == [p.guns[0].stats.name], "and it's there again")
 			machine.use()
 			check(p.weapon().level == 2 and machine.press.at < 0, "Pack-a-Punch works exactly twice")
 			p.guns.assign([a.Guns.make("rifle")])
