@@ -289,12 +289,14 @@ func walls() -> void:
 	await all_at("in the dark, both") # or one player has a light on before the other player has looked
 	# Two zombies for each player, at the engine that the player starts, and the current from the engine holds the zombies up for both.
 	var engine: Vector3 = a.goal.to_global(a.goal.spots[who])
-	var beside: Array = a.Floors.WAYS.map(func(w) -> Vector3: return Vector3(w.x, 0, w.y) * 1.9).filter(func(w: Vector3) -> bool: return a.map.get(a.cell_of(engine + w), " ") == ".")
+	var beside: Array = a.Floors.WAYS.map(func(w) -> Vector3: return Vector3(w.x, 0, w.y) * 1.9).filter(func(w: Vector3) -> bool: return a.map.get(a.cell_of(engine + w), " ") == "." and a.ray(engine + Vector3.UP * 1.4, engine + w * 1.2 + Vector3.UP * 1.2, a.WORLD).is_empty())
 	var stood := {}
 	for k in 2:
 		var e := put("walker", engine + beside[k % beside.size()] + Vector3(k * 0.4, 0.02, 0), k)
-		e.speed = 0.3 # or the walker is behind a wall by then
 		stood[e.tag] = [e, e.position]
+	check(await until(func() -> bool: return a.coop.roll.size() >= 4, 5), "both know all four")
+	for e in a.coop.roll.values(): # on each machine, or a walker that hunts the other player is around a corner by then
+		e.speed = 0.1
 	await all_at("some at each engine")
 	for i in a.goal.PULLS: # one pull for each player, and the third together
 		a.goal.pull(who)
@@ -2817,6 +2819,17 @@ func tides() -> void:
 	await all_at("over")
 	await wait(0.5)
 
+# The nearest place on this floor with nothing around that place, the same for both.
+func open_place(near: Vector3) -> Vector3:
+	var free: Array = a.map.keys().filter(func(at: Vector2i) -> bool:
+		for x in range(-2, 3):
+			for y in range(-2, 3):
+				if a.map.get(at + Vector2i(x, y), " ") != ".":
+					return false
+		return true).map(func(at: Vector2i) -> Vector3: return a.cell_center(at.x, at.y))
+	free.sort_custom(func(x: Vector3, y: Vector3) -> bool: return x.distance_to(near) < y.distance_to(near))
+	return free[0] if free else near
+
 # One enemy is left that neither player finds, and TWO's machine moves that enemy. The player who leads fetches the enemy, for both (astray.gd).
 func unfound() -> void:
 	await in_order([0, 1])
@@ -2860,7 +2873,7 @@ func unfound() -> void:
 	await all_at("up")
 	# A friend sees the enemy, and ONE doesn't
 	if who == 1:
-		p.position = Vector3(18, ground + 0.05, 18)
+		p.position = open_place(Vector3(18, 0, 18)) + Vector3.UP * (ground + 0.05)
 	await wait(0.5)
 	if who == 0:
 		p.position += Vector3.UP * 60

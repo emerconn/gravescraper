@@ -34,6 +34,12 @@ const STANCE := {pistol = 0.1, revolver = 0.1, bow = 0.75, minigun = 0.45, gravi
 const CLOTH := Color("39424a")
 const SLEEVE := Color("45432f")
 const LEATHER := Color("4c3524")
+const SPLASH := 3.2 # metres in which blood gets on the player's clothes
+const SOAKS := 0.4 # how much of the piece right beside the blood, and less and less the more is on there already
+const SOAKED := 0.75 # and never more
+const DRIES := 14.0 # seconds until the blood is brown
+const WEARS := 0.006 # share of the blood a second. Cloth keeps blood longer than steel does,
+const WASHES := 0.05 # but not in the rain
 
 var me: CharacterBody3D
 var feet: Array[Dictionary] = [] # right and left. at: where the foot is, was: a step ago, down: standing on the foot, t: how far through the air, from: where the foot left, yaw, tip: the toes up or down
@@ -41,6 +47,9 @@ var facing := 0.0 # your hips, which turn after your eyes
 var facing_was := 0.0
 var bob_was := 0.0
 var hips: MeshInstance3D
+var stains := {} # what the player wears, [name, side]: {on: the piece, look: the material of that piece alone, blood: 0-1}
+var dry := 1.0 # how dry all that is
+var stained := false
 var bare := [false, false] # which of the player's boots an enemy has (last.gd)
 var legs: Array[Array] = [[], []] # thigh, shin and boot of each
 const SHADE := {chest = Vector3(0.36, 0.5, 0.24), shoulders = Vector3(0.48, 0.2, 0.26), head = Vector3(0.21, 0.27, 0.25)}
@@ -108,9 +117,44 @@ func part(name: String, side: int) -> MeshInstance3D:
 		piece.paint.append(color * Color(Color.WHITE * rng.randf_range(0.82, 1.14), 1) if color != null else Color.BLACK)
 	var m := MeshInstance3D.new()
 	m.mesh = Gore.mesh_of(Gore.arrays(Gore.snapshot(piece, piece.solid)))
-	m.material_override = Arena.cloth
+	wears(m, [name, side])
 	add_child(m)
 	return m
+
+# --- Blood on the player's clothes ---
+
+# Each piece of clothing has a material alone, so the leg beside a burst enemy is red and the other leg hardly is.
+func wears(m: MeshInstance3D, key: Array) -> void:
+	if key not in stains:
+		var look: ShaderMaterial = Arena.cloth.duplicate()
+		look.set_shader_parameter("soiled", Vector3.ZERO)
+		stains[key] = {look = look, blood = 0.0, nr = float(stains.size() % 13)}
+	stains[key].on = m
+	m.material_override = stains[key].look
+
+# A body bleeds there: whatever the player wears nearby gets some of the blood. What the player sees far below counts as near, because blood falls.
+func splashed(at: Vector3, power: float) -> void:
+	for key: Array in stains:
+		var piece: Dictionary = stains[key]
+		if not is_instance_valid(piece.on):
+			continue
+		var off: Vector3 = (piece.on if key[0] != "cape" else arms[1][0]).global_position - at # the shoulder is only put in place when the player can see the shoulder
+		var far := Vector3(off.x, off.y * (0.45 if off.y < 0 else 1.0), off.z).length()
+		if far < SPLASH:
+			piece.blood += (SOAKED - piece.blood) * minf(power * SOAKS * (1 - far / SPLASH) ** 2 * randf_range(0.3, 1.7), 1)
+			stained = true
+	dry = minf(dry, maxf(dry - power * 0.5, 0))
+
+# Blood gets brown, wears off, and rain washes the blood out.
+func dries(delta: float, rain: float) -> void:
+	if not stained:
+		return
+	dry = minf(dry + delta / DRIES, 1)
+	stained = false
+	for piece: Dictionary in stains.values():
+		piece.blood = maxf(piece.blood - delta * lerpf(WEARS, WASHES, rain), 0)
+		stained = stained or piece.blood > 0
+		piece.look.set_shader_parameter("soiled", Vector3(piece.blood, dry, piece.nr))
 
 # An enemy has the player's boot, or the player has found another pair.
 func bares(i: int, on := true) -> void:

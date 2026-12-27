@@ -33,7 +33,8 @@ uniform float forged = 0.0; // 1: a gun in small blocks, and each block says wha
 uniform vec4 muzzle = vec4(0.0, -1000.0, 0.0, 0.0); // of the gun in the player's hands, and how hot the muzzle is (grime.gd)
 uniform vec3 barrel = vec3(0.0, 0.0, -1.0);
 uniform vec4 been = vec4(0.0, 1.0, 0.0, 0.0); // blood on the gun, how dry the blood is, rain, and how much sky the gun mirrors
-varying vec3 spot; // where on the gun, in metres
+uniform vec3 soiled = vec3(0.0); // blood on the player's clothes and boots, how dry the blood is, and a number that makes the stains of each piece different (limbs.gd)
+varying vec3 spot; // where on the gun or on the piece of clothing, in metres
 uniform vec4 pale : source_color = vec4(1.0); // this body's own skin,
 uniform vec4 dyed : source_color = vec4(1.0); // and cloth
 varying vec2 at;
@@ -210,6 +211,17 @@ void fragment() {
 			float hot = muzzle.w * exp(-max(back, 0.0) / (0.05 + 0.27 * muzzle.w)) * step(-0.05, back) * (1.0 - smoothstep(0.045, 0.1, beside)) * (0.78 + 0.44 * b) * (metal > 0.2 ? 1.0 : 0.25);
 			vec3 ember = mix(vec3(0.55, 0.015, 0.0), vec3(1.0, 0.27, 0.02), smoothstep(0.2, 0.5, hot));
 			shine += mix(ember, vec3(1.0, 0.74, 0.34), smoothstep(0.6, 0.95, hot)) * hot * hot * 2.6 * close;
+		}
+	}
+	if (soiled.x > 0.004) { // blood soaks into cloth in patches, with drops all around
+		vec3 c = floor((spot + 0.0037) / 0.0095);
+		float a = rnd(c.xy + c.z * 17.0 + soiled.z), b = rnd(c.yz * 3.0 + c.x * 29.0 + 5.0);
+		vec3 w = c + soiled.z * 7.0;
+		float cloud = 0.5 + 0.25 * (sin(w.x * 0.41 + sin(w.z * 0.27) * 2.1) * sin(w.y * 0.37 + w.z * 0.19 + 1.3) + sin(w.y * 0.83 + w.x * 0.61) * sin(w.z * 0.71 - w.x * 0.33));
+		if (cloud * 0.8 + a * 0.2 < soiled.x * 0.95 || a > 1.0 - soiled.x * 0.16) {
+			paint = mix(vec3(0.36, 0.004, 0.004), vec3(0.11, 0.018, 0.012), soiled.y) * (0.6 + 0.7 * b);
+			metal = 0.0;
+			rough = mix(0.22, 0.9, soiled.y);
 		}
 	}
 	if (flesh > 0.5) {

@@ -22,6 +22,8 @@ const Havoc := preload("res://game/havoc.gd")
 const HEAD_START := 6.0 # seconds
 const EACH := [6.3, 8.4] # seconds a floor takes to go: at the bottom, and high up
 const HIGH_UP := 9.0 # floors from there to there
+const USUAL := 9.0 # cells the player has to run on a floor. A longer way gets more time, up to LONGER times as much
+const LONGER := 1.7
 const BEHIND := 0.42 # floors the collapse likes to be behind the player: the far end of the player's floor goes when the player is halfway through
 const DROWNS := 2.3 # seconds you stay alive in the dust
 const SLOWEST := [0.68, 0.88] # the collapse never goes slower than this share, however far behind the player is: from floor 5, and from floor 15 on
@@ -44,6 +46,7 @@ var arena: Node3D
 var top := 1 # the floor the bell was rung on
 var t := 0.0
 var front := 0.0 # floors that have gone
+var ahead := 0.0 # cells from where the player came down to the nearest way on
 var how := "run" # run, slide (wayout.gd), out, buried
 var plans := {} # floor: what `plan_of` says
 var sites := {} # floor: the mason's
@@ -839,7 +842,7 @@ func come_on(delta: float) -> void:
 	var me = arena.player
 	var n: int = arena.wave
 	var mine := top - n + 0.9 * clampf(goes_at(n, arena.cell_of(me.position)), 0, 1)
-	var each: float = lerpf(EACH[0], EACH[1], clampf((top - front - 1) / HIGH_UP, 0, 1))
+	var each: float = lerpf(EACH[0], EACH[1], clampf((top - front - 1) / HIGH_UP, 0, 1)) * clampf(ahead / USUAL, 1, LONGER)
 	var pace := clampf(1 + (mine - front - BEHIND) * 4, lerpf(SLOWEST[0], SLOWEST[1], clampf((top - 5) / 10.0, 0, 1)), 5) if alone else 0.85
 	front += delta / each * pace
 	if front >= top - n + 1: # the floor has all gone, and the player with the floor
@@ -947,6 +950,7 @@ func arrive() -> void:
 	arena.city.raise_to(Arena.floor_y(maxi(ready_to, 1)), Arena.ground_plan(arena.tower_seed, maxi(ready_to, 1), 99))
 	arena.city.turn_to(Floors.weather(arena.tower_seed, n)) # the player should see how the tower leans
 	sites.erase(n)
+	ahead = plans[n].dist.get(arena.cell_of(arena.player.position), USUAL)
 	for c: Vector2i in plans[n].blocked:
 		arena.map[c] = " "
 		if arena.grid.is_in_boundsv(c):

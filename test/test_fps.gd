@@ -4296,6 +4296,19 @@ func guns() -> void:
 	var most: float = p.grime.blood
 	await frames(60 * 6)
 	check(p.grime.blood < most and p.grime.old > 0.3, "dries, and wears off (%.2f, %.2f)" % [p.grime.blood, p.grime.old])
+	# And on all the player wears, most on what is nearest
+	var boot: Dictionary = p.limbs.stains[["boot", 0]]
+	for of: Dictionary in p.limbs.stains.values():
+		of.blood = 0.0
+	a.spray(p.camera.global_position - p.camera.global_basis.z * 9, Vector3.BACK, 1.5)
+	var none: bool = p.limbs.stains.values().all(func(s): return s.blood == 0)
+	for k in 5:
+		a.spray(boot.on.global_position + p.limbs.legs[0][2].global_basis.x * 0.3, Vector3.UP, 1.0)
+	var bloody: Array = p.limbs.stains.values().map(func(s): return s.blood)
+	check(none and bloody.size() >= 10 and bloody.min() > 0 and boot.blood > p.limbs.stains[["upper", 1]].blood * 1.5, "blood gets on arms, legs and boots, and most where the enemy bleeds %s" % [bloody])
+	most = boot.blood
+	await frames(60 * 3)
+	check(boot.blood < most and boot.look.get_shader_parameter("soiled").x > 0 and p.limbs.legs[0][2].material_override == boot.look, "and wears off there, too (%.3f, %.3f)" % [boot.blood, most])
 	# At the last level the muzzle fire shows a picture. A gun that never stops shows the picture now and then, or the picture stands there like a ring
 	p.guns.assign([a.Guns.make("smg", 2)])
 	p.equip(0)

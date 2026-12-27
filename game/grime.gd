@@ -25,9 +25,12 @@ func _init(player: CharacterBody3D) -> void:
 
 # A body bleeds there.
 func splashed(at: Vector3, power: float) -> void:
+	if me.suit:
+		return
+	me.limbs.splashed(at, power)
 	var eye: Transform3D = me.camera.global_transform
 	var off := at - eye.origin
-	if me.suit or off.length() > NEAR or off.dot(-eye.basis.z) < 0:
+	if off.length() > NEAR or off.dot(-eye.basis.z) < 0:
 		return
 	blood = minf(blood + power * 0.27 * (1 - off.length() / NEAR), 0.9)
 	old = minf(old, maxf(old - power * 0.5, 0))
@@ -43,6 +46,7 @@ func step(delta: float) -> void:
 	rain = move_toward(rain, minf(pours * 1.4, 1), delta / SOAKS if pours > rain else delta * 0.12)
 	blood = maxf(blood - delta * lerpf(WEARS, WASHES, rain), 0)
 	tells(me.flash_mesh.global_position, me.aim_way(), 1 - arena.cover * 0.85)
+	me.limbs.dries(delta, rain)
 
 func tells(muzzle: Vector3, way: Vector3, sky: float) -> void:
 	var paint := Armory.paint()
