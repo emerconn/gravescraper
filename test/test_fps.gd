@@ -6553,6 +6553,9 @@ func under_walkways() -> void:
 				await physics_frame
 				stay.call(at)
 				p.rotation.y -= 0.004
+				if not is_instance_valid(c): # flown away
+					saw.append("gone")
+					break
 				if c.mood not in saw:
 					saw.append(c.mood)
 			check(saw.size() > 1, "or the crow drops in from the side, or gives up %s" % [saw])
