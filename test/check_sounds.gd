@@ -221,6 +221,25 @@ func encounter(a, which: String) -> bool:
 	p.rotation.y = 0
 	await create_timer(0.2).timeout
 	match which:
+		"nails", "unpin":
+			var arm = a.Graft.out_of_nothing(a, "runner" if which == "unpin" else "brute", p.position - p.basis.z * 1.4 + Vector3.UP * 0.5)
+			await create_timer(0.66).timeout
+			p.graft.takes(arm)
+			await create_timer(2.3).timeout
+			assert(p.graft.struck == 3 and p.graft.worn())
+			for cue in ["flip_arm", "catch_arm", "socket_drink", "socket_pop", "nail_in", "nail_home", "first_fist"]:
+				assert(cue in a.heard and cue not in a.Sfx.APPROACH, cue)
+			if which == "nails":
+				p.graft.wakes = 0
+				p.graft.next_twitch = 0.1
+				p.graft.next_mood = 0.73
+				await create_timer(4.3).timeout
+				assert("own_tendon" in a.heard and "feels_gun" in a.heard and "shake_arm" in a.heard)
+			Input.action_press("use")
+			await create_timer(1.23).timeout
+			Input.action_release("use")
+			await create_timer(0.78).timeout
+			assert("nail_back" in a.heard and "unseal_arm" in a.heard)
 		"miss", "duck", "plough":
 			var kind: String = {"miss": "walker", "duck": "runner", "plough": "brute"}[which]
 			var place := Vector3(18, 0, 14 if which == "duck" else 10 if which == "plough" else 8)

@@ -591,7 +591,7 @@ func wound(i: int, at: Vector3, power: int) -> void:
 	if i in [3, 5] and at.y > 0 and health > 0: # stone, but it isn't thick up there
 		cracked[i] = cracked.get(i, 0) + power
 		if cracked[i] > SHOULDER * minf(toughness(arena.wave), HARDEST) and not pieces[i].has("gone"):
-			arena.play("fissure", chest(), 1.2, 2)
+			arena.play("stone_socket", chest())
 			arena.burst(pieces[i].mesh.global_position, Color("ffd890"), 24)
 			sever(i, away() * 2.5 + Vector3.UP * 2)
 			lose(i)

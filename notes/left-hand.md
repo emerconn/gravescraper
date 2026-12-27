@@ -31,6 +31,8 @@ paths:
   - Your gun is in one hand meanwhile (`onehand.gd`), but it's never locked: it's laid across that arm to reload, and your right hand does what the left one always did (`cradling`, `swaps_hands`), with the gun's own reload. Your right hand drinks, too.
   - Friends are told what it's made of (`said`) only when that changes, and keep it for whoever they can't see yet (`wears` in `coop.gd`). Where both pieces are goes with your hands (`graft upper`, `graft lower` in `mate.gd`). What falls whole is sent as it is (`tells_lies`, `lies_too`), because from the pieces that are missing they'd only get half of it. Two people can't have the same one (`somebody_took`).
 
+- `--fight=nails,unpin` follows the kick, the arm going in, three nails and the grip on your gun. Keep the sounds of the graft out of `APPROACH`. Each nail rises in pitch going in and coming out.
+
 ## Files
 
 | File | What it does |

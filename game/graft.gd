@@ -232,7 +232,7 @@ class Loose extends Node:
 		var slow := b.linear_velocity.length() < 1.2
 		if lands and slow:
 			lands = false
-			arena.play("thud", b.position, randf_range(1.25, 1.5), -5)
+			arena.play("loose_hand", b.position, randf_range(0.93, 1.08))
 			if hops % 2 == 0:
 				arena.apart = true # friends see one of their own
 				arena.spray(shoulder(b), Vector3.UP * 0.8 - palm(b), 0.4)
@@ -772,18 +772,17 @@ func lives(delta: float) -> void:
 	if mood == "" and next_twitch <= 0: # a tendon
 		next_twitch = randf_range(1.6, 4.5)
 		points.speed += Vector3(randfn(0, 2.2), randf_range(0.5, 2.6), 0)
-		arena.play("twitch", null, randf_range(0.8, 1.1), -5)
+		arena.play("own_tendon", null, randf_range(0.83, 1.11))
 	if mood == "" and next_mood <= 0:
 		mood = "points" if finds_kin() and randf() < 0.65 else "feels"
 		mood_for = 0.0
-		arena.play("clench", null, 0.7, -1)
+		arena.play("own_knuckles")
 	if mood == "":
 		return
 	var was := mood_for
 	mood_for += delta
 	if mood == "feels" and was < 1.75 and mood_for >= 1.75: # it has it, and wants to see what it does
-		arena.play("glove", null, 0.7, 2)
-		arena.play("clench", null, 0.9, 1)
+		arena.play("feels_gun")
 		me.arms.speed += Vector3(-0.55, 0.25, 0.3)
 		points.speed += Vector3(0, -1.5, 0)
 	if mood == "points" and (not is_instance_valid(kin) or kin.health <= 0):
@@ -795,7 +794,7 @@ func lives(delta: float) -> void:
 		me.torso.speed.y += 0.9
 		hand.speed += Vector3(-0.8, -2.6, 0.6)
 		points.speed += Vector3(-2, -4, 0)
-		arena.play("sleeve", null, 0.8, 14)
+		arena.play("shake_arm")
 		arena.drip(tip, 0.25)
 
 # Whom it would like to be with: its own kind first.
@@ -825,7 +824,7 @@ func pulls(delta: float) -> void:
 		var at := n.global_position
 		arena.toss(n, me.camera.global_basis * Vector3(randf_range(-1, 1.5), randf_range(2.5, 4), -1.5) + me.velocity, "brass")
 		n.free()
-		arena.play("nail_slip", null, 0.9 + 0.12 * (3 - left.size()), 3)
+		arena.play("nail_back", null, 0.88 + 0.13 * (3 - left.size()))
 		if not is_stone(arm):
 			arena.spray(at, Vector3.UP + ahead() * 0.4, 0.8)
 		me.shake = maxf(me.shake, 0.4)
@@ -833,8 +832,7 @@ func pulls(delta: float) -> void:
 		me.body.speed += Vector3(0.1, 0.4, 0.4)
 		hand.speed += Vector3(0, 1.1, 0.7)
 	if left.size() <= 1:
-		arena.play("belly_hand", null, 1.15, 3)
-		arena.play("rip", null, 0.8, 1)
+		arena.play("unseal_arm")
 		me.body.speed += Vector3(0.4, 0.3, 1.3)
 		me.neck.speed += Vector3(1.2, -0.5, -0.5)
 		arena.hud.learn.call("torn")
@@ -861,7 +859,7 @@ func touches_wall(delta: float) -> void:
 		var grit = arena.burst(hit.position + hit.normal * 0.05, Color("8a8278") if not is_stone(arm) else Color("ffd890"), 5, 0.03)
 		grit.direction = hit.normal
 		if randf() < 0.5:
-			arena.play("grit", null, randf_range(0.7, 0.9), -9)
+			arena.play("graft_wall", null, randf_range(0.89, 1.08))
 
 # A smear, as long as it's wet: a few after each blow and no more, or your own trail would wipe out what you did up here (SPLATS).
 func stains(at: Vector3, normal: Vector3, size: float) -> void:
@@ -881,7 +879,7 @@ func drags(delta: float) -> void:
 	if not under:
 		return
 	stains(under.position + Vector3.UP * 0.01, Vector3.UP, randf_range(0.16, 0.34))
-	arena.play("gravel", null, randf_range(1.0, 1.2), -13) # at your own side. Never "drag" or "scrape" (APPROACH in sfx.gd): those are somebody coming up behind you
+	arena.play("graft_floor", null, randf_range(0.93, 1.09)) # at your own side. Never "drag" or "scrape" (APPROACH in sfx.gd): those are somebody coming up behind you
 	points.speed += Vector3(randfn(0, 0.6), randf_range(0.2, 1.0), 0)
 	var dust = arena.burst(under.position + Vector3.UP * 0.05, Color("6f675b"), 5, 0.07)
 	dust.direction = Vector3.UP
@@ -901,24 +899,23 @@ func put_on() -> void:
 		me.body.speed += Vector3(0.1, -0.5, 0.5)
 		me.neck.speed.x -= 0.6
 	if reached(STEPS.up):
-		arena.play("punt", null, 1.15, -2)
+		arena.play("flip_arm")
 		arena.spray(began[0].origin, Vector3.UP, 0.7)
 	if reached(STEPS.caught):
-		arena.play("cloth_grab", null, 0.85, 2)
+		arena.play("catch_arm")
 		me.body.speed.y -= 0.6
 	if reached((STEPS.caught + STEPS.inside) / 2): # in it goes
-		arena.play("belly_hand", null, 0.9, 3)
-		arena.play("gulp", null, 0.8, 1)
+		arena.play("socket_drink")
 		me.body.speed += Vector3(-0.3, 0.1, -0.7)
 		me.neck.speed += Vector3(-0.5, 0.4, 0.5)
 		me.shake = maxf(me.shake, 0.3)
 	if reached(STEPS.inside): # and all that was in there comes out at the other end
 		arena.spray(tip, me.camera.global_basis * points.at, 1.8)
-		arena.play("gut", null, 1.1)
+		arena.play("socket_pop")
 	for k in 3:
 		if reached(STEPS.nails[k] - 0.1):
 			add_nail(k)
-			arena.play("whip", null, 1.3, -6)
+			arena.play("butt_up")
 		if reached(STEPS.nails[k]):
 			drives_in(k)
 	if t >= takes_for():
@@ -929,10 +926,9 @@ func drives_in(k: int) -> void:
 	var n: Node3D = look.get_node("upper/more/nail%d" % k)
 	n.position.z += 0.115
 	var at: Vector3 = n.global_position
-	arena.play("hammer_blow", null, 1.25 + k * 0.08, -1)
-	arena.play("spike", null, 0.9 + k * 0.05, 2)
+	arena.play("nail_in", null, 0.89 + k * 0.13)
 	if k == 2:
-		arena.play("crack", null, 0.9)
+		arena.play("nail_home")
 	arena.spray(at, (Vector3.UP * 0.6 + ahead()).normalized(), 0.9)
 	var sparks = arena.burst(at, Color("ffd890"), 6, 0.016)
 	sparks.fastest = 4
@@ -954,7 +950,7 @@ func has_it() -> void:
 	me.holds.take("graft", self)
 	me.limbs.hold_on(palm, "fist")
 	arena.hud.learn.call("nailed")
-	arena.play("clench", null, 0.8, 3) # it shows it to you
+	arena.play("first_fist") # it shows it to you
 	points.speed += Vector3(-2.2, 5, 1.5)
 	hand.speed += Vector3(-0.6, 1.2, 0)
 	me.body.speed.y += 0.5
@@ -978,7 +974,7 @@ func let_go() -> void:
 	stuck = 0.0
 	mood = ""
 	if how == "taking":
-		arena.play("slip", null, 0.8, 2)
+		arena.play("half_on")
 		falls_off(me.basis * Vector3(-0.4, 1.2, -1.6))
 
 # When there's somebody to hit, or you've just got it, and never over what F is about to buy.
