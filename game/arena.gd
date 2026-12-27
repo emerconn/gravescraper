@@ -2754,7 +2754,8 @@ func listen(delta: float) -> void:
 		rain.bus = "World"
 		rain.volume_db = -60
 		rain.play()
-	var hurt := maxf(clampf(1 - (player.health - 10) / 35.0, 0, 1), maxf(player.fall.stunned, player.edge.worn()))
+	var injury := maxf(clampf(1 - (player.health - 10) / 35.0, 0, 1), player.edge.worn())
+	var hurt := maxf(injury, player.fall.stunned)
 	cover = move_toward(cover, float(shell != null and shell.is_covered(player.position)), delta * 1.6)
 	var site := Mason.site_of(level)
 	gloom = move_toward(gloom, float(site != null and site.how.has("dark")), delta * 1.6)
@@ -2797,11 +2798,17 @@ func listen(delta: float) -> void:
 				voices.append("rainpipe")
 			play(voices.pick_random(), player.position + where + Vector3.DOWN * 3, randf_range(0.79, 1.14))
 	faint = move_toward(faint, hurt, delta * 1.5)
-	drain()
+	drain(injury)
 
 # Colours and sounds go away when you're badly hurt.
-func drain() -> void:
+func drain(injury := 0.0) -> void:
 	var muffled := maxf(faint * 0.75, smoothstep(0, 0.7, player.fall.daze) if not over else 0.0)
+	# The pulse and pale colours last longer than the ringing. Let the player
+	# hear again while getting up, even with the heart still pounding.
+	var fall = player.fall
+	if not over and fall.stunned > 0:
+		var up := smoothstep(fall.FOURS[0], fall.TIMES.down.over, fall.t) if fall.how == "down" else 1.0
+		muffled = lerpf(muffled, minf(muffled, injury * 0.75), up)
 	if is_instance_valid(player.leech) and player.leech.on:
 		muffled = maxf(muffled, 0.91 * smoothstep(0.54, 0.66, player.leech.bite))
 	var k = city.kaboom

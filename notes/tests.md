@@ -35,6 +35,8 @@ How to run the suites is in [AGENTS.md](../AGENTS.md). This note says what each 
 
 - `--fight=storm --headphones` plays thunder close to the left, far to the right, across the sky and finally on the roof.
 
+- `--fight=hearing,braced` checks the World filter through a blast, standing, low health, healing and a change of floor during the ram's death. `faint` can stay high while the heart pounds. Check the actual filter too, as `chaos` does.
+
 ## Files
 
 | File | What the file does |

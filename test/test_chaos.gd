@@ -645,8 +645,10 @@ func back_to_normal(also := false) -> void:
 		wrong("the city is still dark", "dim %.2f" % a.city.dim)
 	if a.rush.hush > 0.05 or a.debt.still > 0.05:
 		wrong("the game is still quiet", "rush %.2f debt %.2f mood %s" % [a.rush.hush, a.debt.still, a.rush.mood])
-	if a.faint > 0.15 and p.health == p.max_health:
-		wrong("you still hear as if you were dying", "%.2f, daze %.2f" % [a.faint, p.fall.daze])
+	# A pounding heart can outlast the ringing. Check the actual World filter as well.
+	var cutoff: float = AudioServer.get_bus_effect(1, 1).cutoff_hz
+	if p.health == p.max_health and (a.faint > maxf(0.15, p.fall.stunned + 0.01) or cutoff < 20000 * pow(0.045, 0.15 * 0.75)):
+		wrong("hearing still muffled at full health", "%.0f Hz, faint %.2f, daze %.2f, stun %.2f" % [cutoff, a.faint, p.fall.daze, p.fall.stunned])
 	if not a.is_dark():
 		var lamps: Array = a.level.find_children("*", "OmniLight3D", true, false)
 		var out: Array = lamps.filter(func(l: OmniLight3D) -> bool: return a.rush.is_out(l))

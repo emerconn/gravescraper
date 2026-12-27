@@ -2133,6 +2133,52 @@ func encounter(a, which: String) -> bool:
 			await create_timer(0.64).timeout
 			p.click = 0.08
 			await create_timer(2.0).timeout
+		"hearing":
+			a.go_to_floor(5)
+			a.timer = INF
+			a.boss_due = false
+			a.to_spawn = 0
+			await frames(12)
+			var at: Vector3 = a.cell_center(a.area.get_center().x, a.area.get_center().y) + Vector3.UP * a.floor_y(5)
+			stand_at(a, p, at + Vector3.FORWARD * 5)
+			var ram = dummy(a, at, "boss")
+			ram.ground = at.y
+			ram.chief.age = 1.0
+			ram.charge = INF
+			ram.attack = INF
+			a.boss = ram
+			await frames(35)
+			var ears := AudioServer.get_bus_effect(1, 1) as AudioEffectLowPassFilter
+			assert(ears.cutoff_hz >= 19990)
+			p.fall.hit("down", Vector3.BACK)
+			await frames(72)
+			assert(p.health == p.max_health and a.faint > 0.5 and ears.cutoff_hz < 3000)
+			a.slay(ram)
+			await frames(10)
+			assert(ram in get_nodes_in_group("bowing") and "heart_stops" in a.heard)
+			a.go_to_floor(6)
+			a.timer = INF
+			await frames(3)
+			assert(not is_instance_valid(ram) and get_node_count_in_group("bowing") == 0)
+			await frames(610)
+			assert(p.fall.how == "" and p.health == p.max_health)
+			assert(p.fall.stunned > 0.5 and a.faint > 0.5 and ears.cutoff_hz >= 19990)
+			a.play("gun_pistol")
+			await frames(60)
+			p.health = 10
+			await frames(55)
+			assert(ears.cutoff_hz < 3000)
+			a.play("gun_pistol")
+			await frames(45)
+			p.health = p.max_health
+			await frames(55)
+			assert(ears.cutoff_hz >= 19990)
+			a.play("gun_pistol")
+			await frames(305)
+			assert(is_zero_approx(a.faint) and is_zero_approx(p.fall.daze) and ears.cutoff_hz >= 19990)
+			assert(AudioServer.get_bus_volume_db(1) == a.Sfx.WORLD_DB)
+			a.play("gun_pistol")
+			await frames(65)
 		"kaboom", "open", "braced", "crate", "wall":
 			var exposed := which in ["open", "braced"]
 			if which == "kaboom":
