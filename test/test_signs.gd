@@ -10,7 +10,7 @@ class Has extends RefCounted:
 func _initialize() -> void:
 	var a: Node3D = await new_game()
 	a.timer = INF
-	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["everywhere_at_once", "hanging_enemies", "never_on_each_other", "what_matters_now", "own_lines_only", "a_few_times", "tag_waits", "from_your_grave"]:
+	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["everywhere_at_once", "hanging_enemies", "never_on_each_other", "what_matters_now", "own_lines_only", "a_few_times", "tag_waits", "from_your_grave", "photographs"]:
 		clear(a)
 		await call(part, a, a.player)
 	a.free()
@@ -312,3 +312,81 @@ func from_your_grave(a, p) -> void:
 	p.fall.daze = 0.0
 	p.fall.lids = 1.0
 	await pause.call(false)
+
+# The best moments hang in the grave at the end (album.gd). Without a click there is no file, and here the file goes into a folder of the test.
+func photographs(a, p) -> void:
+	await on(a, p, 1)
+	var album = a.album
+	var folder := "user://photographs_%d" % OS.get_process_id()
+	check(album.folder.begins_with("user://"), "a test never writes among the player's pictures (%s)" % album.folder)
+	album.folder = folder
+	for old: Dictionary in album.photos.duplicate():
+		album.forget(old)
+	var die := func(many: int) -> void:
+		album.latest = {}
+		await frames(130)
+		for k in many:
+			dummy(a, p.position - p.basis.z * (5 + k * 0.4) + p.basis.x * (k - many / 2.0) * 0.6)
+		await frames(3)
+		for e in get_nodes_in_group("enemies"):
+			e.hurt(200000)
+		await frames(40)
+	var said := func() -> Array: return album.photos.map(func(m: Dictionary) -> String: return album.says(m))
+	p.camera.rotation.x = 0
+	await die.call(5)
+	check(said.call() == ["FLOOR 1. FIVE AT ONCE"], "five at once are a picture %s" % [said.call()])
+	await die.call(3)
+	check(said.call() == ["FLOOR 1. FIVE AT ONCE"], "three later on are not a better picture, and never two alike %s" % [said.call()])
+	await die.call(7)
+	check(said.call() == ["FLOOR 1. SEVEN AT ONCE"], "but seven are, instead of the five %s" % [said.call()])
+	p.rotation.y += PI
+	album.sees("bang", 60, "BEHIND THE PLAYER", p.position + p.basis.z * 5, 0.1)
+	await frames(60)
+	check(album.photos.size() == 1, "nothing the player doesn't see is on a picture")
+	for k in 9:
+		await frames(130)
+		album.sees("moment %d" % k, 10 + k, "NUMBER %d" % k)
+		await frames(5)
+	check(album.photos.size() == album.MOST and album.photos.size() + album.blanks.size() == album.MOST + 1 and album.photos.map(func(m: Dictionary) -> float: return m.worth).min() == 14, "only the best %d stay, and no print gets lost %s" % [album.MOST, said.call()])
+	a.game_over()
+	check(album.photos.size() == album.MOST and album.photos[-1].what == "last", "the last moment is always there %s" % [said.call()])
+	a.hud.lie_down()
+	var g = a.hud.grave
+	a.need_mouse = true
+	a.playing = false
+	g.open("death")
+	g.t = g.FALLS[1]
+	for i in 420:
+		await process_frame
+	check(album.photos.all(func(m: Dictionary) -> bool: return m.on.visible and "spot" in m) and not g.legend.any(func(n: Node3D) -> bool: return n.visible), "all pictures hang in the grave, and the list of keys makes room")
+	var picture := Image.create_empty(64, 40, false, Image.FORMAT_RGBA8)
+	picture.fill(Color.RED)
+	album.photos[2].picture = ImageTexture.create_from_image(picture)
+	var point := func(how := "") -> void:
+		var e: InputEvent = InputEventMouseButton.new() if how else InputEventMouseMotion.new()
+		if how:
+			e.button_index = MOUSE_BUTTON_LEFT
+			e.pressed = how == "press"
+		e.position = g.eye.unproject_position(g.to_global(g.walls[1] * Vector3(album.photos[2].at.x, album.photos[2].at.y, 0)))
+		e.global_position = e.position
+		root.push_input(e, true)
+	for k in 3:
+		point.call()
+		for i in 40:
+			await process_frame
+	var close: float = album.photos[2].on.position.distance_to(g.eye.position)
+	check(g.over == album.photos[2].spot and close < 1.0, "the picture under the mouse comes closer (%.2f m)" % close)
+	check(not DirAccess.dir_exists_absolute(folder), "without a click there is no file")
+	point.call("press")
+	point.call("release")
+	for i in 60:
+		await process_frame
+	var files := DirAccess.get_files_at(folder)
+	check(files.size() == 1 and album.says(album.photos[2]) == "KEPT", "a click keeps the picture %s" % [files])
+	check(files and Image.load_from_file(folder.path_join(files[0])).get_size() == Vector2i(64, 40), "as large as the picture is")
+	check(a.over and album.photos.size() == album.MOST, "and doesn't start the game")
+	for file in files:
+		DirAccess.remove_absolute(folder.path_join(file))
+	DirAccess.remove_absolute(folder)
+	a.need_mouse = false
+	a.playing = true

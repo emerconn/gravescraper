@@ -18,6 +18,7 @@ const RUST := Color("b40d0a") # the red of blood: any brighter, or with more yel
 const CLAY := Color("e6d3a8") # fresh scratches
 const DIM := Color("a5977a")
 const WET := Color("d8100c")
+const INK := Color("2b1c12") # on something pale
 const RISES := 1.9 # seconds from lying there to standing on the roof
 const ABOVE := 11.0 # metres over your head, where you come over the edge
 const FALLS := [1.0, 2.05] # after you died: when you go over the edge, and when you hit the bottom
@@ -59,6 +60,7 @@ var landed := false
 var stone_down := 0.0
 var waits := false # the grave lies there while the player comes down the front of the tower (wayout.gd)
 var writing: Array[Node3D] = [] # everything written on the walls
+var legend: Array[Node3D] = [] # the keys and the tower's number, where the photographs come to hang (album.gd)
 var strewn: Strewn # the enemies the player threw off, who lie around the grave
 var from := Vector3.ZERO # where you died
 var slab: Node3D # the code, cut into the stone
@@ -293,7 +295,7 @@ func write_walls() -> void:
 	for i in hud.KEYS.size(): # three rows of four
 		var k: Array = hud.KEYS[i]
 		var at := Vector2(-1.0 + i % 4 * 0.6, 0.88 - i / 4 * 0.145)
-		var name := written(k[0], 0.052, Color("2b1c12"))
+		var name := written(k[0], 0.052, INK)
 		var wide := maxf(Letters.signs.get_string_size(k[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 48).x * name.pixel_size + 0.05, 0.1)
 		at.x -= 0.14
 		put(1, at + Vector2(wide / 2, 0), Arena.mesh_box(Vector3(wide, 0.1, 0.03), Arena.glow(Color("c9bd9a"), 0.25)), 0.0)
@@ -301,6 +303,7 @@ func write_walls() -> void:
 		var what := written(k[1], 0.05, CLAY)
 		what.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		put(1, at + Vector2(wide + 0.03, 0), what)
+	legend = writing.slice(writing.find(hint))
 	# On your left, four things to pull along a groove.
 	slider(0.34, 1.32, hud.sensitivity, "MOUSE", func(v: float) -> String: return "%.1f" % v, "eye")
 	slider(0.34, 1.055, hud.movement, "VIEW MOVEMENT", func(v: float) -> String: return "%d%%" % roundi(v * 100), "coffin")
@@ -787,6 +790,8 @@ func _process(delta: float) -> void:
 		tell(delta)
 	elif how == "out":
 		come_to_light(delta)
+	if how in ["death", "out"]:
+		arena.album.hangs(self, delta)
 	hear(delta)
 	arena.air.ambient_light_energy = GLOOM # city.gd puts the light back
 	clear_eyes(delta)
@@ -1015,7 +1020,7 @@ func react(delta: float) -> void:
 	over = {}
 	if not is_written():
 		return
-	var there := [on_wall(0), Vector2.ZERO, on_wall(2)]
+	var there := [on_wall(0), on_wall(1), on_wall(2)]
 	for s in spots:
 		if held == s or not held and s.area.has_point(there[s.wall]) and s.name.text: # one that says nothing isn't there
 			over = s
@@ -1024,7 +1029,7 @@ func react(delta: float) -> void:
 	Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if over else Input.CURSOR_ARROW)
 	for s in spots:
 		s.warm = move_toward(s.warm, float(s == over), delta * 7)
-		s.name.modulate = CLAY.lerp(WET, s.warm)
+		s.name.modulate = s.get("ink", CLAY).lerp(WET, s.warm)
 		if s.has("use"):
 			s.name.text = s.text.call()
 			s.line.scale.x = 0.55 + 0.45 * s.warm

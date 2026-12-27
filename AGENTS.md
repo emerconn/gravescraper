@@ -76,7 +76,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 | [shops](notes/shops.md) | Money, shops, upgrades, and what you carry in your pockets (drones, the Apache, the iron coffin) | `shop` `perks` `soda` `target` `offer` `kit` `quad` `dart` `pit` `judge` `gunship` `flare` `mech` `mech_look` `vise` `pane` |
 | [together](notes/together.md) | Playing together | `coop` `net` `mate` `web/worker.js` `test/test_coop.gd` |
 | [tower](notes/tower.md) | A friend with a phone is the tower | `haunt` `stone_hand` `phone` `qr` `web/tower.html` `web/tower.js` `test/test_tower.gd` |
-| [display](notes/display.md) | What you see that is not the world: the display, tags, the menu in your grave, letters | `hud` `signs` `eyes` `sight` `chest` `grave` `letters` `console` |
+| [display](notes/display.md) | What you see that is not the world: the display, tags, the menu in your grave, letters | `hud` `signs` `eyes` `sight` `chest` `grave` `letters` `console` `album` |
 | [speed](notes/speed.md) | Frame rate, loading and threads. Read this before you add an effect, a shader, or anything there are many of | `bits` `export_presets.cfg` `project.godot` `test/film.mjs` `test/spikes*.gd` |
 | [hosting](notes/hosting.md) | The apps, the workflow that builds the apps, and the server where friends meet | `web/**` `build.sh` `Dockerfile` `.github/workflows/build.yml` |
 | [tests](notes/tests.md) | The tests: what each suite does, and how to run many | `test/**` `test.sh` `.github/workflows/test.yml` |

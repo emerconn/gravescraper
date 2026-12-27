@@ -64,6 +64,7 @@ const Toll := preload("res://game/toll.gd")
 const Target := preload("res://game/target.gd")
 const Pools := preload("res://game/pools.gd")
 const Bounce := preload("res://game/bounce.gd")
+const Album := preload("res://game/album.gd")
 const Feud := preload("res://game/feud.gd")
 
 const COLS := 18 # that every floor has, around the stairs. Floors.area has the real size.
@@ -283,6 +284,7 @@ var splats := MultiMeshInstance3D.new() # all splats at once, because each separ
 var splat_count := 0
 var pools := Pools.new(self) # the blood on this floor
 var bounce := Bounce.new(self) # the light that bounces there
+var album := Album.new() # photographs of the best moments, for the player's grave
 var playing := false # not paused
 var moonlight: DirectionalLight3D # and lightning. A second sun would mean compiling every shader again, in the middle of a fight
 var loaded := false # the first picture is there
@@ -342,6 +344,8 @@ func _ready() -> void:
 	game.add_child(carriers)
 	rush.arena = self
 	game.add_child(rush)
+	album.arena = self
+	game.add_child(album)
 	build_splats()
 	rest = Rest.new(self)
 	rest.smears.material_override = splats.material_override
@@ -536,6 +540,7 @@ func warm_up() -> void:
 		all.add_child(c)
 		c.remove_from_group("shops")
 	all.add_child(Shop.Hole.warm())
+	all.add_child(album.sample())
 	for id: String in Player.Fire.ALL:
 		for level in 3:
 			Player.Fire.shape(id, level, Color(Guns.make(id, level).stats.glow))
@@ -2499,6 +2504,7 @@ func enemy_died(e: Enemy) -> void:
 	alive -= 1
 	rest.died(e)
 	rush.died(e)
+	album.died(e)
 	if coop:
 		coop.gone(e)
 	if has("rob"):
@@ -2533,6 +2539,7 @@ func power_up(kind: String) -> void:
 # from: which way the warhead comes, if the way is already decided. There's only one warhead for all players.
 func kaboom(from: Variant = null) -> void:
 	city.kaboom.begin(from)
+	album.kaboom()
 	timer = maxf(timer, City.Kaboom.ARRIVES + player.fall.TIMES.down.over + 1) # nobody new until you stand again
 	awe = City.Kaboom.ARRIVES + City.Kaboom.RETURNS + (0.0 if not coop else player.fall.TIMES.down.over - City.Kaboom.RETURNS + AWE) # with friends the wait is as long as if a player had been thrown down
 	if from == null and coop:
@@ -2573,6 +2580,7 @@ func within(from: Vector3, most: float) -> Array:
 
 func game_over() -> void:
 	over = true
+	album.ends()
 	Sfx.vacuum()
 	play("all_down" if coop and player.down else "die")
 
@@ -3242,6 +3250,7 @@ func explode(at: Vector3, reach: float, sound := "") -> void:
 
 func show_blast(at: Vector3, reach: float, sound: String) -> void:
 	mist.sweep(at, reach * 1.3)
+	album.bang(at, reach)
 	player.edge.blast(at, reach)
 	if sound:
 		play(sound, at)
