@@ -40,6 +40,7 @@ var idle := 1.5 # seconds until it does something else than throwing
 var bait: Node3D
 var clubbed: Node3D
 var sack: MeshInstance3D
+var linen: Dictionary # its blocks, like those of a body part
 var apron: MeshInstance3D
 var guts: Array[Node3D] = []
 var hook: Hook
@@ -66,7 +67,11 @@ func _ready() -> void:
 	hunch = 0.35
 	carry = 3
 	hull.shape.radius = 0.6
-	sack = Bodies.prop("sack", Giants.sack())
+	linen = Giants.sack().duplicate()
+	sack = MeshInstance3D.new()
+	sack.mesh = linen.mesh
+	sack.material_override = skin
+	linen.mesh = sack
 	pieces[1].mesh.add_child(sack)
 	for e in eyes: # out through the holes
 		e.position.z = -0.272
@@ -515,7 +520,11 @@ func bare_head(quietly := false) -> void:
 		var from: Transform3D = sack.global_transform
 		arena.spray(from.origin, -basis.z, 1.8)
 		arena.play("rip", from.origin, 0.7, 6)
-	tear_off(sack, quietly)
+		arena.add_gib(linen, null, basis.x * 4 * spun + Vector3.UP * 5 + basis.z)
+	sack.queue_free()
+	for e in eyes: # no holes to look out through
+		e.position.z = -0.215
+	maims(1, 1, quietly)
 
 func tear_off(what: MeshInstance3D, quietly: bool) -> void:
 	if not quietly:
@@ -530,6 +539,9 @@ func burst_belly(quietly := false) -> void:
 	if guts:
 		return
 	bare_head(quietly)
+	if ending < 0:
+		maims(1, 2, quietly)
+		eyes[0].hide()
 	tear_off(apron, quietly)
 	var chest := pieces[0]
 	for k in 4:
@@ -833,6 +845,15 @@ class Hook extends Node3D:
 
 # --- Being hurt, and dying ---
 
+# What's in the sack gets hurt as well.
+func scar(i: int, at: Vector3, power: int) -> int:
+	if i == 1 and is_instance_valid(sack) and not sack.is_queued_for_deletion():
+		if Scars.hit(linen, kind, "sack", at * 1.25, 0.11, lost_share() * 1.6):
+			linen.erase("torn")
+			linen.erase("shed")
+			draw_again(linen)
+	return super(i, at, power)
+
 func swept(way: Vector3) -> void:
 	drop()
 	super(way)
@@ -870,12 +891,14 @@ func last_steps(before: float, delta: float) -> void:
 		arena.play("kneel", position, 0.65, 4)
 		puff(position, 1.6)
 		chief.quake(position, 1.2)
+	if before < 3.0 and ending >= 3.0: # and its head too
+		maims(1, 3, false, 2)
 	if ending >= 3.6:
 		arena.play("butcher_end", position)
 		for k in 6:
 			arena.spray(middle(), (Vector3(randfn(0, 1), randf_range(0.2, 1), randfn(0, 1))).normalized(), 3.0)
+		bursts_head()
 		falls_down(-basis.z * 3.5 + Vector3.UP * 2)
-		sever(1, Vector3.UP * 7 + basis.x * 2 * spun)
 
 # Two bytes: whether it's on all six and sways, and how far along its throw is.
 func shows() -> Array:

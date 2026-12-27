@@ -65,7 +65,7 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 | [kinds](notes/kinds.md) | Parasites, crows, the bloated, gargoyles, spitters, summoners and necromancers | `leech` `stab` `maw` `crow` `flock` `floater` `downpour` `gargoyle` `rites` `revival` `orb` |
 | [heap](notes/heap.md) | What you shoot off crawls to a grave, and what climbs out of it | `rest` `heap` |
 | [carriers](notes/carriers.md) | Those who wear what you want: the warhead, the belts, the axe, and what sticks in a boss | `carrier` `gear` `warhead` `belts` `axe` `prize` |
-| [bosses](notes/bosses.md) | The four bosses | `boss` `ram` `hurler` `climber` `wheel` `giants` `wreck` |
+| [bosses](notes/bosses.md) | The four bosses | `boss` `ram` `hurler` `climber` `wheel` `giants` `scars` `wreck` |
 | [waydown](notes/waydown.md) | The way down: a dead boss's bell, and the tower coming down after you | `toll` `collapse` `havoc` `ruins` `wayout` |
 | [fights](notes/fights.md) | The shape of a fight: tides, the bell, the last one, those upstairs, and how hard it is | `rush` `stage` `bell` `above` `danger` `astray` |
 | [player](notes/player.md) | You: how you move, your body, your arms | `player` `limbs` |

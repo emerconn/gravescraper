@@ -971,14 +971,11 @@ func changes(phase: int, fresh: bool) -> void:
 	if gone_eye < 0:
 		gone_eye = 1
 		eyes[1].hide()
-		Gore.carve(pieces[HEAD], Vector3(0.24, 0.12, -0.42), 0.16)
-	Gore.carve(pieces[HEAD], Vector3(-0.32, 0.38, -0.3) if phase == 1 else Vector3(0.32, 0.36, 0.1), 0.22)
+	maims(HEAD, phase, fresh, 7)
+	maims(JAW, phase, fresh, 2)
 	Gore.carve(pieces[CHEST], Vector3(0.4, 0.1, -0.4) if phase == 1 else Vector3(-0.45, -0.1, -0.4), 0.3)
-	for i: int in [HEAD, CHEST]:
-		pieces[i].erase("torn")
-		pieces[i].full = maxi(pieces[i].cells.count(1), 1)
-		pieces[i].left = 1.0
-		redraw(i)
+	pieces[CHEST].erase("torn")
+	redraw(CHEST)
 	for e in eyes:
 		e.material_override = Arena.glow(Color("ff7a2a") if phase == 1 else Color("ff2412"), 4)
 	if fresh or not lives_here():
@@ -1016,8 +1013,12 @@ func is_arm(i: int) -> bool:
 func is_head(_at: Vector3) -> bool:
 	return false
 
-func knock(_i: int, _at: Vector3, _power: int) -> void:
-	pass
+func part_name(i: int) -> String:
+	return {CHEST: "chest", HEAD: "head", JAW: "jaw"}.get(i, "limb")
+
+func knock(i: int, _at: Vector3, power: int) -> void: # its head goes with the shot
+	if i in [HEAD, JAW]:
+		head_speed = (head_speed + away() * clampf(power / 45.0, 0.3, 2.5)).limit_length(5)
 
 func wound(i: int, at: Vector3, power: int) -> void:
 	touched_part = i
@@ -1102,7 +1103,12 @@ func show_wound(i: int, at: Vector3, power: int, from: Vector3) -> void:
 	if i >= pieces.size() or pieces[i].has("gone"):
 		return
 	hit_from = from
-	Gore.carve(pieces[i], at, clampf(0.14 + power * 0.0011, 0.15, 0.3) * 0.6)
+	if is_tough(i):
+		scar(i, at, power)
+		if lives_here():
+			knock(i, at, power)
+	else:
+		Gore.carve(pieces[i], at, clampf(0.14 + power * 0.0011, 0.15, 0.3) * 0.6)
 	pieces[i].erase("torn")
 	arena.spray(pieces[i].mesh.global_transform * at, away(), clampf(0.25 + power * 0.008, 0.3, 1.5))
 	redraw(i)
@@ -1125,6 +1131,12 @@ func die() -> void:
 		s[0].collision_layer = 0
 	position = spot(3.5, 0, 0) # what it leaves lies on the roof
 	arena.play("falls", head_at)
+	maims(HEAD, 3, false, 9)
+	if not pieces[JAW].has("gone"): # that stays on the roof
+		arena.add_gib(pieces[JAW], null, -out() * 7 + Vector3.UP * 5)
+		pieces[JAW].gone = true
+		pieces[JAW].left = 0.0
+		pieces[JAW].mesh.hide()
 	begin("dies")
 	set_physics_process(true)
 	arena.enemy_died(self)

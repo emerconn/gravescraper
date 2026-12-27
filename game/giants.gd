@@ -161,6 +161,7 @@ static func work_out(name: String, size: Vector3, d: Vector3i, painter: Callable
 static func make_all() -> void:
 	ahead = true
 	choir()
+	sack()
 	for part: String in ["chest", "head", "jaw", "palm", "finger", "tip", "fore0", "fore1", "upper0", "upper1", "thigh0", "thigh1", "shin0", "shin1", "hips"]:
 		titan(part)
 	ahead = false
@@ -225,21 +226,35 @@ static func butcher(part: String, p: Vector3, s: Dictionary, rng: RandomNumberGe
 
 # --- What they wear. Boxes: [colour, size, middle, turn] ---
 
-static func sack() -> Array:
-	var cloth := ["6e5f42", "615339", "786848"]
-	var all := []
-	for k in 5: # it bulges, and is tied at the neck
-		var w: float = [0.4, 0.5, 0.53, 0.48, 0.34][k]
-		all.append([cloth[k % 3], Vector3(w, 0.12, w), Vector3(0.012 * (k % 2), -0.2 + k * 0.112, 0.01), Vector3(0, 0.12 * (k - 2), 0)])
-	all.append(["54472f", Vector3(0.18, 0.12, 0.16), Vector3(0.05, 0.33, 0.04), Vector3(0.2, 0, 0.5)])
-	all.append(["241a10", Vector3(0.47, 0.05, 0.47), Vector3(0, -0.19, 0.01)])
-	for side: float in [-1, 1]:
-		all.append(["070404", Vector3(0.15, 0.11, 0.03), Vector3(side * 0.105, 0.055, -0.262), Vector3(0, 0, side * -0.25)])
-		all.append(["200605", Vector3(0.05, 0.2, 0.032), Vector3(side * 0.12, -0.08, -0.262)]) # it cries that
-	for k in 7: # where its mouth should be, it's sewn shut
-		all.append(["150c08", Vector3(0.016, 0.075, 0.03), Vector3((k - 3) * 0.05, -0.125 - absf(k - 3.0) * -0.008, -0.27), Vector3(0, 0, (k % 3 - 1) * 0.3)])
-	all.append(["2c0807", Vector3(0.36, 0.022, 0.03), Vector3(0, -0.12, -0.266)])
-	return all
+# Over the hurler's head, and nothing in it: shoot a hole in it and you see who's in there. It bulges, and is tied at the neck.
+static func sack() -> Dictionary:
+	const FORM := [[-0.36, 0.22], [-0.24, 0.265], [-0.19, 0.245], [-0.1, 0.27], [0.04, 0.285], [0.16, 0.27], [0.25, 0.2], [0.29, 0.1], [0.36, 0.09]] # how high, and how wide there
+	return sculpt("sack", Vector3(0.56, 0.7, 0.56), Vector3i(17, 21, 17), func(p: Vector3, c: Vector3i, rng: RandomNumberGenerator) -> Variant:
+		var q := p * Vector3(0.28, 0.35, 0.28)
+		var wide := 0.0
+		for k in FORM.size() - 1:
+			if q.y >= FORM[k][0] and q.y <= FORM[k + 1][0]:
+				wide = lerpf(FORM[k][1], FORM[k + 1][1], (q.y - FORM[k][0]) / (FORM[k + 1][0] - FORM[k][0]))
+		if q.y > 0.27: # the end of it flops over
+			q.x -= 0.05
+		if pow(absf(q.x) / wide, 3) + pow(absf(q.z) / wide, 3) > 1.05 or absf(q.x) < 0.2 and absf(q.z) < 0.21 and q.y < 0.225:
+			return null
+		var side := absf(q.x)
+		if q.z < -0.17:
+			if absf(side - 0.105) < 0.066 and absf(q.y - 0.055) < 0.045:
+				return null # it looks out through these
+			if absf(side - 0.105) < 0.09 and absf(q.y - 0.055) < 0.075:
+				return Color("2c2114")
+			if absf(side - 0.12) < 0.028 and q.y < 0.0 and q.y > -0.17 - 0.04 * (c.x % 2): # it cries that
+				return Color("3a0906")
+			if absf(q.y + 0.115) < 0.018 and side < 0.17 or side < 0.18 and absf(q.y + 0.115) < 0.055 and c.x % 3 == 2: # where its mouth should be, it's sewn shut
+				return Color("150c08") if c.x % 3 == 2 else Color("2c0807")
+		if absf(q.y + 0.2) < 0.02:
+			return Color("241a10")
+		if q.y < -0.22 and rng.randf() < 0.45:
+			return Color("36100b")
+		var fold := sin(atan2(q.x, q.z) * 9 + q.y * 6)
+		return [Color("6e5f42"), Color("615339"), Color("786848")][c.y / 3 % 3] * (0.72 if fold < -0.55 else 1.0) * rng.randf_range(0.9, 1.05), {stuff = Gore.LINEN})
 
 static func apron() -> Array:
 	var all := [["20160f", Vector3(0.74, 0.66, 0.035), Vector3(0, -0.16, -0.44)], ["20160f", Vector3(0.42, 0.24, 0.035), Vector3(0, 0.26, -0.4), Vector3(0.12, 0, 0)], ["180f0a", Vector3(0.62, 0.34, 0.03), Vector3(0, -0.6, -0.4), Vector3(0.15, 0, 0)],
@@ -267,7 +282,12 @@ static func hook() -> Array:
 
 # All of it, so none of it has to be put together in the middle of a fight.
 static func wear() -> Dictionary:
-	return {bell = bell(), bell0 = bell(0), bell1 = bell(1), crosses = crosses(), shackles = shackles(), sack = sack(), apron = apron(), hooks = hooks(), hook = hook(), girders = girders(), spike = spike(), heart = heart()}
+	return {bell = bell(), bell0 = bell(0), bell1 = bell(1), crosses = crosses(), shackles = shackles(), apron = apron(), hooks = hooks(), hook = hook(), girders = girders(), spike = spike(), heart = heart(), nerve = nerve()}
+
+# What one of the ram's eyes hangs on, down from its socket.
+static func nerve() -> Array:
+	return [["6a1512", Vector3(0.045, 0.045, 0.04), Vector3(0, 0, 0)], ["8c2620", Vector3(0.024, 0.05, 0.024), Vector3(0.004, -0.04, -0.01)], ["5a0f10", Vector3(0.022, 0.05, 0.022), Vector3(-0.003, -0.08, -0.018)], ["8c2620", Vector3(0.026, 0.045, 0.026), Vector3(0.008, -0.12, -0.026)],
+		["b5a58c", Vector3(0.085, 0.075, 0.05), Vector3(0.012, -0.165, -0.015)], ["7a1512", Vector3(0.03, 0.02, 0.052), Vector3(-0.022, -0.137, -0.016)]]
 
 static func heart() -> Array:
 	return [[Arena.glow(Color("ff3a18"), 2.6), Vector3(0.2, 0.22, 0.16), Vector3.ZERO], [Arena.glow(Color("ff6a28"), 3.2), Vector3(0.12, 0.14, 0.2), Vector3(0.05, 0.03, 0)], ["5a0f10", Vector3(0.09, 0.14, 0.12), Vector3(-0.09, 0.08, 0)], ["5a0f10", Vector3(0.05, 0.2, 0.05), Vector3(0.04, 0.18, 0.02)]]
@@ -505,7 +525,7 @@ static func eyeball() -> Dictionary: # it looks along -z
 				return Color("2a0a06")
 		if absf(sin(atan2(p.y, p.x) * 5 + off * 4)) < 0.16 * off + 0.04: # veins
 			return Color("7a1512")
-		return Color("a89f86") * (0.8 - 0.25 * off), {stuff = 0, wet = true})
+		return Color("a89f86") * (0.8 - 0.25 * off), {stuff = Gore.JELLY, wet = true})
 
 static func lid(up: bool) -> Dictionary: # half a shell. Its hinge is the middle of the eye
 	return sculpt("lid%d" % int(up), LID[0], LID[1], func(p: Vector3, _c: Vector3i, rng: RandomNumberGenerator) -> Variant:

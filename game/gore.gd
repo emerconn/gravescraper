@@ -7,11 +7,14 @@ extends RefCounted
 # root is zero for the chest and hips, which hold together around their middle, and otherwise points to the end that's attached.
 # Once damaged it also has cells (1 for each block still there), left (share remaining), box (bounds of what's left),
 # torn (blocks the last hits knocked out) and cuts (planes, in the mesh's space, that slice the blocks; what's under them stays).
+# A boss's has more (scars.gd): paint of its own, and under (what some blocks look like inside, where that was painted by hand).
 
 const Tint := preload("res://game/tint.gd")
 const BLOCK := 0.055 # about how big they are
 const SIDES := [Vector3i.RIGHT, Vector3i.LEFT, Vector3i.UP, Vector3i.DOWN, Vector3i.BACK, Vector3i.FORWARD]
-const INSIDES := [Color(0.5, 0.055, 0.06, Tint.WET), Color(0.66, 0.59, 0.44, Tint.BONE), Color(0.56, 0.3, 0.34, Tint.WET), Color(0.54, 0.55, 0.52, Tint.DRY)] # flesh, bone, brain, stone
+const INSIDES := [Color(0.5, 0.055, 0.06, Tint.WET), Color(0.66, 0.59, 0.44, Tint.BONE), Color(0.56, 0.3, 0.34, Tint.WET), Color(0.54, 0.55, 0.52, Tint.DRY), Color(0.17, 0.125, 0.08, Tint.DRY), Color(0.58, 0.2, 0.035, Tint.WET)] # flesh, bone, brain, stone, linen, what's in an eye
+const LINEN := 4 # for `stuff`
+const JELLY := 5
 const DARK := [0.45, 0.62, 0.8, 1.0, 1.25, 0.55, 0.9, 0.7, 1.1, 0.5, 0.85] # and flesh isn't the same all the way through
 const STAIN := Color(0.27, 0.025, 0.035, Tint.WET) # what's left of the skin around a hole
 
@@ -59,7 +62,7 @@ static func grid(d: Vector3i) -> Dictionary:
 
 # Everything a mesh is made from, copied, so the piece can go on changing.
 static func snapshot(piece: Dictionary, cells: PackedByteArray) -> Dictionary:
-	return {dims = piece.dims, size = piece.size, solid = piece.solid, paint = piece.paint, root = piece.root, brain = piece.has("brain"), stuff = piece.get("stuff", -1), cuts = piece.get("cuts", []).duplicate(), cells = cells.duplicate(), grid = grid(piece.dims)}
+	return {dims = piece.dims, size = piece.size, solid = piece.solid, paint = piece.paint if not piece.has("sore") else piece.paint.duplicate(), root = piece.root, brain = piece.has("brain"), stuff = piece.get("stuff", -1), cuts = piece.get("cuts", []).duplicate(), under = piece.get("under", {}), cells = cells.duplicate(), grid = grid(piece.dims)}
 
 static var at_once := false # for the tests, which count frames, and would depend on how fast the computer is
 
@@ -512,7 +515,8 @@ static func arrays(piece: Dictionary) -> Array:
 		var m := Vector3(side) * half
 		outs.append(Vector3(side))
 		corners.append_array([m - u - v, m + u - v, m + u + v, m - u + v])
-	var bleeds: bool = piece.stuff < 1
+	var bleeds: bool = piece.stuff < 1 or piece.stuff == JELLY
+	var under: Dictionary = piece.under
 	var order := PackedInt32Array()
 	var at := cells.find(1)
 	while at >= 0:
@@ -543,7 +547,7 @@ static func arrays(piece: Dictionary) -> Array:
 				faces.append([PackedVector3Array([mid + corners[q], mid + corners[q + 1], mid + corners[q + 2], mid + corners[q + 3]]), outs[k], layer])
 				continue
 			if layer and raw.a == 0:
-				raw = raw_of(piece, at, places[at])
+				raw = raw_of(piece, at, places[at]) if at not in under else under[at]
 			var color: Color = raw if layer else skin
 			var out := outs[k]
 			var first := points.size()
@@ -553,7 +557,7 @@ static func arrays(piece: Dictionary) -> Array:
 				colors.append(color)
 			order.append_array([first, first + 2, first + 1, first, first + 3, first + 2])
 		if cuts:
-			raw = raw_of(piece, at, places[at])
+			raw = raw_of(piece, at, places[at]) if at not in under else under[at]
 			for face: Array in sliced(faces, cuts):
 				var layer: int = face[2]
 				if layer < 0:

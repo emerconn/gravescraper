@@ -16,6 +16,7 @@ const Boss := preload("res://game/boss.gd")
 const GetUp := preload("res://game/getup.gd")
 const Brink := preload("res://game/brink.gd")
 const Headlong := preload("res://game/headlong.gd")
+const Scars := preload("res://game/scars.gd")
 # Pieces: chest, head, then left thigh, left upper arm, right thigh, right upper arm, then the hips, then what hangs
 # from those thighs and arms in the same order: shin with foot, forearm with hand. Slicing adds halves at the end.
 const HIPS := 6
@@ -56,7 +57,6 @@ const BRUTE := {size = 1.32, wind_up = 0.72, tough = 0.55, rage = 0.4, fast = 2.
 const FREEZE_TIME := 5.0
 const HELD_TIME := 4.0
 const LOSE := [0.35, 0.45, 0.65, 0.6, 0.65, 0.6, 0.4, 0.6, 0.5, 0.6, 0.5, 0.6, 0.6, 0.5, 0.5] # a part is lost below this share of itself; same order as pieces
-const BOSS_LEAST := 0.7 # bosses keep this much of everything but their arms, or you'd shoot off a leg and that would be it
 const TOSS_TIME := 0.5 # a throw keeps pushing this long, so it gets over the edge
 const FLUNG := 38.0 # how fast the gravity gun throws them, in m/s
 const BODY_TIME := 16.0 # how long the dead lie around
@@ -1986,19 +1986,19 @@ func hole_of(i: int, power: int) -> float:
 
 func wound(i: int, at: Vector3, power: int) -> void:
 	var piece := pieces[i]
-	if piece.has("gone") or boss and not is_arm(i) and piece.get("left", 1.0) < BOSS_LEAST:
+	if piece.has("gone"):
 		return
 	if piece.has("gear"):
 		if gear:
 			gear.hit(i, at, power)
 		return
-	var chunks := Gore.carve(piece, at, hole_of(i, power))
+	var chunks := Gore.carve(piece, at, hole_of(i, power)) if not is_tough(i) else scar(i, at, power)
 	if arena.coop and not arena.quiet:
 		arena.coop.wounded(self, i, at, power)
 	knock(i, at, power)
 	jolt += Vector3(0.1, clampf(at.x * -2 if i == 0 else [-0.5, 0.5][int(i in [5, 10])] if i in [3, 5, 8, 10] else 0.0, -0.5, 0.5), randf_range(-0.15, 0.15)) * clampf(power / 50.0, 0.4, 1.4)
 	jolt = jolt.limit_length(0.9)
-	pours_out(piece.mesh.global_transform * at, away(), clampf(0.25 + power * 0.008, 0.3, 1.5) if chunks else 0.3)
+	pours_out(piece.mesh.global_transform * at, away(), clampf(0.25 + power * 0.008, 0.3, 1.5) if chunks or is_tough(i) else 0.3)
 	if not piece.has("dirty"): # several pellets, one rebuild
 		piece.dirty = true
 		# Just after the bang, or you wouldn't hear it. Big guns sound deeper.
@@ -2006,6 +2006,57 @@ func wound(i: int, at: Vector3, power: int) -> void:
 		if i > 0 and randf() < 0.35: # bone
 			arena.play("crack", position, randf_range(1.0, 1.4))
 		settle.call_deferred(i)
+
+# Shots don't shoot this away, as long as it's alive (scars.gd): a boss's head, chest and legs.
+func is_tough(i: int) -> bool:
+	return boss and health > 0 and not is_arm(i)
+
+# Whose skin that is, for scars.gd.
+func part_name(i: int) -> String:
+	return pieces[i].what[2]
+
+func lost_share() -> float:
+	return 1 - clampf(float(health) / max_health, 0, 1)
+
+# Skin, flesh and at most the outermost blocks. Returns how many blocks look worse than before.
+func scar(i: int, at: Vector3, power: int) -> int:
+	var piece := pieces[i]
+	var worse := Scars.hit(piece, kind, part_name(i), at, hole_of(i, power) * 1.15, lost_share())
+	if Gore.many(piece, piece.shed) > 5 and randf() < 0.6: # a scrap of it flies off
+		arena.add_gib(piece, piece.shed, away() * randf_range(-2.5, 1) + random_direction() * 2.5 + Vector3.UP * randf_range(1.5, 4))
+	piece.erase("shed")
+	piece.worse = piece.has("worse") or worse > 0
+	return worse
+
+# What a boss loses at a set moment. Everybody's machine does that by itself, because it goes by its health. quietly: long before you came.
+func maims(i: int, phase: int, quietly := false, lumps := 5) -> void:
+	var piece := pieces[i]
+	if piece.has("gone"):
+		return
+	var gone := piece.duplicate()
+	gone.cells = Scars.loses(piece, kind, part_name(i), phase)
+	if quietly:
+		Scars.ages(piece, kind, part_name(i), lost_share())
+	redraw(i)
+	if quietly or not gone.cells.has(1):
+		return
+	var at: Transform3D = piece.mesh.global_transform
+	var from := at * Gore.extent(piece, gone.cells).get_center()
+	shatter_piece(gone, lumps)
+	for k in 3:
+		pours_out(from, ((from - at.origin).normalized() + random_direction() * 0.5 + Vector3.UP * 0.4).normalized(), 2.2)
+	arena.bleed(piece.mesh, at.affine_inverse() * from, Vector3(0, 0.6, -1), 1.8)
+	arena.play("head", from, 0.72, 4)
+	arena.play("crack", from, 0.8, 4)
+
+# And in the end all of it.
+func bursts_head() -> void:
+	if pieces[1].has("gone"):
+		return
+	var at: Vector3 = pieces[1].mesh.global_position
+	for k in 5:
+		pours_out(at, (random_direction() + Vector3.UP * 0.7).normalized(), 3.0)
+	pop(1)
 
 # The same hole, shot by a friend who's there. Whether it loses something by that, or dies, they say themselves.
 func show_wound(i: int, at: Vector3, power: int, from: Vector3) -> void:
@@ -2015,7 +2066,10 @@ func show_wound(i: int, at: Vector3, power: int, from: Vector3) -> void:
 	if piece.has("gear"):
 		return
 	hit_from = from
-	Gore.carve(piece, at, hole_of(i, power))
+	if is_tough(i):
+		scar(i, at, power)
+	else:
+		Gore.carve(piece, at, hole_of(i, power))
 	if lives_here():
 		knock(i, at, power)
 	arena.spray(piece.mesh.global_transform * at, away(), clampf(0.25 + power * 0.008, 0.3, 1.5))
@@ -2276,6 +2330,12 @@ func settle(i: int) -> void:
 	piece.erase("dirty")
 	if piece.has("gone"):
 		return
+	if is_tough(i):
+		if not piece.get("worse", true): # it was as bad as that there already
+			piece.erase("worse")
+			piece.erase("torn")
+			return
+		piece.erase("worse")
 	var was_lost := is_lost(i)
 	if piece.has("torn"): # what the shots knocked out flies off in one lump
 		if Gore.many(piece, piece.torn) > 4:
@@ -2301,7 +2361,9 @@ func settle(i: int) -> void:
 		lose(i)
 
 func redraw(i: int) -> void:
-	var piece := pieces[i]
+	draw_again(pieces[i])
+
+func draw_again(piece: Dictionary) -> void:
 	piece.stale = piece.get("stale", 0) + 1 # its mesh is behind until all of them are in
 	var id: int = piece.mesh.get_instance_id()
 	Gore.later(Gore.arrays.bind(Gore.snapshot(piece, piece.cells)), func(made: Array) -> void:

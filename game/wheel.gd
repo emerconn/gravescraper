@@ -968,9 +968,8 @@ func changes(phase: int, fresh: bool) -> void:
 		var gone: int = [2, 7, 5, 10][phase * 2 - 2 + n]
 		if is_there(gone):
 			lose_knot(gone, fresh)
-	Gore.carve(pieces[LID], Vector3(0.3, 0.1, -0.5), 0.3 if phase == 1 else 0.5)
-	pieces[LID].erase("torn")
-	redraw(LID)
+	maims(EYE, phase, fresh, 6)
+	maims(LID, phase, fresh, 3)
 	if phase > 1:
 		for w in 4: # what's left of them holds on to what's left
 			wing_left[w] = 0.8 if w < 2 else 0.6
@@ -1016,11 +1015,18 @@ func fling_limb(from: Vector3, k: int) -> void:
 func is_arm(_i: int) -> bool:
 	return true
 
+func is_tough(i: int) -> bool: # nobody else in there is one of a kind
+	return health > 0 and (i == EYE or i >= LID)
+
+func part_name(i: int) -> String:
+	return "eye" if i == EYE else "lid" if i == LID else "limb"
+
 func is_head(_at: Vector3) -> bool:
 	return false
 
-func knock(_i: int, _at: Vector3, _power: int) -> void:
-	pass
+func knock(i: int, _at: Vector3, _power: int) -> void: # it squints, but never so far that it's safe
+	if i == EYE and lids > 0.6:
+		lids = maxf(lids - 0.12, 0.6)
 
 # A wing is hardly more than arms, so what a shot meets there has no blocks of its own.
 func struck(from: Vector3, dir: Vector3) -> Dictionary:
@@ -1101,7 +1107,9 @@ func blasted(from: Vector3, amount: int) -> void:
 		return
 	var near := nearest_part(from)
 	touched_part = near[0]
-	if near[0] < WING:
+	if near[0] == EYE:
+		wound(EYE, pieces[EYE].mesh.to_local(from).limit_length(0.5), amount)
+	elif near[0] < WING:
 		Gore.carve(pieces[near[0]], pieces[near[0]].mesh.to_local(from).limit_length(0.4), 0.2)
 		pieces[near[0]].erase("torn")
 		redraw(near[0])
@@ -1140,7 +1148,10 @@ func show_wound(i: int, on: Vector3, power: int, from: Vector3) -> void:
 	hit_from = from
 	var where: Vector3 = pieces[i].mesh.global_transform * on
 	if i < WING or i >= LID:
-		Gore.carve(pieces[i], on, clampf(0.14 + power * 0.0011, 0.15, 0.3) * 0.6)
+		if is_tough(i):
+			scar(i, on, power)
+		else:
+			Gore.carve(pieces[i], on, clampf(0.14 + power * 0.0011, 0.15, 0.3) * 0.6)
 		pieces[i].erase("torn")
 		redraw(i)
 	arena.spray(where, away(), clampf(0.25 + power * 0.008, 0.3, 1.5))
@@ -1240,6 +1251,8 @@ func bursts() -> void:
 	at.y = ground + 1.3
 	arena.play("eye", at)
 	arena.play("knell", at, 0.6, 6)
+	shatter_piece(pieces[EYE], 11)
+	shatter_piece(pieces[LID], 3)
 	chief.quake(at, 2.0)
 	arena.by_itself(func() -> void:
 		Wreck.dust(arena, at, 2.0)

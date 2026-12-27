@@ -352,13 +352,15 @@ func lob(before: float, delta: float) -> void:
 func changes(phase: int, fresh: bool) -> void:
 	usual_eyes()
 	if fresh:
+		drop_bell(true)
 		if phase == 1:
-			drop_bell(true)
 			drop_stone(true)
 		else:
-			drop_bell(true)
 			bare_heart(true)
 			rage = TANTRUM + 1
+		maims(1, phase, true)
+		if phase > 1:
+			hang_eye()
 		return
 	if lives_here():
 		if act == "leap" and t > LEAP.crouch: # not in the air
@@ -372,11 +374,16 @@ func changes(phase: int, fresh: bool) -> void:
 	chief.quake(position, 1.0)
 	if phase == 1:
 		steps.tween_callback(drop_bell).set_delay(0.55)
-		steps.tween_callback(drop_stone).set_delay(0.95)
+		steps.tween_callback(func() -> void: # on its own skull
+			drop_stone()
+			maims(1, 1)).set_delay(0.95)
 		steps.tween_callback(bellow).set_delay(0.35)
 	else:
 		steps.tween_callback(bare_heart).set_delay(1.25)
-		steps.tween_callback(bellow).set_delay(0.45)
+		steps.tween_callback(func() -> void: # so loud that its own cheek tears
+			bellow()
+			maims(1, 2)
+			hang_eye()).set_delay(0.45)
 
 func bellow() -> void:
 	arena.play("toll" if belled else "roar", position + Vector3.UP * 3, 0.89, 3)
@@ -568,8 +575,21 @@ func bare_heart(quietly := false) -> void:
 		arena.spray(chest.mesh.global_position, (-basis.z + Vector3(randfn(0, 0.6), randf_range(0, 0.7), randfn(0, 0.6))).normalized(), 2.6)
 	arena.bleed(chest.mesh, Vector3(0, 0, -0.3), Vector3(0, 0.2, -1), 2.5)
 
+# One of its eyes hangs out on its nerve, and swings.
+var nerve: MeshInstance3D
+func hang_eye() -> void:
+	if nerve or pieces[1].has("gone"):
+		return
+	nerve = Bodies.prop("nerve", Giants.nerve())
+	nerve.position = Vector3(eyes[1].position.x, eyes[1].position.y, -0.235)
+	pieces[1].mesh.add_child(nerve)
+	eyes[1].reparent(nerve)
+	eyes[1].position = Vector3(0.012, -0.165, -0.035)
+
 var beats := 0.0
 func beat(delta: float) -> void:
+	if is_instance_valid(nerve):
+		nerve.rotation = nerve.rotation.lerp(Vector3(clampf(trunk.speed.x * 0.12 - pieces[1].node.rotation.x * 0.6, 0.0, 0.8), 0, sin(beats * 0.31) * 0.16 - trunk.speed.z * 0.12), 0.2)
 	if not is_instance_valid(heart):
 		return
 	beats += delta * (9.5 if act != "dazed" else 14.0)
@@ -765,10 +785,16 @@ func die() -> void:
 	bow_out()
 	drop_bell()
 	bare_heart()
+	maims(1, 3, false, 7) # what it thinks with goes first. It does the rest without
+	arena.bleed(pieces[1].mesh, Vector3(0, 0.1, 0), Vector3.UP, LAST.kneels + LAST.rises)
 	arena.play("heart_stops", position)
 	chief.quake(position, 1.4)
 	last = way_off()
 	arena.enemy_died(self)
+
+func falls_down(speed_now: Vector3, over := false) -> void:
+	bursts_head()
+	super(speed_now, over)
 
 # The nearest edge it can run straight to.
 func way_off() -> Vector3:
