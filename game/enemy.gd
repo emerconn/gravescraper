@@ -1875,7 +1875,7 @@ func meets_wall(way: Vector3) -> void:
 	arena.spray(torso.position, hit.normal, 2.4)
 	arena.city.kaboom.flame(torso.position, 0.24, 20)
 	if arena.city.kaboom.over_you:
-		arena.play("wall_crash", hit.position)
+		arena.play("body_wall", hit.position, 0.82)
 	arena.later.append([get_instance_id(), "pop", [[1, 3, 5].pick_random()]])
 
 # --- Losing pieces ---
@@ -2777,7 +2777,10 @@ func crash(way: Vector3) -> void:
 		hit = arena.ray(torso.position, torso.position + Vector3.DOWN * 0.9, Arena.SOLID)
 	var out: Vector3 = hit.normal if hit else Vector3.UP
 	arena.crater(hit.get("position", torso.position), out, way, not hit.is_empty())
-	arena.play("crater", hit.get("position", torso.position), 0.91)
+	if absf(out.y) < 0.55:
+		arena.play_for_all("body_wall", hit.position, 0.87, 1)
+	else:
+		arena.play("crater", hit.get("position", torso.position), 0.91)
 	end_flight()
 	toss_time = 0
 	if gear:
@@ -2800,7 +2803,7 @@ func slam_into(way: Vector3) -> void:
 	if Engine.get_physics_frames() - slammed > 7:
 		slammed = Engine.get_physics_frames()
 		arena.crater(hit.position, hit.normal, way, true)
-		arena.play("crater", hit.position, 0.84)
+		arena.play_for_all("body_wall", hit.position, 0.95)
 	else:
 		arena.play("collision", hit.position, 0.9)
 		arena.spray(hit.position + hit.normal * 0.2, (way.bounce(hit.normal) + hit.normal).normalized(), 2.5)
@@ -2904,6 +2907,7 @@ func tumble(delta: float) -> void:
 			toss_time = 0
 			slam_into(toss.normalized())
 			return
+		Arena.Sfx.play_wall_hit(self, torso, toss)
 		torso.linear_velocity = Vector3(toss.x, torso.linear_velocity.y, toss.z)
 		speed_before = toss
 		return
@@ -2937,9 +2941,11 @@ func tumble(delta: float) -> void:
 		drops(torso.position)
 	# Arms and knees can slow the torso over several frames.
 	if heavy_hit or slams and speed_before.y < -2.5 and torso.linear_velocity.y >= -2.5:
-		arena.play("topple", torso.position, 0.86)
+		if wall_hit or not Arena.Sfx.play_wall_hit(self, torso, speed_before):
+			arena.play("topple", torso.position, 0.86)
 	elif hit and not wall_hit:
-		arena.play("collision" if hurled else "thud", position)
+		if not Arena.Sfx.play_wall_hit(self, torso, speed_before):
+			arena.play("collision" if hurled else "thud", position)
 	if stopped:
 		hurled = 0
 	speed_before = torso.linear_velocity

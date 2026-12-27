@@ -20,6 +20,7 @@ const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	body_wall = 14.0,
 	axe_timber = 12.0, axe_stone = 14.0, haft_floor = 8.0, axe_planted = 11.0,
 	slab_heel = 24.0, slab_dust = 17.0, lip_grab = 14.0, over_lip = 16.0, mouth_water = 13.0, pull_back = 13.0,
 	reach_rip = 15.0, arm_on_steps = 14.0, upstairs_cry = 22.0,
@@ -140,6 +141,7 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	body_wall = 8.0,
 	haft_grip = 1.0, axe_stuck = 0.0, skull_lever = 2.0, skull_splits = 3.0, skull_slip = 2.0, belt_axe = 2.0,
 	belt_free = 0.0, haft_catch = 1.0, axe_arc = -1.0, axe_bite = 2.0, axe_through = 0.0, blade_shard = 2.0,
 	axe_timber = 1.0, axe_stone = 2.0, axe_breaks = 3.0, haft_floor = 0.0, axe_planted = 2.0, axe_unstick = 1.0,
@@ -343,6 +345,7 @@ const VOICES := 18 # sounds at once; beyond 18 the small sounds make way
 const SMALL := ["cannon_brass", "belt_brass", "drone_brass", "blood_floor", "feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	body_wall = 3,
 	haft_grip = 1, axe_stuck = 1, skull_lever = 1, skull_splits = 1, skull_slip = 1, belt_axe = 1, belt_free = 1,
 	haft_catch = 1, axe_arc = 1, axe_bite = 1, axe_through = 3, blade_shard = 2, axe_timber = 2, axe_stone = 2,
 	axe_breaks = 1, haft_floor = 2, axe_planted = 2, axe_unstick = 1,
@@ -482,6 +485,28 @@ static var tone_control := AudioEffectEQ6.new()
 # a floor being freed can't leave the next game deaf. Leave the slider alone.
 static var blackout := AudioEffectAmplify.new()
 static var waking: Tween
+
+# A punch keeps pushing a torso for half a second, even against a wall. Listen
+# before the next push and once more on landing. Only a sudden loss of forward
+# speed warrants a ray. A body on the floor still gets the usual landing sound.
+static func play_wall_hit(enemy, torso: RigidBody3D, speed: Vector3) -> bool:
+	var flat := Vector3(speed.x, 0, speed.z)
+	if flat.length_squared() < 64 or enemy.soft or enemy.dragged or enemy.follows:
+		return false
+	var way := flat.normalized()
+	if (flat - torso.linear_velocity).dot(way) < 6.0:
+		return false
+	var frame := Engine.get_physics_frames()
+	if frame - torso.get_meta(&"wall_sound", -99) < 32:
+		return true
+	var arena = enemy.arena
+	var hit: Dictionary = arena.ray(torso.position - way * 0.35, torso.position + way * 0.84, arena.WORLD)
+	if not hit or absf(hit.normal.y) > 0.55:
+		return false
+	var force := clampf(-flat.dot(hit.normal) / 23.0, 0.25, 1.0)
+	torso.set_meta(&"wall_sound", frame)
+	arena.play_for_all("body_wall", hit.position, 1.23 - force * 0.25 - (0.15 if enemy.slams else 0.0), (force - 1) * 9)
+	return true
 
 static func stunned(tree: SceneTree, delay := 0.135, hold := 0.48) -> void:
 	if waking and waking.is_valid():
@@ -766,6 +791,7 @@ static func recipes() -> Dictionary:
 							[vary(0.053), 0.08, 0.48, 3100, 760, 360, 0.002, 52]],
 						t = [[0, 0.19 if heavy else 0.065, 0.94, vary(217), 54, 0.001, 21 if heavy else 59]]}
 	Foley.voices(r)
+	Foley.against_stone(r)
 	Foley.executioner(r)
 	Foley.upstairs(r)
 	Foley.offering(r)

@@ -221,6 +221,46 @@ func encounter(a, which: String) -> bool:
 	p.rotation.y = 0
 	await create_timer(0.2).timeout
 	match which:
+		"fist_wall", "gravity_wall", "chain_wall", "late_wall", "gravity_floor":
+			stand_at(a, p, Vector3(18, 0, 16))
+			a.alive = 100
+			var distance: float = {"late_wall": 13.8, "chain_wall": 6.0}.get(which, 7.5)
+			var at: Vector3 = p.position - p.basis.z * distance
+			a.box(a.game, at + Vector3.UP * 3, Vector3(8, 6, 1), null)
+			if which == "fist_wall":
+				p.graft.puts_on_at_once("brute")
+			var e = dummy(a, p.position - p.basis.z * 1.8)
+			e.health = 100
+			e.max_health = 100
+			await frames(16)
+			if which == "gravity_floor":
+				e.throw_to([p.position - p.basis.z * 3.2], 240)
+			elif which == "chain_wall":
+				e.halve(Vector3.UP, Vector3.RIGHT, -p.basis.z, 200, 45.0)
+			elif which == "late_wall":
+				e.launch(-p.basis.z, 20)
+			elif which == "fist_wall":
+				Input.action_press("melee")
+				await frames(2)
+				Input.action_release("melee")
+			else:
+				e.throw_to([at + p.basis.z * 0.5 + Vector3.UP * 1.4], 240)
+			var strikes := 0
+			var last := -1
+			for frame in 146:
+				await physics_frame
+				var stamp: int = a.heard.get("body_wall", -1)
+				if stamp != last:
+					last = stamp
+					strikes += 1
+					if which == "fist_wall":
+						assert("fist_go" in a.heard and e.toss_time > 0 and e.health <= 0)
+					elif which == "late_wall":
+						assert(e.toss_time <= 0)
+			if which == "gravity_floor":
+				assert(strikes == 0 and "crater" in a.heard)
+			else:
+				assert(strikes == 1, str([strikes, a.heard.keys()]))
 		"haymaker", "arm_slam", "strangle", "bare_arm":
 			stand_at(a, p, Vector3(18, 0, 16))
 			p.graft.puts_on_at_once("brute")
