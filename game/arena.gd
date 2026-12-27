@@ -550,9 +550,20 @@ func warm_up() -> void:
 					l.hide()
 		for i in 2:
 			await get_tree().process_frame
-	for l: Variant in lights:
-		if is_instance_valid(l):
-			l.show()
+	all.position.z = -1
+	var torch := SpotLight3D.new() # the flashlight on a gun is the only spotlight there is. The first one stopped the game for up to a second, when the player bought the flashlight
+	torch.spot_range = 90
+	torch.spot_angle = 80
+	get_viewport().get_camera_3d().add_child(torch)
+	for lamps_on: bool in [false, true]:
+		for l: Variant in lights:
+			if is_instance_valid(l):
+				l.visible = lamps_on
+		player.flash_mesh.visible = lamps_on
+		for i in 2:
+			await get_tree().process_frame
+	player.flash_mesh.visible = false
+	torch.queue_free()
 	all.queue_free()
 	letters.queue_free()
 	if hud.grave:
