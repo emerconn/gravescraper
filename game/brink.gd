@@ -695,12 +695,7 @@ func lets_go() -> void:
 	ends()
 	if mood == "lands" or mood == "hops" and t < HOP * 0.5 or who.kick.dot(out) < -1: # that takes him the other way
 		return
-	for b: RigidBody3D in who.parts:
-		b.collision_mask = 0
-	var them: CharacterBody3D = who
-	who.create_tween().tween_callback(func() -> void:
-		for b: RigidBody3D in them.parts:
-			b.collision_mask = Arena.SOLID | Arena.ROOF | (Arena.BODY if b == them.parts[0] else 0)).set_delay(BLIND)
+	who.slips_through(BLIND)
 
 # --- Those who see it ---
 

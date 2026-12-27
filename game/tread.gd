@@ -190,7 +190,11 @@ func leaves() -> void:
 		return
 	if edge.taken == self:
 		edge.taken = null
-	if mood in ["falls", "pulled", "clings", "hangs"]:
+	if mood == "falls" and not arena.over: # that needs nobody
+		return
+	if mood == "pulled" and (pivot - edge.foot).dot(edge.off) < 0: # he isn't over it yet
+		turn_to("back")
+	elif mood in ["falls", "pulled", "clings", "hangs"]:
 		drops()
 	elif mood == "goes" or not stands and edge.high < 0.6:
 		settle()
@@ -267,6 +271,16 @@ func struck(much: float) -> void:
 	elif mood in ["lifts", "draws", "brews"] or mood == "raises" and much > 0.12:
 		turn_to("looms" if stands else "leans" if not heavy else "hulks")
 	arena.play("rim_stagger", pivot, 1.07 if not heavy else 0.74)
+
+# The player's boots in his face. An enemy that isn't up on the stone yet would go right through it, so it lands on its back on the roof.
+func booted() -> void:
+	if mood in ["goes", "hops", "back"]:
+		let_go()
+		if e.health > 0:
+			e.launch(-edge.off, 9)
+		return
+	goes_over()
+	hangs_on = false
 
 # Head first over yours, and he takes hold of whoever stands beside him.
 func goes_over() -> void:
@@ -788,6 +802,7 @@ func drops(speed := Vector3.DOWN * 2.0) -> void:
 	e.velocity = speed
 	mood = "falls"
 	e.limp()
+	e.slips_through() # until now nothing solid was in his way, so he may be right in it
 	e.thrown = e.health > 0
 
 # --- On your leg ---

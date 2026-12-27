@@ -1213,7 +1213,7 @@ func reels(_before: float, delta: float) -> void:
 
 # Down into the floor, and out of another grave. Not if it's on its way to you and that would take it further off.
 func digs() -> bool:
-	var to: Vector3 = arena.pick_grave()
+	var to: Vector3 = arena.way_back()
 	if stuck_for < 9 and route.size() > 6 and to.distance_to(arena.player.position) > position.distance_to(arena.player.position):
 		return false
 	arena.dig(position + Vector3.UP * 0.1, 2.0)

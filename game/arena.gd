@@ -51,6 +51,7 @@ const Memory := preload("res://game/memory.gd")
 const Haunt := preload("res://game/haunt.gd")
 const Debt := preload("res://game/debt.gd")
 const Stage := preload("res://game/stage.gd")
+const Astray := preload("res://game/astray.gd")
 const Paint := preload("res://game/paint.gd")
 const Laid := Paint.Laid
 const Rush := preload("res://game/rush.gd")
@@ -285,6 +286,7 @@ var blade := Vector3.ZERO # and which way that went, if it cuts
 var flock := Flock.new() # every crow
 var debt := Debt.new() # those you threw off, who climb back up
 var stage := Stage.new(self) # which of all that has its turn
+var astray := Astray.new(self) # and the last enemies, if the player can't find them
 var need_mouse := true # the test turns this off
 
 func _ready() -> void:
@@ -605,7 +607,13 @@ func use_map(floor_number: int) -> void:
 # Which way to fall for something lying over the edge of the floor. Zero if it isn't.
 func off_edge(p: Vector3) -> Vector3:
 	var at := cell_of(p)
-	return Vector3.ZERO if map[at] != " " or rig and rig.holds(p) else (cell_center(at.x, at.y) - p) * Vector3(1, 0, 1)
+	if map[at] != " " or rig and rig.holds(p):
+		return Vector3.ZERO
+	var out := Vector3.ZERO # away from the floor beside it
+	for way: Vector2i in Floors.WAYS:
+		if map.get(at + way, " ") != " ":
+			out -= Vector3(way.x, 0, way.y)
+	return out if out else (cell_center(at.x, at.y) - p) * Vector3(1, 0, 1)
 
 func is_roof(p: Vector3) -> bool:
 	return map.get(Vector2i(floori(p.x / CELL), floori(p.z / CELL)), " ") != " " or rig != null and rig.holds(p)
@@ -1613,6 +1621,7 @@ func _physics_process(delta: float) -> void:
 	if collapse: # nobody comes any more, and nothing is ever cleared
 		return
 	recount(delta)
+	astray.step(delta)
 	if vigil and vigil.busy() and not next: # nobody else comes, and it isn't over while one of them still lies there
 		return
 	if next:
@@ -2157,6 +2166,22 @@ func pick_grave(near_to := player.position) -> Vector3:
 		far = spawns.duplicate()
 	far.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_to(near_to) < b.distance_to(near_to))
 	return far.slice(0, 6).pick_random() + Vector3(randf_range(-0.12, 0.12), 0, randf_range(-0.2, 0.2))
+
+# These graves, the one first from where it's the shortest way on foot. Through walls the nearest may be the furthest.
+func by_way(graves: Array, to: Vector3) -> Array:
+	var far := {}
+	for g: Vector3 in graves:
+		var way := path(g, to)
+		far[g] = way.size() if way else 9999
+	graves.sort_custom(func(a: Vector3, b: Vector3) -> bool: return far[a] < far[b])
+	return graves
+
+# Where an enemy that has lost the player comes out: not far for it to walk.
+func way_back() -> Vector3:
+	var all: Array = spawns.filter(func(s: Vector3) -> bool: return s.distance_to(player.position) > 8)
+	if not all:
+		return pick_grave()
+	return by_way(all, player.position).slice(0, 3).pick_random() + Vector3(randf_range(-0.12, 0.12), 0, randf_range(-0.2, 0.2))
 
 # How many of a rare kind come as one.
 func together(kind: String) -> int:

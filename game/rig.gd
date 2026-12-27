@@ -28,6 +28,7 @@ var nav := AStar3D.new()
 var ids := {} # Vector3i(x, level, y): its point
 var low: Array[int] = [] # the points under the upper end of a ramp, where the big ones don't fit
 var slopes := {} # cell: the points of ramps there, as [point, height]
+var ways_out := {} # and from under the high end of a ramp, which has a fence on both sides: to there
 var boxes := []
 var lower := [] # the same, for what hangs below the floor
 var rails := {} # the sides of walkways that have one, as [cell, way], while those are built
@@ -217,6 +218,7 @@ func setup(from: Node3D, floor_number: int, look: Dictionary, b: Arena.Mason.Sit
 			if c not in slopes:
 				slopes[c] = []
 			slopes[c].append([id, high])
+			ways_out[c] = Vector3i(r.top.x, r.level - 1, r.top.y)
 			last = id
 		var foot: Vector2i = r.top + r.way * (LONG + 1)
 		nav.connect_points(last, ids[Vector3i(foot.x, r.level - 1, foot.y)])
@@ -261,6 +263,8 @@ func point_at(p: Vector3) -> int:
 		if absf(local.y - s[1]) < least:
 			least = absf(local.y - s[1])
 			best = s[0]
+	if best < 0 and ways_out.get(at) in ids:
+		return ids[ways_out[at]]
 	return best if best >= 0 else nav.get_closest_point(local)
 
 func path(from: Vector3, to: Vector3, tall := false) -> Array[Vector2i]:
@@ -269,6 +273,9 @@ func path(from: Vector3, to: Vector3, tall := false) -> Array[Vector2i]:
 		nav.set_point_weight_scale(id, 60 if tall else 1)
 	for at in nav.get_point_path(point_at(from), point_at(to), true):
 		all.append(Vector2i(floori(at.x / Arena.CELL), floori(at.z / Arena.CELL)))
+	var here: Vector2i = arena.cell_of(from)
+	if all and all[0] != here: # under a ramp, where no way goes. An enemy there has to get out from under it first, and not straight through it
+		all.push_front(here)
 	return all
 
 # Whether there's a walkway here to stand on, no higher than this.

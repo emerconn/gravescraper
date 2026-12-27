@@ -286,11 +286,7 @@ func launch(dir: Vector3, power: float) -> void:
 	var walled: bool = not arena.ray(chest_high, chest_high + over * 1.8, Arena.WORLD).is_empty()
 	toss = over * (6.5 if walled else 3.5) # over the parapet, or down a gap and not across it
 	shove(toss + Vector3.UP * (6.8 if walled else 3.0))
-	for b in parts: # it's leaning into the parapet, which would hold it back
-		b.collision_mask = 0
-	create_tween().tween_callback(func() -> void:
-		for b in parts:
-			b.collision_mask = Arena.WORLD).set_delay(0.35)
+	slips_through(0.35) # it's leaning into the parapet, which would hold it back
 
 # Four tons came at it, with jets behind them: its feet leave the floor and it comes down on its back (mech.gd). Those behind it fall too.
 func bowled(way: Vector3) -> void:

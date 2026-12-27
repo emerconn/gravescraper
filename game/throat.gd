@@ -210,18 +210,11 @@ func tip(e: CharacterBody3D) -> void:
 		e.Brink.gape(arena, there.rim, e)
 	e.launch(ahead(), 2.8)
 	arena.play_for_all("kicking", e.position + Vector3.UP, e.throat * 1.1, 2)
-	var ids := []
 	for b: RigidBody3D in e.parts:
-		b.collision_mask = 0
 		b.linear_velocity = ahead() * (0.8 + 3.2 * clampf((b.position.y - me.position.y) / 1.5, 0, 1)) + Vector3.UP * 4.7 # its head goes first
-		ids.append(b.get_instance_id())
 	if e.parts:
+		e.slips_through(0.5)
 		e.parts[0].angular_velocity = me.basis.x * -5
-	me.get_tree().create_timer(0.5, false).timeout.connect(func() -> void:
-		for id: int in ids:
-			var b: Variant = instance_from_id(id)
-			if b:
-				b.collision_mask = Arena.SOLID | Arena.ROOF)
 
 # Whether there's an edge right in front of you, and only a parapet before it.
 func at_edge(far: float) -> bool:

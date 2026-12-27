@@ -95,11 +95,8 @@ func _physics_process(delta: float) -> void:
 	var to: Vector3 = (arena.player.position - position) * Vector3(1, 0, 1)
 	look_around(to)
 	if unseen > LOST and not arena.over: # as in enemy.gd
-		unseen = 0
 		air = 0
-		rising = RISE
-		velocity = Vector3.ZERO
-		position = arena.pick_grave() + Vector3.DOWN * DEPTH * size
+		goes_under(arena.way_back())
 		return
 	if fuse > 0 or to.length() < FUSE.near and air >= 1 and not arena.over and position.y > arena.player.position.y + 1:
 		squeeze(delta)

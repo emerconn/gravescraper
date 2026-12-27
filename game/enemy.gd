@@ -74,7 +74,8 @@ const TRIP := 0.7 # seconds it takes to catch itself
 const HABITS := 6 # ways to hold the arms (arms_out)
 const PULL := 0.54 # share of a crawler's stroke that the hand is on the ground
 const CLING := 0.25 # a body shot that would kill has this chance to take the legs instead
-const LOST := 20.0 # seconds without seeing the player before it tries another grave
+const LOST := 20.0 # seconds without seeing the player or getting any nearer before it tries another grave
+const WEDGED := {frees = 2.5, digs = 8.0} # seconds alive and limp: then nothing solid holds it any more, and then it goes under
 
 static var slammed := -99 # the physics frame the last one was dragged into a wall
 
@@ -256,6 +257,9 @@ var sees := false
 var screamed := false
 var rising := RISE
 var unseen := 0.0
+var nearest_way := 999 # how many cells it still had to go at best since it last saw the player
+var passes := -1.0 # seconds that nothing solid holds its parts, and after that until all of them are out of it
+var limp_for := 0.0 # seconds, alive and with nothing that has hold of it
 var ground := 0.0
 var vaults := Vector3.ZERO # it doesn't come out of a grave but climbs over an edge: which way is out
 var lands_at := Vector3.ZERO # and where it lands
@@ -854,10 +858,11 @@ func climb(delta: float) -> void:
 			transform = blend_from.interpolate_with(upright, smoothstep(0, 1, 1 - maxf(blends, 0) / BLENDS))
 		if rising <= 0:
 			velocity = Vector3.ZERO
+			var over := -vaults
+			vaults = Vector3.ZERO # it's on the floor, so whatever makes it limp now needn't get it out of the wall
 			if randf() < 0.45 and arena.lean.far < 6 and ground > arena.floor_y(arena.wave) - 1 and not arena.player.last.how: # head first. Not where it would roll off again, and not on a narrow walkway
 				limp()
-				shove(-vaults * randf_range(2, 3.5) + Vector3.UP)
-			vaults = Vector3.ZERO
+				shove(over * randf_range(2, 3.5) + Vector3.UP)
 			ground = maxf(ground, arena.floor_y(arena.wave)) # it may have come up out of a shaft
 			return
 	for k in 4: # the earth moves with every heave
@@ -1035,11 +1040,8 @@ func _physics_process(delta: float) -> void:
 
 	# One stuck zombie would keep the next floor from ever appearing.
 	unseen = 0.0 if sees else unseen + delta
-	if unseen > (LOST if not final else 6.0) and not arena.over:
-		unseen = 0
-		rising = RISE
-		velocity = Vector3.ZERO
-		position = arena.pick_grave() + Vector3.DOWN * DEPTH * size
+	if unseen > LOST and not arena.over:
+		goes_under(arena.way_back())
 		return
 
 	if temper(delta) or called != Vector3.INF and arena.rush.bell and arena.rush.bell.mob(self, delta):
@@ -1139,6 +1141,59 @@ func _physics_process(delta: float) -> void:
 func find_way(target: Vector3) -> void:
 	route = arena.path(position, target if called == Vector3.INF else called, not crawling and size > 1.1)
 	sees = arena.ray(position + Vector3.UP * 1.5, target + Vector3.UP * 1.4, Arena.WORLD).is_empty()
+	if sees:
+		nearest_way = 999
+	elif route and route.size() < nearest_way: # a long way round isn't lost
+		nearest_way = route.size()
+		unseen = 0.0
+
+# Down into the ground here, and up again there.
+func goes_under(at: Vector3) -> void:
+	unseen = 0.0
+	nearest_way = 999
+	rising = RISE
+	velocity = Vector3.ZERO
+	ground = at.y
+	position = at + Vector3.DOWN * DEPTH * size
+
+# On its own two feet again, whatever it was doing, whatever has hold of it and wherever it's stuck. What calls this puts it somewhere else.
+func is_itself_again() -> void:
+	limp() # which ends nearly everything there is
+	if parts:
+		gather()
+	taken_over()
+	for i in own if pieces.size() >= own else 0:
+		if not pieces[i].has("gone"):
+			pieces[i].node.transform = Transform3D(Basis.IDENTITY, pieces[i].at)
+	if standing:
+		standing.kill()
+	if frozen > 0:
+		tint()
+	clutch = null
+	upset = null
+	stake = null
+	volts = null
+	rouse = null
+	set_physics_process(true)
+	for what: String in ["frozen", "held", "toss_time", "impact", "hurled", "ram", "reeling", "pinned", "harks", "lost", "kept", "peeks", "below", "blends", "spared", "resting", "slow"]:
+		set(what, 0)
+	for what: String in ["thrown", "soft", "lurks", "dragged"]:
+		set(what, false)
+	sliding = Vector3.ZERO
+	goals = []
+	slipping = {}
+	remove_meta("goes")
+	vaults = Vector3.ZERO
+	called = Vector3.INF
+	push = Vector3.ZERO
+	strike = 9.0
+	think = 0.0
+	spots.fill(Vector3.INF)
+	body.transform = Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3.ZERO)
+	collision_layer = Arena.ENEMY
+	collision_mask = Arena.SOLID | Arena.FENCE
+	hull.disabled = false
+	set_hull()
 
 func face(way: Vector3, delta: float) -> void:
 	var light: bool = arena.city.kaboom.stares()
@@ -2425,12 +2480,50 @@ func limp(joined := true) -> void:
 		for piece in pieces:
 			if piece.has("on") and piece.has("part") and pieces[piece.on].has("part"):
 				piece.link = join(piece.part, pieces[piece.on].part, piece.pivot, piece.bend)
+	passes = -1.0
+	limp_for = 0.0
+	if vaults: # half over an edge, with that between its arms and its legs
+		vaults = Vector3.ZERO
+		slips_through()
 	if stake:
 		stake.let_go()
 	if upset:
 		upset.lets_go()
 	if volts:
 		volts.went_limp()
+
+# Nothing solid holds it for so long, and after that until it's out of everything. An enemy that goes limp with one half on either side of a
+# parapet hangs there by its joints for good, alive, where the player can't find it, and the floor never ends. So use this for whatever goes
+# over an edge, and never give its parts their collisions back by the clock.
+func slips_through(least := 0.0) -> void:
+	passes = least
+	for b in parts:
+		b.collision_mask = 0
+
+# Is it time for that? Over a floor always, or it would sink into it.
+func gets_out() -> bool:
+	var torso := parts[0]
+	if not arena.off_edge(position) and arena.ray(torso.position, torso.position + Vector3.DOWN * 2.5, Arena.SOLID | Arena.ROOF):
+		return true
+	var ask := PhysicsShapeQueryParameters3D.new()
+	ask.collision_mask = Arena.SOLID | Arena.ROOF
+	for piece in pieces:
+		if not piece.has("part"):
+			continue
+		var b: RigidBody3D = piece.part
+		ask.shape = b.get_child(0).shape
+		ask.transform = b.transform.scaled_local(Vector3.ONE * 0.85) # it may touch it
+		if get_world_3d().direct_space_state.intersect_shape(ask, 1):
+			return false
+		if piece.has("on") and pieces[piece.on].has("part") and arena.ray(b.position, pieces[piece.on].part.position, ask.collision_mask): # or hang on the other side of it
+			return false
+	return true
+
+func is_solid_again() -> void:
+	passes = -1.0
+	for b in parts:
+		b.collision_mask |= Arena.SOLID | Arena.ROOF
+	parts[0].collision_mask |= Arena.BODY
 
 # It has slid off its feet, or over the edge (lean.gd).
 func goes_limp() -> void:
@@ -2471,7 +2564,6 @@ func random_direction() -> Vector3:
 # Your boot, or the butt of your gun, on hands that hold on to the edge.
 func loses_hold(way: Vector3) -> void:
 	var out := vaults
-	vaults = Vector3.ZERO
 	rising = 0
 	limp()
 	thrown = true
@@ -2526,6 +2618,8 @@ func throw_to(points: Array, power: int, solid := true, eye: Variant = null) -> 
 	met = [self]
 	lands = solid
 	detours = 0
+	if passes >= 0:
+		is_solid_again()
 	head_for(arena.way_past(parts[0].position, points, solid, eye) if eye != null else points.duplicate())
 	for b in parts:
 		b.freeze = false # nailed to something
@@ -2550,9 +2644,8 @@ func head_for(points: Array) -> void:
 func end_flight() -> void:
 	if goals:
 		goals = []
-		for b in parts:
-			if not goes_down or b == parts[0]: # past the edge an arm may be in the wall by now, and he'd hang there by it
-				b.collision_mask |= Arena.SOLID | Arena.ROOF
+		if not lands and not goes_down and parts: # an arm may be in the wall by now, and it would hang there by that. Its chest is as solid as ever
+			passes = 0.0
 
 func fly(delta: float) -> void:
 	var torso := parts[0]
@@ -2698,6 +2791,15 @@ func grab(at: Vector3) -> void:
 func tumble(delta: float) -> void:
 	var torso := parts[0]
 	position = torso.position + Vector3.DOWN * 0.9 * size
+	if passes >= 0:
+		passes = maxf(passes - delta, 0)
+		if passes == 0 and gets_out():
+			is_solid_again()
+	limp_for = limp_for + delta if health > 0 and held <= 0 and not goals and toss_time <= 0 and not goes_down and arena.lean.far <= 0 else 0.0
+	if limp_for > WEDGED.digs and not arena.off_edge(position): # it can't get up, whatever the reason. What hangs over the edge falls
+		is_itself_again()
+		goes_under(arena.way_back())
+		return
 	if arena.shell and torso.linear_velocity.length() > 4:
 		arena.shell.pierce(torso.position, torso.position + torso.linear_velocity * delta * 3)
 		if goals: # thrown over the walls
@@ -2786,6 +2888,8 @@ func tumble(delta: float) -> void:
 	# Landed on the edge: over it goes.
 	var out: Vector3 = arena.off_edge(position)
 	if out:
+		if limp_for > WEDGED.frees: # part of it is in the stone
+			slips_through(0.5)
 		shove(out.normalized() * 4 + Vector3.UP * 3)
 		resting = 0
 		return
@@ -2818,7 +2922,8 @@ func end_rouse() -> void:
 # It gets to its feet (getup.gd). With a time, its body parts only swing back into place for so long.
 func stand(time := 0.0) -> void:
 	var floor_hit: Dictionary = arena.ray(parts[0].position, parts[0].position + Vector3.DOWN * 6, Arena.SOLID | Arena.ROOF) # that far, because it may hang over the edge of a hole in the ceiling
-	if not floor_hit:
+	if not floor_hit: # it hangs in the edge of the floor, right under the player
+		slips_through()
 		return
 	if arena.shell and floor_hit.collider == arena.shell.roof: # it lies on top of the ceiling, where nobody would ever find it
 		arena.shell.drop(arena.cell_of(floor_hit.position), Vector3(0.01, -1, 0))

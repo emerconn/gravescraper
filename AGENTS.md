@@ -67,7 +67,7 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 | [carriers](notes/carriers.md) | Those who wear what you want: the warhead, the belts, the axe, and what sticks in a boss | `carrier` `gear` `warhead` `belts` `axe` `prize` |
 | [bosses](notes/bosses.md) | The four bosses | `boss` `ram` `hurler` `climber` `wheel` `giants` `wreck` |
 | [waydown](notes/waydown.md) | The way down: a dead boss's bell, and the tower coming down after you | `toll` `collapse` `havoc` `ruins` `wayout` |
-| [fights](notes/fights.md) | The shape of a fight: tides, the bell, the last one, those upstairs, and how hard it is | `rush` `stage` `bell` `above` `danger` |
+| [fights](notes/fights.md) | The shape of a fight: tides, the bell, the last one, those upstairs, and how hard it is | `rush` `stage` `bell` `above` `danger` `astray` |
 | [player](notes/player.md) | You: how you move, your body, your arms | `player` `limbs` |
 | [guns](notes/guns.md) | Guns, aiming, arrows and attachments | `guns` `armory` `fire` `brass` `lens` `fits` `smith` `ice` `arrow` `chain` `stake` `lob` `press` |
 | [left-hand](notes/left-hand.md) | Your left hand: F, who has hold of you, one-handed guns, throats, arms, and the mystery box | `holds` `grabs` `onehand` `throat` `club` `graft` `reach` `dark` `hole` |
@@ -83,7 +83,7 @@ Browser FPS in Godot 4.8 (GDScript). Live at https://emerconn.com/gravescraper/.
 ## What matters everywhere
 
 - **Floor loop:** `start_wave` → zombies die → `floor_cleared` brings `next` down and grows the stairs → `reached_next` → `enter_next` starts the next wave while `seal_hole` raises the steps into the hole and then clears the old floor away. `next` is only set while climbing.
-- **One stuck zombie blocks the next floor forever.** That is why a zombie that hasn't seen the player for `LOST` seconds comes back out of a grave. Keep that.
+- **One stuck zombie blocks the next floor forever.** That is why a zombie that hasn't seen the player for `LOST` seconds comes back out of a grave, and why `astray.gd` fetches the last two from wherever they are. Keep both.
 - **Who counts** (`alive`): add one when you put somebody into `arena.game`, and never take one off yourself. Dying does it (`enemy_died`), and so does leaving `game` in any other way (`uncount`): fallen to the street, freed, gone with a floor. If the count is wrong all the same, `recount` puts it right after `NOBODY` seconds, so no floor waits for somebody who isn't there. Nobody is raised on his way down to the street (`can_rise`).
 - **Seeds:** in `floors.gd` use only the passed-in `rng`, never `randf()`, `pick_random()` or `shuffle()`.
 - **Collision layers:** whatever flies meets `AIR`: walls, walkways (`GRATE`) and their railings as high as they look (`RAILS`). Ask `gets_through` before it sets off, `rig.covers` whether there's steel over a place, and `rig.way_up` for the way out from under it. `FENCE` is an invisible wall that keeps whoever walks on the tower but lets bullets through. A blow, a jump or a dodge takes you past it (`edge.gd`), and nothing thrown feels it.

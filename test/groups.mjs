@@ -10,7 +10,7 @@ export const groups = {
 	'Your hands and the box': 'hand arm box carry noises',
 	'Crows and bosses': 'fliers drones ram hurler climber wheel',
 	'Kinds of floors': 'inside rig hoist pieces past dark bulk',
-	'Hanging, flying and dying': 'ledge edge dying flight ring',
+	'Hanging, flying and dying': 'ledge edge dying flight ring lost',
 	'The way down': 'down1 down2 down3 real trouble again',
 	'Chaos, threads and the phone': 'chaos seams threads tower mech',
 	'Friends fight together': 'climb fight kinds wings faces',
@@ -18,7 +18,7 @@ export const groups = {
 	'Friends in tides and bells': 'tides called bells bell bang hoisted',
 	'Friends go down': 'down heirs fallen owed hangs',
 	'Friends grab and throw': 'grip reach lifts over brings',
-	'Friends see the same': 'shows walls chiefs haunted leftovers',
+	'Friends see the same': 'shows walls chiefs haunted leftovers unfound',
 };
 const all = Object.entries(groups).map(([name, suites]) => ({name, suites}));
 export function chosen() {

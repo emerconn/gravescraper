@@ -1367,14 +1367,7 @@ func knocks_away(e: Node3D, out: Vector3, far: bool) -> void:
 	e.shove(out * fast + Vector3.UP * high)
 	e.kick = Vector3.ZERO
 	if far: # nothing of it catches on the parapet
-		var ids: Array = e.parts.map(func(b: RigidBody3D) -> int: return b.get_instance_id())
-		for b: RigidBody3D in e.parts:
-			b.collision_mask = 0
-		me.get_tree().create_timer(0.45, false).timeout.connect(func() -> void:
-			for id: int in ids:
-				var b: Variant = instance_from_id(id)
-				if b:
-					b.collision_mask = Arena.SOLID | Arena.ROOF)
+		e.slips_through(0.45)
 	e.impact = e.max_health
 	var id: int = e.get_instance_id()
 	me.get_tree().create_timer(0.1, false).timeout.connect(func() -> void: # and whoever stands behind it goes over like a skittle

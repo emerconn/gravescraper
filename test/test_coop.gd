@@ -2817,6 +2817,77 @@ func tides() -> void:
 	await all_at("over")
 	await wait(0.5)
 
+# One enemy is left that neither player finds, and TWO's machine moves it. Whoever leads fetches it, for both (astray.gd).
+func unfound() -> void:
+	await in_order([0, 1])
+	await enter_room(false)
+	var p = a.player
+	var c = a.coop
+	a.timer = INF
+	p.god = true
+	if who == 0:
+		a.go_to_floor(2)
+	check(await until(func() -> bool: return a.wave == 2, 10), "both are on floor 2")
+	a.timer = INF
+	await wait(1)
+	a.rest.risen = true
+	a.rare.clear()
+	a.to_spawn = 0
+	p.position = a.stairs_foot() - Vector3.UP * 1.5 + Vector3(0, 0, who * 1.5)
+	await all_at("there")
+	var S = a.astray
+	var ground: float = a.floor_y(2)
+	var under: Vector3 = Vector3(18, ground - 2.6, 18)
+	if who == 0:
+		a.rush.mood = "end"
+		put("walker", under, 1).speed = 0
+	check(await until(func() -> bool: return c.roll.size() == 1 and c.roll.values()[0].whose == 1, 5), "one is left, and it hunts TWO")
+	var e = c.roll.values()[0]
+	var stays := func() -> void: # whoever moves it, moves it back there
+		while is_instance_valid(e) and not e.has_meta("free"):
+			if c.mine(e) and (who == 1 or e.has_meta("stays")):
+				e.position = under
+				e.velocity = Vector3.ZERO
+			await physics_frame
+	stays.call()
+	await wait(1)
+	if who == 0:
+		S.met()
+		S.alone = S.LONG - 1
+		a.timer = 0.0
+	check(await until(func() -> bool: return is_instance_valid(e) and e.whose == 0, 5), "ONE takes it over")
+	check(await until(func() -> bool: return is_instance_valid(e) and e.position.y > ground - 0.3 and e.position.distance_to(under) > 3, 9), "and it comes out of a grave for both")
+	await all_at("up")
+	# A friend sees it, and ONE doesn't
+	if who == 1:
+		p.position = Vector3(18, ground + 0.05, 18)
+	await wait(0.5)
+	if who == 0:
+		p.position += Vector3.UP * 60
+		p.set_physics_process(false)
+		var here: Vector3 = c.place_of(1)
+		var clear: Array = range(8).map(func(k: int) -> Vector3: return here + Vector3.RIGHT.rotated(Vector3.UP, k * PI / 4) * 3).filter(func(at: Vector3) -> bool: return a.ray(c.eyes_of(1), at + Vector3.UP, a.WORLD).is_empty())
+		check(clear.size() > 0, "there's room beside TWO")
+		c.think = INF
+		e.set_physics_process(false)
+		e.rising = 0.0
+		e.position = clear[0]
+		await wait(0.3)
+		S.met()
+		S.alone = S.LONG - 1
+		await wait(2.5)
+		check(S.sent.is_empty() and S.alone < 1, "a friend sees it, so nobody fetches it")
+		p.set_physics_process(true)
+		p.position = a.stairs_foot() - Vector3.UP * 1.5
+		p.velocity = Vector3.ZERO
+		e.set_physics_process(true)
+		e.set_meta("stays", true)
+		await wait(0.3)
+		S.sent[e.get_instance_id()] = 0.0
+		S.alone = S.LONG - 1
+	check(await until(func() -> bool: return c.roll.is_empty() and a.next != null, 12), "what can't come is gone for both, and the floor ends")
+	await all_at("over")
+
 # The bell, by whoever didn't make the room, and those over the stairs.
 func called() -> void:
 	await in_order([0, 1])

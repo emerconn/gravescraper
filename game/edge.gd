@@ -839,8 +839,7 @@ func goes_over_them() -> void:
 		return
 	for w: Tread in above.duplicate():
 		if absf(w.x - s) < SWINGS.wide and not w.heavy:
-			w.goes_over()
-			w.hangs_on = false
+			w.booted()
 			arena.play("vault_boots", w.pivot)
 		else:
 			w.struck(0.6)

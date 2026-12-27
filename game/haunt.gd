@@ -1274,10 +1274,7 @@ func fetches(at: Vector3) -> void:
 		best = e
 	if not best:
 		return
-	best.unseen = 0.0
-	best.rising = best.RISE
-	best.velocity = Vector3.ZERO
-	best.position = at + Vector3.DOWN * best.DEPTH * best.size
+	best.goes_under(at)
 	news.append([DONE, at, 2])
 
 func do_steam(t: Dictionary, delta: float) -> bool:
