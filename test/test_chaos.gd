@@ -12,7 +12,7 @@ const SEEDS := [11, 12, 13]
 const SEAMS := ["left_alive", "nobody_left", "raised_falling", "chant_cut_short", "ritual", "one_knee", "cut_soldier", "soldier_below", "summoner_below", "not_coming_down"]
 const HELD := ["forward", "back", "left", "right", "sprint", "shoot", "aim", "lean_left", "lean_right"]
 const TAPS := ["dodge", "melee", "jump", "reload", "use", "slot1", "slot2", "kit1", "kit2", "gadget"]
-const FINE := ["axe", "graft", "club", "haul", "throat"] # what may still have your hand afterwards
+const FINE := ["axe", "graft", "club", "staff", "haul", "throat"] # what may still have your hand afterwards
 
 var a: Node3D
 var p
@@ -750,7 +750,7 @@ func pairs(part: int, parts: int) -> void:
 	seed(part)
 	r.seed = part
 	var all := []
-	var firsts: Array = ["suit", "floored", "staggered", "knocked", "face", "knife", "fist", "rope", "leg", "sleeve", "rail", "sewn", "pocket", "soda", "cord", "throat", "club", "box", "jaws", "haul", "tug", "axe", "edge", "over", "falls", "stump", "graft", "lifted", "flies", "leaps", "landed", "slope", "apache", "lean", "aim", "reload", "dodge", "brink", "dragged", "past the floors"]
+	var firsts: Array = ["suit", "floored", "staggered", "knocked", "face", "knife", "fist", "rope", "leg", "sleeve", "rail", "sewn", "pocket", "soda", "cord", "throat", "club", "staff", "box", "jaws", "haul", "tug", "axe", "edge", "over", "falls", "stump", "graft", "lifted", "flies", "leaps", "landed", "slope", "apache", "lean", "aim", "reload", "dodge", "brink", "dragged", "past the floors"]
 	for x: String in firsts:
 		for y: String in firsts + EVENTS:
 			if x != y:
@@ -990,6 +990,9 @@ func into(what: String) -> void:
 		"club":
 			if p.holds.can_you(p.Holds.USE):
 				load("res://game/club.gd").new(p, "arm0", 0, p.global_transform)
+		"staff":
+			if p.holds.can_you(p.Holds.USE):
+				load("res://game/staff.gd").new(p, 0, p.global_transform)
 		"box", "jaws", "haul", "tug":
 			if not is_instance_valid(box) or box.get_parent() != a.level:
 				box = a.stand("box", "", a.level.to_local(ahead(1.6)), p.rotation.y, 0.0)

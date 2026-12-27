@@ -145,6 +145,10 @@ func reloads(g: Dictionary) -> bool:
 
 # R, with no hand for it. An arm isn't worth keeping for that.
 func fumbles() -> void:
+	if me.holds.has("staff") and me.holds.on.staff.lifting < 0:
+		me.holds.drop("staff")
+		again = 0.6
+		return
 	if me.holds.has("club"):
 		me.holds.drop("club")
 		again = 0.6

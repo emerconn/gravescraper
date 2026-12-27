@@ -1033,6 +1033,11 @@ func hear(from: int, what: String, v: Array) -> void:
 		"arm": # they've taken one that lay here as well
 			if fits(v, [TYPE_INT, TYPE_INT]):
 				arena.player.graft.somebody_took(v[0], v[1], from)
+		"staff": # and a necromancer's staff
+			if fits(v, [TYPE_INT]):
+				for b: Node in arena.get_tree().get_nodes_in_group("staffs"):
+					if b.who and b.who == v[0]:
+						b.queue_free()
 		"lies": # and this one has just come off somebody, or off them
 			arena.Graft.lies_too(arena, v)
 		"heard":

@@ -58,6 +58,7 @@ const Rush := preload("res://game/rush.gd")
 const Collapse := preload("res://game/collapse.gd")
 const Toll := preload("res://game/toll.gd")
 const Quality := preload("res://game/quality.gd")
+const Feud := preload("res://game/feud.gd")
 
 const COLS := 18 # that every floor has, around the stairs. Floors.area has the real size.
 const ROWS := 16

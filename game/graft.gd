@@ -294,7 +294,7 @@ func finds(near: float, ahead: float) -> Node3D:
 
 # One you'd beat them with. Only if you look right at it: they lie about everywhere.
 func finds_club(near: float, ahead: float) -> Node3D:
-	return null if how != "" or me.holds.has("axe") or not me.fall.armed() else me.grabs.closest(lying(true).filter(func(b: Node3D) -> bool: return beside(b) < 0.36), near, ahead)
+	return null if how != "" or me.holds.has("axe") or me.holds.has("staff") or not me.fall.armed() else me.grabs.closest(lying(true).filter(func(b: Node3D) -> bool: return beside(b) < 0.36), near, ahead)
 
 func prompt(_b: Node3D) -> String:
 	return "[F] Put this one on instead" if how == "on" else "[F] Shove your hand into the brute's"

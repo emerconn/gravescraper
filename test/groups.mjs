@@ -7,7 +7,7 @@ export const groups = {
 	'Tides, the bell and jobs': 'rush lies ends turns goals',
 	'Crawlers, climbers and falls': 'rest heap fights hunts hunts2 debt',
 	'Guns and attachments': 'guns aims gore wares fits bow kaboom',
-	'Your hands and the box': 'hand arm box carry noises',
+	'Your hands and the box': 'hand arm staff box carry noises',
 	'Crows and bosses': 'fliers drones ram hurler climber wheel',
 	'Kinds of floors': 'inside rig hoist pieces past dark bulk',
 	'Hanging, flying and dying': 'ledge edge dying flight ring lost',

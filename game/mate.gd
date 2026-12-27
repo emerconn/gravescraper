@@ -7,7 +7,7 @@ const Arena := preload("res://game/arena.gd")
 const Gore := preload("res://game/gore.gd")
 const Guns := preload("res://game/guns.gd")
 const Fire := preload("res://game/fire.gd")
-const LOOSE := ["open left", "open right", "fist left", "fist right", "knife", "blood", "flare", "drone", "kamikaze", "pit", "judge", "cord", "arm", "forearm", "head", "rounds", "rag", "hair", "clings", "axe", "graft upper", "graft lower"] # what hands can be doing off a gun, and hold: the last five came out of the mystery box (reach.gd). After those come the cans, and guns out of the box
+const LOOSE := ["open left", "open right", "fist left", "fist right", "knife", "blood", "flare", "drone", "kamikaze", "pit", "judge", "cord", "arm", "forearm", "head", "rounds", "rag", "hair", "clings", "axe", "graft upper", "graft lower", "staff"] # what hands can be doing off a gun, and hold: the last five came out of the mystery box (reach.gd). After those come the cans, and guns out of the box
 const Limbs := preload("res://game/limbs.gd")
 const Kit := preload("res://game/kit.gd")
 const Smith := preload("res://game/smith.gd")
@@ -15,6 +15,7 @@ const Soda := preload("res://game/soda.gd")
 const Armory := preload("res://game/armory.gd")
 const Stab := preload("res://game/stab.gd")
 const Club := preload("res://game/club.gd")
+const Staff := preload("res://game/staff.gd")
 const Reach := preload("res://game/reach.gd")
 const Axe := preload("res://game/axe.gd")
 const Graft := preload("res://game/graft.gd")
@@ -188,6 +189,9 @@ static func snap_hands(p: CharacterBody3D) -> PackedByteArray:
 		all.append([which, clampi(int(p.kit.t * 100), 0, 255), p.kit.prop])
 	if p.holds.has("club"): # somebody's arm
 		for it: Array in p.holds.on.club.seen():
+			all.append([LOOSE.find(it[0]), it[1], it[2]])
+	if p.holds.has("staff"):
+		for it: Array in p.holds.on.staff.seen():
 			all.append([LOOSE.find(it[0]), it[1], it[2]])
 	if is_instance_valid(p.reach.prop) and p.reach.prop.visible:
 		all.append([out_of_the_box(p.reach.got), 0, p.reach.prop])
@@ -474,6 +478,9 @@ func show_loose(was: Dictionary, now: Dictionary, t: float) -> void:
 		if which < LOOSE.size() and LOOSE[which] in ["arm", "forearm", "head"] and it.get_meta("code", -1) != b[0]: # there's less of it now
 			Club.dress(it, "hand" if LOOSE[which] == "forearm" else LOOSE[which], b[0])
 			it.set_meta("code", b[0])
+		if which == LOOSE.find("staff") and it.get_meta("code", -1) != b[0]:
+			it.wears(b[0])
+			it.set_meta("code", b[0])
 		it.global_transform = a[1].interpolate_with(b[1], t).translated(global_position).scaled_local(Vector3.ONE * (0.85 if which < 4 else 1.0))
 		var into: float = lerpf(a[0], b[0], t) / 100
 		if which == LOOSE.find("axe"):
@@ -506,6 +513,9 @@ static func loose_one(which: int) -> Node3D:
 	elif LOOSE[which] == "axe" if which < LOOSE.size() else false:
 		root.free()
 		root = Axe.model()
+	elif LOOSE[which] == "staff" if which < LOOSE.size() else false:
+		root.free()
+		root = Staff.Look.new(0)
 	elif which < LOOSE.size():
 		root.add_child(Kit.Gunship.flare_model() if which == 6 else Node3D.new())
 		if which > 6 and LOOSE[which] not in ["arm", "forearm", "head"]:

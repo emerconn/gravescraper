@@ -6,6 +6,7 @@ paths:
   - "game/throat.gd"
   - "game/club.gd"
   - "game/graft.gd"
+  - "game/staff.gd"
   - "game/reach.gd"
   - "game/dark.gd"
   - "game/hole.gd"
@@ -31,6 +32,11 @@ paths:
   - It isn't dead, and you have to see that: it's carried low in the corner of your view, and in a quiet moment it feels along your gun or points at one of them through the walls (`lives`, `wants`). It never moves your aim. Its knuckles only leave blood while it's `wet`, because a trail would push the fight's own stains out (`SPLATS`), and never sound like somebody coming up behind you (`APPROACH` in `sfx.gd`).
   - Your gun is in one hand meanwhile (`onehand.gd`), but it's never locked: it's laid across that arm to reload, and your right hand does what the left one always did (`cradling`, `swaps_hands`), with the gun's own reload. Your right hand drinks, too.
   - Friends are told what it's made of (`said`) only when that changes, and keep it for whoever they can't see yet (`wears` in `coop.gd`). Where both pieces are goes with your hands (`graft upper`, `graft lower` in `mate.gd`). What falls whole is sent as it is (`tells_lies`, `lies_too`), because from the pieces that are missing they'd only get half of it. Two people can't have the same one (`somebody_took`).
+- **The necromancer's staff** (`staff.gd`; `arm necromancer` in the console). When a necromancer dies in any way over a floor, or loses his right arm, his hand comes off with the staff still in it (`drops_staff` in `rites.gd`), and without it he raises nobody and comes for the player. It lies there for a minute (`LASTS`), and an arrow shows it until the player has taken one.
+  - The user wants it held like a trophy: the player's fist has the dead forearm by its stump, the staff stands upright on the left, its light in the upper left of the view and never on the crosshair. Two small skulls turn round the light, and it breathes (`Look`, the same on the floor, in the player's hand and in a friend's).
+  - V lifts it, once: after `LIFT` seconds three friendly zombies get up (`feud.gd`, see kinds.md), and when that's done the staff bursts and the dead hand falls. A hit doesn't stop it, and if something tears it out of the player's hand meanwhile the ritual goes on. With no enemy left V does nothing, and the tag says "Save it for enemies" (`idle`).
+  - It's a hold as weak as `club`, so whatever makes the player drop an arm makes the player drop the staff: V kept down, R, F on a throat. Then it lies there and can be taken again.
+  - With friends in the game V does nothing yet, and the tag says so: nobody tells their games about the three. Friends see the staff in the player's hand, and once one player has taken it, it's gone for all of them.
 
 - `--fight=graft,wrist_free,half_on` checks both shoves, the fist, and letting go halfway through a pull or after the first shove. Blood starts at the wrist stop. The grunt starts with the second shove.
 - `--fight=haymaker,arm_slam,strangle,bare_arm` covers the hits and the break. Keep the sounds of the graft out of `APPROACH`. Keep the fist stopping in a face separate from the body flying off, 75 ms later. Missing meat changes contact to the sound of bone.
@@ -47,4 +53,5 @@ paths:
 | `game/dark.gd` | What's in the mystery box, and what of it comes past your hand, when and how deep. No nodes, so a test can put thousands of arms in there. |
 | `game/hole.gd` | The mystery box itself: an old coffin with a hole in its side, everything that shows of what moves in it, and its teeth. |
 | `game/graft.gd` | A brute's arm: how it comes off, how your hand goes into it, what it does on V, what it does by itself, and how it wears down to a bone. |
+| `game/staff.gd` | The necromancer's staff with his dead hand on it: on the floor, in the player's hand, and how it's lifted, once, and bursts. |
 | `game/onehand.gd` | Every gun in one hand, while something has the other: how it hangs, kicks and climbs, a pistol reloaded on your belt, stabbing with an arrow. |

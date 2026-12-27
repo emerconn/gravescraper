@@ -1842,7 +1842,7 @@ func v(delta: float) -> void:
 	if Input.is_action_just_pressed("melee"):
 		v_down = 0.0
 		var slams: bool = graft.worn() and not (axe and axe.out()) # which is what that arm does with it (graft.gd), but with nobody about it's for the axe
-		v_waits = (holds.has("club") or axe != null and (axe.can_draw() or axe.out())) and in_front("enemies", axe.REACH if axe and axe.out() else MELEE.reach).is_empty() and not (slams and arena.near(position, 7.0))
+		v_waits = (holds.has("club") or holds.has("staff") or axe != null and (axe.can_draw() or axe.out())) and in_front("enemies", axe.REACH if axe and axe.out() else MELEE.reach).is_empty() and not (slams and arena.near(position, 7.0))
 		if not v_waits:
 			melee()
 	elif v_down < 0:
@@ -1858,6 +1858,9 @@ func v(delta: float) -> void:
 
 # Whether there was anything to put away, or to get out.
 func puts_away() -> bool:
+	if holds.has("staff"):
+		holds.on.staff.put_down()
+		return true
 	if holds.has("club"):
 		holds.drop("club")
 		arena.hud.learn.call("dropped club")

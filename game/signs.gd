@@ -41,6 +41,7 @@ const ARROWS := {
 	stairs = WAY,
 	press = NICE,
 	limb = NICE, # a brute's arm you could put on
+	staff = NICE, # a dead necromancer's
 	gather = NICE,
 	bell = NICE,
 }
@@ -310,6 +311,10 @@ func arrow_stairs() -> Array: # closer than that it would cover their signs
 func arrow_limb() -> Array: # nobody knows that you can, until they have
 	var limb: Variant = me.graft.points_out()
 	return at_least(["NAIL THE ARM ON", limb.global_position + Vector3.UP * 0.5, hud.BONE, 2.3]) if limb else []
+
+func arrow_staff() -> Array: # until the player has had one
+	var one: Node3D = me.grabs.closest(me.grabs.Staff.lying(me), 25.0, -1.0) if hud.learnt("staff") < 1 else null
+	return at_least(["TAKE THE STAFF", one.global_position + Vector3.UP * 0.7, Color("8aff7a"), 2.3]) if one else []
 
 func arrow_gather() -> Array:
 	return pointed(arena.rest.next_place(), Color("8aff7a")) if not arena.collapse else []

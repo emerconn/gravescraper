@@ -622,7 +622,7 @@ func take_apart(out: Vector3) -> void:
 # The rest of it is torn away, and what you're holding is an arm. Or its head, if it had none left.
 func all_thats_left() -> void:
 	var e := it
-	var i := 5 if not e.pieces[5].has("gone") and not e.pieces[10].has("gone") else 3 if not e.pieces[3].has("gone") and not e.pieces[8].has("gone") else 1
+	var i := 5 if e.kind != "necromancer" and not e.pieces[5].has("gone") and not e.pieces[10].has("gone") else 3 if not e.pieces[3].has("gone") and not e.pieces[8].has("gone") else 1
 	var piece: Dictionary = e.pieces[i]
 	var at: Transform3D = piece.mesh.global_transform.orthonormalized()
 	e.remove_piece(i)

@@ -10,6 +10,7 @@ paths:
   - "game/gargoyle.gd"
   - "game/rites.gd"
   - "game/revival.gd"
+  - "game/feud.gd"
   - "game/orb.gd"
 ---
 
@@ -20,6 +21,10 @@ paths:
 - **Floaters** (`floater.gd`) are ordinary zombies with every body part, until they're full (`air`) and `floats()`: then their own movement takes over, and anything that would make them walk, crawl or fall over only pushes them (`drift`). Everything else, from the grave to the ragdoll, is `enemy.gd`. The point is where they are when they burst: a shot in the belly makes a hole that pushes them away, enough of them burst it (`go_off`), and the acid (`downpour.gd`) kills whoever is below, you too. Over you it bursts by itself after `FUSE`. A deadly headshot empties it instead (`leaking`), so there's a safe way when it's already above you. Emptied ones (`empty`) can be raised and then only walk. In a KABOOM it burns up without raining on you. `together` in `arena.gd` says how many of a kind come at once.
 - **Gargoyles** (`gargoyle.gd`) are zombies with every body part, plus wings. `mood` says what they do; only on `ground` does `enemy.gd` move them. While you look at one on its wall (`is_watched`) nothing about it may move, not even its wings: that's the whole fright. It always warns you before it dives (`WAKES`), longer when you aren't looking. `crust` takes all damage before `health` (and hardly grows after floor 15: zombies up there die of what they lose, but stone can't lose anything, and one on floor 102 couldn't be killed), and `shed` swaps every part for its raw twin (`gargoyle_raw` in `bodies.gd`), so don't carve it before that. `pick_perch` finds the walls around you; without any it stays on its feet, so it can't keep a floor from ending.
 - **Rituals** (`rites.gd`, both use `casting` for how far along they are): a summoner sets `frenzy` on every living zombie, a necromancer puts bodies that `can_rise` back together piece by piece (`revival.gd`), then calls `rise_again`. Everyone gets some kind of head back (`patch_head`), because the user wants headshots to work on them. Any hit calls `spoil`. They keep away from you while there's something to do, but come within `CORNERED` and they turn on you (`turn_on_you`; the user). The raised keep every hole and stump. A severed limb knows whose it was (`of` and `pieces` in its meta), and flies back on if it still lies about.
+- **Friendly zombies** (`feud.gd`; `raise` in the console): three get up when the player lifts the necromancer's staff (`staff.gd`), bodies that lie near first, and the rest dig themselves out. Always exactly three, the user wants that. They go for the nearest enemy, and an enemy that meets one fights that instead of the player (`angers`): both have a `feud`, whose `step` runs instead of their own way of hunting. Between fights they come along with the player and never stand in the way.
+  - The user wants them told from enemies at a glance, also in a crowd and in the dark: green eyes, a green light, green stitches at every joint (`marks`).
+  - They're in the group `allies`, not `enemies`, on no collision layer, and not in `alive`. So nothing aims at them, no shot, blast or drone hurts them, no bell or tide counts them, and they never keep a floor from ending. Anything new that looks for enemies leaves them alone by itself.
+  - Only enemies hurt them (`takes`), and they lose flesh until they fall apart. When the floor is over, or the player leaves it or dies, they stop, look at the player and fall apart (`bye`).
 
 - `--fight=spat,ridden` puts a walker behind the dodge. Acid hisses on the victim. A mouth under a parasite tries to cry out with each bite.
 
@@ -37,4 +42,5 @@ paths:
 | `game/stab.gd` | Killing that parasite with a knife once you've pulled it off: the moment to tap F, the two ways it dies, and what your hands do. |
 | `game/orb.gd` | Spitter acid. |
 | `game/revival.gd` | How a body is put back together: the spiral, the pieces slamming into place, the stitches. |
+| `game/feud.gd` | Zombies that fight zombies: raising three friendly ones, what tells them from enemies, whom they go for, and how they end. |
 | `game/rites.gd` | Summoners and necromancers: what they wear, their rituals, and the light that shows who they're working on. |

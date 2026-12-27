@@ -15,6 +15,7 @@ const Throat := preload("res://game/throat.gd")
 const Reach := preload("res://game/reach.gd")
 const Axe := preload("res://game/axe.gd")
 const Wrist := preload("res://game/wrist.gd")
+const Staff := preload("res://game/staff.gd")
 # The first one that's there is it. near: metres. ahead: how much in front of you: 1 is exactly where you look, 0 beside you. early: how
 # long before that a press of F still counts, in seconds.
 const ALL := {
@@ -27,6 +28,7 @@ const ALL := {
 	cord = {}, # of a generator (goals.gd)
 	collar = {near = 1.9, ahead = 0.5}, # of a friend whose arm is in the mystery box (reach.gd)
 	gift = {}, # held out to you by a hand in a grave (rest.gd)
+	staff = {near = 2.1, ahead = 0.6, early = 0.25}, # a dead necromancer's, with his hand on it (staff.gd)
 	arm = {near = 2.1, ahead = 0.65, early = 0.25}, # a brute's that you shot off, to put it on (graft.gd)
 	throat = {near = 1.8, ahead = 0.72, early = 0.25, door = 2.2}, # somebody's (throat.gd), and how near if there's a shut door between you, because he can't come any nearer
 	prize = {near = 2.1, ahead = 0.75}, # what stuck in a boss (prize.gd). After the throat, or you'd swap your best gun when you only wanted him off you
@@ -34,7 +36,7 @@ const ALL := {
 	warhead = {near = 1.9, ahead = 0.75}, # that lies there (warhead.gd)
 }
 const TEACHES := 4 # times the tag tells you about somebody's throat
-const SMALL := ["throat", "axe", "collar", "club"] # what doesn't push an arm out of your hand by itself (rank in holds.gd)
+const SMALL := ["throat", "axe", "collar", "club", "staff"] # what doesn't push an arm out of your hand by itself (rank in holds.gd)
 
 var me: CharacterBody3D
 var arena: Node3D
@@ -72,8 +74,10 @@ func step(delta: float) -> void:
 		pressed = 0.0
 	if what not in ["", "bell"] and pressed <= ALL[what].get("early", 0.0): # that one's for V
 		pressed = 9.0
-		if what in SMALL and me.holds.has("club"):
-			me.holds.drop("club")
+		if what in SMALL:
+			for small: String in ["club", "staff"]:
+				if me.holds.has(small):
+					me.holds.drop(small)
 		call("take_" + what, it)
 
 func can_take(kind: String, thing: Variant) -> bool:
@@ -127,7 +131,7 @@ func in_reach(n: Node3D, high := 1.5) -> bool:
 # --- What there is ---
 
 func find_axe() -> Variant:
-	if me.axe or not me.holds.free_for("axe") and not me.holds.has("club") or not me.fall.armed():
+	if me.axe or not me.holds.free_for("axe") and not me.holds.has("club") and not me.holds.has("staff") or not me.fall.armed():
 		return null
 	var there: Array = arena.get_tree().get_nodes_in_group("axes").filter(func(a: Node3D) -> bool: return a.stuck)
 	for g in arena.carriers.worn:
@@ -239,6 +243,10 @@ func says_throat(e: Node3D) -> String:
 
 func take_throat(e: Node3D) -> void:
 	Throat.new(me, e)
+
+func find_staff() -> Variant: return Staff.finds(me, ALL.staff.near, ALL.staff.ahead)
+func says_staff(_b: Node3D) -> String: return "[F] Take the staff, hand and all"
+func take_staff(b: Node3D) -> void: Staff.takes(me, b)
 
 func find_arm() -> Variant:
 	var b: Variant = me.graft.finds(ALL.arm.near, ALL.arm.ahead)

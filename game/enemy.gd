@@ -111,6 +111,7 @@ var pinned := 0.0
 var hurled_at := -99 # the step in which arena.hurl was asked to throw it
 var rouse: RefCounted # getup.gd, while it gets off the floor
 var clutch: RefCounted # throat.gd, while somebody has it by the throat
+var feud: RefCounted # feud.gd, while it fights another zombie: a friendly one always, an enemy that has met one
 var bowls := 0.0 # seconds in which it knocks over whoever it flies into
 var stake: RefCounted # stake.gd, while a bolt holds it to a wall
 var brings := false # it has something on it for you,
@@ -1009,6 +1010,8 @@ func _physics_process(delta: float) -> void:
 		if not crawling:
 			walk()
 		return
+	if feud and feud.step(delta):
+		return
 	var target: Vector3 = arena.player.position
 	var to := target - position
 	var flat := Vector3(to.x, 0, to.z)
@@ -1557,6 +1560,8 @@ func nearest_to(_from: Vector3) -> Vector3:
 	return position
 
 func hurt(amount: int, head := false) -> void:
+	if feud and feud.friend: # only what fights it can hurt it, and feud.gd keeps count of that
+		return
 	if clinging:
 		arena.debt.hit(self, amount, head)
 		return

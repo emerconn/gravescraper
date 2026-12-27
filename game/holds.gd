@@ -57,6 +57,7 @@ const ALL := {
 	stump = {rank = 2, needs = LEFT, leaves = DODGE | LOOK | HURT, pace = 0.3}, # you're shoving your hand into a brute's arm (graft.gd)
 	throat = {rank = 1, needs = LEFT, leaves = MOVE | DODGE | LOOK | SHOOT | HURT}, # you have one of them by it (throat.gd)
 	club = {rank = 1, needs = LEFT, leaves = MOVE | DODGE | JUMP | LOOK | SHOOT | USE | HURT}, # and then only their arm (club.gd)
+	staff = {rank = 1, needs = LEFT, leaves = MOVE | DODGE | JUMP | LOOK | SHOOT | USE | HURT}, # the necromancer's, hand and all (staff.gd)
 	collar = {rank = 1, needs = LEFT, leaves = MOVE | DODGE | JUMP | LOOK | SHOOT | HURT}, # or a friend, by it, to pull their arm out of the box
 }
 const STRONG := 3 # the rank from which on something has you, and not you something

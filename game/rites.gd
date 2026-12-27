@@ -7,6 +7,7 @@ extends "res://game/enemy.gd"
 # both hands, fast, until you've got away from them.
 
 const Revival := preload("res://game/revival.gd")
+const Staff := preload("res://game/staff.gd")
 const RITES := { # full: seconds until it's complete. first and again: seconds before it starts, and after it was broken off
 	summoner = {color = "ff1020", full = 6.0, first = 1.5, again = 5.0},
 	necromancer = {color = "18ff4a", full = 3.6, first = 2.5, again = 6.0},
@@ -33,6 +34,8 @@ var look_again := 0.0
 var chant := 0.0
 var incantation: Node
 var current: Node
+var staff: Node3D # in the necromancer's right hand. Without it he raises nobody
+var born := Engine.get_physics_frames()
 
 func _ready() -> void:
 	super()
@@ -104,9 +107,12 @@ func turn_on_you(delta: float) -> void:
 			usual_eyes()
 			attack = maxf(attack, 1.2)
 
-# Nobody left to help.
+# Nobody left to help, or nothing to do it with.
 func alone() -> bool:
-	return subjects().is_empty()
+	return unarmed() or subjects().is_empty()
+
+func unarmed() -> bool:
+	return kind == "necromancer" and not is_instance_valid(staff)
 
 # Everyone it could work on now.
 func subjects() -> Array:
@@ -117,6 +123,8 @@ func subjects() -> Array:
 	return all.slice(0, 3 + maxi(arena.wave - 8, 0) / 4)
 
 func _physics_process(delta: float) -> void:
+	if is_instance_valid(staff) and pieces[10].has("gone"): # cut or shot away. One that was put together without that arm (memory.gd, debt.gd) never had it
+		drops_staff(Vector3.UP * 2, health > 0 and Engine.get_physics_frames() - born > 2)
 	if clutch: # nobody casts anything with a fist round its throat
 		super(delta)
 		return
@@ -132,7 +140,7 @@ func _physics_process(delta: float) -> void:
 			begin_cast()
 
 func begin_cast() -> void:
-	if casting >= 0 or attack > 0 or crawling:
+	if casting >= 0 or attack > 0 or crawling or unarmed():
 		return
 	casting = 0
 	look_again = 0
@@ -252,8 +260,33 @@ func stop_casting() -> void:
 	working_on.clear()
 	bends.clear()
 
+# The hand comes off with it, and the staff is the player's to take (staff.gd).
+func drops_staff(speed_now: Vector3, falls := true) -> void:
+	if not is_instance_valid(staff):
+		return
+	var at := staff.global_transform
+	staff.hide()
+	staff.queue_free()
+	staff = null
+	if casting >= 0:
+		spoil()
+	if not pieces[10].has("gone"):
+		remove_piece(10)
+	if falls and position.y > ground - 2: # not on the way down to the street
+		at.origin.y = maxf(at.origin.y, ground + 0.4) # out of the ground, if he still was in there
+		Staff.lies(arena, Staff.Club.code_of(self, 1), at, speed_now, tag)
+
+func sever(i: int, speed_now: Vector3) -> void:
+	if i in [5, 10] and is_instance_valid(staff):
+		drops_staff(speed_now)
+		if i == 10:
+			arena.play("rip", position)
+			return
+	super(i, speed_now)
+
 func die() -> void:
 	stop_casting()
+	drops_staff(kick * 0.5 + Vector3.UP * 1.5)
 	remove_from_group(kind + "s")
 	super()
 
@@ -410,12 +443,5 @@ func dress() -> void:
 		pieces[1].mesh.add_child(Bodies.prop("hood", [[cloth, Vector3(0.48, 0.09, 0.46), Vector3(0, 0.235, 0.0)], [cloth, Vector3(0.48, 0.5, 0.08), Vector3(0, -0.01, 0.235)], [cloth, Vector3(0.05, 0.46, 0.44), Vector3(-0.225, 0.0, 0.01)], [cloth, Vector3(0.05, 0.46, 0.44), Vector3(0.225, 0.0, 0.01)],
 			[dark, Vector3(0.3, 0.1, 0.3), Vector3(0, 0.31, 0.07)], [dark, Vector3(0.15, 0.1, 0.2), Vector3(0, 0.36, 0.17), Vector3(-0.4, 0, 0)]]))
 		pieces[0].mesh.add_child(Bodies.prop("cloak", [[cloth, Vector3(0.72, 0.13, 0.46), Vector3(0, 0.22, 0.02)], [dark, Vector3(0.7, 0.95, 0.05), Vector3(0, -0.24, 0.23), Vector3(-0.08, 0, 0)]]))
-		var lit := Arena.glow(Color(RITES.necromancer.color), 3)
-		var staff := [["2a1d12", Vector3(0.04, 0.04, 1.55), Vector3(0, -0.17, -0.2)], [lit, Vector3(0.1, 0.1, 0.13), Vector3(0, -0.17, -1.06)]]
-		for side: float in [-1, 1]:
-			for k in 3:
-				staff.append([BONE, Vector3(0.025, 0.2 - k * 0.03, 0.025), Vector3(side * (0.1 - k * 0.012), -0.17, -0.98 - k * 0.07)])
-			staff.append([BONE, Vector3(0.09, 0.025, 0.025), Vector3(side * 0.05, -0.08, -0.98)])
-			staff.append([BONE, Vector3(0.09, 0.025, 0.025), Vector3(side * 0.05, -0.26, -0.98)])
-		staff.append([BONE, Vector3(0.05, 0.05, 0.16), Vector3(0, -0.17, -1.2)])
-		pieces[10].mesh.add_child(Bodies.prop("staff", staff))
+		staff = Staff.Look.wood()
+		pieces[10].mesh.add_child(staff)
