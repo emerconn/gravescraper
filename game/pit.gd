@@ -27,6 +27,7 @@ const WOOD := ["5a4224", "46331a", "664c2a", "503a1e"]
 # What the player sees when looking into the coffin: a shaft worked out from where the player's eyes are, that everything falls down.
 const ABYSS := """
 shader_type spatial;
+#include "res://game/light.gdshaderinc"
 render_mode unshaded, shadows_disabled;
 uniform float hungry = 1.0;
 varying vec3 at;
@@ -54,6 +55,7 @@ void fragment() {
 	vec3 light = mix(vec3(0.62, 0.22, 1.0), vec3(1.0, 0.42, 0.1), hash(cell.xx + 4.0));
 	float ring = smoothstep(0.75, 1.0, fract(p.y * 0.4 + TIME * 1.6 * hungry)) * exp(-down * 0.13);
 	ALBEDO = earth + light * (falls * exp(-down * 0.12) * 1.6 + ring * (0.35 + 0.5 * n));
+	ALBEDO = to_light(ALBEDO);
 }
 """
 static var abyss_look: ShaderMaterial

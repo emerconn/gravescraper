@@ -63,6 +63,7 @@ vec2 dark_from(vec2 p) {
 """
 const LOOK := """
 shader_type spatial;
+#include "res://game/light.gdshaderinc"
 render_mode unshaded, blend_premul_alpha, depth_draw_never, shadows_disabled, fog_disabled;
 uniform float heat = 0.0;
 uniform float side = 0.0; // how much of that the bolt's branches have
@@ -92,6 +93,7 @@ void fragment() {
 	float out_there = rim * around * step(0.17, min(abs(cube.x), abs(cube.z)));
 	ALBEDO = mix(mix(vec3(0.3, 0.38, 1.0), vec3(1.0), smoothstep(0.08, 0.5, hot)) * 3.4, vec3(0.05, 0.3, 1.0) * 1.7, out_there) * hot;
 	ALPHA = shade; // the bolt covers nothing behind the bolt, but for a shadow
+	ALBEDO = to_light(ALBEDO);
 }
 """
 

@@ -686,7 +686,7 @@ class Held:
 			slot = 0 if shock.blinking.all(func(h: Held) -> bool: return h.slot > 0) else 1
 			shock.bare(self, slot)
 			shock.blinking.append(self)
-			who.skin.set_shader_parameter("albedo_color", Color(0.02, 0.03, 0.07))
+			who.skin.set_shader_parameter("albedo_color", Vector4(0.02, 0.03, 0.07, 1.0))
 			who.skin.emission_energy_multiplier = 0.03
 
 	func unblinks() -> void:

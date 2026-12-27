@@ -121,8 +121,8 @@ static func dye(skin: Material, kind: String, nr: int) -> void:
 	var much: float = VARIES.get(kind, 0.0)
 	if much:
 		var roll := absi(hash(nr))
-		skin.set_shader_parameter("pale", Color.WHITE.lerp(Color(PALES[roll % 8]), much))
-		skin.set_shader_parameter("dyed", Color.WHITE.lerp(Tint.dim(Color(DYES[(roll >> 3) % 8]), 1.25), much))
+		skin.set_shader_parameter("pale", skin.raw(Color.WHITE.lerp(Color(PALES[roll % 8]), much)))
+		skin.set_shader_parameter("dyed", skin.raw(Color.WHITE.lerp(Tint.dim(Color(DYES[(roll >> 3) % 8]), 1.25), much)))
 
 static func shape(kind: String, part: String) -> Array:
 	if kind in Giants.BUILDS:

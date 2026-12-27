@@ -6,6 +6,7 @@ const MOST := 360
 const G := 11.0
 const LOOK := """
 shader_type spatial;
+#include "res://game/light.gdshaderinc"
 render_mode skip_vertex_transform, shadows_disabled;
 """ + Bits.SHARED + """
 uniform float lowest = -1e6; // the shells on floors the player has left are gone
@@ -48,6 +49,8 @@ void fragment() {
 	METALLIC = 0.35;
 	ROUGHNESS = 0.28;
 	SPECULAR = 0.9;
+	ALBEDO = to_light(ALBEDO);
+	EMISSION = to_light(EMISSION);
 }
 """
 # long and thick in metres, colour, how fast the shell is thrown out. Bigger than real shells, or the player would never see a shell

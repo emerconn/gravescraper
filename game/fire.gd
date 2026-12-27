@@ -47,6 +47,7 @@ const ALL := {
 }
 const LOOK := """
 shader_type spatial;
+#include "res://game/light.gdshaderinc"
 render_mode unshaded, shadows_disabled;
 instance uniform float shot = 0.0; // dice for this one
 instance uniform float age = 0.0; // 0-1
@@ -78,7 +79,7 @@ void vertex() { // INSTANCE_CUSTOM: how hot the block is, which block, which par
 	paint = mix(paint, mix(COLOR.rgb, vec3(1.0, 0.94, 0.8), 0.85), smoothstep(0.66, 1.0, heat)) * mix(0.75, 3.4, heat * heat * heat) * hot;
 	paint *= 0.72 + 0.28 * abs(normalize(MODEL_NORMAL_MATRIX * NORMAL).y) + 0.12 * rnd(id + 9.0); // or the fire's blocks melt into one
 }
-void fragment() { ALBEDO = paint; }
+void fragment() { ALBEDO = paint; ALBEDO = to_light(ALBEDO); }
 """
 const HOT := "ff5a0c"
 static var look: ShaderMaterial

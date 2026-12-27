@@ -33,11 +33,12 @@ const DROP_HURTS := 3 # health a fall through a hole costs. What the fall really
 const WAKE := 4 # of the player's dead on each floor get up, if the dead still can
 const LAMPS := """
 shader_type spatial;
+#include "res://game/light.gdshaderinc"
 render_mode unshaded, shadows_disabled;
 uniform float clock = 0.0;
 varying float on;
 void vertex() { on = pow(1.0 - fract(clock * 1.7 - INSTANCE_CUSTOM.x), 5.0); }
-void fragment() { ALBEDO = COLOR.rgb * (0.75 + 3.6 * on); }
+void fragment() { ALBEDO = COLOR.rgb * (0.75 + 3.6 * on); ALBEDO = to_light(ALBEDO); }
 """
 
 static var lamp_shader: Shader

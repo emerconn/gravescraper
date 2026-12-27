@@ -17,6 +17,7 @@ const FLIES := 3.2 # seconds the roof is in the air when a KABOOM tears the roof
 const REACH := 32 # cells from the middle to the edge of the map of what's covered
 const GLASS := """
 shader_type spatial;
+#include "res://game/light.gdshaderinc"
 render_mode cull_disabled, shadows_disabled;
 void fragment() {
 	float edge = pow(1.0 - abs(dot(NORMAL, VIEW)), 2.0);
@@ -25,6 +26,8 @@ void fragment() {
 	ROUGHNESS = 0.06;
 	METALLIC = 0.4;
 	ALPHA = min(COLOR.a + edge * 0.3, 0.85);
+	ALBEDO = to_light(ALBEDO);
+	EMISSION = to_light(EMISSION);
 }
 """
 

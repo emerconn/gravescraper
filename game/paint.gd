@@ -9,9 +9,10 @@ const Laid := preload("res://game/laid.gd")
 
 const LOOK := """
 shader_type spatial;
+#include "res://game/light.gdshaderinc"
 render_mode diffuse_burley, specular_schlick_ggx;
-uniform vec4 albedo_color : source_color = vec4(1.0);
-uniform vec4 emission : source_color = vec4(0.0, 0.0, 0.0, 1.0);
+uniform vec4 albedo_color = vec4(1.0);
+uniform vec4 emission = vec4(0.0, 0.0, 0.0, 1.0);
 uniform float emission_energy_multiplier = 1.0;
 uniform float metallic = 0.0;
 uniform float roughness = 1.0;
@@ -37,8 +38,8 @@ uniform vec3 barrel = vec3(0.0, 0.0, -1.0);
 uniform vec4 been = vec4(0.0, 1.0, 0.0, 0.0); // blood on the gun, how dry the blood is, rain, and how much sky the gun mirrors
 uniform vec3 soiled = vec3(0.0); // blood on the player's clothes and boots, how dry the blood is, and a number that makes the stains of each piece different (limbs.gd)
 varying vec3 spot; // where on the gun or on the piece of clothing, in metres
-uniform vec4 pale : source_color = vec4(1.0); // this body's own skin,
-uniform vec4 dyed : source_color = vec4(1.0); // and cloth
+uniform vec4 pale = vec4(1.0); // this body's own skin,
+uniform vec4 dyed = vec4(1.0); // and cloth
 varying vec2 at;
 varying vec2 in_face; // from the middle of this side of the box, in metres
 varying flat vec2 half_face; // and how far that goes
@@ -323,6 +324,9 @@ void fragment() {
 	ROUGHNESS = rough;
 	// NEXT: light of our own that stops at walls. IRRADIANCE = vec4(lit / shut, shut) adds the light to the air's light and takes the air's light away where no sky is.
 	// NEXT: a skyline to reflect. RADIANCE = vec4(what's seen along reflect(-VIEW, NORMAL), 1.0); the engine does roughness, metal and angle.
+	ALBEDO = to_light(ALBEDO);
+	EMISSION = to_light(EMISSION);
+	RADIANCE.rgb = to_light(RADIANCE.rgb);
 }
 """
 
@@ -332,11 +336,11 @@ static var one: Shader
 @export var albedo_color := Color.WHITE:
 	set(v):
 		albedo_color = v
-		set_shader_parameter("albedo_color", v)
+		set_shader_parameter("albedo_color", raw(v))
 @export var emission := Color.BLACK:
 	set(v):
 		emission = v
-		set_shader_parameter("emission", v)
+		set_shader_parameter("emission", raw(v))
 @export var emission_energy_multiplier := 1.0:
 	set(v):
 		emission_energy_multiplier = v
@@ -357,6 +361,10 @@ func _init() -> void:
 		one = Shader.new()
 		one.code = LOOK
 	shader = one
+
+# A colour as plain numbers for a shader, as on the screen (light.gdshaderinc). A Color handed to a shader is turned into light by the engine.
+static func raw(c: Color) -> Vector4:
+	return Vector4(c.r, c.g, c.b, c.a)
 
 func sets(what: Dictionary) -> void:
 	how = how.merged(what, true) # a copy may still have the same one

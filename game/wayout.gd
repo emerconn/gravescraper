@@ -30,6 +30,7 @@ const DUSTS := 130
 const ROCKS := 46
 const DAWN := """
 shader_type spatial;
+#include "res://game/light.gdshaderinc"
 render_mode unshaded, cull_front, depth_draw_never, fog_disabled, shadows_disabled;
 uniform vec3 sun = vec3(0.0, 0.5, 0.8);
 uniform float day = 0.0;
@@ -46,6 +47,7 @@ void fragment() {
 	float c = noise(q * 1.3 + 4.0) * 0.6 + noise(q * 3.4) * 0.4;
 	color = mix(color, mix(vec3(0.5, 0.25, 0.27), vec3(1.6, 0.8, 0.42), pow(near, 3.0)), smoothstep(0.55, 0.7, c) * 0.75 * smoothstep(0.02, 0.2, up));
 	ALBEDO = color * day;
+	ALBEDO = to_light(ALBEDO);
 }
 """
 
@@ -604,7 +606,7 @@ func morning() -> void:
 	light.light_color = Color("ffb877")
 	light.light_energy = 2.4 * day
 	for ink: ShaderMaterial in arena.city.inks:
-		ink.set_shader_parameter("haze", Color("e59a62") * (0.35 + 0.65 * day))
+		ink.set_shader_parameter("haze", Vector3(0.9, 0.6, 0.38) * (0.35 + 0.65 * day))
 		ink.set_shader_parameter("power", 0.25)
 		ink.set_shader_parameter("thick", 0.0032)
 		ink.set_shader_parameter("moon", sun)

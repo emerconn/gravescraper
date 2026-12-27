@@ -27,6 +27,7 @@ const WEATHER := {
 
 const TOWERS := """
 shader_type spatial;
+#include "res://game/light.gdshaderinc"
 render_mode unshaded;
 uniform vec3 moon = vec3(0.3, 0.6, 0.7);
 varying vec3 at;
@@ -117,10 +118,12 @@ void fragment() {
 	vec3 eye = out_there(CAMERA_POSITION_WORLD), to = at - eye;
 	ALBEDO = through_air(color, eye, normalize(to), length(to));
 	FOG = vec4(0.0); // the air is done already
+	ALBEDO = to_light(ALBEDO);
 }
 """
 const STREETS := """
 shader_type spatial;
+#include "res://game/light.gdshaderinc"
 render_mode unshaded;
 uniform float block = 54.0;
 uniform float room;
@@ -158,10 +161,12 @@ void fragment() {
 	color += vec3(1.7, 0.75, 0.2) * smoothstep(30.0, 0.0, abs(distance(spot, zero) - front - 34.0 * noise(spot * 0.13 + clock))) * step(1.0, front); // lit by what's coming
 	ALBEDO = through_air(color, eye, normalize(to), length(to));
 	FOG = vec4(0.0);
+	ALBEDO = to_light(ALBEDO);
 }
 """
 const SKY := """
 shader_type spatial;
+#include "res://game/light.gdshaderinc"
 render_mode unshaded, cull_front, depth_draw_never, fog_disabled, shadows_disabled;
 uniform float cover = 0.5;
 uniform float wind = 0.3;
@@ -211,10 +216,12 @@ void fragment() {
 	color = mix(color, puff, cloud * 0.92) + air * exp(-up * 2.2);
 	color *= 1.0 - gloom * 0.93 * (1.0 - flash);
 	ALBEDO = through_air(color, eye, d, 1e6);
+	ALBEDO = to_light(ALBEDO);
 }
 """
 const DROPS := """
 shader_type spatial;
+#include "res://game/light.gdshaderinc"
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, blend_mix;
 uniform float amount = 0.0;
 uniform float flash = 0.0; // lightning shows every drop
@@ -262,10 +269,12 @@ void fragment() {
 	ALBEDO = mix(mix(vec3(0.55, 0.66, 0.72), vec3(0.85, 0.9, 0.95), snow), hot > 0.7 ? vec3(2.6, 0.8, 0.2) : vec3(0.05, 0.045, 0.045), step(0.1, hot));
 	ALBEDO *= 1.0 + 2.5 * flash;
 	ALPHA = seen * mix(0.4 + 0.45 * flash, 0.95, max(snow, step(0.1, hot)));
+	ALBEDO = to_light(ALBEDO);
 }
 """
 const BEACONS := """
 shader_type spatial;
+#include "res://game/light.gdshaderinc"
 render_mode unshaded;
 varying vec3 at;
 varying flat float when;
@@ -279,6 +288,7 @@ void fragment() {
 	vec3 eye = out_there(CAMERA_POSITION_WORLD), to = at - eye;
 	ALBEDO = through_air(vec3(3.0, 0.12, 0.06) * (0.08 + lit(at.xz) * step(when, 1.0) * smoothstep(0.75, 0.95, sin(TIME * 2.2 + when * 6.28))), eye, normalize(to), length(to));
 	FOG = vec4(0.0);
+	ALBEDO = to_light(ALBEDO);
 }
 """
 
@@ -650,7 +660,7 @@ func apply() -> void:
 	env.fog_density = thick + gloom * 0.022 + out * 0.035 * (1 - lit * 0.9)
 	env.fog_light_color = haze.darkened(cover * 0.6).lerp(Color("8a3a18"), fire * 0.55 + murk * 0.3).lerp(Color("030405").lerp(Color("3c4658"), lit * (1 - cover)), maxf(gloom * 0.8, out)) # what's far away in there is only dark
 	env.background_color = haze
-	env.glow_intensity = 0.8 + dusk * 0.6 # so that eyes and lamps have a halo in the dark
+	env.glow_intensity = 0.55 + dusk * 0.1 # so that eyes and lamps have a halo in the dark
 	env.ambient_light_color = Film.toned(now.light, tone, 0.7 * up).lerp(Color("ff8a4a"), fire * 0.55).lerp(Color("ffd9a8"), glare)
 	env.ambient_light_energy = 0.24 * lerpf(1, airy, up * (1 - gloom)) * (1 - dusk * lerpf(0.68, 0.3, cover)) * (1 - cover * 0.45) * (1 - gloom * 0.3) * (1 - out * 0.35) + fire * 0.12 + glare * 0.5
 	env.adjustment_color_correction = film.here if not below else film.stock[Film.YOURS]
@@ -673,6 +683,7 @@ func apply() -> void:
 	if below:
 		paint.merge({glare = 0.0, fire = 0.0, dust = 0.0, power = 1.0, power_was = 1.0, front = 9999.0}, true)
 	paint.haze = haze.lerp(Color("5a2c16"), murk).lerp(Color("030405").lerp(Color("2c3644"), lit), gloom * 0.92)
+	paint.haze = Vector3(paint.haze.r, paint.haze.g, paint.haze.b) # plain numbers: the engine turns a Color into light (paint.gd)
 	paint.power *= 1 - gloom * 0.97
 	paint.power_was *= 1 - gloom * 0.97
 	paint.thick = thick

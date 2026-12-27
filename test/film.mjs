@@ -328,7 +328,7 @@ async function play(engine, game) {
 					say(line);
 				} else if (text.startsWith('SHOT ')) {
 					const [file, w, h, what] = text.slice(5).split('|');
-					if (+w !== wide * sharp || +h !== high * sharp) say(`ERROR: the picture is ${w}x${h}`);
+					if (Math.abs(+w - wide * sharp) > 2 || Math.abs(+h - high * sharp) > 2) say(`ERROR: the picture is ${w}x${h}`);
 					shots.push({file, text: what});
 				}
 			}

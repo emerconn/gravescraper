@@ -12,6 +12,7 @@ const MOST := 170
 const KINDS := ["jet", "sheet", "arc", "spurt"]
 const LOOK := """
 shader_type spatial;
+#include "res://game/light.gdshaderinc"
 render_mode skip_vertex_transform, shadows_disabled;
 """ + Bits.SHARED + """
 varying vec3 paint;
@@ -121,6 +122,8 @@ void fragment() {
 	ALBEDO = paint;
 	ROUGHNESS = 1.0;
 	EMISSION = lit + paint * (0.2 + 0.4 * thin * (0.3 + rim)); // the blood is never lost in the dark, and light comes through where the blood is thin
+	ALBEDO = to_light(ALBEDO);
+	EMISSION = to_light(EMISSION);
 }
 """ + Bits.WET
 

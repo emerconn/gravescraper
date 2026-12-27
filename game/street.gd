@@ -23,6 +23,7 @@ const PASSES := 46.0 # metres below the player, while the player looks: until th
 
 const BOXES := """
 shader_type spatial;
+#include "res://game/light.gdshaderinc"
 render_mode unshaded;
 varying vec3 at;
 varying vec3 way;
@@ -48,10 +49,12 @@ void fragment() {
 	vec3 eye = out_there(CAMERA_POSITION_WORLD), to = at - eye;
 	ALBEDO = through_air(color, eye, normalize(to), length(to));
 	FOG = vec4(0.0);
+	ALBEDO = to_light(ALBEDO);
 }
 """
 const LIGHT := """
 shader_type spatial;
+#include "res://game/light.gdshaderinc"
 render_mode unshaded, blend_add, depth_draw_never, shadows_disabled, fog_disabled;
 varying vec3 at;
 varying vec2 spot;
@@ -85,6 +88,7 @@ void fragment() {
 	if (front > 0.0 && front < 1500.0) { left *= wall(eye, to / long, long).a; }
 	ALBEDO = tint.rgb * much * left;
 	ALPHA = 1.0;
+	ALBEDO = to_light(ALBEDO);
 }
 """
 const PAINTS := ["d8a010", "d8a010", "d8a010", "c8ccd0", "9aa2a8", "1c2024", "2a3038", "7a1614", "1c3a6a", "e4e4e0", "33443a"] # one in four is a taxi

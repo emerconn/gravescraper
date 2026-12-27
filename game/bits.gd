@@ -172,6 +172,8 @@ void fragment() {
 	ALBEDO = paint.rgb;
 	EMISSION = shine + paint.rgb * 0.035;
 	ALPHA = clamp(paint.a * thick * (0.45 + 0.75 * floor(grain * 3.0) / 2.0), 0.0, 1.0);
+	ALBEDO = to_light(ALBEDO);
+	EMISSION = to_light(EMISSION);
 }
 #else
 void fragment() {
@@ -184,6 +186,8 @@ void fragment() {
 	}
 	EMISSION = shine * ember + paint.rgb * wet * (0.12 + 0.35 * pow(1.0 - clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0), 2.0)); // light comes through where the blood is thin
 	ROUGHNESS = 0.9;
+	ALBEDO = to_light(ALBEDO);
+	EMISSION = to_light(EMISSION);
 }
 """ + WET + """
 #endif
@@ -253,9 +257,9 @@ var middle := Vector3.INF
 var flares: Array[Array] = [] # shots and blasts that still light up what's near: [where, colour, how bright, how far, for how long, since when]
 
 func _ready() -> void:
-	solid = Swarm.new(self, "shader_type spatial;\nrender_mode skip_vertex_transform, shadows_disabled;\n" + SHARED + LOOK, blocks(EACH), MOST)
+	solid = Swarm.new(self, "shader_type spatial;\n#include \"res://game/light.gdshaderinc\"\nrender_mode skip_vertex_transform, shadows_disabled;\n" + SHARED + LOOK, blocks(EACH), MOST)
 	var haze := MultiMeshInstance3D.new()
-	smoke = Swarm.new(haze, "shader_type spatial;\nrender_mode skip_vertex_transform, shadows_disabled, vertex_lighting, depth_draw_never;\n#define SMOKE\n" + SHARED + LOOK, blocks(PUFF), PUFFS)
+	smoke = Swarm.new(haze, "shader_type spatial;\n#include \"res://game/light.gdshaderinc\"\nrender_mode skip_vertex_transform, shadows_disabled, vertex_lighting, depth_draw_never;\n#define SMOKE\n" + SHARED + LOOK, blocks(PUFF), PUFFS)
 	add_child(haze)
 	swarms = [solid, smoke]
 	stay_near(Vector3.ZERO)
@@ -339,7 +343,7 @@ func throw(b: Burst) -> void:
 	settle(b)
 	var left := b.amount
 	var way := b.direction.normalized() * maxf(b.fastest, 0.001)
-	var paint := b.color # the colour unchanged: this renderer turns the colour into light without help
+	var paint := b.color # the colour as on the screen: the shader turns the colour into light
 	paint.a = b.shine
 	var to := smoke if b.smoke else solid
 	var custom := Color(deg_to_rad(b.spread), b.slowest / maxf(b.fastest, 0.001), maxf(b.smallest, 0.01) * (-1.0 if b.shrinks else 1.0), b.damping)

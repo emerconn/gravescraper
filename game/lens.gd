@@ -6,6 +6,7 @@ extends RefCounted
 const SCOPE := 1.65 # how much bigger things are in the scope
 const LOOK := """
 shader_type spatial;
+#include "res://game/light.gdshaderinc"
 render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, shadows_disabled;
 #ifdef SCOPED
 uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_linear;
@@ -88,7 +89,7 @@ void fragment() {
 	float grow = 1.0 / bigger + 0.14 * pow(r, 5.0); // bent at the edge
 	vec3 view = vec3(0.0);
 	for (int i = 0; i < 3; i++) // where the colours come apart
-		view[i] = texture(screen, SCREEN_UV - to * (1.0 - grow * (1.0 + float(i - 1) * 0.007 * r * r)))[i];
+		view[i] = to_screen(texture(screen, SCREEN_UV - to * (1.0 - grow * (1.0 + float(i - 1) * 0.007 * r * r))).rgb)[i];
 	view *= vec3(0.93, 1.0, 0.98);
 	// Etched in the glass, for further away: black, so the player loses the lines in the dark.
 	float etched = line(p, vec2(0.0, -0.017), vec2(0.0, -0.074)) - 0.0004;
@@ -104,6 +105,7 @@ void fragment() {
 	ALBEDO = (glass + light) * inside;
 	ALPHA = max(dark, max(core * 0.95, halo * 0.6)) * inside;
 #endif
+	ALBEDO = to_light(ALBEDO);
 }
 """
 

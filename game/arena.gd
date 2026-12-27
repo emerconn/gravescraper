@@ -104,13 +104,14 @@ const CHAR := Color("2a2220") # what's left of the colours of a body burnt black
 const TILE := 8 # cells; decoration is drawn in squares this big
 const LAMP_REACH := 13.0
 const MOST_LAMPS := 18
-const MOONLIGHT := 0.56 # dark enough that you go from lamp to lamp
+const MOONLIGHT := 0.8 # dark enough that you go from lamp to lamp
 const LAMPLIGHT := 3.7 # and what the lamps give, out in the open
 const STAINS := 10 # that land in one physics step
 # Marks are made of blocks like the blocks of the walls. Blood (of whatever colour) is a wet blot, thick and dark in the middle, with
 # fingers and drops around the blot. Soot (with a see-through colour) is thick in the middle and crumbles away.
 const MARKS := """
 shader_type spatial;
+#include "res://game/light.gdshaderinc"
 varying flat float wet;
 varying vec3 at;
 varying vec2 inside;
@@ -148,6 +149,7 @@ void fragment() {
 		NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(tilt, 0.0)).xyz * 0.7 * (1.0 - far));
 		ROUGHNESS = 1.0;
 	}
+	ALBEDO = to_light(ALBEDO);
 }
 """ + Bits.WET
 const SEEN := 1 << 8 # the render layer of everybody who wants to kill you, and of what you hold (sheen in player.gd)
@@ -1218,7 +1220,7 @@ static func ink(mat: Material) -> Array:
 		shared[key].albedo_color = Color.WHITE
 		shared[key].metallic = key[1]
 		shared[key].roughness = 0.95 - key[1] * 0.78
-	return [shared[key], mat.albedo_color] # the colour unchanged: this renderer turns the colour into light without help
+	return [shared[key], mat.albedo_color] # the colour as on the screen: the shader turns the colour into light
 
 # Turns everything under a node into one mesh, because each separate thing takes time to draw.
 static var unit_box := []

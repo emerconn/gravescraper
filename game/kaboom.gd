@@ -44,6 +44,7 @@ vec4 on_screen(float depth_there, vec2 uv) {
 # fire into marble), with a white edge of mist where the wall runs over the floor and the walls. The shockwave is right at the front, so the player sees the shockwave cross the roof and the shockwave is the blow.
 const AIR := """
 shader_type spatial;
+#include "res://game/light.gdshaderinc"
 render_mode unshaded, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_linear;
 uniform sampler2D depth : hint_depth_texture, repeat_disable, filter_nearest;
@@ -78,16 +79,18 @@ void fragment() {
 	float much = smoothstep(330.0, 90.0, far) * smoothstep(1.0, 0.75, (at.y - street) / high);
 	float glances = 1.0 - abs(dot(to.xz / max(length(to.xz), 0.01), out_of)); // the player sees more of the shockwave when looking along the shockwave
 	float close = smoothstep(26.0, 2.0, far);
-	vec3 seen = texture(screen, SCREEN_UV + (ripple * (0.07 + 0.09 * close) + vec2(0.0, 0.018)) * much).rgb;
+	vec3 seen = to_screen(texture(screen, SCREEN_UV + (ripple * (0.07 + 0.09 * close) + vec2(0.0, 0.018)) * much).rgb);
 	float rim = smoothstep(1.6 + far * 0.03, 0.0, behind) * step(0.0, behind);
 	float mist = clamp(rim * (0.75 + ripple.x) + glances * glances * 0.55 + smoothstep(0.1, 0.5, ripple.y + 0.25 * close) * 0.16, 0.0, 0.92) * much;
 	ALBEDO = mix(seen * (1.0 + 0.3 * much), vec3(1.0, 0.88, 0.76), mist);
 	ALPHA = smoothstep(0.0, 0.15, much);
+	ALBEDO = to_light(ALBEDO);
 }
 """
 # What you see lying on your back: everything twice, and blurred.
 const DAZE := """
 shader_type spatial;
+#include "res://game/light.gdshaderinc"
 render_mode unshaded, depth_draw_never, depth_test_disabled, cull_disabled, shadows_disabled, fog_disabled;
 uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_linear;
 uniform float much = 0.0;
@@ -101,17 +104,19 @@ void fragment() {
 	vec3 sum = vec3(0.0);
 	for (int i = 0; i < 8; i++) {
 		float a = float(i) * 0.785;
-		sum += texture(screen, SCREEN_UV + vec2(cos(a), sin(a)) * wide * (i % 2 == 0 ? 0.005 : 0.011) + (i < 4 ? swim : -swim)).rgb;
+		sum += to_screen(texture(screen, SCREEN_UV + vec2(cos(a), sin(a)) * wide * (i % 2 == 0 ? 0.005 : 0.011) + (i < 4 ? swim : -swim)).rgb);
 	}
 	ALBEDO = sum / 8.0 * (1.0 - 0.75 * much * smoothstep(0.25, 0.75, distance(SCREEN_UV, vec2(0.5))));
 	float slit = abs(SCREEN_UV.y - 0.5) * 2.0 + pow(abs(SCREEN_UV.x - 0.5) * 2.0, 2.0) * 0.35; // the lids meet in the middle
 	ALBEDO *= smoothstep(lids * 1.7, lids * 1.7 - 0.3, slit);
 	ALPHA = smoothstep(0.0, 0.1, max(much, (1.0 - lids) * 0.2));
+	ALBEDO = to_light(ALBEDO);
 }
 """
 # Paints the wave over whatever is on the roof: the walls, the floor and everyone the wave has already passed.
 const WASH := """
 shader_type spatial;
+#include "res://game/light.gdshaderinc"
 render_mode unshaded, depth_draw_never, depth_test_disabled, cull_disabled, shadows_disabled, fog_disabled;
 uniform sampler2D depth : hint_depth_texture, repeat_disable, filter_nearest;
 """
@@ -125,12 +130,13 @@ void fragment() {
 	vec4 seen = wall(out_there(CAMERA_POSITION_WORLD), mat3(inside) * to / far, far);
 	ALBEDO = seen.rgb / max(1.0 - seen.a, 0.001);
 	ALPHA = 1.0 - seen.a;
+	ALBEDO = to_light(ALBEDO);
 }
 """
 const LOOK := Bolt.LIGHT + """
 uniform vec2 middle; // of our tower
 uniform float street = -120.0;
-uniform vec3 haze : source_color = vec3(0.1, 0.14, 0.17);
+uniform vec3 haze = vec3(0.1, 0.14, 0.17);
 uniform float thick = 0.002; // the fog
 uniform vec2 zero = vec2(0.0, -640.0); // where the KABOOM went off
 uniform float glare = 0.0; // the flash

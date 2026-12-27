@@ -37,6 +37,7 @@ const FACE := [ # the player's, from the top. The brighter, the more of the cand
 
 const LOOK := """
 shader_type spatial;
+#include "res://game/light.gdshaderinc"
 render_mode unshaded, depth_draw_never, shadows_disabled, cull_back;
 uniform sampler2D now : filter_nearest, repeat_disable;
 uniform sampler2D old : filter_nearest, repeat_disable; // dust, scratches, where a sleeve once wiped the glass
@@ -170,6 +171,7 @@ void fragment() {
 	}
 	ALBEDO = all.rgb / max(all.a, 0.001);
 	ALPHA = all.a;
+	ALBEDO = to_light(ALBEDO);
 }
 """
 

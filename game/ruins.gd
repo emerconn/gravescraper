@@ -35,6 +35,7 @@ vec3 light_on(vec3 at, vec3 n) {
 """
 const SHARD := """
 shader_type spatial;
+#include "res://game/light.gdshaderinc"
 render_mode world_vertex_coords, unshaded, shadows_disabled;
 """ + LIGHT + """
 varying vec3 light;
@@ -52,10 +53,12 @@ void vertex() { // the shard falls, turning, and lies there
 void fragment() {
 	float grain = rnd(floor(at / 0.12));
 	ALBEDO = COLOR.rgb * light * (0.75 + 0.5 * mix(grain, 0.5, clamp(length(fwidth(at)) * 5.0, 0.0, 1.0)));
+	ALBEDO = to_light(ALBEDO);
 }
 """
 const CLOUD := """
 shader_type spatial;
+#include "res://game/light.gdshaderinc"
 render_mode world_vertex_coords, unshaded, shadows_disabled;
 """ + LIGHT + """
 void vertex() { // the cloud wells up, rolls over and over on the way to the player, and falls in
@@ -70,10 +73,11 @@ void vertex() { // the cloud wells up, rolls over and over on the way to the pla
 	float up = clamp(0.5 + off.y / max(length(MODEL_MATRIX[1].xyz) * big, 0.01), 0.0, 1.0); // black where the cloud touches the ground
 	COLOR.rgb *= light_on(VERTEX, n) * mix(0.4, 1.15, up);
 }
-void fragment() { ALBEDO = COLOR.rgb; }
+void fragment() { ALBEDO = COLOR.rgb; ALBEDO = to_light(ALBEDO); }
 """
 const GRIT := """
 shader_type spatial;
+#include "res://game/light.gdshaderinc"
 render_mode world_vertex_coords, unshaded, shadows_disabled;
 uniform float ground = 0.0;
 """ + LIGHT + """
@@ -88,10 +92,11 @@ void vertex() { // the grit is thrown, bounces off the floor once at most, and i
 	VERTEX = middle + turn * off * here;
 	COLOR.rgb *= light_on(VERTEX, turn * normalize(NORMAL));
 }
-void fragment() { ALBEDO = COLOR.rgb; }
+void fragment() { ALBEDO = COLOR.rgb; ALBEDO = to_light(ALBEDO); }
 """
 const SHAFT := """
 shader_type spatial;
+#include "res://game/light.gdshaderinc"
 render_mode unshaded, blend_add, depth_draw_never, cull_front, fog_disabled, shadows_disabled;
 uniform vec3 color = vec3(1.0, 0.72, 0.36);
 uniform float clock = 0.0;
@@ -123,6 +128,7 @@ void fragment() { // how much of a round beam you look through, and how bright t
 	float dust = step(0.992, rnd(floor(speck))) * fades(here.y + 0.5);
 	ALBEDO = color;
 	ALPHA = clamp((1.0 - exp(-sum / 4.0 * metres * 0.55)) * 0.8 + dust * 0.5, 0.0, 1.0) * much * smoothstep(0.0, 1.2, metres);
+	ALBEDO = to_light(ALBEDO);
 }
 """
 
