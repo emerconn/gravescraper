@@ -293,6 +293,7 @@ func rules() -> void:
 	lost.sees = false
 	lost.think = 1
 	lost.unseen = lost.LOST
+	lost.nearest_way = 0
 	await frames(2)
 	var buried: bool = lost.position.y < -1
 	await frames(int(lost.RISE * 60) + 15)

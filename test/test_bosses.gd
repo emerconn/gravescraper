@@ -304,6 +304,7 @@ func ram(a, p) -> void:
 	b.sees = false
 	b.think = 1.0
 	b.unseen = b.LOST + 1
+	b.nearest_way = 0 # and it hasn't come any nearer in all that time
 	check(await until(func() -> bool: return b.rising > 0, 3) and b.act == "walk", "it lands before it goes under (%s)" % b.act)
 	await until(func() -> bool: return b.rising <= 0, 6)
 	var came_up: Vector3 = b.position
