@@ -314,6 +314,7 @@ var astray := Astray.new(self) # and the last enemies, if the player can't find 
 var need_mouse := true # the test turns this off
 
 func _ready() -> void:
+	hides()
 	Sfx.start()
 	process_mode = PROCESS_MODE_ALWAYS
 	playing = has_mouse() # after dying and starting again
@@ -414,8 +415,38 @@ func _exit_tree() -> void:
 func fit_view() -> void:
 	get_window().scaling_3d_scale = minf(1, MAX_LINES / get_window().size.y)
 
+# What the player sees until everything has been drawn once: on the first start of a new version that takes up to half a minute.
+func hides() -> void:
+	if is_instance_valid(veil) or DisplayServer.get_name() == "headless": # after dying the last picture is there already (start_over)
+		return
+	veil = CanvasLayer.new()
+	veil.layer = 100
+	veil.process_mode = PROCESS_MODE_ALWAYS
+	var black := ColorRect.new()
+	black.color = Color(0.02, 0.018, 0.02)
+	black.set_anchors_preset(Control.PRESET_FULL_RECT)
+	black.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	veil.add_child(black)
+	for line: Array in [["GRAVESCRAPER", Hud.Letters.heavy, 96, Color("8c1a12"), -80.0], ["DIGGING", Hud.Letters.plain, 28, Color("8a8272"), 40.0]]:
+		var text := Label.new()
+		text.text = line[0]
+		text.add_theme_font_override("font", line[1])
+		text.add_theme_font_size_override("font_size", line[2])
+		text.add_theme_color_override("font_color", line[3])
+		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		text.set_anchors_preset(Control.PRESET_CENTER)
+		text.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		text.position.y = line[4]
+		black.add_child(text)
+	get_tree().root.add_child.call_deferred(veil) # the tree is busy with this game
+	get_viewport().disable_3d = true
+
 # The first time a new mesh or shader is drawn takes long. So draw everything once, tiny, behind the loading screen or the veil.
 func warm_up() -> void:
+	if get_viewport().disable_3d: # the cover goes on the screen first, alone, because the next picture may take half a minute
+		for i in 2:
+			await get_tree().process_frame
+		get_viewport().disable_3d = false
 	var all := Node3D.new()
 	all.position.z = -1
 	all.scale = Vector3.ONE * 0.005
@@ -523,6 +554,7 @@ func warm_up() -> void:
 		all.add_child(orb)
 	for smoke: CPUParticles3D in [Vents.puff(), Vents.flames()]:
 		smoke.process_mode = PROCESS_MODE_ALWAYS
+		smoke.local_coords = true # or the particles don't get tiny with all the rest: an orange box stood before the headstone (the user, twice)
 		all.add_child(smoke)
 		smoke.emitting = true
 	for m in Collapse.samples():

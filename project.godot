@@ -6,6 +6,8 @@ config/name="Gravescraper"
 config/auto_accept_quit=false
 run/main_scene="res://game/arena.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0.02, 0.018, 0.02, 1)
 
 [audio]
 

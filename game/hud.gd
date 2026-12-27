@@ -830,19 +830,21 @@ func watcher(at: Vector2, w: Dictionary, big: float, close: float, awake: bool) 
 		hang += w.falls * 60 + w.falls * w.falls * 620
 		lean = w.spins * w.falls
 		gone = clampf((w.falls - 0.35) / 0.4, 0, 1)
-	ink.draw_set_transform(at + Vector2(sin(t * 0.5) * 3, hang), lean, Vector2.ONE * big)
+	var from := at + Vector2(sin(t * 0.5) * 3, 0) # where the neck comes out of the edge of the screen. The neck stays there, and the head swings below like the clapper of the bell (the user)
+	var head := from + Vector2(0, hang).rotated(lean if w.falls < 0 else 0.0)
+	ink.draw_set_transform(head, lean, Vector2.ONE * big)
 	var skin := Color(Color("10191a").lerp(Color("24352c"), w.seed % 4 * 0.2), (0.55 + 0.45 * close) * (1 - gone))
 	if w.falls >= 0:
 		skin = Color(Color("5a0c08"), 1 - gone)
 	else:
-		ink.draw_rect(Rect2(-4, -hang / big - 4, 8, hang / big + 6), skin) # the neck
+		ink.draw_rect(Rect2(-4, -hang / big - 14, 8, hang / big + 16), skin) # the neck, and enough of the neck above the edge
 		if w.seed % 3 == 0: # and one reaches for you
 			var arm := 10 + 13 * close + sin(t * 1.7) * 4
-			ink.draw_set_transform(at + Vector2(sin(t * 0.5) * 3 + 11 * big, 0), sin(t * 0.9) * 0.2, Vector2.ONE * big)
-			ink.draw_rect(Rect2(-2.5, -4, 5, arm + 4), skin)
+			ink.draw_set_transform(from + Vector2(11 * big, 0), sin(t * 0.9) * 0.2 + w.get("rings", 0.0) * 0.8, Vector2.ONE * big)
+			ink.draw_rect(Rect2(-2.5, -14, 5, arm + 14), skin)
 			for k in 3:
 				ink.draw_rect(Rect2(-4 + k * 3, arm - 1, 2, 5 + (w.seed + k) % 3), skin)
-			ink.draw_set_transform(at + Vector2(sin(t * 0.5) * 3, hang), lean, Vector2.ONE * big)
+			ink.draw_set_transform(head, lean, Vector2.ONE * big)
 	var narrow := 1 - 0.2 * absf(sin(w.turn)) # from the side
 	ink.draw_rect(Rect2(-9 * narrow, 0, 18 * narrow, 16), skin)
 	ink.draw_rect(Rect2(-7 * narrow + 3 * sin(w.turn), -5 - 3 * close, 14 * narrow, 4), skin.darkened(0.3)) # the jaw hangs open
