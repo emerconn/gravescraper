@@ -1203,11 +1203,25 @@ func encounter(a, which: String) -> bool:
 			cabinet.use()
 			await frames(21)
 			assert(a.heard.bandage == patched and "lot" in a.heard)
+		"shelf":
+			var machine = a.stand("soda", "", p.position + Vector3(0, 0, -1.7), 0.0, 0.0)
+			p.rotation.y = 0.4
+			await frames(60)
+			a.cash = 90000
+			assert(machine.item == "skull")
+			machine.use()
+			await frames(14)
+			assert("can_tray" not in a.heard and not machine.cans[0].visible)
+			await frames(12)
+			assert("can_tray" in a.heard and "can_tab" not in a.heard)
+			await frames(212)
+			assert("skull" in p.perks and a.heard.can_tray < a.heard.can_tab and a.heard.can_tab < a.heard.drink)
+			assert(a.heard.last_drop < a.heard.crumple and a.heard.crumple < a.heard.toss_can)
 		"market":
 			a.cash = 99999
 			p.kit.drink(a.Shop.Soda.sold()[0])
 			await create_timer(3.8).timeout
-			assert("can_tab" in a.heard and "drink" in a.heard and "crumple" in a.heard, str(a.heard.keys()))
+			assert("can_tray" not in a.heard and "can_tab" in a.heard and "drink" in a.heard and "crumple" in a.heard, str(a.heard.keys()))
 			a.wave = 6
 			p.position = Vector3(18.1, 0, 17.5)
 			a.stand("box", "", Vector3(18, 0, 16), 0.0, 0.0)
