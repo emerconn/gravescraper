@@ -49,6 +49,53 @@ func lit(color: String, power := 2.0) -> Material:
 		candles[key] = Arena.glow(Color(color), power).duplicate()
 	return candles[key]
 
+# --- What glows lights the room ---
+
+const GLASS := ["d03a2a", "2a6ad0", "d0a02a", "2aa05a", "8a3ad0"]
+const WINDOWS := 8 # kinds of church windows
+static var pictures := {}
+var lights := [] # [where, colour, power, reach, which way or nowhere, which church window]
+
+# A small light for something that glows, unless there's one of that colour already nearby: each light costs wherever the light reaches.
+func shines(at: Vector3, color: String, power: float, reach: float, way := Vector3.ZERO, window := 0) -> void:
+	if lights.all(func(l: Array) -> bool: return l[1] != color or l[0].distance_to(at) > (reach * 0.8 if not way else 2.5)):
+		lights.append([at, color, power, reach, way, window])
+
+# Rush.gd lets every such light go down with the lamps.
+static func light(l: Array) -> Light3D:
+	var out: Light3D = SpotLight3D.new() if l[4] else OmniLight3D.new()
+	out.position = l[0]
+	out.light_color = Color(l[1])
+	out.light_energy = l[2]
+	out.set_meta("power", l[2])
+	out.add_to_group("candles")
+	if l[4]: # coloured blocks on the floor
+		out.basis = Basis.looking_at(l[4])
+		out.spot_range = l[3]
+		out.spot_angle = 36
+		out.spot_attenuation = 0.5
+		out.light_projector = picture(l[5])
+	else:
+		out.omni_range = l[3]
+	return out
+
+# The colours of a church window: five rows of three, from the bottom, and at the top only the middle one.
+static func stained(window: int) -> Array:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = window
+	return range(15).map(func(_k: int) -> String: return GLASS[dice.randi() % GLASS.size()])
+
+static func picture(window: int) -> Texture2D:
+	if window not in pictures:
+		var on := Image.create_empty(128, 128, false, Image.FORMAT_RGB8)
+		var colors := stained(window)
+		for k in 13:
+			var i := k if k < 12 else 13
+			on.fill_rect(Rect2i(18 + i % 3 * 32, 104 - i / 3 * 24, 28, 20), Color(colors[i]))
+		on.generate_mipmaps()
+		pictures[window] = ImageTexture.create_from_image(on)
+	return pictures[window]
+
 func add(size: Vector3, at: Vector3, mat: Material, turn := Vector3.ZERO) -> void:
 	boxes.append([Transform3D(Basis.from_euler(turn), at), size, mat])
 
@@ -124,6 +171,7 @@ func ceiling(at: Vector3, cell: Vector2i, open: bool) -> void:
 			if open and rng.randf() < 0.3:
 				var color: String = ["ff2ad0", "2ae8ff", "8a4aff"][(cell.x / 3 + cell.y / 3) % 3 if cell.x + cell.y >= 0 else 0]
 				add(Vector3(1.9, 0.05, 0.06) if cell.y % 2 else Vector3(0.06, 0.05, 1.9), under + Vector3(0, -0.04, 0), lit(color, 2.2))
+				shines(under + Vector3.DOWN * 0.5, color, 1.6, 5.0)
 			elif open and rng.randf() < 0.05: # a mirror ball
 				add(Vector3(0.03, 0.5, 0.03), under + Vector3(0, -0.25, 0), paint("5a5678"))
 				for k in 3:
@@ -185,6 +233,7 @@ func wall_crypt(at: Vector3, sides: Array) -> void:
 			4: # a torch
 				add(flat(0.08, 0.5, 0.08, turned), face + way * 0.12 + Vector3.UP * 2.1, paint("2a1c10"), Vector3(0.25 * way.z, 0, -0.25 * way.x))
 				add(Vector3(0.14, 0.2, 0.14), face + way * 0.18 + Vector3.UP * 2.45, lit("ff9a40", 3))
+				shines(face + way * 0.6 + Vector3.UP * 2.6, "ff8a30", 2.2, 6.0)
 	faces(at, sides, each)
 
 
@@ -245,6 +294,7 @@ func wall_office(at: Vector3, sides: Array) -> void:
 					add(flat(some(0.2, 0.34), some(0.25, 0.4), 0.015, turned), face - way * 0.04 + Vector3.UP * some(1.3, 2.5) + aside(some(-0.7, 0.7), turned), paint(["c8c4b4", "b8a858", "a8b8c0"][k % 3]), Vector3(some(-0.2, 0.2), 0, 0) if turned else Vector3(0, 0, some(-0.2, 0.2)))
 			3: # a strip light
 				add(flat(1.4, 0.1, 0.12, turned), face + way * 0.02 + Vector3.UP * 3.1, lit("d8ecff", 2.2))
+				shines(face + way * 0.5 + Vector3.UP * 3.0, "d8ecff", 1.2, 5.0)
 			4: # a clock that has stopped, and a plant that has too
 				add(flat(0.5, 0.5, 0.05, turned), face - way * 0.02 + Vector3.UP * 2.6, paint("d8d4c4"))
 				add(flat(0.04, 0.2, 0.02, turned), face + way * 0.02 + Vector3.UP * 2.68, paint("151515"))
@@ -271,6 +321,7 @@ func wall_tile(at: Vector3, sides: Array) -> void:
 				add(flat(0.2, 0.22, 0.012, turned), face - way * 0.012 + Vector3.UP * 1.3 + aside(-0.75, turned), paint("5a0b0b"))
 			3:
 				add(flat(1.2, 0.08, 0.1, turned), face + way * 0.02 + Vector3.UP * 3.2, lit("b8ffe6", 2.4))
+				shines(face + way * 0.5 + Vector3.UP * 3.0, "b8ffe6", 1.2, 5.0)
 			4: # sinks
 				add(flat(0.8, 0.2, 0.24, turned), face + way * 0.08 + Vector3.UP * 0.95, paint("c8d0cc", 0.4))
 				add(flat(0.06, 0.25, 0.14, turned), face + way * 0.05 + Vector3.UP * 1.17, paint("8b9599", 0.9))
@@ -311,12 +362,14 @@ func wall_arch(at: Vector3, sides: Array) -> void:
 		for k: float in [-0.86, 0.86]: # buttresses
 			add(flat(0.24, H - 0.6, 0.2, turned), face - way * 0.02 + Vector3.UP * (H / 2 + 0.1) + aside(k, turned), paint("6a635e"))
 		if rng.randf() < 0.55: # stained glass
-			var colors := ["d03a2a", "2a6ad0", "d0a02a", "2aa05a", "8a3ad0"]
+			var window := rng.randi() % WINDOWS
+			var colors := stained(window)
+			shines(face + way * 0.15 + Vector3.UP * 3.3, "ffffff", 34.0, 6.5, way * 0.8 + Vector3.DOWN, window)
 			for row in 5:
 				for k in 3:
 					if row == 4 and k != 1:
 						continue
-					add(flat(0.28, 0.4, 0.04, turned), face - way * 0.1 + Vector3.UP * (1.25 + row * 0.44) + aside(-0.32 + k * 0.32, turned), lit(colors[rng.randi() % 5], 1.1))
+					add(flat(0.28, 0.4, 0.04, turned), face - way * 0.1 + Vector3.UP * (1.25 + row * 0.44) + aside(-0.32 + k * 0.32, turned), lit(colors[row * 3 + k], 1.1))
 			add(flat(1.1, 0.1, 0.16, turned), face - way * 0.06 + Vector3.UP * 0.96, paint("6a635e"))
 		elif rng.randf() < 0.6: # a saint without a head
 			add(flat(0.5, 0.5, 0.3, turned), face + Vector3.UP * 0.75, paint("6a635e"))
@@ -327,6 +380,7 @@ func wall_arch(at: Vector3, sides: Array) -> void:
 				var tall := some(0.12, 0.3)
 				add(Vector3(0.08, tall, 0.08), face + way * 0.06 + aside(-0.4 + k * 0.26, turned) + Vector3.UP * (0.5 + tall / 2), paint("d8cfb4"))
 				add(Vector3(0.04, 0.08, 0.04), face + way * 0.06 + aside(-0.4 + k * 0.26, turned) + Vector3.UP * (0.55 + tall), lit("ffb040", 3))
+			shines(face + way * 0.35 + Vector3.UP * 0.9, "ffa038", 1.6, 4.0)
 	faces(at, sides, each)
 
 
@@ -336,7 +390,10 @@ func wall_neon(at: Vector3, sides: Array) -> void:
 	add(Vector3(2.0, 0.12, 2.0), at + Vector3.UP * (H - 0.06), paint("3a3048", 0.8))
 	var each := func(way: Vector3, face: Vector3, turned: bool) -> void:
 		var color: String = ["ff2ad0", "2ae8ff", "ffd02a", "8a4aff"][rng.randi() % 4]
-		match rng.randi() % 5:
+		var kind := rng.randi() % 5
+		if kind in [0, 1, 4]:
+			shines(face + way * 0.6 + Vector3.UP * 1.9, color, 2.0, 5.0)
+		match kind:
 			0:
 				for k in 3:
 					add(flat(1.8, 0.05, 0.05, turned), face + Vector3.UP * (0.8 + k * 0.9), lit(color, 2.6))
@@ -497,6 +554,7 @@ func clutter(at: Vector3) -> void:
 			if rng.randf() < 0.5:
 				add(Vector3(1.2, 0.012, 1.2), at + Vector3.UP * 0.02, lit("ff7a18", 0.9))
 				grates.append(at)
+				shines(at + Vector3.UP * 0.5, "ff6a10", 3.0, 4.6)
 		"arch":
 			add(Vector3(1.5, 0.014, 2.0), at + Vector3.UP * 0.01, paint("3a1650"))
 			for x: float in [-0.68, 0.68]:
@@ -504,7 +562,9 @@ func clutter(at: Vector3) -> void:
 		"neon": # dance floor
 			for i in 2:
 				for j in 2:
-					add(Vector3(0.94, 0.02, 0.94), at + Vector3(i - 0.5, 0.012, j - 0.5), lit(["b01a90", "1a90b0", "5a2ab0", "b0901a"][rng.randi() % 4], 0.8))
+					var color: String = ["b01a90", "1a90b0", "5a2ab0", "b0901a"][rng.randi() % 4]
+					add(Vector3(0.94, 0.02, 0.94), at + Vector3(i - 0.5, 0.012, j - 0.5), lit(color, 0.8))
+					shines(at + Vector3(i - 0.5, 0.4, j - 0.5), color, 1.6, 4.0)
 
 func skull(at: Vector3, turn: Vector3) -> void:
 	var way := Basis.from_euler(turn)
@@ -526,6 +586,7 @@ func landmark(at: Vector3) -> void:
 			for k: float in [-0.35, 0.35]:
 				add(Vector3(0.6, 0.45, 0.2), at + Vector3(k, 3.9, 0), paint("26282c"), Vector3(0.4, 0, 0))
 				add(Vector3(0.5, 0.35, 0.22), at + Vector3(k, 3.88, 0.02), lit("fff4d8", 3.5), Vector3(0.4, 0, 0))
+			shines(at + Vector3(0, 3.7, 0.5), "fff4d8", 3.0, 9.0)
 		"hedge": # an urn on a pillar
 			add(Vector3(0.6, 1.4, 0.6), at + Vector3.UP * 0.7, paint("8a8a7e"))
 			add(Vector3(0.7, 0.5, 0.7), at + Vector3.UP * 1.7, paint("9a9a8e"))
@@ -543,13 +604,16 @@ func landmark(at: Vector3) -> void:
 			for k in 4:
 				add(Vector3(0.8, 0.12, 0.8), at + Vector3.UP * (0.6 + k * 1.2), paint("6a4228", 0.6))
 			add(Vector3(0.5, 0.12, 0.5), at + Vector3.UP * 4.62, lit("ff5a18", 3))
+			shines(at + Vector3.UP * 5.2, "ff5a18", 2.0, 6.0)
 		"arch": # a candle stand
 			add(Vector3(0.1, 1.5, 0.1), at + Vector3.UP * 0.75, paint("a88642", 0.8))
 			add(Vector3(0.9, 0.07, 0.1), at + Vector3.UP * 1.5, paint("a88642", 0.8))
 			for k in 5:
 				add(Vector3(0.06, 0.24, 0.06), at + Vector3(-0.4 + k * 0.2, 1.65, 0), paint("d8cfb4"))
 				add(Vector3(0.035, 0.08, 0.035), at + Vector3(-0.4 + k * 0.2, 1.82, 0), lit("ffb040", 3.2))
+			shines(at + Vector3.UP * 2.1, "ffa038", 2.0, 5.0)
 		"neon": # a palm made of tubes
 			add(Vector3(0.09, 2.4, 0.09), at + Vector3.UP * 1.2, lit("ffd02a", 2.4), Vector3(0, 0, 0.08))
+			shines(at + Vector3.UP * 2.0, "2affa0", 2.0, 5.0)
 			for k in 6:
 				add(Vector3(0.9, 0.06, 0.06), at + Vector3(-0.1 + cos(TAU * k / 6) * 0.4, 2.5, sin(TAU * k / 6) * 0.4), lit("2affa0", 2.6), Vector3(0, -TAU * k / 6, -0.4))

@@ -277,12 +277,14 @@ func _ready() -> void:
 	gun.position = GUN_POS
 	gun.scale = Vector3.ONE * 0.65
 	flash.omni_range = 7
+	flash.add_to_group("bare") # throws no shadows (arena.gd)
 	flash_mesh.add_child(flash)
 	glimmer.omni_range = 5.5
 	glimmer.omni_attenuation = 0.35
 	glimmer.light_color = Color("8fb0e0")
 	glimmer.light_specular = 0
 	glimmer.position.y = 0.25
+	glimmer.add_to_group("bare")
 	camera.add_child(glimmer)
 	sheen.omni_range = 11
 	sheen.omni_attenuation = 0.2

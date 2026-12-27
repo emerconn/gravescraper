@@ -4,8 +4,8 @@ extends MultiMeshInstance3D
 # get away (the user). Then some enemies go down kneeling, some fall over like a board, and some reel about smoking.
 # The current isn't a weapon: the current hurts enemies a little, kills only enemies that were nearly dead, and pays nothing. But an enemy the player shoots while the current holds the enemy goes
 # off in sparks, an enemy the player pushes goes over as stiff as a board, and an enemy that gets near, or is thrown there, is caught as well.
-# There's a single node of this kind (arena.shock), and the node draws everything in one go: arcs, the bones that shine through for a blink, and every enemy's
-# shadow, because the engine's lamps throw none. enemy.gd calls `step` of a Held instead of the enemy's own `step`, through `volts`. Every machine does
+# There's a single node of this kind (arena.shock), and the node draws everything in one go: arcs, and the bones that shine through for a blink. The
+# shadows on the walls are real, and jump about with the light. enemy.gd calls `step` of a Held instead of the enemy's own `step`, through `volts`. Every machine does
 # all of this alone for the machine's own zombies, and says so (SHOCKED in coop.gd): the other machines only show the current.
 
 const Arena := preload("res://game/arena.gd")
@@ -29,8 +29,7 @@ const LIGHT := Color("4d8cff") # any paler and the film turns the light yellow (
 const THIN := [0.0045, 0.017] # how wide an arc is for each metre from the player's eyes: from across the room the player still has to see the arc, and an arc right before the player must not fill the view
 const EMBER := Color("ffb050")
 
-const SHADES := 170 # boxes of shadow, which are drawn first,
-const SKELETONS := 2 # then bones, of so many at once,
+const SKELETONS := 2 # bones that are drawn first, of so many at once,
 const BLINK := 4 # steps
 const ARCS := 460 # and then arcs. Each arc goes away alone, or when the arc's place is needed
 const STRIKES := 0.5 # seconds at least between two that light up everything: more than three a second make some people ill
@@ -82,9 +81,7 @@ var arena: Node3D
 var clock := 0.0 # what each arc goes by
 var fields: Array[Field] = []
 var held := {} # by the number of the enemy: every enemy that the current holds, or that still smokes
-var block := 0 # where the next one of an arc goes,
-var shadow := 0 # and of a shadow
-var up_next := 0 # whose shadow is drawn next
+var block := 0 # where the next one of an arc goes
 var blinking: Array[Held] = []
 var glare := OmniLight3D.new() # at the source of the current,
 var roams := OmniLight3D.new() # and a light that jumps about among the enemies
@@ -101,7 +98,7 @@ func _ready() -> void:
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_custom_data = true
 	multimesh.mesh = BoxMesh.new()
-	multimesh.instance_count = SHADES + SKELETONS * SPINES + ARCS
+	multimesh.instance_count = SKELETONS * SPINES + ARCS
 	var look := ShaderMaterial.new()
 	look.shader = arena.city.bolt.material_override.shader # the same as the lightning outside, or there is another shader to compile
 	for what: String in ["heat", "side", "grown", "rim"]:
@@ -273,8 +270,6 @@ func _physics_process(delta: float) -> void:
 			held.erase(id)
 			continue
 		h.goes_on(delta)
-	for k in 2:
-		cast_shadows()
 	if fields:
 		twitch()
 		noise(delta)
@@ -379,7 +374,7 @@ func strand(from: Vector3, to: Vector3, many: int, wide: float, strays: float, h
 		if i < many - 1:
 			next = from.lerp(to, (i + 1.0) / many) + Vector3(randfn(0, strays), randfn(0, strays), randfn(0, strays))
 		var off := minf(eye.distance_to(at), eye.distance_to(next))
-		Bolt.put(multimesh, SHADES + SKELETONS * SPINES + block, at, next, clampf(wide * randf_range(0.65, 1.35), off * THIN[0], off * THIN[1]), how, i * 0.7)
+		Bolt.put(multimesh, SKELETONS * SPINES + block, at, next, clampf(wide * randf_range(0.65, 1.35), off * THIN[0], off * THIN[1]), how, i * 0.7)
 		block = (block + 1) % ARCS
 		at = next
 
@@ -419,7 +414,7 @@ func blows_out(at: Vector3) -> void:
 
 # The enemy's skull and ribs shine through the skin for a blink.
 func bare(h: Held, slot: int) -> void:
-	var from := SHADES + slot * SPINES
+	var from := slot * SPINES
 	var n := 0
 	var how := Color(LOOKS_LIKE, 0, 0.34, clock + (BLINK + 1.5) / 60)
 	for i in 11:
@@ -434,85 +429,6 @@ func bare(h: Held, slot: int) -> void:
 			multimesh.set_instance_transform(from + n, Transform3D(at.basis * Basis.from_scale(b[1] * fits), at * (b[0] * fits)))
 			multimesh.set_instance_custom_data(from + n, how)
 			n += 1
-
-# The lamps here throw no shadows. So this function draws the shadows: every enemy's, from where the light is right now, over the floor and up the wall
-# behind the enemy, which is why the shadows jump.
-func cast_shadows() -> void:
-	if fields.is_empty() or held.is_empty():
-		return
-	var all := held.values()
-	up_next = (up_next + 1) % all.size()
-	var h: Held = all[up_next]
-	var e = h.who
-	if not is_instance_valid(e) or e.pieces.size() < 11 or e.rising > 0 or e.position.distance_to(arena.player.position) > 18:
-		return
-	var light := glare.position
-	var low: float = e.position.y if e.is_on_floor() or not e.parts else e.ground
-	var off: Vector3 = (h.at - light) * FLAT
-	var far := off.length()
-	if far < 0.5 or far > 13:
-		return
-	var way := off / far
-	var hit: Dictionary = arena.ray(h.at, h.at + way * 9, Arena.WORLD)
-	var out := Vector3.ZERO
-	var wall := Vector3.ZERO
-	if hit and absf(hit.normal.y) < 0.3:
-		out = hit.normal
-		wall = hit.position + out * 0.025
-	var throws := func(p: Vector3) -> Array: # where the shadow falls: [there, whether the place is on the wall, how much bigger]
-		var up := p.y - low
-		var tall := light.y - low
-		var d := p - light
-		var s := tall / (tall - up) if up < tall - 0.2 else INF
-		var most: float = 13.0 / maxf((d * FLAT).length(), 0.1)
-		if out != Vector3.ZERO:
-			var to_wall := (wall - light).dot(out) / minf(d.dot(out), -0.01)
-			if to_wall < s:
-				return [light + d * to_wall, true, to_wall]
-		s = minf(s, most)
-		var there := light + d * s
-		return [Vector3(there.x, low + 0.03, there.z), false, s]
-	var dark := -0.72 * (1 - far / 18)
-	var how := Color(dark, 0, 0, clock + 0.16)
-	var joint := func(i: int) -> Array: return throws.call(e.pieces[i].mesh.global_position)
-	var hips: Array = joint.call(e.HIPS)
-	var chest: Array = joint.call(0)
-	var parts := [[hips, chest, 0.42]]
-	if not e.pieces[1].has("gone"):
-		parts.append([chest, joint.call(1), 0.3])
-	for i: int in [7, 9]:
-		if not e.pieces[i].has("gone"):
-			parts.append([joint.call(i), hips, 0.17])
-	for i: int in [8, 10]:
-		if not e.pieces[i].has("gone"):
-			parts.append([joint.call(i), chest, 0.14])
-	for p: Array in parts:
-		var a: Array = p[0]
-		var b: Array = p[1]
-		if a[1] == b[1]:
-			shade(a[0], b[0], p[2] * e.size * (a[2] + b[2]) / 2, out if a[1] else Vector3.UP, how)
-			continue
-		var on_floor: Array = a if not a[1] else b
-		var on_wall: Array = b if not a[1] else a
-		var corner: Vector3 = (on_wall[0] * FLAT).lerp(on_floor[0] * FLAT, 0.12) # about where the shadow goes up
-		corner -= out * (corner - wall).dot(out)
-		corner.y = low + 0.03
-		shade(on_floor[0], corner, p[2] * e.size * on_floor[2], Vector3.UP, how)
-		shade(corner, on_wall[0], p[2] * e.size * on_wall[2], out, how)
-
-func shade(from: Vector3, to: Vector3, wide: float, up: Vector3, how: Color) -> void:
-	var along := to - from
-	var long := along.length()
-	if long < 0.03 or arena.map.get(arena.cell_of((from + to) / 2), " ") == " ":
-		return
-	along /= long
-	var side := along.cross(up).normalized()
-	if side == Vector3.ZERO:
-		return
-	wide = minf(wide, 1.7)
-	multimesh.set_instance_transform(shadow, Transform3D(Basis(side * wide, up * 0.012, side.cross(up) * (long + wide * 0.35)), (from + to) / 2))
-	multimesh.set_instance_custom_data(shadow, how)
-	shadow = (shadow + 1) % SHADES
 
 # --- One held enemy ---
 

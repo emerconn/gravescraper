@@ -304,6 +304,7 @@ func _ready() -> void:
 		tower_seed = pick_seed()
 	game.process_mode = PROCESS_MODE_PAUSABLE
 	game.child_exiting_tree.connect(uncount)
+	get_tree().node_added.connect(stop_at_walls)
 	add_child(game)
 	add_child(mason)
 	build_lighting()
@@ -1018,6 +1019,9 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 		if b.how.has("dark"):
 			Memory.put_out(d.boxes)
 		await batch_slowly(root, d.boxes, b)
+	if not b.how.has("dark"):
+		for l: Array in d.lights:
+			root.add_child(Dressing.light(l))
 	if d.grates and not b.how.has("dark"):
 		var vents := Vents.new()
 		vents.name = "vents"
@@ -1423,6 +1427,8 @@ static func mesh_box(size: Vector3, mat: Material, at := Vector3.ZERO) -> MeshIn
 	m.mesh = box_mesh(size)
 	m.material_override = mat
 	m.position = at
+	if mat is Paint and mat.emission_energy_multiplier > 1.0 and mat.emission != Color.BLACK: # or a lamp would stand in the lamp's own light
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return m
 
 # A surface with nothing but a colour, like all that glows.
@@ -1468,6 +1474,22 @@ static func matte(color: Color) -> Paint:
 	if color not in mattes:
 		mattes[color] = Paint.thing(Paint.guess(color, 0.0), color)
 	return mattes[color]
+
+# Every lamp with some reach stops at walls and throws the shadow of whatever stands before the lamp. Not what shines from the player's own eyes or gun
+# (the group "bare"), where the player would never see the shadow. Far off the shadows fade away.
+func stop_at_walls(node: Node) -> void:
+	if node is OmniLight3D or node is SpotLight3D:
+		shade.call_deferred(node) # once the lamp knows how far the lamp reaches
+
+func shade(lamp: Variant) -> void:
+	if not is_instance_valid(lamp) or lamp.is_in_group("bare") or lamp.light_cull_mask != 0xFFFFFFFF:
+		return
+	var small: bool = lamp.is_in_group("candles")
+	lamp.distance_fade_enabled = true
+	lamp.distance_fade_begin = 20.0 if small else 45.0
+	lamp.distance_fade_shadow = 9.0 if small else 16.0
+	lamp.distance_fade_length = 5.0
+	lamp.shadow_enabled = (lamp.omni_range if lamp is OmniLight3D else lamp.spot_range) > 4.5
 
 func build_lighting() -> void:
 	var env := Environment.new()

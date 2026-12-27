@@ -930,6 +930,8 @@ func dim_candles() -> void:
 		var m: Arena.Paint = Arena.Dressing.candles[of]
 		m.emission_energy_multiplier = of[1] * (1 - dusk * 0.93)
 		m.albedo_color = Color(of[0]).darkened(dusk * 0.85)
+	for l: Light3D in arena.get_tree().get_nodes_in_group("candles") if arena else []:
+		l.light_energy = l.get_meta("power") * (1 - dusk * 0.93)
 
 # The player is dead, and the dark isn't the player's trouble any more: from the grave the player always sees the moon. The next run has all the candles.
 func fade(delta: float) -> void:

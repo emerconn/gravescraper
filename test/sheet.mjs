@@ -2,11 +2,12 @@
 //   sheet('page.png', 900, 2, [{file: 'a.png', text: 'before'}, {file: 'b.png', text: 'after', against: 'a.png'}], ['a line of text below'])
 // `against` adds how different the picture is from another picture, and `diff: true` shows only what's different, eight times as bright. Gives back what was said about the differences.
 import {spawnSync} from 'node:child_process';
-import {copyFileSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
+import {copyFileSync, existsSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {basename, dirname, join, resolve} from 'node:path';
 
 export function sheet(out, column, across, cells, lines = []) {
+	for (const c of cells) for (const f of [c.file, c.against]) if (f && !existsSync(f)) throw Error('no picture ' + f);
 	const job = mkdtempSync(join(tmpdir(), 'sheet-')), folders = [];
 	const inside = file => {
 		const folder = dirname(resolve(file));

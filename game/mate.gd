@@ -92,6 +92,7 @@ func _init(number: int) -> void:
 	guns[0].add_child(fire)
 	muzzle.hide()
 	flare.omni_range = 7
+	flare.add_to_group("bare")
 	muzzle.add_child(flare)
 	sign.text = look().name
 	sign.modulate = Color(look().color)

@@ -40,7 +40,6 @@ func _ready() -> void:
 	light.omni_attenuation = 1.3
 	light.light_energy = 0
 	light.top_level = true # a little over the flare, or the floor the flare lies on takes no light
-	light.shadow_enabled = false
 	add_child(light)
 	for k in 4:
 		var b := Arena.mesh_box(Vector3.ONE, Arena.glow(Color("fff4ea") if k < 2 else Color(KINDS[kind][1]).lightened(0.35), 7.0 if k < 2 else 4.0))

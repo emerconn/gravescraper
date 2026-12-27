@@ -181,6 +181,7 @@ func _ready() -> void:
 	muzzle.light_energy = 0
 	muzzle.omni_range = 6
 	muzzle.top_level = true
+	muzzle.add_to_group("bare")
 	add_child(muzzle)
 	headlamp.light_color = Color("ffe6bc")
 	headlamp.light_energy = 0
