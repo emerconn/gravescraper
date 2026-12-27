@@ -1,38 +1,115 @@
 extends "res://test/test_fps.gd"
-# Run by check_sounds.mjs. Saves every sound the game makes, then measures how loud a fight gets.
+# Run by check_sounds.mjs. Share only the rendered sounds between encounters.
 
 const CRATE := Vector2i(10, 13)
 
 func _initialize() -> void:
+	var args := OS.get_cmdline_user_args()
+	var scenes := PackedStringArray([""])
+	var wanted := PackedStringArray()
+	for arg in args:
+		if arg.begins_with("--fight="):
+			scenes = arg.trim_prefix("--fight=").split(",")
+		elif not arg.begins_with("--"):
+			wanted.append(arg)
 	var sfx = load("res://game/sfx.gd")
-	var a: Node3D = load("res://game/arena.tscn").instantiate()
-	a.need_mouse = false
-	a.tower_seed = 1
-	if "--fight=brute_rush" in OS.get_cmdline_user_args():
-		a.Floors.generate(a.tower_seed, 1)[CRATE] = "c" # this floor has no crates
-	root.add_child(a)
-	a.timer = 1e9
+	var layout := AudioServer.generate_bus_layout()
 	var began := Time.get_ticks_msec()
+	sfx.start()
 	while not sfx.all or sfx.pending:
 		await create_timer(0.05).timeout
 	print("SOUND %d sounds ready after %d ms" % [sfx.all.size(), Time.get_ticks_msec() - began])
+	print("BANK ", JSON.stringify(sfx.all.keys()))
 	for n: String in sfx.all:
 		for i in sfx.all[n].size():
-			sfx.all[n][i].save_to_wav("res://reference/.game/%s.%d.wav" % [n, i])
-	await create_timer(1).timeout
+			var wave: AudioStreamWAV = sfx.all[n][i]
+			if n == "nuke":
+				check_shockwave(wave, i)
+			if scenes[0] == "" or n in wanted or (n == "gun_pistol" and i == 0):
+				save_wave(wave, ".game/%s.%d" % [n, i])
+	for i in scenes.size():
+		print("BEGIN ", i)
+		began = Time.get_ticks_msec()
+		randomize() # roof and vigil seed the global generator
+		var a: Node3D = load("res://game/arena.tscn").instantiate()
+		a.need_mouse = false
+		a.tower_seed = 1
+		if scenes[i] == "brute_rush":
+			a.Floors.generate(a.tower_seed, 1)[CRATE] = "c" # this floor has no crates
+		root.add_child(a)
+		a.timer = 1e9
+		await create_timer(1).timeout
+		var phones := "--headphones" in args
+		sfx.output(phones)
+		var tape := AudioEffectRecord.new()
+		AudioServer.add_bus_effect(0, tape)
+		await record_scene(a, tape, scenes[i].replace("_I", " I"), phones, "--stress" in args)
+		tape.set_recording_active(false)
+		await clear_scene(a, sfx, layout)
+		print("END %d %.2f" % [i, (Time.get_ticks_msec() - began) / 1000.0])
+		if i + 1 < scenes.size():
+			sfx.setup_buses()
+	quit(1 if failed else 0)
+
+func clear_scene(a, sfx, layout: AudioBusLayout) -> void:
+	paused = false
+	for key in InputMap.get_actions():
+		if Input.is_action_pressed(key):
+			Input.action_release(key)
+	for type in ["AudioStreamPlayer", "AudioStreamPlayer3D"]:
+		for player in a.find_children("*", type, true, false):
+			player.stop()
+	# A fight can change the cached map (the crate in brute_rush), or leave a floor being made.
+	a.Floors.finish()
+	a.best = 0
+	a.Floors.courses.clear()
+	a.Floors.made.clear()
+	a.Floors.roofed.clear()
+	a.Floors.picked.clear()
+	a.Rig.laid.clear()
+	a.free()
+	for tween in get_processed_tweens():
+		tween.kill()
+	sfx.waking = null
+	sfx.blackout.volume_db = 0.0
+	sfx.last.clear()
+	# Discard the recorder, limiter history and both sets of echoes. Let the mixer
+	# finish the last block before another arena can make a sound.
+	AudioServer.set_bus_layout(layout)
+	await create_timer(0.15).timeout
+	for i in 20:
+		if maxf(AudioServer.get_bus_peak_volume_left_db(0, 0), AudioServer.get_bus_peak_volume_right_db(0, 0)) <= -70:
+			return
+		await create_timer(0.05).timeout
+	push_error("Master still playing after freeing the arena")
+	failed = true
+
+func save_wave(wave: AudioStreamWAV, name: String) -> void:
+	var err := wave.save_to_wav("res://reference/" + name + ".wav")
+	if err != OK:
+		push_error("Could not save %s.wav (%s)" % [name, error_string(err)])
+		failed = true
+
+# Check every 16-bit take even when no files were requested. The arriving
+# wave must peak in the first ten milliseconds, before the echoes.
+func check_shockwave(wave: AudioStreamWAV, variant: int) -> void:
+	var data := wave.data
+	var peak := 0
+	var best := -1
+	for i in range(0, data.size(), 2):
+		var level := absi(data.decode_s16(i))
+		if level > best:
+			peak = i >> 1
+			best = level
+	if peak >= wave.mix_rate * 0.01:
+		push_error("Late shockwave in nuke.%d at %f s" % [variant, float(peak) / wave.mix_rate])
+		failed = true
+
+func record_scene(a: Node3D, tape: AudioEffectRecord, only: String, phones: bool, stress: bool) -> void:
 	a.alive = 1000
 	var p = a.player
 	p.god = true
-	var phones := "--headphones" in OS.get_cmdline_user_args()
-	sfx.output(phones)
-	assert(sfx.headphones == phones)
-	var stress := "--stress" in OS.get_cmdline_user_args()
-	var tape := AudioEffectRecord.new()
-	AudioServer.add_bus_effect(0, tape)
-	var only := ""
-	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--fight="):
-			only = arg.trim_prefix("--fight=").replace("_I", " I")
+	assert(a.Sfx.headphones == phones)
 	var captured := false
 	for gun: String in ["pistol", "sawed_off", "revolver", "rifle", "pair"]:
 		if only and only != "reload_" + gun:
@@ -45,7 +122,7 @@ func _initialize() -> void:
 		p.click = 0.08
 		await create_timer(p.weapon().stats.reload + 0.7).timeout
 		tape.set_recording_active(false)
-		tape.get_recording().save_to_wav("res://reference/reload_%s.wav" % gun)
+		save_wave(tape.get_recording(), "reload_" + gun)
 		captured = true
 		assert(p.weapon().ammo == p.weapon().stats.mag)
 	p.endless = true
@@ -92,7 +169,7 @@ func _initialize() -> void:
 			assert("harvest" in a.heard and "slice" in a.heard and "gun_reap" in a.heard)
 		await create_timer(0.7).timeout
 		tape.set_recording_active(false)
-		tape.get_recording().save_to_wav("res://reference/fight_%s.wav" % g.replace(" ", "_"))
+		save_wave(tape.get_recording(), "fight_" + g.replace(" ", "_"))
 		captured = true
 		peaks.sort()
 		var squashed := 0.0
@@ -109,13 +186,10 @@ func _initialize() -> void:
 			if only == "roof": # the headless mixer runs a little behind the physics clock
 				assert(recording.get_length() >= 60)
 				recording.data = recording.data.slice(0, recording.mix_rate * 60 * 4) # stereo, 16-bit
-			recording.save_to_wav("res://reference/fight_%s%s.wav" % [only, "_phones" if phones else ""])
+			save_wave(recording, "fight_%s%s" % [only, "_phones" if phones else ""])
 	if only and only != "stairs":
 		if not captured:
-			push_error("Unknown encounter " + only)
-		a.free()
-		await create_timer(0.15).timeout
-		quit(0 if captured else 1)
+			failed = true
 		return
 	a.go_to_floor(1)
 	a.timer = 1e9
@@ -128,10 +202,7 @@ func _initialize() -> void:
 	Input.action_release("forward")
 	await create_timer(1.0).timeout
 	tape.set_recording_active(false)
-	tape.get_recording().save_to_wav("res://reference/stairs.wav")
-	a.free()
-	await create_timer(0.15).timeout
-	quit()
+	save_wave(tape.get_recording(), "stairs")
 
 
 # Short, repeatable scenes with the same game and mixer as a fight. Use --fight=sprint etc.
@@ -539,7 +610,7 @@ func encounter(a, which: String) -> bool:
 				a.play("scramble", high)
 				await create_timer(0.32).timeout
 			await create_timer(1.7).timeout
-			for cue: String in ["deck", "bridge_step", "ledge_wind", "drill_pipe", "gas_jet", "stay"]:
+			for cue: String in ["deck", "bridge_step", "underfoot", "drill_pipe", "gas_jet", "stay"]:
 				assert(cue in a.heard, cue)
 			a.go_to_floor(1)
 			await create_timer(0.4).timeout
@@ -1154,5 +1225,7 @@ func encounter(a, which: String) -> bool:
 			a.smash(CRATE, Vector3.BACK)
 			assert("splinter" in a.heard)
 			await create_timer(1.2).timeout
-		_: return false
+		_:
+			push_error("Unknown encounter " + which)
+			return false
 	return true

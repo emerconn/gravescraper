@@ -1,8 +1,10 @@
-// Record the real mix, or just one encounter with --fight=pistol_II.
+// Record the real mix, or several encounters with --fight=blood,shock,pillow.
 //   node test/check_sounds.mjs              how loud each one is, and how loud a fight gets
 //   node test/check_sounds.mjs step head    also draws all variants of these: reference/game_<name>.png
 //                                           (time across, pitch up from 50 Hz to 15 kHz, brighter is louder)
-import {spawnSync} from 'node:child_process';
+import {spawn} from 'node:child_process';
+import {once} from 'node:events';
+import {createInterface} from 'node:readline';
 import {mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {picture} from './picture.mjs';
@@ -12,21 +14,57 @@ const root = join(import.meta.dirname, '..'), dir = join(root, 'reference/.game'
 rmSync(dir, {recursive: true, force: true});
 mkdirSync(dir, {recursive: true});
 writeFileSync(join(root, 'reference/.gdignore'), '');
-const flags = process.argv.slice(2).filter(s => s.startsWith('--'));
-const run = spawnSync('docker', ['run', '--rm', '-v', `${root}:/game`, '--entrypoint', 'timeout', 'godot-arm', '180', 'godot', '--headless', '--script', 'test/check_sounds.gd', '--', ...flags], {encoding: 'utf8'});
-const said = run.stdout + run.stderr;
-if (run.status || /SCRIPT ERROR/.test(said)) throw Error(said);
-checkCalls(new Set(readdirSync(dir).map(file => file.split('.')[0])));
-// The master limiter has a -0.5 dB ceiling. A saturated or silent recording
-// can still pass the timing checks, particularly when changing output modes.
-const scene = flags.find(f => f.startsWith('--fight='))?.slice(8);
-if (['roof', 'behind', 'surrounded', 'vigil', 'black_room'].includes(scene)) {
-	const name = `fight_${scene}${flags.includes('--headphones') ? '_phones' : ''}.wav`;
-	const {x} = read(join('..', name));
-	const peak = x.reduce((p, v) => Math.max(p, Math.abs(v)), 0);
-	if (!(peak > 0.01 && peak < 0.98)) throw Error(`Invalid master peak ${peak} in ${name}`);
+const args = process.argv.slice(2), requested = args.filter(s => !s.startsWith('--'));
+const scenes = args.findLast(s => s.startsWith('--fight='))?.slice(8).split(',');
+if (scenes?.some(s => !s)) throw Error('Expected a name for each --fight scene');
+const timeout = 180 * (scenes?.length ?? 1);
+// Only the recordings need a writable mount. Keep Godot errors in order with
+// the scene markers, so a failed assertion names the right encounter.
+const inside = 'cp -r game test web project.godot export_presets.cfg /tmp/g && cd /tmp/g && exec timeout "$@" 2>&1';
+const run = spawn('docker', ['run', '--rm', '--init', '-v', `${root}:/game:ro`, '-v', `${root}/reference:/tmp/g/reference`,
+	'--entrypoint', 'sh', 'godot-arm', '-c', inside, 'sh', String(timeout), 'godot', '--headless', '--script', 'test/check_sounds.gd', '--', ...args],
+	{stdio: ['ignore', 'pipe', 'inherit']});
+const exit = once(run, 'close');
+const lines = [], errors = [];
+let bank, current = 'setup', completed = 0, location = false;
+for await (const line of createInterface({input: run.stdout})) {
+	if (line.startsWith('BANK ')) bank = new Set(JSON.parse(line.slice(5)));
+	if (line.startsWith('SOUND ')) lines.push(line.slice(6));
+	if (line.startsWith('BEGIN ')) current = scenes?.[Number(line.slice(6))] ?? 'full check';
+	if (location && /^\s+at:/.test(line)) errors[errors.length - 1] += ' ' + line.trim();
+	location = /^(SCRIPT )?ERROR:/.test(line);
+	if (location) errors.push(`${current} — ${line}`);
+	if (line.startsWith('END ')) {
+		const [, index, seconds] = line.split(' ');
+		const scene = scenes?.[Number(index)];
+		if (scene) console.log(`${scene} ${seconds} s`);
+		// The limiter ceiling is -0.5 dB. A silent or saturated recording can
+		// still pass timing checks, particularly when switching output modes.
+		if (['roof', 'behind', 'surrounded', 'vigil', 'black_room'].includes(scene)) {
+			const name = `fight_${scene}${args.includes('--headphones') ? '_phones' : ''}.wav`;
+			try {
+				const {x} = read(join('..', name));
+				const peak = x.reduce((p, v) => Math.max(p, Math.abs(v)), 0);
+				if (!(peak > 0.01 && peak < 0.98)) errors.push(`${scene} — invalid master peak ${peak} in ${name}`);
+			} catch (err) {
+				errors.push(`${scene} — ${err.message}`);
+			}
+		}
+		completed++;
+		current = 'cleanup';
+	}
 }
-const lines = said.split('\n').filter(l => l.startsWith('SOUND')).map(l => l.slice(6));
+const [status, signal] = await exit;
+if (status === 124) errors.push(`${current} — timed out after ${timeout} seconds`);
+else if (status !== 0 && !errors.length) errors.push(`${current} — Docker exited with ${signal ?? status}`);
+if (bank) {
+	try { checkCalls(bank); } catch (err) { errors.push(err.message); }
+} else errors.push('Missing rendered sound inventory');
+if (completed !== (scenes?.length ?? 1)) errors.push('Incomplete run — ' + (scenes?.slice(completed).join(', ') ?? 'full check'));
+if (errors.length) {
+	console.error('Sound check failed\n' + errors.join('\n'));
+	process.exit(1);
+}
 
 function read(file) {
 	const b = readFileSync(join(dir, file));
@@ -59,16 +97,8 @@ function loudest({rate, x}) {
 const sfx = readFileSync(join(root, 'game/sfx.gd'), 'utf8').match(/const LEVELS := \{([\s\S]*?)\}/)[1];
 const volume = Object.fromEntries([...sfx.matchAll(/(\w+) = (-?[\d.]+)/g)].map(m => [m[1], +m[2]]));
 const files = readdirSync(dir).filter(f => f.endsWith('.wav')).sort();
-// The bang is the wave arriving. A later echo must never be the peak.
-for (const f of files.filter(f => f.startsWith('nuke.'))) {
-	const {x, rate} = read(f);
-	const peak = x.reduce((best, v, i) => Math.abs(v) > Math.abs(x[best]) ? i : best, 0);
-	if (peak >= rate * 0.01) throw Error('Late shockwave in ' + f + ' at ' + peak / rate + ' s');
-}
 const names = [...new Set(files.map(f => f.split('.')[0]))];
-const requested = process.argv.slice(2).filter(s => !s.startsWith('--'));
-const focused = flags.some(s => s.startsWith('--fight='));
-const loud = names.filter(n => !focused || n === 'gun_pistol' || requested.includes(n)).map(n => [n, loudest(read(`${n}.0.wav`)) + (volume[n] ?? 0)]).sort((a, b) => a[1] - b[1]);
+const loud = names.map(n => [n, loudest(read(`${n}.0.wav`)) + (volume[n] ?? 0)]).sort((a, b) => a[1] - b[1]);
 const pistol = loud.find(l => l[0] === 'gun_pistol')[1];
 console.log('How loud on laptop speakers, compared to a pistol shot (below about -15 dB you hardly notice it in a fight):');
 for (const [n, v] of loud) console.log(`${(v - pistol).toFixed(0).padStart(4)} dB  ${n}`);

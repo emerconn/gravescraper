@@ -53,11 +53,12 @@ It has to work on laptop speakers as well, where there's no deep bass and hardly
 
 ## Listening
 
+- `node test/check_sounds.mjs --fight=blood,shock,pillow` makes all sounds once, then records each scene in a fresh arena. Run one command at a time. Each run replaces `reference/.game`. Add names after the flag, as in `--fight=pillow gun_smg gun_pillow`, to save and draw every take of each named sound. Without `--fight`, the full check saves every take.
 - `node test/check_sounds.mjs --fight=roof` records a minute on floor 4 to `reference/fight_roof.wav`. The test stages the entrances and turns to shoot. In play the same sounds follow whoever comes for you, whenever they get there.
 
 - **Codex can hear (Astra models), so listen, don't only measure.** There is no playback, but the exec tool's `audio()` passes a file straight to the model. Make a small clip with `test/audio.sh ffmpeg -v error -y -i reference/a.wav -t 8 -ac 1 reference/clip.mp3`. Then, in one exec call, read it with `base64 -i reference/clip.mp3` (set `max_output_tokens` high enough that nothing is cut off) and call `audio("data:audio/mpeg;base64," + text)`. Use `-ac 2` to judge where something comes from. Claude Code can't hear and must say so.
 - For ffmpeg, ffprobe and sox use `test/audio.sh sox reference/a.wav -n stat`, which runs them in Docker. Installed copies may not start. It only sees files inside the worktree.
-- Before and after a change, run `node test/check_sounds.mjs [name]`, or one encounter with `--fight=behind`. Listen to `reference/.game/<name>.0.wav`, then its source, then the actual master captures in `reference/fight_*.wav`, `reference/reload_*.wav` and `reference/stairs.wav`. Keep a copy before rerunning. Default fights respect fire rates. Add `--stress` for faster pistol, shotgun and revolver fire.
+- Before and after a change, run `node test/check_sounds.mjs [name]`, or a sequence with `--fight=behind,surrounded --headphones`. Listen to `reference/.game/<name>.0.wav`, then its source, then the actual master captures in `reference/fight_*.wav`, `reference/reload_*.wav` and `reference/stairs.wav`. Keep a copy before rerunning. Default fights respect fire rates. Add `--stress` for faster pistol, shotgun and revolver fire.
 - For a mono approximation of a laptop use `test/audio.sh sox reference/fight_pistol.wav reference/laptop.wav remix - gain -4 highpass 220 highpass 160 lowpass 10500`.
 - The console's `sound <name>` uses game gain at full volume, without distance.
 
