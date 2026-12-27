@@ -425,16 +425,50 @@ static func wings(r: Dictionary) -> void:
 	r.downpour = take("acid", mix([blow(0, 0.215, 1.25, 2400, 78), sweep(0, 1.08, 1.22, 1730, 7630, 0.21),
 		ticks(0.019, 0.8, 0.78, 1380, 26, 1), ticks(0.102, 0.86, 0.46, 496, 17, 0.88)]), 1.14)
 
+# Air gets through wet lips in short sputters. Smaller bubbles rise in pitch
+# as the gap closes. Leave a film of noisy breath under the individual pops.
+static func slurp(at: float, length: float, gain: float, hz: float) -> Dictionary:
+	var d := sweep(at, length, gain * 0.25, 1360, 7120, 0.68)
+	d.t = []
+	var t := 0.0
+	while t < length:
+		var u := t / length
+		var f := hz * (0.72 + u * u * 1.65) * randf_range(0.77, 1.35)
+		var amp := randf_range(0.34, 1.0) * gain * (0.34 + u)
+		var life := randf_range(0.013, 0.039)
+		d.t.append([at + t, life, amp, f, f * randf_range(1.19, 1.89), 0.0006, 4.6 / life])
+		d.n.append([at + t, life, amp * 0.51, f * 6, f, f * 0.57, 0.0003, 5.3 / life])
+		t += randf_range(0.003, 0.019) * (1.15 - u * 0.58)
+	return d
+
+static func face_seal() -> Dictionary:
+	return take("squelch", mix([blow(0, 0.124, 1.12, 2470, 69), blow(0.012, 0.045, 0.71, 8240, 154),
+		slurp(0.008, 0.154, 1.54, 434), {t = [[0.121, 0.102, 1.24, 563, 91, 0.002, 37]]},
+		sweep(0.027, 0.165, 0.97, 5520, 417, 0.28)]), 0.61, 1)
+
 static func maw(r: Dictionary) -> void:
-	# Wet surfaces followed by teeth touching bone. The two gulps and the
-	# fangs are triggered by the moving mouth in leech.gd.
-	r.unfold = take("hatch", mix([sweep(0, 0.27, 1.13, 630, 6790, 0.64), ticks(0.037, 0.26, 0.65, 827, 9),
-		{v = [[0.032, 0.31, 0.72, 97, 439, 0.63, 0.09, 0.77]]}]), 0.81)
-	r.fang = take("snap", mix([ticks(0, 0.041, 0.93, 2360, 3), sweep(0.003, 0.054, 0.72, 8430, 1770, 0.22)]), 0.83)
-	r.gnaw = take("grind", mix([blow(0, 0.086, 1.25, 6840, 153), blow(0.013, 0.13, 1.22, 1280, 68),
-		ticks(0, 0.19, 0.74, 1320, 8)]), 0.72)
-	r.gulp = take("gurgle", mix([{v = [[0.01, 0.265, 0.67, 132, 48, 0.78, 0.21, 0.01]]},
-		blow(0.027, 0.1, 0.78, 1750, 96), blow(0.084, 0.132, 0.94, 1250, 63), sweep(0.084, 0.184, 0.52, 5300, 810)]), 0.96)
+	# A scream comes up off the floor with the parasite. Contact shuts the mouth.
+	r.unfold = take("shriek", mix([blow(0, 0.052, 0.94, 5230, 115), sweep(0, 0.264, 1.22, 690, 8120, 0.72),
+		{v = [[0.004, 0.221, 1.45, 344, 946, 0.097, 0.1, 0.99], [0.017, 0.196, 0.67, 144, 493, 0.19, 0.7, 0.3]]},
+		ticks(0, 0.091, 0.62, 1560, 8)]), 0.63)
+	# Continuous draw under the bites. The throat tightens and relaxes in leech.gd.
+	var pulls := []
+	var at := 0.0
+	while at < 3.6:
+		var span := randf_range(0.13, 0.39)
+		pulls.append(slurp(at, span, randf_range(0.54, 0.93), randf_range(262, 492)))
+		pulls.append({v = [[at, span + 0.13, 0.145, 121, 60, 0.86, 0.62, 0.12]]})
+		at += span * randf_range(0.8, 1.05)
+	r.suction = mix(pulls).merged({rate = 22050, drive = 2.1, loud = 0.9, sustain = true})
+	r.fang = take("snap", mix([ticks(0, 0.032, 0.71, 2090, 2), slurp(0.006, 0.043, 0.58, 741)]), 0.6)
+	r.gnaw = []
+	r.gulp = []
+	for i in 3:
+		r.gnaw.append(take("slice", mix([blow(0, 0.076, 1.18, 5830, 127), ticks(0.009, 0.086, 0.72, 983, 7),
+			slurp(0.012, 0.135 + 0.011 * i, 1.16, 317 + 86 * i), sweep(0.026, 0.15, 0.73, 7500, 720)]), 1.09, i))
+		r.gulp.append(take("gurgle", mix([slurp(0, 0.148 + 0.016 * i, 1.17, 268 + 89 * i),
+			{v = [[0.075, 0.241, 0.29, 182, 51, 0.64, 0.83, 0.03]],
+			t = [[0.148, 0.112, 1.08, 534, 121, 0.003, 35], [0.19, 0.13, 0.71, 365 + 80 * i, 73, 0.004, 32]]}]), 0.48))
 	r.lip = take("rip", mix([sweep(0, 0.121, 1.09, 784, 6120, 0.59), blow(0.067, 0.061, 0.87, 3270, 139),
 		ticks(0.049, 0.067, 0.65, 814, 5)]), 0.71)
 	r.clench = take("squirm", mix([ticks(0.022, 0.118, 0.75, 1350, 6), sweep(0, 0.193, 0.78, 1520, 6700, 0.49),

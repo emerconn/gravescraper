@@ -399,7 +399,7 @@ const LEVELS := {
 	ding = 4.0, bell = 6.0, broken_bell = 6.0, toll = 4.5, snort = 4.5, furrow = 3.5, headstone = 6.5, arc = 3.5,
 	uproot = 4.0, quarry = 5.0, fault = 7.0, shove = 6.0, entomb = 7.5, open_chest = 7.0, heart_hit = 4.0, haul = 4.5,
 	fury = 7.5, hook_cast = 5.5, whirl = 3.0, hook_in = 5.0, hook_out = 4.0, four_arms = 5.0, gut = 5.0, missile = 4.0,
-	unfold = 2.5, fang = -4.0, gnaw = 4.0, gulp = -1.5, lip = -0.5, clench = -2.0, slip = 1.5, unsheathe = -2.0,
+	unfold = 6.0, suction = 1.5, fang = -5.5, gnaw = 2.0, gulp = 1.0, lip = -3.0, clench = -2.0, slip = 1.5, unsheathe = -2.0,
 	rear = 3.0, skewer = 5.5, twist = 3.0, extract = 2.5, fold = 0.5, toss = -3.0, flop = 3.5, split = 4.0,
 	feathers = -7.0, caw = -1.0, peck = 3.0, dive = 1.0, flutter = -3.0, crop = 0.0, squawk = 1.5, pluck = 1.5,
 	scrape = 2.0, plummet = 3.5, stonefall = 7.0, stone_hit = 4.5, chip = 3.0, fissure = 4.0, shed = 5.5, raw = 4.0,
@@ -426,7 +426,7 @@ const LEVELS := {
 	gears = -5.0, hammer = 4.0, flare = 5.0,
 	hiss = -1.0, steam = -6.0, flame = 3.0,
 	gurgle = 1.0, spit = 3.0, lob = 3.0, acid = 0.5,
-	squirm = -3.0, hatch = 4.0, scuttle = -3.5, shriek = -1.5, clamp = 2.0, snap = 0.0, grind = -5.5, tear_free = 2.5,
+	squirm = -3.0, hatch = 4.0, scuttle = -3.5, shriek = -1.5, clamp = 6.0, snap = 0.0, grind = -5.5, tear_free = 2.5,
 	spiral = 0.0, join_bone = 2.0, stitch = 3.5, skull = 4.0, reborn = 4.0,
 	chant = 0.0, invoke = 1.0, beam = -7.0, sever_rite = 3.0,
 	stomp = 3.5, pound = 4.0, slam = 6.0,
@@ -606,7 +606,7 @@ const MOST := {
 	cannon = 3, rocket = 3, launch = 2, burst_fire = 3, barrage = 2, shorted = 2, shrapnel = 2,
 	mill = 2, coil = 2, handhold = 2, scorch = 2, ribs = 2, wheel_cut = 2, choir = 2, wail = 2,
 	ding = 3, heart_hit = 3, bell = 2, missile = 4, headstone = 2, fault = 2,
-	fang = 3, lip = 2, flop = 3, split = 2,
+	unfold = 2, suction = 1, fang = 3, lip = 2, flop = 3, split = 2,
 	chip = 2, feathers = 2, flutter = 2, leak = 2, caw = 2, squawk = 2, downpour = 2, bladder = 2,
 	wire_cut = 3, ricochet = 2, snag = 2, chain_snap = 2,
 	dead_hit = 2, plough = 2, crater = 3, shell = 2, brass = 4,
@@ -849,8 +849,10 @@ static func recipes() -> Dictionary:
 					r[n][-1].body = {drive = 1.7, n = []}
 					for leg in 5:
 						r[n][-1].body.n.append([leg * 0.028, 0.023, vary(0.8), vary(5300), 800, 580, 0.0004, 130])
-				elif n in ["clamp", "snap"]:
-					r[n][-1].body = fracture("rip" if n == "clamp" else "crack")
+				elif n == "clamp":
+					r[n][-1] = Foley.face_seal()
+				elif n == "snap":
+					r[n][-1].body = fracture("crack")
 					r[n][-1].detail = 1.0
 				elif n == "grind":
 					r[n][-1].delay = 0.062
@@ -1393,6 +1395,8 @@ static func bus(sound: String) -> String:
 		return "Contact"
 	if sound in LATCH or sound in ["slide_back", "belt_rack", "belt_seat", "belt_drop", "mag_strike", "mag_slap", "seat_pair", "fling_mag", "flip", "hinge", "eject", "feed", "cylinder", "drum"]:
 		return "Reload"
+	if sound in ["clamp", "suction", "fang", "gnaw", "gulp", "lip"]:
+		return "Contact"
 	if sound in ["post_grip", "post_slip", "post_lost", "soles_slide", "ankle_jolt", "boot_pull", "boot_clear"]:
 		return "Contact"
 	if sound in ["coat_fists", "jaw_heel", "face_in_wind", "spine_wall", "spin_away"]:

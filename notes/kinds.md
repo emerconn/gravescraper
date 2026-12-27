@@ -27,6 +27,8 @@ paths:
   - Friendly zombies are in the group `allies`, not `enemies`, on no collision layer, and not in `alive`. So nothing aims at friendly zombies, no shot, blast or drone hurts friendly zombies, no bell or tide counts friendly zombies, and friendly zombies never keep a floor from ending. Anything new that looks for enemies leaves friendly zombies alone without extra code.
   - Only enemies hurt friendly zombies (`takes`), and friendly zombies lose flesh until the bodies fall apart. When the floor is over, or the player leaves the floor or dies, the friendly zombies stop, look at the player and fall apart (`bye`).
 
+- `unfold` travels with the leaping parasite. `clamp` marks contact. Keep `suction` on the parasite under the separate bites and fade the loop on a slip, a pull or game over. Parent the sound to the parasite so removal also ends the loop.
+
 - `--fight=spat,ridden` puts a walker behind the dodge. Acid hisses on the victim. A mouth under a parasite tries to cry out with each bite.
 
 - `--fight=roost,crow` compares a crow on the steel overhead with a dive. The claws and folded wings on a landing reach friends too. Only a dive gives the warning.

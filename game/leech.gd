@@ -31,6 +31,7 @@ var winding := 0.0 # seconds left before the parasite leaps
 var dazed := 0.0
 var born := false # has landed once
 var bite := 0.0
+var suction: AudioStreamPlayer
 var maw: Maw # the parasite's mouth up close, from the leap until the parasite is thrown away
 var bloom := 0.0 # how far the parasite's head has folded open into the mouth, 0-1
 var stains: Node3D # what sticks to your eyes
@@ -414,7 +415,7 @@ func leap() -> void:
 	flying = true
 	leaping = true
 	missed = false
-	arena.play("unfold", position)
+	arena.passing("unfold", self, position, clampf(0.33 / time, 0.84, 1.1))
 
 # The player slipped past the parasite. A zombie behind the player has a head as well.
 func misses() -> void:
@@ -663,13 +664,20 @@ func latch() -> void:
 	unfold(0)
 	hold_on(1.0)
 	arena.play("clamp")
+	suction = arena.play_on("suction", null, 1.0, 0.0, self)
 
 func suck(delta: float) -> void:
 	position = arena.player.position + Vector3.UP * 0.9
 	stride += delta
 	var before := bite
 	bite -= delta
-	if not arena.over:
+	if arena.over:
+		arena.hush(suction)
+	else:
+		if is_instance_valid(suction):
+			var pull := 1.0 - smoothstep(0.06, 0.54, bite)
+			suction.pitch_scale = 0.77 + 0.29 * pull + 0.13 * arena.player.grip
+			suction.volume_db = arena.Sfx.LEVELS.suction - 5.0 * (1.0 - pull)
 		# Each lip has a separate lead. Follow the lip across the actual camera.
 		for j in range(maw.off, Maw.LIPS):
 			var i: int = Maw.COMES_OFF[j]
@@ -743,6 +751,7 @@ func handle(side: float) -> Vector3:
 	return body.transform * links[0].transform * maw.transform * Vector3(-side * lerpf(0.19, 0.31, maw.open), -0.08, -0.06)
 
 func let_go() -> void:
+	arena.hush(suction)
 	on = false
 	in_hand = false
 	body.reparent(self, false)
@@ -757,6 +766,7 @@ func let_go() -> void:
 # --- In your hand ---
 
 func taken() -> void:
+	arena.hush(suction)
 	arena.play("tear_free")
 	on = false
 	in_hand = true

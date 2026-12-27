@@ -2819,7 +2819,7 @@ func encounter(a, which: String) -> bool:
 			priest.attack = 0
 			priest.begin_cast()
 			await create_timer(4.7).timeout
-		"leech", "mouth", "belly":
+		"leech", "mouth", "belly", "face_slip":
 			var host = put.call("host", 0, 5)
 			host.hurt(host.health)
 			await create_timer(1.9).timeout
@@ -2832,11 +2832,23 @@ func encounter(a, which: String) -> bool:
 			if not bug.on:
 				bug.latch()
 			await create_timer(1.65).timeout
+			for sound in ["unfold", "clamp", "suction", "gnaw", "gulp", "fang"]:
+				assert(sound in a.heard, sound)
+			assert(a.heard.unfold <= a.heard.clamp and a.heard.clamp < a.heard.gnaw)
+			assert(get_node_count_in_group("playing_suction") == 1)
+			if which == "face_slip":
+				await create_timer(2.1).timeout
+				assert(bug.on and bug.suction.playing)
+				p.holds.drop("face")
+				await frames(24)
+				assert(not bug.on and not is_instance_valid(bug.suction))
+				return true
 			for j in 8:
 				p.grip = (j + 1) * 0.115
 				await create_timer(0.095).timeout
 			p.grip = 1.1
 			await create_timer(0.08).timeout
+			assert(get_node_count_in_group("playing_suction") == 0)
 			if which != "leech":
 				p.stab.end = which
 				await create_timer(maxf(0.01, p.stab.opens - p.stab.t + 0.06)).timeout
