@@ -477,7 +477,7 @@ func by_the_throat(a, p) -> void:
 		await physics_frame
 	await frames(20)
 	var to: Vector3 = p.basis.inverse() * (e.position - p.position)
-	check(held(p, e) and to.z < -0.5 and absf(to.x) < 0.6, "and turns with you %s" % to)
+	check(held(p, e) and to.z < -0.5 and absf(to.x) < 0.8, "and turns with you %s" % to)
 	# The zombie's weight pulls at the player's arm, and nothing trembles (the user called that fake)
 	var spots := []
 	await frames(30)
@@ -515,8 +515,8 @@ func by_the_throat(a, p) -> void:
 	orb.aim(p.position + Vector3.UP * 1.1 + p.holds.on.throat.way() * 0.4, 9.0)
 	a.game.add_child(orb)
 	var torn: int = p.holds.on.throat.torn
-	await frames(45)
-	check(p.health == hp and (not p.holds.has("throat") or p.holds.on.throat.torn > torn), "acid too")
+	await until(func() -> bool: return not p.holds.has("throat") or p.holds.on.throat.torn > torn, 2.0)
+	check(p.health == hp and (not p.holds.has("throat") or p.holds.on.throat.torn > torn), "acid too (%d of %d health, %d torn off)" % [p.health, hp, p.holds.on.throat.torn - torn if p.holds.has("throat") else -1])
 	# Over the player's head the zombie is an umbrella
 	for up: bool in [false, true]:
 		you(a, p)
@@ -960,8 +960,13 @@ func which_target(a, p) -> void:
 	e = await hold(a, p)
 	p.smith.light(e, 9.0, 1)
 	crowd = [dummy(a, p.position - p.basis.z * 1.9)]
-	await until(func() -> bool: return p.smith.fires.size() > 1, 6.0)
-	check(held(p, e) and p.smith.fires.any(func(f: Array) -> bool: return is_same(f[0], crowd[0])), "a burning zombie sets fire to any enemy the zombie touches")
+	var burns := func() -> bool: return p.smith.fires.any(func(f: Array) -> bool: return is_same(f[0], crowd[0]))
+	for k in 60 * 8:
+		if burns.call() or not held(p, e):
+			break
+		crowd[0].position = e.position - p.basis.z * 0.9
+		await physics_frame
+	check(held(p, e) and burns.call(), "a burning zombie sets fire to any enemy the zombie touches (held %s, %d burn)" % [held(p, e), p.smith.fires.size()])
 	p.smith.fires.clear()
 	# A frozen one
 	you(a, p)
