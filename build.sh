@@ -1,15 +1,29 @@
 #!/bin/sh
-# Export the web build, then: npx wrangler@4.177.0 dev -c web/wrangler.jsonc
+# Builds the game into build/ of this folder: ./build.sh makes the Mac app and the web version. FOR="Mac" makes only what's named: Mac, Windows, Linux, Web.
 set -e
 cd "$(dirname "$0")"
+FOR="${FOR:-Mac Web}"
+if pgrep -qf "$PWD/build/Gravescraper.app/" 2>/dev/null; then
+	echo "The game is running, and nobody may replace the app until the game is closed."
+	exit 1
+fi
 mkdir -p build
 touch build/.gdignore
-export='--headless --export-release Web build/index.html && cp ~/.local/share/godot/export_templates/*/index.wasm.br build/'
+all=''
+for one in $FOR; do
+	case $one in
+		Web) all="$all && godot --headless --export-release Web build/index.html && cp ~/.local/share/godot/export_templates/*/index.wasm.br build/" ;;
+		Mac) all="$all && godot --headless --export-release Mac build/Gravescraper.zip" ;;
+		Windows) all="$all && mkdir -p build/windows && godot --headless --export-release Windows build/windows/Gravescraper.exe" ;;
+		Linux) all="$all && mkdir -p build/linux && godot --headless --export-release Linux build/linux/Gravescraper.x86_64" ;;
+	esac
+done
 if [ "$GODOT" ]; then # the publish workflow has a separate copy of Godot, which is faster than Docker
-	sh -c "$GODOT $export"
+	sh -c "true $(echo "$all" | sed "s#godot --headless#$GODOT --headless#g")"
 else
 	docker build -q --provenance=false -t godot-arm - < Dockerfile # or each build gets another name, and test.sh loses count of the games in the old one
 	# On a copy inside the container: through the folder the container shares with the Mac the build takes five times as long.
-	docker run --rm --init --cpu-shares 4096 -v "$PWD":/game --entrypoint sh godot-arm -c "mkdir -p /tmp/g/build && cp -r game web project.godot export_presets.cfg /tmp/g && cd /tmp/g && touch build/.gdignore && godot $export && cp build/* /game/build/"
+	docker run --rm --init --cpu-shares 4096 -v "$PWD":/game --entrypoint sh godot-arm -c "mkdir -p /tmp/g/build && cp -r game web project.godot export_presets.cfg /tmp/g && cd /tmp/g && touch build/.gdignore $all && cp -r build/* /game/build/"
 fi
-cp web/_headers web/.assetsignore web/tower.html build/
+case $FOR in *Web*) cp web/_headers web/.assetsignore web/tower.html build/ ;; esac
+case $FOR in *Mac*) [ "$(uname)" != Darwin ] || { rm -rf build/Gravescraper.app; unzip -q -o build/Gravescraper.zip -d build; rm build/Gravescraper.zip; } ;; esac

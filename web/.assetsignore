@@ -1,2 +1,6 @@
 index.wasm
 .gdignore
+*.app
+film-*
+windows
+linux

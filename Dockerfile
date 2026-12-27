@@ -9,7 +9,7 @@ RUN set -e; mkdir /tmp/g; cd /tmp/g; \
     sha512sum --ignore-missing -c SHA512-SUMS.txt; \
     unzip $G.zip; mv $G /usr/local/bin/godot; \
     D=/root/.local/share/godot/export_templates/$V.stable; mkdir -p $D; \
-    unzip -j $T templates/web_release.zip templates/version.txt -d $D; \
+    unzip -j $T templates/web_release.zip templates/macos.zip templates/windows_release_x86_64.exe templates/linux_release.x86_64 templates/version.txt -d $D; \
     unzip -p $D/web_release.zip godot.wasm | brotli -q 11 -w 24 -o $D/index.wasm.br; \
     rm -rf /tmp/g
 WORKDIR /game

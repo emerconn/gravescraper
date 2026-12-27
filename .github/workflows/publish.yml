@@ -47,7 +47,7 @@ jobs:
       - name: Build the game
         run: |
           npx -y wrangler@4.177.0 --version &
-          GODOT=~/godot ./build.sh
+          FOR=Web GODOT=~/godot ./build.sh
           wait
       # Only what tells in under a minute whether the game runs at all. The check was seven suites once and took three of the five minutes until
       # a push was live, and test.yml runs all suites at the same time anyway.

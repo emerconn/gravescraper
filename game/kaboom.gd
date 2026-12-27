@@ -34,6 +34,16 @@ float noise(vec2 p) {
 	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
 """
+# Where a pixel is, for INV_PROJECTION_MATRIX. In the browser's renderer depth goes from -1 to 1, natively from 0 to 1.
+const DEPTH := """
+vec4 on_screen(float depth_there, vec2 uv) {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	return vec4(vec3(uv, depth_there) * 2.0 - 1.0, 1.0);
+#else
+	return vec4(uv * 2.0 - 1.0, depth_there, 1.0);
+#endif
+}
+"""
 # The shockwave: a thin wall of air so dense that the air bends what's behind the wall, in blocks, like thick glass bricks (smooth, the wall turned the
 # fire into marble), with a white edge of mist where the wall runs over the floor and the walls. The shockwave is right at the front, so the player sees the shockwave cross the roof and the shockwave is the blow.
 const AIR := """
@@ -51,7 +61,7 @@ uniform mat4 outside = mat4(1.0);
 uniform mat4 inside = mat4(1.0);
 varying vec3 at;
 varying vec2 out_of;
-""" + NOISE + """
+""" + NOISE + DEPTH + """
 void vertex() {
 	float a = VERTEX.x * 0.5, r = front; // a piece of a circle around where the KABOOM went off
 	vec2 to = normalize(middle - zero);
@@ -63,7 +73,7 @@ void vertex() {
 void fragment() {
 	vec3 to = at - (inside * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
 	float far = length(to);
-	vec4 p = INV_PROJECTION_MATRIX * vec4(vec3(SCREEN_UV, texture(depth, SCREEN_UV).x) * 2.0 - 1.0, 1.0);
+	vec4 p = INV_PROJECTION_MATRIX * on_screen(texture(depth, SCREEN_UV).x, SCREEN_UV);
 	float behind = length(p.xyz / p.w) - far; // how far beyond the shockwave is what the player sees through the shockwave
 	float wide = clamp(far / 26.0, 0.25, 4.0);
 	vec2 q = floor((vec2(dot(to.xz, vec2(-out_of.y, out_of.x)), to.y) / wide + 90.0) * 3.2) / 3.2; // from where the player is, or the shader would draw rings
@@ -112,7 +122,7 @@ uniform sampler2D depth : hint_depth_texture, repeat_disable, filter_nearest;
 const WASHES := """
 void vertex() { POSITION = vec4(VERTEX.xy * 2.0, 1.0, 1.0); }
 void fragment() {
-	vec4 at = INV_PROJECTION_MATRIX * vec4(vec3(SCREEN_UV, texture(depth, SCREEN_UV).x) * 2.0 - 1.0, 1.0);
+	vec4 at = INV_PROJECTION_MATRIX * on_screen(texture(depth, SCREEN_UV).x, SCREEN_UV);
 	vec3 to = (INV_VIEW_MATRIX * vec4(at.xyz / at.w, 0.0)).xyz;
 	float far = length(to);
 	if (far > 70.0) { discard; } // the city paints the wave in the city's own shaders
@@ -280,7 +290,7 @@ static func bent(what: String) -> ShaderMaterial:
 	if what not in looks:
 		looks[what] = ShaderMaterial.new()
 		looks[what].shader = Shader.new()
-		looks[what].shader.code = {air = AIR, daze = DAZE, wash = WASH + NOISE + LOOK + WASHES}[what]
+		looks[what].shader.code = {air = AIR, daze = DAZE, wash = WASH + NOISE + DEPTH + LOOK + WASHES}[what]
 		looks[what].render_priority = -1 if what == "air" else 100 # the air draws what's behind the air again, so what the player sees through comes after
 	return looks[what]
 

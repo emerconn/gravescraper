@@ -28,7 +28,7 @@ A zombie shooter in the browser. Fight your way up an endless tower with no ceil
 Needs Docker and Node 22+. Docker builds an ARM64 image, so the image is made for Apple Silicon or ARM Linux.
 
 ```sh
-./build.sh                                            # export the game to build/
+./build.sh                                            # export the Mac app and the browser version to build/. FOR=Windows or FOR=Linux ./build.sh for the others
 npx wrangler@4.177.0 dev -c web/wrangler.jsonc        # then open http://localhost:8000/gravescraper/
 ```
 

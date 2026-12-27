@@ -359,13 +359,16 @@ func _ready() -> void:
 		if line:
 			print(hud.console.run(line))
 
-# From the page address (?seed=123456) if the address has a seed, so towers can be shared as links.
+# From the page address (?seed=123456), or natively from the command line (Gravescraper -- --seed=123456), so towers can be shared.
 func pick_seed() -> int:
 	var wanted := from_address("seed")
 	return int(wanted) if wanted.is_valid_int() and int(wanted) > 0 else randi_range(1, 999999)
 
 func from_address(key: String) -> String:
 	if not OS.has_feature("web"):
+		for said in OS.get_cmdline_user_args():
+			if said.begins_with("--%s=" % key):
+				return said.get_slice("=", 1)
 		return ""
 	return str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('%s') || ''" % key, true))
 
