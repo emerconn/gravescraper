@@ -69,6 +69,7 @@ const LOOKS_LIKE := 0.36 # how bright they are
 class Field:
 	var at := Vector3.ZERO # what it comes out of
 	var t := 0.0
+	var hum: AudioStreamPlayer3D
 	var lasts := LASTS
 	var reach := REACH
 	var jumps := JUMPS
@@ -146,8 +147,8 @@ func discharge(at: Vector3, lasts := LASTS, reach := REACH) -> void:
 	moves = 0.0
 	glare.position = at + Vector3.UP * 0.5
 	arena.bits.flare(at, LIGHT, 3.0, 5.0, 0.5)
-	arena.play("discharge", at, 0.82, 4)
-	arena.play("ground_strike", at, 1.1)
+	arena.play("cord_fault", at)
+	f.hum = arena.play_on("cord_hum", at, 1.0, 0.0, self)
 	arena.by_itself(bursts_out.bind(at))
 	for k in 7: # and into the floor and the walls around it
 		var out := Vector3(randfn(0, 1), randf_range(-0.6, 0.5), randfn(0, 1)).normalized()
@@ -243,11 +244,16 @@ func _physics_process(delta: float) -> void:
 	for f: Field in fields.duplicate():
 		f.t += delta
 		if f.t > f.lasts:
+			arena.hush(f.hum)
 			fields.erase(f)
 			if fields.is_empty():
-				arena.play("shorted", f.at, 0.8)
+				arena.play("cord_burn", f.at)
 				blows_out(f.at)
 			continue
+		if is_instance_valid(f.hum):
+			f.hum.pitch_scale = 0.48 + 0.52 * smoothstep(0.0, 0.63, f.lasts - f.t)
+		elif f.lasts - f.t > 0.63:
+			f.hum = arena.play_on("cord_hum", f.at, 1.0, 0.0, self)
 		if f.left:
 			spreads(f)
 		elif f.t < f.lasts - 0.6 and f.who.size() < MOST: # whoever comes near it, or is thrown there
@@ -326,7 +332,8 @@ func noise(delta: float) -> void:
 		return
 	hums = randf_range(0.13, 0.3)
 	var all := held.values().filter(func(h: Held) -> bool: return h.is_in())
-	arena.play(["livewire", "mains", "coil"].pick_random(), all.pick_random().at if all else fields[0].at, randf_range(0.7, 1.15), randf_range(-3, 1))
+	if all:
+		arena.play("arc_jump", all.pick_random().at, randf_range(0.76, 1.32), randf_range(-3, 1))
 
 # It never goes dark and light again more than twice a second: what flickers in between is only where the light comes from.
 func lights(delta: float) -> void:
@@ -615,16 +622,17 @@ class Held:
 		arena.by_itself(shock.sparks.bind(at, 10))
 		if stone: # it cracks
 			who.glare(Color("d8ecff"), 1.9)
+			arena.play("statue_strain", at)
 			arena.by_itself(who.grit.bind(14))
 			if arena.is_ours(who):
 				who.chip(maxi(who.crust_full / 10, 1))
 			return
 		if who.eyes and not who.giant:
 			who.glare(Color("d8ecff"), 1.9)
-		if randf() < 0.4:
+		if not who.slams and randf() < 0.4:
 			arena.play("strangled", at, who.throat * randf_range(1.0, 1.25))
 		if who.brood:
-			arena.play("brood_turn", at, 1.3)
+			arena.play("arc_pod", at)
 
 	func crackles(delta: float) -> void:
 		next_arc -= delta
@@ -652,6 +660,7 @@ class Held:
 			for s: MeshInstance3D in who.seams:
 				s.visible = randf() < 0.65
 			if randf() < 0.25:
+				arena.play("arc_grit", at, randf_range(0.74, 1.26))
 				arena.by_itself(who.grit.bind(3))
 		if stone or who.pieces.size() < 11 or who.giant:
 			return
@@ -702,7 +711,7 @@ class Held:
 		arena.by_itself(func() -> void:
 			shock.sparks(here, 16, 0.035, 4.5)
 			arena.spray(here, -who.global_basis.z + Vector3.UP * 0.3, 0.5))
-		arena.play("pluck", here, 1.3)
+		arena.play("arc_eye", here)
 
 	# Any place on him.
 	func somewhere() -> Vector3:
@@ -745,7 +754,7 @@ class Held:
 		arena.by_itself(func() -> void:
 			shock.sparks(at, 24, 0.05, 9.0)
 			shock.sparks(at, 10, 0.045, 6.0, EMBER))
-		arena.play("shorted", at, randf_range(1.1, 1.4))
+		arena.play("arc_wound", at, randf_range(0.95, 1.18))
 
 	# He dies in it, and all of it goes at once.
 	func goes_off() -> void:
@@ -767,7 +776,7 @@ class Held:
 			shock.sparks(at, 46, 0.06, 12.0)
 			shock.sparks(at, 34, 0.05, 8.0, EMBER)
 			shock.smoke(at, 9, 0.3))
-		arena.play("discharge", at, randf_range(1.05, 1.3))
+		arena.play("body_fuse", at, randf_range(0.87, 1.11))
 		chars(0.7)
 
 	func chars(much: float) -> void:
@@ -923,14 +932,14 @@ class Held:
 		var was: float = who.kneeling
 		who.kneeling = move_toward(who.kneeling, float(t > knee), delta * 5)
 		if was < 0.9 and who.kneeling >= 0.9:
-			arena.play("kneel", who.position, 0.78)
+			arena.play("locked_knee", who.position)
 			who.puff(who.position, 1.4)
 			who.sag.speed.y -= 1.5
 			spasm = 1.0
 		if t > turns_at:
 			turns_at = t + randf_range(0.5, 1.2)
 			spasm = 1.0
-			arena.play("strangled", at, who.throat * 0.8)
+			arena.play("locked_jaw", at, who.throat * 1.44)
 		shudders()
 		who.stride += delta * 0.5
 		who.walk()
@@ -1040,7 +1049,7 @@ class Held:
 		if falls == Vector3.ZERO:
 			falls = (way * FLAT).normalized()
 			speed = 2.4
-			arena.play("shoulder", at, 1.2)
+			arena.play("arc_shove", at)
 		return true
 
 	func runs_into_you() -> void:
@@ -1069,7 +1078,6 @@ class Held:
 		who.usual_eyes()
 		quiets()
 		chars(randf_range(0.2, 0.55))
-		arena.play("groan", at, who.throat * 0.85)
 		arena.by_itself(arena.splat.bind(who.position + Vector3.UP * 0.02, Vector3.UP, randf_range(0.35, 0.7), Arena.SOOT, 1)) # where it went into the floor
 		if who.crawling:
 			ends = "flat"
@@ -1092,7 +1100,7 @@ class Held:
 		var pelvis: Node3D = who.pieces[who.HIPS].node
 		if u >= 0.2 and not knelt:
 			knelt = true
-			arena.play("knee_break", who.position, 0.9)
+			arena.play("stiff_knees", who.position)
 		who.body.rotation = who.body.rotation.lerp(Vector3.ZERO, 0.2)
 		pelvis.position = pelvis.position.lerp(Vector3(0, 0.05 + who.THIGH + who.SHIN * maxf(cos(bend), 0.12), 0), 0.45)
 		var shiver := randfn(0, 0.05) * (1 - u)
@@ -1150,7 +1158,7 @@ class Held:
 			b.linear_velocity = Vector3.DOWN * speed * (b.position.y - who.position.y + 0.4) * 0.6 + to * 0.4
 		if who.parts:
 			who.speed_before = who.parts[0].linear_velocity
-		arena.play("backfall", who.position, 0.9, 2)
+		arena.play("board_fall", who.position)
 
 	# As he was before, but for what it did to him.
 	func quiets() -> void:

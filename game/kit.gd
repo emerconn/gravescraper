@@ -354,7 +354,7 @@ func thrown_off(goal: Node3D, i: int) -> void:
 	me.torso.speed.y -= 1.5
 	me.shake = maxf(me.shake, 1.1)
 	arena.shock.tingles = 1.1
-	arena.play("shorted", null, 1.2, -2)
+	arena.play("cord_hand")
 
 func flies_off(delta: float) -> void:
 	if flung == 0.001:

@@ -1076,11 +1076,27 @@ func encounter(a, which: String) -> bool:
 			assert(not a.play("groan", p.position))
 			for cue in ["tower_grind", "crate_slide", "pipe_roll", "fall_wind"]:
 				assert(not get_first_node_in_group("playing_" + cue))
-		"shock":
-			for i in 7:
-				put.call("walker" if i % 2 == 0 else "runner", i % 3 - 1, 2.0 + i * 0.61)
+		"shock", "shock_brute", "shock_stone":
+			if which == "shock":
+				for i in 7:
+					put.call("walker" if i % 2 == 0 else "runner", i % 3 - 1, 2.0 + i * 0.61)
+			else:
+				var victim = put.call("brute" if which == "shock_brute" else "gargoyle", 0, 3.3)
+				victim.rising = 0
+				if which == "shock_stone":
+					victim.be("ground")
+					victim.position = p.position + Vector3(0, 0, -3.3)
 			a.shock.discharge(p.position + Vector3(0, 1.4, -2.7))
-			await create_timer(5.4).timeout
+			await create_timer(2.7).timeout
+			assert(get_first_node_in_group("playing_cord_hum"))
+			await create_timer(2.7).timeout
+			assert(not get_first_node_in_group("playing_cord_hum"))
+			for cue in ["cord_fault", "arc_jump", "cord_burn"]:
+				assert(cue in a.heard, cue)
+			if which == "shock_brute":
+				assert("locked_knee" in a.heard and "locked_jaw" in a.heard)
+			if which == "shock_stone":
+				assert("statue_strain" in a.heard and "strangled" not in a.heard)
 		"storm":
 			var bolt = a.city.bolt
 			bolt.thunder(0.21, 4, "city_crack", Vector3.ZERO, Vector3.LEFT)

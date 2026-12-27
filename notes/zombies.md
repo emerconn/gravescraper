@@ -41,6 +41,8 @@ paths:
 
 - In `--fight=miss,duck,plough,barge` the claw crosses your ear in 0.17 s. The body and voice move with the runner. Keep the grunt on the player when a sprint stops at a brute.
 
+- Each live generator keeps a hum on `shock.gd` until its field runs out. The hum slows in the last 0.63 s. The short snaps follow the crowd. Only grit and strain come from a gargoyle still in stone.
+
 ## Files
 
 | File | What it does |
