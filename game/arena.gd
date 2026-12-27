@@ -15,6 +15,7 @@ const Gore := preload("res://game/gore.gd")
 const Dressing := preload("res://game/dressing.gd")
 const City := preload("res://game/city.gd")
 const Mist := preload("res://game/mist.gd")
+const Flutter := preload("res://game/flutter.gd")
 const Bleeds := preload("res://game/bleeds.gd")
 const RedRain := preload("res://game/redrain.gd")
 const Sight := preload("res://game/sight.gd")
@@ -224,6 +225,7 @@ var danger := preload("res://game/danger.gd").new()
 var faint := 0.0 # how muffled things sound, 0-1
 var air: Environment
 var mist := Mist.new() # the air on this floor, which bodies push aside
+var flutter := Flutter.new() # the wind, and what hangs in the wind
 var bleeds := Bleeds.new() # the blood that runs down the outside of the tower
 var sight := Sight.new() # nearly dead, the player sees by the heartbeat
 var city := City.new()
@@ -327,6 +329,8 @@ func _ready() -> void:
 	add_child(city)
 	mist.arena = self
 	game.add_child(mist)
+	flutter.arena = self
+	game.add_child(flutter)
 	sight.arena = self
 	game.add_child(sight)
 	bleeds.arena = self
@@ -525,6 +529,8 @@ func warm_up() -> void:
 	pane.material_override = Shell.glass_look()
 	all.add_child(pane)
 	batch(all, [[Transform3D.IDENTITY, Vector3.ONE, Dressing.new({}, 0).glass("a8d8c0", 0.16)]])
+	for worn: bool in [false, true]: # what hangs in the wind
+		all.add_child(Flutter.sample(worn))
 	var rope := MultiMeshInstance3D.new()
 	rope.multimesh = Chain.copies(1, Color(Guns.LEVEL_COLORS[2]))
 	rope.multimesh.set_instance_transform(0, Transform3D.IDENTITY)
@@ -981,6 +987,12 @@ func let_fall(crate: AABB, way: Vector3, bodies := true, down_to := crate.positi
 # Everything that makes a floor look like the floor's theme, a little each frame so the game never stops for the dressing.
 func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, taken: Dictionary, inside: Shell, b: Mason.Site) -> void:
 	var d := Dressing.new(look, hash([tower_seed, floor_number, "dressing"]))
+	var hangs := Flutter.Hangs.new(hash([tower_seed, floor_number, "hangs"]), look)
+	var gates: Dictionary = Rig.of(tower_seed, floor_number).get("gates", {})
+	for at: Vector3 in root.get_meta("posts", []):
+		hangs.post(at)
+	if root.has_node("crane"):
+		hangs.hook(root.get_node("crane"))
 	var all := Floors.area(tower_seed, floor_number)
 	var covered := Floors.covered(tower_seed, floor_number)
 	var crates := {} # cell: the boxes of the crate there, for when the crate breaks
@@ -1007,6 +1019,8 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 							d.boxes.append_array(Memory.rubble(was, middle, 5))
 							above = d.boxes.size()
 					inside.get_or_add_panels(root, at).append_array(d.boxes.slice(above))
+				if not inside and plan[at] in ".SP":
+					hangs.edges(at, middle, plan, gates)
 				if plan[at] in " PHDO":
 					continue
 				var sideways := [Vector2i.LEFT, Vector2i.RIGHT].filter(func(way: Vector2i) -> bool: return plan[at + way] == " ")
@@ -1018,8 +1032,10 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 					gather(g, d.boxes)
 					g.free()
 				elif plan[at] == "#":
-					d.wall(middle, [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN].map(func(way: Vector2i) -> bool:
-						return plan[at + way] != "#" and taken.get(at + way) != -way)) # nothing behind a shop
+					var sides := [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN].map(func(way: Vector2i) -> bool:
+						return plan[at + way] != "#" and taken.get(at + way) != -way) # nothing behind a shop
+					d.wall(middle, sides)
+					hangs.wall(middle, sides) # only where nothing glows (faces)
 				elif plan[at] == "c":
 					var first := d.boxes.size()
 					d.crate(middle)
@@ -1043,6 +1059,7 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 		if b.how.has("dark"):
 			Memory.put_out(d.boxes)
 		await batch_slowly(root, d.boxes, b)
+		await hangs.hang(root, b)
 	if not b.how.has("dark"):
 		for l: Array in d.lights:
 			root.add_child(Dressing.light(l))
@@ -3244,6 +3261,7 @@ func explode(at: Vector3, reach: float, sound := "") -> void:
 
 func show_blast(at: Vector3, reach: float, sound: String) -> void:
 	mist.sweep(at, reach * 1.3)
+	flutter.blast(at, reach)
 	album.bang(at, reach)
 	clots.blast = Vector4(at.x, at.y, at.z, reach * 1.2)
 	player.edge.blast(at, reach)

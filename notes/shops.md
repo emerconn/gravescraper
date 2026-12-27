@@ -37,6 +37,7 @@ paths:
 - **A flare** (`flare.gd`) isn't red smoke. Red smoke was made of the same red blocks as blood, gave no light, and the user said the smoke looked like neither smoke nor a flare. A real flare is a white-hot tip that lights everything around, and grey smoke that is only red where that light gets into the smoke.
 
 - `--fight=ram_brute,vise,pane` records the iron coffin. The clang goes to friends, the cabin rattle stays with the driver. The grind runs only while the coffin presses against a brute. The brute's weight still hits the floor on the actual collision (`topple`).
+- **An Apache moves the air** (issue #39): while the Apache is on the way up, everything that hangs on the floor is pulled to where the Apache will come up, and afterwards the rotor blows everything away from the Apache (`wind`, `lifts` in `gunship.gd`, and `flutter.gd` does the rest).
 - `--fight=kamikaze,drone,apache` compares all three engines. A marked kamikaze has two more sounds. Air tearing through the frame rises in pitch as the mark gets closer. The roar below the air drops in pitch and swells. Both sounds live on the drone, also in a friend's game, and end at impact.
 - Inside the iron coffin, drops follow the rain that reaches the pane. A hard hit makes the player breathe on the glass. Leaving silences both, even if the suit stays on the floor.
 

@@ -41,7 +41,10 @@ func built(color: String, what: String, shine := 0.0) -> Material:
 
 static var candles := {} # everything small that glows in a theme, as [color, power]: rush.gd lets the glow go down with the lamps
 
+var glows := false # whether anything on this side of the wall has been lit
+
 func lit(color: String, power := 2.0) -> Material:
+	glows = true
 	if not look:
 		return Arena.glow(Color(color), power)
 	var key := [color, power]
@@ -115,7 +118,9 @@ func faces(at: Vector3, sides: Array, each: Callable) -> void:
 	for i in 4:
 		if sides[i]:
 			var way: Vector3 = [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK][i]
+			glows = false
 			each.call(way, at + way, absf(way.x) > 0)
+			sides[i] = not glows # cloth would hang over the lamp (flutter.gd)
 
 # A size given as along the wall, up, and out of the wall.
 static func flat(along: float, up: float, out: float, turned: bool) -> Vector3:

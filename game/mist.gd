@@ -108,7 +108,7 @@ func _physics_process(delta: float) -> void:
 	material.set_shader_parameter("air", kind[0] + 0.002 * misty)
 	material.set_shader_parameter("knee", kind[1] * (1 + 0.8 * misty))
 	material.set_shader_parameter("deep", kind[2] * dry * (1 - 0.35 * misty)) # the haze is thick enough then
-	material.set_shader_parameter("drift", Vector3(clock * 0.11, clock * -0.03, clock * 0.07) * (0.5 + weather.wind))
+	material.set_shader_parameter("drift", arena.flutter.drift + Vector3.DOWN * clock * 0.02)
 	material.set_shader_parameter("swept", smoothstep(0.0, 1.0, arena.city.kaboom.murk))
 	arena.moonlight.light_volumetric_fog_energy = lerpf(6.0, 1.6, clampf(inverse_lerp(0.002, 0.006, weather.fog), 0, 1)) # shafts through every hole, but no white wall where the haze is thick
 	give_way(delta)

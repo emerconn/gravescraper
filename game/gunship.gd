@@ -156,6 +156,17 @@ func middle() -> Vector3:
 func ground() -> float:
 	return arena.floor_y(maxi(arena.wave, 1))
 
+# What the rotor does to everything that hangs on the roof (flutter.gd): from where, and how strongly. While the Apache is on the way up the rotor draws all
+# the air of the roof towards the place where the Apache will come up, and once the Apache is there the wind presses everything away.
+func wind() -> Array:
+	if mood == "called":
+		return [place(), -smoothstep(0.45, 0.6, since)]
+	return [position, lifts(position.y - ground())]
+
+# high: metres over the roof. -1 below the roof, 1 above.
+static func lifts(high: float) -> float:
+	return lerpf(-1.0, 1.0, smoothstep(-3.0, 4.0, high))
+
 # How far the roof goes in each direction. Worked out once for each floor.
 func measure() -> void:
 	rim_of = arena.wave

@@ -53,6 +53,34 @@ heart_rings={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+wind={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+wind_pull={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+puff0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+puff1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+puff2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+puff3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+puffs={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 bounced={
 "type": "sampler2D",
 "value": ""

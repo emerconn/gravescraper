@@ -34,6 +34,7 @@ var lower := [] # the same, for what hangs below the floor
 var rails := {} # the sides of walkways that have a railing, as [cell, way], while the railings are built
 var under: Node3D # everything below the floor. The lower part would hang into the floor the player is on while the new floor waits overhead
 var paint: RefCounted
+var hangs: RefCounted # chains, ropes and torn tape in the wind (flutter.gd)
 var drills: Array[Node3D] = []
 var beacons: Array[Node3D] = []
 var flare: OmniLight3D
@@ -199,6 +200,7 @@ func setup(from: Node3D, floor_number: int, look: Dictionary, b: Arena.Mason.Sit
 	plan = Floors.generate(arena.tower_seed, floor_number)
 	rig = of(arena.tower_seed, floor_number)
 	paint = Arena.Dressing.new(look, hash([arena.tower_seed, floor_number, "rig"]))
+	hangs = Arena.Flutter.Hangs.new(hash([arena.tower_seed, floor_number, "ropes"]), look)
 	for at: Vector2i in plan:
 		if plan[at] not in "#c /":
 			add_point(Vector3i(at.x, 0, at.y))
@@ -377,6 +379,7 @@ func build(top: Node3D, b: Arena.Mason.Site) -> void:
 		derrick(rig.holes[0])
 	if b.tired(): await b.go
 	await arena.batch_slowly(top, boxes, b)
+	await hangs.hang(top, b)
 	await arena.batch_slowly(under, lower, b)
 	boxes.clear()
 	lower.clear()
@@ -417,6 +420,8 @@ func grating(root: Node3D, at: Vector2i, level: int, here: Dictionary) -> void:
 			tall = 1.7
 		arena.box(root, c + out * 1.0 + Vector3.UP * tall / 2, along * 2.0 + out.abs() * 0.12 + Vector3.UP * tall, null, Arena.FENCE)
 		rails[[at, way]] = true
+		if level > 0:
+			hangs.rail(c + out, out)
 		for y: float in [0.5, RAIL]:
 			add(along * 2.0 + (Vector3.ONE - along) * 0.05, c + out * 0.96 + Vector3.UP * y, YELLOW if y == RAIL else "4a5056", 0.3)
 		add(along * 2.0 + out.abs() * 0.03 + Vector3.UP * 0.14, c + out * 0.96 + Vector3.UP * 0.08, "2a2e32")
@@ -531,6 +536,7 @@ func derrick(hole: Rect2i) -> void:
 	drill.visible = false
 	add_child(drill)
 	drills.append(drill)
+	hangs.lattice(c, wide)
 	var iron := []
 	for k in 22:
 		iron.append([Transform3D(Basis(Vector3.UP, k * 0.5), Vector3.UP * (tall - 4 - k * 2.4)), Vector3(0.34, 2.4, 0.34), paint.paint("6a7078", 0.9)])

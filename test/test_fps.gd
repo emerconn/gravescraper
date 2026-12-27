@@ -54,7 +54,9 @@ func _initialize() -> void:
 		["noises"]: await noises()
 		["gore"]: await gore()
 		["wares"]: await wares()
-		["floors"]: await floors()
+		["floors"]:
+			await floors()
+			await hangings()
 		["fliers"]:
 			await crows()
 			await floaters()
@@ -2189,9 +2191,15 @@ func drones() -> void:
 		var h = kit.flying[-1]
 		check(is_instance_valid(h) and h.mood == "called" and not h.visible and is_instance_valid(h.flare), "a flare calls the Apache, and at first there's nothing to see")
 		var deepest := 0.0
+		var drawn := 0.0 # how hard everything that hangs is pulled towards the place where the Apache comes up
+		var early := 0.0
 		while h.mood in ["called", "rise"]:
 			deepest = minf(deepest, h.position.y)
+			var to: Vector3 = (h.place() - p.position) * Vector3(1, 0, 1)
+			drawn = maxf(drawn, a.flutter.pull.dot(Vector2(to.x, to.z).normalized()))
+			early += float(drawn > 2 and h.position.y < 0) / 60
 			await physics_frame
+		check(drawn > 2 and early > 0.7 and a.flutter.pull.length() < 0.5 and a.flutter.pushes[0][1] > 2, "everything that hangs is pulled to where the Apache comes up, %.1f s before, and then blown away from the Apache (%.1f)" % [early, drawn])
 		check(h.visible and deepest < -15 and h.position.y > 7, "the Apache comes up from below the roof (%d to %.1f m)" % [deepest, h.position.y])
 		var hit_wall := false
 		var fired := 0
@@ -4768,7 +4776,7 @@ func gore() -> void:
 	clear(a)
 	var face: Dictionary = dummy(a, Vector3(18, 0, 14)).pieces[1]
 	var one_deep: float = face.size.z / face.dims.z # what lies in one plane with a side of a block shows through the block from afar
-	check(face.mesh.get_children().all(func(eye): return absf(fposmod((eye.position.z - eye.mesh.size.z / 2 + face.size.z / 2) / one_deep + 0.5, 1.0) - 0.5) * one_deep > 0.004), "eyes don't flicker with the sockets")
+	check(face.mesh.get_children().filter(func(n): return n is MeshInstance3D).all(func(eye): return absf(fposmod((eye.position.z - eye.mesh.size.z / 2 + face.size.z / 2) / one_deep + 0.5, 1.0) - 0.5) * one_deep > 0.004), "eyes don't flicker with the sockets")
 	# Blades
 	clear(a)
 	for way: Vector3 in [Vector3.UP, Vector3.RIGHT, Vector3(1, 1, 0).normalized()]:
@@ -5136,7 +5144,7 @@ func gore() -> void:
 		spitter.throwing = arm
 		spitter.hurt(5)
 		await frames(60)
-		check(orbs.call().is_empty() and spitter.pieces[0].mesh.scale == Vector3.ONE, "a hit spoils the throw")
+		check(orbs.call().is_empty() and spitter.pieces[0].mesh.scale.is_equal_approx(Vector3.ONE), "a hit spoils the throw (%d in the air, belly %s, casting %.2f)" % [orbs.call().size(), spitter.pieces[0].mesh.scale, spitter.casting])
 		# Blood that lands (clots.gd). Without a graphics chip the blocks are only counted
 	var clots = a.clots
 	a.go_to_floor(3) # a rig, with ramps and railings
@@ -7780,6 +7788,46 @@ func crows_among_walls() -> void:
 				lost += int(i > 60 * 6 and at.distance_to(p.position) > 18)
 				dives += int(c.mood == "dive" and c.since < 0.02)
 		check(inside == 0 and lost == 0 and dives > 3, "crows stay out of the walls and near you on floor %d (%d and %d steps, %d dives)" % [n, inside, lost, dives])
+	a.free()
+
+# Cloth, tape and chains in the wind (flutter.gd): the same for everybody, few things to draw, and an explosion blows everything away and lets everything swing back.
+func hangings() -> void:
+	var a: Node3D = await new_game()
+	var there := []
+	var same := true
+	for n: int in [1, 2, 3, 7]:
+		var twice := []
+		for again in 2:
+			a.go_to_floor(n)
+			while not a.Mason.site_of(a.level).done:
+				await physics_frame
+			var all: Array = a.level.find_children("*", "MultiMeshInstance3D", true, false).filter(func(m: Node) -> bool: return m.material_override == a.Flutter.look())
+			twice.append([all.size(), all.reduce(func(sum: int, m: Node) -> int: return sum + m.multimesh.instance_count, 0), all.map(func(m: Node) -> AABB: return m.custom_aabb)])
+		same = same and twice[0] == twice[1]
+		there.append([twice[0][0], twice[0][1]])
+	check(same and there.all(func(t: Array) -> bool: return t[0] > 0 and t[0] < 24 and t[1] > 40 and t[1] < 5000), "things hang in the wind on every kind of floor, in the same places each time, as few things to draw %s" % [there])
+	a.go_to_floor(1)
+	await frames(30)
+	var calm: float = a.flutter.strong
+	a.explode(a.player.position + Vector3(4, 1, 0), 4)
+	var pushed := [0.0, 0.0]
+	for i in 100:
+		await physics_frame
+		var now: float = a.flutter.pushes[0][1] if a.flutter.pushes else 0.0
+		pushed = [maxf(pushed[0], now), minf(pushed[1], now)]
+	check(calm > 0.05 and pushed[0] > 3 and pushed[1] < -0.1 and a.flutter.pushes.is_empty(), "an explosion blows everything away, everything swings back, and then only the wind is left %s" % [pushed])
+	var wears := [0, 0, 0]
+	for i in 30:
+		var e = dummy(a, Vector3(6 + i % 6 * 2, 0, 24 + i / 6))
+		if not e.rags:
+			wears[0] += 1
+			continue
+		var on: int = 0 if e.rags.get_parent() == e.pieces[0].mesh else 1
+		wears[1 + on] += 1
+		if on == 1 and wears[2] == 1:
+			e.sever(1, Vector3.UP)
+			check(not e.rags.is_visible_in_tree(), "the hair goes with the head")
+	check(wears[1] > 5 and wears[2] > 3 and wears[0] > 0, "many zombies have rags or hair that hang in the wind, never both %s" % [wears])
 	a.free()
 
 func floors() -> void:

@@ -106,6 +106,7 @@ var size := 1.0
 var damage := 12
 var points := 100
 var brood: Node3D # what moves about inside a host
+var rags: Node3D # what hangs from the zombie's clothes, or the zombie's hair (flutter.gd)
 var charge := 3.0 # seconds until a boss does something special
 var slow := 0.0 # seconds left of being slow, and below of being pinned
 var pinned := 0.0
@@ -363,6 +364,7 @@ func _ready() -> void:
 		pieces[0].mesh.add_child(brood)
 	if brings:
 		gear = Arena.Carrier.Gear.new(self)
+	Arena.Flutter.dress(self)
 
 # Hangs a piece on a joint. Returns the new joint the piece turns on.
 func part(i: int, name: String, home: Node3D, at: Vector3, offset: Vector3, hinge: Vector3, mass: float, bend: float) -> Node3D:
@@ -1859,6 +1861,8 @@ func can_torch() -> bool:
 	return pieces.size() >= own and rising <= 0 and not parts and not crawling and not brood and not slams and not boss and not stake and frozen <= 0 and toppling <= 0 and getting_up <= 0 and not upset
 
 func burn_clothes() -> void:
+	if is_instance_valid(rags):
+		rags.hide()
 	for piece in pieces:
 		for extra in piece.mesh.get_children():
 			if extra is MeshInstance3D and extra not in eyes:
@@ -2372,6 +2376,8 @@ func settle(i: int) -> void:
 
 func redraw(i: int) -> void:
 	draw_again(pieces[i])
+	if i < 2 and is_instance_valid(rags) and rags.get_parent() == pieces[i].mesh and pieces[i].get("left", 1.0) < 0.72: # not much left for rags or hair to hang from
+		rags.hide()
 
 func draw_again(piece: Dictionary) -> void:
 	piece.stale = piece.get("stale", 0) + 1 # the piece's mesh is behind until all the changes are in
