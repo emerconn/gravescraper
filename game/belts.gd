@@ -138,7 +138,7 @@ func scatter(speed: Vector3) -> void:
 		var b := body(m, from, speed * 0.5 + Vector3(rng.randfn(0, 1.3), rng.randf_range(0.5, 2.6), rng.randfn(0, 1.3)) * (1.15 if swallowed else 1.0))
 		things.append(b)
 	if swallowed: # and the load was in the boss for a while
-		arena.play("gut", position, 0.9, 3)
+		arena.play("swallowed_load", position)
 		arena.only_here(func() -> void:
 			arena.spray(position, Vector3.UP, 3.5)
 			for i in 6:

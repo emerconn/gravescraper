@@ -772,6 +772,48 @@ func encounter(a, which: String) -> bool:
 			assert("jar_full" in a.heard and "discharge" in a.heard, str(a.heard.keys()))
 			p.smith.strike_down(p.position + Vector3.FORWARD * 5, p.weapon().stats)
 			await create_timer(2.6).timeout
+		"prize":
+			a.go_to_floor(5)
+			a.timer = INF
+			a.to_spawn = 0
+			a.boss_due = false
+			await frames(6)
+			var mid: Vector3 = a.cell_center(a.area.get_center().x, a.area.get_center().y) + Vector3.UP * a.floor_y(5)
+			stand_at(a, p, mid + Vector3.FORWARD * 5)
+			p.god = true
+			p.guns.assign([a.Guns.make("rifle"), a.Guns.make("pistol")])
+			p.equip(0)
+			var boss = dummy(a, mid, "boss")
+			boss.max_health = 12000
+			boss.health = boss.max_health
+			boss.charge = INF
+			boss.attack = INF
+			boss.ground = mid.y
+			boss.chief.age = 1.0
+			a.boss = boss
+			a.carriers.arm(boss)
+			var prize = a.carriers.prize
+			await frames(119)
+			assert(get_first_node_in_group("playing_prize_pulse"))
+			boss.health = 3000
+			boss.chief.sure = false
+			for frame in 360:
+				if prize.lying:
+					break
+				await physics_frame
+			assert(prize.lying)
+			await frames(57)
+			assert(not get_first_node_in_group("playing_prize_pulse") and not get_first_node_in_group("playing_prize_spin"))
+			p.position = prize.global_position + Vector3.FORWARD * 1.5
+			prize.taken(true)
+			await frames(86)
+			a.carriers.prize.taken(true)
+			await frames(71)
+			assert(p.weapon().id == "rifle")
+			a.slay(boss)
+			await frames(152)
+			for cue in ["prize_tear", "prize_spin", "prize_roof", "prize_draw", "old_gun_back", "trade_in", "swallowed_load"]:
+				assert(cue in a.heard, cue)
 		"axe_door":
 			a.go_to_floor(2)
 			a.timer = INF

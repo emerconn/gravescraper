@@ -103,6 +103,7 @@ func _physics_process(delta: float) -> void:
 func sticks(delta: float) -> void:
 	if not is_instance_valid(on):
 		return
+	arena.engine(self, "prize_pulse", 1.0 + 0.34 * (1.0 - tearing / 1.1) if tearing > 0 else 1.0, 6 * cos(TAU * clock / 1.5) - 3)
 	if on.pieces[home].has("gone"): # a zombie in the wheel let go of the ring
 		for i: int in [0] + range(2, 13):
 			if on.kind == "wheel" and not on.pieces[i].has("gone"):
@@ -149,12 +150,13 @@ func flies_to(spot: Vector3) -> void:
 	to = spot
 	if is_instance_valid(on):
 		arena.only_here(arena.spray.bind(global_position, (spot - global_position).normalized() + Vector3.UP, 4.0))
-	arena.play("rip_down", global_position, 1.0, 4)
-	arena.play("extract", global_position, 0.7, 4)
+		arena.hush(get_node_or_null("motor_prize_pulse"))
+		arena.play("prize_tear", global_position)
 	on = null
 	get_parent().remove_child(self)
 	arena.game.add_child(self)
 	transform = from
+	arena.passing("prize_spin", self, global_position)
 	t = 0.0
 
 func fly(delta: float) -> void:
@@ -172,8 +174,7 @@ func fly(delta: float) -> void:
 	if u >= 1:
 		t = -1.0
 		lies(to)
-		arena.play("monument_hit", to, 0.9, 4)
-		arena.play("jar_full", to, 0.9)
+		arena.play("prize_roof", to)
 		arena.player.shake = maxf(arena.player.shake, 0.7)
 		arena.only_here(func() -> void:
 			arena.Enemy.Boss.Wreck.cracks(arena, to + Vector3.UP * 0.01, 1.3)
@@ -227,7 +228,7 @@ func taken(yours: bool) -> void:
 	var old := gives_up()
 	if not gun:
 		p.take(weapon)
-		arena.play("jackpot")
+		arena.play("prize_draw")
 	else: # as the player left the gun
 		if p.weapon().has("away") and old:
 			p.slot = 1 - p.slot
@@ -237,11 +238,11 @@ func taken(yours: bool) -> void:
 		else:
 			p.guns.append(gun)
 			p.equip(p.guns.size() - 1)
-	arena.play("claim")
+		arena.play("old_gun_back")
 	arena.hud.announce(title())
 	if old:
 		arena.carriers.stands(id, global_transform, old)
-		arena.play("monument_hit", global_position, 1.4, -2)
+		arena.play("trade_in", global_position)
 
 # A boss tore the roof open under the gun: the gun jumps out of there, to where there still is a roof.
 func still_stands() -> void:
