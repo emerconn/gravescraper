@@ -33,6 +33,8 @@ paths:
 
 - `--fight=nails,unpin` follows the kick, the arm going in, three nails and the grip on your gun. Keep the sounds of the graft out of `APPROACH`. Each nail rises in pitch going in and coming out.
 
+- `--fight=haymaker,arm_slam,talons,strangle,bare_arm` covers the hits and the break. Keep the fist stopping in a face separate from the body flying off, 75 ms later. Missing meat changes contact to the sound of bone.
+
 ## Files
 
 | File | What it does |

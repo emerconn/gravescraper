@@ -1076,7 +1076,7 @@ func wear(dir: Vector3, much := 1.0) -> void:
 		for k in 4:
 			look.get_node("lower/more/claw%d" % k).visible = left > [0.16, 0.04, 0.34, 0.52][k]
 	if meat() <= 0: # that's all the meat there was
-		arena.play("knee_break", null, 1.3, 2)
+		arena.play("last_meat")
 	tells()
 
 func spent() -> bool:
@@ -1084,9 +1084,7 @@ func spent() -> bool:
 
 # The last blow. Half of it stays in his face, and the rest falls off you.
 func breaks(e: Variant) -> void:
-	arena.play("grind_bone", null, 1.2, 4)
-	arena.play("split", null, 1.1, 3)
-	arena.play("crack", null, 0.7, 4)
+	arena.play("bone_splits")
 	me.shake = maxf(me.shake, 0.9)
 	me.body.speed += Vector3(0.4, -0.3, -0.7)
 	var white = arena.burst(tip, Color("d8cdb0"), 26, 0.045)
@@ -1134,19 +1132,19 @@ func begins() -> void:
 	wakes = 4.0
 	mood = ""
 	if tired:
-		arena.play("gasp", null, 0.9)
+		arena.play("spent_arm")
 	match arm.does:
 		"fist": # your whole body goes back first
 			blow = "winds"
 			me.body.speed += Vector3(-0.5, -0.25, 1.0)
 			me.torso.speed.y += 2.6
 			me.neck.speed += Vector3(0.5, 0.9, 0.7)
-			arena.play("heavy_swing", null, 0.9)
+			arena.play("wind_fist")
 		"claws":
 			blow = "slashes"
 			me.body.speed += Vector3(-0.3, 0, 0.3)
 			me.torso.speed.y += 1.2
-			arena.play("whip", null, 1.15, 1)
+			arena.play("claw_out", me.camera.global_transform * Vector3(-0.5, 0, -0.6))
 
 func crossed(when: float) -> bool:
 	return since >= when and since_was < when
@@ -1164,7 +1162,7 @@ func goes_on() -> void:
 				me.body.speed += Vector3(0.6, 0.1, -1.6)
 				me.torso.speed.y -= 5.0
 				me.neck.speed += Vector3(-0.3, -1.6, -1.2)
-				arena.play("whip", null, 0.6, 3)
+				arena.play("fist_away")
 			elif since >= HOLDS_BACK[1]:
 				blow = "raised"
 				since = 0.0
@@ -1173,8 +1171,8 @@ func goes_on() -> void:
 				if me.is_on_floor(): # both feet leave the floor
 					me.velocity.y = LEAP * (0.8 if tired else 1.0)
 					me.velocity += ahead() * 2.0
-					arena.play("steel_leap", null, 1.3, -4)
-				arena.play("heavy_swing", null, 0.7, 2)
+					arena.play("arm_leap")
+				arena.play("arm_high")
 		"haymaker":
 			if prey == null and since < MEETS:
 				var all := there(REACH.fist)
@@ -1202,7 +1200,7 @@ func goes_on() -> void:
 				slashes(0)
 			if crossed(0.2) and blow:
 				me.torso.speed.y += 2.4
-				arena.play("whip", null, 1.3, 1)
+				arena.play("claw_in", me.camera.global_transform * Vector3(0.5, 0, -0.6))
 			if crossed(0.28) and blow:
 				slashes(1)
 	if blow in OVER and since >= OVER[blow]:
@@ -1266,10 +1264,7 @@ func meets() -> void:
 	var at: Vector3 = prey.middle() + Vector3.UP * 0.3
 	lands(1.0)
 	arena.hud.hit_marker(true)
-	arena.play("gut", at, 0.75, 4)
-	arena.play("crack", at, 0.75, 3)
-	if arena.coop:
-		arena.coop.net.tell("heard", ["slam", at, 1.1, 2.0])
+	arena.play_for_all("bare_bone" if meat() == 0 else "stone_knock" if is_stone(arm) else "fist_stop", at)
 	if prey.pieces.size() >= 11 and not prey.giant and prey.rising <= 0:
 		prey.jolt += Vector3(-0.7, randf_range(-0.4, 0.4), randf_range(-0.3, 0.3)) # its head goes back first
 
@@ -1312,6 +1307,7 @@ func punches() -> void:
 	for k in all.size():
 		var e: Node3D = all[k]
 		if k == 0:
+			arena.play_for_all("fist_go", e.middle(), 1.0, -3 if meat() == 0 else 0)
 			knocks_away(e, out, far)
 		elif k < 7: # and down go the rest
 			var aside: Vector3 = ((e.position - me.position) * FLAT).normalized()
@@ -1331,8 +1327,8 @@ func lands(hard: float) -> void:
 	points.speed += Vector3(-1.5, 0.5, 2.0) * hard
 	me.arms.speed += Vector3(0.1, -0.5, 0.8) * hard
 	me.wrist.speed += Vector3(1.2, 1.0, -1.4) * hard
-	arena.play("slam", null, 1.12, 2 * hard)
-	arena.play("collision", null, 0.75, 3 * hard)
+	if hard < 1.0: # crate or wall
+		arena.play("bare_bone" if meat() == 0 else "stone_knock", null, 1.0, 2 * hard)
 
 func knocks_away(e: Node3D, out: Vector3, far: bool) -> void:
 	var at: Vector3 = e.middle() + Vector3.UP * 0.3
@@ -1387,10 +1383,9 @@ func pounds(hard: float) -> void:
 	var all: Array = there(around + 0.6) + arena.near(me.position, around * 0.75).filter(func(e: Node3D) -> bool: return e != me.leech and absf(e.position.y - me.position.y) < 1.6 and gets_to(e))
 	arena.crater(at + Vector3.UP * 0.02, Vector3.UP, Vector3.DOWN, true)
 	arena.dig(at, 1.1 * hard)
-	arena.play("fists", null, 0.95 / sqrt(hard), 3 + 1.5 * hard)
-	arena.play("crater", null, 1.05 / sqrt(hard), 1 + hard)
-	if arena.coop:
-		arena.coop.net.tell("heard", ["fists", at, 0.95, 4.0])
+	arena.play_for_all("fist_floor", at, 1.0 / sqrt(hard), 2 * (hard - 1))
+	if meat() == 0:
+		arena.play("bare_bone")
 	lands(1.2)
 	me.shake = maxf(me.shake, 1.7 * minf(hard, 1.4))
 	me.body.speed += Vector3(0, -3.2 * minf(hard, 1.4), -0.6)
@@ -1450,8 +1445,7 @@ func slashes(k: int) -> void:
 		arena.hud.learn.call("met claws")
 	me.shake = maxf(me.shake, 0.45)
 	hand.speed += Vector3(0, 0, 0.8)
-	arena.play("slice", null, randf_range(0.95, 1.1), 1)
-	arena.play("rip", null, 1.2)
+	arena.play("bare_bone" if meat() == 0 else "claw_score", null, 1.12 if k else 0.96)
 	for e: Node3D in all:
 		claws(e, across, normal)
 	wear(-across * 0.6 + Vector3.UP * 0.5)
@@ -1492,12 +1486,14 @@ func claws(e: Node3D, across: Vector3, normal: Vector3) -> void:
 	var far: float = ((e.position - eyes) * FLAT).length()
 	var high: float = (eyes.y + way.y / maxf(Vector2(way.x, way.z).length(), 0.2) * far - e.position.y) / e.size
 	if high > 1.22 and not e.pieces[1].has("gone") and not e.crawling:
+		arena.play("claw_sever", e.mouth())
 		e.sever(1, across * 5 + Vector3.UP * 4)
 		e.lose(1)
 		arena.bleed(e.pieces[0].mesh, Vector3(0, 0.24, 0), Vector3.UP, 1.5)
 		return
 	var goes: Array = ([2, 4, 7, 9] if high < 0.72 else [3, 5]).filter(func(i: int) -> bool: return not e.pieces[i].has("gone"))
 	if goes:
+		arena.play("claw_sever", e.middle(), 0.83)
 		var i: int = goes[0] if across.dot(e.basis.x) > 0 else goes[-1]
 		e.sever(i, across * 4 + Vector3.UP * 3)
 		e.lose(i)
@@ -1515,8 +1511,7 @@ func squeezes(e: Variant) -> bool:
 		return false
 	if squeezing < 0:
 		squeezing = 0.0
-		arena.play("squeeze", null, 1.2, 2)
-		arena.play("choke_back", e.mouth(), e.throat * 1.25, 3)
+		arena.play("throat_closes", e.mouth(), e.throat)
 		me.body.speed.z += 0.4
 	return true
 
@@ -1534,8 +1529,7 @@ func squeeze(delta: float) -> void:
 		squeezing = -1.0
 		var at: Vector3 = e.pieces[1].mesh.global_position
 		arena.hud.hit_marker(true)
-		arena.play("crack", at, 0.8, 4)
-		arena.play("squash", at, 1.0, 4)
+		arena.play("throat_bursts", at)
 		arena.spray(at, Vector3.UP, 3.0)
 		arena.spray(at, (me.basis.z + Vector3.UP * 0.6).normalized(), 2.4)
 		arena.spray(at, ahead(), 2.4)

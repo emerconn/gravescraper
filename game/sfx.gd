@@ -20,6 +20,8 @@ const LATCH := {mag_out = 0.35, mag_in = 0.75, rack = 0.8, clack = 1.0, shell_in
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	fist_stop = 6.0, fist_go = 7.0, stone_knock = 6.0, bare_bone = 6.0, fist_floor = 14.0, claw_out = 5.0,
+	claw_in = 5.0, claw_score = 6.0, claw_sever = 6.0, throat_closes = 5.0, throat_bursts = 6.0,
 	loose_hand = 6.0, stone_socket = 7.0,
 	acid_past = 4.0, leech_past = 5.0,
 	ear_claws = 4.0, coat_over = 6.0, diving_cry = 6.0, fast_feet = 6.0, cheek_slide = 7.0, skull_wall = 8.0,
@@ -121,6 +123,9 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	last_meat = 4.0, bone_splits = 6.0, spent_arm = 1.0, wind_fist = 2.0, fist_away = 2.0, fist_stop = 7.0,
+	fist_go = 5.0, stone_knock = 5.0, bare_bone = 5.0, arm_leap = 2.0, arm_high = 3.0, fist_floor = 7.0,
+	claw_out = 2.0, claw_in = 2.0, claw_score = 2.0, claw_sever = 5.0, throat_closes = 3.0, throat_bursts = 5.0,
 	loose_hand = 0.0, flip_arm = 2.0, catch_arm = 3.0, socket_drink = 4.0, socket_pop = 7.0, butt_up = -7.0,
 	nail_in = 4.0, nail_home = 4.0, first_fist = 3.0, half_on = 1.0, nail_back = 3.0, unseal_arm = 4.0,
 	own_tendon = -2.0, own_knuckles = 1.0, feels_gun = 2.0, shake_arm = 2.0, graft_wall = -4.0, graft_floor = -5.0,
@@ -300,6 +305,9 @@ const VOICES := 18 # sounds at once; beyond that the small ones make way
 const SMALL := ["cannon_brass", "belt_brass", "drone_brass", "blood_floor", "feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	last_meat = 1, bone_splits = 1, spent_arm = 1, wind_fist = 1, fist_away = 1, fist_stop = 2, fist_go = 2,
+	stone_knock = 2, bare_bone = 2, arm_leap = 1, arm_high = 1, fist_floor = 1, claw_out = 2, claw_in = 2,
+	claw_score = 2, claw_sever = 2, throat_closes = 1, throat_bursts = 2,
 	loose_hand = 3, flip_arm = 1, catch_arm = 1, socket_drink = 1, socket_pop = 1, butt_up = 1, nail_in = 2,
 	nail_home = 1, first_fist = 1, half_on = 1, nail_back = 2, unseal_arm = 1, own_tendon = 1, own_knuckles = 1,
 	feels_gun = 1, shake_arm = 1, graft_wall = 2, graft_floor = 2, stone_socket = 2,
@@ -700,6 +708,7 @@ static func recipes() -> Dictionary:
 							[vary(0.053), 0.08, 0.48, 3100, 760, 360, 0.002, 52]],
 						t = [[0, 0.19 if heavy else 0.065, 0.94, vary(217), 54, 0.001, 21 if heavy else 59]]}
 	Foley.voices(r)
+	Foley.borrowed_fist(r)
 	Foley.grafting(r)
 	Foley.missed_face(r)
 	Foley.sideways(r)
