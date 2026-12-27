@@ -20,6 +20,7 @@ const LATCH := ["mag_out", "mag_in", "rack", "clack", "shell_in", "lock"]
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	half_drop = 11.0, half_chest = 11.0,
 	rain_body = 10.0,
 	brass_sway = 12.0, helmet_out = 15.0, helmet_stone = 12.0, brass_pile = 12.0, belt_scorch = 15.0,
 	round_pops = 12.0, case_bursts = 12.0,
@@ -186,6 +187,7 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	half_drop = 2.0, half_chest = 2.0,
 	rain_body = 1.0,
 	brass_sway = -1.0, helmet_out = 3.0, helmet_stone = 1.0, brass_pile = 1.0, belt_scorch = 1.0, round_pops = -4.0,
 	case_bursts = -1.0, belt_haul = 3.0, short_belt = 3.0, brass_feeds = 0.0,
@@ -441,6 +443,7 @@ const VOICES := 18 # sounds at once; beyond 18 the small sounds make way
 const SMALL := ["cannon_brass", "belt_brass", "drone_brass", "blood_floor", "feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["convict_chain", "bomb_catch", "fuse_burn", "convict_roar", "false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	half_drop = 3, half_chest = 3,
 	rain_body = 3,
 	brass_sway = 3, helmet_out = 2, helmet_stone = 2, brass_pile = 4, belt_scorch = 2, round_pops = 4, case_bursts = 4,
 	belt_haul = 2, short_belt = 2, brass_feeds = 3,
@@ -629,6 +632,18 @@ static var tone_control := AudioEffectEQ6.new()
 # a floor being freed can't leave the next game deaf. Leave the slider alone.
 static var blackout := AudioEffectAmplify.new()
 static var waking: Tween
+
+# A cut through both chest and hips can leave both pieces joined. Listen only
+# to the two free roots. Limbs can slow either fall before the torso lands.
+static func halves_fall(enemy, halves: Dictionary) -> void:
+	for k: int in halves:
+		var lower: Dictionary = enemy.pieces[halves[k]]
+		if lower.has("on"):
+			lower = enemy.pieces[k]
+		if not lower.has("on") and lower.has("part"):
+			on_landing(enemy.arena, lower.part, "half_drop")
+			on_landing(enemy.arena, enemy.parts[0], "half_chest")
+			return
 
 # A detached body can hit a ceiling, a wall or a lower floor. Only the first
 # contact counts. Stop tracking contacts as soon as the mixer has the impact.
@@ -948,6 +963,7 @@ static func recipes() -> Dictionary:
 							[vary(0.053), 0.08, 0.48, 3100, 760, 360, 0.002, 52]],
 						t = [[0, 0.19 if heavy else 0.065, 0.94, vary(217), 54, 0.001, 21 if heavy else 59]]}
 	Foley.voices(r)
+	Foley.torn_body(r)
 	Foley.body_shower(r)
 	Foley.soldier_belts(r)
 	Foley.warhead_flight(r)

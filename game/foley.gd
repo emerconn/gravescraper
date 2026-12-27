@@ -3201,3 +3201,9 @@ static func soldier_belts(r: Dictionary) -> void:
 static func body_shower(r: Dictionary) -> void:
 	r.rain_body = take("backfall", mix([blow(0, 0.339, 1.21, 1810, 51), blow(0.038, 0.185, 0.92, 2150, 123),
 		ticks(0.066, 0.117, 0.53, 1240, 4), sweep(0.138, 0.265, 0.61, 2600, 517, 0.16)]), 0.49)
+
+static func torn_body(r: Dictionary) -> void:
+	r.half_drop = take("backfall", mix([blow(0, 0.279, 1.19, 1380, 52), sweep(0.013, 0.176, 0.97, 3190, 570, 0.15),
+		blow(0.061, 0.174, 0.78, 2150, 92), ticks(0.096, 0.151, 0.55, 1830, 5)]), 0.53)
+	r.half_chest = take("shoulder", mix([blow(0, 0.257, 1.26, 2130, 83), blow(0.029, 0.183, 1.05, 1650, 56),
+		sweep(0.052, 0.293, 0.94, 3190, 517, 0.14), ticks(0.071, 0.165, 0.62, 2490, 6)]), 0.61)

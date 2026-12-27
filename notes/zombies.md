@@ -46,6 +46,8 @@ paths:
 
 - The burning cry belongs to the zombie. A floor change can free a burning zombie before `limp` has time to stop the cry. Keep the voice at the chest in world coordinates.
 
+- After a blade splits a torso, `halves_fall` listens for the first contact of each half. Arms and legs can slow a half too gently for `tumble` to catch. A chest and hips still joined count as a single landing.
+
 ## Files
 
 | File | What the file does |

@@ -1136,6 +1136,19 @@ func encounter(a, which: String) -> bool:
 			p.axe.hit()
 			await frames(67)
 			assert("axe_stone" in a.heard and p.axe.bites == 1)
+		"halves":
+			for way in [Vector3.UP, Vector3.RIGHT, Vector3(1, 1, 0).normalized()]:
+				var cut = put.call("walker", randf_range(-1, 1), 3)
+				await frames(10)
+				cut.position.y += 1.8
+				cut.hurt(cut.health)
+				a.heard.erase("half_drop")
+				a.heard.erase("half_chest")
+				cut.slice(Plane(way, cut.pieces[0].mesh.global_position), Vector3.RIGHT)
+				assert("half_drop" not in a.heard)
+				await frames(104)
+				assert("half_drop" in a.heard, str([way, a.heard.keys()]))
+				assert("half_chest" in a.heard, str([way, a.heard.keys()]))
 		"leave_fire":
 			a.city.kaboom.over_you = true
 			var e = put.call("walker", 0.7, 2.5)

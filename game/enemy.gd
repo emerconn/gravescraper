@@ -2208,6 +2208,7 @@ func slice(plane: Plane, way: Vector3) -> void:
 	pours_out(pieces[0].mesh.global_position, (way + Vector3.UP * 0.3).normalized(), 2.5)
 	arena.play("rip", position)
 	arena.play("crack", position)
+	Arena.Sfx.halves_fall(self, halves)
 
 # Takes off what's over the plane. Returns whether there was anything.
 func cut_limb(i: int, plane: Plane, way: Vector3) -> bool:
