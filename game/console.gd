@@ -15,25 +15,25 @@ ammo                endless ammo (again to turn off)
 perk <name|all>
 box [rag, rounds, steel, wonder, machine, hair, wet, warm, breath or whole]
                     to the mystery box, and that's what moves in there next
-carry <what>        somebody comes who has it on him: bomb, ammo or axe
+carry <what>        an enemy comes who wears it: bomb, ammo or axe
 drop <what>         puts it in front of you: nuke (the warhead), ammo or axe
-spawn <zombie> [how many]   spawn heap 14: one, made of 14 pieces
-arm <whose>         one that came off, in front of you: arm brute, arm runner
+spawn <enemy> [how many]   spawn heap 14: one, made of 14 pieces
+arm <whose>         an arm that came off, in front of you: arm brute, arm runner
 floor <number>      go straight to a floor. 7 hangs from a crane
 back [number]       a floor you've been on, as you left it, in the dark. The one below if you don't say
 tip [degrees]       the floor leans the way you look, 14 if you don't say. 0 is level again
 kill                kills every zombie
-thrown [how many]   so many of enemies you threw off are climbing back up back up
-see                 everybody who's here, through walls, and what the floor still waits for (again to turn off)
+thrown [how many]   so many of the enemies you threw off climb back up
+see                 every enemy, through walls, and what the floor still waits for (again to turn off)
 clear               finishes this floor, so you can see the coffins
-die                 they get you: dragged by the ankle
+die                 an enemy drags you away by the ankle
 fall                your hand comes off the edge
 edge [1|-1]         throws you over the nearest edge, on a rig also of the walkways
-tide                they come now, from one side. Or: feint, runners, crawlers, brute, bell, last, above (who waits over the stairs)
+tide                a crowd of enemies comes now, from one side. Or: feint, runners, crawlers, brute, bell, last, above (enemies over the stairs)
 throw               hangs you on a friend's gravity gun, though nobody's there. Once more and you fly where you look
 ring [number]       the way down, from that floor. 5 if you don't say
 bolt [near|sky|glow] lightning: into a tower, down on your own roof, across the sky, or only behind the clouds
-shock [seconds]     what a generator does to everybody near it when it catches. With nobody here some come for it
+shock [seconds]     what a generator does to every enemy near it when it starts. With no enemy here, some come for it
 sky <weather>       clear, rain, storm, mist, snow or ember
 sound <name>        plays a sound
 quality [0-3]       how much is drawn, 3 is everything. auto if you don't say
