@@ -69,6 +69,7 @@ const Pools := preload("res://game/pools.gd")
 const Bounce := preload("res://game/bounce.gd")
 const Holes := preload("res://game/holes.gd")
 const Horde := preload("res://game/horde.gd")
+const Traced := preload("res://game/traced.gd")
 const Album := preload("res://game/album.gd")
 const Feud := preload("res://game/feud.gd")
 
@@ -292,6 +293,7 @@ var pools := Pools.new(self) # the blood on this floor
 var bounce := Bounce.new(self) # the light that bounces there
 var holes := Holes.new(self) # what is gone from the walls
 var blaze := Blaze.new() # and what burns
+var traced: Node # an experiment: light that is followed from block to block
 var horde := Horde.new() # thousands of zombies on the outside of the tower
 var album := Album.new() # photographs of the best moments, for the player's grave
 var playing := false # not paused
@@ -342,6 +344,8 @@ func _ready() -> void:
 	game.add_child(blaze)
 	horde.arena = self
 	game.add_child(horde)
+	traced = Traced.new(self)
+	game.add_child(traced)
 	sight.arena = self
 	game.add_child(sight)
 	bleeds.arena = self

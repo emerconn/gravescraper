@@ -45,6 +45,11 @@ global uniform vec4 bounce_at; // y: how high this floor lies, w: how much of th
 global uniform vec4 heart_at; // where the player's heart beats, and how dark everything has gone (sight.gd)
 global uniform vec4 heart_rings; // how far the last two beats have run out, and how strong each ring is
 global uniform vec4 mirrored; // how much of the city wet things here mirror, and how much of the city burns (city.gd)
+global uniform sampler3D blocks_there : filter_nearest, repeat_disable; // which blocks are there around the player, and in what colour (traced.gd)
+global uniform sampler3D blocks_rough : filter_nearest, repeat_disable; // the same in blocks four times as big, for the way through thin air
+global uniform vec4 traced_at; // where that picture begins, and 1 if there is one
+global uniform vec4 traced_lamp; // the lamp whose light is traced, and how far the lamp reaches
+varying vec3 lit_here; // in the world, a little before the surface
 varying vec2 at;
 varying vec2 in_face; // from the middle of this side of the box, in metres
 varying flat vec2 half_face; // and how far that goes
@@ -64,6 +69,26 @@ float rnd(vec2 c) {
 }
 
 //HOLES
+// From there, that way, for so many metres: the colour of the first block in the way, and how far the block is. Less than 0: nothing in the way.
+vec4 follow(vec3 from, vec3 way, float most) {
+	vec3 p = (from - traced_at.xyz) * 8.0, dir = way + vec3(0.00001), inv = 1.0 / dir;
+	float t = 0.0;
+	for (int i = 0; i < 110; i++) {
+		vec3 q = p + dir * t;
+		ivec3 c = ivec3(floor(q));
+		if (t > most * 8.0 || any(lessThan(c, ivec3(0))) || any(greaterThanEqual(c, ivec3(192, 40, 192)))) { break; }
+		bool full = texelFetch(blocks_rough, c >> 2, 0).r > 0.5;
+		if (full) {
+			vec4 b = texelFetch(blocks_there, c, 0);
+			if (b.a > 0.5) { return vec4(b.rgb, t / 8.0); }
+		}
+		float big = full ? 1.0 : 4.0;
+		vec3 next = ((floor(q / big) + step(vec3(0.0), dir)) * big - q) * inv;
+		t += min(next.x, min(next.y, next.z)) + 0.003;
+	}
+	return vec4(0.0, 0.0, 0.0, -1.0);
+}
+
 // Towers and lit windows that way, for whatever mirrors. What stands on the floor comes from the picture (the engine's own reflections).
 vec3 skyline(vec3 way, float fine) { // fine: how small the windows are
 	float round_ = atan(way.x, way.z) * 7.0, high = way.y / max(length(way.xz), 0.05), tower = rnd(vec2(floor(round_), 3.0));
@@ -213,6 +238,15 @@ void fragment() {
 			float over = smoothstep(0.06, 0.3, r.y); // low over the horizon there's the parapet
 			RADIANCE = vec4(skyline(r, 2.0) * 1.5 * mirrored.x * over + vec3(1.6, 0.5, 0.08) * mirrored.y * exp(-max(r.y, 0.0) * 3.0), mirrors);
 		}
+		if (mirrors > 0.01 && traced_at.w > 0.5) { // what really stands that way
+			vec3 r = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, NORMAL), from = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz + vec3(0.0, 0.03, 0.0);
+			vec4 hit = follow(from, r, 16.0);
+			if (hit.a >= 0.0) {
+				vec3 there = from + r * hit.a, to = traced_lamp.xyz - there;
+				float near = max(1.0 - length(to) / traced_lamp.w, 0.0);
+				RADIANCE = vec4(hit.b < 0.45 && hit.r > 0.97 ? vec3(3.0, 2.2, 0.5) : hit.rgb * (0.7 + 3.0 * near * near), mirrors);
+			}
+		}
 	}
 	vec3 shine = emission.rgb * emission_energy_multiplier + glint;
 	if (forged > 0.5) {
@@ -360,6 +394,18 @@ void fragment() {
 	ALBEDO = to_light(ALBEDO);
 	EMISSION = to_light(EMISSION);
 	RADIANCE.rgb = to_light(RADIANCE.rgb);
+	lit_here = here_ + faces * 0.07;
+}
+void light() { // the engine's own light, but one lamp's light is followed from block to block
+	float on = clamp(dot(NORMAL, LIGHT), 0.0, 1.0), much = ATTENUATION;
+	if (traced_at.w > 0.5 && on > 0.0 && much > 0.0005 && !LIGHT_IS_DIRECTIONAL) {
+		vec3 to = traced_lamp.xyz - lit_here;
+		float far = length(to);
+		if (far < traced_lamp.w && dot(mat3(INV_VIEW_MATRIX) * LIGHT, to / far) > 0.9995 && follow(lit_here, to / far, far - 0.25).a >= 0.0) { much = 0.0; }
+	}
+	DIFFUSE_LIGHT += on * much * LIGHT_COLOR / PI;
+	float shiny = max(1.0 - ROUGHNESS, 0.0);
+	SPECULAR_LIGHT += pow(max(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0), mix(8.0, 220.0, shiny * shiny)) * shiny * shiny * on * much * LIGHT_COLOR * SPECULAR_AMOUNT;
 }
 """
 
