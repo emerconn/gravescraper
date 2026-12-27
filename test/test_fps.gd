@@ -1,5 +1,5 @@
 extends SceneTree
-# "rules" checks the rules, "high" floor 102, "guns" guns, shops, bosses and zombies, "mech" the iron coffin, "fits" what the gunsmith puts on guns, "fliers" crows, floaters and gargoyles, "bow" the chain of the bow, "kaboom" what the KABOOM does to everyone,
+# "rules" checks the rules, "high" floor 102, "guns" guns, shops, bosses and zombies, "mech" the iron coffin, "fits" what the gunsmith puts on guns, "fliers" crows, floaters and gargoyles, "bow" the chain of the bow, "kaboom" what the KABOOM does to everyone, "topple" the skyscraper that falls,
 # "debt" zombies the player threw off and leaning out to look at the climbing zombies, "floors" generated floors, "hoist" the floor that hangs from a crane and leans, and "bot" has a bot fight through three floors. ./test.sh runs all suites at once, so give anything long a separate suite:
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_fps.gd -- rules
 
@@ -89,6 +89,8 @@ func _initialize() -> void:
 			await kaboom(a, a.player)
 			a.free()
 			await thrown_down()
+		["topple"]:
+			await topples()
 		_: check(false, "pass rules, high, inside, rig, goals, hoist, edge, debt, guns, aims, noises, gore, wares, bot, floors, fliers, drones, bow, fits, mech or kaboom after --")
 	await finish()
 
@@ -3422,6 +3424,76 @@ func kaboom(a, p) -> void:
 	a.city.strike = 6.0
 	a.to_spawn = 0
 	clear(a)
+
+# The skyscraper beside the player's tower falls past the floor, once, and the gap stays.
+func topples() -> void:
+	var a: Node3D = await new_game(true)
+	var p = a.player
+	var fall = a.city.topple
+	var n := 6
+	while a.Floors.is_inside(a.tower_seed, n) or a.Floors.hoisted(a.tower_seed, n) or n % 5 == 0:
+		n += 1
+	a.go_to_floor(n)
+	p.god = false
+	a.timer = INF
+	a.to_spawn = 3
+	await frames(5)
+	stand_at(a, p, a.cell_center(9, 8) + Vector3.UP * a.floor_y(n))
+	fall.due = n
+	check(not fall.wants(), "the skyscraper beside the tower stands as long as nobody comes")
+	var health: int = p.health
+	var zombie = dummy(a, p.position + Vector3(0, 0, -3))
+	zombie.attack = INF # only the tower could hurt the player
+	a.rush.mood = "lull"
+	a.rush.t = 2.0
+	a.rush.lasts = 5.0
+	a.timer = 1.0
+	a.alive = 1
+	a.city.kaboom.since = 10.0
+	check(not fall.wants(), "never during a KABOOM")
+	a.city.kaboom.since = 999.0
+	check(fall.wants(), "but between two crowds on floor %d the skyscraper falls %s" % [n, [a.rush.mood, a.stage.now(), a.timer, a.shell, a.goal, a.crane]])
+	fall.goes()
+	a.timer = INF
+	check(a.rush.lasts > fall.hits, "and the next crowd waits for the fall")
+	var plan: Array = a.ground_plan(a.tower_seed, n, 99)
+	var close := INF
+	var slowest := 0.0
+	var fell := 0.0
+	while fall.t < fall.swallows + 3:
+		await physics_frame
+		for part: Dictionary in fall.parts:
+			var at: Transform3D = fall.place(part)
+			for corner in 8:
+				var q: Vector3 = at * (part.middle + Vector3(13.5 if corner & 1 else -13.5, part.long / 2 if corner & 2 else -part.long / 2, 10.5 if corner & 4 else -10.5))
+				if q.y > a.floor_y(n) - 8 and q.y < a.floor_y(n) + 8:
+					for r: Rect2 in plan:
+						close = minf(close, Vector2(maxf(maxf(r.position.x - q.x, q.x - r.end.x), 0), maxf(maxf(r.position.y - q.z, q.z - r.end.y), 0)).length())
+	check(close > 2 and close < 40, "the parts fall past the floor, %.1f m from the edge, and never onto the floor" % close)
+	check(a.city.topple.veil > 0.8 and p.health == health and zombie.health > 0, "the dust swallows the city, and nobody is hurt")
+	check(fall.used > 60 and a.city.tops[a.city.falls_one].foot.y < a.floor_y(n) + 30, "what's left is a stump")
+	check(not fall.goes() and not fall.wants(), "and the tower falls once in a run")
+	while fall.t < fall.swallows + 34:
+		await frames(20)
+	check(fall.veil == 0 and fall.opens > 0.5, "the dust settles, and the clouds stay open over the gap")
+	zombie.free()
+	a.rush.mood = "end"
+	a.timer = 0.0
+	a.to_spawn = 0
+	a.alive = 0
+	for i in 60 * 12:
+		await physics_frame
+		if a.next:
+			break
+	check(a.next != null, "and the floor can be cleared")
+	var stump: float = fall.foot.y
+	a.go_to_floor(n + 3)
+	await frames(10)
+	check(fall.t > 0 and fall.foot.y == stump, "the gap in the skyline is still there three floors up")
+	fall.stands()
+	fall.begin(n, 99.0)
+	check(fall.foot.y == stump and fall.used > 60 and fall.veil == 0 and fall.t > fall.swallows + 30, "a friend who comes later gets the same stump")
+	a.free()
 
 # What the wave does to the player: the harm depends on what stands between the wave and the player.
 func thrown_down() -> void:

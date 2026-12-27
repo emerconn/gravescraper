@@ -121,7 +121,7 @@ func step(delta: float, lamp: Color, shines: float) -> void:
 	visible = not city.is_below() and not (arena.collapse and arena.collapse.wayout) or not arena.loaded # the player's grave has a clear sky, and the sea is drawn once behind the menu
 	var s: ShaderMaterial = material_override
 	s.set_shader_parameter("stands", stands)
-	s.set_shader_parameter("gaps", lerpf(GAPS, 0.0, clampf(stands / 54, 0, 1)))
+	s.set_shader_parameter("gaps", maxf(lerpf(GAPS, 0.0, clampf(stands / 54, 0, 1)), city.topple.opens * 0.95)) # a falling tower tears the sea open
 	s.set_shader_parameter("lamp", Vector3(lamp.r, lamp.g, lamp.b))
 	s.set_shader_parameter("shines", shines)
 	s.set_shader_parameter("wind", city.now.wind)

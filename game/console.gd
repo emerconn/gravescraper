@@ -34,6 +34,7 @@ tide                a crowd of enemies comes now, from one side. Or: feint, runn
 throw               hangs you on a friend's gravity gun, though nobody's there. Once more and you fly where you look
 ring [number]       the way down, from that floor. 5 if you don't say
 bolt [near|sky|glow] lightning: into a tower, down on your own roof, across the sky, or only behind the clouds
+topple              the skyscraper beside the tower falls past the floor, once in a run
 shock [seconds]     what a generator does to every enemy near the generator when the generator starts. With no enemy here, some enemies come for the generator
 sky <weather>       clear, rain, storm, mist, snow, ember, or star for a shooting star
 sound <name>        plays a sound
@@ -41,7 +42,7 @@ hdr                 lamps, fire and a KABOOM brighter than white, on a screen wi
 haunt <lamp, door, rise, roof, sky, slap, hold, dark, knock or off>   what a friend with a phone could do to you. haunt invite: the code
 Names can be shortened: give grav. Tab fills in the names."""
 const DROPS := {nuke = {what = "bomb", name = "A warhead"}, ammo = {what = "ammo", name = "Belts and a crate"}, axe = {what = "axe", name = "An axe"}}
-const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "back", "tip", "raise", "kill", "thrown", "see", "clear", "tide", "feint", "runners", "crawlers", "brute", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "shock", "sky", "sound", "hdr", "haunt", "help"]
+const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "back", "tip", "raise", "kill", "thrown", "see", "clear", "tide", "feint", "runners", "crawlers", "brute", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "topple", "shock", "sky", "sound", "hdr", "haunt", "help"]
 
 var arena: Node3D
 var out := Label.new()
@@ -295,6 +296,9 @@ func run(line: String) -> String:
 				arena.crane.leans = [-p.basis.z, degrees] if degrees else []
 			arena.lean.to(-p.basis.z, degrees)
 			return "The floor leans %d degrees" % degrees if degrees else "The floor levels out"
+		"topple":
+			if not arena.city.topple.goes():
+				return "The skyscraper has fallen already."
 		"bolt":
 			match arg:
 				"glow": arena.city.bolt.glow()

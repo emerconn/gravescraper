@@ -26,7 +26,7 @@ suite() {
 		fi
 	fi
 }
-[ "$SUITES" ] || SUITES="notes rules bulk signs threads chaos seams high inside rig goals rush lies ends bell turns starts hoist edge debt bot floors guns aims noises gore wares hand arm staff carry box ledge hook dying ram hurler climber wheel rest heap fights hunts hunts2 fits fliers drones bow kaboom mech pieces past dark tower flight climb fight join down kinds wings faces alone bang chiefs shows walls haunted grip owed reach brings over hoisted leftovers heirs fallen hangs tides called lifts ring down1 down2 down3 real trouble again bells late amid amid2 unfound lost"
+[ "$SUITES" ] || SUITES="notes rules bulk signs threads chaos seams high inside rig goals rush lies ends bell turns starts hoist edge debt bot floors guns aims noises gore wares hand arm staff carry box ledge hook dying ram hurler climber wheel rest heap fights hunts hunts2 fits fliers drones bow kaboom topple mech pieces past dark tower flight climb fight join down kinds wings faces alone bang chiefs shows walls haunted grip owed reach brings over hoisted leftovers heirs fallen hangs tides called lifts ring down1 down2 down3 real trouble again bells late amid amid2 unfound lost"
 # Zombies are random, so once in a while a test fails by chance. Only what fails twice in a row counts.
 run() {
 	from=$(date +%s)

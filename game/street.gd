@@ -111,6 +111,7 @@ var walls: Array[Rect2] = [] # of the tower, down there
 var bright: Array[Dictionary] = [] # the lamps and the stalls
 var todo := 0 # spots that don't know yet whether the tower stands on the spot
 var near_boxes := [] # towers next to ours
+var wreck := PackedVector2Array() # where a fallen tower lies (topple.gd)
 
 func setup(from: Node3D, city: Node3D) -> void:
 	arena = from
@@ -136,6 +137,7 @@ func lay_down(city: Node3D) -> void:
 	fell = 0
 	spots.clear()
 	near_boxes.clear()
+	wreck.clear()
 	boxes.multimesh = null
 	bodies = 0
 	var rng := RandomNumberGenerator.new()
@@ -290,6 +292,15 @@ func make_way(plan: Array) -> void:
 	for s in spots:
 		s.alarm = -1.0 # the cars go on blinking, but the horns are done for
 
+# A tower has fallen across the street: what stood there is gone, and nobody lands on the side of a tower that isn't there any more.
+func lies_on(from: Vector3, way: Vector3, long: float, wide: float) -> void:
+	var a := Vector2(from.x, from.z)
+	var to := Vector2(way.x, way.z)
+	var aside := to.orthogonal() * wide
+	wreck = PackedVector2Array([a - to * wide + aside, a + to * long + aside, a + to * long - aside, a - to * wide - aside])
+	near_boxes = near_boxes.filter(func(b: Array) -> bool: return b[0].y < ground + 40 or not Geometry2D.is_point_in_polygon(Vector2(b[0].x, b[0].z), wreck))
+	todo = spots.size() * 2
+
 # A few in each step: first what's in the tower's walls, and then how much light that leaves.
 func look_after(s: Dictionary) -> void:
 	if todo < spots.size():
@@ -298,7 +309,7 @@ func look_after(s: Dictionary) -> void:
 		return
 	var at := Vector2(s.at.origin.x, s.at.origin.z)
 	var wide := CLEAR + (2.4 if s.kind != "lamp" else 0.2)
-	var hidden := walls.any(func(r: Rect2) -> bool: return r.grow(wide).has_point(at))
+	var hidden := walls.any(func(r: Rect2) -> bool: return r.grow(wide).has_point(at)) or Geometry2D.is_point_in_polygon(at, wreck)
 	if hidden != s.hidden:
 		s.hidden = hidden
 		show_spot(s)

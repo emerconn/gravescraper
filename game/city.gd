@@ -7,6 +7,7 @@ const Street := preload("res://game/street.gd")
 const Film := preload("res://game/film.gd")
 const Bolt := preload("res://game/bolt.gd")
 const Clouds := preload("res://game/clouds.gd")
+const Topple := preload("res://game/topple.gd")
 const STREET := -120.0 # how far down the street is from the first floor
 const BLOCK := 54.0 # from one street to the next
 const ROOM := 22.0 # how much further away everything is, so our tower can be wide
@@ -92,6 +93,13 @@ varying vec3 way;
 varying flat vec4 look; // seed, style, how much is lit, how high the top is
 varying flat vec2 out_from; // lightning has put the building out (bolt.gd)
 varying flat float close; // 1 for the towers in the two nearest rings of blocks: there are rooms behind the windows
+// The tower that falls (topple.gd). `at` and `way` stay where the tower was built, so every window stays in the wall, and `there` and `faces` are where the wall is now.
+uniform vec4 falls[18]; // where each of the six parts is, three rows each. The first part is the stump
+uniform vec4 doom; // down to where the tower is dark, how much the lamps go mad, how much the break burns, and how high the break is
+uniform float rips = 0.0; // and how much the other joints burn
+varying flat float part; // 0 for every other tower
+varying vec3 there;
+varying vec3 faces;
 """ + Kaboom.NOISE + Kaboom.LOOK + Bolt.DARK + ROOMS + """
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -104,18 +112,26 @@ void vertex() {
 	if (behind > 0.0 && behind < 260.0 && distance(at.xz, middle) > 60.0) {
 		at.xz += normalize(at.xz - zero) * 9.0 * pow((at.y - street) / 300.0, 2.0) * exp(-behind / 60.0) * sin(behind / 16.0);
 	}
-	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * seen_at(at);
+	part = floor(look.y);
+	there = at;
+	faces = way;
+	if (part > 0.0) {
+		int k = int(part) * 3 - 3;
+		there = vec3(dot(falls[k], vec4(at, 1.0)), dot(falls[k + 1], vec4(at, 1.0)), dot(falls[k + 2], vec4(at, 1.0)));
+		faces = vec3(dot(falls[k].xyz, way), dot(falls[k + 1].xyz, way), dot(falls[k + 2].xyz, way));
+	}
+	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * seen_at(there);
 }
 void fragment() {
 	float seed = look.x * 91.7;
-	int style = int(look.y * 5.0);
+	int style = int(fract(look.y) * 5.0);
 	vec3 stone = mix(mix(vec3(0.10, 0.105, 0.11), vec3(0.17, 0.14, 0.115), hash(vec2(seed, 1.0))), vec3(0.055, 0.075, 0.09), float(style == 1 || style == 3));
 	vec2 to_us = at.xz - middle;
 	float far = length(to_us);
 	float burnt = step(260.0, far) * step(hash(vec2(seed, 21.0)), scars); // in an earlier one
 	stone *= 1.0 - burnt * 0.75;
 	float ablaze = fire * smoothstep(0.15, 0.7, (far - 270.0) / 200.0 + (hash(vec2(seed, 13.0)) - 0.5) * 0.7);
-	vec3 face = vec3((0.32 + 0.68 * max(dot(way, moon), 0.0)) * (1.0 - glare * 0.9) * (1.0 - flash * 0.8)) + struck_by(at, way);
+	vec3 face = vec3((0.32 + 0.68 * max(dot(faces, moon), 0.0)) * (1.0 - glare * 0.9) * (1.0 - flash * 0.8)) + struck_by(there, faces);
 	vec3 color = stone * face;
 	float facing = max(dot(way, normalize(vec3(zero.x - at.x, 60.0, zero.y - at.z))), 0.0); // the side towards the fire
 	vec3 heat = facing * (vec3(1.5, 0.42, 0.1) * fire + vec3(9.0, 6.2, 3.4) * glare);
@@ -145,8 +161,15 @@ void fragment() {
 		on = max(on, min(surges * 3.0, 1.0) * (1.0 - burnt));
 		vec3 lamp = mix(vec3(1.0, 0.66, 0.3), vec3(0.72, 0.88, 1.0), step(0.72, hash(cell * 1.7 + seed)));
 		lamp *= 0.35 + 0.9 * hash(cell * 3.1 + seed) + surges * 2.6;
+		if (part > 0.0) { // the lamps flicker, go out floor by floor, and half of the lamps spit once more while the tower falls
+			float spits = step(0.3, hash(vec2(floor(TIME * 11.0 + hash(cell) * 9.0), cell.x + cell.y * 3.7)));
+			float dark_there = step(doom.x, at.y);
+			on = mix(on * mix(1.0, spits, doom.y), step(mix(0.93, 0.45, doom.z), hash(cell * 2.9 + seed)) * spits * doom.y, dark_there);
+			lamp *= 1.0 + 0.7 * dark_there;
+		}
 		if (close * glass * (1.0 - blur) > 0.0) {
-			vec3 look_in = normalize(at - out_there(CAMERA_POSITION_WORLD));
+			vec3 look_in = normalize(there - out_there(CAMERA_POSITION_WORLD));
+			if (part > 0.0) { int k = int(part) * 3 - 3; look_in = falls[k].xyz * look_in.x + falls[k + 1].xyz * look_in.y + falls[k + 2].xyz * look_in.z; }
 			vec3 inside_room = room(vec3(f * size, 0.0), vec3(dot(look_in.xz, normalize(vec2(-way.z, way.x))), look_in.y, max(-dot(look_in, way), 0.001)), size, cell + seed, lamp, on);
 			on = max(on, step(0.93, hash((cell + seed) * 6.1)) * power_on); // a television in a dark room
 			lamp = inside_room;
@@ -192,10 +215,17 @@ void fragment() {
 			color = lick > 0.16 ? vec3(3.0, 1.7, 0.5) : lick > 0.07 ? vec3(2.4, 0.75, 0.1) : lick > 0.0 ? vec3(1.2, 0.2, 0.03) : color;
 		}
 	}
-	color *= mix(0.25, 1.0, smoothstep(street - 5.0, street + 130.0, at.y));
-	color += vec3(0.55, 0.26, 0.08) * exp(-(at.y - street) / 20.0) * 0.8 * power_on; // the glow of the streets
+	if (part > 0.0) { // pale with the dust of the walls, and fire in the joints, in blocks
+		float long = (street + 400.0 - doom.w) / 5.0, joint = abs(fract((at.y - doom.w) / long + 0.5) - 0.5) * long;
+		color += vec3(0.24, 0.222, 0.196) * doom.y * (0.45 + 0.35 * faces.y + 0.9 * max(dot(faces, moon), 0.0)) * (0.7 + 0.6 * hash(floor(vec2(at.x + at.z, at.y) / 1.2)));
+		vec2 lump = floor(vec2(at.x - at.z, at.y) / 1.3);
+		float lick = (noise(vec2(lump.x * 0.4, lump.y * 0.3 - TIME * 3.0)) + 0.4 * hash(lump + floor(TIME * 7.0))) * (abs(at.y - doom.w) < long * 0.5 ? doom.z : rips) - joint / 13.0;
+		color = lick > 0.62 ? vec3(3.0, 1.9, 0.6) : lick > 0.42 ? vec3(2.2, 0.85, 0.1) : lick > 0.3 ? vec3(0.95, 0.24, 0.03) : color + vec3(0.6, 0.23, 0.04) * max(lick + 0.35, 0.0);
+	}
+	color *= mix(0.25, 1.0, smoothstep(street - 5.0, street + 130.0, there.y));
+	color += vec3(0.55, 0.26, 0.08) * exp(-(there.y - street) / 20.0) * 0.8 * power_on; // the glow of the streets
 	color = mix(color, vec3(0.2, 0.09, 0.05) + blaze(normalize(vec3(to_us.x, 0.0, to_us.y))) * 0.25, dust * passed(at.xz) * exp(-(at.y - street) / 42.0));
-	vec3 eye = out_there(CAMERA_POSITION_WORLD), to = at - eye;
+	vec3 eye = out_there(CAMERA_POSITION_WORLD), to = there - eye;
 	ALBEDO = through_air(color, eye, normalize(to), length(to));
 	ALBEDO = to_light(ALBEDO);
 }
@@ -405,6 +435,8 @@ var clouds := Clouds.new() # the sea of clouds around floor 12
 var street := Street.new() # what lies down there, and who falls on the street
 var beacons := MultiMeshInstance3D.new() # the lights on the tips of the towers
 var laid := 0 # the tower that the whole city was made for
+var topple := Topple.new() # the tower beside the player's tower that falls once
+var falls_one := 0 # which of `tops` that is
 
 func setup(from: Node3D, moon: Vector3) -> void:
 	arena = from
@@ -452,6 +484,8 @@ func setup(from: Node3D, moon: Vector3) -> void:
 	add_child(street)
 	street.setup(arena, self)
 	street.make_way(arena.ground_plan(arena.tower_seed, 1, 99))
+	add_child(topple)
+	topple.setup(self, moon)
 	kaboom.light.light_color = Color("ff8a30")
 	kaboom.light.omni_range = 8
 	kaboom.light.light_energy = 0
@@ -481,6 +515,8 @@ func lay_out() -> void:
 	tips.clear()
 	tops.clear()
 	skyline(rng)
+	for i in Topple.SPARE:
+		list.append([Vector3.ZERO, Vector3(5000, 0, 0), 0.0, Color()])
 	towers.multimesh = boxes(list, BoxMesh.new())
 	beacons.multimesh = boxes(tips, BoxMesh.new())
 
@@ -490,6 +526,7 @@ func move_to_friends() -> void:
 		return
 	lay_out()
 	street.lay_down(self)
+	topple.stands()
 	street.make_way(arena.ground_plan(arena.tower_seed, maxi(arena.wave, 1), 99))
 
 # Fills the list with every tower but ours.
@@ -499,7 +536,12 @@ func skyline(rng: RandomNumberGenerator) -> void:
 			var far := maxi(absi(x), absi(z))
 			if far == 0 or x == 0 and z == -1 or far > 5 and rng.randf() < 0.3:
 				continue
-			fill_block(middle + Vector3(x, 0, z) * BLOCK + Vector3(signi(x), 0, signi(z)) * ROOM, far, rng)
+			var at := middle + Vector3(x, 0, z) * BLOCK + Vector3(signi(x), 0, signi(z)) * ROOM
+			if x == 1 and z == -1:
+				falls_one = tops.size()
+				building(at, Topple.WIDE.x, Topple.WIDE.y, Topple.TALL, rng, Topple.KINDS[rng.randi() % Topple.KINDS.size()])
+			else:
+				fill_block(at, far, rng, 85.0 if x == 1 and z == 0 else INF) # that tower falls past there
 
 func add(m: GeometryInstance3D) -> void:
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -535,8 +577,8 @@ func mast(at: Vector3, base: float, tall: float, thick: float, look: Color) -> v
 	tips.append([Vector3.ONE * maxf(1.4, thick * 0.6), Vector3(at.x, STREET + base + tall, at.z), 0.0, Color(randf(), 0, 0, 0)])
 
 # A block of the city: one giant, or a few towers that are merely tall. Close blocks leave gaps to see past.
-func fill_block(at: Vector3, far: int, rng: RandomNumberGenerator) -> void:
-	var giant := rng.randf() < (0.22 if far == 1 else 0.3 if far < 5 else 0.42)
+func fill_block(at: Vector3, far: int, rng: RandomNumberGenerator, most := INF) -> void:
+	var giant := most == INF and rng.randf() < (0.22 if far == 1 else 0.3 if far < 5 else 0.42)
 	var spots := [Vector3.ZERO] if giant else [Vector3(-10, 0, -10), Vector3(10, 0, -10), Vector3(-10, 0, 10), Vector3(10, 0, 10)]
 	for spot: Vector3 in spots:
 		if not giant and rng.randf() < 0.12:
@@ -549,13 +591,15 @@ func fill_block(at: Vector3, far: int, rng: RandomNumberGenerator) -> void:
 		var from_grave := at + spot - middle + Vector3(0, 0, GRAVE)
 		if absf(angle_difference(atan2(from_grave.x, from_grave.z), atan2(arena.moon_way.x, arena.moon_way.z))) < 0.3: # from there you can see the moon
 			tall = minf(tall, from_grave.length() * 0.6)
+		tall = minf(tall, most)
 		var wide := rng.randf_range(24, 33) if giant else rng.randf_range(13, 18.5)
 		building(at + spot, wide, wide * rng.randf_range(0.75, 1.0), tall, rng)
 
-func building(at: Vector3, wide: float, deep: float, tall: float, rng: RandomNumberGenerator) -> void:
+func building(at: Vector3, wide: float, deep: float, tall: float, rng: RandomNumberGenerator, kind := -1) -> void:
+	var first := list.size()
 	var look := Color(rng.randf(), rng.randf() * 0.999, rng.randf_range(0.06, 0.32), STREET + tall)
 	var tip := tips.size()
-	match rng.randi() % (8 if tall > 190 else 5):
+	match kind if kind >= 0 else rng.randi() % (8 if tall > 190 else 5):
 		0, 1: # stepped back again and again, like the old towers
 			var base := 0.0
 			var steps := rng.randi_range(3, 5)
@@ -605,7 +649,7 @@ func building(at: Vector3, wide: float, deep: float, tall: float, rng: RandomNum
 				tier(at + Vector3(side * wide * 0.27, 0, 0), wide * 0.16, deep * 0.45, tall * 0.84, tall * 0.96, look)
 			tier(at, wide * 0.7, deep * 0.45, tall * 0.96, tall, look)
 			tips.append([Vector3.ONE * 1.5, Vector3(at.x, STREET + tall + 1, at.z), 0.0, Color(rng.randf(), 0, 0, 0)])
-	tops.append({at = at, half = wide / 2, foot = tips[tip][1] if tips.size() > tip else Vector3(at.x, STREET + tall, at.z)})
+	tops.append({at = at, half = wide / 2, look = look, first = first, many = list.size() - first, tip = tip, tips = tips.size() - tip, foot = tips[tip][1] if tips.size() > tip else Vector3(at.x, STREET + tall, at.z)})
 
 # Our own tower reaches up to just under the floor the player is on. A ledge runs around the tower under every row
 # of windows (3.6 m, like style 0 in TOWERS): a zombie that climbs the tower needs something to hold on to (debt.gd).
@@ -735,14 +779,15 @@ func apply() -> void:
 	var since: float = kaboom.since if not below else 999.0
 	var cover: float = arena.cover * up
 	var lit: float = flash * up # the game may stand still in the middle of one
-	var thick: float = now.fog + murk * 0.035
+	var choked: float = topple.veil * up # the dust of the fallen tower
+	var thick: float = now.fog + murk * 0.035 + choked * 0.032
 	# On a floor the player has come back to there's nothing but the dark: out in the open the dark closes in around the player, the whole city has gone
 	# out and the moon is a dead red disc. Only lightning shows the player the rest of the floor, for half a second.
 	var gloom: float = arena.gloom * (1 - fire) * up
 	var out: float = gloom * (1 - cover)
 	var dusk: float = arena.rush.dusk * up # a cloud before the moon, when the enemies are about to come (rush.gd)
 	var tone: Color = shade if not below else Color.WHITE
-	var haze: Color = Film.toned(now.haze, tone, 0.6 * up).darkened(dusk * 0.72)
+	var haze: Color = Film.toned(now.haze, tone, 0.6 * up).lerp(Topple.DUST, choked * 0.8).darkened(dusk * 0.72)
 	env.volumetric_fog_density = thick + gloom * 0.022 + out * 0.035 * (1 - lit * 0.9)
 	env.volumetric_fog_emission = haze.darkened(cover * 0.6).lerp(Color("8a3a18"), fire * 0.55 + murk * 0.3).lerp(Color("030405").lerp(Color("3c4658"), lit * (1 - cover)), maxf(gloom * 0.8, out)) # what's far away in there is only dark
 	env.background_color = haze
@@ -761,11 +806,11 @@ func apply() -> void:
 			+ arena.MOONLIGHT * (1 - smoothstep(0, kaboom.SWELL, since)) # or the floor gets darker first
 		moon.light_color = Color("ff7a30").lerp(Color("ffd29a"), glare)
 	else:
-		moon.light_energy = arena.MOONLIGHT * smoothstep(MOON_BACK, MOON_BACK + 5, since) * (1 - gloom * 0.4) * (1 - out * 0.72) * (1 - dusk * 0.78)
+		moon.light_energy = arena.MOONLIGHT * smoothstep(MOON_BACK, MOON_BACK + 5, since) * (1 - choked * 0.75) * (1 - gloom * 0.4) * (1 - out * 0.72) * (1 - dusk * 0.78)
 		moon.light_color = Film.toned(Color("c4dccb"), tone, 0.45 * up)
 	bolt.shine(env, moon, up, burning)
 	var open := float(not arena.shell) * up
-	RenderingServer.global_shader_parameter_set("mirrored", Vector4(open * kaboom.power * (1 - dusk * 0.9) * (1 - gloom), fire * open, 0, 0))
+	RenderingServer.global_shader_parameter_set("mirrored", Vector4(open * (1 - choked) * kaboom.power * (1 - dusk * 0.9) * (1 - gloom), fire * open, 0, 0))
 	moon.light_specular = 1 - gloom # or in a bolt of lightning every stain on the floor is a white square
 	arena.moonlit.albedo_color = Color("d9e6c4").lerp(Color("c8401c"), minf(fire * 1.6, 1)).lerp(Color("5a2c16"), murk).lerp(Color("2a3432"), dusk * 0.8).lerp(Color("3a0b06"), gloom) # through the smoke
 	var paint: Dictionary = kaboom.look()
@@ -801,7 +846,7 @@ func apply() -> void:
 	daze.material_override.set_shader_parameter("much", dazed)
 	daze.material_override.set_shader_parameter("clock", kaboom.clock)
 	var s: ShaderMaterial = sky.material_override
-	s.set_shader_parameter("cover", minf(now.clouds + dusk * 0.5, 1))
+	s.set_shader_parameter("cover", minf(now.clouds + dusk * 0.5 + choked, 1))
 	s.set_shader_parameter("gloom", gloom)
 	s.set_shader_parameter("wind", now.wind)
 	s.set_shader_parameter("flight", flight)
