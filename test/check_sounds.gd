@@ -237,6 +237,36 @@ func encounter(a, which: String) -> bool:
 	p.rotation.y = 0
 	await create_timer(0.2).timeout
 	match which:
+		"rope", "rope_fails", "rope_drop", "hurled":
+			stand_at(a, p, Vector3(18, 0, 20))
+			a.alive = 50
+			await frames(23)
+			assert(p.flight.lifted(-1, p.position + Vector3(0, 3.2, -2)))
+			await frames(61)
+			assert("air_hook" in a.heard and p.flight.field_sound.playing)
+			var rest_pitch: float = p.flight.field_sound.pitch_scale
+			match which:
+				"rope":
+					Input.action_press("left")
+					await frames(40)
+					assert(p.flight.field_sound.pitch_scale > rest_pitch + 0.25)
+					Input.action_release("left")
+					await frames(44)
+					Input.action_press("jump")
+					await frames(70)
+					Input.action_release("jump")
+				"rope_fails":
+					await frames(390)
+					p.flight.shakes_loose()
+				"rope_drop":
+					p.flight.dropped()
+				"hurled":
+					p.flight.thrown([Vector3(18, 0.95, 30)], true, Vector3(18, 1.6, 13))
+			await frames(141)
+			assert(p.flight.how == "" and not get_node_count_in_group("playing_lift_field"))
+			assert(("cord_slack" in a.heard) == (which == "rope_drop"))
+			assert(("cord_snap" in a.heard) == (which in ["rope", "rope_fails"]))
+			assert(("air_bolt" in a.heard and "flung_cry" in a.heard) == (which == "hurled"))
 		"fist_wall", "gravity_wall", "chain_wall", "late_wall", "gravity_floor":
 			stand_at(a, p, Vector3(18, 0, 16))
 			a.alive = 100

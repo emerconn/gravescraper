@@ -3078,6 +3078,7 @@ func lifts() -> void:
 				p.health = 100
 				check(await until(func() -> bool: return p.flight.how != "lifted", 12), "and TWO drops when the rope breaks")
 			await all_at("broke")
+			check(await until(func() -> bool: return not get_node_count_in_group("playing_lift_field"), 2), "the hum stops on both sides after the break")
 			continue
 		if round == 5: # already on the way down
 			if who == 1:
@@ -3122,6 +3123,7 @@ func lifts() -> void:
 			check(p.grabs.tag().contains("has you"), "and told who has TWO: %s" % p.grabs.tag())
 			await wait(0.9)
 			check(p.flight.beams.size() == 1 and p.holds.can_you(p.holds.SHOOT), "on the same rope, and can shoot")
+		check(get_node_count_in_group("playing_lift_field") == 1, "a single hum follows the lifted player on each side")
 		await all_at("up %d" % round)
 		match round:
 			0: # turned, and thrown

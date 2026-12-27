@@ -70,6 +70,7 @@ var held_for := 0.0
 var seen := false # the friend really hangs there
 var threw := -1 # the friend the player has just thrown, and when
 var threw_at := -9.0
+var field_sound: Node
 var ropes := {} # which player has which player, for all players: number, number
 var beams := {} # and what you see of that
 var clock := 0.0
@@ -270,8 +271,7 @@ func lifted(who: int, at := Vector3.INF) -> bool:
 		me.body.speed += Vector3(0, -1.6, 0)
 		me.neck.speed += Vector3(1.6, 0, [-1.6, 1.6].pick_random())
 		me.arms.speed.y -= 1.8
-		arena.play("gasp", null, 1.1, 2)
-		arena.play("gun_gravity", null, 0.8, -8)
+		arena.play_for_all("air_hook", middle())
 	return true
 
 # Where the player hangs: before the friend's gun, wherever the gun points. Never in the floor.
@@ -307,6 +307,8 @@ func has_you() -> bool:
 func dropped() -> void:
 	if how != "lifted":
 		return
+	if struggles < 1 and t < HOLDS:
+		arena.play("cord_slack")
 	how = "leaps"
 	t = 0.0
 	met.clear()
@@ -318,7 +320,7 @@ func shakes_loose() -> void:
 		arena.coop.net.tell("shook", [by])
 	dropped()
 	kept_out = 2.5 if struggles >= 1 else 0.4
-	arena.play("slip", null, 0.9)
+	arena.play("cord_snap")
 	me.body.speed.y -= 1.0
 	snaps(middle())
 
@@ -346,8 +348,8 @@ func thrown(points: Array, on_something: bool, from: Vector3) -> void:
 	me.body.speed += me.basis.inverse() * way * -3.0
 	me.neck.speed += Vector3(2.4, 0, [-1.8, 1.8].pick_random())
 	me.arms.speed += Vector3(0, -1.0, 2.2)
-	arena.play("whip", null, 0.6, 5)
-	arena.play_for_all("pain", middle(), 1.3, 1)
+	arena.play("air_bolt")
+	arena.play_for_all("flung_cry", middle())
 
 # How many enemies the player will go through.
 func in_the_way() -> int:
@@ -455,8 +457,8 @@ func hang(speed: Vector3, wants: Vector3, delta: float) -> Vector3:
 	if tries:
 		works = 1.0
 		me.body.speed += me.basis.inverse() * wants.limit_length(1) * delta * 14
-		if randf() < delta * 5:
-			arena.play("struggle_up", null, 1.15, -4)
+		if Time.get_ticks_msec() - arena.heard.get("air_kick", -500) > 340:
+			arena.play_for_all("air_kick", middle())
 	if struggles >= 1 or t > HOLDS and by >= 0:
 		shakes_loose()
 		return speed
@@ -1111,7 +1113,7 @@ func hear(from: int, what: String, v: Array) -> void:
 			ropes.erase(v[0])
 			if v[0] == line.net.me and holding == from:
 				gives_up(false)
-				arena.play("slip", null, 0.8)
+				arena.play("cord_snap", me.position + Vector3.UP)
 
 # --- What you see ---
 
@@ -1231,6 +1233,17 @@ func dangle(feet: Array[Dictionary], delta: float) -> void:
 # Every frame: the ropes of light between a gun and the player who hangs on the rope, on this screen and the friends'. The ropes run to a coil round the chest.
 func show(delta: float) -> void:
 	clock += delta
+	if how == "lifted":
+		if not is_instance_valid(field_sound):
+			field_sound = me.arena.play_on("lift_field")
+		if is_instance_valid(field_sound):
+			var wear := smoothstep(WEARS, HOLDS, t)
+			field_sound.pitch_scale = 0.95 + struggles * 0.58 + wear * 0.18
+			if by < 0:
+				field_sound.volume_db = Arena.Sfx.LEVELS.lift_field + 3 * struggles - (16 * wear if sin(t * 47) < wear - 0.5 else 0)
+	elif is_instance_valid(field_sound):
+		me.arena.hush(field_sound)
+		field_sound = null
 	for who: int in beams.keys():
 		if not ropes.has(who):
 			for link: Node3D in beams[who]:
@@ -1264,6 +1277,10 @@ func show(delta: float) -> void:
 		since[who] += delta
 		var worn := smoothstep(WEARS, HOLDS, since[who])
 		var there := randf() > worn * 0.75 # the light goes out now and then, more and more
+		if yours and is_instance_valid(field_sound):
+			field_sound.volume_db = Arena.Sfx.LEVELS.lift_field + 3 * struggles - (0.0 if there else 16.0)
+		elif not yours:
+			me.arena.engine(glows[who], "lift_field", 0.95 + worn * 0.18, 0.0 if there else -16.0, to)
 		glows[who].global_position = to + Vector3.DOWN * 1.1
 		glows[who].light_energy = (2.6 + sin(clock * 19) * 0.5) * float(there) * lerpf(1, 0.5, worn) * (1.0 if not yours else 0.5)
 		var along: Vector3 = (to - from).normalized()
