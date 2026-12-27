@@ -2567,11 +2567,17 @@ func iron_coffin() -> void:
 	var fists = dummy(a, ahead.call(4.0))
 	fists.speed = 2.0
 	hull = m.hull
+	var jumped := 0.0
 	for i in 300:
 		await physics_frame
+		jumped = maxf(jumped, fists.body.position.y)
 		if m.hull < hull:
 			break
 	var off: float = (fists.position - p.position).length()
+	check(jumped > 0.3, "it jumps up at the glass for that (%.2f m)" % jumped)
+	fists.attack = 999
+	await frames(60)
+	check(fists.body.position == Vector3.ZERO and m.climbers.is_empty(), "and stands on the floor again")
 	check(m.hull < hull and p.health == p.max_health and off > 1.6 and off < 2.6, "and somebody who really does stands before it, where you see them (%.1f m)" % off)
 	clear(a)
 	a.alive = 50

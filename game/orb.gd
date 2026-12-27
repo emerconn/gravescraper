@@ -56,6 +56,8 @@ func _physics_process(delta: float) -> void:
 	var hit: Dictionary = arena.ray(position, next, Arena.WORLD | (Arena.ENEMY if at_them or missed else Arena.PLAYER))
 	life -= delta
 	if hit and hit.collider == arena.player:
+		if arena.player.suit:
+			arena.player.suit.burnt(position)
 		arena.player.hurt(10, position - velocity)
 	elif hit and hit.collider.get("clutch"): # whoever you're holding, or who stands over you at the edge
 		hit.collider.clutch.catches(10, position - velocity)

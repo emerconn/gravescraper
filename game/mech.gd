@@ -117,6 +117,7 @@ var ram_way := Vector3.ZERO
 var rammed := 9.0
 var ran_over := []
 var swayed := -9.0 # when a brute last had to step back from it
+var climbers := [] # enemies that jump up at its front at this moment
 var burning := 0.0 # seconds left of its jets
 var in_air := 0.0
 var fell := 0.0
@@ -652,6 +653,10 @@ func leaving(_delta: float) -> void:
 
 # You're on your own feet again.
 func get_off() -> void:
+	for e: Variant in climbers:
+		if is_instance_valid(e) and e.body:
+			e.body.position = Vector3.ZERO
+	climbers.clear()
 	me.suit = null
 	me.girth = 0.0
 	show_inside(false)
@@ -792,6 +797,7 @@ func pilot(delta: float) -> void:
 		fell = 0
 	else:
 		in_air += delta
+	climb_up(delta)
 	complain(delta)
 
 func jet() -> void:
@@ -1415,8 +1421,10 @@ func hit(damage: int, at: Vector3) -> void:
 	sparks.direction = me.basis * side
 	sparks.fastest = 6
 	arena.play("hull_hit")
-	if side.z < -0.3 and at.distance_to(me.position) < 3 and randf() < 0.6: # its hands leave something on the glass
-		smear()
+	if side.z < -0.3 and at.distance_to(me.position) < 3 and damage > 5: # its hands leave something on the glass
+		var hand := spot_of(at + Vector3.UP * 1.9)
+		smear(hand)
+		arena.play("glass_hands", me.camera.global_transform * Vector3(hand.x, hand.y, -0.5), randf_range(0.8, 0.95))
 	var stage := 4 - int(ceilf(share() * 4.6 - 0.35)) # the first at three quarters or so
 	var spot_on := Vector2(clampf(side.x * 0.45 + randfn(0, 0.12), -0.52, 0.52), randf_range(-0.2, 0.24)) # on the side the blow came from
 	if spot_on.length() < 0.16: # never right in the middle
@@ -1430,6 +1438,39 @@ func hit(damage: int, at: Vector3) -> void:
 			pane.crack(spot_on, 0.08 * hard)
 	if hull <= 0 and mood == "worn":
 		go_critical()
+
+# Where something out there is on the glass, as the player sees it.
+func spot_of(at: Vector3) -> Vector2:
+	var seen: Vector3 = me.camera.global_transform.affine_inverse() * at
+	var far := maxf(-seen.z, 0.5)
+	return Vector2(clampf(seen.x / far * 0.467, -0.42, 0.42), clampf(seen.y / far * 0.467, -0.18, 0.2))
+
+# Acid that hits its front.
+func burnt(at: Vector3) -> void:
+	if worn() and (me.global_transform.affine_inverse() * at).z < 0:
+		pane.blot(spot_of(at), 0.05, Pane.SLIME)
+		pane.splash(8, Pane.SLIME, spot_of(at))
+		arena.play("smear", null, 0.9)
+
+# They're a head shorter than it is. So whoever hits it from ahead jumps up at the glass for that, and the player sees a face and two hands there.
+func climb_up(delta: float) -> void:
+	for e: Node3D in arena.near(me.position, 2.8):
+		var off: Vector3 = (e.position - me.position) * Vector3(1, 0, 1)
+		if e not in climbers and e.pieces and e.lives_here() and e.strike < e.wind_up and not e.crawling and not e.parts and not me.bulk.is_heavy(e) and off.normalized().dot(-me.basis.z) > 0.55:
+			climbers.append(e)
+	for i in range(climbers.size() - 1, -1, -1):
+		var e: Variant = climbers[i]
+		if not is_instance_valid(e) or e.parts or e.health <= 0 or not e.body:
+			if is_instance_valid(e) and e.body:
+				e.body.position = Vector3.ZERO
+			climbers.remove_at(i)
+			continue
+		var u := clampf(e.strike / (e.wind_up + e.STRIKE * 0.8), 0, 1)
+		var jumps := Vector3(0, 0.6, -0.45) * sin(pow(u, 0.75) * PI) if worn() and u < 1 else Vector3.ZERO
+		e.body.position = e.body.position.lerp(jumps, 1 - exp(-delta * 20))
+		if jumps == Vector3.ZERO and e.body.position.length() < 0.02:
+			e.body.position = Vector3.ZERO
+			climbers.remove_at(i)
 
 func crack(at := Vector2(randf_range(0.2, 0.5) * (-1.0 if randf() < 0.5 else 1.0), randf_range(-0.2, 0.24))) -> void:
 	pane.crack(at, 0.45 + 0.18 * cracked)
@@ -1758,6 +1799,8 @@ func show_at(base: Vector3, between: float) -> void:
 		lever.rotation = Vector3(clampf(here.z * 0.05 + (0.12 * flash / 0.035 if i == 0 and flash > 0 else 0.0) - (reach * 0.35 if i else 0.0), -0.4, 0.3), 0, clampf(-here.x * 0.04, -0.2, 0.2))
 		var h: Node3D = me.grabbing[i]
 		h.transform = cabin.transform * lever.transform * Transform3D(Basis.from_euler(Vector3(0.25, side * 0.3, side * 0.15)).scaled(Vector3.ONE * 0.85), Vector3(0, 0.01, 0))
+		if mood == "leaves": # there's no lever in them any more
+			h.position.y -= 0.6 * smoothstep(0.0, 0.3, t)
 		h.position += me.limbs.short_of(side, h.transform * h.get_child(0).get_meta("wrist"))
 	me.limbs.show_arms()
 	headlamp.light_energy = 0.0 if not worn() or dark > 0 else 2.4
