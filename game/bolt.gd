@@ -115,6 +115,7 @@ var seen := 1.0 # how much of the bolt's light gets to where the player is: hard
 var dark := [] # towers the bolt has put out: {at, top, t, stays}
 var lamp := OmniLight3D.new() # where the bolt hits the player's roof
 var landed := Vector3.INF # where on the player's own roof
+var smashed: Array[Vector3] = [] # lamps of this floor that a bolt has hit, for a friend who comes later
 var hits := false # something up here, and not only near you
 var stub := Vector3.ZERO # what's left of a lamp
 var spits := 0.0 # seconds that the lamp still will spit
@@ -350,15 +351,27 @@ func burst(at: Vector3) -> void:
 		arena.splat(under.position, under.normal, 1.6, arena.SOOT, 1)
 	for l in arena.level.get_children():
 		if l is OmniLight3D and l.has_meta("shine") and is_instance_valid(l.get_meta("shine")) and l.get_meta("shine").global_position.distance_to(at) < 0.8:
-			var shine: MeshInstance3D = l.get_meta("shine")
-			shine.material_override = arena.slate
-			shine.scale = Vector3(0.7, 0.45, 0.7)
-			arena.rush.lamps = arena.rush.lamps.filter(func(o: Dictionary) -> bool: return o.get("light") != l)
-			arena.rush.held.erase(l)
-			l.queue_free()
+			smash(l)
 			arena.play("lamp_shards", at)
 			stub = at
 			spits = SPITS
+
+# The lamp is dead for good.
+func smash(l: OmniLight3D) -> void:
+	var shine: MeshInstance3D = l.get_meta("shine")
+	shine.material_override = arena.slate
+	shine.scale = Vector3(0.7, 0.45, 0.7)
+	arena.rush.lamps = arena.rush.lamps.filter(func(o: Dictionary) -> bool: return o.get("light") != l)
+	arena.rush.held.erase(l)
+	smashed.append(l.position)
+	l.queue_free()
+
+# What bolts had smashed on this floor before the player came to the friends.
+func smashed_before(all: Array) -> void:
+	for at: Variant in all.slice(0, 20):
+		for l in arena.level.get_children():
+			if at is Vector3 and l is OmniLight3D and l.has_meta("shine") and is_instance_valid(l.get_meta("shine")) and not l.is_queued_for_deletion() and l.position.distance_to(at) < 0.1:
+				smash(l)
 
 # Every lamp up here goes out, and the lamps stagger back on. A lamp that rush.gd or haunt.gd holds stays held.
 func dip() -> void:

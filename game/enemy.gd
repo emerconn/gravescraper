@@ -1373,7 +1373,7 @@ func disturbed() -> bool:
 
 # Not in the middle of anything, so another machine can go on with the zombie.
 func calm() -> bool:
-	return not disturbed() and not volts and stooped.is_empty() and slipping.is_empty() and not clutch and not lurks and swallows <= 0 and frozen <= 0 and getting_up <= 0 and casting < 0 and rising <= 0 and kept <= 0 and strike > wind_up + STRIKE
+	return not disturbed() and not volts and not feud and stooped.is_empty() and slipping.is_empty() and not clutch and not lurks and swallows <= 0 and frozen <= 0 and getting_up <= 0 and casting < 0 and rising <= 0 and kept <= 0 and strike > wind_up + STRIKE
 
 # The zombie has just become this machine's, and the zombie may have been in the middle of something this machine knows nothing about.
 func taken_over() -> void:

@@ -61,6 +61,7 @@ var reaches := false # with an arm in the mystery box
 var hanging := false # from the edge, by one hand (edge.gd)
 var aloft := 0 # off the ground (flight.gd): 1 a gravity gun has the friend, 2 through the air
 var sign := Label3D.new()
+var staff_lit := Vector3.INF # where the light of the friend's staff was last
 var arm := {}: # an enemy's arm, on the friend's arm (graft.gd)
 	set(new):
 		var pieces := [LOOSE.find("graft upper"), LOOSE.find("graft lower")]
@@ -465,6 +466,13 @@ func work_parts(was: Dictionary, now: Dictionary, t: float) -> void:
 				a = b
 			part.transform = Transform3D(a[1].interpolate_with(b[1], t).basis.scaled_local(a[2].lerp(b[2], t)), a[1].origin.lerp(b[1].origin, t))
 			Armory.grasp(part, b[3])
+
+# Where the light of the friend's staff is, or was when the staff burst.
+func staff_light() -> Vector3:
+	var prop: Variant = loose.get(LOOSE.find("staff"))
+	if is_instance_valid(prop) and prop.visible:
+		staff_lit = prop.global_transform * Staff.TIP
+	return staff_lit if staff_lit != Vector3.INF else global_position + Vector3.UP * 1.8
 
 # Hands that aren't on the gun, and what the hands hold.
 func show_loose(was: Dictionary, now: Dictionary, t: float) -> void:

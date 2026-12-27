@@ -17,7 +17,7 @@ export const groups = {
 	'Friends join late': 'join late amid amid2 alone',
 	'Friends in tides and bells': 'tides called bells bell bang hoisted',
 	'Friends go down': 'down heirs fallen owed hangs',
-	'Friends grab and throw': 'grip reach lifts over brings',
+	'Friends grab and throw': 'grip reach lifts over brings raised',
 	'Friends see the same': 'shows walls chiefs haunted leftovers unfound',
 };
 const all = Object.entries(groups).map(([name, suites]) => ({name, suites}));

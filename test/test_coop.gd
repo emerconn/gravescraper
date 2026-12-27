@@ -1476,6 +1476,106 @@ func shows() -> void:
 	check(a.coop.mates.size() == 1 and not a.over, "and both go on")
 
 # A zombie in the fist of ONE: TWO sees the zombie there, can shoot the zombie there, and can take the zombie away.
+# ONE lifts the necromancer's staff (feud.gd). Both players see three friendly zombies get up, kill the same enemies, lose the same limbs and fall apart.
+func raised() -> void:
+	await in_order([0, 1])
+	await enter_room()
+	a.timer = INF
+	a.to_spawn = 5
+	var p = a.player
+	p.god = true
+	if "drop_due" in a:
+		a.drop_due = false
+	p.position = Vector3(18 + who * 2, 0, 18)
+	p.rotation.y = 0
+	var Staff := preload("res://game/staff.gd")
+	var allies := func() -> Array: return get_nodes_in_group("allies")
+	await all_at("begin")
+	for e in a.coop.roll.values():
+		e.hurt(9999)
+	if who == 0:
+		for k in 2: # two of the three get up from here, and one digs a way out
+			put("walker", Vector3(16 + k * 4, 0, 13), 0).hurt(200000)
+	check(await until(func() -> bool: return a.coop.roll.is_empty() and get_nodes_in_group("bodies").filter(func(b) -> bool: return b.can_rise()).size() >= 2, 15), "two bodies lie there")
+	await wait(2.0)
+	await all_at("bodies")
+	if who == 0:
+		put("walker", Vector3(10, 0, 4), 0).speed = 0.0 # or the staff would do nothing
+		Staff.takes(p, Staff.out_of_nothing(a, p.position - p.basis.z * 1.4 + Vector3.UP * 0.6))
+		await wait(0.6)
+		check(p.holds.has("staff") and p.holds.on.staff.idle() == "", "the staff works with friends in the game")
+		p.holds.on.staff.hit()
+	else:
+		check(await until(func() -> bool: return not get_nodes_in_group("raisings").is_empty(), 6), "TWO sees ONE raise")
+		var r = get_nodes_in_group("raisings")[0]
+		check(r.bodies.size() + r.diggers.size() == 3 and r.tip.distance_to(a.coop.mates[0].global_position) < 3.5, "threads go from the staff of ONE to three places (%d bodies)" % r.bodies.size())
+	check(await until(func() -> bool: return allies.call().size() == 3 and allies.call().all(func(e) -> bool: return e.rising <= 0 or not a.coop.mine(e)), 12), "three friendly zombies are up (%d)" % allies.call().size())
+	check(await until(func() -> bool: return get_nodes_in_group("raisings").is_empty(), 4), "and the raising is over")
+	check(allies.call().all(func(e) -> bool: return e.whose == 0 and e.is_physics_processing() == (who == 0) and e.feud.friend and is_instance_valid(e.feud.lamp) and not e.is_in_group("enemies") and e.collision_layer == 0), "the friendly zombies of ONE, with green lamps on both machines, and nobody's enemies")
+	await wait(2.0)
+	await all_at("up")
+	var seen := func() -> Dictionary:
+		var out := {}
+		for e in allies.call():
+			out[e.tag] = [e.position, a.coop.gone_of(e), e.whose]
+		return out
+	var compare := func(at: String) -> void:
+		var least := ["nothing"]
+		for k in 3:
+			FileAccess.open(notes + "/%d.pals %s %d" % [who, at, k], FileAccess.WRITE).store_string(var_to_str(seen.call()))
+			var from_friend: Dictionary = await noted(1 - who, "pals %s %d" % [at, k])
+			var mine: Dictionary = await noted(who, "pals %s %d" % [at, k])
+			var off := mine.keys().filter(func(t: int) -> bool: return not from_friend.has(t) or from_friend[t][1] != mine[t][1] or from_friend[t][2] != mine[t][2] or from_friend[t][0].distance_to(mine[t][0]) > 1.6)
+			if off.size() + absi(mine.size() - from_friend.size()) < least.size():
+				least = off
+			await wait(0.3)
+		check(least.is_empty(), "%s: both players see the same friendly zombies %s" % [at, least])
+	await compare.call("up")
+	check(a.alive == a.coop.roll.size() and a.alive == 1, "no friendly zombie counts (%d)" % a.alive)
+	# Enemies who hunt TWO walk past the friendly zombies of ONE
+	await all_at("before the fight")
+	if who == 0:
+		for k in 4:
+			var e = put("walker", Vector3(15 + k * 2, 0, 11), 1)
+			e.max_health = 180
+			e.health = 180
+	await until(func() -> bool: return a.coop.roll.size() == 5, 5)
+	await all_at("the fight")
+	var fought := false
+	var from := Time.get_ticks_msec()
+	while a.coop.roll.size() > 1 and Time.get_ticks_msec() - from < 60000:
+		fought = fought or a.coop.roll.values().any(func(e) -> bool: return e.feud != null and not e.feud.friend)
+		await physics_frame
+	check(a.coop.roll.size() <= 1, "the friendly zombies kill enemies who hunted TWO (%d are left)" % a.coop.roll.size())
+	check(fought or who == 1, "and the enemies turned on the friendly zombies, on the machine of ONE")
+	await compare.call("after the fight")
+	# Lost limbs, and the end of one friendly zombie
+	if who == 0 and allies.call():
+		allies.call()[0].sever(5, Vector3.UP * 2)
+		await wait(0.5)
+	await compare.call("a lost arm")
+	var many_then: int = allies.call().size()
+	await all_at("before one falls")
+	if who == 0 and many_then:
+		allies.call()[0].feud.takes(99999.0, 0, Vector3.FORWARD)
+	check(many_then > 0 and await until(func() -> bool: return allies.call().size() == many_then - 1, 5), "one friendly zombie falls apart for both players (%d are left)" % allies.call().size())
+	await compare.call("one has fallen")
+	# The floor ends, although friendly zombies are there
+	if who == 0:
+		a.to_spawn = 0
+		a.slay_all()
+	check(await until(func() -> bool: return a.alive == 0, 8), "no enemy is left")
+	if who == 0:
+		a.Feud.raises(a, func() -> Vector3: return p.position + Vector3.UP * 2)
+	check(await until(func() -> bool: return allies.call().size() == many_then + 2, 12), "three more come (%d)" % allies.call().size())
+	check(a.alive == 0, "and still nobody counts the friendly zombies (%d)" % a.alive)
+	await all_at("the end")
+	if who == 0:
+		Coop.Net.leave()
+		await wait(4)
+	else:
+		check(await until(func() -> bool: return allies.call().is_empty() and a.coop.pals.is_empty(), 15), "ONE has left, and the friendly zombies of ONE fall apart")
+
 func grip() -> void:
 	await in_order([0, 1])
 	await enter_room()
@@ -3310,6 +3410,18 @@ func amid() -> void:
 			a.timer = 0.0
 			a.debt.left = 0
 			check(await until(func() -> bool: return a.debt.phase == "hush", 6), "the zombies are on the way")],
+		["lamps that lightning has hit", plain(6), func() -> void:
+			var hung: Array = a.level.get_children().filter(func(l: Node) -> bool: return l is OmniLight3D and l.has_meta("shine"))
+			for l: OmniLight3D in hung.slice(0, 2):
+				a.city.bolt.smash(l)
+			await wait(0.3)
+			check(hung.size() > 1 and a.city.bolt.smashed.size() == 2, "lightning has hit 2 of %d lamps" % hung.size())],
+		["friendly zombies", plain(6), func() -> void:
+			var me = a.player
+			a.Feud.raises(a, func() -> Vector3: return me.position + Vector3.UP * 2)
+			check(await until(func() -> bool: return a.coop.pals.size() == 3 and a.coop.pals.values().all(func(e) -> bool: return e.rising <= 0), 12), "three friendly zombies are up")
+			a.coop.pals.values()[0].sever(3, Vector3.UP)
+			await wait(0.4)],
 	])
 
 func amid2() -> void:
@@ -3483,7 +3595,10 @@ func whole_game() -> Dictionary:
 	broken.sort()
 	var burnt: Array = a.blaze.black.keys()
 	burnt.sort()
+	var pals: Array = c.pals.keys()
+	pals.sort()
 	return {
+		pals = pals.map(func(t: int) -> Array: return [t, c.pals[t].kind, c.pals[t].whose, c.gone_of(c.pals[t]), c.pals[t].is_in_group("enemies"), c.pals[t].is_in_group("allies"), c.pals[t].feud.friend]), hung = a.level.get_children().filter(func(l: Node) -> bool: return l is OmniLight3D and l.has_meta("shine")).size(),
 		horde = [a.horde.place.cell, a.horde.place.out, a.horde.gone >= 0] if a.horde.is_there() else [],
 		burnt = burnt.map(func(c: Vector2i) -> Array: return [c, c in a.blaze.cells]),
 		holes = broken.filter(func(c: Vector2i) -> bool: return c not in burnt).map(func(c: Vector2i) -> Array: return [c, a.map[c], hash(a.holes.gone[c])]), walls = a.map.values().count("#"),

@@ -31,10 +31,11 @@ const MOST := 400 # zombies anybody can make you believe in,
 const AT_ONCE := 100 # living zombies,
 const SPAT := 40 # and lumps of acid in the air
 const BARE := 100 # on top of the look of a zombie that has lost what the zombie brought
-const SPOKEN := ["missile", "four_arms", "haul", "scrape", "perch", "stone_wing", "caw", "peck", "inflate", "bubble", "tread", "defiance", "groan", "scream", "snarl", "roar", "stomp", "knuckle", "pound", "pressure", "kneel", "ram", "shoulder", "crow_warn", "awaken", "strain", "hoist", "grasp"] # what a zombie does unprompted, which every player should hear
+const SPOKEN := ["missile", "four_arms", "haul", "scrape", "perch", "stone_wing", "caw", "peck", "inflate", "bubble", "tread", "defiance", "groan", "scream", "snarl", "roar", "stomp", "knuckle", "pound", "pressure", "kneel", "ram", "shoulder", "crow_warn", "awaken", "strain", "hoist", "grasp", "friend_voice"] # what a zombie does unprompted, which every player should hear
 const NEARER := 3.0 # metres, before a zombie turns to another player
 const GRUDGE := 3.0 # seconds the zombie stays on the player after the player hurt the zombie
 const ROOM := 0.8 # metres between the middles of two players
+const PALS := 12 # friendly zombies on one floor, of all players together
 const KNOCKS := 5.0 # metres a second that knock a friend over: more than walking
 const HELP := 3.0 # seconds next to a friend who's down, and the friend is up again
 const BY := 2.0 # metres that is
@@ -63,6 +64,7 @@ var net: Net
 var mates := {} # number: Mate
 var wears := {} # and whose arm each friend has on (graft.gd)
 var roll := {} # every living zombie, by tag
+var pals := {} # friendly zombies (feud.gd), by tag. No floor waits for a friendly zombie, so a friendly zombie is never in `roll`
 var dead := {}
 var risable := {} # bodies a necromancer could still raise
 var waiting := false # for the game the others are playing
@@ -98,6 +100,73 @@ func _init(from: Node3D, line: Net) -> void:
 		meet_all()
 
 # --- Who's here ---
+
+# --- Friendly zombies (feud.gd) ---
+
+# A zombie has changed sides: the zombie is nobody's enemy any more and doesn't count, and the friends' machines hear so.
+func befriends(e: Enemy) -> void:
+	roll.erase(e.tag)
+	arena.alive = roll.size()
+	pals[e.tag] = e
+	if arena.quiet:
+		return
+	e.whose = net.me
+	net.tell("pal", [e.tag])
+
+# A friendly zombie falls apart.
+func unfriends(e: Enemy) -> void:
+	if pals.erase(e.tag) and mine(e) and not arena.quiet:
+		dead[e.tag] = true
+		net.tell("pal_falls", [e.tag])
+
+# A friend's friendly zombie, for a player who comes later, or after the friend's line broke.
+func adds_pal(v: Array) -> void:
+	if not is_whole(v) or pals.has(v[0]) or pals.size() >= PALS or v[4] == net.me:
+		return
+	raise(v)
+	if roll.has(v[0]):
+		hears_pal(v[4], v[0])
+
+func hears_pal(from: int, tag: int) -> void:
+	var e: Enemy = roll.get(tag)
+	if not e or e.whose != from or from == net.me or pals.size() >= PALS:
+		return
+	if e.is_physics_processing():
+		give_up(e, from)
+	e.whose = from
+	arena.quiet = true
+	arena.Feud.befriend(e)
+	arena.quiet = false
+
+# What is left of the friendly zombies of a player who is gone falls apart.
+func pals_of(id: int) -> Array:
+	return pals.values().filter(func(e: Variant) -> bool: return is_instance_valid(e) and e.whose == id)
+
+func drop_pal(e: Enemy) -> void:
+	pals.erase(e.tag)
+	if not e.feud:
+		return
+	arena.quiet = true
+	e.set_physics_process(true)
+	e.feud.falls()
+	arena.quiet = false
+
+# Whether an enemy turns on this friendly zombie. The machine that moves the friendly zombie moves the enemy from then on, or the two would fight in different places.
+# Not right after a friend has taken the enemy over, and not if another player's friendly zombie is nearer.
+func turns_on(o: Enemy, e: Enemy) -> bool:
+	if mine(o):
+		return true
+	if o.disturbed() or in_a_fist(o) or clock - o.get_meta("given", -9.0) < 1.5 or not o.track or arena.get_tree().get_nodes_in_group("allies").any(func(a: Enemy) -> bool: return a.whose != net.me and a.position.distance_to(o.position) < e.position.distance_to(o.position)):
+		return false
+	take(o)
+	return true
+
+# A friend has that enemy by the throat.
+func in_a_fist(o: Enemy) -> bool:
+	if mine(o) or not mates.has(o.whose):
+		return false
+	var m: Mate = mates[o.whose]
+	return m.visible and m.loose.has(2) and m.loose[2].visible and m.global_position.distance_to(o.position) < 1.5
 
 func leads() -> bool:
 	return net.runs_room() == net.me and not waiting
@@ -192,8 +261,8 @@ func run(delta: float, in_menu: bool) -> void:
 		mates[id].run(delta)
 		if net.silent(id):
 			mates[id].hide()
-	for e: Enemy in roll.values():
-		if not mine(e) and not e.parts and mates.has(e.whose):
+	for e: Variant in roll.values() + pals.values():
+		if is_instance_valid(e) and not mine(e) and not e.parts and mates.has(e.whose):
 			show_puppet(e, mates[e.whose].clock, delta)
 	while due and due[0][0] <= clock:
 		var d: Array = due.pop_front()
@@ -245,6 +314,9 @@ func end() -> void:
 		if not mine(e):
 			go_live(e)
 		e.whose = -1
+	for e: Variant in pals.values():
+		if is_instance_valid(e) and not mine(e):
+			drop_pal(e)
 	arena.coop = null
 	if arena.player.down:
 		arena.player.get_up(arena.player.max_health / 2)
@@ -263,6 +335,9 @@ func note(n: Array) -> void:
 				lost_line = false
 			for id: int in mates.keys():
 				drop_mate(id)
+			for e: Enemy in arena.get_tree().get_nodes_in_group("allies"): # the player's own friendly zombies, from before there were friends, or under the player's old number
+				e.whose = net.me
+				pals[e.tag] = e
 			waiting = not net.others().is_empty()
 			waited = 0
 			kept.clear()
@@ -290,6 +365,8 @@ func note(n: Array) -> void:
 						take(e)
 
 func drop_mate(id: int) -> void:
+	for e: Enemy in pals_of(id):
+		drop_pal(e)
 	if mates.has(id):
 		mates[id].queue_free()
 		mates.erase(id)
@@ -324,6 +401,12 @@ func step(delta: float) -> void:
 	for c: Array in cuts: # after that, because only the dead can be cut
 		net.tell("sliced", c)
 	cuts.clear()
+	for tag: int in pals.keys():
+		if not is_instance_valid(pals[tag]):
+			pals.erase(tag)
+			net.tell("pal_falls", [tag]) # only the machine that moved the friendly zombie is believed
+		elif mine(pals[tag]):
+			report(pals[tag]) # what the friendly zombie has lost
 	for tag: int in roll.keys():
 		if not is_instance_valid(roll[tag]): # one that isn't there would keep the next floor away forever
 			roll.erase(tag)
@@ -530,6 +613,9 @@ func give_up(e: Enemy, to: int) -> void:
 		e.volts.given_up()
 	if e.burrow:
 		e.burrow.ends()
+	if e.feud and not e.feud.friend: # with a friendly zombie of this machine
+		e.feud = null
+	e.set_meta("given", clock)
 	if e.parts:
 		e.gather()
 	if has_body(e):
@@ -584,7 +670,7 @@ func looks() -> PackedByteArray:
 	out.append_array(hands)
 	out.append_array(Mate.snap_drones(arena.player, arena.wave))
 	var at := out.size()
-	var own := roll.values().filter(mine)
+	var own := roll.values().filter(mine) + pals_of(net.me)
 	out.resize(at + own.size() * BYTES)
 	for e: Enemy in own:
 		pack(out, at, e)
@@ -652,8 +738,9 @@ func take_looks(from: int, b: PackedByteArray) -> void:
 		return
 	m.take_drones(b.slice(drones, zombies_at), at)
 	for i in range(zombies_at, b.size(), BYTES):
-		var e: Enemy = roll.get(b.decode_u32(i))
-		if not e or not claim(e, from, b.decode_u16(i + 4)):
+		var pal: Variant = pals.get(b.decode_u32(i))
+		var e: Enemy = pal if is_instance_valid(pal) else roll.get(b.decode_u32(i))
+		if not e or (e.whose != from if e == pal else not claim(e, from, b.decode_u16(i + 4))):
 			continue
 		e.unheard = 0
 		if e.parts: # the zombie has just been thrown here
@@ -786,8 +873,8 @@ func hear(from: int, what: String, v: Array) -> void:
 			if fits(v, [TYPE_INT, TYPE_INT]) and roll.has(v[0]):
 				feel(roll[v[0]], v[1])
 		"lost":
-			if fits(v, [TYPE_INT, TYPE_INT, TYPE_BOOL]) and roll.has(v[0]):
-				lose(roll[v[0]], v[1], v[2])
+			if fits(v, [TYPE_INT, TYPE_INT, TYPE_BOOL]) and (roll.has(v[0]) or is_instance_valid(pals.get(v[0]))):
+				lose(roll[v[0]] if roll.has(v[0]) else pals[v[0]], v[1], v[2])
 		"charred":
 			var e := anyone(v[0]) if fits(v, [TYPE_INT]) else null
 			if e and has_body(e):
@@ -1063,6 +1150,21 @@ func hear(from: int, what: String, v: Array) -> void:
 		"arm": # the friend has taken an arm that lay here as well
 			if fits(v, [TYPE_INT, TYPE_INT]):
 				arena.player.graft.friend_took(v[0], v[1], from)
+		"lifts": # a friend raises three friendly zombies with the staff: which bodies get up, and where the others dig out of the ground
+			if v.size() == 2 and v[0] is Array and v[1] is Array and v[0].size() + v[1].size() <= arena.Feud.MANY and mates.has(from) \
+					and v[0].all(func(s: Variant) -> bool: return s is Array and fits(s, [TYPE_INT, TYPE_VECTOR3, TYPE_FLOAT])) and v[1].all(func(at: Variant) -> bool: return at is Vector3 and at.length() < 1e4):
+				arena.Feud.raises(arena, mates[from].staff_light, v)
+				arena.play("staff_call", mates[from].staff_light())
+		"pal": # and one of the three is up
+			if fits(v, [TYPE_INT]):
+				hears_pal(from, v[0])
+		"pal_here":
+			if v.size() == 1 and v[0] is Array and is_whole(v[0]) and v[0][4] == from:
+				adds_pal(v[0])
+		"pal_falls":
+			if fits(v, [TYPE_INT]) and is_instance_valid(pals.get(v[0])) and pals[v[0]].whose == from:
+				dead[v[0]] = true
+				drop_pal(pals[v[0]])
 		"staff": # and a necromancer's staff
 			if fits(v, [TYPE_INT]):
 				for b: Node in arena.get_tree().get_nodes_in_group("staffs"):
@@ -1180,7 +1282,7 @@ const BODY := 13
 
 # Alive or dead.
 func anyone(tag: int) -> Enemy:
-	return roll[tag] if roll.has(tag) else body_of(tag)
+	return roll[tag] if roll.has(tag) else pals[tag] if is_instance_valid(pals.get(tag)) else body_of(tag)
 
 func wounded(e: Enemy, i: int, at: Vector3, power: int) -> void:
 	if wounds.size() >= WOUND * 60 or net.here.size() < 2:
@@ -1459,6 +1561,8 @@ func hear_raised(old: int, v: Array) -> void:
 			e.queue_free()
 		raise(v)
 		return
+	for r: Node in arena.get_tree().get_nodes_in_group("raisings"):
+		r.lets_rise(e)
 	for n: Enemy in roll.values():
 		if n.kind == "necromancer" and e in n.revivals:
 			n.revivals[e].clean()
@@ -1642,7 +1746,7 @@ func state() -> Dictionary:
 	return {press = [machine.press.whose if machine.press.whose >= 0 else net.me, machine.press.id, machine.press.level, machine.press.at] if machine and machine.press.at >= 0 else [],
 		note = arena.memory.notes.get(arena.wave, PackedByteArray()) if arena.is_dark() else PackedByteArray(), settled = arena.player.last.settled.keys(), again = net.again, tower = arena.tower_seed, wave = arena.wave, picked = Floors.picked.duplicate(true), to_spawn = arena.to_spawn, cleared = arena.next != null, over = arena.over or arena.collapse != null, # a friend who comes while the tower comes down waits for the next tower
 		rush = arena.rush.state(), above = arena.rush.above.state(),
-		broken = broken, holes = arena.holes.about(), burnt = arena.blaze.about(), wrecks = Wreck.list(arena).slice(0, 60), shell = arena.shell.broken() if arena.shell else [], marks = arena.goal.marks.keys() if arena.goal else [], goal = arena.goal.about() if arena.goal else [], boss_due = arena.boss_due, rare = arena.rare.duplicate(), brought = arena.carriers.came, night = arena.debt.about(), fell = [arena.city.topple.fell_at, arena.city.topple.t], street = arena.city.street.broken(), crane = arena.crane.about() if arena.crane else [], drops = drops, owed = arena.debt.state(), rest = arena.rest.state(), enemy_list = roll.values().map(about), dead = dead.keys(), fates = arena.collapse.all_fates() if arena.collapse else {}, score = arena.score}
+		broken = broken, smashed = arena.city.bolt.smashed.duplicate(), pals = pals.values().filter(is_instance_valid).map(about), holes = arena.holes.about(), burnt = arena.blaze.about(), wrecks = Wreck.list(arena).slice(0, 60), shell = arena.shell.broken() if arena.shell else [], marks = arena.goal.marks.keys() if arena.goal else [], goal = arena.goal.about() if arena.goal else [], boss_due = arena.boss_due, rare = arena.rare.duplicate(), brought = arena.carriers.came, night = arena.debt.about(), fell = [arena.city.topple.fell_at, arena.city.topple.t], street = arena.city.street.broken(), crane = arena.crane.about() if arena.crane else [], drops = drops, owed = arena.debt.state(), rest = arena.rest.state(), enemy_list = roll.values().map(about), dead = dead.keys(), fates = arena.collapse.all_fates() if arena.collapse else {}, score = arena.score}
 
 # How a zombie comes in, where, and which way is out (rush.gd).
 static func are_places(v: Variant) -> bool:
@@ -1723,6 +1827,15 @@ func hear_state(from: int, s: Dictionary, forced: bool) -> void:
 	for v: Variant in s.enemy_list:
 		if v is Array:
 			raise(v)
+	for e: Variant in pals.values():
+		if is_instance_valid(e) and not mine(e):
+			e.queue_free()
+			pals.erase(e.tag)
+	for v: Variant in s.pals.slice(0, PALS) if s.get("pals") is Array else []:
+		if v is Array:
+			adds_pal(v)
+	for e: Enemy in pals_of(net.me): # the friends dropped the friendly zombies of this player when the line broke
+		net.tell("pal_here", [about(e)])
 	for d: Variant in s.drops.slice(0, 20): # after the boss, because something may stick in the boss
 		arena.carriers.again(d)
 	if s.get("rare") is Array:
@@ -1759,6 +1872,8 @@ func hear_state(from: int, s: Dictionary, forced: bool) -> void:
 		arena.quiet = false
 	if arena.next and s.get("above") is Array:
 		arena.rush.above.joins(s.above)
+	if s.get("smashed") is Array:
+		arena.city.bolt.smashed_before(s.smashed)
 	if s.get("rush") is Dictionary:
 		arena.rush.hear_state(s.rush)
 	var then := kept.filter(func(k: Array) -> bool: return k[0] != from) # what the friend said before the state is in the state

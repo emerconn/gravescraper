@@ -193,8 +193,6 @@ func still() -> bool:
 
 # Why V would do nothing now, or "".
 func idle() -> String:
-	if arena.coop and not arena.coop.alone():
-		return "Only when you're alone"
 	if arena.next or arena.collapse or arena.alive + arena.to_spawn <= 0:
 		return "Save the staff for enemies"
 	return ""
@@ -268,7 +266,7 @@ func bursts() -> void:
 		bits.fastest = 4.5
 	var sparks = arena.burst(light, COLOR, 40, 0.04)
 	sparks.fastest = 5.0
-	arena.play("staff_burst", at.origin)
+	arena.play_for_all("staff_burst", at.origin)
 	arena.play("staff_dark", light)
 	var m := MeshInstance3D.new()
 	var hand: MeshInstance3D = look.hand.get_child(0)

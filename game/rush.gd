@@ -185,6 +185,7 @@ func settle() -> void:
 	bell = arena.level.get_node_or_null("bell")
 	if bell and bell.stands:
 		arena.in_the_way(bell.stands_on())
+	arena.city.bolt.smashed.clear()
 	arena.city.bolt.light_up(99.0) # or a lamp that lightning has put out for a moment would look like that for good
 	lamps.clear()
 	if arena.shell:

@@ -4,7 +4,8 @@ extends RefCounted
 # Both the friendly zombie and the enemy have a `feud` in enemy.gd, and `step` runs instead of the zombie's usual way of hunting.
 # A friendly zombie isn't in the group "enemies", isn't counted in `alive` and is on no layer, so nothing that asks for enemies finds the friendly zombie, no
 # shot meets the friendly zombie, and no floor waits for the friendly zombie. The friendly zombie is in the group "allies" and lasts until torn apart, on whatever floor (the user: the player has earned
-# the friendly zombie). The friendly zombie climbs the stairs behind the player, the steps lift the friendly zombie up there when the steps close, and if the friendly zombie was too late for the steps, or the player got
+# the friendly zombie). With friends in the game the machine of the player who raised the friendly zombie moves the zombie, and the friends see a puppet (`pals`
+# in coop.gd). The friendly zombie climbs the stairs behind the player, the steps lift the friendly zombie up there when the steps close, and if the friendly zombie was too late for the steps, or the player got
 # to another floor in any other way, the friendly zombie digs a way out there.
 
 const Arena := preload("res://game/arena.gd")
@@ -48,10 +49,11 @@ func _init(who: Enemy, against: Variant, on_your_side := false) -> void:
 # --- Raising friendly zombies ---
 
 # Three friendly zombies, whatever lies about: bodies near there first, and the rest dig a way out of the floor.
-static func raises(arena: Node3D, from: Callable) -> Node3D:
+static func raises(arena: Node3D, from: Callable, shown: Variant = null) -> Node3D:
 	var r := Raising.new()
 	r.arena = arena
 	r.from = from
+	r.shown = shown
 	arena.game.add_child(r)
 	return r
 
@@ -64,13 +66,19 @@ class Raising extends Node3D:
 	var bodies := {} # body: revival
 	var diggers := []
 	var t := 0.0
+	var tip := Vector3.ZERO
 	var threads := MultiMeshInstance3D.new()
+	var shown: Variant = null # what a friend's machine said, if a friend raises: [[body, where the body gets up, which way], places where the others dig out]
 	func _ready() -> void:
-		var me: Vector3 = arena.player.position
-		var all: Array = arena.get_tree().get_nodes_in_group("bodies").filter(func(b: Node3D) -> bool: return b.can_rise() and b.parts[0].position.distance_to(me) < FAR and absf(b.parts[0].position.y - me.y) < 3)
-		all.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.parts[0].position.distance_to(me) < b.parts[0].position.distance_to(me))
-		for b: Node3D in all.slice(0, MANY):
-			bodies[b] = Revival.new(b)
+		add_to_group("raisings")
+		if shown == null:
+			begins()
+		else:
+			for s: Array in shown[0]:
+				var b: Enemy = arena.coop.body_of(s[0])
+				if b and b.can_rise():
+					bodies[b] = Revival.new(b, s[1], s[2])
+			diggers = shown[1].map(func(at: Vector3) -> Array: return [null, at])
 		var m := MultiMesh.new()
 		m.transform_format = MultiMesh.TRANSFORM_3D
 		m.mesh = BoxMesh.new()
@@ -80,7 +88,15 @@ class Raising extends Node3D:
 		threads.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		threads.top_level = true
 		add_child(threads)
+	func begins() -> void:
+		var me: Vector3 = arena.player.position
+		var all: Array = arena.get_tree().get_nodes_in_group("bodies").filter(func(b: Node3D) -> bool: return b.can_rise() and b.parts[0].position.distance_to(me) < FAR and absf(b.parts[0].position.y - me.y) < 3)
+		all.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.parts[0].position.distance_to(me) < b.parts[0].position.distance_to(me))
+		for b: Node3D in all.slice(0, MANY):
+			bodies[b] = Revival.new(b)
 		var spots := spots_near(arena, MANY - bodies.size())
+		if arena.coop:
+			arena.coop.net.tell("lifts", [bodies.keys().map(func(b: Node3D) -> Array: return [b.tag, bodies[b].base, bodies[b].facing]), spots])
 		for at: Vector3 in spots:
 			var one: Enemy = arena.make_enemy(["walker", "walker", "runner"].pick_random())
 			one.position = at
@@ -89,6 +105,8 @@ class Raising extends Node3D:
 			one.position = at + Vector3.DOWN * Enemy.DEPTH * one.size
 			one.ground = at.y
 			one.haste = 1.3
+			if arena.coop:
+				arena.coop.born(one, arena.coop.net.me, -1)
 			arena.Feud.befriend(one)
 			diggers.append([one, at])
 	# Open floor around you, not right under your feet.
@@ -111,7 +129,8 @@ class Raising extends Node3D:
 		return out
 	func _process(delta: float) -> void:
 		t += delta / TAKES
-		var tip: Vector3 = from.call()
+		if from.is_valid(): # the friend is still there
+			tip = from.call()
 		var n := 0
 		for b: Variant in bodies:
 			if is_instance_valid(b) and b.can_rise():
@@ -121,18 +140,25 @@ class Raising extends Node3D:
 		for d: Array in diggers:
 			thread(n, tip, d[1] + Vector3.UP * 0.2)
 			n += 1
-		if t < 1:
+		if t < ends():
 			return
 		for b: Variant in bodies:
-			if is_instance_valid(b) and b.can_rise():
+			if shown == null and is_instance_valid(b) and b.can_rise():
 				arena.only_here(bodies[b].finish)
 				arena.Feud.befriend(b)
 			else:
 				bodies[b].drop()
 		queue_free()
 	func _exit_tree() -> void:
-		for b: Variant in bodies if t < 1 else {}:
+		for b: Variant in bodies if t < ends() else {}:
 			bodies[b].drop()
+	func ends() -> float:
+		return 1.0 if shown == null else 1.5 # a friend's machine says which body is up, and that takes a moment
+	# A friend's body has got up: nothing holds the body in the air any more.
+	func lets_rise(b: Enemy) -> void:
+		if bodies.has(b):
+			bodies[b].clean()
+			bodies.erase(b)
 	# From block to block, never the same way twice, thicker the longer the thread goes on.
 	func thread(n: int, a: Vector3, b: Vector3) -> void:
 		var side := (b - a).cross(Vector3.UP).normalized()
@@ -146,7 +172,10 @@ class Raising extends Node3D:
 # From now on the zombie is on the player's side.
 static func befriend(who: Enemy) -> void:
 	var arena: Node3D = who.arena
-	arena.uncount(who)
+	if arena.coop:
+		arena.coop.befriends(who)
+	else:
+		arena.uncount(who)
 	who.remove_from_group("enemies")
 	who.add_to_group("allies")
 	who.raised = true # no necromancer raises the friendly zombie again
@@ -155,6 +184,7 @@ static func befriend(who: Enemy) -> void:
 	who.points = 0
 	who.max_health = 100
 	who.health = 100
+	who.told = 100 # no friend has to hear of that
 	who.feud = new(who, null, true)
 	who.feud.place = who.get_tree().get_node_count_in_group("allies") * TAU / MANY
 	who.feud.marks()
@@ -292,6 +322,8 @@ func picks() -> void:
 	var best: Variant = null
 	var least := INF
 	for o: Enemy in arena.get_tree().get_nodes_in_group("enemies"):
+		if arena.coop and arena.coop.in_a_fist(o):
+			continue
 		if o.health <= 0 or o.rising > 0 or o.lurks or o.below > 0 or o.clutch or arena.player.holds.keeps(o) or absf(o.position.y - e.position.y) > 2.5 or o.kind in ["crow", "leech"] and o.position.y > e.position.y + 1:
 			continue
 		var from_you := o.position.distance_to(arena.player.position)
@@ -312,6 +344,8 @@ func picks() -> void:
 
 func angers(o: Enemy) -> void:
 	if not o.feud and o.health > 0 and o.rising <= 0 and not o.boss and not o.giant and not o.final and o.kind not in ["crow", "leech", "floater", "heap", "gargoyle"] and o.casting < 0:
+		if e.arena.coop and not e.arena.coop.turns_on(o, e): # the enemy hunts a friend, and the friend's machine moves the enemy
+			return
 		o.feud = new(o, e)
 
 # Towards there, and at any enemy there, tooth and nail.
@@ -374,7 +408,7 @@ func lands(on: Enemy) -> void:
 	on.hit_from = null
 	if on.health > 0:
 		on.stagger(way, 5.0)
-	e.arena.play("friend_blows", on.middle())
+	e.arena.play_for_all("friend_blows", on.middle())
 
 func takes(much: float, where: int, way: Vector3) -> void:
 	life -= much
@@ -385,13 +419,15 @@ func takes(much: float, where: int, way: Vector3) -> void:
 		e.wound(where, Vector3(randf_range(-0.08, 0.08), randf_range(-0.1, 0.12), -0.1), 28)
 	e.hit_from = null
 	e.jolt += Vector3(0.3, randf_range(-0.3, 0.3), 0)
-	e.arena.play("friend_hurt", e.middle())
+	e.arena.play_for_all("friend_hurt", e.middle())
 
 # Whatever held the friendly zombie together lets go.
 func falls() -> void:
 	var arena := e.arena
 	life = 0
 	bye = 0.0
+	if arena.coop:
+		arena.coop.unfriends(e)
 	if is_instance_valid(lamp):
 		lamp.queue_free()
 	e.remove_from_group("allies")
