@@ -49,6 +49,7 @@ The sound has to work on laptop speakers as well, where there's no deep bass and
 - Keep each gun's crack and outdoor reflections distinct. `REPORT` adds brief weight in the mids and bass and the action closing. Give the gun room over other sounds, and preserve gaps between bursts.
 - Keep `default_playback_type.web=0` for the World effects and master limiter. Rooftop sends two stereo returns through World. Contact keeps the grip and the scrape on the player's back clear when the player is nearly out. Contact shares World's volume and silence.
 - The player heard a quieter muffled SMG with Dead Man's Pillow. Give the pressure pop, escaping air and the bolt separate times, all over in 55 ms. No rooftop echo, even from a friend. Compare with `--fight=pillow`.
+- KABOOM starts `nuke` and `ringing` together at contact. Keep the pressure peak inside 10 ms. Leave the first quarter second of `ringing` silent, then fade the high tone through the 10.5 seconds the player needs to stand. Compare `--fight=open,crate,wall,kaboom`.
 - Keep the approach audible in lulls. `strain` plays as the next floor settles.
 
 ## Listening

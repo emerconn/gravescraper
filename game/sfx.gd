@@ -261,7 +261,7 @@ const LEVELS := {
 	ice_slide = 1.0, brittle = 2.0, retch = 2.0, belly_hand = 2.0, choke_back = 2.0, dig_out = 3.0, acid_meat = 2.0,
 	wrath = 3.0, procession = 1.0, dirge = 1.0, unearth = 3.0, restart_lung = 2.0, pounce = 2.0, spasm = 1.0,
 	twins = 1.0, hex = 1.0, curse_bite = 1.0, heavy_swing = 3.0, shoulder_charge = 4.0, belch = 1.0, grit = 1.0,
-	flinch = -19.0, sleeve = -32.0, forewarning = -23.0, vacancy = -19.0, backdraft = 2.0, ragged = 0.0,
+	flinch = -19.0, sleeve = -32.0, forewarning = -23.0, vacancy = -22.5, backdraft = 2.0, ragged = 0.0,
 	struggle_up = 2.0, collapse = 3.0, find_gun = 2.0, push_up = 0.0, cough = 5.0, cough_blood = 4.5,
 	blood_drop = -3.0, stand_up = 1.0, boot_catch = 1.0, aftershock = 5.0, slab = 6.0, duct = 4.0, rebar = 5.0,
 	flywheel = -17.5,
@@ -339,7 +339,7 @@ const LEVELS := {
 	stomp = 3.5, pound = 4.0, slam = 6.0,
 	grasp = 3.0, hoist = 3.5, hurl = 4.0, collision = 5.0,
 	run = -1.5, pant = -3.0, gasp = -2.0, exhale = -1.0, girder = -4.0,
-	coins = 3.5, nuke = 14.0, mag_out = -1.0, mag_in = 1.0, slide_back = 0.5, rack = 2.0, clack = 0.0, shell_in = -1.5, lock = -2.0, click = -3.5, spin = -1.0, rain = -18.0, thunder = 0.5,
+	coins = 3.5, nuke = 16.5, mag_out = -1.0, mag_in = 1.0, slide_back = 0.5, rack = 2.0, clack = 0.0, shell_in = -1.5, lock = -2.0, click = -3.5, spin = -1.0, rain = -18.0, thunder = 0.5,
 	gun_revolver = 10.0, gun_sawed_off = 10.0, gun_pistol = 9.0, step = -1.5, shuffle = 0.5, casing = -10.0, impact = 5.5, thud = 0.0, groan = -1.5, hit = 3.5, knell = 0.5,
 	headshot = 5.0, snarl = -1.0, scream = 0.0, slice = 2.5, kill = 0.5, gore = -2.5, chunk = 1.0, plop = -10.5, rip = 2.5, head = 3.5, chest = 3.5, crack = -4.0,
 	roar = 3.5, boom = 7.0, blast = 8.5, dig = 4.0, hurt = -6.5, gun_minigun = 5.5, gun_smg = 7.5, gun_rifle = 8.5, gun_nail_gun = 6.5, gun_freeze = 0.0,
@@ -530,10 +530,10 @@ static var last := {} # name: the variant played most recently
 # What each sound is made of. A list has variants, so repeats don't sound the same.
 static func recipes() -> Dictionary:
 	var r := {
-		ringing = {rate = 11025, loud = 0.55, drive = 1.0,
-			t = [[0.023, 10.9, 0.59, 2360, 1840, 0.43, 0.29], [0.08, 6.2, 0.28, 2348, 2010, 0.7, 0.64],
-				[4.36, 5.3, 0.12, 1582, 1440, 0.18, 0.67]],
-			n = [[0.02, 7.5, 0.38, 4470, 1350, 1420, 0.17, 0.51]]},
+		# The ring rises out of the pressure wave and dies as the player stands.
+		ringing = {rate = 16000, loud = 0.46, drive = 0.44,
+			t = [[0.26, 10.3, 0.91, 4016, 4008, 0.44, 0.2], [0.32, 7.2, 0.085, 4013, 4007, 0.64, 0.34]],
+			n = [[0.22, 4.7, 0.17, 6500, 3160, 3650, 0.35, 0.78]]},
 		heal = {rate = 32000, drive = 1.6, loud = 0.8, # a sharp breath in, then warmth that melts away
 			n = [[0, 0.32, 0.8, 1200, 5200, 700, 0.2, 3]],
 			t = [[0.16, 1.9, 0.7, 330, 392, 0.03, 3.2], [0.24, 1.9, 0.6, 494, 587, 0.03, 3.2], [0.32, 1.9, 0.5, 659, 784, 0.03, 3]],
@@ -914,19 +914,18 @@ static func boot() -> Dictionary:
 			[toe, 0.01, 0.45, vary(5000), 2000, 500, 0.0004, 280], [toe, 0.035, 0.3, vary(1100), 400, 120, 0.001, 95]],
 		t = [[0, 0.08, 1.0, vary(150), 62, 0.001, 48]]}
 
-# The whole floor going up at once: a crack, a wall of sound, and then the city handing the sound back, further away each time.
+# Air hitting the chest, followed by successive fronts of falling pressure.
 static func cataclysm() -> Dictionary:
-	var r := {rate = 22050, drive = 4.5, loud = 0.95,
-		n = [[0, 0.08, 1.74, 9000, 1150, 310, 0.0001, 48], [0, 1.5, 1.5, 2200, 160, 50, 0.0003, 3.2], [0.1, 4.6, 0.55, 600, 90, 35, 0.25, 0.75], [0.25, 2.6, 0.2, 4500, 900, 700, 0.12, 1.8]],
-		t = [[0, 1.5, 1.6, 95, 26, 0.001, 2.6], [0, 0.4, 0.8, 260, 60, 0.001, 9],
-			[0.018, 0.245, 0.86, 177, 44, 0.001, 15]], echo = []}
-	var at := 0.38
-	var loud := 0.29
-	for i in 7:
-		r.echo.append([at, loud])
-		at += randf_range(0.34, 0.62) + i * 0.05
-		loud *= 0.66
-	return r
+	return {drive = 5.4,
+		n = [[0, 0.094, 1.63, 11100, 1410, 360, 0.0001, 57],
+			[0, 0.42, 1.78, 3800, 610, 121, 0.0003, 6.9],
+			[0.018, 1.54, 1.85, 1280, 255, 86, 0.014, 2.15],
+			[0.16, 2.8, 1.23, 676, 123, 54, 0.083, 1.16],
+			[0.07, 5.1, 1.34, 230, 48, 28, 0.16, 0.63],
+			[0.83, 5.2, 0.7, 115, 47, 25, 0.55, 0.65]],
+		t = [[0, 0.16, 1.68, 501, 128, 0.0002, 21], [0, 0.46, 2.58, 170, 53, 0.001, 7],
+			[0.017, 0.89, 1.61, 96, 34, 0.003, 4.4], [0.087, 1.46, 0.64, 77, 39, 0.062, 2.13]],
+		echo = [[0.117, 0.21], [0.36, 0.21], [0.71, 0.15], [1.39, 0.08]]}
 
 # An explosion: slower and lower than a gun, so the explosion is heard under a gun, then debris coming down.
 static func detonation() -> Dictionary:
