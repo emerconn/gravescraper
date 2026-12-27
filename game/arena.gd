@@ -379,9 +379,7 @@ func warm_up() -> void:
 	all.position.z = -1
 	all.scale = Vector3.ONE * 0.005
 	get_viewport().get_camera_3d().add_child(all) # yours, or the one in your grave
-	for id: String in Guns.ALL:
-		all.add_child(Guns.model(id))
-		all.add_child(Guns.model(id, 1))
+	all.add_child(Guns.model("pistol")) # all of them are made of the same (forge.gd), and only the glass isn't
 	for kind: String in Enemy.KINDS:
 		var e := make_enemy(kind)
 		e.process_mode = PROCESS_MODE_DISABLED
@@ -560,6 +558,7 @@ func warm_up() -> void:
 		await get_tree().process_frame
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("window.uncover && uncover()", true)
+	Guns.make_ahead()
 	if is_instance_valid(veil):
 		var fades := veil.create_tween()
 		fades.tween_property(veil.get_child(0), "modulate:a", 0.0, 0.6)
@@ -1250,8 +1249,9 @@ static func merge(root: Node3D) -> MeshInstance3D:
 						to[5].append(across / 2)
 						to[6].append_array([way.x, way.y, way.z, w])
 			else:
+				var forged: bool = m.material_override.how.has("forged") # there they say how it shines
 				for i in many:
-					to[2].append(Vector2.ZERO)
+					to[2].append(from[Mesh.ARRAY_TEX_UV][i] if forged else Vector2.ZERO)
 					to[5].append(-Vector2.ONE)
 					to[6].append_array([1.0, 0.0, 0.0, 1.0])
 		elif from[Mesh.ARRAY_TEX_UV] != null:
@@ -2783,6 +2783,8 @@ func toss(what: MeshInstance3D, speed: Vector3, landing := "mag_drop") -> RigidB
 	m.material_override = what.material_override
 	m.scale = size
 	m.position = -box.get_center() * size
+	for more in what.get_children(): # what's fitted to it
+		m.add_child(more.duplicate())
 	b.add_child(m)
 	b.transform = Transform3D(from.basis.orthonormalized(), from * box.get_center())
 	b.linear_velocity = speed

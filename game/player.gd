@@ -991,7 +991,7 @@ func empty_out(id: String) -> void:
 		puff(mag.global_position, 6, 0.028)
 	if arena.coop:
 		arena.coop.net.tell("falls", ["shells", 0, basis * (Vector3(-0.1, 1.5, -0.2) if pop else Vector3(-0.1, 0, -0.2)) + velocity])
-	for mesh: Mesh in Armory.empties(id, Color(weapon().stats.glow), weapon().level):
+	for mesh: Mesh in Guns.empties(id, weapon().level):
 		var one := MeshInstance3D.new()
 		one.mesh = mesh
 		mag.add_child(one)

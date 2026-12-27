@@ -29,6 +29,7 @@ uniform float wet = 0.0;
 uniform float flesh = 0.0; // 1: it's somebody, and COLOR.a says what it's the colour of (tint.gd)
 uniform float like = 0.0; // or this says it, for something that's all one thing
 uniform float frost = 0.0; // 1: ice (ice.gd)
+uniform float forged = 0.0; // 1: a gun in small blocks, each of which says what it's made of (forge.gd)
 uniform vec4 pale : source_color = vec4(1.0); // this one's own skin,
 uniform vec4 dyed : source_color = vec4(1.0); // and cloth
 varying vec2 at;
@@ -106,7 +107,7 @@ void vertex() {
 	}
 	right = mat3(VIEW_MATRIX) * right;
 	under = mat3(VIEW_MATRIX) * under;
-	if (frost > 0.5) {
+	if (frost > 0.5 || forged > 0.5) {
 		in_face = UV;
 	}
 }
@@ -166,6 +167,12 @@ void fragment() {
 		NORMAL = normalize(NORMAL + (right * slope.x + under * slope.y) * 1.2);
 	}
 	vec3 shine = emission.rgb * emission_energy_multiplier;
+	if (forged > 0.5) {
+		paint *= COLOR.rgb; // written as you see it, or there would be only three kinds of black
+		metal = max(in_face.x, 0.0); // less than 0: how much it glows
+		rough = in_face.y;
+		shine += paint * max(-in_face.x, 0.0);
+	}
 	if (flesh > 0.5) {
 		vec2 p = at * PORE, c = floor(p), q = c / PORE;
 		float far = clamp(length(fwidth(p)) * 0.75 - 0.3, 0.0, 1.0); // too small to see from there

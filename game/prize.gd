@@ -43,10 +43,7 @@ static func wonders() -> Array:
 # The gun by itself. Its back end is stuck in something, and what you know it by, the muzzle or the blade, points out along z.
 func build() -> void:
 	var it := Guns.model(weapon, gun.get("level", 0), false, gun.get("fit", ""))
-	var size := AABB()
-	for m: MeshInstance3D in it.find_children("*", "MeshInstance3D", true, false):
-		var box: AABB = m.get_parent().transform * m.transform * m.get_aabb()
-		size = size.merge(box) if size else box
+	var size := Guns.extent(it)
 	var big := minf(LONG / size.size.z, 2.0)
 	it.transform = Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * big), Vector3(0, -size.get_center().y, size.end.z) * big + Vector3.FORWARD * 0.14) # that far in
 	look.add_child(it)

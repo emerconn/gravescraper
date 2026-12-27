@@ -522,7 +522,7 @@ func lets_fall(what: String, i: int, speed: Vector3) -> void:
 	if what == "shells":
 		var mag: Node3D = gun.get_node_or_null("mag") if gun else null
 		var id := held.get_slice(" ", 0)
-		for mesh: Mesh in Armory.empties(id, Color(stats.glow), int(held.get_slice(" ", 1))) if mag else []:
+		for mesh: Mesh in Guns.empties(id, int(held.get_slice(" ", 1))) if mag else []:
 			var one := MeshInstance3D.new()
 			one.mesh = mesh
 			mag.add_child(one)

@@ -15,6 +15,7 @@ const Arena := preload("res://game/arena.gd")
 const Armory := preload("res://game/armory.gd")
 const Lens := preload("res://game/lens.gd")
 const Fits := preload("res://game/fits.gd")
+const Gore := preload("res://game/gore.gd")
 const MAX_LEVEL := 2
 # What you look through once a gun is Pack-a-Punched. fov: how far it zooms. eye: how close you hold it.
 const OPTICS := {smg = "holo", rifle = "acog", revolver = "acog", nail_gun = "dot", crossbow = "dot", tesla = "holo", freeze = "dot"}
@@ -133,10 +134,7 @@ static func for_floor(n: int, rng: RandomNumberGenerator) -> String:
 # A gun lying on its side, this long and centred, for showing off.
 static func displayed(id: String, level: int, long: float, most := 1.8, fit := "", high := 9.0) -> Node3D:
 	var gun := model(id, level, false, fit)
-	var size := AABB()
-	for m: MeshInstance3D in gun.find_children("*", "MeshInstance3D", true, false):
-		var at: AABB = m.get_parent().transform * m.transform * m.get_aabb()
-		size = size.merge(at) if size else at
+	var size := extent(gun)
 	var flat := Basis(Vector3.BACK, PI / 2) if size.size.x > size.size.y else Basis.IDENTITY # a crossbow lies with its back to the wall
 	var turned := Transform3D(flat, Vector3.ZERO) * size
 	var big := minf(minf(most, long / turned.size.z), minf(long * 0.75, high) / turned.size.y)
@@ -173,12 +171,13 @@ static func upgrade(id: String, level: int) -> Array[String]:
 	lines.append(", ".join(changes))
 	return lines
 
-static var built := {} # one of each, for copying. Making one from its parts takes as long as a whole frame
+static var built := {} # [gun, level, hands, attachment]: one of each, for copying
+static var made := {} # [gun or attachment, level]: the meshes of its groups. Cutting them out of small blocks (forge.gd) takes longer than a frame
 
 static func model(id: String, level := 0, hands := true, fit := "") -> Node3D:
 	var key := [id, level, hands, fit]
 	if key not in built and hands:
-		built[key] = assemble(id, level, true, fit)
+		built[key] = assemble(id, level, fit)
 	elif key not in built: # the same one, let go of
 		built[key] = model(id, level, true, fit)
 		for hand: String in ["left", "right", "fresh"]:
@@ -186,20 +185,98 @@ static func model(id: String, level := 0, hands := true, fit := "") -> Node3D:
 				built[key].get_node(hand).free()
 	return built[key].duplicate()
 
-static func assemble(id: String, level: int, hands: bool, fit := "") -> Node3D:
-	var stats: Dictionary = make(id, level).stats
-	var glow := Color(stats.glow)
-	var root := Armory.model(id, glow, level, hands, FITS[fit] if fit else {})
-	if stats.get("mode") not in ["swing", "draw"] and not stats.has("dual"):
+static func assemble(id: String, level: int, fit := "") -> Node3D:
+	var gun := meshes(id, level)
+	var root := Armory.model(id, level, gun, meshes(fit, level) if fit else {}, FITS[fit] if fit else {})
+	if "sights" in gun:
+		var about := sights_of(id, level)
 		var sights := Node3D.new()
 		sights.name = "sights"
+		sights.add_child(Armory.shown(gun.sights))
+		sights.get_child(0).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if about.has("lens"):
+			sights.add_child(glass(about.optic, about.lens[0], about.lens[1]))
 		root.add_child(sights)
-		add_sight(root, sights, id, stats, OPTICS.get(id, "iron") if level else "iron", glow, level)
-		Arena.merge(sights).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if sights.has_meta("lens"):
-			sights.add_child(sights.get_meta("lens"))
-			sights.remove_meta("lens")
+		root.set_meta("sight", about.sight)
+		root.set_meta("optic", about.optic)
+		if about.has("front"):
+			root.set_meta("front", about.front)
 	return root
+
+# The meshes of a gun or an attachment. Whatever wasn't made ahead is made now, and that's a late frame.
+static func meshes(id: String, level: int) -> Dictionary:
+	if [id, level] not in made:
+		keep([id, level], Gore.alone(forge.bind(id, level)))
+	return made[[id, level]]
+
+static func keep(key: Array, all: Dictionary) -> void:
+	if key in made:
+		return
+	made[key] = Armory.meshes(all)
+	for n: String in all:
+		if n.begins_with("glove"):
+			Armory.gloves[n] = made[key][n]
+			made[key].erase(n)
+
+# Everything there is to cut, on another thread: only looks things up, and touches nothing.
+static func forge(id: String, level: int) -> Dictionary:
+	if id in FITS:
+		var gun: String = FITS[id].gun
+		var pivots: Dictionary = FITS[id].get("pivots", {}).duplicate()
+		for part: Array in Armory.MODELS[gun].parts: # what the gun has as well lies where the gun's own is
+			var n: String = part[3] if part.size() > 3 and part[3] else "body"
+			pivots[n] = Armory.MODELS[gun].get("pivots", {}).get(n, Vector3.ZERO)
+		return Armory.Forge.build(FITS[id].parts, pivots, Color(make(gun, level).stats.glow), level, FITS[id].get("cell", Armory.Forge.CELL))
+	var look: Dictionary = Armory.MODELS[id]
+	var parts: Array = look.parts + (look.get("second", []) if level > 1 else [])
+	parts += sights_of(id, level).get("parts", [])
+	if look.get("reload", {}).has("mag") and look.get("events", []).any(func(e: Array) -> bool: return e[1] == "shells"):
+		parts += Armory.empties_of(id)
+	if id == "bow" and level > 1:
+		parts += Armory.links()
+	var all: Dictionary = Armory.Forge.build(parts, look.get("pivots", {}), Color(make(id, level).stats.glow), level, look.get("cell", Armory.Forge.CELL))
+	for how: Array in Armory.grips(id) if level == 0 else []: # and the hands that hold it
+		all[Armory.glove(how[0], how[1], how[2])] = Armory.sew(how[0], how[1], how[2])
+	return all
+
+# Makes the rest while nobody waits for it, one after another on the other thread: what you find on the first floors first. Not in the
+# tests, which would do nothing else for a second each.
+static func make_ahead() -> void:
+	if Gore.at_once or DisplayServer.get_name() == "headless":
+		return
+	var todo := []
+	for level in MAX_LEVEL + 1:
+		for id: String in ALL.keys() + FITS.keys():
+			if [id, level] not in made:
+				todo.append([id, level])
+	next_of(todo)
+
+static func next_of(todo: Array) -> void:
+	while todo and todo[0] in made:
+		todo.pop_front()
+	if todo:
+		var key: Array = todo.pop_front()
+		Gore.later(forge.bind(key[0], key[1]), func(all: Dictionary) -> void:
+			keep(key, all)
+			next_of(todo))
+
+# The empties a gun throws out, each a mesh.
+static func empties(id: String, level: int) -> Array:
+	var gun := meshes(id, level)
+	return gun.keys().filter(func(n: String) -> bool: return n.begins_with("empty")).map(func(n: String) -> Mesh: return gun[n])
+
+# How big something is, with all that's in it.
+static func extent(of: Node3D) -> AABB:
+	var size := AABB()
+	for m: MeshInstance3D in of.find_children("*", "MeshInstance3D", true, false):
+		var at := Transform3D.IDENTITY
+		var up: Node3D = m
+		while up != of:
+			at = up.transform * at
+			up = up.get_parent()
+		var box := at * m.get_aabb()
+		size = size.merge(box) if size else box
+	return size
 
 # How much of its damage is left this far away. It drops quickly at first.
 static func at_range(stats: Dictionary, far: float) -> float:
@@ -215,12 +292,15 @@ static func top_at(id: String, z: float) -> float:
 			top = maxf(top, part[2].y + part[1].y / 2)
 	return top
 
-# Leaves "sight" on the model: the point you look through, and "optic": what kind it is.
-static func add_sight(root: Node3D, on: Node3D, id: String, stats: Dictionary, kind: String, glow: Color, level: int) -> void:
-	var add := func(size: Vector3, at: Vector3, mat: Material, turn := 0.0) -> void:
-		var m := Arena.mesh_box(size, mat, at)
-		m.rotation.z = turn
-		on.add_child(m)
+# What you aim with: the boxes it's made of, "sight": the point you look through, "optic": what kind it is, and its glass if it has one.
+static func sights_of(id: String, level: int) -> Dictionary:
+	var stats: Dictionary = make(id, level).stats
+	if stats.get("mode") in ["swing", "draw"] or stats.has("dual"):
+		return {}
+	var kind: String = OPTICS.get(id, "iron") if level else "iron"
+	var made_of := []
+	var add := func(size: Vector3, at: Vector3, code: String, turn := 0.0) -> void:
+		made_of.append([code, size, at, "sights", Vector3(0, 0, turn)])
 	var front: float = stats.muzzle + (0.03 if id != "pistol" else 0.11)
 	var back := 0.02 if id != "gravity" else 0.13
 	while top_at(id, front) < -0.5: # some have nothing in the middle at the front, and it has to stand on something
@@ -229,50 +309,47 @@ static func add_sight(root: Node3D, on: Node3D, id: String, stats: Dictionary, k
 	for i in 12: # clear of everything between the sights
 		line = maxf(line, top_at(id, lerpf(front, back, i / 11.0)))
 	var deck := maxf(top_at(id, back), 0)
-	var black := Armory.material("k", glow, 0)
-	var lit := Armory.material("g", glow, level)
-	var steel := Armory.material("d", glow, 0)
+	var all := {parts = made_of, optic = kind}
 	if kind == "iron":
-		line = add_irons(add, IRONS.get(id, "post"), line, front, back, top_at(id, front), deck, glow, level)
-		root.set_meta("front", front)
+		line = add_irons(add, IRONS.get(id, "post"), line, front, back, top_at(id, front), deck)
+		all.front = front
 	else:
 		back = -0.06
-		line = add_optic(add, on, kind, maxf(line, deck), deck, back, glow, level)
-	root.set_meta("sight", Vector3(0, line, back))
-	root.set_meta("optic", kind)
+		line = add_optic(add, all, kind, maxf(line, deck), deck, back)
+	all.sight = Vector3(0, line, back)
+	return all
 
 # line: how high the gun is between them, so nothing is in the way. foot and deck: what they stand on, front and back.
 # Returns the height you look along.
-static func add_irons(add: Callable, kind: String, line: float, front: float, back: float, foot: float, deck: float, glow: Color, level: int) -> float:
-	var look := func(code: String) -> Material: return Armory.material(code, glow, level if code == "g" else 0)
-	var black: Material = look.call("k")
-	var steel: Material = look.call("d")
-	var lit: Material = look.call("g")
-	var stem := func(x: float, z: float, from: float, to: float, wide: float, mat: Material) -> void:
+static func add_irons(add: Callable, kind: String, line: float, front: float, back: float, foot: float, deck: float) -> float:
+	var black := "k"
+	var steel := "d"
+	var lit := "g"
+	var stem := func(x: float, z: float, from: float, to: float, wide: float, mat: String) -> void:
 		add.call(Vector3(wide, to - from + 0.004, 0.012), Vector3(x, (from + to) / 2 - 0.002, z), mat)
-	var ring := func(y: float, z: float, radius: float, thick: float, mat: Material) -> void:
+	var ring := func(y: float, z: float, radius: float, thick: float, mat: String) -> void:
 		for k in 8:
 			var way := Vector2.from_angle(TAU * k / 8)
 			add.call(Vector3(thick, radius * 0.83 + thick * 0.4, 0.01), Vector3(way.x * radius, y + way.y * radius, z), mat, TAU * k / 8)
-	var notch := func(high: float, wide: float, mat: Material) -> void:
+	var notch := func(high: float, wide: float, mat: String) -> void:
 		for side: float in [-1, 1]:
 			add.call(Vector3(0.013, high - deck + 0.008, 0.014), Vector3(side * wide, (high + deck) / 2 + 0.002, back), mat)
 		add.call(Vector3(wide * 2 + 0.013, maxf(high - deck - 0.012, 0.004), 0.014), Vector3(0, (high - 0.012 + deck) / 2, back), mat)
 	match kind:
 		"bead": # brass, and nothing at the back but a groove
 			line += 0.01
-			stem.call(0, front, foot, line, 0.005, look.call("b"))
-			add.call(Vector3(0.012, 0.012, 0.012), Vector3(0, line, front), look.call("b"))
+			stem.call(0, front, foot, line, 0.005, "b")
+			add.call(Vector3(0.012, 0.012, 0.012), Vector3(0, line, front), "b")
 			for side: float in [-1, 1]:
-				add.call(Vector3(0.01, 0.01, 0.06), Vector3(side * 0.015, deck + 0.003, back), look.call("s"))
+				add.call(Vector3(0.01, 0.01, 0.06), Vector3(side * 0.015, deck + 0.003, back), "s")
 		"ramp": # up to a red blade
 			line += 0.02
 			for k in 5:
-				add.call(Vector3(0.012, (line - foot) * (5 - k) / 6.0, 0.016), Vector3(0, foot + (line - foot) * (5 - k) / 12.0, front + k * 0.015), look.call("s"))
-			add.call(Vector3(0.007, 0.012, 0.018), Vector3(0, line - 0.005, front), Arena.glow(Color("ff3a2a"), 1.6))
+				add.call(Vector3(0.012, (line - foot) * (5 - k) / 6.0, 0.016), Vector3(0, foot + (line - foot) * (5 - k) / 12.0, front + k * 0.015), "s")
+			add.call(Vector3(0.007, 0.012, 0.018), Vector3(0, line - 0.005, front), "!ff3a2a 1.6")
 			for side: float in [-1, 1]:
-				add.call(Vector3(0.02, line - deck + 0.004, 0.022), Vector3(side * 0.0165, (line + deck) / 2, back), look.call("s"))
-			add.call(Vector3(0.05, line - deck - 0.01, 0.022), Vector3(0, (line + deck) / 2 - 0.006, back), look.call("s"))
+				add.call(Vector3(0.02, line - deck + 0.004, 0.022), Vector3(side * 0.0165, (line + deck) / 2, back), "s")
+			add.call(Vector3(0.05, line - deck - 0.01, 0.022), Vector3(0, (line + deck) / 2 - 0.006, back), "s")
 		"ring": # a post between two ears, through a peephole
 			line += 0.032
 			stem.call(0, front, foot, line, 0.006, black)
@@ -294,13 +371,13 @@ static func add_irons(add: Callable, kind: String, line: float, front: float, ba
 			stem.call(0, back, deck, line - 0.013, 0.016, black)
 		"frame": # for hanging doors straight: a yellow frame, and a spirit level
 			line += 0.03
-			stem.call(0, front, foot, line - 0.02, 0.014, look.call("y"))
+			stem.call(0, front, foot, line - 0.02, 0.014, "y")
 			for side: float in [-1, 1]:
-				add.call(Vector3(0.006, 0.05, 0.012), Vector3(side * 0.024, line, front), look.call("y"))
-				add.call(Vector3(0.054, 0.006, 0.012), Vector3(0, line + side * 0.024, front), look.call("y"))
+				add.call(Vector3(0.006, 0.05, 0.012), Vector3(side * 0.024, line, front), "y")
+				add.call(Vector3(0.054, 0.006, 0.012), Vector3(0, line + side * 0.024, front), "y")
 				add.call(Vector3(0.014, 0.003, 0.01), Vector3(side * 0.015, line, front), black)
 			notch.call(line - 0.012, 0.024, black)
-			add.call(Vector3(0.036, 0.009, 0.012), Vector3(0, line - 0.02, back), Arena.glow(Color("8dff3a"), 0.9))
+			add.call(Vector3(0.036, 0.009, 0.012), Vector3(0, line - 0.02, back), "!8dff3a 0.9")
 			for side: float in [-1, 1]:
 				add.call(Vector3(0.0015, 0.011, 0.013), Vector3(side * 0.006, line - 0.02, back), black)
 		"web": # off an anti-aircraft gun
@@ -315,27 +392,27 @@ static func add_irons(add: Callable, kind: String, line: float, front: float, ba
 			add.call(Vector3(0.009, 0.009, 0.009), Vector3(0, line - 0.006, back), lit)
 		"loop": # a turn of copper with a hot wire across it
 			line += 0.03
-			stem.call(0, front, foot, line - 0.024, 0.01, look.call("b"))
-			ring.call(line, front, 0.027, 0.006, look.call("u"))
+			stem.call(0, front, foot, line - 0.024, 0.01, "b")
+			ring.call(line, front, 0.027, 0.006, "u")
 			add.call(Vector3(0.05, 0.002, 0.004), Vector3(0, line, front), lit)
 			add.call(Vector3(0.002, 0.024, 0.004), Vector3(0, line - 0.014, front), lit)
 			for side: float in [-1, 1]:
-				stem.call(side * 0.02, back, deck, line - 0.004, 0.006, look.call("u"))
-				add.call(Vector3(0.012, 0.012, 0.012), Vector3(side * 0.02, line, back), look.call("b"))
+				stem.call(side * 0.02, back, deck, line - 0.004, 0.006, "u")
+				add.call(Vector3(0.012, 0.012, 0.012), Vector3(side * 0.02, line, back), "b")
 		"claws": # two at each end, and you aim between the tips
 			line += 0.04
 			for end: Array in [[front, foot, 0.013, 1.0], [back, deck, 0.021, 0.8]]:
 				for side: float in [-1, 1]:
 					var high: float = line - end[1]
-					add.call(Vector3(0.01, high * 0.62, 0.016), Vector3(side * (end[2] + 0.012), end[1] + high * 0.3, end[0]), look.call("o"), side * -0.35)
-					add.call(Vector3(0.008, high * 0.5, 0.012), Vector3(side * (end[2] + 0.009), end[1] + high * 0.76, end[0]), look.call("o"), side * 0.45)
+					add.call(Vector3(0.01, high * 0.62, 0.016), Vector3(side * (end[2] + 0.012), end[1] + high * 0.3, end[0]), "o", side * -0.35)
+					add.call(Vector3(0.008, high * 0.5, 0.012), Vector3(side * (end[2] + 0.009), end[1] + high * 0.76, end[0]), "o", side * 0.45)
 					add.call(Vector3(0.007, 0.007, 0.012), Vector3(side * end[2], line, end[0]), lit)
-				add.call(Vector3(end[2] * 2 + 0.03, 0.008, 0.02), Vector3(0, end[1] + 0.002, end[0]), look.call("d"))
+				add.call(Vector3(end[2] * 2 + 0.03, 0.008, 0.02), Vector3(0, end[1] + 0.002, end[0]), "d")
 		"fangs": # a peak of ice seen through a gap
 			line += 0.024
 			for side: float in [-1, 1]:
-				add.call(Vector3(0.008, line - foot + 0.01, 0.012), Vector3(side * 0.011, (line + foot) / 2 - 0.002, front), look.call("e"), side * 0.42)
-				add.call(Vector3(0.01, line - deck + 0.014, 0.014), Vector3(side * 0.023, (line + deck) / 2 + 0.002, back), look.call("e"), side * -0.3)
+				add.call(Vector3(0.008, line - foot + 0.01, 0.012), Vector3(side * 0.011, (line + foot) / 2 - 0.002, front), "e", side * 0.42)
+				add.call(Vector3(0.01, line - deck + 0.014, 0.014), Vector3(side * 0.023, (line + deck) / 2 + 0.002, back), "e", side * -0.3)
 			add.call(Vector3(0.005, 0.006, 0.013), Vector3(0, line - 0.001, front), lit)
 			add.call(Vector3(0.036, 0.008, 0.014), Vector3(0, deck + 0.003, back), steel)
 		_:
@@ -347,11 +424,11 @@ static func add_irons(add: Callable, kind: String, line: float, front: float, ba
 
 # What an optic is built of, with its glass (lens.gd) apart so that can glow. line: how high the gun is there, back: where you look
 # through. Returns the height of the middle.
-static func add_optic(add: Callable, on: Node3D, kind: String, line: float, deck: float, back: float, glow: Color, level: int) -> float:
-	var black := Armory.material("k", glow, 0)
-	var steel := Armory.material("d", glow, 0)
-	var lit := Armory.material("g", glow, level)
-	var tube := func(y: float, radius: float, thick: float, long: float, z: float, mat: Material) -> void: # round, or nearly
+static func add_optic(add: Callable, all: Dictionary, kind: String, line: float, deck: float, back: float) -> float:
+	var black := "k"
+	var steel := "d"
+	var lit := "g"
+	var tube := func(y: float, radius: float, thick: float, long: float, z: float, mat: String) -> void: # round, or nearly
 		for k in 12:
 			var way := Vector2.from_angle(TAU * k / 12)
 			add.call(Vector3(thick, (radius + thick) * 0.537, long), Vector3(way.x * (radius + thick / 2), y + way.y * (radius + thick / 2), z), mat, TAU * k / 12)
@@ -403,12 +480,15 @@ static func add_optic(add: Callable, on: Node3D, kind: String, line: float, deck
 			add.call(Vector3(0.007, 0.005, 0.016), Vector3(0, line + 0.054, back + 0.012), lit)
 			foot.call(line - 0.04, 0.034, 0.07)
 			at = back + 0.036
-	var glass := MeshInstance3D.new()
-	glass.name = "lens"
-	glass.mesh = QuadMesh.new()
-	glass.mesh.size = size * 2
-	glass.material_override = Lens.look(kind, false)
-	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	glass.position = Vector3(0, line, at)
-	on.set_meta("lens", glass)
+	all.lens = [size, Vector3(0, line, at)]
 	return line
+
+static func glass(kind: String, size: Vector2, at: Vector3) -> MeshInstance3D:
+	var pane := MeshInstance3D.new()
+	pane.name = "lens"
+	pane.mesh = QuadMesh.new()
+	pane.mesh.size = size * 2
+	pane.material_override = Lens.look(kind, false)
+	pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pane.position = at
+	return pane

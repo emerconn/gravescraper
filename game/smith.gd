@@ -1157,10 +1157,8 @@ static func thing(what: String, held: String, arena: Node3D) -> Node3D:
 				root.add_child(Arena.mesh_box(part[0], part[2], part[1]))
 			Arena.merge(root)
 		"urn":
-			for part: Array in Guns.FITS.urn.parts:
-				if part.size() > 3 and part[3] in ["urn", "ash"]:
-					root.add_child(Arena.mesh_box(part[1], Armory.material(part[0], Color.WHITE, 0), part[2] - Guns.FITS.urn.pivots.urn))
-			Arena.merge(root)
+			for n: String in ["urn", "ash"]:
+				root.add_child(Armory.shown(Guns.meshes("urn", 0)[n]))
 		"mark":
 			var m := MeshInstance3D.new()
 			m.mesh = Kit.Dart.made.mark

@@ -1,7 +1,7 @@
 extends RefCounted
 # What the guns look like and how they move: coffin wood, girder steel, bone, brass and gravestone. The numbers are in guns.gd.
 #
-# parts: [material, size, middle, group, turn]. Groups move on their own (slide, mag, drum ...); "" doesn't. The muzzle is towards -z.
+# parts: [what it's made of (STUFF in forge.gd), size, middle, group, turn, what's cut into it (forge.gd)]. Groups move on their own (slide, mag, drum ...); "" doesn't. The muzzle is towards -z.
 # pivots: what a group turns around. grip and fore: where the right and left hand hold it, and hands: how (see shape).
 # swap: for a gun whose new magazine is out before the old one is gone. from: in your hand. out: the old one leaves. home: the new one
 # is in. by: where you hold it.
@@ -11,25 +11,29 @@ extends RefCounted
 # your hands, "" is only a sound. Every sound belongs to something you see move at that moment.
 
 const Arena := preload("res://game/arena.gd")
+const Forge := preload("res://game/forge.gd")
+const Gore := preload("res://game/gore.gd")
+const Paint := preload("res://game/paint.gd")
+const MID := Forge.MID
 const NOCK := Vector3(-0.026, 0.022, -0.24) # where the tail of an arrow is on the bow, before you draw it
-const LOOKS := { # colour, how metallic, how rough
-	d = ["31363f", 0.55, 0.42], s = ["8d949c", 0.7, 0.32], k = ["17181b", 0.1, 0.7], w = ["5e3a1f", 0.0, 0.75], b = ["b98b3c", 0.75, 0.3], o = ["d3c7a3", 0.0, 0.7],
-	c = ["6b6250", 0.0, 0.95], y = ["c3921b", 0.15, 0.55], t = ["5b605b", 0.0, 0.95], u = ["a8562c", 0.75, 0.32], r = ["6e2018", 0.1, 0.6], e = ["d4ecf2", 0.0, 0.4], p = ["d8cdb6", 0.0, 0.95], v = ["6a0a08", 0.1, 0.35], x = ["b3261a", 0.0, 0.75],
-	glove = ["211c19", 0.0, 0.85], sleeve = ["3b3a2e", 0.0, 0.95], skin = ["b98a6c", 0.0, 0.8]}
-
+const HANDS := ["fist", "cup", "cup"] # right, left, and left while it's busy reloading
 const MODELS := {
 	pistol = {
 		hands = ["fist", "support", "cup"], pivots = {hammer = Vector3(0, 0.015, 0.085)}, grip = Vector3(0, -0.105, 0.045), fore = Vector3(-0.004, -0.13, 0.035),
 		parts = [
-			["d", Vector3(0.054, 0.046, 0.35), Vector3(0, 0.024, -0.1), "slide"], ["s", Vector3(0.056, 0.02, 0.066), Vector3(0, 0.034, -0.07), "slide"], ["s", Vector3(0.03, 0.03, 0.02), Vector3(0, 0.018, -0.278), "slide"],
-			["k", Vector3(0.057, 0.036, 0.006), Vector3(0, 0.024, 0.028), "slide"], ["k", Vector3(0.057, 0.036, 0.006), Vector3(0, 0.024, 0.042), "slide"], ["k", Vector3(0.057, 0.036, 0.006), Vector3(0, 0.024, 0.056), "slide"],
-			["g", Vector3(0.058, 0.006, 0.13), Vector3(0, 0.006, -0.17), "slide"],
-			["s", Vector3(0.048, 0.036, 0.3), Vector3(0, -0.019, -0.09)], ["k", Vector3(0.032, 0.02, 0.1), Vector3(0, -0.044, -0.18)],
-			["d", Vector3(0.014, 0.008, 0.084), Vector3(0, -0.082, -0.042)], ["d", Vector3(0.014, 0.048, 0.009), Vector3(0, -0.058, -0.085)], ["b", Vector3(0.009, 0.03, 0.009), Vector3(0, -0.052, -0.038)],
-			["k", Vector3(0.044, 0.155, 0.078), Vector3(0, -0.105, 0.042), "", Vector3(-0.2, 0, 0)], ["w", Vector3(0.052, 0.118, 0.056), Vector3(0, -0.102, 0.042), "", Vector3(-0.2, 0, 0)],
-			["b", Vector3(0.056, 0.064, 0.009), Vector3(0, -0.1, 0.042), "", Vector3(-0.2, 0, 0)], ["b", Vector3(0.056, 0.009, 0.034), Vector3(0, -0.088, 0.04), "", Vector3(-0.2, 0, 0)],
-			["s", Vector3(0.014, 0.034, 0.016), Vector3(0, 0.03, 0.088), "hammer"],
-			["s", Vector3(0.03, 0.14, 0.05), Vector3(0, -0.11, 0.043), "mag", Vector3(-0.2, 0, 0)], ["b", Vector3(0.046, 0.016, 0.084), Vector3(0, -0.19, 0.06), "mag", Vector3(-0.2, 0, 0)]],
+			["d", Vector3(0.054, 0.046, 0.35), Vector3(0, 0.024, -0.1), "slide", Vector3.ZERO, [["x", 28, 1, "#.#.#.#.#/#.#.#.#.#/#.#.#.#.#"], ["t", 2, 19, "####/####/####/####/####/####/####"], ["r", 19, 0, "#######/#######"], ["x", 3, 1, ".-./---/.-.", 4, 4], ["t", 1, 28, "k..k", 9, Vector2i(0, 1)], ["f", 1, 0, "kkkk"], ["b", 1, 1, "S..S"]]],
+			["s", Vector3(0.036, 0.024, 0.062), Vector3(0.007, 0.03, -0.07), "slide", Vector3.ZERO, [["t", 1, 1, "##/.."]]], # the chamber, down in there
+			["s", Vector3(0.03, 0.03, 0.06), Vector3(0, 0.02, -0.26), "slide", Vector3.ZERO, ["round", ["f", 1, 1, "@"]]],
+			["g", Vector3(0.058, 0.006, 0.05), Vector3(0, 0.006, -0.17), "slide"],
+			["s", Vector3(0.048, 0.036, 0.3), Vector3(0, -0.019, -0.09), "", Vector3.ZERO, [["l", 21, 0, "DDDDDDD/......D"], ["x", 24, 2, "D"], ["x", 4, 1, "#", 5, 3], ["x", 30, 1, "K"]]],
+			["k", Vector3(0.032, 0.02, 0.1), Vector3(0, -0.044, -0.18), "", Vector3.ZERO, [["x", 1, 1, "#", 5, 2]]],
+			["d", Vector3(0.014, 0.009, 0.084), Vector3(0, -0.082, -0.042)], ["d", Vector3(0.014, 0.048, 0.009), Vector3(0, -0.058, -0.085)], ["d", Vector3(0.014, 0.012, 0.012), Vector3(0, -0.076, -0.078)],
+			["b", Vector3(0.012, 0.018, 0.012), Vector3(0, -0.045, -0.032)], ["b", Vector3(0.012, 0.018, 0.009), Vector3(0, -0.061, -0.039)],
+			["s", Vector3(0.036, 0.012, 0.036), Vector3(0, -0.012, 0.074)], # over your hand, so the slide doesn't bite it
+			["k", Vector3(0.044, 0.155, 0.078), Vector3(0, -0.105, 0.042), "", Vector3(-0.2, 0, 0), [["b", 1, 3, "+++", 6, Vector2i(0, 2)], ["f", 1, 3, "+++", 6, Vector2i(0, 2)]]],
+			["w", Vector3(0.056, 0.128, 0.064), Vector3(0, -0.1, 0.042), "", Vector3(-0.2, 0, 0), [["x", 1, 3, "..B../..B../BBBBB/..B../..B../..B../..B.."], ["x", MID, 1, "S"], ["x", MID, -2, "S"]]],
+			["s", Vector3(0.014, 0.034, 0.016), Vector3(0, 0.03, 0.088), "hammer"], ["s", Vector3(0.014, 0.012, 0.016), Vector3(0, 0.05, 0.097), "hammer"],
+			["s", Vector3(0.03, 0.14, 0.05), Vector3(0, -0.11, 0.043), "mag", Vector3(-0.2, 0, 0), [["x", 2, 2, "b", 5, Vector2i(0, 2)]]], ["b", Vector3(0.046, 0.018, 0.084), Vector3(0, -0.19, 0.06), "mag", Vector3(-0.2, 0, 0), [["u", 1, 2, "#.#/.#./#.#"]]]],
 		reload = {
 			gun = [[0, Vector3.ZERO, Vector3.ZERO], [0.14, Vector3(-0.05, 0.05, 0.02), Vector3(0.42, 0.35, -0.55)], [0.48, Vector3(-0.05, 0.03, 0.03), Vector3(0.36, 0.3, -0.5)], [0.56, Vector3(-0.05, 0.075, 0.02), Vector3(0.48, 0.32, -0.5)], [0.72, Vector3(-0.03, 0.02, 0.04), Vector3(0.2, 0.15, 0.2)], [0.84, Vector3(-0.02, 0.01, 0.0), Vector3(-0.05, 0.1, 0.12)], [1, Vector3.ZERO, Vector3.ZERO]],
 			left = [[0, Vector3.ZERO, Vector3.ZERO], [0.2, Vector3(-0.08, -0.4, 0.2), Vector3(0.3, 0, 0)], [0.4, Vector3(-0.03, -0.34, 0.14), Vector3(0.3, 0, 0)], [0.53, Vector3(0, -0.09, 0.02), Vector3.ZERO], [0.6, Vector3(0, -0.09, 0.02), Vector3.ZERO], [0.72, Vector3(0, 0.18, 0.02), Vector3(0, 0, -0.4)], [0.8, Vector3(0, 0.18, 0.09), Vector3(0, 0, -0.4)], [0.86, Vector3(-0.05, 0.14, 0.12), Vector3(0, 0, -0.4)], [1, Vector3.ZERO, Vector3.ZERO]],
@@ -40,15 +44,21 @@ const MODELS := {
 	sawed_off = {
 		pivots = {barrels = Vector3(0, -0.03, -0.02), mag = Vector3(0, -0.03, -0.02), hammer = Vector3(0, 0.02, 0.04)}, grip = Vector3(0, -0.085, 0.1), fore = Vector3(0, -0.055, -0.24),
 		parts = [
-			["d", Vector3(0.05, 0.05, 0.46), Vector3(-0.0265, 0.022, -0.27), "barrels"], ["d", Vector3(0.05, 0.05, 0.46), Vector3(0.0265, 0.022, -0.27), "barrels"], ["k", Vector3(0.032, 0.032, 0.012), Vector3(-0.0265, 0.022, -0.498), "barrels"], ["k", Vector3(0.032, 0.032, 0.012), Vector3(0.0265, 0.022, -0.498), "barrels"],
-			["s", Vector3(0.012, 0.012, 0.44), Vector3(0, 0.05, -0.27), "barrels"], ["b", Vector3(0.112, 0.056, 0.018), Vector3(0, 0.022, -0.46), "barrels"], ["b", Vector3(0.112, 0.056, 0.014), Vector3(0, 0.022, -0.32), "barrels"],
-			["w", Vector3(0.088, 0.05, 0.22), Vector3(0, -0.024, -0.23), "barrels"], ["c", Vector3(0.094, 0.056, 0.05), Vector3(0, -0.024, -0.2), "barrels"], ["c", Vector3(0.093, 0.055, 0.03), Vector3(0, -0.024, -0.27), "barrels"],
+			["d", Vector3(0.05, 0.05, 0.46), Vector3(-0.0265, 0.022, -0.27), "barrels", Vector3.ZERO, ["round", ["f", 1, 1, ".@./@@@/.@."], ["l", 8, 2, "--.-.--.", 5, 7], ["t", 2, 8, "-/./-/-", 6, Vector2i(0, 7)]]],
+			["d", Vector3(0.05, 0.05, 0.46), Vector3(0.0265, 0.022, -0.27), "barrels", Vector3.ZERO, ["round", ["f", 1, 1, ".@./@@@/.@."], ["r", 8, 2, "--.-.--.", 5, 7], ["t", 2, 8, "-/./-/-", 6, Vector2i(0, 7)]]],
+			["s", Vector3(0.014, 0.014, 0.44), Vector3(0, 0.049, -0.27), "barrels"],
+			["b", Vector3(0.112, 0.058, 0.02), Vector3(0, 0.022, -0.46), "barrels", Vector3.ZERO, ["round"]], ["b", Vector3(0.112, 0.058, 0.02), Vector3(0, 0.022, -0.32), "barrels", Vector3.ZERO, ["round"]],
+			["w", Vector3(0.088, 0.05, 0.22), Vector3(0, -0.024, -0.23), "barrels", Vector3.ZERO, ["round", ["x", 1, 2, "#", 3, 2], ["x", -2, 2, "S"], ["u", MID, 3, "S"], ["u", MID, -4, "S"]]],
+			["c", Vector3(0.096, 0.058, 0.05), Vector3(0, -0.024, -0.2), "barrels", Vector3.ZERO, ["round"]], ["c", Vector3(0.094, 0.056, 0.03), Vector3(0, -0.024, -0.27), "barrels", Vector3.ZERO, ["round"]],
 			["g", Vector3(0.114, 0.012, 0.016), Vector3(0, 0.022, -0.39), "barrels"],
-			["r", Vector3(0.036, 0.036, 0.05), Vector3(-0.0265, 0.022, -0.045), "mag"], ["r", Vector3(0.036, 0.036, 0.05), Vector3(0.0265, 0.022, -0.045), "mag"], ["b", Vector3(0.04, 0.04, 0.012), Vector3(-0.0265, 0.022, -0.02), "mag"], ["b", Vector3(0.04, 0.04, 0.012), Vector3(0.0265, 0.022, -0.02), "mag"],
-			["s", Vector3(0.1, 0.085, 0.09), Vector3(0, 0.002, 0.036)], ["b", Vector3(0.104, 0.03, 0.05), Vector3(0, 0.0, 0.036)], ["s", Vector3(0.016, 0.034, 0.016), Vector3(-0.024, 0.055, 0.07), "hammer"], ["s", Vector3(0.016, 0.034, 0.016), Vector3(0.024, 0.055, 0.07), "hammer"],
-			["w", Vector3(0.06, 0.08, 0.13), Vector3(0, -0.03, 0.13), "", Vector3(-0.5, 0, 0)], ["w", Vector3(0.056, 0.12, 0.07), Vector3(0, -0.1, 0.16), "", Vector3(-0.4, 0, 0)], ["o", Vector3(0.06, 0.016, 0.08), Vector3(0, -0.16, 0.185), "", Vector3(-0.4, 0, 0)],
-			["o", Vector3(0.063, 0.036, 0.03), Vector3(0, -0.075, 0.15), "", Vector3(-0.4, 0, 0)], ["k", Vector3(0.0645, 0.01, 0.008), Vector3(0, -0.072, 0.142), "", Vector3(-0.4, 0, 0)],
-			["d", Vector3(0.014, 0.008, 0.09), Vector3(0, -0.085, 0.04)], ["b", Vector3(0.009, 0.03, 0.009), Vector3(0, -0.055, 0.03)], ["b", Vector3(0.009, 0.03, 0.009), Vector3(0, -0.055, 0.05)]],
+			["r", Vector3(0.036, 0.036, 0.05), Vector3(-0.0265, 0.022, -0.045), "mag", Vector3.ZERO, ["round"]], ["r", Vector3(0.036, 0.036, 0.05), Vector3(0.0265, 0.022, -0.045), "mag", Vector3.ZERO, ["round"]],
+			["b", Vector3(0.042, 0.042, 0.014), Vector3(-0.0265, 0.022, -0.02), "mag", Vector3.ZERO, ["round", ["b", 1, 1, ".s/s."]]], ["b", Vector3(0.042, 0.042, 0.014), Vector3(0.0265, 0.022, -0.02), "mag", Vector3.ZERO, ["round", ["b", 1, 1, ".s/s."]]],
+			["s", Vector3(0.1, 0.085, 0.09), Vector3(0, 0.002, 0.036), "", Vector3.ZERO, [["x", 3, 1, ".BBB./BB#BB/B###B/BB#BB/BB#BB/.B#B./.BBB."], ["x", 1, 1, "D"], ["x", 1, 7, "D"], ["x", 9, 7, "D"], ["t", 1, 1, "#..-..-..#/.#.------.#/#..-..-..#"], ["b", 1, 3, "#.......#/.#.....#./#.......#"]]], # a coffin on each side
+			["s", Vector3(0.016, 0.036, 0.018), Vector3(-0.024, 0.055, 0.07), "hammer"], ["s", Vector3(0.016, 0.036, 0.018), Vector3(0.024, 0.055, 0.07), "hammer"], ["s", Vector3(0.018, 0.012, 0.02), Vector3(-0.024, 0.074, 0.084), "hammer"], ["s", Vector3(0.018, 0.012, 0.02), Vector3(0.024, 0.074, 0.084), "hammer"],
+			["b", Vector3(0.016, 0.01, 0.06), Vector3(0, 0.048, 0.066)], ["b", Vector3(0.026, 0.01, 0.018), Vector3(0, 0.05, 0.098)], # the lever that opens it
+			["w", Vector3(0.06, 0.08, 0.13), Vector3(0, -0.03, 0.13), "", Vector3(-0.5, 0, 0), ["round", ["x", 2, 5, "S"]]], ["w", Vector3(0.056, 0.12, 0.07), Vector3(0, -0.1, 0.16), "", Vector3(-0.4, 0, 0), [["x", 1, 6, ".OOOO./OOOOOO/O##O##/OOOOOO/.OOOO./.O.O.O"], ["b", 1, 4, "#.#.#/.#.#./#.#.#/.#.#./#.#.#"]]], # a skull on the grip
+			["o", Vector3(0.062, 0.018, 0.08), Vector3(0, -0.16, 0.185), "", Vector3(-0.4, 0, 0), [["u", MID, MID, "k"]]],
+			["d", Vector3(0.014, 0.009, 0.09), Vector3(0, -0.085, 0.04)], ["d", Vector3(0.014, 0.05, 0.009), Vector3(0, -0.062, -0.006)], ["b", Vector3(0.012, 0.018, 0.012), Vector3(0, -0.047, 0.034)], ["b", Vector3(0.012, 0.016, 0.009), Vector3(0, -0.063, 0.028)], ["b", Vector3(0.012, 0.018, 0.012), Vector3(0, -0.047, 0.056)], ["b", Vector3(0.012, 0.016, 0.009), Vector3(0, -0.063, 0.05)]],
 		reload = { # breaks open, throws both out, thumbs two in, flicks shut
 			gun = [[0, Vector3.ZERO, Vector3.ZERO], [0.1, Vector3(-0.04, 0.04, 0.0), Vector3(0.35, 0.2, 0.25)], [0.18, Vector3(-0.05, 0.08, 0.06), Vector3(0.75, 0.25, 0.3)], [0.3, Vector3(-0.05, 0.05, 0.03), Vector3(0.55, 0.3, 0.2)], [0.74, Vector3(-0.05, 0.04, 0.03), Vector3(0.5, 0.3, 0.15)], [0.82, Vector3(-0.02, -0.04, 0.0), Vector3(0.1, 0.1, -0.3)], [0.87, Vector3(0, 0.06, 0.02), Vector3(0.45, 0, 0.1)], [1, Vector3.ZERO, Vector3.ZERO]],
 			barrels = [[0, Vector3.ZERO, Vector3.ZERO], [0.1, Vector3.ZERO, Vector3.ZERO], [0.17, Vector3.ZERO, Vector3(-1.05, 0, 0)], [0.22, Vector3.ZERO, Vector3(-0.9, 0, 0)], [0.8, Vector3.ZERO, Vector3(-0.9, 0, 0)], [0.86, Vector3.ZERO, Vector3.ZERO]],
@@ -60,16 +70,21 @@ const MODELS := {
 	smg = {
 		grip = Vector3(0, -0.1, 0.075), fore = Vector3(0, -0.05, -0.24),
 		parts = [
-			["d", Vector3(0.062, 0.072, 0.34), Vector3(0, 0, -0.05)], ["k", Vector3(0.046, 0.02, 0.3), Vector3(0, 0.044, -0.05)], ["s", Vector3(0.012, 0.008, 0.28), Vector3(0, 0.056, -0.05)],
-			["w", Vector3(0.056, 0.05, 0.16), Vector3(0, -0.012, -0.29)], ["b", Vector3(0.06, 0.054, 0.012), Vector3(0, -0.012, -0.225)], ["b", Vector3(0.06, 0.054, 0.012), Vector3(0, -0.012, -0.355)], ["k", Vector3(0.0585, 0.008, 0.1), Vector3(0, -0.005, -0.29)],
-			["s", Vector3(0.026, 0.026, 0.235), Vector3(0, 0.024, -0.33)], ["d", Vector3(0.036, 0.036, 0.05), Vector3(0, 0.024, -0.43)], ["k", Vector3(0.038, 0.01, 0.008), Vector3(0, 0.024, -0.42)], ["k", Vector3(0.038, 0.01, 0.008), Vector3(0, 0.024, -0.44)],
-			["k", Vector3(0.052, 0.07, 0.064), Vector3(0, -0.066, -0.11)], ["s", Vector3(0.034, 0.25, 0.046), Vector3(0, -0.18, -0.11), "mag"], ["k", Vector3(0.036, 0.008, 0.048), Vector3(0, -0.16, -0.11), "mag"], ["k", Vector3(0.036, 0.008, 0.048), Vector3(0, -0.2, -0.11), "mag"], ["k", Vector3(0.036, 0.008, 0.048), Vector3(0, -0.24, -0.11), "mag"], ["b", Vector3(0.044, 0.016, 0.058), Vector3(0, -0.308, -0.11), "mag"],
-			["k", Vector3(0.044, 0.135, 0.062), Vector3(0, -0.1, 0.075), "", Vector3(-0.2, 0, 0)], ["c", Vector3(0.05, 0.05, 0.068), Vector3(0, -0.1, 0.075), "", Vector3(-0.2, 0, 0)],
-			["d", Vector3(0.014, 0.008, 0.09), Vector3(0, -0.082, 0.0)], ["b", Vector3(0.009, 0.03, 0.009), Vector3(0, -0.052, 0.01)],
-			["s", Vector3(0.012, 0.012, 0.2), Vector3(-0.036, 0.0, 0.2)], ["s", Vector3(0.012, 0.012, 0.2), Vector3(0.036, 0.0, 0.2)], ["k", Vector3(0.09, 0.09, 0.018), Vector3(0, -0.02, 0.305)],
-			["s", Vector3(0.05, 0.014, 0.018), Vector3(-0.05, 0.022, -0.07), "bolt"], ["o", Vector3(0.026, 0.036, 0.036), Vector3(-0.082, 0.022, -0.07), "bolt"], ["b", Vector3(0.01, 0.026, 0.03), Vector3(-0.065, 0.022, -0.07), "bolt"], ["k", Vector3(0.0635, 0.018, 0.17), Vector3(0, 0.022, -0.02)],
-			["o", Vector3(0.024, 0.028, 0.024), Vector3(-0.045, -0.055, 0.03)], ["k", Vector3(0.026, 0.007, 0.018), Vector3(-0.045, -0.052, 0.029)], ["s", Vector3(0.004, 0.03, 0.004), Vector3(-0.045, -0.03, 0.03)],
-			["g", Vector3(0.0645, 0.008, 0.12), Vector3(0, -0.016, -0.12)]],
+			["d", Vector3(0.062, 0.072, 0.34), Vector3(0, 0, -0.05), "", Vector3.ZERO, [["l", 14, 1, "###############"], ["r", 14, 1, "@@@@@@/@@@@@@/bbbb.."], ["x", 1, 2, ">o713"], ["x", 26, 4, ".-.-.-.-./-.-.-.-.-/.-.-.-.-."], ["x", 34, 1, "S"], ["x", 34, 6, "S"], ["b", 0, 0, "......./.SSSSS./.S###S./.S#d#S./.S###S./.SSSSS."]]],
+			["k", Vector3(0.046, 0.03, 0.3), Vector3(0, 0.044, -0.05), "", Vector3.ZERO, [["t", 0, 1, "#####", 15, Vector2i(0, 2)]]],
+			["w", Vector3(0.056, 0.05, 0.16), Vector3(0, -0.012, -0.29), "", Vector3.ZERO, [["x", 2, 1, "##.##.##.##.##/##.##.##.##.##"], ["u", 1, 2, "#.../..#.", 3, Vector2i(0, 4)]]], ["b", Vector3(0.062, 0.056, 0.012), Vector3(0, -0.012, -0.225)], ["b", Vector3(0.062, 0.056, 0.012), Vector3(0, -0.012, -0.355)],
+			["s", Vector3(0.026, 0.026, 0.235), Vector3(0, 0.024, -0.33), "", Vector3.ZERO, ["round"]],
+			["d", Vector3(0.046, 0.034, 0.18), Vector3(0, 0.03, -0.315), "", Vector3.ZERO, [["t", 1, 1, "@.@/@.@/...", 6, Vector2i(0, 3)], ["x", 1, 1, "@@.", 6, 3]]], # full of holes, so the barrel in it can breathe
+			["d", Vector3(0.038, 0.038, 0.05), Vector3(0, 0.024, -0.43), "", Vector3.ZERO, [["f", 1, 1, "@@/@@"], ["t", 1, 1, "##/../##"], ["x", 1, 1, "#.#/#.#"]]],
+			["d", Vector3(0.052, 0.07, 0.064), Vector3(0, -0.066, -0.11), "", Vector3.ZERO, [["x", 1, 2, "+.+.+/+.+.+/+.+.+/+.+.+"]]],
+			["s", Vector3(0.036, 0.25, 0.046), Vector3(0, -0.18, -0.11), "mag", Vector3.ZERO, [["x", 1, 9, "###/.../...", 6, Vector2i(0, 3)], ["b", 1, 9, "bb/../..", 6, Vector2i(0, 3)]]], ["b", Vector3(0.046, 0.018, 0.058), Vector3(0, -0.308, -0.11), "mag"],
+			["k", Vector3(0.044, 0.135, 0.062), Vector3(0, -0.1, 0.075), "", Vector3(-0.2, 0, 0), [["b", 1, 3, "+++", 5, Vector2i(0, 2)]]], ["c", Vector3(0.052, 0.056, 0.07), Vector3(0, -0.1, 0.075), "", Vector3(-0.2, 0, 0), ["round"]],
+			["d", Vector3(0.014, 0.009, 0.09), Vector3(0, -0.082, 0.0)], ["d", Vector3(0.014, 0.05, 0.009), Vector3(0, -0.06, -0.046)], ["b", Vector3(0.012, 0.018, 0.012), Vector3(0, -0.045, 0.016)], ["b", Vector3(0.012, 0.018, 0.009), Vector3(0, -0.061, 0.009)],
+			["s", Vector3(0.014, 0.014, 0.2), Vector3(-0.036, 0.0, 0.2)], ["s", Vector3(0.014, 0.014, 0.2), Vector3(0.036, 0.0, 0.2)], ["d", Vector3(0.076, 0.012, 0.012), Vector3(0, 0, 0.24)],
+			["d", Vector3(0.09, 0.09, 0.012), Vector3(0, -0.02, 0.298)], ["k", Vector3(0.09, 0.09, 0.014), Vector3(0, -0.02, 0.309), "", Vector3.ZERO, [["b", 1, 1, "S......S/......../.######./......../.######./......../.######./S......S"]]],
+			["s", Vector3(0.05, 0.014, 0.018), Vector3(-0.05, 0.022, -0.07), "bolt"], ["o", Vector3(0.028, 0.036, 0.036), Vector3(-0.082, 0.022, -0.07), "bolt", Vector3.ZERO, [["l", 0, 0, ".../k.k/.../k.k"], ["b", 0, 1, "k.k/.k./kkk"]]], ["b", Vector3(0.01, 0.026, 0.03), Vector3(-0.065, 0.022, -0.07), "bolt"], # a knuckle
+			["o", Vector3(0.028, 0.028, 0.026), Vector3(-0.045, -0.055, 0.03), "", Vector3.ZERO, [["l", 0, 1, "#.#/.k."]]], ["s", Vector3(0.005, 0.03, 0.005), Vector3(-0.045, -0.03, 0.03)],
+			["g", Vector3(0.0645, 0.008, 0.05), Vector3(0, -0.02, -0.02)]],
 		reload = { # tears the old one out sideways, slaps the next one in, slaps the bolt
 			gun = [[0, Vector3.ZERO, Vector3.ZERO], [0.1, Vector3(-0.05, 0.05, 0.04), Vector3(0.3, 0.45, 0.5)], [0.2, Vector3(-0.03, 0.04, 0.05), Vector3(0.25, 0.5, 0.65)], [0.45, Vector3(-0.05, 0.03, 0.04), Vector3(0.35, 0.4, 0.45)], [0.52, Vector3(-0.05, 0.09, 0.03), Vector3(0.5, 0.4, 0.4)], [0.68, Vector3(-0.02, 0.02, 0.03), Vector3(0.15, 0.3, -0.5)], [0.78, Vector3(-0.02, 0.02, 0.07), Vector3(0.12, 0.22, -0.55)], [0.82, Vector3(-0.02, 0.03, 0.0), Vector3(0.05, 0.2, -0.4)], [1, Vector3.ZERO, Vector3.ZERO]],
 			mag = [[0, Vector3.ZERO, Vector3.ZERO], [0.12, Vector3.ZERO, Vector3.ZERO], [0.16, Vector3(-0.02, -0.1, 0.0), Vector3(0, 0, -0.2)], [0.17, Vector3(-0.1, -0.6, 0.1), Vector3.ZERO], [0.36, Vector3(-0.06, -0.3, 0.05), Vector3(0.2, 0, 0.2)], [0.5, Vector3.ZERO, Vector3.ZERO]],
@@ -251,83 +266,73 @@ const MODELS := {
 	},
 }
 
-static var mats := {}
+static var forged: Paint # what every gun and glove is made of (forge.gd)
+static var spent := {} # [gun, level]: the empties it throws out, each one a mesh
 
-# Worn at the edges, like everything else (paint.gd), only that its blocks are smaller. A Pack-a-Punched gun is stained with its own light.
-static func material(code: String, glow: Color, level: int) -> Material:
-	if code == "g":
-		return Arena.glow(glow, 2.0 + level * 0.6)
-	if code[0] == "!": # a light of its own colour
-		return Arena.glow(Color(code.substr(1)), 2.2)
-	var stained := level > 0 and code not in ["glove", "sleeve", "skin", "o", "p", "v", "x"]
-	var key := [code, glow if stained else Color.BLACK]
-	if key not in mats:
-		var color := Color(LOOKS[code][0]) * 1.15
-		var what: String = "gunmetal" if LOOKS[code][1] > 0.3 else "timber" if code == "w" else "worn"
-		var m := Arena.Paint.thing(what, color.lerp(glow.darkened(0.55), 0.62) if stained else color, LOOKS[code][1] * 0.6, LOOKS[code][2], {blocks = 77.0, edge = 0.0024, stands = 0.0})
-		mats[key] = m
-	return mats[key]
+static func paint() -> Paint:
+	if not forged:
+		forged = Paint.new()
+		forged.sets({forged = 1.0, still = 0.0})
+	return forged
 
-static func box(on: Node3D, code: String, size: Vector3, at: Vector3, turn: Vector3, glow: Color, level: int) -> void:
-	var m := Arena.mesh_box(size, material(code, glow, level), at)
-	m.rotation = turn
-	on.add_child(m)
+# Arrays from forge.gd as meshes, and that's all the main thread has to do with it.
+static func meshes(all: Dictionary) -> Dictionary:
+	var made := {}
+	for n: String in all:
+		made[n] = ArrayMesh.new()
+		made[n].add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, all[n])
+		made[n].surface_set_material(0, paint())
+	return made
 
-# The whole gun. Children named after the groups move; "right" and "left" are hands. fitted: what's on it, from fits.gd.
-static func model(id: String, glow: Color, level: int, hands := true, fitted := {}) -> Node3D:
+static func shown(mesh: Mesh) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	m.mesh = mesh
+	m.material_override = paint()
+	return m
+
+# The whole gun. Children named after the groups move; "right" and "left" are hands. gun and more: the meshes of its groups and of what's
+# fitted to it (guns.gd). fitted: the attachment, from fits.gd.
+static func model(id: String, level: int, gun: Dictionary, more := {}, fitted := {}) -> Node3D:
 	var look: Dictionary = MODELS[id]
 	var root := Node3D.new()
-	var groups := {}
-	var pivots: Dictionary = look.get("pivots", {}).merged(fitted.get("pivots", {}), true)
-	for part: Array in look.parts + (look.get("second", []) if level > 1 else []) + fitted.get("parts", []):
-		var n: String = part[3] if part.size() > 3 and part[3] else "body"
-		if n not in groups:
-			groups[n] = Node3D.new()
-			groups[n].name = n
-			groups[n].position = pivots.get(n, Vector3.ZERO)
-			root.add_child(groups[n])
-		box(groups[n], part[0], part[1], part[2] - groups[n].position, part[4] if part.size() > 4 else Vector3.ZERO, glow, level)
-	if id == "bow" and level > 1: # two more arrows, and a chain that hangs from their heads: from here to a metre to the right
+	var its: Dictionary = look.get("pivots", {})
+	var pivots: Dictionary = its.merged(fitted.get("pivots", {}), true)
+	for n: String in gun.keys() + more.keys().filter(func(n: String) -> bool: return n not in gun):
+		if n.begins_with("empty") or n in ["sights", "link"]:
+			continue
+		var g := Node3D.new()
+		g.name = n
+		g.position = pivots.get(n, Vector3.ZERO)
+		var whole := shown(gun[n] if n in gun else more[n])
+		if n in gun and n in more: # inside the other one, so it goes wherever that is thrown
+			whole.add_child(shown(more[n]))
+		if n in gun:
+			whole.position = its.get(n, Vector3.ZERO) - g.position
+		g.add_child(whole)
+		g.set_meta("rest", g.position)
+		root.add_child(g)
+	if "link" in gun: # two more arrows, and a chain that hangs from their heads: from here to a metre to the right
 		for i in 2:
-			var fan: Node3D = groups.mag.duplicate()
+			var fan: Node3D = root.get_node("mag").duplicate()
 			fan.name = "fan%d" % i
 			root.add_child(fan)
 		var links := Node3D.new()
 		links.name = "links"
+		links.add_child(shown(gun.link))
 		root.add_child(links)
-		for i in 9:
-			var u := (i + 0.5) / 9
-			var link := Node3D.new()
-			link.position = Vector3(u, -0.16 * (1 - pow(u * 2 - 1, 2)), 0)
-			link.rotation = Vector3(PI / 2 * (i % 2), 0, (u * 2 - 1) * 0.9)
-			for side: int in [-1, 1]:
-				box(link, "g", Vector3(0.24, 0.01, 0.01), Vector3(0, side * 0.014, 0), Vector3.ZERO, glow, level)
-				box(link, "d", Vector3(0.05, 0.036, 0.011), Vector3(side * 0.1, 0, 0), Vector3.ZERO, glow, level)
-			links.add_child(link)
 		fan_out(root, 0.12, Vector3.RIGHT)
-	if hands:
-		var kinds: Array = look.get("hands", ["fist", "cup", "cup"]) # right, left, and left while it's busy reloading
-		for side: int in [1, -1]:
-			var hand := Node3D.new()
-			hand.name = "right" if side > 0 else "left"
-			hand.position = look.grip if side > 0 else look.fore
-			shape(hand, kinds[0 if side > 0 else 1], side, fit(look.parts, look.fore) if side < 0 else Vector2(0.026, 0))
-			if side < 0:
-				shape(hand, kinds[2], side, Vector2(0.024, 0), "busy").hide()
-			elif kinds.size() > 3:
-				shape(hand, kinds[3], side, Vector2.ZERO, "busy").hide()
-			for grip: Node3D in hand.get_children():
-				if String(hand.name) in look.get("ways", {}):
-					grip.set_meta("way", look.ways[String(hand.name)].normalized())
-			hand.set_meta("rest", hand.position)
-			root.add_child(hand)
-	for g in root.get_children():
-		if g.name in ["right", "left"]:
-			continue
-		var whole := Arena.merge(g)
-		if not hands: # on a stand. In your hands it's part of your shadow
-			whole.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		g.set_meta("rest", g.position)
+	for side: int in [1, -1]:
+		var hand := Node3D.new()
+		hand.name = "right" if side > 0 else "left"
+		hand.position = look.grip if side > 0 else look.fore
+		for how: Array in grips(id):
+			if how[1] == side:
+				shape(hand, how[0], side, how[2], how[3]).visible = how[3] == "rest"
+		for grip: Node3D in hand.get_children():
+			if String(hand.name) in look.get("ways", {}):
+				grip.set_meta("way", look.ways[String(hand.name)].normalized())
+		hand.set_meta("rest", hand.position)
+		root.add_child(hand)
 	if look.has("string"):
 		for i in 2:
 			var half := Node3D.new()
@@ -335,35 +340,66 @@ static func model(id: String, glow: Color, level: int, hands := true, fitted := 
 			half.add_child(Arena.mesh_box(Vector3(0.006, 0.006, 1), Arena.matte(Color("d8d0b4")), Vector3(0, 0, -0.5)))
 			root.add_child(half)
 		pull(root, id, 0.0 if id == "bow" else 1.0)
-	if hands and look.has("swap"): # the new magazine, in your hand
-		var fresh: Node3D = groups.mag.duplicate()
+	if look.has("swap"): # the new magazine, in your hand
+		var fresh: Node3D = root.get_node("mag").duplicate()
 		fresh.name = "fresh"
 		fresh.hide()
 		root.add_child(fresh)
 	return root
 
-# The empty shells or cartridges in a gun, each one by itself, as they lie in its "mag".
-static var spent := {}
-static func empties(id: String, glow: Color, level: int) -> Array:
-	var key := [id, level]
-	if key not in spent:
-		var roots := {}
-		for part: Array in MODELS[id].parts:
-			if part.size() > 3 and part[3] == "mag": # what lies in one line is one of them
-				var line := Vector2(part[2].x, part[2].y).snappedf(0.01)
-				if line not in roots:
-					roots[line] = Node3D.new()
-				box(roots[line], part[0], part[1], part[2] - MODELS[id].pivots.get("mag", Vector3.ZERO), part[4] if part.size() > 4 else Vector3.ZERO, glow, level)
-		spent[key] = []
-		for root: Node3D in roots.values():
-			spent[key].append(Arena.merge(root).mesh)
-			root.free()
-	return spent[key]
+# How its hands hold it: [kind, which hand, around what, and when]
+static func grips(id: String) -> Array:
+	var look: Dictionary = MODELS[id]
+	var kinds: Array = look.get("hands", HANDS)
+	var all := [[kinds[0], 1, Vector2(0.026, 0), "rest"], [kinds[1], -1, fit(look.parts, look.fore), "rest"], [kinds[2], -1, Vector2(0.024, 0), "busy"]]
+	if kinds.size() > 3:
+		all.append([kinds[3], 1, Vector2.ZERO, "busy"])
+	return all
+
+# The empty shells or cartridges in a gun, each one a group of its own, as they lie in its "mag".
+static func empties_of(id: String) -> Array:
+	var lines := []
+	var all := []
+	for part: Array in MODELS[id].parts:
+		if part.size() > 3 and part[3] == "mag": # what lies in one line is one of them
+			var line := Vector2(part[2].x, part[2].y).snappedf(0.01)
+			if line not in lines:
+				lines.append(line)
+			var one := part.duplicate()
+			one[2] = part[2] - MODELS[id].pivots.get("mag", Vector3.ZERO)
+			one[3] = "empty%d" % lines.find(line)
+			all.append(one)
+	return all
+
+# The bow's chain at level II, from here to a metre to the right.
+static func links() -> Array:
+	var all := []
+	for i in 9:
+		var u := (i + 0.5) / 9
+		var turn := Vector3(PI / 2 * (i % 2), 0, (u * 2 - 1) * 0.9)
+		var at := Vector3(u, -0.16 * (1 - pow(u * 2 - 1, 2)), 0)
+		for side: int in [-1, 1]:
+			all.append(["g", Vector3(0.24, 0.01, 0.01), at + Basis.from_euler(turn) * Vector3(0, side * 0.014, 0), "link", turn])
+			all.append(["d", Vector3(0.05, 0.036, 0.011), at + Basis.from_euler(turn) * Vector3(side * 0.1, 0, 0), "link", turn])
+	return all
 
 # --- Hands ---
 # Plain blocks, big enough to close around what they hold. NO FINGERS and no thumbs, ever: the user has said so twice.
 # Drawn for the right hand; the left one is its mirror image.
 # "wrist" is where the arm joins and "way" the direction it would rather come from: limbs.gd does the arms.
+
+static var gloves := {} # by its name (glove): the mesh of each there is
+
+static func glove(kind: String, side: int, round: Vector2) -> String:
+	return "glove %s %d %.3f %.3f" % [kind, side, round.x, round.y]
+
+# Its arrays, on any thread.
+static func sew(kind: String, side: int, round: Vector2) -> Array:
+	var s := hand_of(kind, round)
+	var parts := [["glove", s[0], s[1] * Vector3(side, 1, 1), "", s[2] * Vector3(1, side, side)]]
+	if kind == "open": # its strap
+		parts.append(["b", Vector3(0.094, 0.008, 0.03), Vector3(0, 0.019, 0.026)])
+	return Forge.build(parts, {}, Color.WHITE, 0).body
 
 # How wide a gun is where the left hand holds it, and how far under `at` it ends.
 static func fit(parts: Array, at: Vector3) -> Vector2:
@@ -383,9 +419,21 @@ static func fit(parts: Array, at: Vector3) -> Vector2:
 static func shape(on: Node3D, kind: String, side: int, round := Vector2(0.026, 0), called := "rest") -> Node3D:
 	var root := Node3D.new()
 	root.name = called
+	var name := glove(kind, side, round)
+	if name not in gloves:
+		gloves[name] = meshes({glove = Gore.alone(sew.bind(kind, side, round))}).glove
+	root.add_child(shown(gloves[name]))
+	var s := hand_of(kind, round)
+	root.set_meta("wrist", s[3] * Vector3(side, 1, 1))
+	root.set_meta("way", (s[4] * Vector3(side, 1, 1)).normalized())
+	on.add_child(root)
+	return root
+
+# How big it is, where, how it's turned, where the wrist is, and where the arm comes from.
+static func hand_of(kind: String, round: Vector2) -> Array:
 	var w := round.x
 	var y := round.y
-	var s: Array = { # size, where, turned, where the wrist is, where the arm comes from
+	return {
 		fist = [Vector3(w * 2 + 0.034, 0.1, 0.092), Vector3(0.002, -0.004, 0.003), Vector3(-0.2, 0, 0), Vector3(0.012, -0.018, 0.078), Vector3(0.36, -0.42, 1)],
 		shaft = [Vector3(w * 2 + 0.044, w * 2 + 0.044, 0.092), Vector3(0.004, 0, 0), Vector3.ZERO, Vector3(0.03, 0.012, 0.05), Vector3(0.75, 0.1, 0.65)],
 		cup = [Vector3(w * 2 + 0.034, 0.068, 0.092), Vector3(0, y + 0.004, 0), Vector3.ZERO, Vector3(0.008, y - 0.026, 0.07), Vector3(0.42, -0.5, 0.85)],
@@ -394,25 +442,6 @@ static func shape(on: Node3D, kind: String, side: int, round := Vector2(0.026, 0
 		let_go = [Vector3(0.04, 0.094, 0.1), Vector3(0.026, 0.002, 0.014), Vector3(0.2, 0.25, 0), Vector3(0.046, -0.006, 0.09), Vector3(0.75, 0.75, 0.6)],
 		open = [Vector3(0.09, 0.036, 0.126), Vector3(0, 0, -0.008), Vector3.ZERO, Vector3(0, 0.01, 0.058), Vector3(0, -0.1, 1)],
 	}[kind]
-	var wrist: Vector3 = s[3]
-	var way: Vector3 = s[4]
-	box(root, "glove", s[0], s[1] * Vector3(side, 1, 1), s[2] * Vector3(1, side, side), Color.WHITE, 0)
-	if kind == "open": # its strap
-		box(root, "b", Vector3(0.094, 0.008, 0.03), Vector3(0, 0.019, 0.026), Vector3.ZERO, Color.WHITE, 0)
-	Arena.merge(root)
-	root.set_meta("wrist", wrist * Vector3(side, 1, 1))
-	root.set_meta("way", (way * Vector3(side, 1, 1)).normalized())
-	on.add_child(root)
-	return root
-
-# A hand with a straight arm of its own, for what limbs.gd doesn't draw the arms of.
-static func hold(on: Node3D, side: int, glow: Color) -> void:
-	var turn := Vector3(0.42, side * 0.4, 0)
-	var way := Basis.from_euler(turn) * Vector3.BACK
-	var wrist := Vector3(side * 0.014, -0.03, 0.07)
-	box(on, "glove", Vector3(0.076, 0.1, 0.092), Vector3(side * 0.003, -0.004, 0.003), Vector3(-0.2, 0, 0), glow, 0)
-	box(on, "skin", Vector3(0.06, 0.056, 0.08), wrist + way * 0.03, turn, glow, 0)
-	box(on, "sleeve", Vector3(0.082, 0.078, 0.95), wrist + way * 0.55, turn, glow, 0)
 
 # Which of its shapes a hand has.
 static func grasp(hand: Node3D, busy: bool) -> void:
