@@ -12,6 +12,8 @@ paths:
 
 - Two sounds live on the grave. The grave breathes while full, then a scrape moves under the floor with the burrow. The little bursts of dirt stay silent during the scrape. Listen with `--fight=burrow,no_skulls` for a rising Heap with voices and a Heap with only neck stumps.
 
+- `--fight=strays,heel_grave,stray_kick,stray_stamp` checks the claws, teeth, shin, stub, sinking, both directions of V, the cave-in and the gift hand rising. The boot sounds higher on the first stamp than on the last.
+
 ## Files
 
 | File | What the file does |

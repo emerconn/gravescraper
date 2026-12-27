@@ -299,7 +299,7 @@ class Stray:
 			mood = "twitches"
 			t = 0.0
 			phase = 0.0
-			speaks("twitch", -3, 1.5)
+			speaks("nerve_jolt", -4)
 			rest.tell("wake", self)
 		elif lived > (PATIENCE if not b.has_meta("worth") else YOURS * 3):
 			be_gone()
@@ -316,7 +316,7 @@ class Stray:
 			b.angular_velocity = Vector3(randfn(0, 5), randfn(0, 5), randfn(0, 5))
 			if randf() < 0.4:
 				arena.only_here(arena.spray.bind(b.position, Vector3.UP, 0.3))
-				speaks("spasm", -9, 1.4)
+				speaks("nerve_jolt", -9, 1.24)
 		if t > TWITCHES:
 			set_off()
 		return true
@@ -354,7 +354,7 @@ class Stray:
 			bones[i].mesh.global_transform = spots[i]
 		for l in limbs:
 			l.spot = Vector3.INF
-		speaks("grasp", -4, 1.3)
+		speaks("limb_pull", -3)
 
 	# Green thread hangs out of where the part was torn off. The thread tells a crawling part from all the other parts that lie about.
 	func fray() -> void:
@@ -500,7 +500,7 @@ class Stray:
 		if randf() < delta * 2.2: # the player hears the hammering from the other side
 			d.speed -= signf(far) * randf_range(0.5, 1.3)
 			var where: Vector3 = d.node.global_position + Vector3.UP * 0.3 + d.along * signf(far) * 0.1
-			rest.sounds("batter", where, randf_range(1.25, 1.6), -6)
+			rest.sounds("limb_door", where, randf_range(0.91, 1.24))
 			var dust = arena.burst(where, Color("6a5a44"), 6)
 			dust.direction = d.along * signf(far) + Vector3.UP * 0.4
 			dust.fastest = 3
@@ -554,7 +554,7 @@ class Stray:
 		var ahead := (l.spot - s).dot(way)
 		if l.walk(arena, s + way * 0.62 * l.long() + right * side * 0.12, Vector3.ZERO, Vector3.ZERO, 0.4 * l.long(), true, delta):
 			side = -side
-			speaks("knuckle", -13, 1.7)
+			speaks("fingernails", -4)
 		drift(func() -> void: l.pose(s, l.tip, Vector3.UP + right * side * 0.5))
 		return 2.3 * clampf(ahead / 0.3, 0.2, 1) if pulls else 0.15
 
@@ -566,7 +566,7 @@ class Stray:
 		if phase >= 1:
 			phase -= 1
 			side = -side
-			speaks("squelch", -14, 1.6)
+			speaks("stub_flip", -6)
 		var a := phase * PI
 		var over := way * -cos(a) + (Vector3.UP * 0.72 + way.cross(Vector3.UP) * side * 0.6) * sin(a)
 		var mid := Vector3(b.position.x, floor_here() + 0.06 + over.y * long / 2, b.position.z)
@@ -595,12 +595,12 @@ class Stray:
 			pace = 3.7
 			up += sin(u * PI) * 0.2
 			if before < 0.5:
-				speaks("scuff", -10, 1.5)
+				speaks("shin_slip", -4)
 			l.tip = l.spot
 		else:
 			l.tip = l.spot
 			if before < 0.72:
-				speaks("squelch", -9, 0.9)
+				speaks("shin_flop", -3)
 				side = -side
 		if phase >= 1:
 			phase = 0.0
@@ -616,7 +616,7 @@ class Stray:
 		var before := rolled
 		rolled += said.length() * delta / r
 		if before < 0.01 or int((before - 1.2) / TAU) != int((rolled - 1.2) / TAU):
-			speaks("fang", -8, 0.8)
+			speaks("floor_teeth", -3)
 		var turn := Basis.looking_at(way) * Basis(Vector3.RIGHT, -rolled) * Basis(Vector3.BACK, sin(t * 2.1 + phase * 9) * 0.35)
 		var shiver := Vector3(randfn(0, 0.006), 0, randfn(0, 0.006)) if bites else Vector3.ZERO
 		drift(func() -> void: bones[0].mesh.global_transform = Transform3D(turn * big(), Vector3(b.position.x, floor_here() + r * 0.92, b.position.z) + shiver))
@@ -642,7 +642,7 @@ class Stray:
 				var out := signf((l.get_meta("on") as Vector3).x)
 				var home := root + way * (0.42 if l.arm else -0.34) * l.long() + right * out * 0.24 * l.big
 				if l.walk(arena, home, Vector3.ZERO, said, (0.42 if l.arm else 0.34) * l.long(), down > limbs.size() / 2, delta):
-					speaks("crawl", -10)
+					speaks("rib_drag", -4)
 				l.pose(root, l.tip, Vector3.UP + right * out * 0.8 - way * (0.4 if l.arm else -0.2)))
 		return 1.45 * down / limbs.size() + 0.1
 
@@ -694,7 +694,7 @@ class Stray:
 		stiffen()
 		held_at = b.position
 		arena.dig(into + Vector3.UP * 0.1, 0.5 if not dives else 1.1)
-		speaks("grasp", 0, 0.8)
+		speaks("dives_in")
 		if dives:
 			speaks("soil", 2, 1.1)
 
@@ -1086,7 +1086,7 @@ func feed(delta: float) -> void:
 		if randf() < 0.3:
 			limb.apply_central_impulse(Vector3(randfn(0, 1.2), randf_range(0.6, 2.4), randfn(0, 1.2)) * limb.mass)
 			if randf() < 0.3:
-				arena.play("twitch", limb.position, randf_range(1.2, 1.5), -4)
+				arena.play("limb_pull", limb.position, 0.77, 2)
 		if tear[2] <= 0:
 			tearing.erase(tear)
 			var off: Vector3 = (limb.position - e.parts[0].position).normalized()
@@ -1498,7 +1498,7 @@ static func light_eyes(m: MeshInstance3D, bone: Dictionary, color: Color) -> Arr
 func stamp() -> void:
 	shaken = 1.0
 	arena.dig(hole + Vector3.UP * 0.2, 1.3)
-	sounds("stomp", hole, 1.1)
+	sounds("heel_pulp", hole, 1.14 - 0.05 * mini(pulped, DEEP))
 	arena.player.shake = maxf(arena.player.shake, 0.5)
 	lose_some(1)
 
@@ -1525,7 +1525,7 @@ func lose_one(id: int) -> void:
 			all.erase(g)
 	pulped += 1
 	arena.spray(hole + Vector3.UP * 0.3, Vector3.UP, 1.8)
-	sounds("squash", hole, randf_range(0.85, 1.1), 2)
+	sounds("buried_crush", hole, randf_range(0.85, 1.1))
 
 # --- When the player has stamped all parts to pulp ---
 
@@ -1549,7 +1549,7 @@ func cave_in(what: int) -> void:
 			s.go_limp()
 	for k in 3:
 		arena.dig(hole + Vector3(randfn(0, 0.3), 0.1, randfn(0, 0.4)), 2.2)
-	sounds("collapse", hole, 1.2, 2)
+	sounds("soil_caves", hole)
 	arena.player.shake = maxf(arena.player.shake, clampf(1.1 - hole.distance_to(arena.player.position) / 12, 0, 0.9))
 	arena.hud.announce("THE DEAD STAY DOWN")
 	get_tree().create_timer(0.35, false).timeout.connect(bring_up.bind(what)) # that was enough for one frame
@@ -1577,6 +1577,8 @@ func hold_out(delta: float) -> void:
 		gift = {}
 		return
 	gift.t += delta
+	if gift.t >= 1.1 and gift.t - delta < 1.1:
+		sounds("gift_arm", hole)
 	var up := smoothstep(1.1, 2.1, gift.t)
 	if gift.taken >= 0:
 		gift.taken += delta
@@ -1613,7 +1615,7 @@ func take() -> void:
 		for g: Dictionary in arena.player.guns:
 			g.reserve = mini(g.reserve + ceili(g.stats.reserve * 0.5), g.stats.reserve)
 		arena.play("bandolier")
-	sounds("cloth_grab", hole + Vector3.UP)
+	sounds("gift_taken", hole + Vector3.UP)
 
 # --- What the player does to the parts ---
 
@@ -1635,7 +1637,7 @@ func booted() -> bool:
 			s.kick((ahead * randf_range(9, 12) + p.basis.x * randfn(0, 0.9) + Vector3.UP * randf_range(5, 6.4)))
 	if near:
 		arena.hud.learn.call("stamp")
-		arena.play("punt" if not down else "stomp", null, 1.15)
+		arena.play("heel_pulp" if down else "heel_flick")
 		p.body.speed += Vector3(0, -0.5, -1.0) if not down else Vector3(0, -2.0, 0)
 	return not near.is_empty()
 

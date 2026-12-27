@@ -38,7 +38,7 @@ func _initialize() -> void:
 		var a: Node3D = load("res://game/arena.tscn").instantiate()
 		a.need_mouse = false
 		a.tower_seed = 1
-		if scenes[i] in ["miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd", "braced", "hull_slope", "below", "tip_over"]:
+		if scenes[i] in ["miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd", "braced", "hull_slope", "below", "tip_over", "strays", "heel_grave", "stray_kick", "stray_stamp"]:
 			strip(a) # the same clear lane as slips in test_fps.gd
 		if scenes[i] == "brute_rush":
 			a.Floors.generate(a.tower_seed, 1)[CRATE] = "c" # this floor has no crates
@@ -2034,6 +2034,53 @@ func encounter(a, which: String) -> bool:
 			Input.action_release("aim")
 			await create_timer(1.35).timeout
 			assert("chin_shot" in a.heard)
+		"strays", "heel_grave", "stray_kick", "stray_stamp":
+			stand_at(a, p, Vector3(18, 0, 18))
+			a.wave = 3
+			a.alive = 80
+			a.spawns.assign([Vector3(18, 0, 25)])
+			var r = a.rest
+			await frames(14)
+			if which == "heel_grave":
+				r.inside = r.scraps(r.DEEP)
+				r.open_up(p.position - p.basis.z)
+				await frames(62)
+				for n in r.DEEP:
+					p.stamina = 1.0
+					p.melee()
+					await frames(48)
+				await frames(144)
+				assert(r.caved and r.can_take(), str([r.inside.size(), r.pulped, r.gift.size()]))
+				r.take()
+				await frames(74)
+				for cue in ["heel_lift", "heel_pulp", "buried_crush", "soil_caves", "gift_arm", "gift_taken"]:
+					assert(cue in a.heard, str([cue, a.heard.keys()]))
+			else:
+				var parts := [3, 4, 1, 8] if which == "strays" else [3]
+				for n in parts:
+					var at: Vector3 = p.position - p.basis.z * (2 if which == "strays" else 0.8)
+					var e = dummy(a, at)
+					e.sever(n, Vector3.UP)
+					e.remove_from_group("enemies")
+					e.queue_free()
+					var loose = r.strays[-1]
+					loose.b.position = at + Vector3.UP * 0.2
+					loose.b.linear_velocity = Vector3.ZERO
+					loose.waits = 0.1
+					if which == "strays":
+						await frames(77)
+				if which == "strays":
+					await frames(358)
+					assert(r.under() > 0, str(a.heard.keys()))
+					for cue in ["nerve_jolt", "fingernails", "shin_flop", "floor_teeth", "stub_flip", "dives_in"]:
+						assert(cue in a.heard, str([cue, a.heard.keys()]))
+				else:
+					await frames(48)
+					p.camera.rotation.x = -1.1 if which == "stray_stamp" else 0.0
+					assert(r.for_boots())
+					p.melee()
+					await frames(93)
+					assert(("heel_pulp" if which == "stray_stamp" else "heel_flick") in a.heard)
 		"burrow", "no_skulls":
 			a.go_to_floor(3)
 			a.timer = INF

@@ -20,6 +20,9 @@ const LATCH := ["mag_out", "mag_in", "rack", "clack", "shell_in", "lock"]
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	nerve_jolt = 6.0, limb_pull = 6.0, fingernails = 6.0, stub_flip = 5.0, shin_slip = 5.0, shin_flop = 6.0,
+	floor_teeth = 7.0, rib_drag = 6.0, limb_door = 7.0, dives_in = 8.0, heel_pulp = 6.0, heel_flick = 6.0,
+	buried_crush = 7.0, soil_caves = 10.0, gift_arm = 7.0, gift_taken = 6.0,
 	tower_chest = 15.0, tower_leaves = 11.0, tower_laugh = 12.0, tower_air = 10.0, strings_in = 9.0, strings_out = 9.0,
 	false_heel = 8.0, false_toe = 8.0, hollow_knock = 9.0, ceiling_walk = 11.0, trap_set = 12.0,
 	arm_flop = 6.0, jaw_club = 6.0, club_peel = 5.0, club_stone = 6.0, club_bone = 6.0, club_split = 7.0,
@@ -168,6 +171,9 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	nerve_jolt = 0.0, limb_pull = 1.0, fingernails = 0.0, stub_flip = -1.0, shin_slip = 0.0, shin_flop = 0.0,
+	floor_teeth = 1.0, rib_drag = 0.0, limb_door = 0.0, dives_in = 0.0, heel_lift = 1.0, heel_pulp = 4.0,
+	heel_flick = 4.0, buried_crush = 3.0, soil_caves = 5.0, gift_arm = 2.0, gift_taken = 1.0,
 	code_opens = 0.0, code_stop = -1.0, code_chip = -12.0, earth_rattle = 0.0, tower_wakes = 3.0, tower_chest = 3.0,
 	tower_leaves = 2.0, tower_laugh = 5.0, tower_air = -5.0, strings_in = 3.0, strings_out = 4.0, false_heel = 3.0,
 	false_toe = 3.0, hollow_knock = 2.0, ceiling_walk = 4.0, trap_set = 4.0,
@@ -405,6 +411,9 @@ const VOICES := 18 # sounds at once; beyond 18 the small sounds make way
 const SMALL := ["cannon_brass", "belt_brass", "drone_brass", "blood_floor", "feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["convict_chain", "bomb_catch", "fuse_burn", "convict_roar", "false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	nerve_jolt = 3, limb_pull = 3, fingernails = 3, stub_flip = 3, shin_slip = 2, shin_flop = 3, floor_teeth = 3,
+	rib_drag = 3, limb_door = 2, dives_in = 3, heel_lift = 1, heel_pulp = 2, heel_flick = 2, buried_crush = 2,
+	soil_caves = 1, gift_arm = 1, gift_taken = 1,
 	code_opens = 2, code_stop = 2, code_chip = 3, earth_rattle = 2, tower_wakes = 1, tower_chest = 1, tower_leaves = 1,
 	tower_laugh = 3, tower_air = 2, strings_in = 2, strings_out = 2, false_heel = 2, false_toe = 2, hollow_knock = 3,
 	ceiling_walk = 3, trap_set = 2,
@@ -885,6 +894,7 @@ static func recipes() -> Dictionary:
 							[vary(0.053), 0.08, 0.48, 3100, 760, 360, 0.002, 52]],
 						t = [[0, 0.19 if heavy else 0.065, 0.94, vary(217), 54, 0.001, 21 if heavy else 59]]}
 	Foley.voices(r)
+	Foley.stray_parts(r)
 	Foley.tower_friend(r)
 	Foley.loose_limbs(r)
 	Foley.returning_hands(r)

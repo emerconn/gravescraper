@@ -1930,7 +1930,7 @@ func swing_weapon(lands: Callable) -> void:
 		limbs.kicked = 0.0
 		limbs.stamps = arena.rest.looks_down() or arena.rest.at_grave()
 		limbs.only_boot = in_front("enemies", MELEE.reach).is_empty()
-	arena.play("scuff" if limbs.kicked == 0 and limbs.only_boot else "whip" if weapon().id in WHIPS else "butt")
+	arena.play("heel_lift" if limbs.kicked == 0 and limbs.only_boot else "whip" if weapon().id in WHIPS else "butt")
 	for e in in_front("enemies", MELEE.reach):
 		if e.upset is Arena.Enemy.Brink: # the player steps in and puts weight behind the blow
 			velocity += ((e.position - position) * Vector3(1, 0, 1)).normalized() * 8
