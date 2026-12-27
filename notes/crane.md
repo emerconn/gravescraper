@@ -22,6 +22,8 @@ paths:
 
 - `--fight=chain,kamikaze` follows a corner all the way back up. The groan gives a second to grab a post. A double horn means the winch has the load again. The dive scream belongs to the drone alone.
 
+- `--fight=chain,corner_paid` compares a falling corner empty and with a crowd. The shackle snaps where the chain goes, the floor drops under both boots. A single tally only after the winch horn and only with money owed. `hoisted` checks both players hear the break and the payout.
+
 ## Files
 
 | File | What the file does |

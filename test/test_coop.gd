@@ -562,6 +562,7 @@ func hoisted() -> void:
 	a.to_spawn = 0
 	var c = a.crane
 	var mid: Vector3 = c.middle + a.level.position
+	check(await until(func() -> bool: return "corner_tally" in a.Sfx.all, 30), "the shared payout sound is ready")
 	await all_at("the crane")
 	c.mood = "goes"
 	c.t = 9.4
@@ -592,6 +593,7 @@ func hoisted() -> void:
 		var other := friend_leaning(await noted(1, "lean the floor drops"))
 		check(a.lean.far > 18 and a.lean.tip.distance_to(other) < 0.12, "the corner drops for both at once (%.0f degrees, and %.1f apart)" % [a.lean.far, rad_to_deg(a.lean.tip.distance_to(other))])
 	check(await until(func() -> bool: return c.gone_down >= 4 and c.falling.get("t", 9.0) >= c.falling.get("ends", 0.0) + 2.2, 12), "%d go down, and both of you see that" % c.gone_down)
+	check("corner_tally" in a.heard and a.heard.get("shackle_burst", INF) < a.heard.corner_tally, "both players hear the corner break before the payout")
 	var paid: int = a.cash - cash + a.player.edge.owed # a zombie may be hanging out there
 	FileAccess.open(notes + "/%d.fell" % who, FileAccess.WRITE).store_string("%d %d" % [c.gone_down, paid])
 	await all_at("the zombies fell")

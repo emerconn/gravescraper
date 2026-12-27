@@ -758,10 +758,8 @@ func snap(k: int) -> void:
 	arena.lean.to(c.way, DROP, 13.0, 3.3)
 	arena.lean.speed += c.way * 0.6
 	var at: Vector3 = get_parent().position + c.at
-	arena.play("cable_snap", at, 0.7, 5)
-	arena.play("fault", null, 1.0, 3)
-	arena.play("chain_snap", at, 0.7, 5)
-	arena.play("slab", at, 0.7)
+	arena.play("shackle_burst", at)
+	arena.play("corner_gives")
 	var me: CharacterBody3D = arena.player
 	me.shake = maxf(me.shake, 1.7)
 	me.body.speed += me.basis.inverse() * c.way * 1.6 + Vector3.DOWN * 2.6
@@ -853,6 +851,7 @@ func pays_up() -> void:
 	owed = 0
 	if all > 0:
 		arena.earn(all)
+		arena.play("corner_tally", null, 0.92 + minf(gone_down, 10) * 0.023)
 
 # --- Railings ---
 

@@ -20,6 +20,7 @@ const LATCH := ["mag_out", "mag_in", "rack", "clack", "shell_in", "lock"]
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	shackle_burst = 16.0,
 	claw_feed = 14.0, claw_yawn = 13.0, claw_plunge = 10.0, claw_crash = 10.0, claw_shut = 7.0, claw_load = 8.0,
 	claw_reel = 9.0, claw_spall = 10.0,
 	chest_palm = 5.0, glove_skid = 5.0,
@@ -154,6 +155,7 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	shackle_burst = 6.0, corner_gives = 5.0, corner_tally = 2.0,
 	coat_fists = 0.0, knee_whirl = -2.0, jaw_heel = 6.0, spin_away = 5.0,
 	claw_feed = 4.0, claw_yawn = 2.0, claw_plunge = 1.0, claw_crash = 5.0, claw_shut = 2.0, collar_hook = 4.0,
 	claw_load = -2.0, collar_torn = 3.0, claw_reel = 1.0, claw_spall = 5.0,
@@ -374,6 +376,7 @@ const VOICES := 18 # sounds at once; beyond 18 the small sounds make way
 const SMALL := ["cannon_brass", "belt_brass", "drone_brass", "blood_floor", "feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["convict_chain", "bomb_catch", "fuse_burn", "convict_roar", "false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	shackle_burst = 3, corner_gives = 2, corner_tally = 1,
 	coat_fists = 2, knee_whirl = 1, jaw_heel = 2, spin_away = 2,
 	claw_feed = 2, claw_yawn = 2, claw_plunge = 2, claw_crash = 3, claw_shut = 2, collar_hook = 1, claw_load = 2,
 	collar_torn = 2, claw_reel = 2, claw_spall = 3,
@@ -838,6 +841,7 @@ static func recipes() -> Dictionary:
 							[vary(0.053), 0.08, 0.48, 3100, 760, 360, 0.002, 52]],
 						t = [[0, 0.19 if heavy else 0.065, 0.94, vary(217), 54, 0.001, 21 if heavy else 59]]}
 	Foley.voices(r)
+	Foley.broken_corner(r)
 	Foley.face_to_face(r)
 	Foley.hanging_claw(r)
 	Foley.brace_for_wave(r)

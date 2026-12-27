@@ -1435,6 +1435,29 @@ func encounter(a, which: String) -> bool:
 				Input.action_release("shoot")
 				await create_timer(2.4).timeout
 			assert("taut" in a.heard and "unspool" in a.heard and "bolt" in a.heard, str(a.heard.keys()))
+		"corner_paid":
+			await hang(a)
+			var c = a.crane
+			var mine: Dictionary = c.chains.filter(func(x): return x.yours)[0]
+			var mid: Vector3 = c.middle + a.level.position
+			var cash: int = a.cash
+			var posts: Array = c.posts.filter(func(q): return (q - c.middle).dot(mine.way) < 2)
+			posts.sort_custom(func(x, y): return x.distance_to(c.middle) < y.distance_to(c.middle))
+			stand_at(a, p, a.level.position + posts[0] - Vector3.UP * 1.12 - mine.way * 0.6)
+			a.lean.clutched = a.lean.CLUTCHES
+			c.gives(c.chains.find(mine))
+			for k in 12:
+				zombie_at(a, "walker", mid + mine.way * (6 + floorf(k / 4.0) * 2) + mine.way.cross(Vector3.UP) * (k % 4 * 2 - 3))
+			await frames(3)
+			Input.action_press("use")
+			await frames(3)
+			Input.action_release("use")
+			await frames(180)
+			assert(a.lean.grip != null and c.falling and a.cash == cash and "corner_tally" not in a.heard)
+			await frames(460)
+			assert(c.gone_down > 0 and c.owed == 0 and a.cash > cash)
+			assert(a.heard.winch_horn < a.heard.corner_tally and a.heard.corner_tally < a.heard.brake_seats)
+			assert(not get_first_node_in_group("playing_winch"))
 		"chain":
 			await hang(a)
 			var c = a.crane
@@ -1449,13 +1472,13 @@ func encounter(a, which: String) -> bool:
 			await frames(3)
 			Input.action_release("use")
 			await frames(114)
-			assert(a.lean.grip != null and c.falling and "chain_snap" in a.heard)
+			assert(a.lean.grip != null and c.falling and "shackle_burst" in a.heard and "corner_gives" in a.heard)
 			Input.action_release("forward")
 			await frames(524)
 			assert(not c.falling and not get_node_count_in_group("playing_winch"))
 			for cue in ["groan_steel", "drum_slips", "winch_horn", "winch", "brake_seats"]:
 				assert(cue in a.heard, cue)
-			assert("siren" not in a.heard and "gears" not in a.heard)
+			assert("siren" not in a.heard and "gears" not in a.heard and "corner_tally" not in a.heard)
 		"rig":
 			for floor_number in range(1, 101):
 				if a.Floors.shell(a.tower_seed, floor_number) == "rig" and a.Rig.of(a.tower_seed, floor_number).kind != "stacks":
