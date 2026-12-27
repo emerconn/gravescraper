@@ -63,6 +63,7 @@ float rnd(vec2 c) {
 	return float(h & 65535u) / 65535.0;
 }
 
+//HOLES
 // Towers and lit windows that way, for whatever mirrors. What stands on the floor comes from the picture (the engine's own reflections).
 vec3 skyline(vec3 way, float fine) { // fine: how small the windows are
 	float round_ = atan(way.x, way.z) * 7.0, high = way.y / max(length(way.xz), 0.05), tower = rnd(vec2(floor(round_), 3.0));
@@ -72,6 +73,7 @@ vec3 skyline(vec3 way, float fine) { // fine: how small the windows are
 }
 
 void vertex() {
+	//HOLE_OF
 	vec3 big = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 	mat3 turn = mat3(MODEL_MATRIX[0].xyz / big.x, MODEL_MATRIX[1].xyz / big.y, MODEL_MATRIX[2].xyz / big.z);
 	vec3 p = VERTEX * big, world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, n = NORMAL;
@@ -135,6 +137,7 @@ void vertex() {
 }
 
 void fragment() {
+	//HOLE_SEEN
 	vec3 paint = COLOR.rgb * albedo_color.rgb;
 	float rough = roughness, metal = metallic;
 	vec3 glint = vec3(0.0);
@@ -337,6 +340,7 @@ void fragment() {
 		shine = paint * 0.24 + vec3(0.75, 0.93, 1.0) * glint * 1.9; // a little light from the ice, or nobody would see the ice on a dark floor
 	}
 	vec3 here_ = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, faces = mat3(INV_VIEW_MATRIX) * NORMAL;
+	//HOLE_SHOWN
 	if (heart_at.w > 0.0) { // nearly dead: each heartbeat runs out as a ring of light, block by block
 		vec3 off = (floor(here_ * 6.0 + faces * 0.1) + 0.5) / 6.0 - heart_at.xyz;
 		vec2 late = heart_rings.xz - length(off); // metres that each ring is past this block
@@ -360,6 +364,64 @@ void fragment() {
 """
 
 static var one: Shader
+static var cut: Shader # the same for walls with holes (holes.gd)
+# The parts that are only in there. A block that is gone lets the line of sight in, and the line goes on from block to block until one stands there.
+const HOLES := """
+uniform sampler2D gone : filter_nearest;
+uniform sampler2D slots : filter_nearest;
+uniform float ground = 0.0; // how high the floor lies
+varying flat vec2 cell_at; // the middle of the wall's cell
+int wall_there(ivec3 c) { // c: which block, from the middle of the tower and over the floor. 0: nothing, 1: a block, 2: below the floor
+	if (c.y < 0) { return 2; }
+	if (c.y > 15) { return 0; }
+	int s = int(texelFetch(slots, ivec2(c.x >> 3, c.z >> 3) & ivec2(63), 0).r * 255.0 + 0.5);
+	if (s < 2) { return s; }
+	s -= 2;
+	return texelFetch(gone, ivec2((s & 15) * 64 + (c.x & 7) + 8 * (c.z & 7), (s >> 4) * 16 + c.y), 0).r > 0.5 ? 0 : 1;
+}
+"""
+const HOLE_SEEN := """
+	vec3 from_here = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz - vec3(0.0, ground, 0.0), broken = vec3(0.0), broken_way = vec3(0.0);
+	bool in_hole = false;
+	DEPTH = FRAGCOORD.z;
+	if (wall_there(ivec3(floor(vec3(clamp(from_here.x, cell_at.x - 0.99, cell_at.x + 0.99), clamp(from_here.y, 0.01, 3.99), clamp(from_here.z, cell_at.y - 0.99, cell_at.y + 0.99)) * 4.0))) != 1) {
+		vec3 dir = PROJECTION_MATRIX[3][3] > 0.5 ? -INV_VIEW_MATRIX[2].xyz : normalize(from_here + vec3(0.0, ground, 0.0) - INV_VIEW_MATRIX[3].xyz);
+		dir += vec3(0.00001);
+		vec3 p = from_here + dir * 0.003, c = floor(p * 4.0), way = sign(dir), next = ((c + step(vec3(0.0), dir)) * 0.25 - p) / dir, each = 0.25 / abs(dir);
+		float t = 0.0;
+		int there = 0;
+		for (int i = 0; i < 44; i++) {
+			there = wall_there(ivec3(c));
+			if (there != 0 || t > 6.0) { break; }
+			vec3 which = step(next, min(next.yzx, next.zxy)); // the side the line leaves the block by
+			t = dot(next * which, vec3(1.0)) / max(dot(which, vec3(1.0)), 1.0);
+			next += each * which;
+			c += way * which;
+			broken_way = -way * which;
+		}
+		if (there != 1) { discard; }
+		in_hole = true;
+		broken = p + dir * t;
+		broken_way = normalize(broken_way + vec3(0.0, 0.0001, 0.0));
+	}
+"""
+const HOLE_SHOWN := """
+	if (in_hole) {
+		here_ = broken + vec3(0.0, ground, 0.0);
+		faces = broken_way;
+		vec2 flat_ = abs(faces.y) > 0.5 ? here_.xz : abs(faces.x) > 0.5 ? here_.zy : here_.xy;
+		vec3 id = floor(broken * 4.0 - faces * 0.5);
+		float grain = rnd(floor(flat_ * 32.0)), lump = rnd(id.xz + id.y * 17.0);
+		paint = COLOR.rgb * albedo_color.rgb * (0.55 + 0.45 * lump) * (0.75 + 0.4 * grain) + vec3(0.02, 0.017, 0.013);
+		rough = 0.95;
+		metal = 0.0;
+		shine = vec3(0.0);
+		NORMAL = normalize(mat3(VIEW_MATRIX) * (faces + (vec3(grain, rnd(floor(flat_ * 32.0) + 9.0), lump) - 0.5) * 0.35));
+		LIGHT_VERTEX = (VIEW_MATRIX * vec4(here_, 1.0)).xyz;
+		vec4 seen_there = PROJECTION_MATRIX * vec4(LIGHT_VERTEX, 1.0);
+		DEPTH = seen_there.z / seen_there.w;
+	}
+"""
 
 # @export, or duplicate() forgets the variables
 @export var albedo_color := Color.WHITE:
@@ -390,6 +452,15 @@ func _init() -> void:
 		one = Shader.new()
 		one.code = LOOK
 	shader = one
+
+# The same material, for a wall with holes.
+func holed() -> ShaderMaterial:
+	if not cut:
+		cut = Shader.new()
+		cut.code = LOOK.replace("//HOLES", HOLES).replace("//HOLE_OF", "cell_at = INSTANCE_CUSTOM.xy;").replace("//HOLE_SEEN", HOLE_SEEN).replace("//HOLE_SHOWN", HOLE_SHOWN)
+	var m: ShaderMaterial = duplicate()
+	m.shader = cut
+	return m
 
 # A colour as plain numbers for a shader, as on the screen (light.gdshaderinc). A Color handed to a shader is turned into light by the engine.
 static func raw(c: Color) -> Vector4:

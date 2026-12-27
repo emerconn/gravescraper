@@ -66,6 +66,7 @@ const Toll := preload("res://game/toll.gd")
 const Target := preload("res://game/target.gd")
 const Pools := preload("res://game/pools.gd")
 const Bounce := preload("res://game/bounce.gd")
+const Holes := preload("res://game/holes.gd")
 const Album := preload("res://game/album.gd")
 const Feud := preload("res://game/feud.gd")
 
@@ -287,6 +288,7 @@ var splats := MultiMeshInstance3D.new() # all splats at once, because each separ
 var splat_count := 0
 var pools := Pools.new(self) # the blood on this floor
 var bounce := Bounce.new(self) # the light that bounces there
+var holes := Holes.new(self) # what is gone from the walls
 var album := Album.new() # photographs of the best moments, for the player's grave
 var playing := false # not paused
 var moonlight: DirectionalLight3D # and lightning. A second sun would mean compiling every shader again, in the middle of a fight
@@ -997,6 +999,8 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 	var covered := Floors.covered(tower_seed, floor_number)
 	var crates := {} # cell: the boxes of the crate there, for when the crate breaks
 	root.set_meta("crates", crates)
+	var walls := {} # and the same for each cell of the walls
+	root.set_meta("walls", walls)
 	var marks := 0
 	for tile in all.get_area() / TILE / TILE * 2 + 99: # patch by patch, because what's out of view isn't drawn
 		var across := ceili(float(all.size.x) / TILE)
@@ -1032,9 +1036,11 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 					gather(g, d.boxes)
 					g.free()
 				elif plan[at] == "#":
+					var before := d.boxes.size()
 					var sides := [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN].map(func(way: Vector2i) -> bool:
 						return plan[at + way] != "#" and taken.get(at + way) != -way) # nothing behind a shop
 					d.wall(middle, sides)
+					walls[at] = d.boxes.slice(before)
 					hangs.wall(middle, sides) # only where nothing glows (faces)
 				elif plan[at] == "c":
 					var first := d.boxes.size()
@@ -2105,6 +2111,7 @@ func come_to(site: Mason.Site) -> Node3D:
 func settle_in() -> void:
 	pools.moves_in()
 	bounce.moves_in()
+	holes.moves_in()
 	bleeds.moves_in()
 	clots.moves_in()
 	shell = level.get_node_or_null("shell")
