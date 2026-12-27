@@ -167,6 +167,10 @@ uniform float cover = 0.5;
 uniform float wind = 0.3;
 uniform float gloom = 0.0;
 uniform vec3 moon = vec3(0.3, 0.6, 0.7);
+uniform vec3 star_from = vec3(0.0, 1.0, 0.0); // a shooting star, and how much of the way is behind the star. Below 0 there is none
+uniform vec3 star_to = vec3(0.0, 1.0, 0.0);
+uniform float flight = -1.0;
+uniform float glows = 2.0;
 varying vec3 dir;
 """ + Kaboom.NOISE + Kaboom.LOOK + """
 void vertex() { dir = VERTEX; }
@@ -181,7 +185,17 @@ void fragment() {
 	vec2 q = d.xz / (up + 0.12);
 	vec2 s = d.xz / (up + 0.3) * 130.0;
 	float star = step(0.985, hash(floor(s))) * smoothstep(0.45, 0.0, length(fract(s) - 0.5)) * smoothstep(0.05, 0.3, up);
-	color += star * (0.5 + 0.5 * sin(TIME * 2.0 + hash(floor(s)) * 40.0)) * 0.7;
+	color += star * (0.2 + 0.6 * hash(floor(s) + 31.0)) * 0.9; // some stars are bright and some are faint, and every star stays exactly as bright (the user, 2026-12-26)
+	if (flight >= 0.0) { // a shooting star: a bright head, and a tail that gets thinner and goes out
+		float whole = acos(clamp(dot(star_from, star_to), -1.0, 1.0));
+		vec3 along = normalize(star_to - star_from * dot(star_from, star_to));
+		float past = flight - atan(dot(d, along), dot(d, star_from)) / whole; // how far behind the head, as a part of the whole way
+		float back = clamp(past / 0.5, 0.0, 1.0);
+		float aside = abs(dot(d, cross(star_from, along)));
+		float line = smoothstep(0.006 * (1.0 - back * 0.8), 0.0, aside) * step(0.0, past) * pow(1.0 - back, 1.8);
+		line += exp(-(aside * aside + past * past * whole * whole) * 22000.0) * 1.2;
+		color += vec3(0.78, 0.95, 1.0) * line * glows * smoothstep(0.0, 0.08, flight) * smoothstep(1.0, 0.75, flight);
+	}
 	color += vec3(0.75, 0.85, 0.8) * (pow(to_moon, 350.0) * 0.6 + pow(to_moon, 22.0) * 0.14);
 	vec2 drift = vec2(TIME * 0.012, TIME * 0.007) * (0.4 + wind * 2.5);
 	float c = noise(q * 1.1 + drift) * 0.55 + noise(q * 2.7 - drift * 0.6 + 7.0) * 0.28 + noise(q * 6.3 + drift * 1.6) * 0.17;
@@ -274,6 +288,9 @@ var want: Dictionary = WEATHER.clear
 var flash := 0.0 # how bright lightning is right now
 var dim := 1.0 # less with something on your face
 var strike := 6.0 # until the next lightning
+var wish := 12.0 # until the next shooting star
+var flight := -1.0 # how much of the way the shooting star has behind the star, below 0 for none
+var streak := 1.0 # how many seconds the shooting star takes
 var bolt := Bolt.new()
 var env: Environment
 var film := Film.new() # what becomes of all colours
@@ -538,7 +555,7 @@ func _process(delta: float) -> void:
 		now[key] = now[key].lerp(Color(want[key]), k) if want[key] is String else lerpf(now[key], want[key], k)
 	sky.global_position = arena.player.camera.global_position
 	bolt.step(delta)
-	flash = bolt.level
+	flash = bolt.level * (1.0 if bolt.is_near() else 0.45) # far away the city gets less light and less contrast
 	look_about()
 	shade = shade.lerp(place.shade, 1 - exp(-delta * 1.1))
 	airy = lerpf(airy, place.airy, 1 - exp(-delta * 1.1))
@@ -550,7 +567,28 @@ func _process(delta: float) -> void:
 		if strike <= 0:
 			strike = randf_range(5, 16) / now.storm
 			bolt.comes()
+	flight = flight + delta / streak if flight >= 0 and flight < 1 else -1.0
+	wish -= delta
+	if wish <= 0:
+		wish = randf_range(15, 45)
+		if now.clouds < 0.75 and kaboom.fire <= 0:
+			shooting_star()
 	apply()
+
+# Somewhere in the part of the sky that the player can see, down at a slant. One in five is a big one.
+func shooting_star() -> void:
+	var big := randf() < 0.2
+	var ahead: Vector3 = arena.player.camera.global_basis.get_euler() # only which way the player looks matters
+	var turn := ahead.y + randf_range(-0.55, 0.55)
+	var side := (1.0 if randf() < 0.5 else -1.0) * (randf_range(0.8, 1.2) if big else randf_range(0.45, 0.8))
+	var high := randf_range(0.7, 1.1) # lower, the towers are in the way
+	var way := func(yaw: float, up: float) -> Vector3: return Vector3.FORWARD.rotated(Vector3.RIGHT, up).rotated(Vector3.UP, yaw)
+	var s: ShaderMaterial = sky.material_override
+	s.set_shader_parameter("star_from", way.call(turn - side / 2, high))
+	s.set_shader_parameter("star_to", way.call(turn + side / 2, high - randf_range(0.2, 0.45)))
+	s.set_shader_parameter("glows", 9.0 if big else 4.5)
+	streak = randf_range(1.5, 2.1) if big else randf_range(0.8, 1.2)
+	flight = 0.0
 
 # Halfway up the stairs you're in the colours of the next floor already.
 func look_about() -> void:
@@ -663,6 +701,7 @@ func apply() -> void:
 	s.set_shader_parameter("cover", minf(now.clouds + dusk * 0.5, 1))
 	s.set_shader_parameter("gloom", gloom)
 	s.set_shader_parameter("wind", now.wind)
+	s.set_shader_parameter("flight", flight)
 	var falling := maxf(now.rain, now.snow * 0.8)
 	var hot := 0.35 if want == WEATHER.ember else 0.0
 	var ash := smoothstep(kaboom.ARRIVES, kaboom.ARRIVES + 2, since) * fire * lerpf(0.3, 1, smoothstep(22, 13, since))

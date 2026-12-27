@@ -35,7 +35,7 @@ throw               hangs you on a friend's gravity gun, though nobody's there. 
 ring [number]       the way down, from that floor. 5 if you don't say
 bolt [near|sky|glow] lightning: into a tower, down on your own roof, across the sky, or only behind the clouds
 shock [seconds]     what a generator does to every enemy near the generator when the generator starts. With no enemy here, some enemies come for the generator
-sky <weather>       clear, rain, storm, mist, snow or ember
+sky <weather>       clear, rain, storm, mist, snow, ember, or star for a shooting star
 sound <name>        plays a sound
 quality [0-3]       how much is drawn, 3 is everything. auto if you don't say
 haunt <lamp, door, rise, roof, sky, slap, hold, dark, knock or off>   what a friend with a phone could do to you. haunt invite: the code
@@ -123,7 +123,7 @@ func names(command: String) -> Array:
 		"spawn": return Enemy.KINDS.keys() + Enemy.FLIERS.keys() + Enemy.GIANTS.keys()
 		"sound": return Sfx.all.keys()
 		"bolt": return ["near", "sky", "glow"]
-		"sky": return arena.City.WEATHER.keys()
+		"sky": return arena.City.WEATHER.keys() + ["star"]
 		"haunt": return ["invite", "off"] + arena.Haunt.DEEDS
 		"arm": return arena.Graft.WAYS.keys() + arena.Graft.Club.KINDS + ["gargoyle"]
 	return []
@@ -327,6 +327,9 @@ func run(line: String) -> String:
 			arena.shock.discharge(at + Vector3.UP * 1.4, float(number) if number > 0 else arena.Shock.LASTS)
 			return "Run"
 		"sky":
+			if arg == "star":
+				arena.city.shooting_star()
+				return "Look up"
 			var wanted := find(arg, arena.City.WEATHER)
 			if not wanted:
 				return "Which one? " + ", ".join(arena.City.WEATHER.keys())

@@ -347,30 +347,35 @@ func heart(e: Node3D) -> Vector3:
 
 # Where a line has to turn on the way there. None if nothing is in between.
 func corners(from: Vector3, to: Vector3) -> Array:
-	if is_clear(from, to):
+	return around(arena, from, to, position)
+
+# The same for anything that flows from one place to another, like the blood that runs into the last zombie (rush.gd): the corners the line goes by, or none
+# if nothing is in between. walks: from where on the floor the way is looked for.
+static func around(where: Node3D, from: Vector3, to: Vector3, walks: Vector3) -> Array:
+	if is_clear(where, from, to):
 		return []
-	var high := position.y + 1.5
-	var steps: Array = arena.path(position, to).map(func(c: Vector2i) -> Vector3: return arena.cell_center(c.x, c.y) + Vector3.UP * high)
+	var high := walks.y + 1.5
+	var steps: Array = where.path(walks, to).map(func(c: Vector2i) -> Vector3: return where.cell_center(c.x, c.y) + Vector3.UP * high)
 	var all := []
 	var at := from
 	var i := 0
-	while i < steps.size() and all.size() < 8 and not is_clear(at, to):
+	while i < steps.size() and all.size() < 8 and not is_clear(where, at, to):
 		var best := i
 		for k in range(steps.size() - 1, i, -1): # as far as the line can go straight
-			if is_clear(at, steps[k]):
+			if is_clear(where, at, steps[k]):
 				best = k
 				break
 		at = steps[best]
 		all.append(at)
 		i = best + 1
-	if not is_clear(at, to): # nobody could walk there: over the walls
-		return [Vector3(from.x, high + arena.WALL_H, from.z), Vector3(to.x, high + arena.WALL_H, to.z)]
+	if not is_clear(where, at, to): # nobody could walk there: over the walls
+		return [Vector3(from.x, high + where.WALL_H, from.z), Vector3(to.x, high + where.WALL_H, to.z)]
 	return all
 
 # With some room on both sides.
-func is_clear(from: Vector3, to: Vector3) -> bool:
+static func is_clear(where: Node3D, from: Vector3, to: Vector3) -> bool:
 	var aside := (to - from).cross(Vector3.UP).normalized() * 0.22
-	return arena.ray(from + aside, to + aside * 0.2, Arena.WORLD).is_empty() and arena.ray(from - aside, to - aside * 0.2, Arena.WORLD).is_empty()
+	return where.ray(from + aside, to + aside * 0.2, Arena.WORLD).is_empty() and where.ray(from - aside, to - aside * 0.2, Arena.WORLD).is_empty()
 
 # --- How the summoner and the necromancer move ---
 

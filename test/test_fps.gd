@@ -3159,20 +3159,22 @@ func lightning(a, p) -> void:
 	var moon: Array = [a.moonlight.basis, a.moonlight.light_energy, a.air.ambient_light_energy]
 	var flashes := []
 	var was := 0.0
-	var low := 90.0
+	var dimmest := INF
+	var coloured := true
 	var white := 0
 	for n in 6: # as if a player can't get enough
 		a.city.lightning()
 		for i in 12:
 			await process_frame
-			if a.city.flash > was + 0.1:
+			if a.city.bolt.level > was + 0.1:
 				flashes.append(n * 12 + i)
-			was = a.city.flash
+			was = a.city.bolt.level
 			if was > 0:
-				low = minf(low, rad_to_deg(asin(a.moonlight.basis.z.y)))
+				dimmest = minf(dimmest, a.air.ambient_light_energy)
+				coloured = coloured and a.moonlight.basis.is_equal_approx(moon[0])
 				white += int(was > 0.95)
 	check(flashes.size() > 0 and flashes.size() <= 4 and bolt.pulses.size() <= 3, "never more than three flashes a second, however many are asked for %s" % [flashes])
-	check(low < 30 and low > 5 and white < 7 * flashes.size(), "with a low light behind the towers (%.0f degrees), and the picture is all white for an instant (%d frames)" % [low, white])
+	check(dimmest >= moon[2] - 0.001 and coloured and white < 7 * flashes.size(), "a bolt out in the city never makes the picture darker, or black and white (%.2f, before %.2f)" % [dimmest, moon[2]])
 	check(bolt.dark.size() > 0 and bolt.dark.all(func(d): return a.city.tops.any(func(t): return t.at == d.at)), "towers go dark")
 	await frames(60 * 3)
 	check(a.moonlight.basis.is_equal_approx(moon[0]) and is_equal_approx(a.moonlight.light_energy, moon[1]) and is_equal_approx(a.air.ambient_light_energy, moon[2]) and not bolt.visible, "and then the night is back %s" % [[a.moonlight.light_energy, moon[1], a.air.ambient_light_energy, moon[2]]])
@@ -3181,7 +3183,13 @@ func lightning(a, p) -> void:
 	bolt.glow(1.0, Vector3(18, 0, 10))
 	await process_frame
 	await process_frame
-	check(a.city.flash > 0.5 and not bolt.visible, "some flashes have no bolt")
+	check(a.city.flash > 0.2 and not bolt.visible, "some flashes have no bolt")
+	a.city.now.clouds = 0.2
+	a.city.wish = 0.0
+	await frames(5)
+	check(a.city.flight > 0 and a.city.wish > 10, "a shooting star crosses the sky now and then")
+	await frames(60 * 3)
+	check(a.city.flight < 0, "and goes out")
 	await frames(120)
 	# One hits a lamp, right here
 	var zombies := [dummy(a, p.position + Vector3(0, 0, -4)), dummy(a, p.position + Vector3(2, 0, -5), "runner")]
@@ -3191,9 +3199,18 @@ func lightning(a, p) -> void:
 	var shine: MeshInstance3D = l.get_meta("shine")
 	bolt.home(shine.global_position + Vector3.UP * 0.2)
 	check(zombies.all(func(e): return e.flinch > 0.5) and p.health == 100, "one on your own roof makes everybody flinch, and hurts nobody %s" % [[zombies.map(func(e): return e.flinch), p.health]])
+	var near_you: bool = shine.global_position.distance_to(p.position) < bolt.NEAR
+	var black := false
+	var others := -1
+	for i in 16:
+		await process_frame
+		if i == 5:
+			others = bolt.doused.size() if bolt.doused.all(func(o): return not o[0].visible) else -2
+		black = black or not a.moonlight.basis.is_equal_approx(moon[0]) # then the bolt has the moon's light, and the film is black and white
+	check(black == near_you, "a bolt near you turns the picture black and white (%s, %.0f m)" % [black, shine.global_position.distance_to(p.position)])
 	await frames(5)
 	check(not is_instance_valid(l) and shine.material_override == a.slate, "and the lamp the lightning hits is done for")
-	check(bolt.doused.size() == lamps.size() - 1 and bolt.doused.all(func(o): return not o[0].visible), "the others go out for a moment (%d)" % bolt.doused.size())
+	check(others == lamps.size() - 1, "the others go out for a moment (%d of %d)" % [others, lamps.size() - 1])
 	a.rush.settle()
 	await frames(60)
 	check(a.rush.lamps.size() == lamps.size() - 1, "for good")
@@ -3201,7 +3218,7 @@ func lightning(a, p) -> void:
 	check(bolt.doused.is_empty() and lamps.slice(1).all(func(o): return o.visible and o.get_meta("shine").material_override != a.slate), "and come back")
 	bolt.crawl()
 	await frames(3)
-	check(bolt.visible and a.city.flash == 0 or a.city.flash > 0.5, "one bolt runs across the sky before the sky lights up")
+	check(bolt.visible and a.city.flash == 0 or a.city.flash > 0.2, "one bolt runs across the sky before the sky lights up")
 	await frames(60)
 	check(bolt.dark.is_empty(), "and hits nothing")
 	var rods := range(60).map(func(_i): return bolt.rod()).filter(func(r): return r != null)

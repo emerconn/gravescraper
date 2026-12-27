@@ -91,6 +91,9 @@ var looks := 0.0 # and for how many more seconds
 var shaken := 0.0 # the player's hands, once the tide is over
 var last_one: Node3D
 var ember: OmniLight3D # the light in the last zombie
+var drinks := [] # the ways of the blood into the last zombie
+var drinks_at := 0 # the step when the ways were worked out, and the first time
+var drinks_since := 0
 var lamps: Array[Dictionary] = []
 var held := {} # the lights that aren't as bright as usual because of all this. Nothing else touches the held lights (haunt.gd)
 var dip := 0.0 # the lamps flinch at every stroke of the bell
@@ -1056,6 +1059,7 @@ func pick_last() -> void:
 # The last zombie gets everything the others had. Only the owner's machine moves the last zombie, but every player sees the last zombie.
 func turn_last(e: Node3D) -> void:
 	last_one = e
+	drinks.clear()
 	for l in lamps: # every lamp there is
 		if l.turns == INF and not l.out:
 			l.turns = clock + randf() * 0.25
@@ -1143,20 +1147,20 @@ func show_last() -> void:
 	var heart: Vector3 = e.middle()
 	if taking and step % 3 == 0:
 		arena.only_here(func() -> void:
-			var all: Array = arena.get_tree().get_nodes_in_group("bodies").filter(func(b: Node3D) -> bool: return b.parts and b.position.distance_to(heart) < 30).map(func(b: Node3D) -> Vector3: return b.parts[0].position)
-			while all.size() < 5: # and out of the floor
-				all.append(heart + Vector3(randfn(0, 3), -1.0, randfn(0, 3)))
-			for at: Vector3 in all.slice(0, 9):
-				var to := heart - at
-				for big: bool in [false, true]:
-					var run = arena.burst(at, Color("c81408") if big else Color("ff3a1a"), 3 if big else 6, 0.1 if big else 0.05)
-					run.direction = to.normalized() + Vector3.UP * 0.05
-					run.spread = 4
-					run.slowest = to.length() * 1.7
-					run.fastest = to.length() * 2.5
-					run.life = 0.5
-					run.gravity = 0.0
-					run.shine = 1.6)
+			for way: PackedVector3Array in ways_to_last(heart):
+				for k in way.size() - 1: # from corner to corner, each stretch a little later than the stretch before
+					if step - drinks_since < k * 9:
+						break
+					var to := way[k + 1] - way[k]
+					for big: bool in [false, true] if way.size() == 2 else [(step / 3 + k) % 2 == 0]:
+						var run = arena.burst(way[k], Color("c81408") if big else Color("ff3a1a"), 3 if big else 6, 0.1 if big else 0.05)
+						run.direction = to.normalized() + Vector3.UP * 0.05 * float(way.size() == 2)
+						run.spread = 4
+						run.life = 0.5 if way.size() == 2 else 0.36
+						run.slowest = to.length() * (1.7 if way.size() == 2 else 1.9)
+						run.fastest = to.length() * (2.5 if way.size() == 2 else 2.75) # and never further than the corner
+						run.gravity = 0.0
+						run.shine = 1.6)
 	elif not taking and step % 4 == 0:
 		arena.only_here(func() -> void: # the zombie steams
 			var smoke = arena.burst(heart + e.basis.z * 0.25 + Vector3.UP * randf_range(-0.4, 0.4), Color("5a0a06"), 5, 0.13)
@@ -1170,6 +1174,27 @@ func show_last() -> void:
 			glow.fastest = 2.4
 			glow.gravity = 1.0
 			glow.shine = 3.0)
+
+# How the blood gets from each body, and out of the floor, to the last zombie: around walls, crates and stands, never through (the user), as the
+# summoner's threads go. Worked out again now and then, because the last zombie moves.
+func ways_to_last(heart: Vector3) -> Array:
+	var step := Engine.get_physics_frames()
+	if not drinks or step - drinks_at > 24:
+		drinks_at = step
+		if not drinks:
+			drinks_since = step
+		drinks.clear()
+		var all: Array = arena.get_tree().get_nodes_in_group("bodies").filter(func(b: Node3D) -> bool: return b.parts and b.position.distance_to(heart) < 30).map(func(b: Node3D) -> Vector3: return b.parts[0].position)
+		for tries in 20: # and out of the floor
+			if all.size() >= 5:
+				break
+			var at := heart + Vector3(randfn(0, 3), -1.0, randfn(0, 3))
+			if arena.ray(at + Vector3.UP * 0.5, heart, Arena.WORLD).is_empty():
+				all.append(at)
+		for at: Vector3 in all.slice(0, 9):
+			var from := at + Vector3.UP * 0.35
+			drinks.append(PackedVector3Array([from] + Arena.Rites.around(arena, from, heart, Vector3(at.x, arena.floor_y(maxi(arena.wave, 1)), at.z)) + [heart]))
+	return drinks
 
 # Everything the last zombie took comes out again.
 func died(e: Node3D) -> void:

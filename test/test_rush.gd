@@ -476,6 +476,30 @@ func last_zombies() -> void:
 		R.turn_last(e)
 		await frames(60 * 4)
 		check(is_instance_valid(e) and not e.final, "%s stays as before" % kind)
+	# The blood goes around walls
+	for w in 7: # a wall across the way, open at one end
+		a.box(a.level, Vector3(14.0 + w, 1.2, 9.0), Vector3(1.0, 2.4, 0.6), a.stone)
+		a.grid.set_point_solid(a.cell_of(Vector3(14.0 + w, 0, 9.0)))
+	var drinker = one.call("walker")
+	drinker.position = Vector3(17, 0, 12)
+	var dead := []
+	for k in 4:
+		var body = dummy(a, Vector3(15.5 + k, 0, 6.5))
+		body.health = 1
+		body.hurt(1000)
+		dead.append(body)
+	await frames(60)
+	R.turn_last(drinker)
+	await frames(30)
+	var ways: Array = R.ways_to_last(drinker.middle())
+	var bent := 0
+	var through := []
+	for way: PackedVector3Array in ways:
+		bent += int(way.size() > 2)
+		for k in way.size() - 1:
+			if a.ray(way[k], way[k + 1], a.WORLD):
+				through.append([way[k], way[k + 1]])
+	check(ways.size() >= 4 and bent > 0 and through.is_empty(), "the blood runs around walls into the last zombie, and never through a wall (%d ways, %d with corners) %s" % [ways.size(), bent, through.slice(0, 2)])
 	clear(a)
 	a.free()
 

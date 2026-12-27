@@ -8,6 +8,7 @@ extends MultiMeshInstance3D
 const BOXES := 260 # one bolt with everything that grows on the bolt
 const HOLDS := 0.05 # seconds at full brightness
 const POWER := 7.0 # of the moon while the moon is a bolt
+const NEAR := 26.0 # metres from the player: only a bolt that comes down so near turns the picture black, white and red (the user)
 const STARK := 0.22 # brighter than that the bolt leaves only black, white and blood
 const LOW := Vector2(15, 24) # degrees over the horizon that the bolt's light comes from. Any higher and nobody has a long shadow
 const FAR := Vector2(70, 340) # metres to a tower worth hitting
@@ -111,6 +112,7 @@ var close := false # on your own roof
 var seen := 1.0 # how much of the bolt's light gets to where the player is: hardly any deep inside a building
 var dark := [] # towers the bolt has put out: {at, top, t, stays}
 var lamp := OmniLight3D.new() # where the bolt hits the player's roof
+var landed := Vector3.INF # where on the player's own roof
 var hits := false # something up here, and not only near you
 var stub := Vector3.ZERO # what's left of a lamp
 var spits := 0.0 # seconds that the lamp still will spit
@@ -161,6 +163,7 @@ func strike(at: Variant = null) -> void:
 	seen = 1.0
 	var eye: Vector3 = city.outside.affine_inverse() * arena.player.camera.global_position
 	if close:
+		landed = at
 		foot = city.outside.affine_inverse() * (at as Vector3)
 		lamp.position = foot + Vector3.UP * 0.4
 		way = (at - arena.player.position) * Vector3(1, 0, 1)
@@ -596,6 +599,10 @@ func step(delta: float) -> void:
 	if doused:
 		light_up(delta)
 
+# Whether the bolt came down near the player.
+func is_near() -> bool:
+	return close and landed.is_finite() and landed.distance_to(arena.player.global_position) < NEAR
+
 func is_on() -> bool:
 	return way != Vector3.ZERO and (level > 0 or t < 0)
 
@@ -610,6 +617,13 @@ func shine(env: Environment, moon: DirectionalLight3D, shown: float, burning: bo
 	lamp.visible = close and now > 0
 	lamp.light_energy = 14 * now
 	if burning: # the fire has the only light there is
+		return
+	if not is_near(): # out in the city: a pale flicker from there, and nothing gets darker
+		var pale := minf(now * 1.4, 1.0) * seen
+		env.ambient_light_energy *= 1 + 0.4 * pale
+		env.ambient_light_color = env.ambient_light_color.lerp(PALE, pale * 0.45)
+		env.fog_light_color = env.fog_light_color.lerp(PALE * 0.5, pale * 0.35)
+		moon.light_energy *= 1 + 0.7 * pale
 		return
 	if hits and shown > 0 and t >= 0 and t < HOLDS: # right here, everything is white
 		env.ambient_light_energy = 3.5
