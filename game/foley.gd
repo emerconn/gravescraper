@@ -3197,3 +3197,7 @@ static func soldier_belts(r: Dictionary) -> void:
 		ring(0.152, 0.303, 0.57, 1760)]), 0.67)
 	r.brass_feeds = take("casing", mix([ticks(0, 0.103, 0.97, 2713, 5), blow(0.024, 0.093, 1.17, 1690, 122),
 		ticks(0.066, 0.083, 0.56, 3680, 4)]), 0.46)
+
+static func body_shower(r: Dictionary) -> void:
+	r.rain_body = take("backfall", mix([blow(0, 0.339, 1.21, 1810, 51), blow(0.038, 0.185, 0.92, 2150, 123),
+		ticks(0.066, 0.117, 0.53, 1240, 4), sweep(0.138, 0.265, 0.61, 2600, 517, 0.16)]), 0.49)

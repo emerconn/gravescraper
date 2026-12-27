@@ -39,6 +39,8 @@ paths:
 
 - On a mid-floor join, restored lamps stay quiet. Every running generator needs a motor even after the goal ends. A join can precede sound generation and the 30 ms sound limit splits simultaneous starts across frames (`--fight=join_loading,join_power,power_tide`).
 
+- `--fight=bluebottles,dead_rain` moves in and out of the nearest swarm before the vigil begins, then checks a remembered floor sent away with the other gravestone. Falling bodies make a rush on release and a second sound on contact. Both checks leave the floor.
+
 ## Files
 
 | File | What the file does |

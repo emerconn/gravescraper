@@ -749,6 +749,7 @@ func rain(site: Node) -> void:
 				if not e.is_in_group("bodies"):
 					wake_one(e)
 				arena.play("falling_dead", e.position, randf_range(0.8, 1.28))
+				Arena.Sfx.on_landing(arena, e.parts[0], "rain_body")
 				e.shove(Vector3(randfn(0, 1.5), -3, randfn(0, 1.5)))).set_delay(0.42 + i * 0.05)
 	site.dead.clear()
 	var left := note(site.number)

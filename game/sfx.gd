@@ -20,6 +20,7 @@ const LATCH := ["mag_out", "mag_in", "rack", "clack", "shell_in", "lock"]
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	rain_body = 10.0,
 	brass_sway = 12.0, helmet_out = 15.0, helmet_stone = 12.0, brass_pile = 12.0, belt_scorch = 15.0,
 	round_pops = 12.0, case_bursts = 12.0,
 	warhead_motor = 33.0, shell_whistle = 13.0, motor_split = 21.0, street_column = 34.0, floor_column = 30.0,
@@ -185,6 +186,7 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	rain_body = 1.0,
 	brass_sway = -1.0, helmet_out = 3.0, helmet_stone = 1.0, brass_pile = 1.0, belt_scorch = 1.0, round_pops = -4.0,
 	case_bursts = -1.0, belt_haul = 3.0, short_belt = 3.0, brass_feeds = 0.0,
 	warhead_motor = 6.0, shell_whistle = 2.0, motor_split = 4.0, street_column = 8.0, floor_column = 4.0,
@@ -330,7 +332,7 @@ const LEVELS := {
 	ankle_vise = 3.0, ankle_crack = 1.0, wriggle_free = 0.0,
 	spent_motor = -15.0,
 	rust_start = 1.5, afterfire = 5.0, starved = 0.0, fuel_cut = 1.0,
-	tube = -24.0, bluebottle = -24.0,
+	tube = -24.0, bluebottle = -17.0,
 	starter_tick = -9.0, tube_out = -12.0, flashover = 5.0, arc_fall = 0.0, filament = -1.0, cold_drip = -10.0,
 	cloth_shift = -11.0, let_go = -4.0, settling = 0.0, falling_dead = 2.0,
 	eyes_open = -4.0, rest_easy = 1.0, floor_claw = -6.0, dead_air = 1.0, blood_trail = 0.0, lid_taps = -1.0,
@@ -439,6 +441,7 @@ const VOICES := 18 # sounds at once; beyond 18 the small sounds make way
 const SMALL := ["cannon_brass", "belt_brass", "drone_brass", "blood_floor", "feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["convict_chain", "bomb_catch", "fuse_burn", "convict_roar", "false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	rain_body = 3,
 	brass_sway = 3, helmet_out = 2, helmet_stone = 2, brass_pile = 4, belt_scorch = 2, round_pops = 4, case_bursts = 4,
 	belt_haul = 2, short_belt = 2, brass_feeds = 3,
 	warhead_motor = 1, shell_whistle = 1, motor_split = 2, street_column = 2, floor_column = 2, floor_kick = 2,
@@ -626,6 +629,16 @@ static var tone_control := AudioEffectEQ6.new()
 # a floor being freed can't leave the next game deaf. Leave the slider alone.
 static var blackout := AudioEffectAmplify.new()
 static var waking: Tween
+
+# A detached body can hit a ceiling, a wall or a lower floor. Only the first
+# contact counts. Stop tracking contacts as soon as the mixer has the impact.
+static func on_landing(arena: Node3D, part: RigidBody3D, cue: String) -> void:
+	part.max_contacts_reported = 1
+	part.contact_monitor = true
+	part.body_entered.connect(func(_surface: Node) -> void:
+		part.set_deferred("contact_monitor", false)
+		part.set_deferred("max_contacts_reported", 0)
+		arena.play(cue, part.global_position, randf_range(0.84, 1.09)), CONNECT_ONE_SHOT)
 
 # A punch keeps pushing a torso for half a second, even against a wall. Listen
 # before the next push and once more on landing. Only a sudden loss of forward
@@ -935,6 +948,7 @@ static func recipes() -> Dictionary:
 							[vary(0.053), 0.08, 0.48, 3100, 760, 360, 0.002, 52]],
 						t = [[0, 0.19 if heavy else 0.065, 0.94, vary(217), 54, 0.001, 21 if heavy else 59]]}
 	Foley.voices(r)
+	Foley.body_shower(r)
 	Foley.soldier_belts(r)
 	Foley.warhead_flight(r)
 	Foley.shell_weight(r)

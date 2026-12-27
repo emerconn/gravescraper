@@ -1748,6 +1748,63 @@ func encounter(a, which: String) -> bool:
 			a.go_to_floor(1)
 			await create_timer(0.4).timeout
 			assert(not get_node_count_in_group("playing_drill_pipe") and not get_node_count_in_group("playing_gas_jet"))
+		"dead_rain", "bluebottles":
+			seed(812)
+			var rain := which == "dead_rain"
+			a.go_to_floor(2 if rain else 1)
+			a.timer = INF
+			a.alive = 100
+			for k in 6:
+				var e = put.call("walker", 0, 4)
+				e.crawling = false
+				e.position = a.by_stairs(k % 3 - 1.0, 3.0 + k / 3 * 1.3) + Vector3.UP * a.floor_y(a.wave)
+				a.slay(e)
+			await frames(144)
+			if rain:
+				a.go_to_floor(1)
+				a.timer = INF
+				var site = a.mason.ask(2, {remembered = true})
+				site.finish()
+				assert(site.dead.size() >= 3, str(site.dead.size()))
+				var first: Vector3 = site.dead[0].parts[0].position
+				p.position = first * Vector3(1, 0, 1) + Vector3.RIGHT * 1.4
+				a.next = site.root
+				a.next.show()
+				a.choose_way(a.Floors.other_way(a.tower_seed, 2))
+				assert(site.dead.is_empty())
+				await frames(28)
+				assert(get_first_node_in_group("playing_falling_dead"))
+				await frames(130)
+				assert("rain_body" in a.heard and a.heard.rain_body > a.heard.falling_dead, str(a.heard.keys()))
+				assert(not get_first_node_in_group("playing_falling_dead"))
+			else:
+				a.go_back(1)
+				for frame in 600:
+					if a.vigil:
+						break
+					await physics_frame
+				a.vigil.after = 30
+				var swarms = a.level.find_children("*", "MultiMeshInstance3D", true, false).filter(func(n): return n.get_script() == a.Memory.Flies)
+				assert(swarms.size() == 1)
+				var flies = swarms.front()
+				var at: Vector3 = flies.global_position + flies.over.front()
+				p.position = at + Vector3.RIGHT * 8
+				await frames(23)
+				assert(not get_first_node_in_group("playing_bluebottle"))
+				p.position = at + Vector3.RIGHT * 0.6
+				await frames(78)
+				assert(get_node_count_in_group("playing_bluebottle") == 1)
+				p.position = at + Vector3.RIGHT * 8
+				await frames(50)
+				assert(not get_first_node_in_group("playing_bluebottle"))
+				p.position = at + Vector3.RIGHT * 0.6
+				await frames(66)
+				assert(get_node_count_in_group("playing_bluebottle") == 1)
+			a.go_to_floor(3)
+			a.timer = INF
+			await frames(78)
+			for cue in ["bluebottle", "tube", "falling_dead", "rain_body"]:
+				assert(not get_first_node_in_group("playing_" + cue), cue)
 		"vigil":
 			# Leave several bodies in the open and one coffin by the stairs, then use the console's back command.
 			seed(812)
