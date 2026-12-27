@@ -38,7 +38,7 @@ func _initialize() -> void:
 		var a: Node3D = load("res://game/arena.tscn").instantiate()
 		a.need_mouse = false
 		a.tower_seed = 1
-		if scenes[i] in ["miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd", "braced", "hull_slope", "below", "tip_over", "strays", "heel_grave", "stray_kick", "stray_stamp", "heap_run", "heap_blind"]:
+		if scenes[i] in ["miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd", "braced", "hull_slope", "below", "tip_over", "strays", "heel_grave", "stray_kick", "stray_stamp", "heap_run", "heap_blind", "heap_heads", "heap_arms", "heap_throw"]:
 			strip(a) # the same clear lane as slips in test_fps.gd
 		if scenes[i] == "brute_rush":
 			a.Floors.generate(a.tower_seed, 1)[CRATE] = "c" # this floor has no crates
@@ -2081,14 +2081,14 @@ func encounter(a, which: String) -> bool:
 					p.melee()
 					await frames(93)
 					assert(("heel_pulp" if which == "stray_stamp" else "heel_flick") in a.heard)
-		"heap_run", "heap_blind":
+		"heap_run", "heap_blind", "heap_heads", "heap_arms", "heap_throw":
 			stand_at(a, p, Vector3(18, 0, 18))
 			p.god = true
 			a.wave = 3
 			a.alive = 80
 			a.rest.met = true
 			var all := []
-			var counts := [4, 6, 4, 3]
+			var counts := [4, 0 if which == "heap_throw" else 6, 4, 3]
 			if which == "heap_blind":
 				counts[3] = 0
 			var groups := [["chest"], ["thigh0", "shin0"], ["arm1", "hand1"], ["head"]]
@@ -2105,6 +2105,47 @@ func encounter(a, which: String) -> bool:
 			e.groan = 0.1
 			e.next_run = 99.0
 			e.way = Vector3.BACK
+			if which == "heap_arms":
+				await frames(48)
+				e.position = p.position + Vector3.FORWARD * 1.7
+				e.takes_hold()
+				await frames(40)
+				for k in 2:
+					p.melee()
+					await frames(46)
+				await frames(65)
+				for cue in ["sewn_grip", "ear_bite", "skull_butt", "sewn_loose"]:
+					assert(cue in a.heard, str([cue, a.heard.keys()]))
+				return true
+			if which == "heap_heads":
+				await frames(69)
+				e.drop(e.limbs.front())
+				await frames(29)
+				while e.skulls:
+					e.drop(e.skulls.front())
+					await frames(33)
+				e.heard = Vector3.INF
+				e.notices(p.position + Vector3.RIGHT * 6)
+				await frames(53)
+				e.drop(e.links[1])
+				await frames(57)
+				a.slay(e)
+				await frames(134)
+				for cue in ["sewn_arm", "sewn_head", "last_throat", "heap_listens", "thread_break", "heap_folds", "back_unzips", "last_chest"]:
+					assert(cue in a.heard, str([cue, a.heard.keys()]))
+				return true
+			if which == "heap_throw":
+				a.heard.erase("heap_slam")
+				e.attack = 0
+				e.next_fling = 0
+				await frames(136)
+				e.begin("rears")
+				await frames(80)
+				a.slay(e)
+				await frames(149)
+				for cue in ["heap_spring", "heap_flung", "heap_slam", "heap_swipe", "teeth_clash", "heap_unwinds", "last_chest"]:
+					assert(cue in a.heard, str([cue, a.heard.keys()]))
+				return true
 			await frames(85)
 			e.begin("paws")
 			e.warn_of_rush()

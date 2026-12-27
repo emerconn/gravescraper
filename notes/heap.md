@@ -16,6 +16,8 @@ paths:
 
 - The heap's feet drum faster through the 0.8 second warning. In full stride, every hand and foot sounds where the limb lands. The staggered gasps after a collision mark the opening to shoot. Listen with `--fight=heap_run,heap_blind`.
 
+- `heap_arms` records two real V blows to break the grip. `heap_heads` loses every head, turns to listen, then loses a stretch of back. The final rip follows each falling link. `heap_throw` checks a legless heap. The rush, landing and strikes follow the same calls on every machine, and only the leader sends the cries.
+
 ## Files
 
 | File | What the file does |

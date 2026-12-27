@@ -941,10 +941,10 @@ func hunts(_before: float, delta: float) -> void:
 	elif dist < reach_out() + 0.35 and (facing_you > 0.55 or rear > 0.3 and facing_you > -0.3) and absf(prey.y - position.y) < 1.7 and (hands_left() or skulls):
 		begin("rears")
 		goes_in = 0.0
-		cries("rear", links[0].at, 0.72, 5)
+		cries("draw_breath", links[0].at, 1.0, 4)
 	elif legs_left() == 0 and next_fling <= 0 and sees and dist > FLINGS.near - 1.2 * float(not limbs) and dist < FLINGS.far and facing_you > 0.8 and absf(prey.y - position.y) < 1.6:
 		begin("gathers")
-		cries("strain", links[0].at, 1.25, 4)
+		cries("heap_spring", links[0].at, 1.0, 4)
 
 # Whether there's free floor that way.
 func goes_on(to: Vector3, far: float) -> bool:
@@ -1039,7 +1039,7 @@ func rears(_before: float, delta: float) -> void:
 	rear = maxf(rear, smoothstep(0, REARS * 0.8, t)) if t < REARS * 0.35 else lerpf(rear, 1.08, 1 - exp(-9 * delta)) # up, and back
 	if t >= REARS:
 		begin("strikes")
-		cries("lunge", links[0].at, 0.8)
+		cries("heap_swipe", links[0].at, 1.08)
 
 func strikes(before: float, delta: float) -> void:
 	var u := clampf(t / STRIKES, 0, 1)
@@ -1085,7 +1085,7 @@ func takes_hold() -> void:
 	next_bite = 0.35
 	lunges = 0.45
 	rear = 0.55
-	cries("clench", arena.player.position + Vector3.UP, 0.8, 5)
+	cries("sewn_grip", arena.player.position + Vector3.UP, 0.8, 5)
 	arena.player.neck.speed += Vector3(-2, randf_range(-1, 1), randf_range(-2, 2))
 	arena.player.shake = maxf(arena.player.shake, 0.7)
 
@@ -1114,7 +1114,7 @@ func holds(_before: float, delta: float) -> void:
 		p.neck.speed += Vector3(randf_range(1, 2), randf_range(-1.5, 1.5), randf_range(-2, 2))
 		if skulls:
 			lunges = 0.85
-			cries("gnaw", p.position + Vector3.UP * 1.2, 0.85, 3)
+			cries("ear_bite", p.position + Vector3.UP * 1.2, 0.85, 3)
 			arena.spray(p.camera.global_position - p.basis.z * 0.5, p.basis.x * randf_range(-1, 1) + Vector3.UP * 0.4, 0.7)
 		p.hurt(HOLDS.hurts + 2 * skulls.size(), position)
 	lunges = move_toward(lunges, 0.4, delta * 1.6)
@@ -1126,7 +1126,7 @@ func beaten_off() -> void:
 	grip -= 1
 	links[0].knocks += (links[0].at - arena.player.camera.global_position).normalized() * 4 + Vector3.UP
 	arena.spray(links[0].at + Vector3.UP * 0.3, way * -1 + Vector3.UP * 0.5, 1.2)
-	arena.play("buttstroke", links[0].at, 0.9, 3)
+	arena.play("skull_butt", links[0].at, 0.9, 3)
 	arena.player.shake = maxf(arena.player.shake, 0.6)
 
 func lets_go(threw := false) -> void:
@@ -1140,7 +1140,7 @@ func lets_go(threw := false) -> void:
 			p.holds.end("sewn")
 		if threw:
 			p.velocity += way * 3.5 + Vector3.UP * 1.5
-			cries("pull_free", p.position + Vector3.UP, 0.9, 3)
+			cries("sewn_loose", p.position + Vector3.UP, 0.9, 3)
 
 # What holds.gd asks of any enemy that has the player.
 func let_go() -> void:
@@ -1178,7 +1178,7 @@ func gathers(_before: float, delta: float) -> void:
 	velocity = flat / secs + Vector3.UP * (9 * secs + maxf(to.y, 0) / secs)
 	begin("flies")
 	twist = 0.0
-	cries("pounce", links[0].at, 0.75, 5)
+	cries("heap_flung", links[0].at, 0.75, 5)
 
 func flies(before: float, delta: float) -> void:
 	squeezed = move_toward(squeezed, 0, delta * 4)
@@ -1266,7 +1266,7 @@ func listens(delta: float) -> void:
 
 func notices(at: Vector3) -> void:
 	if not heard.is_finite() and position.distance_to(at) > 2:
-		cries("bull_snort", links[0].at, 0.7, 2)
+		cries("heap_listens", links[0].at, 0.7, 2)
 		links[0].knocks += Vector3.UP * 2
 	heard = at
 	quiet_for = 0.0
@@ -1284,7 +1284,7 @@ func deed(what: String, where: Vector3, to: Vector3, much: float) -> void:
 				if arena.hud.learnt("no head") < 3:
 					arena.hud.learn.call("no head")
 					arena.hud.announce("THE HEAP HAS NO HEAD\nkeep still, and the heap can't find you")
-			arena.play("topple", where, 0.7, 4)
+			arena.play("heap_slam", where, 0.7, 4)
 			arena.play("street_quake", where, 1.1, -2)
 			arena.dig(where + Vector3.UP * 0.1, 1.4 * much)
 			me.shake = maxf(me.shake, clampf(1.35 * much - off.length() / 14, 0, 1.1))
@@ -1305,14 +1305,14 @@ func deed(what: String, where: Vector3, to: Vector3, much: float) -> void:
 		"bites":
 			var heads := int(much)
 			var hands := roundi((much - heads) * 100)
-			arena.play("jaw" if heads else "claw_stone", where, 0.95, 4)
+			arena.play("teeth_clash" if heads else "heap_rakes", where, 0.95, 4)
 			var reach := 1.35 + 0.42 * mini(hands, 3) + 0.35
 			off = (me.position - position) * Vector3(1, 0, 1)
 			if off.length() < reach and level and to.dot(off.normalized()) > 0.35 and me.dodged > me.DODGE.safe:
 				me.hurt((BITES + 4 * mini(heads - 1, 2) if heads else CLAWS + 2 * hands) + mini(arena.wave / 2, 12), where)
 				me.velocity += to * 5 + Vector3.UP * 1.5
 			else: # into the floor
-				arena.play("claw_stone", where, 0.85)
+				arena.play("stone_teeth", where, 0.85)
 				var chips = arena.burst(position + to * 1.2 + Vector3.UP * 0.1, Color("5a5249"), 18, 0.07)
 				chips.direction = Vector3.UP + to * 0.4
 				chips.spread = 50
@@ -1514,8 +1514,8 @@ func drop(part: Variant, quietly := false) -> void:
 		badly = j < 2
 		var off := links.slice(j) if j > 0 else [part]
 		if not quietly:
-			arena.play("sever_rite", part.at, 0.9, 4)
-			arena.play("split", part.at, 0.75, 3)
+			arena.play("thread_break", part.at, 0.9, 4)
+			arena.play("heap_folds", part.at, 0.75, 3)
 			snap_thread(part.at)
 		for k in off.size():
 			links.erase(off[k])
@@ -1546,8 +1546,7 @@ func drop(part: Variant, quietly := false) -> void:
 		part.link.limbs.erase(part)
 		come_off(range(part.i, part.i + part.limb.bones.size()), away() * 2.5 + random_direction() * 1.5 + Vector3.UP * 3)
 		if not quietly:
-			arena.play("rip", part.link.at, 1.05)
-			arena.play("snap", part.link.at, 1.2)
+			arena.play("sewn_arm", part.link.at, 1.05)
 			snap_thread(part.link.at + part.link.frame.x * part.side * 0.3, 14)
 		part.link.rises -= 1.6 # down the link goes on that side
 	elif part is Skull:
@@ -1558,9 +1557,9 @@ func drop(part: Variant, quietly := false) -> void:
 		arena.spray(pieces[part.i].mesh.global_position, Vector3.UP, 1.8)
 		come_off([part.i], away() * 4 + Vector3.UP * 4)
 		if not quietly:
-			arena.play("head", part.link.at, 0.85)
+			arena.play("sewn_head", part.link.at, 0.85)
 			if not skulls:
-				arena.play("silenced", part.link.at, 1.1)
+				arena.play("last_throat", part.link.at, 1.1)
 	angers(part is Link, badly)
 
 # With the heap's first link gone, two of the arms that are left reach for the player.
@@ -1577,7 +1576,7 @@ func angers(cut: bool, badly := false) -> void:
 		return
 	fury = 4.0 if cut else maxf(fury, 1.2)
 	if cut and act != "rises" and act != "flies":
-		cries("whip_rage" if skulls else "bellow", links[0].at, 0.8, 5)
+		cries("heap_fury" if skulls else "heap_coil", links[0].at, 0.8, 5)
 		if badly and act != "gallops" or act == "holds":
 			lets_go()
 			begin("reels")
@@ -1785,7 +1784,7 @@ func die() -> void:
 	died = Engine.get_physics_frames()
 	for l in links:
 		l.shape.collision_layer = 0
-	arena.play("last_roar" if skulls else "bellow", middle(), 0.85, 5)
+	arena.play("heap_unwinds" if skulls else "neck_stumps", middle(), 0.85, 5)
 	set_physics_process(true)
 	arena.enemy_died(self)
 
@@ -1817,7 +1816,7 @@ func comes_apart(delta: float) -> void:
 	for s in last.heads:
 		skulls.erase(s)
 	snap_thread(last.at, 20)
-	arena.play("limbs_rain", last.at, randf_range(0.8, 1.1))
+	arena.play("back_unzips", last.at, randf_range(0.8, 1.1))
 	kick = kick if kick else Vector3.UP * 2
 	come_off_with(last)
 	if u >= 1 or not links:
@@ -1827,7 +1826,7 @@ func comes_apart(delta: float) -> void:
 		arena.only_here(func() -> void:
 			for k in 3:
 				arena.spray(position + Vector3.UP * 0.4, Vector3(randfn(0, 1), randf_range(0.3, 1), randfn(0, 1)).normalized(), 2.6))
-		arena.play("reckoning", position, 1.2, -2)
+		arena.play("last_chest", position, 1.2, -2)
 
 func come_off_with(l: Link) -> void:
 	var all := [l.i]

@@ -20,6 +20,10 @@ const LATCH := ["mag_out", "mag_in", "rack", "clack", "shell_in", "lock"]
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	draw_breath = 20.0, heap_swipe = 16.0, teeth_clash = 15.0, heap_rakes = 14.0, stone_teeth = 14.0, sewn_grip = 12.0,
+	ear_bite = 10.0, skull_butt = 11.0, sewn_loose = 11.0, heap_spring = 19.0, heap_flung = 21.0, heap_slam = 26.0,
+	heap_listens = 24.0, thread_break = 16.0, heap_folds = 20.0, sewn_arm = 14.0, sewn_head = 16.0, last_throat = 19.0,
+	heap_fury = 23.0, heap_unwinds = 25.0, back_unzips = 16.0, last_chest = 23.0,
 	sole_roll = 23.0, palm_roll = 23.0, heap_chorus = 22.0, heap_groan = 22.0, heap_air = 19.0, heap_warn = 26.0,
 	heap_coil = 26.0, heap_rush = 30.0, heap_winded = 18.0, heap_leaks = 18.0, heap_wall = 28.0, heap_pile = 26.0,
 	heap_trample = 24.0,
@@ -174,6 +178,10 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	draw_breath = 3.0, heap_swipe = 3.0, teeth_clash = 3.0, heap_rakes = 3.0, stone_teeth = 1.0, sewn_grip = 2.0,
+	ear_bite = 2.0, skull_butt = 3.0, sewn_loose = 2.0, heap_spring = 3.0, heap_flung = 3.0, heap_slam = 3.0,
+	heap_listens = 4.0, thread_break = 2.0, heap_folds = 2.0, sewn_arm = 2.0, sewn_head = 3.0, last_throat = 3.0,
+	heap_fury = 3.0, heap_unwinds = 3.0, back_unzips = 1.0, last_chest = 3.0,
 	sole_roll = -2.0, palm_roll = -2.0, heap_chorus = 2.0, heap_groan = 2.0, heap_air = 0.0, heap_warn = 2.0,
 	heap_coil = 2.0, heap_rush = 3.0, heap_winded = 2.0, heap_leaks = 1.0, heap_wall = 4.0, heap_pile = 3.0,
 	heap_trample = 3.0,
@@ -417,6 +425,10 @@ const VOICES := 18 # sounds at once; beyond 18 the small sounds make way
 const SMALL := ["cannon_brass", "belt_brass", "drone_brass", "blood_floor", "feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["convict_chain", "bomb_catch", "fuse_burn", "convict_roar", "false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	draw_breath = 2, heap_swipe = 2, teeth_clash = 2, heap_rakes = 2, stone_teeth = 2, sewn_grip = 2, ear_bite = 2,
+	skull_butt = 2, sewn_loose = 2, heap_spring = 2, heap_flung = 2, heap_slam = 2, heap_listens = 2, thread_break = 3,
+	heap_folds = 2, sewn_arm = 3, sewn_head = 3, last_throat = 2, heap_fury = 2, heap_unwinds = 2, back_unzips = 4,
+	last_chest = 2,
 	sole_roll = 4, palm_roll = 4, heap_chorus = 2, heap_groan = 2, heap_air = 2, heap_warn = 2, heap_coil = 2,
 	heap_rush = 2, heap_winded = 2, heap_leaks = 2, heap_wall = 2, heap_pile = 2, heap_trample = 2,
 	nerve_jolt = 3, limb_pull = 3, fingernails = 3, stub_flip = 3, shin_slip = 2, shin_flop = 3, floor_teeth = 3,
@@ -902,6 +914,7 @@ static func recipes() -> Dictionary:
 							[vary(0.053), 0.08, 0.48, 3100, 760, 360, 0.002, 52]],
 						t = [[0, 0.19 if heavy else 0.065, 0.94, vary(217), 54, 0.001, 21 if heavy else 59]]}
 	Foley.voices(r)
+	Foley.heap_bones(r)
 	Foley.heap_feet(r)
 	Foley.stray_parts(r)
 	Foley.tower_friend(r)
