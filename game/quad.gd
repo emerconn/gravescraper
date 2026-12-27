@@ -102,7 +102,7 @@ func fly(delta: float, me: Vector3) -> void:
 			want = me + Vector3.UP * 2.7
 	if arena.rig and arena.rig.covers(me + Vector3.UP * 1.7): # below the walkway with you
 		want = me + away * 1.5 + Vector3.UP * 2.2
-	if arena.next and me.y > arena.floor_y(arena.wave) + 0.5: # up the stairs with you, through the hole
+	if arena.goes_up(0.5): # up the stairs with the player, through the hole
 		want = me + Vector3.UP * 2.3
 	if left < LOW:
 		want.y -= (1 - left / LOW) * 1.6

@@ -2,8 +2,9 @@ extends RefCounted
 # How the player dies: one chain, as long as the tower is high, and the player can fight in every part of the chain.
 #   drags   the blow that should have killed the player puts the player on the floor, and a zombie takes the player by the ankle (hauler.gd) and drags the player
 #           to the edge, or to an open grave. The distance left is the player's time. Shoot the zombie, kick the zombie (V), hold on to something (F).
-#   heaves  over the edge. The player's hand catches the edge as always (edge.gd), but the player is nearly done
-#   falls   past the player's own tower (facade.gd). Steer to the wall (WASD), drag a hand down the wall (F), and go in through a window
+#   heaves  over the edge, and that is the end (the user, 2026-12-27): no ledge, no window, no hook, only the fall into the grave (`doomed`). Only with friends in
+#           the game does the player's hand still catch the edge (edge.gd), because a friend can come
+#   falls   when the player went over the edge in any other way: past the player's own tower (facade.gd). Steer to the wall (WASD), drag a hand down the wall (F), and go in through a window
 #   sinks   into the grave, whose bottom gives way
 #   and then the player is one floor further down, in the dark, with the enemies the player left there (memory.gd, vigil.gd), and the stairs are open.
 # Miss the window and you land in your own grave (grave.gd). Each time costs more than the last, and the third fall has no window, until
@@ -61,6 +62,7 @@ var how := "" # drags, heaves, hangs, falls, sinks
 var t := 0.0
 var tough := false # with a DEAD MAN'S GRIP. The grip goes with the player's other sodas, but not before the dragging is over
 var astray := 0.0 # seconds on your back with nobody there
+var doomed := false # thrown off by the enemies that dragged the player
 var fallen := 0 # how often in this run, until a boss is dead
 var on_floor := 0
 var on_this := 0 # and on this floor
@@ -170,6 +172,7 @@ func begins(from: Vector3) -> bool:
 	on_this += 1
 	reset()
 	flung = false
+	doomed = false
 	me.down = true
 	me.health = 0 if friends() else 1
 	tough = "grip" in me.perks
@@ -179,7 +182,6 @@ func begins(from: Vector3) -> bool:
 	how = "drags"
 	arena.play("last_blow")
 	me.holds.take("ankle", self)
-	prepare()
 	goal = nearest_edge(level_of(me.position)) if chiefs else choose(me.position)
 	if not goal:
 		goal = nearest_edge(level_of(me.position))
@@ -190,6 +192,8 @@ func begins(from: Vector3) -> bool:
 		me.down = false
 		me.holds.end("ankle")
 		return false
+	if goal.what != "edge":
+		prepare()
 	sets_pace()
 	if chiefs and goal.what == "edge": # a boss doesn't bend down for the player
 		thrown_over()
@@ -248,7 +252,7 @@ func is_hole(at: Vector3, out: Vector3) -> bool:
 	return range(1, 6).any(func(k: int) -> bool: return arena.map.get(arena.cell_of(at + out * (k * 1.8)), " ") != " ")
 
 func no_window() -> bool:
-	return arena.wave < 2 or fallen >= PRICE.size()
+	return doomed or arena.wave < 2 or fallen >= PRICE.size()
 
 # Where the zombies take the player: the edge, if there's one at the right distance, or else an open grave.
 func choose(from: Vector3) -> Dictionary:
@@ -492,6 +496,7 @@ func hauled_out() -> void:
 
 func stops() -> void:
 	opens = -1.0
+	doomed = false
 	enters = {}
 	if how == "falls" and me.edge.how:
 		me.edge.ends()
@@ -962,10 +967,17 @@ func goes_over() -> void:
 	me.health = maxi(me.health, HANGS.health)
 	me.position = Vector3(e.foot.x, me.position.y, e.foot.z) - e.off * 0.46
 	how = ""
+	doomed = not friends()
 	if me.edge.goes(e, "heaved"):
 		how = "hangs"
+		if doomed:
+			me.edge.how = "hangs"
+			me.edge.lets_go()
+			return
 		me.edge.grip = HANGS.grip[stage()] * (1.7 if tough else 1.0)
 		me.edge.seen_grip = me.edge.grip
+	elif doomed:
+		hits()
 	else:
 		gets_off()
 

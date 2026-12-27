@@ -81,13 +81,21 @@ func dragged(a, p) -> void:
 	check(near > 1.0, "the others keep off (%.1f m)" % near)
 	var t0: float = last.t
 	check(await until(func() -> bool: return p.edge.how != "", 16), "to the edge")
-	check(last.t < 14 and p.health == last.HANGS.health and not p.down and p.edge.why == "heaved", "and over the edge")
-	check(await until(func() -> bool: return p.edge.how == "hangs", 3) and p.edge.grip < 0.4, "the player's hand catches, with next to nothing left in the grip (%.2f)" % p.edge.grip)
-	for e in get_nodes_in_group("enemies"):
-		e.free()
-	a.alive = 50
-	await tap("jump")
-	check(await until(func() -> bool: return p.edge.how == "" and last.how == "", 4) and p.health >= 25 and a.is_roof(p.position), "climb out of that, and you're back (%d health)" % p.health)
+	check(not p.down and p.edge.why == "heaved" and p.edge.how == "falls" and last.doomed and last.site == null, "and over the edge, with no hand on the stone and no floor below (%s)" % p.edge.how)
+	p.kit.have[0] = "hook"
+	var saved := false
+	Input.action_press("forward") # to the wall, a hand on the wall, up, and whatever else has ever saved a player
+	Input.action_press("use")
+	for k in 60 * 8:
+		if a.over:
+			break
+		saved = saved or p.edge.how != "falls" or p.hook.can() or last.enters != {} or p.edge.says().contains("Hold on") or p.edge.says().contains("wall")
+		if k % 20 == 0:
+			await tap("jump")
+		await frames(1)
+	Input.action_release("forward")
+	Input.action_release("use")
+	check(a.over and not saved and a.wave == 2 and last.fell() > 40, "thrown off the tower the player is dead: no ledge, no window, no hook (%d m, %.1f s)" % [last.fell(), last.t])
 
 # The zombie that drags the player has a hand on the player's boot, all the way: facing the player, walking off with the boot, before the other zombies are there,
 # and when the dragging goes fast. The hand was most of a metre away from the boot, because the zombie was still held off by the player's hand, or gone ahead without the player.
@@ -518,10 +526,8 @@ func a_boss(a, p) -> void:
 	dies(a, p)
 	check(last.how == "heaves", "a boss doesn't bend down for you")
 	check(await until(func() -> bool: return p.edge.how != "", 3), "the boss hits the player over the edge")
-	check(await save(a, p) and a.wave == 4 and a.boss == null, "and down the player goes, without the boss")
-	await frames(60)
+	check(not await save(a, p) and a.over and a.wave == 5, "and that is the end as well")
 	last.fallen = 2
-	a.wave = 5
 	last.pays_off()
 	check(last.fallen == 0, "when the boss is dead the count starts again from the beginning")
 
@@ -590,10 +596,10 @@ func every_floor(a, p) -> void:
 		if last.how == "sinks":
 			check(await until(func() -> bool: return a.wave == n - 1, 5), "and out of the ceiling")
 		else:
-			await until(func() -> bool: return p.edge.how == "hangs", 3)
 			clear(a)
 			a.alive = 9
-			check(await save(a, p), "and in through a window (%s, %d m)" % [last.how, last.fell()])
+			var end: bool = await until(func() -> bool: return a.over or a.wave != n, 8)
+			check(end and a.over == (what != "shaft"), "and thrown off the tower the player is dead (%s, %d m)" % [what, last.fell()])
 		if a.over:
 			a.free()
 			a = await new_game(true)

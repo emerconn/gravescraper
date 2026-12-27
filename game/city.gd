@@ -730,10 +730,10 @@ func shooting_star() -> void:
 	streak = randf_range(1.5, 2.1) if big else randf_range(0.8, 1.2)
 	flight = 0.0
 
-# Halfway up the stairs you're in the colours of the next floor already.
+# Halfway up the stairs the player is in the colours of the next floor already.
 func look_about() -> void:
 	var n := maxi(arena.wave, 1)
-	if arena.next and not arena.is_dark() and arena.player.position.y > arena.floor_y(n) + arena.FLOOR_H * 0.4:
+	if not arena.is_dark() and arena.goes_up(arena.FLOOR_H * 0.4):
 		n += 1
 	var of := [arena.tower_seed, n, Film.Floors.picked.get(n)]
 	if place.get("of") != of:

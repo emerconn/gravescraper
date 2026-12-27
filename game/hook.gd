@@ -77,7 +77,7 @@ func can() -> bool:
 	if mood or pocket() < 0 or me.edge.how != "falls" or me.edge.chosen or me.edge.t < WAITS:
 		return false
 	arena = me.arena
-	if arena.over or arena.collapse or arena.crane or me.last.together or me.edge.top(me.edge.s).y - me.edge.eyes.y > ROPE:
+	if arena.over or arena.collapse or arena.crane or me.last.together or me.last.doomed or me.edge.top(me.edge.s).y - me.edge.eyes.y > ROPE:
 		return false
 	if me.last.how == "falls": # an enemy who clings to the player has the player's left arm
 		return not me.last.enters and not me.last.through and not (me.last.partner and me.last.partner.mood == "clings")

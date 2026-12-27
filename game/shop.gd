@@ -847,7 +847,7 @@ func blocked() -> String:
 		"way":
 			if offers.get("twist", "") == Floors.twist_of(arena.wave + 1):
 				return "This floor is waiting over you"
-			if p.position.y > arena.floor_y(arena.wave) + 0.5 or not arena.next:
+			if arena.goes_up(0.5) or not arena.next:
 				return "Not from up here"
 			if arena.coop and arena.coop.anyone_up():
 				return "A friend is up there already"

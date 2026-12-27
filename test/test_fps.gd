@@ -6786,6 +6786,22 @@ func rigs() -> void:
 	await frames(60 * 6)
 	var stood: int = climbed.filter(func(e): return is_instance_valid(e) and e.rising <= 0 and absf(e.position.y - ground) < 0.6 and a.is_roof(e.position)).size()
 	check(climbed.size() == 6 and stood >= 5, "zombies climb over the edge and get up (%d of 6)" % stood)
+	# On a walkway the player isn't on the way up, however high the walkway is: the whole picture had the colours of the next floor there (the user)
+	clear(a)
+	a.alive = 0
+	a.to_spawn = 0
+	a.floor_cleared()
+	for i in 300:
+		if a.next:
+			break
+		await physics_frame
+	p.position = at.call(over)
+	a.city.look_about()
+	check(a.next != null and p.position.y - ground > a.FLOOR_H * 0.45 and a.city.place.of[1] == 3 and not a.goes_up(), "on a walkway, with the next floor overhead, the player sees the colours of this floor")
+	var well: Vector2 = a.stairwell(3).get_center()
+	p.position = Vector3(well.x, ground + 3.0, well.y)
+	a.city.look_about()
+	check(a.city.place.of[1] == 4 and a.goes_up(), "and halfway up the stairs the colours of the next floor")
 	a.free()
 
 # Nothing that flies goes through a walkway, a ramp or a railing. (Tower 905298, floor 16: the user stood in the drill's ring, and

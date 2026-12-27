@@ -1495,12 +1495,11 @@ func raised() -> void:
 		e.hurt(9999)
 	if who == 0:
 		for k in 2: # two of the three get up from here, and one digs a way out
-			put("walker", Vector3(16 + k * 4, 0, 13), 0).hurt(200000)
+			put("walker", Vector3(16 + k * 4, 0, 13), 0).hurt(150)
 	check(await until(func() -> bool: return a.coop.roll.is_empty() and get_nodes_in_group("bodies").filter(func(b) -> bool: return b.can_rise()).size() >= 2, 15), "two bodies lie there")
 	await wait(2.0)
 	await all_at("bodies")
 	if who == 0:
-		put("walker", Vector3(10, 0, 4), 0).speed = 0.0 # or the staff would do nothing
 		Staff.takes(p, Staff.out_of_nothing(a, p.position - p.basis.z * 1.4 + Vector3.UP * 0.6))
 		await wait(0.6)
 		check(p.holds.has("staff") and p.holds.on.staff.idle() == "", "the staff works with friends in the game")
@@ -1531,22 +1530,22 @@ func raised() -> void:
 			await wait(0.3)
 		check(least.is_empty(), "%s: both players see the same friendly zombies %s" % [at, least])
 	await compare.call("up")
-	check(a.alive == a.coop.roll.size() and a.alive == 1, "no friendly zombie counts (%d)" % a.alive)
+	check(a.alive == 0 and a.coop.roll.is_empty(), "no friendly zombie counts (%d)" % a.alive)
 	# Enemies who hunt TWO walk past the friendly zombies of ONE
 	await all_at("before the fight")
 	if who == 0:
 		for k in 4:
 			var e = put("walker", Vector3(15 + k * 2, 0, 11), 1)
-			e.max_health = 180
-			e.health = 180
-	await until(func() -> bool: return a.coop.roll.size() == 5, 5)
+			e.max_health = 900
+			e.health = 900
+	await until(func() -> bool: return a.coop.roll.size() == 4, 5)
 	await all_at("the fight")
 	var fought := false
 	var from := Time.get_ticks_msec()
-	while a.coop.roll.size() > 1 and Time.get_ticks_msec() - from < 60000:
+	while not a.coop.roll.is_empty() and Time.get_ticks_msec() - from < 60000:
 		fought = fought or a.coop.roll.values().any(func(e) -> bool: return e.feud != null and not e.feud.friend)
 		await physics_frame
-	check(a.coop.roll.size() <= 1, "the friendly zombies kill enemies who hunted TWO (%d are left)" % a.coop.roll.size())
+	check(a.coop.roll.is_empty(), "the friendly zombies kill enemies who hunted TWO (%d are left)" % a.coop.roll.size())
 	check(fought or who == 1, "and the enemies turned on the friendly zombies, on the machine of ONE")
 	await compare.call("after the fight")
 	# Lost limbs, and the end of one friendly zombie
@@ -3410,7 +3409,7 @@ func amid() -> void:
 			a.timer = 0.0
 			a.debt.left = 0
 			check(await until(func() -> bool: return a.debt.phase == "hush", 6), "the zombies are on the way")],
-		["lamps that lightning has hit", plain(6), func() -> void:
+		["lamps that lightning has hit", 3, func() -> void:
 			var hung: Array = a.level.get_children().filter(func(l: Node) -> bool: return l is OmniLight3D and l.has_meta("shine"))
 			for l: OmniLight3D in hung.slice(0, 2):
 				a.city.bolt.smash(l)

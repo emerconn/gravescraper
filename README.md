@@ -16,7 +16,7 @@ A zombie shooter for Mac, Windows and Linux. Fight your way up an endless tower 
 - Floor 7 hangs from a crane on four chains, and leans to where the weight is. Two of the chains are yours to shoot.
 - Every fifth floor has a boss. Zombies get tougher as you climb, but some guns can throw zombies off the roof.
 - **There is a way out.** A dead boss leaves a bell by the stairs. Hit the bell twice and the tower comes down, with you running ahead of the collapse, floor by floor, down to your own grave. The higher you ring the bell, the longer the way.
-- Running out of health isn't the end yet: zombies drag you to the edge by your leg. Shoot the zombies off your leg, or fall past your own floors and get in through a window, one floor down, in the dark.
+- Running out of health isn't the end yet: zombies drag you to the edge by your leg. Shoot the zombies off your leg before the zombies throw you off, because then the game is over. If you fall any other way, get to the wall and in through a window, one floor down, in the dark.
 - Some zombies wear what you want: a warhead that burns the city, belts of ammunition, an axe in the skull. The gravity gun throws zombies, your friends, and you.
 - About half of the enemies you throw off climb back up the outside, without whatever you had shot off. Walk on into the parapet and look down.
 - Enemies come in tides. First every enemy stands still and listens, and the lamps on one side go out towards you. Or ring the bell yourself and have all enemies at once: dead before the bell hangs still, and you may take one more coffin.

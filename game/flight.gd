@@ -112,7 +112,7 @@ func off_what() -> Dictionary:
 	var reach: float = KICK.out if outside else KICK.far
 	var hit: Dictionary = arena.ray(from, from + dir * reach, LOOSE | Arena.ENEMY)
 	if not hit: # for a player who hangs there or falls, the side of the tower, or the air
-		return {at = from + dir * 2, normal = -dir, much = 1.0} if me.edge.how == "falls" or me.edge.how == "hangs" and dir.y < -0.35 else {}
+		return {at = from + dir * 2, normal = -dir, much = 1.0} if me.edge.how == "falls" and not me.last.doomed or me.edge.how == "hangs" and dir.y < -0.35 else {}
 	var gap := from.distance_to(hit.position)
 	var who: Variant = hit.collider.get_meta("zombie") if hit.collider.has_meta("zombie") else hit.collider
 	if who is Arena.Enemy:

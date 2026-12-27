@@ -683,6 +683,11 @@ static func stairwell(floor_number: int) -> Rect2:
 	var cells: Rect2i = stairs_of(floor_number).cells
 	return Rect2(cells.position * CELL, cells.size * CELL)
 
+# Whether the player is this far up the stairs to the next floor, or up there already. A walkway of this floor is just as high, so height alone says nothing.
+func goes_up(high := SLAB_H + 0.5, beside := 0.0) -> bool:
+	var at := player.position - Vector3.UP * floor_y(maxi(wave, 1))
+	return next != null and at.y > high and (stairwell(maxi(wave, 1)).grow(beside).has_point(Vector2(at.x, at.z)) or at.y > FLOOR_H - 0.5)
+
 func cell_center(x: int, y: int) -> Vector3:
 	return Vector3((x + 0.5) * CELL, 0, (y + 0.5) * CELL)
 
@@ -2000,7 +2005,7 @@ func choose_way(way: Dictionary, told := false) -> void:
 		mason.clear_away(old)
 	lower_next()
 	rush.above.again()
-	if player.position.y > floor_y(wave) + SLAB_H + 0.5 and (stairwell(wave).grow(1).has_point(Vector2(player.position.x, player.position.z)) or player.position.y > floor_y(wave) + FLOOR_H - 0.5): # you were just going up, or up there already, and not on a walkway
+	if goes_up(SLAB_H + 0.5, 1.0):
 		player.position = by_stairs(0, 1.5) + Vector3.UP * (floor_y(wave) + 0.05)
 		player.velocity = Vector3.ZERO
 	play("settle", player.position + Vector3.UP * FLOOR_H, 0.94)
