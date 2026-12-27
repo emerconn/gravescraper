@@ -346,6 +346,7 @@ async function play(engine, game) {
 	});
 	if (hidden) spawnSync('docker', ['exec', child.box, 'sh', '-c', 'cd /root/.local/share/godot/app_userdata && for f in $(find . -name "*.cache"); do [ -e /kept/godot/$f ] || { mkdir -p /kept/godot/${f%/*}; cp $f /kept/godot/$f.$$; mv /kept/godot/$f.$$ /kept/godot/$f; }; done']);
 	child.kill('SIGKILL');
+	if (hidden) spawnSync('docker', ['rm', '-f', child.box]); // or the box draws on, and nobody else gets a turn
 	if (!hidden && !existsSync(prepared)) {
 		for (const f of readdirSync(join(home, USER))) if (!/shader|pipeline|vulkan|metal/i.test(f)) rmSync(join(home, USER, f), {recursive: true});
 		try { renameSync(join(home, USER), prepared); } catch {} // another run was faster
