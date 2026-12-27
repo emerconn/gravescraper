@@ -158,7 +158,7 @@ func join() -> int:
 		e.attack = 0.8
 		if w == there[0] and e.lives_here():
 			e.screamed = true
-			arena.play_for_all("scream", e.position + Vector3.UP * 1.4, e.throat, 3)
+			arena.play_for_all("upstairs_cry", e.position + Vector3.UP * 1.4, e.throat, 3)
 	forget()
 	return had
 
@@ -224,9 +224,9 @@ func walk_about() -> void:
 		var far := float(stepped[k]) / WALKS # a zombie that doesn't stay goes past the hole, and away
 		var at := steps_at(k) if stay or far < 0.9 else from.lerp(to, 0.9) + (to - from).cross(Vector3.UP) * (far - 0.9) * 0.8
 		fall_of(at, 1.0)
-		arena.play("overhead", at + Vector3.DOWN * 0.4, randf_range(0.82, 1.0), 5)
+		arena.play("slab_heel", at + Vector3.DOWN * 0.4, randf_range(0.86, 0.95) + 0.12 * (stepped[k] % 2), 4)
 		if stepped[k] % 3 == 0:
-			arena.play("strain", at + Vector3.DOWN, randf_range(0.85, 1.05), -12)
+			arena.play("slab_dust", at + Vector3.DOWN, randf_range(0.85, 1.05), -1)
 		arena.player.shake = maxf(arena.player.shake, 0.16 * clampf(1.4 - at.distance_to(arena.player.position) / 14, 0, 1))
 
 func fall_of(at: Vector3, much: float) -> void:
@@ -360,7 +360,7 @@ func hold(e: Node3D, delta: float) -> void:
 	e.groan -= delta
 	if e.groan <= 0:
 		e.groan = randf_range(2.5, 6)
-		arena.play("beckon" if not comes else "groan", e.position, e.throat, 2)
+		arena.play("mouth_water" if not comes else "pull_back", e.position, e.throat, 2)
 	var off: Vector3 = (w.hide - e.position) * Vector3(1, 0, 1)
 	if comes and w.how == "hangs" and w.came > 0.42: # up again first
 		lean(e, w, delta, 0.0)
@@ -399,10 +399,10 @@ func lean(e: Node3D, w: Dictionary, delta: float, to := 1.0) -> void:
 	var over_it := smoothstep(0.42, 1, w.came) # first the zombie's hands, one after the other, and then the hands pull the rest of the body along
 	while w.hands < 2 and w.came > [0.05, 0.27][w.hands]:
 		w.hands += 1
-		arena.play_for_all("palm", w.at, 0.62 + w.hands * 0.08, 5)
+		arena.play_for_all("lip_grab", w.at, 0.7 + w.hands * 0.16, 4)
 		fall_of(w.at + w.inn * 0.12, 0.7)
 		if w.hands == 2:
-			arena.play_for_all("beckon", w.at, e.throat * 0.9, 3)
+			arena.play_for_all("over_lip", w.at, e.throat * 0.9, 3)
 	var c: float = e.clock
 	var p: float = w.phase
 	var you: Vector3 = arena.player.camera.global_position
@@ -463,7 +463,8 @@ func lean(e: Node3D, w: Dictionary, delta: float, to := 1.0) -> void:
 			w.rips = INF
 			var elbow: Vector3 = e.pieces[arm].node.global_position
 			e.sever(arm, inn * 1.2 + Vector3(randfn(0, 0.4), -1.5, randfn(0, 0.4)))
-			arena.play_for_all("crack", elbow, 0.8, 4)
+			arena.play_for_all("reach_rip", elbow, 1.0, 3)
+			arena.play_for_all("arm_on_steps", elbow + Vector3.DOWN * 2.5)
 			for i in 3:
 				arena.spray(elbow, Vector3(randfn(0, 0.3), -1, randfn(0, 0.3)), 2.0)
 	if e.dusted < c: # the zombie leans over, and crumbs come down
@@ -480,4 +481,4 @@ func lean(e: Node3D, w: Dictionary, delta: float, to := 1.0) -> void:
 			drool.fastest = 0.6
 			drool.life = 1.4
 		if randf() < 0.35:
-			arena.play("scrape", from, 1.2, -9)
+			arena.play("slab_dust", from, 1.2, -3)

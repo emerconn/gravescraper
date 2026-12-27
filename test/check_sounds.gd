@@ -732,6 +732,30 @@ func encounter(a, which: String) -> bool:
 			assert("jar_full" in a.heard and "discharge" in a.heard, str(a.heard.keys()))
 			p.smith.strike_down(p.position + Vector3.FORWARD * 5, p.weapon().stats)
 			await create_timer(2.6).timeout
+		"above":
+			a.go_to_floor(2)
+			await frames(3)
+			clear(a)
+			a.timer = INF
+			a.to_spawn = 0
+			a.alive = 0
+			a.floor_cleared()
+			await frames(156)
+			p.position = a.by_stairs(0, 3)
+			p.position.y = a.floor_y(2) + 0.05
+			a.rush.above.begin(1, 0.46, true)
+			await frames(446)
+			var w: Dictionary = a.rush.above.there.front()
+			w.rips = 0.7
+			p.position = Vector3(w.at.x, p.position.y, w.at.z) - w.inn * 1.1
+			await frames(243)
+			for cue in ["slab_heel", "slab_dust", "lip_grab", "over_lip", "reach_rip", "arm_on_steps"]:
+				assert(cue in a.heard, cue)
+			assert("overhead" not in a.heard)
+			a.rush.above.join()
+			await frames(70)
+			assert("upstairs_cry" in a.heard)
+
 		"first_gun":
 			a.go_to_floor(1)
 			await frames(3)
