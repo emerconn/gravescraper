@@ -808,7 +808,7 @@ func rises(before: float, delta: float) -> void:
 # What everybody sees and hears of that.
 func shows_rise(before: float) -> void:
 	if before <= 0.02 and t > 0:
-		arena.play("unearth", from_hole, 0.8, 4)
+		arena.play("grave_buckles", from_hole)
 		if not arena.rest.named: # while there's only earth to see. The letters are gone when the heap stands there and looks at the player
 			arena.rest.named = true
 			arena.hud.announce("THE REST OF THE DEAD" + ("\nshoot the heap in two" if arena.hud.learnt("heap") < 3 else ""))
@@ -820,10 +820,10 @@ func shows_rise(before: float) -> void:
 	if now(before, COMES.bursts):
 		arena.dig(from_hole + Vector3.UP * 0.2, 3.2)
 		arena.spray(from_hole + Vector3.UP * 0.5, Vector3.UP, 3.0)
-		arena.play("emerge", from_hole, 0.7, 6)
+		arena.play("grave_splits", from_hole)
 		arena.player.shake = maxf(arena.player.shake, 1.0)
 	if now(before, COMES.up):
-		arena.play("wail" if skulls else "bellow", from_hole + Vector3.UP * 1.8, 0.8, 5)
+		arena.play("heap_wakes" if skulls else "neck_stumps", from_hole + Vector3.UP * 1.8)
 		var ring = arena.burst(from_hole + Vector3.UP * 0.4, GREEN, 40, 0.05)
 		ring.direction = Vector3.UP
 		ring.spread = 85

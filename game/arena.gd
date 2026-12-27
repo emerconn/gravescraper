@@ -1359,7 +1359,7 @@ func dig(at: Vector3, power: float) -> void:
 		p.life = 0.9
 	if apart and next: # Stalls rising beside the steps on each machine.
 		play("paving", at, randf_range(0.76, 1.02))
-	else:
+	elif not (apart and rest and rest.digs >= 0): # One continuous sound follows the burrow.
 		play("dig", at, randf_range(0.85, 1.1))
 
 

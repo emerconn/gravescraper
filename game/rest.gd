@@ -1062,6 +1062,7 @@ func welcome() -> void:
 	for remains: Dictionary in inside:
 		show_some(remains)
 	shaken = 1.0
+	sounds("came_along", hole)
 	arena.dig(hole + Vector3.UP * 0.2, 2.0)
 	if not followed and arena.hud.learnt("came along") < 2:
 		followed = true
@@ -1206,7 +1207,7 @@ func digs_on(to: Vector3) -> void:
 	digs_from = hole
 	digs_to = to
 	shaken = 1.0
-	sounds("soil", hole, 0.7, 6)
+	sounds("burrow_in", hole)
 
 # All parts at once, under the floor: the earth breaks open along the way to the player.
 func burrows(delta: float) -> void:
@@ -1217,10 +1218,13 @@ func burrows(delta: float) -> void:
 		var at := digs_from.lerp(digs_to, k * k * (3 - 2 * k)) + Vector3(randfn(0, 0.25), 0.1, randfn(0, 0.25))
 		arena.only_here(arena.dig.bind(at, 1.5))
 		arena.only_here(arena.mark.bind(at + Vector3.UP * 0.02, Vector3.UP, randf_range(0.8, 1.5), Color("2f2015", 0.5)))
-		sounds("soil", at, randf_range(0.6, 0.8), 5)
+		if is_instance_valid(earth):
+			arena.engine(earth, "under_tiles", 0.75 + 0.48 * k, k * 4, at)
 		arena.player.shake = maxf(arena.player.shake, 0.25 + 0.35 * k)
 	if digs < DIGS:
 		return
+	if is_instance_valid(earth):
+		arena.hush(earth.get_node_or_null("motor_under_tiles"))
 	digs = -1.0
 	if risen or caved or arena.next:
 		return
@@ -1368,7 +1372,7 @@ func open_up(at: Vector3) -> void:
 	lamp.light_energy = 0
 	lamp.position.y = 0.9
 	earth.add_child(lamp)
-	sounds("soil", at, 0.8, 4)
+	sounds("hole_wakes", at)
 	pointing = 7.0
 	arena.hud.teach("grave", "NOTHING IS GONE\nstop the limbs before the limbs reach the grave", func() -> bool: return is_open() and hole.is_finite())
 
@@ -1426,8 +1430,10 @@ func churn(delta: float) -> void:
 			var turn := Basis.looking_at(look) * Basis(Vector3.BACK, 0.4 * sin(g.seed) + 0.1 * sin(clock * 5 + g.seed))
 			var m: MeshInstance3D = g.bone.mesh
 			m.global_transform = Transform3D(Basis(m.global_basis.get_rotation_quaternion().slerp(turn.get_rotation_quaternion(), 1 - exp(-delta * 4))) * (g.bone.big as float), here)
-	if many and not arena.next and int(clock * 0.7) != int((clock - delta) * 0.7):
-		sounds("soil", hole, randf_range(0.6, 0.85), -8 + minf(many, 10) * 0.7)
+	if many and not arena.next and digs < 0 and not risen and not caved:
+		arena.engine(earth, "breathing_grave", 0.83 + hard * 0.08, minf(many, 10) * 0.6 + breath * 3)
+	else:
+		arena.hush(earth.get_node_or_null("motor_breathing_grave"))
 
 func takes_in(s: Stray) -> void:
 	var led := s.led.is_finite()
@@ -1442,7 +1448,7 @@ func takes_in(s: Stray) -> void:
 		tell_all("in", s.id, hole)
 	shaken = maxf(shaken, 0.7)
 	arena.dig(hole + Vector3.UP * 0.25, 1.7)
-	sounds("buried", hole, randf_range(0.9, 1.2))
+	sounds("hole_swallows", hole, randf_range(0.9, 1.2))
 	show_some(remains)
 
 # A few of the parts stay in sight.

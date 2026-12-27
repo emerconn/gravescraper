@@ -561,7 +561,7 @@ func encounter(a, which: String) -> bool:
 			if which == "window":
 				assert("boots_through" in a.heard and "skull_floor" in a.heard)
 				assert(is_zero_approx(a.Sfx.blackout.volume_db))
-		"dragged", "boot":
+		"dragged", "boot", "pull_free":
 			a.go_to_floor(2)
 			a.timer = INF
 			a.to_spawn = 0
@@ -579,13 +579,19 @@ func encounter(a, which: String) -> bool:
 			var struck := false
 			for frame in 900:
 				await physics_frame
+				if which == "pull_free" and not struck and "body_drag" in a.heard and p.last.t > 2.7:
+					for e in get_nodes_in_group("enemies"):
+						a.slay(e)
+					struck = true
 				if which == "boot" and not struck and p.last.lead() and p.last.t > 2.7:
 					p.last.kick()
 					struck = true
 				if p.edge.how or not p.down:
 					break
 			await create_timer(0.7).timeout
-			assert("ankle_lock" in a.heard and "body_drag" in a.heard)
+			assert("ankle_lock" in a.heard and "body_drag" in a.heard, str(a.heard.keys()))
+			if which == "pull_free":
+				assert(not p.down and "air_back" in a.heard and "rush_out" in a.heard, str(a.heard.keys()))
 		"roof":
 			# A minute on floor four. Stage the entrances in the open stairwell, let the zombies hunt and fight.
 			seed(4)
@@ -1494,6 +1500,43 @@ func encounter(a, which: String) -> bool:
 			Input.action_release("aim")
 			await create_timer(1.35).timeout
 			assert("chin_shot" in a.heard)
+		"burrow", "no_skulls":
+			a.go_to_floor(3)
+			a.timer = INF
+			await frames(8)
+			clear(a)
+			a.alive = 20
+			var r = a.rest
+			var at: Vector3 = a.by_stairs(0, 6)
+			at.y = a.floor_y(3)
+			p.position = at
+			r.inside = r.scraps(12, 3)
+			if which == "no_skulls":
+				r.inside = r.inside.filter(func(remains): return r.name_of(remains.bones[0]) != "head")
+			r.open_up(at + Vector3.LEFT * 5)
+			await frames(51)
+			assert(get_node_count_in_group("playing_breathing_grave") == 1)
+			r.digs_on(at + Vector3.RIGHT * 4.5)
+			await frames(39)
+			assert(get_node_count_in_group("playing_under_tiles") == 1 and get_node_count_in_group("playing_breathing_grave") == 0)
+			await frames(72)
+			var heap = r.rise(true)
+			assert(heap and r.digs < 0)
+			await frames(275)
+			for cue in ["hole_wakes", "burrow_in", "grave_buckles", "grave_splits"]:
+				assert(cue in a.heard, cue)
+			assert(("neck_stumps" if which == "no_skulls" else "heap_wakes") in a.heard)
+			assert(get_node_count_in_group("playing_under_tiles") == 0 and get_node_count_in_group("playing_breathing_grave") == 0)
+		"help_friend":
+			p.down = true
+			for k in 180:
+				a.hauling_up(float(k) / 180, float(k + 1) / 180)
+				await physics_frame
+			p.get_up(40)
+			await frames(78)
+			for cue in ["cloth_grab", "pull_strap", "lift_mate", "help_up"]:
+				assert(cue in a.heard, cue)
+			assert("rush_out" not in a.heard)
 		"power_tide":
 			a.go_to_floor(4)
 			p.god = true
