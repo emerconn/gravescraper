@@ -68,6 +68,7 @@ const Target := preload("res://game/target.gd")
 const Pools := preload("res://game/pools.gd")
 const Bounce := preload("res://game/bounce.gd")
 const Holes := preload("res://game/holes.gd")
+const Horde := preload("res://game/horde.gd")
 const Album := preload("res://game/album.gd")
 const Feud := preload("res://game/feud.gd")
 
@@ -291,6 +292,7 @@ var pools := Pools.new(self) # the blood on this floor
 var bounce := Bounce.new(self) # the light that bounces there
 var holes := Holes.new(self) # what is gone from the walls
 var blaze := Blaze.new() # and what burns
+var horde := Horde.new() # thousands of zombies on the outside of the tower
 var album := Album.new() # photographs of the best moments, for the player's grave
 var playing := false # not paused
 var moonlight: DirectionalLight3D # and lightning. A second sun would mean compiling every shader again, in the middle of a fight
@@ -338,6 +340,8 @@ func _ready() -> void:
 	game.add_child(flutter)
 	blaze.arena = self
 	game.add_child(blaze)
+	horde.arena = self
+	game.add_child(horde)
 	sight.arena = self
 	game.add_child(sight)
 	bleeds.arena = self
@@ -569,6 +573,7 @@ func warm_up() -> void:
 	batch(all, [[Transform3D.IDENTITY, Vector3.ONE, Dressing.new({}, 0).glass("a8d8c0", 0.16)]])
 	all.add_child(Holes.sample(rock_of(Floors.THEMES[0]))) # a wall with holes
 	all.add_child(Blaze.sample())
+	all.add_child(Horde.sample())
 	for worn: bool in [false, true]: # what hangs in the wind
 		all.add_child(Flutter.sample(worn))
 	var rope := MultiMeshInstance3D.new()
@@ -1822,6 +1827,8 @@ static func usual(n: int) -> int:
 
 func start_wave() -> void:
 	wave += 1
+	if wave >= Horde.FROM - 2:
+		Horde.prepare()
 	to_spawn = usual(wave) * (3 if twist() == "crowd" else 2) / 2
 	if coop:
 		to_spawn = coop.more(to_spawn)
@@ -2164,6 +2171,7 @@ func settle_in() -> void:
 	bounce.moves_in()
 	holes.moves_in()
 	blaze.moves_in()
+	horde.ends()
 	bleeds.moves_in()
 	clots.moves_in()
 	shell = level.get_node_or_null("shell")
@@ -3322,6 +3330,7 @@ func show_blast(at: Vector3, reach: float, sound: String) -> void:
 	holes.hits(at, reach * 0.45)
 	holes.tears(at, reach)
 	blaze.heat(at, reach * 0.9, 0.45 if reach > 3 else 0.12)
+	horde.blast(at, reach)
 	mist.sweep(at, reach * 1.3)
 	flutter.blast(at, reach)
 	album.bang(at, reach)

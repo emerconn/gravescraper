@@ -4,7 +4,7 @@
 import {existsSync, readFileSync} from 'node:fs';
 export const groups = {
 	'Basics and first floors': 'notes rules signs starts bot floors high',
-	'Tides, the bell and jobs': 'rush lies ends turns goals',
+	'Tides, the bell and jobs': 'horde rush lies ends turns goals',
 	'Crawlers, climbers and falls': 'rest heap fights hunts hunts2 debt',
 	'Guns and attachments': 'guns aims gore wares fits bow kaboom topple',
 	'Your hands and the box': 'hand arm staff box carry noises',

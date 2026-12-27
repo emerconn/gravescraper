@@ -3367,6 +3367,17 @@ func amid2() -> void:
 			await wait(3.0)
 			a.blaze.catches(pews[-1], a.blaze.spot(pews[-1]) + Vector3.UP, 99)
 			await wait(0.4)],
+		["the horde", 16, func() -> void:
+			a.horde.prepare()
+			await until(func() -> bool: return a.horde.is_ready() and a.level.has_meta("dressed"), 20)
+			a.goal = null
+			a.rush.tides = 2
+			a.rush.tide = 1
+			a.timer = 0.0
+			var said: String = a.rush.cheat("horde")
+			check(a.horde.is_there(), "the horde comes (%s)" % said)
+			await wait(1.0)
+			a.timer = INF], # and the tide waits
 		["the grave for the limbs", plain(6), func() -> void:
 			var e = put("walker", a.player.position + Vector3(0, 0, 4), 0)
 			await wait(0.2)
@@ -3473,6 +3484,7 @@ func whole_game() -> Dictionary:
 	var burnt: Array = a.blaze.black.keys()
 	burnt.sort()
 	return {
+		horde = [a.horde.place.cell, a.horde.place.out, a.horde.gone >= 0] if a.horde.is_there() else [],
 		burnt = burnt.map(func(c: Vector2i) -> Array: return [c, c in a.blaze.cells]),
 		holes = broken.filter(func(c: Vector2i) -> bool: return c not in burnt).map(func(c: Vector2i) -> Array: return [c, a.map[c], hash(a.holes.gone[c])]), walls = a.map.values().count("#"),
 		wave = a.wave, alive = a.alive, to_spawn = a.to_spawn, who = tags.map(func(t: int) -> String: return c.roll[t].kind), last = is_instance_valid(R.last_one) and R.last_one.final, storms = tags.map(func(t: int) -> bool: return c.roll[t].storms),

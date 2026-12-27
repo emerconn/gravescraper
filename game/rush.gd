@@ -206,6 +206,8 @@ func next_in() -> float:
 	if mood == "calm":
 		t = 0.0
 	var gap: Array = FAST if mood in ["tide", "bell"] else [1.4, 2.6] if mood == "lull" else SLOW
+	if mood == "tide" and flavour == "horde":
+		gap = arena.horde.GAPS
 	return randf_range(gap[0], gap[1])
 
 # How many zombies the next tide brings, of the zombies still to come.
@@ -339,12 +341,18 @@ func lets_up() -> void:
 
 # What the next breath is like. The first floors always do the same, so that the player learns what a breath means. Then the breaths begin to lie to the player.
 func plan() -> void:
+	if arena.horde.is_due():
+		feint = false
+		flavour = "horde"
+		return
 	feint = arena.wave > 3 and tide > 0 and feints == 0 and randf() < 0.36
 	flavour = ""
 	if arena.wave > 5 and tide > 0 and randf() < 0.42:
 		flavour = ["runners", "crawlers", "brute"].pick_random()
 
 func breath_of() -> float:
+	if flavour == "horde":
+		return arena.horde.RISES + 1.0
 	return BREATH if arena.wave < 4 else randf_range(BREATHS[0], BREATHS[1])
 
 # Every zombie stops, and the floor gets dark on one side.
@@ -358,6 +366,12 @@ func breathe_in(many: int, secs := BREATH) -> void:
 	broken_at = maxi(many / 5, 1)
 	var all := gather()
 	pick_side(all, many)
+	if flavour == "horde" and not horde_comes(all):
+		flavour = ""
+		breath = BREATH
+		secs = BREATH
+	if flavour == "horde":
+		return
 	ways = choose(all, side, many if not other_side else ceili(many / 2.0))
 	if other_side:
 		ways.append_array(choose(all, other_side, many / 2).filter(func(w: Dictionary) -> bool: return w not in ways))
@@ -369,6 +383,54 @@ func breathe_in(many: int, secs := BREATH) -> void:
 	if arena.coop:
 		arena.coop.net.tell("breath", [arena.wave, from, side, other_side, secs, flavour, stirs])
 	inhale(from, side, other_side, secs, flavour, stirs)
+
+# A side of the tower that the player can see, with enough wall for thousands. False if there is none.
+func horde_comes(all: Array[Dictionary]) -> bool:
+	var best := {}
+	var most := -INF
+	var view: Vector3 = (-arena.player.camera.global_basis.z * Vector3(1, 0, 1)).normalized()
+	for w in all:
+		if w.how != "edge" or w.at.y < arena.floor_y(arena.wave) - 1:
+			continue
+		var wall: Dictionary = arena.horde.wall_at(arena.cell_of(w.at), Vector2i(roundi(w.out.x), roundi(w.out.z)))
+		var to: Vector3 = (w.at - from) * Vector3(1, 0, 1)
+		var score := minf(minf(-wall.low, wall.high), 7) + 3 * view.dot(to.normalized()) - absf(to.length() - 13) * 0.3
+		var free := true # the pile lies on open floor
+		for k in 3:
+			for s: int in [-1, 0, 1]:
+				free = free and arena.map.get(wall.cell - Vector2i(roundi(w.out.x), roundi(w.out.z)) * k + Vector2i(roundi(wall.along.x), roundi(wall.along.z)) * s, " ") == "."
+		if free and minf(-wall.low, wall.high) >= 4 and score > most and not arena.path(w.at, from).is_empty():
+			most = score
+			best = wall
+			side = to.normalized()
+	if not best:
+		return false
+	other_side = Vector3.ZERO
+	var more := roundi(left_in * (arena.horde.COMES - 1))
+	arena.to_spawn += more
+	left_in += more
+	arena.rare = arena.rare.slice(0, 2) # nearly everybody climbs
+	ways = [{how = "edge", at = best.at - best.out * 0.65 - Vector3.UP * Arena.PARAPET_H, out = best.out}]
+	unproven = []
+	used = 0
+	looked = clock
+	if arena.coop:
+		arena.coop.net.tell("horde", [arena.wave, best.cell, Vector2i(roundi(best.out.x), roundi(best.out.z))])
+		arena.coop.net.tell("breath", [arena.wave, from, side, other_side, breath_of(), flavour, []])
+	arena.horde.begins(best)
+	inhale(from, side, other_side, breath_of(), flavour, [])
+	return true
+
+# The pile is gone: nobody else of this tide comes. How many that is.
+func pile_breaks() -> int:
+	if mood not in ["breath", "tide"] or flavour != "horde":
+		return 0
+	var rest := mini(left_in, arena.to_spawn)
+	arena.to_spawn -= rest
+	left_in = 0
+	if mood == "breath": # before the first enemy was up
+		breaks()
+	return rest
 
 static func stirs_at(w: Dictionary) -> Array:
 	return [w.how, w.at, w.get("out", w.pane.out if w.has("pane") else Vector3.ZERO)]
@@ -523,6 +585,8 @@ func is_fair(w: Dictionary) -> bool:
 
 # The player walks on while the floor is quiet, or into the dark while the zombies come. New ways in, then, as seen from here.
 func keep_up() -> void:
+	if flavour == "horde": # the pile stays where the pile is
+		return
 	if clock - looked < 0.5:
 		return
 	var good := ways.filter(is_fair)
@@ -613,6 +677,8 @@ func prove() -> void:
 
 # Where this zombie comes in: {} if the arena decides, as always. ours: whether the zombie hunts the player, and not a friend.
 func way_for(kind: String, legs: bool, ours: bool) -> Dictionary:
+	if flavour == "horde" and mood == "tide" and arena.horde.is_up() and legs and ours and kind in ["walker", "runner", "spitter", "host"]:
+		return {at = arena.horde.crest(), edge = arena.horde.way_in()}
 	if ways.is_empty() or mood not in ["tide", "bell"] or kind not in PLAIN + ["brute", "floater"]:
 		return {}
 	if ways.filter(is_fair).size() < mini(4, ways.size()) and clock - looked > 0.5:
@@ -657,6 +723,7 @@ func who() -> Dictionary:
 	match flavour:
 		"runners": return {kind = "runner", legs = true}
 		"crawlers": return {kind = "walker", legs = false}
+		"horde": return {kind = ["walker", "walker", "runner", "runner", "host"].pick_random(), legs = true}
 		"brute":
 			if arena.get_tree().get_nodes_in_group("enemies").all(func(e: Node3D) -> bool: return e.kind != "brute" or not e.storms):
 				return {kind = "brute", legs = true}
@@ -872,6 +939,7 @@ func calm_down() -> void:
 			e.pacing_left = randf_range(1, 4)
 
 func exhale() -> void:
+	arena.horde.lets_go()
 	if not dark:
 		return
 	dark = false
@@ -1302,7 +1370,7 @@ func rings(secs: float) -> void:
 func state() -> Dictionary:
 	return {mood = mood, tide = tide, whole = whole, from = from, side = side, other = other_side, dark = dark, flavour = flavour,
 		last = last_one.tag if is_instance_valid(last_one) and last_one.health > 0 else 0, bell = [bell.rung, bell.dumb, bell.left, bell.total] if bell else [], won = won,
-		tides = tides, feints = feints, breath = [breath, breathing], stirs = spots if breathing > 0 else []}
+		tides = tides, feints = feints, horde = arena.horde.about(), breath = [breath, breathing], stirs = spots if breathing > 0 else []}
 
 func hear_state(s: Dictionary) -> void:
 	hear_bell(s.get("bell"))
@@ -1320,12 +1388,13 @@ func hear_state(s: Dictionary) -> void:
 	side = s.side
 	other_side = s.other
 	flavour = s.flavour
+	arena.horde.joins(s.get("horde"))
 	if s.dark:
 		dark = true
 		heeds = side
 	var secs: Variant = s.get("breath")
 	if s.dark and secs is Array and Arena.Coop.fits(secs, [TYPE_FLOAT, TYPE_FLOAT]) and secs[1] > 0 and Arena.Coop.are_places(s.get("stirs")): # the zombies are about to come
-		breath = clampf(secs[0], 0.5, 6)
+		breath = clampf(secs[0], 0.5, 14)
 		breathing = clampf(secs[1], 0, breath)
 		began = clock - (breath - breathing)
 		looks = breathing + 2.0
@@ -1380,6 +1449,18 @@ func cheat(what: String) -> String:
 					turn_last(e)
 					return "That one"
 			return "No enemy here can be the last enemy"
+		"horde":
+			if arena.next or arena.to_spawn <= 0 or arena.goal:
+				return "Not on this floor, or no enemies left to come"
+			if not arena.horde.is_ready():
+				arena.horde.prepare()
+				return "The horde is on the way. Once more in a few seconds"
+			mood = "lull"
+			arena.timer = 0.0
+			feint = false
+			flavour = "horde"
+			breathe_in(tide_size(), breath_of())
+			return "Look over the edge" if arena.horde.is_there() else "No side of this floor is wide enough"
 		"tide", "feint", "runners", "crawlers", "brute":
 			if arena.goal:
 				mood = "stream"

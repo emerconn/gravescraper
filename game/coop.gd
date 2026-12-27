@@ -871,7 +871,13 @@ func hear(from: int, what: String, v: Array) -> void:
 		"breath": # the floor gets dark on one side
 			if v.size() == 7 and fits(v.slice(0, 6), [TYPE_INT, TYPE_VECTOR3, TYPE_VECTOR3, TYPE_VECTOR3, TYPE_FLOAT, TYPE_STRING]) and v[0] == arena.wave and are_places(v[6]):
 				arena.rush.mood = "breath"
-				arena.rush.inhale(v[1], v[2], v[3], clampf(v[4], 0.5, 6), v[5], v[6])
+				arena.rush.inhale(v[1], v[2], v[3], clampf(v[4], 0.5, 14), v[5], v[6])
+		"horde": # thousands climb up that side
+			if fits(v, [TYPE_INT, TYPE_VECTOR2I, TYPE_VECTOR2I]) and v[0] == arena.wave and v[2] in arena.Floors.WAYS:
+				arena.horde.begins(arena.horde.wall_at(v[1], v[2]))
+		"horde_falls": # with so many enemies
+			if fits(v, [TYPE_INT, TYPE_INT]) and v[0] == arena.wave:
+				arena.horde.falls(clampi(v[1], 0, 200))
 		"hands": # and in other places than the friends thought
 			if v.size() == 2 and v[0] is int and v[0] == arena.wave and are_places(v[1]) and arena.rush.breathing > 0:
 				arena.rush.reach_up(v[1])

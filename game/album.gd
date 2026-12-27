@@ -133,7 +133,7 @@ func died(e: Node3D) -> void:
 	if far < CLOSE:
 		sees("close", 48 - far * 5, "RIGHT IN THE FACE", at, 0.07, func() -> bool:
 			var there: Object = instance_from_id(who)
-			return there and there.pieces[1].has("gone"))
+			return there and there.pieces.size() > 1 and there.pieces[1].has("gone"))
 	if not photos:
 		sees("first", 4, "THE FIRST BLOOD", at, 0.12)
 

@@ -1627,7 +1627,11 @@ func bullets(s: Dictionary) -> void:
 			saved = deal(hit, s, dir, hurts) or saved
 			if s.has("ricochet"):
 				ricochet(e, s, color)
-		if shot.wall:
+		if arena.horde.is_there() and i < 5:
+			arena.horde.shot(camera.global_position, shot.end, shot.what if shot.wall else null)
+		if shot.wall and arena.horde.ramp and is_same(shot.what, arena.horde.ramp):
+			pass # bodies, and no stone
+		elif shot.wall:
 			arena.burst(shot.end, Color("ffc060"), 5)
 			one.chews(shot.end, shot.normal)
 			if not s.has("blast"):
