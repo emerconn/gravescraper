@@ -117,6 +117,8 @@ var ramming := 0.0
 var ram_way := Vector3.ZERO
 var rammed := 9.0
 var ran_over := []
+var grind: AudioStreamPlayer3D
+var contact_sound := 0.0
 var swayed := -9.0 # when a brute last had to step back from it
 var climbers := [] # enemies that jump up at its front at this moment
 var burning := 0.0 # seconds left of its jets
@@ -194,6 +196,8 @@ func turn_to(what: String) -> void:
 	if worn() and what not in ["worn", "critical"]:
 		arena.hush(get_node_or_null("motor_flywheel"))
 		pane.hush()
+		arena.hush(grind)
+		grind = null
 	mood = what
 	t = 0.0
 	happened.clear()
@@ -472,7 +476,7 @@ func scrapes(delta: float) -> void:
 		grit.shine = 2.5
 		grit.direction = Vector3.UP * 0.6 - slid.normalized()
 	if Engine.get_physics_frames() % 24 == 0:
-		arena.play("scrape", position, 0.6)
+		arena.play("hull_slide", position, 0.86 + 0.05 * slid.length())
 
 func steam(many: int) -> void:
 	var turn := Basis(Vector3.UP, facing)
@@ -712,6 +716,11 @@ func drive(delta: float) -> void:
 	if worn():
 		var rev: float = minf(me.velocity.length() / SPEED, 1.6)
 		arena.engine(self, "flywheel", 0.88 + rev * 0.19 + heat * 0.1, rev * 2.0)
+		if is_instance_valid(grind):
+			contact_sound -= delta
+			if contact_sound <= 0:
+				arena.hush(grind)
+				grind = null
 		walk(delta)
 		move_head(delta, before)
 	else:
@@ -869,7 +878,7 @@ func run_down(delta: float) -> Vector3:
 		var middle: Vector3 = e.middle() if not e.giant else e.nearest_to(me.position) + Vector3.UP
 		if not e.slams:
 			arena.spray(middle, (ram_way + Vector3.UP * 0.3).normalized(), 1.6)
-		arena.play("bulldoze", middle)
+			arena.play("bulldoze", middle)
 		me.shake = maxf(me.shake, 0.8)
 		cab.speed.z += 0.5
 		if e.giant:
@@ -907,9 +916,8 @@ func in_reach(e: Node3D) -> bool:
 func clang(e: Node3D, out: Vector3, fast: float) -> void:
 	var hard := clampf(fast / 4.0, 0.6, 2.2)
 	var at: Vector3 = me.position - out * (WIDE + 0.1) + Vector3.UP * 1.45
-	arena.play_for_all("iron_wall", at, 1.12 - hard * 0.1)
-	arena.play("hull_hit", null, 0.85)
-	arena.play("shoulder", at, 0.72, 2)
+	arena.play_for_all("hull_stop", at, 1.12 - hard * 0.1)
+	arena.play("cab_shake", null, 1.1 - hard * 0.09, linear_to_db(hard) * 0.5)
 	jars(out, hard)
 	for k in 2:
 		var sparks = arena.burst(at + Vector3(randfn(0, 0.2), randfn(0, 0.3), randfn(0, 0.2)), Color("ffc060"), int(16 * hard), 0.03)
@@ -944,8 +952,11 @@ func jars(out: Vector3, hard: float) -> void:
 func grinds(_e: Node3D, out: Vector3) -> void:
 	me.shake = maxf(me.shake, 0.22)
 	cab.speed += Vector3(randfn(0, 0.2), randfn(0, 0.2), 0)
-	if Engine.get_physics_frames() % 40 == 0:
-		arena.play("scrape", me.position - out + Vector3.UP, 0.7, -4)
+	contact_sound = 0.08
+	if not is_instance_valid(grind):
+		grind = arena.play_on("hull_grind", me.position - out + Vector3.UP, 1.0, 0.0, self)
+	if is_instance_valid(grind):
+		grind.global_position = me.position - out + Vector3.UP
 	if Engine.get_physics_frames() % 6 == 0:
 		var grit = arena.burst(me.position - out * 0.9 + Vector3.UP * randf_range(0.8, 1.9), Color("ffb050"), 4, 0.02)
 		grit.shine = 2.5
@@ -958,7 +969,7 @@ func tramples(e: Node3D, way: Vector3, fast: float) -> void:
 	var off := absf((e.position - me.position).dot(way.cross(Vector3.UP)))
 	var under: bool = off < 0.5 or e.crawling or e.reeling > 0
 	jars(-way, 0.32 if under else 0.2)
-	arena.play("shoulder" if not under else "plough", e.position, 0.85, 1)
+	arena.play("hull_body" if under else "hull_glance", e.position)
 	if under:
 		arena.spray(e.middle(), (way + Vector3.UP * 0.3).normalized(), 0.9)
 		e.hurt(int(12 * sqrt(arena.Enemy.toughness(arena.wave))))
@@ -970,8 +981,7 @@ func tramples(e: Node3D, way: Vector3, fast: float) -> void:
 # Three hundred kilos, off its feet. All of that hits the glass, and the coffin stands still.
 func bowls_over(e: Node3D) -> void:
 	clang(e, -ram_way, RAM.speed * 0.75)
-	arena.play("hammer_blow")
-	arena.play("gravel", e.position, 0.8)
+	arena.play("hull_bowl", e.position)
 	splash(14)
 	for side: float in [-1, 1]: # past the glass on both sides, so you see it fall
 		arena.spray(e.middle() + Vector3.UP * 0.3, (ram_way.cross(Vector3.UP) * side + Vector3.UP * 0.5 - ram_way * 0.4).normalized(), 1.6)

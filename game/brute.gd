@@ -313,18 +313,20 @@ func bowled(way: Vector3) -> void:
 	for b in parts:
 		b.angular_velocity = over
 		b.linear_velocity += over.cross(b.position - parts[0].position)
-	arena.play("defiance", position, 1.25, -3)
+	arena.play("brute_cut", position)
 
 # On its back like a beetle: arms and legs beat the air, and the chest heaves.
 func lies(delta: float) -> void:
 	if resting <= 0:
 		return
+	if floored == FLOORED: # the chest empties as the weight settles on its back
+		arena.play("brute_flat", parts[0].position)
 	floored -= delta
 	if Engine.get_physics_frames() % 11 == 0:
 		var b: RigidBody3D = parts[randi_range(1, parts.size() - 1)]
 		b.apply_central_impulse((Vector3.UP * randf_range(1.5, 3.2) + random_direction()) * b.mass)
 		if randf() < 0.25:
-			arena.play("heave_up", position + Vector3.UP * 0.4, throat)
+			arena.play("brute_empty", position + Vector3.UP * 0.4, throat * 1.52)
 	resting = minf(resting, 0.3)
 
 func stagger(way: Vector3, power: float) -> void:

@@ -34,7 +34,7 @@ func _initialize() -> void:
 		var a: Node3D = load("res://game/arena.tscn").instantiate()
 		a.need_mouse = false
 		a.tower_seed = 1
-		if scenes[i] in ["miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise"]:
+		if scenes[i] in ["miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute"]:
 			strip(a) # the same clear lane as slips in test_fps.gd
 		if scenes[i] == "brute_rush":
 			a.Floors.generate(a.tower_seed, 1)[CRATE] = "c" # this floor has no crates
@@ -707,7 +707,7 @@ func encounter(a, which: String) -> bool:
 			await create_timer(5.2 if pit else 7.5).timeout
 			assert(get_node_count_in_group("playing_" + loop) == 0)
 			assert(("pit_burst" if pit else "extinct") in a.heard)
-		"mech", "pane", "vise":
+		"mech", "pane", "vise", "ram_brute":
 			p.kit.add("mech")
 			p.kit.begin(0)
 			await create_timer(3.6).timeout
@@ -721,6 +721,27 @@ func encounter(a, which: String) -> bool:
 				p.rotation.y = 0
 				p.camera.rotation.x = 0
 				await frames(15)
+			if which == "ram_brute":
+				var e = dummy(a, p.position - p.basis.z * 1.8, "brute")
+				e.health = 5000
+				e.max_health = 5000
+				await frames(3)
+				suit.clang(e, p.basis.z, 4.0)
+				for i in 78:
+					suit.grinds(e, p.basis.z)
+					await physics_frame
+				assert(get_first_node_in_group("playing_hull_grind"))
+				suit.ram_way = -p.basis.z
+				suit.bowls_over(e)
+				await frames(156)
+				assert(not get_first_node_in_group("playing_hull_grind"))
+				for cue in ["hull_stop", "cab_shake", "hull_bowl", "brute_cut", "brute_flat"]:
+					assert(cue in a.heard, cue)
+				var walker = dummy(a, p.position - p.basis.z * 1.5)
+				suit.tramples(walker, -p.basis.z, 3.0)
+				await frames(47)
+				assert("hull_body" in a.heard)
+				return true
 			if which == "vise":
 				for kind in ["walker", "brute"]:
 					var e = dummy(a, p.position - p.basis.z * 2.4, kind)
