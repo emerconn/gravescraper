@@ -1855,6 +1855,11 @@ func by_stairs(aside: float, out: float) -> Vector3:
 func before_stairs(aside: float, out: float, turned := 0.0) -> Array:
 	return [by_stairs(aside, out), (0.0 if stairs_of(wave).up < 0 else PI) - turned]
 
+# The same beside the way, but with the front to the rest of the floor, where the player comes from (the user: coffins, pocket items and the soda
+# machine once showed the player the backs).
+func beside_stairs(aside: float, out: float, turned := 0.0) -> Array:
+	return [by_stairs(aside, out), (PI if stairs_of(wave).up < 0 else 0.0) + turned]
+
 # The way to the steps is open, with a headstone for each next floor on either side of the foot of the steps, like gateposts. Beside the way stand the coffins,
 # close together like an altar, with the shovel leaning against the last one, and then what's for your pockets and the sodas. The other stands
 # are along the side of the stairs.
@@ -1880,13 +1885,13 @@ func open_market(left := -1) -> void:
 		if stands[i]:
 			market.append([stands[i], Guns.for_floor(wave + 1, rng) if stands[i] == "gun" else "", by_stairs(2.3, -1.5 - i * 2.2), PI / 2 * signf(by_stairs(1, 0).x - by_stairs(0, 0).x), 1.0 + i * 0.15])
 	if picks:
-		market.append(["redeal", ""] + before_stairs(ALTAR.x + 2.35, ALTAR.y + 0.5, 0.3) + [1.4])
-	market.append(["kit", Player.Kit.for_floor(wave, rng)] + before_stairs(ALTAR.x + 4.7, ALTAR.y) + [1.5])
+		market.append(["redeal", ""] + beside_stairs(ALTAR.x + 2.35, ALTAR.y - 0.5, 0.3) + [1.4])
+	market.append(["kit", Player.Kit.for_floor(wave, rng)] + beside_stairs(ALTAR.x + 4.7, ALTAR.y) + [1.5])
 	if wave in Player.Kit.UNLOCKS: # once the floor's own announcement has been read
 		get_tree().create_timer(3.4, false).timeout.connect(func() -> void:
 			if next:
 				hud.announce("NEW: %s\n%s" % [Player.Kit.ALL[Player.Kit.UNLOCKS[wave]].name, "the first one is free"]))
-	market.append(["soda", ""] + before_stairs(ALTAR.x + 7.6, ALTAR.y) + [1.65])
+	market.append(["soda", ""] + beside_stairs(ALTAR.x + 7.6, ALTAR.y) + [1.65])
 	if wave % BOSS_EVERY == 0:
 		Toll.hang(self)
 	while Gore.at_once and market:
@@ -1927,7 +1932,7 @@ func deal_coffins() -> void:
 	var dealt := Perks.deal(player.perks, 3, rng)
 	for i in dealt.size():
 		var off := i - (dealt.size() - 1) / 2.0
-		var place := before_stairs(ALTAR.x + off * 1.42, ALTAR.y + absf(off) * 0.42, off * 0.44) # the outer coffins look at the same place as the middle coffin
+		var place := beside_stairs(ALTAR.x + off * 1.42, ALTAR.y - absf(off) * 0.42, off * 0.44) # the outer coffins look at the same place as the middle coffin
 		var at: Vector3 = place[0]
 		coffins.append(stand("coffin", dealt[i], at, place[1], 0.5 + i * 0.3 if deals == 1 else 0.9 + i * 0.15))
 		grid.set_point_solid(cell_of(at))

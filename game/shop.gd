@@ -182,8 +182,8 @@ func build_shovel() -> void:
 		heap.append([Vector3(cos(a) * far, 0.05 + 0.2 * (1 - far / 0.7), sin(a) * far * 0.8), Vector3(0.24, 0.16 + 0.03 * (k % 3), 0.22), ["2e2419", "3a2d1f", "251d14"][k % 3], a])
 	show_boxes(heap, self)
 	shown = Node3D.new()
-	shown.position = Vector3(0.1, 0.1, 0.05)
-	shown.rotation = Vector3(-0.1, 0.3, 0.3) # onto the coffin beside the shovel
+	shown.position = Vector3(-0.1, 0.1, 0.05)
+	shown.rotation = Vector3(-0.1, -0.3, -0.3) # onto the coffin beside the shovel
 	add_child(shown)
 	var parts := [[Vector3(0, 0.02, 0), Vector3(0.3, 0.34, 0.035), "8a9096"], [Vector3(0, -0.17, 0), Vector3(0.22, 0.08, 0.035), "a4aab0"], [Vector3(0, 0.2, 0), Vector3(0.32, 0.035, 0.07), "6b7176"], [Vector3(0, 0.27, 0), Vector3(0.07, 0.16, 0.06), "6b7176"]]
 	for k in 7: # an old handle, worn pale where hands have been
@@ -191,14 +191,14 @@ func build_shovel() -> void:
 	parts.append_array([[Vector3(0, 1.58, 0), Vector3(0.26, 0.055, 0.06), "7a5732"], [Vector3(-0.12, 1.68, 0), Vector3(0.035, 0.18, 0.045), "5c3f23"], [Vector3(0.12, 1.68, 0), Vector3(0.035, 0.18, 0.045), "5c3f23"], [Vector3(0, 1.77, 0), Vector3(0.28, 0.05, 0.05), "7a5732"]])
 	show_boxes(parts, shown)
 	var lantern := Node3D.new()
-	lantern.position = Vector3(0.42, 0.12, 0.3)
-	lantern.rotation.y = 0.5
+	lantern.position = Vector3(-0.42, 0.12, 0.3)
+	lantern.rotation.y = -0.5
 	add_child(lantern)
 	show_boxes([[Vector3(0, 0.03, 0), Vector3(0.2, 0.05, 0.2), "2b2620"], [Vector3(0, 0.3, 0), Vector3(0.2, 0.04, 0.2), "2b2620"], [Vector3(0, 0.36, 0), Vector3(0.1, 0.08, 0.1), "3b342b"], [Vector3(0, 0.46, 0), Vector3(0.14, 0.02, 0.02), "3b342b"],
 		[Vector3(-0.085, 0.165, -0.085), Vector3(0.02, 0.24, 0.02), "2b2620"], [Vector3(0.085, 0.165, -0.085), Vector3(0.02, 0.24, 0.02), "2b2620"], [Vector3(-0.085, 0.165, 0.085), Vector3(0.02, 0.24, 0.02), "2b2620"], [Vector3(0.085, 0.165, 0.085), Vector3(0.02, 0.24, 0.02), "2b2620"]], lantern)
 	lantern.add_child(Arena.mesh_box(Vector3(0.09, 0.14, 0.09), Arena.glow(Color(COLORS.redeal), 4), Vector3(0, 0.13, 0)))
-	label(TITLES.redeal, Color(COLORS.redeal), Vector3(0.1, 2.12, 0.1), true).billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-	light(Color("ffb850"), Vector3(0.42, 0.6, 0.6))
+	label(TITLES.redeal, Color(COLORS.redeal), Vector3(-0.1, 2.12, 0.1), true).billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	light(Color("ffb850"), Vector3(-0.42, 0.6, 0.6))
 	get_child(-1).omni_range = 3.5
 
 # Out of a morgue: drawers of cold steel, bottles behind glass, a red cross that glows, and a dead man's blood on a stand.
