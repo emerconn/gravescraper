@@ -45,6 +45,7 @@ class Look extends Node3D:
 	var ring := Node3D.new()
 	var bright := 1.0
 	var clock := randf() * 9
+	var pulse: AudioStreamPlayer3D
 	func _init(number: int) -> void:
 		add_child(hand)
 		wears(number)
@@ -81,6 +82,9 @@ class Look extends Node3D:
 	func _process(delta: float) -> void:
 		clock += delta * (1 + maxf(bright - 1, 0) * 3)
 		var breath := 0.5 + 0.5 * sin(clock * 2.2)
+		if is_instance_valid(pulse):
+			pulse.pitch_scale = 0.93 + 0.12 * breath
+			pulse.volume_db = Arena.Sfx.LEVELS.staff_light + linear_to_db(maxf(0.001, bright * (0.43 + breath * 0.57)))
 		core.scale = Vector3.ONE * (0.75 + 0.35 * breath) * bright
 		core.visible = bright > 0.02
 		lamp.light_energy = (1.0 + 1.0 * breath) * bright
@@ -95,6 +99,8 @@ class Lying extends RigidBody3D:
 	var wave := 0
 	var t := 0.0
 	var look: Look
+	var dropping := false
+	var landed := false
 	func _init() -> void:
 		collision_layer = Arena.DEAD
 		collision_mask = Arena.SOLID
@@ -109,6 +115,12 @@ class Lying extends RigidBody3D:
 		add_to_group("staffs")
 	func _physics_process(delta: float) -> void:
 		t += delta
+		if not landed:
+			if linear_velocity.y < -0.65:
+				dropping = true
+			elif dropping and linear_velocity.y > -0.21:
+				arena.play("staff_floor", global_position)
+				landed = true
 		look.bright = clampf((LASTS - t) / FADES, 0, 1)
 		var low: float = position.y - arena.floor_y(maxi(arena.wave, 1))
 		if t > LASTS or low < -12 or arena.wave != wave and low < -2: # it fell off the tower, or its floor is gone
@@ -126,6 +138,7 @@ static func lies(where: Node3D, number: int, at: Transform3D, speed: Vector3, wh
 	b.linear_velocity = speed.limit_length(6)
 	b.angular_velocity = Vector3(randf_range(-2, 2), randf_range(-3, 3), randf_range(-2, 2))
 	where.game.add_child(b)
+	b.look.pulse = where.play_on("staff_light", b.look.global_transform * TIP, 1.0, 0.0, b.look)
 	return b
 
 # One of nobody's, for the console, tests and pictures.
@@ -167,7 +180,8 @@ func _init(player: CharacterBody3D, looks: int, at: Transform3D, whose := 0) -> 
 	look.global_transform = from
 	light = from * TIP
 	me.limbs.hold_on(fist, "fist")
-	arena.play("cloth_grab", null, 0.85)
+	arena.play("staff_take")
+	look.pulse = arena.play_on("staff_light", light, 1.0, 0.0, look)
 	arena.hud.learn.call("staff")
 
 # [which of LOOSE in mate.gd, its code, where], for friends.
@@ -208,7 +222,7 @@ func put_down() -> void:
 func falls() -> void:
 	if ends():
 		lies(arena, code, look.global_transform, me.velocity - me.basis.z * 1.5 + Vector3.UP, who)
-		arena.play("slip", null, 0.8, -4)
+		arena.play("staff_drop")
 		look.queue_free()
 
 func ends() -> bool:
@@ -227,12 +241,13 @@ func hit() -> bool:
 		return true
 	if idle():
 		refused = 2.5
-		arena.play("no_hand", null, 0.8, -6)
+		arena.play("staff_dull")
 		return true
 	lifting = 0.0
 	me.body.speed += Vector3(0.1, -0.2, 0.4)
-	arena.play("wake_dead", null, 1.15)
-	hum = arena.play_on("beam", null, 0.9, -4)
+	arena.hush(look.pulse)
+	look.pulse = null
+	hum = arena.play("staff_call", null, 1.0, 0.0, look)
 	return true
 
 func begins() -> void:
@@ -253,8 +268,8 @@ func bursts() -> void:
 		bits.fastest = 4.5
 	var sparks = arena.burst(light, COLOR, 40, 0.04)
 	sparks.fastest = 5.0
-	arena.play("knee_break", at.origin, 0.8, 2)
-	arena.play("sever_rite", light)
+	arena.play("staff_burst", at.origin)
+	arena.play("staff_dark", light)
 	var m := MeshInstance3D.new()
 	var hand: MeshInstance3D = look.hand.get_child(0)
 	m.mesh = hand.mesh
@@ -300,7 +315,7 @@ func show_at(_base: Vector3, delta: float) -> void:
 	lifting += delta
 	look.bright = 1 + 1.4 * smoothstep(0, LIFT + Feud.Raising.TAKES, lifting)
 	if is_instance_valid(hum):
-		hum.pitch_scale = 0.9 + 0.3 * lifting
+		hum.volume_db = Arena.Sfx.LEVELS.staff_call - 10.0 * (1.0 - smoothstep(0, LIFT + Feud.Raising.TAKES, lifting))
 	if lifting >= LIFT and not begun:
 		begins()
 	if lifting >= LIFT + Feud.Raising.TAKES + 0.05:

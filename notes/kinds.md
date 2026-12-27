@@ -30,6 +30,8 @@ paths:
 
 - `--fight=roost,crow` compares a crow on the steel overhead with a dive. The claws and folded wings on a landing reach friends too. Only a dive gives the warning.
 
+- The high breath and ring in a friendly voice come from the staff. Keep `friend_voice` out of `APPROACH` so the player can still tell when an enemy comes up behind.
+
 ## Files
 
 | File | What it does |

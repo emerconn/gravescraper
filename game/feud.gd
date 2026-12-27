@@ -271,7 +271,7 @@ func goes(there: Vector3, hits: bool, delta: float, keen := 1.0) -> void:
 		e.attack = EVERY if friend else 1.3
 		e.strike = 0.0
 		e.blow = randi() % 3
-		e.arena.play("snarl", e.mouth(), e.throat * (0.8 if friend else 1.0))
+		e.arena.play("friend_voice" if friend else "snarl", e.mouth(), e.throat)
 	if e.strike < e.wind_up + Enemy.STRIKE:
 		var landing := e.strike < e.wind_up + 0.06
 		e.strike += delta
@@ -292,7 +292,7 @@ func lands(on: Enemy) -> void:
 	on.hit_from = null
 	if on.health > 0:
 		on.stagger(way, 5.0)
-	e.arena.play("gore", on.middle())
+	e.arena.play("friend_blows", on.middle())
 
 func takes(much: float, where: int, way: Vector3) -> void:
 	life -= much
@@ -303,7 +303,7 @@ func takes(much: float, where: int, way: Vector3) -> void:
 		e.wound(where, Vector3(randf_range(-0.08, 0.08), randf_range(-0.1, 0.12), -0.1), 28)
 	e.hit_from = null
 	e.jolt += Vector3(0.3, randf_range(-0.3, 0.3), 0)
-	e.arena.play("gore", e.middle())
+	e.arena.play("friend_hurt", e.middle())
 
 # Whatever held it together lets go.
 func falls() -> void:
@@ -319,7 +319,7 @@ func falls() -> void:
 		var out = arena.burst(e.middle(), COLOR, 40, 0.05)
 		out.fastest = 6.0
 		out.life = 0.6)
-	arena.play("sever_rite", e.middle())
+	arena.play("friend_unravel", e.middle(), randf_range(0.81, 1.16))
 	for eye in e.eyes:
 		if is_instance_valid(eye):
 			eye.hide()

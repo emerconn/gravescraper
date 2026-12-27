@@ -34,7 +34,7 @@ func _initialize() -> void:
 		var a: Node3D = load("res://game/arena.tscn").instantiate()
 		a.need_mouse = false
 		a.tower_seed = 1
-		if scenes[i] in ["miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute"]:
+		if scenes[i] in ["miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop"]:
 			strip(a) # the same clear lane as slips in test_fps.gd
 		if scenes[i] == "brute_rush":
 			a.Floors.generate(a.tower_seed, 1)[CRATE] = "c" # this floor has no crates
@@ -250,6 +250,54 @@ func encounter(a, which: String) -> bool:
 				bare_arm = ["last_meat", "bare_bone", "bone_splits"]}
 			for cue in checks[which]:
 				assert(cue in a.heard and cue not in a.Sfx.APPROACH, cue)
+		"staff", "staff_drop":
+			var staff = load("res://game/staff.gd")
+			stand_at(a, p, Vector3(18, 0, 16))
+			a.alive = 100
+			a.to_spawn = 0
+			staff.out_of_nothing(a, p.position - p.basis.z * 1.3 + Vector3.UP * 0.4)
+			await frames(58)
+			Input.action_press("use")
+			await frames(3)
+			Input.action_release("use")
+			await frames(56)
+			assert(p.holds.has("staff"))
+			assert("staff_floor" in a.heard and "staff_take" in a.heard and get_first_node_in_group("playing_staff_light"))
+			if which == "staff_drop":
+				a.alive = 0
+				p.holds.on.staff.hit()
+				a.alive = 100
+				await frames(28)
+				Input.action_press("melee")
+				await frames(33)
+				Input.action_release("melee")
+				await frames(68)
+				assert(not p.holds.has("staff") and get_node_count_in_group("staffs") == 1)
+				assert("staff_dull" in a.heard and "staff_drop" in a.heard and "staff_call" not in a.heard)
+				assert(get_node_count_in_group("playing_staff_light") == 1)
+				return true
+			var foe = dummy(a, p.position - p.basis.z * 3.1)
+			foe.health = 50000
+			Input.action_press("melee")
+			await frames(3)
+			Input.action_release("melee")
+			await frames(73)
+			assert(get_first_node_in_group("playing_staff_call"))
+			assert(not get_first_node_in_group("playing_staff_light"))
+			await frames(98)
+			assert("staff_burst" in a.heard and "staff_dark" in a.heard and not get_first_node_in_group("playing_staff_call"))
+			assert(get_node_count_in_group("allies") == 3 and not p.holds.has("staff"))
+			for i in 3:
+				var ally = get_nodes_in_group("allies")[i]
+				ally.position = foe.position + Vector3.RIGHT.rotated(Vector3.UP, i * 2.1)
+				ally.attack = i * 0.21
+			await frames(151)
+			assert("friend_voice" in a.heard and "friend_blows" in a.heard)
+			for ally in get_nodes_in_group("allies"):
+				ally.feud.falls()
+				await frames(11)
+			await frames(53)
+			assert("friend_unravel" in a.heard and "friend_voice" not in a.Sfx.APPROACH)
 		"graft", "wrist_free", "half_on":
 			var arm = a.Graft.out_of_nothing(a, "brute", p.position - p.basis.z * 1.4 + Vector3.UP * 0.5)
 			await create_timer(0.66).timeout
