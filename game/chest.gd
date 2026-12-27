@@ -7,6 +7,8 @@ const BLOCK := 0.152 # of the heart, which is about 2 wide and 2 tall
 const DEPTH := Vector2(0.42, -0.36) # what's behind shows up to the right
 const LOOK := """
 shader_type canvas_item;
+#include "res://game/light.gdshaderinc"
+uniform bool light = false; // the screen wants light, not screen colours (film.gd)
 uniform float beat; // 1 at every heartbeat, falling
 uniform float level = 1.0; // of the blood in the heart
 uniform float level_was = 1.0; // which the blood sinks from
@@ -28,7 +30,7 @@ void vertex() {
 	}
 }
 void fragment() {
-	vec4 c = COLOR;
+	vec4 c = light ? vec4(to_screen(COLOR.rgb), COLOR.a) : COLOR;
 	if (bone) {
 		float full = smoothstep(air + 0.04, air - 0.06, high);
 		vec3 lit = mix(c.rgb, vec3(0.95, 0.2, 0.12) * (0.75 + 0.25 * sin(TIME * 14.0)), max(winded, smoothstep(0.35, 0.05, air) * 0.8));
@@ -40,7 +42,7 @@ void fragment() {
 		vec3 live = c.rgb * (0.85 + beat * 0.95) + vec3(0.16, 0.0, 0.0) * beat;
 		c.rgb = mix(dead, live, full) + lost * vec3(0.75, 0.12, 0.05);
 	}
-	COLOR = c;
+	COLOR = light ? vec4(to_light(c.rgb), c.a) : c;
 }
 """
 

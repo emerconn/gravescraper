@@ -27,6 +27,8 @@ uniform sampler2D view : hint_blit_source0;
 uniform sampler3D grade : filter_linear, repeat_disable; // the colours of the floor
 uniform vec2 part = vec2(1.0); // of the view that is on the picture
 uniform float contrast = 1.2;
+uniform float peak = 1.0; // how much brighter than white the screen gets, and whether the colours are light then (film.gd)
+uniform bool light = false;
 uniform mat3 into; // the engine's own way from light to what a screen can show (AgX), which film.gd goes back
 uniform mat3 back;
 void blit() {
@@ -34,8 +36,10 @@ void blit() {
 	vec3 low = pow(max(c, 0.0001), vec3(contrast)), over = max(c - 0.18, 0.0);
 	float steep = contrast * 0.82;
 	low = low / (0.82 / 0.18 * pow(0.18, contrast) + low);
-	c = mix(low, 0.18 + (0.00316 * over * over + steep * over) / (1.0 + steep * over / 0.82), step(0.18, c));
-	COLOR0 = vec4(texture(grade, clamp(to_screen(back * c), 0.0, 1.0)).rgb, 1.0);
+	float top = peak - 0.18, bend = top / pow(16.29 * peak - 0.18, 2.0);
+	c = mix(low, 0.18 + (bend * over * over + steep * over) / (1.0 + steep * over / top), step(0.18, c));
+	vec3 seen = texture(grade, clamp(to_screen(back * c / peak), 0.0, 1.0)).rgb;
+	COLOR0 = vec4(light ? to_screen(min(seen, 1.0)) : seen, 1.0);
 }
 """
 # The picture on the paper: pale in the dark parts and brown at the edges like an old print, with dust and scratches, all in hard little blocks.
@@ -214,6 +218,8 @@ func develop(drawn: RID, size: Vector2) -> void:
 	var shape := float(WIDE) / HIGH
 	toned.set_shader_parameter("part", Vector2(minf(shape * size.y / size.x, 1.0), minf(size.x / size.y / shape, 1.0)))
 	toned.set_shader_parameter("contrast", arena.air.tonemap_agx_contrast)
+	toned.set_shader_parameter("peak", arena.city.film.peak)
+	toned.set_shader_parameter("light", arena.city.film.light)
 	toned.set_shader_parameter("grade", arena.air.adjustment_color_correction)
 	onto.blit_rect_multi(Rect2i(0, 0, WIDE, HIGH), [view], [spare], Color.WHITE, 0, toned)
 	onto = null
