@@ -38,7 +38,7 @@ func _initialize() -> void:
 		var a: Node3D = load("res://game/arena.tscn").instantiate()
 		a.need_mouse = false
 		a.tower_seed = 1
-		if scenes[i] in ["miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd", "braced", "hull_slope"]:
+		if scenes[i] in ["miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd", "braced", "hull_slope", "below"]:
 			strip(a) # the same clear lane as slips in test_fps.gd
 		if scenes[i] == "brute_rush":
 			a.Floors.generate(a.tower_seed, 1)[CRATE] = "c" # this floor has no crates
@@ -2002,17 +2002,81 @@ func encounter(a, which: String) -> bool:
 			await frames(151)
 			for cue in ["tide_in", "cage_dark", "many_boots", "power_cut", "many_throats", "cage_spark", "rush_out"]:
 				assert(cue in a.heard, str([cue, r.lamps.size(), a.heard.keys()]))
-		"returning":
-			a.go_to_floor(3)
+		"below":
+			a.wave = 1
+			var rim := an_edge(a)
+			var d = a.debt
+			stand_at(a, p, rim[0])
+			a.alive = 50
+			a.hud.known.heap = 1
+			a.wave = 3
+			d.owe(9)
+			a.wave = 1
+			look_along(p, rim[1], 1.5)
+			await frames(94)
+			assert(p.ledge.over == 1, str([p.position, rim, p.ledge.able(), p.ledge.edge, p.camera.rotation.x, d.phase]))
+			var r: Dictionary = d.climbing[0]
+			assert(is_instance_valid(r.body))
+			r.flung = [r.body.position, d.clock]
+			await frames(82)
+			assert(d.knock_down(d.where(r), Vector3.DOWN * 12, 1.3))
+			await frames(247)
+			for cue in ["look_over", "wall_load", "wall_chain", "wall_cry", "street_end"]:
+				assert(cue in a.heard, str([cue, a.heard.keys()]))
+		"elbow":
+			a.go_to_floor(4)
+			a.timer = INF
+			a.to_spawn = 0
+			await frames(16)
+			for pane in a.shell.panes:
+				var at: Vector3 = a.shell.to_global(pane.at) - pane.out * 0.8
+				at.y = a.level.position.y + 0.02
+				if p.ledge.find(at, pane.out).get("how") == "glass":
+					p.position = at
+					p.velocity = Vector3.ZERO
+					look_along(p, pane.out)
+					Input.action_press("forward")
+					await frames(106)
+					Input.action_release("forward")
+					assert(pane.broken)
+					break
+			await frames(40)
+			assert("glass_elbow" in a.heard and "pane" in a.heard)
+		"hearse":
+			a.hud.lie_down()
+			a.wave = 3
+			a.debt.owe(3, 2, false)
+			await frames(26)
+			a.game_over()
+			await frames(554)
+			assert(a.hud.grave.strewn.there.size() == 3)
+		"first_catch":
+			await frames(int(a.debt.SAYS * 60))
+			a.debt.heard_below()
+			await frames(115)
+			assert("wall_load" in a.heard and "still_alive" in a.heard)
+		"returning", "return_inside":
+			a.go_to_floor(4 if which == "return_inside" else 3)
 			a.timer = 0.2
 			await frames(3)
 			clear(a)
 			a.to_spawn = 0
-			a.debt.owe(5)
+			a.debt.owe(9 if which == "return_inside" else 5)
 			a.debt.hush(a.debt.climbing)
+			if which == "returning":
+				if not a.debt.edges:
+					a.debt.survey()
+				var bird = put.call("crow", 0, 3)
+				bird.sits_down()
+				bird.position = bird.seat[0]
+				bird.velocity = Vector3.DOWN
+				bird.sit(1.0 / 60)
+				assert("crow_stone" in a.heard)
 			await frames(436)
-			assert("vacancy" in a.heard and "handhold" in a.heard, str([a.debt.phase, a.heard.keys()]))
-			assert(a.heard.handhold - a.heard.vacancy >= (a.debt.HUSH - 0.25) * 1000)
+			assert("vacancy" in a.heard and "hands_over" in a.heard, str([a.debt.phase, a.heard.keys()]))
+			if which == "return_inside":
+				assert("pane" in a.heard, str(a.heard.keys()))
+			assert(a.heard.hands_over - a.heard.vacancy >= (a.debt.HUSH - 0.25) * 1000)
 		"rush":
 			a.go_to_floor(1)
 			a.timer = 1e9

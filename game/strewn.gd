@@ -255,8 +255,9 @@ func come_down(o: Array) -> void:
 		var near: bool = o[0] == 0
 		grave.shock = maxf(grave.shock, 1.4 if near else 0.8)
 		grave.crumble(46 if near else 16, 1.5 if near else 0.8)
-		grave.noise("backfall" if near else "iron_wall", 0.92, 2)
-		grave.noise("dead_hit" if near else "pane", 0.8, 3)
+		grave.noise("grave_lip" if near else "hearse_roof")
+		if not near:
+			grave.noise("horn_dies")
 		if o[0] == 1:
 			blinks = 7.0
 			dented = 1.0

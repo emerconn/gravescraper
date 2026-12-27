@@ -121,7 +121,7 @@ func step(delta: float) -> void:
 	over = move_toward(over, float(wants), delta / TIMES[int(not wants)])
 	show_pipe()
 	if before == 0 and over > 0:
-		me.arena.play("cloth_grab", null, 0.9, -3)
+		me.arena.play("look_over")
 		me.body.speed.y -= 0.8
 	elif before > 0 and over == 0:
 		me.body.speed.y -= 0.5
@@ -130,6 +130,7 @@ func step(delta: float) -> void:
 # The player's elbow goes through the glass. The glass rains down on any zombie that hangs there.
 func through() -> void:
 	pushed = PUSH
+	me.arena.play("glass_elbow")
 	me.arena.shell.break_pane(edge.pane, edge.out)
 	me.body.speed += Vector3(0, -0.4, -1.4)
 	me.arms.speed += Vector3(-0.8, 0.2, -1.6)

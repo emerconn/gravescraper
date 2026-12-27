@@ -39,6 +39,8 @@ paths:
 
 - `--fight=sleeve,leap_back` follows the shove. Each pull on your arm tightens the cloth and brings the mouth closer. On the third pull stitches begin to go.
 
+- `--fight=below,elbow,returning,hearse` follows the catch and the falling cry, leaning through glass, the silence before all hands hit and both late arrivals in the grave. The hearse horn loses pressure once and stops. Only the street cars have a repeating alarm.
+
 ## Files
 
 | File | What the file does |

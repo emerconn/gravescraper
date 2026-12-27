@@ -2641,7 +2641,7 @@ func loses_hold(way: Vector3) -> void:
 	for b in parts:
 		b.angular_velocity = over + random_direction() * 5
 		b.linear_velocity += over.cross(b.global_position - parts[0].global_position) + random_direction() * 1.6
-	arena.play("scream", position + Vector3.UP, throat * 0.9, 1)
+	arena.play_for_all("wall_cry", position + Vector3.UP, throat)
 
 func launch(dir: Vector3, power: float) -> void:
 	if clinging:

@@ -166,10 +166,12 @@ func lesson() -> void:
 		return
 	for r in climbing:
 		if r.held and r.by == me() and hanging(r) and since - r.when > SAYS:
-			arena.hud.teach("held on", "THAT ONE HELD ON\nWalk on into the edge, and look down", func() -> bool: return r in climbing and r.held and hanging(r), func() -> void:
-				sound("handhold", arena.player.position + Vector3.DOWN * 7, 1.2, 0)
-				sound("answer", arena.player.position + Vector3.DOWN * 6, 0.8, 2))
+			arena.hud.teach("held on", "THAT ONE HELD ON\nWalk on into the edge, and look down", func() -> bool: return r in climbing and r.held and hanging(r), heard_below)
 			return
+
+func heard_below() -> void:
+	sound("wall_load", arena.player.position + Vector3.DOWN * 7)
+	sound("still_alive", arena.player.position + Vector3.DOWN * 6)
 
 func lie_down(r: Dictionary) -> void:
 	lying.append(r)
@@ -573,7 +575,7 @@ func climb(r: Dictionary, h: Dictionary, to: Vector2, delta: float, looks: bool)
 			r.erase("flung")
 			e.flinch = 1.0
 			r.swings = 1.0
-			sound("handhold", e.position, 1.25, 3)
+			sound("wall_load", e.position)
 			arena.burst(e.position + h.out * 0.2, Color("7d766a"), 26, 0.09)
 	if hanging(r) or r.get("swings", 0.0) > 0.01: # by one hand, and the whole body swings from there
 		r.swings = maxf(r.get("swings", 0.0) - delta * 0.4, 0.22 if hanging(r) else 0.0)
@@ -586,7 +588,7 @@ func climb(r: Dictionary, h: Dictionary, to: Vector2, delta: float, looks: bool)
 		return
 	pose(r, delta * every, far)
 	if up > 0 and far < 16 and randf() < delta * 0.9:
-		sound(["claw_stone", "finger", "scrape"].pick_random(), e.position, randf_range(0.9, 1.25), -7)
+		sound("wall_fingers", e.position, randf_range(0.83, 1.23), -2)
 
 # The zombie's hull, as the zombie lies against the wall.
 func lie_flat(e: Node3D) -> void:
@@ -758,7 +760,7 @@ func let_go(r: Dictionary, push: Vector3, quietly := false, burst := false) -> v
 			var i: int = [3, 5, 8, 10, 2, 4].pick_random()
 			if not r.body.pieces[i].has("gone"):
 				r.body.sever(i, push + Vector3.UP * 3)
-		sound("plummet" if randf() < 0.5 else "scream", r.body.position, randf_range(0.72, 1.12), 2, r.body)
+		sound("wall_cry", r.body.position, randf_range(0.79, 1.12), 0, r.body)
 	if not quietly: # the player has been paid for the zombies once
 		if arena.coop and not arena.quiet:
 			arena.coop.net.tell("loose", [r.tag, push])
@@ -799,7 +801,7 @@ func knock_down(at: Vector3, speed: Vector3, reach: float, by := {}) -> bool:
 		any = true
 		var side: Vector3 = homes[o.by].along if homes.has(o.by) else Vector3.RIGHT
 		let_go(o, speed * 0.45 + Vector3(off.x, 0, off.z).normalized() * randf_range(0.5, 2.5) + side * randf_range(-3.2, 3.2))
-		sound("collision", at, randf_range(0.85, 1.1), 1)
+		sound("wall_chain", at, randf_range(0.85, 1.1))
 		if by:
 			by.speed = by.speed * 0.8 + side * randf_range(-1.5, 1.5)
 	return any
@@ -808,7 +810,7 @@ func land(r: Dictionary) -> void:
 	climbing.erase(r)
 	if r.body:
 		r.gone = arena.Coop.gone_of(r.body)
-		sound("thud", arena.player.position + (r.body.position - arena.player.position).limit_length(13), 0.6, -2)
+		sound("street_end", arena.player.position + (r.body.position - arena.player.position).limit_length(13))
 		arena.city.street.comes_down(r.body.position, r.kind) # on a car, maybe
 		r.body.queue_free()
 		r.body = null
@@ -863,7 +865,8 @@ func scratch(delta: float) -> void:
 func crumbles(edge: Array, much: float) -> void:
 	var out := Vector3(edge[1].x, 0, edge[1].y)
 	var at: Vector3 = edge[2] + out * 0.3
-	sound(["claw_stone", "scrape", "finger", "from_below"].pick_random(), at + out * 0.5 + Vector3.DOWN, randf_range(0.74, 1.1), 1 + 3 * much)
+	if much >= 1 or Time.get_ticks_msec() - arena.heard.get("sill_dust", -600) > 460:
+		sound("sill_dust", at + out * 0.5 + Vector3.DOWN, randf_range(0.81, 1.14), 3 if much >= 1 else -10)
 	arena.only_here(func() -> void:
 		for k in 3:
 			var b = arena.burst(at + out.cross(Vector3.UP) * randf_range(-0.8, 0.8) + Vector3.UP * Arena.PARAPET_H, Color("7d766a"), int(10 + 8 * much), 0.07 if k else 0.12)
@@ -952,7 +955,7 @@ func finish() -> void:
 func quiver(delta: float) -> void:
 	if t > HUSH:
 		phase = "over"
-		arena.play("handhold", null, 0.9, 2)
+		arena.play("hands_over")
 		arena.player.shake = maxf(arena.player.shake, 0.8)
 		return
 	if not now and t > HUSH - PLANS:
@@ -1126,7 +1129,7 @@ func face_to_face() -> void:
 	for e: Node3D in arena.get_tree().get_nodes_in_group("enemies"):
 		if e.came_back and e.vaults and e.rising > 0 and e.rising < e.RISE * 0.66 and Vector2(e.position.x - eye.x, e.position.z - eye.z).length() < 1.7:
 			edge.thrown_in()
-			arena.play("lunge", e.position + Vector3.UP, e.throat)
+			arena.play("face_over", e.position + Vector3.UP, e.throat)
 			return
 
 # The same zombie that hung there is an enemy on the floor again.

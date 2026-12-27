@@ -330,6 +330,8 @@ func sits_down() -> void:
 
 func sit(delta: float) -> void:
 	var to: Vector3 = seat[0] - position
+	if to.length() <= 0.05 and velocity.length_squared() > 0:
+		arena.play_for_all("crow_stone", position)
 	velocity = velocity.move_toward((to * 4).limit_length(13), 40 * delta) if to.length() > 0.05 else Vector3.ZERO
 	if arena.debt.phase != "hush":
 		leave()
