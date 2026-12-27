@@ -5,6 +5,7 @@ const Arena := preload("res://game/arena.gd")
 const Guns := preload("res://game/guns.gd")
 const Armory := preload("res://game/armory.gd")
 const Fire := preload("res://game/fire.gd")
+const Grime := preload("res://game/grime.gd")
 const Sfx := preload("res://game/sfx.gd")
 const Arrow := preload("res://game/arrow.gd")
 const Limbs := preload("res://game/limbs.gd")
@@ -182,6 +183,7 @@ var sheen := OmniLight3D.new() # it only ever falls on them, and on what you hol
 var glimmer := OmniLight3D.new() # on a dark floor you still see what you're about to walk into, a few steps around you
 var flash_mesh := Node3D.new() # where the barrel ends, and the light of a shot
 var fire := Fire.new() # and what comes out of it
+var grime: Grime # and what it has been through
 var arc := Fire.new() # what a blade leaves in the air
 var flash_time := 0.0
 var fall := Fall.new(self) # thrown off your feet
@@ -288,6 +290,7 @@ func _ready() -> void:
 	camera.add_child(sheen)
 	gun.add_child(flash_mesh)
 	gun.add_child(fire)
+	grime = Grime.new(self)
 	camera.add_child(gun)
 	camera.add_child(arc)
 	limbs = Limbs.new(self)
@@ -454,6 +457,7 @@ func _process(delta: float) -> void:
 		suit.show_at(position + behind, t)
 		return
 	gun.transform = shown_was[3].interpolate_with(shown[3], t)
+	grime.step(delta)
 	holds.show_at(position + behind, delta)
 	reach.shown_at(position + behind, t)
 	graft.flow(delta)

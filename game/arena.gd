@@ -3018,6 +3018,7 @@ func spray(at: Vector3, dir: Vector3, power: float, how := gushes, across := Vec
 	var glass: bool = player.suit != null and player.suit.worn()
 	if glass:
 		dir = player.suit.past_glass(at, dir, power)
+	player.grime.splashed(at, power)
 	if coop and not quiet and not apart:
 		coop.show([at, dir, power, how, across])
 	var was := apart

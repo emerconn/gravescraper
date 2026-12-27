@@ -30,6 +30,10 @@ uniform float flesh = 0.0; // 1: it's somebody, and COLOR.a says what it's the c
 uniform float like = 0.0; // or this says it, for something that's all one thing
 uniform float frost = 0.0; // 1: ice (ice.gd)
 uniform float forged = 0.0; // 1: a gun in small blocks, each of which says what it's made of (forge.gd)
+uniform vec4 muzzle = vec4(0.0, -1000.0, 0.0, 0.0); // of the gun in your hands, and how hot it is there (grime.gd)
+uniform vec3 barrel = vec3(0.0, 0.0, -1.0);
+uniform vec4 been = vec4(0.0, 1.0, 0.0, 0.0); // blood on it, how dry that is, rain, and how much sky it mirrors
+varying vec3 spot; // where on the gun, in metres
 uniform vec4 pale : source_color = vec4(1.0); // this one's own skin,
 uniform vec4 dyed : source_color = vec4(1.0); // and cloth
 varying vec2 at;
@@ -107,6 +111,7 @@ void vertex() {
 	}
 	right = mat3(VIEW_MATRIX) * right;
 	under = mat3(VIEW_MATRIX) * under;
+	spot = VERTEX;
 	if (frost > 0.5 || forged > 0.5) {
 		in_face = UV;
 	}
@@ -172,6 +177,40 @@ void fragment() {
 		metal = max(in_face.x, 0.0); // less than 0: how much it glows
 		rough = in_face.y;
 		shine += paint * max(-in_face.x, 0.0);
+		float close = 1.0 - smoothstep(1.25, 1.55, length(VERTEX)); // what's in your hands, and not what hangs on a wall
+		if (close > 0.01) {
+			vec3 c = floor((spot - NORMAL * 0.0001) / 0.006); // a block of it
+			float a = rnd(c.xy + c.z * 17.0), b = rnd(c.yz * 3.0 + c.x * 29.0 + 5.0);
+			vec3 here = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, off = here - muzzle.xyz;
+			float back = -dot(off, barrel), beside = length(off + barrel * back);
+			if (metal > 0.2) { // towers and their windows, along the steel
+				vec3 r = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, normalize(NORMAL));
+				float round_ = atan(r.x, r.z) * 7.0, high = r.y / max(length(r.xz), 0.05), tower = rnd(vec2(floor(round_), 3.0));
+				float lit = step(0.72, rnd(vec2(floor(round_ * 5.0), floor(high * 22.0)))) * step(high, 0.15 + tower * 0.9) * step(-0.12, high);
+				RADIANCE = vec4((vec3(1.0, 0.6, 0.24) * lit * (0.5 + tower) + vec3(0.03, 0.05, 0.07)) * been.w, close);
+			}
+			if (been.z > 0.01) { // rain: darker, and drops that come and go
+				float drop = step(1.0 - 0.13 * been.z, rnd(c.xz + c.y * 13.0 + floor(TIME * 0.6 + a * 7.0) * 3.0));
+				paint *= 1.0 - 0.28 * been.z * close;
+				rough = mix(rough, 0.16, 0.7 * been.z * close);
+				if (drop > 0.5) {
+					rough = 0.04;
+					metal = max(metal, 0.6);
+					paint = mix(paint, vec3(0.5, 0.58, 0.64), 0.55 * close);
+					shine += vec3(0.05, 0.065, 0.075) * close;
+				}
+			}
+			float cloud = 0.5 + 0.5 * sin(c.x * 0.23 + sin(c.z * 0.15) * 2.2) * sin(c.y * 0.29 + c.z * 0.12 + 1.3);
+			if (cloud * 0.6 + a * 0.4 < been.x * close * (1.12 - 0.5 * smoothstep(0.0, 0.6, back))) { // blood, most of it in front
+				paint = mix(vec3(0.46, 0.004, 0.004), vec3(0.14, 0.022, 0.014), been.y) * (0.65 + 0.6 * b);
+				metal = 0.0;
+				rough = mix(0.14, 0.85, been.y);
+				RADIANCE.a = 0.0;
+			}
+			float hot = muzzle.w * exp(-max(back, 0.0) / (0.05 + 0.27 * muzzle.w)) * step(-0.05, back) * (1.0 - smoothstep(0.045, 0.1, beside)) * (0.78 + 0.44 * b) * (metal > 0.2 ? 1.0 : 0.25);
+			vec3 ember = mix(vec3(0.55, 0.015, 0.0), vec3(1.0, 0.27, 0.02), smoothstep(0.2, 0.5, hot));
+			shine += mix(ember, vec3(1.0, 0.74, 0.34), smoothstep(0.6, 0.95, hot)) * hot * hot * 2.6 * close;
+		}
 	}
 	if (flesh > 0.5) {
 		vec2 p = at * PORE, c = floor(p), q = c / PORE;

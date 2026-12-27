@@ -4244,6 +4244,28 @@ func guns() -> void:
 		check(hot > 0.3 and wisps > 4 if of[0] != "tesla" else hot == 0 and wisps == 0, "%s: %s when you let go (%.2f, %d)" % [of[0], "its barrel smokes" if hot else "nothing burns in it, so there's no smoke", hot, wisps])
 		await frames(60 * 4)
 		check(p.fire.warm == 0, "%s: and then it's cold" % of[0])
+	# It shows what it has been through
+	p.guns.assign([a.Guns.make("smg"), a.Guns.make("revolver")])
+	p.equip(0)
+	await frames(2)
+	check(p.grime.hot < 0.05, "a cold gun doesn't glow")
+	for k in 14:
+		p.weapon().ammo = 30
+		p.shoot(p.weapon())
+		await frames(4)
+	var glows: float = p.grime.hot
+	await frames(120)
+	check(glows > 0.5 and p.grime.hot < glows and p.grime.hot > 0.2 and p.fire.warm < 0.2, "its barrel glows after a burst, and longer than it smokes (%.2f, %.2f)" % [glows, p.grime.hot])
+	p.equip(1)
+	await frames(2)
+	check(p.grime.hot == 0, "the other one is cold")
+	a.spray(p.camera.global_position - p.camera.global_basis.z * 9, Vector3.BACK, 1.5)
+	var clean: float = p.grime.blood
+	a.spray(p.camera.global_position - p.camera.global_basis.z * 1.2, Vector3.BACK, 1.5)
+	check(clean == 0 and p.grime.blood > 0.1 and p.grime.old < 0.3, "blood gets on it when you're near enough (%.2f)" % p.grime.blood)
+	var most: float = p.grime.blood
+	await frames(60 * 6)
+	check(p.grime.blood < most and p.grime.old > 0.3, "dries, and wears off (%.2f, %.2f)" % [p.grime.blood, p.grime.old])
 	# At the last level it shows a picture. A gun that never stops shows it now and then, or it stands there like a ring
 	p.guns.assign([a.Guns.make("smg", 2)])
 	p.equip(0)
@@ -4723,12 +4745,13 @@ func gore() -> void:
 				if kind in ["box", "ammo", "pap"] and s.position.distance_to(a.by_stairs(0, 0)) > 12:
 					continue
 				clear_of = clear_of and not steps.has_point(Vector2(s.position.x, s.position.z)) and a.map[a.cell_of(s.position)] == "."
-				clear_of = clear_of and spots.all(func(o): return o.distance_to(s.position) > 1.7)
-				spots.append(s.position)
+				var together: bool = kind in ["coffin", "redeal"] # those stand close, with the shovel against the last one
+				clear_of = clear_of and spots.all(func(o): return o[0].distance_to(s.position) > (0.9 if together and o[1] else 1.7))
+				spots.append([s.position, together])
 		check(clear_of, "floor %d: coffins and stands have room and leave the stairs free" % n)
 		check(stands.coffin.size() == 3 and stands.has("gun") and stands.has("redeal") and stands.has("soda") and stands.has("pap") == (n == 4) and stands.has("fit"), "floor %d offers three coffins%s" % [n, ", and Pack-a-Punch is out there before the boss" if n == 4 else ""])
-		var middle: float = stands.coffin.reduce(func(sum, s): return sum + s.position.x, 0.0) / 3
-		check(absf(middle - a.stairwell(n).get_center().x) < 0.01, "centred on the stairs")
+		var foot: Vector3 = a.by_stairs(0, 0)
+		check(get_nodes_in_group("shops").all(func(s): return s.get_parent() != a.level or s.offer or absf(s.position.x - foot.x) > 1.8 or (s.position - foot).dot(a.by_stairs(0, 1) - foot) < 0 or s.position.distance_to(foot) > 9), "and nothing stands on the way to the steps")
 		var builds: Array = stands.coffin.map(func(s): return a.Perks.ALL[s.item].build).filter(func(b): return b != "")
 		check(builds.all(func(b): return builds.count(b) == 1) and stands.coffin.all(func(s): return not a.Perks.ALL[s.item].has("price")), "from different builds, and no sodas")
 		a.cash = 0
