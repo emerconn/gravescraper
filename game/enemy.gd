@@ -2795,6 +2795,8 @@ func crash(way: Vector3) -> void:
 		hit = arena.ray(torso.position, torso.position + Vector3.DOWN * 0.9, Arena.SOLID)
 	var out: Vector3 = hit.normal if hit else Vector3.UP
 	arena.crater(hit.get("position", torso.position), out, way, not hit.is_empty())
+	if hit and absf(out.y) < 0.55: # the wall remembers the body
+		arena.holes.shot(hit.position - out * 0.05, 0.42 * size, way)
 	if absf(out.y) < 0.55:
 		arena.play_for_all("body_wall", hit.position, 0.87, 1)
 	else:

@@ -213,6 +213,7 @@ func bump(was: Vector3) -> void:
 		arena.play("teeter", at)
 		return
 	arena.play("wreck", at)
+	arena.holes.shot(position - out * 1.05 + Vector3.UP * 1.3 * size, 0.85, -out) # and leaves a dent in the wall
 	for high: float in [0.4, 1.3, 2.0]:
 		puff(at + Vector3.UP * high, 1.6)
 	var chips: Arena.Bits.Burst = arena.burst(at + Vector3.UP * 1.3, dust.darkened(0.2), 40, 0.11)

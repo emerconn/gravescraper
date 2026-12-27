@@ -10,7 +10,6 @@ const SIZE := 0.25 # metres to a block
 const SLOTS := 254 # broken cells that the chip can look up at the same time
 const ROUGH := Vector3i(4, 8, 4) # the same cell in lumps of 8 blocks, half a metre each, for everything solid
 const FALLS := 0.45 # of the lower two metres gone, and the whole cell comes down. A crate breaks when so much of the crate is gone
-const PITS := 5 # cells of the floor that explosions tear out, on one floor
 const ACROSS := 16 # cells next to each other in the picture of the blocks, each 64 dots wide and 16 high
 
 static var blocks := Image.create_empty(ACROSS * 64, 256, false, Image.FORMAT_R8) # white: gone
@@ -19,6 +18,7 @@ static var blocks_shown: ImageTexture
 static var plan_shown: ImageTexture
 
 var arena: Node3D
+var pits := 5 # cells of the floor that explosions tear out at most, on one floor
 var gone := {} # cell: a byte for each block, 1 for gone
 var slot := {} # cell: which place in the picture
 var lumps := {} # cell: how many blocks of each lump are left, 0 to 8
@@ -420,7 +420,7 @@ func tears(at: Vector3, reach: float) -> void:
 	if reach < 3.5 or arena.quiet or arena.boss_due or arena.crane or at.y - arena.level.global_position.y > 1.6 or arena.is_dark():
 		return
 	var cell: Vector2i = arena.cell_of(at)
-	if Wreck.list(arena).size() < PITS and Wreck.can_tear(arena, cell):
+	if Wreck.list(arena).size() < pits and Wreck.can_tear(arena, cell):
 		pit(at)
 		if arena.coop:
 			arena.coop.net.tell("torn", [arena.wave, at])

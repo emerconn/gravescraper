@@ -273,6 +273,7 @@ var ends := FAR
 var over_you := false
 var met := INF # when the wave got to the player
 var fragile := [] # crates that the wave will break
+var bare := [] # and walls that face the fire: the wave eats into the walls (holes.gd)
 var draws_air := false
 var ringing: Node
 var roar: AudioStreamPlayer3D
@@ -317,6 +318,11 @@ func begin(from: Variant = null) -> void:
 	fragile = arena.map.keys().filter(func(c: Vector2i) -> bool: return arena.map[c] == "c")
 	fragile.shuffle()
 	fragile = fragile.slice(0, BREAKS) if not arena.coop or arena.coop.leads() else [] # the others hear about each crate
+	bare = []
+	var towards := Vector2i(signi(roundi(way.x)), 0) if absf(way.x) > absf(way.z) else Vector2i(0, signi(roundi(way.z)))
+	if not arena.coop or arena.coop.leads():
+		bare = arena.map.keys().filter(func(c: Vector2i) -> bool: return arena.map[c] == "#" and arena.map.get(c + towards, " ") != "#")
+		bare.shuffle()
 	for e in arena.get_tree().get_nodes_in_group("enemies"): # the enemies stop and look at the light, and then go on
 		e.pacing = 0.0
 		e.pacing_left = randf_range(0.9, 1.5)
@@ -581,6 +587,11 @@ func roll(delta: float) -> void:
 			if due(arena.cell_center(c.x, c.y)) < -0.2: # not before the crate has shielded whatever is behind the crate
 				fragile.erase(c)
 				arena.smash(c, -way)
+				break
+		for c: Vector2i in bare:
+			if due(arena.cell_center(c.x, c.y)) < 0:
+				bare.erase(c)
+				arena.holes.shot(arena.cell_center(c.x, c.y) + way * 1.05 + Vector3.UP * (arena.floor_y(arena.wave) + randf_range(1.4, 3.4)), randf_range(0.5, 1.0), -way)
 				break
 	if arena.shell:
 		arena.shell.sweep(due, -way)

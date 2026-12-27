@@ -123,6 +123,7 @@ func new_game(bare := false) -> Node3D:
 	a.Gore.at_once = true
 	if bare:
 		strip(a)
+		a.holes.pits = 0 # explosions leave the range whole
 	root.add_child(a)
 	await frames(5)
 	return a
@@ -5195,6 +5196,7 @@ func gore() -> void:
 	p.position = Vector3(18, 0, 3)
 	p.health = 100
 	for arm: int in [-1, 1]:
+		clear(a) # or the first spitter spits again in the middle of the second round
 		var spitter = dummy(a, Vector3(18, 0, 11), "spitter")
 		spitter.sees = true
 		spitter.casting = 0.0

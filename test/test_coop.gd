@@ -3352,6 +3352,14 @@ func amid2() -> void:
 			await until(func() -> bool: return a.crane.mood == "hangs", 3)
 			a.crane.home()],
 		["a blackout", 2, func() -> void: await wait(0.3)],
+		["holes in the walls", 2, func() -> void:
+			await until(func() -> bool: return a.level.has_meta("dressed"), 9)
+			var walls: Array = a.map.keys().filter(func(c: Vector2i) -> bool: return a.map[c] == "#" and a.holes.may_fall(c))
+			var at: Vector3 = a.cell_center(walls[0].x, walls[0].y) + Vector3.UP * (a.level.global_position.y + 1.2)
+			a.holes.shot(at + Vector3.RIGHT, 0.6, Vector3.LEFT)
+			a.holes.falls(walls[-1], Vector3.LEFT)
+			await wait(0.4)
+			check(a.holes.gone.size() > 0 and a.map[walls[-1]] == ".", "a wall has holes, and another wall is down")],
 		["the grave for the limbs", plain(6), func() -> void:
 			var e = put("walker", a.player.position + Vector3(0, 0, 4), 0)
 			await wait(0.2)
@@ -3453,7 +3461,10 @@ func whole_game() -> Dictionary:
 	var c = a.coop
 	var tags: Array = c.roll.keys()
 	tags.sort()
+	var broken: Array = a.holes.gone.keys()
+	broken.sort()
 	return {
+		holes = broken.map(func(c: Vector2i) -> Array: return [c, a.map[c], hash(a.holes.gone[c])]), walls = a.map.values().count("#"),
 		wave = a.wave, alive = a.alive, to_spawn = a.to_spawn, who = tags.map(func(t: int) -> String: return c.roll[t].kind), last = is_instance_valid(R.last_one) and R.last_one.final, storms = tags.map(func(t: int) -> bool: return c.roll[t].storms),
 		bell = [R.bell.rung, R.bell.dumb, R.bell.left > 0, R.bell.is_visible_in_tree()] if R.bell else [], won = R.won, lamps = R.lamps.map(func(l: Dictionary) -> bool: return l.out), mood = R.mood, dark = R.dark, tides = [R.tides, R.tide],
 		over = [R.above.waiting(), R.above.many, R.above.stepped], night = [a.debt.phase, a.debt.coming.size(), a.debt.climbing.size()],
