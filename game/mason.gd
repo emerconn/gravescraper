@@ -382,6 +382,7 @@ class Site extends Node:
 		built = true
 		await go
 		await arena.dress(root, torn, look, number, taken, inside, self)
+		root.set_meta("dressed", true) # and walls may break (holes.gd)
 		if note:
 			await arena.memory.haunt(self)
 		done = true

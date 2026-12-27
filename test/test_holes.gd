@@ -2,6 +2,8 @@ extends "res://test/test_fps.gd"
 # "holes": walls that break block by block (holes.gd).
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_holes.gd -- holes
 
+const Wreck := preload("res://game/wreck.gd")
+
 func _initialize() -> void:
 	await holes()
 	finish()
@@ -67,5 +69,47 @@ func holes() -> void:
 	var left: Array = walls.filter(func(at: Vector2i) -> bool: return a.map[at] == "#")
 	check(left.size() < walls.size() * 0.8, "most walls can be blown away (%d of %d stand)" % [left.size(), walls.size()])
 	check(left.filter(func(at: Vector2i) -> bool: return not h.may_fall(at)).size() == walls.filter(func(at: Vector2i) -> bool: return not h.may_fall(at)).size(), "but not beside the stairs and behind the shops")
+	# A crate breaks in blocks too
+	a.go_to_floor(3)
+	await frames(200)
+	var crates: Array = a.map.keys().filter(func(at: Vector2i) -> bool: return a.map[at] == "c")
+	check(crates.size() > 1, "there are crates")
+	var box: Vector2i = crates[0]
+	var there: Vector3 = a.cell_center(box.x, box.y) + Vector3.UP * (a.level.global_position.y + 0.6)
+	h.hits(there + Vector3(0.9, 0, 0), 0.3, Vector3.LEFT)
+	await frames(4)
+	check(h.gone.has(box) and a.map[box] == "c" and h.shapes[box].size() > 0, "a shot takes blocks out of a crate")
+	var highest: float = h.shapes[box].map(func(s: CollisionShape3D) -> float: return s.position.y + s.shape.size.y / 2).max()
+	check(absf(highest - a.CRATE_H) < 0.01, "and the crate stays as high as the crate was (%.2f m)" % highest)
+	for k in 7:
+		h.hits(there + Vector3(0.75 - k * 0.25, 0, 0), 0.6, Vector3.LEFT)
+	await frames(6)
+	check(a.map[box] == "." and not h.shapes.has(box), "enough shots, and the crate falls apart")
+	# The floor remembers
+	var stands: Array = a.map.keys().filter(func(at: Vector2i) -> bool: return a.map[at] == "#" and h.may_fall(at))
+	if stands.size() > 1:
+		h.hits(a.cell_center(stands[0].x, stands[0].y) + Vector3(0, a.level.global_position.y + 3, 0), 0.4, Vector3.LEFT)
+		a.quiet = true
+		h.falls(stands[1], Vector3.LEFT)
+		a.quiet = false
+		await frames(4)
+		var kept: PackedByteArray = h.about()
+		var had: PackedByteArray = h.gone[stands[0]].duplicate()
+		print("     what is gone, packed: ", kept.size(), " bytes")
+		a.go_to_floor(3)
+		await frames(200)
+		check(a.map[stands[1]] == "#" and h.gone.is_empty(), "a new floor is whole")
+		h.was = a.Memory.unpack(kept)
+		await frames(5)
+		check(a.map[stands[1]] == "." and h.gone.get(stands[0], PackedByteArray()) == had, "and the same holes come back, on another machine or when the player comes back")
+	# A big blast tears a cell out of the floor, but only where everybody still gets past
+	var opened := 0
+	for at: Vector2i in a.map.keys():
+		if opened < 3 and Wreck.can_tear(a, at):
+			var before_: int = Wreck.list(a).size()
+			a.explode(a.cell_center(at.x, at.y) + Vector3.UP * (a.level.global_position.y + 0.3), 4.0)
+			opened += int(Wreck.list(a).size() > before_)
+			await frames(5)
+	check(opened > 0, "a big blast tears a hole into the floor (%d)" % opened)
 	a.queue_free()
 	await frames(3)

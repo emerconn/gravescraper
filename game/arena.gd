@@ -896,6 +896,7 @@ func smash(at: Vector2i, way: Vector3) -> void:
 	only_here(break_crate.bind(at, way))
 
 func break_crate(at: Vector2i, way: Vector3) -> void:
+	holes.clears(at)
 	map[at] = "."
 	grid.set_point_solid(at, false)
 	if rig:
@@ -3269,7 +3270,8 @@ func explode(at: Vector3, reach: float, sound := "") -> void:
 	only_here(show_blast.bind(at, reach, sound))
 
 func show_blast(at: Vector3, reach: float, sound: String) -> void:
-	holes.hits(at, reach * 0.42)
+	holes.hits(at, reach * 0.45)
+	holes.tears(at, reach)
 	mist.sweep(at, reach * 1.3)
 	flutter.blast(at, reach)
 	album.bang(at, reach)
