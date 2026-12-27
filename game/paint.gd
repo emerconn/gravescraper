@@ -184,6 +184,9 @@ void fragment() {
 			vec2 lump = floor((c + 2.0 * vec2(sin(c.y * 0.9), sin(c.x * 1.3))) / 3.0); // clots, each as big as three pores or so
 			float b = mix(rnd(lump + 71.0), 0.5, far);
 			paint *= 0.52 + 0.45 * a + 0.55 * b * b;
+			float bleeds = 1.0 - smoothstep(0.12, 0.3, paint.g / max(paint.r, 0.001)); // brains don't
+			paint *= mix(vec3(1.0), vec3(1.7, 0.5, 0.5), bleeds); // only red, and so is what shines on it, or a lamp makes rust of it
+			metal = 0.6 * bleeds;
 			rough = 0.2 + 0.26 * b + 0.06 * a;
 			SPECULAR = 0.6;
 			vec2 slope = (vec2(b, fract(b * 57.0)) - 0.5) * 0.42 + (vec2(a, fract(a * 37.0)) - 0.5) * 0.07;
@@ -201,7 +204,9 @@ void fragment() {
 		if ((emission.r + emission.b) * emission_energy_multiplier > 0.01) {
 			float line = abs(sin(q.x * 33.0 + sin(q.y * 23.0) * 2.1) * sin(q.y * 35.0 + sin(q.x * 19.0) * 1.7));
 			float ice = smoothstep(0.05, 0.42, (emission.b - emission.r) * emission_energy_multiplier);
-			if (emission.r > 0.7 && emission.b < 0.1 && emission.g > 0.2) {
+			if (emission.r > 0.7 && emission.g < 0.05) { // it was hit, and that shines through skin more than through cloth
+				shine *= 0.25 + 1.9 * dot(paint, vec3(0.34));
+			} else if (emission.r > 0.7 && emission.b < 0.1 && emission.g > 0.2) {
 				float where = smoothstep(-0.35, 0.45, sin(q.x * 9.0 + 2.0) * sin(q.y * 7.0 + q.x * 3.0));
 				shine *= mix(0.2 + 3.2 * (1.0 - smoothstep(0.0, 0.08 + 0.2 * where, line)) * (0.3 + 0.7 * where) * (0.5 + a), 0.9, far * 0.7);
 			} else if (ice > 0.0) {

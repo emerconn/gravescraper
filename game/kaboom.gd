@@ -34,8 +34,8 @@ float noise(vec2 p) {
 	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
 """
-# The shockwave: a thin wall of air so dense that it bends what's behind it, smooth unlike everything else here, with a white
-# edge of mist where it runs over the floor and the walls. It's right at the front, so you see it cross the roof and it's the blow.
+# The shockwave: a thin wall of air so dense that it bends what's behind it, in blocks, like thick glass bricks (smooth, it turned the
+# fire into marble), with a white edge of mist where it runs over the floor and the walls. It's right at the front, so you see it cross the roof and it's the blow.
 const AIR := """
 shader_type spatial;
 render_mode unshaded, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
@@ -66,7 +66,7 @@ void fragment() {
 	vec4 p = INV_PROJECTION_MATRIX * vec4(vec3(SCREEN_UV, texture(depth, SCREEN_UV).x) * 2.0 - 1.0, 1.0);
 	float behind = length(p.xyz / p.w) - far; // how far beyond it is what you see through it
 	float wide = clamp(far / 26.0, 0.25, 4.0);
-	vec2 q = vec2(dot(to.xz, vec2(-out_of.y, out_of.x)), to.y) / wide + 90.0; // from where you are, or it would draw rings
+	vec2 q = floor((vec2(dot(to.xz, vec2(-out_of.y, out_of.x)), to.y) / wide + 90.0) * 3.2) / 3.2; // from where you are, or it would draw rings
 	vec2 ripple = vec2(noise(q * 0.9 + vec2(clock * 3.0, 0.0)), noise(q * 0.9 + vec2(9.0, -clock * 4.0))) - 0.5;
 	ripple += (vec2(noise(q * 2.7 + vec2(3.0, clock * 5.0)), noise(q * 2.7 + vec2(0.0, 40.0 + clock * 5.0))) - 0.5) * 0.4;
 	float much = smoothstep(330.0, 90.0, far) * smoothstep(1.0, 0.75, (at.y - street) / high);
@@ -154,7 +154,7 @@ vec3 blaze(vec3 d) {
 	vec2 to = normalize(zero - middle);
 	float side = dot(normalize(d.xz + vec2(0.0001)), to) * 0.5 + 0.5;
 	float low = exp(-(sqrt(d.y * d.y + 0.015) - 0.12) * (d.y > 0.0 ? 3.6 : 1.8)); // without a sharp line at the horizon
-	vec3 burning = mix(vec3(0.75, 0.09, 0.02), vec3(2.1, 0.62, 0.11), low * side * side) * low * (0.42 + 0.75 * side * side);
+	vec3 burning = mix(vec3(0.72, 0.26, 0.05), vec3(2.0, 0.86, 0.16), low * side * side) * low * (0.42 + 0.75 * side * side);
 	float at_it = max(dot(d, normalize(vec3(to.x, 0.06, to.y))), 0.0);
 	vec3 white = vec3(5.0, 3.6, 2.0) * pow(at_it, 9.0) + vec3(1.5, 0.85, 0.42) * low * (0.35 + 0.65 * side);
 	return burning * fire + white * glare;
@@ -175,7 +175,7 @@ vec4 ring(vec3 from, vec3 d, float far) {
 	float tall = (7.0 + 40.0 * pow(noise(vec2(cell.x * 0.14, clock * 0.25)), 1.6)) * (0.55 + 0.75 * side * side) * fire;
 	float heat = 1.0 - cell.y / max(tall, 0.1) + (noise(vec2(cell.x * 0.37, cell.y * 0.21 - clock * 1.5)) - 0.5) * 1.1;
 	float smoke = smoothstep(-0.9, 0.0, heat) * step(0.35, noise(vec2(cell.x * 0.2, cell.y * 0.13 - clock * 0.5))) * fire;
-	vec3 hot = heat > 0.8 ? vec3(3.2, 2.1, 0.8) : heat > 0.5 ? vec3(2.8, 1.05, 0.18) : heat > 0.22 ? vec3(1.8, 0.4, 0.05) : vec3(0.75, 0.1, 0.03);
+	vec3 hot = heat > 0.8 ? vec3(3.2, 2.1, 0.8) : heat > 0.5 ? vec3(2.7, 1.2, 0.2) : heat > 0.22 ? vec3(1.7, 0.68, 0.08) : vec3(0.72, 0.27, 0.04);
 	vec3 paint = heat > 0.0 ? hot : vec3(0.05, 0.022, 0.018);
 	return vec4(mix(paint, haze + blaze(d), 1.0 - exp(-t * thick * 0.2)), heat > 0.0 ? 1.0 : smoke * 0.75);
 }
@@ -197,8 +197,8 @@ vec4 wall(vec3 from, vec3 d, float far) {
 		float boil = noise(q * vec2(0.03, 0.036) + vec2(k * 7.0, -clock * 1.7)) * 0.5 + noise(q * 0.1 + vec2(k * 3.0, -clock * 2.9)) * 0.3 + noise(q * 0.33 + vec2(k, -clock * 5.0)) * 0.2;
 		float body = 0.72 + 0.42 * noise(vec2(q.x * 0.016 + k * 5.0, clock * 0.6)) - q.y / high + (boil - 0.5) * 0.9;
 		vec3 paint = mix(vec3(0.03, 0.016, 0.012), vec3(0.36, 0.17, 0.09), floor(smoothstep(0.2, 0.8, boil) * 7.0) / 6.0) * (0.45 + 0.75 * q.y / high);
-		paint += vec3(1.5, 0.46, 0.08) * smoothstep(0.16, 0.0, body); // the light comes from behind
-		paint += vec3(1.7, 0.5, 0.09) * smoothstep(0.66, 0.76, boil);
+		paint += vec3(1.45, 0.6, 0.1) * smoothstep(0.16, 0.0, body); // the light comes from behind
+		paint += vec3(1.6, 0.68, 0.11) * smoothstep(0.66, 0.76, boil);
 		float a = mix(0.6, 0.88, smoothstep(8.0, 45.0, t));
 		if (near > 0.0) {
 			float up = q.y - roof + street; // over your floor
@@ -206,7 +206,7 @@ vec4 wall(vec3 from, vec3 d, float far) {
 			float lick = noise(vec2(q.x * 1.1 + k * 5.0, q.y * 0.4 - clock * 11.0));
 			float heat = tongue * 0.85 + lick * 0.35 + boil * 0.75 - 0.79 - max(up, 0.0) / 60.0 - (i == 0 ? 0.14 : 0.0);
 			float soot = noise(q * vec2(0.16, 0.13) + vec2(k * 5.0 + 3.0, -clock * 2.6)) - 0.52 + clamp(up, 0.0, 30.0) * 0.006;
-			vec3 hot = heat > 0.42 ? vec3(3.0, 2.0, 0.8) : heat > 0.27 ? vec3(2.4, 0.95, 0.14) : heat > 0.13 ? vec3(1.75, 0.4, 0.04) : vec3(0.8, 0.11, 0.02);
+			vec3 hot = heat > 0.42 ? vec3(3.0, 2.0, 0.8) : heat > 0.27 ? vec3(2.4, 1.1, 0.16) : heat > 0.13 ? vec3(1.6, 0.64, 0.06) : vec3(0.74, 0.28, 0.03);
 			bool black = soot > heat;
 			paint = mix(paint, black ? vec3(0.07, 0.03, 0.02) * (0.5 + boil) : hot, near);
 			body = mix(body, max(heat, soot - 0.05), near);

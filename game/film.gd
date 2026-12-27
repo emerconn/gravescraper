@@ -185,7 +185,7 @@ static func grade(r: float, g: float, b: float, lamp: Color, shade: Color, left:
 	var strong := (most - minf(r, minf(g, b))) / maxf(most, 0.04) # signs, neon, acid: whatever has a color of its own keeps it, also where there's hardly any
 	left = lerpf(left, 1.0, smoothstep(0.55, 0.9, strong) * smoothstep(0.3, 0.6, most))
 	# Blood is what's red and nothing else. Rust, brick and wood have some yellow in them, and roses some blue.
-	var red := smoothstep(0.76, 0.9, (r - maxf(g, b)) / maxf(r, 0.03)) * smoothstep(0.03, 0.14, r) * (1 - smoothstep(0.05, 0.14, (g - b) / maxf(r, 0.03)))
+	var red := smoothstep(0.76, 0.9, (r - maxf(g, b)) / maxf(r, 0.03)) * smoothstep(0.08, 0.2, r) * (1 - smoothstep(0.05, 0.14, (g - b) / maxf(r, 0.03)))
 	red = maxf(red, spilled(r, g, b) * smoothstep(0.35, 0.5, r))
 	var much := (1 + 0.5 * smoothstep(0.02, 0.25, l) * smoothstep(1.0, 0.6, l)) * left # the film took some away
 	var c := Color(l + (r - l) * much, l + (g - l) * much, l + (b - l) * much)
@@ -197,6 +197,6 @@ static func grade(r: float, g: float, b: float, lamp: Color, shade: Color, left:
 	if m > 0.001: # and more between dark and bright
 		var by := lerpf(m, smoothstep(0.0, 1.0, m), 0.3) / m
 		c = Color(c.r * by, c.g * by, c.b * by)
-	c.g = maxf(c.g, c.r * 0.3) # what's red without being blood is rust
+	c.g = maxf(c.g, c.r * 0.42) # what's red without being blood is rust
 	c = c.lerp(Color(r * 1.35, g * 0.55, b * 0.6), red)
 	return Color(clampf(c.r, 0, 1), clampf(c.g, 0, 1), clampf(c.b, 0, 1))

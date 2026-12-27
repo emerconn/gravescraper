@@ -279,6 +279,7 @@ var env: Environment
 var film := Film.new() # what becomes of all colours
 var place := {} # the theme whose colours they are, {of: which floor, name, shade}
 var shade := Color.WHITE # what isn't lit goes towards that
+var airy := 1.0 # and has so much light of its own
 var towers := MultiMeshInstance3D.new()
 var shaft := MultiMeshInstance3D.new() # our own
 var sky := MeshInstance3D.new()
@@ -359,6 +360,7 @@ func setup(from: Node3D, moon: Vector3) -> void:
 		ink.set_shader_parameter("street", STREET)
 	look_about()
 	shade = place.shade
+	airy = place.airy
 	film.make(Film.YOURS)
 	film.make(place.name)
 	apply()
@@ -539,6 +541,7 @@ func _process(delta: float) -> void:
 	flash = bolt.level
 	look_about()
 	shade = shade.lerp(place.shade, 1 - exp(-delta * 1.1))
+	airy = lerpf(airy, place.airy, 1 - exp(-delta * 1.1))
 	film.turn_to(place.name, delta)
 	arena.by_itself(kaboom.step.bind(delta))
 	blown += gust() * delta
@@ -557,7 +560,7 @@ func look_about() -> void:
 	var of := [arena.tower_seed, n, Film.Floors.picked.get(n)]
 	if place.get("of") != of:
 		var theme: Dictionary = Film.Floors.theme(arena.tower_seed, n)
-		place = {of = of, name = theme.name, shade = Film.even(Color(theme.shade))}
+		place = {of = of, name = theme.name, shade = Film.even(Color(theme.shade)), airy = theme.get("air", 1.0)}
 
 func _physics_process(delta: float) -> void:
 	if not get_tree().paused:
@@ -611,7 +614,7 @@ func apply() -> void:
 	env.background_color = haze
 	env.glow_intensity = 0.8 + dusk * 0.6 # so that eyes and lamps have a halo in the dark
 	env.ambient_light_color = Film.toned(now.light, tone, 0.7 * up).lerp(Color("ff8a4a"), fire * 0.55).lerp(Color("ffd9a8"), glare)
-	env.ambient_light_energy = 0.24 * (1 - dusk * lerpf(0.68, 0.3, cover)) * (1 - cover * 0.45) * (1 - gloom * 0.3) * (1 - out * 0.35) + fire * 0.12 + glare * 0.5
+	env.ambient_light_energy = 0.24 * lerpf(1, airy, up * (1 - gloom)) * (1 - dusk * lerpf(0.68, 0.3, cover)) * (1 - cover * 0.45) * (1 - gloom * 0.3) * (1 - out * 0.35) + fire * 0.12 + glare * 0.5
 	env.adjustment_color_correction = film.here if not below else film.stock[Film.YOURS]
 	env.adjustment_brightness = lerpf(1, dim, up) * (1 + glare * 0.6) * (1 - 0.3 * arena.debt.still * up)
 	# There's only one light for all of the outside. The fire has it first, low and long, and then the moon gets it back.

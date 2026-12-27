@@ -25,6 +25,8 @@ const TITLES := {ammo = "AMMO", heal = "PATCH UP", pap = "PACK-A-PUNCH", redeal 
 const RACK := 2.1 # how wide the gunsmith's wall is
 const FLOATS := 1.34 # how high above its plinth a thing for your pockets turns
 const DEPTH := 2.8 # how far under the floor they start
+const READS := 6.4 # metres from which you can read what a coffin does,
+const PAST := 5.8 # and what a way up is like: only once you're past the coffins, or both are written on top of each other
 # A coffin's outline from the feet up: [height of each part, how wide it is].
 const COFFIN := [[0.3, 0.6], [0.35, 0.72], [0.4, 0.86], [0.42, 0.98], [0.3, 0.84], [0.28, 0.64]]
 
@@ -49,6 +51,7 @@ var to_rack: Array[Dictionary] = [] # still to come, one after another, because 
 var waits := false # it has stood here since you left, on a floor you've come back to: you can't use it any more (memory.gd)
 var boards: Node3D # nailed over the lid of a coffin you turned down
 var gaping := false # and somebody broke out of it (vigil.gd)
+var seeps: Node3D # the light through its back
 
 func _ready() -> void:
 	add_to_group("shops")
@@ -62,6 +65,7 @@ func _ready() -> void:
 				m.material_override = arena.slate
 		if lid:
 			nail_shut()
+			seeps.hide()
 		if hole:
 			hole.sleeps()
 
@@ -236,13 +240,13 @@ func build_press(color: Color) -> void:
 # Four windows with a can in each, a price under them, and a sign that never quite stays on.
 func build_machine(color: Color) -> void:
 	arena.box(self, Vector3(0, 1.25, 0), Vector3(2.36, 2.5, 0.84), null)
-	var parts := [[Vector3(0, 0.12, 0), Vector3(2.3, 0.24, 0.76), "1c1a1a"], [Vector3(0, 0.55, 0), Vector3(2.36, 0.62, 0.84), "7a2018"], [Vector3(0, 2.22, 0), Vector3(2.36, 0.56, 0.84), "7a2018"], [Vector3(0, 1.4, -0.24), Vector3(2.2, 1.1, 0.34), "241c1c"],
-		[Vector3(0, 2.56, -0.03), Vector3(2.0, 0.13, 0.74), "6a1a14"], [Vector3(0, 2.67, -0.05), Vector3(1.5, 0.11, 0.66), "5c1611"], # rounded like a gravestone
+	var parts := [[Vector3(0, 0.12, 0), Vector3(2.3, 0.24, 0.76), "1c1a1a"], [Vector3(0, 0.55, 0), Vector3(2.36, 0.62, 0.84), "1f5248"], [Vector3(0, 2.22, 0), Vector3(2.36, 0.56, 0.84), "1f5248"], [Vector3(0, 1.4, -0.24), Vector3(2.2, 1.1, 0.34), "241c1c"],
+		[Vector3(0, 2.56, -0.03), Vector3(2.0, 0.13, 0.74), "1a463d"], [Vector3(0, 2.67, -0.05), Vector3(1.5, 0.11, 0.66), "163b34"], # rounded like a gravestone
 		[Vector3(0, 0.5, 0.41), Vector3(0.9, 0.26, 0.06), "0c0a0a"], [Vector3(0, 0.66, 0.44), Vector3(0.98, 0.05, 0.1), "8a8e92"], [Vector3(0, 0.35, 0.44), Vector3(0.98, 0.05, 0.12), "8a8e92"],
 		[Vector3(0.6, 0.6, 0.425), Vector3(0.34, 0.12, 0.02), "a8482c"], [Vector3(-0.86, 0.42, 0.425), Vector3(0.22, 0.3, 0.02), "5a3020"], [Vector3(-0.7, 0.32, 0.425), Vector3(0.16, 0.14, 0.02), "4a2a1c"], [Vector3(0.98, 0.36, 0.425), Vector3(0.2, 0.2, 0.02), "5a3020"], # rust
 		[Vector3(0, 0.86, 0.1), Vector3(2.2, 0.05, 0.62), "8a8e92"]]
 	for k in 5: # what holds the glass
-		parts.append([Vector3((k - 2) * (Soda.WIDE + 0.03), 1.4, 0.36), Vector3(0.07, 1.1, 0.1) if k % 4 else Vector3(0.18, 1.1, 0.12), "7a2018"])
+		parts.append([Vector3((k - 2) * (Soda.WIDE + 0.03), 1.4, 0.36), Vector3(0.07, 1.1, 0.1) if k % 4 else Vector3(0.18, 1.1, 0.12), "1f5248"])
 	show_boxes(parts, self)
 	var sold := Soda.sold()
 	for k in sold.size():
@@ -297,10 +301,10 @@ func build_way() -> void:
 		add_child(edge)
 	label(Floors.NAMES[Floors.plan_of(arena.tower_seed, number) if not offers else offers.plan], Color("e8e0c8"), Vector3(0, 1.78, 0.15), true).pixel_size = 0.0036
 	if twist:
-		label(twist.name, color, Vector3(0, 2.84, 0))
-		label("%s, but %s" % [twist.bad, twist.good], Color("e8e0c8"), Vector3(0, 2.46, 0), true)
+		label(twist.name, vivid(color), Vector3(0, 2.84, 0)).visibility_range_end = PAST
+		label("%s, but %s" % [twist.bad, twist.good], Color("e8e0c8"), Vector3(0, 2.46, 0), true).visibility_range_end = PAST
 	else:
-		label("AN ORDINARY NIGHT", color, Vector3(0, 2.4, 0), true)
+		label("AN ORDINARY NIGHT", color, Vector3(0, 2.4, 0), true).visibility_range_end = PAST
 	light(color.lerp(Color("fff0d8"), 0.8), Vector3(0, 1.4, 1.2))
 
 # Which can you're looking at.
@@ -372,7 +376,7 @@ func label(text: String, color: Color, at: Vector3, small := false) -> Label3D:
 	var s := Label3D.new()
 	s.text = text
 	s.font_size = 40
-	s.outline_size = 10
+	s.outline_size = 12
 	s.modulate = color
 	s.position = at
 	if small: # the same letters, only smaller, because each new size stalls the browser
@@ -381,6 +385,10 @@ func label(text: String, color: Color, at: Vector3, small := false) -> Label3D:
 		s.width = 540
 	add_child(s)
 	return s
+
+# The film look (film.gd) takes most of the colour out of what's blue or green and bright, so it goes in with more.
+static func vivid(color: Color) -> Color:
+	return Color.from_hsv(color.h, minf(color.s * 1.6, 1), color.v) if color.h > 0.2 and color.h < 0.95 and color.s > 0.2 else color
 
 func light(color: Color, at: Vector3) -> void:
 	var lamp := OmniLight3D.new()
@@ -405,22 +413,38 @@ func build_coffin() -> void:
 	add_child(lid)
 	var shell := []
 	var cover := []
+	# From behind, where you come from, you see what's in it by the light through its boards, and its sign cut into them.
+	var through := []
+	var shines := Arena.glow(vivid(color), 0.8)
+	for build: String in [PERKS[item].build] + ([PERKS[item].also] if PERKS[item].has("also") else []):
+		var low := -0.27 if build != PERKS[item].build else 0.2 if PERKS[item].has("also") else 0.0
+		for p: Array in Perks.SIGNS[build]:
+			var eye: bool = p[0].z > 0.02 and p[2] == "0a0705"
+			if eye or p[0].z <= 0.02:
+				through.append([Transform3D(Basis(Vector3.BACK, -p[3]), Vector3(-p[0].x, 1.28 + low + p[0].y, -0.247)), Vector3(p[1].x, p[1].y, 0.02 if eye else 0.014), Arena.matte(Color("0a0705")) if eye else shines])
 	var y := 0.0
+	var was := 0.0
 	for row: Array in COFFIN:
 		var high: float = row[0]
 		var wide: float = row[1]
-		shell.append([Vector3(0, y + high / 2, -0.21), Vector3(wide, high, 0.07), "4a2c18"])
+		shell.append([Vector3(0, y + high / 2, -0.21), Vector3(wide, high, 0.07), "6e502e"])
 		for side: float in [-1, 1]:
-			shell.append([Vector3(side * (wide / 2 - 0.035), y + high / 2, 0.01), Vector3(0.07, high, 0.44), "5e3a20"])
-		cover.append([Vector3(0.49, y + high / 2, 0), Vector3(wide + 0.04, high, 0.07), "5e3a20"])
+			shell.append([Vector3(side * (wide / 2 - 0.035), y + high / 2, 0.01), Vector3(0.07, high, 0.44), "7a5c36"])
+		cover.append([Vector3(0.49, y + high / 2, 0), Vector3(wide + 0.04, high, 0.07), "7a5c36"])
 		add_child(Arena.mesh_box(Vector3(wide - 0.14, high, 0.02), Arena.glow(color.darkened(0.45), 0.7), Vector3(0, y + high / 2, -0.165)))
+		if y > 0:
+			through.append([Transform3D(Basis(), Vector3(0, y, -0.247)), Vector3(minf(wide, was) - 0.12, 0.026, 0.012), shines])
+		was = wide
 		y += high
-	shell.append([Vector3(0, 0.03, 0.01), Vector3(0.56, 0.06, 0.44), "4a2c18"])
-	shell.append([Vector3(0, y - 0.03, 0.01), Vector3(0.62, 0.06, 0.44), "4a2c18"])
-	cover.append([Vector3(0.49, 1.25, 0.045), Vector3(0.09, 0.8, 0.03), "a88642"])
-	cover.append([Vector3(0.49, 1.42, 0.045), Vector3(0.42, 0.09, 0.03), "a88642"])
+	shell.append([Vector3(0, 0.03, 0.01), Vector3(0.56, 0.06, 0.44), "6e502e"])
+	shell.append([Vector3(0, y - 0.03, 0.01), Vector3(0.62, 0.06, 0.44), "6e502e"])
+	cover.append([Vector3(0.49, 1.25, 0.045), Vector3(0.09, 0.8, 0.03), "c09a4a"])
+	cover.append([Vector3(0.49, 1.42, 0.045), Vector3(0.42, 0.09, 0.03), "c09a4a"])
 	show_boxes(shell, self)
 	show_boxes(cover, lid)
+	seeps = Node3D.new()
+	Arena.batch(seeps, through)
+	add_child(seeps)
 	shown = Node3D.new()
 	shown.position = Vector3(0, 1.28, 0.04)
 	add_child(shown)
@@ -434,8 +458,11 @@ func build_coffin() -> void:
 		shown.get_child(0).position.y = 0.2
 		shown.get_child(0).scale = Vector3.ONE * 0.75
 	light(color, Vector3(0, 1.4, 0.9))
-	for text: Label3D in [label(PERKS[item].name, color, Vector3(0, 2.86, 0.1)), label(PERKS[item].what, Color("e8e0c8"), Vector3(0, 2.48, 0.1), true)]:
+	for text: Label3D in [label(PERKS[item].name, vivid(color), Vector3(0, 2.86, 0.1)), label(PERKS[item].what, Color("e8e0c8"), Vector3(0, 2.48, 0.1), true)]:
 		text.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y # so you can read it from anywhere
+		text.outline_size = 24 # the bright steps are right behind it
+		if text.autowrap_mode: # as soon as you're near enough to read it
+			text.visibility_range_end = READS
 		if text.pixel_size > 0.0045:
 			text.pixel_size = 0.0075
 

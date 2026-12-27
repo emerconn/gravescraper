@@ -486,7 +486,7 @@ func play_drill(delta: float) -> void:
 			arena.rush.surge(many_come(), 0.4)
 		shares[0] = clampf(shares[0] + (delta / DRILLS * (1 + 0.25 * (many - 1)) if many else -delta / DRILLS * 0.4), 0, 1)
 	rigs[0].get_node("dial").scale.x = maxf(shares[0], 0.05)
-	lights[0].light_color = Color("ffb040") if close else Color("ff3a1a")
+	lights[0].light_color = Color("ffb040") if close else Color("ff7020")
 	lights[0].light_energy = 3.5 if close else 2.0 + 2.0 * float(fmod(clock, 0.5) < 0.25)
 	if arena.rig:
 		arena.rig.speed = 3.0 if close else 0.15

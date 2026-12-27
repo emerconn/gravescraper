@@ -41,10 +41,10 @@ const LEANING := 1.3 # how much likelier each upgrade of a build makes the other
 # What hangs in the coffin: boxes as [where, size, colour, turn around z].
 const SIGNS := {
 	"" = [[Vector3(0, 0, 0), Vector3(0.12, 0.44, 0.1), "e8e0c8", 0.0], [Vector3(0, 0.08, 0), Vector3(0.36, 0.12, 0.1), "e8e0c8", 0.0]], # a cross
-	evictor = [[Vector3(-0.04, 0.08, 0), Vector3(0.18, 0.34, 0.16), "8a5a2a", 0.0], [Vector3(0.05, -0.12, 0), Vector3(0.36, 0.14, 0.17), "8a5a2a", 0.0], [Vector3(0.18, -0.12, 0), Vector3(0.12, 0.15, 0.18), "c8c8c8", 0.0]], # a boot
+	evictor = [[Vector3(-0.04, 0.08, 0), Vector3(0.18, 0.34, 0.16), "8a5a2a", 0.0], [Vector3(0.05, -0.12, 0), Vector3(0.36, 0.14, 0.17), "8a5a2a", 0.0], [Vector3(0.18, -0.12, 0), Vector3(0.12, 0.15, 0.18), "c8c8c8", 0.0], [Vector3(-0.08, -0.22, 0), Vector3(0.11, 0.08, 0.17), "3a2818", 0.0], [Vector3(0.14, -0.21, 0), Vector3(0.2, 0.05, 0.17), "3a2818", 0.0]], # a boot
 	butcher = [[Vector3(0.04, 0.08, 0), Vector3(0.36, 0.22, 0.04), "d8dce0", 0.0], [Vector3(0.04, -0.01, 0), Vector3(0.36, 0.05, 0.03), "b01818", 0.0], [Vector3(-0.1, -0.16, 0), Vector3(0.07, 0.26, 0.07), "4a2c18", 0.0]], # a cleaver
 	undertaker = [[Vector3(0, 0.07, 0), Vector3(0.32, 0.28, 0.26), "e8e0c8", 0.0], [Vector3(0, -0.13, 0.02), Vector3(0.22, 0.12, 0.2), "e8e0c8", 0.0], [Vector3(-0.08, 0.06, 0.12), Vector3(0.08, 0.09, 0.05), "0a0705", 0.0], [Vector3(0.08, 0.06, 0.12), Vector3(0.08, 0.09, 0.05), "0a0705", 0.0]], # a skull
-	cold = [[Vector3(0, 0, 0), Vector3(0.09, 0.5, 0.09), "a8f0ff", 0.0], [Vector3(0, 0, 0), Vector3(0.09, 0.5, 0.09), "a8f0ff", 1.047], [Vector3(0, 0, 0), Vector3(0.09, 0.5, 0.09), "a8f0ff", 2.094]], # a snowflake
+	cold = [[Vector3(0, 0, 0), Vector3(0.09, 0.5, 0.09), "58ccff", 0.0], [Vector3(0, 0, 0), Vector3(0.09, 0.5, 0.09), "58ccff", 1.047], [Vector3(0, 0, 0), Vector3(0.09, 0.5, 0.09), "58ccff", 2.094]], # a snowflake
 }
 
 static func builds(id: String) -> Array:

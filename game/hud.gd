@@ -267,7 +267,7 @@ func make_letters() -> void:
 		return
 	if lettered == 0: # the signs in the world: the same sizes on any screen
 		for size: int in [32, 40, 48]:
-			for outline: int in [0, 10, 12]:
+			for outline: int in [0, 10, 12, 24]:
 				writer.font_render_range(Letters.signs.get_rids()[0], Vector2i(size, outline), 32, 126)
 	lettered = over
 	for f: Font in [heavy, plain]:

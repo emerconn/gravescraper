@@ -326,7 +326,7 @@ func _ready() -> void:
 	add_child(hull)
 
 	skin = Arena.flesh.duplicate() # it flashes when hit
-	skin.emission = Color("ff5040")
+	skin.emission = Color("ff1810")
 	skin.emission_energy_multiplier = 0
 	Bodies.dye(skin, Bodies.guise(kind, look), tag)
 	skin.set_shader_parameter("wet", float(arena.rains_on(maxi(arena.wave, 1))))
@@ -2358,7 +2358,7 @@ func set_hull() -> void:
 
 func tint() -> void:
 	cold = 0.0
-	skin.emission = Color("ff5040")
+	skin.emission = Color("ff1810")
 	skin.emission_energy_multiplier = 0
 
 # Out of the ground right away, so it can be moved.
