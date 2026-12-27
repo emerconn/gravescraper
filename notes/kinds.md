@@ -28,6 +28,8 @@ paths:
 
 - `--fight=spat,ridden` puts a walker behind the dodge. Acid hisses on the victim. A mouth under a parasite tries to cry out with each bite.
 
+- `--fight=roost,crow` compares a crow on the steel overhead with a dive. The claws and folded wings on a landing reach friends too. Only a dive gives the warning.
+
 ## Files
 
 | File | What it does |

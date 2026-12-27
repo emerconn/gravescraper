@@ -1400,6 +1400,30 @@ func encounter(a, which: String) -> bool:
 			assert("hammer" in a.heard and "flare" in a.heard and get_node_count_in_group("playing_gears") == 0)
 			m.use()
 			await create_timer(0.6).timeout
+		"roost":
+			a.tower_seed = 905298
+			a.go_to_floor(16)
+			a.timer = INF
+			await frames(30)
+			clear(a)
+			a.alive = 100
+			var bird = put.call("crow", 0, 3)
+			for d: Vector3i in a.rig.rig.decks:
+				if d.y != 1 or a.map[Vector2i(d.x, d.z)] != ".":
+					continue
+				p.position = a.cell_center(d.x, d.z) + Vector3.UP * a.floor_y(16)
+				p.velocity = Vector3.ZERO
+				await frames(3)
+				if bird.lands_over_you():
+					break
+			assert(bird.mood == "roost")
+			bird.trail.clear()
+			bird.position = bird.to_there + Vector3.UP * (1.4 - bird.MID)
+			bird.velocity = Vector3.ZERO
+			await frames(62)
+			assert("wings_fold" in a.heard and "grate_claws" in a.heard)
+			assert(a.heard.grate_claws > a.heard.wings_fold and "crow_warn" not in a.heard)
+			await frames(173)
 		"crow":
 			var bird = put.call("crow", 0, 6)
 			bird.position = p.position + Vector3(3, 2.35, -5.4)

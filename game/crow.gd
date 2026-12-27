@@ -377,7 +377,7 @@ func roost(delta: float) -> void:
 			perched = true
 			since = 0
 			lands_on_steel(1.0)
-			arena.play("crow_warn", position + Vector3.UP * MID, 1.1)
+			arena.play_for_all("wings_fold", position + Vector3.UP * MID)
 			hops_to(on_steel(position + Vector3.UP * MID))
 		elif since > 1.5:
 			leave()
@@ -424,10 +424,10 @@ func hops_to(at: Vector3) -> void:
 	over_rail = not arena.ray(from_there, to_there, Arena.RAILS).is_empty()
 	rests = randf_range(0.1, 0.24) if brink else randf_range(0.25, 0.7)
 	if not brink and randf() < 0.4:
-		arena.play("caw", from_there, randf_range(1.1, 1.3))
+		arena.play_for_all("crow_peers", from_there, randf_range(0.87, 1.08))
 
 func lands_on_steel(hard: float) -> void:
-	arena.rig.ring_deck(position + Vector3.UP * (MID - 0.24 * size), randf_range(1.5, 1.8), -5 + hard * 5)
+	arena.play_for_all("grate_claws", position + Vector3.UP * (MID - 0.24 * size), randf_range(0.92, 1.18), -3 + hard * 4)
 	if hard > 0:
 		feathers(4, 0.4)
 
