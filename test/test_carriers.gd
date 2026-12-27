@@ -495,8 +495,14 @@ func cooked(a, p) -> void:
 	p.position = HERE # or the player would have the ammo before the ammo lies there
 	use_up(p)
 	await frames(20)
+	for i in 300: # how long the carrier dances is chance
+		if get_first_node_in_group("piles"):
+			break
+		await physics_frame
 	var pile = get_first_node_in_group("piles")
 	check((not is_instance_valid(e) or e.health <= 0) and pile and pile.share == 0.5, "the belts kill the carrier, and half of the ammo is left")
+	if not pile:
+		return
 	await frames(60)
 	p.position = pile.things[0].position * Vector3(1, 0, 1)
 	for i in 4:
