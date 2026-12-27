@@ -73,6 +73,7 @@ const ALTAR := Vector2(6.1, 3.4) # where the middle coffin stands: metres beside
 const PARAPET_W := 0.6
 const KERB_H := 0.35
 const FLOOR_H := 6.0
+const AWE := 4.0 # seconds you've stood again after a KABOOM before the next floor comes down
 const SLAB_H := 0.5
 const STEPS := 20
 const STEP_H := 0.12
@@ -243,6 +244,7 @@ var missing := 0.0 # seconds that more of them have counted than there are
 var bows := 0.0 # and that something big has been dying
 var rare: Array[String] = [] # still to come on this floor
 var timer := 2.0 # until the next spawn or wave
+var awe := 0.0 # and until the next floor may come down after a KABOOM
 var over := false
 var over_time := 0.0
 var stone: Paint = Paint.wall("rock", Color("3b4039"))
@@ -1608,6 +1610,9 @@ func _physics_process(delta: float) -> void:
 		player.position = by_stairs(0, 1.5) + Vector3.UP * (level.position.y + 0.05) # the iron coffin goes along with you
 		player.velocity = Vector3.ZERO
 		play("recovered")
+	awe -= delta
+	if awe > 0 and player.fall.helpless() and not player.down:
+		awe = maxf(awe, AWE)
 	lean.step(delta)
 	stain()
 	catch_up()
@@ -1649,7 +1654,7 @@ func _physics_process(delta: float) -> void:
 		if chief_first: # and it gets the roof to itself for a moment
 			timer = 7.0
 		waking = maxi(waking - 1, 0)
-	elif alive == 0 and (not goal or goal.lets_go()) and not rest.unfinished() and player.last.how != "falls": # the last one may have gone over with you
+	elif alive == 0 and not is_awed() and (not goal or goal.lets_go()) and not rest.unfinished() and player.last.how != "falls": # the last one may have gone over with you
 		if wave == 0:
 			start_wave() # only the first; the rest start when you reach their floor
 		elif not get_tree().get_node_count_in_group("bowing"): # a boss takes its time to die
@@ -1748,6 +1753,11 @@ func floor_cleared() -> void:
 	# The weight settles overhead after the last gunshot dies away.
 	var above := player.position + Vector3.UP * FLOOR_H + player.basis.x * randf_range(-3, 3)
 	game.create_tween().bind_node(next).tween_callback(play.bind("strain", above, randf_range(0.72, 0.9), -11)).set_delay(BUILD_TIME) # it waits until the floor is there
+
+# After a KABOOM the next floor waits until you're on your feet again and some seconds more, so you can feel all of it (the user). Also while
+# one is still on its way.
+func is_awed() -> bool:
+	return awe > 0 or carriers.busy()
 
 # How many are still to come, or to get up.
 func still_to_come() -> int:
@@ -2424,7 +2434,7 @@ func enemy_died(e: Enemy) -> void:
 	carriers.died(e)
 	if coop and not coop.leads():
 		return
-	if alive == 0 and still_to_come() == 0 and not over and player.last.how != "falls" and (not goal or goal.lets_go()) and not get_tree().get_node_count_in_group("bowing") and not rest.unfinished() and not debt.comes(0):
+	if alive == 0 and still_to_come() == 0 and not over and not is_awed() and player.last.how != "falls" and (not goal or goal.lets_go()) and not get_tree().get_node_count_in_group("bowing") and not rest.unfinished() and not debt.comes(0):
 		later.push_front([get_instance_id(), "floor_cleared", []]) # the last one dying was work enough for this frame
 
 # --- What they carry (carrier.gd) ---
@@ -2439,6 +2449,7 @@ func power_up(kind: String) -> void:
 func kaboom(from: Variant = null) -> void:
 	city.kaboom.begin(from)
 	timer = maxf(timer, City.Kaboom.ARRIVES + player.fall.TIMES.down.over + 1) # nobody new until you stand again
+	awe = City.Kaboom.ARRIVES + City.Kaboom.RETURNS + (0.0 if not coop else player.fall.TIMES.down.over - City.Kaboom.RETURNS + AWE) # with friends it's as if one of you had been thrown down
 	if from == null and coop:
 		coop.net.tell("kaboom", [city.kaboom.way])
 

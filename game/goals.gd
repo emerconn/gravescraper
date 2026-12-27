@@ -628,7 +628,7 @@ func finish_off(delta: float) -> void:
 		if not spared and ends < 9: # nobody was here to be it
 			spared = true
 			arena.spawn_enemy("runner")
-		elif arena.alive == 0 and arena.to_spawn == 0 and lets_go() and not arena.rest.unfinished():
+		elif arena.alive == 0 and arena.to_spawn == 0 and lets_go() and not arena.is_awed() and not arena.rest.unfinished():
 			arena.floor_cleared()
 		return
 	if is_instance_valid(arena.rush.last_one) and arena.rush.last_one in left:

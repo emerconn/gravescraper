@@ -390,6 +390,8 @@ func strike() -> void:
 		if not hit:
 			arena.hud.learn.call("cuts")
 		hit = true
+		if me.cuts_load(e, normal):
+			continue
 		cut(e, plane, normal, way)
 		bites += 1
 		if broken: # by the one before

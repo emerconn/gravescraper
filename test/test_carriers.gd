@@ -8,6 +8,7 @@ const HERE := Vector3(18, 0, 3)
 
 func carry(a, p) -> void:
 	await who_comes(a, p)
+	await blades(a, p)
 	await warheads(a, p)
 	await dives(a, p)
 	await belts(a, p)
@@ -15,6 +16,7 @@ func carry(a, p) -> void:
 	await axes(a, p)
 	await chops(a, p)
 	await ugly(a, p)
+	await awed(a, p)
 	await left_behind(a, p) # from here on on other floors, with walls on them
 	await indoors_with_it(a, p)
 	await prizes(a, p)
@@ -120,6 +122,70 @@ func who_comes(a, p) -> void:
 	a.to_spawn = 0
 	a.timer = INF
 	fresh(a, p)
+
+# A blade sets it off as well (the user), and the next floor waits for you to get over it.
+func blades(a, p) -> void:
+	var had: Array = p.guns.duplicate()
+	p.guns.assign([a.Guns.make("scythe", 0, "tether")])
+	p.equip(0)
+	var said := []
+	for how: String in ["lies", "behind", "looks", "front", "thrown"]:
+		fresh(a, p)
+		p.drawn = 9.0
+		p.cooldown = 0.0
+		p.slash = 9.0
+		var e = null
+		if how in ["lies", "thrown"]:
+			a.carriers.lays("bomb", Transform3D(Basis(), Vector3(18, 0.5, 5.0 if how == "lies" else 10.0)), Vector3.ZERO, 0, 9000)
+			await frames(30)
+		else:
+			e = carrier(a, Vector3(18, 0, 4.9), "bomb")
+			e.set_physics_process(false)
+			e.rotation.y = 0.0 if how != "behind" else PI
+			await frames(2)
+			var bomb: Vector3 = e.gear.at_rest().origin
+			aim(p, bomb if how == "looks" else Vector3(18, 1.1, 4.9))
+			await frames(2)
+			e.set_physics_process(true)
+		if how == "thrown":
+			Input.action_press("aim")
+			await frames(2)
+			Input.action_release("aim")
+			await frames(45)
+		else:
+			p.shoot(p.weapon())
+			await frames(25)
+		var w = warhead(a)
+		said.append(w.mood if w else "gone" if a.awe <= 0 else "up")
+		a.awe = 0.0
+	check(said == ["up", "up", "up", "lies", "up"], "the scythe sets a warhead off: one that lies there, one on his back from behind or if you look at it, and thrown. From the front it's yours %s" % [said])
+	fresh(a, p)
+	p.guns.assign(had)
+	p.equip(0)
+
+func awed(a, p) -> void:
+	fresh(a, p)
+	p.god = false
+	p.health = 100
+	a.alive = 0
+	dummy(a, Vector3(18, 0, 9))
+	a.to_spawn = 0
+	a.timer = 0.0
+	a.kaboom(Vector3.FORWARD)
+	var k = a.city.kaboom
+	var died := 0.0
+	var stood := 0.0
+	var came := 0.0
+	for i in 60 * 40:
+		await physics_frame
+		if not died and a.alive == 0:
+			died = k.since
+		if p.fall.helpless():
+			stood = k.since
+		if a.next:
+			came = k.since
+			break
+	check(died and stood > 12 and came > stood + 3.5 and came < stood + 7, "after a KABOOM the next floor waits until you stand again, and some seconds more (they died after %.1f s, you stood after %.1f, it came after %.1f)" % [died, stood, came])
 
 func warheads(a, p) -> void:
 	# He comes at you, faster the nearer he is, and beats it on the floor

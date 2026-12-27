@@ -989,6 +989,9 @@ func reel_in(delta: float) -> void:
 		sound("blade_turn", away.at, 1.19 if away.back else 0.94, 3 if away.back else 0)
 	var tip: Vector3 = sickle.global_transform * Vector3(-0.5, 0, -0.2)
 	arena.tracer(tip, tip - sickle.global_basis * Vector3(0.1, 0, 0.8), Color(s.glow), 0.05, 0.1, null, 0.02)
+	for w: Node3D in me.get_tree().get_nodes_in_group("warheads"):
+		if w.position.distance_to(away.at) < THROW.wide:
+			me.cuts_bomb(w)
 	if Engine.get_physics_frames() % 2 == 0:
 		for e in arena.near(away.at + Vector3.DOWN * 1.1, THROW.wide) + arena.near(away.at + Vector3.DOWN * 1.1, THROW.wide, "bodies"):
 			if e not in away.done:

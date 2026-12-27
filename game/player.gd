@@ -2039,6 +2039,8 @@ func reap(s: Dictionary, cut: int) -> void:
 			arena.spray(b.position, way, 0.6)
 			arena.Leech.cut_loose(b, way)
 	arena.rest.reaped(s.reach, way)
+	for w: Node3D in in_front("warheads", s.reach):
+		cuts_bomb(w)
 	if holds.has("sewn"): # its blade counts whichever way you look
 		holds.on.sewn.beaten_off()
 	var healed := false
@@ -2055,6 +2057,35 @@ func reap(s: Dictionary, cut: int) -> void:
 				arena.play("harvest")
 				healed = true
 
+# A blade meets a warhead that lies about, and that sets it off like a shot does (the user).
+func cuts_bomb(w: Node3D) -> void:
+	if w.mood not in ["lies", "held", "thrown"]:
+		return
+	arena.play("blade_hit", w.position, 0.8, 3)
+	arena.play("iron_wall", w.position, 1.3)
+	var sparks = arena.burst(w.position + Vector3.UP * 0.2, Color("ffd890"), 40, 0.05)
+	sparks.fastest = 9
+	shake = maxf(shake, 0.5)
+	w.shot()
+
+# And the one somebody carries: only if the blade gets to that before it gets to him, so from behind, or when you look right at it. Cut him
+# down from the front and it's yours. Returns whether it did.
+func cuts_load(e: Node3D, normal: Vector3) -> bool:
+	if e.health <= 0 or not e.gear or e.gear.what != "bomb" or not e.gear.on_him():
+		return false
+	var eye := camera.global_position
+	var bomb: Vector3 = e.gear.at_rest().origin - eye
+	var chest: Vector3 = e.pieces[0].mesh.global_position - eye
+	var ahead := -camera.global_basis.z
+	var looks := ahead.angle_to(bomb) < 0.24 and ahead.angle_to(bomb) < ahead.angle_to(chest) * 0.6
+	if not looks and (bomb.length() > chest.length() or absf(Plane(normal, blade_through(e)).distance_to(eye + bomb)) > 0.7):
+		return false
+	arena.hud.hit_marker(false)
+	arena.play("blade_hit", eye + bomb, 0.8, 3)
+	shake = maxf(shake, 0.5)
+	e.gear.hit(e.gear.mine[0], Vector3.ZERO, 100)
+	return true
+
 func cut_down(e, s: Dictionary, normal: Vector3, way: Vector3) -> void:
 	var plane := Plane(normal, blade_through(e))
 	if e.health <= 0:
@@ -2062,7 +2093,7 @@ func cut_down(e, s: Dictionary, normal: Vector3, way: Vector3) -> void:
 			arena.play("slice", null, 0.85, -5)
 			e.slice(plane, way)
 		return
-	if e == leech:
+	if e == leech or cuts_load(e, normal):
 		return
 	arena.hud.hit_marker(false)
 	arena.play("slice", null, randf_range(0.9, 1.1)) # in your hands, not over there
