@@ -1159,9 +1159,15 @@ static func batch(root: Node3D, all: Array) -> void:
 	var kinds := by_ink(all)
 	for mat: Material in kinds:
 		var copies := box_copies(kinds[mat].size())
+		var size := AABB()
 		for i in copies.instance_count:
-			put_box(copies, i, kinds[mat][i])
-		root.add_child(drawn(copies, mat))
+			var b: Array = kinds[mat][i]
+			put_box(copies, i, b)
+			var box := b[0] * AABB(-b[1] / 2, b[1]) as AABB
+			size = size.merge(box) if i else box
+		var one := drawn(copies, mat)
+		one.set_meta("size", size) # for the code that measures the thing (extent in guns.gd): without a display there is no other way to know
+		root.add_child(one)
 
 # The same as batch, for a floor under construction (mason.gd).
 func batch_slowly(root: Node3D, all: Array, site: Mason.Site) -> void:

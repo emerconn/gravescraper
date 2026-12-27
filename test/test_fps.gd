@@ -2054,6 +2054,15 @@ func drones() -> void:
 	a.wave = 1
 	a.cash = 100000
 	a.open_market()
+	var sized := []
+	for thing: String in a.Shop.Kit.ALL: # on the plinth every pocket item has to have a size, or the item is drawn endlessly big, and nobody sees the item
+		var plinth = a.stand("kit", thing, Vector3(18, 0, 18), 0.0, 0.0)
+		await frames(2)
+		var wrong: Array = plinth.find_children("*", "Node3D", true, false).filter(func(n: Node3D) -> bool: return not n.global_transform.is_finite())
+		if wrong:
+			sized.append([thing, wrong.size()])
+		plinth.free()
+	check(sized.is_empty(), "every pocket item floats over the plinth at the right size %s" % [sized])
 	var stand = get_nodes_in_group("shops").filter(func(s): return s.kind == "kit")[0]
 	for i in 3:
 		stand.use()
@@ -4798,7 +4807,11 @@ func gore() -> void:
 		check(clear_of, "floor %d: coffins and stands have room and leave the stairs free" % n)
 		check(stands.coffin.size() == 3 and stands.has("gun") and stands.has("redeal") and stands.has("soda") and stands.has("pap") == (n == 4) and stands.has("bench"), "floor %d offers three coffins%s" % [n, ", and Pack-a-Punch is out there before the boss" if n == 4 else ""])
 		var foot: Vector3 = a.by_stairs(0, 0)
-		check(get_nodes_in_group("shops").all(func(s): return s.get_parent() != a.level or s.offer or absf(s.position.x - foot.x) > 1.8 or (s.position - foot).dot(a.by_stairs(0, 1) - foot) < 0 or s.position.distance_to(foot) > 9), "and nothing stands on the way to the steps")
+		var out: Vector3 = a.by_stairs(0, 1) - foot
+		var here: Array = get_nodes_in_group("shops").filter(func(s): return s.get_parent() == a.level and not s.offer)
+		check(here.all(func(s): return absf(s.position.x - foot.x) > 1.8 or (s.position - foot).dot(out) < 0 or (s.position - foot).dot(out) > 3.5), "and nothing stands on the way to the steps")
+		check(here.filter(func(s): return s.kind in ["coffin", "kit", "soda", "redeal"]).all(func(s): return (s.position - foot).dot(out) > 3 and (s.position - foot).dot(out) < 6.5 and s.global_basis.z.dot(out) < -0.6), "coffins, shovel, pocket item and sodas stand in front of the stairs and face the steps (the user)")
+		check(here.filter(func(s): return s.kind == "way").all(func(s): return absf(s.position.x - foot.x) < 3.2 and (s.position - foot).dot(out) < 1.2), "and the headstones for the next floor stand right at the corners of the first step")
 		var builds: Array = stands.coffin.map(func(s): return a.Perks.ALL[s.item].build).filter(func(b): return b != "")
 		check(builds.all(func(b): return builds.count(b) == 1) and stands.coffin.all(func(s): return not a.Perks.ALL[s.item].has("price")), "from different builds, and no sodas")
 		a.cash = 0
@@ -5196,7 +5209,7 @@ func wares() -> void:
 	var far_zombies := {}
 	for fit: String in ["", "slug", "choke"]:
 		for metres: float in [3.0, 9.0, 20.0]:
-			p.guns.assign([a.Guns.make("sawed_off", 0, fit)])
+			p.guns.assign([a.Guns.make("sawed_off", 0, fit) if fit != "choke" else a.Guns.make("sawed_off", 0, "", {muzzle = "sawed_off_choke"})])
 			p.equip(0)
 			var total := 0
 			for k in 6: # a new zombie each time, or the shot goes through the holes
@@ -5224,25 +5237,25 @@ func wares() -> void:
 	p.rotation.y = PI
 	await frames(60)
 	var on_top := func() -> Array: return smith.racks.map(func(r): return r.id).filter(func(id): return id in a.Guns.FITS)
-	check(on_top.call().size() == a.Guns.FITS.values().filter(func(f): return f.gun == "sawed_off").size() and smith.racks.size() == on_top.call().size() + a.Guns.Extras.ALL.size(), "the gunsmith has what only your gun has, and the parts for every gun %s" % [on_top.call()])
+	check(on_top.call().size() == 2 and smith.racks.size() == 2 + a.Guns.Extras.Sets.of("sawed_off").size() and smith.racks.all(func(r): return smith.Bench.goes_on("sawed_off", r.id)), "the gunsmith has two special attachments and the parts for your gun, and nothing for other guns %s" % [smith.racks.map(func(r): return r.id)])
 	smith.use()
 	await frames(40)
 	var offered := []
-	for want: String in ["slug", "choke"]:
+	for want: String in ["slug", "dragon"]:
 		var r: Dictionary = smith.racks.filter(func(rack): return rack.id == want)[0]
 		aim(p, smith.to_global(Vector3(r.at.x, r.at.y - 0.08, 0.42)))
 		await frames(4)
 		offered.append(smith.item)
-	check(offered == ["slug", "choke"], "you look at what you want %s" % [offered])
+	check(offered == ["slug", "dragon"], "you look at what you want %s" % [offered])
 	p.holds.on.bench.use()
 	await frames(90)
-	check(p.guns[0].fit == "choke" and p.guns[0].ammo == 1 and p.guns[0].reserve == 7 and a.cash == 3800, "and the choke is on the player's gun, with the shells still in the gun")
+	check(p.guns[0].fit == "dragon" and p.guns[0].ammo == 1 and p.guns[0].reserve == 7 and a.cash == 5000 - a.Guns.FITS.dragon.price, "and the dragon's breath is on the player's gun, with the shells still in the gun")
 	p.holds.drop("bench")
 	await frames(20)
-	p.guns[0].fit = "choke"
+	p.guns[0].extras = {rail = "sawed_off_torch"}
 	p.hand_over()
 	p.take_back()
-	check(p.weapon().fit == "choke" and p.weapon().level == 1 and p.weapon().stats.pellets == 14, "Pack-a-Punch leaves the choke on")
+	check(p.weapon().fit == "dragon" and p.weapon().level == 1 and p.weapon().stats.pellets == 14 and p.weapon().extras.size() == 1, "Pack-a-Punch leaves the attachment and the parts on")
 	smith.free()
 
 	# The minigun runs away with you from the hip
@@ -9247,40 +9260,69 @@ func over_the_edge() -> void:
 			check(a.shell.panes.filter(func(w): return not w.broken).size() < whole, "through the glass, first")
 		a.free()
 
-# Standard attachments (extras.gd): one for each place on every ordinary gun, on top of the special attachment, bought at the workbench.
+# Standard attachments (sets.gd): every weapon has parts of that weapon only, one in each place, and no part ever sits where a special attachment is.
 func extras(a, p) -> void:
 	var E = a.Guns.Extras
 	var wrong := []
+	var few := []
 	for id: String in a.Guns.ALL:
 		var plain: Dictionary = a.Guns.make(id).stats
-		for part: String in E.ALL:
-			if not E.fits_on(id, part):
-				continue
-			var stats: Dictionary = a.Guns.make(id, 0, "", {E.ALL[part].place: part}).stats
-			var better: bool = {torch = true, laser = stats.get("spread", 0.0) <= plain.get("spread", 0.0), foregrip = stats.get("kick", 1.0) < plain.get("kick", 1.0), brake = stats.get("kick", 1.0) < plain.get("kick", 1.0), choked = stats.damage > plain.damage, drum = stats.mag > plain.mag and stats.reload > plain.reload, quick = stats.reload < plain.reload}[part]
-			if not better:
-				wrong.append([id, part])
-	check(wrong.is_empty() and not E.fits_on("scythe", "torch") and E.fits_on("rifle", "drum") and not E.fits_on("crossbow", "drum"), "every standard part changes every gun the part goes on %s" % [wrong])
+		var specials: Array = a.Guns.FITS.keys().filter(func(f): return a.Guns.FITS[f].gun == id)
+		var set: Array = E.Sets.of(id)
+		if specials.size() != 2 or set.size() < 5 or set.size() > 8 or set.map(func(q): return E.ALL[q].name).any(func(n): return set.filter(func(q): return E.ALL[q].name == n).size() > 1):
+			few.append([id, specials, set])
+		for part: String in set:
+			var one: Dictionary = E.ALL[part]
+			var stats: Dictionary = a.Guns.make(id, 0, "", {one.place: part}).stats
+			var keys: Array = one.get("times", {}).keys() + one.get("sets", {}).keys()
+			if not keys and not one.has("light") or keys.any(func(key: String) -> bool: return key != "kick" and (not plain.get(key) or stats[key] == plain[key])):
+				wrong.append([part, keys.map(func(key: String) -> Array: return [key, plain.get(key), stats.get(key)])])
+			for special: String in specials:
+				var both: Dictionary = a.Guns.make(id, 0, special, {one.place: part})
+				if both.extras.is_empty() != (one.place in a.Guns.FITS[special].takes):
+					wrong.append([part, special])
+	check(few.is_empty(), "every weapon has two special attachments and five to eight parts that only this weapon has %s" % [few])
+	check(wrong.is_empty(), "every part changes the weapon, and no part shares a place with a special attachment %s" % [wrong])
+	# Every part is on the gun, at every level, as a child that friends' machines count in the same order
+	var lost := []
+	for id: String in a.Guns.ALL:
+		for level in 3:
+			var all := {}
+			for part: String in E.Sets.of(id):
+				if E.ALL[part].place not in all:
+					all[E.ALL[part].place] = part
+			p.guns.assign([a.Guns.make(id, level, "", all)])
+			p.equip(0)
+			await frames(2)
+			var worn: Dictionary = E.in_one_hand(all) if p.weapon().stats.has("dual") else all
+			for gun: Node3D in p.hands:
+				if worn.values().any(func(part: String) -> bool: return not gun.has_node(part)):
+					lost.append([id, level])
+			if not is_instance_valid(p.extras.lamp) or not p.extras.lamp.is_visible_in_tree():
+				lost.append([id, level, "no light"])
+	check(lost.is_empty(), "every part is on every weapon, and the flashlight is lit %s" % [lost])
+	# Two barrels, so two long barrels and two choke tubes
+	for part: String in ["sawed_off_long", "sawed_off_choke"]:
+		check(E.ALL[part].boxes.any(func(b): return absf(b[1].x + 0.0265) < 0.001) and E.ALL[part].boxes.any(func(b): return absf(b[1].x - 0.0265) < 0.001), "%s: one for each barrel" % part)
 	# A bigger magazine goes on with the slant of the gun's own magazine, right where that magazine ends
 	var askew := []
-	for id: String in E.ORDINARY:
-		if E.fits_on(id, "drum") and not E.beside(id):
-			var foot: Array = E.foot_of_mag(id)
-			var seat: Transform3D = E.seat(id, "drum")
-			var turn := Basis.from_euler(foot[4]) if foot.size() > 4 else Basis.IDENTITY
-			if seat.basis.y.normalized().angle_to(turn.y) > 0.01 or seat.origin.distance_to(foot[2] - turn.y * foot[1].y / 2) > 0.02:
-				askew.append([id, seat, foot])
+	for part: String in ["pistol_mag", "pistol_quick", "rifle_mag", "rifle_quick", "smg_quick", "minigun_crate"]:
+		var foot: Array = E.Sets.foot_of_mag(E.ALL[part].gun)
+		var turn: Vector3 = foot[4] if foot.size() > 4 else Vector3.ZERO
+		var top: Vector3 = foot[2] - Basis.from_euler(turn).y * foot[1].y / 2
+		if E.ALL[part].boxes.any(func(b): return b[4] != turn) or E.ALL[part].boxes.map(func(b): return b[1].distance_to(top)).min() > 0.06:
+			askew.append([part, turn, top])
 	check(askew.is_empty(), "a bigger magazine follows the slant of the grip %s" % [askew])
 	# The left hand holds the foregrip, on every gun, but for the time of a reload
 	var loose := []
-	for id: String in E.ORDINARY:
-		p.guns.assign([a.Guns.make(id, 0, "", {grip = "foregrip"})])
+	for part: String in E.ALL.keys().filter(func(q): return E.ALL[q].has("hold")):
+		var id: String = E.ALL[part].gun
+		p.guns.assign([a.Guns.make(id, 0, "", {E.ALL[part].place: part})])
 		p.equip(0)
 		await frames(50)
 		var left: Node3D = p.hands[0].get_node("left")
-		var foregrip: Node3D = p.hands[0].get_node("foregrip")
-		if left.position.distance_to(foregrip.position + Vector3(0, -0.055, 0)) > 0.02 or not left.get_node("rest").visible:
-			loose.append([id, left.position, foregrip.position])
+		if left.position.distance_to(E.ALL[part].hold) > 0.02 or not left.get_node("rest").visible:
+			loose.append([id, left.position])
 		if id in ["pistol", "smg", "rifle"]:
 			p.weapon().ammo = 1
 			Input.action_press("reload")
@@ -9290,13 +9332,13 @@ func extras(a, p) -> void:
 			for i in int(p.weapon().stats.reload * 60) + 20:
 				await physics_frame
 				await process_frame
-				furthest = maxf(furthest, left.position.distance_to(foregrip.position))
-			if furthest < 0.12 or left.position.distance_to(foregrip.position + Vector3(0, -0.055, 0)) > 0.02:
+				furthest = maxf(furthest, left.position.distance_to(E.ALL[part].hold))
+			if furthest < 0.12 or left.position.distance_to(E.ALL[part].hold) > 0.02:
 				loose.append([id, "reload", furthest, left.position])
 	check(loose.is_empty(), "the left hand holds the foregrip on every gun, and leaves the foregrip only to reload %s" % [loose])
 	# At the bench
 	clear(a)
-	p.guns.assign([a.Guns.make("rifle", 0, a.Guns.FITS.keys().filter(func(f): return a.Guns.FITS[f].gun == "rifle")[0])])
+	p.guns.assign([a.Guns.make("rifle", 0, "urn")])
 	p.equip(0)
 	var special: String = p.weapon().fit
 	p.position = Vector3(18, 0, 3)
@@ -9309,7 +9351,7 @@ func extras(a, p) -> void:
 	bench.use()
 	await frames(40)
 	var work = p.holds.on.get("bench")
-	check(work and is_instance_valid(work.gun) and p.hands_full() and work.marks.size() == 4, "the gun lies on the bench, and four places glow")
+	check(work and is_instance_valid(work.gun) and p.hands_full() and work.marks.size() == 5, "the gun lies on the bench, and five places glow")
 	var pick := func(part: String) -> void:
 		var r: Dictionary = bench.racks.filter(func(rack): return rack.id == part)[0]
 		aim(p, bench.to_global(Vector3(r.at.x, r.at.y - 0.08, 0.42)))
@@ -9318,18 +9360,20 @@ func extras(a, p) -> void:
 			wrong.append([part, bench.item])
 		work.use()
 		await frames(90)
-	for part: String in ["laser", "drum", "foregrip", "brake"]:
+	for part: String in ["rifle_laser", "rifle_mag", "rifle_foregrip", "rifle_cheek"]:
 		var cash: int = a.cash
 		await pick.call(part)
 		if a.cash != cash - E.ALL[part].price or p.weapon().extras.get(E.ALL[part].place, "") != part:
 			wrong.append([part, a.cash, p.weapon().extras])
-	check(wrong.is_empty() and p.weapon().fit == special and p.weapon().extras.size() == 4 and work.marks.is_empty(), "look at a part, F, and your hand puts the part on, beside the special attachment %s" % [wrong])
-	await pick.call("brake")
-	check(not p.weapon().extras.has("muzzle") and p.drawer.brake == 1 and work.marks.has("muzzle"), "F again takes the part off, and the part stays yours")
+	check(wrong.is_empty() and p.weapon().fit == special and p.weapon().extras.size() == 4 and work.marks.keys() == ["muzzle"], "look at a part, F, and your hand puts the part on, beside the special attachment %s" % [wrong])
+	await pick.call("rifle_comp")
+	check(work.marks.is_empty() and p.weapon().extras.muzzle == "rifle_comp", "and with a part in every place nothing glows any more")
+	await pick.call("rifle_comp")
+	check(not p.weapon().extras.has("muzzle") and p.drawer.rifle_comp == 1 and work.marks.has("muzzle"), "F again takes the part off, and the part stays yours")
 	var had: int = a.cash
-	await pick.call("choked")
+	await pick.call("rifle_long")
 	var pulls := []
-	var r: Dictionary = bench.racks.filter(func(rack): return rack.id == "brake")[0]
+	var r: Dictionary = bench.racks.filter(func(rack): return rack.id == "rifle_comp")[0]
 	aim(p, bench.to_global(Vector3(r.at.x, r.at.y - 0.08, 0.42)))
 	await frames(4)
 	work.use()
@@ -9338,17 +9382,28 @@ func extras(a, p) -> void:
 		if not pulls or pulls[-1] != now:
 			pulls.append(now)
 		await physics_frame
-	check(pulls == [["choked", true, ""], ["brake", false, ""], ["", false, "brake"]], "the hand first takes the old part off, and then puts the new part on: never one part over the other %s" % [pulls])
-	check(a.cash == had - E.ALL.choked.price and p.weapon().extras.muzzle == "brake" and p.drawer.choked == 1 and p.drawer.brake == 0, "a part you own goes on for nothing, and the other part comes off (%d)" % (had - a.cash))
+	check(pulls == [["rifle_long", true, ""], ["rifle_comp", false, ""], ["", false, "rifle_comp"]], "the hand first takes the old part off, and then puts the new part on: never one part over the other %s" % [pulls])
+	check(a.cash == had - E.ALL.rifle_long.price and p.weapon().extras.muzzle == "rifle_comp" and p.drawer.rifle_long == 1 and p.drawer.rifle_comp == 0, "a part you own goes on for nothing, and the other part comes off (%d)" % (had - a.cash))
+	a.cash = 10000
+	pulls.clear() # the other special attachment goes where the muzzle brake is
+	r = bench.racks.filter(func(rack): return rack.id == "bayonet")[0]
+	aim(p, bench.to_global(Vector3(r.at.x, r.at.y - 0.08, 0.42)))
+	await frames(4)
+	work.use()
+	for i in 210:
+		if work.job and (not pulls or pulls[-1] != [work.job.part, work.job.off]):
+			pulls.append([work.job.part, work.job.off])
+		await physics_frame
+	check(pulls == [["urn", true], ["rifle_comp", true], ["bayonet", false]] and p.weapon().fit == "bayonet" and not p.weapon().extras.has("muzzle") and p.weapon().extras.size() == 4, "a special attachment comes on once the other special attachment and the part in that place are off %s" % [pulls])
 	a.cash = 10
-	await pick.call("torch")
-	check(p.weapon().extras.rail == "laser" and a.cash == 10, "without the money nothing happens")
+	await pick.call("rifle_torch")
+	check(p.weapon().extras.rail == "rifle_laser" and a.cash == 10, "without the money nothing happens")
 	Input.action_press("jump")
 	await frames(3)
 	Input.action_release("jump")
 	await frames(40)
 	check(not p.holds.has("bench") and not p.hands_full() and p.gun.visible and p.grabbing.is_empty(), "Space, and the gun is in your hands again")
-	check(p.hands[0].has_node("laser") and p.hands[0].get_node("mag").has_node("drum"), "with every part on the gun")
+	check(p.hands[0].has_node("rifle_laser") and p.hands[0].get_node("mag").has_node("rifle_mag"), "with every part on the gun")
 	aim(p, Vector3(18, 1.5, 4.4))
 	await frames(20)
 	var way: Vector3 = p.aim_way()
@@ -9364,8 +9419,8 @@ func extras(a, p) -> void:
 	Input.action_release("sprint")
 	p.guns[0] = a.Guns.make(p.guns[0].id, 1, p.guns[0].fit, p.guns[0].extras)
 	p.equip(0)
-	check(p.weapon().stats.mag > a.Guns.make("rifle", 1, special).stats.mag, "the parts stay on through Pack-a-Punch")
-	p.add_extra("torch")
+	check(p.weapon().stats.mag > a.Guns.make("rifle", 1).stats.mag, "the parts stay on through Pack-a-Punch")
+	p.add_extra("rifle_torch")
 	await frames(2)
 	check(is_instance_valid(p.extras.lamp) and not is_instance_valid(p.extras.dot), "a flashlight takes the place of the laser")
 	p.guns.assign([a.Guns.make("pistol")])

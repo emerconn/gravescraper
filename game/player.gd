@@ -1171,7 +1171,8 @@ func fit(what: String) -> void:
 func add_extra(part: String) -> void:
 	var parts: Dictionary = weapon().get("extras", {}).duplicate()
 	parts[Guns.Extras.ALL[part].place] = part
-	refit(weapon().get("fit", ""), parts)
+	var special: String = weapon().get("fit", "")
+	refit("" if special and Guns.Extras.ALL[part].place in Guns.FITS[special].takes else special, parts)
 	equip(slot)
 
 # From now on the gun in the player's hands has this special attachment (or none, "") and the standard parts `parts`, by place, and no others.
@@ -1362,7 +1363,7 @@ func shoot(g: Dictionary) -> void:
 	var off: Dictionary = flight.off_what() if mode == "well" else {} # what you kick yourself off
 	var flinging: bool = mode == "well" and (not caught.is_empty() or smith.stone != null or flight.holding >= 0 or arena.rest.holds_some())
 	cooldown = s.delay * (lerpf(1.0, 0.4, minf(held_for / 2.5, 1)) if s.has("ramp") else 1.0) * (one.about().get("slow", 1.0) if one.alone() else 1.0) if not smith.fanning() else s.fan
-	var report: String = "gun_" + (g.fit if g.fit in ["slug", "choke", "pillow", "switch", "snow"] else g.id)
+	var report: String = "gun_" + (g.fit if g.fit in ["slug", "pillow", "switch", "snow"] else "choke" if "sawed_off_choke" in g.get("extras", {}).values() else g.id)
 	if smith.fanning():
 		report = "gun_fan"
 	if flinging or off:

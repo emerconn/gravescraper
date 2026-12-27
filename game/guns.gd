@@ -99,6 +99,7 @@ const FITS := Fits.ALL # what the gunsmith can put on guns
 
 # A gun the player can hold. "stats" is what the gun can do at the gun's Pack-a-Punch level.
 static func make(id: String, level := 0, fit := "", extras := {}) -> Dictionary:
+	extras = Extras.beside(extras, fit)
 	var stats: Dictionary = ALL[id].duplicate()
 	if level > 0:
 		stats.merge(ALL[id].pap, true)
@@ -122,7 +123,7 @@ static func make(id: String, level := 0, fit := "", extras := {}) -> Dictionary:
 		Fits.alter(stats, fit)
 	if extras:
 		Extras.alter(stats, extras)
-	return {id = id, level = level, stats = stats, ammo = stats.mag, reserve = stats.reserve, fit = fit, extras = extras.duplicate()}
+	return {id = id, level = level, stats = stats, ammo = stats.mag, reserve = stats.reserve, fit = fit, extras = extras}
 
 # The wall gun for a floor: each new gun as the gun unlocks, then a random gun.
 static func for_floor(n: int, rng: RandomNumberGenerator) -> String:
@@ -282,13 +283,15 @@ static func empties(id: String, level: int) -> Array:
 # How big a node is, with everything inside.
 static func extent(of: Node3D) -> AABB:
 	var size := AABB()
-	for m: MeshInstance3D in of.find_children("*", "MeshInstance3D", true, false):
+	for m: GeometryInstance3D in of.find_children("*", "GeometryInstance3D", true, false):
+		if not m is MeshInstance3D and not m.has_meta("size"): # copies say how big all copies together are (batch in arena.gd)
+			continue
 		var at := Transform3D.IDENTITY
 		var up: Node3D = m
 		while up != of:
 			at = up.transform * at
 			up = up.get_parent()
-		var box := at * m.get_aabb()
+		var box: AABB = at * (m.get_meta("size") if m.has_meta("size") else m.get_aabb())
 		size = size.merge(box) if size else box
 	return size
 

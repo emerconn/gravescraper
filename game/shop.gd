@@ -375,28 +375,6 @@ func build_bench(color: Color) -> void:
 	add_child(Arena.mesh_box(Vector3(1.0, 0.02, 0.1), Arena.glow(color, 3), Vector3(0, 2.59, 0.46)))
 	label(TITLES.bench, color, Vector3(0, 2.84, 0.3))
 	light(color.lerp(Color("fff0d8"), 0.5), Vector3(0, 2.1, 0.8))
-	var ids: Array = Guns.Extras.ALL.keys()
-	for k in ids.size():
-		var row := int(k >= 4)
-		var one: Dictionary = Guns.Extras.ALL[ids[k]]
-		var at := Vector2(-0.78 + (k % 4) * 0.52 + 0.26 * row, 1.8 - row * 0.44)
-		var holder := Node3D.new()
-		holder.position = Vector3(at.x, at.y, -0.04)
-		holder.basis = Basis(Vector3.UP, PI / 2 + 0.35).scaled(Vector3.ONE * 2.5)
-		add_child(holder)
-		var part: Node3D = Guns.Extras.model(ids[k])
-		part.position = {brake = Vector3(0, 0, 0.03), choked = Vector3(0, 0, 0.07), foregrip = Vector3(0, 0.06, 0), drum = Vector3(0, 0.085, 0), quick = Vector3(0, 0.045, 0)}.get(ids[k], Vector3.ZERO)
-		holder.add_child(part)
-		var name_tag := label(one.name, Color("e8e0c8"), Vector3(at.x, at.y - 0.135, -0.12), true)
-		name_tag.pixel_size = 0.0017
-		name_tag.width = 330
-		name_tag.line_spacing = -8
-		name_tag.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-		var price_tag := label("$%d" % one.price, Color("ffc860"), Vector3(at.x, at.y - 0.27, -0.12), true)
-		price_tag.pixel_size = 0.0021
-		var lamp_of := Arena.mesh_box(Vector3(0.44, 0.016, 0.02), Arena.glow(color, 3), Vector3(at.x, at.y - 0.315, -0.13))
-		add_child(lamp_of)
-		racks.append({id = ids[k], at = at, gun = holder, lamp = lamp_of, parts = []})
 
 # Which part the player looks at.
 func pick_part(delta: float) -> void:
@@ -452,14 +430,7 @@ func build_plinth(color: Color) -> void:
 	shown.position = Vector3(0, FLOATS, 0)
 	add_child(shown)
 	var thing := Kit.model(item)
-	var size := AABB()
-	for m: MeshInstance3D in thing.find_children("*", "MeshInstance3D", true, false):
-		var at := m.transform
-		var up := m.get_parent()
-		while up != thing:
-			at = up.transform * at
-			up = up.get_parent()
-		size = at * m.get_aabb() if size == AABB() else size.merge(at * m.get_aabb())
+	var size := Guns.extent(thing)
 	var tilt := Node3D.new()
 	tilt.rotation.x = 0.22
 	tilt.scale = Vector3.ONE * 1.5 / maxf(maxf(size.size.x, size.size.z), size.size.y * 1.1)
@@ -573,17 +544,48 @@ func restock() -> void:
 	var g: Dictionary = arena.player.weapon()
 	if [g.id, g.level] != racked:
 		racked = [g.id, g.level]
-		for r in racks.filter(func(old: Dictionary) -> bool: return Bench.special(old.id)):
+		for r in racks:
 			for part: Node in r.parts:
 				part.queue_free()
-			racks.erase(r)
+		racks.clear()
 		to_rack.clear()
 		var ids: Array = Guns.FITS.keys().filter(func(f: String) -> bool: return Guns.FITS[f].gun == g.id)
 		for k in ids.size():
 			var room := RACK / ids.size()
 			to_rack.append({id = ids[k], gun = g, room = room, at = Vector2((k + 0.5) * room - RACK / 2, 2.3)})
-	elif to_rack and Engine.get_physics_frames() % 5 == 0:
-		hang(to_rack.pop_front())
+		var parts: Array = Guns.Extras.Sets.of(g.id) # in two rows, four at most in a row
+		for k in parts.size():
+			var row := int(k >= 4)
+			var many := mini(parts.size() - row * 4, 4)
+			to_rack.append({id = parts[k], at = Vector2((k % 4 - (many - 1) / 2.0) * 0.52, 1.8 - row * 0.44)})
+	elif to_rack and Engine.get_physics_frames() % 3 == 0:
+		if Bench.special(to_rack[0].id):
+			hang(to_rack.pop_front())
+		else:
+			hang_part(to_rack.pop_front())
+
+# A standard part, as big as there is room, turned a little so the player sees the shape.
+func hang_part(r: Dictionary) -> void:
+	var one: Dictionary = Guns.Extras.ALL[r.id]
+	var size: AABB = Guns.Extras.extent_of(r.id)
+	r.gun = Node3D.new()
+	r.gun.position = Vector3(r.at.x, r.at.y, -0.04)
+	r.gun.basis = Basis(Vector3.UP, PI / 2 + 0.35).scaled(Vector3.ONE * clampf(0.34 / size.get_longest_axis_size(), 0.4, 2.6))
+	add_child(r.gun)
+	var part: Node3D = Guns.Extras.loose(r.id)
+	part.position = -size.get_center()
+	r.gun.add_child(part)
+	var name_tag := label(one.name, Color("e8e0c8"), Vector3(r.at.x, r.at.y - 0.135, -0.12), true)
+	name_tag.pixel_size = 0.0017
+	name_tag.width = 330
+	name_tag.line_spacing = -8
+	name_tag.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	var price_tag := label("$%d" % one.price, Color("ffc860"), Vector3(r.at.x, r.at.y - 0.27, -0.12), true)
+	price_tag.pixel_size = 0.0021
+	r.lamp = Arena.mesh_box(Vector3(0.44, 0.016, 0.02), Arena.glow(Color(COLORS.bench), 3), Vector3(r.at.x, r.at.y - 0.315, -0.13))
+	add_child(r.lamp)
+	r.parts = [r.gun, name_tag, price_tag, r.lamp]
+	racks.append(r)
 
 func hang(r: Dictionary) -> void:
 	var one: Dictionary = Guns.FITS[r.id]

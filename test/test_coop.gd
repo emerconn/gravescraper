@@ -1234,6 +1234,21 @@ func shows() -> void:
 		await wait(secs)
 		Input.action_release(key)
 
+	# Standard parts on the gun of ONE, and the flashlight's light
+	if who == 0:
+		p.guns.assign([a.Guns.make("rifle", 0, "urn", {rail = "rifle_torch", muzzle = "rifle_long", mag = "rifle_mag", stock = "rifle_cheek"})])
+		p.equip(0)
+		await wait(1.5)
+	else:
+		var seen := func() -> bool: # TWO sees the parts on the gun of ONE
+			var m: Node3D = a.coop.mates.values()[0]
+			var gun: Node3D = m.guns[0].get_child(-1)
+			return m.held.begins_with("rifle") and gun.has_node("rifle_long") and gun.has_node("rifle_cheek") and gun.get_node("mag").has_node("rifle_mag") and gun.has_node("urn") and not gun.has_node("rifle_foregrip") and gun.find_children("*", "SpotLight3D", true, false).size() == 1
+		check(await until(seen, 5), "TWO sees every part on the gun of ONE, and the flashlight shines")
+	await all_at("parts")
+	if who == 0:
+		p.guns.assign([a.Guns.make("pistol")])
+		p.equip(0)
 	# The iron coffin: all parts of the coffin, wherever the parts are, and nobody standing in the coffin.
 	var suit = null
 	if who == 0:

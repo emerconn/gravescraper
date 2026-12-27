@@ -200,12 +200,13 @@ func run(line: String) -> String:
 					p.take(Guns.FITS[fit].gun)
 				p.fit(fit)
 				return "%s, on your %s" % [Guns.FITS[fit].name, p.weapon().stats.name]
-			var part := find(arg, Guns.Extras.ALL)
+			var parts := {} # the parts of the gun in the player's hands, without the gun's name
+			for id: String in Guns.Extras.Sets.of(p.weapon().id):
+				parts[id.trim_prefix(p.weapon().id + "_")] = Guns.Extras.ALL[id]
+			var part := find(arg, parts)
 			if part and not find(arg, Guns.ALL):
-				if not Guns.Extras.fits_on(p.weapon().id, part):
-					return "The %s doesn't go on the %s" % [Guns.Extras.ALL[part].name, p.weapon().stats.name]
-				p.add_extra(part)
-				return "%s, on your %s" % [Guns.Extras.ALL[part].name, p.weapon().stats.name]
+				p.add_extra(p.weapon().id + "_" + part)
+				return "%s, on your %s" % [parts[part].name, p.weapon().stats.name]
 			var id := find(arg, Guns.ALL)
 			if not id:
 				return "Which gun? " + ", ".join(Guns.ALL.keys())

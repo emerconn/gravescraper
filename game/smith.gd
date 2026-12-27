@@ -1269,6 +1269,8 @@ func black() -> int:
 
 # t: how far the reload is, below 0 if there's none.
 func pose(delta: float, t: float) -> void:
+	if me.holds.has("bench"): # the gun lies on the bench, and the model in the player's hands is still the gun without the new part
+		return
 	var s: Dictionary = me.weapon().stats
 	var on: bool = fanning() and me.held_for > 0.05 and t < 0 and me.weapon().ammo > 0
 	fans = move_toward(fans, float(on), delta * (11 if on else 6))
